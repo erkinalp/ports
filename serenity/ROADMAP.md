@@ -136,6 +136,13 @@ before, an opened file or the sample was shown read-only under the old app bar a
 The other seven apps get the layout's title bar and a row in its skin with a File button in place of the old app
 bar; they have no ribbon tabs of their own yet. Seen in a SerenityOS guest for seven of the eight apps (not
 TakeoffCraft). 1,890 tests pass. Open items: `docs/gaps.md`, "Against 0.14.0".
+- 2026-12-11 REPO.1–REPO.11: the tree moved from `getcadcraft/cadcraft-rust` to `getcadcraft/ports`, under
+`serenity/`, with its whole history (the same commits and authors); `cadcraft-rust` is archived with a pointer. The
+crates are sorted into `studio/`, `apps/<app>/` and `lib/`; the port's build directory is `tools/port`. CI runs in
+`serenity/`: on GitHub the gate passes every step but `deny` (five advisories, four yanked crates); a Windows checkout
+works since `gcons`' `con.rs` became `constraint.rs`, and the Windows tests have not finished a run yet; on macOS two
+tests of `lib/platform` fail. The page's "Clone and run" is the flow run in a guest that day, and building the
+package from a fresh clone on a set-up machine took 287 s.
 - 2026-12-11 FP14: the 0.14.0 forward-port. CadCraft 0.14.0 was published that day; measured against 0.12.1 its
 `app/` has 108 new top-level modules and 183 changed ones, and 2,384 new catalog strings (`docs/forward-port-0.14.0.md`).
 Brought forward as slices with ported tests: drawing tools (READYOUTLINE, QRCODE, TCIRCLE, CHAMFERNOTE, BOXJOINT), layers
