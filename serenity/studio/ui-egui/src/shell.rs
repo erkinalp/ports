@@ -68,6 +68,18 @@ pub fn chip(ui: &mut egui::Ui, text: &str, c: Color32) -> Response {
     resp
 }
 
+const BAR_PRO_KEY: &str = "cc-shell-bar-pro";
+
+/// The app bar is being drawn as the row of a Pro layout (wsfile.rs): its words are 13 px, the ribbon's size.
+pub fn set_bar_pro(ctx: &egui::Context, on: bool) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique(BAR_PRO_KEY), on));
+}
+
+/// The size of the app bar's words: 15 px (0.7), or 13 px in a Pro layout's row.
+fn bar_text(ui: &egui::Ui) -> f32 {
+    if ui.ctx().data(|d| d.get_temp::<bool>(egui::Id::unique(BAR_PRO_KEY))).unwrap_or(false) { 13.0 } else { 15.0 }
+}
+
 /// An app-bar button: a 1 px ink border, an icon then a 15 px semibold label, 32 px tall (0.7 `.app-bar-btn`).
 /// `on` keeps it pressed (a panel it opens is open).
 pub fn bar_button(ui: &mut egui::Ui, t: &Tokens, icon: &str, label: &str, on: bool) -> Response {
@@ -100,7 +112,7 @@ pub fn bar_button(ui: &mut egui::Ui, t: &Tokens, icon: &str, label: &str, on: bo
 /// A plain word in the app bar (0.7 `.app-bar-links a`: 15 px, underlined on hover); `enabled` greys it out.
 pub fn bar_link(ui: &mut egui::Ui, t: &Tokens, label: &str, enabled: bool) -> Response {
     let c = if enabled { t.text_dim } else { t.text_disabled };
-    let g = galley(ui, label, semi(15.0), c);
+    let g = galley(ui, label, semi(bar_text(ui)), c);
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let (r, resp) = ui.allocate_exact_size(Vec2::new(g.size().x + 4.0, 28.0), sense);
     let base = r.center().y + g.size().y / 2.0 - 3.0;
@@ -114,7 +126,7 @@ pub fn bar_link(ui: &mut egui::Ui, t: &Tokens, label: &str, enabled: bool) -> Re
 
 /// A word in the app bar that opens a menu (the look of [`bar_link`], with a small ▾).
 pub fn bar_menu<R>(ui: &mut egui::Ui, t: &Tokens, label: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::Response {
-    let text = egui::RichText::new(format!("{label} ▾")).font(semi(15.0)).color(t.text_dim);
+    let text = egui::RichText::new(format!("{label} ▾")).font(semi(bar_text(ui))).color(t.text_dim);
     let b = egui::Button::new(text).frame(false).min_size(Vec2::new(0.0, 28.0));
     let (r, _) = egui::containers::menu::MenuButton::from_button(b).ui(ui, add);
     r.on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -737,7 +749,7 @@ pub fn toolbar(ui: &mut egui::Ui, t: &Tokens, app: Color32, salt: &str, groups: 
 /// A word in the app bar that stays pressed while its panel or view is on (the action colour and a 2 px rule).
 pub fn bar_toggle(ui: &mut egui::Ui, t: &Tokens, label: &str, on: bool) -> Response {
     let c = if on { t.accent } else { t.text_dim };
-    let g = galley(ui, label, semi(15.0), c);
+    let g = galley(ui, label, semi(bar_text(ui)), c);
     let (r, resp) = ui.allocate_exact_size(Vec2::new(g.size().x + 4.0, 28.0), Sense::click());
     let gw = g.size().x;
     let base = r.center().y + g.size().y / 2.0 - 1.0;

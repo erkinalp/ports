@@ -130,6 +130,12 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-11 FP14.96: the PRO-cad1 layout in every app. Under PRO-cad1 (what the SerenityOS program starts with) a
+DWG or DXF opened by any way in is opened for editing, so CadCraft always shows the layout's title bar and ribbon;
+before, an opened file or the sample was shown read-only under the old app bar and only New drawing gave the layout.
+The other seven apps get the layout's title bar and a row in its skin with a File button in place of the old app
+bar; they have no ribbon tabs of their own yet. Seen in a SerenityOS guest for seven of the eight apps (not
+TakeoffCraft). 1,890 tests pass. Open items: `docs/gaps.md`, "Against 0.14.0".
 - 2026-12-11 FP14: the 0.14.0 forward-port. CadCraft 0.14.0 was published that day; measured against 0.12.1 its
 `app/` has 108 new top-level modules and 183 changed ones, and 2,384 new catalog strings (`docs/forward-port-0.14.0.md`).
 Brought forward as slices with ported tests: drawing tools (READYOUTLINE, QRCODE, TCIRCLE, CHAMFERNOTE, BOXJOINT), layers

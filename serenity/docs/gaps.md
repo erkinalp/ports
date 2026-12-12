@@ -9,6 +9,18 @@
 The plan is [forward-port-0.14.0.md](forward-port-0.14.0.md). Each item says what landed and what it leaves open. The
 commands ask on the command line: none of 0.14.0's new dialogs and panels is built.
 
+- **The PRO-cad1 style in every app (FP14.96).** Under PRO-cad1 (what the SerenityOS program starts with) a DWG or
+  DXF opens for editing, with the layout's title bar, ribbon, options line and view bar, from every way in: a file
+  on the command line, Open, a recent file, the Sample menu, the start screen's CadCraft tile. Before, those gave
+  the read-only view under the old app bar, and only "New drawing" gave the layout. The other seven apps get the
+  layout's title bar and, under it, a row in the same skin with a File button (Open, New drawing, New building, the
+  samples, recent files) and what the old bar carried. Open: those seven apps have no ribbon tabs of their own in
+  the layout (their tool strips are as before, under the row); the start screen keeps its own bar (the released start
+  page has one of its own); the old arrangement is still the default of this tree's desktop and browser programs
+  and can still be chosen in Settings; a drawing the viewer reads but the importer refuses stays in the read-only
+  view, under the title bar and the row (by the code; no such file was at hand to see it); BimCraft's read-only DWG
+  view (print view, Find, the Drawing panel) is not reachable under the
+  layout, because a drawing is edited at once; Paper / Model is in Settings only.
 - **T1, drawing tools (FP14.10–14).** READYOUTLINE / -READYOUTLINE, QRCODE, TCIRCLE, CHAMFERNOTE and BOXJOINT /
   -BOXJOINT are in the engine with the reference's prompts, options, defaults and lines, each one undo step, their
   models in `cc_cad_geom` (`outlines`, `qrencode`, `tcircle`, `chamfernote`, `boxjoint`) checked against the reference
