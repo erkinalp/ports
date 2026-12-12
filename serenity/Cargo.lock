@@ -888,6 +888,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cc-print"
+version = "0.14.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "cc-proj"
 version = "0.14.0"
 dependencies = [
@@ -979,6 +986,7 @@ dependencies = [
  "cc-m3d-tools",
  "cc-markup",
  "cc-part",
+ "cc-print",
  "cc-recovery",
  "cc-render",
  "cc-ribbon",

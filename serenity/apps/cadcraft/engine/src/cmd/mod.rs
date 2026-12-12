@@ -330,7 +330,9 @@ pub static COMMANDS: &[CmdDef] = &[
     def("IMAGECLIP", &["ICL"], |c| Box::pin(pictures::imageclip(c))),
     // PUBLISH is its own command in 0.5 (layertools.js, several sheets in one PDF): not an alias of PLOT here
     def("PUBLISH", &["-PUBLISH"], |c| Box::pin(publish::publish(c))),
-    quiet(def("PLOT", &["PRINT", "EXPORTPDF"], |c| Box::pin(view::plot(c)))),
+    quiet(def("PLOT", &["EXPORTPDF"], |c| Box::pin(view::plot(c)))),
+    // PRINT is the job dialog (copies, duplex, colour, presets: craft-print's Job); PLOT is the page setup's PDF.
+    quiet(def("PRINT", &[], |c| Box::pin(view::print_job(c)))),
     quiet(def("_PLOTWIN", &[], |c| Box::pin(view::plot_window(c)))),
     quiet(def("_PROPPICK", &[], |c| Box::pin(view::prop_pick(c)))),
     quiet(def("PROPERTIES", &["PR", "PROPS", "CH", "MO", "DDMODIFY"], |c| Box::pin(view::properties(c)))),

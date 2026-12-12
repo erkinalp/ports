@@ -67,6 +67,8 @@ pub struct HostState {
     pub props_open: Option<bool>,
     /// PLOT asked for the Plot dialog
     pub plot_open: bool,
+    /// PRINT asked for the Print dialog
+    pub print_open: bool,
     /// LAYERSTATE asked for the Layer states dialog (the engine hands the command over)
     pub layer_states_open: bool,
     /// PAGESETUP asked for the named page setups dialog
@@ -349,6 +351,10 @@ impl Host for UiHost {
     }
     fn plot(&mut self) -> bool {
         self.0.borrow_mut().plot_open = true;
+        true
+    }
+    fn printer(&mut self) -> bool {
+        self.0.borrow_mut().print_open = true;
         true
     }
     fn layer_states(&mut self, _focus: Option<String>) -> bool {
