@@ -67,7 +67,7 @@ contrast are derived (our own values, theme.rs), and a test checks 4.5:1 text an
 | App bar | 0,0 1600 × 48 | sheet-2, 1 px ink rule under; 16 px gutters |
 | Mark | 16,13 22 × 22 | crosshair with a centre square |
 | Swatch, name | 54,15 18 × 18; name at 81 | swatch 1 px ink edge, radius 1; "CadCraft™" |
-| Area chip | 180,10 75 × 28 | app colour text and 1 px border, radius 2 ("Browser"; the fork: "Rust test version") |
+| Area chip | 180,10 75 × 28 | app colour text and 1 px border, radius 2 ("Browser"; the fork has no chip since 2026-12-12, FP14.97) |
 | Bar buttons | h 32, gap 16 | 1 px ink border, radius 2, icon 15 + label 15/600 |
 | Paper/Model switch | 1473,12 111 × 23 | 1 px ink box; the chosen half filled with ink, 11/600 capitals |
 | Toolbar | 48 → 206 (2 rows of 79) | sheet-2, groups wrap; 1.5 px ink rule under |

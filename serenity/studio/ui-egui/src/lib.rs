@@ -3326,8 +3326,6 @@ impl UiApp {
                                     self.tour.anchors.app_bar = Some(app_name_resp.rect);
                                     home |= app_name_resp.on_hover_text(home_tip).clicked();
                                     ui.spacing_mut().item_spacing.x = 16.0;
-                                    // "Rust test version": a test version of CadCraft (CLAUDE.md § 15), in 0.7's area chip
-                                    shell::chip(ui, "Rust test version", app_colour);
                                     if home {
                                         self.run_ui("hub.home", &Params::default());
                                     }

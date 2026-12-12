@@ -753,7 +753,7 @@ Last updated 2026-12-05 · Change: S8c the "I'm new…" guided tour (SER229–SE
    M3.11: CadCraft's save (app.save.written with the format's label), COUNT / PUBLISH / credits downloads (count.saved),
    TakeoffCraft's exports (file.written), MarkupCraft's save (save.done), ModelCraft's imports (app.import.skp.done,
    app.import.dae, app.import.site … with what was converted or left out) and opens (app.open.done), the sheet view's
-   status (nav.label.sheet, nav.zoom, hint.zoom). Still plain English, no 0.5 key: the "Rust test version" tag, the
+   status (nav.label.sheet, nav.zoom, hint.zoom). Still plain English, no 0.5 key: the
    UI_COMMANDS descriptions (agent docs, not on screen), the sheet view's page size in pt and render time, the timing
    lines (DetailCraft / BimCraft / PartCraft "Timings", `import … ms`), the 3D test scene's status line, bimedit's IFC
    attribute names (ObjectType, NominalValue: IFC's own), "There are no recovery copies to offer." and the damaged-copies

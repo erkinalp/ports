@@ -21,6 +21,11 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-12 — no "Rust test version" chip
+
+- `FP14.97`: the chip next to the name in the app bar and on the start screen is removed, on the owner's word. The
+  Start menu descriptions, the window titles of the desktop and browser programs and NOTICE keep the words.
+
 ## 2026-12-11 — the 0.14 style in every app
 
 - `FP14.96`: under PRO-cad1 a drawing opens for editing from every way in, so CadCraft always has the layout's title

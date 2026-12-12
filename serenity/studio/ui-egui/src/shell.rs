@@ -59,15 +59,6 @@ pub fn app_name(ui: &mut egui::Ui, t: &Tokens, name: &str, tm: bool) -> Response
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-/// A chip: the app's colour as text and a 1 px border (0.7 `.app-bar-area`, 28 px, 15 px semibold).
-pub fn chip(ui: &mut egui::Ui, text: &str, c: Color32) -> Response {
-    let g = galley(ui, text, semi(15.0), c);
-    let (r, resp) = ui.allocate_exact_size(Vec2::new(g.size().x + 18.0, 28.0), Sense::hover());
-    ui.painter().rect_stroke(r, 2.0, Stroke::new(1.0, c), egui::StrokeKind::Inside);
-    ui.painter().galley(Pos2::new(r.left() + 9.0, r.center().y - g.size().y / 2.0), g, c);
-    resp
-}
-
 const BAR_PRO_KEY: &str = "cc-shell-bar-pro";
 
 /// The app bar is being drawn as the row of a Pro layout (wsfile.rs): its words are 13 px, the ribbon's size.

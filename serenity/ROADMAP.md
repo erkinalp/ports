@@ -130,6 +130,8 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-12 FP14.97: the "Rust test version" chip is gone from the app bar and the start screen (owner's word that
+day). The Start menu descriptions, the desktop and browser window titles and NOTICE still say "Rust test version".
 - 2026-12-11 FP14.96: the PRO-cad1 layout in every app. Under PRO-cad1 (what the SerenityOS program starts with) a
 DWG or DXF opened by any way in is opened for editing, so CadCraft always shows the layout's title bar and ribbon;
 before, an opened file or the sample was shown read-only under the old app bar and only New drawing gave the layout.
