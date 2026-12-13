@@ -3957,14 +3957,34 @@ pub fn move_grip(e: &cc_cad::Entity, grip: Grip, x: f64, y: f64) -> Option<cc_ca
 /// visible, 0.70 the heaviest most drawings use).
 const PLOT_PENS: [f64; 6] = [0.13, 0.18, 0.25, 0.35, 0.50, 0.70];
 
+/// The words the later releases added to 0.5's catalog (English; 0.12.1, 0.14.0, 0.14.2), in the order they are laid
+/// over it.
+const LATER_WORDS: [&str; 3] = [
+    include_str!("../../../../assets/lang/cadcraft/0.12.1/en.json"),
+    include_str!("../../../../assets/lang/cadcraft/0.14.0/en.json"),
+    include_str!("../../../../assets/lang/cadcraft/0.14.2/en.json"),
+];
+
 /// CadCraft's own string catalog, in the language now: without it the engine has the keys but not the words, and
-/// every prompt reads `CMD.SIM.SELECT:` instead of `Select objects:`.
+/// every prompt reads `CMD.SIM.SELECT:` instead of `Select objects:`. The later releases' additions are laid over
+/// the 0.5 file, as the all-apps window does it: without them a command brought forward from 0.12.1 or later
+/// printed its key names here.
 fn catalog() -> serde_json::Value {
     static CAD: cc_lang::Catalog = cc_lang::Catalog::new(
         include_str!("../../../../assets/lang/cadcraft/en.json"),
         include_str!("../../../../assets/lang/cadcraft/es-MX.json"),
     );
-    CAD.merged(cc_lang::locale())
+    let mut all = CAD.merged(cc_lang::locale());
+    if let Some(map) = all.as_object_mut() {
+        for later in LATER_WORDS {
+            if let Ok(extra) = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(later) {
+                for (k, text) in extra {
+                    map.insert(k, text);
+                }
+            }
+        }
+    }
+    all
 }
 
 fn view_snapshot(ui: &Ui) -> ViewSnapshot {
@@ -4464,6 +4484,36 @@ mod tests {
         // LIST asks for a selection, in English: the catalog is wired, the command was found, and the prompt came
         // back through this host
         assert!(line.starts_with("Select objects"), "unexpected engine answer: {line:?}");
+    }
+
+    #[test]
+    fn the_window_has_the_words_of_the_later_releases() {
+        // one key from each file laid over 0.5's: 0.12.1, 0.14.0, 0.14.2
+        let all = catalog();
+        for (key, text) in [
+            ("app.plot.area.tiny", None),
+            ("qr.ask.module", Some("Side of one square")),
+            ("hole.prompt", Some("Select the hole (a circle)")),
+        ] {
+            let got = all.get(key).and_then(serde_json::Value::as_str);
+            assert!(got.is_some(), "{key} is not in the window's catalog");
+            if let Some(text) = text {
+                assert_eq!(got, Some(text), "{key}");
+            }
+        }
+        // and a 0.5 key keeps its place
+        assert!(all.get("cmd.units.format").is_some());
+    }
+
+    #[test]
+    fn a_command_of_0_14_asks_in_words_not_in_key_names() {
+        let mut s = session();
+        // QRCODE came with the 0.14.0 forward-port; its words are in that release's file only
+        s.command("QRCODE");
+        let line = s.shared.borrow().line();
+        assert!(!line.is_empty(), "QRCODE asked nothing");
+        assert!(!line.contains("qr."), "the prompt is a key name: {line:?}");
+        assert!(line.contains(' '), "the prompt is a key name: {line:?}");
     }
 
     #[test]
