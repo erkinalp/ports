@@ -1,8 +1,59 @@
-# Gaps against CadCraft 0.5, 0.12.1 and 0.14.0
+# Gaps against CadCraft 0.5, 0.12.1, 0.14.0 and 0.14.2
 
 > The 0.5 comparison below is unchanged. The 0.12.1 forward-port has its own plan in
 > [forward-port-0.12.1.md](forward-port-0.12.1.md); what has landed is listed here. The 0.14.0 forward-port has its plan in
-> [forward-port-0.14.0.md](forward-port-0.14.0.md), and its section comes first.
+> [forward-port-0.14.0.md](forward-port-0.14.0.md). The 0.14.2 forward-port (a patch release, a small plan) is in
+> [forward-port-0.14.2.md](forward-port-0.14.2.md), and its section comes first.
+
+## Against 0.14.2
+
+The plan is [forward-port-0.14.2.md](forward-port-0.14.2.md); its "Left for later" lists what the patch changed that
+was not brought over at all. What landed, and what each item leaves open:
+
+- **Hole notes (FP142.10–15, FP142.40).** HOLENOTE, THREADNOTE, CBORENOTE, CSINKNOTE and UPDATENOTES are in the
+  engine with the reference's prompts, options and printed lines, and a note follows its circle in the same undo step
+  (model in `cc_cad_geom::holenote`; 13 unit tests there, the new-key test in `chamfernote`, and 21 end-to-end tests in
+  `apps/cadcraft/engine/tests/fp142_u3.rs`, expected values from the reference run under Node). The four placing
+  commands are in the interface's list of commands; like the reference, no ribbon tab or menu shows them, so they are
+  typed. Run in a SerenityOS guest on 2026-12-13, typed: all five in the all-apps window (the counterbore and
+  countersink notes with a mouse pick on the circle), HOLENOTE and THREADNOTE in the CadCraft-only window. Open:
+  - **The counterbore and countersink symbols draw as an empty box** (seen in the guest, in the drawing and in the
+    command line): no font in `assets/fonts/` has U+2334 or U+2335. The note's text is right; the depth symbol
+    (U+21A7) comes from JetBrains Mono. A drawing can ask for words instead (the hole group's `sym` in `meta.mech`),
+    which only a file can set here.
+  - **After a save as DXF or DWG and a reopen, a note no longer follows its circle** (read in the code, not run): the
+    writers keep a note's record and not the circle's object key, which the reference keeps (`CCKEY`). The chamfer
+    notes of 0.14.0 are the same. Since FP142.15 such a note stays as it is; before, it could be moved onto another
+    hole.
+  - CENTERMARK and the centre marks UPDATENOTES redraws in the reference; the Mechanical page that sets the wording
+    (a drawing has the defaults unless it carries `meta.mech`); the commands' help lines; wording kept per dimension
+    style (looked up under "Standard": there is no current dimension style here).
+  - The notes' settings through DXF and DWG have not been checked (nothing in the file crates names `meta.mech`).
+  - Where the reference's UPDATENOTES, run on a layout tab, counts the model's notes and changes none, this port
+    rewrites them. A settings text longer than 2,048 bytes reads as the default wording (the reference parses any
+    length).
+  - In the CadCraft-only window Enter on an empty line does not take a prompt's default (`Depth <0>`, the thread's
+    number `<1>`): a right click does, or the value is typed. Several notes placed by one selection start at the
+    same angle, so a thread note placed on circles that have a hole note is drawn over it (seen; the reference
+    places them the same way).
+- **UNITS (FP142.20).** After a format in feet and inches is chosen, UNITS prints the line that angles stay in
+  degrees (seen in a guest in both windows). Open: AUNITS, which the line names, is not in this port.
+- **Report a problem (FP142.30).** The PRO-cad1 title bar has the button before Help and Settings; it opens About,
+  which holds the report form (seen in a guest). Open, as before: this build has no sender, so Send composes the
+  report and says that reports are sent from the website.
+- **The CadCraft-only window's words (FP142.2).** Its command line now has the words of 0.12.1, 0.14.0 and 0.14.2;
+  before, a command brought forward from those releases printed its key names there. Open: those words are English
+  in every language (the later files have no translation here), as in the all-apps window.
+- **Typed answers in the CadCraft-only window (FP142.16).** An answer typed while a command is asking now reaches
+  the command as typed (seen in a guest: CIRCLE with a typed radius of 10 draws the circle, ALL selects). Open, and
+  not changed: with no command asking, a line that starts with `f`, `m`, `1`, `+` or `-` loses that character to the
+  view keys (read in the code; typed in capitals, as in the guest sessions, F and M are text); the Start drawing
+  panel stays over the drawing after commands are typed (seen).
+- **Found while porting and not fixed**: CHAMFERNOTE puts its note on the layer the drawing keeps for leaders when it
+  has one, where the reference uses the current layer; a copied object loses its key, while the chamfer note's own
+  comment says a copy carries it; a typed-text prompt does not apply its `<default>` on Enter the way 0.14.2 does
+  (these three read in the code, not run). About in the SerenityOS all-apps window gives the edition as "Web (in the
+  browser)" (seen in a guest).
 
 ## Against 0.14.0
 

@@ -1,6 +1,7 @@
 # Forward-porting to CadCraft 0.14.2
 
-Status: **plan written 2026-12-13; the slices are being ported.** 0.14.2 is a patch release, so this is a small
+Status: **the seven slices landed 2026-12-13** (FP142.1–FP142.90; what each leaves open is in `docs/gaps.md`,
+"Against 0.14.2"). 0.14.2 is a patch release, so this is a small
 forward-port: the slices are what a person using the SerenityOS programs would see, and everything else the patch
 changed is listed under "Left for later" instead of being ported. The rules are those of the 0.14.0 forward-port
 (`docs/forward-port-0.14.0.md`, `docs/forward-port-0.12.1.md`).
@@ -60,13 +61,21 @@ then its row here and in `docs/gaps.md`.
 
 | # | Slice | 0.14.2 source | State |
 |---|---|---|---|
-| U1 | **Words**: the 353 new keys, wired into both programs | `app/lang/en.json` | planned (FP142.1) |
-| U2 | **The CadCraft-only window speaks the later releases' words**: its command line read only the 0.5 catalog, so a command brought forward from 0.12.1, 0.14.0 or 0.14.2 printed its key names there | found while wiring U1 | planned (FP142.2) |
-| U3 | **Hole notes**: a hole note, a thread note, a counterbore and a countersink note placed with one pick; the notes follow their circles; UPDATENOTES rewrites them | `holenote.js`, `holenote-cmd.js`, `chamfernote.js` (the note settings' three new groups) | planned (FP142.10–14): HOLENOTE, THREADNOTE, CBORENOTE, CSINKNOTE, UPDATENOTES |
-| U4 | **UNITS** says that angles stay in degrees when lengths are in feet and inches | `commands.js` | planned (FP142.20) |
-| U5 | **Report a problem** in the PRO-cad1 title bar, before Help and Settings; it opens About's report form | `devshell/site/assets/js/app-workspace.js` | planned (FP142.30) |
-| U6 | **Interface rows** for the four note commands (Annotate tab, menus, classic toolbar) and their tool drawings | `input-cadcraft.js` | planned (FP142.40) |
-| U7 | **The version a person sees is 0.14.2** | | planned (FP142.90) |
+| U1 | **Words**: the 353 new keys, wired into both programs | `app/lang/en.json` | landed (FP142.1) |
+| U2 | **The CadCraft-only window speaks the later releases' words**: its command line read only the 0.5 catalog, so a command brought forward from 0.12.1, 0.14.0 or 0.14.2 printed its key names there | found while wiring U1 | landed (FP142.2) |
+| U3 | **Hole notes**: a hole note, a thread note, a counterbore and a countersink note placed with one pick; the notes follow their circles; UPDATENOTES rewrites them | `holenote.js`, `holenote-cmd.js`, `chamfernote.js` (the note settings' three new groups) | landed (FP142.10–14, and FP142.15 after an independent read): HOLENOTE, THREADNOTE, CBORENOTE, CSINKNOTE, UPDATENOTES |
+| U4 | **UNITS** says that angles stay in degrees when lengths are in feet and inches | `commands.js` | landed (FP142.20) |
+| U5 | **Report a problem** in the PRO-cad1 title bar, before Help and Settings; it opens About's report form | `devshell/site/assets/js/app-workspace.js` | landed (FP142.30) |
+| U6 | **Interface rows** for the four note commands in the list of commands, and their tool drawings. The reference puts them on no ribbon tab, menu or toolbar either: they are typed | `input-cadcraft.js` | landed (FP142.40) |
+| U7 | **The version a person sees is 0.14.2** | | landed (FP142.90) |
+
+Found while the slices were run in a guest, and fixed in the same step: in the CadCraft-only window an answer typed
+while a command was asking lost its first character when that was a view key (a radius of 10 arrived as 0), and a
+one-word answer was replaced by a suggested command name (FP142.16). Both were so in the 0.14.0 package.
+
+Run in a SerenityOS guest on 2026-12-13 (test packages built from this tree, typed through the keyboard): in the
+all-apps window HOLENOTE, THREADNOTE, CBORENOTE, CSINKNOTE, UPDATENOTES, UNITS and the Report a problem button; in
+the CadCraft-only window HOLENOTE, THREADNOTE and UNITS. What was seen wrong is in `docs/gaps.md`.
 
 ## Left for later
 

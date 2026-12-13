@@ -130,6 +130,10 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-13 FP142: the 0.14.2 forward-port, a patch release (`docs/forward-port-0.14.2.md`). Hole notes (HOLENOTE,
+THREADNOTE, CBORENOTE, CSINKNOTE, UPDATENOTES; FP142.10–15, FP142.40), the UNITS line about angles (FP142.20), Report
+a problem in the PRO-cad1 title bar (FP142.30), the 353 new strings (FP142.1). The CadCraft-only window has the words
+of the later releases (FP142.2) and takes typed answers as typed (FP142.16). Version 0.14.2 (FP142.90).
 - 2026-12-12 FP14.97: the "Rust test version" chip is gone from the app bar and the start screen (owner's word that
 day). The Start menu descriptions, the desktop and browser window titles and NOTICE still say "Rust test version".
 - 2026-12-11 FP14.96: the PRO-cad1 layout in every app. Under PRO-cad1 (what the SerenityOS program starts with) a

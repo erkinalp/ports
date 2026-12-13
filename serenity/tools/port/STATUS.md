@@ -20,6 +20,12 @@ chrome are all this repository's Rust, and `std` is built for `x86_64-unknown-se
   POLYGON Edge and Star, COPY Array / Measure / Divide). Run in a guest in the all-apps window: READYOUTLINE and QRCODE.
   Not run in a guest: the others, and any of them in the CadCraft-only window. Open items are in
   [`docs/gaps.md`](../../docs/gaps.md), "Against 0.14.0".
+- **0.14.2 forward-port, 2026-12-13.** The slices of [`docs/forward-port-0.14.2.md`](../../docs/forward-port-0.14.2.md)
+  are in: HOLENOTE, THREADNOTE, CBORENOTE, CSINKNOTE, UPDATENOTES, the UNITS line about angles, Report a problem in
+  the PRO-cad1 title bar. Run in a guest, typed: all of them in the all-apps window; HOLENOTE, THREADNOTE and UNITS
+  in the CadCraft-only window, after FP142.16 (before it, there and in the 0.14.0 package, a typed radius of 10
+  arrived as 0 and ALL at a selection selected nothing). Open items are in [`docs/gaps.md`](../../docs/gaps.md),
+  "Against 0.14.2".
 - **The window**: the classic workspace by default (text menu bar, docked tool rows), the ribbon one setting away,
   both docks, the Start drawing panel on a bare launch, the plot dialog, Help, Quick select, Find, Settings, several
   drawings in tabs, split-screen viewports, the block editor, layer states/filters, parametric blocks, the "I'm new…"
@@ -29,7 +35,8 @@ chrome are all this repository's Rust, and `std` is built for `x86_64-unknown-se
   one arrived with the merge (`fa461f9a` and after); its record is [`RELEASE.md`](RELEASE.md),
   [`softgl/README.md`](softgl/README.md) and `softgl/build.sh`, and the package carries it when built
   (`EGUI=require` for a release).
-- **Version 0.14.0** on the status row and in About, from one source (`Cargo.toml`); 0.12.1 until 2026-12-11.
+- **Version 0.14.2** on the status row and in About, from one source (`Cargo.toml`); 0.14.0 until 2026-12-13, 0.12.1
+  until 2026-12-11.
 
 ## Evidence
 
