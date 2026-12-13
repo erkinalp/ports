@@ -982,6 +982,17 @@ pub fn paint_icon(painter: &egui::Painter, r: Rect, name: &str, color: Color32) 
                 }
             }
         }
+        "bug" => {
+            // Report a problem: a beetle seen from above (head, body with its middle line, six legs)
+            p.circle(10.0, 5.2, 1.9);
+            p.closed(&[(10.0, 7.2), (12.6, 8.2), (13.8, 11.0), (13.2, 14.4), (10.0, 16.6), (6.8, 14.4), (6.2, 11.0), (7.4, 8.2)]);
+            p.line(&[(10.0, 7.2), (10.0, 16.6)]);
+            for (x0, x1) in [(6.6, 3.2), (13.4, 16.8)] {
+                p.line(&[(x0, 9.2), (x1, 7.4)]);
+                p.line(&[(x0, 11.6), (x1, 11.6)]);
+                p.line(&[(x0, 14.0), (x1, 16.0)]);
+            }
+        }
         "question-circle" => {
             p.circle(10.0, 10.0, 7.0);
             p.arc(10.0, 8.0, 2.5, -90.0, 180.0);

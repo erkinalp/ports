@@ -3168,7 +3168,7 @@ impl UiApp {
 
     /// A layout's `titlebar` block in the Pro skin: the graphite bar with the app's colour as a 2 px line on top, the
     /// app's name, the block's quick-access commands, the document's name in the middle, and at the right end the
-    /// layout's name, Help and Settings.
+    /// layout's name, Report a problem, Help and Settings ([`WS_SHELL_BUTTONS`]).
     fn ws_titlebar(&mut self, ui: &mut egui::Ui, ws: &wsfile::Workspace) {
         let t = self.tokens;
         let sk = wsfile::pro_skin(self.preset.is_dark());
@@ -3193,6 +3193,12 @@ impl UiApp {
         let mut live_open = false;
         let (help_tip, settings_tip, home_tip) =
             (lang::cad("input.cmd.app.help"), lang::shell("shell.bar.settings", &[]), hub::t(self.hub.loc(), "window.hub.title"));
+        let tip_of = |cmd: &str| match cmd {
+            // About's words are in CadCraft's 0.12.1 file, not in the shell's 0.5 one
+            "app.about" => edit::lang_text("shell.about.report", &[]),
+            "help.toggle" => help_tip.clone(),
+            _ => settings_tip.clone(),
+        };
         let mut act: Option<&'static str> = None;
         egui::Panel::top("ws_titlebar")
             .exact_size(wsfile::PRO_TITLE_H)
@@ -3214,11 +3220,11 @@ impl UiApp {
                 };
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
-                    if icon_button(ui, "gear", &settings_tip) {
-                        act = Some("settings.open");
-                    }
-                    if icon_button(ui, "question-circle", &help_tip) {
-                        act = Some("help.toggle");
+                    // laid out from the right edge, so the list is walked backwards: Report a problem, Help, Settings
+                    for (cmd, icon) in WS_SHELL_BUTTONS.iter().rev() {
+                        if icon_button(ui, icon, &tip_of(cmd)) {
+                            act = Some(*cmd);
+                        }
                     }
                     if live.is_some() && icon_button(ui, "globe", &live_tip) {
                         live_open = true;
@@ -4932,6 +4938,11 @@ pub fn settle_frees() {
     }
 }
 
+/// The shell's buttons at the right end of a Pro layout's title bar, left to right: (command, icon). 0.14.2's shell
+/// (`app-workspace.js`) puts Report a problem before Help and Settings; it opens About, which holds the report form.
+pub(crate) const WS_SHELL_BUTTONS: [(&str, &str); 3] =
+    [("app.about", "bug"), ("help.toggle", "question-circle"), ("settings.open", "gear")];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -5152,6 +5163,27 @@ mod tests {
         app.raw_input_hook(&mut raw);
         assert!(raw.events.is_empty(), "a dialog with no field focused takes the key");
         assert_eq!(app.editor.as_ref().map(|e| e.line.as_str()), Some("LINE"));
+    }
+
+    #[test]
+    fn the_pro_title_bar_has_report_a_problem_before_help_and_settings() {
+        // 0.14.2's shell: Report a problem, Help, Settings, left to right
+        let cmds: Vec<&str> = WS_SHELL_BUTTONS.iter().map(|b| b.0).collect();
+        assert_eq!(cmds, ["app.about", "help.toggle", "settings.open"]);
+        // its tooltip is the heading of About's report form
+        assert_eq!(edit::lang_text("shell.about.report", &[]), "Report a problem");
+        // the button opens About, where the report form is
+        let mut app = UiApp::new(Services::default());
+        app.set_layout("pro-cad1");
+        app.run("file.sample", &Params::default()).unwrap();
+        assert!(!app.about.open);
+        app.run_ui(WS_SHELL_BUTTONS[0].0, &Params::default());
+        assert!(app.about.open, "Report a problem opens About: {:?}", app.error);
+        // and every button of the list is a command this interface has
+        for (cmd, _) in WS_SHELL_BUTTONS {
+            let mut app = UiApp::new(Services::default());
+            assert!(app.run(cmd, &Params::default()).is_ok(), "{cmd}");
+        }
     }
 
     #[test]

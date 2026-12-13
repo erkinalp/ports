@@ -64,7 +64,7 @@ then its row here and in `docs/gaps.md`.
 | U2 | **The CadCraft-only window speaks the later releases' words**: its command line read only the 0.5 catalog, so a command brought forward from 0.12.1, 0.14.0 or 0.14.2 printed its key names there | found while wiring U1 | planned (FP142.2) |
 | U3 | **Hole notes**: a hole note, a thread note, a counterbore and a countersink note placed with one pick; the notes follow their circles; UPDATENOTES rewrites them | `holenote.js`, `holenote-cmd.js`, `chamfernote.js` (the note settings' three new groups) | planned (FP142.10–14): HOLENOTE, THREADNOTE, CBORENOTE, CSINKNOTE, UPDATENOTES |
 | U4 | **UNITS** says that angles stay in degrees when lengths are in feet and inches | `commands.js` | planned (FP142.20) |
-| U5 | **Report a problem** in the PRO-cad1 title bar, before Help and Settings, in all eight apps; it opens About's report form | `devshell/site/assets/js/app-workspace.js` | planned (FP142.30) |
+| U5 | **Report a problem** in the PRO-cad1 title bar, before Help and Settings; it opens About's report form | `devshell/site/assets/js/app-workspace.js` | planned (FP142.30) |
 | U6 | **Interface rows** for the four note commands (Annotate tab, menus, classic toolbar) and their tool drawings | `input-cadcraft.js` | planned (FP142.40) |
 | U7 | **The version a person sees is 0.14.2** | | planned (FP142.90) |
 
