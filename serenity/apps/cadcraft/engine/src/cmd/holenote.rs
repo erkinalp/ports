@@ -5,6 +5,7 @@
 //! HOLENOTE (HN)        pick a circle: a leader from it with the diameter and THRU or the depth you type, and the
 //!                      count when Find equal is on (same radius, same layer). Option F switches Find equal; option S
 //!                      takes several circles and makes one note for each size.
+//! THREADNOTE (TN)      pick a circle: a list of threads near its diameter (or type any text), then the depth.
 //! ```
 //!
 //! One undo step each. A note keeps its circle's key (two keys for a counterbore or countersink): when a circle is
@@ -20,7 +21,9 @@
 use cc_cad::entity::{Entity, Geo, Mleader};
 use cc_cad::{Doc, DocError, Obj, js};
 use cc_cad_geom::chamfernote::{key_of, length_writer, new_key};
-use cc_cad_geom::holenote::{Cir, Groups, Note, NoteKind, cir_of, equal_circles, groups_of, hole_text, note_xd, thread_text};
+use cc_cad_geom::holenote::{
+    Cir, Groups, Note, NoteKind, ThreadSize, cir_of, equal_circles, groups_of, hole_text, note_xd, thread_text, threads_near,
+};
 use cc_cad_geom::jsmath::JsMath;
 use cc_geom::P2;
 use serde_json::Value;
@@ -234,6 +237,14 @@ async fn ask_depth(c: &Ctx) -> R<Option<f64>> {
     })
 }
 
+/// A typed answer, trimmed (`String(v).trim()`).
+fn typed(r: &Reply) -> String {
+    match r {
+        Reply::Str(s) => js::trim(s).to_string(),
+        _ => String::new(),
+    }
+}
+
 /// `HOLENOTE` (`HN`).
 pub async fn holenote(c: Ctx) -> R {
     let Some(p) = pick_circle(&c, "hole.prompt", true).await? else { return Ok(()) };
@@ -243,6 +254,48 @@ pub async fn holenote(c: Ctx) -> R {
         let spec = NoteSpec { depth, count: g.count, thread: None, ang: angle_from(&g.e, point) };
         if let Some((_, text)) = place_hole_note(&c, g.e.id, &spec, None)? {
             c.print(&c.tv("hole.done", &[("text", text)]));
+        }
+    }
+    c.set_selection(&[]);
+    Ok(())
+}
+
+/// `THREADNOTE` (`TN`).
+pub async fn threadnote(c: Ctx) -> R {
+    let Some(p) = pick_circle(&c, "thread.prompt", true).await? else { return Ok(()) };
+    let (groups, point) = sized(&c, p);
+    let mut todo: Vec<(SizeGroup, (String, f64))> = Vec::new();
+    for g in groups {
+        let near: Vec<ThreadSize> = threads_near(2.0 * g.e.r).into_iter().take(9).collect();
+        let thread = if let Some(first) = near.first() {
+            let list: Vec<String> = near.iter().enumerate().map(|(i, n)| format!("{} {}", i.saturating_add(1), n.name)).collect();
+            c.print(&c.tv("thread.list", &[("list", list.join(", "))]));
+            let v = typed(&c.string(c.t("thread.pick"), Opts { default: Some(Def::Str("1".into())), ..Opts::default() }).await?);
+            // a number of the list; any other text is the thread's own text; nothing is the first of the list
+            let listed = if !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) {
+                v.parse::<usize>().ok().and_then(|n| n.checked_sub(1)).and_then(|i| near.get(i))
+            } else {
+                None
+            };
+            match listed {
+                Some(n) => (n.name.to_string(), n.pitch),
+                None if !v.is_empty() => (js::slice16(&v, 80), 0.0),
+                None => (first.name.to_string(), first.pitch),
+            }
+        } else {
+            let v = typed(&c.string(c.t("thread.none"), Opts::default()).await?);
+            if v.is_empty() {
+                return Ok(());
+            }
+            (js::slice16(&v, 80), 0.0)
+        };
+        todo.push((g, thread));
+    }
+    let depth = ask_depth(&c).await?;
+    for (g, thread) in todo {
+        let spec = NoteSpec { depth, count: g.count, thread: Some(thread), ang: angle_from(&g.e, point) };
+        if let Some((_, text)) = place_hole_note(&c, g.e.id, &spec, None)? {
+            c.print(&c.tv("thread.done", &[("text", text)]));
         }
     }
     c.set_selection(&[]);

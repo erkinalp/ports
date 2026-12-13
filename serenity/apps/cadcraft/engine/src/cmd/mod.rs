@@ -389,6 +389,7 @@ pub static COMMANDS: &[CmdDef] = &[
     CmdDef { no_repeat: true, ..def("-BOXJOINT", &[], |c| Box::pin(boxjoint::boxjoint(c))) },
     // CadCraft 0.14.2's hole notes (holenote-cmd.js)
     def("HOLENOTE", &["HN"], |c| Box::pin(holenote::holenote(c))),
+    def("THREADNOTE", &["TN"], |c| Box::pin(holenote::threadnote(c))),
 ];
 
 /// A command by name or alias with the routines' commands and the person's aliases (lisp/install.js puts them in

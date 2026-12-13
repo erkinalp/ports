@@ -495,3 +495,209 @@ fn holenote_follows_a_resized_and_a_moved_circle_and_undo_takes_both_back() {
     is(&h, 8, "4X Ø10 THRU", &big);
     assert_eq!((h.count(), h.undo_depth()), (7, 5));
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// THREADNOTE (FP142.11)
+
+const P_THREAD: &str = "Select the circle of the thread [Find equal: off/Several circles]:";
+const P_PICK: &str = "Number of the thread, or type the thread's text <1>:";
+const P_NONE: &str = "No thread in the list fits this size: type the thread's text:";
+
+fn last_note(h: &H) -> u64 {
+    notes(h).last().copied().expect("a note")
+}
+
+/// A drawing of four circles: 6, 5, 200 (no thread is that large) and 5 again.
+fn threads() -> H {
+    H::load(json!({
+        "layers": [{ "name": "0" }],
+        "entities": [circ(1, 10.0, 10.0, 3.0, "0"), circ(2, 40.0, 10.0, 2.5, "0"), circ(3, 100.0, 100.0, 100.0, "0"), circ(4, 40.0, 40.0, 2.5, "0")]
+    }))
+}
+
+/// The record of a thread note's wording (`{"h":…,"t":…}`) with the hole's THRU word and the thread group given.
+fn set_with(thru: &str, t: &str) -> String {
+    format!("{{\"h\":{{\"ord\":\"cdp\",\"sep\":\" \",\"sym\":\"sym\",\"thru\":\"{thru}\",\"up\":true}},\"t\":{t}}}")
+}
+
+/// One pick lists the metric coarse threads the circle can stand for (its own size as the thread's diameter, or its
+/// tap drill); a number picks one, Enter the first, any other text is the thread's own text; then the depth. The
+/// pitch and the words for the depth come from the note settings. A circle no thread fits asks for the text alone,
+/// and nothing typed there ends the command. One run of the reference, typed in the same order.
+#[test]
+fn threadnote_lists_the_threads_near_the_circle_or_takes_a_typed_text() {
+    let mut h = threads();
+    h.ty(&["THREADNOTE"]);
+    assert_eq!(h.prompt(), P_THREAD);
+    h.click(13.0, 10.0);
+    assert_eq!(h.printed(), ["Command: THREADNOTE", "Threads near this size: 1 M6"]);
+    assert_eq!(h.prompt(), P_PICK);
+    h.ty(&[""]);
+    assert_eq!(h.prompt(), P_DEPTH);
+    h.ty(&["12"]);
+    assert_eq!(h.printed(), ["Command: THREADNOTE", "Threads near this size: 1 M6", "Thread note M6 ↧12 placed."]);
+    assert!(!h.running());
+    is(&h, 5, "M6 ↧12", &[(13.0, 10.0), (25.5, 10.0)]);
+    let (e, m) = (entity(&h, 5), leader(&h, 5));
+    assert_eq!((e.layer.as_deref(), m.dir, m.h), (Some("0"), Some(1.0), Some(2.5)));
+    assert_eq!(m.st.map(Value::Object), Some(json!({ "asz": 2.5, "dogleg": 2.5, "gap": 0.625 })));
+    let k1 = key_of(&h, 1);
+    assert_eq!(
+        xd_of(&h, 5),
+        Some(
+            json!({ "CADCRAFT_HOLENOTE": [[1000, "HN1"], [1000, k1], [1000, "t"], [1000, "12"], [1000, "M6"], [1000, "1"], [1070, 1], [1000, "0"], [1000, SET]] })
+        )
+    );
+    assert_eq!((h.undo_depth(), keyed(&h)), (1, vec![1]));
+
+    // a circle of 5 is M5's own size and M6's tap drill; "2" picks the second
+    h.ty(&["TN"]);
+    h.click(42.5, 10.0);
+    assert_eq!(h.last(), "Threads near this size: 1 M5, 2 M6");
+    h.ty(&["2", ""]);
+    assert_eq!(h.last(), "Thread note M6 THRU placed.");
+    let k2 = key_of(&h, 2);
+    assert_eq!(record(&h, 6, HN), json!(["HN1", k2, "t", "0", "M6", "1", 1, "0", SET]));
+
+    // the pitch, the word for the depth and the separator from the settings; the answer is trimmed
+    set_mech(&h, json!({ "thread": { "pitch": true, "dword": "words", "sep": ", " }, "hole": { "thru": "THRU ALL" } }));
+    h.ty(&["TN"]);
+    h.click(40.0, 12.5);
+    h.ty(&[" 1 ", "8"]);
+    assert_eq!(h.last(), "Thread note M5X0.8, DEEP 8 placed.");
+    // a text that is no number of the list is the thread's own text: written in capitals, kept as typed, no pitch
+    h.ty(&["TN"]);
+    h.click(37.5, 10.0);
+    h.ty(&["1/4-20 unc", ""]);
+    assert_eq!(h.last(), "Thread note 1/4-20 UNC, THRU ALL placed.");
+    let words = set_with("THRU ALL", "{\"pitch\":true,\"dword\":\"words\",\"sep\":\", \"}");
+    assert_eq!(record(&h, 8, HN), json!(["HN1", k2, "t", "0", "1/4-20 unc", "0", 1, "3.141592653589793", words]));
+    // a number past the list, and 0, are texts too
+    h.ty(&["TN"]);
+    h.click(40.0, 7.5);
+    h.ty(&["9", ""]);
+    assert_eq!(h.last(), "Thread note 9, THRU ALL placed.");
+    h.ty(&["TN"]);
+    h.click(40.0, 42.5);
+    h.ty(&["0", ""]);
+    assert_eq!(h.last(), "Thread note 0, THRU ALL placed.");
+
+    // a circle of 200: no thread fits, so the text is asked without a list
+    set_mech(&h, json!({}));
+    h.ty(&["TN"]);
+    h.click(200.0, 100.0);
+    assert_eq!(h.last(), "Command: THREADNOTE");
+    assert_eq!(h.prompt(), P_NONE);
+    h.ty(&["G1/2", "20"]);
+    assert_eq!(h.last(), "Thread note G1/2 ↧20 placed.");
+    is(&h, 11, "G1/2 ↧20", &[(200.0, 100.0), (212.5, 100.0)]);
+    assert_eq!(record(&h, 11, HN), json!(["HN1", key_of(&h, 3), "t", "20", "G1/2", "0", 1, "0", SET]));
+    // nothing typed there, or blanks, ends the command with nothing placed
+    let (n, u) = (h.count(), h.undo_depth());
+    for nothing in ["", "   "] {
+        h.ty(&["TN"]);
+        h.click(100.0, 200.0);
+        h.ty(&[nothing]);
+        assert!(!h.running());
+        assert_eq!((h.last().as_str(), h.count(), h.undo_depth()), ("Command: THREADNOTE", n, u));
+    }
+    // a text longer than 80 is cut to 80
+    let long = "x".repeat(100);
+    h.ty(&["TN"]);
+    h.click(100.0, 200.0);
+    h.ty(&[long.as_str(), ""]);
+    assert_eq!(h.last(), format!("Thread note {} THRU placed.", "X".repeat(80)));
+    assert_eq!(record(&h, last_note(&h), HN).get(4), Some(&json!("x".repeat(80))));
+}
+
+/// Option S: the thread is asked once for each size, the depth once, and each size gets its note at 45°. When a size
+/// has no list and nothing is typed for it, nothing at all is placed.
+#[test]
+fn threadnote_several_circles_ask_the_thread_of_each_size() {
+    let mut h = threads();
+    h.ty(&["TN", "S"]);
+    // the circle of 6 and the two of 5
+    h.click(13.0, 10.0);
+    h.click(42.5, 40.0);
+    h.click(37.5, 40.0);
+    h.ty(&[""]);
+    assert_eq!(h.printed(), ["Command: THREADNOTE", "Threads near this size: 1 M6"]);
+    assert_eq!(h.prompt(), P_PICK);
+    h.ty(&[""]);
+    assert_eq!(h.last(), "Threads near this size: 1 M5, 2 M6");
+    assert_eq!(h.prompt(), P_PICK);
+    h.ty(&["2"]);
+    assert_eq!(h.prompt(), P_DEPTH);
+    h.ty(&["5"]);
+    assert_eq!(h.tail(3), ["Threads near this size: 1 M5, 2 M6", "Thread note M6 ↧5 placed.", "Thread note M6 ↧5 placed."]);
+    assert_eq!(notes(&h), [5, 6]);
+    is(&h, 5, "M6 ↧5", &[(12.121320343559642, 12.121320343559642), (20.960155108391486, 20.960155108391483)]);
+    is(&h, 6, "M6 ↧5", &[(41.76776695296637, 41.76776695296637), (50.60660171779821, 50.60660171779821)]);
+    assert_eq!(record(&h, 5, HN), json!(["HN1", key_of(&h, 1), "t", "5", "M6", "1", 1, QUARTER_PI, SET]));
+    // Several counts the picked circles of a size: one was picked twice here, so the note says 1
+    assert_eq!(record(&h, 6, HN), json!(["HN1", key_of(&h, 4), "t", "5", "M6", "1", 1, QUARTER_PI, SET]));
+    assert_eq!(h.undo_depth(), 1);
+    // the circle of 6 and the circle of 200: Enter for the first, nothing for the second
+    h.ty(&["TN", "S"]);
+    h.click(13.0, 10.0);
+    h.click(0.0, 100.0);
+    h.ty(&["", "", ""]);
+    assert!(!h.running());
+    assert_eq!(h.tail(2), ["Command: THREADNOTE", "Threads near this size: 1 M6"]);
+    assert_eq!((notes(&h).len(), h.undo_depth()), (2, 1));
+}
+
+/// Find equal is one switch for the session: switched on in HOLENOTE, THREADNOTE shows it on and counts; a counted
+/// thread note with a typed text says so too.
+#[test]
+fn threadnote_counts_equal_circles_with_the_switch_holenote_set() {
+    let mut h = plate();
+    h.ty(&["HOLENOTE", "F"]);
+    h.click(13.25, 10.0);
+    h.ty(&[""]);
+    assert_eq!(h.last(), "Hole note 4X Ø6.5 THRU placed.");
+    h.ty(&["TN"]);
+    assert_eq!(h.prompt(), "Select the circle of the thread [Find equal: on/Several circles]:");
+    h.click(31.0, 20.0);
+    assert_eq!(h.last(), "Threads near this size: 1 M12, 2 M14");
+    h.ty(&["", ""]);
+    assert_eq!(h.last(), "Thread note M12 THRU placed.");
+    assert_eq!(record(&h, 9, HN), json!(["HN1", key_of(&h, 5), "t", "0", "M12", "1.75", 1, "0", SET]));
+    h.ty(&["HN", "f"]);
+    assert_eq!(h.last(), FIND_OFF);
+    assert_eq!(h.prompt(), P_HOLE);
+    h.click(43.25, 10.0);
+    h.ty(&[""]);
+    assert_eq!(h.last(), "Hole note Ø6.5 THRU placed.");
+    assert_eq!(keyed(&h), [1, 2, 5]);
+
+    // a second run: a circle of 6.5 fits no thread of the list; the typed text is counted like a hole
+    let mut h = plate();
+    h.ty(&["TN", "F"]);
+    assert_eq!(h.prompt(), "Select the circle of the thread [Find equal: on/Several circles]:");
+    h.click(13.25, 10.0);
+    assert_eq!(h.prompt(), P_NONE);
+    h.ty(&["M7x1", ""]);
+    assert_eq!(h.printed(), ["Command: THREADNOTE", FIND_ON, "Thread note 4X M7X1 THRU placed."]);
+    is(&h, 8, "4X M7X1 THRU", &[(13.25, 10.0), (25.75, 10.0)]);
+    assert_eq!(record(&h, 8, HN), json!(["HN1", key_of(&h, 1), "t", "0", "M7x1", "0", 4, "0", SET]));
+}
+
+/// A thread note follows its circle like a hole note: the leader's start stays on the circle; the thread's name is
+/// what was chosen, so a new size does not change the words.
+#[test]
+fn threadnote_follows_its_circle() {
+    let mut h = H::load(json!({ "layers": [{ "name": "0" }], "entities": [circ(1, 10.0, 10.0, 3.0, "0")] }));
+    h.ty(&["TN"]);
+    h.click(10.0, 13.0);
+    h.ty(&["", "12"]);
+    assert_eq!(h.last(), "Thread note M6 ↧12 placed.");
+    is(&h, 2, "M6 ↧12", &[(10.0, 13.0), (10.0, 25.5)]);
+    set_r(&h, 1, 5.0);
+    is(&h, 2, "M6 ↧12", &[(10.0, 15.0), (10.0, 27.5)]);
+    set_c(&h, 1, -10.0, 0.0);
+    is(&h, 2, "M6 ↧12", &[(-10.0, 5.0), (-10.0, 17.5)]);
+    assert_eq!(h.undo_depth(), 3);
+    h.ty(&["U", "U"]);
+    is(&h, 2, "M6 ↧12", &[(10.0, 13.0), (10.0, 25.5)]);
+}
