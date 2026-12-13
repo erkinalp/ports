@@ -6,6 +6,7 @@
 //!                      count when Find equal is on (same radius, same layer). Option F switches Find equal; option S
 //!                      takes several circles and makes one note for each size.
 //! THREADNOTE (TN)      pick a circle: a list of threads near its diameter (or type any text), then the depth.
+//! CBORENOTE (CBN)      pick the hole or its counter circle (found by their shared centre): hole and counterbore.
 //! ```
 //!
 //! One undo step each. A note keeps its circle's key (two keys for a counterbore or countersink): when a circle is
@@ -22,7 +23,8 @@ use cc_cad::entity::{Entity, Geo, Mleader};
 use cc_cad::{Doc, DocError, Obj, js};
 use cc_cad_geom::chamfernote::{key_of, length_writer, new_key};
 use cc_cad_geom::holenote::{
-    Cir, Groups, Note, NoteKind, ThreadSize, cir_of, equal_circles, groups_of, hole_text, note_xd, thread_text, threads_near,
+    Bore, BoreKind, BoreNote, Cir, Groups, Note, NoteKind, Pair, ThreadSize, bore_text, cir_of, concentric_pair, equal_circles,
+    equal_pairs, groups_of, hole_text, note_xd, note_xd2, thread_text, threads_near,
 };
 use cc_cad_geom::jsmath::JsMath;
 use cc_geom::P2;
@@ -133,6 +135,49 @@ pub fn place_hole_note(c: &Ctx, id: u64, spec: &NoteSpec, groups: Option<&Groups
             thread: g.thread,
         };
         note.extra.insert("xd".into(), note_xd(&record));
+        d.add_id(note).map(Some)
+    })?;
+    Ok(made.map(|id| (id, text)))
+}
+
+/// What a counterbore or countersink note says besides its two circles: the hole's depth (None = through), the
+/// counterbore's depth or the countersink's included angle (`cdepth`), the count, and the angle of the leader.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BoreSpec {
+    pub depth: Option<f64>,
+    pub cdepth: f64,
+    pub count: u32,
+    pub ang: f64,
+}
+
+/// Place a counterbore or countersink note over `pair` (`placeBoreNote`); the leader starts on the outer circle.
+/// One undo step → the new note's id and what it says; None when a circle of the pair is gone.
+pub fn place_bore_note(c: &Ctx, pair: &Pair, kind: BoreKind, spec: &BoreSpec, groups: Option<&Groups>) -> R<Option<(u64, String)>> {
+    let (g, text) = {
+        let d = c.doc();
+        let g = groups.cloned().unwrap_or_else(|| groups_of(&d, None));
+        let num = length_writer(&d, Some(&g.set));
+        let bore = Bore {
+            kind,
+            dia: 2.0 * pair.hole.r,
+            depth: spec.depth,
+            outer: 2.0 * pair.outer.r,
+            cdepth: spec.cdepth,
+            angle: spec.cdepth,
+            count: spec.count,
+        };
+        let text = bore_text(&g.hole, &bore, &num);
+        (g, text)
+    };
+    let ang = spec.ang;
+    let out = &pair.outer;
+    let p0 = P2::new(out.cx + ang.jcos() * out.r, out.cy + ang.jsin() * out.r);
+    let mut note = leader(c, p0, ang, text.clone());
+    let made = c.change(if kind == BoreKind::Sink { "CSINKNOTE" } else { "CBORENOTE" }, |d| {
+        let (Some(key), Some(key2)) = (circle_key(d, pair.hole.id)?, circle_key(d, pair.outer.id)?) else { return Ok(None) };
+        let record =
+            BoreNote { key, key2, kind, depth: spec.depth.unwrap_or(0.0), cdepth: spec.cdepth, count: spec.count, ang, hole: g.hole };
+        note.extra.insert("xd".into(), note_xd2(&record));
         d.add_id(note).map(Some)
     })?;
     Ok(made.map(|id| (id, text)))
@@ -300,4 +345,39 @@ pub async fn threadnote(c: Ctx) -> R {
     }
     c.set_selection(&[]);
     Ok(())
+}
+
+/// CBORENOTE and CSINKNOTE (`boreCommand`): the two circles are found by their shared centre.
+async fn bore_command(c: Ctx, kind: BoreKind) -> R {
+    loop {
+        let Some(Picked::One { e, at }) = pick_circle(&c, "bore.prompt", false).await? else { return Ok(()) };
+        let pair = concentric_pair(&c.doc(), e.id);
+        let Some(pair) = pair else {
+            c.print(&c.t("bore.err.none"));
+            continue;
+        };
+        let count = if find_equal(&c) { equal_pairs(&c.doc(), &pair) } else { 1 };
+        let depth = ask_depth(&c).await?;
+        let cdepth = match kind {
+            BoreKind::Bore => match c.number(c.t("bore.depth"), Opts { default: Some(Def::Num(0.0)), ..Opts::default() }).await? {
+                Reply::Num(v) if v.is_finite() && v > 0.0 => v,
+                _ => 0.0,
+            },
+            BoreKind::Sink => match c.number(c.t("bore.angle"), Opts { default: Some(Def::Num(90.0)), ..Opts::default() }).await? {
+                Reply::Num(v) if v.is_finite() && v > 0.0 && v < 180.0 => v,
+                _ => 90.0,
+            },
+        };
+        let spec = BoreSpec { depth, cdepth, count, ang: angle_from(&pair.outer, Some(at)) };
+        if let Some((_, text)) = place_bore_note(&c, &pair, kind, &spec, None)? {
+            c.print(&c.tv("bore.done", &[("text", text)]));
+        }
+        c.set_selection(&[]);
+        return Ok(());
+    }
+}
+
+/// `CBORENOTE` (`CBN`).
+pub async fn cborenote(c: Ctx) -> R {
+    bore_command(c, BoreKind::Bore).await
 }

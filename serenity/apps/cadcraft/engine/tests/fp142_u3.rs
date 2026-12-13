@@ -701,3 +701,140 @@ fn threadnote_follows_its_circle() {
     h.ty(&["U", "U"]);
     is(&h, 2, "M6 ↧12", &[(10.0, 13.0), (10.0, 25.5)]);
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// CBORENOTE (FP142.12)
+
+const HN2: &str = "CADCRAFT_HOLENOTE2";
+const P_BORE: &str = "Select the hole or its counter circle (a circle with another circle around or inside it) [Find equal: off]:";
+const P_BORE_ON: &str = "Select the hole or its counter circle (a circle with another circle around or inside it) [Find equal: on]:";
+const P_BORE_DEPTH: &str = "Depth of the counterbore (0 to leave it out) <0>:";
+/// The wording a counterbore or countersink note keeps: the hole group alone.
+const SET_H: &str = "{\"h\":{\"ord\":\"cdp\",\"sep\":\" \",\"sym\":\"sym\",\"thru\":\"THRU\",\"up\":true}}";
+const SET_H_WORDS: &str = "{\"h\":{\"ord\":\"cdp\",\"sep\":\" \",\"sym\":\"words\",\"thru\":\"THRU\",\"up\":false}}";
+
+/// Two holes of 6.5 with a counter circle of 11, one of 6 with a counter circle of 12, a lone circle, and a line
+/// when asked (the drawing of `holenote.mjs`'s "counterbore, countersink", plus the line).
+fn bores(line: bool) -> H {
+    let mut ents = vec![
+        circ(1, 10.0, 10.0, 3.25, "0"),
+        circ(2, 10.0, 10.0, 5.5, "0"),
+        circ(3, 40.0, 10.0, 3.25, "0"),
+        circ(4, 40.0, 10.0, 5.5, "0"),
+        circ(5, 70.0, 10.0, 3.0, "0"),
+        circ(6, 70.0, 10.0, 6.0, "0"),
+        circ(7, 100.0, 10.0, 2.0, "0"),
+    ];
+    if line {
+        ents.push(json!({ "id": 8, "type": "line", "layer": "0", "x1": 0, "y1": 50, "x2": 50, "y2": 50 }));
+    }
+    H::load(json!({ "layers": [{ "name": "0" }], "entities": ents }))
+}
+
+/// One pick on either circle finds the pair by the shared centre; the hole's depth and the counterbore's depth are
+/// asked; the leader starts on the outer circle. Both circles get keys and the note's record names them (hole first);
+/// all of it is one undo step. A lone circle and a line say why and ask again. Find equal counts the equal pairs.
+/// One run of the reference, typed in the same order; `holenote.mjs` has "2X Ø6.5 THRU ⌴ Ø11 ↧6.5" and the words
+/// form for the same sizes.
+#[test]
+fn cborenote_finds_the_two_circles_and_writes_the_hole_and_its_counterbore() {
+    let mut h = bores(true);
+    h.ty(&["CBORENOTE"]);
+    assert_eq!(h.prompt(), P_BORE);
+    h.click(102.0, 10.0);
+    assert_eq!(h.prompt(), P_BORE, "it asks again");
+    h.click(20.0, 50.0);
+    h.click(15.5, 10.0);
+    assert_eq!(h.prompt(), P_DEPTH);
+    h.ty(&[""]);
+    assert_eq!(h.prompt(), P_BORE_DEPTH);
+    h.ty(&["6.5"]);
+    assert_eq!(
+        h.printed(),
+        [
+            "Command: CBORENOTE",
+            "That circle has no circle with the same center to pair with.",
+            "That is not a circle.",
+            "Hole note Ø6.5 THRU ⌴ Ø11 ↧6.5 placed.",
+        ]
+    );
+    assert!(!h.running());
+    assert_eq!(notes(&h), [9]);
+    is(&h, 9, "Ø6.5 THRU ⌴ Ø11 ↧6.5", &[(15.5, 10.0), (28.0, 10.0)]);
+    let (e, m) = (entity(&h, 9), leader(&h, 9));
+    assert_eq!((e.layer.as_deref(), m.dir, m.h), (Some("0"), Some(1.0), Some(2.5)));
+    assert_eq!(m.st.map(Value::Object), Some(json!({ "asz": 2.5, "dogleg": 2.5, "gap": 0.625 })));
+    assert_eq!(keyed(&h), [1, 2]);
+    let (k1, k2) = (key_of(&h, 1), key_of(&h, 2));
+    assert!(k1 != k2 && k1.len() == 11 && k2.len() == 11, "{k1} {k2}");
+    assert_eq!(
+        xd_of(&h, 9),
+        Some(
+            json!({ "CADCRAFT_HOLENOTE2": [[1000, "HN2"], [1000, k1], [1000, k2], [1000, "b"], [1000, "0"], [1000, "6.5"], [1070, 1], [1000, "0"], [1000, SET_H]] })
+        )
+    );
+    assert_eq!(h.undo_depth(), 1, "the two keys and the note are one undo step");
+    assert!(h.sel().is_empty());
+
+    // picked on the hole: the same pair, and the leader still starts on the outer circle; no counterbore depth
+    h.ty(&["CBN"]);
+    h.click(10.0, 13.25);
+    h.ty(&["12", ""]);
+    assert_eq!(h.last(), "Hole note Ø6.5 ↧12 ⌴ Ø11 placed.");
+    is(&h, 10, "Ø6.5 ↧12 ⌴ Ø11", &[(10.0, 15.5), (10.0, 28.0)]);
+    assert_eq!(record(&h, 10, HN2), json!(["HN2", k1, k2, "b", "12", "0", 1, HALF_PI, SET_H]));
+    // Find equal: two pairs of 6.5 in 11; a depth below 0 is none
+    h.ty(&["CBN", "F"]);
+    assert_eq!(h.last(), FIND_ON);
+    assert_eq!(h.prompt(), P_BORE_ON);
+    h.click(40.0, 15.5);
+    h.ty(&["", "-2"]);
+    assert_eq!(h.last(), "Hole note 2X Ø6.5 THRU ⌴ Ø11 placed.");
+    is(&h, 11, "2X Ø6.5 THRU ⌴ Ø11", &[(40.0, 15.5), (40.0, 28.0)]);
+    assert_eq!(record(&h, 11, HN2), json!(["HN2", key_of(&h, 3), key_of(&h, 4), "b", "0", "0", 2, HALF_PI, SET_H]));
+    // words mode, lower case
+    set_mech(&h, json!({ "hole": { "sym": "words", "up": false } }));
+    h.ty(&["CBN"]);
+    h.click(4.5, 10.0);
+    h.ty(&["20", "6"]);
+    assert_eq!(h.last(), "Hole note 2x DIA 6.5 DEEP 20 CBORE DIA 11 DEEP 6 placed.");
+    is(&h, 12, "2x DIA 6.5 DEEP 20 CBORE DIA 11 DEEP 6", &[(4.5, 10.0), (-8.0, 10.000000000000002)]);
+    assert_eq!(leader(&h, 12).dir, Some(-1.0));
+    assert_eq!(record(&h, 12, HN2), json!(["HN2", k1, k2, "b", "20", "6", 2, "3.141592653589793", SET_H_WORDS]));
+    assert_eq!((h.count(), h.undo_depth()), (12, 4));
+    // Enter at the first question ends the command
+    h.ty(&["CBN", ""]);
+    assert!(!h.running());
+    assert_eq!((h.count(), h.undo_depth()), (12, 4));
+}
+
+/// A counterbore note follows both of its circles: the outer one moves the leader's start and changes the
+/// counterbore's diameter, the inner one the hole's (`holenote.mjs` asserts the same two texts). Undo takes each
+/// back; MOVE of the pair moves the note; an outer circle made smaller than the hole leaves the note as it is.
+#[test]
+fn cborenote_follows_both_of_its_circles() {
+    let mut h = bores(false);
+    h.ty(&["CBN", "F"]);
+    h.click(15.5, 10.0);
+    h.ty(&["", "6.5"]);
+    assert_eq!(h.last(), "Hole note 2X Ø6.5 THRU ⌴ Ø11 ↧6.5 placed.");
+    is(&h, 8, "2X Ø6.5 THRU ⌴ Ø11 ↧6.5", &[(15.5, 10.0), (28.0, 10.0)]);
+    set_r(&h, 2, 6.0);
+    is(&h, 8, "2X Ø6.5 THRU ⌴ Ø12 ↧6.5", &[(16.0, 10.0), (28.5, 10.0)]);
+    set_r(&h, 1, 3.5);
+    is(&h, 8, "2X Ø7 THRU ⌴ Ø12 ↧6.5", &[(16.0, 10.0), (28.5, 10.0)]);
+    h.eng.doc_mut().undo();
+    h.eng.doc_mut().undo();
+    is(&h, 8, "2X Ø6.5 THRU ⌴ Ø11 ↧6.5", &[(15.5, 10.0), (28.0, 10.0)]);
+    set_r(&h, 1, 3.5);
+    set_r(&h, 2, 6.0);
+    h.set_sel(&[1, 2]);
+    h.ty(&["MOVE", "0,0", "0,20"]);
+    is(&h, 8, "2X Ø7 THRU ⌴ Ø12 ↧6.5", &[(16.0, 30.0), (28.5, 30.0)]);
+    assert_eq!(h.undo_depth(), 4);
+    h.ty(&["U"]);
+    is(&h, 8, "2X Ø7 THRU ⌴ Ø12 ↧6.5", &[(16.0, 10.0), (28.5, 10.0)]);
+    // the outer circle made smaller than the hole: there is no counterbore to write, the note stays
+    set_r(&h, 2, 3.0);
+    is(&h, 8, "2X Ø7 THRU ⌴ Ø12 ↧6.5", &[(16.0, 10.0), (28.5, 10.0)]);
+}
