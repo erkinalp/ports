@@ -2762,10 +2762,13 @@ impl Session {
     }
 
     /// Recompute the suggestion list from the line being typed (`SER122`). It shows while the line is one word: once a
-    /// space is typed the command is settled and what follows is the engine's own argument, not a name.
+    /// space is typed the command is settled and what follows is the engine's own argument, not a name. It does not
+    /// show while a command is asking: what is typed then is an answer, and Enter on a listed name would send that
+    /// name in the answer's place (`ALL` at "Select objects" went to the engine as GCPARALLEL; FP142.16).
     fn refresh_palette(&mut self) {
         let word = self.line.trim().to_string();
-        self.palette = if word.is_empty() || self.line.contains(char::is_whitespace) || self.qs.is_some() || self.find.is_some() {
+        let asking = self.engine.expects().is_some();
+        self.palette = if word.is_empty() || asking || self.line.contains(char::is_whitespace) || self.qs.is_some() || self.find.is_some() {
             None
         } else {
             let items: Vec<(String, String)> =
@@ -4424,8 +4427,12 @@ impl App for Session {
                 self.line.pop();
                 self.refresh_palette();
             }
-            // an empty line means the view keys work; once something is typed, every printable character is text
-            Ok(c) if self.line.is_empty() && cc_serenity_gui::commands::for_key(c).is_some() => self.ui.key(key, mods),
+            // an empty line means the view keys work; once something is typed, every printable character is text.
+            // While a command is asking, the first character is text too: the view keys include `1` and `-`, so a
+            // radius typed as 10 reached the command as 0 and a point typed as -5,3 as 5,3 (FP142.16).
+            Ok(c) if self.line.is_empty() && self.engine.expects().is_none() && cc_serenity_gui::commands::for_key(c).is_some() => {
+                self.ui.key(key, mods)
+            }
             Ok(c) if c.is_ascii_graphic() || c == ' ' => {
                 self.line.push(c);
                 self.refresh_palette();
@@ -4514,6 +4521,40 @@ mod tests {
         assert!(!line.is_empty(), "QRCODE asked nothing");
         assert!(!line.contains("qr."), "the prompt is a key name: {line:?}");
         assert!(line.contains(' '), "the prompt is a key name: {line:?}");
+    }
+
+    #[test]
+    fn an_answer_typed_at_a_prompt_reaches_the_command_as_typed() {
+        // FP142.16, seen in a guest: CIRCLE, 0,0, 10 drew nothing, because `1` is a view key and the radius arrived
+        // as 0; and ALL at HOLENOTE's "Select the circles" selected nothing, because the suggestion list was up and
+        // Enter sent the name it showed.
+        let circles = |s: &Session| -> Vec<f64> {
+            s.engine.doc().entities().filter_map(|e| if let cc_cad::entity::Geo::Circle(c) = &e.geo { Some(c.r) } else { None }).collect()
+        };
+        let mut s = session();
+        let before = circles(&s).len();
+        let zoom = s.ui.view.zoom;
+        for line in ["CIRCLE", "-12,1", "10"] {
+            s.type_line(line);
+            if line != "CIRCLE" {
+                assert_eq!(s.line, line, "the line is what was typed");
+            }
+            s.key(13, 0);
+        }
+        assert_eq!(s.ui.view.zoom, zoom, "a digit typed as an answer changed the view");
+        let after = circles(&s);
+        assert_eq!(after.len(), before + 1, "CIRCLE with a typed radius drew no circle");
+        assert!(after.iter().any(|r| (r - 10.0).abs() < 1e-9), "the radius is not the 10 that was typed: {after:?}");
+        // an answer is not a command name: no list, and Enter sends the word itself
+        for line in ["HOLENOTE", "S"] {
+            s.type_line(line);
+            s.key(13, 0);
+        }
+        s.type_line("ALL");
+        assert!(s.palette.is_none(), "the suggestion list is up over an answer");
+        s.key(13, 0);
+        s.key(13, 0);
+        assert_eq!(s.engine.expects(), Some(cc_engine::prompt::Kind::Number), "ALL selected no circle: {}", s.shared.borrow().line());
     }
 
     #[test]
