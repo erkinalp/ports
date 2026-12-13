@@ -971,6 +971,8 @@ impl Engine {
         cc_cad_geom::dimbreak::install();
         // chamfernote-cmd.js `Doc.editHooks.add(…)`: a chamfer note follows its chamfer
         cc_cad_geom::chamfernote::install();
+        // holenote-cmd.js `Doc.editHooks.add(…)`: a hole, thread, counterbore or countersink note follows its circle
+        cc_cad_geom::holenote::install();
         cc_cad::i18n::set_catalog(lang.cat());
         cc_gcons::finish_load(&mut doc);
         let sh = Rc::new(Shared {

@@ -1,9 +1,11 @@
-//! chamfernote.js (CadCraft 0.14.0, MW.336): chamfer notes — the note of a chamfer, such as `2 x 45°`, `2 x 2`, `C2`,
+//! chamfernote.js (CadCraft 0.14.0, MW.336; the settings as 0.14.2 keeps them): chamfer notes — the note of a chamfer, such as `2 x 45°`, `2 x 2`, `C2`,
 //! or its length and angle, worked out from the chamfer line and the two lines it joins. Ported function for function;
 //! CHAMFERNOTE (`cc-engine/src/cmd/chamfernote.rs`) places the note.
 //!
 //! ```text
-//! Mech, clean_mech(v)                  the drawing's note settings { fmt, mult, place } (untrusted input is cleaned)
+//! Mech, clean_mech(v)                  the drawing's note settings { fmt, mult, place } (untrusted input is cleaned);
+//!                                      since 0.14.2 also the hole note, thread note and centre mark groups
+//!                                      (crate::holenote), for the drawing or for each dimension style
 //! segments_of(e)                       the straight pieces of a line or polyline
 //! chamfer_at(doc, id, at, piece)       → Chamfer { a, b, v, d1, d2, len, angle, lead, … } | ChamferErr
 //! chamfer_text(m, st, num)             the note's text for the measured chamfer under the settings
@@ -34,6 +36,7 @@ use cc_cad::{Doc, DocError, js};
 use cc_geom::P2;
 use serde_json::{Map, Value};
 
+use crate::holenote::{Cm, Hole, Thread, clean_cm, clean_hole, clean_thread};
 use crate::jsmath::JsMath;
 
 /// The note's formats (`FORMATS`): leg × angle, leg × leg, C and the leg, length / angle.
@@ -49,21 +52,50 @@ pub const MECH_KEY: &str = "mech";
 
 const D2R: f64 = core::f64::consts::PI / 180.0;
 
+/// The hole note, thread note and centre mark groups one dimension style keeps of its own (0.14.2, MW.609), each
+/// only when set.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct StyleGroups {
+    pub hole: Option<Hole>,
+    pub thread: Option<Thread>,
+    pub cm: Option<Cm>,
+}
+
 /// The note settings: `dec` (decimals of the note, 0 to 8, when it is not the dimensions' own) and `count` (ask how
-/// many identical features and write `4x` in front) are kept only when set.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// many identical features and write `4x` in front) are kept only when set. So are, since 0.14.2 (MW.609), the hole
+/// note, thread note and centre mark groups, `scope` when it is `style` (each dimension style keeps the three groups
+/// of its own) and then `styles`: a build without them drops these and keeps the rest.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Mech {
     pub fmt: &'static str,
     pub mult: &'static str,
     pub place: &'static str,
     pub dec: Option<u8>,
     pub count: bool,
+    pub hole: Option<Hole>,
+    pub thread: Option<Thread>,
+    pub cm: Option<Cm>,
+    /// `drawing` or `style` (crate::holenote::SCOPES)
+    pub scope: &'static str,
+    /// the groups each dimension style keeps, by style name, in the order the reference lists them
+    pub styles: Vec<(String, StyleGroups)>,
 }
 
 impl Default for Mech {
     /// `MECH_DEFAULTS`
     fn default() -> Self {
-        Mech { fmt: "multx", mult: "x", place: "leader", dec: None, count: false }
+        Mech {
+            fmt: "multx",
+            mult: "x",
+            place: "leader",
+            dec: None,
+            count: false,
+            hole: None,
+            thread: None,
+            cm: None,
+            scope: "drawing",
+            styles: Vec::new(),
+        }
     }
 }
 
@@ -72,17 +104,81 @@ fn one_of(list: &[&'static str], v: Option<&Value>) -> Option<&'static str> {
     list.iter().copied().find(|k| *k == s)
 }
 
+/// `grp(v)`: a group is kept when it is an object (a list counts, as it does in the reference, and cleans to the
+/// defaults).
+fn group(v: Option<&Value>) -> Option<&Value> {
+    v.filter(|v| v.is_object() || v.is_array())
+}
+
+/// The three groups an object carries, each only when set.
+fn style_groups(v: &Value) -> StyleGroups {
+    StyleGroups {
+        hole: group(v.get("hole")).map(|g| clean_hole(Some(g))),
+        thread: group(v.get("thread")).map(|g| clean_thread(Some(g))),
+        cm: group(v.get("cm")).map(|g| clean_cm(Some(g))),
+    }
+}
+
+/// The number a key is when the reference's objects list it first: a whole number below 2^32 − 1 written without a
+/// sign or leading zeros. Such keys come first, in ascending order; the others follow in the order they were written.
+fn index_key(k: &str) -> Option<u32> {
+    if k.is_empty() || (k.len() > 1 && k.starts_with('0')) || !k.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    k.parse::<u32>().ok().filter(|n| *n != u32::MAX)
+}
+
+/// The groups each dimension style keeps (`cleanMech`'s `styles`): a style name is 1 to 255 characters, and a style
+/// whose value is no object is dropped.
+fn clean_styles(v: Option<&Value>) -> Vec<(String, StyleGroups)> {
+    let entries: Vec<(String, &Value)> = match v {
+        Some(Value::Object(o)) => o.iter().map(|(k, v)| (k.clone(), v)).collect(),
+        Some(Value::Array(a)) => a.iter().enumerate().map(|(i, v)| (i.to_string(), v)).collect(),
+        _ => Vec::new(),
+    };
+    let mut out: Vec<(String, StyleGroups)> = Vec::new();
+    for (k, v) in entries {
+        // `by['__proto__'] = …` names no style in the reference
+        if k.is_empty() || k.encode_utf16().count() > 255 || k == "__proto__" || group(Some(v)).is_none() {
+            continue;
+        }
+        out.push((k, style_groups(v)));
+    }
+    // the order `Object.entries` lists them in
+    out.sort_by_key(|(k, _)| index_key(k).map_or((1u8, 0u32), |n| (0u8, n)));
+    out
+}
+
 /// The settings from untrusted input (`cleanMech`).
 pub fn clean_mech(v: Option<&Value>) -> Mech {
     let d = Mech::default();
     let Some(o) = v.and_then(Value::as_object) else { return d };
     let dec = o.get("dec").and_then(Value::as_f64).filter(|n| n.fract() == 0.0 && (0.0..=8.0).contains(n));
+    let by_style = o.get("scope").and_then(Value::as_str) == Some("style");
     Mech {
         fmt: one_of(&FORMATS, o.get("fmt")).unwrap_or(d.fmt),
         mult: one_of(&MULTS, o.get("mult")).unwrap_or(d.mult),
         place: one_of(&PLACES, o.get("place")).unwrap_or(d.place),
         dec: dec.and_then(|n| (0u8..=8).find(|k| f64::from(*k) == n)),
         count: o.get("count") == Some(&Value::Bool(true)),
+        hole: group(o.get("hole")).map(|g| clean_hole(Some(g))),
+        thread: group(o.get("thread")).map(|g| clean_thread(Some(g))),
+        cm: group(o.get("cm")).map(|g| clean_cm(Some(g))),
+        scope: if by_style { "style" } else { d.scope },
+        styles: if by_style { clean_styles(o.get("styles")) } else { Vec::new() },
+    }
+}
+
+/// The groups that are set, written into `m` in the reference's order.
+fn put_groups(m: &mut Map<String, Value>, hole: Option<&Hole>, thread: Option<&Thread>, cm: Option<&Cm>) {
+    if let Some(h) = hole {
+        m.insert("hole".into(), h.to_value());
+    }
+    if let Some(t) = thread {
+        m.insert("thread".into(), t.to_value());
+    }
+    if let Some(c) = cm {
+        m.insert("cm".into(), c.to_value());
     }
 }
 
@@ -98,6 +194,19 @@ impl Mech {
         }
         if self.count {
             m.insert("count".into(), Value::Bool(true));
+        }
+        put_groups(&mut m, self.hole.as_ref(), self.thread.as_ref(), self.cm.as_ref());
+        if self.scope == "style" {
+            m.insert("scope".into(), Value::String("style".into()));
+            let mut by = Map::new();
+            for (k, g) in &self.styles {
+                let mut o = Map::new();
+                put_groups(&mut o, g.hole.as_ref(), g.thread.as_ref(), g.cm.as_ref());
+                by.insert(k.clone(), Value::Object(o));
+            }
+            if !by.is_empty() {
+                m.insert("styles".into(), Value::Object(by));
+            }
         }
         Value::Object(m)
     }
@@ -384,7 +493,7 @@ pub fn note_xd(key: &str, piece: usize, st: &Mech, k1: &str, k2: &str, n: u32) -
 }
 
 /// What a note keeps about its chamfer.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Note {
     /// the chamfer's key
     pub key: String,
@@ -506,9 +615,11 @@ pub fn follow(doc: &mut Doc, touched: &[String]) -> Result<(), DocError> {
 }
 
 /// Turn the pass on (`Doc.editHooks.add(…)` when `chamfernote-cmd.js` loads): after this, `Doc::change` runs
-/// [`follow`] before it records a step that touched a keyed object of the model. The engine installs it once.
+/// [`follow`] before it records a step that touched a keyed object of the model. The engine installs it once. The
+/// drawing keeps one such pass, so what is installed is the one that runs this module's [`follow`] and then the hole
+/// notes' ([`crate::holenote::follow_notes`], 0.14.2).
 pub fn install() {
-    cc_cad::doc::install_key_hook(follow);
+    cc_cad::doc::install_key_hook(crate::holenote::follow_notes);
 }
 
 #[cfg(test)]
@@ -658,7 +769,7 @@ mod tests {
         assert_eq!(clean_mech(None), Mech::default());
         assert_eq!(clean_mech(Some(&json!("x"))), Mech::default());
         let full = clean_mech(Some(&json!({ "fmt": "c", "mult": "×", "place": "along", "dec": 3, "count": true })));
-        assert_eq!(full, Mech { fmt: "c", mult: "×", place: "along", dec: Some(3), count: true });
+        assert_eq!(full, Mech { fmt: "c", mult: "×", place: "along", dec: Some(3), count: true, ..Mech::default() });
         assert_eq!(full.to_value(), json!({ "fmt": "c", "mult": "×", "place": "along", "dec": 3, "count": true }));
         assert_eq!(clean_mech(Some(&json!({ "fmt": "nope", "mult": "X", "place": 5, "dec": 9, "count": 1 }))), Mech::default());
         assert_eq!(clean_mech(Some(&json!({ "dec": 2.5 }))), Mech::default());
@@ -668,6 +779,70 @@ mod tests {
         let got: Vec<String> = [0, 1, 2, 4, 999, 1000].into_iter().map(|n| count_prefix(n, "x")).collect();
         assert_eq!(got, ["", "", "2x ", "4x ", "999x ", ""]);
         assert_eq!(count_prefix(4, "×"), "4 × ");
+    }
+
+    /// 0.14.2 (MW.609). Expected values: the reference's own test (`tests/tools/cadcraft-test/holenote.mjs`, "settings")
+    /// for the first two cases, and `JSON.stringify(cleanMech(input))` of 0.14.2's `chamfernote.js` under Node for
+    /// every text.
+    #[test]
+    fn the_hole_thread_and_centre_mark_groups_are_kept_only_when_set() {
+        let text = |v: Value| serde_json::to_string(&clean_mech(Some(&v)).to_value()).expect("JSON");
+        const HOLE: &str = r#"{"ord":"cdp","sep":" ","sym":"sym","thru":"THRU","up":true}"#;
+        // holenote.mjs: a file without the new fields is as before
+        assert_eq!(serde_json::to_string(&clean_mech(None).to_value()).expect("JSON"), r#"{"fmt":"multx","mult":"x","place":"leader"}"#);
+        assert_eq!(text(json!({ "fmt": "c" })), r#"{"fmt":"c","mult":"x","place":"leader"}"#);
+        // holenote.mjs: groups kept and cleaned; a style with no name is dropped
+        let m1 = json!({ "hole": { "ord": "dpc", "up": false }, "cm": { "size": 3, "lines": true, "over": 3 }, "scope": "style",
+            "styles": { "A": { "hole": { "sym": "words" } }, "": { "hole": {} } } });
+        let m = clean_mech(Some(&m1));
+        assert_eq!((m.hole.map(|h| (h.ord, h.up)), m.cm.map(|c| c.over), m.scope), (Some(("dpc", false)), Some(3.0), "style"));
+        assert_eq!(m.styles.iter().map(|(k, g)| (k.as_str(), g.hole.map(|h| h.sym))).collect::<Vec<_>>(), [("A", Some("words"))]);
+        assert_eq!(
+            text(m1),
+            r#"{"fmt":"multx","mult":"x","place":"leader","hole":{"ord":"dpc","sep":" ","sym":"sym","thru":"THRU","up":false},"cm":{"size":3,"lines":true,"over":3,"pct":false},"scope":"style","styles":{"A":{"hole":{"ord":"cdp","sep":" ","sym":"words","thru":"THRU","up":true}}}}"#
+        );
+        // a group that is a list cleans to the defaults; one that is no object is not set; styles count only per style
+        assert_eq!(
+            text(json!({ "hole": [], "thread": 5, "cm": "x", "scope": "drawing", "styles": { "A": { "hole": {} } } })),
+            format!(r#"{{"fmt":"multx","mult":"x","place":"leader","hole":{HOLE}}}"#)
+        );
+        assert_eq!(text(json!({ "scope": "style" })), r#"{"fmt":"multx","mult":"x","place":"leader","scope":"style"}"#);
+        assert_eq!(
+            text(json!({ "scope": "style", "styles": { "A": 5, "B": null } })),
+            r#"{"fmt":"multx","mult":"x","place":"leader","scope":"style"}"#
+        );
+        // style names that are whole numbers come first, as the reference's objects list them; a name is at most 255
+        // characters; a style with no group is kept empty
+        let mut styles = Map::new();
+        styles.insert("B".into(), json!({}));
+        styles.insert("10".into(), json!({ "thread": { "pitch": true } }));
+        styles.insert("2".into(), json!({ "cm": { "size": 1 } }));
+        styles.insert("k".repeat(256), json!({ "hole": {} }));
+        styles.insert("k".repeat(255), json!({ "hole": {} }));
+        assert_eq!(
+            text(json!({ "scope": "style", "styles": styles })),
+            format!(
+                r#"{{"fmt":"multx","mult":"x","place":"leader","scope":"style","styles":{{"2":{{"cm":{{"size":1,"lines":false,"over":0,"pct":false}}}},"10":{{"thread":{{"pitch":true,"dword":"sym","sep":" "}}}},"B":{{}},"{}":{{"hole":{HOLE}}}}}}}"#,
+                "k".repeat(255)
+            )
+        );
+        let full = json!({ "fmt": "c", "mult": "×", "place": "along", "dec": 3, "count": true, "hole": {}, "thread": { "pitch": true }, "cm": {},
+            "scope": "style", "styles": { "Alt": { "hole": { "sep": ", " }, "thread": {}, "cm": { "over": 2, "pct": true } } } });
+        let want = r#"{"fmt":"c","mult":"×","place":"along","dec":3,"count":true,"hole":{"ord":"cdp","sep":" ","sym":"sym","thru":"THRU","up":true},"thread":{"pitch":true,"dword":"sym","sep":" "},"cm":{"size":0,"lines":false,"over":0,"pct":false},"scope":"style","styles":{"Alt":{"hole":{"ord":"cdp","sep":", ","sym":"sym","thru":"THRU","up":true},"thread":{"pitch":false,"dword":"sym","sep":" "},"cm":{"size":0,"lines":false,"over":2,"pct":true}}}}"#;
+        assert_eq!(text(full.clone()), want);
+        // what was cleaned cleans to itself, so a drawing that carries the groups keeps them through CHAMFERNOTE's
+        // Settings (which writes the cleaned settings back)
+        assert_eq!(text(clean_mech(Some(&full)).to_value()), want);
+        // `__proto__` names no style in the reference; styles given as a list are named by their places
+        let proto: Value = serde_json::from_str(r#"{"scope":"style","styles":{"__proto__":{"hole":{}},"A":{"hole":{}}}}"#).expect("JSON");
+        assert_eq!(
+            text(proto),
+            format!(r#"{{"fmt":"multx","mult":"x","place":"leader","scope":"style","styles":{{"A":{{"hole":{HOLE}}}}}}}"#)
+        );
+        assert_eq!(
+            text(json!({ "scope": "style", "styles": [{ "hole": { "up": false } }] })),
+            r#"{"fmt":"multx","mult":"x","place":"leader","scope":"style","styles":{"0":{"hole":{"ord":"cdp","sep":" ","sym":"sym","thru":"THRU","up":false}}}}"#
+        );
     }
 
     #[test]

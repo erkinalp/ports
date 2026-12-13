@@ -19,6 +19,7 @@ pub mod flatview;
 pub mod geomclean;
 pub mod gisimport;
 pub mod hatch;
+pub mod holenote;
 pub mod inquiry;
 mod kindlayers;
 mod layerfilters;
@@ -108,6 +109,8 @@ pub struct Memo {
     pub tcircle_offset: Option<f64>,
     /// BOXJOINT's last recipe (`engine.boxKept`)
     pub boxjoint: Option<boxjoint::Kept>,
+    /// HOLENOTE's Find equal switch, shared by THREADNOTE, CBORENOTE and CSINKNOTE (holenote-cmd.js `findEqual`)
+    pub hole_find_equal: bool,
     /// CLEANUP's gap, angle and kinds (`E.geomClean`)
     pub cleanup: Option<geomclean::CleanupMemo>,
 }
@@ -384,6 +387,8 @@ pub static COMMANDS: &[CmdDef] = &[
     def("CHAMFERNOTE", &["CHN"], |c| Box::pin(chamfernote::chamfernote(c))),
     CmdDef { no_repeat: true, ..def("BOXJOINT", &[], |c| Box::pin(boxjoint::boxjoint(c))) },
     CmdDef { no_repeat: true, ..def("-BOXJOINT", &[], |c| Box::pin(boxjoint::boxjoint(c))) },
+    // CadCraft 0.14.2's hole notes (holenote-cmd.js)
+    def("HOLENOTE", &["HN"], |c| Box::pin(holenote::holenote(c))),
 ];
 
 /// A command by name or alias with the routines' commands and the person's aliases (lisp/install.js puts them in
