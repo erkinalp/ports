@@ -951,6 +951,11 @@ pub fn paint_icon(painter: &egui::Painter, r: Rect, name: &str, color: Color32) 
             p.circle(10.0, 10.0, 7.0);
             p.line(&[(6.5, 10.0), (9.0, 12.5), (13.5, 7.5)]);
         }
+        "caret-down-square" => {
+            // a countersink note: a square with a filled caret pointing down
+            p.rect(3.5, 3.5, 16.5, 16.5);
+            p.fill(&[(6.5, 8.0), (13.5, 8.0), (10.0, 13.0)]);
+        }
         "hash" => {
             p.line(&[(8.0, 3.0), (6.5, 17.0)]);
             p.line(&[(13.5, 3.0), (12.0, 17.0)]);
