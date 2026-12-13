@@ -392,6 +392,7 @@ pub static COMMANDS: &[CmdDef] = &[
     def("THREADNOTE", &["TN"], |c| Box::pin(holenote::threadnote(c))),
     def("CBORENOTE", &["CBN"], |c| Box::pin(holenote::cborenote(c))),
     def("CSINKNOTE", &["CSN"], |c| Box::pin(holenote::csinknote(c))),
+    def("UPDATENOTES", &["UNOTES"], |c| Box::pin(holenote::updatenotes(c))),
 ];
 
 /// A command by name or alias with the routines' commands and the person's aliases (lisp/install.js puts them in

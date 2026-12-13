@@ -8,6 +8,7 @@
 //! THREADNOTE (TN)      pick a circle: a list of threads near its diameter (or type any text), then the depth.
 //! CBORENOTE (CBN)      pick the hole or its counter circle (found by their shared centre): hole and counterbore.
 //! CSINKNOTE (CSN)      the same for a countersink, with its included angle.
+//! UPDATENOTES (UNOTES) rewrite every such note with the present wording of the drawing's note settings.
 //! ```
 //!
 //! One undo step each. A note keeps its circle's key (two keys for a counterbore or countersink): when a circle is
@@ -25,7 +26,7 @@ use cc_cad::{Doc, DocError, Obj, js};
 use cc_cad_geom::chamfernote::{key_of, length_writer, new_key};
 use cc_cad_geom::holenote::{
     Bore, BoreKind, BoreNote, Cir, Groups, Note, NoteKind, Pair, ThreadSize, bore_text, cir_of, concentric_pair, equal_circles,
-    equal_pairs, groups_of, hole_text, note_xd, note_xd2, thread_text, threads_near,
+    equal_pairs, groups_of, hole_text, note_xd, note_xd2, rewrite, thread_text, threads_near,
 };
 use cc_cad_geom::jsmath::JsMath;
 use cc_geom::P2;
@@ -386,4 +387,13 @@ pub async fn cborenote(c: Ctx) -> R {
 /// `CSINKNOTE` (`CSN`).
 pub async fn csinknote(c: Ctx) -> R {
     bore_command(c, BoreKind::Sink).await
+}
+
+/// `UPDATENOTES` (`UNOTES`): every hole, thread, counterbore and countersink note written again with the present
+/// wording of the drawing's note settings (`updateNotes(doc, true)`), as one undo step.
+pub async fn updatenotes(c: Ctx) -> R {
+    let g = groups_of(&c.doc(), None);
+    let n = c.change("UPDATENOTES", |d| rewrite(d, &g, true, None))?;
+    c.print(&c.tv("hole.updated", &[("n", n.to_string())]));
+    Ok(())
 }

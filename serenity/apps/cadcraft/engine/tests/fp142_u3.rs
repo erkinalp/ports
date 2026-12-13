@@ -950,3 +950,382 @@ fn csinknote_follows_both_of_its_circles() {
     is(&h, 9, "Ø6 THRU ⌵ Ø12 X 82°", &[(76.0, 10.0), (88.5, 10.0)]);
     assert_eq!((h.undo_depth(), radius(&h, 5), radius(&h, 6)), (1, 3.0, 6.0));
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// UPDATENOTES (FP142.14)
+
+const UPDATED_1: &str = "1 notes rewritten with the Mechanical page's wording.";
+const UPDATED_0: &str = "0 notes rewritten with the Mechanical page's wording.";
+
+/// A placed note keeps the wording it was written with; UPDATENOTES writes every note again with the drawing's
+/// present note settings and puts that wording in the note's record, as one undo step. (`holenote.mjs` asserts the
+/// same change of the same note, "DIA … THRU 4x".) UNOTES is the same command, and Enter repeats it.
+#[test]
+fn updatenotes_rewrites_a_note_with_the_present_wording_as_one_undo_step() {
+    let mut h = plate();
+    let q = 3.25 * core::f64::consts::FRAC_1_SQRT_2;
+    h.ty(&["HOLENOTE", "F"]);
+    h.click(10.0 + q, 10.0 + q);
+    h.ty(&[""]);
+    set_mech(&h, json!({ "hole": { "sym": "words", "ord": "dpc", "up": false } }));
+    set_r(&h, 1, 5.0);
+    let at = [(13.535533905932738, 13.535533905932738), (22.374368670764582, 22.37436867076458)];
+    is(&h, 8, "4X Ø10 THRU", &at);
+    assert_eq!(h.undo_depth(), 2);
+
+    h.ty(&["UPDATENOTES"]);
+    assert!(!h.running());
+    assert_eq!(h.tail(2), ["Command: UPDATENOTES", UPDATED_1]);
+    is(&h, 8, "DIA 10 THRU 4x", &at);
+    let low = "{\"h\":{\"ord\":\"dpc\",\"sep\":\" \",\"sym\":\"words\",\"thru\":\"THRU\",\"up\":false},\"t\":{\"pitch\":false,\"dword\":\"sym\",\"sep\":\" \"}}";
+    let key = key_of(&h, 1);
+    assert_eq!(record(&h, 8, HN), json!(["HN1", key, "h", "0", "", "0", 4, QUARTER_PI, low]));
+    assert_eq!(h.undo_depth(), 3);
+    // the reference counts every note it writes, changed or not, and each run is a step
+    h.ty(&["UNOTES"]);
+    assert_eq!(h.tail(2), ["Command: UPDATENOTES", UPDATED_1]);
+    assert_eq!(h.undo_depth(), 4);
+    h.ty(&["U"]);
+    is(&h, 8, "DIA 10 THRU 4x", &at);
+    assert_eq!(h.undo_depth(), 3);
+    h.ty(&["U"]);
+    is(&h, 8, "4X Ø10 THRU", &at);
+    assert_eq!(record(&h, 8, HN), json!(["HN1", key, "h", "0", "", "0", 4, QUARTER_PI, SET]), "undo takes the record's wording back too");
+    assert_eq!(h.undo_depth(), 2);
+    h.ty(&[""]);
+    assert_eq!(h.tail(2), ["Command: UPDATENOTES", UPDATED_1]);
+    is(&h, 8, "DIA 10 THRU 4x", &at);
+}
+
+/// A thread note is written again with the thread settings: the pitch and the word for the depth.
+#[test]
+fn updatenotes_rewrites_a_thread_note() {
+    let mut h = H::load(json!({ "layers": [{ "name": "0" }], "entities": [circ(1, 10.0, 10.0, 3.0, "0")] }));
+    h.ty(&["TN"]);
+    h.click(10.0, 13.0);
+    h.ty(&["", "12"]);
+    set_r(&h, 1, 5.0);
+    set_c(&h, 1, -10.0, 0.0);
+    is(&h, 2, "M6 ↧12", &[(-10.0, 5.0), (-10.0, 17.5)]);
+    set_mech(&h, json!({ "thread": { "pitch": true, "dword": "words" }, "hole": { "up": false }, "dec": 0 }));
+    h.ty(&["UPDATENOTES"]);
+    assert_eq!(h.last(), UPDATED_1);
+    is(&h, 2, "M6x1 DEEP 12", &[(-10.0, 5.0), (-10.0, 17.5)]);
+    let set = "{\"h\":{\"ord\":\"cdp\",\"sep\":\" \",\"sym\":\"sym\",\"thru\":\"THRU\",\"up\":false},\"t\":{\"pitch\":true,\"dword\":\"words\",\"sep\":\" \"}}";
+    assert_eq!(record(&h, 2, HN), json!(["HN1", key_of(&h, 1), "t", "12", "M6", "1", 1, HALF_PI, set]));
+}
+
+/// Counterbore and countersink notes are written again too, from the sizes their circles have now. One run of the
+/// reference (`holenote.mjs` asserts the first rewrite, "2x DIA 7 THRU CBORE DIA 12 DEEP 6.5").
+#[test]
+fn updatenotes_rewrites_counterbore_and_countersink_notes() {
+    let mut h = bores(false);
+    h.ty(&["CBN", "F"]);
+    h.click(15.5, 10.0);
+    h.ty(&["", "6.5"]);
+    set_r(&h, 2, 6.0);
+    set_r(&h, 1, 3.5);
+    h.eng.doc_mut().undo();
+    h.eng.doc_mut().undo();
+    set_r(&h, 1, 3.5);
+    set_r(&h, 2, 6.0);
+    h.set_sel(&[1, 2]);
+    h.ty(&["MOVE", "0,0", "0,20", "U"]);
+    set_r(&h, 2, 3.0);
+    h.eng.doc_mut().undo();
+    is(&h, 8, "2X Ø7 THRU ⌴ Ø12 ↧6.5", &[(16.0, 10.0), (28.5, 10.0)]);
+
+    set_mech(&h, json!({ "hole": { "sym": "words", "up": false } }));
+    h.ty(&["UPDATENOTES"]);
+    assert_eq!(h.last(), UPDATED_1);
+    is(&h, 8, "2x DIA 7 THRU CBORE DIA 12 DEEP 6.5", &[(16.0, 10.0), (28.5, 10.0)]);
+    assert_eq!(record(&h, 8, HN2), json!(["HN2", key_of(&h, 1), key_of(&h, 2), "b", "0", "6.5", 2, "0", SET_H_WORDS]));
+    h.ty(&["CSN"]);
+    h.click(76.0, 10.0);
+    h.ty(&["", "82"]);
+    assert_eq!(h.last(), "Hole note DIA 6 THRU CSK DIA 12 X 82 DEG placed.");
+    is(&h, 9, "DIA 6 THRU CSK DIA 12 X 82 DEG", &[(76.0, 10.0), (88.5, 10.0)]);
+    set_r(&h, 6, 7.0);
+    is(&h, 9, "DIA 6 THRU CSK DIA 14 X 82 DEG", &[(77.0, 10.0), (89.5, 10.0)]);
+    set_mech(&h, json!({}));
+    h.ty(&["UPDATENOTES"]);
+    assert_eq!(h.last(), "2 notes rewritten with the Mechanical page's wording.");
+    is(&h, 8, "2X Ø7 THRU ⌴ Ø12 ↧6.5", &[(16.0, 10.0), (28.5, 10.0)]);
+    is(&h, 9, "Ø6 THRU ⌵ Ø14 X 82°", &[(77.0, 10.0), (89.5, 10.0)]);
+    assert_eq!(record(&h, 9, HN2), json!(["HN2", key_of(&h, 5), key_of(&h, 6), "s", "0", "82", 1, "0", SET_H]));
+}
+
+/// With no note to write the command says 0 and makes no undo step; a note whose circle was erased is left alone.
+#[test]
+fn updatenotes_with_no_note_to_write_says_so_and_makes_no_undo_step() {
+    let mut h = plate();
+    h.ty(&["UPDATENOTES"]);
+    assert_eq!(h.printed(), ["Command: UPDATENOTES", UPDATED_0]);
+    assert!(!h.running());
+    assert_eq!(h.undo_depth(), 0);
+    h.ty(&["HOLENOTE"]);
+    h.click(13.25, 10.0);
+    h.ty(&[""]);
+    h.set_sel(&[1]);
+    h.ty(&["ERASE"]);
+    is(&h, 8, "Ø6.5 THRU", &[(13.25, 10.0), (25.75, 10.0)]);
+    assert_eq!((h.count(), h.undo_depth()), (7, 2));
+    set_mech(&h, json!({ "hole": { "sym": "words" } }));
+    h.ty(&["UNOTES"]);
+    assert_eq!(h.tail(2), ["Command: UPDATENOTES", UPDATED_0]);
+    is(&h, 8, "Ø6.5 THRU", &[(13.25, 10.0), (25.75, 10.0)]);
+    assert_eq!(h.undo_depth(), 2);
+}
+
+/// The words of a note (a text's or a multileader's).
+fn words(h: &H, id: u64) -> String {
+    match entity(h, id).geo {
+        Geo::Text(t) => t.s,
+        Geo::Mleader(m) => m.s.unwrap_or_default(),
+        other => panic!("{id} is not a note: {other:?}"),
+    }
+}
+
+/// A multileader as a file brings it, saying "old", with a record.
+fn carried_note(id: u64, xd: Value) -> Value {
+    json!({ "id": id, "type": "mleader", "layer": "0", "pts": [{ "x": 0, "y": 0 }, { "x": 5, "y": 5 }], "dir": 1, "s": "old", "h": 2.5, "xd": xd })
+}
+
+/// The nine rows of a hole note's record, with row `i` replaced.
+fn hn_with(i: usize, row: Value) -> Value {
+    let mut rows = vec![
+        json!([1000, "HN1"]),
+        json!([1000, "kc"]),
+        json!([1000, "h"]),
+        json!([1000, "0"]),
+        json!([1000, ""]),
+        json!([1000, "0"]),
+        json!([1070, 1]),
+        json!([1000, "0"]),
+        json!([1000, SET]),
+    ];
+    rows[i] = row;
+    json!({ "CADCRAFT_HOLENOTE": rows })
+}
+
+/// The nine rows of a countersink note's record, with row `i` replaced.
+fn hn2_with(i: usize, row: Value) -> Value {
+    let mut rows = vec![
+        json!([1000, "HN2"]),
+        json!([1000, "kc"]),
+        json!([1000, "ko"]),
+        json!([1000, "s"]),
+        json!([1000, "0"]),
+        json!([1000, "90"]),
+        json!([1070, 1]),
+        json!([1000, "0"]),
+        json!([1000, SET]),
+    ];
+    rows[i] = row;
+    json!({ "CADCRAFT_HOLENOTE2": rows })
+}
+
+/// The hole of 6.5 and its counter circle of 11 at (10, 10), with the keys a file brought.
+fn keyed_pair() -> Vec<Value> {
+    let (mut c1, mut c2) = (circ(1, 10.0, 10.0, 3.25, "0"), circ(2, 10.0, 10.0, 5.5, "0"));
+    c1["key"] = json!("kc");
+    c2["key"] = json!("ko");
+    vec![c1, c2]
+}
+
+/// The words of every object that is not a circle and does not say "old", by id.
+fn rewritten(h: &H) -> Vec<(u64, String)> {
+    let ids: Vec<u64> = h.eng.doc().entities().filter(|e| !matches!(e.geo, Geo::Circle(_))).filter_map(|e| e.id).collect();
+    ids.into_iter().map(|id| (id, words(h, id))).filter(|(_, s)| s != "old").collect()
+}
+
+fn said(got: &[(u64, String)], want: &[(u64, &str)]) {
+    let got: Vec<(u64, &str)> = got.iter().map(|(id, s)| (*id, s.as_str())).collect();
+    assert_eq!(got, want);
+}
+
+/// The notes' extended data read back from a file: a drawing that carries two keyed circles and notes naming them
+/// follows MOVE and SCALE and is rewritten by UPDATENOTES; the notes whose records do not read (an unknown key, a
+/// key that is none, too few rows, the two circles the wrong way round, a record that is no list) are left as they
+/// are, and bad values in a record that reads (a depth that is no number, a pitch below 0, a count of a billion, an
+/// infinite angle, settings that do not parse) are replaced. One run of the reference with the same file.
+#[test]
+fn notes_a_file_carries_are_read_back_and_follow_their_circles() {
+    let hn = |key: &str, kind: &str, depth: &str, name: &str, pitch: &str, count: f64, ang: &str, set: &str| json!({ "CADCRAFT_HOLENOTE": [[1000, "HN1"], [1000, key], [1000, kind], [1000, depth], [1000, name], [1000, pitch], [1070, count], [1000, ang], [1000, set]] });
+    let hn2 = |k1: &str, k2: &str, kind: &str, cdepth: &str, count: u32, set: &str| json!({ "CADCRAFT_HOLENOTE2": [[1000, "HN2"], [1000, k1], [1000, k2], [1000, kind], [1000, "0"], [1000, cdepth], [1070, count], [1000, "0"], [1000, set]] });
+    let mut ents = keyed_pair();
+    ents.extend([
+        carried_note(3, hn("kc", "h", "0", "", "0", 4.0, "0", SET)),
+        carried_note(4, hn("kc", "t", "8", "M6", "1", 1.0, HALF_PI, SET)),
+        carried_note(5, hn("nokey", "h", "0", "", "0", 1.0, "0", SET)),
+        carried_note(6, hn("bad key", "h", "0", "", "0", 1.0, "0", SET)),
+        carried_note(7, json!({ "CADCRAFT_HOLENOTE": [[1000, "HN1"], [1000, "kc"]] })),
+        carried_note(8, hn("kc", "h", "NaN", "", "-1", 1e9, "Infinity", "{bad")),
+        carried_note(9, hn2("kc", "ko", "b", "6.5", 2, "{\"h\":{\"up\":false}}")),
+        carried_note(10, hn2("ko", "kc", "s", "90", 1, SET)),
+        carried_note(11, hn2("kc", "k?", "s", "90", 1, SET)),
+        json!({ "id": 12, "type": "mleader", "layer": "0", "pts": [{ "x": 1, "y": 1 }], "dir": 1, "s": "old", "h": 2.5,
+            "xd": hn("kc", "h", "2", "", "0", 1.0, "3.141592653589793", SET) }),
+        json!({ "id": 13, "type": "text", "layer": "0", "x": 1, "y": 2, "h": 2.5, "s": "old", "xd": hn("kc", "h", "0", "", "0", 2.0, "0", SET) }),
+        carried_note(14, json!({ "CADCRAFT_HOLENOTE": "x", "CADCRAFT_HOLENOTE2": 5 })),
+        carried_note(15, json!({ "CADCRAFT_HOLENOTE": [], "CADCRAFT_HOLENOTE2": [[1000, "HN2"]] })),
+    ]);
+    let mut h = H::load(json!({ "layers": [{ "name": "0" }], "entities": ents }));
+    assert_eq!((key_of(&h, 1), key_of(&h, 2)), ("kc".to_string(), "ko".to_string()), "the file's keys are kept");
+
+    // MOVE of the hole: its notes go with it; the counterbore note starts on the outer circle, which stayed; a
+    // leader of one point and a text get the words only
+    h.set_sel(&[1]);
+    h.ty(&["MOVE", "0,0", "10,5"]);
+    said(
+        &rewritten(&h),
+        &[(3, "4X Ø6.5 THRU"), (4, "M6 ↧8"), (8, "Ø6.5 THRU"), (9, "2x Ø6.5 THRU ⌴ Ø11 ↧6.5"), (12, "Ø6.5 ↧2"), (13, "2X Ø6.5 THRU")],
+    );
+    is(&h, 3, "4X Ø6.5 THRU", &[(23.25, 15.0), (28.25, 20.0)]);
+    is(&h, 4, "M6 ↧8", &[(20.0, 18.25), (25.0, 23.25)]);
+    is(&h, 8, "Ø6.5 THRU", &[(23.25, 15.0), (28.25, 20.0)]);
+    is(&h, 9, "2x Ø6.5 THRU ⌴ Ø11 ↧6.5", &[(15.5, 10.0), (20.5, 15.0)]);
+    is(&h, 12, "Ø6.5 ↧2", &[(1.0, 1.0)]);
+    for id in [5, 6, 7, 10, 11, 14, 15] {
+        is(&h, id, "old", &[(0.0, 0.0), (5.0, 5.0)]);
+    }
+    assert_eq!(h.undo_depth(), 1, "the notes changed in MOVE's own step");
+    h.ty(&["U"]);
+    assert!(rewritten(&h).is_empty(), "undo takes the circle and every note back");
+    assert_eq!(h.undo_depth(), 0);
+
+    // UPDATENOTES writes the six notes that read, with the drawing's wording (the default here)
+    h.ty(&["UPDATENOTES"]);
+    assert_eq!(h.tail(2), ["Command: UPDATENOTES", "6 notes rewritten with the Mechanical page's wording."]);
+    said(
+        &rewritten(&h),
+        &[(3, "4X Ø6.5 THRU"), (4, "M6 ↧8"), (8, "Ø6.5 THRU"), (9, "2X Ø6.5 THRU ⌴ Ø11 ↧6.5"), (12, "Ø6.5 ↧2"), (13, "2X Ø6.5 THRU")],
+    );
+    is(&h, 3, "4X Ø6.5 THRU", &[(13.25, 10.0), (18.25, 15.0)]);
+    is(&h, 4, "M6 ↧8", &[(10.0, 13.25), (15.0, 18.25)]);
+    is(&h, 9, "2X Ø6.5 THRU ⌴ Ø11 ↧6.5", &[(15.5, 10.0), (20.5, 15.0)]);
+    // the record is written again from what was read: the bad values replaced, the wording the drawing's
+    assert_eq!(record(&h, 8, HN), json!(["HN1", "kc", "h", "0", "", "0", 1, "0", SET]));
+    assert_eq!(record(&h, 9, HN2), json!(["HN2", "kc", "ko", "b", "0", "6.5", 2, "0", SET_H]));
+    assert_eq!(h.undo_depth(), 1);
+
+    // SCALE of both circles by 2 about their centre
+    h.set_sel(&[1, 2]);
+    h.ty(&["SCALE", "10,10", "2"]);
+    assert_eq!(h.tail(2), ["Command: SCALE", "2 found"]);
+    said(
+        &rewritten(&h),
+        &[(3, "4X Ø13 THRU"), (4, "M6 ↧8"), (8, "Ø13 THRU"), (9, "2X Ø13 THRU ⌴ Ø22 ↧6.5"), (12, "Ø13 ↧2"), (13, "2X Ø13 THRU")],
+    );
+    is(&h, 3, "4X Ø13 THRU", &[(16.5, 10.0), (21.5, 15.0)]);
+    is(&h, 4, "M6 ↧8", &[(10.0, 16.5), (15.0, 21.5)]);
+    is(&h, 9, "2X Ø13 THRU ⌴ Ø22 ↧6.5", &[(21.0, 10.0), (26.0, 15.0)]);
+    assert_eq!((h.undo_depth(), radius(&h, 1), radius(&h, 2)), (2, 6.5, 11.0));
+}
+
+/// Hostile extended data, one bad thing in each record: wrong lengths, another tag, bad keys and a record that is
+/// an object are refused (the note is left as it is); a count out of range, a depth past the largest number, a
+/// negative depth, angles that are no number and settings that are a list are replaced by the value the reference
+/// replaces them with. One run of the reference with the same file: MOVE of the two circles, then UPDATENOTES.
+#[test]
+fn hostile_extended_data_is_refused_or_read_with_its_bad_values_replaced() {
+    let good: Vec<Value> = hn_with(0, json!([1000, "HN1"]))["CADCRAFT_HOLENOTE"].as_array().cloned().expect("rows");
+    let good2: Vec<Value> = hn2_with(0, json!([1000, "HN2"]))["CADCRAFT_HOLENOTE2"].as_array().cloned().expect("rows");
+    let mut ents = keyed_pair();
+    ents.extend([
+        // refused
+        carried_note(3, json!({ "CADCRAFT_HOLENOTE": good[..8] })),
+        carried_note(4, hn_with(0, json!([1000, "HN2"]))),
+        carried_note(5, hn_with(1, json!([1000, "k".repeat(41)]))),
+        carried_note(6, hn_with(1, json!([1000, ""]))),
+        carried_note(7, hn_with(1, json!([1000, null]))),
+        carried_note(8, hn_with(1, json!([1000]))),
+        carried_note(9, hn_with(1, json!([1000, "k c"]))),
+        carried_note(10, json!({ "CADCRAFT_HOLENOTE": { "0": [1000, "HN1"], "length": 9 } })),
+        carried_note(11, json!({ "CADCRAFT_HOLENOTE2": good2[..8] })),
+        carried_note(12, hn2_with(0, json!([1000, "HN1"]))),
+        carried_note(13, hn2_with(2, json!([1000, "k?"]))),
+        carried_note(14, hn2_with(1, json!([1000, "nokey"]))),
+        // read, with the bad value replaced
+        carried_note(15, hn_with(6, json!([1070, 1000]))),
+        carried_note(16, hn_with(6, json!([1070, 2.9]))),
+        carried_note(17, hn_with(6, json!([1070, -5]))),
+        carried_note(18, hn_with(3, json!([1000, "1e400"]))),
+        carried_note(19, hn_with(3, json!([1000, "-4"]))),
+        carried_note(20, hn_with(7, json!([1000, "NaN"]))),
+        carried_note(21, hn_with(7, json!([1000, "-Infinity"]))),
+        carried_note(22, hn_with(8, json!([1000, "[1]"]))),
+        carried_note(23, hn2_with(5, json!([1000, "Infinity"]))),
+        carried_note(24, hn2_with(5, json!([1000, "-3"]))),
+        carried_note(25, hn2_with(6, json!([1070, "x"]))),
+        carried_note(26, hn2_with(4, json!([1000, "NaN"]))),
+        carried_note(27, hn2_with(7, json!([1000, "1e999"]))),
+        carried_note(28, hn2_with(3, json!([1000, "q"]))),
+    ]);
+    let mut h = H::load(json!({ "layers": [{ "name": "0" }], "entities": ents }));
+    let want: &[(u64, &str)] = &[
+        (15, "Ø6.5 THRU"),
+        (16, "2X Ø6.5 THRU"),
+        (17, "Ø6.5 THRU"),
+        (18, "Ø6.5 THRU"),
+        (19, "Ø6.5 THRU"),
+        (20, "Ø6.5 THRU"),
+        (21, "Ø6.5 THRU"),
+        (22, "Ø6.5 THRU"),
+        (23, "Ø6.5 THRU ⌵ Ø11 X 0°"),
+        (24, "Ø6.5 THRU ⌵ Ø11 X 0°"),
+        (25, "Ø6.5 THRU ⌵ Ø11 X 90°"),
+        (26, "Ø6.5 THRU ⌵ Ø11 X 90°"),
+        (27, "Ø6.5 THRU ⌵ Ø11 X 90°"),
+        (28, "Ø6.5 THRU ⌴ Ø11 ↧90"),
+    ];
+    let check = |h: &H| {
+        said(&rewritten(h), want);
+        for id in 3..=14 {
+            is(h, id, "old", &[(0.0, 0.0), (5.0, 5.0)]);
+        }
+        for id in 15..=22 {
+            is(h, id, want[(id - 15) as usize].1, &[(23.25, 15.0), (28.25, 20.0)]);
+        }
+        for id in 23..=28 {
+            is(h, id, want[(id - 15) as usize].1, &[(25.5, 15.0), (30.5, 20.0)]);
+        }
+    };
+    h.set_sel(&[1, 2]);
+    h.ty(&["MOVE", "0,0", "10,5"]);
+    check(&h);
+    assert_eq!(h.undo_depth(), 1);
+    h.ty(&["UPDATENOTES"]);
+    assert_eq!(h.last(), "14 notes rewritten with the Mechanical page's wording.");
+    check(&h);
+    assert_eq!(h.undo_depth(), 2);
+    h.ty(&["U", "U"]);
+    assert!(rewritten(&h).is_empty());
+    assert_eq!(h.undo_depth(), 0);
+}
+
+/// Records the reference throws on, so these expectations are this port's own (see `cc_cad_geom::holenote`): a row
+/// that is null and settings that are the JSON `null` read as no note. The notes are left as they are, nothing
+/// panics, and the other notes of the drawing are still written.
+#[test]
+fn records_the_reference_throws_on_are_left_alone() {
+    let mut ents = keyed_pair();
+    ents.extend([
+        carried_note(3, json!({ "CADCRAFT_HOLENOTE": [[1000, "HN1"], [1000, "kc"], null, null, null, null, null, null, null] })),
+        carried_note(4, hn_with(8, json!([1000, "null"]))),
+        carried_note(5, json!({ "CADCRAFT_HOLENOTE2": [[1000, "HN2"], [1000, "kc"], [1000, "ko"], null, null, null, null, null, null] })),
+        carried_note(6, hn_with(1, Value::Null)),
+        carried_note(7, hn2_with(0, Value::Null)),
+        carried_note(8, hn_with(6, json!([1070, 3]))),
+    ]);
+    let mut h = H::load(json!({ "layers": [{ "name": "0" }], "entities": ents }));
+    h.set_sel(&[1, 2]);
+    h.ty(&["MOVE", "0,0", "10,5"]);
+    said(&rewritten(&h), &[(8, "3X Ø6.5 THRU")]);
+    h.ty(&["UPDATENOTES"]);
+    assert_eq!(h.last(), UPDATED_1);
+    said(&rewritten(&h), &[(8, "3X Ø6.5 THRU")]);
+    for id in 3..=7 {
+        is(&h, id, "old", &[(0.0, 0.0), (5.0, 5.0)]);
+    }
+}
