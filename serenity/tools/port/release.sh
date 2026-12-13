@@ -3,7 +3,7 @@
 # packages them with the software OpenGL and the C++ runtime, installs the package into a copy of each test image,
 # boots it and starts each program, and prints what to publish. It uploads nothing.
 #
-#   tools/port/release.sh <version>            e.g. tools/port/release.sh 0.14.0
+#   tools/port/release.sh <version>            e.g. tools/port/release.sh 0.14.2
 #
 # Environment (defaults are the port's own layout; see tools/port/RELEASE.md):
 #   CADCRAFT_PORT   the port directory                      default $HOME/cadcraft-port
