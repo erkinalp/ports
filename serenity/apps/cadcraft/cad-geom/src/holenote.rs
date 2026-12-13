@@ -626,12 +626,23 @@ fn not_below_zero(n: f64) -> f64 {
 /// A count as a record keeps it: a whole number from 2 to 999, else 1.
 fn count_of(v: Option<&Value>) -> u32 {
     let c = finite_of(v).trunc();
+    if !(2.0..=999.0).contains(&c) {
+        return 1;
+    }
     (2u32..=999).find(|k| f64::from(*k) == c).unwrap_or(1)
 }
 
-/// The settings a record was written with: `JSON.parse(text)`, an empty object when it does not parse. `Err` for the
-/// JSON `null`, where the reference throws.
+/// The longest settings text a record is read with, in bytes. The text this module writes is about 110 bytes; the
+/// reference parses any length. A file can carry megabytes there, and parsing them would cost memory many times
+/// their size at every edit that the notes follow, so a longer text reads as "no settings" (the defaults).
+pub const SETTINGS_TEXT_MAX: usize = 2048;
+
+/// The settings a record was written with: `JSON.parse(text)`, an empty object when it does not parse or is longer
+/// than [`SETTINGS_TEXT_MAX`]. `Err` for the JSON `null`, where the reference throws.
 fn settings_of_record(text: &str) -> Result<Option<Value>, ()> {
+    if text.len() > SETTINGS_TEXT_MAX {
+        return Ok(None);
+    }
     match serde_json::from_str::<Value>(text) {
         Ok(Value::Null) => Err(()),
         Ok(v) => Ok(Some(v)),
@@ -756,15 +767,43 @@ fn carries(e: &Entity, app: &str) -> bool {
     e.extra.get("xd").and_then(|x| x.get(app)).is_some_and(|v| js::truthy(Some(v)))
 }
 
-/// The circles of the model that have a key, by key (the last one, when two share a key).
-fn circles_by_key(doc: &Doc) -> BTreeMap<String, Cir> {
+/// The circles of the model that have one of these keys, by key (the last one, when two share a key).
+fn circles_by_key(doc: &Doc, watched: &BTreeSet<String>) -> BTreeMap<String, Cir> {
     let mut by_key = BTreeMap::new();
     for e in doc.model() {
-        if let (Some(k), Some(c)) = (e.extra.get("key").and_then(Value::as_str).filter(|k| !k.is_empty()), cir_of(e)) {
+        if let Some(k) = e.extra.get("key").and_then(Value::as_str).filter(|k| watched.contains(*k))
+            && let Some(c) = cir_of(e)
+        {
             by_key.insert(k.to_string(), c);
         }
     }
     by_key
+}
+
+/// Does a pass over `only` write this note again: every note (None), or the ones that name a changed circle?
+fn wanted(only: Option<&BTreeSet<&str>>, key: &str, key2: Option<&str>) -> bool {
+    only.is_none_or(|o| o.contains(key) || key2.is_some_and(|k| o.contains(k)))
+}
+
+/// The circle keys the notes of a pass name (`only` as in [`rewrite`]): empty when the pass has nothing to write.
+fn watched_keys(doc: &Doc, only: Option<&BTreeSet<&str>>) -> BTreeSet<String> {
+    let mut watched = BTreeSet::new();
+    for e in doc.model() {
+        if carries(e, APP)
+            && let Some(r) = read_note_xd(e)
+            && wanted(only, &r.key, None)
+        {
+            watched.insert(r.key);
+        }
+        if carries(e, APP2)
+            && let Some(r) = read_note_xd2(e)
+            && wanted(only, &r.key, Some(&r.key2))
+        {
+            watched.insert(r.key);
+            watched.insert(r.key2);
+        }
+    }
+    watched
 }
 
 /// The note with its words, its leader moved so it starts at `p0`, and (Update) its record: None when nothing of it
@@ -813,19 +852,33 @@ fn rewritten(e: &Entity, text: &str, p0: P2, record: Option<(&str, Value)>) -> O
 /// written with (the circle changed). `only` = the keys of the circles that changed (None: every note). Inside a
 /// change → the number of notes written.
 pub fn rewrite(doc: &mut Doc, g: &Groups, fresh: bool, only: Option<&BTreeSet<&str>>) -> Result<usize, DocError> {
-    if !doc.model().any(|e| carries(e, APP) || carries(e, APP2)) {
+    let watched = watched_keys(doc, only);
+    rewrite_watched(doc, g, fresh, only, &watched)
+}
+
+/// [`rewrite`], with the circle keys its notes name already read (`watched`, from [`watched_keys`] on the same `only`).
+/// The reference reads every note and every keyed circle at each followed edit; here a pass reads the records once to
+/// find the notes it is about, and nothing more of the drawing when there are none.
+fn rewrite_watched(
+    doc: &mut Doc,
+    g: &Groups,
+    fresh: bool,
+    only: Option<&BTreeSet<&str>>,
+    watched: &BTreeSet<String>,
+) -> Result<usize, DocError> {
+    if watched.is_empty() {
         return Ok(0);
     }
-    let by_key = circles_by_key(doc);
+    let by_key = circles_by_key(doc, watched);
     let num = length_writer(doc, Some(&g.set));
     let mut n = 0usize;
-    let notes: Vec<(Entity, Note)> =
-        doc.model().filter(|e| carries(e, APP)).filter_map(|e| read_note_xd(e).map(|r| (e.clone(), r))).collect();
+    let notes: Vec<(Entity, Note)> = doc
+        .model()
+        .filter(|e| carries(e, APP))
+        .filter_map(|e| read_note_xd(e).filter(|r| wanted(only, &r.key, None)).map(|r| (e.clone(), r)))
+        .collect();
     for (e, r) in notes {
         let Some(cir) = by_key.get(&r.key) else { continue };
-        if only.is_some_and(|o| !o.contains(r.key.as_str())) {
-            continue;
-        }
         let (hole, thread) = if fresh { (g.hole, g.thread) } else { (r.hole, r.thread) };
         let text = match r.kind {
             NoteKind::Thread => thread_text(&thread, &hole, &r.name, r.pitch, Some(r.depth), r.count, &num),
@@ -839,11 +892,15 @@ pub fn rewrite(doc: &mut Doc, g: &Groups, fresh: bool, only: Option<&BTreeSet<&s
             n = n.saturating_add(1);
         }
     }
-    let notes: Vec<(Entity, BoreNote)> =
-        doc.model().filter(|e| carries(e, APP2)).filter_map(|e| read_note_xd2(e).map(|r| (e.clone(), r))).collect();
+    // read after the first pass wrote: a note that carries both records gets the counterbore's words and leader
+    let notes: Vec<(Entity, BoreNote)> = doc
+        .model()
+        .filter(|e| carries(e, APP2))
+        .filter_map(|e| read_note_xd2(e).filter(|r| wanted(only, &r.key, Some(&r.key2))).map(|r| (e.clone(), r)))
+        .collect();
     for (e, r) in notes {
         let (Some(cir), Some(out)) = (by_key.get(&r.key), by_key.get(&r.key2)) else { continue };
-        if out.r <= cir.r || only.is_some_and(|o| !o.contains(r.key.as_str()) && !o.contains(r.key2.as_str())) {
+        if out.r <= cir.r {
             continue;
         }
         let hole = if fresh { g.hole } else { r.hole };
@@ -879,12 +936,17 @@ pub fn update_notes(doc: &mut Doc, fresh: bool) -> Result<usize, DocError> {
 /// note's leader end and numbers are written again inside the change, so they are part of its undo step. `touched` =
 /// the keys of the model objects the change touched, as they were before and as they are.
 pub fn follow(doc: &mut Doc, touched: &[String]) -> Result<(), DocError> {
-    if touched.is_empty() || !doc.model().any(|e| carries(e, APP) || carries(e, APP2)) {
+    if touched.is_empty() {
         return Ok(());
     }
     let hit: BTreeSet<&str> = touched.iter().map(String::as_str).collect();
+    // no note names a touched circle (the usual edit): the settings and the circles are not read at all
+    let watched = watched_keys(doc, Some(&hit));
+    if watched.is_empty() {
+        return Ok(());
+    }
     let g = groups_of(doc, None);
-    rewrite(doc, &g, false, Some(&hit)).map(|_| ())
+    rewrite_watched(doc, &g, false, Some(&hit), &watched).map(|_| ())
 }
 
 /// The pass the drawing runs when keyed objects change: the chamfer notes', then the hole notes' (the order the
@@ -1642,6 +1704,47 @@ mod tests {
         d.change("gone", |d| d.remove(1)).expect("erased");
         assert_eq!(say(&d), before);
         assert_eq!(update_notes(&mut d, true), Ok(0), "no circle, no note to write");
+    }
+
+    #[test]
+    fn a_settings_text_longer_than_the_cap_reads_as_no_settings() {
+        // FP142.15: a file can carry megabytes in the settings row, parsed at every followed edit. Over the cap the
+        // text is not parsed: the note reads with the default wording (as a text that does not parse does).
+        let long = format!("{{\"h\":{{\"up\":false}},\"x\":[{}0]}}", "0,".repeat(SETTINGS_TEXT_MAX));
+        assert!(long.len() > SETTINGS_TEXT_MAX && serde_json::from_str::<Value>(&long).is_ok());
+        assert_eq!(settings_of_record(&long), Ok(None));
+        let short = "{\"h\":{\"up\":false}}";
+        assert_eq!(settings_of_record(short), Ok(Some(json!({ "h": { "up": false } }))));
+        let ml = |set: &str| {
+            let d = doc(
+                json!([{ "id": 1, "type": "mleader", "layer": "0", "pts": [{ "x": 0, "y": 0 }, { "x": 5, "y": 5 }], "dir": 1, "s": "old", "h": 2.5,
+                "xd": { "CADCRAFT_HOLENOTE": [[1000, "HN1"], [1000, "kc"], [1000, "h"], [1000, "0"], [1000, ""], [1000, "0"], [1070, 1], [1000, "0"], [1000, set]] } }]),
+            );
+            read_note_xd(d.get(1).expect("a note")).expect("a record")
+        };
+        assert!(!ml(short).hole.up, "the settings of a short text are read");
+        assert_eq!(ml(&long).hole, Hole::default(), "a text over the cap is the defaults");
+    }
+
+    #[test]
+    fn a_pass_reads_only_the_notes_that_name_a_changed_circle() {
+        // FP142.15: the pass after an edit is about the notes that name a touched circle, and no others
+        let d = carried();
+        let none: BTreeSet<&str> = ["other"].into_iter().collect();
+        assert!(watched_keys(&d, Some(&none)).is_empty(), "no note names it: the pass reads nothing more");
+        let outer: BTreeSet<&str> = ["ko"].into_iter().collect();
+        let both: BTreeSet<String> = ["kc".to_string(), "ko".to_string()].into_iter().collect();
+        assert_eq!(watched_keys(&d, Some(&outer)), both, "the counterbore notes name the outer circle");
+        let all = watched_keys(&d, None);
+        assert!(all.contains("kc") && all.contains("ko") && all.contains("nokey"), "{all:?}");
+        // a change of the outer circle alone writes the counterbore note (9) and leaves the hole notes as they were
+        install();
+        let mut d = carried();
+        set_r(&mut d, 2, 6.0);
+        let said = say(&d);
+        let words = |id: u64| said.iter().find(|s| s.0 == id).map(|s| s.1.clone()).unwrap_or_default();
+        assert_eq!(words(9), "2x Ø6.5 THRU ⌴ Ø12 ↧6.5");
+        assert!([3, 4, 5, 8, 12, 13].into_iter().all(|id| words(id) == "old"), "{said:?}");
     }
 
     #[test]

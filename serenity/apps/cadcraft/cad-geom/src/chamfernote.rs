@@ -451,22 +451,52 @@ pub fn key_of(e: &Entity) -> Option<&str> {
 
 static NEXT_KEY: AtomicU64 = AtomicU64::new(1);
 
-/// A key no object of the drawing has (`newKey`, file-keys.js): `n` and ten base-36 characters. The reference draws
-/// them from random numbers; the port counts (see the module's note).
-pub fn new_key(doc: &Doc) -> String {
+/// The `n`-th key the port counts out: `n` and ten base-36 characters.
+fn key_number(mut n: u64) -> String {
     const ALPHABET: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
-    loop {
-        let mut n = NEXT_KEY.fetch_add(1, Ordering::Relaxed);
-        let mut digits = [b'0'; 10];
-        for d in digits.iter_mut().rev() {
-            *d = usize::try_from(n % 36).ok().and_then(|i| ALPHABET.get(i)).copied().unwrap_or(b'0');
-            n /= 36;
+    let mut digits = [b'0'; 10];
+    for d in digits.iter_mut().rev() {
+        *d = usize::try_from(n % 36).ok().and_then(|i| ALPHABET.get(i)).copied().unwrap_or(b'0');
+        n /= 36;
+    }
+    format!("n{}", String::from_utf8_lossy(&digits))
+}
+
+/// Every key the drawing has in use: the keys its objects have, and every key-shaped text in the objects' extended
+/// data, which is where a note keeps the keys of the objects it follows. A note can outlive the key it names: the
+/// DXF and DWG files this port writes keep a note's record and not its object's key, and an object can be erased
+/// while its note stays. A new key equal to such a name would make that note follow the wrong object.
+fn keys_in_use(doc: &Doc) -> BTreeSet<&str> {
+    let mut used = BTreeSet::new();
+    for e in doc.every_entity() {
+        if let Some(k) = key_of(e) {
+            used.insert(k);
         }
-        let key = format!("n{}", String::from_utf8_lossy(&digits));
-        if !doc.every_entity().any(|e| key_of(e) == Some(key.as_str())) {
+        let Some(xd) = e.extra.get("xd").and_then(Value::as_object) else { continue };
+        for rows in xd.values().filter_map(Value::as_array) {
+            let texts = rows.iter().filter_map(|r| r.as_array().and_then(|r| r.get(1)).and_then(Value::as_str));
+            used.extend(texts.filter(|t| valid_key(t)));
+        }
+    }
+    used
+}
+
+/// [`new_key`], counting on `next`.
+fn new_key_counting(doc: &Doc, next: &AtomicU64) -> String {
+    let used = keys_in_use(doc);
+    loop {
+        let key = key_number(next.fetch_add(1, Ordering::Relaxed));
+        if !used.contains(key.as_str()) {
             return key;
         }
     }
+}
+
+/// A key the drawing does not use (`newKey`, file-keys.js): `n` and ten base-36 characters, which no object has and
+/// no note names. The reference draws them from random numbers; the port counts (see the module's note), from 1 in
+/// each run, so a key of an earlier run comes up again and must be stepped over.
+pub fn new_key(doc: &Doc) -> String {
+    new_key_counting(doc, &NEXT_KEY)
 }
 
 /// The extended data a note keeps: the chamfer's object key (and the piece in a polyline), the settings it was written
@@ -911,6 +941,28 @@ mod tests {
         assert_ne!(a, b);
         assert_eq!(key_of(d.get(1).expect("a line")), Some(a.as_str()));
         assert!(!valid_key("") && !valid_key("a b") && !valid_key(&"k".repeat(41)) && valid_key("A.z_9-"));
+    }
+
+    #[test]
+    fn a_new_key_is_not_one_a_note_still_names() {
+        // FP142.15: a drawing saved as DXF and opened again keeps a note's record and not its object's key; the
+        // count starts at 1 again, and the first new key was the one the old note names, so that note followed the
+        // wrong object. The same after an object is erased and its note stays.
+        let (first, second, third) = (key_number(1), key_number(2), key_number(3));
+        assert_eq!((first.as_str(), second.as_str()), ("n0000000001", "n0000000002"));
+        let mut d = Doc::new();
+        d.load(&json!({ "layers": [{ "name": "0" }], "entities": [
+            { "id": 1, "type": "circle", "layer": "0", "cx": 0, "cy": 0, "r": 3 },
+            { "id": 2, "type": "mleader", "layer": "0", "pts": [{ "x": 3, "y": 0 }, { "x": 8, "y": 5 }], "dir": 1, "s": "Ø6 THRU", "h": 2.5,
+              "xd": { "CADCRAFT_HOLENOTE": [[1000, "HN1"], [1000, first.clone()], [1000, "h"], [1000, "0"], [1000, ""], [1000, "0"], [1070, 1], [1000, "0"], [1000, "{}"]] } },
+            { "id": 3, "type": "mleader", "layer": "0", "pts": [{ "x": 0, "y": 0 }, { "x": 5, "y": 5 }], "dir": 1, "s": "2 x 45°", "h": 2.5,
+              "xd": { "CADCRAFT_CHAMFERNOTE": [[1000, "CN1"], [1000, "kx"], [1070, 0], [1000, "multx"], [1000, "x"], [1000, second.clone()], [1000, "ky"]] } }
+        ] }));
+        let used = keys_in_use(&d);
+        assert!(used.contains(first.as_str()) && used.contains(second.as_str()) && used.contains("ky"), "{used:?}");
+        let next = AtomicU64::new(1);
+        assert_eq!(new_key_counting(&d, &next), third, "the keys two notes name are stepped over");
+        assert_eq!(new_key_counting(&Doc::new(), &AtomicU64::new(1)), first, "an empty drawing starts at the first");
     }
 
     #[test]
