@@ -838,3 +838,115 @@ fn cborenote_follows_both_of_its_circles() {
     set_r(&h, 2, 3.0);
     is(&h, 8, "2X Ø7 THRU ⌴ Ø12 ↧6.5", &[(16.0, 10.0), (28.5, 10.0)]);
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// CSINKNOTE (FP142.13)
+
+const P_ANGLE: &str = "Included angle of the countersink in degrees <90>:";
+
+/// The same pick as CBORENOTE; after the hole's depth the included angle is asked, 90 by default, and an angle that
+/// is not above 0 and below 180 is 90. One run of the reference, typed in the same order.
+#[test]
+fn csinknote_writes_the_hole_and_its_countersink_with_the_included_angle() {
+    let mut h = bores(true);
+    h.ty(&["CSINKNOTE"]);
+    assert_eq!(h.prompt(), P_BORE);
+    h.click(73.0, 10.0);
+    assert_eq!(h.prompt(), P_DEPTH);
+    h.ty(&[""]);
+    assert_eq!(h.prompt(), P_ANGLE);
+    h.ty(&[""]);
+    assert_eq!(h.printed(), ["Command: CSINKNOTE", "Hole note Ø6 THRU ⌵ Ø12 X 90° placed."]);
+    assert!(!h.running());
+    // picked on the hole of 6: the leader starts on the outer circle of 12
+    is(&h, 9, "Ø6 THRU ⌵ Ø12 X 90°", &[(76.0, 10.0), (88.5, 10.0)]);
+    let (e, m) = (entity(&h, 9), leader(&h, 9));
+    assert_eq!((e.layer.as_deref(), m.dir, m.h), (Some("0"), Some(1.0), Some(2.5)));
+    assert_eq!(m.st.map(Value::Object), Some(json!({ "asz": 2.5, "dogleg": 2.5, "gap": 0.625 })));
+    assert_eq!(keyed(&h), [5, 6]);
+    let (k5, k6) = (key_of(&h, 5), key_of(&h, 6));
+    assert_eq!(
+        xd_of(&h, 9),
+        Some(
+            json!({ "CADCRAFT_HOLENOTE2": [[1000, "HN2"], [1000, k5], [1000, k6], [1000, "s"], [1000, "0"], [1000, "90"], [1070, 1], [1000, "0"], [1000, SET_H]] })
+        )
+    );
+    assert_eq!(h.undo_depth(), 1);
+
+    h.ty(&["CSN"]);
+    h.click(70.0, 16.0);
+    h.ty(&["8", "82"]);
+    assert_eq!(h.last(), "Hole note Ø6 ↧8 ⌵ Ø12 X 82° placed.");
+    is(&h, 10, "Ø6 ↧8 ⌵ Ø12 X 82°", &[(70.0, 16.0), (70.0, 28.5)]);
+    assert_eq!(record(&h, 10, HN2), json!(["HN2", k5, k6, "s", "8", "82", 1, HALF_PI, SET_H]));
+    // 200 and 180 are no included angle: 90
+    h.ty(&["CSN"]);
+    h.click(64.0, 10.0);
+    h.ty(&["", "200"]);
+    assert_eq!(h.last(), "Hole note Ø6 THRU ⌵ Ø12 X 90° placed.");
+    is(&h, 11, "Ø6 THRU ⌵ Ø12 X 90°", &[(64.0, 10.0), (51.5, 10.000000000000002)]);
+    assert_eq!(record(&h, 11, HN2), json!(["HN2", k5, k6, "s", "0", "90", 1, "3.141592653589793", SET_H]));
+    h.ty(&["CSN"]);
+    h.click(70.0, 4.0);
+    h.ty(&["", "180"]);
+    assert_eq!(h.last(), "Hole note Ø6 THRU ⌵ Ø12 X 90° placed.");
+    h.ty(&["CSN"]);
+    h.click(70.0, 7.0);
+    h.ty(&["", "179.5"]);
+    assert_eq!(h.last(), "Hole note Ø6 THRU ⌵ Ø12 X 179.5° placed.");
+    assert_eq!(record(&h, 13, HN2), json!(["HN2", k5, k6, "s", "0", "179.5", 1, "-1.5707963267948966", SET_H]));
+    // words mode, lower case
+    set_mech(&h, json!({ "hole": { "sym": "words", "up": false } }));
+    h.ty(&["CSN"]);
+    h.click(67.0, 10.0);
+    h.ty(&["", "100"]);
+    assert_eq!(h.last(), "Hole note DIA 6 THRU CSK DIA 12 X 100 DEG placed.");
+    // a lone circle and a line say why; Enter ends
+    h.ty(&["CSN"]);
+    h.click(102.0, 10.0);
+    assert_eq!(h.last(), "That circle has no circle with the same center to pair with.");
+    h.click(20.0, 50.0);
+    assert_eq!(h.last(), "That is not a circle.");
+    h.ty(&[""]);
+    assert!(!h.running());
+    assert_eq!((h.count(), h.undo_depth()), (14, 6));
+}
+
+/// Find equal counts the equal pairs, and the words form writes the count in lower case.
+#[test]
+fn csinknote_counts_equal_pairs() {
+    let mut h = bores(true);
+    set_mech(&h, json!({ "hole": { "sym": "words", "up": false } }));
+    h.ty(&["CSINKNOTE", "F"]);
+    assert_eq!(h.prompt(), P_BORE_ON);
+    h.click(15.5, 10.0);
+    h.ty(&["", ""]);
+    assert_eq!(h.printed(), ["Command: CSINKNOTE", FIND_ON, "Hole note 2x DIA 6.5 THRU CSK DIA 11 X 90 DEG placed."]);
+    is(&h, 9, "2x DIA 6.5 THRU CSK DIA 11 X 90 DEG", &[(15.5, 10.0), (28.0, 10.0)]);
+    assert_eq!(record(&h, 9, HN2), json!(["HN2", key_of(&h, 1), key_of(&h, 2), "s", "0", "90", 2, "0", SET_H_WORDS]));
+    assert_eq!((keyed(&h), h.undo_depth()), (vec![1, 2], 1));
+    h.ty(&["CSN", "F", ""]);
+    assert_eq!(h.last(), FIND_OFF);
+}
+
+/// A countersink note follows both of its circles, and undo takes every change back.
+#[test]
+fn csinknote_follows_both_of_its_circles() {
+    let mut h = bores(true);
+    h.ty(&["CSN"]);
+    h.click(76.0, 10.0);
+    h.ty(&["", "82"]);
+    assert_eq!(h.last(), "Hole note Ø6 THRU ⌵ Ø12 X 82° placed.");
+    is(&h, 9, "Ø6 THRU ⌵ Ø12 X 82°", &[(76.0, 10.0), (88.5, 10.0)]);
+    set_r(&h, 6, 7.0);
+    is(&h, 9, "Ø6 THRU ⌵ Ø14 X 82°", &[(77.0, 10.0), (89.5, 10.0)]);
+    set_r(&h, 5, 2.0);
+    is(&h, 9, "Ø4 THRU ⌵ Ø14 X 82°", &[(77.0, 10.0), (89.5, 10.0)]);
+    h.set_sel(&[5, 6]);
+    h.ty(&["MOVE", "0,0", "0,20"]);
+    is(&h, 9, "Ø4 THRU ⌵ Ø14 X 82°", &[(77.0, 30.0), (89.5, 30.0)]);
+    assert_eq!(h.undo_depth(), 4);
+    h.ty(&["U", "U", "U"]);
+    is(&h, 9, "Ø6 THRU ⌵ Ø12 X 82°", &[(76.0, 10.0), (88.5, 10.0)]);
+    assert_eq!((h.undo_depth(), radius(&h, 5), radius(&h, 6)), (1, 3.0, 6.0));
+}

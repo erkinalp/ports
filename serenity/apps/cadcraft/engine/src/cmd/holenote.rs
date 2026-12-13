@@ -7,6 +7,7 @@
 //!                      takes several circles and makes one note for each size.
 //! THREADNOTE (TN)      pick a circle: a list of threads near its diameter (or type any text), then the depth.
 //! CBORENOTE (CBN)      pick the hole or its counter circle (found by their shared centre): hole and counterbore.
+//! CSINKNOTE (CSN)      the same for a countersink, with its included angle.
 //! ```
 //!
 //! One undo step each. A note keeps its circle's key (two keys for a counterbore or countersink): when a circle is
@@ -380,4 +381,9 @@ async fn bore_command(c: Ctx, kind: BoreKind) -> R {
 /// `CBORENOTE` (`CBN`).
 pub async fn cborenote(c: Ctx) -> R {
     bore_command(c, BoreKind::Bore).await
+}
+
+/// `CSINKNOTE` (`CSN`).
+pub async fn csinknote(c: Ctx) -> R {
+    bore_command(c, BoreKind::Sink).await
 }
