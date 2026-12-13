@@ -104,7 +104,7 @@ fn keys_used_in_code_are_in_english() {
         lang::by_app(app).is_some_and(|c| c.en().contains_key(key))
             || (app == "studio" && lang::STUDIO_0140.en().contains_key(key))
             || (app == "cadcraft"
-                && [&lang::CADCRAFT_0121, &lang::CADCRAFT_0140, &lang::CADCRAFT_WS].iter().any(|c| c.en().contains_key(key)))
+                && [&lang::CADCRAFT_0121, &lang::CADCRAFT_0140, &lang::CADCRAFT_0142, &lang::CADCRAFT_WS].iter().any(|c| c.en().contains_key(key)))
     };
     let mut missing: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut checked = 0usize;
