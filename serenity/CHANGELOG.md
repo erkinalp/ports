@@ -21,6 +21,19 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: the carbon factor table
+
+- **`cc_takeoff::carbon_factors`** (`apps/takeoffcraft/takeoff/src/carbon_factors.rs`, TakeoffCraft 0.14.0's
+  `carbon-factors.js`, 0.8 EG.14): the 19 starter rows (generic, unchecked, `STARTER_LABEL`), `clean_row` with its
+  error codes (row, bad-id, match, classes, basis, density, a1a3, a4, a5 and the ranges), `merge_table` laying the
+  person's rows over the starter ones (origin starter/edited/yours), the JSON and CSV table writers and readers (the
+  guarded formula-looking cells, the reader's own CSV with line numbers, duplicates, the header check), `match_row`
+  (longest keyword at a word boundary with plural s/es; classes must fit, the standard-case suffix stripped), `norm`,
+  `guard`/`unguard`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/carbon_factors.rs` — 3 tests pinned against the JS module run under node.
+  Pass.
+- **Open**: `carbon.rs` (the calculation, the `carbon` file part, the CSV of results, the 5D price table) and the panel.
+
 ## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: quantity changes in a CSV and worksheet rows
 
 - **`cc_takeoff::qchanges`** further: `table` (the word table with the caller's overrides, the head, the item rows —

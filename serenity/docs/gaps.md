@@ -16,6 +16,17 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   1,441 es-MX keys) are laid over the frozen 0.5 catalogs. Open: the Properties/Pages labels and the summary
   workbook/report columns. `cargo check -p cc-ui-egui` clean.
 
+- **K.13, the carbon factor table (0.8 EG.14).** `cc_takeoff::carbon_factors` is TakeoffCraft 0.14.0's
+  `carbon-factors.js`: the 19 starter rows (`carbon_starter.json`, every one `checked: false`, `STARTER_LABEL` beside
+  them), `clean_row` (ids, keywords, IFC classes, basis, density, a1a3/a4/a5 with the error codes and range checks,
+  text lengths), `merge_table` (the starter rows with the person's rows laid over the same id; `origin` starter /
+  edited / yours), `table_json` / `read_table_json` and `table_csv` / `read_table_csv` (formula-looking cells guarded,
+  the reader's own CSV with line numbers, duplicates and the header check), `match_row` (the longest keyword found at a
+  word, a plural s/es allowed; a row with classes must fit the class, the standard-case suffix stripped), `norm` and
+  `guard`/`unguard`. Three tests (`tests/carbon_factors.rs`) pinned against the JS module run under node
+  (FP14.takeoffcraft.9). Open: `carbon.rs` (readCarbon/calcCarbon/carbonCsv, priceRows/priceTableJson/priceTableCsv)
+  and the UI panel.
+
 - **K.11, quantity changes: the engine (MW.354).** `cc_takeoff::qchanges` is TakeoffCraft 0.14.0's `qchanges.js` so
   far: `snapshot_of` (one line per estimate row with a quantity: key by item and condition/component, qty to 6 decimals,
   money in whole cents, rated, the owner of a component and the condition); `diff` (lines matched by key and, between

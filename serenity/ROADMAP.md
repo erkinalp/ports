@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.takeoffcraft.9: TakeoffCraft 0.8's carbon factor table — `carbon_factors.rs` (19 starter rows, clean_row codes, merge_table, JSON/CSV round trips with guarded cells, match_row with classes and word plurals, norm); 3 tests pinned against the JS module run under node pass. carbon.rs (the calculation) and the panel are open.
 - 2026-12-14 FP14.takeoffcraft.8: TakeoffCraft's quantity changes in a CSV and worksheet rows — qchanges `changes_csv`/`changes_rows` (word table with overrides, currency head, item rows, foot with net change/counts/totals, CSV cell guard, worksheet cell styles); 3 qchanges tests pass. changesPdf and the panel are open.
 - 2026-12-14 FP14.takeoffcraft.7: TakeoffCraft MW.354 quantity changes, the model — `qchanges.rs` (snapshot_of, diff with key/name matching, new/gone/changed/same, money and percents, totals and byUnit, clean_qchg); 2 tests pinned against the JS module run under node pass. The CSV/worksheet/PDF writers and the panel are open.
 - 2026-12-14 FP14.takeoffcraft.6: TakeoffCraft 0.14.0's supplier check — `supply.rs` check (statuses short/late/unknown/unit, unmatched, critical), problems_of (supply.short / supply.lead / backorder), library_prices (prices into the Library with skipped reasons); 2 more tests pinned against the JS module run under node pass. The Supply panel and order list are open.

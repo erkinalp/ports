@@ -31,7 +31,8 @@ Prefer art generated in code.
 | assets/lang/takeoffcraft/es-MX.json | CadCraft | TakeoffCraft 0.5's own language catalog (`…/lang/es-MX.json`, frozen at 594ab3e; ships as draft), unchanged | Apache-2.0 |
 | assets/lang/takeoffcraft/0.14.0/en.json | CadCraft | the 1,532 keys TakeoffCraft 0.14.0's English catalog (`app/lang/en.json` of `getcadcraft/takeoffcraft` at `takeoffcraft-v0.14.0`) adds to the frozen 0.5 catalog, keys and texts unchanged, sorted by key; laid over the 0.5 file at run time | Apache-2.0 |
 | assets/lang/takeoffcraft/0.14.0/es-MX.json | CadCraft | the 1,441 keys TakeoffCraft 0.14.0's `app/lang/es-MX.json` at the same tag adds to the 0.5 draft (ships as draft; untranslated new keys fall back to the English overlay), laid over the 0.5 file at run time | Apache-2.0 |
-| assets/lang/civilcraft/en.json | CadCraft | CivilCraft 0.5's own language catalog (`public_html/assets/apps/civilcraft/dev/lang/en.json`, frozen at 594ab3e), unchanged | Apache-2.0 |
+
+| apps/takeoffcraft/takeoff/src/carbon_starter.json | CadCraft | the 19 starter embodied-carbon factor rows of TakeoffCraft 0.14.0's `app/carbon-factors.js` (`STARTER`), copied as JSON unchanged (`checked: false`, `source: "starter"`) | Apache-2.0 || assets/lang/civilcraft/en.json | CadCraft | CivilCraft 0.5's own language catalog (`public_html/assets/apps/civilcraft/dev/lang/en.json`, frozen at 594ab3e), unchanged | Apache-2.0 |
 | assets/lang/civilcraft/es-MX.json | CadCraft | CivilCraft 0.5's own language catalog (`…/lang/es-MX.json`, frozen at 594ab3e; ships as draft), unchanged | Apache-2.0 |
 | assets/lang/markupcraft/en.json | CadCraft | MarkupCraft 0.5's own language catalog (`public_html/assets/apps/markupcraft/dev/lang/en.json`, frozen at 594ab3e), unchanged | Apache-2.0 |
 | assets/lang/markupcraft/es-MX.json | CadCraft | MarkupCraft 0.5's own language catalog (`…/lang/es-MX.json`, frozen at 594ab3e; ships as draft), unchanged | Apache-2.0 |

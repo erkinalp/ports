@@ -1,0 +1,341 @@
+[
+ {
+  "id": "concrete",
+  "match": [
+   "concrete",
+   "cement"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 2400,
+  "a1a3": 0.12,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "Ordinary structural concrete; mixes with cement replacement are lower.",
+  "origin": "starter"
+ },
+ {
+  "id": "screed",
+  "match": [
+   "screed"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 2100,
+  "a1a3": 0.15,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "",
+  "origin": "starter"
+ },
+ {
+  "id": "rebar",
+  "match": [
+   "rebar",
+   "reinforcement",
+   "reinforcing steel"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 7850,
+  "a1a3": 1.2,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "Mostly recycled steel.",
+  "origin": "starter"
+ },
+ {
+  "id": "steel",
+  "match": [
+   "steel"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 7850,
+  "a1a3": 1.7,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "Structural sections; varies a lot with recycled content.",
+  "origin": "starter"
+ },
+ {
+  "id": "aluminium",
+  "match": [
+   "aluminium",
+   "aluminum"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 2700,
+  "a1a3": 8,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "Mixed primary and recycled; the range is wide.",
+  "origin": "starter"
+ },
+ {
+  "id": "copper",
+  "match": [
+   "copper"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 8960,
+  "a1a3": 3.5,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "",
+  "origin": "starter"
+ },
+ {
+  "id": "timber",
+  "match": [
+   "timber",
+   "wood",
+   "lumber",
+   "softwood",
+   "hardwood",
+   "glulam",
+   "clt",
+   "stud",
+   "joist",
+   "rafter"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 500,
+  "a1a3": 0.45,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "Product stage only; the carbon stored in the wood is not credited here.",
+  "origin": "starter"
+ },
+ {
+  "id": "plywood",
+  "match": [
+   "plywood",
+   "osb",
+   "mdf",
+   "chipboard"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 600,
+  "a1a3": 0.7,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "",
+  "origin": "starter"
+ },
+ {
+  "id": "brick",
+  "match": [
+   "brick"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 1800,
+  "a1a3": 0.24,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "",
+  "origin": "starter"
+ },
+ {
+  "id": "block",
+  "match": [
+   "block",
+   "masonry"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 1900,
+  "a1a3": 0.1,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "",
+  "origin": "starter"
+ },
+ {
+  "id": "glass",
+  "match": [
+   "glass",
+   "glazing"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 2500,
+  "a1a3": 1.4,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "",
+  "origin": "starter"
+ },
+ {
+  "id": "plasterboard",
+  "match": [
+   "plasterboard",
+   "gypsum",
+   "drywall"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 800,
+  "a1a3": 0.4,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "",
+  "origin": "starter"
+ },
+ {
+  "id": "plaster",
+  "match": [
+   "plaster",
+   "render",
+   "stucco"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 1200,
+  "a1a3": 0.2,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "",
+  "origin": "starter"
+ },
+ {
+  "id": "mineral-wool",
+  "match": [
+   "mineral wool",
+   "rock wool",
+   "glass wool",
+   "insulation"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 40,
+  "a1a3": 1.2,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "",
+  "origin": "starter"
+ },
+ {
+  "id": "polystyrene",
+  "match": [
+   "eps",
+   "xps",
+   "polystyrene"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 30,
+  "a1a3": 3.3,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "",
+  "origin": "starter"
+ },
+ {
+  "id": "tile",
+  "match": [
+   "tile",
+   "ceramic",
+   "porcelain"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 2000,
+  "a1a3": 0.78,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "",
+  "origin": "starter"
+ },
+ {
+  "id": "bitumen",
+  "match": [
+   "bitumen",
+   "asphalt",
+   "membrane"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 1100,
+  "a1a3": 0.45,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "",
+  "origin": "starter"
+ },
+ {
+  "id": "pvc",
+  "match": [
+   "pvc",
+   "vinyl"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 1400,
+  "a1a3": 3.1,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "",
+  "origin": "starter"
+ },
+ {
+  "id": "aggregate",
+  "match": [
+   "gravel",
+   "sand",
+   "aggregate",
+   "hardcore"
+  ],
+  "classes": [],
+  "basis": "kg",
+  "density": 1600,
+  "a1a3": 0.005,
+  "a4": null,
+  "a5": null,
+  "source": "starter",
+  "checked": false,
+  "note": "",
+  "origin": "starter"
+ }
+]
