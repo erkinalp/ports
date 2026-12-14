@@ -136,6 +136,10 @@ pub struct ModelView {
     pub storeys_dlg: Option<crate::mcsolids::StoreysDlg>,
     /// the Wrap dialog (mcwrap.rs)
     pub wrap_dlg: Option<crate::mcwrap::WrapDlg>,
+    /// the Model report panel (mcmodelreport.rs) and its choices between visits
+    pub report_dlg: Option<crate::mcmodelreport::ReportDlg>,
+    pub report_by: String,
+    pub report_hidden: bool,
     pub(crate) sub_cutter: Option<Option<f64>>,
     /// the Stretch this copy dialog (mcstretch.rs)
     pub stretch_dlg: Option<crate::mcstretch::StretchDlg>,
@@ -258,6 +262,9 @@ impl ModelView {
             pinned_size: None,
             storeys_dlg: None,
             wrap_dlg: None,
+            report_dlg: None,
+            report_by: "tag".into(),
+            report_hidden: false,
             sub_cutter: None,
             stretch_dlg: None,
             sel_light: None,

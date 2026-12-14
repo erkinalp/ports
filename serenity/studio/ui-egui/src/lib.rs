@@ -119,6 +119,7 @@ mod mckeys;
 pub mod mclights;
 mod mcmarks;
 pub mod mcmats;
+mod mcmodelreport;
 pub mod mcpanels;
 pub mod mcprint;
 mod mcrecord;

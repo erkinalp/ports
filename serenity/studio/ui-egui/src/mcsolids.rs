@@ -394,6 +394,7 @@ impl ModelView {
         self.terrain_dialogs(ctx, act);
         self.starter_dialog(ctx, act);
         self.wrap_dialog_ui(ctx, act);
+        self.report_dialog_ui(ctx, act);
     }
 }
 

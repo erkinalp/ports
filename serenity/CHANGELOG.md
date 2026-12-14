@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 9
+
+- `FP14.modelcraft.9`: the **Model report panel** (0.14 `model-report-panel.js`) in `mcmodelreport.rs`: whole model or
+  captured selection scope, grouping by tag/material/component, Count hidden things, the live table with units, click a
+  line to select its refs, Copy (tab-separated) and Save as CSV (`pending_save`, UTF-8 BOM), the note lines and close;
+  `model.edit=model-report` plus `report-*` actions and module tests.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 8
 
 - `FP14.modelcraft.8`: **Wrap** finished — `cc_m3d::wrap` collects the selected objects' triangles in the open group's
