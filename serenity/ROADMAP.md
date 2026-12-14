@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.partcraft.3: PartCraft's size boxes and part units — `typed-size.js` (the recursive-descent size reader and `isFormula`), `display-units.js`'s formatters and shop figures, `drawing-units.js` (units objects, figures, tolerances) and `part-units.js` (show / read / label, the last unit) in `cc-part`; `part.sizeUnits` in the file, no version bump. 12 tests.
 - 2026-12-14 FP14.partcraft.2: PartCraft configuration rules (`config-rules.js`) in `cc_part::config_rules` — read/write, broken rules, one-pass checkRules with sets, off and conflicts, settle, followRules, ruleStates, range/oneOf expressions — with `expr.js` 0.14's `and` / `or` / `not` and the part file's `rules` key; 5 rules tests and the expression test from `test-config-rules.mjs`; the 74 `rules.*` catalog strings.
 - 2026-12-14 FP14.partcraft.1: PartCraft's 0.14.0 forward-port begins (plan doc `docs/forward-port-partcraft-0.14.md`). The one table of units every app uses (`unit-table.js`: 69 units, exact fractions, marks, parse / format / convert, $INSUNITS) and the unit preference (`unit-prefs.js`: on / star, choices, default) are in `cc-part` with 12 ported tests; 700 generated parse and format cases match the JS module run under Node.
 - 2026-12-11 FP14: the 0.14.0 forward-port. CadCraft 0.14.0 was published that day; measured against 0.12.1 its

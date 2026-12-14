@@ -928,6 +928,13 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
     {
         jv::set(&mut part, "rules", config_rules::rules_to_json(&rl));
     }
+    // 0.14 MW.358: the unit the size boxes show and take (no file version: an older reader ignores the key)
+    if let Some(raw) = j.get("sizeUnits").filter(|v| !v.is_null())
+        && let Some(u) = crate::drawing_units::read_units(Some(raw))
+        && u.unit != "mm"
+    {
+        jv::set(&mut part, "sizeUnits", u.to_json());
+    }
     match j.get("rollback") {
         None | Some(Value::Null) => jv::set(&mut part, "rollback", Value::Null),
         Some(v) => {

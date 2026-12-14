@@ -6612,5 +6612,19 @@
   "rules.err.when": "La regla {n} no tiene una condición legible.",
   "rules.err.target": "La regla {n} no nombra lo que cambia.",
   "rules.err.value": "La regla {n} no tiene un valor legible.",
-  "rules.err.message": "El motivo de la regla {n} supera los {max} caracteres."
+  "rules.err.message": "El motivo de la regla {n} supera los {max} caracteres.",
+  "size.err.empty": "Type a number.",
+  "size.err.read": "Could not read '{text}'.",
+  "size.err.long": "That is too long: {n} characters at most.",
+  "size.err.deep": "Too many brackets inside each other.",
+  "size.err.zero": "Cannot divide by zero.",
+  "size.err.finite": "That does not give a number.",
+  "size.err.times": "Units cannot be multiplied.",
+  "size.err.by_unit": "A unit cannot be divided by a unit.",
+  "size.err.into_unit": "A number cannot be divided by a unit.",
+  "size.err.mixed": "A length and an angle cannot be added.",
+  "size.err.angle_here": "This box takes a length, not an angle.",
+  "size.err.length_here": "This box takes degrees, not a length.",
+  "size.err.no_unit": "This box takes a plain number, without a unit.",
+  "size.err.whole": "A count has to be a whole number (it came out {v})."
 }

@@ -142,6 +142,24 @@ app is complete at 0.5; each item says what landed and what it leaves open.
   a rule over a shared variable shows as broken; the Rules panel (`params-panel.js`), the variant pack and design-table
   checks that call these (`variants.js`, `drawing-config-table.js`), the command line's `--table` / `--strict-rules`, and
   the script's `rules json [...]` carriage.
+- **P3, part units (FP14.partcraft.3).** `cc_part::typed_size` is `typed-size.js`: `read_size` (the recursive-descent
+  reader over sums, terms, unary signs, bracketed sums, mixed numbers `1 1/2` vs the subtraction `1-1/2`, a unit on a
+  fraction's bottom, feet-inches `1' 6"` / `1ft 6in` / `1ft6in`, `⌀`/`R` prefixes, the `mm`/`°` a plain number may carry,
+  the part's bare unit, count wholeness, the 200-character and 20-deep limits, all the `size.err.*` messages) and
+  `is_formula`. `cc_part::display_units` is the formatters of `display-units.js`: `fmt_len`, `unit_mark`, `len_mark`,
+  `coord_number`, `fmt_coord`, `small_mark`, `small_number`, `point_text`, `fmt_fine`, the area and volume marks and
+  formatters, `fmt_m` / `fmt_m2` / `fmt_m3`, `fmt_paper`, `paper_mm`, `paper_label`, `crs_unit_note`, `FRACTION_STEPS`,
+  `on_step`, `fmt_shop` (decimal and fraction figures, feet-inches, the slack of a mesh-read size). `cc_part::drawing_units`
+  is `drawing-units.js`: `read_units`, `Units::to_json`, `choice_of`, `units_for`, `plain`, `drawing_uses_units`,
+  `units_of_dim`, `figure` (dec, sym, mark, exact, dual), `tol_words`, `limit_words`, `rounded_from`.
+  `cc_part::part_units` is `part-units.js`: `show`, `read`, `label`, `units_for`, `choice_of`, `PartUnits` (the active
+  unit), `last_units` / `remember_text` (the stored text of `partcraft.lastUnits`), `start_in`. `part.rs` reads
+  `sizeUnits` (only a unit other than millimetres is stored) and writes it back unchanged, with no file version bump. The
+  24 `size.err.*` and `pc.units.*` strings are in the catalog (en; the 14 pc.units strings have no es-MX in the JS
+  catalog). 12 unit tests. Open: the two sentence rewriters `localizeLengths` and `localizeQuantities`, the Settings
+  storage and the part-properties unit row (`props-ui.js`), and no command or UI calls these yet (the size boxes still
+  use the 0.5 reader).
+
 - **P1, units (FP14.partcraft.1).** `cc_part::unit_table` is `unit-table.js` function for function: the 69 rows of
   `UNITS` (exact fractions, π, `$INSUNITS`, `on`, decimals, marks) and `unit`, `unitsOf`, `factor`, `exact`, `convert`,
   `toBase` / `fromBase`, `angleToSlope` / `slopeToAngle`, `unitOfMark` (case-sensitivity, surface marks), `readNumber`,
