@@ -176,6 +176,26 @@ pub fn wind_stories(p: &Value) -> Value {
         "total": total, "warnings": warnings, "h": h, "LB": lb
     })
 }
+/// `windCase(model, { id, name, dir, sign, forces, ecc, torsion })`: a floor load case of the wind forces.
+pub fn wind_case(model: &Value, p: &Value) -> Value {
+    let id = string_of(p.get("id"));
+    let name = p.get("name").cloned().unwrap_or(Value::Null);
+    let dir = p.get("dir").and_then(Value::as_str).unwrap_or("X");
+    let sign = p.get("sign").and_then(Value::as_f64).unwrap_or(1.0);
+    let ecc = p.get("ecc").and_then(Value::as_f64).unwrap_or(0.0);
+    let torsion = p.get("torsion").and_then(Value::as_f64).unwrap_or(1.0);
+    let forces = p.get("forces").cloned().unwrap_or(json!({}));
+    let mut f = Map::new();
+    if let Some(o) = forces.as_object() {
+        for (k, v) in o {
+            f.insert(k.clone(), json!(sign * v.as_f64().unwrap_or(0.0)));
+        }
+    }
+    crate::loads_asce7::floor_case(
+        model,
+        &json!({ "id": id, "name": name, "kind": "wind", "dir": dir, "forces": Value::Object(f), "ecc": ecc, "sign": torsion }),
+    )
+}
 /// A small convenience used by callers that name floor ids: the row for `id`, if any.
 pub fn row_force(stories: &Value, id: &str) -> Option<f64> {
     stories
@@ -278,6 +298,17 @@ mod tests {
         assert!((lo["rows"][0]["F"].as_f64().unwrap_or(0.0) - 16.0 * PSF * 1500.0 * b / 1e6).abs() < 1e-9);
         let _ = rel(1.0, 1.0);
         let _ = row_force(&r, "F1");
+        let model = json!({
+            "nodes": [{ "id": "a", "x": 0, "y": 0, "z": 0 }, { "id": "b", "x": 6000, "y": 0, "z": 0 },
+                      { "id": "c", "x": 6000, "y": 4000, "z": 0 }, { "id": "d", "x": 0, "y": 4000, "z": 0 }],
+            "supports": [], "diaphragms": [{ "id": "L1", "z": 3500, "nodes": ["a", "b", "c", "d"] }]
+        });
+        let wc = wind_case(&model, &json!({ "id": "WX1", "dir": "X", "sign": 1, "forces": { "L1": 5000 } }));
+        assert_eq!(wc["kind"], json!("wind"));
+        assert_eq!(wc["loads"][0]["F"][0].as_f64(), Some(5000.0));
+        let wa = wind_case(&model, &json!({ "id": "e", "dir": "X", "sign": 1, "forces": { "L1": 5000 }, "ecc": 0.1 }));
+        let wb = wind_case(&model, &json!({ "id": "e", "dir": "X", "sign": 1, "forces": { "L1": 5000 }, "ecc": 0.1, "torsion": -1 }));
+        assert_ne!(wa["loads"][0]["F"][5], wb["loads"][0]["F"][5]);
         let _ = id_string(&json!("F1"));
         let _ = r1(1.26);
     }

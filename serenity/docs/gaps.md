@@ -111,6 +111,12 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `fctm`, `fbd`, `lbRqd`, `develop` (ACI 25.4.2.3/25.4.9.2, EC2 8.4.4 with α1/α2/min), `hookDevelop` (ACI 25.4.3.1),
   `lap` (ACI 25.5.2.1/25.5.5.1 Class A/B and >36 mm no-lap; EC2 8.7.3 α6) and `roundUp`, with clauses/terms. One test
   against node oracle values. Open: the RC panel/element sheets and the model's RC elements.
+- **D18, ASCE 7 loads and floor cases (FP14.detailcraft.16).** `cc_detail::loads_asce7` ports `approxPeriod`,
+  `cuFactor`, `periodUsed`, `seismicCs`, `exponentK`, `elf` (storey forces, Cvx, cumulative Vx), `floorCase` (rigid
+  diaphragm master/nodal force with accidental torsion; held supports leave the floor) and `driftCheck`;
+  `wind_asce7::wind_case` wraps `floorCase` for wind forces. Two tests from `tests/tools/frame/test-wind-seismic.mjs`
+  (FEMA worked examples and closed forms; floor/wind case loads). Open: `cleanLoads`/`loads-sources`, the frame solver
+  and the loads panel.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
