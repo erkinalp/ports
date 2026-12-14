@@ -140,6 +140,8 @@ pub struct ModelView {
     pub report_dlg: Option<crate::mcmodelreport::ReportDlg>,
     pub report_by: String,
     pub report_hidden: bool,
+    /// the Soften edges panel (mcsoften.rs)
+    pub soften_panel: Option<crate::mcsoften::SoftenPanel>,
     pub(crate) sub_cutter: Option<Option<f64>>,
     /// the Stretch this copy dialog (mcstretch.rs)
     pub stretch_dlg: Option<crate::mcstretch::StretchDlg>,
@@ -265,6 +267,7 @@ impl ModelView {
             report_dlg: None,
             report_by: "tag".into(),
             report_hidden: false,
+            soften_panel: None,
             sub_cutter: None,
             stretch_dlg: None,
             sel_light: None,

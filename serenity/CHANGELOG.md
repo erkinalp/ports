@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 10
+
+- `FP14.modelcraft.10`: **Soften edges** complete in the model and panel — `cc_m3d::soften` (`soften_targets`,
+  `soften_prep`, `soften_plan`, `shadow_defs`, `write_soften`) with the JS panel counts/preview/write/undo/coplanar
+  tests, and `mcsoften.rs` (`model.edit=soften-edges`, `softp-apply:{deg,smooth,coplanar}`, `softp-cancel`, angle
+  slider, Smooth shading, Edges in one plane, count and notes, Apply one undo step; Entity info's Slider… link; the
+  selection is cleared and restored). Open: the view does not paint the preview copies yet; no mesh-object branch (the
+  kernel has no mesh object).
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 9
 
 - `FP14.modelcraft.9`: the **Model report panel** (0.14 `model-report-panel.js`) in `mcmodelreport.rs`: whole model or

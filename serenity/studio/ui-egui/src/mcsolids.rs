@@ -395,6 +395,7 @@ impl ModelView {
         self.starter_dialog(ctx, act);
         self.wrap_dialog_ui(ctx, act);
         self.report_dialog_ui(ctx, act);
+        self.soften_dialog_ui(ctx, act);
     }
 }
 

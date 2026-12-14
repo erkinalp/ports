@@ -60,6 +60,7 @@ pub mod part;
 pub mod report;
 pub mod script;
 pub mod solids;
+pub mod soften;
 pub mod sort;
 pub mod units;
 pub mod vec;

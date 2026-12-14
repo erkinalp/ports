@@ -1140,6 +1140,9 @@ fn soften_row(ui: &mut egui::Ui, t: &Tokens, boxes: &mut HashMap<String, String>
         if ui.small_button(mt("app.info.harden", &[])).clicked() {
             acts.push("harden".into());
         }
+        if ui.small_button(mt("app.info.soften.panel", &[])).clicked() {
+            acts.push("soften-edges".into());
+        }
     });
     ui.end_row();
 }

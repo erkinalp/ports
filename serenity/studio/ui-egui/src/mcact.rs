@@ -404,6 +404,10 @@ impl ModelView {
                 let i = num(arg)?;
                 self.go_scene(i as usize);
             }
+            "soften-edges" | "softp-apply" | "softp-cancel" => match self.soften_act(name, arg) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
             "model-report" | "report-close" | "report-all" | "report-selection" | "report-by" | "report-hidden" | "report-pick"
             | "report-copied" | "report-csv" => match self.report_act(name, arg) {
                 Some(r) => r?,
