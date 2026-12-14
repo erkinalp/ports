@@ -16,6 +16,15 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   1,441 es-MX keys) are laid over the frozen 0.5 catalogs. Open: the Properties/Pages labels and the summary
   workbook/report columns. `cargo check -p cc-ui-egui` clean.
 
+- **K.16, length arithmetic (0.6 DF.3, the shared `lencalc.js`).** `cc_takeoff::lencalc`: `calc` (a recursive-descent
+  parser over a tokenizer that keeps a length's own marks — mixed numbers `4-7/16`, feet-inches `12'-6"`, fractions
+  `3/4"`, exponents `1.5e-3`, spaces inside a length — with × ÷ − – read as * / - -; a table of abs/round/ceil/floor
+  keeping the unit; plain numbers as a factor or a length by `plain`; unit powers 0/1 with an area and a ratio refused;
+  a depth and a length limit; the optional name lookup with `=`, `broken`/`name`, the `number` on a plain result; the
+  error codes with their position and text), `names_in` and `has_arithmetic`. Three tests (`tests/lencalc.rs`) pinned
+  against the JS module run under node with the same atom and name lookup (FP14.takeoffcraft.11). Open: using it in the
+  typed-length entries (the app's own fast path and atom).
+
 - **K.13, the carbon factor table (0.8 EG.14).** `cc_takeoff::carbon_factors` is TakeoffCraft 0.14.0's
   `carbon-factors.js`: the 19 starter rows (`carbon_starter.json`, every one `checked: false`, `STARTER_LABEL` beside
   them), `clean_row` (ids, keywords, IFC classes, basis, density, a1a3/a4/a5 with the error codes and range checks,

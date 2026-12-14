@@ -44,6 +44,7 @@ pub mod formula;
 pub mod geom;
 pub mod i18n;
 pub mod jv;
+pub mod lencalc;
 pub mod library;
 pub mod matcher;
 pub mod model;

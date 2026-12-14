@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: length arithmetic (the shared lencalc)
+
+- **`cc_takeoff::lencalc`** (`apps/takeoffcraft/takeoff/src/lencalc.rs`, the shared `lencalc.js`, 0.6 DF.3): arithmetic
+  over typed lengths — `calc` with the tokenizer that keeps a length's own marks (mixed numbers, feet-inches, fractions,
+  exponents, spaces), the × ÷ − – aliases, the abs/round/ceil/floor table keeping the unit, plain numbers as a factor or
+  a length by `plain`, the unit powers (an area and a plain/length ratio refused), the depth and length limits, the
+  optional name lookup with `=`, `broken`/`name` and `number`; `names_in`, `has_arithmetic` and the error codes with
+  their position and text. Three tests (`tests/lencalc.rs`) pinned against the JS module run under node.
+- **Open**: using it in the typed-length entries (the app's own atom and fast path).
+
 ## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: the carbon calculation and the 5D price table
 
 - **`cc_takeoff::carbon`** (`apps/takeoffcraft/takeoff/src/carbon.rs`, TakeoffCraft 0.14.0's `carbon.js`, 0.8 EG.14 and
