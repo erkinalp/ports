@@ -53,6 +53,7 @@ release has them, es-MX) catalog keys, then updates the records.
 | B11 | **Full 0.14.0 catalog overlay** — every key the 0.14.0 English catalog adds to the 0.5 catalog (16,170 missing keys), verbatim in en and with the release es-MX text (English fallback where the JS es-MX draft lacks a key) | `app/lang/en.json`, `app/lang/es-MX.json` | **landed** (FP14.bimcraft.12): both files now carry all 19,363 0.14.0 English keys and the same key count in es-MX; existing 0.5 texts unchanged |
 | B12 | **All 0.14.0 English help topics** — the 151 remaining top-level topics copied and the help table rebuilt with all 231 BimCraft topics (frontmatter sections valid; every `topic:`/`common:` link resolves to a shipped topic) | `app/help/*.md` | **landed** (FP14.bimcraft.13) |
 | B13 | **MEP pipe specifications** — `cleanSpec`/`newSpec`/`duplicateSpec`, spec JSON and CSV in/out (`lengthMm`), validation and error keys, the in-force spec registry (sizes, material/size lookup, bend radius, stamp, per-service starting spec), and the 13 starter specs from `pipe-specs-data.js` | `app/mep/pipe-specs.js`, `app/mep/pipe-specs-data.js` | **landed engine** (FP14.bimcraft.14): `cc_bim::pipe_specs` + embedded starter JSON, 2 tests from the JS `pipespecs` data section (CSV/JSON/round-trip/errors/starters/registry). Open: `pipe-specs-model.js` (pset save/read in the model), `pipes.js`/`mep-model.js` run integration, IFC type/segment writing, the UI |
+| B14 | **MEP duct friction and equal-friction sizing** — `reynolds`, Colebrook, Altshul–Tsal, `roundLoss`, `diameterFor`, Huebscher/Heit-Diaz equivalents, stocked sizes, `sizeSection`, `sectionLoss` | `app/mep/sizing.js` | **landed engine** (FP14.bimcraft.15): `cc_bim::mep_sizing`, 2 tests with Node oracle values. Open: `flow.js`/`network.js`/`mep-calc.js` network hydraulics and the calculations UI |
 
 ### Remaining slices (not started here)
 
@@ -117,9 +118,9 @@ before retrying (the host has sporadic SIGSEGVs under heavy builds).
 ## Verification run (2026-12-14)
 
 - `CARGO_TARGET_DIR=/media/erkinalp/SteamLibrary/work/targets/bimcraft CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 RUST_MIN_STACK=268435456 cargo test -p cc-bim --lib --locked`
-  → **75 passed, 0 failed** (41 pre-existing 0.5 tests + 34 new test functions: `unit_table` 6, `unit_prefs` 3,
+  → **77 passed, 0 failed** (41 pre-existing 0.5 tests + 36 new test functions: `unit_table` 6, `unit_prefs` 3,
   `number_rules` 4, `snap_core` 3, `undo_report` 2, `live_shared` 3, `curtains` 3, `snap_feats` 2, `daylight` 2,
-  `daylight_sky` 2, `energy` 2, `pipe_specs` 2).
+  `daylight_sky` 2, `energy` 2, `pipe_specs` 2, `mep_sizing` 2).
 - `cargo clippy -p cc-bim --lib --tests --locked -- -D warnings` → clean; `cargo fmt --all -- --check` → clean.
 - Node oracle cases were generated with `node --input-type=module` against `app/unit-table.js`,
   `app/number-rules.js` and the JS test `tests/tools/bimcraft-test/number-rules-test.mjs`, `app/snap-core.js`,

@@ -46,6 +46,7 @@ pub mod job;
 pub mod js;
 pub mod libitem;
 pub mod live_shared;
+pub mod mep_sizing;
 pub mod model;
 pub mod number_rules;
 pub mod pipe_specs;

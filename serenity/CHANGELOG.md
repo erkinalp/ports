@@ -21,7 +21,7 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
-## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help and MEP pipe specs (FP14.bimcraft.1–14)
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs and duct sizing (FP14.bimcraft.1–15)
 
 The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
 Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
@@ -68,6 +68,9 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
 - **MEP pipe specifications** (FP14.bimcraft.14): `cc_bim::pipe_specs` (`mep/pipe-specs.js` + `pipe-specs-data.js`: spec
   clean/validate, JSON + CSV in/out with typed lengths, duplicate/new, error keys, in-force registry and 13 starter specs
   embedded from the release data). Tests: `cc_bim --lib` 75 passed (34 new).
+- **MEP duct sizing** (FP14.bimcraft.15): `cc_bim::mep_sizing` (`mep/sizing.js`: Reynolds, Colebrook, Altshul–Tsal,
+  round-duct friction loss, diameter bisection, rectangular/oval circular equivalents, stocked round sizes,
+  equal-friction `sizeSection` and `sectionLoss`). Tests: `cc_bim --lib` 77 passed (36 new).
 
 ## 2026-12-11 — the tree moves to the ports repository
 
