@@ -14,6 +14,9 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
 The plan is [forward-port-detailcraft-0.14.md](forward-port-detailcraft-0.14.md). DetailCraft's Rust tree was complete
 at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `detailcraft-v0.14.0`.
 
+- **D16, full 0.14.0 catalog overlay (FP14.detailcraft.14).** `assets/lang/detailcraft/0.14.0/{en,es-MX}.json` now holds
+  every key DetailCraft 0.14.0's catalogs add to or change from 0.5's (3,019 en, 2,741 es-MX; the 11 changed English
+  strings included), laid over the 0.5 and 0.12.1 catalogs at run time; the i18n test checks a changed string wins.
 - **D1, release catalogs and help (FP14.detailcraft.1).** The 0.12.1 and 0.14.0 language additions are in
   `assets/lang/detailcraft/{0.12.1,0.14.0}/{en,es-MX}.json` (keys and texts unchanged: 2,254 + 754 English keys,
   2,208 + 533 es-MX keys) and are laid over the frozen 0.5 catalogs in `cc_detail::i18n` (the later release wins for a

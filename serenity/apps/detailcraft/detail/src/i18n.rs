@@ -112,6 +112,8 @@ mod tests {
         // the release catalogs' additions are laid over the frozen 0.5 words, in en and es-MX
         assert!(has("builtup.err.field"));
         assert!(has("app.export.cutdxf.done"));
+        // the 0.14.0 overlay carries every key the 0.14 catalog adds to 0.5, and changed older keys win
+        assert_eq!(t0("xf.move.cancel"), "Move canceled.");
         assert_eq!(t0("app.export.cutdxf.none"), "There are no plates to cut.");
         cc_lang::with(cc_lang::Locale::EsMx, || {
             assert_eq!(t0("app.export.cutdxf.none"), "No hay placas para cortar.");

@@ -40,6 +40,7 @@ update docs; commit as `FP14.detailcraft.<n>:`.
 
 | # | Slice | Reference modules | State |
 |---|---|---|---|
+| D16 | Full 0.14.0 catalog overlay: all keys the 0.14 catalogs add to or change from 0.5 (en 3,019, es-MX 2,741) in `assets/lang/detailcraft/0.14.0/` | `app/lang/*.json` | **landed** (FP14.detailcraft.14) |
 | D1 | Release catalogs and help: the 0.12.1 and 0.14.0 language overlays (en + es-MX, laid over the frozen 0.5 catalogs) and the 33 new English help topics | `app/lang/*.json`, `app/help/*.md` | **landed** (FP14.detailcraft.1) |
 | D2 | Elevation depth: project default `state.elevDepth`, per-elevation `grid.depth`, clean/fallback rules, elevation sheet band, 3D cut planes and window selection | `elevdepth.js`, `model.js`, `drawings.js`, `view3d.js`, `winsel.js` | **landed** (FP14.detailcraft.2): `cc_detail::elevdepth`, Tx `set_elev_depth` / `set_grid_depth`, grid depth kept across `set_grids`, file read, drawing band and 3D cut; `detail.elevdepth` command; 3 tests. Open: the Plan/3D view-bar depth field and Settings rows |
 | D3 | Rebar congestion: clear spacing need (`clearNeed`), congestion map grid over a footing, problems | `congestion.js`, `rebar.js` | **landed** (FP14.detailcraft.3): `cc_detail::congestion` (clear need, map, tight share, heat, problems), `detail.congestion` command, 3 tests. Open: the Congestion panel and map drawing |

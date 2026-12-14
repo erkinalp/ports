@@ -130,6 +130,8 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.14: DetailCraft full 0.14.0 catalog overlay (all keys the 0.14 catalogs add to or
+  change from 0.5: 3,019 en, 2,741 es-MX).
 - 2026-12-14 FP14.detailcraft.13: DetailCraft 0.14 column flange stiffeners in build (`connections.js`,
   `build.js`): clipped-outline stiffener plates at beam flange levels, welds and problems, outline-aware part weight;
   1 test from the shared stiffener test.

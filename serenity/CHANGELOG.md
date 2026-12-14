@@ -23,6 +23,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.14`: the full DetailCraft 0.14.0 catalog overlay: every key the 0.14 catalogs add to or change
+  from 0.5 (en 3,019, es-MX 2,741).
 - `FP14.detailcraft.13`: column flange stiffeners (0.14 `MW.502`): `connections::column_stiffeners` plates/welds/
   problems, `PlateDraft`/`Part` outline field and outline-aware plate weight in `build`.
 - `FP14.detailcraft.12`: project-level undo reporter protocol (EG.77, shared `undo-report.js`) in
