@@ -8258,5 +8258,13 @@
   "pc.units.step_option": "1/{n} inch",
   "pc.units.note": "Sizes are shown and typed in this unit. The part itself does not change, and a number typed without a unit is read in it. Angles, threads and scripts keep their own units (scripts use millimeters).",
   "pc.units.undo": "Change part units",
-  "pc.units.status": "Part units: {unit}."
+  "pc.units.status": "Part units: {unit}.",
+  "model.extrude_dir.in_plane": "The direction lies in the sketch plane (within 1 degree of it), so the outline would never leave the plane. Pick a line that leans out of it.",
+  "model.extrude_dir.twist": "A direction other than square to the sketch does not go with a twist. Set the twist to 0 or the direction to Square to the sketch.",
+  "model.extrude_dir.taper": "A direction other than square to the sketch does not go with a taper. Set the taper to 0 or the direction to Square to the sketch.",
+  "model.extrude_dir.end": "Along a line is not built yet for Up to a face, Up to a vertex, Up to the next face or an offset from a face. Use Blind, Mid-plane or Through all.",
+  "model.extrude_dir.oracle": "This builder does not make an extrude along a line.",
+  "model.start.face_pick": "Pick the face or plane this feature starts from.",
+  "model.start.face_parallel": "The face or plane it starts from is not parallel to the sketch. Pick a parallel face, or start from the sketch plane.",
+  "model.start.axis_plane": "The axis must lie in the plane the revolve starts on. Move the start back to the sketch plane or draw the axis in the sketch."
 }

@@ -6626,5 +6626,8 @@
   "size.err.angle_here": "This box takes a length, not an angle.",
   "size.err.length_here": "This box takes degrees, not a length.",
   "size.err.no_unit": "This box takes a plain number, without a unit.",
-  "size.err.whole": "A count has to be a whole number (it came out {v})."
+  "size.err.whole": "A count has to be a whole number (it came out {v}).",
+  "model.start.face_pick": "Designe la cara o el plano desde el que empieza esta operación.",
+  "model.start.face_parallel": "La cara o el plano desde el que empieza no es paralelo al croquis. Designe una cara paralela o empiece desde el plano del croquis.",
+  "model.start.axis_plane": "El eje debe estar en el plano donde empieza la revolución. Mueva el inicio de nuevo al plano del croquis o dibuje el eje en el croquis."
 }

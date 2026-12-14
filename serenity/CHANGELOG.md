@@ -27,6 +27,10 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Extrude along a line, the start offset** (FP14.partcraft.4): `extrude-dir.js` in `cc_part::extrude_dir` — `leanOf`
+  (the 1° minimum lean), `shearMatrix`, `leanedPoint` — and `start-offset.js` in `cc_part::start_offset` — `startMoves`,
+  `startFrame` (offset or face start, the face's own plane through a resolver). 4 unit tests; the kernels do not call
+  them yet.
 - **Part units** (FP14.partcraft.3): `typed-size.js` in `cc_part::typed_size` — the size box's reader (sums, terms,
   mixed numbers, feet-inches, the part's bare unit, count wholeness) and `isFormula`; `display-units.js` in
   `cc_part::display_units` — lengths, coordinates, areas and volumes, paper sizes, `fmtShop` and `onStep`;

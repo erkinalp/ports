@@ -160,6 +160,16 @@ app is complete at 0.5; each item says what landed and what it leaves open.
   storage and the part-properties unit row (`props-ui.js`), and no command or UI calls these yet (the size boxes still
   use the 0.5 reader).
 
+- **P4, extrude along a line and the start offset (FP14.partcraft.4).** `cc_part::extrude_dir` is `extrude-dir.js`:
+  `min_lean` (sin 1°), `lean_of` (the unit direction turned to the normal's side, its cosine and the sideways vector per
+  unit of height; a zero or in-plane direction refused), `shear_matrix` (the 4×4 shear about the start plane, column by
+  column) and `leaned_point`. `cc_part::start_offset` is `start-offset.js`: `start_moves` and `start_frame` (sketch /
+  offset / face; the face resolved through a `refgeom::PlaneRes` callback, refused when not parallel within 1−1e-9, and
+  the offset measured from the sketch plane along its normal). The 11 `model.start.*` / `model.extrude_dir.*` strings are
+  in the catalog (en; the three `model.start.*` also es-MX). 4 unit tests. Open: the kernel builders do not call these
+  yet (the mesh extrude still builds square to the sketch and from the sketch plane), and the feature readers do not
+  read `start`, `startOffset`, `startFace` or `dir` (the file keeps them only as unknown keys).
+
 - **P1, units (FP14.partcraft.1).** `cc_part::unit_table` is `unit-table.js` function for function: the 69 rows of
   `UNITS` (exact fractions, π, `$INSUNITS`, `on`, decimals, marks) and `unit`, `unitsOf`, `factor`, `exact`, `convert`,
   `toBase` / `fromBase`, `angleToSlope` / `slopeToAngle`, `unitOfMark` (case-sensitivity, surface marks), `readNumber`,
