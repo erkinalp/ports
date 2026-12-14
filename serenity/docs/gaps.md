@@ -237,10 +237,15 @@ baseline is listed here.
   helpers (`featureline::flatten_pts` / `stroked_pts` / `stroke_of`; arc bulges are still not on `Feature`). The project
   file reads and writes `terrains` (ids `tn<n>` from seq, duplicates/missing made new) and `proposedFrom`; `terrain_objects`
   has `cleanObjects` and `joinParts`. `tn.*` script ops and `civil.terrains` (set / remove / build / list) with 3 tests
-  from test-civilcraft-terrains.mjs. Open: laying a terrain into the proposed surface (`terrainItem` / `piecePatch`,
-  `terrainItems`), `terrainContours` / `terrainViews3d` contours and triangles, `terrain-objects.js`'s object parts
-  (`objectPart`, `joinedBuild`, `designObjects` — pads / corridors / feature groups are not ported yet), the filters'
-  Update for terrains, and the UI panel.
+  from test-civilcraft-terrains.mjs. Open: `terrain-objects.js`'s object parts (`objectPart`, `joinedBuild`, `designObjects` — pads / corridors /
+  feature groups are not ported yet), the filters' Update for terrains, and the UI panel. **Updated by FP14.civilcraft.14:**
+  a design terrain is now a grading item of kind `terrain` in the proposed surface (`terrain_patch` = `piecePatch`:
+  outer region, clipped breaklines, points, hole insets `insetRing`), `terrainContours` / `terrainViews3d` (contours by
+  the display interval) and `terrainTriangleItems` (C-TOPO-TINN plan edges) are in, `grade_deps` includes the terrain
+  deps. Open still: multiple parts (`more` in a grading Patch) and base-ground inside holes (the Rust grading Patch has
+  one region only, so a terrain hole is not yet cut out of the proposed surface), `existing`-use terrains laid into the
+  existing ground (`existingTerrains` / `layExistingTerrains`), `proposedFrom = 'terrains'` filtering of the design
+  objects, and terrain objects' parts.
 
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this

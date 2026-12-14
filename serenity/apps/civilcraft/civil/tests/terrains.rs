@@ -201,3 +201,61 @@ fn survey_points_and_the_project_file() {
     let flat = fl::flatten_feature(&closed);
     assert_eq!(flat.len(), 3, "a closed line ends back at its start");
 }
+
+#[test]
+fn a_terrain_is_laid_into_the_proposed_surface() {
+    use cc_civil::tin::{ZPt, build_surface};
+    let mut pts = Vec::new();
+    for i in 0..=10 {
+        for j in 0..=10 {
+            pts.push(ZPt { x: i as f64 * 20.0, y: j as f64 * 20.0, z: Some(100.0) });
+        }
+    }
+    let s = build_surface(&pts, &[], None, 0.0).surface.expect("flat ground");
+    let (fp, ff) = s.to_faces();
+    let tin = json!({ "pts": fp.iter().map(|p| json!({ "x": p.x, "y": p.y, "z": p.z })).collect::<Vec<_>>(),
+        "faces": ff.iter().map(|f| json!([f[0], f[1], f[2]])).collect::<Vec<_>>() });
+    let mut p = Project::new();
+    p.state["units"] = json!("ft");
+    p.state["display"] = json!({ "interval": 1 });
+    p.set_tin("ground", tin, None);
+    let sq = json!({ "id": "f1", "name": "Pad square", "closed": true, "use": "off",
+        "pts": [{ "x": 0, "y": 0, "z": 105 }, { "x": 100, "y": 0, "z": 105 }, { "x": 100, "y": 100, "z": 105 }, { "x": 0, "y": 100, "z": 105 }] });
+    let diag = json!({ "id": "f2", "name": "Diagonal", "closed": false, "use": "off",
+        "pts": [{ "x": 0, "y": 0, "z": 105 }, { "x": 100, "y": 100, "z": 105 }] });
+    p.change("lines", &mut |s: &mut Value| {
+        s["features"] = json!([sq, diag]);
+    });
+    assert!(p.graded().surface.is_none(), "feature lines drawn only: no proposed surface yet");
+    p.change("terrain", &mut |s: &mut Value| {
+        s["terrains"] =
+            json!([{ "id": "tn1", "name": "Pad top", "on": true, "view3d": true, "features": ["f2"], "points": [], "boundary": "f1", "holes": [] }]);
+    });
+    let g = p.graded();
+    let gs = g.surface.as_ref().expect("a proposed surface");
+    assert_eq!(g.items.len(), 1, "one grading item");
+    assert_eq!(g.items[0].kind, "terrain");
+    assert_eq!(g.items[0].id, json!("tn1"));
+    assert!(g.items[0].problems.is_empty(), "{:?}", g.items[0].problems);
+    near(gs.elevation_at(50.0, 30.0, 1e-9).unwrap_or(f64::NAN), 105.0, 1e-9, "inside the terrain: 105");
+    near(gs.elevation_at(150.0, 150.0, 1e-9).unwrap_or(f64::NAN), 100.0, 1e-9, "outside it: the ground, 100");
+    near(gs.elevation_at(100.0, 50.0, 1e-9).unwrap_or(f64::NAN), 105.0, 1e-9, "on its edge: the boundary line's elevation");
+    let v = p.volumes(0.0).expect("volumes");
+    near(v["fill"].as_f64().unwrap_or(0.0), 5.0 * 10000.0, 5.0 * 10000.0 * 0.02, "fill: 5 × 10,000 within 2 %");
+    near(v["cut"].as_f64().unwrap_or(0.0), 0.0, 1e-6, "no cut");
+    let item = v["items"].as_array().and_then(|a| a.first()).cloned().unwrap_or(Value::Null);
+    assert_eq!(item["id"], json!("tn1"), "the volume per item names the terrain");
+    let views = p.terrain_views3d();
+    assert_eq!(views.len(), 1, "the terrain is shown in 3D on its own");
+    assert!(
+        views[0]["surface"].is_object() && views[0]["contours"].is_array(),
+        "with its surface and its contours list (a flat terrain has none)"
+    );
+    let tris = p.terrain_triangle_items("eg");
+    assert!(!tris.is_empty(), "the terrain's triangle edges as plan items");
+    assert!(
+        tris.iter()
+            .all(|t| t["layer"] == json!("C-TOPO-TINN") && t["kind"] == json!("poly") && t["pts"].as_array().map(Vec::len) == Some(2))
+    );
+    assert!(p.terrain_triangle_items("fg").is_empty(), "with the proposed surface shown the design terrain is already in it");
+}

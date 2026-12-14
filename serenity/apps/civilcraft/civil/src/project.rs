@@ -712,7 +712,8 @@ impl Project {
             .collect();
         let fs: Vec<Value> =
             arr(self.state.get("features")).iter().filter(|f| f.get("use").and_then(Value::as_str) == Some("design")).cloned().collect();
-        js_stringify(&Value::Array(vec![pads, Value::Array(als), Value::Array(fs)]))
+        let td = crate::terrains::terrain_deps(&self.state, self.points_version);
+        format!("{}|{}", js_stringify(&Value::Array(vec![pads, Value::Array(als), Value::Array(fs)])), td)
     }
 
     /// `graded()`.
@@ -743,6 +744,7 @@ impl Project {
             Corridor(Arc<Alignment>, Arc<Profile>, Assembly),
             Pad(Pad),
             Outline(Vec<P3>),
+            Terrain(Value, Box<crate::terrains::TerrainBuild>),
         }
         let mut specs: Vec<Spec> = Vec::new();
         let als: Vec<Value> = arr(self.state.get("alignments")).to_vec();
@@ -802,6 +804,18 @@ impl Project {
                 item: SpecItem::Pad(pad),
             });
         }
+        for tn in arr(self.state.get("terrains")) {
+            if tn.get("on") == Some(&Value::Bool(false)) || crate::terrains::use_of(tn) != "design" {
+                continue;
+            }
+            let built = self.terrain_built(tn);
+            specs.push(Spec {
+                id: tn.get("id").cloned().unwrap_or(Value::Null),
+                kind: "terrain",
+                name: crate::js::string_or_empty(tn.get("name")),
+                item: SpecItem::Terrain(tn.clone(), Box::new(built)),
+            });
+        }
         let Some(eg_s) = eg.surface.as_ref() else { return GradedResult::default() };
         if specs.is_empty() {
             return GradedResult::default();
@@ -827,6 +841,11 @@ impl Project {
                         let name = s.name.clone();
                         let pts = pts.clone();
                         Item::Patch(Box::new(move |_s: &Surface| featureline::outline_patch(&name, &pts)))
+                    }
+                    SpecItem::Terrain(t, b) => {
+                        let t = t.clone();
+                        let b = b.clone();
+                        Item::Patch(Box::new(move |surf: &Surface| crate::terrains::terrain_patch(&t, &b, surf)))
                     }
                     SpecItem::Corridor(al, prof, asm) => {
                         let lo = &lines_out;

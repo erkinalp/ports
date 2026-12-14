@@ -28,6 +28,10 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Terrains in the proposed surface** (`FP14.civilcraft.14`): a design terrain is laid into the proposed surface as a
+  grading item (`piecePatch` through `terrain_patch`: its outer region, clipped and hole breaklines, boundary points,
+  hole insets), `grade_deps` follows the terrain dependencies, a terrain's own contours (`terrainContours`), its 3D
+  view with contours and its triangle edges as C-TOPO-TINN plan items. Test of the JS test's graded pad-top terrain.
 - **Terrains from feature lines** (`FP14.civilcraft.12`): `terrains.js` (cleaned terrain records, data from stroked feature
   lines and survey points, triangulation with exterior and interior boundaries, exact line cuts with a setback,
   dependency keys), the project file's `terrains` and `proposedFrom`, feature-line `stroke` and the flatten / stroking
