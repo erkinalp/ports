@@ -96,6 +96,14 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   protocol of the shared `undo-report.js` (`stepDone`, `undone`, `redone`, probe and run replies, moved/failed
   refusals); `cc_detail::myobjects::size_text` ports `keep-store.js`'s `sizeText`. One test. Open: the
   `undo-hook.js` window mounting/probe transport, shell-mount, the My objects client/panel and IndexedDB keep-store.
+- **D15, column flange stiffeners in build (FP14.detailcraft.13).** `connections::column_stiffeners` ports the 0.14
+  `MW.502` generator: four (or two) plates at the beam flange levels, `cstT` thick and `cstWidth`/full wide, one or
+  both sides of the web, clipped corners as an outline (`plate.js` polygon), width/clip/weld/off/web problems and the
+  fillet welds with the reference length; `PlateDraft` and `Part` carry an optional `outline`, and a part's weight uses
+  `outlineArea × t × 7850` when outlined. One test ported from the stiffener assertions in
+  `test-detailcraft-cstiff.mjs` (none by default, four/two plates, positions, clipped area/weight, weld length, one
+  mark/assembly, width/clip fitting and notes, rectangular width/clip 0, web joint note). Open: outlines on model
+  members (version 3 file field, read/write, marks/holes/drawings/NC/IFC/shaped plate integration), the 0.14 plate UI.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

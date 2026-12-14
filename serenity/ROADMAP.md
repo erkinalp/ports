@@ -130,6 +130,9 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.13: DetailCraft 0.14 column flange stiffeners in build (`connections.js`,
+  `build.js`): clipped-outline stiffener plates at beam flange levels, welds and problems, outline-aware part weight;
+  1 test from the shared stiffener test.
 - 2026-12-14 FP14.detailcraft.12: DetailCraft shared undo reporter protocol (`undo-report.js`) and My objects
   `sizeText` (`keep-store.js`); 1 test.
 - 2026-12-14 FP14.detailcraft.11: DetailCraft connection templates (`conn-templates.js`): template clean/replace,
