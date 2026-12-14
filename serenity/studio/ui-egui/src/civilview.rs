@@ -2646,6 +2646,7 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         "civil.mass" => crate::civilmass::mass_command(cv, &name)?,
         "civil.zone" => crate::civilmass::zone_command(cv, &name)?,
         "civil.survey" => crate::civilsurvey::survey_command(cv, &name)?,
+        "civil.units" => crate::civilunits::units_command(cv, &name)?,
         "civil.gis.use" => cv.use_open(&name)?,
         "civil.gis.use.dlg" => cv.use_cmd(&name)?,
         "civil.gis.use.info" => cv.message = cv.use_info()?,

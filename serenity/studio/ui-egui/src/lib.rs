@@ -70,6 +70,7 @@ pub mod civilsuper;
 pub mod civilsurvey;
 pub mod civilterrain;
 pub mod civiltools;
+pub mod civilunits;
 pub mod civilview;
 pub mod cloudview;
 pub mod cycle;

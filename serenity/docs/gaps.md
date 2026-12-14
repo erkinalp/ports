@@ -154,6 +154,16 @@ baseline is listed here.
   remembered attribute tag is not stored in the UI's prefs, and the text-input part of `textin.js` (4 MB parts read as
   chunks, `decodePartsAsync`, `linesOf`, `readJsonFile`) is not ported (the Rust readers already stream bytes).
 
+- **Units: the shared table and preferences (FP14.civilcraft.3).** `cc_civil::unit_table` is CivilCraft 0.14.0's copy of
+  `lib/units/unit-table.js` (its 69 rows of kinds, exact fractions, marks, $INSUNITS codes, sources; convert, toBase /
+  fromBase, unitOfMark, readNumber, parse / parseTo with feet-inches, degrees-minutes-seconds and slope forms, format
+  with ft-in / dms / H:V / rise:run, byInsunits / insunitsOf, unitName through the catalog or the mark) and
+  `cc_civil::unit_prefs` is `unit-prefs.js`'s pure model over the host's prefs JSON (cleanPrefs, unitsOn, isOn, starOf,
+  setOn, setStar, resetUnits, choices, defaultUnit, optionText). `civil.units` answers conversions, parsing, formatting
+  and facts from the command line; `unit.*` script ops cover both modules; 3 tests use node runs of the 0.14.0 modules
+  (`apps/civilcraft/civil/tests/units.rs`). Open: Settings › General › Units (`unit-settings.js` and the `<select>`
+  helpers `fillSelect` / `limitSelect`, the `cc-units` storage and `cc-units-change` event) is not built, no unit
+  dropdown in CivilCraft reads the preferences yet, and `formatted as a display unit` (`display-units.js`) is not ported.
 
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this

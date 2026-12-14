@@ -28,6 +28,11 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Units** (`FP14.civilcraft.3`): CivilCraft 0.14.0's copies of the shared unit table and unit preferences
+  (`unit-table.js`, `unit-prefs.js`): 69 units with exact fractions, marks, $INSUNITS codes and definitions; convert,
+  toBase / fromBase, unitOfMark, readNumber, parse / parseTo (feet-inches, degrees-minutes-seconds, percent, H:V,
+  rise:run), format, and the preferences model (on lists, stars, choices, default unit). `civil.units` and `unit.*`
+  script ops; 3 tests from node runs.
 - **Survey check and levels** (`FP14.civilcraft.2`): `cc_civil::survey` is CivilCraft 0.14.0's `survey.js` (its copy of
   the shared `lib/survey`): MTEXT/TEXT to plain text, levels from text and block attributes (with the layer and tag
   rules), levels read from a drawing model, the survey check's issues and stats (units, CRS, far origin, flattened

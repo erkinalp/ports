@@ -78,6 +78,7 @@ pub fn handle(reg: &mut Registry, c: &Call) -> R {
         "agent" => agent_ops(reg, c),
         "mass" | "zone" => crate::script_mass::handle(reg, c),
         "survey" => crate::script_survey::handle(reg, c),
+        "unit" => crate::script_unit::handle(reg, c),
         _ => None,
     }
 }
