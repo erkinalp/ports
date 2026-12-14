@@ -21,6 +21,17 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — 0.14.0 forward-port: PartCraft
+
+The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what each item leaves open is in
+`docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
+catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
+
+- **Units** (FP14.partcraft.1): `unit-table.js` in `cc_part::unit_table` — the 69 units with their exact fractions,
+  marks, `parse` / `parseTo` (feet and inches, degrees-minutes-seconds, percent, H:V, rise:run), `convert`, `format`
+  and `$INSUNITS` — and `unit-prefs.js` in `cc_part::unit_prefs` — the stored `cc-units` preference (`read` / `write`),
+  `unitsOn`, `starOf`, `setOn`, `setStar`, `resetUnits`, `choices`, `defaultUnit`, `optionText`. 12 unit tests.
+
 ## 2026-12-11 — the tree moves to the ports repository
 
 - The tree moved from `getcadcraft/cadcraft-rust` to `getcadcraft/ports`, under `serenity/`, with its whole history:

@@ -124,6 +124,23 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   font picker, the plot additions (several model windows in one PDF, JPG / BMP / TIFF), the Conceptual visual style,
   UCS on a face, LISP's new functions, and the other seven apps' own 0.13 and 0.14 changes.
 
+## PartCraft against 0.14.0
+
+The plan is [forward-port-partcraft-0.14.md](forward-port-partcraft-0.14.md) (task ids `FP14.partcraft.<n>`). The Rust
+app is complete at 0.5; each item says what landed and what it leaves open.
+
+- **P1, units (FP14.partcraft.1).** `cc_part::unit_table` is `unit-table.js` function for function: the 69 rows of
+  `UNITS` (exact fractions, π, `$INSUNITS`, `on`, decimals, marks) and `unit`, `unitsOf`, `factor`, `exact`, `convert`,
+  `toBase` / `fromBase`, `angleToSlope` / `slopeToAngle`, `unitOfMark` (case-sensitivity, surface marks), `readNumber`,
+  `parse` / `parseTo` (feet and inches, `3 ft 6 in`, degrees-minutes-seconds, percent, H:V, rise:run, signs including
+  the offset scales), `format` (ft-in fractions, dms, H:V, rise:run, marks), `unitName`, `byInsunits` / `insunitsOf`.
+  `cc_part::unit_prefs` is the stored preference of `unit-prefs.js`: `read` / `write` (the `cc-units` text, insertion
+  order kept, broken and hostile entries read as the JS reads them), `units_on`, `is_on`, `star_of`, `set_on`,
+  `set_star`, `reset_units`, `choices`, `default_unit`, `option_text`. 12 unit tests; 700 generated parse / format cases
+  checked against the module under Node at zero differences while writing it. Open: the DOM part (`fillSelect`,
+  `limitSelect`) and the Settings › Units dialog (`unit-settings.js`), and no command or panel calls these yet (the
+  size boxes still use the 0.5 lengths reader).
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

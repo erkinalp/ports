@@ -85,5 +85,7 @@ pub mod solver;
 pub mod spline;
 pub mod stdparts;
 pub mod threads;
+pub mod unit_prefs;
+pub mod unit_table;
 pub mod v8json;
 pub mod vec;

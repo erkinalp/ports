@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.partcraft.1: PartCraft's 0.14.0 forward-port begins (plan doc `docs/forward-port-partcraft-0.14.md`). The one table of units every app uses (`unit-table.js`: 69 units, exact fractions, marks, parse / format / convert, $INSUNITS) and the unit preference (`unit-prefs.js`: on / star, choices, default) are in `cc-part` with 12 ported tests; 700 generated parse and format cases match the JS module run under Node.
 - 2026-12-11 FP14: the 0.14.0 forward-port. CadCraft 0.14.0 was published that day; measured against 0.12.1 its
 `app/` has 108 new top-level modules and 183 changed ones, and 2,384 new catalog strings (`docs/forward-port-0.14.0.md`).
 Brought forward as slices with ported tests: drawing tools (READYOUTLINE, QRCODE, TCIRCLE, CHAMFERNOTE, BOXJOINT), layers
