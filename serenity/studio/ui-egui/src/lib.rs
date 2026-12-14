@@ -1358,6 +1358,8 @@ impl UiApp {
                     tool("tape", "rulers"),
                     tool("protractor", "compass"),
                     tool("dim", "arrow-left-right"),
+                    tool("faceangle", "bounding-box"),
+                    tool("freehand", "bezier2"),
                 ],
             },
             ToolGroup {

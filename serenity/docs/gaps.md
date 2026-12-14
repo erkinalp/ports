@@ -153,8 +153,7 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `setFaceAngle` (turned plane meets each corner's neighbor planes, coplanar-merge refusal, flat/curved/hinge checks,
   vanish/inside-out/edge-lost/self/solid-crossing checks, no change on refusal) with the JS `face-angle-test.mjs`
   ported in `m3d/tests/faceangle.rs` (house and box known answers, refusals). The `FaceAngleTool` is in (FP14.modelcraft.20: pick face/hinge, pointer turn preview, typed values via the new
-  ToolImpl::raw_value hook before the length parser, one undo step, refusal messages, palette row, tool test). Open: a
-  dedicated menu/toolbar action beyond the palette row.
+  ToolImpl::raw_value hook before the length parser, one undo step, refusal messages, palette row, tool test). FP14.modelcraft.21 adds the Set face angle (and Freehand) toolbar entries in the Modify group.
 - **ModelCraft cut list (FP14.modelcraft.17, 0.14.0).** `cc_m3d::cutlist` ports `cut-list.js` and `lumber-sizes.js`:
   the 17 named softwood sizes and tolerance, `read_parts` (own-axis boxes with scale, folders, Look inside levels,
   hidden placements/tags, flat/empty/loose counts, material by painted area, 100,000-part cut), `group_parts`,
