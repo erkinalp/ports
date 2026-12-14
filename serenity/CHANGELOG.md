@@ -21,6 +21,12 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 13
+
+- `FP14.modelcraft.13`: the **Soften edges preview** is drawn: `model3d::scene_of_with` takes definition overrides and
+  the ModelCraft view rebuilds its scene from `shadow_defs` while the panel is open, whenever the model or the angle,
+  Smooth shading or Edges in one plane changes; closing the panel restores the model's own definitions.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 12
 
 - `FP14.modelcraft.12`: **Variables and lencalc** (0.14 MW.274; also the 0.7 arithmetic `lencalc.js`): `cc_m3d::lencalc`

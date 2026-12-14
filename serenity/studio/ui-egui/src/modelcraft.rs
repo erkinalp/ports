@@ -84,6 +84,8 @@ pub struct ModelView {
     scene: Scene3D,
     /// (model version, model generation) the scene was built from
     built: (f64, u64),
+    /// the Soften preview signature the scene was built with (None: no preview copies)
+    soft_built: Option<String>,
     seq: u64,
     dark: bool,
     pub style: Style3,
@@ -235,6 +237,7 @@ impl ModelView {
             name: name.to_string(),
             scene,
             built,
+            soft_built: None,
             seq: 1,
             dark,
             style: Style3::default(),
@@ -331,12 +334,26 @@ impl ModelView {
         let key = (self.tools.host.model.version(), self.tools.host.model_gen());
         // pictures decoded in the background since: the scene again, with them
         let pictures = self.img_cache.collect();
-        if key.0 == self.built.0 && key.1 == self.built.1 && !pictures {
+        let soft_sig: Option<String> =
+            self.soften_panel.as_ref().map(|p| format!("{}|{}|{}|{}", p.deg, p.smooth, p.coplanar, p.prep.edges));
+        if key.0 == self.built.0 && key.1 == self.built.1 && !pictures && soft_sig == self.soft_built {
             return;
         }
         self.seq = self.seq.wrapping_add(1);
-        self.scene = model3d::scene_of(&self.tools.host.model, self.seq, self.dark, &mut self.img_cache);
+        let mut overrides: std::collections::HashMap<String, cc_m3d::Def> = std::collections::HashMap::new();
+        if let Some(p) = &self.soften_panel
+            && let Ok(deg) = p.deg.trim().parse::<f64>()
+            && deg.is_finite()
+            && (0.0..=180.0).contains(&deg)
+        {
+            let plan = cc_m3d::soften::soften_plan(&self.tools.host.model, &p.prep, deg, p.smooth, p.coplanar);
+            for (id, d) in cc_m3d::soften::shadow_defs(&self.tools.host.model, &plan) {
+                overrides.insert(id, d);
+            }
+        }
+        self.scene = model3d::scene_of_with(&self.tools.host.model, self.seq, self.dark, &mut self.img_cache, &overrides);
         self.built = key;
+        self.soft_built = soft_sig;
     }
 
     pub(crate) fn now(&self) -> f64 {

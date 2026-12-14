@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.13: ModelCraft Soften preview painting (0.14 soften-panel.js view.softShadow): model3d::scene_of_with overrides the definitions with shadow_defs while the panel is open, rebuilt on model/deg/smooth/coplanar changes.
 - 2026-12-14 FP14.modelcraft.12: ModelCraft variables and lencalc (0.14 MW.274): cc_m3d::lencalc + variables, Model variables key saved/loaded/cleaned/undo, units parseLength/parseValue arithmetic & names (+ km/um/yd/mi/mil), value box & length fields use names, mcvars panel (variables/vars-* actions, Copy/Paste CSV); test-variables.mjs ported.
 - 2026-12-14 FP14.modelcraft.11: ModelCraft Freehand tool (0.14 MW.347 freehand-tool.js) in cc_m3d_tools: press/drag on ground/axes/face, plane from first point, fitStroke line/circle/curve, add edge/polygon+circle/spline, face selection, JS messages; palette row; test freehand_stroke_draws.
 - 2026-12-14 FP14.modelcraft.10: ModelCraft Soften edges plan/preview/write (0.14 MW.237 soften-weld.js) in cc_m3d::soften (targets/prep/plan/shadowDefs/writeSoften) with JS panel tests; mcsoften.rs panel (soften-edges/softp-apply/softp-cancel, slider/count/checks) and Entity info Slider link.
