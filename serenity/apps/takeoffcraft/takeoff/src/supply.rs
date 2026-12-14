@@ -9,7 +9,7 @@
 
 use crate::jv::{self, n, s};
 use crate::prices::key_of;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 pub const LIMIT_ROWS: usize = 2000;
 pub const LIMIT_SOURCES: usize = 5;
@@ -667,4 +667,353 @@ pub fn add_source(supply: Option<&Value>, src: &Value, est: Option<&Value>) -> A
         }
     }
     AddResult { supply: out, kept: kept_n, dropped, matched }
+}
+
+// ---- the check against a supplier's file (EG.51) ----
+
+/// `unitKey(u)`: lower case, letters, digits and ² ³ only.
+fn unit_key(u: &str) -> String {
+    u.to_lowercase().chars().filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '²' | '³')).collect()
+}
+
+const SAME_UNITS: [&[&str]; 5] = [
+    &["ea", "each", "pc", "pcs", "piece", "pieces", "unit", "units"],
+    &["lf", "ft", "linearfeet", "linearfoot"],
+    &["sf", "sqft", "squarefeet"],
+    &["sy", "sqyd"],
+    &["cy", "cuyd"],
+];
+
+/// `sameUnit(a, b)`: one of them unstated, the same once normalised, or in one of the known groups.
+pub fn same_unit(a: &str, b: &str) -> bool {
+    let x = unit_key(a);
+    let y = unit_key(b);
+    if x.is_empty() || y.is_empty() || x == y {
+        return true;
+    }
+    SAME_UNITS.iter().any(|g| g.contains(&x.as_str()) && g.contains(&y.as_str()))
+}
+
+fn words_of(k: &str) -> Vec<&str> {
+    k.split(' ').filter(|w| !w.is_empty()).collect()
+}
+
+fn has_word(ws: &[&str], x: &str) -> bool {
+    !x.is_empty() && ws.contains(&x)
+}
+
+fn score_row(need_key: &str, ws: &[&str], r: &Value) -> u8 {
+    let rk = key_of(&jv::to_string(r.get("name")));
+    let sku = jv::str(r.get("sku")).unwrap_or("");
+    let sku_k = key_of(sku);
+    if !rk.is_empty() && rk == need_key {
+        return 3;
+    }
+    if !sku.is_empty() && has_word(ws, &sku_k) {
+        return 2;
+    }
+    if !rk.is_empty() && !need_key.is_empty() {
+        let rw = words_of(&rk);
+        let w: Vec<&str> = ws.to_vec();
+        if w.iter().all(|x| rw.contains(x)) || rw.iter().all(|x| w.contains(x)) {
+            return 1;
+        }
+    }
+    0
+}
+
+fn stock_or_minus1(r: &Value) -> f64 {
+    jv::num(r.get("stock")).unwrap_or(-1.0)
+}
+
+/// Which supplier row is for this need: the same name (3), else the SKU in the name (2), else one name inside the
+/// other (1). The most in stock wins a tie. → (rank, row).
+fn match_row(need: &Value, rows: &[Value]) -> Option<(u8, Value)> {
+    let key = key_of(&jv::to_string(need.get("name")));
+    let ws = words_of(&key);
+    let mut best: Option<(u8, Value)> = None;
+    for r in rows {
+        let rank = score_row(&key, &ws, r);
+        if rank == 0 {
+            continue;
+        }
+        let take = match &best {
+            None => true,
+            Some((br, brow)) => rank > *br || (rank == *br && stock_or_minus1(r) > stock_or_minus1(brow)),
+        };
+        if take {
+            best = Some((rank, r.clone()));
+        }
+    }
+    best
+}
+
+/// Each need against the supplier rows. status: ok · short (stock below the need) · late (lead time over the person's
+/// limit) · unknown (no stock figure) · unit (the supplier's unit is not the estimate's).
+pub fn check(est: &Value, supply: &Value) -> Value {
+    let mut all: Vec<Value> = Vec::new();
+    if let Some(Value::Array(sources)) = supply.get("sources") {
+        for src in sources {
+            let name = jv::str(src.get("name")).unwrap_or("");
+            if let Some(Value::Array(rs)) = src.get("rows") {
+                for r in rs {
+                    let mut m = r.as_object().cloned().unwrap_or_default();
+                    m.insert("source".into(), s(name));
+                    all.push(Value::Object(m));
+                }
+            }
+        }
+    }
+    let ignore: Vec<String> = supply
+        .get("ignore")
+        .and_then(Value::as_array)
+        .map(|l| l.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+        .unwrap_or_default();
+    let limit = supply.get("leadDays").and_then(Value::as_f64).unwrap_or(14.0);
+    let mut rows: Vec<Value> = Vec::new();
+    let mut unmatched: Vec<Value> = Vec::new();
+    for n in needs_of(est) {
+        let id = jv::to_string(n.get("id"));
+        if ignore.iter().any(|x| *x == id) {
+            continue;
+        }
+        let m = if all.is_empty() { None } else { match_row(&n, &all) };
+        let Some((rank, r)) = m else {
+            unmatched.push(n);
+            continue;
+        };
+        let need_qty = jv::num(n.get("need")).unwrap_or(0.0);
+        let unit = jv::str(n.get("unit")).unwrap_or("");
+        let r_unit = jv::str(r.get("unit")).unwrap_or("");
+        let stock = jv::num(r.get("stock"));
+        let in_stock = r.get("inStock").and_then(Value::as_bool);
+        let lead = jv::num(r.get("lead"));
+        let backorder = r.get("backorder") == Some(&Value::Bool(true));
+        let supplier = {
+            let sup = jv::str(r.get("supplier")).unwrap_or("");
+            if sup.is_empty() { jv::to_string(r.get("source")) } else { sup.to_string() }
+        };
+        let mut base = n.as_object().cloned().unwrap_or_default();
+        base.insert("row".into(), r.clone());
+        base.insert("exact".into(), Value::Bool(rank >= 2));
+        base.insert("stock".into(), r.get("stock").cloned().unwrap_or(Value::Null));
+        base.insert("lead".into(), r.get("lead").cloned().unwrap_or(Value::Null));
+        base.insert("backorder".into(), Value::Bool(backorder));
+        base.insert("supplier".into(), s(supplier));
+        base.insert("price".into(), r.get("price").cloned().unwrap_or(Value::Null));
+        if !same_unit(unit, r_unit) {
+            base.insert("status".into(), s("unit"));
+            rows.push(Value::Object(base));
+            continue;
+        }
+        let short: Option<f64> = if let Some(st) = stock {
+            Some((need_qty - st).max(0.0))
+        } else if in_stock == Some(false) {
+            Some(need_qty)
+        } else {
+            None
+        };
+        let status = if short.is_some_and(|x| x > 0.0) {
+            "short"
+        } else if lead.is_some_and(|l| l > limit) || backorder {
+            if in_stock == Some(true) || stock.is_some_and(|st| st >= need_qty) { "ok" } else { "late" }
+        } else if short.is_none() && stock.is_none() && in_stock.is_none() {
+            "unknown"
+        } else {
+            "ok"
+        };
+        base.insert("short".into(), crate::jv::n(short.unwrap_or(0.0)));
+        base.insert("status".into(), s(status));
+        rows.push(Value::Object(base));
+    }
+    let mut critical: Option<Value> = None;
+    for r in &rows {
+        let st = jv::str(r.get("status")).unwrap_or("");
+        let lead = jv::num(r.get("lead"));
+        if (st == "short" || st == "late") && lead.is_some() {
+            let better = match &critical {
+                None => true,
+                Some(c) => lead.unwrap_or(0.0) > jv::num(c.get("lead")).unwrap_or(0.0),
+            };
+            if better {
+                critical = Some(r.clone());
+            }
+        }
+    }
+    let mut out = Map::new();
+    out.insert("rows".into(), Value::Array(rows));
+    out.insert("unmatched".into(), Value::Array(unmatched));
+    out.insert("critical".into(), critical.unwrap_or(Value::Null));
+    out.insert("leadDays".into(), n(limit));
+    Value::Object(out)
+}
+
+fn fmt_num(x: f64) -> String {
+    jv::num_str(cc_m3d::js::round(x * 100.0) / 100.0)
+}
+
+/// Problems in the shared shape. `t(key, vars)` words them (None = the key itself); ids do not change with the
+/// language.
+pub fn problems_of(res: &Value, t: Option<&dyn Fn(&str, &[(&str, String)]) -> String>) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    let lead_days = jv::num(res.get("leadDays")).unwrap_or(14.0);
+    let rows = res.get("rows").and_then(Value::as_array).cloned().unwrap_or_default();
+    for r in &rows {
+        let id = jv::to_string(r.get("id"));
+        let name = jv::to_string(r.get("name"));
+        let item_id = jv::to_string(r.get("itemId"));
+        let about = vec![json!({ "kind": "item", "id": item_id, "label": name })];
+        let status = jv::str(r.get("status")).unwrap_or("");
+        if status == "short" {
+            let need = jv::num(r.get("need")).unwrap_or(0.0);
+            let stock = jv::num(r.get("stock"));
+            let short = jv::num(r.get("short")).unwrap_or(0.0);
+            let unit = jv::to_string(r.get("unit"));
+            let vars: Vec<(&str, String)> = vec![
+                ("name", name.clone()),
+                ("need", fmt_num(need)),
+                ("stock", if stock.is_none() { "0".to_string() } else { fmt_num(stock.unwrap_or(0.0)) }),
+                ("unit", unit.clone()),
+                ("short", fmt_num(short)),
+            ];
+            let key = "eg51.prob.short";
+            let text = t.map_or_else(|| key.to_string(), |f| f(key, &vars));
+            let mut v = Map::new();
+            for (k, val) in &vars {
+                v.insert((*k).to_string(), s(val));
+            }
+            let mut m = Map::new();
+            m.insert("id".into(), s(format!("takeoffcraft:supply.short:{id}")));
+            m.insert("code".into(), s("supply.short"));
+            m.insert("severity".into(), s("warning"));
+            m.insert("about".into(), Value::Array(about));
+            m.insert("msg".into(), json!({ "key": key, "vars": Value::Object(v) }));
+            m.insert("text".into(), s(text));
+            m.insert("req".into(), json!({ "op": ">=", "value": n(cc_m3d::js::round(need * 100.0) / 100.0), "unit": unit }));
+            m.insert("found".into(), json!({ "value": n(stock.unwrap_or(0.0)), "unit": unit }));
+            m.insert("acceptable".into(), Value::Bool(true));
+            out.push(Value::Object(m));
+        } else if status == "late" {
+            let lead = jv::num(r.get("lead"));
+            let backorder = r.get("backorder") == Some(&Value::Bool(true));
+            let vars: Vec<(&str, String)> = vec![
+                ("name", name.clone()),
+                ("lead", if lead.is_none() { "?".to_string() } else { fmt_num(lead.unwrap_or(0.0)) }),
+                ("limit", fmt_num(lead_days)),
+            ];
+            let key = if backorder { "eg51.prob.back" } else { "eg51.prob.lead" };
+            let text = t.map_or_else(|| key.to_string(), |f| f(key, &vars));
+            let mut v = Map::new();
+            for (k, val) in &vars {
+                v.insert((*k).to_string(), s(val));
+            }
+            let mut m = Map::new();
+            m.insert("id".into(), s(format!("takeoffcraft:supply.lead:{id}")));
+            m.insert("code".into(), s("supply.lead"));
+            m.insert("severity".into(), s("note"));
+            m.insert("about".into(), Value::Array(about));
+            m.insert("msg".into(), json!({ "key": key, "vars": Value::Object(v) }));
+            m.insert("text".into(), s(text));
+            if let Some(le) = lead {
+                m.insert("req".into(), json!({ "op": "<=", "value": n(lead_days), "unit": "days" }));
+                m.insert("found".into(), json!({ "value": n(le), "unit": "days" }));
+            }
+            m.insert("acceptable".into(), Value::Bool(true));
+            out.push(Value::Object(m));
+        }
+    }
+    out
+}
+
+// ---- supplier prices into the price Library (EG.51) ----
+
+/// The supplier row a library entry is priced from: the best match of the entry's name (same name 3 > SKU in the name
+/// 2 > one name inside the other 1), among rows with a price; the cheaper wins a tie. → (rank, row).
+fn priced(name: &str, rows: &[Value]) -> Option<(u8, Value)> {
+    let key = key_of(name);
+    let ws = words_of(&key);
+    let mut best: Option<(u8, Value)> = None;
+    for r in rows {
+        let Some(price) = jv::num(r.get("price")) else { continue };
+        let rk = key_of(&jv::to_string(r.get("name")));
+        let sku = jv::str(r.get("sku")).unwrap_or("");
+        let sku_k = key_of(sku);
+        let rank = if !rk.is_empty() && rk == key {
+            3u8
+        } else if !sku.is_empty() && has_word(&ws, &sku_k) {
+            2
+        } else if !rk.is_empty() && !key.is_empty() {
+            let rw = words_of(&rk);
+            if ws.iter().all(|x| rw.contains(x)) || rw.iter().all(|x| ws.contains(x)) { 1 } else { 0 }
+        } else {
+            0
+        };
+        if rank == 0 {
+            continue;
+        }
+        let take = match &best {
+            None => true,
+            Some((br, brow)) => rank > *br || (rank == *br && price < jv::num(brow.get("price")).unwrap_or(f64::INFINITY)),
+        };
+        if take {
+            best = Some((rank, r.clone()));
+        }
+    }
+    best
+}
+
+/// Supplier prices into the price Library. For each library entry with a priced supplier row of the same name (and a
+/// unit that is the same, or not said), the entry's material rate becomes the supplier's price; labour, waste, height
+/// and assembly stay. `only` = "exact" leaves a similar-name match out. → { lib, updated, skipped }.
+pub fn library_prices(lib: &[Value], supply: &Value, only: &str, at: &str) -> Value {
+    let mut all: Vec<Value> = Vec::new();
+    if let Some(Value::Array(sources)) = supply.get("sources") {
+        for src in sources {
+            let name = jv::str(src.get("name")).unwrap_or("");
+            if let Some(Value::Array(rs)) = src.get("rows") {
+                for r in rs {
+                    let mut m = r.as_object().cloned().unwrap_or_default();
+                    m.insert("file".into(), s(name));
+                    all.push(Value::Object(m));
+                }
+            }
+        }
+    }
+    let mut out: Vec<Value> = Vec::new();
+    let mut updated: Vec<Value> = Vec::new();
+    let mut skipped: Vec<Value> = Vec::new();
+    for e in lib {
+        let name = jv::to_string(e.get("name"));
+        let Some((rank, r)) = priced(&name, &all) else {
+            skipped.push(json!({ "name": name, "why": "noprice" }));
+            out.push(e.clone());
+            continue;
+        };
+        let unit = jv::str(e.get("unit")).unwrap_or("");
+        if !same_unit(unit, jv::str(r.get("unit")).unwrap_or("")) {
+            skipped.push(json!({ "name": name, "why": "unit" }));
+            out.push(e.clone());
+            continue;
+        }
+        if only == "exact" && rank < 2 {
+            skipped.push(json!({ "name": name, "why": "similar" }));
+            out.push(e.clone());
+            continue;
+        }
+        let price = jv::num(r.get("price")).unwrap_or(0.0);
+        let from = e.get("mat").cloned().unwrap_or(Value::Null);
+        if jv::num(e.get("mat")) == Some(price) {
+            out.push(e.clone());
+            continue;
+        }
+        let sup = jv::str(r.get("supplier")).unwrap_or("");
+        let file = jv::str(r.get("file")).unwrap_or("");
+        let supplier = if sup.is_empty() { file.to_string() } else { sup.to_string() };
+        updated.push(json!({ "name": name, "from": from, "to": n(price), "supplier": supplier, "file": file, "exact": rank >= 2 }));
+        let mut ne = e.as_object().cloned().unwrap_or_default();
+        ne.insert("mat".into(), n(price));
+        ne.insert("note".into(), s(clean(&format!("Material price from {supplier} ({file}, {at})."), 1000)));
+        out.push(Value::Object(ne));
+    }
+    json!({ "lib": Value::Array(out), "updated": Value::Array(updated), "skipped": Value::Array(skipped) })
 }

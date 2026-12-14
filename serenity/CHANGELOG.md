@@ -21,6 +21,18 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: the supplier check, its problems and prices into the Library
+
+- **`cc_takeoff::supply`** continues (`check`, `problems_of`, `library_prices`, `same_unit`): each need against the
+  supplier rows — the best row by same name (3), SKU in the name (2) or one name inside the other (1), the most stock on
+  a tie; status ok / short / late / unknown / unit; the unmatched needs; the critical wait (the longest short or late
+  one); the problems in the shared shape (supply.short warning, supply.lead note, the backorder key); and supplier
+  prices into the price Library — the entry's material rate from the matching row, the note saying where it came from,
+  untouched labour/waste, and the skipped reasons (noprice, unit, similar). 2 more tests.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/supply.rs` — 5 tests now, all pinned against the JS module run under
+  node. Pass.
+- **Open**: the Supply panel, the order list CSV and the project storage.
+
 ## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: supplier stock files, in part
 
 - **`cc_takeoff::supply`** (`apps/takeoffcraft/takeoff/src/supply.rs`, TakeoffCraft 0.14.0's `supply.js`, 0.8 EG.51), so

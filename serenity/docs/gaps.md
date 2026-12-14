@@ -20,11 +20,13 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   `parse_stock` and `parse_lead` (the stock and lead-time words incl. ranges, weeks/months/business days, backorder),
   `read_supply_csv` / `read_supply_rows` (the header columns, quoted money in 1/10000 $, the refusals and warnings),
   the project-file part (`empty_supply`, `read_supply` validating untrusted data, `write_supply`, `add_source` with the
-  matching rows first and the 5-file / 2,000-row limits), and `needs_of` (the estimate's rows with waste; fixed items,
-  errors and zero quantities left out). Three tests (`tests/supply.rs`) pinned against the JS module run under node on
-  the same cases (FP14.takeoffcraft.5). Open: `check` (statuses short/late/unknown/unit, unmatched, critical, leadDays),
-  `problems_of` (problems-format rows), `library_prices` (supplier prices into the price Library), the Supply panel,
-  the order list CSV and the project storage.
+  matching rows first and the 5-file / 2,000-row limits), `needs_of` (the estimate's rows with waste; fixed items,
+  errors and zero quantities left out), `check` (the best row per need by same name / SKU in the name / one name inside
+  the other, most stock on a tie; status ok / short / late / unknown / unit; unmatched; critical = the longest short or
+  late wait; leadDays), `problems_of` (the shared problems shape: supply.short warning, supply.lead note, the backorder
+  key) and `library_prices` (same-name/SKU/similar matches with the unit; a new material rate and where it came from;
+  skipped: noprice / unit / similar). Five tests (`tests/supply.rs`) pinned against the JS module run under node on the
+  same cases (FP14.takeoffcraft.5, .6). Open: the Supply panel, the order list CSV, the project storage and the commands.
 
 - **K.3, price memory: the engine (0.8).** `cc_takeoff::prices` is TakeoffCraft 0.14.0's `prices.js`: `key_of` (lower
   case, NFKD without combining marks, letters and digits), `empty_store` / `read_store` (untrusted storage validated) /

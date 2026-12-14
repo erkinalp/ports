@@ -138,3 +138,149 @@ fn the_project_part_and_needs() {
               "price": null, "supplier": "", "eta": "" }] }], "ignore": ["ok"] })
     ));
 }
+
+const CSV2: &str = "Item,SKU,Unit,In stock,Lead time,Price,Supplier\r\n\"W16x26 12m\",W16-26-12,ea,14,2 days,\"1,200.50\",North yard\r\nW10x49 12m,W10-49-12,ea,3,3 weeks,900,North yard\r\nHSS4x4x1/4 6m,H4,ea,Out of stock,backorder,,East mill\r\nPL 10 x 200,PL10,kg,5000,1 week,2,East mill\r\nW40X99 12m,W40,ea,,30 days,1500,West\r\n";
+
+fn est2() -> Value {
+    json!({ "rows": [
+        named("i1", "W16x26", "ea", 10.0), named("i2", "W10x49", "ea", 5.0),
+        { "kind": "condition", "itemId": "i3", "cond": "c1", "name": "HSS4x4x1/4", "unit": "ea", "qtyW": 2, "type": "linear" },
+        { "kind": "component", "itemId": "i4", "compId": "k1", "name": "PL 10 x 200", "unit": "kg", "qtyW": 4, "type": "linear" },
+        named("i5", "W40X99", "ea", 1.0),
+        named("i6", "Nothing", "ea", 1.0),
+        named("i7", "W16x26", "SF", 10.0)
+    ] })
+}
+
+#[test]
+fn checking_against_a_supplier() {
+    let est = est2();
+    let srows = read_supply_csv(CSV2)["rows"].clone();
+    let sup = add_source(Some(&empty_supply()), &json!({ "name": "north.csv", "at": "2026-10-28", "rows": srows }), Some(&est)).supply;
+    let c = check(&est, &sup);
+    let st: Vec<(String, String)> = c["rows"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .iter()
+        .map(|r| (jv::to_string(r.get("id")), jv::to_string(r.get("status"))))
+        .collect();
+    assert_eq!(
+        st,
+        vec![
+            ("i1".to_string(), "ok".to_string()),
+            ("i2".to_string(), "short".to_string()),
+            ("i3#c1".to_string(), "short".to_string()),
+            ("i4:k1".to_string(), "ok".to_string()),
+            ("i5".to_string(), "late".to_string()),
+            ("i7".to_string(), "unit".to_string())
+        ]
+    );
+    let r1 = &c["rows"][0];
+    assert_eq!(jv::num(r1.get("short")), Some(0.0));
+    assert_eq!(r1.get("exact"), Some(&Value::Bool(false)));
+    assert_eq!(r1.get("supplier"), Some(&json!("North yard")));
+    assert_eq!(r1["row"]["source"], json!("north.csv"));
+    assert_eq!(jv::num(r1.get("price")), Some(12005000.0));
+    let r2 = &c["rows"][1];
+    assert!(jv::num(r2.get("short")) == Some(2.0) && jv::num(r2.get("stock")) == Some(3.0) && jv::num(r2.get("lead")) == Some(21.0));
+    let r4 = &c["rows"][3];
+    assert!(r4.get("exact") == Some(&Value::Bool(true)) && r4["row"]["name"] == json!("PL 10 x 200"));
+    let r5 = &c["rows"][4];
+    assert!(jv::num(r5.get("short")) == Some(0.0) && r5.get("stock") == Some(&Value::Null) && jv::num(r5.get("lead")) == Some(30.0));
+    let r7 = &c["rows"][5];
+    assert!(r7.get("status") == Some(&json!("unit")) && r7.get("short").is_none());
+    assert_eq!(c["unmatched"].as_array().map(Vec::len), Some(1));
+    assert_eq!(c["unmatched"][0]["id"], json!("i6"));
+    assert_eq!(c["critical"]["id"], json!("i5"));
+    assert_eq!(jv::num(c["critical"].get("lead")), Some(30.0));
+    assert_eq!(jv::num(c.get("leadDays")), Some(14.0));
+
+    let mut sup2 = sup.clone();
+    sup2["ignore"] = json!(["i2"]);
+    sup2["leadDays"] = json!(5);
+    let c2 = check(&est, &sup2);
+    let st2: Vec<String> = c2["rows"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default()
+        .iter()
+        .map(|r| format!("{}:{}", jv::to_string(r.get("id")), jv::to_string(r.get("status"))))
+        .collect();
+    assert_eq!(st2, vec!["i1:ok", "i3#c1:short", "i4:k1:ok", "i5:late", "i7:unit"]);
+    assert_eq!(c2["critical"]["id"], json!("i5"));
+    assert_eq!(jv::num(c2.get("leadDays")), Some(5.0));
+}
+
+#[test]
+fn problems_and_library_prices() {
+    let est = est2();
+    let srows = read_supply_csv(CSV2)["rows"].clone();
+    let sup = add_source(Some(&empty_supply()), &json!({ "name": "north.csv", "at": "2026-10-28", "rows": srows }), Some(&est)).supply;
+    let c = check(&est, &sup);
+    let pr = problems_of(&c, None);
+    assert!(same(
+        &Value::Array(pr.clone()),
+        &json!([
+            { "id": "takeoffcraft:supply.short:i2", "code": "supply.short", "severity": "warning",
+              "about": [{ "kind": "item", "id": "i2", "label": "W10x49" }],
+              "msg": { "key": "eg51.prob.short", "vars": { "name": "W10x49", "need": "5", "stock": "3", "unit": "ea", "short": "2" } },
+              "text": "eg51.prob.short", "req": { "op": ">=", "value": 5, "unit": "ea" },
+              "found": { "value": 3, "unit": "ea" }, "acceptable": true },
+            { "id": "takeoffcraft:supply.short:i3#c1", "code": "supply.short", "severity": "warning",
+              "about": [{ "kind": "item", "id": "i3", "label": "HSS4x4x1/4" }],
+              "msg": { "key": "eg51.prob.short", "vars": { "name": "HSS4x4x1/4", "need": "2", "stock": "0", "unit": "ea", "short": "2" } },
+              "text": "eg51.prob.short", "req": { "op": ">=", "value": 2, "unit": "ea" },
+              "found": { "value": 0, "unit": "ea" }, "acceptable": true },
+            { "id": "takeoffcraft:supply.lead:i5", "code": "supply.lead", "severity": "note",
+              "about": [{ "kind": "item", "id": "i5", "label": "W40X99" }],
+              "msg": { "key": "eg51.prob.lead", "vars": { "name": "W40X99", "lead": "30", "limit": "14" } },
+              "text": "eg51.prob.lead", "req": { "op": "<=", "value": 14, "unit": "days" },
+              "found": { "value": 30, "unit": "days" }, "acceptable": true }
+        ])
+    ));
+    let t = |k: &str, vars: &[(&str, String)]| {
+        let mut m = serde_json::Map::new();
+        for (kk, v) in vars {
+            m.insert((*kk).to_string(), json!(v));
+        }
+        format!("T:{k}{}", jv::stringify(&Value::Object(m)))
+    };
+    let texts: Vec<String> = problems_of(&c, Some(&t)).iter().map(|p| jv::to_string(p.get("text"))).collect();
+    assert_eq!(
+        texts,
+        vec![
+            "T:eg51.prob.short{\"name\":\"W10x49\",\"need\":\"5\",\"stock\":\"3\",\"unit\":\"ea\",\"short\":\"2\"}".to_string(),
+            "T:eg51.prob.short{\"name\":\"HSS4x4x1/4\",\"need\":\"2\",\"stock\":\"0\",\"unit\":\"ea\",\"short\":\"2\"}".to_string(),
+            "T:eg51.prob.lead{\"name\":\"W40X99\",\"lead\":\"30\",\"limit\":\"14\"}".to_string()
+        ]
+    );
+    let lib = json!([
+        { "name": "W16X26", "unit": "ea", "mat": 0, "lab": 100, "waste": 0, "note": "old" },
+        { "name": "W10X49", "unit": "ea", "mat": 9000000, "lab": 0, "waste": 0 },
+        { "name": "PL 10 x 200", "unit": "SF", "mat": 0 },
+        { "name": "HSS4x4x1/4", "unit": "ea", "mat": 0 },
+        { "name": "Unknown", "unit": "ea", "mat": 0 }
+    ]);
+    let lp = library_prices(lib.as_array().cloned().unwrap_or_default().as_slice(), &sup, "any", "2026-12-14");
+    assert!(same(
+        &lp,
+        &json!({
+            "lib": [
+                { "name": "W16X26", "unit": "ea", "mat": 12005000, "lab": 100, "waste": 0, "note": "Material price from North yard (north.csv, 2026-12-14)." },
+                { "name": "W10X49", "unit": "ea", "mat": 9000000, "lab": 0, "waste": 0 },
+                { "name": "PL 10 x 200", "unit": "SF", "mat": 0 },
+                { "name": "HSS4x4x1/4", "unit": "ea", "mat": 0 },
+                { "name": "Unknown", "unit": "ea", "mat": 0 }
+            ],
+            "updated": [{ "name": "W16X26", "from": 0, "to": 12005000, "supplier": "North yard", "file": "north.csv", "exact": false }],
+            "skipped": [
+                { "name": "PL 10 x 200", "why": "unit" },
+                { "name": "HSS4x4x1/4", "why": "noprice" },
+                { "name": "Unknown", "why": "noprice" }
+            ]
+        })
+    ));
+    let lp2 = library_prices(lib.as_array().cloned().unwrap_or_default().as_slice(), &sup, "exact", "2026-12-14");
+    assert!(lp2["updated"].as_array().is_some_and(Vec::is_empty));
+}

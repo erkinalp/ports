@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.takeoffcraft.6: TakeoffCraft 0.14.0's supplier check — `supply.rs` check (statuses short/late/unknown/unit, unmatched, critical), problems_of (supply.short / supply.lead / backorder), library_prices (prices into the Library with skipped reasons); 2 more tests pinned against the JS module run under node pass. The Supply panel and order list are open.
 - 2026-12-14 FP14.takeoffcraft.5: TakeoffCraft 0.14.0's supplier stock files, in part — `supply.rs` (parse_stock/parse_lead, read_supply_csv/rows, the project-file store and add_source, needs_of); 3 tests pinned against the JS module run under node pass. check/problems/library_prices and the Supply panel are open.
 - 2026-12-14 FP14.takeoffcraft.4: TakeoffCraft 0.14.0's price memory — `prices.rs` (keyOf, store read/write, used_priced, record_job, stats, find, plan with skipped units, forget/clear/count); 3 tests pinned against the JS module run under node. The Prices panel and learn-from-a-past-takeoff are open.
 - 2026-12-14 FP14.takeoffcraft.3: TakeoffCraft 0.14.0's pick-linework path measure — `pickpath.rs` (candidate paths, chain_from with gaps/junctions, loops_around, trim_last, points/length/area, step_gap) on the existing SnapIndex; 2 tests ported from the JS section pass. The pick tool and the rest of CAD takeoff are open.
