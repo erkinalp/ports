@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.23: ModelCraft Shapes shelf placing (0.14 MW.445 shapes-shelf-place.js lane 2): shape_mesh, place_matrix, icon_faces, typed_sizes; lane-2 test ported and passing.
 - 2026-12-14 FP14.modelcraft.22: ModelCraft Shapes shelf recipes (0.14 MW.445 shapes-shelf.js lane 1) in cc_m3d::shapeshelf: 42 recipes with sizes/limits/clamp/makeShape/solidCheck; shapes-shelf-test lane 1 ported and passing.
 - 2026-12-14 FP14.modelcraft.21: ModelCraft toolbar entries for Set face angle and Freehand (Modify group), beyond the palette rows.
 - 2026-12-14 FP14.modelcraft.20: ModelCraft Set face angle tool (0.14 MW.505 face-angle-tool.js) in cc_m3d_tools: pick face/hinge, pointer turn preview, typed angle/pitch/change (ToolImpl::raw_value hook), undo, refusal messages, palette row + tool test.

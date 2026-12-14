@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 23
+
+- `FP14.modelcraft.23`: the Shapes shelf **placing maths** (0.14 MW.445, lane 2): `cc_m3d::shapesplace` with the mesh
+  from a recipe, the column-major placing matrix (a shape standing on a point along a normal, x following a hint,
+  never mirrored), the small picture's faces (Newell normals, front faces only, shade, box fitted to 0..1) and typed
+  sizes (unreadable ones named, values clamped); the JS lane-2 test ported.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 22
 
 - `FP14.modelcraft.22`: the **Shapes shelf recipes** (0.14 MW.445, lane 1): `cc_m3d::shapeshelf` with the 42 basic,
