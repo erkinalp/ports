@@ -142,6 +142,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   tests (shaped plate add/save/undo/bad edit/rect version 2; builtup add/update/flat/version/assembly mark/bad size/
   delete web). Open: drawings/NC/IFC/clipboard of shaped parts and member outlines, hole-order shift edge cases,
   `setAttach` and copy-paste shape fields, and the plate/builtup UI.
+- **D24, clipboard shape fields and `setAttach` (FP14.detailcraft.22).** `paste_into` remaps a copied member's
+  `attach` to the copied main part (or drops `attach`/`weld`/`role` when its target is not in the clip) and keeps shape
+  fields/outline; `Tx::set_attach` ports the reference's one-assembly attach/detach with weld and builtup forgetting.
+  One test (copy/paste a built-up beam: own web, two same-mark assemblies/count 2; shaped outline copied).
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

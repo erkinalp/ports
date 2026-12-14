@@ -4,7 +4,7 @@
 //! The beam's line is the underside of its bottom flange. The bottom flange lies straight along it; the web stands on
 //! it, d0 deep (clear, between the flanges) at the start and d1 at the end; the top flange follows the web's sloping
 //! edge, its ends cut square to itself, so its length is √(L² + (d1 − d0)²). Pure geometry and the stored-spec/read
-//! helpers here; the model's `addBuiltup`/`updateBuiltup` edit path waits for member shape-field support.
+//! helpers here; `add_builtup`/`update_builtup` drive the model's edit path (`Tx`).
 
 use crate::geom::{V3, add, cross, dist, dot, mul, norm, sub};
 use crate::i18n::{F, t, t0};

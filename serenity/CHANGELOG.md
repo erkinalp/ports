@@ -23,6 +23,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.22`: clipboard shape fields and `setAttach` (FX.852): paste remaps copied assembly links to the
+  copied web, shaped outlines copy; `Tx::set_attach`.
 - `FP14.detailcraft.21`: plate model integration and built-up beam edits (FX.852): member `outline`/`attach`/`weld`/
   `asmAs`/`role`/`builtup` fields through the typed and JSON readers, version-3 files, `shapeMember`, build outline/
   attach/asmAs and true-area weight, marks family, and `builtup::add_builtup`/`update_builtup`.

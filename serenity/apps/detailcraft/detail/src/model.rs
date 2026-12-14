@@ -1156,6 +1156,84 @@ impl Tx<'_> {
         }
         Ok(())
     }
+    /// `setAttach(ids, mainId, weld)` (FX.852): welds members to a main one (one assembly), or takes them out of theirs.
+    pub fn set_attach(&mut self, ids: Option<&Value>, main_id: Option<&Value>, weld: Option<f64>) -> Res<()> {
+        let main_str = main_id.and_then(Value::as_str).map(str::to_string);
+        let ids_str: Vec<String> = arr(ids).iter().filter(|v| truthy(Some(*v))).map(|v| crate::js::string_of(Some(v))).collect();
+        let weld = weld.unwrap_or(0.0);
+        if let Some(mid) = &main_str
+            && !self.recs("members").iter().any(|m| crate::js::s(m.get("id")) == mid)
+        {
+            return Err(t0("model.err.member-gone"));
+        }
+        if let Some(mid) = &main_str
+            && let Some(list) = self.st().held_mut("members")
+            && let Some(m) = list.iter_mut().find(|x| strict_eq(x.get("id"), Some(&Value::from(mid.as_str()))))
+        {
+            let mm = jm_of(m);
+            for k in ["attach", "weld"] {
+                mm.0.retain(|(key, _)| key.as_str() != k);
+            }
+        }
+        let mut drop_builtup: Vec<String> = Vec::new();
+        let st = self.st();
+        if let Some(list) = st.held_mut("members") {
+            let n = list.len();
+            for i in 0..n {
+                let (mid, att, has_role) = match list.get(i) {
+                    Some(m) => (
+                        crate::js::s(m.get("id")).to_string(),
+                        m.get("attach").and_then(Jsv::js_str).map(str::to_string),
+                        m.get("role").is_some_and(|v| !v.js_null()),
+                    ),
+                    None => continue,
+                };
+                if !ids_str.contains(&mid) || main_str.as_ref() == Some(&mid) {
+                    continue;
+                }
+                if let Some(main_id) = &main_str {
+                    if let Some(m) = list.get_mut(i) {
+                        let mm = jm_of(m);
+                        mm.insert(JStr::S("attach"), JVal::Str(JStr::from_string(main_id.clone())));
+                        if weld > 0.0 {
+                            mm.insert(JStr::S("weld"), JVal::num(weld));
+                        } else {
+                            mm.0.retain(|(k, _)| k.as_str() != "weld");
+                        }
+                    }
+                } else {
+                    if let Some(a) = att
+                        && has_role
+                    {
+                        drop_builtup.push(a);
+                    }
+                    if let Some(m) = list.get_mut(i) {
+                        let mm = jm_of(m);
+                        for k in ["attach", "weld", "role", "builtup"] {
+                            mm.0.retain(|(key, _)| key.as_str() != k);
+                        }
+                    }
+                }
+            }
+            for target in drop_builtup {
+                if let Some(m) = list.iter_mut().find(|x| strict_eq(x.get("id"), Some(&Value::from(target.as_str())))) {
+                    jm_of(m).0.retain(|(k, _)| k.as_str() != "builtup");
+                }
+            }
+            if let Some(main_id) = &main_str {
+                for m in list.iter_mut() {
+                    let att = m.get("attach").and_then(Jsv::js_str).map(str::to_string);
+                    if let Some(att) = att
+                        && ids_str.contains(&att)
+                    {
+                        jm_of(m).insert(JStr::S("attach"), JVal::Str(JStr::from_string(main_id.clone())));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub fn remove_members(&mut self, ids: Option<&Value>) {
         let set = arr(ids).to_vec();
         let st = self.st();

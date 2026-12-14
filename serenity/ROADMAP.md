@@ -130,6 +130,8 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.22: DetailCraft clipboard shape fields + setAttach: copied attach remap, outline copy,
+  model set_attach; 1 test.
 - 2026-12-14 FP14.detailcraft.21: DetailCraft plate model integration and built-up beam edit path: member shape
   fields, version-3 read/write, shapeMember, build outline/attach/asmAs and weights, marks family, Tx builtup
   add/update; 2 tests.
