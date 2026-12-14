@@ -21,6 +21,12 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 29
+
+- `FP14.modelcraft.29`: the picture frame's **turn tabs and keyhole hanging slot** (0.14 MW.463): `frame_solid_ops` takes
+  the `BoolOps` pair, `FrameSpots` reports where the recesses are, `prism`/`cylinder` cutters and `tab_spots` follow the
+  JS; the CSG assertions are ported in `io-m3d/tests/pictureframe_csg.rs`. Open: `split_frame` and the dialog.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 28
 
 - `FP14.modelcraft.28`: the picture frame **base** (0.14 MW.463): `cc_m3d::pictureframe` with the nine moulding

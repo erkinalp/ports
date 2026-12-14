@@ -153,8 +153,9 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   overhang flattening at maxOverhang, self-crossing refusal, overhang angle/bridge), the outline family (rect, rounded,
   arch, oval with ring offsets), `frame_solid` (skin, extent, volume, triangle cap, stats) and `paper_size` /
   `simple_polygon`; the base part of the JS test ported (all 180 profile×outline×edge frames closed, flat volume and
-  opening, ogee/scoop flags, oval/arch sizes, refusals). Open: turn tabs and the keyhole hang (cut), `split_frame`
-  (cut/join and keys) and the dialog.
+  opening, ogee/scoop flags, oval/arch sizes, refusals). FP14.modelcraft.29 adds the turn tabs and the keyhole hang through `frame_solid_ops` and `BoolOps` (spots, prism/cylinder
+  cutters, tab_spots; CSG test in `io-m3d/tests/pictureframe_csg.rs`). Open: `split_frame` (cut/join and keys) and the
+  dialog.
 - **ModelCraft grid bin/baseplate layout (FP14.modelcraft.25, 0.13 MW.102).** `cc_m3d::gridbin` ports the pure layout
   half of `grid-bin-solid.js`: GRID (42 mm pitch, foot/socket/lip profiles, margins, limits), cleanFit (clamped copies,
   invalid values take defaults), ringPts/ring_rings, footHalf/footLevels/footRing, socketHalf/socketLevels/socketRing,

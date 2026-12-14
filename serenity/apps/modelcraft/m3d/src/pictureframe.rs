@@ -4,6 +4,7 @@
 //! hanging slot and splitFrame need the join/cut booleans and are left for a later slice (refused with code cut).
 
 use crate::error::{Error, Res};
+use crate::gridbin::BoolOps;
 
 pub const MAX_TRIS: usize = 100_000;
 pub const GROUP_MAX_TRIS: usize = 8000;
@@ -490,19 +491,44 @@ pub struct FrameRings {
     pub outer: Vec<P2>,
     pub opts: FrameOpts,
 }
+#[derive(Clone, Debug, PartialEq)]
+pub struct TabSpot {
+    pub x: f64,
+    pub y: f64,
+    pub nx: f64,
+    pub ny: f64,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct HangSpot {
+    pub x: f64,
+    pub y: f64,
+    pub dia: f64,
+    pub slot: f64,
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FrameSpots {
+    pub tabs: Vec<TabSpot>,
+    pub hang: Option<HangSpot>,
+}
 #[derive(Clone, Debug)]
 pub struct Frame {
     pub tris: Vec<Tri>,
     pub stats: FrameStats,
     pub rings: FrameRings,
+    pub spots: FrameSpots,
 }
 
-/// `frameSolid(o)`: one closed skin (the tabs and the hang slot need the join/cut booleans; refused here).
+/// `frameSolid(o)`: one closed skin without the tabs or the hanging slot.
 pub fn frame_solid(o: &FrameOpts) -> Res<Frame> {
+    frame_solid_ops(o, None)
+}
+
+/// `frameSolid(o)` with the join/cut booleans: the turn tabs and the keyhole hanging slot are cut from the skin.
+pub fn frame_solid_ops(o: &FrameOpts, mut ops: Option<&mut dyn BoolOps>) -> Res<Frame> {
     let sec = section_of(o)?;
     let g = geom(o)?;
     let n = o.n;
-    if o.tabs > 0.0 || o.hang {
+    if (o.tabs > 0.0 || o.hang) && ops.is_none() {
         return Err(refuse("cut", "the tabs and the hanging slot need the solid library"));
     }
     let mut b = Builder::new();
@@ -515,7 +541,57 @@ pub fn frame_solid(o: &FrameOpts) -> Res<Frame> {
         let c = ids.get((k + 1) % ids.len()).cloned().unwrap_or_default();
         b.strip(&a, &c);
     }
-    let tris = b.out();
+    let mut tris = b.out();
+    let mut spots = FrameSpots::default();
+    let back_w0 = o.mould_w - sec.sr;
+    if o.tabs > 0.0 {
+        let Some(ops) = ops.as_deref_mut() else { return Err(refuse("cut", "the tabs need the solid library")) };
+        let l = 8.0f64.min(back_w0 - 3.0);
+        let wtab = 14.0;
+        let dcap = 2.0f64.min(sec.z0 - 1.0);
+        if !(l >= 3.0 && dcap >= 0.8) {
+            return Err(refuse("tabs", "the back is too narrow for turn tabs"));
+        }
+        let t = sec.sr + 1.0 + l / 2.0 - o.lip;
+        let cnt = (o.tabs.round() as i64).max(1);
+        let mut list = tab_spots(&g, o, t, cnt, wtab)?;
+        for (i, sp) in list.iter_mut().enumerate() {
+            let off = 0.12 * (i as i64 % cnt) as f64;
+            sp.x += sp.nx * off;
+            sp.y += sp.ny * off;
+        }
+        spots.tabs = list.clone();
+        for sp in &list {
+            let ex = [-sp.ny, sp.nx];
+            let c = [sp.x, sp.y];
+            let poly: Vec<P2> = [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]]
+                .iter()
+                .map(|[i, j]| [c[0] + sp.nx * j * l / 2.0 + ex[0] * i * wtab / 2.0, c[1] + sp.ny * j * l / 2.0 + ex[1] * i * wtab / 2.0])
+                .collect();
+            let r = ops.cut(&tris, &prism(&poly, -1.0, dcap))?;
+            tris = r;
+        }
+    }
+    if o.hang {
+        let Some(ops) = ops.as_deref_mut() else { return Err(refuse("cut", "the hanging slot needs the solid library")) };
+        let hd = 8.0f64.min(back_w0 - 4.0);
+        let slot = back_w0 - hd - 2.5;
+        let dcap = 3.0f64.min(sec.z0 - 1.0);
+        if !(hd >= 4.0 && slot >= 3.0 && dcap >= 0.8) {
+            return Err(refuse("hang", "the back is too narrow for a keyhole slot"));
+        }
+        let y_at = |s: f64| -> f64 {
+            let t = s - o.lip;
+            if g.kind == "arch" { g.yc + g.a + t } else { g.b + t }
+        };
+        let y_head = y_at(sec.sr + 1.0 + hd / 2.0);
+        let y_top = y_head + slot;
+        let head = cylinder([0.0, y_head, -1.0], [0.0, y_head, dcap], hd / 2.0, 24);
+        let bar = prism(&[[-hd * 0.25, y_head], [hd * 0.25, y_head], [hd * 0.25, y_top], [-hd * 0.25, y_top]], -1.0, dcap);
+        tris = ops.cut(&tris, &head)?;
+        tris = ops.cut(&tris, &bar)?;
+        spots.hang = Some(HangSpot { x: 0.0, y: y_head, dia: hd, slot });
+    }
     if tris.len() > MAX_TRIS {
         return Err(refuse("size", "this makes more triangles than allowed"));
     }
@@ -548,7 +624,114 @@ pub fn frame_solid(o: &FrameOpts) -> Res<Frame> {
         mesh: tris.len() > GROUP_MAX_TRIS,
     };
     let outer = ring_at(&g, o.mould_w - o.lip, n);
-    Ok(Frame { tris, stats, rings: FrameRings { geom: g, sec, outer, opts: o.clone() } })
+    Ok(Frame { tris, stats, rings: FrameRings { geom: g, sec, outer, opts: o.clone() }, spots })
+}
+
+/// A prism on a convex plan polygon from z0 to z1 (a fan on each cap): a cutter.
+fn prism(poly: &[P2], z0: f64, z1: f64) -> Vec<Tri> {
+    let mut b = Builder::new();
+    let lo = b.add(poly, z0);
+    let hi = b.add(poly, z1);
+    b.strip(&lo, &hi);
+    let n = poly.len() as f64;
+    let cx = poly.iter().map(|p| p[0]).sum::<f64>() / n;
+    let cy = poly.iter().map(|p| p[1]).sum::<f64>() / n;
+    let cl = b.v.len();
+    b.v.push([cx, cy, z0]);
+    let ch = b.v.len();
+    b.v.push([cx, cy, z1]);
+    let nlen = poly.len();
+    for j in 0..nlen {
+        let j1 = (j + 1) % nlen;
+        if let (Some(&l0), Some(&l1), Some(&h0), Some(&h1)) = (lo.get(j), lo.get(j1), hi.get(j), hi.get(j1)) {
+            b.t(cl, l1, l0);
+            b.t(ch, h0, h1);
+        }
+    }
+    b.out()
+}
+
+/// A cylinder from p0 to p1 (3D points), radius r (a cutter).
+fn cylinder(p0: [f64; 3], p1: [f64; 3], r: f64, seg: usize) -> Vec<Tri> {
+    let ax = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
+    let l = (ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]).sqrt();
+    let d = [ax[0] / l, ax[1] / l, ax[2] / l];
+    let h = if d[2].abs() < 0.9 { [0.0, 0.0, 1.0] } else { [1.0, 0.0, 0.0] };
+    let mut u = [d[1] * h[2] - d[2] * h[1], d[2] * h[0] - d[0] * h[2], d[0] * h[1] - d[1] * h[0]];
+    let ul = (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]).sqrt();
+    u = [u[0] / ul, u[1] / ul, u[2] / ul];
+    let w = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]];
+    let mut b = Builder::new();
+    let ring = |b: &mut Builder, p: [f64; 3]| -> Vec<usize> {
+        (0..seg)
+            .map(|j| {
+                let a = TAU * j as f64 / seg as f64;
+                b.v.push([
+                    p[0] + r * (a.cos() * u[0] + a.sin() * w[0]),
+                    p[1] + r * (a.cos() * u[1] + a.sin() * w[1]),
+                    p[2] + r * (a.cos() * u[2] + a.sin() * w[2]),
+                ]);
+                b.v.len() - 1
+            })
+            .collect()
+    };
+    let aa = ring(&mut b, p0);
+    let bb = ring(&mut b, p1);
+    let ca = b.v.len();
+    b.v.push(p0);
+    let cb = b.v.len();
+    b.v.push(p1);
+    for j in 0..seg {
+        let j1 = (j + 1) % seg;
+        if let (Some(&a0), Some(&a1), Some(&b0), Some(&b1)) = (aa.get(j), aa.get(j1), bb.get(j), bb.get(j1)) {
+            b.t(a0, a1, b1);
+            b.t(a0, b1, b0);
+            b.t(ca, a1, a0);
+            b.t(cb, b0, b1);
+        }
+    }
+    b.out()
+}
+
+/// Where turn-tab recesses go at ring offset t: the recesses with the outward normal.
+fn tab_spots(g: &Geom, o: &FrameOpts, t: f64, cnt: i64, wtab: f64) -> Res<Vec<TabSpot>> {
+    let mut out: Vec<TabSpot> = Vec::new();
+    let mut line = |len: f64, mk: &dyn Fn(f64) -> TabSpot| -> Res<()> {
+        let u = len - wtab / 2.0 - 3.0;
+        if !(u > 0.0) {
+            return Err(refuse("tabs", "a side is too short for turn tabs"));
+        }
+        for i in 0..cnt {
+            let p = if cnt == 1 { 0.0 } else { -u + (2.0 * u * i as f64) / (cnt - 1) as f64 };
+            out.push(mk(p));
+        }
+        Ok(())
+    };
+    let (a, b) = (g.a, g.b);
+    if g.kind == "rect" || g.kind == "rounded" {
+        let sx = if g.kind == "rounded" { g.a - g.r } else { g.a + t };
+        let sy = if g.kind == "rounded" { g.b - g.r } else { g.b + t };
+        line(sx, &|u| TabSpot { x: u, y: -(b + t), nx: 0.0, ny: -1.0 })?;
+        line(sy, &|u| TabSpot { x: a + t, y: u, nx: 1.0, ny: 0.0 })?;
+        line(sx, &|u| TabSpot { x: u, y: b + t, nx: 0.0, ny: 1.0 })?;
+        line(sy, &|u| TabSpot { x: -(a + t), y: u, nx: -1.0, ny: 0.0 })?;
+    } else if g.kind == "arch" {
+        let half = (g.yc + b + t) / 2.0;
+        let mid = (g.yc - (b + t)) / 2.0;
+        line(a + t, &|u| TabSpot { x: u, y: -(b + t), nx: 0.0, ny: -1.0 })?;
+        line(half, &|u| TabSpot { x: a + t, y: mid + u, nx: 1.0, ny: 0.0 })?;
+        line(half, &|u| TabSpot { x: -(a + t), y: mid + u, nx: -1.0, ny: 0.0 })?;
+    } else {
+        let m = cnt * 4;
+        for j in 0..m {
+            let th = TAU * (j as f64 + 0.5) / m as f64;
+            let (c, s) = (th.cos(), th.sin());
+            let l = (b * c).hypot(a * s);
+            out.push(TabSpot { x: a * c + (t * b * c) / l, y: b * s + (t * a * s) / l, nx: (b * c) / l, ny: (a * s) / l });
+        }
+    }
+    let _ = o;
+    Ok(out)
 }
 
 #[cfg(test)]

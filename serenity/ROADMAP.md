@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.29: ModelCraft picture frame tabs and keyhole hang (0.14 MW.463): frame_solid_ops + BoolOps, FrameSpots, prism/cylinder cutters, tab_spots; CSG test ported and passing.
 - 2026-12-14 FP14.modelcraft.28: ModelCraft picture frame base (0.14 MW.463 picture-frame-solid.js): profiles, section (rabbet/edges/overhang), outlines, frame_solid + stats, paper sizes; base JS test ported and passing.
 - 2026-12-14 FP14.modelcraft.27: ModelCraft grid bin/baseplate solids (0.13 MW.102): bin_solid/baseplate_solids with BoolOps, io_m3d::gridbin_bool ManifoldBool, stats/refusals, CSG half of the JS test ported and passing.
 - 2026-12-14 FP14.modelcraft.26: ModelCraft grid bin/baseplate cutters and split (0.13 MW.102): split_cells, margin_of, prism_yz, hole_skin, plate_hole, dove, cell_cut in cc_m3d::gridbin; tests extended.
