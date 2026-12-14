@@ -3,7 +3,7 @@ title: Rotate and scale
 summary: Turn things about a point by clicking or by typing degrees, and resize them evenly by a factor.
 section: tasks
 order: 60
-keywords: scale grips, stretch, non-uniform, per axis, flip, mirror, mirrored copy, flip along, rotate, turn, angle, degrees, protractor, scale, resize, enlarge, shrink, factor, uniform scale
+keywords: scale grips, stretch, non-uniform, per axis, flip, mirror, mirrored copy, flip along, rotate, turn, angle, degrees, protractor, scale, resize, enlarge, shrink, factor, uniform scale, scale each, random size, gradient, vary an array
 ---
 
 ## Rotate
@@ -20,6 +20,10 @@ keywords: scale grips, stretch, non-uniform, per axis, flip, mirror, mirrored co
 6. Click to finish, or type the angle in degrees and press {{key:Enter}}: `90`, `45`, `-30`.
 
    Positive angles turn counterclockwise, seen from the side the ring faces.
+
+Press {{key:Ctrl}} (or {{key:Alt}}) while you rotate to turn a **copy** and leave the original where it is, as with Move; the tip says whether copy is on, and pressing the key again turns it off. Type `3x` straight after a rotated copy for more copies around the same center, or `/3` to divide the angle.
+
+With {{ui:Arrays made with Rotate and Move stay live}} turned on ({{ui:Settings}} › ModelCraft; off at the start), a typed count after copying one group or component makes an [Array modifier](topic:modifiers#on-a-group-or-a-component) around an axis instead of separate copies: rotate a copy by 30°, type `11x`, and the group holds 12 copies 30° apart, still editable. The turn has to be about the group's own red, green or blue axis; if it is not, you get separate copies and a message saying so.
 
 Like Move, rotating part of connected geometry twists the faces attached to it. Group things first to turn them whole.
 
@@ -53,17 +57,29 @@ Click anywhere other than a grip to scale evenly about a point of your own. It t
 
 ### Scale to an exact size
 
-To make something an exact length, work out the factor: new length divided by current length. The value box does not do arithmetic, so work it out first: to make a 3.6 m wall 4.2 m long, 4.2 divided by 3.6 is about 1.1667, so type `1.1667`. Select the edge first to read its current length in {{ui:Entity info}}.
+To make something an exact length, work out the factor: new length divided by current length. In the three-click mode the value box does arithmetic, so type `4.2/3.6` to make a 3.6 m wall 4.2 m long. A grip's value box takes plain numbers only: work the factor out first (4.2 divided by 3.6 is about 1.1667). Select the edge first to read its current length in {{ui:Entity info}}.
 
 ### Fix an import that came in the wrong size
 
-OBJ files have no unit, so a model drawn in millimeters comes in 1000 times too big. Select the imported group, press {{key:S}}, click a corner, click any other point, and type `0.001`. For a model drawn in inches, type `0.0254`.
+OBJ files have no unit, so a model drawn in millimeters comes in 1000 times too big. Select the imported group, press {{key:S}}, click a corner grip, and type `0.001` and press {{key:Enter}}. For a model drawn in inches, type `0.0254`.
 
 ## Things to know
 
-- Scale is uniform only: there is no stretching in one direction and no grips on a box around the selection. To make a box longer in one direction, push/pull its end, or move its end face.
+- Scaling about a point with the three clicks is uniform. To stretch in one direction only, use a side or edge grip (see above).
 - Scaling a group or component changes the copy you scaled; other copies of a component keep their size.
 - Press {{key:Esc}} before the last click to cancel.
+
+## Scale each
+
+When forty trees, fins or tiles made with an array look too alike, select them all and open {{ui:Scale each…}} (Tools menu, or search for it). Every selected group, component or closed solid is resized about its own point, not about one point for the whole selection.
+
+1. Select the objects. Loose faces that are not a closed solid are left out, and the dialog says how many.
+2. Open {{ui:Scale each…}} and choose how: {{ui:The same factor}}, {{ui:Random between two factors}} or {{ui:Gradient}}. A factor can be `1.2`, `120%` or `+20%`.
+3. For random, type the two factors and a seed. The same seed always gives the same sizes; {{ui:New seed}} gives others. For a gradient, choose where it runs: from one end of the selection to the other, along red, green or blue, or away from the middle (smallest in the middle).
+4. Choose {{ui:All three directions}} or {{ui:Height only}}, and what stays put: the object's middle, the middle of its base (it keeps standing on the ground) or its own origin.
+5. The sizes show as you change the fields. {{ui:Cancel}} puts everything back; {{ui:Scale each}} keeps it as one undo step.
+
+A component is resized only where you scaled it: its other placements and the component itself stay as they are. A turned object is scaled along the open group's axes, so it can come out sheared.
 
 ## Flip
 

@@ -33,7 +33,7 @@ If you have modeled in SketchUp, ModelCraft will feel familiar: the same idea of
 | Double-click a group to edit it; Esc to close | The same |
 | Draw a line across a face to split it; erase an edge between coplanar faces to heal them | The same |
 | Push a window rectangle through a wall to cut it | The same |
-| Back faces in blue-grey; Reverse Faces | The same color; {{ui:Reverse face}} in {{ui:Entity info}} |
+| Back faces in blue-gray; Reverse Faces | The same color; {{ui:Reverse face}} in {{ui:Entity info}} |
 | Scenes as tabs over the view, Page Up and Page Down | The same, with {{ui:Play}} in the {{ui:Scenes}} panel |
 | Shadows from date, time, latitude and longitude, with north on green | The same, in the {{ui:Style}} panel |
 
@@ -91,11 +91,11 @@ If your hands know Blender's keys rather than SketchUp's, pick the {{ui:Modeler}
 
 ### Solids pushed into each other do not cut
 
-Push/pull cuts through the face behind it in the same object, but two separate solids pushed into each other don't intersect. There is no Intersect Faces and no Solid Tools.
+Push/pull cuts through the face behind it in the same object, but two separate solids pushed into each other don't cut each other by themselves. Cut them with the [solid tools](topic:solids) (union, subtract, intersect, trim, split, outer shell), or use [Intersect faces](topic:intersect) and erase what you do not want.
 
 ### What is missing
 
-Freehand, Trim, Split and Outer Shell, your own image materials, extensions, and a layout tool for sheets are not in this build. [Not built yet](topic:not-built-yet) lists what to do instead.
+Your own image materials, extensions, and a layout tool for sheets are not in this build. [Not built yet](topic:not-built-yet) lists what to do instead.
 
 ## Shortcuts the browser keeps
 

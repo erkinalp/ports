@@ -46,7 +46,7 @@ lands the model/algorithms in `apps/modelcraft/*`, the command as a `model.edit`
 | 12 | **Nodes, flow, compute, factory, plc, twin**: visual nodes and computation | `app/nodes/`, `app/flow/`, `app/compute/`, `app/factory/`, `app/plc/`, `app/twin/` | open |
 | 13 | **Live, XR, animation**: live-classroom/follow/presence, live-3DM link, AR on site, VR review, animation/retarget | `app/live/`, `app/xr/`, `app/anim/` | open |
 | 14 | **Hand-offs and 0.14 shapes**: bim-element, massing-to-bimcraft, site-from-civilcraft, contours-from-objects, match-photo, paint-colors, set-face-angle, shapes, swept-solid, import-heavy-files | `bim-element.js`, `massing-to-bimcraft.js`, `site-from-civilcraft.js`, `contours.js`, `photo-match.js`, `shapes-shelf*.js`, `swept-solid.js` | open |
-| 15 | **Help topics and release catalogs**: the 61 English help topics of 0.12.1/0.14.0 compiled into `help_files.rs`, and the 0.12.1/0.14.0 en + es-MX catalogs | `app/help/*.md`, `app/lang/{en,es-MX}.json` | open |
+| 15 | **Help topics and release catalogs**: ModelCraft 0.14.0's 110 English help topics compiled into `help_files.rs` (61 new, 49 updated), and the 0.14.0 en + es-MX catalogs merged into `assets/lang/modelcraft` (6,979 en and 5,814 es-MX keys added; 0.5 keys keep their text) | `app/help/*.md`, `app/lang/{en,es-MX}.json` | **landed** (FP14.modelcraft.2) |
 
 ## Rules for every slice
 

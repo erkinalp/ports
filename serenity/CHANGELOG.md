@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 2
+
+- `FP14.modelcraft.2`: ModelCraft 0.14.0's English help topics (110: the 61 the 0.5 tree lacked, including the 0.12.1 and
+  0.14.0 additions, and the 49 existing ones brought to the 0.14.0 text) compiled into `help_files.rs`; ModelCraft
+  0.14.0's en and es-MX language catalogs merged into `assets/lang/modelcraft/` (all missing keys added: 6,979 en,
+  5,814 es-MX; 0.5 keys keep their 0.5 text).
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 1
 
 - `FP14.modelcraft.1`: ModelCraft's **building class and status** on groups and components (0.14.0
