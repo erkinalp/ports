@@ -43,6 +43,7 @@ pub mod featureline;
 pub mod geo;
 pub mod gis_state;
 pub mod grading;
+pub mod ground_classify;
 pub mod ground_surface;
 pub mod hydro;
 pub mod i18n;

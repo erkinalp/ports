@@ -28,6 +28,10 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Ground from a point cloud** (`FP14.civilcraft.15`): `ground-classify.js` — the progressive morphological filter over
+  the lowest point in each cell (stray low points, nearest-cell fill, growing windows, object / noise / filled counts,
+  refusals by code). `civil.groundclassify` classifies the project's points; 2 tests (node oracle and the JS test's
+  small-cloud cases).
 - **Terrains in the proposed surface** (`FP14.civilcraft.14`): a design terrain is laid into the proposed surface as a
   grading item (`piecePatch` through `terrain_patch`: its outer region, clipped and hole breaklines, boundary points,
   hole insets), `grade_deps` follows the terrain dependencies, a terrain's own contours (`terrainContours`), its 3D

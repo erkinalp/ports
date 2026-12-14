@@ -33,6 +33,20 @@ fn oz_runs(v: Option<&Value>) -> Vec<Vec<OZ>> {
         })
         .collect()
 }
+fn ground_opts(o: Option<&Value>, cell_default: Option<f64>) -> crate::ground_classify::GroundOpts {
+    let cell = o.and_then(|o| o.get("cell")).and_then(Value::as_f64).filter(|v| v.is_finite()).or(cell_default).unwrap_or(f64::NAN);
+    let f = |k: &str| o.and_then(|o| o.get(k)).and_then(Value::as_f64).filter(|v| v.is_finite());
+    crate::ground_classify::GroundOpts {
+        cell,
+        max_object: f("maxObject"),
+        slope: f("slope"),
+        initial_height: f("initialHeight"),
+        max_height: f("maxHeight"),
+        low_noise: f("lowNoise"),
+        max_cells: f("maxCells"),
+    }
+}
+
 fn surf<'a>(reg: &'a Registry, c: &Call, i: usize, op: &str) -> Result<&'a crate::tin::Surface, String> {
     let name = c.str(i);
     reg.get::<crate::tin::Surface>(name).ok_or_else(|| format!("{op}: no surface {name}"))
@@ -163,6 +177,15 @@ pub fn handle(reg: &mut Registry, c: &Call) -> R {
             let sec = c.arg(0).cloned().unwrap_or(Value::Null);
             let units = c.arg(1).and_then(|o| o.get("units")).and_then(Value::as_str).unwrap_or("ft");
             Some(Ok(Value::String(pf::free_section_csv(&sec, units))))
+        }
+        "gc.classifyGround" => {
+            let pts = crate::geo::read_p3s(c.arg(0));
+            let o = c.arg(1);
+            let opts = ground_opts(o, None);
+            match crate::ground_classify::classify_ground(&pts, &opts) {
+                Ok(r) => Some(Ok(r.j())),
+                Err(e) => Some(Err(e.message())),
+            }
         }
         "plat.freeSectionSvg" => {
             let sec = c.arg(0).cloned().unwrap_or(Value::Null);

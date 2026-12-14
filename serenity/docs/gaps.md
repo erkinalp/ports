@@ -247,6 +247,17 @@ baseline is listed here.
   existing ground (`existingTerrains` / `layExistingTerrains`), `proposedFrom = 'terrains'` filtering of the design
   objects, and terrain objects' parts.
 
+- **Ground from a point cloud (FP14.civilcraft.15).** `cc_civil::ground_classify` is `ground-classify.js` (0.8 SU.935):
+  the progressive morphological filter of Zhang et al. (2003) on the lowest point in each grid cell — defaults (slope 0.3,
+  max object 20 cells, initial height 0.3 cell, max height 6 cells, low noise), stray low points from the 8 neighbours'
+  median, empty/stray cells filled breadth-first from the nearest real cell, the min/max opening windows with the
+  growing height difference, objects / low noise / filled counts, the windows tried and the settings. Refusals carry the
+  JS codes (`cell`, `cells`). `gc.classifyGround` script op and `civil.groundclassify` (the project's points, counts and
+  windows, first ground points in the report); 2 tests (`tests/ground_classify.rs`): a node-oracle run of an 8 × 6 cloud
+  with a raised block and a stray point, and the JS test's maxObject 4 / 20 block, empty cloud, refused cell count and
+  defaults. Open: the real drone-cloud acceptance run of the JS test (the `site-topo.csv` scene fixture is not in the
+  checkout — the test is the oracle and the small-cloud cases), and the dialog / panel that takes the thinned cloud.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

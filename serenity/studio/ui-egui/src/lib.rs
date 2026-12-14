@@ -54,6 +54,7 @@ pub mod civilgis;
 pub mod civilgis3;
 pub mod civilgisx;
 pub mod civilground;
+pub mod civilgroundclassify;
 pub mod civilimport;
 pub mod civillasso;
 pub mod civillive;
