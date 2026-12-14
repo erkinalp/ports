@@ -23,6 +23,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.18`: tapered built-up beam geometry (FX.852): `cc_detail::builtup` (`cleanBuiltup`, `checked`,
+  `builtupPlates`, `builtupOf`).
 - `FP14.detailcraft.17`: shaped plate world placement (FX.852): `plate_shape::rotation_for`, `world_loops`,
   `world_corners` and `plate_from_world`.
 - `FP14.detailcraft.16`: ASCE 7 loads (`loads-asce7.js`): `cc_detail::loads_asce7` (periods, Cs, ELF storey forces,

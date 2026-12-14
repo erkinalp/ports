@@ -31,6 +31,7 @@
 
 pub mod agents;
 pub mod build;
+pub mod builtup;
 pub mod clash;
 pub mod clipboard;
 pub mod congestion;

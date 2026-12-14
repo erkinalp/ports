@@ -121,6 +121,11 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `world_corners` and `plate_from_world` (3-D loops, normal, thickness and holes; tidy/fit/length axis/turn-over and the
   plate coordinates), with tidy/fit helpers. One test with node oracle values (square plate, world loops/corners).
   Open: model member outline fields/version-3 files and the marks/holes/drawings/NC/IFC integration.
+- **D20, tapered built-up beam geometry (FP14.detailcraft.18).** `cc_detail::builtup` ports `cleanBuiltup`/`checked`
+  (ranges and named errors), `builtupPlates` (web with taper outline, bottom and top flange plates with rotations) and
+  `builtupOf` over a JSON state (spec, P/x/up). One test against node oracle values. Open: the model's `addBuiltup` /
+  `updateBuiltup` edit methods and member shape fields (`outline`/`attach`/`weld`/`builtup`/`role`/`asmAs`) with
+  version-3 files; the beam UI.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
