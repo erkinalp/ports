@@ -48,6 +48,7 @@ pub mod kiss;
 pub mod lasso_core;
 pub mod marks;
 pub mod model;
+pub mod myobjects;
 pub mod nest;
 pub mod paper;
 pub mod pdf;

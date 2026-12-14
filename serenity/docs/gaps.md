@@ -45,6 +45,13 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `tests/lib/plantsteel/test/plantsteel.test.mjs`. Open: the Plant panel and dialogs, placing plant records in the model
   (`model.plant` records with `gen` tags), build.js integration into real members/parts, the edits and undo labels,
   and model-file clean/save of `plant`.
+- **D5, My objects folder tree (FP14.detailcraft.5).** `cc_detail::myobjects` ports the shared `myobjects/folders.js`:
+  `clean_path`, `clean_name`, `base_name`, `parent_of`, `join`, `depth_of`, `within`, `folder_paths`, `build_tree`,
+  `objects_in`, `plan_move_object`, `plan_move_folder`, `plan_drop_folder`, `plan_remove_folder`, `apply_plan`, `search`
+  and `still_empty` as JSON plan values. One test ported from `tests/tools/modelcraft-test/test-myobjects-folders.mjs`.
+  Open: the My objects panel and `MyObjectsClient` network/sign-in, `keep-store.js` (IndexedDB is browser-only; the
+  sizes helper is portable), the app's own `uses` (Place as a picture needs reference pictures), and the shared
+  `my-objects.js` UI.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
