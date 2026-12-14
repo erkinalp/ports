@@ -23,6 +23,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.19`: RC welded mesh (0.14 `MW.407`): `cc_detail::rc::mesh` (clean sheet/mesh/layers, laying,
+  marks and mesh list).
 - `FP14.detailcraft.18`: tapered built-up beam geometry (FX.852): `cc_detail::builtup` (`cleanBuiltup`, `checked`,
   `builtupPlates`, `builtupOf`).
 - `FP14.detailcraft.17`: shaped plate world placement (FX.852): `plate_shape::rotation_for`, `world_loops`,

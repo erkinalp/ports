@@ -130,6 +130,8 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.19: DetailCraft RC welded mesh (`rc/mesh.js`): clean sheet/layer, lay sheets at
+  cover with laps/openings/moves, marks and order list; 1 test.
 - 2026-12-14 FP14.detailcraft.18: DetailCraft tapered built-up beam geometry (`builtup.js`): clean/checked, plate
   geometry and builtupOf; 1 test against node values (edit path/model fields open).
 - 2026-12-14 FP14.detailcraft.17: DetailCraft plate world placement (`plate.js`): rotationFor, worldLoops,

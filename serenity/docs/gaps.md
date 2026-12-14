@@ -126,6 +126,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `builtupOf` over a JSON state (spec, P/x/up). One test against node oracle values. Open: the model's `addBuiltup` /
   `updateBuiltup` edit methods and member shape fields (`outline`/`attach`/`weld`/`builtup`/`role`/`asmAs`) with
   version-3 files; the beam UI.
+- **D21, RC welded mesh (FP14.detailcraft.19).** `cc_detail::rc::mesh` ports `cleanSheetType`, `cleanMesh`,
+  `cleanMeshLayers`, `layMesh` (cover, start corner/flip, lap steps, stagger, shift, openings cut with `minus`, dropped
+  slivers, wire counts, laid area and steel kg), `assignMarks` (M1 full types, M1a cut sizes) and `meshList` rows/totals.
+  One test on a slab layer. Open: `meshWires` (3D wires) and the mesh UI/element integration.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
