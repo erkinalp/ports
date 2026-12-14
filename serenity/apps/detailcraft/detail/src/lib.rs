@@ -54,6 +54,7 @@ pub mod paper;
 pub mod pdf;
 pub mod plantsteel;
 pub mod profiles;
+pub mod rc;
 pub mod read_typed;
 pub mod rebar;
 #[cfg(any(test, feature = "reference"))]

@@ -48,6 +48,7 @@ update docs; commit as `FP14.detailcraft.<n>:`.
 | D6 | Shaped plates and cutting DXF: outline/bulge/arc geometry, area, outline of a part, DXF R12 cutting files | `plate.js`, `cutfile.js` | planned |
 | D7 | Tapered built-up I-beam: `builtup.js` model pieces, clean, add/update/read | `builtup.js`, `plate.js`, `model.js` | planned |
 | D8 | Units: the shared unit table (`convert`, `parse`, `format`, `byInsunits`), prefs and settings | `unit-table.js`, `unit-prefs.js`, `unit-settings.js` | planned |
+| D9 | Reinforced-concrete helpers: bar centre-line geometry/bends/hooks/cut lengths, setout rules, bar marks and schedule, lap placement/stagger/zones/marks | `rc/bars.js`, `rc/setout.js`, `rc/schedule.js`, `rc/laps.js` | **landed** (FP14.detailcraft.7): `cc_detail::rc::{bars,setout,schedule,laps}` with 3 tests (node-oracle values). Open: RC elements/mesh/sheets/loose/anchorage, rc-detail model integration, frame analysis and the RC panel |
 
 Not started (remaining large slices): reinforced concrete and seismic/wind combinations (`app/rc/`, `rc-*.js`),
 frame analysis and FEM (`app/fem/`, `app/frame/`), design/weld/joint checks (`analysis*.js`, `joint-check*.js`,

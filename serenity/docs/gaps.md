@@ -52,6 +52,14 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   Open: the My objects panel and `MyObjectsClient` network/sign-in, `keep-store.js` (IndexedDB is browser-only; the
   sizes helper is portable), the app's own `uses` (Place as a picture needs reference pictures), and the shared
   `my-objects.js` UI.
+- **D9, reinforced-concrete helpers (FP14.detailcraft.7).** `cc_detail::rc::bars` ports `rc/bars.js` (bends and hook
+  tails with the ACI/EC2 clauses, segments/centre length/legs/out dims/cut length/tessellate and the closed tie);
+  `rc::setout` ports `setout.js` (`cleanRule` and the fixed/max/nAt/clear rules with refusals); `rc::schedule` ports
+  `schedule.js` (marks by element kind, file marks, rows and `byElement`); `rc::laps` ports `laps.js` (`cleanLapPlan`,
+  `lapShare`, `lapShift`, `planRun` with equal/stagger/at modes and free zones, the equal-step pieces and `lapMarks`).
+  Tests: 3 (values from the JS module under node and the JS documents' hand values). Open: `rc/anchorage.js`,
+  `rc/elements.js`, `rc/loose.js`, `rc/mesh.js`, `rc/sheets.js`, `rc-detail.js` and the model/UI integration of RC
+  elements; `app/rc/setout.js` has no command/UI path yet.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

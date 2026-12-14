@@ -23,6 +23,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.7`: reinforced-concrete helpers (0.9 `RC.1`, 0.14 `MW.501`/`MW.586`): `cc_detail::rc::bars`
+  (bends, hook tails, segments, cut lengths, tessellation, closed tie), `rc::setout` (fixed/max/nAt/clear bar setout),
+  `rc::schedule` (bar marks and bending schedule), and `rc::laps` (lap plans, stagger, free zones, marks).
 - `FP14.detailcraft.6`: lint closure of the landed DetailCraft slices (clippy `-D warnings` clean on `cc-detail`):
   no indexing, truncating casts or collapsible `if`s in the new modules.
 - `FP14.detailcraft.5`: My objects folder tree (0.14 `MW.503`, shared `myobjects/folders.js`): `cc_detail::myobjects`
