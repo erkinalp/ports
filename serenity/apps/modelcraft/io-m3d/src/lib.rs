@@ -48,6 +48,7 @@ pub mod print3d;
 pub mod printmc;
 pub mod site;
 pub mod skp;
+pub mod gridbin_bool;
 pub mod solids;
 pub mod stl;
 pub mod strokefont;

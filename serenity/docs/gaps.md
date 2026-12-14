@@ -153,8 +153,11 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   invalid values take defaults), ringPts/ring_rings, footHalf/footLevels/footRing, socketHalf/socketLevels/socketRing,
   lipHalf, fitClearances, loft skins, volume and extent; the table/ring/clearance assertions of the JS test ported.
   FP14.modelcraft.26 adds split_cells, margin_of, prism_yz, hole_skin, plate_hole, dove and cell_cut (the pure cutters and
-  split rules, closed-skin checks in the test). Open: binSolid and baseplateSolids (join/cut booleans), stats/refusal
-  codes and the dialog.
+  split rules, closed-skin checks in the test). FP14.modelcraft.27 adds `bin_solid` and `baseplate_solids` (join/cut through the `BoolOps` trait; the app wrapper
+  `io_m3d::gridbin_bool::ManifoldBool` on the manifold kernel), with stats, the JS refusal codes as message prefixes, bins
+  (lip/scoop/shelf/compartments/holes), baseplates (floor, holes, margins, bed splitting, tabs/sockets) and the CSG half of
+  the JS test in `io-m3d/tests/gridbin_solid.rs`. Open: the grid bin dialog and a few JS test assertions (the union
+  overlap checks and the 12×12 size-limit case).
 - **ModelCraft Shapes shelf recipes (FP14.modelcraft.22, 0.14.0 / MW.445).** `cc_m3d::shapeshelf` ports lane 1 of
   `shapes-shelf.js`: 42 recipes in the basic/flat/building groups (extrude/revolve/frame/stepped forms with arcs and
   rounded rectangles), each with its sizes, limits and defaults; `clamp_sizes`, `make_shape`, `solid_check` (opposite

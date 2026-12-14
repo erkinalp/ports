@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 27
+
+- `FP14.modelcraft.27`: the grid bin/baseplate **solids** (0.13 MW.102): `cc_m3d::gridbin::bin_solid` and
+  `baseplate_solids` behind a `BoolOps` join/cut trait (bins with lip, scoop, shelf, compartments and holes; baseplates
+  with floors, holes, margins, bed splitting and tabs/sockets), stats and the JS refusal codes; the manifold wrapper
+  `cc_io_m3d::gridbin_bool::ManifoldBool`; the CSG half of the JS test ported in `io-m3d/tests/gridbin_solid.rs`. Open:
+  the dialog and a few remaining JS test assertions (union overlap checks, the 12×12 size-limit case).
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 26
 
 - `FP14.modelcraft.26`: the grid bin/baseplate **cutters and split** (0.13 MW.102): `split_cells` (fewest pieces to fit the

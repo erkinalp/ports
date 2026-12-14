@@ -492,3 +492,430 @@ pub fn cell_cut(cx: f64, cy: f64, f: f64) -> Vec<[[f64; 3]; 3]> {
     rings.push(pick(socket_height() + 1.0, lim, rl, cx, cy));
     loft(&rings)
 }
+
+/// A triangle mesh boolean pair the caller supplies (the JS passes print-solid.js's cut/join; in Rust the app's
+/// manifold wrapper does it). `join` unions the lists; `cut` subtracts the cutter triangles from keep.
+pub trait BoolOps {
+    fn join(&mut self, parts: &[Vec<[[f64; 3]; 3]>]) -> Res<Vec<[[f64; 3]; 3]>>;
+    fn cut(&mut self, keep: &[[[f64; 3]; 3]], cutters: &[[[f64; 3]; 3]]) -> Res<Vec<[[f64; 3]; 3]>>;
+}
+
+fn refuse(code: &str, msg: &str) -> Error {
+    Error::Msg(format!("{code}: {msg}"))
+}
+fn num_at(o: &Value, k: &str, d: f64) -> f64 {
+    match o.get(k) {
+        Some(Value::Number(x)) => x.as_f64().filter(|x| x.is_finite()).unwrap_or(d),
+        Some(Value::String(s)) => s.parse::<f64>().ok().filter(|x| x.is_finite()).unwrap_or(d),
+        _ => d,
+    }
+}
+fn int_at(o: &Value, k: &str, d: f64, lo: i64, hi: i64, what: &str) -> Res<i64> {
+    let n = num_at(o, k, d).round();
+    let n = if n.is_finite() { n as i64 } else { i64::MIN };
+    if n < lo || n > hi {
+        return Err(refuse("units", &format!("{what} must be {lo} to {hi}")));
+    }
+    Ok(n)
+}
+fn bool_at(o: &Value, k: &str, d: bool) -> bool {
+    o.get(k).and_then(Value::as_bool).unwrap_or(d)
+}
+fn holes_at(o: &Value) -> &'static str {
+    match o.get("holes").and_then(Value::as_str) {
+        Some("magnet") => "magnet",
+        Some("screw") => "screw",
+        Some("both") => "both",
+        _ => "none",
+    }
+}
+fn flat(parts: &[Vec<[[f64; 3]; 3]>]) -> Vec<[[f64; 3]; 3]> {
+    parts.iter().flatten().copied().collect()
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct BinSolid {
+    pub tris: Vec<[[f64; 3]; 3]>,
+    pub stats: BinStats,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct BinStats {
+    pub width: f64,
+    pub depth: f64,
+    pub height: f64,
+    pub size: [f64; 3],
+    pub lo: [f64; 3],
+    pub hi: [f64; 3],
+    pub triangles: usize,
+    pub volume: f64,
+    pub pieces: i64,
+    pub kind: &'static str,
+    pub units: [i64; 2],
+    pub inside: [f64; 2],
+    pub lip_on: bool,
+    pub holes: i64,
+}
+
+/// `binSolid(o)`: a bin (or an open box) on the 42 mm grid. `o` is the JS options object; `ops` is the join/cut pair.
+pub fn bin_solid(o: &Value, ops: Option<&mut dyn BoolOps>) -> Res<BinSolid> {
+    let Some(ops) = ops else { return Err(refuse("cut", "the solid library is needed for this")) };
+    let fit = clean_fit(o.get("fit").unwrap_or(&Value::Null));
+    let kind = if o.get("kind").and_then(Value::as_str) == Some("open") { "open" } else { "bin" };
+    let u = int_at(o, "u", 1.0, 1, MAX_BIN_UNITS, "width")?;
+    let v = int_at(o, "v", 1.0, 1, MAX_BIN_UNITS, "depth")?;
+    let wall = num_at(o, "wall", GRID.wall);
+    let div = num_at(o, "divider", GRID.divider);
+    let floor = num_at(o, "floor", GRID.floor);
+    let nx = int_at(o, "nx", 1.0, 1, 12, "compartments")?;
+    let ny = int_at(o, "ny", 1.0, 1, 12, "compartments")?;
+    let holes = holes_at(o);
+    let lip = kind == "bin" && bool_at(o, "lip", true);
+    let scoop = kind == "bin" && bool_at(o, "scoop", false);
+    let shelf = kind == "bin" && bool_at(o, "shelf", false);
+    let n_units = if kind == "bin" { int_at(o, "n", 3.0, 1, 20, "height")? } else { 0 };
+    let h = if kind == "bin" { n_units as f64 * GRID.unit } else { num_at(o, "height", 30.0) };
+    if !(wall >= GRID.min_wall) {
+        return Err(refuse("wall", "wall under 0.4"));
+    }
+    if kind == "bin" && nx * ny > 1 && !(div >= GRID.min_wall) {
+        return Err(refuse("wall", "divider under 0.4"));
+    }
+    if kind == "open" && (nx > 1 || ny > 1) {
+        return Err(refuse("compartment", "an open box has no dividers"));
+    }
+    if !(floor >= foot_height() + 0.6) || floor > 40.0 {
+        return Err(refuse("floor", "floor under 5.35"));
+    }
+    if kind == "open" && !(h >= floor + 1.0) {
+        return Err(refuse("height", "height under floor + 1"));
+    }
+    if kind == "open" && h > 300.0 {
+        return Err(refuse("height", "height over 300"));
+    }
+    if kind == "bin" && n_units < 2 && lip && scoop {
+        return Err(refuse("height", "a lip and a scoop need 2 units or more"));
+    }
+    if kind == "bin" && n_units < 2 && nx * ny > 1 {
+        return Err(refuse("height", "compartments need 2 units or more"));
+    }
+    let has_cavity = h - floor >= 0.5;
+    if !has_cavity && !lip {
+        return Err(refuse("height", "too low for a hollow"));
+    }
+    let w = GRID.pitch * u as f64 - 2.0 * fit.clearance;
+    let d = GRID.pitch * v as f64 - 2.0 * fit.clearance;
+    let cw = (w - 2.0 * wall - (nx - 1) as f64 * div) / nx as f64;
+    let cd = (d - 2.0 * wall - (ny - 1) as f64 * div) / ny as f64;
+    if cw < 2.0 * wall || cd < 2.0 * wall {
+        return Err(refuse("compartment", "a compartment thinner than twice the wall"));
+    }
+    let deep = if holes == "none" {
+        0.0
+    } else if holes == "magnet" {
+        fit.magnet_h
+    } else if holes == "screw" {
+        fit.screw_h
+    } else {
+        fit.magnet_h.max(fit.screw_h)
+    };
+    if holes != "none" && floor - deep < GRID.min_hole_material {
+        return Err(refuse("holes", "holes leave under 0.6 of material"));
+    }
+    if holes != "none" && (holes == "magnet" || holes == "both") && fit.magnet_d > GRID.pitch / 2.0 - GRID.hole_spacing - 1.0 {
+        return Err(refuse("holes", "the magnet hole does not fit in the foot"));
+    }
+    let mut feet: Vec<Vec<[[f64; 3]; 3]>> = Vec::new();
+    let top_half = GRID.pitch / 2.0 - fit.clearance;
+    for i in 0..u {
+        for j in 0..v {
+            let cx = (i as f64 - (u - 1) as f64 / 2.0) * GRID.pitch;
+            let cy = (j as f64 - (v - 1) as f64 / 2.0) * GRID.pitch;
+            let rings: Vec<(f64, Vec<P2>)> =
+                foot_levels(&fit).iter().map(|(z, hw, r)| (*z, ring_pts(cx, cy, *hw, *hw, [*r, *r, *r, *r]))).collect();
+            feet.push(loft(&rings));
+        }
+    }
+    let top = h + if lip { lip_height() } else { 0.0 };
+    let r_o = GRID.bin_r;
+    let body = loft(&[
+        (foot_height(), ring_pts(0.0, 0.0, w / 2.0, d / 2.0, [r_o, r_o, r_o, r_o])),
+        (top, ring_pts(0.0, 0.0, w / 2.0, d / 2.0, [r_o, r_o, r_o, r_o])),
+    ]);
+    let mut parts = feet;
+    parts.push(body);
+    let mut tris = ops.join(&parts)?;
+
+    if lip {
+        let outer = top_half;
+        let q_star = GRID.lip_c1 + GRID.lip_s + (outer - GRID.lip_edge - socket_half(GRID.lip_c1 + GRID.lip_s));
+        let mut qs = vec![0.0, GRID.lip_c1, GRID.lip_c1 + GRID.lip_s];
+        if q_star > GRID.lip_c1 + GRID.lip_s + 1e-6 && q_star < lip_height() - 1e-6 {
+            qs.push(q_star);
+        }
+        qs.push(lip_height());
+        let mut rings: Vec<(f64, Vec<P2>)> = qs
+            .iter()
+            .map(|q| {
+                let dd = outer - lip_half(*q, &fit);
+                (h + *q, ring_pts(0.0, 0.0, w / 2.0 - dd, d / 2.0 - dd, [(r_o - dd).max(0.5); 4]))
+            })
+            .collect();
+        if let Some(last) = rings.last().cloned() {
+            rings.push((last.0 + 1.0, last.1));
+        }
+        tris = ops.cut(&tris, &loft(&rings))?;
+    }
+    let mut cutters: Vec<Vec<[[f64; 3]; 3]>> = Vec::new();
+    let xl0 = -w / 2.0 + wall;
+    let yl0 = -d / 2.0 + wall;
+    let rc = 1.5f64.min(cw / 2.0 - 0.01).min(cd / 2.0 - 0.01);
+    if has_cavity {
+        for ix in 0..nx {
+            for iy in 0..ny {
+                let xl = xl0 + ix as f64 * (cw + div);
+                let yl = yl0 + iy as f64 * (cd + div);
+                let zt = if lip { h } else { h + 1.0 };
+                cutters.push(loft(&[
+                    (floor, ring_pts(xl + cw / 2.0, yl + cd / 2.0, cw / 2.0, cd / 2.0, [rc; 4])),
+                    (zt, ring_pts(xl + cw / 2.0, yl + cd / 2.0, cw / 2.0, cd / 2.0, [rc; 4])),
+                ]));
+            }
+        }
+        tris = ops.cut(&tris, &flat(&cutters))?;
+    }
+    let mut fills: Vec<Vec<[[f64; 3]; 3]>> = Vec::new();
+    if has_cavity && (scoop || shelf) {
+        let inner = h - floor;
+        let r = GRID.scoop_max.min(inner / 2.0).clamp(1.0, cd / 2.0);
+        let dd = GRID.shelf_depth.min((inner - 1.0).max(2.0)).min(cd * 0.6);
+        for ix in 0..nx {
+            for iy in 0..ny {
+                let xl = xl0 + ix as f64 * (cw + div);
+                let yl = yl0 + iy as f64 * (cd + div);
+                let yr = yl + cd;
+                if scoop {
+                    let mut poly: Vec<P2> = vec![[yl - 0.2, floor - 0.2], [yl + r, floor - 0.2], [yl + r, floor]];
+                    for k in 1..10 {
+                        let a = (-90.0 - 90.0 * k as f64 / 10.0) * core::f64::consts::PI / 180.0;
+                        poly.push([yl + r + r * a.cos(), floor + r + r * a.sin()]);
+                    }
+                    poly.push([yl, floor + r]);
+                    poly.push([yl - 0.2, floor + r]);
+                    fills.push(prism_yz(&poly, xl - 0.2, xl + cw + 0.2));
+                }
+                if shelf && iy == ny - 1 {
+                    fills.push(prism_yz(&[[yr - dd, h], [yr + 0.2, h - dd - 0.2], [yr + 0.2, h]], xl - 0.2, xl + cw + 0.2));
+                }
+            }
+        }
+        if !fills.is_empty() {
+            let mut all = vec![tris];
+            all.extend(fills);
+            tris = ops.join(&all)?;
+        }
+    }
+    if holes != "none" {
+        let mut hs: Vec<Vec<[[f64; 3]; 3]>> = Vec::new();
+        for i in 0..u {
+            for j in 0..v {
+                let cx = (i as f64 - (u - 1) as f64 / 2.0) * GRID.pitch;
+                let cy = (j as f64 - (v - 1) as f64 / 2.0) * GRID.pitch;
+                for sx in [-1.0, 1.0] {
+                    for sy in [-1.0, 1.0] {
+                        hs.push(hole_skin(cx + sx * GRID.hole_spacing, cy + sy * GRID.hole_spacing, -1.0, holes, &fit, 0.0));
+                    }
+                }
+            }
+        }
+        tris = ops.cut(&tris, &flat(&hs))?;
+    }
+    if tris.len() > MAX_TRIS {
+        return Err(refuse("size", "this makes more triangles than allowed"));
+    }
+    let e = extent(&tris);
+    Ok(BinSolid {
+        stats: BinStats {
+            width: e.width,
+            depth: e.depth,
+            height: e.height,
+            size: [e.width, e.depth, e.height],
+            lo: e.lo,
+            hi: e.hi,
+            triangles: tris.len(),
+            volume: volume(&tris) / 1000.0,
+            pieces: 1,
+            kind,
+            units: [u, v],
+            inside: [cw, cd],
+            lip_on: lip,
+            holes: if holes == "none" { 0 } else { 4 * u * v },
+        },
+        tris,
+    })
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlatePiece {
+    pub tris: Vec<[[f64; 3]; 3]>,
+    pub at: [f64; 2],
+    pub index: [i64; 2],
+    pub cells: [i64; 2],
+    pub stats: PlateStats,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlateStats {
+    pub width: f64,
+    pub depth: f64,
+    pub height: f64,
+    pub size: [f64; 3],
+    pub lo: [f64; 3],
+    pub hi: [f64; 3],
+    pub triangles: usize,
+    pub volume: f64,
+    pub pieces: i64,
+    pub cells: [i64; 2],
+}
+
+/// `baseplateSolids(o)`: baseplate pieces on the 42 mm grid, split to fit a bed when one is given; one `.at` and
+/// `.index` (piece grid cell) and `.cells` (cells in each axis) per piece.
+pub fn baseplate_solids(o: &Value, ops: Option<&mut dyn BoolOps>) -> Res<Vec<PlatePiece>> {
+    let Some(ops) = ops else { return Err(refuse("cut", "the solid library is needed for this")) };
+    let fit = clean_fit(o.get("fit").unwrap_or(&Value::Null));
+    let u = int_at(o, "u", 3.0, 1, MAX_PLATE_UNITS, "width")?;
+    let v = int_at(o, "v", 2.0, 1, MAX_PLATE_UNITS, "depth")?;
+    let m = margin_of(o.get("margin").unwrap_or(&Value::Null))?;
+    let f = num_at(o, "floor", 0.0);
+    let holes = holes_at(o);
+    let gap = num_at(o, "tabGap", GRID.tab_gap).clamp(0.05, 0.6);
+    if !(0.0..=12.0).contains(&f) {
+        return Err(refuse("floor", "floor must be 0 to 12"));
+    }
+    if f == 0.0 && holes != "none" {
+        return Err(refuse("holes", "holes need a floor under the sockets"));
+    }
+    if f > 0.0 && f < 0.8 {
+        return Err(refuse("floor", "floor under 0.8"));
+    }
+    if (holes == "magnet" || holes == "both") && f - fit.magnet_h < GRID.min_hole_material {
+        return Err(refuse("holes", "holes leave under 0.6 of material"));
+    }
+    if holes != "none" && fit.magnet_d > GRID.pitch / 2.0 - GRID.hole_spacing - 1.0 && holes != "screw" {
+        return Err(refuse("holes", "the magnet hole does not fit in the cell"));
+    }
+    let bed = o.get("bed").and_then(|b| {
+        let w = b.get("w").and_then(Value::as_f64).unwrap_or(0.0);
+        let d = b.get("d").and_then(Value::as_f64).unwrap_or(0.0);
+        if w > 0.0 { Some((w, d)) } else { None }
+    });
+    let tabs = bool_at(o, "tabs", false);
+    let xs = split_cells(u, m.l, m.r, bed.map(|b| b.0), tabs)?;
+    let ys = split_cells(v, m.f, m.b, bed.map(|b| b.1), tabs)?;
+    let p = GRID.pitch;
+    let z = f + socket_height();
+    let rib_at_tab = p / 2.0 - socket_half(GRID.tab_height) - (GRID.tab_depth + gap);
+    if tabs && (xs.len() > 1 || ys.len() > 1) && !(rib_at_tab >= 0.3) {
+        return Err(refuse("tabs", "tabs need the floor or a wider rib"));
+    }
+    let mut out: Vec<PlatePiece> = Vec::new();
+    for (ix, (i0, ni)) in xs.iter().enumerate() {
+        for (iy, (j0, nj)) in ys.iter().enumerate() {
+            let (i0, ni, j0, nj) = (*i0, *ni, *j0, *nj);
+            let xlo = if i0 == 0 { 0.0 } else { m.l + p * i0 as f64 };
+            let xhi = if i0 + ni == u { m.l + p * u as f64 + m.r } else { m.l + p * (i0 + ni) as f64 };
+            let ylo = if j0 == 0 { 0.0 } else { m.f + p * j0 as f64 };
+            let yhi = if j0 + nj == v { m.f + p * v as f64 + m.b } else { m.f + p * (j0 + nj) as f64 };
+            let rad = [
+                if i0 + ni == u && j0 + nj == v { GRID.plate_r } else { 0.0 },
+                if i0 == 0 && j0 + nj == v { GRID.plate_r } else { 0.0 },
+                if i0 == 0 && j0 == 0 { GRID.plate_r } else { 0.0 },
+                if i0 + ni == u && j0 == 0 { GRID.plate_r } else { 0.0 },
+            ];
+            let ring = ring_pts((xlo + xhi) / 2.0, (ylo + yhi) / 2.0, (xhi - xlo) / 2.0, (yhi - ylo) / 2.0, rad);
+            let mut tris = loft(&[(0.0, ring.clone()), (z, ring)]);
+            let mut cuts: Vec<Vec<[[f64; 3]; 3]>> = Vec::new();
+            for i in i0..i0 + ni {
+                for j in j0..j0 + nj {
+                    cuts.push(cell_cut(m.l + p * (i as f64 + 0.5), m.f + p * (j as f64 + 0.5), f));
+                }
+            }
+            if !cuts.is_empty() {
+                tris = ops.cut(&tris, &flat(&cuts))?;
+            }
+            if holes != "none" {
+                let mut hs: Vec<Vec<[[f64; 3]; 3]>> = Vec::new();
+                for i in i0..i0 + ni {
+                    for j in j0..j0 + nj {
+                        let cx = m.l + p * (i as f64 + 0.5);
+                        let cy = m.f + p * (j as f64 + 0.5);
+                        for sx in [-1.0, 1.0] {
+                            for sy in [-1.0, 1.0] {
+                                hs.push(plate_hole(cx + sx * GRID.hole_spacing, cy + sy * GRID.hole_spacing, holes, &fit, f));
+                            }
+                        }
+                    }
+                }
+                tris = ops.cut(&tris, &flat(&hs))?;
+            }
+            let mut tabs_on: Vec<Vec<[[f64; 3]; 3]>> = Vec::new();
+            let mut sockets: Vec<Vec<[[f64; 3]; 3]>> = Vec::new();
+            if tabs {
+                let th = GRID.tab_height;
+                if ix + 1 < xs.len() {
+                    for j in j0..j0 + nj {
+                        tabs_on.push(dove(xhi, m.f + p * (j as f64 + 0.5), 1.0, 0.0, 0.0, th, true));
+                    }
+                }
+                if iy + 1 < ys.len() {
+                    for i in i0..i0 + ni {
+                        tabs_on.push(dove(m.l + p * (i as f64 + 0.5), yhi, 1.0, 0.0, 0.0, th, false));
+                    }
+                }
+                if ix > 0 {
+                    for j in j0..j0 + nj {
+                        sockets.push(dove(xlo, m.f + p * (j as f64 + 0.5), 1.0, gap, -0.5, th + gap, true));
+                    }
+                }
+                if iy > 0 {
+                    for i in i0..i0 + ni {
+                        sockets.push(dove(m.l + p * (i as f64 + 0.5), ylo, 1.0, gap, -0.5, th + gap, false));
+                    }
+                }
+            }
+            if !sockets.is_empty() {
+                tris = ops.cut(&tris, &flat(&sockets))?;
+            }
+            if !tabs_on.is_empty() {
+                let mut all = vec![tris];
+                all.extend(tabs_on);
+                tris = ops.join(&all)?;
+            }
+            if tris.len() > MAX_TRIS {
+                return Err(refuse("size", "a piece makes more triangles than allowed"));
+            }
+            let e = extent(&tris);
+            out.push(PlatePiece {
+                at: [xlo, ylo],
+                index: [ix as i64, iy as i64],
+                cells: [ni, nj],
+                stats: PlateStats {
+                    width: e.width,
+                    depth: e.depth,
+                    height: e.height,
+                    size: [e.width, e.depth, e.height],
+                    lo: e.lo,
+                    hi: e.hi,
+                    triangles: tris.len(),
+                    volume: volume(&tris) / 1000.0,
+                    pieces: 1,
+                    cells: [ni, nj],
+                },
+                tris,
+            });
+        }
+    }
+    let n = out.len() as i64;
+    for p in out.iter_mut() {
+        p.stats.pieces = n;
+    }
+    Ok(out)
+}
