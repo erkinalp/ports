@@ -141,7 +141,8 @@ column/opening/beam/floor/line/arc points with straight and curved wall geometry
 the `daylight-factor` help topic, and **B9 daylight sky and VSC** (`daylight_sky`; sky profiles, VSC, sky fraction,
 obstruction angle, clear-sky model, BRE table, IRC), and **B10 energy loads/envelope** (`energy`; `kindOf`, `facingOf`,
 `uFromR`, `degreeDaysCsv`, `loads`, `envelopeRows`/`envelopeTotals`) with 94 `energy.*` keys and the
-`heating-and-cooling-loads` help topic. Open: the UI dialogs/panels and storage/event wiring for these engines,
+`heating-and-cooling-loads` help topic, and **B11 full catalog overlay** (all 16,170 missing 0.14.0 keys in
+`assets/lang/bimcraft/{en,es-MX}.json`). Open: the UI dialogs/panels and storage/event wiring for these engines,
 `curtains-model.js` (IFC pset), `snapPoint`/`model-tools.js` integration, writing number-rule marks into the model,
 `gatherRooms`/`daylightCsv`/solar-day/grid and `gatherEnergy`/`uValues` model walks, class-room crypto/ClassStore, and
 every remaining measured

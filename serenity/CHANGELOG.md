@@ -21,7 +21,7 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
-## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engine helpers (FP14.bimcraft.1–5), curtains, snap features, daylight and energy (FP14.bimcraft.6–10)
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy and full catalog (FP14.bimcraft.1–12)
 
 The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
 Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
@@ -59,6 +59,9 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
 - **Energy loads and envelope** (FP14.bimcraft.10): `cc_bim::energy` (`energy-bim.js` pure half: `kindOf`, `facingOf`,
   `uFromR`, `degreeDaysCsv`, `loads`, `envelopeRows`/`envelopeTotals`, CSV cell escaping); 94 `energy.*` keys and the
   `heating-and-cooling-loads` help topic. Tests: `cc_bim --lib` 73 passed (32 new).
+- **Full 0.14.0 catalog overlay** (FP14.bimcraft.12): every key the 0.14.0 catalog adds to the 0.5 catalog is now in
+  `assets/lang/bimcraft/en.json` and `es-MX.json` (16,170 added keys; es-MX uses the release draft where it has the
+  key and English where it does not); existing 0.5 keys unchanged.
 
 ## 2026-12-11 — the tree moves to the ports repository
 
