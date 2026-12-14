@@ -27,6 +27,10 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Wiring (first slice)** (FP14.partcraft.9): `part.units` (the part's size unit in one undo step; `show`) and
+  `part.rules` (`check` / `state` over `part.rules`) commands, the command table entries, the Part panel's Part units
+  combo, the units note and a Check rules button. `apps/cadcraft/gcons/src/swsketch.rs` got the two match arms for the
+  expression AST's new `Logic` / `Not` nodes.
 - **The 0.14.0 catalog overlay** (FP14.partcraft.8): `apps/partcraft/part/lang/0.14.0/en.json` (the 14 386 keys
   PartCraft 0.14.0 adds to 0.5) and `es-MX.json` (the 12 609 translated ones), laid over the 0.5 catalog at run time by
   `cc_part::i18n::PART_0140` (`t` and `has` look in 0.5 first, then the overlay).

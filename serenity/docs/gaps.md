@@ -202,6 +202,24 @@ app is complete at 0.5; each item says what landed and what it leaves open.
   to the 0.5 `en.json` / `es-MX.json` during P1–P6 stay there (the shared `lang_keys` test reads only the 0.5 catalog);
   their wording is already 0.14.0's. No key was removed from the 0.5 file. 1 unit test.
 
+- **P7.1, wiring the landed models into the app (FP14.partcraft.9).** In PartCraft's UI modules
+  (`studio/ui-egui/src/partview.rs`, `partpanel.rs`): `part.units` (`{name: "mm"|"in"|"infrac"|"ftin"[";step:N"] | "show"}`)
+  sets `part.sizeUnits` through `part_units::units_for` / `drawing_units::Units::to_json` in one undo step (mm removes
+  the key), notes `pc.units.status`; `part.rules` (`{name: "check"|"state"}`) reads `part.rules`, evaluates the part's
+  parameters and features with `config_rules::check_params` / `rule_states` and writes the breaches, sets, off
+  switches, conflicts and errors (or each rule's state) into the status note with the `rules.check.*` / `rules.state.*`
+  words. The Part panel's part properties gained the `pc.units.label` combo (all four choices, through `part_units::
+  choice_of` / `drawing_units::read_units`), the `pc.units.note` and a `rules.check` button shown when the part has
+  rules. Both commands are added to `partview::COMMANDS` and to `run_cmd`. `cargo check -p cc-ui-egui --lib` passes. No
+  UI command test is committed: rustc SIGSEGV'd repeatedly on this host building `cc-ui-egui`'s test target (five
+  attempts, with the crate's artifacts cleared each time), so the commands' behaviour is verified only by the model
+  tests in `cc-part` and by the type check. The one cross-app change: `apps/cadcraft/gcons/src/swsketch.rs` gained the
+  two match arms for `cc_part::expr::Ast`'s `Logic` / `Not` variants (P2) — the SolidWorks-equation exporter matches
+  the AST exhaustively and reports `swsketch.unknown_expression` for them; without the arms the workspace does not
+  compile. Open: size boxes still use the 0.5 reader; no command/UI for extrude direction and start offset (the kernels
+  do not build from them), the undo reporter/marking menu (no window event, no ring UI), My objects (no panel, store or
+  `meshimport.js`), or the remaining P7 shared modules.
+
 - **P1, units (FP14.partcraft.1).** `cc_part::unit_table` is `unit-table.js` function for function: the 69 rows of
   `UNITS` (exact fractions, π, `$INSUNITS`, `on`, decimals, marks) and `unit`, `unitsOf`, `factor`, `exact`, `convert`,
   `toBase` / `fromBase`, `angleToSlope` / `slopeToAngle`, `unitOfMark` (case-sensitivity, surface marks), `readNumber`,

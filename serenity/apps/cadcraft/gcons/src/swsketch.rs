@@ -253,6 +253,11 @@ fn sw_node(tr: &Catalog, n: &Ast, ctx: u8, quote: &dyn Fn(&str) -> String, bad: 
                 _ => s,
             }
         }
+        // cc-part's expr.Ast gained 0.14's logic nodes (config-rules.js); a SolidWorks equation has none of them
+        Ast::Logic { .. } | Ast::Not(_) => {
+            bad.get_or_insert_with(|| tr.s("swsketch.unknown_expression"));
+            "0".into()
+        }
         Ast::Call { name, args, .. } => match sw_func(name) {
             None => {
                 bad.get_or_insert_with(|| tr.t("swsketch.fn_noform", &[("fn", name.clone())]));

@@ -1,8 +1,9 @@
 # Forward-porting PartCraft to 0.14.0
 
-Status: started 2026-12-14; P1–P6 landed (units, configuration rules, part units, extrude along a line and the start
-offset, My objects' folder tree and bodyMesh, the undo reporter and marking menu's pure part), 59 unit tests in
-`cc-part`, no shared core file touched and no command or UI wired yet. The Rust app is complete at 0.5 (`docs/gaps.md` item 8: `cc-part`, 51 files,
+Status: started 2026-12-14; P1–P6, the 0.14.0 catalog overlay (P7.0) and a first wiring slice (P7.1: `part.units` and
+`part.rules` commands, Part panel units combo and Check rules button) landed: 60 cc-part unit tests, plus the PartCraft
+UI modules `partview.rs` / `partpanel.rs` (studio) and one 5-line arm in `apps/cadcraft/gcons/src/swsketch.rs` for the
+expr AST's new logic nodes (see `docs/gaps.md`). The Rust app is complete at 0.5 (`docs/gaps.md` item 8: `cc-part`, 51 files,
 29,935 lines including the rebuild kernel on `cc-manifold`); this plan brings it to the JavaScript
 PartCraft 0.14.0 (tag `partcraft-v0.14.0` in `getcadcraft/partcraft`). The measured delta is in
 [`other-apps-vs-js.md`](other-apps-vs-js.md): 157 → 1,126 code files (0.5 → 0.14.0), 14.0 MB of new code,
@@ -32,6 +33,7 @@ leaves open is in `docs/gaps.md` ("PartCraft against 0.14.0").
 | P5 | **My objects**: the folder tree (`cleanPath`, `folderPaths`, `buildTree`, `planMoveObject` / `planMoveFolder` / `planDropFolder` / `planRemoveFolder`, `search`, `stillEmpty`) and PartCraft's `bodyMesh` (box / mesh, 200 000 triangles) | `myobjects/folders.js`, `my-objects-pc.js` | **landed in part** (FP14.partcraft.5): `cc_part::my_objects` — the folder tree (cleanPath, cleanName, paths, buildTree, objectsIn, the plans with their changes / empties / map, search, stillEmpty) and `body_mesh`; open: `meshimport.js` repair / encode / planarRegions, the panel and its keep-store |
 | P6 | **Undo report and marking menu** (pure parts): the step reporter (depth, step ids, `stepDone` / `undone` / `redone`, `undo.probe` / `undo.run` answers) and `sectorOf`, `resolveRing`, `judgePress` | `undo-report.js`, `undo-hook.js`, `marking-menu.js` | **landed** (FP14.partcraft.6) |
 | P7.0 | **The 0.14.0 catalog overlay**: the 14 386 keys 0.14 adds to 0.5 (`app/lang/en.json` at `partcraft-v0.14.0`; 12 609 of them with an es-MX draft in its `es-MX.json`) in `lang/0.14.0/`, laid over the 0.5 catalog at run time (`cc_part::i18n::PART_0140`) | `app/lang/*.json` | **landed** (FP14.partcraft.8) |
+| P7.1 | **Wiring the landed models into the app**: `part.units` and `part.rules` commands in PartCraft's command table and dispatch, the Part panel's Part units combo and Check rules button | `partview.rs`, `partpanel.rs` (PartCraft's UI modules) | **landed in part** (FP14.partcraft.9): units and rules only; open: size-reader boxes, extrude direction / start offset, undo report / marking menu, My objects |
 | P7 | **Remaining shared 0.12.1/0.14.0 modules**: `shell-mount*.js` (DOM host hooks), `workspaces.js` / `workspace-partcraft.js` / `workspaces-ui.js`, `viewports-four.js` / `viewports-partcraft.js` (DOM / three.js), `clarify-pick.js` (DOM), `myobjects/my-objects.js`, `live-*`, `usd*`, `unit-settings.js` (DOM) | the shared copies | planned |
 | P8 | **Assemblies (0.12.1–0.14.0)**: `asm-*` (clearances, contacts, links, mates, patterns, fasteners, mirrors, sub-assemblies, placement, replacement, simplification, numbering, pack/print plates, tables, assembly drawings, BOM / explode) | `asm-*.js` | planned |
 | P9 | **Document features**: shape and feature data/readers — `dome.js`, `knurl.js`, `scaleface.js`, `defeature-model.js`, `deform-*`, `emboss`, `helix`, `thread*`, `gear*`, `welding`, `boxlid`, `cellgrid`, sheet-metal `corner-relief` / `kerfbend` — model + file readers + kernel builders | `dome.js`, `knurl.js`, `scaleface.js`, … | planned |

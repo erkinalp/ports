@@ -184,7 +184,7 @@ fn part_side(ui: &mut egui::Ui, pv: &mut PartView, t: &Tokens, act: &mut Cmd) {
             crate::partsketchui::sketch_props(ui, pv, t, act, &mut num);
             pv.num_entry = num;
         } else {
-            properties(ui, pv, t);
+            properties(ui, pv, t, act);
         }
     });
 }
@@ -1120,7 +1120,7 @@ fn group3(v: f64) -> String {
     format!("{sign}{out}")
 }
 
-fn properties(ui: &mut egui::Ui, pv: &PartView, t: &Tokens) {
+fn properties(ui: &mut egui::Ui, pv: &PartView, t: &Tokens, act: &mut Cmd) {
     let shown = pv.sel_face.or(pv.hover);
     let Some(fi) = shown.and_then(|i| pv.face(i)) else {
         crate::shell::h(ui, t, &tr("app.props.part"));
@@ -1139,7 +1139,23 @@ fn properties(ui: &mut egui::Ui, pv: &PartView, t: &Tokens) {
             ui.label(RichText::new(tr("app.part.curves")).color(t.text_dim));
             ui.label(RichText::new(curves).color(t.text));
             ui.end_row();
+            let cur_units = cc_part::drawing_units::read_units(pv.part.get("sizeUnits"));
+            let cur_choice = cc_part::part_units::choice_of(cur_units.as_ref());
+            let opts: Vec<(String, String)> =
+                ["mm", "in", "infrac", "ftin"].iter().map(|c| ((*c).to_string(), tr(&format!("pc.units.{c}")))).collect();
+            if let Some(v) = combo(ui, "pc-part-units".into(), &tr("pc.units.label"), cur_choice, &opts) {
+                *act = cmd("part.units", v);
+            }
         });
+        ui.add_space(6.0);
+        ui.label(RichText::new(tr("pc.units.note")).small().color(t.text_dim));
+        let has_rules = pv.part.get("rules").and_then(Value::as_array).is_some_and(|a| !a.is_empty());
+        if has_rules {
+            ui.add_space(6.0);
+            if ui.button(tr("rules.check")).clicked() {
+                *act = cmd("part.rules", "check");
+            }
+        }
         ui.add_space(6.0);
         crate::shell::note(ui, t, &tr("app.part.note_mesh_off"));
         return;

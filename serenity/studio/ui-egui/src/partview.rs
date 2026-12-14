@@ -41,6 +41,18 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{name: \"width=150\" (a parameter, new or changed) | \"Body.depth=12\" (a number; solved backward when an equation drives it) | \"Body.depth==thick\" (link)} → one undo step, rebuilt",
     ),
+    (
+        "part.units",
+        "Part units",
+        "",
+        "{name: \"mm\"|\"in\"|\"infrac\"|\"ftin\"[\";step:<2|4|8|16|32|64>\"] | \"show\"} → the unit the size boxes, sketch dimensions and parameters show and take (part-units.js; one undo step; \"show\" prints the current one)",
+    ),
+    (
+        "part.rules",
+        "Configuration rules: check",
+        "",
+        "{name: \"check\"|\"state\"} → part.rules judged on the current parameter values (config-rules.js): the note lists what refuses, sets, switches off, conflicts or errors, or each rule's state (ok, breached, conflict, broken, off)",
+    ),
     ("part.undo", "Undo", "", "{}"),
     ("part.redo", "Redo", "", "{}"),
     ("part.rollto", "Roll back to here", "", "{name: feature id or name | \"end\"} → the rollback bar above that feature (one undo step)"),
@@ -2610,6 +2622,92 @@ fn run_cmd(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         "part.drawing.set" => pv.drawing_set(&name)?,
         "part.analysis" => pv.analysis_cmd(&name)?,
         id if id.starts_with("part.sk.") => sketch_cmd(pv, id, &name)?,
+        "part.units" => {
+            let (choice, step) = match name.split_once(';') {
+                Some((c, rest)) => {
+                    let st = rest.trim().strip_prefix("step:").and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(16);
+                    (c.trim(), st)
+                }
+                None => (name.trim(), 16),
+            };
+            if choice == "show" || choice.is_empty() {
+                let cur = cc_part::part_units::choice_of(cc_part::drawing_units::read_units(pv.part.get("sizeUnits")).as_ref());
+                pv.note = trv("pc.units.status", &[("unit", tr(&format!("pc.units.{cur}")))]);
+            } else {
+                let u = if choice == "mm" {
+                    None
+                } else {
+                    Some(
+                        cc_part::part_units::units_for(choice, step)
+                            .ok_or_else(|| format!("part.units: {choice} is not mm, in, infrac or ftin"))?,
+                    )
+                };
+                let cur = cc_part::part_units::choice_of(u.as_ref());
+                pv.commit("Change part units", |part| {
+                    if let Some(o) = part.as_object_mut() {
+                        match &u {
+                            Some(units) => {
+                                o.insert("sizeUnits".into(), units.to_json());
+                            }
+                            None => {
+                                o.remove("sizeUnits");
+                            }
+                        }
+                    }
+                    Ok(())
+                })?;
+                pv.note = trv("pc.units.status", &[("unit", tr(&format!("pc.units.{cur}")))]);
+            }
+        }
+        "part.rules" => {
+            let raw = pv.part.get("rules").cloned();
+            let rules = cc_part::config_rules::read_rules(raw.as_ref()).map_err(|e| format!("part.rules: {e}"))?.unwrap_or_default();
+            let params = pv.part.get("params").map(cc_part::params::Params::from_json);
+            let feats = cc_part::part::features(&pv.part).to_vec();
+            let mut lines: Vec<String> = Vec::new();
+            if name == "state" {
+                let st = cc_part::config_rules::rule_states(&rules, params.as_ref(), Some(&feats));
+                for (id, s) in st.iter() {
+                    let word = tr(&format!("rules.state.{}", s.state));
+                    let line = match &s.why {
+                        Some(w) => trv("rules.state.why", &[("state", word), ("why", w.clone())]),
+                        None => word,
+                    };
+                    lines.push(format!("{id}: {line}"));
+                }
+                if lines.is_empty() {
+                    lines.push(tr("rules.empty"));
+                }
+            } else {
+                let res = cc_part::config_rules::check_params(&rules, params.as_ref(), Some(&feats));
+                let who = tr("rules.check.current");
+                for b in &res.breaches {
+                    lines.push(trv("rules.check.breach", &[("who", who.clone()), ("why", b.message.clone())]));
+                }
+                for s in &res.set_by {
+                    let value = cc_part::js::num_str(s.value);
+                    let why = cc_part::config_rules::message_of(&s.rule);
+                    lines.push(trv("rules.check.set", &[("who", who.clone()), ("name", s.target.clone()), ("value", value), ("why", why)]));
+                }
+                for o in &res.off_by {
+                    let feat = cc_part::part::feature_by_id(&pv.part, &o.target)
+                        .map(|f| cc_part::jv::s(f, "name").to_string())
+                        .unwrap_or_else(|| o.target.clone());
+                    let why = cc_part::config_rules::message_of(&o.rule);
+                    lines.push(trv("rules.check.off", &[("who", who.clone()), ("feature", feat), ("why", why)]));
+                }
+                for c in &res.conflicts {
+                    lines.push(trv("rules.check.conflict", &[("who", who.clone()), ("name", c.target.clone())]));
+                }
+                for e in &res.errors {
+                    lines.push(format!("{}: {}", e.rule.id, e.message));
+                }
+                if lines.is_empty() {
+                    lines.push(tr("rules.check.none"));
+                }
+            }
+            pv.note = lines.join(" · ");
+        }
         other => return Err(format!("unknown command {other}")),
     }
     Ok(())
