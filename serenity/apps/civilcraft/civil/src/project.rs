@@ -46,6 +46,7 @@ pub fn empty_state() -> Value {
         "surface": { "name": t("surface.eg", &[]), "groups": {}, "breaklines": [], "boundary": null, "maxEdge": 0, "tin": null, "descKeys": [], "lineCodes": desckeys::default_line_codes().j() },
         "display": Value::Object(display_defaults()),
         "alignments": [], "pads": [], "network": null, "seq": 1, "crs": null, "features": [], "parcels": [],
+        "masses": [], "zoning": [],
         "gis": { "layers": [], "maps": [] },
     })
 }
@@ -985,7 +986,7 @@ impl Project {
                 images.insert(k.clone(), Value::String(v.clone()));
             }
         }
-        json!({
+        let mut out = json!({
             "format": "civilcraft-project", "version": 1,
             "name": g("name"), "units": g("units"), "pointsFile": self.points_file,
             "points": pts,
@@ -997,7 +998,16 @@ impl Project {
             "gis": g("gis"), "gisFeatures": gis_state::gis_features_json(&self.gis_features),
             "crsGrids": Value::Object(grids),
             "gisImages": Value::Object(images),
-        })
+        });
+        if let Some(o) = out.as_object_mut() {
+            if !arr(self.state.get("masses")).is_empty() {
+                o.insert("masses".into(), g("masses"));
+            }
+            if !arr(self.state.get("zoning")).is_empty() {
+                o.insert("zoning".into(), g("zoning"));
+            }
+        }
+        out
     }
 
     /// `Project.fromJSON(obj)` → (project, notes) or the error message the JS throws.
@@ -1214,6 +1224,22 @@ impl Project {
                 parcels.push(c.j());
             }
         }
+        // masses and the zoning limits (0.7 LC.1)
+        let mut masses = Vec::new();
+        for f in arr(obj.get("masses")).iter().take(crate::massing::MAX_MASSES) {
+            if let Some(mut c) = crate::massing::clean_mass(f, units) {
+                c.id = Some(idf(f.get("id"), "m", &mut p));
+                masses.push(c.j());
+            }
+        }
+        let mut zoning: Vec<Value> = Vec::new();
+        for z in arr(obj.get("zoning")).iter().take(2000) {
+            if let Some(c) = crate::zoning::clean_zone(z, units)
+                && !zoning.iter().any(|x: &Value| x.get("parcel").and_then(Value::as_str) == Some(c.parcel.as_str()))
+            {
+                zoning.push(c.j());
+            }
+        }
         // network
         let mut network = Value::Null;
         if let Some(nw) = obj.get("network").filter(|n| n.is_object())
@@ -1288,6 +1314,8 @@ impl Project {
             s.insert("pads".into(), Value::Array(pads));
             s.insert("features".into(), Value::Array(feats));
             s.insert("parcels".into(), Value::Array(parcels));
+            s.insert("masses".into(), Value::Array(masses));
+            s.insert("zoning".into(), Value::Array(zoning));
             s.insert("network".into(), network);
             s.insert("crs".into(), crs);
             s.insert("gis".into(), gis.j());
@@ -1311,7 +1339,7 @@ impl Project {
             }
         }
         all_ids.extend(arr(sget(state, &["gis", "layers"])).iter().map(|a| crate::js::string_of(a.get("id"))));
-        for k in ["features", "parcels"] {
+        for k in ["features", "parcels", "masses"] {
             all_ids.extend(arr(state.get(k)).iter().map(|a| crate::js::string_of(a.get("id"))));
         }
         let mut seq = state.get("seq").and_then(Value::as_f64).unwrap_or(1.0);

@@ -124,6 +124,26 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   font picker, the plot additions (several model windows in one PDF, JPG / BMP / TIFF), the Conceptual visual style,
   UCS on a face, LISP's new functions, and the other seven apps' own 0.13 and 0.14 changes.
 
+## CivilCraft against 0.12.1 and 0.14.0
+
+The plan is [forward-port-civilcraft-0.14.md](forward-port-civilcraft-0.14.md). CivilCraft's catch-up from its 0.5
+baseline is listed here.
+
+- **Building masses and zoning limits (FP14.civilcraft.1).** `cc_civil::massing` (massing.js function for function:
+  cleanMass, massArea/Gfa/Height, centroid, groundUnder with the grid samples and cell area, baseLevel/baseVolumes,
+  levels, setHeight, ear-clipping triangulate, massMesh, planItems) and `cc_civil::zoning` (zoning.js: cleanZone,
+  lotRing with arcs as chords, courseSetbacks with the opposite-rear rule, envelope through offsetFeature or the
+  per-edge `mitreInset` of `sitelines/sitelines.js`, allowedHeight with the sky plane and cap, insideArea by
+  Sutherland–Hodgman, checkMasses), with the 0.14.0 catalog `assets/lang/civilcraft/0.14.0/{en,es-MX}.json` laid over
+  the frozen 0.5 catalog in `cc_civil::i18n`. Masses and zoning travel in `civilcraft.json` (`masses`, `zoning`,
+  written only when non-empty; ids from seq). Commands `civil.mass` / `civil.zone` (JSON params: add / remove / set,
+  set / remove / check), script ops `mass.*` / `zone.*` for the parity harness, and a Building masses / Zoning block in
+  the left panel. Ported tests: `apps/civilcraft/civil/tests/massing.rs`, 6 tests from the JS test's massing and
+  zoning sections (ground on a plane, the three bases, mesh areas, project file, envelopes, concave L, round lot,
+  sky plane, FAR / coverage, untrusted input). Open: the massing and zoning dialogs, drawing masses / envelopes on
+  the plan, selecting a mass on the plan, the 3D scene panels (`site3d` masses mesh, roof, floor lines and picking),
+  push/pull by grip, shaped faces, IFC out and the massing-options editor.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

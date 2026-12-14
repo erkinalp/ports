@@ -55,6 +55,7 @@ pub mod civilimport;
 pub mod civillasso;
 pub mod civillive;
 pub mod civilmaps;
+pub mod civilmass;
 pub mod civilmore;
 pub mod civilpanel;
 pub mod civilpics;

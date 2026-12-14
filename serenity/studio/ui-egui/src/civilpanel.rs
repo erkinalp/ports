@@ -272,6 +272,68 @@ pub fn left(cv: &mut CivilView, ui: &mut egui::Ui, tk: &Tokens, acts: &mut Vec<A
     // objects
     objects(cv, ui, tk, acts);
     parcel_blocks(ui, tk, acts);
+    masses_section(cv, ui, tk, acts);
+}
+
+/// Building masses and the zoning limits of the selected parcel (massing-ui.js block, zoning-ui.js block).
+fn masses_section(cv: &mut CivilView, ui: &mut egui::Ui, tk: &Tokens, acts: &mut Vec<Act>) {
+    let st = cv.project.state.clone();
+    let units = cv.project.units().to_string();
+    let masses = arr(st.get("masses")).to_vec();
+    head(ui, tk, &t0("ms.head"));
+    if masses.is_empty() {
+        note(ui, tk, &t0("ms.none"));
+    } else {
+        for m in masses.iter().take(200) {
+            let id = string_of(m.get("id"));
+            let name = string_or_empty(m.get("name"));
+            let floors = m.get("floors").and_then(Value::as_f64).unwrap_or(0.0);
+            let gfa = cc_civil::massing::clean_mass(m, &units).map_or(0.0, |c| cc_civil::massing::mass_gfa(&c));
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(&name).color(tk.text));
+                ui.label(
+                    RichText::new(cc_civil::i18n::t(
+                        "ms.row",
+                        &[
+                            ("floors", cc_civil::i18n::F::from(floors)),
+                            ("gfa", cc_civil::i18n::F::from(format!("{} {}", grouped(gfa, 0), cc_civil::units::unit_of(&units).area))),
+                        ],
+                    ))
+                    .small()
+                    .color(tk.text_dim),
+                );
+                if ui.add(crate::shell::Btn::new(t0("ms.undo.delete"))).clicked() {
+                    acts.push(Act::Run("civil.mass", serde_json::json!({ "remove": id }).to_string()));
+                }
+            });
+        }
+    }
+    if let Some(Sel::Parcel(pid)) = cv.sel.clone() {
+        let pts = arr(st.get("parcels"))
+            .iter()
+            .find(|p| p.get("id").and_then(Value::as_str) == Some(pid.as_str()))
+            .and_then(|p| p.get("pts").cloned());
+        if let Some(pts) = pts {
+            if ui.add(crate::shell::Btn::new(t0("ms.draw"))).on_hover_text(t0("ms.hint")).clicked() {
+                acts.push(Act::Run("civil.mass", crate::civilmass::add_json(&pts, &t0("ms.default"), 3.0)));
+            }
+        }
+        let has_zone = arr(st.get("zoning")).iter().any(|z| z.get("parcel").and_then(Value::as_str) == Some(pid.as_str()));
+        if has_zone {
+            let ztitle = cc_civil::i18n::t("zn.head", &[("parcel", cc_civil::i18n::F::from(pid.clone()))]);
+            if ui.add(crate::shell::Btn::new(&ztitle)).clicked() {
+                acts.push(Act::Run("civil.zone", serde_json::json!({ "check": pid }).to_string()));
+            }
+        } else {
+            let (front, side, rear) = if units == "m" { (6.0, 3.0, 6.0) } else { (20.0, 10.0, 20.0) };
+            if ui.add(crate::shell::Btn::new(t0("zn.undo.set"))).clicked() {
+                acts.push(Act::Run(
+                    "civil.zone",
+                    serde_json::json!({ "set": { "parcel": pid, "front": front, "side": side, "rear": rear } }).to_string(),
+                ));
+            }
+        }
+    }
 }
 
 /// Every object of the project, as links that select it on the plan.

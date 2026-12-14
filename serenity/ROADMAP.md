@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.civilcraft.1: CivilCraft's first catch-up slice from the 0.14.0 JavaScript (its baseline is 0.5): building masses and zoning limits in `cc-civil` (`massing.rs`, `zoning.rs` incl. the per-line mitre of `sitelines.js`), carried in `civilcraft.json`, `civil.mass` / `civil.zone` commands, `mass.*` / `zone.*` script ops, the 0.14.0 CivilCraft catalog layered over 0.5, a Building masses / Zoning block in the left panel, and 6 ported tests from `test-civilcraft-massing.mjs`. Plan: `docs/forward-port-civilcraft-0.14.md`.
 - 2026-12-11 FP14: the 0.14.0 forward-port. CadCraft 0.14.0 was published that day; measured against 0.12.1 its
 `app/` has 108 new top-level modules and 183 changed ones, and 2,384 new catalog strings (`docs/forward-port-0.14.0.md`).
 Brought forward as slices with ported tests: drawing tools (READYOUTLINE, QRCODE, TCIRCLE, CHAMFERNOTE, BOXJOINT), layers

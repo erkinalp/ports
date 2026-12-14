@@ -76,6 +76,7 @@ pub fn handle(reg: &mut Registry, c: &Call) -> R {
         "project" => project_ops(reg, c),
         "s3" => s3_ops(reg, c),
         "agent" => agent_ops(reg, c),
+        "mass" | "zone" => crate::script_mass::handle(reg, c),
         _ => None,
     }
 }

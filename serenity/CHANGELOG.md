@@ -13,6 +13,11 @@ specification each slice was written against, and several were run under `node` 
 `layerstate.*`, `layerfilter.*`, `xdata.*`, `page setup`/`plotstyle.*`, `blockparams.*`/`expr.*` and the other 0.12.1-only
 strings in `assets/lang/cadcraft/0.12.1/en.json` come from that release's catalogue (see `ASSETS.md`).
 
+The CivilCraft catch-up features are ported from **CivilCraft 0.14.0** — `github.com/getcadcraft/civilcraft`, tag
+`civilcraft-v0.14.0`, Apache-2.0 — its `app/*.js` modules, its own `tests/bin/test-civilcraft-*.mjs` tests and its
+`app/lang/{en,es-MX}.json` catalogs. The strings it adds to 0.5 are in `assets/lang/civilcraft/0.14.0/` (see
+`ASSETS.md`).
+
 The features under "0.14.0 forward-port" are ported in the same way from **CadCraft 0.14.0** — the same repository, tag
 `cadcraft-v0.14.0` (published 2026-12-11), Apache-2.0. The strings that release added are in
 `assets/lang/cadcraft/0.14.0/en.json` (see `ASSETS.md`); where that release's own tests had no case for a command, the
@@ -20,6 +25,18 @@ expected values in this repository's tests come from running the release's modul
 
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
+
+## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
+
+- **Building masses and zoning limits** (`FP14.civilcraft.1`): `cc_civil::massing` (a mass's footprint area, GFA and
+  height, the ground under it with the grid samples and cell area, the three base settings' cut and fill, levels,
+  push/pull floors, ear-clipping triangulation, the mesh and the plan items) and `cc_civil::zoning` (setbacks per lot
+  line with the opposite-rear rule, the uniform offset through `featureline` or the per-edge mitre of `sitelines.js`,
+  the sky-exposure plane and height cap, floor area ratio and coverage, `insideArea`, `checkMasses`) are ported from
+  CivilCraft 0.14.0's `massing.js` and `zoning.js`. The 0.14.0 CivilCraft catalog (`assets/lang/civilcraft/0.14.0/`)
+  is laid over the frozen 0.5 files. Masses and zoning save in `civilcraft.json`; `civil.mass` and `civil.zone` edit
+  and check them (one undo step each), the left panel lists them, and `mass.*` / `zone.*` script ops let the parity
+  harness drive them. 6 tests port the JS test's massing and zoning sections.
 
 ## 2026-12-11 — the tree moves to the ports repository
 
