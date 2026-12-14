@@ -49,3 +49,5 @@ pub mod util;
 pub mod vis;
 pub mod wapi;
 pub mod xml;
+pub mod unit_prefs;
+pub mod unit_table;
