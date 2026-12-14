@@ -21,7 +21,7 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
-## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools and solar PV (FP14.bimcraft.1–18)
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV and development appraisal (FP14.bimcraft.1–19)
 
 The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
 Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
@@ -81,6 +81,8 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
 - **Solar sun and PV strings** (FP14.bimcraft.18): `cc_bim::sun`, `pv_sun`, `pv_string` (`render/sun.js`, `pv-sun.js`,
   `pv-string.js`: NOAA sun position, solar-day irradiance (clear/monthly), POA/IAM, string window and design with
   checks/problems and DC/AC). Tests: `cc_bim --lib` 85 passed (44 new).
+- **Development appraisal** (FP14.bimcraft.19): `cc_bim::appraisal` (`appraisal.js`: figures, area merge, appraisal sums
+  and break-even, option/model areas, rates CSV, report rows/CSV). Tests: `cc_bim --lib` 87 passed (46 new).
 
 ## 2026-12-11 — the tree moves to the ports repository
 

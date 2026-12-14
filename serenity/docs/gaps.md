@@ -148,7 +148,8 @@ sizing** (`mep_sizing`; Colebrook friction, equivalents, equal-friction section 
 fixtures/inline/network/carriers** (`mep_fixtures`, `mep_inline`, `mep_network`, `mep_carrier`; fixture table, inline
 component lengths, network graph/tree/loads/path, conduit/tray fill, cable routing/schedule and CSV parsing) and
 **B16 MEP spools** (`mep_spools`; part spans, spool planning/cuts/breaks, spool ids, duct cut list) and **B17 solar
-sun/PV strings** (`sun`, `pv_sun`, `pv_string`; NOAA sun position, irradiance day, POA, string window/design). Open: the UI dialogs/panels and storage/event wiring for these engines,
+sun/PV strings** (`sun`, `pv_sun`, `pv_string`; NOAA sun position, irradiance day, POA, string window/design) and
+**B18 development appraisal** (`appraisal`; figures, sums, areas, rates CSV, report rows/CSV). Open: the UI dialogs/panels and storage/event wiring for these engines,
 `curtains-model.js` (IFC pset), `snapPoint`/`model-tools.js` integration, writing number-rule marks into the model,
 `gatherRooms`/`daylightCsv`/solar-day/grid and `gatherEnergy`/`uValues` model walks, class-room crypto/ClassStore, and
 every remaining measured feature of BimCraft's 0.12.1/0.14.0 releases listed in the plan (MEP, electrical, solar PV,
