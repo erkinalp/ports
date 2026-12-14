@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 7
+
+- `FP14.modelcraft.7`: Entity info's **Building class** and **Status** pickers (0.14 `building-class-ui.js`): shown for one
+  or several selected groups/components under Tag, mixed/plain/none choices, `bc.*` words, one undo step per choice
+  through `model.edit=class`; the `bc.cleared` status uses the plural entry; `explode-curve` matches the JS action id and
+  `weld-edges` is accepted beside `weld`.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 6
 
 - `FP14.modelcraft.6`: `model.edit=weld` and `model.edit=explode` (0.14 `soften-panel.js`'s Weld edges / Explode curve on

@@ -128,10 +128,10 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   / `ifcStatus` in the model file, cleaned on load, saved only when set), the IFC4 classed-element export with Status in
   the common property set, measured BaseQuantities and folder flattening (`cc_io_m3d::ifc::export_ifc_report`), the
   model report by tag/material/component with CSV (`cc_m3d::report`), and the commands `model.edit=class:…`,
-  `model.edit=report:<by>[|count]`, `model.report`; lang keys `bc.*` and `mrep.*` in en and es-MX. Open in this slice:
-  the Model report panel (scope buttons, live refresh, click a line to select), Entity info's building class and status
-  pickers, the IFC export dialog's class counts line, and CSV download (the report command prints the CSV into the status
-  message). The rest of the ModelCraft 0.14.0 delta (NURBS, meshes, nodes/flow, USD/ACIS/IFC/3DM link/EXR/raster, render
+  `model.edit=report:<by>[|count]`, `model.report`; lang keys `bc.*` and `mrep.*` in en and es-MX. Entity info's Building class and Status pickers are in (FP14.modelcraft.7:
+  `bclass_picker` in `mcpanels.rs`, one undo step per choice, `bc.*` words, mixed/plain/none states). Open in this slice:
+  the Model report panel (scope buttons, live refresh, click a line to select), the IFC export dialog's class counts line,
+  and CSV download (the report command prints the CSV into the status message). The rest of the ModelCraft 0.14.0 delta (NURBS, meshes, nodes/flow, USD/ACIS/IFC/3DM link/EXR/raster, render
   engines/rt, print tools and cut lists, live/XR/animation, hand-offs, variables, wrap, weld, freehand, set-face-angle,
   shapes, swept solid, contours, match-photo, paint colors, model report panel, my-objects, split-view, unit prefs,
   workspace/viewports) is planned in [forward-port-modelcraft-0.14.md](forward-port-modelcraft-0.14.md).

@@ -444,12 +444,25 @@ impl ModelView {
                     })
                     .map_err(|e| e.to_string())?;
                 self.after_history();
-                self.print(mt(
-                    if ids.len() == 1 { "bc.done.one" } else { "bc.done.many" },
-                    &[("n", &ns(n)), ("value", &mt("bc.class", &[]))],
-                ));
+                let cleared = cls_s.is_empty() || status_s.is_empty();
+                if cleared {
+                    self.print(mt("bc.cleared", &[("n", &ns(n))]));
+                } else {
+                    let value = if cls_s != "-" {
+                        let w = format!("bc.class.{cls_s}");
+                        let x = mt(&w, &[]);
+                        if x == w { cls_s.to_string() } else { x }
+                    } else if status_s != "-" {
+                        let w = format!("bc.status.{status_s}");
+                        let x = mt(&w, &[]);
+                        if x == w { status_s.to_string() } else { x }
+                    } else {
+                        String::new()
+                    };
+                    self.print(mt(if ids.len() == 1 { "bc.done.one" } else { "bc.done.many" }, &[("n", &ns(n)), ("value", &value)]));
+                }
             }
-            "weld" => {
+            "weld" | "weld-edges" => {
                 // soften-panel.js weld(ctx): selected edges that meet end to end into one curve
                 let ids: Vec<f64> = self.tools.host.sel.iter().filter(|s| s.t == "e").map(|s| s.id).collect();
                 if ids.is_empty() {
@@ -483,7 +496,7 @@ impl ModelView {
                     self.after_history();
                 }
             }
-            "explode" => {
+            "explode-curve" => {
                 // soften-panel.js explode(ctx): take the curve tag off every selected curve's edges
                 let ids: Vec<f64> = self.tools.host.sel.iter().filter(|s| s.t == "e").map(|s| s.id).collect();
                 let ctx = self.ctx_def();
@@ -1333,7 +1346,7 @@ mod tests {
         assert_eq!(v.tools.host.sel.len(), 3);
         let curve = v.tools.host.model.root().unwrap().edges.values().next().and_then(|e| e.curve.clone());
         assert!(curve.is_some());
-        v.act("explode").unwrap();
+        v.act("explode-curve").unwrap();
         assert!(v.tools.host.model.root().unwrap().edges.values().all(|e| e.curve.is_none()));
     }
 }
