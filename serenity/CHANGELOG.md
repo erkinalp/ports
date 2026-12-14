@@ -21,7 +21,7 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
-## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog and help (FP14.bimcraft.1–13)
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help and MEP pipe specs (FP14.bimcraft.1–14)
 
 The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
 Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
@@ -65,6 +65,9 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
 - **All English help topics** (FP14.bimcraft.13): the remaining 151 top-level 0.14.0 help topics are copied into
   `studio/ui-egui/help/bimcraft` and the shared help table registers all 231 BimCraft topics; frontmatter sections and
   `topic:`/`common:` links resolve.
+- **MEP pipe specifications** (FP14.bimcraft.14): `cc_bim::pipe_specs` (`mep/pipe-specs.js` + `pipe-specs-data.js`: spec
+  clean/validate, JSON + CSV in/out with typed lengths, duplicate/new, error keys, in-force registry and 13 starter specs
+  embedded from the release data). Tests: `cc_bim --lib` 75 passed (34 new).
 
 ## 2026-12-11 — the tree moves to the ports repository
 

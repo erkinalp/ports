@@ -48,6 +48,7 @@ pub mod libitem;
 pub mod live_shared;
 pub mod model;
 pub mod number_rules;
+pub mod pipe_specs;
 pub mod props;
 pub mod qto;
 pub mod snap_core;

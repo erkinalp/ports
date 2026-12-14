@@ -142,7 +142,8 @@ the `daylight-factor` help topic, and **B9 daylight sky and VSC** (`daylight_sky
 obstruction angle, clear-sky model, BRE table, IRC), and **B10 energy loads/envelope** (`energy`; `kindOf`, `facingOf`,
 `uFromR`, `degreeDaysCsv`, `loads`, `envelopeRows`/`envelopeTotals`) with 94 `energy.*` keys and the
 `heating-and-cooling-loads` help topic, **B11 full catalog overlay** (all 16,170 missing 0.14.0 keys in
-`assets/lang/bimcraft/{en,es-MX}.json`) and **B12 all 231 English help topics** registered in the help table. Open: the UI dialogs/panels and storage/event wiring for these engines,
+`assets/lang/bimcraft/{en,es-MX}.json`), **B12 all 231 English help topics** registered in the help table, and **B13
+MEP pipe specifications** (`pipe_specs`; spec cleaning, JSON/CSV, registry, 13 starter specs). Open: the UI dialogs/panels and storage/event wiring for these engines,
 `curtains-model.js` (IFC pset), `snapPoint`/`model-tools.js` integration, writing number-rule marks into the model,
 `gatherRooms`/`daylightCsv`/solar-day/grid and `gatherEnergy`/`uValues` model walks, class-room crypto/ClassStore, and
 every remaining measured feature of BimCraft's 0.12.1/0.14.0 releases listed in the plan (MEP, electrical, solar PV,
