@@ -63,6 +63,7 @@ pub mod solids;
 pub mod sort;
 pub mod units;
 pub mod vec;
+pub mod weld;
 
 pub use def::Def;
 pub use error::{Error, Res};

@@ -21,6 +21,12 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 5
+
+- `FP14.modelcraft.5`: `cc_m3d::weld` — Weld edges and Explode curve (0.14 MW.237 `soften-weld.js`): join end-to-end
+  edges into one curve per chain (rings too), leave branches, take curve tags off whole touched curves; the JS checks
+  ported; the Soften panel's planning and preview are open.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 4
 
 - `FP14.modelcraft.4`: `cc_m3d::freehand` — turning a hand-drawn stroke into a line, circle or smooth curve with few

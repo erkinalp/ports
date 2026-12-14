@@ -142,6 +142,11 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
 - **ModelCraft freehand fitting (FP14.modelcraft.4, 0.14.0).** `cc_m3d::freehand` ports `freehand.js` (`fitStroke`,
   `smoothingTol`, `planeBasis`, `fitCircle`, `curvePolyline`, `strokeError`, `interiorPoint`, `cleanSettings`; test
   ported from `test-modelcraft-freehand.mjs`). Open: `freehand-tool.js` in the tools layer and the Freehand command/menu.
+- **ModelCraft Weld edges / Explode curve (FP14.modelcraft.5, 0.14.0).** `cc_m3d::weld` ports `soften-weld.js`'s
+  `weldEdges` and `explodeCurves` (touching whole curves, end-to-end chains and rings, branch points left alone,
+  already/single counts, curve ids from the definition counter, spline pruning; tests from `soften-weld.mjs`). Open:
+  `softenTargets` / `softenPrep` / `softenPlan` / `shadowDefs` / `writeSoften` (the Soften edges panel) and their
+  commands.
 - **ModelCraft help and catalogs (FP14.modelcraft.2, 0.14.0).** `studio/ui-egui/help/modelcraft/` has ModelCraft
   0.14.0's 110 English help topics (61 new, 49 brought to the 0.14.0 text; `help_files.rs` compiled in), and
   `assets/lang/modelcraft/{en,es-MX}.json` carry the keys 0.14.0 adds over 0.5 (en 8,843 keys, es-MX 7,679) with 0.5
