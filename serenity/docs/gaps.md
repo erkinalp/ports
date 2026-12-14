@@ -137,8 +137,10 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   workspace/viewports) is planned in [forward-port-modelcraft-0.14.md](forward-port-modelcraft-0.14.md).
 - **ModelCraft convex hull (FP14.modelcraft.3, 0.13/0.14.0).** `cc_m3d::hull` ports `convex-hull.js` (`hullTris`, `boxTris`,
   welding, tetrahedron start, horizon repair, coplanar normal merge and fan, `MAX_POINTS = 400000`, stats and the
-  `empty|point|line|flat|too-many|degenerate` refusals; test ported from `convex-hull.mjs`). Open: `wrap-dialog.js`'s
-  `collectPoints` and placing the new solid as a group or mesh, and the Wrap command/menu.
+  `empty|point|line|flat|too-many|degenerate` refusals; test ported from `convex-hull.mjs`). Landed also in FP14.modelcraft.8: `cc_m3d::wrap` (`collect_points`, `placement_tris`, `place_wrapped`) and the
+  `mcwrap.rs` dialog (`model.edit=wrap`, `wrap-apply:{shape,margin,keep}`, `wrap-cancel`) with preview line; the result
+  is always a face group (the kernel has no mesh object; the JS mesh fallback above 100,000 triangles / 20,000 faces is
+  refused). Open: the Wrap toolbar/menu row and the JS mesh fallback.
 - **ModelCraft freehand fitting (FP14.modelcraft.4, 0.14.0).** `cc_m3d::freehand` ports `freehand.js` (`fitStroke`,
   `smoothingTol`, `planeBasis`, `fitCircle`, `curvePolyline`, `strokeError`, `interiorPoint`, `cleanSettings`; test
   ported from `test-modelcraft-freehand.mjs`). Open: `freehand-tool.js` in the tools layer and the Freehand command/menu.

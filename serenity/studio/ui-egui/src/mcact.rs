@@ -404,6 +404,10 @@ impl ModelView {
                 let i = num(arg)?;
                 self.go_scene(i as usize);
             }
+            "wrap" | "wrap-apply" | "wrap-cancel" => match self.wrap_act(name, arg) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
             "class" => {
                 // 0.14 MW.313: a building class and a status on placements: "<sel>|<cls>|<status>" ("-" leaves one, "" clears)
                 let mut it = arg.split('|');

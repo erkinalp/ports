@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.8: ModelCraft Wrap dialog and placement (0.13 MW.105 wrap-dialog.js, print-solid.js solidFromTris): cc_m3d::wrap collect_points/placement_tris/place_wrapped (face-group solid, keep or replace originals, dead edges), mcwrap dialog with hull/box/margin/keep preview; tests ported.
 - 2026-12-14 FP14.modelcraft.7: ModelCraft Entity info Building class and Status pickers (0.14 building-class-ui.js classPicker: mixed/plain/none states, bc.* words, one undo step per choice); explode-curve action name matches JS, weld-edges alias.
 - 2026-12-14 FP14.modelcraft.6: ModelCraft model.edit=weld and model.edit=explode (0.14 soften-panel.js weld/explode actions on the selected edges, undo step, selection update, JS status words) with a UI test.
 - 2026-12-14 FP14.modelcraft.5: ModelCraft Weld edges and Explode curve (0.14 MW.237 soften-weld.js weldEdges/explodeCurves) in cc_m3d::weld with ported checks; Soften panel plan/preview/write open.

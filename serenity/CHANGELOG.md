@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 8
+
+- `FP14.modelcraft.8`: **Wrap** finished — `cc_m3d::wrap` collects the selected objects' triangles in the open group's
+  coordinates and places the hull/box as one new solid face group (mesh-def, coplanar merge, closed and volume check,
+  30° soften; keep or replace the originals and their dead edges), and `mcwrap.rs` is the dialog (`model.edit=wrap`,
+  `wrap-apply:{shape,margin,keep}`, `wrap-cancel`) with the hull/box stats line and length margin; tests from the JS
+  placement checks. Open: Wrap's toolbar/menu row and the JS mesh fallback for very large hulls.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 7
 
 - `FP14.modelcraft.7`: Entity info's **Building class** and **Status** pickers (0.14 `building-class-ui.js`): shown for one

@@ -134,6 +134,8 @@ pub struct ModelView {
     pub(crate) pinned_size: Option<(f64, f64)>,
     /// the IFC storeys dialog; Subtract's cutter while its two clicks are under way (Some(None): none yet) (mcsolids.rs)
     pub storeys_dlg: Option<crate::mcsolids::StoreysDlg>,
+    /// the Wrap dialog (mcwrap.rs)
+    pub wrap_dlg: Option<crate::mcwrap::WrapDlg>,
     pub(crate) sub_cutter: Option<Option<f64>>,
     /// the Stretch this copy dialog (mcstretch.rs)
     pub stretch_dlg: Option<crate::mcstretch::StretchDlg>,
@@ -255,6 +257,7 @@ impl ModelView {
             click_clock: 0.0,
             pinned_size: None,
             storeys_dlg: None,
+            wrap_dlg: None,
             sub_cutter: None,
             stretch_dlg: None,
             sel_light: None,
