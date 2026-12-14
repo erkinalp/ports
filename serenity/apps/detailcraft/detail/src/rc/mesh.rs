@@ -569,6 +569,66 @@ pub fn mesh_list(laids: &Value) -> Value {
     json!({ "rows": rows.into_iter().map(Value::Object).collect::<Vec<_>>(), "totals": Value::Object(tot) })
 }
 
+/// `meshWires(F, L, piece)`: every wire of a piece as 3D end points `[p0, p1, d, "L"|"C", outer]`.
+pub fn mesh_wires(f: &Value, l: &Value, piece: &Value) -> Vec<Value> {
+    let t = l.get("type").cloned().unwrap_or(json!({}));
+    let local_a = piece.get("local").and_then(Value::as_array).cloned().unwrap_or_default();
+    let rect_a = piece.get("rect").and_then(Value::as_array).cloned().unwrap_or_default();
+    let g = |a: &[Value], i: usize| a.get(i).and_then(Value::as_f64).unwrap_or(0.0);
+    let (a0, b0) = (g(&local_a, 0), g(&local_a, 1));
+    let (u0, v0, u1, v1) = (g(&rect_a, 0), g(&rect_a, 1), g(&rect_a, 2), g(&rect_a, 3));
+    let (bs, ass) = wires_in(&t, [a0, b0, g(&local_a, 2), g(&local_a, 3)]);
+    let o = f.get("O").and_then(Value::as_array).cloned().unwrap_or_default();
+    let eu = f.get("eu").and_then(Value::as_array).cloned().unwrap_or_default();
+    let ev = f.get("ev").and_then(Value::as_array).cloned().unwrap_or_default();
+    let en = f.get("en").and_then(Value::as_array).cloned().unwrap_or_default();
+    let p = |u: f64, v: f64, n: f64| -> Value {
+        json!([
+            g(&o, 0) + g(&eu, 0) * u + g(&ev, 0) * v + g(&en, 0) * n,
+            g(&o, 1) + g(&eu, 1) * u + g(&ev, 1) * v + g(&en, 1) * n,
+            g(&o, 2) + g(&eu, 2) * u + g(&ev, 2) * v + g(&en, 2) * n
+        ])
+    };
+    let outer_l = t.get("outer").and_then(Value::as_str) == Some("L");
+    let n_l = if outer_l {
+        l.pointer("/n/outer").and_then(Value::as_f64).unwrap_or(0.0)
+    } else {
+        l.pointer("/n/inner").and_then(Value::as_f64).unwrap_or(0.0)
+    };
+    let n_c = if outer_l {
+        l.pointer("/n/inner").and_then(Value::as_f64).unwrap_or(0.0)
+    } else {
+        l.pointer("/n/outer").and_then(Value::as_f64).unwrap_or(0.0)
+    };
+    let flip = l.get("flip").and_then(Value::as_array).cloned().unwrap_or_default();
+    let fu = flip.first().and_then(Value::as_bool).unwrap_or(false);
+    let fv = flip.get(1).and_then(Value::as_bool).unwrap_or(false);
+    let map_u = |a: f64| if fu { u1 - (a - a0) } else { u0 + (a - a0) };
+    let map_v = |b: f64| if fv { v1 - (b - b0) } else { v0 + (b - b0) };
+    let mut out = Vec::new();
+    for b in bs {
+        let m = map_v(b);
+        out.push(json!([
+            p(if fu { u1 } else { u0 }, m, n_l),
+            p(if fu { u0 } else { u1 }, m, n_l),
+            t.get("dL").cloned().unwrap_or(Value::Null),
+            "L",
+            outer_l
+        ]));
+    }
+    for a in ass {
+        let m = map_u(a);
+        out.push(json!([
+            p(m, if fv { v1 } else { v0 }, n_c),
+            p(m, if fv { v0 } else { v1 }, n_c),
+            t.get("dC").cloned().unwrap_or(Value::Null),
+            "C",
+            !outer_l
+        ]));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -601,6 +661,10 @@ mod tests {
         assert!(marked[0]["pieces"][0]["mark"].as_str().is_some_and(|s| s.starts_with('M')));
         let list = mesh_list(&marked);
         assert!(list["totals"]["count"].as_f64().unwrap_or(0.0) >= 2.0);
+        let wires = mesh_wires(&f, &laid, &marked[0]["pieces"][0]);
+        assert_eq!(wires[0], json!([[40.0, 40.0, 44.0], [2960.0, 40.0, 44.0], 8.0, "L", true]));
+        assert_eq!(wires[1], json!([[40.0, 240.0, 44.0], [2960.0, 240.0, 44.0], 8.0, "L", true]));
+        assert_eq!(wires[2], json!([[40.0, 440.0, 44.0], [2960.0, 440.0, 44.0], 8.0, "L", true]));
         laids = marked;
         let _ = laids;
         let _ = max(1.0, 2.0);

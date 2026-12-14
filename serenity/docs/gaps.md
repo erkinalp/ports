@@ -146,6 +146,8 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `attach` to the copied main part (or drops `attach`/`weld`/`role` when its target is not in the clip) and keeps shape
   fields/outline; `Tx::set_attach` ports the reference's one-assembly attach/detach with weld and builtup forgetting.
   One test (copy/paste a built-up beam: own web, two same-mark assemblies/count 2; shaped outline copied).
+- **D25, RC mesh wires (FP14.detailcraft.23).** `cc_detail::rc::mesh::mesh_wires` ports the 3-D wire end points of a
+  laid piece (L/C wires, flip mapping, outer flag); test against node oracle values.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

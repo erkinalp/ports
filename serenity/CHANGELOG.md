@@ -23,6 +23,7 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.23`: RC mesh 3D wires (0.14 `MW.407`): `rc::mesh::mesh_wires`.
 - `FP14.detailcraft.22`: clipboard shape fields and `setAttach` (FX.852): paste remaps copied assembly links to the
   copied web, shaped outlines copy; `Tx::set_attach`.
 - `FP14.detailcraft.21`: plate model integration and built-up beam edits (FX.852): member `outline`/`attach`/`weld`/
