@@ -40,6 +40,7 @@ pub mod daylight_sky;
 pub mod digest;
 pub mod draw;
 pub mod elements;
+pub mod energy;
 pub mod find;
 pub mod job;
 pub mod js;

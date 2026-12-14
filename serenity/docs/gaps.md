@@ -139,13 +139,16 @@ rows) with 62 `cur.*` keys and the `curtains-and-blinds` help topic, and **B7 sn
 column/opening/beam/floor/line/arc points with straight and curved wall geometry), and **B8 daylight factor core**
 (`daylight`; exact section sky angle, mean reflectance, average DF, bands, window facing) with 91 `day.*` keys and
 the `daylight-factor` help topic, and **B9 daylight sky and VSC** (`daylight_sky`; sky profiles, VSC, sky fraction,
-obstruction angle, clear-sky model, BRE table, IRC). Open: the UI dialogs/panels and storage/event wiring for these
-engines, `curtains-model.js` (IFC pset), `snapPoint`/`model-tools.js` integration, writing number-rule marks into the
-model, `gatherRooms`/`daylightCsv`/solar-day/grid model walk, class-room crypto/ClassStore, and every remaining measured
+obstruction angle, clear-sky model, BRE table, IRC), and **B10 energy loads/envelope** (`energy`; `kindOf`, `facingOf`,
+`uFromR`, `degreeDaysCsv`, `loads`, `envelopeRows`/`envelopeTotals`) with 94 `energy.*` keys and the
+`heating-and-cooling-loads` help topic. Open: the UI dialogs/panels and storage/event wiring for these engines,
+`curtains-model.js` (IFC pset), `snapPoint`/`model-tools.js` integration, writing number-rule marks into the model,
+`gatherRooms`/`daylightCsv`/solar-day/grid and `gatherEnergy`/`uValues` model walks, class-room crypto/ClassStore, and
+every remaining measured
 feature of BimCraft's 0.12.1/0.14.0 releases listed in the plan (MEP, electrical, solar PV, energy/climate,
 structure, architecture, documentation, scans, links, georeferencing, USD/Collada/FBX, people/acoustics/furniture/
 planting, the 0.14 additions, shared `my-objects`/`split-view`/`shell-mount`/`workspace`/`viewports`/`usd`, the
-remaining 152 help topics and language catalogs).
+remaining 151 help topics and language catalogs).
 
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this

@@ -49,6 +49,7 @@ release has them, es-MX) catalog keys, then updates the records.
 | B7 | **Snap feature points** — `columnPts`, `featPoints` for columns, openings on straight and curved walls (the `wallGeom` of `model-arcs.js`: straight and bulge arcs), beams, floors, drafting lines and arcs/circles | `app/snap-feats.js`, `app/model-arcs.js` (`wallGeom`) | **landed engine** (FP14.bimcraft.7): `cc_bim::snap_feats`, 2 tests with Node oracle values (straight, curved, rotated, round, arc/circle). Open: connecting to `snapPoint`/`model-tools.js` and the plan tools |
 | B8 | **Daylight factor core** — the exact section sky angle through triangles (`sectionTheta`, merged intervals), `meanReflectance`, `averageDF`, `band` and window `facing` | `app/daylight-bim.js` | **landed engine** (FP14.bimcraft.8): `cc_bim::daylight`, 2 tests with the JS `extra2-daylight` hand-worked cases and Node oracle values; 91 `day.*` keys en + es-MX and the `daylight-factor` help topic. Open: `gatherRooms`/`daylight`/`daylightCsv` (needs ifc-util geometry), the sky/sun/grid module, the panel and commands |
 | B9 | **Daylight sky and VSC** — sky profiles across a window (`cut`, `profile`), `vsc`, `skyFraction`, `obstructionAngle`, `blockedAt`, clear-sky model (`clearSky`, `climateFor`), BRE `cOf` and `irc`, `frontTris` | `app/daylight-bim-sky.js` | **landed engine** (FP14.bimcraft.9): `cc_bim::daylight_sky`, 2 tests with Node oracle values (free facade 39.62 %, obstructed profile, clear sky, climate, table, IRC). Open: `gatherRooms`/`profileWindows`/`roomGrid`/`pointComponents`/`gridDaylight` model walk and solar day, the panel and commands |
+| B10 | **Energy loads and envelope** — `kindOf`, `facingOf`, `uFromR`, `degreeDaysCsv`, `loads` (steady-state heat loss, degree-day year, cooling peak, solar), 0.14 `envelopeRows`/`envelopeTotals`, CSV cell escaping | `app/energy-bim.js` | **landed engine** (FP14.bimcraft.10): `cc_bim::energy`, 2 tests with Node oracle values; 94 `energy.*` keys en + es-MX and the `heating-and-cooling-loads` help topic. Open: `gatherEnergy`/`uValues`/`uOp`/`elementsCsv` model walk and `LAMBDA` material lookup, the panel and commands |
 
 ### Remaining slices (not started here)
 
@@ -106,9 +107,9 @@ before retrying (the host has sporadic SIGSEGVs under heavy builds).
 - Language: the 0.14.0 app catalog was read at `app/lang/en.json` and `app/lang/es-MX.json`. New keys were added
   only for the landed engines, verbatim from the release; where the JS es-MX draft lacks a key the English text is
   used so the Rust catalog keeps its existing en/es-MX key parity. Existing 0.5 keys were not reworded.
-- Help: the five English topics matching the landed engines were copied (`number-by-rule.md`, `snapping.md`,
-  `units-on-import.md`, `curtains-and-blinds.md`, `daylight-factor.md`), registered in the shared
-  `studio/ui-egui/src/help_files.rs` table; the other 152 topics wait for their features.
+- Help: the six English topics matching the landed engines were copied (`number-by-rule.md`, `snapping.md`,
+  `units-on-import.md`, `curtains-and-blinds.md`, `daylight-factor.md`, `heating-and-cooling-loads.md`), registered in
+  the shared `studio/ui-egui/src/help_files.rs` table; the other 151 topics wait for their features.
 
 ## Verification run (2026-12-14)
 

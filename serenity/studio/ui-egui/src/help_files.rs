@@ -31,6 +31,7 @@ pub static FILES: &[(&str, &str, &str)] = &[
     ("bimcraft", "foundations", include_str!("../help/bimcraft/foundations.md")),
     ("bimcraft", "framing", include_str!("../help/bimcraft/framing.md")),
     ("bimcraft", "getting-started", include_str!("../help/bimcraft/getting-started.md")),
+    ("bimcraft", "heating-and-cooling-loads", include_str!("../help/bimcraft/heating-and-cooling-loads.md")),
     ("bimcraft", "hide-and-isolate", include_str!("../help/bimcraft/hide-and-isolate.md")),
     ("bimcraft", "inspect-element", include_str!("../help/bimcraft/inspect-element.md")),
     ("bimcraft", "issues-bcf", include_str!("../help/bimcraft/issues-bcf.md")),
