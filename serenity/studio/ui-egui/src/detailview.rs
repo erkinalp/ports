@@ -66,6 +66,12 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{name: \"default=<mm>\" | \"x:<grid label>=<mm>\" | \"y:<grid label>=<mm>\" (an empty value clears it; → to 1000 mm)} → the project default or one elevation's depth, one undo step, then the elevation drawings and 3D cut follow",
     ),
     (
+        "detail.plantsteel",
+        "Plant steel",
+        "",
+        "{name: \"rack|platform|guard|ladder[@EN|@AISC]\"} → plantsteel/plantsteel.js on the defaults of that kind: members, parts, kg and any problems in the status line (the Plant panel and model records wait for the plant slice)",
+    ),
+    (
         "detail.congestion",
         "Rebar congestion",
         "",
@@ -767,6 +773,38 @@ impl DetailView {
                 ],
             );
         }
+        Ok(())
+    }
+
+    /// `detail.plantsteel`: build a default plant steel record (rack, platform, guard or ladder) with the app's
+    /// section table and report the counts, kg and problems.
+    pub fn plant_steel_cmd(&mut self, spec: &str) -> Result<(), String> {
+        let (kind, code) = spec.split_once('@').unwrap_or((spec, "EN"));
+        let kind = if kind.is_empty() { "rack" } else { kind };
+        if !cc_detail::plantsteel::KINDS.contains(&kind) {
+            return Err(format!("detail.plantsteel: rack | platform | guard | ladder, not {kind}"));
+        }
+        let rec = cc_detail::plantsteel::defaults(kind, code);
+        let custom = cc_detail::js::arr(self.model.state.get("profiles")).to_vec();
+        let profile_of = |name: &str| -> Option<cc_detail::plantsteel::ProfileInfo> {
+            cc_detail::profiles::get_profile_str(name, &custom).map(|p| cc_detail::plantsteel::ProfileInfo {
+                mass: Some(p.mass),
+                width: Some(p.width),
+                depth: Some(p.depth),
+            })
+        };
+        let ctx = cc_detail::plantsteel::Ctx { profile_of: &profile_of, lookup: None };
+        let built = cc_detail::plantsteel::build(&rec, Some(&ctx));
+        let members = built.pointer("/stats/members").and_then(Value::as_f64).unwrap_or(0.0);
+        let parts = built.pointer("/stats/parts").and_then(Value::as_f64).unwrap_or(0.0);
+        let kg = built.pointer("/stats/kg").and_then(Value::as_f64).unwrap_or(0.0);
+        let problems: Vec<String> = cc_detail::js::arr(built.get("problems"))
+            .iter()
+            .filter_map(|p| p.get("code").and_then(Value::as_str).map(str::to_string))
+            .collect();
+        self.report = if problems.is_empty() { vec![t0("plant.ok")] } else { problems };
+        self.message = t("plant.placed", &[("kind", F::from(kind)), ("id", F::from("default")), ("n", F::N(members + parts))]);
+        self.report.push(format!("{members} members, {parts} parts, {kg} kg"));
         Ok(())
     }
 
@@ -1726,6 +1764,7 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         }
         "detail.elevdepth" => dv.set_elevdepth(&name)?,
         "detail.congestion" => dv.congestion_cmd(&name)?,
+        "detail.plantsteel" => dv.plant_steel_cmd(&name)?,
         "detail.clash" => {
             if let Some(f) = params.factor {
                 dv.clash_tol = f.clamp(0.0, 50.0);

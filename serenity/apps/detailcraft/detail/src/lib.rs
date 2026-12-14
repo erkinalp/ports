@@ -51,6 +51,7 @@ pub mod model;
 pub mod nest;
 pub mod paper;
 pub mod pdf;
+pub mod plantsteel;
 pub mod profiles;
 pub mod read_typed;
 pub mod rebar;

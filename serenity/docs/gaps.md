@@ -35,7 +35,17 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   place's message and report lines in the window. Tests: 3 (clear spacing need; normal and tight mats plus Problems;
   aggregate/vibrator/starters/hooks/heat and the 20 m footing's cell bound). Open: the Congestion panel and map drawing
   and the aggregate/vibrator fields (the command uses the reference defaults; the model function takes `Opts`).
-- **Not started.** All feature slices of the plan (plant steel, connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
+- **D4, plant steel (FP14.detailcraft.4).** `cc_detail::plantsteel` ports `plantsteel/plantsteel.js`: the OSHA and ISO
+  rule sets with every citation and checked level, `defaults` for rack/platform/guard/ladder in EN and AISC sections,
+  `clean` with the reference's limits and defaults, `build` for all four kinds (stable member/part keys, deck panels
+  and openings, guard rails/posts/toe plates/gaps, ladder stiles/rungs/cages and problems/notes), `cut_list` and
+  `cut_list_csv`, `platform_edges` and `count_members`. The host passes its section table (`ProfileInfo`) and a
+  `Lookup` of other plant records; tests use the JS test's hand-worked section stand-in. `detail.plantsteel` builds a
+  default record of the chosen kind and reports member/part/kg counts and problem codes. Tests: 3, ported from
+  `tests/lib/plantsteel/test/plantsteel.test.mjs`. Open: the Plant panel and dialogs, placing plant records in the model
+  (`model.plant` records with `gen` tags), build.js integration into real members/parts, the edits and undo labels,
+  and model-file clean/save of `plant`.
+- **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
   view, USD, workspace/shell, undo hook/report, shared live/classroom/presence).

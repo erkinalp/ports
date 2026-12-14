@@ -23,6 +23,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.4`: plant steel (0.13 `FX.745`): `cc_detail::plantsteel` (rules and citations, defaults, clean,
+  build for racks, platforms, guard rails and fixed ladders, cut lists and CSV, platform edges, member counts) and
+  the `detail.plantsteel` command.
 - `FP14.detailcraft.3`: rebar congestion (0.8 `EG.74`): `cc_detail::congestion` (clear spacing need, the footing
   congestion map over mat bars, starters and hooks, `tight_share`, `heat`, `congestion_problems`) and the
   `detail.congestion` command.

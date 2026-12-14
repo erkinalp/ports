@@ -130,6 +130,9 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.4: DetailCraft plant steel (`plantsteel/plantsteel.js`): OSHA/ISO rules with citations,
+  defaults, clean, build for rack/platform/guard/ladder, cut list and CSV, platform edges and `detail.plantsteel`;
+  3 tests ported from the JS test.
 - 2026-12-14 FP14.detailcraft.3: DetailCraft rebar congestion (`congestion.js`): clear-spacing need, the footing
   congestion map, tight share, heat ramp, Problems and the `detail.congestion` command; 3 tests.
 - 2026-12-14 FP14.detailcraft.2: DetailCraft elevation depth (`elevdepth.js`): project default and per-elevation depth
