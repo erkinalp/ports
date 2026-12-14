@@ -754,6 +754,7 @@ impl ModelView {
             self.print(mt("app.len.bad", &[]));
             return;
         };
+        self.note_vars_used(text);
         let sel = self.tools.host.sel.clone();
         let path = self.tools.host.path.clone();
         let r: cc_m3d::Res<()> = match which {

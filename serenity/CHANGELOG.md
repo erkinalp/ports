@@ -21,6 +21,12 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 15
+
+- `FP14.modelcraft.15`: variable names **complete in the value box** while typing (Tab takes the first match; a clickable
+  list shows over the view; a word that reads as a unit is left alone) and the Variables panel's **Last used** column
+  fills from the value box and the length fields.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 14
 
 - `FP14.modelcraft.14`: the Freehand tool's **options panel** (Smoothing 1–10, Pull up after drawing, Snap; shown over

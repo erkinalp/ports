@@ -144,8 +144,9 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   and `parseValue` take arithmetic and names (plus km/um/yd/mi/mil suffixes), the value box and ModelCraft length fields
   read the open model's variables, and `mcvars.rs` is the Variables panel (`model.edit=variables`, `vars-add`,
   `vars-rename`, `vars-set`, `vars-delete`, `vars-copy`, `vars-paste-*`, results and status, module test; JS
-  `test-variables.mjs` ported). Open: the completion list / result preview while typing in the value box and other
-  length fields, the panel's last-used column, and the shared unit table / unit preferences (later slice).
+  `test-variables.mjs` ported). FP14.modelcraft.15 adds value-box name completion (Tab and a clickable list; not after a unit) and the panel's Last used
+  column. Open: per-field name completion outside the value box, the computed-result preview before Enter, and the shared
+  unit table / unit preferences (later slice).
 - **ModelCraft convex hull (FP14.modelcraft.3, 0.13/0.14.0).** `cc_m3d::hull` ports `convex-hull.js` (`hullTris`, `boxTris`,
   welding, tetrahedron start, horizon repair, coplanar normal merge and fan, `MAX_POINTS = 400000`, stats and the
   `empty|point|line|flat|too-many|degenerate` refusals; test ported from `convex-hull.mjs`). Landed also in FP14.modelcraft.8: `cc_m3d::wrap` (`collect_points`, `placement_tris`, `place_wrapped`) and the

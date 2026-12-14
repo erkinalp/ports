@@ -250,8 +250,8 @@ impl ModelView {
                         eval_all(&model_vars, &mut atom, cc_m3d::units::unit_scale(&u))
                     };
                     egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
-                        egui::Grid::new("mc-vars").striped(true).num_columns(4).show(ui, |ui| {
-                            for h in ["vars.name", "vars.value", "vars.result", ""] {
+                        egui::Grid::new("mc-vars").striped(true).num_columns(5).show(ui, |ui| {
+                            for h in ["vars.name", "vars.value", "vars.result", "vars.used", ""] {
                                 ui.label(egui::RichText::new(mt(h, &[])).strong());
                             }
                             ui.end_row();
@@ -278,6 +278,8 @@ impl ModelView {
                                     _ => String::new(),
                                 };
                                 ui.label(result);
+                                let last = self.vars_last.get(&key).cloned().unwrap_or_else(|| mt("vars.used.none", &[]));
+                                ui.label(egui::RichText::new(last).small());
                                 if ui.small_button("×").on_hover_text(mt("vars.delete", &[("name", &orig)])).clicked() {
                                     a = Some(format!("vars-delete:{orig}"));
                                 }

@@ -147,6 +147,8 @@ pub struct ModelView {
     pub soften_panel: Option<crate::mcsoften::SoftenPanel>,
     /// the Variables panel (mcvars.rs)
     pub vars_dlg: Option<crate::mcvars::VarsDlg>,
+    /// what was typed in this visit that used a variable (name key -> the typed text): the panel's Last used column
+    pub vars_last: std::collections::HashMap<String, String>,
     pub(crate) sub_cutter: Option<Option<f64>>,
     /// the Stretch this copy dialog (mcstretch.rs)
     pub stretch_dlg: Option<crate::mcstretch::StretchDlg>,
@@ -275,6 +277,7 @@ impl ModelView {
             report_hidden: false,
             soften_panel: None,
             vars_dlg: None,
+            vars_last: std::collections::HashMap::new(),
             sub_cutter: None,
             stretch_dlg: None,
             sel_light: None,
@@ -577,6 +580,7 @@ impl ModelView {
             self.loupe(ui, rect, f, style.background, (first, last), t);
         }
         self.take_tool_message();
+        self.vars_completion_ui(ui, rect);
         self.dialogs(ui.ctx());
     }
 
@@ -982,7 +986,15 @@ impl ModelView {
             match key {
                 Key::Enter => {
                     let text = std::mem::take(&mut self.vcb);
+                    self.note_vars_used(&text);
                     let _ = self.tools.value(&text);
+                }
+                Key::Tab => {
+                    if let Some((prefix, partial)) = self.vars_word()
+                        && let Some(name) = self.vars_completions(&partial).into_iter().next()
+                    {
+                        self.vcb = format!("{prefix}{name}");
+                    }
                 }
                 Key::Backspace => {
                     self.vcb.pop();
@@ -1527,6 +1539,83 @@ impl ModelView {
         self.message = mt(if on { "app.tag.shown" } else { "app.tag.hidden" }, &[("name", name)]);
     }
 
+    /// Remember what was typed in this visit that named a variable (the Variables panel's Last used column).
+    pub fn note_vars_used(&mut self, text: &str) {
+        let cleaned = text.replace('=', " ");
+        let vars = self.tools.host.model.variables.clone();
+        let keys = cc_m3d::variables::used_in(&cleaned, &vars);
+        for k in keys {
+            if vars.iter().any(|v| cc_m3d::variables::name_key(&v.name) == k) {
+                self.vars_last.insert(k, text.trim().to_string());
+            }
+        }
+    }
+
+    /// The partial name at the end of the value box and the text before it; None when the word reads as a unit.
+    fn vars_word(&self) -> Option<(String, String)> {
+        if self.vcb.is_empty() {
+            return None;
+        }
+        let chars: Vec<char> = self.vcb.chars().collect();
+        let is_part = |c: char| c.is_alphanumeric() || c == '_' || unicode_mark(c);
+        let mut i = chars.len();
+        while i > 0 && chars.get(i - 1).copied().is_some_and(is_part) {
+            i -= 1;
+        }
+        if i == chars.len() {
+            return None;
+        }
+        let prefix: String = chars.get(..i).map(|s| s.iter().collect()).unwrap_or_default();
+        let partial: String = chars.get(i..).map(|s| s.iter().collect()).unwrap_or_default();
+        let pc: Vec<char> = prefix.chars().collect();
+        let n = pc.len();
+        if n > 0 {
+            let last = pc.get(n - 1).copied().unwrap_or(' ');
+            if last.is_whitespace() {
+                let before = pc.get(n.saturating_sub(2)).copied().unwrap_or(' ');
+                if before.is_ascii_digit() || matches!(before, '.' | '\'' | '"') {
+                    return None;
+                }
+            }
+        }
+        Some((prefix, partial))
+    }
+
+    fn vars_completions(&self, partial: &str) -> Vec<String> {
+        let key = cc_m3d::variables::name_key(partial);
+        self.tools
+            .host
+            .model
+            .variables
+            .iter()
+            .map(|v| v.name.clone())
+            .filter(|n| cc_m3d::variables::name_key(n).starts_with(&key))
+            .collect()
+    }
+
+    /// The completion list over the view while a variable name is being typed in the value box.
+    pub fn vars_completion_ui(&mut self, ui: &mut egui::Ui, rect: Rect) {
+        let Some((prefix, partial)) = self.vars_word() else { return };
+        let list = self.vars_completions(&partial);
+        if list.is_empty() {
+            return;
+        }
+        let mut pick: Option<String> = None;
+        egui::Area::new(egui::Id::unique("mc-vars-pop")).fixed_pos(rect.left_bottom() + egui::vec2(300.0, -42.0)).show(ui.ctx(), |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                ui.label(egui::RichText::new(mt("vars.complete", &[])).small());
+                for n in &list {
+                    if ui.selectable_label(false, n).clicked() {
+                        pick = Some(n.clone());
+                    }
+                }
+            });
+        });
+        if let Some(n) = pick {
+            self.vcb = format!("{prefix}{n}");
+        }
+    }
+
     /// What the status bar shows: the tool's tip, the value box (label + what is typed), the last message.
     pub fn status(&self) -> String {
         let (label, text) = &self.tools.host.vcb;
@@ -1544,6 +1633,11 @@ impl ModelView {
 
 /// A mesh cut at a disc (the loupe's edge): each triangle clipped to a 256-sided polygon round the circle (under
 /// 0.01 px from it at 64 px), texture coordinates and colours carried along.
+/// Combining marks in a word (a light check: the common combining ranges; errors only affect completion).
+fn unicode_mark(c: char) -> bool {
+    matches!(c as u32, 0x0300..=0x036F | 0x1AB0..=0x1AFF | 0x1DC0..=0x1DFF | 0x20D0..=0x20FF | 0xFE20..=0xFE2F)
+}
+
 fn mesh_in_disc(m: &egui::Mesh, c: Pos2, r: f32) -> egui::Mesh {
     use egui::epaint::Vertex;
     const N: usize = 256;
