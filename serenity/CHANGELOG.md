@@ -21,6 +21,18 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — MarkupCraft 0.14.0 forward-port: page sizes and paper names, the model
+
+- **`cc_markup::pagesize`** (`apps/markupcraft/markup/src/pagesize.rs`, MarkupCraft 0.14.0's `pagesize.js`): the named
+  paper sizes (ISO 216 A and B, ISO 269 C, ANSI A–E, ARCH A–E; millimetres as the standards print them, inch sheets ×
+  25.4 at one decimal), `pt_to_mm`, `page_size` (millimetres and inches, orientation, the nearest named size and its
+  distance, `custom`), `size_text` and `group_by_size` (the biggest group first, odd groups marked). The copy is the
+  same one TakeoffCraft carries (`lib/pagesize/`); a shared crate can come when TakeoffCraft's copy is ported too.
+- **Tests**: `apps/markupcraft/markup/tests/pagesize.rs` — 3 tests (the ISO tables against their definitions, no two
+  names within the tolerance, real pages in points, user units, the size text and the groups). Pass.
+- **Open**: the interface's parts (Properties › Paper and Size, the Sheets list's size line and By size grouping, the
+  Pages dialog label, the workbook's Paper size column and Page sizes worksheet, the report's line).
+
 ## 2026-12-14 — MarkupCraft 0.14.0 forward-port: the Field tab
 
 - **The Field tab** (`studio/ui-egui/src/markupfield.rs`, `field-ui.js`): filters (type, status, due date, the open sheet,

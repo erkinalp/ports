@@ -55,6 +55,7 @@ pub mod link;
 pub mod model;
 pub mod nfd;
 pub mod pages;
+pub mod pagesize;
 pub mod records;
 pub mod script;
 pub mod script2;

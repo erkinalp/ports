@@ -9,6 +9,13 @@
 The plan is [forward-port-markupcraft-0.14.md](forward-port-markupcraft-0.14.md). Each slice says what landed and what
 it leaves open.
 
+- **M.9, page sizes: the model (0.10–0.11).** `cc_markup::pagesize` is MarkupCraft 0.14.0's `pagesize.js`: the ISO 216
+  A and B, ISO 269 C, ANSI and ARCH tables, `page_size` (mm and inches, orientation, the nearest named size within 2 mm,
+  custom), `size_text` ("210 × 297 mm (8.27 × 11.69 in)") and `group_by_size` (the biggest group first, odd groups
+  marked). Three tests (`tests/pagesize.rs`, the JS `tests/lib/pagesize/test/pagesize.test.mjs`). Open: the Properties
+  Paper and Size rows, the Sheets list's size line and the "By size" grouping, the Pages dialog's label and the summary
+  workbook/report columns.
+
 - **M.2, field records: the Field tab (0.7).** `studio/ui-egui/src/markupfield.rs` is `field-ui.js`: the Field tab in
   the right panel (filters by type, status, due, sheet and text, "Assigned to me", the count line, the list, the detail
   form with title, text, status, assignee, due and the log fields, attachments by name, the thread and its reply box),

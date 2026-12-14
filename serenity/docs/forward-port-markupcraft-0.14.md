@@ -25,7 +25,7 @@ The slices follow the release notes, one commit each:
 | M.6 | **Batch links** (0.9) — sheet list from title blocks, callouts found, link in one undo step | `batchlink.js`, `links-ui.js` | planned |
 | M.7 | **Arc tool, ten methods** (0.9) — arc methods box, typed/clicked angle/length/radius/direction | `arc-tool.js`, `arcs/arcs.js`, `arc-draw-ui.js` | planned |
 | M.8 | **Issues, revisions, drawing changelog** (0.10) — revision clouds, changelog of drawing changes | `issues-markup.js`, `issuelog/*`, `changes.js`, `redline.js` | planned |
-| M.9 | **Page sizes and paper names** (0.11) — size in mm or inches, A/B/C, ANSI, ARCH names, list by size | `pagesize.js`, `pages-ui.js` | planned |
+| M.9 | **Page sizes and paper names** (0.11) — size in mm or inches, A/B/C, ANSI, ARCH names, list by size | `pagesize.js`, `pages-ui.js` | landed in part 2026-12-14 (FP14.markupcraft.3): the model `pagesize.rs` (tables, `page_size`, `size_text`, `group_by_size`) with its 3 tests. Open: the Properties Paper/Size rows, the Sheets list size line and By size grouping, the Pages dialog and the workbook/report columns |
 | M.10 | **PDF form fields** (0.11) — filled fields shown and edited, new fields added | `forms.js`, `form-ui.js`, PDF reader/writer | planned |
 | M.11 | **My objects** (0.12) — the Library objects the user keeps, Stamp it | `myobjects/my-objects.js`, `chevron`... | planned |
 | M.12 | **Live: follow, presence, classroom** (0.8–0.9) — follow a reviewer, the people list, class view | `live-follow.js`, `live-presence.js`, `live-classroom.js`, `live-ui.js` | planned |

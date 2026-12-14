@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.markupcraft.3: MarkupCraft 0.14.0's page sizes — `pagesize.rs` (ISO 216 A/B, ISO 269 C, ANSI and ARCH tables, `page_size`, `size_text`, `group_by_size`); 3 tests ported from the JS test pass. The interface parts are open.
 - 2026-12-14 FP14.markupcraft.2: MarkupCraft's Field tab (field-ui.js): filters, list, detail form, thread, attachments by name, pins on the sheet (drawn, hit-tested, placed), CSV export, Merge through the host picker, and `markup.record` commands; cc-ui-egui checks clean. Open: BCF export of records, the remove confirmation, the file picker and the author prompt.
 - 2026-12-14 FP14.markupcraft.1: MarkupCraft's field records, model and file (MarkupCraft 0.14.0's `records.js`): records.rs with cleaning, numbering, filters, merge and CSV/BCF helpers; Store `set_record` with undo; Info `/MarkupCraftRecords` pack/unpack in cc-io-markup; the 118 new catalog strings in assets/lang/markupcraft/0.14.0; 9 tests pass. UI is M.2.
 - 2026-12-11 FP14: the 0.14.0 forward-port. CadCraft 0.14.0 was published that day; measured against 0.12.1 its
