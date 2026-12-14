@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 17
+
+- `FP14.modelcraft.17`: the **cut list** engine (0.14 MW.247): `cc_m3d::cutlist` with `lumber-sizes.js`'s 17 named
+  sizes, `read_parts` (boxes in each part's own axes, folders, Look inside groups, hidden placements/tags, material by
+  painted area), `group_parts`, `cut_report` (boards, sheet goods, board feet nominal/measured, sticks and over-length
+  pieces, sheets to buy, waste, prices, totals and materials), `cut_csv` and text helpers; `cut-list-test.mjs` ported.
+  Open: the Cut list panel and its settings/commands, Place text.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 16
 
 - `FP14.modelcraft.16`: the IFC export's status line (0.14 `export-ui.js`): after an IFC export, `bc.export` lists the

@@ -36,6 +36,7 @@
 
 #[allow(unused_imports)]
 pub mod bclass;
+pub mod cutlist;
 pub mod def;
 pub mod dense;
 pub mod dims;

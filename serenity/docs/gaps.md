@@ -148,6 +148,13 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `test-variables.mjs` ported). FP14.modelcraft.15 adds value-box name completion (Tab and a clickable list; not after a unit) and the panel's Last used
   column. Open: per-field name completion outside the value box, the computed-result preview before Enter, and the shared
   unit table / unit preferences (later slice).
+- **ModelCraft cut list (FP14.modelcraft.17, 0.14.0).** `cc_m3d::cutlist` ports `cut-list.js` and `lumber-sizes.js`:
+  the 17 named softwood sizes and tolerance, `read_parts` (own-axis boxes with scale, folders, Look inside levels,
+  hidden placements/tags, flat/empty/loose counts, material by painted area, 100,000-part cut), `group_parts`,
+  `cut_report` (boards/sheets, nominal vs measured board feet, stock sticks first-fit and over-length, sheet buying by
+  area with too-big count, waste, prices, per-material totals), `cut_csv` (BOM/CRLF/formula quoting/tab) and the text
+  helpers; `test-variables`-style port in `m3d/tests/cutlist.rs` from `cut-list-test.mjs`. Open: the Cut list panel
+  (`cut-list-panel.js`: settings saved in docData, scope, tables, pick, Copy/Save CSV, Place text) and its commands.
 - **ModelCraft convex hull (FP14.modelcraft.3, 0.13/0.14.0).** `cc_m3d::hull` ports `convex-hull.js` (`hullTris`, `boxTris`,
   welding, tetrahedron start, horizon repair, coplanar normal merge and fan, `MAX_POINTS = 400000`, stats and the
   `empty|point|line|flat|too-many|degenerate` refusals; test ported from `convex-hull.mjs`). Landed also in FP14.modelcraft.8: `cc_m3d::wrap` (`collect_points`, `placement_tris`, `place_wrapped`) and the
