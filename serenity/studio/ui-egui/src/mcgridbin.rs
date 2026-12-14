@@ -1,0 +1,418 @@
+//! Grid bin and baseplate dialog (0.13 MW.102; grid-bin-dialog.js): what to make (Bin, Open box, Baseplate), the fields
+//! of that kind, a Fit page, the size line and Make. Each solid is placed as its own group (or mesh over the group
+//! triangle cap) in one undo step; lengths are typed in the app's units and built in millimetres. Open: the turnable
+//! preview/plan canvases and the saved settings (the JS keeps them in localStorage).
+
+use serde_json::{Value, json};
+
+use crate::modelcraft::{ModelView, mt};
+
+#[derive(Clone, Debug)]
+pub struct GridBinDlg {
+    pub kind: String,
+    pub u: String,
+    pub v: String,
+    pub n: String,
+    pub open_h: String,
+    pub lip: bool,
+    pub nx: String,
+    pub ny: String,
+    pub wall: String,
+    pub divider: String,
+    pub floor: String,
+    pub scoop: bool,
+    pub shelf: bool,
+    pub holes: String,
+    pub plate_mode: String,
+    pub plate_floor: String,
+    pub margin: String,
+    pub split: bool,
+    pub bed_w: String,
+    pub bed_d: String,
+    pub tabs: bool,
+    pub tab_gap: String,
+    pub clearance: String,
+    pub magnet_d: String,
+    pub magnet_h: String,
+    pub screw_d: String,
+    pub screw_h: String,
+    pub page: String,
+}
+impl Default for GridBinDlg {
+    fn default() -> Self {
+        let g = cc_m3d::gridbin::GRID;
+        let mm = |v: f64| mm_txt(v);
+        GridBinDlg {
+            kind: "bin".into(),
+            u: "2".into(),
+            v: "1".into(),
+            n: "3".into(),
+            open_h: mm(30.0),
+            lip: true,
+            nx: "1".into(),
+            ny: "1".into(),
+            wall: mm(g.wall),
+            divider: mm(g.divider),
+            floor: mm(g.floor),
+            scoop: false,
+            shelf: false,
+            holes: "none".into(),
+            plate_mode: "plain".into(),
+            plate_floor: mm(g.plate_floor),
+            margin: mm(g.margin),
+            split: false,
+            bed_w: mm(220.0),
+            bed_d: mm(220.0),
+            tabs: true,
+            tab_gap: mm(g.tab_gap),
+            clearance: mm(g.clearance),
+            magnet_d: mm(g.magnet_d),
+            magnet_h: mm(g.magnet_h),
+            screw_d: mm(g.screw_d),
+            screw_h: mm(g.screw_h),
+            page: "make".into(),
+        }
+    }
+}
+
+fn mm_txt(v: f64) -> String {
+    let s = format!("{:.4}", v);
+    let t = s.trim_end_matches('0').trim_end_matches('.');
+    format!("{} mm", if t.is_empty() { "0" } else { t })
+}
+
+/// One solid to place: its triangles (already shifted apart for a baseplate's pieces), name, and whether it is a mesh.
+pub struct GridPart {
+    pub tris: Vec<[[f64; 3]; 3]>,
+    pub name: String,
+    pub mesh: bool,
+}
+
+impl ModelView {
+    fn gb_len(&self, s: &str) -> Option<f64> {
+        // the JS types a length in the app's units and builds in mm
+        self.parse_len(s.trim()).map(|v| v * 1000.0).filter(|v| v.is_finite() && *v >= 0.0)
+    }
+    fn gb_num(&self, s: &str) -> Option<f64> {
+        s.trim().replace(',', ".").parse::<f64>().ok().filter(|v| v.is_finite())
+    }
+    fn gb_int(&self, s: &str) -> Option<i64> {
+        self.gb_num(s).map(|v| v.round() as i64)
+    }
+    fn gb_opts(&self, d: &GridBinDlg) -> Result<(String, Value), String> {
+        let fit = json!({
+            "clearance": self.gb_len(&d.clearance).ok_or("clearance")?,
+            "magnetD": self.gb_len(&d.magnet_d).ok_or("magnetD")?,
+            "magnetH": self.gb_len(&d.magnet_h).ok_or("magnetH")?,
+            "screwD": self.gb_len(&d.screw_d).ok_or("screwD")?,
+            "screwH": self.gb_len(&d.screw_h).ok_or("screwH")?,
+        });
+        let u = self.gb_int(&d.u).ok_or("u")?;
+        let v = self.gb_int(&d.v).ok_or("v")?;
+        if d.kind == "plate" {
+            let mut o = json!({"u": u, "v": v, "margin": self.gb_len(&d.margin).ok_or("margin")?, "fit": fit, "tabs": d.tabs, "tabGap": self.gb_len(&d.tab_gap).ok_or("tabGap")?});
+            let mode = d.plate_mode.as_str();
+            if mode != "plain" {
+                o["floor"] = json!(self.gb_len(&d.plate_floor).ok_or("plateFloor")?);
+                o["holes"] = json!(mode);
+            }
+            if d.split {
+                o["bed"] = json!({"w": self.gb_len(&d.bed_w).ok_or("bedW")?, "d": self.gb_len(&d.bed_d).ok_or("bedD")?});
+            }
+            return Ok(("plate".into(), o));
+        }
+        let mut o = json!({"kind": d.kind, "u": u, "v": v, "wall": self.gb_len(&d.wall).ok_or("wall")?, "floor": self.gb_len(&d.floor).ok_or("floor")?, "holes": d.holes, "fit": fit});
+        if d.kind == "bin" {
+            o["n"] = json!(self.gb_int(&d.n).ok_or("n")?);
+            o["lip"] = json!(d.lip);
+            o["nx"] = json!(self.gb_int(&d.nx).ok_or("nx")?);
+            o["ny"] = json!(self.gb_int(&d.ny).ok_or("ny")?);
+            o["divider"] = json!(self.gb_len(&d.divider).ok_or("divider")?);
+            o["scoop"] = json!(d.scoop);
+            o["shelf"] = json!(d.shelf);
+        } else {
+            o["height"] = json!(self.gb_len(&d.open_h).ok_or("openH")?);
+        }
+        Ok((d.kind.clone(), o))
+    }
+
+    /// The solids the dialog would place: one bin/open box or the baseplate pieces laid 15 mm apart.
+    pub fn gridbin_build(&self, d: &GridBinDlg) -> Result<Vec<GridPart>, String> {
+        let (kind, o) = self.gb_opts(d)?;
+        let mut ops = cc_io_m3d::gridbin_bool::ManifoldBool;
+        if kind == "plate" {
+            let pcs = cc_m3d::gridbin::baseplate_solids(&o, Some(&mut ops)).map_err(|e| e.to_string())?;
+            let n = pcs.len();
+            let mut out = Vec::new();
+            for (i, p) in pcs.iter().enumerate() {
+                let (dx, dy) = (p.index[0] as f64 * 15.0, p.index[1] as f64 * 15.0);
+                let tris = p.tris.iter().map(|t| t.map(|q| [q[0] + dx, q[1] + dy, q[2]])).collect();
+                let name = if n == 1 {
+                    mt("gridbin.name.plate", &[])
+                } else {
+                    mt("gridbin.name.piece", &[("i", &(i + 1).to_string()), ("n", &n.to_string())])
+                };
+                out.push(GridPart { tris, name, mesh: p.stats.triangles > cc_m3d::gridbin::GROUP_MAX_TRIS });
+            }
+            Ok(out)
+        } else {
+            let r = cc_m3d::gridbin::bin_solid(&o, Some(&mut ops)).map_err(|e| e.to_string())?;
+            let name = mt(if kind == "open" { "gridbin.name.open" } else { "gridbin.name.bin" }, &[]);
+            Ok(vec![GridPart { tris: r.tris.clone(), name, mesh: r.stats.triangles > cc_m3d::gridbin::GROUP_MAX_TRIS }])
+        }
+    }
+
+    /// `model.edit=gridbin` and its actions: gridbin (open), gridbin-cancel, gridbin-make.
+    pub fn gridbin_act(&mut self, name: &str) -> Option<Result<(), String>> {
+        match name {
+            "gridbin" => {
+                self.grid_bin_dlg = Some(GridBinDlg::default());
+                Some(Ok(()))
+            }
+            "gridbin-cancel" => {
+                self.grid_bin_dlg = None;
+                Some(Ok(()))
+            }
+            "gridbin-make" => {
+                let Some(d) = self.grid_bin_dlg.clone() else { return Some(Ok(())) };
+                let parts = match self.gridbin_build(&d) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        self.print(e);
+                        return Some(Ok(()));
+                    }
+                };
+                let path = self.tools.host.path.clone();
+                let mut placed: Vec<f64> = Vec::new();
+                let label = mt("gridbin.undo", &[]);
+                let r = self.tools.host.model.change(&label, |m| {
+                    for part in &parts {
+                        let polys: Vec<Value> = part.tris.iter().map(|t| json!([t[0], t[1], t[2]])).collect();
+                        let kind = if part.mesh { "mesh" } else { "group" };
+                        let id = cc_m3d::mesh::mesh_def(m, &polys, Some(&part.name), kind, &[]);
+                        let ctx = m.context(&path).ok_or(cc_m3d::Error::Type)?;
+                        let d = m.def_mut(&ctx.def).ok_or(cc_m3d::Error::Type)?;
+                        placed.push(cc_m3d::model::place(d, &id, &cc_m3d::vec::IDENT));
+                    }
+                    Ok(())
+                });
+                match r {
+                    Ok(()) => {
+                        self.grid_bin_dlg = None;
+                        self.after_history();
+                        self.tools.host.set_sel(placed.iter().map(|id| cc_m3d::ops::Sel::new("i", *id)).collect());
+                        self.print(mt("gridbin.done", &[("n", &parts.len().to_string())]));
+                    }
+                    Err(e) => self.print(mt("gridbin.err.place", &[("error", &e.to_string())])),
+                }
+                Some(Ok(()))
+            }
+            _ => None,
+        }
+    }
+
+    fn gb_line(&self, d: &GridBinDlg) -> Result<(String, String), String> {
+        let (kind, o) = self.gb_opts(d)?;
+        let mut ops = cc_io_m3d::gridbin_bool::ManifoldBool;
+        if kind == "plate" {
+            let pcs = cc_m3d::gridbin::baseplate_solids(&o, Some(&mut ops)).map_err(|e| e.to_string())?;
+            let all = &pcs;
+            let tri: usize = all.iter().map(|p| p.stats.triangles).sum();
+            let vol: f64 = all.iter().map(|p| p.stats.volume).sum();
+            let w = all.iter().map(|p| p.stats.width).fold(0.0, f64::max);
+            let dd = all.iter().map(|p| p.stats.depth).fold(0.0, f64::max);
+            let hh = all.iter().map(|p| p.stats.height).fold(0.0, f64::max);
+            let line = format!(
+                "{} {}",
+                mt(
+                    "gridbin.size.plate",
+                    &[("w", &mm_txt(w)), ("d", &mm_txt(dd)), ("h", &mm_txt(hh)), ("n", &tri.to_string()), ("v", &format!("{vol:.1}"))]
+                ),
+                mt(
+                    if all.iter().any(|p| p.stats.triangles > cc_m3d::gridbin::GROUP_MAX_TRIS) { "gridbin.mesh" } else { "gridbin.group" },
+                    &[]
+                )
+            );
+            let cells: Vec<String> = all.iter().map(|p| p.cells.iter().map(|c| c.to_string()).collect::<Vec<_>>().join("×")).collect();
+            let pieces = mt("gridbin.pieces", &[("n", &all.len().to_string()), ("w", &cells.join(", "))]);
+            Ok((line, pieces))
+        } else {
+            let r = cc_m3d::gridbin::bin_solid(&o, Some(&mut ops)).map_err(|e| e.to_string())?;
+            let s = &r.stats;
+            let line = format!(
+                "{} {}",
+                mt(
+                    "gridbin.size",
+                    &[
+                        ("w", &mm_txt(s.width)),
+                        ("d", &mm_txt(s.depth)),
+                        ("h", &mm_txt(s.height)),
+                        ("n", &s.triangles.to_string()),
+                        ("v", &format!("{:.1}", s.volume))
+                    ]
+                ),
+                mt(if s.triangles > cc_m3d::gridbin::GROUP_MAX_TRIS { "gridbin.mesh" } else { "gridbin.group" }, &[])
+            );
+            Ok((line, String::new()))
+        }
+    }
+
+    /// The Grid bin and baseplate dialog.
+    pub fn gridbin_dialog_ui(&mut self, ctx: &egui::Context, act: &mut Option<String>) {
+        let Some(mut d) = self.grid_bin_dlg.clone() else { return };
+        let mut a: Option<String> = None;
+        let line = self.gb_line(&d);
+        crate::shell::Dialog::new(mt("gridbin.h", &[]))
+            .modeless()
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    if ui.selectable_label(d.page == "make", mt("gridbin.page.make", &[])).clicked() {
+                        d.page = "make".into();
+                    }
+                    if ui.selectable_label(d.page == "fit", mt("gridbin.page.fit", &[])).clicked() {
+                        d.page = "fit".into();
+                    }
+                });
+                if d.page == "make" {
+                    egui::Grid::new("mc-gridbin").num_columns(2).show(ui, |ui| {
+                        ui.label(mt("gridbin.kind", &[]));
+                        egui::ComboBox::from_id_salt("mc-gb-kind").selected_text(mt(&format!("gridbin.kind.{}", d.kind), &[])).show_ui(
+                            ui,
+                            |ui| {
+                                for k in ["bin", "open", "plate"] {
+                                    ui.selectable_value(&mut d.kind, k.to_string(), mt(&format!("gridbin.kind.{k}"), &[]));
+                                }
+                            },
+                        );
+                        ui.end_row();
+                        let row = |ui: &mut egui::Ui, label: &str, s: &mut String| {
+                            ui.label(label);
+                            ui.add(crate::shell::field(s).desired_width(110.0));
+                            ui.end_row();
+                        };
+                        row(ui, &mt("gridbin.u", &[("max", &cc_m3d::gridbin::MAX_BIN_UNITS.to_string())]), &mut d.u);
+                        row(ui, &mt("gridbin.v", &[("max", &cc_m3d::gridbin::MAX_BIN_UNITS.to_string())]), &mut d.v);
+                        if d.kind == "bin" {
+                            row(ui, &mt("gridbin.n", &[]), &mut d.n);
+                            row(ui, &mt("gridbin.nx", &[]), &mut d.nx);
+                            row(ui, &mt("gridbin.ny", &[]), &mut d.ny);
+                            row(ui, &mt("gridbin.wall", &[]), &mut d.wall);
+                            row(ui, &mt("gridbin.divider", &[]), &mut d.divider);
+                            row(ui, &mt("gridbin.floor", &[]), &mut d.floor);
+                            ui.label(mt("gridbin.holes", &[]));
+                            egui::ComboBox::from_id_salt("mc-gb-holes")
+                                .selected_text(mt(&format!("gridbin.holes.{}", d.holes), &[]))
+                                .show_ui(ui, |ui| {
+                                    for k in ["none", "magnet", "screw", "both"] {
+                                        ui.selectable_value(&mut d.holes, k.to_string(), mt(&format!("gridbin.holes.{k}"), &[]));
+                                    }
+                                });
+                            ui.end_row();
+                            ui.label("");
+                            ui.checkbox(&mut d.lip, mt("gridbin.lip", &[]));
+                            ui.end_row();
+                            ui.label("");
+                            ui.checkbox(&mut d.scoop, mt("gridbin.scoop", &[]));
+                            ui.end_row();
+                            ui.label("");
+                            ui.checkbox(&mut d.shelf, mt("gridbin.shelf", &[]));
+                            ui.end_row();
+                        } else if d.kind == "open" {
+                            row(ui, &mt("gridbin.openh", &[]), &mut d.open_h);
+                            row(ui, &mt("gridbin.wall", &[]), &mut d.wall);
+                            row(ui, &mt("gridbin.floor", &[]), &mut d.floor);
+                            ui.label(mt("gridbin.holes", &[]));
+                            egui::ComboBox::from_id_salt("mc-gb-holes")
+                                .selected_text(mt(&format!("gridbin.holes.{}", d.holes), &[]))
+                                .show_ui(ui, |ui| {
+                                    for k in ["none", "magnet", "screw", "both"] {
+                                        ui.selectable_value(&mut d.holes, k.to_string(), mt(&format!("gridbin.holes.{k}"), &[]));
+                                    }
+                                });
+                            ui.end_row();
+                        } else {
+                            ui.label(mt("gridbin.platemode", &[]));
+                            egui::ComboBox::from_id_salt("mc-gb-pm")
+                                .selected_text(mt(&format!("gridbin.plate.{}", d.plate_mode), &[]))
+                                .show_ui(ui, |ui| {
+                                    for k in ["plain", "magnet", "screw", "both"] {
+                                        ui.selectable_value(&mut d.plate_mode, k.to_string(), mt(&format!("gridbin.plate.{k}"), &[]));
+                                    }
+                                });
+                            ui.end_row();
+                            if d.plate_mode != "plain" {
+                                row(ui, &mt("gridbin.platefloor", &[]), &mut d.plate_floor);
+                            }
+                            row(ui, &mt("gridbin.margin", &[]), &mut d.margin);
+                            ui.label("");
+                            ui.checkbox(&mut d.split, mt("gridbin.split", &[]));
+                            ui.end_row();
+                            if d.split {
+                                row(ui, &mt("gridbin.bedw", &[]), &mut d.bed_w);
+                                row(ui, &mt("gridbin.bedd", &[]), &mut d.bed_d);
+                            }
+                            ui.label("");
+                            ui.checkbox(&mut d.tabs, mt("gridbin.tabs", &[]));
+                            ui.end_row();
+                            if d.tabs {
+                                row(ui, &mt("gridbin.tabgap", &[]), &mut d.tab_gap);
+                            }
+                        }
+                    });
+                } else {
+                    egui::Grid::new("mc-gridbin-fit").num_columns(2).show(ui, |ui| {
+                        let row = |ui: &mut egui::Ui, label: &str, s: &mut String| {
+                            ui.label(label);
+                            ui.add(crate::shell::field(s).desired_width(110.0));
+                            ui.end_row();
+                        };
+                        row(ui, &mt("gridbin.clearance", &[]), &mut d.clearance);
+                        row(ui, &mt("gridbin.magnetd", &[]), &mut d.magnet_d);
+                        row(ui, &mt("gridbin.magneth", &[]), &mut d.magnet_h);
+                        row(ui, &mt("gridbin.screwd", &[]), &mut d.screw_d);
+                        row(ui, &mt("gridbin.screwh", &[]), &mut d.screw_h);
+                    });
+                    if ui.add(crate::shell::Btn::new(mt("gridbin.fit.reset", &[]))).clicked() {
+                        let g = cc_m3d::gridbin::GRID;
+                        d.clearance = mm_txt(g.clearance);
+                        d.magnet_d = mm_txt(g.magnet_d);
+                        d.magnet_h = mm_txt(g.magnet_h);
+                        d.screw_d = mm_txt(g.screw_d);
+                        d.screw_h = mm_txt(g.screw_h);
+                    }
+                }
+                match &line {
+                    Ok((l, p)) => {
+                        ui.label(l);
+                        if !p.is_empty() {
+                            ui.label(p);
+                        }
+                    }
+                    Err(e) => {
+                        let bad = self.gb_opts(&d);
+                        let msg = match bad {
+                            Err(what) => mt("gridbin.err.num", &[("what", &mt(&format!("gridbin.f.{}", what.to_lowercase()), &[]))]),
+                            Ok(_) => mt("gridbin.err.x", &[("error", e)]),
+                        };
+                        ui.colored_label(egui::Color32::from_rgb(0xd0, 0x22, 0x3e), msg);
+                    }
+                }
+                ui.label(egui::RichText::new(mt("gridbin.note", &[])).small());
+                crate::shell::foot(ui, |ui| {
+                    if ui.add(crate::shell::Btn::new(mt("app.btn.cancel", &[]))).clicked() {
+                        a = Some("gridbin-cancel".into());
+                    }
+                    if ui.add_enabled(line.is_ok(), crate::shell::Btn::primary(mt("gridbin.apply", &[]))).clicked() {
+                        a = Some("gridbin-make".into());
+                    }
+                });
+            });
+        self.grid_bin_dlg = Some(d);
+        if a.is_some() {
+            *act = a;
+        }
+    }
+}

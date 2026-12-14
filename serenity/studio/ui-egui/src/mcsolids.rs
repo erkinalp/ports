@@ -402,6 +402,7 @@ impl ModelView {
         self.soften_dialog_ui(ctx, act);
         self.vars_dialog_ui(ctx, act);
         self.cutlist_dialog_ui(ctx, act);
+        self.gridbin_dialog_ui(ctx, act);
     }
 }
 

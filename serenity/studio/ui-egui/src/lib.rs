@@ -116,6 +116,7 @@ pub mod markuptools;
 pub mod mcact;
 mod mccutlist;
 pub mod mcedit;
+mod mcgridbin;
 mod mckeys;
 pub mod mclights;
 mod mcmarks;

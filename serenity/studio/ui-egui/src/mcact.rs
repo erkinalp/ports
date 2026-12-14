@@ -422,6 +422,10 @@ impl ModelView {
                 let i = num(arg)?;
                 self.go_scene(i as usize);
             }
+            "gridbin" | "gridbin-cancel" | "gridbin-make" => match self.gridbin_act(name) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
             "cut-list" | "cutl-close" | "cutl-all" | "cutl-selection" | "cutl-pick" | "cutl-copied" | "cutl-csv" | "cutl-place" => {
                 match self.cutlist_act(name, arg) {
                     Some(r) => r?,

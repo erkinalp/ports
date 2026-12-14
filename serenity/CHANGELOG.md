@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 31
+
+- `FP14.modelcraft.31`: the **Grid bin and baseplate dialog** (0.13 MW.102): `mcgridbin.rs`, `model.edit=gridbin`,
+  `gridbin-cancel` and `gridbin-make`; kinds Bin/Open box/Baseplate with their fields, the Fit page (clearance and hole
+  sizes, Reset), the size line and baseplate pieces line, refusals in words; Make builds through `ManifoldBool` and
+  places each solid in one undo step (group definitions from `mesh_def`, mesh over the group triangle cap), selecting
+  the placed parts and printing the JS done line. Open: the turnable preview and plan canvases, saved settings,
+  per-piece bed option.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 30
 
 - `FP14.modelcraft.30`: the picture frame's **split** (0.14 MW.463 `splitFrame`): the four mitred pieces (rect/rounded,
