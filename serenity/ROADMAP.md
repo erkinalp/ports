@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.25: ModelCraft grid bin/baseplate layout (0.13 MW.102 grid-bin-solid.js pure half) in cc_m3d::gridbin: GRID/cleanFit/rings/levels/clearances/loft/volume/extent; table/fit/ring test ported and passing.
 - 2026-12-14 FP14.modelcraft.24: ModelCraft Shapes shelf extras (0.14 MW.445 shapes-shelf-extra.js lane 3): letters/digits, five starters (parts + one solid), hull2, My shapes storage; lane-3 test ported and passing.
 - 2026-12-14 FP14.modelcraft.23: ModelCraft Shapes shelf placing (0.14 MW.445 shapes-shelf-place.js lane 2): shape_mesh, place_matrix, icon_faces, typed_sizes; lane-2 test ported and passing.
 - 2026-12-14 FP14.modelcraft.22: ModelCraft Shapes shelf recipes (0.14 MW.445 shapes-shelf.js lane 1) in cc_m3d::shapeshelf: 42 recipes with sizes/limits/clamp/makeShape/solidCheck; shapes-shelf-test lane 1 ported and passing.

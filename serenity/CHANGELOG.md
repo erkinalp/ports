@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 25
+
+- `FP14.modelcraft.25`: the grid bin/baseplate **layout** (0.13 MW.102): `cc_m3d::gridbin` with the 42 mm GRID table,
+  cleanFit's clamped fit values, rounded-rectangle and circle rings, the foot/socket/lip heights, half widths and levels,
+  fitClearances, loft skins, volume and extent; the table/fit/ring/clearance assertions of the JS test ported. Open:
+  binSolid and baseplateSolids (the join/cut booleans), plate holes/tabs and the dialog.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 24
 
 - `FP14.modelcraft.24`: the Shapes shelf's **extras** (0.14 MW.445, lane 3): `cc_m3d::shapesextra` with the 36 letters

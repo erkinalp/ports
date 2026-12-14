@@ -148,6 +148,11 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `test-variables.mjs` ported). FP14.modelcraft.15 adds value-box name completion (Tab and a clickable list; not after a unit) and the panel's Last used
   column. Open: per-field name completion outside the value box, the computed-result preview before Enter, and the shared
   unit table / unit preferences (later slice).
+- **ModelCraft grid bin/baseplate layout (FP14.modelcraft.25, 0.13 MW.102).** `cc_m3d::gridbin` ports the pure layout
+  half of `grid-bin-solid.js`: GRID (42 mm pitch, foot/socket/lip profiles, margins, limits), cleanFit (clamped copies,
+  invalid values take defaults), ringPts/ring_rings, footHalf/footLevels/footRing, socketHalf/socketLevels/socketRing,
+  lipHalf, fitClearances, loft skins, volume and extent; the table/ring/clearance assertions of the JS test ported.
+  Open: binSolid and baseplateSolids (join/cut booleans), plate holes/tabs, stats/refusal codes, the dialog.
 - **ModelCraft Shapes shelf recipes (FP14.modelcraft.22, 0.14.0 / MW.445).** `cc_m3d::shapeshelf` ports lane 1 of
   `shapes-shelf.js`: 42 recipes in the basic/flat/building groups (extrude/revolve/frame/stepped forms with arcs and
   rounded rectangles), each with its sizes, limits and defaults; `clamp_sizes`, `make_shape`, `solid_check` (opposite

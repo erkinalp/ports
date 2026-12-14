@@ -46,6 +46,7 @@ pub mod error;
 pub mod faceangle;
 pub mod file;
 pub mod freehand;
+pub mod gridbin;
 pub mod hull;
 pub mod i18n;
 pub mod js;
