@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.20: ModelCraft Set face angle tool (0.14 MW.505 face-angle-tool.js) in cc_m3d_tools: pick face/hinge, pointer turn preview, typed angle/pitch/change (ToolImpl::raw_value hook), undo, refusal messages, palette row + tool test.
 - 2026-12-14 FP14.modelcraft.19: ModelCraft set face angle geometry (0.14 MW.505 face-angle.js) in cc_m3d::faceangle: parseAngle, angleFromLevel, hingeOffer, faceAnglePlan/setFaceAngle with corner planes and all refusals; face-angle-test.mjs ported and passing.
 - 2026-12-14 FP14.modelcraft.18: ModelCraft Cut list panel (0.14 MW.247 cut-list-panel.js): mccutlist.rs with model.edit=cut-list/cutl-* actions, scope, settings, tables/notes, pick, Copy TSV, Save CSV, Place 3D text; module test.
 - 2026-12-14 FP14.modelcraft.17: ModelCraft cut list and lumber sizes (0.14 MW.247 cut-list.js/lumber-sizes.js) in cc_m3d::cutlist: readParts/groupParts/cutReport/cutCsv, 17 lumber sizes; cut-list-test.mjs ported and passing.

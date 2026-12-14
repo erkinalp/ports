@@ -148,7 +148,7 @@ pub fn hinge_offer(def: &Def, fid: f64) -> Option<f64> {
 }
 
 /// The hinge in the face's own loop: (a, b) in loop order (face to the left), or None.
-fn hinge_in(def: &Def, f: &crate::def::Face, hinge: f64) -> Option<(f64, f64)> {
+pub fn hinge_in(def: &Def, f: &crate::def::Face, hinge: f64) -> Option<(f64, f64)> {
     let e = def.edges.get(hinge)?;
     let l = f.loops.first()?;
     let n = l.len();

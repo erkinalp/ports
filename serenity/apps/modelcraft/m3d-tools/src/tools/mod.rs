@@ -14,6 +14,7 @@
 #[allow(unused_imports)]
 mod draw;
 mod edit;
+mod faceangle;
 mod freehand;
 mod measure;
 mod misc;
@@ -37,6 +38,7 @@ use crate::units::{Value, format_length};
 
 pub use draw::{ArcCenterTool, ArcTool, CircleTool, LineTool, RectTool};
 pub use edit::{EraseTool, FollowTool, OffsetTool, PaintTool, PushTool};
+pub use faceangle::FaceAngleTool;
 pub use freehand::FreehandTool;
 pub use measure::{DimTool, ProtractorTool, TapeTool};
 pub use misc::{AxesTool, CamTool, CurveTool, LightTool, PasteTool, PickArg, PickTool, PlaceTool, SculptTool, SectionTool};
@@ -50,7 +52,7 @@ pub type Res<T> = cc_m3d::Res<T>;
 pub const DRAG: f64 = 6.0;
 
 /// Tool names, in the order of `TOOL_NAMES`.
-pub const TOOL_LIST: [&str; 30] = [
+pub const TOOL_LIST: [&str; 31] = [
     "select",
     "line",
     "rect",
@@ -81,6 +83,7 @@ pub const TOOL_LIST: [&str; 30] = [
     "sculpt",
     "light",
     "freehand",
+    "faceangle",
 ];
 /// `TOOL_NAMES[k]`: a tool's name in the page's language.
 pub fn tool_name(k: &str) -> String {
@@ -356,6 +359,7 @@ pub enum Tool {
     Axes(AxesTool),
     Sculpt(SculptTool),
     Light(LightTool),
+    FaceAngle(FaceAngleTool),
     Freehand(FreehandTool),
 }
 
@@ -407,6 +411,7 @@ macro_rules! each {
             Tool::Sculpt($t) => $body,
             Tool::Light($t) => $body,
             Tool::Freehand($t) => $body,
+            Tool::FaceAngle($t) => $body,
         }
     };
 }
@@ -455,6 +460,10 @@ pub trait ToolImpl {
     }
     fn value(&mut self, _t: &mut Tools, _v: &Value, _text: &str) -> Res<Ret> {
         Ok(Ret::False)
+    }
+    /// A typed value the tool reads itself before the length/list parser (the face angle tool's 45, 6 in 12, +10).
+    fn raw_value(&mut self, _t: &mut Tools, _text: &str) -> Res<Option<bool>> {
+        Ok(None)
     }
     fn cancel(&mut self, _t: &mut Tools) -> Res<()> {
         self.base_mut().busy = false;
@@ -669,6 +678,11 @@ impl Tools {
             "sculpt" => Tool::Sculpt(SculptTool::new(name)),
             "light" => Tool::Light(LightTool::new(name, arg)),
             "freehand" => Tool::Freehand(FreehandTool::new(name)),
+            "faceangle" => {
+                let mut ft = FaceAngleTool::new(name);
+                ft.maybe_begin(self);
+                Tool::FaceAngle(ft)
+            }
             _ => Tool::Select(SelectTool::new(name)),
         })
     }
@@ -794,6 +808,9 @@ impl Tools {
     /// The value box: a typed length, list, point, offset, count or factor.
     pub fn value(&mut self, text: &str) -> Res<bool> {
         self.host.units_read.set(true);
+        if let Some(taken) = self.with_tool(|x, t| x.raw_value(t, text), None)? {
+            return Ok(taken);
+        }
         let unit = self.host.units.clone();
         let names = crate::units::variable_names(&self.host.model.variables, &unit);
         let Some(v) = crate::units::parse_value_named(text, &unit, names.as_ref()) else {

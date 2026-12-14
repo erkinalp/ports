@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 20
+
+- `FP14.modelcraft.20`: the **Set face angle tool** (0.14 `face-angle-tool.js`): pick a face (a single selected face starts
+  picked), the offered lowest edge or the nearest edge as hinge, pointer turn preview, click to set, or type an angle,
+  pitch or change at once (a new `ToolImpl::raw_value` hook reads it before the length parser), one undo step, the
+  refusal words on the message and tip lines; palette row, JS message strings in the catalog and a tool test.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 19
 
 - `FP14.modelcraft.19`: **Set face angle** geometry (0.14 MW.505): `cc_m3d::faceangle` with angle/pitch parsing, angle
