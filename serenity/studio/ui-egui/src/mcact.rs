@@ -13,6 +13,24 @@ use cc_m3d::vec::{add, dot, mul};
 
 use crate::modelcraft::{ModelView, mt};
 
+/// The IFC export's status line (export-ui.js): the classes written as their bc.count.* words, then the generic ones.
+pub fn ifc_export_message(model: &cc_m3d::Model, file: &str, date: &str) -> String {
+    let base = cc_m3d_files::import_name(file);
+    let ex = cc_io_m3d::ifc::export_ifc_report(model, &base, date);
+    let mut parts: Vec<String> = Vec::new();
+    for (c, n) in &ex.report.by_class {
+        let key = format!("bc.count.{c}");
+        let word = mt(&key, &[("n", &n.to_string())]);
+        parts.push(if word == key { format!("{n} {c}") } else { word });
+    }
+    if ex.report.plain > 0 {
+        let key = "bc.count.plain";
+        let word = mt(key, &[("n", &ex.report.plain.to_string())]);
+        parts.push(if word == key { format!("{} generic element(s)", ex.report.plain) } else { word });
+    }
+    mt("bc.export", &[("file", file), ("list", &parts.join(", "))])
+}
+
 /// A number as JS's `String(x)` writes it (status fills).
 pub fn ns(x: f64) -> String {
     cc_m3d::js::num_str(x)
@@ -1344,6 +1362,19 @@ mod tests {
         let (f, b) = v.pending_save.take().unwrap();
         assert_eq!(f, "Boxes.stl");
         assert_eq!(b.len(), 84 + 50 * 24);
+    }
+
+    #[test]
+    fn ifc_export_line_counts_classes() {
+        let v = boxes();
+        let mut model = v.tools.host.model.clone();
+        let id = model.root().unwrap().insts.keys().next().unwrap();
+        let _ = model.change("class", |m| {
+            cc_m3d::bclass::set_building_class(m.root_mut().ok_or(cc_m3d::Error::Type)?, &[id], Some(Some("wall")), None);
+            Ok(())
+        });
+        let line = ifc_export_message(&model, "Boxes.ifc", "2026-12-14T00:00:00.000Z");
+        assert!(line.starts_with("Wrote Boxes.ifc: ") && line.contains("wall"), "{line}");
     }
 
     #[test]

@@ -21,6 +21,11 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 16
+
+- `FP14.modelcraft.16`: the IFC export's status line (0.14 `export-ui.js`): after an IFC export, `bc.export` lists the
+  written elements as their `bc.count.*` class words and the generic elements (`mcact::ifc_export_message`, unit test).
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 15
 
 - `FP14.modelcraft.15`: variable names **complete in the value box** while typing (Tab takes the first match; a clickable

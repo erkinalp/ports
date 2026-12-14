@@ -131,7 +131,8 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `model.edit=report:<by>[|count]`, `model.report`; lang keys `bc.*` and `mrep.*` in en and es-MX. Entity info's Building class and Status pickers are in (FP14.modelcraft.7:
   `bclass_picker` in `mcpanels.rs`, one undo step per choice, `bc.*` words, mixed/plain/none states). The Model report panel is in (FP14.modelcraft.9: `mcmodelreport.rs`, `model.edit=model-report` and report-* actions,
   scope buttons, grouping, hidden toggle, table, click a line to select, Copy and Save as CSV, following the model
-  each frame; tests in the module). Open in this slice: the IFC export dialog's class counts line; the headless
+  each frame; tests in the module). The IFC export now prints the class-counts line (`bc.export` with `bc.count.*` words and generic elements;
+  FP14.modelcraft.16, `mcact::ifc_export_message`). Open in this slice: the IFC export dialog itself; the headless
   `model.edit=report:<by>` text form remains. The rest of the ModelCraft 0.14.0 delta (NURBS, meshes, nodes/flow, USD/ACIS/IFC/3DM link/EXR/raster, render
   engines/rt, print tools and cut lists, live/XR/animation, hand-offs, variables, wrap, weld, freehand, set-face-angle,
   shapes, swept solid, contours, match-photo, paint colors, model report panel, my-objects, split-view, unit prefs,

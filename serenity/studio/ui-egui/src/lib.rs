@@ -1173,9 +1173,23 @@ impl UiApp {
         let base = cc_m3d_files::import_name(&mc.name);
         let name = format!("{base}.{ext}");
         let size = bytes.len();
+        let ifc_line = if format == "ifc" {
+            let date = opts.date.as_deref().unwrap_or("2026-10-10T12:00:00.000Z");
+            Some(crate::mcact::ifc_export_message(&mc.tools.host.model, &name, date))
+        } else {
+            None
+        };
         let save = self.services.save.as_mut().ok_or("file.export: saving is not available here")?;
         if let Some(to) = save(&name, bytes)? {
-            self.message = format!("Exported {to} ({:.0} KB) in {ms:.0} ms", size as f64 / 1024.0);
+            match ifc_line {
+                Some(line) => {
+                    self.message = line.clone();
+                    if let Some(mc) = self.mc.as_mut() {
+                        mc.message = line;
+                    }
+                }
+                None => self.message = format!("Exported {to} ({:.0} KB) in {ms:.0} ms", size as f64 / 1024.0),
+            }
         }
         Ok(())
     }
