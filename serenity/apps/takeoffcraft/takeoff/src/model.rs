@@ -557,6 +557,14 @@ pub fn normal_item(f: &Obj) -> Obj {
             o.insert(k, v);
         }
     }
+    if ty == "count"
+        && let Some(g) = jv::int(f.get("given")).filter(|g| *g >= 0.0 && *g <= 1e12)
+    {
+        o.insert("given".into(), n(g));
+        if let Some(og) = clean_origin(f.get("origin")) {
+            o.insert("origin".into(), og);
+        }
+    }
     o
 }
 
@@ -1178,6 +1186,8 @@ pub struct Q {
     pub tot: Tot,
     pub unscaled: f64,
     pub backout_sqft: f64,
+    /// a typed quantity's quantity after the bid area / exclude filter (`fixed`; None when not typed)
+    pub fixed: Option<f64>,
     /// per sheet, in the order the sheets were first met
     pub by_sheet: Vec<(String, Tot)>,
 }
@@ -1255,6 +1265,23 @@ pub fn quantities(state: &Value, opts: &QOpts) -> Quantities {
         {
             // a later item with the same id replaces the earlier in a JS Map (its place stays)
             slot.1 = Q::default();
+        }
+    }
+    // a typed quantity in its bid area like a mark would be; a count from a file (given), marks add on top
+    for it in items {
+        let id = jv::to_string(it.get("id"));
+        let Some(&qi) = out.index.get(&id) else { continue };
+        let Some((_, q)) = out.list.get_mut(qi) else { continue };
+        let ty = jv::str(it.get("type"));
+        if ty == Some("fixed") {
+            let a = jv::str(it.get("area")).filter(|a| !a.is_empty()).map(str::to_string);
+            let want = opts.area.as_ref().and_then(|x| x.clone());
+            let blocked =
+                (opts.area.is_some() && a != want) || opts.exclude.as_ref().is_some_and(|ex| a.as_ref().is_some_and(|x| ex.contains(x)));
+            q.fixed = Some(if blocked { 0.0 } else { jv::num(it.get("qty")).unwrap_or(0.0) });
+        }
+        if ty == Some("count") && it.get("given").is_some() && opts.area.is_none() {
+            q.tot.count += jv::num(it.get("given")).unwrap_or(0.0);
         }
     }
     let item_by_id: HashMap<String, &Value> = items.iter().map(|i| (jv::to_string(i.get("id")), i)).collect();
@@ -1426,11 +1453,15 @@ impl Backouts {
 
 /// Formula variables for an item's totals, in the item's own units, in the JS key order.
 pub fn item_vars(it: &Value, t: &Tot) -> Vec<(String, f64)> {
+    item_vars_q(it, t, None)
+}
+/// The same with a typed quantity's filtered quantity (the Q of `quantities`).
+pub fn item_vars_q(it: &Value, t: &Tot, fixed: Option<f64>) -> Vec<(String, f64)> {
     let unit = jv::to_string(it.get("unit"));
     let lu = length_unit_of(&unit);
     let h = jv::num(it.get("heightFt")).unwrap_or(f64::NAN);
     match jv::str(it.get("type")) {
-        Some("fixed") => vec![("Q".into(), jv::num(it.get("qty")).unwrap_or(f64::NAN))],
+        Some("fixed") => vec![("Q".into(), fixed.unwrap_or_else(|| jv::num(it.get("qty")).unwrap_or(f64::NAN)))],
         Some("linear") => vec![
             ("L".into(), ft_to(t.length_ft, lu)),
             ("H".into(), ft_to(h, lu)),
@@ -1545,10 +1576,10 @@ pub fn estimate(state: &Value, q: &Quantities) -> Estimate {
         let id = jv::to_string(it.get("id"));
         let qq = q.get(&id).unwrap_or(&empty);
         let t = &qq.tot;
-        let vars = item_vars(it, t);
-        let qty = item_qty(it, t);
-        let unit = jv::to_string(it.get("unit"));
+        let vars = item_vars_q(it, t, qq.fixed);
         let ty = jv::to_string(it.get("type"));
+        let qty = if ty == "fixed" { qq.fixed.unwrap_or_else(|| jv::num(it.get("qty")).unwrap_or(f64::NAN)) } else { item_qty(it, t) };
+        let unit = jv::to_string(it.get("unit"));
         let crew = it.get("crew").filter(|c| jv::truthy(Some(c)));
         let mut base = obj_of(vec![
             ("kind", s("item")),
@@ -1569,6 +1600,12 @@ pub fn estimate(state: &Value, q: &Quantities) -> Estimate {
             && let Some(o) = it.get("origin")
         {
             row.insert("origin".into(), o.clone());
+        }
+        if ty == "count" && it.get("given").is_some() {
+            row.insert("given".into(), it.get("given").cloned().unwrap_or(Value::Null));
+            if let Some(o) = it.get("origin") {
+                row.insert("origin".into(), o.clone());
+            }
         }
         if let Some(w) = row.get("work") {
             hours += jv::num(w.get("hours")).unwrap_or(f64::NAN);
@@ -2159,6 +2196,7 @@ impl Takeoff {
                 "qty",
                 "area",
                 "origin",
+                "given",
             ] {
                 if !next.contains_key(k) {
                     jv::del(it, k);

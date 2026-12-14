@@ -125,3 +125,72 @@ fn areas_and_origin() {
     let it = jv::arr(back.get("items")).and_then(|l| l.iter().find(|x| x["id"] == json!(imp.as_str()))).cloned().unwrap_or(Value::Null);
     assert!(same(&it, t.item(&imp).unwrap_or(&Value::Null)));
 }
+
+#[test]
+fn given_counts_and_the_area_filter() {
+    let mut t = Takeoff::default();
+    let g = t
+        .add_item(&obj(&[
+            ("name", json!("Outlets")),
+            ("type", json!("count")),
+            ("unit", json!("EA")),
+            ("given", json!(5)),
+            ("origin", json!({ "app": "BimCraft", "project": "Tower", "key": "elec:outlets", "at": "2026-10-18T12:00:00Z" })),
+        ]))
+        .unwrap()
+        .unwrap();
+    assert_eq!(jv::num(t.item(&g).unwrap().get("given")), Some(5.0));
+    let est = estimate_all(&t.state);
+    let row = est.rows.iter().find(|r| r["itemId"] == json!(g.as_str())).cloned().unwrap_or(Value::Null);
+    assert_eq!(jv::num(row.get("qty")), Some(5.0));
+    assert_eq!(jv::num(row.get("given")), Some(5.0));
+    assert_eq!(row["origin"]["app"], json!("BimCraft"));
+    assert_eq!(jv::num(row.get("marks")), Some(0.0));
+    // a fractional given is not kept; an update to a whole number is
+    let c = t
+        .add_item(&obj(&[("name", json!("Doors")), ("type", json!("count")), ("unit", json!("EA")), ("given", json!(2.5))]))
+        .unwrap()
+        .unwrap();
+    assert!(t.item(&c).unwrap().get("given").is_none());
+    t.update_item(&c, &obj(&[("given", json!(7))]), None).unwrap();
+    assert_eq!(jv::num(t.item(&c).unwrap().get("given")), Some(7.0));
+
+    // typed quantities in bid areas: q.fixed follows the area / exclude filter
+    let b1 = t.add_area(Some(&json!("Phase 1"))).unwrap().unwrap();
+    let cut = t
+        .add_item(&obj(&[
+            ("name", json!("Cut")),
+            ("type", json!("fixed")),
+            ("unit", json!("CY")),
+            ("qty", json!(100)),
+            ("area", json!(b1)),
+        ]))
+        .unwrap()
+        .unwrap();
+    let other = t
+        .add_item(&obj(&[("name", json!("Other")), ("type", json!("fixed")), ("unit", json!("CY")), ("qty", json!(50))]))
+        .unwrap()
+        .unwrap();
+    let q = quantities(&t.state, &QOpts::default());
+    assert_eq!(q.get(&cut).and_then(|x| x.fixed), Some(100.0));
+    assert_eq!(q.get(&other).and_then(|x| x.fixed), Some(50.0));
+    let qn = quantities(&t.state, &QOpts { area: Some(None), exclude: None });
+    assert_eq!(qn.get(&cut).and_then(|x| x.fixed), Some(0.0), "a typed quantity in Phase 1 is out of the marks in no bid area");
+    assert_eq!(qn.get(&other).and_then(|x| x.fixed), Some(50.0));
+    let qa = quantities(&t.state, &QOpts { area: Some(Some(b1.clone())), exclude: None });
+    assert_eq!(qa.get(&cut).and_then(|x| x.fixed), Some(100.0));
+    assert_eq!(qa.get(&other).and_then(|x| x.fixed), Some(0.0));
+    let mut ex = std::collections::HashSet::new();
+    ex.insert(b1.clone());
+    let qe = quantities(&t.state, &QOpts { area: None, exclude: Some(ex) });
+    assert_eq!(qe.get(&cut).and_then(|x| x.fixed), Some(0.0), "an add alternate's typed quantity is out of the base bid");
+    let est_area = estimate(&t.state, &qa);
+    let r_cut = est_area.rows.iter().find(|r| r["itemId"] == json!(cut.as_str())).cloned().unwrap_or(Value::Null);
+    assert_eq!(jv::num(r_cut.get("qty")), Some(100.0));
+    let est_none = estimate(&t.state, &qn);
+    let r_cut2 = est_none.rows.iter().find(|r| r["itemId"] == json!(cut.as_str())).cloned().unwrap_or(Value::Null);
+    assert_eq!(jv::num(r_cut2.get("qty")), Some(0.0), "a filtered typed quantity prices at zero");
+    // given counts are dropped when a bid area filter is on
+    let qg = quantities(&t.state, &QOpts { area: Some(None), exclude: None });
+    assert_eq!(qg.get(&g).map(|x| x.tot.count), Some(0.0));
+}

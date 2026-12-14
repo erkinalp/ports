@@ -24,9 +24,12 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   (`qtyW`, `matExt`, `labExt`, `total`) and carries the `origin`; `update_item` validates the area against the areas list
   and removes `qty`/`area`/`origin` when a type change leaves them behind; `remove_area` also clears typed quantities'
   area; `units_for("fixed")` is `LS EA CY m³ LF m SF SY SQ m²`, default `LS`; the library's `type_of_unit` skips
-  `fixed` as the JS does. Three tests (`tests/fixed_items.rs`). Open: `given` (0.12 count items), `note`, the
-  `origin` filter in `quantities` (the JS `t.fixed` per bid area), commands/UI, and the `fixedqty`/tag-schedule imports
-  and bid leveling that build on it.
+  `fixed` as the JS does. Four tests (`tests/fixed_items.rs`). The quantities now follow the JS: `Q.fixed` holds a
+  typed quantity's qty after the bid area / exclude filter (like a mark: out of another area, or an add alternate's
+  area, is 0) and the estimate and item variables use it; a 0.12 count item's `given` (whole number 0..1e12, with its
+  origin) is kept in `normal_item`, shown on the estimate row (`given`, `origin`), added to the count before any marks
+  (dropped when an area filter is on), and removed by `update_item` when absent. Open: `note`, the typed-quantity
+  commands/UI, and the `fixedqty`/tag-schedule imports and bid leveling that build on it.
 
 - **K.16, length arithmetic (0.6 DF.3, the shared `lencalc.js`).** `cc_takeoff::lencalc`: `calc` (a recursive-descent
   parser over a tokenizer that keeps a length's own marks — mixed numbers `4-7/16`, feet-inches `12'-6"`, fractions

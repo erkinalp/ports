@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: given counts and the typed quantity in its bid area
+
+- **`cc_takeoff::model`** further: `quantities` sets `Q.fixed` for a typed quantity — its qty unless the bid area /
+  exclude filter leaves it out (the same rule marks follow), and `estimate` / `item_vars_q` use it; a 0.12 count item's
+  `given` (whole number 0..1e12, with its cleaned origin) is kept by `normal_item`, added to the count before the marks
+  (dropped while an area filter is on), carried on the estimate row as `given`/`origin`, and removed when a type change
+  drops it.
+- **Tests**: `tests/fixed_items.rs` — now 4 tests (a count with given, the area / exclude filter on typed quantities and
+  on given counts, the filtered estimate). The full cc-takeoff suite passes.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: typed quantities (the fixed item type)
 
 - **`cc_takeoff::model`** gains the typed-quantity item (0.6 TK.5+): `fixed` is a fourth type; it has no kinds of mark

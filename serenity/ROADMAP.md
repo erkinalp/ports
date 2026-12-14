@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.takeoffcraft.13: TakeoffCraft's given counts and the typed quantity in its bid area — `quantities` Q.fixed with the area/exclude filter, count `given` + origin in `normal_item`/estimate/update, item vars using the filtered qty; 4 fixed_items tests pass and the full cc-takeoff suite is green.
 - 2026-12-15 FP14.takeoffcraft.12: TakeoffCraft 0.6's typed quantities — the `fixed` item type in `model.rs` (qty, bid area, origin, no marks, no conditions, vars Q, units LS EA CY m³ …, estimate row at its quantity with origin; guards and area cleanup); 3 tests pass and the full cc-takeoff suite is green. `fixedqty`/tag-schedule imports and bid leveling build on it next.
 - 2026-12-14 FP14.takeoffcraft.11: TakeoffCraft's shared length arithmetic (0.6 DF.3) — `lencalc.rs` (calc over the tokenizer that keeps a length's own marks, the function table, unit powers, depth/length limits, the name lookup, names_in, has_arithmetic); 3 tests pinned against the JS module run under node pass. Using it in the typed-length entries is open.
 - 2026-12-14 FP14.takeoffcraft.10: TakeoffCraft 0.8's carbon calculation and 5D price table — `carbon.rs` (read/write the carbon part, basis_of/in_basis with wall area and density, calc_carbon lines/left/total/unchecked, carbon_csv, price_rows, price_table_json/csv); 3 tests pinned against the JS module run under node pass. The panel is open.
