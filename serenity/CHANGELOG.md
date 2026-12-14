@@ -56,6 +56,16 @@ items: `docs/gaps.md`, "Against 0.14.2". The version is 0.14.2 (`FP142.90`).
   brought forward from those releases printed its key names there.
 - `FP142.1`: the 353 strings 0.14.2 adds (`assets/lang/cadcraft/0.14.2/en.json`).
 
+## 2026-12-12 — printing: the job dialog and Print to PDF (pull request 1, merged 2026-12-14)
+
+- `lib/cc-print` (L1): a print job's settings — queue, copies (clamped 1-999 when sent), collation, duplex, colour,
+  title — and named presets, with JSON. The shape is `craft-libs`' `craft-print` (`Job`), the print dialog the Craft
+  apps share so a print never goes through the system's.
+- The Print dialog (`studio/ui-egui/src/printdlg.rs`, `PRINT`): copies, collate, duplex, colour and the preset row; it
+  writes the sheet through the Plot dialog's output in the job's colour. Sending the job to a printer is the next
+  slice (IPP over `std::net`).
+- `PRINT` is a command of its own (`PLOT` no longer answers to it): `PLOT` stays the page setup's PDF.
+
 ## 2026-12-12 — no "Rust test version" chip
 
 - `FP14.97`: the chip next to the name in the app bar and on the start screen is removed, on the owner's word. The

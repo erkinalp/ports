@@ -163,6 +163,16 @@ pub async fn plot(c: Ctx) -> R {
     Ok(())
 }
 
+/// PRINT: the print job dialog (copies, collation, duplex, colour and presets: `cc-print`'s Job). The host draws it;
+/// PLOT stays the plot dialog and its PDF, which is what "Print to PDF" writes.
+pub async fn print_job(c: Ctx) -> R {
+    let has = c.sh().host.borrow_mut().printer();
+    if !has {
+        c.print(&c.t("cmd.print.unavailable"));
+    }
+    Ok(())
+}
+
 /// _PLOTWIN (hidden): the Plot dialog's Pick — two corners on the model (cadcraft.js pickPlotWindow), then the dialog
 /// opens again with that window (Esc: as it was).
 pub async fn plot_window(c: Ctx) -> R {

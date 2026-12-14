@@ -130,6 +130,19 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-12 SER251: the Print dialog: one print job, and Print to PDF. The port had no print job at all: `PLOT` wrote
+a PDF, and the reference's Print… dialog and its printer box were listed as not done (docs/gaps.md S6a). The job model
+is `cc-print` (L1), shaped after `craft-libs`' `craft-print` — the print dialog the Craft apps share so printing never
+goes through the system's: copies (clamped 1-999 when sent), collation, duplex (off / long edge / short edge, unset =
+the printer's), colour (colour / monochrome, unset = the printer's), the queue, the title, and named presets, with JSON
+for both so a drawing or the person's settings can carry them. `studio/ui-egui/src/printdlg.rs` is the dialog over it:
+copies, collate, duplex, colour and the preset row (save / apply / delete), every control a `print.*` command for the
+CLI. `PRINT` is its own engine command now (it used to be an alias of `PLOT`), reaching the UI through
+`Host::printer()`, so `PLOT` stays the plot dialog and its PDF and `PRINT` is the job. This slice writes the page
+through the Plot dialog's own output - paper, area, scale and plot style are the drawing's page setup, so printing
+never keeps a second set - in the job's colour; the IPP transport (chosen over a shim: `std::net`, once it is proven
+on the target) reads the same `PrintJob` next. The classic `cadcraft-serenity` window does not draw the dialog yet:
+its host answers `printer()` false and PRINT says printing is not available there.
 - 2026-12-13 FP142: the 0.14.2 forward-port, a patch release (`docs/forward-port-0.14.2.md`). Hole notes (HOLENOTE,
 THREADNOTE, CBORENOTE, CSINKNOTE, UPDATENOTES; FP142.10–15, FP142.40), the UNITS line about angles (FP142.20), Report
 a problem in the PRO-cad1 title bar (FP142.30), the 353 new strings (FP142.1). The CadCraft-only window has the words

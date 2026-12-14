@@ -79,6 +79,10 @@ pub trait Host {
     fn plot(&mut self) -> bool {
         false
     }
+    /// `host.printer(c)`: open the Print dialog → false when the host has none (PRINT then says so).
+    fn printer(&mut self) -> bool {
+        false
+    }
     /// The window `_PLOTWIN` picked for the Plot dialog (None: cancelled).
     fn plot_window(&mut self, _w: Option<Bounds>) {}
     /// `host.viewExtents()`: the model area on screen (HATCH looks for boundaries there only), when the host has one.

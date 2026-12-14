@@ -154,6 +154,7 @@ pub mod pdfview;
 pub mod picmesh;
 pub mod plotdlg;
 pub mod popfit;
+pub mod printdlg;
 pub mod problems;
 pub mod qr;
 pub mod qsdlg;
@@ -665,6 +666,8 @@ pub struct UiApp {
     pub tab3d: cad3dtab::Tab3d,
     /// the drafting editor's Plot dialog (M4.12)
     pub plot: plotdlg::PlotDlg,
+    /// the drafting editor's Print dialog (the job is `cc-print`'s, as craft-print models one)
+    pub print: printdlg::PrintDlg,
     /// the drafting editor's page setup manager (0.12.1 `PAGESETUP`)
     pub psdlg: plotdlg::PageSetupDlg,
     /// the Layer states dialog and the properties a restore takes (0.12.1 `layerstates-ui.js`)
@@ -817,6 +820,7 @@ impl Default for UiApp {
             mcset: mcset::McSet::default(),
             tab3d: cad3dtab::Tab3d::default(),
             plot: plotdlg::PlotDlg::default(),
+            print: printdlg::PrintDlg::default(),
             psdlg: plotdlg::PageSetupDlg::default(),
             layer_states: layerstates_ui::LayerStatesDlg::default(),
             layer_filters: layerfilters_ui::LayerFiltersUi::default(),
@@ -2306,6 +2310,7 @@ impl UiApp {
             id if id.starts_with("props.") => return cadprops::run(self, id, params),
             id if id.starts_with("tab3d.") => return cad3dtab::run(self, id, params),
             id if id.starts_with("plot.") => return plotdlg::run(self, id, params),
+            id if id.starts_with("print.") => return printdlg::run(self, id, params),
             id if id.starts_with("choose.") || id.starts_with("lib.") => return libdlg::run(self, id, params),
             id if id.starts_with("lisp.") => return lispdlg::run(self, id, params),
             id if id.starts_with("par.") => return parpanel::run(self, id, params),
@@ -2363,6 +2368,10 @@ impl UiApp {
             let mut h = ed.hs.borrow_mut();
             (std::mem::take(&mut h.plot_open), h.plot_window.take())
         };
+        let print_req = {
+            let mut h = ed.hs.borrow_mut();
+            std::mem::take(&mut h.print_open)
+        };
         if let Some(w) = plot_win {
             if let Some(b) = w {
                 self.plot.win = Some(b);
@@ -2372,6 +2381,9 @@ impl UiApp {
         }
         if plot_req {
             self.plot.open = true;
+        }
+        if print_req {
+            self.print.open = true;
         }
         let (qs_req, find_req) = {
             let mut h = ed.hs.borrow_mut();
@@ -2774,6 +2786,7 @@ impl UiApp {
         inputdlg::window(self, &ctx);
         viewer::frame(self, &ctx);
         plotdlg::window(self, &ctx);
+        printdlg::window(self, &ctx);
         plotdlg::pagesetup_window(self, &ctx);
         layerstates_ui::window(self, &ctx);
         layerfilters_ui::window(self, &ctx);
