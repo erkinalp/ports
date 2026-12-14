@@ -130,6 +130,9 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.10: DetailCraft RC section and ACI 318-19 checks (`rc-section.js`, `rc-aci318.js`):
+  strain-compatibility sections, beam flexure/shear, P–M interaction and pmRatio, torsion threshold; 2 tests from the
+  shared frame test.
 - 2026-12-14 FP14.detailcraft.9: DetailCraft shaped plates and cutting DXF (`plate.js`, `cutfile.js`): outline
   geometry/cleaning/canonical signature, plateDxf/cutFiles; 2 tests from the FX.852 test.
 - 2026-12-14 FP14.detailcraft.8: DetailCraft ASCE 7 wind/seismic/combinations (`wind-asce7.js`, `seismic-asce7.js`,

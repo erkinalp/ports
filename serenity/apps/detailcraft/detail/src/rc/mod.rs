@@ -2,7 +2,9 @@
 //! (`bars.js`), setback rules (`setout.js`), bar marks and the bending schedule (`schedule.js`), and lap placement
 //! (`laps.js`). Pure and DOM-free, millimetres.
 
+pub mod aci318;
 pub mod bars;
 pub mod laps;
 pub mod schedule;
+pub mod section;
 pub mod setout;

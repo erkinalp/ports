@@ -77,6 +77,13 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   Open: `plateFromWorld`, `worldLoops`, `worldCorners`, `rotationFor` and the world placement path; the model's
   `outline` field (add/update member, version 3 files, read/write, weights/marks/holes/drawings/NC/IFC/clipboard), the
   builtup beam, and any plate UI/command.
+- **D12, RC section and ACI 318-19 checks (FP14.detailcraft.10).** `cc_detail::rc::section` ports `rectBars`,
+  `perimeterBars`, `layersFor`, `forcesAt` and `neutralAxisForP`; `rc::aci318` ports `beta1`,
+  `phiAxialFlexure`, `material`, `beamFlexure` (layers or bars, singly and doubly reinforced, As,min, ductility),
+  `requiredAs`, `beamShear` (Vc (a)/(b)/(c), Av,min, spacing, section size, caps), `interaction` (c sweep plus balanced
+  and tension-controlled points, Pn,max caps), `pmRatio` and `torsionThreshold`. Two tests ported from the hand-worked
+  assertions in `tests/tools/frame/test-rc.mjs`. Open: `rc-design.js` (member checks from the frame solution,
+  magnification, slenderness, Bresler biaxial), `frame-concrete.js`, `frame-model/solve` and the RC/concrete panel.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

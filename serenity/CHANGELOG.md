@@ -23,6 +23,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.10`: RC section and ACI 318-19 checks (0.8 `SU.1056`): `cc_detail::rc::section` (bars, layers,
+  strain compatibility, neutral axis) and `rc::aci318` (beam flexure/shear, required As, interaction diagram,
+  pmRatio, torsion threshold).
 - `FP14.detailcraft.9`: shaped plates and cutting DXF (FX.852): `cc_detail::plate_shape` (arcs/bulges, loop and
   outline geometry, outline cleaning and validation, fit/length axis, canonical plate signature) and
   `cc_detail::cutfile` (`plateDxf`, `cutFiles`).
