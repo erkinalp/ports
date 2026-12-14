@@ -51,3 +51,4 @@ pub mod wapi;
 pub mod xml;
 pub mod unit_prefs;
 pub mod unit_table;
+pub mod number_rules;
