@@ -27,6 +27,9 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **The extrude feature in the file reader** (FP14.partcraft.10): `start` / `startOffset` / `startFace` (`readStart`),
+  `dir` / `depthSq` (Along a line) and `twist` are read and written back only when used; `usesDesign` sees a start
+  offset or face. The mesh kernel does not build from them yet.
 - **Wiring (first slice)** (FP14.partcraft.9): `part.units` (the part's size unit in one undo step; `show`) and
   `part.rules` (`check` / `state` over `part.rules`) commands, the command table entries, the Part panel's Part units
   combo, the units note and a Check rules button. `apps/cadcraft/gcons/src/swsketch.rs` got the two match arms for the

@@ -220,6 +220,18 @@ app is complete at 0.5; each item says what landed and what it leaves open.
   do not build from them), the undo reporter/marking menu (no window event, no ring UI), My objects (no panel, store or
   `meshimport.js`), or the remaining P7 shared modules.
 
+- **P7.2, the extrude feature in the file reader (FP14.partcraft.10).** `readers.rs` `read_design`'s extrude case now
+  reads what 0.13/0.14 added: `read_start` (`start`: offset with `startOffset` ±1e6 / face with a `startFace` plane
+  through `read_plane`, the `model.file.bad.the_start`, `model.file.bad.the_start_offset`,
+  `model.file.in.its_start_face` messages; `"sketch"` or absent writes nothing, an offset of 0 is written), `twist`
+  ([-3600, 3600], default 0 not written), `dir` (a direction ref through `read_dir`; `model.file.in.its_direction`) and
+  `depthSq` (boolean, only written when `dir` is present and it is true; `model.file.bad.the_direction`). The extras are
+  written only when they differ from `EXTRUDE_EXTRA`, so an old file reads and writes back the same.
+  `readers::uses_design` now also sees `start: "offset" | "face"` (the file goes to version 3), as JS does. 2 unit tests.
+  Open: the mesh kernel still builds extrudes square to the sketch and from the sketch plane (`extrude_dir.rs` /
+  `start_offset.rs` gained no caller), the cut/other end conditions and `twist` are not used by the kernel, and 0.14's
+  other feature fields (thin walls, `mid-plane` etc. beyond the 0.5 reader) stay as the 0.5 reader has them.
+
 - **P1, units (FP14.partcraft.1).** `cc_part::unit_table` is `unit-table.js` function for function: the 69 rows of
   `UNITS` (exact fractions, π, `$INSUNITS`, `on`, decimals, marks) and `unit`, `unitsOf`, `factor`, `exact`, `convert`,
   `toBase` / `fromBase`, `angleToSlope` / `slopeToAngle`, `unitOfMark` (case-sensitivity, surface marks), `readNumber`,
