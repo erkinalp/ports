@@ -149,6 +149,8 @@ pub struct ModelView {
     pub vars_dlg: Option<crate::mcvars::VarsDlg>,
     /// what was typed in this visit that used a variable (name key -> the typed text): the panel's Last used column
     pub vars_last: std::collections::HashMap<String, String>,
+    /// the Cut list panel (mccutlist.rs)
+    pub cut_list_dlg: Option<crate::mccutlist::CutListDlg>,
     pub(crate) sub_cutter: Option<Option<f64>>,
     /// the Stretch this copy dialog (mcstretch.rs)
     pub stretch_dlg: Option<crate::mcstretch::StretchDlg>,
@@ -278,6 +280,7 @@ impl ModelView {
             soften_panel: None,
             vars_dlg: None,
             vars_last: std::collections::HashMap::new(),
+            cut_list_dlg: None,
             sub_cutter: None,
             stretch_dlg: None,
             sel_light: None,

@@ -422,6 +422,12 @@ impl ModelView {
                 let i = num(arg)?;
                 self.go_scene(i as usize);
             }
+            "cut-list" | "cutl-close" | "cutl-all" | "cutl-selection" | "cutl-pick" | "cutl-copied" | "cutl-csv" | "cutl-place" => {
+                match self.cutlist_act(name, arg) {
+                    Some(r) => r?,
+                    None => return Err(format!("model.edit: unknown action {name}")),
+                }
+            }
             "variables" | "vars-close" | "vars-add" | "vars-rename" | "vars-set" | "vars-delete" | "vars-copied" | "vars-paste-toggle"
             | "vars-paste-go" => match self.vars_act(name, arg) {
                 Some(r) => r?,

@@ -401,6 +401,7 @@ impl ModelView {
         self.report_dialog_ui(ctx, act);
         self.soften_dialog_ui(ctx, act);
         self.vars_dialog_ui(ctx, act);
+        self.cutlist_dialog_ui(ctx, act);
     }
 }
 

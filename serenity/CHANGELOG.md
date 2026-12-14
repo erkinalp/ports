@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 18
+
+- `FP14.modelcraft.18`: the **Cut list panel** (0.14 `cut-list-panel.js`) in `mccutlist.rs`: whole model or selection
+  scope, settings (Look inside levels, Lumber names, sheet thickness, sheet size, stock lengths, waste, prices), the
+  boards/sheets/to-buy/totals tables with notes and click-a-line-to-select, Copy (TSV), Save as CSV
+  (`pending_save`), Close and Place in the model as 3D text; `model.edit=cut-list` plus `cutl-*` actions and a module
+  test. Open: settings persistence under the model file's `addons.cutlist`.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 17
 
 - `FP14.modelcraft.17`: the **cut list** engine (0.14 MW.247): `cc_m3d::cutlist` with `lumber-sizes.js`'s 17 named

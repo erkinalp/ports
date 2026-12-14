@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.18: ModelCraft Cut list panel (0.14 MW.247 cut-list-panel.js): mccutlist.rs with model.edit=cut-list/cutl-* actions, scope, settings, tables/notes, pick, Copy TSV, Save CSV, Place 3D text; module test.
 - 2026-12-14 FP14.modelcraft.17: ModelCraft cut list and lumber sizes (0.14 MW.247 cut-list.js/lumber-sizes.js) in cc_m3d::cutlist: readParts/groupParts/cutReport/cutCsv, 17 lumber sizes; cut-list-test.mjs ported and passing.
 - 2026-12-14 FP14.modelcraft.16: ModelCraft IFC export status line (0.14 export-ui.js bc.export/bc.count.*): class counts of the written elements and generic elements after an IFC export (mcact::ifc_export_message + UI test).
 - 2026-12-14 FP14.modelcraft.15: ModelCraft variables completion (value-box Tab + clickable popup, word after unit skipped) and Variables panel Last used column (vars_last from value box and length fields).
