@@ -995,3 +995,59 @@ mod world_tests {
         assert_eq!(corners[4], [0.0, -100.0, 6.0]);
     }
 }
+
+#[cfg(test)]
+mod model_tests {
+    use super::*;
+    use crate::build::build;
+    use crate::model::{Model, read_model_json, starter_state};
+    use serde_json::json;
+    #[test]
+    fn shaped_plate_in_the_model() {
+        let trap = json!({ "pts": [[0, -100], [1000, -100], [1000, 100], [0, 0]] });
+        let mut m = Model::new(starter_state("S"));
+        let id = m
+            .change("add", |tx| {
+                tx.add_member(Some(&json!({
+                    "type": "plate", "profile": "PL12x200", "material": "S355",
+                    "start": [0, 0, 0], "end": [1000, 0, 0], "outline": trap.clone(), "position": "middle"
+                })))
+            })
+            .map(|v| v.as_str().unwrap_or("").to_string())
+            .expect("add");
+        let mv: Value = m.state.to_value();
+        let mem = mv["members"].as_array().and_then(|a| a.iter().find(|x| x["id"] == json!(id))).cloned().unwrap_or(Value::Null);
+        assert_eq!(mem["profile"], json!("PL12x200"));
+        assert!(mem.get("outline").is_some());
+        assert!(m.to_json().contains("\"version\": 3"));
+        let b = build(&m.state).expect("build");
+        let part = b.parts.iter().find(|p| p.id == id).cloned().expect("part");
+        let area = outline_area(part.outline.as_ref().unwrap_or(&Value::Null));
+        assert!((area - 150000.0).abs() < 1e-6);
+        assert!((part.weight - area * 12.0 * 7850.0 * 1e-9).abs() < 1e-9);
+        let (back, _) = read_model_json(&m.to_json()).expect("read");
+        assert_eq!(back.stringify(), m.state.stringify());
+        m.undo();
+        assert!(m.state.to_value()["members"].as_array().is_some_and(|a| a.is_empty()));
+        m.redo();
+        assert!(m.state.to_value()["members"].as_array().is_some_and(|a| a.len() == 1));
+        // a rectangular outline is an ordinary plate and the file stays version 2
+        m.change("hole", |tx| tx.add_hole(Some(&json!(id)), Some(&json!({ "face": "plate", "x": 500, "y": -20, "d": 22 })))).expect("hole");
+        m.change("bad", |tx| tx.update_member(Some(&json!(id)), Some(&json!({ "outline": { "pts": [[0,0],[10,10],[10,0],[0,10]] } }))))
+            .expect_err("crossing refused");
+        let mv: Value = m.state.to_value();
+        assert!(mv["members"][0].get("outline").is_some());
+        let mut plain = Model::new(starter_state("S"));
+        plain
+            .change("add", |tx| {
+                tx.add_member(Some(&json!({
+                    "type": "plate", "profile": "PL12x200", "start": [0, 0, 0], "end": [1000, 0, 0],
+                    "outline": rect_outline(1000.0, 200.0)
+                })))
+            })
+            .expect("add plain");
+        let pv: Value = plain.state.to_value();
+        assert!(pv["members"][0].get("outline").is_none());
+        assert!(!plain.to_json().contains("\"version\": 3"));
+    }
+}

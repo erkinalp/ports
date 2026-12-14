@@ -5,13 +5,15 @@
 //! warnings, ids made unique, a newer version refused). Millimetres, z up.
 
 use crate::connections::defaults_of;
+use crate::geom::{add, frame, mul};
 use crate::i18n::{F, t, t0};
 use crate::js::{
     Res, arr, clean_text, hypot3, is_integer, num, num_or0, num_to_string, parse, round, s, spread, str_to_number, to_js_string, truthy,
     upper,
 };
 use crate::jv::{JObj, JStr, JVal, Jsv};
-use crate::profiles::{clean_custom, get_profile, get_profile_str};
+use crate::plate_shape::{clean_outline, fit_outline, is_rectangle};
+use crate::profiles::{clean_custom, get_profile, get_profile_str, plate_name};
 use crate::read_typed::{ConnSrc, MemberSrc, Src};
 use crate::rebar::{clean_footing, footing_defaults};
 use crate::stair::{clean_stair, stair_defaults};
@@ -20,7 +22,7 @@ use crate::store::State;
 use serde_json::{Map, Value, json};
 
 pub const FORMAT: &str = "detailcraft";
-pub const VERSION: f64 = 2.0;
+pub const VERSION: f64 = 4.0;
 pub const MAX_PHASE: f64 = 999.0;
 pub const MEMBER_TYPES: [&str; 4] = ["beam", "column", "brace", "plate"];
 pub const MATERIALS: [&str; 7] = ["A992", "A36", "A572 Gr 50", "A500 Gr C", "S235", "S275", "S355"];
@@ -477,7 +479,12 @@ impl Model {
     }
     /// `toJSON()` = `JSON.stringify(state, null, 1)`.
     pub fn to_json(&self) -> String {
-        self.state.stringify_indent(1)
+        let mut v = self.state.to_value();
+        let has_outline = crate::js::arr(v.get("members")).iter().any(|m| m.get("outline").is_some_and(|o| truthy(Some(o))));
+        if has_outline && let Some(o) = v.as_object_mut() {
+            o.insert("version".into(), json!(3));
+        }
+        crate::js::stringify_indent(&v, 1)
     }
     /// `load(text)` → warnings.
     pub fn load(&mut self, text: &Value) -> Res<Vec<String>> {
@@ -556,6 +563,115 @@ fn check_member(m: &mut Map<String, Value>, custom: &[Value]) -> Res<()> {
     let (dx, dy, dz) = (g(en, 0) - g(st, 0), g(en, 1) - g(st, 1), g(en, 2) - g(st, 2));
     if hypot3(dx, dy, dz) < 1.0 {
         return Err(t0("model.err.same-points"));
+    }
+    if m.get("outline").is_some_and(|v| truthy(Some(v))) {
+        shape_member(m, custom)?;
+    }
+    Ok(())
+}
+fn r3v(v: f64) -> f64 {
+    round(v * 1000.0) / 1000.0 + 0.0
+}
+/// `shapeFields(mem, src)`: the optional shaped-plate and assembly fields of an untrusted member/patch.
+fn shape_fields(mem: &mut Map<String, Value>, src: &Value) {
+    let ty_plate = mem.get("type").and_then(Value::as_str) == Some("plate");
+    if let Some(o) = src.get("outline").filter(|v| truthy(Some(v)))
+        && ty_plate
+    {
+        mem.insert("outline".into(), o.clone());
+    }
+    if let Some(a) = src.get("attach").and_then(Value::as_str)
+        && !a.is_empty()
+        && a.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && a.bytes().next().is_some_and(|c| c.is_ascii_lowercase())
+        && mem.get("id").and_then(Value::as_str) != Some(a)
+    {
+        mem.insert("attach".into(), Value::from(a));
+    }
+    let w = num(src.get("weld"));
+    if w > 0.0 && w <= 100.0 {
+        mem.insert("weld".into(), n(w));
+    }
+    if let Some(v) = src.get("asmAs").and_then(Value::as_str)
+        && (v == "beam" || v == "column")
+    {
+        mem.insert("asmAs".into(), Value::from(v));
+    }
+    if let Some(v) = src.get("role").and_then(Value::as_str)
+        && ["web", "top", "bottom"].contains(&v)
+    {
+        mem.insert("role".into(), Value::from(v));
+    }
+    if let Some(b) = src.get("builtup").filter(|v| truthy(Some(v))) {
+        let c = crate::builtup::clean_builtup(b);
+        if c.get("ok").and_then(Value::as_bool) == Some(true)
+            && let Some(spec) = c.get("spec")
+        {
+            mem.insert("builtup".into(), spec.clone());
+        }
+    }
+}
+/// `shapeMember(m, custom)`: a plate with an outline is checked and its line and width are made the outline's box
+/// (holes keep their place on the steel). A rectangle that fills the box is stored as an ordinary plate.
+fn shape_member(m: &mut Map<String, Value>, custom: &[Value]) -> Res<()> {
+    if m.get("type").and_then(Value::as_str) != Some("plate") {
+        m.remove("outline");
+        return Ok(());
+    }
+    let raw = m.get("outline").cloned().unwrap_or(Value::Null);
+    let c = clean_outline(&raw);
+    if let Some(e) = c.get("error").and_then(Value::as_str) {
+        return Err(t(&format!("plate.err.{e}"), &[]));
+    }
+    let prof_name = crate::js::string_of(m.get("profile"));
+    let Some(prof) = get_profile_str(&prof_name, custom).filter(|p| p.kind == "PL") else {
+        return Err(t0("plate.err.profile"));
+    };
+    let fit = fit_outline(c.get("outline").unwrap_or(&Value::Null));
+    let dx = fit.get("dx").and_then(Value::as_f64).unwrap_or(0.0);
+    let dy = fit.get("dy").and_then(Value::as_f64).unwrap_or(0.0);
+    let l = fit.get("L").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let w = fit.get("w").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let p3 = |key: &str| -> [f64; 3] {
+        let a = crate::js::arr(m.get(key));
+        [num(a.first()), num(a.get(1)), num(a.get(2))]
+    };
+    let start = p3("start");
+    let end = p3("end");
+    let rot = num(m.get("rotation"));
+    let f = frame(start, end, rot);
+    let start2 = add(add(start, mul(f.x, dx)), mul(f.u, dy));
+    let end2 = add(start2, mul(f.x, l));
+    let name = plate_name(prof.t(), w);
+    if !(l >= 1.0) || get_profile_str(&name, custom).is_none() {
+        return Err(t0("plate.err.size"));
+    }
+    let moved = dx.abs() > 0.0 || dy.abs() > 0.0 || (f.len - l).abs() > 0.002;
+    if moved {
+        m.insert("start".into(), json!([r3v(start2[0]), r3v(start2[1]), r3v(start2[2])]));
+        m.insert("end".into(), json!([r3v(end2[0]), r3v(end2[1]), r3v(end2[2])]));
+    }
+    if (dx != 0.0 || dy != 0.0)
+        && let Some(holes) = m.get_mut("holes").and_then(Value::as_array_mut)
+    {
+        for h in holes {
+            if let Some(o) = h.as_object_mut() {
+                let x = num(o.get("x")) - dx;
+                let y = num(o.get("y")) - dy;
+                o.insert("x".into(), n(r3v(x)));
+                o.insert("y".into(), n(r3v(y)));
+            }
+        }
+    }
+    m.insert("profile".into(), Value::from(name));
+    if !matches!(m.get("position"), Some(Value::String(s)) if !s.is_empty()) {
+        m.insert("position".into(), Value::from("middle"));
+    }
+    let out = fit.get("outline").cloned().unwrap_or(Value::Null);
+    if is_rectangle(&out, l, w) {
+        m.remove("outline");
+    } else {
+        m.insert("outline".into(), out);
     }
     Ok(())
 }
@@ -962,6 +1078,12 @@ impl Tx<'_> {
         mem.insert("cuts".into(), json!([]));
         mem.insert("holes".into(), json!([]));
         mem.insert("phase".into(), n(phase));
+        shape_fields(&mut mem, m.unwrap_or(&Value::Null));
+        if let Some(a) = mem.get("attach").and_then(Value::as_str).map(str::to_string)
+            && !self.recs("members").iter().any(|x| strict_eq(x.get("id"), Some(&Value::from(a.as_str()))))
+        {
+            mem.remove("attach");
+        }
         let custom = self.profiles();
         check_member(&mut mem, &custom)?;
         self.ensure_phase(phase);
@@ -973,6 +1095,7 @@ impl Tx<'_> {
         let idx = self.recs("members").iter().position(|x| strict_eq(x.get("id"), id)).ok_or_else(|| t0("model.err.member-gone"))?;
         let cur = self.recs("members").get(idx).map_or(Value::Null, JVal::to_value);
         let mut next = spread(Some(&cur), patch);
+        next.remove("rigid");
         if truthy(field(patch, "start")) {
             next.insert("start".into(), vec3(field(patch, "start"))?);
         }
@@ -1001,13 +1124,34 @@ impl Tx<'_> {
         if let Some(p) = ph {
             self.ensure_phase(p);
         }
+        let reshaped = !field(patch, "rigid").is_some_and(|v| truthy(Some(v)))
+            && (field(patch, "outline").is_some() || (field(patch, "profile").is_some() && field(patch, "profile") != cur.get("profile")));
         check_member(&mut next, &custom)?;
+        for k in ["outline", "attach", "weld", "builtup", "role", "asmAs"] {
+            if next.get(k).is_none_or(Value::is_null) {
+                next.remove(k);
+            }
+        }
+        let role = next.get("role").cloned();
+        let attach = next.get("attach").cloned();
         if let Some(list) = self.st().held_mut("members")
             && let Some(m) = list.get_mut(idx)
         {
             let mm = jm_of(m);
+            for k in ["outline", "attach", "weld", "builtup", "role", "asmAs"] {
+                mm.0.retain(|(key, _)| key.as_str() != k);
+            }
             for (k, v) in next {
                 mm.insert(JStr::from_string(k), JVal::from(v));
+            }
+        }
+        if reshaped && role.is_some() {
+            let main =
+                attach.and_then(|v| v.as_str().map(str::to_string)).unwrap_or_else(|| id.and_then(Value::as_str).unwrap_or("").to_string());
+            if let Some(list) = self.st().held_mut("members")
+                && let Some(m) = list.iter_mut().find(|x| strict_eq(x.get("id"), Some(&Value::from(main.as_str()))))
+            {
+                jm_of(m).0.retain(|(key, _)| key.as_str() != "builtup");
             }
         }
         Ok(())
@@ -1016,6 +1160,15 @@ impl Tx<'_> {
         let set = arr(ids).to_vec();
         let st = self.st();
         st.members_mut().retain(|m| !set_has(&set, m.get("id")));
+        for m in st.members_mut() {
+            let lost = m.get("attach").is_some_and(|a| set_has(&set, Some(a)));
+            if lost {
+                let mm = jm_of(m);
+                for k in ["attach", "weld", "role"] {
+                    mm.0.retain(|(key, _)| key.as_str() != k);
+                }
+            }
+        }
         st.connections_mut().retain(|c| !members_of_v(c).iter().any(|id| set_has(&set, *id)));
     }
     pub fn add_hole(&mut self, member: Option<&Value>, h: Option<&Value>) -> Res<Value> {
@@ -1681,10 +1834,34 @@ fn read_core<M: MemberSrc, C: ConnSrc, FT: Jsv>(
         mem.0.push((JStr::S("cuts"), JVal::Arr(cuts)));
         mem.0.push((JStr::S("holes"), JVal::Arr(holes)));
         mem.0.push((JStr::S("phase"), JVal::num(phase)));
-        members.push(JVal::Obj(mem));
+        let mut srcv = Map::new();
+        for k in ["id", "outline", "attach", "weld", "asmAs", "role", "builtup"] {
+            if let Some(v) = Src::get(m, k) {
+                srcv.insert(k.to_string(), v.js_value().into_owned());
+            }
+        }
+        let mut mm = JVal::Obj(mem).to_value().as_object().cloned().unwrap_or_default();
+        shape_fields(&mut mm, &Value::Object(srcv));
+        if mm.get("outline").is_some_and(|v| truthy(Some(v))) && shape_member(&mut mm, &profiles).is_err() {
+            dropped = dropped.saturating_add(1);
+            continue;
+        }
+        members.push(JVal::from(Value::Object(mm)));
     }
     if dropped > 0 {
         warnings.push(t("model.warn.members", &[("n", F::N(dropped as f64))]));
+    }
+    let heads: std::collections::HashMap<String, bool, cc_m3d::omap::FxBuild> =
+        members.iter().map(|m| (crate::js::s(m.get("id")).to_string(), m.get("attach").is_some_and(|a| !a.js_null()))).collect();
+    for m in members.iter_mut() {
+        if let Some(att) = m.get("attach").filter(|a| !a.js_null()).and_then(Jsv::js_str)
+            && heads.get(att).copied() != Some(false)
+        {
+            let mm = jm_of(m);
+            for k in ["attach", "weld", "role"] {
+                mm.0.retain(|(key, _)| key.as_str() != k);
+            }
+        }
     }
     let member_ids: std::collections::HashSet<&str, cc_m3d::omap::FxBuild> = members.iter().map(|m| crate::js::s(m.get("id"))).collect();
     let has_member = |v: Option<&str>| v.is_some_and(|x| member_ids.contains(x));

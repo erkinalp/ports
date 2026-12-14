@@ -90,6 +90,8 @@ pub struct Part {
     pub loose: Option<bool>,
     /// a shaped plate's outline (FX.852, 0.14 clipped stiffeners)
     pub outline: Option<Value>,
+    /// a built-up main part's assembly mark family (`beam` / `column`, FX.852 `asmAs`)
+    pub asm_as: Option<String>,
     pub weight: f64,
 }
 
@@ -257,9 +259,10 @@ pub fn build(state: &crate::store::State) -> Res<Built> {
                     .collect(),
                 cuts: m.cuts.clone(),
                 setback: d.setback,
-                attach_to: None,
+                attach_to: m.attach.clone(),
                 loose: None,
-                outline: None,
+                outline: m.outline.clone(),
+                asm_as: m.asm_as.as_ref().map(|v| v.to_string()).filter(|s| !s.is_empty()),
                 weight: 0.0,
             },
         );
@@ -296,6 +299,7 @@ pub fn build(state: &crate::store::State) -> Res<Built> {
                 attach_to: p.attach_to.clone(),
                 loose: Some(p.loose),
                 outline: p.outline.clone(),
+                asm_as: None,
                 weight: 0.0,
             },
         );
@@ -354,6 +358,7 @@ pub fn build(state: &crate::store::State) -> Res<Built> {
                     attach_to: q.attach_to.as_ref().map(|a| format!("{}.{}", st.id, a)),
                     loose: None,
                     outline: None,
+                    asm_as: None,
                     weight: 0.0,
                 },
             );

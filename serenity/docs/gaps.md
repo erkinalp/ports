@@ -133,6 +133,15 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
 - **D22, RC loose-bar helpers (FP14.detailcraft.20).** `cc_detail::rc::loose` ports `barFor`, `bends`, `classify`
   (S/L/U/T/K), `tidy`, `arcVertex` and `cleanLoose` (untrusted saved bars with host/fileLength/phase). One test against
   node oracle values. Open: `readRebar` (IFC swept-disk/curve reader), `looseGroups` and the model's `rc.loose` store.
+- **D23, plate model integration and built-up edit path (FP14.detailcraft.21).** Members carry the 0.14 shape fields
+  (`outline`, `attach`, `weld`, `asmAs`, `role`, `builtup`) through the typed reader and `read_model`; `shapeFields`
+  and `shapeMember` clean/fit outlines, rewrite the profile/line/holes and drop rectangular outlines; file output
+  writes version 3 when a plate has an outline; `add_member`/`update_member`/`remove_members` handle the fields and
+  assembly detach; `build` carries outline/attach/asmAs and weights outlined parts by true area; marks use `asmAs` for
+  the assembly family; `builtup::add_builtup` and `update_builtup` make/reshape the three plates in the model. Two
+  tests (shaped plate add/save/undo/bad edit/rect version 2; builtup add/update/flat/version/assembly mark/bad size/
+  delete web). Open: drawings/NC/IFC/clipboard of shaped parts and member outlines, hole-order shift edge cases,
+  `setAttach` and copy-paste shape fields, and the plate/builtup UI.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

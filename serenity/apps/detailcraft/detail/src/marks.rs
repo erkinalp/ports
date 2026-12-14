@@ -422,7 +422,8 @@ pub fn mark_parts(built: &Built, tol: f64, per_phase: bool) -> Marks {
     let mut asm_rows = Vec::new();
     let mut asm_marks: Vec<(String, String)> = Vec::new();
     for g in &agroups {
-        let pre = format!("{}{}", pre0(g.main), asm_prefix(&g.main.kind));
+        let family = g.main.asm_as.as_deref().unwrap_or(g.main.kind.as_str());
+        let pre = format!("{}{}", pre0(g.main), asm_prefix(family));
         let n = acount.get(&pre).copied().unwrap_or(0.0) + 1.0;
         acount.insert(pre.clone(), n);
         let mark = format!("{pre}{}", num_to_string(n));
