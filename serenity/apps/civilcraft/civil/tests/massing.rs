@@ -289,6 +289,8 @@ fn zoning_setbacks_envelope_concave_and_circle() {
             daylight: false,
             cut: 2.0,
             fill: 2.0,
+            tag: None,
+            construction: false,
         },
         -10.0,
         None,

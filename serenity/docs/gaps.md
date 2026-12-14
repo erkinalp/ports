@@ -178,6 +178,20 @@ baseline is listed here.
   cloud) and `thin.js`'s class/region coverage and grid-step helpers, the drone-cloud LAS test section, and the
   contour smoothing (`contour-smooth.js`) / `contoursFromObjects` additions.
 
+- **Terrain filters and template regions (FP14.civilcraft.8).** `cc_civil::terrain_filters` is `terrain-filters.js` (0.12
+  CV.6, 0.13 FX.778): cleaned match / filter records, tag and name contains / exact, elevation bounds, box and closed-line
+  areas, design-object selection by kind / name / id / ticked ids, `matchLine` (construction lines excluded),
+  `matchingIds`, `matchingObjects`, `newMembers`, `describeMatch`, `addByFilters` / `updateTerrain` over the state JSON
+  (held boundary and holes, `use: 'eg'` lines turned `'off'`, remembered filters, per-filter counts), `exportFilters` /
+  `importFilters` (name dedupe, dropped line areas, 200 cap). `cc_civil::terrain_regions` is `terrain-regions.js` (0.13
+  FX.779): `ttShapes`, `cleanShapes`, `makeRegion`, `regionHas`, `regionBounds`, `regionOutlines`, `regionSpans` with
+  span merge / minus. Feature lines now carry `tag` and `construction` (`featureline.rs`, cleaned and saved), the project
+  file holds and reads `terrainFilters` (ids `tf<n>`, duplicates and missing ids made new), `tf.*` / `treg.*` script ops,
+  `civil.terrainfilter` (set, remove, match against the project's feature lines, list) and 3 tests from the JS test's
+  CV.6 section plus hand-worked region cases (`apps/civilcraft/civil/tests/terrain_filters.rs`). Open: the terrain itself
+  (`terrains.js`, `cleanTerrain` / `p.terrainBuilt`, state `terrains` in a file), the filters' UI list and editor, the
+  design-object list (`designObjects`, terrain-objects.js) and `terrain-regions`' use by templates and sections.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

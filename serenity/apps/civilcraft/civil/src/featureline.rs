@@ -24,13 +24,23 @@ pub struct Feature {
     pub daylight: bool,
     pub cut: f64,
     pub fill: f64,
+    /// 0.12 CV.6: a free-text tag ("Pond 1"); absent when empty.
+    pub tag: Option<String>,
+    /// 0.13 FX.800: a construction element (never a breakline of a terrain or filter result).
+    pub construction: bool,
 }
 impl J for Feature {
     fn j(&self) -> Value {
-        crate::jo! {
-            "id" => self.id, "name" => self.name, "pts" => self.pts, "closed" => self.closed, "use" => self.use_,
-            "daylight" => self.daylight, "cut" => self.cut, "fill" => self.fill,
+        let mut o =
+            Obj::new().set("id", &self.id).set("name", &self.name).set("pts", &self.pts).set("closed", self.closed).set("use", &self.use_);
+        if self.construction {
+            o = o.set("construction", true);
         }
+        o = o.set("daylight", self.daylight);
+        if let Some(t) = &self.tag {
+            o = o.set("tag", t);
+        }
+        o.set("cut", self.cut).set("fill", self.fill).done()
     }
 }
 /// A feature as given (trusted).
@@ -44,6 +54,8 @@ pub fn read_feature(o: &Value) -> Feature {
         daylight: o.get("daylight") == Some(&Value::Bool(true)),
         cut: crate::js::numf(o.get("cut")),
         fill: crate::js::numf(o.get("fill")),
+        tag: o.get("tag").and_then(Value::as_str).map(str::to_string),
+        construction: o.get("construction") == Some(&Value::Bool(true)),
     }
 }
 
@@ -90,10 +102,16 @@ pub fn clean_feature(o: &Value, units: &str) -> Option<Feature> {
         name: if name.is_empty() { tr!("toolbar.feature") } else { name },
         pts,
         closed,
-        use_: o.get("use").and_then(Value::as_str).filter(|u| USES.contains(u)).unwrap_or(d.0).to_string(),
+        use_: if o.get("construction") == Some(&Value::Bool(true)) {
+            "off".to_string()
+        } else {
+            o.get("use").and_then(Value::as_str).filter(|u| USES.contains(u)).unwrap_or(d.0).to_string()
+        },
         daylight: o.get("daylight") == Some(&Value::Bool(true)),
         cut: fin(o.get("cut")).filter(|&c| c > 0.0 && c < 1000.0).unwrap_or(d.2),
         fill: fin(o.get("fill")).filter(|&c| c > 0.0 && c < 1000.0).unwrap_or(d.3),
+        tag: o.get("tag").and_then(Value::as_str).map(|t| slice16(trim(&strip_controls(t, " ")), 120)).filter(|t| !t.is_empty()),
+        construction: o.get("construction") == Some(&Value::Bool(true)),
     })
 }
 

@@ -2647,6 +2647,7 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         "civil.zone" => crate::civilmass::zone_command(cv, &name)?,
         "civil.survey" => crate::civilsurvey::survey_command(cv, &name)?,
         "civil.ground" => crate::civilground::ground_command(cv, &name)?,
+        "civil.terrainfilter" => crate::civilfilter::terrainfilter_command(cv, &name)?,
         "civil.units" => crate::civilunits::units_command(cv, &name)?,
         "civil.gis.use" => cv.use_open(&name)?,
         "civil.gis.use.dlg" => cv.use_cmd(&name)?,
@@ -3359,5 +3360,35 @@ mod tests {
         crate::civilground::ground_command(&mut cv, &json!({ "level": { "z": 104.37 } }).to_string()).unwrap();
         assert_eq!(cv.message, "level 104.37");
         assert!(crate::civilground::ground_command(&mut cv, "{not json").is_err());
+    }
+
+    #[test]
+    fn terrainfilter_command_matches_features_and_saves_in_the_project() {
+        let mut cv = CivilView::sample();
+        cv.project.change("Feature", &mut |s: &mut Value| {
+            if let Some(a) = s.get_mut("features").and_then(Value::as_array_mut) {
+                a.push(json!({ "id": "f1", "name": "Edge N", "tag": "Pond 1", "pts": [{ "x": 0, "y": 0, "z": 100 }, { "x": 10, "y": 0, "z": 101 }],
+                    "closed": false, "use": "off", "daylight": false, "cut": 2, "fill": 3 }));
+                a.push(json!({ "id": "f2", "name": "Toe", "tag": "Pond 10", "pts": [{ "x": 0, "y": 20, "z": 98 }, { "x": 10, "y": 20, "z": 99 }],
+                    "closed": false, "use": "off", "daylight": false, "cut": 2, "fill": 3 }));
+            }
+        });
+        crate::civilfilter::terrainfilter_command(
+            &mut cv,
+            &json!({ "set": { "name": "Pond 1", "match": { "tag": "Pond 1", "tagExact": true } } }).to_string(),
+        )
+        .unwrap();
+        assert_eq!(arr(cv.project.state.get("terrainFilters")).len(), 1);
+        crate::civilfilter::terrainfilter_command(&mut cv, &json!({ "match": "tf1" }).to_string()).unwrap();
+        assert_eq!(cv.message, "1 feature line(s): f1");
+        let json = cv.project.to_json();
+        assert_eq!(json["terrainFilters"].as_array().map(Vec::len), Some(1));
+        let (back, _) = cc_civil::project::Project::from_json(&json).expect("reload");
+        assert_eq!(back.state["terrainFilters"][0]["match"]["tag"], json!("Pond 1"));
+        assert_eq!(back.state["features"].as_array().map(Vec::len), Some(2), "feature tags survive the project file");
+        assert_eq!(back.state["features"][0]["tag"], json!("Pond 1"));
+        crate::civilfilter::terrainfilter_command(&mut cv, &json!({ "remove": "tf1" }).to_string()).unwrap();
+        assert!(arr(cv.project.state.get("terrainFilters")).is_empty());
+        assert!(crate::civilfilter::terrainfilter_command(&mut cv, "{not json").is_err());
     }
 }

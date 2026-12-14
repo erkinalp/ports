@@ -1023,6 +1023,9 @@ impl Project {
             if !arr(self.state.get("zoning")).is_empty() {
                 o.insert("zoning".into(), g("zoning"));
             }
+            if !arr(self.state.get("terrainFilters")).is_empty() {
+                o.insert("terrainFilters".into(), g("terrainFilters"));
+            }
         }
         out
     }
@@ -1252,6 +1255,23 @@ impl Project {
                 masses.push(c.j());
             }
         }
+        let mut terrain_filters: Vec<Value> = Vec::new();
+        for z in arr(obj.get("terrainFilters")).iter().take(crate::terrain_filters::MAX_FILTERS) {
+            if let Some(mut c) = crate::terrain_filters::clean_filter(Some(z)) {
+                let id_ok = c.get("id").and_then(Value::as_str).is_some_and(|s| !s.is_empty());
+                let dup = c
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .is_some_and(|id| terrain_filters.iter().any(|x: &Value| x.get("id").and_then(Value::as_str) == Some(id)));
+                if !id_ok || dup {
+                    let nid = p.next_id("tf");
+                    if let Some(o) = c.as_object_mut() {
+                        o.insert("id".into(), Value::String(nid));
+                    }
+                }
+                terrain_filters.push(c);
+            }
+        }
         let mut zoning: Vec<Value> = Vec::new();
         for z in arr(obj.get("zoning")).iter().take(2000) {
             if let Some(c) = crate::zoning::clean_zone(z, units)
@@ -1336,6 +1356,9 @@ impl Project {
             s.insert("parcels".into(), Value::Array(parcels));
             s.insert("masses".into(), Value::Array(masses));
             s.insert("zoning".into(), Value::Array(zoning));
+            if !terrain_filters.is_empty() {
+                s.insert("terrainFilters".into(), Value::Array(terrain_filters));
+            }
             s.insert("network".into(), network);
             s.insert("crs".into(), crs);
             s.insert("gis".into(), gis.j());
@@ -1362,6 +1385,7 @@ impl Project {
         for k in ["features", "parcels", "masses"] {
             all_ids.extend(arr(state.get(k)).iter().map(|a| crate::js::string_of(a.get("id"))));
         }
+        all_ids.extend(arr(state.get("terrainFilters")).iter().map(|a| crate::js::string_of(a.get("id"))));
         let mut seq = state.get("seq").and_then(Value::as_f64).unwrap_or(1.0);
         for id in all_ids {
             let digits = id.trim_start_matches(|c: char| !c.is_ascii_digit());

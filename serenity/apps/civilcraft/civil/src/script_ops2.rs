@@ -79,6 +79,7 @@ pub fn handle(reg: &mut Registry, c: &Call) -> R {
         "mass" | "zone" => crate::script_mass::handle(reg, c),
         "survey" => crate::script_survey::handle(reg, c),
         "ground" => crate::script_ground::handle(reg, c),
+        "tf" | "treg" => crate::script_terrain::handle(reg, c),
         "unit" => crate::script_unit::handle(reg, c),
         _ => None,
     }

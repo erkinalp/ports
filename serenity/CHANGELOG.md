@@ -28,6 +28,12 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Terrain filters and template regions** (`FP14.civilcraft.8`): `terrain-filters.js` (6: match records cleaned,
+  feature lines picked by tag / name / elevations / box or closed-line area, design objects by kind / name / id / ticked
+  ids, add-by-filter and update with held members and remembered filters, export / import) and `terrain-regions.js`
+  (template shapes old and new, region membership / bounds / outlines / spans). Feature lines keep `tag` and
+  `construction`; the project file holds `terrainFilters`; `civil.terrainfilter` and `tf.*` / `treg.*` script ops; 3
+  tests port the JS CV.6 filter section and hand-worked region cases.
 - **Terrain from contours** (`FP14.civilcraft.7`): `cc_civil::ground_surface` is CivilCraft 0.14.0's `ground-surface.js`:
   contour levels from typed values or shared vertex elevations, pick order and typed indices, the contour checks
   (short / no level / off-grid / duplicate / crossing / same-level with a hashed segment grid), Douglas–Peucker
