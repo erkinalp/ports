@@ -144,6 +144,17 @@ baseline is listed here.
   the plan, selecting a mass on the plan, the 3D scene panels (`site3d` masses mesh, roof, floor lines and picking),
   push/pull by grip, shaped faces, IFC out and the massing-options editor.
 
+- **Survey check and levels (FP14.civilcraft.2).** `cc_civil::survey` (survey.js, CivilCraft's copy of `lib/survey`:
+  plainText, levelFromText, surveyLevels over the drawing model's TEXT/MTEXT and block attributes with the layer/tag
+  rules, checkSurvey with its units / CRS / far-origin / flat-contour / level-outlier / duplicate issues and stats,
+  toProblems rows with the English source texts, fileKey and the remembered tag over a plain map) with tests from node
+  runs of the 0.14.0 module (`apps/civilcraft/civil/tests/survey.rs`). Script ops `survey.*`, command `civil.survey`
+  (level, text, levels, check), tested through the command. Open: the survey check is not yet run automatically when
+  a DWG/DXF is read in the window (`civil.cad`): the levels a drawing carries are not added to the project there, the
+  remembered attribute tag is not stored in the UI's prefs, and the text-input part of `textin.js` (4 MB parts read as
+  chunks, `decodePartsAsync`, `linesOf`, `readJsonFile`) is not ported (the Rust readers already stream bytes).
+
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

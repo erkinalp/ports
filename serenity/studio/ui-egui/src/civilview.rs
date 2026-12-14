@@ -2645,6 +2645,7 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         "civil.ask" => cv.ask_answer(&name)?,
         "civil.mass" => crate::civilmass::mass_command(cv, &name)?,
         "civil.zone" => crate::civilmass::zone_command(cv, &name)?,
+        "civil.survey" => crate::civilsurvey::survey_command(cv, &name)?,
         "civil.gis.use" => cv.use_open(&name)?,
         "civil.gis.use.dlg" => cv.use_cmd(&name)?,
         "civil.gis.use.info" => cv.message = cv.use_info()?,
@@ -3301,5 +3302,38 @@ mod tests {
         assert!(CivilView::open("x.civilcraft.json", b"{\"format\":\"other\"}").is_err());
         let cv = CivilView::open("junk.csv", &[0xff, 0xfe, 0x00, b',', b'\n']).unwrap();
         assert!(cv.project.points.is_empty());
+    }
+
+    #[test]
+    fn mass_zone_and_survey_commands_work() {
+        let mut cv = CivilView::sample();
+        let spec = json!({ "add": { "pts": [{"x": 0, "y": 0}, {"x": 20, "y": 0}, {"x": 20, "y": 10}, {"x": 0, "y": 10}], "floors": 2, "name": "Block" } }).to_string();
+        crate::civilmass::mass_command(&mut cv, &spec).unwrap();
+        assert_eq!(arr(cv.project.state.get("masses")).len(), 1);
+        assert!(cv.message.contains("Block"), "{}", cv.message);
+        let id = arr(cv.project.state.get("masses"))[0]["id"].as_str().unwrap_or("").to_string();
+        crate::civilmass::mass_command(&mut cv, &json!({ "set": { "id": id, "floors": 4 } }).to_string()).unwrap();
+        assert_eq!(arr(cv.project.state.get("masses"))[0]["floors"], json!(4.0));
+        assert_eq!(cv.project.undo_stack.len(), 2);
+        cv.project.change("Parcel", &mut |s: &mut Value| {
+            if let Some(a) = s.get_mut("parcels").and_then(Value::as_array_mut) {
+                a.push(json!({ "id": "r1", "name": "Lot", "pts": [{ "x": 0, "y": 0 }, { "x": 100, "y": 0 }, { "x": 100, "y": 100 }, { "x": 0, "y": 100 }] }));
+            }
+        });
+        crate::civilmass::zone_command(&mut cv, &json!({ "set": { "parcel": "r1", "front": 10, "side": 5, "rear": 10 } }).to_string())
+            .unwrap();
+        assert_eq!(arr(cv.project.state.get("zoning")).len(), 1);
+        crate::civilmass::mass_command(&mut cv, &json!({ "set": { "id": id, "parcel": "r1" } }).to_string()).unwrap();
+        crate::civilmass::zone_command(&mut cv, &json!({ "check": "r1" }).to_string()).unwrap();
+        assert!(!cv.message.is_empty(), "the zone check says its result");
+        crate::civilsurvey::survey_command(&mut cv, &json!({ "level": "104.37" }).to_string()).unwrap();
+        assert!(cv.message.contains("104.37"), "{}", cv.message);
+        crate::civilsurvey::survey_command(&mut cv, &json!({ "text": "\\P104.37" }).to_string()).unwrap();
+        assert_eq!(cv.message, "104.37");
+        let chk = json!({ "header": { "INSUNITS": 2 }, "points": [{ "x": 0, "y": 0, "z": 10 }, { "x": 10, "y": 0, "z": 11 }], "layers": [], "projectUnit": "ft", "scale": 1, "crs": { "id": "x" } });
+        crate::civilsurvey::survey_command(&mut cv, &json!({ "check": chk, "file": "a.dwg" }).to_string()).unwrap();
+        assert!(!cv.message.is_empty(), "the survey check says its result");
+        assert!(crate::civilmass::mass_command(&mut cv, "{not json").is_err());
+        assert!(crate::civilsurvey::survey_command(&mut cv, "{not json").is_err());
     }
 }

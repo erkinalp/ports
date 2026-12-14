@@ -28,6 +28,11 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Survey check and levels** (`FP14.civilcraft.2`): `cc_civil::survey` is CivilCraft 0.14.0's `survey.js` (its copy of
+  the shared `lib/survey`): MTEXT/TEXT to plain text, levels from text and block attributes (with the layer and tag
+  rules), levels read from a drawing model, the survey check's issues and stats (units, CRS, far origin, flattened
+  contours, level outliers, duplicates) and the Problems rows, `fileKey` and the remembered tag. `civil.survey` drives
+  it from the command line; `survey.*` script ops exist for the harness; 4 tests from node runs of the module.
 - **Building masses and zoning limits** (`FP14.civilcraft.1`): `cc_civil::massing` (a mass's footprint area, GFA and
   height, the ground under it with the grid samples and cell area, the three base settings' cut and fill, levels,
   push/pull floors, ear-clipping triangulation, the mesh and the plan items) and `cc_civil::zoning` (setbacks per lot
