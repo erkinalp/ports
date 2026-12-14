@@ -316,7 +316,7 @@ pub fn feature_breaklines(features: &[Feature], use_: &str) -> Vec<(Breakline, O
 /// A closed design feature line as a grading item.
 pub enum FeatureItem {
     /// with daylight: a sloped pad (z = the vertices' mean)
-    Pad(Pad),
+    Pad(Box<Pad>),
     /// without: the outline itself is the region and its edge the breakline
     Outline(Vec<P3>),
 }
@@ -328,14 +328,14 @@ pub fn feature_item(f: &Feature) -> Option<FeatureItem> {
     let pts = f.pts.clone();
     let z = pts.iter().fold(0.0, |s, p| s + p.z) / pts.len() as f64;
     if f.daylight {
-        return Some(FeatureItem::Pad(Pad {
+        return Some(FeatureItem::Pad(Box::new(Pad {
             pts: pts.iter().map(|p| PZ { x: p.x, y: p.y, z: Some(p.z) }).collect(),
             z,
             cut: f.cut,
             fill: f.fill,
             name: f.name.clone(),
             ..Pad::default()
-        }));
+        })));
     }
     Some(FeatureItem::Outline(pts))
 }

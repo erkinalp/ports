@@ -1,13 +1,17 @@
 //! cc-civil's `terrain-section.js` and `platform.js` against the values in the frozen 0.14.0 tests
 //! `tests/bin/test-civilcraft-river.mjs` (§ terrain-section) and `tests/bin/test-civilcraft-platform.mjs`
-//! (cut and fill map, depth classes, spot levels, sloped pads, free sections; the project's walled-pad grading itself is
-//! the 0.7.1 sides.js feature, so the pad top is built as a flat TIN here).
+//! (cut and fill map, depth classes, spot levels, sloped pads, free sections). The first tests build the pad top as a
+//! flat TIN; `a_walled_pad_grades_without_an_embankment` uses the project's real walled-pad grading (sides.js in
+//! daylightPad, 0.7.1).
 
 use cc_civil::geo::P2;
 use cc_civil::platform as pf;
+use cc_civil::points::Pt;
+use cc_civil::project::Project;
+use cc_civil::sides as sd;
 use cc_civil::terrain_section as ts;
 use cc_civil::tin::{ZPt, build_surface};
-use serde_json::json;
+use serde_json::{Value, json};
 
 fn near(a: f64, b: f64, tol: f64, what: &str) {
     assert!((a - b).abs() <= tol, "{what}: {a} vs {b} (±{tol})");
@@ -252,4 +256,61 @@ fn free_sections_csv_svg_and_line_cleaning() {
     assert!(!out[0]["name"].as_str().unwrap_or("").chars().any(|c| c.is_control()));
     assert_eq!(out[1]["id"], json!("slx1"), "ids made for lines without one");
     assert_eq!(out[1]["line"].as_array().map(Vec::len), Some(3));
+}
+
+#[test]
+fn a_walled_pad_grades_without_an_embankment() {
+    // the JS platform test's setup: a 5 % slope, a 30 x 20 pad at 105.5 and retaining walls all round 0.05 thick
+    let mut p = Project::new();
+    p.state["units"] = json!("ft");
+    let mut pts = Vec::new();
+    let mut n = 1usize;
+    let mut x = 0.0;
+    while x <= 200.0 {
+        let mut y = 0.0;
+        while y <= 200.0 {
+            pts.push(Pt { n: n.to_string(), x, y, z: Some(100.0 + 0.1 * x), d: "GR".into(), blk: None });
+            n += 1;
+            y += 10.0;
+        }
+        x += 10.0;
+    }
+    p.set_points(pts, "slope.csv");
+    let mut sides = sd::set_side(None, &json!("all"), &json!({ "wall": true }), 4, "ft").expect("sides");
+    sides["wallT"] = json!(0.05);
+    p.change("Pad", &mut |s: &mut Value| {
+        s["pads"] = json!([{ "id": "p1", "name": "House", "pts": [{ "x": 40, "y": 60 }, { "x": 70, "y": 60 }, { "x": 70, "y": 80 }, { "x": 40, "y": 80 }],
+            "z": 105.5, "cut": 2, "fill": 2, "sides": sides }]);
+    });
+    let eg = p.eg();
+    let eg_s = eg.surface.as_ref().expect("existing ground");
+    let g = p.graded();
+    let gs = g.surface.as_ref().expect("a graded surface");
+    assert_eq!(g.regions.iter().filter(|r| r.is_some()).count(), 1, "one walled pad region");
+    assert_eq!(g.items.len(), 1);
+    assert_eq!(g.items[0].kind, "pad");
+    assert!(g.items[0].problems.is_empty(), "{:?}", g.items[0].problems);
+    let rays = g.items[0].info.get("rays").and_then(Value::as_array).cloned().unwrap_or_default();
+    assert!(rays.iter().any(|r| r["kind"] == json!("wall")), "wall rays are made for the walls");
+    assert!(g.items[0].info.get("walls").and_then(Value::as_array).is_some_and(|a| !a.is_empty()), "the walls come out of daylightPad");
+    let regions: Vec<Vec<P2>> = g.regions.iter().flatten().map(|poly| poly.iter().map(|q| P2 { x: q.x, y: q.y }).collect()).collect();
+    let m = pf::depth_map(eg_s, gs, 1.0, Some(&regions), None, 4e6);
+    let cut = m["cut"].as_f64().unwrap_or(0.0);
+    let fill = m["fill"].as_f64().unwrap_or(0.0);
+    assert!((cut - 225.0).abs() <= 14.0, "cut by hand 225, the wall strip the only difference ({cut})");
+    assert!((fill - 225.0).abs() <= 14.0, "fill by hand 225 ({fill})");
+    let max_cut = m["maxCut"].as_f64().unwrap_or(0.0);
+    let max_fill = m["maxFill"].as_f64().unwrap_or(0.0);
+    assert!((max_cut - 1.5).abs() <= 0.12, "deepest cut 1.5 ({max_cut})");
+    assert!((max_fill - 1.5).abs() <= 0.12, "highest fill 1.5 ({max_fill})");
+    // the pad's sides survive the project file
+    let j = p.to_json();
+    let (q, _) = Project::from_json(&j).expect("reopen");
+    let saved = q.state.get("pads").and_then(|v| v.get(0)).and_then(|v| v.get("sides")).cloned().unwrap_or(Value::Null);
+    assert_eq!(saved["wallT"], json!(0.05), "the wall thickness is kept in the file");
+    let (mut q2, _) = Project::from_json(&j).expect("reopen");
+    assert!(
+        q2.graded().items.first().and_then(|i| i.info.get("walls")).and_then(Value::as_array).is_some_and(|a| !a.is_empty()),
+        "a reopened walled pad still has its side settings and grades its walls"
+    );
 }

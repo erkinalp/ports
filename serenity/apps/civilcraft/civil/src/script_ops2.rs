@@ -48,6 +48,9 @@ fn pad_of(v: &Value, opts: Option<&Value>) -> grading::Pad {
         spacing: o_f(opts, "spacing", f64::NAN),
         fan_step: o_f(opts, "fanStep", f64::NAN),
         max_dist: o_f(opts, "maxDist", f64::NAN),
+        sides: crate::sides::clean_sides(v.get("sides"), "ft", 10000).unwrap_or(Value::Null),
+        id: v.get("id").cloned().unwrap_or(Value::Null),
+        about: json!({ "kind": "pad", "id": v.get("id").cloned().unwrap_or(Value::Null) }),
     }
 }
 fn patch_json(p: &grading::Patch) -> Value {
@@ -138,7 +141,7 @@ fn grading_ops(reg: &mut Registry, c: &Call) -> R {
                     items
                         .push((name, grading::Item::Patch(Box::new(move |sf: &Surface| corridor::corridor_patch(sf, al, pr, &asm).patch))));
                 } else {
-                    items.push((name, grading::Item::Pad(pad_of(it, it.get("options")))));
+                    items.push((name, grading::Item::Pad(Box::new(pad_of(it, it.get("options"))))));
                 }
             }
             let build = |p: &[crate::tin::ZPt], b: &[crate::tin::Breakline]| crate::tin::build_surface(p, b, None, 0.0);

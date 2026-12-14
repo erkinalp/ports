@@ -769,7 +769,7 @@ impl Project {
                     id: fv.get("id").cloned().unwrap_or(Value::Null),
                     kind: "feature",
                     name: f.name.clone(),
-                    item: SpecItem::Pad(p),
+                    item: SpecItem::Pad(*p),
                 }),
                 Some(FeatureItem::Outline(pts)) => specs.push(Spec {
                     id: fv.get("id").cloned().unwrap_or(Value::Null),
@@ -796,6 +796,9 @@ impl Project {
                 spacing: o("spacing"),
                 fan_step: o("fanStep"),
                 max_dist: o("maxDist"),
+                sides: crate::sides::clean_sides(p.get("sides"), &units, 10000).unwrap_or(Value::Null),
+                id: p.get("id").cloned().unwrap_or(Value::Null),
+                about: json!({ "kind": "pad", "id": p.get("id").cloned().unwrap_or(Value::Null) }),
             };
             specs.push(Spec {
                 id: p.get("id").cloned().unwrap_or(Value::Null),
@@ -836,7 +839,7 @@ impl Project {
             .enumerate()
             .map(|(k, s)| {
                 let item = match &s.item {
-                    SpecItem::Pad(p) => Item::Pad(p.clone()),
+                    SpecItem::Pad(p) => Item::Pad(Box::new(p.clone())),
                     SpecItem::Outline(pts) => {
                         let name = s.name.clone();
                         let pts = pts.clone();
@@ -1312,10 +1315,16 @@ impl Project {
             }
             let id = idf(d.get("id"), "p", &mut p);
             let name = st(d.get("name"), 120);
-            pads.push(json!({
+            let mut padv = json!({
                 "id": id, "name": if name.is_empty() { t("scene.pad.default", &[]) } else { name }, "pts": q.j(), "z": z,
                 "cut": fin(d.get("cut")).filter(|c| *c > 0.0).unwrap_or(2.0), "fill": fin(d.get("fill")).filter(|c| *c > 0.0).unwrap_or(2.0),
-            }));
+            });
+            if let Some(sd) = crate::sides::clean_sides(d.get("sides"), units, 10000)
+                && let Some(o) = padv.as_object_mut()
+            {
+                o.insert("sides".into(), sd);
+            }
+            pads.push(padv);
         }
         // features, parcels
         let mut feats = Vec::new();

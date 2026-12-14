@@ -265,9 +265,13 @@ baseline is listed here.
   area, tallest / average), sideWarnings (`grade.wall.tall`, `grade.slope.steep`, the shared problem shape),
   wallSceneItems (outer face, ends, ticks every 3 mm of paper, heights at ends / tallest), wallSolids for 3D. `sd.*`
   script ops and `civil.sides` (parse / label / clean / set / wall quantities / warnings); 4 tests from a node run of
-  the frozen module (`tests/sides.rs`). Open: laying the sides into the pad's grading (`daylightPad` walls / the wall
-  ray kind in `grading.js`, and the wall warnings in the graded pad's problems), the pad's `sides` kept in the project
-  file and cleaned on load, and the pad dialog's side controls / wall plan layers / 3D wall solids in the scene.
+  the frozen module (`tests/sides.rs`). Open: the pad dialog's side controls / wall plan layers / 3D wall solids in
+  the scene and showing the warnings in the Problems panel. **Updated by FP14.civilcraft.18:** the sides are now laid
+  into the pad's grading — `Pad` carries `sides` / `id` / `about`, `daylightPad` uses each side's cut / fill or a wall
+  ray (thickness out to the ground, a mitre where two walls meet, wall ends and edge rays), rays carry their side `k`,
+  `Daylight` gains `walls` (wallRuns) and `warnings` (sideWarnings) when the pad has side settings, and the pad's
+  `sides` is cleaned and kept through the project file (read and wrote). The platform test's walled pad now grades
+  through the project (walls all round, wallT 0.05; cut / fill 225 within 14, extremes 1.5 within 0.12).
 
 - **Contour smoothing (FP14.civilcraft.17).** `cc_civil::contour_smooth` is `contour-smooth.js` (0.9.1, /suggest #1500):
   LEVELS none / light (handle 1/6, band 0.10) / strong (handle 1/3, band 0.25); `smoothContours` returns the traced

@@ -28,6 +28,10 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Pad sides in the grading** (`FP14.civilcraft.18`): `daylightPad` honours each side's own cut / fill slopes and
+  vertical walls (wall thickness, mitre at two walls, ends and edge rays, the pad side carried on every ray), the pad's
+  walls and warnings come out of the grading, and the pad's `sides` survive the project file. The platform test's
+  walled pad now grades through the project.
 - **Contour smoothing** (`FP14.civilcraft.17`): `contour-smooth.js` — light and strong smoothing of the traced contours by
   cubic Bézier pieces with Catmull–Rom tangents, handles shortened until inside the triangle and elevation band,
   kinks kept on breaklines. `civil.contoursmooth` and `cs.*` ops; 2 tests of the JS test's guarantees on a curved TIN.

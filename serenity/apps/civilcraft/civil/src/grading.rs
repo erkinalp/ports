@@ -23,6 +23,8 @@ pub struct Ray {
     pub edge: Option<usize>,
     /// its start elevation (set by daylightPad)
     pub z0: Option<f64>,
+    /// the pad side it leaves (with sides.js settings; every edge ray then carries k)
+    pub k: Option<i64>,
 }
 impl J for Ray {
     fn j(&self) -> Value {
@@ -36,6 +38,7 @@ impl J for Ray {
             .set("kind", self.kind)
             .opt("z0", self.z0)
             .opt("edge", self.edge)
+            .opt("k", self.k)
             .done()
     }
 }
@@ -43,7 +46,18 @@ impl J for Ray {
 /// `castSlope(surface, p0, ux, uy, z, cut, fill, { rate, step, far })`.
 #[allow(clippy::too_many_arguments)]
 pub fn cast_slope(surface: &Surface, p0: P2, ux: f64, uy: f64, z: f64, cut: f64, fill: f64, rate: f64, step: f64, far: f64) -> Ray {
-    let mk = |x: f64, y: f64, zz: f64, d: f64, kind: &'static str| Ray { x0: p0.x, y0: p0.y, x, y, z: zz, d, kind, edge: None, z0: None };
+    let mk = |x: f64, y: f64, zz: f64, d: f64, kind: &'static str| Ray {
+        x0: p0.x,
+        y0: p0.y,
+        x,
+        y,
+        z: zz,
+        d,
+        kind,
+        edge: None,
+        z0: None,
+        k: None,
+    };
     let Some(z0) = surface.elevation_at(p0.x, p0.y, 1e-6) else { return mk(p0.x, p0.y, z, 0.0, "off") };
     if (z0 - z).abs() < 1e-9 {
         return mk(p0.x, p0.y, z, 0.0, "flat");
@@ -96,6 +110,10 @@ pub struct Pad {
     pub spacing: f64,
     pub fan_step: f64,
     pub max_dist: f64,
+    /// 0.7.1 71.22: the pad's side settings (sides.js), null for a plain pad
+    pub sides: Value,
+    pub id: Value,
+    pub about: Value,
 }
 impl Default for Pad {
     fn default() -> Self {
@@ -108,6 +126,9 @@ impl Default for Pad {
             spacing: f64::NAN,
             fan_step: f64::NAN,
             max_dist: f64::NAN,
+            sides: Value::Null,
+            id: Value::Null,
+            about: Value::Null,
         }
     }
 }
@@ -119,10 +140,21 @@ pub struct Daylight {
     pub daylight: Vec<P3>,
     pub problems: Vec<String>,
     pub poly: Vec<PZ>,
+    /// sides.js: the retaining wall runs and their warnings (only when the pad has side settings)
+    pub walls: Vec<Value>,
+    pub warnings: Vec<Value>,
+    pub has_sides: bool,
 }
 impl J for Daylight {
     fn j(&self) -> Value {
-        crate::jo! { "rays" => self.rays, "daylight" => self.daylight, "problems" => self.problems, "poly" => self.poly }
+        let mut v = crate::jo! { "rays" => self.rays, "daylight" => self.daylight, "problems" => self.problems, "poly" => self.poly };
+        if self.has_sides
+            && let Some(m) = v.as_object_mut()
+        {
+            m.insert("walls".into(), Value::Array(self.walls.clone()));
+            m.insert("warnings".into(), Value::Array(self.warnings.clone()));
+        }
+        v
     }
 }
 
@@ -136,11 +168,24 @@ pub fn daylight_pad(surface: &Surface, pad: &Pad) -> Daylight {
         .filter(|(i, p)| *i == 0 || pad.pts.get(i.wrapping_sub(1)).is_some_and(|a| hypot(p.x - a.x, p.y - a.y) > 1e-9))
         .map(|(_, p)| *p)
         .collect();
+    // 0.7.1 71.22: remember each kept vertex's index in pad.pts (_k of the JS); a reversed polygon keeps them reversed
+    let mut ks: Vec<usize> = pad
+        .pts
+        .iter()
+        .enumerate()
+        .filter(|(i, p)| *i == 0 || pad.pts.get(i.wrapping_sub(1)).is_some_and(|a| hypot(p.x - a.x, p.y - a.y) > 1e-9))
+        .map(|(i, _)| i)
+        .collect();
+    let rev = crate::tin::poly_area(&filtered) < 0.0;
     let mut poly = ccw(&filtered);
+    if rev {
+        ks.reverse();
+    }
     if poly.len() > 2 {
         let (f0, fl) = (poly.first().copied().unwrap_or_default(), poly.last().copied().unwrap_or_default());
         if hypot(f0.x - fl.x, f0.y - fl.y) < 1e-9 {
             poly.pop();
+            ks.pop();
         }
     }
     if poly.len() >= 4 && self_crosses(&poly) {
@@ -181,42 +226,104 @@ pub fn daylight_pad(surface: &Surface, pad: &Pad) -> Daylight {
         let l = hypot(b.x - a.x, b.y - a.y);
         ((b.y - a.y) / l, -(b.x - a.x) / l, l)
     };
-    let cast = |p0: P2, ux: f64, uy: f64, rate: f64, z0: f64| {
-        let mut r = cast_slope(surface, p0, ux, uy, z0, cut, fill, rate, max(sp / 4.0, 0.05), far);
+    #[derive(Clone, Copy)]
+    struct Side {
+        k: i64,
+        wall: bool,
+        cut: f64,
+        fill: f64,
+    }
+    let s_val = pad.sides.is_object().then_some(&pad.sides);
+    let wall_t = s_val.and_then(|s| s.get("wallT")).and_then(Value::as_f64).filter(|v| *v > 0.0).unwrap_or(0.0);
+    let side_of = |i: usize| -> Side {
+        let k0 = if rev { ks.get((i + 1) % n).copied().unwrap_or(0) } else { ks.get(i).copied().unwrap_or(0) };
+        let k = i64::try_from(k0).unwrap_or(-1);
+        let e = s_val.and_then(|s| s.get("edges")).and_then(Value::as_array).and_then(|a| a.get(k0)).filter(|e| e.is_object());
+        Side {
+            k,
+            wall: e.is_some_and(|e| crate::js::truthy(e.get("wall"))) && wall_t > 0.0,
+            cut: e.and_then(|e| e.get("cut")).and_then(Value::as_f64).filter(|v| *v > 0.0).unwrap_or(cut),
+            fill: e.and_then(|e| e.get("fill")).and_then(Value::as_f64).filter(|v| *v > 0.0).unwrap_or(fill),
+        }
+    };
+    let cast = |p0: P2, ux: f64, uy: f64, rate: f64, z0: f64, sd: Option<Side>| {
+        let (c0, f0) = sd.map_or((cut, fill), |s| (s.cut, s.fill));
+        let mut r = cast_slope(surface, p0, ux, uy, z0, c0, f0, rate, max(sp / 4.0, 0.05), far);
         r.z0 = Some(z0);
+        if let Some(sd) = sd {
+            r.k = Some(sd.k);
+        }
         r
+    };
+    // 0.7.1 71.22: a wall side's ray: the wall's thickness out to the ground behind (or in front of) it, no slope
+    let wall = |p0: P2, ux: f64, uy: f64, d: f64, z0: f64, k: i64| -> Ray {
+        let x = p0.x + ux * d;
+        let y = p0.y + uy * d;
+        let g = surface.elevation_at(x, y, 1e-6);
+        Ray {
+            x0: p0.x,
+            y0: p0.y,
+            x,
+            y,
+            z: g.unwrap_or(z0),
+            d,
+            kind: if g.is_some() { "wall" } else { "off" },
+            edge: None,
+            z0: Some(z0),
+            k: Some(k),
+        }
     };
     for i in 0..n {
         let v = pg(i);
         let n_in = edge_n((i + n - 1) % n);
         let n_out = edge_n(i);
+        let s_in = side_of((i + n - 1) % n);
+        let s_out = side_of(i);
         let turn = (n_in.0 * n_out.1 - n_in.1 * n_out.0).jatan2(n_in.0 * n_out.0 + n_in.1 * n_out.1); // > 0 at a convex corner
-        if turn > 1e-9 {
+        if s_in.wall && s_out.wall && turn.abs() > 1e-9 {
+            let (bx, by) = (n_in.0 + n_out.0, n_in.1 + n_out.1);
+            let l = hypot(bx, by);
+            rays.push(wall(v.xy(), bx / l, by / l, wall_t / max(0.25, (turn.abs() / 2.0).jcos()), zv(&v), s_out.k));
+        } else if turn > 1e-9 {
             let a0 = n_in.1.jatan2(n_in.0);
             let k = max(1.0, (turn / fan_step).ceil());
-            let mut j = 0.0;
+            if s_in.wall {
+                rays.push(wall(v.xy(), n_in.0, n_in.1, wall_t, zv(&v), s_in.k));
+            }
+            let mut j = if s_in.wall { 1.0 } else { 0.0 };
+            let j_end = if s_out.wall { k - 1.0 } else { k };
             // Spec gap: a fan step of 0 makes the JS loop forever; capped here
-            while j <= k && j <= 1e6 {
+            while j <= j_end && j <= 1e6 {
                 let a = a0 + (turn * j) / k;
-                rays.push(cast(v.xy(), a.jcos(), a.jsin(), 1.0, zv(&v)));
+                let sd = if j * 2.0 <= k { if s_in.wall { s_out } else { s_in } } else { if s_out.wall { s_in } else { s_out } };
+                rays.push(cast(v.xy(), a.jcos(), a.jsin(), 1.0, zv(&v), Some(sd)));
                 j += 1.0;
+            }
+            if s_out.wall {
+                rays.push(wall(v.xy(), n_out.0, n_out.1, wall_t, zv(&v), s_out.k));
             }
         } else if turn < -1e-9 {
             let bx = n_in.0 + n_out.0;
             let by = n_in.1 + n_out.1;
             let l = hypot(bx, by);
-            rays.push(cast(v.xy(), bx / l, by / l, (turn.abs() / 2.0).jcos(), zv(&v)));
+            let sd = if s_in.wall { s_out } else { s_in };
+            rays.push(cast(v.xy(), bx / l, by / l, (turn.abs() / 2.0).jcos(), zv(&v), Some(sd)));
             concave.push(Concave { i, v, bx: bx / l, by: by / l });
+        } else if s_out.wall || s_in.wall {
+            rays.push(wall(v.xy(), n_out.0, n_out.1, wall_t, zv(&v), if s_out.wall { s_out.k } else { s_in.k }));
         } else {
-            rays.push(cast(v.xy(), n_out.0, n_out.1, 1.0, zv(&v)));
+            rays.push(cast(v.xy(), n_out.0, n_out.1, 1.0, zv(&v), Some(s_out)));
         }
         // along the edge
         let b = pg((i + 1) % n);
         let m = max(1.0, (n_out.2 / sp).ceil());
         let mut j = 1.0;
-        while j < m {
+        while j < m && j <= 1e6 {
             let tt = j / m;
-            let mut r = cast(p2(v.x + (b.x - v.x) * tt, v.y + (b.y - v.y) * tt), n_out.0, n_out.1, 1.0, zv(&v) + (zv(&b) - zv(&v)) * tt);
+            let p = p2(v.x + (b.x - v.x) * tt, v.y + (b.y - v.y) * tt);
+            let ze = zv(&v) + (zv(&b) - zv(&v)) * tt;
+            let mut r =
+                if s_out.wall { wall(p, n_out.0, n_out.1, wall_t, ze, s_out.k) } else { cast(p, n_out.0, n_out.1, 1.0, ze, Some(s_out)) };
             r.edge = Some(i);
             rays.push(r);
             j += 1.0;
@@ -248,7 +355,18 @@ pub fn daylight_pad(surface: &Surface, pad: &Pad) -> Daylight {
     if bad == 0 && self_crosses(&daylight) {
         problems.push(t("grade.daycross", &[]));
     }
-    Daylight { rays, daylight, problems, poly }
+    let mut walls: Vec<Value> = Vec::new();
+    let mut warnings: Vec<Value> = Vec::new();
+    let has_sides = s_val.is_some();
+    if has_sides {
+        let rays_v: Vec<Value> = rays.iter().map(|r| r.j()).collect();
+        walls = crate::sides::wall_runs(&rays_v);
+        let dl = serde_json::json!({ "rays": rays_v, "walls": walls, "problems": problems });
+        let pad_v =
+            serde_json::json!({ "id": pad.id, "name": pad.name, "cut": pad.cut, "fill": pad.fill, "sides": pad.sides, "about": pad.about });
+        warnings = crate::sides::side_warnings(&dl, &pad_v);
+    }
+    Daylight { rays, daylight, problems, poly, walls, warnings, has_sides }
 }
 
 /// What a graded item puts into the surface (`padPatch` / `corridorPatch` / feature-line patches).
@@ -264,7 +382,7 @@ pub struct Patch {
 
 /// A graded item: a pad, or anything that patches the surface.
 pub enum Item<'a> {
-    Pad(Pad),
+    Pad(Box<Pad>),
     Patch(Box<dyn Fn(&Surface) -> Patch + 'a>),
 }
 
