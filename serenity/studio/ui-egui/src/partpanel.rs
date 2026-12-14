@@ -1219,6 +1219,9 @@ fn parameters(ui: &mut egui::Ui, pv: &mut PartView, t: &Tokens, act: &mut Cmd) {
     crate::shell::sub(ui, t, &tr("ui.params.vars"));
     let p = PP::params_of(&pv.part);
     let ev = cc_part::params::evaluate_vars(&p, None);
+    // 0.14 MW.358: the parameters that are lengths show in the part's unit
+    let len_names = PP::length_names(&pv.part);
+    let units = cc_part::drawing_units::read_units(pv.part.get("sizeUnits"));
     egui::Grid::new("pc-vars").num_columns(3).striped(true).spacing([6.0, 3.0]).show(ui, |ui| {
         for k in ["ui.params.col.name", "ui.params.col.expr", "ui.params.col.value"] {
             crate::shell::note(ui, t, &tr(k));
@@ -1232,7 +1235,14 @@ fn parameters(ui: &mut egui::Ui, pv: &mut PartView, t: &Tokens, act: &mut Cmd) {
             }
             let value = match (ev.values.get(&v.name), ev.errors.get(&v.name)) {
                 (_, Some(e)) => RichText::new(format!("⚠ {e}")).small().color(t.text_strong),
-                (Some(x), None) => RichText::new(show_num(*x)).monospace().color(t.text),
+                (Some(x), None) => {
+                    let text = if len_names.contains(&v.name) {
+                        cc_part::part_units::show(*x, "length", units.as_ref())
+                    } else {
+                        show_num(*x)
+                    };
+                    RichText::new(text).monospace().color(t.text)
+                }
                 _ => RichText::new(""),
             };
             ui.label(value);
