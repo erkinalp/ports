@@ -1,0 +1,74 @@
+# Forward-porting DetailCraft to 0.14.0
+
+Status: **in progress.** DetailCraft's Rust tree (`apps/detailcraft/detail`, `apps/detailcraft/io-detail`) was complete at
+0.5 when this work started. This plan brings the app's own modules and its copies of the shared 0.12.1/0.14.0 modules
+forward to the JavaScript releases, targeting the `detailcraft-v0.12.1` and `detailcraft-v0.14.0` tags of
+`getcadcraft/detailcraft`, not 0.14.2. The workspace version is already 0.14.0.
+
+Reference checkout: `/media/erkinalp/SteamLibrary/work/cadcraft-port/js-apps/detailcraft` (read-only; `app/` is the
+development tree at `detailcraft-v0.14.0`, with `v0.5.0` and `detailcraft-v0.12.1` tags present). `app/addons` is out
+of scope (AGENTS.md section 15). Help language subfolders and `tests/tools` huge fixtures are not checked out; English
+help is top-level `app/help/*.md`, and `git show <tag>:<path>` / `sparse-checkout add` fetch what a slice needs.
+
+## The measured delta (0.5 -> 0.14.0, `app/`)
+
+DetailCraft's 0.14.0 tree has 823 JavaScript files (about 78,000 lines) outside `addons`, `app/help` and the shared
+language folder; 75 top-level English help topics against 42 at 0.5 (33 new). Its language catalogs grew 1,545 ->
+3,799 (0.12.1) -> 4,553 (0.14.0) English keys; es-MX has 1,545 -> 3,753 -> 4,286. The 0.5 Rust tree carries 24,892
+lines in `cc-detail` and `cc-io-detail`.
+
+New help topics, 0.5 -> 0.12.1: `check-against-ids, concrete-and-seismic, concrete-column-reinforcement,
+constructability, design-checks, elevation-depth, erection-movie, follow-in-live, foundation-checks, frame-analysis,
+framing-panels, issues-and-revisions, mitres, my-objects, rebar-congestion, reference-pictures, reinforced-concrete,
+steel-stair, supplier-stock, usd, weld-checks, wind-seismic-combinations` plus `whats-new-0-7/9/10/11/12`.
+New help topics, 0.12.1 -> 0.14.0: `connection-checks, connection-templates, plant-steel, shaped-plates, split-view,
+tapered-beam`.
+
+Feature delta: reinforced concrete (`app/rc/`, `app/rc-*.js`), wind/seismic combinations; frame analysis (`app/fem/`,
+`app/frame/`), design/weld/connection/foundation checks, constructability, connection templates; mitres, steel stair
+(`app/steelstair/`), plant steel (`app/plantsteel/`), shaped plates, tapered/built-up beam, framing panels, erection
+movie, elevation depth, supplier stock; check against IDS (`app/ids/`), issues/revisions (`app/issues*.js`,
+`app/issuelog/`), reference pictures, `myobjects/`, `split-view`/`viewports-four.js`, USD (`app/usd/`), follow in live
+(`live-classroom.js`, `live-follow.js`, `live-presence.js`, `live-state.js`), workspace (`workspace-detailcraft.js`),
+unit prefs/settings/table (`unit-*.js`), undo hook/report, shell mount.
+
+## Slice plan
+
+Each slice: read the JS source; port its tests and fixtures first; implement the Rust model/algorithms/commands; then UI
+in `studio/ui-egui` (app-specific modules preferred); add lang keys to `assets/lang/detailcraft/...` (en + es-MX);
+update docs; commit as `FP14.detailcraft.<n>:`.
+
+| # | Slice | Reference modules | State |
+|---|---|---|---|
+| D1 | Release catalogs and help: the 0.12.1 and 0.14.0 language overlays (en + es-MX, laid over the frozen 0.5 catalogs) and the 33 new English help topics | `app/lang/*.json`, `app/help/*.md` | **landed** (FP14.detailcraft.1) |
+| D2 | Elevation depth: project default `state.elevDepth`, per-elevation `grid.depth`, clean/fallback rules, elevation sheet band, 3D cut planes and window selection | `elevdepth.js`, `model.js`, `drawings.js`, `view3d.js`, `winsel.js` | planned |
+| D3 | Plant steel generator: rack / platform / guard / ladder records, rules and citations, clean, build, cut list and CSV, platform edges, member counts | `plantsteel/plantsteel.js` | planned |
+| D4 | Rebar congestion: clear spacing need (`clearNeed`), congestion map grid over a footing, problems | `congestion.js`, `rebar.js` | planned |
+| D5 | Connection templates: clean/fit/use templates, project + local lists, end-plate fitting | `conn-templates.js`, `connections.js`, `model.js` | planned |
+| D6 | Shaped plates and cutting DXF: outline/bulge/arc geometry, area, outline of a part, DXF R12 cutting files | `plate.js`, `cutfile.js` | planned |
+| D7 | Tapered built-up I-beam: `builtup.js` model pieces, clean, add/update/read | `builtup.js`, `plate.js`, `model.js` | planned |
+| D8 | Units: the shared unit table (`convert`, `parse`, `format`, `byInsunits`), prefs and settings | `unit-table.js`, `unit-prefs.js`, `unit-settings.js` | planned |
+
+Not started (remaining large slices): reinforced concrete and seismic/wind combinations (`app/rc/`, `rc-*.js`),
+frame analysis and FEM (`app/fem/`, `app/frame/`), design/weld/joint checks (`analysis*.js`, `joint-check*.js`,
+`frame-joint-en.js`), foundation checks (`foundation.js`), constructability (`constructability.js`), mitres
+(`connections.js` mitre paths, `mitre-*.js`), steel stairGenerator (`steelstair/steelstair.js`), framing panels
+(`framing.js`), erection movie (`erection*.js`), supplier stock (`lib-supply/supply.js`), reference pictures
+(`reference*.js`), check against IDS (`app/ids/`), issues and revisions (`issues*.js`, `issuelog/`), follow in live
+(`live-classroom.js`, `live-follow.js`, `live-presence.js`), my objects (`myobjects/`), split view
+(`viewports-four.js`), USD (`app/usd/`), workspace/profile shell (`workspace-detailcraft.js`, `shell-mount.js`,
+`undo-hook.js`, `undo-report.js`), unit prefs UI wiring, and the app's copies of shared modules.
+
+## Rules for every slice
+
+- The reference module is read as source; behaviour is pinned by ported tests before the Rust code lands (expected
+  values from the JS module run under `node` where the JS test is not checked out).
+- Commands follow the app's existing `detail.*` command-table convention in `studio/ui-egui/src/detailview.rs`
+  (every user-visible behaviour has a command with params documentation, enabled reason and a test).
+- No `unsafe`/`unwrap`/`panic`; Apache-2.0 headers; tests; keep the branch compiling. `docs/gaps.md`, `ROADMAP.md`,
+  `CHANGELOG.md` and this plan are updated with each slice. One task id per commit (`FP14.detailcraft.<n>`), no
+  trailers; commit as CadCraft <ddgconsultant@getcadcraft.com>.
+- Build hygiene: use `CARGO_TARGET_DIR=/media/erkinalp/SteamLibrary/work/targets/detailcraft`, `CARGO_BUILD_JOBS=2`,
+  `CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=0`; on this host `cc-cad` crashes rustc at the workspace's
+  `opt-level = 1`, so tests also set `CARGO_PROFILE_DEV_OPT_LEVEL=0`. Clear the failing crate's artifacts after a
+  rustc crash before retrying.

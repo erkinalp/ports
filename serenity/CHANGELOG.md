@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — DetailCraft 0.14.0 forward-port
+
+- `FP14.detailcraft.1`: DetailCraft's 0.12.1 and 0.14.0 language additions are shipped as overlay catalogs
+  (`assets/lang/detailcraft/0.12.1/{en,es-MX}.json`, `assets/lang/detailcraft/0.14.0/{en,es-MX}.json`), laid over the
+  frozen 0.5 catalogs by `cc_detail::i18n`; and the 33 English help topics the 0.12.1 and 0.14.0 releases added are in
+  the help panel (`studio/ui-egui/help/detailcraft/`, `help_files.rs`). Plan and open slices:
+  `docs/forward-port-detailcraft-0.14.md`.
+
 ## 2026-12-11 — the tree moves to the ports repository
 
 - The tree moved from `getcadcraft/cadcraft-rust` to `getcadcraft/ports`, under `serenity/`, with its whole history:

@@ -9,6 +9,23 @@
 The plan is [forward-port-0.14.0.md](forward-port-0.14.0.md). Each item says what landed and what it leaves open. The
 commands ask on the command line: none of 0.14.0's new dialogs and panels is built.
 
+### DetailCraft (FP14.detailcraft)
+
+The plan is [forward-port-detailcraft-0.14.md](forward-port-detailcraft-0.14.md). DetailCraft's Rust tree was complete
+at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `detailcraft-v0.14.0`.
+
+- **D1, release catalogs and help (FP14.detailcraft.1).** The 0.12.1 and 0.14.0 language additions are in
+  `assets/lang/detailcraft/{0.12.1,0.14.0}/{en,es-MX}.json` (keys and texts unchanged: 2,254 + 754 English keys,
+  2,208 + 533 es-MX keys) and are laid over the frozen 0.5 catalogs in `cc_detail::i18n` (the later release wins for a
+  key 0.5 lacks; 0.5 texts stay where the 0.5 file has the key). All 33 new English help topics are in
+  `studio/ui-egui/help/detailcraft/` and in `help_files.rs`. Open: the existing 0.5 help topics' 0.14 wording and the
+  translated help catalogs; the UI panels that the new topics describe wait for their slices.
+- **Not started.** All feature slices of the plan (elevation depth, plant steel, rebar congestion, connection
+  templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
+  analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
+  erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
+  view, USD, workspace/shell, undo hook/report, shared live/classroom/presence).
+
 - **T1, drawing tools (FP14.10–14).** READYOUTLINE / -READYOUTLINE, QRCODE, TCIRCLE, CHAMFERNOTE and BOXJOINT /
   -BOXJOINT are in the engine with the reference's prompts, options, defaults and lines, each one undo step, their
   models in `cc_cad_geom` (`outlines`, `qrencode`, `tcircle`, `chamfernote`, `boxjoint`) checked against the reference
