@@ -69,6 +69,7 @@ pub mod civilprops;
 pub mod civilsections;
 pub mod civilsheets;
 pub mod civilsuper;
+pub mod civilsurfaceedit;
 pub mod civilsurvey;
 pub mod civilterrain;
 pub mod civiltools;

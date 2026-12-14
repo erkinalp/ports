@@ -2648,6 +2648,7 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         "civil.survey" => crate::civilsurvey::survey_command(cv, &name)?,
         "civil.ground" => crate::civilground::ground_command(cv, &name)?,
         "civil.terrainfilter" => crate::civilfilter::terrainfilter_command(cv, &name)?,
+        "civil.surfaceedit" => crate::civilsurfaceedit::surfaceedit_command(cv, &name)?,
         "civil.units" => crate::civilunits::units_command(cv, &name)?,
         "civil.gis.use" => cv.use_open(&name)?,
         "civil.gis.use.dlg" => cv.use_cmd(&name)?,
@@ -3390,5 +3391,32 @@ mod tests {
         crate::civilfilter::terrainfilter_command(&mut cv, &json!({ "remove": "tf1" }).to_string()).unwrap();
         assert!(arr(cv.project.state.get("terrainFilters")).is_empty());
         assert!(crate::civilfilter::terrainfilter_command(&mut cv, "{not json").is_err());
+    }
+
+    #[test]
+    fn surfaceedit_command_edits_boundary_and_tin() {
+        let mut cv = CivilView::sample();
+        cv.project.change("Boundary", &mut |s: &mut Value| {
+            s["surface"]["boundary"] = json!([{ "x": 0, "y": 0 }, { "x": 100, "y": 0 }, { "x": 100, "y": 100 }, { "x": 0, "y": 100 }]);
+        });
+        let before = cv.project.undo_stack.len();
+        crate::civilsurfaceedit::surfaceedit_command(&mut cv, &json!({ "boundary": { "insert": { "k": 0, "u": 0.5 } } }).to_string())
+            .unwrap();
+        assert_eq!(cv.project.state["surface"]["boundary"].as_array().map(Vec::len), Some(5));
+        assert_eq!(cv.project.undo_stack.len(), before + 1);
+        assert!(
+            crate::civilsurfaceedit::surfaceedit_command(
+                &mut cv,
+                &json!({ "boundary": { "move": { "i": 1, "x": 50, "y": 500 } } }).to_string()
+            )
+            .is_err(),
+            "a crossing move is refused"
+        );
+        crate::civilsurfaceedit::surfaceedit_command(&mut cv, &json!({ "edit": { "k": "add", "x": 25, "y": 25, "z": 300 } }).to_string())
+            .unwrap();
+        assert_eq!(cc_civil::js::arr(cv.project.state["surface"].get("edits")).len(), 1);
+        crate::civilsurfaceedit::surfaceedit_command(&mut cv, &json!({ "clear": "edits" }).to_string()).unwrap();
+        assert!(cv.project.state["surface"].get("edits").is_none());
+        assert!(crate::civilsurfaceedit::surfaceedit_command(&mut cv, "{not json").is_err());
     }
 }

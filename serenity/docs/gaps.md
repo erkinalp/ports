@@ -192,6 +192,18 @@ baseline is listed here.
   (`terrains.js`, `cleanTerrain` / `p.terrainBuilt`, state `terrains` in a file), the filters' UI list and editor, the
   design-object list (`designObjects`, terrain-objects.js) and `terrain-regions`' use by templates and sections.
 
+- **Editing the existing ground (FP14.civilcraft.9).** `cc_civil::surface_edit` is `surface-edit.js` (0.13.1 s-2582):
+  the boundary (`isSimple`, `nearestSide`, `insertVertex`, `moveVertex`, `removeVertex`), the edit records of a TIN
+  (`cleanEdits`: added / removed point, deleted triangle by its corners, deleted triangles by a line, flipped edge),
+  `triangleAt`, `nearestVertex`, `flipAt` (border / fixed / concave refusals), `crossedBy`, `buildEdited` (removed and
+  added points, triangulated, flips in order, deletions last, dormant edits reported) and `editTin`. The report carries
+  `edits: [{ state, n }]`, `surface.edits` is read from and saved in the project file, `eg()` applies the edits to a
+  point-built ground and to a TIN read from a file. `se.*` script ops, `civil.surfaceedit` (boundary insert / move /
+  remove, append one edit, clear, facts) and 3 tests from the JS test's boundary, edits, TIN and untrusted sections
+  (`apps/civilcraft/civil/tests/surface_edit.rs`). Open: the Edit surface tools in the window (the pick / drag UI and
+  `surface-edit-ui`), the station-offset input of the same JS test (`station-offset.js`, C9), and
+  `se.note.dormant` / `se.note.none-left` words in the 0.14.0 catalog are already there.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

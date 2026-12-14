@@ -573,7 +573,12 @@ impl Project {
         self.memo("eg", deps, |p| {
             if let Some(tin) = sget(&p.state, &["surface", "tin"]).filter(|v| crate::js::truthy(Some(v))) {
                 let (pts, faces) = Project::tin_of(tin);
-                return tin::surface_from_faces(&pts, &faces);
+                let built = tin::surface_from_faces(&pts, &faces);
+                let edits = arr(sget(&p.state, &["surface", "edits"])).to_vec();
+                if !edits.is_empty() {
+                    return crate::surface_edit::edit_tin(built, &edits);
+                }
+                return built;
             }
             let no_bl = arr(sget(&p.state, &["surface", "breaklines"])).is_empty();
             if p.points.is_empty() && no_bl && !p.features().iter().any(|f| f.use_ == "eg") {
@@ -598,6 +603,10 @@ impl Project {
                 )
             {
                 return g.built;
+            }
+            let edits = arr(sget(&p.state, &["surface", "edits"])).to_vec();
+            if !edits.is_empty() {
+                return crate::surface_edit::build_edited(&pts, &bl, bnd.as_deref(), p.max_edge(), &edits);
             }
             tin::build_surface(&pts, &bl, bnd.as_deref(), p.max_edge())
         })
@@ -1094,6 +1103,10 @@ impl Project {
         surf.insert("maxEdge".into(), crate::js::jnum(fin(sf.get("maxEdge")).filter(|m| *m >= 0.0).unwrap_or(0.0)));
         if let Some(ff) = fin(sf.get("flatFix")).filter(|v| *v > 0.0) {
             surf.insert("flatFix".into(), crate::js::jnum(ff));
+        }
+        let edits = crate::surface_edit::clean_edits(sf.get("edits"));
+        if !edits.is_empty() {
+            surf.insert("edits".into(), Value::Array(edits));
         }
         let mut tin_v = Value::Null;
         if let Some(tn) = sf.get("tin")

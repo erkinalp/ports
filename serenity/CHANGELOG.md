@@ -28,6 +28,10 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Editing the existing ground** (`FP14.civilcraft.9`): `surface-edit.js` (boundary corners added, moved and removed while
+  the outline stays simple; TIN edits kept in the file: added and removed points, deleted triangles and lines, flipped
+  edges; dormant edits reported; a TIN read from a file takes the edits). `eg()` applies them, `civil.surfaceedit` edits
+  the boundary or appends an edit (one undo step each), `se.*` script ops and 3 tests from the JS test.
 - **Terrain filters and template regions** (`FP14.civilcraft.8`): `terrain-filters.js` (6: match records cleaned,
   feature lines picked by tag / name / elevations / box or closed-line area, design objects by kind / name / id / ticked
   ids, add-by-filter and update with held members and remembered filters, export / import) and `terrain-regions.js`

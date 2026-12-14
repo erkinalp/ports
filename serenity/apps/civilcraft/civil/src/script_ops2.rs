@@ -80,6 +80,7 @@ pub fn handle(reg: &mut Registry, c: &Call) -> R {
         "survey" => crate::script_survey::handle(reg, c),
         "ground" => crate::script_ground::handle(reg, c),
         "tf" | "treg" => crate::script_terrain::handle(reg, c),
+        "se" => crate::script_se::handle(reg, c),
         "unit" => crate::script_unit::handle(reg, c),
         _ => None,
     }

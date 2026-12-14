@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.civilcraft.9: editing the existing ground (`surface-edit.js`): simple-boundary edits, clean edits (add/rm/tri/line/flip), `triangleAt` / `nearestVertex` / `flipAt` / `crossedBy`, `buildEdited` / `editTin`, report `edits`, project file `surface.edits`, `eg()` applies them; `se.*` ops, `civil.surfaceedit`, 3 tests from the JS test.
 - 2026-12-14 FP14.civilcraft.8: terrain filters and template regions (`terrain-filters.js`, `terrain-regions.js`): match records and matching features / objects, add-by-filter and update over state, export / import, region has / bounds / outlines / spans; feature `tag` and `construction` saved; project `terrainFilters`; `tf.*`/`treg.*` ops, `civil.terrainfilter`, 3 tests from the JS CV.6 section.
 - 2026-12-14 FP14.civilcraft.7: terrain from contours (`ground-surface.js`): contour levels and checks, simplify / two-point placement, flat-triangle fixing, the ground builder with thinning and `groundFromContours`; `surface.flatFix` in `eg()`, `ground.*` ops, `civil.ground` (build keeps the TIN in the project), 3 tests from the JS test.
 - 2026-12-14 FP14.civilcraft.3: the shared unit table and unit preferences (`unit-table.js`, `unit-prefs.js`): 69 units with their exact fractions and marks, convert / parse / format (ft-in, dms, H:V, rise:run), $INSUNITS, the prefs model, `civil.units`, `unit.*` ops and 3 tests from node runs.
