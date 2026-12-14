@@ -68,6 +68,15 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   vertical effect, overstrength and dedup. Four tests ported from `tests/tools/frame/test-wind-seismic.mjs` (published
   worked examples, closed forms, combos). Open: `windCase` / `loads-asce7.js` (`floorCase`, `approxPeriod`,
   `seismicCs`, `elf`, `cleanLoads`), the loads panel/UI, the frame solver and design checks.
+- **D11, shaped plates and cutting DXF (FP14.detailcraft.9).** `cc_detail::plate_shape` ports the geometry of
+  `plate.js`: arc/bulge helpers (`arcOf`, `bulgeFromRadius`, `radiusOf`, `bulgeThrough`), exact loop area/length/box,
+  `outlineArea`/`outlinePerimeter`, tessellation, loop reversal and point-in-polygon, `cleanLoop`/`cleanOutline` (the
+  limits, arc/point/area/crossing/cutout checks), `fitOutline`, `rectOutline`, `isRectangle`, `lengthAxis`,
+  `outlineOf`, `centroid`, `mirrorOutline` and `canonicalPlate`'s signature. `cc_detail::cutfile` ports `plateDxf`
+  (DXF R12, OUTLINE / CUTOUTS / HOLES) and `cutFiles` (safe names). Two tests ported from `test-detailcraft-fx852.mjs`.
+  Open: `plateFromWorld`, `worldLoops`, `worldCorners`, `rotationFor` and the world placement path; the model's
+  `outline` field (add/update member, version 3 files, read/write, weights/marks/holes/drawings/NC/IFC/clipboard), the
+  builtup beam, and any plate UI/command.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

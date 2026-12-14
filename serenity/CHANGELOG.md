@@ -23,6 +23,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.9`: shaped plates and cutting DXF (FX.852): `cc_detail::plate_shape` (arcs/bulges, loop and
+  outline geometry, outline cleaning and validation, fit/length axis, canonical plate signature) and
+  `cc_detail::cutfile` (`plateDxf`, `cutFiles`).
 - `FP14.detailcraft.8`: ASCE 7 wind, seismic and load combinations (0.9 `SU.1056b`): `cc_detail::wind_asce7`
   (`kz`/`ke`/`kzt`/`velocityPressure`/`windStories`), `seismic_asce7` (site values, systems, USGS answer),
   `spectrum_asce7` (design response spectrum), and `frame_combos` (`asce7Combos` LRFD/ASD).
