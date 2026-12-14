@@ -28,6 +28,11 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Extra TIN surfaces** (`FP14.civilcraft.10`): `extra-surfaces.js`: a project keeps named extra TINs beside the existing
+  ground (metadata in `state.surfaces`, triangles in `xtins` outside the history, restored by the undo step), adds,
+  removes, renames, shows them, makes one the existing ground (the old ground kept as an extra), saves them as `surfaces`
+  in the project file, reads them back with untrusted-data cleaning and limits. `civil.extrasurface` drives it; 3 tests
+  from the JS test.
 - **Editing the existing ground** (`FP14.civilcraft.9`): `surface-edit.js` (boundary corners added, moved and removed while
   the outline stays simple; TIN edits kept in the file: added and removed points, deleted triangles and lines, flipped
   edges; dormant edits reported; a TIN read from a file takes the edits). `eg()` applies them, `civil.surfaceedit` edits

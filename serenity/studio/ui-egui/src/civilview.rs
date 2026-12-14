@@ -2649,6 +2649,7 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         "civil.ground" => crate::civilground::ground_command(cv, &name)?,
         "civil.terrainfilter" => crate::civilfilter::terrainfilter_command(cv, &name)?,
         "civil.surfaceedit" => crate::civilsurfaceedit::surfaceedit_command(cv, &name)?,
+        "civil.extrasurface" => crate::civilextra::extrasurface_command(cv, &name)?,
         "civil.units" => crate::civilunits::units_command(cv, &name)?,
         "civil.gis.use" => cv.use_open(&name)?,
         "civil.gis.use.dlg" => cv.use_cmd(&name)?,
@@ -3418,5 +3419,25 @@ mod tests {
         crate::civilsurfaceedit::surfaceedit_command(&mut cv, &json!({ "clear": "edits" }).to_string()).unwrap();
         assert!(cv.project.state["surface"].get("edits").is_none());
         assert!(crate::civilsurfaceedit::surfaceedit_command(&mut cv, "{not json").is_err());
+    }
+
+    #[test]
+    fn extrasurface_command_adds_and_switches_the_ground() {
+        let mut cv = CivilView::sample();
+        let pts = json!([{ "x": 0, "y": 0, "z": 10 }, { "x": 10, "y": 0, "z": 10 }, { "x": 0, "y": 10, "z": 10 }]);
+        let faces = json!([[0, 1, 2]]);
+        let before = cv.project.undo_stack.len();
+        crate::civilextra::extrasurface_command(&mut cv, &json!({ "add": [{ "name": "Flat", "pts": pts, "faces": faces }] }).to_string())
+            .unwrap();
+        assert_eq!(cv.project.extra_list().len(), 1);
+        assert_eq!(cv.project.undo_stack.len(), before + 1);
+        let id = cv.project.extra_list()[0]["id"].as_str().unwrap_or("").to_string();
+        crate::civilextra::extrasurface_command(&mut cv, &json!({ "rename": { "id": id, "name": "Flat top" } }).to_string()).unwrap();
+        assert_eq!(cv.project.extra_list()[0]["name"], json!("Flat top"));
+        crate::civilextra::extrasurface_command(&mut cv, &json!({ "ground": id }).to_string()).unwrap();
+        assert_eq!(cv.project.state["surface"]["name"], json!("Flat top"));
+        crate::civilextra::extrasurface_command(&mut cv, &json!({ "remove": id }).to_string()).unwrap();
+        assert!(!cv.project.xtins.contains_key(&id));
+        assert!(crate::civilextra::extrasurface_command(&mut cv, "{bad").is_err());
     }
 }

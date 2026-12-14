@@ -48,6 +48,7 @@ pub mod civildrain;
 pub mod civildrape;
 pub mod civildrive;
 pub mod civilexport;
+pub mod civilextra;
 pub mod civilfilter;
 pub mod civilgis;
 pub mod civilgis3;

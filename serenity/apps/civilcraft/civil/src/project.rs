@@ -19,6 +19,7 @@ use crate::js::{J, Obj, arr, fin, num_to_string, slice16, strip_controls};
 use crate::pipes;
 use crate::points::{self, Pt};
 use crate::profile::{self, Profile, StaZ};
+use crate::re;
 use crate::sections::{self, SectionSet};
 use crate::tin::{self, Breakline, Built, Surface, ZPt};
 use crate::tr;
@@ -103,6 +104,8 @@ pub struct Step {
     pub gis: Option<Features>,
     pub tin_set: bool,
     pub tin: Value,
+    /// a step over the extra TIN surfaces: the Map that was there before
+    pub xtins: Option<HashMap<String, Value>>,
 }
 
 /// The graded surface and its items (`graded()`).
@@ -164,6 +167,8 @@ pub struct Project {
     pub gis_version: u64,
     pub crs_grids: Vec<(String, Vec<u8>)>,
     pub gis_images: Vec<(String, String)>,
+    /// the extra TIN surfaces' triangles by id (kept outside the history, like `surface.tin`)
+    pub xtins: HashMap<String, Value>,
     pub undo_stack: Vec<Step>,
     pub redo_stack: Vec<Step>,
     pub version: u64,
@@ -199,6 +204,7 @@ impl Project {
             gis_version: 0,
             crs_grids: Vec::new(),
             gis_images: Vec::new(),
+            xtins: HashMap::new(),
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
             version: 0,
@@ -270,7 +276,15 @@ impl Project {
         if self.snapshot() == before {
             return false;
         }
-        self.push_undo(Step { label: label.to_string(), json: before, pts: None, gis: None, tin_set: false, tin: Value::Null });
+        self.push_undo(Step {
+            label: label.to_string(),
+            json: before,
+            pts: None,
+            gis: None,
+            tin_set: false,
+            tin: Value::Null,
+            xtins: None,
+        });
         self.touch();
         true
     }
@@ -292,7 +306,15 @@ impl Project {
         }
         self.points = next;
         self.points_version = self.points_version.saturating_add(1);
-        self.push_undo(Step { label: label.to_string(), json: before, pts: Some(was), gis: None, tin_set: false, tin: Value::Null });
+        self.push_undo(Step {
+            label: label.to_string(),
+            json: before,
+            pts: Some(was),
+            gis: None,
+            tin_set: false,
+            tin: Value::Null,
+            xtins: None,
+        });
         self.touch();
         true
     }
@@ -315,6 +337,7 @@ impl Project {
                     gis: Some(was),
                     tin_set: false,
                     tin: Value::Null,
+                    xtins: None,
                 });
                 self.touch();
                 true
@@ -331,7 +354,7 @@ impl Project {
         if let Some(surf) = obj_mut(&mut self.state, "surface") {
             surf.insert("tin".into(), tin);
         }
-        self.push_undo(Step { label: label.to_string(), json: before, pts: None, gis: None, tin_set: true, tin: was });
+        self.push_undo(Step { label: label.to_string(), json: before, pts: None, gis: None, tin_set: true, tin: was, xtins: None });
         self.cache.clear();
         self.touch();
         true
@@ -345,6 +368,7 @@ impl Project {
             gis: u.gis.as_ref().map(|_| self.gis_features.clone()),
             tin_set: u.tin_set,
             tin: if u.tin_set { sget(&self.state, &["surface", "tin"]).cloned().unwrap_or(Value::Null) } else { Value::Null },
+            xtins: u.xtins.as_ref().map(|_| self.xtins.clone()),
         };
         if undo {
             self.redo_stack.push(back);
@@ -356,6 +380,10 @@ impl Project {
             if let Some(surf) = obj_mut(&mut self.state, "surface") {
                 surf.insert("tin".into(), u.tin.clone());
             }
+            self.cache.clear();
+        }
+        if let Some(x) = u.xtins {
+            self.xtins = x;
             self.cache.clear();
         }
         if let Some(p) = u.pts {
@@ -378,6 +406,22 @@ impl Project {
     pub fn touch(&mut self) {
         self.version = self.version.saturating_add(1);
     }
+    /// One undo step over the extra TIN surfaces: the state and the Map that was there before, with the tin as it was
+    /// (extra-surfaces.js's `step`).
+    pub fn push_extra_step(&mut self, label: &str, before: String, tin_was: Value, xt_was: HashMap<String, Value>) {
+        self.push_undo(Step {
+            label: label.to_string(),
+            json: before,
+            pts: None,
+            gis: None,
+            tin_set: true,
+            tin: tin_was,
+            xtins: Some(xt_was),
+        });
+        self.cache.clear();
+        self.touch();
+    }
+
     /// `nextId(prefix)`.
     pub fn next_id(&mut self, prefix: &str) -> String {
         let seq = self.state.get("seq").map_or(f64::NAN, crate::js::to_number);
@@ -1035,6 +1079,9 @@ impl Project {
             if !arr(self.state.get("terrainFilters")).is_empty() {
                 o.insert("terrainFilters".into(), g("terrainFilters"));
             }
+            if !arr(self.state.get("surfaces")).is_empty() {
+                o.insert("surfaces".into(), crate::extra_surfaces::extra_json_values(&self.state, &self.xtins));
+            }
         }
         out
     }
@@ -1285,6 +1332,53 @@ impl Project {
                 terrain_filters.push(c);
             }
         }
+        let mut extra_surfaces = Vec::new();
+        let mut extra_tins: std::collections::HashMap<String, Value> = std::collections::HashMap::new();
+        // surfaces: parse with p.next_id borrowing the project
+        let mut dropped_surfaces = 0usize;
+        {
+            let raw = arr(obj.get("surfaces")).to_vec();
+            let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+            let mut total = 0usize;
+            for x in raw {
+                if !x.is_object() {
+                    continue;
+                }
+                if extra_surfaces.len() >= crate::extra_surfaces::MAX_EXTRA {
+                    dropped_surfaces += 1;
+                    continue;
+                }
+                let tin = match crate::extra_surfaces::clean_tin(x.get("tin"), crate::extra_surfaces::MAX_EXTRA_POINTS) {
+                    Some(t) => t,
+                    None => {
+                        dropped_surfaces += 1;
+                        continue;
+                    }
+                };
+                let np = arr(tin.get("pts")).len();
+                if total + np > crate::extra_surfaces::MAX_TOTAL_POINTS {
+                    dropped_surfaces += 1;
+                    continue;
+                }
+                total += np;
+                let id_s = crate::js::string_of(x.get("id"));
+                let mut id = if crate::js::test(re!("^sf\\d{1,16}$"), &id_s) { id_s } else { String::new() };
+                if id.is_empty() || seen.contains(&id) {
+                    loop {
+                        id = p.next_id("sf");
+                        if !seen.contains(&id) {
+                            break;
+                        }
+                    }
+                }
+                seen.insert(id.clone());
+                extra_surfaces.push(crate::extra_surfaces::meta_of(&x, &id, &tin));
+                extra_tins.insert(id, tin);
+            }
+        }
+        if dropped_surfaces > 0 {
+            notes.push(crate::i18n::t("xs.open.dropped", &[("n", dropped_surfaces.into())]));
+        }
         let mut zoning: Vec<Value> = Vec::new();
         for z in arr(obj.get("zoning")).iter().take(2000) {
             if let Some(c) = crate::zoning::clean_zone(z, units)
@@ -1372,10 +1466,14 @@ impl Project {
             if !terrain_filters.is_empty() {
                 s.insert("terrainFilters".into(), Value::Array(terrain_filters));
             }
+            if !extra_surfaces.is_empty() {
+                s.insert("surfaces".into(), Value::Array(extra_surfaces));
+            }
             s.insert("network".into(), network);
             s.insert("crs".into(), crs);
             s.insert("gis".into(), gis.j());
         }
+        p.xtins = extra_tins;
         p.gis_features = gis_features;
         p.gis_version = p.gis_version.saturating_add(1);
         p.crs_grids = grids;
@@ -1399,6 +1497,7 @@ impl Project {
             all_ids.extend(arr(state.get(k)).iter().map(|a| crate::js::string_of(a.get("id"))));
         }
         all_ids.extend(arr(state.get("terrainFilters")).iter().map(|a| crate::js::string_of(a.get("id"))));
+        all_ids.extend(arr(state.get("surfaces")).iter().map(|a| crate::js::string_of(a.get("id"))));
         let mut seq = state.get("seq").and_then(Value::as_f64).unwrap_or(1.0);
         for id in all_ids {
             let digits = id.trim_start_matches(|c: char| !c.is_ascii_digit());

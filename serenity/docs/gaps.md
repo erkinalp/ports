@@ -204,6 +204,17 @@ baseline is listed here.
   `surface-edit-ui`), the station-offset input of the same JS test (`station-offset.js`, C9), and
   `se.note.dormant` / `se.note.none-left` words in the 0.14.0 catalog are already there.
 
+- **Extra TIN surfaces (FP14.civilcraft.10).** `cc_civil::extra_surfaces` is `extra-surfaces.js` (civilcraft#6):
+  `cleanTin`, `compactTin`, `cleanSurfaceRef`, `cleanExtraList` (24 surfaces / 5 M points each / 10 M in all, ids `sf<n>`,
+  names cleaned, dropped count), the project API (`extraList`, `addExtraSurfaces` as ONE undo step, `removeExtraSurface`,
+  `renameExtraSurface`, `showExtraSurface`, `useExtraAsGround` — the old ground kept as an extra, from a TIN or from
+  survey points — `extraBuilt`, `extraViews3d`, `extraForExport`, `extraJSON`), `Project.xtins` kept out of the history like
+  `surface.tin` and restored by the undo step, the file's `surfaces` array read (notes `xs.open.dropped`) and written only
+  when there are some. `civil.extrasurface` (add / remove / rename / show / ground / list) and 3 tests from the JS test
+  (project API and file, switching the ground, limits / untrusted files / cleaning). Open: the left-panel list and its
+  buttons, the 3D scene's extra-surface contours and pick, and the LandXML / IFC import and export of extra surfaces (the
+  formats are not ported at 0.14 yet).
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
