@@ -9,6 +9,14 @@
 The plan is [forward-port-markupcraft-0.14.md](forward-port-markupcraft-0.14.md). Each slice says what landed and what
 it leaves open.
 
+- **M.9, page sizes: the model and the sheet view (0.10–0.11).** The model (`cc_markup::pagesize`, FP14.markupcraft.3) and its
+  uses in the interface (FP14.markupcraft.4): Properties with nothing selected now shows Paper (the name and orientation,
+  e.g. "A4, portrait") and Size ("210 × 297 mm (8.27 × 11.69 in)"), and the nearest named size with its distance for a
+  custom page; every row of the Sheets list has its size line; the Sheets header has "By size", which gathers the sheets
+  under one heading per size (biggest group first) and marks the other groups as odd. The list is shared with
+  TakeoffCraft (its `sheets()` is the same), so that app gets the rows too. Open: the Pages dialog's size label, the
+  summary workbook's Paper size column and Page sizes worksheet, the report's line.
+
 - **M.9, page sizes: the model (0.10–0.11).** `cc_markup::pagesize` is MarkupCraft 0.14.0's `pagesize.js`: the ISO 216
   A and B, ISO 269 C, ANSI and ARCH tables, `page_size` (mm and inches, orientation, the nearest named size within 2 mm,
   custom), `size_text` ("210 × 297 mm (8.27 × 11.69 in)") and `group_by_size` (the biggest group first, odd groups

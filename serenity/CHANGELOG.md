@@ -21,6 +21,19 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — MarkupCraft 0.14.0 forward-port: page sizes in the sheet view
+
+- **Properties** (`markupprops.rs`): with nothing selected the sheet's Paper now reads its named size and orientation
+  ("A4, portrait", "custom, landscape") and Size reads millimetres and inches; a custom page also says its nearest
+  named size and how far off it is. The old inches-only Paper row is gone.
+- **Sheets** (`pdfview.rs`): every row of the Sheets list has a size line ("A4 · 210 × 297 mm · portrait"), and the
+  header has "By size": the list gathers the sheets under one heading per size, the biggest group first, with the odd
+  groups marked. Shared with TakeoffCraft's sheet view (the same `sheets()` draws both).
+- **Catalogs**: the 0.14.0 overlays now carry every key MarkupCraft 0.14.0's catalogs add to 0.5's (1,247 English,
+  1,198 es-MX), so the page-size words and the later slices' words come from the same files.
+- `cargo check -p cc-ui-egui` clean, `cargo xtask assets` clean. Open: the Pages dialog label and the workbook/report
+  columns.
+
 ## 2026-12-14 — MarkupCraft 0.14.0 forward-port: page sizes and paper names, the model
 
 - **`cc_markup::pagesize`** (`apps/markupcraft/markup/src/pagesize.rs`, MarkupCraft 0.14.0's `pagesize.js`): the named
@@ -61,10 +74,10 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 - **In the file** (`apps/markupcraft/io-markup`): `/MarkupCraftRecords` in the Info entry — `pack_records` by page
   index on save, `unpack_records` (untrusted, cleaned, capped) on open, and the key removed when a set has none. The
   PDF view loads a file's records into the store on open and writes the open set's records on save.
-- **Words** (`assets/lang/markupcraft/0.14.0/en.json` and `es-MX.json`): the 118 `rec.*` / `rcsv.*` (and
-  `tab.field`) strings MarkupCraft 0.14.0's catalogs (`getcadcraft/markupcraft`, tag `markupcraft-v0.14.0`,
-  Apache-2.0) add to the frozen 0.5 ones, keys and texts unchanged, laid over the 0.5 catalogs at run time
-  (`cc_markup::i18n::LATER`, `ui_egui::lang::MARKUPCRAFT_0140`).
+- **Words** (`assets/lang/markupcraft/0.14.0/en.json` and `es-MX.json`): the 1,247 English and 1,198 Spanish (draft)
+  keys MarkupCraft 0.14.0's catalogs (`getcadcraft/markupcraft`, tag `markupcraft-v0.14.0`, Apache-2.0) add to the
+  frozen 0.5 ones, keys and texts unchanged, laid over the 0.5 catalogs at run time (`cc_markup::i18n::LATER`,
+  `ui_egui::lang::MARKUPCRAFT_0140`). The record slice was the first user; later slices take their words from here.
 - **Tests**: `apps/markupcraft/markup/tests/field_records.rs` (6 tests, the non-PDF sections of the JS
   `tests/bin/test-markupcraft-field.mjs`) and `apps/markupcraft/io-markup/tests/field_records.rs` (3 tests, the PDF
   round trip, the cleaned hand-made entry and a merge through two saved files). Both pass.

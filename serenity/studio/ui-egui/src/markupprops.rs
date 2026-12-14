@@ -654,12 +654,17 @@ impl crate::pdfview::PdfView {
                 t("props.page.of", &[("i", Fill::N((self.page + 1) as f64)), ("n", Fill::N(self.cur.pages.len() as f64))]),
             );
             if let Some(p) = &p {
-                let (w, h) = if (self.page_rot() % 180.0) != 0.0 { (p.height, p.width) } else { (p.width, p.height) };
-                kv(
-                    ui,
-                    t0("props.paper"),
-                    t("props.paper.in", &[("w", Fill::S(format!("{:.2}", w / 72.0))), ("h", Fill::S(format!("{:.2}", h / 72.0)))]),
-                );
+                let z = crate::pdfview::page_size_of(p);
+                let custom = t0("psize.custom");
+                let name = z.name.unwrap_or(&custom);
+                let orient = t(&format!("psize.orient.{}", z.orient), &[]);
+                kv(ui, t0("props.paper"), t("psize.named", &[("name", Fill::S(name.to_string())), ("orient", Fill::S(orient))]));
+                kv(ui, t0("props.paper.mm"), cc_markup::pagesize::size_text(&z));
+                if z.custom
+                    && let (Some(nn), Some(d)) = (z.near_name, z.near_delta)
+                {
+                    kv(ui, t0("props.paper.near"), t("psize.near", &[("name", Fill::S(nn.to_string())), ("mm", Fill::N(d))]));
+                }
             }
             kv(ui, t0("props.scale"), self.store.calibrations.get(&key).map_or_else(|| t0("status.scale.none"), |c| c.label.clone()));
             kv(ui, t0("tab.list"), self.store.on_sheet(&key).len().to_string());
