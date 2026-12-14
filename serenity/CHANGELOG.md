@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 28
+
+- `FP14.modelcraft.28`: the picture frame **base** (0.14 MW.463): `cc_m3d::pictureframe` with the nine moulding
+  profiles, the section (rabbet, edge treatments, overhang flattening, self-crossing check), the four outlines with
+  offsets, `frame_solid` (skin, extent, volume, stats, triangle cap), `paper_size` and `simple_polygon`; the base part
+  of the JS test ported (all 180 profile × outline × edge frames, known volumes and sizes, flags, refusals). Open: turn
+  tabs, the hanging keyhole and `split_frame` (the cut/join booleans), and the dialog.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 27
 
 - `FP14.modelcraft.27`: the grid bin/baseplate **solids** (0.13 MW.102): `cc_m3d::gridbin::bin_solid` and

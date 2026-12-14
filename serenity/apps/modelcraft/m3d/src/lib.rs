@@ -60,6 +60,7 @@ pub mod offset;
 pub mod omap;
 pub mod ops;
 pub mod paint;
+pub mod pictureframe;
 pub mod part;
 pub mod report;
 pub mod script;
