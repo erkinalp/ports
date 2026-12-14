@@ -107,6 +107,7 @@ pub mod markupbcf;
 pub mod markupchest;
 pub mod markupcompare;
 pub mod markupedit;
+pub mod markupfield;
 pub mod markupfind;
 pub mod markuplive;
 pub mod markupplus;
@@ -2856,6 +2857,10 @@ impl UiApp {
                             }
                             "bcf-import" => {
                                 pdf.import_bcf(&f.name, &f.bytes);
+                                Ok(())
+                            }
+                            "record-merge" => {
+                                pdf.field_merge_bytes(&f.name, &f.bytes);
                                 Ok(())
                             }
                             "slip" => {

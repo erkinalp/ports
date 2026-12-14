@@ -9,6 +9,18 @@
 The plan is [forward-port-markupcraft-0.14.md](forward-port-markupcraft-0.14.md). Each slice says what landed and what
 it leaves open.
 
+- **M.2, field records: the Field tab (0.7).** `studio/ui-egui/src/markupfield.rs` is `field-ui.js`: the Field tab in
+  the right panel (filters by type, status, due, sheet and text, "Assigned to me", the count line, the list, the detail
+  form with title, text, status, assignee, due and the log fields, attachments by name, the thread and its reply box),
+  the teardown (removed records are kept as marks), pins drawn on the sheet (a teardrop with the type's letter, overdue
+  red, done green) and hit-tested with the Select tool, the placing mode for a new pin or a moved one (the next click
+  places it; Esc cancels), CSV export, Merge of another copy through the host's file picker, and the `markup.record`
+  command (add, select, title, text, assignee, due, date, weather, crew, status, reply, pin, remove, export:csv,
+  merge:PATH, close) calling the same methods. `cargo check -p cc-ui-egui` is clean. Open: BCF export of records (the
+  Rust `bcf::build_bcf` builds markup topics only; records need their own topic shape), the remove confirmation (the
+  panel removes without the JS's question; it is one undo step), a file picker for attachment names (names are typed),
+  and the author prompt (a record is made with the current author, even when it is empty).
+
 - **M.1, field records: model and file (0.7).** `cc_markup::records` is MarkupCraft 0.14.0's `records.js` function for
   function (records with their types, statuses, numbering, cleaning of untrusted input, overdue, filters, CSV rows,
   the BCF topic, `pack_records` / `unpack_records` and `merge_records`); `Store` keeps them with undo (`op: 'rec'`),

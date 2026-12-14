@@ -108,6 +108,7 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         "markup.picture" | "markup.signature" | "markup.bcf" => Some(name.as_str()),
         "markup.photo" => Some(name.split_once('|').map_or(name.as_str(), |(a, _)| a)),
         "markup.chest" => name.strip_prefix("import:"),
+        "markup.record" => name.strip_prefix("merge:"),
         _ => None,
     };
     if let Some(path) = file_arg {
@@ -123,6 +124,7 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
             }
             "markup.photo" => p.photo_reply(&f.name, &f.bytes, name.split_once('|').map_or("", |(_, c)| c))?,
             "markup.bcf" => p.import_bcf(&f.name, &f.bytes),
+            "markup.record" => p.field_merge_bytes(&f.name, &f.bytes),
             _ => p.import_chest(&f.name, &f.bytes),
         }
         if p.tools.prefs_dirty {
@@ -446,6 +448,7 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
         "markup.esc" => {
             p.tools.cancel();
             p.tools.cancel_edit();
+            p.field_cancel_place();
             Ok(())
         }
         "markup.type" => {
@@ -474,6 +477,7 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             }
         }
         "markup.find" | "markup.autolink" | "markup.bookmarks" | "markup.columns" => crate::markupfind::run(p, id, &name),
+        "markup.record" => crate::markupfield::run(p, id, &name),
         "markup.slip" | "markup.flatten" | "markup.print" | "markup.close" => p.slip_run(id, &name),
         "markup.cal" => {
             // the calibrate line's real distance (in the sheet's unit, else feet-and-inches), then Set scale
@@ -520,7 +524,8 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
                 "chest" => "chest",
                 "punch" => "punch",
                 "compare" => "compare",
-                _ => return Err(format!("markup.tab: unknown tab {name} (props, list, punch, chest, compare)")),
+                "field" => "field",
+                _ => return Err(format!("markup.tab: unknown tab {name} (props, list, punch, chest, compare, field)")),
             };
             Ok(())
         }

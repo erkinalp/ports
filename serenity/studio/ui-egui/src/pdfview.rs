@@ -321,6 +321,8 @@ pub struct PdfView {
     /// MarkupCraft's Find panel and the text read from the sheets; the Find / bookmark / columns windows
     pub find: crate::markupfind::FindState,
     pub fdlg: Option<crate::markupfind::FDialog>,
+    /// MarkupCraft's Field tab (field-ui.js): the open record, filters and placing mode
+    pub field: crate::markupfield::FieldState,
     /// what a panel or window says after the last command (the Find count line, a window's text): for the trace
     pub note: String,
     /// what the host is to do next (show a PDF to print, close the set)
@@ -388,6 +390,7 @@ impl PdfView {
             d3: None,
             find: crate::markupfind::FindState::default(),
             fdlg: None,
+            field: crate::markupfield::FieldState::default(),
             note: String::new(),
             host_act: None,
             page: 0,
@@ -553,6 +556,18 @@ impl PdfView {
         let key = self.sheet_key();
         let badge = self.badge_of(self.page);
         self.tools.rot = self.page_rot();
+        // the Field tab's placing mode takes the next click; a click on a pin with the Select tool picks its record
+        if self.field.placing.is_some() {
+            self.field_place(q);
+            return;
+        }
+        if !dbl
+            && self.tools.tool == "select"
+            && let Some(id) = self.field_pin_hit(s)
+        {
+            self.field_select(&id, true, true);
+            return;
+        }
         self.tools.down(&mut self.store, &key, badge, q, s, shift, dbl);
         if dbl {
             self.tools.dblclick(&mut self.store, &key);
@@ -995,6 +1010,9 @@ impl PdfView {
                 self.picture_texture(ui.ctx(), &s);
             }
             self.draw_markups(&painter, page_rect.min);
+        }
+        if self.mode != "takeoff" {
+            self.draw_field_pins(&painter, page_rect.min);
         }
         if self.mode != "takeoff"
             && let Some(info) = self.cur.pages.get(self.page)

@@ -21,6 +21,23 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — MarkupCraft 0.14.0 forward-port: the Field tab
+
+- **The Field tab** (`studio/ui-egui/src/markupfield.rs`, `field-ui.js`): filters (type, status, due date, the open sheet,
+  text, Assigned to me), the count line, the list, the detail form (title, text, status, assignee, due, the daily
+  log's date, weather and crew), attachments by name, the thread and its reply box, status notes on the thread, teardown
+  and remove (one undo step each). Pins are drawn on the sheet as a teardrop with the type's letter (overdue red, done
+  green), hit-tested with the Select tool, and placed or moved by the next click (Esc cancels). CSV export of the listed
+  records, and Merge of another copy of the set through the host's file picker (the merge's own undo step).
+- **`markup.record`** in `pdfcmd.rs`: `add:rfi|submittal|log`, `select:ID`, `title:…`, `text:…`, `assignee:…`,
+  `due:…`, `date:…`, `weather:…`, `crew:…`, `status:…`, `reply:…`, `pin:x,y`, `remove`, `export:csv`, `merge:PATH`,
+  `close` — the same methods the panel calls. `markup.tab` accepts `field`.
+- **Records throughout the PDF view** (`pdfview.rs`): the file's records are loaded into the store on open, saved in
+  Info `/MarkupCraftRecords` on save, and not sent over Studio Live (`markuplive.rs` ignores the record op, as live.js's
+  `opsOf` does).
+- `cargo check -p cc-ui-egui` clean. Open (see `docs/gaps.md`): BCF export of records, the remove confirmation, the
+  attachment file picker and the author prompt.
+
 ## 2026-12-14 — MarkupCraft 0.14.0 forward-port: field records (model and file)
 
 - **Field records, the model** (`apps/markupcraft/markup/src/records.rs`): ported from MarkupCraft 0.14.0's
