@@ -15,7 +15,7 @@ use crate::units::{self, area_unit_of, default_unit, ft_to, length_unit_of, sqft
 
 pub const FORMAT: &str = "takeoffcraft-project";
 pub const FORMAT_VERSION: f64 = 1.0;
-pub const TYPES: [&str; 3] = ["linear", "area", "count"];
+pub const TYPES: [&str; 4] = ["linear", "area", "count", "fixed"];
 pub const PALETTE: [&str; 10] =
     ["#D62728", "#1F77B4", "#2CA02C", "#FF7F0E", "#9467BD", "#8C564B", "#E377C2", "#17BECF", "#BCBD22", "#5A5A5A"];
 
@@ -40,6 +40,7 @@ pub fn vars_of(ty: &str) -> &'static [&'static str] {
     match ty {
         "area" => &["A", "P", "H", "N"],
         "count" => &["N"],
+        "fixed" => &["Q"],
         _ => &["L", "H", "A", "N"],
     }
 }
@@ -103,6 +104,9 @@ pub fn unit_of(it: &Value, kind: &str) -> String {
 /// `kindsOf(it)`: its main condition, then the others.
 pub fn kinds_of(it: Option<&Value>) -> Vec<String> {
     let Some(it) = it else { return Vec::new() };
+    if jv::str(it.get("type")) == Some("fixed") {
+        return Vec::new();
+    }
     let mut out = vec![jv::to_string(it.get("type"))];
     if let Some(l) = jv::arr(it.get("conds")) {
         for c in l {
@@ -114,7 +118,7 @@ pub fn kinds_of(it: Option<&Value>) -> Vec<String> {
 
 /// A second condition of an item, clean, or None.
 pub fn normal_cond(f: Option<&Value>, ty: &str) -> Option<Value> {
-    let kind = is_type(f.and_then(|f| f.get("kind"))).filter(|k| *k != ty)?;
+    let kind = is_type(f.and_then(|f| f.get("kind"))).filter(|k| *k != ty && *k != "fixed")?;
     let f = f?;
     let unit = match jv::str(f.get("unit")) {
         Some(u) if units_for(kind).contains(&u) => u.to_string(),
@@ -484,7 +488,9 @@ pub fn normal_item(f: &Obj) -> Obj {
     o.insert("components".into(), Value::Array(comps));
     // conds
     let mut cl: Vec<Value> = Vec::new();
-    if let Some(l) = jv::arr(f.get("conds")) {
+    if ty != "fixed"
+        && let Some(l) = jv::arr(f.get("conds"))
+    {
         for c in l {
             if let Some(nc) = normal_cond(Some(c), ty)
                 && !cl.iter().any(|x| x.get("kind") == nc.get("kind"))
@@ -546,7 +552,74 @@ pub fn normal_item(f: &Obj) -> Obj {
         o.insert("backout".into(), Value::Bool(true));
         o.insert("backoutOf".into(), Value::Array(list));
     }
+    if ty == "fixed" {
+        for (k, v) in fixed_fields(f) {
+            o.insert(k, v);
+        }
+    }
     o
+}
+
+/// `cleanOrigin(g)`: where an imported quantity came from `{ app, project, key, at }`, or None.
+pub fn clean_origin(g: Option<&Value>) -> Option<Value> {
+    let o = g.and_then(Value::as_object)?;
+    let key = jv::str(o.get("key"))?;
+    if !origin_key_ok(key) {
+        return None;
+    }
+    let app = clean_str(o.get("app"), 40);
+    let project = clean_str(o.get("project"), limits::NAME);
+    let at = jv::str(o.get("at")).filter(|x| iso_at_ok(x)).map(str::to_string);
+    let at_v = match at {
+        Some(a) => Value::String(a),
+        None => Value::Null,
+    };
+    let mut m = Obj::new();
+    m.insert("app".into(), s(if app.is_empty() { "?" } else { app.as_str() }));
+    m.insert("project".into(), s(project));
+    m.insert("key".into(), s(key));
+    if !at_v.is_null() {
+        m.insert("at".into(), at_v);
+    }
+    Some(Value::Object(m))
+}
+fn origin_key_ok(k: &str) -> bool {
+    let b = k.as_bytes();
+    !b.is_empty()
+        && b.len() <= 80
+        && b.first().is_some_and(|c| c.is_ascii_alphanumeric())
+        && b.iter().all(|c| c.is_ascii_alphanumeric() || matches!(c, b':' | b'.' | b'_' | b'-'))
+}
+fn iso_at_ok(x: &str) -> bool {
+    // /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/ and at most 40 characters
+    let b = x.as_bytes();
+    b.len() <= 40
+        && b.len() >= 18
+        && b.get(0..4).is_some_and(|d| d.iter().all(u8::is_ascii_digit))
+        && b.get(4) == Some(&b'-')
+        && b.get(5..7).is_some_and(|d| d.iter().all(u8::is_ascii_digit))
+        && b.get(7) == Some(&b'-')
+        && b.get(8..10).is_some_and(|d| d.iter().all(u8::is_ascii_digit))
+        && b.get(10) == Some(&b'T')
+        && b.last() == Some(&b'Z')
+        && b.get(11..b.len() - 1).is_some_and(|mid| !mid.is_empty() && mid.iter().all(|c| c.is_ascii_digit() || matches!(c, b':' | b'.')))
+}
+/// `fixedFields(f)`: a typed quantity's own fields — quantity, bid area, where it came from.
+fn fixed_fields(f: &Obj) -> Vec<(String, Value)> {
+    let mut out: Vec<(String, Value)> = Vec::new();
+    let qty = jv::finite(f.get("qty")).filter(|q| *q >= 0.0 && *q <= 1e12).unwrap_or(0.0);
+    out.push(("qty".into(), n(qty)));
+    if let Some(a) = jv::str(f.get("area")).filter(|a| area_ok(a)) {
+        out.push(("area".into(), s(a)));
+    }
+    if let Some(g) = clean_origin(f.get("origin")) {
+        out.push(("origin".into(), g));
+    }
+    out
+}
+fn area_ok(a: &str) -> bool {
+    let b = a.as_bytes();
+    !b.is_empty() && b.len() <= 40 && b.iter().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
 }
 
 /// `normalComponent(f)`.
@@ -1357,6 +1430,7 @@ pub fn item_vars(it: &Value, t: &Tot) -> Vec<(String, f64)> {
     let lu = length_unit_of(&unit);
     let h = jv::num(it.get("heightFt")).unwrap_or(f64::NAN);
     match jv::str(it.get("type")) {
+        Some("fixed") => vec![("Q".into(), jv::num(it.get("qty")).unwrap_or(f64::NAN))],
         Some("linear") => vec![
             ("L".into(), ft_to(t.length_ft, lu)),
             ("H".into(), ft_to(h, lu)),
@@ -1391,6 +1465,7 @@ pub fn item_qty(it: &Value, t: &Tot) -> f64 {
     match jv::str(it.get("type")) {
         Some("linear") => var(&v, "L"),
         Some("area") => var(&v, "A"),
+        Some("fixed") => var(&v, "Q"),
         _ => var(&v, "N"),
     }
 }
@@ -1490,6 +1565,11 @@ pub fn estimate(state: &Value, q: &Quantities) -> Estimate {
             base.insert("crew".into(), c.clone());
         }
         let mut row = priced(base, crew);
+        if ty == "fixed"
+            && let Some(o) = it.get("origin")
+        {
+            row.insert("origin".into(), o.clone());
+        }
         if let Some(w) = row.get("work") {
             hours += jv::num(w.get("hours")).unwrap_or(f64::NAN);
             worker_hours += jv::num(w.get("workerHours")).unwrap_or(f64::NAN);
@@ -2045,9 +2125,17 @@ impl Takeoff {
             let marks: Vec<(String, String)> = jv::arr(s.get("marks"))
                 .map(|l| l.iter().map(|m| (jv::to_string(m.get("item")), jv::to_string(m.get("kind")))).collect())
                 .unwrap_or_default();
+            let area_ids: Vec<String> =
+                jv::arr(s.get("areas")).map(|l| l.iter().map(|a| jv::to_string(a.get("id"))).collect()).unwrap_or_default();
             let items = list_mut(s, "items");
             let Some(it) = find_mut(items, id) else { return Ok(Ch::Cancel) };
-            let next = normal_item(&jv::spread(it, patch));
+            let mut next = normal_item(&jv::spread(it, patch));
+            if jv::str(next.get("type")) == Some("fixed")
+                && let Some(a) = next.get("area").and_then(Value::as_str)
+                && !area_ids.iter().any(|x| x == a)
+            {
+                next.remove("area");
+            }
             let kinds = kinds_of(Some(&Value::Object(next.clone())));
             let it_type = jv::to_string(it.get("type"));
             if jv::to_string(next.get("type")) != it_type && marks.iter().any(|(mi, mk)| mi == id && *mk == it_type) {
@@ -2056,7 +2144,22 @@ impl Takeoff {
             if marks.iter().any(|(mi, mk)| mi == id && !kinds.contains(mk)) {
                 return Err(t("err.item.cond"));
             }
-            for k in ["backout", "backoutOf", "pitch", "slope", "thickFt", "baseFt", "headFt", "conds", "crew", "xd", "csi"] {
+            for k in [
+                "backout",
+                "backoutOf",
+                "pitch",
+                "slope",
+                "thickFt",
+                "baseFt",
+                "headFt",
+                "conds",
+                "crew",
+                "xd",
+                "csi",
+                "qty",
+                "area",
+                "origin",
+            ] {
                 if !next.contains_key(k) {
                     jv::del(it, k);
                 }
@@ -2575,6 +2678,13 @@ impl Takeoff {
                     && let Value::Object(mo) = m
                 {
                     jv::del(mo, "area");
+                }
+            }
+            for it in list_mut(s, "items").iter_mut() {
+                if jv::str(it.get("area")) == Some(id)
+                    && let Value::Object(io) = it
+                {
+                    jv::del(io, "area");
                 }
             }
             Ok(Ch::Commit(()))

@@ -21,6 +21,17 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: typed quantities (the fixed item type)
+
+- **`cc_takeoff::model`** gains the typed-quantity item (0.6 TK.5+): `fixed` is a fourth type; it has no kinds of mark
+  (a mark on it is refused, an item with marks cannot become one), `vars_of` gives `Q`, `normal_item` keeps its `qty`
+  (0..1e12), a valid bid `area`, and a cleaned `origin` (`clean_origin`, exported), and takes no second conditions; the
+  estimate emits the row at that quantity with waste and the origin on it; `update_item` validates the area and clears
+  `qty`/`area`/`origin` on a type change; `remove_area` clears the typed quantities' area; `units_for("fixed")` is
+  `LS EA CY m³ LF m SF SY SQ m²` with default `LS`; the library's `type_of_unit` skips `fixed`.
+- **Tests**: `tests/fixed_items.rs` — 3 tests (the item, the estimate at its quantity with waste, guards, areas, origin,
+  save/read round trip). The full cc-takeoff suite passes.
+
 ## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: length arithmetic (the shared lencalc)
 
 - **`cc_takeoff::lencalc`** (`apps/takeoffcraft/takeoff/src/lencalc.rs`, the shared `lencalc.js`, 0.6 DF.3): arithmetic

@@ -456,6 +456,7 @@ pub fn units_for(ty: &str) -> &'static [&'static str] {
         "linear" => &["LF", "m"],
         "area" => &["SF", "SY", "m²"],
         "count" => &["EA"],
+        "fixed" => &["LS", "EA", "CY", "m³", "LF", "m", "SF", "SY", "SQ", "m²"],
         _ => &[],
     }
 }
@@ -464,6 +465,7 @@ pub fn default_unit(ty: &str) -> &'static str {
     match ty {
         "area" => "SF",
         "count" => "EA",
+        "fixed" => "LS",
         _ => "LF",
     }
 }

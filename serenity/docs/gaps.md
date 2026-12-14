@@ -16,6 +16,18 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   1,441 es-MX keys) are laid over the frozen 0.5 catalogs. Open: the Properties/Pages labels and the summary
   workbook/report columns. `cargo check -p cc-ui-egui` clean.
 
+- **K.17, typed quantities (0.6 TK.5+): the `fixed` item type.** `fixed` is now a fourth item type in `cc_takeoff::model`:
+  `kinds_of` returns none for it (so a mark on it is refused, and an item with marks cannot become one via `update_item`'s
+  `err.item.type` guard); `vars_of("fixed")` is `Q`; `normal_item` keeps its own `qty` (0..1e12, else 0), a valid bid
+  `area` id (40 chars, letters/digits/_/-) and a cleaned `origin` (`clean_origin`: `{app, project, key, at}` with the key
+  and ISO-time rules), and drops its second conditions; the estimate emits the item's row at that quantity with waste
+  (`qtyW`, `matExt`, `labExt`, `total`) and carries the `origin`; `update_item` validates the area against the areas list
+  and removes `qty`/`area`/`origin` when a type change leaves them behind; `remove_area` also clears typed quantities'
+  area; `units_for("fixed")` is `LS EA CY m³ LF m SF SY SQ m²`, default `LS`; the library's `type_of_unit` skips
+  `fixed` as the JS does. Three tests (`tests/fixed_items.rs`). Open: `given` (0.12 count items), `note`, the
+  `origin` filter in `quantities` (the JS `t.fixed` per bid area), commands/UI, and the `fixedqty`/tag-schedule imports
+  and bid leveling that build on it.
+
 - **K.16, length arithmetic (0.6 DF.3, the shared `lencalc.js`).** `cc_takeoff::lencalc`: `calc` (a recursive-descent
   parser over a tokenizer that keeps a length's own marks — mixed numbers `4-7/16`, feet-inches `12'-6"`, fractions
   `3/4"`, exponents `1.5e-3`, spaces inside a length — with × ÷ − – read as * / - -; a table of abs/round/ceil/floor
