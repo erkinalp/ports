@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 14
+
+- `FP14.modelcraft.14`: the Freehand tool's **options panel** (Smoothing 1–10, Pull up after drawing, Snap; shown over
+  the view while the tool is on, editing `Tools::freehand`) and the **Pull up hand-off**: a closed stroke with Pull up
+  on hands its new face to Push/Pull (`PushTool::begin_face`, queued after the event), which then follows the pointer
+  or takes a typed height.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 13
 
 - `FP14.modelcraft.13`: the **Soften edges preview** is drawn: `model3d::scene_of_with` takes definition overrides and

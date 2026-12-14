@@ -154,7 +154,9 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   refused). Open: the Wrap toolbar/menu row and the JS mesh fallback.
 - **ModelCraft freehand fitting (FP14.modelcraft.4, 0.14.0).** `cc_m3d::freehand` ports `freehand.js` (`fitStroke`,
   `smoothingTol`, `planeBasis`, `fitCircle`, `curvePolyline`, `strokeError`, `interiorPoint`, `cleanSettings`; test
-  ported from `test-modelcraft-freehand.mjs`). Landed also in FP14.modelcraft.11: `FreehandTool` in `cc_m3d_tools` (press/drag stroke fitted and placed, line/circle/closed or open curve, closed face selected, JS messages; palette row). Open: the Smoothing / Pull up after drawing / Snap options panel and stored settings (defaults 5 / off / on used), and the Pull up hand-off to Push/Pull.
+  ported from `test-modelcraft-freehand.mjs`). Landed also in FP14.modelcraft.11: `FreehandTool` in `cc_m3d_tools` (press/drag stroke fitted and placed, line/circle/closed or open curve, closed face selected, JS messages; palette row). The options panel (Smoothing / Pull up after drawing / Snap editing `Tools::freehand`) and the Pull up hand-off to
+  Push/Pull are in (FP14.modelcraft.14; test draws a closed stroke with Pull up and checks Push/Pull is busy). Open: the
+  options are not persisted to settings/localStorage yet.
 - **ModelCraft Weld edges / Explode curve (FP14.modelcraft.5, 0.14.0).** `cc_m3d::weld` ports `soften-weld.js`'s
   `weldEdges` and `explodeCurves` (touching whole curves, end-to-end chains and rings, branch points left alone,
   already/single counts, curve ids from the definition counter, spline pruning; tests from `soften-weld.mjs`). Open:

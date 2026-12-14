@@ -315,6 +315,7 @@ pub struct SnapOpts<'a> {
 #[derive(Clone, Debug)]
 enum Micro {
     FollowRun(f64, Vec<f64>),
+    PullUp(f64, P3),
 }
 
 /// The last copy (Ctrl+move, Shift+D): what was copied and how far, for `3x` / `/3`.
@@ -543,6 +544,8 @@ pub struct Tools {
     pub last_copy: Option<LastCopy>,
     /// the Offset tool's last distance (a double-click repeats it)
     pub last_offset: Option<f64>,
+    /// the Freehand tool's options (Smoothing 1..10, Pull up after drawing, Snap); the UI panel edits them
+    pub freehand: cc_m3d::freehand::Settings,
     /// set() ran while the tool was detached: the detached tool is cancelled when its method returns
     replaced: bool,
     micro: Vec<Micro>,
@@ -566,6 +569,7 @@ impl Tools {
             touch: false,
             last_copy: None,
             last_offset: None,
+            freehand: cc_m3d::freehand::Settings::default(),
             replaced: false,
             micro: Vec::new(),
             clock: 0.0,
@@ -669,12 +673,35 @@ impl Tools {
         })
     }
 
+    /// Queue handing a finished closed face to Push/Pull (Freehand's Pull up after drawing): runs after the event.
+    pub fn queue_pull_up(&mut self, fid: f64, p0: P3) {
+        self.micro.push(Micro::PullUp(fid, p0));
+    }
+
     /// Run the work queued during an event (the JS's microtasks).
     pub fn flush(&mut self) -> Res<()> {
         while !self.micro.is_empty() {
             let list = core::mem::take(&mut self.micro);
             for m in list {
                 match m {
+                    Micro::PullUp(fid, p0) => {
+                        let ok = (|| -> Res<bool> {
+                            self.set("push", ToolArg::None)?;
+                            let args = [
+                                cc_m3d::file::jn(fid),
+                                Json::Array(vec![cc_m3d::file::jn(p0[0]), cc_m3d::file::jn(p0[1]), cc_m3d::file::jn(p0[2])]),
+                            ];
+                            let got = self.call("begin_face", &args)?;
+                            Ok(got.and_then(|v| v.as_bool()).unwrap_or(false))
+                        })()
+                        .unwrap_or(false);
+                        if ok {
+                            self.host.print(t0("fh.pull"));
+                        } else {
+                            let _ = self.escape();
+                            self.host.print(t0("fh.pull.failed"));
+                        }
+                    }
                     Micro::FollowRun(fid, path) => {
                         self.with_tool(
                             |x, t| {

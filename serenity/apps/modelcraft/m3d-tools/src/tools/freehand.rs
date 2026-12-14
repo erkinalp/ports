@@ -4,9 +4,9 @@
 //! is not built yet: the defaults (5, off, on) are used and Pull up is left to Push/Pull.
 
 use cc_m3d::edges::{EdgeOpts, add_edge};
-use cc_m3d::freehand::{Fit, fit_stroke, plane_basis, smoothing_tol};
+use cc_m3d::freehand::{Fit, fit_stroke, interior_point, plane_basis, smoothing_tol};
 use cc_m3d::ops::{SPLINE_SEGS, add_polygon, add_spline, curve_edges, ngon_pts, tag_curve};
-use cc_m3d::vec::{P3, Plane, add, dist, dot, mul, norm, ray_plane, sub};
+use cc_m3d::vec::{P3, Plane, add, apply, dist, dot, mul, norm, ray_plane, sub};
 
 use super::{Base, Ev, Res, ToolImpl, Tools, marker};
 use crate::i18n::t as tr;
@@ -25,25 +25,11 @@ pub struct FreehandTool {
     n: P3,
     on_face: bool,
     last: Option<(f64, f64)>,
-    smoothing: f64,
-    pull_up: bool,
-    snap: bool,
 }
 
 impl FreehandTool {
     pub fn new(name: &str) -> FreehandTool {
-        FreehandTool {
-            b: Base::new(name),
-            pts: None,
-            plane: None,
-            p0: [0.0; 3],
-            n: [0.0, 0.0, 1.0],
-            on_face: false,
-            last: None,
-            smoothing: 5.0,
-            pull_up: false,
-            snap: true,
-        }
+        FreehandTool { b: Base::new(name), pts: None, plane: None, p0: [0.0; 3], n: [0.0, 0.0, 1.0], on_face: false, last: None }
     }
     fn reset_(&mut self) {
         self.pts = None;
@@ -101,6 +87,7 @@ impl FreehandTool {
     }
     fn make(&mut self, t: &mut Tools, pts: Vec<P3>) {
         let def_id = t.ctx().def;
+        let fs = t.freehand.clone();
         let axes = t.axes();
         let (u, v) = plane_basis(self.n, axes.x);
         let o = self.p0;
@@ -114,9 +101,9 @@ impl FreehandTool {
         let mpp = t.host.cam.pixel_size(o);
         let fit = fit_stroke(
             &pts.iter().map(|p| to2(*p)).collect::<Vec<_>>(),
-            smoothing_tol(self.smoothing, mpp),
+            smoothing_tol(fs.smoothing as f64, mpp),
             Some(if t.touch { mpp * 24.0 } else { mpp * 14.0 }),
-            self.snap,
+            fs.snap,
         );
         let Some(fit) = fit else {
             t.host.print(t0("fh.too_short"));
@@ -177,8 +164,35 @@ impl FreehandTool {
         let fid = new_cid.as_deref().and_then(|cid| self.face_of(t, &def_id, cid));
         if let Some(fid) = fid {
             t.host.set_sel(vec![cc_m3d::ops::Sel::new("f", fid)]);
+            if fs.pull_up {
+                // the interior of the face in the world, as the panel's pullUp() finds it for Push/Pull
+                let world = t.ctx().m;
+                let ctx_def = t.ctx().def;
+                if let Some(d) = t.host.model.def(&ctx_def)
+                    && let Some(f) = d.faces.get(fid)
+                    && let Some(l0) = f.loops.first()
+                    && let Some(&v0) = l0.first()
+                {
+                    let (u, v) = plane_basis(self.n, t.axes().x);
+                    let o = apply(&world, d.v(v0));
+                    let loops: Vec<Vec<[f64; 2]>> = f
+                        .loops
+                        .iter()
+                        .map(|l| {
+                            l.iter()
+                                .map(|&vid| {
+                                    let dd = sub(apply(&world, d.v(vid)), o);
+                                    [dot(dd, u), dot(dd, v)]
+                                })
+                                .collect()
+                        })
+                        .collect();
+                    let q = interior_point(&loops);
+                    let p0 = add(o, add(mul(u, q[0]), mul(v, q[1])));
+                    t.queue_pull_up(fid, p0);
+                }
+            }
         }
-        let _ = self.pull_up;
     }
     /// The face a closed curve bounds: the face whose whole outer loop lies on the curve's edges.
     fn face_of(&self, t: &Tools, def_id: &str, cid: &str) -> Option<f64> {

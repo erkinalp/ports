@@ -390,11 +390,37 @@ impl ModelView {
             }
         }
         self.more_dialogs(ctx, &mut act);
+        self.freehand_panel_ui(ctx);
         if let Some(a) = act
             && let Err(e) = self.act(&a)
         {
             self.message = e;
         }
+    }
+
+    /// The Freehand tool's options panel (Smoothing, Pull up after drawing, Snap): shown while the tool is on.
+    pub fn freehand_panel_ui(&mut self, ctx: &egui::Context) {
+        if self.tools.name != "freehand" {
+            return;
+        }
+        let mut s = self.tools.freehand.clone();
+        egui::Window::new(mt("fh.title", &[])).anchor(egui::Align2::RIGHT_TOP, [-12.0, 56.0]).collapsible(false).resizable(false).show(
+            ctx,
+            |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(mt("fh.smoothing", &[]));
+                    let mut v = s.smoothing as f64;
+                    if ui.add(egui::Slider::new(&mut v, 1.0..=10.0).step_by(1.0)).changed() {
+                        s.smoothing = v.round() as i64;
+                    }
+                    ui.label(s.smoothing.to_string());
+                });
+                ui.checkbox(&mut s.pull_up, mt("fh.pullup", &[]));
+                ui.checkbox(&mut s.snap, mt("fh.snap", &[]));
+                ui.label(egui::RichText::new(mt("fh.note", &[])).small());
+            },
+        );
+        self.tools.freehand = s;
     }
 }
 
