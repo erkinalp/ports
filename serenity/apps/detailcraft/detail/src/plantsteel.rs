@@ -250,8 +250,34 @@ fn rules() -> &'static [RuleSet] {
 }
 
 /// `rule(id)` (an unknown id falls back to the default).
+const EMPTY_RULE_SET: RuleSet = RuleSet {
+    id: DEFAULT_RULE,
+    region: "US",
+    name: "",
+    guard: GuardRule { top: 1066.8, top_tol: 76.2, top_min: None, opening: 482.6, toe_min: 88.9, toe_gap: 6.35, post_spacing_max: None },
+    ladder: LadderRule {
+        pitch_min: 254.0,
+        pitch_max: 355.6,
+        clear_width: 406.4,
+        extension: 1066.8,
+        behind: 177.8,
+        step_across_min: 177.8,
+        step_across_max: 304.8,
+        fall_protection_over: 7315.2,
+        cage_alone: false,
+        cage_default_on: false,
+    },
+    cite: &[],
+};
+/// `rule(id)` (an unknown id falls back to the default).
 pub fn rule(id: &str) -> &'static RuleSet {
-    rules().iter().find(|r| r.id == id).unwrap_or_else(|| rules().first().unwrap_or(&rules()[0]))
+    if let Some(r) = rules().iter().find(|r| r.id == id) {
+        r
+    } else if let Some(r) = rules().first() {
+        r
+    } else {
+        &EMPTY_RULE_SET
+    }
 }
 
 fn sections(code: &str) -> (&'static str, &'static str, &'static str, &'static str, &'static str, &'static str, &'static str) {
@@ -302,7 +328,7 @@ fn uniq_ints(v: &Value, len: usize) -> Vec<f64> {
     if let Some(a) = v.as_array() {
         for x in a {
             let n = to_number(x);
-            if n.is_finite() && n == n.trunc() && n >= 0.0 && n < len as f64 && !out.iter().any(|y| *y == n) {
+            if n.is_finite() && n == n.trunc() && n >= 0.0 && n < len as f64 && !out.contains(&n) {
                 out.push(n);
             }
         }
@@ -481,7 +507,7 @@ pub fn clean(rec: &Value) -> Option<Value> {
                     let mut v: Vec<f64> = Vec::new();
                     for x in a {
                         let n = to_number(x);
-                        if n.is_finite() && n == n.trunc() && (0.0..=3.0).contains(&n) && !v.iter().any(|y| *y == n) {
+                        if n.is_finite() && n == n.trunc() && (0.0..=3.0).contains(&n) && !v.contains(&n) {
                             v.push(n);
                         }
                     }
@@ -805,7 +831,7 @@ fn build_rack(rec: &Value, ctx: &Ctx) -> (Vec<Value>, Vec<Value>, Vec<Value>, Op
         _ => vec![("B", width)],
     };
     let braced: Vec<usize> = match rec.get("braced").and_then(Value::as_array) {
-        Some(a) => a.iter().filter_map(Value::as_f64).filter_map(|v| usize::try_from(v as i64).ok()).collect(),
+        Some(a) => a.iter().filter_map(Value::as_f64).filter_map(cc_civil::js::i64_of).filter_map(|v| usize::try_from(v).ok()).collect(),
         None => Vec::new(),
     };
     for b in braced {
@@ -1108,7 +1134,7 @@ fn build_guard(rec: &Value, ctx: &Ctx) -> (Vec<Value>, Vec<Value>, Vec<Value>, O
                 let all = platform_edges(&h.rec);
                 if let Some(es) = rec.pointer("/host/edges").and_then(Value::as_array) {
                     for e in es {
-                        let idx = e.as_f64().unwrap_or(0.0) as usize;
+                        let idx = e.as_f64().and_then(cc_civil::js::i64_of).and_then(|v| usize::try_from(v).ok()).unwrap_or(0);
                         if let Some(ed) = all.get(idx) {
                             let mut o = ed.as_object().cloned().unwrap_or_default();
                             o.insert("edge".into(), json!(idx));
@@ -1287,7 +1313,12 @@ fn build_ladder(rec: &Value, ctx: &Ctx) -> (Vec<Value>, Vec<Value>, Vec<Value>, 
         match lk.get(plant) {
             Some(h) if h.kind == "platform" => {
                 let all = platform_edges(&h.rec);
-                let idx = rec.pointer("/host/edge").and_then(Value::as_f64).unwrap_or(0.0) as usize;
+                let idx = rec
+                    .pointer("/host/edge")
+                    .and_then(Value::as_f64)
+                    .and_then(cc_civil::js::i64_of)
+                    .and_then(|v| usize::try_from(v).ok())
+                    .unwrap_or(0);
                 if let Some(e) = all.get(idx) {
                     let a = e.get("a").and_then(Value::as_array).cloned().unwrap_or_default();
                     let b = e.get("b").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -1446,13 +1477,13 @@ fn build_ladder(rec: &Value, ctx: &Ctx) -> (Vec<Value>, Vec<Value>, Vec<Value>, 
                 );
             }
         }
-        if !zs.is_empty() {
+        if let Some(&first_z) = zs.first() {
             let mut s = 0.0;
             while s <= 6.0 + 1e-9 {
                 let k = round(s * 2.0) / 2.0;
                 let a = PI * k / 6.0;
                 let key = format!("cagebar{}", parts.len() + 1);
-                part(key, "stringer", "Cage bar", "PL6x30", cpt(a, zs[0]), cpt(a, z_top_stile), 0.0, json!("stileL"), &mut parts);
+                part(key, "stringer", "Cage bar", "PL6x30", cpt(a, first_z), cpt(a, z_top_stile), 0.0, json!("stileL"), &mut parts);
                 s += 1.5;
             }
         }

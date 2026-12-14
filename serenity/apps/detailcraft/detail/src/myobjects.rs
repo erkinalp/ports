@@ -28,8 +28,7 @@ pub fn base_name(p: &str) -> String {
 }
 /// `parentOf(p)`.
 pub fn parent_of(p: &str) -> String {
-    let parts: Vec<&str> = p.split('/').collect();
-    if parts.len() <= 1 { String::new() } else { parts[..parts.len() - 1].join("/") }
+    p.rsplit_once('/').map_or_else(String::new, |(a, _)| a.to_string())
 }
 /// `join(a, b)`.
 pub fn join(a: &str, b: &str) -> String {
@@ -60,7 +59,7 @@ pub fn folder_paths(cards: &[Value], empties: &[Value]) -> Vec<String> {
     let add = |p: &str, set: &mut Vec<String>| {
         let parts: Vec<&str> = p.split('/').filter(|x| !x.is_empty()).collect();
         for i in 1..=parts.len() {
-            let q = parts[..i].join("/");
+            let q = parts.iter().take(i).copied().collect::<Vec<_>>().join("/");
             if !set.contains(&q) {
                 set.push(q);
             }
@@ -89,10 +88,10 @@ pub fn build_tree(cards: &[Value], empties: &[Value]) -> Value {
         let n = Node { path: p.clone(), name: base_name(&p), children: Vec::new(), objects: Vec::new() };
         nodes.push(n);
         let parent = parent_of(&p);
-        if let Some(pi) = nodes.iter().position(|x| x.path == parent) {
-            if let Some(par) = nodes.get_mut(pi) {
-                par.children.push(p);
-            }
+        if let Some(pi) = nodes.iter().position(|x| x.path == parent)
+            && let Some(par) = nodes.get_mut(pi)
+        {
+            par.children.push(p);
         }
     }
     for c in cards {
@@ -161,9 +160,18 @@ pub fn plan_move_folder(cards: &[Value], from: &str, to: &str, empties: &[Value]
     if within(&t, &f) {
         return json!({ "error": "inside" });
     }
-    let re = |p: &str| -> String { if within(p, &f) { format!("{}{}", t, &p[f.len()..]) } else { p.to_string() } };
+    let re = |p: &str| -> String {
+        if within(p, &f) {
+            match p.strip_prefix(&f) {
+                Some(rest) => format!("{t}{rest}"),
+                None => p.to_string(),
+            }
+        } else {
+            p.to_string()
+        }
+    };
     let all = folder_paths(cards, empties);
-    if all.iter().any(|p| *p == t) {
+    if all.contains(&t) {
         return json!({ "error": "exists" });
     }
     if all.iter().filter(|p| within(p, &f)).any(|p| depth_of(&re(p)) > DEPTH) {

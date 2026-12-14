@@ -26,7 +26,7 @@ pub fn clean_elev_depth(v: Option<&Value>) -> Option<f64> {
         Value::String(s) => s.trim().parse::<f64>().ok()?,
         _ => return None,
     };
-    (n.is_finite() && n >= ELEV_DEPTH_MIN && n <= ELEV_DEPTH_MAX).then_some(n)
+    (n.is_finite() && (ELEV_DEPTH_MIN..=ELEV_DEPTH_MAX).contains(&n)).then_some(n)
 }
 
 /// `elevDepthOf(state, grid)`: the grid's own depth, else the project's, else 1000.

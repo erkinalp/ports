@@ -260,19 +260,19 @@ pub fn heat(ratio: f64) -> [f64; 3] {
     let v = max(0.0, min(1.5, ratio)) / 1.5;
     let stops: [(f64, [f64; 3]); 4] =
         [(0.0, [226.0, 236.0, 247.0]), (0.5, [247.0, 213.0, 118.0]), (0.67, [236.0, 140.0, 70.0]), (1.0, [196.0, 48.0, 43.0])];
-    for i in 1..stops.len() {
-        let (b, bc) = stops[i];
-        if v <= b {
-            let (a, ac) = stops[i - 1];
-            let k = (v - a) / (b - a);
+    for pair in stops.windows(2) {
+        if let [(a, ac), (b, bc)] = pair
+            && v <= *b
+        {
+            let k = (v - *a) / (*b - *a);
             let mut out = [0.0; 3];
-            for n in 0..3 {
-                out[n] = round(ac[n] + (bc[n] - ac[n]) * k);
+            for ((slot, u), w) in out.iter_mut().zip(ac.iter()).zip(bc.iter()) {
+                *slot = round(u + (w - u) * k);
             }
             return out;
         }
     }
-    stops[stops.len() - 1].1
+    stops.last().map(|x| x.1).unwrap_or([0.0; 3])
 }
 
 /// `congestionProblems(map, { label, id })` — the footing's worst place, in the shared Problems shape.

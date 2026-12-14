@@ -23,6 +23,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.6`: lint closure of the landed DetailCraft slices (clippy `-D warnings` clean on `cc-detail`):
+  no indexing, truncating casts or collapsible `if`s in the new modules.
 - `FP14.detailcraft.5`: My objects folder tree (0.14 `MW.503`, shared `myobjects/folders.js`): `cc_detail::myobjects`
   path rules, tree, move/rename/drop/remove plans, search and still-empty.
 - `FP14.detailcraft.4`: plant steel (0.13 `FX.745`): `cc_detail::plantsteel` (rules and citations, defaults, clean,

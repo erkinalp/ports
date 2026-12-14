@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.6: DetailCraft slices' clippy closure (`cc-detail` clippy `-D warnings` clean).
 - 2026-12-14 FP14.detailcraft.5: DetailCraft's shared My objects folder tree (`myobjects/folders.js`): path rules,
   tree, move/rename/drop/remove plans, search and still-empty; 1 test ported from the shared JS test.
 - 2026-12-14 FP14.detailcraft.4: DetailCraft plant steel (`plantsteel/plantsteel.js`): OSHA/ISO rules with citations,
