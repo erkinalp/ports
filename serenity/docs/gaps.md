@@ -126,6 +126,21 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
 
 ## PartCraft against 0.14.0
 
+- **P7.3, the kernel side of the extrude extras (FP14.partcraft.11).** `kernel.rs` `feat_extrude` now calls
+  `start_offset::start_frame` with the feature's own run sign (`(cut ? -1 : 1) * (reverse ? -1 : 1)`) and resolves a
+  `startFace` through `resolve_plane`, so every end condition, the body range, the candidates and the named caps are
+  measured from the start plane (an offset start moves the solid; a face start takes the parallel face's plane).
+  `feat_revolve` uses `start_frame` with run 1 and reports `model.start.axis_plane` when the axis lies off a moved start
+  plane. With `dir`, `extrude_dir::lean_of` gives the lean (the 1° in-plane rule, `model.extrude_dir.in_plane`), the
+  height is `depth * cos` (or the depth itself with `depthSq`), the tool is sheared about the start plane after the
+  frame transform, the named caps and candidates sit at the leaned positions, a leaning line's side plane uses the
+  direction and a leaning round side is `surf_other` — and no side candidate is offered for a leaning extrude, as JS.
+  The JS refusals are in place first: `model.twist.two`, `model.twist.end`, `model.extrude_dir.twist` /
+  `.taper` / `.end`. A twist is refused with `model.twist.oracle` rather than built straight, because `twist-mesh.js`
+  (`twistSteps`, `polyGroups`, `centroid`, `twistSolid` with its per-level triangulation) is not ported yet; the
+  taper / up-to / next / vertex / offset / thin-wall extrudes and the stencil bars stay the 0.5 refusals. 3 new kernel
+  tests (offset and face starts, the 45° lean's volume and bounds with and without `depthSq`, the twist refusals), 65
+  cc-part tests. Open: `twistSolid`, the stencil bars, `model.twist.stencil`.
 The plan is [forward-port-partcraft-0.14.md](forward-port-partcraft-0.14.md) (task ids `FP14.partcraft.<n>`). The Rust
 app is complete at 0.5; each item says what landed and what it leaves open.
 

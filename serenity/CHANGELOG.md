@@ -27,6 +27,11 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **The kernel side of the extrude extras** (FP14.partcraft.11): `feat_extrude` starts from the feature's start plane
+  (`startFrame` with the run sign; offset or a parallel face) and builds a direction along a line (`leanOf`, the shear
+  about the start plane, `depth * cos` unless Depth square to the sketch, leaned caps and no side candidates);
+  `feat_revolve` starts from its start plane too (`model.start.axis_plane`). The JS twist refusals are in place and a
+  twist is refused with `model.twist.oracle` until `twist-mesh.js` is ported. 3 kernel tests.
 - **The extrude feature in the file reader** (FP14.partcraft.10): `start` / `startOffset` / `startFace` (`readStart`),
   `dir` / `depthSq` (Along a line) and `twist` are read and written back only when used; `usesDesign` sees a start
   offset or face. The mesh kernel does not build from them yet.

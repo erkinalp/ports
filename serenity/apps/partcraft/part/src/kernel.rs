@@ -570,17 +570,58 @@ fn feat_sketch(f: &Value, ctx: &mut Ctx) -> FR<Out> {
 
 /// `FEATURES.extrude`.
 fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
-    let (_, skv, frame) = sketch_of(ctx, jv::s(f, "sketch"))?;
+    let (_, skv, sketch_frame) = sketch_of(ctx, jv::s(f, "sketch"))?;
     let sk = &skv;
+    let op = js::str_of(f.get("op"));
+    let sign = (if op == "cut" { -1.0 } else { 1.0 }) * (if jv::truthy(f.get("reverse")) { -1.0 } else { 1.0 });
+    // start-offset.js: everything below is measured from the start plane (the sketch plane, an offset, or a face)
+    let resolve = |r: &Value| resolve_plane(r, ctx).map(|frame| PlaneRes { frame, center: None });
+    let frame = crate::start_offset::start_frame(f, &sketch_frame, &resolve, sign)?;
     let pr = sketch::profile(sk, ctx.resolution()).map_err(|e| e.error)?;
     if pr.loops.is_empty() {
         return Err(tk("model.kernel.no_profile_extrude"));
     }
     let end = js::str_of(f.get("end"));
     let taper = jv::truthy(f.get("taper"));
-    if ["upto", "next", "vertex", "offset"].contains(&end.as_str()) || taper {
+    let up_to = ["upto", "next", "vertex", "offset"].contains(&end.as_str());
+    let twist = jv::truthy(f.get("twist"));
+    if twist && jv::truthy(f.get("two")) {
+        return Err(tk("model.twist.two"));
+    }
+    if twist && end != "blind" && end != "mid" {
+        return Err(tk("model.twist.end"));
+    }
+    // 0.14 MW.549: Direction: Along a line
+    let dir = f.get("dir").filter(|d| jv::truthy(Some(d)));
+    if dir.is_some() {
+        if twist {
+            return Err(tk("model.extrude_dir.twist"));
+        }
+        if taper {
+            return Err(tk("model.extrude_dir.taper"));
+        }
+        if up_to {
+            return Err(tk("model.extrude_dir.end"));
+        }
+    }
+    if up_to || taper {
         return Err(tk(if taper { "kernel.mesh.taper" } else { "kernel.mesh.extrude_to" }));
     }
+    // twistSolid (twist-mesh.js) is not ported yet: refuse rather than build an untwisted solid
+    if twist {
+        return Err(tk("model.twist.oracle"));
+    }
+    let lean = match dir {
+        Some(_) => {
+            let d = resolve_dir(f.get("dir").unwrap_or(&Value::Null), ctx)?.1;
+            match crate::extrude_dir::lean_of(d, frame.n) {
+                Ok(l) => Some(l),
+                Err(_) => return Err(tk("model.extrude_dir.in_plane")),
+            }
+        }
+        None => None,
+    };
+    let kd = lean.as_ref().filter(|_| !jv::truthy(f.get("depthSq"))).map_or(1.0, |l| l.cos);
     let loops: Vec<Vec<P2>> = if jv::arr(f.get("regions")).is_empty() {
         pr.loops.clone()
     } else {
@@ -588,13 +629,11 @@ fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
         regs.iter().flat_map(|(o, h)| core::iter::once(*o).chain(h.iter().copied())).filter_map(|i| pr.loops.get(i).cloned()).collect()
     };
     let cs = cross_section(&loops)?;
-    let op = js::str_of(f.get("op"));
-    let sign = (if op == "cut" { -1.0 } else { 1.0 }) * (if jv::truthy(f.get("reverse")) { -1.0 } else { 1.0 });
-    let mut h = n(f, "depth");
+    let mut h = n(f, "depth") * kd;
     let z0;
     if jv::truthy(f.get("two")) && end == "blind" {
-        h = n(f, "depth") + n(f, "depth2");
-        z0 = if sign > 0.0 { -n(f, "depth2") } else { -n(f, "depth") };
+        h = (n(f, "depth") + n(f, "depth2")) * kd;
+        z0 = if sign > 0.0 { -n(f, "depth2") * kd } else { -n(f, "depth") * kd };
     } else if end == "blind" {
         z0 = if sign > 0.0 { 0.0 } else { -h };
     } else if end == "mid" {
@@ -625,38 +664,54 @@ fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
     let e = cs_extrude(&cs, h, 0, 0.0, [1.0, 1.0]);
     let e = ctx.t(e);
     let tr = ctx.t(e.translate([0.0, 0.0, z0]));
-    let tool = ctx.t(xf(&tr, &v::frame_matrix(&frame)));
+    let framed = ctx.t(xf(&tr, &v::frame_matrix(&frame)));
+    let tool = match &lean {
+        Some(l) => ctx.t(xf(&framed, &crate::extrude_dir::shear_matrix(&frame, l.s))),
+        None => framed,
+    };
     let at = |z: f64| v::add(frame.o, v::mul(frame.n, z));
+    let s = lean.map_or([0.0; 3], |l| l.s);
+    let at_l = |z: f64| v::add(at(z), v::mul(s, z));
     let flip = if op == "cut" { -1.0 } else { 1.0 };
+    let zs = z0;
+    let ze = z0 + h;
     let mut cand = vec![
-        Cand { face: "start".into(), entity: None, frame: v::frame_for(v::mul(frame.n, -flip), at(z0)) },
-        Cand { face: "end".into(), entity: None, frame: v::frame_for(v::mul(frame.n, flip), at(z0 + h)) },
+        Cand { face: "start".into(), entity: None, frame: v::frame_for(v::mul(frame.n, -flip), at_l(zs)) },
+        Cand { face: "end".into(), entity: None, frame: v::frame_for(v::mul(frame.n, flip), at_l(ze)) },
     ];
     let loops0 = pr.loops.clone();
-    cand.extend(side_candidates(sk, &pr.loops, &pr.curves, &op, &|a, b, eps| {
-        let dx = b[0] - a[0];
-        let dy = b[1] - a[1];
-        let l = js::hypot2(dx, dy);
-        let mut nn = [dy / l, -dx / l];
-        let m = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
-        if sketch::inside_loops(&loops0, [m[0] + nn[0] * eps, m[1] + nn[1] * eps]) {
-            nn = [-nn[0], -nn[1]];
-        }
-        Some((v::add(v::mul(frame.x, nn[0]), v::mul(frame.y, nn[1])), v::to_world(&frame, a[0], a[1])))
-    }));
+    if lean.is_none() {
+        cand.extend(side_candidates(sk, &pr.loops, &pr.curves, &op, &|a, b, eps| {
+            let dx = b[0] - a[0];
+            let dy = b[1] - a[1];
+            let l = js::hypot2(dx, dy);
+            let mut nn = [dy / l, -dx / l];
+            let m = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+            if sketch::inside_loops(&loops0, [m[0] + nn[0] * eps, m[1] + nn[1] * eps]) {
+                nn = [-nn[0], -nn[1]];
+            }
+            Some((v::add(v::mul(frame.x, nn[0]), v::mul(frame.y, nn[1])), v::to_world(&frame, a[0], a[1])))
+        }));
+    }
     let id = js::str_of(f.get("id"));
     ctx.candidates.set(&id, cand);
-    let mut surfs = vec![surf_plane(&format!("{id}.start"), frame.n, at(z0)), surf_plane(&format!("{id}.end"), frame.n, at(z0 + h))];
+    let mut surfs = vec![surf_plane(&format!("{id}.start"), frame.n, at_l(zs)), surf_plane(&format!("{id}.end"), frame.n, at_l(ze))];
+    let lean_d = lean.map(|l| l.d);
     for (cid, _) in &pr.curves {
         let Some(e) = sketch::by_id(sk, cid) else { continue };
         let nm = format!("{id}.side:{cid}");
+        if lean.is_some() && e.ty() != "line" {
+            surfs.push(surf_other(&nm));
+            continue;
+        }
         match e.ty() {
             "line" => {
                 let pa = sketch::pxy(sk, e.str("p1"));
                 let pb = sketch::pxy(sk, e.str("p2"));
                 let a = v::to_world(&frame, pa[0], pa[1]);
                 let b = v::to_world(&frame, pb[0], pb[1]);
-                surfs.push(surf_span(surf_plane(&nm, v::cross(v::sub(b, a), frame.n), a), a, b));
+                let axis = lean_d.unwrap_or(frame.n);
+                surfs.push(surf_span(surf_plane(&nm, v::cross(v::sub(b, a), axis), a), a, b));
             }
             "circle" | "arc" => {
                 let pc = sketch::pxy(sk, e.str("c"));
@@ -677,15 +732,17 @@ fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
 
 /// `FEATURES.revolve`.
 fn feat_revolve(f: &Value, ctx: &mut Ctx) -> FR<Out> {
-    let (_, skv, frame) = sketch_of(ctx, jv::s(f, "sketch"))?;
+    let (_, skv, sketch_frame) = sketch_of(ctx, jv::s(f, "sketch"))?;
     let sk = &skv;
+    let resolve = |r: &Value| resolve_plane(r, ctx).map(|frame| PlaneRes { frame, center: None });
+    let frame = crate::start_offset::start_frame(f, &sketch_frame, &resolve, 1.0)?;
     let axis_v = f.get("axis");
     let (a2, b2, axis_id, axis_construction): (P2, P2, Option<String>, bool) = if axis_v.is_some_and(|a| a.is_object()) {
         let ax = resolve_dir(axis_v.unwrap_or(&Value::Null), ctx)?;
         if v::dot(ax.1, frame.n).abs() > 1e-9
             || v::dot(v::sub(ax.0, frame.o), frame.n).abs() > 1e-7 * js::max(1.0, v::len(v::sub(ax.0, frame.o)))
         {
-            return Err(tk("model.kernel.axis_in_plane"));
+            return Err(tk(if crate::start_offset::start_moves(f) { "model.start.axis_plane" } else { "model.kernel.axis_in_plane" }));
         }
         (v::to_plane(&frame, ax.0), v::to_plane(&frame, v::add(ax.0, ax.1)), None, true)
     } else {
@@ -1508,6 +1565,111 @@ mod tests {
         assert_eq!(st.1, 12.0);
         assert_eq!(st.2, 6.0);
         assert!(r.candidates.get("f2").is_some_and(|c| c.len() == 6));
+    }
+
+    fn bounds(r: &Regen) -> (V3, V3) {
+        let mut lo = [f64::INFINITY; 3];
+        let mut hi = [f64::NEG_INFINITY; 3];
+        if let Some(m) = &r.raw_mesh {
+            for p in m.positions.chunks(3) {
+                for k in 0..3 {
+                    let x = p.get(k).copied().unwrap_or(f64::NAN);
+                    lo[k] = lo[k].min(x);
+                    hi[k] = hi[k].max(x);
+                }
+            }
+        }
+        (lo, hi)
+    }
+
+    fn extrude_with(extras: &[(&str, serde_json::Value)]) -> Value {
+        let mut p = block_part(40.0, 20.0, 10.0);
+        if let Some(f2) = p.get_mut("features").and_then(Value::as_array_mut).and_then(|a| a.get_mut(1)) {
+            for (k, v) in extras {
+                if let Some(o) = f2.as_object_mut() {
+                    o.insert((*k).to_string(), v.clone());
+                }
+            }
+        }
+        p
+    }
+
+    fn close(a: f64, b: f64, tol: f64) -> bool {
+        (a - b).abs() <= tol
+    }
+
+    #[test]
+    fn the_extrude_starts_from_its_start_plane() {
+        // start-offset.js: an offset start moves the whole solid along the sketch normal
+        let p = extrude_with(&[("start", "offset".into()), ("startOffset", 5.0.into())]);
+        let r = regenerate(&p, None);
+        assert!(r.results.get("f2").is_some_and(|x| jv::is_str(x.get("status"), "ok")));
+        let st = r.stats.as_ref().map(|s| jv::n(s, "volume")).unwrap_or_default();
+        assert!(close(st, 8000.0, 1e-6), "volume {st}");
+        let (lo, hi) = bounds(&r);
+        assert!(close(lo[2], 5.0, 1e-4) && close(hi[2], 15.0, 1e-4), "z {lo:?}..{hi:?}");
+        // the named faces sit on the start plane and its far side
+        let c = r.candidates.get("f2").cloned().unwrap_or_default();
+        assert_eq!(c.first().map(|x| x.frame.o[2]).unwrap_or_default(), 5.0);
+        assert_eq!(c.get(1).map(|x| x.frame.o[2]).unwrap_or_default(), 15.0);
+        // a face start resolves through the candidate of an earlier feature's end face
+        let mut p = extrude_with(&[("start", "face".into()), ("startFace", serde_json::json!({"feature": "f2b", "face": "end"}))]);
+        if let Some(fs) = p.get_mut("features").and_then(Value::as_array_mut) {
+            let mut extra = block_part(10.0, 10.0, 4.0);
+            if let Some(ef) = extra.get_mut("features").and_then(Value::as_array_mut).and_then(|a| a.get_mut(1)) {
+                jv::set(ef, "id", "f2b".into());
+            }
+            // place the 10x10x4 block before the 40x20 extrude
+            fs.insert(1, extra.get("features").and_then(Value::as_array).and_then(|a| a.get(1)).cloned().unwrap_or(Value::Null));
+        }
+        // the face is parallel to the sketch: the new extrude starts at z = 4
+        let r = regenerate(&p, None);
+        let ok = r.results.get("f2").is_some_and(|x| jv::is_str(x.get("status"), "ok"));
+        assert!(ok, "{:?}", r.results.get("f2"));
+        let c = r.candidates.get("f2").cloned().unwrap_or_default();
+        assert_eq!(c.first().map(|x| x.frame.o[2]).unwrap_or_default(), 4.0);
+    }
+
+    #[test]
+    fn an_extrude_along_a_line_is_sheared_and_depth_is_along_it() {
+        // extrude-dir.js: depth 10 along a 45° line is a height of 10·cos45 above the sketch plane, sheared sideways
+        let d = serde_json::json!({"kind": "fixed", "o": [0, 0, 0], "d": [1, 0, 1]});
+        let p = extrude_with(&[("dir", d.clone())]);
+        let r = regenerate(&p, None);
+        assert!(r.results.get("f2").is_some_and(|x| jv::is_str(x.get("status"), "ok")));
+        let st = r.stats.as_ref().map(|s| jv::n(s, "volume")).unwrap_or_default();
+        let h = 10.0 * std::f64::consts::FRAC_1_SQRT_2;
+        assert!(close(st, 800.0 * h, 1e-2), "volume {st}, want {}", 800.0 * h);
+        let (lo, hi) = bounds(&r);
+        assert!(close(lo[0], 0.0, 1e-3) && close(hi[0], 40.0 + h, 1e-3), "x {lo:?}..{hi:?}");
+        assert!(close(lo[2], 0.0, 1e-3) && close(hi[2], h, 1e-3), "z {lo:?}..{hi:?}");
+        // Depth square to the sketch: the height is the depth itself
+        let p = extrude_with(&[("dir", d), ("depthSq", true.into())]);
+        let r = regenerate(&p, None);
+        let st = r.stats.as_ref().map(|s| jv::n(s, "volume")).unwrap_or_default();
+        assert!(close(st, 8000.0, 1e-2), "volume {st}");
+        let (lo, hi) = bounds(&r);
+        assert!(close(hi[0], 50.0, 1e-3) && close(hi[2], 10.0, 1e-3), "x {lo:?}..{hi:?}");
+        // a leaning side is not offered as a sketch plane: only the two caps
+        let c = r.candidates.get("f2").cloned().unwrap_or_default();
+        assert_eq!(c.len(), 2);
+        // an in-plane direction is refused with its own message
+        let p = extrude_with(&[("dir", serde_json::json!({"kind": "fixed", "o": [0, 0, 0], "d": [1, 0, 0]}))]);
+        let r = regenerate(&p, None);
+        let f2 = r.results.get("f2").cloned().unwrap_or(Value::Null);
+        assert_eq!(jv::s(&f2, "message"), t("model.extrude_dir.in_plane", &[]));
+    }
+
+    #[test]
+    fn a_twist_is_refused_rather_than_built_straight() {
+        let p = extrude_with(&[("twist", 90.0.into())]);
+        let r = regenerate(&p, None);
+        let f2 = r.results.get("f2").cloned().unwrap_or(Value::Null);
+        assert_eq!(jv::s(&f2, "message"), t("model.twist.oracle", &[]));
+        let p = extrude_with(&[("twist", 90.0.into()), ("two", true.into()), ("depth2", 5.0.into())]);
+        let r = regenerate(&p, None);
+        let f2 = r.results.get("f2").cloned().unwrap_or(Value::Null);
+        assert_eq!(jv::s(&f2, "message"), t("model.twist.two", &[]));
     }
 
     #[test]
