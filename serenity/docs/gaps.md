@@ -183,6 +183,17 @@ app is complete at 0.5; each item says what landed and what it leaves open.
   panel (`myobjects/my-objects.js`, `mountMyObjectsPc`), the IndexedDB keep-store (`myobjects/keep-store.js`) and the
   item.json save.
 
+- **P6, undo report and marking menu (FP14.partcraft.6).** `cc_part::undo_report` is `undo-report.js` and the state of
+  `undo-hook.js`: `UndoReporter` (the step ids beside the stack depth, `step_done` with the app's fallback label,
+  `undone` / `redone` with the unknown-id gaps filled, `top` only when the depth is what the reporter last saw,
+  `on_message` answering `undo.probe` and `undo.run` with `moved` / `failed` / `ok` and the posted `edit.done`) and
+  `UndoHook` (the `running` flag: an undo the hook runs itself is not reported twice); `UndoDone::to_json` is the event
+  data. `cc_part::marking_menu` is the pure part of `marking-menu.js`: `sector_of` (0 = up, clockwise, -1 in the dead
+  zone, the border clockwise), `resolve_ring` (the person's edits over the defaults, `null` empties a slot, an unknown id
+  falls back), `judge_press` (`click` / `flick` / `pan` with the JS defaults) and `slot_json`. 6 unit tests. Open: the
+  DOM/window side (`mountUndoHook`'s `window.ccUndoReporter` and the `cc-undo-report` event, `openRing`, `flash`), the
+  history wiring in the part view, and Studio's `undo-journal.js` side.
+
 - **P1, units (FP14.partcraft.1).** `cc_part::unit_table` is `unit-table.js` function for function: the 69 rows of
   `UNITS` (exact fractions, π, `$INSUNITS`, `on`, decimals, marks) and `unit`, `unitsOf`, `factor`, `exact`, `convert`,
   `toBase` / `fromBase`, `angleToSlope` / `slopeToAngle`, `unitOfMark` (case-sensitivity, surface marks), `readNumber`,
