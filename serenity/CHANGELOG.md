@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Contour smoothing** (`FP14.civilcraft.17`): `contour-smooth.js` — light and strong smoothing of the traced contours by
+  cubic Bézier pieces with Catmull–Rom tangents, handles shortened until inside the triangle and elevation band,
+  kinks kept on breaklines. `civil.contoursmooth` and `cs.*` ops; 2 tests of the JS test's guarantees on a curved TIN.
 - **Pad sides and retaining walls** (`FP14.civilcraft.16`): `sides.js` — per-side cut / fill slopes or a vertical wall, the
   cleaned side settings and their setters, slope parsing and labels, wall runs, quantities, warnings, plan items and
   solids. `civil.sides` and `sd.*` script ops; 4 tests from a node run. The pad's grading with walls is still open.

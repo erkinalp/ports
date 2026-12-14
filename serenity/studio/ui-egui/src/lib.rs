@@ -42,6 +42,7 @@ pub use cc_engine::inputprof;
 pub mod canvas;
 pub mod civil3d;
 pub mod civilcad;
+pub mod civilcontour;
 pub mod civilcrs;
 pub mod civildialogs;
 pub mod civildrain;

@@ -269,6 +269,19 @@ baseline is listed here.
   ray kind in `grading.js`, and the wall warnings in the graded pad's problems), the pad's `sides` kept in the project
   file and cleaned on load, and the pad dialog's side controls / wall plan layers / 3D wall solids in the scene.
 
+- **Contour smoothing (FP14.civilcraft.17).** `cc_civil::contour_smooth` is `contour-smooth.js` (0.9.1, /suggest #1500):
+  LEVELS none / light (handle 1/6, band 0.10) / strong (handle 1/3, band 0.25); `smoothContours` returns the traced
+  lines for none / unknown; for light and strong each piece between contour corners becomes a cubic Bézier with the
+  Catmull–Rom tangent of uneven spacing, its handles shrunk (halved up to four times) until inside the piece's triangle
+  and within band × interval of the contour elevation; corners on a constrained edge keep their kink; a closed loop
+  drops the repeated first point; segments split by the curve's turning (at most 8). `cs.smoothContours` / `cs.levels`
+  script ops, `civil.contoursmooth` (eg / fg surface, level, interval; lines and points reported); 2 tests on a synthetic
+  curved TIN: none exact, every triangle-edge corner kept in order, added points, every smoothed point on the surface
+  within the band, a smoother mean turn, and straight contours staying straight. Open: the JS test's `site-topo.csv`
+  fixture and its node run are not available (tin.js needs the uninstalled `delaunator` package; the guarantees are
+  checked on the synthetic TIN instead), the breakline-kink case is implemented (`constrained_edges`) but not test-covered,
+  and the project display's smoothing setting / DXF–DWG index contour export are still to port.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

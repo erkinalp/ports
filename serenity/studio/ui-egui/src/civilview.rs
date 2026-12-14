@@ -2652,6 +2652,7 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         "civil.extrasurface" => crate::civilextra::extrasurface_command(cv, &name)?,
         "civil.platform" => crate::civilplatform::platform_command(cv, &name)?,
         "civil.sides" => crate::civilsides::sides_command(cv, &name)?,
+        "civil.contoursmooth" => crate::civilcontour::contoursmooth_command(cv, &name)?,
         "civil.groundclassify" => crate::civilgroundclassify::groundclassify_command(cv, &name)?,
         "civil.terrains" => crate::civilterrains::terrain_command(cv, &name)?,
         "civil.units" => crate::civilunits::units_command(cv, &name)?,

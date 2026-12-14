@@ -34,6 +34,7 @@
 pub mod alignment;
 pub mod civil_agent;
 pub mod clip;
+pub mod contour_smooth;
 pub mod corridor;
 pub mod delaunator;
 pub mod desckeys;
@@ -59,6 +60,7 @@ pub mod predicates;
 pub mod profile;
 pub mod project;
 pub mod script;
+pub mod script_contour;
 pub mod script_ground;
 pub mod script_mass;
 pub mod script_ops;
