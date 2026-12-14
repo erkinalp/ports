@@ -130,6 +130,8 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 REPO.13: the print job crate's folder is `lib/print` (was `lib/cc-print`), like every other folder under
+`lib/`; the package is still `cc-print`.
 - 2026-12-14 SER252: after the merge of the Print dialog (SER251, pull request 1), two things measured on it and fixed.
 The job's colour did nothing to the PDF while a plot style table was chosen, and the Plot dialog chooses
 "monochrome" by default: the four PDFs of the sample (PLOT, and Print to PDF with no colour, monochrome and colour)

@@ -62,7 +62,7 @@ cc-clock = { path = "lib/clock" }
 cc-lisp = { path = "apps/cadcraft/lisp" }
 cc-recovery = { path = "studio/recovery" }
 cc-lang = { path = "lib/lang" }
-cc-print = { path = "lib/cc-print" }
+cc-print = { path = "lib/print" }
 cc-ribbon = { path = "studio/ribbon" }
 cc-dwgview = { path = "apps/bimcraft/dwgview" }
 cc-video = { path = "studio/video" }

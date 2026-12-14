@@ -58,7 +58,7 @@ items: `docs/gaps.md`, "Against 0.14.2". The version is 0.14.2 (`FP142.90`).
 
 ## 2026-12-12 — printing: the job dialog and Print to PDF (pull request 1, merged 2026-12-14)
 
-- `lib/cc-print` (L1): a print job's settings — queue, copies (clamped 1-999 when sent), collation, duplex, colour,
+- `cc-print` (L1, in `lib/print`): a print job's settings — queue, copies (clamped 1-999 when sent), collation, duplex, colour,
   title — and named presets, with JSON. The shape is `craft-libs`' `craft-print` (`Job`), the print dialog the Craft
   apps share so a print never goes through the system's.
 - The Print dialog (`studio/ui-egui/src/printdlg.rs`, `PRINT`): copies, collate, duplex, colour and the preset row; it
@@ -69,6 +69,7 @@ items: `docs/gaps.md`, "Against 0.14.2". The version is 0.14.2 (`FP142.90`).
   dialog's default "monochrome" table decided it and the choice did nothing), and a job with no colour chosen writes
   the page as `PLOT` does. Where a window has no Print dialog, `PRINT` opens the Plot dialog as it did before. Seven
   tests.
+- `REPO.13`: the crate's folder is `lib/print`.
 
 ## 2026-12-12 — no "Rust test version" chip
 
