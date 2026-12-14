@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 24
+
+- `FP14.modelcraft.24`: the Shapes shelf's **extras** (0.14 MW.445, lane 3): `cc_m3d::shapesextra` with the 36 letters
+  and digits and their sizes, five starter models (name tag, key ring, phone stand, small house, pot) as parts with
+  their placing matrices and as one picture solid, the convex picture outline (`hull2`), and My shapes in the browser
+  store (clean names, clip checks, 1.5 MB cap, 60 kept, damaged entries dropped, load/keep/rename/delete); the JS
+  lane-3 test ported. Open: the text3d letter solids and the shelf panel/tool.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 23
 
 - `FP14.modelcraft.23`: the Shapes shelf **placing maths** (0.14 MW.445, lane 2): `cc_m3d::shapesplace` with the mesh
