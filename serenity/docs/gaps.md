@@ -135,6 +135,13 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   engines/rt, print tools and cut lists, live/XR/animation, hand-offs, variables, wrap, weld, freehand, set-face-angle,
   shapes, swept solid, contours, match-photo, paint colors, model report panel, my-objects, split-view, unit prefs,
   workspace/viewports) is planned in [forward-port-modelcraft-0.14.md](forward-port-modelcraft-0.14.md).
+- **ModelCraft convex hull (FP14.modelcraft.3, 0.13/0.14.0).** `cc_m3d::hull` ports `convex-hull.js` (`hullTris`, `boxTris`,
+  welding, tetrahedron start, horizon repair, coplanar normal merge and fan, `MAX_POINTS = 400000`, stats and the
+  `empty|point|line|flat|too-many|degenerate` refusals; test ported from `convex-hull.mjs`). Open: `wrap-dialog.js`'s
+  `collectPoints` and placing the new solid as a group or mesh, and the Wrap command/menu.
+- **ModelCraft freehand fitting (FP14.modelcraft.4, 0.14.0).** `cc_m3d::freehand` ports `freehand.js` (`fitStroke`,
+  `smoothingTol`, `planeBasis`, `fitCircle`, `curvePolyline`, `strokeError`, `interiorPoint`, `cleanSettings`; test
+  ported from `test-modelcraft-freehand.mjs`). Open: `freehand-tool.js` in the tools layer and the Freehand command/menu.
 - **ModelCraft help and catalogs (FP14.modelcraft.2, 0.14.0).** `studio/ui-egui/help/modelcraft/` has ModelCraft
   0.14.0's 110 English help topics (61 new, 49 brought to the 0.14.0 text; `help_files.rs` compiled in), and
   `assets/lang/modelcraft/{en,es-MX}.json` carry the keys 0.14.0 adds over 0.5 (en 8,843 keys, es-MX 7,679) with 0.5

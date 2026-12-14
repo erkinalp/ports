@@ -21,6 +21,11 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 3
+
+- `FP14.modelcraft.3`: `cc_m3d::hull` — the convex hull and axis-aligned box of a point cloud (0.13 MW.105
+  `convex-hull.js`), ported function for function with its known-answer test; Wrap's dialog and placement are open.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 2
 
 - `FP14.modelcraft.2`: ModelCraft 0.14.0's English help topics (110: the 61 the 0.5 tree lacked, including the 0.12.1 and
