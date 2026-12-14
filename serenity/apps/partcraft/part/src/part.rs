@@ -8,6 +8,7 @@
 
 #[allow(unused_imports)]
 use crate::bom;
+use crate::config_rules;
 use crate::configs;
 use crate::form;
 use crate::gdt;
@@ -614,7 +615,7 @@ pub fn to_json(part: &Value) -> String {
     let mut out = jv::Obj::new();
     if let Some(o) = part.as_object() {
         for (k, v) in o {
-            if k != "params" && k != "configs" {
+            if k != "params" && k != "configs" && k != "rules" {
                 out.insert(k.clone(), v.clone());
             }
         }
@@ -628,6 +629,9 @@ pub fn to_json(part: &Value) -> String {
         && let Some(c) = part.get("configs")
     {
         out.insert("configs".into(), c.clone());
+    }
+    if let Some(r) = part.get("rules").and_then(Value::as_array).filter(|a| !a.is_empty()) {
+        out.insert("rules".into(), Value::Array(r.clone()));
     }
     out.insert("version".into(), jv::num(file_version(part)));
     jv::stringify_pretty(&Value::Object(out), 1)
@@ -917,6 +921,12 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
         if let Some(cf) = configs::read_configs(Some(raw), pp.as_ref())? {
             jv::set(&mut part, "configs", cf.to_json());
         }
+    }
+    // 0.14 MW.145 (no version bump: an older reader ignores the key)
+    if let Some(raw) = j.get("rules").filter(|v| !v.is_null())
+        && let Some(rl) = config_rules::read_rules(Some(raw))?
+    {
+        jv::set(&mut part, "rules", config_rules::rules_to_json(&rl));
     }
     match j.get("rollback") {
         None | Some(Value::Null) => jv::set(&mut part, "rollback", Value::Null),

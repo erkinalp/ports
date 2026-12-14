@@ -129,6 +129,19 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
 The plan is [forward-port-partcraft-0.14.md](forward-port-partcraft-0.14.md) (task ids `FP14.partcraft.<n>`). The Rust
 app is complete at 0.5; each item says what landed and what it leaves open.
 
+- **P2, configuration rules (FP14.partcraft.2).** `cc_part::config_rules` is `config-rules.js` function for function:
+  `read_rules` (the 200-rule list, ids, renumbering, the validation messages in words, `on: false`), `Rule::to_json`,
+  `rule_problem`, `usable_rules`, `message_of`, `check_rules` (one pass; a hold-on-set conflict; sets, `setBy`, off,
+  `offBy`, conflicts, errors), `check_params`, `check_row`, `settle` (refused, sets, off, release, strict),
+  `values_changed`, `follow_rules`, `rule_states`, `range_expr` / `one_of_expr`. `expr.rs` gains 0.14's `and` / `or` /
+  `not` (short-circuit, `and`/`or` after a complete value and `not` before a value or bracket only, so parameters named
+  `and`, `or`, `not` keep reading as before; `rename_in` changes only name positions). `part.rs` writes `rules` only when
+  non-empty (after `configs`, no version bump) and reads them back; the 74 `rules.*` strings of 0.14.0's catalog are in
+  `apps/partcraft/part/lang/en.json` and `es-MX.json`. 5 unit tests plus 1 expression test from `test-config-rules.mjs`.
+  Open: `allVars` also reads `params.shared` (a shared parameter file, 0.14 MW.227) which `Params` does not carry yet, so
+  a rule over a shared variable shows as broken; the Rules panel (`params-panel.js`), the variant pack and design-table
+  checks that call these (`variants.js`, `drawing-config-table.js`), the command line's `--table` / `--strict-rules`, and
+  the script's `rules json [...]` carriage.
 - **P1, units (FP14.partcraft.1).** `cc_part::unit_table` is `unit-table.js` function for function: the 69 rows of
   `UNITS` (exact fractions, π, `$INSUNITS`, `on`, decimals, marks) and `unit`, `unitsOf`, `factor`, `exact`, `convert`,
   `toBase` / `fromBase`, `angleToSlope` / `slopeToAngle`, `unitOfMark` (case-sensitivity, surface marks), `readNumber`,

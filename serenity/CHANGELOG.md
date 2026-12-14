@@ -27,6 +27,10 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Configuration rules** (FP14.partcraft.2): `config-rules.js` in `cc_part::config_rules` — `readRules` / `toJSON`,
+  broken rules, `checkRules` (one pass: sets, off, conflicts, errors), `settle`, `followRules`, `ruleStates`,
+  `rangeExpr` / `oneOfExpr`; `expr.js`'s `and` / `or` / `not` in `expr.rs`; the part file's `rules` key; the 74 `rules.*`
+  strings of PartCraft 0.14.0's catalog.
 - **Units** (FP14.partcraft.1): `unit-table.js` in `cc_part::unit_table` — the 69 units with their exact fractions,
   marks, `parse` / `parseTo` (feet and inches, degrees-minutes-seconds, percent, H:V, rise:run), `convert`, `format`
   and `$INSUNITS` — and `unit-prefs.js` in `cc_part::unit_prefs` — the stored `cc-units` preference (`read` / `write`),

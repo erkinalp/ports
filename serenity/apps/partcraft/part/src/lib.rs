@@ -42,6 +42,7 @@ pub mod asm;
 pub mod asm_drawing;
 pub mod bom;
 pub mod clipboard;
+pub mod config_rules;
 pub mod configs;
 pub mod drawing;
 pub mod explode;
