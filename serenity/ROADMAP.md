@@ -130,6 +130,8 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.15: DetailCraft RC anchorage (`rc/anchorage.js`): ACI/EC2 development, hooks, laps and
+  bond helpers; 1 test against node values.
 - 2026-12-14 FP14.detailcraft.14: DetailCraft full 0.14.0 catalog overlay (all keys the 0.14 catalogs add to or
   change from 0.5: 3,019 en, 2,741 es-MX).
 - 2026-12-14 FP14.detailcraft.13: DetailCraft 0.14 column flange stiffeners in build (`connections.js`,

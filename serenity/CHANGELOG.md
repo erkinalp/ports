@@ -23,6 +23,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.15`: RC anchorage (0.9 `RC.1`): `cc_detail::rc::anchorage` (ACI 318-19 and EN 1992-1-1
+  development, hooked development, lap splices, bond coefficients and `roundUp`).
 - `FP14.detailcraft.14`: the full DetailCraft 0.14.0 catalog overlay: every key the 0.14 catalogs add to or change
   from 0.5 (en 3,019, es-MX 2,741).
 - `FP14.detailcraft.13`: column flange stiffeners (0.14 `MW.502`): `connections::column_stiffeners` plates/welds/

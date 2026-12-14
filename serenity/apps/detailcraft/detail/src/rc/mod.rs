@@ -3,6 +3,7 @@
 //! (`laps.js`). Pure and DOM-free, millimetres.
 
 pub mod aci318;
+pub mod anchorage;
 pub mod bars;
 pub mod laps;
 pub mod schedule;

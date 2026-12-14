@@ -107,6 +107,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `test-detailcraft-cstiff.mjs` (none by default, four/two plates, positions, clipped area/weight, weld length, one
   mark/assembly, width/clip fitting and notes, rectangular width/clip 0, web joint note). Open: outlines on model
   members (version 3 file field, read/write, marks/holes/drawings/NC/IFC/shaped plate integration), the 0.14 plate UI.
+- **D17, RC anchorage (FP14.detailcraft.15).** `cc_detail::rc::anchorage` ports `rc/anchorage.js`: `psiG`, `psiE`,
+  `fctm`, `fbd`, `lbRqd`, `develop` (ACI 25.4.2.3/25.4.9.2, EC2 8.4.4 with α1/α2/min), `hookDevelop` (ACI 25.4.3.1),
+  `lap` (ACI 25.5.2.1/25.5.5.1 Class A/B and >36 mm no-lap; EC2 8.7.3 α6) and `roundUp`, with clauses/terms. One test
+  against node oracle values. Open: the RC panel/element sheets and the model's RC elements.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
