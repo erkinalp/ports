@@ -95,7 +95,7 @@ pub fn segments(pts: &[V3], rc: f64) -> Vec<Seg> {
         let (Some(&p0), Some(&p1), Some(&p2)) = (pts.get(i - 1), pts.get(i), pts.get(i + 1)) else { continue };
         let a = norm(sub(p1, p0));
         let b = norm(sub(p2, p1));
-        let cs = f64::max(-1.0, f64::min(1.0, dot(a, b)));
+        let cs = dot(a, b).clamp(-1.0, 1.0);
         let th = acos(cs);
         if th < 1e-6 {
             continue;

@@ -130,6 +130,9 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.8: DetailCraft ASCE 7 wind/seismic/combinations (`wind-asce7.js`, `seismic-asce7.js`,
+  `spectrum-asce7.js`, `combos-asce7.js`): wind pressures and storey forces, site values/systems/USGS parse,
+  design spectra, LRFD/ASD combinations; 4 tests from the shared JS test.
 - 2026-12-14 FP14.detailcraft.7: DetailCraft reinforced-concrete helpers (`rc/bars.js`, `rc/setout.js`,
   `rc/schedule.js`, `rc/laps.js`): bar bends/hooks/segments/cut lengths, setout rules, bar marks and schedule, lap
   plans/stagger/marks; 3 tests against node oracles.

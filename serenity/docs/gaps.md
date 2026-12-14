@@ -60,6 +60,14 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   Tests: 3 (values from the JS module under node and the JS documents' hand values). Open: `rc/anchorage.js`,
   `rc/elements.js`, `rc/loose.js`, `rc/mesh.js`, `rc/sheets.js`, `rc-detail.js` and the model/UI integration of RC
   elements; `app/rc/setout.js` has no command/UI path yet.
+- **D10, ASCE 7 wind, seismic and combinations (FP14.detailcraft.8).** `cc_detail::wind_asce7` ports `kz`, `ke`, `kzt`,
+  `velocityPressure` and `windStories` (storey bands, minimum wall load, internal pressure, leeward/side pressures,
+  warnings); `seismic_asce7` ports `faOf`/`fvOf`, `designValues` (7-16 tables and 7-22 values, site-specific exception),
+  `SYSTEMS`/`systemById`, `IE`, `usgsUrl` and `parseUsgs`; `spectrum_asce7` ports the two-period and multi-period
+  `designSpectrum` and `spectrumPoints`; `frame_combos` ports LRFD/ASD `asce7Combos` with wind/seismic cases,
+  vertical effect, overstrength and dedup. Four tests ported from `tests/tools/frame/test-wind-seismic.mjs` (published
+  worked examples, closed forms, combos). Open: `windCase` / `loads-asce7.js` (`floorCase`, `approxPeriod`,
+  `seismicCs`, `elf`, `cleanLoads`), the loads panel/UI, the frame solver and design checks.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

@@ -72,7 +72,7 @@ pub fn lap_share(plan: &Value, n: f64) -> f64 {
 pub fn lap_shift(lap_l: f64) -> f64 {
     (1.3 * lap_l / STEP - 1e-9).ceil() * STEP
 }
-fn hit<'a>(c: f64, l: f64, zones: &'a [Value]) -> Option<&'a Value> {
+fn hit(c: f64, l: f64, zones: &[Value]) -> Option<&Value> {
     zones.iter().find(|z| {
         let to = z.get("to").and_then(Value::as_f64).unwrap_or(0.0);
         let from = z.get("from").and_then(Value::as_f64).unwrap_or(0.0);
