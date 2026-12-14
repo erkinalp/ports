@@ -159,6 +159,8 @@ pub fn ops_of(records: &[Op], reverse: bool) -> Vec<J> {
             Op::Punch { before, after } => {
                 out.push(json!({"o": "punch", "v": cc_detail::js::n(if reverse { *before } else { *after })}));
             }
+            // live.js opsOf: a field-record change is not a markup op and does not go on the wire
+            Op::Rec { .. } => {}
         }
     }
     out

@@ -13,6 +13,7 @@ use crate::columns::{Column, clean_columns, clean_fields};
 use crate::i18n::{Fill, t};
 use crate::imagestamp::clean_image_value;
 use crate::js::{as_str, is_c0, is_id, max, min, radix36, slice16, str_or_empty, to_iso_s, to_js_string, to_number, trim, truthy};
+use crate::records::Record as FieldRecord;
 use crate::units::{Cal, PROTO_NAMES};
 use indexmap::{IndexMap, IndexSet};
 use serde_json::{Map, Value};
@@ -563,12 +564,45 @@ pub struct LayerState {
 /// One recorded edit of an undo step.
 #[derive(Debug, Clone)]
 pub enum Op {
-    Add { id: String, after: Box<Markup>, sheet: String },
-    Update { id: String, before: Box<Markup>, after: Box<Markup>, sheet: String },
-    Remove { id: String, before: Box<Markup>, order: usize, sheet: String },
-    Cal { sheet: String, before: Option<Cal>, after: Option<Cal> },
-    Punch { before: f64, after: f64 },
-    Name { sheet: String, before: Option<SheetName>, after: Option<SheetName> },
+    Add {
+        id: String,
+        after: Box<Markup>,
+        sheet: String,
+    },
+    Update {
+        id: String,
+        before: Box<Markup>,
+        after: Box<Markup>,
+        sheet: String,
+    },
+    Remove {
+        id: String,
+        before: Box<Markup>,
+        order: usize,
+        sheet: String,
+    },
+    Cal {
+        sheet: String,
+        before: Option<Cal>,
+        after: Option<Cal>,
+    },
+    Punch {
+        before: f64,
+        after: f64,
+    },
+    Name {
+        sheet: String,
+        before: Option<SheetName>,
+        after: Option<SheetName>,
+    },
+    /// `op: 'rec'` (records.js): a field record added, changed or removed (the removal keeps the record with
+    /// `removed` set).
+    Rec {
+        id: String,
+        before: Option<Box<FieldRecord>>,
+        after: Option<Box<FieldRecord>>,
+        sheet: String,
+    },
 }
 
 impl Op {
@@ -580,6 +614,7 @@ impl Op {
             Op::Cal { .. } => "cal",
             Op::Punch { .. } => "punch",
             Op::Name { .. } => "name",
+            Op::Rec { .. } => "rec",
         }
     }
     /// `o.sheet` (the sheet it marks changed; '' = none)
@@ -589,7 +624,8 @@ impl Op {
             | Op::Update { sheet, .. }
             | Op::Remove { sheet, .. }
             | Op::Cal { sheet, .. }
-            | Op::Name { sheet, .. } => sheet,
+            | Op::Name { sheet, .. }
+            | Op::Rec { sheet, .. } => sheet,
             Op::Punch { .. } => "",
         }
     }
@@ -625,6 +661,8 @@ impl std::fmt::Display for StoreError {
 pub struct Store {
     /// id → markup (insertion order = drawing order)
     pub markups: IndexMap<String, Markup>,
+    /// id → field record (records.js; removed ones stay as marks)
+    pub records: IndexMap<String, FieldRecord>,
     /// sheet key → calibration
     pub calibrations: IndexMap<String, Cal>,
     pub punch_next: f64,
@@ -742,6 +780,15 @@ impl Tx<'_> {
             }
         }
         self.ops.push(Op::Name { sheet: sheet.to_string(), before, after: name });
+    }
+    /// `tx.setRecord(rec)`: a field record added, changed or removed (a removal keeps the record with `removed` set,
+    /// so a merge cannot bring it back).
+    pub fn set_record(&mut self, rec: FieldRecord) -> FieldRecord {
+        let before = self.store.records.get(&rec.id).cloned();
+        let after = rec.clone();
+        self.store.records.insert(rec.id.clone(), rec.clone());
+        self.ops.push(Op::Rec { id: rec.id.clone(), before: before.map(Box::new), after: Some(Box::new(after)), sheet: rec.sheet.clone() });
+        rec
     }
     /// `tx.get(id)`.
     pub fn get(&self, id: &str) -> Option<&Markup> {
@@ -927,6 +974,14 @@ impl Store {
                 }
             },
             Op::Punch { before, after } => self.punch_next = if back { *before } else { *after },
+            Op::Rec { id, before, after, .. } => {
+                let v = if back { before } else { after };
+                if let Some(r) = v {
+                    self.records.insert(id.clone(), (**r).clone());
+                } else {
+                    self.records.shift_remove(id);
+                }
+            }
         }
     }
 
@@ -981,6 +1036,7 @@ impl Store {
     /// `dropSheets(prefix)`: forget one file's sheets (not undoable; clears the history).
     pub fn drop_sheets(&mut self, prefix: &str) {
         self.markups.retain(|_, m| !m.sheet().starts_with(prefix));
+        self.records.retain(|_, r| !r.sheet.starts_with(prefix));
         self.calibrations.retain(|k, _| !k.starts_with(prefix));
         self.sheet_names.retain(|k, _| !k.starts_with(prefix));
         if prefix.is_empty() {
@@ -990,6 +1046,26 @@ impl Store {
         self.undo_stack.clear();
         self.redo_stack.clear();
         self.emit();
+    }
+
+    /// `loadRecords(list)`: records read from a file (cleaned by records.js), not undoable.
+    pub fn load_records(&mut self, list: Vec<FieldRecord>) {
+        for r in list {
+            if !self.records.contains_key(&r.id) {
+                self.records.insert(r.id.clone(), r);
+            }
+        }
+        self.emit();
+    }
+
+    /// `liveRecords()`: the records people see (not removed).
+    pub fn live_records(&self) -> Vec<&FieldRecord> {
+        self.records.values().filter(|r| r.removed.is_empty()).collect()
+    }
+
+    /// `onSheetRecords(sheet)`.
+    pub fn on_sheet_records(&self, sheet: &str) -> Vec<&FieldRecord> {
+        self.live_records().into_iter().filter(|r| r.sheet == sheet).collect()
     }
 
     /// `punchItems()`: markups on the punch list, by number.

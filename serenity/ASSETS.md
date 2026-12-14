@@ -33,6 +33,8 @@ Prefer art generated in code.
 | assets/lang/civilcraft/es-MX.json | CadCraft | CivilCraft 0.5's own language catalog (`…/lang/es-MX.json`, frozen at 594ab3e; ships as draft), unchanged | Apache-2.0 |
 | assets/lang/markupcraft/en.json | CadCraft | MarkupCraft 0.5's own language catalog (`public_html/assets/apps/markupcraft/dev/lang/en.json`, frozen at 594ab3e), unchanged | Apache-2.0 |
 | assets/lang/markupcraft/es-MX.json | CadCraft | MarkupCraft 0.5's own language catalog (`…/lang/es-MX.json`, frozen at 594ab3e; ships as draft), unchanged | Apache-2.0 |
+| assets/lang/markupcraft/0.14.0/en.json | CadCraft | the 118 `rec.*` / `rcsv.*` (and `tab.field`) strings MarkupCraft 0.14.0's English catalog (`app/lang/en.json` of `getcadcraft/markupcraft` at `markupcraft-v0.14.0`, 600b164) adds to the frozen 0.5 catalog, keys and texts unchanged, sorted by key; laid over the 0.5 file at run time | Apache-2.0 |
+| assets/lang/markupcraft/0.14.0/es-MX.json | CadCraft | the same keys from MarkupCraft 0.14.0's `app/lang/es-MX.json` at the same tag (ships as draft), laid over the 0.5 file at run time | Apache-2.0 |
 | assets/lang/shell/en.json | CadCraft | the 0.5 app shell's language catalog (`public_html/assets/lang/shell/en.json`, frozen at 594ab3e: Settings, Help, Recent files), unchanged | Apache-2.0 |
 | assets/lang/shell/es-MX.json | CadCraft | the 0.5 app shell's language catalog (`…/lang/shell/es-MX.json`, frozen at 594ab3e; ships as draft), unchanged | Apache-2.0 |
 

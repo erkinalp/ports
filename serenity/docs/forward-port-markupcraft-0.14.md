@@ -17,7 +17,7 @@ The slices follow the release notes, one commit each:
 
 | # | Slice | JS modules | State |
 |---|---|---|---|
-| M.1 | **Field records, model and file** (0.7) — RFIs, submittals, daily logs: cleaning, numbering, filtering, overdue, merge of two copies, CSV rows and BCF topics, `/MarkupCraftRecords` in the Info entry, store ops with undo | `records.js`, `model.js` (`records`, `setRecord`, `loadRecords`, `liveRecords`, `dropSheets`) | planned |
+| M.1 | **Field records, model and file** (0.7) — RFIs, submittals, daily logs: cleaning, numbering, filtering, overdue, merge of two copies, CSV rows and BCF topics, `/MarkupCraftRecords` in the Info entry, store ops with undo | `records.js`, `model.js` (`records`, `setRecord`, `loadRecords`, `liveRecords`, `dropSheets`) | landed 2026-12-14 (FP14.markupcraft.1): `records.rs`, `Store` ops, Info pack/unpack, PDF view load/save, 121 catalog strings, 9 tests. Open: the Field tab UI (M.2) |
 | M.2 | **Field records UI** — Field tab, pins, list and filters, add/edit/answer/delete, CSV/BCF export, Merge | `field-ui.js` | planned |
 | M.3 | **Tasks and the sidecar** (0.8) — a markup that is a task, `cleanTask`/`isTask`, the `.markups.json` sidecar build/read/apply | `tasks.js`, `sidecar.js`, `model.js` task fields | planned |
 | M.4 | **Tasks UI and Check now** — Tasks tab, assignment, due days, states, `Check now` against a newer sheet | `tasks-ui.js`, `act-ui.js`, `compare.js` changes | planned |

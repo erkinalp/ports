@@ -21,6 +21,27 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — MarkupCraft 0.14.0 forward-port: field records (model and file)
+
+- **Field records, the model** (`apps/markupcraft/markup/src/records.rs`): ported from MarkupCraft 0.14.0's
+  `app/records.js` (0.7 LC.7) — RFIs, submittals and daily logs with their own numbers, status lists, assignees, due
+  dates, threads and attachment names; cleaning of untrusted input with the JS's caps and coercions, numbering by
+  type, overdue and the log filters, CSV rows and the BCF topic. `model.rs`'s `Store` keeps the records with
+  `tx.set_record` as one undo step (`op: 'rec'`), `load_records`, `live_records`, `on_sheet_records`, and
+  `drop_sheets` forgets a closed file's records.
+- **In the file** (`apps/markupcraft/io-markup`): `/MarkupCraftRecords` in the Info entry — `pack_records` by page
+  index on save, `unpack_records` (untrusted, cleaned, capped) on open, and the key removed when a set has none. The
+  PDF view loads a file's records into the store on open and writes the open set's records on save.
+- **Words** (`assets/lang/markupcraft/0.14.0/en.json` and `es-MX.json`): the 118 `rec.*` / `rcsv.*` (and
+  `tab.field`) strings MarkupCraft 0.14.0's catalogs (`getcadcraft/markupcraft`, tag `markupcraft-v0.14.0`,
+  Apache-2.0) add to the frozen 0.5 ones, keys and texts unchanged, laid over the 0.5 catalogs at run time
+  (`cc_markup::i18n::LATER`, `ui_egui::lang::MARKUPCRAFT_0140`).
+- **Tests**: `apps/markupcraft/markup/tests/field_records.rs` (6 tests, the non-PDF sections of the JS
+  `tests/bin/test-markupcraft-field.mjs`) and `apps/markupcraft/io-markup/tests/field_records.rs` (3 tests, the PDF
+  round trip, the cleaned hand-made entry and a merge through two saved files). Both pass.
+- **Open** (the plan is [`docs/forward-port-markupcraft-0.14.md`](docs/forward-port-markupcraft-0.14.md)): the Field
+  tab and the editing UI (M.2), and the rest of the 0.14.0 delta.
+
 ## 2026-12-11 — the tree moves to the ports repository
 
 - The tree moved from `getcadcraft/cadcraft-rust` to `getcadcraft/ports`, under `serenity/`, with its whole history:

@@ -64,6 +64,18 @@ impl PdfFile {
                         .map(|(k, (n, t))| (k.clone(), cc_markup::model::SheetName { number: n.clone(), title: t.clone() }))
                         .collect();
                     store.load(r.markups.clone(), r.calibrations.clone(), names, Some(&r.layers), Some(&r.columns));
+                    // the file's field records (records.js): page index → the sheet key the store names it by
+                    let recs: Vec<cc_markup::records::Record> = r
+                        .records
+                        .iter()
+                        .filter_map(|(rec, page)| {
+                            let key = r.pages.get(*page as usize).map(|p| p.key.clone())?;
+                            let mut rec = rec.clone();
+                            rec.sheet = key;
+                            Some(rec)
+                        })
+                        .collect();
+                    store.load_records(recs);
                     (
                         r.pages.iter().map(|p| p.key.clone()).collect(),
                         r.pages.iter().map(|p| p.annot_mode == "disable").collect(),
@@ -206,6 +218,13 @@ impl PdfFile {
                 cc_io_markup::write::LayerIn { name: serde_json::Value::String(n), hidden: st.hidden, locked: st.locked }
             })
             .collect();
+        // the records of this file's sheets, by page index (records.js packRecords; another file's records are left out)
+        let mut rec_idx: std::collections::BTreeMap<String, f64> = std::collections::BTreeMap::new();
+        for i in 0..self.pages.len() {
+            rec_idx.insert(self.key_of(i), i as f64);
+        }
+        let recs: Vec<cc_markup::records::Record> = store.records.values().filter(|r| rec_idx.contains_key(&r.sheet)).cloned().collect();
+        let records = cc_markup::records::pack_records(&recs, &|k| rec_idx.get(k).copied().unwrap_or(-1.0));
         let opts = cc_io_markup::write::WriteOpts {
             pages,
             remove_refs: self.remove_refs.clone(),
@@ -216,6 +235,7 @@ impl PdfFile {
             now_ms: now,
             flatten,
             bookmarks: self.bookmarks_edited.then(|| self.bookmarks.clone()),
+            records,
         };
         let (pdf, report) = cc_io_markup::write::write_marked_up(&self.bytes, &opts)?;
         let stem = self.name.rsplit_once('.').map_or(self.name.as_str(), |(a, _)| a);

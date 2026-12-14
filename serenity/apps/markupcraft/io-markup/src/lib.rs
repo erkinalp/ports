@@ -48,6 +48,7 @@ pub const PRIVATE_COLUMNS_KEY: &str = "MarkupCraftColumns";
 pub const PRIVATE_LINK_KEY: &str = "MarkupCraftLink";
 pub const PRIVATE_LAYERS_KEY: &str = "MarkupCraftLayers";
 pub const BLANK_KEY: &str = "MarkupCraftBlank";
+pub const PRIVATE_RECORDS_KEY: &str = "MarkupCraftRecords";
 
 /// `refKey(objectNumber, generation)`: "12R" / "12R3" (pdf.js annotation ids).
 pub fn refkey(n: u32, g: u16) -> String {

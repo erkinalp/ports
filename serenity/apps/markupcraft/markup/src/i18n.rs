@@ -4,6 +4,8 @@
 //! 1, else `other`), then `other`, like `choosePlural`.
 
 use crate::en::EN;
+use cc_lang::Catalog;
+use serde_json::Value;
 
 /// One catalog entry: plain text with `{name}` fills, or plural forms.
 #[derive(Debug, Clone, Copy)]
@@ -62,7 +64,7 @@ fn lookup(key: &str) -> Option<Msg> {
 
 /// Is there a string for this key?
 pub fn has(key: &str) -> bool {
-    lookup(key).is_some()
+    lookup(key).is_some() || LATER.has(key)
 }
 
 /// `fill(text, vars)`: `{name}` → the value (unknown fills stay as written), `{{` / `}}` → literal braces.
@@ -118,6 +120,13 @@ pub fn fill(text: &str, vars: &[(&str, Fill)]) -> String {
 
 /// MarkupCraft 0.5's es-MX catalog (the draft, unchanged), read while the language is es-MX.
 pub static ES: cc_lang::Spanish = cc_lang::Spanish::new(include_str!("../../../../assets/lang/markupcraft/es-MX.json"));
+/// The words MarkupCraft 0.14.0's catalog adds to the frozen 0.5 one (its `app/lang/en.json` and `es-MX.json` at tag
+/// `markupcraft-v0.14.0`, only the keys the 0.5 file lacks), looked up in the language now when the 0.5 table has no
+/// word for a key. A key the 0.5 table has keeps its 0.5 text.
+pub static LATER: Catalog = Catalog::new(
+    include_str!("../../../../assets/lang/markupcraft/0.14.0/en.json"),
+    include_str!("../../../../assets/lang/markupcraft/0.14.0/es-MX.json"),
+);
 
 /// `t(key, vars)`.
 pub fn t(key: &str, vars: &[(&str, Fill)]) -> String {
@@ -126,7 +135,14 @@ pub fn t(key: &str, vars: &[(&str, Fill)]) -> String {
         return fill(s, vars);
     }
     match lookup(key) {
-        None => key.to_string(),
+        None => match LATER.get(key) {
+            Some(Value::String(s)) => fill(s, vars),
+            Some(Value::Object(forms)) => {
+                let text = cc_lang::plural(forms, n.as_deref()).unwrap_or(key);
+                fill(&text, vars)
+            }
+            _ => key.to_string(),
+        },
         Some(Msg::S(s)) => fill(s, vars),
         Some(Msg::P(forms)) => {
             let n = vars.iter().find(|(k, _)| *k == "n").map(|(_, v)| v.clone());

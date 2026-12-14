@@ -13,7 +13,8 @@ use crate::libdoc::{LibDoc, Ref, deflate};
 use crate::obj::{Dict, Obj, Stream};
 use crate::read::Bookmark;
 use crate::{
-    PRIVATE_CAL_KEY, PRIVATE_COLUMNS_KEY, PRIVATE_KEY, PRIVATE_LAYERS_KEY, PRIVATE_LINK_KEY, PRIVATE_PHOTO_KEY, PRIVATE_SHEET_KEY, refkey,
+    PRIVATE_CAL_KEY, PRIVATE_COLUMNS_KEY, PRIVATE_KEY, PRIVATE_LAYERS_KEY, PRIVATE_LINK_KEY, PRIVATE_PHOTO_KEY, PRIVATE_RECORDS_KEY,
+    PRIVATE_SHEET_KEY, refkey,
 };
 use cc_m3d::json::Out;
 use cc_markup::font::win_ansi_hex;
@@ -386,6 +387,8 @@ pub struct WriteOpts {
     pub link_pages: Vec<(String, f64)>,
     pub columns: Option<Value>,
     pub bookmarks: Option<Vec<Bookmark>>,
+    /// Info `/MarkupCraftRecords`: the records of the set as JSON (records.js `packRecords`); `None` removes the entry
+    pub records: Option<String>,
     /// `new Date()` (ms)
     pub now_ms: f64,
 }
@@ -1063,6 +1066,11 @@ pub fn write_marked_up(bytes: &[u8], opts: &WriteOpts) -> Result<(Vec<u8>, Repor
         } else {
             let v = Value::Array(layer_list.iter().map(|(nm, h, l)| serde_json::json!({ "name": nm, "hidden": h, "locked": l })).collect());
             info.set(PRIVATE_LAYERS_KEY, txt(&cc_markup::json::stringify(&v)));
+        }
+        if let Some(rec) = &opts.records {
+            info.set(PRIVATE_RECORDS_KEY, txt(rec));
+        } else {
+            info.delete(PRIVATE_RECORDS_KEY);
         }
         info.set("ModDate", pdf_date_obj("", now));
     }

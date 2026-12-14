@@ -4,6 +4,18 @@
 > [forward-port-0.12.1.md](forward-port-0.12.1.md); what has landed is listed here. The 0.14.0 forward-port has its plan in
 > [forward-port-0.14.0.md](forward-port-0.14.0.md), and its section comes first.
 
+## MarkupCraft 0.14.0 (forward-port)
+
+The plan is [forward-port-markupcraft-0.14.md](forward-port-markupcraft-0.14.md). Each slice says what landed and what
+it leaves open.
+
+- **M.1, field records: model and file (0.7).** `cc_markup::records` is MarkupCraft 0.14.0's `records.js` function for
+  function (records with their types, statuses, numbering, cleaning of untrusted input, overdue, filters, CSV rows,
+  the BCF topic, `pack_records` / `unpack_records` and `merge_records`); `Store` keeps them with undo (`op: 'rec'`),
+  the PDF side reads and writes Info `/MarkupCraftRecords`, and the PDF view loads a file's records on open and saves
+  the open set's on save. 9 tests (6 model, 3 PDF). Open: the Field tab and the editing UI (M.2) — records cannot be
+  seen or edited in the window yet; the labels and dialogs are not built.
+
 ## Against 0.14.0
 
 The plan is [forward-port-0.14.0.md](forward-port-0.14.0.md). Each item says what landed and what it leaves open. The
