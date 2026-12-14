@@ -35,6 +35,7 @@
 #![allow(clippy::cast_precision_loss)]
 
 #[allow(unused_imports)]
+pub mod bclass;
 pub mod def;
 pub mod dense;
 pub mod dims;
@@ -54,6 +55,7 @@ pub mod omap;
 pub mod ops;
 pub mod paint;
 pub mod part;
+pub mod report;
 pub mod script;
 pub mod solids;
 pub mod sort;

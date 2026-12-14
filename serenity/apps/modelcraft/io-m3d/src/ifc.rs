@@ -3,10 +3,14 @@
 //! breps, the rest as shell-based surface models. GlobalIds are deterministic (a hash of the model name and a key).
 
 #[allow(unused_imports)]
+use std::collections::HashMap;
+
 use cc_m3d::Model;
+use cc_m3d::bclass::{Quantities, clean_class, clean_status, ifc_meta, quantities_of, status_word};
+use cc_m3d::def::{Def, Inst};
 use cc_m3d::js;
 use cc_m3d::solids::solid_info;
-use cc_m3d::vec::{IDENT, M4, P3, apply, det3, dot, len, norm};
+use cc_m3d::vec::{IDENT, M4, P3, apply, det3, dot, len, mmul, norm};
 
 use crate::num::{exponential, fixed, fixed_num};
 
@@ -137,9 +141,91 @@ impl Step {
     }
 }
 
+/// The building class an element is written as (0.14 MW.313).
+#[derive(Clone)]
+struct Meta {
+    cls: &'static str,
+    status: Option<&'static str>,
+    q: Option<Quantities>,
+}
+
+/// What `exportIFCReport` returns beside the text.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct IfcReport {
+    pub elements: u64,
+    pub by_class: Vec<(String, u64)>,
+    pub plain: u64,
+    pub quantities: u64,
+}
+
+impl IfcReport {
+    pub fn by_class(&self, cls: &str) -> u64 {
+        self.by_class.iter().find(|(k, _)| k == cls).map_or(0, |(_, n)| *n)
+    }
+}
+
+/// The text and the report of one IFC export.
+#[derive(Clone, Debug)]
+pub struct IfcExport {
+    pub text: String,
+    pub report: IfcReport,
+}
+
 /// `exportIFC(model, {name, date})` → the text. `date_iso` is `date.toISOString()`.
-#[allow(clippy::too_many_lines)]
 pub fn export_ifc(model: &Model, name: &str, date_iso: &str) -> String {
+    export_ifc_report(model, name, date_iso).text
+}
+
+fn has_class_below(model: &Model, d: &Def, cache: &mut HashMap<String, bool>, depth: u32) -> bool {
+    if let Some(&v) = cache.get(&d.id) {
+        return v;
+    }
+    let mut r = false;
+    if depth < 12 {
+        for i in d.insts.values() {
+            if clean_class(i.ifc_class.as_deref()).is_some() {
+                r = true;
+                break;
+            }
+            if let Some(c) = model.defs.get(&i.def)
+                && has_class_below(model, c, cache, depth + 1)
+            {
+                r = true;
+                break;
+            }
+        }
+    }
+    cache.insert(d.id.clone(), r);
+    r
+}
+
+fn collect_units(
+    model: &Model,
+    key: String,
+    inst: &Inst,
+    def_id: &str,
+    m: M4,
+    depth: u32,
+    cache: &mut HashMap<String, bool>,
+    out: &mut Vec<(String, Inst, String, M4)>,
+) {
+    let Some(d) = model.defs.get(def_id) else { return };
+    let cls = clean_class(inst.ifc_class.as_deref());
+    if cls.is_none() && d.faces.is_empty() && !d.insts.is_empty() && depth < 8 && has_class_below(model, d, cache, 0) {
+        for (cid, ci) in d.insts.iter() {
+            if model.defs.get(&ci.def).is_some() {
+                collect_units(model, format!("{key}.{cid}"), ci, &ci.def, mmul(&m, &ci.m), depth + 1, cache, out);
+            }
+        }
+        return;
+    }
+    out.push((key, inst.clone(), def_id.to_string(), m));
+}
+
+/// `exportIFCReport(model, {name, date})`: the text and what it holds (0.14 MW.313).
+#[allow(clippy::too_many_lines)]
+pub fn export_ifc_report(model: &Model, name: &str, date_iso: &str) -> IfcExport {
+    let mut report = IfcReport::default();
     let mut st = Step { lines: Vec::new(), n: 0, salt: name.to_string() };
     let origin = st.pt([0.0, 0.0, 0.0]);
     let z_dir = st.dir([0.0, 0.0, 1.0]);
@@ -188,7 +274,15 @@ pub fn export_ifc(model: &Model, name: &str, date_iso: &str) -> String {
         s
     };
     // faces: loops of points in the proxy's coordinates
-    let proxy = |st: &mut Step, levels: &mut Vec<Level>, key2: &str, label: &str, faces: &[Vec<Vec<P3>>], closed: bool, m: Option<&M4>| {
+    let proxy = |st: &mut Step,
+                 levels: &mut Vec<Level>,
+                 report: &mut IfcReport,
+                 key2: &str,
+                 label: &str,
+                 faces: &[Vec<Vec<P3>>],
+                 closed: bool,
+                 m: Option<&M4>,
+                 meta: Option<&Meta>| {
         if faces.is_empty() {
             return;
         }
@@ -253,13 +347,70 @@ pub fn export_ifc(model: &Model, name: &str, date_iso: &str) -> String {
             None => None,
         };
         let pl = st.place(&lv_pl, axes, &origin);
-        let el = st.l(&format!(
-            "IFCBUILDINGELEMENTPROXY({},$,{},$,$,{pl},{shape},$,.NOTDEFINED.)",
-            st.g(&format!("proxy|{key2}")),
-            step_string(label)
-        ));
+        let cls = meta.map(|m| m.cls);
+        let (entity, pset, dim_tail) = cls.and_then(ifc_meta).unwrap_or(("IFCBUILDINGELEMENTPROXY", None, false));
+        let tail = if dim_tail {
+            let q = meta.and_then(|m| m.q.as_ref());
+            let h = q.and_then(|q| q.height).map_or("$".to_string(), real);
+            let w = q.and_then(|q| q.length).map_or("$".to_string(), real);
+            format!("$,{h},{w},.NOTDEFINED.,.NOTDEFINED.,$")
+        } else {
+            "$,.NOTDEFINED.".to_string()
+        };
+        let salt_key = format!("{}|{key2}", cls.unwrap_or("proxy"));
+        let el = st.l(&format!("{entity}({},$,{},$,$,{pl},{shape},{tail})", st.g(&salt_key), step_string(label)));
         if let Some(l) = levels.get_mut(li) {
-            l.items.push(el);
+            l.items.push(el.clone());
+        }
+        if let Some(m) = meta {
+            if let Some(cls) = cls {
+                report.elements = report.elements.saturating_add(1);
+                match report.by_class.iter_mut().find(|(k, _)| k == cls) {
+                    Some((_, n)) => *n = n.saturating_add(1),
+                    None => report.by_class.push((cls.to_string(), 1)),
+                }
+                if let Some(status) = m.status {
+                    let prop =
+                        |nm: &str, val: &str| format!("IFCPROPERTYSINGLEVALUE({},$,IFCLABEL({}),$)", step_string(nm), step_string(val));
+                    let pname = pset.unwrap_or("ElementStatus");
+                    let set = st.l(&format!(
+                        "IFCPROPERTYSET({},$,{},$,({}))",
+                        st.g(&format!("pset|{key2}")),
+                        step_string(pname),
+                        prop("Status", status_word(status))
+                    ));
+                    st.l(&format!("IFCRELDEFINESBYPROPERTIES({},$,$,$,({el}),{set})", st.g(&format!("relp|{key2}"))));
+                }
+                if let Some(q) = &m.q {
+                    let mut qs: Vec<String> = Vec::new();
+                    if let Some(v) = q.length.filter(|v| *v != 0.0) {
+                        qs.push(st.l(&format!("IFCQUANTITYLENGTH('Length',$,$,{},$)", real(v))));
+                    }
+                    if let Some(v) = q.thickness.filter(|v| *v != 0.0) {
+                        qs.push(st.l(&format!("IFCQUANTITYLENGTH('Thickness',$,$,{},$)", real(v))));
+                    }
+                    if let Some(v) = q.height.filter(|v| *v != 0.0) {
+                        qs.push(st.l(&format!("IFCQUANTITYLENGTH('Height',$,$,{},$)", real(v))));
+                    }
+                    if let Some(v) = Some(q.area).filter(|v| *v != 0.0) {
+                        qs.push(st.l(&format!("IFCQUANTITYAREA('GrossSurfaceArea',$,$,{},$)", real(v))));
+                    }
+                    if let Some(v) = q.volume.filter(|v| *v != 0.0) {
+                        qs.push(st.l(&format!("IFCQUANTITYVOLUME('NetVolume',$,$,{},$)", real(v))));
+                    }
+                    if !qs.is_empty() {
+                        let set = st.l(&format!(
+                            "IFCELEMENTQUANTITY({},$,'BaseQuantities',$,$,({}))",
+                            st.g(&format!("qto|{key2}")),
+                            qs.join(",")
+                        ));
+                        st.l(&format!("IFCRELDEFINESBYPROPERTIES({},$,$,$,({el}),{set})", st.g(&format!("relq|{key2}"))));
+                        report.quantities = report.quantities.saturating_add(qs.len() as u64);
+                    }
+                }
+            }
+        } else {
+            report.plain = report.plain.saturating_add(1);
         }
     };
     let faces_of = |def: &str, m0: &M4| -> Vec<Vec<Vec<P3>>> {
@@ -280,23 +431,30 @@ pub fn export_ifc(model: &Model, name: &str, date_iso: &str) -> String {
         out
     };
     if let Some(root) = model.root() {
+        let mut units: Vec<(String, Inst, String, M4)> = Vec::new();
+        let mut cache: HashMap<String, bool> = HashMap::new();
         for (iid, inst) in root.insts.iter() {
-            let Some(d) = model.def(&inst.def) else { continue };
+            collect_units(model, format!("i{}", js::num_str(iid)), inst, &inst.def, inst.m, 0, &mut cache, &mut units);
+        }
+        for (key2, inst, def_id, m) in &units {
+            let Some(d) = model.def(def_id) else { continue };
             let closed = d.insts.is_empty() && solid_info(d).closed;
             let label = inst.name.clone().filter(|s| !s.is_empty()).unwrap_or_else(|| d.name.clone());
-            let key2 = format!("i{}", js::num_str(iid));
-            if rigid(&inst.m) {
-                let fs = faces_of(&inst.def, &IDENT);
-                proxy(&mut st, &mut levels, &key2, &label, &fs, closed, Some(&inst.m));
+            let cls = clean_class(inst.ifc_class.as_deref());
+            let meta =
+                cls.map(|cls| Meta { cls, status: clean_status(inst.ifc_status.as_deref()), q: quantities_of(model, def_id, m, cls) });
+            if rigid(m) {
+                let fs = faces_of(def_id, &IDENT);
+                proxy(&mut st, &mut levels, &mut report, key2, &label, &fs, closed, Some(m), meta.as_ref());
             } else {
-                let fs = faces_of(&inst.def, &inst.m);
-                proxy(&mut st, &mut levels, &key2, &label, &fs, closed && det3(&inst.m) > 0.0, None);
+                let fs = faces_of(def_id, m);
+                proxy(&mut st, &mut levels, &mut report, key2, &label, &fs, closed && det3(m) > 0.0, None, meta.as_ref());
             }
         }
         if !root.faces.is_empty() {
             let own: Vec<Vec<Vec<P3>>> =
                 root.faces.values().map(|f| f.loops.iter().map(|l| l.iter().map(|&v| root.v(v)).collect()).collect()).collect();
-            proxy(&mut st, &mut levels, "loose", "Loose geometry", &own, solid_info(root).closed, None);
+            proxy(&mut st, &mut levels, &mut report, "loose", "Loose geometry", &own, solid_info(root).closed, None, None);
         }
     }
     for (k, lv) in levels.iter().enumerate() {
@@ -320,7 +478,7 @@ pub fn export_ifc(model: &Model, name: &str, date_iso: &str) -> String {
     out.push("ENDSEC;".into());
     out.push("END-ISO-10303-21;".into());
     out.push(String::new());
-    out.join("\n")
+    IfcExport { text: out.join("\n"), report }
 }
 
 #[cfg(test)]

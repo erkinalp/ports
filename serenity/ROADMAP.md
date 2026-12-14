@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.1: ModelCraft building class/status on placements (saved, cleaned, copied), IFC4 classed elements with Status property sets and BaseQuantities, folder flattening; Model report by tag/material/component with CSV (cc_m3d::report + bclass); commands model.edit=class/report and model.report; mrep/bc lang keys en + es-MX; 4 ported tests.
 
 - 2026-12-11 FP14: the 0.14.0 forward-port. CadCraft 0.14.0 was published that day; measured against 0.12.1 its
 `app/` has 108 new top-level modules and 183 changed ones, and 2,384 new catalog strings (`docs/forward-port-0.14.0.md`).

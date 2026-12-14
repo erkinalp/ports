@@ -418,6 +418,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{factor?: number, minutes east of UTC (±1560)} → the zone the local-time fields of exports and lists are written in (zip dates, LandXML date / time, KISS header, XLSX / BCF zips, MarkupCraft's list dates), fixed; no factor = the machine's zone (the default)",
     ),
     (
+        "model.report",
+        "Model report",
+        "",
+        "{name?: \"tag\"|\"material\"|\"component\"|\"tag|count\", …} → counts the model's area, volume and parts by tag, material or component (0.14.0 model-report.js)",
+    ),
+    (
         "units.forget",
         "Units: forget the remembered answers",
         "",
@@ -1923,6 +1929,11 @@ impl UiApp {
                 let mc = self.mc.as_mut().ok_or("model.edit: open a model first")?;
                 mc.act(&n)?;
                 self.flush_model_save()?;
+            }
+            "model.report" => {
+                let n = params.name.clone().unwrap_or_else(|| "tag".into());
+                let mc = self.mc.as_mut().ok_or("model.report: open a model first")?;
+                mc.act(&format!("report:{n}"))?;
             }
             "bim.find" => {
                 // BimCraft Find with one rule "field:op:value" (e.g. "cls:is:IfcWall"); shows only what it finds

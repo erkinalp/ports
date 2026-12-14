@@ -1,0 +1,78 @@
+# Forward-porting ModelCraft to 0.14.0
+
+Status: **in progress.** The branch is `feat/fp-modelcraft-0.14` (from `63ccb5c`); each slice has its own commit,
+task id `FP14.modelcraft.<n>`, ported tests and a `docs/gaps.md` entry. The Rust app was complete at 0.5 (gaps item 5);
+this plan brings it forward to `modelcraft-v0.14.0` (`github.com/getcadcraft/modelcraft`, tag `modelcraft-v0.14.0`),
+the reference read as source under `/media/erkinalp/SteamLibrary/work/cadcraft-port/js-apps/modelcraft`.
+
+## The measured delta (0.5 → 0.14.0)
+
+`docs/other-apps-vs-js.md` measures ModelCraft at 41,598 lines in 0.5 (`cc-m3d`, `cc-m3d-tools`, `cc-m3d-files`,
+`cc-io-m3d`). JavaScript 0.14.0 adds 661 code files (8.9 MB) and 61 English help topics over 0.5: NURBS, meshes, nodes
+and flow, compute, factory/plc/twin, USD, ACIS/IFC/3DM link/EXR/raster, render engines and path tracing, 3D-print
+preparation (print stage/split/check, cut lists, wood joints, picture frames, vases, moulds, grid bins), live view and
+classroom/follow/presence, AR/VR, animation, the BimCraft/CivilCraft hand-offs, and the shared post-0.5 modules
+(my-objects, split-view, unit preferences/settings/table, undo hook/report, shell mount, workspace, viewports, USD).
+
+The 0.12.1 additions include `3d-view-will-not-start, animate, animation, ar-on-site, beginner, bim-element, curves,
+divide, import-3dm-files, live-3dm-link, live-view, loop-cut, massing-to-bimcraft, mesh-edit, meshes, modifiers, nodes,
+nurbs-surfaces, print-split, print-stage, print-tools, render-engine-addons, render-engines, render-open-in,
+render-other-program, render-unreal, resin-printing, scale-factors, sculpt, shading, site-from-civilcraft, usd, uv,
+vr-review, your-machine`. The 0.14.0 additions are `building-class, contours-from-objects, cut-list, freehand,
+grid-bin-and-baseplate, import-heavy-files, match-photo, model-report, mold-from-a-solid, my-objects, paint-colors,
+picture-frame, picture-to-print, set-face-angle, shapes, swept-solid, variables, vase-and-pot, weld-edges, wood-joints,
+wrap`.
+
+## Slice plan and status
+
+Order is by how much stands on its own in the engine; each slice reads the 0.14.0 JS module, ports its tests first,
+lands the model/algorithms in `apps/modelcraft/*`, the command as a `model.edit` / `model.report` action and a
+`UI_COMMANDS` entry where it is user-visible, then adds the lang keys (en, es-MX) and its row here and in
+`docs/gaps.md`.
+
+| # | Slice | Reference modules | State |
+|---|---|---|---|
+| 1 | **Building class and model report**: a building class and status on placements, cleaned on load and saved with them; IFC4 classed elements with Status property sets and measured BaseQuantities; a folder of classed groups exports its groups; model report by tag/material/component (area, volume, copies, open shapes, refs, CSV) and `model.report` | `building-class.js`, `building-class-ui.js` (data), `model-report.js`, `model-report-panel.js` (figures), `io.js` exportIFCReport, `model.js` | **landed** (FP14.modelcraft.1): `cc_m3d::bclass`, `cc_m3d::report`, Inst `ifcClass`/`ifcStatus`, `cc_io_m3d::ifc::export_ifc_report`, `model.edit=class:<sel>|<cls>|<status>`, `model.edit=report:<by>`, `model.report`, mrep/bc lang keys; tests ported from `test-modelcraft-report.mjs` and `test-modelcraft-bclass.mjs` |
+| 2 | **Variables**: named lengths in typed values (`variables.js` + `lencalc.js` names), the model's `variables` key, `=name` in the value box, CSV/import rows | `variables.js`, `variables-ui.js`, `lencalc.js` | open |
+| 3 | **Wrap / convex hull**: `convex-hull.js`, `wrap-dialog.js` (hull and box tris, max points, stats) | `convex-hull.js`, `wrap-dialog.js` | open |
+| 4 | **Weld edges and soften**: `soften-weld.js` (weldEdges/explodeCurves, soften plan) | `soften-weld.js` | open |
+| 5 | **Freehand**: stroke fitting (line, circle, smoothed curve), smoothing tolerance, settings | `freehand.js`, `freehand-tool.js` | open |
+| 6 | **Set face angle**: hinge search, plan and set | `face-angle.js`, `face-angle-tool.js` | open |
+| 7 | **3D print preparation**: cut list (parts, groups, cut report, CSV), wood joints, picture frames, vases, moulds, grid bins; print-split/stage | `cut-list.js`, `lumber-sizes.js`, `wood-joint.js`, `picture-frame-solid.js`, `vase-solid.js`, `mold-solid.js`, `grid-bin-solid.js`, `swept-solid.js` | open |
+| 8 | **Shared 0.12.1/0.14 features**: my-objects, split-view, unit preferences/settings/table, undo hook/report, shell mount, workspace, viewports | `my-objects-*.js`, `split-view*.js`, `unit-*.js`, `undo-report.js`, shell | open |
+| 9 | **NURBS and meshes**: `app/nurbs/`, `app/nurbs-ui/`, `app/mesh/`, mesh edit, sculpt, loop cut, modifiers, UV, shading, curves, divide | `app/nurbs/`, `app/mesh/`, `modifiers.js`, `shading.js`, `uv.js`, `mesh-edit.js`, `loop-cut.js`, `sculpt.js` | open |
+| 10 | **USD, ACIS, IFC, 3DM link, EXR, raster**: readers/writers and link commands | `app/usd/`, `app/acis/` (ui.js), `app/ifc/`, `3dm-link/`, `app/exr/`, `app/raster/` | open |
+| 11 | **Render engines and path tracing**: rt, shading, render open in another program, render engine add-ons | `app/rt/`, `app/shading/`, `render-*.js` | open |
+| 12 | **Nodes, flow, compute, factory, plc, twin**: visual nodes and computation | `app/nodes/`, `app/flow/`, `app/compute/`, `app/factory/`, `app/plc/`, `app/twin/` | open |
+| 13 | **Live, XR, animation**: live-classroom/follow/presence, live-3DM link, AR on site, VR review, animation/retarget | `app/live/`, `app/xr/`, `app/anim/` | open |
+| 14 | **Hand-offs and 0.14 shapes**: bim-element, massing-to-bimcraft, site-from-civilcraft, contours-from-objects, match-photo, paint-colors, set-face-angle, shapes, swept-solid, import-heavy-files | `bim-element.js`, `massing-to-bimcraft.js`, `site-from-civilcraft.js`, `contours.js`, `photo-match.js`, `shapes-shelf*.js`, `swept-solid.js` | open |
+| 15 | **Help topics and release catalogs**: the 61 English help topics of 0.12.1/0.14.0 compiled into `help_files.rs`, and the 0.12.1/0.14.0 en + es-MX catalogs | `app/help/*.md`, `app/lang/{en,es-MX}.json` | open |
+
+## Rules for every slice
+
+The rules of `docs/forward-port-0.12.1.md` hold: the reference module is read as source; behaviour is pinned by ported
+tests before the Rust lands; a command has `params` documentation, an `enabled` reason and a test; one commit per task
+id (`FP14.modelcraft.<n>`) as `CadCraft <ddgconsultant@getcadcraft.com>` with no trailers; the branch keeps compiling.
+
+## Slice 1 — building class and model report (landed, FP14.modelcraft.1)
+
+- `cc_m3d::bclass`: the 13 building classes, 3 statuses, their IFC4 entity and common property set, `clean_class` /
+  `clean_status`, `set_building_class` (None leaves a field, null clears, an unknown word clears), `counts_by_class`,
+  `quantities_of` (area and volume always; length/thickness/height only when the placement is an upright, square block
+  that fills its box at 90 % or more).
+- `cc_m3d::report`: `figures_of`, `build_report` by tag/material/component (area each face once with non-uniform
+  scales, volume only for closed shapes, hidden placements and tags skipped or counted, selection scope, inherited tag,
+  refs, component copies and one-copy figures, 2,000,000-visit cap), `report_csv` (CRLF or tab, formula quoting).
+- `Inst::ifc_class` / `ifc_status` save with the model (omitted when empty), are cleaned on load, compare in undo
+  snapshots, and copy with placements.
+- `cc_io_m3d::ifc::export_ifc_report`: classed elements (`IFCWALL` …), `Status` in the class's property set, measured
+  `BaseQuantities`, door/window tail height and width, folder flattening, report counts; `export_ifc` still returns the
+  text and unclassed models write byte-identically to before.
+- Commands: `model.edit=class:<sel>|<cls>|<status>` (`-` leaves, empty clears), `model.edit=report:<by>[|count]` and
+  `model.report {name}` print the report as CSV in the status message. The Model report panel, Entity info's class and
+  status pickers and the IFC export dialog's report line are open; the data and commands are in.
+- Lang: all `bc.*` and `mrep.*` keys in `assets/lang/modelcraft/en.json` and `es-MX.json` (Spanish written here; the JS
+  es-MX catalog carries neither group).
+- Tests: `apps/modelcraft/m3d/tests/report_bclass.rs` (2 tests ported from `test-modelcraft-report.mjs` and
+  `test-modelcraft-bclass.mjs`) and `apps/modelcraft/io-m3d/tests/ifc_bclass.rs` (2 tests: classed elements/status/
+  quantities, folder export). Existing `ifc_export` format test unchanged and passing.

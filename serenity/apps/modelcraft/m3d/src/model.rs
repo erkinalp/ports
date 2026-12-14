@@ -556,6 +556,8 @@ impl Model {
             ni.color = inst.color.clone();
             ni.hidden = inst.hidden;
             ni.tag = inst.tag.clone();
+            ni.ifc_class = inst.ifc_class.clone();
+            ni.ifc_status = inst.ifc_status.clone();
             ni.rule = inst.rule.clone();
         }
         Ok(nidd)

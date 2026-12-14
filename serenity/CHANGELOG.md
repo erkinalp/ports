@@ -21,6 +21,20 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 1
+
+- `FP14.modelcraft.1`: ModelCraft's **building class and status** on groups and components (0.14.0
+  `building-class.js`): the 13 classes and 3 statuses, cleaned on load, saved with the placement only when set, copied
+  and undone with it; IFC4 export writes the matching element (`IFCWALL` …), its `Status` in the common property set,
+  its measured `BaseQuantities` (area, volume, and length/thickness/height only for upright square blocks), and a folder
+  of classed groups as its groups; `export_ifc_report` returns the text and the counts.
+- **Model report** (0.14.0 `model-report.js`): `cc_m3d::report` counts area, volume, groups, components, meshes, open
+  shapes and loose faces by tag, material or component, with hidden handling, selection scope, inherited tags, refs and
+  CSV/tab output; `model.edit=report:<by>[|count]` and `model.report` print it.
+- Commands `model.edit=class:<sel>|<cls>|<status>`, lang keys `bc.*` and `mrep.*` in en and es-MX (Spanish written for
+  this port), tests ported from `test-modelcraft-report.mjs` and `test-modelcraft-bclass.mjs` plus the IFC export
+  checks. Plan and the remaining slices: `docs/forward-port-modelcraft-0.14.md`.
+
 ## 2026-12-11 — the tree moves to the ports repository
 
 - The tree moved from `getcadcraft/cadcraft-rust` to `getcadcraft/ports`, under `serenity/`, with its whole history:

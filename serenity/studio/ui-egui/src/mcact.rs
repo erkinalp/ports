@@ -404,6 +404,67 @@ impl ModelView {
                 let i = num(arg)?;
                 self.go_scene(i as usize);
             }
+            "class" => {
+                // 0.14 MW.313: a building class and a status on placements: "<sel>|<cls>|<status>" ("-" leaves one, "" clears)
+                let mut it = arg.split('|');
+                let (sel_s, cls_s, status_s) = (
+                    it.next().ok_or("model.edit: class:<sel>|<cls>|<status>")?,
+                    it.next().ok_or("model.edit: class:<sel>|<cls>|<status>")?,
+                    it.next().ok_or("model.edit: class:<sel>|<cls>|<status>")?,
+                );
+                let sel = parse_sel(sel_s)?;
+                let ids: Vec<f64> = sel.iter().filter(|s| s.is("i")).map(|s| s.id).collect();
+                let opt = |s: &str| -> Option<Option<String>> {
+                    if s == "-" {
+                        None
+                    } else if s.is_empty() {
+                        Some(None)
+                    } else {
+                        Some(Some(s.to_string()))
+                    }
+                };
+                let cls_opt = opt(cls_s);
+                let status_opt = opt(status_s);
+                let ctx = self.ctx_def();
+                let n = self
+                    .tools
+                    .host
+                    .model
+                    .change(&mt("bc.undo", &[]), |m| {
+                        let n = match m.defs.get_mut(&ctx) {
+                            Some(d) => cc_m3d::bclass::set_building_class(
+                                d,
+                                &ids,
+                                cls_opt.as_ref().map(|c| c.as_deref()),
+                                status_opt.as_ref().map(|c| c.as_deref()),
+                            ),
+                            None => 0,
+                        };
+                        Ok(n as f64)
+                    })
+                    .map_err(|e| e.to_string())?;
+                self.after_history();
+                self.print(mt(
+                    if ids.len() == 1 { "bc.done.one" } else { "bc.done.many" },
+                    &[("n", &ns(n)), ("value", &mt("bc.class", &[]))],
+                ));
+            }
+            "report" => {
+                // 0.14 MW.283: Model report as text (by tag, material or component; "|count" counts hidden things)
+                let (by, hidden) = arg.split_once('|').map_or((arg, false), |(a, b)| (a, b == "count"));
+                let by = if cc_m3d::report::BY.contains(&by) { by } else { "tag" };
+                let model = &self.tools.host.model;
+                let sel: Vec<Sel> = self.tools.host.sel.iter().filter(|s| s.t == "i" || s.t == "f").cloned().collect();
+                let sel_opt = if sel.is_empty() { None } else { Some(sel.as_slice()) };
+                let opts = cc_m3d::report::Opts { by, hidden_count: hidden, sel: sel_opt, path: &self.tools.host.path };
+                let units = model.units.clone();
+                let mut label = |c: Option<&str>, _s: Option<&str>| color_label(model, c);
+                let rep = cc_m3d::report::build_report(model, &opts, &mut label);
+                let tr = |k: &str| mt(k, &[]);
+                let area = |v: f64| cc_m3d::units::format_area(v, &units);
+                let volume = |v: f64| cc_m3d::units::format_volume(v, &units);
+                self.print(cc_m3d::report::report_csv(&rep, &tr, &area, &volume, ',').trim_end().to_string());
+            }
             other => match self.edit_act(other, arg) {
                 Some(r) => r?,
                 None => return Err(format!("model.edit: unknown action {other}")),
