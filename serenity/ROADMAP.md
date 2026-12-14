@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.partcraft.12: the size reader wired into PartCraft's boxes — feature fields, the sketch dimension box and generic feature rows show/read lengths in the part's unit (`part_units::show` / `read`, `is_formula`); `cargo check -p cc-ui-egui --lib` clean.
 - 2026-12-14 FP14.partcraft.11: kernel extrude starts from its start plane and follows a direction along a line — `start_frame` in extrude and revolve, `lean_of` with the shear, `depth * cos` / `depthSq`, leaned caps and candidates; twist refused with its message until `twist-mesh.js` is ported; 3 kernel tests (65 cc-part tests).
 - 2026-12-14 FP14.partcraft.10: the extrude feature in the file reader (`readers.rs`) — start / startOffset / startFace (`readStart`), dir / depthSq and twist, written only when used; `usesDesign` sees a start; 2 tests (62 cc-part tests).
 - 2026-12-14 FP14.partcraft.9: first wiring of the landed models in PartCraft's UI modules — `part.units` and `part.rules` commands (dispatch + command table), the Part panel's Part units combo and Check rules button; `cargo check -p cc-ui-egui --lib` passes. One 5-line arm in gcons's `swsketch.rs` for the new expr logic nodes.

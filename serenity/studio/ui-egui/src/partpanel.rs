@@ -570,7 +570,11 @@ pub(crate) fn num_row(ui: &mut egui::Ui, pv: &mut PartView, id: &str, field_name
         Some(e) => trv("ui.params.field.driven", &[("expr", e)]),
         None => tr("ui.params.field.plain"),
     };
-    if let Some(text) = field(ui, &mut pv.edits, &key, &show_num(v), crate::shell::FILL, &hint) {
+    // 0.14 MW.358: a length shows in the part's unit
+    let kind = PP::targets(&pv.part).get(&key).map_or("number", |tg| if tg.integer { "count" } else { tg.kind });
+    let units = cc_part::drawing_units::read_units(pv.part.get("sizeUnits"));
+    let shown = cc_part::part_units::show(v, kind, units.as_ref());
+    if let Some(text) = field(ui, &mut pv.edits, &key, &shown, crate::shell::FILL, &hint) {
         *act = cmd("part.set", format!("{id}:{field_name}={text}"));
     }
     ui.end_row();
@@ -604,8 +608,11 @@ fn dims_block(ui: &mut egui::Ui, pv: &mut PartView, sid: &str, title_key: &str, 
             let label = format!("{}{}", cc_part::sketch::label_of(ty).unwrap_or_default(), if ty == "angle" { " (°)" } else { "" });
             ui.label(label);
             let key = format!("{sid}.{cid}");
+            let kind = if ty == "angle" { "angle" } else { "length" };
+            let units = cc_part::drawing_units::read_units(pv.part.get("sizeUnits"));
+            let shown = cc_part::part_units::show(jv::n(c, "value"), kind, units.as_ref());
             if let Some(text) =
-                field(ui, &mut pv.edits, &key, &show_num(jv::n(c, "value")), crate::shell::FILL, &tr("ui.params.field.plain"))
+                field(ui, &mut pv.edits, &key, &shown, crate::shell::FILL, &tr("ui.params.field.plain"))
             {
                 *act = cmd("part.dim", format!("{sid}:{cid}={text}"));
             }
@@ -996,7 +1003,10 @@ fn feature_block(ui: &mut egui::Ui, pv: &mut PartView, f: &Value, t: &Tokens, ac
                     let label = tg.label.strip_prefix(&prefix).unwrap_or(&tg.label).to_string();
                     ui.label(label);
                     let v = PP::target_value(&pv.part, tg);
-                    if let Some(text) = field(ui, &mut pv.edits, key, &show_num(v), crate::shell::FILL, &tr("ui.params.field.plain")) {
+                    let kind = if tg.integer { "count" } else { tg.kind };
+                    let units = cc_part::drawing_units::read_units(pv.part.get("sizeUnits"));
+                    let shown = cc_part::part_units::show(v, kind, units.as_ref());
+                    if let Some(text) = field(ui, &mut pv.edits, key, &shown, crate::shell::FILL, &tr("ui.params.field.plain")) {
                         *act = cmd("part.param", format!("{key}={text}"));
                     }
                     ui.end_row();

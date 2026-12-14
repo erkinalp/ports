@@ -126,6 +126,14 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
 
 ## PartCraft against 0.14.0
 
+- **P7.4, the size reader in the PartCraft boxes (FP14.partcraft.12).** The feature numeric fields (`partpanel.rs`
+  `num_row` and the generic feature rows), the sketch dimension box (`dims_block`) and the "other features" grid show a
+  length with `part_units::show` in the part's unit (`sizeUnits`) and read typed text through `part_units::read` after
+  `typed_size::is_formula` (0.14's size, sum, fraction and mixed-number forms), in `partfeat.rs` `typed_number` and
+  `partview.rs` `set_param` / `dim_typed` (the JS `typed` / `dimTyped` paths). Errors say `ui.params.target_error` with
+  the size reader's reason. `cargo check -p cc-ui-egui --lib` passes. Open: the parameter list's own value box
+  (`lengthNames`) and the 0.14 Settings › Units dialog, and the sketch editor's live dimension labels, still use 0.5
+  formatting; no UI test binary on this host, so the wiring is type-checked only.
 - **P7.3, the kernel side of the extrude extras (FP14.partcraft.11).** `kernel.rs` `feat_extrude` now calls
   `start_offset::start_frame` with the feature's own run sign (`(cut ? -1 : 1) * (reverse ? -1 : 1)`) and resolves a
   `startFace` through `resolve_plane`, so every end condition, the body range, the candidates and the named caps are

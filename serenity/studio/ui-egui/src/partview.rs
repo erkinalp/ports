@@ -963,11 +963,16 @@ impl PartView {
         let key = format!("{sid}.{cid}");
         let s = raw.trim();
         let linked = PP::params_of(&self.part).link(&key).is_some();
-        let lit = cc_part::expr::literal(s);
-        if !s.starts_with('=') && lit.is_some() && !linked {
-            return false;
-        }
-        if !s.starts_with('=') && lit.is_none() && !s.chars().any(|c| c.is_ascii_alphabetic() || c == '_') {
+        let p0 = PP::params_of(&self.part);
+        let names: Vec<String> = p0.vars.iter().map(|x| x.name.clone()).collect();
+        if !cc_part::typed_size::is_formula(s, &names) {
+            let tg = PP::targets(&self.part).get(&key).cloned();
+            let kind = tg.as_ref().map_or("length", |t| if t.integer { "count" } else { t.kind });
+            let units = cc_part::drawing_units::read_units(self.part.get("sizeUnits"));
+            if !linked || cc_part::part_units::read(s, kind, units.as_ref()).is_err() {
+                return false;
+            }
+        } else if !s.starts_with('=') && !linked && cc_part::expr::literal(s).is_none() {
             return false;
         }
         match self.set_param(&format!("{key}={s}")) {
@@ -1388,7 +1393,23 @@ impl PartView {
         let targets = PP::targets(&self.part);
         let tg = targets.get(&key).cloned().ok_or_else(|| format!("part.param: no number {key}"))?;
         let linked = p0.link(&key).is_some();
-        let lit = if v.starts_with('=') { None } else { cc_part::expr::literal(v) };
+        let mut lit = if v.starts_with('=') { None } else { cc_part::expr::literal(v) };
+        // params-panel.js typed(): a size, a sum or a fraction is read in the part's unit first
+        if !v.starts_with('=') {
+            let names: Vec<String> = p0.vars.iter().map(|x| x.name.clone()).collect();
+            if !cc_part::typed_size::is_formula(v, &names) {
+                let kind = if tg.integer { "count" } else { tg.kind };
+                let units = cc_part::drawing_units::read_units(self.part.get("sizeUnits"));
+                match cc_part::part_units::read(v, kind, units.as_ref()) {
+                    Ok(sz) => lit = Some(sz.value),
+                    Err(why) => {
+                        if kind != "number" || lit.is_none() {
+                            return Err(trv("ui.params.target_error", &[("label", tg.label.clone()), ("error", why)]));
+                        }
+                    }
+                }
+            }
+        }
         match lit {
             None => {
                 let expr = v.trim_start_matches('=').trim().to_string();

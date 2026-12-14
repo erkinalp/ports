@@ -557,7 +557,7 @@ impl PartView {
         }
         let targets = PP::targets(&self.part);
         let linked = PP::params_of(&self.part).link(&key).is_some();
-        let lit = if s.starts_with('=') { None } else { cc_part::expr::literal(s) };
+        let mut lit = if s.starts_with('=') { None } else { cc_part::expr::literal(s) };
         let Some(tg) = targets.get(&key).cloned() else {
             // no parameter target (a field not in use): partcraft.js numInput's own check
             let v = cc_part::js::str_num(s);
@@ -573,6 +573,22 @@ impl PartView {
             }
             return Ok(Some(v));
         };
+        // 0.14 MW.164 / MW.358: a size, a sum or a fraction read in the part's unit (typed-size.js, part-units.js)
+        if !s.starts_with('=') {
+            let names: Vec<String> = PP::params_of(&self.part).vars.iter().map(|v| v.name.clone()).collect();
+            if !cc_part::typed_size::is_formula(s, &names) {
+                let kind = if tg.integer { "count" } else { tg.kind };
+                let units = cc_part::drawing_units::read_units(self.part.get("sizeUnits"));
+                match cc_part::part_units::read(s, kind, units.as_ref()) {
+                    Ok(sz) => lit = Some(sz.value),
+                    Err(why) => {
+                        if kind != "number" || lit.is_none() {
+                            return Err(trv("ui.params.target_error", &[("label", tg.label.clone()), ("error", why)]));
+                        }
+                    }
+                }
+            }
+        }
         if lit.is_none() || linked {
             let w = self.set_param(&format!("{key}={s}"))?;
             if !w.is_empty() {
