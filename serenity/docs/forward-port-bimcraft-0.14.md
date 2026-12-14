@@ -51,6 +51,7 @@ release has them, es-MX) catalog keys, then updates the records.
 | B9 | **Daylight sky and VSC** — sky profiles across a window (`cut`, `profile`), `vsc`, `skyFraction`, `obstructionAngle`, `blockedAt`, clear-sky model (`clearSky`, `climateFor`), BRE `cOf` and `irc`, `frontTris` | `app/daylight-bim-sky.js` | **landed engine** (FP14.bimcraft.9): `cc_bim::daylight_sky`, 2 tests with Node oracle values (free facade 39.62 %, obstructed profile, clear sky, climate, table, IRC). Open: `gatherRooms`/`profileWindows`/`roomGrid`/`pointComponents`/`gridDaylight` model walk and solar day, the panel and commands |
 | B10 | **Energy loads and envelope** — `kindOf`, `facingOf`, `uFromR`, `degreeDaysCsv`, `loads` (steady-state heat loss, degree-day year, cooling peak, solar), 0.14 `envelopeRows`/`envelopeTotals`, CSV cell escaping | `app/energy-bim.js` | **landed engine** (FP14.bimcraft.10): `cc_bim::energy`, 2 tests with Node oracle values; 94 `energy.*` keys en + es-MX and the `heating-and-cooling-loads` help topic. Open: `gatherEnergy`/`uValues`/`uOp`/`elementsCsv` model walk and `LAMBDA` material lookup, the panel and commands |
 | B11 | **Full 0.14.0 catalog overlay** — every key the 0.14.0 English catalog adds to the 0.5 catalog (16,170 missing keys), verbatim in en and with the release es-MX text (English fallback where the JS es-MX draft lacks a key) | `app/lang/en.json`, `app/lang/es-MX.json` | **landed** (FP14.bimcraft.12): both files now carry all 19,363 0.14.0 English keys and the same key count in es-MX; existing 0.5 texts unchanged |
+| B12 | **All 0.14.0 English help topics** — the 151 remaining top-level topics copied and the help table rebuilt with all 231 BimCraft topics (frontmatter sections valid; every `topic:`/`common:` link resolves to a shipped topic) | `app/help/*.md` | **landed** (FP14.bimcraft.13) |
 
 ### Remaining slices (not started here)
 
@@ -108,9 +109,9 @@ before retrying (the host has sporadic SIGSEGVs under heavy builds).
 - Language: the 0.14.0 app catalog was read at `app/lang/en.json` and `app/lang/es-MX.json`. New keys were added
   only for the landed engines, verbatim from the release; where the JS es-MX draft lacks a key the English text is
   used so the Rust catalog keeps its existing en/es-MX key parity. Existing 0.5 keys were not reworded.
-- Help: the six English topics matching the landed engines were copied (`number-by-rule.md`, `snapping.md`,
-  `units-on-import.md`, `curtains-and-blinds.md`, `daylight-factor.md`, `heating-and-cooling-loads.md`), registered in
-  the shared `studio/ui-egui/src/help_files.rs` table; the other 151 topics wait for their features.
+- Help: all 231 English 0.14.0 topics are now in `studio/ui-egui/help/bimcraft` and registered in the shared
+  `studio/ui-egui/src/help_files.rs` table (they document features whose engine/UI slices are still open, as noted in
+  `docs/gaps.md`).
 
 ## Verification run (2026-12-14)
 

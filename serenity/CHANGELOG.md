@@ -21,7 +21,7 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
-## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy and full catalog (FP14.bimcraft.1–12)
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog and help (FP14.bimcraft.1–13)
 
 The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
 Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
@@ -62,6 +62,9 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
 - **Full 0.14.0 catalog overlay** (FP14.bimcraft.12): every key the 0.14.0 catalog adds to the 0.5 catalog is now in
   `assets/lang/bimcraft/en.json` and `es-MX.json` (16,170 added keys; es-MX uses the release draft where it has the
   key and English where it does not); existing 0.5 keys unchanged.
+- **All English help topics** (FP14.bimcraft.13): the remaining 151 top-level 0.14.0 help topics are copied into
+  `studio/ui-egui/help/bimcraft` and the shared help table registers all 231 BimCraft topics; frontmatter sections and
+  `topic:`/`common:` links resolve.
 
 ## 2026-12-11 — the tree moves to the ports repository
 
