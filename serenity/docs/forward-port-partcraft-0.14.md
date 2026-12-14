@@ -1,0 +1,47 @@
+# Forward-porting PartCraft to 0.14.0
+
+Status: started 2026-12-14. The Rust app is complete at 0.5 (`docs/gaps.md` item 8: `cc-part`, 51 files,
+29,935 lines including the rebuild kernel on `cc-manifold`); this plan brings it to the JavaScript
+PartCraft 0.14.0 (tag `partcraft-v0.14.0` in `getcadcraft/partcraft`). The measured delta is in
+[`other-apps-vs-js.md`](other-apps-vs-js.md): 157 → 1,126 code files (0.5 → 0.14.0), 14.0 MB of new code,
+68 → 189 English help topics.
+
+Reference checkout: `/media/erkinalp/SteamLibrary/work/cadcraft-port/js-apps/partcraft`
+(0.14.0 working tree; `partcraft-v0.12.1` and `v0.5.0` tags present for diffs; `app/addons` and
+`app/help/*/` are excluded from the sparse checkout, `tests/tools` is fetched on demand with
+`git show partcraft-v0.14.0:<path>`). The JS tests for this app are `tests/bin/test-partcraft*.mjs`
+and `tests/tools/partcraft-test/*` (the DOM-free ones are the oracles ported here).
+
+The 0.5 → 0.14.0 delta is far larger than CadCraft's whole 0.5 → 0.14 work, so, as in
+[`forward-port-0.14.0.md`](forward-port-0.14.0.md), this is a forward-port of chosen slices: each
+slice takes the DOM-free model module(s) and their pure functions, function for function, with
+ported tests; commands and UI rows follow where the slice's data is reachable. What each slice
+leaves open is in `docs/gaps.md` ("PartCraft against 0.14.0").
+
+## Slices
+
+| # | Slice | JS modules | State |
+|---|---|---|---|
+| P0 | The plan | — | **landed** (FP14.partcraft.0) |
+| P1 | **Units**: the one table of units every app uses — kinds, exact fractions, marks, `parse` / `parseTo` / `convert` / `format`, `$INSUNITS`, and the prefs (on/star/choices/default) | `unit-table.js`, `unit-prefs.js` | **landed** (FP14.partcraft.1) |
+| P2 | **Configuration rules**: `part.rules` reading and writing, `ruleProblem`, `usableRules`, `checkRules` (one pass, conflicts, sets, off), `settle`, `followRules`, `ruleStates`, `rangeExpr` / `oneOfExpr`; the part file's `rules` key | `config-rules.js`, `part.js` | **landed** (FP14.partcraft.2) |
+| P3 | **Part units**: the unit a part shows and takes sizes in, `sizeUnits`, the size box read/show/label, fractional inches, last unit remembered | `typed-size.js`, `display-units.js`, `drawing-units.js`, `part-units.js` | **landed in part** (FP14.partcraft.3): the pure parts (typed-size, display-units, part-units' unit object and `show`/`read`/`label`); open: settings persistence (localStorage) and UI |
+| P4 | **Extrude along a line and the start offset**: `leanOf` (the 1° minimum lean), `shearMatrix`, `leanedPoint`; `startFrame` for offset / face start | `extrude-dir.js`, `start-offset.js` | **landed** (FP14.partcraft.4) |
+| P5 | **My objects**: the folder tree (`cleanPath`, `folderPaths`, `buildTree`, `planMoveObject` / `planMoveFolder` / `planDropFolder` / `planRemoveFolder`, `search`, `stillEmpty`) and PartCraft's `bodyMesh` (box / mesh, 200 000 triangles) | `myobjects/folders.js`, `my-objects-pc.js` | **landed in part** (FP14.partcraft.5): the folder tree and `bodyMesh`; open: `meshimport.js` repair / encode, the panel and its IndexedDB keep-store |
+| P6 | **Undo report and marking menu** (pure parts): the step reporter (depth, step ids, `stepDone` / `undone` / `redone`, `undo.probe` / `undo.run` answers) and `sectorOf`, `resolveRing`, `judgePress` | `undo-report.js`, `undo-hook.js`, `marking-menu.js` | **landed** (FP14.partcraft.6) |
+| P7 | **Remaining shared 0.12.1/0.14.0 modules**: `shell-mount*.js` (DOM host hooks), `workspaces.js` / `workspace-partcraft.js` / `workspaces-ui.js`, `viewports-four.js` / `viewports-partcraft.js` (DOM / three.js), `clarify-pick.js` (DOM), `myobjects/my-objects.js`, `live-*`, `usd*`, `unit-settings.js` (DOM) | the shared copies | planned |
+| P8 | **Assemblies (0.12.1–0.14.0)**: `asm-*` (clearances, contacts, links, mates, patterns, fasteners, mirrors, sub-assemblies, placement, replacement, simplification, numbering, pack/print plates, tables, assembly drawings, BOM / explode) | `asm-*.js` | planned |
+| P9 | **Document features**: shape and feature data/readers — `dome.js`, `knurl.js`, `scaleface.js`, `defeature-model.js`, `deform-*`, `emboss`, `helix`, `thread*`, `gear*`, `welding`, `boxlid`, `cellgrid`, sheet-metal `corner-relief` / `kerfbend` — model + file readers + kernel builders | `dome.js`, `knurl.js`, `scaleface.js`, … | planned |
+| P10 | **Sketching**: arcs, curves, blocks, edit, from, shapes, text, fully define, loose | `sketch-*.js`, `blocks*.js` | planned |
+| P11 | **Drawing and documents**: drawing dimensions, notes, ordinate dimensions, assembly drawing, fields, data out, part properties, tolerances, web page, illustrate family | `drawing-*.js`, `illustrate*/`, `web-page*.js`, `*-fields.js` | planned |
+| P12 | **Manufacturing / analysis / NURBS / render / import-export**: CAM, nesting, laser/plasma, FEM, studies, motion, flow, NURBS surfaces, render, 3DM / STEP / SolidWorks / FCStd / SC / DWG 3D / DXF / BREP / USD / IFC / FBX | `cam-*.js`, `study*`, `nurbs/`, `render/`, `3dm/`, `usd/`, … | planned |
+| P13 | **Scripting / extensibility**: generator scripts, script feature, part from code, engineer generators, nodes, parameter sweep, variants, compare, selection filter, own materials, ready shapes, reference pictures, history | `generator*`, `code-part.js`, `nodes/`, `variants*.js`, `compare*.js`, `refpic*`, `history/` | planned |
+
+The JavaScript catalogs (`app/lang/en.json`, `app/lang/es-MX.json` at `partcraft-v0.14.0`, 14,386 keys
+added to 0.5) are the source of the new strings; each slice adds only the keys its code uses to
+`apps/partcraft/part/lang/en.json` and `es-MX.json` (es-MX as the draft, English answering for what it
+lacks), with 0.14.0's wording.
+
+Every slice: port the JS tests / fixtures first, implement the Rust model, add the catalog keys,
+update `docs/gaps.md`, `ROADMAP.md` and `CHANGELOG.md`, and commit as `FP14.partcraft.<n>`. Shared
+core files are touched only when unavoidable and are listed in the slice's report.
