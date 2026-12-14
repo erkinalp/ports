@@ -243,9 +243,13 @@ baseline is listed here.
   outer region, clipped breaklines, points, hole insets `insetRing`), `terrainContours` / `terrainViews3d` (contours by
   the display interval) and `terrainTriangleItems` (C-TOPO-TINN plan edges) are in, `grade_deps` includes the terrain
   deps. Open still: multiple parts (`more` in a grading Patch) and base-ground inside holes (the Rust grading Patch has
-  one region only, so a terrain hole is not yet cut out of the proposed surface), `existing`-use terrains laid into the
-  existing ground (`existingTerrains` / `layExistingTerrains`), `proposedFrom = 'terrains'` filtering of the design
-  objects, and terrain objects' parts.
+  one region only, so a terrain hole is not yet cut out of the proposed surface), `proposedFrom = 'terrains'` filtering
+  of the design objects, and terrain objects' parts. **Updated by FP14.civilcraft.19:** `existing`-use terrains are now
+  laid into the existing ground — `existing_terrains` (on, use existing, something of its own), `terrain_own_built`
+  (never design objects), `Project::lay_existing_terrains` grades them as patches on the eg base (TIN triangles or the
+  survey points/breaklines, boundary/maxEdge rules), `eg()` calls it on every build path, and `surface_deps` includes
+  their deps. Test: an existing square terrain at 105 lifts eg inside / on edge to 105 with outside 100, graded has no
+  item; switching to design returns eg to 100 and puts it in graded; an off terrain changes nothing.
 
 - **Ground from a point cloud (FP14.civilcraft.15).** `cc_civil::ground_classify` is `ground-classify.js` (0.8 SU.935):
   the progressive morphological filter of Zhang et al. (2003) on the lowest point in each grid cell — defaults (slope 0.3,

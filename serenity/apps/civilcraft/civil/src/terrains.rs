@@ -593,6 +593,19 @@ pub fn terrain_deps(state: &Value, points_version: u64) -> String {
     crate::project::js_stringify(&v)
 }
 
+/// `existingTerrains()`: the terrains that are on with the use "added to existing ground" and something of their own.
+pub fn existing_terrains(state: &Value) -> Vec<Value> {
+    arr(state.get("terrains"))
+        .iter()
+        .filter(|tn| {
+            tn.get("on") != Some(&Value::Bool(false))
+                && use_of(tn) == "existing"
+                && (!arr(tn.get("features")).is_empty() || !arr(tn.get("points")).is_empty() || crate::js::truthy(tn.get("boundary")))
+        })
+        .cloned()
+        .collect()
+}
+
 /// `installTerrains`'s project methods.
 impl crate::project::Project {
     /// `terrainBuilt(tn)`.
@@ -601,6 +614,48 @@ impl crate::project::Project {
         let pts: Vec<Pt> = if arr(tn.get("points")).is_empty() { Vec::new() } else { self.points.clone() };
         build_terrain(tn, feats, &pts, self.units())
     }
+    /// `terrainOwnBuilt(tn)`: a terrain's own surface from its lines and points only (never its design objects).
+    pub fn terrain_own_built(&self, tn: &Value) -> TerrainBuild {
+        let mut own = tn.clone();
+        if let Some(o) = own.as_object_mut() {
+            o.shift_remove("objects");
+        }
+        let feats = arr(self.state.get("features"));
+        let pts: Vec<Pt> = if arr(tn.get("points")).is_empty() { Vec::new() } else { self.points.clone() };
+        build_terrain(&own, feats, &pts, self.units())
+    }
+    /// `layExistingTerrains(base, basePts, baseBl, build)`: the "added to existing ground" terrains laid into the
+    /// existing ground, each inside its outer edge as a design terrain is laid into the proposed surface.
+    pub fn lay_existing_terrains(&mut self, base: crate::tin::Built) -> crate::tin::Built {
+        let ts = existing_terrains(&self.state);
+        if ts.is_empty() {
+            return base;
+        }
+        let Some(base_s) = base.surface.as_ref() else { return base };
+        let as_tin = self.has_tin_for_terrains();
+        let (base_pts, base_bl): (Vec<crate::tin::ZPt>, Vec<crate::tin::Breakline>) = if as_tin {
+            (base_s.to_faces().0.iter().map(|p| crate::tin::ZPt { x: p.x, y: p.y, z: Some(p.z) }).collect(), Vec::new())
+        } else {
+            (Self::zpts_for_terrains(&self.eg_points()), self.eg_breaklines())
+        };
+        let bnd = if as_tin { None } else { self.boundary_for_terrains() };
+        let me = if as_tin { 0.0 } else { self.max_edge_for_terrains() };
+        let build = |pts: &[crate::tin::ZPt], bls: &[crate::tin::Breakline]| crate::tin::build_surface(pts, bls, bnd.as_deref(), me);
+        let mut items: Vec<(String, crate::grading::Item)> = Vec::new();
+        for tn in &ts {
+            let built = self.terrain_own_built(tn);
+            let name = tn.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+            let t = tn.clone();
+            items.push((name, crate::grading::Item::Patch(Box::new(move |surf: &Surface| terrain_patch(&t, &built, surf)))));
+        }
+        let r = crate::grading::graded_surface(base_s, &base_pts, &base_bl, &items, &build);
+        drop(items);
+        let Some(surface) = r.surface else { return base };
+        let mut report = base.report;
+        report.notes.extend(r.notes);
+        crate::tin::Built { surface: Some(surface), report }
+    }
+
     /// The terrains that are on and laid into the design (use 'design').
     pub fn terrain_list(&self) -> Vec<Value> {
         arr(self.state.get("terrains")).to_vec()

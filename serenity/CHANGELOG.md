@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Existing-use terrains in the existing ground** (`FP14.civilcraft.19`): terrains with use `existing` are laid into the
+  existing ground (own lines and points, no design objects), inside their outer edge, on every `eg()` build path; their
+  dependencies join the existing-ground memo key. Test of an existing square terrain at 105, switched to design and off.
 - **Pad sides in the grading** (`FP14.civilcraft.18`): `daylightPad` honours each side's own cut / fill slopes and
   vertical walls (wall thickness, mitre at two walls, ends and edge rays, the pad side carried on every ray), the pad's
   walls and warnings come out of the grading, and the pad's `sides` survive the project file. The platform test's

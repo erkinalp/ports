@@ -546,7 +546,17 @@ impl Project {
         };
         let eg_f: Vec<Value> =
             arr(self.state.get("features")).iter().filter(|f| f.get("use").and_then(Value::as_str) == Some("eg")).cloned().collect();
-        format!("{}|{}|{}|{}", self.points_version, tin_part, js_stringify(&s), js_stringify(&Value::Array(eg_f)))
+        let ex = crate::terrains::existing_terrains(&self.state);
+        let ex_deps = if ex.is_empty() {
+            String::new()
+        } else {
+            let mut st = self.state.clone();
+            if let Some(o) = st.as_object_mut() {
+                o.insert("terrains".into(), Value::Array(ex));
+            }
+            format!("|ex:{}", crate::terrains::terrain_deps(&st, self.points_version))
+        };
+        format!("{}|{}|{}|{}{}", self.points_version, tin_part, js_stringify(&s), js_stringify(&Value::Array(eg_f)), ex_deps)
     }
 
     /// `egBreaklines()`.
@@ -611,6 +621,21 @@ impl Project {
     fn has_tin(&self) -> bool {
         crate::js::truthy(sget(&self.state, &["surface", "tin"]))
     }
+    /// for terrains.rs: whether the existing ground is a TIN (the TIN's triangles are the grading base points)
+    pub(crate) fn has_tin_for_terrains(&self) -> bool {
+        self.has_tin()
+    }
+    /// for terrains.rs: survey points as elevation points
+    pub(crate) fn zpts_for_terrains(p: &[Pt]) -> Vec<ZPt> {
+        Project::zpts(p)
+    }
+    /// for terrains.rs: the existing ground's boundary and max edge
+    pub(crate) fn boundary_for_terrains(&self) -> Option<Vec<P2>> {
+        self.boundary()
+    }
+    pub(crate) fn max_edge_for_terrains(&self) -> f64 {
+        self.max_edge()
+    }
     /// `eg()`.
     pub fn eg(&mut self) -> Arc<Built> {
         let deps = self.surface_deps();
@@ -619,10 +644,8 @@ impl Project {
                 let (pts, faces) = Project::tin_of(tin);
                 let built = tin::surface_from_faces(&pts, &faces);
                 let edits = arr(sget(&p.state, &["surface", "edits"])).to_vec();
-                if !edits.is_empty() {
-                    return crate::surface_edit::edit_tin(built, &edits);
-                }
-                return built;
+                let base = if !edits.is_empty() { crate::surface_edit::edit_tin(built, &edits) } else { built };
+                return p.lay_existing_terrains(base);
             }
             let no_bl = arr(sget(&p.state, &["surface", "breaklines"])).is_empty();
             if p.points.is_empty() && no_bl && !p.features().iter().any(|f| f.use_ == "eg") {
@@ -646,13 +669,15 @@ impl Project {
                     f64::INFINITY,
                 )
             {
-                return g.built;
+                return p.lay_existing_terrains(g.built);
             }
             let edits = arr(sget(&p.state, &["surface", "edits"])).to_vec();
-            if !edits.is_empty() {
-                return crate::surface_edit::build_edited(&pts, &bl, bnd.as_deref(), p.max_edge(), &edits);
-            }
-            tin::build_surface(&pts, &bl, bnd.as_deref(), p.max_edge())
+            let base = if !edits.is_empty() {
+                crate::surface_edit::build_edited(&pts, &bl, bnd.as_deref(), p.max_edge(), &edits)
+            } else {
+                tin::build_surface(&pts, &bl, bnd.as_deref(), p.max_edge())
+            };
+            p.lay_existing_terrains(base)
         })
     }
     /// `contours()` of the existing ground.

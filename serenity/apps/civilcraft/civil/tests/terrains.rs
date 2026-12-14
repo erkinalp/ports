@@ -259,3 +259,63 @@ fn a_terrain_is_laid_into_the_proposed_surface() {
     );
     assert!(p.terrain_triangle_items("fg").is_empty(), "with the proposed surface shown the design terrain is already in it");
 }
+
+#[test]
+fn an_existing_use_terrain_is_laid_into_the_existing_ground() {
+    let mut pts = Vec::new();
+    let mut n = 1usize;
+    for j in 0..=20 {
+        for i in 0..=20 {
+            pts.push(Pt { n: n.to_string(), x: i as f64 * 10.0, y: j as f64 * 10.0, z: Some(100.0), d: "GR".into(), blk: None });
+            n += 1;
+        }
+    }
+    let mut p = Project::new();
+    p.state["units"] = json!("ft");
+    p.set_points(pts, "flat.csv");
+    p.change("boundary line", &mut |s: &mut Value| {
+        s["features"] = json!([{ "id": "f1", "name": "Existing top", "closed": true, "use": "off",
+            "pts": [{ "x": 0, "y": 0, "z": 105 }, { "x": 100, "y": 0, "z": 105 }, { "x": 100, "y": 100, "z": 105 }, { "x": 0, "y": 100, "z": 105 }] }]);
+    });
+    let e0 = p.eg().surface.as_ref().and_then(|s| s.elevation_at(50.0, 50.0, 1e-9)).unwrap_or(f64::NAN);
+    near(e0, 100.0, 1e-9, "the existing ground before the terrain: 100");
+    p.change("existing terrain", &mut |s: &mut Value| {
+        s["terrains"] = json!([{ "id": "tn1", "name": "Existing top", "on": true, "use": "existing", "features": [], "points": [], "boundary": "f1", "holes": [] }]);
+    });
+    let eg = p.eg();
+    let s = eg.surface.as_ref().expect("existing ground");
+    near(s.elevation_at(50.0, 50.0, 1e-9).unwrap_or(f64::NAN), 105.0, 1e-9, "inside the existing-use terrain: 105");
+    near(s.elevation_at(150.0, 150.0, 1e-9).unwrap_or(f64::NAN), 100.0, 1e-9, "outside it: the ground, 100");
+    near(s.elevation_at(100.0, 50.0, 1e-9).unwrap_or(f64::NAN), 105.0, 1e-9, "on its edge: 105");
+    assert!(p.graded().items.is_empty(), "an existing-use terrain is not a design item");
+    // the same terrain with use design goes to the proposed surface instead
+    p.change("design terrain", &mut |s: &mut Value| {
+        s["terrains"][0]["use"] = json!("design");
+    });
+    near(
+        p.eg().surface.as_ref().and_then(|s| s.elevation_at(50.0, 50.0, 1e-9)).unwrap_or(f64::NAN),
+        100.0,
+        1e-9,
+        "the existing ground is back to 100",
+    );
+    let g = p.graded();
+    assert_eq!(g.items.len(), 1);
+    assert_eq!(g.items[0].kind, "terrain");
+    near(
+        g.surface.as_ref().and_then(|s| s.elevation_at(50.0, 50.0, 1e-9)).unwrap_or(f64::NAN),
+        105.0,
+        1e-9,
+        "the design terrain is in the proposed surface",
+    );
+    // a terrain off is in neither
+    p.change("off", &mut |s: &mut Value| {
+        s["terrains"][0]["use"] = json!("existing");
+        s["terrains"][0]["on"] = json!(false);
+    });
+    near(
+        p.eg().surface.as_ref().and_then(|s| s.elevation_at(50.0, 50.0, 1e-9)).unwrap_or(f64::NAN),
+        100.0,
+        1e-9,
+        "an off terrain changes nothing",
+    );
+}
