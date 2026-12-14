@@ -23,6 +23,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.2`: elevation depth (0.12 `DC.132`): `cc_detail::elevdepth` and the model's `elevDepth` /
+  `grid.depth` edits with undo, save/load validation, the elevation drawing's own band and sub-title, the 3D cut
+  planes, and the `detail.elevdepth` command.
 - `FP14.detailcraft.1`: DetailCraft's 0.12.1 and 0.14.0 language additions are shipped as overlay catalogs
   (`assets/lang/detailcraft/0.12.1/{en,es-MX}.json`, `assets/lang/detailcraft/0.14.0/{en,es-MX}.json`), laid over the
   frozen 0.5 catalogs by `cc_detail::i18n`; and the 33 English help topics the 0.12.1 and 0.14.0 releases added are in

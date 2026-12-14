@@ -60,6 +60,12 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{name: \"paper=A4|A3|A2|A1|ANSI-B|ANSI-C|ANSI-D\" | \"kiss=auto|imperial|metric\" | \"barNames=…\" | \"shapeCodes=dc|aci|bs8666\" | \"stock=6000 12000\" | \"kerf=…\" | \"trim=…\" | \"keep=…\" | \"bolts=true|false\"}",
     ),
     (
+        "detail.elevdepth",
+        "Elevation depth",
+        "",
+        "{name: \"default=<mm>\" | \"x:<grid label>=<mm>\" | \"y:<grid label>=<mm>\" (an empty value clears it; → to 1000 mm)} → the project default or one elevation's depth, one undo step, then the elevation drawings and 3D cut follow",
+    ),
+    (
         "detail.clash",
         "Clash check",
         "",
@@ -809,13 +815,65 @@ impl DetailView {
         let g = gy.iter().find(|g| g.get("label").and_then(Value::as_str) == Some(self.vgrid.as_str())).or(gy.first())?;
         Some((cc_detail::js::string_of(g.get("label")), cc_detail::js::num(g.get("at"))))
     }
+    /// DC.132: how far each side of the chosen elevation's grid line the view keeps (mm): the grid's own depth, else the
+    /// project's, else 1000 (elevdepth.js `elevDepthOf`).
+    pub fn elev_depth(&self) -> f64 {
+        let g = self.elev_grid().and_then(|(label, _)| {
+            cc_detail::js::arr(self.model.state.get("grids").and_then(|g| g.get("y")))
+                .iter()
+                .find(|g| cc_detail::js::string_of(g.get("label")) == label)
+                .cloned()
+        });
+        cc_detail::elevdepth::elev_depth_of(Some(&self.model.state), g.as_ref())
+    }
+    /// `detail.elevdepth`: change the project's default elevation depth or one elevation's own depth (`default=2500`,
+    /// `y:A=600`, `x:2=3000`, empty to clear), all in one undo step, then the drawings follow.
+    pub fn set_elevdepth(&mut self, spec: &str) -> Result<(), String> {
+        let mut edits: Vec<(String, String, String)> = Vec::new();
+        for part in spec.split(';').filter(|s| !s.is_empty()) {
+            let (k, v) =
+                part.split_once('=').ok_or("detail.elevdepth: name = \"default=<mm>\" | \"x:<label>=<mm>\" | \"y:<label>=<mm>\"")?;
+            if k == "default" {
+                edits.push(("default".into(), String::new(), v.trim().into()));
+            } else if let Some((axis, label)) = k.split_once(':')
+                && (axis == "x" || axis == "y")
+                && !label.is_empty()
+            {
+                edits.push((axis.into(), label.trim().into(), v.trim().into()));
+            } else {
+                return Err(format!("detail.elevdepth: default=<mm>, x:<label>=<mm> or y:<label>=<mm>, not {part}"));
+            }
+        }
+        if edits.is_empty() {
+            return Err("detail.elevdepth: name = \"default=<mm>\" | \"x:<label>=<mm>\" | \"y:<label>=<mm>\"".into());
+        }
+        let label = t0("app.undo.elevdepth");
+        let res = self.model.change(&label, |tx| {
+            for (k, lab, v) in &edits {
+                let val = Value::String(v.clone());
+                if k == "default" {
+                    tx.set_elev_depth(Some(&val))?;
+                } else {
+                    tx.set_grid_depth(k, lab, Some(&val))?;
+                }
+            }
+            Ok(())
+        });
+        res.map_err(|e| e.to_string())?;
+        self.recompute();
+        self.message = t0("app.elevdepth.done");
+        Ok(())
+    }
     /// What a plan or an elevation leaves out (metres): (axis, from, to) — a plan keeps up to 1.5 m above its level, an
     /// elevation 1 m either side of its grid line (view3d.js `applyClipping`).
     fn hide_band(&self) -> Option<(usize, f64, f64)> {
         match self.mode {
             ViewMode::D3 => None,
             ViewMode::Plan => self.plan_level().map(|(_, z)| (2, f64::NEG_INFINITY, (z + 1500.0) * 0.001)),
-            ViewMode::Elevation => self.elev_grid().map(|(_, y)| (1, (y - 1000.0) * 0.001, (y + 1000.0) * 0.001)),
+            ViewMode::Elevation => self.elev_grid().map(|(_, y)| {
+                let d = self.elev_depth();
+                (1, (y - d) * 0.001, (y + d) * 0.001)
+            }),
         }
     }
     /// The view's cut as winsel.js planes (view3d.js `cutPlanes()`).
@@ -828,9 +886,10 @@ impl DetailView {
             ViewMode::Elevation => self
                 .elev_grid()
                 .map(|(_, y)| {
+                    let d = self.elev_depth();
                     vec![
-                        cc_detail::winsel::Plane { n: [0.0, -1.0, 0.0], d: y + 1000.0 },
-                        cc_detail::winsel::Plane { n: [0.0, 1.0, 0.0], d: -(y - 1000.0) },
+                        cc_detail::winsel::Plane { n: [0.0, -1.0, 0.0], d: y + d },
+                        cc_detail::winsel::Plane { n: [0.0, 1.0, 0.0], d: -(y - d) },
                     ]
                 })
                 .unwrap_or_default(),
@@ -877,11 +936,11 @@ impl DetailView {
         self.view.style.section = match self.mode {
             ViewMode::D3 => None,
             ViewMode::Plan => self.plan_level().map(|(_, z)| ([0.0, 0.0, 1.0], (z + 1500.0) * 0.001)),
-            ViewMode::Elevation => self.elev_grid().map(|(_, y)| ([0.0, -1.0, 0.0], -(y - 1000.0) * 0.001)),
+            ViewMode::Elevation => self.elev_grid().map(|(_, y)| ([0.0, -1.0, 0.0], -(y - self.elev_depth()) * 0.001)),
         };
-        // an elevation keeps a band 1 m either side of its line: the second cut (view3d.js applyClipping's two planes)
+        // an elevation keeps a band its depth either side of its line: the second cut (view3d.js applyClipping's two planes)
         self.view.style.section2 = match self.mode {
-            ViewMode::Elevation => self.elev_grid().map(|(_, y)| ([0.0, 1.0, 0.0], (y + 1000.0) * 0.001)),
+            ViewMode::Elevation => self.elev_grid().map(|(_, y)| ([0.0, 1.0, 0.0], (y + self.elev_depth()) * 0.001)),
             _ => None,
         };
         self.win = None;
@@ -1598,6 +1657,7 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
             dv.setting_changed(&before);
             app.dc_prefs = dv.settings.json();
         }
+        "detail.elevdepth" => dv.set_elevdepth(&name)?,
         "detail.clash" => {
             if let Some(f) = params.factor {
                 dv.clash_tol = f.clamp(0.0, 50.0);

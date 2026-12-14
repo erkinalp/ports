@@ -20,8 +20,15 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   key 0.5 lacks; 0.5 texts stay where the 0.5 file has the key). All 33 new English help topics are in
   `studio/ui-egui/help/detailcraft/` and in `help_files.rs`. Open: the existing 0.5 help topics' 0.14 wording and the
   translated help catalogs; the UI panels that the new topics describe wait for their slices.
-- **Not started.** All feature slices of the plan (elevation depth, plant steel, rebar congestion, connection
-  templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
+- **D2, elevation depth (FP14.detailcraft.2).** `cc_detail::elevdepth` ports `elevdepth.js` (`ELEV_DEPTH_DEFAULT/MIN/MAX`,
+  `clean_elev_depth`, `elev_depth_of`); `Tx::set_elev_depth` / `set_grid_depth` edit the project default and one grid
+  line's depth in one undo step with the reference's refusals (`model.err.elevdepth`, `model.err.elevdepth-grid`),
+  `set_grids` keeps a line's depth by label, `read_model` keeps valid depths and drops bad ones, and the elevation sheet
+  uses the depth for its band, footing filter and sub-title. The 3D elevation cut planes and clipping in `detailview`
+  follow it, and the command `detail.elevdepth` edits `default=<mm>`, `x:<label>=<mm>`, `y:<label>=<mm>` (empty clears).
+  Tests: 3 (helper, model edits/undo/save/read, drawing band). Open: the view-bar depth input and the Settings elevation
+  depth rows; the 3D view's own `setDepth` live update (the cut is recomputed from state on view change).
+- **Not started.** All feature slices of the plan (plant steel, rebar congestion, connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
   view, USD, workspace/shell, undo hook/report, shared live/classroom/presence).

@@ -724,9 +724,83 @@ impl Tx<'_> {
     pub fn set_grids(&mut self, grids: Option<&Value>) -> Res<()> {
         let x = field(grids, "x").and_then(Value::as_array).ok_or_else(|| "grids.x.map is not a function".to_string())?;
         let y = field(grids, "y").and_then(Value::as_array).ok_or_else(|| "grids.y.map is not a function".to_string())?;
-        let cp = |a: &Vec<Value>| Value::Array(a.iter().take(MAX_LIST).map(|g| Value::Object(spread(Some(g), None))).collect());
-        let g = json!({ "x": cp(x), "y": cp(y) });
+        // DC.132: a grid keeps the elevation depth it had when it is made again under the same label
+        let old = |state: &State, axis: &str, label: &str| -> Option<Value> {
+            arr(state.get("grids").and_then(|g| g.get(axis)))
+                .iter()
+                .find(|o| crate::js::string_of(o.get("label")) == label)
+                .and_then(|o| o.get("depth"))
+                .cloned()
+        };
+        let cp = |state: &State, axis: &str, a: &Vec<Value>| -> Value {
+            Value::Array(
+                a.iter()
+                    .take(MAX_LIST)
+                    .map(|g| {
+                        let mut o = spread(Some(g), None);
+                        if !o.contains_key("depth") {
+                            let label = crate::js::string_of(g.get("label"));
+                            if let Some(d) = old(state, axis, &label) {
+                                o.insert("depth".into(), d);
+                            }
+                        }
+                        Value::Object(o)
+                    })
+                    .collect(),
+            )
+        };
+        let g = {
+            let sx = cp(self.s, "x", x);
+            let sy = cp(self.s, "y", y);
+            json!({ "x": sx, "y": sy })
+        };
         self.st().insert("grids", g);
+        Ok(())
+    }
+    /// `setElevDepth(v)` (DC.132): the project's default elevation depth; null or '' clears it (back to 1000).
+    pub fn set_elev_depth(&mut self, v: Option<&Value>) -> Res<()> {
+        let d = crate::elevdepth::clean_elev_depth(v);
+        let blank = matches!(v, None | Some(Value::Null)) || matches!(v, Some(Value::String(s)) if s.is_empty());
+        if d.is_none() && !blank {
+            return Err(t(
+                "model.err.elevdepth",
+                &[("min", F::N(crate::elevdepth::ELEV_DEPTH_MIN)), ("max", F::N(crate::elevdepth::ELEV_DEPTH_MAX))],
+            ));
+        }
+        match d {
+            Some(v) => self.st().insert("elevDepth", n(v)),
+            None => self.st().remove("elevDepth"),
+        }
+        Ok(())
+    }
+    /// `setGridDepth(axis, label, v)` (DC.132): one elevation's own depth; null or '' clears it.
+    pub fn set_grid_depth(&mut self, axis: &str, label: &str, v: Option<&Value>) -> Res<()> {
+        let d = crate::elevdepth::clean_elev_depth(v);
+        let blank = matches!(v, None | Some(Value::Null)) || matches!(v, Some(Value::String(s)) if s.is_empty());
+        let st = self.st();
+        let ok = arr(st.get("grids").and_then(|g| g.get(axis))).iter().any(|g| crate::js::string_of(g.get("label")) == label);
+        if !ok {
+            return Err(t("model.err.elevdepth-grid", &[("label", F::from(label))]));
+        }
+        if d.is_none() && !blank {
+            return Err(t(
+                "model.err.elevdepth",
+                &[("min", F::N(crate::elevdepth::ELEV_DEPTH_MIN)), ("max", F::N(crate::elevdepth::ELEV_DEPTH_MAX))],
+            ));
+        }
+        if let Some(g) = st.get_mut("grids").and_then(|g| g.get_mut(axis)).and_then(Value::as_array_mut)
+            && let Some(o) = g.iter_mut().find(|x| crate::js::string_of(x.get("label")) == label)
+            && let Some(m) = o.as_object_mut()
+        {
+            match d {
+                Some(v) => {
+                    m.insert("depth".into(), n(v));
+                }
+                None => {
+                    m.remove("depth");
+                }
+            }
+        }
         Ok(())
     }
     pub fn set_levels(&mut self, levels: Option<&Value>) -> Res<()> {
@@ -1438,15 +1512,31 @@ fn read_core<M: MemberSrc, C: ConnSrc, FT: Jsv>(
     let gl = |a: Option<&Value>| -> Vec<Value> {
         let mut out: Vec<Value> = list_of(a, 60)
             .iter()
-            .map(|g| (clean_text(field(Some(g), "label"), 8), num(field(Some(g), "at"))))
-            .filter(|(l, at)| !l.is_empty() && at.is_finite())
-            .map(|(l, at)| json!({ "label": l, "at": at }))
+            .filter_map(|g| {
+                let l = clean_text(field(Some(g), "label"), 8);
+                let at = num(field(Some(g), "at"));
+                if l.is_empty() || !at.is_finite() {
+                    return None;
+                }
+                let mut o = serde_json::Map::new();
+                o.insert("label".into(), Value::from(l));
+                o.insert("at".into(), n(at));
+                // DC.132: depth = this elevation's own depth (a bad value is dropped, not refused)
+                if let Some(dp) = crate::elevdepth::clean_elev_depth(field(Some(g), "depth")) {
+                    o.insert("depth".into(), n(dp));
+                }
+                Some(Value::Object(o))
+            })
             .collect();
         out.sort_by(|a, b| crate::js::ord(num(a.get("at")) - num(b.get("at"))));
         out
     };
     let grids = j.get("grids");
     put(&mut s, "grids", json!({ "x": gl(field(grids, "x")), "y": gl(field(grids, "y")) }));
+    // DC.132: the project's default elevation depth; a file without it keeps 1000 (elevdepth.js)
+    if let Some(ed) = crate::elevdepth::clean_elev_depth(j.get("elevDepth")) {
+        put(&mut s, "elevDepth", n(ed));
+    }
     let mut lv: Vec<Value> = list_of(j.get("levels"), 200)
         .iter()
         .map(|l| (clean_text(field(Some(l), "name"), 40), num(field(Some(l), "z"))))

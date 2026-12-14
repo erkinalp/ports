@@ -130,6 +130,9 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.2: DetailCraft elevation depth (`elevdepth.js`): project default and per-elevation depth
+  with the reference's validation, model edits/undo/file, elevation sheet band and sub-title, 3D cut planes and the
+  `detail.elevdepth` command; 3 tests.
 - 2026-12-14 FP14.detailcraft.1: DetailCraft's 0.12.1 and 0.14.0 language additions (en + es-MX overlays over the
   frozen 0.5 catalogs, laid over at run time) and all 33 new English help topics are in; plan in
   `docs/forward-port-detailcraft-0.14.md`.

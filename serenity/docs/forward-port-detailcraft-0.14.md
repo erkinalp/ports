@@ -41,9 +41,9 @@ update docs; commit as `FP14.detailcraft.<n>:`.
 | # | Slice | Reference modules | State |
 |---|---|---|---|
 | D1 | Release catalogs and help: the 0.12.1 and 0.14.0 language overlays (en + es-MX, laid over the frozen 0.5 catalogs) and the 33 new English help topics | `app/lang/*.json`, `app/help/*.md` | **landed** (FP14.detailcraft.1) |
-| D2 | Elevation depth: project default `state.elevDepth`, per-elevation `grid.depth`, clean/fallback rules, elevation sheet band, 3D cut planes and window selection | `elevdepth.js`, `model.js`, `drawings.js`, `view3d.js`, `winsel.js` | planned |
-| D3 | Plant steel generator: rack / platform / guard / ladder records, rules and citations, clean, build, cut list and CSV, platform edges, member counts | `plantsteel/plantsteel.js` | planned |
-| D4 | Rebar congestion: clear spacing need (`clearNeed`), congestion map grid over a footing, problems | `congestion.js`, `rebar.js` | planned |
+| D2 | Elevation depth: project default `state.elevDepth`, per-elevation `grid.depth`, clean/fallback rules, elevation sheet band, 3D cut planes and window selection | `elevdepth.js`, `model.js`, `drawings.js`, `view3d.js`, `winsel.js` | **landed** (FP14.detailcraft.2): `cc_detail::elevdepth`, Tx `set_elev_depth` / `set_grid_depth`, grid depth kept across `set_grids`, file read, drawing band and 3D cut; `detail.elevdepth` command; 3 tests. Open: the Plan/3D view-bar depth field and Settings rows |
+| D3 | Rebar congestion: clear spacing need (`clearNeed`), congestion map grid over a footing, problems | `congestion.js`, `rebar.js` | planned |
+| D4 | Plant steel generator: rack / platform / guard / ladder records, rules and citations, clean, build, cut list and CSV, platform edges, member counts | `plantsteel/plantsteel.js` | planned |
 | D5 | Connection templates: clean/fit/use templates, project + local lists, end-plate fitting | `conn-templates.js`, `connections.js`, `model.js` | planned |
 | D6 | Shaped plates and cutting DXF: outline/bulge/arc geometry, area, outline of a part, DXF R12 cutting files | `plate.js`, `cutfile.js` | planned |
 | D7 | Tapered built-up I-beam: `builtup.js` model pieces, clean, add/update/read | `builtup.js`, `plate.js`, `model.js` | planned |
