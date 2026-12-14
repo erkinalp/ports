@@ -28,6 +28,14 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Terrain from contours** (`FP14.civilcraft.7`): `cc_civil::ground_surface` is CivilCraft 0.14.0's `ground-surface.js`:
+  contour levels from typed values or shared vertex elevations, pick order and typed indices, the contour checks
+  (short / no level / off-grid / duplicate / crossing / same-level with a hashed segment grid), Douglas–Peucker
+  simplification, two-point similarity placement, flat-triangle fixing from the neighbour across a constrained edge,
+  the ground builder (thinning in lowest / nearest / average modes, breaklines and boundary, the flat fix over passes)
+  and `groundFromContours` with drop-crossing. `surface.flatFix` in the project file makes `eg()` use the builder;
+  `civil.ground` checks contours, builds a ground and can keep it as the project's TIN in one undo step; `ground.*` script
+  ops; 3 tests from the JS test's sections.
 - **Units** (`FP14.civilcraft.3`): CivilCraft 0.14.0's copies of the shared unit table and unit preferences
   (`unit-table.js`, `unit-prefs.js`): 69 units with exact fractions, marks, $INSUNITS codes and definitions; convert,
   toBase / fromBase, unitOfMark, readNumber, parse / parseTo (feet-inches, degrees-minutes-seconds, percent, H:V,

@@ -2646,6 +2646,7 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         "civil.mass" => crate::civilmass::mass_command(cv, &name)?,
         "civil.zone" => crate::civilmass::zone_command(cv, &name)?,
         "civil.survey" => crate::civilsurvey::survey_command(cv, &name)?,
+        "civil.ground" => crate::civilground::ground_command(cv, &name)?,
         "civil.units" => crate::civilunits::units_command(cv, &name)?,
         "civil.gis.use" => cv.use_open(&name)?,
         "civil.gis.use.dlg" => cv.use_cmd(&name)?,
@@ -3336,5 +3337,27 @@ mod tests {
         assert!(!cv.message.is_empty(), "the survey check says its result");
         assert!(crate::civilmass::mass_command(&mut cv, "{not json").is_err());
         assert!(crate::civilsurvey::survey_command(&mut cv, "{not json").is_err());
+    }
+
+    #[test]
+    fn ground_command_builds_a_terrain_from_contours() {
+        let mut cv = CivilView::sample();
+        let lines = json!([
+            { "z": 100, "pts": [{ "x": 0, "y": 0 }, { "x": 0, "y": 100 }] },
+            { "z": 101, "pts": [{ "x": 50, "y": 0 }, { "x": 50, "y": 100 }] },
+            { "z": 102, "pts": [{ "x": 100, "y": 0 }, { "x": 100, "y": 100 }] }
+        ]);
+        let chk = json!({ "check": lines, "interval": 1 }).to_string();
+        crate::civilground::ground_command(&mut cv, &chk).unwrap();
+        assert_eq!(cv.message, "contours: no problems");
+        let before = cv.project.undo_stack.len();
+        let spec = json!({ "contours": lines, "interval": 1, "build": true }).to_string();
+        crate::civilground::ground_command(&mut cv, &spec).unwrap();
+        assert!(cv.project.state["surface"]["tin"]["faces"].as_array().is_some_and(|a| !a.is_empty()), "the TIN is kept in the project");
+        assert_eq!(cv.project.undo_stack.len(), before + 1, "one undo step");
+        assert!(cv.message.contains("terrain from contours"), "{}", cv.message);
+        crate::civilground::ground_command(&mut cv, &json!({ "level": { "z": 104.37 } }).to_string()).unwrap();
+        assert_eq!(cv.message, "level 104.37");
+        assert!(crate::civilground::ground_command(&mut cv, "{not json").is_err());
     }
 }

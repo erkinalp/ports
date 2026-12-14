@@ -582,6 +582,23 @@ impl Project {
             let pts = Project::zpts(&p.eg_points());
             let bl = p.eg_breaklines();
             let bnd = p.boundary();
+            let flat_fix = crate::js::number_or0(sget(&p.state, &["surface", "flatFix"]));
+            if flat_fix > 0.0
+                && let Ok(g) = crate::ground_surface::build_ground(
+                    &pts,
+                    &bl,
+                    bnd.as_deref(),
+                    p.max_edge(),
+                    0.0,
+                    "nearest",
+                    true,
+                    flat_fix,
+                    3,
+                    f64::INFINITY,
+                )
+            {
+                return g.built;
+            }
             tin::build_surface(&pts, &bl, bnd.as_deref(), p.max_edge())
         })
     }
@@ -1072,6 +1089,9 @@ impl Project {
         let bnd: Vec<P2> = arr(sf.get("boundary")).iter().take(1_000_000).filter_map(clean_xy).collect();
         surf.insert("boundary".into(), if bnd.len() >= 3 { bnd.j() } else { Value::Null });
         surf.insert("maxEdge".into(), crate::js::jnum(fin(sf.get("maxEdge")).filter(|m| *m >= 0.0).unwrap_or(0.0)));
+        if let Some(ff) = fin(sf.get("flatFix")).filter(|v| *v > 0.0) {
+            surf.insert("flatFix".into(), crate::js::jnum(ff));
+        }
         let mut tin_v = Value::Null;
         if let Some(tn) = sf.get("tin")
             && let (Some(tp), Some(tf)) = (tn.get("pts").and_then(Value::as_array), tn.get("faces").and_then(Value::as_array))

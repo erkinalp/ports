@@ -165,6 +165,19 @@ baseline is listed here.
   helpers `fillSelect` / `limitSelect`, the `cc-units` storage and `cc-units-change` event) is not built, no unit
   dropdown in CivilCraft reads the preferences yet, and `formatted as a display unit` (`display-units.js`) is not ported.
 
+- **Terrain from contours (FP14.civilcraft.7).** `cc_civil::ground_surface` is `ground-surface.js` (0.8 SU.911): levels of
+  contour lines (`levelOf`, `assignPick`, `assignTyped`), the contour checks with the exact crossing, duplicate,
+  off-grid and same-level rules (`checkContours`), Douglas–Peucker simplification (`simplifyLine`), two-point placement
+  (`placeByTwoPoints`), flat-triangle fixing with the neighbour slope (`fixFlatTriangles`), the builder with thinning and
+  the flat fix (`buildGround`, a minimal `Thinner` with its three modes — the io-civil `thin.rs` Thinner is not reachable
+  from L2) and `groundFromContours` with drop-crossing. `surface.flatFix` is read from the project file and `eg()` builds
+  the ground through `buildGround` when it is set; `ground.*` script ops and `civil.ground` (level, check, contours and
+  build as the project's TIN, simplify, place) with 3 tests from the JS test's levels / checks / simplify / placement /
+  contours→surface / ridge-hill flat-fix sections (`apps/civilcraft/civil/tests/ground.rs`). Open: the ground dialog
+  (`ground-ui.js`: picking levels interactively, the two-point placement UI), `ground-classify.js` (ground from a point
+  cloud) and `thin.js`'s class/region coverage and grid-step helpers, the drone-cloud LAS test section, and the
+  contour smoothing (`contour-smooth.js`) / `contoursFromObjects` additions.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
