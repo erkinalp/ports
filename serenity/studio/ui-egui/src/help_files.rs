@@ -13,6 +13,7 @@ pub static FILES: &[(&str, &str, &str)] = &[
     ("bimcraft", "compare-versions", include_str!("../help/bimcraft/compare-versions.md")),
     ("bimcraft", "copy-paste", include_str!("../help/bimcraft/copy-paste.md")),
     ("bimcraft", "curtains-and-blinds", include_str!("../help/bimcraft/curtains-and-blinds.md")),
+    ("bimcraft", "daylight-factor", include_str!("../help/bimcraft/daylight-factor.md")),
     ("bimcraft", "doors-and-windows", include_str!("../help/bimcraft/doors-and-windows.md")),
     ("bimcraft", "draw-walls", include_str!("../help/bimcraft/draw-walls.md")),
     ("bimcraft", "dwg-in-3d", include_str!("../help/bimcraft/dwg-in-3d.md")),

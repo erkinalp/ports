@@ -35,6 +35,7 @@ pub mod checks;
 pub mod clash;
 pub mod compare;
 pub mod curtains;
+pub mod daylight;
 pub mod digest;
 pub mod draw;
 pub mod elements;

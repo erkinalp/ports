@@ -21,7 +21,7 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
-## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engine helpers (FP14.bimcraft.1–5), curtains and snap features (FP14.bimcraft.6–7)
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engine helpers (FP14.bimcraft.1–5), curtains, snap features and daylight (FP14.bimcraft.6–8)
 
 The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
 Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
@@ -50,6 +50,9 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
 - **Snap feature points** (FP14.bimcraft.7): `cc_bim::snap_feats` (`snap-feats.js` and the straight/curved `wallGeom`
   of `model-arcs.js`: column centres/corners, opening edges/centres on straight and curved walls, beam ends/middles,
   floor corners/edge middles, drafting-line and arc/circle points). Tests: `cc_bim --lib` 67 passed (26 new).
+- **Daylight factor core** (FP14.bimcraft.8): `cc_bim::daylight` (`daylight-bim.js` pure half: exact section sky angle
+  through triangles with merged blocked intervals, mean reflectance, average daylight factor, bands, window
+  facing); 91 `day.*` keys and the `daylight-factor` English help topic. Tests: `cc_bim --lib` 69 passed (28 new).
 
 ## 2026-12-11 — the tree moves to the ports repository
 

@@ -136,13 +136,15 @@ store helpers, probe/run protocol) with 77 `snap.*` keys en + es-MX, **B4 Studio
 es-MX, **B5** three English help topics (`number-by-rule`, `snapping`, `units-on-import`) registered in the help
 table, and **B6 curtains and blinds** (`curtains`; document cleaning, choices, rod groups, curtain/blind figures,
 rows) with 62 `cur.*` keys and the `curtains-and-blinds` help topic, and **B7 snap feature points** (`snap_feats`;
-column/opening/beam/floor/line/arc points with straight and curved wall geometry). Open: the UI dialogs/panels and
-storage/event wiring for these engines, `curtains-model.js` (IFC pset), `snapPoint`/`model-tools.js` integration,
-writing number-rule marks into the model, class-room crypto/ClassStore, and every remaining measured
+column/opening/beam/floor/line/arc points with straight and curved wall geometry), and **B8 daylight factor core**
+(`daylight`; exact section sky angle, mean reflectance, average DF, bands, window facing) with 91 `day.*` keys and
+the `daylight-factor` help topic. Open: the UI dialogs/panels and storage/event wiring for these engines,
+`curtains-model.js` (IFC pset), `snapPoint`/`model-tools.js` integration, writing number-rule marks into the model,
+`gatherRooms`/`daylightCsv` and the sky/sun/grid module, class-room crypto/ClassStore, and every remaining measured
 feature of BimCraft's 0.12.1/0.14.0 releases listed in the plan (MEP, electrical, solar PV, energy/climate,
 structure, architecture, documentation, scans, links, georeferencing, USD/Collada/FBX, people/acoustics/furniture/
 planting, the 0.14 additions, shared `my-objects`/`split-view`/`shell-mount`/`workspace`/`viewports`/`usd`, the
-remaining 153 help topics and language catalogs).
+remaining 152 help topics and language catalogs).
 
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
