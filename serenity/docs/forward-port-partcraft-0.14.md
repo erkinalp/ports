@@ -1,6 +1,8 @@
 # Forward-porting PartCraft to 0.14.0
 
-Status: started 2026-12-14. The Rust app is complete at 0.5 (`docs/gaps.md` item 8: `cc-part`, 51 files,
+Status: started 2026-12-14; P1–P6 landed (units, configuration rules, part units, extrude along a line and the start
+offset, My objects' folder tree and bodyMesh, the undo reporter and marking menu's pure part), 59 unit tests in
+`cc-part`, no shared core file touched and no command or UI wired yet. The Rust app is complete at 0.5 (`docs/gaps.md` item 8: `cc-part`, 51 files,
 29,935 lines including the rebuild kernel on `cc-manifold`); this plan brings it to the JavaScript
 PartCraft 0.14.0 (tag `partcraft-v0.14.0` in `getcadcraft/partcraft`). The measured delta is in
 [`other-apps-vs-js.md`](other-apps-vs-js.md): 157 → 1,126 code files (0.5 → 0.14.0), 14.0 MB of new code,
