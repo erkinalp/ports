@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 11
+
+- `FP14.modelcraft.11`: the **Freehand tool** (0.14 `freehand-tool.js`) in `cc_m3d_tools`: press and drag on the ground,
+  the moved axes or a flat face, the plane fixed by the first point, the stroke fitted (line, circle, closed or open
+  smooth curve) and placed with the JS undo label and done messages, a closed curve's face selected; palette row and
+  catalog strings; test `freehand_stroke_draws`. Open: the Smoothing / Pull up / Snap options panel (defaults used) and
+  the Pull up hand-off to Push/Pull.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 10
 
 - `FP14.modelcraft.10`: **Soften edges** complete in the model and panel — `cc_m3d::soften` (`soften_targets`,

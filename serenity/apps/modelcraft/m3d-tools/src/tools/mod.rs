@@ -14,6 +14,7 @@
 #[allow(unused_imports)]
 mod draw;
 mod edit;
+mod freehand;
 mod measure;
 mod misc;
 mod select;
@@ -36,6 +37,7 @@ use crate::units::{Value, format_length, parse_value};
 
 pub use draw::{ArcCenterTool, ArcTool, CircleTool, LineTool, RectTool};
 pub use edit::{EraseTool, FollowTool, OffsetTool, PaintTool, PushTool};
+pub use freehand::FreehandTool;
 pub use measure::{DimTool, ProtractorTool, TapeTool};
 pub use misc::{AxesTool, CamTool, CurveTool, LightTool, PasteTool, PickArg, PickTool, PlaceTool, SculptTool, SectionTool};
 pub use select::SelectTool;
@@ -48,7 +50,7 @@ pub type Res<T> = cc_m3d::Res<T>;
 pub const DRAG: f64 = 6.0;
 
 /// Tool names, in the order of `TOOL_NAMES`.
-pub const TOOL_LIST: [&str; 29] = [
+pub const TOOL_LIST: [&str; 30] = [
     "select",
     "line",
     "rect",
@@ -78,6 +80,7 @@ pub const TOOL_LIST: [&str; 29] = [
     "axes",
     "sculpt",
     "light",
+    "freehand",
 ];
 /// `TOOL_NAMES[k]`: a tool's name in the page's language.
 pub fn tool_name(k: &str) -> String {
@@ -352,6 +355,7 @@ pub enum Tool {
     Axes(AxesTool),
     Sculpt(SculptTool),
     Light(LightTool),
+    Freehand(FreehandTool),
 }
 
 /// The argument a tool may be started with.
@@ -401,6 +405,7 @@ macro_rules! each {
             Tool::Axes($t) => $body,
             Tool::Sculpt($t) => $body,
             Tool::Light($t) => $body,
+            Tool::Freehand($t) => $body,
         }
     };
 }
@@ -659,6 +664,7 @@ impl Tools {
             "axes" => Tool::Axes(AxesTool::new(name)),
             "sculpt" => Tool::Sculpt(SculptTool::new(name)),
             "light" => Tool::Light(LightTool::new(name, arg)),
+            "freehand" => Tool::Freehand(FreehandTool::new(name)),
             _ => Tool::Select(SelectTool::new(name)),
         })
     }

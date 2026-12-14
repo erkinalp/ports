@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.11: ModelCraft Freehand tool (0.14 MW.347 freehand-tool.js) in cc_m3d_tools: press/drag on ground/axes/face, plane from first point, fitStroke line/circle/curve, add edge/polygon+circle/spline, face selection, JS messages; palette row; test freehand_stroke_draws.
 - 2026-12-14 FP14.modelcraft.10: ModelCraft Soften edges plan/preview/write (0.14 MW.237 soften-weld.js) in cc_m3d::soften (targets/prep/plan/shadowDefs/writeSoften) with JS panel tests; mcsoften.rs panel (soften-edges/softp-apply/softp-cancel, slider/count/checks) and Entity info Slider link.
 - 2026-12-14 FP14.modelcraft.9: ModelCraft Model report panel (0.14 model-report-panel.js): mcmodelreport.rs with model-report/report-* actions, scope all/selection, grouping, hidden, table, click-to-select, Copy TSV, Save as CSV (BOM), notes; module tests.
 - 2026-12-14 FP14.modelcraft.8: ModelCraft Wrap dialog and placement (0.13 MW.105 wrap-dialog.js, print-solid.js solidFromTris): cc_m3d::wrap collect_points/placement_tris/place_wrapped (face-group solid, keep or replace originals, dead edges), mcwrap dialog with hull/box/margin/keep preview; tests ported.

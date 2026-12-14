@@ -11,6 +11,28 @@ pub enum Entry {
 }
 
 pub const EN: &[(&str, Entry)] = &[
+    ("fh.close", Entry::S("Release to close the curve")),
+    ("fh.done.circle", Entry::S("Drew a circle.")),
+    ("fh.done.closed", Entry::S("Drew a closed curve through {n} points: a face.")),
+    ("fh.done.curve", Entry::S("Drew a curve through {n} points.")),
+    ("fh.done.line", Entry::S("Drew a straight line.")),
+    ("fh.failed", Entry::S("The stroke could not be drawn: {error}")),
+    ("fh.hint", Entry::S("Press and drag to draw by hand. End near the start to close the curve into a face.")),
+    ("fh.noface", Entry::S("The curve is closed but makes no face, so it cannot be pulled up.")),
+    (
+        "fh.note",
+        Entry::S(
+            "Pull up: a closed stroke becomes a face that follows the pointer upwards; click or type a height to make a solid. Snap: a nearly straight stroke becomes a line, a nearly round closed one a circle.",
+        ),
+    ),
+    ("fh.pull", Entry::S("Move to pull the face up, then click or type a height.")),
+    ("fh.pull.failed", Entry::S("The face is drawn. Use Push/Pull to pull it up.")),
+    ("fh.pullup", Entry::S("Pull up after drawing")),
+    ("fh.smoothing", Entry::S("Smoothing")),
+    ("fh.snap", Entry::S("Snap to a straight line or a circle")),
+    ("fh.title", Entry::S("Freehand")),
+    ("fh.too_short", Entry::S("That stroke was too short to draw.")),
+    ("fh.undo", Entry::S("Freehand")),
     ("app.starter.part.arm", Entry::S("Arm")),
     ("app.starter.part.back", Entry::S("Back")),
     ("app.starter.part.base", Entry::S("Base")),
@@ -324,6 +346,7 @@ pub const EN: &[(&str, Entry)] = &[
     ("m3d.toolname.dim", Entry::S("Dimension")),
     ("m3d.toolname.erase", Entry::S("Eraser")),
     ("m3d.toolname.follow", Entry::S("Follow me")),
+    ("m3d.toolname.freehand", Entry::S("Freehand")),
     ("m3d.toolname.light", Entry::S("Light")),
     ("m3d.toolname.line", Entry::S("Line")),
     ("m3d.toolname.move", Entry::S("Move")),
