@@ -91,6 +91,42 @@ pub struct NcInfo {
     pub phase: String,
 }
 
+fn loop_values(lp: &Value) -> Vec<[f64; 3]> {
+    lp.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| {
+            let a = p.as_array()?;
+            Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2).and_then(Value::as_f64).unwrap_or(0.0)])
+        })
+        .collect()
+}
+fn reverse_loop_values(lp: &[Value]) -> Vec<[f64; 3]> {
+    let pts = loop_values(&Value::Array(lp.to_vec()));
+    let n = pts.len();
+    let mut out = Vec::with_capacity(n);
+    for j in 0..n {
+        let i1 = n.saturating_sub(j).checked_rem(n).unwrap_or(0);
+        let i2 = n.saturating_mul(2).saturating_sub(j).saturating_sub(1).checked_rem(n).unwrap_or(0);
+        let p = pts.get(i1).copied().unwrap_or([0.0; 3]);
+        let k = pts.get(i2).map_or(0.0, |x| x[2]);
+        out.push(if k != 0.0 { [p[0], p[1], -k] } else { [p[0], p[1], 0.0] });
+    }
+    out
+}
+fn contour(lines: &mut Vec<String>, typ: &str, pts: &[[f64; 3]], half: f64) {
+    lines.push(typ.into());
+    let n = pts.len();
+    for i in 0..=n {
+        let ia = i.checked_rem(n).unwrap_or(0);
+        let ib = i.checked_add(1).and_then(|j| j.checked_rem(n)).unwrap_or(0);
+        let a = pts.get(ia).copied().unwrap_or([0.0; 3]);
+        let b = pts.get(ib).copied().unwrap_or([0.0; 3]);
+        let rad = if i < n { cc_detail::plate_shape::radius_of([a[0], a[1]], [b[0], b[1]], a[2]) } else { 0.0 };
+        lines.push(format!("  v{}{}{}", pad12(&f2(a[0])), pad12(&f2(a[1] + half)), pad12(&f2(rad))));
+    }
+}
+
 /// `writeNc1(part, info)`.
 pub fn write_nc1(part: &Part, info: &NcInfo) -> String {
     let p = &part.profile;
@@ -137,7 +173,19 @@ pub fn write_nc1(part: &Part, info: &NcInfo) -> String {
     };
     let copes: Vec<&Cut> = part.cuts.iter().filter(|c| c.kind == "cope").collect();
     let rect = |lines: &mut Vec<String>, face: &str, x0: f64, x1: f64, w: f64| ak(lines, face, &[[x0, 0.0], [x1, 0.0], [x1, w], [x0, w]]);
-    if is_plate {
+    if is_plate && part.outline.is_some() {
+        // FX.852: the true contour, y from the -u edge. A row's radius is the arc from that point to the next.
+        let o = part.outline.clone().unwrap_or(Value::Null);
+        let outer = o.get("pts").cloned().unwrap_or(Value::Null);
+        contour(&mut lines, "AK", &loop_values(&outer), p.b() / 2.0);
+        for lp in o.get("inner").and_then(Value::as_array).into_iter().flatten() {
+            let rev = match lp.as_array() {
+                Some(a) => reverse_loop_values(a),
+                None => Vec::new(),
+            };
+            contour(&mut lines, "IK", &rev, p.b() / 2.0);
+        }
+    } else if is_plate {
         rect(&mut lines, "v", 0.0, l, p.b());
     } else if k == "L" {
         rect(&mut lines, "v", 0.0, l, p.b());
@@ -322,5 +370,40 @@ mod tests {
         assert!(read_nc1(&(head + "BO\n  v  1 2\n")).is_err());
         assert_eq!(txt("é😀"), "???");
         assert_eq!(txt(""), "-");
+    }
+    #[test]
+    fn shaped_plate_contours() {
+        use cc_detail::build::build;
+        use cc_detail::model::{Model, starter_state};
+        let mut m = Model::new(starter_state("S"));
+        let id = m
+            .change("add", |tx| {
+                tx.add_member(Some(&serde_json::json!({
+                    "type": "plate", "profile": "PL12x200", "material": "S355", "start": [0, 0, 0], "end": [1000, 0, 0],
+                    "outline": {
+                        "pts": [[0, -100], [1000, -100], [1000, 50], [0, 0]],
+                        "inner": [[[200, -50], [300, -50], [300, 0], [200, 0]]]
+                    }
+                })))
+            })
+            .map(|v| v.as_str().unwrap_or("").to_string())
+            .expect("add");
+        let b = build(&m.state).expect("build");
+        let part = b.parts.iter().find(|p| p.id == id).cloned().expect("part");
+        assert!(part.outline.is_some());
+        let nc = write_nc1(&part, &NcInfo { order: "1".into(), mark: "p1".into(), count: "1".into(), phase: "1".into() });
+        assert!(nc.contains("AK\r\n"));
+        assert!(nc.contains("IK\r\n"));
+        let back = read_nc1(&nc).expect("read");
+        let blocks = back["blocks"].as_array().cloned().unwrap_or_default();
+        assert!(blocks.iter().any(|b| b["type"] == serde_json::json!("AK")));
+        assert!(blocks.iter().any(|b| b["type"] == serde_json::json!("IK")));
+        assert_eq!(blocks.iter().find(|b| b["type"] == serde_json::json!("AK")).map_or(0, |b| b["rows"].as_array().map_or(0, Vec::len)), 5);
+        assert_eq!(blocks.iter().find(|b| b["type"] == serde_json::json!("IK")).map_or(0, |b| b["rows"].as_array().map_or(0, Vec::len)), 5);
+        let ak = blocks.iter().find(|b| b["type"] == serde_json::json!("AK")).cloned().unwrap_or(Value::Null);
+        assert_eq!(ak["rows"][0]["nums"], serde_json::json!([0.0, 0.0, 0.0]));
+        assert_eq!(ak["rows"][1]["nums"], serde_json::json!([1000.0, 0.0, 0.0]));
+        let ik = blocks.iter().find(|b| b["type"] == serde_json::json!("IK")).cloned().unwrap_or(Value::Null);
+        assert_eq!(ik["rows"].as_array().map_or(0, Vec::len), 5);
     }
 }

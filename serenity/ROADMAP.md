@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.24: DetailCraft NC1 shaped plate contours (AK/IK with arc radii); 1 test.
 - 2026-12-14 FP14.detailcraft.23: DetailCraft RC mesh wires (`meshWires`); test against node.
 - 2026-12-14 FP14.detailcraft.22: DetailCraft clipboard shape fields + setAttach: copied attach remap, outline copy,
   model set_attach; 1 test.
