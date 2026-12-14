@@ -22,9 +22,12 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   two different files, by name and unit; `new` / `gone` / `changed` / `same`; diff, percent, money; the totals with the
   sum of money, counts and the net change per unit; `hide_unchanged`); and `clean_qchg` (the record kept in the project
   file: the before snapshot sliced to 8,000 lines, the kind fallback, long strings cut, the two revisions cleaned).
-  Two tests (`tests/qchanges.rs`) pinned against the JS module run under node on the same estimates
-  (FP14.takeoffcraft.7). Open: `changesCsv` / `changesRows` / `changesPdf` (the file writers), the compare panel, the
-  project storage (the record in the same undo step as the move) and the commands.
+  `changes_csv` (the table as a CSV file: the title/From/To/Worked-out head, the item table, the foot with the net
+  change, the counts and the two estimate totals; CRLF; cells quoted for commas, quotes and a leading formula sign) and
+  `changes_rows` (the same table as worksheet rows: bold head cells, qty/money cell styles, blank rows) with the word
+  table and its overrides. Three tests (`tests/qchanges.rs`) pinned against the JS module run under node on the same
+  estimates (FP14.takeoffcraft.7, .8). Open: `changesPdf` (the PDF writer), the compare panel, the project storage (the
+  record in the same undo step as the move) and the commands.
 
 - **K.4, supplier stock: the engine, in part (0.8).** `cc_takeoff::supply` is TakeoffCraft 0.14.0's `supply.js` so far:
   `parse_stock` and `parse_lead` (the stock and lead-time words incl. ranges, weeks/months/business days, backorder),

@@ -345,3 +345,342 @@ pub fn clean_qchg(raw: &Value) -> Option<Value> {
     out.insert("now".into(), clean_rev(o.get("now")));
     Some(Value::Object(out))
 }
+
+// ---- the table in files: CSV and worksheet rows (changesCsv, changesRows) ----
+
+const W0: [(&str, &str); 23] = [
+    ("title", "Quantity changes"),
+    ("from", "From"),
+    ("to", "To"),
+    ("item", "Item"),
+    ("status", "Status"),
+    ("unit", "Unit"),
+    ("before", "Before"),
+    ("now", "Now"),
+    ("diff", "Difference"),
+    ("pct", "Percent"),
+    ("money", "Money difference"),
+    ("st_new", "New"),
+    ("st_gone", "Gone"),
+    ("st_changed", "Changed"),
+    ("st_same", "Unchanged"),
+    ("net", "Net change"),
+    ("netmoney", "Net change in money"),
+    ("netunit", "Net change in {unit}"),
+    ("counts", "Items"),
+    ("counts_text", "{added} new, {gone} gone, {changed} changed, {same} unchanged"),
+    ("worked", "Worked out"),
+    ("totalbefore", "Estimate total before"),
+    ("totalafter", "Estimate total now"),
+];
+const W_EXTRA: [(&str, &str); 2] = [("part", "{owner}: {name}"), ("cond", "{name} ({type})")];
+
+/// The word table: the defaults with the caller's `words` laid over.
+fn words(info: &Value) -> std::collections::HashMap<String, String> {
+    let mut w: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for (k, v) in W0.iter().chain(W_EXTRA.iter()) {
+        w.insert((*k).to_string(), (*v).to_string());
+    }
+    if let Some(o) = info.get("words").and_then(Value::as_object) {
+        for (k, v) in o {
+            if let Some(x) = v.as_str() {
+                w.insert(k.clone(), x.to_string());
+            }
+        }
+    }
+    w
+}
+
+/// `fill(text, o)`: `{name}` → the value, a missing name → empty.
+fn fill_words(text: &str, vars: &[(&str, String)]) -> String {
+    let mut out = String::new();
+    let chars: Vec<char> = text.chars().collect();
+    let mut i = 0usize;
+    while i < chars.len() {
+        if chars.get(i) == Some(&'{') {
+            let mut j = i + 1;
+            let mut name = String::new();
+            while let Some(c) = chars.get(j) {
+                if *c == '}' {
+                    break;
+                }
+                if c.is_ascii_alphanumeric() || *c == '_' {
+                    name.push(*c);
+                    j += 1;
+                } else {
+                    name.clear();
+                    break;
+                }
+            }
+            if !name.is_empty() && chars.get(j) == Some(&'}') {
+                out.push_str(&vars.iter().find(|(k, _)| *k == name).map_or(String::new(), |(_, v)| v.clone()));
+                i = j + 1;
+                continue;
+            }
+        }
+        if let Some(c) = chars.get(i) {
+            out.push(*c);
+        }
+        i += 1;
+    }
+    out
+}
+
+fn wget(w: &std::collections::HashMap<String, String>, k: &str) -> String {
+    w.get(k).cloned().unwrap_or_else(|| k.to_string())
+}
+
+fn num2(v: Option<&Value>) -> Value {
+    match v.and_then(Value::as_f64) {
+        Some(x) => n(crate::units::round_to(x, 2)),
+        None => s(""),
+    }
+}
+
+fn dollars_num(c: Option<f64>) -> String {
+    match c {
+        None => String::new(),
+        Some(x) => {
+            let x = if x == 0.0 { 0.0 } else { x / 100.0 };
+            format!("{x:.2}")
+        }
+    }
+}
+
+fn plain_text(v: Option<&Value>) -> String {
+    match v {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(x)) => x.clone(),
+        Some(Value::Number(x)) => jv::num_str(x.as_f64().unwrap_or(f64::NAN)),
+        Some(Value::Bool(b)) => b.to_string(),
+        Some(x) => jv::to_string(Some(x)),
+    }
+}
+
+fn rev_text(rev: Option<&Value>) -> String {
+    let r = rev.and_then(Value::as_object);
+    let mut parts: Vec<String> = Vec::new();
+    for k in ["name", "date"] {
+        let x = r.and_then(|o| o.get(k)).map_or(String::new(), |v| plain_text(Some(v)));
+        if !x.is_empty() {
+            parts.push(x);
+        }
+    }
+    parts.join(", ")
+}
+
+/// The rows the table is made of.
+pub struct Table {
+    pub w: std::collections::HashMap<String, String>,
+    pub head: Vec<Value>,
+    pub body: Vec<Vec<Value>>,
+    pub foot: Vec<Vec<Value>>,
+    pub top: Vec<Vec<Value>>,
+}
+
+/// `table(d, info)`.
+pub fn table(d: &Value, info: &Value) -> Table {
+    let w = words(info);
+    let shown = d.get("shown").and_then(Value::as_array).cloned().unwrap_or_default();
+    let totals = d.get("totals").cloned().unwrap_or(Value::Null);
+    let currency = jv::str(info.get("currency")).unwrap_or("").trim().to_string();
+    let head = vec![
+        s(wget(&w, "item")),
+        s(wget(&w, "status")),
+        s(wget(&w, "unit")),
+        s(wget(&w, "before")),
+        s(wget(&w, "now")),
+        s(wget(&w, "diff")),
+        s(wget(&w, "pct")),
+        s(format!("{}{}", wget(&w, "money"), if currency.is_empty() { String::new() } else { format!(" ({currency})") })),
+    ];
+    let mut body: Vec<Vec<Value>> = Vec::new();
+    for r in &shown {
+        let name = {
+            let nm = jv::str(r.get("name")).unwrap_or("").to_string();
+            if jv::str(r.get("kind")) == Some("component") {
+                fill_words(&wget(&w, "part"), &[("owner", jv::str(r.get("owner")).unwrap_or("").to_string()), ("name", nm)])
+            } else {
+                nm
+            }
+        };
+        let st = jv::str(r.get("status")).unwrap_or("");
+        let st_word = wget(&w, &format!("st_{st}"));
+        let pct = r.get("pct").and_then(Value::as_f64).map_or(Value::String(String::new()), |x| n(crate::units::round_to(x, 1)));
+        body.push(vec![
+            s(name),
+            s(st_word),
+            s(jv::str(r.get("unit")).unwrap_or("")),
+            num2(r.get("before")),
+            num2(r.get("now")),
+            num2(r.get("diff")),
+            pct,
+            s(dollars_num(r.get("money").and_then(Value::as_f64))),
+        ]);
+    }
+    let mut foot: Vec<Vec<Value>> = Vec::new();
+    let mut money_row = vec![s(wget(&w, "netmoney"))];
+    for _ in 0..6 {
+        money_row.push(s(""));
+    }
+    money_row.push(s(dollars_num(totals.get("money").and_then(Value::as_f64))));
+    foot.push(money_row);
+    if let Some(bu) = totals.get("byUnit").and_then(Value::as_array) {
+        for u in bu {
+            let unit = jv::str(u.get("unit")).unwrap_or("").to_string();
+            foot.push(vec![
+                s(fill_words(&wget(&w, "netunit"), &[("unit", unit.clone())])),
+                s(""),
+                s(unit),
+                s(""),
+                s(""),
+                num2(u.get("diff")),
+                s(""),
+                s(""),
+            ]);
+        }
+    }
+    let counts_text = fill_words(
+        &wget(&w, "counts_text"),
+        &[
+            ("added", plain_text(totals.get("added"))),
+            ("gone", plain_text(totals.get("gone"))),
+            ("changed", plain_text(totals.get("changed"))),
+            ("same", plain_text(totals.get("same"))),
+        ],
+    );
+    foot.push(vec![s(wget(&w, "counts")), s(counts_text), s(""), s(""), s(""), s(""), s(""), s("")]);
+    foot.push(vec![
+        s(wget(&w, "totalbefore")),
+        s(""),
+        s(""),
+        s(""),
+        s(""),
+        s(""),
+        s(""),
+        s(dollars_num(totals.get("moneyBefore").and_then(Value::as_f64))),
+    ]);
+    foot.push(vec![
+        s(wget(&w, "totalafter")),
+        s(""),
+        s(""),
+        s(""),
+        s(""),
+        s(""),
+        s(""),
+        s(dollars_num(totals.get("moneyAfter").and_then(Value::as_f64))),
+    ]);
+    let mut top: Vec<Vec<Value>> = Vec::new();
+    top.push(vec![s(wget(&w, "title")), s(jv::str(info.get("title")).unwrap_or(""))]);
+    top.push(vec![s(wget(&w, "from")), s(rev_text(info.get("from")))]);
+    top.push(vec![s(wget(&w, "to")), s(rev_text(info.get("to")))]);
+    if let Some(x) = info.get("worked").and_then(Value::as_str) {
+        if !x.is_empty() {
+            top.push(vec![s(wget(&w, "worked")), s(x)]);
+        }
+    }
+    Table { w, head, body, foot, top }
+}
+
+fn csv_cell(v: &Value) -> String {
+    let x = plain_text(Some(v));
+    let special = x.contains(',') || x.contains('"') || x.contains('\n') || x.contains('\r');
+    let first = x.chars().next();
+    let injection = first.is_some_and(|c| matches!(c, '=' | '+' | '-' | '@' | '\t'));
+    let plain_num = {
+        let t = x.strip_prefix('+').or_else(|| x.strip_prefix('-')).unwrap_or(&x);
+        let mut parts = t.split('.');
+        let a = parts.next().unwrap_or("");
+        let b = parts.next();
+        !a.is_empty() && a.chars().all(|c| c.is_ascii_digit()) && b.is_none_or(|b| !b.is_empty() && b.chars().all(|c| c.is_ascii_digit()))
+    };
+    if special || (injection && !plain_num) { format!("\"{}\"", x.replace('"', "\"\"")) } else { x }
+}
+
+/// `changesCsv(d, info)`: the table as a CSV file, CRLF line ends.
+pub fn changes_csv(d: &Value, info: &Value) -> String {
+    let t = table(d, info);
+    let mut lines: Vec<String> = Vec::new();
+    for r in &t.top {
+        lines.push(r.iter().map(csv_cell).collect::<Vec<_>>().join(","));
+    }
+    lines.push(String::new());
+    lines.push(t.head.iter().map(csv_cell).collect::<Vec<_>>().join(","));
+    for r in &t.body {
+        lines.push(r.iter().map(csv_cell).collect::<Vec<_>>().join(","));
+    }
+    for r in &t.foot {
+        lines.push(r.iter().map(csv_cell).collect::<Vec<_>>().join(","));
+    }
+    format!("{}\r\n", lines.join("\r\n"))
+}
+
+fn cell_v(v: &Value, style: &str) -> Value {
+    json!({ "v": v, "s": style })
+}
+
+/// `changesRows(d, info)`: worksheet rows for the XLSX writer (cells: null | text | number | { v, s }).
+pub fn changes_rows(d: &Value, info: &Value) -> Value {
+    let t = table(d, info);
+    let mut rows: Vec<Value> = Vec::new();
+    for r in &t.top {
+        rows.push(Value::Array(vec![cell_v(r.first().unwrap_or(&Value::Null), "bold"), r.get(1).cloned().unwrap_or(Value::Null)]));
+    }
+    rows.push(Value::Array(Vec::new()));
+    rows.push(Value::Array(t.head.iter().map(|h| cell_v(h, "head")).collect()));
+    let shown = d.get("shown").and_then(Value::as_array).cloned().unwrap_or_default();
+    for (i, r) in shown.iter().enumerate() {
+        let x = t.body.get(i).cloned().unwrap_or_default();
+        let get = |k: usize| x.get(k).cloned().unwrap_or(Value::Null);
+        let numcell = |v: Value| {
+            if v.as_str() == Some("") { Value::Null } else { cell_v(&v, "qty") }
+        };
+        let money = r.get("money").and_then(Value::as_f64).map_or(Value::Null, |m| cell_v(&n(m / 100.0), "money"));
+        rows.push(Value::Array(vec![
+            get(0),
+            get(1),
+            get(2),
+            numcell(get(3)),
+            numcell(get(4)),
+            numcell(get(5)),
+            if get(6).as_str() == Some("") { Value::Null } else { get(6) },
+            money,
+        ]));
+    }
+    rows.push(Value::Array(Vec::new()));
+    for f in &t.foot {
+        let get = |k: usize| f.get(k).cloned().unwrap_or(Value::Null);
+        let p_num = |v: &Value| -> Value {
+            let t = plain_text(Some(v));
+            if t.is_empty() { Value::Null } else { cell_v(&v, "qty") }
+        };
+        let p_money = |v: &Value| -> Value {
+            let t = plain_text(Some(v));
+            if t.is_empty() {
+                Value::Null
+            } else {
+                let x = t.parse::<f64>().unwrap_or(f64::NAN);
+                cell_v(&n(x), "boldMoney")
+            }
+        };
+        let f1 = {
+            let v = get(1);
+            if plain_text(Some(&v)).is_empty() { Value::Null } else { v }
+        };
+        let f2 = {
+            let v = get(2);
+            if plain_text(Some(&v)).is_empty() { Value::Null } else { v }
+        };
+        rows.push(Value::Array(vec![
+            cell_v(&get(0), "bold"),
+            f1,
+            f2,
+            Value::Null,
+            Value::Null,
+            p_num(&get(5)),
+            Value::Null,
+            p_money(&get(7)),
+        ]));
+    }
+    Value::Array(rows)
+}

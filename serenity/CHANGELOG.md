@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: quantity changes in a CSV and worksheet rows
+
+- **`cc_takeoff::qchanges`** further: `table` (the word table with the caller's overrides, the head, the item rows —
+  component names as "owner: name", new/gone/changed/unchanged words, before/now/difference/percent/money, money to two
+  decimals), `changes_csv` (the CSV with the title, the two revisions and the worked-out date, the table, the foot with
+  the net change, the net change per unit, the counts and the two totals; CRLF; quotes around commas/quotes/formula
+  signs) and `changes_rows` (the worksheet rows with bold/head/qty/money/boldMoney cell styles), with the word overrides
+  (`words`) and the currency suffix. One more test (`tests/qchanges.rs`).
+- **Open**: `changesPdf`, the compare panel, the project storage and the commands.
+
 ## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: quantity changes, the model
 
 - **`cc_takeoff::qchanges`** (`apps/takeoffcraft/takeoff/src/qchanges.rs`, TakeoffCraft 0.14.0's `qchanges.js`, MW.354):

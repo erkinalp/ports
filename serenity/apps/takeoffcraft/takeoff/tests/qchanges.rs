@@ -137,3 +137,52 @@ fn two_files_and_the_record() {
             "old": { "name": "", "file": "", "date": "" }, "now": { "name": "X", "file": "", "date": "d" } })
     ));
 }
+
+fn diff_info() -> (Value, Value) {
+    let before = snapshot_of(&before_est(), "Set 1", "2026-01-05T10:00:00.000Z");
+    let after = snapshot_of(&after_est(), "Set 2", "2026-01-20T10:00:00.000Z");
+    let d = diff(&before, &after, false);
+    let info = json!({ "title": "Job, \"A\"", "from": { "name": "A-101 Set 1", "date": "2026-01-05" },
+        "to": { "name": "A-101 Rev 2", "date": "2026-01-19" }, "worked": "2026-01-20", "currency": "$" });
+    (d, info)
+}
+
+#[test]
+fn csv_and_worksheet_rows() {
+    let (d, info) = diff_info();
+    let csv = changes_csv(&d, &info);
+    let expected = "Quantity changes,\"Job, \"\"A\"\"\"\r\nFrom,\"A-101 Set 1, 2026-01-05\"\r\nTo,\"A-101 Rev 2, 2026-01-19\"\r\nWorked out,2026-01-20\r\n\r\nItem,Status,Unit,Before,Now,Difference,Percent,Money difference ($)\r\nWall,Changed,LF,50,60,10,20,50.00\r\nDoors,Changed,EA,4,3,-1,-25,-800.00\r\nDoors: Truck,Unchanged,EA,2,2,0,0,0.00\r\nPrime,Unchanged,SF,10,10,0,0,0.00\r\nLayout notes,Changed,LF,20,22,2,10,\r\nAdded stair,New,EA,,1,1,,10.00\r\nNet change in money,,,,,,,-740.00\r\nNet change in LF,,LF,,,12,,\r\nItems,\"1 new, 0 gone, 3 changed, 2 unchanged\",,,,,,\r\nEstimate total before,,,,,,,280.00\r\nEstimate total now,,,,,,,3420.00\r\n";
+    assert_eq!(csv, expected);
+    let rows = changes_rows(&d, &info);
+    assert!(same(
+        &rows,
+        &json!([
+            [{ "v": "Quantity changes", "s": "bold" }, "Job, \"A\""],
+            [{ "v": "From", "s": "bold" }, "A-101 Set 1, 2026-01-05"],
+            [{ "v": "To", "s": "bold" }, "A-101 Rev 2, 2026-01-19"],
+            [{ "v": "Worked out", "s": "bold" }, "2026-01-20"],
+            [],
+            [{ "v": "Item", "s": "head" }, { "v": "Status", "s": "head" }, { "v": "Unit", "s": "head" }, { "v": "Before", "s": "head" },
+             { "v": "Now", "s": "head" }, { "v": "Difference", "s": "head" }, { "v": "Percent", "s": "head" }, { "v": "Money difference ($)", "s": "head" }],
+            ["Wall", "Changed", "LF", { "v": 50, "s": "qty" }, { "v": 60, "s": "qty" }, { "v": 10, "s": "qty" }, 20, { "v": 50, "s": "money" }],
+            ["Doors", "Changed", "EA", { "v": 4, "s": "qty" }, { "v": 3, "s": "qty" }, { "v": -1, "s": "qty" }, -25, { "v": -800, "s": "money" }],
+            ["Doors: Truck", "Unchanged", "EA", { "v": 2, "s": "qty" }, { "v": 2, "s": "qty" }, { "v": 0, "s": "qty" }, 0, { "v": 0, "s": "money" }],
+            ["Prime", "Unchanged", "SF", { "v": 10, "s": "qty" }, { "v": 10, "s": "qty" }, { "v": 0, "s": "qty" }, 0, { "v": 0, "s": "money" }],
+            ["Layout notes", "Changed", "LF", { "v": 20, "s": "qty" }, { "v": 22, "s": "qty" }, { "v": 2, "s": "qty" }, 10, null],
+            ["Added stair", "New", "EA", null, { "v": 1, "s": "qty" }, { "v": 1, "s": "qty" }, null, { "v": 10, "s": "money" }],
+            [],
+            [{ "v": "Net change in money", "s": "bold" }, null, null, null, null, null, null, { "v": -740, "s": "boldMoney" }],
+            [{ "v": "Net change in LF", "s": "bold" }, null, "LF", null, null, { "v": 12, "s": "qty" }, null, null],
+            [{ "v": "Items", "s": "bold" }, "1 new, 0 gone, 3 changed, 2 unchanged", null, null, null, null, null, null],
+            [{ "v": "Estimate total before", "s": "bold" }, null, null, null, null, null, null, { "v": 280, "s": "boldMoney" }],
+            [{ "v": "Estimate total now", "s": "bold" }, null, null, null, null, null, null, { "v": 3420, "s": "boldMoney" }]
+        ])
+    ));
+    let before = snapshot_of(&before_est(), "Set 1", "2026-01-05T10:00:00.000Z");
+    let after = snapshot_of(&after_est(), "Set 2", "2026-01-20T10:00:00.000Z");
+    let d2 = diff(&before, &after, true);
+    let info2 = json!({ "title": "", "from": { "name": "", "date": "" }, "to": { "name": "", "date": "" },
+        "words": { "title": "Cambios", "st_new": "Nuevo", "netunit": "Cambio en {unit}" } });
+    let expected2 = "Cambios,\r\nFrom,\r\nTo,\r\n\r\nItem,Status,Unit,Before,Now,Difference,Percent,Money difference\r\nWall,Changed,LF,50,60,10,20,50.00\r\nDoors,Changed,EA,4,3,-1,-25,-800.00\r\nLayout notes,Changed,LF,20,22,2,10,\r\nAdded stair,Nuevo,EA,,1,1,,10.00\r\nNet change in money,,,,,,,-740.00\r\nCambio en LF,,LF,,,12,,\r\nItems,\"1 new, 0 gone, 3 changed, 2 unchanged\",,,,,,\r\nEstimate total before,,,,,,,280.00\r\nEstimate total now,,,,,,,3420.00\r\n";
+    assert_eq!(changes_csv(&d2, &info2), expected2);
+}
