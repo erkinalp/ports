@@ -2594,7 +2594,6 @@
   "app.print.preset.delete": "Eliminar",
   "app.print.pdf": "Imprimir a PDF…",
   "app.print.nothing": "No hay nada que imprimir.",
-  "cmd.print.unavailable": "Imprimir no está disponible aquí.",
   "app.plot.done": "Se trazó {name} ({bytes} bytes, {w} × {h} mm).",
   "app.plot.done.scale": "Se trazó {name} ({bytes} bytes, {w} × {h} mm, {scale}).",
   "app.plot.missing_chars": {

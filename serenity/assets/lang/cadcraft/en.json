@@ -2635,7 +2635,6 @@
   "app.print.preset.delete": "Delete",
   "app.print.pdf": "Print to PDF…",
   "app.print.nothing": "There is nothing to print.",
-  "cmd.print.unavailable": "Printing is not available here.",
   "app.plot.done": "Plotted {name} ({bytes} bytes, {w} × {h} mm).",
   "app.plot.done.scale": "Plotted {name} ({bytes} bytes, {w} × {h} mm, {scale}).",
   "app.plot.missing_chars": {

@@ -130,6 +130,17 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 SER252: after the merge of the Print dialog (SER251, pull request 1), two things measured on it and fixed.
+The job's colour did nothing to the PDF while a plot style table was chosen, and the Plot dialog chooses
+"monochrome" by default: the four PDFs of the sample (PLOT, and Print to PDF with no colour, monochrome and colour)
+were the same 63,862 bytes. A colour the job names now picks the built-in table of that name for that one PDF
+(colour: 63,916 bytes), a job that names none writes the page as PLOT does, and the Plot dialog's own settings are as
+they were afterwards. And PRINT on a host without a Print dialog (the CadCraft-only SerenityOS window) said
+"Printing is not available here" where it had opened the Plot dialog before: it is PLOT there again, as in the
+reference, where PRINT is another name of PLOT. The dialog had no tests: 4 in `printdlg.rs`, 3 in the engine
+(`tests/ser252_print.rs`). In the merge itself one nested `if` was collapsed for clippy. Gate: 164 test binaries,
+1,945 passed. Open: the dialog sends nothing to a printer (the IPP slice), its presets live only as long as the
+window, and the reference has no PRINT of its own, so the dialog is this port's design.
 - 2026-12-12 SER251: the Print dialog: one print job, and Print to PDF. The port had no print job at all: `PLOT` wrote
 a PDF, and the reference's Print… dialog and its printer box were listed as not done (docs/gaps.md S6a). The job model
 is `cc-print` (L1), shaped after `craft-libs`' `craft-print` — the print dialog the Craft apps share so printing never

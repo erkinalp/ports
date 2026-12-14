@@ -385,7 +385,8 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   editor (the dialog's Edit tables… runs `PLOTSTYLES`, which still has no window and prints its note), writing
   `.ctb`/`.stb` files and the manager's Import (copy from a drawing), the 0.12.1 dialog's Download PNG / Download SVG
   (only Open to print and Download PDF are here), the printer box's transport (the Print dialog and its job settings
-  are here as `PRINT`; sending the job to a printer is the IPP slice), pictures in the preview (the PDF takes
+  are here as `PRINT`, this port's own: the reference's PRINT is PLOT; sending the job to a printer is the IPP slice,
+  and presets are kept only while the window is open), pictures in the preview (the PDF takes
   them), a text's width factor and oblique/italic (height, alignment, line spacing and rotation are drawn), the
   other programs' plot settings (PLOTSETTINGS objects and LAYOUT plot-settings groups) on the file side, and the
   reference's per-sheet `layout.pageSetup` shape (this port keeps the sheet map inside one record, as S6a says).

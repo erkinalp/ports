@@ -164,11 +164,12 @@ pub async fn plot(c: Ctx) -> R {
 }
 
 /// PRINT: the print job dialog (copies, collation, duplex, colour and presets: `cc-print`'s Job). The host draws it;
-/// PLOT stays the plot dialog and its PDF, which is what "Print to PDF" writes.
+/// PLOT stays the plot dialog and its PDF, which is what "Print to PDF" writes. A host without a Print dialog gets
+/// what PRINT was before and is in the reference, where it is another name of PLOT: the Plot dialog, or PLOT's line.
 pub async fn print_job(c: Ctx) -> R {
     let has = c.sh().host.borrow_mut().printer();
     if !has {
-        c.print(&c.t("cmd.print.unavailable"));
+        return plot(c).await;
     }
     Ok(())
 }

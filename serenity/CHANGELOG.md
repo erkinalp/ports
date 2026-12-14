@@ -65,6 +65,10 @@ items: `docs/gaps.md`, "Against 0.14.2". The version is 0.14.2 (`FP142.90`).
   writes the sheet through the Plot dialog's output in the job's colour. Sending the job to a printer is the next
   slice (IPP over `std::net`).
 - `PRINT` is a command of its own (`PLOT` no longer answers to it): `PLOT` stays the page setup's PDF.
+- `SER252` (2026-12-14, after the merge): a colour chosen in the Print dialog now reaches the PDF (before, the Plot
+  dialog's default "monochrome" table decided it and the choice did nothing), and a job with no colour chosen writes
+  the page as `PLOT` does. Where a window has no Print dialog, `PRINT` opens the Plot dialog as it did before. Seven
+  tests.
 
 ## 2026-12-12 — no "Rust test version" chip
 

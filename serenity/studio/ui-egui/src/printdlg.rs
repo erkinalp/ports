@@ -122,17 +122,21 @@ fn set(app: &mut UiApp, spec: &str) -> Result<(), String> {
 }
 
 /// `print.doc`: the current sheet as a PDF, in the job's colour (copies, duplex and collation are the transport's;
-/// the PDF is the page the transport sends).
+/// the PDF is the page the transport sends). A colour the job names picks the built-in plot style table of that
+/// name for this one PDF, because a chosen table decides the colours before the ink switch does (the Plot dialog's
+/// default table is monochrome). A job that names none ("As the printer") writes the page as the Plot dialog would.
 fn doc(app: &mut UiApp) -> Result<(), String> {
     if app.editor.is_none() {
         app.print.status = t("app.print.nothing");
         return Ok(());
     }
-    let mono = app.print.job.colour == Some(Colour::Monochrome);
-    let before = app.plot.mono;
-    app.plot.mono = mono;
+    let before = (app.plot.mono, app.plot.style.clone());
+    if let Some(c) = app.print.job.colour {
+        app.plot.mono = c == Colour::Monochrome;
+        app.plot.style = if app.plot.mono { "monochrome" } else { "colour" }.into();
+    }
     let outcome = crate::plotdlg::save(app, None);
-    app.plot.mono = before;
+    (app.plot.mono, app.plot.style) = before;
     match outcome {
         Ok(()) => {
             app.print.status = app.plot.status.clone();
@@ -311,5 +315,109 @@ pub fn window(app: &mut UiApp, ctx: &egui::Context) {
     }
     if do_doc {
         let _ = run(app, "print.doc", &Params::default());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use super::*;
+    use crate::Services;
+
+    type Saved = Arc<Mutex<Vec<(String, Vec<u8>)>>>;
+
+    fn app_with_sink() -> (UiApp, Saved) {
+        let saved: Saved = Arc::new(Mutex::new(Vec::new()));
+        let sink = Arc::clone(&saved);
+        let services = Services {
+            save: Some(Box::new(move |name, bytes| {
+                sink.lock().unwrap().push((name.to_string(), bytes));
+                Ok(Some(name.to_string()))
+            })),
+            ..Default::default()
+        };
+        (UiApp::new(services), saved)
+    }
+
+    fn set(app: &mut UiApp, spec: &str) -> Result<(), String> {
+        run(app, "print.set", &Params { name: Some(spec.into()), ..Default::default() })
+    }
+
+    fn pdfs(saved: &Saved) -> Vec<Vec<u8>> {
+        saved.lock().unwrap().iter().map(|(_, b)| b.clone()).collect()
+    }
+
+    #[test]
+    fn print_typed_opens_the_dialog_and_plot_still_opens_its_own() {
+        let (mut app, _) = app_with_sink();
+        app.run("file.new", &Params::default()).unwrap();
+        app.run("cmd.line", &Params { name: Some("PRINT".into()), ..Default::default() }).unwrap();
+        assert!(app.print.open && !app.plot.open, "PRINT opens the Print dialog");
+        run(&mut app, "print.close", &Params::default()).unwrap();
+        app.run("cmd.line", &Params { name: Some("PLOT".into()), ..Default::default() }).unwrap();
+        assert!(app.plot.open && !app.print.open, "PLOT opens the Plot dialog");
+    }
+
+    #[test]
+    fn set_reads_each_option_and_refuses_what_it_does_not_know() {
+        let (mut app, _) = app_with_sink();
+        set(&mut app, "copies=3").unwrap();
+        set(&mut app, "collate=off").unwrap();
+        set(&mut app, "duplex=long-edge").unwrap();
+        set(&mut app, "ink=monochrome").unwrap();
+        set(&mut app, "printer=office").unwrap();
+        let j = app.print.job.clone();
+        assert_eq!((j.copies, j.collate, j.duplex, j.colour), (3, false, Some(Duplex::LongEdge), Some(Colour::Monochrome)));
+        assert_eq!(j.printer.as_deref(), Some("office"));
+        set(&mut app, "duplex=default").unwrap();
+        set(&mut app, "ink=default").unwrap();
+        set(&mut app, "printer=").unwrap();
+        assert_eq!((app.print.job.duplex, app.print.job.colour, app.print.job.printer.clone()), (None, None, None));
+        for bad in ["copies=many", "duplex=diagonal", "ink=sepia", "paper=a4", "copies"] {
+            assert!(set(&mut app, bad).is_err(), "{bad}");
+        }
+        assert_eq!(app.print.job.copies, 3, "a refused value changes nothing");
+    }
+
+    #[test]
+    fn presets_are_saved_applied_and_deleted_by_name() {
+        let (mut app, _) = app_with_sink();
+        let named = |n: &str| Params { name: Some(n.into()), ..Default::default() };
+        set(&mut app, "copies=4").unwrap();
+        run(&mut app, "print.preset.save", &named("Shop")).unwrap();
+        set(&mut app, "copies=1").unwrap();
+        run(&mut app, "print.preset.apply", &named("Shop")).unwrap();
+        assert_eq!(app.print.job.copies, 4);
+        assert!(run(&mut app, "print.preset.save", &named("  ")).is_err());
+        assert!(run(&mut app, "print.preset.apply", &named("Council")).is_err());
+        run(&mut app, "print.preset.delete", &named("Shop")).unwrap();
+        assert!(app.print.presets.is_empty() && app.print.sel.is_empty());
+        assert!(run(&mut app, "print.preset.delete", &named("Shop")).is_err());
+    }
+
+    /// The sample has coloured layers, so a colour page and a grey page are different files.
+    #[test]
+    fn print_to_pdf_is_in_the_jobs_colour_and_leaves_the_plot_dialog_as_it_was() {
+        let (mut app, saved) = app_with_sink();
+        run(&mut app, "print.doc", &Params::default()).unwrap();
+        assert!(pdfs(&saved).is_empty() && !app.print.status.is_empty(), "nothing open: nothing written, and it says so");
+        app.run("file.sample", &Params::default()).unwrap();
+        app.run("file.edit", &Params::default()).unwrap();
+        let plot_before = (app.plot.mono, app.plot.style.clone());
+        crate::plotdlg::save(&mut app, None).unwrap();
+        run(&mut app, "print.doc", &Params::default()).unwrap();
+        set(&mut app, "ink=monochrome").unwrap();
+        run(&mut app, "print.doc", &Params::default()).unwrap();
+        set(&mut app, "ink=colour").unwrap();
+        run(&mut app, "print.doc", &Params::default()).unwrap();
+        let f = pdfs(&saved);
+        assert!(f.iter().all(|b| b.starts_with(b"%PDF")) && f.len() == 4);
+        // the page's date is a whole second and the four are written within one test, so equal settings give equal sizes
+        let (plot, unset, mono, colour) = (f[0].len(), f[1].len(), f[2].len(), f[3].len());
+        assert_eq!(unset, plot, "a job that names no colour writes the page as PLOT does");
+        assert_eq!(mono, plot, "the Plot dialog's default is monochrome");
+        assert_ne!(colour, mono, "a job that asks for colour gets a colour page");
+        assert_eq!((app.plot.mono, app.plot.style.clone()), plot_before, "the Plot dialog's own settings are untouched");
     }
 }
