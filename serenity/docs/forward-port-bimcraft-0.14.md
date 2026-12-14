@@ -1,0 +1,116 @@
+# Forward-porting BimCraft to its 0.14.0 JavaScript
+
+Status: **partial forward-port (started 2026-12-14).** The measured delta is in
+[other-apps-vs-js.md](other-apps-vs-js.md) (BimCraft section); the plan below is one app's forward-port from the 0.5
+Rust level to the JavaScript `bimcraft-v0.14.0` tag of `getcadcraft/bimcraft`, Apache-2.0. The workspace version is
+already 0.14.0; the Rust crates are `apps/bimcraft/bim` (`cc-bim`) and `apps/bimcraft/dwgview` (`cc-dwgview`), plus
+the app's UI modules in `studio/ui-egui/src/bim*.rs` and its help in `studio/ui-egui/help/bimcraft`.
+
+The reference checkout is read-only at `/media/erkinalp/SteamLibrary/work/cadcraft-port/js-apps/bimcraft`
+(`bimcraft-v0.14.0`; tags `bimcraft-v0.12.1` and `v0.5.0` are present). `app/addons` is out of scope (AGENTS.md §15).
+The top-level `app/help/*.md` are the English 0.14.0 topics; the per-language folders and `tests/tools` are fetched
+with `git -C … sparse-checkout add` or `git show <tag>:<path>` when needed.
+
+## The measured delta (0.5 → 0.12.1 → 0.14.0)
+
+- JS code files (`app/**/*.js`, no help/lang/addons): 165 → 1,294 → 1,595; new code in 0.14.0: 17.3 MB.
+- English help topics: 74 → 231 (157 new).
+- Rust before this port: `cc-bim` and `cc-dwgview` complete at 0.5 (37,951 `.rs` lines, `docs/gaps.md` item 6).
+
+The delta covers MEP (pipes/ducts, specs/spools/PCF, equipment, calculations, connections, routing, VRF fan coils,
+pipe racks), electrical circuits, solar PV, energy/climate (EnergyPlus, heating/cooling loads, daylight factor,
+climate futures, carbon/5D cost, time against fee, development appraisal), structure (beams, grids/columns,
+footings/piles, frame analysis, concrete/seismic, load-bearing view, steel stairs), architecture (curtain systems,
+walls from plans/drawings and wall tools, floors by outline/ramps, falls to drains, rooms/separators/finishes/tags,
+families/family editor, parametric blocks, library types/kits/variants, symbol palette, profiles/sweeps, work plane,
+pictures/guides, working style), documentation (documents DOCX/PDF, schedules/layouts, views/sheets, panel drawings,
+drafting views, interior elevations, plan dimensions, sheet notes/legends, project information, specification, permit
+package, verification, design checks/audit, IDS, clash fixes, issues/revisions, 4D schedule, project stages, LOD,
+client pack, model dashboard, query, number by rule), scans/point clouds, links/project bundles, georeference,
+units on import, undo across apps, USD/Collada/FBX, people/acoustics/furniture fit/planting, and the 0.14 additions
+(curtains & blinds, drafting views, draw rooms in one step, furniture-fit-check, guide lines, IFC fix-ups, lightning
+protection, pipe racks, plan dimensions, profiles/sweeps, responsibilities, snapping, split-view, sun shadows, trees
+and planting, what-can-i-do, write-a-regulation-pack, my-objects).
+
+## Slices
+
+Each slice reads the reference module, ports its tests/cases first (or writes the Node oracle cases), implements the
+Rust model in `cc-bim`, runs tests against the reference's expected values, adds the English (and, where the
+release has them, es-MX) catalog keys, then updates the records.
+
+| # | Slice | 0.14.0 modules | State |
+|---|---|---|---|
+| B1 | **Shared units table and preferences** — `UNITS` (69 rows with exact fractions, marks and sources), convert / parse / parseTo / format (ft-in, dms, slopes), marks, `$INSUNITS`, `UnitPrefs` on/star/choices/default unit | `app/unit-table.js`, `app/unit-prefs.js` | **landed engine** (FP14.bimcraft.1): `cc_bim::unit_table` + `unit_prefs`, 9 unit tests (JS oracle cases). Open: the Settings › General › Units dialog (`unit-settings.js`), localStorage bridge, fillSelect / limitSelect, and the shell.units.* words (not in this app's catalog) |
+| B2 | **Number by rule engine** — pattern text and pieces ({counter}, {letter}, {level}, {room}, {roomTo}, {type}, {grid}, {prop}), render with the stem marker, ordering (reading/across/prop), plan with keepExisting/sameForLike/taken, cleanRule / cleanRules, nearestRooms, gridLabel, letters | `app/number-rules.js` | **landed engine** (FP14.bimcraft.2): `cc_bim::number_rules`, 4 tests mirroring `tests/tools/bimcraft-test/number-rules-test.mjs`; 77 `nr.*` keys added en + es-MX (es-MX falls back to English where the JS draft lacks them). Open: writing the marks into the model (`number-rules-model.js`), the panel and its command, the model-schedule UI |
+| B3 | **Snap core and project-level undo reporter** — SNAP_KINDS/ranks/ANGLE_STEPS, effective(app, studio), current state, kindOn, parseAngle, store helpers; undo-report state machine (stepDone/undone/redone/probe/run) | `app/snap-core.js`, `app/undo-report.js`, `app/undo-hook.js` | **landed engine** (FP14.bimcraft.3): `cc_bim::snap_core`, `cc_bim::undo_report`, 5 tests from the JS snap settings cases and the reporter protocol; 77 `snap.*` keys added en + es-MX (English fallback in es-MX where the JS draft lacks them). Open: `snap-feats.js`/`model-tools.js` snapPoint integration, Settings › BimCraft snapping UI, storage wiring, the `undo-hook` window event mount and Studio journal bridge |
+| B4 | **Studio Live pure helpers** — presence colours/cleanName/capBoxes/presenceBody/readPresence/pointsBox/boxRect/ease/cameraMark, follow viewBody/fitUnits/same2d/same3d/agoKey, class-room constants/wireOp/checkWireOps/agoParts | `app/live-presence.js`, `app/live-follow.js`, `app/live-classroom.js` | **landed engine** (FP14.bimcraft.4): `cc_bim::live_shared`, 3 tests with Node oracle values; 53 `live.cr.*`/`live.class.*`/`live.camera.*`/`live.presence.*` keys added en + es-MX. Open: DOM overlays, WebGL/three camera adapters, X25519/XChaCha20/HKDF class-room crypto, ClassStore (needs MessagePack), channel wiring |
+| B5 | **Help topics and records** — copy the English help topics for the landing pieces and add their entries, plan/gaps/ROADMAP/CHANGELOG | `app/help/{number-by-rule,snapping,units-on-import}.md` | **landed** (FP14.bimcraft.5) |
+
+### Remaining slices (not started here)
+
+The rest of the measured delta is still at 0.5. In rough order (largest first): MEP (pipes/ducts, specs/spools/PCF,
+equipment, calculations, connections, routing, VRF fan coils, pipe racks); energy/climate (EnergyPlus, heating and
+cooling loads, daylight factor/sky/grid, climate futures, carbon/5D cost, time-vs-fee, development appraisal);
+structure (beams, grids/columns, footings/piles, frame/FEM analysis, concrete & seismic, load-bearing view, steel
+stairs); electrical circuits & lightning protection; solar PV; architecture (curtain systems/walls from plans and
+drawings, wall tools/shape/assemblies/finishes, floors by outline/ramps, falls to drains, rooms/separators/finishes/
+tags, families/family editor, parametric blocks, library types/kits/variants, symbol palette, profiles/sweeps, work
+plane, guides, pictures, working style); documentation (documents from the model DOCX/PDF, schedules/layouts,
+views/sheets, panel drawings, drafting views, interior elevations, plan dimensions, sheet notes/legends, project
+information, specification, permits, verification, design checks/audit, IDS, clash fixes, issues/revisions, 4D
+schedule, project stages, LOD, client pack, model dashboard, query, number-by-rule UI/write); context (scans/point
+clouds, links/project bundles, georeference/coordinates, units on import UI, USD/Collada/FBX, people/acoustics/
+furniture fit/planting); the 0.14 additions (curtains & blinds, drafting views, draw rooms in one step,
+furniture-fit-check, guide lines, IFC fix-ups, lightning protection, pipe racks, plan dimensions, profiles/sweeps,
+responsibilities, snapping UI, split-view, sun shadows, trees and planting, what-can-i-do, write-a-regulation-pack,
+my-objects); the copies of the other shared modules (`my-objects`, `split-view`, `shell-mount`, `workspace`,
+`viewports-four`, `usd`); the remaining UI panels/dialogs/tools and the full 157 new help topics / language
+catalogs. None of the remaining slices should be reported as done until its engine, commands and tests land.
+
+## Rules for every slice
+
+The rules of `docs/forward-port-0.12.1.md` hold unchanged: the reference module is read as source, behaviour is
+pinned by ported/Node-oracle tests before the Rust lands, a command has `params` documentation, an `enabled` reason
+and a test, and the workspace keeps compiling. One commit per task id, `FP14.bimcraft.<n>`, made as CadCraft
+<ddgconsultant@getcadcraft.com>, no trailers. Shared core files are touched only when unavoidable and each change
+is listed in the final report. Build with the per-worktree target directory
+`CARGO_TARGET_DIR=/media/erkinalp/SteamLibrary/work/targets/bimcraft`, `CARGO_BUILD_JOBS=1..2`,
+`CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=0`; after a rustc SIGSEGV clear the failing crate's artifacts
+before retrying (the host has sporadic SIGSEGVs under heavy builds).
+
+## Spec gaps / decisions recorded while landing B1–B4
+
+- `unit_table`: the JS regexes were ported with the Rust `regex` crate; `feetInches`'s look-ahead minus replacement
+  is spelled as a capture replacement (`\s*-\s*(\d+\s*/)` → ` $1`) with the same result on the oracle cases.
+  `format` uses the port's existing JS `toFixed`/`Number` helpers (`crate::js`) so the rounding matches V8.
+- `unit_prefs`: the DOM half (`fillSelect`, `limitSelect`, dispatchEvent/storage listeners) is not in `cc-bim`; the
+  saved shape and the pure preference operations are. `UnitPrefs::from_json` de-duplicates ids and bounds them to
+  the kind's table rows (the JS filter keeps duplicates in storage; every reader uses a Set or table order, so the
+  observed behaviour is identical).
+- `number_rules`: elements carry `props: BTreeMap<String, String>` in the engine API (the JS object may hold
+  numbers; `String(v)` is applied by the caller). The natural collation uses the crate's existing JS
+  `localeCompare(..., {numeric:true})` helper.
+- `snap_core`: the localStorage-like `store(storage,key)` is split into `store_get`/`store_text`; the storage object
+  and event listeners stay in the UI. The module's thread-local/global `current()` is a mutex-guarded process value
+  (same as the page's one module instance); tests reset it.
+- `undo_report`: `run` takes a closure that performs the undo and returns the stack depth afterwards (Rust's
+  borrow checker cannot share two mutable closures over one stack); the event/reply shape and the "moved" /
+  "failed" rules are unchanged.
+- `live_shared`: `presenceBody`/`readPresence`/`viewBody` return `serde_json::Value` in the JS JSON shape;
+  `WireOp` maps `Uint8Array` to `Vec<u8>`; `checkWireOps` checks the same length/kind limits (including the
+  two-character kind limit). The class-room crypto and MessagePack store are open (remaining B4 follow-up).
+- Language: the 0.14.0 app catalog was read at `app/lang/en.json` and `app/lang/es-MX.json`. New keys were added
+  only for the landed engines, verbatim from the release; where the JS es-MX draft lacks a key the English text is
+  used so the Rust catalog keeps its existing en/es-MX key parity. Existing 0.5 keys were not reworded.
+- Help: only the three English topics matching the landed engines were copied (`number-by-rule.md`, `snapping.md`,
+  `units-on-import.md`), registered in the shared `studio/ui-egui/src/help_files.rs` table; the other 154 topics
+  wait for their features.
+
+## Verification run (2026-12-14)
+
+- `CARGO_TARGET_DIR=/media/erkinalp/SteamLibrary/work/targets/bimcraft CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 RUST_MIN_STACK=268435456 cargo test -p cc-bim --lib --locked`
+  → **62 passed, 0 failed** (53 pre-existing 0.5 tests + 9 new tests: `unit_table` 5, `unit_prefs` 3,
+  `number_rules` 4, `snap_core` 3, `undo_report` 2, `live_shared` 3; counted per test function: 20 new).
+- Node oracle cases were generated with `node --input-type=module` against `app/unit-table.js`,
+  `app/number-rules.js`, `app/snap-core.js` / the JS test `tests/tools/bimcraft-test/number-rules-test.mjs`, and
+  `app/live-presence.js` / `app/live-follow.js` / `app/live-classroom.js`.

@@ -59,10 +59,6 @@ pub fn clean_name(s: Option<&str>, max: usize) -> String {
     s
 }
 
-fn fin_opt(v: Option<&J>) -> Option<f64> {
-    v.and_then(J::as_f64).filter(|x| x.is_finite())
-}
-
 fn point(p: Option<&J>) -> Option<Vec<f64>> {
     let a = p?.as_array()?;
     if a.len() != 2 && a.len() != 3 {
@@ -119,15 +115,15 @@ pub fn cap_boxes(list: Option<&J>, max: usize) -> Vec<Vec<f64>> {
             continue;
         }
         for i in 0..n {
-            if let (Some(&ui), Some(&bi)) = (u.get(i), b.get(i)) {
-                if let Some(slot) = u.get_mut(i) {
-                    *slot = min(ui, bi);
-                }
+            if let (Some(&ui), Some(&bi)) = (u.get(i), b.get(i))
+                && let Some(slot) = u.get_mut(i)
+            {
+                *slot = min(ui, bi);
             }
-            if let (Some(&ui), Some(&bi)) = (u.get(n + i), b.get(n + i)) {
-                if let Some(slot) = u.get_mut(n + i) {
-                    *slot = crate::js::max(ui, bi);
-                }
+            if let (Some(&ui), Some(&bi)) = (u.get(n + i), b.get(n + i))
+                && let Some(slot) = u.get_mut(n + i)
+            {
+                *slot = crate::js::max(ui, bi);
             }
         }
     }
@@ -233,11 +229,12 @@ pub fn points_box(obj: Option<&J>, dims: usize, depth: i32) -> Option<Vec<f64>> 
             let x = o.get("x").and_then(J::as_f64);
             let y = o.get("y").and_then(J::as_f64);
             let z = o.get("z").and_then(J::as_f64);
-            if x.is_some_and(f64::is_finite)
-                && y.is_some_and(f64::is_finite)
-                && (dims == 2 || z.is_some_and(f64::is_finite))
-            {
-                let p = if dims == 2 { vec![x.unwrap_or(0.0), y.unwrap_or(0.0)] } else { vec![x.unwrap_or(0.0), y.unwrap_or(0.0), z.unwrap_or(0.0)] };
+            if x.is_some_and(f64::is_finite) && y.is_some_and(f64::is_finite) && (dims == 2 || z.is_some_and(f64::is_finite)) {
+                let p = if dims == 2 {
+                    vec![x.unwrap_or(0.0), y.unwrap_or(0.0)]
+                } else {
+                    vec![x.unwrap_or(0.0), y.unwrap_or(0.0), z.unwrap_or(0.0)]
+                };
                 put(&p, dims, lo, hi, n);
                 return;
             }
@@ -324,7 +321,7 @@ pub fn camera_mark(p: Option<&J>, here: &str, to_screen: impl Fn(&[f64]) -> Opti
         && own.get("k").and_then(J::as_str) == Some("3d")
         && let (Some(oe), Some(ot)) = (vec3(own.get("e")), vec3(own.get("t")))
     {
-        let d = hypot3(oe[0] - ot[0], oe[1] - ot[1], oe[2] - ot[2]);
+        let d = hypot3(v_e(&oe, 0) - v_e(&ot, 0), v_e(&oe, 1) - v_e(&ot, 1), v_e(&oe, 2) - v_e(&ot, 2));
         let de = hypot3(v_e(&e, 0) - v_e(&oe, 0), v_e(&e, 1) - v_e(&oe, 1), v_e(&e, 2) - v_e(&oe, 2));
         if de <= d * CAM_SAME {
             return J::Null;
@@ -452,9 +449,9 @@ pub fn same_2d(a: Option<&J>, b: Option<&J>, px: f64) -> bool {
     }
     let (Some(ac), Some(bc)) = (vec_n(a.get("c"), 2), vec_n(b.get("c"), 2)) else { return false };
     let u = max(ua, ub);
-    (ac[0] - bc[0]).abs() <= u * px
-        && (ac[1] - bc[1]).abs() <= u * px
-        && (ua / ub).ln().abs() <= 0.01
+    let (ac0, ac1) = (v_e(&ac, 0), v_e(&ac, 1));
+    let (bc0, bc1) = (v_e(&bc, 0), v_e(&bc, 1));
+    (ac0 - bc0).abs() <= u * px && (ac1 - bc1).abs() <= u * px && (ua / ub).ln().abs() <= 0.01
 }
 
 /// Two 3D views the same: eye and target within 0.5 % of the viewing distance, same projection.
@@ -462,10 +459,10 @@ pub fn same_3d(a: Option<&J>, b: Option<&J>) -> bool {
     let (Some(a), Some(b)) = (a, b) else { return false };
     let (Some(ae), Some(at)) = (vec_n(a.get("e"), 3), vec_n(a.get("t"), 3)) else { return false };
     let (Some(be), Some(bt)) = (vec_n(b.get("e"), 3), vec_n(b.get("t"), 3)) else { return false };
-    let d = hypot3(ae[0] - at[0], ae[1] - at[1], ae[2] - at[2]);
+    let d = hypot3(v_e(&ae, 0) - v_e(&at, 0), v_e(&ae, 1) - v_e(&at, 1), v_e(&ae, 2) - v_e(&at, 2));
     let d = if d == 0.0 { 1.0 } else { d };
     let tol = d * 0.005;
-    let near = |p: &[f64], q: &[f64]| hypot3(p[0] - q[0], p[1] - q[1], p[2] - q[2]) <= tol;
+    let near = |p: &[f64], q: &[f64]| hypot3(v_e(p, 0) - v_e(q, 0), v_e(p, 1) - v_e(q, 1), v_e(p, 2) - v_e(q, 2)) <= tol;
     let oa = cc_cad::js::truthy(a.get("o"));
     let ob = cc_cad::js::truthy(b.get("o"));
     if oa != ob || !near(&ae, &be) || !near(&at, &bt) {
@@ -517,14 +514,7 @@ pub struct WireOp {
 
 /// `wireOp(room, dir, kind, sealed, x)`.
 pub fn wire_op(room: &str, dir: &str, kind: &str, sealed: Vec<u8>, x: Option<&str>) -> WireOp {
-    WireOp {
-        op: "cls".into(),
-        r: room.to_string(),
-        d: dir.to_string(),
-        k: kind.to_string(),
-        b: sealed,
-        x: x.map(str::to_string),
-    }
+    WireOp { op: "cls".into(), r: room.to_string(), d: dir.to_string(), k: kind.to_string(), b: sealed, x: x.map(str::to_string) }
 }
 
 pub fn is_cls_op(o: Option<&WireOp>) -> bool {
@@ -587,12 +577,17 @@ mod tests {
         assert_eq!(clean_name(Some("hello"), 3), "he…");
         assert_eq!(clean_name(Some(""), 24), "");
         assert_eq!(clean_name(None, 24), "");
-        assert_eq!(cap_boxes(Some(&json!([[0,0,1,1],[2,2,3,3],[5,5,6,6]])), 2), vec![vec![0.0, 0.0, 1.0, 1.0], vec![2.0, 2.0, 6.0, 6.0]]);
-        let body = presence_body(Some(&json!({"sp": " S\u{0000}1 ", "cur": [1.0004, 2.0006, 3.0], "sel": [[0,0,1.2345,1],[2,2,3,3]], "cmd": "line"})));
+        assert_eq!(
+            cap_boxes(Some(&json!([[0, 0, 1, 1], [2, 2, 3, 3], [5, 5, 6, 6]])), 2),
+            vec![vec![0.0, 0.0, 1.0, 1.0], vec![2.0, 2.0, 6.0, 6.0]]
+        );
+        let body = presence_body(Some(
+            &json!({"sp": " S\u{0000}1 ", "cur": [1.0004, 2.0006, 3.0], "sel": [[0,0,1.2345,1],[2,2,3,3]], "cmd": "line"}),
+        ));
         assert_eq!(body, json!({"sp":"S 1","cur":[1.0,2.001,3.0],"sel":[[0.0,0.0,1.235,1.0],[2.0,2.0,3.0,3.0]],"cmd":"line"}));
         let rp = read_presence(Some(&json!({"sp":"Space","cur":[1,2],"sel":[[0,0,1,1],[9,9,8,8],[1,2,3]],"cmd":"x".repeat(40)}))).unwrap();
         assert_eq!(rp.get("sp"), Some(&json!("Space")));
-        assert_eq!(rp.get("sel"), Some(&json!([[0.0,0.0,1.0,1.0],[9.0,9.0,8.0,8.0]])));
+        assert_eq!(rp.get("sel"), Some(&json!([[0.0, 0.0, 1.0, 1.0], [9.0, 9.0, 8.0, 8.0]])));
         assert_eq!(rp.get("cmd"), Some(&json!(format!("{}…", "x".repeat(31)))));
         assert_eq!(read_presence(None), None);
         assert_eq!(read_presence(Some(&json!({}))), Some(json!({"sp":"","cur":null,"sel":[],"cmd":""})));
@@ -606,10 +601,13 @@ mod tests {
         assert_eq!(points_box(Some(&json!({})), 3, 4), None);
         assert_eq!(points_box(Some(&json!({"a":[1,2]})), 3, 4), None);
         assert_eq!(box_rect(&[0.0, 0.0, 10.0, 10.0], |p| Some(vec![p[0] * 2.0, p[1] * 2.0])), Some([0.0, 0.0, 20.0, 20.0]));
-        assert_eq!(box_rect(&[0.0, 0.0, 1.0, 1.0, 2.0, 2.0], |p| if p[1] > 0.0 { Some(vec![p[0], p[1]]) } else { None }), Some([0.0, 2.0, 1.0, 0.0]));
+        assert_eq!(
+            box_rect(&[0.0, 0.0, 1.0, 1.0, 2.0, 2.0], |p| if p[1] > 0.0 { Some(vec![p[0], p[1]]) } else { None }),
+            Some([0.0, 2.0, 1.0, 0.0])
+        );
         assert_eq!(ease(None, Some(&[1.0, 2.0]), 100.0, 70.0), Some(vec![1.0, 2.0]));
         let ev = ease(Some(&[0.0, 0.0]), Some(&[10.0, 0.0]), 70.0, 70.0).unwrap();
-        assert!((ev[0] - 6.321_205_588_285_577).abs() < 1e-9);
+        assert!((ev[0] - 6.321205588285577).abs() < 1e-9);
         assert_eq!(ease(Some(&[0.0, 0.0]), Some(&[10.0, 0.0]), 0.0, 70.0), Some(vec![0.0, 0.0]));
 
         let v2 = json!({"k":"2d","c":[1.0,2.0],"u":2.0,"w":100.0,"h":50.0});
@@ -645,8 +643,8 @@ mod tests {
         assert!(is_cls_op(Some(&w)));
         assert_eq!(check_wire_ops(&[]), Some("malformed"));
         let ok = wire_op("s1", "s", "ok", vec![1, 2], None);
-        assert_eq!(check_wire_ops(&[ok.clone()]), None);
-        assert_eq!(check_wire_ops(&[w.clone()]), Some("malformed"), "a kind longer than two characters is malformed");
+        assert_eq!(check_wire_ops(std::slice::from_ref(&ok)), None);
+        assert_eq!(check_wire_ops(std::slice::from_ref(&w)), Some("malformed"), "a kind longer than two characters is malformed");
         assert_eq!(check_wire_ops(&[wire_op("x1", "s", "ok", vec![1], None)]), Some("malformed"));
         let many: Vec<WireOp> = (0..9).map(|_| ok.clone()).collect();
         assert_eq!(check_wire_ops(&many), Some("malformed"));

@@ -21,6 +21,29 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engine helpers (FP14.bimcraft.1–5)
+
+The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
+Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
+read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
+
+- **Shared units** (FP14.bimcraft.1): `cc_bim::unit_table` (`unit-table.js`: 69-row exact table, marks, factor/exact,
+  convert, toBase/fromBase, unitOfMark, readNumber, parse/parseTo including feet-inches, DMS and slopes, format, DXF
+  `$INSUNITS`) and `cc_bim::unit_prefs` (`unit-prefs.js`: the saved `on`/star shape, unitsOn/isOn/starOf/setOn/setStar/
+  resetUnits/choices/defaultUnit).
+- **Number by rule** (FP14.bimcraft.2): `cc_bim::number_rules` (`number-rules.js`: parsePattern, render with the stem
+  marker, letterOf/counterOf, orderElements reading/across/prop, planNumbers with keepExisting, sameForLike and taken,
+  cleanRule/cleanRules, nearestRooms, gridLabel); 77 `nr.*` keys from the 0.14.0 catalog (en + es-MX).
+- **Snap core and undo reporter** (FP14.bimcraft.3): `cc_bim::snap_core` (`snap-core.js`: SNAP_KINDS/ranks,
+  ANGLE_STEPS, effective(app, studio), current/setCurrent/kindOn, parseAngle, store helpers) and `cc_bim::undo_report`
+  (`undo-report.js`: stepDone/undone/redone/probe/run state machine with "moved"/"failed"); 77 `snap.*` keys.
+- **Studio Live pure helpers** (FP14.bimcraft.4): `cc_bim::live_shared` (`live-presence.js`, `live-follow.js`,
+  `live-classroom.js` pure halves: personColour/cleanName/capBoxes/presenceBody/readPresence/pointsBox/boxRect/ease/
+  cameraMark, viewBody/fitUnits/same2d/same3d/agoKey, class-room constants/wireOp/checkWireOps/agoParts); 53 `live.*`
+  keys.
+- **Help and records** (FP14.bimcraft.5): the English `number-by-rule`, `snapping` and `units-on-import` topics are in
+  the help table; plan, gaps, ROADMAP and this section record the landings. Tests: `cc_bim --lib` 62 passed (21 new).
+
 ## 2026-12-11 — the tree moves to the ports repository
 
 - The tree moved from `getcadcraft/cadcraft-rust` to `getcadcraft/ports`, under `serenity/`, with its whole history:

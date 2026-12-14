@@ -146,9 +146,7 @@ impl UnitPrefs {
         let k: HashSet<&str> = keep.iter().filter(|s| !s.is_empty()).map(String::as_str).collect();
         let mut out: Vec<String> = units_of(kind)
             .into_iter()
-            .filter(|u| {
-                (on.contains(u.id) && off.as_ref().is_none_or(|o| o.contains(u.id))) || k.contains(u.id)
-            })
+            .filter(|u| (on.contains(u.id) && off.as_ref().is_none_or(|o| o.contains(u.id))) || k.contains(u.id))
             .map(|u| u.id.to_string())
             .collect();
         if out.is_empty()
@@ -176,7 +174,7 @@ mod tests {
     #[test]
     fn defaults_and_on() {
         let p = UnitPrefs::default();
-        let on: Vec<String> = p.units_on("length").iter().map(|s| s.clone()).collect();
+        let on: Vec<String> = p.units_on("length");
         assert!(on.contains(&"mm".to_string()), "{on:?}");
         assert!(on.contains(&"m".to_string()));
         assert!(!on.contains(&"nm".to_string()));

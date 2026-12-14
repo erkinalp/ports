@@ -124,6 +124,23 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   font picker, the plot additions (several model windows in one PDF, JPG / BMP / TIFF), the Conceptual visual style,
   UCS on a face, LISP's new functions, and the other seven apps' own 0.13 and 0.14 changes.
 
+### BimCraft (forward-port-bimcraft-0.14.md)
+
+The app's own 0.12.1/0.14.0 forward-port is a separate plan: [forward-port-bimcraft-0.14.md](forward-port-bimcraft-0.14.md).
+Landed engine slices, each with ported/Node-oracle tests in `cc-bim`: **B1 shared units** (`unit_table`, `unit_prefs`;
+69-row table, convert/parse/format, preferences), **B2 number by rule** (`number_rules`; pattern pieces, ordering,
+planning, keepExisting/sameForLike/taken, cleanRule(s), nearestRooms, gridLabel) with 77 `nr.*` keys en + es-MX,
+**B3 snap core + undo reporter** (`snap_core`, `undo_report`; kinds/ranks, effective(app, studio), parseAngle,
+store helpers, probe/run protocol) with 77 `snap.*` keys en + es-MX, **B4 Studio Live pure helpers**
+(`live_shared`; presence/follow/class-room pure helpers, view bodies, boxes, envelopes) with 53 `live.*` keys en +
+es-MX, and **B5** three English help topics (`number-by-rule`, `snapping`, `units-on-import`) registered in the help
+table. Open: the UI dialogs/panels and storage/event wiring for these engines, `snap-feats.js`/`snapPoint`
+integration, writing number-rule marks into the model, class-room crypto/ClassStore, and every remaining measured
+feature of BimCraft's 0.12.1/0.14.0 releases listed in the plan (MEP, electrical, solar PV, energy/climate,
+structure, architecture, documentation, scans, links, georeferencing, USD/Collada/FBX, people/acoustics/furniture/
+planting, the 0.14 additions, shared `my-objects`/`split-view`/`shell-mount`/`workspace`/`viewports`/`usd`, the
+remaining 154 help topics and language catalogs).
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

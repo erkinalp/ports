@@ -222,17 +222,7 @@ pub fn effective(app_raw: Option<&J>, studio_raw: Option<&J>) -> Effective {
         BoolChoice::Studio => s.track,
         BoolChoice::Bool(x) => x,
     };
-    Effective {
-        kinds,
-        angle,
-        track,
-        length: a.length,
-        obj: a.obj,
-        steps: a.steps,
-        ortho: a.ortho,
-        labels: a.labels,
-        reach: a.reach,
-    }
+    Effective { kinds, angle, track, length: a.length, obj: a.obj, steps: a.steps, ortho: a.ortho, labels: a.labels, reach: a.reach }
 }
 
 fn current_cell() -> &'static Mutex<Effective> {
@@ -266,10 +256,7 @@ pub fn kind_on(id: &str) -> bool {
 pub fn parse_angle(text: Option<&str>) -> Option<f64> {
     let raw = text.unwrap_or("");
     let s = raw.replacen(',', ".", 1);
-    let cleaned: String = regex::Regex::new(r"(?i)[°\s]|deg")
-        .ok()
-        .map(|rx| rx.replace_all(&s, "").to_string())
-        .unwrap_or(s);
+    let cleaned: String = regex::Regex::new(r"(?i)[°\s]|deg").ok().map(|rx| rx.replace_all(&s, "").to_string()).unwrap_or(s);
     if cleaned.is_empty() {
         return None;
     }

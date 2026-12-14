@@ -55,9 +55,13 @@ pub struct Pattern {
     pub errors: Vec<RuleError>,
 }
 
-const WORDS: [(&str, &str); 5] =
-    [("level", "level"), ("room", "room"), ("roomto", "roomTo"), ("type", "type"), ("grid", "grid")];
+const WORDS: [(&str, &str); 5] = [("level", "level"), ("room", "room"), ("roomto", "roomTo"), ("type", "type"), ("grid", "grid")];
 const PROP_RE: &str = r"^[A-Za-z][A-Za-z0-9 _.-]{0,95}\.[A-Za-z][A-Za-z0-9 _.-]{0,47}$";
+
+fn prop_ok(s: &str) -> bool {
+    static RX: std::sync::OnceLock<Option<regex::Regex>> = std::sync::OnceLock::new();
+    RX.get_or_init(|| regex::Regex::new(PROP_RE).ok()).as_ref().is_some_and(|rx| rx.is_match(s))
+}
 
 fn whole(v: Option<&str>, d: i64, lo: i64, hi: i64) -> i64 {
     let Some(s) = v else { return d };
@@ -134,10 +138,8 @@ pub fn parse_pattern(text: &str) -> Pattern {
         };
         let body: String = cs.get(i.saturating_add(1)..end).unwrap_or(&[]).iter().collect();
         let body = body.trim().to_string();
-        let parts: Vec<&str> = body
-            .split(|ch: char| ch.is_whitespace() || matches!(ch, ',' | ';' | ':'))
-            .filter(|p| !p.is_empty())
-            .collect();
+        let parts: Vec<&str> =
+            body.split(|ch: char| ch.is_whitespace() || matches!(ch, ',' | ';' | ':')).filter(|p| !p.is_empty()).collect();
         let word = parts.first().copied().unwrap_or("");
         i = end.saturating_add(1);
         flush(&mut buf, &mut pieces);
@@ -151,10 +153,7 @@ pub fn parse_pattern(text: &str) -> Pattern {
             let digits = whole(p3, 1, 1, 8);
             let bad1 = p1.is_some_and(not_safe_int);
             let bad2 = p2.is_some_and(|s| crate::js::str_num(s) < 1.0);
-            let bad3 = p3.is_some_and(|s| {
-                let n = crate::js::str_num(s);
-                !(n >= 1.0 && n <= 8.0)
-            });
+            let bad3 = p3.is_some_and(|s| !(1.0..=8.0).contains(&crate::js::str_num(s)));
             if bad1 || bad2 || bad3 {
                 errors.push(err("nr.err.counter", &[("text", body.clone())]));
             }
@@ -175,8 +174,7 @@ pub fn parse_pattern(text: &str) -> Pattern {
         } else if lw == "prop" {
             let after: String = body.chars().skip(word.chars().count()).collect();
             let f = after.trim().to_string();
-            let ok = regex::Regex::new(PROP_RE).is_ok_and(|rx| rx.is_match(&f));
-            if !ok {
+            if !prop_ok(&f) {
                 errors.push(err("nr.err.prop", &[("text", f)]));
             } else {
                 pieces.push(Piece::Prop(f));
@@ -357,7 +355,13 @@ fn natural(a: &str, b: &str) -> Ordering {
 }
 
 fn xy(e: &Element, k: &str) -> f64 {
-    if k == "x" { e.x } else if k == "y" { e.y } else { f64::NAN }
+    if k == "x" {
+        e.x
+    } else if k == "y" {
+        e.y
+    } else {
+        f64::NAN
+    }
 }
 
 fn prop_text<'a>(e: &'a Element, prop: &str) -> &'a str {
@@ -367,9 +371,7 @@ fn prop_text<'a>(e: &'a Element, prop: &str) -> &'a str {
 fn lines<'a>(list: &[&'a Element], major: &str, minor: &str, tol: f64) -> Vec<&'a Element> {
     let mut s: Vec<&'a Element> = list.to_vec();
     s.sort_by(|a, b| {
-        num_diff(xy(a, major), xy(b, major))
-            .or_else(|| num_diff(xy(a, minor), xy(b, minor)))
-            .unwrap_or_else(|| natural(&a.guid, &b.guid))
+        num_diff(xy(a, major), xy(b, major)).or_else(|| num_diff(xy(a, minor), xy(b, minor))).unwrap_or_else(|| natural(&a.guid, &b.guid))
     });
     let mut res: Vec<&'a Element> = Vec::new();
     let mut i = 0usize;
@@ -475,11 +477,8 @@ pub fn clean_rule(raw: Option<&J>) -> Rule {
     let Some(r) = raw.filter(|v| v.is_object() || v.is_array()) else { return Rule::default() };
     let get = |k: &str| r.get(k);
     let pattern = slice_chars(&text_field(get("pattern"), ""), LIMIT_PATTERN);
-    let cls_raw: String = text_field(get("cls"), "IFCDOOR")
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .collect::<String>()
-        .to_uppercase();
+    let cls_raw: String =
+        text_field(get("cls"), "IFCDOOR").chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_uppercase();
     let cls = slice_chars(&cls_raw, 60);
     let cls = if cls.is_empty() { "IFCDOOR".to_string() } else { cls };
     let scope = match get("scope").and_then(J::as_str) {
@@ -495,16 +494,8 @@ pub fn clean_rule(raw: Option<&J>) -> Rule {
         _ => "reading",
     }
     .to_string();
-    let order_prop_raw = if cc_cad::js::truthy(get("orderProp")) {
-        text_field(get("orderProp"), "")
-    } else {
-        String::new()
-    };
-    let order_prop = if regex::Regex::new(PROP_RE).is_ok_and(|rx| rx.is_match(&order_prop_raw)) {
-        order_prop_raw
-    } else {
-        String::new()
-    };
+    let order_prop_raw = if cc_cad::js::truthy(get("orderProp")) { text_field(get("orderProp"), "") } else { String::new() };
+    let order_prop = if regex::Regex::new(PROP_RE).is_ok_and(|rx| rx.is_match(&order_prop_raw)) { order_prop_raw } else { String::new() };
     let row_tol_num = cc_cad::js::to_number_opt(get("rowTol"));
     let row_tol = if row_tol_num > 0.0 && row_tol_num <= 100_000.0 { row_tol_num } else { 500.0 };
     let restart = match get("restart").and_then(J::as_str) {
@@ -587,13 +578,7 @@ pub struct Plan {
 }
 
 fn like_key(e: &Element, restart: &str) -> String {
-    [
-        e.cls.as_str(),
-        e.type_name.as_str(),
-        e.size_key.as_str(),
-        if restart == "level" { e.level_id.as_str() } else { "" },
-    ]
-    .join("|")
+    [e.cls.as_str(), e.type_name.as_str(), e.size_key.as_str(), if restart == "level" { e.level_id.as_str() } else { "" }].join("|")
 }
 
 /// `planNumbers(rule, els, { taken })`
@@ -605,12 +590,7 @@ pub fn plan_numbers(rule_in: Option<&J>, els: &[Element], taken: &HashSet<String
     }
     if els.len() > LIMIT_COUNT {
         let n = LIMIT_COUNT.to_string();
-        return Plan {
-            rows: Vec::new(),
-            dups: Vec::new(),
-            errors: vec![err("nr.err.many", &[("n", n)])],
-            counts: Counts::default(),
-        };
+        return Plan { rows: Vec::new(), dups: Vec::new(), errors: vec![err("nr.err.many", &[("n", n)])], counts: Counts::default() };
     }
     let pieces = pr.pieces;
     let has_counter = pieces.iter().any(|p| matches!(p, Piece::Counter { .. } | Piece::Letter { .. }));
@@ -790,7 +770,14 @@ pub fn nearest_rooms(p: [f64; 2], rooms: &[Room], max: f64) -> Vec<NearRoom> {
     list.sort_by(|a, b| num_diff(a.d, b.d).unwrap_or_else(|| natural(&a.number, &b.number)));
     let mut seen: HashSet<String> = HashSet::new();
     list.into_iter()
-        .filter(|r| if seen.contains(&r.number) { false } else { seen.insert(r.number.clone()); true })
+        .filter(|r| {
+            if seen.contains(&r.number) {
+                false
+            } else {
+                seen.insert(r.number.clone());
+                true
+            }
+        })
         .take(2)
         .collect()
 }
@@ -822,12 +809,7 @@ pub fn grid_label(p: [f64; 2], axes: &[GridAxis]) -> String {
             *slot = Some((d, x.tag.clone()));
         }
     }
-    [best_v.map(|(_, t)| t), best_u.map(|(_, t)| t)]
-        .into_iter()
-        .flatten()
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>()
-        .join("-")
+    [best_v.map(|(_, t)| t), best_u.map(|(_, t)| t)].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("-")
 }
 
 /// A helper for tests / harnesses: the JS row as JSON.
@@ -884,7 +866,15 @@ mod tests {
         assert!(matches!(p.pieces.get(1), Some(Piece::Counter { digits: 3, .. })));
         let p = parse_pattern("{room}{letter}");
         assert_eq!(
-            p.pieces.iter().map(|x| match x { Piece::Room => "room", Piece::Letter { .. } => "letter", _ => "?" }).collect::<Vec<_>>().join(","),
+            p.pieces
+                .iter()
+                .map(|x| match x {
+                    Piece::Room => "room",
+                    Piece::Letter { .. } => "letter",
+                    _ => "?",
+                })
+                .collect::<Vec<_>>()
+                .join(","),
             "room,letter"
         );
         assert!(matches!(parse_pattern("{LETTER}").pieces.first(), Some(Piece::Letter { upper: true, .. })));
@@ -893,7 +883,9 @@ mod tests {
         assert_eq!(parse_pattern("{nope}").errors.first().map(|e| e.key), Some("nr.err.piece"));
         assert_eq!(parse_pattern("{counter 1 0 3}").errors.first().map(|e| e.key), Some("nr.err.counter"));
         assert_eq!(parse_pattern("{counter 1 1 9}").errors.first().map(|e| e.key), Some("nr.err.counter"));
-        assert!(matches!(parse_pattern("{prop Pset_DoorCommon.FireRating}").pieces.first(), Some(Piece::Prop(f)) if f == "Pset_DoorCommon.FireRating"));
+        assert!(
+            matches!(parse_pattern("{prop Pset_DoorCommon.FireRating}").pieces.first(), Some(Piece::Prop(f)) if f == "Pset_DoorCommon.FireRating")
+        );
         assert_eq!(parse_pattern("{prop bad}").errors.first().map(|e| e.key), Some("nr.err.prop"));
         assert!(matches!(parse_pattern("{{x}}{counter}").pieces.first(), Some(Piece::Text(t)) if t == "{x}"));
         assert_eq!(parse_pattern("{counter").errors.len(), 1);
@@ -914,13 +906,8 @@ mod tests {
 
     #[test]
     fn ordering_and_plans() {
-        let set = vec![
-            l2("e", 100.0, 100.0),
-            el("b", 5000.0, 100.0),
-            el("a", 100.0, 150.0),
-            el("c", 200.0, 4000.0),
-            el("d", 100.0, 4100.0),
-        ];
+        let set =
+            vec![l2("e", 100.0, 100.0), el("b", 5000.0, 100.0), el("a", 100.0, 150.0), el("c", 200.0, 4000.0), el("d", 100.0, 4100.0)];
         let ro: String = order_elements(&set, "reading", "", 500.0).iter().map(|e| e.guid.as_str()).collect();
         assert_eq!(ro, "abdce");
         let ra: String = order_elements(&set, "across", "", 500.0).iter().map(|e| e.guid.as_str()).collect();
@@ -956,13 +943,7 @@ mod tests {
 
     #[test]
     fn keep_existing_taken_like_and_errors() {
-        let mut have = vec![
-            el("d1", 0.0, 0.0),
-            el("d2", 1000.0, 0.0),
-            el("d3", 2000.0, 0.0),
-            el("d4", 3000.0, 0.0),
-            el("d5", 4000.0, 0.0),
-        ];
+        let mut have = vec![el("d1", 0.0, 0.0), el("d2", 1000.0, 0.0), el("d3", 2000.0, 0.0), el("d4", 3000.0, 0.0), el("d5", 4000.0, 0.0)];
         for (i, d) in have.iter_mut().enumerate() {
             d.tag = ["D-001", "D-002", "D-004", "old", ""].get(i).copied().unwrap_or("").into();
         }
@@ -990,9 +971,15 @@ mod tests {
             w.cls = "IFCWINDOW".into();
             w.size_key = "1x1".into();
         }
-        if let Some(w) = wins.get_mut(0) { w.type_name = "A".into(); }
-        if let Some(w) = wins.get_mut(1) { w.type_name = "B".into(); }
-        if let Some(w) = wins.get_mut(2) { w.type_name = "A".into(); }
+        if let Some(w) = wins.get_mut(0) {
+            w.type_name = "A".into();
+        }
+        if let Some(w) = wins.get_mut(1) {
+            w.type_name = "B".into();
+        }
+        if let Some(w) = wins.get_mut(2) {
+            w.type_name = "A".into();
+        }
         let r = plan_numbers(Some(&json!({ "pattern": "W{counter 1 1 2}", "sameForLike": true })), &wins, &HashSet::new());
         assert_eq!(marks(&r), "W01,W02,W01");
         assert!(r.dups.is_empty());
@@ -1027,10 +1014,8 @@ mod tests {
         assert_eq!(clean_rules(Some(&saved)).len(), 1);
 
         let sq = |x: f64, y: f64, s: f64| vec![[x, y], [x + s, y], [x + s, y + s], [x, y + s]];
-        let rooms = vec![
-            Room { number: "101".into(), poly: sq(0.0, 0.0, 3000.0) },
-            Room { number: "102".into(), poly: sq(3200.0, 0.0, 3000.0) },
-        ];
+        let rooms =
+            vec![Room { number: "101".into(), poly: sq(0.0, 0.0, 3000.0) }, Room { number: "102".into(), poly: sq(3200.0, 0.0, 3000.0) }];
         assert_eq!(nearest_rooms([1500.0, 1500.0], &rooms, 1200.0).first().map(|r| r.number.as_str()), Some("101"));
         let dn = nearest_rooms([3100.0, 1500.0], &rooms, 1200.0);
         assert_eq!(dn.len(), 2);

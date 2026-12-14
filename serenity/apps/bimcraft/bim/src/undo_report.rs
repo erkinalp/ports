@@ -27,9 +27,13 @@ pub struct Probe {
 /// The answer to `undo.run`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RunReply {
-    Ok { event: EditDone },
+    Ok {
+        event: EditDone,
+    },
     /// `why` is "moved" or "failed", as the JS returns it
-    Refused { why: &'static str },
+    Refused {
+        why: &'static str,
+    },
 }
 
 /// The reporter: ids[k] is the step id of the stack's entry k (0-based), for the depths this reporter saw.
@@ -49,11 +53,7 @@ impl UndoReporter {
     /// The step id of the top entry, only when the depth is exactly what this reporter last saw.
     pub fn top(&self, depth: usize) -> Option<&str> {
         if depth == self.seen && self.ids.len() == self.seen {
-            if self.seen == 0 {
-                None
-            } else {
-                self.ids.get(self.seen.saturating_sub(1)).map(String::as_str)
-            }
+            if self.seen == 0 { None } else { self.ids.get(self.seen.saturating_sub(1)).map(String::as_str) }
         } else {
             None
         }
@@ -122,11 +122,7 @@ impl UndoReporter {
 
     /// Answer `undo.probe`: `depth` is the live stack depth, `label` the app's label function.
     pub fn probe(&self, depth: usize, label: &str) -> Probe {
-        Probe {
-            depth,
-            step: self.top(depth).unwrap_or("").to_string(),
-            label: label.to_string(),
-        }
+        Probe { depth, step: self.top(depth).unwrap_or("").to_string(), label: label.to_string() }
     }
 
     /// Answer `undo.run`: `data_step` is the optional `data.step` the journal named (empty string counts as absent,
@@ -188,14 +184,10 @@ mod tests {
         // an undo that leaves the wrong depth is failed
         assert!(matches!(r.run(2, None, || 2), RunReply::Refused { why: "failed" }));
         // a good run pops and emits edit.done undo
-        let reply = r.run(
-            2,
-            Some("s2"),
-            || {
-                stack.pop();
-                stack.len()
-            },
-        );
+        let reply = r.run(2, Some("s2"), || {
+            stack.pop();
+            stack.len()
+        });
         match reply {
             RunReply::Ok { event } => {
                 assert_eq!(event, EditDone { step: "s1".into(), label: String::new(), depth: 1, kind: "undo" });

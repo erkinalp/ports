@@ -13,15 +13,8 @@
 /// The kinds, in the table's order.
 pub const KINDS: [&str; 7] = ["length", "area", "volume", "mass", "temperature", "angle", "slope"];
 /// The base unit of each kind.
-pub const BASE: [(&str, &str); 7] = [
-    ("length", "m"),
-    ("area", "m2"),
-    ("volume", "m3"),
-    ("mass", "kg"),
-    ("temperature", "kelvin"),
-    ("angle", "rad"),
-    ("slope", "riserun"),
-];
+pub const BASE: [(&str, &str); 7] =
+    [("length", "m"), ("area", "m2"), ("volume", "m3"), ("mass", "kg"), ("temperature", "kelvin"), ("angle", "rad"), ("slope", "riserun")];
 
 /// One row of the table.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -348,19 +341,17 @@ pub fn parse(text: &str, kind: &str, bare_unit: Option<&str>) -> PResult {
 
 /// `parse()`, with the value in unit `to` (same kind) and one rounding.
 pub fn parse_to(text: &str, kind: &str, to: &str, bare_unit: Option<&str>) -> PResult {
-    let mut r = match parse(text, kind, bare_unit) {
-        Ok(r) => r,
-        Err(e) => return Err(e),
-    };
+    let mut r = parse(text, kind, bare_unit)?;
     r.value = if kind == "slope" { from_base(r.value, to) } else { convert(r.amount, &r.per, to) };
     Ok(r)
 }
 
 fn parse_abs(s: &str, kind: &str, bare_unit: Option<&str>) -> PResult {
-    if kind == "length" && (s.contains('\'') || s.contains('"')) {
-        if let Some(v) = feet_inches(s) {
-            return done_amt(to_base(v, "in"), "ft-in", v, "in");
-        }
+    if kind == "length"
+        && (s.contains('\'') || s.contains('"'))
+        && let Some(v) = feet_inches(s)
+    {
+        return done_amt(to_base(v, "in"), "ft-in", v, "in");
     }
     if kind == "length"
         && let Ok(rx) = regex::Regex::new(r"^(.+?)\s*(?:ft|foot|feet)\s*(.+?)\s*(?:in|inch|inches)$")
@@ -380,10 +371,10 @@ fn parse_abs(s: &str, kind: &str, bare_unit: Option<&str>) -> PResult {
     {
         return done_amt(to_base(v, "deg"), "dms", v, "deg");
     }
-    if kind == "slope" {
-        if let Some(r) = slope(s, bare_unit) {
-            return r;
-        }
+    if kind == "slope"
+        && let Some(r) = slope(s, bare_unit)
+    {
+        return r;
     }
     let pat = format!(r"^({NUM_PAT}(?:(?:\s+|\s*-\s*)\d+\s*/\s*\d+)?|\d+\s*/\s*\d+)\s*(.*)$");
     let Ok(rx) = regex::Regex::new(&pat) else { return fail(ParseCode::Number) };
@@ -406,10 +397,8 @@ fn feet_inches(s: &str) -> Option<f64> {
         return None;
     }
     // replace `\s*-\s*(?=\d+\s*/)` with a space: a fraction's minus reads as a whole + fraction
-    let prepared = regex::Regex::new(r"\s*-\s*(\d+\s*/)")
-        .ok()
-        .map(|rx| rx.replace_all(s, " $1").to_string())
-        .unwrap_or_else(|| s.to_string());
+    let prepared =
+        regex::Regex::new(r"\s*-\s*(\d+\s*/)").ok().map(|rx| rx.replace_all(s, " $1").to_string()).unwrap_or_else(|| s.to_string());
     let rx = regex::Regex::new(r#"^(?:([\d./ ]+?)\s*')?\s*(?:-?\s*([\d./ -]+?)\s*"?)?$"#).ok()?;
     let caps = rx.captures(&prepared)?;
     let ft_c = caps.get(1);
@@ -435,10 +424,8 @@ fn feet_inches(s: &str) -> Option<f64> {
 }
 
 fn dms(s: &str) -> Option<f64> {
-    let rx = regex::Regex::new(
-        r#"(?i)^(\d+(?:\.\d+)?)\s*(?:°|d)\s*(?:(\d+(?:\.\d+)?)\s*(?:'|m))?\s*(?:(\d+(?:\.\d+)?)\s*(?:"|s))?$"#,
-    )
-    .ok()?;
+    let rx =
+        regex::Regex::new(r#"(?i)^(\d+(?:\.\d+)?)\s*(?:°|d)\s*(?:(\d+(?:\.\d+)?)\s*(?:'|m))?\s*(?:(\d+(?:\.\d+)?)\s*(?:"|s))?$"#).ok()?;
     let c = rx.captures(s)?;
     let dg: f64 = c.get(1)?.as_str().parse().ok()?;
     let mi: f64 = c.get(2).map_or(Ok(0.0), |m| m.as_str().parse()).ok()?;
@@ -625,8 +612,6 @@ pub fn insunits_of(id: &str) -> i32 {
     unit(id).and_then(|u| u.ins).unwrap_or(0)
 }
 
-/// A locale-style ordering helper used by the number-rules port's tests? Kept out; see `number_rules`.
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -640,8 +625,8 @@ mod tests {
         assert_eq!(UNITS.len(), 69);
         let ids: Vec<&str> = UNITS.iter().map(|u| u.id).collect();
         for k in KINDS {
-            assert!(units_of(k).len() > 0, "{k}");
-            assert_eq!(unit(BASE.iter().find(|(x, _)| *x == k).map(|(_, b)| *b).unwrap_or("")).is_some(), true);
+            assert!(!units_of(k).is_empty(), "{k}");
+            assert!(unit(BASE.iter().find(|(x, _)| *x == k).map(|(_, b)| *b).unwrap_or("")).is_some());
         }
         assert!(ids.contains(&"ft-in") && ids.contains(&"acre") && ids.contains(&"riserun"));
         close(factor("ft"), 0.3048);
@@ -654,10 +639,10 @@ mod tests {
 
     #[test]
     fn conversions_as_the_js() {
-        close(convert(1.0, "m", "ft"), 3.280_839_895_013_123_5);
+        close(convert(1.0, "m", "ft"), 3.2808398950131235);
         close(convert(1.0, "ft", "in"), 12.0);
         close(convert(180.0, "deg", "rad"), std::f64::consts::PI);
-        close(convert(1.0, "deg", "gon"), 1.111_111_111_111_111_2);
+        close(convert(1.0, "deg", "gon"), 1.1111111111111112);
         close(convert(0.02, "pct", "hv"), 5000.0);
         close(convert(0.5, "hv", "pct"), 200.0);
         close(convert(20.0, "degc", "degf"), 68.0);
@@ -665,8 +650,8 @@ mod tests {
         close(convert(0.0, "degc", "kelvin"), 273.15);
         close(convert(100.0, "mm2", "m2"), 0.0001);
         close(convert(2.0, "m3", "l"), 2000.0);
-        close(convert(1.0, "lb", "kg"), 0.453_592_37);
-        close(convert(1.0, "acre", "m2"), 4046.856_422_4);
+        close(convert(1.0, "lb", "kg"), 0.45359237);
+        close(convert(1.0, "acre", "m2"), 4046.8564224);
         assert!(convert(1.0, "m", "kg").is_nan());
         close(angle_to_slope(std::f64::consts::FRAC_PI_4), 1.0);
         close(slope_to_angle(1.0), std::f64::consts::FRAC_PI_4);
@@ -713,8 +698,8 @@ mod tests {
         close(p.value, 0.0127);
         assert_eq!(parse("45°30'15\"", "length", None).unwrap_err(), ParseCode::Unit);
         let p = parse("45°30'15\"", "angle", Some("rad")).unwrap();
-        close(p.value, 0.794_197_531_709_586_4);
-        close(p.amount, 45.504_166_666_666_67);
+        close(p.value, 0.7941975317095864);
+        close(p.amount, 45.50416666666667);
         let p = parse("2%", "slope", None).unwrap();
         close(p.value, 0.02);
         let p = parse("3H:1V", "slope", None).unwrap();
@@ -747,12 +732,13 @@ mod tests {
         let p = parse("0", "temperature", Some("degc")).unwrap();
         close(p.value, 273.15);
         let p = parse("0", "temperature", Some("degf")).unwrap();
-        close(p.value, 255.372_222_222_222_2);
+        close(p.value, 255.3722222222222);
         let p = parse_to("3 yd", "length", "ft", None).unwrap();
         assert_eq!(p.value, 9.0);
     }
 
     #[test]
+    #[allow(clippy::approx_constant)]
     fn formatting_as_the_js() {
         let f = |v: f64, id: &str| format(v, id, FormatOpts::default());
         assert_eq!(f(3.81, "ft-in"), "12'-6\"");
