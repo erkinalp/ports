@@ -21,6 +21,19 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: the carbon calculation and the 5D price table
+
+- **`cc_takeoff::carbon`** (`apps/takeoffcraft/takeoff/src/carbon.rs`, TakeoffCraft 0.14.0's `carbon.js`, 0.8 EG.14 and
+  EG.17): `empty_carbon` / `read_carbon` / `write_carbon` (the `carbon` file part, untrusted data cleansed),
+  `table_of`, `basis_of` (the TakeoffCraft units → the factor basis and multiplier), `in_basis` (linear/area/volume to
+  the basis; a wall line's wall area; a density for kg), `calc_carbon` (one line per counted item or condition: the
+  matched row, a1a3/a4/a5 by the modules, kg, auto/checked; left with nofactor/unit/noqty; the total and the unchecked
+  count; lines sorted by kg), `carbon_csv`; and the 5D price table — `price_rows` (the takeoff's rates per item,
+  unit/norate skips, slugs, waste bounded 0–5), `price_table_json` and `price_table_csv`.
+- **Tests**: `tests/carbon.rs` — 3 tests (calculation, the price table, reading the file part) pinned against the JS
+  module run under node. Pass.
+- **Open**: the carbon/5D UI panel and the commands.
+
 ## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: the carbon factor table
 
 - **`cc_takeoff::carbon_factors`** (`apps/takeoffcraft/takeoff/src/carbon_factors.rs`, TakeoffCraft 0.14.0's

@@ -24,8 +24,12 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   the reader's own CSV with line numbers, duplicates and the header check), `match_row` (the longest keyword found at a
   word, a plural s/es allowed; a row with classes must fit the class, the standard-case suffix stripped), `norm` and
   `guard`/`unguard`. Three tests (`tests/carbon_factors.rs`) pinned against the JS module run under node
-  (FP14.takeoffcraft.9). Open: `carbon.rs` (readCarbon/calcCarbon/carbonCsv, priceRows/priceTableJson/priceTableCsv)
-  and the UI panel.
+  `carbon.rs` is the rest of `carbon.js`: `empty_carbon` / `read_carbon` (untrusted, 200 rows / 2,000 picks, modules
+  filtered) / `write_carbon`, `table_of`, `basis_of` (LF, m, SF, SY, SQ, ac, m², ha, EA, CY, m³), `in_basis` (the wall
+  area and the density cases), `calc_carbon` (lines sorted by kg; left with nofactor/unit/noqty and need/row; total,
+  unchecked; the A4/A5 modules), `carbon_csv`, and the 5D price table (`price_rows` with unit/norate skips, slugs and
+  waste; `price_table_json` / `price_table_csv`). Six tests (`tests/carbon_factors.rs`, `tests/carbon.rs`) pinned against
+  the JS module run under node (FP14.takeoffcraft.9, .10). Open: the carbon/5D UI panel and the commands.
 
 - **K.11, quantity changes: the engine (MW.354).** `cc_takeoff::qchanges` is TakeoffCraft 0.14.0's `qchanges.js` so
   far: `snapshot_of` (one line per estimate row with a quantity: key by item and condition/component, qty to 6 decimals,

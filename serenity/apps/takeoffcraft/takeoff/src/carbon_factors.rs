@@ -9,7 +9,7 @@
 //! `classes` must also fit the class).
 
 use crate::jv::{self, n, s};
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use unicode_normalization::UnicodeNormalization;
 
 pub const FORMAT: &str = "cadcraft-carbon-factors";
@@ -254,7 +254,7 @@ pub fn table_json(rows: &[Value]) -> String {
     let clean: Vec<Value> = rows.iter().filter_map(|r| clean_row(r).0).collect();
     let mut top = Map::new();
     top.insert("format".into(), s(FORMAT));
-    top.insert("version".into(), n(1.0));
+    top.insert("version".into(), json!(1));
     top.insert("label".into(), s(STARTER_LABEL));
     top.insert("rows".into(), Value::Array(clean));
     serde_json::to_string_pretty(&Value::Object(top)).unwrap_or_default()
@@ -317,11 +317,11 @@ pub fn unguard(v: &str) -> String {
         v.to_string()
     }
 }
-fn cell(v: &Value) -> String {
+pub(crate) fn cell(v: &Value) -> String {
     let g = guard(&plain(v));
     if g.contains(',') || g.contains('"') || g.contains('\r') || g.contains('\n') { format!("\"{}\"", g.replace('"', "\"\"")) } else { g }
 }
-fn plain(v: &Value) -> String {
+pub(crate) fn plain(v: &Value) -> String {
     match v {
         Value::Null => String::new(),
         Value::String(x) => x.clone(),

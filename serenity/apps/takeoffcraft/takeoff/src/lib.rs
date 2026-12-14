@@ -36,6 +36,7 @@
 pub mod arcmethods;
 pub mod arcs;
 pub mod bid;
+pub mod carbon;
 pub mod carbon_factors;
 pub mod clipboard;
 pub mod collate;
