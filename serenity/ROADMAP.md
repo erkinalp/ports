@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.6: ModelCraft model.edit=weld and model.edit=explode (0.14 soften-panel.js weld/explode actions on the selected edges, undo step, selection update, JS status words) with a UI test.
 - 2026-12-14 FP14.modelcraft.5: ModelCraft Weld edges and Explode curve (0.14 MW.237 soften-weld.js weldEdges/explodeCurves) in cc_m3d::weld with ported checks; Soften panel plan/preview/write open.
 - 2026-12-14 FP14.modelcraft.4: ModelCraft freehand stroke fitting (0.14 MW.347 freehand.js) in cc_m3d::freehand (fitStroke/smoothingTol/planeBasis/fitCircle/curvePolyline/strokeError/interiorPoint/cleanSettings); JS test ported; Freehand tool open.
 - 2026-12-14 FP14.modelcraft.3: ModelCraft convex hull (0.13 MW.105 convex-hull.js) in cc_m3d::hull (hullTris/boxTris, weld, coplanar merge, stats, refusals); test ported from convex-hull.mjs; Wrap dialog/placement open.

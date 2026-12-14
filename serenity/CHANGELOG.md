@@ -21,6 +21,12 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 6
+
+- `FP14.modelcraft.6`: `model.edit=weld` and `model.edit=explode` (0.14 `soften-panel.js`'s Weld edges / Explode curve on
+  the selected edges: one undo step, the selection becomes the resulting edges, the reference's status words), with
+  `weld_and_explode_actions` in `mcact`'s tests.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 5
 
 - `FP14.modelcraft.5`: `cc_m3d::weld` — Weld edges and Explode curve (0.14 MW.237 `soften-weld.js`): join end-to-end

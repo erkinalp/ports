@@ -449,6 +449,69 @@ impl ModelView {
                     &[("n", &ns(n)), ("value", &mt("bc.class", &[]))],
                 ));
             }
+            "weld" => {
+                // soften-panel.js weld(ctx): selected edges that meet end to end into one curve
+                let ids: Vec<f64> = self.tools.host.sel.iter().filter(|s| s.t == "e").map(|s| s.id).collect();
+                if ids.is_empty() {
+                    self.print(mt("app.weld.none", &[]));
+                } else {
+                    let path = self.tools.host.path.clone();
+                    let r = self
+                        .tools
+                        .host
+                        .model
+                        .change(&mt("app.undo.weld", &[]), |m| {
+                            let def = m.context(&path).map(|c| c.def).unwrap_or_else(|| "root".into());
+                            let d = m.defs.get_mut(&def).ok_or_else(|| cc_m3d::Error::Type)?;
+                            Ok(cc_m3d::weld::weld_edges(d, &ids))
+                        })
+                        .map_err(|e| e.to_string())?;
+                    let mut parts: Vec<String> = Vec::new();
+                    if r.curves > 0 {
+                        parts.push(mt("app.weld.made", &[("n", &ns(r.curves as f64))]));
+                    }
+                    if r.branches > 0 {
+                        parts.push(mt("app.weld.branches", &[("n", &ns(r.branches as f64))]));
+                    }
+                    if parts.is_empty() {
+                        parts.push(mt(if r.already > 0 { "app.weld.already" } else { "app.weld.apart" }, &[]));
+                    }
+                    self.print(parts.join(" "));
+                    if !r.edges.is_empty() {
+                        self.tools.host.set_sel(r.edges.iter().map(|&id| Sel::new("e", id)).collect());
+                    }
+                    self.after_history();
+                }
+            }
+            "explode" => {
+                // soften-panel.js explode(ctx): take the curve tag off every selected curve's edges
+                let ids: Vec<f64> = self.tools.host.sel.iter().filter(|s| s.t == "e").map(|s| s.id).collect();
+                let ctx = self.ctx_def();
+                let has_curve = self
+                    .tools
+                    .host
+                    .model
+                    .def(&ctx)
+                    .is_some_and(|d| ids.iter().any(|id| d.edges.get(*id).is_some_and(|e| e.curve.is_some())));
+                if !has_curve {
+                    self.print(mt("app.weld.explode.none", &[]));
+                } else {
+                    let path = self.tools.host.path.clone();
+                    let r = self
+                        .tools
+                        .host
+                        .model
+                        .change(&mt("app.undo.explode_curve", &[]), |m| {
+                            let def = m.context(&path).map(|c| c.def).unwrap_or_else(|| "root".into());
+                            let d = m.defs.get_mut(&def).ok_or_else(|| cc_m3d::Error::Type)?;
+                            Ok(cc_m3d::weld::explode_curves(d, &ids))
+                        })
+                        .map_err(|e| e.to_string())?;
+                    self.print(mt("app.weld.explode.done", &[("n", &ns(r.edges.len() as f64))]));
+                    self.tools.host.set_sel(r.edges.iter().map(|&id| Sel::new("e", id)).collect());
+                    self.after_history();
+                }
+            }
             "report" => {
                 // 0.14 MW.283: Model report as text (by tag, material or component; "|count" counts hidden things)
                 let (by, hidden) = arg.split_once('|').map_or((arg, false), |(a, b)| (a, b == "count"));
@@ -1249,5 +1312,28 @@ mod tests {
         let (f, b) = v.pending_save.take().unwrap();
         assert_eq!(f, "Boxes.stl");
         assert_eq!(b.len(), 84 + 50 * 24);
+    }
+
+    #[test]
+    fn weld_and_explode_actions() {
+        let m = cc_m3d::Model::new();
+        let mut v = crate::modelcraft::ModelView::new(m, "t", false).unwrap();
+        // three lines end to end at the root
+        for [a, b] in [[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], [[1.0, 0.0, 0.0], [2.0, 0.0, 0.0]], [[2.0, 0.0, 0.0], [3.0, 1.0, 0.0]]] {
+            let _ = v.tools.host.model.change("line", |mm| {
+                let d = mm.root_mut().ok_or(cc_m3d::Error::Type)?;
+                cc_m3d::edges::add_edge(d, a, b, cc_m3d::edges::EdgeOpts::default());
+                Ok(())
+            });
+        }
+        let ids: Vec<f64> = v.tools.host.model.root().unwrap().edges.keys().collect();
+        v.tools.host.set_sel(ids.iter().map(|&id| cc_m3d::ops::Sel::new("e", id)).collect());
+        v.act("weld").unwrap();
+        assert!(v.message.contains("curve"), "{}", v.message);
+        assert_eq!(v.tools.host.sel.len(), 3);
+        let curve = v.tools.host.model.root().unwrap().edges.values().next().and_then(|e| e.curve.clone());
+        assert!(curve.is_some());
+        v.act("explode").unwrap();
+        assert!(v.tools.host.model.root().unwrap().edges.values().all(|e| e.curve.is_none()));
     }
 }
