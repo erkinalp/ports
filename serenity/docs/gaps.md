@@ -4,6 +4,18 @@
 > [forward-port-0.12.1.md](forward-port-0.12.1.md); what has landed is listed here. The 0.14.0 forward-port has its plan in
 > [forward-port-0.14.0.md](forward-port-0.14.0.md), and its section comes first.
 
+## TakeoffCraft 0.14.0 (forward-port)
+
+The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.md).
+
+- **K.1, page sizes and paper names (0.11).** `cc_takeoff::pagesize` is TakeoffCraft 0.14.0's `pagesize.js` (the same
+  canonical module MarkupCraft carries): the ISO 216 A and B, ISO 269 C, ANSI and ARCH tables, `page_size` (mm and
+  inches, orientation, the nearest named size within 2 mm, custom), `size_text` and `group_by_size`; 3 tests ported
+  from the JS test. TakeoffCraft's Sheets list now gives every row its size line and has "By size" (the biggest group
+  first, the odd groups marked). The 0.14.0 catalog overlays (`assets/lang/takeoffcraft/0.14.0/`, 1,532 English and
+  1,441 es-MX keys) are laid over the frozen 0.5 catalogs. Open: the Properties/Pages labels and the summary
+  workbook/report columns. `cargo check -p cc-ui-egui` clean.
+
 ## Against 0.14.0
 
 The plan is [forward-port-0.14.0.md](forward-port-0.14.0.md). Each item says what landed and what it leaves open. The

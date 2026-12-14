@@ -254,6 +254,8 @@ pub struct PdfView {
     pub live_req: Option<bool>,
     pub live_can: (bool, bool),
     pub want_live: bool,
+    /// the Sheets list grouped by paper size (TakeoffCraft 0.11, sheet-list-ui.js)
+    pub by_size: bool,
     /// draw the markups over the sheet
     pub show_markups: bool,
     /// the last primary press (time, screen point): a second one close by is a double-click (`e.detail`)
@@ -313,6 +315,14 @@ impl std::fmt::Debug for PdfView {
     }
 }
 
+/// A page's paper size as TakeoffCraft reads it (pagesize.js): the rotation applied, the user unit and the 2 mm
+/// tolerance.
+pub(crate) fn page_size_of(p: &cc_io_takeoff::pdfread::PageInfo) -> cc_takeoff::pagesize::PageSize {
+    let turned = (p.rotate % 180.0) != 0.0;
+    let (w, h) = if turned { (p.height, p.width) } else { (p.width, p.height) };
+    cc_takeoff::pagesize::page_size(w, h, if p.user_unit > 0.0 { p.user_unit } else { 1.0 }, cc_takeoff::pagesize::DEFAULT_TOL_MM)
+}
+
 /// The render scale for a zoom: half-octave steps (so small zooms do not re-render), capped by `MAX_SIDE`.
 pub fn render_scale(zoom_px: f64, page_w: f64, page_h: f64) -> f64 {
     let step = (zoom_px.max(1e-3).log2() * 2.0).ceil() / 2.0;
@@ -344,6 +354,7 @@ impl PdfView {
             others: Vec::new(),
             file_seq: 1,
             show_markups: true,
+            by_size: false,
             last_press: None,
             clock: None,
             zone: cc_clock::Zone::System,
@@ -604,6 +615,10 @@ impl PdfView {
 
     /// The sheet list (page labels).
     pub fn sheets(&mut self, ui: &mut egui::Ui, t: &Tokens) {
+        if self.mode == "takeoff" {
+            self.sheets_takeoff(ui, t);
+            return;
+        }
         if !self.store.markups.is_empty() {
             let label = format!("{} ({} / {})", t0("tab.list"), self.page_markups(), self.store.markups.len());
             if ui.checkbox(&mut self.show_markups, egui::RichText::new(label).color(t.text)).changed() {
@@ -625,6 +640,104 @@ impl PdfView {
                     let on = f.id == self.cur.id && i == self.page;
                     if ui.selectable_label(on, egui::RichText::new(label).color(t.text)).clicked() {
                         go_to = Some((f.id.clone(), i));
+                    }
+                }
+            }
+        });
+        if let Some((id, i)) = go_to {
+            self.go_file(&id, i);
+        }
+    }
+
+    /// TakeoffCraft's sheet list: every row has the page's paper size (pagesize.js), and "By size" groups the set.
+    fn sheets_takeoff(&mut self, ui: &mut egui::Ui, t: &Tokens) {
+        if !self.store.markups.is_empty() {
+            let label = format!("{} ({} / {})", t0("tab.list"), self.page_markups(), self.store.markups.len());
+            if ui.checkbox(&mut self.show_markups, egui::RichText::new(label).color(t.text)).changed() {
+                self.tex = None;
+            }
+            ui.separator();
+        }
+        let mut by = self.by_size;
+        ui.horizontal_wrapped(|ui| {
+            ui.checkbox(&mut by, egui::RichText::new(cc_takeoff::i18n::t("psize.by")).small())
+                .on_hover_text(cc_takeoff::i18n::t("psize.by.title"));
+        });
+        self.by_size = by;
+        let mut go_to: Option<(String, usize)> = None;
+        let several = !self.others.is_empty();
+        let cur_id = self.cur.id.clone();
+        let cur_page = self.page;
+        type Row = (String, String, usize, String, cc_takeoff::pagesize::PageSize);
+        let mut files_meta: Vec<(String, String)> = Vec::new();
+        let mut rows: Vec<Row> = Vec::new();
+        {
+            let files = self.files();
+            for f in &files {
+                files_meta.push((f.id.clone(), f.name.clone()));
+                for i in 0..f.pages.len() {
+                    let label = f.title(&self.store, i);
+                    let key = f.page_keys.get(i).cloned().unwrap_or_default();
+                    let z = page_size_of(&f.pages[i]);
+                    rows.push((f.id.clone(), key, i, label, z));
+                }
+            }
+        }
+        let by = self.by_size;
+        let tr = |key: &str, vars: &[(&str, String)]| crate::lang::t(&cc_takeoff::i18n::CATALOG, key, vars);
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            let render_row = |ui: &mut egui::Ui, r: &Row, go_to: &mut Option<(String, usize)>| {
+                let on = r.0 == cur_id && r.2 == cur_page;
+                if ui.selectable_label(on, egui::RichText::new(&r.3).color(t.text)).clicked() {
+                    *go_to = Some((r.0.clone(), r.2));
+                }
+                let custom = tr("psize.custom", &[]);
+                let name = r.4.name.map_or(custom.as_str(), |n| n);
+                let txt = cc_takeoff::pagesize::size_text(&r.4);
+                let short = txt.split(" (").next().unwrap_or(&txt).to_string();
+                ui.label(egui::RichText::new(format!("{name} · {short}")).small().color(t.text_dim));
+            };
+            if by {
+                let items: Vec<(String, Option<cc_takeoff::pagesize::PageSize>)> =
+                    rows.iter().map(|r| (r.1.clone(), Some(r.4.clone()))).collect();
+                for g in cc_takeoff::pagesize::group_by_size(&items) {
+                    let n = g.keys.len();
+                    let gz = cc_takeoff::pagesize::PageSize {
+                        w_mm: g.w_mm,
+                        h_mm: g.h_mm,
+                        w_in: g.w_mm / cc_takeoff::pagesize::IN,
+                        h_in: g.h_mm / cc_takeoff::pagesize::IN,
+                        ..Default::default()
+                    };
+                    let txt = cc_takeoff::pagesize::size_text(&gz);
+                    let short = txt.split(" (").next().unwrap_or(&txt).to_string();
+                    ui.horizontal_wrapped(|ui| {
+                        let custom = tr("psize.custom", &[]);
+                        ui.label(
+                            egui::RichText::new(g.name.unwrap_or(custom.as_str()))
+                                .strong()
+                                .family(crate::theme::bold_family())
+                                .color(t.text),
+                        );
+                        ui.label(egui::RichText::new(short).small().color(t.text_dim));
+                        ui.label(egui::RichText::new(tr("psize.group.n", &[("n", n.to_string())])).small().color(t.text_dim));
+                        if g.odd {
+                            ui.label(egui::RichText::new(tr("psize.odd", &[])).small().color(t.accent));
+                        }
+                    });
+                    for key in &g.keys {
+                        for r in rows.iter().filter(|r| &r.1 == key) {
+                            render_row(ui, r, &mut go_to);
+                        }
+                    }
+                }
+            } else {
+                for f in &files_meta {
+                    if several {
+                        ui.label(egui::RichText::new(&f.1).small().strong().family(crate::theme::bold_family()).color(t.text_dim));
+                    }
+                    for r in rows.iter().filter(|r| &r.0 == &f.0) {
+                        render_row(ui, r, &mut go_to);
                     }
                 }
             }

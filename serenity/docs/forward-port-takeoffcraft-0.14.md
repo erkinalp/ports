@@ -15,7 +15,7 @@ The slices follow the release notes, one commit each:
 
 | # | Slice | JS modules | State |
 |---|---|---|---|
-| K.1 | **Page sizes and paper names** (0.11) — the size model (ISO 216 A/B, ISO 269 C, ANSI, ARCH), the Sheets list's size line and "By size" grouping | `pagesize.js`, `sheet-list-ui.js` | planned |
+| K.1 | **Page sizes and paper names** (0.11) — the size model (ISO 216 A/B, ISO 269 C, ANSI, ARCH), the Sheets list's size line and "By size" grouping | `pagesize.js`, `sheet-list-ui.js` | landed 2026-12-14 (FP14.takeoffcraft.1): `cc_takeoff::pagesize` with its 3 tests, the 0.14.0 catalog overlays (1,532 English / 1,441 es-MX keys), TakeoffCraft's Sheets list size line and By size grouping. Open: the Properties/Pages labels and the workbook/report columns |
 | K.2 | **Units and display** (0.7/0.9) — unit lists (`unit-table`, `unit-prefs`, `unit-settings`), Show lengths as, weight and temperature units, metric areas, wall area, 1:75 / 1:150 presets | `unit-*.js`, `scales-ui.js`, `lencalc.js`, `areas-ui.js` | planned |
 | K.3 | **Price memory** (0.8) — remember rates per saved takeoff, Prices panel, use last/typical, learn from a past takeoff | `prices*.js`, `learn*.js` | planned |
 | K.4 | **Supplier stock** (0.8) — a supplier CSV/XLSX, the check with waste, order list, prices into the Library, Problems | `supply*.js` | planned |

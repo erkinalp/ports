@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.takeoffcraft.1: TakeoffCraft 0.14.0's page sizes — `pagesize.rs` (ISO 216 A/B, ISO 269 C, ANSI and ARCH tables, `page_size`, `size_text`, `group_by_size`) with 3 tests ported from the JS test; the Sheets list's size line and "By size" grouping in takeoff mode; the 0.14.0 catalog overlays (1,532 English, 1,441 es-MX keys). Open: Properties/Pages labels, workbook/report columns.
 - 2026-12-11 FP14: the 0.14.0 forward-port. CadCraft 0.14.0 was published that day; measured against 0.12.1 its
 `app/` has 108 new top-level modules and 183 changed ones, and 2,384 new catalog strings (`docs/forward-port-0.14.0.md`).
 Brought forward as slices with ported tests: drawing tools (READYOUTLINE, QRCODE, TCIRCLE, CHAMFERNOTE, BOXJOINT), layers

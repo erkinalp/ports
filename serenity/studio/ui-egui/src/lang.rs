@@ -36,6 +36,12 @@ pub static STUDIO: Catalog =
 /// The words Studio 0.14.0's hub catalog adds to 0.5's (the start screen's update status and the rest of that release's
 /// hub); looked up after the 0.5 file.
 pub static STUDIO_0140: Catalog = Catalog::new(include_str!("../../../assets/lang/studio/0.14.0/en.json"), "{}");
+/// The words TakeoffCraft 0.14.0's catalogs add to the frozen 0.5 ones (`app/lang/en.json` and `es-MX.json` of
+/// `getcadcraft/takeoffcraft` at `takeoffcraft-v0.14.0`), laid over at run time.
+pub static TAKEOFFCRAFT_0140: Catalog = Catalog::new(
+    include_str!("../../../assets/lang/takeoffcraft/0.14.0/en.json"),
+    include_str!("../../../assets/lang/takeoffcraft/0.14.0/es-MX.json"),
+);
 
 /// Every app catalog by the 0.5 app slug (the key checks walk these).
 pub fn by_app(slug: &str) -> Option<&'static Catalog> {
@@ -60,7 +66,15 @@ pub fn t(cat: &Catalog, key: &str, vars: &[(&str, String)]) -> String {
     let n = vars.iter().find(|(k, _)| *k == "n").map(|(_, v)| v.as_str());
     // CadCraft's 0.12.1 additions are a second file laid over the frozen 0.5 one (see `cadcraft_merged`); without this
     // the interface printed their keys ("layerstate.pick", "layerfilter.all") where the engine printed their words
-    let found = cat.get(key).or_else(|| if std::ptr::eq(cat, &CADCRAFT) { cadcraft_later(key) } else { None });
+    let found = cat.get(key).or_else(|| {
+        if std::ptr::eq(cat, &CADCRAFT) {
+            cadcraft_later(key)
+        } else if std::ptr::eq(cat, &cc_takeoff::i18n::CATALOG) {
+            TAKEOFFCRAFT_0140.get(key)
+        } else {
+            None
+        }
+    });
     let text = match found {
         Some(Value::String(s)) => s.as_str(),
         Some(Value::Object(forms)) => cc_lang::plural(forms, n).unwrap_or(key),

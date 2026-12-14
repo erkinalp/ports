@@ -21,6 +21,22 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: page sizes and paper names
+
+- **`cc_takeoff::pagesize`** (`apps/takeoffcraft/takeoff/src/pagesize.rs`, TakeoffCraft 0.14.0's `pagesize.js`): the
+  named paper sizes (ISO 216 A and B, ISO 269 C, ANSI A–E, ARCH A–E), `pt_to_mm`, `page_size` (millimetres and inches,
+  orientation, the nearest named size and its distance, `custom`), `size_text` and `group_by_size`. The same canonical
+  module MarkupCraft carries. Three tests (`tests/pagesize.rs`).
+- **The Sheets list** (TakeoffCraft mode, `pdfview.rs`): every row has its size line ("A4 · 210 × 297 mm"), and the
+  header has "By size": the list gathers the sheets under one heading per size, the biggest group first, with the odd
+  groups marked.
+- **Catalogs**: `assets/lang/takeoffcraft/0.14.0/{en,es-MX}.json` — the 1,532 English and 1,441 es-MX keys
+  TakeoffCraft 0.14.0's catalogs (`getcadcraft/takeoffcraft`, tag `takeoffcraft-v0.14.0`, Apache-2.0) add to the 0.5
+  ones, laid over at run time (`cc_takeoff::i18n::LATER`, `ui_egui::lang::TAKEOFFCRAFT_0140`; the language-key check
+  knows the overlay).
+- `cargo test -p cc-takeoff --test pagesize` 3/3, `cargo check -p cc-ui-egui` clean. Open: the Properties/Pages labels
+  and the workbook/report columns.
+
 ## 2026-12-11 — the tree moves to the ports repository
 
 - The tree moved from `getcadcraft/cadcraft-rust` to `getcadcraft/ports`, under `serenity/`, with its whole history:
