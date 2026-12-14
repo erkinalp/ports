@@ -1241,7 +1241,14 @@ fn parameters(ui: &mut egui::Ui, pv: &mut PartView, t: &Tokens, act: &mut Cmd) {
                     } else {
                         show_num(*x)
                     };
-                    RichText::new(text).monospace().color(t.text)
+                    // the value box: a change sets the parameter's value and solves its equations backward
+                    let vkey = format!("varval:{}", v.name);
+                    let hint = trv("ui.params.var.value_of", &[("name", v.name.clone())]);
+                    if let Some(text) = field(ui, &mut pv.edits, &vkey, &text, 90.0, &hint) {
+                        *act = cmd("part.varvalue", format!("{}={text}", v.name));
+                    }
+                    ui.end_row();
+                    continue;
                 }
                 _ => RichText::new(""),
             };

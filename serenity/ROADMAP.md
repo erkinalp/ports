@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.partcraft.16: the parameter value box is editable — new `part.varvalue` command using `params::drive_var` solve-back and `length_names` for the part's unit; `cargo check -p cc-ui-egui --lib` clean.
 - 2026-12-14 FP14.partcraft.15: `lengthNames` in `cc_part::params_part` (length variables and their uses) and the parameter list's length values shown in the part's unit; 70 cc-part tests; UI check clean.
 - 2026-12-14 FP14.partcraft.14: the twist in the mesh kernel — `twist_solid` (2K levels, midpoint fans, triangulated caps, f32 mesh), `feat_extrude` builds a twist with one direction and blind/mid-plane, only cap candidates, sides `surf_other`; shared `cc_manifold::triangulate_polys` wrapper; 69 cc-part tests; UI check clean.
 - 2026-12-14 FP14.partcraft.13: the twist mesher's pure part in `cc_part::twist_mesh` — `twistSteps`, `polyGroups`, `centroid`, `splits` with 3 tests (68 cc-part tests); `twistSolid` remains.

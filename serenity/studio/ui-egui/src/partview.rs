@@ -42,6 +42,12 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{name: \"width=150\" (a parameter, new or changed) | \"Body.depth=12\" (a number; solved backward when an equation drives it) | \"Body.depth==thick\" (link)} → one undo step, rebuilt",
     ),
     (
+        "part.varvalue",
+        "Set a parameter's value",
+        "",
+        "{name: \"width=150\" | \"thick=0.5in\"} → a parameter's value solved back through its equations (params-panel.js driveVar, 0.14 MW.358: lengths read in the part's unit)",
+    ),
+    (
         "part.units",
         "Part units",
         "",
@@ -1464,6 +1470,42 @@ impl PartView {
         }
     }
 
+    /// `part.varvalue`: "name=value" — a parameter's value (params-panel.js's value box): a length name reads in the
+    /// part's unit (`lengthNames`), then `driveVar` solves the equations backward. One undo step.
+    pub fn set_var_value(&mut self, spec: &str) -> Result<String, String> {
+        let (name, raw) = spec.split_once('=').ok_or_else(|| format!("part.varvalue: \"{spec}\" is not name=value"))?;
+        let (name, raw) = (name.trim(), raw.trim());
+        let p0 = PP::params_of(&self.part);
+        if p0.var(name).is_none() {
+            return Err(format!("part.varvalue: no parameter {name}"));
+        }
+        let n = if PP::length_names(&self.part).contains(&name.to_string()) {
+            let units = cc_part::drawing_units::read_units(self.part.get("sizeUnits"));
+            cc_part::part_units::read(raw, "length", units.as_ref()).map(|s| s.value).map_err(|why| {
+                trv("ui.params.target_error", &[("label", name.to_string()), ("error", why)])
+            })?
+        } else {
+            cc_part::expr::literal(raw).ok_or_else(|| tr("ui.params.need_number"))?
+        };
+        let label = trv("ui.params.undo.change", &[("name", name.to_string())]);
+        let mut outcome: Option<params::Drive> = None;
+        let nm = name.to_string();
+        self.param_edit(&label, |p, _| {
+            let r = params::drive_var(p, &nm, n, None);
+            let bad = if let params::Drive::Fail { error, .. } = &r { Err(error.clone()) } else { Ok(()) };
+            outcome = Some(r);
+            bad
+        })?;
+        Ok(match outcome {
+            Some(params::Drive::Var { var, from, to }) => trv(
+                "ui.params.solve.done",
+                &[("name", var), ("from", cc_part::expr::format_number(from)), ("to", cc_part::expr::format_number(to))],
+            ),
+            Some(params::Drive::Link { to, .. }) | Some(params::Drive::Set { to, .. }) => trv("ui.params.solve.gives", &[("value", to)]),
+            _ => String::new(),
+        })
+    }
+
     /// params-panel.js `edit(label, op)`: `op` on a copy of the parameters; when it works, one undo step that puts
     /// them in the part, tidies them and applies the equations.
     fn param_edit(&mut self, label: &str, op: impl FnOnce(&mut params::Params, &Value) -> Result<(), String>) -> Result<(), String> {
@@ -2442,6 +2484,12 @@ fn run_cmd(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         }
         "part.param" => {
             let words = pv.set_param(&name)?;
+            if !words.is_empty() {
+                pv.note = words;
+            }
+        }
+        "part.varvalue" => {
+            let words = pv.set_var_value(&name)?;
             if !words.is_empty() {
                 pv.note = words;
             }

@@ -130,8 +130,10 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `params-panel.js`'s `lengthNames(part)` — empty without an active unit or parameters; a variable whose equation carries
   a length unit or an inch/foot mark; the uses of a link whose target kind is `length`; then up to four passes over the
   length variables' own uses. `partpanel.rs` shows those parameters' evaluated values with `part_units::show` in the
-  part's unit. 1 test; 70 cc-part tests. Open: the value box is still a label (the JS input calls `driveVar` solve-back on
-  change); the Settings › Units dialog remains.
+  part's unit. 1 test; 70 cc-part tests. SP7.16: the value box is now editable: the new `part.varvalue` command
+  ("name=value", lengths read in the part's unit) drives `params::drive_var` through the shared `param_edit` (one undo
+  step) and the parameter list's value field calls it; `cargo check -p cc-ui-egui --lib` passes. Open: the Settings ›
+  Units dialog, the parameter slider / source rows, and the rest of the 0.14 parameter panel.
 - **P7.6, the twist in the kernel (FP14.partcraft.14).** `cc_part::twist_mesh::twist_solid` is `twist-mesh.js`'s
   `twistSolid` without the taper: per group (outer with holes, turned about the outer's centroid), 2K levels with the
   odd half-step midpoint fans, the caps from the manifold triangulator (`first` swapped, `lower` forward), the mesh in as
