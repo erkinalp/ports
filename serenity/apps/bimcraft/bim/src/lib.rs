@@ -51,6 +51,7 @@ pub mod mep_fixtures;
 pub mod mep_inline;
 pub mod mep_network;
 pub mod mep_sizing;
+pub mod mep_spools;
 pub mod model;
 pub mod number_rules;
 pub mod pipe_specs;

@@ -146,7 +146,8 @@ obstruction angle, clear-sky model, BRE table, IRC), and **B10 energy loads/enve
 MEP pipe specifications** (`pipe_specs`; spec cleaning, JSON/CSV, registry, 13 starter specs) and **B14 MEP duct
 sizing** (`mep_sizing`; Colebrook friction, equivalents, equal-friction section sizing and losses) and **B15 MEP
 fixtures/inline/network/carriers** (`mep_fixtures`, `mep_inline`, `mep_network`, `mep_carrier`; fixture table, inline
-component lengths, network graph/tree/loads/path, conduit/tray fill, cable routing/schedule and CSV parsing). Open: the UI dialogs/panels and storage/event wiring for these engines,
+component lengths, network graph/tree/loads/path, conduit/tray fill, cable routing/schedule and CSV parsing) and
+**B16 MEP spools** (`mep_spools`; part spans, spool planning/cuts/breaks, spool ids, duct cut list). Open: the UI dialogs/panels and storage/event wiring for these engines,
 `curtains-model.js` (IFC pset), `snapPoint`/`model-tools.js` integration, writing number-rule marks into the model,
 `gatherRooms`/`daylightCsv`/solar-day/grid and `gatherEnergy`/`uValues` model walks, class-room crypto/ClassStore, and
 every remaining measured feature of BimCraft's 0.12.1/0.14.0 releases listed in the plan (MEP, electrical, solar PV,
