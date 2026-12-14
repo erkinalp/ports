@@ -155,7 +155,9 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `readSupplyCsv` (headers, quoted money, separators, warnings), `emptySupply`/`readSupply`/`writeSupply`, `addSource`
   (match-first ranking, source replace/caps), `check` (name/SKU/word matching, unit conversion via need units/tonnes,
   ignore, short/late/unknown/critical) and `problemsOf` (supply.short/lead). One test against the JS test's cases.
-  Open: `supply-ui.js` `needsOf` from the cut list/nest, model `supply` key persistence, and the UI/panel.
+  FP14.detailcraft.26 adds `needs_of` (one need per nest group: bars, metres, kg from profile mass) and the model
+  `supply` key in `read_model` (only when present, cleaned through `read_supply`). Open: the Supply tab UI/panel and
+  its edit helpers.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

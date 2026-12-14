@@ -851,6 +851,32 @@ pub fn problems_of(res: &Value, app: &str, keys: &Value) -> Vec<Value> {
     out
 }
 
+/// `needsOf(nest, built)` (supply-ui.js): stock bars per section, their metres and weight from the profile's kg/m.
+pub fn needs_of(nest: &Value, built: &crate::build::Built) -> Vec<Value> {
+    let mut mass: std::collections::HashMap<String, f64> = std::collections::HashMap::new();
+    for p in &built.parts {
+        mass.insert(p.profile.name.to_uppercase(), p.profile.mass);
+    }
+    let mut out = Vec::new();
+    for g in nest.get("groups").and_then(Value::as_array).into_iter().flatten() {
+        let bars = g.get("bars").and_then(Value::as_array).cloned().unwrap_or_default();
+        if bars.is_empty() {
+            continue;
+        }
+        let metres = bars.iter().filter_map(|b| b.get("stock").and_then(Value::as_f64)).sum::<f64>() / 1000.0;
+        let profile = crate::js::string_of(g.get("profile"));
+        let material = crate::js::string_of(g.get("material"));
+        let m = mass.get(&profile.to_uppercase()).copied().unwrap_or(0.0);
+        out.push(json!({
+            "id": format!("{}|{}", profile.to_uppercase(), material.to_uppercase()),
+            "name": profile, "unit": "ea", "need": bars.len(),
+            "units": { "m": (metres * 100.0).round() / 100.0, "kg": (metres * m * 10.0).round() / 10.0 },
+            "about": Value::Null
+        }));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -918,5 +944,38 @@ mod tests {
         assert!(!c2["rows"].as_array().into_iter().flatten().any(|x| x["id"] == json!("b")));
         assert!(read_supply(&sup).is_some());
         assert!(read_supply(&json!({ "v": 2 })).is_none());
+        // supply part kept in the model file and needs from a nest
+        let mut m = crate::model::Model::new(crate::model::starter_state("S"));
+        m.change("members", |tx| {
+            for x in [0.0, 6000.0] {
+                tx.add_member(Some(
+                    &json!({ "type": "column", "profile": "W10x49", "material": "A992", "start": [x, 0, 0], "end": [x, 0, 4000] }),
+                ))?;
+            }
+            Ok(())
+        })
+        .expect("columns");
+        let built = crate::build::build(&m.state).expect("build");
+        let nest = json!({ "groups": [{ "profile": "W10x49", "material": "A992", "bars": [{ "stock": 6000 }, { "stock": 6000 }] }] });
+        let ns = needs_of(&nest, &built);
+        assert_eq!(ns.len(), 1);
+        assert_eq!(ns[0]["unit"], json!("ea"));
+        assert_eq!(ns[0]["need"], json!(2));
+        assert_eq!(ns[0]["units"]["m"].as_f64(), Some(12.0));
+        let kgm = built.parts.iter().find(|p| p.profile.name.to_uppercase().contains("W10")).map(|p| p.profile.mass).unwrap_or(0.0);
+        assert!((ns[0]["units"]["kg"].as_f64().unwrap_or(0.0) - (12.0 * kgm * 10.0).round() / 10.0).abs() < 1e-9);
+        let json_text = m.to_json();
+        let mut file: Value = serde_json::from_str(&json_text).expect("json");
+        if let Some(o) = file.as_object_mut() {
+            o.insert("supply".into(), sup.clone());
+        }
+        let (back, _) = crate::model::read_model(&file).expect("read");
+        assert!(back.get("supply").is_some());
+        let mut no_sup: Value = serde_json::from_str(&json_text).expect("json");
+        if let Some(o) = no_sup.as_object_mut() {
+            o.remove("supply");
+        }
+        let (plain, _) = crate::model::read_model(&no_sup).expect("read");
+        assert!(plain.get("supply").is_none());
     }
 }

@@ -2063,6 +2063,11 @@ fn read_core<M: MemberSrc, C: ConnSrc, FT: Jsv>(
     s.set_records("footings", footings);
     put(&mut s, "bolts", Value::Array(bolts));
     put(&mut s, "stairs", Value::Array(stairs));
+    // 0.8 EG.51: supplier stock and lead-time rows kept in the file (only when the file has them)
+    let supply_v = j.get("supply").map(|v| v.js_value().into_owned()).unwrap_or(Value::Null);
+    if let Some(sp) = crate::supply::read_supply(&supply_v) {
+        put(&mut s, "supply", sp);
+    }
     let base_ph = if ph.is_empty() { vec![json!({ "n": 1, "name": "" })] } else { ph };
     let phases = with_used_phases(&base_ph, &s);
     put(&mut s, "phases", Value::Array(phases));

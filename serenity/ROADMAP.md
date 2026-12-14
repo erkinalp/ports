@@ -130,6 +130,8 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.26: DetailCraft supplier needs from nest and `supply` file key persistence; extended
+  supply test.
 - 2026-12-14 FP14.detailcraft.25: DetailCraft supplier stock/lead-time engine (`lib-supply/supply.js`): CSV,
   supply file part, addSource, check and problems; 1 test.
 - 2026-12-14 FP14.detailcraft.24: DetailCraft NC1 shaped plate contours (AK/IK with arc radii); 1 test.
