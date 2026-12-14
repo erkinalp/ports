@@ -155,7 +155,9 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `simple_polygon`; the base part of the JS test ported (all 180 profile×outline×edge frames closed, flat volume and
   opening, ogee/scoop flags, oval/arch sizes, refusals). FP14.modelcraft.29 adds the turn tabs and the keyhole hang through `frame_solid_ops` and `BoolOps` (spots, prism/cylinder
   cutters, tab_spots; CSG test in `io-m3d/tests/pictureframe_csg.rs`). FP14.modelcraft.30 adds `split_frame` (four pieces with pegs and sockets, cut/join through `BoolOps`, the JS split
-  test ported in `io-m3d/tests/pictureframe_split.rs` for all four outlines). Open: the picture frame dialog.
+  test ported in `io-m3d/tests/pictureframe_split.rs` for all four outlines). FP14.modelcraft.32 adds the Picture frame dialog in `mcpframe.rs` (`model.edit=picture-frame`, pframe,
+  pframe-cancel, pframe-make): fields, size/warning lines, refusals, frame or four split pieces placed in one undo step.
+  Open: the turnable preview canvas and localStorage settings.
 - **ModelCraft grid bin/baseplate layout (FP14.modelcraft.25, 0.13 MW.102).** `cc_m3d::gridbin` ports the pure layout
   half of `grid-bin-solid.js`: GRID (42 mm pitch, foot/socket/lip profiles, margins, limits), cleanFit (clamped copies,
   invalid values take defaults), ringPts/ring_rings, footHalf/footLevels/footRing, socketHalf/socketLevels/socketRing,

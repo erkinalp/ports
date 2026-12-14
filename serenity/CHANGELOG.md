@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 32
+
+- `FP14.modelcraft.32`: the **Picture frame dialog** (0.14 MW.463): `mcpframe.rs`, `model.edit=picture-frame` (and
+  `pframe`), `pframe-cancel` and `pframe-make`; the paper size choice, picture, outline, corner radius, moulding
+  profile/size/edge, rabbet, overhang limit, tabs/hang/split fields; the size line and the flattened/bridge warnings;
+  refusals in words; Make builds through `ManifoldBool` (tabs, hang, split) and places the frame or the four pieces laid
+  apart in one undo step. Also adds the JS action aliases `picture-frame` and `grid-bin`. Open: the turnable preview
+  canvas and localStorage settings.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 31
 
 - `FP14.modelcraft.31`: the **Grid bin and baseplate dialog** (0.13 MW.102): `mcgridbin.rs`, `model.edit=gridbin`,

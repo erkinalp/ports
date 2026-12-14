@@ -154,6 +154,8 @@ pub struct ModelView {
     pub cut_list_dlg: Option<crate::mccutlist::CutListDlg>,
     /// the Grid bin and baseplate dialog (mcgridbin.rs)
     pub grid_bin_dlg: Option<crate::mcgridbin::GridBinDlg>,
+    /// the Picture frame dialog (mcpframe.rs)
+    pub pframe_dlg: Option<crate::mcpframe::PFrameDlg>,
     pub(crate) sub_cutter: Option<Option<f64>>,
     /// the Stretch this copy dialog (mcstretch.rs)
     pub stretch_dlg: Option<crate::mcstretch::StretchDlg>,
@@ -285,6 +287,7 @@ impl ModelView {
             vars_last: std::collections::HashMap::new(),
             cut_list_dlg: None,
             grid_bin_dlg: None,
+            pframe_dlg: None,
             sub_cutter: None,
             stretch_dlg: None,
             sel_light: None,

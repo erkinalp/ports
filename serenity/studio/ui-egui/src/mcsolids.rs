@@ -403,6 +403,7 @@ impl ModelView {
         self.vars_dialog_ui(ctx, act);
         self.cutlist_dialog_ui(ctx, act);
         self.gridbin_dialog_ui(ctx, act);
+        self.pframe_dialog_ui(ctx, act);
     }
 }
 

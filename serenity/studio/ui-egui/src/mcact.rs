@@ -422,7 +422,11 @@ impl ModelView {
                 let i = num(arg)?;
                 self.go_scene(i as usize);
             }
-            "gridbin" | "gridbin-cancel" | "gridbin-make" => match self.gridbin_act(name) {
+            "pframe" | "picture-frame" | "pframe-cancel" | "pframe-make" => match self.pframe_act(name) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
+            "gridbin" | "grid-bin" | "gridbin-cancel" | "gridbin-make" => match self.gridbin_act(name) {
                 Some(r) => r?,
                 None => return Err(format!("model.edit: unknown action {name}")),
             },

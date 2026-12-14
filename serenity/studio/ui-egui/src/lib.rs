@@ -123,6 +123,7 @@ mod mcmarks;
 pub mod mcmats;
 mod mcmodelreport;
 pub mod mcpanels;
+mod mcpframe;
 pub mod mcprint;
 mod mcrecord;
 mod mcrender;
