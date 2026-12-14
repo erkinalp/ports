@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 30
+
+- `FP14.modelcraft.30`: the picture frame's **split** (0.14 MW.463 `splitFrame`): the four mitred pieces (rect/rounded,
+  arch and oval cut families with their half-planes), pegs on one piece and sockets in the next cut and joined through
+  `BoolOps`, the key places and radius, the pieces laid apart by the gap, split stats; the JS split test ported for all
+  four outlines in `io-m3d/tests/pictureframe_split.rs`. Open: the picture frame dialog.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 29
 
 - `FP14.modelcraft.29`: the picture frame's **turn tabs and keyhole hanging slot** (0.14 MW.463): `frame_solid_ops` takes

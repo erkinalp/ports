@@ -734,6 +734,209 @@ fn tab_spots(g: &Geom, o: &FrameOpts, t: f64, cnt: i64, wtab: f64) -> Res<Vec<Ta
     Ok(out)
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct SplitStats {
+    pub triangles: usize,
+    pub volume: f64,
+}
+#[derive(Clone, Debug)]
+pub struct SplitPiece {
+    pub tris: Vec<Tri>,
+    pub index: usize,
+    pub dx: f64,
+    pub dy: f64,
+    pub stats: SplitStats,
+}
+
+fn clip_half(poly: &[P2], h: [f64; 3]) -> Vec<P2> {
+    let [nx, ny, c] = h;
+    let mut out: Vec<P2> = Vec::new();
+    for i in 0..poly.len() {
+        let p = poly[i];
+        let q = poly[(i + 1) % poly.len()];
+        let dp = nx * p[0] + ny * p[1] - c;
+        let dq = nx * q[0] + ny * q[1] - c;
+        if dp <= 0.0 {
+            out.push(p);
+        }
+        if (dp < 0.0 && dq > 0.0) || (dp > 0.0 && dq < 0.0) {
+            let t = dp / (dp - dq);
+            out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+        }
+    }
+    out
+}
+
+struct Ray {
+    o: P2,
+    u: P2,
+}
+/// The four cuts (counter-clockwise from the upper right) and the extra half-planes of each piece.
+fn split_cuts(g: &Geom) -> (Vec<Ray>, Vec<Vec<[f64; 3]>>) {
+    let r2 = core::f64::consts::FRAC_1_SQRT_2;
+    let ray = |o: P2, u: P2| Ray { o, u };
+    if g.kind == "rect" || g.kind == "rounded" {
+        let cx = if g.kind == "rounded" { g.a - g.r } else { g.a };
+        let cy = if g.kind == "rounded" { g.b - g.r } else { g.b };
+        (
+            vec![ray([cx, cy], [r2, r2]), ray([-cx, cy], [-r2, r2]), ray([-cx, -cy], [-r2, -r2]), ray([cx, -cy], [r2, -r2])],
+            vec![vec![], vec![], vec![], vec![]],
+        )
+    } else if g.kind == "arch" {
+        (
+            vec![ray([0.0, g.yc], [r2, r2]), ray([0.0, g.yc], [-r2, r2]), ray([-g.a, -g.b], [-r2, -r2]), ray([g.a, -g.b], [r2, -r2])],
+            vec![vec![], vec![[1.0, 0.0, 0.0]], vec![], vec![[-1.0, 0.0, 0.0]]],
+        )
+    } else {
+        let l = g.a.hypot(g.b);
+        let (ca, sa) = (g.a / l, g.b / l);
+        (
+            vec![ray([0.0, 0.0], [ca, sa]), ray([0.0, 0.0], [-ca, sa]), ray([0.0, 0.0], [-ca, -sa]), ray([0.0, 0.0], [ca, -sa])],
+            vec![vec![], vec![], vec![], vec![]],
+        )
+    }
+}
+
+fn ray_hit(ray: &Ray, ring: &[P2]) -> Option<P2> {
+    for i in 0..ring.len() {
+        let p = ring[i];
+        let q = ring[(i + 1) % ring.len()];
+        let (ex, ey) = (q[0] - p[0], q[1] - p[1]);
+        let den = ray.u[0] * ey - ray.u[1] * ex;
+        if den.abs() < 1e-12 {
+            continue;
+        }
+        let tt = ((p[0] - ray.o[0]) * ey - (p[1] - ray.o[1]) * ex) / den;
+        let uu = ((p[0] - ray.o[0]) * ray.u[1] - (p[1] - ray.o[1]) * ray.u[0]) / den;
+        if tt > 0.0 && (-1e-9..=1.0 + 1e-9).contains(&uu) {
+            return Some([ray.o[0] + ray.u[0] * tt, ray.o[1] + ray.u[1] * tt]);
+        }
+    }
+    None
+}
+
+/// `splitFrame(f, o)`: four pieces cut at the miters with a pair of pegs and sockets at each joint, laid apart by gap.
+pub fn split_frame(frame: &Frame, ops: &mut dyn BoolOps, gap: Option<f64>) -> Res<Vec<SplitPiece>> {
+    let g = &frame.rings.geom;
+    let o = &frame.rings.opts;
+    let sec = &frame.rings.sec;
+    let (rays, extra) = split_cuts(g);
+    let big = o.pic_w.max(o.pic_h) * 3.0 + 200.0;
+    let z_top = o.mould_h + 1.0;
+    let key_r = 3.0f64.min(((sec.z0 - 0.5) * 0.28).max(1.2));
+    let gap_k = 0.25;
+    let back_w = o.mould_w - sec.sr;
+    if !(back_w >= 2.0 * key_r + 2.0) {
+        return Err(refuse("split", "the moulding is too narrow for keys"));
+    }
+    let s_key: Vec<f64> =
+        if back_w >= 4.0 * key_r + 6.0 { vec![sec.sr + back_w * 0.3, sec.sr + back_w * 0.7] } else { vec![sec.sr + back_w / 2.0] };
+    let key_len = (0.4 * back_w).max(3.0).min(8.0);
+    let mut key_pos: Vec<Vec<P2>> = Vec::new();
+    for k in 0..4 {
+        let mut ps: Vec<P2> = Vec::new();
+        for s in &s_key {
+            let ring = ring_at(g, *s - o.lip, 40);
+            match rays.get(k).and_then(|r| ray_hit(r, &ring)) {
+                Some(p) => ps.push(p),
+                None => return Err(refuse("split", "a cut misses the frame")),
+            }
+        }
+        key_pos.push(ps);
+    }
+    let mut pieces: Vec<Vec<Tri>> = Vec::new();
+    for j in 0..4 {
+        let a = rays.get(j).ok_or_else(|| refuse("split", "missing cut"))?;
+        let b = rays.get((j + 1) % 4).ok_or_else(|| refuse("split", "missing cut"))?;
+        let ha = [a.u[1], -a.u[0], a.u[1] * a.o[0] - a.u[0] * a.o[1]];
+        let hb = [-b.u[1], b.u[0], -b.u[1] * b.o[0] + b.u[0] * b.o[1]];
+        let mut hs: Vec<[f64; 3]> = vec![ha, hb];
+        if let Some(e) = extra.get(j) {
+            hs.extend(e.iter().copied());
+        }
+        let mut kept: Vec<P2> = vec![[-big, -big], [big, -big], [big, big], [-big, big]];
+        for h in &hs {
+            kept = clip_half(&kept, *h);
+        }
+        if kept.len() < 3 {
+            return Err(refuse("split", "the cuts leave no piece"));
+        }
+        let mut tr = frame.tris.clone();
+        for h in &hs {
+            let away = clip_half(&[[-big, -big], [big, -big], [big, big], [-big, big]], [-h[0], -h[1], -h[2]]);
+            if away.len() >= 3 {
+                tr = ops.cut(&tr, &prism(&away, -2.0, z_top + 1.0))?;
+            }
+        }
+        pieces.push(tr);
+    }
+    let mut adds: Vec<Vec<Vec<Tri>>> = vec![Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+    let mut subs: Vec<Vec<Vec<Tri>>> = vec![Vec::new(), Vec::new(), Vec::new(), Vec::new()];
+    let zc = (sec.z0 - 0.4).min(6.0) / 2.0 + 0.2;
+    for k in 0..4 {
+        let Some(r) = rays.get(k) else { continue };
+        let nrm = [-r.u[1], r.u[0]];
+        if let Some(ps) = key_pos.get(k) {
+            for p in ps {
+                let add = cylinder(
+                    [p[0] - nrm[0] * 1.5, p[1] - nrm[1] * 1.5, zc],
+                    [p[0] + nrm[0] * key_len, p[1] + nrm[1] * key_len, zc],
+                    key_r,
+                    16,
+                );
+                if let Some(a) = adds.get_mut((k + 3) % 4) {
+                    a.push(add);
+                }
+                let sub = cylinder(
+                    [p[0] - nrm[0] * 0.01, p[1] - nrm[1] * 0.01, zc],
+                    [p[0] + nrm[0] * (key_len + 0.5), p[1] + nrm[1] * (key_len + 0.5), zc],
+                    key_r + gap_k,
+                    16,
+                );
+                if let Some(s) = subs.get_mut(k) {
+                    s.push(sub);
+                }
+            }
+        }
+    }
+    let gap = gap.unwrap_or(15.0);
+    let mut out: Vec<SplitPiece> = Vec::new();
+    for j in 0..4 {
+        let mut tr = pieces.get(j).cloned().unwrap_or_default();
+        for s in subs.get(j).cloned().unwrap_or_default() {
+            tr = ops.cut(&tr, &s)?;
+        }
+        if let Some(a) = adds.get(j)
+            && !a.is_empty()
+        {
+            let mut all = vec![tr];
+            all.extend(a.iter().cloned());
+            tr = ops.join(&all)?;
+        }
+        let mut ex_lo = [f64::INFINITY; 3];
+        let mut ex_hi = [f64::NEG_INFINITY; 3];
+        for t in &tr {
+            for p in t {
+                for k in 0..3 {
+                    ex_lo[k] = ex_lo[k].min(p[k]);
+                    ex_hi[k] = ex_hi[k].max(p[k]);
+                }
+            }
+        }
+        let c = [(ex_lo[0] + ex_hi[0]) / 2.0, (ex_lo[1] + ex_hi[1]) / 2.0];
+        let l = c[0].hypot(c[1]);
+        let l = if l == 0.0 { 1.0 } else { l };
+        out.push(SplitPiece {
+            stats: SplitStats { triangles: tr.len(), volume: volume(&tr) / 1000.0 },
+            tris: tr,
+            index: j,
+            dx: c[0] / l * gap,
+            dy: c[1] / l * gap,
+        });
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
