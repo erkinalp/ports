@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 19
+
+- `FP14.modelcraft.19`: **Set face angle** geometry (0.14 MW.505): `cc_m3d::faceangle` with angle/pitch parsing, angle
+  from level, offered hinge, the plan that moves the face's corners to where the turned plane meets the neighbor planes
+  at each corner, flatness/curved/coplanar/hinge checks, vanish, inside-out, edge-lost, self-crossing and solid-crossing
+  refusals, and no change when refused; the JS `face-angle-test.mjs` ported. Open: the FaceAngle tool itself.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 18
 
 - `FP14.modelcraft.18`: the **Cut list panel** (0.14 `cut-list-panel.js`) in `mccutlist.rs`: whole model or selection

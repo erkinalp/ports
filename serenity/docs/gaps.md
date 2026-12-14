@@ -148,6 +148,12 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `test-variables.mjs` ported). FP14.modelcraft.15 adds value-box name completion (Tab and a clickable list; not after a unit) and the panel's Last used
   column. Open: per-field name completion outside the value box, the computed-result preview before Enter, and the shared
   unit table / unit preferences (later slice).
+- **ModelCraft set face angle (FP14.modelcraft.19, 0.14.0 / MW.505).** `cc_m3d::faceangle` ports `face-angle.js`:
+  `parseAngle` (degrees, rise:run, percent, signed change), `angleFromLevel`, `hingeOffer`, `faceAnglePlan` /
+  `setFaceAngle` (turned plane meets each corner's neighbor planes, coplanar-merge refusal, flat/curved/hinge checks,
+  vanish/inside-out/edge-lost/self/solid-crossing checks, no change on refusal) with the JS `face-angle-test.mjs`
+  ported in `m3d/tests/faceangle.rs` (house and box known answers, refusals). Open: the `FaceAngleTool`
+  (`face-angle-tool.js`: pick face/hinge, pointer drag preview, typed values, undo) and its palette row/commands.
 - **ModelCraft cut list (FP14.modelcraft.17, 0.14.0).** `cc_m3d::cutlist` ports `cut-list.js` and `lumber-sizes.js`:
   the 17 named softwood sizes and tolerance, `read_parts` (own-axis boxes with scale, folders, Look inside levels,
   hidden placements/tags, flat/empty/loose counts, material by painted area, 100,000-part cut), `group_parts`,

@@ -4,6 +4,38 @@
 
 #[allow(unused_imports)]
 const EN: &[(&str, &str)] = &[
+    (
+        "m3d.model.fa_coplanar",
+        "The {face} next to it lies in the same plane and would have to turn with it. Erase the edge between them to merge them first.",
+    ),
+    ("m3d.model.fa_crosses_self", "At this angle the {face} would cross itself."),
+    ("m3d.model.fa_crosses_solid", "At this angle the solid would pass through the {face}."),
+    (
+        "m3d.model.fa_curved",
+        "A curved (soft) edge lies round this face or at one of its corners. Turning it would bend the curve, so it is refused.",
+    ),
+    ("m3d.model.fa_edge_lost", "At this angle an edge of the {face} would shrink to nothing."),
+    ("m3d.model.fa_face_bottom", "bottom face"),
+    ("m3d.model.fa_face_side", "upright face"),
+    ("m3d.model.fa_face_slope", "sloping face"),
+    ("m3d.model.fa_face_top", "top face"),
+    ("m3d.model.fa_flat", "This face is not flat, so it cannot be turned."),
+    ("m3d.model.fa_gone", "The face is gone."),
+    ("m3d.model.fa_hinge", "Pick one of the face's own edges as the hinge."),
+    (
+        "m3d.model.fa_hinge_slope",
+        "The hinge slopes, so an angle from level means nothing across it. Pick a level edge as the hinge, or type a change with a sign, such as +10 or -10.",
+    ),
+    ("m3d.model.fa_inside_out", "At this angle the {face} would turn inside out."),
+    ("m3d.model.fa_mesh", "This is a mesh object: Set face angle works on the faces of solids and surfaces drawn here."),
+    ("m3d.model.fa_neighbor_flat", "The {face} next to it is not flat, so it cannot stay in its own plane."),
+    ("m3d.model.fa_no_meet", "The planes at one corner do not meet in a single point, so the faces next to it cannot stay joined."),
+    (
+        "m3d.model.fa_parallel",
+        "A face next to it runs parallel to the turned face at this angle, so they never meet. Choose another angle.",
+    ),
+    ("m3d.model.fa_range", "An angle from level is from 0° to 90°. To lean a face past upright, type a change with a sign, such as +10."),
+    ("m3d.model.fa_vanish", "At this angle the {face} would shrink to nothing."),
     ("m3d.axes.bad", "The red and green points must not lie on one line through the origin."),
     ("m3d.model.a_component_cannot_be_pasted_inside", "a component cannot be pasted inside itself"),
     ("m3d.model.a_curve_needs_two_points_or", "A curve needs two points or more."),

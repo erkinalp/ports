@@ -43,6 +43,7 @@ pub mod dims;
 pub mod earcut;
 pub mod edges;
 pub mod error;
+pub mod faceangle;
 pub mod file;
 pub mod freehand;
 pub mod hull;
