@@ -31,7 +31,7 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 - **Terrains from feature lines** (`FP14.civilcraft.12`): `terrains.js` (cleaned terrain records, data from stroked feature
   lines and survey points, triangulation with exterior and interior boundaries, exact line cuts with a setback,
   dependency keys), the project file's `terrains` and `proposedFrom`, feature-line `stroke` and the flatten / stroking
-  helpers, `cleanObjects` / `joinParts` in `terrain_objects`. `civil.terrain` and `tn.*` script ops; 3 tests.
+  helpers, `cleanObjects` / `joinParts` in `terrain_objects`. `civil.terrains` and `tn.*` script ops; 3 tests.
 - **House platforms and free sections** (`FP14.civilcraft.11`): `terrain-section.js` (exact cut along a polyline, locate /
   crossing / square across, lowest, flatten) and `platform.js` (cut and fill depth map and classes, spot levels with
   extremes, plane and ramp pads, saved free-section line cleaning, free section along a line with cut / fill areas, CSV

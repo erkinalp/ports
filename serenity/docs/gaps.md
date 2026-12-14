@@ -236,7 +236,7 @@ baseline is listed here.
   `back` pull), `terrainDeps`, `terrainBuilt`, `terrainViews3d`. Feature lines gained `stroke` and the flatten / stroking
   helpers (`featureline::flatten_pts` / `stroked_pts` / `stroke_of`; arc bulges are still not on `Feature`). The project
   file reads and writes `terrains` (ids `tn<n>` from seq, duplicates/missing made new) and `proposedFrom`; `terrain_objects`
-  has `cleanObjects` and `joinParts`. `tn.*` script ops and `civil.terrain` (set / remove / build / list) with 3 tests
+  has `cleanObjects` and `joinParts`. `tn.*` script ops and `civil.terrains` (set / remove / build / list) with 3 tests
   from test-civilcraft-terrains.mjs. Open: laying a terrain into the proposed surface (`terrainItem` / `piecePatch`,
   `terrainItems`), `terrainContours` / `terrainViews3d` contours and triangles, `terrain-objects.js`'s object parts
   (`objectPart`, `joinedBuild`, `designObjects` — pads / corridors / feature groups are not ported yet), the filters'

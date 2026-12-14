@@ -2651,7 +2651,7 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         "civil.surfaceedit" => crate::civilsurfaceedit::surfaceedit_command(cv, &name)?,
         "civil.extrasurface" => crate::civilextra::extrasurface_command(cv, &name)?,
         "civil.platform" => crate::civilplatform::platform_command(cv, &name)?,
-        "civil.terrain" => crate::civilterrains::terrain_command(cv, &name)?,
+        "civil.terrains" => crate::civilterrains::terrain_command(cv, &name)?,
         "civil.units" => crate::civilunits::units_command(cv, &name)?,
         "civil.gis.use" => cv.use_open(&name)?,
         "civil.gis.use.dlg" => cv.use_cmd(&name)?,

@@ -6,7 +6,7 @@
 //!   report when asked), a sloped pad's heights, or a ramp pad.
 
 use cc_civil::geo::{P2, read_p2, read_p2s};
-use cc_civil::js::num_to_string;
+use cc_civil::js::{arr, num_to_string};
 use cc_civil::platform as pf;
 use serde_json::{Map, Value};
 
@@ -82,7 +82,7 @@ pub fn platform_command(cv: &mut CivilView, name: &str) -> Result<(), String> {
         return Ok(());
     }
     if let Some(p) = v.get("plane") {
-        let pts = crate::civilview::arr(p.get("pts")).to_vec();
+        let pts = arr(p.get("pts")).to_vec();
         let at = read_p2(p.get("at").unwrap_or(&Value::Null));
         let z = p.get("z").and_then(Value::as_f64).ok_or("civil.platform: plane.z is required")?;
         let dir = p.get("dir").and_then(Value::as_f64).unwrap_or(0.0);
