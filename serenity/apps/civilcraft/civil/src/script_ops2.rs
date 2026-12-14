@@ -81,6 +81,7 @@ pub fn handle(reg: &mut Registry, c: &Call) -> R {
         "ground" => crate::script_ground::handle(reg, c),
         "tf" | "treg" => crate::script_terrain::handle(reg, c),
         "se" => crate::script_se::handle(reg, c),
+        "ts" | "plat" => crate::script_platform::handle(reg, c),
         "unit" => crate::script_unit::handle(reg, c),
         _ => None,
     }

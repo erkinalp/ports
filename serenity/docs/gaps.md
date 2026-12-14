@@ -215,6 +215,19 @@ baseline is listed here.
   buttons, the 3D scene's extra-surface contours and pick, and the LandXML / IFC import and export of extra surfaces (the
   formats are not ported at 0.14 yet).
 
+- **House platforms and free sections (FP14.civilcraft.11).** `cc_civil::terrain_section` is `terrain-section.js` (0.8
+  SU.957): lineLength, pointAt, locateOn (offset positive to the right), crossing, squareAcross, the exact `cutSection`
+  along a polyline (triangle-edge crossings from the surface grid, line vertices and ends, runs split where the line
+  leaves the surface, breaks), zAt, lowest and flatten. `cc_civil::platform` is `platform.js` (0.8 SU.914):
+  depthMap (same grid cells as the grid method, region polygons and bounds, auto cell and maxCells), depthClasses
+  (nice step, cut / level / fill classes and legend, classOf), spotLevels (extremes marked), planePad, rampPad,
+  cleanSectionLines (untrusted), polylineSpans, freeSection with regions clipped by cut_fill, freeSectionCsv and
+  freeSectionSvg (the 0.14.0 catalog words). `ts.*` / `plat.*` script ops, `civil.platform` (depth with classes, free
+  section with CSV / SVG in the report, plane, ramp) and 4 tests from the JS tests' terrain-section / platform sections
+  (`apps/civilcraft/civil/tests/platform.rs`). Open: the platform dialog and the pad's side walls (`sides.js`, 0.7.1 —
+  the test's walled pad is reproduced as a flat pad TIN), the saved free-section lines in the project file and the
+  platform panel, and the SVG's `also` / `extra` additions from `model-cut.js`.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

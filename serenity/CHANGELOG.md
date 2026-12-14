@@ -28,6 +28,10 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **House platforms and free sections** (`FP14.civilcraft.11`): `terrain-section.js` (exact cut along a polyline, locate /
+  crossing / square across, lowest, flatten) and `platform.js` (cut and fill depth map and classes, spot levels with
+  extremes, plane and ramp pads, saved free-section line cleaning, free section along a line with cut / fill areas, CSV
+  and SVG). `civil.platform` drives them; `ts.*` / `plat.*` script ops; 4 tests from the JS tests.
 - **Extra TIN surfaces** (`FP14.civilcraft.10`): `extra-surfaces.js`: a project keeps named extra TINs beside the existing
   ground (metadata in `state.surfaces`, triangles in `xtins` outside the history, restored by the undo step), adds,
   removes, renames, shows them, makes one the existing ground (the old ground kept as an extra), saves them as `surfaces`

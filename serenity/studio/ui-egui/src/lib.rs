@@ -63,6 +63,7 @@ pub mod civilmore;
 pub mod civilpanel;
 pub mod civilpics;
 pub mod civilplan;
+pub mod civilplatform;
 pub mod civilpoints;
 pub mod civilprofile;
 pub mod civilpropedit;

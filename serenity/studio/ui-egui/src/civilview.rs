@@ -2650,6 +2650,7 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         "civil.terrainfilter" => crate::civilfilter::terrainfilter_command(cv, &name)?,
         "civil.surfaceedit" => crate::civilsurfaceedit::surfaceedit_command(cv, &name)?,
         "civil.extrasurface" => crate::civilextra::extrasurface_command(cv, &name)?,
+        "civil.platform" => crate::civilplatform::platform_command(cv, &name)?,
         "civil.units" => crate::civilunits::units_command(cv, &name)?,
         "civil.gis.use" => cv.use_open(&name)?,
         "civil.gis.use.dlg" => cv.use_cmd(&name)?,
@@ -3439,5 +3440,29 @@ mod tests {
         crate::civilextra::extrasurface_command(&mut cv, &json!({ "remove": id }).to_string()).unwrap();
         assert!(!cv.project.xtins.contains_key(&id));
         assert!(crate::civilextra::extrasurface_command(&mut cv, "{bad").is_err());
+    }
+
+    #[test]
+    fn platform_command_reports_depth_and_sections() {
+        let mut cv = CivilView::demo().unwrap();
+        crate::civilplatform::platform_command(&mut cv, &json!({ "depth": { "cell": 5, "classes": 1 } }).to_string()).unwrap();
+        assert!(cv.message.contains("cut") && cv.message.contains("fill") && cv.message.contains("classes"), "{}", cv.message);
+        let b = cv.project.eg().surface.as_ref().expect("surface").stats().bounds;
+        let line = json!([{ "x": b.min_x + (b.max_x - b.min_x) * 0.2, "y": (b.min_y + b.max_y) / 2.0 },
+            { "x": b.min_x + (b.max_x - b.min_x) * 0.8, "y": (b.min_y + b.max_y) / 2.0 }]);
+        crate::civilplatform::platform_command(&mut cv, &json!({ "free": { "line": line, "csv": true, "svg": true } }).to_string())
+            .unwrap();
+        assert!(cv.message.starts_with("free section:"), "{}", cv.message);
+        assert!(cv.report.iter().any(|r| r.contains("Distance")), "{}", cv.report.join("|"));
+        assert!(cv.report.iter().any(|r| r.starts_with("<svg")), "an SVG in the report");
+        crate::civilplatform::platform_command(&mut cv, &json!({ "plane": { "pts": [{ "x": 0, "y": 0 }, { "x": 10, "y": 0 }], "at": { "x": 0, "y": 0 }, "z": 100, "dir": 0, "grade": 0.05 } }).to_string()).unwrap();
+        assert!(cv.message.contains("100") && cv.message.contains("100.5"), "{}", cv.message);
+        crate::civilplatform::platform_command(
+            &mut cv,
+            &json!({ "ramp": { "a": { "x": 0, "y": 0 }, "b": { "x": 20, "y": 0 }, "za": 100, "zb": 101, "width": 3 } }).to_string(),
+        )
+        .unwrap();
+        assert!(cv.message.contains("0.05") && cv.message.contains("20"), "{}", cv.message);
+        assert!(crate::civilplatform::platform_command(&mut cv, "{bad").is_err());
     }
 }
