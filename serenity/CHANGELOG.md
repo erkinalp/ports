@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Pad sides and retaining walls** (`FP14.civilcraft.16`): `sides.js` — per-side cut / fill slopes or a vertical wall, the
+  cleaned side settings and their setters, slope parsing and labels, wall runs, quantities, warnings, plan items and
+  solids. `civil.sides` and `sd.*` script ops; 4 tests from a node run. The pad's grading with walls is still open.
 - **Ground from a point cloud** (`FP14.civilcraft.15`): `ground-classify.js` — the progressive morphological filter over
   the lowest point in each cell (stray low points, nearest-cell fill, growing windows, object / noise / filled counts,
   refusals by code). `civil.groundclassify` classifies the project's points; 2 tests (node oracle and the JS test's

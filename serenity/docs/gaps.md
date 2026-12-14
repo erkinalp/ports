@@ -258,6 +258,17 @@ baseline is listed here.
   defaults. Open: the real drone-cloud acceptance run of the JS test (the `site-topo.csv` scene fixture is not in the
   checkout — the test is the oracle and the small-cloud cases), and the dialog / panel that takes the thinned cloud.
 
+- **Pad sides and retaining walls (FP14.civilcraft.16).** `cc_civil::sides` is `sides.js` (0.7.1 71.22): sideDefaults,
+  cleanSides (untrusted; per-side wall / cut / fill, wallT, wallLimit, maxSlope, trailing plain sides dropped),
+  setSide (one side or all), parseSlope (`3`, `3:1`, `33%`, `18.4°`, `vertical`), slopeLabel, wallRuns (consecutive wall
+  rays, a run round the first corner joined, walls all round closed), wallQuantities (length along the pad edge, face
+  area, tallest / average), sideWarnings (`grade.wall.tall`, `grade.slope.steep`, the shared problem shape),
+  wallSceneItems (outer face, ends, ticks every 3 mm of paper, heights at ends / tallest), wallSolids for 3D. `sd.*`
+  script ops and `civil.sides` (parse / label / clean / set / wall quantities / warnings); 4 tests from a node run of
+  the frozen module (`tests/sides.rs`). Open: laying the sides into the pad's grading (`daylightPad` walls / the wall
+  ray kind in `grading.js`, and the wall warnings in the graded pad's problems), the pad's `sides` kept in the project
+  file and cleaned on load, and the pad dialog's side controls / wall plan layers / 3D wall solids in the scene.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

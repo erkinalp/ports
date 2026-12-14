@@ -2651,6 +2651,7 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         "civil.surfaceedit" => crate::civilsurfaceedit::surfaceedit_command(cv, &name)?,
         "civil.extrasurface" => crate::civilextra::extrasurface_command(cv, &name)?,
         "civil.platform" => crate::civilplatform::platform_command(cv, &name)?,
+        "civil.sides" => crate::civilsides::sides_command(cv, &name)?,
         "civil.groundclassify" => crate::civilgroundclassify::groundclassify_command(cv, &name)?,
         "civil.terrains" => crate::civilterrains::terrain_command(cv, &name)?,
         "civil.units" => crate::civilunits::units_command(cv, &name)?,
@@ -3492,5 +3493,21 @@ mod tests {
         crate::civilterrains::terrain_command(&mut cv, &json!({ "remove": id }).to_string()).unwrap();
         assert!(arr(cv.project.state.get("terrains")).is_empty());
         assert!(crate::civilterrains::terrain_command(&mut cv, "{bad").is_err());
+    }
+
+    #[test]
+    fn sides_command_parses_and_cleans() {
+        let mut cv = CivilView::sample();
+        crate::civilsides::sides_command(&mut cv, r#"{ "parse": "3:1" }"#).unwrap();
+        assert!(cv.message.contains("3.0000 H"), "{}", cv.message);
+        crate::civilsides::sides_command(&mut cv, r#"{ "label": 3 }"#).unwrap();
+        assert_eq!(cv.message, "3.00:1 (33.3 %, 18.4°)");
+        crate::civilsides::sides_command(&mut cv, &json!({ "clean": { "edges": [{ "wall": true }] } }).to_string()).unwrap();
+        assert!(cv.message.contains("sides:") && cv.message.contains("edge(s)"), "{}", cv.message);
+        crate::civilsides::sides_command(&mut cv, &json!({ "clean": { "edges": [] } }).to_string()).unwrap();
+        assert!(cv.message.contains("plain pad"), "{}", cv.message);
+        crate::civilsides::sides_command(&mut cv, &json!({ "walls": { "rays": [{ "kind": "wall", "k": 0, "x0": 0, "y0": 0, "x": 1, "y": -1, "z": 100, "z0": 105 }, { "kind": "wall", "k": 0, "x0": 10, "y0": 0, "x": 10, "y": -1, "z": 101, "z0": 105 }] } }).to_string()).unwrap();
+        assert!(cv.message.contains("length 10") && cv.message.contains("face area 45"), "{}", cv.message);
+        assert!(crate::civilsides::sides_command(&mut cv, "{bad").is_err());
     }
 }
