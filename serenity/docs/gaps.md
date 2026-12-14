@@ -16,6 +16,16 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   1,441 es-MX keys) are laid over the frozen 0.5 catalogs. Open: the Properties/Pages labels and the summary
   workbook/report columns. `cargo check -p cc-ui-egui` clean.
 
+- **K.11, quantity changes: the engine (MW.354).** `cc_takeoff::qchanges` is TakeoffCraft 0.14.0's `qchanges.js` so
+  far: `snapshot_of` (one line per estimate row with a quantity: key by item and condition/component, qty to 6 decimals,
+  money in whole cents, rated, the owner of a component and the condition); `diff` (lines matched by key and, between
+  two different files, by name and unit; `new` / `gone` / `changed` / `same`; diff, percent, money; the totals with the
+  sum of money, counts and the net change per unit; `hide_unchanged`); and `clean_qchg` (the record kept in the project
+  file: the before snapshot sliced to 8,000 lines, the kind fallback, long strings cut, the two revisions cleaned).
+  Two tests (`tests/qchanges.rs`) pinned against the JS module run under node on the same estimates
+  (FP14.takeoffcraft.7). Open: `changesCsv` / `changesRows` / `changesPdf` (the file writers), the compare panel, the
+  project storage (the record in the same undo step as the move) and the commands.
+
 - **K.4, supplier stock: the engine, in part (0.8).** `cc_takeoff::supply` is TakeoffCraft 0.14.0's `supply.js` so far:
   `parse_stock` and `parse_lead` (the stock and lead-time words incl. ranges, weeks/months/business days, backorder),
   `read_supply_csv` / `read_supply_rows` (the header columns, quoted money in 1/10000 $, the refusals and warnings),

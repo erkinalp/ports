@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.takeoffcraft.7: TakeoffCraft MW.354 quantity changes, the model — `qchanges.rs` (snapshot_of, diff with key/name matching, new/gone/changed/same, money and percents, totals and byUnit, clean_qchg); 2 tests pinned against the JS module run under node pass. The CSV/worksheet/PDF writers and the panel are open.
 - 2026-12-14 FP14.takeoffcraft.6: TakeoffCraft 0.14.0's supplier check — `supply.rs` check (statuses short/late/unknown/unit, unmatched, critical), problems_of (supply.short / supply.lead / backorder), library_prices (prices into the Library with skipped reasons); 2 more tests pinned against the JS module run under node pass. The Supply panel and order list are open.
 - 2026-12-14 FP14.takeoffcraft.5: TakeoffCraft 0.14.0's supplier stock files, in part — `supply.rs` (parse_stock/parse_lead, read_supply_csv/rows, the project-file store and add_source, needs_of); 3 tests pinned against the JS module run under node pass. check/problems/library_prices and the Supply panel are open.
 - 2026-12-14 FP14.takeoffcraft.4: TakeoffCraft 0.14.0's price memory — `prices.rs` (keyOf, store read/write, used_priced, record_job, stats, find, plan with skipped units, forget/clear/count); 3 tests pinned against the JS module run under node. The Prices panel and learn-from-a-past-takeoff are open.

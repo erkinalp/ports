@@ -21,6 +21,18 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: quantity changes, the model
+
+- **`cc_takeoff::qchanges`** (`apps/takeoffcraft/takeoff/src/qchanges.rs`, TakeoffCraft 0.14.0's `qchanges.js`, MW.354):
+  `snapshot_of` (the estimate's lines: key per item/condition/component, qty to 6 decimals, total in cents, rated, the
+  owner of a component, the condition); `diff` (matched by key and, between two different files, by name and unit;
+  `new` / `gone` / `changed` / `same`; difference, percent, money null when no rate; totals: net money, before/after,
+  counts, net change per unit; `hide_unchanged`); `clean_qchg` (the record the project file keeps: before lines sliced
+  to 8,000, kind fallback, strings cut, revisions cleaned, untrusted input refused).
+- **Tests**: `apps/takeoffcraft/takeoff/tests/qchanges.rs` — 2 tests pinned against the JS module run under node on the
+  same estimates. Pass.
+- **Open**: the CSV / worksheet / PDF writers, the compare panel, the project storage and the commands.
+
 ## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: the supplier check, its problems and prices into the Library
 
 - **`cc_takeoff::supply`** continues (`check`, `problems_of`, `library_prices`, `same_unit`): each need against the

@@ -50,6 +50,7 @@ pub mod packs;
 pub mod pagesize;
 pub mod pickpath;
 pub mod prices;
+pub mod qchanges;
 pub mod roomfill;
 pub mod scaletext;
 pub mod scene3d;
