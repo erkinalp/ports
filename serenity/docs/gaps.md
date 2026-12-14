@@ -148,6 +148,12 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `test-variables.mjs` ported). FP14.modelcraft.15 adds value-box name completion (Tab and a clickable list; not after a unit) and the panel's Last used
   column. Open: per-field name completion outside the value box, the computed-result preview before Enter, and the shared
   unit table / unit preferences (later slice).
+- **ModelCraft Shapes shelf recipes (FP14.modelcraft.22, 0.14.0 / MW.445).** `cc_m3d::shapeshelf` ports lane 1 of
+  `shapes-shelf.js`: 42 recipes in the basic/flat/building groups (extrude/revolve/frame/stepped forms with arcs and
+  rounded rectangles), each with its sizes, limits and defaults; `clamp_sizes`, `make_shape`, `solid_check` (opposite
+  shared edges, outward volume, finite corners, no collapsed faces); the JS lane-1 test ported in
+  `m3d/tests/shapeshelf.rs`. Open: `shapes-shelf-place.js` (placing matrix, shapeMesh, iconFaces, typedSizes),
+  `shapes-shelf-extra.js` (letters/digits, starter models, My shapes) and the shelf panel/tool.
 - **ModelCraft set face angle (FP14.modelcraft.19, 0.14.0 / MW.505).** `cc_m3d::faceangle` ports `face-angle.js`:
   `parseAngle` (degrees, rise:run, percent, signed change), `angleFromLevel`, `hingeOffer`, `faceAnglePlan` /
   `setFaceAngle` (turned plane meets each corner's neighbor planes, coplanar-merge refusal, flat/curved/hinge checks,

@@ -63,6 +63,7 @@ pub mod part;
 pub mod report;
 pub mod script;
 pub mod solids;
+pub mod shapeshelf;
 pub mod soften;
 pub mod sort;
 pub mod units;

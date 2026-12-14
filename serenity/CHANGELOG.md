@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 22
+
+- `FP14.modelcraft.22`: the **Shapes shelf recipes** (0.14 MW.445, lane 1): `cc_m3d::shapeshelf` with the 42 basic,
+  flat and building recipes (boxes, turned forms, frames, stars, gears, letters' flats, stairs, arches, columns,
+  ziggurats, I-beams), each with its named sizes, limits and defaults; `clamp_sizes`, `make_shape` and `solid_check`
+  (closed, outward, finite, no collapsed face); the JS lane-1 test ported. Open: placement math, shelf panel and the
+  letters/starters/My shapes lane.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 21
 
 - `FP14.modelcraft.21`: the ModelCraft toolbar's Modify group gains **Set face angle** and **Freehand** entries (the
