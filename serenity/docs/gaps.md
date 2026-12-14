@@ -170,6 +170,19 @@ app is complete at 0.5; each item says what landed and what it leaves open.
   yet (the mesh extrude still builds square to the sketch and from the sketch plane), and the feature readers do not
   read `start`, `startOffset`, `startFace` or `dir` (the file keeps them only as unknown keys).
 
+- **P5, My objects (FP14.partcraft.5).** `cc_part::my_objects` is `myobjects/folders.js`: `clean_path` (4 levels of 40
+  characters each, whitespace collapsed), `clean_name`, `base_name`, `parent_of`, `join`, `depth_of`, `within`,
+  `folder_paths`, `build_tree` (path and name sorted, objects sorted, `FolderNode::to_json`), `objects_in`,
+  `plan_move_object`, `plan_move_folder` (the `inside`, `exists` and `deep` refusals, the empties that follow and the
+  `map`), `plan_drop_folder`, `plan_remove_folder`, `search` (name, maker, model, category, folder; every word),
+  `still_empty`. From `my-objects-pc.js`: `body_mesh` — a box (24 points, 36 outward indices, corners in the JS's order)
+  or a mesh (at most 200 000 triangles, a triangle with an out-of-range or non-integer index dropped, a non-finite
+  coordinate gives none; strings are numbers for a box's sizes only, as `Number()` is). 3 unit tests ported from
+  `test-myobjects-folders.mjs` and `test-myobjects-pc.mjs`. Open: `meshimport.js` (`repairMesh`, `encodeMesh` /
+  `decodeMesh`, `planarRegions`, the STL / OBJ / 3MF readers) so "Use as a part" is not reachable yet, the My objects
+  panel (`myobjects/my-objects.js`, `mountMyObjectsPc`), the IndexedDB keep-store (`myobjects/keep-store.js`) and the
+  item.json save.
+
 - **P1, units (FP14.partcraft.1).** `cc_part::unit_table` is `unit-table.js` function for function: the 69 rows of
   `UNITS` (exact fractions, π, `$INSUNITS`, `on`, decimals, marks) and `unit`, `unitsOf`, `factor`, `exact`, `convert`,
   `toBase` / `fromBase`, `angleToSlope` / `slopeToAngle`, `unitOfMark` (case-sensitivity, surface marks), `readNumber`,

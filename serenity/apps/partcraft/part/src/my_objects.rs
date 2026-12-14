@@ -1,0 +1,719 @@
+//! My objects: `myobjects/folders.js` (0.14 MW.503, the folder tree of "My objects", DOM-free and server-free) and
+//! PartCraft's `my-objects-pc.js` `bodyMesh` (the object's 3D body as `{ positions (mm), indices }` or none).
+//!
+//! A folder is a path "Kitchen/Sinks" (up to 4 levels, each 1-40 characters: the same rule as the server's filing).
+//! An object's folder is a path string ("" = top level). Every `plan_*` function returns the list of `{ uuid, folder }`
+//! changes to send; nothing is changed here. `body_mesh` is a box (24 points, 12 outward triangles) or a mesh (at most
+//! 200 000 triangles; a triangle with an index out of range is dropped; a non-finite coordinate gives none).
+
+use crate::js;
+use crate::jv;
+use serde_json::Value;
+
+/// Folder levels.
+pub const DEPTH: usize = 4;
+/// Characters in one part of a path.
+pub const PART: usize = 40;
+/// Triangles in one object body.
+pub const MAX_TRIS: usize = 200_000;
+
+fn collapse_ws(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut ws = false;
+    for c in s.chars() {
+        if c.is_whitespace() {
+            if !ws {
+                out.push(' ');
+                ws = true;
+            }
+        } else {
+            out.push(c);
+            ws = false;
+        }
+    }
+    out
+}
+
+/// `cleanPath(s)`: "Kitchen / Sinks/" → "Kitchen/Sinks"; none when it is not a folder (too deep, a part too long);
+/// "" for the top level.
+pub fn clean_path(s: Option<&str>) -> Option<String> {
+    let raw = s.unwrap_or("");
+    let mut parts: Vec<String> = Vec::new();
+    for p in raw.split('/') {
+        let n = js::trim(&collapse_ws(p)).to_string();
+        if !n.is_empty() {
+            parts.push(n);
+        }
+    }
+    if parts.len() > DEPTH || parts.iter().any(|p| p.chars().count() > PART) {
+        return None;
+    }
+    Some(parts.join("/"))
+}
+
+/// `baseName(p)`: the last part of a path.
+pub fn base_name(p: &str) -> String {
+    p.split('/').next_back().unwrap_or("").to_string()
+}
+
+/// `parentOf(p)`: a path without its last part.
+pub fn parent_of(p: &str) -> String {
+    let parts: Vec<&str> = p.split('/').collect();
+    let n = parts.len();
+    if n <= 1 {
+        return String::new();
+    }
+    parts.get(..n.saturating_sub(1)).unwrap_or(&[]).join("/")
+}
+
+/// `join(a, b)`.
+pub fn join(a: &str, b: &str) -> String {
+    if a.is_empty() { b.to_string() } else { format!("{a}/{b}") }
+}
+
+/// `depthOf(p)`.
+pub fn depth_of(p: &str) -> usize {
+    if p.is_empty() { 0 } else { p.split('/').count() }
+}
+
+/// `within(p, root)`: true when `p` is `root` or inside it.
+pub fn within(p: &str, root: &str) -> bool {
+    !root.is_empty() && (p == root || p.starts_with(&format!("{root}/")))
+}
+
+/// `cleanName(s)`: a part has no "/" and is a valid name: the clean name or none.
+pub fn clean_name(s: Option<&str>) -> Option<String> {
+    let n = js::trim(&collapse_ws(s.unwrap_or(""))).to_string();
+    if n.is_empty() || n.contains('/') || n.chars().count() > PART { None } else { Some(n) }
+}
+
+fn field<'a>(v: &'a Value, k: &str) -> Option<&'a Value> {
+    match v {
+        Value::Object(o) => o.get(k),
+        _ => None,
+    }
+}
+fn str_field<'a>(v: &'a Value, k: &str) -> Option<&'a str> {
+    field(v, k).and_then(Value::as_str)
+}
+fn folder_of(c: &Value) -> &str {
+    str_field(c, "folder").unwrap_or("")
+}
+
+/// `folderPaths(cards, empties)`: all folder paths in use or empty, with the ones above them, sorted by name
+/// (`localeCompare` with base sensitivity: case-insensitive first, then as written).
+pub fn folder_paths(cards: &[Value], empties: &[String]) -> Vec<String> {
+    let mut set: Vec<String> = Vec::new();
+    let mut add = |p: &str| {
+        let parts: Vec<&str> = p.split('/').filter(|x| !x.is_empty()).collect();
+        for i in 1..=parts.len() {
+            let path = parts.get(..i).unwrap_or(&[]).join("/");
+            if !set.contains(&path) {
+                set.push(path);
+            }
+        }
+    };
+    for c in cards {
+        add(folder_of(c));
+    }
+    for e in empties {
+        add(e);
+    }
+    set.sort_by(|a, b| cmp_base(a, b));
+    set
+}
+
+/// The JS `localeCompare(b, undefined, { sensitivity: 'base' })` for path names: base letters first, then the
+/// written form as the tie-break.
+fn cmp_base(a: &str, b: &str) -> std::cmp::Ordering {
+    a.to_lowercase().cmp(&b.to_lowercase()).then_with(|| a.cmp(b))
+}
+
+/// One node of the folder tree (`{ path, name, children, objects }`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct FolderNode {
+    pub path: String,
+    pub name: String,
+    pub children: Vec<FolderNode>,
+    pub objects: Vec<Value>,
+}
+
+impl FolderNode {
+    /// The node as the JS object.
+    pub fn to_json(&self) -> Value {
+        jv::obj(vec![
+            ("path", self.path.as_str().into()),
+            ("name", self.name.as_str().into()),
+            ("children", Value::Array(self.children.iter().map(FolderNode::to_json).collect())),
+            ("objects", Value::Array(self.objects.clone())),
+        ])
+    }
+}
+
+/// `buildTree(cards, empties)` → the root node (path "", name "", children and objects sorted by name).
+pub fn build_tree(cards: &[Value], empties: &[String]) -> FolderNode {
+    let paths = folder_paths(cards, empties);
+    let mut nodes: Vec<FolderNode> =
+        paths.iter().map(|p| FolderNode { path: p.clone(), name: base_name(p), children: Vec::new(), objects: Vec::new() }).collect();
+    // children are attached after every node exists: assemble bottom-up by path
+    let mut children_of: Vec<Vec<String>> = vec![Vec::new(); nodes.len()];
+    let mut root_children: Vec<String> = Vec::new();
+    for p in &paths {
+        let parent = parent_of(p);
+        if parent.is_empty() {
+            root_children.push(p.clone());
+        } else if let Some(i) = paths.iter().position(|x| *x == parent)
+            && let Some(v) = children_of.get_mut(i)
+        {
+            v.push(p.clone());
+        }
+    }
+    // sort cards into their folders
+    let mut root_objects: Vec<Value> = Vec::new();
+    let mut objects_of: Vec<Vec<Value>> = vec![Vec::new(); nodes.len()];
+    for c in cards {
+        let folder = folder_of(c);
+        match paths.iter().position(|x| x == folder) {
+            Some(i) => {
+                if let Some(v) = objects_of.get_mut(i) {
+                    v.push(c.clone());
+                }
+            }
+            None => root_objects.push(c.clone()),
+        }
+    }
+    for (i, node) in nodes.iter_mut().enumerate() {
+        node.objects = objects_of.get(i).cloned().unwrap_or_default();
+        node.objects.sort_by(|a, b| cmp_base(&js::string_of(field(a, "name")), &js::string_of(field(b, "name"))));
+    }
+    // build the tree by a recursive walk over the path list (no cycles: paths are clean)
+    fn sub(
+        path: &str,
+        paths: &[String],
+        nodes: &[FolderNode],
+        children_of: &[Vec<String>],
+        visiting: &[String],
+        depth: usize,
+    ) -> Vec<FolderNode> {
+        if depth > DEPTH + 2 {
+            return Vec::new();
+        }
+        let Some(i) = paths.iter().position(|x| x == path) else { return Vec::new() };
+        if visiting.iter().any(|v| v == path) {
+            return Vec::new();
+        }
+        let mut visiting2 = visiting.to_vec();
+        visiting2.push(path.to_string());
+        let mut kids: Vec<FolderNode> = Vec::new();
+        if let Some(list) = children_of.get(i) {
+            for child in list {
+                let mut node = nodes.get(i).cloned().unwrap_or(FolderNode {
+                    path: path.to_string(),
+                    name: base_name(path),
+                    children: Vec::new(),
+                    objects: Vec::new(),
+                });
+                node.path = child.clone();
+                node.name = base_name(child);
+                node.children = sub(child, paths, nodes, children_of, &visiting2, depth.saturating_add(1));
+                // the child's own objects, not the parent's
+                if let Some(ci) = paths.iter().position(|x| x == child)
+                    && let Some(n) = nodes.get(ci)
+                {
+                    node.objects = n.objects.clone();
+                }
+                kids.push(node);
+            }
+        }
+        kids.sort_by(|a, b| cmp_base(&a.name, &b.name));
+        kids
+    }
+    let mut children: Vec<FolderNode> = Vec::new();
+    for child in &root_children {
+        let mut node = FolderNode { path: child.clone(), name: base_name(child), children: Vec::new(), objects: Vec::new() };
+        if let Some(ci) = paths.iter().position(|x| x == child) {
+            if let Some(n) = nodes.get(ci) {
+                node.objects = n.objects.clone();
+            }
+            node.children = sub(child, &paths, &nodes, &children_of, &[], 1);
+        }
+        children.push(node);
+    }
+    children.sort_by(|a, b| cmp_base(&a.name, &b.name));
+    root_objects.sort_by(|a, b| cmp_base(&js::string_of(field(a, "name")), &js::string_of(field(b, "name"))));
+    FolderNode { path: String::new(), name: String::new(), children, objects: root_objects }
+}
+
+/// `objectsIn(cards, path)`: objects in a folder and every folder inside it.
+pub fn objects_in(cards: &[Value], path: &str) -> Vec<Value> {
+    cards.iter().filter(|c| within(folder_of(c), path)).cloned().collect()
+}
+
+/// One change of a plan: `{ uuid, folder }`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Change {
+    pub uuid: String,
+    pub folder: String,
+}
+
+/// The plan of a folder move or removal: its changes, its empty folders and the mapping of paths.
+#[derive(Clone, Debug)]
+pub struct FolderPlan {
+    pub changes: Vec<Change>,
+    pub empties: Vec<String>,
+    map_op: MapOp,
+}
+
+#[derive(Clone, Debug)]
+enum MapOp {
+    Identity,
+    Reroot { from: String, to: String },
+    Remove { path: String },
+}
+
+impl FolderPlan {
+    /// The JS `map(p)`: every path under the old folder mapped to where it lives now.
+    pub fn map(&self, p: &str) -> String {
+        match &self.map_op {
+            MapOp::Identity => p.to_string(),
+            MapOp::Reroot { from, to } => {
+                if within(p, from) {
+                    format!("{to}{}", p.strip_prefix(from.as_str()).unwrap_or(""))
+                } else {
+                    p.to_string()
+                }
+            }
+            MapOp::Remove { path } => {
+                let up = parent_of(path);
+                if p == path {
+                    up
+                } else if within(p, path) {
+                    let rest = p.strip_prefix(path.as_str()).unwrap_or("").strip_prefix('/').unwrap_or("");
+                    join(&up, rest)
+                } else {
+                    p.to_string()
+                }
+            }
+        }
+    }
+}
+
+/// The result of a plan: an error code in words (`folder`, `inside`, `exists`, `deep`), or the plan.
+#[derive(Clone, Debug)]
+pub enum PlanResult {
+    Error(&'static str),
+    Plan(FolderPlan),
+}
+
+/// `planMoveObject(cards, uuid, folder)`: move one object into a folder ("" = top level).
+pub fn plan_move_object(cards: &[Value], uuid: &str, folder: &str) -> PlanResult {
+    let Some(f) = clean_path(Some(folder)) else { return PlanResult::Error("folder") };
+    let Some(c) = cards.iter().find(|c| str_field(c, "uuid") == Some(uuid)) else { return PlanResult::Error("folder") };
+    if folder_of(c) == f {
+        PlanResult::Plan(FolderPlan { changes: Vec::new(), empties: Vec::new(), map_op: MapOp::Identity })
+    } else {
+        PlanResult::Plan(FolderPlan {
+            changes: vec![Change { uuid: uuid.to_string(), folder: f }],
+            empties: Vec::new(),
+            map_op: MapOp::Identity,
+        })
+    }
+}
+
+/// `planMoveFolder(cards, from, to, empties)`: re-root every path under `from` to `to` (rename and move are the same
+/// thing); empties follow.
+pub fn plan_move_folder(cards: &[Value], from: &str, to: &str, empties: &[String]) -> PlanResult {
+    let Some(f) = clean_path(Some(from)).filter(|x| !x.is_empty()) else { return PlanResult::Error("folder") };
+    let Some(t) = clean_path(Some(to)).filter(|x| !x.is_empty()) else { return PlanResult::Error("folder") };
+    let plan = |changes: Vec<Change>, empties: Vec<String>, map_op: MapOp| {
+        PlanResult::Plan(FolderPlan { changes, empties, map_op: map_op.clone() })
+    };
+    if f == t {
+        return plan(Vec::new(), empties.to_vec(), MapOp::Identity);
+    }
+    if within(&t, &f) {
+        return PlanResult::Error("inside");
+    }
+    let re = |p: &str| -> String { if within(p, &f) { format!("{t}{}", p.strip_prefix(f.as_str()).unwrap_or("")) } else { p.to_string() } };
+    let all = folder_paths(cards, empties);
+    if all.contains(&t) && t != f {
+        return PlanResult::Error("exists");
+    }
+    if all.iter().filter(|p| within(p, &f)).any(|p| depth_of(&re(p)) > DEPTH) {
+        return PlanResult::Error("deep");
+    }
+    let changes: Vec<Change> = cards
+        .iter()
+        .filter(|c| within(folder_of(c), &f))
+        .map(|c| Change { uuid: str_field(c, "uuid").unwrap_or("").to_string(), folder: re(folder_of(c)) })
+        .collect();
+    let empties2: Vec<String> = empties.iter().map(|e| re(e)).collect();
+    plan(changes, empties2, MapOp::Reroot { from: f, to: t })
+}
+
+/// `planDropFolder(cards, from, into, empties)`: drag a folder into another ("" = top level): it keeps its name.
+pub fn plan_drop_folder(cards: &[Value], from: &str, into: Option<&str>, empties: &[String]) -> PlanResult {
+    let base_dir = clean_path(into).unwrap_or_default();
+    let to = join(&base_dir, &base_name(from));
+    plan_move_folder(cards, from, &to, empties)
+}
+
+/// `planRemoveFolder(cards, path, empties)`: remove a folder, not its objects: they go up to its parent; folders
+/// inside it go up a level with them.
+pub fn plan_remove_folder(cards: &[Value], path: &str, empties: &[String]) -> PlanResult {
+    let Some(f) = clean_path(Some(path)).filter(|x| !x.is_empty()) else { return PlanResult::Error("folder") };
+    let up = parent_of(&f);
+    let re = |p: &str| -> String {
+        if p == f {
+            up.clone()
+        } else if within(p, &f) {
+            let rest = p.strip_prefix(f.as_str()).unwrap_or("").strip_prefix('/').unwrap_or("");
+            join(&up, rest)
+        } else {
+            p.to_string()
+        }
+    };
+    let changes: Vec<Change> = cards
+        .iter()
+        .filter(|c| within(folder_of(c), &f))
+        .map(|c| Change { uuid: str_field(c, "uuid").unwrap_or("").to_string(), folder: re(folder_of(c)) })
+        .collect();
+    let empties2: Vec<String> = empties.iter().filter(|e| **e != f).map(|e| re(e)).collect();
+    PlanResult::Plan(FolderPlan { changes, empties: empties2, map_op: MapOp::Remove { path: f } })
+}
+
+/// `search(cards, q)`: search all objects by name, maker, model, category or folder (every word must be in one of
+/// them).
+pub fn search(cards: &[Value], q: &str) -> Vec<Value> {
+    let words: Vec<String> = q.to_lowercase().split_whitespace().map(str::to_string).collect();
+    if words.is_empty() {
+        return Vec::new();
+    }
+    cards
+        .iter()
+        .filter(|c| {
+            let fields: Vec<String> = ["name", "maker", "model", "category", "folder"].iter().map(|k| js::string_of(field(c, k))).collect();
+            let hay = fields.join(" \n ").to_lowercase();
+            words.iter().all(|w| hay.contains(w.as_str()))
+        })
+        .cloned()
+        .collect()
+}
+
+/// `stillEmpty(cards, empties)`: empty folders that are still empty (an object arrived in one: they are real folders
+/// now).
+pub fn still_empty(cards: &[Value], empties: &[String]) -> Vec<String> {
+    empties.iter().filter(|e| !cards.iter().any(|c| within(folder_of(c), e))).cloned().collect()
+}
+
+// ---- PartCraft's bodyMesh ---------------------------------------------------------------------------------------
+
+/// A body's 3D mesh: positions (millimetres, x y z per point) and triangle indices.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BodyMesh {
+    pub positions: Vec<f64>,
+    pub indices: Vec<u32>,
+}
+
+/// `Number(v)`: a JSON value as a JS number.
+fn js_number(v: Option<&Value>) -> f64 {
+    match v {
+        None => f64::NAN,
+        Some(Value::Null) => 0.0,
+        Some(Value::Bool(b)) => {
+            if *b {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
+        Some(Value::String(s)) => js::str_num(s),
+        Some(_) => f64::NAN,
+    }
+}
+
+/// `bodyMesh(body)`: the object's 3D body (a box, or a triangle mesh, millimetres) → points and indices, or none.
+pub fn body_mesh(body: &Value) -> Option<BodyMesh> {
+    let ty = str_field(body, "type")?;
+    if ty == "box" {
+        let w = js_number(field(body, "w"));
+        let d = js_number(field(body, "d"));
+        let h = js_number(field(body, "h"));
+        let nz = |v: f64| if v.is_nan() || v == 0.0 { 0.0 } else { v };
+        let x = nz(js_number(field(body, "x")));
+        let y = nz(js_number(field(body, "y")));
+        let z = nz(js_number(field(body, "z")));
+        if !(w > 0.0 && d > 0.0 && h > 0.0) {
+            return None;
+        }
+        let positions =
+            vec![x, y, z, x + w, y, z, x + w, y + d, z, x, y + d, z, x, y, z + h, x + w, y, z + h, x + w, y + d, z + h, x, y + d, z + h];
+        // outward, counter-clockwise from outside: bottom, top, front (low y), right, back, left
+        let q = |a: u32, b: u32, c: u32, e: u32, out: &mut Vec<u32>| {
+            out.extend_from_slice(&[a, b, c, a, c, e]);
+        };
+        let mut indices = Vec::with_capacity(36);
+        q(0, 3, 2, 1, &mut indices);
+        q(4, 5, 6, 7, &mut indices);
+        q(0, 1, 5, 4, &mut indices);
+        q(1, 2, 6, 5, &mut indices);
+        q(2, 3, 7, 6, &mut indices);
+        q(3, 0, 4, 7, &mut indices);
+        return Some(BodyMesh { positions, indices });
+    }
+    if ty == "mesh" {
+        let pos = field(body, "positions")?.as_array()?;
+        let idx = field(body, "indices")?.as_array()?;
+        let n = pos.len().checked_div(3).unwrap_or(0);
+        let tris = idx.len().checked_div(3).unwrap_or(0);
+        if n == 0 || idx.len() < 3 || tris > MAX_TRIS {
+            return None;
+        }
+        let nf = js::f(n);
+        let mut indices: Vec<u32> = Vec::new();
+        let mut i = 0usize;
+        while i.saturating_add(2) < idx.len() {
+            let mut tri: [u32; 3] = [0; 3];
+            let mut ok = true;
+            for (k, slot) in tri.iter_mut().enumerate() {
+                let raw = idx.get(i.saturating_add(k)).and_then(Value::as_f64);
+                match raw {
+                    Some(v) if v.is_finite() && v.trunc() == v && v >= 0.0 && v < nf => {
+                        *slot = js::idx(v).and_then(|x| u32::try_from(x).ok()).unwrap_or(0);
+                    }
+                    _ => {
+                        ok = false;
+                        break;
+                    }
+                }
+            }
+            if ok {
+                indices.extend_from_slice(&tri);
+            }
+            i = i.saturating_add(3);
+        }
+        if indices.is_empty() {
+            return None;
+        }
+        // Number.isFinite only accepts a number
+        let mut positions: Vec<f64> = Vec::with_capacity(n.saturating_mul(3));
+        for v in pos.iter().take(n.saturating_mul(3)) {
+            let x = v.as_f64()?;
+            if !x.is_finite() {
+                return None;
+            }
+            positions.push(x);
+        }
+        return Some(BodyMesh { positions, indices });
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn card(uuid: &str, name: &str, folder: &str) -> Value {
+        json!({"uuid":uuid,"name":name,"maker":"","model":"","category":"x","folder":folder})
+    }
+    fn apply(cs: &[Value], plan: &FolderPlan) -> Vec<Value> {
+        cs.iter()
+            .map(|c| {
+                let uuid = str_field(c, "uuid").unwrap_or("");
+                let mut c = c.clone();
+                if let Some(ch) = plan.changes.iter().find(|x| x.uuid == uuid) {
+                    jv::set(&mut c, "folder", ch.folder.clone().into());
+                }
+                c
+            })
+            .collect()
+    }
+    fn change_folder(c: &Value) -> &str {
+        str_field(c, "folder").unwrap_or("")
+    }
+
+    #[test]
+    fn cleaning_and_paths() {
+        assert_eq!(clean_path(Some(" Kitchen / Sinks/ ")).as_deref(), Some("Kitchen/Sinks"));
+        assert_eq!(clean_path(Some("")).as_deref(), Some(""));
+        assert_eq!(clean_path(None).as_deref(), Some(""));
+        assert_eq!(clean_path(Some("a/b/c/d/e")), None);
+        assert_eq!(clean_path(Some(&"x".repeat(41))), None);
+        assert_eq!(clean_path(Some(&"x".repeat(40))).as_deref(), Some("x".repeat(40).as_str()));
+        assert_eq!(clean_name(Some("a/b")), None);
+        assert_eq!(clean_name(Some("  ")), None);
+        assert_eq!(clean_name(Some(" Kitchen ")).as_deref(), Some("Kitchen"));
+        assert_eq!(base_name("Kitchen/Sinks"), "Sinks");
+        assert_eq!(base_name("Kitchen"), "Kitchen");
+        assert_eq!(base_name(""), "");
+        assert_eq!(parent_of("Kitchen/Sinks"), "Kitchen");
+        assert_eq!(parent_of("Kitchen"), "");
+        assert_eq!(parent_of(""), "");
+        assert_eq!(join("", "b"), "b");
+        assert_eq!(join("a", "b"), "a/b");
+        assert_eq!(depth_of("a/b"), 2);
+        assert_eq!(depth_of(""), 0);
+        assert!(within("a/b", "a"));
+        assert!(within("a", "a"));
+        assert!(!within("ab", "a"));
+        assert!(!within("a", ""));
+        assert_eq!(folder_paths(&[json!({"folder":"a/b"})], &["c".to_string()]), ["a", "a/b", "c"]);
+    }
+
+    #[test]
+    fn the_tree_plans_and_search() {
+        let names = [("u0", "Basin"), ("u1", "Tap"), ("u2", "Oven"), ("u3", "Bin"), ("u4", "Chair")];
+        let mut cards: Vec<Value> = names
+            .iter()
+            .map(|(u, n)| {
+                let mut c = card(u, n, "");
+                if *u == "u1" {
+                    jv::set(&mut c, "maker", "Acme".into());
+                }
+                c
+            })
+            .collect();
+        let plan = |r: PlanResult| -> FolderPlan {
+            match r {
+                PlanResult::Plan(p) => p,
+                PlanResult::Error(e) => panic!("unexpected error {e}"),
+            }
+        };
+        let err = |r: PlanResult| -> &'static str {
+            match r {
+                PlanResult::Error(e) => e,
+                PlanResult::Plan(_) => "no error",
+            }
+        };
+        cards = apply(&cards, &plan(plan_move_object(&cards, "u0", "Kitchen")));
+        cards = apply(&cards, &plan(plan_move_object(&cards, "u1", "Kitchen")));
+        cards = apply(&cards, &plan(plan_move_object(&cards, "u2", "Kitchen/Sinks")));
+        let tree = build_tree(&cards, &[]);
+        assert_eq!(tree.children.len(), 1);
+        assert_eq!(tree.children[0].name, "Kitchen");
+        let k = &tree.children[0];
+        let k_objs: Vec<String> = k.objects.iter().map(|c| str_field(c, "name").unwrap_or("").to_string()).collect();
+        assert_eq!(k_objs, ["Basin", "Tap"]);
+        assert_eq!(k.children[0].path, "Kitchen/Sinks");
+        assert_eq!(str_field(&k.children[0].objects[0], "name"), Some("Oven"));
+        assert_eq!(tree.objects.len(), 2);
+        assert_eq!(objects_in(&cards, "Kitchen").len(), 3);
+        assert_eq!(objects_in(&cards, "Kitchen/Sinks").len(), 1);
+        // move: same folder is no change; too deep or unknown object is an error
+        match plan_move_object(&cards, "u0", "Kitchen") {
+            PlanResult::Plan(p) => assert!(p.changes.is_empty()),
+            PlanResult::Error(_) => panic!(),
+        }
+        assert_eq!(err(plan_move_object(&cards, "u0", "a/b/c/d/e")), "folder");
+        assert_eq!(err(plan_move_object(&cards, "nope", "x")), "folder");
+        // search finds it in its folder, by name, maker or folder
+        let hit = search(&cards, "oven");
+        assert_eq!(hit.len(), 1);
+        assert_eq!(change_folder(&hit[0]), "Kitchen/Sinks");
+        assert_eq!(search(&cards, "acme").len(), 1);
+        assert_eq!(search(&cards, "kitchen").len(), 3);
+        assert_eq!(search(&cards, "tap kitchen").len(), 1);
+        assert_eq!(search(&cards, "").len(), 0);
+        assert_eq!(search(&cards, "zzz").len(), 0);
+        // remove Sinks: its object is in Kitchen again, nothing deleted
+        let rm = plan(plan_remove_folder(&cards, "Kitchen/Sinks", &["Kitchen/Sinks".to_string(), "Empty".to_string()]));
+        assert_eq!(rm.changes.len(), 1);
+        assert_eq!(rm.changes[0].uuid, "u2");
+        assert_eq!(rm.changes[0].folder, "Kitchen");
+        assert_eq!(rm.empties, ["Empty"]);
+        let cs = apply(&cards, &rm);
+        assert_eq!(cs.len(), 5);
+        assert_eq!(change_folder(cs.iter().find(|c| str_field(c, "uuid") == Some("u2")).unwrap_or(&Value::Null)), "Kitchen");
+        // remove a top folder with a folder inside: subfolders go up with it
+        let deep: Vec<Value> = names
+            .iter()
+            .enumerate()
+            .map(|(i, (u, n))| {
+                let f = if i == 0 {
+                    "A/B/C"
+                } else if i == 1 {
+                    "A"
+                } else {
+                    ""
+                };
+                card(u, n, f)
+            })
+            .collect();
+        let rm = plan(plan_remove_folder(&deep, "A", &[]));
+        assert_eq!(rm.changes.iter().find(|c| c.uuid == "u0").map(|c| c.folder.as_str()), Some("B/C"));
+        assert_eq!(rm.changes.iter().find(|c| c.uuid == "u1").map(|c| c.folder.as_str()), Some(""));
+        // rename and move folders
+        let mv = plan(plan_move_folder(&cs, "Kitchen", "Cook", &["Kitchen/Deep".to_string()]));
+        assert_eq!(mv.changes.len(), 3);
+        assert!(mv.changes.iter().all(|c| c.folder == "Cook"));
+        assert_eq!(mv.empties[0], "Cook/Deep");
+        assert_eq!(mv.map("Kitchen/x"), "Cook/x");
+        assert_eq!(err(plan_move_folder(&cs, "Kitchen", "Kitchen/Sinks", &[])), "inside");
+        match plan_move_folder(&cs, "Kitchen", "Kitchen", &[]) {
+            PlanResult::Plan(p) => assert!(p.changes.is_empty()),
+            PlanResult::Error(_) => panic!(),
+        }
+        let xy = vec![card("a", "A", "X"), card("b", "B", "Y")];
+        assert_eq!(err(plan_move_folder(&xy, "X", "Y", &[])), "exists");
+        let deep2 = vec![card("a", "A", "X/p/q"), card("b", "B", "Z/y/y")];
+        assert_eq!(err(plan_move_folder(&deep2, "X", "Z/y/y/X", &[])), "deep");
+        let dr = plan(plan_drop_folder(&cs, "Kitchen", Some("Home"), &[]));
+        assert!(dr.changes.iter().all(|c| c.folder == "Home/Kitchen"));
+        match plan_drop_folder(&cs, "Kitchen", Some(""), &[]) {
+            PlanResult::Plan(p) => assert!(p.changes.is_empty()),
+            PlanResult::Error(_) => panic!(),
+        }
+        let hk = vec![card("a", "A", "H/K")];
+        let dr = plan(plan_drop_folder(&hk, "H/K", Some(""), &[]));
+        assert_eq!(dr.changes[0].folder, "K");
+        assert_eq!(still_empty(&cs, &["Kitchen".to_string(), "Nothing".to_string()]), ["Nothing"]);
+        // the mapping of a removal
+        let rm2 = plan(plan_remove_folder(&deep, "A", &[]));
+        assert_eq!(rm2.map("A/B/C"), "B/C");
+        assert_eq!(rm2.map("A"), "");
+        assert_eq!(rm2.map("Z"), "Z");
+        // the tree serialises to the JS node shape
+        let j = tree.to_json();
+        assert_eq!(j.get("path").and_then(Value::as_str), Some(""));
+        assert_eq!(j.get("children").and_then(Value::as_array).map(|a| a.len()), Some(1));
+    }
+
+    #[test]
+    fn body_mesh_makes_a_box_and_a_mesh() {
+        let m = body_mesh(&json!({"type":"box","x":-215.9,"y":-381,"z":558.8,"w":431.8,"d":381,"h":304.8})).expect("box");
+        assert_eq!(m.indices.len(), 36);
+        assert_eq!(m.positions.len(), 24);
+        let mut vol = 0.0;
+        let pos = |j: usize| m.positions.get(j).copied().unwrap_or(0.0);
+        let idx = |j: usize| m.indices.get(j).copied().unwrap_or(0).saturating_mul(3) as usize;
+        let mut i = 0usize;
+        while i.saturating_add(2) < m.indices.len() {
+            let a = idx(i);
+            let b = idx(i.saturating_add(1));
+            let c = idx(i.saturating_add(2));
+            let (ax, ay, az) = (pos(a), pos(a.saturating_add(1)), pos(a.saturating_add(2)));
+            let (bx, by, bz) = (pos(b), pos(b.saturating_add(1)), pos(b.saturating_add(2)));
+            let (cx, cy, cz) = (pos(c), pos(c.saturating_add(1)), pos(c.saturating_add(2)));
+            vol += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6.0;
+            i = i.saturating_add(3);
+        }
+        let want = 431.8 * 381.0 * 304.8;
+        assert!((vol / want - 1.0).abs() < 1e-12, "{vol} vs {want}");
+        let tet =
+            body_mesh(&json!({"type":"mesh","positions":[0,0,0,10,0,0,0,10,0,0,0,10],"indices":[0,2,1,0,1,3,0,3,2,1,2,3]})).expect("tet");
+        assert_eq!(tet.indices.len(), 12);
+        let open = body_mesh(&json!({"type":"mesh","positions":[0,0,0,10,0,0,0,10,0,0,0,10],"indices":[0,2,1,0,1,3]})).expect("open");
+        assert_eq!(open.indices.len(), 6);
+        let bad = body_mesh(&json!({"type":"mesh","positions":[0,0,0,1,0,0,0,1,0],"indices":[0,1,9,0,1,2]})).expect("bad triangle dropped");
+        assert_eq!(bad.indices.len(), 3);
+        assert!(body_mesh(&Value::Null).is_none());
+        assert!(body_mesh(&json!({"type":"box","w":0,"d":1,"h":1})).is_none());
+        assert!(body_mesh(&json!({"type":"mesh","positions":[0,null,0],"indices":[0,0,0]})).is_none());
+        assert!(body_mesh(&json!({"type":"mesh","positions":[0,"a",0],"indices":[0,0,0]})).is_none());
+        assert!(body_mesh(&json!({"type":"box","w":"10","d":2,"h":1})).is_some());
+        // indices that are not numbers (numbers only: Number.isInteger) leave no triangles
+        assert!(body_mesh(&json!({"type":"mesh","positions":[0,0,0,1,0,0,0,1,0],"indices":["0",1,2]})).is_none());
+    }
+}

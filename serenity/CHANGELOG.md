@@ -27,6 +27,10 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **My objects** (FP14.partcraft.5): `myobjects/folders.js` in `cc_part::my_objects` — cleanPath, cleanName, paths,
+  buildTree, objectsIn, planMoveObject / planMoveFolder / planDropFolder / planRemoveFolder with their map, search,
+  stillEmpty — and PartCraft's `bodyMesh` (box or mesh, 200 000 triangles). 3 unit tests; `meshimport.js` and the panel
+  are not ported.
 - **Extrude along a line, the start offset** (FP14.partcraft.4): `extrude-dir.js` in `cc_part::extrude_dir` — `leanOf`
   (the 1° minimum lean), `shearMatrix`, `leanedPoint` — and `start-offset.js` in `cc_part::start_offset` — `startMoves`,
   `startFrame` (offset or face start, the face's own plane through a resolver). 4 unit tests; the kernels do not call

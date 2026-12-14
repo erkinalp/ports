@@ -66,6 +66,7 @@ pub mod kernel_edge;
 pub mod kernel_section;
 pub mod measure;
 pub mod meshfaces;
+pub mod my_objects;
 pub mod omap;
 pub mod params;
 pub mod params_part;
