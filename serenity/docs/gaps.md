@@ -117,6 +117,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `wind_asce7::wind_case` wraps `floorCase` for wind forces. Two tests from `tests/tools/frame/test-wind-seismic.mjs`
   (FEMA worked examples and closed forms; floor/wind case loads). Open: `cleanLoads`/`loads-sources`, the frame solver
   and the loads panel.
+- **D19, plate world placement (FP14.detailcraft.17).** `cc_detail::plate_shape` gains `rotation_for`, `world_loops`,
+  `world_corners` and `plate_from_world` (3-D loops, normal, thickness and holes; tidy/fit/length axis/turn-over and the
+  plate coordinates), with tidy/fit helpers. One test with node oracle values (square plate, world loops/corners).
+  Open: model member outline fields/version-3 files and the marks/holes/drawings/NC/IFC integration.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

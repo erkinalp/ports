@@ -23,6 +23,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.17`: shaped plate world placement (FX.852): `plate_shape::rotation_for`, `world_loops`,
+  `world_corners` and `plate_from_world`.
 - `FP14.detailcraft.16`: ASCE 7 loads (`loads-asce7.js`): `cc_detail::loads_asce7` (periods, Cs, ELF storey forces,
   rigid-floor load cases, drift check) and `wind_asce7::wind_case`.
 - `FP14.detailcraft.15`: RC anchorage (0.9 `RC.1`): `cc_detail::rc::anchorage` (ACI 318-19 and EN 1992-1-1

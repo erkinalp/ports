@@ -130,6 +130,8 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.17: DetailCraft plate world placement (`plate.js`): rotationFor, worldLoops,
+  worldCorners, plateFromWorld; 1 test.
 - 2026-12-14 FP14.detailcraft.16: DetailCraft ASCE 7 loads (`loads-asce7.js`, `windCase`): periods, Cs, ELF,
   floor/wind load cases, drift check; 2 tests from the shared frame test.
 - 2026-12-14 FP14.detailcraft.15: DetailCraft RC anchorage (`rc/anchorage.js`): ACI/EC2 development, hooks, laps and

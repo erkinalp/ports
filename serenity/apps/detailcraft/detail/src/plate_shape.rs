@@ -753,3 +753,245 @@ mod tests {
         assert_eq!(files[0]["name"], json!("p1 t12 S355 x2.dxf"));
     }
 }
+
+fn tidy_outline(o: &Value) -> Value {
+    let (outer, inner) = outline_loops(o);
+    let tidy = |l: &[Pt]| tidy_loop(l.to_vec(), true);
+    let oo = tidy(&outer);
+    let ii: Vec<Vec<Pt>> = inner.iter().map(|l| tidy(l)).collect();
+    outline_from_loops(&oo, &ii)
+}
+fn from_lower_left(o: &Value) -> Value {
+    let (outer, inner) = outline_loops(o);
+    let mut at = 0usize;
+    for (i, p) in outer.iter().enumerate() {
+        if let Some(q) = outer.get(at)
+            && (p[0] < q[0] - 0.01 || (p[0] < q[0] + 0.01 && p[1] < q[1]))
+        {
+            at = i;
+        }
+    }
+    let mut pts: Vec<Pt> = outer.iter().skip(at).copied().collect();
+    pts.extend(outer.iter().take(at).copied());
+    outline_from_loops(&pts, &inner)
+}
+/// The rotation (deg) that turns the frame of start → end so its v lies along `want`.
+pub fn rotation_for(start: [f64; 3], end: [f64; 3], want: [f64; 3]) -> f64 {
+    let f0 = crate::geom::frame(start, end, 0.0);
+    let d = atan2(-crate::geom::dot(want, f0.u), crate::geom::dot(want, f0.v)) * 180.0 / PI;
+    round((((d % 360.0) + 360.0) % 360.0) * 1e6) / 1e6 % 360.0
+}
+fn frame_of_json(part: &Value) -> Option<crate::geom::Frame> {
+    let f = part.get("frame")?;
+    let v3 = |k: &str| -> Option<[f64; 3]> {
+        let a = f.get(k)?.as_array()?;
+        Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2)?.as_f64()?])
+    };
+    Some(crate::geom::Frame {
+        o: v3("o")?,
+        x: v3("x")?,
+        u: v3("u")?,
+        v: v3("v")?,
+        len: f.get("len").and_then(Value::as_f64).unwrap_or(0.0),
+    })
+}
+/// World points of a built plate's loops at height v from its middle plane: [outer, …inner].
+pub fn world_loops(part: &Value, v: f64, max_deg: f64) -> Vec<Vec<[f64; 3]>> {
+    let o = outline_of(part);
+    let Some(f) = frame_of_json(part) else {
+        return Vec::new();
+    };
+    let voff = part.get("voff").and_then(Value::as_f64).unwrap_or(0.0);
+    let (outer, inner) = outline_loops(&o);
+    let mut loops: Vec<Vec<Pt>> = vec![outer];
+    loops.extend(inner);
+    loops.iter().map(|l| tessellate(l, max_deg).into_iter().map(|[x, y]| crate::geom::to_world(&f, x, y, v, voff)).collect()).collect()
+}
+/// Every corner of the plate's solid, both faces (for views and extents).
+pub fn world_corners(part: &Value) -> Vec<[f64; 3]> {
+    let t = part.pointer("/profile/t").and_then(Value::as_f64).unwrap_or(0.0);
+    let mut out = Vec::new();
+    for v in [-t / 2.0, t / 2.0] {
+        if let Some(outer) = world_loops(part, v, 7.5).into_iter().next() {
+            out.extend(outer);
+        }
+    }
+    out
+}
+fn parse_loops3(v: &Value) -> Option<Vec<Vec<[f64; 4]>>> {
+    let mut loops = Vec::new();
+    for l in v.as_array()? {
+        let mut lp = Vec::new();
+        for p in l.as_array()? {
+            let a = p.as_array()?;
+            let x = a.first()?.as_f64()?;
+            let y = a.get(1)?.as_f64()?;
+            let z = a.get(2)?.as_f64()?;
+            let b = a.get(3).and_then(Value::as_f64).unwrap_or(0.0);
+            lp.push([x, y, z, b]);
+        }
+        loops.push(lp);
+    }
+    Some(loops)
+}
+fn straight_along(pts: &[Pt], y: f64) -> f64 {
+    let mut s = 0.0;
+    each(pts, |a, b, k| {
+        if k == 0.0 && (a[1] - y).abs() < 0.05 && (b[1] - y).abs() < 0.05 {
+            s += (b[0] - a[0]).abs();
+        }
+    });
+    s
+}
+/// A plate from points in space (loops3 = [outer, …inner], each [[X,Y,Z, bulge?]] on one plane, normal, thickness, holes).
+/// → `{ start, end, rotation, t, L, w, outline|null, holes }` or `{ error }`.
+pub fn plate_from_world(input: &Value) -> Value {
+    let Some(loops3) = input.get("loops3").and_then(parse_loops3).filter(|l| !l.is_empty()) else {
+        return json!({ "error": "points" });
+    };
+    let normal_v = input.get("normal").and_then(Value::as_array).cloned().unwrap_or_default();
+    let normal = [
+        normal_v.first().and_then(Value::as_f64).unwrap_or(0.0),
+        normal_v.get(1).and_then(Value::as_f64).unwrap_or(0.0),
+        normal_v.get(2).and_then(Value::as_f64).unwrap_or(0.0),
+    ];
+    let n0 = crate::geom::norm(normal);
+    let n = positive_dir(n0);
+    let flip = crate::geom::dot(n, n0) < 0.0;
+    let o = loops3.first().and_then(|l| l.first()).map_or([0.0; 3], |p| [p[0], p[1], p[2]]);
+    let zaxis = if n[2].abs() < 0.9 { [0.0, 0.0, 1.0] } else { [0.0, 1.0, 0.0] };
+    let e1 = crate::geom::norm(crate::geom::cross(zaxis, n));
+    let e2 = crate::geom::cross(n, e1);
+    let flat = |p: [f64; 4]| -> [f64; 2] {
+        let d = crate::geom::sub([p[0], p[1], p[2]], o);
+        [crate::geom::dot(d, e1), crate::geom::dot(d, e2)]
+    };
+    let mut loops2: Vec<Vec<Value>> = Vec::new();
+    for l in &loops3 {
+        loops2.push(
+            l.iter()
+                .map(|p| {
+                    let q = flat(*p);
+                    if p[3] != 0.0 { json!([q[0], q[1], if flip { -p[3] } else { p[3] }]) } else { json!([q[0], q[1]]) }
+                })
+                .collect(),
+        );
+    }
+    let first = clean_outline(
+        &json!({ "pts": loops2.first().cloned().unwrap_or_default(), "inner": loops2.iter().skip(1).cloned().collect::<Vec<_>>() }),
+    );
+    if let Some(e) = first.get("error") {
+        return json!({ "error": e });
+    }
+    let first_outline = tidy_outline(first.get("outline").unwrap_or(&Value::Null));
+    let (outer0, inner0) = outline_loops(&first_outline);
+    let mut axis = length_axis(&outer0);
+    let c = cos(axis);
+    let s = sin(axis);
+    let mut x = crate::geom::add(crate::geom::mul(e1, c), crate::geom::mul(e2, s));
+    if crate::geom::dot(positive_dir(x), x) < 0.0 {
+        axis += PI;
+        x = crate::geom::mul(x, -1.0);
+    }
+    let u = crate::geom::cross(n, x);
+    let (c2, s2) = (cos(axis), sin(axis));
+    let turn = |p: Pt| -> Value {
+        if p[2] != 0.0 {
+            json!([p[0] * c2 + p[1] * s2, -p[0] * s2 + p[1] * c2, p[2]])
+        } else {
+            json!([p[0] * c2 + p[1] * s2, -p[0] * s2 + p[1] * c2])
+        }
+    };
+    let turned_outer: Vec<Value> = outer0.iter().map(|p| turn(*p)).collect();
+    let turned_inner: Vec<Vec<Value>> = inner0.iter().map(|l| l.iter().map(|p| turn(*p)).collect()).collect();
+    let clean_o = clean_outline(&json!({ "pts": turned_outer, "inner": turned_inner }));
+    if let Some(e) = clean_o.get("error") {
+        return json!({ "error": e });
+    }
+    let mut fit = fit_outline(clean_o.get("outline").unwrap_or(&Value::Null));
+    let mut face = n;
+    let mut u_axis = u;
+    let w_fit = fit.get("w").and_then(Value::as_f64).unwrap_or(0.0);
+    let fit_outline_v = fit.get("outline").cloned().unwrap_or(Value::Null);
+    let fit_pts = loop_pts(fit_outline_v.get("pts").unwrap_or(&Value::Null));
+    if straight_along(&fit_pts, w_fit / 2.0) > straight_along(&fit_pts, -w_fit / 2.0) + 1.0 {
+        let dy = fit.get("dy").and_then(Value::as_f64).unwrap_or(0.0);
+        let mirrored = mirror_outline(&fit_outline_v);
+        if let Some(m) = fit.as_object_mut() {
+            m.insert("outline".into(), mirrored);
+            m.insert("dy".into(), json!(-dy));
+        }
+        u_axis = crate::geom::mul(u_axis, -1.0);
+        face = crate::geom::mul(n, -1.0);
+    }
+    let fixed = from_lower_left(fit.get("outline").unwrap_or(&Value::Null));
+    if let Some(m) = fit.as_object_mut() {
+        m.insert("outline".into(), fixed);
+    }
+    let dx = fit.get("dx").and_then(Value::as_f64).unwrap_or(0.0);
+    let dy = fit.get("dy").and_then(Value::as_f64).unwrap_or(0.0);
+    let l = fit.get("L").and_then(Value::as_f64).unwrap_or(0.0);
+    let w = fit.get("w").and_then(Value::as_f64).unwrap_or(0.0);
+    let start_v = crate::geom::add(crate::geom::add(o, crate::geom::mul(x, dx)), crate::geom::mul(u_axis, dy));
+    let start = [r3(start_v[0]), r3(start_v[1]), r3(start_v[2])];
+    let end_v = crate::geom::add(start_v, crate::geom::mul(x, l));
+    let end = [r3(end_v[0]), r3(end_v[1]), r3(end_v[2])];
+    let thickness = input.get("thickness").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let outline_v = fit.get("outline").cloned().unwrap_or(Value::Null);
+    let outline = if is_rectangle(&outline_v, l, w) { Value::Null } else { outline_v };
+    let holes: Vec<Value> = input
+        .get("holes")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|h| {
+            let at = h.get("at").and_then(Value::as_array).cloned().unwrap_or_default();
+            let av = [
+                at.first().and_then(Value::as_f64).unwrap_or(0.0),
+                at.get(1).and_then(Value::as_f64).unwrap_or(0.0),
+                at.get(2).and_then(Value::as_f64).unwrap_or(0.0),
+            ];
+            let d = crate::geom::sub(av, start);
+            json!({ "face": "plate", "x": r3(crate::geom::dot(d, x)), "y": r3(crate::geom::dot(d, u_axis)), "d": h.get("d").cloned().unwrap_or(Value::Null) })
+        })
+        .collect();
+    json!({
+        "start": [start[0], start[1], start[2]], "end": [end[0], end[1], end[2]],
+        "rotation": rotation_for(start, end, face), "t": round(thickness * 100.0) / 100.0, "L": l, "w": w,
+        "outline": outline, "holes": holes
+    })
+}
+
+#[cfg(test)]
+mod world_tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn plate_from_world_and_world_geometry() {
+        let r = plate_from_world(&json!({
+            "loops3": [[[0, -100, 0], [1000, -100, 0], [1000, 100, 0], [0, 100, 0]]],
+            "normal": [0, 0, 1], "thickness": 12, "holes": [{ "at": [500, 0, 0], "d": 22 }]
+        }));
+        assert_eq!(r["start"], json!([0.0, 0.0, 0.0]));
+        assert_eq!(r["end"], json!([1000.0, 0.0, 0.0]));
+        assert_eq!(r["rotation"].as_f64(), Some(0.0));
+        assert_eq!(r["t"].as_f64(), Some(12.0));
+        assert_eq!(r["L"].as_f64(), Some(1000.0));
+        assert_eq!(r["w"].as_f64(), Some(200.0));
+        assert_eq!(r["outline"], Value::Null);
+        assert_eq!(r["holes"][0], json!({ "face": "plate", "x": 500.0, "y": 0.0, "d": 22 }));
+        assert_eq!(rotation_for([0.0, 0.0, 0.0], [1000.0, 0.0, 0.0], [0.0, 1.0, 0.0]), 270.0);
+        let part = json!({
+            "length": 1000, "profile": { "b": 200, "t": 12 },
+            "frame": { "o": [0, 0, 0], "x": [1, 0, 0], "u": [0, 1, 0], "v": [0, 0, 1], "len": 1000 }, "voff": 0
+        });
+        let loops = world_loops(&part, 0.0, 90.0);
+        assert_eq!(loops.len(), 1);
+        assert_eq!(loops[0][0], [0.0, -100.0, 0.0]);
+        assert_eq!(loops[0][2], [1000.0, 100.0, 0.0]);
+        let corners = world_corners(&part);
+        assert_eq!(corners.len(), 8);
+        assert_eq!(corners[0], [0.0, -100.0, -6.0]);
+        assert_eq!(corners[4], [0.0, -100.0, 6.0]);
+    }
+}
