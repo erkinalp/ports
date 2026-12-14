@@ -21,6 +21,19 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: pick linework and measure the path
+
+- **`cc_takeoff::pickpath`** (`apps/takeoffcraft/takeoff/src/pickpath.rs`, TakeoffCraft 0.14.0's `pickpath.js`, 0.8
+  SU.880): pick a drawing's own vector linework and measure the whole connected path — `candidates_at` (paths near the
+  pointer), `chain_from` (the seed and everything joined end to end within the gap; a clean junction beats a gap and
+  the smaller bend wins), `loops_around` (closed paths with a point inside, smallest first), `trim_last`,
+  `path_points`, `path_length` (bridged gaps included), `path_area` (shoelace) and `step_gap`. It reads the existing
+  `SnapIndex` (`seg_at` added).
+- **Tests**: `apps/takeoffcraft/takeoff/tests/pickpath.rs` — 2 tests ported from the JS "Pick linework to measure"
+  section (the connected path, gaps, the T junction, undo per segment, candidates, nested loops, tolerance steps, a
+  2,000-segment run). Pass.
+- **Open**: the pick tool in the sheet view, DWG/DXF opening as sheets, the CAD count and set tools (the rest of K.7).
+
 ## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: the ten arc methods, the engine
 
 - **`cc_takeoff::arcs`** (`apps/takeoffcraft/takeoff/src/arcs.rs`, the shared `arcs/arcs.js`): the eleven ways to draw an

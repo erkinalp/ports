@@ -48,6 +48,7 @@ pub mod model;
 pub mod overlay;
 pub mod packs;
 pub mod pagesize;
+pub mod pickpath;
 pub mod roomfill;
 pub mod scaletext;
 pub mod scene3d;

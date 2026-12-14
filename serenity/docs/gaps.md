@@ -16,6 +16,14 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   1,441 es-MX keys) are laid over the frozen 0.5 catalogs. Open: the Properties/Pages labels and the summary
   workbook/report columns. `cargo check -p cc-ui-egui` clean.
 
+- **K.7, pick linework to measure: the engine (0.8).** `cc_takeoff::pickpath` is TakeoffCraft 0.14.0's
+  `pickpath.js`: `candidates_at` (the paths near the pointer, nearest first), `chain_from` (the seed and everything
+  joined to it end to end within the gap; at a junction the way that bends least is followed), `loops_around` (closed
+  paths with the point inside, smallest first), `trim_last`, `path_points`, `path_length`, `path_area`, `inside` and
+  `step_gap`. It reads the Rust `SnapIndex` (a `seg_at` accessor was added). Two tests ported from the JS "Pick
+  linework to measure" section (FP14.takeoffcraft.3). Open: the pick tool in the sheet view, DWG/DXF opening as
+  sheets, the CAD count and set tools (the rest of K.7).
+
 - **K.12, arc methods: the engine (0.9).** `cc_takeoff::arcs` is TakeoffCraft 0.14.0's `arcs/arcs.js` (lib/arcs, also
   the shared solver): `circle3`, `arc_through`, `solve` for the eleven methods (Continue included), `pointer_value`,
   `drag`, `sweep`, the three points and the end tangent. `cc_takeoff::arcmethods` is `arcmethods.js`: the ten methods in
