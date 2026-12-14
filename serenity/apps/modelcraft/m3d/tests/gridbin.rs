@@ -50,4 +50,37 @@ fn grid_bin_table_fit_rings_and_clearances() {
     let tris = loft(&[(0.0, ring.clone()), (2.0, ring.clone())]);
     let e = extent(&tris);
     assert!(close(volume(&tris), 200.0, 1e-6) && close(e.width, 10.0, 1e-9) && close(e.depth, 10.0, 1e-9) && close(e.height, 2.0, 1e-9));
+
+    // the pure half of the baseplate: split counts and margins
+    assert!(split_cells(5, 0.0, 0.0, Some(220.0), false).unwrap().len() == 1);
+    assert!(split_cells(6, 0.0, 0.0, Some(220.0), false).unwrap().len() == 2);
+    assert!(split_cells(10, 0.0, 0.0, Some(220.0), false).unwrap().len() == 2);
+    let five = split_cells(5, 0.0, 0.0, Some(100.0), false).unwrap();
+    assert!(five.len() == 3 || five.iter().map(|(_, c)| *c).collect::<Vec<_>>() == vec![2, 2, 1], "5 cells on a 100 bed: 3 pieces");
+    assert!(split_cells(3, 0.0, 0.0, Some(30.0), false).is_err(), "a bed under one unit refused");
+    assert!(split_cells(3, 0.0, 0.0, None, false).unwrap() == vec![(0, 3)]);
+    let m = margin_of(&json!(3)).unwrap();
+    assert!(m == Margin { l: 3.0, r: 3.0, f: 3.0, b: 3.0 });
+    assert!(margin_of(&json!(-1)).is_err(), "a negative margin refused");
+    assert!(margin_of(&json!({"l": 1, "r": 2, "f": 3, "b": 4})).unwrap() == Margin { l: 1.0, r: 2.0, f: 3.0, b: 4.0 });
+    // the cutter skins are closed solids
+    let closed = |t: &[[[f64; 3]; 3]]| -> bool {
+        let mut e: std::collections::HashMap<(String, String), i32> = std::collections::HashMap::new();
+        let key = |p: [f64; 3]| format!("{:.6},{:.6},{:.6}", p[0], p[1], p[2]);
+        for [a, b, c] in t {
+            for (p, q) in [(a, b), (b, c), (c, a)] {
+                *e.entry((key(*p), key(*q))).or_insert(0) += 1;
+            }
+        }
+        e.iter().all(|((a, b), n)| *n == 1 && e.get(&(b.clone(), a.clone())).copied() == Some(1))
+    };
+    for t in [
+        hole_skin(0.0, 0.0, 0.0, "magnet", &fit, 0.0),
+        hole_skin(0.0, 0.0, -1.0, "screw", &fit, 0.0),
+        plate_hole(0.0, 0.0, "both", &fit, 3.4),
+        cell_cut(0.0, 0.0, 0.0),
+        dove(0.0, 0.0, 1.0, 0.0, 0.0, 2.0, true),
+    ] {
+        assert!(closed(&t), "cutter skin is closed");
+    }
 }

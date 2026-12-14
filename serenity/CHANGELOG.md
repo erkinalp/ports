@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 26
+
+- `FP14.modelcraft.26`: the grid bin/baseplate **cutters and split** (0.13 MW.102): `split_cells` (fewest pieces to fit the
+  bed, margins and tabs), `margin_of` (0–30, number or sides), `prism_yz`, `hole_skin` (magnet/screw/both holes),
+  `plate_hole`, `dove` (tab and socket trapezoids) and `cell_cut` (a baseplate socket cutter); the split/margin tests
+  and closed-skin checks extended in `m3d/tests/gridbin.rs`. Open: binSolid/baseplateSolids with the join/cut booleans.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 25
 
 - `FP14.modelcraft.25`: the grid bin/baseplate **layout** (0.13 MW.102): `cc_m3d::gridbin` with the 42 mm GRID table,

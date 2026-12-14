@@ -152,7 +152,9 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   half of `grid-bin-solid.js`: GRID (42 mm pitch, foot/socket/lip profiles, margins, limits), cleanFit (clamped copies,
   invalid values take defaults), ringPts/ring_rings, footHalf/footLevels/footRing, socketHalf/socketLevels/socketRing,
   lipHalf, fitClearances, loft skins, volume and extent; the table/ring/clearance assertions of the JS test ported.
-  Open: binSolid and baseplateSolids (join/cut booleans), plate holes/tabs, stats/refusal codes, the dialog.
+  FP14.modelcraft.26 adds split_cells, margin_of, prism_yz, hole_skin, plate_hole, dove and cell_cut (the pure cutters and
+  split rules, closed-skin checks in the test). Open: binSolid and baseplateSolids (join/cut booleans), stats/refusal
+  codes and the dialog.
 - **ModelCraft Shapes shelf recipes (FP14.modelcraft.22, 0.14.0 / MW.445).** `cc_m3d::shapeshelf` ports lane 1 of
   `shapes-shelf.js`: 42 recipes in the basic/flat/building groups (extrude/revolve/frame/stepped forms with arcs and
   rounded rectangles), each with its sizes, limits and defaults; `clamp_sizes`, `make_shape`, `solid_check` (opposite

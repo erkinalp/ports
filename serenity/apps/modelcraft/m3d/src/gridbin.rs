@@ -3,6 +3,8 @@
 
 use serde_json::Value;
 
+use crate::error::{Error, Res};
+
 pub const MAX_TRIS: usize = 100_000;
 pub const GROUP_MAX_TRIS: usize = 8000;
 pub const MAX_BIN_UNITS: i64 = 8;
@@ -322,4 +324,171 @@ pub fn fit_clearances(fit: &Fit, kind: &str) -> Vec<Clearance> {
         }
     }
     out
+}
+
+/// The cells of one axis split to fit the bed: [[first cell, count]…] (the fewest pieces). None when no bed.
+pub fn split_cells(total: i64, m_lo: f64, m_hi: f64, bed: Option<f64>, tabs: bool) -> Res<Vec<(i64, i64)>> {
+    let Some(bed) = bed.filter(|b| *b > 0.0) else { return Ok(vec![(0, total)]) };
+    let p = GRID.pitch;
+    for k in 1..=total {
+        let mut caps: Vec<i64> = Vec::new();
+        for i in 0..k {
+            let m = (if i == 0 { m_lo } else { 0.0 }) + (if i == k - 1 { m_hi } else { 0.0 });
+            let allow = if tabs && i < k - 1 { GRID.tab_depth } else { 0.0 };
+            caps.push(((bed - m - allow) / p + 1e-9).floor() as i64);
+        }
+        if caps.iter().any(|c| *c < 1) {
+            continue;
+        }
+        let mut rest = total;
+        let mut out: Vec<(i64, i64)> = Vec::new();
+        let mut at = 0i64;
+        for i in 0..k {
+            let c = caps.get(i as usize).copied().unwrap_or(0).min(((rest as f64) / ((k - i) as f64)).ceil() as i64);
+            out.push((at, c));
+            at += c;
+            rest -= c;
+        }
+        if rest == 0 {
+            return Ok(out);
+        }
+    }
+    Err(Error::Msg(format!("bed: the bed is too small for a piece of one unit (min {})", p + if tabs { GRID.tab_depth } else { 0.0 })))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Margin {
+    pub l: f64,
+    pub r: f64,
+    pub f: f64,
+    pub b: f64,
+}
+/// The margins around a baseplate: a number for all four, or {l, r, f, b}; each 0 … 30.
+pub fn margin_of(m: &Value) -> Res<Margin> {
+    let numv = |v: Option<&Value>| -> f64 {
+        match v {
+            Some(Value::Number(x)) => x.as_f64().unwrap_or(f64::NAN),
+            Some(Value::String(s)) => s.parse::<f64>().ok().filter(|x| x.is_finite()).unwrap_or(f64::NAN),
+            _ => 0.0,
+        }
+    };
+    let m = match m {
+        Value::Number(x) => {
+            let v = x.as_f64().unwrap_or(f64::NAN);
+            Margin { l: v, r: v, f: v, b: v }
+        }
+        Value::Object(o) => Margin { l: numv(o.get("l")), r: numv(o.get("r")), f: numv(o.get("f")), b: numv(o.get("b")) },
+        _ => Margin { l: 0.0, r: 0.0, f: 0.0, b: 0.0 },
+    };
+    for v in [m.l, m.r, m.f, m.b] {
+        if !(0.0..=30.0).contains(&v) {
+            return Err(Error::Msg("margin: a margin must be 0 to 30".into()));
+        }
+    }
+    Ok(m)
+}
+
+/// A polygon in the (y, z) plane (counter-clockwise, a fan from its first point stays inside), run along x from x0 to x1.
+pub fn prism_yz(poly: &[P2], x0: f64, x1: f64) -> Vec<[[f64; 3]; 3]> {
+    let mut tris: Vec<[[f64; 3]; 3]> = Vec::new();
+    let n = poly.len();
+    let a = |x: f64, p: P2| -> [f64; 3] { [x, p[0], p[1]] };
+    for i in 1..n.saturating_sub(1) {
+        let p0 = poly[0];
+        let pi = poly[i];
+        let pj = poly[(i + 1) % n];
+        tris.push([a(x1, p0), a(x1, pi), a(x1, pj)]);
+        tris.push([a(x0, p0), a(x0, pj), a(x0, pi)]);
+    }
+    for i in 0..n {
+        let p = poly[i];
+        let q = poly[(i + 1) % n];
+        tris.push([a(x0, p), a(x0, q), a(x1, q)]);
+        tris.push([a(x0, p), a(x1, q), a(x1, p)]);
+    }
+    tris
+}
+
+/// A hole going up from z0: magnet (wide, magnetH deep), screw (narrow, screwH deep) or both stepped; base = the z the
+/// depth is counted from (0 on a bin's bottom, the floor of a plate's sockets).
+pub fn hole_skin(x: f64, y: f64, z0: f64, kind: &str, fit: &Fit, base: f64) -> Vec<[[f64; 3]; 3]> {
+    let rm = fit.magnet_d / 2.0;
+    let rs = fit.screw_d / 2.0;
+    if kind == "magnet" {
+        return loft(&[(z0, circle_pts(x, y, rm)), (base + fit.magnet_h, circle_pts(x, y, rm))]);
+    }
+    if kind == "screw" {
+        return loft(&[(z0, circle_pts(x, y, rs)), (base + fit.screw_h, circle_pts(x, y, rs))]);
+    }
+    let zm = base + fit.magnet_h;
+    let zs = base + fit.screw_h;
+    if zs <= zm {
+        return loft(&[(z0, circle_pts(x, y, rm)), (zm, circle_pts(x, y, rm))]);
+    }
+    loft(&[(z0, circle_pts(x, y, rm)), (zm, circle_pts(x, y, rm)), (zm, circle_pts(x, y, rs)), (zs, circle_pts(x, y, rs))])
+}
+
+/// A plan trapezoid from the cut line (at 0) out to depth, neck narrow at the line, wide at the end; a tab (grow 0) or a
+/// socket (grow the gap), standing from z0 to z1, along x or y.
+#[allow(clippy::too_many_arguments)]
+pub fn dove(cx: f64, cy: f64, dir: f64, grow: f64, z0: f64, z1: f64, along_x: bool) -> Vec<[[f64; 3]; 3]> {
+    let dep = GRID.tab_depth + grow;
+    let nk = GRID.tab_neck / 2.0 + grow;
+    let en = GRID.tab_end / 2.0 + grow;
+    let back = 0.3 + if grow != 0.0 { 0.3 } else { 0.0 };
+    let poly = [[-back, -nk], [0.0, -nk], [dep, -en], [dep, en], [0.0, nk], [-back, nk]];
+    let map = |p: P2| -> P2 { if along_x { [cx + dir * p[0], cy + p[1]] } else { [cx + p[1], cy + dir * p[0]] } };
+    let mut ring: Vec<P2> = poly.iter().map(|p| map(*p)).collect();
+    let mut a = 0.0;
+    for i in 0..ring.len() {
+        let p = ring[i];
+        let q = ring[(i + 1) % ring.len()];
+        a += p[0] * q[1] - q[0] * p[1];
+    }
+    if a < 0.0 {
+        ring.reverse();
+    }
+    loft(&[(z0, ring.clone()), (z1, ring)])
+}
+
+/// A hole in a plate: magnet holes go down from the socket's floor, a screw hole goes through when it is as deep as the floor.
+pub fn plate_hole(x: f64, y: f64, kind: &str, fit: &Fit, f: f64) -> Vec<[[f64; 3]; 3]> {
+    let rm = fit.magnet_d / 2.0;
+    let rs = fit.screw_d / 2.0;
+    let up = f + 0.3;
+    let screw_through = fit.screw_h >= f;
+    let sz = if screw_through { -1.0 } else { f - fit.screw_h };
+    if kind == "magnet" {
+        return loft(&[(f - fit.magnet_h, circle_pts(x, y, rm)), (up, circle_pts(x, y, rm))]);
+    }
+    if kind == "screw" {
+        return loft(&[(sz, circle_pts(x, y, rs)), (up, circle_pts(x, y, rs))]);
+    }
+    let zm = f - fit.magnet_h;
+    if sz >= zm {
+        return loft(&[(zm, circle_pts(x, y, rm)), (up, circle_pts(x, y, rm))]);
+    }
+    loft(&[(sz, circle_pts(x, y, rs)), (zm, circle_pts(x, y, rs)), (zm, circle_pts(x, y, rm)), (up, circle_pts(x, y, rm))])
+}
+
+/// The cutter of one baseplate cell's socket: the socket profile capped by the cell's rib, from the floor F up.
+pub fn cell_cut(cx: f64, cy: f64, f: f64) -> Vec<[[f64; 3]; 3]> {
+    let sock = socket_levels();
+    let mut rings: Vec<(f64, Vec<P2>)> = Vec::new();
+    if f == 0.0 {
+        let (_, hw, r) = sock.first().copied().unwrap_or((0.0, 0.0, 0.0));
+        rings.push((-1.0, ring_pts(cx, cy, hw, hw, [r, r, r, r])));
+    }
+    let p = GRID.pitch;
+    let lim = p / 2.0 - GRID.rib / 2.0;
+    let pick = |g: f64, hw: f64, r: f64, cx: f64, cy: f64| -> (f64, Vec<P2>) { (f + g, ring_pts(cx, cy, hw, hw, [r, r, r, r])) };
+    for (g, hw, r) in sock.iter().take(3) {
+        rings.push(pick(*g, *hw, *r, cx, cy));
+    }
+    let gc = GRID.socket_c1 + GRID.socket_s + (lim - socket_half(GRID.socket_c1 + GRID.socket_s));
+    let rl = lim - (p / 2.0 - GRID.plate_r);
+    rings.push(pick(gc, lim, rl, cx, cy));
+    rings.push(pick(socket_height(), lim, rl, cx, cy));
+    rings.push(pick(socket_height() + 1.0, lim, rl, cx, cy));
+    loft(&rings)
 }
