@@ -43,6 +43,7 @@ pub mod earcut;
 pub mod edges;
 pub mod error;
 pub mod file;
+pub mod freehand;
 pub mod hull;
 pub mod i18n;
 pub mod js;

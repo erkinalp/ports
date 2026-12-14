@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.4: ModelCraft freehand stroke fitting (0.14 MW.347 freehand.js) in cc_m3d::freehand (fitStroke/smoothingTol/planeBasis/fitCircle/curvePolyline/strokeError/interiorPoint/cleanSettings); JS test ported; Freehand tool open.
 - 2026-12-14 FP14.modelcraft.3: ModelCraft convex hull (0.13 MW.105 convex-hull.js) in cc_m3d::hull (hullTris/boxTris, weld, coplanar merge, stats, refusals); test ported from convex-hull.mjs; Wrap dialog/placement open.
 - 2026-12-14 FP14.modelcraft.2: ModelCraft 0.14.0 help (110 English topics compiled in, 61 new / 49 updated) and the 0.14.0 en + es-MX catalogs merged into assets/lang/modelcraft (6,979 en / 5,814 es-MX keys added; 0.5 keys kept).
 - 2026-12-14 FP14.modelcraft.1: ModelCraft building class/status on placements (saved, cleaned, copied), IFC4 classed elements with Status property sets and BaseQuantities, folder flattening; Model report by tag/material/component with CSV (cc_m3d::report + bclass); commands model.edit=class/report and model.report; mrep/bc lang keys en + es-MX; 4 ported tests.

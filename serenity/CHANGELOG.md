@@ -21,6 +21,11 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 4
+
+- `FP14.modelcraft.4`: `cc_m3d::freehand` — turning a hand-drawn stroke into a line, circle or smooth curve with few
+  points (0.14 MW.347 `freehand.js`), with the JS fitting test ported; the Freehand tool is open.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 3
 
 - `FP14.modelcraft.3`: `cc_m3d::hull` — the convex hull and axis-aligned box of a point cloud (0.13 MW.105
