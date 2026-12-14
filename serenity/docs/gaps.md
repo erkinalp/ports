@@ -130,6 +130,9 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `cleanMeshLayers`, `layMesh` (cover, start corner/flip, lap steps, stagger, shift, openings cut with `minus`, dropped
   slivers, wire counts, laid area and steel kg), `assignMarks` (M1 full types, M1a cut sizes) and `meshList` rows/totals.
   One test on a slab layer. Open: `meshWires` (3D wires) and the mesh UI/element integration.
+- **D22, RC loose-bar helpers (FP14.detailcraft.20).** `cc_detail::rc::loose` ports `barFor`, `bends`, `classify`
+  (S/L/U/T/K), `tidy`, `arcVertex` and `cleanLoose` (untrusted saved bars with host/fileLength/phase). One test against
+  node oracle values. Open: `readRebar` (IFC swept-disk/curve reader), `looseGroups` and the model's `rc.loose` store.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

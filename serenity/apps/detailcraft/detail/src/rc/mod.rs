@@ -6,6 +6,7 @@ pub mod aci318;
 pub mod anchorage;
 pub mod bars;
 pub mod laps;
+pub mod loose;
 pub mod mesh;
 pub mod schedule;
 pub mod section;
