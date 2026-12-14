@@ -79,6 +79,7 @@ pub mod spectrum_asce7;
 pub mod stair;
 pub mod state;
 pub mod store;
+pub mod supply;
 pub mod transform;
 pub mod undo_report;
 pub mod wind_asce7;

@@ -23,6 +23,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.25`: supplier stock engine (0.8 EG.51): `cc_detail::supply` CSV, file part, matching, checks and
+  problems.
 - `FP14.detailcraft.24`: DSTV NC1 shaped plate contours (FX.852): `writeNc1` AK/IK true contour rows with arc radii.
 - `FP14.detailcraft.23`: RC mesh 3D wires (0.14 `MW.407`): `rc::mesh::mesh_wires`.
 - `FP14.detailcraft.22`: clipboard shape fields and `setAttach` (FX.852): paste remaps copied assembly links to the
