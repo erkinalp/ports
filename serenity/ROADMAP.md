@@ -130,6 +130,9 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.11: DetailCraft connection templates (`conn-templates.js`): template clean/replace,
+  file and local lists, project `connTemplates` add/remove/save/read, end-plate fitting (width, gauge, column
+  stiffener width/clip); endplate defaults gain the 0.14 `cst*` params and `stiffFull`/`maxStiffClip`; 2 tests.
 - 2026-12-14 FP14.detailcraft.10: DetailCraft RC section and ACI 318-19 checks (`rc-section.js`, `rc-aci318.js`):
   strain-compatibility sections, beam flexure/shear, P–M interaction and pmRatio, torsion threshold; 2 tests from the
   shared frame test.

@@ -21,7 +21,7 @@ const MAX_N: f64 = 10_001.0;
 pub fn defaults_of(kind: &str) -> Option<Value> {
     Some(match kind {
         "endplate" => {
-            serde_json::json!({ "tp": 20, "width": 180, "extTop": 0, "extBottom": 0, "boltD": 20, "hole": 22, "grade": "A325", "rows": 4, "pitch": 75, "gauge": 100, "allowance": 30, "weld": 8, "plateGrade": "A36" })
+            serde_json::json!({ "tp": 20, "width": 180, "extTop": 0, "extBottom": 0, "boltD": 20, "hole": 22, "grade": "A325", "rows": 4, "pitch": 75, "gauge": 100, "allowance": 30, "weld": 8, "plateGrade": "A36", "cstSides": 0, "cstT": 12, "cstWidth": 0, "cstClip": 20, "cstWeld": 6 })
         }
         "sheartab" => {
             serde_json::json!({ "tp": 10, "width": 115, "boltD": 20, "hole": 22, "grade": "A325", "rows": 3, "pitch": 75, "edge": 38, "ev": 0, "gap": 13, "eh": 65, "allowance": 30, "weld": 6, "plateGrade": "A36" })
@@ -46,6 +46,15 @@ pub fn defaults_ref(kind: &str) -> Option<&'static Value> {
         ["endplate", "sheartab", "baseplate", "splice", "gusset"].into_iter().filter_map(|k| defaults_of(k).map(|v| (k, v))).collect()
     });
     all.iter().find(|(k, _)| *k == kind).map(|(_, v)| v)
+}
+
+/// `stiffFull(cp)`: the full width of a column stiffener, from the web face to the flange tip, to 0.1 mm down.
+pub fn stiff_full(p: &P) -> f64 {
+    ((p.bf() - p.tw()) * 5.0 + 1e-9).floor() / 10.0
+}
+/// `maxStiffClip(w, L)`: largest clip of a column stiffener's corners at the web (half its width, a quarter of its length).
+pub fn max_stiff_clip(w: f64, l: f64) -> f64 {
+    min(w / 2.0, l / 4.0)
 }
 
 /// AISC Design Guide 1, 2nd ed., Table 2.3: [rod, hole, min. washer, min. washer thickness] (in).

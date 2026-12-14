@@ -84,6 +84,14 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   and tension-controlled points, Pn,max caps), `pmRatio` and `torsionThreshold`. Two tests ported from the hand-worked
   assertions in `tests/tools/frame/test-rc.mjs`. Open: `rc-design.js` (member checks from the frame solution,
   magnification, slenderness, Bresler biaxial), `frame-concrete.js`, `frame-model/solve` and the RC/concrete panel.
+- **D13, connection templates and column stiffener parameters (FP14.detailcraft.11).** `cc_detail::conn_templates`
+  ports `cleanTemplate`, `templateFromConn`, `withTemplate`, `templateFileText`, `readTemplateFile`, local storage
+  helpers, `fitEndPlate` and `planUse`; the endplate defaults gain the 0.14 `cstSides/cstT/cstWidth/cstClip/cstWeld`
+  fields and `connections.rs` gains `stiffFull`/`maxStiffClip`; the model gains `Tx::add_template`/`remove_template`
+  and reads `connTemplates` in files (ids `t<n>`, bad templates dropped, bad numbers to defaults). Two tests from the
+  templates section of `test-detailcraft-cstiff.mjs`. Open: the column flange stiffener plates and welds themselves
+  in `build`/`connections` (with the reference's clipped outline, widths/clips warnings and weld lengths), which
+  needs the shaped-plate build/model support; the Templates dialog/panel and commands.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

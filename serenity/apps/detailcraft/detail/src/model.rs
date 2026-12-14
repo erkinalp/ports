@@ -1193,6 +1193,37 @@ impl Tx<'_> {
         self.st().connections_mut().push(JVal::from(made));
         Ok(Value::from(id))
     }
+    /// `addTemplate(tpl)` (0.14 MW.502): keeps a connection template in the project; returns its id.
+    pub fn add_template(&mut self, tpl: Option<&Value>) -> Res<String> {
+        let c = crate::conn_templates::clean_template(tpl.unwrap_or(&Value::Null)).ok_or_else(|| t0("model.err.template"))?;
+        let list = arr(self.s.get("connTemplates")).to_vec();
+        let ty = c.get("type").and_then(Value::as_str).unwrap_or("");
+        let name = c.get("name").and_then(Value::as_str).unwrap_or("").to_lowercase();
+        let had = list.iter().find(|x| {
+            let lower = x.get("name").and_then(Value::as_str).unwrap_or("").to_lowercase();
+            x.get("type").and_then(Value::as_str) == Some(ty) && lower == name
+        });
+        if had.is_none() && list.len() >= crate::conn_templates::MAX_TEMPLATES {
+            return Err(t0("model.err.template"));
+        }
+        let id = match had.and_then(|h| h.get("id")).and_then(Value::as_str) {
+            Some(s) => s.to_string(),
+            None => self.next_id("t"),
+        };
+        let mut with_id = c;
+        if let Some(m) = with_id.as_object_mut() {
+            m.insert("id".into(), Value::from(id.clone()));
+        }
+        let next = crate::conn_templates::with_template(&Value::Array(list), &with_id);
+        self.st().insert("connTemplates", next);
+        Ok(id)
+    }
+    /// `removeTemplate(id)`.
+    pub fn remove_template(&mut self, id: &str) {
+        let kept: Vec<Value> =
+            arr(self.s.get("connTemplates")).iter().filter(|x| x.get("id").and_then(Value::as_str) != Some(id)).cloned().collect();
+        self.st().insert("connTemplates", Value::Array(kept));
+    }
     pub fn update_connection(&mut self, id: Option<&Value>, params: Option<&Value>) -> Res<()> {
         let idx = self.recs("connections").iter().position(|x| strict_eq(x.get("id"), id)).ok_or_else(|| t0("model.err.conn-gone"))?;
         let cur = self.recs("connections").get(idx).map_or(Value::Null, JVal::to_value);
@@ -1782,6 +1813,23 @@ fn read_core<M: MemberSrc, C: ConnSrc, FT: Jsv>(
     put(&mut s, "phases", Value::Array(phases));
     let pp = field(j.get("numbering"), "perPhase").and_then(Value::as_bool) != Some(false);
     put(&mut s, "numbering", json!({ "perPhase": pp }));
+    // 0.14 MW.502: connection templates kept in the project; bad ones dropped, valid ones kept with ids
+    let mut tpls = Value::Array(Vec::new());
+    if let Some(a) = j.get("connTemplates").and_then(Value::as_array) {
+        for x in a.iter().take(crate::conn_templates::MAX_TEMPLATES) {
+            if let Some(c) = crate::conn_templates::clean_template(x) {
+                let id = uid(clean_text(x.get("id"), 20), "t");
+                let mut o = c;
+                if let Some(m) = o.as_object_mut() {
+                    m.insert("id".into(), Value::from(id));
+                }
+                tpls = crate::conn_templates::with_template(&tpls, &o);
+            }
+        }
+    }
+    if tpls.as_array().is_some_and(|a| !a.is_empty()) {
+        put(&mut s, "connTemplates", tpls);
+    }
     put(&mut s, "issues", Value::Array(list_of(j.get("issues"), 20000).iter().filter_map(clean_issue).map(Value::Object).collect()));
     let seq0 = crate::js::or(num(j.get("seq")), 1.0);
     put(&mut s, "seq", n(crate::js::max(seq0, max_seq + 1.0)));

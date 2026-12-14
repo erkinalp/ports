@@ -23,6 +23,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.11`: connection templates (0.14 `MW.502`): `cc_detail::conn_templates` (clean/replace, file and
+  local lists, end-plate fitting and `planUse`), model `connTemplates` add/remove/save/read, endplate `cst*` defaults,
+  and `stiffFull`/`maxStiffClip`.
 - `FP14.detailcraft.10`: RC section and ACI 318-19 checks (0.8 `SU.1056`): `cc_detail::rc::section` (bars, layers,
   strain compatibility, neutral axis) and `rc::aci318` (beam flexure/shear, required As, interaction diagram,
   pmRatio, torsion threshold).

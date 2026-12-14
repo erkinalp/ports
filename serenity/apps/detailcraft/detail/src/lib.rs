@@ -34,6 +34,7 @@ pub mod build;
 pub mod clash;
 pub mod clipboard;
 pub mod congestion;
+pub mod conn_templates;
 pub mod connections;
 pub mod csv;
 pub mod cutfile;
