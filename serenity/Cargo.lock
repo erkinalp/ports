@@ -789,6 +789,8 @@ dependencies = [
  "cc-lang",
  "libm",
  "serde_json",
+ "unicode-general-category",
+ "unicode-normalization",
 ]
 
 [[package]]

@@ -307,10 +307,9 @@ impl ModelView {
         let j: Value = serde_json::from_str(arg).map_err(|_| "model.edit: text3d-place:{\"text\",\"height\",\"depth\"}".to_string())?;
         let s = |k: &str| j.get(k).and_then(Value::as_str).unwrap_or("").to_string();
         let (text, height, depth) = (s("text"), s("height"), s("depth"));
-        let u = self.tools.host.model.units.clone();
         let text = text.trim_end_matches(cc_m3d::js::is_ws).to_string();
-        let h = cc_m3d_tools::units::parse_length(&height, &u);
-        let d = if depth.trim_matches(cc_m3d::js::is_ws).is_empty() { Some(0.0) } else { cc_m3d_tools::units::parse_length(&depth, &u) };
+        let h = self.parse_len(&height);
+        let d = if depth.trim_matches(cc_m3d::js::is_ws).is_empty() { Some(0.0) } else { self.parse_len(&depth) };
         let bad = |v: &mut ModelView, key: &str| {
             v.text_dlg = Some(Text3dDlg { text: text.clone(), height: height.clone(), depth: depth.clone(), err: mt(key, &[]) });
         };

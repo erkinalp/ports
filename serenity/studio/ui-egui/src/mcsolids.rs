@@ -260,8 +260,9 @@ impl ModelView {
     /// The dialog's Add storey: the next level 3 above the last row (0 with none, or when the last cannot be read).
     pub fn storeys_add(&mut self) {
         let u = self.tools.host.model.units.clone();
+        let names = cc_m3d_tools::units::variable_names(&self.tools.host.model.variables, &u);
         let Some(StoreysDlg { rows, .. }) = self.storeys_dlg.as_mut() else { return };
-        let z = rows.last().and_then(|(_, e)| cc_m3d_tools::units::parse_length(e, &u));
+        let z = rows.last().and_then(|(_, e)| cc_m3d_tools::units::parse_length_named(e, &u, names.as_ref()));
         let name = mt("app.storeys.level", &[("n", &(rows.len() + 1).to_string())]);
         rows.push((name, cc_m3d::units::format_length(z.map_or(0.0, |z| z + 3.0), &u)));
     }
@@ -304,8 +305,11 @@ impl ModelView {
     /// The dialog's Save: each row needs a name and an elevation; no two at one elevation.
     pub fn storeys_save(&mut self, rows: Vec<(String, String)>) {
         let u = self.tools.host.model.units.clone();
-        let parsed: Vec<(String, Option<f64>)> =
-            rows.iter().map(|(n, e)| (cc_m3d::js::trim(n).to_string(), cc_m3d_tools::units::parse_length(e, &u))).collect();
+        let names = cc_m3d_tools::units::variable_names(&self.tools.host.model.variables, &u);
+        let parsed: Vec<(String, Option<f64>)> = rows
+            .iter()
+            .map(|(n, e)| (cc_m3d::js::trim(n).to_string(), cc_m3d_tools::units::parse_length_named(e, &u, names.as_ref())))
+            .collect();
         let fail = |v: &mut ModelView, key: &str| {
             v.storeys_dlg = Some(StoreysDlg { rows: rows.clone(), err: mt(key, &[]) });
         };
@@ -396,6 +400,7 @@ impl ModelView {
         self.wrap_dialog_ui(ctx, act);
         self.report_dialog_ui(ctx, act);
         self.soften_dialog_ui(ctx, act);
+        self.vars_dialog_ui(ctx, act);
     }
 }
 

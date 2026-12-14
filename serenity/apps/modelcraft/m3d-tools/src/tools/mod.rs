@@ -33,7 +33,7 @@ use crate::infer::{Axes3, InferOpts, SkipFn, Snap, infer, pick, pick_dim, pick_s
 use crate::js::{hypot2, jmax, jmin};
 use crate::overlay::Overlay;
 use crate::scene::{LocalCache, Scene};
-use crate::units::{Value, format_length, parse_value};
+use crate::units::{Value, format_length};
 
 pub use draw::{ArcCenterTool, ArcTool, CircleTool, LineTool, RectTool};
 pub use edit::{EraseTool, FollowTool, OffsetTool, PaintTool, PushTool};
@@ -767,10 +767,16 @@ impl Tools {
     /// The value box: a typed length, list, point, offset, count or factor.
     pub fn value(&mut self, text: &str) -> Res<bool> {
         self.host.units_read.set(true);
-        let Some(v) = parse_value(text, &self.host.units.clone()) else {
+        let unit = self.host.units.clone();
+        let names = crate::units::variable_names(&self.host.model.variables, &unit);
+        let Some(v) = crate::units::parse_value_named(text, &unit, names.as_ref()) else {
             self.host.print(t0("m3d.tool.type_a_length"));
             return Ok(false);
         };
+        if let crate::units::Value::Error(msg) = &v {
+            self.host.print(msg.clone());
+            return Ok(true);
+        }
         let r = self.with_tool(|x, t| x.value(t, &v, text), Ret::False)?;
         Ok(r != Ret::False)
     }

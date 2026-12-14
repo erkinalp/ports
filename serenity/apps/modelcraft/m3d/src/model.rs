@@ -300,6 +300,8 @@ pub struct Model {
     pub scenes: Vec<Scene>,
     pub tags: Vec<Tag>,
     pub units: String,
+    /// 0.14 MW.274: the model's variables [{name, text}] (variables.js); replaced, never edited in place.
+    pub variables: Vec<crate::variables::Variable>,
     pub next_id: f64,
     v: f64,
     unsafe_version: f64,
@@ -375,6 +377,7 @@ impl Model {
             scenes: Vec::new(),
             tags: Vec::new(),
             units: "ft-in".into(),
+            variables: Vec::new(),
             next_id: 1.0,
             v: 0.0,
             unsafe_version: 0.0,
@@ -407,6 +410,7 @@ impl Model {
         self.scenes = Vec::new();
         self.tags = Vec::new();
         self.units = "ft-in".into();
+        self.variables = Vec::new();
         self.next_id = 1.0;
         self.set_version(0.0);
         self.undo_stack = Vec::new();

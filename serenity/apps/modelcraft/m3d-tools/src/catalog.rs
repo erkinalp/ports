@@ -11,6 +11,21 @@ pub enum Entry {
 }
 
 pub const EN: &[(&str, Entry)] = &[
+    ("calc.err.area", Entry::S("Two lengths multiplied make an area, not a length (character {pos}).")),
+    ("calc.err.char", Entry::S("Can't read \"{text}\" there (character {pos}).")),
+    ("calc.err.deep", Entry::S("Too many brackets inside each other (character {pos}).")),
+    ("calc.err.divide", Entry::S("Division by zero (character {pos}).")),
+    ("calc.err.end", Entry::S("The calculation ends too soon (character {pos}): a value is missing.")),
+    ("calc.err.extra", Entry::S("Something follows the end of the calculation at character {pos}: \"{text}\".")),
+    ("calc.err.function", Entry::S("No function called \"{text}\" (character {pos}). Use abs, round, ceil or floor.")),
+    ("calc.err.length", Entry::S("\"{text}\" is not a length here (character {pos}).")),
+    ("calc.err.long", Entry::S("That is too long to read (over {pos} characters).")),
+    ("calc.err.number", Entry::S("The result is not a number (character {pos}).")),
+    ("calc.err.paren", Entry::S("A bracket is not closed (character {pos}).")),
+    ("calc.err.ratio", Entry::S("A plain number divided by a length is not a length (character {pos}).")),
+    ("m3d.vars.err.broken", Entry::S("The variable {text} has no value: see Variables.")),
+    ("m3d.vars.err.name", Entry::S("There is no variable called {text}.")),
+    ("m3d.vars.err.name_near", Entry::S("There is no variable called {text}. Did you mean {near}?")),
     ("fh.close", Entry::S("Release to close the curve")),
     ("fh.done.circle", Entry::S("Drew a circle.")),
     ("fh.done.closed", Entry::S("Drew a closed curve through {n} points: a face.")),

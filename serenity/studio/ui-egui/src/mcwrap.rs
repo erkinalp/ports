@@ -21,13 +21,19 @@ pub struct WrapDlg {
 }
 
 /// Why the preview has no result yet.
-pub fn wrap_preview(shape: &str, margin: &str, got: &Collected, units: &str) -> Result<cc_m3d::hull::HullResult, String> {
+pub fn wrap_preview(
+    shape: &str,
+    margin: &str,
+    got: &Collected,
+    units: &str,
+    names: Option<&cc_m3d::variables::Lookup>,
+) -> Result<cc_m3d::hull::HullResult, String> {
     if got.pts.is_empty() {
         return Err(mt("wrap.err.empty", &[]));
     }
     let boxed = shape == "box";
     let m = if boxed {
-        match cc_m3d_tools::units::parse_length(margin, units) {
+        match cc_m3d_tools::units::parse_length_named(margin, units, names) {
             Some(v) if v >= 0.0 => v,
             _ => return Err(mt("wrap.bad", &[])),
         }
@@ -90,7 +96,8 @@ impl ModelView {
         let margin = j.get("margin").and_then(Value::as_str).unwrap_or(&cur.margin).to_string();
         let keep = j.get("keep").and_then(Value::as_bool).unwrap_or(cur.keep);
         let u = self.tools.host.model.units.clone();
-        let r = match wrap_preview(&shape, &margin, &cur.got, &u) {
+        let names = cc_m3d_tools::units::variable_names(&self.tools.host.model.variables, &u);
+        let r = match wrap_preview(&shape, &margin, &cur.got, &u, names.as_ref()) {
             Ok(r) => r,
             Err(msg) => {
                 self.wrap_dlg = Some(WrapDlg { shape, margin, keep, got: cur.got });
@@ -132,6 +139,7 @@ impl ModelView {
     pub fn wrap_dialog_ui(&mut self, ctx: &egui::Context, act: &mut Option<String>) {
         let Some(dlg) = self.wrap_dlg.clone() else { return };
         let u = self.tools.host.model.units.clone();
+        let names = cc_m3d_tools::units::variable_names(&self.tools.host.model.variables, &u);
         let (mut shape, mut margin, mut keep) = (dlg.shape.clone(), dlg.margin.clone(), dlg.keep);
         let mut a: Option<String> = None;
         crate::shell::Dialog::new(mt("wrap.h", &[]))
@@ -157,7 +165,7 @@ impl ModelView {
                     }
                 });
                 ui.checkbox(&mut keep, mt("wrap.keep", &[]));
-                match wrap_preview(&shape, &margin, &dlg.got, &u) {
+                match wrap_preview(&shape, &margin, &dlg.got, &u, names.as_ref()) {
                     Ok(r) => {
                         let s = &r.stats;
                         let f = |v: f64| cc_m3d::units::format_length(v, &u);

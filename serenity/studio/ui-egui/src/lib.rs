@@ -130,6 +130,7 @@ pub mod mcsolids;
 mod mcstarter;
 mod mcstretch;
 mod mcterrain;
+mod mcvars;
 mod mcwrap;
 pub mod model3d;
 pub mod modelcraft;

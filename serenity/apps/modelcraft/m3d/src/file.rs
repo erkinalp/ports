@@ -1002,6 +1002,20 @@ impl Model {
         o.str(&self.units);
         o.raw(",\"nextId\":");
         o.num(self.next_id);
+        if !self.variables.is_empty() {
+            o.raw(",\"variables\":[");
+            for (i, v) in self.variables.iter().enumerate() {
+                if i > 0 {
+                    o.ch(',');
+                }
+                o.raw("{\"name\":");
+                o.str(&v.name);
+                o.raw(",\"text\":");
+                o.str(&v.text);
+                o.ch('}');
+            }
+            o.ch(']');
+        }
         o.raw(",\"defs\":");
         if no_defs {
             o.ch('0');
@@ -1476,6 +1490,7 @@ impl Model {
         }
         self.ensure_tags();
         self.units = json::str(j.get("units")).filter(|u| UNIT_KEYS.contains(u)).unwrap_or("ft-in").to_string();
+        self.variables = crate::variables::clean_variables(j.get("variables"));
         self.next_id = js::max(json::int(j.get("nextId")).unwrap_or(1.0), max_id + 1.0);
         if !keep_history {
             self.undo_stack.clear();

@@ -404,6 +404,11 @@ impl ModelView {
                 let i = num(arg)?;
                 self.go_scene(i as usize);
             }
+            "variables" | "vars-close" | "vars-add" | "vars-rename" | "vars-set" | "vars-delete" | "vars-copied" | "vars-paste-toggle"
+            | "vars-paste-go" => match self.vars_act(name, arg) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
             "soften-edges" | "softp-apply" | "softp-cancel" => match self.soften_act(name, arg) {
                 Some(r) => r?,
                 None => return Err(format!("model.edit: unknown action {name}")),
@@ -744,7 +749,7 @@ impl ModelView {
             "size2" => mt("app.info.height", &[]),
             _ => return,
         };
-        let l = cc_m3d_tools::units::parse_length(text, &u);
+        let l = self.parse_len(text);
         let Some(l) = l.filter(|l| *l > 0.0) else {
             self.print(mt("app.len.bad", &[]));
             return;
@@ -857,7 +862,7 @@ impl ModelView {
         let u = self.tools.host.model.units.clone();
         let t = text.trim_start();
         let neg = t.starts_with('-');
-        let l0 = cc_m3d_tools::units::parse_length(if neg { t.get(1..).unwrap_or("") } else { text }, &u);
+        let l0 = self.parse_len(if neg { t.get(1..).unwrap_or("") } else { text });
         let l = l0.map(|x| if neg { -x } else { x });
         let Some(l) = l.filter(|x| x.is_finite()) else {
             self.print(mt("app.len.bad", &[]));

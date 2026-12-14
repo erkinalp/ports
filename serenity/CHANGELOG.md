@@ -21,6 +21,17 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 12
+
+- `FP14.modelcraft.12`: **Variables and lencalc** (0.14 MW.274; also the 0.7 arithmetic `lencalc.js`): `cc_m3d::lencalc`
+  (typed-length arithmetic tokenizer/parser, functions, refusal codes, Unicode nameKey), `cc_m3d::variables` (name rules,
+  evalAll order and loops, lookup, closest, usedIn, add/set/rename/remove/importRows, CSV), the model's optional
+  `variables` key (saved, cleaned on load, reset, undo), arithmetic and variable names in `cc_m3d_tools::units`
+  `parseLength`/`parseValue` (and the km/um/yd/mi/mil suffixes), the value box and ModelCraft length fields reading the
+  model's names, and the Variables panel (`mcvars.rs`; `model.edit=variables` plus `vars-*` actions; module test). The JS
+  `test-variables.mjs` is ported in `m3d-tools/tests/variables.rs`. Open: the completion list/preview while typing and
+  the last-used column.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 11
 
 - `FP14.modelcraft.11`: the **Freehand tool** (0.14 `freehand-tool.js`) in `cc_m3d_tools`: press and drag on the ground,
