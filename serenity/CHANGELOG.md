@@ -21,6 +21,20 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: supplier stock files, in part
+
+- **`cc_takeoff::supply`** (`apps/takeoffcraft/takeoff/src/supply.rs`, TakeoffCraft 0.14.0's `supply.js`, 0.8 EG.51), so
+  far: `parse_stock` (`1,200`, `OOS`, `In stock`, `> 5`, `2.5 kg`) and `parse_lead` (`2-3 wks`, `3 months`,
+  `3 business days`, `same day`, `backorder`, the bare unit); `read_supply_csv` / `read_supply_rows` (the header
+  columns by their words, quoted money in 1/10000 $, the semicolon file, the refusals and the warnings);
+  `empty_supply` / `read_supply` (untrusted data validated) / `write_supply` / `add_source` (the file's rows join the
+  project's list, matching rows first, 5 files and 2,000 rows); `needs_of` (the estimate's rows with waste, fixed items,
+  errors and zero quantities left out). The JSON string of a missing value is empty, not "undefined".
+- **Tests**: `apps/takeoffcraft/takeoff/tests/supply.rs` — 3 tests pinned against the JS module run under node on the
+  same cases. Pass.
+- **Open**: `check` (short/late/unknown/unit, unmatched, critical), `problems_of`, `library_prices` (prices into the
+  Library), the Supply panel, the order list CSV and the project storage.
+
 ## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: price memory from past jobs
 
 - **`cc_takeoff::prices`** (`apps/takeoffcraft/takeoff/src/prices.rs`, TakeoffCraft 0.14.0's `prices.js`, 0.8 EG.68): the

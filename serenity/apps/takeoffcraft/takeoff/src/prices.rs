@@ -26,7 +26,7 @@ fn num(v: Option<&Value>) -> f64 {
 }
 
 /// The JS string cleanup: control and bidi controls to space, runs of whitespace to one space, trimmed, cut to `max`.
-fn clean(inp: &str, max: usize) -> String {
+pub(crate) fn clean(inp: &str, max: usize) -> String {
     let replaced: String = inp
         .chars()
         .map(|c| {

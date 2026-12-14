@@ -16,6 +16,16 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   1,441 es-MX keys) are laid over the frozen 0.5 catalogs. Open: the Properties/Pages labels and the summary
   workbook/report columns. `cargo check -p cc-ui-egui` clean.
 
+- **K.4, supplier stock: the engine, in part (0.8).** `cc_takeoff::supply` is TakeoffCraft 0.14.0's `supply.js` so far:
+  `parse_stock` and `parse_lead` (the stock and lead-time words incl. ranges, weeks/months/business days, backorder),
+  `read_supply_csv` / `read_supply_rows` (the header columns, quoted money in 1/10000 $, the refusals and warnings),
+  the project-file part (`empty_supply`, `read_supply` validating untrusted data, `write_supply`, `add_source` with the
+  matching rows first and the 5-file / 2,000-row limits), and `needs_of` (the estimate's rows with waste; fixed items,
+  errors and zero quantities left out). Three tests (`tests/supply.rs`) pinned against the JS module run under node on
+  the same cases (FP14.takeoffcraft.5). Open: `check` (statuses short/late/unknown/unit, unmatched, critical, leadDays),
+  `problems_of` (problems-format rows), `library_prices` (supplier prices into the price Library), the Supply panel,
+  the order list CSV and the project storage.
+
 - **K.3, price memory: the engine (0.8).** `cc_takeoff::prices` is TakeoffCraft 0.14.0's `prices.js`: `key_of` (lower
   case, NFKD without combining marks, letters and digits), `empty_store` / `read_store` (untrusted storage validated) /
   `write_store`, `used_priced`, `record_job` (a saved takeoff's priced, used items become the job's observations; saving
