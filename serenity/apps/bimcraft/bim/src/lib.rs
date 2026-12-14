@@ -48,6 +48,7 @@ pub mod number_rules;
 pub mod props;
 pub mod qto;
 pub mod snap_core;
+pub mod snap_feats;
 pub mod tree;
 pub mod undo_report;
 pub mod unit_prefs;
