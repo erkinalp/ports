@@ -27,6 +27,8 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **The twist mesher's pure part** (FP14.partcraft.13): `cc_part::twist_mesh` — `twistSteps`, `polyGroups`, `centroid`,
+  `splits` of `twist-mesh.js`, 3 unit tests.
 - **The size reader in PartCraft's boxes** (FP14.partcraft.12): feature numeric fields, the sketch dimension box and the
   generic feature rows show lengths in the part's unit and read typed sizes, sums and fractions through `typed_size` /
   `part_units` (`is_formula`, `read`, `show`) in `typed_number`, `set_param` and `dim_typed`.

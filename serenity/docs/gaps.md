@@ -126,6 +126,13 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
 
 ## PartCraft against 0.14.0
 
+- **P7.5, the twist mesher's pure part (FP14.partcraft.13).** `cc_part::twist_mesh` ports `twist-mesh.js`'s
+  pure helpers: `twist_steps` (max(8, ceil(|twist| / min(5°, 360/segs))), never above 720), `poly_groups` (the
+  outline's polygons grouped outer-with-holes by nesting, outer counter-clockwise, holes clockwise), `signed_area`,
+  `centroid` (summed about the first point) and `splits` (each edge's pieces from the loop's own size, at most 48).
+  3 unit tests (the twist-step table, nesting and winding, centroid precision and splits). Open: `twistSolid` itself
+  (the 2K-level mesh with midpoints, the caps' triangulation and the f32 round trip) and `feat_extrude` continues to
+  refuse a twist with `model.twist.oracle`.
 - **P7.4, the size reader in the PartCraft boxes (FP14.partcraft.12).** The feature numeric fields (`partpanel.rs`
   `num_row` and the generic feature rows), the sketch dimension box (`dims_block`) and the "other features" grid show a
   length with `part_units::show` in the part's unit (`sizeUnits`) and read typed text through `part_units::read` after
