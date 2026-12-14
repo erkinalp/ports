@@ -21,6 +21,20 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: price memory from past jobs
+
+- **`cc_takeoff::prices`** (`apps/takeoffcraft/takeoff/src/prices.rs`, TakeoffCraft 0.14.0's `prices.js`, 0.8 EG.68): the
+  price memory as plain data — `key_of` (lower case, NFKD, no combining marks), the project's store (`empty_store`,
+  `read_store` validating untrusted storage, `write_store`), `used_priced` (priced and used: a mark, a typed quantity, a
+  fixed quantity), `record_job` (a saved takeoff's items become this job's observations; saving it again replaces its
+  own; up to 12 jobs per name), `stats_of` (last, median, min, max, jobs, at), `find` (the same name and type, and
+  similar names), `plan` (what applying the memory would set, mode last/median, only unpriced or all, similar names;
+  items of another unit are skipped and reported), `forget`, `clear` and `count`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/prices.rs` — 3 tests pinned against the JS module run under node on the
+  same cases (recording, replacing, stats, find, plan, skipped units, readStore on hostile data, forget, clear). Pass.
+- **Open**: the Prices panel, Use last / Use typical / Price unpriced from memory, Learn from a past takeoff
+  (`learn.js`), the project-file storage and the commands.
+
 ## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: pick linework and measure the path
 
 - **`cc_takeoff::pickpath`** (`apps/takeoffcraft/takeoff/src/pickpath.rs`, TakeoffCraft 0.14.0's `pickpath.js`, 0.8

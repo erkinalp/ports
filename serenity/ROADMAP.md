@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.takeoffcraft.4: TakeoffCraft 0.14.0's price memory — `prices.rs` (keyOf, store read/write, used_priced, record_job, stats, find, plan with skipped units, forget/clear/count); 3 tests pinned against the JS module run under node. The Prices panel and learn-from-a-past-takeoff are open.
 - 2026-12-14 FP14.takeoffcraft.3: TakeoffCraft 0.14.0's pick-linework path measure — `pickpath.rs` (candidate paths, chain_from with gaps/junctions, loops_around, trim_last, points/length/area, step_gap) on the existing SnapIndex; 2 tests ported from the JS section pass. The pick tool and the rest of CAD takeoff are open.
 - 2026-12-14 FP14.takeoffcraft.2: TakeoffCraft 0.14.0's ten arc methods — `arcs.rs` (the shared solver: eleven methods, pointer values, drag, sweep, three points, end tangent) and `arcmethods.rs` (asks/next_role, finish, preview, click_value, typed_value, handedness); 4 tests ported from the JS test pass. The tool and its Arc method box are open.
 - 2026-12-14 FP14.takeoffcraft.1: TakeoffCraft 0.14.0's page sizes — `pagesize.rs` (ISO 216 A/B, ISO 269 C, ANSI and ARCH tables, `page_size`, `size_text`, `group_by_size`) with 3 tests ported from the JS test; the Sheets list's size line and "By size" grouping in takeoff mode; the 0.14.0 catalog overlays (1,532 English, 1,441 es-MX keys). Open: Properties/Pages labels, workbook/report columns.

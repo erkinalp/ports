@@ -16,6 +16,15 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   1,441 es-MX keys) are laid over the frozen 0.5 catalogs. Open: the Properties/Pages labels and the summary
   workbook/report columns. `cargo check -p cc-ui-egui` clean.
 
+- **K.3, price memory: the engine (0.8).** `cc_takeoff::prices` is TakeoffCraft 0.14.0's `prices.js`: `key_of` (lower
+  case, NFKD without combining marks, letters and digits), `empty_store` / `read_store` (untrusted storage validated) /
+  `write_store`, `used_priced`, `record_job` (a saved takeoff's priced, used items become the job's observations; saving
+  it again replaces its own; up to 12 jobs a name), `stats_of` (last, median, min, max), `find` (exact and similar names),
+  `plan` (what the memory would set; items of another unit are skipped and reported), `forget`, `clear` and `count`. The
+  three tests (`tests/prices.rs`) were pinned against the JS module run under node on the same cases (FP14.takeoffcraft.4).
+  Open: the Prices panel, Use last / Use typical / Price unpriced from memory, Learn from a past takeoff (`learn.js`),
+  the project-file storage and the commands.
+
 - **K.7, pick linework to measure: the engine (0.8).** `cc_takeoff::pickpath` is TakeoffCraft 0.14.0's
   `pickpath.js`: `candidates_at` (the paths near the pointer, nearest first), `chain_from` (the seed and everything
   joined to it end to end within the gap; at a junction the way that bends least is followed), `loops_around` (closed
