@@ -126,6 +126,16 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
 
 ## PartCraft against 0.14.0
 
+- **P7.6, the twist in the kernel (FP14.partcraft.14).** `cc_part::twist_mesh::twist_solid` is `twist-mesh.js`'s
+  `twistSolid` without the taper: per group (outer with holes, turned about the outer's centroid), 2K levels with the
+  odd half-step midpoint fans, the caps from the manifold triangulator (`first` swapped, `lower` forward), the mesh in as
+  32-bit floats; `feat_extrude` calls it for `twist` and transforms it by the sketch frame, offers only the two cap
+  candidates, names every side `surf_other`, and keeps `model.twist.two` / `model.twist.end` (a stencil bar cannot be
+  reached: the sketch has no texts in this port). One test shapes a twisted square and a holed square and checks their
+  volumes; the kernel test checks the built twist (volume, 2 candidates) and the two refusals. **Shared change:**
+  `lib/manifold/src/polygon.rs` gained `triangulate_polys` (a plain-loop wrapper around the existing `triangulate_idx`,
+  re-exported from `lib.rs` as `cc_manifold::triangulate_polys`) so the caps use the same ear-clipper as the extrude.
+  Open: taper with a twist (`tn`), the stencil bars (`model.twist.stencil`).
 - **P7.5, the twist mesher's pure part (FP14.partcraft.13).** `cc_part::twist_mesh` ports `twist-mesh.js`'s
   pure helpers: `twist_steps` (max(8, ceil(|twist| / min(5°, 360/segs))), never above 720), `poly_groups` (the
   outline's polygons grouped outer-with-holes by nesting, outer counter-clockwise, holes clockwise), `signed_area`,

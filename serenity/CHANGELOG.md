@@ -27,6 +27,10 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **The twist in the kernel** (FP14.partcraft.14): `cc_part::twist_mesh::twist_solid` (the 2K-level twisted mesh with
+  midpoint fans and triangulated caps) and the kernel's twist call — a twist now builds (only the two caps are
+  candidate faces; its sides are `surf_other`). Shared change: `cc_manifold::triangulate_polys`, a plain-loop wrapper
+  around the existing ear-clipper.
 - **The twist mesher's pure part** (FP14.partcraft.13): `cc_part::twist_mesh` — `twistSteps`, `polyGroups`, `centroid`,
   `splits` of `twist-mesh.js`, 3 unit tests.
 - **The size reader in PartCraft's boxes** (FP14.partcraft.12): feature numeric fields, the sketch dimension box and the

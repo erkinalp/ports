@@ -607,10 +607,6 @@ fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
     if up_to || taper {
         return Err(tk(if taper { "kernel.mesh.taper" } else { "kernel.mesh.extrude_to" }));
     }
-    // twistSolid (twist-mesh.js) is not ported yet: refuse rather than build an untwisted solid
-    if twist {
-        return Err(tk("model.twist.oracle"));
-    }
     let lean = match dir {
         Some(_) => {
             let d = resolve_dir(f.get("dir").unwrap_or(&Value::Null), ctx)?.1;
@@ -661,10 +657,18 @@ fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
     if !(h > 0.0) {
         return Err(tk("model.kernel.depth_zero"));
     }
-    let e = cs_extrude(&cs, h, 0, 0.0, [1.0, 1.0]);
-    let e = ctx.t(e);
-    let tr = ctx.t(e.translate([0.0, 0.0, z0]));
-    let framed = ctx.t(xf(&tr, &v::frame_matrix(&frame)));
+    let framed = if twist {
+        // 0.14 MW.226: a twisted extrude is its own mesh (twist-mesh.js); its sides are neither flat nor round
+        let groups = crate::twist_mesh::poly_groups(&loops);
+        let solid = crate::twist_mesh::twist_solid(&groups, n(f, "twist"), z0, h, ctx.resolution_or64())?;
+        let m = ctx.t(solid);
+        ctx.t(xf(&m, &v::frame_matrix(&frame)))
+    } else {
+        let e = cs_extrude(&cs, h, 0, 0.0, [1.0, 1.0]);
+        let e = ctx.t(e);
+        let tr = ctx.t(e.translate([0.0, 0.0, z0]));
+        ctx.t(xf(&tr, &v::frame_matrix(&frame)))
+    };
     let tool = match &lean {
         Some(l) => ctx.t(xf(&framed, &crate::extrude_dir::shear_matrix(&frame, l.s))),
         None => framed,
@@ -680,7 +684,7 @@ fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
         Cand { face: "end".into(), entity: None, frame: v::frame_for(v::mul(frame.n, flip), at_l(ze)) },
     ];
     let loops0 = pr.loops.clone();
-    if lean.is_none() {
+    if lean.is_none() && !twist {
         cand.extend(side_candidates(sk, &pr.loops, &pr.curves, &op, &|a, b, eps| {
             let dx = b[0] - a[0];
             let dy = b[1] - a[1];
@@ -700,7 +704,7 @@ fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
     for (cid, _) in &pr.curves {
         let Some(e) = sketch::by_id(sk, cid) else { continue };
         let nm = format!("{id}.side:{cid}");
-        if lean.is_some() && e.ty() != "line" {
+        if twist || (lean.is_some() && e.ty() != "line") {
             surfs.push(surf_other(&nm));
             continue;
         }
@@ -1661,15 +1665,26 @@ mod tests {
     }
 
     #[test]
-    fn a_twist_is_refused_rather_than_built_straight() {
+    fn a_twisted_extrude_is_built_by_twist_solid() {
+        // twist-mesh.js: the outline turns about its centroid; the volume stays area × height
         let p = extrude_with(&[("twist", 90.0.into())]);
         let r = regenerate(&p, None);
         let f2 = r.results.get("f2").cloned().unwrap_or(Value::Null);
-        assert_eq!(jv::s(&f2, "message"), t("model.twist.oracle", &[]));
+        assert!(jv::is_str(f2.get("status"), "ok"), "{f2}");
+        let st = r.stats.as_ref().map(|s| jv::n(s, "volume")).unwrap_or_default();
+        assert!(close(st, 8000.0, 80.0), "volume {st}");
+        // its sides are neither flat nor round: only the two caps are offered as sketch planes
+        let c = r.candidates.get("f2").cloned().unwrap_or_default();
+        assert_eq!(c.len(), 2);
+        // a twist works with one direction and a blind or mid-plane depth
         let p = extrude_with(&[("twist", 90.0.into()), ("two", true.into()), ("depth2", 5.0.into())]);
         let r = regenerate(&p, None);
         let f2 = r.results.get("f2").cloned().unwrap_or(Value::Null);
         assert_eq!(jv::s(&f2, "message"), t("model.twist.two", &[]));
+        let p = extrude_with(&[("twist", 90.0.into()), ("end", "through".into())]);
+        let r = regenerate(&p, None);
+        let f2 = r.results.get("f2").cloned().unwrap_or(Value::Null);
+        assert_eq!(jv::s(&f2, "message"), t("model.twist.end", &[]));
     }
 
     #[test]

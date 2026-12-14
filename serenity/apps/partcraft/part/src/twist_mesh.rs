@@ -5,8 +5,10 @@
 //! closed polygon) and [`splits`] (how many pieces each edge is split into). `twistSolid` itself (the level mesh,
 //! the caps' triangulation and the 32-bit round trip) is not ported yet.
 
+use crate::i18n::t;
 use crate::sketch;
 use crate::spline::P2;
+use cc_manifold::{Manifold, Mesh};
 
 /// The most steps up the depth (`MAX_STEPS`).
 pub const MAX_STEPS: i64 = 720;
@@ -109,6 +111,111 @@ pub fn splits(loops: &[Vec<P2>]) -> Vec<Vec<i64>> {
         .collect()
 }
 
+/// `twistSolid(M, T, groups, { twist, tn, z0, h, segs })` without a taper: the level mesh of a twisted outline in
+/// the sketch's frame (z = the sketch normal). Each group's copies are turned about the centroid of its outer
+/// outline by twist · z / h; the sides are flat triangles meeting at the surface's own point half a step up; the caps
+/// are triangulated by the manifold triangulator and the mesh goes in as 32-bit floats.
+pub fn twist_solid(groups: &[PolyGroup], twist: f64, z0: f64, h: f64, segs: f64) -> Result<Manifold, String> {
+    let k = twist_steps(twist, segs);
+    let mut solids: Vec<Manifold> = Vec::new();
+    for g in groups {
+        let flat = g.polys.clone();
+        let Some(outer) = flat.first() else { continue };
+        let n = splits(&flat);
+        let c = centroid(outer);
+        let two_k = 2.0 * k as f64;
+        let z_at = |j: i64| if j == 2 * k { z0 + h } else { z0 + h * (j as f64) / two_k };
+        let level = |j: i64| -> Vec<Vec<P2>> {
+            let z = z_at(j);
+            let a = (twist * std::f64::consts::PI / 180.0) * (z / h);
+            let (ca, sa) = (a.cos(), a.sin());
+            flat.iter()
+                .enumerate()
+                .map(|(li, poly)| {
+                    let ns = n.get(li).map(Vec::as_slice).unwrap_or(&[]);
+                    let m = poly.len();
+                    let mut out: Vec<P2> = Vec::new();
+                    for i in 0..m {
+                        let Some(a) = poly.get(i).copied() else { continue };
+                        let b = poly.get((i + 1) % m).copied().unwrap_or(a);
+                        let pieces = ns.get(i).copied().unwrap_or(1).max(1);
+                        for kk in 0..pieces {
+                            let t = if kk == 0 { 0.0 } else { kk as f64 / pieces as f64 };
+                            let x = a[0] + (b[0] - a[0]) * t;
+                            let y = a[1] + (b[1] - a[1]) * t;
+                            let (u, v) = (x - c[0], y - c[1]);
+                            out.push([c[0] + u * ca - v * sa, c[1] + u * sa + v * ca]);
+                        }
+                    }
+                    out
+                })
+                .collect()
+        };
+        let first = level(0);
+        let sizes: Vec<usize> = first.iter().map(Vec::len).collect();
+        let mut verts: Vec<[f64; 3]> = Vec::new();
+        let mut tris: Vec<u32> = Vec::new();
+        let push = |verts: &mut Vec<[f64; 3]>, p: P2, z: f64| -> u32 {
+            let i = verts.len() as u32;
+            verts.push([p[0], p[1], z]);
+            i
+        };
+        for lp in &first {
+            for &p in lp {
+                push(&mut verts, p, z_at(0));
+            }
+        }
+        let mut below = 0usize;
+        let mut lower = first.clone();
+        for kk in 0..k {
+            let half = level(2 * kk + 1);
+            let upper = level(2 * kk + 2);
+            let above = verts.len();
+            for lp in &upper {
+                for &p in lp {
+                    push(&mut verts, p, z_at(2 * kk + 2));
+                }
+            }
+            let mut at = 0usize;
+            for (li, lp) in half.iter().enumerate() {
+                let m = sizes.get(li).copied().unwrap_or(0);
+                for i in 0..m {
+                    let a = (below + at + i) as u32;
+                    let b = (below + at + (i + 1) % m) as u32;
+                    let d = (above + at + i) as u32;
+                    let e = (above + at + (i + 1) % m) as u32;
+                    let p = lp.get(i).copied().unwrap_or([f64::NAN; 2]);
+                    let q = lp.get((i + 1) % m).copied().unwrap_or(p);
+                    let mid = push(&mut verts, [(p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0], z_at(2 * kk + 1));
+                    tris.extend_from_slice(&[a, b, mid, b, e, mid, e, d, mid, d, a, mid]);
+                }
+                at += m;
+            }
+            below = above;
+            lower = upper;
+        }
+        if let Some(top) = cc_manifold::triangulate_polys(&first) {
+            for [a, b, cc] in top {
+                tris.extend_from_slice(&[a, cc, b]);
+            }
+        }
+        if let Some(bottom) = cc_manifold::triangulate_polys(&lower) {
+            let off = below as u32;
+            for [a, b, cc] in bottom {
+                tris.extend_from_slice(&[off + a, off + b, off + cc]);
+            }
+        }
+        let props: Vec<f32> = verts.iter().flat_map(|p| [p[0] as f32, p[1] as f32, p[2] as f32]).collect();
+        let mesh = Mesh::new(3, props, tris);
+        match Manifold::from_mesh(&mesh) {
+            Ok(m) if !m.is_empty() => solids.push(m),
+            _ => return Err(t("model.taper.too_large", &[])),
+        }
+    }
+    let Some(first) = solids.first().cloned() else { return Err(t("model.taper.too_large", &[])) };
+    Ok(solids.iter().skip(1).fold(first, |a, b| a.add(b)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,6 +246,22 @@ mod tests {
         assert_eq!(gs.len(), 1);
         assert!(signed_area(&gs[0].polys[0]) > 0.0);
         assert!(poly_groups(&[]).is_empty());
+    }
+
+    #[test]
+    fn a_twisted_solid_keeps_its_volume_with_and_without_a_hole() {
+        let sq = vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]];
+        let g = poly_groups(&[sq.clone()]);
+        let m = twist_solid(&g, 90.0, 0.0, 10.0, 64.0).unwrap_or_else(|e| panic!("{e}"));
+        assert!((m.volume() - 1000.0).abs() < 20.0, "volume {}", m.volume());
+        let hole = vec![[4.0, 4.0], [4.0, 6.0], [6.0, 6.0], [6.0, 4.0]];
+        let g = poly_groups(&[sq, hole]);
+        let m = twist_solid(&g, -45.0, 0.0, 10.0, 64.0).unwrap_or_else(|e| panic!("{e}"));
+        assert!((m.volume() - 960.0).abs() < 20.0, "volume {}", m.volume());
+        // the caps come from the manifold triangulator (holes included)
+        let tri = cc_manifold::triangulate_polys(&[vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]]]);
+        let tri = tri.unwrap_or_default();
+        assert!(!tri.is_empty());
     }
 
     #[test]
