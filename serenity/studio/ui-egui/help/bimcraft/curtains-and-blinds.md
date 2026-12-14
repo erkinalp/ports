@@ -33,11 +33,11 @@ Tell BimCraft once how your curtains hang and what a blind sits on, then choose 
 
 ## The schedule
 
-One line per rod (the marks of the windows on it, the rod, the finished width, the drop, the widths, the cut length, the fabric, the tape and the hooks) and one per blind (its width and drop), with a total for each room and one for the project. A window set to **None** is left out. Group, save and export it like any schedule, including CSV and the sheet copy: see [Lay out, save and export a schedule](topic:schedule-layouts). Click a figure to select its windows.
+One line per rod (the marks of the windows on it, the rod, the finished width, the drop, the widths, the cut length, the fabric, the tape and the hooks) and one per blind (its width and drop), with a total for each room and one for the project. A window set to **None** is left out. Group, save and export it like any schedule, including CSV and the sheet copy: see Lay out, save and export a schedule. Click a figure to select its windows.
 
 ## Good to know
 
 - A window between two rooms is listed in each room that has it, with the one choice you gave it.
 - The rod is not checked against a corner or the end of the wall; a window in a curved wall is not covered.
 - Not worked out: matching the pattern of the fabric, tracks round a bay window, or drawing the curtains in 3D. Imperial units are shown but have had less testing.
-- Room finishes are separate: see [Room finishes and finish schedules](topic:room-finishes).
+- Room finishes are separate: see Room finishes and finish schedules.

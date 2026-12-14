@@ -76,7 +76,7 @@ Below the grid, {{ui:Sun hours: direct sun on floors and the site}} tells you ho
 
 Room points are the daylight grid's (its height, distance from the walls and spacing); the site is a grid on the ground with the spacing you type: on the model's terrain when it has one (the points follow its slope and its hills shade it), else on the top of a large thin site slab, else 10 m around the building at the model's lowest level. From each point a ray goes toward the sun; walls, roofs, slabs, columns, doors, neighbouring buildings and trees stop it, while windows and curtain walls let it through as clear glass. Hours are the lit sun positions times the step, so a result can be one step out at the start and end of the day.
 
-It is a design aid on a clear sky, not a compliance calculation. The settings are kept in this browser only; nothing is saved with the model, and the result is rebuilt on every Run. Plants and trees shade only when they are modelled as objects. See also [Sun shadows on plans](topic:sun-shadows).
+It is a design aid on a clear sky, not a compliance calculation. The settings are kept in this browser only; nothing is saved with the model, and the result is rebuilt on every Run. Plants and trees shade only when they are modelled as objects. See also Sun shadows on plans.
 
 ## What it leaves out
 

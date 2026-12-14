@@ -133,8 +133,8 @@ planning, keepExisting/sameForLike/taken, cleanRule(s), nearestRooms, gridLabel)
 **B3 snap core + undo reporter** (`snap_core`, `undo_report`; kinds/ranks, effective(app, studio), parseAngle,
 store helpers, probe/run protocol) with 77 `snap.*` keys en + es-MX, **B4 Studio Live pure helpers**
 (`live_shared`; presence/follow/class-room pure helpers, view bodies, boxes, envelopes) with 53 `live.*` keys en +
-es-MX, **B5** three English help topics (`number-by-rule`, `snapping`, `units-on-import`) registered in the help
-table, and **B6 curtains and blinds** (`curtains`; document cleaning, choices, rod groups, curtain/blind figures,
+es-MX, **B5** English help topics (`number-by-rule`, `snapping`, `units-on-import`, `curtains-and-blinds`,
+`daylight-factor`, `heating-and-cooling-loads`) registered in the help table, and **B6 curtains and blinds** (`curtains`; document cleaning, choices, rod groups, curtain/blind figures,
 rows) with 62 `cur.*` keys and the `curtains-and-blinds` help topic, and **B7 snap feature points** (`snap_feats`;
 column/opening/beam/floor/line/arc points with straight and curved wall geometry), and **B8 daylight factor core**
 (`daylight`; exact section sky angle, mean reflectance, average DF, bands, window facing) with 91 `day.*` keys and

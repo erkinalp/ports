@@ -114,8 +114,11 @@ before retrying (the host has sporadic SIGSEGVs under heavy builds).
 ## Verification run (2026-12-14)
 
 - `CARGO_TARGET_DIR=/media/erkinalp/SteamLibrary/work/targets/bimcraft CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 RUST_MIN_STACK=268435456 cargo test -p cc-bim --lib --locked`
-  → **62 passed, 0 failed** (53 pre-existing 0.5 tests + 9 new tests: `unit_table` 5, `unit_prefs` 3,
-  `number_rules` 4, `snap_core` 3, `undo_report` 2, `live_shared` 3; counted per test function: 20 new).
+  → **73 passed, 0 failed** (41 pre-existing 0.5 tests + 32 new test functions: `unit_table` 6, `unit_prefs` 3,
+  `number_rules` 4, `snap_core` 3, `undo_report` 2, `live_shared` 3, `curtains` 3, `snap_feats` 2, `daylight` 2,
+  `daylight_sky` 2, `energy` 2).
+- `cargo clippy -p cc-bim --lib --tests --locked -- -D warnings` → clean; `cargo fmt --all -- --check` → clean.
 - Node oracle cases were generated with `node --input-type=module` against `app/unit-table.js`,
-  `app/number-rules.js`, `app/snap-core.js` / the JS test `tests/tools/bimcraft-test/number-rules-test.mjs`, and
-  `app/live-presence.js` / `app/live-follow.js` / `app/live-classroom.js`.
+  `app/number-rules.js` and the JS test `tests/tools/bimcraft-test/number-rules-test.mjs`, `app/snap-core.js`,
+  `app/snap-feats.js`, `app/quantities/curtains.js`, `app/daylight-bim.js`, `app/daylight-bim-sky.js`, `app/live-presence.js`,
+  `app/live-follow.js`, `app/live-classroom.js` and `app/energy-bim.js`.
