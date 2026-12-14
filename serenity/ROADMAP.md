@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.civilcraft.12: terrains from feature lines (`terrains.js`): cleanTerrain, terrainData (stroked features, missing/open notes), buildTerrain (boundary, holes, hull, stats), clipRuns, terrainDeps, project file terrains/proposedFrom; feature stroke + flatten/stroking; `terrain_objects` cleanObjects/joinParts; `civil.terrain`, `tn.*` ops, 3 tests.
 - 2026-12-14 FP14.civilcraft.11: house platforms and free sections (`terrain-section.js`, `platform.js`): exact section cut along a polyline, depth map / classes / spot levels, plane and ramp pads, free sections with CSV and SVG; `ts.*`/`plat.*` ops, `civil.platform`, 4 tests from the JS tests.
 - 2026-12-14 FP14.civilcraft.10: extra TIN surfaces (`extra-surfaces.js`): clean / compact TINs, the project API over `state.surfaces` and `xtins` (add one undo step, remove, rename, show, use as ground, export / 3D views), file `surfaces` read and written, `civil.extrasurface`, 3 tests from the JS test.
 - 2026-12-14 FP14.civilcraft.9: editing the existing ground (`surface-edit.js`): simple-boundary edits, clean edits (add/rm/tri/line/flip), `triangleAt` / `nearestVertex` / `flipAt` / `crossedBy`, `buildEdited` / `editTin`, report `edits`, project file `surface.edits`, `eg()` applies them; `se.*` ops, `civil.surfaceedit`, 3 tests from the JS test.

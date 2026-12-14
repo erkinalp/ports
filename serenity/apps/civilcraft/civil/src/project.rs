@@ -1082,6 +1082,12 @@ impl Project {
             if !arr(self.state.get("surfaces")).is_empty() {
                 o.insert("surfaces".into(), crate::extra_surfaces::extra_json_values(&self.state, &self.xtins));
             }
+            if !arr(self.state.get("terrains")).is_empty() {
+                o.insert("terrains".into(), g("terrains"));
+            }
+            if self.state.get("proposedFrom").and_then(Value::as_str) == Some("terrains") {
+                o.insert("proposedFrom".into(), Value::String("terrains".into()));
+            }
         }
         out
     }
@@ -1315,6 +1321,36 @@ impl Project {
                 masses.push(c.j());
             }
         }
+        let mut terrains: Vec<Value> = Vec::new();
+        {
+            let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+            for x in arr(obj.get("terrains")).iter().take(crate::terrains::MAX_TERRAINS) {
+                let Some(mut c) = crate::terrains::clean_terrain(Some(x)) else { continue };
+                let id_raw = c.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+                let mut id = if crate::js::test(re!(r"^tn\d{1,16}$"), &id_raw) { id_raw } else { String::new() };
+                if id.is_empty() || seen.contains(&id) {
+                    loop {
+                        id = p.next_id("tn");
+                        if !seen.contains(&id) {
+                            break;
+                        }
+                    }
+                }
+                if seen.contains(&id) {
+                    continue;
+                }
+                seen.insert(id.clone());
+                if let Some(o) = c.as_object_mut() {
+                    o.insert("id".into(), Value::String(id));
+                }
+                terrains.push(c);
+            }
+        }
+        if obj.get("proposedFrom").and_then(Value::as_str) == Some("terrains")
+            && let Some(st) = p.state.as_object_mut()
+        {
+            st.insert("proposedFrom".into(), Value::String("terrains".into()));
+        }
         let mut terrain_filters: Vec<Value> = Vec::new();
         for z in arr(obj.get("terrainFilters")).iter().take(crate::terrain_filters::MAX_FILTERS) {
             if let Some(mut c) = crate::terrain_filters::clean_filter(Some(z)) {
@@ -1469,6 +1505,9 @@ impl Project {
             if !extra_surfaces.is_empty() {
                 s.insert("surfaces".into(), Value::Array(extra_surfaces));
             }
+            if !terrains.is_empty() {
+                s.insert("terrains".into(), Value::Array(terrains));
+            }
             s.insert("network".into(), network);
             s.insert("crs".into(), crs);
             s.insert("gis".into(), gis.j());
@@ -1498,6 +1537,7 @@ impl Project {
         }
         all_ids.extend(arr(state.get("terrainFilters")).iter().map(|a| crate::js::string_of(a.get("id"))));
         all_ids.extend(arr(state.get("surfaces")).iter().map(|a| crate::js::string_of(a.get("id"))));
+        all_ids.extend(arr(state.get("terrains")).iter().map(|a| crate::js::string_of(a.get("id"))));
         let mut seq = state.get("seq").and_then(Value::as_f64).unwrap_or(1.0);
         for id in all_ids {
             let digits = id.trim_start_matches(|c: char| !c.is_ascii_digit());

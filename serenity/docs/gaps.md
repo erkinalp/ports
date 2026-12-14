@@ -228,6 +228,20 @@ baseline is listed here.
   the test's walled pad is reproduced as a flat pad TIN), the saved free-section lines in the project file and the
   platform panel, and the SVG's `also` / `extra` additions from `model-cut.js`.
 
+- **Terrains built from feature lines (FP14.civilcraft.12).** `cc_civil::terrains` is `terrains.js` (0.12 SU.2115):
+  `cleanTerrain` (untrusted: features, points, boundary, holes, filters, objects, use `design`/`existing`/`independent`,
+  on, contours, view3d), `terrainData` (breaklines from stroked feature lines — construction lines left out, missing
+  features and points noted, open lines named), `buildTerrain` (triangulation, exterior boundary, interior holes by
+  triangle centroid, hull outline when no boundary, stats/counts/data), `clipRuns` (exact cuts at the rings with the
+  `back` pull), `terrainDeps`, `terrainBuilt`, `terrainViews3d`. Feature lines gained `stroke` and the flatten / stroking
+  helpers (`featureline::flatten_pts` / `stroked_pts` / `stroke_of`; arc bulges are still not on `Feature`). The project
+  file reads and writes `terrains` (ids `tn<n>` from seq, duplicates/missing made new) and `proposedFrom`; `terrain_objects`
+  has `cleanObjects` and `joinParts`. `tn.*` script ops and `civil.terrain` (set / remove / build / list) with 3 tests
+  from test-civilcraft-terrains.mjs. Open: laying a terrain into the proposed surface (`terrainItem` / `piecePatch`,
+  `terrainItems`), `terrainContours` / `terrainViews3d` contours and triangles, `terrain-objects.js`'s object parts
+  (`objectPart`, `joinedBuild`, `designObjects` — pads / corridors / feature groups are not ported yet), the filters'
+  Update for terrains, and the UI panel.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

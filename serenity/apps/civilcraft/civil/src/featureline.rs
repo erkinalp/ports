@@ -28,6 +28,8 @@ pub struct Feature {
     pub tag: Option<String>,
     /// 0.13 FX.800: a construction element (never a breakline of a terrain or filter result).
     pub construction: bool,
+    /// 0.12 CV.5: stroking interval; absent = the default, Some(0) = off.
+    pub stroke: Option<f64>,
 }
 impl J for Feature {
     fn j(&self) -> Value {
@@ -37,6 +39,9 @@ impl J for Feature {
             o = o.set("construction", true);
         }
         o = o.set("daylight", self.daylight);
+        if let Some(sk) = self.stroke {
+            o = o.set("stroke", sk);
+        }
         if let Some(t) = &self.tag {
             o = o.set("tag", t);
         }
@@ -56,6 +61,7 @@ pub fn read_feature(o: &Value) -> Feature {
         fill: crate::js::numf(o.get("fill")),
         tag: o.get("tag").and_then(Value::as_str).map(str::to_string),
         construction: o.get("construction") == Some(&Value::Bool(true)),
+        stroke: o.get("stroke").and_then(Value::as_f64).filter(|v| v.is_finite() && *v >= 0.0 && *v < 1e6),
     }
 }
 
@@ -112,6 +118,7 @@ pub fn clean_feature(o: &Value, units: &str) -> Option<Feature> {
         fill: fin(o.get("fill")).filter(|&c| c > 0.0 && c < 1000.0).unwrap_or(d.3),
         tag: o.get("tag").and_then(Value::as_str).map(|t| slice16(trim(&strip_controls(t, " ")), 120)).filter(|t| !t.is_empty()),
         construction: o.get("construction") == Some(&Value::Bool(true)),
+        stroke: o.get("stroke").and_then(Value::as_f64).filter(|v| v.is_finite() && *v >= 0.0 && *v < 1e6),
     })
 }
 
@@ -576,6 +583,79 @@ pub fn grade_overlay(
             placed.push(q);
             out.push(crate::jo! { "kind" => "elev", "x" => q.0, "y" => q.1, "text" => to_fixed(round(p.z * 100.0) / 100.0, 2) });
         }
+    }
+    out
+}
+
+// ---- flattening and stroking (0.6 WL.24 / 0.12 CV.5). Arc bulges are not ported on Feature (the 0.5 Rust port has
+// straight vertices only); a straight segment is what these see.
+/// A flattened point: `v` is the vertex index at a real vertex, −1 at a hidden stroking point.
+#[derive(Clone, Copy, Debug)]
+pub struct FlatPt {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub v: i64,
+}
+
+/// `flatten(f)`: the line as straight pieces (a closed line ends back at its start).
+pub fn flatten_pts(pts: &[P3], closed: bool) -> Vec<FlatPt> {
+    let n = pts.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    let Some(&first) = pts.first() else { return Vec::new() };
+    let mut out = vec![FlatPt { x: first.x, y: first.y, z: first.z, v: 0 }];
+    let m = if closed { n } else { n - 1 };
+    for i in 0..m {
+        let j = (i + 1) % n;
+        let Some(&b) = pts.get(j) else { continue };
+        out.push(FlatPt { x: b.x, y: b.y, z: b.z, v: i64::try_from(j).unwrap_or(0) });
+    }
+    out
+}
+
+/// `flatten(f)` of a Feature.
+pub fn flatten_feature(f: &Feature) -> Vec<FlatPt> {
+    flatten_pts(&f.pts, f.closed)
+}
+
+/// `strokeDefault(units)`: 10 ft, or 3 m.
+pub fn stroke_default(units: &str) -> f64 {
+    if units == "m" { 3.0 } else { 10.0 }
+}
+
+/// `strokeOf(f, units, fallback)`.
+pub fn stroke_of(stroke: Option<f64>, units: &str, fallback: Option<f64>) -> f64 {
+    match stroke.filter(|s| *s >= 0.0) {
+        Some(s) => s,
+        None => fallback.filter(|s| *s >= 0.0).unwrap_or_else(|| stroke_default(units)),
+    }
+}
+
+const MAX_STROKE_PER_SEG: f64 = 20000.0;
+
+/// `stroked(f, interval)`: hidden vertices added along every straight segment longer than `interval`.
+pub fn stroked_pts(pts: &[P3], closed: bool, interval: f64) -> Vec<P3> {
+    let flat = flatten_pts(pts, closed);
+    if !(interval > 0.0) || flat.is_empty() {
+        return flat.iter().map(|p| P3 { x: p.x, y: p.y, z: p.z }).collect();
+    }
+    let n = pts.len();
+    let Some(&f0) = flat.first() else { return Vec::new() };
+    let mut out: Vec<P3> = vec![P3 { x: f0.x, y: f0.y, z: f0.z }];
+    for i in 1..flat.len() {
+        let (Some(&a), Some(&b)) = (flat.get(i - 1), flat.get(i)) else { continue };
+        if a.v >= 0 && b.v >= 0 && b.v == (a.v + 1).rem_euclid(i64::try_from(n.max(1)).unwrap_or(1)) {
+            let l = hypot(b.x - a.x, b.y - a.y);
+            let k = (l / interval - 1e-9).ceil().clamp(0.0, MAX_STROKE_PER_SEG);
+            let ku = crate::js::usize_of(k.max(0.0)).unwrap_or(0);
+            for s in 1..ku {
+                let u = s as f64 / k;
+                out.push(P3 { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u });
+            }
+        }
+        out.push(P3 { x: b.x, y: b.y, z: b.z });
     }
     out
 }

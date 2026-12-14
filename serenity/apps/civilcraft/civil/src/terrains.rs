@@ -1,0 +1,488 @@
+//! terrains.js — proposed terrains built from feature lines (0.12 SU.2115): a terrain's own lines and points, its exterior
+//! and interior boundaries, `buildTerrain`, `clipRuns`, `cleanTerrain` and the project file's `terrains`.
+
+use crate::geo::{P2, P3};
+use crate::i18n::t;
+use crate::js::{arr, fin, hypot, is_integer, slice16, string_of, strip_controls, trim, truthy};
+use crate::points::Pt;
+use crate::re;
+use crate::terrain_objects::clean_objects;
+use crate::tin::{Breakline, Surface, ZPt, build_surface, surface_from_faces};
+use serde_json::{Map, Value, json};
+use std::collections::{HashMap, HashSet};
+
+pub const MAX_TERRAINS: usize = 200;
+pub const TERRAIN_USES: [&str; 3] = ["design", "existing", "independent"];
+const MAX_MEMBERS: usize = 5000;
+const MAX_POINTS: usize = 200_000;
+
+/// `useOf(tn)`.
+pub fn use_of(tn: &Value) -> &'static str {
+    match tn.get("use").and_then(Value::as_str) {
+        Some("existing") => "existing",
+        Some("independent") => "independent",
+        _ => "design",
+    }
+}
+
+fn fid(v: Option<&Value>) -> Option<String> {
+    let s = crate::js::string_of(v);
+    crate::js::test(re!(r"^f\d{1,16}$"), &s).then_some(s)
+}
+fn ids(a: Option<&Value>, max: usize) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for x in arr(a).iter().take(max * 2) {
+        if let Some(id) = fid(Some(x))
+            && !out.contains(&id)
+        {
+            out.push(id);
+        }
+    }
+    out.truncate(max);
+    out
+}
+fn clean_name(s: &str) -> String {
+    slice16(trim(&strip_controls(s, " ")), 120)
+}
+
+/// `cleanTerrain(obj)` (untrusted: the project file).
+pub fn clean_terrain(o: Option<&Value>) -> Option<Value> {
+    let o = o.filter(|o| o.is_object())?;
+    let id_s = string_of(o.get("id"));
+    let id = if crate::js::test(re!(r"^tn\d{1,16}$"), &id_s) { Some(Value::String(id_s)) } else { None };
+    let name_raw = string_of(o.get("name"));
+    let name = clean_name(&name_raw);
+    let name = if name.is_empty() { t("tn.name.default", &[]) } else { name };
+    let mut m = Map::new();
+    m.insert("id".into(), id.unwrap_or(Value::Null));
+    m.insert("name".into(), Value::String(name));
+    m.insert("on".into(), Value::Bool(o.get("on") != Some(&Value::Bool(false))));
+    if let Some(u) = o.get("use").and_then(Value::as_str).filter(|u| *u == "existing" || *u == "independent") {
+        m.insert("use".into(), Value::String(u.to_string()));
+    }
+    m.insert("features".into(), Value::Array(ids(o.get("features"), MAX_MEMBERS).into_iter().map(Value::String).collect()));
+    let mut pts: Vec<String> = Vec::new();
+    for n in arr(o.get("points")).iter().take(MAX_POINTS) {
+        let s = match n {
+            Value::String(s) => slice16(s, 60),
+            Value::Number(_) => slice16(&string_of(Some(n)), 60),
+            _ => String::new(),
+        };
+        if !s.is_empty() && !pts.contains(&s) {
+            pts.push(s);
+        }
+    }
+    m.insert("points".into(), Value::Array(pts.into_iter().map(Value::String).collect()));
+    m.insert("boundary".into(), fid(o.get("boundary")).map_or(Value::Null, Value::String));
+    m.insert("holes".into(), Value::Array(ids(o.get("holes"), 500).into_iter().map(Value::String).collect()));
+    if let Some(fl) = o.get("filters").and_then(Value::as_array).filter(|a| !a.is_empty()) {
+        let mut out: Vec<String> = Vec::new();
+        for x in fl.iter().take(100) {
+            let s = string_of(Some(x));
+            if crate::js::test(re!(r"^tf\d{1,16}$"), &s) && !out.contains(&s) {
+                out.push(s);
+                if out.len() >= 50 {
+                    break;
+                }
+            }
+        }
+        if !out.is_empty() {
+            m.insert("filters".into(), Value::Array(out.into_iter().map(Value::String).collect()));
+        }
+    }
+    let objs = clean_objects(o.get("objects"), 50);
+    if !objs.is_empty() {
+        m.insert("objects".into(), Value::Array(objs));
+    }
+    if o.get("contours") == Some(&Value::Bool(true)) {
+        m.insert("contours".into(), Value::Bool(true));
+    }
+    if o.get("view3d") == Some(&Value::Bool(true)) {
+        m.insert("view3d".into(), Value::Bool(true));
+    }
+    Some(Value::Object(m))
+}
+
+fn feature_pts(f: &Value) -> Vec<P3> {
+    crate::geo::read_p3s(f.get("pts"))
+}
+fn ring_of(f: &Value) -> Vec<P3> {
+    let pts = feature_pts(f);
+    let closed = f.get("closed") == Some(&Value::Bool(true));
+    let mut flat: Vec<P3> = crate::featureline::flatten_pts(&pts, closed).into_iter().map(|p| P3 { x: p.x, y: p.y, z: p.z }).collect();
+    if flat.len() > 1 {
+        flat.pop();
+    }
+    flat
+}
+
+/// `terrainData(tn, features, points, units)`: what a terrain is made of, read from the project's feature lines and points.
+pub fn terrain_data(tn: &Value, features: &[Value], points: &[Pt], units: &str) -> Value {
+    let by_id: HashMap<String, Value> =
+        features.iter().filter_map(|f| f.get("id").and_then(Value::as_str).map(|id| (id.to_string(), f.clone()))).collect();
+    let mut breaklines: Vec<Value> = Vec::new();
+    let mut open: Vec<String> = Vec::new();
+    let mut miss_f = 0usize;
+    let mut seen: HashSet<String> = HashSet::new();
+    let add = |id: &str, breaklines: &mut Vec<Value>, miss_f: &mut usize, seen: &mut HashSet<String>| {
+        if seen.contains(id) {
+            return;
+        }
+        seen.insert(id.to_string());
+        let Some(f) = by_id.get(id) else {
+            *miss_f += 1;
+            return;
+        };
+        let pts = feature_pts(f);
+        if pts.len() < 2 {
+            *miss_f += 1;
+            return;
+        }
+        if truthy(f.get("construction")) {
+            return;
+        }
+        let closed = f.get("closed") == Some(&Value::Bool(true));
+        let stroke = f.get("stroke").and_then(Value::as_f64).filter(|v| v.is_finite() && *v >= 0.0 && *v < 1e6);
+        let st = crate::featureline::stroked_pts(&pts, closed, crate::featureline::stroke_of(stroke, units, None));
+        breaklines.push(json!({ "name": f.get("name").cloned().unwrap_or(Value::Null), "feature": id,
+            "pts": st.iter().map(|q| json!({ "x": q.x, "y": q.y, "z": q.z })).collect::<Vec<_>>() }));
+    };
+    let closed_ring = |id: &str, open: &mut Vec<String>| -> Option<Vec<P3>> {
+        let f = by_id.get(id)?;
+        if f.get("closed") != Some(&Value::Bool(true)) {
+            open.push(f.get("name").and_then(Value::as_str).unwrap_or("").to_string());
+            return None;
+        }
+        let r = ring_of(f);
+        (r.len() >= 3).then_some(r)
+    };
+    let outer = tn.get("boundary").and_then(|b| b.as_str()).filter(|b| !b.is_empty()).and_then(|id| closed_ring(id, &mut open));
+    if let Some(b) = tn.get("boundary").and_then(Value::as_str).filter(|b| !b.is_empty())
+        && outer.is_some()
+    {
+        add(b, &mut breaklines, &mut miss_f, &mut seen);
+    }
+    let mut holes: Vec<Vec<P3>> = Vec::new();
+    for h in arr(tn.get("holes")) {
+        if let Some(id) = h.as_str()
+            && !id.is_empty()
+            && let Some(r) = closed_ring(id, &mut open)
+        {
+            holes.push(r);
+            add(id, &mut breaklines, &mut miss_f, &mut seen);
+        }
+    }
+    for f in arr(tn.get("features")) {
+        if let Some(id) = f.as_str() {
+            add(id, &mut breaklines, &mut miss_f, &mut seen);
+        }
+    }
+    let want: HashSet<String> = arr(tn.get("points")).iter().map(|x| string_of(Some(x))).collect();
+    let mut want = want;
+    let mut pts_out: Vec<Value> = Vec::new();
+    for p in points {
+        if want.contains(&p.n)
+            && let Some(z) = p.z.filter(|z| z.is_finite())
+        {
+            pts_out.push(json!({ "x": p.x, "y": p.y, "z": z }));
+            want.remove(&p.n);
+        }
+    }
+    json!({
+        "breaklines": breaklines,
+        "points": pts_out,
+        "outer": outer.map(|r| r.iter().map(|p| json!({ "x": p.x, "y": p.y, "z": p.z })).collect::<Vec<_>>()),
+        "holes": holes.iter().map(|r| r.iter().map(|p| json!({ "x": p.x, "y": p.y, "z": p.z })).collect::<Vec<_>>()).collect::<Vec<_>>(),
+        "missing": { "features": miss_f, "points": want.len() },
+        "open": open,
+    })
+}
+
+/// A terrain's own surface and figures.
+#[derive(Debug)]
+pub struct TerrainBuild {
+    pub surface: Option<Surface>,
+    pub problems: Vec<String>,
+    pub notes: Vec<String>,
+    pub outer: Option<Vec<P3>>,
+    pub holes: Vec<Vec<P3>>,
+    pub stats: Option<Value>,
+    pub counts_features: usize,
+    pub counts_points: usize,
+    pub data: Value,
+}
+impl TerrainBuild {
+    pub fn j(&self) -> Value {
+        json!({
+            "surface": self.surface.as_ref().map(crate::script_ops::surface_view),
+            "problems": self.problems, "notes": self.notes,
+            "outer": self.outer.as_ref().map(|r| r.iter().map(|p| json!({ "x": p.x, "y": p.y, "z": p.z })).collect::<Vec<_>>()),
+            "holes": self.holes.iter().map(|r| r.iter().map(|p| json!({ "x": p.x, "y": p.y, "z": p.z })).collect::<Vec<_>>()).collect::<Vec<_>>(),
+            "stats": self.stats,
+            "counts": { "features": self.counts_features, "points": self.counts_points },
+            "data": self.data,
+        })
+    }
+}
+
+fn pts_from_values(v: Option<&Value>) -> Vec<P3> {
+    arr(v).iter().map(|p| P3 { x: crate::js::numf(p.get("x")), y: crate::js::numf(p.get("y")), z: crate::js::numf(p.get("z")) }).collect()
+}
+
+/// `buildTerrain(tn, features, points, units)`.
+pub fn build_terrain(tn: &Value, features: &[Value], points: &[Pt], units: &str) -> TerrainBuild {
+    let d = terrain_data(tn, features, points, units);
+    let mut problems: Vec<String> = Vec::new();
+    let mut notes: Vec<String> = Vec::new();
+    let outer = d.get("outer").filter(|o| o.is_array()).map(|o| pts_from_values(Some(o)));
+    let holes: Vec<Vec<P3>> = arr(d.get("holes")).iter().map(|h| pts_from_values(Some(h))).collect();
+    let mf = d.get("missing").and_then(|m| m.get("features")).and_then(Value::as_u64).unwrap_or(0);
+    let mp = d.get("missing").and_then(|m| m.get("points")).and_then(Value::as_u64).unwrap_or(0);
+    if mf > 0 {
+        notes.push(t("tn.note.missing.features", &[("n", usize::try_from(mf).unwrap_or(0).into())]));
+    }
+    if mp > 0 {
+        notes.push(t("tn.note.missing.points", &[("n", usize::try_from(mp).unwrap_or(0).into())]));
+    }
+    for name in arr(d.get("open")) {
+        notes.push(t("tn.note.open", &[("name", string_of(Some(name)).into())]));
+    }
+    let bpts = arr(d.get("breaklines"));
+    let n: usize = arr(d.get("points")).len() + bpts.iter().map(|b| arr(b.get("pts")).len()).sum::<usize>();
+    let counts_features = bpts.len();
+    let counts_points = arr(d.get("points")).len();
+    if n < 3 {
+        problems.push(t("tn.err.empty", &[]));
+        return TerrainBuild { surface: None, problems, notes, outer, holes, stats: None, counts_features, counts_points, data: d };
+    }
+    let zpts: Vec<ZPt> = arr(d.get("points"))
+        .iter()
+        .map(|p| ZPt {
+            x: p.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN),
+            y: p.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN),
+            z: p.get("z").and_then(Value::as_f64),
+        })
+        .collect();
+    let bl: Vec<Breakline> = bpts
+        .iter()
+        .map(|b| Breakline {
+            name: b.get("name").and_then(Value::as_str).unwrap_or("").to_string(),
+            pts: pts_from_values(b.get("pts")),
+            from_group: false,
+        })
+        .collect();
+    let bnd: Option<Vec<P2>> = outer.as_ref().map(|o| o.iter().map(|p| P2 { x: p.x, y: p.y }).collect());
+    let r = build_surface(&zpts, &bl, bnd.as_deref(), 0.0);
+    let Some(mut surface) = r.surface else {
+        if r.report.errors.is_empty() {
+            problems.push(t("tn.err.flat", &[]));
+        } else {
+            problems.extend(r.report.errors.clone());
+        }
+        return TerrainBuild { surface: None, problems, notes, outer, holes, stats: None, counts_features, counts_points, data: d };
+    };
+    notes.extend(r.report.notes.clone());
+    if !holes.is_empty() {
+        let (fp, ff) = surface.to_faces();
+        let holes2: Vec<Vec<P2>> = holes.iter().map(|h| h.iter().map(|p| P2 { x: p.x, y: p.y }).collect()).collect();
+        let in_hole = |x: f64, y: f64| holes2.iter().any(|h| crate::massing::in_poly(x, y, h));
+        let faces: Vec<[u32; 3]> = ff
+            .iter()
+            .copied()
+            .filter(|f| {
+                let p = |i: usize| {
+                    let idx = f.get(i).copied().and_then(|v| usize::try_from(v).ok()).unwrap_or(usize::MAX);
+                    fp.get(idx).copied().unwrap_or(P3 { x: 0.0, y: 0.0, z: 0.0 })
+                };
+                let (a, b, c) = (p(0), p(1), p(2));
+                !in_hole((a.x + b.x + c.x) / 3.0, (a.y + b.y + c.y) / 3.0)
+            })
+            .collect::<Vec<[u32; 3]>>();
+        if faces.is_empty() {
+            problems.push(t("tn.err.holes", &[]));
+            return TerrainBuild { surface: None, problems, notes, outer, holes, stats: None, counts_features, counts_points, data: d };
+        }
+        let faces_v: Vec<Vec<f64>> = faces.iter().map(|f| vec![f[0] as f64, f[1] as f64, f[2] as f64]).collect();
+        let s2 = surface_from_faces(&fp.iter().map(|p| Some(*p)).collect::<Vec<_>>(), &faces_v);
+        let Some(s2s) = s2.surface else {
+            problems.extend(s2.report.errors.clone());
+            return TerrainBuild { surface: None, problems, notes, outer, holes, stats: None, counts_features, counts_points, data: d };
+        };
+        surface = s2s;
+    }
+    let outer = match outer {
+        Some(o) => Some(o),
+        None => Some(
+            surface.hull().into_iter().map(|q| P3 { x: q.x, y: q.y, z: surface.elevation_at(q.x, q.y, 1e-6).unwrap_or(0.0) }).collect(),
+        ),
+    };
+    let st = surface.stats();
+    let stats = Some(
+        json!({ "points": st.points, "triangles": st.triangles, "minZ": st.min_z, "maxZ": st.max_z, "area2d": st.area2d, "area3d": st.area3d }),
+    );
+    TerrainBuild { surface: Some(surface), problems, notes, outer, holes, stats, counts_features, counts_points, data: d }
+}
+
+fn pull(r: Vec<P3>, d: f64, end: bool) -> Option<Vec<P3>> {
+    if d <= 0.0 {
+        return Some(r);
+    }
+    let mut p = if end { r.iter().rev().copied().collect::<Vec<_>>() } else { r };
+    let mut left = d;
+    while p.len() >= 2 {
+        let (Some(&a), Some(&b)) = (p.first(), p.get(1)) else { break };
+        let l = hypot(b.x - a.x, b.y - a.y);
+        if l > left {
+            let u = left / l;
+            if let Some(slot) = p.first_mut() {
+                *slot = P3 { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u };
+            }
+            if end {
+                p.reverse();
+            }
+            return Some(p);
+        }
+        left -= l;
+        p.remove(0);
+    }
+    None
+}
+
+/// `clipRuns(pts, rings, keep, back)`: a polyline cut where it crosses the rings; the stretches `keep` accepts.
+pub fn clip_runs(pts: &[P3], rings: &[Vec<P3>], keep: &dyn Fn(f64, f64) -> bool, back: f64) -> Vec<Vec<P3>> {
+    let mut runs: Vec<Vec<P3>> = Vec::new();
+    let mut run: Vec<P3> = Vec::new();
+    let mut run_cut = false;
+    let flush = |runs: &mut Vec<Vec<P3>>, run: &mut Vec<P3>, run_cut: &mut bool, cut_end: bool| {
+        if run.len() >= 2 {
+            let mut r = run.clone();
+            if back > 0.0 {
+                let r1 = pull(r.clone(), if *run_cut { back } else { 0.0 }, false);
+                if let Some(r1) = r1 {
+                    r = pull(r1, if cut_end { back } else { 0.0 }, true).unwrap_or_default();
+                } else {
+                    r = Vec::new();
+                }
+            }
+            if r.len() >= 2 {
+                runs.push(r);
+            }
+        }
+        run.clear();
+        *run_cut = false;
+    };
+    for i in 1..pts.len() {
+        let (Some(a), Some(b)) = (pts.get(i - 1).copied(), pts.get(i).copied()) else { continue };
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        if !(hypot(dx, dy) > 1e-12) {
+            continue;
+        }
+        let mut us: Vec<f64> = vec![0.0, 1.0];
+        for r in rings {
+            let n = r.len();
+            for j in 0..n {
+                let (Some(c), Some(d)) = (r.get(j).copied(), r.get((j + 1) % n).copied()) else { continue };
+                let ex = d.x - c.x;
+                let ey = d.y - c.y;
+                let den = dx * ey - dy * ex;
+                if den.abs() < 1e-15 {
+                    continue;
+                }
+                let u = ((c.x - a.x) * ey - (c.y - a.y) * ex) / den;
+                let v = ((c.x - a.x) * dy - (c.y - a.y) * dx) / den;
+                if u > 1e-12 && u < 1.0 - 1e-12 && (-1e-12..=1.0 + 1e-12).contains(&v) {
+                    us.push(u);
+                }
+            }
+        }
+        us.sort_by(|m, n| m.partial_cmp(n).unwrap_or(std::cmp::Ordering::Equal));
+        for k in 1..us.len() {
+            let (Some(&u0), Some(&u1)) = (us.get(k - 1), us.get(k)) else { continue };
+            if u1 - u0 < 1e-12 {
+                continue;
+            }
+            let um = (u0 + u1) / 2.0;
+            let at = |u: f64| P3 { x: a.x + dx * u, y: a.y + dy * u, z: a.z + (b.z - a.z) * u };
+            if !keep(a.x + dx * um, a.y + dy * um) {
+                flush(&mut runs, &mut run, &mut run_cut, true);
+                continue;
+            }
+            if run.is_empty() {
+                run.push(if u0 == 0.0 { a } else { at(u0) });
+                run_cut = u0 != 0.0;
+            }
+            run.push(if u1 == 1.0 { b } else { at(u1) });
+        }
+    }
+    flush(&mut runs, &mut run, &mut run_cut, false);
+    runs
+}
+
+/// `terrainDeps(state, pointsVersion)`: what the terrains depend on (for the project's memo keys).
+pub fn terrain_deps(state: &Value, points_version: u64) -> String {
+    let t_list = arr(state.get("terrains"));
+    if t_list.is_empty() {
+        return String::new();
+    }
+    let mut used: HashSet<String> = HashSet::new();
+    for tn in t_list {
+        for k in ["features", "holes"] {
+            for x in arr(tn.get(k)) {
+                if let Some(s) = x.as_str() {
+                    used.insert(s.to_string());
+                }
+            }
+        }
+        if let Some(b) = tn.get("boundary").and_then(Value::as_str) {
+            used.insert(b.to_string());
+        }
+    }
+    let mut deps = Vec::new();
+    for tn in t_list {
+        let mut o = tn.as_object().cloned().unwrap_or_default();
+        for k in ["contours", "view3d", "filters"] {
+            o.shift_remove(k);
+        }
+        deps.push(Value::Object(o));
+    }
+    let feats: Vec<Value> = arr(state.get("features"))
+        .iter()
+        .filter(|f| f.get("id").and_then(Value::as_str).is_some_and(|id| used.contains(id)))
+        .map(|f| json!([f.get("id"), f.get("pts"), f.get("closed"), f.get("stroke")]))
+        .collect();
+    let any_pts = t_list.iter().any(|tn| !arr(tn.get("points")).is_empty());
+    let v = json!([deps, feats, state.get("units"), if any_pts { crate::js::jnum(points_version as f64) } else { json!(0) }]);
+    crate::project::js_stringify(&v)
+}
+
+/// `installTerrains`'s project methods.
+impl crate::project::Project {
+    /// `terrainBuilt(tn)`.
+    pub fn terrain_built(&self, tn: &Value) -> TerrainBuild {
+        let feats = arr(self.state.get("features"));
+        let pts: Vec<Pt> = if arr(tn.get("points")).is_empty() { Vec::new() } else { self.points.clone() };
+        build_terrain(tn, feats, &pts, self.units())
+    }
+    /// The terrains that are on and laid into the design (use 'design').
+    pub fn terrain_list(&self) -> Vec<Value> {
+        arr(self.state.get("terrains")).to_vec()
+    }
+    /// `terrainTriangleItems(tag)`? not ported; the terrains' own builds for `terrainViews3d`.
+    pub fn terrain_views3d(&self) -> Vec<Value> {
+        arr(self.state.get("terrains"))
+            .iter()
+            .filter(|tn| tn.get("view3d") == Some(&Value::Bool(true)))
+            .filter_map(|tn| {
+                let b = self.terrain_built(tn);
+                let s = b.surface?;
+                Some(json!({ "id": tn.get("id").cloned().unwrap_or(Value::Null), "name": tn.get("name").cloned().unwrap_or(Value::Null), "surface": crate::script_ops::surface_view(&s) }))
+            })
+            .collect()
+    }
+}
+
+#[allow(dead_code)]
+fn _unused(v: Option<&Value>) -> bool {
+    fin(v).is_some() && is_integer(0.0) && truthy(None)
+}

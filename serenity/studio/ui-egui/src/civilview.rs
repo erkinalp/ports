@@ -2651,6 +2651,7 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         "civil.surfaceedit" => crate::civilsurfaceedit::surfaceedit_command(cv, &name)?,
         "civil.extrasurface" => crate::civilextra::extrasurface_command(cv, &name)?,
         "civil.platform" => crate::civilplatform::platform_command(cv, &name)?,
+        "civil.terrain" => crate::civilterrains::terrain_command(cv, &name)?,
         "civil.units" => crate::civilunits::units_command(cv, &name)?,
         "civil.gis.use" => cv.use_open(&name)?,
         "civil.gis.use.dlg" => cv.use_cmd(&name)?,
@@ -3464,5 +3465,31 @@ mod tests {
         .unwrap();
         assert!(cv.message.contains("0.05") && cv.message.contains("20"), "{}", cv.message);
         assert!(crate::civilplatform::platform_command(&mut cv, "{bad").is_err());
+    }
+
+    #[test]
+    fn terrain_command_saves_and_builds() {
+        let mut cv = CivilView::sample();
+        cv.project.change("Features", &mut |s: &mut Value| {
+            if let Some(a) = s.get_mut("features").and_then(Value::as_array_mut) {
+                a.push(json!({ "id": "f1", "name": "Edge", "pts": [{ "x": 0, "y": 0, "z": 100 }, { "x": 100, "y": 0, "z": 101 }], "closed": false, "use": "off" }));
+                a.push(json!({ "id": "f2", "name": "Edge 2", "pts": [{ "x": 100, "y": 0, "z": 101 }, { "x": 100, "y": 100, "z": 102 }], "closed": false, "use": "off" }));
+                a.push(json!({ "id": "f3", "name": "Edge 3", "pts": [{ "x": 100, "y": 100, "z": 102 }, { "x": 0, "y": 100, "z": 101 }], "closed": false, "use": "off" }));
+                a.push(json!({ "id": "f4", "name": "Edge 4", "pts": [{ "x": 0, "y": 100, "z": 101 }, { "x": 0, "y": 0, "z": 100 }], "closed": false, "use": "off" }));
+            }
+        });
+        crate::civilterrains::terrain_command(
+            &mut cv,
+            &json!({ "set": { "name": "Top", "features": ["f1", "f2", "f3", "f4"] } }).to_string(),
+        )
+        .unwrap();
+        assert_eq!(arr(cv.project.state.get("terrains")).len(), 1);
+        let id = arr(cv.project.state.get("terrains"))[0]["id"].as_str().unwrap_or("").to_string();
+        crate::civilterrains::terrain_command(&mut cv, &json!({ "build": id }).to_string()).unwrap();
+        assert!(cv.message.contains("triangles"), "{}", cv.message);
+        assert!(cv.report.is_empty(), "{}", cv.report.join(";"));
+        crate::civilterrains::terrain_command(&mut cv, &json!({ "remove": id }).to_string()).unwrap();
+        assert!(arr(cv.project.state.get("terrains")).is_empty());
+        assert!(crate::civilterrains::terrain_command(&mut cv, "{bad").is_err());
     }
 }

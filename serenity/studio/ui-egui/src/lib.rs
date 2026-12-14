@@ -74,6 +74,7 @@ pub mod civilsuper;
 pub mod civilsurfaceedit;
 pub mod civilsurvey;
 pub mod civilterrain;
+pub mod civilterrains;
 pub mod civiltools;
 pub mod civilunits;
 pub mod civilview;

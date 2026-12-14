@@ -411,6 +411,7 @@ pub fn envelope(pts: &[Corner], zone: &Zone) -> Envelope {
             fill: 2.0,
             tag: None,
             construction: false,
+            stroke: None,
         };
         let (r, prob) = offset_feature(&f, -d, None, None);
         match r {
