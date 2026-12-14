@@ -78,6 +78,7 @@ pub mod stair;
 pub mod state;
 pub mod store;
 pub mod transform;
+pub mod undo_report;
 pub mod wind_asce7;
 pub mod winsel;
 pub mod zip;

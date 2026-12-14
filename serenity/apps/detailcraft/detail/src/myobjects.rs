@@ -242,6 +242,18 @@ pub fn search(cards: &[Value], q: &str) -> Vec<Value> {
         .cloned()
         .collect()
 }
+/// `sizeText(bytes)` from keep-store.js: bytes, KB or MB with the reference's decimals.
+pub fn size_text(b: f64) -> String {
+    if b < 1024.0 {
+        format!("{} B", crate::js::num_to_string(b))
+    } else if b < 1_048_576.0 {
+        let v = if b < 10_240.0 { format!("{:.1}", b / 1024.0) } else { format!("{:.0}", b / 1024.0) };
+        format!("{v} KB")
+    } else {
+        format!("{:.1} MB", b / 1_048_576.0)
+    }
+}
+
 /// `stillEmpty(cards, empties)`: empty folders that are still empty.
 pub fn still_empty(cards: &[Value], empties: &[Value]) -> Vec<Value> {
     empties
@@ -348,5 +360,9 @@ mod tests {
         assert_eq!(plan_drop_folder(&[json!({"uuid":"a","folder":"H/K"})], "H/K", "", &[])["changes"][0]["folder"], json!("K"));
         assert_eq!(still_empty(&cs, &[json!("Kitchen"), json!("Nothing")]), vec![json!("Nothing")]);
         assert_eq!(folder_paths(&[json!({"folder":"a/b"})], &[json!("c")]).join(","), "a,a/b,c");
+        assert_eq!(size_text(512.0), "512 B");
+        assert_eq!(size_text(2048.0), "2.0 KB");
+        assert_eq!(size_text(12288.0), "12 KB");
+        assert_eq!(size_text(1_572_864.0), "1.5 MB");
     }
 }

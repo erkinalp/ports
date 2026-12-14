@@ -92,6 +92,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   templates section of `test-detailcraft-cstiff.mjs`. Open: the column flange stiffener plates and welds themselves
   in `build`/`connections` (with the reference's clipped outline, widths/clips warnings and weld lengths), which
   needs the shaped-plate build/model support; the Templates dialog/panel and commands.
+- **D14, undo reporter and My objects size text (FP14.detailcraft.12).** `cc_detail::undo_report` ports the pure
+  protocol of the shared `undo-report.js` (`stepDone`, `undone`, `redone`, probe and run replies, moved/failed
+  refusals); `cc_detail::myobjects::size_text` ports `keep-store.js`'s `sizeText`. One test. Open: the
+  `undo-hook.js` window mounting/probe transport, shell-mount, the My objects client/panel and IndexedDB keep-store.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

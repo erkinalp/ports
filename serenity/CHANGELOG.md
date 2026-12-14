@@ -23,6 +23,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.12`: project-level undo reporter protocol (EG.77, shared `undo-report.js`) in
+  `cc_detail::undo_report`, and My objects `size_text` (shared `keep-store.js`).
 - `FP14.detailcraft.11`: connection templates (0.14 `MW.502`): `cc_detail::conn_templates` (clean/replace, file and
   local lists, end-plate fitting and `planUse`), model `connTemplates` add/remove/save/read, endplate `cst*` defaults,
   and `stiffFull`/`maxStiffClip`.
