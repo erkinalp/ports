@@ -138,9 +138,10 @@ table, and **B6 curtains and blinds** (`curtains`; document cleaning, choices, r
 rows) with 62 `cur.*` keys and the `curtains-and-blinds` help topic, and **B7 snap feature points** (`snap_feats`;
 column/opening/beam/floor/line/arc points with straight and curved wall geometry), and **B8 daylight factor core**
 (`daylight`; exact section sky angle, mean reflectance, average DF, bands, window facing) with 91 `day.*` keys and
-the `daylight-factor` help topic. Open: the UI dialogs/panels and storage/event wiring for these engines,
-`curtains-model.js` (IFC pset), `snapPoint`/`model-tools.js` integration, writing number-rule marks into the model,
-`gatherRooms`/`daylightCsv` and the sky/sun/grid module, class-room crypto/ClassStore, and every remaining measured
+the `daylight-factor` help topic, and **B9 daylight sky and VSC** (`daylight_sky`; sky profiles, VSC, sky fraction,
+obstruction angle, clear-sky model, BRE table, IRC). Open: the UI dialogs/panels and storage/event wiring for these
+engines, `curtains-model.js` (IFC pset), `snapPoint`/`model-tools.js` integration, writing number-rule marks into the
+model, `gatherRooms`/`daylightCsv`/solar-day/grid model walk, class-room crypto/ClassStore, and every remaining measured
 feature of BimCraft's 0.12.1/0.14.0 releases listed in the plan (MEP, electrical, solar PV, energy/climate,
 structure, architecture, documentation, scans, links, georeferencing, USD/Collada/FBX, people/acoustics/furniture/
 planting, the 0.14 additions, shared `my-objects`/`split-view`/`shell-mount`/`workspace`/`viewports`/`usd`, the
