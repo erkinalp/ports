@@ -16,6 +16,15 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   1,441 es-MX keys) are laid over the frozen 0.5 catalogs. Open: the Properties/Pages labels and the summary
   workbook/report columns. `cargo check -p cc-ui-egui` clean.
 
+- **K.12, arc methods: the engine (0.9).** `cc_takeoff::arcs` is TakeoffCraft 0.14.0's `arcs/arcs.js` (lib/arcs, also
+  the shared solver): `circle3`, `arc_through`, `solve` for the eleven methods (Continue included), `pointer_value`,
+  `drag`, `sweep`, the three points and the end tangent. `cc_takeoff::arcmethods` is `arcmethods.js`: the ten methods in
+  menu order, `asks`/`next_role`, `finish` (the new end and bulge through the three points), `preview`, `click_value`,
+  `typed_value` (degrees, lengths in the sheet's calibrated units, directions as seen, the mirrored sheet handled) and
+  `handedness`. Four tests ported from the JS "Ten arc methods" section (FP14.takeoffcraft.2). Open: the sheet bar's
+  Arc method box and the ten-method tool (`arc-mode-ui.js`), the prompt words in the tool, and the run/area/cut-out
+  drawing using it.
+
 ## Against 0.14.0
 
 The plan is [forward-port-0.14.0.md](forward-port-0.14.0.md). Each item says what landed and what it leaves open. The

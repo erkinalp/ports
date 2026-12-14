@@ -21,6 +21,23 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: the ten arc methods, the engine
+
+- **`cc_takeoff::arcs`** (`apps/takeoffcraft/takeoff/src/arcs.rs`, the shared `arcs/arcs.js`): the eleven ways to draw an
+  arc — `circle3`, `arc_through`, `solve` (3P, SCE, SCA, SCL, SEA, SED, SER, CSE, CSA, CSL and Continue), `pointer_value`,
+  `drag`, `sweep`, `start_point`/`mid_point`/`end_point`/`three_points`, `end_tangent`. Every arc CCW from start to end;
+  negative angle or chord is the clockwise arc, a negative radius the major arc.
+- **`cc_takeoff::arcmethods`** (`arcmethods.js`): the ten methods the run's last point starts from, `asks` and
+  `next_role`, `finish` (other end, mid and bulge via `geom::bulge_through` — the saved format is unchanged), `preview`
+  and `click_value` (the pointer's meaning for the step), `typed_value` (typed angles in degrees, lengths and radii
+  in the sheet's calibrated units, directions as the sheet looks; a mirrored sheet reflected before solving),
+  `handedness`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/arcmethods.rs` — 4 tests ported from the JS "Ten arc methods" section
+  (every method draws the quarter circle, the negative cases and refusals, the mirrored sheet, preview/click, typed
+  values on a calibrated sheet, the arc words). Pass.
+- **Open**: the sheet bar's Arc method box and the ten-method tool (`arc-mode-ui.js`), the prompt words in the
+  drawing tool, and the run/area/cut-out drawing using it.
+
 ## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: page sizes and paper names
 
 - **`cc_takeoff::pagesize`** (`apps/takeoffcraft/takeoff/src/pagesize.rs`, TakeoffCraft 0.14.0's `pagesize.js`): the
