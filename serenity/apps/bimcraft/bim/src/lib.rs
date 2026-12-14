@@ -34,6 +34,7 @@ pub mod bcf;
 pub mod checks;
 pub mod clash;
 pub mod compare;
+pub mod curtains;
 pub mod digest;
 pub mod draw;
 pub mod elements;

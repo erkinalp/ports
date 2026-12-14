@@ -45,6 +45,7 @@ release has them, es-MX) catalog keys, then updates the records.
 | B3 | **Snap core and project-level undo reporter** — SNAP_KINDS/ranks/ANGLE_STEPS, effective(app, studio), current state, kindOn, parseAngle, store helpers; undo-report state machine (stepDone/undone/redone/probe/run) | `app/snap-core.js`, `app/undo-report.js`, `app/undo-hook.js` | **landed engine** (FP14.bimcraft.3): `cc_bim::snap_core`, `cc_bim::undo_report`, 5 tests from the JS snap settings cases and the reporter protocol; 77 `snap.*` keys added en + es-MX (English fallback in es-MX where the JS draft lacks them). Open: `snap-feats.js`/`model-tools.js` snapPoint integration, Settings › BimCraft snapping UI, storage wiring, the `undo-hook` window event mount and Studio journal bridge |
 | B4 | **Studio Live pure helpers** — presence colours/cleanName/capBoxes/presenceBody/readPresence/pointsBox/boxRect/ease/cameraMark, follow viewBody/fitUnits/same2d/same3d/agoKey, class-room constants/wireOp/checkWireOps/agoParts | `app/live-presence.js`, `app/live-follow.js`, `app/live-classroom.js` | **landed engine** (FP14.bimcraft.4): `cc_bim::live_shared`, 3 tests with Node oracle values; 53 `live.cr.*`/`live.class.*`/`live.camera.*`/`live.presence.*` keys added en + es-MX. Open: DOM overlays, WebGL/three camera adapters, X25519/XChaCha20/HKDF class-room crypto, ClassStore (needs MessagePack), channel wiring |
 | B5 | **Help topics and records** — copy the English help topics for the landing pieces and add their entries, plan/gaps/ROADMAP/CHANGELOG | `app/help/{number-by-rule,snapping,units-on-import}.md` | **landed** (FP14.bimcraft.5) |
+| B6 | **Curtains and blinds (pure model)** — the document shape and cleaning, choice defaults, rod grouping, curtain figures (rod, drop, widths, cut, fabric, tape, hooks, panels), blind inside/over, rows per room and wall; 62 `cur.*` keys and the `curtains-and-blinds` help topic | `app/quantities/curtains.js` | **landed engine** (FP14.bimcraft.6): `cc_bim::curtains`, 3 tests from Node oracle values. Open: `curtains-model.js` (IFC `CadCraft_Curtains` pset read/save and the covering schedule), the dialog/panel and settings persistence |
 
 ### Remaining slices (not started here)
 
@@ -102,9 +103,9 @@ before retrying (the host has sporadic SIGSEGVs under heavy builds).
 - Language: the 0.14.0 app catalog was read at `app/lang/en.json` and `app/lang/es-MX.json`. New keys were added
   only for the landed engines, verbatim from the release; where the JS es-MX draft lacks a key the English text is
   used so the Rust catalog keeps its existing en/es-MX key parity. Existing 0.5 keys were not reworded.
-- Help: only the three English topics matching the landed engines were copied (`number-by-rule.md`, `snapping.md`,
-  `units-on-import.md`), registered in the shared `studio/ui-egui/src/help_files.rs` table; the other 154 topics
-  wait for their features.
+- Help: the four English topics matching the landed engines were copied (`number-by-rule.md`, `snapping.md`,
+  `units-on-import.md`, `curtains-and-blinds.md`), registered in the shared `studio/ui-egui/src/help_files.rs` table;
+  the other 153 topics wait for their features.
 
 ## Verification run (2026-12-14)
 

@@ -133,13 +133,15 @@ planning, keepExisting/sameForLike/taken, cleanRule(s), nearestRooms, gridLabel)
 **B3 snap core + undo reporter** (`snap_core`, `undo_report`; kinds/ranks, effective(app, studio), parseAngle,
 store helpers, probe/run protocol) with 77 `snap.*` keys en + es-MX, **B4 Studio Live pure helpers**
 (`live_shared`; presence/follow/class-room pure helpers, view bodies, boxes, envelopes) with 53 `live.*` keys en +
-es-MX, and **B5** three English help topics (`number-by-rule`, `snapping`, `units-on-import`) registered in the help
-table. Open: the UI dialogs/panels and storage/event wiring for these engines, `snap-feats.js`/`snapPoint`
-integration, writing number-rule marks into the model, class-room crypto/ClassStore, and every remaining measured
+es-MX, **B5** three English help topics (`number-by-rule`, `snapping`, `units-on-import`) registered in the help
+table, and **B6 curtains and blinds** (`curtains`; document cleaning, choices, rod groups, curtain/blind figures,
+rows) with 62 `cur.*` keys and the `curtains-and-blinds` help topic. Open: the UI dialogs/panels and storage/event
+wiring for these engines, `curtains-model.js` (IFC pset), `snap-feats.js`/`snapPoint` integration, writing
+number-rule marks into the model, class-room crypto/ClassStore, and every remaining measured
 feature of BimCraft's 0.12.1/0.14.0 releases listed in the plan (MEP, electrical, solar PV, energy/climate,
 structure, architecture, documentation, scans, links, georeferencing, USD/Collada/FBX, people/acoustics/furniture/
 planting, the 0.14 additions, shared `my-objects`/`split-view`/`shell-mount`/`workspace`/`viewports`/`usd`, the
-remaining 154 help topics and language catalogs).
+remaining 153 help topics and language catalogs).
 
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this

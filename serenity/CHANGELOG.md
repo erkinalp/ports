@@ -21,7 +21,7 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
-## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engine helpers (FP14.bimcraft.1–5)
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engine helpers (FP14.bimcraft.1–5) and curtains (FP14.bimcraft.6)
 
 The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
 Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
@@ -43,6 +43,10 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   keys.
 - **Help and records** (FP14.bimcraft.5): the English `number-by-rule`, `snapping` and `units-on-import` topics are in
   the help table; plan, gaps, ROADMAP and this section record the landings. Tests: `cc_bim --lib` 62 passed (21 new).
+- **Curtains and blinds** (FP14.bimcraft.6): `cc_bim::curtains` (`quantities/curtains.js`: the `CadCraft_Curtains`
+  document cleaning and errors, choice defaults, rod groups by share gap, curtain figures (rod, drop, widths, cut,
+  fabric, tape, hooks, panels), blind inside/over, rows per room and wall); 62 `cur.*` keys from the 0.14.0 catalog
+  (en + es-MX) and the `curtains-and-blinds` English help topic. Tests: `cc_bim --lib` 65 passed (24 new).
 
 ## 2026-12-11 — the tree moves to the ports repository
 
