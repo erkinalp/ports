@@ -43,6 +43,7 @@ pub mod draw;
 pub mod elements;
 pub mod energy;
 pub mod find;
+pub mod frame_asce7;
 pub mod job;
 pub mod js;
 pub mod libitem;
