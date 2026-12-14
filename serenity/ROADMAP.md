@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.partcraft.8: the full PartCraft 0.14.0 catalog overlay — the 14 386 keys 0.14 adds to 0.5 (en; 12 609 es-MX) in `apps/partcraft/part/lang/0.14.0/`, laid over the 0.5 catalog at run time (`cc_part::i18n::PART_0140`).
 - 2026-12-14 FP14.partcraft.6: the pure parts of the project undo (`undo-report.js`, the state of `undo-hook.js`: UndoReporter and UndoHook, probe and run answers) and the marking menu (`marking-menu.js`: sectorOf, resolveRing, judgePress) in `cc-part`, with 6 tests.
 - 2026-12-14 FP14.partcraft.5: My objects in `cc-part` — the folder tree of `myobjects/folders.js` (cleanPath, folder trees, the move / drop / remove plans, search) and PartCraft's `bodyMesh` from `my-objects-pc.js`; 3 tests ported from the JS suites. `meshimport.js` repair / encode, the panel and the keep-store remain.
 - 2026-12-14 FP14.partcraft.4: Extrude along a line (`extrude-dir.js`: the lean, the shear matrix, a leaned point) and the start offset / start face (`start-offset.js`: `startMoves`, `startFrame`) in `cc-part`, with 4 tests. The kernel builders do not call them yet.

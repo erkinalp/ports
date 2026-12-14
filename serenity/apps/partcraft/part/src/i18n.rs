@@ -6,8 +6,15 @@
 #[allow(unused_imports)]
 use serde_json::Value;
 
-/// PartCraft 0.5's catalogs (en + the es-MX draft, unchanged).
+/// PartCraft 0.5's catalogs (en + the es-MX draft, unchanged apart from the keys the forward-port added for the shared
+/// `lang_keys` check, which only reads this catalog).
 pub static CATALOG: cc_lang::Catalog = cc_lang::Catalog::new(include_str!("../lang/en.json"), include_str!("../lang/es-MX.json"));
+
+/// PartCraft 0.14.0's catalog additions over 0.5 (`lang/0.14.0/*.json`): the 14 386 keys 0.14 adds to 0.5 (en; 12 609
+/// with an es-MX draft translation), with that release's wording, laid over the 0.5 file at run time. A key the 0.5
+/// file has keeps its 0.5 text (`has` and `t` look in this after the 0.5 catalog).
+pub static PART_0140: cc_lang::Catalog =
+    cc_lang::Catalog::new(include_str!("../lang/0.14.0/en.json"), include_str!("../lang/0.14.0/es-MX.json"));
 
 /// A fill value: a JS number or a string (`String(v)` is what lands in the text).
 #[derive(Clone, Debug)]
@@ -66,9 +73,9 @@ impl From<&String> for F {
     }
 }
 
-/// Is there a string for this key?
+/// Is there a string for this key (0.5's catalog first, then 0.14.0's additions)?
 pub fn has(key: &str) -> bool {
-    CATALOG.has(key)
+    CATALOG.has(key) || PART_0140.has(key)
 }
 
 /// English CLDR plural category (`Intl.PluralRules('en').select(n)`): "one" for exactly 1, else "other".
@@ -155,7 +162,7 @@ pub fn t(key: &str, vars: &[(&str, F)]) -> String {
         let vs: Vec<(&str, String)> = vars.iter().map(|(k, v)| (*k, v.text())).collect();
         return c.t(key, &vs);
     }
-    let Some(v) = CATALOG.get(key) else { return key.to_string() };
+    let Some(v) = CATALOG.get(key).or_else(|| PART_0140.get(key)) else { return key.to_string() };
     let text: String = match v {
         Value::String(s) => s.clone(),
         Value::Object(forms) => {
@@ -198,6 +205,17 @@ pub fn t0(key: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_0140_overlay_answers_keys_0_5_lacks() {
+        // a key 0.14.0 added; and a 0.5 key that keeps its 0.5 text
+        assert_eq!(t0("ui.vp.top"), "Top");
+        assert_eq!(t0("no.such.key"), "no.such.key");
+        assert!(has("ui.vp.top"));
+        assert!(has("model.feature.extrude"));
+        // the es-MX addition exists for this key
+        assert!(PART_0140.es().contains_key("ui.vp.top"));
+    }
+
     #[test]
     fn fills_and_plurals() {
         assert_eq!(fill("a {x} b {{c}} {y}", &[("x", F::N(2.0))]), "a 2 b {c} {y}");

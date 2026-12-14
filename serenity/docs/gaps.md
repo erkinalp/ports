@@ -194,6 +194,14 @@ app is complete at 0.5; each item says what landed and what it leaves open.
   DOM/window side (`mountUndoHook`'s `window.ccUndoReporter` and the `cc-undo-report` event, `openRing`, `flash`), the
   history wiring in the part view, and Studio's `undo-journal.js` side.
 
+- **P7.0, the 0.14.0 catalog overlay (FP14.partcraft.8).** `apps/partcraft/part/lang/0.14.0/en.json` holds the
+  14 386 keys PartCraft 0.14.0's catalog adds to 0.5's (wording unchanged from that release; 108 keys it changed keep
+  their 0.5 text, as CadCraft's overlay does), and `es-MX.json` the 12 609 of them that release's es-MX draft translates.
+  `cc_part::i18n::PART_0140` lays them over the 0.5 catalog at run time: `t` / `has` look in 0.5 first, then the
+  overlay, so every key ported so far and every UI call through `partview::tr` / `i18n::t` resolves. The 121 keys added
+  to the 0.5 `en.json` / `es-MX.json` during P1–P6 stay there (the shared `lang_keys` test reads only the 0.5 catalog);
+  their wording is already 0.14.0's. No key was removed from the 0.5 file. 1 unit test.
+
 - **P1, units (FP14.partcraft.1).** `cc_part::unit_table` is `unit-table.js` function for function: the 69 rows of
   `UNITS` (exact fractions, π, `$INSUNITS`, `on`, decimals, marks) and `unit`, `unitsOf`, `factor`, `exact`, `convert`,
   `toBase` / `fromBase`, `angleToSlope` / `slopeToAngle`, `unitOfMark` (case-sensitivity, surface marks), `readNumber`,

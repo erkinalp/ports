@@ -27,6 +27,9 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **The 0.14.0 catalog overlay** (FP14.partcraft.8): `apps/partcraft/part/lang/0.14.0/en.json` (the 14 386 keys
+  PartCraft 0.14.0 adds to 0.5) and `es-MX.json` (the 12 609 translated ones), laid over the 0.5 catalog at run time by
+  `cc_part::i18n::PART_0140` (`t` and `has` look in 0.5 first, then the overlay).
 - **Undo report and marking menu** (FP14.partcraft.6): `undo-report.js` and the state of `undo-hook.js` in
   `cc_part::undo_report` — the step reporter (step ids beside the depth, `stepDone`, `undone` / `redone`, the
   `undo.probe` / `undo.run` answers with `moved` / `failed`) and the hook's `running` flag — and the pure part of
