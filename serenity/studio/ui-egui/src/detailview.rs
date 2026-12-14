@@ -66,6 +66,12 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{name: \"default=<mm>\" | \"x:<grid label>=<mm>\" | \"y:<grid label>=<mm>\" (an empty value clears it; → to 1000 mm)} → the project default or one elevation's depth, one undo step, then the elevation drawings and 3D cut follow",
     ),
     (
+        "detail.congestion",
+        "Rebar congestion",
+        "",
+        "{name?: \"<footing id>\" | \"*\" (all)} → congestion.js on the footing's mat, starters and hooks: the tightest opening against the clear-spacing need; a tight one is in the status line and the report lines",
+    ),
+    (
         "detail.clash",
         "Clash check",
         "",
@@ -703,6 +709,67 @@ impl DetailView {
     }
 
     /// detailcraft.js `runClashes()` on the shown phases.
+    /// `detail.congestion`: the rebar congestion map of a footing (or all), its worst place in the status line.
+    pub fn congestion_cmd(&mut self, spec: &str) -> Result<(), String> {
+        let feet: Vec<cc_detail::rebar::Footing> = self
+            .model
+            .state
+            .list("footings")
+            .iter()
+            .map(cc_detail::rebar::Footing::from_value)
+            .filter(|f| spec.is_empty() || spec == "*" || f.id == spec)
+            .collect();
+        if feet.is_empty() {
+            if spec.is_empty() || spec == "*" {
+                self.message = t0("cong.none");
+                return Ok(());
+            }
+            return Err(format!("detail.congestion: no footing {spec}"));
+        }
+        let mut lines: Vec<String> = Vec::new();
+        let mut problems: Vec<String> = Vec::new();
+        let mut worst_need = 0.0f64;
+        let mut worst_open = f64::INFINITY;
+        for f in &feet {
+            let map = cc_detail::congestion::congestion(f, cc_detail::congestion::Opts::default())?;
+            let label = if f.id.is_empty() { "footing".to_string() } else { f.id.clone() };
+            let ps = cc_detail::congestion::congestion_problems(&map, &label, &f.id);
+            if let Some(p) = ps.first() {
+                if let Some(text) = p.get("text").and_then(Value::as_str) {
+                    problems.push(text.to_string());
+                }
+            } else {
+                lines.push(t(
+                    "cong.ok",
+                    &[
+                        ("need", F::N(cc_detail::js::round(map.need * 10.0) / 10.0)),
+                        ("worst", F::N(cc_detail::js::round(map.worst.opening * 10.0) / 10.0)),
+                    ],
+                ));
+            }
+            if map.need > worst_need {
+                worst_need = map.need;
+            }
+            if map.worst.opening < worst_open {
+                worst_open = map.worst.opening;
+            }
+        }
+        self.report = lines;
+        if !problems.is_empty() {
+            self.message = problems.first().cloned().unwrap_or_default();
+            self.report.extend(problems);
+        } else {
+            self.message = t(
+                "cong.ok",
+                &[
+                    ("need", F::N(cc_detail::js::round(worst_need * 10.0) / 10.0)),
+                    ("worst", F::N(cc_detail::js::round(worst_open * 10.0) / 10.0)),
+                ],
+            );
+        }
+        Ok(())
+    }
+
     pub fn run_clashes(&mut self) {
         self.recompute();
         let t1 = web_time::Instant::now();
@@ -1658,6 +1725,7 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
             app.dc_prefs = dv.settings.json();
         }
         "detail.elevdepth" => dv.set_elevdepth(&name)?,
+        "detail.congestion" => dv.congestion_cmd(&name)?,
         "detail.clash" => {
             if let Some(f) = params.factor {
                 dv.clash_tol = f.clamp(0.0, 50.0);

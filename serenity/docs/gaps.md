@@ -28,7 +28,14 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   follow it, and the command `detail.elevdepth` edits `default=<mm>`, `x:<label>=<mm>`, `y:<label>=<mm>` (empty clears).
   Tests: 3 (helper, model edits/undo/save/read, drawing band). Open: the view-bar depth input and the Settings elevation
   depth rows; the 3D view's own `setDepth` live update (the cut is recomputed from state on view change).
-- **Not started.** All feature slices of the plan (plant steel, rebar congestion, connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
+- **D3, rebar congestion (FP14.detailcraft.3).** `cc_detail::congestion` ports `congestion.js` function for function:
+  `clear_need` (ACI 318-19 25.2.1 and BS/EN 1992-1-1 8.2), the footing plan grid over mat bars, starters and hook legs
+  with the reference's cell sizing and bar rectangles, `tight_share`, the `heat` ramp and `congestion_problems` in the
+  shared Problems shape. The command `detail.congestion` runs the map for one footing or all and puts the worst
+  place's message and report lines in the window. Tests: 3 (clear spacing need; normal and tight mats plus Problems;
+  aggregate/vibrator/starters/hooks/heat and the 20 m footing's cell bound). Open: the Congestion panel and map drawing
+  and the aggregate/vibrator fields (the command uses the reference defaults; the model function takes `Opts`).
+- **Not started.** All feature slices of the plan (plant steel, connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
   view, USD, workspace/shell, undo hook/report, shared live/classroom/presence).

@@ -23,6 +23,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.3`: rebar congestion (0.8 `EG.74`): `cc_detail::congestion` (clear spacing need, the footing
+  congestion map over mat bars, starters and hooks, `tight_share`, `heat`, `congestion_problems`) and the
+  `detail.congestion` command.
 - `FP14.detailcraft.2`: elevation depth (0.12 `DC.132`): `cc_detail::elevdepth` and the model's `elevDepth` /
   `grid.depth` edits with undo, save/load validation, the elevation drawing's own band and sub-title, the 3D cut
   planes, and the `detail.elevdepth` command.
