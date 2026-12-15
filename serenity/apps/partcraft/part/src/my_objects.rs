@@ -621,6 +621,137 @@ impl KeepStore {
     }
 }
 
+/// `mountMyObjectsPc`'s `fileName(card)`: the object name with only word characters, spaces, dots and dashes,
+/// trimmed, at most 60 UTF-16 units (the caller adds `.item.json`).
+pub fn file_name(card: &Value) -> String {
+    let raw = match card.get("name") {
+        Some(Value::String(s)) if !s.is_empty() => s.as_str(),
+        _ => "object",
+    };
+    let kept: String = raw.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | ' ' | '.' | '-')).collect();
+    js::slice16(js::trim(&kept), 60)
+}
+
+/// `JSON.stringify(item, null, 1)`: the item.json the "Save the file" action downloads.
+pub fn item_save_text(item: &Value) -> String {
+    jv::stringify_pretty(item, 1)
+}
+
+/// `/^[a-z0-9-]+$/` for the panel's app slug.
+pub fn app_slug_ok(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+}
+
+/// `<svg[\s>]`: does the preview text carry an SVG element?
+pub fn preview_is_svg(s: &str) -> bool {
+    let bytes = s.as_bytes();
+    let mut from = 0usize;
+    while let Some(i) = s.get(from..).and_then(|x| x.find("<svg")) {
+        let at = from + i + 4;
+        if let Some(c) = s.get(at..).and_then(|x| x.chars().next()) {
+            if c == '>' || js::is_ws(c) {
+                return true;
+            }
+        }
+        from = at;
+        if from >= bytes.len() {
+            break;
+        }
+    }
+    false
+}
+
+/// `MyObjectsClient.itemJson`'s argument check: a uuid and a positive whole version.
+pub fn item_ref_ok(uuid: Option<&str>, version: Option<&Value>) -> bool {
+    if !is_uuid(uuid) {
+        return false;
+    }
+    let v = js_plus(version);
+    v.is_finite() && v > 0.0 && v.trunc() == v
+}
+
+/// JS unary `+v` for JSON values (missing → NaN).
+fn js_plus(v: Option<&Value>) -> f64 {
+    match v {
+        None => f64::NAN,
+        Some(Value::Null) => 0.0,
+        Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
+        Some(Value::String(s)) => js::str_num(s),
+        Some(Value::Bool(b)) => {
+            if *b {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        Some(Value::Array(a)) => match a.len() {
+            0 => 0.0,
+            1 => js_plus(a.first()),
+            _ => f64::NAN,
+        },
+        Some(Value::Object(_)) => f64::NAN,
+    }
+}
+
+/// `MyObjectsClient.list`'s answer from the API's `data`: the items with a uuid, and the page numbers with the JS
+/// coercion (`+d.page || 1`, ...).
+pub fn parse_list(data: &Value, per: f64) -> Value {
+    let items: Vec<Value> = jv::arr(data.get("items"))
+        .iter()
+        .filter(|x| jv::truthy(Some(x)) && is_uuid(x.get("uuid").and_then(Value::as_str)))
+        .cloned()
+        .collect();
+    let or = |v: f64, fallback: f64| if v.is_nan() || v == 0.0 { fallback } else { v };
+    let page = or(js_plus(data.get("page")), 1.0);
+    let per_v = or(js_plus(data.get("per")), per);
+    let total = or(js_plus(data.get("total")), 0.0);
+    let limit = or(js_plus(data.get("limit")), 0.0);
+    jv::obj(vec![
+        ("items", Value::Array(items)),
+        ("page", jv::num(page)),
+        ("per", jv::num(per_v)),
+        ("total", jv::num(total)),
+        ("limit", jv::num(limit)),
+    ])
+}
+
+/// What `MyObjectsClient.call` refuses with: the message, the HTTP status, whether the API is closed and whether
+/// the sign-in ended.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ApiError {
+    pub message: String,
+    pub status: f64,
+    pub closed: bool,
+    pub ended: bool,
+}
+
+/// `MyObjectsClient.call`'s decision from the HTTP status and the parsed JSON answer: the `data` (or `{}`) on
+/// success, or the refusal the panel shows.
+pub fn api_result(path: &str, status: f64, ok: bool, json: Option<&Value>) -> Result<Value, ApiError> {
+    if status == 401.0 {
+        return Err(ApiError { message: crate::i18n::t("myobj.signin.ended", &[]), status: 401.0, closed: false, ended: true });
+    }
+    if status == 404.0 && path.contains("my-items") {
+        return Err(ApiError { message: crate::i18n::t("myobj.closed", &[]), status: 404.0, closed: true, ended: false });
+    }
+    let json = json.filter(|j| !j.is_null());
+    if !ok || json.is_none() || json.is_some_and(|j| jv::is_str(j.get("status"), "error")) {
+        let message = match json {
+            Some(j) => match j.get("message").and_then(Value::as_str) {
+                Some(m) if !m.is_empty() => js::slice16(m, 300),
+                _ => match j.get("error").and_then(Value::as_str) {
+                    Some(e) => js::slice16(e, 300),
+                    None => crate::i18n::t("myobj.answered", &[("status", crate::i18n::F::N(status))]),
+                },
+            },
+            None => crate::i18n::t("myobj.answered", &[("status", crate::i18n::F::N(status))]),
+        };
+        return Err(ApiError { message, status, closed: false, ended: false });
+    }
+    let data = json.and_then(|j| j.get("data")).filter(|d| !d.is_null()).cloned().unwrap_or_else(|| jv::obj(vec![]));
+    Ok(data)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -895,5 +1026,91 @@ mod tests {
         assert_eq!(item_from_text("not json"), Err("the object file is not valid"));
         let big = "x".repeat(MAX_ITEM_BYTES + 1);
         assert_eq!(item_from_text(&big), Err("the object file is larger than 8 MB"));
+    }
+
+    #[test]
+    fn my_objects_panel_helpers_match_the_js() {
+        // fileName(card): \w, space, dot and dash kept, trimmed, 60 UTF-16 units
+        assert_eq!(file_name(&serde_json::json!({"name": "Sink Unit 2"})), "Sink Unit 2");
+        assert_eq!(file_name(&serde_json::json!({"name": "  bad/name?*  "})), "badname");
+        assert_eq!(file_name(&serde_json::json!({"name": "Café"})), "Caf");
+        assert_eq!(file_name(&serde_json::json!({})), "object");
+        assert_eq!(file_name(&serde_json::json!({"name": "x".repeat(80).as_str()})).len(), 60);
+        assert!(app_slug_ok("partcraft") && app_slug_ok("detail-craft-2"));
+        assert!(!app_slug_ok("PartCraft") && !app_slug_ok(""));
+        // JSON.stringify(item, null, 1)
+        let item = serde_json::json!({"a": 1, "b": [1, 2], "c": {"d": "x"}});
+        assert_eq!(item_save_text(&item), "{\n \"a\": 1,\n \"b\": [\n  1,\n  2\n ],\n \"c\": {\n  \"d\": \"x\"\n }\n}");
+        assert!(preview_is_svg("<svg xmlns=\"x\">") && preview_is_svg(" <svg\n"));
+        assert!(!preview_is_svg("<svgfoo>") && !preview_is_svg(""));
+        assert!(item_ref_ok(Some("123e4567-e89b-12d3-a456-426614174000"), Some(&serde_json::json!(2))));
+        assert!(!item_ref_ok(Some("nope"), Some(&serde_json::json!(2))));
+        assert!(!item_ref_ok(Some("123e4567-e89b-12d3-a456-426614174000"), Some(&serde_json::json!(1.5))));
+        assert!(!item_ref_ok(Some("123e4567-e89b-12d3-a456-426614174000"), Some(&serde_json::json!(0))));
+    }
+
+    #[test]
+    fn my_objects_api_answers_are_read_as_the_client_reads_them() {
+        let data = serde_json::json!({
+            "items": [{"uuid": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}, {"uuid": "no"}, {"x": 1}, null],
+            "page": "2", "per": 0, "total": "5", "limit": null
+        });
+        assert_eq!(
+            jv::stringify(&parse_list(&data, 48.0)),
+            r#"{"items":[{"uuid":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}],"page":2,"per":48,"total":5,"limit":0}"#
+        );
+        // 401 ends the sign-in; a 404 on my-items says the API is closed
+        let e = api_result("/my-items", 401.0, false, None).err().unwrap_or(ApiError {
+            message: String::new(),
+            status: 0.0,
+            closed: false,
+            ended: false,
+        });
+        assert!(e.ended && e.status == 401.0 && !e.closed && !e.message.is_empty());
+        let e = api_result("/my-items?uuid=x", 404.0, false, None).err().unwrap_or(ApiError {
+            message: String::new(),
+            status: 0.0,
+            closed: false,
+            ended: false,
+        });
+        assert!(e.closed && !e.ended && !e.message.is_empty());
+        let e = api_result("/items/x", 404.0, false, Some(&serde_json::json!({"message": "gone"}))).err().unwrap_or(ApiError {
+            message: String::new(),
+            status: 0.0,
+            closed: false,
+            ended: false,
+        });
+        assert!(!e.closed && e.message == "gone");
+        // the message, else the error text, else "answered {status}"; strings cut at 300
+        let long = "m".repeat(400);
+        let j = serde_json::json!({"status": "error", "message": long});
+        let e = api_result("/x", 500.0, true, Some(&j)).err().unwrap_or(ApiError {
+            message: String::new(),
+            status: 0.0,
+            closed: false,
+            ended: false,
+        });
+        assert_eq!(e.message.len(), 300);
+        let j = serde_json::json!({"error": ""});
+        let e = api_result("/x", 400.0, false, Some(&j)).err().unwrap_or(ApiError {
+            message: String::new(),
+            status: 0.0,
+            closed: false,
+            ended: false,
+        });
+        assert_eq!(e.message, "");
+        let e = api_result("/x", 502.0, false, None).err().unwrap_or(ApiError {
+            message: String::new(),
+            status: 0.0,
+            closed: false,
+            ended: false,
+        });
+        assert!(!e.message.is_empty() && e.status == 502.0);
+        // a good answer gives data, or {} when it carries none
+        assert_eq!(
+            jv::stringify(&api_result("/x", 200.0, true, Some(&serde_json::json!({"data": {"ok": true}}))).unwrap_or(Value::Null)),
+            r#"{"ok":true}"#
+        );
+        assert_eq!(jv::stringify(&api_result("/x", 200.0, true, Some(&serde_json::json!({"status": "ok"}))).unwrap_or(Value::Null)), "{}");
     }
 }

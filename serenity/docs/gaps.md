@@ -304,7 +304,15 @@ app is complete at 0.5; each item says what landed and what it leaves open.
   `text`'s UTF-16 length, later duplicates win, a bad record fails with `failed` and leaves the old copy untouched),
   `is_uuid`, `token_ok` (`ccu_` + 20..80 alnum) and `item_from_text` (over 8 MB UTF-16 or not JSON); 2 tests; 106
   cc-part tests. Open: the panel UI / its network client (`my-objects.js` `MyObjectsClient` and `mountMyObjects`), the
-  actual IndexedDB backend (absent on the desktop) and the item.json save.
+  actual IndexedDB backend (absent on the desktop) and the "Use as a part" command wiring. SP5.2: the panel's pure client
+  and save pieces in `cc_part::my_objects`: `file_name` (mountMyObjectsPc's `fileName`: word characters, space, dot and
+  dash kept, trimmed, 60 UTF-16 units), `item_save_text` (`JSON.stringify(item, null, 1)`), `app_slug_ok`,
+  `preview_is_svg` (`<svg[\s>]`), `item_ref_ok` (uuid and a whole version > 0 as `+version`), `parse_list` (items with a
+  uuid kept; `+d.page || 1`, `+d.per || per`, `+d.total || 0`, `+d.limit || 0` with JS unary `+`), and `api_result`
+  (`MyObjectsClient.call`'s refusal rules: 401 sign-in ended, 404 on `my-items` closed, message / error sliced to 300
+  UTF-16 units or `myobj.answered`, `data ?? {}` on success); 2 tests; 108 cc-part tests. Open: the panel UI / network
+  transport (`mountMyObjects`, `MyObjectsClient` fetch), the actual IndexedDB backend and the "Use as a part" command
+  wiring.
 
 - **P6, undo report and marking menu (FP14.partcraft.6).** `cc_part::undo_report` is `undo-report.js` and the state of
   `undo-hook.js`: `UndoReporter` (the step ids beside the stack depth, `step_done` with the app's fallback label,

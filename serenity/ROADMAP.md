@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.partcraft.35: My objects panel pure client/save pieces in `cc_part::my_objects` — `file_name`, `item_save_text`, `app_slug_ok`, `preview_is_svg`, `item_ref_ok`, `parse_list`, `api_result`; 2 tests (108 cc-part tests).
 - 2026-12-15 FP14.partcraft.34: My objects keep-store model in `cc_part::my_objects` — `KeepStore` (two stores, atomic replace_all, bytes fill, get/all/folders/clear, fail codes), `is_uuid`, `token_ok`, `item_from_text`; 2 tests (106 cc-part tests).
 - 2026-12-15 FP14.partcraft.33: sketch text file reader — `sketch_text::read_texts` wired into `sketch::read_sketch` (untrusted text records checked and cleaned in JS order, ids in the sketch id space, `text.bad*` / `text.too_big` refusals); 1 test (104 cc-part tests).
 - 2026-12-15 FP14.partcraft.32: sketch-text.js and sketch-text-stencil.js in `cc_part::sketch_text` — textLoops / textBox / textHit / textById / removeTexts / allTextLoops / usesTextSpacing and stencilOf / stencilLoops; text loops in sketch::profile, extent, bounds and thin_region::chains_of, and stencil bars in the kernel's cut extrude; 3 tests (103 cc-part tests). Open: readTexts, font layout, text UI.

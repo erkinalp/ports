@@ -27,6 +27,8 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **My objects panel helpers** (FP14.partcraft.35): `file_name`, `item_save_text` (item.json), `parse_list`, `api_result`,
+  `preview_is_svg`, `item_ref_ok`, `app_slug_ok` in `cc_part::my_objects`.
 - **My objects keep-store model** (FP14.partcraft.34): `cc_part::my_objects::KeepStore` (two stores, atomic
   `replace_all`, bytes fill, error codes) and `is_uuid` / `token_ok` / `item_from_text`.
 - **Sketch texts in the file reader** (FP14.partcraft.33): `sketch_text::read_texts` in `sketch::read_sketch` — the
