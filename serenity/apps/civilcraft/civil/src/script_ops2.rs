@@ -91,6 +91,7 @@ pub fn handle(reg: &mut Registry, c: &Call) -> R {
         "tn" => crate::script_terrains::handle(reg, c),
         "unit" => crate::script_unit::handle(reg, c),
         "vs" => crate::script_volume::handle(reg, c),
+        "sm" => crate::script_merge::handle(reg, c),
         _ => None,
     }
 }

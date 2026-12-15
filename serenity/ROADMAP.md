@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.civilcraft.29: the pure part of surface merge (`surface-merge.js`): merge record cleaning, order and sort, clips that apply to an item, splitRuns / keyhole / crossings, edgesNoWalls, owned / visibleRuns / clipBreaklines, cleanAreaGrid; `sm.*` ops, 7 tests.
 - 2026-12-15 FP14.civilcraft.28: volumes between two surfaces (`surface-volume.js`): exact triangle-prism and grid-cell cut / fill / net, outlines, shrink / swell, depth bands, CSV, project `volSurfaces` read / written, `civil.volsurface`, `vs.*` ops, 11 tests.
 - 2026-12-14 FP14.civilcraft.12: terrains from feature lines (`terrains.js`): cleanTerrain, terrainData (stroked features, missing/open notes), buildTerrain (boundary, holes, hull, stats), clipRuns, terrainDeps, project file terrains/proposedFrom; feature stroke + flatten/stroking; `terrain_objects` cleanObjects/joinParts; `civil.terrains`, `tn.*` ops, 3 tests.
 - 2026-12-14 FP14.civilcraft.11: house platforms and free sections (`terrain-section.js`, `platform.js`): exact section cut along a polyline, depth map / classes / spot levels, plane and ramp pads, free sections with CSV and SVG; `ts.*`/`plat.*` ops, `civil.platform`, 4 tests from the JS tests.

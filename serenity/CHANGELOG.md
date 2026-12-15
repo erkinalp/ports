@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Merge order and clip shapes** (`FP14.civilcraft.29`): the pure part of `surface-merge.js` — cleaned merge records,
+  order and sorting, the clips that apply to an item, line runs, keyhole rings, edges without step slivers, ownership and
+  visible lines, `sm.*` ops; tests from merge. `clipPatch` and the grading / project integration are still open.
 - **Volumes between surfaces** (`FP14.civilcraft.28`): `surface-volume.js` — cut, fill and net between any two surfaces by
   exact triangle prisms or grid cells, outlines, shrink and swell, depth bands, the CSV, project volume surfaces
   (`volSurfaces`, worked out again when either surface changes), the `civil.volsurface` command and `vs.*` ops; tests

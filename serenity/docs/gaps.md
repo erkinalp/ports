@@ -369,6 +369,21 @@ baseline is listed here.
   Update, CSV save, the plan's depth colors, legend and spot depths, the volumes row in the extra surfaces list) and the
   JS WeakMap result cache — the Rust works a volume surface out on demand every time.
 
+- **Merge order, clip shapes and what is drawn (FP14.civilcraft.29).** The pure part of `surface-merge.js` (0.12 #2167)
+  is `cc_civil::surface_merge`: `cleanMerge` (untrusted `state.merge` — order ids with rounded values, clips with `cl<id>`,
+  shape kind feature / parcel / pad / group, mode out / in / ground, cleaned targets and the optional `cleanAreaGrid`),
+  `orderOf` and `sortItems` (lowest order first, stable, open breaklines last), `clipsFor` (the keep / out shapes that
+  apply to an item and its group's lines; never its own outline; zero-area or missing shapes skipped), `cleanAreaGrid` and
+  `AREA_METHODS` (the twelve height methods of `gridding.js`), the geometry (`dedupe`, `crossings`, `splitRuns` with
+  trim and the edge-hit listener, `keyhole`), `edgesNoWalls` (step triangles' edges dropped), `owned` (the outlines of an
+  item and of the items graded after it), `visibleRuns`, `clipBreaklines`, `STEP` and `GAP`. `sm.*` script ops (cleanMerge,
+  cleanAreaGrid, areaMethods, orderOf, sortItems, keyhole, edgesNoWalls, visibleRuns, clipBreaklines, owned) and 7 tests
+  from the JS test's cleaning, order, clips, keyhole and line-run sections plus hand-worked edges / ownership cases
+  (`apps/civilcraft/civil/tests/surface_merge.rs`). Open: `clipPatch` (it needs the polygon booleans of `gis-poly.js` and
+  `sections.js`'s `surfaceSection`), `edgesNoWalls` on the drawn surface, and the grading / project integration: the
+  `merge` key in the project file, `mergeItems` putting a clip boundary on an item's patch, the merge order in
+  `gradeItems`, `owned` in `volumes` and `markShown` for the daylight lines / rays / lines / outline that are still drawn.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
