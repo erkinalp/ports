@@ -27,6 +27,8 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **My objects network client** (FP14.partcraft.38): `MyObjectsClient` over a host `MyObjectsFetch` trait — the JS URLs,
+  headers, bodies and answer handling for list / listAll / file / keep / remove / itemJson / previewText.
 - **The mesh import feature** (FP14.partcraft.37): `mesh_import::mesh_of`, the mesh kernel's `import` feature builder
   (units and axes, flat-face candidates, round surfaces, add / cut / intersect, reference bodies) and the part reader's
   mesh import branch; the `part.useobject` UI command adds a My objects item as a body in one undo step.

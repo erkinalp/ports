@@ -333,8 +333,7 @@ app is complete at 0.5; each item says what landed and what it leaves open.
   uuid kept; `+d.page || 1`, `+d.per || per`, `+d.total || 0`, `+d.limit || 0` with JS unary `+`), and `api_result`
   (`MyObjectsClient.call`'s refusal rules: 401 sign-in ended, 404 on `my-items` closed, message / error sliced to 300
   UTF-16 units or `myobj.answered`, `data ?? {}` on success); 2 tests; 108 cc-part tests. Open: the panel UI / network
-  transport (`mountMyObjects`, `MyObjectsClient` fetch), the actual IndexedDB backend and the "Use as a part" command
-  wiring.
+  transport (`MyObjectsClient`), the platform fetch implementation, the actual IndexedDB backend and the panel UI
 
 - **P6, undo report and marking menu (FP14.partcraft.6).** `cc_part::undo_report` is `undo-report.js` and the state of
   `undo-hook.js`: `UndoReporter` (the step ids beside the stack depth, `step_done` with the app's fallback label,

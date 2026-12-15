@@ -830,6 +830,217 @@ pub fn prepare_use_part(item: &Value, card_name: &str, mode_model: bool) -> Resu
     Ok(UsePartPrepared { name, props })
 }
 
+/// One HTTP answer as the client sees it (`Response.ok` / `.status` / `.text()` / `.json()`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClientResponse {
+    pub status: f64,
+    pub ok: bool,
+    pub body: String,
+}
+
+/// The fetch a host supplies to [`MyObjectsClient`] (desktop or web transport; `Err` is a network failure).
+pub trait MyObjectsFetch {
+    fn fetch(&mut self, method: &str, url: &str, headers: &[(String, String)], body: Option<&str>) -> Result<ClientResponse, String>;
+}
+
+fn api_error(message: String, status: f64, closed: bool, ended: bool) -> ApiError {
+    ApiError { message, status, closed, ended }
+}
+
+fn form_part(s: &str) -> String {
+    let mut out = String::new();
+    for &b in s.as_bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'*' | b'-' | b'.' | b'_') {
+            out.push(b as char);
+        } else if b == b' ' {
+            out.push('+');
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// `new URLSearchParams()` for `list`: `q` only when non-empty, then `page` and `per` as JS numbers.
+pub fn list_query(q: &str, page: f64, per: f64) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    if !q.is_empty() {
+        parts.push(format!("q={}", form_part(q)));
+    }
+    parts.push(format!("page={}", form_part(&js::num_str(page))));
+    parts.push(format!("per={}", form_part(&js::num_str(per))));
+    parts.join("&")
+}
+
+fn url_origin(url: &str) -> Option<(String, String, String)> {
+    let (scheme, rest) = url.split_once("://")?;
+    let scheme = scheme.to_ascii_lowercase();
+    if scheme != "http" && scheme != "https" {
+        return None;
+    }
+    let auth_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let authority = rest.get(..auth_end)?;
+    let authority = authority.rsplit('@').next().unwrap_or(authority);
+    let (host, port) = if authority.starts_with('[') {
+        let end = authority.find(']')?;
+        let host = authority.get(..=end)?;
+        let port = authority.get(end + 1..).and_then(|p| p.strip_prefix(':')).unwrap_or("");
+        (host.to_string(), port.to_string())
+    } else if let Some((h, p)) = authority.split_once(':') {
+        (h.to_string(), p.to_string())
+    } else {
+        (authority.to_string(), String::new())
+    };
+    let port = if port.is_empty() { if scheme == "https" { "443".to_string() } else { "80".to_string() } } else { port };
+    Some((scheme, host.to_ascii_lowercase(), port))
+}
+
+/// `new URL(url, base)` restricted to http(s) (what `previewText` compares): the absolute URL or None.
+fn resolve_url(url: &str, base: &str) -> Option<String> {
+    if url.contains("://") {
+        return url_origin(url).map(|_| url.to_string());
+    }
+    let (scheme, rest) = base.split_once("://")?;
+    let auth_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let authority = rest.get(..auth_end)?;
+    if let Some(rest2) = url.strip_prefix("//") {
+        return Some(format!("{scheme}://{rest2}"));
+    }
+    if url.starts_with('/') {
+        return Some(format!("{scheme}://{authority}{url}"));
+    }
+    let dir = match rest.get(auth_end..) {
+        Some(p) if p.starts_with('/') => {
+            let path = p.split(['?', '#']).next().unwrap_or(p);
+            path.rsplit_once('/').map_or("/", |(d, _)| d)
+        }
+        _ => "/",
+    };
+    Some(format!("{scheme}://{authority}{dir}/{url}"))
+}
+
+/// `MyObjectsClient`: the panel's library API client over a host fetch (my-objects.js). It builds the same URLs,
+/// headers and bodies, parses the answers the same way and clears its token on a 401 (`ended`).
+pub struct MyObjectsClient<'a> {
+    pub token: Option<String>,
+    pub fetch: &'a mut dyn MyObjectsFetch,
+    pub ended: bool,
+}
+
+impl<'a> MyObjectsClient<'a> {
+    pub fn new(token: Option<String>, fetch: &'a mut dyn MyObjectsFetch) -> MyObjectsClient<'a> {
+        MyObjectsClient { token, fetch, ended: false }
+    }
+    /// `call(path, { method, body })`: the API's `data` (or `{}`), or the refusal.
+    pub fn call(&mut self, path: &str, method: &str, body: Option<&str>) -> Result<Value, ApiError> {
+        let url = format!("{API}{path}");
+        let mut headers: Vec<(String, String)> = vec![
+            ("Accept".into(), "application/json".into()),
+            ("Authorization".into(), format!("Bearer {}", self.token.clone().unwrap_or_default())),
+        ];
+        if body.is_some() {
+            headers.push(("Content-Type".into(), "application/json".into()));
+        }
+        let res = match self.fetch.fetch(method, &url, &headers, body) {
+            Ok(r) => r,
+            Err(_) => return Err(api_error(crate::i18n::t("myobj.unreachable", &[]), f64::NAN, false, false)),
+        };
+        if res.status == 401.0 {
+            self.token = None;
+            self.ended = true;
+            return Err(api_error(crate::i18n::t("myobj.signin.ended", &[]), 401.0, false, true));
+        }
+        let json: Option<Value> = serde_json::from_str(&res.body).ok();
+        api_result(path, res.status, res.ok, json.as_ref())
+    }
+    /// `list({ q, page, per })` → `{ items, page, per, total, limit }`.
+    pub fn list(&mut self, q: &str, page: f64, per: f64) -> Result<Value, ApiError> {
+        let query = list_query(q, page, per);
+        let data = self.call(&format!("/my-items?{query}"), "GET", None)?;
+        Ok(parse_list(&data, per))
+    }
+    /// `listAll()`: pages of 100 until the total or an empty page or 30 pages.
+    pub fn list_all(&mut self) -> Result<Value, ApiError> {
+        let mut page = 1usize;
+        let mut items: Vec<Value> = Vec::new();
+        let (mut total, mut limit) = (0.0f64, 0.0f64);
+        loop {
+            let r = self.list("", page as f64, 100.0)?;
+            let page_items: Vec<Value> = jv::arr(r.get("items")).to_vec();
+            let n_page = page_items.len();
+            items.extend(page_items);
+            total = jv::n(&r, "total");
+            limit = jv::n(&r, "limit");
+            page = page.saturating_add(1);
+            if !((items.len() as f64) < total && n_page > 0 && page <= 30) {
+                break;
+            }
+        }
+        Ok(jv::obj(vec![("items", Value::Array(items)), ("total", jv::num(total)), ("limit", jv::num(limit))]))
+    }
+    /// `file(uuid, folder, tags)`: file an object in a folder ("" = top level).
+    pub fn file(&mut self, uuid: &str, folder: &str, tags: &[String]) -> Result<Value, ApiError> {
+        if !is_uuid(Some(uuid)) {
+            return Err(api_error("not an object id".into(), f64::NAN, false, false));
+        }
+        let body = jv::obj(vec![("action", "file".into()), ("uuid", uuid.into()), ("folder", folder.into()), ("tags", jv::strs(tags))]);
+        let text = jv::stringify(&body);
+        self.call("/my-items", "POST", Some(&text))
+    }
+    /// `keep(item, sourceName)`: add an object file to My objects (`source_name` cut at 160 UTF-16 units).
+    pub fn keep(&mut self, item: &Value, source_name: &str) -> Result<Value, ApiError> {
+        let body = jv::obj(vec![("item", item.clone()), ("source_name", js::slice16(source_name, 160).into())]);
+        let text = jv::stringify(&body);
+        self.call("/my-items", "POST", Some(&text))
+    }
+    /// `remove(uuid)`: DELETE `/my-items?uuid=…`.
+    pub fn remove(&mut self, uuid: &str) -> Result<Value, ApiError> {
+        if !is_uuid(Some(uuid)) {
+            return Err(api_error("not an object id".into(), f64::NAN, false, false));
+        }
+        self.call(&format!("/my-items?uuid={uuid}"), "DELETE", None)
+    }
+    /// `itemJson(uuid, version)`: GET the object's item.json (untrusted: over 8 MB or not JSON refuses).
+    pub fn item_json(&mut self, uuid: &str, version: Option<&Value>) -> Result<Value, ApiError> {
+        if !item_ref_ok(Some(uuid), version) {
+            return Err(api_error("not an object version".into(), f64::NAN, false, false));
+        }
+        let v = js_plus(version);
+        let url = format!("{API}/items/{uuid}/{}/item.json?dynamic=1", js::num_str(if v.fract() == 0.0 { v } else { v.trunc() }));
+        let headers = vec![("Authorization".into(), format!("Bearer {}", self.token.clone().unwrap_or_default()))];
+        let res = match self.fetch.fetch("GET", &url, &headers, None) {
+            Ok(r) => r,
+            Err(_) => return Err(api_error(crate::i18n::t("myobj.unreachable", &[]), f64::NAN, false, false)),
+        };
+        if !res.ok {
+            return Err(api_error(
+                crate::i18n::t("myobj.answered", &[("status", crate::i18n::F::N(res.status))]),
+                res.status,
+                false,
+                false,
+            ));
+        }
+        if js::len16(&res.body) > MAX_ITEM_BYTES {
+            return Err(api_error("the object file is larger than 8 MB".into(), res.status, false, false));
+        }
+        serde_json::from_str(&res.body).map_err(|_| api_error("the object file is not valid".into(), res.status, false, false))
+    }
+    /// `previewText(url)`: the object's SVG text when it is the same origin and carries an `<svg>` element.
+    pub fn preview_text(&mut self, url: &str, base_href: &str) -> Option<String> {
+        let abs = resolve_url(url, base_href)?;
+        let same = url_origin(&abs).is_some() && url_origin(&abs) == url_origin(base_href);
+        if !same {
+            return None;
+        }
+        let headers = vec![("Authorization".into(), format!("Bearer {}", self.token.clone().unwrap_or_default()))];
+        let res = self.fetch.fetch("GET", &abs, &headers, None).ok()?;
+        if !res.ok {
+            return None;
+        }
+        preview_is_svg(&res.body).then_some(res.body)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1219,5 +1430,108 @@ mod tests {
         assert_eq!(p.name, "Card");
         let p = prepare_use_part(&unnamed, "", true).unwrap_or(UsePartPrepared { name: String::new(), props: Value::Null });
         assert_eq!(p.name, "Object");
+    }
+
+    type Seen = std::rc::Rc<std::cell::RefCell<Vec<(String, String, Vec<(String, String)>, Option<String>)>>>;
+    struct Fake {
+        answers: std::collections::VecDeque<Result<ClientResponse, String>>,
+        seen: Seen,
+    }
+    impl MyObjectsFetch for Fake {
+        fn fetch(&mut self, method: &str, url: &str, headers: &[(String, String)], body: Option<&str>) -> Result<ClientResponse, String> {
+            self.seen.borrow_mut().push((method.to_string(), url.to_string(), headers.to_vec(), body.map(str::to_string)));
+            self.answers.pop_front().unwrap_or(Err("no answer".into()))
+        }
+    }
+    fn answer(status: f64, body: &str) -> Result<ClientResponse, String> {
+        Ok(ClientResponse { status, ok: (200.0..300.0).contains(&status), body: body.to_string() })
+    }
+
+    #[test]
+    fn the_client_builds_the_js_requests_and_reads_the_answers() {
+        let uuid = "123e4567-e89b-12d3-a456-426614174000";
+        let log: Seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let mut fake = Fake {
+            answers: vec![
+                answer(
+                    200.0,
+                    r#"{"status":"ok","data":{"items":[{"uuid":"123e4567-e89b-12d3-a456-426614174000"}],"page":1,"per":100,"total":1,"limit":50}}"#,
+                ),
+                answer(401.0, ""),
+                answer(404.0, "{}"),
+                answer(502.0, r#"{"message":"bad gateway"}"#),
+                answer(200.0, r#"{"status":"ok","data":{"ok":true}}"#),
+                answer(200.0, r#"{"status":"ok","data":{}}"#),
+                answer(200.0, r#"{"a":1}"#),
+                answer(200.0, "not json"),
+                answer(200.0, "<svg xmlns=\"x\"></svg>"),
+            ]
+            .into_iter()
+            .collect(),
+            seen: std::rc::Rc::clone(&log),
+        };
+        let mut c = MyObjectsClient::new(Some("ccu_ABCDEFGHIJKLMNOPQRST".into()), &mut fake);
+        let list = c.list("sink unit", 2.0, 48.0).unwrap_or(Value::Null);
+        assert_eq!(jv::n(&list, "total"), 1.0);
+        assert_eq!(list.get("items").and_then(Value::as_array).map(Vec::len), Some(1));
+        let (method, url, headers, _) = log.borrow()[0].clone();
+        assert_eq!((method.as_str(), url.as_str()), ("GET", "/api/v1/library/my-items?q=sink+unit&page=2&per=48"));
+        assert_eq!(headers[0], ("Accept".to_string(), "application/json".to_string()));
+        assert_eq!(headers[1], ("Authorization".to_string(), "Bearer ccu_ABCDEFGHIJKLMNOPQRST".to_string()));
+        // 401 clears the token and says the sign-in ended
+        let e = c.list("", 1.0, 48.0).err().unwrap_or(ApiError { message: String::new(), status: 0.0, closed: false, ended: false });
+        assert!(e.ended && c.token.is_none() && c.ended);
+        // 404 on my-items is the closed API
+        let e = c.list("", 1.0, 48.0).err().unwrap_or(ApiError { message: String::new(), status: 0.0, closed: false, ended: false });
+        assert!(e.closed);
+        // message from the JSON
+        let e = c.list("", 1.0, 48.0).err().unwrap_or(ApiError { message: String::new(), status: 0.0, closed: false, ended: false });
+        assert_eq!(e.message, "bad gateway");
+        // file: body JSON in JS key order
+        c.file(uuid, "Kitchen", &["sink".into()]).unwrap_or(Value::Null);
+        let (m, u, h, b) = log.borrow()[4].clone();
+        assert_eq!((m.as_str(), u.as_str()), ("POST", "/api/v1/library/my-items"));
+        assert_eq!(h[2], ("Content-Type".to_string(), "application/json".to_string()));
+        assert_eq!(b.as_deref(), Some(format!(r#"{{"action":"file","uuid":"{uuid}","folder":"Kitchen","tags":["sink"]}}"#).as_str()));
+        // keep cuts source_name at 160; item.json validates version and parses the text
+        let long = "n".repeat(200);
+        c.keep(&serde_json::json!({"x": 1}), &long).unwrap_or(Value::Null);
+        let b = log.borrow()[5].clone().3.unwrap_or_default();
+        assert!(b.contains(&format!("\"source_name\":\"{}\"", "n".repeat(160))));
+        let item = c.item_json(uuid, Some(&serde_json::json!(2))).unwrap_or(Value::Null);
+        assert_eq!(item.get("a").and_then(Value::as_i64), Some(1));
+        assert_eq!(log.borrow()[6].1, format!("/api/v1/library/items/{uuid}/2/item.json?dynamic=1"));
+        assert_eq!(log.borrow()[6].2, vec![("Authorization".to_string(), "Bearer ".to_string())]);
+        assert_eq!(c.item_json(uuid, Some(&serde_json::json!(2))).err().map(|e| e.message), Some("the object file is not valid".into()));
+        assert_eq!(c.item_json("nope", Some(&serde_json::json!(1))).err().map(|e| e.message), Some("not an object version".into()));
+        // preview: same origin only, and must carry <svg
+        assert_eq!(c.preview_text("/p.svg", "https://example.com/app/").as_deref(), Some("<svg xmlns=\"x\"></svg>"));
+        assert!(c.preview_text("https://other.test/p.svg", "https://example.com/app/").is_none());
+    }
+
+    #[test]
+    fn the_client_pages_all_the_objects() {
+        let log: Seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let mut fake = Fake {
+            answers: vec![
+                answer(
+                    200.0,
+                    r#"{"status":"ok","data":{"items":[{"uuid":"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}],"per":100,"total":2,"limit":0}}"#,
+                ),
+                answer(
+                    200.0,
+                    r#"{"status":"ok","data":{"items":[{"uuid":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"}],"per":100,"total":2,"limit":0}}"#,
+                ),
+            ]
+            .into_iter()
+            .collect(),
+            seen: std::rc::Rc::clone(&log),
+        };
+        let mut c = MyObjectsClient::new(Some("t".into()), &mut fake);
+        let all = c.list_all().unwrap_or(Value::Null);
+        assert_eq!(jv::arr(all.get("items")).len(), 2);
+        assert_eq!(jv::n(&all, "total"), 2.0);
+        assert_eq!(log.borrow().len(), 2);
+        assert!(log.borrow()[1].1.ends_with("page=2&per=100"));
     }
 }
