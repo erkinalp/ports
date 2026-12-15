@@ -266,6 +266,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `clean_shape` (I/RHS/CHS), `clean_load` (node/total/udl/point), and `clean_frame` (untrusted frame JSON → clean
   nodes/materials/sections/members/supports/cases/combos with finite/id/limit checks, zero-length removal and duplicate
   warnings). 1 test against the node oracle. Open: plates/diaphragms, total-load expansion, `frameOf`, `solveFrame`.
+- **D54, frame axes and total-load expansion (FP14.detailcraft.52).** `cc_detail::frame_model` ports `axes_of` and
+  `member_axes` (roll included), `total_rows`/`total_lines` (length/equal shares), `expand_totals` (now applied at the
+  end of `clean_frame`), `totals_of` and `total_notes`. 1 test against node oracle for a two-member total load and
+  cleanFrame expansion. Open: plates/diaphragms, `frameOf`, `solveFrame`.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

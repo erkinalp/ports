@@ -6,6 +6,7 @@
     clippy::arithmetic_side_effects,
     clippy::too_many_lines,
     clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
     clippy::cast_sign_loss
 )]
 use crate::profiles::Profile;
@@ -291,6 +292,157 @@ fn clean_load(l: &Value, node_ids: &[String], mem_ids: &[String]) -> Option<Valu
     }
     None
 }
+fn unit3(a: [f64; 3]) -> [f64; 3] {
+    let l = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();
+    [a[0] / l, a[1] / l, a[2] / l]
+}
+/// `axesOf(pi, pj, rollDeg)`: member local axes ex/ey/ez and length.
+pub fn axes_of(pi: [f64; 3], pj: [f64; 3], roll_deg: f64) -> Value {
+    let d = [pj[0] - pi[0], pj[1] - pi[1], pj[2] - pi[2]];
+    let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+    let ex = [d[0] / l, d[1] / l, d[2] / l];
+    let mut ez = if ex[2].abs() > 0.999999 { [1.0, 0.0, 0.0] } else { unit3([-ex[2] * ex[0], -ex[2] * ex[1], 1.0 - ex[2] * ex[2]]) };
+    let cross = |a: [f64; 3], b: [f64; 3]| [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    let mut ey = cross(ez, ex);
+    if roll_deg != 0.0 {
+        let r = roll_deg * std::f64::consts::PI / 180.0;
+        let (c, s) = (r.cos(), r.sin());
+        let y2 = [c * ey[0] + s * ez[0], c * ey[1] + s * ez[1], c * ey[2] + s * ez[2]];
+        let z2 = [-s * ey[0] + c * ez[0], -s * ey[1] + c * ez[1], -s * ey[2] + c * ez[2]];
+        ey = y2;
+        ez = z2;
+    }
+    json!({ "L": l, "ex": ex, "ey": ey, "ez": ez })
+}
+/// `memberAxes(model, m)`: local axes of a model member from its nodes.
+pub fn member_axes(model: &Value, m: &Value) -> Value {
+    let node = |id: &str| -> [f64; 3] {
+        let n =
+            model.get("nodes").and_then(Value::as_array).into_iter().flatten().find(|n| n.get("id").and_then(Value::as_str) == Some(id));
+        [
+            n.and_then(|n| n.get("x")).and_then(Value::as_f64).unwrap_or(0.0),
+            n.and_then(|n| n.get("y")).and_then(Value::as_f64).unwrap_or(0.0),
+            n.and_then(|n| n.get("z")).and_then(Value::as_f64).unwrap_or(0.0),
+        ]
+    };
+    let pi = node(m.get("i").and_then(Value::as_str).unwrap_or(""));
+    let pj = node(m.get("j").and_then(Value::as_str).unwrap_or(""));
+    axes_of(pi, pj, m.get("roll").and_then(Value::as_f64).unwrap_or(0.0))
+}
+/// `totalRows(load, lengthOf)`: shares of a total load by length or equal.
+pub fn total_rows(load: &Value, length_of: &dyn Fn(&str) -> f64) -> Vec<Value> {
+    let f = load.get("F").and_then(Value::as_f64).unwrap_or(0.0);
+    let share = load.get("share").and_then(Value::as_str).unwrap_or("length");
+    let list: Vec<(String, f64)> = load
+        .get("members")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m.as_str().map(str::to_string))
+        .map(|id| {
+            let l = length_of(&id);
+            (id, l)
+        })
+        .filter(|(_, l)| *l > 0.0)
+        .collect();
+    let n = list.len() as f64;
+    let sum: f64 = list.iter().map(|(_, l)| *l).sum();
+    list.into_iter()
+        .map(|(member, l)| {
+            json!({
+                "member": member, "L": l,
+                "F": if share == "equal" { f / n } else { f * (l / sum) },
+                "w": if share == "equal" { f / (n * l) } else { f / sum }
+            })
+        })
+        .collect()
+}
+/// `totalLines(loads, lengthOf)`.
+pub fn total_lines(loads: &[Value], length_of: &dyn Fn(&str) -> f64) -> Vec<Value> {
+    let mut out = Vec::new();
+    for l in loads {
+        if l.get("type").and_then(Value::as_str) == Some("total") {
+            for r in total_rows(l, length_of) {
+                out.push(json!({ "type": "udl", "member": r["member"], "dir": l.get("dir"), "w": r["w"] }));
+            }
+        } else {
+            out.push(l.clone());
+        }
+    }
+    out
+}
+/// `expandTotals(model)`: replace total loads by equivalent udls (no-op when there are none).
+pub fn expand_totals(model: &Value) -> Value {
+    let has = model.get("cases").and_then(Value::as_array).into_iter().flatten().any(|c| {
+        c.get("loads").and_then(Value::as_array).into_iter().flatten().any(|l| l.get("type").and_then(Value::as_str) == Some("total"))
+    });
+    if !has {
+        return model.clone();
+    }
+    let nodes = model.get("nodes").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut lens: Vec<(String, f64)> = Vec::new();
+    for m in model.get("members").and_then(Value::as_array).into_iter().flatten() {
+        let a = member_axes(&json!({ "nodes": nodes, "members": [] }), m);
+        if let Some(id) = m.get("id").and_then(Value::as_str) {
+            lens.push((id.to_string(), a["L"].as_f64().unwrap_or(0.0)));
+        }
+    }
+    let length_of = |id: &str| lens.iter().find(|(k, _)| k == id).map(|(_, l)| *l).unwrap_or(0.0);
+    let mut out = model.clone();
+    if let Some(cases) = out.get_mut("cases").and_then(Value::as_array_mut) {
+        for c in cases {
+            if let Some(loads) = c.get("loads").and_then(Value::as_array).cloned() {
+                c["loads"] = json!(total_lines(&loads, &length_of));
+            }
+        }
+    }
+    out
+}
+/// `totalsOf(cases, lengthOf)`: every total load with its shares and the count of missing members.
+pub fn totals_of(cases: &Value, length_of: &dyn Fn(&str) -> f64) -> Vec<Value> {
+    let mut out = Vec::new();
+    for c in cases.as_array().into_iter().flatten() {
+        for l in c.get("loads").and_then(Value::as_array).into_iter().flatten() {
+            if l.get("type").and_then(Value::as_str) != Some("total") {
+                continue;
+            }
+            let rows = total_rows(l, length_of);
+            let missing = l.get("members").and_then(Value::as_array).map_or(0, |a| a.len()) as i64 - rows.len() as i64;
+            let mut rows: Vec<Value> = rows;
+            for r in &mut rows {
+                r["label"] = r["member"].clone();
+            }
+            out.push(json!({
+                "case": c.get("id"), "name": c.get("name"), "dir": l.get("dir"), "F": l.get("F"),
+                "share": l.get("share"), "rows": rows, "missing": missing
+            }));
+        }
+    }
+    out
+}
+/// `totalNotes(totals)`: notes for missing members/no rows.
+pub fn total_notes(totals: &[Value]) -> Vec<Value> {
+    let lost: i64 = totals
+        .iter()
+        .map(|t| {
+            if t.get("rows").and_then(Value::as_array).is_some_and(|r| !r.is_empty()) {
+                t.get("missing").and_then(Value::as_i64).unwrap_or(0)
+            } else {
+                0
+            }
+        })
+        .sum();
+    let none = totals.iter().filter(|t| t.get("rows").and_then(Value::as_array).is_none_or(Vec::is_empty)).count();
+    let mut out = Vec::new();
+    if lost > 0 {
+        out.push(json!({ "key": "frame.note.total-missing", "n": lost }));
+    }
+    if none > 0 {
+        out.push(json!({ "key": "frame.note.total-none", "n": none }));
+    }
+    out
+}
+
 fn uniq_warn(list: Vec<Value>, kind: &str, warnings: &mut Vec<Value>) -> Vec<Value> {
     let mut seen: Vec<String> = Vec::new();
     let mut out = Vec::new();
@@ -502,7 +654,7 @@ pub fn clean_frame(obj: &Value) -> Result<Value, Value> {
         "format": FORMAT, "version": VERSION, "name": name, "nodes": nodes, "materials": materials, "sections": sections,
         "members": members, "supports": supports, "cases": cases, "combos": combos
     });
-    Ok(json!({ "model": model, "warnings": warnings }))
+    Ok(json!({ "model": expand_totals(&model), "warnings": warnings }))
 }
 
 #[cfg(test)]
@@ -546,5 +698,41 @@ mod tests {
         assert_eq!(r["model"]["combos"][0]["factors"][0]["f"].as_f64(), Some(1.2));
         assert_eq!(r["model"]["combos"][0]["limit"], _j!("strength"));
         assert_eq!(clean_frame(&_j!({ "format": "bad" })).err().map(|e| e["code"].clone()), Some(_j!("not-frame")));
+        let len = |id: &str| if id == "e1" { 1000.0 } else { 3000.0 };
+        let load = _j!({ "type": "total", "members": ["e1", "e2"], "dir": "Z", "F": -10000.0, "share": "length" });
+        let rows = total_rows(&load, &len);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0]["member"], _j!("e1"));
+        assert_eq!(rows[0]["F"].as_f64(), Some(-2500.0));
+        assert_eq!(rows[0]["w"].as_f64(), Some(-2.5));
+        assert_eq!(rows[1]["F"].as_f64(), Some(-7500.0));
+        let lines = total_lines(&[load.clone()], &len);
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0]["type"], _j!("udl"));
+        assert_eq!(lines[0]["w"].as_f64(), Some(-2.5));
+        let totals = totals_of(&_j!([{ "id": "c1", "name": "Dead", "loads": [load] }]), &len);
+        assert_eq!(totals[0]["missing"].as_i64(), Some(0));
+        assert_eq!(totals[0]["rows"][0]["label"], _j!("e1"));
+        let tot = _j!([{ "missing": 1, "rows": [{}] }]);
+        let notes = total_notes(tot.as_array().map(Vec::as_slice).unwrap_or(&[]));
+        assert_eq!(notes[0]["key"], _j!("frame.note.total-missing"));
+        assert_eq!(notes[0]["n"].as_i64(), Some(1));
+        let j2 = _j!({
+            "format": "cadcraft-frame", "version": 1,
+            "nodes": [{ "id": "n1", "x": 0, "y": 0, "z": 0 }, { "id": "n2", "x": 1000, "y": 0, "z": 0 }, { "id": "n3", "x": 1000, "y": 3000, "z": 0 }],
+            "materials": [{ "id": "m1", "E": 200000, "G": 77000 }],
+            "sections": [{ "id": "s1", "A": 9000.0, "Iy": 3.2e8, "Iz": 2.1e7, "J": 1.1e6 }],
+            "members": [{ "id": "e1", "i": "n1", "j": "n2", "section": "s1", "material": "m1" }, { "id": "e2", "i": "n2", "j": "n3", "section": "s1", "material": "m1" }],
+            "supports": [], "cases": [{ "id": "c1", "name": "Dead", "kind": "dead", "loads": [load] }], "combos": []
+        });
+        let r2 = clean_frame(&j2).expect("clean frame totals");
+        let l0 = &r2["model"]["cases"][0]["loads"][0];
+        assert_eq!(l0["type"], _j!("udl"));
+        assert_eq!(l0["w"].as_f64(), Some(-2.5));
+        let ax = member_axes(&r2["model"], &r2["model"]["members"][0]);
+        assert_eq!(ax["L"].as_f64(), Some(1000.0));
+        assert_eq!(ax["ex"], _j!([1.0, 0.0, 0.0]));
+        assert_eq!(ax["ey"], _j!([0.0, 1.0, 0.0]));
+        assert_eq!(ax["ez"], _j!([0.0, 0.0, 1.0]));
     }
 }
