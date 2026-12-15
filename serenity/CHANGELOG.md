@@ -21,6 +21,18 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 87
+
+- `FP14.modelcraft.87`: **cc-nurbs fit: many lists and surface fits** (0.8 SU.747b): `interpolate_many` (one interpolation
+  matrix for many homogeneous lists, optional end derivatives, InterpMany rows), `lsq_many` (shared least-squares with
+  ends fixed, the two-control case returning the ends), `fit_surface_grid` (rows along v then columns along u, tensor
+  least squares), `fit_surface_to` (refine control counts until the sampled deviation within tol), and `fit_to` (fit a
+  parametric function on [0,1]); test checks two homogeneous lists' quadratic interpolation control (1,2) passing (1,1)
+  at t=0.5, an exact bilinear surface fit, fitSurfaceTo on u·v with deviation < 1e-9, and fitTo on a quadratic. Both
+  nurbs_fit tests pass. Open: rebuildToTolerance, curveFromPolyline, closestPoint pole handling, construct
+  loft/frames/sweep1/sweep2/network/coons/offset/extend/curveCurve/polynomial/rebuild, the meshes; print-split
+  splitForPrint/connectors/numbers/sheet/zip and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 86
 
 - `FP14.modelcraft.86`: **cc-nurbs construct core** (0.8 SU.747b): `cc_m3d::nurbs_construct` with compatible (degree raise to

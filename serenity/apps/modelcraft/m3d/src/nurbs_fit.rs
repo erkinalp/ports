@@ -263,3 +263,292 @@ pub fn rebuild(c: &Curve, count: usize, p: usize, samples: Option<usize>) -> Res
     let dev = deviation(&out, &mm);
     Ok((out, dev))
 }
+
+/// `interpolateMany(lists, t, p, {d0, d1})`: one interpolation matrix for many homogeneous point lists (the columns
+/// of a net); `rows[k]` are list k's control points.
+pub struct InterpMany {
+    pub deg: usize,
+    pub knots: Vec<f64>,
+    pub rows: Vec<Vec<[f64; 4]>>,
+}
+
+pub fn interpolate_many(
+    lists: &[Vec<[f64; 4]>],
+    t: &[f64],
+    p: usize,
+    d0: Option<&[[f64; 4]]>,
+    d1: Option<&[[f64; 4]]>,
+) -> Result<InterpMany, &'static str> {
+    let m = t.len();
+    if lists.is_empty() || m == 0 {
+        return Err("nurbs.err.cv_count");
+    }
+    let count = m + usize::from(d0.is_some()) + usize::from(d1.is_some());
+    let deg = p.min(count.saturating_sub(1));
+    let mut tk: Vec<f64> = Vec::new();
+    if d0.is_some() {
+        tk.push(t[0]);
+    }
+    tk.extend_from_slice(t);
+    if d1.is_some() {
+        tk.push(t[m - 1]);
+    }
+    let u = averaged_knots(&tk, deg, count);
+    let n = count - 1;
+    let mut a: Vec<Vec<f64>> = Vec::new();
+    let mut b: Vec<Vec<f64>> = Vec::new();
+    for i in 0..m {
+        a.push(row_at(deg, &u, n, t[i], 0));
+        let mut row = Vec::new();
+        for l in lists {
+            row.extend_from_slice(&l[i]);
+        }
+        b.push(row);
+        if i == 0
+            && let Some(d) = d0
+        {
+            a.push(row_at(deg, &u, n, t[0], 1));
+            let mut row = Vec::new();
+            for q in d {
+                row.extend_from_slice(q);
+            }
+            b.push(row);
+        }
+        if i == m - 1
+            && let Some(d) = d1
+        {
+            a.push(row_at(deg, &u, n, t[m - 1], 1));
+            let mut row = Vec::new();
+            for q in d {
+                row.extend_from_slice(q);
+            }
+            b.push(row);
+        }
+    }
+    let x = v::solve(&a, &b).ok_or("nurbs.err.fit_singular")?;
+    let rows: Vec<Vec<[f64; 4]>> = (0..lists.len())
+        .map(|k| {
+            x.iter()
+                .map(|r| {
+                    let b = k * 4;
+                    [r[b], r[b + 1], r[b + 2], r[b + 3]]
+                })
+                .collect()
+        })
+        .collect();
+    Ok(InterpMany { deg, knots: u, rows })
+}
+
+fn lsq_many(lists: &[Vec<[f64; 4]>], t: &[f64], p: usize, u: &[f64]) -> Result<Vec<Vec<[f64; 4]>>, &'static str> {
+    let n = u.len() as i64 - p as i64 - 2;
+    if n < 0 {
+        return Err("nurbs.err.fit_singular");
+    }
+    let n = n as usize;
+    let m = t.len().saturating_sub(1);
+    if n == 1 {
+        // both ends fixed: the two control points are the first and last points
+        return Ok(lists.iter().map(|l| vec![l[0], l[m]]).collect());
+    }
+    if n == m {
+        let a: Vec<Vec<f64>> = t.iter().map(|&x| row_at(p, u, n, x, 0)).collect();
+        let mut b: Vec<Vec<f64>> = Vec::new();
+        for i in 0..t.len() {
+            let mut row = Vec::new();
+            for l in lists {
+                row.extend_from_slice(&l[i]);
+            }
+            b.push(row);
+        }
+        let x = v::solve(&a, &b).ok_or("nurbs.err.fit_singular")?;
+        return Ok((0..lists.len())
+            .map(|k| {
+                x.iter()
+                    .map(|r| {
+                        let b = k * 4;
+                        [r[b], r[b + 1], r[b + 2], r[b + 3]]
+                    })
+                    .collect()
+            })
+            .collect());
+    }
+    let k = n.saturating_sub(1);
+    let rows: Vec<Vec<f64>> = (1..m).map(|i| row_at(p, u, n, t[i], 0)).collect();
+    let mut ntn = vec![vec![0.0_f64; k]; k];
+    for a in 0..k {
+        for b in 0..k {
+            let mut s = 0.0;
+            for r in &rows {
+                s += r.get(a + 1).copied().unwrap_or(0.0) * r.get(b + 1).copied().unwrap_or(0.0);
+            }
+            ntn[a][b] = s;
+        }
+        if ntn[a][a] < 1e-12 {
+            ntn[a][a] = 1e-12;
+        }
+    }
+    let dim = 4;
+    let mut rhs = vec![vec![0.0_f64; lists.len() * dim]; k];
+    for (ii, r) in rows.iter().enumerate() {
+        let i = ii + 1;
+        for (li, l) in lists.iter().enumerate() {
+            for d in 0..dim {
+                let rv = l[i][d] - r.first().copied().unwrap_or(0.0) * l[0][d] - r.get(n).copied().unwrap_or(0.0) * l[m][d];
+                for a in 0..k {
+                    if let Some(&ra) = r.get(a + 1) {
+                        rhs[a][li * dim + d] += ra * rv;
+                    }
+                }
+            }
+        }
+    }
+    let x = v::solve(&ntn, &rhs).ok_or("nurbs.err.fit_singular")?;
+    Ok((0..lists.len())
+        .map(|li| {
+            let mut out = Vec::new();
+            out.push(lists[li][0]);
+            for r in &x {
+                let b = li * dim;
+                out.push([r[b], r[b + 1], r[b + 2], r[b + 3]]);
+            }
+            out.push(lists[li][m]);
+            out
+        })
+        .collect())
+}
+
+/// `fitSurfaceGrid(Q, tu, tv, du, dv, Ku, Kv)`: tensor least squares over a grid of points (rows along v, then columns
+/// along u), corners on the grid's corners.
+pub fn fit_surface_grid(
+    q: &[Vec<[f64; 3]>],
+    tu: &[f64],
+    tv: &[f64],
+    du: usize,
+    dv: usize,
+    ku: &[f64],
+    kv: &[f64],
+) -> Result<crate::nurbs_surface::Surface, &'static str> {
+    let lists_v: Vec<Vec<[f64; 4]>> = q.iter().map(|row| row.iter().map(|p| [p[0], p[1], p[2], 1.0]).collect()).collect();
+    let rows_v = lsq_many(&lists_v, tv, dv, kv)?;
+    let nvc = rows_v[0].len();
+    let cols: Vec<Vec<[f64; 4]>> = (0..nvc).map(|j| rows_v.iter().map(|r| r[j]).collect()).collect();
+    let cols_u = lsq_many(&cols, tu, du, ku)?;
+    let nuc = cols_u[0].len();
+    let cvs: Vec<Vec<[f64; 3]>> = (0..nuc)
+        .map(|i| {
+            (0..nvc)
+                .map(|j| {
+                    let p = cols_u[j][i];
+                    [p[0], p[1], p[2]]
+                })
+                .collect()
+        })
+        .collect();
+    Ok(crate::nurbs_surface::Surface { deg_u: du, deg_v: dv, knots_u: ku.to_vec(), knots_v: kv.to_vec(), cvs, w: None })
+}
+
+/// `fitSurfaceTo(f, du, dv, tol, {maxCvs, samples, start})`: fit f(u, v) on [0, 1]², refining the control counts until
+/// the sampled deviation is within tol.
+pub fn fit_surface_to(
+    f: &dyn Fn(f64, f64) -> [f64; 3],
+    du: usize,
+    dv: usize,
+    tol: f64,
+    max_cvs: usize,
+    samples: usize,
+    start: Option<(usize, usize)>,
+) -> Result<(crate::nurbs_surface::Surface, f64), &'static str> {
+    let (mut nu, mut nv) = match start {
+        Some((a, b)) => (a.max(du + 1), b.max(dv + 1)),
+        None => (du + 1, dv + 1),
+    };
+    loop {
+        let su = (nu * samples).max(12);
+        let sv = (nv * samples).max(12);
+        let tu: Vec<f64> = (0..=su).map(|i| i as f64 / su as f64).collect();
+        let tv: Vec<f64> = (0..=sv).map(|j| j as f64 / sv as f64).collect();
+        let q: Vec<Vec<[f64; 3]>> = tu.iter().map(|&u| tv.iter().map(|&v| f(u, v)).collect()).collect();
+        let s = fit_surface_grid(&q, &tu, &tv, du, dv, &clamped_uniform(nu, du, 0.0, 1.0), &clamped_uniform(nv, dv, 0.0, 1.0))?;
+        let eval = |u: f64, v: f64| crate::nurbs_surface::point(&s, u, v);
+        let mut max_u = 0.0_f64;
+        let mut max_v = 0.0_f64;
+        for i in 0..su {
+            for j in (0..=sv).step_by((sv >> 3).max(1)) {
+                let u = (i as f64 + 0.5) / su as f64;
+                let d = v::dist(&eval(u, tv[j]), &f(u, tv[j]));
+                if d > max_u {
+                    max_u = d;
+                }
+            }
+        }
+        for j in 0..sv {
+            for i in (0..=su).step_by((su >> 3).max(1)) {
+                let v = (j as f64 + 0.5) / sv as f64;
+                let d = v::dist(&eval(tu[i], v), &f(tu[i], v));
+                if d > max_v {
+                    max_v = d;
+                }
+            }
+        }
+        let mut mid = 0.0_f64;
+        for i in (0..su).step_by((su >> 3).max(1)) {
+            for j in (0..sv).step_by((sv >> 3).max(1)) {
+                let u = (i as f64 + 0.5) / su as f64;
+                let v = (j as f64 + 0.5) / sv as f64;
+                let d = v::dist(&eval(u, v), &f(u, v));
+                if d > mid {
+                    mid = d;
+                }
+            }
+        }
+        let dev = max_u.max(max_v).max(mid);
+        if dev <= tol || (nu >= max_cvs && nv >= max_cvs) {
+            return Ok((s, dev));
+        }
+        let (nu0, nv0) = (nu, nv);
+        if max_u >= max_v * 0.5 && nu < max_cvs {
+            nu = max_cvs.min((nu as f64 * 1.5).ceil() as usize + 1);
+        }
+        if max_v >= max_u * 0.5 && nv < max_cvs {
+            nv = max_cvs.min((nv as f64 * 1.5).ceil() as usize + 1);
+        }
+        if nu == nu0 && nv == nv0 {
+            if nu < max_cvs {
+                nu = max_cvs.min((nu as f64 * 1.5).ceil() as usize + 1);
+            } else {
+                nv = max_cvs.min((nv as f64 * 1.5).ceil() as usize + 1);
+            }
+        }
+    }
+}
+
+/// `fitTo(f, p, tol, {maxCvs, samples, start})`: fit f(t) on [0, 1], refining the control count until the sampled
+/// deviation is within tol.
+pub fn fit_to(
+    f: &dyn Fn(f64) -> [f64; 3],
+    p: usize,
+    tol: f64,
+    max_cvs: usize,
+    samples: usize,
+    start: Option<usize>,
+) -> Result<(Curve, f64), &'static str> {
+    let mut count = (p + 1).max(start.unwrap_or(p + 1));
+    loop {
+        let s = (count * samples).max(24);
+        let t: Vec<f64> = (0..=s).map(|i| i as f64 / s as f64).collect();
+        let q: Vec<[f64; 3]> = t.iter().map(|&x| f(x)).collect();
+        let c = fit_fixed_knots(&q, &t, p, &clamped_uniform(count, p, 0.0, 1.0), true)?;
+        let mut max = 0.0_f64;
+        for i in 0..s {
+            let x = (i as f64 + 0.5) / s as f64;
+            let d = v::dist(&crate::nurbs_curve::point(&c, x), &f(x));
+            if d > max {
+                max = d;
+            }
+        }
+        if max <= tol || count >= max_cvs {
+            return Ok((c, max));
+        }
+        count = max_cvs.min((count as f64 * 1.5).ceil() as usize + 1);
+    }
+}

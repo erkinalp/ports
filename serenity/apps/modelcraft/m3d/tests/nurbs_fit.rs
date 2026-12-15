@@ -46,3 +46,38 @@ fn fit_interpolation() {
     assert_eq!(clean_curve(1, &[0.0, 0.0, 1.0, 1.0], &[[0.0; 3], [1.0, 0.0, 0.0]], None, MAX_CVS, MAX_DEG).unwrap().deg, 1);
     assert_eq!(interpolate(&[[0.0; 3]], 2, "chord", None, None, None).err(), Some("nurbs.err.cv_count"));
 }
+
+#[test]
+fn fit_many_and_surfaces() {
+    // one interpolation for two homogeneous lists (weights one) through 3 parameters, degree 2
+    let l1: Vec<[f64; 4]> = vec![[0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 0.0, 1.0], [2.0, 0.0, 0.0, 1.0]];
+    let l2: Vec<[f64; 4]> = vec![[0.0, 0.0, 1.0, 1.0], [1.0, 1.0, 1.0, 1.0], [2.0, 0.0, 1.0, 1.0]];
+    let t = [0.0, 0.5, 1.0];
+    let r = interpolate_many(&[l1, l2], &t, 2, None, None).unwrap();
+    assert_eq!(r.deg, 2);
+    assert_eq!(r.rows.len(), 2);
+    assert_eq!(r.rows[0].len(), 3);
+    assert!(
+        (r.rows[0][1][0] - 1.0).abs() < 1e-9 && (r.rows[0][1][1] - 2.0).abs() < 1e-9,
+        "control point 1 is (1,2) so the curve passes (1,1) at t=0.5"
+    );
+    // fit a bilinear surface z = u*v exactly with degree 1 on 2x2 controls
+    let tu = [0.0, 0.5, 1.0];
+    let tv = [0.0, 0.5, 1.0];
+    let q: Vec<Vec<[f64; 3]>> = tu.iter().map(|&u| tv.iter().map(|&v| [u, v, u * v]).collect()).collect();
+    let ku = [0.0, 0.0, 1.0, 1.0];
+    let kv = [0.0, 0.0, 1.0, 1.0];
+    let s = fit_surface_grid(&q, &tu, &tv, 1, 1, &ku, &kv).unwrap();
+    assert_eq!((s.deg_u, s.deg_v, s.cvs.len(), s.cvs[0].len()), (1, 1, 2, 2));
+    let p = cc_m3d::nurbs_surface::point(&s, 0.25, 0.75);
+    assert!((p[0] - 0.25).abs() < 1e-9 && (p[1] - 0.75).abs() < 1e-9 && (p[2] - 0.1875).abs() < 1e-9, "fit bilinear {p:?}");
+    // fitSurfaceTo a bilinear function: within tol at 2x2
+    let (s2, dev) = fit_surface_to(&|u, v| [u, v, u * v], 1, 1, 1e-9, 8, 4, None).unwrap();
+    assert!(dev < 1e-9, "bilinear surface fit deviation {dev}");
+    assert!((cc_m3d::nurbs_surface::point(&s2, 0.4, 0.6)[2] - 0.24).abs() < 1e-9);
+    // fitTo a quadratic function: p=2 recovers it
+    let (c, d) = fit_to(&|x| [x, x * x, 0.0], 2, 1e-9, 10, 4, None).unwrap();
+    assert_eq!(c.deg, 2);
+    assert!(d < 1e-9, "quadratic curve fit deviation {d}");
+    assert!((cpoint(&c, 0.3)[1] - 0.09).abs() < 1e-9);
+}
