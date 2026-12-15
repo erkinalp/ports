@@ -79,6 +79,7 @@ pub mod model;
 pub mod number_rules;
 pub mod number_rules_model;
 pub mod pipe_specs;
+pub mod pipe_tables;
 pub mod props;
 pub mod pv_string;
 pub mod pv_sun;
