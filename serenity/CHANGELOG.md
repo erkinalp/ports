@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 73
+
+- `FP14.modelcraft.73`: **cc-nurbs basis (Priority 2 start)** (0.8 SU.747b): `cc_m3d::nurbs_basis` ports nurbs/basis.js —
+  `find_span` (A2.1), `basis_funs` (A2.2), `ders_basis_funs` (A2.3), `multiplicity`, `distinct_knots`,
+  `clamped_uniform`, `knot_problem` codes, `greville`, `binomial` and `KTOL`; test checks the clamped uniform knots,
+  span ends, partition of unity, derivatives summing to 1/0, multiplicity/distinct knots, Greville values, the knot
+  problem codes and binomial. Open: the rest of cc-nurbs and the mesh modules.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 72
 
 - `FP14.modelcraft.72`: **split for printing: the bed grid** (0.8 SU.929): `cc_io_m3d::print_split` with `grid_for_bed`
