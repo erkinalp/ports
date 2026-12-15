@@ -184,6 +184,12 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `emptySetup`, `cleanChart` (number clean, radius caps, sorted, non-rising capacity, 200 rows), `capacityAt` (farther
   chart row, zero past the end), `cleanCrane` and `cleanSetup` (crane list cap, laydown, rigging/limit). 1 test against
   node oracle values. Open: `picks`/`sequence`/`plan` (crane assignment/times), `erectionProblems` and `movieData`.
+- **D36, foundation pressure and development core (FP14.detailcraft.34).** `cc_detail::foundation` ports `SOIL_DEFAULTS`,
+  `fcOf` (psi/C30/MPa texts), `toFootingAxes`, `pressureField` (rigid rectangle, full-contact plane, Newton biaxial
+  lift-off with 80×80 integration and residual, outside/no-compression refusals, `pressure_at`), `developmentLength`
+  and `hookDevelopment`; test takes the JS test-foundation pressure and development expectations. Open: `checkFooting`
+  checks (bearing/sliding/overturning/shear/punching/flexure/depth/combined), pile groups, retaining walls,
+  settlement/flexible mats and cleanFoundation.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

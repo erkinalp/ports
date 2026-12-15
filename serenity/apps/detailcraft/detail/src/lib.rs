@@ -43,6 +43,7 @@ pub mod display;
 pub mod drawings;
 pub mod elevdepth;
 pub mod erection;
+pub mod foundation;
 pub mod frame_combos;
 pub mod framing;
 pub mod geom;
