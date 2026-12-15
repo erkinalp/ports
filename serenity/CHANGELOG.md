@@ -27,6 +27,8 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Sketch texts in the file reader** (FP14.partcraft.33): `sketch_text::read_texts` in `sketch::read_sketch` — the
+  untrusted text records of a sketch are checked and cleaned, their ids taken from the sketch's id space.
 - **Sketch text loops and stencil bridges** (FP14.partcraft.32): `cc_part::sketch_text` (`textLoops`, `textBox`,
   `textHit`, `allTextLoops`, `stencilLoops` / `stencilOf`, …); text loops join the sketch profile, extents and chains,
   and stencil bars are cut in the mesh kernel.

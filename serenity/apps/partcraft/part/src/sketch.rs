@@ -1533,6 +1533,7 @@ pub fn read_sketch(raw: Option<&Value>) -> Result<Value, String> {
             v.push(k);
         }
     }
+    crate::sketch_text::read_texts(&mut sk, raw.get("texts"), &mut |id| take(&mut ids, id))?;
     for k in &out_cons {
         if jv::s(k, "type") == "offsetlink" {
             let of = jv::s(k, "of");

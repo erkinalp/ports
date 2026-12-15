@@ -11,6 +11,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
+use crate::i18n::t;
 use crate::js;
 use crate::jv;
 use crate::spline::P2;
@@ -638,6 +639,152 @@ pub struct TextLoop {
     pub points: Vec<P2>,
 }
 
+fn num_ok(v: Option<&Value>) -> Option<f64> {
+    jv::as_num(v).filter(|x| x.is_finite() && x.abs() < 1e9)
+}
+
+/// `readTexts(sk, raw, take)`: the texts of untrusted sketch JSON → clean records (set on `sk`), or the message.
+#[allow(clippy::too_many_lines)]
+pub fn read_texts(
+    sk: &mut Value,
+    raw: Option<&Value>,
+    take: &mut dyn FnMut(Option<&Value>) -> Result<String, String>,
+) -> Result<(), String> {
+    let Some(raw) = raw else { return Ok(()) };
+    let bad = |k: &str| t(k, &[]);
+    let Some(list) = jv::as_arr(Some(raw)) else { return Err(bad("model.sketch.text.bad")) };
+    if list.len() > MAX_TEXTS {
+        return Err(bad("model.sketch.text.bad"));
+    }
+    let mut out: Vec<Value> = Vec::new();
+    for r in list {
+        if !jv::is_obj_like(Some(r)) {
+            return Err(bad("model.sketch.text.bad"));
+        }
+        let Some(text) = r.get("text").and_then(Value::as_str) else { return Err(bad("model.sketch.text.bad_words")) };
+        if js::len16(text) > MAX_CHARS {
+            return Err(bad("model.sketch.text.bad_words"));
+        }
+        let font = r.get("font").and_then(Value::as_str).unwrap_or("");
+        if !FAMILIES.contains(&font) {
+            return Err(bad("model.sketch.text.bad_font"));
+        }
+        let Some(size) = num_ok(r.get("size")).filter(|x| *x > 0.0) else { return Err(bad("model.sketch.text.bad_size")) };
+        let angle_v = match r.get("angle") {
+            None | Some(Value::Null) => Some(0.0),
+            other => num_ok(other),
+        };
+        let (Some(x), Some(y), Some(angle)) = (num_ok(r.get("x")), num_ok(r.get("y")), angle_v) else {
+            return Err(bad("model.sketch.text.bad_place"));
+        };
+        let align = r.get("align").and_then(Value::as_str).unwrap_or("");
+        if !ALIGNS.contains(&align) {
+            return Err(bad("model.sketch.text.bad_align"));
+        }
+        let id = take(r.get("id"))?;
+        let mut o = serde_json::Map::new();
+        o.insert("id".into(), id.into());
+        o.insert("text".into(), text.into());
+        o.insert("font".into(), font.into());
+        if jv::is_true(r.get("bold")) {
+            o.insert("bold".into(), true.into());
+        }
+        if jv::is_true(r.get("italic")) {
+            o.insert("italic".into(), true.into());
+        }
+        for key in ["kern", "tabular"] {
+            if let Some(v) = r.get(key)
+                && !matches!(v, Value::Bool(_))
+            {
+                return Err(bad("model.sketch.text.bad"));
+            }
+        }
+        if let Some(v) = r.get("tracking")
+            && !(num_ok(Some(v)).is_some_and(|x| (TRACKING_MIN..=TRACKING_MAX).contains(&x)))
+        {
+            return Err(bad("model.sketch.text.bad"));
+        }
+        if jv::truthy(r.get("kern")) {
+            o.insert("kern".into(), true.into());
+        }
+        if let Some(v) = r.get("tracking")
+            && jv::truthy(Some(v))
+            && let Some(n) = num_ok(Some(v))
+        {
+            o.insert("tracking".into(), jv::num(n));
+        }
+        if jv::truthy(r.get("tabular")) {
+            o.insert("tabular".into(), true.into());
+        }
+        o.insert("size".into(), jv::num(size));
+        o.insert("x".into(), jv::num(x));
+        o.insert("y".into(), jv::num(y));
+        let angle = if angle == 0.0 || angle.is_nan() { 0.0 } else { angle };
+        o.insert("angle".into(), jv::num(angle));
+        o.insert("align".into(), align.into());
+        if let Some(k) = r.get("stencil") {
+            if !jv::is_obj_like(Some(k)) {
+                return Err(bad("model.sketch.text.bad_stencil"));
+            }
+            let kw = num_ok(k.get("width"));
+            if !(kw.is_some_and(|w| w > 0.0)) {
+                return Err(bad("model.sketch.text.bad_stencil"));
+            }
+            let kc = match k.get("count") {
+                None | Some(Value::Null) => Some(1.0),
+                other => num_ok(other),
+            };
+            if !kc.is_some_and(|c| c == 1.0 || c == 2.0) {
+                return Err(bad("model.sketch.text.bad_stencil"));
+            }
+            let ka = match k.get("angle") {
+                None | Some(Value::Null) => Some(0.0),
+                other => num_ok(other),
+            };
+            if ka.is_none() {
+                return Err(bad("model.sketch.text.bad_stencil"));
+            }
+            if let Some(h) = k.get("height")
+                && !(num_ok(Some(h)).is_some_and(|x| x > 0.0))
+            {
+                return Err(bad("model.sketch.text.bad_stencil"));
+            }
+            let mut st = serde_json::Map::new();
+            st.insert("width".into(), jv::num(kw.unwrap_or(0.0)));
+            st.insert("count".into(), jv::num(kc.unwrap_or(1.0)));
+            st.insert("angle".into(), jv::num(ka.unwrap_or(0.0)));
+            if let Some(h) = k.get("height")
+                && let Some(n) = num_ok(Some(h))
+            {
+                st.insert("height".into(), jv::num(n));
+            }
+            o.insert("stencil".into(), Value::Object(st));
+        }
+        let Some(loops) = r.get("loops").and_then(Value::as_array) else { return Err(bad("model.sketch.text.bad_outlines")) };
+        if loops.len() > 20000 {
+            return Err(bad("model.sketch.text.bad_outlines"));
+        }
+        let mut out_loops: Vec<Value> = Vec::new();
+        for l in loops {
+            let Some(fl) = jv::as_arr(Some(l)) else { return Err(bad("model.sketch.text.bad_outlines")) };
+            if fl.len() % 2 != 0 || fl.len() < 6 || fl.len() > 200_000 || fl.iter().any(|v| num_ok(Some(v)).is_none()) {
+                return Err(bad("model.sketch.text.bad_outlines"));
+            }
+            out_loops.push(Value::Array(fl.clone()));
+        }
+        o.insert("loops".into(), Value::Array(out_loops));
+        out.push(Value::Object(o));
+    }
+    let total_points: usize = out.iter().map(|r| jv::arr(r.get("loops")).iter().map(|l| jv::arr(Some(l)).len() / 2).sum::<usize>()).sum();
+    if total_points > MAX_POINTS {
+        return Err(bad("model.sketch.text.too_big"));
+    }
+    if !out.is_empty() {
+        jv::set(sk, "texts", Value::Array(out));
+    }
+    Ok(())
+}
+
 /// The loops of every text of a sketch, as `profile()` wants them.
 pub fn all_text_loops(sk: &Value) -> Vec<TextLoop> {
     let mut out: Vec<TextLoop> = Vec::new();
@@ -763,5 +910,76 @@ mod tests {
         assert_eq!(chains[0].segs.first().map(|s| s.id.as_str()), Some("t1.0.0"));
         assert_eq!(chains[1].segs.first().map(|s| s.id.as_str()), Some("t1.1.0"));
         assert!(crate::thin_region::chains_of(&sk, false).unwrap_or_default().is_empty());
+    }
+
+    #[test]
+    fn read_texts_cleans_the_records_and_refuses_bad_ones() {
+        let raw = json!({
+            "seq": 3, "entities": [], "constraints": [],
+            "texts": [
+                {"id": "t1", "text": "Hi", "font": "sans", "bold": true, "italic": true, "size": 10, "x": 5, "y": 6,
+                 "angle": 30, "align": "center", "kern": true, "tracking": 12, "tabular": true,
+                 "stencil": {"width": 1.2, "count": 2, "angle": 45, "height": 3}, "loops": [[0, 0, 1, 0, 1, 1]]},
+                {"id": "t2", "text": "x", "font": "mono", "size": 2, "x": 0, "y": 0, "align": "left", "loops": [[0, 0, 2, 0, 2, 2]]}
+            ]
+        });
+        let sk = crate::sketch::read_sketch(Some(&raw)).unwrap_or(Value::Null);
+        assert_eq!(
+            jv::stringify(&sk),
+            r##"{"seq":3,"entities":[],"constraints":[],"texts":[{"id":"t1","text":"Hi","font":"sans","bold":true,"italic":true,"kern":true,"tracking":12,"tabular":true,"size":10,"x":5,"y":6,"angle":30,"align":"center","stencil":{"width":1.2,"count":2,"angle":45,"height":3},"loops":[[0,0,1,0,1,1]]},{"id":"t2","text":"x","font":"mono","size":2,"x":0,"y":0,"angle":0,"align":"left","loops":[[0,0,2,0,2,2]]}]}"##
+        );
+        let err = |texts: Value| -> Option<String> {
+            crate::sketch::read_sketch(Some(&json!({"seq": 1, "entities": [], "constraints": [], "texts": texts}))).err()
+        };
+        let bad = |k: &str| Some(t(k, &[]));
+        assert_eq!(
+            err(json!([{"id": "t1", "text": 5, "font": "sans", "size": 1, "x": 0, "y": 0, "align": "left", "loops": []}])),
+            bad("model.sketch.text.bad_words")
+        );
+        assert_eq!(
+            err(json!([{"id": "t1", "text": "a", "font": "comic", "size": 1, "x": 0, "y": 0, "align": "left", "loops": []}])),
+            bad("model.sketch.text.bad_font")
+        );
+        assert_eq!(
+            err(json!([{"id": "t1", "text": "a", "font": "sans", "size": 0, "x": 0, "y": 0, "align": "left", "loops": []}])),
+            bad("model.sketch.text.bad_size")
+        );
+        assert_eq!(
+            err(json!([{"id": "t1", "text": "a", "font": "sans", "size": 1, "x": 0, "y": "q", "align": "left", "loops": []}])),
+            bad("model.sketch.text.bad_place")
+        );
+        assert_eq!(
+            err(json!([{"id": "t1", "text": "a", "font": "sans", "size": 1, "x": 0, "y": 0, "align": "top", "loops": []}])),
+            bad("model.sketch.text.bad_align")
+        );
+        assert_eq!(
+            err(json!([{"id": "t1", "text": "a", "font": "sans", "size": 1, "x": 0, "y": 0, "align": "left", "kern": "yes", "loops": []}])),
+            bad("model.sketch.text.bad")
+        );
+        assert_eq!(
+            err(
+                json!([{"id": "t1", "text": "a", "font": "sans", "size": 1, "x": 0, "y": 0, "align": "left", "tracking": 300, "loops": []}])
+            ),
+            bad("model.sketch.text.bad")
+        );
+        assert_eq!(
+            err(
+                json!([{"id": "t1", "text": "a", "font": "sans", "size": 1, "x": 0, "y": 0, "align": "left", "stencil": {"width": 1, "count": 3}, "loops": []}])
+            ),
+            bad("model.sketch.text.bad_stencil")
+        );
+        assert_eq!(
+            err(json!([{"id": "t1", "text": "a", "font": "sans", "size": 1, "x": 0, "y": 0, "align": "left", "loops": [[0, 0, 1]]}])),
+            bad("model.sketch.text.bad_outlines")
+        );
+        assert_eq!(err(json!({})), bad("model.sketch.text.bad"));
+        // no texts key and an empty list leave the sketch without texts
+        let sk =
+            crate::sketch::read_sketch(Some(&json!({"seq": 1, "entities": [], "constraints": [], "texts": []}))).unwrap_or(Value::Null);
+        assert!(sk.get("texts").is_none());
+        // a text id is claimed in the sketch's id space: it may not repeat an entity's id
+        let dup = json!({"seq": 1, "entities": [{"id": "p1", "type": "point", "x": 0, "y": 0}], "constraints": [],
+            "texts": [{"id": "p1", "text": "a", "font": "sans", "size": 1, "x": 0, "y": 0, "align": "left", "loops": []}]});
+        assert_eq!(crate::sketch::read_sketch(Some(&dup)).err(), Some(t("model.sketch.file.bad_id", &[])));
     }
 }

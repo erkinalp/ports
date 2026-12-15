@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.partcraft.33: sketch text file reader — `sketch_text::read_texts` wired into `sketch::read_sketch` (untrusted text records checked and cleaned in JS order, ids in the sketch id space, `text.bad*` / `text.too_big` refusals); 1 test (104 cc-part tests).
 - 2026-12-15 FP14.partcraft.32: sketch-text.js and sketch-text-stencil.js in `cc_part::sketch_text` — textLoops / textBox / textHit / textById / removeTexts / allTextLoops / usesTextSpacing and stencilOf / stencilLoops; text loops in sketch::profile, extent, bounds and thin_region::chains_of, and stencil bars in the kernel's cut extrude; 3 tests (103 cc-part tests). Open: readTexts, font layout, text UI.
 - 2026-12-15 FP14.partcraft.31: next extrude — `feat_extrude` builds an end: "next" extrude (probe prism, body intersect, nearest flat face inside it, named face match, the shared plane rules, taper/two refusals); 1 kernel test (100 cc-part tests). Open: taper/twist+taper build, stencil bars.
 - 2026-12-15 FP14.partcraft.30: taper-mesh.js pure parts (`taper_loops`, `level_of`, `taper_points`, `taper_surfs`) in `cc_part::taper_mesh`, and thin walls in the kernel's extrude and revolve (`thin_region::thin_feature` / `thin_sketch`); 4 tests (99 cc-part tests). Open: `taperSolid` (Manifold.warp), the taper feature, sketch text loops.
