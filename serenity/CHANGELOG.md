@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: applying changed chunks to the state
+
+- **`cc_markup::chunks::apply`** (`history/chunks.js` `apply`): the changed chunks merged into the state in place — `k:`
+  values replaced, `o:`/`e:` edits collected per array, a deleted `k:` removed unless an `o:` chunk remains, each
+  edited array rebuilt from its `o:` order keeping unchanged elements and taking new ones from `all`, and the `#keys`
+  order restored at the end.
+- **Tests**: `apps/markupcraft/markup/tests/chunks.rs` — now 2 tests (the second: the set/del of a real change and the
+  applied state). The full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the chunked history document
 
 - **`cc_markup::chunks`** (`history/chunks.js`, 0.10 PERF.21/24): `each_chunk` / `split` (the `#keys` order, the `k:`

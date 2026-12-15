@@ -15,8 +15,8 @@
 //!
 //!   each_chunk(state, spec, f) · split(state, spec) → [(key, string)]
 //!   serialize_keys(state, spec, keys) → [(key, Option<string>)] (null = not in the state now)
-//!   join(chunks, spec) · chunk_bytes(s)
-//! Open: `apply` (the in-place merge of changed chunks) and `ChunkHistory` (`history/history.js`).
+//!   join(chunks, spec) · apply(state, spec, set, del, all) (in place) · chunk_bytes(s)
+//! Open: `ChunkHistory` (`history/history.js`), the journal and the id modules. The `revive` hook is the caller's.
 
 use crate::js::{len16, num_to_string};
 use crate::json::stringify;
@@ -230,5 +230,165 @@ pub fn chunk_bytes(s: Option<&str>) -> f64 {
     match s {
         None => 0.0,
         Some(s) => (len16(s) * 2) as f64,
+    }
+}
+
+fn all_get<'a>(all: &'a [(String, Option<String>)], k: &str) -> Option<&'a str> {
+    all.iter().find(|(n, _)| n == k).and_then(|(_, v)| v.as_deref())
+}
+
+#[derive(Default, Clone)]
+struct Edit {
+    set: Vec<(String, String)>,
+    del: Vec<String>,
+    order: bool,
+}
+
+/// Put changed chunks into `state` in place (top-level values are replaced; elements of an array that did not change
+/// keep their values). `set` = key → string, `del` = keys removed, `all` = every chunk after the change (the order chunk
+/// is read from it). The key order of the state follows `#keys`.
+pub fn apply(state: &mut Value, spec: &Value, set: &[(String, String)], del: &[String], all: &[(String, Option<String>)]) {
+    let mut touched: Vec<String> = Vec::new();
+    let mut edits: Vec<(String, Edit)> = Vec::new();
+    fn touch(touched: &mut Vec<String>, name: &str) {
+        if !touched.iter().any(|x| x == name) {
+            touched.push(name.to_string());
+        }
+    }
+    fn arr<'a>(edits: &'a mut Vec<(String, Edit)>, name: &str) -> &'a mut Edit {
+        match edits.iter().position(|(n, _)| n == name) {
+            Some(i) => &mut edits[i].1,
+            None => {
+                edits.push((name.to_string(), Edit::default()));
+                &mut edits.last_mut().expect("just pushed").1
+            }
+        }
+    }
+    for (key, str) in set {
+        let kind = key.get(..2).unwrap_or("");
+        let rest = key.get(2..).unwrap_or("");
+        match kind {
+            "k:" => {
+                if let Some(o) = state.as_object_mut() {
+                    o.insert(rest.to_string(), serde_json::from_str::<Value>(str).unwrap_or(Value::Null));
+                }
+                touch(&mut touched, rest);
+            }
+            "o:" => arr(&mut edits, rest).order = true,
+            "e:" => {
+                if let Some(c) = rest.find(':') {
+                    let (name, id) = (&rest[..c], &rest[c + 1..]);
+                    arr(&mut edits, name).set.push((id.to_string(), str.clone()));
+                }
+            }
+            _ => {}
+        }
+    }
+    for key in del {
+        let kind = key.get(..2).unwrap_or("");
+        let rest = key.get(2..).unwrap_or("");
+        match kind {
+            "k:" => {
+                if !all.iter().any(|(n, _)| *n == format!("o:{rest}")) {
+                    if let Some(o) = state.as_object_mut()
+                        && o.remove(rest).is_some()
+                    {
+                        touch(&mut touched, rest);
+                    }
+                }
+            }
+            "o:" => arr(&mut edits, rest).order = true,
+            "e:" => {
+                if let Some(c) = rest.find(':') {
+                    let (name, id) = (&rest[..c], &rest[c + 1..]);
+                    arr(&mut edits, name).del.push(id.to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+    let names: Vec<String> = edits.iter().map(|(n, _)| n.clone()).collect();
+    for name in &names {
+        let Some((_, m)) = edits.iter().find(|(n, _)| n == name) else { continue };
+        if all_get(all, &format!("o:{name}")).is_none() {
+            if all_get(all, &format!("k:{name}")).is_none() && state.get(name).is_some() {
+                if let Some(o) = state.as_object_mut() {
+                    o.remove(name);
+                }
+                touch(&mut touched, name);
+            }
+            continue;
+        }
+        let set_has_k = set.iter().any(|(k, _)| *k == format!("k:{name}"));
+        let cur: Vec<Value> = if !set_has_k && state.get(name).is_some_and(Value::is_array) {
+            state.get(name).and_then(Value::as_array).cloned().unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        let prop = id_prop(spec, name);
+        let mut by_id: Vec<(String, Value)> = Vec::new();
+        if let Some(prop) = &prop {
+            for e in &cur {
+                if let Some(id) = id_of(e, prop) {
+                    match by_id.iter_mut().find(|(i, _)| *i == id) {
+                        Some(slot) => slot.1 = e.clone(),
+                        None => by_id.push((id, e.clone())),
+                    }
+                }
+            }
+        }
+        for id in &m.del {
+            by_id.retain(|(i, _)| i != id);
+        }
+        for (id, str) in &m.set {
+            let v = serde_json::from_str::<Value>(str).unwrap_or(Value::Null);
+            match by_id.iter_mut().find(|(i, _)| i == id) {
+                Some(slot) => slot.1 = v,
+                None => by_id.push((id.clone(), v)),
+            }
+        }
+        let ids: Vec<String> = all_get(all, &format!("o:{name}"))
+            .and_then(|s| serde_json::from_str::<Value>(s).ok())
+            .and_then(|v| v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()))
+            .unwrap_or_default();
+        let vals: Vec<Value> = ids
+            .iter()
+            .map(|id| match by_id.iter().find(|(i, _)| i == id) {
+                Some((_, v)) => v.clone(),
+                None => all_get(all, &format!("e:{name}:{id}")).and_then(|s| serde_json::from_str::<Value>(s).ok()).unwrap_or(Value::Null),
+            })
+            .collect();
+        if let Some(o) = state.as_object_mut() {
+            o.insert(name.clone(), Value::Array(vals));
+        }
+        touch(&mut touched, name);
+    }
+    if let Some(order_s) = all_get(all, KEYS)
+        && (set.iter().any(|(k, _)| k == KEYS) || !touched.is_empty())
+    {
+        let want: Vec<String> = serde_json::from_str::<Value>(order_s)
+            .ok()
+            .and_then(|v| v.as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()))
+            .unwrap_or_default();
+        if let Some(obj) = state.as_object() {
+            let have: Vec<String> = obj.keys().cloned().collect();
+            let in_order: Vec<String> = have.iter().filter(|k| want.iter().any(|w| w == *k)).cloned().collect();
+            let wanted: Vec<String> = want.iter().filter(|k| have.iter().any(|h| h == *k)).cloned().collect();
+            let rest: Vec<String> = have.iter().filter(|k| !want.iter().any(|w| w == *k)).cloned().collect();
+            if wanted != in_order || in_order.len() != wanted.len() {
+                let mut rebuilt = serde_json::Map::new();
+                for k in &wanted {
+                    if let Some(v) = obj.get(k) {
+                        rebuilt.insert(k.clone(), v.clone());
+                    }
+                }
+                for k in &rest {
+                    if let Some(v) = obj.get(k) {
+                        rebuilt.insert(k.clone(), v.clone());
+                    }
+                }
+                *state = Value::Object(rebuilt);
+            }
+        }
     }
 }

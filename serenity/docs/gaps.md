@@ -189,8 +189,11 @@
   count (a string as UTF-16 × 2, `chunk_bytes`), `serialize_keys` (only the named chunks, `None` when a chunk is not in
   the state now, `k:` on a by-id array is None, unknown element ids None) and `join` (the keys in `#keys` order, whole
   chunks first, else the array rebuilt from o:/e:). One test (`tests/chunks.rs`) pinned against the JS module run under
-  node. Open: `apply` (the in-place merge of changed chunks, with the hint contract) and `ChunkHistory` (`history.js`),
-  the journal (`journal.js`) and the ids/ifc-journal modules.
+  node. `apply` is in too (FP14.markupcraft.33): the changed chunks merged in place — the `k:` values replaced, `o:`/`e:`
+  edits collected per array, a deleted `k:` removed only when no `o:` chunk remains for it, each edited array rebuilt
+  from its `o:` order with the unchanged elements kept from the state and new ones from `all`, the `#keys` order
+  restored at the end; it takes set/del/all and the spec. Open: `ChunkHistory` (`history.js`), the journal
+  (`journal.js`) and the ids/ifc-journal modules.
 
 ## MarkupCraft 0.14.0 (forward-port)
 
