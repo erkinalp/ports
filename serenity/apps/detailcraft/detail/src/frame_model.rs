@@ -139,7 +139,7 @@ pub fn section_of(p: &Profile, name: Option<&str>) -> Value {
 
 pub const FORMAT: &str = "cadcraft-frame";
 pub const VERSION: i64 = 1;
-pub const G_ACC: f64 = 9806.65;
+pub const G_ACC: f64 = 9.80665;
 /// `RELEASES` presets.
 pub fn releases() -> Value {
     json!({

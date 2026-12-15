@@ -342,6 +342,12 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   assigns each node's weight to the floor at/above it (ground share below base+1), and returns weights/total/ground.
   Frame-only; plates' self-weight/area loads need prepareShell. 1 test against node oracle (F1 10000, total 10000,
   ground 0).
+- **D72, story drifts and Rayleigh periods (FP14.detailcraft.70).** `cc_detail::plate_solve::story_drifts` ports floor drift
+  from prep.shell.floors and R.masters (per-floor h, below, U, master, dx/dy, max X/Y node and ratios).
+  `cc_detail::frame_concrete::rayleigh_periods` reads seismic cases EX1/EY1, floor forces, clean floor weights (kN→N),
+  computes 2π√(Σwδ²/(gΣfδ)) per direction with the floor list. 2 tests against node oracle (story drifts for two floors;
+  T 0.008512473699752485, F1 w 10000/f 1000/delta 1e-6). Also corrected `G_ACC` to 9.80665 m/s² (was 9806.65), which
+  fixes self-weight load pieces (frame-solve loadSet). Open: driftRows, prepareShell/plate solve.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

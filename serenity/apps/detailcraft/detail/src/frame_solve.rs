@@ -567,7 +567,7 @@ pub fn rcm(nn: usize, adj: &[Vec<usize>]) -> Vec<usize> {
 }
 
 fn gacc() -> f64 {
-    9806.65
+    9.80665
 }
 /// `loadSet(prep, entries)`: node forces (6 per node) and local member load pieces for scaled case entries.
 pub fn load_set(prep: &Value, entries: &Value) -> Value {
@@ -1501,7 +1501,7 @@ mod tests {
         assert_eq!(ls["memLoads"][0][0]["w1"].as_f64(), Some(-20.0));
         let entries2 = json!([{ "f": 1.0, "c": { "selfWeight": 1.0, "loads": [] } }]);
         let ls2 = load_set(&prep, &entries2);
-        let w = -7850.0 * 1e-9 * 9000.0 * 9806.65;
+        let w = -7850.0 * 1e-9 * 9000.0 * 9.80665;
         assert!((ls2["memLoads"][0][0]["w1"].as_f64().unwrap_or(0.0) - w).abs() < 1e-6);
         let ev = eig_sym3(&[4.0, 1.0, 2.0, 1.0, 5.0, 3.0, 2.0, 3.0, 6.0]);
         let vals: Vec<f64> = ev["values"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();

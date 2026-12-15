@@ -7,7 +7,8 @@
     clippy::too_many_lines,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    clippy::needless_range_loop
+    clippy::needless_range_loop,
+    clippy::collapsible_if
 )]
 use serde_json::{Map, Value, json};
 
@@ -491,6 +492,88 @@ pub fn floor_weights(model: &Value, entries: &Value, floors: &Value) -> Value {
     json!({ "ok": true, "weights": Value::Object(weights), "total": total, "ground": ground })
 }
 
+/// `rayleighPeriods(frame, sol, concrete)`: the Rayleigh period of the solved frame from each seismic direction's
+/// floor displacements (X/Y), using the floors' weights and the seismic-case floor forces.
+pub fn rayleigh_periods(frame: &Value, sol: &Value, concrete: Option<&Value>) -> Value {
+    let Some(c) = clean_concrete(concrete) else { return json!({ "ok": false, "error": "no-cases" }) };
+    if sol.get("ok").and_then(Value::as_bool) != Some(true)
+        || frame.pointer("/model/diaphragms").and_then(Value::as_array).is_none_or(Vec::is_empty)
+    {
+        return json!({ "ok": false, "error": "no-cases" });
+    }
+    let model = frame.get("model").cloned().unwrap_or(json!({}));
+    let mut floor_of: Vec<(String, String)> = Vec::new();
+    for d in model.get("diaphragms").and_then(Value::as_array).into_iter().flatten() {
+        let did = d.get("id").and_then(Value::as_str).unwrap_or("");
+        for nd in d.get("nodes").and_then(Value::as_array).into_iter().flatten() {
+            if let Some(s) = nd.as_str() {
+                if !floor_of.iter().any(|(n, _)| n == s) {
+                    floor_of.push((s.to_string(), did.to_string()));
+                }
+            }
+        }
+    }
+    let floors_c = c["floors"].as_array().cloned().unwrap_or_default();
+    let mut out = Map::new();
+    out.insert("ok".into(), json!(false));
+    let mut weights = false;
+    for dir in ["X", "Y"] {
+        let key = format!("case:E{dir}1");
+        let r = sol.pointer(&format!("/results/{key}")).cloned();
+        let cs = model
+            .get("cases")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .find(|q| q.get("id").and_then(Value::as_str) == Some(format!("E{dir}1").as_str()));
+        let (Some(r), Some(cs)) = (r, cs) else { continue };
+        let idx = if dir == "X" { 0 } else { 1 };
+        let mut fmap: Vec<(String, f64)> = Vec::new();
+        for l in cs.get("loads").and_then(Value::as_array).into_iter().flatten() {
+            if l.get("type").and_then(Value::as_str) != Some("node") {
+                continue;
+            }
+            let node = l.get("node").and_then(Value::as_str).unwrap_or("");
+            if let Some((_, fid)) = floor_of.iter().find(|(n, _)| n == node) {
+                let f = l.get("F").and_then(Value::as_array).and_then(|a| a.get(idx)).and_then(Value::as_f64).unwrap_or(0.0);
+                let old = fmap.iter().find(|(id, _)| id == fid).map(|(_, v)| *v).unwrap_or(0.0);
+                if let Some(slot) = fmap.iter_mut().find(|(id, _)| id == fid) {
+                    slot.1 = old + f.abs();
+                } else {
+                    fmap.push((fid.clone(), old + f.abs()));
+                }
+            }
+        }
+        let drifts = crate::plate_solve::story_drifts(sol.get("prep").unwrap_or(&Value::Null), &r);
+        let (mut cum, mut sw, mut sf) = (0.0f64, 0.0f64, 0.0f64);
+        let mut floors = Vec::new();
+        for d in &drifts {
+            let id = d.get("id").and_then(Value::as_str).unwrap_or("");
+            cum += d.get(if idx == 0 { "dx" } else { "dy" }).and_then(Value::as_f64).unwrap_or(0.0);
+            let fl = floors_c.iter().find(|q| q.get("id").and_then(Value::as_str) == Some(id));
+            let w = fl.and_then(|q| q.get("w")).and_then(Value::as_f64).unwrap_or(0.0) * 1000.0;
+            let ff = fmap.iter().find(|(k, _)| k == id).map(|(_, v)| *v).unwrap_or(0.0);
+            let delta = cum / 1000.0;
+            floors.push(json!({ "id": id, "w": w, "f": ff, "delta": delta }));
+            if w > 0.0 {
+                weights = true;
+                sw += w * delta * delta;
+            }
+            sf += ff * delta;
+        }
+        if !(sw > 0.0) || !(sf > 0.0) {
+            continue;
+        }
+        let t = 2.0 * std::f64::consts::PI * (sw / (crate::frame_model::G_ACC * sf)).sqrt();
+        out.insert(dir.to_string(), json!({ "T": t, "floors": floors }));
+        out.insert("ok".into(), json!(true));
+    }
+    if out.get("ok") != Some(&json!(true)) {
+        out.insert("error".into(), json!(if weights { "no-motion" } else { "no-weights" }));
+    }
+    Value::Object(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -625,5 +708,30 @@ mod tests {
         assert_eq!(fw["weights"]["F1"].as_f64(), Some(10000.0));
         assert_eq!(fw["total"].as_f64(), Some(10000.0));
         assert_eq!(fw["ground"].as_f64(), Some(0.0));
+        let prep = json!({
+            "P": [[0,0,0],[0,0,4000],[0,0,8000]], "idx": { "n0": 0, "n1": 1, "n2": 2 },
+            "model": { "supports": [{ "node": "n0" }], "nodes": [{ "id": "n0" }, { "id": "n1" }, { "id": "n2" }] },
+            "shell": { "floors": [
+                { "id": "F1", "name": "F1", "z": 4000, "nodes": [1], "xm": 0, "ym": 0, "k": 0 },
+                { "id": "F2", "name": "F2", "z": 8000, "nodes": [2], "xm": 0, "ym": 0, "k": 1 }
+            ] }
+        });
+        let r = json!({ "masters": [0.001, 0.0005, 0.0001, 0.002, -0.0004, -0.0002] });
+        let frame = json!({ "model": {
+            "diaphragms": [{ "id": "F1", "nodes": ["n1"] }, { "id": "F2", "nodes": ["n2"] }],
+            "cases": [{ "id": "EX1", "loads": [
+                { "type": "node", "node": "n1", "F": [1000, 0, 0, 0, 0, 0] },
+                { "type": "node", "node": "n2", "F": [2000, 0, 0, 0, 0, 0] }
+            ] }]
+        } });
+        let sol = json!({ "ok": true, "prep": prep, "results": { "case:EX1": r } });
+        let conc = json!({ "floors": [{ "id": "F1", "z": 4000, "w": 10 }, { "id": "F2", "z": 8000, "w": 20 }], "seismic": { "Cd": 4.5, "Ie": 1, "risk": "II" } });
+        let rp = rayleigh_periods(&frame, &sol, Some(&conc));
+        assert_eq!(rp["ok"], json!(true));
+        assert!((rp["X"]["T"].as_f64().unwrap_or(0.0) - 0.008512473699752485).abs() < 1e-12, "rp={rp}");
+        assert_eq!(rp["X"]["floors"][0]["w"].as_f64(), Some(10000.0));
+        assert_eq!(rp["X"]["floors"][0]["f"].as_f64(), Some(1000.0));
+        assert_eq!(rp["X"]["floors"][1]["delta"].as_f64(), Some(0.000002));
+        assert_eq!(rp["Y"], Value::Null);
     }
 }
