@@ -65,6 +65,12 @@
   when the sheet was printed at another scale) from the lower left of the view, clamped to the view; nodes whose box
   falls outside are counted; the text "HAZOP node <id>: <name>. equipment … lines …", subject HAZOP, Open; the page's
   words override). One test (`tests/hazop.rs`) pinned against the JS module run under node (FP14.markupcraft.14).
+- **M.13 (in part), the shared text helpers (0.11 PERF.74).** `cc_markup::util` is the pure part of `util.js`: `esc`
+  (HTML text/attributes: & < > " and ' as &#39;, null and missing as ""), `esc_xml` (XML/SVG: & < > ", no apostrophe,
+  String(v) semantics), `esc_xml_clean` (the C0 controls XML 1.0 refuses dropped, tab/LF/CR kept) and `csv_cell` (one
+  RFC 4180 cell; a leading = + - @ tab or CR gets a ' prefix; quoted when it holds " , CR or LF, quotes doubled). One
+  test (`tests/util.rs`) pinned against the JS module run under node (FP14.markupcraft.15). Open: `uid`, `download`
+  (DOM/clock) and the rest of the M.13 shell pieces.
 
 ## MarkupCraft 0.14.0 (forward-port)
 

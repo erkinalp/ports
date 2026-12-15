@@ -74,6 +74,7 @@ pub mod tasks;
 pub mod textsearch;
 pub mod titleblock;
 pub mod units;
+pub mod util;
 pub mod vecdiff;
 pub mod voice;
 pub mod xlsx;

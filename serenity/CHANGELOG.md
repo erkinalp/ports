@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the shared text helpers
+
+- **`cc_markup::util`** (`apps/markupcraft/markup/src/util.rs`, MarkupCraft 0.14.0's `util.js`, the pure part — 0.11
+  PERF.74): `esc` (HTML text/attributes, apostrophe as `&#39;`, null/missing empty), `esc_xml` (XML/SVG, no apostrophe,
+  String(v) semantics), `esc_xml_clean` (C0 controls XML refuses dropped, tab/LF/CR kept) and `csv_cell` (RFC 4180, the
+  `=`/`+`/`-`/`@`/tab/CR formula guard, quotes doubled).
+- **Tests**: `apps/markupcraft/markup/tests/util.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: HAZOP marks
 
 - **`cc_markup::hazop`** (`apps/markupcraft/markup/src/hazop.rs`, MarkupCraft 0.14.0's `hazop-marks.js`, 0.8 CH.14):

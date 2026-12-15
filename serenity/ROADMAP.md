@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.15: MarkupCraft's shared text helpers (0.11 PERF.74) — `util.rs` (esc, esc_xml, esc_xml_clean, csv_cell); 1 test pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.14: MarkupCraft's HAZOP marks (0.8 CH.14) — `hazop.rs` (markers_from_json, hazop_markers); 1 test pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.13: MarkupCraft's redline to revision (0.8 EG.19) — `redline.rs` (build_redline, redline_file_name, clean_answers, apply_answers); 2 tests pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.12: MarkupCraft's drawing changes list (0.8 EG.65) — `changes.rs` (where_on, size_words, diff_text, describe_changes, changes_lines, changes_text, changes_csv_rows); 2 tests pinned against the JS module run under node; full cc-markup suite green.
