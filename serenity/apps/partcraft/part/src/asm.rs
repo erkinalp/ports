@@ -1155,6 +1155,12 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
     if let Some(u) = crate::drawing_units::read_units(j.get("measureUnits")) {
         jv::set(&mut asm, "measureUnits", u.to_json());
     }
+    if let Some(prt) = {
+        let ids: HashSet<String> = asm.get("parts").and_then(Value::as_object).map(|o| o.keys().cloned().collect()).unwrap_or_default();
+        crate::asm_print::read_print(j.get("print"), Some(&ids))
+    } {
+        jv::set(&mut asm, "print", prt);
+    }
     // The 0.12–0.14 blocks whose own readers are not ported yet (grids, patterns, mirrors, hole sets, print / pack,
     // numbering, templates, stackups, stock / laser, motion, drawing, traces, pins, notes, saved views, measure units):
     // kept verbatim so a save keeps them; their checking and the behaviours that use them stay open.
@@ -1164,7 +1170,6 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
         "patterns",
         "mirrors",
         "holeSets",
-        "print",
         "pack",
         "codeTemplates",
         "stackups",
@@ -1278,13 +1283,22 @@ mod tests {
             ],
             "groups": [{"id":"k1","name":"Body","parts":["i1","i2"],"rel":{"i2": ident}}],
             "couplings": [{"id":"c1","name":"Gear","type":"gear","za":20,"zb":40,"driver":{"joint":"j1","key":"angle"},"driven":{"joint":"j2","key":"angle"},"phase":0}],
-            "measureUnits": {"unit":"in","style":"fraction","step":16}
+            "measureUnits": {"unit":"in","style":"fraction","step":16},
+            "print": {"bed":[200,200],"gap":3,"copies":"one","parts":{"p1":{"down":[0,0,0.8],"turns":6,"skip":true}}}
         });
         let back = read_assembly(&Value::String(jv::stringify(&raw))).expect("reads back");
         assert_eq!(jv::arr(back.get("groups")).len(), 1);
         assert_eq!(jv::arr(back.get("groups")).get(0).and_then(|g| g.get("name")).and_then(Value::as_str), Some("Body"));
         assert_eq!(jv::arr(back.get("couplings")).len(), 1);
         assert_eq!(back.get("measureUnits"), Some(&serde_json::json!({"unit":"in","style":"fraction","step":16})));
+        let prt = back.get("print").cloned().unwrap_or(Value::Null);
+        assert_eq!(jv::arr(prt.get("bed")).len(), 2);
+        assert_eq!(jv::s(&prt, "copies"), "one");
+        assert!(jv::truthy(prt.get("parts").and_then(|p| p.get("p1")).and_then(|p| p.get("skip"))));
+        let mut bad_p = raw.clone();
+        jv::set(&mut bad_p, "print", serde_json::json!("x"));
+        let bp = read_assembly(&Value::String(jv::stringify(&bad_p))).expect("print string ignored");
+        assert!(bp.get("print").is_none());
         let mut bad_u = raw.clone();
         jv::set(&mut bad_u, "measureUnits", serde_json::json!({"unit":"furlong"}));
         assert!(read_assembly(&Value::String(jv::stringify(&bad_u))).is_ok());

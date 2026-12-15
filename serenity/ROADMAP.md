@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.partcraft.61: read_assembly reads print through asm_print; 138 cc-part tests.
 - 2026-12-15 FP14.partcraft.60: print settings reader (`asm_print` with print-lists cleaning); 1 test (138 cc-part tests).
 - 2026-12-15 FP14.partcraft.59: read_assembly reads measureUnits through drawing_units::read_units; 137 cc-part tests.
 - 2026-12-15 FP14.partcraft.58: part numbering reader / next numbers (`asm_numbering`), wired into read_assembly; 1 test (137 cc-part tests).

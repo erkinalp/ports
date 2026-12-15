@@ -217,8 +217,9 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   cc-part tests. FP14.partcraft.60: `cc_part::asm_print` ports `readPrint` and the `print-lists.js` cleaning it uses
   (`clean_printer`, `clean_material`, `clean_choice` with printer / nozzle / material / bodies; `read_print` with the
   defaults, bed / gap / copies / choice and per-part `down` normalised, `turns` mod 4, `skip`, own `material`, part id
-  filter); 1 test; 138 cc-part tests. Open: wiring `print` into `read_assembly` (still verbatim), `readPack`, the other
-  preserved blocks, `fileHash` /
+  filter); 1 test; 138 cc-part tests. FP14.partcraft.61: `read_assembly` reads `print` through `asm_print::read_print` with
+  the file's part ids (a non-object `print` reads as none) and `print` left the verbatim list; the assembly test gains a
+  print round trip and the non-object case; 138 cc-part tests. Open: `readPack`, the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
   `csvText`, contact pairs / job, other `asm-*` modules.
 
