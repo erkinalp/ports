@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.68: ModelCraft Swept solid dialog (0.14 MW.122): mcswept.rs with slide/turn fields, live volume/steps, preview, Make via keep_solid or mesh; UI check.
 - 2026-12-14 FP14.modelcraft.67: ModelCraft swept solid keepSolid (0.14 MW.122): cc_m3d::wrap::keep_solid (solidFromTris first, mesh fallback, closed/volume check) with test.
 - 2026-12-14 FP14.modelcraft.66: ModelCraft sweep output shell tidy wiring (0.14 MW.122): clean_tris weld/tidy/solidShells/widen used by slide and turn; swept tests pass.
 - 2026-12-14 FP14.modelcraft.65: ModelCraft swept shell tidy helpers (0.14 MW.122): solid_shells/widen/tidy in io-m3d swept with a helper test; not yet wired into results.

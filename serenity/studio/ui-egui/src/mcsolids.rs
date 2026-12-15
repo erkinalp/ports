@@ -407,6 +407,7 @@ impl ModelView {
         self.vase_dialog_ui(ctx, act);
         self.woodjoint_dialog_ui(ctx, act);
         self.shapes_dialog_ui(ctx, act);
+        self.swept_dialog_ui(ctx, act);
     }
 }
 

@@ -134,6 +134,7 @@ mod mcsoften;
 pub mod mcsolids;
 mod mcstarter;
 mod mcstretch;
+mod mcswept;
 mod mcterrain;
 mod mcvars;
 mod mcvase;

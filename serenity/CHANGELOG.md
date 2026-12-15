@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 68
+
+- `FP14.modelcraft.68`: the **Swept solid dialog** (0.14 MW.122): `mcswept.rs` and `model.edit=swept-solid`,
+  `swept-cancel`, `swept-make`; one selected closed solid, Move Slide (X/Y/Z) or Turn (axis Z/X/Y, through X/Y/Z, angle,
+  largest gap), the live volume/steps/gap line and a turnable preview of the result, and Make keeping the triangles
+  through `wrap::keep_solid` (else a mesh) in one undo step, selecting the new placement. Open: two-point slide/axis
+  picking and sweeping a multi-part group as the union of its solids.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 67
 
 - `FP14.modelcraft.67`: swept solid's **keepSolid** (0.14 MW.122): `cc_m3d::wrap::keep_solid` builds the group of faces

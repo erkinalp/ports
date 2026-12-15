@@ -170,6 +170,10 @@ pub struct ModelView {
     /// a Shapes shelf tile being dragged into the view (the kind:id payload) and the tool to go back to after the drop
     pub shape_drag: Option<String>,
     pub shape_drag_tool: String,
+    /// the Swept solid dialog, the selected instance it sweeps and its triangles in the open context
+    pub swept_dlg: Option<crate::mcswept::SweptDlg>,
+    pub swept_iid: f64,
+    pub swept_tris: Vec<[[f64; 3]; 3]>,
     pub(crate) sub_cutter: Option<Option<f64>>,
     /// the Stretch this copy dialog (mcstretch.rs)
     pub stretch_dlg: Option<crate::mcstretch::StretchDlg>,
@@ -309,6 +313,9 @@ impl ModelView {
             ui_prefs: serde_json::Value::Null,
             shape_drag: None,
             shape_drag_tool: String::new(),
+            swept_dlg: None,
+            swept_iid: f64::NAN,
+            swept_tris: Vec::new(),
             sub_cutter: None,
             stretch_dlg: None,
             sel_light: None,

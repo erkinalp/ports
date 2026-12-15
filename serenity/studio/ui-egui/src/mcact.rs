@@ -422,6 +422,10 @@ impl ModelView {
                 let i = num(arg)?;
                 self.go_scene(i as usize);
             }
+            "swept-solid" | "swept-cancel" | "swept-make" => match self.swept_act(name) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
             "shapes" | "shapes-cancel" | "shapes-drag" | "shapes-pick" | "shapes-letter" | "shapes-start" | "shapes-mine-pick"
             | "shapes-mine-keep" | "shapes-mine-delete" | "shapes-mine-rename" | "shapes-insert" => match self.shapes_act(name, arg) {
                 Some(r) => r?,
