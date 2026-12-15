@@ -21,6 +21,17 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 105
+
+- `FP14.modelcraft.105`: **mesh sets** (0.14): new `cc_m3d::mesh_sets` ports app/mesh/sets.js — `clean_name` (lowercase,
+  spaces to -, allowed a–z0–9/-_.:, leading non-alnum dropped, 48 max), set layers `set.<v|e|f>.<name>` on the Mesh
+  attribute API, `list_sets` (sorted, live member counts), `members`, `create_set`/`assign_set`/`add_to_set`/
+  `take_from_set`/`delete_set`/`rename_set`/`drop_empty` with the JS codes (set_name, set_exists, set_missing, bad).
+  JS-oracle test (node against app/mesh/sets.js at the tag): cleanName ["my-set","a-bc","123abc",""], sets list with
+  attr/count, members, add/take/assign, rename/dropEmpty names, delete, duplicate set_exists. Passing. Open: lassoPick/
+  picker/camera, sculpt, UV, modifiers applyMod/evaluate + decimateTris/nearestOnTris, mesh curves, divide, shading,
+  remesh, primitives; print-split and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 104
 
 - `FP14.modelcraft.104`: **Mesh helpers** (0.7 MD.1): `slot_copy` (toState cut to slots in use, dead included),
