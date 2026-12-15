@@ -739,6 +739,23 @@ baseline is listed here.
   body / pad / road elevations. Open: `junction-corner.js` (the curb returns, corner pieces, turn widenings), the corridor
   tie / opening use in corridor.js, the junction UI.
 
+- **Junction corners and turn lanes (FP14.civilcraft.48).** `cc_civil::junction_corner` is `junction-corner.js`:
+  `default_radius` (the plan intersection within the tolerance, else 9 m / 30 ft), `turn_defaults`, `clean_returns` /
+  `clean_turns` (a junction id major|minor|end[#n], the per-corner radii bb / bf / fb / ff within 500, one turn lane per
+  junction + approach, the lane width 0.5..100 and the taper / storage 0..2000 with the unit defaults), `corner_area`,
+  `junction_corners(j, major, minor, radius, radii, extra)` (the legs of the minor and the forward / backward legs of the
+  major, the side of each edge from the normals, the corner C from the two edges at the pavement offsets, the per-corner
+  radius or the radii map and the turn-lane extra width, acute / right / obtuse, the radius clamped to 95 % of the
+  available leg with the `radius.long` / `radius.none` problems and the `angle` problem under 45°, the fillet from
+  intersection.js, the corner area, the arc length, the bearing and the bf / bb keys), `lane_z` (the built corridor's lane
+  plane by station and offset, extended outward at the lane slope), `corner_piece` (the patch polygon C → T1 → the arc → T2
+  → C with the inset, the z along both edges and the eased arc, the mean-value grid inside clear of the outline, the three
+  breaklines and the fan), `width_at`, `turn_widenings` (the knots around the mouth, the side from the approach and turn,
+  the `turn.short` problem), `MAX_RADIUS`. 4 tests (`apps/civilcraft/civil/tests/junction_corner.rs`): the defaults / the
+  returns / the turns, the corner area and the junction corners with the clamp and the skew, the lane plane and the corner
+  patch, the width and the turn widenings. Open: the corridor tie / opening and turn-widening use in corridor.js, the
+  junction UI, the template editor / file and the corridor UI.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
