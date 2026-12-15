@@ -21,6 +21,12 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 54
+
+- `FP14.modelcraft.54`: the dialogs' **pointer-turn previews** (grid bin, picture frame, vase): `mcpreview::draw` now
+  takes the dialogs' ids, tracks yaw/pitch in memory, turns on drag, projects orthographically and draws the triangles
+  depth-sorted with flat shading (no backface cull). Open: localStorage settings and the grid bin per-piece bed option.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 53
 
 - `FP14.modelcraft.53`: the grid bin **baseplate plan canvas** (0.13 MW.102): the built baseplate pieces are drawn in

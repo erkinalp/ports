@@ -411,7 +411,7 @@ impl ModelView {
                         d.screw_h = mm_txt(g.screw_h);
                     }
                 }
-                crate::mcpreview::draw(ui, &preview, egui::vec2(300.0, 150.0));
+                crate::mcpreview::draw(ui, "gridbin", &preview, egui::vec2(300.0, 150.0));
                 if !plan.is_empty() {
                     let (resp, painter) = ui.allocate_painter(egui::vec2(300.0, 120.0), egui::Sense::hover());
                     let r = resp.rect;

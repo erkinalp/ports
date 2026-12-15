@@ -303,7 +303,7 @@ impl ModelView {
                         ui.checkbox(&mut d.split, mt("frame.split", &[]));
                         ui.end_row();
                     });
-                    crate::mcpreview::draw(ui, &preview, egui::vec2(300.0, 150.0));
+                    crate::mcpreview::draw(ui, "frame", &preview, egui::vec2(300.0, 150.0));
                     match &line {
                         Ok((l, w)) => {
                             ui.label(l);

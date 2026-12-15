@@ -480,7 +480,7 @@ impl ModelView {
                         ui.checkbox(&mut d.knob, mt("vase.knob", &[]));
                         ui.end_row();
                     });
-                    crate::mcpreview::draw(ui, &preview, egui::vec2(300.0, 150.0));
+                    crate::mcpreview::draw(ui, "vase", &preview, egui::vec2(300.0, 150.0));
                     match &line {
                         Ok((l, w)) => {
                             ui.label(l);
