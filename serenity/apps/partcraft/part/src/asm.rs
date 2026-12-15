@@ -1149,6 +1149,9 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
     if !states.is_empty() {
         jv::set(&mut asm, "states", Value::Array(states));
     }
+    if let Some(nm) = crate::asm_numbering::read_numbering(j.get("numbering")) {
+        jv::set(&mut asm, "numbering", nm);
+    }
     // The 0.12–0.14 blocks whose own readers are not ported yet (grids, patterns, mirrors, hole sets, print / pack,
     // numbering, templates, stackups, stock / laser, motion, drawing, traces, pins, notes, saved views, measure units):
     // kept verbatim so a save keeps them; their checking and the behaviours that use them stay open.
@@ -1161,7 +1164,6 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
         "holeSets",
         "print",
         "pack",
-        "numbering",
         "codeTemplates",
         "stackups",
         "stock",

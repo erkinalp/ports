@@ -46,6 +46,7 @@ pub mod asm_contactset;
 pub mod asm_bom;
 pub mod asm_couple;
 pub mod asm_groups;
+pub mod asm_numbering;
 pub mod asm_states;
 pub mod asm_sub;
 pub mod asm_unload;

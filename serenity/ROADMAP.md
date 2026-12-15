@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.partcraft.58: part numbering reader / next numbers (`asm_numbering`), wired into read_assembly; 1 test (137 cc-part tests).
 - 2026-12-15 FP14.partcraft.57: bomTree / bomTreeCsv (`asm_bom`); 1 test (136 cc-part tests).
 - 2026-12-15 FP14.partcraft.56: `read_assembly` reads groups and couplings through asm_groups / asm_couple; 1 test (135 cc-part tests).
 - 2026-12-15 FP14.partcraft.55: rigid groups and couplings modules, wired into insert/extract/update; 2 tests (134 cc-part tests).
