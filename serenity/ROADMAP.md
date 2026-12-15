@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.civilcraft.38: C5 GIS on the project — gis-analysis-run / gis-table-run (new layer or table edit per undo step), layer symbology in gis_state + project file, ga.* / gs.* / gt.* script ops, civil.gis.analysis / civil.gis.table commands; 3 tests.
 - 2026-12-15 FP14.civilcraft.37: C5 GIS — gis-analysis.js, gis-symbology.js and gis-table.js: geometry / measure / statistics / query language / buffers / overlay / dissolve / spatial join; class breaks, ramps and colour-blind simulation, compile and clean symbology; table coerce, sort, filter, fields, calculator and CSV; 4 tests from the GIS analysis / table tests.
 - 2026-12-15 FP14.civilcraft.36: contour smoothing in the display (`contour-smooth.js`): `display.smooth` light / strong applied by project.contours / contours_fg, saved only when on and cleaned from files, `civil.display smooth=`, Display panel select; 1 test.
 - 2026-12-15 FP14.civilcraft.35: the model cut and terrain templates (`model-cut.js` rest): `sectionBands`, `modelCut` (pads, daylights, pipes, structures, features, alignments, parcels, masses), `modelCutSvg`, `terrainQuantities`, project `terrainTemplates` / `terrainResults` / region clips / `materials` terrain rows, sample-line section bands / layer lines / bottom-surface fill; 2 tests from test-civilcraft-modelcut.

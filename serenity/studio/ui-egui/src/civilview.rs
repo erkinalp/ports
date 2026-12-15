@@ -281,6 +281,18 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{name: \"show=<id>:on|off\" | \"color=<id>:blue|orange|magenta|cyan|ochre|green|red\" | \"rename=<id>:<name>\" | \"label=<id>:<field>|\" | \"remove=<id>\" | \"zoom=<id>\"} → a GIS layer of the project (one undo step each, zoom aside)",
     ),
     (
+        "civil.gis.analysis",
+        "GIS analysis",
+        "",
+        "{name: JSON `{buffer:{id,dist,field,dissolve,quarter,name} | overlay:{a,b,op,name} | dissolve:{id,field,name} | join:{target,source,relation,distance,mode,fields,keep,name} | select:{id,text} | fromSelection:{id,indices,name} | stats:{id,field,by} | measureSelection:{id,indices} | calcGeometry:{id}}`} → the GIS analysis tools on the project's layers; one new layer and one undo step each",
+    ),
+    (
+        "civil.gis.table",
+        "GIS attribute table",
+        "",
+        "{name: JSON `{editCell:{id,i,field,raw} | addField:{id,name,type} | renameField:{id,from,to} | removeField:{id,name} | calc:{id,target,expression,indices,create} | csv:{id,indices} | symbology:{id,symbology}}`} → the attribute table and symbology edits of a GIS layer (one undo step each)",
+    ),
+    (
         "civil.gis.import",
         "Import GIS layers",
         "",
@@ -2650,6 +2662,8 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         },
         "civil.import.info" => cv.message = cv.import_info()?,
         "civil.gis.layer" => cv.gis_layer_cmd(&name)?,
+        "civil.gis.analysis" => crate::civilgisops::analysis_command(cv, &name)?,
+        "civil.gis.table" => crate::civilgisops::table_command(cv, &name)?,
         "civil.gis.import" => cv.gis_import_cmd(&name)?,
         "civil.gis.import.info" => cv.message = cv.gis_import_info()?,
         "civil.gis.feature.info" => cv.message = cv.gis_feature_info()?,

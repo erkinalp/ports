@@ -44,6 +44,7 @@ pub fn layers_of(state: &Value) -> Vec<Layer> {
                     crs: s.and_then(|s| s.get("crs")).and_then(Value::as_str).map(str::to_string),
                 },
                 label: l.get("label").and_then(|x| x.get("field")).and_then(Value::as_str).map(str::to_string),
+                symbology: None,
             }
         })
         .collect()
@@ -432,6 +433,7 @@ impl CivilView {
                         crs: l.source.2.as_deref().map(|c| clean_str(c, 200)).filter(|c| !c.is_empty()),
                     },
                     label: None,
+                    symbology: None,
                 };
                 ls.push(layer.j());
                 // edit_gis runs this once: the layer's features move into the project

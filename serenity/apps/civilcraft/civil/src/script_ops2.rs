@@ -94,6 +94,7 @@ pub fn handle(reg: &mut Registry, c: &Call) -> R {
         "sm" => crate::script_merge::handle(reg, c),
         "grid" => crate::script_grid::handle(reg, c),
         "gp" => crate::script_poly::handle(reg, c),
+        "ga" | "gs" | "gt" => crate::script_gis::handle(reg, c),
         _ => None,
     }
 }

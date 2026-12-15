@@ -572,6 +572,33 @@ baseline is listed here.
   `gis-layers.js` and the project file cleaning / saving of GIS fields and symbology; the `gp.*`-style script ops for
   the three modules (`ga.*`, `gs.*`, `gt.*`).
 
+- **GIS tools on the project and their script ops (FP14.civilcraft.38).** `cc_civil::gis_run` is `gis-analysis-run.js`
+  and `gis-table-run.js`: `engine_layer` (the project layer in the engine shape), a new layer in ONE undo step through
+  `Project::edit_gis` with a unique `g<n>` id, the default colour from the layer tokens and the `gisa.source` format;
+  `buffer` / `overlay` / `dissolve` / `join` / `from_selection` (an empty result is `{ok:false, error:{code:'nothing'}}`),
+  `select`, `stats`, `measure_selection`, `calc_geometry` (AREA / PERIMETER / LENGTH / X, Y fields written into the
+  layer, one undo step); the table `edit_cell` (coerce and the unchanged no-op), `table_add_field`,
+  `table_rename_field` (the label and the symbology's field / size field follow the rename), `table_remove_field` (the
+  label goes, the symbology is re-cleaned or dropped), `table_calc` (an optional new `create` field, then the calculator,
+  one undo step), `table_csv`, and `describe_analysis` / `describe_table`. `gis_state` layers carry `symbology` (cleaned by
+  `cleanSymbology` on load, written with the layer), `feature_from_value` and `engine_layer`; the layer id regex in the
+  reader is unchanged (`g<digits>`) and field / type / label / feature cleaning was already there. `script_gis` exposes
+  `ga.*` (the project tools + `ga.engineLayer`, `ga.select`, `ga.buffer`, …, plus the pure `ga.selectWhere`,
+  `ga.statistics`, `ga.measureFeature`, `ga.geomDistance`, `ga.geomWithin`, `ga.geomIntersects`, `ga.addMeasure`,
+  `ga.subset`, `ga.bufferGeometry`, `ga.bufferLayer`, `ga.overlayLayers`, `ga.dissolveLayer`, `ga.spatialJoin`,
+  `ga.describe`), `gs.*` (ramp colors, classify, luminance, lerpHex, cvdSimulate, compile, cleanSymbology) and `gt.*`
+  (coerce, sortIndices, filterIndices, fieldProblem, addField / renameField / removeField, calculate, toCsv, describe,
+  plus the project layer tools `gt.editCell`, `gt.layerAddField`, `gt.layerRenameField`, `gt.layerRemoveField`,
+  `gt.layerCalc`, `gt.layerCsv`). `civil.gis.analysis` and `civil.gis.table` run those tools from the command bar (the
+  result summary / statistics on the status line and report; the CSV rows in the report); their commands are in
+  `COMMANDS` with their JSON shapes. 3 tests (`apps/civilcraft/civil/tests/gis_run.rs`: the layer file's fields and
+  cleaned symbology round trip; buffer / select / stats / measure / fromSelection / calcGeometry / dissolve / overlay and
+  their undo; editCell, addField, renameField following the label and symbology, removeField cleaning the symbology,
+  calculate with create, CSV, and the `ga.select` / `gt.coerce` / `gs.classify` script ops). Open: the GIS dialogs and
+  their UI panels (the analysis / table / symbology widgets of `gis-*-ui.js`), the vector-ui add / move / use-for-surface
+  flows, `gis-layers.js` `transformLayers` / `moveLayers` / `useForSurface` project wrappers, the map layers
+  (`gis-map-ui.js`), and the CSV / SVG file save from the dialogs (the command puts the rows in the report).
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
