@@ -651,3 +651,167 @@ pub fn area(s: &Surface) -> f64 {
     }
     a
 }
+
+/// `closestPoint(s, p, {uv0})`: sample the spans at deg+2 per span, then up to 40 damped Newton steps on
+/// (S−P)·Su = (S−P)·Sv = 0. (The JS's pole and seam-wrap refinements are open; a closed seam clamps at its edge.)
+pub fn closest_point(s: &Surface, p: [f64; 3], uv0: Option<(f64, f64)>) -> (f64, f64, [f64; 3], f64) {
+    let (ua, ub) = domain_u(s);
+    let (va, vb) = domain_v(s);
+    let mut bu;
+    let mut bv;
+    let mut bd;
+    if let Some((u, vv)) = uv0 {
+        bu = u;
+        bv = vv;
+        bd = v::dist(&point(s, bu, bv), &p);
+    } else {
+        let us: Vec<f64> = crate::nurbs_basis::distinct_knots(&s.knots_u, crate::nurbs_basis::KTOL).into_iter().map(|(u, _)| u).collect();
+        let vs: Vec<f64> = crate::nurbs_basis::distinct_knots(&s.knots_v, crate::nurbs_basis::KTOL).into_iter().map(|(u, _)| u).collect();
+        let pu = s.deg_u + 2;
+        let pv = s.deg_v + 2;
+        bu = (ua + ub) / 2.0;
+        bv = (va + vb) / 2.0;
+        bd = v::dist(&point(s, bu, bv), &p);
+        for a in 0..us.len().saturating_sub(1) {
+            for i in 0..=pu {
+                let u = us[a] + (us[a + 1] - us[a]) * i as f64 / pu as f64;
+                for b in 0..vs.len().saturating_sub(1) {
+                    for j in 0..=pv {
+                        let vv = vs[b] + (vs[b + 1] - vs[b]) * j as f64 / pv as f64;
+                        let d = v::dist(&point(s, u, vv), &p);
+                        if d < bd {
+                            bd = d;
+                            bu = u;
+                            bv = vv;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // seam wrap: when the two ends along a direction are the same curve, go round instead of sticking at the edge
+    let scale = v::dist(&point(s, ua, va), &point(s, ub, vb))
+        .max(v::dist(&point(s, ua, vb), &point(s, ub, va)))
+        .max(v::dist(&point(s, (ua + ub) / 2.0, va), &point(s, (ua + ub) / 2.0, vb)))
+        .max(1e-300);
+    let meets = |f: &dyn Fn(f64) -> f64| [0.0, 0.37, 0.71, 1.0].iter().all(|x| f(*x) < 1e-9 * scale);
+    let wrap_u = meets(&|x| v::dist(&point(s, ua, va + (vb - va) * x), &point(s, ub, va + (vb - va) * x)));
+    let wrap_v = meets(&|x| v::dist(&point(s, ua + (ub - ua) * x, va), &point(s, ua + (ub - ua) * x, vb)));
+    let step_u = |x: f64| if wrap_u { ua + (((x - ua) % (ub - ua)) + (ub - ua)) % (ub - ua) } else { clamp(x, ua, ub) };
+    let step_v = |x: f64| if wrap_v { va + (((x - va) % (vb - va)) + (vb - va)) % (vb - va) } else { clamp(x, va, vb) };
+    let mut u = bu;
+    let mut vv = bv;
+    for _ in 0..40 {
+        let d = derivs(s, u, vv, 2);
+        let (s0, su, sv) = (d[0][0], d[1][0], d[0][1]);
+        let r = v::sub(&s0, &p);
+        let f = v::dot(&r, &su);
+        let g = v::dot(&r, &sv);
+        let j00 = v::dot(&su, &su) + v::dot(&r, &d[2][0]);
+        let j01 = v::dot(&su, &sv) + v::dot(&r, &d[1][1]);
+        let j11 = v::dot(&sv, &sv) + v::dot(&r, &d[0][2]);
+        let det = j00 * j11 - j01 * j01;
+        if det.abs() < 1e-300 {
+            break;
+        }
+        let du = -(j11 * f - j01 * g) / det;
+        let dv = -(j00 * g - j01 * f) / det;
+        let mut un = step_u(u + du);
+        let mut vn = step_v(vv + dv);
+        if v::dist(&point(s, un, vn), &p) > v::len(&r) * (1.0 + 1e-12) {
+            un = step_u(u + du / 2.0);
+            vn = step_v(vv + dv / 2.0);
+        }
+        let moved = (un - u).abs().min(if wrap_u { (ub - ua) - (un - u).abs() } else { f64::INFINITY }) / (ub - ua)
+            + (vn - vv).abs().min(if wrap_v { (vb - va) - (vn - vv).abs() } else { f64::INFINITY }) / (vb - va);
+        u = un;
+        vv = vn;
+        if moved < 1e-15 {
+            break;
+        }
+    }
+    let q = point(s, u, vv);
+    let d = v::dist(&q, &p);
+    if d <= bd { (u, vv, q, d) } else { (bu, bv, point(s, bu, bv), bd) }
+}
+
+/// The parameter lines of a grid per knot span from the second-derivative bound (n >= h·sqrt(M/(4·tol))).
+fn span_params(s: &Surface, dir: char, tol: f64, max_per_span: usize) -> Vec<f64> {
+    let knots = if dir == 'u' { &s.knots_u } else { &s.knots_v };
+    let ks: Vec<f64> = crate::nurbs_basis::distinct_knots(knots, crate::nurbs_basis::KTOL).into_iter().map(|(u, _)| u).collect();
+    let (oa, ob) = if dir == 'u' { domain_v(s) } else { domain_u(s) };
+    let deg = if dir == 'u' { s.deg_u } else { s.deg_v };
+    let mut out = vec![ks[0]];
+    for k in 0..ks.len().saturating_sub(1) {
+        let (a, b) = (ks[k], ks[k + 1]);
+        let h = b - a;
+        let mut m = 0.0_f64;
+        if deg > 1 {
+            for i in 0..=4 {
+                for j in 0..=6 {
+                    let t = a + h * i as f64 / 4.0;
+                    let o = oa + (ob - oa) * j as f64 / 6.0;
+                    let d = derivs(s, t, o, 2);
+                    let q = if dir == 'u' { d[2][0] } else { d[0][2] };
+                    m = m.max(v::len(&q));
+                }
+            }
+        }
+        let n = if deg > 1 { ((h * (m / (4.0 * tol)).sqrt()).ceil() as usize).clamp(2, max_per_span) } else { 1 };
+        for i in 1..=n {
+            out.push(a + h * i as f64 / n as f64);
+        }
+    }
+    out
+}
+
+pub struct Tess {
+    pub positions: Vec<[f64; 3]>,
+    pub normals: Vec<[f64; 3]>,
+    pub uvs: Vec<[f64; 2]>,
+    pub indices: Vec<u32>,
+    pub nu: usize,
+    pub nv: usize,
+    pub u_params: Vec<f64>,
+    pub v_params: Vec<f64>,
+    pub k: Option<Vec<f64>>,
+    pub h: Option<Vec<f64>>,
+}
+
+/// `tessellate(s, {tol, maxPerSpan, curvature})`: a parameter grid with analytic normals and the triangle indices.
+pub fn tessellate(s: &Surface, tol: f64, max_per_span: usize, with_k: bool) -> Tess {
+    let up = span_params(s, 'u', tol, max_per_span);
+    let vp = span_params(s, 'v', tol, max_per_span);
+    let (nu, nv) = (up.len(), vp.len());
+    let mut positions = Vec::with_capacity(nu * nv);
+    let mut normals = Vec::with_capacity(nu * nv);
+    let mut uvs = Vec::with_capacity(nu * nv);
+    let (mut kk, mut hh) = if with_k { (Some(Vec::with_capacity(nu * nv)), Some(Vec::with_capacity(nu * nv))) } else { (None, None) };
+    for i in 0..nu {
+        for j in 0..nv {
+            positions.push(point(s, up[i], vp[j]));
+            normals.push(normal(s, up[i], vp[j]));
+            uvs.push([up[i], vp[j]]);
+            if with_k {
+                let c = curvature(s, up[i], vp[j]);
+                if let Some(kvec) = kk.as_mut() {
+                    kvec.push(c.k);
+                }
+                if let Some(hvec) = hh.as_mut() {
+                    hvec.push(c.h);
+                }
+            }
+        }
+    }
+    let mut indices: Vec<u32> = Vec::with_capacity((nu - 1) * (nv - 1) * 6);
+    for i in 0..nu.saturating_sub(1) {
+        for j in 0..nv.saturating_sub(1) {
+            let a = (i * nv + j) as u32;
+            let b = a + nv as u32;
+            let c = b + 1;
+            let d = a + 1;
+            indices.extend([a, b, c, a, c, d]);
+        }
+    }
+    Tess { positions, normals, uvs, indices, nu, nv, u_params: up, v_params: vp, k: kk, h: hh }
+}

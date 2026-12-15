@@ -21,6 +21,17 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 83
+
+- `FP14.modelcraft.83`: **cc-nurbs surface closestPoint and tessellation** (0.8 SU.747b): `closest_point` (sample every
+  span at deg+2 in each direction, seam-wrap detection by comparing the direction's ends, up to 40 damped Newton steps
+  with clamping and half-step fallback) and `tessellate` (parameter lines per span from the second-derivative bound
+  n ≥ h·sqrt(M/(4·tol)), clamp 2..maxPerSpan, analytic normals/uVs, triangle indices, optional K/H); test checks closest
+  point on a flat patch (u 0.3, v 0.4, height 5), clamping outside, and the 2×2 tessellation with indices, normals, uvs
+  and zero K/H. All 3 nurbs_surface tests pass. Open: closestPoint's pole handling, construct/fit,
+  maps/comb/isoLines/deviation, the mesh modules; print-split splitForPrint/connectors/numbers/sheet/zip and the live
+  print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 82
 
 - `FP14.modelcraft.82`: **cc-nurbs surface operations and edges** (0.8 SU.747b): `nurbs_surface` gains rowsOf/fromRows helpers,

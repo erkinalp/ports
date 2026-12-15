@@ -91,3 +91,22 @@ fn surface_operations_and_edges() {
     assert!(close3(cc_m3d::nurbs_curve::point(&c, 0.5), [0.0, 0.5, 0.0], 1e-12), "u0 runs along v at x=0");
     assert_eq!(edge_params(&s, "x").err(), Some("nurbs.err.edge"));
 }
+
+#[test]
+fn surface_closest_and_tessellate() {
+    let cvs = vec![vec![[0.0, 0.0, 0.0], [0.0, 1.0, 0.0]], vec![[1.0, 0.0, 0.0], [1.0, 1.0, 0.0]]];
+    let s = clean_surface(1, 1, &[0.0, 0.0, 1.0, 1.0], &[0.0, 0.0, 1.0, 1.0], &cvs, None, MAX_CVS, MAX_DEG).unwrap();
+    let (u, v, q, d) = closest_point(&s, [0.3, 0.4, 5.0], None);
+    assert!((u - 0.3).abs() < 1e-6 && (v - 0.4).abs() < 1e-6, "closest uv ({u},{v})");
+    assert!(close3(q, [0.3, 0.4, 0.0], 1e-6) && (d - 5.0).abs() < 1e-6);
+    let (u2, v2, _, _) = closest_point(&s, [-1.0, -1.0, 0.0], None);
+    assert!(u2.abs() < 1e-9 && v2.abs() < 1e-9, "outside the patch clamps to the corner");
+    let t = tessellate(&s, 0.01, 64, true);
+    assert_eq!((t.nu, t.nv), (2, 2), "a bilinear patch is two by two");
+    assert_eq!(t.positions.len(), 4);
+    assert_eq!(t.indices, vec![0, 2, 3, 0, 3, 1]);
+    assert!(close3(t.normals[0], [0.0, 0.0, 1.0], 1e-12));
+    assert_eq!(t.uvs[3], [1.0, 1.0]);
+    assert!(t.k.as_ref().is_some_and(|k| k.iter().all(|x| x.abs() < 1e-12)), "zero K on a plane");
+    assert!(t.h.as_ref().is_some_and(|h| h.iter().all(|x| x.abs() < 1e-12)), "zero H on a plane");
+}
