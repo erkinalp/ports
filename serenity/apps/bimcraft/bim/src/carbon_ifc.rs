@@ -8,9 +8,10 @@
 use cc_io_ifc::model::Id;
 
 use crate::api::R;
+use crate::carbon::Item;
 use crate::carbon_model::{
-    AREA_NAMES, ElementRecord, LEN_NAMES, PSET_ELEMENT, PSET_PROJECT, PsetSettings, VOL_NAMES, first_positive, mesh_volume, read_settings,
-    set_carbon_settings,
+    AREA_NAMES, CarbonModel, ElementRecord, LEN_NAMES, PSET_ELEMENT, PSET_PROJECT, PsetSettings, VOL_NAMES, first_positive, mesh_volume,
+    read_settings, set_carbon_settings,
 };
 use crate::draw::writer::{Row, W};
 use crate::wapi::{JV, P};
@@ -306,6 +307,74 @@ pub fn floor_area_of_ifc(w: &mut W) -> R<f64> {
     Ok(sum)
 }
 
+/// `calcCarbonModel(w, o)`: the project settings, read elements (or the supplied items), floor area (override, typed,
+/// else spaces/slabs) and the engine with its problems.
+#[allow(clippy::too_many_arguments)]
+pub fn calc_carbon_model_ifc(
+    w: &mut W,
+    modules: Option<&[&str]>,
+    floor_area: Option<f64>,
+    rows: Option<&[crate::carbon_factors::Row]>,
+    geometry: bool,
+    items_override: Option<&[Item]>,
+) -> R<CarbonModel> {
+    let settings = read_settings_ifc(w)?;
+    let items: Vec<Item> = match items_override {
+        Some(items) => items.to_vec(),
+        None => read_elements(w, geometry)?,
+    };
+    if items.is_empty() {
+        return Ok(CarbonModel { ok: false, key: Some("carbon.noelements"), ..CarbonModel::default() });
+    }
+    let rows = rows.map(|r| r.to_vec()).unwrap_or_else(|| settings.rows.clone());
+    let floor_area = if floor_area.is_some_and(|f| f > 0.0) {
+        floor_area.unwrap_or(0.0)
+    } else if settings.floor_area > 0.0 {
+        settings.floor_area
+    } else {
+        floor_area_of_ifc(w)?
+    };
+    let modules = modules.unwrap_or(&settings.modules);
+    let res = crate::carbon::calc_carbon(&items, &rows, modules, floor_area);
+    let problems = crate::carbon::carbon_problems(&res);
+    Ok(CarbonModel { ok: true, key: None, res: Some(res), items, rows, floor_area, problems })
+}
+
+/// `carbonTotal(w, o)`: the plain figure for the status bar's running totals; empty when no elements.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CarbonTotal {
+    pub kg: f64,
+    pub per_m2: Option<f64>,
+    pub mass: f64,
+    pub modules: Vec<&'static str>,
+    pub unmatched: usize,
+    pub missing: usize,
+    pub empty: bool,
+}
+
+/// `carbonTotal(w, o)`: kgCO2e, per m² of floor, mass and what was left out.
+pub fn carbon_total_ifc(
+    w: &mut W,
+    modules: Option<&[&str]>,
+    floor_area: Option<f64>,
+    rows: Option<&[crate::carbon_factors::Row]>,
+    geometry: bool,
+) -> R<CarbonTotal> {
+    let r = calc_carbon_model_ifc(w, modules, floor_area, rows, geometry, None)?;
+    match r.res {
+        None => Ok(CarbonTotal { kg: 0.0, per_m2: None, mass: 0.0, modules: vec!["a1a3"], unmatched: 0, missing: 0, empty: true }),
+        Some(res) => Ok(CarbonTotal {
+            kg: res.totals.total,
+            per_m2: res.per_m2,
+            mass: res.totals.mass,
+            modules: res.modules,
+            unmatched: res.unmatched.len(),
+            missing: res.missing.len(),
+            empty: false,
+        }),
+    }
+}
+
 /// `setCarbonSettings({ rows, modules, floorArea })` on the writer: one pset write on IfcProject.
 pub fn set_carbon_settings_op(
     w: &mut W,
@@ -401,5 +470,62 @@ mod tests {
             assert_eq!(set_element_factor_op(&mut w, "not-a-guid", "x").unwrap_err(), "carbon.err.none");
         }
         let _ = Api::open(Arc::from(vec![].into_boxed_slice()), 1);
+    }
+    #[test]
+    fn model_wrapper_and_total() {
+        let mut ed = house();
+        {
+            let mut w = W::new(&mut ed.api).unwrap();
+            let m = calc_carbon_model_ifc(&mut w, Some(&["a1a3"]), None, None, false, None).unwrap();
+            assert!(m.ok);
+            let res = m.res.as_ref().unwrap();
+            assert!(!res.rows.is_empty());
+            assert!(m.floor_area > 0.0);
+            assert!(res.totals.total > 0.0);
+            assert!(!m.problems.is_empty());
+            let total = carbon_total_ifc(&mut w, Some(&["a1a3"]), None, None, false).unwrap();
+            assert!(!total.empty && total.kg > 0.0 && total.per_m2.is_some());
+            assert_eq!(total.modules, vec!["a1a3"]);
+            assert_eq!(total.unmatched, res.unmatched.len());
+            assert_eq!(total.missing, res.missing.len());
+        }
+        {
+            let mut w = W::new(&mut ed.api).unwrap();
+            let item = Item {
+                guid: "g1".into(),
+                cls: "IFCSLAB".into(),
+                name: "Slab".into(),
+                storey: "Level 1".into(),
+                parts: vec![crate::carbon::Part { material: "Concrete".into(), volume: Some(10.0), ..crate::carbon::Part::default() }],
+                factor_id: None,
+                qsource: "qto".into(),
+            };
+            let row = crate::carbon_factors::Row {
+                id: "c".into(),
+                match_: vec!["concrete".into()],
+                classes: vec![],
+                basis: "m3".into(),
+                density: Some(2400.0),
+                a1a3: 250.0,
+                a4: None,
+                a5: None,
+                source: "yours".into(),
+                checked: true,
+                note: String::new(),
+                origin: None,
+            };
+            let m =
+                calc_carbon_model_ifc(&mut w, None, Some(40.0), Some(std::slice::from_ref(&row)), false, Some(std::slice::from_ref(&item)))
+                    .unwrap();
+            assert!(m.ok && m.floor_area == 40.0);
+            let res = m.res.unwrap();
+            assert!((res.totals.total - 2500.0).abs() < 1e-9);
+            assert!((res.per_m2.unwrap() - 62.5).abs() < 1e-9);
+            let total = carbon_total_ifc(&mut w, None, Some(40.0), Some(std::slice::from_ref(&row)), false).unwrap();
+            assert!(!total.empty); // the house elements with the custom row override still count what they match
+            let empty = calc_carbon_model_ifc(&mut w, None, Some(40.0), Some(&[]), false, Some(&[])).unwrap();
+            assert!(!empty.ok);
+            assert_eq!(empty.key, Some("carbon.noelements"));
+        }
     }
 }
