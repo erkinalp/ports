@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.110: ModelCraft modifiers stack config + combine (0.7 MD.3) with JS-oracle test; applyMod/evaluate open on ops/subdiv/relief/pattern-skin.
 - 2026-12-14 FP14.modelcraft.109: ModelCraft modifiers decimateTris (0.7 MD.3) with JS-oracle test.
 - 2026-12-14 FP14.modelcraft.108: ModelCraft modifiers nearestOnTris (0.7 MD.3) with JS-oracle test.
 - 2026-12-14 FP14.modelcraft.107: ModelCraft bvh (0.11 PERF): BoxTree/boxesOf with JS-oracle test.

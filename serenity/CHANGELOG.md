@@ -21,6 +21,21 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 110
+
+- `FP14.modelcraft.110`: **modifier stack configuration and combine** (0.7 MD.3): `mesh_modifiers` gains MOD_TYPES,
+  `clean_params` for all 17 modifier types (scale/mirror/array/subsurf/bevel/solidify/boolean/displace/weld/decimate/
+  smooth/lattice/curve/deform/shrinkwrap/relief/pattern with the JS num/int/bool/one/vec3/facs/ref clamps, deform lo/hi
+  swap, relief image regex), `clean_mods` (<=32, bad type dropped, on/view/render, control-stripped name <=60),
+  `new_mod`, `refs_of` (boolean/shrinkwrap object, lattice, relief picture, curve/array-mode-curve) and `combine`
+  (copies of meshes with optional point maps and flip — mirrored faces reverse corners and shift edge flags — paints
+  merged by table, flags and the layers every part shares carried). JS-oracle test (node against app/mesh/modifiers.js
+  at the tag): cleanMods on a 6-entry sample (scale off/name "a b"/factors, array count 1000 mode curve ref, boolean
+  union d2, deform stretch factor -0.95 lo 0.2 hi 0.8, nope dropped, smooth factor 2), refsOf two refs, MOD_TYPES, and
+  combine square + mapped flipped triangle (7 verts, 2 faces, area 1.5, 3 tris, uv [0,0.5] and [0,0.2], fm [-1,-1]).
+  Passing. Open: applyMod/evaluate (need mesh/ops.js, subdiv.js, relief.js, pattern-skin.js), sculpt, lassoPick/
+  picker/camera, UV, mesh curves, divide, shading, remesh; print-split and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 109
 
 - `FP14.modelcraft.109`: **modifiers decimateTris** (0.7 MD.3): `mesh_modifiers::decimate_tris(pos, tri, target,

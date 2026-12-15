@@ -659,3 +659,334 @@ pub fn decimate_tris(pos: &[f64], tri: &[i32], target: usize, opts: &DecimateOpt
     }
     Decimated { pos: out_p, tri: out_t, keep, vsrc }
 }
+
+// ---- modifier stack configuration (MODS, cleanMods, newMod, refsOf) and combine ----
+
+pub const MOD_TYPES: [&str; 17] = [
+    "scale",
+    "mirror",
+    "array",
+    "subsurf",
+    "bevel",
+    "solidify",
+    "boolean",
+    "displace",
+    "weld",
+    "decimate",
+    "smooth",
+    "lattice",
+    "curve",
+    "deform",
+    "shrinkwrap",
+    "relief",
+    "pattern",
+];
+
+fn vnum(p: &serde_json::Value, key: &str, lo: f64, hi: f64, d: f64) -> f64 {
+    match p.get(key).and_then(|x| x.as_f64()) {
+        Some(v) if v.is_finite() => v.clamp(lo, hi),
+        _ => d,
+    }
+}
+fn vint(p: &serde_json::Value, key: &str, lo: f64, hi: f64, d: f64) -> f64 {
+    vnum(p, key, lo, hi, d).round()
+}
+fn vbool(p: &serde_json::Value, key: &str, d: bool) -> bool {
+    p.get(key).and_then(|x| x.as_bool()).unwrap_or(d)
+}
+fn vone(p: &serde_json::Value, key: &str, list: &[&str], d: &str) -> String {
+    match p.get(key).and_then(|x| x.as_str()) {
+        Some(v) if list.contains(&v) => v.to_string(),
+        _ => d.to_string(),
+    }
+}
+fn vvec3(p: &serde_json::Value, key: &str, d: [f64; 3]) -> [f64; 3] {
+    if let Some(a) = p.get(key).and_then(|x| x.as_array())
+        && a.len() == 3
+        && a.iter().all(|x| x.as_f64().is_some_and(|v| v.is_finite() && v.abs() < 1e6))
+    {
+        return [a[0].as_f64().unwrap_or(0.0), a[1].as_f64().unwrap_or(0.0), a[2].as_f64().unwrap_or(0.0)];
+    }
+    d
+}
+fn vfacs(p: &serde_json::Value, d: [f64; 3]) -> [f64; 3] {
+    if let Some(a) = p.get("factors").and_then(|x| x.as_array())
+        && a.len() == 3
+        && a.iter().all(|x| x.as_f64().is_some_and(|v| v.is_finite() && (1e-4..=1e4).contains(&v)))
+    {
+        return [a[0].as_f64().unwrap_or(1.0), a[1].as_f64().unwrap_or(1.0), a[2].as_f64().unwrap_or(1.0)];
+    }
+    d
+}
+fn vref(p: &serde_json::Value, key: &str) -> String {
+    let Some(s) = p.get(key).and_then(|x| x.as_str()) else { return String::new() };
+    if valid_ref(s) { s.to_string() } else { String::new() }
+}
+fn valid_ref(s: &str) -> bool {
+    let (head, tail) = match s.split_once('/') {
+        Some((h, t)) => (h, Some(t)),
+        None => (s, None),
+    };
+    let ok_head =
+        head == "root" || (head.starts_with('d') && head.len() >= 2 && head.len() <= 17 && head[1..].chars().all(|c| c.is_ascii_digit()));
+    if !ok_head {
+        return false;
+    }
+    match tail {
+        None => true,
+        Some(t) => {
+            let Some((k, n)) = t.split_once(':') else { return false };
+            matches!(k, "arc" | "circle" | "polygon" | "curve") && !n.is_empty() && n.len() <= 16 && n.chars().all(|c| c.is_ascii_digit())
+        }
+    }
+}
+fn vis_paint_image(p: &serde_json::Value) -> String {
+    match p.get("image").and_then(|x| x.as_str()) {
+        Some(s) if (1..=24).contains(&s.len()) && s.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit()) => s.to_string(),
+        _ => String::new(),
+    }
+}
+
+/// `MODS[type].clean(params)`: the cleaned parameter object (defaults for unknown/invalid values).
+pub fn clean_params(ty: &str, p: &serde_json::Value) -> serde_json::Value {
+    use serde_json::json;
+    match ty {
+        "scale" => json!({"factors": vfacs(p, [1.0, 1.0, 1.0])}),
+        "mirror" => {
+            json!({"x": vbool(p,"x",true), "y": vbool(p,"y",false), "z": vbool(p,"z",false), "merge": vbool(p,"merge",true), "dist": vnum(p,"dist",0.0,10.0,0.001)})
+        }
+        "array" => {
+            json!({"count": vint(p,"count",1.0,1000.0,3.0), "mode": vone(p,"mode",&["linear","radial","curve"],"linear"), "rel": vvec3(p,"rel",[1.0,0.0,0.0]), "abs": vvec3(p,"abs",[0.0,0.0,0.0]), "axis": vone(p,"axis",&["x","y","z"],"z"), "angle": vnum(p,"angle",-3600.0,3600.0,360.0), "merge": vbool(p,"merge",false), "dist": vnum(p,"dist",0.0,10.0,0.001), "curve": vref(p,"curve")})
+        }
+        "subsurf" => {
+            json!({"levels": vint(p,"levels",0.0,6.0,1.0), "renderLevels": vint(p,"renderLevels",0.0,6.0,2.0), "adaptive": vbool(p,"adaptive",true), "limit": vbool(p,"limit",true), "flat": vbool(p,"flat",false)})
+        }
+        "bevel" => {
+            json!({"width": vnum(p,"width",0.0,1e4,0.02), "segments": vint(p,"segments",1.0,32.0,2.0), "profile": vnum(p,"profile",0.0,1.0,0.5), "angle": vnum(p,"angle",0.0,180.0,30.0)})
+        }
+        "solidify" => {
+            json!({"thickness": vnum(p,"thickness",-1e4,1e4,0.05), "offset": vnum(p,"offset",-1.0,1.0,-1.0), "rim": vbool(p,"rim",true)})
+        }
+        "boolean" => json!({"op": vone(p,"op",&["union","difference","intersect"],"difference"), "target": vref(p,"target")}),
+        "displace" => {
+            json!({"strength": vnum(p,"strength",-1e4,1e4,0.05), "scale": vnum(p,"scale",1e-6,1e6,1.0), "seed": vint(p,"seed",0.0,1e6,1.0), "dir": vone(p,"dir",&["normal","x","y","z"],"normal")})
+        }
+        "weld" => json!({"dist": vnum(p,"dist",0.0,10.0,0.001)}),
+        "decimate" => json!({"ratio": vnum(p,"ratio",0.001,1.0,0.5)}),
+        "smooth" => json!({"factor": vnum(p,"factor",-2.0,2.0,0.5), "repeat": vint(p,"repeat",1.0,200.0,1.0)}),
+        "lattice" => json!({"cage": vref(p,"cage")}),
+        "curve" => json!({"curve": vref(p,"curve"), "axis": vone(p,"axis",&["x","y","z"],"x")}),
+        "deform" => {
+            let kind = vone(p, "kind", &["twist", "bend", "taper", "stretch"], "twist");
+            let mut lo = vnum(p, "lo", 0.0, 1.0, 0.0);
+            let mut hi = vnum(p, "hi", 0.0, 1.0, 1.0);
+            if hi < lo {
+                std::mem::swap(&mut lo, &mut hi);
+            }
+            let factor = if kind == "stretch" { vnum(p, "factor", -0.95, 100.0, 0.0) } else { vnum(p, "factor", 0.0, 100.0, 1.0) };
+            json!({"kind": kind, "axis": vone(p,"axis",&["x","y","z"],"z"), "angle": vnum(p,"angle",-3600.0,3600.0,90.0), "factor": factor, "lo": lo, "hi": hi, "lockA": vbool(p,"lockA",false), "lockB": vbool(p,"lockB",false)})
+        }
+        "shrinkwrap" => json!({"target": vref(p,"target"), "offset": vnum(p,"offset",-1e4,1e4,0.0)}),
+        "relief" => {
+            json!({"pattern": vone(p,"pattern",&["grooves","knurl","honeycomb","bumps","cells","bricks","picture"],"knurl"), "size": vnum(p,"size",1e-6,1e4,0.005), "depth": vnum(p,"depth",-1e3,1e3,0.0005), "sharp": vnum(p,"sharp",0.0,1.0,0.0), "angle": vnum(p,"angle",-3600.0,3600.0,0.0), "lay": vone(p,"lay",&["box","uv","ball"],"box"), "seed": vint(p,"seed",0.0,1e6,1.0), "image": vis_paint_image(p)})
+        }
+        "pattern" => {
+            json!({"kind": vone(p,"kind",&["wireframe","perforated","honeycomb","balls"],"wireframe"), "thickness": vnum(p,"thickness",1e-9,1e4,0.01), "section": vone(p,"section",&["round","square"],"round"), "detail": vint(p,"detail",6.0,12.0,8.0), "join": vbool(p,"join",true), "outline": vbool(p,"outline",false), "coplanar": vnum(p,"coplanar",0.0,90.0,10.0), "wall": vnum(p,"wall",1e-9,1e4,0.01), "hole": vnum(p,"hole",1e-9,1e4,0.02), "dual": vbool(p,"dual",false), "ball": vnum(p,"ball",1e-9,1e4,0.03), "struts": vbool(p,"struts",false), "allow": vbool(p,"allow",false)})
+        }
+        _ => serde_json::Value::Null,
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModSpec {
+    pub ty: String,
+    pub on: bool,
+    pub view: bool,
+    pub render: bool,
+    pub name: String,
+    pub params: serde_json::Value,
+}
+/// `cleanMods(list)`: a stack from anything; bad entries left out, at most 32.
+pub fn clean_mods(list: &serde_json::Value) -> Vec<ModSpec> {
+    let mut out = Vec::new();
+    let Some(arr) = list.as_array() else { return out };
+    for m in arr.iter().take(32) {
+        let Some(ty) = m.get("type").and_then(|x| x.as_str()) else { continue };
+        if !MOD_TYPES.contains(&ty) {
+            continue;
+        }
+        let name = match m.get("name").and_then(|x| x.as_str()) {
+            Some(s) => s.chars().map(|c| if (c as u32) < 0x20 { ' ' } else { c }).take(60).collect::<String>(),
+            None => String::new(),
+        };
+        let params = m.get("params").cloned().unwrap_or(serde_json::json!({}));
+        out.push(ModSpec {
+            ty: ty.to_string(),
+            on: m.get("on").and_then(|x| x.as_bool()) != Some(false),
+            view: m.get("view").and_then(|x| x.as_bool()) != Some(false),
+            render: m.get("render").and_then(|x| x.as_bool()) != Some(false),
+            name,
+            params: clean_params(ty, &params),
+        });
+    }
+    out
+}
+/// `newMod(type)`.
+pub fn new_mod(ty: &str) -> Option<serde_json::Value> {
+    if !MOD_TYPES.contains(&ty) {
+        return None;
+    }
+    let defaults = clean_params(ty, &serde_json::json!({}));
+    Some(serde_json::json!({"type": ty, "on": true, "view": true, "render": true, "name": "", "params": defaults}))
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModRef {
+    pub index: usize,
+    pub kind: &'static str,
+    pub reference: String,
+}
+/// `refsOf(mods)`: the references the enabled modifiers need resolved.
+pub fn refs_of(mods: &[ModSpec]) -> Vec<ModRef> {
+    let mut out = Vec::new();
+    for (i, m) in mods.iter().enumerate() {
+        if !m.on {
+            continue;
+        }
+        let p = &m.params;
+        let s = |k: &str| p.get(k).and_then(|x| x.as_str()).unwrap_or("").to_string();
+        if m.ty == "boolean" && !s("target").is_empty() {
+            out.push(ModRef { index: i, kind: "object", reference: s("target") });
+        }
+        if m.ty == "shrinkwrap" && !s("target").is_empty() {
+            out.push(ModRef { index: i, kind: "object", reference: s("target") });
+        }
+        if m.ty == "lattice" && !s("cage").is_empty() {
+            out.push(ModRef { index: i, kind: "lattice", reference: s("cage") });
+        }
+        if m.ty == "relief" && s("pattern") == "picture" && !s("image").is_empty() {
+            out.push(ModRef { index: i, kind: "picture", reference: s("image") });
+        }
+        if ((m.ty == "curve") || (m.ty == "array" && s("mode") == "curve")) && !s("curve").is_empty() {
+            out.push(ModRef { index: i, kind: "curve", reference: s("curve") });
+        }
+    }
+    out
+}
+
+pub struct CombinePart<'a> {
+    pub mesh: &'a crate::mesh_ws::Mesh,
+    pub map: Option<&'a dyn Fn([f64; 3]) -> [f64; 3]>,
+    pub flip: bool,
+}
+
+/// `combine(parts)`: one mesh from copies of meshes with optional point maps and flips (a mirrored copy reverses its
+/// faces and shifts its edge flags); paints, flags and the layers every part has go along.
+pub fn combine(parts: &[CombinePart]) -> Result<crate::mesh_ws::Mesh, &'static str> {
+    use crate::mesh_ws::{ArrayAttr, MeshArrays};
+    let arrs: Vec<MeshArrays> = parts.iter().map(|p| p.mesh.to_arrays()).collect();
+    let mut nv = 0usize;
+    let mut nf = 0usize;
+    let mut nc = 0usize;
+    for a in &arrs {
+        nv += a.nv;
+        nf += a.nf;
+        nc += a.fi.len();
+    }
+    let mut p = vec![0.0; nv * 3];
+    let mut fc = vec![0i32; nf];
+    let mut fi = vec![0i32; nc];
+    let mut fm = vec![0i32; nf];
+    let mut ff = vec![0u8; nf];
+    let mut vf = vec![0u8; nv];
+    let mut hf = vec![0u8; nc];
+    let mut paints: Vec<String> = Vec::new();
+    let mut pidx: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let names: Vec<ArrayAttr> = arrs[0]
+        .attrs
+        .iter()
+        .filter(|l| {
+            arrs.iter().all(|a| a.attrs.iter().any(|m| m.name == l.name && m.domain == l.domain && m.size == l.size && m.ty == l.ty))
+        })
+        .cloned()
+        .collect();
+    let mut attrs: Vec<ArrayAttr> = names
+        .iter()
+        .map(|l| {
+            let n = match l.domain {
+                crate::mesh_ws::Domain::Vertex => nv,
+                crate::mesh_ws::Domain::Face => nf,
+                _ => nc,
+            };
+            ArrayAttr { name: l.name.clone(), domain: l.domain, size: l.size, ty: l.ty, data: vec![0.0; n * l.size] }
+        })
+        .collect();
+    let mut vo = 0usize;
+    let mut fo = 0usize;
+    let mut co = 0usize;
+    for (i, a) in arrs.iter().enumerate() {
+        let pt = &parts[i];
+        for v in 0..a.nv {
+            let q = [a.p[v * 3], a.p[v * 3 + 1], a.p[v * 3 + 2]];
+            let q = match pt.map {
+                Some(f) => f(q),
+                None => q,
+            };
+            p[(vo + v) * 3] = q[0];
+            p[(vo + v) * 3 + 1] = q[1];
+            p[(vo + v) * 3 + 2] = q[2];
+            vf[vo + v] = a.vf.get(v).copied().unwrap_or(0);
+        }
+        let pm: Vec<i32> = a
+            .paints
+            .iter()
+            .map(|x| {
+                if x.is_empty() {
+                    -1
+                } else {
+                    match pidx.get(x) {
+                        Some(&j) => j as i32,
+                        None => {
+                            let j = paints.len();
+                            pidx.insert(x.clone(), j);
+                            paints.push(x.clone());
+                            j as i32
+                        }
+                    }
+                }
+            })
+            .collect();
+        let mut c = 0usize;
+        for f in 0..a.nf {
+            let n = a.fc[f] as usize;
+            fc[fo + f] = n as i32;
+            fm[fo + f] = if a.fm[f] >= 0 { pm.get(a.fm[f] as usize).copied().unwrap_or(-1) } else { -1 };
+            ff[fo + f] = a.ff.get(f).copied().unwrap_or(0);
+            for q in 0..n {
+                let src = if pt.flip { c + ((n - q) % n) } else { c + q };
+                fi[co + c + q] = vo as i32 + a.fi[src];
+                hf[co + c + q] = if pt.flip { a.hf[c + ((n + n - q - 1) % n)] } else { a.hf[src] };
+                for (li, l) in names.iter().enumerate() {
+                    if l.domain == crate::mesh_ws::Domain::Corner || l.domain == crate::mesh_ws::Domain::Edge {
+                        let sl = a.attrs.iter().find(|m| m.name == l.name).unwrap();
+                        for j in 0..l.size {
+                            attrs[li].data[(co + c + q) * l.size + j] = sl.data[src * l.size + j];
+                        }
+                    }
+                }
+            }
+            c += n;
+        }
+        for (li, l) in names.iter().enumerate() {
+            let sl = a.attrs.iter().find(|m| m.name == l.name).unwrap();
+            if l.domain == crate::mesh_ws::Domain::Vertex {
+                attrs[li].data[vo * l.size..vo * l.size + sl.data.len()].copy_from_slice(&sl.data);
+            } else if l.domain == crate::mesh_ws::Domain::Face {
+                attrs[li].data[fo * l.size..fo * l.size + sl.data.len()].copy_from_slice(&sl.data);
+            }
+        }
+        vo += a.nv;
+        fo += a.nf;
+        co += c;
+    }
+    crate::mesh_ws::Mesh::from_arrays(&MeshArrays { nv, nf, p, fc, fi, fm, ff, vf, hf, paints, attrs })
+}
