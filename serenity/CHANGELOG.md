@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 74
+
+- `FP14.modelcraft.74`: **cc-nurbs vec and zebra** (0.8 SU.747b): `cc_m3d::nurbs_vec` ports vec.js (add, sub, mul, dot,
+  len, dist, cross, norm, lerp, comb, angle via atan2 of |a×b| and a·b, perp, xform, Gaussian solve with partial
+  pivoting); `cc_m3d::nurbs_analysis` begins analysis.js with `zebra_value`, `zebra` and `ranges`; test checks the
+  vector helpers, tiny angle accuracy, perp, xform point/direction, solve and singular, a zebra phase in [0,1), the
+  band choice and finite ranges. Open: curve/surface evaluation, maps/comb/isoLines/deviation and the meshes.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 73
 
 - `FP14.modelcraft.73`: **cc-nurbs basis (Priority 2 start)** (0.8 SU.747b): `cc_m3d::nurbs_basis` ports nurbs/basis.js —
