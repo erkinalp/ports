@@ -546,6 +546,32 @@ baseline is listed here.
   traced lines and the file, light between none and strong, a non-string ignored). Open: the ground dialog and the
   contouring-method / grid dialog, contour smoothing's own UI note panel beyond the select.
 
+- **GIS analysis, symbology and tables (FP14.civilcraft.37).** `cc_civil::gis_analysis` is `gis-analysis.js`:
+  geometry distance / intersects / within (points, lines, polygons with holes), `measureFeature` (length, length3d,
+  area, perimeter), `addMeasure` (fresh AREA / PERIMETER / LENGTH / X / Y names), `statistics` (count / n / sum / mean /
+  min / max, grouped, field errors), the attribute query language (`parseQuery`: numbers / strings / quoted ids / `$area`
+  `$perimeter` `$length` `$x` `$y` `$vertices` / arithmetic / comparisons / and / or / not / is [not] null / [not] in /
+  between / contains / startswith / endswith / like / ilike / the fixed function table with nulls, dates, text and
+  numbers; errors with code, pos, field / geometry names; `selectWhere`, `subset`), `bufferGeometry` (`point`, `line`,
+  polygon), `bufferLayer` (distance field, skip / vanished / dissolve, BUFF_DIST fresh name), `overlay` (intersect / union /
+  erase with merged fields and `_2` clashing names, a-only / b-only pieces, MINAREA drop), `dissolve` (count, area,
+  first field) and `spatialJoin` (intersects / within / contains / nearest / within-distance; first / summary modes;
+  COUNT / JOIN_COUNT / DISTANCE and SUM / MEAN / MIN / MAX fields; unmatched / dropped notes). `cc_civil::gis_symbology`
+  is `gis-symbology.js`: `equal_interval`, `quantile`, `natural_breaks` (Jenks dynamic programming, 1,500 value sample with
+  `approx`), `classify`, `class_index` (a value on a break goes down), the five ramps with interpolated colours,
+  `luminance`, the three colour-blindness simulations, `compile` (single, categorized with `other` / no-value classes,
+  graduated range labels, point size min / max / half, fill, legend) and `clean_symbology` (bad method / classes / ramp /
+  size cleaned, unknown keys dropped, gone or wrong-type field -> single). `cc_civil::gis_table` is `gis-table.js`:
+  `coerce` (text cap and control cleaning, numbers with a comma, real dates with leap years and the time cut, booleans),
+  `compare_values`, stable `sort_indices` with nulls last, `filter_indices` (expression or an all-words value search),
+  `field_problem`, `set_cell`, `add_field` / `rename_field` / `remove_field`, `calculate` through the query language with
+  null counting, `to_csv` with CRLF and the formula quote. 4 tests (`apps/civilcraft/civil/tests/gis_tools.rs`) from
+  the frozen test-civilcraft-gisanalysis / test-civilcraft-gistable values: class breaks / ramps / compile / cleaning,
+  the attribute table, geometry / measure / statistics / query language, buffers / overlay / dissolve / join. Open: the
+  GIS dialogs, commands and the UI panels; `gis-analysis-run.js` / `gis-table-run.js` (one undo step, the new layer);
+  `gis-layers.js` and the project file cleaning / saving of GIS fields and symbology; the `gp.*`-style script ops for
+  the three modules (`ga.*`, `gs.*`, `gt.*`).
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

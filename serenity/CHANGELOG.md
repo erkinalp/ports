@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **C5 GIS analysis, symbology and tables** (`FP14.civilcraft.37`): `gis-analysis.js` (geometry distance / within, measure,
+  statistics, the query language, buffers, overlay, dissolve, spatial join), `gis-symbology.js` (class breaks, ramps, CVD,
+  compile, clean), `gis-table.js` (coerce, sort, filter, fields, calculator, CSV); tests from the frozen GIS tests.
 - **Contour smoothing in the display** (`FP14.civilcraft.36`): `display.smooth` (light / strong) drives `project.contours()`
   and the graded contours, saved only when on and unknown values dropped; `civil.display smooth=` and the Display panel
   select; test.
