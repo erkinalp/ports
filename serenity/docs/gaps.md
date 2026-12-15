@@ -83,6 +83,26 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.3, the learn store (`learn.js`), deterministic half done.** `cc_takeoff::learn`: LEARN_VERSION, LEARN_LIMITS
+  (100/50/500/500/200/50/2000/512 KiB/160/4/200), SAME_SYMBOL 0.9, KINDS; `empty_learn`, `learned_count`;
+  `to_base64`/`from_base64` (the JS padding rule: base length % 4 = 0, at most two trailing '=' — a '=' in the middle is
+  refused); `pack_template` (data 0…1 → bytes round(×255) clamped → base64, `{w,h,ink}`), `unpack_template` (w/h
+  integers 4..160, ink length = w·h, data = bytes/255; null when damaged); `template_ncc` (over the common top-left
+  overlap, means subtracted, 0 when either is blank); `set_item` (name/type/color/unit only when present, heightFt/
+  waste/mat/lab `|| 0`, the optional keys conds/crew/csi/pitch/slope/thickFt/baseFt/headFt/backout copied, components
+  with regenerated ids c1…); `set_plan` (add/have by type + name trim-lower-case); `job_key` (FNV-1a 64 over the sorted
+  plan hashes joined by '|', two 32-bit lanes with the 0x5bd1e995 second multiplier, 'j' + 8 + 8 hex, '' without
+  files); `used_assemblies` (parts + marked/given/fixed qty); `with_job` (a new list with jobs copied, the key appended
+  once, uses/last/at bumped, item refreshed, a new assembly up to 500, jobs trimmed to the last 200); `rank_assemblies`
+  (with_job when a state is given and not off, type/q filters, leaves out the state's own names, uses desc, last desc,
+  name cmp, limit 50); `learned_rows` (symbols/sets/asm/repeats with their detail numbers, asm id type:name); `asm_id`;
+  `search_scales`; `repeat_used` (uses + 1, at). 1 test (`tests/learn.rs`) pinned against the JS module run under node
+  (constants, empty/learnedCount, base64 ×5 and fromBase64 ×6, packTemplate, unpackTemplate refusals + a 4×4 round
+  trip, templateNcc ×4, setItem ×2, setPlan ×3, jobKey ×4, usedAssemblies, withJob ×3, rankAssemblies ×4 + null,
+  learnedRows + null, asmId ×2, searchScales ×4, repeatUsed). Open: learn_symbol / save_set / save_repeat (newId with
+  Math.random, now()), symbol_used, forget, merge_learn, clean_learn / read_learn / write_learn and the i18n warnings
+  (`sx.su811.file.*`).
+
 - **K.9, finishes (`quantities/finishes.js`, 0.10 BK.29/BK.39/BK.47), done.** `cc_takeoff::finishes`: FINISH_FORMAT/VERSION,
   FINISH_KINDS, SURFACES, LIMITS (500/2000/20000/80/64/200), CELL_LIMIT 250000, FLOOR_PATTERNS, TILE_DEFAULTS (density
   1.6, adhesive 4, pack 100), COAT_DEFAULTS (coats 2, cover 10, primerCover 8, cans [2.5, 10], waste 0), CAN_SIZES 6,

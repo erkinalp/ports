@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the learn store (first half)
+
+- **`cc_takeoff::learn`** (`learn.js`, K.3), the deterministic half: to_base64/from_base64, pack_template/unpack_template,
+  template_ncc, set_item, set_plan, job_key, used_assemblies, with_job, rank_assemblies, learned_rows, asm_id,
+  search_scales, repeat_used, empty_learn, learned_count.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/learn.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes (40 test binaries; the doc-test step hit a host rustdoc SIGSEGV, not a failure).
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: finishes
 
 - **`cc_takeoff::finishes`** (`quantities/finishes.js`, 0.10 BK.29/BK.39/BK.47): cleanFinishes/cleanCoat, fewestCans,

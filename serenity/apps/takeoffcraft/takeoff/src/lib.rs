@@ -52,6 +52,7 @@ pub mod geom;
 pub mod i18n;
 pub mod junctions;
 pub mod jv;
+pub mod learn;
 pub mod legend;
 pub mod lencalc;
 pub mod level;
