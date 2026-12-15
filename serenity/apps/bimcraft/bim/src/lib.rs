@@ -52,6 +52,7 @@ pub mod elec_loads;
 pub mod elec_wire;
 pub mod elements;
 pub mod energy;
+pub mod energy_bim;
 pub mod find;
 pub mod frame_asce7;
 pub mod job;

@@ -160,7 +160,7 @@ calcCarbon aggregates, problems, CSV), **B26 carbon model core/daylight** (`carb
 floor-area/carbon model; `daylight_bim`; ADF results and CSV) and **B27 MEP port connections** (`mep_connections`; size
 mismatch, port systems, connected pairs), **B28 carbon IFC reader/writer** (`carbon_ifc`; readElements traversal, material
 layer shares, settings/floor-area reads, Carbon settings/element factor pset writes, calcCarbonModel/carbonTotal
-wrappers). Open: the UI dialogs/panels and storage/event wiring for these engines,
+wrappers); **B30 energy U-values** (`energy_bim`; lambda table, U-values model read, uOp pset write/remove). Open: the UI dialogs/panels and storage/event wiring for these engines,
 `curtains-model.js` (IFC pset), `snapPoint`/`model-tools.js` integration, writing number-rule marks into the model,
 `gatherRooms`/`daylightCsv`/solar-day/grid and `gatherEnergy`/`uValues` model walks, class-room crypto/ClassStore, and
 every remaining measured feature of BimCraft's 0.12.1/0.14.0 releases listed in the plan (MEP, electrical, solar PV,

@@ -69,6 +69,7 @@ release has them, es-MX) catalog keys, then updates the records.
 | B27 | **MEP port connection helpers** — joined port size comparison (nominal or mm, pipe/duct shapes), IFC port kind + system key maps, connected element pairs from the relation lists | `app/mep/connections.js`, `app/mep/ports.js` | **landed engine half** (FP14.bimcraft.28): `cc_bim::mep_connections`, 1 test from JS cases. Open: IFC port/run/equipment reads, full checkConnections, port writes, UI |
 | B28 | **Carbon IFC reader and write ops** — `qtoOf`/Qto quantities, material layer set/list/constituents/profiles shares, type material fallback, storeys/assemblies, geometry volume via product triangles, settings/floor-area reads, `setCarbonSettings` and `setElementFactor` pset writes | `app/carbon-calc.js` (IFC half) | **landed engine** (FP14.bimcraft.29): `cc_bim::carbon_ifc`, 1 test on the bundled house sample (walls/Qto/material shares, spaces floor area, pset writes/readback). Open: carbon-5D panels/commands, SPA wiring |
 | B29 | **Carbon model wrapper and running total on the IFC reader** — `calcCarbonModel` (settings + elements/override + floor area + engine/problems) and `carbonTotal` (kg, per m², mass, modules, unmatched/missing/empty) | `app/carbon-calc.js` (model wrapper) | **landed engine** (FP14.bimcraft.30): `cc_bim::carbon_ifc` additions, 1 new test on the house sample plus item/row override. Open: carbon-5D panels/commands and SPA wiring |
+| B30 | **Energy U-values read and uOp write** — `lambdaOf`/LAMBDA table, Pset common names, `uValues` model read (element/type ThermalTransmittance, material layers with ISO 6946 surface resistances, default U, shared-set count, work/R), `uOp` write/remove on Pset_<Class>Common | `app/energy-bim.js` (U-value half) | **landed engine** (FP14.bimcraft.31): `cc_bim::energy_bim`, 1 test on the house sample. Open: `gatherEnergy` ray walk, energy panels/commands, time-vs-fee/EnergyPlus |
 
 ### Remaining slices (not started here)
 
@@ -133,12 +134,12 @@ before retrying (the host has sporadic SIGSEGVs under heavy builds).
 ## Verification run (2026-12-14)
 
 - `CARGO_TARGET_DIR=/media/erkinalp/SteamLibrary/work/targets/bimcraft CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 RUST_MIN_STACK=268435456 cargo test -p cc-bim --lib --locked`
-  → **106 passed, 0 failed** (41 pre-existing 0.5 tests + 65 new test functions: `unit_table` 6, `unit_prefs` 3,
+  → **107 passed, 0 failed** (41 pre-existing 0.5 tests + 66 new test functions: `unit_table` 6, `unit_prefs` 3,
   `number_rules` 4, `snap_core` 3, `undo_report` 2, `live_shared` 3, `curtains` 3, `snap_feats` 2, `daylight` 2,
   `daylight_sky` 2, `energy` 2, `pipe_specs` 2, `mep_sizing` 2, `mep_fixtures` 1, `mep_inline` 1, `mep_network` 1,
   `mep_carrier` 1, `mep_spools` 1, `sun` 1, `pv_sun` 1, `pv_string` 1, `appraisal` 2, `frame_asce7` 2, `display_units` 2,
   `number_rules_model` 1, `curtains_model` 1, `elec_wire` 2, `mep_flow` 2, `climate` 1, `elec_loads` 1, `carbon_factors` 1,
-  `carbon` 1, `carbon_model` 1, `daylight_bim` 1, `mep_connections` 1, `carbon_ifc` 2).
+  `carbon` 1, `carbon_model` 1, `daylight_bim` 1, `mep_connections` 1, `carbon_ifc` 2, `energy_bim` 1).
 - `cargo clippy -p cc-bim --lib --tests --locked -- -D warnings` → clean; `cargo fmt --all -- --check` → clean.
 - Node oracle cases were generated with `node --input-type=module` against `app/unit-table.js`,
   `app/number-rules.js` and the JS test `tests/tools/bimcraft-test/number-rules-test.mjs`, `app/snap-core.js`,
