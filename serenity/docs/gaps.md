@@ -216,7 +216,7 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   model): Keep selection copies the selected placements (copy_clip) under a name, the My shapes tab lists them, Insert
   pastes the clip at the view middle with its box centred (paste_clip) in one undo step, delete removes one. FP14.modelcraft.51 adds rename (`shapes-mine-rename`, the name field with the ✎ button) and tool placement of kept shapes
   (Tools::shapes_mine/set_shapes_mine; the Shapes tool pastes the clip at the click with its box centred, one undo step,
-  sh.placed; tool test covers box/starter/letter/kept shape). FP14.modelcraft.58 adds drag from the Shapes shelf for recipe and starter tiles (drag starts, tool state set, switch to the Shapes tool, drop in the view runs the Shapes tool at the drop point, then the previous tool returns). Open: dragging letters and kept shapes. My shapes are kept in `modelcraft.extras` (FP14.modelcraft.57).
+  sh.placed; tool test covers box/starter/letter/kept shape). FP14.modelcraft.58 adds drag from the Shapes shelf for recipe and starter tiles (drag starts, tool state set, switch to the Shapes tool, drop in the view runs the Shapes tool at the drop point, then the previous tool returns). FP14.modelcraft.59 adds drag for letters (letter tiles) and kept shapes (⠿ handle) through the same drag/drop path. My shapes are kept in `modelcraft.extras` (FP14.modelcraft.57).
 - **ModelCraft set face angle (FP14.modelcraft.19, 0.14.0 / MW.505).** `cc_m3d::faceangle` ports `face-angle.js`:
   `parseAngle` (degrees, rise:run, percent, signed change), `angleFromLevel`, `hingeOffer`, `faceAnglePlan` /
   `setFaceAngle` (turned plane meets each corner's neighbor planes, coplanar-merge refusal, flat/curved/hinge checks,

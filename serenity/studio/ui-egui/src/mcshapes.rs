@@ -258,6 +258,31 @@ impl ModelView {
                         }
                     }
                     "start" => self.tools.set_shape_start(id),
+                    "letter" => {
+                        let h;
+                        let dep;
+                        if let Some(d) = self.shapes_dlg.clone()
+                            && d.kind == "letter"
+                            && d.letter == id
+                            && let Ok((hh, dd)) = self.sh_letter_size(&d)
+                        {
+                            h = hh;
+                            dep = dd;
+                        } else {
+                            let params = cc_m3d::shapesextra::letter_sizes();
+                            let get = |k: &str| params.iter().find(|p| p.k == k).map_or(0.0, |p| p.def);
+                            h = get("height");
+                            dep = get("depth");
+                        }
+                        self.tools.set_shape_letter(id, h, dep);
+                    }
+                    "mine" => {
+                        if let Some(e) = cc_m3d::shapesextra::load_mine(&self.mine).into_iter().find(|e| e.id == id) {
+                            self.tools.set_shapes_mine(e.clip, &e.name);
+                        } else {
+                            return Some(Ok(()));
+                        }
+                    }
                     _ => {}
                 }
                 if self.tools.shapes_kind != "shape" || self.tools.shapes_id == id {
@@ -532,9 +557,12 @@ impl ModelView {
                     ui.horizontal_wrapped(|ui| {
                         for ch in chars {
                             let sel = d.kind == "letter" && d.letter == ch.to_string();
-                            let resp = ui.add(egui::Button::new(egui::RichText::new(ch.to_string()).size(18.0)).frame(sel));
-                            if resp.clicked() {
+                            let (clicked, dragged) = letter_tile(ui, ch, sel);
+                            if clicked {
                                 a = Some(format!("shapes-letter:{ch}"));
+                            }
+                            if dragged {
+                                a = Some(format!("shapes-drag:letter:{ch}"));
                             }
                         }
                     });
@@ -550,6 +578,10 @@ impl ModelView {
                         ui.horizontal_wrapped(|ui| {
                             for e in &mine {
                                 ui.vertical(|ui| {
+                                    let drag = ui.add(egui::Label::new("⠿").sense(egui::Sense::click_and_drag())).drag_started();
+                                    if drag {
+                                        a = Some(format!("shapes-drag:mine:{}", e.id));
+                                    }
                                     if ui.selectable_label(d.kind == "mine" && d.mine_id == e.id, &e.name).clicked() {
                                         a = Some(format!("shapes-mine-pick:{}", e.id));
                                     }
@@ -669,6 +701,24 @@ fn shape_label(id: &str) -> String {
     let key = format!("sh.shape.{}", kebab(id));
     let n = mt(&key, &[]);
     if n == key { id.to_string() } else { n }
+}
+
+/// A clickable/draggable letter tile: the glyph centered in a 36 px box.
+fn letter_tile(ui: &mut egui::Ui, ch: char, selected: bool) -> (bool, bool) {
+    let (resp, painter) = ui.allocate_painter(egui::vec2(36.0, 36.0), egui::Sense::click_and_drag());
+    let r = resp.rect;
+    painter.rect_filled(r, 2.0, egui::Color32::from_rgb(0xf4, 0xf4, 0xf4));
+    if selected {
+        painter.rect_stroke(r, 2.0, egui::Stroke::new(1.5, egui::Color32::from_rgb(0x2f, 0x7f, 0xb0)), egui::StrokeKind::Inside);
+    }
+    painter.text(
+        r.center(),
+        egui::Align2::CENTER_CENTER,
+        ch.to_string(),
+        egui::FontId::proportional(20.0),
+        egui::Color32::from_rgb(0x22, 0x22, 0x22),
+    );
+    (resp.clicked(), resp.drag_started())
 }
 
 /// Draw the recipe's small picture (its icon faces) inside a clickable 52 px tile.

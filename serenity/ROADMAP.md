@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.59: ModelCraft Shapes drag letters and kept shapes (0.14 MW.445): letter tiles, kept-shape drag handle, shapes-drag letter/mine state, drop via Shapes tool; UI check.
 - 2026-12-14 FP14.modelcraft.58: ModelCraft Shapes drag from the panel (0.14 MW.445): recipe/starter tiles drag, tool state + Shapes tool, drop places at the pointer, previous tool restored; UI check.
 - 2026-12-14 FP14.modelcraft.57: ModelCraft dialog settings and My shapes persistence (0.14): McSet.extras carried in settings.json as modelcraft.extras, restored on dialog/shelf open, saved per frame; serde derive on the dialogs.
 - 2026-12-14 FP14.modelcraft.56: ModelCraft vase profile canvas add-point-on-line (0.13 MW.101): click the profile inserts a point between neighbours; UI check.

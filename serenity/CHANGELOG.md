@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 59
+
+- `FP14.modelcraft.59`: **drag for letters and kept shapes** from the Shapes shelf (0.14 MW.445): letters are now 36 px
+  clickable/draggable tiles, and each kept shape has a ⠿ drag handle; dragging starts `shapes-drag:letter:<ch>` (typed
+  letter sizes when chosen) or `shapes-drag:mine:<id>` (the kept clip), which sets the Shapes tool state and uses the
+  same drop path through the Shapes tool at the pointer, restoring the previous tool.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 58
 
 - `FP14.modelcraft.58`: **drag from the Shapes shelf** (0.14 MW.445): dragging a recipe or starter tile starts a placement
