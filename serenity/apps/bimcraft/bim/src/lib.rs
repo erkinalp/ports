@@ -44,6 +44,7 @@ pub mod curtains;
 pub mod curtains_model;
 pub mod daylight;
 pub mod daylight_bim;
+pub mod daylight_ifc;
 pub mod daylight_sky;
 pub mod digest;
 pub mod display_units;

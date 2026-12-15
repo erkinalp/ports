@@ -182,14 +182,14 @@ pub fn daylight_csv(
 
 /// A product's triangle cloud in metres: its bounding box.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct Bounds {
+pub struct Bbox {
     pub lo: [f64; 3],
     pub hi: [f64; 3],
 }
 
 /// `bboxOf(tr)` of the flat triangle array (9 numbers per triangle); an empty array gives zeros.
-pub fn bbox_of(tr: &[f64]) -> Bounds {
-    let mut b = Bounds { lo: [f64::INFINITY; 3], hi: [f64::NEG_INFINITY; 3] };
+pub fn bbox_of(tr: &[f64]) -> Bbox {
+    let mut b = Bbox { lo: [f64::INFINITY; 3], hi: [f64::NEG_INFINITY; 3] };
     let mut i = 0usize;
     while i < tr.len() {
         for k in 0..3 {
@@ -200,7 +200,7 @@ pub fn bbox_of(tr: &[f64]) -> Bounds {
         }
         i += 3;
     }
-    if !b.lo[0].is_finite() { Bounds::default() } else { b }
+    if !b.lo[0].is_finite() { Bbox::default() } else { b }
 }
 
 /// `triArea(tr, i)`: the triangle's area and the z component of its unit normal.
@@ -348,7 +348,7 @@ mod tests {
         let b = bbox_of(&tr);
         assert_eq!(b.lo, [0.0, 0.0, 0.0]);
         assert_eq!(b.hi, [2.0, 1.0, 0.0]);
-        assert_eq!(bbox_of(&[]), Bounds::default());
+        assert_eq!(bbox_of(&[]), Bbox::default());
         let (area, nz) = tri_area(&tr, 0);
         assert!((area - 1.0).abs() < 1e-12);
         assert!((nz - 1.0).abs() < 1e-12);
