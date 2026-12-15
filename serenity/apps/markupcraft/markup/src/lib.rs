@@ -47,6 +47,8 @@ pub mod csv;
 pub mod en;
 pub mod font;
 pub mod geom;
+pub mod geom2d;
+pub mod geomvec;
 pub mod hazop;
 pub mod holes;
 pub mod i18n;

@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the shared vector and plane-geometry helpers
+
+- **`cc_markup::geomvec` + `cc_markup::geom2d`** (`geom-vec.js` 0.11 and `geom2d.js` 0.10, PERF.74): the 3D/2D vector
+  one-liners (dot/sub/add/cross/len/dist/scale/lerp/unit, the zero-vector rules), the affine matrix product, and the
+  plane helpers (even-odd point-in-polygon / point-in-ring with the half-open edge answers, shoelace signed/ring area).
+- **Tests**: `apps/markupcraft/markup/tests/geom_helpers.rs` — 2 tests pinned against the JS modules run under node. The
+  full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the shared text helpers
 
 - **`cc_markup::util`** (`apps/markupcraft/markup/src/util.rs`, MarkupCraft 0.14.0's `util.js`, the pure part — 0.11

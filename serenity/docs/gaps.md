@@ -71,6 +71,12 @@
   RFC 4180 cell; a leading = + - @ tab or CR gets a ' prefix; quoted when it holds " , CR or LF, quotes doubled). One
   test (`tests/util.rs`) pinned against the JS module run under node (FP14.markupcraft.15). Open: `uid`, `download`
   (DOM/clock) and the rest of the M.13 shell pieces.
+- **M.13 (in part), the shared geometry helpers (0.10–0.11 PERF.74).** `cc_markup::geomvec` is `geom-vec.js` (dot3,
+  sub3, add3, cross3, len3, dist3, scale3, lerp3, unit3 with its zero vector staying zero; dot2, sub2, add2, cross2,
+  len2, dist2, scale2, mid2, unit2 with a zero vector giving [1, 0]; affine_mul of [a b c d e f] matrices) and
+  `cc_markup::geom2d` is `geom2d.js` (point_in_polygon and point_in_ring — the even-odd ray cast with the half-open
+  edge answers the copies had — and the shoelace signed_area/ring_area taken from point 0). Two tests
+  (`tests/geom_helpers.rs`) pinned against the JS modules run under node (FP14.markupcraft.16).
 
 ## MarkupCraft 0.14.0 (forward-port)
 
