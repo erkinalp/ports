@@ -929,6 +929,13 @@ baseline is listed here.
   target. 1 test (`tests/corridor_objects.rs`: rows, the major-before-minor order, the name fallbacks, the target options).
   No new UI panel yet (the model is there for it); the pending cc-ui-egui test run stays recorded as pending.
 
+- **The corridor-objects panel (FP14.civilcraft.66).** `civil.corridor.panel` opens (or `off` closes) the Corridors window in
+  `studio/ui-egui/src/civilcorridor.rs` (`corridor_window`, `CivilView::corridor_panel_open`): the rows from
+  `corridor_objects::corridor_panel` (main / other, name, key, range, graded order, loop marks) and the target options over
+  `corridor_target_options`, with On/Off, Move to another alignment, Remove and Add corridor buttons through
+  `civil.corridor`, and the last message on the panel; registered in COMMANDS. `cargo check -p cc-ui-egui --tests` compiled
+  cleanly this round; the two `civil.corridor` tests and the UI test run / fmt checks remain pending on this host.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

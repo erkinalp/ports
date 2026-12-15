@@ -28,6 +28,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Corridor-objects panel** (`FP14.civilcraft.66`): civil.corridor.panel opens the Corridors window over corridor_panel /
+  corridor_target_options with On/Off, Move, Remove and Add buttons; UI check compiled.
 - **Corridor panel data model** (`FP14.civilcraft.65`): corridor_panel (rows with order / loops) and corridor_target_options;
   1 test.
 - **Pending host verification** (`FP14.civilcraft.64`): the civil.corridor UI tests and the fmt/UI checks are recorded as

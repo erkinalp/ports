@@ -120,7 +120,14 @@ mod tests {
         cv
     }
     fn corridors(cv: &CivilView, al: &str) -> serde_json::Value {
-        cv.project.state["alignments"].as_array().unwrap().iter().find(|a| a["id"] == json!(al)).and_then(|a| a.get("corridors")).cloned().unwrap_or(json!([]))
+        cv.project.state["alignments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|a| a["id"] == json!(al))
+            .and_then(|a| a.get("corridors"))
+            .cloned()
+            .unwrap_or(json!([]))
     }
 
     #[test]
@@ -153,7 +160,9 @@ mod tests {
         assert_eq!(corridors(&cv, "a1").as_array().map(Vec::len), Some(1), "one undo puts the corridor back");
         assert_eq!(corridors(&cv, "a2").as_array().map(Vec::len), Some(0));
         // move the alignment's own corridor: a new id, the merge order moves with it
-        cv.project.change("ord", &mut |s| { s["merge"] = json!({ "order": { "a1": 1 }, "clips": [] }); });
+        cv.project.change("ord", &mut |s| {
+            s["merge"] = json!({ "order": { "a1": 1 }, "clips": [] });
+        });
         corridor_command(&mut cv, r#"{"move":{"key":"a1","alignment":"a2"}}"#).expect("move main");
         assert!(cv.project.state["alignments"][0]["corridor"].is_null());
         let new = corridors(&cv, "a2")[0]["id"].as_str().unwrap().to_string();
@@ -177,5 +186,94 @@ mod tests {
         assert!(corridor_command(&mut cv, "not json").is_err(), "bad JSON is an error");
         // the sequence did not move on a failed action
         assert_eq!(cv.project.state["seq"], json!(30.0));
+    }
+}
+
+/// The corridor-objects panel (`civil.corridor.panel`): the on-corridors as rows over `corridor_panel` (name, key, the
+/// main / other flag, on, range, graded order, loops), with the on / off, remove and move-to-another-alignment buttons (each
+/// through `civil.corridor`) and the target options of the selected corridor.
+pub fn corridor_window(cv: &mut CivilView, ctx: &egui::Context, tk: &crate::theme::Tokens) {
+    if !cv.corridor_panel_open {
+        return;
+    }
+    let mut open = true;
+    let junctions: Vec<Value> = Vec::new();
+    let panel = cc_civil::corridor_objects::corridor_panel(&cv.project.state, &junctions);
+    let rows = panel.get("rows").and_then(Value::as_array).cloned().unwrap_or_default();
+    let aligns: Vec<(String, String)> = cv
+        .project
+        .state
+        .get("alignments")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| Some((x.get("id")?.as_str()?.to_string(), x.get("name").and_then(Value::as_str).unwrap_or("").to_string())))
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut action: Option<String> = None;
+    egui::Window::new("Corridors").open(&mut open).default_width(520.0).show(ctx, |ui| {
+        ui.label(egui::RichText::new(format!("{} on-corridor(s)", rows.len())).small().color(tk.text_dim));
+        egui::ScrollArea::vertical().max_height(280.0).show(ui, |ui| {
+            for r in &rows {
+                let key = r.get("key").and_then(Value::as_str).unwrap_or("").to_string();
+                let on = r.get("on").and_then(Value::as_bool).unwrap_or(false);
+                let main = r.get("main").and_then(Value::as_bool).unwrap_or(false);
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(if main { "main" } else { "other" }).small().color(tk.text_dim));
+                    ui.label(egui::RichText::new(format!("{key} · {}", r.get("name").and_then(Value::as_str).unwrap_or(""))).strong());
+                    let from = r.get("from").and_then(Value::as_f64).map_or("start".to_string(), |v| cc_civil::js::to_fixed(v, 1));
+                    let to = r.get("to").and_then(Value::as_f64).map_or("end".to_string(), |v| cc_civil::js::to_fixed(v, 1));
+                    ui.label(format!("{from}..{to}"));
+                    if let Some(o) = r.get("order").and_then(Value::as_u64) {
+                        ui.label(egui::RichText::new(format!("#{}", o + 1)).small().color(tk.text_dim));
+                    }
+                    if ui.button(if on { "On" } else { "Off" }).clicked() {
+                        action = Some(serde_json::json!({ "on": { "key": key, "on": !on } }).to_string());
+                    }
+                    if let Some(other) = aligns.iter().find(|(id, _)| *id != r.get("alignment").and_then(Value::as_str).unwrap_or("")) {
+                        if ui.button("Move").clicked() {
+                            action = Some(serde_json::json!({ "move": { "key": key, "alignment": other.0 } }).to_string());
+                        }
+                    }
+                    if ui.button("Remove").clicked() {
+                        action = Some(serde_json::json!({ "remove": { "key": key } }).to_string());
+                    }
+                });
+                let loops = r.get("loops").and_then(Value::as_array).map(|a| a.len()).unwrap_or(0);
+                if loops > 0 {
+                    ui.label(egui::RichText::new(format!("  target loop ({loops})")).small().color(tk.text_dim));
+                }
+                let opts = cc_civil::corridor_objects::corridor_target_options(&cv.project.state, &key);
+                if !opts.is_empty() {
+                    ui.label(
+                        egui::RichText::new(format!(
+                            "  targets: {}",
+                            opts.iter().filter_map(|o| o.get("key").and_then(Value::as_str)).collect::<Vec<_>>().join(", ")
+                        ))
+                        .small()
+                        .color(tk.text_dim),
+                    );
+                }
+            }
+        });
+        ui.separator();
+        if ui.button("Add corridor").clicked() {
+            if let Some((id, _)) = aligns.first() {
+                action = Some(serde_json::json!({ "add": { "alignment": id, "name": "Corridor" } }).to_string());
+            }
+        }
+        if let Some(a) = &action {
+            match corridor_command(cv, a) {
+                Ok(()) => {}
+                Err(e) => cv.message = e,
+            }
+        }
+        if !cv.message.is_empty() {
+            ui.label(egui::RichText::new(&cv.message).small().color(tk.text_dim));
+        }
+    });
+    if !open {
+        cv.corridor_panel_open = false;
     }
 }

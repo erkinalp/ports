@@ -317,6 +317,12 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{name: \"<layer id>\"} → the layer's features drawn as an SVG plan through the save service",
     ),
     (
+        "civil.corridor.panel",
+        "Corridors panel",
+        "",
+        "{} | \"off\" → opens (or closes) the corridor-objects panel (the on-corridors, their order, on / off, remove, move and add, over corridor_panel)",
+    ),
+    (
         "civil.corridor",
         "Corridor object",
         "",
@@ -640,6 +646,8 @@ pub struct CivilView {
     pub gis_tools_dlg: Option<crate::civilgisops::GisToolsDlg>,
     /// the analysis selection on the plan: (layer id, feature indices)
     pub gis_selection: Option<(String, Vec<usize>)>,
+    /// the corridor-objects panel is open (civilcorridor.rs)
+    pub corridor_panel_open: bool,
     pub gis_export_format: String,
     /// the Coordinates window
     pub crs_dlg: Option<crate::civilcrs::CrsDlg>,
@@ -726,6 +734,7 @@ impl CivilView {
             gis_export_dlg: None,
             gis_tools_dlg: None,
             gis_selection: None,
+            corridor_panel_open: false,
             gis_export_format: "shp".into(),
             crs_dlg: None,
             gis3: crate::civilcrs::Gis3::default(),
@@ -2731,6 +2740,9 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         "civil.import.info" => cv.message = cv.import_info()?,
         "civil.gis.layer" => cv.gis_layer_cmd(&name)?,
         "civil.corridor" => crate::civilcorridor::corridor_command(cv, &name)?,
+        "civil.corridor.panel" => {
+            cv.corridor_panel_open = name.trim() != "off";
+        }
         "civil.gis.tools" => {
             cv.gis_tools_dlg = if name.trim() == "off" { None } else { Some(crate::civilgisops::GisToolsDlg::default()) };
         }
@@ -3289,6 +3301,7 @@ pub fn ui(app: &mut UiApp, ui: &mut egui::Ui) {
         crate::civilcrs::crs_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilgis3::use_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilgisops::tools_window(cv, ui.ctx(), &t, &mut iacts);
+        crate::civilcorridor::corridor_window(cv, ui.ctx(), &t);
         crate::civilterrain::terrain_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilcad::cad_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilterrain::geotiff_window(cv, ui.ctx(), &t, &mut iacts);

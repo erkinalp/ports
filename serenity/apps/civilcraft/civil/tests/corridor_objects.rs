@@ -227,7 +227,11 @@ fn the_corridor_panel_model() {
     let row = |k: &str| rows.iter().find(|r| r["key"] == json!(k)).cloned().expect("a row");
     assert!(row("a1")["order"].as_u64().is_some(), "every row carries its order index");
     assert!(row("a1")["order"].as_u64().unwrap() < row("a2")["order"].as_u64().unwrap(), "the junction's major before the minor: {p}");
-    assert!(row("a1")["order"].as_u64().unwrap() < row("cr30")["order"].as_u64().unwrap(), "the main corridor and its sub-corridor keep the alignment order: {}", p["order"]);
+    assert!(
+        row("a1")["order"].as_u64().unwrap() < row("cr30")["order"].as_u64().unwrap(),
+        "the main corridor and its sub-corridor keep the alignment order: {}",
+        p["order"]
+    );
     assert_eq!(row("cr30")["name"], json!("East half"), "the panel names from the corridor object");
     assert_eq!(row("a1")["name"], json!("Main"), "the main corridor's name falls back to the alignment's");
     assert!(row("cr30")["loops"].is_array());
