@@ -27,6 +27,8 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **The text layout checked against the JS** (FP14.partcraft.45): 7 layout cases hashed and compared byte for byte with
+  `text-font.js` under Node, with the oracle script beside the crate.
 - **Font layout and the sketch text editor** (FP14.partcraft.44): a TrueType reader with the vendored Liberation fonts,
   `layoutText` / `bake` / `addText` / `changeText`, the Text tool, all text panel rows and text deletion.
 - **The sketch text editing UI pieces** (FP14.partcraft.43): texts drawn and picked on their letters, dragged, and an

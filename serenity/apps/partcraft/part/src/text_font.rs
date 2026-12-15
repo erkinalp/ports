@@ -939,4 +939,54 @@ mod tests {
         let spaced = add_text(&mut sk, &json!({"text": "Hi", "tracking": -20}), &f).unwrap_or(Value::Null);
         assert!(spaced.get("tracking").is_some());
     }
+
+    fn js_hash(loops: &[Vec<f64>]) -> String {
+        // JSON.stringify(loops): numbers as JS writes them, brackets and commas only
+        let mut s = String::from("[");
+        for (i, l) in loops.iter().enumerate() {
+            if i > 0 {
+                s.push(',');
+            }
+            s.push('[');
+            for (j, v) in l.iter().enumerate() {
+                if j > 0 {
+                    s.push(',');
+                }
+                s.push_str(&js::num_str(*v));
+            }
+            s.push(']');
+        }
+        s.push(']');
+        let mut h = 0xcbf2_9ce4_8422_2325u64;
+        for b in s.as_bytes() {
+            h ^= *b as u64;
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        format!("{h:016x}")
+    }
+
+    #[test]
+    fn layout_matches_the_js_under_node_byte_for_byte() {
+        // the hashes the JS `layoutText` gives under Node for these fonts (see the round notes: the oracle script)
+        let cases: [(&str, bool, bool, &str, f64, &str, bool, f64, bool, &str); 7] = [
+            ("sans", false, false, "H", 10.0, "left", false, 0.0, false, "45d352f69322e74f"),
+            ("sans", false, false, "Hi", 10.0, "left", false, 0.0, false, "c588031985ec0059"),
+            ("sans", false, false, "AV", 12.5, "left", true, 0.0, false, "30a7fc50d14547ff"),
+            ("sans", true, false, "123", 8.0, "center", false, 0.0, true, "83d0293cdaf37422"),
+            ("serif", false, true, "Hello", 14.0, "right", true, 5.0, false, "98e27ff8f4ea4706"),
+            ("mono", false, false, "A\tB\nC", 9.0, "left", false, 0.0, false, "e936d8d9817ad88e"),
+            ("sans", false, false, "AV", 10.0, "left", true, -5.0, false, "c0219f0135a3eb46"),
+        ];
+        let mut bad = Vec::new();
+        for (family, bold, italic, text, size, align, kern, tracking, tabular, want) in cases {
+            let f = load_font(family, bold, italic).expect("font");
+            let mut outline = outline_for(&f);
+            let loops = layout_text(&f, text, size, align, kern, tracking, tabular, &mut outline).expect("layout");
+            let got = js_hash(&loops);
+            if got != want {
+                bad.push(format!("{family} {bold} {italic} {text:?} {size} {align} {kern} {tracking} {tabular}: {got} != {want}"));
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+    }
 }

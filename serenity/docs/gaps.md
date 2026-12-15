@@ -175,8 +175,12 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   selects the new text), the panel's words / font / bold / italic / size / align / kerning / tracking / tabular / stencil
   rows (`part.textchange` → `PartView::sketch_text_change`, one undo step, rebakes the outlines) and Delete on selected
   texts (`remove_texts`). 2 cc-part tests (font parse + layout properties, add / change / refusals); 119 cc-part tests;
-  `cargo check -p cc-ui-egui --lib` clean. Open: a byte-exact layout compare with the JS under Node, the remembered text
-  defaults (`textDefaults`), the `kern_none` note, the rest of P10.
+  `cargo check -p cc-ui-egui --lib` clean. FP14.partcraft.45: the layout is compared byte for byte with the JS under
+  Node: `layout_matches_the_js_under_node_byte_for_byte` checks the FNV-1a 64 hash of `JSON.stringify(layoutText(...))`
+  for 7 cases (sans / serif / mono, regular / bold italic, H / Hi, kerning on AV, center tabular 123, serif italic right
+  Hello with tracking 5, mono with a tab and a newline, negative tracking −5) against hashes from
+  `tests/text_font_oracle.mjs` (run it with the js-apps `text-font.js` path and a font directory); 1 test; 120 cc-part
+  tests. Open: the remembered text defaults (`textDefaults`), the `kern_none` note, the rest of P10.
 
 - **P9.2, taper-mesh.js and the thin-wall kernel callers (FP14.partcraft.30).** `cc_part::taper_mesh` ports `taperLoops`
   (chains from `thin_region`, the same outer-with-holes grouping and regionsAt selection, outer turned counter-clockwise
