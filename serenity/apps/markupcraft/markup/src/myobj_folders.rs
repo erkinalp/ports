@@ -16,7 +16,7 @@
 //! order for ASCII names; ICU collation for other scripts is not reproduced).
 
 use crate::js::{to_js_string, truthy};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 pub const DEPTH: usize = 4;
 pub const PART: usize = 40;

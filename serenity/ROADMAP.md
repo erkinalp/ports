@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.59: MarkupCraft's one issue history (M.8, issuelog/history.js) — `issuelog.rs` (next_rev, sheet_print/element_print, clean_history/clean_record, plan_issue/add/remove, changes_since, pack/unpack/compare prints, records, changelog table/csv/markdown, history_json/read_history_json, merge_history, from_sheet_issues); 1 test pinned against the JS module run under node; full cc-markup suite green (58 test binaries).
 - 2026-12-15 FP14.markupcraft.58: MarkupCraft's right-to-left text (M.14, report/bidi.js) — `bidi.rs` (shape_arabic with the forms table, first_strong/bidi_levels/visual_line via the unicode-bidi crate, reorder_by_level, bidi_line); unicode-bidi added to cc-markup (Cargo.lock); 1 test pinned against the JS module run under node; full cc-markup suite green (57 test binaries).
 - 2026-12-15 FP14.markupcraft.57: MarkupCraft's Library credits (M.14, report/credits.js) — `credits.rs` (step_string, from_ifc_text, dxf_string, from_dxf_text, from_file, merge, line, split, gather, wrap_text, credit_rows, credits_table); 1 test pinned against the JS module run under node; full cc-markup suite green (56 test binaries).
 - 2026-12-15 FP14.markupcraft.56: MarkupCraft's FreeText look (M.14, freetext.js) — `freetext.rs` (comps_hex, face_of_name, parse_da/parse_css/parse_rc, ap_text_look over the content stream, free_text_look); 1 test pinned against the JS module run under node; full cc-markup suite green (55 test binaries).

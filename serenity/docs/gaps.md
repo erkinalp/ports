@@ -280,6 +280,31 @@
   7 cleanName, folderPaths, buildTree, objectsIn, 7 move-object plans, 8 move-folder plans, 3 drop-folder, 4
   remove-folder, 7 searches, 2 stillEmpty).
 
+- **M.8, the one issue history (`issuelog/history.js`), done.** `cc_markup::issuelog`: FORMAT/VERSION/PURPOSES/RECORD_KINDS/
+  RECORD_STATES/REF_PREFIX/LIMITS (500/2000/5000/60000/2000/500); `next_rev` (letters without I,O, AA after Z, numbered
+  revisions count up with the same digit width), `text_print` (FNV-1a 32 over UTF-16 units, base 36), `sheet_print`
+  (`text_print(stable(sheet) + "|" + sorted parts)`, stable = JSON with sorted keys), `element_print` (p from stable props,
+  g from the shape with numbers to 6 significant digits); `clean_record`, `clean_history` (dedup by id, limits, the field
+  cleaning: control chars out, dates YYYY-MM-DD, ids, lists, scope, file with the 64-hex sha); `last_issue_of` (with a
+  `before` issue), `sheet_rev`, `next_code`; `plan_issue` (first/revised/unchanged against each sheet's last issue,
+  the generated id from textPrint); `add_issue` (replaces the same id, keeps the last 500), `remove_issue` (records stay,
+  unattached); `pack_prints`/`unpack_prints` (classes|storeys|guid p g c s;…), `compare_prints` (added/removed/changed/
+  same); `changes_since` (per sheet: removed/same/changed with why sheet|elements — the def pair when both have one,
+  the scope-filtered element adds/removes/changes, the added sheets, counts); `next_ref` (kind prefix, next number at
+  three digits), `put_record` (replace or append, keeps the last 5000), `drop_record`, `records_for` (issue/sheet/kind +
+  extra); `changelog` (issue rows with first/revised/unchanged counts and the records count, the sheet × issue revs
+  table sorted naturally by number then id, records with their issueCode); `changelog_table` (words' defaults, "B"/"(A)"/""
+  cells), `changelog_csv` (issue rows, blank, table, blank, records; the formula-quote guard), `changelog_markdown`;
+  `history_json` (indent 1, prints when non-empty), `read_history_json` (size 64 MB, json, format, newer, prints kept
+  when valid ids and strings); `merge_history` (issues by id + date sort of the fresh ones, records by id with the newer
+  `at`, added counts); `from_sheet_issues` (groups by date|note, the highest rev as the code, P1/03 numbering kept,
+  first/revised per sheet id, titles map). 1 test (`tests/issuelog.rs`) pinned against the JS module run under node
+  (constants, 15 nextRev, 5 textPrint, 4 sheetPrint, 3 elementPrint, cleanHistory, hist, lastIssueOf ×4, sheetRev,
+  nextCode, planIssue, addIssue, removeIssue, packPrints/unpackPrints/comparePrints, changesSince ×2, nextRef ×4,
+  putRecord ×2, dropRecord, recordsFor ×5, changelog, changelogTable, changelogCsv ×2, changelogMarkdown ×2,
+  historyJson ×2, readHistoryJson ×6, mergeHistory, fromSheetIssues ×2). Deviation noted: the "numeric" localeCompare
+  of sheet numbers is a natural compare (digit runs by value, case-folded letters).
+
 - **M.14, right-to-left text (`report/bidi.js`), done.** `cc_markup::bidi` (with the `unicode-bidi` crate added to
   cc-markup): `is_rtl_code`, `joins_across`, `shape_arabic(s, o, has)` (the presentation-forms data: the sequential
   0xFE80 block for 0x621..0x64A, the special firsts, the ORS.17 additions; NEAREST fallback letters; joiner = tatweel

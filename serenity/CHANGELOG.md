@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the one issue history
+
+- **`cc_markup::issuelog`** (`issuelog/history.js`, 0.10 BK.46/BK.48): next_rev, text_print, sheet_print, element_print,
+  clean_record/clean_history, last_issue_of/sheet_rev/next_code, plan_issue, add_issue/remove_issue, pack_prints/
+  unpack_prints/compare_prints, changes_since, next_ref/put_record/drop_record/records_for, changelog with table/csv/
+  markdown, history_json/read_history_json, merge_history, from_sheet_issues.
+- **Tests**: `apps/markupcraft/markup/tests/issuelog.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes (58 test binaries).
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: right-to-left text
 
 - **`cc_markup::bidi`** (`report/bidi.js`): `is_rtl_code`, `joins_across`, `shape_arabic`, `bidi_class_of`,
