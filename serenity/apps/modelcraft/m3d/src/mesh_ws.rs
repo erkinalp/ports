@@ -343,6 +343,25 @@ impl Mesh {
     pub fn edge_count(&self) -> usize {
         (0..self.nh).filter(|&i| !self.he_dead(i as i32) && (self.h_tw[i] < 0 || self.h_tw[i] > i as i32)).count()
     }
+    /// The vertex the half-edge ends at (JS `head(h)`).
+    pub fn half_edge_next_v(&self, h: i32) -> i32 {
+        self.head(h)
+    }
+    pub fn half_edge_vertex(&self, h: i32) -> i32 {
+        self.h_v.get(h as usize).copied().unwrap_or(-1)
+    }
+    pub fn half_edge_next(&self, h: i32) -> i32 {
+        self.h_nx.get(h as usize).copied().unwrap_or(-1)
+    }
+    pub fn half_edge_prev(&self, h: i32) -> i32 {
+        self.h_pv.get(h as usize).copied().unwrap_or(-1)
+    }
+    pub fn vertex_half_edge(&self, v: i32) -> i32 {
+        self.v_he.get(v as usize).copied().unwrap_or(-1)
+    }
+    pub fn face_mat_index(&self, f: i32) -> i32 {
+        self.f_mat.get(f as usize).copied().unwrap_or(-1)
+    }
     pub fn half_edge_twin(&self, h: i32) -> i32 {
         self.h_tw.get(h as usize).copied().unwrap_or(-1)
     }

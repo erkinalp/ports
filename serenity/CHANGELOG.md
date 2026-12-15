@@ -21,6 +21,21 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 111
+
+- `FP14.modelcraft.111`: **mesh ops, first part** (0.7 MD.2): new `cc_m3d::mesh_ops` ports the ops.js helpers the modifier
+  stack needs now — `new_vert` (vertex layers copied), `vertex_normals` (area-weighted face normals summed per vertex,
+  optional face subset, unit), `delete_elems` (faces/edges/vertices, removeFaces, dead loose vertices), `merge_verts`
+  (centre/first/last/point with remap), `merge_by_distance` (grid hashing, 27-cell neighbourhood, remap) and
+  `smooth_verts` (Laplacian, border vertices using the two border neighbours, repeat), plus `remap` (replaceFaces with the
+  surviving corners, drop repeated corners/small faces) and Mesh accessors half_edge_vertex/next/prev/next_v/vertex_half_edge/
+  face_mat_index. JS-oracle test (node against app/mesh/ops.js at the tag): tetra vertex normals (-0.57735… for v0, unit
+  axes for v1–v3), newVert id 4/nv 5, smooth v0 → (0.166667,0.166667,0.166667), mergeByDistance of an extra (1e-4,0,0)
+  vertex → 1 merged, 4 verts/4 faces. Passing. Open from ops.js: extrude/inset/dissolve/fill/subdivide/loopCut/ringFrom/
+  bridgeLoops/bevel/flipFaces/spin/bisect/knife/gridFill/slideRails/shrinkFatten/creases/falloffWeights; then subdiv.js,
+  relief.js, pattern-skin.js and applyMod/evaluate; sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading,
+  remesh; print-split and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 110
 
 - `FP14.modelcraft.110`: **modifier stack configuration and combine** (0.7 MD.3): `mesh_modifiers` gains MOD_TYPES,
