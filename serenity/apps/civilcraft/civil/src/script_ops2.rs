@@ -143,9 +143,20 @@ fn grading_ops(reg: &mut Registry, c: &Call) -> R {
                 if let Some(co) = it.get("corridor").filter(|v| v.is_object()) {
                     let al = co.get("alignment").and_then(Value::as_str).and_then(|n| reg.get::<Alignment>(n));
                     let pr = co.get("profile").and_then(Value::as_str).and_then(|n| reg.get::<Profile>(n));
-                    let asm = corridor::read_assembly(co.get("asm").unwrap_or(&Value::Null), "ft");
-                    items
-                        .push((name, grading::Item::Patch(Box::new(move |sf: &Surface| corridor::corridor_patch(sf, al, pr, &asm).patch))));
+                    let mut asm = corridor::read_assembly(co.get("asm").unwrap_or(&Value::Null), "ft");
+                    let al_name = co.get("alignment").and_then(Value::as_str).unwrap_or("").to_string();
+                    let (al_c, pr_c) = (al.cloned(), pr.cloned());
+                    asm.ctl_env = Some(std::sync::Arc::new(corridor::CtlEnv {
+                        alignment_id: String::new(),
+                        alignments: al_c.iter().map(|a| (al_name.clone(), al_name.clone(), a.clone(), pr_c.clone())).collect(),
+                        offsets: Vec::new(),
+                    }));
+                    items.push((
+                        name,
+                        grading::Item::Patch(Box::new(move |sf: &Surface| {
+                            corridor::corridor_patch(sf, al_c.as_ref(), pr_c.as_ref(), &asm).patch
+                        })),
+                    ));
                 } else {
                     items.push((name, grading::Item::Pad(Box::new(pad_of(it, it.get("options"))))));
                 }
@@ -188,7 +199,13 @@ fn corridor_ops(reg: &mut Registry, c: &Call) -> R {
             let s = need!(reg, c.arg(0).and_then(Value::as_str), Surface, "surface");
             let al = c.arg(1).and_then(Value::as_str).and_then(|n| reg.get::<Alignment>(n));
             let pr = c.arg(2).and_then(Value::as_str).and_then(|n| reg.get::<Profile>(n));
-            let asm = corridor::read_assembly(c.arg(3).unwrap_or(&Value::Null), "ft");
+            let mut asm = corridor::read_assembly(c.arg(3).unwrap_or(&Value::Null), "ft");
+            let al_name = c.arg(1).and_then(Value::as_str).unwrap_or("").to_string();
+            asm.ctl_env = Some(std::sync::Arc::new(corridor::CtlEnv {
+                alignment_id: String::new(),
+                alignments: al.map(|a| (al_name.clone(), al_name.clone(), a.clone(), pr.cloned())).into_iter().collect(),
+                offsets: Vec::new(),
+            }));
             let cp = corridor::corridor_patch(s, al, pr, &asm);
             Some(Ok(patch_json(&cp.patch)))
         }

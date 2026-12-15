@@ -847,6 +847,13 @@ baseline is listed here.
   and deps. Open: the spiral parent kinds (the Rust `Alignment` has no spiral element), the offset source of another
   parent, the feature-template / script control env.
 
+- **The control env beyond the project corridors (FP14.civilcraft.56).** The feature-template sweep's Assembly carries the
+  project's CtlEnv (the corridor's project-level `ctl_alignments` / `ctl_offsets`; empty alignment id so an absent src is
+  the feature line's own alignment). The script corridor ops build one too: `grading.gradedSurface`'s corridor items (the
+  registry alignment they name with its profile, plus no offsets) and `corridor.patch` (the registry alignment and
+  profile). Hence a control with no `src` (self) and a named-alignment source apply in those sweeps as well; offset
+  alignments are only in the project sweep. No new tests (the three project-level tests and the full suite pass, 169).
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

@@ -1116,7 +1116,12 @@ impl Project {
                 });
                 continue;
             }
-            let (Some(al), Some(prof), Some(asm)) = (r.al, r.prof, r.asm) else { continue };
+            let (Some(al), Some(prof), Some(mut asm)) = (r.al, r.prof, r.asm) else { continue };
+            asm.ctl_env = Some(std::sync::Arc::new(corridor::CtlEnv {
+                alignment_id: String::new(),
+                alignments: ctl_alignments.clone(),
+                offsets: ctl_offsets.clone(),
+            }));
             specs.push(Spec {
                 id: ft.get("id").cloned().unwrap_or(Value::Null),
                 kind: "ftemplate",
