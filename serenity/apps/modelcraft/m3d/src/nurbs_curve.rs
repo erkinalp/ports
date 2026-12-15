@@ -1074,3 +1074,52 @@ pub fn join(curves: &[Curve], tol: f64) -> Result<Curve, &'static str> {
     }
     Ok(from_h(p, &knots, &pw))
 }
+
+pub struct CurvePair {
+    pub s: f64,
+    pub t: f64,
+    pub d: f64,
+}
+
+/// `curveCurve(A, B)`: closest pair of parameters (polyline samples then Newton on |A(s) − B(t)|²).
+pub fn curve_curve(a: &Curve, b: &Curve) -> CurvePair {
+    let (a0, a1) = domain(a);
+    let (b0, b1) = domain(b);
+    let k = 96usize;
+    let mut best = (a0, b0, f64::INFINITY);
+    for i in 0..=k {
+        let s = a0 + (a1 - a0) * i as f64 / k as f64;
+        let p = point(a, s);
+        let q = closest_param(b, p, None);
+        if q.2 < best.2 {
+            best = (s, q.0, q.2);
+        }
+    }
+    let (mut s, mut t) = (best.0, best.1);
+    for _ in 0..40 {
+        let da = derivs(a, s, 2);
+        let db = derivs(b, t, 2);
+        let r = v::sub(&da[0], &db[0]);
+        let f = v::dot(&r, &da[1]);
+        let g = -v::dot(&r, &db[1]);
+        let j00 = v::dot(&da[1], &da[1]) + v::dot(&r, &da[2]);
+        let j01 = -v::dot(&da[1], &db[1]);
+        let j11 = v::dot(&db[1], &db[1]) - v::dot(&r, &db[2]);
+        let det = j00 * j11 - j01 * j01;
+        if det.abs() < 1e-300 {
+            break;
+        }
+        let ds = -(j11 * f - j01 * g) / det;
+        let dt = -(j00 * g - j01 * f) / det;
+        let sn = (s + ds).clamp(a0, a1);
+        let tn = (t + dt).clamp(b0, b1);
+        let moved = (sn - s).abs() + (tn - t).abs();
+        s = sn;
+        t = tn;
+        if moved < 1e-15 {
+            break;
+        }
+    }
+    let d = v::dist(&point(a, s), &point(b, t));
+    if d <= best.2 { CurvePair { s, t, d } } else { CurvePair { s: best.0, t: best.1, d: best.2 } }
+}

@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 92
+
+- `FP14.modelcraft.92`: **cc-nurbs curveCurve** (0.8 SU.747b): `nurbs_curve::curve_curve` (closest pair of parameters:
+  97 samples along A, each with closest_param on B, then up to 40 Newton steps on |A(s) − B(t)|² with partial
+  derivatives, clamped; keeps the better) returning CurvePair {s, t, d}; test checks parallel lines 1 apart, crossing
+  lines (distance 0 at s=0.5) and a separated segment (endpoint gap 1). All 7 nurbs_curve tests pass. Open: construct
+  network/extend, fit rebuildToTolerance/curveFromPolyline, closestPoint pole handling, the mesh modules; print-split
+  splitForPrint/connectors/numbers/sheet/zip and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 91
 
 - `FP14.modelcraft.91`: **cc-nurbs construct offset and rebuild** (0.8 SU.747b): `offset(s, d, tol, maxCvs)` (reparametrise

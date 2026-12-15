@@ -184,3 +184,21 @@ fn curve_join() {
     assert_eq!(join(&[a, gap], 1e-6).err(), Some("nurbs.err.join_gap"));
     assert_eq!(join(&[], 1e-6).err(), Some("nurbs.err.cv_count"));
 }
+
+#[test]
+fn curve_curve_closest() {
+    let a = line([0.0, 0.0, 0.0], [1.0, 0.0, 0.0]);
+    let b = line([0.0, 1.0, 0.0], [1.0, 1.0, 0.0]);
+    let r = curve_curve(&a, &b);
+    assert!((r.d - 1.0).abs() < 1e-9, "parallel lines 1 apart, got {}", r.d);
+    assert!((0.0..=1.0).contains(&r.s) && (0.0..=1.0).contains(&r.t));
+    // crossing lines: the vertical line at x=0.5 meets the x-axis
+    let v = line([0.5, -1.0, 0.0], [0.5, 1.0, 0.0]);
+    let r2 = curve_curve(&a, &v);
+    assert!(r2.d < 1e-9, "crossing lines distance {}", r2.d);
+    assert!((r2.s - 0.5).abs() < 1e-9, "s at the crossing {}", r2.s);
+    // a gap to segments that do not overlap in parameter
+    let far = line([2.0, 0.0, 0.0], [3.0, 0.0, 0.0]);
+    let r3 = curve_curve(&a, &far);
+    assert!((r3.d - 1.0).abs() < 1e-9 && (r3.s - 1.0).abs() < 1e-9 && r3.t.abs() < 1e-9);
+}
