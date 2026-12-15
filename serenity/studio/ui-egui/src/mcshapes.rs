@@ -237,6 +237,36 @@ impl ModelView {
                 }
                 Some(Ok(()))
             }
+            "shapes-drag" => {
+                let mut it = arg.splitn(2, ':');
+                let what = it.next().unwrap_or("");
+                let id = it.next().unwrap_or("");
+                match what {
+                    "shape" => {
+                        let mut sizes = cc_m3d::shapeshelf::default_sizes(id).unwrap_or_default();
+                        if let Some(d) = self.shapes_dlg.clone()
+                            && d.kind == "shape"
+                            && d.id == id
+                            && let Ok(parsed) = self.sh_sizes(&d)
+                        {
+                            sizes = parsed;
+                        }
+                        if !sizes.is_empty() {
+                            self.tools.shapes_kind = "shape".into();
+                            self.tools.shapes_id = id.to_string();
+                            self.tools.shapes_sizes = sizes;
+                        }
+                    }
+                    "start" => self.tools.set_shape_start(id),
+                    _ => {}
+                }
+                if self.tools.shapes_kind != "shape" || self.tools.shapes_id == id {
+                    self.shape_drag = Some(arg.to_string());
+                    self.shape_drag_tool = self.tools.name.clone();
+                    self.set_tool("shapes");
+                }
+                Some(Ok(()))
+            }
             "shapes-mine-pick" => {
                 if let Some(d) = self.shapes_dlg.as_mut() {
                     d.kind = "mine".into();
@@ -544,8 +574,12 @@ impl ModelView {
                             let key = format!("sh.start.{}", kebab(id));
                             let label = mt(&key, &[]);
                             let label = if label == key { (*id).to_string() } else { label };
-                            if starter_tile(ui, id, &label, d.kind == "starter" && d.start == *id) {
+                            let (clicked, dragged) = starter_tile(ui, id, &label, d.kind == "starter" && d.start == *id);
+                            if clicked {
                                 a = Some(format!("shapes-start:{id}"));
+                            }
+                            if dragged {
+                                a = Some(format!("shapes-drag:start:{id}"));
                             }
                         }
                     });
@@ -561,8 +595,12 @@ impl ModelView {
                     egui::ScrollArea::vertical().max_height(180.0).show(ui, |ui| {
                         ui.horizontal_wrapped(|ui| {
                             for (id, label) in &list {
-                                if shape_tile(ui, id, label, d.kind == "shape" && d.id == *id) {
+                                let (clicked, dragged) = shape_tile(ui, id, label, d.kind == "shape" && d.id == *id);
+                                if clicked {
                                     a = Some(format!("shapes-pick:{id}"));
+                                }
+                                if dragged {
+                                    a = Some(format!("shapes-drag:shape:{id}"));
                                 }
                             }
                         });
@@ -634,8 +672,9 @@ fn shape_label(id: &str) -> String {
 }
 
 /// Draw the recipe's small picture (its icon faces) inside a clickable 52 px tile.
-fn shape_tile(ui: &mut egui::Ui, id: &str, label: &str, selected: bool) -> bool {
+fn shape_tile(ui: &mut egui::Ui, id: &str, label: &str, selected: bool) -> (bool, bool) {
     let mut clicked = false;
+    let mut dragged = false;
     ui.vertical(|ui| {
         let (resp, painter) = ui.allocate_painter(egui::vec2(52.0, 52.0), egui::Sense::click());
         let r = resp.rect;
@@ -649,13 +688,17 @@ fn shape_tile(ui: &mut egui::Ui, id: &str, label: &str, selected: bool) -> bool 
         if resp.clicked() {
             clicked = true;
         }
+        if resp.drag_started() {
+            dragged = true;
+        }
         ui.label(egui::RichText::new(label).small());
     });
-    clicked
+    (clicked, dragged)
 }
 
-fn starter_tile(ui: &mut egui::Ui, id: &str, label: &str, selected: bool) -> bool {
+fn starter_tile(ui: &mut egui::Ui, id: &str, label: &str, selected: bool) -> (bool, bool) {
     let mut clicked = false;
+    let mut dragged = false;
     ui.vertical(|ui| {
         let (resp, painter) = ui.allocate_painter(egui::vec2(52.0, 52.0), egui::Sense::click());
         let r = resp.rect;
@@ -669,9 +712,12 @@ fn starter_tile(ui: &mut egui::Ui, id: &str, label: &str, selected: bool) -> boo
         if resp.clicked() {
             clicked = true;
         }
+        if resp.drag_started() {
+            dragged = true;
+        }
         ui.label(egui::RichText::new(label).small());
     });
-    clicked
+    (clicked, dragged)
 }
 
 fn draw_icon(painter: &egui::Painter, r: egui::Rect, solid: &cc_m3d::shapeshelf::Shape) {

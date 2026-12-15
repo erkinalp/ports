@@ -167,6 +167,9 @@ pub struct ModelView {
     pub mine: crate::mcshapes::SessionMine,
     /// the dialog settings and My shapes kept with the app's settings (`modelcraft.extras`; the JS localStorage keys)
     pub ui_prefs: serde_json::Value,
+    /// a Shapes shelf tile being dragged into the view (the kind:id payload) and the tool to go back to after the drop
+    pub shape_drag: Option<String>,
+    pub shape_drag_tool: String,
     pub(crate) sub_cutter: Option<Option<f64>>,
     /// the Stretch this copy dialog (mcstretch.rs)
     pub stretch_dlg: Option<crate::mcstretch::StretchDlg>,
@@ -304,6 +307,8 @@ impl ModelView {
             shapes_dlg: None,
             mine: crate::mcshapes::SessionMine::default(),
             ui_prefs: serde_json::Value::Null,
+            shape_drag: None,
+            shape_drag_tool: String::new(),
             sub_cutter: None,
             stretch_dlg: None,
             sel_light: None,
@@ -552,6 +557,21 @@ impl ModelView {
         let resp = ui.allocate_rect(rect, Sense::click_and_drag());
         let (w, h) = self.pinned_size.unwrap_or((f64::from(rect.width()), f64::from(rect.height())));
         self.tools.host.cam.set_size(w, h);
+        // a Shapes shelf tile dropped in the view places itself through the Shapes tool at the drop point
+        if self.shape_drag.is_some() && ui.input(|i| i.pointer.any_released()) {
+            if let Some(p) = ui.input(|i| i.pointer.interact_pos())
+                && rect.contains(p)
+            {
+                let x = f64::from(p.x - rect.min.x);
+                let y = f64::from(p.y - rect.min.y);
+                let _ = self.tools.down(&cc_m3d_tools::tools::Ev::at(x, y));
+            }
+            self.shape_drag = None;
+            let prev = self.shape_drag_tool.clone();
+            if !prev.is_empty() {
+                self.set_tool(&prev);
+            }
+        }
         self.input(ui, &resp, rect);
         self.sync_ctx();
         self.after_pointer();

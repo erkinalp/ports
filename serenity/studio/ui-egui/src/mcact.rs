@@ -422,8 +422,8 @@ impl ModelView {
                 let i = num(arg)?;
                 self.go_scene(i as usize);
             }
-            "shapes" | "shapes-cancel" | "shapes-pick" | "shapes-letter" | "shapes-start" | "shapes-mine-pick" | "shapes-mine-keep"
-            | "shapes-mine-delete" | "shapes-mine-rename" | "shapes-insert" => match self.shapes_act(name, arg) {
+            "shapes" | "shapes-cancel" | "shapes-drag" | "shapes-pick" | "shapes-letter" | "shapes-start" | "shapes-mine-pick"
+            | "shapes-mine-keep" | "shapes-mine-delete" | "shapes-mine-rename" | "shapes-insert" => match self.shapes_act(name, arg) {
                 Some(r) => r?,
                 None => return Err(format!("model.edit: unknown action {name}")),
             },

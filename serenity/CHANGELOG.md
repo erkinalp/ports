@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 58
+
+- `FP14.modelcraft.58`: **drag from the Shapes shelf** (0.14 MW.445): dragging a recipe or starter tile starts a placement
+  (the tile sets the Shapes tool state, switches to the Shapes tool, remembers the previous tool); releasing over the
+  view runs the Shapes tool at the drop point (snap and place through its `down`), then returns to the previous tool;
+  dragging outside cancels. Open: dragging letters and kept shapes.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 57
 
 - `FP14.modelcraft.57`: **dialog settings and My shapes persistence** (0.14): `McSet` gains `extras` (carried in settings.json
