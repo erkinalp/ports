@@ -23,6 +23,7 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.61`: frame-solve equivalentLoads and local load pieces (0.9/0.10).
 - `FP14.detailcraft.60`: frame-concrete problemsOf (RC fail/partial and seismic drift problems) (0.8 SU.1056).
 - `FP14.detailcraft.59`: loads-sources catalogue (DATE_READ/SOURCES/UNCONFIRMED) (0.9 SU.1056b).
 - `FP14.detailcraft.58`: frame-concrete seismicCases from ELF on diaphragms (0.8 SU.1056).

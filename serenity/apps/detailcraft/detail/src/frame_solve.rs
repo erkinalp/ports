@@ -243,6 +243,101 @@ pub fn _keep(_: V3) -> f64 {
     0.0
 }
 
+fn gv(o: &Value, k: &str) -> f64 {
+    o.get(k).and_then(Value::as_f64).unwrap_or(0.0)
+}
+/// `equivalentLoads(piece, L)`: equivalent local nodal loads (12) of a point or distributed load piece.
+pub fn equivalent_loads(piece: &Value, l: f64) -> Value {
+    let mut p = [0.0f64; 12];
+    let comp = piece.get("comp").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let mut add = |xi: f64, q: f64| {
+        let n1 = 1.0 - 3.0 * xi * xi + 2.0 * xi.powi(3);
+        let n2 = l * (xi - 2.0 * xi * xi + xi.powi(3));
+        let n3 = 3.0 * xi * xi - 2.0 * xi.powi(3);
+        let n4 = l * (-xi * xi + xi.powi(3));
+        if comp == 0 {
+            p[0] += q * (1.0 - xi);
+            p[6] += q * xi;
+        } else if comp == 1 {
+            p[1] += q * n1;
+            p[5] += q * n2;
+            p[7] += q * n3;
+            p[11] += q * n4;
+        } else {
+            p[2] += q * n1;
+            p[4] -= q * n2;
+            p[8] += q * n3;
+            p[10] -= q * n4;
+        }
+    };
+    if piece.get("kind").and_then(Value::as_str) == Some("point") {
+        add(gv(piece, "a") / l, gv(piece, "P"));
+    } else {
+        let a = gv(piece, "a");
+        let b = gv(piece, "b");
+        let (w1, w2) = (gv(piece, "w1"), gv(piece, "w2"));
+        let h = (b - a) / 2.0;
+        for (g, wt) in GAUSS4 {
+            let x = a + h * (g + 1.0);
+            add(x / l, (w1 + (w2 - w1) * (x - a) / (b - a)) * wt * h);
+        }
+    }
+    json!(p)
+}
+/// `pieces(load, ax)`: local load pieces of one member load, global directions split onto the local axes.
+pub fn pieces(load: &Value, ax: &Value) -> Vec<Value> {
+    let l = gv(ax, "L");
+    let dir = load.get("dir").and_then(Value::as_str).unwrap_or("");
+    let c: Vec<f64> = match dir {
+        "x" => vec![1.0, 0.0, 0.0],
+        "y" => vec![0.0, 1.0, 0.0],
+        "z" => vec![0.0, 0.0, 1.0],
+        _ => {
+            let g = if dir == "X" {
+                [1.0, 0.0, 0.0]
+            } else if dir == "Y" {
+                [0.0, 1.0, 0.0]
+            } else {
+                [0.0, 0.0, 1.0]
+            };
+            ["ex", "ey", "ez"]
+                .iter()
+                .map(|k| {
+                    let v: Vec<f64> = ax.get(*k).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+                    (0..3).map(|i| v.get(i).copied().unwrap_or(0.0) * g[i]).sum()
+                })
+                .collect()
+        }
+    };
+    let mut out = Vec::new();
+    for (k, ck) in c.iter().enumerate() {
+        if ck.abs() < 1e-15 {
+            continue;
+        }
+        if load.get("type").and_then(Value::as_str) == Some("point") {
+            let a = gv(load, "a");
+            if a > l + 1e-9 {
+                continue;
+            }
+            out.push(json!({ "comp": k, "kind": "point", "a": a.min(l), "P": gv(load, "P") * ck }));
+        } else {
+            let la = load.get("a").and_then(Value::as_f64).unwrap_or(0.0);
+            let lb = load.get("b").and_then(Value::as_f64).unwrap_or(l);
+            let a = 0.0f64.max(l.min(la));
+            let b = 0.0f64.max(l.min(lb));
+            if b - a < 1e-9 {
+                continue;
+            }
+            let w1 = gv(load, "w");
+            let w2 = load.get("w2").and_then(Value::as_f64).unwrap_or(w1);
+            let span = lb - la;
+            let at = |x: f64| if span > 0.0 { w1 + (w2 - w1) * (x - la) / span } else { w1 };
+            out.push(json!({ "comp": k, "kind": "dist", "a": a, "b": b, "w1": at(a) * ck, "w2": at(b) * ck }));
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -275,5 +370,19 @@ mod tests {
         assert_eq!(e["defl"]["x"].as_f64(), Some(500.0));
         assert!((e["defl"]["value"].as_f64().unwrap_or(0.0) - 0.07443039225591876).abs() < 1e-12);
         assert!((e["defl"]["ratio"].as_f64().unwrap_or(0.0) - 13435.371891654639).abs() < 1e-6);
+        let p1 = equivalent_loads(&json!({ "comp": 0, "kind": "point", "a": 500.0, "P": 1000.0 }), 1000.0);
+        assert_eq!(p1, json!([500.0, 0.0, 0.0, 0.0, 0.0, 0.0, 500.0, 0.0, 0.0, 0.0, 0.0, 0.0]));
+        let p2 = equivalent_loads(&json!({ "comp": 2, "kind": "dist", "a": 0.0, "b": 1000.0, "w1": -10.0, "w2": -20.0 }), 1000.0);
+        assert!((p2[2].as_f64().unwrap_or(0.0) + 6500.0).abs() < 1e-9);
+        assert!((p2[4].as_f64().unwrap_or(0.0) - 1166666.6666666658).abs() < 1e-6);
+        assert!((p2[8].as_f64().unwrap_or(0.0) + 8499.999999999998).abs() < 1e-6);
+        assert!((p2[10].as_f64().unwrap_or(0.0) + 1333333.3333333337).abs() < 1e-6);
+        let ax = json!({ "L": 1000.0, "ex": [1.0, 0.0, 0.0], "ey": [0.0, 1.0, 0.0], "ez": [0.0, 0.0, 1.0] });
+        let pcs = pieces(&json!({ "type": "udl", "dir": "Z", "w": -10.0 }), &ax);
+        assert_eq!(pcs.len(), 1);
+        assert_eq!(pcs[0]["comp"], json!(2));
+        assert_eq!(pcs[0]["a"].as_f64(), Some(0.0));
+        assert_eq!(pcs[0]["b"].as_f64(), Some(1000.0));
+        assert_eq!(pcs[0]["w1"].as_f64(), Some(-10.0));
     }
 }
