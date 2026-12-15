@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 63
+
+- `FP14.modelcraft.63`: **swept solid: the straight slide** (0.14 MW.122): `cc_io_m3d::swept` (`slide_solid`,
+  `is_closed`, `signed_volume`, ready guards and the hulls/union through the manifold kernel, corners on the binary
+  grid, output snapped to 1 µm, closed and volume checks); the JS slide assertions are ported (30, diagonal, negative,
+  slanted, short, L with the notch kept, zero-slide/not-solid/too-fine, inside-out copy) with 1 mm³ volume tolerances
+  for the Rust kernel's output precision. Open: `turnSolid`, `keepSolid`, `turnSteps`, the shell tidy/apart/widen and
+  the swept-solid UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 62
 
 - `FP14.modelcraft.62`: **grid bin used plates and placement units** (0.14 MW.474): `gb_used_plates` counts the plates

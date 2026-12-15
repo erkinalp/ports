@@ -52,6 +52,7 @@ pub mod skp;
 pub mod solids;
 pub mod stl;
 pub mod strokefont;
+pub mod swept;
 pub mod text3d;
 pub mod util;
 pub mod woodjoint_solid;
