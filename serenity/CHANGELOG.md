@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the trackpad wheel pad
+
+- **`cc_markup::wheel_pad`** (`wheel-pad.js`, 0.7 D7.56): PadDetector (is_swipe, until).
+- **Tests**: `apps/markupcraft/markup/tests/wheel_pad.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes (60 test result lines).
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the PDF font faces
 
 - **`cc_markup::font_faces`** (`font-faces.js`, FX.960): FACES, clean_face, base_font, font_key, da_name, CSS_FAMILY,

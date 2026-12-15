@@ -280,6 +280,12 @@
   7 cleanName, folderPaths, buildTree, objectsIn, 7 move-object plans, 8 move-folder plans, 3 drop-folder, 4
   remove-folder, 7 searches, 2 stillEmpty).
 
+- **M.14/input, the trackpad wheel pad (`wheel-pad.js`), done.** `cc_markup::wheel_pad::PadDetector` (until; is_swipe):
+  ctrlKey or a deltaMode that is not 0 (a missing one too) → false; a mouse-wheel step (dx 0 and either a finite non-zero
+  wheelDeltaY multiple of 120, or an integer |dy| ≥ 50) → false; anything else with a sideways part, a fractional dy or
+  |dy| < 50 → a swipe (until = timeStamp + 400); an integer |dy| ≥ 50 without the step conditions → false, until
+  unchanged. 1 test (`tests/wheel_pad.rs`) pinned against the JS module run under node (14 wheel-event cases + until).
+
 - **M.14, the PDF font faces (`font-faces.js`), done.** `cc_markup::font_faces`: FACES (helv/times/courier), `clean_face`
   ('times'/'courier' else 'helv'), `base_font` (Helvetica/Times/Courier × regular/bold/italic/bold-italic PostScript
   names), `font_key` (F<face>b/i), `da_name` (Helv/TiRo/Cour forms), CSS_FAMILY (3), the four Times WinAnsi width tables

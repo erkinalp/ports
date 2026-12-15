@@ -116,6 +116,7 @@ pub mod unittable;
 pub mod util;
 pub mod vecdiff;
 pub mod voice;
+pub mod wheel_pad;
 pub mod worksheet;
 pub mod xlsx;
 
