@@ -68,6 +68,7 @@ pub mod points;
 pub mod predicates;
 pub mod profile;
 pub mod project;
+pub mod route;
 pub mod script;
 pub mod script_contour;
 pub mod script_gis;

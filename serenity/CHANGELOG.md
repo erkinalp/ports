@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **C9 route.js** (`FP14.civilcraft.44`): the best route across the terrain — A* over (cell, heading), grade and curve
+  limits, forbid / avoid / prefer polygons, earthwork across the road width, route stats / curves / profile; 7 tests from
+  test-civilcraft-route.
 - **Full GIS analysis tabs and attribute table** (`FP14.civilcraft.43`): the five analysis sub-tabs; the table filter, sort,
   selection (click / ctrl / shift / Space, shown / invert / clear / zoom / make), selection measure total and cell
   keyboard focus / editor (arrows, Tab, Enter / F2, double-click).

@@ -667,6 +667,24 @@ baseline is listed here.
   Space toggles the row), double-click opens the value editor with the cell's value, Enter applies, and the selection is
   the same `gis_selection` the plan draws. The virtual rows still render through `ScrollArea::show_rows`.
 
+- **Corridor route across the terrain (FP14.civilcraft.44).** `cc_civil::route` is `route.js`: `directions(k)` (the primitive
+  headings within k, sorted by angle), `find_route(ground, from, to, opts)` with the closure ground `elevationAt(x, y)`,
+  the options `cell`, `maxGrade`, `minRadius`, `width`, `sideSlope`, `unitCost`, `earthCost`, `gradeWeight`, `maxStates`,
+  `bounds`, `forbid` / `avoid` / `prefer` (each a polygon of `{x, y}` or `[x, y]` points, or `{poly, factor}`; rings are
+  closed for the point test), the A* over (cell, heading) state indexed by cell × heading, the cell from the distance or the
+  option, K from the min radius (clamped 1..6), the turns allowed by `(l1 + l2) / (2R)`, the grade limit, the cost with the
+  polygon factor and the grade weight, the width / earthwork cut and fill across the slope at the step's middle, the cap on
+  states shrinking the cell, the end tolerance and the goal test, the snapped distance, the path reconstructed from the
+  previous states and tidied of straight-line middles, and the result fields `found`, `path`, `length`, `cost`, `maxGrade`,
+  `minRadius`, `earthwork`, `cut`, `fill`, `steps`, `snapped`, `cell`, `K`, `expanded`; the reasons `same` / `off-ground` /
+  `forbidden-end` / `unreachable` / `unreachable-curve`. `route_stats` (length, max grade, cut / fill along the line sampled
+  every ~width, the min radius), `route_curves`, `min_radius_of`, `route_profile` and `read_path`; the script / UI entry of
+  `route.js` (eg-agent.js / eg-ui.js) and the wizard around it are open. 7 tests (`apps/civilcraft/civil/tests/route.rs`)
+  from test-civilcraft-route: the primitive headings, the straight line, the ridge pass and its 1 % refusal, the curve
+  limit, the forbidden wall gap / closed wall, the bog, the earthwork by hand. The other C9 modules (`point-controls.js`,
+  `offset-alignment.js`, `corridor-objects.js`, `intersection.js`, `junction.js`, `junction-corner.js`) and the template
+  editor remain open.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
