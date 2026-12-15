@@ -210,6 +210,11 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   (code/grade defaults, overrides, eq/torsionFree, NA), `shapeOf` I-shape records and `utilRamp`. One test on defaults,
   EN/ASCE grades, overrides, NA cleaning, shape records and ramp. Open: `checkFrame` (AISC/EN/hollow member checks),
   weld checks, joint checks and the DesignChecks UI rows.
+- **D41, weld group foundation (FP14.detailcraft.39).** `cc_detail::frame_weld` ports `FEXX_E70`/`BETA_W`/`MIN_LEG`,
+  `cleanWeldSettings` (through `cleanDesign`), `groupProps` (line-section centroid/Iy/Iz/Iyz/Ip), `centroidActions`,
+  `lineForceAt` (elastic vector line forces), `segmentChecks` (AISC/EN fillet + base shear + CJP butt) and
+  `minLegAISC`. 1 test against node oracle values for a two-segment fillet group and both code families. Open:
+  `checkWelds` over solved frame/combos, `perimeterSegments`, `weldTables` and the joint/DesignChecks UI.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
