@@ -96,6 +96,7 @@ pub mod unittable;
 pub mod util;
 pub mod vecdiff;
 pub mod voice;
+pub mod worksheet;
 pub mod xlsx;
 
 pub use model::{Env, Markup, Store};

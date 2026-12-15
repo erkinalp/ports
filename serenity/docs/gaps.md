@@ -235,6 +235,15 @@
   `write_xlsx(sheets, title, compress, now_ms, zone)` keeps its signature and uses creator 'CadCraft', currency '$',
   the workbook and zip dated now. One test (`tests/xlsx_shared.rs`) pinned to the JS module's exact bytes (compress
   off, TZ=UTC), the STYLE table, the formula-looking text cases, the sheet names, the refs and the filter range.
+- **M.14 (in part), the worksheet formula language (`worksheet.js`, 0.8 LA.8).** `cc_markup::worksheet` — the tokenizer
+  (`tokenize`), the precedence parser `parse_expr` (operators + - * / % ^ & = <> < <= > >=, unary minus, fields by
+  name or in brackets, the 16 functions; the token/expression/depth limits; the parse error messages "<code> at <pos>":
+  too-long, number, unclosed-text, unclosed-field, character, expected X, too-deep, missing, function, unexpected),
+  the AST (`Ast`, `ast_to_value`) and `eval_expr` (number coercion, string rendering, comparisons, `&` join, `if`, and,
+  or, not, round, ceil, floor, abs, sqrt, min, max, concat, upper, lower, len, text; a cell error and a non-finite
+  number as their code strings "#ERR"/"#DIV/0"; a missing field as null). One test (`tests/worksheet.rs`) pinned against
+  the JS module run under node (11 ASTs, 24 evaluations and 6 parse errors). Open: clean_worksheet, run_worksheet,
+  to_csv, to_xlsx_sheet, table_layout, fields_of; `tables/formula.js` rides on this.
 
 ## MarkupCraft 0.14.0 (forward-port)
 

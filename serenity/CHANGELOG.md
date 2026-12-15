@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the worksheet formula language
+
+- **`cc_markup::worksheet`** (`worksheet.js`, the formula language — 0.8 LA.8): the tokenizer, `parse_expr`, the AST
+  (`ast_to_value`) and `eval_expr` — the operators, fields by name or in brackets, the 16 functions, the #ERR/#DIV/0
+  code strings and the parse error messages.
+- **Tests**: `apps/markupcraft/markup/tests/worksheet.rs` — 1 test pinned against the JS module run under node (11
+  ASTs, 24 evaluations, 6 parse errors). The full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the shared workbook writer
 
 - **`cc_markup::xlsx`** (`tables/xlsx.js`, 0.10 BK.39): the workbook writer is now the shared one — 12 styles
