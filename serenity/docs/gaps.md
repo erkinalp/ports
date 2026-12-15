@@ -126,6 +126,23 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
 
 ## PartCraft against 0.14.0
 
+- **P9.2, taper-mesh.js and the thin-wall kernel callers (FP14.partcraft.30).** `cc_part::taper_mesh` ports `taperLoops`
+  (chains from `thin_region`, the same outer-with-holes grouping and regionsAt selection, outer turned counter-clockwise
+  and holes clockwise), `levelOf` (each loop offset by d with `offsetChain` and the spline's chord count, the same
+  sign / `offsetHolds` fold check and the hole-inside-outer / loops-not-inside-each-other checks), `taperPoints` (the
+  guard mapping a spline corner to `model.thin.spline_corner` and a fold to `model.taper.too_large`) and `taperSurfs`
+  (the named line planes with their span widening past the line's ends when the taper widens, the cone of an arc /
+  circle with `k = |tn|` and the arc's radius at height z, spline sides `other`). `feat_extrude` now applies
+  `thin_region::thin_feature` at its top (the wall sketch replaces the drawn sketch and picked contours are cleared) and
+  `feat_revolve` builds its profile from `thin_region::thin_sketch` of the sketch without the solid axis line, as
+  kernel.js does. 3 unit tests of the taper parts pinned against the JS module run under node (tight loops of a square
+  with a hole, levels in / out with the hole growing, zero offset, taper points, too-large refusal, line plane and cone
+  surfaces) and 1 kernel test (a 40×20×10 block as a thin wall: side in 1160 mm³, out 1240 mm³, mid 1200 mm³, and a
+  wall too thick refused with a message); 99 cc-part tests. Shared files: none. Open: `taperSolid` (it needs
+  `Manifold.warp`, the 32-bit round trip back to the exact 64-bit corners, which `cc-manifold` does not expose; the
+  kernel's `taper` / twist+taper and the slanted-end taper reach stay refused with `kernel.mesh.taper`),
+  `taperSurfs` is not called by the kernel yet, sketch text loops in `chains_of`, the rest of P9.
+
 - **P9.1, thin-region.js — offsetting a sketch's outlines (FP14.partcraft.29).** `cc_part::thin_region` ports `chains_of`
   (the sketch's non-construction lines / arcs / circles / splines as open and closed chains walked end to end, end nodes
   within 10× the sketch tolerance, loose ends first, branches, zero-length lines and circles without size refused with
@@ -140,8 +157,7 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   module run under node (triangle in / out / mid, open chain, circle, arc, chains of lines and circles, mitred offset,
   signed area / point-in / touch, fold refusal, region clearing); 95 cc-part tests. Open: sketch text loops
   (`sketch-text.js` `allTextLoops` is not ported — `chains_of` ignores `sk.texts`; `thin_sketch` refuses a sketch with
-  text as the JS does), `taper-mesh.js` (`taperLoops`, `levelOf`, `taperPoints`, `taperSolid`, `taperSurfs`) and the
-  kernel callers (`thinFeature` in extrude / revolve, thin wall and taper features), the rest of P9.
+  text as the JS does), the kernel's taper feature and `taperSolid` (see P9.2), the rest of P9.
 
 - **P7.9, meshimport.js's STL and OBJ readers (FP14.partcraft.18).** `cc_part::mesh_import` ports `meshFormat`
   (extension then the zip magic), `readStl` (binary when 84 + 50 n equals the size; ASCII `solid`/`vertex`/`endloop`

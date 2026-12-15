@@ -375,7 +375,7 @@ fn side_candidates(
 }
 
 /// brep-design.js `regionsAt(loops, pts, fail)` → `[{ outer, holes }]`.
-fn regions_at(loops: &[Vec<P2>], pts: &[Value]) -> FR<Vec<(usize, Vec<usize>)>> {
+pub(crate) fn regions_at(loops: &[Vec<P2>], pts: &[Value]) -> FR<Vec<(usize, Vec<usize>)>> {
     let contains = |i: usize, p: P2| loops.get(i).is_some_and(|l| sketch::inside_loops(core::slice::from_ref(l), p));
     let first = |i: usize| loops.get(i).and_then(|l| l.first()).copied().unwrap_or([f64::NAN, f64::NAN]);
     let depth: Vec<usize> = (0..loops.len())
@@ -571,7 +571,13 @@ fn feat_sketch(f: &Value, ctx: &mut Ctx) -> FR<Out> {
 /// `FEATURES.extrude`.
 fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
     let (_, skv, sketch_frame) = sketch_of(ctx, jv::s(f, "sketch"))?;
-    let sk = &skv;
+    // MW.168: Thin wall builds from the wall's own outlines (and a picked contour no longer applies)
+    let thin_owned: Option<(Value, Value)> =
+        if jv::truthy(f.get("thin")) { Some(crate::thin_region::thin_feature(f, &skv)?) } else { None };
+    let (f, sk): (&Value, &Value) = match &thin_owned {
+        Some((f2, w)) => (f2, w),
+        None => (f, &skv),
+    };
     let op = js::str_of(f.get("op"));
     let sign = (if op == "cut" { -1.0 } else { 1.0 }) * (if jv::truthy(f.get("reverse")) { -1.0 } else { 1.0 });
     // start-offset.js: everything below is measured from the start plane (the sketch plane, an offset, or a face)
@@ -651,7 +657,13 @@ fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
             let mut o = tp.o;
             if end == "offset" {
                 let un = v::dot(u, tp.n);
-                let side = if un > 0.0 { 1.0 } else if un < 0.0 { -1.0 } else { 1.0 };
+                let side = if un > 0.0 {
+                    1.0
+                } else if un < 0.0 {
+                    -1.0
+                } else {
+                    1.0
+                };
                 o = v::sub(tp.o, v::mul(tp.n, side * n(f, "offset")));
             }
             let nrm = tp.n;
@@ -856,9 +868,15 @@ fn feat_revolve(f: &Value, ctx: &mut Ctx) -> FR<Out> {
         }
         c
     };
+    // MW.168: the wall follows the drawn line, not the axis
+    let thin_sk: Option<Value> = if jv::truthy(f.get("thin")) {
+        Some(crate::thin_region::thin_sketch(&sk_no_axis, f.get("thin").unwrap_or(&Value::Null))?)
+    } else {
+        None
+    };
     let res = ctx.resolution();
-    let mut pr = sketch::profile(&sk_no_axis, res);
-    if pr.is_err() && !axis_construction {
+    let mut pr = sketch::profile(thin_sk.as_ref().unwrap_or(&sk_no_axis), res);
+    if pr.is_err() && !axis_construction && thin_sk.is_none() {
         pr = sketch::profile(sk, res);
     }
     let pr = pr.map_err(|e| e.error)?;
@@ -1813,6 +1831,25 @@ mod tests {
         let f3 = r.results.get("f3").cloned().unwrap_or(Value::Null);
         assert_eq!(jv::s(&f3, "status"), "skipped");
         assert!(!jv::s(&f3, "message").is_empty());
+    }
+
+    #[test]
+    fn a_thin_wall_extrude_builds_the_wall_between_the_outline_and_its_offset() {
+        // thin-region.js thinFeature: the wall sketch replaces the drawn sketch and picked contours no longer apply
+        for (side, want) in [("in", 1160.0), ("out", 1240.0), ("mid", 1200.0)] {
+            let p = extrude_with(&[("thin", serde_json::json!({"t": 1.0, "side": side}))]);
+            let r = regenerate(&p, None);
+            let f2 = r.results.get("f2").cloned().unwrap_or(Value::Null);
+            assert_eq!(jv::s(&f2, "status"), "ok", "{side}: {f2}");
+            let v = r.stats.as_ref().map(|s| jv::n(s, "volume")).unwrap_or_default();
+            assert!((v - want).abs() < 1e-6, "{side}: volume {v}, want {want}");
+        }
+        // a wall too thick for the outline is refused with its message
+        let p = extrude_with(&[("thin", serde_json::json!({"t": 30.0, "side": "in"}))]);
+        let r = regenerate(&p, None);
+        let f2 = r.results.get("f2").cloned().unwrap_or(Value::Null);
+        assert_ne!(jv::s(&f2, "status"), "ok");
+        assert!(!jv::s(&f2, "message").is_empty());
     }
 
     #[test]

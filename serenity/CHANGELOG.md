@@ -27,6 +27,9 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Taper outlines and thin walls** (FP14.partcraft.30): `cc_part::taper_mesh` (`taperLoops`, `levelOf`, `taperPoints`,
+  `taperSurfs`) and `feat_extrude` / `feat_revolve` building a Thin wall from the wall sketch; `taperSolid` stays
+  open until `cc-manifold` has `Manifold.warp`.
 - **Thin walls and sketch offsets** (FP14.partcraft.29): `cc_part::thin_region` is `thin-region.js` — chain walking,
   mitred offsets with refusals, point / touch checks, the Thin wall sketch (`thinSketch`) and `thinFeature`.
 - **STEP styles and STEP mesh** (FP14.partcraft.28): `step_styles`, `step_colour_runs`, `read_import_styles` and

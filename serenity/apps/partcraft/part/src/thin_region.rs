@@ -75,10 +75,10 @@ impl Seg {
     fn simple(id: String, ty: &str, a: P2, b: P2) -> Seg {
         Seg { id, ty: ty.to_string(), a, b, ..Seg::default() }
     }
-    fn c(&self) -> P2 {
+    pub fn c(&self) -> P2 {
         self.c.unwrap_or([f64::NAN, f64::NAN])
     }
-    fn r(&self) -> f64 {
+    pub fn r(&self) -> f64 {
         self.r.unwrap_or(f64::NAN)
     }
 }
