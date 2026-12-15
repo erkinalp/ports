@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: formula columns for the table engine
+
+- **`cc_markup::tables_formula`** (`tables/formula.js`, the shared canonical module): `clean_formulas`, `names_of`,
+  `check_formula`, `with_formulas` (the unit powers, the formula functions, bool words, bad-formula words and errors,
+  the appended totals) and `describe_error`.
+- **Tests**: `apps/markupcraft/markup/tests/tables_formula.rs` — 1 test pinned against the JS module run under node.
+  The full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the worksheet engine
 
 - **`cc_markup::worksheet`** (`worksheet.js`, the shared canonical module, whole): the formula language (in .40) plus

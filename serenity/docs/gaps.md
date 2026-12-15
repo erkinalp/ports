@@ -249,8 +249,17 @@
   with listed errors, `Number(v.toFixed(dec))`), `fields_of`, `to_csv` (formula-guarded cells, \r\n rows, total label),
   `to_xlsx_sheet` (head/total styles, column widths, name rules) and `table_layout` (the ruled grid in paper mm). Test
   `tests/worksheet_engine.rs` pinned against the JS module run under node (a grouped/filtered/sorted sheet with every
-  total kind, a formula error, CSV/XLSX/layout, a second sheet, the clean-up edge cases). Open: `tables/formula.js`
-  (formula columns — the takeoff branch has it as the reference); the tasks/UI wiring.
+  total kind, a formula error, CSV/XLSX/layout, a second sheet, the clean-up edge cases). `tables/formula.js` is in too
+  (FP14.markupcraft.42): `cc_markup::tables_formula` — `clean_formulas` (untrusted: label/expr tidy, ≤12 formulas,
+  unique labels (case-folded), the id or the slug with -2/-3, unit only when known, decimals 0–6, the loop check over
+  the label graph with a self-naming formula kept), `names_of`, `check_formula` ({kind} from the result's power,
+  {error}), `with_formulas` (the power arithmetic, a literal taking its neighbour's power, units errors, lengths raised
+  to a written whole power only, round in the formula's unit, min/max pick rule, if with iftest/ifmix, chained
+  formulas, bool columns as 1/0 with the yes/no words, a failing formula's word in every cell plus an error entry, the
+  appended totals/totalVals) and `describe_error`. Test `tests/tables_formula.rs` pinned against the JS module run
+  under node (two 12-formula runs, 25 cleaned formulas, 8 checks, 31 error descriptions). Open: the tasks/UI wiring;
+  the rest of M.13 (unit-settings DOM dialog, onUnitsChange/select wiring, uid/download, makeEl/fillDlWith, undo hook
+  window mounting), M.11 my-objects, M.10 PDF forms, M.12 live, M.15.
 
 ## MarkupCraft 0.14.0 (forward-port)
 
