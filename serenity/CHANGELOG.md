@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 100
+
+- `FP14.modelcraft.100`: **mesh lasso loop** (0.14): `cc_m3d::mesh_lasso` ports thin, makeLoop and inLoop from
+  app/mesh/lasso-select.js (the loop with points closer than step px dropped, the bounds and the scanline even-odd
+  point test); the JS-oracle test (node against the module) pins the thinned loop, bounds and inside [true,false,true]
+  for (5,5), (15,5), (0,0). Open: lassoPick (needs mesh/picker/camera), the remaining mesh modules (sculpt, mesh
+  curves, divide, modifiers, UV, shading, sets, remesh); print-split splitForPrint/connectors/numbers/sheet/zip and the
+  live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 99
 
 - `FP14.modelcraft.99`: **loop cut** (0.12 DC.118): `cc_m3d::loopcut` ports loopcut.js — `ring_of` (faces by edge,
