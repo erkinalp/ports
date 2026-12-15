@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::mesh_ws::{AddFace, CornerSource, Domain, FL_DEAD, Mesh};
 use crate::vec::P3;
-use crate::vec::{add, cross, lerp, mul, norm, sub};
+use crate::vec::{add, cross, dot, lerp, mul, norm, sub};
 
 fn p3(m: &Mesh, v: i32) -> P3 {
     m.pos(v)
@@ -1018,4 +1018,291 @@ pub fn bevel(m: &mut Mesh, edges: &[i32], verts: &[i32], width: f64, segments: u
     }
     made.extend(meets.values());
     Ok(BevelOut { faces: r.faces, verts: made })
+}
+
+// ---- extrude and inset ----
+fn same_face(m: &Mesh, f: i32, map: &HashMap<i32, i32>) -> AddFace {
+    let cs = m.face_corners(f);
+    AddFace {
+        verts: cs.iter().map(|h| map.get(&m.half_edge_vertex(*h)).copied().unwrap_or(m.half_edge_vertex(*h))).collect(),
+        mat: Some(m.face_mat_index(f)),
+        from: Some(f),
+        corners: Some(cs.iter().map(|h| Some(CornerSource::One(*h))).collect()),
+    }
+}
+
+pub struct ExtrudeOut {
+    pub verts: Vec<i32>,
+    pub faces: Vec<i32>,
+    pub sides: Vec<i32>,
+    pub normal: P3,
+}
+
+/// `extrudeRegion(m, faces)`: double the region's vertices, move the faces onto the copies, band the border.
+pub fn extrude_region(m: &mut Mesh, faces: &[i32]) -> Result<ExtrudeOut, &'static str> {
+    let r = live_faces(m, faces);
+    let in_r: HashSet<i32> = r.iter().copied().collect();
+    if r.is_empty() {
+        return Ok(ExtrudeOut { verts: Vec::new(), faces: Vec::new(), sides: Vec::new(), normal: [0.0, 0.0, 1.0] });
+    }
+    let mut map: HashMap<i32, i32> = HashMap::new();
+    let mut n = [0.0; 3];
+    for &f in &r {
+        let t = m.face_normal_raw(f);
+        n = add(n, t);
+        for h in m.face_corners(f) {
+            let v = m.half_edge_vertex(h);
+            if !map.contains_key(&v) {
+                let w = new_vert(m, p3(m, v), v);
+                map.insert(v, w);
+            }
+        }
+    }
+    let mut adds: Vec<AddFace> = r.iter().map(|&f| same_face(m, f, &map)).collect();
+    for &f in &r {
+        for h in m.face_corners(f) {
+            let tw = m.half_edge_twin(h);
+            if tw >= 0 && in_r.contains(&m.half_edge_face(tw)) {
+                continue;
+            }
+            let a = m.half_edge_vertex(h);
+            let b = m.half_edge_next_v(h);
+            let nx = m.half_edge_next(h);
+            adds.push(AddFace {
+                verts: vec![a, b, map.get(&b).copied().unwrap_or(-1), map.get(&a).copied().unwrap_or(-1)],
+                mat: Some(m.face_mat_index(f)),
+                from: Some(f),
+                corners: Some(vec![h, nx, nx, h].into_iter().map(|c| Some(CornerSource::One(c))).collect()),
+            });
+        }
+    }
+    let res = m.replace_faces(&r, &adds, true)?;
+    let faces = res.faces.iter().copied().take(r.len()).collect();
+    let sides = res.faces.iter().copied().skip(r.len()).collect();
+    Ok(ExtrudeOut { verts: map.values().copied().collect(), faces, sides, normal: norm(n) })
+}
+
+pub struct ExtrudeIndOut {
+    pub verts: Vec<i32>,
+    pub faces: Vec<i32>,
+    pub dirs: HashMap<i32, P3>,
+}
+/// `extrudeIndividual(m, faces)`: each face on its own (its own copies and sides).
+pub fn extrude_individual(m: &mut Mesh, faces: &[i32]) -> Result<ExtrudeIndOut, &'static str> {
+    let r = live_faces(m, faces);
+    let mut adds: Vec<AddFace> = Vec::new();
+    let mut dirs: HashMap<i32, P3> = HashMap::new();
+    let mut made: Vec<i32> = Vec::new();
+    for &f in &r {
+        let nrm = m.face_normal(f);
+        let mut map: HashMap<i32, i32> = HashMap::new();
+        for h in m.face_corners(f) {
+            let v = m.half_edge_vertex(h);
+            let w = new_vert(m, p3(m, v), v);
+            map.insert(v, w);
+            dirs.insert(w, nrm);
+            made.push(w);
+        }
+        adds.push(same_face(m, f, &map));
+        for h in m.face_corners(f) {
+            let a = m.half_edge_vertex(h);
+            let b = m.half_edge_next_v(h);
+            let nx = m.half_edge_next(h);
+            adds.push(AddFace {
+                verts: vec![a, b, map.get(&b).copied().unwrap_or(-1), map.get(&a).copied().unwrap_or(-1)],
+                mat: Some(m.face_mat_index(f)),
+                from: Some(f),
+                corners: Some(vec![h, nx, nx, h].into_iter().map(|c| Some(CornerSource::One(c))).collect()),
+            });
+        }
+    }
+    let res = m.replace_faces(&r, &adds, true)?;
+    Ok(ExtrudeIndOut { verts: made, faces: res.faces, dirs })
+}
+
+pub struct ExtrudeEdgesOut {
+    pub verts: Vec<i32>,
+}
+/// `extrudeEdges(m, edges)`: extrude open border edges into new faces (need_border when none).
+pub fn extrude_edges(m: &mut Mesh, edges: &[i32]) -> Result<ExtrudeEdgesOut, &'static str> {
+    let mut seen: HashSet<i32> = HashSet::new();
+    let list: Vec<i32> = edges.iter().copied().filter(|h| seen.insert(*h) && !m.he_dead(*h) && m.half_edge_twin(*h) < 0).collect();
+    if list.is_empty() {
+        return Err("need_border");
+    }
+    let mut map: HashMap<i32, i32> = HashMap::new();
+    let mut adds: Vec<AddFace> = Vec::new();
+    for &h in &list {
+        let a = m.half_edge_vertex(h);
+        let b = m.half_edge_next_v(h);
+        let dup = |m: &mut Mesh, map: &mut HashMap<i32, i32>, v: i32| -> i32 {
+            if let Some(&w) = map.get(&v) {
+                return w;
+            }
+            let w = new_vert(m, p3(m, v), v);
+            map.insert(v, w);
+            w
+        };
+        let da = dup(m, &mut map, a);
+        let db = dup(m, &mut map, b);
+        let nx = m.half_edge_next(h);
+        adds.push(AddFace {
+            verts: vec![b, a, da, db],
+            mat: Some(m.face_mat_index(m.half_edge_face(h))),
+            from: Some(m.half_edge_face(h)),
+            corners: Some(vec![nx, h, h, nx].into_iter().map(|c| Some(CornerSource::One(c))).collect()),
+        });
+    }
+    m.replace_faces(&[], &adds, true)?;
+    Ok(ExtrudeEdgesOut { verts: map.values().copied().collect() })
+}
+
+/// Where corner p (between a before it and b after it, counter-clockwise about n) moves when its edges move in by d.
+fn inset_corner(p: P3, a: P3, b: P3, n: P3, d: f64) -> P3 {
+    let u1 = norm(sub(p, a));
+    let u2 = norm(sub(b, p));
+    let in1 = norm(cross(n, u1));
+    let in2 = norm(cross(n, u2));
+    let bis = norm(add(in1, in2));
+    let c = dot(bis, in1);
+    let mut k = if c > 1e-6 { d / c } else { d };
+    let lp = len(sub(p, a));
+    let lb = len(sub(b, p));
+    let ln = len(bis);
+    let _ = ln;
+    let lim = 0.5 * lp.min(lb) / (if (1.0 - c * c).max(0.0).sqrt() == 0.0 { 1.0 } else { (1.0 - c * c).max(0.0).sqrt() });
+    if k > lim * 4.0 {
+        k = lim * 4.0;
+    }
+    add(p, mul(bis, k))
+}
+
+pub struct InsetOut {
+    pub faces: Vec<i32>,
+    pub band: Vec<i32>,
+}
+/// `insetFaces(m, faces, {thickness, depth, individual})`: inset as one region (a band round the border) or each face
+/// on its own; inner faces rise by depth along their normals.
+pub fn inset_faces(m: &mut Mesh, faces: &[i32], thickness: f64, depth: f64, individual: bool) -> Result<InsetOut, &'static str> {
+    let r = live_faces(m, faces);
+    if r.is_empty() {
+        return Ok(InsetOut { faces: Vec::new(), band: Vec::new() });
+    }
+    if individual {
+        let mut adds: Vec<AddFace> = Vec::new();
+        let mut inner: Vec<usize> = Vec::new();
+        for &f in &r {
+            let vs = m.face_verts(f);
+            let corners = m.face_corners(f);
+            let nrm = m.face_normal(f);
+            let n = vs.len();
+            let p: Vec<P3> = vs.iter().map(|v| p3(m, *v)).collect();
+            let mut map: HashMap<i32, i32> = HashMap::new();
+            for i in 0..n {
+                let pp = p[i];
+                let a = p[(i + n - 1) % n];
+                let b = p[(i + 1) % n];
+                let q = inset_corner(pp, a, b, nrm, thickness);
+                let w = new_vert(m, add(q, mul(nrm, depth)), vs[i]);
+                map.insert(vs[i], w);
+            }
+            inner.push(adds.len());
+            adds.push(AddFace {
+                verts: vs.iter().map(|v| map.get(v).copied().unwrap_or(-1)).collect(),
+                mat: Some(m.face_mat_index(f)),
+                from: Some(f),
+                corners: Some(corners.iter().map(|c| Some(CornerSource::One(*c))).collect()),
+            });
+            for i in 0..n {
+                let v = vs[i];
+                let wv = vs[(i + 1) % n];
+                adds.push(AddFace {
+                    verts: vec![v, wv, map.get(&wv).copied().unwrap_or(-1), map.get(&v).copied().unwrap_or(-1)],
+                    mat: Some(m.face_mat_index(f)),
+                    from: Some(f),
+                    corners: Some(
+                        vec![corners[i], corners[(i + 1) % n], corners[(i + 1) % n], corners[i]]
+                            .into_iter()
+                            .map(|c| Some(CornerSource::One(c)))
+                            .collect(),
+                    ),
+                });
+            }
+        }
+        let res = m.replace_faces(&r, &adds, true)?;
+        let inner_set: HashSet<usize> = inner.iter().copied().collect();
+        return Ok(InsetOut {
+            faces: inner.iter().map(|&i| res.faces[i]).collect(),
+            band: res.faces.iter().enumerate().filter(|(i, _)| !inner_set.contains(i)).map(|(_, f)| *f).collect(),
+        });
+    }
+    let in_r: HashSet<i32> = r.iter().copied().collect();
+    let mut border: Vec<i32> = Vec::new();
+    for &f in &r {
+        for h in m.face_corners(f) {
+            let t = m.half_edge_twin(h);
+            if t < 0 || !in_r.contains(&m.half_edge_face(t)) {
+                border.push(h);
+            }
+        }
+    }
+    let mut out_edge: HashMap<i32, i32> = HashMap::new();
+    let mut in_edge: HashMap<i32, i32> = HashMap::new();
+    for &h in &border {
+        out_edge.insert(m.half_edge_vertex(h), h);
+        in_edge.insert(m.half_edge_next_v(h), h);
+    }
+    let mut map: HashMap<i32, i32> = HashMap::new();
+    let keys: Vec<(i32, i32)> = out_edge.iter().map(|(&v, &h)| (v, h)).collect();
+    for (v, h_out) in keys {
+        let Some(&h_in) = in_edge.get(&v) else { continue };
+        let pp = p3(m, v);
+        let a = p3(m, m.half_edge_vertex(h_in));
+        let b = p3(m, m.half_edge_next_v(h_out));
+        let nrm = norm(add(m.face_normal(m.half_edge_face(h_in)), m.face_normal(m.half_edge_face(h_out))));
+        let w = new_vert(m, add(inset_corner(pp, a, b, nrm, thickness), mul(nrm, depth)), v);
+        map.insert(v, w);
+    }
+    let nrm_all = vertex_normals(m, Some(&r));
+    let news: HashSet<i32> = map.values().copied().collect();
+    let adds: Vec<AddFace> = r.iter().map(|&f| same_face(m, f, &map)).collect();
+    let mut band: Vec<AddFace> = Vec::new();
+    for &h in &border {
+        let a = m.half_edge_vertex(h);
+        let b = m.half_edge_next_v(h);
+        if !map.contains_key(&a) || !map.contains_key(&b) {
+            continue;
+        }
+        band.push(AddFace {
+            verts: vec![a, b, map.get(&b).copied().unwrap_or(-1), map.get(&a).copied().unwrap_or(-1)],
+            mat: Some(m.face_mat_index(m.half_edge_face(h))),
+            from: Some(m.half_edge_face(h)),
+            corners: Some(vec![h, m.half_edge_next(h), m.half_edge_next(h), h].into_iter().map(|c| Some(CornerSource::One(c))).collect()),
+        });
+    }
+    let mut all = adds;
+    all.extend(band);
+    let res = m.replace_faces(&r, &all, true)?;
+    let faces: Vec<i32> = res.faces.iter().copied().take(r.len()).collect();
+    let band_faces: Vec<i32> = res.faces.iter().copied().skip(r.len()).collect();
+    if depth != 0.0 {
+        let mut lifted: HashSet<i32> = HashSet::new();
+        for &f in &faces {
+            for h in m.face_corners(f) {
+                let v = m.half_edge_vertex(h);
+                if news.contains(&v) || lifted.contains(&v) {
+                    continue;
+                }
+                lifted.insert(v);
+                let p = p3(m, v);
+                m.set_pos(
+                    v,
+                    p[0] + nrm_all[v as usize * 3] * depth,
+                    p[1] + nrm_all[v as usize * 3 + 1] * depth,
+                    p[2] + nrm_all[v as usize * 3 + 2] * depth,
+                );
+            }
+        }
+    }
+    Ok(InsetOut { faces, band: band_faces })
 }
