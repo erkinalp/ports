@@ -27,6 +27,9 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **STEP styles and STEP mesh** (FP14.partcraft.28): `step_styles`, `step_colour_runs`, `read_import_styles` and
+  `mesh_from_step` in `cc_part::mesh_import` — the names, colours and face-colour runs an import feature keeps, and
+  the STEP reader's solids as one mesh in mm with their shared exact surfaces.
 - **3MF import** (FP14.partcraft.27): `read_zip` and `read_3mf` in `cc_part::mesh_import` — the 3MF model's built meshes,
   components, transforms, units and support objects left out; `read_mesh_file` now reads 3MF instead of refusing it.
 - **meshimport.js's repair and flat faces** (FP14.partcraft.26): `repair_mesh` (weld, degenerate / doubled triangles, small

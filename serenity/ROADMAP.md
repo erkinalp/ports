@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.partcraft.28: meshimport's STEP styles and STEP mesh — `step_styles`, `step_colour_runs`, `read_import_styles` and `mesh_from_step` (names, colours and per-face colour runs checked as saved; solids joined in mm with shared exact surfaces and per-triangle tags) in `cc_part::mesh_import`; 2 tests (91 cc-part tests).
 - 2026-12-15 FP14.partcraft.27: meshimport's `read_zip` and `read_3mf` (zip central directory + stored/deflated entries, 3MF models, components, transforms, build items, units, support objects skipped, rels root path, all zip/3MF refusals) in `cc_part::mesh_import`, and `read_mesh_file` dispatches 3MF again; 2 tests (89 cc-part tests).
 - 2026-12-15 FP14.partcraft.26: meshimport's `repair_mesh` and `planar_regions` in `cc_part::mesh_import` — weld, degenerate/duplicate drop, gap close, hole fill, shell orientation and the full report; flat faces merged and grouped by plane, with the JS module run under node as the oracle; 4 tests (87 cc-part tests).
 - 2026-12-15 FP14.partcraft.25: keep-store's `keep_fail_code` error mapping in `cc_part::my_objects`, 1 test (83 cc-part tests). (Docs were missed in its commit; recorded here.)

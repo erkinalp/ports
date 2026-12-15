@@ -10,6 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::i18n::{F, t};
+use crate::jv;
 
 /// Triangles in one import.
 pub const MAX_TRIS: usize = 3_000_000;
@@ -874,6 +875,404 @@ pub fn read_3mf(bytes: &[u8]) -> Result<MeshData, MeshError> {
         notes.push(Note { key: "mesh.note.3mf_skipped", vars: vec![("n", st.skipped as f64)] });
     }
     Ok(MeshData { positions: st.pos, indices: st.idx, unit: Some(top.unit), objects: st.objects, notes })
+}
+
+// ---- STEP styles and the STEP reader's mesh -------------------------------------------------------------------------
+
+use serde_json::Value;
+
+/// `hex2(c)`: three 0..1 components as `#rrggbb`.
+fn hex2(c: &[Value]) -> String {
+    let mut out = String::from("#");
+    for x in c.iter().take(3) {
+        let v = jv::as_num(Some(x)).unwrap_or(f64::NAN);
+        let r = crate::js::round(v * 255.0);
+        let m = crate::js::max(0.0, crate::js::min(255.0, r));
+        if m.is_nan() {
+            out.push_str("NaN");
+        } else {
+            out.push_str(&format!("{:02x}", m as u32));
+        }
+    }
+    out
+}
+
+fn colour_of(v: Option<&Value>) -> Option<String> {
+    let a = jv::as_arr(v)?;
+    (a.len() == 3).then(|| hex2(a))
+}
+
+fn hex6(s: &str) -> bool {
+    s.len() == 7 && s.starts_with('#') && s.bytes().skip(1).all(|c| c.is_ascii_hexdigit())
+}
+
+/// `stepStyles(step)`: the names and colours an add-on's STEP reader reports, as an import feature keeps them.
+pub fn step_styles(step: &Value) -> Option<Value> {
+    let solids_in = jv::as_arr(step.get("solids"))?;
+    let mut solids: Vec<Value> = Vec::new();
+    let mut pal: Vec<String> = Vec::new();
+    let mut pal_ix: HashMap<String, usize> = HashMap::new();
+    let mut r: Vec<Value> = Vec::new();
+    let mut any = false;
+    let mut any_face = false;
+    let mut last: i64 = -2;
+    let mut run: i64 = 0;
+    for s in solids_in {
+        let tris = jv::arr(s.get("indices")).len() / 3;
+        let colour = colour_of(s.get("colour"));
+        let name = clean_solid_name(&crate::js::str_of(s.get("name")));
+        let mut solid = serde_json::Map::new();
+        solid.insert("name".into(), Value::String(name.clone()));
+        if let Some(c) = &colour {
+            solid.insert("colour".into(), Value::String(c.clone()));
+        }
+        solid.insert("tris".into(), Value::from(tris));
+        solids.push(Value::Object(solid));
+        if colour.is_some() || !name.is_empty() {
+            any = true;
+        }
+        let fc: Option<Vec<Option<String>>> = s.get("faceColours").and_then(Value::as_array).and_then(|arr| {
+            arr.iter()
+                .any(|c| jv::as_arr(Some(c)).is_some_and(|a| a.len() == 3))
+                .then(|| arr.iter().map(|c| jv::as_arr(Some(c)).filter(|a| a.len() == 3).map(|a| hex2(a))).collect())
+        });
+        let tf = s.get("triFace").and_then(Value::as_array);
+        for k in 0..tris {
+            let mut ix: i64 = -1;
+            let h: Option<String> = match (&fc, tf) {
+                (Some(fc), Some(tf)) => {
+                    let t = tf.get(k).and_then(|v| jv::as_num(Some(v)));
+                    match t {
+                        Some(x) if x.is_finite() && x >= 0.0 && x.fract() == 0.0 && (x as usize) < fc.len() => {
+                            fc.get(x as usize).cloned().flatten()
+                        }
+                        _ => None,
+                    }
+                }
+                _ => None,
+            };
+            if let Some(h) = h
+                && Some(&h) != colour.as_ref()
+            {
+                let p = match pal_ix.get(&h) {
+                    Some(&p) => p,
+                    None => {
+                        let p = pal.len();
+                        pal_ix.insert(h.clone(), p);
+                        pal.push(h.clone());
+                        p
+                    }
+                };
+                ix = p as i64;
+                any_face = true;
+            }
+            if ix == last {
+                run += 1;
+            } else {
+                if run != 0 {
+                    r.push(Value::from(run));
+                    r.push(Value::from(last));
+                }
+                last = ix;
+                run = 1;
+            }
+        }
+    }
+    if run != 0 {
+        r.push(Value::from(run));
+        r.push(Value::from(last));
+    }
+    if !any && !any_face {
+        return None;
+    }
+    let mut out = serde_json::Map::new();
+    out.insert("solids".into(), Value::Array(solids));
+    if any_face && pal.len() <= 4096 {
+        let mut fcol = serde_json::Map::new();
+        fcol.insert("p".into(), Value::Array(pal.into_iter().map(Value::String).collect()));
+        fcol.insert("r".into(), Value::Array(r));
+        out.insert("fcol".into(), Value::Object(fcol));
+    }
+    Some(Value::Object(out))
+}
+
+/// `stepColourRuns(step)`: a STEP file opened on its own as one body whose triangles carry the file's colours.
+pub fn step_colour_runs(step: &Value) -> Option<Value> {
+    let solids_in = jv::as_arr(step.get("solids"))?;
+    let mut pal: Vec<String> = Vec::new();
+    let mut pal_ix: HashMap<String, usize> = HashMap::new();
+    let mut r: Vec<Value> = Vec::new();
+    let mut tris = 0usize;
+    let mut any = false;
+    let mut last: i64 = -2;
+    let mut run: i64 = 0;
+    for s in solids_in {
+        let nt = jv::arr(s.get("indices")).len() / 3;
+        let own = colour_of(s.get("colour"));
+        let fc = s.get("faceColours").and_then(Value::as_array);
+        let tf = s.get("triFace").and_then(Value::as_array);
+        for k in 0..nt {
+            let f: Option<&Value> = match (fc, tf) {
+                (Some(fc), Some(tf)) => {
+                    let t = tf.get(k).and_then(|v| jv::as_num(Some(v)));
+                    match t {
+                        Some(x) if x.is_finite() && x >= 0.0 && x.fract() == 0.0 && (x as usize) < fc.len() => fc.get(x as usize),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            };
+            let h = f.and_then(|v| jv::as_arr(Some(v))).filter(|a| a.len() == 3).map(|a| hex2(a)).or_else(|| own.clone());
+            let mut ix: i64 = -1;
+            if let Some(h) = h {
+                ix = match pal_ix.get(&h) {
+                    Some(&p) => p as i64,
+                    None => {
+                        let p = pal.len();
+                        pal_ix.insert(h.clone(), p);
+                        pal.push(h);
+                        p as i64
+                    }
+                };
+                any = true;
+            }
+            if ix == last {
+                run += 1;
+            } else {
+                if run != 0 {
+                    r.push(Value::from(run));
+                    r.push(Value::from(last));
+                }
+                last = ix;
+                run = 1;
+            }
+        }
+        tris += nt;
+    }
+    if run != 0 {
+        r.push(Value::from(run));
+        r.push(Value::from(last));
+    }
+    if !any || pal.len() > 4096 {
+        return None;
+    }
+    let mut solid = serde_json::Map::new();
+    solid.insert("name".into(), Value::String(String::new()));
+    solid.insert("tris".into(), Value::from(tris));
+    let mut fcol = serde_json::Map::new();
+    fcol.insert("p".into(), Value::Array(pal.into_iter().map(Value::String).collect()));
+    fcol.insert("r".into(), Value::Array(r));
+    let mut out = serde_json::Map::new();
+    out.insert("solids".into(), Value::Array(vec![Value::Object(solid)]));
+    out.insert("fcol".into(), Value::Object(fcol));
+    Some(Value::Object(out))
+}
+
+/// `readImportStyles(f, nt)`: the names and colours saved with an import feature, checked (anything wrong is dropped).
+pub fn read_import_styles(f: &Value, nt: usize) -> Value {
+    let mut out = serde_json::Map::new();
+    let Some(solids_in) = f.get("solids").and_then(Value::as_array) else { return Value::Object(out) };
+    if solids_in.is_empty() || solids_in.len() > 50000 {
+        return Value::Object(out);
+    }
+    let mut sum: i64 = 0;
+    let mut solids: Vec<Value> = Vec::new();
+    for s in solids_in {
+        if !jv::is_obj_like(Some(s)) {
+            return Value::Object(out);
+        }
+        let Some(tris) = jv::int(s.get("tris")).filter(|x| *x >= 1.0) else { return Value::Object(out) };
+        sum += tris as i64;
+        let name = clean_solid_name(&crate::js::str_of(s.get("name")));
+        let mut solid = serde_json::Map::new();
+        solid.insert("name".into(), Value::String(name));
+        if let Some(c) = s.get("colour").and_then(Value::as_str)
+            && hex6(c)
+        {
+            solid.insert("colour".into(), Value::String(c.to_lowercase()));
+        }
+        solid.insert("tris".into(), s.get("tris").cloned().unwrap_or(Value::from(0)));
+        solids.push(Value::Object(solid));
+    }
+    if sum != nt as i64 {
+        return Value::Object(out);
+    }
+    out.insert("solids".into(), Value::Array(solids));
+    if let Some(fc) = f.get("fcol").filter(|x| jv::is_obj_like(Some(x)))
+        && let (Some(p), Some(r)) = (fc.get("p").and_then(Value::as_array), fc.get("r").and_then(Value::as_array))
+        && p.len() <= 4096
+        && r.len() % 2 == 0
+        && r.len() <= 4 * nt + 2
+        && p.iter().all(|h| h.as_str().is_some_and(hex6))
+    {
+        let mut n: i64 = 0;
+        let mut good = true;
+        let mut i = 0usize;
+        while i < r.len() {
+            let c = jv::int(r.get(i));
+            let x = jv::int(r.get(i + 1));
+            match (c, x) {
+                (Some(c), Some(x)) if c >= 1.0 && x >= -1.0 && x < p.len() as f64 => {
+                    n += c as i64;
+                }
+                _ => {
+                    good = false;
+                    break;
+                }
+            }
+            i += 2;
+        }
+        if good && n == nt as i64 {
+            let mut fcol = serde_json::Map::new();
+            fcol.insert("p".into(), Value::Array(p.iter().map(|h| Value::String(h.as_str().unwrap_or("").to_lowercase())).collect()));
+            fcol.insert("r".into(), Value::Array(r.clone()));
+            out.insert("fcol".into(), Value::Object(fcol));
+        }
+    }
+    Value::Object(out)
+}
+
+fn key_of(q: &Value) -> String {
+    let ty = jv::s(q, "type");
+    let mut parts: Vec<f64> = Vec::new();
+    if ty == "plane" {
+        let n = jv::arr(q.get("n"));
+        let o = jv::arr(q.get("o"));
+        for v in n {
+            parts.push(jv::as_num(Some(v)).unwrap_or(f64::NAN));
+        }
+        let g = |a: &[Value], k: usize| jv::as_num(a.get(k)).unwrap_or(f64::NAN);
+        parts.push(g(n, 0) * g(o, 0) + g(n, 1) * g(o, 1) + g(n, 2) * g(o, 2));
+    } else {
+        let base = match q.get("o") {
+            Some(v) if jv::truthy(Some(v)) => v,
+            _ => q.get("c").unwrap_or(&Value::Null),
+        };
+        for v in jv::arr(Some(base)) {
+            parts.push(jv::as_num(Some(v)).unwrap_or(f64::NAN));
+        }
+        for v in jv::arr(q.get("d")) {
+            parts.push(jv::as_num(Some(v)).unwrap_or(f64::NAN));
+        }
+        for k in ["r", "R", "k"] {
+            let v = match q.get(k) {
+                None | Some(Value::Null) => 0.0,
+                Some(x) => jv::as_num(Some(x)).unwrap_or(f64::NAN),
+            };
+            parts.push(v);
+        }
+    }
+    let joined: Vec<String> = parts.iter().map(|x| crate::js::to_precision(if x.abs() < 1e-9 { 0.0 } else { *x }, 12)).collect();
+    format!("{ty}:{}", joined.join(","))
+}
+
+/// What `meshFromStep(r)` returns: the STEP reader's solids as one mesh in mm (its notes and read result kept).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct StepMesh {
+    pub positions: Vec<f64>,
+    pub indices: Vec<u32>,
+    pub format: &'static str,
+    pub unit: &'static str,
+    pub notes: Vec<Value>,
+    pub step: Value,
+    pub surfs: Option<Vec<Value>>,
+    pub tri_tag: Option<Vec<i64>>,
+}
+
+/// `meshFromStep(r)`: a STEP file read by cc-step as one mesh in mm, its faces' exact surfaces shared by surface.
+pub fn mesh_from_step(r: &Value) -> Result<StepMesh, MeshError> {
+    let solids = jv::arr(r.get("solids"));
+    let mut n = 0usize;
+    let mut t = 0usize;
+    for s in solids {
+        n += jv::arr(s.get("positions")).len();
+        t += jv::arr(s.get("indices")).len();
+    }
+    if t / 3 > MAX_TRIS {
+        return Err(MeshError::at("mesh.err.too_many", "max", MAX_TRIS as f64));
+    }
+    let mut positions = vec![0.0f64; n];
+    let mut indices = vec![0u32; t];
+    let mut surfs: Vec<Value> = Vec::new();
+    let mut surf_ix: HashMap<String, usize> = HashMap::new();
+    let mut tri_tag = vec![-1i64; t / 3];
+    let mut pn = 0usize;
+    let mut ti = 0usize;
+    let mut tt = 0usize;
+    for s in solids {
+        let sp = jv::arr(s.get("positions"));
+        let si = jv::arr(s.get("indices"));
+        let base = pn / 3;
+        for (k, v) in sp.iter().enumerate() {
+            if let Some(slot) = positions.get_mut(pn + k) {
+                *slot = jv::as_num(Some(v)).unwrap_or(f64::NAN);
+            }
+        }
+        for (k, v) in si.iter().enumerate() {
+            let iv = jv::as_num(Some(v)).unwrap_or(0.0);
+            let iv = if iv.is_finite() { iv as i64 as u32 } else { 0 };
+            if let Some(slot) = indices.get_mut(ti + k) {
+                *slot = (base as u32).wrapping_add(iv);
+            }
+        }
+        pn += sp.len();
+        ti += si.len();
+        let mut of: Vec<i64> = Vec::new();
+        for q in jv::arr(s.get("surfs")) {
+            let c = if jv::truthy(Some(q)) { read_surf(q) } else { None };
+            let Some(c) = c else {
+                of.push(-1);
+                continue;
+            };
+            if surfs.len() >= MAX_ROUND {
+                of.push(-1);
+                continue;
+            }
+            let k = key_of(&c);
+            let g = match surf_ix.get(&k) {
+                Some(&g) => g,
+                None => {
+                    let g = surfs.len();
+                    surf_ix.insert(k, g);
+                    surfs.push(c);
+                    g
+                }
+            };
+            of.push(g as i64);
+        }
+        let tf = s.get("triFace").and_then(Value::as_array);
+        let nt = si.len() / 3;
+        for k in 0..nt {
+            let val = match tf {
+                Some(arr) if arr.len() == nt => match jv::as_num(arr.get(k)) {
+                    Some(x) if x.is_finite() && x < of.len() as f64 => {
+                        if x >= 0.0 && x.fract() == 0.0 && (x as usize) < of.len() {
+                            of[x as usize]
+                        } else {
+                            0
+                        }
+                    }
+                    _ => -1,
+                },
+                _ => -1,
+            };
+            if let Some(slot) = tri_tag.get_mut(tt + k) {
+                *slot = val;
+            }
+        }
+        tt += nt;
+    }
+    let keep = !surfs.is_empty();
+    Ok(StepMesh {
+        positions,
+        indices,
+        format: "step",
+        unit: "mm",
+        notes: jv::arr(r.get("notes")).to_vec(),
+        step: r.clone(),
+        surfs: if keep { Some(surfs) } else { None },
+        tri_tag: if keep { Some(tri_tag) } else { None },
+    })
 }
 
 /// The repair report's number keys (`REPORT_KEYS`).
@@ -2738,5 +3137,85 @@ mod tests {
         assert_eq!(read_3mf(&z).err().map(|e| e.key), Some("mesh.err.zip64"));
         let z = build_zip(&[("3D/3dmodel.model", MODEL_XML.as_bytes().to_vec(), 0, MAX_BYTES + 1, 0)]);
         assert_eq!(read_3mf(&z).err().map(|e| e.key), Some("mesh.err.too_big"));
+    }
+
+    fn step_fixture() -> serde_json::Value {
+        serde_json::json!({
+            "solids": [
+                {
+                    "name": "Body\u{1}",
+                    "colour": [1, 0, 0.5],
+                    "positions": [0, 0, 0, 1, 0, 0, 0, 1, 0],
+                    "indices": [0, 1, 2, 0, 2, 1, 0, 1, 2],
+                    "faceColours": [[0.5, 0.5, 0.5], [1, 0, 0.5]],
+                    "triFace": [0, 1, 0],
+                    "surfs": [
+                        {"type": "plane", "n": [0, 0, 1], "o": [0, 0, 0]},
+                        {"type": "cylinder", "o": [0, 0, 0], "d": [0, 0, 1], "r": 2},
+                        {"type": "plane", "n": [0, 0, 1], "o": [0, 0, 5]}
+                    ]
+                },
+                {"indices": [0, 1, 2], "positions": [0, 0, 0, 2, 0, 0, 0, 2, 0]}
+            ],
+            "notes": [{"key": "step.note.x", "vars": {"n": 1}}]
+        })
+    }
+
+    #[test]
+    fn step_styles_and_import_styles_match_the_js_module() {
+        let step = step_fixture();
+        let styles = step_styles(&step).unwrap_or(serde_json::Value::Null);
+        assert_eq!(
+            crate::jv::stringify(&styles),
+            r##"{"solids":[{"name":"Body","colour":"#ff0080","tris":3},{"name":"","tris":1}],"fcol":{"p":["#808080"],"r":[1,0,1,-1,1,0,1,-1]}}"##
+        );
+        let runs = step_colour_runs(&step).unwrap_or(serde_json::Value::Null);
+        assert_eq!(
+            crate::jv::stringify(&runs),
+            r##"{"solids":[{"name":"","tris":4}],"fcol":{"p":["#808080","#ff0080"],"r":[1,0,1,1,1,0,1,-1]}}"##
+        );
+        let imported = read_import_styles(&styles, 4);
+        assert_eq!(crate::jv::stringify(&imported), crate::jv::stringify(&styles));
+        assert_eq!(crate::jv::stringify(&read_import_styles(&styles, 5)), "{}");
+        let direct = serde_json::json!({
+            "solids": [{"name": " A\u{7f} ", "colour": "#AABBCC", "tris": 2}],
+            "fcol": {"p": ["#DDEEFF", "#001122"], "r": [1, 1, 1, 0]}
+        });
+        assert_eq!(
+            crate::jv::stringify(&read_import_styles(&direct, 2)),
+            r##"{"solids":[{"name":"A","colour":"#aabbcc","tris":2}],"fcol":{"p":["#ddeeff","#001122"],"r":[1,1,1,0]}}"##
+        );
+        let bad_colour = serde_json::json!({"solids": [{"name": "A", "colour": "#GGGGGG", "tris": 2}]});
+        assert_eq!(crate::jv::stringify(&read_import_styles(&bad_colour, 2)), r##"{"solids":[{"name":"A","tris":2}]}"##);
+        assert!(step_styles(&serde_json::json!({"solids": [{"indices": [0, 1, 2]}]})).is_none());
+        assert!(step_colour_runs(&serde_json::json!({"solids": [{"indices": [0, 1, 2]}]})).is_none());
+    }
+
+    #[test]
+    fn mesh_from_step_joins_the_solids_and_keeps_shared_surfaces() {
+        let step = step_fixture();
+        let m = mesh_from_step(&step).unwrap_or_default();
+        assert_eq!(m.format, "step");
+        assert_eq!(m.unit, "mm");
+        assert_eq!(m.positions, vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 2.0, 0.0]);
+        assert_eq!(m.indices, vec![0, 1, 2, 0, 2, 1, 0, 1, 2, 3, 4, 5]);
+        assert_eq!(m.tri_tag, Some(vec![0, 1, 0, -1]));
+        assert_eq!(m.surfs.as_ref().map(Vec::len), Some(3));
+        assert_eq!(m.notes.len(), 1);
+        // a face in the same plane shares one surface; the positions and indices carry the solids' offsets
+        let dup = serde_json::json!({
+            "solids": [
+                {"positions": [0, 0, 0, 1, 0, 0, 0, 1, 0], "indices": [0, 1, 2],
+                 "surfs": [{"type": "plane", "n": [0, 0, 1], "o": [0, 0, 0]}, {"type": "plane", "n": [0, 0, 1], "o": [0, 0, 7]}],
+                 "triFace": [0]},
+                {"positions": [0, 0, 0, 1, 0, 0, 0, 1, 0], "indices": [0, 1, 2],
+                 "surfs": [{"type": "plane", "n": [0, 0, 1], "o": [0, 0, 0]}, null], "triFace": [0]}
+            ],
+            "notes": []
+        });
+        let m = mesh_from_step(&dup).unwrap_or_default();
+        assert_eq!(m.surfs.as_ref().map(Vec::len), Some(2));
+        assert_eq!(m.tri_tag, Some(vec![0, 0]));
+        assert_eq!(m.indices, vec![0, 1, 2, 3, 4, 5]);
     }
 }
