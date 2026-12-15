@@ -41,8 +41,12 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   entries dropped), `add_request` (one undo step; a repeat updates the same uuid and `n` only grows) and
   `merge_review` (a review's package pkg/uuid, `waiting` = unanswered invitations, sealed stops the merge; each
   non-declined bid matched by its `src.r` is added, or replaced when its revision grew; the estimator's own edit stays
-  until a new revision; `late` kept; one undo step, none when nothing changed). Open: the `bidsend.js` client/scope/PDF
-  parts, the bid panel and commands.
+  until a new revision; `late` kept; one undo step, none when nothing changed). The pure send helpers are in
+  `cc_takeoff::bidsend`: `scope_lines` (the site's lines with qty to 4 decimals and sheet names, no prices),
+  `package_payload` (trimmed title/project/message, pkg/trade/takeoff/sender_name, ISO due/opens with an empty opening
+  time and the UTC default, the lines) and `parse_invitees` (angle-bracket names, quoted names with commas, separators,
+  lower-cased dedupe, invalid entries back). Open: `BidsClient` with the transports (the form/scope/PDF parts, an async
+  client), `packageSheetsPdf`, `requestText`, the bid panel and commands.
 
 - **K.18, quantities from another app (0.6 TK.5+, 0.12 CL).** `cc_takeoff::fixedqty` is `fixedqty.js`: `read_quantities`
   (the `cadcraft-quantities` format/version/app checks, item keys, the fixed unit list, qty 0..1e12 and whole numbers for

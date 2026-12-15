@@ -1,0 +1,296 @@
+//! `bidsend.js` (the pure part) — sending a bid package to the website (TakeoffCraft 0.7 LC.13 B4 + B6). The website
+//! does the mailing, the bidder's page and the sealing; this file is the app's side of the request:
+//! `scope_lines` (the package's lines as the site wants them: no prices), `package_payload` (the body of
+//! POST /api/v1/bids/packages) and `parse_invitees` ("Name <a@b.c>", addresses, commas/semicolons/lines; duplicates
+//! once, what is not an address back in `bad`).
+//!
+//! Open: `BidsClient`, the browser/desktop transports, `packageSheetsPdf`, `requestText`.
+
+use crate::jv::{self, n, s};
+use serde_json::{Map, Value, json};
+
+fn plain(v: Option<&Value>) -> String {
+    match v {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(x)) => x.clone(),
+        Some(Value::Number(x)) => jv::num_str(x.as_f64().unwrap_or(f64::NAN)),
+        Some(Value::Bool(b)) => b.to_string(),
+        Some(x) => jv::to_string(Some(x)),
+    }
+}
+
+/// The package's lines for the site. `sheet_label(sheetKey)` names a sheet.
+pub fn scope_lines(pkg: &Value, sheet_label: Option<&dyn Fn(&str) -> String>) -> Vec<Value> {
+    let label = |k: &str| sheet_label.map_or_else(|| k.to_string(), |f| f(k));
+    let mut out: Vec<Value> = Vec::new();
+    if let Some(Value::Array(items)) = pkg.get("items") {
+        for x in items {
+            let qty = jv::num(x.get("qty")).filter(|q| q.is_finite()).map_or(Value::Null, |q| n(cc_m3d::js::round(q * 10000.0) / 10000.0));
+            let sheets: Vec<String> =
+                jv::arr(x.get("sheets")).map(|l| l.iter().map(|sh| label(&jv::to_string(Some(sh)))).collect()).unwrap_or_default();
+            let mut m = Map::new();
+            m.insert("key".into(), x.get("itemId").cloned().unwrap_or(Value::Null));
+            m.insert("name".into(), x.get("name").cloned().unwrap_or(Value::Null));
+            m.insert("csi".into(), s(jv::str(x.get("csi")).unwrap_or("")));
+            m.insert("qty".into(), qty);
+            m.insert("unit".into(), s(jv::str(x.get("unit")).unwrap_or("")));
+            m.insert("sheets".into(), s(cc_m3d::js::slice16(&sheets.join("; "), 200)));
+            out.push(Value::Object(m));
+        }
+    }
+    out
+}
+
+fn parse_iso(v: &str) -> Option<(i64, i64, i64, i64, i64, i64, i64)> {
+    // YYYY-MM-DD[ T]HH:MM[:SS[.fff]][Z|+HH:MM|-HH:MM|-HHMM]
+    let chars: Vec<char> = v.trim().chars().collect();
+    let num = |a: usize, b: usize| -> Option<i64> {
+        let part: String = chars.get(a..b)?.iter().collect();
+        if part.chars().all(|c| c.is_ascii_digit()) && !part.is_empty() { part.parse::<i64>().ok() } else { None }
+    };
+    if chars.len() < 10 || chars.get(4) != Some(&'-') || chars.get(7) != Some(&'-') {
+        return None;
+    }
+    let (y, mo, d) = (num(0, 4)?, num(5, 7)?, num(8, 10)?);
+    if chars.len() == 10 {
+        return Some((y, mo, d, 0, 0, 0, 0));
+    }
+    if !matches!(chars.get(10), Some('T') | Some(' ')) {
+        return None;
+    }
+    if chars.get(13) != Some(&':') {
+        return None;
+    }
+    let (h, mi) = (num(11, 13)?, num(14, 16)?);
+    let mut i = 16usize;
+    let mut sec = 0i64;
+    let mut ms = 0i64;
+    if chars.get(i) == Some(&':') {
+        sec = num(i + 1, i + 3)?;
+        i += 3;
+    }
+    if chars.get(i) == Some(&'.') {
+        let mut j = i + 1;
+        while chars.get(j).is_some_and(|c| c.is_ascii_digit()) {
+            j += 1;
+        }
+        if j == i + 1 {
+            return None;
+        }
+        let frac: String = chars.get(i + 1..j)?.iter().take(3).collect();
+        let mut f = frac;
+        while f.len() < 3 {
+            f.push('0');
+        }
+        ms = f.parse::<i64>().ok()?;
+        i = j;
+    }
+    let mut off = 0i64;
+    match chars.get(i) {
+        None => {}
+        Some('Z') => {
+            if i + 1 != chars.len() {
+                return None;
+            }
+        }
+        Some('+') | Some('-') => {
+            let sign = if chars.get(i) == Some(&'+') { 1 } else { -1 };
+            let rest: String = chars.get(i + 1..)?.iter().collect();
+            let digits: String = rest.chars().filter(|c| *c != ':').collect();
+            if digits.len() != 4 || !digits.chars().all(|c| c.is_ascii_digit()) {
+                return None;
+            }
+            let oh: i64 = digits.get(0..2)?.parse().ok()?;
+            let om: i64 = digits.get(2..4)?.parse().ok()?;
+            off = sign * (oh * 60 + om);
+        }
+        _ => return None,
+    }
+    Some((y, mo, d, h, mi, sec, ms + off * 0))
+}
+
+fn iso_of(v: Option<&Value>) -> String {
+    match v {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(x)) if x.is_empty() => String::new(),
+        Some(Value::String(x)) => match parse_iso(x) {
+            Some((y, mo, d, h, mi, sec, ms)) => {
+                let mut base = format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{sec:02}.{ms:03}Z");
+                // an explicit offset moves the instant: re-read the zone part
+                let t = x.trim();
+                if let Some(zi) = t.rfind(['+', '-']) {
+                    if zi > 10 {
+                        let sign = if t.as_bytes().get(zi) == Some(&b'+') { 1i64 } else { -1i64 };
+                        let digits: String = t.get(zi + 1..).unwrap_or("").chars().filter(|c| *c != ':').collect();
+                        if digits.len() == 4 {
+                            let oh: i64 = digits.get(0..2).and_then(|a| a.parse().ok()).unwrap_or(0);
+                            let om: i64 = digits.get(2..4).and_then(|a| a.parse().ok()).unwrap_or(0);
+                            let off = sign * (oh * 60 + om);
+                            if off != 0 {
+                                // shift by the offset (minutes) using a simple civil-date conversion
+                                let days_in_month = |yy: i64, mm: i64| -> i64 {
+                                    match mm {
+                                        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+                                        4 | 6 | 9 | 11 => 30,
+                                        2 => {
+                                            if (yy % 4 == 0 && yy % 100 != 0) || yy % 400 == 0 {
+                                                29
+                                            } else {
+                                                28
+                                            }
+                                        }
+                                        _ => 30,
+                                    }
+                                };
+                                let mut total_min = h * 60 + mi - off;
+                                let (mut yy, mut mm, mut dd) = (y, mo, d);
+                                while total_min < 0 {
+                                    total_min += 1440;
+                                    dd -= 1;
+                                    if dd < 1 {
+                                        mm -= 1;
+                                        if mm < 1 {
+                                            mm = 12;
+                                            yy -= 1;
+                                        }
+                                        dd = days_in_month(yy, mm);
+                                    }
+                                }
+                                while total_min >= 1440 {
+                                    total_min -= 1440;
+                                    dd += 1;
+                                    if dd > days_in_month(yy, mm) {
+                                        dd = 1;
+                                        mm += 1;
+                                        if mm > 12 {
+                                            mm = 1;
+                                            yy += 1;
+                                        }
+                                    }
+                                }
+                                base = format!("{yy:04}-{mm:02}-{dd:02}T{:02}:{:02}:{sec:02}.{ms:03}Z", total_min / 60, total_min % 60);
+                            }
+                        }
+                    }
+                }
+                base
+            }
+            None => x.clone(),
+        },
+        Some(x) => plain(Some(x)),
+    }
+}
+
+fn truthy_str(v: Option<&Value>) -> Option<String> {
+    let x = plain(v);
+    if x.is_empty() { None } else { Some(x) }
+}
+
+/// The create-package body. form: { title, project, message, due, opens, senderName, takeoff, trade, tz }.
+pub fn package_payload(pkg: &Value, form: &Value, sheet_label: Option<&dyn Fn(&str) -> String>) -> Value {
+    let f = form.as_object();
+    let g = |k: &str| f.and_then(|o| o.get(k));
+    let trim = |x: String| x.trim().to_string();
+    let title = trim(plain(g("title")));
+    let project = trim(plain(g("project")));
+    let message = trim(plain(g("message")));
+    let trade = truthy_str(g("trade")).or_else(|| pkg.get("title").map(|x| plain(Some(x)))).unwrap_or_default();
+    let takeoff = plain(g("takeoff"));
+    let sender = plain(g("senderName"));
+    let due = iso_of(g("due"));
+    let opens = match g("opens") {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(x)) if x.is_empty() => String::new(),
+        Some(x) => iso_of(Some(x)),
+    };
+    let tz = truthy_str(g("tz")).unwrap_or_else(|| "UTC".to_string());
+    let mut m = Map::new();
+    m.insert("title".into(), s(title));
+    m.insert("project".into(), s(project));
+    m.insert("pkg".into(), pkg.get("key").cloned().unwrap_or(Value::Null));
+    m.insert("trade".into(), s(trade));
+    m.insert("takeoff".into(), s(takeoff));
+    m.insert("sender_name".into(), s(sender));
+    m.insert("message".into(), s(message));
+    m.insert("due".into(), s(due));
+    m.insert("opens".into(), s(opens));
+    m.insert("tz".into(), s(tz));
+    m.insert("lines".into(), Value::Array(scope_lines(pkg, sheet_label)));
+    Value::Object(m)
+}
+
+fn email_ok(e: &str) -> bool {
+    let chars: Vec<char> = e.chars().collect();
+    let allowed = |c: char| !(c.is_whitespace() || matches!(c, '@' | '<' | '>' | '(' | ')' | ',' | ';' | ':' | '"'));
+    let at = chars.iter().position(|c| *c == '@');
+    let Some(at) = at else { return false };
+    if at == 0 || chars.iter().filter(|c| **c == '@').count() != 1 {
+        return false;
+    }
+    let local = &chars[..at];
+    let rest = &chars[at + 1..];
+    if !local.iter().all(|c| allowed(*c)) || rest.is_empty() || !rest.iter().all(|c| allowed(*c)) {
+        return false;
+    }
+    // a dot with at least two characters after it
+    rest.iter().enumerate().any(|(i, c)| *c == '.' && i > 0 && rest.len() - i - 1 >= 2)
+}
+
+/// "Sam Sub <sam@sub.example>", addresses, several per line or separated by commas / semicolons (a name with a comma
+/// goes in quotes). Duplicates (any case) once; what is not an address comes back in `bad`.
+pub fn parse_invitees(text: &str) -> Value {
+    let mut chunks: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut quote = false;
+    let mut angle = false;
+    for ch in text.chars() {
+        if ch == '"' && !angle {
+            quote = !quote;
+        } else if ch == '<' && !quote {
+            angle = true;
+        } else if ch == '>' && !quote {
+            angle = false;
+        }
+        if !quote && !angle && matches!(ch, '\n' | ';' | ',') {
+            chunks.push(std::mem::take(&mut cur));
+        } else {
+            cur.push(ch);
+        }
+    }
+    chunks.push(cur);
+    let mut people: Vec<Value> = Vec::new();
+    let mut bad: Vec<Value> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for chunk in &chunks {
+        let c = chunk.trim();
+        if c.is_empty() {
+            continue;
+        }
+        let mut name = String::new();
+        let mut email = c.to_string();
+        if c.ends_with('>')
+            && let Some(lt) = c.find('<')
+        {
+            let inner = c.get(lt + 1..c.len() - 1).unwrap_or("");
+            if !inner.contains('<') && !inner.contains('>') {
+                let nm = c.get(..lt).unwrap_or("");
+                name = nm.trim_matches(|ch: char| ch == '"' || ch == '\'' || ch.is_whitespace()).to_string();
+                email = inner.trim().to_string();
+            }
+        }
+        let email = email.trim().to_lowercase();
+        if !email_ok(&email) || email.chars().count() > 190 {
+            bad.push(s(c));
+            continue;
+        }
+        if seen.contains(&email) {
+            continue;
+        }
+        seen.push(email.clone());
+        let mut m = Map::new();
+        m.insert("email".into(), s(email));
+        m.insert("name".into(), s(cc_m3d::js::slice16(&name, 120)));
+        people.push(Value::Object(m));
+    }
+    json!({ "people": Value::Array(people), "bad": Value::Array(bad) })
+}

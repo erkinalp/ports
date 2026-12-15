@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the scope, the package body and the invitees
+
+- **`cc_takeoff::bidsend`** (`apps/takeoffcraft/takeoff/src/bidsend.rs`, TakeoffCraft 0.14.0's `bidsend.js`, the pure
+  part): `scope_lines` (the package's lines as the site wants them: item id, name, csi, qty to 4 decimals, unit, the
+  sheet names — no prices), `package_payload` (the POST body: trimmed title/project/message, pkg, trade fallback,
+  takeoff, sender_name, ISO due/opens with an empty opening time and the UTC zone default, the lines) and
+  `parse_invitees` (names in angle brackets, quoted names with commas, lines/semicolons/commas as separators, the
+  address check, lower-cased dedupe, the bad entries back).
+- **Tests**: `tests/bidsend.rs` — 2 tests pinned against the JS module run under node. The full cc-takeoff suite passes.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: packages sent to the site and the prices that come back
 
 - **`cc_takeoff::level`** further (0.7 LC.13 B4 + B6): `clean_requests` (the packages sent to the site, untrusted: uuid,
