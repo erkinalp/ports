@@ -136,6 +136,375 @@ pub fn section_of(p: &Profile, name: Option<&str>) -> Value {
     }
 }
 
+pub const FORMAT: &str = "cadcraft-frame";
+pub const VERSION: i64 = 1;
+pub const G_ACC: f64 = 9806.65;
+/// `RELEASES` presets.
+pub fn releases() -> Value {
+    json!({
+        "rigid": [false, false, false, false, false, false],
+        "pinned": [false, false, false, false, true, true],
+        "truss": [false, false, false, true, true, true]
+    })
+}
+pub const LOAD_DIRS: [&str; 6] = ["X", "Y", "Z", "x", "y", "z"];
+pub const CASE_KINDS: [&str; 7] = ["dead", "live", "roof", "wind", "snow", "seismic", "other"];
+pub const SHARES: [&str; 2] = ["length", "equal"];
+pub const TOTAL_DIRS: [&str; 3] = ["X", "Y", "Z"];
+fn text_of(v: Option<&Value>, max: usize) -> String {
+    let s = match v {
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Null) | None => String::new(),
+        Some(other) => other.to_string(),
+    };
+    s.chars().map(|c| if c.is_control() { ' ' } else { c }).collect::<String>().trim().chars().take(max).collect()
+}
+fn fin(v: Option<&Value>, lo: f64, hi: f64) -> Option<f64> {
+    let n = crate::js::num(v);
+    if n.is_finite() && n >= lo && n <= hi { Some(n) } else { None }
+}
+fn bools6(v: Option<&Value>) -> Option<Vec<bool>> {
+    let a = v?.as_array()?;
+    if a.len() != 6 {
+        return None;
+    }
+    Some(a.iter().map(|x| x == &json!(true) || x == &json!(1)).collect())
+}
+/// `cleanShape(sh)`: I, RHS or CHS shape read by the design checks, or null.
+pub fn clean_shape(sh: &Value) -> Option<Value> {
+    let v = |k: &str, lo: f64, hi: f64| sh.get(k).and_then(Value::as_f64).filter(|x| x.is_finite() && *x >= lo && *x <= hi);
+    let kind = sh.get("kind").and_then(Value::as_str)?;
+    if kind == "RHS" {
+        let (h, b, t) = (v("h", 1.0, 5000.0)?, v("b", 1.0, 5000.0)?, v("t", 0.1, 500.0)?);
+        let ro = sh.get("ro").and_then(Value::as_f64).unwrap_or(2.0 * t);
+        if !(0.0..=1000.0).contains(&ro) || 2.0 * t + 1.0 >= h.min(b) {
+            return None;
+        }
+        let mut o = json!({ "kind": "RHS", "h": h, "b": b, "t": t, "ro": ro });
+        if sh.get("hot").and_then(Value::as_bool) == Some(true) {
+            o["hot"] = json!(true);
+        }
+        return Some(o);
+    }
+    if kind == "CHS" {
+        let (d, t) = (v("D", 1.0, 5000.0)?, v("t", 0.1, 500.0)?);
+        if 2.0 * t + 1.0 >= d {
+            return None;
+        }
+        let mut o = json!({ "kind": "CHS", "D": d, "t": t });
+        if sh.get("hot").and_then(Value::as_bool) == Some(true) {
+            o["hot"] = json!(true);
+        }
+        return Some(o);
+    }
+    if kind != "I" {
+        return None;
+    }
+    let (d, bf, tw, tf) = (v("d", 1.0, 5000.0)?, v("bf", 1.0, 2000.0)?, v("tw", 0.1, 500.0)?, v("tf", 0.1, 500.0)?);
+    let r = sh.get("r").and_then(Value::as_f64).unwrap_or(0.0);
+    if !(0.0..=200.0).contains(&r) || 2.0 * tf + 1.0 >= d || tw >= bf {
+        return None;
+    }
+    let mut o = json!({ "kind": "I", "d": d, "bf": bf, "tw": tw, "tf": tf, "r": r });
+    if sh.get("welded").and_then(Value::as_bool) == Some(true) {
+        o["welded"] = json!(true);
+    }
+    Some(o)
+}
+fn clean_load(l: &Value, node_ids: &[String], mem_ids: &[String]) -> Option<Value> {
+    if !l.is_object() {
+        return None;
+    }
+    let ty = l.get("type").and_then(Value::as_str)?;
+    if ty == "node" {
+        let node = text_of(l.get("node"), 40);
+        let f = l.get("F").and_then(Value::as_array).filter(|a| a.len() == 6)?;
+        let fv: Option<Vec<f64>> = f.iter().map(|x| fin(Some(x), -1e12, 1e12)).collect();
+        let fv = fv?;
+        if !node_ids.contains(&node) {
+            return None;
+        }
+        return Some(json!({ "type": "node", "node": node, "F": fv }));
+    }
+    if ty == "total" {
+        let f = fin(l.get("F"), -1e12, 1e12)?;
+        let members: Vec<String> = l
+            .get("members")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .take(50000)
+            .map(|m| text_of(Some(m), 40))
+            .filter(|m| mem_ids.contains(m))
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let dir = l.get("dir").and_then(Value::as_str).unwrap_or("");
+        let share = l.get("share").and_then(Value::as_str).unwrap_or("");
+        if !TOTAL_DIRS.contains(&dir) || !SHARES.contains(&share) || members.is_empty() {
+            return None;
+        }
+        return Some(json!({ "type": "total", "members": members, "dir": dir, "F": f, "share": share }));
+    }
+    let member = text_of(l.get("member"), 40);
+    let dir = l.get("dir").and_then(Value::as_str).unwrap_or("");
+    if !mem_ids.contains(&member) || !LOAD_DIRS.contains(&dir) {
+        return None;
+    }
+    if ty == "udl" {
+        let w = fin(l.get("w"), -1e12, 1e12)?;
+        let w2 = match l.get("w2") {
+            None | Some(Value::Null) => None,
+            v => Some(fin(v, -1e12, 1e12)?),
+        };
+        let a = match l.get("a") {
+            None | Some(Value::Null) => None,
+            v => Some(fin(v, 0.0, 1e12)?),
+        };
+        let b = match l.get("b") {
+            None | Some(Value::Null) => None,
+            v => Some(fin(v, 0.0, 1e12)?),
+        };
+        if let (Some(a), Some(b)) = (a, b)
+            && b <= a
+        {
+            return None;
+        }
+        let mut o = json!({ "type": "udl", "member": member, "dir": dir, "w": w });
+        if let Some(w2) = w2
+            && w2 != w
+        {
+            o["w2"] = json!(w2);
+        }
+        if let Some(a) = a {
+            o["a"] = json!(a);
+        }
+        if let Some(b) = b {
+            o["b"] = json!(b);
+        }
+        return Some(o);
+    }
+    if ty == "point" {
+        let p = fin(l.get("P"), -1e12, 1e12)?;
+        let a = fin(l.get("a"), 0.0, 1e12)?;
+        return Some(json!({ "type": "point", "member": member, "dir": dir, "P": p, "a": a }));
+    }
+    None
+}
+fn uniq_warn(list: Vec<Value>, kind: &str, warnings: &mut Vec<Value>) -> Vec<Value> {
+    let mut seen: Vec<String> = Vec::new();
+    let mut out = Vec::new();
+    for x in list {
+        let id = x.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+        if seen.contains(&id) {
+            warnings.push(json!({ "code": "duplicate", "kind": kind, "id": id }));
+            continue;
+        }
+        seen.push(id);
+        out.push(x);
+    }
+    out
+}
+/// `cleanFrame(obj)`: untrusted frame model → a clean model + warnings. Plates/diaphragms and total-load expansion
+/// are left to their own slices; frame-only inputs behave as the JS.
+pub fn clean_frame(obj: &Value) -> Result<Value, Value> {
+    let j =
+        if let Some(s) = obj.as_str() { serde_json::from_str::<Value>(s).map_err(|_| json!({ "code": "not-json" }))? } else { obj.clone() };
+    if !j.is_object() || j.get("format").and_then(Value::as_str) != Some(FORMAT) {
+        return Err(json!({ "code": "not-frame" }));
+    }
+    let ver = j.get("version").and_then(Value::as_i64);
+    let Some(ver) = ver.filter(|v| *v >= 1) else { return Err(json!({ "code": "no-version" })) };
+    if ver > VERSION {
+        return Err(json!({ "code": "newer", "version": ver }));
+    }
+    let mut warnings: Vec<Value> = Vec::new();
+    let arr = |k: &str, max: usize| -> Vec<Value> { j.get(k).and_then(Value::as_array).into_iter().flatten().take(max).cloned().collect() };
+    let mut nodes = Vec::new();
+    for n in arr("nodes", 50000) {
+        let (x, y, z) = (fin(n.get("x"), -1e12, 1e12), fin(n.get("y"), -1e12, 1e12), fin(n.get("z"), -1e12, 1e12));
+        let id = text_of(n.get("id"), 40);
+        if id.is_empty() || x.is_none() || y.is_none() || z.is_none() {
+            warnings.push(json!({ "code": "bad-node" }));
+            continue;
+        }
+        nodes.push(json!({ "id": id, "x": x, "y": y, "z": z }));
+    }
+    let nodes = uniq_warn(nodes, "node", &mut warnings);
+    let node_ids: Vec<String> = nodes.iter().filter_map(|n| n.get("id").and_then(Value::as_str).map(str::to_string)).collect();
+    let mut materials = Vec::new();
+    for m in arr("materials", 1000) {
+        let (e, g) = (fin(m.get("E"), 1e-6, 1e12), fin(m.get("G"), 1e-6, 1e12));
+        let rho = fin(m.get("rho"), 0.0, 1e12).or(Some(0.0));
+        let id = text_of(m.get("id"), 40);
+        if id.is_empty() || e.is_none() || g.is_none() || rho.is_none() {
+            warnings.push(json!({ "code": "bad-material" }));
+            continue;
+        }
+        let name = {
+            let t = text_of(m.get("name"), 80);
+            if t.is_empty() { id.clone() } else { t }
+        };
+        materials.push(json!({ "id": id, "name": name, "E": e, "G": g, "rho": rho }));
+    }
+    let materials = uniq_warn(materials, "material", &mut warnings);
+    let mat_ids: Vec<String> = materials.iter().filter_map(|m| m.get("id").and_then(Value::as_str).map(str::to_string)).collect();
+    let mut sections = Vec::new();
+    for s in arr("sections", 5000) {
+        let (a, iy, iz, jt) =
+            (fin(s.get("A"), 1e-9, 1e12), fin(s.get("Iy"), 1e-9, 1e12), fin(s.get("Iz"), 1e-9, 1e12), fin(s.get("J"), 1e-9, 1e12));
+        let id = text_of(s.get("id"), 40);
+        if id.is_empty() || a.is_none() || iy.is_none() || iz.is_none() || jt.is_none() {
+            warnings.push(json!({ "code": "bad-section" }));
+            continue;
+        }
+        let name = {
+            let t = text_of(s.get("name"), 80);
+            if t.is_empty() { id.clone() } else { t }
+        };
+        let mut o = json!({ "id": id, "name": name, "A": a, "Iy": iy, "Iz": iz, "J": jt });
+        if let Some(sh) = clean_shape(s.get("shape").unwrap_or(&Value::Null)) {
+            o["shape"] = sh;
+        }
+        sections.push(o);
+    }
+    let sections = uniq_warn(sections, "section", &mut warnings);
+    let sec_ids: Vec<String> = sections.iter().filter_map(|s| s.get("id").and_then(Value::as_str).map(str::to_string)).collect();
+    let mut members = Vec::new();
+    for m in arr("members", 50000) {
+        let id = text_of(m.get("id"), 40);
+        let i = text_of(m.get("i"), 40);
+        let jj = text_of(m.get("j"), 40);
+        let sec = text_of(m.get("section"), 40);
+        let mat = text_of(m.get("material"), 40);
+        if id.is_empty()
+            || !node_ids.contains(&i)
+            || !node_ids.contains(&jj)
+            || i == jj
+            || !sec_ids.contains(&sec)
+            || !mat_ids.contains(&mat)
+        {
+            warnings.push(json!({ "code": "bad-member", "id": id }));
+            continue;
+        }
+        let roll = fin(m.get("roll"), -3600.0, 3600.0).unwrap_or(0.0);
+        let ri = bools6(m.pointer("/rel/i")).unwrap_or_else(|| vec![false; 6]);
+        let rj = bools6(m.pointer("/rel/j")).unwrap_or_else(|| vec![false; 6]);
+        let mut o = json!({ "id": id, "i": i, "j": jj, "section": sec, "material": mat, "roll": roll, "rel": { "i": ri, "j": rj } });
+        if let Some(fr) = m.get("from")
+            && fr.is_object()
+        {
+            o["from"] = json!({ "app": text_of(fr.get("app"), 20), "ref": text_of(fr.get("ref"), 60) });
+        }
+        members.push(o);
+    }
+    let members = uniq_warn(members, "member", &mut warnings);
+    // zero-length members cannot be analysed
+    let at = |id: &str| nodes.iter().find(|n| n.get("id").and_then(Value::as_str) == Some(id));
+    let mut kept = Vec::new();
+    for m in members {
+        let i = m.get("i").and_then(Value::as_str).unwrap_or("");
+        let jj = m.get("j").and_then(Value::as_str).unwrap_or("");
+        if let (Some(a), Some(b)) = (at(i), at(jj)) {
+            let d = ((b["x"].as_f64().unwrap_or(0.0) - a["x"].as_f64().unwrap_or(0.0)).powi(2)
+                + (b["y"].as_f64().unwrap_or(0.0) - a["y"].as_f64().unwrap_or(0.0)).powi(2)
+                + (b["z"].as_f64().unwrap_or(0.0) - a["z"].as_f64().unwrap_or(0.0)).powi(2))
+            .sqrt();
+            if d < 1e-6 {
+                warnings.push(json!({ "code": "zero-length", "id": m.get("id") }));
+                continue;
+            }
+        }
+        kept.push(m);
+    }
+    let members = kept;
+    let mem_ids: Vec<String> = members.iter().filter_map(|m| m.get("id").and_then(Value::as_str).map(str::to_string)).collect();
+    let mut supports = Vec::new();
+    let mut sup_nodes: Vec<String> = Vec::new();
+    for s in arr("supports", 50000) {
+        let node = text_of(s.get("node"), 40);
+        let fix = bools6(s.get("fix"));
+        if !node_ids.contains(&node) || fix.is_none() || sup_nodes.contains(&node) {
+            warnings.push(json!({ "code": "bad-support" }));
+            continue;
+        }
+        let mut o = json!({ "node": node, "fix": fix });
+        if let Some(k) = s.get("k").and_then(Value::as_array).filter(|a| a.len() == 6) {
+            let kv: Vec<f64> = k.iter().map(|x| fin(Some(x), 0.0, 1e12).unwrap_or(0.0)).collect();
+            if kv.iter().any(|v| *v > 0.0) {
+                o["k"] = json!(kv);
+            }
+        }
+        sup_nodes.push(node);
+        supports.push(o);
+    }
+    let mut cases = Vec::new();
+    for c in arr("cases", 100) {
+        let id = text_of(c.get("id"), 40);
+        if id.is_empty() {
+            warnings.push(json!({ "code": "bad-case" }));
+            continue;
+        }
+        let mut loads = Vec::new();
+        for l in c.get("loads").and_then(Value::as_array).into_iter().flatten().take(100000) {
+            if let Some(cl) = clean_load(l, &node_ids, &mem_ids) {
+                loads.push(cl);
+            } else {
+                warnings.push(json!({ "code": "bad-load", "case": id }));
+            }
+        }
+        let name = {
+            let t = text_of(c.get("name"), 80);
+            if t.is_empty() { id.clone() } else { t }
+        };
+        let kind = c.get("kind").and_then(Value::as_str).unwrap_or("");
+        let kind = if CASE_KINDS.contains(&kind) { kind } else { "other" };
+        let sw = fin(c.get("selfWeight"), -100.0, 100.0).unwrap_or(0.0);
+        cases.push(json!({ "id": id, "name": name, "kind": kind, "selfWeight": sw, "loads": loads }));
+    }
+    let cases = uniq_warn(cases, "case", &mut warnings);
+    let case_ids: Vec<String> = cases.iter().filter_map(|c| c.get("id").and_then(Value::as_str).map(str::to_string)).collect();
+    let mut combos = Vec::new();
+    for c in arr("combos", 200) {
+        let id = text_of(c.get("id"), 40);
+        if id.is_empty() {
+            warnings.push(json!({ "code": "bad-combo" }));
+            continue;
+        }
+        let factors: Vec<Value> = c
+            .get("factors")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .take(100)
+            .filter_map(|x| {
+                let case = text_of(x.get("case"), 40);
+                let f = fin(x.get("f"), -1e3, 1e3)?;
+                if case_ids.contains(&case) { Some(json!({ "case": case, "f": f })) } else { None }
+            })
+            .collect();
+        let name = {
+            let t = text_of(c.get("name"), 80);
+            if t.is_empty() { id.clone() } else { t }
+        };
+        let mut o = json!({ "id": id, "name": name, "factors": factors });
+        if let Some(lim) = c.get("limit").and_then(Value::as_str)
+            && (lim == "strength" || lim == "service")
+        {
+            o["limit"] = json!(lim);
+            o["clause"] = json!(text_of(c.get("clause"), 120));
+        }
+        combos.push(o);
+    }
+    let combos = uniq_warn(combos, "combo", &mut warnings);
+    let name = text_of(j.get("name"), 80);
+    let model = json!({
+        "format": FORMAT, "version": VERSION, "name": name, "nodes": nodes, "materials": materials, "sections": sections,
+        "members": members, "supports": supports, "cases": cases, "combos": combos
+    });
+    Ok(json!({ "model": model, "warnings": warnings }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -151,5 +520,31 @@ mod tests {
         assert!((s["Iz"].as_f64().unwrap_or(0.0) - 3993061.024293942).abs() < 1e-2);
         assert_eq!(s["roll"].as_f64(), Some(0.0));
         assert!(s["J"].as_f64().unwrap_or(0.0) > 0.0);
+        let j = _j!({
+            "format": "cadcraft-frame", "version": 1, "name": "test",
+            "nodes": [{ "id": "n1", "x": 0, "y": 0, "z": 0 }, { "id": "n2", "x": 1000, "y": 0, "z": 0 }],
+            "materials": [{ "id": "m1", "E": 200000, "G": 77000, "rho": 7850, "name": "steel" }],
+            "sections": [{ "id": "s1", "name": "W", "A": 9000, "Iy": 3.2e8, "Iz": 2.1e7, "J": 1.1e6, "shape": { "kind": "I", "d": 400, "bf": 200, "tw": 10, "tf": 16 } }],
+            "members": [{ "id": "e1", "i": "n1", "j": "n2", "section": "s1", "material": "m1", "from": { "app": "x", "ref": "e1" } }],
+            "supports": [{ "node": "n1", "fix": [true, true, true, true, true, true] }],
+            "cases": [{ "id": "c1", "name": "Dead", "kind": "dead", "loads": [{ "type": "node", "node": "n2", "F": [0, 0, -1000, 0, 0, 0] }] }],
+            "combos": [{ "id": "u1", "name": "U1", "factors": [{ "case": "c1", "f": 1.2 }], "limit": "strength", "clause": "test" }]
+        });
+        let r = clean_frame(&j).expect("clean frame");
+        assert_eq!(r["warnings"], _j!([]));
+        assert_eq!(r["model"]["format"], _j!("cadcraft-frame"));
+        assert_eq!(r["model"]["name"], _j!("test"));
+        assert_eq!(r["model"]["nodes"].as_array().map_or(0, Vec::len), 2);
+        assert_eq!(r["model"]["materials"][0]["name"], _j!("steel"));
+        assert_eq!(r["model"]["sections"][0]["shape"]["r"].as_f64(), Some(0.0));
+        assert_eq!(r["model"]["members"][0]["rel"]["i"], _j!([false, false, false, false, false, false]));
+        assert_eq!(r["model"]["members"][0]["roll"].as_f64(), Some(0.0));
+        assert_eq!(r["model"]["members"][0]["from"]["app"], _j!("x"));
+        assert_eq!(r["model"]["supports"][0]["fix"].as_array().map_or(0, Vec::len), 6);
+        assert_eq!(r["model"]["cases"][0]["selfWeight"].as_f64(), Some(0.0));
+        assert_eq!(r["model"]["cases"][0]["loads"][0]["F"][2].as_f64(), Some(-1000.0));
+        assert_eq!(r["model"]["combos"][0]["factors"][0]["f"].as_f64(), Some(1.2));
+        assert_eq!(r["model"]["combos"][0]["limit"], _j!("strength"));
+        assert_eq!(clean_frame(&_j!({ "format": "bad" })).err().map(|e| e["code"].clone()), Some(_j!("not-frame")));
     }
 }

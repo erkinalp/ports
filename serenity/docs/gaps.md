@@ -262,6 +262,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `polySection`, `torsionJ` (I with root fillets, C/L/RHS/CHS/PL/T) and `sectionOf` (principal axes for angles), and
   `cc_detail::analysis` ports `analysedLength` and `sectionsOf`. 2 tests against node oracle values. Open: `frameOf`
   (generic frame model, splitting, supports, loads, concrete/plates), `solveFrame`, `cleanFrame`, analysis panel.
+- **D53, frame model cleaning (FP14.detailcraft.51).** `cc_detail::frame_model` now has FORMAT/VERSION/release presets,
+  `clean_shape` (I/RHS/CHS), `clean_load` (node/total/udl/point), and `clean_frame` (untrusted frame JSON → clean
+  nodes/materials/sections/members/supports/cases/combos with finite/id/limit checks, zero-length removal and duplicate
+  warnings). 1 test against the node oracle. Open: plates/diaphragms, total-load expansion, `frameOf`, `solveFrame`.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

@@ -23,6 +23,7 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.51`: frame-model cleanFrame, cleanShape and cleanLoad (0.6 LC.4).
 - `FP14.detailcraft.50`: frame-model section properties + analysis analysedLength/sectionsOf (0.6 LC.4).
 - `FP14.detailcraft.49`: joint-check jointDesc/checkOne/checkAll (0.13 FX.745).
 - `FP14.detailcraft.48`: EN joint checkConnection and connection sub-checks (0.13 FX.745).
