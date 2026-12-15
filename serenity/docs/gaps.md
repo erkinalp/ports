@@ -198,8 +198,10 @@
   counted; the keys hint and `verify` the missed keys; trims the oldest past limit/maxBytes), `undo`/`redo` (only the
   changed chunks put back), `rollback` (a half-made edit back to the table), `set_extra`/`extra_keys` (the `x:` chunks
   outside undo), and the journal side: `take_all`/`commit_all`, `take_dirty`/`commit_dirty` (rev-guarded so a failed
-  write loses nothing). One test (`tests/history.rs`) pinned against the JS module run under node. Open: `amend`,
-  `begin`/`sync` (open steps), `capture`/`restore`, the journal (`journal.js`) and the ids/ifc-journal modules.
+  write loses nothing). `amend` (a typed value on top of a drag: still one step), `begin`/`sync` (an open step filled
+  by what changed, closed by `close`; the counted-bytes bookkeeping), `capture`/`restore` (the record for an app with
+  its own stacks) are in too (FP14.markupcraft.35). Two tests (`tests/history.rs`) pinned against the JS module run
+  under node. Open: the journal (`journal.js`) and the ids/ifc-journal modules.
 
 ## MarkupCraft 0.14.0 (forward-port)
 

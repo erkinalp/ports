@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.35: MarkupCraft's history amend, open steps and capture (history/history.js) — amend, begin/sync, capture/restore; 2 history tests pinned against the JS module run under node; full cc-markup suite green. ChunkHistory is complete.
 - 2026-12-15 FP14.markupcraft.34: MarkupCraft's chunked undo history (history/history.js, core) — `history.rs` (ChunkHistory: reset, diff, commit with verify, undo/redo, rollback, extras, take_all/take_dirty); 1 test pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.33: MarkupCraft's chunk apply (history/chunks.js apply) — the changed chunks merged in place (set/del/all, the `o:`/`e:` rebuild, the `#keys` order); 2 chunks tests pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.32: MarkupCraft's chunked history document (history/chunks.js, part) — `chunks.rs` (each_chunk, split, serialize_keys, join, chunk_bytes); 1 test pinned against the JS module run under node; full cc-markup suite green. `apply` and ChunkHistory are open.

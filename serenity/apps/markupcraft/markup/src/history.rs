@@ -11,9 +11,9 @@
 //! The same commits feed autosave: `dirty` names the chunks changed since the journal last took them (`take_dirty` →
 //! a delta { set, del }, with `commit_dirty` once it is written, so a failed write loses nothing).
 //!
-//! Landed: reset, epoch, bytes, can_undo/can_redo/chunk_count, diff, commit (with the keys hint and verify), undo, redo,
-//! rollback, set_extra/extra_keys, trims, take_all/commit_all, take_dirty/commit_dirty.
-//! Open: amend, begin/sync, capture/restore.
+//! reset, epoch, bytes, can_undo/can_redo/chunk_count, diff, commit (with the keys hint and verify), amend, begin/sync
+//! (open steps for drags), undo, redo, rollback, capture/restore, set_extra/extra_keys, trims,
+//! take_all/commit_all, take_dirty/commit_dirty.
 
 use crate::chunks::{apply, chunk_bytes, each_chunk, serialize_keys, split};
 use serde_json::Value;
@@ -355,5 +355,149 @@ impl ChunkHistory {
     }
     pub fn commit_dirty(&mut self, taken: &[(String, f64)]) {
         self.dirty.retain(|(k, r)| !taken.iter().any(|(tk, tr)| tk == k && tr == r));
+    }
+}
+
+/// The record of one change: `undo` / `redo` maps (key → chunk string or None) and the bytes.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Capture {
+    pub undo: Vec<(String, Option<String>)>,
+    pub redo: Vec<(String, Option<String>)>,
+    pub bytes: f64,
+}
+
+impl ChunkHistory {
+    /// Amend the newest step with a new edit made on top of it (a typed value after a drag): one step still.
+    pub fn amend(&mut self, state: &Value, keys: Option<&[String]>) -> Option<Step> {
+        if self.undo_stack.is_empty() {
+            return self.commit(state, "", keys, false).ok().flatten();
+        }
+        let (set, del) = self.diff(state, keys);
+        if set.is_empty() && del.is_empty() {
+            return self.undo_stack.last().cloned();
+        }
+        let cur = self.cur.clone();
+        let last = self.undo_stack.last_mut()?;
+        for (k, s) in &set {
+            if !last.undo.iter().any(|(key, _)| key == k) {
+                last.undo.push((k.clone(), cur.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone())));
+            }
+            let old = last.redo.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone()).unwrap_or(None);
+            last.bytes -= chunk_bytes(old.as_deref());
+            match last.redo.iter_mut().find(|(key, _)| key == k) {
+                Some(slot) => slot.1 = Some(s.clone()),
+                None => last.redo.push((k.clone(), Some(s.clone()))),
+            }
+            last.bytes += chunk_bytes(Some(s));
+        }
+        for k in &del {
+            if !last.undo.iter().any(|(key, _)| key == k) {
+                last.undo.push((k.clone(), cur.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone())));
+            }
+            match last.redo.iter_mut().find(|(key, _)| key == k) {
+                Some(slot) => slot.1 = None,
+                None => last.redo.push((k.clone(), None)),
+            }
+        }
+        let mut redo: Vec<(String, Option<String>)> = set.iter().map(|(k, s)| (k.clone(), Some(s.clone()))).collect();
+        for k in &del {
+            redo.push((k.clone(), None));
+        }
+        self.put(&redo);
+        self.redo_stack.clear();
+        self.undo_stack.last().cloned()
+    }
+
+    /// For an app that takes its snapshot BEFORE it edits (`begin(label)`, then the edit): an open step that the next
+    /// `sync` fills with what changed since.
+    pub fn begin(&mut self, label: &str) -> Step {
+        let step = Step { label: label.to_string(), open: true, ..Default::default() };
+        self.undo_stack.push(step.clone());
+        self.redo_stack.clear();
+        self.trim();
+        step
+    }
+
+    /// Bring the table up to `state`. The newest step, while it is open, takes what changed; `close` ends it. With no open
+    /// step the change is only adopted. → whether anything changed.
+    pub fn sync(&mut self, state: &Value, close: bool, keys: Option<&[String]>) -> bool {
+        let (set, del) = self.diff(state, keys);
+        let changed = !set.is_empty() || !del.is_empty();
+        if changed {
+            let last_open = self.undo_stack.last().is_some_and(|s| s.open);
+            let mut redo_changes: Vec<(String, Option<String>)> = Vec::new();
+            for (k, s) in &set {
+                redo_changes.push((k.clone(), Some(s.clone())));
+            }
+            for k in &del {
+                redo_changes.push((k.clone(), None));
+            }
+            if last_open {
+                let cur = self.cur.clone();
+                let last = self.undo_stack.last_mut().expect("checked");
+                for (k, _) in &set {
+                    if !last.undo.iter().any(|(key, _)| key == k) {
+                        last.undo.push((k.clone(), cur.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone())));
+                    }
+                }
+                for k in &del {
+                    if !last.undo.iter().any(|(key, _)| key == k) {
+                        last.undo.push((k.clone(), cur.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone())));
+                    }
+                }
+                for (k, s) in &redo_changes {
+                    let old = last.redo.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone()).unwrap_or(None);
+                    last.bytes -= chunk_bytes(old.as_deref());
+                    match last.redo.iter_mut().find(|(key, _)| key == k) {
+                        Some(slot) => slot.1 = s.clone(),
+                        None => last.redo.push((k.clone(), s.clone())),
+                    }
+                    last.bytes += chunk_bytes(s.as_deref());
+                }
+                let undo_now: Vec<(String, Option<String>)> = last.undo.clone();
+                for (k, v) in undo_now {
+                    if !last.counted.iter().any(|c| *c == k) {
+                        last.bytes += chunk_bytes(v.as_deref());
+                        last.counted.push(k);
+                    }
+                }
+            }
+            self.put(&redo_changes);
+        }
+        if close && self.undo_stack.last().is_some_and(|s| s.open) {
+            if let Some(last) = self.undo_stack.last_mut() {
+                last.open = false;
+            }
+        }
+        changed
+    }
+
+    /// `commit` for an app that keeps its own stacks: the record of what changed since the table; the table moves on.
+    pub fn capture(&mut self, state: &Value, keys: Option<&[String]>) -> Option<Capture> {
+        let (set, del) = self.diff(state, keys);
+        if set.is_empty() && del.is_empty() {
+            return None;
+        }
+        let mut rec = Capture::default();
+        for (k, s) in &set {
+            let was = self.cur_get(k).cloned();
+            rec.undo.push((k.clone(), was.clone()));
+            rec.redo.push((k.clone(), Some(s.clone())));
+            rec.bytes += chunk_bytes(was.as_deref()) + chunk_bytes(Some(s));
+        }
+        for k in &del {
+            let was = self.cur_get(k).cloned();
+            rec.undo.push((k.clone(), was.clone()));
+            rec.redo.push((k.clone(), None));
+            rec.bytes += chunk_bytes(was.as_deref());
+        }
+        let redo = rec.redo.clone();
+        self.put(&redo);
+        Some(rec)
+    }
+
+    /// Put one side of a `capture` record into the state and the table.
+    pub fn restore(&mut self, state: &mut Value, changes: &[(String, Option<String>)]) {
+        self.swap(state, changes);
     }
 }

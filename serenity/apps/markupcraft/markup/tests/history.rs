@@ -70,3 +70,48 @@ fn the_history() {
     assert_eq!(h.chunk_count(), 6);
     assert!(!h.can_undo());
 }
+
+#[test]
+fn amend_drag_and_capture() {
+    let spec = json!({ "arrays": { "items": "id" } });
+    let mut h = ChunkHistory::new(spec, 200, 96e6, 20);
+    let mut s = state();
+    h.reset(&s);
+    s["name"] = json!("Tower 2");
+    assert!(h.commit(&s, "Rename", None, false).unwrap_or(None).is_some());
+    // a typed value made on top of the drag: the same step
+    s["items"][0]["n"] = json!(9);
+    let k: Vec<String> = vec!["e:items:a".to_string()];
+    assert_eq!(h.amend(&s, Some(&k)).map(|x| x.label), Some("Rename".to_string()));
+    assert_eq!(h.undo_stack.len(), 1);
+    assert_eq!(h.bytes(), 64.0);
+    assert_eq!(h.undo(&mut s), Some("Rename".to_string()));
+    assert_eq!(stringify(&s), r#"{"name":"Tower","items":[{"id":"a","n":1},{"id":"b","n":2}],"num":5}"#);
+    assert_eq!(h.redo(&mut s), Some("Rename".to_string()));
+    assert_eq!(stringify(&s), r#"{"name":"Tower 2","items":[{"id":"a","n":9},{"id":"b","n":2}],"num":5}"#);
+    // an open step filled by sync
+    let st = h.begin("Drag");
+    assert!(st.open);
+    assert_eq!(h.undo_stack.len(), 2);
+    s["name"] = json!("During");
+    assert!(h.sync(&s, false, None));
+    let redo_name = h.undo_stack.last().and_then(|x| x.redo.iter().find(|(k, _)| k == "k:name")).map(|(_, v)| v.clone()).unwrap_or(None);
+    assert_eq!(redo_name, Some("\"During\"".to_string()));
+    s["items"][0]["n"] = json!(11);
+    assert!(h.sync(&s, true, None));
+    assert!(!h.undo_stack.last().map(|x| x.open).unwrap_or(true));
+    assert_eq!(h.bytes(), 164.0);
+    assert_eq!(h.undo(&mut s), Some("Drag".to_string()));
+    assert_eq!(stringify(&s), r#"{"name":"Tower 2","items":[{"id":"a","n":9},{"id":"b","n":2}],"num":5}"#);
+    // capture / restore
+    s["name"] = json!("Cap");
+    let rec = h.capture(&s, None).unwrap_or_default();
+    assert_eq!(rec.bytes, 28.0);
+    assert_eq!(rec.undo.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>(), ["k:name"]);
+    assert_eq!(rec.redo.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>(), ["k:name"]);
+    assert_eq!(stringify(&s), r#"{"name":"Cap","items":[{"id":"a","n":9},{"id":"b","n":2}],"num":5}"#);
+    h.restore(&mut s, &rec.undo);
+    assert_eq!(stringify(&s), r#"{"name":"Tower 2","items":[{"id":"a","n":9},{"id":"b","n":2}],"num":5}"#);
+    h.restore(&mut s, &rec.redo);
+    assert_eq!(stringify(&s), r#"{"name":"Cap","items":[{"id":"a","n":9},{"id":"b","n":2}],"num":5}"#);
+}

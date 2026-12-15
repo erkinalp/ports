@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: amend, open steps and capture
+
+- **`cc_markup::history`** further (`history/history.js`): `amend` (an edit on top of the newest step: one step still),
+  `begin`/`sync` (an open step for a drag, filled by what changed, closed by `close`), `capture`/`restore` (the change
+  record for an app that keeps its own stacks).
+- **Tests**: `apps/markupcraft/markup/tests/history.rs` — now 2 tests (the second: amend, begin/sync, capture/restore).
+  The full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the chunked undo history
 
 - **`cc_markup::history::ChunkHistory`** (`history/history.js`, 0.10 PERF.21/24): reset, epoch/bytes/can_undo/can_redo/
