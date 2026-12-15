@@ -192,6 +192,7 @@ struct Piece {
 }
 
 /// The offset alignment object (`buildOffsetAlignment(rec, parentAl, parentProfile)`).
+#[derive(Clone)]
 pub struct OffsetAlignment {
     pub id: Option<String>,
     pub name: String,

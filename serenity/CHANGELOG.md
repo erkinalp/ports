@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **C9 point-controls.js** (`FP14.civilcraft.51`): the untrusted control / rate cleaners, the rate table (linear / S / hold),
+  the self / offset-alignment / other-alignment sources, `resolveCtl`, the control evaluator (alignment + super
+  elevation, fallbacks and marks) and its log rows; 2 tests from the point-controls test's worked values.
 - **C9 offset-alignment.js** (`FP14.civilcraft.50`): the untrusted plan / profile tables, the offset alignment built from a
   parent alignment and profile (widening, taper, S curve, chord, Gauss lengths, own stationing, elevations and cross
   slopes, key stations, profile samples / profile, facts); 4 tests from the offset-alignment test.

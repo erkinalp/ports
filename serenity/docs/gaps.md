@@ -780,6 +780,23 @@ baseline is listed here.
   the project install (`offsetAlignments()` / `offsetDeps()`), the spiral parent kinds, and the remaining JS test
   assertions; point controls (`point-controls.js`) build on this.
 
+- **Template point controls (FP14.civilcraft.51).** `cc_civil::point_controls` is `point-controls.js`'s model: `clean_ctl`
+  (the CODE-keyed controls, the alignment control's `src` / `hz` / `vt` / `ho` / `vo`, the super control's `rate` /
+  `ref` with `CL` dropped and `0` / a CODE kept), `clean_rates` / `clean_pc` (the rate table sorted, one row per
+  station, `|v| ≤ 1`, `|sta| ≤ 1e9`, the `curve` / `hold` transitions, the bad keys / duplicates / empty tables
+  dropped), `rate_value_at` (linear, the S curve 3u²−2u³, the hold), `rate_stations`; `Source` (self, an offset alignment
+  at the parent station with the range / gone reasons, and any other alignment cut by the section line with the
+  polyline crossing found by bisection and the elevation from its profile), `resolve_ctl` (the `src` id to a source; the
+  corridor's own id or absent is self; a missing source is `gone`); `Control` (the evaluator behind `makeControl`): the
+  alignment control's `hz` / `vt` / `ho` / `vo`, the centreline-side refusal, the `noz` / `gone` / `side` fallbacks, the
+  super control's rate at the station × the signed offset from `CL` / an earlier point / `0`, the super elevation winning
+  over the alignment's, the `mark` a / s / as; the log per side / region / use / code / type with n, used, nfb, why, fb
+  and the rate range; `log_rows`. 2 tests (`apps/civilcraft/civil/tests/point_controls.rs`): the cleaners / rate table
+  from the JS test's worked values, and the super elevation / own-alignment control / centreline fallback / log. Open: the
+  corridor / template sweep hook (`templates.js` / `corridor.js` `info.controls`), the template editor's marked points and
+  the use controls, and the remaining offset-alignment parts (`stationOffsetAt`, `polyline`, `toAlignment`, the project
+  install, the spiral kinds).
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

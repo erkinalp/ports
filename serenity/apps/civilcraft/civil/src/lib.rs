@@ -68,6 +68,7 @@ pub mod offset_alignment;
 pub mod parcels;
 pub mod pipes;
 pub mod platform;
+pub mod point_controls;
 pub mod point_edit;
 pub mod points;
 pub mod predicates;
