@@ -126,6 +126,23 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
 
 ## PartCraft against 0.14.0
 
+- **P10.1, sketch text loops and stencil bridges (FP14.partcraft.32).** `cc_part::sketch_text` ports `sketch-text.js`
+  and `sketch-text-stencil.js`: [`text_loops`] places a record's loops by its angle and position (the bridged set when a
+  `stencil` is on), `text_box`, `text_hit` (even-odd inside or within a tolerance of the outlines), `text_by_id`,
+  `remove_texts`, `all_text_loops` (id, loop number, points), `uses_text_spacing` (`kern` / `tracking` / `tabular`),
+  `stencil_of` and `stencil_loops` (the 41-sample candidate search on each side, the strip cuts through outer and
+  hole, the kept/reassembled arcs, the self-crossing and positive-area checks, the bars and the `free` / `island` /
+  `wide` / `nothing` skip reasons, and the `width` reason; the JS `WeakMap` cache is not kept because the loops are
+  pure). The sketch profile (`sketch::profile`), `extent` and `bounds` now include every text's loops (holes as loops
+  inside loops), `thin_region::chains_of(sk, true)` adds each text loop as a closed line chain (`<id>.<n>.<i>`), and
+  the mesh kernel's `feat_extrude` adds the stencil bars of a cut (`stencil.height` shorter than the plate) as a
+  prism cut from the sketch side to depth − height (`model.taper`-style guard not needed here). 3 tests with the JS
+  modules under node as the oracle (one and two stencil bars with their exact loops / bars, width refusal and
+  self-crossing; text placement / box / hit / allTextLoops / textById / removeTexts / usesTextSpacing; text loops in
+  profile, bounds, extent and chains); 103 cc-part tests. Shared files: none. Open: `readTexts` (the untrusted sketch
+  file reader's texts), the font layout (`text-font.js` — baked outlines only), the sketch text editing UI, the rest
+  of P10.
+
 - **P9.2, taper-mesh.js and the thin-wall kernel callers (FP14.partcraft.30).** `cc_part::taper_mesh` ports `taperLoops`
   (chains from `thin_region`, the same outer-with-holes grouping and regionsAt selection, outer turned counter-clockwise
   and holes clockwise), `levelOf` (each loop offset by d with `offsetChain` and the spline's chord count, the same

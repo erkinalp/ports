@@ -27,6 +27,9 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Sketch text loops and stencil bridges** (FP14.partcraft.32): `cc_part::sketch_text` (`textLoops`, `textBox`,
+  `textHit`, `allTextLoops`, `stencilLoops` / `stencilOf`, …); text loops join the sketch profile, extents and chains,
+  and stencil bars are cut in the mesh kernel.
 - **Extrude to the next face** (FP14.partcraft.31): `feat_extrude` builds `end: "next"` — the probe prism intersected with
   the body, the nearest flat face inside it named through the body face table, and the taper / two-direction refusals.
 - **Taper outlines and thin walls** (FP14.partcraft.30): `cc_part::taper_mesh` (`taperLoops`, `levelOf`, `taperPoints`,

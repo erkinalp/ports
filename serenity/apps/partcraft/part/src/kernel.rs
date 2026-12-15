@@ -833,7 +833,7 @@ fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
         return Err(tk("model.kernel.depth_zero"));
     }
     let ze = z0 + h;
-    let framed = if twist {
+    let mut framed = if twist {
         // 0.14 MW.226: a twisted extrude is its own mesh (twist-mesh.js); its sides are neither flat nor round
         let groups = crate::twist_mesh::poly_groups(&loops);
         let solid = crate::twist_mesh::twist_solid(&groups, n(f, "twist"), z0, h, ctx.resolution_or64())?;
@@ -845,6 +845,58 @@ fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
         let tr = ctx.t(e.translate([0.0, 0.0, z0]));
         ctx.t(xf(&tr, &v::frame_matrix(&frame)))
     };
+    // 0.13 MW.37: a stencil text with a bar height: the bridged outlines went through the whole depth above; the bars
+    // themselves (strip ∩ letter) are cut from the sketch side down to depth − height, so each bar stays `height` tall
+    if op == "cut" && !up_end && !jv::truthy(f.get("two")) && jv::arr(f.get("regions")).is_empty() {
+        let mut plate = h;
+        if end != "blind"
+            && let Some(rg) = body_range(ctx, &frame)
+        {
+            plate = if sign > 0.0 { rg.1 } else { -rg.0 };
+        }
+        let texts = jv::arr(sk.get("texts")).to_vec();
+        for rec in texts {
+            let Some(st) = rec.get("stencil") else { continue };
+            let height = jv::n(st, "height");
+            if !jv::truthy(st.get("height")) {
+                continue;
+            }
+            let Some(sr) = crate::sketch_text::stencil_of(&rec) else { continue };
+            if sr.bars.is_empty() || !(plate - height > 1e-9) {
+                continue;
+            }
+            let mut a_deg = jv::n(&rec, "angle");
+            if a_deg == 0.0 || a_deg.is_nan() {
+                a_deg = 0.0;
+            }
+            let a = a_deg * core::f64::consts::PI / 180.0;
+            let ca = js::cos(a);
+            let sa = js::sin(a);
+            let x = jv::n(&rec, "x");
+            let y = jv::n(&rec, "y");
+            let bar_loops: Vec<Vec<P2>> = sr
+                .bars
+                .iter()
+                .map(|fl| {
+                    let mut o: Vec<P2> = Vec::new();
+                    let mut i = 0usize;
+                    while i + 1 < fl.len() {
+                        o.push([x + fl[i] * ca - fl[i + 1] * sa, y + fl[i] * sa + fl[i + 1] * ca]);
+                        i += 2;
+                    }
+                    o
+                })
+                .collect();
+            let d = plate - height;
+            let bz0 = if sign > 0.0 { 0.0 } else { -d };
+            let cs = cross_section(&bar_loops)?;
+            let part = cs_extrude(&cs, d, 0, 0.0, [1.0, 1.0]);
+            let part = ctx.t(part);
+            let part = ctx.t(part.translate([0.0, 0.0, bz0]));
+            let part = ctx.t(xf(&part, &v::frame_matrix(&frame)));
+            framed = ctx.t(framed.add(&part));
+        }
+    }
     let sheared = match &lean {
         Some(l) => ctx.t(xf(&framed, &crate::extrude_dir::shear_matrix(&frame, l.s))),
         None => framed,

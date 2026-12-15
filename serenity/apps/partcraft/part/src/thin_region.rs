@@ -3,8 +3,8 @@
 //! Ported here: [`chains_of`] (the sketch's non-construction curves as chains walked end to end),
 //! [`reverse_chain`], [`chords`], [`chain_points`], [`signed_area`], [`point_in`], [`straight_corners`],
 //! [`offset_chain`] (mitred offset; [`Refuse`] when it folds, vanishes or has a spline corner), [`polys_touch`],
-//! [`offset_holds`], [`thin_sketch`] (the Thin wall sketch) and [`thin_feature`]. Spec gap: sketch text loops
-//! (`sketch-text.js` `allTextLoops`) are not ported yet (P10), so [`chains_of`] ignores `sk.texts`; [`thin_sketch`]
+//! [`offset_holds`], [`thin_sketch`] (the Thin wall sketch) and [`thin_feature`]. [`chains_of`] includes the letters of
+//! `sk.texts` through [`crate::sketch_text::all_text_loops`] when `text` is true (FP14.partcraft.32); [`thin_sketch`]
 //! refuses a sketch with text exactly as the JS does.
 
 use std::collections::HashSet;
@@ -127,7 +127,6 @@ struct Node {
 
 /// `chainsOf(sk, { text })`: the sketch's non-construction curves as chains walked end to end; Err is its `{error}`.
 pub fn chains_of(sk: &Value, text: bool) -> Result<Vec<Chain>, String> {
-    let _ = text; // sketch text loops are not ported yet (P10); `sk.texts` is refused in `thin_sketch`
     let tol = 1e-6 * js::max(1.0, s::extent(sk));
     let mut chains: Vec<Chain> = Vec::new();
     let mut open: Vec<Seg> = Vec::new();
@@ -193,6 +192,22 @@ pub fn chains_of(sk: &Value, text: bool) -> Result<Vec<Chain>, String> {
                 }
             }
             _ => {}
+        }
+    }
+    if text {
+        for tl in crate::sketch_text::all_text_loops(sk) {
+            let mut ls: Vec<Seg> = Vec::new();
+            let n = tl.points.len();
+            for i in 0..n {
+                let a = tl.points[i];
+                let b = tl.points[(i + 1) % n];
+                if dist(a, b) > tol {
+                    ls.push(Seg::simple(format!("{}.{}.{}", tl.id, tl.n, i), "line", a, b));
+                }
+            }
+            if ls.len() >= 3 {
+                chains.push(Chain { closed: true, segs: ls });
+            }
         }
     }
     let mut nodes: Vec<Node> = Vec::new();
