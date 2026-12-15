@@ -274,6 +274,11 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   (material/seismic defaults and limits, form rows/cage/tie/role, slab omitted until slab-design, wcases, floors dedupe),
   `concrete_material` (4700√f'c), `stiffness_factor` (0.70 columns/0.35 beams), `diaphragms_of`, `suggest_floors`. 1 test
   against node oracle. Open: rcOf (rc-design), seismicCases, rayleighPeriods, floorWeights, drift rows/tables/problems.
+- **D56, plate and diaphragm model cleaning (FP14.detailcraft.54).** `cc_detail::plate_model` ports `convex_quad`,
+  `clean_plates` (ids/nodes/material/t, convexity, duplicates, from refs), `clean_diaphragms` (explicit nodes or z/tol,
+  shared-node warnings, master point) and `clean_area_load`; `clean_frame` now passes plates through, emits
+  model.plates/diaphragms and accepts area loads against cleaned plate ids. 2 tests against node oracle. Open: plate
+  solve/mesh, cleanLoads/loads-sources/panel.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

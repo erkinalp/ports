@@ -590,6 +590,33 @@ pub fn clean_frame(obj: &Value) -> Result<Value, Value> {
         sup_nodes.push(node);
         supports.push(o);
     }
+    let node_at: Vec<(String, [f64; 3])> = nodes
+        .iter()
+        .filter_map(|n| {
+            let id = n.get("id").and_then(Value::as_str).map(str::to_string)?;
+            Some((
+                id,
+                [
+                    n.get("x").and_then(Value::as_f64).unwrap_or(0.0),
+                    n.get("y").and_then(Value::as_f64).unwrap_or(0.0),
+                    n.get("z").and_then(Value::as_f64).unwrap_or(0.0),
+                ],
+            ))
+        })
+        .collect();
+    let at3 = |id: &str| node_at.iter().find(|(k, _)| k == id).map(|(_, p)| *p);
+    let plates = if j.get("plates").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
+        crate::plate_model::clean_plates(j.get("plates").unwrap_or(&Value::Null), &node_ids, &mat_ids, &at3, &mut warnings)
+    } else {
+        Vec::new()
+    };
+    let plate_ids: Vec<String> = plates.iter().filter_map(|p| p.get("id").and_then(Value::as_str).map(str::to_string)).collect();
+    let node_z: Vec<(String, f64)> = node_at.iter().map(|(n, p)| (n.clone(), p[2])).collect();
+    let diaphragms = if j.get("diaphragms").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
+        crate::plate_model::clean_diaphragms(j.get("diaphragms").unwrap_or(&Value::Null), &node_ids, &node_z, &mut warnings)
+    } else {
+        Vec::new()
+    };
     let mut cases = Vec::new();
     for c in arr("cases", 100) {
         let id = text_of(c.get("id"), 40);
@@ -599,7 +626,7 @@ pub fn clean_frame(obj: &Value) -> Result<Value, Value> {
         }
         let mut loads = Vec::new();
         for l in c.get("loads").and_then(Value::as_array).into_iter().flatten().take(100000) {
-            if let Some(cl) = clean_load(l, &node_ids, &mem_ids) {
+            if let Some(cl) = clean_load(l, &node_ids, &mem_ids).or_else(|| crate::plate_model::clean_area_load(l, &plate_ids)) {
                 loads.push(cl);
             } else {
                 warnings.push(json!({ "code": "bad-load", "case": id }));
@@ -650,10 +677,16 @@ pub fn clean_frame(obj: &Value) -> Result<Value, Value> {
     }
     let combos = uniq_warn(combos, "combo", &mut warnings);
     let name = text_of(j.get("name"), 80);
-    let model = json!({
+    let mut model = json!({
         "format": FORMAT, "version": VERSION, "name": name, "nodes": nodes, "materials": materials, "sections": sections,
         "members": members, "supports": supports, "cases": cases, "combos": combos
     });
+    if !plates.is_empty() {
+        model["plates"] = json!(plates);
+    }
+    if !diaphragms.is_empty() {
+        model["diaphragms"] = json!(diaphragms);
+    }
     Ok(json!({ "model": expand_totals(&model), "warnings": warnings }))
 }
 
@@ -734,5 +767,25 @@ mod tests {
         assert_eq!(ax["ex"], _j!([1.0, 0.0, 0.0]));
         assert_eq!(ax["ey"], _j!([0.0, 1.0, 0.0]));
         assert_eq!(ax["ez"], _j!([0.0, 0.0, 1.0]));
+    }
+    #[test]
+    fn clean_frame_plates_diaphragms() {
+        let j = _j!({
+            "format": "cadcraft-frame", "version": 1,
+            "nodes": [{ "id": "n1", "x": 0, "y": 0, "z": 0 }, { "id": "n2", "x": 1000, "y": 0, "z": 0 }, { "id": "n3", "x": 1000, "y": 1000, "z": 0 }, { "id": "n4", "x": 0, "y": 1000, "z": 0 }],
+            "materials": [{ "id": "m1", "E": 200000, "G": 77000 }], "sections": [], "members": [], "supports": [],
+            "plates": [{ "id": "p1", "nodes": ["n1", "n2", "n3", "n4"], "t": 150, "material": "m1", "from": { "app": "x", "ref": "p1" } }],
+            "diaphragms": [{ "id": "d1", "name": "Floor", "z": 0 }],
+            "cases": [{ "id": "c1", "name": "Live", "kind": "live", "loads": [{ "type": "area", "plate": "p1", "dir": "Z", "p": -5 }] }], "combos": []
+        });
+        let r = clean_frame(&j).expect("plates");
+        assert_eq!(r["warnings"], _j!([]));
+        assert_eq!(r["model"]["plates"][0]["id"], _j!("p1"));
+        assert_eq!(r["model"]["plates"][0]["t"].as_f64(), Some(150.0));
+        assert_eq!(r["model"]["plates"][0]["from"]["app"], _j!("x"));
+        assert_eq!(r["model"]["diaphragms"][0]["name"], _j!("Floor"));
+        assert_eq!(r["model"]["diaphragms"][0]["z"].as_f64(), Some(0.0));
+        assert_eq!(r["model"]["diaphragms"][0]["nodes"].as_array().map_or(0, Vec::len), 4);
+        assert_eq!(r["model"]["cases"][0]["loads"][0], _j!({ "type": "area", "plate": "p1", "dir": "Z", "p": -5.0 }));
     }
 }
