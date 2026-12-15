@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 101
+
+- `FP14.modelcraft.101`: **mesh modifier geometry helpers** (0.7 MD.3): `cc_m3d::mesh_modifiers` ports the parts of
+  app/mesh/modifiers.js that do not need the mesh workspace — `noise3` (the int32/imul hash lattice value noise, with JS
+  ToInt32), `lattice_displace` (the cage's bilinear face, linear edge and corner blend over the displacement map) and
+  `curve_frames` (polyline frames by arc length with the up-vector choice). JS-oracle test (node against the module):
+  noise −0.233469494569 / −0.353120029644, lattice (0.025, 0.1, 0.225), curve length 2 and frames at 0.5/1.5. Open: the
+  Mesh workspace class (lassoPick, sculpt, UV, sets, applyMod/evaluate, nearestOnTris and mesh edit ops depend on it),
+  the rest of the mesh modules; print-split and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 100
 
 - `FP14.modelcraft.100`: **mesh lasso loop** (0.14): `cc_m3d::mesh_lasso` ports thin, makeLoop and inLoop from
