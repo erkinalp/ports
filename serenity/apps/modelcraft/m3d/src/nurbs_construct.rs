@@ -4,6 +4,7 @@
 
 use crate::nurbs_basis::{distinct_knots, multiplicity};
 use crate::nurbs_curve::{Curve, arc, elevate, hcvs, insert_knot, reparam};
+use crate::nurbs_fit as f;
 use crate::nurbs_surface::{Surface, from_h_grid};
 use crate::nurbs_vec as v;
 
@@ -125,4 +126,66 @@ pub fn planar_patch(p00: [f64; 3], p10: [f64; 3], p11: [f64; 3], p01: [f64; 3]) 
         cvs: vec![vec![p00, p01], vec![p10, p11]],
         w: None,
     }
+}
+
+/// § 10.3 `skinParams(H, kind)`: v parameters averaged over the control-point columns (chord or centripetal).
+fn skin_params(h: &[Vec<[f64; 4]>], kind: &str) -> Vec<f64> {
+    let ns = h.len();
+    if ns < 2 {
+        return vec![0.0];
+    }
+    let cols = h[0].len();
+    let mut t = vec![0.0; ns];
+    for j in 0..cols {
+        let pts: Vec<[f64; 3]> = h
+            .iter()
+            .map(|row| {
+                let q = row[j];
+                [q[0] / q[3], q[1] / q[3], q[2] / q[3]]
+            })
+            .collect();
+        let tj = f::params(&pts, kind);
+        for k in 0..ns {
+            t[k] += tj.get(k).copied().unwrap_or(0.0) / cols as f64;
+        }
+    }
+    t[0] = 0.0;
+    t[ns - 1] = 1.0;
+    t
+}
+
+pub struct Loft {
+    pub surface: Surface,
+    pub params: Vec<f64>,
+}
+
+/// `loft(sections, {degree, params, kind, d0, d1})`: one interpolation per control-point column, all sharing the
+/// homogeneous values, so rational sections stay exact. (The JS d0/d1-as-function option of MW.408 is open.)
+pub fn loft(
+    sections: &[Curve],
+    degree: usize,
+    params_in: Option<&[f64]>,
+    kind: &str,
+    d0: Option<&[[f64; 4]]>,
+    d1: Option<&[[f64; 4]]>,
+) -> Result<Loft, &'static str> {
+    if sections.len() < 2 {
+        return Err("nurbs.err.sections");
+    }
+    let cs = compatible(sections)?;
+    let h: Vec<Vec<[f64; 4]>> = cs.iter().map(hcvs).collect();
+    let t: Vec<f64> = match params_in {
+        Some(p) => p.to_vec(),
+        None => skin_params(&h, kind),
+    };
+    for k in 1..t.len() {
+        if !(t[k] > t[k - 1]) {
+            return Err("nurbs.err.sections_order");
+        }
+    }
+    let cols = h[0].len();
+    let lists: Vec<Vec<[f64; 4]>> = (0..cols).map(|i| h.iter().map(|row| row[i]).collect()).collect();
+    let r = f::interpolate_many(&lists, &t, degree, d0, d1)?;
+    let surface = from_h_grid(cs[0].deg, r.deg, &cs[0].knots, &r.knots, &r.rows);
+    Ok(Loft { surface, params: t })
 }

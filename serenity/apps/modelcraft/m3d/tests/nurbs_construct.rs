@@ -59,3 +59,25 @@ fn construct_exact() {
     assert!((area(&pp) - 2.0).abs() < 1e-9);
     let _ = (arc_length(&l, None, None), arc([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 1.0, 0.0, 1.0));
 }
+
+#[test]
+fn construct_loft() {
+    // two parallel unit lines at z=0 and z=1, lofted with degree 1: the unit vertical square
+    let a = line([0.0, 0.0, 0.0], [1.0, 0.0, 0.0]);
+    let b = line([0.0, 0.0, 1.0], [1.0, 0.0, 1.0]);
+    let l = loft(&[a.clone(), b.clone()], 1, None, "chord", None, None).unwrap();
+    assert_eq!((l.surface.deg_u, l.surface.deg_v), (1, 1));
+    assert!(close3(spoint(&l.surface, 0.5, 0.5), [0.5, 0.0, 0.5], 1e-12));
+    assert!((area(&l.surface) - 1.0).abs() < 1e-9, "lofted square area {}", area(&l.surface));
+    // three sections (a middle line pushed out in y) with degree 2: the surface passes the middle section at t=0.5
+    let m = line([0.0, 1.0, 0.5], [1.0, 1.0, 0.5]);
+    let l2 = loft(&[a, m, b], 2, None, "chord", None, None).unwrap();
+    assert_eq!(l2.surface.deg_v, 2);
+    let mid = spoint(&l2.surface, 0.5, 0.5);
+    assert!((mid[0] - 0.5).abs() < 1e-9 && (mid[1] - 1.0).abs() < 1e-9 && (mid[2] - 0.5).abs() < 1e-9, "middle section at t=0.5: {mid:?}");
+    assert_eq!(loft(&[line([0.0; 3], [1.0, 0.0, 0.0])], 1, None, "chord", None, None).err(), Some("nurbs.err.sections"));
+    assert_eq!(
+        loft(&[line([0.0; 3], [1.0, 0.0, 0.0]), line([0.0, 0.0, 1.0], [1.0, 0.0, 1.0])], 1, Some(&[0.5, 0.25]), "chord", None, None).err(),
+        Some("nurbs.err.sections_order")
+    );
+}

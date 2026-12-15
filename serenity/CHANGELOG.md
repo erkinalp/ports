@@ -21,6 +21,17 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 88
+
+- `FP14.modelcraft.88`: **cc-nurbs loft** (0.8 SU.747b): `nurbs_construct::loft` with skinParams (v parameters averaged over
+  the control-point columns by chord or centripetal), compatible sections, one interpolate_many over the columns (shared
+  homogeneous values so rational sections stay exact), sections/sections_order errors; test lofts two parallel unit lines
+  into the unit square (area 1, midpoint) and a three-section loft with degree 2 passing the middle section at t=0.5,
+  plus the errors. Both nurbs_construct tests pass. Open: construct frames/sweep1/sweep2/network/coons/offset/extend/
+  curveCurve/polynomial/rebuild and the MW.408 function end tangents, fit rebuildToTolerance/curveFromPolyline,
+  closestPoint pole handling, the meshes; print-split splitForPrint/connectors/numbers/sheet/zip and the live print
+  stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 87
 
 - `FP14.modelcraft.87`: **cc-nurbs fit: many lists and surface fits** (0.8 SU.747b): `interpolate_many` (one interpolation
