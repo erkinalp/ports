@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 37
+
+- `FP14.modelcraft.37`: the vase **drain-hole cuts** (0.13 MW.101) through `ManifoldBool`: three 8 mm holes drop the
+  volume, the middle + 6-hole ring at 35 mm, start angle 30, 25×10 on a 40 circle left out for neighbours, a big middle
+  hole leaving the ring out, a circle beyond the floor, >25 refused, nothing-fits refused, the old forms equal to the
+  new ones, plan-only unchanged, and the no-ops cut refusal; ported in `io-m3d/tests/vase_csg.rs`. Open: the vase dialog.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 36
 
 - `FP14.modelcraft.36`: the vase's **saucer and lid** (0.13 MW.101): `saucer_solid` (the floor `gap` wider than the foot,

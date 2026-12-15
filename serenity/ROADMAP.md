@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.37: ModelCraft vase hole-cut CSG test (0.13 MW.101): vase_solid holes with ManifoldBool; three holes, layouts, old forms, plan-only and refusals ported and passing.
 - 2026-12-14 FP14.modelcraft.36: ModelCraft vase saucer and lid (0.13 MW.101): saucer_solid and lid_solid with gap/wall/floor/rim, lip/cap/knob and refusals; tests extended.
 - 2026-12-14 FP14.modelcraft.35: ModelCraft vaseSolid mesh base (0.13 MW.101): vase_solid with outer/inner rings, foot, patterns/twist, thinnest wall, overhang, hole plan + BoolOps cut, stats/rings; base mesh JS cases and refusals ported and passing.
 - 2026-12-14 FP14.modelcraft.34: ModelCraft vase drain-hole planning (0.13 MW.101): normalize_holes + plan_holes (middle/ring/start/circle, edge/middle/neighbour left-outs, 25 limit); tests extended.
