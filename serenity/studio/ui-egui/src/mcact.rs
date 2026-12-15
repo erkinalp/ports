@@ -432,7 +432,7 @@ impl ModelView {
                 Some(r) => r?,
                 None => return Err(format!("model.edit: unknown action {name}")),
             },
-            "vase" | "vase-cancel" | "vase-make" => match self.vase_act(name) {
+            "vase" | "vase-pick-outline" | "vase-cancel" | "vase-make" => match self.vase_act(name) {
                 Some(r) => r?,
                 None => return Err(format!("model.edit: unknown action {name}")),
             },

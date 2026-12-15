@@ -21,6 +21,12 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 48
+
+- `FP14.modelcraft.48`: the Vase dialog's **drawn profile entry and outline picker** (0.13 MW.101): a text field of
+  fraction:radius pairs used when the body is drawn (refused as profile when unreadable), and `vase-pick-outline` takes a
+  selected face's outer loop (mm) as the outline and sets the cross-section to outline; errors for a missing outline.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 47
 
 - `FP14.modelcraft.47`: the **Shapes tool places letters and starter models** (0.14 MW.445): ShapesTool reads the panel's

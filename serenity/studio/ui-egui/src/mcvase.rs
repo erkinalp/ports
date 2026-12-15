@@ -45,6 +45,8 @@ pub struct VaseDlg {
     pub l_gap: String,
     pub l_lip: String,
     pub knob: bool,
+    pub points: String,
+    pub outline: Option<Vec<[f64; 2]>>,
 }
 impl Default for VaseDlg {
     fn default() -> Self {
@@ -86,6 +88,8 @@ impl Default for VaseDlg {
             l_gap: mm(0.4),
             l_lip: mm(8.0),
             knob: false,
+            points: "0:0.65 0.35:1 0.75:0.8 1:0.75".into(),
+            outline: None,
         }
     }
 }
@@ -114,6 +118,10 @@ impl ModelView {
             "polygon" => json!({"sides": self.vs_num(&d.sides)?, "rounding": self.vs_num(&d.rounding)?.clamp(0.0, 1.0)}),
             "star" => json!({"points": self.vs_num(&d.star_pts)?, "depth": self.vs_num(&d.star_depth)?}),
             "wave" => json!({"count": self.vs_num(&d.wave_n)?, "depth": self.vs_num(&d.wave_depth)?.min(0.9)}),
+            "outline" => {
+                let pts = d.outline.as_ref().ok_or_else(|| "nooutline".to_string())?;
+                json!({"points": pts})
+            }
             _ => json!({}),
         })
     }
@@ -142,7 +150,18 @@ impl ModelView {
             foot_height: if d.foot { self.vs_len(&d.foot_h)? } else { 0.0 },
             foot_inset: if d.foot { self.vs_len(&d.inset)? } else { 0.0 },
             hollow: d.wall_kind != "solid",
-            points: Vec::new(),
+            points: if body == "drawn" {
+                d.points
+                    .split_whitespace()
+                    .map(|q| {
+                        let (f, r) = q.split_once(':').unwrap_or(("", ""));
+                        Some([f.parse::<f64>().ok()?, r.parse::<f64>().ok()?])
+                    })
+                    .collect::<Option<Vec<_>>>()
+                    .ok_or_else(|| "profile".to_string())?
+            } else {
+                Vec::new()
+            },
             holes: Value::Null,
             holes_plan_only: false,
         };
@@ -242,6 +261,41 @@ impl ModelView {
             }
             "vase-cancel" => {
                 self.vase_dlg = None;
+                Some(Ok(()))
+            }
+            "vase-pick-outline" => {
+                let Some(d) = self.vase_dlg.as_mut() else { return Some(Ok(())) };
+                let path = self.tools.host.path.clone();
+                let ctx = self.tools.host.model.context(&path);
+                let faces: Vec<f64> = self.tools.host.sel.iter().filter(|s| s.t == "f").map(|s| s.id).collect();
+                let mut pts: Option<Vec<[f64; 2]>> = None;
+                if faces.len() == 1
+                    && let Some(c) = &ctx
+                    && let Some(dd) = self.tools.host.model.def(&c.def)
+                    && let Some(f) = dd.faces.get(faces[0])
+                    && let Some(l) = f.loops.first()
+                {
+                    let p: Vec<[f64; 2]> = l
+                        .iter()
+                        .map(|v| {
+                            let q = dd.v(*v);
+                            [q[0] * 1000.0, q[1] * 1000.0]
+                        })
+                        .collect();
+                    if p.len() >= 3 {
+                        pts = Some(p);
+                    }
+                }
+                match pts {
+                    Some(p) => {
+                        d.outline = Some(p);
+                        d.section = "outline".into();
+                    }
+                    None => {
+                        self.print(mt("vase.err.pickfail", &[]));
+                        return Some(Ok(()));
+                    }
+                }
                 Some(Ok(()))
             }
             "vase-make" => {
@@ -363,6 +417,21 @@ impl ModelView {
                         text_row(ui, &mt("vase.width", &[]), &mut d.width);
                         text_row(ui, &mt("vase.footw", &[]), &mut d.foot_w);
                         text_row(ui, &mt("vase.mouthw", &[]), &mut d.mouth_w);
+                        if d.body == "drawn" {
+                            text_row(ui, &mt("vase.draw", &[]), &mut d.points);
+                        }
+                        ui.label(mt("vase.outline", &[]));
+                        ui.horizontal(|ui| {
+                            if ui.add(crate::shell::Btn::new(mt("vase.pick", &[]))).clicked() {
+                                a = Some("vase-pick-outline".into());
+                            }
+                            let have = d
+                                .outline
+                                .as_ref()
+                                .map_or_else(|| mt("vase.outline.none", &[]), |p| mt("vase.outline.have", &[("n", &p.len().to_string())]));
+                            ui.label(egui::RichText::new(have).small());
+                        });
+                        ui.end_row();
                         combo(ui, "vase.section", "mc-v-sec", &mut d.section, cc_m3d::vase::SECTIONS, "vase.sec.");
                         combo(ui, "vase.top", "mc-v-top", &mut d.top, &["same", "round", "polygon", "star", "wave"], "vase.top.");
                         text_row(ui, &mt("vase.sides", &[]), &mut d.sides);
