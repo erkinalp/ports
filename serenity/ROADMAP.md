@@ -130,6 +130,8 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.35: DetailCraft foundation settlement, pile groups, retaining walls and cleanFoundation;
+  test extended.
 - 2026-12-14 FP14.detailcraft.34: DetailCraft foundation pressure plane/development helpers; 1 test.
 - 2026-12-14 FP14.detailcraft.33: DetailCraft erection crane setup/capacity (cleanChart, capacityAt, cleanCrane,
   cleanSetup); 1 test.

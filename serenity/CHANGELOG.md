@@ -23,6 +23,7 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.35`: foundation settlement, pile groups, retaining walls and cleanFoundation (0.8 EG.5).
 - `FP14.detailcraft.34`: foundation pressure plane and bar development helpers (0.8 EG.5).
 - `FP14.detailcraft.33`: erection crane setup and capacity rules (0.8 EG.72): `cc_detail::erection`.
 - `FP14.detailcraft.32`: RC loose-bar groups (0.9 RC.1): `rc::loose::loose_groups`.

@@ -184,6 +184,12 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `emptySetup`, `cleanChart` (number clean, radius caps, sorted, non-rising capacity, 200 rows), `capacityAt` (farther
   chart row, zero past the end), `cleanCrane` and `cleanSetup` (crane list cap, laydown, rigging/limit). 1 test against
   node oracle values. Open: `picks`/`sequence`/`plan` (crane assignment/times), `erectionProblems` and `movieData`.
+- **D37, foundation settlement/piles/walls/clean (FP14.detailcraft.35).** Added `settlement` (Timogoodier corner/centre),
+  `punchSection` (critical perimeter segments/J/cx/cy), `pileGroup` (elastic reactions, compression/tension checks,
+  equilibrium), `retainingWall` (Rankine Ka/Pa/Ps/weights/Mr/Mo/e/base pressure; overturning/sliding/bearing checks),
+  `cleanLoad`, `cleanPileGroup`, `cleanWall` and `cleanFoundation` (soil ranges, loads map, mats/piles/walls). Test takes
+  the JS test-foundation pile-group, retaining-wall, settlement and clean assertions. Open: `checkFooting` checks and
+  flexible mats.
 - **D36, foundation pressure and development core (FP14.detailcraft.34).** `cc_detail::foundation` ports `SOIL_DEFAULTS`,
   `fcOf` (psi/C30/MPa texts), `toFootingAxes`, `pressureField` (rigid rectangle, full-contact plane, Newton biaxial
   lift-off with 80×80 integration and residual, outside/no-compression refusals, `pressure_at`), `developmentLength`
