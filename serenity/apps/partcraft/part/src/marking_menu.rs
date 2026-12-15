@@ -115,6 +115,98 @@ pub fn judge_press(from: (f64, f64), to: (f64, f64), elapsed: f64, o: &PressOpts
     Press { kind: "pan", sector: -1 }
 }
 
+/// The contexts of the marking menu (`CONTEXTS`), in order.
+pub const CONTEXTS: [&str; 4] = ["view", "face", "edge", "sketch"];
+
+/// The default rings (`DEFAULT_RINGS`): up first, then clockwise, as command ids.
+pub const DEFAULT_RINGS: [(&str, [&str; 8]); 4] = [
+    (
+        "view",
+        ["sketch.new", "feature.extrude", "view.measure", "feature.revolve", "view.fit", "feature.hole", "feature.fillet", "view.section"],
+    ),
+    ("face", ["sketch.new", "feature.extrude", "feature.cut", "feature.shell", "feature.hole", "view.normal", "view.measure", "view.fit"]),
+    (
+        "edge",
+        ["feature.fillet", "feature.chamfer", "view.measure", "feature.shell", "view.fit", "view.normal", "sketch.new", "view.section"],
+    ),
+    (
+        "sketch",
+        [
+            "sketch.line",
+            "sketch.circle",
+            "sketch.rect",
+            "sketch.arc",
+            "sketch.dimension",
+            "sketch.trim",
+            "sketch.construction",
+            "sketch.exit",
+        ],
+    ),
+];
+
+/// The default rings as the JSON `resolve_ring` takes (the JS `DEFAULT_RINGS` object).
+pub fn default_rings() -> Value {
+    let mut o = serde_json::Map::new();
+    for (ctx, ids) in DEFAULT_RINGS {
+        o.insert(ctx.to_string(), jv::strs(&ids));
+    }
+    Value::Object(o)
+}
+
+/// `markmenu-pc.js` `context()`: an open sketch is `sketch`; else the picked face / edge, else `view`.
+pub fn context_of(mode: &str, pick_kind: Option<&str>) -> &'static str {
+    if mode == "sketch" {
+        return "sketch";
+    }
+    match pick_kind {
+        Some("face") => "face",
+        Some("edge") => "edge",
+        _ => "view",
+    }
+}
+
+/// `markmenu-pc.js` `slotsFor(ctx)`: the ring's slots as `[{ id, label, icon, disabled }]` (a null slot stays null).
+pub fn ring_slots(
+    context: &str,
+    user_rings: Option<&Value>,
+    known: &dyn Fn(&str) -> bool,
+    label_of: &dyn Fn(&str) -> String,
+    icon_of: &dyn Fn(&str) -> String,
+    disabled: &dyn Fn(&str) -> bool,
+) -> Vec<Value> {
+    let d = default_rings();
+    let ids = resolve_ring(context, user_rings, Some(&d), Some(known), RING_SLOTS);
+    ids.into_iter()
+        .map(|id| match id {
+            None => Value::Null,
+            Some(id) => {
+                let label = label_of(&id);
+                let label = if label.is_empty() { id.clone() } else { label };
+                slot_json(Some(&id), Some(&label), Some(&icon_of(&id)), disabled(&id))
+            }
+        })
+        .collect()
+}
+
+/// `partcraft.js` `cleanRings(r)`: only the four contexts, 8 slots each; a slot is null or a string under 80 characters.
+pub fn clean_rings(r: &Value) -> Value {
+    let mut o = serde_json::Map::new();
+    for ctx in CONTEXTS {
+        let Some(arr) = r.get(ctx).and_then(Value::as_array) else { continue };
+        let slots: Vec<Value> = arr
+            .iter()
+            .take(RING_SLOTS)
+            .map(|x| match x {
+                Value::Null => Value::Null,
+                Value::String(s) if s.len() < 80 => Value::String(s.clone()),
+                _ => Value::Null,
+            })
+            .collect();
+        o.insert(ctx.to_string(), Value::Array(slots));
+    }
+    Value::Object(o)
+}
+
 /// The slot object of a ring, for callers that carry more than the id (not part of the pure JS test, here as data).
 pub fn slot_json(id: Option<&str>, label: Option<&str>, icon: Option<&str>, disabled: bool) -> Value {
     jv::obj(vec![
@@ -200,5 +292,34 @@ mod tests {
         assert_eq!((DEAD_ZONE, FLICK_DELAY, PAN_PX), (14.0, 180.0, 4.0));
         let s = slot_json(Some("extrude"), Some("Extrude"), Some("bi-box"), false);
         assert_eq!(s.get("id").and_then(Value::as_str), Some("extrude"));
+    }
+
+    #[test]
+    fn the_pc_contexts_default_rings_and_slots_match_the_js() {
+        assert_eq!(CONTEXTS, ["view", "face", "edge", "sketch"]);
+        let d = default_rings();
+        assert_eq!(jv::arr(d.get("sketch")).len(), 8);
+        assert_eq!(jv::arr(d.get("view")).first().and_then(Value::as_str), Some("sketch.new"));
+        assert_eq!(context_of("sketch", Some("face")), "sketch");
+        assert_eq!(context_of("model", Some("face")), "face");
+        assert_eq!(context_of("model", Some("edge")), "edge");
+        assert_eq!(context_of("model", None), "view");
+        let user = json!({"view": [null, "sketch.circle", "gone", "", "feature.extrude"]});
+        let known =
+            |id: &str| ["sketch.new", "feature.extrude", "feature.revolve", "view.measure", "view.fit", "sketch.circle"].contains(&id);
+        let slots = ring_slots("view", Some(&user), &known, &|id| format!("L:{id}"), &|_| "ic".into(), &|id| id == "sketch.circle");
+        assert!(slots[0].is_null());
+        assert_eq!(slots[1].get("id").and_then(Value::as_str), Some("sketch.circle"));
+        assert_eq!(slots[1].get("label").and_then(Value::as_str), Some("L:sketch.circle"));
+        assert_eq!(slots[1].get("disabled"), Some(&Value::Bool(true)));
+        assert_eq!(slots[2].get("id").and_then(Value::as_str), Some("view.measure"));
+        assert_eq!(slots[3].get("id").and_then(Value::as_str), Some("feature.revolve"));
+        assert_eq!(slots[4].get("id").and_then(Value::as_str), Some("feature.extrude"));
+        let c = clean_rings(&json!({"view": [null, "a", 5, {"x": 1}, "b"], "nope": ["x"]}));
+        assert!(c.get("nope").is_none());
+        assert_eq!(jv::arr(c.get("view")).len(), 5);
+        assert!(jv::arr(c.get("view"))[0].is_null());
+        assert_eq!(jv::arr(c.get("view"))[1].as_str(), Some("a"));
+        assert!(jv::arr(c.get("view"))[3].is_null());
     }
 }

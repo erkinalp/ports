@@ -350,7 +350,15 @@ app is complete at 0.5; each item says what landed and what it leaves open.
   falls back), `judge_press` (`click` / `flick` / `pan` with the JS defaults) and `slot_json`. 6 unit tests. Open: the
   DOM/window side (`mountUndoHook`'s `window.ccUndoReporter` and the `cc-undo-report` event, `openRing`, `flash`), the
   history wiring in the part view, and Studio's `undo-journal.js` side.
-
+  FP14.partcraft.41: the UI side of the report and the menu model: `PartView` keeps `undo_hook: UndoHook` and an
+  `undo_events` queue — `commit` reports each step (`on_push`), `undo_redo` reports undo / redo, `undo_message` detaches
+  the hook and answers Studio's `undo.probe` (`{depth, step, label}`) / `undo.run` (runs the part's own undo with the hook
+  quiet, queues the `edit.done`) and the `part.undoprobe` / `part.undorun` commands expose them (the note holds the reply);
+  `cc_part::marking_menu` adds the `markmenu-pc.js` data: `CONTEXTS`, `DEFAULT_RINGS` / `default_rings`, `context_of`
+  (sketch / face / edge / view), `ring_slots` (resolveRing + label / icon / disabled) and `clean_rings` (four contexts,
+  eight slots, strings under 80); 1 test; 115 cc-part tests. `cargo check -p cc-ui-egui --lib` clean. Open: the ring
+  drawing and pointer gestures / Shift+M in egui, the Settings › PartCraft marking-menu rows and `markRings` storage, the
+  Studio window event bridge that would post `undo_events` (this crate has none).
 - **P7.0, the 0.14.0 catalog overlay (FP14.partcraft.8).** `apps/partcraft/part/lang/0.14.0/en.json` holds the
   14 386 keys PartCraft 0.14.0's catalog adds to 0.5's (wording unchanged from that release; 108 keys it changed keep
   their 0.5 text, as CadCraft's overlay does), and `es-MX.json` the 12 609 of them that release's es-MX draft translates.

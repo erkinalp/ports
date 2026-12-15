@@ -65,6 +65,18 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{name: <item.json text>} → the My objects item\'s 3D body added as an import feature (my-objects-pc.js \"Use as a part\"); one undo step",
     ),
+    (
+        "part.undoprobe",
+        "Undo report: probe",
+        "",
+        "{} → the part's undo report answer to Studio's undo.probe: {depth, step, label} (undo-report.js; none when the stack moved)",
+    ),
+    (
+        "part.undorun",
+        "Undo report: run",
+        "",
+        "{name: step id | \"\"} → answers Studio's undo.run: the part's own next undo when the stack is where the report left it; queues the edit.done event in PartView.undo_events",
+    ),
     ("part.undo", "Undo", "", "{}"),
     ("part.redo", "Redo", "", "{}"),
     ("part.rollto", "Roll back to here", "", "{name: feature id or name | \"end\"} → the rollback bar above that feature (one undo step)"),
@@ -144,6 +156,11 @@ pub struct PartView {
     /// how long the last rebuild took (ms)
     pub regen_ms: f64,
     pub(crate) undo: Vec<(String, Value)>,
+    /// The undo report (undo-report.js / undo-hook.js): the step ids beside the stack, the running flag; every event it
+    /// would post is queued in `undo_events` for the host (the Studio window's event bridge is not in this crate).
+    pub undo_hook: cc_part::undo_report::UndoHook,
+    pub undo_events: Vec<Value>,
+    undo_hook_off: bool,
     /// in a Studio Live session (partlive.rs): Undo / Redo asked for (Some(undo)), what the session's can do, the part
     /// as last sent or received, the last step's label, a counter of what others' edits changed
     pub live_on: bool,
@@ -282,6 +299,9 @@ impl PartView {
             regen: kernel::regenerate(&Value::Null, None),
             regen_ms: 0.0,
             undo: Vec::new(),
+            undo_hook: cc_part::undo_report::UndoHook::new(0),
+            undo_events: Vec::new(),
+            undo_hook_off: false,
             live_on: false,
             live_req: None,
             live_can: (false, false),
@@ -766,6 +786,12 @@ impl PartView {
         }
         self.redo.clear();
         self.dirty = true;
+        if !self.undo_hook_off {
+            let depth = self.undo.len();
+            if let Some(done) = self.undo_hook.on_push(depth, label, label) {
+                self.undo_events.push(done.to_json());
+            }
+        }
         self.rebuild();
         Ok(())
     }
@@ -811,6 +837,39 @@ impl PartView {
         self.sk.sel.clear();
         self.rebuild();
         self.note = trv(if undo { "app.undo.undid" } else { "app.undo.redid" }, &[("what", label.to_lowercase())]);
+        if !self.undo_hook_off {
+            let depth = self.undo.len();
+            let done = if undo { self.undo_hook.on_undo(true, depth) } else { self.undo_hook.on_redo(true, depth) };
+            if let Some(done) = done {
+                self.undo_events.push(done.to_json());
+            }
+        }
+    }
+
+    /// Studio's `undo.probe` / `undo.run` message, answered by the undo report (undo-hook.js): `undo.probe` →
+    /// `{ depth, step, label }`; `undo.run` runs this part's own undo when the stack is where the report last left it
+    /// (data `{ step }` must name that step if given) → `{ ok, why? }` and queues the `edit.done` (kind undo).
+    pub fn undo_message(&mut self, kind: &str, data: Option<&Value>) -> Option<Value> {
+        let mut hook = std::mem::replace(&mut self.undo_hook, cc_part::undo_report::UndoHook::new(0));
+        self.undo_hook_off = true;
+        let depth_cell = std::cell::Cell::new(self.undo.len());
+        let label_cell = std::cell::RefCell::new(self.undo.last().map(|x| x.0.clone()).unwrap_or_default());
+        let depth = || depth_cell.get();
+        let label = || label_cell.borrow().clone();
+        let mut undo_one = |_h: &mut cc_part::undo_report::UndoHook| {
+            self.undo_redo(true);
+            depth_cell.set(self.undo.len());
+            *label_cell.borrow_mut() = self.undo.last().map(|x| x.0.clone()).unwrap_or_default();
+        };
+        let msg = hook.on_message(kind, data, &depth, &label, &mut undo_one);
+        self.undo_hook_off = false;
+        self.undo_hook = hook;
+        if let Some(m) = &msg
+            && let Some(posted) = &m.posted
+        {
+            self.undo_events.push(posted.to_json());
+        }
+        msg.map(|m| m.reply)
     }
 
     /// Others' edits landed in the part (partlive.rs; partcraft.js `liveApplied`): a feature being edited that is gone
@@ -2499,6 +2558,17 @@ fn run_cmd(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
             if !words.is_empty() {
                 pv.note = words;
             }
+        }
+        "part.undoprobe" => {
+            let pv = app.part.as_mut().ok_or("part.undoprobe: open a part first")?;
+            let r = pv.undo_message("undo.probe", None).unwrap_or(Value::Null);
+            pv.note = cc_part::jv::stringify(&r);
+        }
+        "part.undorun" => {
+            let data = if name.is_empty() { Value::Null } else { serde_json::json!({"step": name}) };
+            let pv = app.part.as_mut().ok_or("part.undorun: open a part first")?;
+            let r = pv.undo_message("undo.run", if data.is_null() { None } else { Some(&data) }).unwrap_or(Value::Null);
+            pv.note = cc_part::jv::stringify(&r);
         }
         "part.undo" => pv.undo_redo(true),
         "part.redo" => pv.undo_redo(false),
