@@ -72,6 +72,7 @@ pub mod soften;
 pub mod sort;
 pub mod units;
 pub mod variables;
+pub mod vase;
 pub mod vec;
 pub mod weld;
 pub mod wrap;

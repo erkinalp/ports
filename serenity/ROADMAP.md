@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.33: ModelCraft vase body and sections (0.13 MW.101 vase-solid.js base): cc_m3d::vase body_profile/controls/monotone, section round/polygon/star/wave/outline, offset_ring, max_rows; JS body/section tests ported and passing.
 - 2026-12-14 FP14.modelcraft.32: ModelCraft Picture frame dialog (0.14 MW.463 picture-frame-dialog.js): mcpframe.rs with picture-frame/pframe actions, fields, size/warning lines, refusals, placement of the frame or four split pieces in one undo step; UI check.
 - 2026-12-14 FP14.modelcraft.31: ModelCraft Grid bin and baseplate dialog (0.13 MW.102 grid-bin-dialog.js): mcgridbin.rs, model.edit=gridbin/cancel/make, kinds/fields/Fit, size and pieces lines, placement in one undo step; UI check.
 - 2026-12-14 FP14.modelcraft.30: ModelCraft picture frame splitFrame (0.14 MW.463): split_frame/clip_half/ray_hit/cuts, four pieces with pegs and sockets, gap 15; JS split test ported and passing.

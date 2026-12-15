@@ -148,6 +148,12 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `test-variables.mjs` ported). FP14.modelcraft.15 adds value-box name completion (Tab and a clickable list; not after a unit) and the panel's Last used
   column. Open: per-field name completion outside the value box, the computed-result preview before Enter, and the shared
   unit table / unit preferences (later slice).
+- **ModelCraft vase body and sections (FP14.modelcraft.33, 0.13 MW.101).** `cc_m3d::vase` ports the base of
+  `vase-solid.js`: BODIES/SECTIONS/PATTERNS, max_rows (triangle limit), the monotone cubic body profile with
+  Fritsch–Carlson controls, drawn profiles (3–12 points, clamped/held at wall + 1), the width/rows sampling, the
+  cross-sections round/polygon/star/wave/outline (with the twice-crossed outline refusal) and offset_ring mitres; the
+  JS body/section assertions are ported in `m3d/tests/vase.rs`. Open: vaseSolid's rings/pattern mesh, drain-hole
+  planning, saucerSolid and lidSolid.
 - **ModelCraft picture frame base (FP14.modelcraft.28, 0.14 MW.463).** `cc_m3d::pictureframe` ports the base of
   `picture-frame-solid.js`: the nine profiles, `section_of` (rabbet, edge treatments square/chamfer/round/bead/step,
   overhang flattening at maxOverhang, self-crossing refusal, overhang angle/bridge), the outline family (rect, rounded,

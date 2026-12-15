@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 33
+
+- `FP14.modelcraft.33`: the vase and pot **body profile and sections** (0.13 MW.101): `cc_m3d::vase` with BODIES,
+  SECTIONS, PATTERNS, `max_rows`, the Fritsch–Carlson monotone body profile (straight/cone/barrel/belly/tulip/bottle/
+  drawn with 3–12 points, points held at wall + 1 and said so), sampling at the rows and the widest control point, the
+  cross-sections (round, polygon, star, wave, outline turned round its middle, twice-crossed outline refused) and
+  `offset_ring` mitres; the JS body/section assertions ported. Open: vaseSolid's rings/patterns mesh, drain holes,
+  saucerSolid and lidSolid.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 32
 
 - `FP14.modelcraft.32`: the **Picture frame dialog** (0.14 MW.463): `mcpframe.rs`, `model.edit=picture-frame` (and
