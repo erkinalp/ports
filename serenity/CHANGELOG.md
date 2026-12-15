@@ -21,6 +21,17 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: redline to revision
+
+- **`cc_markup::redline`** (`apps/markupcraft/markup/src/redline.rs`, MarkupCraft 0.14.0's `redline.js`, 0.8 EG.19):
+  `build_redline` (the `*.redline.json` package: one item per markup with its sheet, frac and pt boxes/points, kind,
+  text/comment/label/author/date, non-status replies and the task summary; the sheets used with size and mmPerPt),
+  `redline_file_name`, `clean_answers` (the `*.redline-answers.json` file as stored) and `apply_answers` (status
+  Accepted/Rejected/Completed, the drafter's reply and note, an open task closed by the person unless rejected; one undo
+  step; applied/unknown/skipped).
+- **Tests**: `apps/markupcraft/markup/tests/redline.rs` — 2 tests pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the drawing changes list
 
 - **`cc_markup::changes`** (`apps/markupcraft/markup/src/changes.rs`, MarkupCraft 0.14.0's `changes.js`, 0.8 EG.65):

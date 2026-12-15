@@ -45,7 +45,19 @@
   each area's kind by the minChange rule, its box to 0.1, size, removed/added lengths, the markups and tasks near it,
   the words with their where, the summary; added/removed/unchanged sheets; totals; the lines) and `changes_lines`,
   `changes_text`, `changes_csv_rows`. Two tests (`tests/changes.rs`) pinned against the JS module run under node
-  (FP14.markupcraft.12). Open: the comparison UI that feeds it, `redline.js`, the shared issuelog (M.8).
+  (FP14.markupcraft.12). Open: the comparison UI that feeds it, the shared issuelog (M.8).
+- **M.8/M.14 (in part), redline to revision (0.8 EG.19).** `cc_markup::redline` is `redline.js`: `build_redline` (a
+  package item per markup that asks for something — skipping `foreign`/`legend`/`image`/`space`, locked and flat ones,
+  with the `only: open` and `ids` filters; the sheet must be one of the given ones and the markup needs a rect or
+  points; the box/points in `frac` (0–1 across the sheet view) and `pt` (0.001) bounds; the kind from the type table;
+  text/comment/label/author/date, the status, the non-status replies, the task's title/assignee/due/state/link); the
+  sheets used and their size/mmPerPt; `redline_file_name` (the `[^\w.-]` runs to '-', trimmed, 60 each, "markup" when
+  the project is empty, "-<revision>" only when given); `clean_answers` (format `cc-redline-answers`, ids, accepted/
+  rejected/done only, the clipped note/by/date; 20,000 cap) and `apply_answers` (one undo step: status Accepted/Rejected/
+  Completed, the drafter's status reply when it changed, the note as a comment, an open task closed Done with how
+  person unless the decision was rejected; applied/unknown/skipped). Two tests (`tests/redline.rs`) pinned against the
+  JS module run under node (FP14.markupcraft.13). Open: the redline export/import commands and panel, the shared
+  issuelog (M.8).
 
 ## MarkupCraft 0.14.0 (forward-port)
 
