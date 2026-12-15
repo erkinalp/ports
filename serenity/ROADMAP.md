@@ -130,11 +130,11 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
-- 2026-12-14 FP14.bimcraft.1–52: BimCraft's 0.14.0 JavaScript forward-port began (`docs/forward-port-bimcraft-0.14.md`):
+- 2026-12-14 FP14.bimcraft.1–53: BimCraft's 0.14.0 JavaScript forward-port began (`docs/forward-port-bimcraft-0.14.md`):
   the shared units table and preferences, the number-by-rule engine, snap core and the project-level undo reporter, the
   Studio Live presence/follow/class-room pure helpers, the curtains-and-blinds model, the snap feature points, the
-  daylight-factor core, the daylight sky/VSC maths and the energy loads/envelope helpers are ported to `cc-bim` with 87
-  new test functions (128 `cc-bim --lib` tests green) and their `nr.*`/`snap.*`/`live.*`/`cur.*`/`day.*`/`energy.*` catalog
+  daylight-factor core, the daylight sky/VSC maths and the energy loads/envelope helpers are ported to `cc-bim` with 88
+  new test functions (129 `cc-bim --lib` tests green) and their `nr.*`/`snap.*`/`live.*`/`cur.*`/`day.*`/`energy.*` catalog
   keys (en + es-MX); the full 0.14.0 catalog overlay (all 16,170 missing keys, en + es-MX), all 231 English help
   topics, the MEP pipe-specs engine/data and the MEP duct-sizing math, fixtures/inline components, network graph, cable carriers steel spools and the solar sun/PV string maths the development appraisal engine and ASCE 7 loads/combos plus display-unit/number-rule/curtains wiring helpers and electrical wire sizing and MEP flow analysis plus climate scenarios, electrical room loads and carbon factor table/engine plus carbon model core, daylight results/CSV and MEP connection helpers and the carbon IFC reader/writer and carbon model wrapper and energy U-values read/write and electrical device reads and daylight geometry primitives and gatherRooms and gatherEnergy walks and the energy setup/command half plus daylight/carbon panel commands and the MEP equipment catalog/build OEM families and their model read/write added. The rest of the 17.3 MB / 157-topic delta (MEP, energy/climate,
   structure, architecture, documentation, scans, USD, UI) stays open and listed in the plan and `docs/gaps.md`.
