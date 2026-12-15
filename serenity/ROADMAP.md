@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.44: MarkupCraft's pen sketch cleaning (stroke-clean.js, 0.8 EG.55) — `sketch.rs` (fit_circle, clean_stroke with the line/circle/arc/rect/poly rules and the ortho/right-angle squaring, clean_sketch joining ends); 1 test pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.43: MarkupCraft's length arithmetic (the canonical lencalc.js, 0.6 DF.3) — `lencalc.rs` (calc with atom/name/opt, names_in, has_arithmetic, the error codes); 3 tests against the JS oracle; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.42: MarkupCraft's formula columns (M.14, tables/formula.js) — `tables_formula.rs` (clean_formulas, names_of, check_formula, with_formulas, describe_error: the unit powers, round/abs/min/max/if, bool words, chains, loops, the error words); 1 test pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.41: MarkupCraft's worksheet engine finished (M.14, worksheet.js) — `worksheet.rs` gains clean_worksheet, run_worksheet, fields_of, to_csv, to_xlsx_sheet, table_layout (the JS toFixed rule); 1 test pinned against the JS module run under node; full cc-markup suite green.

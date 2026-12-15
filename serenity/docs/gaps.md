@@ -235,6 +235,18 @@
   `write_xlsx(sheets, title, compress, now_ms, zone)` keeps its signature and uses creator 'CadCraft', currency '$',
   the workbook and zip dated now. One test (`tests/xlsx_shared.rs`) pinned to the JS module's exact bytes (compress
   off, TZ=UTC), the STYLE table, the formula-looking text cases, the sheet names, the refs and the filter range.
+- **Pen sketch cleaning (`stroke-clean.js`, sketch.js, 0.8 round 2 EG.55), in part.** `cc_markup::sketch`:
+  `fit_circle` (Kåsa least squares → {cx, cy, r, rms}), `clean_stroke(points, opts)` → { kind, entity, score } | null
+  (the DEFAULTS orthoDeg 8/rightDeg 12/tolFrac 0.03/closeFrac 0.18; thin, the length/gap guards; the nearly-straight line
+  with level/plumb squaring inside orthoDeg; the circle check (rms/r < 0.07) with the sweep (closed and > 0.85 TAU →
+  circle, open 0.45..0.85 TAU → arc with the normalised a0/a1 order); the Douglas–Peucker sides with square_angle, the
+  rectangle rule and right angles against the first side; rect/poly/line scores) and `clean_sketch(strokes, targets,
+  opts)` → { adds, report: [{kind, score, joined}], tol } (ends pulled to the nearest other corner within tol, the
+  drawing's own corners passed as `targets` — the host gathers the newest visible, editable objects). 1 test
+  (`tests/sketch.rs`) pinned against the JS module run under node (line, tilted line squared and with orthoDeg 0,
+  vertical line, circle, arc, rect, polyline, degenerate strokes, fitCircle, cleanSketch joining two strokes / to targets / with a
+  wider tol). Open: `apply_sketch` (the app's one-undo-step add loop).
+
 - **lencalc (0.6 DF.3, shared `lib/lencalc`), done.** `cc_markup::lencalc` is the canonical `lencalc.js`: `calc(src, atom,
   opt)` → { ok, value, unit, plain } | { ok: false, code, pos, text } (the expression grammar, unary signs, mixed
   lengths via the host's atom reader, optional name lookup with the name/broken codes and a leading "=", plain
