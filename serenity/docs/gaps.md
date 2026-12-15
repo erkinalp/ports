@@ -275,7 +275,11 @@ baseline is listed here.
   ray (thickness out to the ground, a mitre where two walls meet, wall ends and edge rays), rays carry their side `k`,
   `Daylight` gains `walls` (wallRuns) and `warnings` (sideWarnings) when the pad has side settings, and the pad's
   `sides` is cleaned and kept through the project file (read and wrote). The platform test's walled pad now grades
-  through the project (walls all round, wallT 0.05; cut / fill 225 within 14, extremes 1.5 within 0.12).
+  through the project (walls all round, wallT 0.05; cut / fill 225 within 14, extremes 1.5 within 0.12). **Updated by
+  FP14.civilcraft.20:** `civil.sides` now drives a project pad too — `setPad` writes its sides (cleaned, one undo step;
+  a plain pad has no sides key), `padWalls` reports the graded pad's wall runs, quantities and their warnings (texts in
+  the report). Still open: the pad dialog's own controls, the wall plan layer / 3D solids and showing the warnings in
+  the Problems panel.
 
 - **Contour smoothing (FP14.civilcraft.17).** `cc_civil::contour_smooth` is `contour-smooth.js` (0.9.1, /suggest #1500):
   LEVELS none / light (handle 1/6, band 0.10) / strong (handle 1/3, band 0.25); `smoothContours` returns the traced

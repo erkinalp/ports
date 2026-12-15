@@ -1,9 +1,9 @@
 //! `sides.js` (pad side settings: per-side cut/fill slopes, vertical retaining walls) as the `civil.sides` command:
 //!
 //! `civil.sides` {name: JSON `{parse?: text}` | `{label?: H}` | `{clean?: sides, units?}` | `{set?: {sides, k, patch, n}, units?}`
-//!   | `{walls?: {rays}}` | `{warnings?: {dl, pad}}`} → parses a slope, labels one, cleans or sets the sides of a pad, or
-//!   reports a wall run's quantities / warnings. The pad's grading with its sides (daylightPad walls) awaits the sides
-//!   integration of grading.js.
+//!   | `{walls?: {rays}}` | `{warnings?: {dl, pad}}` | `{setPad?: {id, k, patch, n?}}` | `{padWalls?: id}`} → parses a
+//!   slope, labels one, cleans or sets the sides of a pad, writes the sides of a project pad (one undo step), or reports a
+//!   wall run's quantities / warnings; `padWalls` reports the project pad's walls, quantities and warnings as graded.
 
 use cc_civil::js::arr;
 use cc_civil::sides as sd;
@@ -86,6 +86,76 @@ pub fn sides_command(cv: &mut CivilView, name: &str) -> Result<(), String> {
         cv.report = warn.iter().filter_map(|x| x.get("text").and_then(Value::as_str).map(str::to_string)).collect();
         return Ok(());
     }
-    cv.message = "civil.sides: {parse, label, clean, set, walls, warnings}".to_string();
+    if let Some(sp) = v.get("setPad") {
+        let id = sp.get("id").and_then(Value::as_str).ok_or("civil.sides: setPad.id is required")?;
+        let pads = arr(cv.project.state.get("pads")).to_vec();
+        let Some(idx) = pads.iter().position(|p| p.get("id").and_then(Value::as_str) == Some(id)) else {
+            return Err(format!("civil.sides: no pad {id}"));
+        };
+        let n_default = arr(pads.get(idx).and_then(|p| p.get("pts"))).len();
+        let n = sp.get("n").and_then(Value::as_u64).and_then(|x| usize::try_from(x).ok()).unwrap_or(n_default);
+        let k = sp.get("k").cloned().unwrap_or(Value::String("all".into()));
+        let patch = sp.get("patch").cloned().unwrap_or(Value::Null);
+        let base = pads.get(idx).and_then(|p| p.get("sides")).cloned().unwrap_or(Value::Null);
+        let base = if base.is_object() { Some(base) } else { None };
+        let units = cv.project.units().to_string();
+        let new_sides = sd::set_side(base.as_ref(), &k, &patch, n, &units);
+        let id2 = id.to_string();
+        cv.project.change("Set pad sides", &mut |st: &mut Value| {
+            if let Some(pad) = st
+                .get_mut("pads")
+                .and_then(Value::as_array_mut)
+                .and_then(|a| a.iter_mut().find(|p| p.get("id").and_then(Value::as_str) == Some(id2.as_str())))
+                && let Some(o) = pad.as_object_mut()
+            {
+                match &new_sides {
+                    Some(side) => {
+                        o.insert("sides".into(), side.clone());
+                    }
+                    None => {
+                        o.shift_remove("sides");
+                    }
+                }
+            }
+        });
+        cv.message = match new_sides {
+            Some(side) => format!(
+                "pad {id}: sides set · {} edge(s) · wallT {}",
+                arr(side.get("edges")).len(),
+                side.get("wallT").and_then(Value::as_f64).unwrap_or(f64::NAN)
+            ),
+            None => format!("pad {id}: plain pad (no sides)"),
+        };
+        return Ok(());
+    }
+    if let Some(pw) = v.get("padWalls").and_then(Value::as_str) {
+        let g = cv.project.graded();
+        let Some(item) = g.items.iter().find(|it| it.kind == "pad" && it.id == Value::String(pw.to_string())) else {
+            return Err(format!("civil.sides: no graded pad {pw}"));
+        };
+        let walls = item.info.get("walls").and_then(Value::as_array).cloned().unwrap_or_default();
+        let warnings = item.info.get("warnings").and_then(Value::as_array).cloned().unwrap_or_default();
+        if walls.is_empty() && warnings.is_empty() {
+            cv.message = format!("pad {pw}: no walls or side warnings (no sides, or a plain sloped pad)");
+            cv.report = Vec::new();
+            return Ok(());
+        }
+        let q = sd::wall_quantities(&walls);
+        let has = |key: &str, val: bool| -> String { if val { format!("{key}") } else { format!("no {key}") } };
+        cv.message = format!(
+            "pad {pw}: {} wall run(s) · length {} · face area {} · tallest {} · average {} · {} side warning(s) ({}, {})",
+            q.get("n").and_then(Value::as_u64).unwrap_or(0),
+            q.get("length").and_then(Value::as_f64).unwrap_or(0.0),
+            q.get("faceArea").and_then(Value::as_f64).unwrap_or(0.0),
+            q.get("maxH").and_then(Value::as_f64).unwrap_or(0.0),
+            q.get("avgH").and_then(Value::as_f64).unwrap_or(0.0),
+            warnings.len(),
+            has("walls", !walls.is_empty()),
+            has("warnings", !warnings.is_empty())
+        );
+        cv.report = warnings.iter().filter_map(|x| x.get("text").and_then(Value::as_str).map(str::to_string)).collect();
+        return Ok(());
+    }
+    cv.message = "civil.sides: {parse, label, clean, set, walls, warnings, setPad, padWalls}".to_string();
     Ok(())
 }

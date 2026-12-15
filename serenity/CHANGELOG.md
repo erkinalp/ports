@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Pad sides on the project pad** (`FP14.civilcraft.20`): `civil.sides` `setPad` writes the pad's cleaned side settings
+  as one undo step and `padWalls` reports the graded pad's walls, quantities and warnings; still open are the dialog,
+  wall layers / 3D solids and Problems panel.
 - **Existing-use terrains in the existing ground** (`FP14.civilcraft.19`): terrains with use `existing` are laid into the
   existing ground (own lines and points, no design objects), inside their outer edge, on every `eg()` build path; their
   dependencies join the existing-ground memo key. Test of an existing square terrain at 105, switched to design and off.

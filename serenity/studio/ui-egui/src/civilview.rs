@@ -3509,6 +3509,22 @@ mod tests {
         assert!(cv.message.contains("plain pad"), "{}", cv.message);
         crate::civilsides::sides_command(&mut cv, &json!({ "walls": { "rays": [{ "kind": "wall", "k": 0, "x0": 0, "y0": 0, "x": 1, "y": -1, "z": 100, "z0": 105 }, { "kind": "wall", "k": 0, "x0": 10, "y0": 0, "x": 10, "y": -1, "z": 101, "z0": 105 }] } }).to_string()).unwrap();
         assert!(cv.message.contains("length 10") && cv.message.contains("face area 45"), "{}", cv.message);
+        // the project's pad: write the sides (one undo step), then report its graded walls and warnings
+        let mut demo = CivilView::demo().unwrap();
+        let pad_id = arr(demo.project.state.get("pads"))[0]["id"].as_str().unwrap_or("").to_string();
+        crate::civilsides::sides_command(
+            &mut demo,
+            &json!({ "setPad": { "id": pad_id, "k": "all", "patch": { "wall": true } } }).to_string(),
+        )
+        .unwrap();
+        assert!(
+            arr(demo.project.state.get("pads"))[0]["sides"]["edges"].as_array().is_some_and(|e| !e.is_empty()),
+            "the pad has its sides"
+        );
+        crate::civilsides::sides_command(&mut demo, &json!({ "padWalls": pad_id }).to_string()).unwrap();
+        assert!(demo.message.contains("wall run(s)"), "{}", demo.message);
+        demo.project.undo();
+        assert!(arr(demo.project.state.get("pads"))[0].get("sides").is_none(), "one undo step takes the sides back out");
         assert!(crate::civilsides::sides_command(&mut cv, "{bad").is_err());
     }
 }
