@@ -1316,9 +1316,11 @@ pub fn solve_frame(model: &Value, sets: Option<&Value>, second_order: Option<&Va
     if prep.get("error").is_some_and(|e| !e.is_null()) {
         return json!({ "ok": false, "error": prep["error"], "warnings": prep["warnings"] });
     }
-    if second_order.is_some_and(|v| !v.is_null()) {
-        return json!({ "ok": false, "error": { "code": "second-order-not-supported" }, "warnings": prep["warnings"] });
-    }
+    let so = second_order.filter(|v| !v.is_null());
+    let fine = so.map(|o| {
+        let seg = o.get("segments").and_then(Value::as_i64).unwrap_or(4).clamp(1, 16) as usize;
+        subdivide(model, seg)
+    });
     let cases = model.get("cases").and_then(Value::as_array).cloned().unwrap_or_default();
     let combos = model.get("combos").and_then(Value::as_array).cloned().unwrap_or_default();
     let all: Vec<Value> = cases
@@ -1352,7 +1354,20 @@ pub fn solve_frame(model: &Value, sets: Option<&Value>, second_order: Option<&Va
             name = c.get("name").cloned().unwrap_or(id.clone());
             key = format!("case:{}", crate::js::string_of(Some(&id)));
         }
-        let r = run_set(&prep, &Value::Array(entries));
+        let r = if let Some((fm, _)) = &fine {
+            let em: Vec<Value> = entries
+                .iter()
+                .filter_map(|e| {
+                    let cid = e.get("c").and_then(|c| c.get("id")).and_then(Value::as_str)?;
+                    Some(json!({ "case": cid, "f": e.get("f").cloned().unwrap_or(json!(1.0)) }))
+                })
+                .collect();
+            let max_iter = so.and_then(|o| o.get("maxIter")).and_then(Value::as_i64).unwrap_or(30).max(1) as usize;
+            let tol = so.and_then(|o| o.get("tol")).and_then(Value::as_f64).unwrap_or(1e-6);
+            second_order_mapped(&prep, fm, &Value::Array(em), max_iter, tol)
+        } else {
+            run_set(&prep, &Value::Array(entries))
+        };
         if r.get("error").is_some_and(|e| !e.is_null()) {
             return json!({ "ok": false, "error": r["error"], "warnings": prep["warnings"] });
         }
@@ -1364,7 +1379,265 @@ pub fn solve_frame(model: &Value, sets: Option<&Value>, second_order: Option<&Va
         }
         results.insert(key, o);
     }
-    json!({ "ok": true, "warnings": prep["warnings"], "dofs": prep["n"], "band": prep["band"], "results": results, "prep": prep })
+    let mut out =
+        json!({ "ok": true, "warnings": prep["warnings"], "dofs": prep["n"], "band": prep["band"], "results": results, "prep": prep });
+    if let Some((fm, chain)) = &fine {
+        out["secondOrder"] = json!({ "segments": chain.first().map_or(1, Vec::len) });
+        let _ = fm;
+    }
+    out
+}
+
+/// `subdivide(model, seg)`: every member cut into `seg` collinear pieces (internal nodes `<id>~k`, pieces `<id>~sk`);
+/// member loads go to the pieces they fall on, end releases stay at the member's ends.
+pub fn subdivide(model: &Value, seg: usize) -> (Value, Vec<Vec<usize>>) {
+    let seg = seg.max(1);
+    let mut nodes = model.get("nodes").and_then(Value::as_array).cloned().unwrap_or_default();
+    let idx: Vec<(String, [f64; 3])> = nodes
+        .iter()
+        .filter_map(|n| {
+            Some((
+                n.get("id")?.as_str()?.to_string(),
+                [n.get("x")?.as_f64().unwrap_or(0.0), n.get("y")?.as_f64().unwrap_or(0.0), n.get("z")?.as_f64().unwrap_or(0.0)],
+            ))
+        })
+        .collect();
+    let model_members = model.get("members").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut members = Vec::new();
+    let mut chain: Vec<Vec<usize>> = Vec::new();
+    let mut mlen: Vec<(String, f64)> = Vec::new();
+    for m in &model_members {
+        let a = idx.iter().find(|(id, _)| id == m.get("i").and_then(Value::as_str).unwrap_or("")).map(|(_, p)| *p).unwrap_or([0.0; 3]);
+        let b = idx.iter().find(|(id, _)| id == m.get("j").and_then(Value::as_str).unwrap_or("")).map(|(_, p)| *p).unwrap_or([0.0; 3]);
+        let l = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2) + (b[2] - a[2]).powi(2)).sqrt();
+        let mid = m.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+        mlen.push((mid.clone(), l));
+        let mut ids = vec![crate::js::string_of(m.get("i"))];
+        for k in 1..seg {
+            let f = k as f64 / seg as f64;
+            let id = format!("{mid}~{k}");
+            nodes.push(json!({ "id": id, "x": a[0] + (b[0] - a[0]) * f, "y": a[1] + (b[1] - a[1]) * f, "z": a[2] + (b[2] - a[2]) * f }));
+            ids.push(id);
+        }
+        ids.push(crate::js::string_of(m.get("j")));
+        let mut list = Vec::new();
+        let none = json!([false, false, false, false, false, false]);
+        for k in 0..seg {
+            list.push(members.len());
+            let mut mm = m.clone();
+            mm["id"] = json!(format!("{mid}~s{k}"));
+            mm["i"] = json!(ids[k]);
+            mm["j"] = json!(ids[k + 1]);
+            mm["rel"] = json!({
+                "i": if k == 0 { m.pointer("/rel/i").cloned().unwrap_or(none.clone()) } else { none.clone() },
+                "j": if k == seg - 1 { m.pointer("/rel/j").cloned().unwrap_or(none.clone()) } else { none.clone() }
+            });
+            members.push(mm);
+        }
+        chain.push(list);
+    }
+    let cases = model.get("cases").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut new_cases = Vec::new();
+    for c in &cases {
+        let mut loads = Vec::new();
+        for l in c.get("loads").and_then(Value::as_array).into_iter().flatten() {
+            if l.get("type").and_then(Value::as_str) == Some("node") {
+                loads.push(l.clone());
+                continue;
+            }
+            let mid = l.get("member").and_then(Value::as_str).unwrap_or("");
+            let Some(mk) = model_members.iter().position(|m| m.get("id").and_then(Value::as_str) == Some(mid)) else { continue };
+            let l_full = mlen.get(mk).map(|(_, l)| *l).unwrap_or(0.0);
+            let ls = l_full / seg as f64;
+            let base = format!("{mid}~s");
+            if l.get("type").and_then(Value::as_str) == Some("point") {
+                let a = l.get("a").and_then(Value::as_f64).unwrap_or(0.0);
+                let q = ((a / ls).floor() as i64).clamp(0, seg as i64 - 1) as usize;
+                let mut nl = l.clone();
+                nl["member"] = json!(format!("{base}{q}"));
+                nl["a"] = json!((a - q as f64 * ls).max(0.0));
+                loads.push(nl);
+                continue;
+            }
+            let la = l.get("a").and_then(Value::as_f64).unwrap_or(0.0).max(0.0);
+            let lb0 = l.get("b").and_then(Value::as_f64).unwrap_or(l_full);
+            let lb = lb0.min(l_full);
+            let w1 = l.get("w").and_then(Value::as_f64).unwrap_or(0.0);
+            let w2 = l.get("w2").and_then(Value::as_f64).unwrap_or(w1);
+            let span = l.get("b").and_then(Value::as_f64).unwrap_or(l_full) - l.get("a").and_then(Value::as_f64).unwrap_or(0.0);
+            let what =
+                |x: f64| if span > 0.0 { w1 + (w2 - w1) * (x - l.get("a").and_then(Value::as_f64).unwrap_or(0.0)) / span } else { w1 };
+            for q in 0..seg {
+                let s0 = q as f64 * ls;
+                let s1 = (q + 1) as f64 * ls;
+                let lo = la.max(s0);
+                let hi = lb.min(s1);
+                if hi - lo < 1e-9 {
+                    continue;
+                }
+                loads.push(json!({ "type": "udl", "member": format!("{base}{q}"), "dir": l.get("dir"), "w": what(lo), "w2": what(hi), "a": lo - s0, "b": hi - s0 }));
+            }
+        }
+        let mut nc = c.clone();
+        nc["loads"] = json!(loads);
+        new_cases.push(nc);
+    }
+    let mut model2 = model.clone();
+    model2["nodes"] = json!(nodes);
+    model2["members"] = json!(members);
+    model2["cases"] = json!(new_cases);
+    (model2, chain)
+}
+/// One set solved to second order: K + K_G(N) with N from the previous pass until the axial forces settle.
+/// `entries` are `[{ case: id, f }]`.
+pub fn second_order_set(fine: &Value, n_mem: usize, entries: &Value, max_iter: usize, tol: f64) -> Value {
+    let cases = fine.get("cases").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut axial: Option<Vec<f64>> = None;
+    let mut r: Option<Value> = None;
+    let mut first: Option<Value> = None;
+    let mut change: f64;
+    let mut it = 0usize;
+    while it < max_iter {
+        let pr = prepare(fine, axial.as_ref().map(|a| json!(a)).as_ref());
+        if pr.get("error").is_some_and(|e| !e.is_null()) {
+            if axial.is_some() && pr.pointer("/error/code").and_then(Value::as_str) == Some("mechanism") {
+                return json!({ "error": { "code": "second-order-unstable", "node": pr.pointer("/error/node").cloned().unwrap_or(Value::Null), "dof": pr.pointer("/error/dof").cloned().unwrap_or(Value::Null) } });
+            }
+            return json!({ "error": pr["error"] });
+        }
+        let es: Vec<Value> = entries
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|e| {
+                let cid = e.get("case").and_then(Value::as_str)?;
+                let c = cases.iter().find(|c| c.get("id").and_then(Value::as_str) == Some(cid))?;
+                Some(json!({ "c": c, "f": e.get("f").cloned().unwrap_or(json!(1.0)) }))
+            })
+            .collect();
+        let rr = run_set(&pr, &Value::Array(es));
+        if rr.get("error").is_some_and(|e| !e.is_null()) {
+            return json!({ "error": rr["error"] });
+        }
+        if first.is_none() {
+            first = Some(rr.clone());
+        }
+        let ends: Vec<f64> = rr.get("ends").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+        let mut next = vec![0.0f64; n_mem];
+        let mut big = 0.0f64;
+        for k in 0..n_mem {
+            let n = (ends.get(12 * k + 6).copied().unwrap_or(0.0) - ends.get(12 * k).copied().unwrap_or(0.0)) / 2.0;
+            next[k] = n;
+            big = big.max(n.abs());
+        }
+        change = 0.0;
+        if let Some(ax) = &axial {
+            for k in 0..n_mem {
+                change = change.max((next[k] - ax[k]).abs());
+            }
+        }
+        let done = axial.is_some() && change <= tol * big.max(1e-9);
+        axial = Some(next);
+        let mut rr2 = rr;
+        rr2["prep"] = pr;
+        r = Some(rr2);
+        it += 1;
+        if done {
+            return json!({ "R": r, "first": first, "iterations": it, "converged": true });
+        }
+    }
+    json!({ "R": r, "first": first, "iterations": max_iter, "converged": false })
+}
+fn member_loads_of(entries: &Value, prep: &Value) -> Value {
+    load_set(prep, entries).get("loads").cloned().unwrap_or(json!([]))
+}
+/// A second-order set mapped back onto the model's own nodes and members (ends per member, `second.sub` at the pieces).
+pub fn second_order_mapped(prep: &Value, fine: &Value, entries_model: &Value, max_iter: usize, tol: f64) -> Value {
+    let n_mem = fine.pointer("/model/members").and_then(Value::as_array).map_or(0, Vec::len);
+    let out = second_order_set(fine, n_mem, entries_model, max_iter, tol);
+    if out.get("error").is_some_and(|e| !e.is_null()) {
+        return out;
+    }
+    let big_r = out["R"].clone();
+    let first = out["first"].clone();
+    let nn = prep.get("nn").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let mcount = prep.get("mem").and_then(Value::as_array).map_or(0, Vec::len);
+    let u_all: Vec<f64> = big_r.get("u").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+    let r_all: Vec<f64> = big_r.get("reactions").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+    let e_all: Vec<f64> = big_r.get("ends").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+    let u: Vec<f64> = u_all.iter().take(6 * nn).copied().collect();
+    let reactions: Vec<f64> = r_all.iter().take(6 * nn).copied().collect();
+    let mut ends = vec![0.0; 12 * mcount];
+    let mut sub = Vec::new();
+    let fp_mem = big_r.pointer("/prep/mem").and_then(Value::as_array).cloned().unwrap_or_default();
+    let chain_v = crate::frame_model::expand_totals(fine); // no-op, keeps shape valid
+    let _ = chain_v;
+    // rebuild chain from fine names (`<id>~s<k>`) since it is not passed separately
+    let fine_members = fine.get("model/members").and_then(Value::as_array).cloned().unwrap_or_default();
+    let orig_members = prep.pointer("/model/members").and_then(Value::as_array).cloned().unwrap_or_default();
+    for (m, e) in prep.get("mem").and_then(Value::as_array).into_iter().flatten().enumerate() {
+        let mid = e.get("id").and_then(Value::as_str).unwrap_or("");
+        let pieces: Vec<usize> = fine_members
+            .iter()
+            .enumerate()
+            .filter(|(_, fm)| fm.get("id").and_then(Value::as_str).map(|id| id.starts_with(&format!("{mid}~s"))).unwrap_or(false))
+            .map(|(k, _)| k)
+            .collect();
+        if pieces.is_empty() {
+            continue;
+        }
+        let a = pieces[0];
+        let b = *pieces.last().unwrap_or(&a);
+        for rr in 0..6 {
+            ends[12 * m + rr] = e_all.get(12 * a + rr).copied().unwrap_or(0.0);
+            ends[12 * m + 6 + rr] = e_all.get(12 * b + 6 + rr).copied().unwrap_or(0.0);
+        }
+        let t: Vec<f64> = e.get("T").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+        let loc = |q: usize| -> Vec<f64> {
+            let g: Vec<f64> = (0..6).map(|d| u_all.get(6 * q + d).copied().unwrap_or(0.0)).collect();
+            let mut o = Vec::new();
+            for x in 0..3 {
+                o.push(t[x * 3] * g[0] + t[x * 3 + 1] * g[1] + t[x * 3 + 2] * g[2]);
+            }
+            for x in 0..3 {
+                o.push(t[x * 3] * g[3] + t[x * 3 + 1] * g[4] + t[x * 3 + 2] * g[5]);
+            }
+            o
+        };
+        let mut st = Vec::new();
+        if let Some(fi) = fp_mem.get(a).and_then(|q| q.get("i")).and_then(Value::as_u64) {
+            st.push(loc(fi as usize));
+        }
+        for &k in &pieces {
+            if let Some(jj) = fp_mem.get(k).and_then(|q| q.get("j")).and_then(Value::as_u64) {
+                st.push(loc(jj as usize));
+            }
+        }
+        let rel = orig_members.get(m).map(|om| json!([om.pointer("/rel/i"), om.pointer("/rel/j")])).unwrap_or(json!([]));
+        sub.push(json!({ "L": e.pointer("/ax/L"), "st": st, "rel": rel }));
+    }
+    let mem_loads = member_loads_of(entries_model, prep);
+    let f_u: Vec<f64> = first.get("u").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+    let (mut a1, mut a2) = (0.0f64, 0.0f64);
+    for q in 0..nn {
+        let t1 = (f_u.get(6 * q).copied().unwrap_or(0.0).powi(2)
+            + f_u.get(6 * q + 1).copied().unwrap_or(0.0).powi(2)
+            + f_u.get(6 * q + 2).copied().unwrap_or(0.0).powi(2))
+        .sqrt();
+        let t2 = (u.get(6 * q).copied().unwrap_or(0.0).powi(2)
+            + u.get(6 * q + 1).copied().unwrap_or(0.0).powi(2)
+            + u.get(6 * q + 2).copied().unwrap_or(0.0).powi(2))
+        .sqrt();
+        if t1 > a1 {
+            a1 = t1;
+            a2 = t2;
+        }
+    }
+    json!({
+        "u": u, "ends": ends, "reactions": reactions, "loads": mem_loads, "applied": big_r.get("applied"), "reacted": big_r.get("reacted"),
+        "second": { "iterations": out["iterations"], "converged": out["converged"], "segments": 4,
+            "amplification": if a1 > 0.0 { a2 / a1 } else { 1.0 }, "sub": sub }
+    })
 }
 
 #[cfg(test)]

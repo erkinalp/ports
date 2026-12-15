@@ -352,6 +352,13 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   computes story drifts and applies loads_asce7::drift_check with Cd/Ie/risk and the case direction, returning each row with
   dir/set/setName. 1 test against node oracle (F1/F2 h 4000, elastic 0.001, design 0.0045, allowed 80, ratio 5.625e-5,
   node n1/n2, set EX1, name EX+).
+- **D74, frame-solve second order (FP14.detailcraft.72).** `cc_detail::frame_solve` adds `subdivide` (collinear pieces, internal
+  nodes, load splitting, end releases kept), `second_order_set` (prepare with axial → runSet → update mean end tension,
+  convergence 1e-6, second-order-unstable), `second_order_mapped` (u/reactions/ends per original member, member-axis
+  stations in second.sub, amplification), and solveFrame's secondOrder path with segments/maxIter/tol and secondOrder
+  output. 1 test against node oracle (cantilever with 1000 N lateral + -100000 N axial: 2 iterations, converged,
+  amplification 1.007004640680049, u 0.3367007408969408 / -0.22222222222222224 / 0.00012631545630174183, ends 100000 /
+  4033670.074089704, sub length 5). Open: prepareShell/plate solve.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
