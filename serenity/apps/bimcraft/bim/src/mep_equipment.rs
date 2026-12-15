@@ -1787,4 +1787,48 @@ mod tests {
         assert_eq!(first.a("PredefinedType").val().string(), "DUCT");
         assert_eq!(first.a("FlowDirection").val().string(), "SOURCE");
     }
+    #[test]
+    fn change_equipment_moves_resizes_retags_and_remakes_ports() {
+        use crate::draw::editor::Editor;
+        use crate::draw::place::Placer;
+        use std::sync::Arc;
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
+        let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
+        let storey = ed.api.ids("IFCBUILDINGSTOREY", false)[0];
+        let storey_guid = ed.api.line(storey).unwrap().unwrap().a("GlobalId").val().string();
+        let spec = serde_json::json!({
+            "kind": "ahu", "guid": "g-ahu-change", "storey": storey_guid, "x": 1000, "y": 2000, "z": 0, "rot": 0, "tag": "AHU-1",
+            "values": {"length": 2400, "width": 1200, "height": 1500, "supplyW": 600, "supplyH": 400, "returnW": 600, "returnH": 400, "coil": "1-1/2", "coilSys": "chw", "drain": "1"}
+        });
+        let mut pl = Placer::new(&mut ed.api).unwrap();
+        let placed = pl.place_equipment_item(&spec).unwrap();
+        let old_type = placed.type_id;
+        let old_ports = {
+            let mut w = W::new(&mut ed.api).unwrap();
+            ports_of_element(&mut w, placed.id).unwrap()
+        };
+        let ch = serde_json::json!({"x": 1500, "y": 2500, "z": 0, "rot": 90, "tag": "AHU-2", "values": {"length": 2000}});
+        let mut pl = Placer::new(&mut ed.api).unwrap();
+        let changed = pl.change_equipment_item("g-ahu-change", &ch).unwrap();
+        assert_eq!(changed.id, placed.id);
+        assert_ne!(changed.type_id, old_type, "the type follows the values");
+        let mut w = W::new(&mut ed.api).unwrap();
+        let ps = w.read_pset(placed.id, EQ_PSET).unwrap().unwrap();
+        assert_eq!(ps.get("Tag").map(|p| p.string()).as_deref(), Some("AHU-2"));
+        let vals: J = serde_json::from_str(&ps.get("Values").map(|p| p.string()).unwrap()).unwrap();
+        assert_eq!(vals.get("length").and_then(J::as_f64), Some(2000.0));
+        assert_eq!(vals.get("width").and_then(J::as_f64), Some(1200.0));
+        let ports = ports_of_element(&mut w, placed.id).unwrap();
+        assert_eq!(ports.len(), 5);
+        assert!(old_ports.iter().all(|p| !ports.contains(p)), "ports are made again");
+        let line = w.line(placed.id).unwrap().unwrap();
+        assert_eq!(line.class.to_uppercase(), "IFCUNITARYEQUIPMENT");
+        assert_eq!(line.a("Tag").val().string(), "AHU-2");
+        let mut pl = Placer::new(&mut ed.api).unwrap();
+        let miss = pl.change_equipment_item("nope", &ch).unwrap_err();
+        assert_eq!(miss.0, "mep.err.none");
+        let mut pl = Placer::new(&mut ed.api).unwrap();
+        let kindch = pl.change_equipment_item("g-ahu-change", &serde_json::json!({"kind": "pump"})).unwrap_err();
+        assert_eq!(kindch.0, "mep.eq.err.kind");
+    }
 }

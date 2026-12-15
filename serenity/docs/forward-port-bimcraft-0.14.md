@@ -84,6 +84,7 @@ release has them, es-MX) catalog keys, then updates the records.
 | B42 | **Equipment ports write/read** — `writePorts` (IfcDistributionPort under the element placement, IFC4 flow/kind/system enums, IFC2X3 connects-port relation, `CadCraft_Port` sets, nested relation), `portsOfElement`, system key→IFC enum mapping | `app/mep/equipment.js` (`writePorts`, `portsOfElement`, sysType) | **landed engine** (FP14.bimcraft.43): `cc_bim::mep_equipment` additions, 1 test on the house wall (port psets, relations, enums). Open: place/change/remove equipment, type sharing, shape/sets/systems/regen, UI |
 | B43 | **Equipment types, pset and removal** — equipment class table, shared type key/ensure (`CadCraft_MepEquipment.Key`), drop-unused-types, `CadCraft_MepEquipment` pset write, `removeEquipment` (elements + ports + unused types) | `app/mep/equipment.js` (`typeFor`, `dropUnusedTypes`, `writeSets`, `removeEquipment`) | **landed engine** (FP14.bimcraft.44): `cc_bim::mep_equipment` additions, 1 test on the house. Open: placeEquipment/changeEquipment, shape/sets/systems/regen, UI |
 | B44 | **Equipment placement** — `placeEquipment`: shared equipment type, occurrence with own body/footprint rep (Tessellation/Brep), containment/type relations, equipment/library psets, ports rewritten through writePorts, one journaled change | `app/mep/equipment.js` (`placeEquipment`, writeBody, shape) | **landed engine** (FP14.bimcraft.45): `draw::place::Placer::place_equipment_item`, 1 test on the house (AHU occurrence/class/psets/5 ports). Open: systems assignment & regenMep, changeEquipment, OEM kind, UI |
+| B45 | **Equipment change** — `changeEquipment` for move/turn/tag/name/values: placement moved, tag/name touched, body/footprint rewritten, type re-linked (old relation pruned, new type by values, unused types dropped), psets updated, ports remade; unknown guid/kind-change refusals | `app/mep/equipment.js` (`changeEquipment`) | **landed engine** (FP14.bimcraft.46): `draw::place::Placer::change_equipment_item`, 1 test on the house (move, resize, retag, type change, ports remade, refusals). Open: kind replacement/retype, systems assignment & regenMep, OEM kind, UI |
 
 ### Remaining slices (not started here)
 
@@ -148,7 +149,7 @@ before retrying (the host has sporadic SIGSEGVs under heavy builds).
 ## Verification run (2026-12-14)
 
 - `CARGO_TARGET_DIR=/media/erkinalp/SteamLibrary/work/targets/bimcraft CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 RUST_MIN_STACK=268435456 cargo test -p cc-bim --lib --locked`
-  → **122 passed, 0 failed** (41 pre-existing 0.5 tests + 81 new test functions: `unit_table` 6, `unit_prefs` 3,
+  → **123 passed, 0 failed** (41 pre-existing 0.5 tests + 82 new test functions: `unit_table` 6, `unit_prefs` 3,
   `number_rules` 4, `snap_core` 3, `undo_report` 2, `live_shared` 3, `curtains` 3, `snap_feats` 2, `daylight` 2,
   `daylight_sky` 2, `energy` 2, `pipe_specs` 2, `mep_sizing` 2, `mep_fixtures` 1, `mep_inline` 1, `mep_network` 1,
   `mep_carrier` 1, `mep_spools` 1, `sun` 1, `pv_sun` 1, `pv_string` 1, `appraisal` 2, `frame_asce7` 2, `display_units` 2,

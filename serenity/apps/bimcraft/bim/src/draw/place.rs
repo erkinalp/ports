@@ -1122,6 +1122,193 @@ impl<'a> Placer<'a> {
             }
         }
     }
+
+    /// `changeEquipment(guid, changes)` for the fields `{ x, y, z, rot, values, tag, name }` (a kind replacement / retype
+    /// waits on the occurrence-class swap). The occurrence is touched in place: placement moved, tag/name updated, body
+    /// and type rewritten when values changed, psets set, ports made again.
+    pub fn change_equipment_item(&mut self, guid: &str, ch: &J) -> R<Placed> {
+        self.w.begin();
+        let r = (|| -> R<(Id, Id)> {
+            let cur = crate::mep_equipment::read_equipment_ifc(&mut self.w)?
+                .into_iter()
+                .find(|e| e.guid == guid)
+                .ok_or_else(|| JsErr("mep.err.none".into()))?;
+            if let Some(k) = get(ch, "kind").and_then(J::as_str).filter(|k| *k != cur.kind) {
+                let _ = k;
+                return Err(JsErr("mep.eq.err.kind".into()));
+            }
+            let kind = cur.kind.clone();
+            let ch_vals = get(ch, "values").and_then(J::as_object);
+            let mut values = cur.values.clone();
+            if let Some(o) = ch_vals {
+                for (k, v) in o {
+                    values.insert(k.clone(), v.clone());
+                }
+            }
+            let values = crate::mep_equipment::equipment_values(&kind, &values).map_err(|e| JsErr(e.key.into()))?;
+            let cur_name = self
+                .w
+                .line(cur.id)?
+                .map(|l| if l.a("Name").truthy() { l.a("Name").val().string() } else { String::new() })
+                .unwrap_or_default();
+            let name = get(ch, "name")
+                .and_then(J::as_str)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .unwrap_or_else(|| if cur_name.is_empty() { kind.clone() } else { cur_name });
+            let item = crate::mep_equipment::equipment_item(&kind, &values, &name).map_err(|e| JsErr(e.key.into()))?;
+            let n = |k: &str, d: f64| get(ch, k).map(|v| pval(Some(v)).number()).filter(|v| v.is_finite()).unwrap_or(d);
+            let x = n("x", cur.x);
+            let y = n("y", cur.y);
+            let z = n("z", cur.z);
+            let rot = n("rot", cur.rot);
+            let tag = match get(ch, "tag") {
+                Some(v) => v.as_str().unwrap_or("").to_string(),
+                None => cur.tag.clone(),
+            };
+            let lp = self.w.line(cur.id)?.and_then(|l| l.a("ObjectPlacement").href());
+            let Some(lp) = lp else { return Err(JsErr("mep.eq.err.noplace".into())) };
+            self.w.move_placement(lp, x, y, z, rot)?;
+            let mut l = self.w.touch(cur.id)?;
+            let tag_l = if tag.is_empty() { JV::Null } else { self.w.l(&tag) };
+            l.set("Tag", tag_l);
+            if get(ch, "name").and_then(J::as_str).is_some_and(|s| !s.is_empty()) {
+                let nm = self.w.l(&name);
+                l.set("Name", nm);
+            }
+            self.w.write(&mut l)?;
+            if ch_vals.is_some() {
+                let body = body_of(get(&item, "body"))?.ok_or_else(|| JsErr("place.err.body".into()))?;
+                let (items, ty) = self.body_items(&body)?;
+                let mut reps = vec![self.w.rep("body", "Body", ty, &items)?];
+                let fp = self.footprint_items(get(&item, "plan"))?;
+                if !fp.is_empty() {
+                    reps.push(self.w.rep("foot", "FootPrint", "GeometricCurveSet", &fp)?);
+                }
+                self.w.set_shape(cur.id, &reps)?;
+                let style = self.w.surface_style("CadCraft MEP equipment", [0.62, 0.64, 0.68], 0.0)?;
+                for it in &items {
+                    self.w.style_item(*it, style)?;
+                }
+                // the type follows the values: remove this occurrence from its old type relation(s), then relate the new type
+                for rid in self.w.api.ids("IFCRELDEFINESBYTYPE", false) {
+                    let Some(r) = self.w.line(rid)? else { continue };
+                    let rels = r.a("RelatedObjects").hrefs();
+                    if !rels.contains(&cur.id) {
+                        continue;
+                    }
+                    let keep: Vec<JV> = rels.iter().filter(|h| **h != cur.id).map(|h| JV::H(*h)).collect();
+                    if keep.is_empty() {
+                        self.w.api.delete(rid);
+                    } else {
+                        let mut rl = self.w.touch(rid)?;
+                        rl.set("RelatedObjects", JV::L(keep));
+                        self.w.write(&mut rl)?;
+                    }
+                }
+                crate::mep_equipment::drop_unused_types(&mut self.w)?;
+            }
+            let type_id = crate::mep_equipment::ensure_equipment_type(&mut self.w, &kind, &values, &name)?
+                .ok_or_else(|| JsErr("mep.eq.err.kind".into()))?;
+            if ch_vals.is_some() {
+                // make sure this occurrence is related to the (possibly new) type exactly once
+                let mut linked = false;
+                for rid in self.w.api.ids("IFCRELDEFINESBYTYPE", false) {
+                    if let Some(r) = self.w.line(rid)?
+                        && r.a("RelatedObjects").hrefs().contains(&cur.id)
+                    {
+                        if r.a("RelatingType").href() == Some(type_id) {
+                            linked = true;
+                        } else {
+                            let rels = r.a("RelatedObjects").hrefs();
+                            let keep: Vec<JV> = rels.iter().filter(|h| **h != cur.id).map(|h| JV::H(*h)).collect();
+                            if keep.is_empty() {
+                                self.w.api.delete(rid);
+                            } else {
+                                let mut rl = self.w.touch(rid)?;
+                                rl.set("RelatedObjects", JV::L(keep));
+                                self.w.write(&mut rl)?;
+                            }
+                        }
+                    }
+                }
+                if !linked {
+                    self.w.relate_type(cur.id, type_id)?;
+                }
+            }
+            let read = crate::mep_equipment::ReadEquipment {
+                id: cur.id,
+                guid: guid.to_string(),
+                storey: cur.storey,
+                kind: kind.clone(),
+                values: values.clone(),
+                x,
+                y,
+                z,
+                rot,
+                tag: tag.clone(),
+            };
+            crate::mep_equipment::write_equipment_pset(&mut self.w, cur.id, &read, true)?;
+            let oo = PlaceOpts { library: "cadcraft-generic".into(), ..PlaceOpts::default() };
+            let lib = self.library_props(&item, &oo);
+            self.w.upsert_pset(cur.id, PSET_LIBRARY, &lib)?;
+            let eqp = self.equipment_props(&item);
+            self.w.upsert_pset(cur.id, PSET_EQUIPMENT, &eqp)?;
+            let old = crate::mep_equipment::ports_of_element(&mut self.w, cur.id)?;
+            if !old.is_empty() {
+                self.w.drop_product(&old)?;
+            }
+            let built = crate::mep_equipment::build_equipment(&kind, &values).map(|(_, b)| b).ok();
+            let mut writes: Vec<crate::mep_equipment::PortWrite> = Vec::new();
+            if let Some(arr) = get(&item, "ports").and_then(J::as_array) {
+                for p in arr {
+                    let s = |k: &str| get(p, k).and_then(J::as_str).unwrap_or("").to_string();
+                    let nn = |k: &str| get(p, k).map(|v| pval(Some(v)).number()).filter(|v| v.is_finite()).unwrap_or(0.0);
+                    let axis = get(p, "axis").and_then(J::as_array).map(|a| {
+                        [
+                            a.first().map(|v| pval(Some(v)).number()).unwrap_or(0.0),
+                            a.get(1).map(|v| pval(Some(v)).number()).unwrap_or(0.0),
+                            a.get(2).map(|v| pval(Some(v)).number()).unwrap_or(0.0),
+                        ]
+                    });
+                    let pname = s("name");
+                    let nominal = built.as_ref().and_then(|b| b.ports.iter().find(|q| q.name == pname)).and_then(|q| q.nominal.clone());
+                    writes.push(crate::mep_equipment::PortWrite {
+                        name: pname,
+                        kind: Some(s("kind")).filter(|k| !k.is_empty()),
+                        system: s("system"),
+                        direction: s("direction"),
+                        shape: s("shape"),
+                        size: nn("size"),
+                        h: get(p, "h").map(|v| pval(Some(v)).number()),
+                        nominal,
+                        at: Some([nn("x"), nn("y"), nn("z")]),
+                        x: nn("x"),
+                        y: nn("y"),
+                        z: nn("z"),
+                        axis,
+                        label: None,
+                    });
+                }
+            }
+            if !writes.is_empty() {
+                crate::mep_equipment::write_ports(&mut self.w, cur.id, &writes, "Port").map_err(JsErr)?;
+            }
+            Ok((cur.id, type_id))
+        })();
+        match r {
+            Ok((id, type_id)) => {
+                let journal = self.w.journal.take().unwrap_or_default();
+                Ok(Placed { id, type_id, type_created: false, journal })
+            }
+            Err(e) => {
+                if let Some(j) = self.w.journal.take() {
+                    crate::draw::writer::undo_journal(self.w.api, &j)?;
+                }
+                Err(e)
+            }
+        }
+    }
 }
 
 /// libitem.js `canonicalJson(v)`: keys sorted at every level (UTF-16 order), no whitespace, numbers and strings as
