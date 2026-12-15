@@ -32,6 +32,7 @@
 pub mod api;
 pub mod appraisal;
 pub mod bcf;
+pub mod carbon_factors;
 pub mod checks;
 pub mod clash;
 pub mod climate;
