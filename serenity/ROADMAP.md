@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.partcraft.36: "Use as a part" preparation in `cc_part::my_objects` — `prepare_use_part`, `report_json`, `UsePartPrepared` / `UsePartRefusal` (body mesh, repair, closed check, import props with the report); 1 test (109 cc-part tests). Open: the UI command and the kernel import feature builder.
 - 2026-12-15 FP14.partcraft.35: My objects panel pure client/save pieces in `cc_part::my_objects` — `file_name`, `item_save_text`, `app_slug_ok`, `preview_is_svg`, `item_ref_ok`, `parse_list`, `api_result`; 2 tests (108 cc-part tests).
 - 2026-12-15 FP14.partcraft.34: My objects keep-store model in `cc_part::my_objects` — `KeepStore` (two stores, atomic replace_all, bytes fill, get/all/folders/clear, fail codes), `is_uuid`, `token_ok`, `item_from_text`; 2 tests (106 cc-part tests).
 - 2026-12-15 FP14.partcraft.33: sketch text file reader — `sketch_text::read_texts` wired into `sketch::read_sketch` (untrusted text records checked and cleaned in JS order, ids in the sketch id space, `text.bad*` / `text.too_big` refusals); 1 test (104 cc-part tests).

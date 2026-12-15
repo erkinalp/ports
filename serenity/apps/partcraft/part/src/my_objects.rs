@@ -752,6 +752,84 @@ pub fn api_result(path: &str, status: f64, ok: bool, json: Option<&Value>) -> Re
     Ok(data)
 }
 
+/// The repair report as JS stores it in an import feature (`fixed.report`).
+pub fn report_json(r: &crate::mesh_import::Report) -> Value {
+    jv::obj(vec![
+        ("vertices", jv::num(r.vertices as f64)),
+        ("triangles", jv::num(r.triangles as f64)),
+        ("welded", jv::num(r.welded as f64)),
+        ("degenerate", jv::num(r.degenerate as f64)),
+        ("duplicates", jv::num(r.duplicates as f64)),
+        ("gapsClosed", jv::num(r.gaps_closed as f64)),
+        ("holesFilled", jv::num(r.holes_filled as f64)),
+        ("holesLeft", jv::num(r.holes_left as f64)),
+        ("openEdges", jv::num(r.open_edges as f64)),
+        ("nonManifold", jv::num(r.non_manifold as f64)),
+        ("flipped", jv::num(r.flipped as f64)),
+        ("shells", jv::num(r.shells as f64)),
+        ("closed", Value::Bool(r.closed)),
+    ])
+}
+
+/// Why "Use as a part" refused: a catalog key and the card name the message fills.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UsePartRefusal {
+    pub key: &'static str,
+    pub name: Option<String>,
+}
+
+impl UsePartRefusal {
+    pub fn message(&self) -> String {
+        match &self.name {
+            Some(n) => crate::i18n::t(self.key, &[("name", crate::i18n::F::S(n.clone()))]),
+            None => crate::i18n::t(self.key, &[]),
+        }
+    }
+}
+
+/// The import feature "Use as a part" adds: its name and the properties `P.addFeature(part, 'import', props)` takes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UsePartPrepared {
+    pub name: String,
+    pub props: Value,
+}
+
+/// `mountMyObjectsPc`'s "Use as a part" up to the undo step: the object's body (a box or mesh) is welded and closed,
+/// and its import feature's name, mesh, units, up axis, op and report are prepared. `mode_model` is `ST.mode === 'model'`.
+pub fn prepare_use_part(item: &Value, card_name: &str, mode_model: bool) -> Result<UsePartPrepared, UsePartRefusal> {
+    let none = || UsePartRefusal { key: "myobj.use.part.none", name: Some(card_name.to_string()) };
+    let open = || UsePartRefusal { key: "myobj.use.part.open", name: Some(card_name.to_string()) };
+    let mesh = body_mesh(item.get("body").unwrap_or(&Value::Null)).ok_or_else(none)?;
+    if !mode_model {
+        return Err(UsePartRefusal { key: "myobj.use.part.mode", name: None });
+    }
+    let fixed = crate::mesh_import::repair_mesh(&mesh.positions, &mesh.indices, None, None, None).map_err(|_| open())?;
+    if !fixed.report.closed {
+        return Err(open());
+    }
+    let raw = match item.get("name") {
+        Some(v) if jv::truthy(Some(v)) => js::string_of(Some(v)),
+        _ => {
+            if card_name.is_empty() {
+                "Object".to_string()
+            } else {
+                card_name.to_string()
+            }
+        }
+    };
+    let cleaned: String = raw.chars().filter(|c| (*c as u32) > 0x1f).collect();
+    let name = js::slice16(&cleaned, 120);
+    let props = jv::obj(vec![
+        ("file", format!("{name}.item.json").into()),
+        ("mesh", crate::mesh_import::encode_mesh(&fixed.positions, &fixed.indices, None)),
+        ("units", "mm".into()),
+        ("up", "z".into()),
+        ("op", "add".into()),
+        ("report", report_json(&fixed.report)),
+    ]);
+    Ok(UsePartPrepared { name, props })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1112,5 +1190,34 @@ mod tests {
             r#"{"ok":true}"#
         );
         assert_eq!(jv::stringify(&api_result("/x", 200.0, true, Some(&serde_json::json!({"status": "ok"}))).unwrap_or(Value::Null)), "{}");
+    }
+
+    #[test]
+    fn use_as_a_part_prepares_the_import_feature_like_the_panel() {
+        let item = serde_json::json!({"name": "Boxy", "body": {"type": "box", "w": 10, "d": 20, "h": 5}});
+        let p = prepare_use_part(&item, "Boxy", true).unwrap_or(UsePartPrepared { name: String::new(), props: Value::Null });
+        assert_eq!(p.name, "Boxy");
+        assert_eq!(
+            jv::stringify(&p.props),
+            r##"{"file":"Boxy.item.json","mesh":{"nv":8,"nt":12,"v":"AAAAAAAAAAAAAAAAAAAAAAAAoEEAAAAAAAAgQQAAoEEAAAAAAAAgQQAAAAAAAAAAAAAAAAAAAAAAAKBAAAAgQQAAAAAAAKBAAAAgQQAAoEEAAKBAAAAAAAAAoEEAAKBA","i":"AAAAAAEAAAACAAAAAAAAAAIAAAADAAAABAAAAAUAAAAGAAAABAAAAAYAAAAHAAAAAAAAAAMAAAAFAAAAAAAAAAUAAAAEAAAAAwAAAAIAAAAGAAAAAwAAAAYAAAAFAAAAAgAAAAEAAAAHAAAAAgAAAAcAAAAGAAAAAQAAAAAAAAAEAAAAAQAAAAQAAAAHAAAA"},"units":"mm","up":"z","op":"add","report":{"vertices":8,"triangles":12,"welded":0,"degenerate":0,"duplicates":0,"gapsClosed":0,"holesFilled":0,"holesLeft":0,"openEdges":0,"nonManifold":0,"flipped":0,"shells":1,"closed":true}}"##
+        );
+        // a flat symbol has no body; a sketch or other mode is refused before the undo step
+        let flat = serde_json::json!({"name": "Flat", "body": null});
+        let e = prepare_use_part(&flat, "Flat", true).err().unwrap_or(UsePartRefusal { key: "", name: None });
+        assert_eq!((e.key, e.name.as_deref()), ("myobj.use.part.none", Some("Flat")));
+        assert!(!e.message().is_empty() && e.message().contains("Flat"));
+        let e = prepare_use_part(&item, "Boxy", false).err().unwrap_or(UsePartRefusal { key: "", name: None });
+        assert_eq!((e.key, e.name), ("myobj.use.part.mode", None));
+        // the feature name loses control characters and falls back from the item to the card to "Object"
+        let mut ctl = item.clone();
+        jv::set(&mut ctl, "name", " A\u{1}B ".into());
+        let p = prepare_use_part(&ctl, "Card", true).unwrap_or(UsePartPrepared { name: String::new(), props: Value::Null });
+        assert_eq!(p.name, " AB ");
+        let mut unnamed = item.clone();
+        jv::set(&mut unnamed, "name", "".into());
+        let p = prepare_use_part(&unnamed, "Card", true).unwrap_or(UsePartPrepared { name: String::new(), props: Value::Null });
+        assert_eq!(p.name, "Card");
+        let p = prepare_use_part(&unnamed, "", true).unwrap_or(UsePartPrepared { name: String::new(), props: Value::Null });
+        assert_eq!(p.name, "Object");
     }
 }
