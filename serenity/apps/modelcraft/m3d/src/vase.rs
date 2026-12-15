@@ -1012,3 +1012,198 @@ pub fn vase_solid(o: &VaseOpts, mut ops: Option<&mut dyn BoolOps>) -> Res<VaseSo
         tris,
     })
 }
+
+#[derive(Clone, Debug)]
+pub struct SaucerOpts {
+    pub gap: f64,
+    pub rim: f64,
+    pub wall: f64,
+    pub floor: f64,
+    pub flare: Option<f64>,
+}
+impl Default for SaucerOpts {
+    fn default() -> Self {
+        SaucerOpts { gap: 3.0, rim: 12.0, wall: 2.0, floor: 2.0, flare: None }
+    }
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct SaucerStats {
+    pub width: f64,
+    pub depth: f64,
+    pub height: f64,
+    pub triangles: usize,
+    pub volume: f64,
+    pub floor: f64,
+    pub gap: f64,
+}
+#[derive(Clone, Debug)]
+pub struct Saucer {
+    pub tris: Vec<[[f64; 3]; 3]>,
+    pub stats: SaucerStats,
+    pub rings: (Vec<[f64; 2]>, Vec<[f64; 2]>),
+}
+
+/// `saucerSolid(vase, o)`: a saucer under the vase, its floor `gap` wider than the foot all round.
+pub fn saucer_solid(vase: &VaseSolid, o: &SaucerOpts) -> Res<Saucer> {
+    let (gap, rim, wall, floor) = (o.gap, o.rim, o.wall, o.floor);
+    let flare = o.flare.unwrap_or(rim * 0.3);
+    if !(gap >= 0.2) {
+        return Err(refuse("wall", "the gap must be at least 0.2 mm"));
+    }
+    if !(wall >= MIN_WALL && floor >= MIN_WALL) {
+        return Err(refuse("wall", "the saucer wall and floor must be at least 0.4 mm"));
+    }
+    if !(rim > 0.0) {
+        return Err(refuse("wall", "the saucer rim must be above zero"));
+    }
+    let base = if vase.rings.foot.is_some() { offset_ring(&vase.rings.foot_wide, 0.0) } else { vase.rings.foot_wide.clone() };
+    let i0 = offset_ring(&base, gap);
+    let i1 = offset_ring(&base, gap + flare);
+    let o0 = offset_ring(&i0, wall);
+    let o1 = offset_ring(&i1, wall);
+    let mut b = VBuilder::new();
+    let z1 = floor + rim;
+    let bo0 = b.add(&o0, 0.0);
+    let bo1 = b.add(&o1, z1);
+    let bi1 = b.add(&i1, z1);
+    let bi0 = b.add(&i0, floor);
+    let c0 = b.centre(&bo0, 0.0);
+    b.fan(c0, &bo0, false);
+    b.strip(&bo0, &bo1);
+    b.strip(&bo1, &bi1);
+    b.strip(&bi1, &bi0);
+    let c1 = b.centre(&bi0, floor);
+    b.fan(c1, &bi0, true);
+    let tris = b.out();
+    let mut lo = [f64::INFINITY; 3];
+    let mut hi = [f64::NEG_INFINITY; 3];
+    for t in &tris {
+        for p in t {
+            for k in 0..3 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+            }
+        }
+    }
+    Ok(Saucer {
+        stats: SaucerStats {
+            width: hi[0] - lo[0],
+            depth: hi[1] - lo[1],
+            height: hi[2] - lo[2],
+            triangles: tris.len(),
+            volume: volume_tris(&tris) / 1000.0,
+            floor,
+            gap,
+        },
+        tris,
+        rings: (i0, i1),
+    })
+}
+
+#[derive(Clone, Debug)]
+pub struct LidOpts {
+    pub gap: f64,
+    pub lip_depth: f64,
+    pub cap: f64,
+    pub knob: bool,
+    pub knob_dia: f64,
+    pub knob_height: f64,
+}
+impl Default for LidOpts {
+    fn default() -> Self {
+        LidOpts { gap: 0.4, lip_depth: 8.0, cap: 2.4, knob: false, knob_dia: 16.0, knob_height: 10.0 }
+    }
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct LidStats {
+    pub width: f64,
+    pub depth: f64,
+    pub height: f64,
+    pub triangles: usize,
+    pub volume: f64,
+    pub gap: f64,
+    pub lip_depth: f64,
+}
+#[derive(Clone, Debug)]
+pub struct Lid {
+    pub tris: Vec<[[f64; 3]; 3]>,
+    pub stats: LidStats,
+}
+
+/// `lidSolid(vase, o)`: a lid for a hollow vase: the lip just inside the mouth, the plate on it, an optional knob.
+pub fn lid_solid(vase: &VaseSolid, o: &LidOpts) -> Res<Lid> {
+    if !vase.rings.hollow {
+        return Err(refuse("lid", "a solid vase has no mouth: a lid needs a hollow vase"));
+    }
+    let (gap, lip_depth, cap) = (o.gap, o.lip_depth, o.cap);
+    if !(gap >= 0.1) {
+        return Err(refuse("lid", "the gap must be at least 0.1 mm"));
+    }
+    if !(lip_depth >= 1.0 && cap >= MIN_WALL) {
+        return Err(refuse("lid", "the lip must be at least 1 mm deep and the cap at least 0.4 mm"));
+    }
+    let Some(inner_top) = vase.rings.inner_top.as_ref() else { return Err(refuse("lid", "this vase has no mouth")) };
+    let lip = offset_ring(inner_top, -gap);
+    let min_lip = lip.iter().map(|p| p[0].hypot(p[1])).fold(f64::INFINITY, f64::min);
+    if !(min_lip > 1.0) {
+        return Err(refuse("lid", "the mouth is too small for a lip"));
+    }
+    let plate = &vase.rings.top;
+    let mut b = VBuilder::new();
+    let n = lip.len();
+    let l0 = b.add(&lip, 0.0);
+    let l1 = b.add(&lip, lip_depth);
+    let p1 = b.add(plate, lip_depth);
+    let p2 = b.add(plate, lip_depth + cap);
+    let c0 = b.centre(&l0, 0.0);
+    b.fan(c0, &l0, false);
+    b.strip(&l0, &l1);
+    b.strip(&l1, &p1);
+    b.strip(&p1, &p2);
+    let top_z = lip_depth + cap;
+    if o.knob {
+        let (kd, kh) = (o.knob_dia, o.knob_height);
+        let min_p = plate.iter().map(|p| p[0].hypot(p[1])).fold(f64::INFINITY, f64::min);
+        if !(kd / 2.0 < min_p - 1.0) {
+            return Err(refuse("lid", "the knob is wider than the lid allows"));
+        }
+        let kr: Vec<[f64; 2]> = (0..n)
+            .map(|j| {
+                let a = TAU * j as f64 / n as f64;
+                [(kd / 2.0) * a.cos(), (kd / 2.0) * a.sin()]
+            })
+            .collect();
+        let k1 = b.add(&kr, top_z);
+        let k2 = b.add(&kr, top_z + kh);
+        b.strip(&p2, &k1);
+        b.strip(&k1, &k2);
+        let c2 = b.centre(&k2, top_z + kh);
+        b.fan(c2, &k2, true);
+    } else {
+        let c2 = b.centre(&p2, top_z);
+        b.fan(c2, &p2, true);
+    }
+    let tris = b.out();
+    let mut lo = [f64::INFINITY; 3];
+    let mut hi = [f64::NEG_INFINITY; 3];
+    for t in &tris {
+        for p in t {
+            for k in 0..3 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+            }
+        }
+    }
+    Ok(Lid {
+        stats: LidStats {
+            width: hi[0] - lo[0],
+            depth: hi[1] - lo[1],
+            height: hi[2] - lo[2],
+            triangles: tris.len(),
+            volume: volume_tris(&tris) / 1000.0,
+            gap,
+            lip_depth,
+        },
+        tris,
+    })
+}

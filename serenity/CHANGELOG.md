@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 36
+
+- `FP14.modelcraft.36`: the vase's **saucer and lid** (0.13 MW.101): `saucer_solid` (the floor `gap` wider than the foot,
+  wall/floor/rim/flare, inner and innerTop rings) and `lid_solid` (the lip inside the mouth, plate, cap, optional knob,
+  solid-vase and lip-depth refusals); the JS saucer/lid assertions extended in `m3d/tests/vase.rs`. Open: the hole-cut
+  CSG assertions and the vase dialog.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 35
 
 - `FP14.modelcraft.35`: the **vaseSolid mesh** (0.13 MW.101): `vase_solid` with the outer rings, foot bevel/recess,

@@ -171,3 +171,24 @@ fn vase_solid_base_meshes() {
     );
     assert!(vase_solid(&VaseOpts { rows: 100.0, n: 96.0, ..base_opts() }, None).unwrap().tris.len() <= MAX_TRIS);
 }
+
+#[test]
+fn vase_saucer_and_lid() {
+    let fo = vase_solid(&VaseOpts { foot_height: 5.0, foot_inset: 3.0, ..base_opts() }, None).unwrap();
+    let sa = saucer_solid(&fo, &SaucerOpts { gap: 3.0, rim: 12.0, wall: 2.0, floor: 2.0, flare: None }).unwrap();
+    assert!(closed(&sa.tris, 1e5) == 0 && volume_tris(&sa.tris) > 0.0, "saucer: closed, outward");
+    let fw = &fo.rings.foot_wide;
+    let fl = &sa.rings.0;
+    let mut gap_min = f64::INFINITY;
+    for j in 0..fw.len() {
+        gap_min = gap_min.min(fl[j][0].hypot(fl[j][1]) - fw[j][0].hypot(fw[j][1]));
+    }
+    assert!((gap_min - 3.0).abs() < 0.15, "saucer floor is the typed gap (3 mm) wider than the foot all round: {gap_min}");
+    for knob in [false, true] {
+        let o = LidOpts { gap: 0.4, lip_depth: 8.0, cap: 2.4, knob, knob_dia: 16.0, knob_height: 10.0 };
+        let lid = lid_solid(&fo, &o).unwrap();
+        assert!(closed(&lid.tris, 1e5) == 0 && volume_tris(&lid.tris) > 0.0, "lid knob={knob}: closed, outward");
+    }
+    let solid = vase_solid(&VaseOpts { hollow: false, ..base_opts() }, None).unwrap();
+    assert!(lid_solid(&solid, &LidOpts::default()).is_err(), "a lid on a solid vase refused");
+}
