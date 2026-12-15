@@ -71,6 +71,7 @@ pub mod script;
 pub mod script2;
 pub mod shapes;
 pub mod sidecar;
+pub mod signoff;
 pub mod slip;
 pub mod spaces;
 pub mod summary;

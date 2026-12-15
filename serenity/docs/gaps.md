@@ -126,6 +126,13 @@
   trailing hashes stripped, hr, the pipe table with its separator row and column alignment l/c/r, ul/ol items with
   `open` continuation lines, quotes; CRLF normalised). Two tests (`tests/md_blocks.rs`) pinned against the JS module run
   under node (FP14.markupcraft.23).
+- **M.14 (in part), the table sign-off (`tables/signoff.js`, 0.10 BK.62).** `cc_markup::signoff`: `fingerprint` (two
+  FNV-1a 32-bit hashes of the lines as JS text: each line's key, qty, unit, waste, mat, lab, total with numbers at 12
+  significant digits, plus the total; 16 hex characters), `make_signoff` (the record {format, version, by, role, at
+  (ISO), total, currency, lines count, missing count, print}; "name"/"when"/"total" refusals; the words tidied),
+  `clean_signoff` (an untrusted file: the format/version/16-hex print checks, the record rebuilt through make_signoff,
+  the lines count kept) and `holds` (the print still matches). One test (`tests/signoff.rs`) pinned against the JS
+  module run under node (FP14.markupcraft.24). Open: the sign-off UI and the tables it signs.
 
 ## MarkupCraft 0.14.0 (forward-port)
 

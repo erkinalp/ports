@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the table sign-off
+
+- **`cc_markup::signoff`** (`tables/signoff.js`, 0.10 BK.62): `fingerprint` (two FNV-1a hashes of the signed lines as
+  text), `make_signoff` (the `cc-signoff` record with the who/when/total, currency, lines, missing and print; the
+  name/when/total refusals), `clean_signoff` (an untrusted file checked and rebuilt) and `holds` (the print still
+  matches the figures).
+- **Tests**: `apps/markupcraft/markup/tests/signoff.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the report's markdown blocks
 
 - **`cc_markup::md_blocks`** (`report/md-blocks.js`): `inline` (bold, italic with the underscore word rule, code, the `\`
