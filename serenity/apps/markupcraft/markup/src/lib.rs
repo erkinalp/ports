@@ -78,6 +78,7 @@ pub mod textsearch;
 pub mod textselect;
 pub mod titleblock;
 pub mod undo_report;
+pub mod unitprefs;
 pub mod units;
 pub mod unittable;
 pub mod util;

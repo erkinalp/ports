@@ -106,7 +106,15 @@
   the bare-number rule, feet-and-inches `12'6"`/`6"`/`12'-6 1/2"`/`3 ft 6 in`, dms, percent/H:V/V:H/rise:run/in, the
   marks via `unit_of_mark`, the negative °C/°F rule; `{ok, value, unit, amount, per}` or `{ok:false, code}`),
   `parse_to` (the value in a target unit, one rounding) and `format` (ft-in to 1/den, dms, H:V/rise:run, the unit's
-  decimals, trim, mark); two tests (`tests/unittable_parse.rs`). Open: the unit prefs and the settings dialog.
+  decimals, trim, mark); two tests (`tests/unittable_parse.rs`). The preferences are in too (`cc_markup::unitprefs`,
+  FP14.markupcraft.21): `UnitPrefs::from_stored`/`stored` (the `cc-units` text: {v:1, on, star}; unknown ids and
+  wrong-kind entries dropped; a broken entry reads as none; None when nothing is kept), `units_on` (the kind's list or
+  the table's `on` units, the star always added, table order), `is_on`, `star_of`, `set_on` (the ordered list; turning
+  the starred unit off un-stars it), `set_star` (a valid unit of the kind, turned on if it had been off), `reset`
+  (one kind or all), `choices` (table order, on, the app's offer when given, plus kept ids; the offer's first when
+  nothing fits) and `default_unit` (the star when offered, else the fallback). One test (`tests/unitprefs.rs`) pinned
+  against the JS module run under node. Open: the DOM dialog (`unit-settings.js`), `onUnitsChange` and fillSelect/
+  limitSelect.
 
 ## MarkupCraft 0.14.0 (forward-port)
 

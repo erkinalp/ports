@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the unit preferences
+
+- **`cc_markup::unitprefs`** (`unit-prefs.js`, 0.7 UNITS): `UnitPrefs` with the `cc-units` stored text (`from_stored` /
+  `stored`), `units_on` / `is_on` / `star_of`, `set_on` (turning the starred unit off un-stars it), `set_star`,
+  `reset` (one kind or all), `choices` (on + offer + keep, table order; the offer's first when nothing fits) and
+  `default_unit` (the star when offered else the fallback).
+- **Tests**: `apps/markupcraft/markup/tests/unitprefs.rs` — 1 test pinned against the JS module run under node (the
+  default list, on/off, the star rules, the choices, the reset, the stored text and the damaged-stored case). The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the unit table's parse and format
 
 - **`cc_markup::unittable`** (0.7 UNITS, the parse/format half): `read_number`, `parse` (the sign, the cleaned text, the
