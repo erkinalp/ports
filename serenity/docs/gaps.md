@@ -184,6 +184,12 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `emptySetup`, `cleanChart` (number clean, radius caps, sorted, non-rising capacity, 200 rows), `capacityAt` (farther
   chart row, zero past the end), `cleanCrane` and `cleanSetup` (crane list cap, laydown, rigging/limit). 1 test against
   node oracle values. Open: `picks`/`sequence`/`plan` (crane assignment/times), `erectionProblems` and `movieData`.
+- **D38, foundation `checkFooting` (FP14.detailcraft.36).** `foundation::check_footing` ports the service bearing/liftoff/
+  settlement/sliding/overturning path, strength pressure, cut statics (`strip`, column cuts), flexure + minimum steel,
+  one-way shear, development (straight/hook/too short), depth above bars and punching at interior/edge/corner sections
+  with the critical perimeter helpers. Test runs the single-footing cases from test-foundation (bearing 214.4 fail,
+  257.6? pass, notes, Vx→ex 79.2, sliding FS, flexure Mu 80/min 1080 fail, shear, punching, depth, development 725).
+  Open: `flexibleMat` (plate on springs) and additional combined-footing/edge tests.
 - **D37, foundation settlement/piles/walls/clean (FP14.detailcraft.35).** Added `settlement` (Timogoodier corner/centre),
   `punchSection` (critical perimeter segments/J/cx/cy), `pileGroup` (elastic reactions, compression/tension checks,
   equilibrium), `retainingWall` (Rankine Ka/Pa/Ps/weights/Mr/Mo/e/base pressure; overturning/sliding/bearing checks),
