@@ -531,6 +531,96 @@ pub fn keep_fail_code(name: Option<&str>) -> &'static str {
     }
 }
 
+/// The Library API prefix of `my-objects.js`.
+pub const API: &str = "/api/v1/library";
+/// The largest item file the panel reads.
+pub const MAX_ITEM_BYTES: usize = 8 * 1024 * 1024;
+
+/// `isUuid(s)`: an RFC 4122-shaped id (8-4-4-4-12 hex, any case).
+pub fn is_uuid(s: Option<&str>) -> bool {
+    let t = s.unwrap_or("");
+    let b = t.as_bytes();
+    b.len() == 36 && b.iter().enumerate().all(|(i, &c)| if matches!(i, 8 | 13 | 18 | 23) { c == b'-' } else { c.is_ascii_hexdigit() })
+}
+
+/// `TOKEN.test(s)`: a library token `ccu_` and 20 to 80 letters / digits.
+pub fn token_ok(s: &str) -> bool {
+    s.strip_prefix("ccu_").is_some_and(|rest| (20..=80).contains(&rest.len()) && rest.bytes().all(|c| c.is_ascii_alphanumeric()))
+}
+
+/// `MyObjectsClient.itemJson`'s text check: over 8 MB (UTF-16 units, as `String.length`) or not JSON.
+pub fn item_from_text(text: &str) -> Result<Value, &'static str> {
+    if js::len16(text) > MAX_ITEM_BYTES {
+        return Err("the object file is larger than 8 MB");
+    }
+    serde_json::from_str(text).map_err(|_| "the object file is not valid")
+}
+
+/// keep-store.js's two IndexedDB stores as a plain model: kept records by `uuid` (one value each) and the kept
+/// folder paths under the key `folders`. The desktop has no IndexedDB; this is the same data and the same single
+/// all-or-nothing `replace_all` write, with the same error codes as [`keep_fail_code`].
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct KeepStore {
+    records: std::collections::BTreeMap<String, Value>,
+    folders: Option<Vec<Value>>,
+}
+
+fn record_key(r: &Value) -> Option<String> {
+    match r.get("uuid") {
+        Some(Value::String(s)) => Some(s.clone()),
+        Some(Value::Number(n)) => Some(js::string_of(Some(&Value::String(n.to_string())))),
+        _ => None,
+    }
+}
+
+impl KeepStore {
+    pub fn new() -> KeepStore {
+        KeepStore::default()
+    }
+    /// `all()`: every kept record (the store's key order: by `uuid`), or none.
+    pub fn all(&self) -> Vec<Value> {
+        self.records.values().cloned().collect()
+    }
+    /// `folders()`: the kept folder paths, or none.
+    pub fn folders(&self) -> Vec<Value> {
+        self.folders.clone().unwrap_or_default()
+    }
+    /// `get(uuid)`: one kept record, or None.
+    pub fn get(&self, uuid: &str) -> Option<Value> {
+        self.records.get(uuid).cloned()
+    }
+    /// `clear()`: both stores emptied.
+    pub fn clear(&mut self) {
+        self.records.clear();
+        self.folders = None;
+    }
+    /// `replaceAll(folders, records)`: the new whole copy in one transaction. Each record gets `bytes` when it has
+    /// none (its `text`'s UTF-16 length, else 0); a record without a `uuid` fails the write (`failed`) and the old
+    /// copy stays, nothing half-stored.
+    pub fn replace_all(&mut self, folders: Vec<Value>, records: &[Value]) -> Result<(), &'static str> {
+        let mut next: std::collections::BTreeMap<String, Value> = std::collections::BTreeMap::new();
+        for r in records {
+            if !jv::is_obj_like(Some(r)) {
+                return Err("failed");
+            }
+            let Some(key) = record_key(r) else { return Err("failed") };
+            let mut rec = r.clone();
+            let has_bytes = r.get("bytes").is_some_and(|v| jv::truthy(Some(v)));
+            if !has_bytes {
+                let bytes = match r.get("text") {
+                    Some(Value::String(t)) if !t.is_empty() => js::len16(t) as f64,
+                    _ => 0.0,
+                };
+                jv::set(&mut rec, "bytes", jv::num(bytes));
+            }
+            next.insert(key, rec);
+        }
+        self.records = next;
+        self.folders = Some(folders);
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -752,5 +842,58 @@ mod tests {
         assert_eq!(keep_fail_code(Some("unavailable")), "unavailable");
         assert_eq!(keep_fail_code(Some("AbortError")), "failed");
         assert_eq!(keep_fail_code(None), "failed");
+    }
+
+    #[test]
+    fn the_keep_store_models_both_stores_atomically() {
+        let mut st = KeepStore::new();
+        assert!(st.all().is_empty() && st.folders().is_empty() && st.get("a").is_none());
+        let recs = vec![
+            serde_json::json!({"uuid": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", "text": "héllo", "version": 2}),
+            serde_json::json!({"uuid": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "bytes": 99, "version": 1}),
+        ];
+        assert_eq!(st.replace_all(vec!["Kitchen/Sinks".into()], &recs), Ok(()));
+        let all = st.all();
+        assert_eq!(all.len(), 2);
+        // key order: by uuid
+        assert_eq!(jv::s(&all[0], "uuid"), "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        assert_eq!(jv::n(&all[0], "bytes"), 99.0);
+        // no bytes given: the text's UTF-16 length
+        assert_eq!(jv::n(&all[1], "bytes"), 5.0);
+        assert_eq!(st.folders(), vec![Value::String("Kitchen/Sinks".into())]);
+        assert_eq!(st.get("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa").map(|r| jv::n(&r, "version")), Some(1.0));
+        // a bad record fails the whole write: the old copy stays
+        let bad = vec![serde_json::json!({"uuid": "cccccccc-cccc-cccc-cccc-cccccccccccc"}), serde_json::json!({"text": "x"})];
+        assert_eq!(st.replace_all(vec![], &bad), Err("failed"));
+        assert_eq!(st.all().len(), 2);
+        assert_eq!(st.get("cccccccc-cccc-cccc-cccc-cccccccccccc"), None);
+        assert_eq!(st.folders(), vec![Value::String("Kitchen/Sinks".into())]);
+        // the same uuid twice: the later record wins
+        let dup = vec![
+            serde_json::json!({"uuid": "dddddddd-dddd-dddd-dddd-dddddddddddd", "version": 1, "text": "a"}),
+            serde_json::json!({"uuid": "dddddddd-dddd-dddd-dddd-dddddddddddd", "version": 2, "text": "ab"}),
+        ];
+        assert_eq!(st.replace_all(vec![], &dup), Ok(()));
+        assert_eq!(st.all().len(), 1);
+        assert_eq!(jv::n(&st.all()[0], "version"), 2.0);
+        assert_eq!(jv::n(&st.all()[0], "bytes"), 2.0);
+        st.clear();
+        assert!(st.all().is_empty() && st.folders().is_empty());
+    }
+
+    #[test]
+    fn my_object_ids_tokens_and_item_text_check() {
+        assert!(is_uuid(Some("123e4567-e89b-12d3-a456-426614174000")));
+        assert!(is_uuid(Some("123E4567-E89B-12D3-A456-426614174000")));
+        assert!(!is_uuid(Some("123e4567-e89b-12d3-a456")));
+        assert!(!is_uuid(Some("g23e4567-e89b-12d3-a456-426614174000")));
+        assert!(!is_uuid(None));
+        assert!(token_ok("ccu_ABCDEFGHIJKLMNOPQRST"));
+        assert!(!token_ok("ccu_short"));
+        assert!(!token_ok("tok_ABCDEFGHIJKLMNOPQRST"));
+        assert_eq!(item_from_text("{\"a\":1}").ok().and_then(|v| v.get("a").and_then(Value::as_i64)), Some(1));
+        assert_eq!(item_from_text("not json"), Err("the object file is not valid"));
+        let big = "x".repeat(MAX_ITEM_BYTES + 1);
+        assert_eq!(item_from_text(&big), Err("the object file is larger than 8 MB"));
     }
 }
