@@ -177,8 +177,13 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   12, `g\d{1,9}` ids, a parent in the list and not itself, ties of 16 finite numbers under 1e9 on instances of the group,
   map entries of `[ijg]\d{1,9}` ids, the map depth walk, instance / joint `sub` references, a root in the group and every
   tie key in it, `asm.sub.err.file`; a null `subs` refuses any instance or joint `sub`); `read_assembly` reads `subs`
-  through it instead of preserving the block; 1 test; 129 cc-part tests. Open: the sub-assembly editing (`asm-sub.js`,
-  `dropFromSubs` and the maps), the other preserved blocks, `fileHash` /
+  through it instead of preserving the block; 1 test; 129 cc-part tests. FP14.partcraft.52: `asm_sub::drop_from_subs` (the
+  `dropFromSubs` of `asm-sub-read.js`) — empty groups go and their children take the parent, ties of missing instances and
+  map entries whose `to` is gone go, a root that left becomes the first tied member (or the first member) and the ties are
+  recomputed from it (`rigid_inverse` × `mat_mul`), and the `subs` key goes when empty; 1 test; 130 cc-part tests. Open:
+  the rest of the sub-assembly editing (`asm-sub.js`: `insertSub`, `extractSub`, `copySub`, `updateSub`, `dissolveSub`,
+  `removeSub`, `renameSub`, `unlinkSub`, `sourceHash` / `editedHere` / `treeRows` / `bomTree`), the other preserved
+  blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
   `csvText`, contact pairs / job, other `asm-*` modules.
 

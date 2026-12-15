@@ -27,6 +27,8 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Sub-assembly cleanup after instances leave** (FP14.partcraft.52): empty groups, stale ties and map entries, and a
+  changed root with its ties measured from the new one.
 - **Sub-assembly reader** (FP14.partcraft.51): the sub-assembly records, their tree / members / path / ties and the
   validated reader the assembly file uses.
 - **Assembly state behaviours** (FP14.partcraft.50): capture, update, rename, delete, keep colours, apply, match and
