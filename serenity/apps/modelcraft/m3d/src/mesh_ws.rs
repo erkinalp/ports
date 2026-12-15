@@ -2440,3 +2440,240 @@ impl Mesh {
         Ok(m)
     }
 }
+
+#[derive(Clone, Debug)]
+pub struct PaintOp {
+    pub at: usize,
+    pub value: String,
+}
+#[derive(Clone, Debug)]
+pub struct PathStep {
+    pub dir: i32,
+    pub c: Vec<i32>,
+    pub cn: Vec<String>,
+    pub i: Vec<usize>,
+    pub val: Vec<f64>,
+    pub ops: Vec<PaintOp>,
+    pub c0: [usize; 3],
+    pub c1: [usize; 3],
+}
+
+impl Mesh {
+    /// `slotCopy()`: toState() as copies cut to the slots in use (dead ones included in the slot count).
+    pub fn slot_copy(&self) -> MeshState {
+        let per = |dom: Domain, size: usize| -> usize {
+            (match dom {
+                Domain::Vertex => self.nv,
+                Domain::Face => self.nf,
+                _ => self.nh,
+            }) * size
+        };
+        let attrs = self
+            .layers
+            .iter()
+            .map(|l| {
+                let n = per(l.domain, l.size);
+                ArrayAttr { name: l.name.clone(), domain: l.domain, size: l.size, ty: l.ty, data: l.data[..n.min(l.data.len())].to_vec() }
+            })
+            .collect();
+        MeshState {
+            nv: self.nv,
+            nh: self.nh,
+            nf: self.nf,
+            cap: [self.nv, self.nh, self.nf],
+            p: self.p[..self.nv * 3].to_vec(),
+            v_he: self.v_he[..self.nv].to_vec(),
+            v_fl: self.v_fl[..self.nv].to_vec(),
+            h_v: self.h_v[..self.nh].to_vec(),
+            h_nx: self.h_nx[..self.nh].to_vec(),
+            h_pv: self.h_pv[..self.nh].to_vec(),
+            h_tw: self.h_tw[..self.nh].to_vec(),
+            h_f: self.h_f[..self.nh].to_vec(),
+            h_fl: self.h_fl[..self.nh].to_vec(),
+            f_he: self.f_he[..self.nf].to_vec(),
+            f_fl: self.f_fl[..self.nf].to_vec(),
+            f_mat: self.f_mat[..self.nf].to_vec(),
+            attrs,
+            paints: self.paints.clone(),
+        }
+    }
+    /// `slotHash()`: FNV-1a over the counts, corners, first corners and flags, as base36 + the counts.
+    pub fn slot_hash(&self) -> String {
+        let mut h: u32 = 0x811c_9dc5 ^ self.nv as u32;
+        let mix = |h: &mut u32, x: i32| {
+            *h = (*h ^ x as u32).wrapping_mul(0x0100_0193);
+        };
+        mix(&mut h, self.nh as i32);
+        mix(&mut h, self.nf as i32);
+        for i in 0..self.nh {
+            mix(&mut h, self.h_v[i]);
+            mix(&mut h, self.h_nx[i]);
+            mix(&mut h, (self.h_fl[i] & (FL_DEAD | FL_SHARP | FL_SEAM)) as i32);
+        }
+        for i in 0..self.nf {
+            mix(&mut h, self.f_he[i]);
+            mix(&mut h, (self.f_fl[i] & (FL_DEAD | FL_HIDE)) as i32);
+        }
+        for i in 0..self.nv {
+            mix(&mut h, (self.v_fl[i] & (FL_DEAD | FL_HIDE)) as i32);
+        }
+        fn b36(mut x: u32) -> String {
+            const D: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
+            if x == 0 {
+                return "0".into();
+            }
+            let mut s = Vec::new();
+            while x > 0 {
+                s.push(D[(x % 36) as usize]);
+                x /= 36;
+            }
+            s.reverse();
+            String::from_utf8(s).unwrap_or_default()
+        }
+        format!("{}.{}.{}.{}", b36(h), self.nv, self.nh, self.nf)
+    }
+    /// `pathSteps(from)`: the edits from state `from` back to the current state as names/values a copy with the same
+    /// slots can replay; None when unavailable (open edit, state let go, or a step adding/removing a layer).
+    pub fn path_steps(&self, from: i64) -> Option<Vec<PathStep>> {
+        if self.rec.is_some() || !self.states.contains_key(&from) {
+            return None;
+        }
+        if from == self.v {
+            return Some(Vec::new());
+        }
+        let mut up: std::collections::HashSet<i64> = std::collections::HashSet::new();
+        let mut x = self.v;
+        while x >= 0 {
+            up.insert(x);
+            x = self.states.get(&x).map(|st| st.p).unwrap_or(-1);
+        }
+        let mut back: Vec<i64> = Vec::new();
+        let mut x = from;
+        while !up.contains(&x) {
+            back.push(x);
+            x = self.states.get(&x).map(|st| st.p).unwrap_or(-1);
+            if x < 0 {
+                return None;
+            }
+        }
+        let mut down: Vec<i64> = Vec::new();
+        let mut y = self.v;
+        while y != x {
+            down.push(y);
+            y = self.states.get(&y).map(|st| st.p).unwrap_or(-1);
+        }
+        down.reverse();
+        let step = |s: i64, dir: i32| -> Option<PathStep> {
+            let d = self.states.get(&s)?.d.as_ref()?;
+            if d.ops.iter().any(|o| !matches!(o.kind, OpKind::Paint(_))) {
+                return None;
+            }
+            let mut c = Vec::with_capacity(d.c.len());
+            let mut cn: Vec<String> = Vec::new();
+            let mut ii = Vec::with_capacity(d.i.len());
+            for k in 0..d.c.len() {
+                if d.c[k] == 0xFF {
+                    let li = d.i[k] >> 32;
+                    let idx = d.i[k] & 0xFFFF_FFFF;
+                    let nm = self.layers.get(li)?.name.clone();
+                    let j = match cn.iter().position(|x| *x == nm) {
+                        Some(j) => j,
+                        None => {
+                            cn.push(nm);
+                            cn.len() - 1
+                        }
+                    };
+                    c.push(-1 - j as i32);
+                    ii.push(idx);
+                } else {
+                    c.push(d.c[k] as i32);
+                    ii.push(d.i[k]);
+                }
+            }
+            let val: Vec<f64> = (0..d.c.len()).map(|k| if dir < 0 { d.o[k] } else { d.w[k] }).collect();
+            let ops: Vec<PaintOp> = d
+                .ops
+                .iter()
+                .filter_map(|o| match &o.kind {
+                    OpKind::Paint(v) => Some(PaintOp { at: o.at, value: v.clone() }),
+                    _ => None,
+                })
+                .collect();
+            Some(PathStep { dir, c, cn, i: ii, val, ops, c0: d.c0, c1: d.c1 })
+        };
+        let mut out = Vec::new();
+        for s in back {
+            out.push(step(s, -1)?);
+        }
+        for s in down {
+            out.push(step(s, 1)?);
+        }
+        Some(out)
+    }
+    /// `applySteps(steps)`: replay pathSteps()'s edits on this mesh (no journal, no states made).
+    pub fn apply_steps(&mut self, steps: &[PathStep]) -> Result<(), &'static str> {
+        for st in steps {
+            let cols: Vec<Option<usize>> = st.cn.iter().map(|nm| self.layers.iter().position(|l| &l.name == nm)).collect();
+            if st.dir > 0 {
+                self.reserve(0, st.c1[0]);
+                self.reserve(1, st.c1[1]);
+                self.reserve(2, st.c1[2]);
+                let mut oi = 0usize;
+                for k in 0..st.c.len() {
+                    while oi < st.ops.len() && st.ops[oi].at <= k {
+                        self.paints.push(st.ops[oi].value.clone());
+                        oi += 1;
+                    }
+                    let code = st.c[k];
+                    if code >= 0 {
+                        self.col_set(code as u8, st.i[k], st.val[k]);
+                    } else {
+                        let j = (-1 - code) as usize;
+                        let li = cols.get(j).and_then(|x| *x).ok_or("bad")?;
+                        if let Some(x) = self.layers[li].data.get_mut(st.i[k]) {
+                            *x = st.val[k];
+                        } else {
+                            return Err("bad");
+                        }
+                    }
+                }
+                while oi < st.ops.len() {
+                    self.paints.push(st.ops[oi].value.clone());
+                    oi += 1;
+                }
+                self.nv = st.c1[0];
+                self.nh = st.c1[1];
+                self.nf = st.c1[2];
+            } else {
+                let mut oi = st.ops.len() as i64 - 1;
+                for k in (0..st.c.len()).rev() {
+                    while oi >= 0 && st.ops[oi as usize].at > k {
+                        self.paints.pop();
+                        oi -= 1;
+                    }
+                    let code = st.c[k];
+                    if code >= 0 {
+                        self.col_set(code as u8, st.i[k], st.val[k]);
+                    } else {
+                        let j = (-1 - code) as usize;
+                        let li = cols.get(j).and_then(|x| *x).ok_or("bad")?;
+                        if let Some(x) = self.layers[li].data.get_mut(st.i[k]) {
+                            *x = st.val[k];
+                        } else {
+                            return Err("bad");
+                        }
+                    }
+                }
+                while oi >= 0 {
+                    self.paints.pop();
+                    oi -= 1;
+                }
+                self.nv = st.c0[0];
+                self.nh = st.c0[1];
+                self.nf = st.c0[2];
+            }
+        }
+        self.topo += 1;
+        Ok(())
+    }
+}

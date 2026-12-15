@@ -21,6 +21,18 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 104
+
+- `FP14.modelcraft.104`: **Mesh helpers** (0.7 MD.1): `slot_copy` (toState cut to slots in use, dead included),
+  `slot_hash` (FNV-1a over counts/corners/faces/flags with base36, "17mirr3.8.24.6"), `path_steps` (the journal steps
+  from a state to the current one: base columns plus named attribute columns, paint ops, None for open edits/lost
+  states/layer ops) and `apply_steps` (replay those steps on a fresh mesh, no journal). JS-ORACLE TEST: slotCopy shape
+  and hash, two edits (move v1, remove face 0 + paint a) give two dir=1 steps (first c [0,0,0], i [3,4,5], val [2,3,4];
+  second 18 writes and paint op at 17 "a"), pathSteps(current) [], apply on a fresh cube gives pos [2,3,4], 5 faces,
+  paint a and hash "1eabsic.8.24.6". All 3 mesh_ws tests pass. Open: the mesh modules on top (lassoPick/picker/camera,
+  sculpt, UV, sets, modifiers applyMod/evaluate/decimateTris/nearestOnTris, mesh curves, divide, shading, remesh,
+  primitives); print-split and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 103
 
 - `FP14.modelcraft.103`: **Mesh file side and earcut** (0.7 MD.1): in `mesh_ws`, `bulk` (_bulk: fill an empty mesh from

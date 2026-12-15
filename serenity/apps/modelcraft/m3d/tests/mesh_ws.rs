@@ -136,3 +136,41 @@ fn mesh_ws_files_oracle() {
     assert_eq!(c.info().verts, 8, "JS clone verts 8");
     assert_eq!(c.face_count(), 6);
 }
+
+#[test]
+fn mesh_ws_helpers_oracle() {
+    // node oracle: cube slotCopy/shape + slotHash "17mirr3.8.24.6"; two edits (move vertex 1, remove face 0 + paint a);
+    // pathSteps(0) -> two dir=1 steps; applySteps on a fresh cube reaches the same state and hash "1eabsic.8.24.6"
+    let (m, ids, _f) = cube();
+    let sc = m.slot_copy();
+    assert_eq!((sc.nv, sc.nh, sc.nf, sc.cap), (8, 24, 6, [8, 24, 6]), "JS slotCopy shape");
+    assert_eq!(m.slot_hash(), "17mirr3.8.24.6", "JS slotHash");
+    let mut m = m;
+    m.begin().unwrap();
+    m.set_pos(ids[1], 2.0, 3.0, 4.0);
+    m.end();
+    m.begin().unwrap();
+    m.remove_faces(&[0], false);
+    let pi = m.paint_index("a").unwrap();
+    m.set_face_mat(1, pi);
+    m.end();
+    let steps = m.path_steps(0).expect("JS pathSteps(0) is two steps");
+    assert_eq!(steps.len(), 2, "JS steps 2");
+    assert_eq!(steps[0].dir, 1);
+    assert_eq!(steps[0].c, vec![0, 0, 0], "JS first step c [0,0,0]");
+    assert_eq!(steps[0].i, vec![3, 4, 5], "JS first step i [3,4,5]");
+    assert_eq!(steps[0].val, vec![2.0, 3.0, 4.0], "JS first step val [2,3,4]");
+    assert!(steps[0].cn.is_empty() && steps[0].ops.is_empty());
+    assert_eq!(steps[1].dir, 1);
+    assert_eq!(steps[1].c.len(), 18, "JS second step 18 writes");
+    assert_eq!(steps[1].ops.len(), 1);
+    assert_eq!(steps[1].ops[0].at, 17);
+    assert_eq!(steps[1].ops[0].value, "a");
+    assert!(m.path_steps(m.v).unwrap().is_empty(), "JS pathSteps(current) []");
+    let (mut copy, ids2, _f2) = cube();
+    copy.apply_steps(&steps).unwrap();
+    assert_eq!(copy.pos(ids2[1]), [2.0, 3.0, 4.0], "JS apply pos [2,3,4]");
+    assert_eq!(copy.face_count(), 5, "JS apply faces 5");
+    assert_eq!(copy.face_paint(1).as_deref(), Some("a"), "JS apply paint a");
+    assert_eq!(copy.slot_hash(), "1eabsic.8.24.6", "JS apply hash");
+}
