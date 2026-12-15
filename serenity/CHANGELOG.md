@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the learn store completed
+
+- **`cc_takeoff::learn`** (second half of `learn.js`, K.3): learn_symbol, symbol_used, save_set, save_repeat, forget,
+  forget_all, merge_learn, read_learn, write_learn and the id minting.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/learn2.rs` — 1 test pinned against the JS module run under node
+  (Math.random stubbed). The full cc-takeoff suite passes (41 test binaries).
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the learn store (first half)
 
 - **`cc_takeoff::learn`** (`learn.js`, K.3), the deterministic half: to_base64/from_base64, pack_template/unpack_template,

@@ -83,6 +83,27 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.3, the learn store (`learn.js`), complete.** With FP14.takeoffcraft.40 the rest of `learn.js` is in `learn.rs`:
+  the id minting (a process-wide counter, base 36, plus floor(rand × 1296) base 36, retried while taken), `learn_symbol`
+  (merge on the same name, |Δtpl.w/h| ≤ 2 and template_ncc ≥ SAME_SYMBOL → found += n, runs + 1, th, last; else a new
+  symbol with the colour uppercased or #1F77B4, unit 20 chars or EA, px default 1, ft null when out of range, th 0.75;
+  over 100 symbols the first with the least found goes), `symbol_used` (found += n, runs + 1, last, th rounded to 2
+  places), `save_set`/`save_repeat` (a name already there is replaced in place — sets keep the item list, repeats count
+  uses; otherwise a new id; the 50 limit; the 500-item / 2000-mark / 512 KiB string limits), `forget` (by id; asm by
+  type:name), `forget_all` (the off switch stays), `merge_learn` (symbols/sets/repeats not had by id, symbols also by
+  same name+ink, sets/repeats by name; assemblies by type+same name: jobs joined and trimmed to 200, uses = max(uses,
+  jobs.length), `last` newer → last and item replaced; counts added), `read_learn` (v 1..1e6, newer refused, off true
+  kept; symbols with unpackTemplate + id + unique + name + px, item colour/unit normalised, at/last ISO-checked or '';
+  sets with the items through normalItem (via `model::normal_item`, components ids c1…) then setItem, empty dropped;
+  asm items, components required, `j[0-9a-f]{16}` jobs, uses ≥ jobs.length; repeats with marks 1..2000 and items
+  arrays, JSON string ≤ 512 KiB; the dropped count → `sx.su811.file.dropped` through the catalogue, bad/newer through
+  `sx.su811.file.bad`/`newer`), `write_learn` (v, off, symbols with item/tpl copied, sets, asm through withJob unless off
+  or no state, repeats); 1 test (`tests/learn2.rs`) pinned against the JS module run under node with Math.random stubbed
+  to a fixed sequence (15 calls, the ids s13y/s28a/k3db/k4er/r5j2/r6o4 state compared after each group, symbolUsed ×3,
+  withJob then mergeLearn/afterMerge/mergeLearn(null), forget ×4, writeLearn ×3, readLearn ×5 incl. the i18n warnings and
+  11 dropped, forgetAll). Note: the JS ternary in mergeLearn's id (newId only when the id is taken) is unreachable —
+  taken ids were skipped by the test just above it — so ids are kept.
+
 - **K.3, the learn store (`learn.js`), deterministic half done.** `cc_takeoff::learn`: LEARN_VERSION, LEARN_LIMITS
   (100/50/500/500/200/50/2000/512 KiB/160/4/200), SAME_SYMBOL 0.9, KINDS; `empty_learn`, `learned_count`;
   `to_base64`/`from_base64` (the JS padding rule: base length % 4 = 0, at most two trailing '=' — a '=' in the middle is
