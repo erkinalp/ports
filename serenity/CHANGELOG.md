@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: model rows
+
+- **`cc_takeoff::model_rows`** (`modeltakeoff/rows.js`, 0.11 MT.1/MT.4): groupRows (six grouping modes, layered rows),
+  sizeText, groupLabel/rowLabel, quantityItems, quantitiesFile, rowsCsv, openingsSchedule, openingsCsv, compare.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/model_rows.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes (44 test binaries).
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: model measure
 
 - **`cc_takeoff::model_measure`** (`modeltakeoff/measure.js`, 0.11 MT.1): WELD, Measure add/done, measure_mesh (weld/closed

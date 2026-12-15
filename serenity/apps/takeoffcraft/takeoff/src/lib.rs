@@ -65,6 +65,7 @@ pub mod methods;
 pub mod model;
 pub mod model_measure;
 pub mod model_pick;
+pub mod model_rows;
 pub mod overlay;
 pub mod packs;
 pub mod pagesize;

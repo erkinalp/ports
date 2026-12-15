@@ -83,6 +83,21 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.8, model rows (`modeltakeoff/rows.js`), done.** `cc_takeoff::model_rows`: GROUPS (the 12 IFC categories with
+  their class-prefix patterns and kinds), BY, KIND_UNITS, MAX_ITEMS; `group_of`; `group_rows(model, by)` for
+  class/type/level/material/layer/size (each row: id from `mt:` + slug of the head + slug of type/level/size + the two
+  fnv hashes of the ident; ids/cls/count/boxes/open; size {w,h} in m for doors and windows under `size`; layer thickness;
+  q per kind {sum, counted, file, shape, rough, layered}; layered rows for wall/floor/roof take the element's face (side,
+  plan or slope/plan) × the layer thickness for the volume; the sort: group order, other, type and storey natural, size
+  w, size h — natural compare stands in for the JS numeric localeCompare); `size_text` (metric with thousands, imperial
+  to the quarter inch); `group_label`/`row_label` through the caller's t; `quantity_items` (count row + each counted
+  kind: unit/scale by KIND_UNITS, note parts through t, qty rounded 2/3); `quantities_file` ('cadcraft-quantities', app,
+  project ≤ 200, made, items); `rows_csv` (formula guard, CRLF); `openings_schedule`/`openings_csv`; `compare` (same
+  app+project by lowercase origin key; added/updated/same/gone/changes; qty compared numerically as JS === does).
+  1 test (`tests/model_rows.rs`) pinned against the JS module run under node with a t-stub (constants, 15 groupOf,
+  groupRows in all six modes, sizeText ×4, labels ×5, quantityItems + pick, quantitiesFile, rowsCsv, openings ×2,
+  compare). Open: read.js, panel.js, view3d.js.
+
 - **K.8, model element measure (`modeltakeoff/measure.js`), done.** `cc_takeoff::model_measure`: WELD 1e-5; `Measure` (add per
   placed geometry with a column-major 4×4 or none, stride; triangles of no area skipped; surface; signed volume per piece,
   |vol| added only when the piece is closed — the closed test welds within WELD on the round(p/WELD) grid and needs every
