@@ -15,12 +15,13 @@ use egui::RichText;
 use crate::{Params, UiApp};
 
 /// The source this repository ports (attribution text: not translated, kept verbatim). It names the latest release a
-/// forward-port was made from: 0.12.1 until 2026-12-11, 0.14.0 since (`docs/forward-port-0.14.0.md`).
-pub const PORTED_FROM: &str = "Ported from CadCraft 0.14.0 (getcadcraft/cadcraft, tag `cadcraft-v0.14.0`), Apache-2.0";
+/// forward-port was made from: 0.12.1 until 2026-12-11, 0.14.0 until 2026-12-13, 0.14.2 since
+/// (`docs/forward-port-0.14.2.md`).
+pub const PORTED_FROM: &str = "Ported from CadCraft 0.14.2 (getcadcraft/cadcraft, tag `cadcraft-v0.14.2`), Apache-2.0";
 /// The licence line.
 pub const LICENCE: &str = "Apache-2.0";
 /// The catalogue/asset attribution.
-pub const INCLUDES: &str = "Includes strings and asset descriptions from CadCraft 0.14.0";
+pub const INCLUDES: &str = "Includes strings and asset descriptions from CadCraft 0.14.2";
 
 /// The dialog's state and what was composed.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -225,8 +226,8 @@ mod tests {
 
     #[test]
     fn the_attribution_is_the_owner_s_words() {
-        assert_eq!(PORTED_FROM, "Ported from CadCraft 0.14.0 (getcadcraft/cadcraft, tag `cadcraft-v0.14.0`), Apache-2.0");
+        assert_eq!(PORTED_FROM, "Ported from CadCraft 0.14.2 (getcadcraft/cadcraft, tag `cadcraft-v0.14.2`), Apache-2.0");
         assert_eq!(LICENCE, "Apache-2.0");
-        assert_eq!(INCLUDES, "Includes strings and asset descriptions from CadCraft 0.14.0");
+        assert_eq!(INCLUDES, "Includes strings and asset descriptions from CadCraft 0.14.2");
     }
 }

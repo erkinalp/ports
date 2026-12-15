@@ -109,6 +109,11 @@ pub const COMMANDS: &[Cmd] = &[
     tb("annotate.dimbaseline", "annotate", "arrow-left-right", "DIMBASELINE"),
     tb("annotate.revcloud", "annotate", "cloud", "REVCLOUD"),
     tb("annotate.chamfernote", "annotate", "triangle-half", "CHAMFERNOTE"),
+    // 0.14.2: the four hole notes are in the interface's list of commands, on no fixed tab or menu, as in the app
+    tb("annotate.holenote", "annotate", "bullseye", "HOLENOTE"),
+    tb("annotate.threadnote", "annotate", "hash", "THREADNOTE"),
+    tb("annotate.cborenote", "annotate", "circle-half", "CBORENOTE"),
+    tb("annotate.csinknote", "annotate", "caret-down-square", "CSINKNOTE"),
     tb("annotate.dimrebuild", "annotate", "magic", "DIMREBUILD"),
     tb("param.auto", "parametric", "magic", "AUTOCONSTRAIN"),
     tb("param.geom", "parametric", "bounding-box", "GEOMCONSTRAINT"),

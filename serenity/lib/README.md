@@ -16,3 +16,4 @@ What more than one app uses: the math, the display model, the readers of other p
 | [`io-skp/`](io-skp/) | the SketchUp reader |
 | [`manifold/`](manifold/) | mesh booleans (Manifold, ported to Rust) |
 | [`proj/`](proj/) | coordinate reference systems (proj4js, ported to Rust) |
+| [`print/`](print/) | one print job's settings and named presets (the Print dialog's model) |
