@@ -360,13 +360,19 @@ pub fn route(opt: &RouteOpts) -> RouteResult {
             if turn && n.run < min_leg - 1e-9 {
                 continue;
             }
-            let ni = n.i as isize + dd[0] as isize;
-            let nj = n.j as isize + dd[1] as isize;
-            let nk = n.k as isize + dd[2] as isize;
-            if ni < 0 || nj < 0 || nk < 0 || ni as usize >= dims[0] || nj as usize >= dims[1] || nk as usize >= dims[2] {
+            let step_ix = |v: usize, dd: f64, dim: usize| -> Option<usize> {
+                if dd < 0.0 {
+                    v.checked_sub(1)
+                } else if dd > 0.0 {
+                    v.checked_add(1).filter(|w| *w < dim)
+                } else {
+                    Some(v)
+                }
+            };
+            let (Some(ni), Some(nj), Some(nk)) = (step_ix(n.i, dd[0], dims[0]), step_ix(n.j, dd[1], dims[1]), step_ix(n.k, dd[2], dims[2]))
+            else {
                 continue;
-            }
-            let (ni, nj, nk) = (ni as usize, nj as usize, nk as usize);
+            };
             if node_blocked(ni, nj, nk, &mut blocked) {
                 continue;
             }
