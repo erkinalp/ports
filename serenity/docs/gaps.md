@@ -126,6 +126,15 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
 
 ## PartCraft against 0.14.0
 
+- **P7.8, extrude up to a face, an offset from it, or a vertex (FP14.partcraft.17).** `feat_extrude` now handles
+  `end: "upto" | "offset" | "vertex"`: `resolve_plane` on `upto` (or the vertex through `MeshResolve::point`), the
+  parallel-plane height, a slanted target plane as a long prism clipped by `Manifold::trim_by_plane` (the plane pointing
+  away from the sketch), the `model.brep_design.upto_pick` / `.upto_parallel` / `.upto_behind` / `.vertex_pick` /
+  `.vertex_behind` / `model.brep.depth_positive` refusals, the end candidate on the clip plane and the named end
+  surface on that plane (`model.kernel.through_all_cuts` still refuses a through-all add). The side candidates and side
+  surfaces are kept as JS does. 1 kernel test (parallel plane 9600, offset −2 8000, vertex 5600, slanted plane volume,
+  behind refusal). `end: "next"` still answers `kernel.mesh.extrude_to`; taper / thin wall / stencil bars remain open.
+  71 cc-part tests; `cargo check -p cc-ui-egui --lib` clean (one SIGSEGV of rustc on cc-part retried after clean).
 - **P7.7, the parameter list's length names (FP14.partcraft.15).** `cc_part::params_part::length_names` is
   `params-panel.js`'s `lengthNames(part)` — empty without an active unit or parameters; a variable whose equation carries
   a length unit or an inch/foot mark; the uses of a link whose target kind is `length`; then up to four passes over the

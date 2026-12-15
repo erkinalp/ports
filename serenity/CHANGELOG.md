@@ -27,6 +27,9 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Extrude up to a face, an offset or a vertex** (FP14.partcraft.17): `upto` / `offset` / `vertex` on the mesh kernel
+  — the parallel-plane height, the slanted-plane clip (`trim_by_plane`), the end candidate and end surface on the clip
+  plane, the `model.brep_design.*` refusals. `next`, taper, thin wall and stencil bars remain open.
 - **The parameter value box** (FP14.partcraft.16): the new `part.varvalue` command sets a parameter's value and solves
   its equations backward (`params::drive_var`); lengths read in the part's unit through `length_names`; the parameter
   list's value field is editable.
