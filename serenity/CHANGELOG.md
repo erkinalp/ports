@@ -28,6 +28,11 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Terrains made of design objects (pads)** (`FP14.civilcraft.22`): a terrain can hold pad objects as parts — `designObjects`,
+  `objectPart("pad")`, `joinedBuild`, `terrainsOfObject`, `objectsOutsideTerrains`; a terrain of objects only is not laid
+  in twice in the design-objects mode; with `proposedFrom = 'terrains'` the design objects are worked out as info-only
+  grading items and their terrains lay them in. Test from the JS terrain-objects test (pad at 110 with 3:1 fill slopes,
+  lift, terrains-only, save/reopen, untrusted data). Corridors / groups as objects remain open.
 - **Terrain openings in the grading** (`FP14.civilcraft.21`): a terrain's interior boundaries are now cut out of the
   proposed surface while the old ground inside them stays (grading `Patch` `holes` / `base_gap`; base breaklines cut at
   the rings, points inside the openings kept); test of a square terrain with a 20 × 20 opening.

@@ -242,8 +242,17 @@ baseline is listed here.
   a design terrain is now a grading item of kind `terrain` in the proposed surface (`terrain_patch` = `piecePatch`:
   outer region, clipped breaklines, points, hole insets `insetRing`), `terrainContours` / `terrainViews3d` (contours by
   the display interval) and `terrainTriangleItems` (C-TOPO-TINN plan edges) are in, `grade_deps` includes the terrain
-  deps. Open still: multiple parts (`more` in a grading Patch), `proposedFrom = 'terrains'` filtering of the design objects, and
-  terrain objects' parts. **Updated by FP14.civilcraft.21:** grading `Patch` now carries `holes` and `base_gap`; a terrain
+  deps. Open still: multiple parts (`more` in a grading Patch), corridors / feature groups as terrain objects (pads are done) and
+  the terrain filter "object is <name>" over design objects. **Updated by FP14.civilcraft.22:** terrain objects — a terrain
+  made of design objects now has object parts: `designObjects` (pads), `objectPart("pad", id)` (the pad's own `padPatch`
+  surface, built with its boundary; counts/stats/data/object), `joinedBuild` (its own lines + each object as parts joined
+  through `joinParts`), `terrainsOfObject`, `proposedFromTerrains`, `objectsOutsideTerrains`; `terrainBuilt` joins them; a
+  terrain of objects only is not laid in twice in the design-objects mode; with `proposedFrom = 'terrains'` the design
+  objects are grading items worked out but not laid in (`Item::InfoOnly`; `grade_deps` includes `proposedFrom`) and the
+  terrains lay them in (test of `test-civilcraft-terrains-1203.mjs`: a pad 40 × 40 at 110, fill 3:1 → terrain 110 top /
+  105 at (25, 60) / 100 at (10, 60), area 1,600 + 4,800 + corners; lift → 112; terrains-only mode; terrain off → ground;
+  save/reopen; bad data cleaned). Corridors and feature groups as objects and `objectPart` for them are still open.
+  **Updated by FP14.civilcraft.21:** grading `Patch` now carries `holes` and `base_gap`; a terrain
   patch passes its openings and the old ground's points inside them are kept, its lines are cut at the rings stopping
   the gap short of the edge (`clip_runs`), and the hole inset ring comes from the base surface. Test: a square terrain at
   105 with a 20 × 20 opening keeps the old ground 100 inside the opening and 105 around it. **Updated by FP14.civilcraft.19:** `existing`-use terrains are now

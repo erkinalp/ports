@@ -609,13 +609,230 @@ pub fn existing_terrains(state: &Value) -> Vec<Value> {
         .collect()
 }
 
+/// A joined terrain shape as the `TerrainBuild` of `terrainBuilt`.
+fn build_from_shape(shape: crate::terrain_objects::TerrainShape) -> TerrainBuild {
+    TerrainBuild {
+        surface: shape.surface,
+        problems: shape.problems,
+        notes: shape.notes,
+        outer: shape.outer,
+        holes: shape.holes,
+        stats: shape.stats,
+        counts_features: shape.counts_features,
+        counts_points: shape.counts_points,
+        data: json!({ "breaklines": shape.data_breaklines, "points": shape.data_points }),
+    }
+}
+
 /// `installTerrains`'s project methods.
 impl crate::project::Project {
-    /// `terrainBuilt(tn)`.
-    pub fn terrain_built(&self, tn: &Value) -> TerrainBuild {
+    /// `terrainBuilt(tn)`: its own lines and points, and its design objects as parts (0.13 FX.778).
+    pub fn terrain_built(&mut self, tn: &Value) -> TerrainBuild {
+        if !arr(tn.get("objects")).is_empty() {
+            let own = !arr(tn.get("features")).is_empty()
+                || !arr(tn.get("points")).is_empty()
+                || crate::js::truthy(tn.get("boundary"))
+                || !arr(tn.get("holes")).is_empty();
+            let lines = if own {
+                let feats = arr(self.state.get("features"));
+                let pts: Vec<Pt> = if arr(tn.get("points")).is_empty() { Vec::new() } else { self.points.clone() };
+                let units = self.units().to_string();
+                Some(build_terrain(tn, feats, &pts, &units))
+            } else {
+                None
+            };
+            let shape = self.joined_build(tn, lines);
+            return build_from_shape(shape);
+        }
         let feats = arr(self.state.get("features"));
         let pts: Vec<Pt> = if arr(tn.get("points")).is_empty() { Vec::new() } else { self.points.clone() };
         build_terrain(tn, feats, &pts, self.units())
+    }
+    /// Every design object a terrain can be made of, in grading order (0.13 FX.778; pads here; corridors / groups
+    /// await their modules).
+    pub fn design_objects(&self) -> Vec<Value> {
+        let mut out: Vec<Value> = Vec::new();
+        for p in arr(self.state.get("pads")) {
+            if arr(p.get("pts")).len() < 3 {
+                continue;
+            }
+            out.push(json!({ "kind": "pad", "id": p.get("id").cloned().unwrap_or(Value::Null), "name": crate::js::string_or_empty(p.get("name")) }));
+        }
+        out
+    }
+    /// `terrainsOfObject(kind, id)`.
+    pub fn terrains_of_object(&self, kind: &str, id: &str) -> Vec<Value> {
+        arr(self.state.get("terrains"))
+            .iter()
+            .filter(|tn| {
+                arr(tn.get("objects"))
+                    .iter()
+                    .any(|o| o.get("kind").and_then(Value::as_str) == Some(kind) && o.get("id").and_then(Value::as_str) == Some(id))
+            })
+            .cloned()
+            .collect()
+    }
+    /// `proposedFromTerrains()`.
+    pub fn proposed_from_terrains(&self) -> bool {
+        self.state.get("proposedFrom").and_then(Value::as_str) == Some("terrains")
+    }
+    /// With `proposedFrom = 'terrains'`: the design objects in no terrain that is on (so not in the proposed surface).
+    pub fn objects_outside_terrains(&self) -> Vec<Value> {
+        if !self.proposed_from_terrains() {
+            return Vec::new();
+        }
+        let mut held: Vec<String> = Vec::new();
+        for tn in arr(self.state.get("terrains")) {
+            if tn.get("on") == Some(&Value::Bool(false)) || !matches!(use_of(tn), "design") {
+                continue;
+            }
+            for o in arr(tn.get("objects")) {
+                held.push(format!(
+                    "{}:{}",
+                    o.get("kind").and_then(Value::as_str).unwrap_or(""),
+                    o.get("id").and_then(Value::as_str).unwrap_or("")
+                ));
+            }
+        }
+        self.design_objects()
+            .into_iter()
+            .filter(|o| {
+                !held.contains(&format!(
+                    "{}:{}",
+                    o.get("kind").and_then(Value::as_str).unwrap_or(""),
+                    o.get("id").and_then(Value::as_str).unwrap_or("")
+                ))
+            })
+            .collect()
+    }
+    /// `objectPart(kind, id)`: a design object's own graded surface (a pad here; corridors and groups await their modules).
+    pub fn object_part(&mut self, kind: &str, id: &str) -> crate::terrain_objects::TerrainShape {
+        use crate::terrain_objects::TerrainShape;
+        if kind != "pad" {
+            return TerrainShape::failed(Some(json!({ "kind": kind, "id": id })), vec![format!("{kind} objects are not ported yet")]);
+        }
+        let Some(pv) = arr(self.state.get("pads")).iter().find(|p| p.get("id").and_then(Value::as_str) == Some(id)).cloned() else {
+            return TerrainShape::failed(Some(json!({ "kind": kind, "id": id, "name": id })), vec![t("tn.obj.gone", &[("id", id.into())])]);
+        };
+        let name = crate::js::string_or_empty(pv.get("name"));
+        let obj = json!({ "kind": kind, "id": id, "name": name });
+        let units = self.units().to_string();
+        let Some(pad) = crate::project::Project::pad_from_value(&pv, &units) else {
+            return TerrainShape::failed(Some(obj), vec![t("tn.obj.nosurface", &[("name", name.clone().into())])]);
+        };
+        let eg = self.eg();
+        let Some(base) = eg.surface.as_ref() else {
+            return TerrainShape::failed(Some(obj), vec![t("tn.obj.noground", &[("name", name.clone().into())])]);
+        };
+        let pt = crate::grading::pad_patch(base, &pad);
+        let Some(region) = pt.region.clone().filter(|r| r.len() >= 3 && pt.problems.is_empty()) else {
+            let problems = if pt.problems.is_empty() { vec![t("tn.obj.nosurface", &[("name", name.clone().into())])] } else { pt.problems };
+            return TerrainShape::failed(Some(obj), problems);
+        };
+        let bls: Vec<crate::tin::Breakline> = pt.breaklines.iter().filter(|b| b.pts.len() >= 2).cloned().collect();
+        let zpts: Vec<crate::tin::ZPt> = pt.points.iter().map(|p| crate::tin::ZPt { x: p.x, y: p.y, z: Some(p.z) }).collect();
+        let boundary: Vec<P2> = region.iter().map(|p| P2 { x: p.x, y: p.y }).collect();
+        let r = build_surface(&zpts, &bls, Some(&boundary), 0.0);
+        let Some(sf) = r.surface else {
+            let problems = if r.report.errors.is_empty() { vec![t("tn.err.flat", &[])] } else { r.report.errors };
+            return TerrainShape::failed(Some(obj), problems);
+        };
+        let outer: Vec<P3> = region
+            .iter()
+            .map(|p| P3 { x: p.x, y: p.y, z: if p.z.is_finite() { p.z } else { sf.elevation_at(p.x, p.y, 1e-6).unwrap_or(0.0) } })
+            .collect();
+        let stats_json = {
+            let st = sf.stats();
+            json!({ "points": st.points, "triangles": st.triangles, "minZ": st.min_z, "maxZ": st.max_z, "area2d": st.area2d, "area3d": st.area3d })
+        };
+        TerrainShape {
+            surface: Some(sf),
+            problems: Vec::new(),
+            notes: r.report.notes,
+            outer: Some(outer),
+            holes: Vec::new(),
+            stats: Some(stats_json),
+            counts_features: bls.len(),
+            counts_points: zpts.len(),
+            data_breaklines: bls
+                .iter()
+                .map(
+                    |b| json!({ "name": b.name, "pts": b.pts.iter().map(|p| json!({ "x": p.x, "y": p.y, "z": p.z })).collect::<Vec<_>>() }),
+                )
+                .collect(),
+            data_points: Vec::new(),
+            object: Some(obj),
+            gone: false,
+            parts: Vec::new(),
+            clipped: false,
+        }
+    }
+    /// `joinedBuild(tn, linesBuild)`: its own lines (if any) and each object, as parts of one terrain.
+    pub fn joined_build(&mut self, tn: &Value, lines: Option<TerrainBuild>) -> crate::terrain_objects::TerrainShape {
+        use crate::terrain_objects::{TerrainShape, join_parts};
+        let mut parts: Vec<TerrainShape> = Vec::new();
+        let mut problems: Vec<String> = Vec::new();
+        let mut notes: Vec<String> = Vec::new();
+        if let Some(lb) = lines {
+            if let Some(s) = lb.surface.clone() {
+                let bls = arr(lb.data.get("breaklines")).to_vec();
+                parts.push(TerrainShape {
+                    surface: Some(s),
+                    problems: lb.problems.clone(),
+                    notes: lb.notes.clone(),
+                    outer: lb.outer.clone(),
+                    holes: lb.holes.clone(),
+                    stats: lb.stats.clone(),
+                    counts_features: lb.counts_features,
+                    counts_points: lb.counts_points,
+                    data_breaklines: bls,
+                    data_points: arr(lb.data.get("points")).to_vec(),
+                    object: None,
+                    gone: false,
+                    parts: Vec::new(),
+                    clipped: false,
+                });
+            } else {
+                let own = lb.counts_features > 0 || lb.counts_points > 0 || crate::js::truthy(tn.get("boundary"));
+                if own {
+                    problems.extend(lb.problems.clone());
+                }
+            }
+            notes.extend(lb.notes);
+        }
+        for o in arr(tn.get("objects")) {
+            let kind = o.get("kind").and_then(Value::as_str).unwrap_or("");
+            let id = o.get("id").and_then(Value::as_str).unwrap_or("");
+            let mut p = self.object_part(kind, id);
+            if p.surface.is_some() {
+                if p.parts.len() > 1 && p.clipped {
+                    let ps = std::mem::take(&mut p.parts);
+                    parts.extend(ps);
+                } else {
+                    parts.push(p);
+                }
+            } else if p.gone {
+                if let Some(f) = p.problems.first() {
+                    notes.push(f.clone());
+                }
+            } else {
+                let name = p.object.as_ref().and_then(|o| o.get("name")).and_then(Value::as_str).unwrap_or("").to_string();
+                for w in &p.problems {
+                    problems.push(if name.is_empty() { w.clone() } else { format!("{name}: {w}") });
+                }
+            }
+        }
+        if parts.is_empty() {
+            let mut b = join_parts(Vec::new(), problems.clone(), notes);
+            if !problems.is_empty() {
+                b.problems = problems;
+            }
+            return b;
+        }
+        if !problems.is_empty() {
+            notes.extend(problems);
+        }
+        join_parts(parts, Vec::new(), notes)
     }
     /// `terrainOwnBuilt(tn)`: a terrain's own surface from its lines and points only (never its design objects).
     pub fn terrain_own_built(&self, tn: &Value) -> TerrainBuild {

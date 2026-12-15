@@ -355,3 +355,145 @@ fn a_terrain_hole_keeps_the_old_ground_inside_it() {
     near(gs.elevation_at(49.0, 30.0, 1e-9).unwrap_or(f64::NAN), 105.0, 1e-9, "just outside the opening: 105");
     near(gs.elevation_at(150.0, 150.0, 1e-9).unwrap_or(f64::NAN), 100.0, 1e-9, "outside the terrain: 100");
 }
+
+#[test]
+fn a_terrain_from_a_pad_and_the_terrains_only_mode() {
+    // test-civilcraft-terrains-1203.mjs § A terrain from a pad / Terrains only: flat ground z = 100, a pad at z = 110,
+    // cut 2:1, fill 3:1; its terrain follows the pad, its daylights and its edits.
+    let mut p = Project::new();
+    p.state["units"] = json!("ft");
+    let mut pts = Vec::new();
+    let mut n = 1usize;
+    for i in 0..=20 {
+        for j in 0..=16 {
+            pts.push(Pt { n: n.to_string(), x: i as f64 * 10.0, y: j as f64 * 10.0, z: Some(100.0), d: "G".into(), blk: None });
+            n += 1;
+        }
+    }
+    p.set_points(pts, "ground");
+    let pad = |id: &str, name: &str, x0: f64, y0: f64, x1: f64, y1: f64, z: f64| {
+        json!({ "id": id, "name": name, "z": z, "cut": 2, "fill": 3,
+            "pts": [{ "x": x0, "y": y0, "z": z }, { "x": x1, "y": y0, "z": z }, { "x": x1, "y": y1, "z": z }, { "x": x0, "y": y1, "z": z }] })
+    };
+    p.change("pad", &mut |s: &mut Value| {
+        s["pads"] = json!([pad("pd1", "Pad A", 40.0, 40.0, 80.0, 80.0, 110.0)]);
+    });
+    assert!(
+        p.design_objects().iter().any(|o| o["kind"] == json!("pad") && o["id"] == json!("pd1") && o["name"] == json!("Pad A")),
+        "the pad is a design object"
+    );
+    p.change("terrain", &mut |s: &mut Value| {
+        s["terrains"] = json!([{ "id": "tn1", "name": "Pad A", "on": true, "features": [], "points": [], "boundary": null, "holes": [],
+            "objects": [{ "kind": "pad", "id": "pd1" }] }]);
+    });
+    let tn = p.state["terrains"][0].clone();
+    let b = p.terrain_built(&tn);
+    let s = b.surface.as_ref().expect("the terrain has a surface");
+    assert!(b.problems.is_empty(), "{:?}", b.problems);
+    let z = |x: f64, y: f64| s.elevation_at(x, y, 1e-9);
+    near(z(60.0, 60.0).unwrap_or(f64::NAN), 110.0, 1e-6, "top: 110 at the centre");
+    near(z(25.0, 60.0).unwrap_or(f64::NAN), 105.0, 1e-6, "side slope 3:1: 105 half way down (25, 60)");
+    near(z(60.0, 25.0).unwrap_or(f64::NAN), 105.0, 1e-6, "the same on the south side (60, 25)");
+    near(z(10.0, 60.0).unwrap_or(f64::NAN), 100.0, 1e-6, "daylight line: 100 at (10, 60)");
+    assert!(z(5.0, 60.0).is_none() && z(150.0, 150.0).is_none(), "nothing outside the daylight line");
+    let area = b.stats.as_ref().and_then(|s| s["area2d"].as_f64()).unwrap_or(0.0);
+    assert!(
+        area > 1600.0 + 4.0 * 40.0 * 30.0 - 1e-6 && area <= 10000.0 + 1e-6,
+        "plan area = top 1,600 + 4 sides 4,800 + rounded corners: {area}"
+    );
+    assert!(b.counts_features > 0, "its figures come from the object (breaklines counted)");
+    // design-objects mode: a terrain of one object only is not laid in a second time
+    let before = p.graded();
+    assert!(!before.items.iter().any(|i| i.id == json!("tn1")), "no grading item for a terrain of one object in this mode");
+    near(
+        p.graded().surface.as_ref().and_then(|s| s.elevation_at(60.0, 60.0, 1e-9)).unwrap_or(f64::NAN),
+        110.0,
+        1e-6,
+        "the pad itself grades the centre to 110",
+    );
+    // it follows every edit of the pad, and the undo
+    p.change("lift", &mut |s: &mut Value| {
+        s["pads"][0]["z"] = json!(112);
+        for i in 0..4 {
+            s["pads"][0]["pts"][i]["z"] = json!(112);
+        }
+    });
+    let tn = p.state["terrains"][0].clone();
+    near(
+        p.terrain_built(&tn).surface.as_ref().and_then(|s| s.elevation_at(60.0, 60.0, 1e-9)).unwrap_or(f64::NAN),
+        112.0,
+        1e-6,
+        "lift the pad to 112: the terrain reads 112",
+    );
+    p.undo();
+    let tn = p.state["terrains"][0].clone();
+    near(
+        p.terrain_built(&tn).surface.as_ref().and_then(|s| s.elevation_at(60.0, 60.0, 1e-9)).unwrap_or(f64::NAN),
+        110.0,
+        1e-6,
+        "undo: 110 again",
+    );
+    assert_eq!(p.terrains_of_object("pad", "pd1").len(), 1, "terrainsOfObject finds it");
+    // terrains only: the proposed surface is made of the terrains on; the pad item is kept (worked out) but not laid in
+    p.change("mode", &mut |s: &mut Value| {
+        s["proposedFrom"] = json!("terrains");
+    });
+    let g = p.graded();
+    let gs = g.surface.as_ref().expect("proposed surface");
+    near(gs.elevation_at(60.0, 60.0, 1e-9).unwrap_or(f64::NAN), 110.0, 1e-6, "through its terrain: 110");
+    near(gs.elevation_at(25.0, 60.0, 1e-9).unwrap_or(f64::NAN), 105.0, 1e-6, "105");
+    near(gs.elevation_at(150.0, 100.0, 1e-9).unwrap_or(f64::NAN), 100.0, 1e-6, "ground 100 beyond");
+    assert!(g.items.iter().any(|i| i.id == json!("pd1")), "the pad still works out its own figures (item kept)");
+    assert!(
+        g.items.iter().any(|i| i.id == json!("tn1") && i.kind == "terrain"),
+        "the terrain is the grading item: {:?}",
+        g.items.iter().map(|i| (&i.kind, i.id.clone())).collect::<Vec<_>>()
+    );
+    assert!(p.objects_outside_terrains().is_empty(), "no object outside a terrain");
+    p.change("off", &mut |s: &mut Value| {
+        s["terrains"][0]["on"] = json!(false);
+    });
+    near(
+        p.graded()
+            .surface
+            .as_ref()
+            .and_then(|s| s.elevation_at(60.0, 60.0, 1e-9))
+            .or_else(|| p.eg().surface.as_ref().and_then(|s| s.elevation_at(60.0, 60.0, 1e-9)))
+            .unwrap_or(f64::NAN),
+        100.0,
+        1e-6,
+        "terrain off: the ground (100) shows again",
+    );
+    assert_eq!(
+        p.objects_outside_terrains().iter().filter_map(|o| o["id"].as_str()).collect::<Vec<_>>(),
+        vec!["pd1"],
+        "the pad is outside every terrain"
+    );
+    p.change("back", &mut |s: &mut Value| {
+        s.as_object_mut().map(|o| o.shift_remove("proposedFrom"));
+    });
+    let g2 = p.graded();
+    assert!(g2.items.iter().any(|i| i.id == json!("pd1")), "back to design objects the pad is graded again");
+    // saved and reopened: the setting and the terrain's object are kept; bad data cleaned
+    p.change("mode", &mut |s: &mut Value| {
+        s["proposedFrom"] = json!("terrains");
+        s["terrains"][0]["on"] = json!(true);
+    });
+    let (mut q, _) = Project::from_json(&p.to_json()).expect("reopen");
+    assert_eq!(q.state["proposedFrom"], json!("terrains"));
+    assert_eq!(q.state["terrains"][0]["objects"][0]["id"], json!("pd1"), "the terrain's object is kept");
+    near(
+        q.graded().surface.as_ref().and_then(|s| s.elevation_at(60.0, 60.0, 1e-9)).unwrap_or(f64::NAN),
+        110.0,
+        1e-6,
+        "reopened it reads the same (110)",
+    );
+    let mut old = Project::new();
+    old.state["units"] = json!("ft");
+    assert!(old.to_json().get("proposedFrom").is_none(), "an old project writes no new key");
+    let bad_json = json!({ "format": "civilcraft-project", "version": 1, "name": "x", "units": "ft", "points": [], "proposedFrom": "junk",
+        "terrains": [{ "id": "tn1", "name": "x", "objects": [{ "kind": "pad", "id": "<b>" }, { "kind": "nope", "id": "pd1" }, { "kind": "pad", "id": "pd1" }, 5] }] });
+    let (b, _) = Project::from_json(&bad_json).expect("open");
+    assert!(b.state.get("proposedFrom").is_none(), "a bad setting is dropped");
+    assert_eq!(b.state["terrains"][0]["objects"], json!([{ "kind": "pad", "id": "pd1" }]), "bad objects dropped, the good one kept");
+}

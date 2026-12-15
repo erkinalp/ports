@@ -388,6 +388,16 @@ pub struct Patch {
 pub enum Item<'a> {
     Pad(Box<Pad>),
     Patch(Box<dyn Fn(&Surface) -> Patch + 'a>),
+    /// an item worked out (its sections, figures, problems) but not laid in: `proposedFrom = 'terrains'` (its terrain lays it in)
+    InfoOnly(Box<Item<'a>>),
+}
+
+fn item_patch<'a>(item: &'a Item<'a>, cur: &Surface) -> Patch {
+    match item {
+        Item::Patch(f) => f(cur),
+        Item::Pad(p) => pad_patch(cur, p),
+        Item::InfoOnly(inner) => item_patch(inner, cur),
+    }
 }
 
 /// The build function (buildSurface with the project's boundary rules).
@@ -419,12 +429,14 @@ pub fn graded_surface(
     let mut surf: Option<Surface> = None;
     for (name, item) in items {
         let cur: &Surface = surf.as_ref().unwrap_or(base);
-        let pt = match item {
-            Item::Patch(f) => f(cur),
-            Item::Pad(p) => pad_patch(cur, p),
-        };
+        let info_only = matches!(item, Item::InfoOnly(_));
+        let pt = item_patch(item, cur);
         out.items_report.push((name.clone(), pt.problems.clone()));
         out.infos.push(pt.info.clone());
+        if info_only {
+            out.regions.push(None);
+            continue;
+        }
         let region = match pt.region {
             Some(r) if pt.problems.is_empty() && r.len() >= 3 => r,
             _ => {
@@ -488,7 +500,7 @@ pub fn graded_surface(
     out
 }
 
-fn pad_patch(surf: &Surface, pad: &Pad) -> Patch {
+pub fn pad_patch(surf: &Surface, pad: &Pad) -> Patch {
     let dl = daylight_pad(surf, pad);
     if !dl.problems.is_empty() || dl.rays.is_empty() {
         let problems = if dl.problems.is_empty() { vec![t("grade.none", &[])] } else { dl.problems.clone() };

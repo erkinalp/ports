@@ -738,7 +738,35 @@ impl Project {
         let fs: Vec<Value> =
             arr(self.state.get("features")).iter().filter(|f| f.get("use").and_then(Value::as_str) == Some("design")).cloned().collect();
         let td = crate::terrains::terrain_deps(&self.state, self.points_version);
-        format!("{}|{}", js_stringify(&Value::Array(vec![pads, Value::Array(als), Value::Array(fs)])), td)
+        format!(
+            "{}|{}|{}",
+            js_stringify(&Value::Array(vec![pads, Value::Array(als), Value::Array(fs)])),
+            td,
+            js_stringify(self.state.get("proposedFrom").unwrap_or(&Value::Null))
+        )
+    }
+
+    /// A pad from the project's (or a script's) JSON, with its sides cleaned.
+    pub(crate) fn pad_from_value(p: &Value, units: &str) -> Option<Pad> {
+        let pts = crate::geo::read_pzs(p.get("pts"));
+        if pts.len() < 3 {
+            return None;
+        }
+        let opts = p.get("options");
+        let o = |k: &str| opts.and_then(|o| o.get(k)).map_or(f64::NAN, |v| crate::js::numf(Some(v)));
+        Some(Pad {
+            pts,
+            z: crate::js::number(p.get("z")),
+            cut: crate::js::number(p.get("cut")),
+            fill: crate::js::number(p.get("fill")),
+            name: crate::js::string_or_empty(p.get("name")),
+            spacing: o("spacing"),
+            fan_step: o("fanStep"),
+            max_dist: o("maxDist"),
+            sides: crate::sides::clean_sides(p.get("sides"), units, 10000).unwrap_or(Value::Null),
+            id: p.get("id").cloned().unwrap_or(Value::Null),
+            about: json!({ "kind": "pad", "id": p.get("id").cloned().unwrap_or(Value::Null) }),
+        })
     }
 
     /// `graded()`.
@@ -806,25 +834,7 @@ impl Project {
             }
         }
         for p in arr(self.state.get("pads")) {
-            let pts = crate::geo::read_pzs(p.get("pts"));
-            if pts.len() < 3 {
-                continue;
-            }
-            let opts = p.get("options");
-            let o = |k: &str| opts.and_then(|o| o.get(k)).map_or(f64::NAN, |v| crate::js::numf(Some(v)));
-            let pad = Pad {
-                pts,
-                z: crate::js::number(p.get("z")),
-                cut: crate::js::number(p.get("cut")),
-                fill: crate::js::number(p.get("fill")),
-                name: crate::js::string_or_empty(p.get("name")),
-                spacing: o("spacing"),
-                fan_step: o("fanStep"),
-                max_dist: o("maxDist"),
-                sides: crate::sides::clean_sides(p.get("sides"), &units, 10000).unwrap_or(Value::Null),
-                id: p.get("id").cloned().unwrap_or(Value::Null),
-                about: json!({ "kind": "pad", "id": p.get("id").cloned().unwrap_or(Value::Null) }),
-            };
+            let Some(pad) = Project::pad_from_value(p, &units) else { continue };
             specs.push(Spec {
                 id: p.get("id").cloned().unwrap_or(Value::Null),
                 kind: "pad",
@@ -832,9 +842,19 @@ impl Project {
                 item: SpecItem::Pad(pad),
             });
         }
-        for tn in arr(self.state.get("terrains")) {
+        let terrains_only = self.state.get("proposedFrom").and_then(Value::as_str) == Some("terrains");
+        let tlist: Vec<Value> = arr(self.state.get("terrains")).to_vec();
+        for tn in &tlist {
             if tn.get("on") == Some(&Value::Bool(false)) || crate::terrains::use_of(tn) != "design" {
                 continue;
+            }
+            let own = !arr(tn.get("features")).is_empty()
+                || !arr(tn.get("points")).is_empty()
+                || crate::js::truthy(tn.get("boundary"))
+                || !arr(tn.get("holes")).is_empty();
+            let objs = !arr(tn.get("objects")).is_empty();
+            if !terrains_only && objs && !own {
+                continue; // a terrain of objects only is not laid in a second time in the design-objects mode
             }
             let built = self.terrain_built(tn);
             specs.push(Spec {
@@ -896,6 +916,7 @@ impl Project {
                         }))
                     }
                 };
+                let item = if terrains_only && s.kind != "terrain" { Item::InfoOnly(Box::new(item)) } else { item };
                 (s.name.clone(), item)
             })
             .collect();
