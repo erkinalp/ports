@@ -1132,6 +1132,10 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
         jv::set(&mut asm, "contactSets", Value::Array(sets));
     }
     let joint_ids: HashSet<String> = joints(&asm).iter().map(|j| jv::s(j, "id").to_string()).collect();
+    let subs = crate::asm_sub::read_subs(j.get("subs"), &asm, &mut take)?;
+    if !subs.is_empty() {
+        jv::set(&mut asm, "subs", Value::Array(subs));
+    }
     let states = crate::asm_states::read_states(j.get("states"), &inst_ids, &joint_ids, &mut take)?;
     if !states.is_empty() {
         jv::set(&mut asm, "states", Value::Array(states));

@@ -171,7 +171,14 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `delete_state` (the key goes when the list is empty), `keeps_colors` / `set_keep_colors` (on stores the copies' colours
   as they are; off drops every colour), `apply_state` (`{parts,joints,shown,hidden,colored}`, places / hidden / colours
   and joint values), `state_matches` (places within 1e-9, hidden, colours lowercased when kept, joint values) and
-  `drop_instance_from_states`; 1 test; 128 cc-part tests. Open: the other preserved blocks, `fileHash` /
+  `drop_instance_from_states`; 1 test; 128 cc-part tests. FP14.partcraft.51: `cc_part::asm_sub` ports
+  `asm-sub-read.js` — `sub_by_id`, `sub_tree` (the group and its nested groups), `sub_members` (instances in assembly
+  order), `top_sub`, `sub_path`, `sub_ties` (`tie:<group>:<inst>` records) and `read_subs` (MAX_SUBS 2000, MAX_SUB_DEPTH
+  12, `g\d{1,9}` ids, a parent in the list and not itself, ties of 16 finite numbers under 1e9 on instances of the group,
+  map entries of `[ijg]\d{1,9}` ids, the map depth walk, instance / joint `sub` references, a root in the group and every
+  tie key in it, `asm.sub.err.file`; a null `subs` refuses any instance or joint `sub`); `read_assembly` reads `subs`
+  through it instead of preserving the block; 1 test; 129 cc-part tests. Open: the sub-assembly editing (`asm-sub.js`,
+  `dropFromSubs` and the maps), the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
   `csvText`, contact pairs / job, other `asm-*` modules.
 
