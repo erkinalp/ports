@@ -542,6 +542,60 @@ pub fn read_mesh_file(bytes: &[u8], name: &str) -> Result<MeshData, MeshError> {
     }
 }
 
+/// Exact surfaces kept with one imported body (`MAX_ROUND`).
+pub const MAX_ROUND: usize = 200_000;
+
+fn vec3_ok(v: Option<&serde_json::Value>) -> bool {
+    let a = crate::jv::arr(v);
+    a.len() == 3 && a.iter().all(|x| x.as_f64().is_some_and(|n| n.is_finite() && n.abs() < 1e12))
+}
+
+fn dir_ok(v: Option<&serde_json::Value>) -> bool {
+    let a = crate::jv::arr(v);
+    vec3_ok(v) && {
+        let g = |i: usize| a.get(i).and_then(|x| x.as_f64()).unwrap_or(f64::NAN);
+        ((g(0) * g(0) + g(1) * g(1) + g(2) * g(2)).sqrt() - 1.0).abs() < 1e-6
+    }
+}
+
+fn pos_ok(v: Option<&serde_json::Value>) -> bool {
+    v.and_then(|x| x.as_f64()).is_some_and(|n| n.is_finite() && n > 0.0 && n < 1e12)
+}
+
+/// One exact surface (`readSurf`): the kind's fields checked; None when it is not one we know.
+pub fn read_surf(q: &serde_json::Value) -> Option<serde_json::Value> {
+    if !q.is_object() {
+        return None;
+    }
+    let ty = crate::jv::s(q, "type");
+    let ok = match ty {
+        "plane" => dir_ok(q.get("n")) && vec3_ok(q.get("o")),
+        "cylinder" => vec3_ok(q.get("o")) && dir_ok(q.get("d")) && pos_ok(q.get("r")),
+        "cone" => vec3_ok(q.get("o")) && dir_ok(q.get("d")) && pos_ok(q.get("k")),
+        "sphere" => vec3_ok(q.get("c")) && pos_ok(q.get("r")),
+        "torus" => vec3_ok(q.get("c")) && dir_ok(q.get("d")) && pos_ok(q.get("R")) && pos_ok(q.get("r")),
+        _ => false,
+    };
+    ok.then(|| q.clone())
+}
+
+/// `readRound({s, n}, triSurf)`: the surfaces checked and kept as they came; any unknown surface or out-of-range
+/// triangle number gives None (the body is then its triangles alone, never an error).
+pub fn read_round(surfs: &[serde_json::Value], n: usize, tri_surf: &[i64]) -> Option<(Vec<serde_json::Value>, Vec<i64>)> {
+    if surfs.is_empty() || surfs.len() > MAX_ROUND || tri_surf.len() != n {
+        return None;
+    }
+    let mut out = Vec::with_capacity(surfs.len());
+    for q in surfs {
+        out.push(read_surf(q)?);
+    }
+    let len = out.len() as i64;
+    if tri_surf.iter().any(|&k| k < -1 || k >= len) {
+        return None;
+    }
+    Some((out, tri_surf.to_vec()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -651,5 +705,18 @@ mod tests {
         assert_eq!(m.indices, vec![0, 1, 2]);
         assert_eq!(read_mesh_file(b"x", "a.txt").err().map(|e| e.key), Some("mesh.err.unknown_kind"));
         assert_eq!(read_mesh_file(&[0x50, 0x4b, 3, 4], "").err().map(|e| e.key), Some("mesh.err.3mf_unbuilt"));
+    }
+
+    #[test]
+    fn exact_surfaces_are_checked_before_they_are_kept() {
+        let plane = serde_json::json!({"type": "plane", "n": [0, 0, 1], "o": [0, 0, 0]});
+        let cyl = serde_json::json!({"type": "cylinder", "o": [0, 0, 0], "d": [0, 0, 1], "r": 2});
+        let (s, f) = read_round(&[plane.clone(), cyl], 2, &[0, -1]).unwrap_or_default();
+        assert_eq!(s.len(), 2);
+        assert_eq!(f, vec![0, -1]);
+        assert!(read_round(&[serde_json::json!({"type": "nope"})], 1, &[-1]).is_none());
+        assert!(read_round(&[plane.clone()], 1, &[1]).is_none());
+        assert!(read_round(&[], 0, &[]).is_none());
+        assert!(read_surf(&serde_json::json!({"type": "sphere", "c": [0, 0, 0], "r": -1})).is_none());
     }
 }
