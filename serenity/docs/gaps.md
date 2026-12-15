@@ -885,6 +885,15 @@ baseline is listed here.
   tests (suite 171 passes). Open: `corridorEntries()` / `corridorOrder()` (the junction and target ordering of the graded
   corridors), the corridor-object undo UI commands, and the corridor / template editor UI.
 
+- **ref-bundle tests (FP14.civilcraft.60).** `tests/ref_bundle.rs`: `reference_with_bundle` brings the alignment copy and the
+  source's ground as a referenced surface (ground_sig non-empty, describe_ref's file / ground / role / notes); after the
+  source's ground and profile changed, `reload_with_bundle` replaces the surface, `groundChanged` and `changed` are true,
+  the ref's at is updated, and a second reload changes nothing; the refusals (`missing` when the source has no alignment,
+  `notref` for an alignment that is not a reference, a null bundle for a missing source); an empty file adopts the
+  source's units (`unitsAdopted`); a source that has no ground now drops the ref's ground flag and the referenced
+  surfaces on reload. The ref-bundle core and its tests now stand; open remains the corridorEntries / corridorOrder
+  ordering and the corridor-object undo UI commands.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
