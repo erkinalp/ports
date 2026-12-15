@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Contour smoothing in the display** (`FP14.civilcraft.36`): `display.smooth` (light / strong) drives `project.contours()`
+  and the graded contours, saved only when on and unknown values dropped; `civil.display smooth=` and the Display panel
+  select; test.
 - **The model cut and terrain templates** (`FP14.civilcraft.35`): `model-cut.js`'s `sectionBands` / `modelCut` / `modelCutSvg`
   through every project element, `templates.js`'s `terrainQuantities`, the project's `terrainTemplates` / `terrainResults` /
   region clips / material rows, the proposal sections' terrain template `bands`, `TT:` layer lines and bottom-surface fill;

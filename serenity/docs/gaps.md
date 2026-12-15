@@ -533,6 +533,19 @@ baseline is listed here.
   (the section fill adjustment uses the layer's cross-section area rather than resampling the lowered surface); the
   mass ground sampling cells.
 
+- **Contour smoothing in the display (FP14.civilcraft.36).** `project.contours()` and `contours_fg()` now follow
+  `display.smooth` (`contour-smooth.js` already ported): the memo key includes the setting, `light` / `strong` return the
+  smoothed lines through `smooth_contours`, `none` / absent / an unknown value the traced lines. `Project.set_display`
+  removes the key for `smooth = none` (so the file and lines are as before), the project file keeps only `light` /
+  `strong` and drops an unknown or non-string value, and the display's `smooth` is written like the other display
+  settings. The Display panel has the Contour smoothing select (None / Light / Strong, with the catalog's note) and
+  `civil.display smooth=none|light|strong` sets it; every screen, plot and export that reads `contours()` / `contours_fg()`
+  (the plan scene's `C-TOPO-MAJR` / `C-TOPO-MINR` at their elevations and the index labels, DXF / DWG) carries the
+  smoothed lines. 1 test (`apps/civilcraft/civil/tests/contour_display.rs`: the setting absent, strong adds points with
+  the same lines and elevations, saved and read back, an unknown string ignored, none removes the key and restores the
+  traced lines and the file, light between none and strong, a non-string ignored). Open: the ground dialog and the
+  contouring-method / grid dialog, contour smoothing's own UI note panel beyond the select.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

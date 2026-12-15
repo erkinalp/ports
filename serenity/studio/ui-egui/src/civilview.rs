@@ -2103,6 +2103,7 @@ impl CivilView {
                     self.project.set_display(k, json!(x));
                 }
                 "surface" if v == "eg" || v == "fg" => self.project.set_display("surface", json!(v)),
+                "smooth" if ["none", "light", "strong"].contains(&v) => self.project.set_display("smooth", json!(v)),
                 _ if SWITCHES.contains(&k) && (v == "true" || v == "false") => self.project.set_display(k, Value::Bool(v == "true")),
                 _ => return Err(format!("civil.display: unknown setting {spec}")),
             },
@@ -3311,6 +3312,11 @@ mod tests {
         let mut cv = CivilView::sample();
         assert!(cv.display("nope").is_err());
         assert!(cv.display("interval=-1").is_err());
+        assert!(cv.display("smooth=bogus").is_err());
+        cv.display("smooth=strong").unwrap();
+        assert_eq!(cv.project.state["display"]["smooth"], json!("strong"));
+        cv.display("smooth=none").unwrap();
+        assert!(cv.project.state["display"].get("smooth").is_none(), "none removes the key");
         cv.display("triangles").unwrap();
         assert_eq!(cv.project.state["display"]["triangles"], Value::Bool(true));
         cv.display("interval=2").unwrap();

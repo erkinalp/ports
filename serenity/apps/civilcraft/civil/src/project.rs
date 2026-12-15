@@ -274,8 +274,21 @@ impl Project {
         }
         self.state = s;
     }
-    /// `setDisplay(k, v)` (not an undo step).
+    /// `setDisplay(k, v)` (not an undo step). `smooth = "none"` removes the key (the file is as before).
     pub fn set_display(&mut self, k: &str, v: Value) {
+        if k == "smooth" {
+            let off = v.is_null() || v.as_str() == Some("none");
+            let has = self.state.get("display").and_then(|d| d.get(k)).is_some();
+            if off {
+                if has {
+                    if let Some(d) = obj_mut(&mut self.state, "display") {
+                        d.shift_remove(k);
+                    }
+                    self.touch();
+                }
+                return;
+            }
+        }
         let same = self.state.get("display").and_then(|d| d.get(k)).is_some_and(|x| js_eq(x, &v));
         if same {
             return;
@@ -847,10 +860,19 @@ impl Project {
     fn contours_memo(&mut self, s: &Surface, tag: &str) -> Arc<Vec<tin::Contour>> {
         let interval = crate::js::number_or0(sget(&self.state, &["display", "interval"]));
         let pads = if tag == "eg" { String::new() } else { self.grade_deps() };
-        let deps =
-            format!("{}|{}|{}", self.surface_deps(), pads, num_to_string(crate::js::number(sget(&self.state, &["display", "interval"]))));
+        let deps = format!(
+            "{}|{}|{}|{}",
+            self.surface_deps(),
+            pads,
+            num_to_string(crate::js::number(sget(&self.state, &["display", "interval"]))),
+            crate::js::string_of(sget(&self.state, &["display", "smooth"]))
+        );
         let iv = if interval != 0.0 { interval } else { 1.0 };
-        self.memo(&format!("contours:{tag}"), deps, |_| s.contours(iv, 0.0, 2000.0).unwrap_or_default())
+        // 0.9.1: the display's contour smoothing (contour-smooth.js); absent / none / unknown = the traced lines
+        let smooth = sget(&self.state, &["display", "smooth"]).and_then(Value::as_str).unwrap_or("none").to_string();
+        self.memo(&format!("contours:{tag}"), deps, |_| {
+            crate::contour_smooth::smooth_contours(s, iv, &smooth, 0.0, 2000.0).unwrap_or_default()
+        })
     }
     /// `alignment(a)`.
     pub fn alignment(&mut self, a: &Value) -> Arc<Alignment> {
@@ -1760,6 +1782,15 @@ impl Project {
                         continue;
                     }
                     disp.insert(k.clone(), v.clone());
+                }
+                // 0.9.1: contour smoothing is kept only as light / strong (absent = none)
+                match d.get("smooth").and_then(Value::as_str) {
+                    Some(x) if x == "light" || x == "strong" => {
+                        disp.insert("smooth".into(), Value::String(x.to_string()));
+                    }
+                    _ => {
+                        disp.shift_remove("smooth");
+                    }
                 }
             }
         }

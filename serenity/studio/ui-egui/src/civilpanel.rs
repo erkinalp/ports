@@ -252,6 +252,25 @@ pub fn left(cv: &mut CivilView, ui: &mut egui::Ui, tk: &Tokens, acts: &mut Vec<A
             acts.push(Act::Display(format!("major={sel}")));
         }
     });
+    // 0.9.1: contour smoothing (contour-smooth.js), absent = none
+    ui.horizontal(|ui| {
+        let cur = d.get("smooth").and_then(Value::as_str).unwrap_or("none");
+        let mut sel = cur;
+        egui::ComboBox::new("cv_smooth", t0("ui.display.smooth"))
+            .selected_text(t0(&format!("ui.display.smooth.{cur}")))
+            .width(crate::shell::width_before_label(ui, &t0("ui.display.smooth")))
+            .truncate()
+            .show_ui(ui, |ui| {
+                for v in ["none", "light", "strong"] {
+                    ui.selectable_value(&mut sel, v, t0(&format!("ui.display.smooth.{v}")));
+                }
+            })
+            .response
+            .on_hover_text(t0("ui.display.smooth.note"));
+        if sel != cur {
+            acts.push(Act::Display(format!("smooth={sel}")));
+        }
+    });
     for (k, label) in [
         ("contours", "ui.show.contours"),
         ("labels", "ui.show.labels"),
