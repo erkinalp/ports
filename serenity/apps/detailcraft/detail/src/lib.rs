@@ -75,6 +75,7 @@ pub mod plate_model;
 pub mod plate_shape;
 pub mod profiles;
 pub mod rc;
+pub mod rc_design;
 pub mod read_typed;
 pub mod rebar;
 #[cfg(any(test, feature = "reference"))]

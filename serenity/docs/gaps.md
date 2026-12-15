@@ -279,6 +279,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   shared-node warnings, master point) and `clean_area_load`; `clean_frame` now passes plates through, emits
   model.plates/diaphragms and accepts area loads against cleaned plate ids. 2 tests against node oracle. Open: plate
   solve/mesh, cleanLoads/loads-sources/panel.
+- **D57, rc-design cleaning and non-sway magnification (FP14.detailcraft.55).** `cc_detail::rc_design` ports `clean_rc`
+  (code, fc/fy/fyt/lambda/sway/k/betaDns, sections up to 2000 with bars limited and validated, ties Av/s, role/spiral)
+  and `magnify_non_sway` (kLr limit 34+12 ratio ≤40, EI=0.4EcIg/(1+βdns), Pc, unstable at 0.75Pc, M2,min, Cm, delta/Mc).
+  1 test against node oracle values. Open: `checkRcFrame`, sectionSetup, PM diagrams, Bresler, beam/column checks.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
