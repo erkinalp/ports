@@ -21,7 +21,7 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
-## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow, climate, electrical loads, carbon factors/engine and carbon model core (FP14.bimcraft.1–27)
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow, climate, electrical loads, carbon factors/engine and carbon model core and MEP connection helpers (FP14.bimcraft.1–28)
 
 The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
 Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
@@ -102,6 +102,8 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
 - **Carbon model core and daylight results** (FP14.bimcraft.27): `cc_bim::carbon_model` (`carbon-calc.js` record/
   settings/floor-area/calc half) and `daylight_bim` (`daylight-bim.js` daylight results and CSV). Tests: `cc_bim --lib`
   103 passed (62 new).
+- **MEP port connection helpers** (FP14.bimcraft.28): `cc_bim::mep_connections` (`mep/connections.js`, `mep/ports.js`:
+  size mismatch, port kinds/systems, connected pairs). Tests: `cc_bim --lib` 104 passed (63 new).
 
 ## 2026-12-11 — the tree moves to the ports repository
 
