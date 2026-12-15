@@ -225,6 +225,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `props`, `classify`, `tension`, compression/bending/shear resistances, `bending_with_shear`, `moment_axial`,
   `chi_of`/`curves`, `buckling` (y/z/torsional), `ltb` and `ltbRolled`, `kc`/`cm`, `interaction` (Annex B method 2).
   Test against node oracle values. Open: hollow-section code module, then `checkFrame` driver and DesignChecks UI.
+- **D45, hollow-section check module (FP14.detailcraft.43).** `cc_detail::frame_design_hollow` ports `hollowShape`,
+  hollow `props`, AISC `slender`/`tension`/`compression`/`flexure`/`shear` (RHS/CHS G4/G5, F7/F8 refusals), and EN
+  `classify`/`resist`/`buckling`/`momentAxial`. 1 test against node oracle values for RHS 200×100×6 and CHS 200×8.
+  Open: `checkFrame` driver, joint checks, and the DesignChecks UI.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

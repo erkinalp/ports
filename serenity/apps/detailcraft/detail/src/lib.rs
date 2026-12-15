@@ -48,6 +48,7 @@ pub mod frame_combos;
 pub mod frame_design;
 pub mod frame_design_aisc;
 pub mod frame_design_en;
+pub mod frame_design_hollow;
 pub mod frame_weld;
 pub mod framing;
 pub mod geom;

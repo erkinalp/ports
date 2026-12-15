@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.43: DetailCraft hollow-section member checks (RHS/SHS/CHS); 1 test.
 - 2026-12-14 FP14.detailcraft.42: DetailCraft EN 1993-1-1 member checks (I-shapes); 1 test.
 - 2026-12-14 FP14.detailcraft.41: DetailCraft AISC 360-16 member checks (I-shapes); 1 test.
 - 2026-12-14 FP14.detailcraft.40: DetailCraft weld checks driver and perimeter segments; test against node.
