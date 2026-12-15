@@ -15,8 +15,14 @@
   minChange guard; the words) and `compare_element` (numbers within the tolerance, volatile keys ignored, the first
   report is a baseline when the link has no state yet, a missing element is gone, the four diffs shown); `is_task`,
   `is_overdue`, `today`. Two tests (`tests/tasks.rs`) pinned against the JS module run under node
-  (FP14.markupcraft.5). Open: the store operations (`setTask`, `clearTask`, `adopt_baselines`, `close_changed`,
-  `check_tasks`), `task_row`/`filter_tasks`/the CSV row, the `task` field on the Markup model, and `sidecar.js`.
+  (FP14.markupcraft.5). The store side is in: `set_task` (a patch of title/assignee/due/state/link in one undo step;
+  Done adds the closing block and a Completed status reply, going back reopens; a task with nothing in it is refused),
+  `clear_task`, `adopt_baselines` (an element link's first state becomes its baseline), `close_changed` (the changed
+  tasks closed with a Completed reply and the "Closed because the linked … changed." comment in one undo step) and
+  `check_tasks` (the current-state callback; region links compare their segs, element links their state, a null state
+  is gone, a missing thing stays open and is listed); `task_row`, `filter_tasks` (state, open, assignee kind or name,
+  overdue, sheet, linked) and `task_csv_row`. The `task` field rides in the markup's extra map (JSON round trip).
+  Four tests (`tests/tasks.rs`). Open: `sidecar.js`, the task tools/commands and the Tasks tab.
 
 
 The plan is [forward-port-markupcraft-0.14.md](forward-port-markupcraft-0.14.md). Each slice says what landed and what

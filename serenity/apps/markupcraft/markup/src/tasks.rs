@@ -547,3 +547,437 @@ pub fn is_overdue(task: &Value, day: &str) -> bool {
     let state = task.get("state").and_then(Value::as_str).unwrap_or("");
     !due.is_empty() && state != "Done" && due < day
 }
+
+// ---- the store: one undo step each (0.8 EG.64) ----
+
+use crate::model::{Markup, Reply, Store, StoreError, clean_reply, status_reply};
+
+fn reply_value(r: &Reply) -> Value {
+    let mut m = Map::new();
+    m.insert("id".into(), s(r.id.clone()));
+    m.insert("author".into(), s(r.author.clone()));
+    m.insert("date".into(), s(r.date.clone()));
+    m.insert("text".into(), s(r.text.clone()));
+    m.insert("kind".into(), s(r.kind.clone()));
+    m.insert("status".into(), s(r.status.clone()));
+    if let Some(p) = &r.photo {
+        m.insert("photo".into(), s(p.clone()));
+    }
+    Value::Object(m)
+}
+
+/// The task a markup carries, when it has one.
+pub fn task_of(m: &Markup) -> Option<&Value> {
+    m.extra.get("task").filter(|t| truthy(Some(t)))
+}
+
+fn label_of(what: &str) -> String {
+    format!("Task: {what}")
+}
+
+/// `setTask(store, id, patch, who, label)`: make a markup a task, or change its task (a patch of title, assignee,
+/// due, state, link): one undo step. → the stored task.
+pub fn set_task(store: &mut Store, id: &str, patch: &Value, who: &str, label: Option<&str>) -> Result<Value, StoreError> {
+    let Some(m) = store.get(id).cloned() else {
+        return Err(StoreError::Type(format!("There is no markup {id} (markups_list shows them).")));
+    };
+    let now = store.env.now_iso();
+    let was = task_of(&m).cloned();
+    let mut merged = match &was {
+        Some(w) => w.as_object().cloned().unwrap_or_default(),
+        None => {
+            let mut o = Map::new();
+            o.insert("created".into(), s(now.clone()));
+            o.insert("by".into(), s(who));
+            o
+        }
+    };
+    if let Some(po) = patch.as_object() {
+        for (k, v) in po {
+            merged.insert(k.clone(), v.clone());
+        }
+    }
+    if patch.get("assignee").is_some() {
+        merged.insert("assignee".into(), patch.get("assignee").cloned().unwrap_or(Value::Null));
+    }
+    let ps = patch.get("state");
+    if truthy(ps) && ps.and_then(Value::as_str) != Some("Done") {
+        merged.insert("closed".into(), Value::Null);
+    }
+    if ps.and_then(Value::as_str) == Some("Done") && !merged.get("closed").is_some_and(|x| truthy(Some(x))) {
+        merged.insert("closed".into(), json!({ "at": now, "how": "person", "who": who, "summary": "" }));
+    }
+    let Some(task) = clean_task(Some(&Value::Object(merged.clone())), &now) else {
+        return Err(StoreError::Type("A task needs a title, an assignee or a link.".to_string()));
+    };
+    let task_state = task.get("state").and_then(Value::as_str).unwrap_or("Open");
+    let was_done = was.as_ref().and_then(|w| w.get("state")).and_then(Value::as_str) == Some("Done");
+    let mut entries: Vec<Reply> = Vec::new();
+    if task_state == "Done"
+        && !was_done
+        && m.status != "Completed"
+        && let Some(r) = status_reply(&mut store.env, "Completed", who)
+    {
+        entries.push(r);
+    }
+    if task_state != "Done"
+        && was_done
+        && m.status == "Completed"
+        && let Some(r) = status_reply(&mut store.env, "Open", who)
+    {
+        entries.push(r);
+    }
+    let status = if let Some(r) = entries.first() { r.status.clone() } else { m.status.clone() };
+    let mut replies = m.replies.clone();
+    replies.extend(entries);
+    let mut patch_map = Map::new();
+    patch_map.insert("task".into(), task.clone());
+    patch_map.insert("status".into(), s(status));
+    patch_map.insert("replies".into(), Value::Array(replies.iter().map(reply_value).collect()));
+    let label = label.map_or_else(|| label_of(if was.is_some() { "change" } else { "new" }), str::to_string);
+    store.change(&label, |tx| -> Result<(), StoreError> {
+        let _ = tx.update(id, &patch_map, true);
+        Ok(())
+    })?;
+    Ok(task)
+}
+
+/// `clearTask(store, id)`: take the task off a markup (the markup stays): one undo step.
+pub fn clear_task(store: &mut Store, id: &str) -> bool {
+    let Some(m) = store.get(id).cloned() else { return false };
+    if task_of(&m).is_none() {
+        return false;
+    }
+    let mut patch = Map::new();
+    patch.insert("task".into(), Value::Null);
+    let _ = store.change(&label_of("remove"), |tx| -> Result<(), StoreError> {
+        let _ = tx.update(id, &patch, true);
+        Ok(())
+    });
+    true
+}
+
+/// `adoptBaselines(store, results)`: keep the state an element had when first reported, as the baseline its task is
+/// compared with from now on. One undo step. → ids.
+pub fn adopt_baselines(store: &mut Store, results: &[Value]) -> Vec<String> {
+    let now = store.env.now_iso();
+    let mut todo: Vec<(String, Value)> = Vec::new();
+    for r in results {
+        if !r.get("baseline").is_some_and(|x| truthy(Some(x))) {
+            continue;
+        }
+        let Some(id) = r.get("id").and_then(Value::as_str) else { continue };
+        let Some(m) = store.get(id) else { continue };
+        let Some(t) = task_of(m) else { continue };
+        if t.get("link").and_then(|l| l.get("kind")).and_then(Value::as_str) != Some("element") {
+            continue;
+        }
+        let mut task = t.as_object().cloned().unwrap_or_default();
+        let mut link = task.get("link").and_then(Value::as_object).cloned().unwrap_or_default();
+        link.insert("state".into(), clean_element_state(r.get("state")));
+        link.insert("at".into(), s(now.clone()));
+        task.insert("link".into(), Value::Object(link));
+        todo.push((id.to_string(), Value::Object(task)));
+    }
+    if todo.is_empty() {
+        return Vec::new();
+    }
+    let ids: Vec<String> = todo.iter().map(|(id, _)| id.clone()).collect();
+    let _ = store.change(&label_of("baseline"), |tx| -> Result<(), StoreError> {
+        for (id, task) in &todo {
+            let mut patch = Map::new();
+            patch.insert("task".into(), task.clone());
+            let _ = tx.update(id, &patch, true);
+        }
+        Ok(())
+    });
+    ids
+}
+
+/// `closeChanged(store, results, who)`: close the tasks whose linked thing changed. Done tasks and unchanged results
+/// are left alone. One undo step. → the ids closed.
+pub fn close_changed(store: &mut Store, results: &[Value], who: &str) -> Vec<String> {
+    let now = store.env.now_iso();
+    let mut todo: Vec<(String, Map<String, Value>)> = Vec::new();
+    for r in results {
+        if !r.get("changed").is_some_and(|x| truthy(Some(x))) {
+            continue;
+        }
+        let Some(id) = r.get("id").and_then(Value::as_str) else { continue };
+        let Some(m) = store.get(id).cloned() else { continue };
+        let Some(t) = task_of(&m).cloned() else { continue };
+        if t.get("state").and_then(Value::as_str) == Some("Done") {
+            continue;
+        }
+        let Some(link) = t.get("link").filter(|l| truthy(Some(l))) else { continue };
+        let mut merged = t.as_object().cloned().unwrap_or_default();
+        merged.insert("state".into(), s("Done"));
+        merged.insert(
+            "closed".into(),
+            json!({ "at": now, "how": "change", "who": who, "summary": r.get("summary").cloned().unwrap_or(Value::Null) }),
+        );
+        let Some(task) = clean_task(Some(&Value::Object(merged)), &now) else { continue };
+        let mut replies = m.replies.clone();
+        if m.status != "Completed"
+            && let Some(sr) = status_reply(&mut store.env, "Completed", who)
+        {
+            replies.push(sr);
+        }
+        let kind_word = if link.get("kind").and_then(Value::as_str) == Some("element") { "element" } else { "drawing area" };
+        let text = format!("Closed because the linked {kind_word} changed. {}", r.get("summary").and_then(Value::as_str).unwrap_or(""));
+        let comment = json!({ "author": who, "text": text, "kind": "comment", "date": now });
+        if let Some(cr) = clean_reply(&mut store.env, &comment) {
+            replies.push(cr);
+        }
+        let mut patch = Map::new();
+        patch.insert("task".into(), task);
+        patch.insert("status".into(), s("Completed"));
+        patch.insert("replies".into(), Value::Array(replies.iter().map(reply_value).collect()));
+        todo.push((id.to_string(), patch));
+    }
+    if todo.is_empty() {
+        return Vec::new();
+    }
+    let ids: Vec<String> = todo.iter().map(|(id, _)| id.clone()).collect();
+    let label = if todo.len() == 1 { label_of("closed by change") } else { label_of(&format!("{} closed by change", todo.len())) };
+    let _ = store.change(&label, |tx| -> Result<(), StoreError> {
+        for (id, patch) in &todo {
+            let _ = tx.update(id, patch, true);
+        }
+        Ok(())
+    });
+    ids
+}
+
+/// The options `checkTasks` compares with.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CheckOpts {
+    pub tol: Option<f64>,
+    pub min_change: f64,
+    pub margin: f64,
+}
+
+/// `checkTasks(store, current, opts)`: check every open task with a link. `current(task, markup)` returns what the
+/// thing is now: for a region link the lines of the new sheet (`{ segs }`), for an element link the element's state
+/// (a JSON null: gone); None when the thing cannot be found (the task stays open and is listed in `missing`).
+/// → { results, missing }.
+pub fn check_tasks(
+    store: &Store,
+    current: &mut dyn FnMut(&Value, &Markup) -> Option<Value>,
+    ids: Option<&[String]>,
+    opts: &CheckOpts,
+) -> (Vec<Value>, Vec<String>) {
+    let mut results: Vec<Value> = Vec::new();
+    let mut missing: Vec<String> = Vec::new();
+    let tol = opts.tol.unwrap_or(1.5);
+    let min_change = if opts.min_change > 0.0 { opts.min_change } else { 4.0 };
+    let margin = if opts.margin > 0.0 { opts.margin } else { 6.0 };
+    for m in store.all() {
+        let Some(t) = task_of(m) else { continue };
+        if t.get("state").and_then(Value::as_str) == Some("Done") {
+            continue;
+        }
+        let Some(link) = t.get("link").filter(|l| truthy(Some(l))) else { continue };
+        if let Some(list) = ids
+            && !list.iter().any(|x| *x == m.id)
+        {
+            continue;
+        }
+        let now = current(t, m);
+        match link.get("kind").and_then(Value::as_str) {
+            Some("region") => {
+                let Some(now_v) = now else {
+                    missing.push(m.id.clone());
+                    continue;
+                };
+                let Some(segs_v) = now_v.get("segs").filter(|x| x.is_array()) else {
+                    missing.push(m.id.clone());
+                    continue;
+                };
+                let segs = seg_list(Some(segs_v));
+                match compare_region(link, &segs, tol, min_change, margin) {
+                    Ok(c) => {
+                        let mut mm = Map::new();
+                        mm.insert("id".into(), s(m.id.clone()));
+                        for (k, v) in c.as_object().cloned().unwrap_or_default() {
+                            mm.insert(k, v);
+                        }
+                        results.push(Value::Object(mm));
+                    }
+                    Err(_) => {}
+                }
+            }
+            Some("element") => {
+                let Some(now_v) = now else {
+                    missing.push(m.id.clone());
+                    continue;
+                };
+                let c = compare_element(link, Some(&now_v), opts.tol).unwrap_or(Value::Null);
+                let mut mm = Map::new();
+                mm.insert("id".into(), s(m.id.clone()));
+                for (k, v) in c.as_object().cloned().unwrap_or_default() {
+                    mm.insert(k, v);
+                }
+                results.push(Value::Object(mm));
+            }
+            _ => {}
+        }
+    }
+    (results, missing)
+}
+
+/// `taskRow(m, sheetTitle, day)`: the row a list, a tool or an export shows for a task markup.
+pub fn task_row(m: &Markup, sheet_title: Option<&dyn Fn(&str) -> String>, day: &str) -> Value {
+    let t = task_of(m).cloned().unwrap_or(Value::Null);
+    let sheet = sheet_title.map_or_else(|| m.sheet().to_string(), |f| f(m.sheet()));
+    let title = {
+        let x = t.get("title").and_then(Value::as_str).unwrap_or("");
+        if !x.is_empty() {
+            x.to_string()
+        } else if !m.text.is_empty() {
+            m.text.clone()
+        } else {
+            m.comment.clone()
+        }
+    };
+    let assignee = match t.get("assignee").filter(|a| truthy(Some(a))) {
+        Some(a) => {
+            let name = a.get("name").filter(|x| truthy(Some(x))).cloned().unwrap_or(Value::Null);
+            json!({ "kind": a.get("kind").cloned().unwrap_or(Value::Null), "name": name })
+        }
+        None => Value::Null,
+    };
+    let link = match t.get("link").filter(|l| truthy(Some(l))) {
+        Some(l) => {
+            let kind = l.get("kind").and_then(Value::as_str).unwrap_or("");
+            let nz = |k: &str| l.get(k).filter(|x| truthy(Some(x))).cloned().unwrap_or(Value::Null);
+            if kind == "element" {
+                json!({ "kind": kind, "app": nz("app"), "element": l.get("element").cloned().unwrap_or(Value::Null),
+                    "label": nz("label"), "since": l.get("at").cloned().unwrap_or(Value::Null) })
+            } else {
+                json!({ "kind": kind, "file": nz("file"), "sheet": nz("sheet"), "label": nz("label"),
+                    "since": l.get("at").cloned().unwrap_or(Value::Null) })
+            }
+        }
+        None => Value::Null,
+    };
+    let closed = match t.get("closed").filter(|c| truthy(Some(c))) {
+        Some(c) => {
+            let nz = |k: &str| c.get(k).filter(|x| truthy(Some(x))).cloned().unwrap_or(Value::Null);
+            json!({ "how": c.get("how").cloned().unwrap_or(Value::Null), "at": c.get("at").cloned().unwrap_or(Value::Null), "who": nz("who"), "summary": nz("summary") })
+        }
+        None => Value::Null,
+    };
+    let nz = |v: Option<&Value>| v.filter(|x| truthy(Some(x))).cloned().unwrap_or(Value::Null);
+    json!({
+        "id": m.id, "sheet": sheet, "markup": m.kind, "title": title, "assignee": assignee,
+        "due": nz(t.get("due")), "overdue": is_overdue(&t, day), "state": t.get("state").cloned().unwrap_or(Value::Null),
+        "created": t.get("created").cloned().unwrap_or(Value::Null), "by": nz(t.get("by")), "link": link, "closed": closed
+    })
+}
+
+/// The options `filterTasks` filters by.
+#[derive(Debug, Clone, Default)]
+pub struct FilterOpts {
+    pub state: String,
+    pub assignee: String,
+    pub overdue: bool,
+    pub sheet: String,
+    /// Some(true): only tasks with a link; Some(false): only without
+    pub linked: Option<bool>,
+    pub open: bool,
+}
+
+/// `filterTasks(markups, opts, sheetTitle, day)`.
+pub fn filter_tasks<'a>(
+    markups: &[&'a Markup],
+    opts: &FilterOpts,
+    sheet_title: Option<&dyn Fn(&str) -> String>,
+    day: &str,
+) -> Vec<&'a Markup> {
+    let lc = |x: &str| x.to_lowercase();
+    markups
+        .iter()
+        .copied()
+        .filter(|m| {
+            let Some(t) = task_of(m) else { return false };
+            if !opts.state.is_empty() && t.get("state").and_then(Value::as_str) != Some(opts.state.as_str()) {
+                return false;
+            }
+            if opts.open && t.get("state").and_then(Value::as_str) == Some("Done") {
+                return false;
+            }
+            if !opts.assignee.is_empty() {
+                let Some(a) = t.get("assignee").filter(|x| truthy(Some(x))) else { return false };
+                if opts.assignee == "assistant" || opts.assignee == "person" {
+                    if a.get("kind").and_then(Value::as_str) != Some(opts.assignee.as_str()) {
+                        return false;
+                    }
+                } else if !lc(a.get("name").and_then(Value::as_str).unwrap_or("")).contains(&lc(&opts.assignee)) {
+                    return false;
+                }
+            }
+            if opts.overdue && !is_overdue(t, day) {
+                return false;
+            }
+            if !opts.sheet.is_empty() {
+                let sh = sheet_title.map_or_else(|| m.sheet().to_string(), |f| f(m.sheet()));
+                if !lc(&sh).contains(&lc(&opts.sheet)) {
+                    return false;
+                }
+            }
+            let has_link = t.get("link").is_some_and(|l| truthy(Some(l)));
+            if opts.linked == Some(true) && !has_link {
+                return false;
+            }
+            if opts.linked == Some(false) && has_link {
+                return false;
+            }
+            true
+        })
+        .collect()
+}
+
+/// `taskCsvRow(m, sheetTitle, day)`: the CSV row of a task.
+pub fn task_csv_row(m: &Markup, sheet_title: Option<&dyn Fn(&str) -> String>, day: &str) -> Value {
+    let r = task_row(m, sheet_title, day);
+    let name = r.get("assignee").and_then(|a| a.get("name")).and_then(Value::as_str).unwrap_or("").to_string();
+    let kind = r.get("assignee").and_then(|a| a.get("kind")).and_then(Value::as_str).unwrap_or("").to_string();
+    let link = match r.get("link") {
+        Some(Value::Object(l)) if truthy(Some(&Value::Object(l.clone()))) => {
+            if l.get("kind").and_then(Value::as_str) == Some("element") {
+                let app = l.get("app").and_then(Value::as_str).unwrap_or("");
+                format!(
+                    "{}{}",
+                    if app.is_empty() { String::new() } else { format!("{app} ") },
+                    l.get("element").and_then(Value::as_str).unwrap_or("")
+                )
+            } else {
+                let label = l.get("label").and_then(Value::as_str).unwrap_or("");
+                let sheet = l.get("sheet").and_then(Value::as_str).unwrap_or("");
+                if !label.is_empty() {
+                    label.to_string()
+                } else if !sheet.is_empty() {
+                    sheet.to_string()
+                } else {
+                    "drawing area".to_string()
+                }
+            }
+        }
+        _ => String::new(),
+    };
+    let st = |v: Option<&Value>| v.and_then(Value::as_str).unwrap_or("").to_string();
+    json!({
+        "id": r.get("id").cloned().unwrap_or(Value::Null),
+        "sheet": r.get("sheet").cloned().unwrap_or(Value::Null),
+        "title": r.get("title").cloned().unwrap_or(Value::Null),
+        "assignee": name,
+        "assigneeKind": kind,
+        "due": st(r.get("due")),
+        "state": r.get("state").cloned().unwrap_or(Value::Null),
+        "overdue": if r.get("overdue").is_some_and(|x| truthy(Some(x))) { "yes" } else { "" },
+        "link": link,
+        "closedBy": r.get("closed").and_then(|c| c.get("how")).and_then(Value::as_str).unwrap_or("").to_string(),
+        "closedAt": r.get("closed").and_then(|c| c.get("at")).and_then(Value::as_str).unwrap_or("").to_string(),
+    })
+}

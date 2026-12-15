@@ -21,6 +21,18 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: tasks in the store (set, baseline, check, close)
+
+- **`cc_markup::tasks`** further (0.8 EG.64): `set_task` (make a markup a task or patch its title/assignee/due/state/link
+  in one undo step; Done writes the closing block and a Completed status reply, going back reopens; nothing in it is
+  refused), `clear_task`, `adopt_baselines` (an element link's first state becomes the baseline), `close_changed` (the
+  changed tasks closed with a Completed reply and the "Closed because the linked … changed." comment, one undo step),
+  `check_tasks` (the current-state callback: region segs, element state, gone, missing), and the rows: `task_row`,
+  `filter_tasks`, `task_csv_row`.
+- **Tests**: `tests/tasks.rs` — now 4 tests (the store operations and the undo/replies; baselines, the change check and
+  closing). The full cc-markup suite passes (50 tests).
+- **Open**: `sidecar.js`, the task tools/commands and the Tasks tab.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the task model (clean, snapshot, compare)
 
 - **`cc_markup::tasks`** (`apps/markupcraft/markup/src/tasks.rs`, MarkupCraft 0.14.0's `tasks.js`, 0.8 EG.64 — the pure
