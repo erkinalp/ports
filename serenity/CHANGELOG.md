@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the worksheet engine
+
+- **`cc_takeoff::worksheet`** (`worksheet.js`, the whole engine): the formula language (parse_expr, eval_expr, the
+  AST), clean_worksheet, run_worksheet (filter, group, sort, totals, subtotals, error cells), fields_of, to_csv,
+  to_xlsx_sheet and table_layout (paper mm), with the JS toFixed rule for a column's decimals.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/worksheet.rs` — 1 test pinned against the JS module run under node.
+  The full cc-takeoff suite passes.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the sheets PDF of a bid package
 
 - **`cc_io_takeoff::bidsheets`** (`bidsend.js` `packageSheetsPdf`): `package_sheets_pdf` (the sheets holding the

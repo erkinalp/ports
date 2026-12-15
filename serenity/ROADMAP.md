@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.takeoffcraft.25: TakeoffCraft's worksheet engine (K.9, worksheet.js) — `worksheet.rs` (the formula language, clean_worksheet, run_worksheet, fields_of, to_csv, to_xlsx_sheet, table_layout; the JS toFixed rule); 1 test pinned against the JS module run under node; full cc-takeoff suite green.
 - 2026-12-15 FP14.takeoffcraft.24: TakeoffCraft's bid package sheets PDF (K.19) — `cc_io_takeoff::bidsheets` (package_sheets_pdf, merge_pages: picked pages of the marked files merged into one PDF, references remapped, streams kept); 1 test; full cc-takeoff and cc-io-takeoff suites green.
 - 2026-12-15 FP14.takeoffcraft.23: TakeoffCraft's bid request line (K.19) — `bidsend::request_text` with `locale_datetime`/`iso_ms` (en-US and es-MX medium date + short time on the app's zone, the catalog's plural words); 1 test pinned against the JS module run under node; full cc-takeoff suite green.
 - 2026-12-15 FP14.takeoffcraft.22: TakeoffCraft's desktop bid transport (K.19) — `cc_live::bids::BidsHttp` (BidsTransport over cc_live::http; cc_live depends on cc-takeoff); 1 test with a BidsClient over a loopback stub server.

@@ -68,6 +68,7 @@ pub mod tables;
 pub mod tagqty;
 pub mod typein;
 pub mod units;
+pub mod worksheet;
 
 /// V8's `Math` functions: fdlibm (FreeBSD msun) through `libm` and cc-m3d's port of sin / cos.
 pub mod jsmath {

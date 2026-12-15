@@ -78,6 +78,20 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.9, the worksheet engine (0.10, shared `lib/worksheet`), in part.** `cc_takeoff::worksheet` is `worksheet.js`: the
+  formula language (tokenizer, `parse_expr` with the precedence and the 16 functions, `eval_expr`, the AST — the same
+  module MarkupCraft carries), `clean_worksheet` (untrusted: the `w<N>` id, the source against the host's list, the 40
+  columns with label/expr/total/dec, the group/filter only when they parse, the sort inside the columns, onSheet),
+  `run_worksheet` (the filter, the group lines with the sorted groups and a subtotal per group with a total column, the
+  sort with numbers first and localeCompare text, the per-column totals sum/count/avg/min/max, a parse error as an
+  `#ERR` cell and a listed error, the `fit` rounding as `Number(v.toFixed(dec))`), `fields_of`, `to_csv` (formula-guarded
+  cells, `\r\n` rows, the total label), `to_xlsx_sheet` (the head/total styles, the column widths, the name rules) and
+  `table_layout` (the ruled grid in paper mm: the strokes, the texts with their fit ellipsis, the right alignment of
+  numbers, the bold head/total, the height). One test (`tests/worksheet.rs`) pinned against the JS module run under
+  node (a grouped/filtered/sorted sheet with all the total kinds, a formula error, CSV/XLSX/layout, a second sheet, the
+  clean-up edge cases). Open: `tables/formula.js` (formulas as worked-out columns), the quantities engines, the
+  schedules UI.
+
 - **K.10, the office layout of the estimate (0.10 BK.149), in part.** `cc_takeoff::tables` is the one layout engine
   (`tables/table.js`, the shared canonical module: clean_layout, clean_standard, with_standard, apply_layout,
   figure_ids, to_matrix, to_csv, to_tsv, to_sheet, elements_sheet — the same engine MarkupCraft carries);
