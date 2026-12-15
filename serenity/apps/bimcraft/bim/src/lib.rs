@@ -69,6 +69,7 @@ pub mod mep_connections;
 pub mod mep_equipment;
 pub mod mep_fixtures;
 pub mod mep_flow;
+pub mod mep_follow;
 pub mod mep_inline;
 pub mod mep_network;
 pub mod mep_oem;

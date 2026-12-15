@@ -92,6 +92,7 @@ release has them, es-MX) catalog keys, then updates the records.
 | B50 | **Pipe and tube tables** — ASME B36.10M steel (23 NPS, Sch 40/80, DN), ASTM B88 copper K/L/M, ASTM D1785 PVC, ASTM F876 PEX SDR9, ASME B16.9 LR90 elbows; `sizesFor`, `nominal`, `pipeSize`, steel weights, `bendRadius`, IPC drain slopes | `app/mep/tables.js` | **landed engine** (FP14.bimcraft.51): `cc_bim::pipe_tables`, 1 test. Open: BR/ACR tables (`tables-br.js`, `tables-acr.js`) and `mep/pipes.js` wrapper with project standard |
 | B51 | **BR/ACR tables and the pipes wrapper** — NBR 5648 PVC soldável, NBR 5688 PVC esgoto SN/SR, NBR 8160 slopes; ASTM B280 ACR copper tube (coil/drawn) and metric marks; `MATERIALS`/`CLASSES`/`DEFAULT_CLASS`, project standard/`stdFor`, system materials, sizesFor/pipeSize (US+BR+ACR+spec material through `SpecRegistry`), bendRadius, drainSlope | `app/mep/tables-br.js`, `tables-acr.js`, `pipes.js` | **landed engine** (FP14.bimcraft.52): `cc_bim::mep_pipes`, 1 test from JS cases. Open: global spec-change listeners/panel wiring, ports/readRuns/regenMep, UI |
 | B52 | **Ports read, connected pairs and port checks** — `readPorts` (owner via nests/IFC2X3 relation, run/equipment roles, storey placement at/out, flow/kind/system/systemType, section size/nominal, connectedTo, fitting ports taking another run's section), `portSets`, `connectedPairs`, `sizeMismatch`, port-level `checkConnections` (open-port/open-end, kind/system/size errors) | `app/mep/ports.js`, `app/mep/connections.js` (port-join half) | **landed engine** (FP14.bimcraft.53): `cc_bim::mep_ports`, 1 test (synthetic ports + house wall ports/connection). Open: run/source/network, fixed-gone, spec/family, UFH/flex/loose checks; readRuns |
+| B53 | **Run following** — `follow(runs, moves)`: stretches a moved end's legs, carries a main in pieces, moves branches standing on a stretched leg, keeps a far fixed end with a two-corner jog (jog positions tried when the layout check refuses), runs nothing else joins move only the end; returns changed guids or None | `app/mep/follow.js` | **landed engine** (FP14.bimcraft.54): `cc_bim::mep_follow`, 1 test from JS cases (jog, main, tee, free). Open: reroute/network route, readRuns/regenMep, UI |
 
 ### Remaining slices (not started here)
 
@@ -156,7 +157,7 @@ before retrying (the host has sporadic SIGSEGVs under heavy builds).
 ## Verification run (2026-12-14)
 
 - `CARGO_TARGET_DIR=/media/erkinalp/SteamLibrary/work/targets/bimcraft CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 RUST_MIN_STACK=268435456 cargo test -p cc-bim --lib --locked`
-  → **129 passed, 0 failed** (41 pre-existing 0.5 tests + 88 new test functions: `unit_table` 6, `unit_prefs` 3,
+  → **130 passed, 0 failed** (41 pre-existing 0.5 tests + 89 new test functions: `unit_table` 6, `unit_prefs` 3,
   `number_rules` 4, `snap_core` 3, `undo_report` 2, `live_shared` 3, `curtains` 3, `snap_feats` 2, `daylight` 2,
   `daylight_sky` 2, `energy` 2, `pipe_specs` 2, `mep_sizing` 2, `mep_fixtures` 1, `mep_inline` 1, `mep_network` 1,
   `mep_carrier` 1, `mep_spools` 1, `sun` 1, `pv_sun` 1, `pv_string` 1, `appraisal` 2, `frame_asce7` 2, `display_units` 2,
