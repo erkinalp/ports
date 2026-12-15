@@ -13,9 +13,15 @@
 
 use std::collections::BTreeMap;
 
+use std::collections::{BTreeSet, HashMap};
+
+use cc_io_ifc::model::Id;
 use serde_json::{Map, Value as J, json};
 
-use crate::js::{num_str, round, str_num};
+use crate::api::R;
+use crate::draw::writer::W;
+use crate::js::{locale_cmp, num_str, round, str_num};
+use crate::wapi::P;
 
 const IN: f64 = 25.4;
 
@@ -1073,6 +1079,139 @@ pub fn equipment_item(kind: &str, values: &BTreeMap<String, J>, name: &str) -> R
     Ok(J::Object(root))
 }
 
+pub const EQ_PSET: &str = "CadCraft_MepEquipment";
+pub const PORT_PSET: &str = "CadCraft_Port";
+const EQ_CLASSES: [&str; 18] = [
+    "IFCUNITARYEQUIPMENT",
+    "IFCFAN",
+    "IFCPUMP",
+    "IFCBOILER",
+    "IFCCHILLER",
+    "IFCAIRTERMINALBOX",
+    "IFCAIRTERMINAL",
+    "IFCTANK",
+    "IFCENERGYCONVERSIONDEVICE",
+    "IFCFLOWMOVINGDEVICE",
+    "IFCFLOWCONTROLLER",
+    "IFCFLOWTERMINAL",
+    "IFCFLOWSTORAGEDEVICE",
+    "IFCPIPEFITTING",
+    "IFCFLOWFITTING",
+    "IFCSPACEHEATER",
+    "IFCVALVE",
+    "IFCFLOWMETER",
+];
+
+/// One placed equipment piece as `readEquipment` gives it (the model psets; values checked against its kind).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReadEquipment {
+    pub id: Id,
+    pub guid: String,
+    pub storey: Option<Id>,
+    pub kind: String,
+    pub values: BTreeMap<String, J>,
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub rot: f64,
+    pub tag: String,
+}
+
+fn ps_strp(ps: &HashMap<String, P>, key: &str) -> String {
+    ps.get(key).filter(|p| p.truthy()).map(|p| p.string()).unwrap_or_default()
+}
+
+/// The pset half of `readEquipment`: one element's `CadCraft_MepEquipment` map → ReadEquipment (None when the kind is
+/// unknown or its Values do not check).
+pub fn equipment_from_pset(id: Id, guid: &str, storey: Option<Id>, ps: &HashMap<String, P>) -> Option<ReadEquipment> {
+    let kind = ps_strp(ps, "Kind");
+    if !KINDS.contains(&kind.as_str()) {
+        return None;
+    }
+    let vals_txt = ps_strp(ps, "Values");
+    let given: BTreeMap<String, J> =
+        serde_json::from_str::<J>(&vals_txt).ok().and_then(|v| v.as_object().cloned()).map(|o| o.into_iter().collect()).unwrap_or_default();
+    let values = equipment_values(&kind, &given).ok()?;
+    let mm = |k: &str| ps.get(k).map(|p| p.number()).filter(|v| v.is_finite()).unwrap_or(0.0);
+    let _ = str_num;
+    Some(ReadEquipment {
+        id,
+        guid: guid.to_string(),
+        storey,
+        kind,
+        values,
+        x: mm("X"),
+        y: mm("Y"),
+        z: mm("Z"),
+        rot: mm("Rotation"),
+        tag: ps_strp(ps, "Tag"),
+    })
+}
+
+/// `readEquipment(w)`: every equipment element with a known `CadCraft_MepEquipment.Kind` (classes in table order).
+pub fn read_equipment_ifc(w: &mut W) -> R<Vec<ReadEquipment>> {
+    let so = w.storey_of()?;
+    let mut seen: BTreeSet<u64> = BTreeSet::new();
+    let mut out: Vec<ReadEquipment> = Vec::new();
+    for cls in EQ_CLASSES {
+        for id in w.api.ids(cls, false) {
+            if !seen.insert(id as u64) {
+                continue;
+            }
+            let Some(ps) = w.read_pset(id, EQ_PSET)? else { continue };
+            let Some(l) = w.line(id)? else { continue };
+            let guid = if l.a("GlobalId").truthy() { l.a("GlobalId").val().string() } else { String::new() };
+            let storey = so.get(&(id as u64)).copied();
+            if let Some(e) = equipment_from_pset(id, &guid, storey, &ps) {
+                out.push(e);
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// One `equipmentSchedule` row: placed pieces grouped by kind + values, with the built outline/port count and ids.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EquipmentScheduleRow {
+    pub kind: String,
+    pub values: BTreeMap<String, J>,
+    pub w: f64,
+    pub d: f64,
+    pub h: f64,
+    pub ports: usize,
+    pub n: usize,
+    pub ids: Vec<Id>,
+}
+
+/// `equipmentSchedule(w)`: group placed equipment by kind and values JSON; sort by kind then values JSON (locale order).
+pub fn equipment_schedule(equipment: &[ReadEquipment]) -> Vec<EquipmentScheduleRow> {
+    let mut rows: Vec<(String, EquipmentScheduleRow)> = Vec::new();
+    for e in equipment {
+        let key = format!("{}|{}", e.kind, serde_json::to_string(&e.values).unwrap_or_default());
+        if let Some((_, r)) = rows.iter_mut().find(|(k, _)| *k == key) {
+            r.n += 1;
+            r.ids.push(e.id);
+            continue;
+        }
+        let built = build_equipment(&e.kind, &e.values).map(|(_, b)| b).ok();
+        let (w, d, h, ports) = built.map(|b| (b.w, b.d, b.h, b.ports.len())).unwrap_or((0.0, 0.0, 0.0, 0));
+        rows.push((key, EquipmentScheduleRow { kind: e.kind.clone(), values: e.values.clone(), w, d, h, ports, n: 1, ids: vec![e.id] }));
+    }
+    let mut out: Vec<EquipmentScheduleRow> = rows.into_iter().map(|(_, r)| r).collect();
+    out.sort_by(|a, b| {
+        locale_cmp(&a.kind, &b.kind).then_with(|| {
+            locale_cmp(&serde_json::to_string(&a.values).unwrap_or_default(), &serde_json::to_string(&b.values).unwrap_or_default())
+        })
+    });
+    out
+}
+
+/// `equipmentSchedule(w)` on the model writer.
+pub fn equipment_schedule_ifc(w: &mut W) -> R<Vec<EquipmentScheduleRow>> {
+    let eq = read_equipment_ifc(w)?;
+    Ok(equipment_schedule(&eq))
+}
+
 /// A CSV-safe summary of a built piece's ports (name, kind, system, direction, shape, size, h, at, axis) for tests/schedules.
 pub fn port_json(p: &Port) -> J {
     serde_json::json!({
@@ -1165,5 +1304,59 @@ mod tests {
         assert_eq!(rad.get("ports").and_then(|v| v.get(0)).and_then(|p| p.get("name")).and_then(J::as_str), Some("flow"));
         let man = equipment_item("manifold", &equipment_defaults("manifold").unwrap(), "").unwrap();
         assert_eq!(man.get("ifc").and_then(|v| v.get("class")).and_then(J::as_str), Some("IfcPipeFitting"));
+    }
+    #[test]
+    fn equipment_pset_read_and_schedule() {
+        use crate::draw::editor::Editor;
+        use crate::wapi::Api;
+        use std::sync::Arc;
+        let mut ps: HashMap<String, P> = HashMap::new();
+        ps.insert("Kind".into(), P::s("pump"));
+        ps.insert("Values".into(), P::s("{\"size\":\"2\",\"system\":\"chw\"}"));
+        ps.insert("X".into(), P::Num(1000.0));
+        ps.insert("Y".into(), P::Num(2000.0));
+        ps.insert("Z".into(), P::Num(0.0));
+        ps.insert("Rotation".into(), P::Num(90.0));
+        ps.insert("Tag".into(), P::s("P1"));
+        let e = equipment_from_pset(5.0, "g1", Some(2.0), &ps).unwrap();
+        assert_eq!((e.kind.as_str(), e.x, e.y, e.rot, e.tag.as_str()), ("pump", 1000.0, 2000.0, 90.0, "P1"));
+        assert_eq!(e.values.get("size").and_then(J::as_str), Some("2"));
+        ps.insert("Kind".into(), P::s("unknown"));
+        assert!(equipment_from_pset(5.0, "g", None, &ps).is_none());
+        ps.insert("Kind".into(), P::s("pump"));
+        ps.insert("Values".into(), P::s("{\"size\":\"99\"}"));
+        assert!(equipment_from_pset(5.0, "g", None, &ps).is_none());
+
+        let mk = |id: f64, kind: &str, vals: J| ReadEquipment {
+            id,
+            guid: format!("g{id}"),
+            storey: Some(2.0),
+            kind: kind.into(),
+            values: serde_json::from_value::<J>(vals).unwrap().as_object().unwrap().clone().into_iter().collect(),
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+            rot: 0.0,
+            tag: String::new(),
+        };
+        let eqs = vec![
+            mk(1.0, "pump", json!({"size":"2","system":"chw"})),
+            mk(2.0, "fan", json!({"diameter":400,"length":600,"system":"exhaust"})),
+            mk(3.0, "pump", json!({"size":"2","system":"chw"})),
+        ];
+        let sch = equipment_schedule(&eqs);
+        assert_eq!(sch.len(), 2);
+        assert_eq!((sch[0].kind.as_str(), sch[0].n, sch[0].ports), ("fan", 1, 2));
+        assert_eq!((sch[1].kind.as_str(), sch[1].n, sch[1].ports), ("pump", 2, 2));
+        assert!((sch[1].w - ((nps_od("2").unwrap() * 6.0).max(300.0) + 100.0)).abs() < 1e-9);
+        assert_eq!(sch[1].ids, vec![1.0, 3.0]);
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
+        let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
+        {
+            let mut w = W::new(&mut ed.api).unwrap();
+            assert!(read_equipment_ifc(&mut w).unwrap().is_empty());
+            assert!(equipment_schedule_ifc(&mut w).unwrap().is_empty());
+        }
+        let _ = Api::open(Arc::from(vec![].into_boxed_slice()), 1);
     }
 }
