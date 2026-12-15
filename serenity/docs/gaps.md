@@ -83,6 +83,17 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.9, casings (`quantities/casings.js`, 0.14 MW.220), done.** `cc_takeoff::casings`: CASING_DEFAULTS (60/2400/115,
+  windows false), `clean_casings` (null unless an object; width 1–1000, stock 100–30000, frame 1–2000; nullish → default;
+  windows only when `=== true`), `stock_pieces(cuts, stock)` (cut pieces ≤ 1e-6·stock ignored, a piece longer than the
+  stock joined from whole lengths, the rest longest-first into the first room that fits), and
+  `casings_of(openings, settings)` → { rows, cuts, length, pieces, jambLength } (doors, and windows only when counted;
+  sides 1 for an outside wall else 2; a face = 2 legs (height + casing width) and a head (width + 2×casing width); one
+  face's length 2h + w + 2·width; jamb extension { length: 2h + w, width: wall − frame depth } only when above 0.5; the
+  opening's own frame depth wins over the setting; the null-settings shape keeps the JS key order). 1 test
+  (`tests/casings.rs`) pinned against the JS module run under node (defaults, 9 clean cases, 8 stock pieces, four
+  casings_of cases).
+
 - **K.9, typed data (`quantities/typedata.js`), done.** `cc_takeoff::typedata`: the basis lists (RATE_BASES 5,
   MASONRY_BASES 3, ALL_BASES 8) and BASIS_LABEL, LIMITS (name 100, size 5000, joint 100, amount 1e9, waste 100, extra 300);
   `clean_type_data(input)` → { data, errors } — null for null, ['format'] for a non-object, and per section: unit (any of

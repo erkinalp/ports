@@ -39,6 +39,7 @@ pub mod bid;
 pub mod bidsend;
 pub mod carbon;
 pub mod carbon_factors;
+pub mod casings;
 pub mod clipboard;
 pub mod collate;
 pub mod countall;
