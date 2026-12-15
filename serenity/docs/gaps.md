@@ -86,15 +86,30 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
 - **K.8, model read helpers (`modeltakeoff/read.js`), done.** `cc_takeoff::model_read`: MESH_BUDGET 1500000, `box_mesh(b)`
   (24 vertices × x y z nx ny nz + 36 indices, numbers rounded to f32 as the JS Float32Arrays), `linear_class` (the
   IfcBeam/Column/Member/Pile/Railing/PipeSegment/DuctSegment/CableSegment/CableCarrierSegment/FlowSegment/ReinforcingBar/
-  Tendon prefixes). 1 test (`tests/model_read.rs`) pinned against the JS module run under node. Open: the element read
-  over `cc_io_ifc` (typeFromNames, materialsOf, unitScales, the element loop), panel.js, view3d.js.
+  Tendon prefixes). 1 test (`tests/model_read.rs`) pinned against the JS module run under node.
+
+- **K.8, model read (`modeltakeoff/read.js`), done (FP14.takeoffcraft.46).** `cc_takeoff::model_read::read_model(bytes,
+  keep_mesh, mesh_budget)` (the workspace `ManifoldOps` solid engine) and `read_model_with_ops(bytes, &dyn SolidOps,
+  keep_mesh, mesh_budget)` (e.g. `NoSolidOps`, as a page without manifold-3d): the project name and header application,
+  the spatial structure's storeys and element → storey names (a failed structure adds `{code: "storeys"}`), the project
+  unit scales (`unitScales` for area and volume, the geometry's length unit), type lookup and `typeFromNames` (bare
+  names, the `:1234` instance number stripped, count-only or shared names), direct property and quantity sets (stated
+  Length/Height/Side/Plan/Volume quantities with Net before Gross, BodySource/ProfileSource box flag, Width/Height for
+  door and window sizes), `materialsOf` (single material, layer set and usage, list, constituents, profile sets and
+  usage), the geometry shape loop with the coordinate-to-origin matrix, Y-up metre transforms and f32 mesh vertices,
+  one `Measure` per element, placed mesh chunks under the triangle budget, box fallbacks and `capped`, door/window
+  sizes, spaces, and the element/mesh JSON in the JS shape. Tests (`tests/model_read_model.rs`, 4) pinned against the
+  JS module run under node on `assets/samples/bimcraft-house.ifc`: the full model with `NoSolidOps` (53 elements, 5
+  spaces, 18,254 triangles), the mesh/chunk summary, the 100-triangle budget (49 elements boxed) and the workspace
+  manifold engine cutting openings (18,026 triangles, booleans true). `cc-takeoff` now declares `cc-io-ifc`.
+  Open: panel.js, view3d.js.
 
 - **K.8, model read direction (recorded, FP14.takeoffcraft.44).** `modeltakeoff/read.js` in JS is handed a WebIFC object and
   the bytes; the Rust port will not port WebIFC. The workspace's shared Rust IFC reader `lib/io-ifc` (`cc_io_ifc`,
   engine_step / engine_geom / geo/*), already used by BimCraft (`libitem/ifc.rs`) and DetailCraft (`io-detail/ifc_import.rs`),
   is the read path: walk the step model for elements (classes, types, storeys, layers, materials, opening sizes, meshes,
-  boxes) into the model shape `model_measure` and `model_rows` consume (`model.elements[]`). Open: `model_read` over
-  `cc_io_ifc`, panel.js, view3d.js.
+  boxes) into the model shape `model_measure` and `model_rows` consume (`model.elements[]`). `model_read` followed in
+  FP14.takeoffcraft.46; open: panel.js, view3d.js.
 
 - **K.8, model rows (`modeltakeoff/rows.js`), done.** `cc_takeoff::model_rows`: GROUPS (the 12 IFC categories with
   their class-prefix patterns and kinds), BY, KIND_UNITS, MAX_ITEMS; `group_of`; `group_rows(model, by)` for

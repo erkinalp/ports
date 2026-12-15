@@ -4,6 +4,19 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: model read
+
+- **`cc_takeoff::model_read`** (`modeltakeoff/read.js`): `read_model` and `read_model_with_ops` over the shared
+  `cc-io-ifc` reader — project/application, storeys and the element → storey map, project unit scales, types and
+  `typeFromNames`, property/quantity sets (stated quantities, BodySource/ProfileSource box flag, door/window Width and
+  Height), `materialsOf`, the shape loop with the origin matrix and Y-up metre transform, `Measure` per element, f32
+  mesh chunks with the triangle budget, box fallbacks/capped, spaces and the JS-shaped model JSON; the workspace
+  manifold engine cuts openings (`booleans: true`), `NoSolidOps` runs the JS without-boolean path. `cc-takeoff` now
+  depends on `cc-io-ifc`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/model_read_model.rs` — 4 tests pinned against the JS module run under
+  node on `assets/samples/bimcraft-house.ifc` (full model, meshes, the 100-triangle budget, manifold openings). The
+  full cc-takeoff suite passes (46 test binaries, 0 failed).
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: model read helpers
 
 - **`cc_takeoff::model_read`** (pure helpers of `modeltakeoff/read.js`): MESH_BUDGET, box_mesh, linear_class.
