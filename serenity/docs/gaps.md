@@ -822,6 +822,17 @@ baseline is listed here.
   remainder (`stationOffsetAt`, `polyline`, `toAlignment`, `offsetAlignments()` / `offsetDeps()`), the spiral kinds, the
   template editor / corridor UI.
 
+- **The project-level point-control test (FP14.civilcraft.54).** `compute_graded` now gives the corridor assembly the
+  project's `state.templates` (JS `project.js` passes `{...asm, regions, templates: templateMap()}`); without it a project
+  corridor's template regions named their templates by id but the sweep had no template map. `tests/project_point_controls.rs`
+  grades three roads: (1) the own-alignment control hz / vt / ho / vo: the left EOP at station 500 is o 10 / z 99.5 and the
+  right side keeps the template's -2 %; (2) an offset alignment of the road as source: hz / vt / ho / vo at 0 and 500
+  (o 13 / z 99.68 and o 16 / z 99.59), the row's src oa1 and srcName; (3) the super-elevation table: the left EOP at 300
+  is at the template's o 12 with z 100.24, at 900 z 100.72, the right side untouched, the row's minRate -0.06 / maxRate
+  0.02. Each checks the section's EOP y / z and the `info.controls` rows (type, n, used, nfb). Open: the feature-template
+  sweep's assembly and the script corridor ops still carry no CtlEnv; the offset source of another parent is treated as its
+  own parent station.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

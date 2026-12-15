@@ -1080,7 +1080,14 @@ impl Project {
             }
             let al = self.alignment(a);
             let prof = self.design_profile(a);
-            let mut asm = corridor::read_assembly(a.get("corridor").unwrap_or(&Value::Null), &units);
+            // the project's corridor templates (0.9 SU.1110): the corridor object names them by id
+            let mut cj = a.get("corridor").cloned().unwrap_or(Value::Null);
+            if !arr(self.state.get("templates")).is_empty()
+                && let Some(o) = cj.as_object_mut()
+            {
+                o.insert("templates".into(), Value::Array(arr(self.state.get("templates")).to_vec()));
+            }
+            let mut asm = corridor::read_assembly(&cj, &units);
             asm.ctl_env = Some(std::sync::Arc::new(corridor::CtlEnv {
                 alignment_id: crate::js::string_of(a.get("id")),
                 alignments: ctl_alignments.clone(),

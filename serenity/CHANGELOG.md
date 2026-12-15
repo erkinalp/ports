@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Project-level point controls** (`FP14.civilcraft.54`): the project's templates now reach the corridor assembly, and the
+  three-road test grades the own-alignment, offset-alignment and super-elevation controls with their info.controls rows;
+  3 tests.
 - **Corridor point controls wired** (`FP14.civilcraft.53`): the Assembly carries `pc` and a CtlEnv (alignments / profiles /
   built offset alignments) set by compute_graded; the template sweep resolves each use's ctl and calls eval_template with the
   real control hook; the shared log becomes the corridor item's `info.controls`.
