@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 96
+
+- `FP14.modelcraft.96`: **cc-nurbs fit: corners, straightness and curveFromPolyline** (0.8 SU.747b): `corners` (split at
+  interior knots of multiplicity ≥ degree and compare end tangents), `straightness` (furthest offset along the chord if
+  the run never turns back), and `curve_from_polyline` (dedup points, detect a closed run and rotate it to a corner, split
+  at turns > corner, straight runs as lines, degree-3 interpolation per smooth run with a smooth seam for a closed run,
+  join the pieces); test covers an L polyline (two joined lines, corner kept), a collinear run (one line) and a closed
+  square (starts and ends together). The JS's rebuild-to-tolerance pass (rebuildSmooth/rebuildToTolerance) inside
+  curveFromPolyline and rebuild_to_tolerance itself remain open, as documented. All 3 nurbs_fit tests pass.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 95
 
 - `FP14.modelcraft.95`: **cc-nurbs construct extend** (0.8 SU.747b): `extend(s, edge, length)` — validate the edge, swap to u

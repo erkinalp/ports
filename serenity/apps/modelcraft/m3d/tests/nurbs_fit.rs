@@ -81,3 +81,26 @@ fn fit_many_and_surfaces() {
     assert!(d < 1e-9, "quadratic curve fit deviation {d}");
     assert!((cpoint(&c, 0.3)[1] - 0.09).abs() < 1e-9);
 }
+
+#[test]
+fn fit_polyline() {
+    // an L-shaped polyline: split at the 90° corner into two lines
+    let pts = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0]];
+    let (c, dev) = curve_from_polyline(&pts, 1e-6, core::f64::consts::FRAC_PI_6).unwrap();
+    assert!(dev < 1e-9, "L polyline deviation {dev}");
+    assert_eq!(c.cvs.len(), 3, "two joined line pieces share the corner");
+    assert!((cpoint(&c, 0.25)[0] - 0.5).abs() < 1e-6 && cpoint(&c, 0.25)[1].abs() < 1e-6);
+    // collinear points become one line with zero deviation
+    let line_pts = [[0.0, 0.0, 0.0], [0.5, 0.0, 0.0], [1.0, 0.0, 0.0]];
+    let (l, d2) = curve_from_polyline(&line_pts, 1e-6, core::f64::consts::FRAC_PI_6).unwrap();
+    assert_eq!(l.deg, 1);
+    assert!(d2 < 1e-9, "straight run deviation {d2}");
+    assert!((cpoint(&l, 0.5)[0] - 0.5).abs() < 1e-9);
+    // a closed square comes back closed with the corner kept
+    let sq = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0]];
+    let (s, d3) = curve_from_polyline(&sq, 1e-6, core::f64::consts::FRAC_PI_6).unwrap();
+    assert!(d3 < 1e-9, "closed square deviation {d3}");
+    let (a, b) = cc_m3d::nurbs_curve::domain(&s);
+    assert!(cpoint(&s, a).iter().zip(cpoint(&s, b).iter()).all(|(x, y)| (x - y).abs() < 1e-9), "closed run starts and ends together");
+    assert_eq!(curve_from_polyline(&[[0.0; 3]], 1e-6, 0.5).err(), Some("nurbs.err.cv_count"));
+}

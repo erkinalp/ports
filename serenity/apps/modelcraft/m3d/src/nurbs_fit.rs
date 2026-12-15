@@ -552,3 +552,138 @@ pub fn fit_to(
         count = max_cvs.min((count as f64 * 1.5).ceil() as usize + 1);
     }
 }
+
+/// Interior parameters where the curve turns a corner (the tangent jumps by more than `angle` radians).
+pub fn corners(c: &Curve, angle: f64) -> Vec<f64> {
+    let (a, b) = crate::nurbs_curve::domain(c);
+    let mut vals: Vec<f64> = c.knots.iter().copied().filter(|u| *u > a && *u < b).collect();
+    vals.sort_by(|x, y| x.partial_cmp(y).unwrap_or(core::cmp::Ordering::Equal));
+    vals.dedup_by(|x, y| x == y);
+    let mut out = Vec::new();
+    for u in vals {
+        let count = c.knots.iter().filter(|k| **k == u).count();
+        if count < c.deg {
+            continue;
+        }
+        let Ok((l, r)) = crate::nurbs_curve::split(c, u) else { continue };
+        let (la, lb) = crate::nurbs_curve::domain(&l);
+        let (ra, _) = crate::nurbs_curve::domain(&r);
+        let d0 = crate::nurbs_curve::derivs(&l, lb, 1);
+        let d1 = crate::nurbs_curve::derivs(&r, ra, 1);
+        let (v0, v1) = (d0[1], d1[1]);
+        let n = v::len(&v0) * v::len(&v1);
+        if n > 0.0 {
+            let ang = v::len(&v::cross(v0, v1)).atan2(v::dot(&v0, &v1));
+            if ang > angle {
+                out.push(u);
+            }
+            let _ = la;
+        }
+    }
+    out.sort_by(|x, y| x.partial_cmp(y).unwrap_or(core::cmp::Ordering::Equal));
+    out
+}
+
+/// Do the points run along the straight segment from the first to the last (within tol, never turning back)? → the
+/// furthest, or None.
+fn straightness(q: &[[f64; 3]], tol: f64) -> Option<f64> {
+    let a = q[0];
+    let b = q[q.len() - 1];
+    let d = v::sub(&b, &a);
+    let l = v::len(&d);
+    if !(l > tol) {
+        return None;
+    }
+    let e = v::mul(&d, 1.0 / l);
+    let mut max = 0.0_f64;
+    let mut last = -tol;
+    for pt in q {
+        let v = v::sub(pt, &a);
+        let s = v::dot(&v, &e);
+        let off = v::len(&v::sub(&v, &v::mul(&e, s)));
+        if off > tol || s < last - tol || s > l + tol {
+            return None;
+        }
+        last = last.max(s);
+        max = max.max(off);
+    }
+    Some(max)
+}
+
+/// `curveFromPolyline(points, tol, {corner})`: a line, or a smooth curve through the points' run, split at corners.
+/// This port keeps corners and straight runs, interpolating each smooth run at degree 3; the JS's rebuild-to-tolerance
+/// pass (rebuildToTolerance/rebuildSmooth) is open.
+pub fn curve_from_polyline(points: &[[f64; 3]], tol: f64, corner: f64) -> Result<(Curve, f64), &'static str> {
+    let mut q: Vec<[f64; 3]> = Vec::new();
+    for p in points {
+        if q.last().map_or(true, |last| v::dist(p, last) > 1e-9) {
+            q.push(*p);
+        }
+    }
+    if q.len() < 2 {
+        return Err("nurbs.err.cv_count");
+    }
+    let turn = |a: [f64; 3], b: [f64; 3], c: [f64; 3]| -> f64 {
+        let x = v::sub(&b, &a);
+        let y = v::sub(&c, &b);
+        v::len(&v::cross([x[0], x[1], x[2]], [y[0], y[1], y[2]])).atan2(v::dot(&x, &y))
+    };
+    let closed = q.len() > 3 && v::dist(&q[0], &q[q.len() - 1]) <= tol / 10.0_f64.max(1e-9);
+    if closed {
+        let ring: Vec<[f64; 3]> = q[..q.len() - 1].to_vec();
+        let n = ring.len();
+        let at = (0..n).find(|&i| {
+            let prev = ring[(i + n - 1) % n];
+            let next = ring[(i + 1) % n];
+            turn(prev, ring[i], next) > corner
+        });
+        if let Some(at) = at
+            && at > 0
+        {
+            let mut turned: Vec<[f64; 3]> = ring[at..].to_vec();
+            turned.extend_from_slice(&ring[..at]);
+            let first = turned[0];
+            turned.push(first);
+            q = turned;
+        }
+    }
+    let mut pieces: Vec<Vec<[f64; 3]>> = vec![vec![q[0]]];
+    for i in 1..q.len() {
+        if let Some(last) = pieces.last_mut() {
+            last.push(q[i]);
+        }
+        if i + 1 < q.len() && turn(q[i - 1], q[i], q[i + 1]) > corner {
+            pieces.push(vec![q[i]]);
+        }
+    }
+    let mut max_dev = 0.0_f64;
+    let mut done: Vec<Curve> = Vec::new();
+    for p in &pieces {
+        if p.len() == 2 {
+            done.push(crate::nurbs_curve::line(p[0], p[p.len() - 1]));
+            continue;
+        }
+        if let Some(d) = straightness(p, tol) {
+            max_dev = max_dev.max(d);
+            done.push(crate::nurbs_curve::line(p[0], p[p.len() - 1]));
+            continue;
+        }
+        let smooth_seam = closed && pieces.len() == 1;
+        let t = params(p, "chord");
+        let n = p.len() - 1;
+        let seam = if smooth_seam {
+            let a = v::sub(&p[1], &p[n - 1]);
+            let denom = t[1] + 1.0 - t[n - 1];
+            let s = v::mul(&a, 1.0 / denom);
+            Some([s[0], s[1], s[2]])
+        } else {
+            None
+        };
+        let c = interpolate(p, 3, "chord", Some(&t), seam, seam)?;
+        let dev = deviation(&c, p);
+        max_dev = max_dev.max(dev.max);
+        done.push(c);
+    }
+    let curve = if done.len() > 1 { crate::nurbs_curve::join(&done, tol.max(1e-6))? } else { done.remove(0) };
+    Ok((curve, max_dev))
+}
