@@ -111,3 +111,63 @@ fn vase_body_profiles_and_sections() {
         "planning itself reports left-outs; the vase refuses when nothing fits"
     );
 }
+
+fn base_opts() -> VaseOpts {
+    VaseOpts::default()
+}
+fn closed(tris: &[[[f64; 3]; 3]], prec: f64) -> usize {
+    let mut e: std::collections::HashMap<(String, String), i32> = std::collections::HashMap::new();
+    let key = |p: [f64; 3]| format!("{},{},{}", (p[0] * prec).round(), (p[1] * prec).round(), (p[2] * prec).round());
+    for [a, b, c] in tris {
+        let (ka, kb, kc) = (key(*a), key(*b), key(*c));
+        if ka != kb && kb != kc && ka != kc {
+            for (p, q) in [(ka.clone(), kb.clone()), (kb, kc.clone()), (kc, ka.clone())] {
+                *e.entry((p, q)).or_insert(0) += 1;
+            }
+        }
+    }
+    e.iter().filter(|((p, q), n)| **n != 1 || e.get(&(q.clone(), p.clone())).copied() != Some(1)).count()
+}
+
+#[test]
+fn vase_solid_base_meshes() {
+    let cases: [(&str, VaseOpts); 6] = [
+        ("belly round hollow", base_opts()),
+        ("straight", VaseOpts { body: "straight".into(), ..base_opts() }),
+        ("ribs", VaseOpts { pattern: "ribs".into(), pat_count: 24.0, pat_depth: 2.0, ..base_opts() }),
+        ("diamond", VaseOpts { pattern: "diamond".into(), pat_count: 12.0, pat_depth: 1.5, ..base_opts() }),
+        ("foot", VaseOpts { foot_height: 5.0, foot_inset: 3.0, ..base_opts() }),
+        ("solid", VaseOpts { hollow: false, ..base_opts() }),
+    ];
+    let mut res = std::collections::HashMap::new();
+    for (name, o) in &cases {
+        let r = vase_solid(o, None).unwrap();
+        assert!(closed(&r.tris, 1e5) == 0 && volume_tris(&r.tris) > 0.0, "vase {name}: closed, outward");
+        assert!(r.tris.len() <= MAX_TRIS && r.stats.triangles == r.tris.len());
+        res.insert(*name, r);
+    }
+    let st = &res["belly round hollow"].stats;
+    assert!(close(st.height, 120.0, 0.1) && close(st.width, 90.0, 0.1) && close(st.depth, 90.0, 0.1), "belly: 120 high, 90 wide");
+    let sv = &res["straight"].stats;
+    let (rr, w, f, hh, nn) = (45.0, 2.0, 2.0, 120.0, 96.0);
+    let area = |r: f64| (nn / 2.0) * r * r * (core::f64::consts::PI * 2.0 / nn).sin();
+    let want = (area(rr) * hh - area(rr - w / (core::f64::consts::PI / nn).cos()) * (hh - f)) / 1000.0;
+    assert!((sv.volume - want).abs() / want < 0.005, "straight round hollow: volume {} against formula {want}", sv.volume);
+    assert!(close(sv.thinnest.unwrap_or(f64::NAN), 2.0, 0.05), "straight round: thinnest wall near 2");
+    assert!(res["ribs"].stats.thinnest.unwrap_or(0.0) >= 2.0 - 0.1, "ribs thinnest not under wall - 0.1");
+    assert!(res["solid"].stats.thinnest.is_none(), "solid: one skin with a flat top, no wall measured");
+    assert!(!res["solid"].rings.hollow);
+    assert!(close(res["foot"].stats.height, 120.0, 0.1), "foot 5: still 120 high");
+    // refusals
+    let bad = |o: VaseOpts| vase_solid(&o, None).unwrap_err().to_string();
+    assert!(bad(VaseOpts { wall: 0.3, ..base_opts() }).starts_with("wall"));
+    assert!(bad(VaseOpts { mouth_w: Some(3.0), body: "tulip".into(), ..base_opts() }).starts_with("mouth"));
+    assert!(bad(VaseOpts { twist: 721.0, ..base_opts() }).starts_with("twist"));
+    assert!(vase_solid(&VaseOpts { twist: 720.0, ..base_opts() }, None).is_ok());
+    let cap = max_rows(96, true);
+    assert!(
+        cap > 100 && bad(VaseOpts { rows: 20.0 * ((cap + 1 + 19) / 20) as f64, ..base_opts() }).starts_with("size"),
+        "more levels than the triangle limit allows refused"
+    );
+    assert!(vase_solid(&VaseOpts { rows: 100.0, n: 96.0, ..base_opts() }, None).unwrap().tris.len() <= MAX_TRIS);
+}

@@ -2,7 +2,11 @@
 //! cross-sections (round, polygon, star, wave, outline), plan ring offsets and the level limit. The mesh builder
 //! (vaseSolid, holes, saucer, lid) is left for a later slice. Ported from `modelcraft-v0.14.0/app/vase-solid.js`.
 
+use std::cell::Cell;
+
 use serde_json::Value;
+
+use crate::gridbin::BoolOps;
 
 use crate::error::{Error, Res};
 
@@ -463,4 +467,548 @@ pub fn plan_holes(holes: &Value, floor_plan: &[[f64; 2]]) -> Res<Option<HolePlan
         }
     }
     Ok(Some(HolePlan { made, left, asked, min_r, circle: 2.0 * rc }))
+}
+
+#[derive(Clone, Debug)]
+pub struct VaseOpts {
+    pub body: String,
+    pub width: f64,
+    pub height: f64,
+    pub foot_w: Option<f64>,
+    pub mouth_w: Option<f64>,
+    pub wall: f64,
+    pub floor: f64,
+    pub rows: f64,
+    pub n: f64,
+    pub section: String,
+    pub section_opt: Value,
+    pub top: String,
+    pub top_opt: Value,
+    pub twist: f64,
+    pub pattern: String,
+    pub pat_count: f64,
+    pub pat_depth: f64,
+    pub foot_height: f64,
+    pub foot_inset: f64,
+    pub hollow: bool,
+    pub points: Vec<[f64; 2]>,
+    pub holes: Value,
+    pub holes_plan_only: bool,
+}
+impl Default for VaseOpts {
+    fn default() -> Self {
+        VaseOpts {
+            body: "belly".into(),
+            width: 90.0,
+            height: 120.0,
+            foot_w: Some(60.0),
+            mouth_w: Some(70.0),
+            wall: 2.0,
+            floor: 2.0,
+            rows: 40.0,
+            n: 96.0,
+            section: "round".into(),
+            section_opt: Value::Null,
+            top: "same".into(),
+            top_opt: Value::Null,
+            twist: 0.0,
+            pattern: "none".into(),
+            pat_count: 12.0,
+            pat_depth: 0.0,
+            foot_height: 0.0,
+            foot_inset: 0.0,
+            hollow: true,
+            points: Vec::new(),
+            holes: Value::Null,
+            holes_plan_only: false,
+        }
+    }
+}
+impl VaseOpts {
+    fn body_opts(&self) -> BodyOpts {
+        BodyOpts {
+            body: self.body.clone(),
+            width: self.width,
+            foot_w: self.foot_w,
+            mouth_w: self.mouth_w,
+            wall: self.wall,
+            rows: self.rows.max(0.0) as usize,
+            points: self.points.clone(),
+        }
+    }
+}
+
+struct ProfileFn {
+    g: Box<dyn Fn(f64) -> f64>,
+    min_r: f64,
+    held: Cell<bool>,
+}
+impl ProfileFn {
+    fn r(&self, f: f64) -> f64 {
+        let v = (self.g)(f);
+        if v < self.min_r {
+            self.held.set(true);
+            self.min_r
+        } else {
+            v
+        }
+    }
+}
+fn profile_fn(o: &VaseOpts) -> Res<(ProfileFn, Vec<[f64; 2]>)> {
+    let c = controls(&o.body_opts())?;
+    let min_r = o.wall + 1.0;
+    let g = monotone(&c.iter().map(|q| q[0]).collect::<Vec<_>>(), &c.iter().map(|q| q[1]).collect::<Vec<_>>());
+    let held = c.iter().any(|q| q[1] < min_r);
+    Ok((ProfileFn { g, min_r, held: Cell::new(held) }, c))
+}
+fn levels_of(o: &VaseOpts, rows: usize, c: &[[f64; 2]]) -> Vec<f64> {
+    let mut fs: Vec<f64> = (0..=rows).map(|k| k as f64 / rows.max(1) as f64).collect();
+    let mut top = [0.0, f64::NEG_INFINITY];
+    for q in c {
+        if q[1] > top[1] + 1e-9 {
+            top = *q;
+        }
+    }
+    if !fs.iter().any(|f| (f - top[0]).abs() < 1e-6) {
+        fs.push(top[0]);
+        fs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(core::cmp::Ordering::Equal));
+    }
+    let _ = o;
+    fs
+}
+fn smooth(s: f64) -> f64 {
+    s * s * (3.0 - 2.0 * s)
+}
+
+struct RingFn<'a> {
+    o: &'a VaseOpts,
+    n: usize,
+    pf: &'a ProfileFn,
+    sec_a: Vec<f64>,
+    sec_b: Vec<f64>,
+    held: Cell<bool>,
+}
+impl RingFn<'_> {
+    fn ring(&self, f: f64, shrink: f64) -> Vec<[f64; 2]> {
+        let twist = self.o.twist * core::f64::consts::PI / 180.0;
+        let depth = self.o.pat_depth.max(0.0);
+        let cnt = (self.o.pat_count.max(1.0)).round();
+        let r = self.pf.r(f);
+        let s = smooth(f.clamp(0.0, 1.0));
+        let ta = twist * f;
+        let (ca, sa) = (ta.cos(), ta.sin());
+        let mut pts: Vec<[f64; 2]> = Vec::with_capacity(self.n);
+        for j in 0..self.n {
+            let th = TAU * j as f64 / self.n as f64;
+            let p = match self.o.pattern.as_str() {
+                "ribs" => (1.0 + (cnt * th).cos()) / 2.0,
+                "rings" => (1.0 + (TAU * cnt * f).cos()) / 2.0,
+                "diamond" => {
+                    let ph = core::f64::consts::PI * cnt * f * 0.5;
+                    ((1.0 + (cnt * th + ph).cos()) / 2.0) * ((1.0 + (cnt * th - ph).cos()) / 2.0)
+                }
+                _ => 0.0,
+            };
+            let a = self.sec_a.get(j).copied().unwrap_or(1.0);
+            let b = self.sec_b.get(j).copied().unwrap_or(1.0);
+            let mut rho = r * (a * (1.0 - s) + b * s) - depth * p - shrink;
+            if rho < self.pf.min_r {
+                rho = self.pf.min_r;
+                self.held.set(true);
+            }
+            pts.push([rho * th.cos() * ca - rho * th.sin() * sa, rho * th.cos() * sa + rho * th.sin() * ca]);
+        }
+        pts
+    }
+}
+
+struct VBuilder {
+    v: Vec<[f64; 3]>,
+    tris: Vec<[usize; 3]>,
+}
+impl VBuilder {
+    fn new() -> VBuilder {
+        VBuilder { v: Vec::new(), tris: Vec::new() }
+    }
+    fn add(&mut self, pts: &[[f64; 2]], z: f64) -> Vec<usize> {
+        pts.iter()
+            .map(|p| {
+                self.v.push([p[0], p[1], z]);
+                self.v.len() - 1
+            })
+            .collect()
+    }
+    fn t(&mut self, a: usize, b: usize, c: usize) {
+        if a != b && b != c && a != c {
+            self.tris.push([a, b, c]);
+        }
+    }
+    fn strip(&mut self, a: &[usize], b: &[usize]) {
+        let n = a.len();
+        for j in 0..n {
+            let j1 = (j + 1) % n;
+            if let (Some(&a0), Some(&a1), Some(&b0), Some(&b1)) = (a.get(j), a.get(j1), b.get(j1), b.get(j)) {
+                self.t(a0, a1, b0);
+                self.t(a0, b0, b1);
+            }
+        }
+    }
+    fn fan(&mut self, c: usize, ring: &[usize], up: bool) {
+        let n = ring.len();
+        for j in 0..n {
+            let j1 = (j + 1) % n;
+            if let (Some(&r0), Some(&r1)) = (ring.get(j), ring.get(j1)) {
+                if up {
+                    self.t(c, r0, r1);
+                } else {
+                    self.t(c, r1, r0);
+                }
+            }
+        }
+    }
+    fn centre(&mut self, ring: &[usize], z: f64) -> usize {
+        let n = ring.len().max(1) as f64;
+        let mut x = 0.0;
+        let mut y = 0.0;
+        for i in ring {
+            if let Some(p) = self.v.get(*i) {
+                x += p[0];
+                y += p[1];
+            }
+        }
+        self.v.push([x / n, y / n, z]);
+        self.v.len() - 1
+    }
+    fn out(&self) -> Vec<[[f64; 3]; 3]> {
+        let mut r: Vec<[[f64; 3]; 3]> =
+            self.tris.iter().filter_map(|[a, b, c]| Some([*self.v.get(*a)?, *self.v.get(*b)?, *self.v.get(*c)?])).collect();
+        if volume_tris(&r) < 0.0 {
+            r = r.into_iter().map(|[a, b, c]| [a, c, b]).collect();
+        }
+        r
+    }
+}
+
+pub fn volume_tris(tris: &[[[f64; 3]; 3]]) -> f64 {
+    let mut v = 0.0;
+    for [a, b, c] in tris {
+        v += (a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6.0;
+    }
+    v
+}
+fn seg_dist(p: [f64; 3], a: [f64; 3], b: [f64; 3]) -> f64 {
+    let (abx, aby, abz) = (b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    let l = abx * abx + aby * aby + abz * abz;
+    let t = if l > 0.0 { (((p[0] - a[0]) * abx + (p[1] - a[1]) * aby + (p[2] - a[2]) * abz) / l).clamp(0.0, 1.0) } else { 0.0 };
+    (p[0] - a[0] - t * abx).hypot(p[1] - a[1] - t * aby).hypot(p[2] - a[2] - t * abz)
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct VaseStats {
+    pub width: f64,
+    pub depth: f64,
+    pub height: f64,
+    pub triangles: usize,
+    pub thinnest: Option<f64>,
+    pub overhang: f64,
+    pub volume: f64,
+    pub held: bool,
+    pub skin: usize,
+    pub rows: usize,
+    pub n: usize,
+    pub mesh: bool,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct VaseRings {
+    pub top: Vec<[f64; 2]>,
+    pub inner_top: Option<Vec<[f64; 2]>>,
+    pub foot_wide: Vec<[f64; 2]>,
+    pub foot: Option<(Vec<[f64; 2]>, Vec<[f64; 2]>)>,
+    pub floor: Option<Vec<[f64; 2]>>,
+    pub hollow: bool,
+    pub foot_h: f64,
+    pub floor_z: f64,
+    pub max_r: f64,
+    pub mouth_inner_r: f64,
+}
+#[derive(Clone, Debug)]
+pub struct VaseSolid {
+    pub tris: Vec<[[f64; 3]; 3]>,
+    pub stats: VaseStats,
+    pub rings: VaseRings,
+    pub holes: Option<HolePlan>,
+}
+
+/// `vaseSolid(o)`: the vase (or pot) as one closed solid; the drain holes are planned and, unless holes_plan_only, cut
+/// through the floor with the supplied boolean ops.
+pub fn vase_solid(o: &VaseOpts, mut ops: Option<&mut dyn BoolOps>) -> Res<VaseSolid> {
+    let hollow = o.hollow;
+    let wall = o.wall;
+    let floor = o.floor;
+    let n = (((o.n / 4.0).round() * 4.0).max(24.0)) as usize;
+    let h = o.height;
+    if hollow && !(wall >= MIN_WALL) {
+        return Err(refuse("wall", "the wall must be at least 0.4 mm"));
+    }
+    if o.twist.abs() > 720.0 {
+        return Err(refuse("twist", "the twist must be 720 degrees or less"));
+    }
+    if !(h > 0.0) || !(o.width > 0.0) {
+        return Err(refuse("profile", "the height and width must be above zero"));
+    }
+    let foot_h = o.foot_height.max(0.0);
+    let inset = o.foot_inset.max(0.0);
+    if foot_h >= h * 0.5 {
+        return Err(refuse("foot", "the foot is too high for the vase"));
+    }
+    let body_h = h - foot_h;
+    let rows = (((o.rows / 20.0).round() * 20.0) as usize).max(20).min(400).max(2);
+    let cap = max_rows(n, hollow);
+    if rows as i64 > cap {
+        return Err(refuse("size", "this makes more than 100000 triangles"));
+    }
+    let (pf, c) = profile_fn(o)?;
+    let lv = levels_of(o, rows, &c);
+    if hollow && c.last().is_some_and(|q| q[1] < wall) {
+        return Err(refuse("mouth", "the mouth is narrower than twice the wall"));
+    }
+    let sec_a = section(&o.section, n, if o.section_opt.is_null() { &Value::Null } else { &o.section_opt })?;
+    let sec_b = if o.top.is_empty() || o.top == "same" {
+        sec_a.clone()
+    } else {
+        section(&o.top, n, if o.top_opt.is_null() { &Value::Null } else { &o.top_opt })?
+    };
+    let ringf = RingFn { o, n, pf: &pf, sec_a, sec_b, held: Cell::new(false) };
+    let z_of = |f: f64| foot_h + f * body_h;
+    let mut b = VBuilder::new();
+    let outer: Vec<Vec<usize>> = lv.iter().map(|f| b.add(&ringf.ring(*f, 0.0), z_of(*f))).collect();
+    let plan: Vec<Vec<[f64; 2]>> = lv.iter().map(|f| ringf.ring(*f, 0.0)).collect();
+    let r0 = pf.r(0.0);
+    let mut foot_info: Option<(Vec<[f64; 2]>, Vec<[f64; 2]>)> = None;
+    let bottom_ring;
+    let bottom_z;
+    if o.foot_height > 0.0 {
+        let ring_w = wall.max(2.0);
+        if r0 - inset - ring_w < 1.0 {
+            return Err(refuse("foot", "the foot ring does not fit under the vase"));
+        }
+        let sa = ringf.ring(0.0, inset);
+        let sb = ringf.ring(0.0, inset + ring_w);
+        let a = b.add(&sa, 0.0);
+        let bb = b.add(&sb, 0.0);
+        let b_top = b.add(&sb, foot_h);
+        if let Some(o0) = outer.first() {
+            let a2: Vec<usize> = a.clone();
+            b.strip(&a2, o0);
+        }
+        b.strip(&bb, &a);
+        b.strip(&b_top, &bb);
+        bottom_ring = b_top;
+        bottom_z = foot_h;
+        foot_info = Some((sa, sb));
+    } else {
+        bottom_ring = outer.first().cloned().unwrap_or_default();
+        bottom_z = 0.0;
+    }
+    for k in 0..outer.len().saturating_sub(1) {
+        let a = outer[k].clone();
+        let bb = outer[k + 1].clone();
+        b.strip(&a, &bb);
+    }
+    let c0 = b.centre(&bottom_ring, bottom_z);
+    b.fan(c0, &bottom_ring, false);
+    let top = outer.last().cloned().unwrap_or_default();
+    let top_plan = plan.last().cloned().unwrap_or_default();
+    let mut inner_top_plan: Option<Vec<[f64; 2]>> = None;
+    let mut floor_plan: Option<Vec<[f64; 2]>> = None;
+    let mut thinnest: Option<f64> = None;
+    if hollow {
+        let f_floor = floor / body_h;
+        if floor < MIN_WALL {
+            return Err(refuse("wall", "the floor must be at least 0.4 mm"));
+        }
+        if f_floor >= 0.9 {
+            return Err(refuse("wall", "the floor is too thick for the vase"));
+        }
+        let rows_i = ((rows as f64 * (1.0 - f_floor)).round() as usize).max(2);
+        let mut rings_i: Vec<(f64, Vec<[f64; 2]>)> = Vec::new();
+        for m in 0..=rows_i {
+            let f = f_floor + (1.0 - f_floor) * (m as f64 / rows_i as f64);
+            let e = 1e-3;
+            let fa = (f + e).min(1.0);
+            let fb = (f - e).max(0.0);
+            let den = fa - fb;
+            let slope = if den > 0.0 {
+                let d = (pf.r(fa) - pf.r(fb)) / den / body_h;
+                1.0 / (1.0 + d * d).sqrt()
+            } else {
+                1.0
+            };
+            let pts = offset_ring(&ringf.ring(f, 0.0), -wall / slope.max(0.5));
+            rings_i.push((f, pts));
+        }
+        let inner: Vec<Vec<usize>> = rings_i.iter().map(|(f, pts)| b.add(pts, z_of(*f))).collect();
+        for m in 0..inner.len().saturating_sub(1) {
+            let a = inner[m + 1].clone();
+            let bb = inner[m].clone();
+            b.strip(&a, &bb);
+        }
+        if let Some(last) = inner.last().cloned() {
+            b.strip(&top, &last);
+        }
+        let f0 = inner.first().cloned().unwrap_or_default();
+        let z0 = z_of(rings_i.first().map_or(f_floor, |q| q.0));
+        let c1 = b.centre(&f0, z0);
+        b.fan(c1, &f0, true);
+        inner_top_plan = rings_i.last().map(|q| q.1.clone());
+        floor_plan = rings_i.first().map(|q| q.1.clone());
+        // the thinnest wall, measured: inner points against the outer rings and vertical edges near the same height
+        let mut best = f64::INFINITY;
+        let o3: Vec<Vec<[f64; 3]>> = outer.iter().map(|ids| ids.iter().filter_map(|i| b.v.get(*i).copied()).collect()).collect();
+        for (f, pts) in &rings_i {
+            let z = z_of(*f);
+            let mut k0 = 0usize;
+            while k0 + 1 < lv.len() && z_of(lv[k0 + 1]) < z {
+                k0 += 1;
+            }
+            for p0 in pts {
+                let p = [p0[0], p0[1], z];
+                let k_from = k0.saturating_sub(2);
+                let k_to = (lv.len().min(k0 + 3)).saturating_sub(1);
+                for k in k_from..=k_to {
+                    if let Some(ring) = o3.get(k) {
+                        for j in 0..n {
+                            let a = ring[j % ring.len().max(1)];
+                            let bq = ring[(j + 1) % ring.len().max(1)];
+                            best = best.min(seg_dist(p, a, bq));
+                            if k + 1 < lv.len() {
+                                let up = o3.get(k + 1).and_then(|r| r.get(j % r.len().max(1))).copied().unwrap_or(a);
+                                best = best.min(seg_dist(p, a, up));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        thinnest = Some(best);
+    } else {
+        let c1 = b.centre(&top, z_of(1.0));
+        b.fan(c1, &top, true);
+    }
+    let mut tris = b.out();
+    let skin_tris = tris.len();
+    let sk = b.v.clone();
+    let mut over = 0.0f64;
+    {
+        let mut lean = |p: [f64; 3], q: [f64; 3]| {
+            let dz = q[2] - p[2];
+            if dz <= 1e-9 {
+                return;
+            }
+            let rad = p[0].hypot(p[1]);
+            if rad == 0.0 {
+                return;
+            }
+            let d = ((q[0] - p[0]) * p[0] + (q[1] - p[1]) * p[1]) / rad;
+            if d > 0.0 {
+                over = over.max(d.atan2(dz) * 180.0 / core::f64::consts::PI);
+            }
+        };
+        for k in 0..outer.len().saturating_sub(1) {
+            for j in 0..n {
+                if let (Some(&a), Some(&bq)) = (outer[k].get(j), outer[k + 1].get(j)) {
+                    if let (Some(pa), Some(pb)) = (sk.get(a), sk.get(bq)) {
+                        lean(*pa, *pb);
+                    }
+                }
+            }
+        }
+        if let Some((sa, _)) = &foot_info
+            && let Some(o0) = outer.first()
+        {
+            for j in 0..n {
+                if let (Some(pa), Some(&id)) = (sa.get(j), o0.get(j)) {
+                    if let Some(pb) = sk.get(id) {
+                        lean([pa[0], pa[1], 0.0], *pb);
+                    }
+                }
+            }
+        }
+    }
+    let holes = if hollow { plan_holes(&o.holes, floor_plan.as_deref().unwrap_or(&[]))? } else { None };
+    if let Some(hp) = &holes {
+        if hp.made.is_empty() {
+            return Err(refuse("holes", "the holes do not fit the floor: use fewer or smaller ones"));
+        }
+        if !o.holes_plan_only {
+            let Some(ops) = ops.as_deref_mut() else { return Err(refuse("cut", "the holes need the solid library")) };
+            let mut cut: Vec<[[f64; 3]; 3]> = Vec::new();
+            let seg = 24usize;
+            let z0 = -1.0;
+            let z1 = foot_h + floor + 0.5 * floor;
+            for hole in &hp.made {
+                let mut cb = VBuilder::new();
+                let ring: Vec<[f64; 2]> = (0..seg)
+                    .map(|j| {
+                        let a = TAU * j as f64 / seg as f64;
+                        [hole.x + (hole.dia / 2.0) * a.cos(), hole.y + (hole.dia / 2.0) * a.sin()]
+                    })
+                    .collect();
+                let lo = cb.add(&ring, z0);
+                let hi = cb.add(&ring, z1);
+                cb.strip(&lo, &hi);
+                let cl = cb.centre(&lo, z0);
+                cb.fan(cl, &lo, false);
+                let ch = cb.centre(&hi, z1);
+                cb.fan(ch, &hi, true);
+                cut.extend(cb.out());
+            }
+            tris = ops.cut(&tris, &cut)?;
+        }
+    }
+    let tris = tris;
+    if tris.len() > MAX_TRIS {
+        return Err(refuse("size", "this makes more triangles than allowed"));
+    }
+    let mut lo = [f64::INFINITY; 3];
+    let mut hi = [f64::NEG_INFINITY; 3];
+    for t in &tris {
+        for p in t {
+            for k in 0..3 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+            }
+        }
+    }
+    let mouth_inner_r = inner_top_plan.as_ref().map_or(0.0, |p| p.iter().map(|q| q[0].hypot(q[1])).fold(f64::INFINITY, f64::min));
+    Ok(VaseSolid {
+        stats: VaseStats {
+            width: hi[0] - lo[0],
+            depth: hi[1] - lo[1],
+            height: hi[2] - lo[2],
+            triangles: tris.len(),
+            thinnest,
+            overhang: over,
+            volume: volume_tris(&tris) / 1000.0,
+            held: pf.held.get() || ringf.held.get(),
+            skin: skin_tris,
+            rows,
+            n,
+            mesh: tris.len() > GROUP_MAX_TRIS,
+        },
+        rings: VaseRings {
+            top: top_plan,
+            inner_top: inner_top_plan,
+            foot_wide: plan.first().cloned().unwrap_or_default(),
+            foot: foot_info,
+            floor: floor_plan,
+            hollow,
+            foot_h,
+            floor_z: foot_h + floor,
+            max_r: pf.r(0.0),
+            mouth_inner_r,
+        },
+        holes,
+        tris,
+    })
 }

@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 35
+
+- `FP14.modelcraft.35`: the **vaseSolid mesh** (0.13 MW.101): `vase_solid` with the outer rings, foot bevel/recess,
+  hollow inner rings (wall offset corrected by the profile slope), patterns ribs/rings/diamond and twist, the measured
+  thinnest wall against the outer skin, overhang, the drain holes planned and cut through `BoolOps`, stats and rings;
+  the base mesh cases (belly/straight/ribs/diamond/foot/solid) and refusals from the JS test ported. Open: the hole-cut
+  CSG assertions, saucerSolid and lidSolid, the vase dialog.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 34
 
 - `FP14.modelcraft.34`: the vase's **drain-hole layout** (0.13 MW.101): `normalize_holes` (current {mid, midDia, count,
