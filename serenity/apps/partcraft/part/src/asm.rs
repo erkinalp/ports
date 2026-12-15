@@ -909,6 +909,9 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
                 jv::set(&mut entry, k, x.clone());
             }
         }
+        if let Some(link) = crate::asm_links::read_link(p.get("link")) {
+            jv::set(&mut entry, "link", link);
+        }
         if let Some(ps) = asm.get_mut("parts") {
             jv::set(ps, pid, entry);
         }
@@ -1019,6 +1022,13 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
     if let Some(cf) = read_clash_filter(j.get("clashFilter"), &inst_ids)? {
         jv::set(&mut asm, "clashFilter", cf);
     }
+    let ids: Vec<String> = inst_ids.iter().cloned().collect();
+    if let Some(cs) = crate::asm_contact::read_contact(j.get("contactStudy"), &ids) {
+        jv::set(&mut asm, "contactStudy", cs);
+    }
+    if let Some(cg) = crate::asm_clearance::read_clearance(j.get("clearance"), &ids) {
+        jv::set(&mut asm, "clearance", cg);
+    }
     jv::set(&mut asm, "seq", jv::num(max_n + 1.0));
     let fv = file_version(&asm);
     jv::set(&mut asm, "version", jv::num(fv));
@@ -1058,5 +1068,33 @@ mod tests {
         let back = read_assembly(&Value::String(to_json(&a))).expect("reads back");
         assert_eq!(jv::arr(back.get("joints")).len(), 1);
         assert!(read_assembly(&Value::String("{\"format\":\"partcraft-assembly\",\"version\":2,\"parts\":[1]}".into())).is_err());
+    }
+
+    #[test]
+    fn clearance_contact_study_and_links_survive_a_read() {
+        let pt = part::new_part("Plate");
+        let mut a = new_assembly("A");
+        let i1 = insert_part(&mut a, Some(&pt), None, None).expect("inserted");
+        let pid = js::str_of(i1.get("part"));
+        let i2 = insert_part(&mut a, None, None, Some(&pid)).expect("second");
+        let iid = |i: &Value| js::str_of(i.get("id"));
+        jv::set(&mut a, "clearance", serde_json::json!({"gap": 0.5, "pairs": []}));
+        jv::set(
+            &mut a,
+            "contactStudy",
+            serde_json::json!({"steps": 12, "Et": null, "tol": 1e-6,
+            "pairs": [{"id": "p1", "type": "bonded", "a": {"inst": iid(&i1), "faces": []}, "b": {"inst": iid(&i2), "faces": []}, "factor": 5}]}),
+        );
+        if let Some(pe) = a.get_mut("parts").and_then(|p| p.get_mut(&pid)) {
+            jv::set(pe, "link", serde_json::json!({"file": "plate.partcraft", "hash": "0123456789abcdef", "size": 12}));
+        }
+        let raw = Value::String(to_json(&a));
+        let back = read_assembly(&raw).expect("reads back");
+        assert_eq!(back.get("clearance"), Some(&serde_json::json!({"gap": 0.5, "pairs": []})));
+        assert_eq!(back.get("contactStudy").and_then(|c| c.get("steps")).and_then(Value::as_f64), Some(12.0));
+        assert_eq!(
+            back.get("parts").and_then(|p| p.get(&pid)).and_then(|p| p.get("link")).and_then(|l| l.get("file")).and_then(Value::as_str),
+            Some("plate.partcraft")
+        );
     }
 }

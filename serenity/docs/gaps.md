@@ -126,6 +126,22 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
 
 ## PartCraft against 0.14.0
 
+- **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
+  `DEFAULT_GAP` 0.3 / `MAX_GAP` 1e4 / `MAX_CHOSEN` 200, `good_gap`, `clearance_of` (a copy, default gap),
+  `set_gap` / `set_pair` (add or change the same two parts) / `remove_pair` / `drop_instance` (apply / ask, keeping
+  `clearance` only when the gap is not 0.3 or a pair is chosen) and `read_clearance` (untrusted, instance ids, unique
+  unordered pairs). `cc_part::asm_contact` ports `asm-contact-read.js`: `new_contact`, `read_contact` (pairs capped at 40,
+  face refs at 200 with the name characters and 3 finite coordinates, ids `p\d{1,4}` unique else the JS numbering, type
+  bonded / frictionless, factor 1..1e4 else 20, `steps` rounded 1..100 else 10, `Et` null or 0..1e7, `tol` 1e-10..1e-2,
+  none without pairs), `add_pair` (next `p<n>`), `remove_pair`. `cc_part::asm_links` ports `asm-links-read.js`:
+  `read_link` (trimmed file ≤ 300, 16 lowercase hex hashes, optional `at` ≤ 40, whole `size`, `local`) and `state_of`
+  (current / changed / missing / noaccess / unchecked). `asm::read_assembly` now keeps each part's `link`, the
+  `contactStudy` and `clearance` (a gap without pairs, which needs no version change); 3 tests with a Node oracle plus a
+  read-back test; 124 cc-part tests. Open: the version 5–17 reader (chosen clearance pairs are version 11 and are
+  refused until the reader knows those versions: the version stays 4 to avoid silently dropping the unported fields),
+  `fileHash` / `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` /
+  `clashPoints` / `csvText`, contact pair faces and the contact job, and every other `asm-*` module.
+
 - **P7.10, the mesh import feature: kernel builder, `meshOf` and the part reader (FP14.partcraft.37).** `mesh_import::mesh_of`
   (decoded kept mesh + `planar_regions`, the JS four-entry cache not kept) and `kernel::feat_import` (`FEATURES.import` /
   `meshImport`): units `um`/`mm`/`cm`/`m`/`in`/`ft` and `up` `z`/`y` applied to vertices, planes and directions; the

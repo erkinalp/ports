@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.partcraft.46: P8 assembly data readers — clearance settings (`asm_clearance`), contact studies (`asm_contact`), file links (`asm_links`), kept by `read_assembly` (link, contactStudy, clearance gap); 4 tests (124 cc-part tests). Open: the rest of P8 and the version 5–17 reader.
 - 2026-12-15 FP14.partcraft.45: `text_font` layout compared byte for byte with the JS under Node (7 cases, FNV-1a hash of `JSON.stringify(layoutText(...))`; oracle script `apps/partcraft/part/tests/text_font_oracle.mjs`); 1 test (120 cc-part tests).
 - 2026-12-15 FP14.partcraft.44: font layout (`text-font.js`) and the sketch text editor — TrueType reader + Liberation fonts, layout/bake/add/change, Text tool, full panel rows, text delete; 2 tests (119 cc-part tests), UI check clean.
 - 2026-12-15 FP14.partcraft.43: sketch text editing UI — texts drawn and picked on their letters, dragged, and a properties block with x / y / angle (`part.textfields`); UI check clean. Open: text-font.js and the words/font/size/style/stencil rows.
