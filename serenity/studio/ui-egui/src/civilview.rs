@@ -317,6 +317,18 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{name: \"<layer id>\"} → the layer's features drawn as an SVG plan through the save service",
     ),
     (
+        "civil.templates",
+        "Template manager",
+        "",
+        "{} | \"off\" | {apply: <templates file>} → opens / closes the template manager, or applies a .cctemplates.json file to the project (one undo step)",
+    ),
+    (
+        "civil.templates.save",
+        "Save the project's templates",
+        "",
+        "{} → the project's corridor templates written as a .cctemplates.json file through the save service",
+    ),
+    (
         "civil.corridor.panel",
         "Corridors panel",
         "",
@@ -648,6 +660,8 @@ pub struct CivilView {
     pub gis_selection: Option<(String, Vec<usize>)>,
     /// the corridor-objects panel is open (civilcorridor.rs)
     pub corridor_panel_open: bool,
+    /// the template manager is open (civiltemplates.rs)
+    pub templates_open: bool,
     pub gis_export_format: String,
     /// the Coordinates window
     pub crs_dlg: Option<crate::civilcrs::CrsDlg>,
@@ -735,6 +749,7 @@ impl CivilView {
             gis_tools_dlg: None,
             gis_selection: None,
             corridor_panel_open: false,
+            templates_open: false,
             gis_export_format: "shp".into(),
             crs_dlg: None,
             gis3: crate::civilcrs::Gis3::default(),
@@ -2740,6 +2755,18 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         "civil.import.info" => cv.message = cv.import_info()?,
         "civil.gis.layer" => cv.gis_layer_cmd(&name)?,
         "civil.corridor" => crate::civilcorridor::corridor_command(cv, &name)?,
+        "civil.templates" => crate::civiltemplates::templates_command(cv, &name)?,
+        "civil.templates.save" => {
+            let file = cc_civil::templates::project_templates_file(&cv.project.state);
+            let bytes = serde_json::to_vec_pretty(&file).map_err(|e| format!("civil.templates.save: {e}"))?;
+            let save = app.services.save.as_mut().ok_or("civil.templates.save: saving is not available here")?;
+            let fname = "templates.cctemplates.json";
+            if save(fname, bytes)?.is_some()
+                && let Some(cv) = app.civil.as_mut()
+            {
+                cv.message = format!("templates: {} saved", fname);
+            }
+        }
         "civil.corridor.panel" => {
             cv.corridor_panel_open = name.trim() != "off";
         }
@@ -3302,6 +3329,7 @@ pub fn ui(app: &mut UiApp, ui: &mut egui::Ui) {
         crate::civilgis3::use_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilgisops::tools_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilcorridor::corridor_window(cv, ui.ctx(), &t);
+        crate::civiltemplates::templates_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilterrain::terrain_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilcad::cad_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilterrain::geotiff_window(cv, ui.ctx(), &t, &mut iacts);

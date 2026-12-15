@@ -28,6 +28,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Template manager window** (`FP14.civilcraft.69`): civil.templates (open / off / apply a file, one undo step),
+  civil.templates.save and the Templates window; UI check pending (rustc SIGSEGV).
 - **Template file applied to the project** (`FP14.civilcraft.68`): projectTemplatesFile and applyTemplatesFile (replace /
   append by id, one undo step, the notes); 1 test.
 - **Template file model** (`FP14.civilcraft.67`): templatesFile and readTemplatesFile (the format / version, the cleaned

@@ -44,6 +44,7 @@ pub mod civil3d;
 pub mod civilcad;
 pub mod civilcontour;
 pub mod civilcorridor;
+pub mod civiltemplates;
 pub mod civilcrs;
 pub mod civildialogs;
 pub mod civildrain;

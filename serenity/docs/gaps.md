@@ -952,6 +952,13 @@ baseline is listed here.
   this model, the corridor UI's richer editing and the route.js UI entry remain open; the pending cc-ui-egui test run is
   still recorded as pending.
 
+- **The template manager window (FP14.civilcraft.69).** `civil.templates` (open / off / `{apply: file}`) applies a template
+  file to the project in one undo step through `apply_templates_file`; `civil.templates.save` writes the project's
+  templates as `templates.cctemplates.json` through the save service; `civiltemplates::templates_window` lists the
+  project's templates (id, name, kind, source) with a Save file button, over `project_templates_file`. PENDING HOST
+  VERIFICATION: the `cargo check -p cc-ui-egui --tests` for this round failed on rustc 1.99 SIGSEGV in cc-engine (retried),
+  so the window's compilation and the earlier pending civil.corridor tests/fmt checks still need a quiet host.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
