@@ -23,6 +23,7 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.37`: foundation model key (`foundation`) and extra combined/edge footing tests.
 - `FP14.detailcraft.36`: foundation checkFooting (bearing, sliding, overturning, strength flexure/shear/development/depth/
   punching).
 - `FP14.detailcraft.35`: foundation settlement, pile groups, retaining walls and cleanFoundation (0.8 EG.5).

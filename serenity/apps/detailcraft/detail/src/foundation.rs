@@ -1173,5 +1173,90 @@ mod tests {
         assert_eq!(get("depth")["status"], json!("ok"));
         assert_eq!(get("development-x")["status"], json!("ok"));
         assert!((get("development-x")["vars"]["avail"].as_f64().unwrap_or(0.0) - 725.0).abs() < 1.0);
+        // #6 at 250 passes flexure
+        let mut f2def = crate::rebar::footing_defaults();
+        f2def["mat"]["barX"] = json!("#6");
+        f2def["mat"]["barY"] = json!("#6");
+        let f2 = crate::rebar::clean_footing(&f2def).expect("f2");
+        let res = super::check_footing(&f2, &json!([col(700.0)]), Some(&json!({ "qa": 400 })));
+        let getf = |r: &Value, id: &str| {
+            r["checks"].as_array().into_iter().flatten().find(|c| c["id"] == json!(id)).cloned().unwrap_or(Value::Null)
+        };
+        assert_eq!(getf(&res, "flexure-x")["status"], json!("ok"));
+        // thin footing fails punching; shallow fails depth
+        let mut thin = crate::rebar::footing_defaults();
+        thin["H"] = json!(300);
+        thin["mat"]["barX"] = json!("#6");
+        thin["mat"]["barY"] = json!("#6");
+        thin["mat"]["sX"] = json!(150);
+        thin["mat"]["sY"] = json!(150);
+        thin["mat"]["cover"] = json!(50);
+        let thin = crate::rebar::clean_footing(&thin).expect("thin");
+        let res = super::check_footing(&thin, &json!([col(700.0)]), Some(&json!({ "qa": 900 })));
+        assert_eq!(getf(&res, "punching")["status"], json!("fail"));
+        let mut shallow = crate::rebar::footing_defaults();
+        shallow["H"] = json!(250);
+        let shallow = crate::rebar::clean_footing(&shallow).expect("shallow");
+        let res = super::check_footing(&shallow, &json!([col(300.0)]), Some(&json!({})));
+        assert_eq!(getf(&res, "depth")["status"], json!("fail"));
+        // strength loads missing is a note, not a silent skip
+        let col_nostr = json!({ "x": 0, "y": 0, "cx": 400, "cy": 400, "service": { "P": 500 } });
+        let res = super::check_footing(&f, &json!([col_nostr]), Some(&json!({ "qa": 300 })));
+        let sl = getf(&res, "strength-loads");
+        assert_eq!(sl["status"], json!("note"));
+        // punching at an edge column is a note; settlement without Es is a note
+        let edge_col = json!({ "x": 0, "y": 0, "cx": 3000, "cy": 3000, "service": { "P": 500 }, "strength": { "P": 700 } });
+        let res = super::check_footing(&f, &json!([edge_col]), Some(&json!({ "qa": 300, "Es": 20 })));
+        assert_eq!(getf(&res, "punching")["vars"]["why"], json!("edge"));
+        assert_eq!(getf(&res, "punching")["status"], json!("note"));
+        let res = super::check_footing(&f, &json!([col(700.0)]), Some(&json!({ "qa": 300 })));
+        assert_eq!(getf(&res, "settlement")["status"], json!("note"));
+        // a combined footing: two columns 2 m apart on 3000 x 1500 x 700
+        let mut fc2 = crate::rebar::footing_defaults();
+        fc2["L"] = json!(3000);
+        fc2["B"] = json!(1500);
+        fc2["H"] = json!(700);
+        fc2["starters"]["on"] = json!(false);
+        fc2["mat"]["barX"] = json!("#6");
+        fc2["mat"]["barY"] = json!("#6");
+        fc2["mat"]["sX"] = json!(150);
+        fc2["mat"]["sY"] = json!(150);
+        let fc2 = crate::rebar::clean_footing(&fc2).expect("combined");
+        let two = json!([
+            { "x": -1000, "y": 0, "cx": 300, "cy": 300, "service": { "P": 500 }, "strength": { "P": 500 } },
+            { "x": 1000, "y": 0, "cx": 300, "cy": 300, "service": { "P": 500 }, "strength": { "P": 500 } }
+        ]);
+        let res = super::check_footing(&fc2, &two, Some(&json!({ "qa": 300 })));
+        let qu = 1000.0 / 4.5;
+        assert!((res["strength"]["qmax"].as_f64().unwrap_or(0.0) - qu).abs() < 0.01);
+        let mx = getf(&res, "flexure-x");
+        assert!((mx["vars"]["Mu"].as_f64().unwrap_or(0.0) * 1.5 - 125.0).abs() < 3.0);
+        assert!(mx["vars"]["at"].as_f64().unwrap_or(1.0).abs() < 0.1);
+        assert_eq!(res["checks"].as_array().into_iter().flatten().filter(|c| c["id"] == json!("punching")).count(), 2);
+        // foundation key persists through the model file
+        let mut m = crate::model::Model::new(crate::model::starter_state("S"));
+        let mut file: Value = serde_json::from_str(&m.to_json()).expect("json");
+        if let Some(o) = file.as_object_mut() {
+            o.insert(
+                "foundation".into(),
+                json!({ "soil": { "qa": 150 }, "loads": { "f1": [{ "x": 0, "service": { "P": 700 } }] }, "mats": { "f1": true } }),
+            );
+        }
+        let (back, _) = crate::model::read_model(&file).expect("read");
+        assert_eq!(back.to_value()["foundation"]["soil"]["qa"].as_f64(), Some(150.0));
+        let mut plain: Value = serde_json::from_str(&m.to_json()).expect("json");
+        if let Some(o) = plain.as_object_mut() {
+            o.remove("foundation");
+        }
+        let (plain, _) = crate::model::read_model(&plain).expect("read");
+        assert!(plain.to_value().get("foundation").is_none());
+        let _ = &mut m;
+        // reaction axes
+        let l = super::to_footing_axes(&[10000.0, -4000.0, 800000.0, 2e6, -3e6, 0.0], 0.0);
+        assert!((l["P"].as_f64().unwrap_or(0.0) - 800.0).abs() < 1e-9);
+        assert!((l["Vx"].as_f64().unwrap_or(0.0) + 10.0).abs() < 1e-9);
+        assert!((l["Vy"].as_f64().unwrap_or(0.0) - 4.0).abs() < 1e-9);
+        assert!((l["Mx"].as_f64().unwrap_or(0.0) + 2.0).abs() < 1e-9);
+        assert!((l["My"].as_f64().unwrap_or(0.0) - 3.0).abs() < 1e-9);
     }
 }

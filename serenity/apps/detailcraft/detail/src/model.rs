@@ -2068,6 +2068,11 @@ fn read_core<M: MemberSrc, C: ConnSrc, FT: Jsv>(
     if let Some(sp) = crate::supply::read_supply(&supply_v) {
         put(&mut s, "supply", sp);
     }
+    // 0.8 EG.5: foundation soil settings and column loads kept in the file
+    let foundation_v = j.get("foundation").map(|v| v.js_value().into_owned()).unwrap_or(Value::Null);
+    if let Some(fd) = crate::foundation::clean_foundation(&foundation_v) {
+        put(&mut s, "foundation", fd);
+    }
     let base_ph = if ph.is_empty() { vec![json!({ "n": 1, "name": "" })] } else { ph };
     let phases = with_used_phases(&base_ph, &s);
     put(&mut s, "phases", Value::Array(phases));

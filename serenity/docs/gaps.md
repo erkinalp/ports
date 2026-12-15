@@ -189,7 +189,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   one-way shear, development (straight/hook/too short), depth above bars and punching at interior/edge/corner sections
   with the critical perimeter helpers. Test runs the single-footing cases from test-foundation (bearing 214.4 fail,
   257.6? pass, notes, Vx→ex 79.2, sliding FS, flexure Mu 80/min 1080 fail, shear, punching, depth, development 725).
-  Open: `flexibleMat` (plate on springs) and additional combined-footing/edge tests.
+  FP14.detailcraft.37 adds the model file's `foundation` key through `clean_foundation` and extra checkFooting tests
+  (#6 flexure pass, thin punching fail, shallow depth fail, strength-loads note, edge punching note, settlement note,
+  combined footing pressure/hogging/two punching checks, reaction axes). Open: `flexibleMat` (plate on springs) and
+  remaining combined/edge details.
 - **D37, foundation settlement/piles/walls/clean (FP14.detailcraft.35).** Added `settlement` (Timogoodier corner/centre),
   `punchSection` (critical perimeter segments/J/cx/cy), `pileGroup` (elastic reactions, compression/tension checks,
   equilibrium), `retainingWall` (Rankine Ka/Pa/Ps/weights/Mr/Mo/e/base pressure; overturning/sliding/bearing checks),
