@@ -1152,12 +1152,14 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
     if let Some(nm) = crate::asm_numbering::read_numbering(j.get("numbering")) {
         jv::set(&mut asm, "numbering", nm);
     }
+    if let Some(u) = crate::drawing_units::read_units(j.get("measureUnits")) {
+        jv::set(&mut asm, "measureUnits", u.to_json());
+    }
     // The 0.12–0.14 blocks whose own readers are not ported yet (grids, patterns, mirrors, hole sets, print / pack,
     // numbering, templates, stackups, stock / laser, motion, drawing, traces, pins, notes, saved views, measure units):
     // kept verbatim so a save keeps them; their checking and the behaviours that use them stay open.
     for k in [
         "grids",
-        "measureUnits",
         "savedViews",
         "patterns",
         "mirrors",
@@ -1275,12 +1277,17 @@ mod tests {
                 {"id":"j2","type":"revolute","name":"J2","a":{"inst":"i1","plane": plane},"b":{"inst":"i2","plane": plane},"angle":0}
             ],
             "groups": [{"id":"k1","name":"Body","parts":["i1","i2"],"rel":{"i2": ident}}],
-            "couplings": [{"id":"c1","name":"Gear","type":"gear","za":20,"zb":40,"driver":{"joint":"j1","key":"angle"},"driven":{"joint":"j2","key":"angle"},"phase":0}]
+            "couplings": [{"id":"c1","name":"Gear","type":"gear","za":20,"zb":40,"driver":{"joint":"j1","key":"angle"},"driven":{"joint":"j2","key":"angle"},"phase":0}],
+            "measureUnits": {"unit":"in","style":"fraction","step":16}
         });
         let back = read_assembly(&Value::String(jv::stringify(&raw))).expect("reads back");
         assert_eq!(jv::arr(back.get("groups")).len(), 1);
         assert_eq!(jv::arr(back.get("groups")).get(0).and_then(|g| g.get("name")).and_then(Value::as_str), Some("Body"));
         assert_eq!(jv::arr(back.get("couplings")).len(), 1);
+        assert_eq!(back.get("measureUnits"), Some(&serde_json::json!({"unit":"in","style":"fraction","step":16})));
+        let mut bad_u = raw.clone();
+        jv::set(&mut bad_u, "measureUnits", serde_json::json!({"unit":"furlong"}));
+        assert!(read_assembly(&Value::String(jv::stringify(&bad_u))).is_ok());
         // the driven joint is written at once: 30 deg × (−20/40) = −15
         assert_eq!(jv::arr(back.get("joints")).get(1).and_then(|j| j.get("angle")).and_then(Value::as_f64), Some(-15.0));
         // a group on a missing instance and a coupling whose units do not fit are refused

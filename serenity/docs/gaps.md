@@ -211,8 +211,10 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   object with at least one scheme field, prefix / suffix ≤20, digits 1–8 else 4, next whole 0..1e15 else 1, auto true),
   `format_number` (pad to `digits`, ends trimmed, more digits in full), `used_numbers` (typed or the part's own number,
   lower case), `peek_number`, `next_number` (moves `next` on) and `give_numbers` (only parts without a number, in order);
-  `read_assembly` reads `numbering` and it left the verbatim list; 1 test; 137 cc-part tests. Open: the other preserved
-  blocks, `fileHash` /
+  `read_assembly` reads `numbering` and it left the verbatim list; 1 test; 137 cc-part tests. FP14.partcraft.59:
+  `read_assembly` reads `measureUnits` through the existing `drawing_units::read_units` (an invalid unit reads as none and
+  the key is left out; it left the verbatim list); the assembly test gains a round trip and an invalid-unit case; 137
+  cc-part tests. Open: the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
   `csvText`, contact pairs / job, other `asm-*` modules.
 
