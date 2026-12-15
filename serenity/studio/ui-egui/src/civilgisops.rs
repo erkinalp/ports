@@ -26,6 +26,7 @@
 
 use cc_civil::gis_run as run;
 use cc_civil::gis_symbology as gs;
+use cc_civil::js::arr;
 use serde_json::{Map, Value, json};
 
 use crate::civilview::CivilView;
@@ -252,4 +253,376 @@ pub fn move_command(cv: &mut CivilView, name: &str) -> Result<(), String> {
     } else {
         Err("gis.move: nothing changed".into())
     }
+}
+
+/// The GIS tools dialog (gis-analysis-ui, gis-symbology-ui, gis-table-ui, the layer add/move tools): tabs for Analysis,
+/// the attribute Table, Symbology and Layers; all edits go through the one-undo-step run tools.
+#[derive(Clone, Debug, Default)]
+pub struct GisToolsDlg {
+    pub tab: u8,
+    pub layer: String,
+    pub other: String,
+    pub field: String,
+    pub text: String,
+    pub dist: String,
+    pub indices: String,
+    pub row: String,
+    pub cell: String,
+    pub new_field: String,
+    pub field_type: usize,
+    pub rename_to: String,
+    pub remove: String,
+    pub target: String,
+    pub expr: String,
+    pub mode: usize,
+    pub ramp: usize,
+    pub classes: usize,
+    pub reverse: bool,
+    pub dx: String,
+    pub dy: String,
+    pub new_name: String,
+}
+
+fn layer_ids(cv: &CivilView) -> Vec<(String, String)> {
+    arr(cv.project.state.get("gis").and_then(|g| g.get("layers")))
+        .iter()
+        .filter_map(|l| Some((l.get("id")?.as_str()?.to_string(), cc_civil::js::string_or_empty(l.get("name")))))
+        .collect()
+}
+
+fn pick_layer(ui: &mut egui::Ui, id: &str, dlg: &mut GisToolsDlg, layers: &[(String, String)], label: &str) {
+    let shown = layers.iter().find(|(i, _)| i == id).map_or(id.to_string(), |(i, n)| format!("{n} ({i})"));
+    egui::ComboBox::from_id_salt(id).selected_text(shown).width(200.0).show_ui(ui, |ui| {
+        for (i, n) in layers {
+            if ui.selectable_label(dlg.layer == *i, format!("{n} ({i})")).clicked() {
+                dlg.layer = i.clone();
+            }
+        }
+    });
+    let _ = label;
+}
+
+fn pick_field(ui: &mut egui::Ui, cv: &CivilView, id: &str, dlg: &mut GisToolsDlg, label: &str) {
+    let fields: Vec<String> = arr(cv.project.state.get("gis").and_then(|g| g.get("layers")))
+        .iter()
+        .find(|l| l.get("id").and_then(Value::as_str) == Some(id))
+        .map(|l| arr(l.get("fields")).iter().filter_map(|f| f.get("name").and_then(Value::as_str).map(str::to_string)).collect())
+        .unwrap_or_default();
+    egui::ComboBox::from_id_salt(format!("{id}-{label}"))
+        .selected_text(if dlg.field.is_empty() { "—".into() } else { dlg.field.clone() })
+        .show_ui(ui, |ui| {
+            for f in &fields {
+                if ui.selectable_label(dlg.field == *f, f).clicked() {
+                    dlg.field = f.clone();
+                }
+            }
+        });
+}
+
+/// `tools_window`: the GIS tools dialog, opened by `civil.gis.tools`.
+pub fn tools_window(cv: &mut CivilView, ctx: &egui::Context, tk: &crate::theme::Tokens, acts: &mut Vec<(&'static str, String)>) {
+    let Some(mut dlg) = cv.gis_tools_dlg.take() else { return };
+    let layers = layer_ids(cv);
+    if dlg.layer.is_empty() {
+        dlg.layer = layers.first().map(|(i, _)| i.clone()).unwrap_or_default();
+    }
+    let mut open = true;
+    egui::Window::new("GIS tools").open(&mut open).default_width(620.0).show(ctx, |ui| {
+        ui.horizontal(|ui| {
+            for (tab, name) in ["Analysis", "Table", "Symbology", "Layers"].iter().enumerate() {
+                let t = u8::try_from(tab).unwrap_or(0);
+                if ui.selectable_label(dlg.tab == t, *name).clicked() {
+                    dlg.tab = t;
+                }
+            }
+        });
+        ui.separator();
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new("Layer").color(tk.text_dim));
+            pick_layer(ui, "layer", &mut dlg, &layers, "layer");
+            ui.label(egui::RichText::new("Second").color(tk.text_dim));
+            let shown = layers.iter().find(|(i, _)| *i == dlg.other).map_or("—".to_string(), |(i, n)| format!("{n} ({i})"));
+            egui::ComboBox::from_id_salt("other").selected_text(shown).width(180.0).show_ui(ui, |ui| {
+                for (i, n) in &layers {
+                    if ui.selectable_label(dlg.other == *i, format!("{n} ({i})")).clicked() {
+                        dlg.other = i.clone();
+                    }
+                }
+            });
+        });
+        ui.separator();
+        match dlg.tab {
+            0 => {
+                ui.horizontal(|ui| {
+                    ui.label("Buffer distance");
+                    ui.text_edit_singleline(&mut dlg.dist);
+                    if ui.button("Buffer").clicked() {
+                        let dist = dlg.dist.trim().parse::<f64>().unwrap_or(10.0);
+                        let r = run::buffer(&mut cv.project, &dlg.layer, &json!({ "dist": dist, "quarter": 8 }));
+                        if r.get("ok") == Some(&Value::Bool(true)) {
+                            cv.message = format!("GIS layer {} · {} feature(s)", cc_civil::js::string_of(r.get("id")), r.get("count").and_then(Value::as_u64).unwrap_or(0));
+                        } else {
+                            cv.message = token("", r.get("error").unwrap_or(&Value::Null));
+                        }
+                    }
+                    if ui.button("Calculate geometry").clicked() {
+                        let r = run::calc_geometry(&mut cv.project, &dlg.layer);
+                        cv.message = if r.get("ok") == Some(&Value::Bool(true)) { "geometry fields written".into() } else { token("", r.get("error").unwrap_or(&Value::Null)) };
+                    }
+                });
+                ui.horizontal(|ui| {
+                    { let lid = dlg.layer.clone(); pick_field(ui, cv, &lid, &mut dlg, "dissolve"); };
+                    if ui.button("Dissolve").clicked() {
+                        let f = if dlg.field.is_empty() { None } else { Some(dlg.field.as_str()) };
+                        let r = run::dissolve(&mut cv.project, &dlg.layer, f, &json!({}));
+                        cv.message = if r.get("ok") == Some(&Value::Bool(true)) { format!("dissolved → {}", cc_civil::js::string_of(r.get("id"))) } else { token("", r.get("error").unwrap_or(&Value::Null)) };
+                    }
+                    if ui.button("Intersect").clicked() && !dlg.other.is_empty() {
+                        let r = run::overlay(&mut cv.project, &dlg.layer, &dlg.other, "intersect", &json!({}));
+                        cv.message = if r.get("ok") == Some(&Value::Bool(true)) { format!("intersect → {}", cc_civil::js::string_of(r.get("id"))) } else { token("", r.get("error").unwrap_or(&Value::Null)) };
+                    }
+                    if ui.button("Join").clicked() && !dlg.other.is_empty() {
+                        let r = run::join(&mut cv.project, &dlg.layer, &dlg.other, &json!({}));
+                        cv.message = if r.get("ok") == Some(&Value::Bool(true)) { format!("join → {}", cc_civil::js::string_of(r.get("id"))) } else { token("", r.get("error").unwrap_or(&Value::Null)) };
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Select");
+                    ui.text_edit_singleline(&mut dlg.text);
+                    if ui.button("Select").clicked() {
+                        let r = run::select(&cv.project, &dlg.layer, &dlg.text);
+                        if r.get("ok") == Some(&Value::Bool(true)) {
+                            dlg.indices = arr(r.get("indices")).iter().filter_map(Value::as_u64).map(|x| x.to_string()).collect::<Vec<_>>().join(",");
+                            cv.message = format!("selected {} of {} feature(s)", arr(r.get("indices")).len(), r.get("total").and_then(Value::as_u64).unwrap_or(0));
+                        } else {
+                            cv.message = token("", r.get("error").unwrap_or(&Value::Null));
+                        }
+                    }
+                    ui.label("rows");
+                    ui.text_edit_singleline(&mut dlg.indices);
+                    if ui.button("From selection").clicked() {
+                        let ix: Vec<usize> = dlg.indices.split(',').filter_map(|x| x.trim().parse::<usize>().ok()).collect();
+                        let r = run::from_selection(&mut cv.project, &dlg.layer, &ix, &json!({}));
+                        cv.message = if r.get("ok") == Some(&Value::Bool(true)) { format!("selection → {}", cc_civil::js::string_of(r.get("id"))) } else { token("", r.get("error").unwrap_or(&Value::Null)) };
+                    }
+                });
+                ui.horizontal(|ui| {
+                    { let lid = dlg.layer.clone(); pick_field(ui, cv, &lid, &mut dlg, "stats"); };
+                    if ui.button("Statistics").clicked() {
+                        let f = if dlg.field.is_empty() { None } else { Some(dlg.field.as_str()) };
+                        let r = run::stats(&cv.project, &dlg.layer, f, None);
+                        cv.message = format!("statistics: {} group(s)", arr(r.get("rows")).len());
+                        cv.report = result_lines(&r);
+                    }
+                });
+            }
+            1 => {
+                if let Some(eng) = run::engine_layer(&cv.project, &dlg.layer) {
+                    let feats = arr(eng.get("features"));
+                    let fields = arr(eng.get("fields"));
+                    egui::ScrollArea::both().max_height(220.0).show(ui, |ui| {
+                        egui::Grid::new("cv_gis_table").striped(true).show(ui, |ui| {
+                            ui.label("#");
+                            for f in fields {
+                                ui.label(egui::RichText::new(cc_civil::js::string_of(f.get("name"))).strong());
+                            }
+                            ui.end_row();
+                            for (i, row) in feats.iter().take(100).enumerate() {
+                                ui.label(i.to_string());
+                                for f in fields {
+                                    let n = f.get("name").and_then(Value::as_str).unwrap_or("");
+                                    let v = row.get("p").and_then(|p| p.get(n)).cloned().unwrap_or(Value::Null);
+                                    ui.label(if v.is_null() { "—".to_string() } else { cc_civil::js::to_js_string(&v) });
+                                }
+                                ui.end_row();
+                            }
+                        });
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label("row");
+                        ui.text_edit_singleline(&mut dlg.row);
+                        { let lid = dlg.layer.clone(); pick_field(ui, cv, &lid, &mut dlg, "cell"); };
+                        ui.label("value");
+                        ui.text_edit_singleline(&mut dlg.cell);
+                        if ui.button("Set cell").clicked() {
+                            let i = dlg.row.trim().parse::<usize>().unwrap_or(0);
+                            let r = run::edit_cell(&mut cv.project, &dlg.layer, i, &dlg.field, &Value::String(dlg.cell.clone()));
+                            cv.message = if r.get("ok") == Some(&Value::Bool(true)) { "cell set".into() } else { token("", r.get("error").unwrap_or(&Value::Null)) };
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label("Add field");
+                        ui.text_edit_singleline(&mut dlg.new_field);
+                        egui::ComboBox::from_id_salt("gis_ftype").selected_text(["text", "number", "date", "bool"].get(dlg.field_type).copied().unwrap_or("text")).show_ui(ui, |ui| {
+                            for (k, t) in ["text", "number", "date", "bool"].iter().enumerate() {
+                                if ui.selectable_label(dlg.field_type == k, *t).clicked() {
+                                    dlg.field_type = k;
+                                }
+                            }
+                        });
+                        if ui.button("Add").clicked() {
+                            let ty = ["text", "number", "date", "bool"].get(dlg.field_type).copied().unwrap_or("text");
+                            let r = run::table_add_field(&mut cv.project, &dlg.layer, &dlg.new_field, ty);
+                            cv.message = if r.get("ok") == Some(&Value::Bool(true)) { "field added".into() } else { token("", r.get("error").unwrap_or(&Value::Null)) };
+                        }
+                        if ui.button("Remove").clicked() && !dlg.field.is_empty() {
+                            let r = run::table_remove_field(&mut cv.project, &dlg.layer, &dlg.field);
+                            cv.message = if r.get("ok") == Some(&Value::Bool(true)) { "field removed".into() } else { token("", r.get("error").unwrap_or(&Value::Null)) };
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label("Rename to");
+                        ui.text_edit_singleline(&mut dlg.rename_to);
+                        if ui.button("Rename").clicked() && !dlg.field.is_empty() {
+                            let r = run::table_rename_field(&mut cv.project, &dlg.layer, &dlg.field, &dlg.rename_to);
+                            cv.message = if r.get("ok") == Some(&Value::Bool(true)) { "field renamed".into() } else { token("", r.get("error").unwrap_or(&Value::Null)) };
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        ui.label("Calculate");
+                        { let lid = dlg.layer.clone(); pick_field(ui, cv, &lid, &mut dlg, "calc"); };
+                        ui.text_edit_singleline(&mut dlg.expr);
+                        if ui.button("Calculate").clicked() {
+                            let r = run::table_calc(&mut cv.project, &dlg.layer, &dlg.field, &dlg.expr, &json!({}));
+                            cv.message = if r.get("ok") == Some(&Value::Bool(true)) { format!("{} changed, {} empty", r.get("changed").and_then(Value::as_u64).unwrap_or(0), r.get("nulls").and_then(Value::as_u64).unwrap_or(0)) } else { token("", r.get("error").unwrap_or(&Value::Null)) };
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        if ui.button("CSV in report").clicked() {
+                            let text = run::table_csv(&cv.project, &dlg.layer, None);
+                            cv.report = text.lines().take(40).map(str::to_string).collect();
+                            cv.message = format!("GIS layer {}: {} row(s)", dlg.layer, text.lines().count());
+                        }
+                        if ui.button("Save CSV").clicked() {
+                            acts.push(("civil.gis.csvsave", dlg.layer.clone()));
+                        }
+                    });
+                }
+            }
+            2 => {
+                ui.horizontal(|ui| {
+                    let modes = ["single", "categorized", "graduated"];
+                    egui::ComboBox::from_id_salt("gis_sym_mode").selected_text(modes.get(dlg.mode).copied().unwrap_or("single")).show_ui(ui, |ui| {
+                        for (k, m) in modes.iter().enumerate() {
+                            if ui.selectable_label(dlg.mode == k, *m).clicked() {
+                                dlg.mode = k;
+                            }
+                        }
+                    });
+                    { let lid = dlg.layer.clone(); pick_field(ui, cv, &lid, &mut dlg, "sym"); };
+                    let ramps = gs::ramp_ids();
+                    egui::ComboBox::from_id_salt("gis_sym_ramp").selected_text(ramps.get(dlg.ramp).copied().unwrap_or("viridis")).show_ui(ui, |ui| {
+                        for (k, r) in ramps.iter().enumerate() {
+                            if ui.selectable_label(dlg.ramp == k, *r).clicked() {
+                                dlg.ramp = k;
+                            }
+                        }
+                    });
+                    ui.label("classes");
+                    ui.add(egui::Slider::new(&mut dlg.classes, 2..=9));
+                    ui.checkbox(&mut dlg.reverse, "reverse");
+                    if ui.button("Apply").clicked() {
+                        let mode = modes.get(dlg.mode).copied().unwrap_or("single");
+                        let ramp = ramps.get(dlg.ramp).copied().unwrap_or("viridis");
+                        let mut sym = json!({ "mode": mode, "field": dlg.field, "ramp": ramp, "classes": dlg.classes.max(2), "reverse": dlg.reverse });
+                        if mode == "single" {
+                            sym = json!({ "mode": "single", "fill": true });
+                        }
+                        if let Err(e) = table_command(cv, &json!({ "symbology": { "id": dlg.layer, "symbology": sym } }).to_string()) {
+                            cv.message = e;
+                        } else {
+                            cv.message = format!("layer {}: symbology set", dlg.layer);
+                        }
+                    }
+                    if ui.button("Clear").clicked() {
+                        let _ = table_command(cv, &json!({ "symbology": { "id": dlg.layer, "symbology": Value::Null } }).to_string());
+                    }
+                });
+                if let Some(l) = cv.gis_layers().into_iter().find(|l| l.id == dlg.layer) {
+                    ui.label(egui::RichText::new(format!("layer: {} · geom {} · fields {}", l.name, l.geom, l.fields.len())).small().color(tk.text_dim));
+                }
+            }
+            _ => {
+                ui.horizontal(|ui| {
+                    ui.label("New layer");
+                    ui.text_edit_singleline(&mut dlg.new_name);
+                    for g in ["pt", "ln", "pg"] {
+                        if ui.button(format!("Add {g}")).clicked() {
+                            let nm = if dlg.new_name.trim().is_empty() { "Layer".to_string() } else { dlg.new_name.clone() };
+                            let ids = run::add_layers(&mut cv.project, &[json!({ "name": nm, "geom": g, "fields": [], "features": [] })], "add layer", None);
+                            if let Some(id) = ids.first() {
+                                dlg.layer = id.clone();
+                                cv.message = format!("layer {id} added");
+                            }
+                        }
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Move dx");
+                    ui.text_edit_singleline(&mut dlg.dx);
+                    ui.label("dy");
+                    ui.text_edit_singleline(&mut dlg.dy);
+                    if ui.button("Move layer").clicked() {
+                        let dx = dlg.dx.trim().parse::<f64>().unwrap_or(0.0);
+                        let dy = dlg.dy.trim().parse::<f64>().unwrap_or(0.0);
+                        let id = dlg.layer.clone();
+                        let ok = transform_one(cv, &id, dx, dy);
+                        cv.message = if ok { "layer moved".into() } else { "gis: nothing moved".into() };
+                    }
+                    if ui.button("Remove layer").clicked() && !dlg.layer.is_empty() {
+                        if run::remove_layer(&mut cv.project, &dlg.layer) {
+                            cv.message = format!("layer {} removed", dlg.layer);
+                            dlg.layer.clear();
+                        }
+                    }
+                });
+            }
+        }
+        egui::ScrollArea::vertical().max_height(120.0).show(ui, |ui| {
+            for l in &cv.report {
+                ui.label(egui::RichText::new(l).small().color(tk.text_dim));
+            }
+        });
+    });
+    if open {
+        cv.gis_tools_dlg = Some(dlg);
+    }
+}
+
+/// Move just one layer by `dx`, `dy` (the Layers tab's "Move layer"), one undo step.
+fn transform_one(cv: &mut CivilView, id: &str, dx: f64, dy: f64) -> bool {
+    let before = cv.project.to_json();
+    let _ = before;
+    let was: Vec<(String, std::sync::Arc<Vec<cc_civil::gis_state::Feature>>)> = cv.project.gis_features.clone();
+    let ok = cv.project.edit_gis("Move layer", &mut |mut map, _| {
+        if let Some(slot) = map.iter_mut().find(|(k, _)| k == id) {
+            let next: Vec<cc_civil::gis_state::Feature> = slot
+                .1
+                .iter()
+                .map(|f| {
+                    let map_pos = |p: &cc_civil::gis_state::Pos| -> cc_civil::gis_state::Pos {
+                        let mut out = vec![p.first().copied().unwrap_or(0.0) + dx, p.get(1).copied().unwrap_or(0.0) + dy];
+                        if let Some(z) = p.get(2) {
+                            out.push(*z);
+                        }
+                        out
+                    };
+                    let g = f.g.as_ref().map(|g| match g {
+                        cc_civil::gis_state::Geom::Pt(p) => cc_civil::gis_state::Geom::Pt(map_pos(p)),
+                        cc_civil::gis_state::Geom::Ln(parts) => {
+                            cc_civil::gis_state::Geom::Ln(parts.iter().map(|r| r.iter().map(map_pos).collect()).collect())
+                        }
+                        cc_civil::gis_state::Geom::Pg(polys) => cc_civil::gis_state::Geom::Pg(
+                            polys.iter().map(|poly| poly.iter().map(|r| r.iter().map(map_pos).collect()).collect()).collect(),
+                        ),
+                    });
+                    cc_civil::gis_state::Feature { g, p: f.p.clone() }
+                })
+                .collect();
+            slot.1 = std::sync::Arc::new(next);
+        }
+        let _ = &was;
+        Some(map)
+    });
+    ok
 }

@@ -613,6 +613,20 @@ baseline is listed here.
   Open: the full analysis / symbology / table dialogs (tabs, layer and field pickers, the class-break editor, the table
   grid) and the vector-ui add / move dialogs; map layers (`gis-map-ui.js`).
 
+- **The GIS tools dialog (FP14.civilcraft.40).** `civil.gis.tools` opens the GIS tools window (`civilgisops::tools_window`,
+  `GisToolsDlg` on `CivilView`, closed by `civil.gis.tools off`): the tab strip Analysis / Table / Symbology / Layers,
+  the layer picker and a second layer picker. Analysis: buffer (distance typed, quarter 8), calculate geometry, dissolve
+  by the picked field, intersect and join with the second layer, select by a typed expression (rows parsed from the
+  expression's `indices`), from selection by typed row indices, statistics by the picked field. Table: the layer's grid
+  (first 100 features, values with `—` for null), set a cell by row / field / value, add a field with its type, remove
+  the picked field, rename it, calculate an expression into the picked field, CSV in the report and Save CSV (through
+  `civil.gis.csvsave` and the save service). Symbology: single / categorized / graduated, the field, the ramp, classes
+  (2–9) and reverse, apply / clear. Layers: add an empty point / line / polygon layer, move the picked layer by a typed
+  dx / dy (one undo step), remove the layer. The window shows the report lines; every edit is one undo step through the
+  run tools. Open: the map layers (`gis-map-ui.js`: WMS / ArcGIS / XYZ basemaps, the map layer dialog, the underlay and
+  the picture cache), the separate `gis-vector-ui.js` add-layer / move-layer import dialogs (the vector import dialog is
+  already ported), and the full class-break editor / colour-blindness preview the symbology tab does not show.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

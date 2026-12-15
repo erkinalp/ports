@@ -293,6 +293,12 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{name: JSON `{editCell:{id,i,field,raw} | addField:{id,name,type} | renameField:{id,from,to} | removeField:{id,name} | calc:{id,target,expression,indices,create} | csv:{id,indices} | symbology:{id,symbology}}`} → the attribute table and symbology edits of a GIS layer (one undo step each)",
     ),
     (
+        "civil.gis.tools",
+        "GIS tools dialog",
+        "",
+        "{} | \"off\" → opens (or closes) the GIS tools dialog: the Analysis, Table, Symbology and Layers tabs (one undo step each)",
+    ),
+    (
         "civil.gis.move",
         "Move GIS layers to another CRS",
         "",
@@ -618,6 +624,8 @@ pub struct CivilView {
     pub gis_pending: Vec<(String, Vec<u8>)>,
     /// GIS › Export (civilgisx.rs): the dialog and the format last used
     pub gis_export_dlg: Option<crate::civilgisx::GisExportDlg>,
+    /// the GIS tools dialog (analysis / table / symbology / layers), civilgisops.rs
+    pub gis_tools_dlg: Option<crate::civilgisops::GisToolsDlg>,
     pub gis_export_format: String,
     /// the Coordinates window
     pub crs_dlg: Option<crate::civilcrs::CrsDlg>,
@@ -702,6 +710,7 @@ impl CivilView {
             gis_import: None,
             gis_pending: Vec::new(),
             gis_export_dlg: None,
+            gis_tools_dlg: None,
             gis_export_format: "shp".into(),
             crs_dlg: None,
             gis3: crate::civilcrs::Gis3::default(),
@@ -2674,6 +2683,9 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         },
         "civil.import.info" => cv.message = cv.import_info()?,
         "civil.gis.layer" => cv.gis_layer_cmd(&name)?,
+        "civil.gis.tools" => {
+            cv.gis_tools_dlg = if name.trim() == "off" { None } else { Some(crate::civilgisops::GisToolsDlg::default()) };
+        }
         "civil.gis.analysis" => crate::civilgisops::analysis_command(cv, &name)?,
         "civil.gis.table" => crate::civilgisops::table_command(cv, &name)?,
         "civil.gis.move" => crate::civilgisops::move_command(cv, &name)?,
@@ -3214,6 +3226,7 @@ pub fn ui(app: &mut UiApp, ui: &mut egui::Ui) {
         crate::civilgisx::export_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilcrs::crs_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilgis3::use_window(cv, ui.ctx(), &t, &mut iacts);
+        crate::civilgisops::tools_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilterrain::terrain_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilcad::cad_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilterrain::geotiff_window(cv, ui.ctx(), &t, &mut iacts);

@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.civilcraft.40: GIS tools dialog (Analysis / Table / Symbology / Layers tabs) on the run tools; civil.gis.tools; UI check.
 - 2026-12-15 FP14.civilcraft.39: GIS layer wrappers (add / remove / set / transform in gis_run, moveLayers via CRS frames), feature-panel tool buttons, civil.gis.move and civil.gis.csvsave; 1 test.
 - 2026-12-15 FP14.civilcraft.38: C5 GIS on the project — gis-analysis-run / gis-table-run (new layer or table edit per undo step), layer symbology in gis_state + project file, ga.* / gs.* / gt.* script ops, civil.gis.analysis / civil.gis.table commands; 3 tests.
 - 2026-12-15 FP14.civilcraft.37: C5 GIS — gis-analysis.js, gis-symbology.js and gis-table.js: geometry / measure / statistics / query language / buffers / overlay / dissolve / spatial join; class breaks, ramps and colour-blind simulation, compile and clean symbology; table coerce, sort, filter, fields, calculator and CSV; 4 tests from the GIS analysis / table tests.
