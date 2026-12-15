@@ -247,9 +247,14 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   length with `part_units::show` in the part's unit (`sizeUnits`) and read typed text through `part_units::read` after
   `typed_size::is_formula` (0.14's size, sum, fraction and mixed-number forms), in `partfeat.rs` `typed_number` and
   `partview.rs` `set_param` / `dim_typed` (the JS `typed` / `dimTyped` paths). Errors say `ui.params.target_error` with
-  the size reader's reason. `cargo check -p cc-ui-egui --lib` passes. Open: the parameter list's own value box
-  (`lengthNames`) and the 0.14 Settings › Units dialog, and the sketch editor's live dimension labels, still use 0.5
-  formatting; no UI test binary on this host, so the wiring is type-checked only.
+  the size reader's reason. `cargo check -p cc-ui-egui --lib` passes. FP14.partcraft.40: the sketch editor's live
+  dimension labels now go through `dim_geometry_units` / `label_boxes_units` (`partsketch.rs`, called with
+  `drawing_units::read_units(part.sizeUnits)` from `partsketchui.rs`, `hit_at`, label dragging and `edit_dimension`):
+  a length label is `part_units::label(value, units)` (inches carry ", fractions / ft-in as the unit shows, mm stays
+  the number), an angle stays `fmt(value, 3) + "°"`, a driven dimension is bracketed `(…)`, and the label box width is
+  the shown text's. 1 test in `partsketch.rs` (mm / in / fraction text, driven brackets, box width; not linked on this
+  host). Open: the parameter list's own value box (`lengthNames`) and the 0.14 Settings › Units dialog rendering; no UI
+  test binary on this host, so the wiring is type-checked only.
 - **P7.3, the kernel side of the extrude extras (FP14.partcraft.11).** `kernel.rs` `feat_extrude` now calls
   `start_offset::start_frame` with the feature's own run sign (`(cut ? -1 : 1) * (reverse ? -1 : 1)`) and resolves a
   `startFace` through `resolve_plane`, so every end condition, the body range, the candidates and the named caps are

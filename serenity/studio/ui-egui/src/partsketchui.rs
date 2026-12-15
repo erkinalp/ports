@@ -579,7 +579,8 @@ fn draw_sketch(painter: &egui::Painter, rect: Rect, pv: &mut PartView, p: &Pal) 
     painter.line_segment([o - egui::vec2(9.0, 0.0), o + egui::vec2(9.0, 0.0)], Stroke::new(1.5, oc));
     painter.line_segment([o - egui::vec2(0.0, 9.0), o + egui::vec2(0.0, 9.0)], Stroke::new(1.5, oc));
     // relations and dimensions
-    let (dims, glyphs) = ed.label_boxes(&sk, &bad);
+    let units = cc_part::drawing_units::read_units(pv.part.get("sizeUnits"));
+    let (dims, glyphs) = ed.label_boxes_units(&sk, &bad, units.as_ref());
     for c in S::constraints(&sk) {
         let id = jv::s(c, "id");
         let ty = jv::s(c, "type");
@@ -593,7 +594,7 @@ fn draw_sketch(painter: &egui::Painter, rect: Rect, pv: &mut PartView, p: &Pal) 
             None
         };
         if S::is_dim(ty) {
-            let Some(g) = SK::dim_geometry(&sk, c) else { continue };
+            let Some(g) = SK::dim_geometry_units(&sk, c, units.as_ref()) else { continue };
             let col = col.unwrap_or(p.dim);
             let st = Stroke::new(1.0, col);
             for [a, b] in &g.lines {

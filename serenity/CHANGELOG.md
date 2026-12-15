@@ -27,6 +27,8 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Sketch dimension labels in the part's units** (FP14.partcraft.40): `dim_geometry_units` / `label_boxes_units`
+  (`part_units::label`, driven dimensions bracketed) wired through the sketch editor, hit test, drag and edit box.
 - **The Settings › Units dialog model** (FP14.partcraft.39): `cc_part::unit_settings` — every kind with its rows, switches,
   star, summary counts and `shell.units.*` keys.
 - **My objects network client** (FP14.partcraft.38): `MyObjectsClient` over a host `MyObjectsFetch` trait — the JS URLs,
