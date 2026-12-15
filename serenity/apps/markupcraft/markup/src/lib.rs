@@ -74,6 +74,7 @@ pub mod link;
 pub mod md_blocks;
 pub mod model;
 pub mod nfd;
+pub mod ocr;
 pub mod pages;
 pub mod pagesize;
 pub mod pen_clean;

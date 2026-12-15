@@ -265,6 +265,26 @@
   pinned against the JS module run under node (mixed lengths, units/operators, error codes and positions, name
   lookup, namesIn, hasArithmetic).
 
+- **M.14, OCR words and page state (`ocr.js`), done.** `cc_markup::ocr`: OCR_LANGS (21 interface languages, zh-Hans/zh-Hant
+  included) and OCR_CODES, OCR_DPI 300; `lang_for(locale)` (exact key, zh-TW/HK/MO → chi_tra case-insensitively, else the
+  base language, else eng), `default_langs(locale)` ([lang] or [lang, "eng"]), `clean_langs` (known codes, no repeats, at
+  most 3, else ["eng"]), `has_text` (some item whose str has a non-whitespace char); `ocr_scale(w, h, dpi, maxSide,
+  maxPixels)` (dpi/72, min with maxSide/max(w,h,1), min with sqrt(maxPixels/max(1,w·h)), at least 0.05; defaults 300/6000/
+  36e6), `media_box(bytes)` (the first /MediaBox [0 0 w h] in latin1 with the regex's whitespace and number classes),
+  `ocr_matrix(vpt, picW, picH, mediaW, mediaH)` (mul(inv(vpt), [kx,0,0,-ky,0,picH])), `ocr_items(blocks, vpt, min_conf)`
+  (each line's words with a non-blank text and confidence (nullish → 100) ≥ min_conf; the baseline line by its x0..x1
+  when not upright else the box top+1 clamped to y1; p0/p1 through the inverse viewport; the up direction kept square to
+  the baseline with the side sign; size = max(0.5, 10-pixel rise / 0.9); items {str, transform [ux·size, uy·size,
+  vx·size, vy·size, p0], width = len, height = size, hasEOL on the last word, ocr true, conf nullish null}),
+  `ocr_summary(items)` (words, mean of finite confs rounded or null), `ocr_state(entries)` (index, items, pdf || null,
+  matrix || null, langs, words, conf), `clean_ocr_state(list, n_pages)` (first 10000 entries; integer index in range;
+  items a list sliced to 50000, each with a string str ≤ 1000 UTF-16, a 6-number transform, a finite width; height a
+  finite number else 0, hasEOL boolean, conf finite or null; a pdf only with a 6-number matrix and a "%PDF-" first five
+  bytes and ≤ 32 MB; langs cleaned; the summary spread in; the map pairs with a later index replacing an earlier one).
+  1 test (`tests/ocr.rs`) pinned against the JS module run under node (constants, 12 langFor cases, defaultLangs,
+  cleanLangs, hasText, 6 ocrScale cases, 4 mediaBox byte strings, the matrix, ocrItems at minConf 0 and 85, ocrSummary,
+  ocrState, cleanOcrState with bad entries and a replaced index).
+
 - **M.14, the clause-traced report kit (`report/calc.js`), done.** `cc_markup::calc_report`: FORMAT
   'cadcraft-calc-report', VERSION 1, ENGINEER_LINE and DISCLAIMER verbatim; `meets(value, limit)` (op in <=, >=, <, > and a
   finite value, else null); `validate(r)` → { ok, errors }: format then version (a non-object gives ['no report']; arrays

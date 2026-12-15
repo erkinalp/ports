@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: OCR words on the sheet
+
+- **`cc_markup::ocr`** (`ocr.js`, 0.7.1 71.10): the language table and codes, `lang_for`, `default_langs`, `clean_langs`,
+  `has_text`, `ocr_scale`, `media_box`, `ocr_matrix`, `ocr_items`, `ocr_summary`, `ocr_state`, `clean_ocr_state`.
+- **Tests**: `apps/markupcraft/markup/tests/ocr.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the clause-traced report kit
 
 - **`cc_markup::calc_report`** (`report/calc.js`, IND.5): the constants, `meets`, `validate`, `problems_of`, `to_markdown`
