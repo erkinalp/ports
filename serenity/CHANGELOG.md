@@ -28,6 +28,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **GIS selection overlay, virtual grid and SVG** (`FP14.civilcraft.42`): selected features drawn on the plan, virtualised
+  attribute table rows, `civil.gis.svgsave` and the Save SVG button; GIS export dialog / map layers confirmed already ported.
 - **Full GIS symbology editor** (`FP14.civilcraft.41`): method, classes, point size, polygon fill, legend, ramp strip, the
   compiled-class preview with swatches / labels / counts and the colour-blindness simulation strip and swatches; map
   layers confirmed in `civilmaps.rs`.

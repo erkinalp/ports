@@ -311,6 +311,12 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{name: \"<layer id>\"} → the layer's attribute table written as a CSV file through the save service",
     ),
     (
+        "civil.gis.svgsave",
+        "Save a GIS layer as SVG",
+        "",
+        "{name: \"<layer id>\"} → the layer's features drawn as an SVG plan through the save service",
+    ),
+    (
         "civil.gis.import",
         "Import GIS layers",
         "",
@@ -626,6 +632,8 @@ pub struct CivilView {
     pub gis_export_dlg: Option<crate::civilgisx::GisExportDlg>,
     /// the GIS tools dialog (analysis / table / symbology / layers), civilgisops.rs
     pub gis_tools_dlg: Option<crate::civilgisops::GisToolsDlg>,
+    /// the analysis selection on the plan: (layer id, feature indices)
+    pub gis_selection: Option<(String, Vec<usize>)>,
     pub gis_export_format: String,
     /// the Coordinates window
     pub crs_dlg: Option<crate::civilcrs::CrsDlg>,
@@ -711,6 +719,7 @@ impl CivilView {
             gis_pending: Vec::new(),
             gis_export_dlg: None,
             gis_tools_dlg: None,
+            gis_selection: None,
             gis_export_format: "shp".into(),
             crs_dlg: None,
             gis3: crate::civilcrs::Gis3::default(),
@@ -1746,6 +1755,38 @@ impl CivilView {
             }
             Some(Sel::Catchment(_)) | None => {}
         }
+        // the analysis selection (gis-analysis-ui.js): every selected feature drawn wide, the table / Select tab sets it
+        if let Some((lid, indices)) = self.gis_selection.clone()
+            && self.gis_layers().iter().any(|l| l.id == lid && l.visible)
+        {
+            let feats = cc_io_civil::gis_layers::features_of(&self.project.gis_features, &lid);
+            let sel: Vec<&cc_civil::gis_state::Feature> = indices.iter().filter_map(|i| feats.get(*i)).collect();
+            if sel.len() <= 5000 {
+                for f in sel {
+                    match &f.g {
+                        Some(cc_civil::gis_state::Geom::Pt(c)) => {
+                            let q = s(c.first().copied().unwrap_or(0.0), c.get(1).copied().unwrap_or(0.0));
+                            painter.circle_stroke(q, 9.0, egui::Stroke::new(2.5, act));
+                        }
+                        Some(cc_civil::gis_state::Geom::Ln(parts)) => {
+                            for part in parts {
+                                let pts: Vec<Pos2> =
+                                    part.iter().map(|p| s(p.first().copied().unwrap_or(0.0), p.get(1).copied().unwrap_or(0.0))).collect();
+                                painter.add(egui::Shape::line(pts, egui::Stroke::new(3.0, act)));
+                            }
+                        }
+                        Some(cc_civil::gis_state::Geom::Pg(polys)) => {
+                            for r in polys.iter().flatten() {
+                                let pts: Vec<Pos2> =
+                                    r.iter().map(|p| s(p.first().copied().unwrap_or(0.0), p.get(1).copied().unwrap_or(0.0))).collect();
+                                painter.add(egui::Shape::line(pts, egui::Stroke::new(3.0, act)));
+                            }
+                        }
+                        None => {}
+                    }
+                }
+            }
+        }
         if let Some(p) = self.hover_pt.and_then(|i| self.project.points.get(i)) {
             painter.circle_stroke(s(p.x, p.y), 7.0, egui::Stroke::new(1.5, act));
         }
@@ -2689,6 +2730,20 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         "civil.gis.analysis" => crate::civilgisops::analysis_command(cv, &name)?,
         "civil.gis.table" => crate::civilgisops::table_command(cv, &name)?,
         "civil.gis.move" => crate::civilgisops::move_command(cv, &name)?,
+        "civil.gis.svgsave" => {
+            let id = name.trim();
+            let svg = crate::civilgisops::layer_svg(&cv.project, id);
+            if svg.is_empty() {
+                return Err(format!("civil.gis.svgsave: no GIS layer {id}"));
+            }
+            let save = app.services.save.as_mut().ok_or("civil.gis.svgsave: saving is not available here")?;
+            let fname = format!("gis-{id}.svg");
+            if save(&fname, svg.into_bytes())?.is_some()
+                && let Some(cv) = app.civil.as_mut()
+            {
+                cv.message = format!("GIS layer {id}: SVG saved");
+            }
+        }
         "civil.gis.csvsave" => {
             let id = name.trim();
             let csv = cc_civil::gis_run::table_csv(&cv.project, id, None);

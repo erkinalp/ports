@@ -640,6 +640,18 @@ baseline is listed here.
   layouts (the tools dialog gives one compact form), the virtualised attribute table beyond the first 100 rows, and
   manual class-break editing (the JS derives breaks only from the method and class count).
 
+- **GIS selection overlay, virtualised grid and SVG export (FP14.civilcraft.42).** The Select tool and the table's selection
+  now set `CivilView::gis_selection` and the plan draws every selected feature wide in the action colour (up to 5,000
+  features; points circled, lines and polygon rings stroked, only the layer visible). The attribute table draws its
+  rows through `ScrollArea::show_rows` (virtualised: only the visible row range is rendered), so all features are
+  reachable beyond the first 100. `civil.gis.svgsave` (`layer_svg`) writes a GIS layer as an SVG plan: the features'
+  bounds fitted to 900 × 600, the layer colour token, points as circles, lines and polygon rings as paths (polygons with a
+  light fill), grouped in `<g data-layer>`, through the save service (`gis-<id>.svg`); the Table tab has a Save SVG
+  button. Manual class-break editing is not in the JS (`gis-symbology-ui.js` derives the breaks only from the method
+  and class count), so there was none to port. The GIS export dialog (shp / gpkg / geojson / kml / kmz) was already in
+  `civilgisx.rs`. Open: the full analysis-tab layouts (compact forms in the tools dialog) and the table's cell keyboard
+  focus / selection range.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

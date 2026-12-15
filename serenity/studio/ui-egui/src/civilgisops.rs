@@ -399,8 +399,10 @@ pub fn tools_window(cv: &mut CivilView, ctx: &egui::Context, tk: &crate::theme::
                     if ui.button("Select").clicked() {
                         let r = run::select(&cv.project, &dlg.layer, &dlg.text);
                         if r.get("ok") == Some(&Value::Bool(true)) {
-                            dlg.indices = arr(r.get("indices")).iter().filter_map(Value::as_u64).map(|x| x.to_string()).collect::<Vec<_>>().join(",");
-                            cv.message = format!("selected {} of {} feature(s)", arr(r.get("indices")).len(), r.get("total").and_then(Value::as_u64).unwrap_or(0));
+                            let sel: Vec<usize> = arr(r.get("indices")).iter().filter_map(Value::as_u64).filter_map(|x| usize::try_from(x).ok()).collect();
+                            dlg.indices = sel.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(",");
+                            cv.message = format!("selected {} of {} feature(s)", sel.len(), r.get("total").and_then(Value::as_u64).unwrap_or(0));
+                            cv.gis_selection = Some((dlg.layer.clone(), sel));
                         } else {
                             cv.message = token("", r.get("error").unwrap_or(&Value::Null));
                         }
@@ -422,19 +424,26 @@ pub fn tools_window(cv: &mut CivilView, ctx: &egui::Context, tk: &crate::theme::
                         cv.report = result_lines(&r);
                     }
                 });
+                if let Some((lid, ix)) = &cv.gis_selection {
+                    ui.label(egui::RichText::new(format!("selected: {} feature(s) of {lid}", ix.len())).small().color(tk.text_dim));
+                }
             }
             1 => {
                 if let Some(eng) = run::engine_layer(&cv.project, &dlg.layer) {
                     let feats = arr(eng.get("features"));
                     let fields = arr(eng.get("fields"));
-                    egui::ScrollArea::both().max_height(220.0).show(ui, |ui| {
+                    egui::Grid::new("cv_gis_table_head").striped(true).show(ui, |ui| {
+                        ui.label("#");
+                        for f in fields {
+                            ui.label(egui::RichText::new(cc_civil::js::string_of(f.get("name"))).strong());
+                        }
+                        ui.end_row();
+                    });
+                    let row_h = ui.text_style_height(&egui::TextStyle::Body) + ui.spacing().item_spacing.y;
+                    egui::ScrollArea::both().max_height(220.0).show_rows(ui, row_h, feats.len(), |ui, range| {
                         egui::Grid::new("cv_gis_table").striped(true).show(ui, |ui| {
-                            ui.label("#");
-                            for f in fields {
-                                ui.label(egui::RichText::new(cc_civil::js::string_of(f.get("name"))).strong());
-                            }
-                            ui.end_row();
-                            for (i, row) in feats.iter().take(100).enumerate() {
+                            for i in range {
+                                let Some(row) = feats.get(i) else { continue };
                                 ui.label(i.to_string());
                                 for f in fields {
                                     let n = f.get("name").and_then(Value::as_str).unwrap_or("");
@@ -502,6 +511,9 @@ pub fn tools_window(cv: &mut CivilView, ctx: &egui::Context, tk: &crate::theme::
                         }
                         if ui.button("Save CSV").clicked() {
                             acts.push(("civil.gis.csvsave", dlg.layer.clone()));
+                        }
+                        if ui.button("Save SVG").clicked() {
+                            acts.push(("civil.gis.svgsave", dlg.layer.clone()));
                         }
                     });
                 }
@@ -762,4 +774,87 @@ fn hex_color(h: &str) -> egui::Color32 {
         return egui::Color32::from_rgb(((n >> 16) & 255) as u8, ((n >> 8) & 255) as u8, (n & 255) as u8);
     }
     egui::Color32::GRAY
+}
+
+/// The SVG plan of one GIS layer (the plan export beyond the attribute CSV): its features' bounds fitted to 900 x 600,
+/// polygons and lines stroked in the layer's colour token and points as circles, grouped in one `<g data-layer>`.
+pub fn layer_svg(project: &cc_civil::project::Project, id: &str) -> String {
+    let layers = arr(project.state.get("gis").and_then(|g| g.get("layers"))).to_vec();
+    let Some(l) = layers.iter().find(|l| l.get("id").and_then(Value::as_str) == Some(id)) else { return String::new() };
+    let feats = cc_io_civil::gis_layers::features_of(&project.gis_features, id);
+    if feats.is_empty() {
+        return String::new();
+    }
+    let Some(b) = cc_io_civil::gis_layers::layer_bounds(feats) else { return String::new() };
+    let w = (b.max_x - b.min_x).max(1e-9);
+    let h = (b.max_y - b.min_y).max(1e-9);
+    let (vw, vh) = (900.0, 600.0);
+    let k = (vw / w).min(vh / h) * 0.9;
+    let ox = (vw - w * k) / 2.0;
+    let oy = (vh - h * k) / 2.0;
+    let x = |px: f64| ox + (px - b.min_x) * k;
+    let y = |py: f64| vh - (oy + (py - b.min_y) * k);
+    let color = match l.get("color").and_then(Value::as_str).unwrap_or("blue") {
+        "red" => "#b3122e",
+        "green" => "#17703a",
+        "orange" => "#a84a00",
+        "magenta" => "#9a1f86",
+        "cyan" => "#00707e",
+        "ochre" => "#8a6200",
+        _ => "#1e48c8",
+    };
+    let mut out = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 900 600\" width=\"900\" height=\"600\" font-family=\"sans-serif\"><rect width=\"900\" height=\"600\" fill=\"#fff\"/><g data-layer=\"{}\" fill=\"none\" stroke=\"{color}\" stroke-width=\"1.5\">",
+        cc_civil::js::string_or_empty(l.get("name"))
+    );
+    for f in feats {
+        let Some(g) = f.g.as_ref() else { continue };
+        match g {
+            cc_civil::gis_state::Geom::Pt(c) => {
+                let px = x(c.first().copied().unwrap_or(0.0));
+                let py = y(c.get(1).copied().unwrap_or(0.0));
+                out.push_str(&format!(
+                    "<circle cx=\"{}\" cy=\"{}\" r=\"3\" fill=\"{color}\"/>",
+                    cc_civil::js::to_fixed(px, 2),
+                    cc_civil::js::to_fixed(py, 2)
+                ));
+            }
+            cc_civil::gis_state::Geom::Ln(parts) => {
+                for part in parts {
+                    let d: Vec<String> = part
+                        .iter()
+                        .enumerate()
+                        .map(|(i, p)| {
+                            format!(
+                                "{}{} {}",
+                                if i == 0 { "M" } else { "L" },
+                                cc_civil::js::to_fixed(x(p.first().copied().unwrap_or(0.0)), 2),
+                                cc_civil::js::to_fixed(y(p.get(1).copied().unwrap_or(0.0)), 2)
+                            )
+                        })
+                        .collect();
+                    out.push_str(&format!("<path d=\"{}\" fill=\"none\"/>", d.join("")));
+                }
+            }
+            cc_civil::gis_state::Geom::Pg(polys) => {
+                for ring in polys.iter().flatten() {
+                    let d: Vec<String> = ring
+                        .iter()
+                        .enumerate()
+                        .map(|(i, p)| {
+                            format!(
+                                "{}{} {}",
+                                if i == 0 { "M" } else { "L" },
+                                cc_civil::js::to_fixed(x(p.first().copied().unwrap_or(0.0)), 2),
+                                cc_civil::js::to_fixed(y(p.get(1).copied().unwrap_or(0.0)), 2)
+                            )
+                        })
+                        .collect();
+                    out.push_str(&format!("<path d=\"{}Z\" fill-rule=\"evenodd\" fill-opacity=\"0.12\"/>", d.join("")));
+                }
+            }
+        }
+    }
+    out.push_str("</g></svg>");
+    out
 }
