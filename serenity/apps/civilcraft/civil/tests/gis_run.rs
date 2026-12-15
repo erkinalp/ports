@@ -222,3 +222,64 @@ fn the_table_edits_are_undo_steps_and_follow_renames() {
     let lres = cc_civil::script_gis::handle(&mut reg, &lcall).expect("op").expect("ok");
     assert_eq!(lres["breaks"], json!([1.0, 2.0, 3.0]));
 }
+
+#[test]
+fn the_layer_wrappers_add_move_set_and_remove() {
+    let mut p = project();
+    // setLayer: colour, name, label, symbology
+    assert!(run::set_layer(&mut p, "g1", &json!({ "color": "red" })));
+    assert_eq!(layer(&p, "g1")["color"], json!("red"));
+    assert!(run::set_layer(&mut p, "g1", &json!({ "name": "Lots" })));
+    assert_eq!(layer(&p, "g1")["name"], json!("Lots"));
+    assert!(run::set_layer(&mut p, "g1", &json!({ "label": "VALUE" })));
+    assert_eq!(layer(&p, "g1")["label"]["field"], json!("VALUE"));
+    assert!(!run::set_layer(&mut p, "g1", &json!({ "label": "GONE" })), "a label on a gone field is refused");
+    assert!(run::set_layer(&mut p, "g1", &json!({ "symbology": { "mode": "categorized", "field": "ID", "ramp": "okabe" } })));
+    assert_eq!(layer(&p, "g1")["symbology"]["field"], json!("ID"));
+    assert!(
+        !run::set_layer(&mut p, "g1", &json!({ "symbology": { "mode": "graduated", "field": "ID" } })),
+        "graduated on a text field is refused"
+    );
+    assert!(run::set_layer(&mut p, "g1", &json!({ "symbology": null })));
+    assert!(layer(&p, "g1").get("symbology").is_none());
+    // transformLayers: move every layer's features (one undo step)
+    assert!(run::transform_layers(&mut p, "move", &|x, y| (x + 100.0, y + 50.0)));
+    assert_eq!(
+        feats(&p, "g1")[0].g.as_ref().map(|g| match g {
+            Geom::Pg(c) => c[0][0][0].clone(),
+            _ => Vec::new(),
+        }),
+        Some(vec![100.0, 50.0])
+    );
+    p.undo();
+    assert_eq!(
+        feats(&p, "g1")[0].g.as_ref().map(|g| match g {
+            Geom::Pg(c) => c[0][0][0].clone(),
+            _ => Vec::new(),
+        }),
+        Some(vec![0.0, 0.0]),
+        "one undo takes the move back"
+    );
+    // addLayers: one undo, the new ids avoid the existing ones, the default colour from the layer count
+    let added = run::add_layers(
+        &mut p,
+        &[
+            json!({ "name": "Extra", "geom": "pt", "fields": [{ "name": "X", "type": "number" }], "features": [json!({ "g": { "t": "pt", "c": [1, 2] }, "p": { "X": 3 } })] }),
+        ],
+        "import",
+        None,
+    );
+    assert_eq!(added.len(), 1);
+    assert_ne!(added[0], "g1");
+    assert_eq!(p.state["gis"]["layers"].as_array().map(Vec::len), Some(2));
+    assert_eq!(feats(&p, &added[0]).len(), 1);
+    p.undo();
+    assert_eq!(p.state["gis"]["layers"].as_array().map(Vec::len), Some(1), "one undo takes the added layer out");
+    // removeLayer: the layer and its features go, one undo
+    assert!(run::remove_layer(&mut p, "g1"));
+    assert_eq!(p.state["gis"]["layers"].as_array().map(Vec::len), Some(0));
+    assert!(feats(&p, "g1").is_empty());
+    p.undo();
+    assert_eq!(p.state["gis"]["layers"].as_array().map(Vec::len), Some(1), "one undo brings the layer back");
+    assert_eq!(feats(&p, "g1").len(), 2);
+}

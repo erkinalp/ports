@@ -293,6 +293,18 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{name: JSON `{editCell:{id,i,field,raw} | addField:{id,name,type} | renameField:{id,from,to} | removeField:{id,name} | calc:{id,target,expression,indices,create} | csv:{id,indices} | symbology:{id,symbology}}`} → the attribute table and symbology edits of a GIS layer (one undo step each)",
     ),
     (
+        "civil.gis.move",
+        "Move GIS layers to another CRS",
+        "",
+        "{name: JSON `{before: crs, after: crs}`} → every GIS layer moved from the before CRS's frame into the after CRS's project frame (one undo step)",
+    ),
+    (
+        "civil.gis.csvsave",
+        "Save a GIS layer's table as CSV",
+        "",
+        "{name: \"<layer id>\"} → the layer's attribute table written as a CSV file through the save service",
+    ),
+    (
         "civil.gis.import",
         "Import GIS layers",
         "",
@@ -2664,6 +2676,21 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         "civil.gis.layer" => cv.gis_layer_cmd(&name)?,
         "civil.gis.analysis" => crate::civilgisops::analysis_command(cv, &name)?,
         "civil.gis.table" => crate::civilgisops::table_command(cv, &name)?,
+        "civil.gis.move" => crate::civilgisops::move_command(cv, &name)?,
+        "civil.gis.csvsave" => {
+            let id = name.trim();
+            let csv = cc_civil::gis_run::table_csv(&cv.project, id, None);
+            if csv.is_empty() {
+                return Err(format!("civil.gis.csvsave: no GIS layer {id}"));
+            }
+            let save = app.services.save.as_mut().ok_or("civil.gis.csvsave: saving is not available here")?;
+            let fname = format!("gis-{id}.csv");
+            if save(&fname, csv.into_bytes())?.is_some()
+                && let Some(cv) = app.civil.as_mut()
+            {
+                cv.message = format!("GIS layer {id}: CSV saved");
+            }
+        }
         "civil.gis.import" => cv.gis_import_cmd(&name)?,
         "civil.gis.import.info" => cv.message = cv.gis_import_info()?,
         "civil.gis.feature.info" => cv.message = cv.gis_feature_info()?,

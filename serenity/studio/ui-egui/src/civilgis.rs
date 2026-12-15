@@ -761,6 +761,24 @@ pub fn feature_props(cv: &mut CivilView, ui: &mut egui::Ui, tk: &Tokens, lid: &s
     if !cc_io_civil::gis_layers::use_choices(&l, fs).is_empty() && link(ui, tk, &t0("vec.use.open"), false) {
         acts.push(Act::Run("civil.gis.use", format!("{lid}:{i}")));
     }
+    // 0.9 SU.1080: the GIS analysis / table tools on this layer
+    ui.horizontal_wrapped(|ui| {
+        if link(ui, tk, &t0("gisa.tab.buffer"), false) {
+            acts.push(Act::Run(
+                "civil.gis.analysis",
+                serde_json::json!({ "buffer": { "id": lid, "dist": 10.0, "quarter": 8 } }).to_string(),
+            ));
+        }
+        if link(ui, tk, &t0("gisa.tab.measure"), false) {
+            acts.push(Act::Run("civil.gis.analysis", serde_json::json!({ "calcGeometry": { "id": lid } }).to_string()));
+        }
+        if link(ui, tk, &t0("gist.csv"), false) {
+            acts.push(Act::Run("civil.gis.table", serde_json::json!({ "csv": { "id": lid } }).to_string()));
+        }
+        if link(ui, tk, &t0("sx.su914.sec.save"), false) {
+            acts.push(Act::Run("civil.gis.csvsave", lid.to_string()));
+        }
+    });
     true
 }
 

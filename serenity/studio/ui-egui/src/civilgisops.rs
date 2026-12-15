@@ -228,3 +228,28 @@ fn sym_command(cv: &mut CivilView, id: &str, sym: &Value) -> Value {
     cv.message = format!("layer {id}: symbology set");
     json!({ "ok": true })
 }
+
+/// `civil.gis.move`: JSON `{before, after}` — `moveLayers(project, before, after)`: every layer's coordinates moved from
+/// the `before` CRS frame's grid into the `after` CRS frame's project frame, one undo step.
+pub fn move_command(cv: &mut CivilView, name: &str) -> Result<(), String> {
+    let v = parse(name)?;
+    let before = v.get("before").cloned().unwrap_or(Value::Null);
+    let after = v.get("after").cloned().unwrap_or(Value::Null);
+    let fb = cc_io_civil::crs::frame(&before)?.ok_or("gis.move: the before CRS has no frame")?;
+    let fa = cc_io_civil::crs::frame(&after)?.ok_or("gis.move: the after CRS has no frame")?;
+    let label = cc_civil::i18n::t("layers.undo.moveto", &[("crs", cc_civil::i18n::F::from(cc_civil::js::string_of(after.get("name"))))]);
+    let ok = cc_civil::gis_run::transform_layers(&mut cv.project, &label, &|x, y| {
+        let g = cc_io_civil::crs::transform(&before, &after, x, y).unwrap_or([Some(x), Some(y)]);
+        let _ = &fb;
+        {
+            let r = fa.from_grid(g[0].unwrap_or(x), g[1].unwrap_or(y));
+            (r[0], r[1])
+        }
+    });
+    if ok {
+        cv.message = "gis: layers moved to the new CRS".into();
+        Ok(())
+    } else {
+        Err("gis.move: nothing changed".into())
+    }
+}

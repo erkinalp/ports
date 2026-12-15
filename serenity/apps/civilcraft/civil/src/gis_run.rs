@@ -34,6 +34,199 @@ use crate::project::Project;
 use serde_json::{Value, json};
 use std::sync::Arc;
 
+/// `addLayers(project, layers, { label })`: layers `[{name, geom, hasZ, fields, features, source}]` added in one undo
+/// step, ids `g<n>` taken from the sequence, the colour token from the layer count; returns the new ids.
+pub fn add_layers(project: &mut Project, layers: &[Value], label: &str, crs: Option<Value>) -> Vec<String> {
+    let mut ids: Vec<String> = Vec::new();
+    let mut rows: Vec<(String, Value)> = Vec::new();
+    let base_k = arr(project.state.get("gis").and_then(|g| g.get("layers"))).len();
+    for (k, l) in layers.iter().enumerate() {
+        let existing: Vec<String> = arr(project.state.get("gis").and_then(|g| g.get("layers")))
+            .iter()
+            .filter_map(|x| x.get("id").and_then(Value::as_str).map(str::to_string))
+            .chain(ids.iter().cloned())
+            .collect();
+        let mut id = project.next_id("g");
+        let mut guard = 0;
+        while existing.contains(&id) && guard < 10000 {
+            id = project.next_id("g");
+            guard += 1;
+        }
+        let name = crate::gis_state::clean_str(&crate::js::string_of(l.get("name")), 120);
+        let color = crate::gis_state::LAYER_TOKENS.get((base_k + k) % crate::gis_state::LAYER_TOKENS.len()).copied().unwrap_or("blue");
+        let layer = json!({
+            "id": id, "name": if name.is_empty() { t("layers.default", &[]) } else { name },
+            "geom": l.get("geom").cloned().unwrap_or(json!("pt")), "hasZ": l.get("hasZ") == Some(&Value::Bool(true)),
+            "fields": l.get("fields").cloned().unwrap_or(json!([])), "visible": true, "color": color,
+            "source": l.get("source").cloned().unwrap_or(json!({ "file": "", "format": "", "crs": null }))
+        });
+        ids.push(id.clone());
+        rows.push((id, layer));
+    }
+    let crs2 = crs.clone();
+    let ok = project.edit_gis(label, &mut |mut map, s| {
+        let Some(st) = s.as_object_mut() else { return None };
+        if let Some(c) = &crs2 {
+            st.insert("crs".into(), c.clone());
+        }
+        let gis = st.entry("gis".to_string()).or_insert_with(|| json!({ "layers": [], "maps": [] }));
+        let Some(go) = gis.as_object_mut() else { return None };
+        let layers_a = go.entry("layers".to_string()).or_insert_with(|| json!([]));
+        let Some(la) = layers_a.as_array_mut() else { return None };
+        for (i, l) in layers.iter().enumerate() {
+            if la.len() >= crate::gis_state::MAX_LAYERS {
+                break;
+            }
+            let Some((id, layer)) = rows.get(i) else { continue };
+            la.push(layer.clone());
+            let fs: Vec<Feature> = arr(l.get("features")).iter().filter_map(feature_from_value).collect();
+            let arc = Arc::new(fs);
+            match map.iter_mut().find(|(kk, _)| kk == id) {
+                Some(slot) => slot.1 = arc,
+                None => map.push((id.clone(), arc)),
+            }
+        }
+        Some(map)
+    });
+    if ok { ids } else { Vec::new() }
+}
+/// `removeLayer(project, id)` (one undo step).
+pub fn remove_layer(project: &mut Project, id: &str) -> bool {
+    let Some(l) = layer_json(project, id) else { return false };
+    let name = crate::js::string_of(l.get("name"));
+    let label = t("layers.undo.remove", &[("layer", crate::i18n::F::from(name))]);
+    let id2 = id.to_string();
+    project.edit_gis(&label, &mut |mut map, s| {
+        if let Some(g) = s.get_mut("gis") {
+            if let Some(a) = g.get_mut("layers").and_then(Value::as_array_mut) {
+                a.retain(|x| x.get("id").and_then(Value::as_str) != Some(id2.as_str()));
+            }
+            if g.get("maps").is_none() {
+                if let Some(o) = g.as_object_mut() {
+                    o.insert("maps".into(), json!([]));
+                }
+            }
+        }
+        map.retain(|(k, _)| k != &id2);
+        Some(map)
+    })
+}
+/// `setLayer(project, id, patch)`: name / visible / color / label / symbology (one undo step; the layer's fields checked).
+pub fn set_layer(project: &mut Project, id: &str, patch: &Value) -> bool {
+    let Some(l) = layer_json(project, id) else { return false };
+    let fields = l.get("fields").cloned().unwrap_or(json!([]));
+    let field_names: Vec<String> =
+        arr(Some(&fields)).iter().filter_map(|f| f.get("name").and_then(Value::as_str).map(str::to_string)).collect();
+    if let Some(lb) = patch.get("label")
+        && !lb.is_null()
+        && !field_names.iter().any(|f| Some(f.as_str()) == lb.as_str())
+    {
+        return false;
+    }
+    let has_sym = patch.as_object().is_some_and(|o| o.contains_key("symbology"));
+    let cleaned_sym = if has_sym {
+        if patch.get("symbology").is_some_and(Value::is_null) {
+            None
+        } else {
+            let c = gs::clean_symbology(patch.get("symbology"), &fields);
+            if c.is_none() && patch.get("symbology").and_then(|s| s.get("mode")).and_then(Value::as_str).is_some_and(|m| m != "single") {
+                return false;
+            }
+            c
+        }
+    } else {
+        None
+    };
+    let name = crate::js::string_or_empty(l.get("name"));
+    let what = if has_sym {
+        t("gis.sym.undo", &[("layer", crate::i18n::F::from(name))])
+    } else if patch.as_object().is_some_and(|o| o.contains_key("label")) {
+        t("gis.label.undo", &[("layer", crate::i18n::F::from(name))])
+    } else if patch.as_object().is_some_and(|o| o.contains_key("name")) {
+        t("layers.undo.rename", &[])
+    } else if patch.as_object().is_some_and(|o| o.contains_key("visible")) {
+        let on = truthy(patch.get("visible"));
+        t(if on { "layers.undo.show" } else { "layers.undo.hide" }, &[("layer", crate::i18n::F::from(name))])
+    } else {
+        t("layers.undo.color", &[])
+    };
+    let id2 = id.to_string();
+    let patch = patch.clone();
+    project.change(&what, &mut |s: &mut Value| {
+        if let Some(x) = s
+            .get_mut("gis")
+            .and_then(|g| g.get_mut("layers"))
+            .and_then(Value::as_array_mut)
+            .and_then(|a| a.iter_mut().find(|q| q.get("id").and_then(Value::as_str) == Some(id2.as_str())))
+            && let Some(o) = x.as_object_mut()
+        {
+            if let Some(n) = patch.get("name").and_then(Value::as_str) {
+                let clean = crate::gis_state::clean_str(n, 120);
+                if !clean.is_empty() {
+                    o.insert("name".into(), Value::String(clean));
+                }
+            }
+            if let Some(v) = patch.get("visible") {
+                o.insert("visible".into(), Value::Bool(truthy(Some(v))));
+            }
+            if let Some(c) = patch.get("color").and_then(Value::as_str)
+                && crate::gis_state::LAYER_TOKENS.contains(&c)
+            {
+                o.insert("color".into(), Value::String(c.into()));
+            }
+            if let Some(lb) = patch.get("label") {
+                if lb.is_null() {
+                    o.shift_remove("label");
+                } else if let Some(f) = lb.as_str() {
+                    o.insert("label".into(), json!({ "field": f }));
+                }
+            }
+            if has_sym {
+                match &cleaned_sym {
+                    Some(c) => {
+                        o.insert("symbology".into(), c.clone());
+                    }
+                    None => {
+                        o.shift_remove("symbology");
+                    }
+                }
+            }
+        }
+    })
+}
+/// `transformLayers(project, fn, label)`: every feature's coordinates moved by `fn(x, y)` in one undo step.
+pub fn transform_layers(project: &mut Project, label: &str, f: &dyn Fn(f64, f64) -> (f64, f64)) -> bool {
+    let map_pos = |p: &Pos| -> Pos {
+        let x = p.first().copied().unwrap_or(0.0);
+        let y = p.get(1).copied().unwrap_or(0.0);
+        let (nx, ny) = f(x, y);
+        let mut out = vec![nx, ny];
+        if let Some(z) = p.get(2) {
+            out.push(*z);
+        }
+        out
+    };
+    project.edit_gis(label, &mut |mut map, _s| {
+        for (_, fs) in map.iter_mut() {
+            let next: Vec<Feature> = fs
+                .iter()
+                .map(|ft| {
+                    let g = ft.g.as_ref().map(|g| match g {
+                        Geom::Pt(p) => Geom::Pt(map_pos(p)),
+                        Geom::Ln(parts) => Geom::Ln(parts.iter().map(|r| r.iter().map(map_pos).collect()).collect()),
+                        Geom::Pg(polys) => {
+                            Geom::Pg(polys.iter().map(|poly| poly.iter().map(|r| r.iter().map(map_pos).collect()).collect()).collect())
+                        }
+                    });
+                    Feature { g, p: ft.p.clone() }
+                })
+                .collect();
+            *fs = Arc::new(next);
+        }
+        Some(map)
+    })
+}
+
 fn layer_json(project: &Project, id: &str) -> Option<Value> {
     arr(project.state.get("gis").and_then(|g| g.get("layers"))).iter().find(|l| l.get("id").and_then(Value::as_str) == Some(id)).cloned()
 }

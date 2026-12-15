@@ -599,6 +599,20 @@ baseline is listed here.
   flows, `gis-layers.js` `transformLayers` / `moveLayers` / `useForSurface` project wrappers, the map layers
   (`gis-map-ui.js`), and the CSV / SVG file save from the dialogs (the command puts the rows in the report).
 
+- **GIS layer wrappers, tool buttons and CSV save (FP14.civilcraft.39).** `gis_run` now has the `gis-layers.js` project
+  wrappers: `add_layers` (one undo step, unique `g<n>` ids avoiding the existing ones, colours from the layer count,
+  `crs` written when given, features in the GIS map), `remove_layer` (the layer and its features, one undo step),
+  `set_layer` (name / visible / colour / label with the field checked / symbology cleaned, refusing a graduated
+  symbology on a text field and a label on a gone field; one undo step), and `transform_layers` (every coordinate of every
+  layer through a function, z kept, one undo step). `civil.gis.move` is `moveLayers(project, before, after)`: the CRS
+  frames from `cc_io_civil::crs`, `transform` into the after CRS and `from_grid` into its project frame, through
+  `transform_layers`. The picked GIS feature's Properties panel now has the tool buttons: buffer 10 (`civil.gis.analysis`),
+  calculate geometry, table CSV (rows in the report) and save CSV (`civil.gis.csvsave`, through the save service to
+  `gis-<id>.csv`; the command is in `COMMANDS`). 1 more test (`apps/civilcraft/civil/tests/gis_run.rs`): setLayer's colour /
+  name / label / symbology and refusals, transformLayers and its undo, addLayers and its undo, removeLayer and its undo.
+  Open: the full analysis / symbology / table dialogs (tabs, layer and field pickers, the class-break editor, the table
+  grid) and the vector-ui add / move dialogs; map layers (`gis-map-ui.js`).
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

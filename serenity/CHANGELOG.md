@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **GIS layer wrappers and tool buttons** (`FP14.civilcraft.39`): add / remove / set / transform layers, `moveLayers` through the
+  CRS frames, feature-panel buffer / calculate geometry / table CSV / save CSV buttons and the `civil.gis.move` /
+  `civil.gis.csvsave` commands; test.
 - **GIS tools on the project** (`FP14.civilcraft.38`): `gis-analysis-run.js` / `gis-table-run.js` (one new layer or table edit
   per undo step, label / symbology following field renames and removals), layer `symbology` in the project file,
   `ga.*` / `gs.*` / `gt.*` script ops, `civil.gis.analysis` / `civil.gis.table` commands; tests.
