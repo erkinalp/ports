@@ -21,6 +21,19 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 99
+
+- `FP14.modelcraft.99`: **loop cut** (0.12 DC.118): `cc_m3d::loopcut` ports loopcut.js — `ring_of` (faces by edge,
+  quad-and-convex test, across to the opposite edge, forward/back walks closing on the picked edge or ending at a cap,
+  ring edges/steps/faces), `fractions_for` (one t or equal parts, LOOP_MAX), the checks (mesh object, no ring, bad
+  ratios, too close to the corners), `loop_plan` (the cross lines without changing the def), `loop_cut` (splits each
+  ring edge at the ratios, chains the corners, rewrites each ring face as strips with the original winding and creates
+  the other strips through fresh_face, adds the cross edges in ring order, returns verts/edges/faces) and `ratio_at_ray`.
+  Test builds a cube Def, checks the closed 4-face ring, the 4-line plan at 0.5, the cut (4 new corners at edge
+  midpoints, 4 new faces, 4 cross edges), the invalid ratio and the ray ratio. Open: the remaining mesh modules (sculpt,
+  mesh curves, divide, modifiers, UV, shading, sets/remesh); print-split splitForPrint/connectors/numbers/sheet/zip and
+  the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 98
 
 - `FP14.modelcraft.98`: **mesh-reduce** (0.14 MW.149, first of the mesh modules): `cc_m3d::mesh_reduce` ports
