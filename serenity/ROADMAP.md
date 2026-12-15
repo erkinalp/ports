@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.95: ModelCraft cc-nurbs construct extend (0.8 SU.747b): de Casteljau extension, length search, edge flip/swap, test.
 - 2026-12-14 FP14.modelcraft.94: ModelCraft cc-nurbs construct network (0.8 SU.747b): pchip family refit, ordered curves, Gordon blend, network test.
 - 2026-12-14 FP14.modelcraft.93: ModelCraft cc-nurbs surface closestPoint pole handling (0.8 SU.747b) with cone test.
 - 2026-12-14 FP14.modelcraft.92: ModelCraft cc-nurbs construct curveCurve (0.8 SU.747b): closest pair of parameters with test.

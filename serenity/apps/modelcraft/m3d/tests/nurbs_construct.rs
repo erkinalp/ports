@@ -162,3 +162,28 @@ fn construct_network() {
     let off = line([0.0, 0.2, 0.0], [0.0, 1.0, 0.0]);
     assert_eq!(network(&[p1, p2], &[off, g2], 1e-6, None).err(), Some("nurbs.err.network_gap"));
 }
+
+#[test]
+fn construct_extend() {
+    let sq = planar_patch([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]);
+    // extend past the u1 edge by 1: a 2 x 1 rectangle
+    let (e, len, joint) = extend(&sq, "u1", 1.0).unwrap();
+    assert!((len - 1.0).abs() < 1e-9, "extended length {len}");
+    assert!(joint > 0.0 && joint < 1.0, "joint at {joint}");
+    assert!(close3(spoint(&e, 0.0, 0.5), [0.0, 0.5, 0.0], 1e-9));
+    assert!(close3(spoint(&e, 1.0, 0.5), [2.0, 0.5, 0.0], 1e-6), "new far end {:?}", spoint(&e, 1.0, 0.5));
+    assert!((area(&e) - 2.0).abs() < 1e-4, "extended area {}", area(&e));
+    // extend past the u0 edge (flip) by 1: x from -1 to 1
+    let (e2, len2, _) = extend(&sq, "u0", 1.0).unwrap();
+    assert!((len2 - 1.0).abs() < 1e-9);
+    assert!(close3(spoint(&e2, 0.0, 0.5), [-1.0, 0.5, 0.0], 1e-6), "flipped far end {:?}", spoint(&e2, 0.0, 0.5));
+    assert!((area(&e2) - 2.0).abs() < 1e-4);
+    // extend along v by 1: 1 x 2
+    let (e3, len3, _) = extend(&sq, "v1", 1.0).unwrap();
+    assert!((len3 - 1.0).abs() < 1e-9);
+    assert!(close3(spoint(&e3, 0.5, 1.0), [0.5, 2.0, 0.0], 1e-6), "v extension end {:?}", spoint(&e3, 0.5, 1.0));
+    assert!((area(&e3) - 2.0).abs() < 1e-4);
+    // refused inputs
+    assert_eq!(extend(&sq, "u1", 0.0).err(), Some("nurbs.err.length"));
+    assert_eq!(extend(&sq, "x", 1.0).err(), Some("nurbs.err.edge"));
+}

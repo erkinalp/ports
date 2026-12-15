@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 95
+
+- `FP14.modelcraft.95`: **cc-nurbs construct extend** (0.8 SU.747b): `extend(s, edge, length)` — validate the edge, swap to u
+  and flip for the u0 edge, reparam to [0,1], split at the last interior knot to get the last span, extend its polynomial
+  with de Casteljau past u=1 (both directions of the extension piece), add the new knot row and reparam, find the
+  parameter du by secant steps on the mid iso-curve's arc length, then restore the flip/direction; returns (surface,
+  length reached, joint). Test extends the unit square past u1, u0 and v1 by 1 (2×1 / 1×2 rectangles, area 2, far end
+  points), and refuses length 0 and a bad edge. All 7 nurbs_construct tests pass. Open: fit rebuildToTolerance/
+  curveFromPolyline, the mesh modules; print-split splitForPrint/connectors/numbers/sheet/zip and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 94
 
 - `FP14.modelcraft.94`: **cc-nurbs construct network** (0.8 SU.747b): `network(profiles, guides, tol, fitTol)` — order

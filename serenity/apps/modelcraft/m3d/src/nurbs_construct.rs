@@ -821,3 +821,113 @@ pub fn network(profiles: &[Curve], guides: &[Curve], tol: f64, fit_tol: Option<f
     }
     Ok(Network { surface, exact: exact_p && exact_g, deviation: dev, gap, profiles: p.len(), guides: g.len(), u_params: ub, v_params: vb })
 }
+
+/// `extend(s, edge, length)`: carry the surface on past an edge by `length` (de Casteljau continuation of the last knot
+/// span's polynomial; exact, the joint knot left at multiplicity p). Returns the new surface and the length/joint
+/// actually reached.
+pub fn extend(s: &Surface, edge: &str, length: f64) -> Result<(Surface, f64, f64), &'static str> {
+    if !(length > 0.0) {
+        return Err("nurbs.err.length");
+    }
+    crate::nurbs_surface::edge_params(s, edge)?;
+    let dir = edge.chars().next().unwrap_or('u');
+    let flip = edge.chars().nth(1) == Some('0');
+    let mut w = s.clone();
+    if dir == 'v' {
+        w = crate::nurbs_surface::swap(&w);
+    }
+    if flip {
+        w = crate::nurbs_surface::reverse(&w, 'u')?;
+    }
+    w = crate::nurbs_surface::reparam(&w, (0.0, 1.0), (0.0, 1.0));
+    let p = w.deg_u;
+    let ks: Vec<f64> = crate::nurbs_basis::distinct_knots(&w.knots_u, crate::nurbs_basis::KTOL).into_iter().map(|(u, _)| u).collect();
+    let last = if ks.len() >= 2 { ks[ks.len() - 2] } else { 0.0 };
+    let piece = if last > 0.0 { crate::nurbs_surface::split(&w, 'u', last)?.1 } else { w.clone() };
+    let hp = crate::nurbs_surface::hgrid(&piece);
+    let vcount = hp[0].len();
+    let build = |du: f64| -> (Surface, Surface) {
+        let t = (1.0 + du - last) / (1.0 - last);
+        let s_cut = (1.0 - last) / (1.0 + du - last);
+        let mut ext_rows: Vec<Vec<[f64; 4]>> = Vec::new();
+        for j in 0..vcount {
+            let mut q: Vec<[f64; 4]> = hp.iter().map(|r| r[j]).collect();
+            let mut left = vec![q[0]];
+            for _r in 1..=p {
+                let nx: Vec<[f64; 4]> = q
+                    .windows(2)
+                    .map(|w| {
+                        let c = v::comb(&w[0], 1.0 - t, &w[1], t);
+                        [c[0], c[1], c[2], c[3]]
+                    })
+                    .collect();
+                q = nx;
+                left.push(q[0]);
+            }
+            let mut z = left;
+            let mut right = Vec::new();
+            for _r in 1..=p {
+                right.push(z[z.len() - 1]);
+                let nx: Vec<[f64; 4]> = z
+                    .windows(2)
+                    .map(|w| {
+                        let c = v::comb(&w[0], 1.0 - s_cut, &w[1], s_cut);
+                        [c[0], c[1], c[2], c[3]]
+                    })
+                    .collect();
+                z = nx;
+            }
+            right.push(z[0]);
+            right.reverse();
+            ext_rows.push(right);
+        }
+        let mut knots_u = w.knots_u[..w.knots_u.len() - 1].to_vec();
+        for _ in 0..=p {
+            knots_u.push(1.0 + du);
+        }
+        let mut net = crate::nurbs_surface::hgrid(&w);
+        for i in 1..=p {
+            net.push(ext_rows.iter().map(|row| row[i]).collect());
+        }
+        let mut knots_ext = vec![0.0; p + 1];
+        knots_ext.extend(vec![1.0; p + 1]);
+        let ext_pw: Vec<Vec<[f64; 4]>> = (0..p + 1).map(|i| ext_rows.iter().map(|row| row[i]).collect()).collect();
+        let ext = from_h_grid(p, w.deg_v, &knots_ext, &w.knots_v, &ext_pw);
+        let kn: Vec<f64> = knots_u.iter().map(|x| x / (1.0 + du)).collect();
+        let out = from_h_grid(p, w.deg_v, &kn, &w.knots_v, &net);
+        (out, ext)
+    };
+    let len_of = |du: f64| -> f64 {
+        let (_, ext) = build(du);
+        let c = crate::nurbs_surface::iso_curve(&ext, 'v', 0.5);
+        crate::nurbs_curve::arc_length(&c, None, None)
+    };
+    let d0_den = {
+        let d = crate::nurbs_surface::derivs(&w, 1.0, 0.5, 1);
+        let l = v::len(&d[1][0]);
+        if l == 0.0 { 1.0 } else { l }
+    };
+    let mut d0 = length / d0_den;
+    let mut l0 = len_of(d0);
+    let mut d1 = d0 * length / l0.max(1e-300);
+    let mut l1 = len_of(d1);
+    for _ in 0..30 {
+        if (l1 - length).abs() <= 1e-10 * length {
+            break;
+        }
+        let dn = if l1 == l0 { d1 * length / l1 } else { d1 + (length - l1) * (d1 - d0) / (l1 - l0) };
+        d0 = d1;
+        l0 = l1;
+        d1 = if dn > 0.0 { dn } else { d1 / 2.0 };
+        l1 = len_of(d1);
+    }
+    let (mut out, _) = build(d1);
+    if flip {
+        out = crate::nurbs_surface::reverse(&out, 'u')?;
+    }
+    if dir == 'v' {
+        out = crate::nurbs_surface::swap(&out);
+    }
+    let joint = if flip { d1 / (1.0 + d1) } else { 1.0 / (1.0 + d1) };
+    Ok((out, l1, joint))
+}
