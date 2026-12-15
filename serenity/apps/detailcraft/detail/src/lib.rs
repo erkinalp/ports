@@ -43,6 +43,7 @@ pub mod display;
 pub mod drawings;
 pub mod elevdepth;
 pub mod frame_combos;
+pub mod framing;
 pub mod geom;
 pub mod i18n;
 pub mod issues;

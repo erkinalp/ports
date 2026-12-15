@@ -171,6 +171,11 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   outline and holes for plates (tolerance, profile thickness and material in the signature), so the same shape drawn
   turned/over shares a mark, a flipped copy matches, and another outline in the same box gets its own mark; a test also
   re-checks that reshaping the outline refits line/profile while the hole stays at its world position. 1 test.
+- **D32, framing panels core (FP14.detailcraft.30).** `cc_detail::framing` ports the timber/LGS size tables and
+  `wallPanel`/`floorPanel`/`roofPanel`/`panelOf` (plates, studs, king/jack/headers/cripples/sills/openings, joists/rims/
+  blocking, rafters/ridge/counts/pitch), marks/finish/summary, `cutList`, `nestPanels` through `nest.js`,
+  `panelProblems`, `cleanPanelSpec` and `cleanFraming`. One test against the JS core expectations. Open: `panelSvg`/
+  `panelPage`/`panelsPdf`, `placePanel` (placed members/profiles), and model/UI integration.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
