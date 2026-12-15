@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 38
+
+- `FP14.modelcraft.38`: the **Vase and pot dialog** (0.13 MW.101): `mcvase.rs`, `model.edit=vase`, `vase-cancel` and
+  `vase-make`; body, height/width, foot/mouth widths, cross-section and top section (sides, rounding, star/wave),
+  twist, pattern, wall/floor, drain holes (middle/ring/circle/start), foot height/inset, saucer and lid options; the
+  size, thinnest/overhang/held lines; Make builds through `vase_solid` + `saucer_solid` + `lid_solid` with
+  `ManifoldBool`, lifts the vase by the saucer floor and places the lid beside it, one undo step. Open: the
+  drawn-profile editor, outline picking, the turnable preview canvas and localStorage settings.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 37
 
 - `FP14.modelcraft.37`: the vase **drain-hole cuts** (0.13 MW.101) through `ManifoldBool`: three 8 mm holes drop the

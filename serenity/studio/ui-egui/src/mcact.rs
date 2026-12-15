@@ -422,6 +422,10 @@ impl ModelView {
                 let i = num(arg)?;
                 self.go_scene(i as usize);
             }
+            "vase" | "vase-cancel" | "vase-make" => match self.vase_act(name) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
             "pframe" | "picture-frame" | "pframe-cancel" | "pframe-make" => match self.pframe_act(name) {
                 Some(r) => r?,
                 None => return Err(format!("model.edit: unknown action {name}")),

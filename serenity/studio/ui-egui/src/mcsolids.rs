@@ -404,6 +404,7 @@ impl ModelView {
         self.cutlist_dialog_ui(ctx, act);
         self.gridbin_dialog_ui(ctx, act);
         self.pframe_dialog_ui(ctx, act);
+        self.vase_dialog_ui(ctx, act);
     }
 }
 
