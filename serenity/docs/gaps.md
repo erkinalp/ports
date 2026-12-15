@@ -280,6 +280,20 @@
   7 cleanName, folderPaths, buildTree, objectsIn, 7 move-object plans, 8 move-folder plans, 3 drop-folder, 4
   remove-folder, 7 searches, 2 stillEmpty).
 
+- **M.14, table sign-off (`tables/signoff.js`, 0.10 BK.62), done.** `cc_markup::tables_signoff`: FORMAT cc-signoff, VERSION 1;
+  `fingerprint(lines, total)` — two FNV-1a 32-bit hashes (seeds 0x811c9dc5 and 0x01234567, over UTF-16 code units) of
+  `JSON.stringify([[String(key ?? ''), num(qty), String(unit ?? ''), num(waste), num(mat), num(lab), num(total)] …],
+  num(total)])` where num is the finite number to 12 significant digits else 0; `make_signoff({by, role, at, total,
+  currency, lines, missing})` → {ok, signoff} or {ok:false, error: name|when|total}: the fields tidied (control chars →
+  space, whitespace collapsed, trimmed, sliced: by 120, role 80, currency 8 UTF-16), at parsed as JS Date.parse (ISO with Z,
+  an offset, or a date-only form; a zone-less date-time read as host-local through cc-clock's UTC offset) and written
+  as the ISO string, total to 12 significant digits, lines = the array length, missing = max(0, round(Number(missing) ||
+  0)), print = the fingerprint; `clean_signoff(raw)` (object, format, version, a 16-lowercase-hex print, make_signoff
+  over the record's own fields, lines an integer in [0, 1e7) else 0, the record's print kept); `holds(signoff, lines,
+  total)` (print equal to the fresh fingerprint). 1 test (`tests/tables_signoff.rs`) pinned against the JS module run
+  under node (constants, 4 fingerprints, 6 makeSignoff cases incl. refusals and a -0 total, 8 cleanSignoff cases, 4
+  holds). Deviation noted: a zone-less date-time depends on the host zone (the JS oracle case was dropped).
+
 - **M.14, OCR words and page state (`ocr.js`), done.** `cc_markup::ocr`: OCR_LANGS (21 interface languages, zh-Hans/zh-Hant
   included) and OCR_CODES, OCR_DPI 300; `lang_for(locale)` (exact key, zh-TW/HK/MO → chi_tra case-insensitively, else the
   base language, else eng), `default_langs(locale)` ([lang] or [lang, "eng"]), `clean_langs` (known codes, no repeats, at

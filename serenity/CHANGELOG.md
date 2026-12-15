@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: table sign-off
+
+- **`cc_markup::tables_signoff`** (`tables/signoff.js`, 0.10 BK.62): `fingerprint`, `make_signoff`, `clean_signoff`,
+  `holds`.
+- **Tests**: `apps/markupcraft/markup/tests/tables_signoff.rs` — 1 test pinned against the JS module run under node. The
+  full cc-markup suite passes (54 test binaries).
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: My objects folders
 
 - **`cc_markup::myobj_folders`** (`myobjects/folders.js`, 0.14 MW.503): the folder paths and tree of "My objects",

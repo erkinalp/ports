@@ -97,6 +97,7 @@ pub mod spaces;
 pub mod summary;
 pub mod tables;
 pub mod tables_formula;
+pub mod tables_signoff;
 pub mod tasks;
 pub mod textsearch;
 pub mod textselect;
