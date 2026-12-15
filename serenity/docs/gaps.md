@@ -134,7 +134,10 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `MAX_BYTES`, `UNITS` and `MeshError::message()` through the catalog. 4 unit tests (format, ASCII + binary STL and
   cut-off/junk, OBJ fan + errors/notes, error words). Open: `readZip` / `read3mf`, `readMeshFile` with the size cap,
   `repairMesh`, `planarRegions`, `encodeMesh` / `decodeMesh`, `sealedMesh`, the report words and the styles/STEP
-  import; the My objects panel and keep-store.
+  import; the My objects panel and keep-store. SP7.19: `REPORT_KEYS` (12 keys), `Report`, `read_report` (numbers checked,
+  non-integers/out-of-range → 0, `closed` only on true, non-object → None) and `report_lines` (nonzero welded /
+  degenerate / duplicates / gaps / holes / flipped, shells > 1, the open/missing-hole/non-manifold lines when not
+  closed) with a test; 76 cc-part tests.
 - **P7.8, extrude up to a face, an offset from it, or a vertex (FP14.partcraft.17).** `feat_extrude` now handles
   `end: "upto" | "offset" | "vertex"`: `resolve_plane` on `upto` (or the vertex through `MeshResolve::point`), the
   parallel-plane height, a slanted target plane as a long prism clipped by `Manifold::trim_by_plane` (the plane pointing

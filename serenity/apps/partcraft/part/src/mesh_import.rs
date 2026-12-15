@@ -349,6 +349,99 @@ pub fn read_obj(bytes: &[u8]) -> Result<MeshData, MeshError> {
     Ok(MeshData { positions: pos, indices: idx, unit: None, objects: objects.max(1), notes })
 }
 
+/// The repair report's number keys (`REPORT_KEYS`).
+pub const REPORT_KEYS: [&str; 12] = [
+    "vertices",
+    "triangles",
+    "welded",
+    "degenerate",
+    "duplicates",
+    "gapsClosed",
+    "holesFilled",
+    "holesLeft",
+    "openEdges",
+    "nonManifold",
+    "flipped",
+    "shells",
+];
+
+/// The repair report as it is kept beside the mesh: the 12 counts and `closed`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Report {
+    pub vertices: i64,
+    pub triangles: i64,
+    pub welded: i64,
+    pub degenerate: i64,
+    pub duplicates: i64,
+    pub gaps_closed: i64,
+    pub holes_filled: i64,
+    pub holes_left: i64,
+    pub open_edges: i64,
+    pub non_manifold: i64,
+    pub flipped: i64,
+    pub shells: i64,
+    pub closed: bool,
+}
+
+fn count_of(r: &serde_json::Value, k: &str) -> i64 {
+    match r.get(k).and_then(|x| x.as_f64()) {
+        Some(x) if x.is_finite() && x.fract() == 0.0 && (0.0..=1e9).contains(&x) => x as i64,
+        _ => 0,
+    }
+}
+
+/// `readReport(r)`: the numbers only, checked when read; anything wrong is 0 (and `closed` only on `true`).
+pub fn read_report(r: &serde_json::Value) -> Option<Report> {
+    if !r.is_object() {
+        return None;
+    }
+    Some(Report {
+        vertices: count_of(r, "vertices"),
+        triangles: count_of(r, "triangles"),
+        welded: count_of(r, "welded"),
+        degenerate: count_of(r, "degenerate"),
+        duplicates: count_of(r, "duplicates"),
+        gaps_closed: count_of(r, "gapsClosed"),
+        holes_filled: count_of(r, "holesFilled"),
+        holes_left: count_of(r, "holesLeft"),
+        open_edges: count_of(r, "openEdges"),
+        non_manifold: count_of(r, "nonManifold"),
+        flipped: count_of(r, "flipped"),
+        shells: count_of(r, "shells"),
+        closed: r.get("closed").is_some_and(|x| x == &serde_json::Value::Bool(true)),
+    })
+}
+
+/// `reportLines(report, notes)`: what the import says about a file, as catalog keys and their fills.
+pub fn report_lines(report: &Report, notes: &[Note]) -> Vec<Note> {
+    let mut out: Vec<Note> = notes.to_vec();
+    let mut add = |key: &'static str, n: i64| {
+        if n != 0 {
+            out.push(Note { key, vars: vec![("n", n as f64)] });
+        }
+    };
+    add("mesh.rep.welded", report.welded);
+    add("mesh.rep.degenerate", report.degenerate);
+    add("mesh.rep.duplicates", report.duplicates);
+    add("mesh.rep.gaps", report.gaps_closed);
+    add("mesh.rep.holes", report.holes_filled);
+    add("mesh.rep.flipped", report.flipped);
+    if report.shells > 1 {
+        out.push(Note { key: "mesh.rep.shells", vars: vec![("n", report.shells as f64)] });
+    }
+    if !report.closed {
+        if report.holes_left != 0 {
+            out.push(Note { key: "mesh.rep.holes_left", vars: vec![("n", report.holes_left as f64), ("edges", report.open_edges as f64)] });
+        } else if report.open_edges != 0 {
+            out.push(Note { key: "mesh.rep.open_edges", vars: vec![("n", report.open_edges as f64)] });
+        }
+        if report.non_manifold != 0 {
+            out.push(Note { key: "mesh.rep.non_manifold", vars: vec![("n", report.non_manifold as f64)] });
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -405,5 +498,22 @@ mod tests {
     fn mesh_errors_carry_their_words() {
         let e = MeshError::at("mesh.err.too_many", "max", MAX_TRIS as f64);
         assert!(e.message().contains("3000000"));
+    }
+
+    #[test]
+    fn the_report_reads_numbers_and_lists_its_lines() {
+        let r = read_report(&serde_json::json!({"vertices": 8, "triangles": 12, "welded": 3, "closed": true, "shells": 2, "bad": 4}));
+        let r = r.unwrap_or_default();
+        assert_eq!((r.vertices, r.triangles, r.welded, r.shells, r.closed), (8, 12, 3, 2, true));
+        assert_eq!(read_report(&serde_json::json!({})).map(|x| x.vertices), Some(0));
+        assert!(read_report(&serde_json::json!([])).is_none());
+        let lines = report_lines(&r, &[]);
+        let keys: Vec<&str> = lines.iter().map(|n| n.key).collect();
+        assert_eq!(keys, vec!["mesh.rep.welded", "mesh.rep.shells"]);
+        let open = Report { vertices: 4, triangles: 2, holes_left: 1, open_edges: 3, non_manifold: 2, closed: false, ..Report::default() };
+        let ls = report_lines(&open, &[Note { key: "mesh.note.skipped_faces", vars: vec![("n", 1.0)] }]);
+        let keys: Vec<&str> = ls.iter().map(|n| n.key).collect();
+        assert_eq!(keys, vec!["mesh.note.skipped_faces", "mesh.rep.holes_left", "mesh.rep.non_manifold"]);
+        assert_eq!(ls.get(1).map(|n| n.vars.clone()), Some(vec![("n", 1.0), ("edges", 3.0)]));
     }
 }
