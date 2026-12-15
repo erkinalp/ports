@@ -21,6 +21,23 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — ModelCraft forward-port to 0.14.0: slice 115
+
+- `FP14.modelcraft.115`: **mesh ops: subdivide, loop cut, bridge, spin, bisect, knife, grid fill** (0.7 MD.2): `cc_m3d::mesh_ops`
+  completes `mesh/ops.js` with `subdivide` (cut edges; quads become a Coons grid when all four edges are cut, triangles a
+  four-triangle grid at one cut, other faces gain the points), `loop_cut`/`ring_from` (edge ring through quads, strips,
+  `slide`, new loop edges), `bridge_loops` (two open border loops paired by rotation/direction for the shortest quads,
+  `need_two_loops`/`loops_differ`/`bridge_dir`), `spin` (extrude region or open edges round an axis, caps, full-turn
+  weld), `bisect` (plane cut, shared points, split at two points), `knife` (points on edges or vertices, walk across
+  faces in the plane through the points and the eye) and `grid_fill` (open border loop to a quad grid via a Coons
+  patch, `span`/`offset`, `need_even_loop`). JS-oracle test `mesh_ops_subdiv` (node against app/mesh/ops.js at the
+  tag): subdivide cube face 5/4/8 and 2 cuts 12/9/13, quad 2 cuts 12/9, triangle 1 cut 3/4, triangle 2 cuts 6/0,
+  ring 4/4, loopCut 4/4 and cuts2 8/12, slide 0.3 x 0.35/0.65, bridge 4 faces 8/6/6/12 area 6 volume -1, spin full
+  4/24/21/42 area 13, half 4/20/15/30 area 8.267766953, edge spins, bisect all 4/4 and one 2/1, knife edge midpoints
+  3/2 and vertices 0/1, gridFill hole default 4 faces 25/16/32 and span1 off1 3 faces 24/15/30. Passing. Open:
+  mesh/subdiv.js, relief.js, pattern-skin.js, applyMod/evaluate; then sculpt, lassoPick/picker/camera, UV, mesh curves,
+  divide, shading, remesh.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 111
 
 - `FP14.modelcraft.111`: **mesh ops, first part** (0.7 MD.2): new `cc_m3d::mesh_ops` ports the ops.js helpers the modifier
