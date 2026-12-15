@@ -926,3 +926,42 @@ pub fn corridor_order(state: &Value, junctions: &[Value]) -> Value {
     let loops_v: Vec<Value> = loops.iter().map(|(k, ix)| json!({ "key": k, "targets": ix })).collect();
     json!({ "order": order, "loops": loops_v })
 }
+
+/// The corridor panel's data (the UI model over `corridorObjects` / `corridorEntries` / `corridorOrder`): each row is a
+/// corridor object with its graded order index and its loop marks, plus the order and the loops of the graded corridors.
+pub fn corridor_panel(state: &Value, junctions: &[Value]) -> Value {
+    let objs = corridor_objects(state);
+    let order = corridor_order(state, junctions);
+    let ord: Vec<String> = order
+        .get("order")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+        .unwrap_or_default();
+    let loops: Value = order.get("loops").cloned().unwrap_or(json!([]));
+    let rows: Vec<Value> = objs
+        .iter()
+        .map(|o| {
+            let key = s_of(o.get("key"));
+            let pos = ord.iter().position(|x| *x == key);
+            let loop_ix: Vec<Value> = loops
+                .as_array()
+                .into_iter()
+                .flatten()
+                .find(|l| l.get("key").and_then(Value::as_str) == Some(key.as_str()))
+                .and_then(|l| l.get("targets"))
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            let mut m = o.as_object().cloned().unwrap_or_default();
+            m.insert("order".into(), pos.map_or(Value::Null, |p| json!(p)));
+            m.insert("loops".into(), Value::Array(loop_ix));
+            Value::Object(m)
+        })
+        .collect();
+    json!({ "rows": rows, "order": ord, "loops": loops })
+}
+
+/// The corridors another corridor may target (every other on-corridor's key, with its name and alignment).
+pub fn corridor_target_options(state: &Value, key: &str) -> Vec<Value> {
+    corridor_objects(state).into_iter().filter(|o| s_of(o.get("key")) != key).map(|o| json!({ "key": o.get("key"), "name": o.get("name"), "alignment": o.get("alignment"), "alignmentName": o.get("alignmentName") })).collect()
+}

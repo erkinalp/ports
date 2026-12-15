@@ -28,6 +28,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Corridor panel data model** (`FP14.civilcraft.65`): corridor_panel (rows with order / loops) and corridor_target_options;
+  1 test.
 - **Pending host verification** (`FP14.civilcraft.64`): the civil.corridor UI tests and the fmt/UI checks are recorded as
   pending on a quieter host (rustc 1.99 crashes); no source change.
 - **civil.corridor tests** (`FP14.civilcraft.63`): add / rename / on / range / move / remove, the seq ids and the no-op errors;

@@ -922,6 +922,13 @@ baseline is listed here.
   cc-manifold / cc-io-dwg then an ICE in cc-io-markup (`mir_borrowck`), with other builds holding the package cache. Retry on
   a quieter host after `cargo clean -p cc-ui-egui`. No source change this round.
 
+- **The corridor panel data model (FP14.civilcraft.65).** `corridor_objects::corridor_panel(state, junctions)` returns the
+  rows the panel lists: every on-corridor from `corridor_objects` (key, name, alignment, main, on, from / to, ref) plus its
+  `order` index from `corridor_order` and its `loops` target indices, with the order and loops themselves;
+  `corridor_target_options(state, key)` lists the other on-corridors (key / name / alignment / alignmentName) a corridor may
+  target. 1 test (`tests/corridor_objects.rs`: rows, the major-before-minor order, the name fallbacks, the target options).
+  No new UI panel yet (the model is there for it); the pending cc-ui-egui test run stays recorded as pending.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

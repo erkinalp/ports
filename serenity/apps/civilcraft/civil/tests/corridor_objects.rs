@@ -212,3 +212,26 @@ fn the_corridor_entries_and_their_order() {
     let entry = entries.iter().find(|e| e["key"] == json!("cr1")).unwrap();
     assert_eq!(entry["alignment"], json!("a1"));
 }
+
+#[test]
+fn the_corridor_panel_model() {
+    let s = json!({
+        "alignments": [
+            { "id": "a1", "name": "Main", "corridor": { "on": true, "to": 500 }, "corridors": [{ "id": "cr30", "on": true, "name": "East half", "from": 500, "to": 1000 }] },
+            { "id": "a2", "name": "Side", "corridor": { "on": true, "targets": [{ "kind": "corridor", "id": "a1" }] } }
+        ]
+    });
+    let p = corridor_panel(&s, &[json!({ "major": "a1", "minor": "a2" })]);
+    let rows = p["rows"].as_array().expect("rows");
+    assert_eq!(rows.len(), 3, "the three on-corridors");
+    let row = |k: &str| rows.iter().find(|r| r["key"] == json!(k)).cloned().expect("a row");
+    assert!(row("a1")["order"].as_u64().is_some(), "every row carries its order index");
+    assert!(row("a1")["order"].as_u64().unwrap() < row("a2")["order"].as_u64().unwrap(), "the junction's major before the minor: {p}");
+    assert!(row("a1")["order"].as_u64().unwrap() < row("cr30")["order"].as_u64().unwrap(), "the main corridor and its sub-corridor keep the alignment order: {}", p["order"]);
+    assert_eq!(row("cr30")["name"], json!("East half"), "the panel names from the corridor object");
+    assert_eq!(row("a1")["name"], json!("Main"), "the main corridor's name falls back to the alignment's");
+    assert!(row("cr30")["loops"].is_array());
+    let opts = corridor_target_options(&s, "a1");
+    assert_eq!(opts.len(), 2, "the other corridors are target options");
+    assert!(opts.iter().all(|o| o["key"] != json!("a1")));
+}
