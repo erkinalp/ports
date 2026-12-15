@@ -9,7 +9,8 @@
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
     clippy::manual_clamp,
-    clippy::needless_range_loop
+    clippy::needless_range_loop,
+    clippy::cast_possible_wrap
 )]
 use crate::geom::V3;
 use serde_json::{Map, Value, json};
@@ -696,6 +697,303 @@ pub fn solve_band(prep: &Value, f: &[f64]) -> Vec<f64> {
     y
 }
 
+fn kv(v: &Value, k: &str) -> f64 {
+    v.get(k).and_then(Value::as_f64).unwrap_or(0.0)
+}
+/// `prepare(model, { axial })`: frame-only solver preparation — member matrices (condensed, global), dof numbering,
+/// banded Cholesky factor. Models with plates/diaphragms (prepareShell) are not in this slice.
+pub fn prepare(model: &Value, axial: Option<&Value>) -> Value {
+    if model.get("plates").and_then(Value::as_array).is_some_and(|a| !a.is_empty())
+        || model.get("diaphragms").and_then(Value::as_array).is_some_and(|a| !a.is_empty())
+    {
+        return json!({ "error": { "code": "shell-not-supported" }, "warnings": [] });
+    }
+    let mut warnings: Vec<Value> = Vec::new();
+    let nodes = model.get("nodes").and_then(Value::as_array).cloned().unwrap_or_default();
+    let sections = model.get("sections").and_then(Value::as_array).cloned().unwrap_or_default();
+    let materials = model.get("materials").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mm = model.get("members").and_then(Value::as_array).cloned().unwrap_or_default();
+    let nn = nodes.len();
+    let mcount = mm.len();
+    if mcount == 0 {
+        return json!({ "error": { "code": "empty" }, "warnings": warnings });
+    }
+    if model.get("supports").and_then(Value::as_array).is_none_or(Vec::is_empty) {
+        return json!({ "error": { "code": "no-supports" }, "warnings": warnings });
+    }
+    let node_id = |i: usize| nodes.get(i).and_then(|n| n.get("id")).and_then(Value::as_str).unwrap_or("").to_string();
+    let find_idx = |id: &str| nodes.iter().position(|n| n.get("id").and_then(Value::as_str) == Some(id));
+    let p: Vec<[f64; 3]> = nodes.iter().map(|n| [kv(n, "x"), kv(n, "y"), kv(n, "z")]).collect();
+    let find_sec = |id: &str| sections.iter().find(|s| s.get("id").and_then(Value::as_str) == Some(id)).cloned().unwrap_or(json!({}));
+    let find_mat = |id: &str| materials.iter().find(|s| s.get("id").and_then(Value::as_str) == Some(id)).cloned().unwrap_or(json!({}));
+    let mut mem = Vec::new();
+    let mut adj: Vec<Vec<usize>> = vec![Vec::new(); nn];
+    let mut idx_map = serde_json::Map::new();
+    for (i, n) in nodes.iter().enumerate() {
+        idx_map.insert(n.get("id").and_then(Value::as_str).unwrap_or("").to_string(), json!(i));
+    }
+    for (mk, m) in mm.iter().enumerate() {
+        let Some(i) = m.get("i").and_then(Value::as_str).and_then(find_idx) else {
+            return json!({ "error": { "code": "bad-member", "id": m.get("id") }, "warnings": warnings });
+        };
+        let Some(j) = m.get("j").and_then(Value::as_str).and_then(find_idx) else {
+            return json!({ "error": { "code": "bad-member", "id": m.get("id") }, "warnings": warnings });
+        };
+        let s = find_sec(m.get("section").and_then(Value::as_str).unwrap_or(""));
+        let mt = find_mat(m.get("material").and_then(Value::as_str).unwrap_or(""));
+        let ax = crate::frame_model::axes_of(p[i], p[j], m.get("roll").and_then(Value::as_f64).unwrap_or(0.0));
+        let l = kv(&ax, "L");
+        let mut k0 = local_k(kv(&mt, "E"), kv(&mt, "G"), kv(&s, "A"), kv(&s, "Iy"), kv(&s, "Iz"), kv(&s, "J"), l);
+        if let Some(axf) = axial {
+            let n_ax = axf.as_array().and_then(|a| a.get(mk)).and_then(Value::as_f64).unwrap_or(0.0);
+            add_geometric(&mut k0, n_ax, l);
+        }
+        let mut rel: Vec<usize> = Vec::new();
+        if let Some(ri) = m.pointer("/rel/i").and_then(Value::as_array) {
+            for (d, r) in ri.iter().enumerate() {
+                if r.as_bool() == Some(true) {
+                    rel.push(d);
+                }
+            }
+        }
+        if let Some(rj) = m.pointer("/rel/j").and_then(Value::as_array) {
+            for (d, r) in rj.iter().enumerate() {
+                if r.as_bool() == Some(true) {
+                    rel.push(6 + d);
+                }
+            }
+        }
+        let Some(c) = condense(&k0, &rel) else {
+            return json!({ "error": { "code": "release-unstable", "member": m.get("id") }, "warnings": warnings });
+        };
+        let t: Vec<f64> = ["ex", "ey", "ez"]
+            .iter()
+            .flat_map(|k| ax.get(*k).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect::<Vec<_>>())
+            .collect();
+        let mut kg = vec![0.0f64; 144];
+        for bi in 0..4 {
+            for bj in 0..4 {
+                for r in 0..3 {
+                    for q in 0..3 {
+                        let mut s2 = 0.0;
+                        for a in 0..3 {
+                            for b in 0..3 {
+                                s2 += t[a * 3 + r] * c.k[(bi * 3 + a) * 12 + bj * 3 + b] * t[b * 3 + q];
+                            }
+                        }
+                        kg[(bi * 3 + r) * 12 + bj * 3 + q] = s2;
+                    }
+                }
+            }
+        }
+        mem.push(json!({
+            "id": m.get("id"), "i": i, "j": j, "ax": ax, "T": t,
+            "c": { "k": c.k, "rel": c.rel, "keep": c.keep, "Gm": c.gm, "r": c.r, "inv": c.inv, "kFull": c.k_full },
+            "kg": kg, "E": mt.get("E"), "G": mt.get("G"), "rho": mt.get("rho"), "A": s.get("A"), "Iy": s.get("Iy"), "Iz": s.get("Iz"), "J": s.get("J")
+        }));
+        if !adj[i].contains(&j) {
+            adj[i].push(j);
+            adj[j].push(i);
+        }
+    }
+    let mut held = vec![0u8; 6 * nn];
+    let mut spring = vec![0.0f64; 6 * nn];
+    for s in model.get("supports").and_then(Value::as_array).into_iter().flatten() {
+        let n = s.get("node").and_then(Value::as_str).and_then(find_idx).unwrap_or(0);
+        for d in 0..6 {
+            if s.get("fix").and_then(|f| f.get(d)).is_some_and(|v| crate::js::truthy(Some(v))) {
+                held[6 * n + d] = 1;
+            } else if let Some(k) = s.get("k").and_then(|k| k.get(d)).and_then(Value::as_f64) {
+                spring[6 * n + d] = k;
+            }
+        }
+    }
+    let mut touched = vec![false; nn];
+    for e in &mem {
+        touched[e["i"].as_u64().unwrap_or(0) as usize] = true;
+        touched[e["j"].as_u64().unwrap_or(0) as usize] = true;
+    }
+    let mut diag = vec![0.0f64; 6 * nn];
+    let mut rot_block = vec![vec![0.0f64; 9]; nn];
+    for e in &mem {
+        let ei = e["i"].as_u64().unwrap_or(0) as usize;
+        let ej = e["j"].as_u64().unwrap_or(0) as usize;
+        let kgv: Vec<f64> = e["kg"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+        for a in 0..6 {
+            diag[6 * ei + a] += kgv[a * 12 + a].abs();
+            diag[6 * ej + a] += kgv[(6 + a) * 12 + 6 + a].abs();
+        }
+        for a in 0..3 {
+            for b in 0..3 {
+                rot_block[ei][a * 3 + b] += kgv[(3 + a) * 12 + 3 + b];
+                rot_block[ej][a * 3 + b] += kgv[(9 + a) * 12 + 9 + b];
+            }
+        }
+    }
+    let mut idle = vec![0u8; 6 * nn];
+    let (mut max_t, mut max_r) = (0.0f64, 0.0f64);
+    for q in 0..6 * nn {
+        if q % 6 < 3 {
+            max_t = max_t.max(diag[q]);
+        } else {
+            max_r = max_r.max(diag[q]);
+        }
+    }
+    let mut rot_springs: Vec<Value> = Vec::new();
+    for n in 0..nn {
+        if !touched[n] {
+            continue;
+        }
+        for d in 0..3 {
+            let q = 6 * n + d;
+            if held[q] == 0 && diag[q] + spring[q] <= 1e-14 * max_t {
+                idle[q] = 1;
+                warnings.push(json!({ "code": "idle-dof", "node": node_id(n), "dof": d }));
+            }
+        }
+        let mut blk = rot_block[n].clone();
+        for d in 0..3 {
+            if held[6 * n + 3 + d] != 0 {
+                blk[d * 4] += if max_r != 0.0 { max_r } else { 1.0 };
+            } else {
+                blk[d * 4] += spring[6 * n + 3 + d];
+            }
+        }
+        let ev = eig_sym3(&[blk[0], blk[1], blk[2], blk[3], blk[4], blk[5], blk[6], blk[7], blk[8]]);
+        let vals: Vec<f64> = ev["values"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+        let vecs: Vec<Vec<f64>> = ev["vectors"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|v| v.as_array().into_iter().flatten().filter_map(Value::as_f64).collect())
+            .collect();
+        for k in 0..3 {
+            if vals[k] > 1e-10 * (if max_r != 0.0 { max_r } else { 1.0 }) {
+                continue;
+            }
+            let v = vecs[k].clone();
+            rot_springs.push(json!({ "n": n, "v": v, "s": if max_r != 0.0 { max_r } else { 1.0 } }));
+            let mut dof = 0usize;
+            for a in 0..3 {
+                if v[a].abs() > v[dof].abs() {
+                    dof = a;
+                }
+            }
+            warnings.push(json!({ "code": "idle-rotation", "node": node_id(n), "dof": 3 + dof, "axis": v.iter().map(|x| (x * 1e6).round() / 1e6).collect::<Vec<_>>() }));
+        }
+    }
+    let order = rcm(nn, &adj);
+    let mut eq = vec![-1i64; 6 * nn];
+    let mut dof_of: Vec<usize> = Vec::new();
+    let mut n = 0usize;
+    for &nd in &order {
+        for d in 0..6 {
+            let q = 6 * nd + d;
+            if held[q] == 0 && idle[q] == 0 {
+                eq[q] = n as i64;
+                n += 1;
+                dof_of.push(q);
+            }
+        }
+    }
+    for q in 0..nn {
+        if !touched[q]
+            && model
+                .get("supports")
+                .and_then(Value::as_array)
+                .is_some_and(|ss| ss.iter().all(|s| s.get("node").and_then(Value::as_str).and_then(find_idx) != Some(q)))
+        {
+            warnings.push(json!({ "code": "loose-node", "node": node_id(q) }));
+        }
+    }
+    let mut band = 0usize;
+    let edofs: Vec<Vec<i64>> = mem
+        .iter()
+        .map(|e| {
+            let mut list = Vec::new();
+            let i = e["i"].as_u64().unwrap_or(0) as usize;
+            let j = e["j"].as_u64().unwrap_or(0) as usize;
+            for a in 0..6 {
+                list.push(eq[6 * i + a]);
+            }
+            for a in 0..6 {
+                list.push(eq[6 * j + a]);
+            }
+            list
+        })
+        .collect();
+    for list in &edofs {
+        let v: Vec<i64> = list.iter().copied().filter(|x| *x >= 0).collect();
+        if !v.is_empty() {
+            band = band.max((v.iter().copied().max().unwrap_or(0) - v.iter().copied().min().unwrap_or(0)) as usize);
+        }
+    }
+    let b = band + 1;
+    let mut k_mat = vec![0.0f64; n * b];
+    for (mk, e) in mem.iter().enumerate() {
+        let list = &edofs[mk];
+        let kgv: Vec<f64> = e["kg"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+        for pi in 0..12 {
+            let ep = list[pi];
+            if ep < 0 {
+                continue;
+            }
+            for qi in 0..12 {
+                let eqq = list[qi];
+                if eqq < 0 || eqq > ep {
+                    continue;
+                }
+                k_mat[ep as usize * b + (ep - eqq) as usize] += kgv[pi * 12 + qi];
+            }
+        }
+    }
+    for q in 0..6 * nn {
+        if eq[q] >= 0 && spring[q] != 0.0 {
+            k_mat[eq[q] as usize * b] += spring[q];
+        }
+    }
+    for rs in &rot_springs {
+        let nd = rs["n"].as_u64().unwrap_or(0) as usize;
+        let v: Vec<f64> = rs["v"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+        let s = rs["s"].as_f64().unwrap_or(1.0);
+        for a in 0..3 {
+            for bb in 0..3 {
+                let ea = eq[6 * nd + 3 + a];
+                let eb = eq[6 * nd + 3 + bb];
+                if ea < 0 || eb < 0 || eb > ea {
+                    continue;
+                }
+                k_mat[ea as usize * b + (ea - eb) as usize] += s * v[a] * v[bb];
+            }
+        }
+    }
+    for j in 0..n {
+        let kjj = k_mat[j * b];
+        let mut ss = kjj;
+        for k in j.saturating_sub(band)..j {
+            let l = k_mat[j * b + (j - k)];
+            ss -= l * l;
+        }
+        if !(ss > 1e-11 * kjj.abs()) || !(kjj > 0.0) {
+            let q = dof_of[j];
+            return json!({ "error": { "code": "mechanism", "node": node_id(q / 6), "dof": q % 6 }, "warnings": warnings });
+        }
+        let d = ss.sqrt();
+        k_mat[j * b] = d;
+        for i in (j + 1)..=(j + band).min(n - 1) {
+            let mut v = k_mat[i * b + (i - j)];
+            for k in i.saturating_sub(band)..j {
+                v -= k_mat[i * b + (i - k)] * k_mat[j * b + (j - k)];
+            }
+            k_mat[i * b + (i - j)] = v / d;
+        }
+    }
+    json!({
+        "model": model, "warnings": warnings, "mem": mem, "idx": idx_map, "P": p, "nn": nn, "n": n, "band": band, "B": b,
+        "L": k_mat, "eq": eq, "held": held, "idle": idle, "spring": spring, "edofs": edofs, "rotSprings": rot_springs
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -845,5 +1143,66 @@ mod tests {
         assert_eq!(x.len(), 2);
         assert!((x[0] - 0.0).abs() < 1e-12);
         assert!((x[1] - 1.0).abs() < 1e-12);
+        let fix = json!([true, true, true, true, true, true]);
+        let model = json!({
+            "format": "cadcraft-frame", "version": 1,
+            "nodes": [{ "id": "n1", "x": 0, "y": 0, "z": 0 }, { "id": "n2", "x": 1000, "y": 0, "z": 0 }, { "id": "n3", "x": 0, "y": 0, "z": 1000 }],
+            "materials": [{ "id": "m1", "E": 200000, "G": 77000, "rho": 7850 }],
+            "sections": [{ "id": "s1", "A": 9000, "Iy": 3.2e8, "Iz": 2.1e7, "J": 1.1e6 }],
+            "members": [
+                { "id": "e1", "i": "n1", "j": "n2", "section": "s1", "material": "m1", "roll": 0, "rel": { "i": [false,false,false,false,true,true], "j": [false,false,false,false,false,false] } },
+                { "id": "e2", "i": "n2", "j": "n3", "section": "s1", "material": "m1", "roll": 0, "rel": { "i": [false,false,false,false,false,false], "j": [false,false,false,false,false,false] } }
+            ],
+            "supports": [{ "node": "n1", "fix": fix }, { "node": "n3", "fix": fix }], "cases": [], "combos": []
+        });
+        let prep = prepare(&model, None);
+        assert_eq!(prep["error"], Value::Null);
+        assert_eq!(prep["nn"].as_u64(), Some(3));
+        assert_eq!(prep["n"].as_u64(), Some(6));
+        assert_eq!(prep["band"].as_u64(), Some(5));
+        assert_eq!(prep["B"].as_u64(), Some(6));
+        assert_eq!(prep["warnings"], json!([]));
+        assert_eq!(prep["mem"].as_array().map_or(0, Vec::len), 2);
+        assert_eq!(prep["held"], json!([1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]));
+        assert_eq!(prep["eq"], json!([-1, -1, -1, -1, -1, -1, 0, 1, 2, 3, 4, 5, -1, -1, -1, -1, -1, -1]));
+        assert_eq!(prep["idle"], json!([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]));
+        let lv: Vec<f64> = prep["L"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+        let lexp = [
+            1603.7956868179033,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            174.41069601919773,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            930.9781653315931,
+            0.0,
+            -312.1542258748559,
+            0.0,
+            0.0,
+            0.0,
+            58692.39721803626,
+            0.0,
+            -51083.71015255742,
+            0.0,
+            0.0,
+            0.0,
+            470226.0446898996,
+            0.0,
+            380448.21314169053,
+            0.0,
+            84651.99345758805,
+            0.0,
+        ];
+        for i in 0..30 {
+            assert!((lv[i] - lexp[i]).abs() < 1e-6, "L[{i}]: {} vs {}", lv[i], lexp[i]);
+        }
+        assert_eq!(prep["mem"][0]["c"]["keep"], json!([0, 1, 2, 3, 6, 7, 8, 9, 10, 11]));
+        assert_eq!(prep["mem"][0]["c"]["rel"], json!([4, 5]));
     }
 }

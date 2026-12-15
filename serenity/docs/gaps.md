@@ -321,6 +321,12 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
 - **D67, frame-solve eigen and banded solve (FP14.detailcraft.65).** `cc_detail::frame_solve` adds `eig_sym3` (cyclic Jacobi,
   ascending values/unit vectors) and `solve_band` (banded Cholesky forward/back substitution over prep n/band/B/L). 1 test
   against node oracle for eigenvalues/vectors of [[4,1,2],[1,5,3],[2,3,6]] and a 2×2 banded solve. Open: prepare/solveFrame.
+- **D68, frame-solve prepare (FP14.detailcraft.66).** `cc_detail::frame_solve::prepare(model, axial)` for frame-only models:
+  axes/localK/geometric, release condensation, global kg blocks, held/spring dofs, idle translations and idle rotation
+  eigen-directions (warnings), RCM numbering, banded assembly with springs and rotation springs, Cholesky factor with
+  mechanism diagnostics, loose-node warnings; returns prep fields (mem, idx, P, nn, n, band, B, L, eq, held, idle, spring,
+  edofs, rotSprings). 1 test against node prepare oracle (nn 3, n 6, band 5, B 6, L first 30, held/eq/idle). Open:
+  prepareShell/plate solve and solveFrame.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
