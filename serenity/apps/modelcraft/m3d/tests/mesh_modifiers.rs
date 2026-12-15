@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use cc_m3d::mesh_modifiers::{Lattice, NearestOnTris, curve_frames, lattice_displace, noise3};
+use cc_m3d::mesh_modifiers::{DecimateOpts, Lattice, NearestOnTris, curve_frames, decimate_tris, lattice_displace, noise3};
 
 #[test]
 fn modifiers_geometry_oracle() {
@@ -52,4 +52,36 @@ fn nearest_on_tris_oracle() {
     assert!((r2.d - 2.915476).abs() < 1e-5 && r2.t == 0, "JS d 2.915476 t 0");
     let r3 = nr.nearest([0.0, 0.0, 0.5]).unwrap();
     assert!(r3.d < 1e-9 && r3.t == 1, "JS on the second triangle d 0 t 1, got d {} t {}", r3.d, r3.t);
+}
+
+#[test]
+fn decimate_tris_oracle() {
+    let pos = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0];
+    let tri = [0i32, 1, 2, 0, 1, 3, 0, 2, 3, 1, 2, 3, 1, 2, 4];
+    let r = decimate_tris(&pos, &tri, 3, &DecimateOpts::default());
+    assert_eq!(r.keep, vec![0, 3, 4], "JS target 3 keep [0,3,4]");
+    assert_eq!(r.vsrc, vec![0, 1, 2, 4], "JS target 3 vsrc [0,1,2,4]");
+    assert_eq!(r.tri, vec![0, 1, 2, 1, 2, 0, 1, 2, 3], "JS target 3 tri");
+    let want = [0.0, 0.0, 0.5, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0];
+    for k in 0..want.len() {
+        assert!((r.pos[k] - want[k]).abs() < 1e-6, "JS target 3 pos at {k}: {} vs {}", r.pos[k], want[k]);
+    }
+    let r2 = decimate_tris(&pos, &tri, 2, &DecimateOpts::default());
+    assert_eq!(r2.keep, vec![4], "JS target 2 keep [4]");
+    assert_eq!(r2.vsrc, vec![1, 2, 4], "JS target 2 vsrc [1,2,4]");
+    assert_eq!(r2.tri, vec![0, 1, 2], "JS target 2 tri [0,1,2]");
+    let want2 = [0.5, 0.0, 0.25, 0.0, 1.0, 0.0, 1.0, 1.0, 1.0];
+    for k in 0..want2.len() {
+        assert!((r2.pos[k] - want2[k]).abs() < 1e-6, "JS target 2 pos at {k}: {} vs {}", r2.pos[k], want2[k]);
+    }
+    // locked first vertex (lock[0]=1): target 2 keeps triangles 0 and 3, vsrc [0,1,2], triangle (0,1,2),(1,2,0)
+    let lock = vec![1u8, 0, 0, 0, 0];
+    let rl = decimate_tris(&pos, &tri, 2, &DecimateOpts { lock: Some(lock), manifold: false });
+    assert_eq!(rl.keep, vec![0, 3], "JS locked target 2 keep [0,3]");
+    assert_eq!(rl.vsrc, vec![0, 1, 2], "JS locked target 2 vsrc [0,1,2]");
+    assert_eq!(rl.tri, vec![0, 1, 2, 1, 2, 0], "JS locked target 2 tri");
+    let wantl = [0.0, 0.0, 0.0, 1.0, 0.5, 0.5, 0.0, 1.0, 0.0];
+    for k in 0..wantl.len() {
+        assert!((rl.pos[k] - wantl[k]).abs() < 1e-6, "JS locked pos at {k}: {} vs {}", rl.pos[k], wantl[k]);
+    }
 }

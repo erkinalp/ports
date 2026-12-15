@@ -21,6 +21,18 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 109
+
+- `FP14.modelcraft.109`: **modifiers decimateTris** (0.7 MD.3): `mesh_modifiers::decimate_tris(pos, tri, target,
+  DecimateOpts{lock, manifold})` ports app/mesh/modifiers.js — per-vertex quadrics from face normals, open-border square
+  planes (×10, ×4), a lazy min-heap of edges by the cost of the merged quadric at the midpoint (a locked end stays), stale
+  entries re-pushed at today's cost, the optional link condition and the flip guard, collapse with parent union, dead
+  degenerate triangles, neighbour re-push, and the compact output {pos, tri, keep, vsrc}. JS-ORACLE TEST (node against
+  the module): pos/tri of 5 points/5 triangles, target 3 → keep [0,3,4], vsrc [0,1,2,4], tri [0,1,2,1,2,0,1,2,3] and
+  positions; target 2 → keep [4], vsrc [1,2,4], tri [0,1,2] and positions; locked first vertex target 2 → keep [0,3],
+  vsrc [0,1,2], tri [0,1,2,1,2,0], positions. All 3 mesh_modifiers tests pass. Open: applyMod/evaluate, sculpt,
+  lassoPick/picker/camera, UV, mesh curves, divide, shading, remesh; print-split and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 108
 
 - `FP14.modelcraft.108`: **modifiers nearestOnTris** (0.7 MD.3): `mesh_modifiers::NearestOnTris::new(pos, tri)` builds the

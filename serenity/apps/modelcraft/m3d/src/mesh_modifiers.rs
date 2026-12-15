@@ -4,7 +4,7 @@
 //! `modelcraft-v0.14.0/app/mesh/modifiers.js`; the mesh-based applyMod/evaluate, decimateTris, nearestOnTris and the
 //! BoxTree are open.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 fn to_int32(v: f64) -> i32 {
     let m = v.trunc() % 4294967296.0;
@@ -324,4 +324,338 @@ impl NearestOnTris {
         }
         best
     }
+}
+
+pub struct Decimated {
+    pub pos: Vec<f64>,
+    pub tri: Vec<i32>,
+    pub keep: Vec<i32>,
+    pub vsrc: Vec<i32>,
+}
+#[derive(Clone, Default)]
+pub struct DecimateOpts {
+    pub lock: Option<Vec<u8>>,
+    pub manifold: bool,
+}
+
+fn find(parent: &mut [usize], mut v: usize) -> usize {
+    while parent[v] != v {
+        parent[v] = parent[parent[v]];
+        v = parent[v];
+    }
+    v
+}
+
+/// `decimateTris(pos, tri, target, {lock, manifold})`: quadric edge collapse of a triangle list (Garland–Heckbert),
+/// open borders held by square planes, locked vertices never moved, optional link-condition guard; returns the
+/// compacted positions/triangles plus keep (input triangle) and vsrc (input vertex of each output vertex).
+pub fn decimate_tris(pos: &[f64], tri: &[i32], target: usize, opts: &DecimateOpts) -> Decimated {
+    let nv = pos.len() / 3;
+    let nt = tri.len() / 3;
+    let mut q = vec![0.0_f64; nv * 10];
+    let mut alive = vec![true; nt];
+    let mut parent: Vec<usize> = (0..nv).collect();
+    let mut p = pos.to_vec();
+    let add_q = |q: &mut [f64], v: usize, a: f64, b: f64, c: f64, d: f64| {
+        let o = v * 10;
+        q[o] += a * a;
+        q[o + 1] += a * b;
+        q[o + 2] += a * c;
+        q[o + 3] += a * d;
+        q[o + 4] += b * b;
+        q[o + 5] += b * c;
+        q[o + 6] += b * d;
+        q[o + 7] += c * c;
+        q[o + 8] += c * d;
+        q[o + 9] += d * d;
+    };
+    let mut vt: Vec<Vec<usize>> = vec![Vec::new(); nv];
+    let vp = |p: &[f64], v: i32| -> [f64; 3] { [p[v as usize * 3], p[v as usize * 3 + 1], p[v as usize * 3 + 2]] };
+    for t in 0..nt {
+        let (a, b, c) = (tri[t * 3], tri[t * 3 + 1], tri[t * 3 + 2]);
+        let aa = vp(&p, a);
+        let n = norm3(cross3(sub3(vp(&p, b), aa), sub3(vp(&p, c), aa)));
+        let d = -dot3(n, aa);
+        for &v in &[a, b, c] {
+            add_q(&mut q, v as usize, n[0], n[1], n[2], d);
+            vt[v as usize].push(t);
+        }
+    }
+    // open borders: a plane square to the face through the edge keeps them in place
+    let mut ek: Vec<(i32, i32, usize)> = Vec::new();
+    let mut eki: HashMap<(i32, i32), usize> = HashMap::new();
+    for t in 0..nt {
+        for k in 0..3 {
+            let a = tri[t * 3 + k];
+            let b = tri[t * 3 + (k + 1) % 3];
+            let key = if a < b { (a, b) } else { (b, a) };
+            if let Some(&i) = eki.get(&key) {
+                ek[i].2 += 1;
+            } else {
+                eki.insert(key, ek.len());
+                ek.push((key.0, key.1, 1));
+            }
+        }
+    }
+    for t in 0..nt {
+        for k in 0..3 {
+            let a = tri[t * 3 + k];
+            let b = tri[t * 3 + (k + 1) % 3];
+            let key = if a < b { (a, b) } else { (b, a) };
+            if eki.get(&key).map(|&i| ek[i].2).unwrap_or(0) != 1 {
+                continue;
+            }
+            let aa = vp(&p, a);
+            let bb = vp(&p, b);
+            let c = tri[t * 3 + (k + 2) % 3];
+            let fnrm = norm3(cross3(sub3(bb, aa), sub3(vp(&p, c), aa)));
+            let n = norm3(cross3(sub3(bb, aa), fnrm));
+            let d = -dot3(n, aa);
+            for &v in &[a, b] {
+                for _ in 0..4 {
+                    add_q(&mut q, v as usize, n[0] * 10.0, n[1] * 10.0, n[2] * 10.0, d * 10.0);
+                }
+            }
+        }
+    }
+    let cost = |q: &[f64], p: &[f64], lock: Option<&[u8]>, a: usize, b: usize| -> (f64, [f64; 3]) {
+        let mut o = [0.0_f64; 10];
+        for i in 0..10 {
+            o[i] = q[a * 10 + i] + q[b * 10 + i];
+        }
+        let s = match lock {
+            Some(l) if l[a] != 0 => a,
+            Some(l) if l[b] != 0 => b,
+            _ => usize::MAX,
+        };
+        let (x, y, z) = if s != usize::MAX {
+            (p[s * 3], p[s * 3 + 1], p[s * 3 + 2])
+        } else {
+            ((p[a * 3] + p[b * 3]) / 2.0, (p[a * 3 + 1] + p[b * 3 + 1]) / 2.0, (p[a * 3 + 2] + p[b * 3 + 2]) / 2.0)
+        };
+        let e = o[0] * x * x
+            + 2.0 * o[1] * x * y
+            + 2.0 * o[2] * x * z
+            + 2.0 * o[3] * x
+            + o[4] * y * y
+            + 2.0 * o[5] * y * z
+            + 2.0 * o[6] * y
+            + o[7] * z * z
+            + 2.0 * o[8] * z
+            + o[9];
+        (e.max(0.0), [x, y, z])
+    };
+    let mut heap: Vec<(f64, usize, usize)> = Vec::new();
+    let push = |heap: &mut Vec<(f64, usize, usize)>, e: f64, a: usize, b: usize| {
+        heap.push((e, a, b));
+        let mut i = heap.len() - 1;
+        while i > 0 {
+            let j = (i - 1) >> 1;
+            if heap[j].0 <= heap[i].0 {
+                break;
+            }
+            heap.swap(i, j);
+            i = j;
+        }
+    };
+    let pop = |heap: &mut Vec<(f64, usize, usize)>| -> (f64, usize, usize) {
+        let top = heap[0];
+        let last = heap.pop().unwrap_or(top);
+        if !heap.is_empty() {
+            heap[0] = last;
+            let mut i = 0;
+            loop {
+                let l = 2 * i + 1;
+                let r = l + 1;
+                let mut m = i;
+                if l < heap.len() && heap[l].0 < heap[m].0 {
+                    m = l;
+                }
+                if r < heap.len() && heap[r].0 < heap[m].0 {
+                    m = r;
+                }
+                if m == i {
+                    break;
+                }
+                heap.swap(i, m);
+                i = m;
+            }
+        }
+        top
+    };
+    let lock = opts.lock.as_deref();
+    for &(a, b, _) in &ek {
+        if let Some(l) = lock
+            && l[a as usize] != 0
+            && l[b as usize] != 0
+        {
+            continue;
+        }
+        let (e, _) = cost(&q, &p, lock, a as usize, b as usize);
+        push(&mut heap, e, a as usize, b as usize);
+    }
+    let mut live = nt;
+    let adjacent = |parent: &mut [usize], tri: &[i32], alive: &[bool], vt: &[Vec<usize>], a: usize, b: usize| -> bool {
+        vt[a].iter().any(|&t| {
+            if !alive[t] {
+                return false;
+            }
+            let mut ha = false;
+            let mut hb = false;
+            for k in 0..3 {
+                let x = find(parent, tri[t * 3 + k] as usize);
+                if x == a {
+                    ha = true;
+                }
+                if x == b {
+                    hb = true;
+                }
+            }
+            ha && hb
+        })
+    };
+    let link_ok = |parent: &mut [usize], tri: &[i32], alive: &[bool], vt: &[Vec<usize>], a: usize, b: usize, live: usize| -> bool {
+        let around = |parent: &mut [usize], v: usize| -> (HashSet<usize>, HashSet<usize>) {
+            let mut ts: HashSet<usize> = HashSet::new();
+            let mut ns: HashSet<usize> = HashSet::new();
+            for &t in &vt[v] {
+                if !alive[t] || ts.contains(&t) {
+                    continue;
+                }
+                ts.insert(t);
+                for k in 0..3 {
+                    let x = find(parent, tri[t * 3 + k] as usize);
+                    if x != v {
+                        ns.insert(x);
+                    }
+                }
+            }
+            (ts, ns)
+        };
+        let (ta, na) = around(parent, a);
+        let (tb, nb) = around(parent, b);
+        let mut shared = 0usize;
+        let mut common = 0usize;
+        for t in &ta {
+            if tb.contains(t) {
+                shared += 1;
+            }
+        }
+        for x in &na {
+            if *x != b && nb.contains(x) {
+                common += 1;
+            }
+        }
+        common <= shared && live > 4
+    };
+    while live > target && !heap.is_empty() {
+        let (e0, a0, b0) = pop(&mut heap);
+        let mut a = find(&mut parent, a0);
+        let mut b = find(&mut parent, b0);
+        if a == b || !adjacent(&mut parent, tri, &alive, &vt, a, b) {
+            continue;
+        }
+        if let Some(l) = lock {
+            if l[a] != 0 && l[b] != 0 {
+                continue;
+            }
+            if l[b] != 0 {
+                std::mem::swap(&mut a, &mut b);
+            }
+        }
+        let (e, pt) = cost(&q, &p, lock, a, b);
+        if e > e0 * (1.0 + 1e-9) + 1e-18 {
+            push(&mut heap, e, a, b);
+            continue;
+        }
+        if opts.manifold && !link_ok(&mut parent, tri, &alive, &vt, a, b, live) {
+            continue;
+        }
+        let mut flips = false;
+        for v in [a, b] {
+            for &t in &vt[v] {
+                if !alive[t] {
+                    continue;
+                }
+                let vs: Vec<usize> = (0..3).map(|k| find(&mut parent, tri[t * 3 + k] as usize)).collect();
+                if vs.contains(&a) && vs.contains(&b) {
+                    continue;
+                }
+                let qv: Vec<[f64; 3]> =
+                    vs.iter().map(|&x| if x == a || x == b { pt } else { [p[x * 3], p[x * 3 + 1], p[x * 3 + 2]] }).collect();
+                let before: Vec<[f64; 3]> = vs.iter().map(|&x| [p[x * 3], p[x * 3 + 1], p[x * 3 + 2]]).collect();
+                if dot3(cross3(sub3(qv[1], qv[0]), sub3(qv[2], qv[0])), cross3(sub3(before[1], before[0]), sub3(before[2], before[0])))
+                    <= 0.0
+                {
+                    flips = true;
+                    break;
+                }
+            }
+            if flips {
+                break;
+            }
+        }
+        if flips {
+            continue;
+        }
+        parent[b] = a;
+        p[a * 3] = pt[0];
+        p[a * 3 + 1] = pt[1];
+        p[a * 3 + 2] = pt[2];
+        for i in 0..10 {
+            q[a * 10 + i] += q[b * 10 + i];
+        }
+        for t in vt[b].clone() {
+            vt[a].push(t);
+        }
+        for t in vt[a].clone() {
+            if !alive[t] {
+                continue;
+            }
+            let vs: Vec<usize> = (0..3).map(|k| find(&mut parent, tri[t * 3 + k] as usize)).collect();
+            if vs[0] == vs[1] || vs[1] == vs[2] || vs[0] == vs[2] {
+                alive[t] = false;
+                live -= 1;
+            }
+        }
+        let mut nb: Vec<usize> = Vec::new();
+        for &t in &vt[a] {
+            if !alive[t] {
+                continue;
+            }
+            for k in 0..3 {
+                let x = find(&mut parent, tri[t * 3 + k] as usize);
+                if x != a && !nb.contains(&x) {
+                    nb.push(x);
+                }
+            }
+        }
+        for x in nb {
+            let (e, _) = cost(&q, &p, lock, a, x);
+            push(&mut heap, e, a, x);
+        }
+    }
+    let mut map: Vec<i32> = vec![-1; nv];
+    let mut out_p: Vec<f64> = Vec::new();
+    let mut out_t: Vec<i32> = Vec::new();
+    let mut keep: Vec<i32> = Vec::new();
+    let mut vsrc: Vec<i32> = Vec::new();
+    for t in 0..nt {
+        if !alive[t] {
+            continue;
+        }
+        keep.push(t as i32);
+        for k in 0..3 {
+            let v = find(&mut parent, tri[t * 3 + k] as usize);
+            if map[v] < 0 {
+                map[v] = (out_p.len() / 3) as i32;
+                out_p.push(p[v * 3]);
+                out_p.push(p[v * 3 + 1]);
+                out_p.push(p[v * 3 + 2]);
+                vsrc.push(v as i32);
+            }
+            out_t.push(map[v]);
+        }
+    }
+    Decimated { pos: out_p, tri: out_t, keep, vsrc }
 }
