@@ -21,6 +21,12 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 53
+
+- `FP14.modelcraft.53`: the grid bin **baseplate plan canvas** (0.13 MW.102): the built baseplate pieces are drawn in
+  plan (their xy boxes, scaled to the extents, numbered like the JS plan) beside the preview picture. Open: the
+  pointer-turn preview, localStorage settings, the per-piece bed option.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 52
 
 - `FP14.modelcraft.52`: **dialog preview pictures** (0.13/0.14): `mcpreview` draws the built triangles' icon faces (same

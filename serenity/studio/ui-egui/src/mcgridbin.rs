@@ -262,8 +262,33 @@ impl ModelView {
         let Some(mut d) = self.grid_bin_dlg.clone() else { return };
         let mut a: Option<String> = None;
         let line = self.gb_line(&d);
+        let built = self.gridbin_build(&d);
         let preview: Vec<[[f64; 3]; 3]> =
-            self.gridbin_build(&d).map(|ps| ps.iter().flat_map(|p| p.tris.iter().copied()).collect()).unwrap_or_default();
+            built.as_ref().map(|ps| ps.iter().flat_map(|p| p.tris.iter().copied()).collect()).unwrap_or_default();
+        // the plan of a baseplate's pieces: their boxes in the xy plane, numbered
+        let plan: Vec<(f64, f64, f64, f64)> = if d.kind == "plate" {
+            built
+                .as_ref()
+                .map(|ps| {
+                    ps.iter()
+                        .map(|p| {
+                            let (mut x0, mut x1, mut y0, mut y1) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+                            for t in &p.tris {
+                                for q in t {
+                                    x0 = x0.min(q[0]);
+                                    x1 = x1.max(q[0]);
+                                    y0 = y0.min(q[1]);
+                                    y1 = y1.max(q[1]);
+                                }
+                            }
+                            (x0, x1, y0, y1)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
         crate::shell::Dialog::new(mt("gridbin.h", &[]))
             .modeless()
             .collapsible(false)
@@ -387,6 +412,46 @@ impl ModelView {
                     }
                 }
                 crate::mcpreview::draw(ui, &preview, egui::vec2(300.0, 150.0));
+                if !plan.is_empty() {
+                    let (resp, painter) = ui.allocate_painter(egui::vec2(300.0, 120.0), egui::Sense::hover());
+                    let r = resp.rect;
+                    painter.rect_filled(r, 2.0, egui::Color32::WHITE);
+                    painter.rect_stroke(
+                        r,
+                        2.0,
+                        egui::Stroke::new(1.0, egui::Color32::from_rgb(0x88, 0x88, 0x88)),
+                        egui::StrokeKind::Inside,
+                    );
+                    let (mut x1, mut y1) = (0.0f64, 0.0f64);
+                    for (_, hx, _, hy) in &plan {
+                        x1 = x1.max(*hx);
+                        y1 = y1.max(*hy);
+                    }
+                    let rw = f64::from(r.width()) - 10.0;
+                    let rh = f64::from(r.height()) - 10.0;
+                    let k = (rw / x1.max(1e-9)).min(rh / y1.max(1e-9));
+                    for (i, (x0, xh, y0, yh)) in plan.iter().enumerate() {
+                        let a = egui::Pos2::new(r.min.x + 5.0 + (*x0 * k) as f32, r.max.y - 5.0 - (*yh * k) as f32);
+                        let b = egui::Pos2::new(r.min.x + 5.0 + (*xh * k) as f32, r.max.y - 5.0 - (*y0 * k) as f32);
+                        let rect = egui::Rect::from_min_max(a, b);
+                        let fill =
+                            if i % 2 == 0 { egui::Color32::from_rgb(0xee, 0xdd, 0xdd) } else { egui::Color32::from_rgb(0xdd, 0xdd, 0xee) };
+                        painter.rect_filled(rect, 0.0, fill);
+                        painter.rect_stroke(
+                            rect,
+                            0.0,
+                            egui::Stroke::new(1.0, egui::Color32::from_rgb(0x33, 0x33, 0x33)),
+                            egui::StrokeKind::Inside,
+                        );
+                        painter.text(
+                            rect.min + egui::vec2(4.0, 2.0),
+                            egui::Align2::LEFT_TOP,
+                            (i + 1).to_string(),
+                            egui::FontId::monospace(11.0),
+                            egui::Color32::from_rgb(0x33, 0x33, 0x33),
+                        );
+                    }
+                }
                 match &line {
                     Ok((l, p)) => {
                         ui.label(l);
