@@ -421,3 +421,138 @@ pub fn sweep2(
         3,
     )
 }
+
+/// `polynomial(c, tol)`: a rational curve fitted by a polynomial one within tol (fitTo of its reparametrisation).
+pub fn polynomial(c: &Curve, tol: f64) -> Result<(Curve, f64), &'static str> {
+    if c.w.is_none() {
+        return Ok((c.clone(), 0.0));
+    }
+    let r = reparam(c, 0.0, 1.0);
+    let deg = c.deg.max(3);
+    f::fit_to(&|t| crate::nurbs_curve::point(&r, t), deg, tol, 400, 6, Some(c.cvs.len() * 2))
+}
+
+fn make_same(surfs: &[Surface]) -> Result<Vec<Surface>, &'static str> {
+    let du = surfs.iter().map(|s| s.deg_u).max().unwrap_or(1);
+    let dv = surfs.iter().map(|s| s.deg_v).max().unwrap_or(1);
+    let mut ss: Vec<Surface> = Vec::new();
+    for s in surfs {
+        let mut o = s.clone();
+        if o.deg_u < du {
+            o = crate::nurbs_surface::elevate(&o, 'u', du - o.deg_u)?;
+        }
+        if o.deg_v < dv {
+            o = crate::nurbs_surface::elevate(&o, 'v', dv - o.deg_v)?;
+        }
+        ss.push(o);
+    }
+    for dir in ['u', 'v'] {
+        let ls: Vec<&[f64]> = ss.iter().map(|s| if dir == 'u' { s.knots_u.as_slice() } else { s.knots_v.as_slice() }).collect();
+        let all = union_knots(&ls);
+        for i in 0..ss.len() {
+            for (x, m) in &all {
+                if *x <= 0.0 || *x >= 1.0 {
+                    continue;
+                }
+                let k = if dir == 'u' { &ss[i].knots_u } else { &ss[i].knots_v };
+                let have = multiplicity(k, *x, 1e-12);
+                if *m > have {
+                    ss[i] = crate::nurbs_surface::insert_knot(&ss[i], dir, *x, *m - have)?;
+                }
+            }
+        }
+        let kk = if dir == 'u' { ss[0].knots_u.clone() } else { ss[0].knots_v.clone() };
+        for s in ss.iter_mut() {
+            if dir == 'u' {
+                s.knots_u = kk.clone();
+            } else {
+                s.knots_v = kk.clone();
+            }
+        }
+    }
+    Ok(ss)
+}
+
+fn sum_nets(a: &Surface, b: &Surface, c: &Surface) -> Surface {
+    let cvs: Vec<Vec<[f64; 3]>> = a
+        .cvs
+        .iter()
+        .enumerate()
+        .map(|(i, row)| {
+            row.iter()
+                .enumerate()
+                .map(|(j, p)| {
+                    let q = b.cvs.get(i).and_then(|r| r.get(j)).copied().unwrap_or([0.0; 3]);
+                    let r = c.cvs.get(i).and_then(|r| r.get(j)).copied().unwrap_or([0.0; 3]);
+                    [p[0] + q[0] - r[0], p[1] + q[1] - r[1], p[2] + q[2] - r[2]]
+                })
+                .collect()
+        })
+        .collect();
+    Surface { deg_u: a.deg_u, deg_v: a.deg_v, knots_u: a.knots_u.clone(), knots_v: a.knots_v.clone(), cvs, w: None }
+}
+
+pub struct Coons {
+    pub surface: Surface,
+    pub exact: bool,
+    pub deviation: f64,
+    pub corner_gap: f64,
+}
+
+/// `coons(c0, c1, d0, d1, {tol})`: the bilinearly blended Coons patch of four boundary curves (a, b bottom/top, l, r
+/// left/right), oriented to meet and converted to polynomial pieces.
+pub fn coons(c0: &Curve, c1: &Curve, d0: &Curve, d1: &Curve, tol: f64) -> Result<Coons, &'static str> {
+    let mut a = reparam(c0, 0.0, 1.0);
+    let mut b = reparam(c1, 0.0, 1.0);
+    let mut l = reparam(d0, 0.0, 1.0);
+    let mut r = reparam(d1, 0.0, 1.0);
+    let ends = crate::nurbs_curve::ends_of;
+    let near = |p: [f64; 3], q: [f64; 3]| v::dist(&p, &q);
+    let (a0, a1) = ends(&a);
+    let (l0, l1) = ends(&l);
+    if near(a0, l0) > near(a1, l0) && near(a1, l0) < near(a0, l1) {
+        a = crate::nurbs_curve::reverse(&a);
+    }
+    let (a0, a1) = ends(&a);
+    if near(l0, a0) > near(l1, a0) {
+        l = crate::nurbs_curve::reverse(&l);
+    }
+    let (r0, r1) = ends(&r);
+    if near(r0, a1) > near(r1, a1) {
+        r = crate::nurbs_curve::reverse(&r);
+    }
+    let (_, l1) = ends(&l);
+    let (b0, b1) = ends(&b);
+    if near(b0, l1) > near(b1, l1) {
+        b = crate::nurbs_curve::reverse(&b);
+    }
+    let (a0, a1) = ends(&a);
+    let (l0, l1) = ends(&l);
+    let (r0, r1) = ends(&r);
+    let (b0, b1) = ends(&b);
+    let _ = (l0, r1);
+    let (p00, p10, p01, p11) = (a0, a1, b0, b1);
+    let gap = near(p00, l0).max(near(p10, r0)).max(near(p01, l1)).max(near(p11, r1));
+    let size = near(p00, p11).max(near(p10, p01)).max(1e-9);
+    if gap > tol.max(1e-9 * size) * 1e3 {
+        return Err("nurbs.err.corners");
+    }
+    let mut dev = 0.0_f64;
+    let mut poly = |c: &Curve| -> Result<Curve, &'static str> {
+        let (q, d) = polynomial(c, tol)?;
+        if d > dev {
+            dev = d;
+        }
+        Ok(q)
+    };
+    let a = poly(&a)?;
+    let b = poly(&b)?;
+    let l = poly(&l)?;
+    let r = poly(&r)?;
+    let ru = ruled(&a, &b)?;
+    let rv = crate::nurbs_surface::swap(&ruled(&l, &r)?);
+    let t = planar_patch(p00, p10, p11, p01);
+    let ss = make_same(&[ru, rv, t])?;
+    let surface = sum_nets(&ss[0], &ss[1], &ss[2]);
+    Ok(Coons { surface, exact: dev == 0.0, deviation: dev, corner_gap: gap })
+}

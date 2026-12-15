@@ -21,6 +21,17 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 90
+
+- `FP14.modelcraft.90`: **cc-nurbs construct polynomial and Coons** (0.8 SU.747b): `polynomial` (a rational curve fitted
+  as polynomial within tol by fitTo of its [0,1] reparameterisation, 0 deviation for a polynomial) and `coons` (orient
+  the four boundary curves a/b/l/r to meet, corner-gap check nurbs.err.corners, convert each to polynomial, blend with
+  ruled(a,b) + swap(ruled(l,r)) − planarPatch for the bilinear term, with make_same net elevation/knot union and
+  sum_nets); test checks the unit-square Coons patch (midpoint, area 1), an off-corner boundary refused and polynomial of
+  a line. All 4 nurbs_construct tests pass. Open: construct network/offset/extend/curveCurve/rebuild, fit
+  rebuildToTolerance/curveFromPolyline, closestPoint pole handling, the mesh modules; print-split splitForPrint/
+  connectors/numbers/sheet/zip and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 89
 
 - `FP14.modelcraft.89`: **cc-nurbs construct frames and sweeps** (0.8 SU.747b): `nurbs_construct` gains `frames`

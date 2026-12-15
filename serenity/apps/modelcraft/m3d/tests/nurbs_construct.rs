@@ -105,3 +105,23 @@ fn construct_sweeps() {
     let prof3 = line([0.0, 0.0, 1.0], [0.0, 1.0, 1.0]);
     assert_eq!(sweep2(&prof3, &rail1, &rail2, 0.001, false, 64).err(), Some("nurbs.err.profile_off_rails"));
 }
+
+#[test]
+fn construct_coons() {
+    let bottom = line([0.0, 0.0, 0.0], [1.0, 0.0, 0.0]);
+    let top = line([0.0, 1.0, 0.0], [1.0, 1.0, 0.0]);
+    let left = line([0.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+    let right = line([1.0, 0.0, 0.0], [1.0, 1.0, 0.0]);
+    let r = coons(&bottom, &top, &left, &right, 1e-6).unwrap();
+    assert_eq!((r.surface.deg_u, r.surface.deg_v), (1, 1));
+    assert!(r.corner_gap < 1e-12, "the corners meet");
+    assert!(close3(spoint(&r.surface, 0.5, 0.5), [0.5, 0.5, 0.0], 1e-12));
+    assert!((area(&r.surface) - 1.0).abs() < 1e-9, "unit square Coons patch area {}", area(&r.surface));
+    // one boundary off its corner is refused
+    let bad = line([0.5, 0.0, 0.0], [1.0, 1.0, 0.0]);
+    assert_eq!(coons(&bottom, &top, &bad, &right, 1e-6).err(), Some("nurbs.err.corners"));
+    // a polynomial curve comes back as itself
+    let (p, d) = polynomial(&bottom, 1e-9).unwrap();
+    assert_eq!(d, 0.0);
+    assert_eq!(p.deg, 1);
+}
