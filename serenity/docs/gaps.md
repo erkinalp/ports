@@ -242,6 +242,11 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   and `check_frame(model, sol, design, n)` for strength and service combinations (sets, governing check, partial/skip,
   deflection, torsion, counts, clauses, modulus). 1 test against node oracle for a synthetic AISC member. Open: joint
   checks (frame-joint-en engine), constructability and the DesignChecks UI.
+- **D49, EN joint resistance formulas (FP14.detailcraft.47).** `cc_detail::frame_joint_en` ports the EN 1993-1-8
+  resistance functions and constants: boltClass/table/stress area/shear/bearing/tension/punching/combined, net section,
+  block tearing, plate shear/bending, fillet capacity (through frame-weld segment checks), weld length, fin plate weld,
+  concreteClass, baseKj/baseFjd/stripWidth/hShapeAeff/tStub helpers/baseMoment/columnMN/anchorShear. 1 test against
+  node oracle values. Open: checkConnection + sheartab/headerPlate/baseplate/gusset and jointDesc/checkOne/checkAll.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
