@@ -27,4 +27,34 @@ fn shapes_tool_click_places_the_recipe() {
     let msg = g.t.host.msgs.last().cloned().unwrap_or_default();
     assert!(msg.starts_with("Placed Box"), "{msg}");
     let _ = ToolArg::None;
+
+    // a starter model: a group of its parts, placed on the ground
+    let mut g2 = Rig::new();
+    g2.cam([6.0, -6.0, 8.0], [0.0, 0.0, 0.0], 0.1);
+    g2.set("shapes");
+    g2.t.set_shape_start("nameTag");
+    g2.click([0.0, 0.0, 0.0]);
+    let model = g2.model();
+    let root = model.root().unwrap();
+    assert_eq!(root.insts.len(), 1, "the starter landed as one placement");
+    let iid = root.insts.keys().next().unwrap();
+    let inst = root.insts.get(iid).unwrap();
+    let d = model.def(&inst.def).unwrap();
+    assert_eq!(d.insts.len(), 2, "the starter group holds its two parts");
+    assert!(d.name.to_lowercase().contains("name tag") || d.name == "nameTag", "{}", d.name);
+
+    // a letter: a text3d solid
+    let mut g3 = Rig::new();
+    g3.cam([6.0, -6.0, 8.0], [0.0, 0.0, 0.0], 0.1);
+    g3.set("shapes");
+    g3.t.set_shape_letter("A", 0.3, 0.05);
+    g3.click([0.0, 0.0, 0.0]);
+    let model = g3.model();
+    let root = model.root().unwrap();
+    assert_eq!(root.insts.len(), 1, "the letter landed as one placement");
+    let iid = root.insts.keys().next().unwrap();
+    let inst = root.insts.get(iid).unwrap();
+    let d = model.def(&inst.def).unwrap();
+    assert!(d.name.starts_with("A"));
+    assert!(!d.faces.is_empty());
 }

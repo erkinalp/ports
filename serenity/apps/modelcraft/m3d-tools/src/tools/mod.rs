@@ -563,6 +563,12 @@ pub struct Tools {
     /// the Shapes tool's chosen recipe and sizes (the Shapes shelf panel edits them)
     pub shapes_id: String,
     pub shapes_sizes: std::collections::HashMap<String, f64>,
+    /// the Shapes tool's current kind ("shape" | "letter" | "starter") and its letter/starter choice
+    pub shapes_kind: String,
+    pub shapes_letter: String,
+    pub shapes_letter_h: f64,
+    pub shapes_letter_d: f64,
+    pub shapes_start: String,
     /// set() ran while the tool was detached: the detached tool is cancelled when its method returns
     replaced: bool,
     micro: Vec<Micro>,
@@ -589,6 +595,11 @@ impl Tools {
             freehand: cc_m3d::freehand::Settings::default(),
             shapes_id: "box".into(),
             shapes_sizes: cc_m3d::shapeshelf::default_sizes("box").unwrap_or_default(),
+            shapes_kind: "shape".into(),
+            shapes_letter: "A".into(),
+            shapes_letter_h: 0.3,
+            shapes_letter_d: 0.05,
+            shapes_start: "nameTag".into(),
             replaced: false,
             micro: Vec::new(),
             clock: 0.0,
@@ -703,6 +714,23 @@ impl Tools {
         if let Some(d) = cc_m3d::shapeshelf::default_sizes(id) {
             self.shapes_id = id.to_string();
             self.shapes_sizes = d;
+            self.shapes_kind = "shape".into();
+        }
+    }
+
+    /// Choose a letter (with its height and depth, in the model's units) for the Shapes tool.
+    pub fn set_shape_letter(&mut self, ch: &str, h: f64, d: f64) {
+        self.shapes_kind = "letter".into();
+        self.shapes_letter = ch.to_string();
+        self.shapes_letter_h = h;
+        self.shapes_letter_d = d;
+    }
+
+    /// Choose a starter model for the Shapes tool.
+    pub fn set_shape_start(&mut self, id: &str) {
+        if cc_m3d::shapesextra::STARTERS.contains(&id) {
+            self.shapes_kind = "starter".into();
+            self.shapes_start = id.to_string();
         }
     }
 

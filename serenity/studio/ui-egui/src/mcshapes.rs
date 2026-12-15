@@ -190,6 +190,9 @@ impl ModelView {
                         d.error = None;
                     }
                     self.sh_fill_letter_sizes();
+                    let params = cc_m3d::shapesextra::letter_sizes();
+                    let def = |k: &str| params.iter().find(|p| p.k == k).map_or(0.0, |p| p.def);
+                    self.tools.set_shape_letter(arg, def("height"), def("depth"));
                 }
                 Some(Ok(()))
             }
@@ -200,6 +203,7 @@ impl ModelView {
                         d.start = arg.to_string();
                         d.error = None;
                     }
+                    self.tools.set_shape_start(arg);
                 }
                 Some(Ok(()))
             }
@@ -232,6 +236,7 @@ impl ModelView {
                     });
                     match r {
                         Ok(()) => {
+                            self.tools.set_shape_letter(&d.letter, h, dep);
                             self.after_history();
                             self.tools.host.set_sel(vec![cc_m3d::ops::Sel::new("i", iid)]);
                             self.print(mt("sh.placed", &[("name", &ch)]));
@@ -272,6 +277,7 @@ impl ModelView {
                     });
                     match r {
                         Ok(()) => {
+                            self.tools.set_shape_start(&d.start);
                             self.after_history();
                             self.tools.host.set_sel(vec![cc_m3d::ops::Sel::new("i", iid)]);
                             self.print(mt("sh.placed", &[("name", &name)]));

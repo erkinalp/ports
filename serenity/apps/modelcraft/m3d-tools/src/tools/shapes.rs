@@ -49,7 +49,15 @@ impl ToolImpl for ShapesTool {
     }
     fn mv(&mut self, t: &mut Tools, ev: &Ev) -> Res<()> {
         let r = t.snap(ev, super::SnapOpts::default());
-        let name = shape_name(&t.shapes_id);
+        let name = match t.shapes_kind.as_str() {
+            "letter" => t.shapes_letter.clone(),
+            "starter" => {
+                let key = format!("sh.start.{}", kebab(&t.shapes_start));
+                let n = tr(&key, &[]);
+                if n == key { t.shapes_start.clone() } else { n }
+            }
+            _ => shape_name(&t.shapes_id),
+        };
         t.host.overlay(Some(Overlay {
             marker: Some(Some(Marker { p: r.p, kind: r.kind.clone() })),
             tip: Some(name),
@@ -66,33 +74,86 @@ impl ToolImpl for ShapesTool {
             n = [-n[0], -n[1], -n[2]];
         }
         let p = r.p;
-        let id = t.shapes_id.clone();
-        let sizes = t.shapes_sizes.clone();
-        let Some(shape) = make_shape(&id, Some(&sizes)) else {
-            t.host.print(tr("sh.failed", &[("error", "unknown shape")]));
-            return Ok(());
-        };
         let path = t.host.path.clone();
-        let hint = ax.x;
-        let m = place_matrix(p, n, Some(hint));
-        let ctx = t.host.model.context(&path).or_else(|| t.host.model.context(&[]));
-        let Some(ctx) = ctx else { return Ok(()) };
+        let m = place_matrix(p, n, Some(ax.x));
+        let Some(ctx) = t.host.model.context(&path).or_else(|| t.host.model.context(&[])) else { return Ok(()) };
         let local = cc_m3d::vec::mmul(&ctx.inv, &m);
-        let name = shape_name(&id);
-        let polys: Vec<Value> = shape
-            .faces
-            .iter()
-            .map(|f| Value::Array(f.iter().filter_map(|i| shape.pts.get(*i).map(|p| serde_json::json!([p[0], p[1], p[2]]))).collect()))
-            .collect();
-        let label = tr("sh.undo", &[("name", &name)]);
+        let kind = t.shapes_kind.clone();
         let mut iid = f64::NAN;
-        let res = t.host.model.change(&label, |m| {
-            let def_id = cc_m3d::mesh::mesh_def(m, &polys, Some(&name), "group", &[]);
-            let c = m.context(&path).or_else(|| m.context(&[])).ok_or(cc_m3d::Error::Type)?;
-            let d = m.def_mut(&c.def).ok_or(cc_m3d::Error::Type)?;
-            iid = cc_m3d::model::place(d, &def_id, &local);
-            Ok(())
-        });
+        let (name, res) = if kind == "letter" {
+            let ch = t.shapes_letter.clone();
+            let (hh, dd) = (t.shapes_letter_h, t.shapes_letter_d);
+            let chart = ch.clone();
+            let label = tr("sh.undo", &[("name", &chart)]);
+            let res = t.host.model.change(&label, |m| {
+                let def_id = cc_io_m3d::text3d::text_def(m, &ch, hh, dd, 0.14, &ch)?;
+                let mut l2 = local;
+                if let Some(bb) = m.bbox(&def_id, &cc_m3d::vec::IDENT) {
+                    let shift = cc_m3d::vec::translation([-(bb.min[0] + bb.max[0]) / 2.0, -(bb.min[1] + bb.max[1]) / 2.0, 0.0]);
+                    l2 = cc_m3d::vec::mmul(&local, &shift);
+                }
+                let c = m.context(&path).or_else(|| m.context(&[])).ok_or(cc_m3d::Error::Type)?;
+                let d2 = m.def_mut(&c.def).ok_or(cc_m3d::Error::Type)?;
+                iid = cc_m3d::model::place(d2, &def_id, &l2);
+                Ok(())
+            });
+            (ch, res)
+        } else if kind == "starter" {
+            let start = t.shapes_start.clone();
+            let Some(parts) = cc_m3d::shapesextra::start_parts(&start) else {
+                t.host.print(tr("sh.failed", &[("error", "unknown starter")]));
+                return Ok(());
+            };
+            let key = format!("sh.start.{}", kebab(&start));
+            let nm = tr(&key, &[]);
+            let name = if nm == key { start.clone() } else { nm };
+            let label = tr("sh.undo", &[("name", &name)]);
+            let res = t.host.model.change(&label, |m| {
+                let group = m.new_def("group", Some(&name));
+                for q in &parts {
+                    let polys: Vec<Value> = q
+                        .solid
+                        .faces
+                        .iter()
+                        .map(|f| {
+                            Value::Array(
+                                f.iter().filter_map(|i| q.solid.pts.get(*i).map(|p| serde_json::json!([p[0], p[1], p[2]]))).collect(),
+                            )
+                        })
+                        .collect();
+                    let nd = cc_m3d::mesh::mesh_def(m, &polys, Some(&shape_name(&q.shape)), "group", &[]);
+                    let gd = m.def_mut(&group).ok_or(cc_m3d::Error::Type)?;
+                    cc_m3d::model::place(gd, &nd, &q.m);
+                }
+                let c = m.context(&path).or_else(|| m.context(&[])).ok_or(cc_m3d::Error::Type)?;
+                let d2 = m.def_mut(&c.def).ok_or(cc_m3d::Error::Type)?;
+                iid = cc_m3d::model::place(d2, &group, &local);
+                Ok(())
+            });
+            (name, res)
+        } else {
+            let id = t.shapes_id.clone();
+            let sizes = t.shapes_sizes.clone();
+            let Some(shape) = make_shape(&id, Some(&sizes)) else {
+                t.host.print(tr("sh.failed", &[("error", "unknown shape")]));
+                return Ok(());
+            };
+            let name = shape_name(&id);
+            let polys: Vec<Value> = shape
+                .faces
+                .iter()
+                .map(|f| Value::Array(f.iter().filter_map(|i| shape.pts.get(*i).map(|p| serde_json::json!([p[0], p[1], p[2]]))).collect()))
+                .collect();
+            let label = tr("sh.undo", &[("name", &name)]);
+            let res = t.host.model.change(&label, |m| {
+                let def_id = cc_m3d::mesh::mesh_def(m, &polys, Some(&name), "group", &[]);
+                let c = m.context(&path).or_else(|| m.context(&[])).ok_or(cc_m3d::Error::Type)?;
+                let d2 = m.def_mut(&c.def).ok_or(cc_m3d::Error::Type)?;
+                iid = cc_m3d::model::place(d2, &def_id, &local);
+                Ok(())
+            });
+            (name, res)
+        };
         match res {
             Ok(()) => {
                 t.host.changed();

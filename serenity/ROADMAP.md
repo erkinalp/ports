@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.47: ModelCraft Shapes tool letters/starters (0.14 MW.445): ShapesTool places a text3d letter or a starter group on click, Tools shapes_kind/letter/start state fed by the panel; shapes_tool test extended.
 - 2026-12-14 FP14.modelcraft.46: ModelCraft Shapes shelf letters and starters (0.14 MW.445): panel tabs, letters/starters list, letter sizes, Insert letter via text3d or starter as a group of parts; UI check.
 - 2026-12-14 FP14.modelcraft.45: ModelCraft Shapes tool (0.14 MW.445 shapes-shelf-tool.js ShapesTool): click ground/face places the recipe along the normal, panel pick/sizes, palette/toolbar entry, sh.* catalog strings and click test.
 - 2026-12-14 FP14.modelcraft.44: ModelCraft Shapes shelf panel (0.14 MW.445): mcshapes.rs, model.edit=shapes with pick/cancel/insert, groups/search, sizes and Insert in the view middle in one undo step; UI check.

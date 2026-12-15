@@ -809,6 +809,7 @@ name = "cc-m3d-tools"
 version = "0.14.0"
 dependencies = [
  "cc-geom",
+ "cc-io-m3d",
  "cc-lang",
  "cc-m3d",
  "libm",

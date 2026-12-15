@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 47
+
+- `FP14.modelcraft.47`: the **Shapes tool places letters and starter models** (0.14 MW.445): ShapesTool reads the panel's
+  chosen kind (recipe / letter / starter), places a letter through `text3d::text_def` (centred by its bounding box, the
+  typed height/depth) or a starter as a group of its parts on the clicked ground/face, snapping and along the face
+  normal, one undo step and selection; Tools carries shapes_kind/shapes_letter/shapes_start and the panel picks feed
+  them; `cc-m3d-tools` now depends on `cc-io-m3d` (Cargo.lock updated). Tool test extended with a starter and letter.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 46
 
 - `FP14.modelcraft.46`: the Shapes shelf's **letters and starter models** (0.14 MW.445): the panel gains the Letters and
