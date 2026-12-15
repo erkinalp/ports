@@ -51,7 +51,7 @@ fn plain(v: Option<&Value>) -> String {
 }
 
 /// `line(v, max)`: control characters to space, whitespace collapsed, trimmed, cut to max.
-fn line(v: Option<&Value>, max: usize) -> String {
+pub(crate) fn line(v: Option<&Value>, max: usize) -> String {
     let raw = plain(v);
     let replaced: String = raw.chars().map(|c| if (c as u32) <= 0x1f || c == '\u{7f}' { ' ' } else { c }).collect();
     let mut out = String::new();
@@ -552,7 +552,7 @@ pub fn is_overdue(task: &Value, day: &str) -> bool {
 
 use crate::model::{Markup, Reply, Store, StoreError, clean_reply, status_reply};
 
-fn reply_value(r: &Reply) -> Value {
+pub(crate) fn reply_value(r: &Reply) -> Value {
     let mut m = Map::new();
     m.insert("id".into(), s(r.id.clone()));
     m.insert("author".into(), s(r.author.clone()));

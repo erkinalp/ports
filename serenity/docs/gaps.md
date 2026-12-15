@@ -22,7 +22,15 @@
   `check_tasks` (the current-state callback; region links compare their segs, element links their state, a null state
   is gone, a missing thing stays open and is listed); `task_row`, `filter_tasks` (state, open, assignee kind or name,
   overdue, sheet, linked) and `task_csv_row`. The `task` field rides in the markup's extra map (JSON round trip).
-  Four tests (`tests/tasks.rs`). Open: `sidecar.js`, the task tools/commands and the Tasks tab.
+  Four tests (`tests/tasks.rs`). The sidecar is in too (`cc_markup::sidecar`, FP14.markupcraft.7): `build_sidecar` (each
+  task markup as an entry: id, sheet, kind, text, task, rule from the link, the last 200 replies as history; sorted by
+  id), `sidecar_text` (1-space JSON, number lists on one line, saved last), `read_sidecar` (size 16 MB, json, format,
+  another app's file, the version: no version/0/1.5/`'1'` refused, newer refused; tasks clean; the rule recomputed;
+  history through cleanReply; at most 20,000 tasks), `apply_sidecar` (matched by markup id: added or the newer side wins
+  by last_activity, the thread gains entries by reply id and is sorted by date, a Done task marks its markup
+  Completed, orphans listed and untouched, one undo step, no markup created or moved) and `last_activity`. Two tests
+  (`tests/sidecar.rs`) pinned against the JS module run under node. Open: the Tasks tab UI, the task tools/commands
+  (`tasks_set`, `tasks_check`, `tasks_list`) and the sidecar save/open commands.
 
 
 The plan is [forward-port-markupcraft-0.14.md](forward-port-markupcraft-0.14.md). Each slice says what landed and what

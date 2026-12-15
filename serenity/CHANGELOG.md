@@ -21,6 +21,19 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the markups sidecar (.markups.json)
+
+- **`cc_markup::sidecar`** (`apps/markupcraft/markup/src/sidecar.rs`, MarkupCraft 0.14.0's `sidecar.js`, 0.8 EG.64):
+  `build_sidecar` (each task markup as an entry: id, sheet, kind, text, the task, the rule from the link, the last 200
+  replies as history; sorted by id; saved last), `sidecar_text` (1-space JSON, number lists on one line, a nested list
+  keeps its outer lines), `read_sidecar` (the refusals: size/json/format/other/version/newer; the rule worked out
+  again, bad ids dropped, history through cleanReply, the task through cleanTask), `apply_sidecar` (by markup id:
+  added when the markup has no task, the newer side wins by `last_activity`, the thread gains entries by reply id in
+  date order, a Done task marks its markup Completed, orphans listed and untouched; one undo step; no markup made or
+  moved) and `last_activity`.
+- **Tests**: `apps/markupcraft/markup/tests/sidecar.rs` — 2 tests pinned against the JS module run under node. The full
+  cc-markup suite passes (52 tests). M.3's engine is complete; the Tasks tab and the task/sidecar commands are open.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: tasks in the store (set, baseline, check, close)
 
 - **`cc_markup::tasks`** further (0.8 EG.64): `set_task` (make a markup a task or patch its title/assignee/due/state/link

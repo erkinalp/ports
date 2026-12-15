@@ -60,6 +60,7 @@ pub mod records;
 pub mod script;
 pub mod script2;
 pub mod shapes;
+pub mod sidecar;
 pub mod slip;
 pub mod spaces;
 pub mod summary;
