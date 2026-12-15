@@ -7,7 +7,7 @@ State on 2026-12-11. "Seen running" means started in a QEMU guest and looked at;
 
 | App | What it is | Seen running on SerenityOS | Level |
 |---|---|---|---|
-| CadCraft | 2D drafting and 3D modeling | 2026-12-11: new drawing, the PRO-cad1 ribbon, and the 0.14.0 commands READYOUTLINE, QRCODE, POLYGON Star, COPY Divide and LAYWALK typed at the command line | the 0.12.1 slices and the chosen 0.14.0 slices ([`docs/forward-port-0.14.0.md`](../docs/forward-port-0.14.0.md)); open items in [`docs/gaps.md`](../docs/gaps.md) |
+| CadCraft | 2D drafting and 3D modeling | 2026-12-11: new drawing, the PRO-cad1 ribbon, and the 0.14.0 commands READYOUTLINE, QRCODE, POLYGON Star, COPY Divide and LAYWALK typed at the command line | the 0.12.1 slices, the chosen 0.14.0 slices ([`docs/forward-port-0.14.0.md`](../docs/forward-port-0.14.0.md)) and the 0.14.2 slices ([`docs/forward-port-0.14.2.md`](../docs/forward-port-0.14.2.md); the hole notes typed in a guest 2026-12-13); open items in [`docs/gaps.md`](../docs/gaps.md) |
 | ModelCraft | 3D modeling for design | 2026-12-11: opened on its sample from its tile on the start screen | as ported from the 0.5 app |
 | BimCraft | BIM review and editing | 2026-12-06: its sample, drawn in a guest by the interface running without a window; not looked at in the window | as ported from the 0.5 app |
 | CivilCraft | Civil and site design | 2026-12-06: its sample, drawn in a guest by the interface running without a window; not looked at in the window | as ported from the 0.5 app |
@@ -21,7 +21,7 @@ Also checked in a guest on 2026-12-06, in the all-apps program: Open and Save th
 
 What "as ported from the 0.5 app" covers, app by app, is in [`docs/roadmap.md`](../docs/roadmap.md). Those seven apps
 have none of what their JavaScript versions gained after 0.5, although the start screen shows the install's version,
-0.14.0, on every tile.
+0.14.2, on every tile.
 
 ![CadCraft in a SerenityOS guest: a star and a QR code drawn with 0.14.0's commands](../docs/shots/serenity-cadcraft.png)
 

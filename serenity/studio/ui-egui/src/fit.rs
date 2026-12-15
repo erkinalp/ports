@@ -111,6 +111,7 @@ pub fn window(app: &mut crate::UiApp, ctx: &egui::Context) {
     if !app.fit.open {
         if app.settings.open
             || app.plot.open
+            || app.print.open
             || app.psdlg.open
             || app.layer_states.open
             || app.units.pending.is_some()
