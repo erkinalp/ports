@@ -214,7 +214,11 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `read_assembly` reads `numbering` and it left the verbatim list; 1 test; 137 cc-part tests. FP14.partcraft.59:
   `read_assembly` reads `measureUnits` through the existing `drawing_units::read_units` (an invalid unit reads as none and
   the key is left out; it left the verbatim list); the assembly test gains a round trip and an invalid-unit case; 137
-  cc-part tests. Open: the other preserved blocks, `fileHash` /
+  cc-part tests. FP14.partcraft.60: `cc_part::asm_print` ports `readPrint` and the `print-lists.js` cleaning it uses
+  (`clean_printer`, `clean_material`, `clean_choice` with printer / nozzle / material / bodies; `read_print` with the
+  defaults, bed / gap / copies / choice and per-part `down` normalised, `turns` mod 4, `skip`, own `material`, part id
+  filter); 1 test; 138 cc-part tests. Open: wiring `print` into `read_assembly` (still verbatim), `readPack`, the other
+  preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
   `csvText`, contact pairs / job, other `asm-*` modules.
 
