@@ -84,6 +84,7 @@ pub mod shapesextra;
 pub mod shapeshelf;
 pub mod shapesplace;
 pub mod soften;
+pub mod subdiv;
 pub mod solids;
 pub mod sort;
 pub mod units;

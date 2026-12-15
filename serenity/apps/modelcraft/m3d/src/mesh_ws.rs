@@ -321,6 +321,9 @@ impl Mesh {
     pub fn face_dead(&self, f: i32) -> bool {
         self.f_fl.get(f as usize).is_some_and(|f| f & FL_DEAD != 0)
     }
+    pub fn face_flag(&self, f: i32, flag: u8) -> bool {
+        self.f_fl.get(f as usize).is_some_and(|f| f & flag != 0)
+    }
     pub fn he_dead(&self, h: i32) -> bool {
         self.h_fl.get(h as usize).is_some_and(|f| f & FL_DEAD != 0)
     }

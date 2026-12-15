@@ -21,6 +21,21 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — ModelCraft forward-port to 0.14.0: slice 116
+
+- `FP14.modelcraft.116`: **Catmull-Clark subdivision** (0.7 MD.4): new `cc_m3d::subdiv` ports `mesh/subdiv.js` —
+  `SHARP_SCALE`, `crease_of` (open edge infinite, else the `crease` layer × 4), the one-level `step` (face points
+  averaged, edge points midpoint on open/sharp/flat else the smooth blend by sharpness, vertex points with the
+  (F + 2R + (n−3)V)/n rule, crease/border (6V+a+b)/8, corners staying, semi-sharp creases by the average sharpness,
+  each n-gon to n quads, corner/vertex/face layers interpolated, paint/hidden/face material copied, sharp flags and
+  the residual crease layer carried), `subdivide(levels, flat)` and `limit_positions` (interior (n²V+4ΣE+ΣF)/(n(n+5)),
+  crease (4V+a+b)/6, corners stay, non-quad neighbourhoods stay). JS-oracle test `subdiv` (node against
+  app/mesh/subdiv.js at the tag): cube 1 level 26/24/96 area 2.881936078 volume 0.416666667, 2 levels 98/96/384
+  area 2.431929488 volume 0.350117206, flat 26/24/96 area 6 volume 1, limit v0 0.25 and v8 0.195216049; open quad
+  9/4/16 area 1; crease edge sharpness 4 gives the 0.75 layer at indices 3/12/32/39, crease1 2 levels area 2.54736332
+  volume 0.369161179; uv/vertex/face layers, face material and sharp flags carried. Passing. Open: mesh/relief.js,
+  pattern-skin.js, applyMod/evaluate; sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading, remesh.
+
 ## 2026-12-15 — ModelCraft forward-port to 0.14.0: slice 115
 
 - `FP14.modelcraft.115`: **mesh ops: subdivide, loop cut, bridge, spin, bisect, knife, grid fill** (0.7 MD.2): `cc_m3d::mesh_ops`
