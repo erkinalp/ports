@@ -332,6 +332,11 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   idle-dof/rotation spring mechanism checks, banded solve, back-substitution to u/ends/reactions, one iterative
   refinement, supported-reaction filter, applied/reacted) and a `solve_case` wrapper for one case. 1 test against node
   solveFrame oracle for a cantilever: u 0.005208333333333333 / 0.0000078125, ends 1000/-1e6, reactions and totals.
+- **D70, frame-solve solveFrame first order (FP14.detailcraft.68).** `cc_detail::frame_solve::solve_frame(model, sets, secondOrder)`
+  prepares the frame, solves every case and combination (or only requested sets), maps combo factors to case entries, and
+  returns results keyed case:<id>/combo:<id> with prep/dofs/band/warnings. Second-order requests return
+  second-order-not-supported; plates remain prepareShell. 1 test against node oracle (u case -0.005208333333333333,
+  combo -0.010416666666666666, combo name/kind).
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

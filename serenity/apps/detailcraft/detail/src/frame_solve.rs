@@ -1309,6 +1309,64 @@ pub fn solve_case(model: &Value, entries: &Value) -> Value {
     json!({ "ok": true, "prep": prep, "result": r })
 }
 
+/// `solveFrame(model, { sets, secondOrder })` for first-order frame-only models: every case and combination (or the
+/// requested `sets` list), returning results keyed case:<id>/combo:<id>. Second order and plates are not in this slice.
+pub fn solve_frame(model: &Value, sets: Option<&Value>, second_order: Option<&Value>) -> Value {
+    let prep = prepare(model, None);
+    if prep.get("error").is_some_and(|e| !e.is_null()) {
+        return json!({ "ok": false, "error": prep["error"], "warnings": prep["warnings"] });
+    }
+    if second_order.is_some_and(|v| !v.is_null()) {
+        return json!({ "ok": false, "error": { "code": "second-order-not-supported" }, "warnings": prep["warnings"] });
+    }
+    let cases = model.get("cases").and_then(Value::as_array).cloned().unwrap_or_default();
+    let combos = model.get("combos").and_then(Value::as_array).cloned().unwrap_or_default();
+    let all: Vec<Value> = cases
+        .iter()
+        .map(|c| json!({ "id": c["id"], "kind": "case" }))
+        .chain(combos.iter().map(|c| json!({ "id": c["id"], "kind": "combo" })))
+        .collect();
+    let want = sets.and_then(Value::as_array).cloned().unwrap_or(all);
+    let mut results = serde_json::Map::new();
+    for s in &want {
+        let kind = s.get("kind").and_then(Value::as_str).unwrap_or("case");
+        let id = s.get("id").cloned().unwrap_or(Value::Null);
+        let (entries, name, key): (Vec<Value>, Value, String);
+        if kind == "combo" {
+            let cb = combos.iter().find(|c| c.get("id") == Some(&id)).cloned();
+            let Some(cb) = cb else { continue };
+            let mut es = Vec::new();
+            for x in cb.get("factors").and_then(Value::as_array).into_iter().flatten() {
+                let cid = x.get("case").cloned().unwrap_or(Value::Null);
+                if let Some(c) = cases.iter().find(|c| c.get("id") == Some(&cid)) {
+                    es.push(json!({ "c": c, "f": x.get("f").cloned().unwrap_or(json!(1.0)) }));
+                }
+            }
+            entries = es;
+            name = cb.get("name").cloned().unwrap_or(id.clone());
+            key = format!("combo:{}", crate::js::string_of(Some(&id)));
+        } else {
+            let c = cases.iter().find(|c| c.get("id") == Some(&id)).cloned();
+            let Some(c) = c else { continue };
+            entries = vec![json!({ "c": c, "f": 1.0 })];
+            name = c.get("name").cloned().unwrap_or(id.clone());
+            key = format!("case:{}", crate::js::string_of(Some(&id)));
+        }
+        let r = run_set(&prep, &Value::Array(entries));
+        if r.get("error").is_some_and(|e| !e.is_null()) {
+            return json!({ "ok": false, "error": r["error"], "warnings": prep["warnings"] });
+        }
+        let mut o = json!({ "id": id, "kind": kind, "name": name });
+        if let (Some(dst), Some(src)) = (o.as_object_mut(), r.as_object()) {
+            for (k, v) in src {
+                dst.insert(k.clone(), v.clone());
+            }
+        }
+        results.insert(key, o);
+    }
+    json!({ "ok": true, "warnings": prep["warnings"], "dofs": prep["n"], "band": prep["band"], "results": results, "prep": prep })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

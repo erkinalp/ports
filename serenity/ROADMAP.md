@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.68: DetailCraft frame-solve solveFrame first order (cases + combos); 1 test.
 - 2026-12-14 FP14.detailcraft.67: DetailCraft frame-solve runSet/totals/solve_case; 1 test.
 - 2026-12-14 FP14.detailcraft.66: DetailCraft frame-solve prepare (frame-only); 1 test.
 - 2026-12-14 FP14.detailcraft.65: DetailCraft frame-solve eigSym3/solveBand; 1 test.
