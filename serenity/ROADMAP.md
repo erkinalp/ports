@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.46: DetailCraft frame design checkFrame driver; 1 test.
 - 2026-12-14 FP14.detailcraft.45: DetailCraft frame-solve diagram and member extremes; 1 test.
 - 2026-12-14 FP14.detailcraft.44: DetailCraft joint-check adapter helpers (designOf, typedForces, enValues); 1 test.
 - 2026-12-14 FP14.detailcraft.43: DetailCraft hollow-section member checks (RHS/SHS/CHS); 1 test.

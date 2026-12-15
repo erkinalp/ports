@@ -237,6 +237,11 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   point/udl member loads, 4-point Gauss integration, section displacement integration, chord deflection, optional
   second-order `subDisp`) and `memberExtremes` over the prep/result JSON. 1 test against node oracle. Open: the
   direct-stiffness solver/prepare, then `checkFrame` driver.
+- **D48, frame design checkFrame driver (FP14.detailcraft.46).** `cc_detail::frame_design` now has member setup
+  (sections/hollow shapes/grades/overrides/bracing segments), the AISC/EN I and hollow check routines over a diagram,
+  and `check_frame(model, sol, design, n)` for strength and service combinations (sets, governing check, partial/skip,
+  deflection, torsion, counts, clauses, modulus). 1 test against node oracle for a synthetic AISC member. Open: joint
+  checks (frame-joint-en engine), constructability and the DesignChecks UI.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
