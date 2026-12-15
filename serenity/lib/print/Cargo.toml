@@ -1,0 +1,19 @@
+[package]
+name = "cc-print"
+description = "CadCraft L1: one print job's settings (printer, copies, collation, duplex, colour, title) and named presets, as craft-print's Job models them."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[package.metadata.layer]
+layer = 1
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json.workspace = true
