@@ -21,6 +21,12 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 56
+
+- `FP14.modelcraft.56`: the vase profile canvas gains **add a point on the line** (0.13 MW.101): a click on the polyline
+  (within 12 px of the interpolated radius, up to 12 points) inserts a point between its two sorted neighbours; the
+  points text field follows. Open: the turnable vase preview and localStorage settings.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 55
 
 - `FP14.modelcraft.55`: the vase dialog's **drawn-profile canvas editor** (0.13 MW.101): the fraction/radius profile is

@@ -618,13 +618,34 @@ fn draw_profile_canvas(ui: &mut egui::Ui, points: &mut Vec<[f64; 2]>) {
     if resp.drag_stopped() {
         drag = None;
     }
-    if resp.double_clicked()
-        && let Some(p) = pointer
-        && points.len() > 3
-        && let Some(i) = nearest_point(points, p, &x, &y)
-    {
-        points.remove(i);
+    if resp.double_clicked() {
+        if let Some(p) = pointer
+            && points.len() > 3
+            && let Some(i) = nearest_point(points, p, &x, &y)
+        {
+            points.remove(i);
+        }
         drag = None;
+    } else if resp.clicked()
+        && let Some(p) = pointer
+        && points.len() < 12
+        && nearest_point(points, p, &x, &y).is_none()
+    {
+        // a click on the line adds a point there (between its two sorted neighbours)
+        let f = ((r.max.y - pad - p.y) / h).clamp(0.0, 1.0) as f64;
+        let mut sp = points.clone();
+        sp.sort_by(|a, b| a[0].partial_cmp(&b[0]).unwrap_or(core::cmp::Ordering::Equal));
+        for k in 0..sp.len().saturating_sub(1) {
+            let (a, b) = (sp[k], sp[k + 1]);
+            if f >= a[0] && f <= b[0] {
+                let w0 = (f - a[0]) / ((b[0] - a[0]).max(1e-9));
+                let rr = a[1] + w0 * (b[1] - a[1]);
+                if (x(rr) - p.x).abs() < 12.0 {
+                    points.push([f, rr]);
+                }
+                break;
+            }
+        }
     }
     ui.data_mut(|d| d.insert_temp(state_id, drag.map_or(-1i64, |i| i as i64)));
 }
