@@ -28,6 +28,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Model-cut helpers** (`FP14.civilcraft.27`): template bands, band segments, line crossings, element words and the
+  model-cut CSV of `model-cut.js` (`mc.*` ops). The full model cut (project objects, SVG) is still open.
 - **Feature groups** (`FP14.civilcraft.26`): `feature-groups.js` — groups of feature lines and survey points as one design
   object (cleaned records, members, group-as-terrain, dependencies, group surface and outline), kept in the project file,
   graded as kind `group`, usable as terrain objects (`designObjects` / `objectPart("group")`), and the `civil.featuregroup`

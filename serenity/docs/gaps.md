@@ -335,6 +335,21 @@ baseline is listed here.
   checked on the synthetic TIN instead), the breakline-kink case is implemented (`constrained_edges`) but not test-covered,
   and the project display's smoothing setting / DXF–DWG index contour export are still to port.
 
+- **Model cut helpers (FP14.civilcraft.27).** `cc_civil::model_cut` is the pure part of `model-cut.js` (0.12, suggestion
+  #2116): `templateBands` (a template's layers across a stretch of a surface, clipped by `clipRuns`; top and bottom
+  polys), `bandSegments` (the same as section layer lines `TT` / `TT:<tag>`), `lineCrossings` (where a section line
+  crosses a polyline; distance `o`, segment `i`, `u` in [0, 1), closed polylines include the closing segment),
+  `elementDetail` (pipe / structure / alignment / mass words, catalog keys), `modelCutCsv` (the free section's table then
+  the layers and elements with the JS cell quoting — names starting `=`, `+`, `-`, `@`, tab or CR get a leading quote;
+  `modelCutCsv` words in the 0.14.0 catalog), `BAND_COLORS`. `mc.*` script ops (`lineCrossings`, `templateBands`,
+  `bandSegments`, `elementDetail`, `modelCutCsv`, `bandColors`). Tests from test-civilcraft-modelcut.mjs § A layer
+  across a stretch of a surface (the 0.5 layer below a 0.1/unit climb between 2 and 6: top 100.2 → 100.6, bottom 100.1 →
+  99.7, area 2; four `TT:tt1` segments; the crossing at o 5 / u 0.25), plus the two-crossing closed square, the element
+  words and the CSV with a leading-quote name. Open: `modelCut` itself (the project's pads, pipes, structures, features,
+  alignments, daylight lines, parcels and masses at the cut — the JS test's terrain templates and network need their
+  modules), `modelCutSvg` (the SVG's extra elements / also points), `sectionBands`, and the command/panel that shows a
+  model cut.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
