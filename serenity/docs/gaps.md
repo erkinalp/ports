@@ -685,6 +685,24 @@ baseline is listed here.
   `offset-alignment.js`, `corridor-objects.js`, `intersection.js`, `junction.js`, `junction-corner.js`) and the template
   editor remain open.
 
+- **Road intersections, striping and signs (FP14.civilcraft.45).** `cc_civil::intersection` is `intersection.js`:
+  `corner_fillet` (the radius between two edge lines, the tangent `r / tan(ψ/2)`, the bisector centre at `r / sin(ψ/2)`,
+  the arc from `π − ψ`, null on a straight or a 0° corner); `corner_compound3` (the three-centre return walked in a local
+  frame and moved so its end line meets the corner, radii `R1 / R2 / R1`, `share` of the turn per outer arc);
+  `intersection(centre, legs, radius, radii, curb)` (legs normalised and sorted by bearing, the leg's left edge meeting
+  the next leg's right edge, the far-right and far-left pavement points, the corner, the simple or 3-centre fillet, a
+  leg's own radius or the radii list, the parallel-leg case with `int.parallel`, the `int.legs` refusal and the
+  `int.radius.long` flag, the closed pavement outline, its area and the curb length); `isd` (`0.278·V·(gap + 0.5·max(0,
+  lanes))`); `sight_triangle` and `triangle_blocked` (point in polygon and edge crossing); `offset_line` (mitred, limited
+  to 4× the offset), `slice_line`, `dash_segments`; the marking defaults and `strip` (the double / dashed centre, the
+  lane dashes, the edge lines with `edgeIn`, the breaks, the dash pieces and the quantity map / painted area / total);
+  `crosswalk` (continental bars and the ladder's two long bars); `crossings_for` (the crosswalk and stop bar per leg when
+  it fits); `signs_for` (`stop` / `yield` / `speed` / `street` / `no-parking` / `crossing` with the code, size, station,
+  side, offset and facing, the repeating signs and the counts); `road_quantities`. 5 tests
+  (`apps/civilcraft/civil/tests/intersection.rs`) from test-civilcraft-intersection: the 90° / 60° fillets and the 3-centre
+  return, the 4-leg crossing / T / one leg / long radius, ISD and the sight triangle, the striping and its quantities, the
+  crosswalks and signs. Open: the route.js UI entry, the intersection plan / dialog UI, and the rest of C9.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

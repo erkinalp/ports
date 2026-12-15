@@ -56,6 +56,7 @@ pub mod ground_classify;
 pub mod ground_surface;
 pub mod hydro;
 pub mod i18n;
+pub mod intersection;
 pub mod js;
 pub mod masshaul;
 pub mod massing;
