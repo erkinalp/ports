@@ -1385,6 +1385,102 @@ pub fn ports_of_element(w: &mut W, id: Id) -> R<Vec<Id>> {
     Ok(out)
 }
 
+/// The type class pair (occurrence/type class names) for a kind: [IFC4 occurrence, IFC4 type, pre, IFC2X3 occurrence, IFC2X3 type, pre].
+pub fn equipment_classes(kind: &str) -> Option<[&'static str; 6]> {
+    cls_of(kind)
+}
+
+/// `typeFor`'s shared key: kind + ':' + values JSON.
+pub fn equipment_type_key(kind: &str, values: &BTreeMap<String, J>) -> String {
+    format!("{kind}:{}", serde_json::to_string(values).unwrap_or_default())
+}
+
+/// `typeFor`: the type for a kind + values (shared by every placement of the same values, found by the pset's Key);
+/// made with the type class, a generic name/description, `PredefinedType` and the `CadCraft_MepEquipment` Key/Kind set.
+pub fn ensure_equipment_type(w: &mut W, kind: &str, values: &BTreeMap<String, J>, name: &str) -> R<Option<Id>> {
+    let Some(cls) = cls_of(kind) else { return Ok(None) };
+    let key = equipment_type_key(kind, values);
+    let tcls = if w.v4 { cls[1] } else { cls[4] };
+    let pre = if w.v4 { cls[2] } else { cls[5] };
+    for x in w.api.ids(tcls, false) {
+        if let Some(ps) = w.read_pset(x, EQ_PSET)?
+            && ps.get("Key").map(|p| p.string()).as_deref() == Some(key.as_str())
+        {
+            return Ok(Some(x));
+        }
+    }
+    let g = w.guid();
+    let oh = w.owner_history();
+    let nm = w.l(name);
+    let desc = w.x("Generic equipment, sized by typed values (CadCraft).");
+    let id = w.make(tcls, vec![g, oh, nm, desc, JV::Null, JV::Null, JV::Null, JV::Null, JV::Null, JV::e(pre)])?;
+    w.upsert_pset(id, EQ_PSET, &[("Key".into(), "IFCTEXT".into(), P::s(&key)), ("Kind".into(), "IFCLABEL".into(), P::s(kind))])?;
+    Ok(Some(id))
+}
+
+/// `dropUnusedTypes`: our equipment types nothing uses any more are dropped (application of IfcRelDefinesByType).
+pub fn drop_unused_types(w: &mut W) -> R<Vec<Id>> {
+    let mut used: BTreeSet<u64> = BTreeSet::new();
+    for rid in w.api.ids("IFCRELDEFINESBYTYPE", false) {
+        if let Some(r) = w.line(rid)?
+            && !r.a("RelatedObjects").hrefs().is_empty()
+            && let Some(t) = r.a("RelatingType").href()
+        {
+            used.insert(t as u64);
+        }
+    }
+    let mut gone: Vec<Id> = Vec::new();
+    for kind in KINDS {
+        let Some(cls) = cls_of(kind) else { continue };
+        for tcls in [cls[1], cls[4]] {
+            for x in w.api.ids(tcls, false) {
+                if !used.contains(&(x as u64)) && !gone.contains(&x) && w.read_pset(x, EQ_PSET)?.is_some() {
+                    gone.push(x);
+                }
+            }
+        }
+    }
+    if !gone.is_empty() {
+        w.drop_product(&gone)?;
+    }
+    Ok(gone)
+}
+
+/// `writeSets`'s `CadCraft_MepEquipment` rows: Kind, Values JSON, X/Y/Z (mm), Rotation, Tag, Generic.
+pub fn write_equipment_pset(w: &mut W, id: Id, e: &ReadEquipment, generic: bool) -> R<Id> {
+    let values = serde_json::to_string(&e.values).unwrap_or_default();
+    let r = |v: f64| round(v * 1000.0) / 1000.0;
+    let rows: Vec<(String, String, P)> = vec![
+        ("Kind".into(), "IFCLABEL".into(), P::s(&e.kind)),
+        ("Values".into(), "IFCTEXT".into(), P::s(&values)),
+        ("X".into(), "IFCLENGTHMEASURE".into(), P::Num(r(e.x))),
+        ("Y".into(), "IFCLENGTHMEASURE".into(), P::Num(r(e.y))),
+        ("Z".into(), "IFCLENGTHMEASURE".into(), P::Num(r(e.z))),
+        ("Rotation".into(), "IFCPLANEANGLEMEASURE".into(), P::Num(round(e.rot * 1e6) / 1e6)),
+        ("Tag".into(), "IFCLABEL".into(), P::s(&e.tag)),
+        ("Generic".into(), "IFCBOOLEAN".into(), P::Bool(generic)),
+    ];
+    w.upsert_pset(id, EQ_PSET, &rows)
+}
+
+/// `removeEquipment(guids)`: drops the matching equipment elements and their ports, then unused equipment types.
+/// (The caller's regenMep on the affected storeys is the model-side half.) Returns the dropped element ids.
+pub fn remove_equipment(w: &mut W, guids: &[String]) -> R<Vec<Id>> {
+    let eqs = read_equipment_ifc(w)?;
+    let mut removed: Vec<Id> = Vec::new();
+    for e in eqs {
+        if !guids.contains(&e.guid) {
+            continue;
+        }
+        let mut port_ids = ports_of_element(w, e.id)?;
+        port_ids.insert(0, e.id);
+        w.drop_product(&port_ids)?;
+        removed.push(e.id);
+    }
+    drop_unused_types(w)?;
+    Ok(removed)
+}
+
 /// A CSV-safe summary of a built piece's ports (name, kind, system, direction, shape, size, h, at, axis) for tests/schedules.
 pub fn port_json(p: &Port) -> J {
     serde_json::json!({
@@ -1597,6 +1693,50 @@ mod tests {
         assert_eq!(system_type("pipe", "chw"), "CHILLEDWATER");
         assert_eq!(system_type("duct", "exhaust"), "EXHAUST");
         assert_eq!(system_type("pipe", "other"), "NOTDEFINED");
+        let _ = Api::open(Arc::from(vec![].into_boxed_slice()), 1);
+    }
+    #[test]
+    fn type_sharing_sets_and_remove_equipment() {
+        use crate::draw::editor::Editor;
+        use crate::wapi::Api;
+        use std::sync::Arc;
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
+        let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
+        let mut w = W::new(&mut ed.api).unwrap();
+        w.begin();
+        let vals = equipment_defaults("pump").unwrap();
+        let t1 = ensure_equipment_type(&mut w, "pump", &vals, "Pump").unwrap().unwrap();
+        let t2 = ensure_equipment_type(&mut w, "pump", &vals, "Pump").unwrap().unwrap();
+        assert_eq!(t1, t2, "same kind+values shares a type");
+        let cls = equipment_classes("pump").unwrap();
+        assert_eq!(cls[0], "IFCPUMP");
+        assert_eq!(cls[2], "CIRCULATOR");
+        let key = equipment_type_key("pump", &vals);
+        let ps = w.read_pset(t1, EQ_PSET).unwrap().unwrap();
+        assert_eq!(ps.get("Key").map(|p| p.string()), Some(key));
+        let wall = w.api.ids("IFCWALL", false)[0];
+        let e = ReadEquipment {
+            id: wall,
+            guid: "g".into(),
+            storey: Some(2.0),
+            kind: "pump".into(),
+            values: vals.clone(),
+            x: 1000.0,
+            y: 2000.0,
+            z: 0.0,
+            rot: 90.0,
+            tag: "P1".into(),
+        };
+        write_equipment_pset(&mut w, wall, &e, true).unwrap();
+        let ps = w.read_pset(wall, EQ_PSET).unwrap().unwrap();
+        assert_eq!(ps.get("Values").map(|p| p.string()), Some(serde_json::to_string(&vals).unwrap()));
+        let read = equipment_from_pset(wall, "g", Some(2.0), &ps).unwrap();
+        assert_eq!((read.kind.as_str(), read.tag.as_str(), read.rot), ("pump", "P1", 90.0));
+        assert!((read.x - 1000.0).abs() < 1e-6, "x {}", read.x);
+        let gone = drop_unused_types(&mut w).unwrap();
+        assert!(gone.contains(&t1));
+        assert!(w.line(t1).unwrap().is_none());
+        assert!(remove_equipment(&mut w, &[]).unwrap().is_empty());
         let _ = Api::open(Arc::from(vec![].into_boxed_slice()), 1);
     }
 }
