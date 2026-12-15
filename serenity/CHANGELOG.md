@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 84
+
+- `FP14.modelcraft.84`: **cc-nurbs analysis** (0.8 SU.747b): `nurbs_analysis` gains `maps` (tessellation with K, H, kmax from
+  |H ± sqrt(H²−K)| and ranges), `comb` (curvature comb teeth q = p − scale·κN and max curvature), `iso_lines` (exact
+  iso-curves evenly spaced in u and v) and `deviation` (closest-point distances: max, mean, rms, at, per-point d); test
+  checks the flat patch's zero K/H/kmax, the quadratic Bézier's comb (max curvature 1 at u=0.5, tooth pointing away from
+  the centre), 3×2 iso-lines and the deviation of two points (max 2, mean 1, rms sqrt 2). All 2 nurbs_vec tests pass.
+  Open: construct/fit, closestPoint pole handling, the mesh modules; print-split splitForPrint/connectors/numbers/sheet/
+  zip and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 83
 
 - `FP14.modelcraft.83`: **cc-nurbs surface closestPoint and tessellation** (0.8 SU.747b): `closest_point` (sample every
