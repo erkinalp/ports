@@ -854,6 +854,15 @@ baseline is listed here.
   profile). Hence a control with no `src` (self) and a named-alignment source apply in those sweeps as well; offset
   alignments are only in the project sweep. No new tests (the three project-level tests and the full suite pass, 169).
 
+- **The feature-template / script control tests (FP14.civilcraft.57).** `feature_templates::rig` now reads an optional
+  `ctl` of the feature template (cleaned with `point_controls::clean_ctl` and put on the template use / end), so a point
+  control can apply on a feature line. 2 more tests (`tests/project_point_controls.rs`): a feature line (y 80) whose
+  template's EOP is controlled 10 left — the section at 40 has the left EOP at y 90, the L row follows with nfb 0, the
+  right side falls back (nfb ≥ 1, the control asks right of the line from a right-side template); and the `corridor.patch`
+  script op with a registry surface / alignment / profile and a controlled use — the section at 50 has the left EOP at
+  y 10 and `info.controls` has the L row with nfb 0. Open: offset sources only in the project sweep, the spiral parent
+  kinds, and the offset source of another parent.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

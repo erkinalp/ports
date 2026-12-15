@@ -166,13 +166,23 @@ pub fn rig(state: &Value, units: &str, ft: &Value) -> Rig {
     let extra: Vec<f64> =
         p.iter().enumerate().filter(|(i, q)| *i > 0 && *i + 1 < p.len() && q.v >= 0).filter_map(|(i, _)| sta.get(i).copied()).collect();
     let side_ft = ft.get("side").and_then(Value::as_str).unwrap_or("both");
+    // 0.13 WB.10: the feature template's point controls (a use's ctl), cleaned through point-controls
+    let ctl = crate::point_controls::clean_ctl(ft.get("ctl"));
+    let use_of = |id: &str| -> Value {
+        let mut o = serde_json::Map::new();
+        o.insert("tpl".into(), json!(id));
+        if let Some(c) = &ctl {
+            o.insert("ctl".into(), c.clone());
+        }
+        Value::Object(o)
+    };
     let side = |on: bool| -> Value {
         if !on {
-            json!({ "uses": [], "end": { "tpl": STUB_ID } })
+            json!({ "uses": [], "end": use_of(STUB_ID) })
         } else if tpl.get("kind").and_then(Value::as_str) == Some("end") {
-            json!({ "uses": [], "end": { "tpl": tpl_id } })
+            json!({ "uses": [], "end": use_of(tpl_id) })
         } else {
-            json!({ "uses": [{ "tpl": tpl_id }], "end": null })
+            json!({ "uses": [use_of(tpl_id)], "end": null })
         }
     };
     let mut templates = std::collections::HashMap::new();

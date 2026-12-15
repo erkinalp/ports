@@ -28,6 +28,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Feature-template and script control tests** (`FP14.civilcraft.57`): a feature template's `ctl` now reaches its uses, and
+  the project-level test grades a controlled feature line and a controlled `corridor.patch` script op; 2 tests.
 - **Control env beyond the project corridor** (`FP14.civilcraft.56`): the feature-template sweep and the script corridor ops
   (`grading.gradedSurface`, `corridor.patch`) now pass a CtlEnv, so template point controls apply there too.
 - **Offset-alignment remainder** (`FP14.civilcraft.55`): polyline, toAlignment (the exact line / concentric arc / chords),
