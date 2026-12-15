@@ -565,4 +565,7 @@ pub const EN: &[(&str, Entry)] = &[
     ("sh.undo", Entry::S("Shape: {name}")),
     ("ui.tool.shapes", Entry::S("Shapes")),
     ("ui.tool.shapes.title", Entry::S("Shapes: a shelf of ready shapes; click or drag one into the view, then change its sizes")),
+    ("sw.pick.first", Entry::S("Click the first point (Esc stops).")),
+    ("sw.pick.second", Entry::S("Click the second point (Esc stops).")),
+
 ];

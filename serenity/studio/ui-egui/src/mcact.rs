@@ -422,7 +422,7 @@ impl ModelView {
                 let i = num(arg)?;
                 self.go_scene(i as usize);
             }
-            "swept-solid" | "swept-cancel" | "swept-make" => match self.swept_act(name) {
+            "swept-solid" | "swept-cancel" | "swept-make" | "swept-pick-slide" | "swept-pick-axis" => match self.swept_act(name) {
                 Some(r) => r?,
                 None => return Err(format!("model.edit: unknown action {name}")),
             },

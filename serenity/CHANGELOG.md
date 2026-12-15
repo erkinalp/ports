@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 69
+
+- `FP14.modelcraft.69`: the swept dialog's **two-point picks** (0.14 MW.122): the `sweptpts` tool (33 in the tool list)
+  takes two snapped clicks with the dialog's first/second hints and hands back to Select keeping
+  `Tools::swept_pick_pts/_done`; the dialog's From two points button sets the slide X/Y/Z from the two points and Pick two
+  points sets the turn axis to the line through them (axis "pts" with a second point pair); tool test added. Open:
+  sweeping a multi-part group as the union of its solids.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 68
 
 - `FP14.modelcraft.68`: the **Swept solid dialog** (0.14 MW.122): `mcswept.rs` and `model.edit=swept-solid`,

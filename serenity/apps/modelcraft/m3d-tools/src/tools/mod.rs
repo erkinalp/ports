@@ -20,6 +20,7 @@ mod measure;
 mod misc;
 mod select;
 mod shapes;
+mod sweptpts;
 mod transform;
 
 use std::rc::Rc;
@@ -45,6 +46,7 @@ pub use measure::{DimTool, ProtractorTool, TapeTool};
 pub use misc::{AxesTool, CamTool, CurveTool, LightTool, PasteTool, PickArg, PickTool, PlaceTool, SculptTool, SectionTool};
 pub use select::SelectTool;
 pub use shapes::ShapesTool;
+pub use sweptpts::SweptPointsTool;
 pub use transform::{MoveTool, RotateTool, ScaleTool};
 
 /// A kernel or model error, or a message the JS would throw.
@@ -54,7 +56,7 @@ pub type Res<T> = cc_m3d::Res<T>;
 pub const DRAG: f64 = 6.0;
 
 /// Tool names, in the order of `TOOL_NAMES`.
-pub const TOOL_LIST: [&str; 32] = [
+pub const TOOL_LIST: [&str; 33] = [
     "select",
     "line",
     "rect",
@@ -87,6 +89,7 @@ pub const TOOL_LIST: [&str; 32] = [
     "freehand",
     "faceangle",
     "shapes",
+    "sweptpts",
 ];
 /// `TOOL_NAMES[k]`: a tool's name in the page's language.
 pub fn tool_name(k: &str) -> String {
@@ -364,6 +367,7 @@ pub enum Tool {
     Light(LightTool),
     FaceAngle(FaceAngleTool),
     Shapes(ShapesTool),
+    SweptPoints(SweptPointsTool),
     Freehand(FreehandTool),
 }
 
@@ -417,6 +421,7 @@ macro_rules! each {
             Tool::Freehand($t) => $body,
             Tool::FaceAngle($t) => $body,
             Tool::Shapes($t) => $body,
+            Tool::SweptPoints($t) => $body,
         }
     };
 }
@@ -572,6 +577,11 @@ pub struct Tools {
     /// the Shapes tool's kept shape (a modelcraft-clip) and its name for the "mine" kind
     pub shapes_mine: Option<serde_json::Value>,
     pub shapes_mine_name: String,
+    /// the swept solid dialog's two-point tool: its picked points, whether it is for the axis (else the slide) and
+    /// whether both have been picked
+    pub swept_pick_pts: Vec<[f64; 3]>,
+    pub swept_pick_axis: bool,
+    pub swept_pick_done: bool,
     /// set() ran while the tool was detached: the detached tool is cancelled when its method returns
     replaced: bool,
     micro: Vec<Micro>,
@@ -605,6 +615,9 @@ impl Tools {
             shapes_start: "nameTag".into(),
             shapes_mine: None,
             shapes_mine_name: String::new(),
+            swept_pick_pts: Vec::new(),
+            swept_pick_axis: false,
+            swept_pick_done: false,
             replaced: false,
             micro: Vec::new(),
             clock: 0.0,
@@ -704,6 +717,7 @@ impl Tools {
             "sculpt" => Tool::Sculpt(SculptTool::new(name)),
             "light" => Tool::Light(LightTool::new(name, arg)),
             "freehand" => Tool::Freehand(FreehandTool::new(name)),
+            "sweptpts" => Tool::SweptPoints(SweptPointsTool::new(name)),
             "shapes" => Tool::Shapes(ShapesTool::new(name)),
             "faceangle" => {
                 let mut ft = FaceAngleTool::new(name);

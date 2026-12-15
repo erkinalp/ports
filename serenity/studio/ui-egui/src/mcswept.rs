@@ -19,6 +19,9 @@ pub struct SweptDlg {
     pub px: String,
     pub py: String,
     pub pz: String,
+    pub qx: String,
+    pub qy: String,
+    pub qz: String,
     pub angle: String,
     pub gap: String,
     pub err: Option<String>,
@@ -80,6 +83,9 @@ impl ModelView {
                     px: self.sw_fmt(if lo[0].is_finite() { lo[0] } else { 0.0 }),
                     py: self.sw_fmt(if lo[1].is_finite() { lo[1] } else { 0.0 }),
                     pz: self.sw_fmt(if lo[2].is_finite() { lo[2] } else { 0.0 }),
+                    qx: self.sw_fmt(if lo[0].is_finite() { lo[0] } else { 0.0 }),
+                    qy: self.sw_fmt(if lo[1].is_finite() { lo[1] } else { 0.0 }),
+                    qz: self.sw_fmt(if lo[2].is_finite() { lo[2] } else { 0.0 }),
                     angle: "90".into(),
                     gap: if matches!(self.tools.host.model.units.as_str(), "ft-in" | "ft" | "yd" | "mi" | "in" | "mil") {
                         "0.004\"".into()
@@ -88,6 +94,14 @@ impl ModelView {
                     },
                     err: None,
                 });
+                Some(Ok(()))
+            }
+            "swept-pick-slide" | "swept-pick-axis" => {
+                self.tools.swept_pick_axis = name == "swept-pick-axis";
+                self.tools.swept_pick_pts.clear();
+                self.tools.swept_pick_done = false;
+                let _ = self.tools.set("sweptpts", cc_m3d_tools::tools::ToolArg::None);
+                self.print(mt("sw.pick.first", &[]));
                 Some(Ok(()))
             }
             "swept-cancel" => {
@@ -166,6 +180,7 @@ impl ModelView {
             let dir = match d.axis.as_str() {
                 "x" => [1.0, 0.0, 0.0],
                 "y" => [0.0, 1.0, 0.0],
+                "pts" => [self.parse_len(&d.qx)? - pt[0], self.parse_len(&d.qy)? - pt[1], self.parse_len(&d.qz)? - pt[2]],
                 _ => [0.0, 0.0, 1.0],
             };
             let angle = d.angle.trim().parse::<f64>().ok()?;
@@ -189,6 +204,24 @@ impl ModelView {
     pub fn swept_dialog_ui(&mut self, ctx: &egui::Context, act: &mut Option<String>) {
         let Some(mut d) = self.swept_dlg.clone() else { return };
         let mut a: Option<String> = None;
+        if self.tools.swept_pick_done && self.tools.swept_pick_pts.len() == 2 {
+            let p0 = self.tools.swept_pick_pts[0];
+            let p1 = self.tools.swept_pick_pts[1];
+            self.tools.swept_pick_done = false;
+            if self.tools.swept_pick_axis {
+                d.axis = "pts".into();
+                d.px = self.sw_fmt(p0[0]);
+                d.py = self.sw_fmt(p0[1]);
+                d.pz = self.sw_fmt(p0[2]);
+                d.qx = self.sw_fmt(p1[0]);
+                d.qy = self.sw_fmt(p1[1]);
+                d.qz = self.sw_fmt(p1[2]);
+            } else {
+                d.dx = self.sw_fmt(p1[0] - p0[0]);
+                d.dy = self.sw_fmt(p1[1] - p0[1]);
+                d.dz = self.sw_fmt(p1[2] - p0[2]);
+            }
+        }
         // a live result for the preview and volume line
         let parsed_ok = if d.move_ == "turn" {
             self.parse_len(&d.px).is_some()
@@ -205,6 +238,11 @@ impl ModelView {
                 let dir = match d.axis.as_str() {
                     "x" => [1.0, 0.0, 0.0],
                     "y" => [0.0, 1.0, 0.0],
+                    "pts" => [
+                        self.parse_len(&d.qx).unwrap_or(0.0) - self.parse_len(&d.px).unwrap_or(0.0),
+                        self.parse_len(&d.qy).unwrap_or(0.0) - self.parse_len(&d.py).unwrap_or(0.0),
+                        self.parse_len(&d.qz).unwrap_or(0.0) - self.parse_len(&d.pz).unwrap_or(0.0),
+                    ],
                     _ => [0.0, 0.0, 1.0],
                 };
                 let angle = d.angle.trim().parse::<f64>().unwrap_or(90.0);
@@ -260,12 +298,27 @@ impl ModelView {
                         text_row(ui, &mt("sw.through.x", &[]), &mut d.px);
                         text_row(ui, &mt("sw.through.y", &[]), &mut d.py);
                         text_row(ui, &mt("sw.through.z", &[]), &mut d.pz);
+                        if d.axis == "pts" {
+                            text_row(ui, &mt("sw.through.x", &[]), &mut d.qx);
+                            text_row(ui, &mt("sw.through.y", &[]), &mut d.qy);
+                            text_row(ui, &mt("sw.through.z", &[]), &mut d.qz);
+                        }
+                        ui.label("");
+                        if ui.add(crate::shell::Btn::new(mt("sw.pick.axis", &[]))).clicked() {
+                            a = Some("swept-pick-axis".into());
+                        }
+                        ui.end_row();
                         text_row(ui, &mt("sw.angle", &[]), &mut d.angle);
                         text_row(ui, &mt("sw.gap", &[]), &mut d.gap);
                     } else {
                         text_row(ui, &mt("sw.along", &[("axis", "X")]), &mut d.dx);
                         text_row(ui, &mt("sw.along", &[("axis", "Y")]), &mut d.dy);
                         text_row(ui, &mt("sw.along", &[("axis", "Z")]), &mut d.dz);
+                        ui.label("");
+                        if ui.add(crate::shell::Btn::new(mt("sw.pick.slide", &[]))).clicked() {
+                            a = Some("swept-pick-slide".into());
+                        }
+                        ui.end_row();
                     }
                 });
                 crate::mcpreview::draw(ui, "swept", &preview, egui::vec2(300.0, 150.0));
