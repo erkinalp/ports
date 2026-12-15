@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: finishes
+
+- **`cc_takeoff::finishes`** (`quantities/finishes.js`, 0.10 BK.29/BK.39/BK.47): cleanFinishes/cleanCoat, fewestCans,
+  offcutPool, tileCount, tilesToOrder, surfaceOf, roomFinishes, sumMaterials, sumPaint.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/finishes.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes (40 test binaries).
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: measurement methods engine
 
 - **`cc_takeoff::methods`** (`quantities/methods.js`, BK.42): `clean_method`, `read_method_file`, `builtin_methods`,

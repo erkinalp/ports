@@ -83,6 +83,35 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.9, finishes (`quantities/finishes.js`, 0.10 BK.29/BK.39/BK.47), done.** `cc_takeoff::finishes`: FINISH_FORMAT/VERSION,
+  FINISH_KINDS, SURFACES, LIMITS (500/2000/20000/80/64/200), CELL_LIMIT 250000, FLOOR_PATTERNS, TILE_DEFAULTS (density
+  1.6, adhesive 4, pack 100), COAT_DEFAULTS (coats 2, cover 10, primerCover 8, cans [2.5, 10], waste 0), CAN_SIZES 6,
+  FINISH_RULES; `empty_finishes`, `finish_by_id`; `clean_coat` (coats 1..20 integer, cover/primerCover >0 ≤1000, waste
+  0..100, cans ≤ 6 unique positive ≥0.05 sorted; defaults for nullish); `clean_finishes(raw)` → {doc, errors}: format
+  gate, each finish (id /^[A-Za-z0-9_$.:-]{1,64}$/ unique, name ≤ 80, kind, thickness 0..1e4, code, tile length/width >0
+  ≤1e5, joint 0..1e3, waste 0..100, offcuts/directed only when true, density 0..20, adhesive 0..100, pack integer
+  1..100000, coat via clean_coat, rolls via clean_rolls only for sheet, substrate name+thickness), the rooms (floor/
+  walls/ceiling ids that exist, skirting {name,height}, start integer 1..9999, pattern brick|diagonal), the zones (id
+  unique, name, room, surface, finish exist; wall band from/to with to > from and 0..1e6, walls filtered to 200;
+  floor/ceiling area >0 ≤1e13), casings via clean_casings; the errors {code, at} in order, a wrong entry left out;
+  `fewest_cans(litres, sizes)` (the fewest cans, of those least over; sizes desc; the last 12 free); `offcut_pool(tile)`
+  → `take(pieces)`: the leftover splitting rule (cut across the way that keeps the larger piece, one joint lost each
+  way), largest cuts first, fit straight or turned (turned only when not directed), smallest leftover that fits;
+  `tile_count({outer, holes, tile})` (grid from the box's lowest corner, pitch = tile + joint, the cell limit →
+  cut = ceil(net/pitch), whole/cut by the clipped area vs the tile area − 1e-6, clip areas by Sutherland–Hodgman);
+  `tiles_to_order`; `surface_of(finish, m, {outer, holes, estimate, pattern, set_out})` → gross/deductions/net/tiles/
+  substrate/volume + materials (jointLength, grout, groutKg, adhesive, spacers, pack, estimated, pieces) for tile and
+  paint (area, litres, primer) for coat; the set_out callback `{shape:{outer,holes}, tile, setout:{pattern, list:false}}`
+  → {whole, cut, cells, estimated, jointLength, crossings, pieces}; `room_finishes(doc, rooms, {rules, set_out})` →
+  rows (floor/ceiling zones then the own finish, wall bands by the zones then the own finish on what is left, skirting
+  minus the doors adjusted for the casings width, the openings list) and totals by finish (tile totals with the
+  waste-based order, saved offcuts, materials/paint sums via sum_materials/sum_paint, gross/deductions/net, sorted by
+  name); `sum_materials` (null when any row's field is null — grout without thickness; packs = ceil(spacers/pack));
+  `sum_paint` (cans from fewest_cans). 1 test (`tests/finishes.rs`) pinned against the JS module run under node
+  (constants, cleanFinishes of a full document with all refusal codes, cleanCoat ×6, fewestCans ×7, offcutPool ×5,
+  tileCount ×6, tilesToOrder ×4, surfaceOf ×6 + 2 with a set_out, roomFinishes ×4 (no options, without casings, with
+  rules, with a set_out), sumMaterials ×2, sumPaint ×3).
+
 - **K.9, measurement methods (`quantities/methods.js`, BK.42), done.** `cc_takeoff::methods`: METHOD_FORMAT/VERSION,
   DEFAULT_METHOD, QUANTITIES, JUNCTION_MODES, FIELD_STATES, MASONRY_UNITS, `area_units`, the limits; `clean_method(input)`
   → { method | null, errors } (format/version gates; id /^[a-z0-9][a-z0-9._-]{0,79}$/, name ≤ 120, region ≤ 120, source

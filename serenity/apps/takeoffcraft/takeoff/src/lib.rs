@@ -45,6 +45,7 @@ pub mod countall;
 pub mod curtains;
 pub mod defaults;
 pub mod estimate_layout;
+pub mod finishes;
 pub mod fixedqty;
 pub mod formula;
 pub mod geom;

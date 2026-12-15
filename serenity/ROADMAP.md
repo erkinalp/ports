@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.takeoffcraft.38: TakeoffCraft's finishes (K.9, quantities/finishes.js) — `finishes.rs` (cleanFinishes/cleanCoat with the error codes, fewestCans, offcutPool, tileCount with the clip areas, tilesToOrder, surfaceOf with the tile/coat materials and the set_out callback, roomFinishes producing rows and totals, sumMaterials/sumPaint); 1 test pinned against the JS module run under node; full cc-takeoff suite green (40 test binaries).
 - 2026-12-15 FP14.takeoffcraft.37: TakeoffCraft's measurement-methods engine (K.9, quantities/methods.js) — `methods.rs` (clean_method with the error codes, read_method_file, builtin/default/find/isDefault, method_rule with fallback/unheld, method_masonry, reveals_of, TEXT and the English text functions); 1 test pinned against the JS module run under node; full cc-takeoff suite green (39 test binaries).
 - 2026-12-15 FP14.takeoffcraft.36: TakeoffCraft's measurement-method packs (data) (K.9, quantities/method-packs.js) — `method_packs.rs` (the five packs verbatim, packs(), pack_ids()); 1 test pinned against the JS module run under node; full cc-takeoff suite green (38 test binaries).
 - 2026-12-15 FP14.takeoffcraft.35: TakeoffCraft's measuring rules (K.9, quantities/rules.js) — `rules.rs` (RULES texts, measure, wall_side with the minArea rules and cut, deducts, outline_area, finish_faces, add_measures); 1 test pinned against the JS module run under node; full cc-takeoff suite green (37 test binaries).
