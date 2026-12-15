@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the FreeText look
+
+- **`cc_markup::freetext`** (`freetext.js`, 0.7.1 71.4): `comps_hex`, `face_of_name`, `parse_da`, `parse_css`, `parse_rc`,
+  `ap_text_look` (the appearance stream) and `free_text_look` (the AP > RC > DS > DA order).
+- **Tests**: `apps/markupcraft/markup/tests/freetext.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes (55 test binaries).
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: table sign-off
 
 - **`cc_markup::tables_signoff`** (`tables/signoff.js`, 0.10 BK.62): `fingerprint`, `make_signoff`, `clean_signoff`,

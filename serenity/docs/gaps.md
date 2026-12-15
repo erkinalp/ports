@@ -280,6 +280,20 @@
   7 cleanName, folderPaths, buildTree, objectsIn, 7 move-object plans, 8 move-folder plans, 3 drop-folder, 4
   remove-folder, 7 searches, 2 stillEmpty).
 
+- **M.14, FreeText look (`freetext.js`, 0.7.1 71.4), done.** `cc_markup::freetext`: `comps_hex` (1/3/4 finite components →
+  #rrggbb, gray/RGB/CMYK), `face_of_name` (cour|mono|consolas → courier; times|georgia|garamond|palatino|serif → times;
+  helv|arial|sans|calibri|verdana|tahoma → helv, the resource names he*/ti*/co* included); `parse_da` (the first
+  /Font size Tf, bold/italic from the resource name, the tokens rg/g/k after the name stripping with the numbers reset per
+  operator), `parse_css` (color incl. #rgb/#rrggbb/rgb()/names, font-size pt/px/em, font-weight bold|[6-9]00, font-style,
+  font-family, the font shorthand: face, italic, bold words, size), `parse_rc` (span/p/body style attributes read in the
+  inner-first order, &quot;/&amp; decoded, the first source per property), `ap_text_look` (the content-stream tokenizer
+  over bytes: literal/hex strings, names, arrays, dicts, ops, inline images skipped; the PDF text state: q/Q, cm/Tm
+  scale via hypot, Tf size, Tr mode, rg/g/k and cs/sc/scn with the colour space count, Do into a form XObject through
+  the callback; invisible text (mode 3 or 7) skipped; the first visible text returns {color, size rounded 2 dp when
+  2..300}); `free_text_look({ap, rc, ds, da})` — the AP > RC > DS > DA order, defaults #000000 / 12 / bold false /
+  italic false / helv. 1 test (`tests/freetext.rs`) pinned against the JS module run under node (6 compsHex, 12
+  faceOfName, 8 parseDA, 8 parseCss, 5 parseRC, 14 apTextLook cases incl. forms and invisible text, 6 freeTextLook).
+
 - **M.14, table sign-off (`tables/signoff.js`, 0.10 BK.62), done.** `cc_markup::tables_signoff`: FORMAT cc-signoff, VERSION 1;
   `fingerprint(lines, total)` — two FNV-1a 32-bit hashes (seeds 0x811c9dc5 and 0x01234567, over UTF-16 code units) of
   `JSON.stringify([[String(key ?? ''), num(qty), String(unit ?? ''), num(waste), num(mat), num(lab), num(total)] …],
