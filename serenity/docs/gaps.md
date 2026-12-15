@@ -151,7 +151,12 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   (sub-assemblies, couplings, groups, contact sets, grids, patterns, mirrors, hole sets, states, print / pack, numbering,
   templates, stackups, stock / laser, motion, drawing, traces, notes), `fileHash` / `isEdited` / `listLinks` / insertion
   and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` / `csvText`, contact pair faces and
-  the contact job, and every other `asm-*` module.
+  the contact job, and every other `asm-*` module. FP14.partcraft.48: `cc_part::asm_contactset` ports
+  `asm-contactset.js`'s model and file reader — `set_by_id`, `set_members`, `sets_of`, `new_set` (`contactset.too_many`,
+  `contactset.need_two`, the next `c<n>`, parts null = all), `rename_set`, `set_set_on`, `delete_set`, `drop_from_sets`
+  (a set under two parts goes) and `read_contact_sets` (ids `c\d{1,6}` unique, parts null or two or more existing
+  instances, cleaned name ≤ 60 else "Contact set", `on !== false`); `read_assembly` validates `contactSets` with it
+  instead of keeping the block verbatim; 1 module test plus the read-back test; 125 cc-part tests.
 
 - **P7.10, the mesh import feature: kernel builder, `meshOf` and the part reader (FP14.partcraft.37).** `mesh_import::mesh_of`
   (decoded kept mesh + `planar_regions`, the JS four-entry cache not kept) and `kernel::feat_import` (`FEATURES.import` /

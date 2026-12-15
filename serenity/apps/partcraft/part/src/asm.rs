@@ -1124,6 +1124,10 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
     if let Some(cg) = crate::asm_clearance::read_clearance(j.get("clearance"), &ids) {
         jv::set(&mut asm, "clearance", cg);
     }
+    let sets = crate::asm_contactset::read_contact_sets(j.get("contactSets"), &inst_ids);
+    if !sets.is_empty() {
+        jv::set(&mut asm, "contactSets", Value::Array(sets));
+    }
     // The 0.12–0.14 blocks whose own readers are not ported yet (sub-assemblies, groups, contacts, grids, couplings,
     // patterns, mirrors, hole sets, states, print / pack, numbering, templates, stackups, stock / laser, motion,
     // drawing, traces, pins, notes, saved views, measure units): kept verbatim so a save keeps them; their checking
@@ -1212,6 +1216,7 @@ mod tests {
         let iid = |i: &Value| js::str_of(i.get("id"));
         jv::set(&mut a, "clearance", serde_json::json!({"gap": 0.5, "pairs": [{"a": iid(&i1), "b": iid(&i2), "gap": 0.2}]}));
         jv::set(&mut a, "patterns", serde_json::json!([{"kind": "linear", "count": 2, "ids": [iid(&i2)]}]));
+        jv::set(&mut a, "contactSets", serde_json::json!([{"id": "c1", "name": "Set", "parts": [iid(&i1), iid(&i2)], "on": true}]));
         jv::set(
             &mut a,
             "contactStudy",
@@ -1227,6 +1232,7 @@ mod tests {
         // the version ladder sees the chosen pairs (11) and the unported pattern block stays verbatim
         assert_eq!(file_version(&back), 11.0);
         assert_eq!(back.get("patterns"), Some(&serde_json::json!([{"kind": "linear", "count": 2, "ids": [iid(&i2)]}])));
+        assert_eq!(back.get("contactSets").and_then(|c| c.get(0)).and_then(|c| c.get("name")).and_then(Value::as_str), Some("Set"));
         assert_eq!(back.get("version").and_then(Value::as_f64), Some(11.0));
         assert_eq!(back.get("contactStudy").and_then(|c| c.get("steps")).and_then(Value::as_f64), Some(12.0));
         assert_eq!(
