@@ -87,6 +87,7 @@ release has them, es-MX) catalog keys, then updates the records.
 | B45 | **Equipment change** — `changeEquipment` for move/turn/tag/name/values: placement moved, tag/name touched, body/footprint rewritten, type re-linked (old relation pruned, new type by values, unused types dropped), psets updated, ports remade; unknown guid/kind-change refusals | `app/mep/equipment.js` (`changeEquipment`) | **landed engine** (FP14.bimcraft.46): `draw::place::Placer::change_equipment_item`, 1 test on the house (move, resize, retag, type change, ports remade, refusals). Open: kind replacement/retype, systems assignment & regenMep, OEM kind, UI |
 | B46 | **MEP systems assignment** — `systemFor` (IfcDistributionSystem/IfcSystem per kind+key by `CadCraft_MepSystem.Key`, PredefinedType, serving building), `assignToSystem` (IFC4 fresh relation, IFC2X3 extend), `assignSystems` from equipment ports, drop-empty systems; hooked into place/change equipment | `app/mep-model.js` (systems half) | **landed engine** (FP14.bimcraft.47): `cc_bim::mep_systems`, 1 test on the house; place/change now assign systems. Open: regenMep/run follow, full readRuns, routing/autoroute, UI |
 | B47 | **Equipment kind replacement/retype** — `changeEquipment` with a different `kind`: values from the change (or defaults), occurrence line rewritten under the new IFC class (same id, journaled), body/footprint regenerated, type re-linked by the new kind/values, unused types dropped, psets updated, ports remade, systems reassigned | `app/mep/equipment.js` (`changeEquipment` kind/SU.1813) | **landed engine** (FP14.bimcraft.48): `draw::place::Placer::change_equipment_item` kind path, test extended (AHU→pump class/predefined/psets/2 ports, invalid kind refused). Open: regenMep/run follow, familyUse, OEM kind, UI |
+| B48 | **Wind and seismic design values** — ASCE 7-10/7-16 wind `kz/ke/kzt/velocityPressure/windStories` (floors, bands, 8-sample integration, leeward Cp/GCpi, minimum, warnings), `windCase` on the frame floor cases; ASCE 7 seismic `Fa/Fv` tables/lerp, `designValues` (7-16 site-specific exception; 7-22 SMS/SM1), importance, R/Ω0/Cd systems, USGS URL/parse | `app/frame/wind-asce7.js`, `app/frame/seismic-asce7.js` | **landed engine** (FP14.bimcraft.49): `cc_bim::wind_seismic_asce7`, 1 test from JS cases. Open: wind/seismic panels/UI, loads/combos beyond existing `frame_asce7` |
 
 ### Remaining slices (not started here)
 
@@ -151,7 +152,7 @@ before retrying (the host has sporadic SIGSEGVs under heavy builds).
 ## Verification run (2026-12-14)
 
 - `CARGO_TARGET_DIR=/media/erkinalp/SteamLibrary/work/targets/bimcraft CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 RUST_MIN_STACK=268435456 cargo test -p cc-bim --lib --locked`
-  → **124 passed, 0 failed** (41 pre-existing 0.5 tests + 83 new test functions: `unit_table` 6, `unit_prefs` 3,
+  → **125 passed, 0 failed** (41 pre-existing 0.5 tests + 84 new test functions: `unit_table` 6, `unit_prefs` 3,
   `number_rules` 4, `snap_core` 3, `undo_report` 2, `live_shared` 3, `curtains` 3, `snap_feats` 2, `daylight` 2,
   `daylight_sky` 2, `energy` 2, `pipe_specs` 2, `mep_sizing` 2, `mep_fixtures` 1, `mep_inline` 1, `mep_network` 1,
   `mep_carrier` 1, `mep_spools` 1, `sun` 1, `pv_sun` 1, `pv_string` 1, `appraisal` 2, `frame_asce7` 2, `display_units` 2,

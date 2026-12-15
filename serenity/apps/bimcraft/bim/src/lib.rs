@@ -94,4 +94,5 @@ pub mod unit_table;
 pub mod util;
 pub mod vis;
 pub mod wapi;
+pub mod wind_seismic_asce7;
 pub mod xml;
