@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the page and task problems
+
+- **`cc_markup::problems`** (`problems-markupcraft.js`, pure part): `page_problems` (pages that failed to draw, pictures
+  lost, OCR failed/empty) and `task_problems` (overdue tasks), the shared-problem objects with their message keys.
+- **Tests**: `apps/markupcraft/markup/tests/problems.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes (48 test binaries).
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the bookmark model
 
 - **`cc_markup::bookmarks`** (`bookmarks.js`, pure part): `from_sheets`, `clean_bookmarks` (limits, levels, titles, pages)

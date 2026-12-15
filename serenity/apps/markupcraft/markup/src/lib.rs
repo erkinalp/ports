@@ -76,6 +76,7 @@ pub mod pagesize;
 pub mod pen_clean;
 pub mod permit;
 pub mod picture;
+pub mod problems;
 pub mod progress;
 pub mod records;
 pub mod redline;

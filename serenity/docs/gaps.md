@@ -265,6 +265,16 @@
   pinned against the JS module run under node (mixed lengths, units/operators, error codes and positions, name
   lookup, namesIn, hasArithmetic).
 
+- **Problems (`problems-markupcraft.js`, the pure part), done.** `cc_markup::problems`: `page_problems(render, ocr, title_of,
+  t)` — per render entry: `kind === "image"` → page.image warning with the render.image_failed message {sheet, n},
+  otherwise page.draw error with render.failed {sheet, reason cut to 200}; per OCR entry: "failed" → page.ocr.failed
+  warning, "empty" → page.ocr.empty note (text "<sheet>: " + the t() word); each a shared problem with code, severity,
+  text, about [{kind:"sheet"}], where {space:"sheet", sheet}, source markupcraft.pages and the msg — and
+  `task_problems(markups, title_of, day, t)` — one task.overdue warning per open task whose due day is before `day`,
+  title = the task title / markup text / comment / id cut to 120, who = the assignee's name, "assistant", or ""; about
+  the markup, source markupcraft.tasks. 1 test (`tests/problems.rs`) pinned against the JS module run under node. Open:
+  `page_anchor`/`page_markers` (the on-page ⚠ adapter; needs the view bounds).
+
 - **Bookmarks (`bookmarks.js`, the pure model), done.** `cc_markup::bookmarks`: `from_sheets(pages)` (one bookmark per
   page, plain title), `clean_bookmarks(v)` (untrusted: ≤ 2000 items per level, titles with control characters to spaces
   trimmed and cut to 200, a non-object or empty title dropped, `page` only when an integer ≥ -1 else -1, children read

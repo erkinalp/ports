@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.49: MarkupCraft's page and task problems (problems-markupcraft.js, pure) — `problems.rs` (page_problems with the render.image_failed/render.failed/ocr.done.* keys, task_problems for overdue tasks); 1 test pinned against the JS module run under node; full cc-markup suite green (48 test binaries).
 - 2026-12-15 FP14.markupcraft.48: MarkupCraft's bookmark model (bookmarks.js, pure) — `bookmarks.rs` (from_sheets, clean_bookmarks with the 2000/level limit, depth 3, titles ≤200, bad page → -1, count); 1 test pinned against the JS module run under node; full cc-markup suite green (47 test binaries).
 - 2026-12-15 FP14.markupcraft.46: MarkupCraft's arc geometry (the shared arcs/arcs.js, cc-arcs, M.7) — `arcs_lib.rs` (METHODS/ROLES, circle3, arcThrough, solve: all eleven methods + error codes, pointerValue, drag, sweep/start/end/mid/threePoints/endTangent); 1 test pinned against the JS module run under node; and FP14.markupcraft.47: `arc_tool.rs` (arc-tool.js: ARC_METHODS, arc_session step machine, typed_value) with its test; full cc-markup suite green (46 test binaries).
 - 2026-12-15 FP14.markupcraft.45: MarkupCraft's pen markup cleaning (pen-clean.js, 0.8 EG.55) — `pen_clean.rs` (fields_for: line/ellipse/arc/rect/polygon/polyline; clean_pens: pens by sheet through sketch::clean_sketch); 1 test pinned against the JS module run under node; full cc-markup suite green (44 test binaries).
