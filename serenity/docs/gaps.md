@@ -307,6 +307,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
 - **D63, frame-solve equivalent loads and pieces (FP14.detailcraft.61).** `cc_detail::frame_solve` adds `equivalent_loads`
   (point/dist pieces by 4-point Gauss to a local 12-vector, comp 0/1/2 Hermite) and `pieces` (direction components local
   and global, point clipping, dist a/b and slope). 1 test against node oracle (axial point and vertical dist cases).
+- **D64, frame-solve local stiffness and geometric stiffness (FP14.detailcraft.62).** `cc_detail::frame_solve` adds `local_k`
+  (axial/torsion/flexural 12×12 matrix for y and z) and `add_geometric` (3-point Gauss P-delta flexural terms, tension
+  positive, v/w dof signs). 1 test against node oracle (first 40 localK entries, geometric 51000/25300000/768600/
+  -384100000.00000006). Open: condense/condenseLoads/rcm, prepare, loadSet, solveFrame.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

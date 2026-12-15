@@ -338,6 +338,71 @@ pub fn pieces(load: &Value, ax: &Value) -> Vec<Value> {
     out
 }
 
+/// `localK(E, G, A, Iy, Iz, J, L)`: 12×12 local stiffness (row-major).
+pub fn local_k(e: f64, g: f64, a: f64, iy: f64, iz: f64, j: f64, l: f64) -> Vec<f64> {
+    let mut k = vec![0.0f64; 144];
+    let mut s = |i: usize, jj: usize, v: f64| {
+        k[i * 12 + jj] += v;
+        if i != jj {
+            k[jj * 12 + i] += v;
+        }
+    };
+    let ea = e * a / l;
+    let gj = g * j / l;
+    s(0, 0, ea);
+    s(0, 6, -ea);
+    s(6, 6, ea);
+    s(3, 3, gj);
+    s(3, 9, -gj);
+    s(9, 9, gj);
+    let (z1, z2, z3, z4) = (12.0 * e * iz / l.powi(3), 6.0 * e * iz / (l * l), 4.0 * e * iz / l, 2.0 * e * iz / l);
+    s(1, 1, z1);
+    s(1, 5, z2);
+    s(1, 7, -z1);
+    s(1, 11, z2);
+    s(5, 5, z3);
+    s(5, 7, -z2);
+    s(5, 11, z4);
+    s(7, 7, z1);
+    s(7, 11, -z2);
+    s(11, 11, z3);
+    let (y1, y2, y3, y4) = (12.0 * e * iy / l.powi(3), 6.0 * e * iy / (l * l), 4.0 * e * iy / l, 2.0 * e * iy / l);
+    s(2, 2, y1);
+    s(2, 4, -y2);
+    s(2, 8, -y1);
+    s(2, 10, -y2);
+    s(4, 4, y3);
+    s(4, 8, y2);
+    s(4, 10, y4);
+    s(8, 8, y1);
+    s(8, 10, y2);
+    s(10, 10, y3);
+    k
+}
+/// `addGeometric(k, N, L)`: flexural P-delta geometric stiffness (tension > 0) added into a local 12×12 k.
+pub fn add_geometric(k: &mut [f64], n: f64, l: f64) {
+    if n == 0.0 {
+        return;
+    }
+    let g3 = [(-0.7745966692414834, 5.0 / 9.0), (0.0, 8.0 / 9.0), (0.7745966692414834, 5.0 / 9.0)];
+    let v_idx = [1usize, 5, 7, 11];
+    let w_idx = [2usize, 4, 8, 10];
+    let w_sgn = [1.0, -1.0, 1.0, -1.0];
+    for (g, wt) in g3 {
+        let xi = (g + 1.0) / 2.0;
+        let dx = wt * l / 2.0;
+        let d =
+            [(-6.0 * xi + 6.0 * xi * xi) / l, 1.0 - 4.0 * xi + 3.0 * xi * xi, (6.0 * xi - 6.0 * xi * xi) / l, -2.0 * xi + 3.0 * xi * xi];
+        for a in 0..4 {
+            for b in 0..4 {
+                let v = n * d[a] * d[b] * dx;
+                k[v_idx[a] * 12 + v_idx[b]] += v;
+                k[w_idx[a] * 12 + w_idx[b]] += v * w_sgn[a] * w_sgn[b];
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -384,5 +449,58 @@ mod tests {
         assert_eq!(pcs[0]["a"].as_f64(), Some(0.0));
         assert_eq!(pcs[0]["b"].as_f64(), Some(1000.0));
         assert_eq!(pcs[0]["w1"].as_f64(), Some(-10.0));
+        let k = local_k(200000.0, 77000.0, 9000.0, 3.2e8, 2.1e7, 1.1e6, 1000.0);
+        assert_eq!(k.len(), 144);
+        let expect = [
+            1800000.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            -1800000.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            50400.0,
+            0.0,
+            0.0,
+            0.0,
+            25200000.0,
+            0.0,
+            -50400.0,
+            0.0,
+            0.0,
+            0.0,
+            25200000.0,
+            0.0,
+            0.0,
+            768000.0,
+            0.0,
+            -384000000.0,
+            0.0,
+            0.0,
+            0.0,
+            -768000.0,
+            0.0,
+            -384000000.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            84700000.0,
+        ];
+        for (i, v) in expect.iter().enumerate() {
+            assert!((k[i] - v).abs() < 1e-6, "index {i}: {} vs {v}", k[i]);
+        }
+        let mut kg = local_k(200000.0, 77000.0, 9000.0, 3.2e8, 2.1e7, 1.1e6, 1000.0);
+        add_geometric(&mut kg, 1000000.0, 2000.0);
+        assert!((kg[13] - 51000.0).abs() < 1e-6);
+        assert!((kg[17] - 25300000.0).abs() < 1e-6);
+        assert!((kg[26] - 768600.0).abs() < 1e-6);
+        assert!((kg[28] + 384100000.00000006).abs() < 1e-3);
     }
 }
