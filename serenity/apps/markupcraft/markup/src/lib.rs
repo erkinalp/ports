@@ -73,6 +73,7 @@ pub mod lencalc;
 pub mod link;
 pub mod md_blocks;
 pub mod model;
+pub mod myobj_folders;
 pub mod nfd;
 pub mod ocr;
 pub mod pages;

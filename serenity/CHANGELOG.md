@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: My objects folders
+
+- **`cc_markup::myobj_folders`** (`myobjects/folders.js`, 0.14 MW.503): the folder paths and tree of "My objects",
+  `plan_move_object`/`plan_move_folder`/`plan_drop_folder`/`plan_remove_folder`, `search`, `still_empty`.
+- **Tests**: `apps/markupcraft/markup/tests/myobj_folders.rs` — 1 test pinned against the JS module run under node. The
+  full cc-markup suite passes (53 test binaries).
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: OCR words on the sheet
 
 - **`cc_markup::ocr`** (`ocr.js`, 0.7.1 71.10): the language table and codes, `lang_for`, `default_langs`, `clean_langs`,

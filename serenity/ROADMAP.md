@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.54: MarkupCraft's My objects folders (M.11, myobjects/folders.js) — `myobj_folders.rs` (clean_path/clean_name, folder_paths, build_tree, objects_in, the move/drop/remove plans, search, still_empty); 1 test pinned against the JS module run under node; full cc-markup suite green (53 test binaries).
 - 2026-12-15 FP14.markupcraft.53: MarkupCraft's OCR words and page state (M.14, ocr.js) — `ocr.rs` (languages, ocr_scale, media_box, ocr_matrix, ocr_items, ocr_summary, ocr_state, clean_ocr_state); 1 test pinned against the JS module run under node; full cc-markup suite green (52 test binaries).
 - 2026-12-15 FP14.markupcraft.52: MarkupCraft's clause-traced report kit (M.14, report/calc.js) — `calc_report.rs` (meets, validate, problems_of, to_markdown, to_html with the exact report words); 1 test pinned against the JS module run under node; full cc-markup suite green (51 test binaries).
 - 2026-12-15 FP14.markupcraft.51: MarkupCraft's batch links engine (M.6, batchlink.js) — `batchlink.rs` (shape_of, find_callouts with the SLASH/WORDS regexes and bubbles, sheet_views, resolve_callout with fixes, view_key, link_view_for, plan_links); regex added to cc-markup (Cargo.lock); 1 test pinned against the JS module run under node; full cc-markup suite green (50 test binaries).

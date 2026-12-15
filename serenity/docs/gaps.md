@@ -265,6 +265,21 @@
   pinned against the JS module run under node (mixed lengths, units/operators, error codes and positions, name
   lookup, namesIn, hasArithmetic).
 
+- **M.11, My objects folders (`myobjects/folders.js`), in part.** `cc_markup::myobj_folders`: DEPTH 4 / PART 40;
+  `clean_path` ("Kitchen / Sinks/" → "Kitchen/Sinks", null when > 4 levels or a part > 40 code points, "" top);
+  base_name/parent_of/join/depth_of/within; `clean_name` (no "/", ≤ 40); `folder_paths(cards, empties)` (each path with
+  its ancestors, sorted by name — base case-folded order in place of localeCompare); `build_tree` → the root node
+  {path, name, children, objects} with children and objects sorted by name, cards in their folder or at the root when
+  the folder is not a node; `objects_in` (the folder and inside); `plan_move_object` ({changes} or {error folder}, a
+  same-folder move empty); `plan_move_folder` (both paths cleaned else folder, equal → changes [] with the empties, into
+  itself → inside, target exists → exists, too deep → deep, the changes and the re-rooted empties; the JS map function is
+  not JSON and is not carried); `plan_drop_folder` (into + the folder's base name, null path → top); `plan_remove_folder`
+  (objects go up to the parent, nested folders move up a level, the removed empty filtered out, errors folder);
+  `search` (every word in name/maker/model/category/folder, "" → empty); `still_empty`. 1 test
+  (`tests/myobj_folders.rs`) pinned against the JS module run under node (10 cleanPath, base/parent/join/depth/within,
+  7 cleanName, folderPaths, buildTree, objectsIn, 7 move-object plans, 8 move-folder plans, 3 drop-folder, 4
+  remove-folder, 7 searches, 2 stillEmpty).
+
 - **M.14, OCR words and page state (`ocr.js`), done.** `cc_markup::ocr`: OCR_LANGS (21 interface languages, zh-Hans/zh-Hant
   included) and OCR_CODES, OCR_DPI 300; `lang_for(locale)` (exact key, zh-TW/HK/MO → chi_tra case-insensitively, else the
   base language, else eng), `default_langs(locale)` ([lang] or [lang, "eng"]), `clean_langs` (known codes, no repeats, at
