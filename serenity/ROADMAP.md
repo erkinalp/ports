@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.52: ModelCraft dialog preview pictures (grid bin, picture frame, vase): mcpreview draws icon_faces of the built triangles in a 300×150 box; UI check.
 - 2026-12-14 FP14.modelcraft.51: ModelCraft Shapes My shapes rename and tool placement (0.14 MW.445): shapes-mine-rename, Tools shapes_mine, ShapesTool pastes kept clip at click; shapes_tool test extended.
 - 2026-12-14 FP14.modelcraft.50: ModelCraft Shapes My shapes in the shelf panel (0.14 MW.445): SessionMine store, Keep selection via copy_clip, My shapes tab, Insert via paste_clip centred, delete; UI check.
 - 2026-12-14 FP14.modelcraft.49: ModelCraft Shapes shelf icon pictures (0.14 MW.445): recipe and starter tiles draw icon_faces in clickable 52 px boxes, larger letter buttons; UI check.

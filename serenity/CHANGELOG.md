@@ -21,6 +21,12 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 52
+
+- `FP14.modelcraft.52`: **dialog preview pictures** (0.13/0.14): `mcpreview` draws the built triangles' icon faces (same
+  flat-shaded look as the Shapes shelf) in a 300 × 150 box inside the grid bin, picture frame and vase dialogs. Open: the
+  pointer-turn and plan canvases, localStorage settings, the grid bin per-piece bed option.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 51
 
 - `FP14.modelcraft.51`: **My shapes rename and tool placement** (0.14 MW.445): `shapes-mine-rename:<id>` renames a kept

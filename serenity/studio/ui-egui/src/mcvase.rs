@@ -390,6 +390,12 @@ impl ModelView {
         let Some(mut d) = self.vase_dlg.clone() else { return };
         let mut a: Option<String> = None;
         let line = self.vase_line(&d);
+        let preview: Vec<[[f64; 3]; 3]> = self
+            .vase_build(&d)
+            .map(|(ps, _)| {
+                ps.iter().flat_map(|p| p.tris.iter().map(|t| t.map(|q| [q[0] + p.dx, q[1], q[2] + p.dz])).collect::<Vec<_>>()).collect()
+            })
+            .unwrap_or_default();
         crate::shell::Dialog::new(mt("vase.h", &[]))
             .modeless()
             .collapsible(false)
@@ -474,6 +480,7 @@ impl ModelView {
                         ui.checkbox(&mut d.knob, mt("vase.knob", &[]));
                         ui.end_row();
                     });
+                    crate::mcpreview::draw(ui, &preview, egui::vec2(300.0, 150.0));
                     match &line {
                         Ok((l, w)) => {
                             ui.label(l);

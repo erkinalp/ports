@@ -216,6 +216,12 @@ impl ModelView {
         let Some(mut d) = self.pframe_dlg.clone() else { return };
         let mut a: Option<String> = None;
         let line = self.pf_line(&d);
+        let preview: Vec<[[f64; 3]; 3]> = self
+            .pf_build(&d)
+            .map(|(_, ps)| {
+                ps.iter().flat_map(|p| p.tris.iter().map(|t| t.map(|q| [q[0] + p.dx, q[1] + p.dy, q[2]])).collect::<Vec<_>>()).collect()
+            })
+            .unwrap_or_default();
         crate::shell::Dialog::new(mt("frame.h", &[]))
             .modeless()
             .collapsible(false)
@@ -297,6 +303,7 @@ impl ModelView {
                         ui.checkbox(&mut d.split, mt("frame.split", &[]));
                         ui.end_row();
                     });
+                    crate::mcpreview::draw(ui, &preview, egui::vec2(300.0, 150.0));
                     match &line {
                         Ok((l, w)) => {
                             ui.label(l);

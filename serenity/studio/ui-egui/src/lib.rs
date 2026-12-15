@@ -124,6 +124,7 @@ pub mod mcmats;
 mod mcmodelreport;
 pub mod mcpanels;
 mod mcpframe;
+mod mcpreview;
 pub mod mcprint;
 mod mcrecord;
 mod mcrender;

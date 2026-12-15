@@ -262,6 +262,8 @@ impl ModelView {
         let Some(mut d) = self.grid_bin_dlg.clone() else { return };
         let mut a: Option<String> = None;
         let line = self.gb_line(&d);
+        let preview: Vec<[[f64; 3]; 3]> =
+            self.gridbin_build(&d).map(|ps| ps.iter().flat_map(|p| p.tris.iter().copied()).collect()).unwrap_or_default();
         crate::shell::Dialog::new(mt("gridbin.h", &[]))
             .modeless()
             .collapsible(false)
@@ -384,6 +386,7 @@ impl ModelView {
                         d.screw_h = mm_txt(g.screw_h);
                     }
                 }
+                crate::mcpreview::draw(ui, &preview, egui::vec2(300.0, 150.0));
                 match &line {
                     Ok((l, p)) => {
                         ui.label(l);
