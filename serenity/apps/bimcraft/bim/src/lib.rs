@@ -86,6 +86,7 @@ pub mod qto;
 pub mod res_elec;
 pub mod snap_core;
 pub mod snap_feats;
+pub mod steel_stair;
 pub mod sun;
 pub mod tree;
 pub mod undo_report;
