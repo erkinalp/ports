@@ -130,7 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
-- 2026-12-14 FP14.bimcraft.1–47: BimCraft's 0.14.0 JavaScript forward-port began (`docs/forward-port-bimcraft-0.14.md`):
+- 2026-12-14 FP14.bimcraft.1–48: BimCraft's 0.14.0 JavaScript forward-port began (`docs/forward-port-bimcraft-0.14.md`):
   the shared units table and preferences, the number-by-rule engine, snap core and the project-level undo reporter, the
   Studio Live presence/follow/class-room pure helpers, the curtains-and-blinds model, the snap feature points, the
   daylight-factor core, the daylight sky/VSC maths and the energy loads/envelope helpers are ported to `cc-bim` with 83

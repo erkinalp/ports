@@ -1827,8 +1827,21 @@ mod tests {
         let mut pl = Placer::new(&mut ed.api).unwrap();
         let miss = pl.change_equipment_item("nope", &ch).unwrap_err();
         assert_eq!(miss.0, "mep.err.none");
+        // Replace: another kind — occurrence class and ports follow
+        let kindch = serde_json::json!({"kind": "pump", "values": {"size": "2", "system": "chw"}});
         let mut pl = Placer::new(&mut ed.api).unwrap();
-        let kindch = pl.change_equipment_item("g-ahu-change", &serde_json::json!({"kind": "pump"})).unwrap_err();
-        assert_eq!(kindch.0, "mep.eq.err.kind");
+        let replaced = pl.change_equipment_item("g-ahu-change", &kindch).unwrap();
+        assert_eq!(replaced.id, placed.id);
+        let mut w = W::new(&mut ed.api).unwrap();
+        let line = w.line(placed.id).unwrap().unwrap();
+        assert_eq!(line.class.to_uppercase(), "IFCPUMP");
+        assert_eq!(line.a("PredefinedType").val().string(), "CIRCULATOR");
+        let ps = w.read_pset(placed.id, EQ_PSET).unwrap().unwrap();
+        assert_eq!(ps.get("Kind").map(|p| p.string()).as_deref(), Some("pump"));
+        let ports = ports_of_element(&mut w, placed.id).unwrap();
+        assert_eq!(ports.len(), 2, "the pump's two ports");
+        let mut pl = Placer::new(&mut ed.api).unwrap();
+        let badkind = pl.change_equipment_item("g-ahu-change", &serde_json::json!({"kind": "nope"})).unwrap_err();
+        assert_eq!(badkind.0, "mep.eq.err.kind");
     }
 }

@@ -1145,19 +1145,26 @@ impl<'a> Placer<'a> {
                 .into_iter()
                 .find(|e| e.guid == guid)
                 .ok_or_else(|| JsErr("mep.err.none".into()))?;
-            if let Some(k) = get(ch, "kind").and_then(J::as_str).filter(|k| *k != cur.kind) {
-                let _ = k;
+            let want_kind = get(ch, "kind").and_then(J::as_str).filter(|k| !k.is_empty()).map(str::to_string);
+            let kind = want_kind.clone().unwrap_or_else(|| cur.kind.clone());
+            let kind_changed = kind != cur.kind;
+            if kind_changed && crate::mep_equipment::equipment_classes(&kind).is_none() {
                 return Err(JsErr("mep.eq.err.kind".into()));
             }
-            let kind = cur.kind.clone();
             let ch_vals = get(ch, "values").and_then(J::as_object);
-            let mut values = cur.values.clone();
-            if let Some(o) = ch_vals {
-                for (k, v) in o {
-                    values.insert(k.clone(), v.clone());
+            let values = if kind_changed {
+                let given: std::collections::BTreeMap<String, J> =
+                    ch_vals.map(|o| o.iter().map(|(k, v)| (k.clone(), v.clone())).collect()).unwrap_or_default();
+                crate::mep_equipment::equipment_values(&kind, &given).map_err(|e| JsErr(e.key.into()))?
+            } else {
+                let mut values = cur.values.clone();
+                if let Some(o) = ch_vals {
+                    for (k, v) in o {
+                        values.insert(k.clone(), v.clone());
+                    }
                 }
-            }
-            let values = crate::mep_equipment::equipment_values(&kind, &values).map_err(|e| JsErr(e.key.into()))?;
+                crate::mep_equipment::equipment_values(&kind, &values).map_err(|e| JsErr(e.key.into()))?
+            };
             let cur_name = self
                 .w
                 .line(cur.id)?
@@ -1178,8 +1185,34 @@ impl<'a> Placer<'a> {
                 Some(v) => v.as_str().unwrap_or("").to_string(),
                 None => cur.tag.clone(),
             };
-            let lp = self.w.line(cur.id)?.and_then(|l| l.a("ObjectPlacement").href());
+            let old_line = self.w.line(cur.id)?.ok_or_else(|| JsErr("mep.err.none".into()))?;
+            let lp = old_line.a("ObjectPlacement").href();
             let Some(lp) = lp else { return Err(JsErr("mep.eq.err.noplace".into())) };
+            if kind_changed {
+                // the occurrence class follows the kind: write the same id under the new class (journaled)
+                let Some(cls) = crate::mep_equipment::equipment_classes(&kind) else { return Err(JsErr("mep.eq.err.kind".into())) };
+                let to = if self.w.v4 { cls[0] } else { cls[3] };
+                let have = old_line.class.to_uppercase();
+                if have != to {
+                    let g = old_line.a("GlobalId").clone();
+                    let oh = old_line.a("OwnerHistory").clone();
+                    let nm = old_line.a("Name").clone();
+                    let desc = old_line.a("Description").clone();
+                    let obj = old_line.a("ObjectType").clone();
+                    let loc = old_line.a("ObjectPlacement").clone();
+                    let rep = old_line.a("Representation").clone();
+                    let tagj = old_line.a("Tag").clone();
+                    self.w.touch_only(cur.id)?;
+                    let args = if self.w.v4 {
+                        vec![g, oh, nm, desc, obj, loc, rep, tagj, JV::e(cls[2])]
+                    } else {
+                        vec![g, oh, nm, desc, obj, loc, rep, tagj]
+                    };
+                    let mut nl = self.w.api.create(to, args)?;
+                    nl.id = cur.id;
+                    self.w.write(&mut nl)?;
+                }
+            }
             self.w.move_placement(lp, x, y, z, rot)?;
             let mut l = self.w.touch(cur.id)?;
             let tag_l = if tag.is_empty() { JV::Null } else { self.w.l(&tag) };
@@ -1189,7 +1222,8 @@ impl<'a> Placer<'a> {
                 l.set("Name", nm);
             }
             self.w.write(&mut l)?;
-            if ch_vals.is_some() {
+            let values_changed = ch_vals.is_some() || kind_changed;
+            if values_changed {
                 let body = body_of(get(&item, "body"))?.ok_or_else(|| JsErr("place.err.body".into()))?;
                 let (items, ty) = self.body_items(&body)?;
                 let mut reps = vec![self.w.rep("body", "Body", ty, &items)?];
@@ -1222,7 +1256,7 @@ impl<'a> Placer<'a> {
             }
             let type_id = crate::mep_equipment::ensure_equipment_type(&mut self.w, &kind, &values, &name)?
                 .ok_or_else(|| JsErr("mep.eq.err.kind".into()))?;
-            if ch_vals.is_some() {
+            if values_changed {
                 // make sure this occurrence is related to the (possibly new) type exactly once
                 let mut linked = false;
                 for rid in self.w.api.ids("IFCRELDEFINESBYTYPE", false) {
