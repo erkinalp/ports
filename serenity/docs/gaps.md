@@ -219,7 +219,11 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   defaults, bed / gap / copies / choice and per-part `down` normalised, `turns` mod 4, `skip`, own `material`, part id
   filter); 1 test; 138 cc-part tests. FP14.partcraft.61: `read_assembly` reads `print` through `asm_print::read_print` with
   the file's part ids (a non-object `print` reads as none) and `print` left the verbatim list; the assembly test gains a
-  print round trip and the non-object case; 138 cc-part tests. Open: `readPack`, the other preserved blocks, `fileHash` /
+  print round trip and the non-object case; 138 cc-part tests. FP14.partcraft.62: `cc_part::asm_pack` ports `readPack` of
+  `asm-pack3d.js` (PACK_DEFAULTS box 200³ / gap 2 / turn all / counts / fill / placed; TURN_MODES none / up / all; box 1–5000,
+  gap 0–500, part id filter, counts 0–10000 whole, fill id, placed id / copy ≥1 whole / rot 0–23 whole / pos finite
+  ±1e5, first 20000) and `read_assembly` reads `pack` with the file's part ids (it left the verbatim list; the test
+  round-trips a pack block); 1 test; 139 cc-part tests. Open: the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
   `csvText`, contact pairs / job, other `asm-*` modules.
 

@@ -47,6 +47,7 @@ pub mod asm_bom;
 pub mod asm_couple;
 pub mod asm_groups;
 pub mod asm_numbering;
+pub mod asm_pack;
 pub mod asm_print;
 pub mod asm_states;
 pub mod asm_sub;
