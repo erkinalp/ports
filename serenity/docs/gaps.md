@@ -180,6 +180,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   rc-detail.js: `barOf` (table bars plus ad-hoc Ø sizes), shape classification, `outDims`/`centerLength`, grouping by
   bar/shape/mark/host/dims/length and the group's polys/ids/count/host. Test against node oracle values for straight
   and L bars. Open: IFC `readRebar`, `rcBuild`/schedule and model/IFC wiring.
+- **D35, erection setup and capacity (FP14.detailcraft.33).** `cc_detail::erection` ports `SETUP_DEFAULTS`/`CRANE_DEFAULTS`,
+  `emptySetup`, `cleanChart` (number clean, radius caps, sorted, non-rising capacity, 200 rows), `capacityAt` (farther
+  chart row, zero past the end), `cleanCrane` and `cleanSetup` (crane list cap, laydown, rigging/limit). 1 test against
+  node oracle values. Open: `picks`/`sequence`/`plan` (crane assignment/times), `erectionProblems` and `movieData`.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
