@@ -790,3 +790,139 @@ pub fn ground_of_project(project: &mut crate::project::Project) -> Vec<Value> {
     }
     out
 }
+
+/// `corridorEntries()`: every corridor that is on, in alignment order (the alignment's own then its others): their id,
+/// key, alignment id and whether they are the main one.
+pub fn corridor_entries(state: &Value) -> Vec<Value> {
+    let mut out = Vec::new();
+    for a in alignments(state) {
+        let aid = s_of(a.get("id"));
+        if a.get("corridor").is_some_and(|c| c.get("on").is_some_and(|v| crate::js::truthy(Some(v)))) {
+            out.push(json!({ "id": aid, "key": aid, "alignment": aid, "main": true }));
+        }
+        for c in a.get("corridors").and_then(Value::as_array).into_iter().flatten() {
+            if c.get("on").is_some_and(|v| crate::js::truthy(Some(v))) {
+                let id = s_of(c.get("id"));
+                out.push(json!({ "id": id, "key": id, "alignment": aid, "main": false }));
+            }
+        }
+    }
+    out
+}
+
+/// The corridor-target ids a corridor uses (its `targets` list and every use's `targets` map with kind "corridor").
+fn corridor_targets(c: &Value) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for t in c.get("targets").and_then(Value::as_array).into_iter().flatten() {
+        if let Some(id) = t.get("id").and_then(Value::as_str).or_else(|| t.get("from").and_then(|f| f.get("id")).and_then(Value::as_str)) {
+            out.push(id.to_string());
+        }
+    }
+    if let Some(rs) = c.get("regions").and_then(Value::as_array) {
+        for r in rs {
+            for side in ["L", "R"] {
+                let Some(sd) = r.get(side) else { continue };
+                let mut uses: Vec<&Value> = sd.get("uses").and_then(Value::as_array).map(|u| u.iter().collect()).unwrap_or_default();
+                if let Some(e) = sd.get("end") {
+                    uses.push(e);
+                }
+                for u in uses {
+                    for (_, t) in u.get("targets").and_then(Value::as_object).into_iter().flatten() {
+                        if t.get("kind").and_then(Value::as_str) == Some("corridor") {
+                            if let Some(id) = t.get("id").and_then(Value::as_str) {
+                                out.push(id.to_string());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// `corridorOrder()`: the corridors in an order where every corridor comes after the corridors it targets and after the
+/// major road of a junction it is the minor of; a target that would close a loop is marked in `loops`. `{order, loops}`.
+pub fn corridor_order(state: &Value, junctions: &[Value]) -> Value {
+    let entries = corridor_entries(state);
+    let key_of = |id: &str| {
+        entries.iter().find(|e| e.get("id").and_then(Value::as_str) == Some(id)).map_or_else(|| id.to_string(), |e| s_of(e.get("key")))
+    };
+    let c_of = |id: &str| {
+        alignments(state).into_iter().find_map(|a| {
+            if a.get("corridor").is_some_and(|c| c.get("on").is_some_and(|v| crate::js::truthy(Some(v)))) && s_of(a.get("id")) == id {
+                return a.get("corridor").cloned();
+            }
+            a.get("corridors")
+                .and_then(Value::as_array)
+                .and_then(|cs| cs.iter().find(|c| s_of(c.get("id")) == id && c.get("on").is_some_and(|v| crate::js::truthy(Some(v)))))
+                .cloned()
+        })
+    };
+    let mut mark: Vec<(String, u8)> = Vec::new();
+    let mut order: Vec<String> = Vec::new();
+    let mut loops: Vec<(String, Vec<usize>)> = Vec::new();
+    fn mget(mark: &[(String, u8)], k: &str) -> u8 {
+        mark.iter().find(|(x, _)| x == k).map_or(0, |(_, v)| *v)
+    }
+    fn mset(mark: &mut Vec<(String, u8)>, k: &str, v: u8) {
+        if let Some(x) = mark.iter_mut().find(|(x, _)| x == k) {
+            x.1 = v;
+        } else {
+            mark.push((k.to_string(), v));
+        }
+    }
+    fn visit(
+        key: &str,
+        entries: &[Value],
+        junctions: &[Value],
+        _state: &Value,
+        key_of: &dyn Fn(&str) -> String,
+        c_of: &dyn Fn(&str) -> Option<Value>,
+        mark: &mut Vec<(String, u8)>,
+        order: &mut Vec<String>,
+        loops: &mut Vec<(String, Vec<usize>)>,
+    ) {
+        if mget(mark, key) == 2 {
+            return;
+        }
+        mset(mark, key, 1);
+        for j in junctions {
+            if j.get("minor").and_then(Value::as_str) == Some(key) {
+                if let Some(maj) = j.get("major").and_then(Value::as_str) {
+                    let k = key_of(maj);
+                    if entries.iter().any(|e| e.get("key").and_then(Value::as_str) == Some(k.as_str())) && mget(mark, &k) != 1 && k != key {
+                        visit(&k, entries, junctions, _state, key_of, c_of, mark, order, loops);
+                    }
+                }
+            }
+        }
+        if let Some(c) = c_of(key) {
+            for (i, tid) in corridor_targets(&c).iter().enumerate() {
+                let k = key_of(tid);
+                if k == key || mget(mark, &k) == 1 {
+                    if let Some(entry) = loops.iter_mut().find(|(x, _)| x == key) {
+                        entry.1.push(i);
+                    } else {
+                        loops.push((key.to_string(), vec![i]));
+                    }
+                    continue;
+                }
+                if entries.iter().any(|e| e.get("key").and_then(Value::as_str) == Some(k.as_str())) {
+                    visit(&k, entries, junctions, _state, key_of, c_of, mark, order, loops);
+                }
+            }
+        }
+        mset(mark, key, 2);
+        if !order.iter().any(|x| x == key) {
+            order.push(key.to_string());
+        }
+    }
+    for e in &entries {
+        if let Some(k) = e.get("key").and_then(Value::as_str) {
+            visit(k, &entries, junctions, state, &key_of, &c_of, &mut mark, &mut order, &mut loops);
+        }
+    }
+    let loops_v: Vec<Value> = loops.iter().map(|(k, ix)| json!({ "key": k, "targets": ix })).collect();
+    json!({ "order": order, "loops": loops_v })
+}

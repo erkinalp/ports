@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.civilcraft.61: corridorEntries / corridorOrder — the on-corridor entries and the junction / target graded order with loop marks; 1 test.
 - 2026-12-15 FP14.civilcraft.60: ref-bundle tests (the bundle, ground_sig, describe_ref, the reloaded geometry / ground, the missing / notref refusals, unitsAdopted, a lost ground); 2 tests.
 - 2026-12-15 FP14.civilcraft.59: ref-bundle.js — empty_file, referenceWithBundle, reloadWithBundle, groundSig, describeRef; no new tests.
 - 2026-12-15 FP14.civilcraft.58: the project-model wiring of the corridor objects — every on-corridor graded (main + cr<n>), replaceRefSurfaces; no new tests.

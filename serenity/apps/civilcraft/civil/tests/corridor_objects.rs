@@ -183,3 +183,32 @@ fn the_source_ground_comes_as_tins() {
     assert!(g[0]["pts"].as_array().unwrap().len() >= 3, "the TIN's points");
     assert!(!g[0]["faces"].as_array().unwrap().is_empty(), "and its faces");
 }
+
+#[test]
+fn the_corridor_entries_and_their_order() {
+    let s = json!({
+        "alignments": [
+            { "id": "a1", "name": "Main", "corridor": { "on": true }, "corridors": [
+                { "id": "cr1", "on": true, "regions": [{ "from": 0, "L": { "uses": [{ "tpl": "tp1", "targets": { "X": { "kind": "corridor", "id": "a2" } } }] } }] }
+            ] },
+            { "id": "a2", "name": "Side", "corridor": { "on": true, "targets": [{ "kind": "corridor", "id": "a1" }] } },
+            { "id": "a3", "name": "Loop A", "corridor": { "on": true, "targets": [{ "kind": "corridor", "id": "a4" }] } },
+            { "id": "a4", "name": "Loop B", "corridor": { "on": true, "targets": [{ "kind": "corridor", "id": "a3" }] } }
+        ]
+    });
+    let entries = corridor_entries(&s);
+    assert_eq!(entries.len(), 5, "a1, cr1, a2, a3, a4: {}", entries.len());
+    assert_eq!(entries[1]["key"], json!("cr1"));
+    assert_eq!(entries[1]["main"], json!(false));
+    let junctions = vec![json!({ "major": "a1", "minor": "a2", "end": "end" })];
+    let o = corridor_order(&s, &junctions);
+    let order: Vec<&str> = o["order"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    let pos = |k: &str| order.iter().position(|x| *x == k).unwrap_or(999);
+    assert!(pos("a1") < pos("a2"), "the major road before the minor side road: {order:?}");
+    assert!(pos("a2") < pos("cr1"), "cr1 targets a2, so after it: {order:?}");
+    assert!(order.contains(&"a3") && order.contains(&"a4"), "both loop roads are in the order: {order:?}");
+    // the loop a3 <-> a4: one of them sees its target on the stack
+    assert!(!o["loops"].as_array().unwrap().is_empty(), "a target that closes a loop is marked: {}", o["loops"]);
+    let entry = entries.iter().find(|e| e["key"] == json!("cr1")).unwrap();
+    assert_eq!(entry["alignment"], json!("a1"));
+}

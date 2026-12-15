@@ -894,6 +894,13 @@ baseline is listed here.
   surfaces on reload. The ref-bundle core and its tests now stand; open remains the corridorEntries / corridorOrder
   ordering and the corridor-object undo UI commands.
 
+- **Corridor entries and their graded order (FP14.civilcraft.61).** `corridor_objects::corridor_entries(state)`: every
+  corridor on in alignment order (main then `corridors[]`, with id / key / alignment id / main). `corridor_order(state,
+  junctions)`: the depth-first order where a corridor comes after the major road of a junction it is the minor of and after
+  the corridors it targets (`targets` entries and every use's `targets` map of kind corridor); a target on the visit stack
+  (or itself) is recorded in `loops` with its index. 1 test in `tests/corridor_objects.rs` (a junction + target dependency,
+  a two-corridor loop). The corridor-object undo commands in the UI remain open.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

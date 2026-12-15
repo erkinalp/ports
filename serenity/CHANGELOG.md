@@ -28,6 +28,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Corridor entries and order** (`FP14.civilcraft.61`): corridorEntries and corridorOrder (the major / minor junction order,
+  corridor targets, loop marks); 1 test.
 - **ref-bundle tests** (`FP14.civilcraft.60`): the bundle + ground fingerprint + describeRef, the reload after a source
   geometry / ground change, the missing / notref refusals, units adoption and a lost ground; 2 tests.
 - **ref-bundle.js** (`FP14.civilcraft.59`): emptyFile, referenceWithBundle / reloadWithBundle (the alignment with its
