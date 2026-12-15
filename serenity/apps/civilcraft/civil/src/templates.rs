@@ -959,3 +959,44 @@ pub fn read_templates_file(obj: Option<&Value>, units: &str) -> Value {
     let notes = if dropped > 0 { json!([{ "code": "dropped", "n": dropped }]) } else { json!([]) };
     json!({ "templates": templates, "notes": notes })
 }
+
+/// The project's templates as a file (`templatesFile(state.templates)`).
+pub fn project_templates_file(state: &Value) -> Value {
+    templates_file(arr(state.get("templates")))
+}
+
+/// `readTemplatesFile` then the project's templates updated in ONE undo step: a template whose id is already in the
+/// project replaces it, the others are appended (up to MAX_TEMPLATES); the file's `source: "file"` is kept. Returns
+/// `{ok, added, replaced, notes}` or `{ok: false, notes}` for a bad / newer file.
+pub fn apply_templates_file(project: &mut crate::project::Project, obj: &Value, units: &str, label: &str) -> Value {
+    let r = read_templates_file(Some(obj), units);
+    let notes = r.get("notes").cloned().unwrap_or(json!([]));
+    let ts = arr(r.get("templates"));
+    if ts.is_empty() {
+        return json!({ "ok": false, "added": 0, "replaced": 0, "notes": notes });
+    }
+    let (mut added, mut replaced) = (0usize, 0usize);
+    let (mut a2, mut r2) = (0usize, 0usize);
+    {
+        let mut f = |st: &mut Value| {
+            let mut list = arr(st.get("templates")).to_vec();
+            for t in ts {
+                let id = t.get("id").and_then(Value::as_str).unwrap_or("");
+                if let Some(x) = list.iter_mut().find(|x| x.get("id").and_then(Value::as_str) == Some(id)) {
+                    *x = t.clone();
+                    r2 += 1;
+                } else if list.len() < MAX_TEMPLATES {
+                    list.push(t.clone());
+                    a2 += 1;
+                }
+            }
+            if let Some(o) = st.as_object_mut() {
+                o.insert("templates".into(), Value::Array(list));
+            }
+        };
+        project.change(label, &mut f);
+    }
+    std::mem::swap(&mut added, &mut a2);
+    std::mem::swap(&mut replaced, &mut r2);
+    json!({ "ok": true, "added": added, "replaced": replaced, "notes": notes })
+}

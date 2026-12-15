@@ -944,6 +944,14 @@ baseline is listed here.
   2 tests (`tests/templates_file.rs`): the round trip, a bad template dropped and counted, the bad format / newer version.
   The template editor / manager UI over it, and the pending cc-ui-egui test run, remain open.
 
+- **The template file applied to the project (FP14.civilcraft.68).** `templates::project_templates_file(state)` writes the
+  project's templates through `templates_file`; `apply_templates_file(project, obj, units, label)` reads the file and
+  updates the project's templates in one undo step: an id already in the project replaces its template, the others append
+  up to MAX_TEMPLATES, the file's `source: "file"` is kept; `{ok, added, replaced, notes}`, and a bad / newer file changes
+  nothing (`ok: false` with the notes). 1 more test (`tests/templates_file.rs`). The template editor / manager window over
+  this model, the corridor UI's richer editing and the route.js UI entry remain open; the pending cc-ui-egui test run is
+  still recorded as pending.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
