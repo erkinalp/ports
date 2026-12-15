@@ -32,7 +32,6 @@
 // counts are JS numbers (f64) by design
 #![allow(clippy::cast_precision_loss)]
 
-#[allow(unused_imports)]
 pub mod arcmethods;
 pub mod arcs;
 pub mod bid;
@@ -65,6 +64,8 @@ pub mod pagesize;
 pub mod pickpath;
 pub mod prices;
 pub mod qchanges;
+#[allow(unused_imports)]
+pub mod rolls;
 pub mod roomfill;
 pub mod scaletext;
 pub mod scene3d;

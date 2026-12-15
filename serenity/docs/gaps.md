@@ -83,6 +83,20 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.9, wallpaper rolls (`quantities/rolls.js`, 0.13 MW.53), done.** `cc_takeoff::rolls`: MATCHES (none/straight/half),
+  `clean_rolls` ({width, length, repeat, match, trim}; width (0, 1e5], length (0, 1e8], repeat/trim [0, 1e5], match absent →
+  none); `strips_for(room, finish, start_edge, zones)` — the walk from the start edge (integer > 0 < n else 0) in strips
+  one roll wide, a wall's height min(room, edge) or the room's, free height after the zones' bands (sort/merge, clip to
+  [0, H]), zones with wall lists; walks of free walls, the last strip of a walk whole; per strip {col, room, wall, phase
+  (half-drop: odd col = 1), kind, length}: full = free + trim; partial-height walls and strips crossing a corner full;
+  a strip wholly within an opening: above (H − sill − height) and/or below (sill unless a door), each + trim; columns and
+  short counts; `cut_plan(strips, rolls)` — the roll_short error {need, have}, the mark (open when repeat 0 or match
+  none; else the next multiple of the repeat plus the half-drop phase for odd strips), full strips in order from the roll
+  in use (first roll opened), then the short pieces into the earlier rolls from the first, labels "n", "n ↑", "n ↓",
+  pieces {strip, label, room, wall, kind, length, at}, rolls {n, pieces, left}, count/used/waste/wastePct. 1 test
+  (`tests/rolls.rs`) pinned against the JS module run under node (10 clean cases, 7 strips_for cases — a door, two
+  windows, a partial-height wall, zones by wall and by band, start edge 2, no rolls — 4 cut_plan cases).
+
 - **K.9, wall junctions (`quantities/junctions.js`, BK.42), done.** `cc_takeoff::junctions`: `junction_cuts(walls, tol)` →
   a JSON object id → { face: {length, area}, overlap: {length, area}, ends: [{with, kind, length}] } in the walls order
   (a duplicate id resets its entry): each wall end against the other walls (not parallel within MIN_SIN 0.2, the end in

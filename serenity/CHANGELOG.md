@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: wallpaper rolls
+
+- **`cc_takeoff::rolls`** (`quantities/rolls.js`, 0.13 MW.53): `clean_rolls`, `strips_for` (the wall walk, zones, doors and
+  windows, the straight/half-drop phase) and `cut_plan` (full strips, short pieces, marks, roll_short).
+- **Tests**: `apps/takeoffcraft/takeoff/tests/rolls.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: wall junctions
 
 - **`cc_takeoff::junctions`** (`quantities/junctions.js`, BK.42): `junction_cuts` (corners/tees/crossings, face and
