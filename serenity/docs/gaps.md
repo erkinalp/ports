@@ -359,6 +359,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   output. 1 test against node oracle (cantilever with 1000 N lateral + -100000 N axial: 2 iterations, converged,
   amplification 1.007004640680049, u 0.3367007408969408 / -0.22222222222222224 / 0.00012631545630174183, ends 100000 /
   4033670.074089704, sub length 5). Open: prepareShell/plate solve.
+- **D75, app/fem stories (FP14.detailcraft.73).** `cc_detail::fem_stories` ports `masses_from_cases` (node forces, plate area
+  loads via quad area/normal, member point/udl projected vertical share → lumped t at nodes), `stories_of` (held base,
+  diaphragms or free-node levels, probes at x/y/diagonal extremes, xc/yc, h), `floor_motion`, `drift_vector`, `probe_count`
+  and `drift_rows`. 1 test against node oracle. Open: app/fem model assemblies, dynamics, shell, pushover.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

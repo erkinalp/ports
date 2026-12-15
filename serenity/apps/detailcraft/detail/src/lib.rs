@@ -44,6 +44,7 @@ pub mod display;
 pub mod drawings;
 pub mod elevdepth;
 pub mod erection;
+pub mod fem_stories;
 pub mod foundation;
 pub mod frame_concrete;
 pub mod frame_design;

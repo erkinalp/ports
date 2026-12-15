@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.73: DetailCraft app/fem stories (masses/stories/drifts); 1 test.
 - 2026-12-14 FP14.detailcraft.72: DetailCraft frame-solve second-order (subdivide, axial iteration, mapped result); 1 test.
 - 2026-12-14 FP14.detailcraft.71: DetailCraft frame-concrete driftRows; 1 test.
 - 2026-12-14 FP14.detailcraft.70: DetailCraft story drifts and Rayleigh periods; 2 tests + G_ACC correction.
