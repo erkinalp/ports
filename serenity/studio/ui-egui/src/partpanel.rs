@@ -611,9 +611,7 @@ fn dims_block(ui: &mut egui::Ui, pv: &mut PartView, sid: &str, title_key: &str, 
             let kind = if ty == "angle" { "angle" } else { "length" };
             let units = cc_part::drawing_units::read_units(pv.part.get("sizeUnits"));
             let shown = cc_part::part_units::show(jv::n(c, "value"), kind, units.as_ref());
-            if let Some(text) =
-                field(ui, &mut pv.edits, &key, &shown, crate::shell::FILL, &tr("ui.params.field.plain"))
-            {
+            if let Some(text) = field(ui, &mut pv.edits, &key, &shown, crate::shell::FILL, &tr("ui.params.field.plain")) {
                 *act = cmd("part.dim", format!("{sid}:{cid}={text}"));
             }
             ui.end_row();
@@ -1236,11 +1234,8 @@ fn parameters(ui: &mut egui::Ui, pv: &mut PartView, t: &Tokens, act: &mut Cmd) {
             let value = match (ev.values.get(&v.name), ev.errors.get(&v.name)) {
                 (_, Some(e)) => RichText::new(format!("⚠ {e}")).small().color(t.text_strong),
                 (Some(x), None) => {
-                    let text = if len_names.contains(&v.name) {
-                        cc_part::part_units::show(*x, "length", units.as_ref())
-                    } else {
-                        show_num(*x)
-                    };
+                    let text =
+                        if len_names.contains(&v.name) { cc_part::part_units::show(*x, "length", units.as_ref()) } else { show_num(*x) };
                     // the value box: a change sets the parameter's value and solves its equations backward
                     let vkey = format!("varval:{}", v.name);
                     let hint = trv("ui.params.var.value_of", &[("name", v.name.clone())]);
@@ -1256,6 +1251,40 @@ fn parameters(ui: &mut egui::Ui, pv: &mut PartView, t: &Tokens, act: &mut Cmd) {
             ui.end_row();
         }
     });
+    // 0.14 MW.127 / MW.177: the source line under each row and the slider row of a driving parameter
+    for v in &p.vars {
+        if let Some(f) = &v.from {
+            let kind = f.get("kind").and_then(|k| k.as_str()).unwrap_or("");
+            let how = f.get("how").and_then(|k| k.as_str()).unwrap_or("");
+            ui.label(RichText::new(format!("{} {}", tr(&format!("guess.kind.{kind}")), how)).small().color(t.text_dim));
+            if let Some(page) = f.get("page").and_then(|k| k.as_str()).filter(|p| !p.is_empty()) {
+                ui.label(RichText::new(page).small().color(t.text_dim));
+            }
+            if let Some(quote) = f.get("quote").and_then(|k| k.as_str()).filter(|q| !q.is_empty()) {
+                ui.label(RichText::new(quote).small().color(t.text_dim));
+            }
+        }
+        if v.slider.is_some() {
+            let stops = cc_part::params::slider_stops(v, &pv.part);
+            if stops.is_empty() {
+                ui.label(
+                    RichText::new(trv("slider.none", &[("mm", cc_part::params::nozzle_of(&pv.part).to_string())]))
+                        .small()
+                        .color(t.text_dim),
+                );
+            } else if let Some(&x) = ev.values.get(&v.name) {
+                let at = cc_part::params::nearest_stop(&stops, x);
+                let at = if at < 0 { 0 } else { at as usize };
+                let mut idx = at.min(stops.len().saturating_sub(1));
+                let slider = egui::Slider::new(&mut idx, 0..=stops.len().saturating_sub(1)).show_value(false).text(v.name.clone());
+                if ui.add(slider).changed()
+                    && let Some(s) = stops.get(idx)
+                {
+                    *act = cmd("part.varvalue", format!("{}={s}", v.name));
+                }
+            }
+        }
+    }
     ui.horizontal(|ui| {
         ui.add(crate::shell::field(&mut pv.new_param.0).hint_text(tr("ui.params.new.name_ph")).desired_width(80.0))
             .on_hover_text(tr("ui.params.new.name"));

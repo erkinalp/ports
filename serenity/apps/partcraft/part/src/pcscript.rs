@@ -589,7 +589,7 @@ pub fn script_to_part(text: &str, read_file: Option<&dyn Fn(&str) -> Result<Stri
                             .map_err(|e| e.message())?;
                         return Ok(());
                     }
-                    let mut v = Var { name: name.clone(), expr: js::trim(ex_full).to_string(), note: None };
+                    let mut v = Var { name: name.clone(), expr: js::trim(ex_full).to_string(), ..Var::default() };
                     for (n, body) in &st.props {
                         let (k, val) = key_value(body);
                         if k == "note" {

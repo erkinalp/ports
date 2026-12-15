@@ -223,8 +223,17 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   length variables' own uses. `partpanel.rs` shows those parameters' evaluated values with `part_units::show` in the
   part's unit. 1 test; 70 cc-part tests. SP7.16: the value box is now editable: the new `part.varvalue` command
   ("name=value", lengths read in the part's unit) drives `params::drive_var` through the shared `param_edit` (one undo
-  step) and the parameter list's value field calls it; `cargo check -p cc-ui-egui --lib` passes. Open: the Settings ›
-  Units dialog, the parameter slider / source rows, and the rest of the 0.14 parameter panel.
+  step) and the parameter list's value field calls it; `cargo check -p cc-ui-egui --lib` passes. FP14.partcraft.42: the
+  rest of `params.js` for the parameter panel — `Var` carries `from` / `slider` / `fav` and `Params` `precise`;
+  `read_params` / `from_json` / `to_json` keep them (`cleanFrom`, `cleanSlider`, `fav: true`); `clean_from`,
+  `clean_link` (http(s) or plain file name), `clean_slider` (range, sorted unique stops or `"nozzle"` or step, limits),
+  `nozzle_of` (0.1–2 mm, else 0.4), `plain_step` (1/2/5 × 10ⁿ), `slider_stops`, `nearest_stop`, `on_stop`,
+  `snap_to_nozzle` (returns `[{name,from,to}]`, writes the expressions), `unsourced`, `guesses`, `precise_refusal` and
+  `set_precise`; 2 tests (sliders, sources / precise). `partpanel.rs` shows a source line (kind, how, page, quote) and a
+  slider row whose stops set the parameter through `part.varvalue`. 117 cc-part tests; `cargo check -p cc-ui-egui --lib`
+  clean. Shared-file change: `apps/cadcraft/gcons/src/{gcons.rs,paramsdoc.rs}` (new `Var` fields, defaults only).
+  Open: editing the source in the panel (`part.paramsource`), the slider's drag preview and cancel, guess marks /
+  `guessesBehind` / "Guesses only" / favourites / the Precise checkbox, and the 0.14 Settings › Units dialog.
 - **P7.6, the twist in the kernel (FP14.partcraft.14).** `cc_part::twist_mesh::twist_solid` is `twist-mesh.js`'s
   `twistSolid` without the taper: per group (outer with holes, turned about the outer's centroid), 2K levels with the
   odd half-step midpoint fans, the caps from the manifold triangulator (`first` swapped, `lower` forward), the mesh in as

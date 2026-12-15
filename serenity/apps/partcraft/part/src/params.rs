@@ -15,13 +15,30 @@ pub const LIMIT_VARS: usize = 500;
 pub const LIMIT_LINKS: usize = 4000;
 pub const LIMIT_EXPR: usize = 1000;
 pub const LIMIT_NOTE: usize = 200;
+pub const LIMIT_HOW: usize = 120;
+pub const LIMIT_LINK: usize = 300;
+pub const LIMIT_PAGE: usize = 60;
+pub const LIMIT_QUOTE: usize = 400;
+pub const LIMIT_STOPS: usize = 50;
+pub const LIMIT_POSITIONS: usize = 10_000;
+/// mm: the line width of a printer's nozzle (0.14 MW.177).
+pub const NOZZLE_MIN: f64 = 0.1;
+pub const NOZZLE_MAX: f64 = 2.0;
+pub const NOZZLE_STD: f64 = 0.4;
+/// Where a value came from (`SOURCE_KINDS`).
+pub const SOURCE_KINDS: [&str; 4] = ["measured", "drawing", "datasheet", "guess"];
 
-/// `{ name, expr, note? }`.
-#[derive(Clone, Debug, PartialEq)]
+/// `{ name, expr, note?, from?, slider?, fav? }`.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Var {
     pub name: String,
     pub expr: String,
     pub note: Option<String>,
+    /// 0.14 MW.127: where the value came from (`cleanFrom`), or none.
+    pub from: Option<Value>,
+    /// 0.14 MW.177: the slider offer (`cleanSlider`: `{ min, max, stops?|step? }`), or none.
+    pub slider: Option<Value>,
+    pub fav: bool,
 }
 /// `{ target, expr }`.
 #[derive(Clone, Debug, PartialEq)]
@@ -29,11 +46,13 @@ pub struct Link {
     pub target: String,
     pub expr: String,
 }
-/// `{ vars, links }`.
+/// `{ vars, links, precise? }`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Params {
     pub vars: Vec<Var>,
     pub links: Vec<Link>,
+    /// 0.14 MW.541: a size with no source (or a guess) is refused a new value.
+    pub precise: bool,
 }
 
 impl Params {
@@ -46,12 +65,25 @@ impl Params {
                 if let Some(n) = &v.note {
                     jv::set(&mut o, "note", n.as_str().into());
                 }
+                if let Some(f) = &v.from {
+                    jv::set(&mut o, "from", f.clone());
+                }
+                if let Some(sl) = &v.slider {
+                    jv::set(&mut o, "slider", sl.clone());
+                }
+                if v.fav {
+                    jv::set(&mut o, "fav", true.into());
+                }
                 o
             })
             .collect();
         let links =
             self.links.iter().map(|l| jv::obj(vec![("target", l.target.as_str().into()), ("expr", l.expr.as_str().into())])).collect();
-        jv::obj(vec![("vars", Value::Array(vars)), ("links", Value::Array(links))])
+        let mut out = jv::obj(vec![("vars", Value::Array(vars)), ("links", Value::Array(links))]);
+        if self.precise {
+            jv::set(&mut out, "precise", true.into());
+        }
+        out
     }
     /// A params value already in memory (a part's `params`): read as it is, no checks (readParams checks files).
     pub fn from_json(v: &Value) -> Params {
@@ -61,11 +93,14 @@ impl Params {
                 name: js::str_of(x.get("name")),
                 expr: js::str_of(x.get("expr")),
                 note: x.get("note").filter(|n| !n.is_null()).map(|n| js::str_of(Some(n))),
+                from: clean_from(x.get("from")),
+                slider: clean_slider(x.get("slider")).map(|sl| sl.to_json()),
+                fav: jv::is_true(x.get("fav")),
             })
             .collect();
         let links =
             jv::arr(v.get("links")).iter().map(|x| Link { target: js::str_of(x.get("target")), expr: js::str_of(x.get("expr")) }).collect();
-        Params { vars, links }
+        Params { vars, links, precise: jv::is_true(v.get("precise")) }
     }
     pub fn var(&self, name: &str) -> Option<&Var> {
         self.vars.iter().find(|v| v.name == name)
@@ -152,7 +187,10 @@ pub fn read_params(raw: &Value, target_keys: Option<&HashSet<String>>) -> Result
             return Err(t("param.parameter_value_not_valid", &[("name", F::S(name))]));
         }
         let note = if jv::truthy(v.get("note")) { Some(js::text(v.get("note"), LIMIT_NOTE)) } else { None };
-        out.vars.push(Var { name, expr: jv::s(v, "expr").to_string(), note });
+        let from = clean_from(v.get("from"));
+        let slider = clean_slider(v.get("slider")).map(|sl| sl.to_json());
+        let fav = jv::is_true(v.get("fav"));
+        out.vars.push(Var { name, expr: jv::s(v, "expr").to_string(), note, from, slider, fav });
     }
     let mut seen = HashSet::new();
     for l in links {
@@ -174,6 +212,9 @@ pub fn read_params(raw: &Value, target_keys: Option<&HashSet<String>>) -> Result
         }
         seen.insert(target.clone());
         out.links.push(Link { target, expr: jv::s(l, "expr").to_string() });
+    }
+    if jv::is_true(raw.get("precise")) {
+        out.precise = true;
     }
     Ok(out)
 }
@@ -808,6 +849,265 @@ impl Edit {
     }
 }
 
+/// A slider offer (`cleanSlider`): its range and either `stops` (a sorted list or `"nozzle"`) or `step`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Slider {
+    pub min: f64,
+    pub max: f64,
+    pub stops: Option<Value>,
+    pub step: Option<f64>,
+}
+impl Slider {
+    pub fn to_json(&self) -> Value {
+        let mut o = jv::obj(vec![("min", jv::num(self.min)), ("max", jv::num(self.max))]);
+        if let Some(s) = &self.stops {
+            jv::set(&mut o, "stops", s.clone());
+        } else if let Some(step) = self.step {
+            jv::set(&mut o, "step", jv::num(step));
+        }
+        o
+    }
+}
+fn num_finite(v: Option<&Value>) -> Option<f64> {
+    jv::as_num(v).filter(|x| x.is_finite())
+}
+
+/// `cleanSlider(raw)`: `{ min, max }` with `stops` (a list, or `"nozzle"`) or `step`, or none when anything is wrong.
+pub fn clean_slider(raw: Option<&Value>) -> Option<Slider> {
+    let raw = raw.filter(|r| r.is_object())?;
+    let min = num_finite(raw.get("min"))?;
+    let max = num_finite(raw.get("max"))?;
+    if !(min < max) || num_finite(Some(&jv::num(max - min))).is_none() {
+        return None;
+    }
+    let mut out = Slider { min, max, stops: None, step: None };
+    if let Some(v) = raw.get("stops") {
+        match v {
+            Value::String(s) if s == "nozzle" => out.stops = Some(Value::String("nozzle".into())),
+            _ => {
+                let l = v.as_array()?;
+                if l.is_empty() || l.len() > LIMIT_STOPS {
+                    return None;
+                }
+                let mut xs: Vec<f64> = Vec::new();
+                for x in l {
+                    let n = num_finite(Some(x))?;
+                    if n < min || n > max {
+                        return None;
+                    }
+                    if !xs.iter().any(|&y| y == n) {
+                        xs.push(n);
+                    }
+                }
+                xs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+                out.stops = Some(jv::nums(&xs));
+            }
+        }
+    } else if let Some(v) = raw.get("step") {
+        let st = num_finite(Some(v))?;
+        if !(st > 0.0) || (max - min) / st > LIMIT_POSITIONS as f64 {
+            return None;
+        }
+        out.step = Some(st);
+    }
+    Some(out)
+}
+
+/// `nozzleOf(part)`: the part's nozzle width in mm, or the usual 0.4.
+pub fn nozzle_of(part: &Value) -> f64 {
+    match jv::as_num(part.get("nozzle")) {
+        Some(x) if x.is_finite() && (NOZZLE_MIN..=NOZZLE_MAX).contains(&x) => x,
+        _ => NOZZLE_STD,
+    }
+}
+
+fn tidy(x: f64) -> f64 {
+    js::str_num(&js::to_precision(x, 12))
+}
+
+/// `plainStep(min, max)`: 1, 2 or 5 × 10ⁿ, about a hundredth of the range.
+pub fn plain_step(min: f64, max: f64) -> f64 {
+    let raw = (max - min) / 100.0;
+    let p = js::pow(10.0, js::log10(raw).floor());
+    let r = raw / p;
+    tidy(
+        p * if r < 1.5 {
+            1.0
+        } else if r < 3.5 {
+            2.0
+        } else if r < 7.5 {
+            5.0
+        } else {
+            10.0
+        },
+    )
+}
+
+/// `sliderStops(v, part)`: the values the slider snaps to, ascending (empty when no nozzle width fits the range).
+pub fn slider_stops(v: &Var, part: &Value) -> Vec<f64> {
+    let Some(s) = clean_slider(v.slider.as_ref()) else { return Vec::new() };
+    if let Some(Value::Array(arr)) = &s.stops {
+        return arr.iter().filter_map(|x| x.as_f64()).collect();
+    }
+    let mut out: Vec<f64> = Vec::new();
+    if s.stops.as_ref().and_then(Value::as_str) == Some("nozzle") {
+        let n = nozzle_of(part);
+        if n > 0.0 {
+            let mut k = (s.min / n - 1e-9).ceil() as i64;
+            let high = (s.max / n + 1e-9).floor() as i64;
+            while k <= high && out.len() < LIMIT_POSITIONS {
+                out.push(tidy(k as f64 * n));
+                k += 1;
+            }
+        }
+        return out;
+    }
+    let step = s.step.unwrap_or_else(|| plain_step(s.min, s.max));
+    if !(step > 0.0) {
+        return out;
+    }
+    let last = js::min(LIMIT_POSITIONS as f64, ((s.max - s.min) / step + 1e-9).floor());
+    let last = if last.is_nan() { 0.0 } else { last };
+    let mut i = 0i64;
+    while (i as f64) <= last {
+        out.push(tidy(s.min + i as f64 * step));
+        i += 1;
+    }
+    out
+}
+
+/// `nearestStop(stops, x)`: the index of the stop nearest x (lower on a tie), or −1 for an empty list.
+pub fn nearest_stop(stops: &[f64], x: f64) -> i32 {
+    let mut best: i32 = -1;
+    for (i, &s) in stops.iter().enumerate() {
+        if best < 0 || (s - x).abs() < (stops.get(best as usize).copied().unwrap_or(f64::NAN) - x).abs() - 1e-9 {
+            best = i as i32;
+        }
+    }
+    best
+}
+
+/// `onStop(stops, x)`.
+pub fn on_stop(stops: &[f64], x: f64) -> bool {
+    let i = nearest_stop(stops, x);
+    i >= 0 && stops.get(i as usize).is_some_and(|s| (s - x).abs() <= 1e-9 * js::max(1.0, x.abs()))
+}
+
+/// `snapToNozzle(p, part)`: every driving variable on nozzle stops moves to its nearest one. → `[{ name, from, to }]`.
+pub fn snap_to_nozzle(p: &mut Params, part: &Value) -> Vec<Value> {
+    let mut moved: Vec<Value> = Vec::new();
+    for v in &mut p.vars {
+        if v.slider.as_ref().and_then(|s| s.get("stops")).and_then(Value::as_str) != Some("nozzle") {
+            continue;
+        }
+        let Some(x) = expr::literal(&v.expr) else { continue };
+        let stops = slider_stops(v, part);
+        let i = nearest_stop(&stops, x);
+        if i < 0 || on_stop(&stops, x) {
+            continue;
+        }
+        let to = stops.get(i as usize).copied().unwrap_or(x);
+        v.expr = expr::format_number(to);
+        moved.push(jv::obj(vec![("name", v.name.as_str().into()), ("from", jv::num(x)), ("to", jv::num(to))]));
+    }
+    moved
+}
+
+/// `cleanLink(raw)`: an http(s) address or a plain file name, or None (any other scheme, a path or a script is dropped).
+pub fn clean_link(raw: Option<&Value>) -> Option<String> {
+    let x = match raw {
+        Some(Value::String(s)) => js::trim(&js::strip_ctrl(&js::slice16(s, LIMIT_LINK))).to_string(),
+        _ => String::new(),
+    };
+    if x.is_empty() {
+        return None;
+    }
+    let low = x.to_ascii_lowercase();
+    if (low.starts_with("http://") || low.starts_with("https://"))
+        && let Some((_, rest)) = x.split_once("://")
+        && !rest.is_empty()
+        && rest.chars().all(|c| !js::is_ws(c) && !matches!(c, '<' | '>' | '"' | '\'' | '`' | '\\'))
+    {
+        return Some(x);
+    }
+    let chars_ok = (1..=200).contains(&x.chars().count())
+        && x.chars().all(|c| !js::is_ws(c) && !matches!(c, ':' | '/' | '\\' | '<' | '>' | '"' | '\'' | '`' | '|' | '?' | '*'));
+    if chars_ok && !x.chars().all(|c| c == '.') {
+        return Some(x);
+    }
+    None
+}
+
+/// `cleanFrom(raw)`: `{ kind, how?, link?, page?, quote? }`, or none for a kind not known.
+pub fn clean_from(raw: Option<&Value>) -> Option<Value> {
+    let raw = raw.filter(|r| r.is_object())?;
+    let kind = raw.get("kind").and_then(Value::as_str)?;
+    if !SOURCE_KINDS.contains(&kind) {
+        return None;
+    }
+    let mut o = jv::obj(vec![("kind", kind.into())]);
+    let clean = |key: &str, max: usize| -> String {
+        raw.get(key).and_then(Value::as_str).map_or(String::new(), |s| {
+            let v = Some(Value::String(s.to_string()));
+            js::trim(&js::text(v.as_ref(), max)).to_string()
+        })
+    };
+    let how = clean("how", LIMIT_HOW);
+    if !how.is_empty() {
+        jv::set(&mut o, "how", how.into());
+    }
+    if let Some(link) = clean_link(raw.get("link")) {
+        jv::set(&mut o, "link", link.into());
+    }
+    let page = clean("page", LIMIT_PAGE);
+    if !page.is_empty() {
+        jv::set(&mut o, "page", page.into());
+    }
+    let quote = clean("quote", LIMIT_QUOTE);
+    if !quote.is_empty() {
+        jv::set(&mut o, "quote", quote.into());
+    }
+    Some(o)
+}
+
+/// `unsourced(p)`: the names of the variables with no source, or marked a guess, in table order.
+pub fn unsourced(p: &Params) -> Vec<String> {
+    p.vars
+        .iter()
+        .filter(|v| v.from.as_ref().is_none_or(|f| f.get("kind").and_then(Value::as_str) == Some("guess")))
+        .map(|v| v.name.clone())
+        .collect()
+}
+
+/// `guesses(p)`: the names of the variables whose value is still a guess, in table order.
+pub fn guesses(p: &Params) -> Vec<String> {
+    p.vars
+        .iter()
+        .filter(|v| v.from.as_ref().and_then(|f| f.get("kind")).and_then(Value::as_str) == Some("guess"))
+        .map(|v| v.name.clone())
+        .collect()
+}
+
+/// `preciseRefusal(p, name, from)`: precise mode on and a size with no source (or a guess) → the sentence.
+pub fn precise_refusal(p: &Params, name: &str, from: Option<Option<&Value>>) -> Option<String> {
+    if !p.precise {
+        return None;
+    }
+    let f: Option<Value> = match from {
+        Some(g) => g.and_then(|v| clean_from(Some(v))),
+        None => p.vars.iter().find(|v| v.name == name).and_then(|v| v.from.clone()),
+    };
+    match f {
+        Some(f) if f.get("kind").and_then(Value::as_str) != Some("guess") => None,
+        _ => Some(t("param.precise_refused", &[("name", F::from(name))])),
+    }
+}
+
+/// `setPrecise(p, on)`.
+pub fn set_precise(p: &mut Params, on: bool) {
+    p.precise = on;
+}
+
 /// `setVar(p, name, expr, { note, rename })`; `note`: None = not given, Some(None) = given empty (deleted).
 pub fn set_var(p: &mut Params, name: &str, src: &str, note: Option<Option<&Value>>, rename: Option<&str>) -> Edit {
     if let Err(e) = expr::parse(src, None) {
@@ -841,7 +1141,7 @@ pub fn set_var(p: &mut Params, name: &str, src: &str, note: Option<Option<&Value
         if p.vars.len() >= LIMIT_VARS {
             return Edit::fail(t("param.part_holds_parameters_most", &[("vars", F::from(LIMIT_VARS))]));
         }
-        p.vars.push(Var { name: name.to_string(), expr: src.to_string(), note: None });
+        p.vars.push(Var { name: name.to_string(), expr: src.to_string(), ..Var::default() });
         vi = Some(p.vars.len().saturating_sub(1));
     }
     if let Some(v) = vi.and_then(|i| p.vars.get_mut(i)) {
@@ -1056,4 +1356,103 @@ pub fn apply_overrides(p: &mut Params, overrides: &OMap<f64>) -> Result<(), Stri
         w.expr = expr::format_number(*v);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn sliders_clean_snap_and_step_as_the_js_does() {
+        assert_eq!(clean_slider(Some(&json!({"min": 0, "max": 10}))).map(|s| s.to_json()), Some(json!({"min": 0.0, "max": 10.0})));
+        assert_eq!(
+            clean_slider(Some(&json!({"min": 0, "max": 10, "step": 2}))).map(|s| s.to_json()),
+            Some(json!({"min": 0.0, "max": 10.0, "step": 2.0}))
+        );
+        assert_eq!(
+            clean_slider(Some(&json!({"min": 0, "max": 1, "stops": [0.5, 0, 1, 0.5]}))).map(|s| s.to_json()),
+            Some(json!({"min": 0.0, "max": 1.0, "stops": [0.0, 0.5, 1.0]}))
+        );
+        for bad in [
+            json!({"min": 1, "max": 1}),
+            json!({"min": 0, "max": 10, "step": 0}),
+            json!({"min": 0, "max": 10, "stops": []}),
+            json!({"min": 0, "max": 10, "stops": [11]}),
+            json!({"min": 0, "max": 10, "stops": null}),
+            json!({"min": "0", "max": 10}),
+        ] {
+            assert!(clean_slider(Some(&bad)).is_none(), "{bad}");
+        }
+        assert_eq!(plain_step(0.0, 10.0), 0.1);
+        assert_eq!(plain_step(0.0, 1.0), 0.01);
+        assert_eq!(plain_step(1.0, 2.5), 0.02);
+        assert_eq!(nozzle_of(&json!({})), 0.4);
+        assert_eq!(nozzle_of(&json!({"nozzle": 0.6})), 0.6);
+        assert_eq!(nozzle_of(&json!({"nozzle": 5})), 0.4);
+        let v = |sl: Value| Var { slider: Some(sl), ..Var::default() };
+        let a = v(json!({"min": 0.1, "max": 2, "stops": "nozzle"}));
+        assert_eq!(slider_stops(&a, &json!({})), [0.4, 0.8, 1.2, 1.6, 2.0]);
+        let b = v(json!({"min": 0, "max": 10, "step": 2}));
+        assert_eq!(slider_stops(&b, &json!({})), [0.0, 2.0, 4.0, 6.0, 8.0, 10.0]);
+        let c = v(json!({"min": 0, "max": 10}));
+        assert_eq!(slider_stops(&c, &json!({})).len(), 101);
+        assert_eq!(nearest_stop(&[0.0, 1.0, 2.0], 1.5), 1);
+        assert_eq!(nearest_stop(&[0.0, 1.0, 2.0], 1.49), 1);
+        assert_eq!(nearest_stop(&[], 1.0), -1);
+        assert!(on_stop(&[0.0, 1.0, 2.0], 1.0000000001));
+        assert!(!on_stop(&[0.0, 1.0, 2.0], 1.5));
+        let mut p = Params {
+            vars: vec![
+                Var { name: "a".into(), expr: "0.42".into(), slider: Some(json!({"min":0.1,"max":2,"stops":"nozzle"})), ..Var::default() },
+                Var { name: "b".into(), expr: "1.23".into(), slider: Some(json!({"min":0.1,"max":2,"stops":"nozzle"})), ..Var::default() },
+                Var { name: "c".into(), expr: "5".into(), slider: Some(json!({"min":0,"max":10,"stops":[0,5,10]})), ..Var::default() },
+            ],
+            ..Params::default()
+        };
+        let moved = snap_to_nozzle(&mut p, &json!({}));
+        assert_eq!(moved, vec![json!({"name":"a","from":0.42,"to":0.4}), json!({"name":"b","from":1.23,"to":1.2})]);
+        assert_eq!(p.vars.iter().map(|v| v.expr.as_str()).collect::<Vec<_>>(), ["0.4", "1.2", "5"]);
+    }
+
+    #[test]
+    fn sources_and_precise_mode_follow_the_js() {
+        assert_eq!(
+            clean_from(Some(&json!({"kind":"measured","how":"  caliper  ","link":"https://a.b/c?d=1","page":" p1 ","quote":" q "}))),
+            Some(json!({"kind":"measured","how":"caliper","link":"https://a.b/c?d=1","page":"p1","quote":"q"}))
+        );
+        assert_eq!(clean_from(Some(&json!({"kind":"guess"}))), Some(json!({"kind":"guess"})));
+        assert_eq!(clean_from(Some(&json!({"kind":"nope"}))), None);
+        assert_eq!(clean_link(Some(&json!("C:/x"))), None);
+        assert_eq!(clean_link(Some(&json!("data:text/x"))), None);
+        assert_eq!(clean_link(Some(&json!("drawing.pdf"))), Some("drawing.pdf".into()));
+        let p = read_params(
+            &json!({"vars":[{"name":"a","expr":"1","note":" n ",
+                "from":{"kind":"drawing","how":"h","link":"https://x/y","page":"2","quote":"q"},
+                "slider":{"min":0,"max":10,"step":2},"fav":true}],"links":[],"precise":true}),
+            None,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(
+            p.to_json(),
+            json!({"vars":[{"name":"a","expr":"1","note":" n ",
+                "from":{"kind":"drawing","how":"h","link":"https://x/y","page":"2","quote":"q"},
+                "slider":{"min":0.0,"max":10.0,"step":2.0},"fav":true}],"links":[],"precise":true})
+        );
+        let mut q = Params::default();
+        q.vars.push(Var { name: "a".into(), expr: "1".into(), ..Var::default() });
+        q.vars.push(Var { name: "b".into(), expr: "2".into(), from: Some(json!({"kind":"guess"})), ..Var::default() });
+        q.vars.push(Var { name: "c".into(), expr: "3".into(), from: Some(json!({"kind":"measured"})), ..Var::default() });
+        assert_eq!(unsourced(&q), ["a", "b"]);
+        assert_eq!(guesses(&q), ["b"]);
+        assert_eq!(precise_refusal(&q, "a", None), None);
+        set_precise(&mut q, true);
+        assert_eq!(precise_refusal(&q, "a", None), Some(t("param.precise_refused", &[("name", F::from("a"))])));
+        assert_eq!(precise_refusal(&q, "b", Some(Some(&json!({"kind":"measured"})))), None);
+        assert_eq!(precise_refusal(&q, "c", None), None);
+        assert_eq!(
+            precise_refusal(&q, "a", Some(Some(&json!({"kind":"guess"})))),
+            Some(t("param.precise_refused", &[("name", F::from("a"))]))
+        );
+    }
 }

@@ -743,8 +743,9 @@ mod tests {
 
     fn params(vars: &[(&str, &str)]) -> Params {
         Params {
-            vars: vars.iter().map(|(n, e)| Var { name: (*n).to_string(), expr: (*e).to_string(), note: None }).collect(),
+            vars: vars.iter().map(|(n, e)| Var { name: (*n).to_string(), expr: (*e).to_string(), ..Var::default() }).collect(),
             links: Vec::<Link>::new(),
+            ..Params::default()
         }
     }
     fn num(p: &Params, name: &str) -> Option<f64> {
@@ -799,7 +800,7 @@ mod tests {
             message: "Too long".into(),
             on: None,
         });
-        p.vars.push(Var { name: "other".into(), expr: "1".into(), note: None });
+        p.vars.push(Var { name: "other".into(), expr: "1".into(), ..Var::default() });
         assert_eq!(rule_states(&rules2, Some(&p), None).get("r1").map(|s| s.state), Some("breached"));
         let mut trial = p.clone();
         trial.vars.iter_mut().find(|v| v.name == "other").expect("other").expr = "2".into();

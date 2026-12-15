@@ -27,6 +27,8 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **The rest of the parameter panel** (FP14.partcraft.42): parameter sources, sliders and Precise mode in
+  `cc_part::params` (clean/read/write, nozzle stops, snapping), with source and slider rows in the parameter list.
 - **Undo report and marking-menu UI pieces** (FP14.partcraft.41): `PartView` reports commit / undo / redo to the
   `UndoHook`, answers `undo.probe` / `undo.run` (`undo_message`, `part.undoprobe` / `part.undorun`), and `marking_menu`
   carries the `markmenu-pc.js` contexts, default rings, slots and ring cleaning.
