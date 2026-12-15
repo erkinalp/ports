@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: expanding bundles into the files an app takes
+
+- **`cc_markup::bundle_plan::expand_bundles`** (`bundle/plan.js` `expandBundles`): a list of files in which each
+  `.ccbundle` / `ccbundle.zip` is replaced by the files the app takes (the taken kinds filtered to `prefer`, deduped
+  by role+name keeping the earlier preferred kind, capped by `limit`), each with its bytes, sanitized name and mime;
+  plain files pass through; notes `failed` (with the code), `empty`, `bundle` (n).
+- **Tests**: `apps/markupcraft/markup/tests/expand_bundles.rs` — 1 test pinned against the JS module run under node.
+  The full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: opening a bundle
 
 - **`cc_takeoff`-free `cc_markup::bundle_read::open_bundle`** (`bundle/read.js` `openBundle`): the zip index, the manifest

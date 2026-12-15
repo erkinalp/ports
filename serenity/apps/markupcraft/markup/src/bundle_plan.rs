@@ -4,7 +4,9 @@
 //!   TAKES: what an app opens from a bundle — 'model' (the IFC), 'dwg' (drawings), 'pdf' (layout sheets), 'standards'
 //!   files_in(manifest, has)        every file an app could take: [{ kind, role, name, path, number? }]
 //!   takes_for(app, manifest, has)  → { files, standards }
-//! `has(path)` is the bundle index's membership check. Open: `expandBundles` (async: reads the bundle, makes Files).
+//! `has(path)` is the bundle index's membership check.
+//! `expand_bundles(list, app, prefer, limit)` replaces each bundle in a list of files by the files the app takes from it
+//! (the shared way every app opens a bundle).
 
 use serde_json::{Value, json};
 
@@ -83,4 +85,103 @@ pub fn takes_for(app: &str, manifest: &Value, has: &dyn Fn(&str) -> bool) -> Val
         files_in(manifest, has).into_iter().filter(|f| f.get("kind").and_then(Value::as_str).is_some_and(|k| t.contains(&k))).collect();
     let standards = t.contains(&"standards") && manifest.get("standards").and_then(Value::as_object).is_some_and(|s| !s.is_empty());
     json!({ "files": files, "standards": standards })
+}
+
+fn bundle_name(name: &str) -> bool {
+    let l = name.to_lowercase();
+    l.ends_with(".ccbundle") || l.ends_with("ccbundle.zip")
+}
+
+/// Sanitize a base name: `[\\/:*?"<>|\u0000-\u001f]` to '_', at most 120 characters, "sheet" when empty.
+fn base_name(s: &str) -> String {
+    let r: String = s
+        .chars()
+        .map(|c| {
+            let u = c as u32;
+            if matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || u <= 0x1f { '_' } else { c }
+        })
+        .collect();
+    let cut = crate::js::slice16(&r, 120);
+    if cut.is_empty() { "sheet".to_string() } else { cut }
+}
+
+/// `expandBundles(list, app, { prefer, limit })`: each bundle in the list replaced by the files `app` takes from it.
+/// `list` items: { name, bytes (base64), type? } → { files: [{ name, bytes (base64), type }], notes: [{ code, file, n? }] }.
+pub fn expand_bundles(list: &[Value], app: &str, prefer: &[String], limit: usize) -> Result<Value, String> {
+    let mut out: Vec<Value> = Vec::new();
+    let mut notes: Vec<Value> = Vec::new();
+    for f in list {
+        let name = f.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+        if !bundle_name(&name) {
+            let bytes = f.get("bytes").cloned().unwrap_or(Value::from(""));
+            out.push(json!({ "name": name, "bytes": bytes, "type": f.get("type").and_then(Value::as_str).unwrap_or("") }));
+            continue;
+        }
+        let data = crate::imagestamp::b64_decode(f.get("bytes").and_then(Value::as_str).unwrap_or(""));
+        let opened = match crate::bundle_read::open_bundle(&data) {
+            Ok(o) => o,
+            Err(e) => {
+                let why = e.get("code").and_then(Value::as_str).unwrap_or("broken").to_string();
+                notes.push(json!({ "code": "failed", "file": name, "why": why }));
+                continue;
+            }
+        };
+        let has = |p: &str| opened.index.has(p);
+        let take = takes_for(app, &opened.manifest, &has);
+        let files: Vec<Value> = take
+            .get("files")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|x| x.get("kind").and_then(Value::as_str).is_some_and(|k| prefer.iter().any(|p| p == k)))
+            .collect();
+        // dedupe by role|name, keeping the earlier kind in `prefer`
+        let mut keys: Vec<String> = Vec::new();
+        let mut picked: Vec<Value> = Vec::new();
+        for x in &files {
+            let key =
+                format!("{}|{}", x.get("role").and_then(Value::as_str).unwrap_or(""), x.get("name").and_then(Value::as_str).unwrap_or(""));
+            let pos =
+                |v: &Value| prefer.iter().position(|p| p == v.get("kind").and_then(Value::as_str).unwrap_or("")).unwrap_or(usize::MAX);
+            match keys.iter().position(|k| *k == key) {
+                Some(i) => {
+                    if pos(x) < pos(&picked[i]) {
+                        picked[i] = x.clone();
+                    }
+                }
+                None => {
+                    keys.push(key);
+                    picked.push(x.clone());
+                }
+            }
+        }
+        picked.truncate(limit);
+        if picked.is_empty() {
+            notes.push(json!({ "code": "empty", "file": name }));
+            continue;
+        }
+        let n = picked.len();
+        for x in &picked {
+            let path = x.get("path").and_then(Value::as_str).unwrap_or("");
+            let bytes = opened.index.read(path, 200.0 * 1024.0 * 1024.0).map_err(|e| e.to_string())?;
+            let ext = path.rsplit('.').next().unwrap_or("").to_lowercase();
+            let xname = x.get("name").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(path);
+            let base = base_name(xname);
+            let suffix = format!(".{ext}");
+            let mut stem = base.clone();
+            if base.to_lowercase().ends_with(&suffix) && base.len() >= suffix.len() {
+                stem = base[..base.len() - suffix.len()].to_string();
+            }
+            let final_name = format!("{stem}.{ext}");
+            let mime = match ext.as_str() {
+                "pdf" => "application/pdf",
+                "ifc" => "application/x-step",
+                _ => "application/acad",
+            };
+            out.push(json!({ "name": final_name, "bytes": crate::imagestamp::b64_encode(&bytes), "type": mime }));
+        }
+        notes.push(json!({ "code": "bundle", "file": name, "n": n }));
+    }
+    Ok(json!({ "files": out, "notes": notes }))
 }

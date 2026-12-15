@@ -176,8 +176,13 @@
   depth, model), the model file required in the zip (nomodel with the entry), the missing list (each view's file, each
   layout's pdf and dwg that the zip lacks, once) and the skipped entries; the opened bundle carries its index for the
   later reads. One test (`tests/open_bundle.rs`) pinned against zips the JS module opened under node (the manifest,
-  notes, missing, skipped; nomanifest, format, nomodel with its entry, notzip). Open: `expandBundles` (async: reads the
-  bundle, makes Files).
+  notes, missing, skipped; nomanifest, format, nomodel with its entry, notzip). `expand_bundles` is in too
+  (FP14.markupcraft.31): a list of files { name, bytes (base64), type } in which each `.ccbundle` / `ccbundle.zip` is
+  replaced by the files the app takes (kinds filtered to `prefer`, deduped by role+name keeping the earlier prefer
+  kind, capped by `limit`), each with its bytes (200 MB read cap), the sanitized name and extension whose case the
+  path gives, the mime by extension; plain files pass through; notes: failed (with the code), empty, bundle (n). One
+  test (`tests/expand_bundles.rs`) pinned against the JS module run under node (markupcraft/bimcraft/partcraft, a
+  broken bundle, the limit). Open: the UI that calls it.
 
 ## MarkupCraft 0.14.0 (forward-port)
 
