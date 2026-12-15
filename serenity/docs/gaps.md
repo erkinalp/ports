@@ -916,6 +916,12 @@ baseline is listed here.
   (asking 16G) and then an ICE in cc-io-dwg; they compile in the earlier `cargo check -p cc-ui-egui --tests` (the test
   module is cfg(test)).
 
+- **Pending host verification (FP14.civilcraft.64).** The two `civil.corridor` tests added in FP14.civilcraft.63
+  (`studio/ui-egui/src/civilcorridor.rs`) compile in `cargo check -p cc-ui-egui --tests` but have not been RUN, and the fmt /
+  UI checks have not passed, on this host: `cargo test -p cc-ui-egui --lib civilcorridor` hits rustc 1.99 SIGSEGV in
+  cc-manifold / cc-io-dwg then an ICE in cc-io-markup (`mir_borrowck`), with other builds holding the package cache. Retry on
+  a quieter host after `cargo clean -p cc-ui-egui`. No source change this round.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

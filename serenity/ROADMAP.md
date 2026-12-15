@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.civilcraft.64: recorded the pending host verification of the civil.corridor UI tests and fmt/UI checks (rustc 1.99 crashes); no source change.
 - 2026-12-15 FP14.civilcraft.63: the civil.corridor command tests (each action, seq ids, nothing-changed errors); the UI test run blocked by rustc ICE/SIGSEGV.
 - 2026-12-15 FP14.civilcraft.62: the corridor-object command (civil.corridor: add / remove / rename / on / range / move, one undo step) in the UI; UI check compiled.
 - 2026-12-15 FP14.civilcraft.61: corridorEntries / corridorOrder — the on-corridor entries and the junction / target graded order with loop marks; 1 test.
