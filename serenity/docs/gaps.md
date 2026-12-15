@@ -174,7 +174,7 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   unchanged, no-ops cut refusal and the 25-hole/nothing-fits refusals. FP14.modelcraft.42 ports the remaining small vase mesh assertions (twist mouth ring, star mouth/thinnest/wall, ribs/rings/diamond closed, star and plain lids) into `m3d/tests/vase.rs`. FP14.modelcraft.48 adds the vase dialog drawn-profile text entry (points as fraction:radius pairs) and Pick outline (a
   selected face outer loop in mm, setting the section to outline). FP14.modelcraft.55 adds the drawn-profile canvas editor (the profile polyline and its points; drag a point, endpoints
   fixed at f=0/1, double-click removes a point above 3; the text field follows). FP14.modelcraft.56 adds a click on the profile line to insert a point between its two sorted neighbours (within
-  12 px, up to 12 points). Open: the turnable vase preview and localStorage settings.
+  12 px, up to 12 points). Open: the turnable vase preview. Settings are kept in `modelcraft.extras` (FP14.modelcraft.57).
 - **ModelCraft picture frame base (FP14.modelcraft.28, 0.14 MW.463).** `cc_m3d::pictureframe` ports the base of
   `picture-frame-solid.js`: the nine profiles, `section_of` (rabbet, edge treatments square/chamfer/round/bead/step,
   overhang flattening at maxOverhang, self-crossing refusal, overhang angle/bridge), the outline family (rect, rounded,
@@ -216,8 +216,7 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   model): Keep selection copies the selected placements (copy_clip) under a name, the My shapes tab lists them, Insert
   pastes the clip at the view middle with its box centred (paste_clip) in one undo step, delete removes one. FP14.modelcraft.51 adds rename (`shapes-mine-rename`, the name field with the ✎ button) and tool placement of kept shapes
   (Tools::shapes_mine/set_shapes_mine; the Shapes tool pastes the clip at the click with its box centred, one undo step,
-  sh.placed; tool test covers box/starter/letter/kept shape). Open: the browser localStorage persistence and drag from
-  the panel.
+  sh.placed; tool test covers box/starter/letter/kept shape). Open: drag from the panel. My shapes are kept in `modelcraft.extras` (FP14.modelcraft.57).
 - **ModelCraft set face angle (FP14.modelcraft.19, 0.14.0 / MW.505).** `cc_m3d::faceangle` ports `face-angle.js`:
   `parseAngle` (degrees, rise:run, percent, signed change), `angleFromLevel`, `hingeOffer`, `faceAnglePlan` /
   `setFaceAngle` (turned plane meets each corner's neighbor planes, coplanar-merge refusal, flat/curved/hinge checks,

@@ -4,11 +4,12 @@
 //! undo step. Lengths typed in the app's units and built in millimetres. Open: the turnable preview canvas and the
 //! saved settings (localStorage).
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::modelcraft::{ModelView, mt};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PFrameDlg {
     pub paper: String,
     pub pic_w: String,
@@ -126,7 +127,8 @@ impl ModelView {
     pub fn pframe_act(&mut self, name: &str) -> Option<Result<(), String>> {
         match name {
             "pframe" => {
-                self.pframe_dlg = Some(PFrameDlg::default());
+                let d = self.ui_prefs.get("pframe").and_then(|v| serde_json::from_value::<PFrameDlg>(v.clone()).ok()).unwrap_or_default();
+                self.pframe_dlg = Some(d);
                 Some(Ok(()))
             }
             "pframe-cancel" => {
@@ -328,6 +330,12 @@ impl ModelView {
                 });
             });
         self.pframe_dlg = Some(d);
+        if let Ok(v) = serde_json::to_value(self.pframe_dlg.as_ref()) {
+            if !self.ui_prefs.is_object() {
+                self.ui_prefs = serde_json::json!({});
+            }
+            self.ui_prefs["pframe"] = v;
+        }
         if a.is_some() {
             *act = a;
         }

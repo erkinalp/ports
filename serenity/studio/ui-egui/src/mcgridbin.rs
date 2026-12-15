@@ -3,11 +3,12 @@
 //! triangle cap) in one undo step; lengths are typed in the app's units and built in millimetres. Open: the turnable
 //! preview/plan canvases and the saved settings (the JS keeps them in localStorage).
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::modelcraft::{ModelView, mt};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GridBinDlg {
     pub kind: String,
     pub u: String,
@@ -166,7 +167,8 @@ impl ModelView {
     pub fn gridbin_act(&mut self, name: &str) -> Option<Result<(), String>> {
         match name {
             "gridbin" => {
-                self.grid_bin_dlg = Some(GridBinDlg::default());
+                let d = self.ui_prefs.get("gridbin").and_then(|v| serde_json::from_value::<GridBinDlg>(v.clone()).ok()).unwrap_or_default();
+                self.grid_bin_dlg = Some(d);
                 Some(Ok(()))
             }
             "gridbin-cancel" => {
@@ -479,6 +481,12 @@ impl ModelView {
                 });
             });
         self.grid_bin_dlg = Some(d);
+        if let Ok(v) = serde_json::to_value(self.grid_bin_dlg.as_ref()) {
+            if !self.ui_prefs.is_object() {
+                self.ui_prefs = serde_json::json!({});
+            }
+            self.ui_prefs["gridbin"] = v;
+        }
         if a.is_some() {
             *act = a;
         }

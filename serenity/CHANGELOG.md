@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 57
+
+- `FP14.modelcraft.57`: **dialog settings and My shapes persistence** (0.14): `McSet` gains `extras` (carried in settings.json
+  as `modelcraft.extras`, the counterpart of the JS localStorage keys, merged from the open ModelView's `ui_prefs`);
+  the grid bin, picture frame, vase and Shapes panel state (serde derive) and the My shapes store are saved there each
+  frame and restored when a dialog or the shelf opens; `cc-ui-egui` depends on serde (Cargo.lock updated). Open: the
+  grid bin per-piece bed option.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 56
 
 - `FP14.modelcraft.56`: the vase profile canvas gains **add a point on the line** (0.13 MW.101): a click on the polyline

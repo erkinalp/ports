@@ -165,6 +165,8 @@ pub struct ModelView {
     pub shapes_dlg: Option<crate::mcshapes::ShapesDlg>,
     /// My shapes kept for this visit (the session store)
     pub mine: crate::mcshapes::SessionMine,
+    /// the dialog settings and My shapes kept with the app's settings (`modelcraft.extras`; the JS localStorage keys)
+    pub ui_prefs: serde_json::Value,
     pub(crate) sub_cutter: Option<Option<f64>>,
     /// the Stretch this copy dialog (mcstretch.rs)
     pub stretch_dlg: Option<crate::mcstretch::StretchDlg>,
@@ -301,6 +303,7 @@ impl ModelView {
             woodjoint_dlg: None,
             shapes_dlg: None,
             mine: crate::mcshapes::SessionMine::default(),
+            ui_prefs: serde_json::Value::Null,
             sub_cutter: None,
             stretch_dlg: None,
             sel_light: None,

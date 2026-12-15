@@ -2,6 +2,7 @@
 //! choose one and Insert puts it in the middle of the view as a group (or mesh over the group cap), in one undo step.
 //! Open: the click-on-the-view placement tool, the letters, the starter models and My shapes.
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::modelcraft::{ModelView, mt};
@@ -21,7 +22,7 @@ impl cc_m3d::shapesextra::MineStorage for SessionMine {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ShapesDlg {
     pub group: String,
     pub query: String,
@@ -188,8 +189,18 @@ impl ModelView {
         match name {
             "shapes" => {
                 if self.shapes_dlg.is_none() {
-                    self.shapes_dlg = Some(ShapesDlg::default());
-                    self.sh_fill_sizes("box");
+                    let d =
+                        self.ui_prefs.get("shapes").and_then(|v| serde_json::from_value::<ShapesDlg>(v.clone()).ok()).unwrap_or_default();
+                    self.shapes_dlg = Some(d);
+                    if self.mine.d.is_empty()
+                        && let Some(s) = self.ui_prefs.get("shapesMine").and_then(|v| v.as_str())
+                    {
+                        self.mine.d.insert(cc_m3d::shapesextra::MINE_KEY.to_string(), s.to_string());
+                    }
+                    if self.shapes_dlg.as_ref().is_some_and(|d| d.sizes.is_empty()) {
+                        let id = self.shapes_dlg.as_ref().map(|d| d.id.clone()).unwrap_or_else(|| "box".into());
+                        self.sh_fill_sizes(&id);
+                    }
                 }
                 Some(Ok(()))
             }
@@ -598,6 +609,18 @@ impl ModelView {
                 });
             });
         self.shapes_dlg = Some(d);
+        if let Ok(v) = serde_json::to_value(self.shapes_dlg.as_ref()) {
+            if !self.ui_prefs.is_object() {
+                self.ui_prefs = serde_json::json!({});
+            }
+            self.ui_prefs["shapes"] = v;
+        }
+        if let Some(s) = self.mine.d.get(cc_m3d::shapesextra::MINE_KEY) {
+            if !self.ui_prefs.is_object() {
+                self.ui_prefs = serde_json::json!({});
+            }
+            self.ui_prefs["shapesMine"] = serde_json::Value::String(s.clone());
+        }
         if a.is_some() {
             *act = a;
         }

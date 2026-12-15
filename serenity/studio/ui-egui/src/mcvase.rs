@@ -3,11 +3,12 @@
 //! under it and the lid beside it as groups/meshes in one undo step. Lengths typed in app units, built in millimetres.
 //! Open: the drawn-profile editor, outline picking, the turnable preview canvas and localStorage settings.
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::modelcraft::{ModelView, mt};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct VaseDlg {
     pub body: String,
     pub height: String,
@@ -256,7 +257,8 @@ impl ModelView {
     pub fn vase_act(&mut self, name: &str) -> Option<Result<(), String>> {
         match name {
             "vase" => {
-                self.vase_dlg = Some(VaseDlg::default());
+                let d = self.ui_prefs.get("vase").and_then(|v| serde_json::from_value::<VaseDlg>(v.clone()).ok()).unwrap_or_default();
+                self.vase_dlg = Some(d);
                 Some(Ok(()))
             }
             "vase-cancel" => {
@@ -512,6 +514,12 @@ impl ModelView {
                 });
             });
         self.vase_dlg = Some(d);
+        if let Ok(v) = serde_json::to_value(self.vase_dlg.as_ref()) {
+            if !self.ui_prefs.is_object() {
+                self.ui_prefs = serde_json::json!({});
+            }
+            self.ui_prefs["vase"] = v;
+        }
         if a.is_some() {
             *act = a;
         }

@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.57: ModelCraft dialog settings and My shapes persistence (0.14): McSet.extras carried in settings.json as modelcraft.extras, restored on dialog/shelf open, saved per frame; serde derive on the dialogs.
 - 2026-12-14 FP14.modelcraft.56: ModelCraft vase profile canvas add-point-on-line (0.13 MW.101): click the profile inserts a point between neighbours; UI check.
 - 2026-12-14 FP14.modelcraft.55: ModelCraft vase drawn-profile canvas editor (0.13 MW.101): profile polyline with draggable points and double-click removal, synced with the points text; UI check.
 - 2026-12-14 FP14.modelcraft.54: ModelCraft pointer-turn dialog previews (grid bin, picture frame, vase): drag yaws/pitches the orthographic preview, shaded depth-sorted triangles; UI check.
