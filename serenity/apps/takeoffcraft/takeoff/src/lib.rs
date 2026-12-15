@@ -65,6 +65,7 @@ pub mod scene3d;
 pub mod snap;
 pub mod supply;
 pub mod tables;
+pub mod tables_formula;
 pub mod tagqty;
 pub mod typein;
 pub mod units;

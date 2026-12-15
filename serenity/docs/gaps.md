@@ -90,7 +90,18 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   numbers, the bold head/total, the height). One test (`tests/worksheet.rs`) pinned against the JS module run under
   node (a grouped/filtered/sorted sheet with all the total kinds, a formula error, CSV/XLSX/layout, a second sheet, the
   clean-up edge cases). Open: `tables/formula.js` (formulas as worked-out columns), the quantities engines, the
-  schedules UI.
+  schedules UI. `tables/formula.js` is in too (FP14.takeoffcraft.26): `cc_takeoff::tables_formula` — `clean_formulas`
+  (untrusted: the label/expr tidy, ≤12 formulas, unique labels (case-folded), the `^[a-z0-9][a-z0-9-]{0,39}$` id or the
+  slug with -2, -3 for repeats, the unit only when known, decimals 0–6; unique ids; the loop check over the label
+  graph, a formula naming itself kept), `names_of` (id, bare heading, heading, a property's name, an earlier formula's
+  label), `check_formula` ({kind} from the result's power — a bool or text is 'text'; {error}), `with_formulas` (a column
+  per formula: the power arithmetic, a literal taking its neighbour's power, units errors, lengths raised to a written
+  whole power only, round in the formula's unit, min/max with the pick rule, if with the iftest/ifmix rules, chained
+  formulas; bool columns as vals 1/0 with the yes/no words; a failing formula gets its word (units?/÷0/not a number/
+  error) in every cell plus an error entry with the code; the appended totals and totalVals for the summed kinds) and
+  `describe_error` (the English words for the code, the units verbs, the `{name}`/`{at}` fills). Test
+  `tests/tables_formula.rs` pinned against the JS module run under node (two formula runs of 12 formulas each, 25
+  formulas cleaned, 8 check_formula cases, names_of, 31 describe_error cases).
 
 - **K.10, the office layout of the estimate (0.10 BK.149), in part.** `cc_takeoff::tables` is the one layout engine
   (`tables/table.js`, the shared canonical module: clean_layout, clean_standard, with_standard, apply_layout,

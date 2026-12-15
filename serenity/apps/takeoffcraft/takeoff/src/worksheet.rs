@@ -678,7 +678,7 @@ pub fn clean_worksheet(raw: &Value, sources: Option<&[String]>) -> Option<Value>
 /// `Number.prototype.toFixed(d)` (the ECMAScript rule: the nearest multiple of 10^-d, ties to the larger
 /// magnitude, on the exact binary value).
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-fn js_to_fixed(x: f64, d: usize) -> String {
+pub(crate) fn js_to_fixed(x: f64, d: usize) -> String {
     if !x.is_finite() {
         return x.to_string();
     }

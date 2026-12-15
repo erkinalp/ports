@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: formula columns for the table engine
+
+- **`cc_takeoff::tables_formula`** (`tables/formula.js`, 0.10): `clean_formulas`, `names_of`, `check_formula`,
+  `with_formulas` (the unit powers, the formula functions, bool words, bad-formula words and errors, the appended
+  totals) and `describe_error`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/tables_formula.rs` — 1 test pinned against the JS module run under node.
+  The full cc-takeoff suite passes.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the worksheet engine
 
 - **`cc_takeoff::worksheet`** (`worksheet.js`, the whole engine): the formula language (parse_expr, eval_expr, the
