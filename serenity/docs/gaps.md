@@ -311,6 +311,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   (axial/torsion/flexural 12×12 matrix for y and z) and `add_geometric` (3-point Gauss P-delta flexural terms, tension
   positive, v/w dof signs). 1 test against node oracle (first 40 localK entries, geometric 51000/25300000/768600/
   -384100000.00000006). Open: condense/condenseLoads/rcm, prepare, loadSet, solveFrame.
+- **D65, frame-solve condensation and RCM (FP14.detailcraft.63).** `cc_detail::frame_solve` adds `inv_small` (partial pivoting),
+  `condense` (keep list, Gm, inv, kFull, zeroed rows/cols; None on instability), `condense_loads` and `rcm` (BFS sweep
+  far node, degree-sorted neighbours, reversed order). 1 test against the node prepare result for a pinned-end member
+  (keep/rel, condensed k 12600/192000, Gm 0.0015/-0.0015/0.5). Open: loadSet, prepare, solveFrame.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

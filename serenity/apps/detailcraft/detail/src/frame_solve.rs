@@ -8,7 +8,8 @@
     clippy::too_many_lines,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
-    clippy::manual_clamp
+    clippy::manual_clamp,
+    clippy::needless_range_loop
 )]
 use crate::geom::V3;
 use serde_json::{Map, Value, json};
@@ -403,6 +404,167 @@ pub fn add_geometric(k: &mut [f64], n: f64, l: f64) {
     }
 }
 
+/// Condensed local stiffness (released dofs statically condensed out).
+#[derive(Clone, Debug)]
+pub struct Condensed {
+    pub k: Vec<f64>,
+    pub rel: Vec<usize>,
+    pub keep: Vec<usize>,
+    pub gm: Vec<f64>,
+    pub r: usize,
+    pub inv: Vec<f64>,
+    pub k_full: Vec<f64>,
+}
+fn inv_small(m: &[f64], n: usize) -> Option<Vec<f64>> {
+    let mut a: Vec<Vec<f64>> = (0..n)
+        .map(|i| {
+            let mut row: Vec<f64> = (0..n).map(|j| m[i * n + j]).collect();
+            row.extend((0..n).map(|j| if i == j { 1.0 } else { 0.0 }));
+            row
+        })
+        .collect();
+    let scale = m.iter().map(|v| v.abs()).fold(1e-300f64, f64::max);
+    for c in 0..n {
+        let mut p = c;
+        for r in c + 1..n {
+            if a[r][c].abs() > a[p][c].abs() {
+                p = r;
+            }
+        }
+        if a[p][c].abs() < 1e-12 * scale {
+            return None;
+        }
+        a.swap(c, p);
+        let d = a[c][c];
+        for j in 0..2 * n {
+            a[c][j] /= d;
+        }
+        for r in 0..n {
+            if r != c && a[r][c] != 0.0 {
+                let f = a[r][c];
+                for j in 0..2 * n {
+                    a[r][j] -= f * a[c][j];
+                }
+            }
+        }
+    }
+    let mut out = vec![0.0; n * n];
+    for i in 0..n {
+        for j in 0..n {
+            out[i * n + j] = a[i][n + j];
+        }
+    }
+    Some(out)
+}
+/// `condense(k, relIdx)`: static condensation of released dofs, or None when the release is unstable.
+pub fn condense(k: &[f64], rel_idx: &[usize]) -> Option<Condensed> {
+    if rel_idx.is_empty() {
+        return Some(Condensed {
+            k: k.to_vec(),
+            rel: Vec::new(),
+            keep: Vec::new(),
+            gm: Vec::new(),
+            r: 0,
+            inv: Vec::new(),
+            k_full: k.to_vec(),
+        });
+    }
+    let keep: Vec<usize> = (0..12).filter(|i| !rel_idx.contains(i)).collect();
+    let r = rel_idx.len();
+    let mut krr = vec![0.0; r * r];
+    for a in 0..r {
+        for b in 0..r {
+            krr[a * r + b] = k[rel_idx[a] * 12 + rel_idx[b]];
+        }
+    }
+    let inv = inv_small(&krr, r)?;
+    let mut gm = vec![0.0; 12 * r];
+    for &i in &keep {
+        for b in 0..r {
+            let mut s = 0.0;
+            for c in 0..r {
+                s += k[i * 12 + rel_idx[c]] * inv[c * r + b];
+            }
+            gm[i * r + b] = s;
+        }
+    }
+    let mut kc = vec![0.0; 144];
+    for &i in &keep {
+        for &j in &keep {
+            let mut s = k[i * 12 + j];
+            for b in 0..r {
+                s -= gm[i * r + b] * k[rel_idx[b] * 12 + j];
+            }
+            kc[i * 12 + j] = s;
+        }
+    }
+    Some(Condensed { k: kc, rel: rel_idx.to_vec(), keep, gm, r, inv, k_full: k.to_vec() })
+}
+/// `condenseLoads(c, p)`: condense a local load vector consistently.
+pub fn condense_loads(c: &Condensed, p: &[f64]) -> Vec<f64> {
+    if c.rel.is_empty() {
+        return p.to_vec();
+    }
+    let mut out = vec![0.0; 12];
+    for &i in &c.keep {
+        let mut s = p[i];
+        for b in 0..c.r {
+            s -= c.gm[i * c.r + b] * p[c.rel[b]];
+        }
+        out[i] = s;
+    }
+    out
+}
+/// `rcm(nn, adj)`: reverse Cuthill–McKee order of nodes touched by members.
+pub fn rcm(nn: usize, adj: &[Vec<usize>]) -> Vec<usize> {
+    let deg: Vec<usize> = adj.iter().map(Vec::len).collect();
+    let mut seen = vec![false; nn];
+    let mut order: Vec<usize> = Vec::new();
+    let mut nodes: Vec<usize> = (0..nn).filter(|i| deg[*i] > 0).collect();
+    nodes.sort_by_key(|i| deg[*i]);
+    for s0 in nodes {
+        if seen[s0] {
+            continue;
+        }
+        let mut s = s0;
+        for _ in 0..2 {
+            let mut lv = vec![-1i32; nn];
+            lv[s] = 0;
+            let mut q = vec![s];
+            let mut last = s;
+            let mut h = 0;
+            while h < q.len() {
+                let v = q[h];
+                h += 1;
+                for &w in &adj[v] {
+                    if lv[w] < 0 {
+                        lv[w] = lv[v] + 1;
+                        q.push(w);
+                        last = w;
+                    }
+                }
+            }
+            s = last;
+        }
+        let mut q = vec![s];
+        seen[s] = true;
+        let mut h = 0;
+        while h < q.len() {
+            let v = q[h];
+            h += 1;
+            let mut nb: Vec<usize> = adj[v].iter().copied().filter(|w| !seen[*w]).collect();
+            nb.sort_by_key(|w| deg[*w]);
+            for w in nb {
+                seen[w] = true;
+                q.push(w);
+            }
+        }
+        order.extend(q);
+    }
+    order.reverse();
+    order
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -502,5 +664,22 @@ mod tests {
         assert!((kg[17] - 25300000.0).abs() < 1e-6);
         assert!((kg[26] - 768600.0).abs() < 1e-6);
         assert!((kg[28] + 384100000.00000006).abs() < 1e-3);
+        let k0 = local_k(200000.0, 77000.0, 9000.0, 3.2e8, 2.1e7, 1.1e6, 1000.0);
+        let c = condense(&k0, &[4, 5]).expect("condense");
+        assert_eq!(c.keep, vec![0, 1, 2, 3, 6, 7, 8, 9, 10, 11]);
+        assert_eq!(c.rel, vec![4, 5]);
+        assert_eq!(c.r, 2);
+        assert!((c.k[13] - 12600.0).abs() < 1e-6);
+        assert!((c.k[26] - 192000.0).abs() < 1e-6);
+        assert!((c.gm[3] - 0.0015).abs() < 1e-9);
+        assert!((c.gm[4] + 0.0015).abs() < 1e-9);
+        assert!((c.gm[20] - 0.5).abs() < 1e-9);
+        let p = vec![1.0; 12];
+        let cp = condense_loads(&c, &p);
+        assert_eq!(cp.len(), 12);
+        assert!((cp[0] - 1.0).abs() < 1e-12);
+        assert_eq!(cp[4], 0.0);
+        let order = rcm(3, &[vec![1], vec![0, 2], vec![1]]);
+        assert_eq!(order.len(), 3);
     }
 }
