@@ -128,6 +128,35 @@ pub fn sides_command(cv: &mut CivilView, name: &str) -> Result<(), String> {
         };
         return Ok(());
     }
+    if let Some(pp) = v.get("padProp") {
+        let id = pp.get("id").and_then(Value::as_str).ok_or("civil.sides: padProp.id is required")?;
+        let key = pp.get("key").and_then(Value::as_str).ok_or("civil.sides: padProp.key is required")?;
+        let value = pp.get("value").cloned().unwrap_or(Value::Null);
+        let pads = arr(cv.project.state.get("pads")).to_vec();
+        let Some(pad) = pads.iter().find(|p| p.get("id").and_then(Value::as_str) == Some(id)) else {
+            return Err(format!("civil.sides: no pad {id}"));
+        };
+        let n = arr(pad.get("pts")).len();
+        let units = cv.project.units().to_string();
+        let base = pad.get("sides").filter(|s| s.is_object());
+        let Some(new_sides) = sd::set_prop(base, key, &value, n, &units) else {
+            return Err(format!("civil.sides: pad {id} {key} = {value} is refused"));
+        };
+        let id2 = id.to_string();
+        let label = cc_civil::i18n::t("sides.undo.set", &[]);
+        cv.project.change(&label, &mut |st: &mut Value| {
+            if let Some(pad) = st
+                .get_mut("pads")
+                .and_then(Value::as_array_mut)
+                .and_then(|a| a.iter_mut().find(|p| p.get("id").and_then(Value::as_str) == Some(id2.as_str())))
+                && let Some(o) = pad.as_object_mut()
+            {
+                o.insert("sides".into(), new_sides.clone());
+            }
+        });
+        cv.message = format!("pad {id}: sides set · {} edge(s)", arr(new_sides.get("edges")).len());
+        return Ok(());
+    }
     if let Some(pw) = v.get("padWalls").and_then(Value::as_str) {
         let g = cv.project.graded();
         let Some(item) = g.items.iter().find(|it| it.kind == "pad" && it.id == Value::String(pw.to_string())) else {
@@ -156,6 +185,6 @@ pub fn sides_command(cv: &mut CivilView, name: &str) -> Result<(), String> {
         cv.report = warnings.iter().filter_map(|x| x.get("text").and_then(Value::as_str).map(str::to_string)).collect();
         return Ok(());
     }
-    cv.message = "civil.sides: {parse, label, clean, set, walls, warnings, setPad, padWalls}".to_string();
+    cv.message = "civil.sides: {parse, label, clean, set, walls, warnings, setPad, padProp, padWalls}".to_string();
     Ok(())
 }

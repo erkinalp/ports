@@ -37,6 +37,7 @@ fn width_of(layer: &str) -> f32 {
         "C-GRAD-PADS" => 2.0,
         "C-GRAD-DAYL" => 1.6,
         "C-GRAD-SLOP" => 0.6,
+        "C-GRAD-WALL" => 1.2,
         "C-STRM-PIPE" => 2.4,
         "C-STRM-STRC" => 1.6,
         "C-STRM-PROB" => 2.8,
@@ -143,6 +144,7 @@ impl Palette {
         let tok = scene::LAYERS.iter().find(|l| l.0 == layer).map_or(
             match layer {
                 "C-GRAD-FEAT" | "V-NODE-LINE" => "green",
+                "C-GRAD-WALL" => "magenta",
                 "C-ROAD-SCTN" => "ink2",
                 _ => "ink",
             },
@@ -502,6 +504,15 @@ pub fn build(p: &mut Project, mm: f64, pal: &Palette, key: PlanKey, fixed: &mut 
     }
     for pc in arr(p.state.get("parcels")) {
         items.extend(cc_civil::parcels::parcel_labels(&cc_civil::parcels::read_parcel(pc), &units, 1.0 / mm));
+    }
+    // 0.7.1 71.22: retaining walls of pads (sides.js) on the plan: the outer face, the ticks to the foot, the height labels
+    for it in graded.items.iter().filter(|x| x.kind == "pad") {
+        let walls = arr(it.info.get("walls")).to_vec();
+        if walls.is_empty() {
+            continue;
+        }
+        let fixed_h = |h: f64| cc_civil::units::fixed(h, 2);
+        items.extend(cc_civil::sides::wall_scene_items(&walls, "C-GRAD-WALL", 1.0 / mm, fixed_h));
     }
     for it in graded.items.iter().filter(|x| x.kind == "feature") {
         let dl = arr(it.info.get("daylight"));

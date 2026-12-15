@@ -28,6 +28,10 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Sides and retaining walls in the window** (`FP14.civilcraft.33`): `sides-ui.js` — the Sides and retaining walls block in
+  the pad Properties panel (all / per-side modes, typed slopes, wall thickness, limit and steepest slope, quantities and
+  warnings), `sides::set_prop` with `civil.sides` `padProp`, the `C-GRAD-WALL` plan layer, the wall solids mesh in the 3D
+  site scene and the pad side warnings in Problems; tests of the pure block and the 3D walls.
 - **Merge order and clip boundaries** (`FP14.civilcraft.32`): `surface-merge.js`'s `clipPatch` (clip shapes from parcels,
   pads, feature lines or groups, holes, the step at the clip edge) and the project integration — the `merge` record in the
   file, merge order and clips on the grading items, ownership in the volumes (`not`, `under`, the clip), what is still

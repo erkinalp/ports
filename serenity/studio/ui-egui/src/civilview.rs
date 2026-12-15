@@ -326,6 +326,12 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{name: JSON {choices?: true} | {outlines?: true} | {compare?: {base, comp, outline?, method?, cell?, shrink?, swell?}} | {add?: {name, base, comp, method?, cell?, shrink?, swell?, outline?, spots?}} | {set?: {id, patch}} | {remove?: id} | {result?: id} | {}} → works out cut / fill / net between any two surfaces (triangle prisms or grid cells), keeps or changes a volume surface (one undo step each, saved in the project), or lists them",
     ),
     (
+        "civil.sides",
+        "Pad sides and retaining walls",
+        "",
+        "{name: JSON `{parse?: text}` | `{label?: H}` | `{clean?: sides, units?}` | `{set?: {sides, k, patch, n}, units?}` | `{walls?: {rays}}` | `{warnings?: {dl, pad}}` | `{setPad?: {id, k, patch, n?}}` | `{padProp?: {id, key: wallT|wallLimit|maxSlope, value}}` | `{padWalls?: id}`} → parses a slope, labels one, cleans or sets the sides of a pad, writes the sides of a project pad (one undo step), sets its wall thickness / limit / steepest slope, or reports a wall run's quantities / warnings; `padWalls` reports the project pad's walls, quantities and warnings as graded",
+    ),
+    (
         "civil.featuregroup",
         "Feature groups",
         "",
@@ -1084,6 +1090,20 @@ impl CivilView {
             for x in list {
                 let n = if name.is_empty() { t("cv.pad", &[]) } else { name.clone() };
                 probs.push(tr!("cv.ew.problem", name = n, problem = x.as_str()));
+            }
+        }
+        // 0.7.1 71.22 (problems-civilcraft.js): the retaining walls and side slopes of the graded pads, their own warnings
+        for it in &g.items {
+            for w in arr(it.info.get("warnings")) {
+                let code = w.get("code").and_then(Value::as_str).unwrap_or("");
+                if !code.starts_with("grade.") {
+                    continue;
+                }
+                if let Some(text) = w.get("text").and_then(Value::as_str)
+                    && !text.is_empty()
+                {
+                    probs.push(tr!("cv.ew.problem", name = it.name.as_str(), problem = text));
+                }
             }
         }
         self.facts = Facts {
@@ -3540,6 +3560,36 @@ mod tests {
         demo.project.undo();
         assert!(arr(demo.project.state.get("pads"))[0].get("sides").is_none(), "one undo step takes the sides back out");
         assert!(crate::civilsides::sides_command(&mut cv, "{bad").is_err());
+    }
+
+    #[test]
+    fn sides_pad_prop_sets_the_wall_envelope() {
+        let mut demo = CivilView::demo().expect("the demo");
+        let pad_id =
+            arr(demo.project.state.get("pads")).first().and_then(|p| p.get("id")).and_then(Value::as_str).unwrap_or("p1").to_string();
+        crate::civilsides::sides_command(
+            &mut demo,
+            &json!({ "setPad": { "id": pad_id, "k": "all", "patch": { "wall": true } } }).to_string(),
+        )
+        .unwrap();
+        crate::civilsides::sides_command(&mut demo, &json!({ "padProp": { "id": pad_id, "key": "wallT", "value": 2.5 } }).to_string())
+            .unwrap();
+        assert_eq!(arr(demo.project.state.get("pads"))[0]["sides"]["wallT"], json!(2.5), "the wall thickness is written");
+        crate::civilsides::sides_command(&mut demo, &json!({ "padProp": { "id": pad_id, "key": "maxSlope", "value": 0.5 } }).to_string())
+            .unwrap();
+        assert_eq!(arr(demo.project.state.get("pads"))[0]["sides"]["maxSlope"], json!(0.5), "the steepest slope is written");
+        assert!(
+            crate::civilsides::sides_command(&mut demo, &json!({ "padProp": { "id": pad_id, "key": "wallT", "value": 0 } }).to_string())
+                .is_err(),
+            "a zero thickness is refused"
+        );
+        assert!(
+            crate::civilsides::sides_command(&mut demo, &json!({ "padProp": { "id": "nope", "key": "wallT", "value": 2 } }).to_string())
+                .is_err(),
+            "no such pad"
+        );
+        demo.project.undo();
+        assert_eq!(arr(demo.project.state.get("pads"))[0]["sides"]["wallT"], json!(2.5), "one undo step takes the steepest slope back out");
     }
 
     #[test]

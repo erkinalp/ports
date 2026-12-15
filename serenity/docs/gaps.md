@@ -451,6 +451,23 @@ baseline is listed here.
   port yet), the 3D scene hiding a pad's outline under the items on top (`markShown.later` is in the data), and
   `clipBreaklines` on open design feature line items (the Rust grading has no open-breakline item yet).
 
+- **Sides and retaining walls in the window (FP14.civilcraft.33).** The pure part of `sides-ui.js` is
+  `cc_civil::sides_ui`: `slope_input` (3, 3:1, 33 %, 18.4°; blank allowed only for the steepest slope; 0 < H ≤ 100),
+  `edge_mode` / `block` (per-side modes wall / own / pad, the all-sides mode, the envelope numbers, the wall quantities
+  and warning texts), `mode_patch` (a wall, the pad's slopes, or the side's own slopes from its old cut / fill else the
+  pad's), `all_patch`, `clean_copy` and `quantities_text`; `sides::set_prop` changes `wallT` / `wallLimit` / `maxSlope`
+  as `setPad` leaves the edges, cleaned as stored (a plain pad becomes null). The pad's Properties panel now has the
+  Sides and retaining walls block: the all-sides select, one row per side with its mode select and slope boxes (typed
+  H:1 slopes, blank steepest slope), wall thickness / warn-above height / steepest slope, the wall quantities and the
+  warnings; every change is one `civil.sides` (`setPad` / the new `padProp`) undo step, and `civil.sides` has its
+  command doc in `COMMANDS` now. The plan draws the walls on `C-GRAD-WALL` (`sides::wall_scene_items`: outer face, end
+  ticks, height labels), the 3D site scene builds the wall solids (`sides::wall_solids` → a `walls` mesh owned by the
+  pad, top / bottom / inner / outer faces and open end caps), and the pad `grade.*` warnings are rows in the Problems
+  list (`cv.ew.problem`). 3 tests (`apps/civilcraft/civil/tests/sides_ui.rs`: the slope box, the mode patches and block
+  state, `set_prop`, and a walled pad's walls mesh in `site3d`), plus a UI command test of `padProp` (wall thickness,
+  steepest slope, refusal of zero, one undo step) and a `cc-ui-egui` check. Open: the same sides block in a platform
+  dialog (there is no platform dialog yet) and the panel's `sides.mode.*` select showing the mixed option as text only.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

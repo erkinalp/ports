@@ -130,6 +130,39 @@ pub fn set_side(sides: Option<&Value>, k: &Value, patch: &Value, n: usize, units
     clean_sides(Some(&Value::Object(s)), units, n)
 }
 
+/// `sides-ui.js`'s change of one top-level setting (wallT, wallLimit, maxSlope), kept as stored (cleanSides).
+pub fn set_prop(sides: Option<&Value>, key: &str, value: &Value, n: usize, units: &str) -> Option<Value> {
+    let d = side_defaults_j(units);
+    let mut base: Map<String, Value> = sides.and_then(Value::as_object).cloned().unwrap_or_default();
+    if let Some(o) = d.as_object() {
+        for (k, v) in o {
+            if !base.contains_key(k) {
+                base.insert(k.clone(), v.clone());
+            }
+        }
+    }
+    match key {
+        "wallT" => {
+            let x = fin(Some(value)).filter(|x| *x > 0.0 && *x <= 100.0)?;
+            base.insert("wallT".into(), json!(x));
+        }
+        "wallLimit" => {
+            let x = fin(Some(value)).filter(|x| *x > 0.0 && *x <= 1000.0)?;
+            base.insert("wallLimit".into(), json!(x));
+        }
+        "maxSlope" => {
+            if value.is_null() {
+                base.insert("maxSlope".into(), Value::Null);
+            } else {
+                let x = fin(Some(value)).filter(|x| *x > 0.0 && *x <= MAX_SLOPE_H)?;
+                base.insert("maxSlope".into(), json!(x));
+            }
+        }
+        _ => return None,
+    }
+    clean_sides(Some(&Value::Object(base)), units, n)
+}
+
 /// `parseSlope(text)` → H per 1 V, or null.
 pub fn parse_slope(text: &str) -> Option<f64> {
     let s = text.trim().to_lowercase().replace(',', ".");
