@@ -156,7 +156,18 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `contactset.need_two`, the next `c<n>`, parts null = all), `rename_set`, `set_set_on`, `delete_set`, `drop_from_sets`
   (a set under two parts goes) and `read_contact_sets` (ids `c\d{1,6}` unique, parts null or two or more existing
   instances, cleaned name ≤ 60 else "Contact set", `on !== false`); `read_assembly` validates `contactSets` with it
-  instead of keeping the block verbatim; 1 module test plus the read-back test; 125 cc-part tests.
+  instead of keeping the block verbatim; 1 module test plus the read-back test; 125 cc-part tests. FP14.partcraft.49:
+  `cc_part::asm_unload` ports `asm-unload.js` — COPIES_OFFER 200, `unload` (freezing the place from the world matrix when
+  it is a valid 16 number frame) / `load` / `unload_all_but` / `load_all`, `is_unloaded` / `unloaded_count` /
+  `skips_part` (true only when every copy is unloaded) / `joint_waits` / `waiting_joints` / `offer_open`, `record_box` /
+  `read_box` (six finite numbers under 1e9, min ≤ max) / `world_box` / `box_of` / `unload_saving`; `cc_part::asm_states`
+  ports `readStates` (≤ 200, parts object required, `take` ids, cleaned name or `mw8.name_fallback`, a duplicate name gets
+  `(id)` after 50, instance places of 16 finite numbers, `hidden`, a copy's `color` when `colors: true`, joint values in
+  `VALUE_KEYS` only and finite, `mw8.err_file`); `asm::read_assembly` now validates each part's `box` and the `states`
+  through them; 2 tests; 127 cc-part tests. Open: the state behaviours (`captureState`, `applyState`, `updateState`,
+  `stateMatches`, `dropInstanceFromStates`, `keepsColors` / `setKeepColors`), the other preserved blocks, `fileHash` /
+  `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
+  `csvText`, contact pairs / job, other `asm-*` modules.
 
 - **P7.10, the mesh import feature: kernel builder, `meshOf` and the part reader (FP14.partcraft.37).** `mesh_import::mesh_of`
   (decoded kept mesh + `planar_regions`, the JS four-entry cache not kept) and `kernel::feat_import` (`FEATURES.import` /

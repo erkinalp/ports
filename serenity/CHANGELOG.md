@@ -27,6 +27,8 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Assembly unload model and state reader** (FP14.partcraft.49): unloading / loading copies and their boxes, the validated
+  assembly states, and the assembly reader checking part boxes and states.
 - **Contact sets** (FP14.partcraft.48): the assembly contact-set model and its validated reader.
 - **The version 5–17 assembly reader** (FP14.partcraft.47): files to version 17 open, clearance pairs round-trip, the
   newer instance / joint / part fields are read and unported blocks are preserved.

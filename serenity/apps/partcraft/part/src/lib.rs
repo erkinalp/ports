@@ -43,6 +43,8 @@ pub mod asm_links;
 pub mod asm_clearance;
 pub mod asm_contact;
 pub mod asm_contactset;
+pub mod asm_states;
+pub mod asm_unload;
 pub mod asm_drawing;
 pub mod bom;
 pub mod clipboard;

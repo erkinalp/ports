@@ -963,7 +963,10 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
             jv::set(&mut entry, "link", link);
         }
         // v5–17 part blocks whose own readers are not ported yet: kept verbatim so a save does not drop them
-        for k in ["box", "cfg", "handedOf"] {
+        if let Some(b) = crate::asm_unload::read_box(p.get("box")) {
+            jv::set(&mut entry, "box", jv::nums(&b));
+        }
+        for k in ["cfg", "handedOf"] {
             if let Some(v) = p.get(k).filter(|v| !v.is_null()) {
                 jv::set(&mut entry, k, v.clone());
             }
@@ -1127,6 +1130,11 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
     let sets = crate::asm_contactset::read_contact_sets(j.get("contactSets"), &inst_ids);
     if !sets.is_empty() {
         jv::set(&mut asm, "contactSets", Value::Array(sets));
+    }
+    let joint_ids: HashSet<String> = joints(&asm).iter().map(|j| jv::s(j, "id").to_string()).collect();
+    let states = crate::asm_states::read_states(j.get("states"), &inst_ids, &joint_ids, &mut take)?;
+    if !states.is_empty() {
+        jv::set(&mut asm, "states", Value::Array(states));
     }
     // The 0.12–0.14 blocks whose own readers are not ported yet (sub-assemblies, groups, contacts, grids, couplings,
     // patterns, mirrors, hole sets, states, print / pack, numbering, templates, stackups, stock / laser, motion,
