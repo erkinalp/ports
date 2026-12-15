@@ -87,6 +87,7 @@ fn mm_txt(v: f64) -> String {
 }
 
 /// One solid to place: its triangles (already shifted apart for a baseplate's pieces), name, and whether it is a mesh.
+#[derive(Clone)]
 pub struct GridPart {
     pub tris: Vec<[[f64; 3]; 3]>,
     pub name: String,

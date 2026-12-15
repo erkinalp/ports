@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.61: ModelCraft grid bin preview/plan reflect per-plate offsets (0.14 MW.474): layout applied to cloned built parts for preview and plan; UI check.
 - 2026-12-14 FP14.modelcraft.60: ModelCraft grid bin One piece per plate (0.14 MW.474): per_plate checkbox under Split, baseplate pieces centred on bed-sized plates in a row, oversize beside; UI check.
 - 2026-12-14 FP14.modelcraft.59: ModelCraft Shapes drag letters and kept shapes (0.14 MW.445): letter tiles, kept-shape drag handle, shapes-drag letter/mine state, drop via Shapes tool; UI check.
 - 2026-12-14 FP14.modelcraft.58: ModelCraft Shapes drag from the panel (0.14 MW.445): recipe/starter tiles drag, tool state + Shapes tool, drop places at the pointer, previous tool restored; UI check.

@@ -21,6 +21,12 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 61
+
+- `FP14.modelcraft.61`: the grid bin dialog's **preview and plan show the per-plate offsets** (0.14 MW.474): when One piece
+  per plate is on with Split, the built parts are cloned and shifted by the same layout before the preview and plan are
+  drawn. Open: the print stage's live bed, counting plates already in use, storing the plate count with the model.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 60
 
 - `FP14.modelcraft.60`: the grid bin's **One piece per plate** option (0.14 MW.474): a `per_plate` checkbox under Split
