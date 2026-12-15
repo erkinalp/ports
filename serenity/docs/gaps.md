@@ -363,6 +363,12 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   loads via quad area/normal, member point/udl projected vertical share → lumped t at nodes), `stories_of` (held base,
   diaphragms or free-node levels, probes at x/y/diagonal extremes, xc/yc, h), `floor_motion`, `drift_vector`, `probe_count`
   and `drift_rows`. 1 test against node oracle. Open: app/fem model assemblies, dynamics, shell, pushover.
+- **D77, plate shell element (FP14.detailcraft.75).** `cc_detail::plate_fem` ports `plate.js`: `plate_axes` (mean plane,
+  normal, axes choice, corner order, warp and area), `plate_stiffness` (Mindlin–Reissner bending, MITC4 assumed shear
+  at the edge midpoints, Taylor incompatible-mode membrane condensed per element, 24×24 local and global matrices),
+  `to_local`, `plate_resultants` (Nx/Ny/Nxy/Mx/My/Mxy/Qx/Qy at a point), `plate_gauss_resultants`, `extrapolate`,
+  `gauss_points` and `corner_areas`. 2 tests against node oracle values (flat 1000×700 slab; distorted warped quad).
+  Open: `prepareShell`/`runShellSet`/`solveSky` and the plate/floors solve path, plate result fields and UI.
 - **D76, app/fem plastic hinge capacity (FP14.detailcraft.74).** `cc_detail::fem_hinge` ports `rects_area`, `rects_moment` (bisection on
   the neutral axis), `plastic_of` (I strong/weak rectangles, rect; 257-point uniaxial M(N) tables, Np/Mpy0/Mpz0, strong axis
   choice) and `gauge` (yield function μ and gradients). 1 test against node oracle (I: Np 3477600, Mpy0 540739200, Mpz0

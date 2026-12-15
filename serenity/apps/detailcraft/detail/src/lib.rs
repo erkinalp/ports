@@ -74,6 +74,7 @@ pub mod nest;
 pub mod paper;
 pub mod pdf;
 pub mod plantsteel;
+pub mod plate_fem;
 pub mod plate_model;
 pub mod plate_shape;
 pub mod plate_solve;

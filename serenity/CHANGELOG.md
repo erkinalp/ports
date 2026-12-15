@@ -23,6 +23,7 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.75`: frame plate shell element (plate.js): MITC4 bending/shear, incompatible-mode membrane, resultants.
 - `FP14.detailcraft.74`: app/fem hinge plasticOf/rectsMoment/gauge (0.9 SU.1056).
 - `FP14.detailcraft.73`: app/fem stories/masses/drifts (0.9 SU.1056).
 - `FP14.detailcraft.72`: frame-solve second-order analysis (P-Delta pieces, axial iteration, mapped results) (0.9 SU.1056).
