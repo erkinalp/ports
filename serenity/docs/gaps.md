@@ -203,7 +203,11 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `groups` and `couplings` through these readers (and applies the couplings at once; a driven joint takes the value, e.g.
   −15° from 30° through a 20/40 gear), and `groups` / `couplings` — plus the already-read `subs`, `contactSets`, `states` —
   are out of the verbatim list; 1 test (round trip, then a group on a missing instance, a gear in mixed units and a rack
-  in degree units refused); 135 cc-part tests. Open: `bomTree` / `bomTreeCsv`, the other preserved blocks, `fileHash` /
+  in degree units refused); 135 cc-part tests. FP14.partcraft.57: `cc_part::asm_bom` ports `bomTree` / `bomTreeCsv` of
+  `asm-sub.js` — the BOM with sub-assemblies (`top` one level, `indented` with items 2.1 / 2.2 and one occurrence's
+  content under each sub line; lines grouped by part id / a sub-assembly signature over the source name and the sorted
+  lines; massEach / massTotal through `bomRows`; `BOM_TREE_HEADER`, numbers never formula-quoted, UTF-8 BOM + CRLF);
+  1 test; 136 cc-part tests. Open: the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
   `csvText`, contact pairs / job, other `asm-*` modules.
 

@@ -964,7 +964,7 @@ pub fn insert_sub(asm: &mut Value, src: &Value, at: Option<&[f64; 16]>, linked: 
 fn plain_name(group: &str, name: &str) -> String {
     name.strip_prefix(&format!("{group} / ")).unwrap_or(name).to_string()
 }
-fn base_name(name: &str) -> String {
+pub(crate) fn base_name(name: &str) -> String {
     // strip a trailing <n>
     if let Some(i) = name.rfind('<')
         && name.ends_with('>')
@@ -1243,7 +1243,7 @@ fn fnv_hex(s: &str) -> String {
     }
     format!("{h:016x}")
 }
-fn stable(v: &Value) -> String {
+pub(crate) fn stable(v: &Value) -> String {
     match v {
         Value::Array(a) => format!("[{}]", a.iter().map(stable).collect::<Vec<_>>().join(",")),
         Value::Object(o) => {
