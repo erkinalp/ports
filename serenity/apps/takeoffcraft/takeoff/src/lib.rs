@@ -61,6 +61,7 @@ pub mod scaletext;
 pub mod scene3d;
 pub mod snap;
 pub mod supply;
+pub mod tagqty;
 pub mod typein;
 pub mod units;
 

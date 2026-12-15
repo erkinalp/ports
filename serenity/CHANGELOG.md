@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the tag schedule as quantities
+
+- **`cc_takeoff::tagqty`** (`apps/takeoffcraft/takeoff/src/tagqty.rs`, TakeoffCraft 0.14.0's `tagqty.js`, 0.8 SU.915):
+  `parse_num` (commas, signs, unit suffixes), `read_schedule` (the CSV header/rows, 100,000-row cap), `guess` (a
+  tag/mark/type column for the line, a mostly numeric area/length/volume/qty column for the number, the unit and mm
+  multiplier), `build` (distinct names grouped by slug `tags:<slug>`, summed and counted, sorted by qty, 500 cap, the
+  `cadcraft-quantities` file with the label prefix and the "N rows" note, skips, errors).
+- **Tests**: `tests/tagqty.rs` — 2 tests pinned against the JS module run under node (the numbers/read/guess and the
+  built file, round-tripped through `read_quantities`). The full cc-takeoff suite passes.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the chosen bid in the estimate
 
 - **`cc_takeoff::level::apply_awards`** (`level.js`, 0.7 LC.13 B3): the base bid with the chosen bids — the awarded

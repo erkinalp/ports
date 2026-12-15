@@ -16,6 +16,15 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   1,441 es-MX keys) are laid over the frozen 0.5 catalogs. Open: the Properties/Pages labels and the summary
   workbook/report columns. `cargo check -p cc-ui-egui` clean.
 
+- **K.20, the tag schedule (0.8 SU.915).** `cc_takeoff::tagqty` is `tagqty.js`: `parse_num` (commas, a leading or
+  trailing sign, a unit suffix), `read_schedule` (a CSV's header and rows, 100,000-row cap; empty/header errors),
+  `guess` (the first-choice columns: a tag/mark/type/group/assembly/class/name column names the line unless numeric, a
+  mostly-numeric column whose header says area/length/volume/qty/... is the number; the unit m³/m²/m/EA and the mm
+  multiplier), and `build` (distinct names grouped by their slug — `tags:<slug>`, sums, row counts, sorted by qty, 500
+  cap, the `cadcraft-quantities` file with app "Tag schedule", the label prefix and the "N rows" note, skips for a
+  non-numeric or negative quantity). Two tests (`tests/tagqty.rs`) pinned against the JS module run under node, incl. a
+  round trip through `read_quantities` (FP14.takeoffcraft.17). Open: the schedule panel/commands and the import wiring.
+
 - **K.19, bid packages and leveling (0.6 LC.13), in part.** `cc_takeoff::level` is `level.js`: `pkg_of` (the CSI
   division), `clean_bid` (pkg `''` or two digits, bidder, amount 0..1e13 whole cents, `excl` only the package's own
   items, note, the `src` UUID pair and revision) and `clean_bids` (id, cap 500, duplicate ids); `bid_packages` (one
