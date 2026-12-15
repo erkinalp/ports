@@ -21,7 +21,7 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
-## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow, climate, electrical loads, carbon factors/engine and carbon model core, MEP connection helpers and carbon IFC reader/writer model wrapper and energy U-values and electrical device reads daylight geometry gatherRooms, gatherEnergy energy setup command and daylight/carbon panel commands and MEP equipment (FP14.bimcraft.1–38)
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow, climate, electrical loads, carbon factors/engine and carbon model core, MEP connection helpers and carbon IFC reader/writer model wrapper and energy U-values and electrical device reads daylight geometry gatherRooms, gatherEnergy energy setup command and daylight/carbon panel commands and MEP equipment and OEM families (FP14.bimcraft.1–39)
 
 The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
 Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
@@ -124,6 +124,8 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   `carbon_panel` (`carbon-ui.js` pure half). Tests: `cc_bim --lib` 114 passed (73 new).
 - **MEP equipment catalogue and ports** (FP14.bimcraft.38): `cc_bim::mep_equipment` (`mep/equipment.js`, `equip-more.js`:
   15-kind catalog, typed values, build outlines and ports). Tests: `cc_bim --lib` 115 passed (74 new).
+- **OEM MEP families** (FP14.bimcraft.39): `cc_bim::mep_oem` (`mep/oem-families.js`: family cleaning/registry, mesh box/hull,
+  inline frame/placement, size fits, library item). Tests: `cc_bim --lib` 116 passed (75 new).
 
 ## 2026-12-11 — the tree moves to the ports repository
 
