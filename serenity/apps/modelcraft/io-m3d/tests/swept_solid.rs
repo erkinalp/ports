@@ -1,6 +1,6 @@
 //! swept-solid.mjs (0.14 MW.122): the straight slide of a closed solid, ported from the JS test.
 
-use cc_io_m3d::swept::{is_closed, slide_solid};
+use cc_io_m3d::swept::{is_closed, slide_solid, turn_solid, turn_steps};
 
 type Tri = [[f64; 3]; 3];
 const MM: f64 = 0.001;
@@ -110,4 +110,51 @@ fn slide_solid_cases() {
     let flipped: Vec<Tri> = cube.iter().map(|t| [t[0], t[2], t[1]]).collect();
     let r = slide_solid(&flipped, [30.0 * MM, 0.0, 0.0]).unwrap();
     assert!(is_closed(&r.tris) && close(r.volume / (MM * MM * MM), 20000.0, 1.0), "inside-out cube slid");
+}
+
+#[test]
+fn turn_solid_cases() {
+    let cube = box_tris([0.0, 0.0, 0.0], [20.0 * MM, 20.0 * MM, 20.0 * MM]);
+    let want = 20.0 * (400.0 + 200.0 * core::f64::consts::PI);
+    let r = turn_solid(&cube, [0.0; 3], [0.0, 0.0, 1.0], 90.0, 1e-4).unwrap();
+    assert!(is_closed(&r.tris), "turn 90: closed");
+    let rmax = 20.0 * core::f64::consts::SQRT_2;
+    let n = ((core::f64::consts::FRAC_PI_2) / (2.0 * (1.0 - 0.1 / rmax).acos())).ceil() as usize;
+    assert!(r.steps == n && n == 10, "turn 90: {} steps by the sagitta rule ({n})", r.steps);
+    let gap_mm = r.gap / MM;
+    assert!(gap_mm <= 0.1 && gap_mm > 0.05, "turn 90: gap reached {gap_mm} mm");
+    let v_mm3 = r.volume / (MM * MM * MM);
+    assert!((v_mm3 - want).abs() < want * 0.01 && v_mm3 < want, "turn 90: {v_mm3} mm3, hand value {want}");
+    let f = turn_solid(&cube, [0.0; 3], [0.0, 0.0, 1.0], 90.0, 0.01 * MM).unwrap();
+    assert!(
+        f.steps > r.steps
+            && f.gap <= 0.01 * MM
+            && (f.volume / (MM * MM * MM) - want).abs() < (v_mm3 - want).abs() / 5.0
+            && is_closed(&f.tris),
+        "gap 0.01: {} steps",
+        f.steps
+    );
+    let neg = turn_solid(&cube, [0.0; 3], [0.0, 0.0, 1.0], -90.0, 1e-4).unwrap();
+    assert!((neg.volume - r.volume).abs() < 1.0 * MM * MM * MM, "turn -90: same volume");
+    for dir in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]] {
+        let q = turn_solid(&cube, [0.0; 3], dir, 90.0, 1e-4).unwrap();
+        assert!(is_closed(&q.tris) && (q.volume - r.volume).abs() < 1.0 * MM * MM * MM, "turn about {dir:?}: same volume");
+    }
+    // a full turn: a ring
+    let board = box_tris([20.0 * MM, -10.0 * MM, 0.0], [40.0 * MM, 10.0 * MM, 20.0 * MM]);
+    let full = turn_solid(&board, [0.0; 3], [0.0, 0.0, 1.0], 360.0, 1e-4).unwrap();
+    let r1 = (40.0_f64 * 40.0 + 10.0 * 10.0).sqrt();
+    let ring = core::f64::consts::PI * ((r1 * MM) * (r1 * MM) - (20.0 * MM) * (20.0 * MM)) * 20.0 * MM;
+    assert!(is_closed(&full.tris) && (full.volume - ring).abs() < ring * 0.01, "turn 360: ring {}, hand value {ring}", full.volume);
+    // step rule
+    let cap = turn_steps(10.0, 360.0, 1e-9);
+    assert!(
+        cap.steps == 360 && cap.gap > 1e-9 && (cap.gap - 10.0 * (1.0 - (core::f64::consts::PI / 360.0).cos())).abs() < 1e-12,
+        "steps capped at 360"
+    );
+    assert!(turn_steps(0.01, 90.0, 1.0).steps == 2, "a very loose gap still steps at most 45 degrees");
+    // guards
+    assert_eq!(turn_solid(&cube, [0.0; 3], [0.0, 0.0, 1.0], 0.0, 1e-4).err(), Some("zero-turn"));
+    assert_eq!(turn_solid(&cube, [0.0; 3], [0.0; 3], 90.0, 1e-4).err(), Some("axis"));
+    assert_eq!(turn_solid(&cube[2..], [0.0; 3], [0.0, 0.0, 1.0], 90.0, 1e-4).err(), Some("not-solid"));
 }

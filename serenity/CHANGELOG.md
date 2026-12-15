@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 64
+
+- `FP14.modelcraft.64`: **swept solid: the turn** (0.14 MW.122): `swept::turn_steps` (the sagitta rule, 45° cap and
+  360-step cap) and `swept::turn_solid` (axis frame, forward face parts, `cut_narrow` halving, hulls per piece, one step
+  solid/end/hulls, binary-exponent union of turned copies, `apart` corner nudging, closed and volume checks; Turn has
+  steps, gap, outside and widest); the JS turn assertions are ported (90° and finer gap with the 10-step sagitta rule,
+  -90°, X/Y, full 360° ring, step-rule assertions, zero-turn/axis/not-solid guards). Open: `keepSolid`, `solidShells`/
+  `tidy`/`widen`, and the swept-solid UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 63
 
 - `FP14.modelcraft.63`: **swept solid: the straight slide** (0.14 MW.122): `cc_io_m3d::swept` (`slide_solid`,
