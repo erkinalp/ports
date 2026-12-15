@@ -1,5 +1,10 @@
 # Gaps against CadCraft 0.5, 0.12.1 and 0.14.0
 
+> **Cross-app test note (from BimCraft, 2026-12-15):** the shell's locale is `tr_TR.UTF-8` after the host restart, and
+> four translation-dependent BimCraft tests fail under it (`draw::tr`, `draw::place`, `draw::job`, `libitem`); with
+> `LANG=C LC_ALL=C` all pass. Run the suites (and the integration runner) with `LANG=C LC_ALL=C`, or make the catalog
+> expectations locale-independent.
+
 > The 0.5 comparison below is unchanged. The 0.12.1 forward-port has its own plan in
 > [forward-port-0.12.1.md](forward-port-0.12.1.md); what has landed is listed here. The 0.14.0 forward-port has its plan in
 > [forward-port-0.14.0.md](forward-port-0.14.0.md), and its section comes first.
