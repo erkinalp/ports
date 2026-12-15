@@ -528,6 +528,20 @@ pub fn clean_solid_name(s: &str) -> String {
     crate::js::slice16(crate::js::trim(&v), 60)
 }
 
+/// `readMeshFile(bytes, name)`: the size cap, then the format by name / magic, then STL or OBJ. A 3MF (a zip) is
+/// refused with its own wording until the 3MF reader is ported. The file's units and axes stay as they are.
+pub fn read_mesh_file(bytes: &[u8], name: &str) -> Result<MeshData, MeshError> {
+    if bytes.len() > MAX_BYTES {
+        return Err(MeshError::at("mesh.err.too_big", "mb", ((MAX_BYTES / 1048576) as f64).round()));
+    }
+    match mesh_format(name, bytes) {
+        Some("stl") => read_stl(bytes),
+        Some("obj") => read_obj(bytes),
+        Some("3mf") => Err(MeshError::key("mesh.err.3mf_unbuilt")),
+        _ => Err(MeshError::key("mesh.err.unknown_kind")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -629,5 +643,13 @@ mod tests {
         assert_eq!(clean_solid_name("  a\u{0}b\u{7f}c  "), "abc");
         assert_eq!(clean_solid_name(&"x".repeat(80)).len(), 60);
         assert_eq!(clean_solid_name(""), "");
+    }
+
+    #[test]
+    fn read_mesh_file_checks_the_size_and_dispatches() {
+        let m = read_mesh_file(b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n", "a.obj").unwrap_or_default();
+        assert_eq!(m.indices, vec![0, 1, 2]);
+        assert_eq!(read_mesh_file(b"x", "a.txt").err().map(|e| e.key), Some("mesh.err.unknown_kind"));
+        assert_eq!(read_mesh_file(&[0x50, 0x4b, 3, 4], "").err().map(|e| e.key), Some("mesh.err.3mf_unbuilt"));
     }
 }

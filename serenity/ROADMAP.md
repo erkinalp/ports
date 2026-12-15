@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.partcraft.22: meshimport's `read_mesh_file` (size cap + STL/OBJ dispatch, 3MF refused), 1 test (80 cc-part tests).
 - 2026-12-15 FP14.partcraft.21: meshimport's `clean_solid_name` and keep-store's `size_text`, 2 tests (79 cc-part tests), UI check clean.
 - 2026-12-15 FP14.partcraft.20: meshimport's `sealedMesh` (directed-edge census, open/non-manifold counts, shells, report) in `cc_part::mesh_import`, 1 test (77 cc-part tests), UI check clean.
 - 2026-12-15 FP14.partcraft.19: meshimport's report helpers in `cc_part::mesh_import` — `REPORT_KEYS`, `Report`, `read_report`, `report_lines`, 1 test (76 cc-part tests), UI check clean (after a host rustc SIGTRAP retry).

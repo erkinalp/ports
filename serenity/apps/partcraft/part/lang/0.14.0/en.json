@@ -14971,4 +14971,6 @@
   "mw454.err.no_parameter": "The part file has no parameter for {what}.",
   "mw454.err.unsolved": "The part's parameters cannot be solved with these values.",
   "mw454.err.no_script": "The template has no script to make the part with."
+,
+  "mesh.err.3mf_unbuilt": "This build does not read 3MF files yet."
 }

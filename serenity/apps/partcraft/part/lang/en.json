@@ -8267,4 +8267,6 @@
   "model.start.face_pick": "Pick the face or plane this feature starts from.",
   "model.start.face_parallel": "The face or plane it starts from is not parallel to the sketch. Pick a parallel face, or start from the sketch plane.",
   "model.start.axis_plane": "The axis must lie in the plane the revolve starts on. Move the start back to the sketch plane or draw the axis in the sketch."
+,
+  "mesh.err.3mf_unbuilt": "This build does not read 3MF files yet."
 }
