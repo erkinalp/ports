@@ -1225,7 +1225,7 @@ pub fn equipment_schedule_ifc(w: &mut W) -> R<Vec<EquipmentScheduleRow>> {
     Ok(equipment_schedule(&eq))
 }
 
-fn kind_of_system(system: &str) -> Option<&'static str> {
+pub fn kind_of_system(system: &str) -> Option<&'static str> {
     if DUCT_SYSTEMS.contains(&system) {
         Some("duct")
     } else if PIPE_SYSTEMS.contains(&system) {

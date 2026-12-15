@@ -1107,6 +1107,18 @@ impl<'a> Placer<'a> {
             if !writes.is_empty() {
                 crate::mep_equipment::write_ports(&mut self.w, id, &writes, "Port").map_err(JsErr)?;
             }
+            let pairs: Vec<(String, String)> = get(&item, "ports")
+                .and_then(J::as_array)
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|p| {
+                            let sys = get(p, "system").and_then(J::as_str).unwrap_or("");
+                            crate::mep_equipment::kind_of_system(sys).map(|k| (k.to_string(), sys.to_string()))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            crate::mep_systems::assign_systems(&mut self.w, id, &pairs)?;
             Ok((id, type_id, false))
         })();
         match r {
@@ -1294,6 +1306,18 @@ impl<'a> Placer<'a> {
             if !writes.is_empty() {
                 crate::mep_equipment::write_ports(&mut self.w, cur.id, &writes, "Port").map_err(JsErr)?;
             }
+            let pairs: Vec<(String, String)> = get(&item, "ports")
+                .and_then(J::as_array)
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|p| {
+                            let sys = get(p, "system").and_then(J::as_str).unwrap_or("");
+                            crate::mep_equipment::kind_of_system(sys).map(|k| (k.to_string(), sys.to_string()))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            crate::mep_systems::assign_systems(&mut self.w, cur.id, &pairs)?;
             Ok((cur.id, type_id))
         })();
         match r {
