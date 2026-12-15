@@ -37,6 +37,7 @@ pub mod addons;
 pub mod arc_tool;
 pub mod arcs;
 pub mod arcs_lib;
+pub mod batchlink;
 pub mod bcf;
 pub mod bcfread;
 pub mod bookmarks;

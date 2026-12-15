@@ -21,5 +21,6 @@ cc-clock.workspace = true
 cc-cad.workspace = true
 cc-m3d.workspace = true
 serde_json.workspace = true
+regex = "1"
 indexmap = "2.14"
 miniz_oxide = "0.8"

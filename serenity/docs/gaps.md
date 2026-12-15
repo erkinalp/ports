@@ -265,6 +265,26 @@
   pinned against the JS module run under node (mixed lengths, units/operators, error codes and positions, name
   lookup, namesIn, hasArithmetic).
 
+- **M.6, batch links (`batchlink.js`), in part — the engine.** `cc_markup::batchlink` (uses the `regex` crate now in
+  cc-markup's deps): `shape_of` ("A-501" → {prefix "A", pattern "-ddd"}); `find_callouts(index, sheet_nos, own_no)` —
+  WORDS first then SLASH (case-insensitive, ASCII word boundaries; matches converted to UTF-16 spans), the push rules
+  (bad/own number skipped, an unknown number only when shaped like the set's own patterns/prefixes with a detail, no
+  overlap with a taken span, `range_box`), a bubble's detail number stacked above a bare sheet-number piece (cy within
+  3× the larger size, cx within 1.5×, nearest above) → detail + ref "7/A-501" + the union box; sorted by start;
+  `sheet_views(index, sheet_no, view)` — horizontal text only, the detail numbers (DET_ALONE, cx ≤ 85% of the width), a
+  score 3 for the sheet's own number below it (cy within 3× and cx within 2×), +1 for a wording title beside it when
+  the number is large (≥ 1.3× the median), the top<3 filter, one per id (higher score/size), the clamped box (left
+  x0 − 2·size, right the next view's left or 85% of the width, bottom cy − 3·size, top the view above or 2% below the
+  top; at least 4·size each way), rounded to 0.01, sorted y desc then x asc; `resolve_callout(c, sheets, views_of,
+  fixes)` → target/view/status (fixes as {sheetNoKey: key}; the newest matching sheet number wins); `view_key`
+  ("id@x,y,..." from the rounded box); `link_view_for` ({id, box, ref collapsed ≤40}); `plan_links(rows, existing)` —
+  existing by the callout centre in a link's box, then new/miss; hand (no linkView.ref) untouched; pickedView
+  remembered when the status is not ok and the link's view id differs; keep/broken/keep/update by sheetNoKey and
+  viewKey; `existing`/`pickedView`/`action` inserted in the JS order. Test `tests/batchlink.rs` pinned against the JS
+  module run under node (shape cases; one index with 9 callouts incl. a bubble and misses; sheet_views with a score-3
+  bubble and a size+title view, empty cases; 5 resolve cases incl. fixes; viewKey/linkViewFor; planLinks covering
+  miss/keep/hand/update/pickedView). Open: the one-pass batch-links UI/commands and the cleanLinkView wiring.
+
 - **M.10, PDF form fields (`forms.js`), in part — the pure helpers.** `cc_markup::forms`: `ref_id` ('12R', '12R3' — pdf.js's
   id for an object reference), `storage_value(field, widget, value)` (text → String(value ?? ''), check → !!value, radio →
   value != null && value === widget.on, dropdown/list → (value || []).slice(), button/signature → null),

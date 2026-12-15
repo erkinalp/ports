@@ -831,6 +831,7 @@ dependencies = [
  "cc-m3d",
  "indexmap",
  "miniz_oxide 0.8.9",
+ "regex",
  "serde_json",
 ]
 
