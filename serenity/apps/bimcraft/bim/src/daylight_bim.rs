@@ -2,6 +2,8 @@
 //! geometry walk (gatherRooms) waits on the IFC reader; this module is the pure half after the geometry is gathered:
 //! rooms and their windows with glazed area and sky angle → reflectances, ADF, band; CSV with the caller's words.
 
+#![allow(clippy::arithmetic_side_effects, clippy::indexing_slicing)]
+
 use crate::daylight::{Areas, Reflectance, WindowDf, average_df, band, mean_reflectance};
 
 /// `DEFAULTS` of the daylight inputs.
@@ -178,6 +180,135 @@ pub fn daylight_csv(
     format!("\u{feff}{}\r\n", rows.iter().map(|r| r.iter().map(|c| cell(c)).collect::<Vec<_>>().join(",")).collect::<Vec<_>>().join("\r\n"))
 }
 
+/// A product's triangle cloud in metres: its bounding box.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Bounds {
+    pub lo: [f64; 3],
+    pub hi: [f64; 3],
+}
+
+/// `bboxOf(tr)` of the flat triangle array (9 numbers per triangle); an empty array gives zeros.
+pub fn bbox_of(tr: &[f64]) -> Bounds {
+    let mut b = Bounds { lo: [f64::INFINITY; 3], hi: [f64::NEG_INFINITY; 3] };
+    let mut i = 0usize;
+    while i < tr.len() {
+        for k in 0..3 {
+            if let Some(&v) = tr.get(i + k) {
+                b.lo[k] = b.lo[k].min(v);
+                b.hi[k] = b.hi[k].max(v);
+            }
+        }
+        i += 3;
+    }
+    if !b.lo[0].is_finite() { Bounds::default() } else { b }
+}
+
+/// `triArea(tr, i)`: the triangle's area and the z component of its unit normal.
+pub fn tri_area(tr: &[f64], i: usize) -> (f64, f64) {
+    let g = |o: usize| tr.get(i + o).copied().unwrap_or(0.0);
+    let (ax, ay, az) = (g(3) - g(0), g(4) - g(1), g(5) - g(2));
+    let (bx, by, bz) = (g(6) - g(0), g(7) - g(1), g(8) - g(2));
+    let (cx, cy, cz) = (ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
+    let l = cx.hypot(cy).hypot(cz);
+    (l / 2.0, if l > 0.0 { cz / l } else { 0.0 })
+}
+
+/// Closest point of a triangle to p (Ericson, Real-Time Collision Detection 5.1.5).
+pub fn closest_on_tri(p: [f64; 3], a: [f64; 3], b: [f64; 3], c: [f64; 3]) -> [f64; 3] {
+    let sub = |x: [f64; 3], y: [f64; 3]| [x[0] - y[0], x[1] - y[1], x[2] - y[2]];
+    let add = |x: [f64; 3], y: [f64; 3]| [x[0] + y[0], x[1] + y[1], x[2] + y[2]];
+    let mul = |x: [f64; 3], t: f64| [x[0] * t, x[1] * t, x[2] * t];
+    let dot = |x: [f64; 3], y: [f64; 3]| x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
+    let ab = sub(b, a);
+    let ac = sub(c, a);
+    let ap = sub(p, a);
+    let (d1, d2) = (dot(ab, ap), dot(ac, ap));
+    if d1 <= 0.0 && d2 <= 0.0 {
+        return a;
+    }
+    let bp = sub(p, b);
+    let (d3, d4) = (dot(ab, bp), dot(ac, bp));
+    if d3 >= 0.0 && d4 <= d3 {
+        return b;
+    }
+    let vc = d1 * d4 - d3 * d2;
+    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
+        return add(a, mul(ab, d1 / (d1 - d3)));
+    }
+    let cp = sub(p, c);
+    let (d5, d6) = (dot(ab, cp), dot(ac, cp));
+    if d6 >= 0.0 && d5 <= d6 {
+        return c;
+    }
+    let vb = d5 * d2 - d1 * d6;
+    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
+        return add(a, mul(ac, d2 / (d2 - d6)));
+    }
+    let va = d3 * d6 - d5 * d4;
+    if va <= 0.0 && d4 - d3 >= 0.0 && d5 - d6 >= 0.0 {
+        return add(b, mul(sub(c, b), (d4 - d3) / ((d4 - d3) + (d5 - d6))));
+    }
+    let den = 1.0 / (va + vb + vc);
+    add(add(a, mul(ab, vb * den)), mul(ac, vc * den))
+}
+
+/// `nearestOnShell(p, tr)`: the closest point on any triangle of the cloud, or None when the cloud is empty.
+pub fn nearest_on_shell(p: [f64; 3], tr: &[f64]) -> Option<(f64, [f64; 3])> {
+    let mut best = f64::INFINITY;
+    let mut at: Option<[f64; 3]> = None;
+    let mut i = 0usize;
+    while i + 8 < tr.len() {
+        let g = |o: usize| tr.get(i + o).copied().unwrap_or(0.0);
+        let q = closest_on_tri(p, [g(0), g(1), g(2)], [g(3), g(4), g(5)], [g(6), g(7), g(8)]);
+        let d = (q[0] - p[0]).hypot(q[1] - p[1]).hypot(q[2] - p[2]);
+        if d < best {
+            best = d;
+            at = Some(q);
+        }
+        i += 9;
+    }
+    at.map(|q| (best, q))
+}
+
+/// `facing(tr)`: the level direction across which the cloud is thinnest (the way a window's glass faces).
+pub fn facing(tr: &[f64]) -> [f64; 2] {
+    let width = |a: f64| -> f64 {
+        let (x, y) = (a.cos(), a.sin());
+        let mut lo = f64::INFINITY;
+        let mut hi = f64::NEG_INFINITY;
+        let mut i = 0usize;
+        while i < tr.len() {
+            let (Some(&px), Some(&py)) = (tr.get(i), tr.get(i + 1)) else { break };
+            let u = px * x + py * y;
+            lo = lo.min(u);
+            hi = hi.max(u);
+            i += 3;
+        }
+        hi - lo
+    };
+    let mut best = 0.0_f64;
+    let mut bw = f64::INFINITY;
+    for d in 0..180 {
+        let w = width(f64::from(d) * std::f64::consts::PI / 180.0);
+        if w < bw - 1e-12 {
+            bw = w;
+            best = f64::from(d);
+        }
+    }
+    let mut fine = best;
+    let mut d = best - 1.0;
+    while d <= best + 1.0 {
+        let w = width(d * std::f64::consts::PI / 180.0);
+        if w < bw - 1e-12 {
+            bw = w;
+            fine = d;
+        }
+        d += 0.1;
+    }
+    let a = fine * std::f64::consts::PI / 180.0;
+    [a.cos(), a.sin()]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -210,5 +341,26 @@ mod tests {
         );
         let named = daylight_csv(&d, None, &|s| format!("Level {s}"), "T=0.7", &|b| format!("Band {b}"));
         assert!(named.contains("Level L1") && named.contains("Band low") && named.contains("T=0.7"));
+    }
+    #[test]
+    fn geometry_primitives() {
+        let tr = [0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0, 1.0, 0.0];
+        let b = bbox_of(&tr);
+        assert_eq!(b.lo, [0.0, 0.0, 0.0]);
+        assert_eq!(b.hi, [2.0, 1.0, 0.0]);
+        assert_eq!(bbox_of(&[]), Bounds::default());
+        let (area, nz) = tri_area(&tr, 0);
+        assert!((area - 1.0).abs() < 1e-12);
+        assert!((nz - 1.0).abs() < 1e-12);
+        let q = closest_on_tri([1.0, 0.2, 2.0], [0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [2.0, 1.0, 0.0]);
+        assert!((q[0] - 1.0).abs() < 1e-12 && (q[1] - 0.2).abs() < 1e-12 && q[2].abs() < 1e-12);
+        let q = closest_on_tri([-1.0, -1.0, 0.0], [0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [2.0, 1.0, 0.0]);
+        assert_eq!(q, [0.0, 0.0, 0.0]);
+        let (d, at) = nearest_on_shell([1.0, 0.2, 2.0], &tr).unwrap();
+        assert!((d - 2.0).abs() < 1e-12);
+        assert!((at[0] - 1.0).abs() < 1e-12);
+        assert!(nearest_on_shell([0.0, 0.0, 0.0], &[]).is_none());
+        let f = facing(&tr);
+        assert!(f[0].abs() < 1e-9 && (f[1] - 1.0).abs() < 1e-9, "{f:?}");
     }
 }

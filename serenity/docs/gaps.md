@@ -161,7 +161,8 @@ floor-area/carbon model; `daylight_bim`; ADF results and CSV) and **B27 MEP port
 mismatch, port systems, connected pairs), **B28 carbon IFC reader/writer** (`carbon_ifc`; readElements traversal, material
 layer shares, settings/floor-area reads, Carbon settings/element factor pset writes, calcCarbonModel/carbonTotal
 wrappers); **B30 energy U-values** (`energy_bim`; lambda table, U-values model read, uOp pset write/remove) and **B31 electrical devices** (`res_elec`;
-device table, Electrical pset read, readDevices, DeviceIn conversion). Open: the UI dialogs/panels and storage/event wiring for these engines,
+device table, Electrical pset read, readDevices, DeviceIn conversion); **B32 daylight geometry** (`daylight_bim`;
+bbox/area/closest/nearest/facing helpers for gatherRooms). Open: the UI dialogs/panels and storage/event wiring for these engines,
 `curtains-model.js` (IFC pset), `snapPoint`/`model-tools.js` integration, writing number-rule marks into the model,
 `gatherRooms`/`daylightCsv`/solar-day/grid and `gatherEnergy`/`uValues` model walks, class-room crypto/ClassStore, and
 every remaining measured feature of BimCraft's 0.12.1/0.14.0 releases listed in the plan (MEP, electrical, solar PV,
