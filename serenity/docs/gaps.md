@@ -78,6 +78,16 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.9, quantities (`quantities/masonry.js`), in part.** `cc_takeoff::masonry`: `masonry_leaves(layers)` (the layers
+  flagged `masonry` that are not cavities and have a thickness; none flagged → the core's material layers each marked
+  `assumed`), `units_per_area(unit, joint)` (1 / ((L+j)(H+j)), 0 without L and H), `widths_across(leaf_t, unit, joint)`
+  (rounded half up to a whole ≥ 1; 1 without a unit width) and `masonry_of(data, layers, net_area, waste, allowance)` →
+  null without a unit size, else { perArea, perM2, perFt2, leaves (index, t, mat, across, units, mortar with the extra
+  and allowance, assumed), unitsNet, wastePct, wasteFrom (type | method | none), units, unitsOrder (ceil − 1e-9), mortar
+  (null without a unit width or leaves), extraPct, allowancePct, assumedLeaves }. 1 test (`tests/masonry.rs`) pinned
+  against the JS module run under node. Open: the other quantities modules (methods, typedata, finishes, casings,
+  junctions, rolls, curtains, rules, method-packs) and the schedules UI.
+
 - **K.5, count everything (0.8 EG.67), in part.** `cc_takeoff::matchbox` (`match.js` pure): `iou`, `suppress`
   (finds at a threshold, best score first, same-sheet overlap > maxOverlap dropped), `work_scale`.
   `cc_takeoff::legend` (`legend.js` pure): `group_labels` (text pieces → one label per legend row: pieces on a line

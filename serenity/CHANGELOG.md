@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: masonry quantities
+
+- **`cc_takeoff::masonry`** (`quantities/masonry.js`): `masonry_leaves`, `units_per_area`, `widths_across`,
+  `masonry_of` (bricks/blocks and mortar from the unit size and joint: per-leaf units and mortar, waste from the type
+  or the method, the extra and allowance, the order rounding), PER_M2/PER_FT2.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/masonry.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: counting everything (the pure parts)
 
 - **`cc_takeoff::matchbox`** (`match.js` pure): `iou`, `suppress`, `work_scale`.

@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.takeoffcraft.29: TakeoffCraft's masonry quantities (K.9, quantities/masonry.js) — `masonry.rs` (masonry_leaves, units_per_area, widths_across, masonry_of: per-leaf units and mortar, waste type/method/none, order rounding); 1 test pinned against the JS module run under node; full cc-takeoff suite green (31 test binaries).
 - 2026-12-15 FP14.takeoffcraft.28: TakeoffCraft's count-everything pure parts (K.5) — `matchbox.rs` (iou, suppress, work_scale), `legend.rs` (group_labels, likeness, keep_best, tally, render_scales, run_scale), `countall.rs` (decide, without, plan_items, sheet_links); 1 test pinned against the JS modules run under node; full cc-takeoff suite green. The image parts of match.js/legend.js and runCountAll are open.
 - 2026-12-15 FP14.takeoffcraft.27: TakeoffCraft's unit table and unit preferences (K.2, shared unit-table.js and unit-prefs.js) — `unittable.rs` (the 69 units, convert/parse/format, marks, InsUnits), `unitprefs.rs` (UnitPrefs: from_stored/stored, on/star, choices, default_unit); 5 tests (the shared oracles); full cc-takeoff suite green.
 - 2026-12-15 FP14.takeoffcraft.26: TakeoffCraft's formula columns (K.9, tables/formula.js) — `tables_formula.rs` (clean_formulas, names_of, check_formula, with_formulas, describe_error: the unit powers, round/min/max/if, bool words, chains, loops, the error words); 1 test pinned against the JS module run under node; full cc-takeoff suite green.

@@ -53,6 +53,7 @@ pub mod legend;
 pub mod lencalc;
 pub mod level;
 pub mod library;
+pub mod masonry;
 pub mod matchbox;
 pub mod matcher;
 pub mod model;
