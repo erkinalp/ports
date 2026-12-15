@@ -936,6 +936,14 @@ baseline is listed here.
   `civil.corridor`, and the last message on the panel; registered in COMMANDS. `cargo check -p cc-ui-egui --tests` compiled
   cleanly this round; the two `civil.corridor` tests and the UI test run / fmt checks remain pending on this host.
 
+- **The template file model (FP14.civilcraft.67).** `templates::templates_file(list)` writes `{format:
+  "cadcraft-corridor-templates", version: 1, templates}` with each template's `source` left out;
+  `read_templates_file(obj, units)` reads an untrusted file: a bad format → `notfile`, a newer version → `newer` with the
+  version's first 10 characters, the first 200 templates cleaned by `clean_template` and given `source: "file"`, and a
+  `dropped` note with the count of templates that did not clean. Constants `TPL_FORMAT`, `TPL_VERSION`, `MAX_TEMPLATES`.
+  2 tests (`tests/templates_file.rs`): the round trip, a bad template dropped and counted, the bad format / newer version.
+  The template editor / manager UI over it, and the pending cc-ui-egui test run, remain open.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

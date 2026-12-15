@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.civilcraft.67: the template file model — templatesFile / readTemplatesFile (format/version, clean + source file, notfile/newer/dropped notes); 2 tests.
 - 2026-12-15 FP14.civilcraft.66: the corridor-objects panel (civil.corridor.panel + Corridors window over corridor_panel / corridor_target_options, On/Off, Move, Remove, Add); UI check compiled.
 - 2026-12-15 FP14.civilcraft.65: the corridor panel data model (corridor_panel rows with order / loops, corridor_target_options); 1 test.
 - 2026-12-15 FP14.civilcraft.64: recorded the pending host verification of the civil.corridor UI tests and fmt/UI checks (rustc 1.99 crashes); no source change.

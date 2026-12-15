@@ -11,6 +11,9 @@ pub const TPL_KINDS: [&str; 3] = ["pavement", "end", "terrain"];
 pub const POINT_KINDS: [&str; 6] = ["slope", "delta", "vertical", "daylight", "ground", "wall"];
 pub const COMP_KINDS: [&str; 9] = ["surface", "binder", "base", "subbase", "concrete", "wall", "fill", "topsoil", "other"];
 pub const PARAM_KINDS: [&str; 3] = ["len", "slope", "ratio"];
+pub const TPL_FORMAT: &str = "cadcraft-corridor-templates";
+pub const TPL_VERSION: i64 = 1;
+pub const MAX_TEMPLATES: usize = 200;
 pub const MAX_POINTS: usize = 40;
 pub const MAX_COMPS: usize = 16;
 pub const MAX_PARAMS: usize = 16;
@@ -915,4 +918,44 @@ pub fn terrain_quantities(
         "planArea": crate::js::jnum(plan_area), "slopedArea": crate::js::jnum(sloped_area), "shapeArea": crate::js::jnum(shape_area_out),
         "layers": out_layers
     })
+}
+
+/// `templatesFile(list)`: the template library as a file `{format, version, templates}` (the `source` of each template
+/// left out).
+pub fn templates_file(list: &[Value]) -> Value {
+    let templates: Vec<Value> = list
+        .iter()
+        .map(|t| {
+            let mut o = t.as_object().cloned().unwrap_or_default();
+            o.remove("source");
+            Value::Object(o)
+        })
+        .collect();
+    json!({ "format": TPL_FORMAT, "version": TPL_VERSION, "templates": templates })
+}
+
+/// `readTemplatesFile(obj, units)`: a template file (untrusted) → `{templates, notes}`; a bad format or a newer version
+/// brings none (`notfile` / `newer`), the clean templates carry `source: "file"`, and the dropped count is noted.
+pub fn read_templates_file(obj: Option<&Value>, units: &str) -> Value {
+    let Some(obj) = obj.filter(|v| v.is_object()) else { return json!({ "templates": [], "notes": [{ "code": "notfile" }] }) };
+    if obj.get("format").and_then(Value::as_str) != Some(TPL_FORMAT) {
+        return json!({ "templates": [], "notes": [{ "code": "notfile" }] });
+    }
+    if obj.get("version").and_then(Value::as_i64) != Some(TPL_VERSION) {
+        let v: String = crate::js::to_js_string(obj.get("version").unwrap_or(&Value::Null)).chars().take(10).collect();
+        return json!({ "templates": [], "notes": [{ "code": "newer", "vars": { "v": v } }] });
+    }
+    let input = arr(obj.get("templates"));
+    let mut templates: Vec<Value> = Vec::new();
+    for x in input.iter().take(MAX_TEMPLATES) {
+        if let Some(mut c) = clean_template(Some(x), units) {
+            if let Some(o) = c.as_object_mut() {
+                o.insert("source".into(), json!("file"));
+            }
+            templates.push(c);
+        }
+    }
+    let dropped = input.len().saturating_sub(templates.len());
+    let notes = if dropped > 0 { json!([{ "code": "dropped", "n": dropped }]) } else { json!([]) };
+    json!({ "templates": templates, "notes": notes })
 }
