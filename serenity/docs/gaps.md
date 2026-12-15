@@ -172,8 +172,9 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   (lip inside the mouth, plate, cap, optional knob, solid-vase refusal); assertions in `m3d/tests/vase.rs`. FP14.modelcraft.37 adds the hole-cut CSG assertions with ManifoldBool (`io-m3d/tests/vase_csg.rs`): three holes
   dropping the volume, middle + ring layouts and start angle, neighbour/middle/edge left-outs, old forms equal, plan-only
   unchanged, no-ops cut refusal and the 25-hole/nothing-fits refusals. FP14.modelcraft.42 ports the remaining small vase mesh assertions (twist mouth ring, star mouth/thinnest/wall, ribs/rings/diamond closed, star and plain lids) into `m3d/tests/vase.rs`. FP14.modelcraft.48 adds the vase dialog drawn-profile text entry (points as fraction:radius pairs) and Pick outline (a
-  selected face outer loop in mm, setting the section to outline). Open: the drawn-profile canvas drag editor, the
-  turnable preview canvas and localStorage settings.
+  selected face outer loop in mm, setting the section to outline). FP14.modelcraft.55 adds the drawn-profile canvas editor (the profile polyline and its points; drag a point, endpoints
+  fixed at f=0/1, double-click removes a point above 3; the text field follows). Open: adding a point on the line, the
+  turnable preview canvas (static in .54 in the other dialogs) and localStorage settings.
 - **ModelCraft picture frame base (FP14.modelcraft.28, 0.14 MW.463).** `cc_m3d::pictureframe` ports the base of
   `picture-frame-solid.js`: the nine profiles, `section_of` (rabbet, edge treatments square/chamfer/round/bead/step,
   overhang flattening at maxOverhang, self-crossing refusal, overhang angle/bridge), the outline family (rect, rounded,

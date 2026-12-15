@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 55
+
+- `FP14.modelcraft.55`: the vase dialog's **drawn-profile canvas editor** (0.13 MW.101): the fraction/radius profile is
+  drawn in a 220×200 box with axes and a polyline; dragging a point changes its radius (endpoints keep f = 0/1),
+  double-clicking a point removes it while more than 3 remain; the points text field follows every change. Open: adding
+  a point on the line, the turnable preview and localStorage settings.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 54
 
 - `FP14.modelcraft.54`: the dialogs' **pointer-turn previews** (grid bin, picture frame, vase): `mcpreview::draw` now

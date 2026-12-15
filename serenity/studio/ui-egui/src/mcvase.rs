@@ -419,6 +419,14 @@ impl ModelView {
                             ui.end_row();
                         };
                         combo(ui, "vase.body", "mc-v-body", &mut d.body, cc_m3d::vase::BODIES, "vase.body.");
+                        if d.body == "drawn" {
+                            let mut pts = parse_points(&d.points);
+                            draw_profile_canvas(ui, &mut pts);
+                            ui.end_row();
+                            d.points = fmt_points(&pts);
+                            ui.label(mt("vase.draw.note", &[]));
+                            ui.end_row();
+                        }
                         text_row(ui, &mt("vase.height", &[]), &mut d.height);
                         text_row(ui, &mt("vase.width", &[]), &mut d.width);
                         text_row(ui, &mt("vase.footw", &[]), &mut d.foot_w);
@@ -518,4 +526,105 @@ fn vase_error(e: &str) -> String {
     let key = format!("vase.err.{}", first.replace('-', ""));
     let msg = mt(&key, &[("error", e)]);
     if msg == key { mt("vase.err.x", &[("error", e)]) } else { msg }
+}
+
+fn parse_points(s: &str) -> Vec<[f64; 2]> {
+    s.split_whitespace()
+        .filter_map(|q| {
+            let (f, r) = q.split_once(':')?;
+            Some([f.parse::<f64>().ok()?, r.parse::<f64>().ok()?])
+        })
+        .collect()
+}
+fn fmt_points(p: &[[f64; 2]]) -> String {
+    p.iter()
+        .map(|q| {
+            let f = format!("{:.3}", q[0]);
+            let r = format!("{:.3}", q[1]);
+            format!("{}:{}", f.trim_end_matches('0').trim_end_matches('.'), r.trim_end_matches('0').trim_end_matches('.'))
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn nearest_point(points: &[[f64; 2]], p: egui::Pos2, x: &dyn Fn(f64) -> f32, y: &dyn Fn(f64) -> f32) -> Option<usize> {
+    let mut best: Option<usize> = None;
+    let mut bd = 10.0_f32;
+    for (i, q) in points.iter().enumerate() {
+        let d = (x(q[1]) - p.x).hypot(y(q[0]) - p.y);
+        if d < bd {
+            bd = d;
+            best = Some(i);
+        }
+    }
+    best
+}
+
+/// The drawn-profile canvas: drag a point, double-click a point to remove it (never under 3 points).
+fn draw_profile_canvas(ui: &mut egui::Ui, points: &mut Vec<[f64; 2]>) {
+    let (resp, painter) = ui.allocate_painter(egui::vec2(220.0, 200.0), egui::Sense::click_and_drag());
+    let r = resp.rect;
+    painter.rect_filled(r, 2.0, egui::Color32::from_rgb(0xf4, 0xf4, 0xf4));
+    painter.rect_stroke(r, 2.0, egui::Stroke::new(1.0, egui::Color32::from_rgb(0x88, 0x88, 0x88)), egui::StrokeKind::Inside);
+    let pad = 8.0_f32;
+    let w = r.width() - 2.0 * pad;
+    let h = r.height() - 2.0 * pad;
+    let x = |rr: f64| r.min.x + pad + rr as f32 * w;
+    let y = |f: f64| r.max.y - pad - f as f32 * h;
+    painter.line_segment(
+        [egui::Pos2::new(r.min.x + pad, r.max.y - pad), egui::Pos2::new(r.max.x - pad, r.max.y - pad)],
+        egui::Stroke::new(1.0, egui::Color32::from_rgb(0xaa, 0xaa, 0xaa)),
+    );
+    painter.line_segment(
+        [egui::Pos2::new(r.min.x + pad, r.min.y + pad), egui::Pos2::new(r.min.x + pad, r.max.y - pad)],
+        egui::Stroke::new(1.0, egui::Color32::from_rgb(0xaa, 0xaa, 0xaa)),
+    );
+    let mut sorted = points.to_vec();
+    sorted.sort_by(|a, b| a[0].partial_cmp(&b[0]).unwrap_or(core::cmp::Ordering::Equal));
+    for i in 1..sorted.len() {
+        let a = sorted[i - 1];
+        let b = sorted[i];
+        painter.line_segment(
+            [egui::Pos2::new(x(a[1]), y(a[0])), egui::Pos2::new(x(b[1]), y(b[0]))],
+            egui::Stroke::new(1.5, egui::Color32::from_rgb(0x2f, 0x7f, 0xb0)),
+        );
+    }
+    for p in points.iter() {
+        painter.circle_filled(egui::Pos2::new(x(p[1]), y(p[0])), 4.0, egui::Color32::from_rgb(0x1b, 0x4d, 0x6b));
+    }
+    let _ = sorted;
+    let pointer = resp.interact_pointer_pos();
+    let state_id = egui::Id::unique("mc-vase-draw-drag");
+    let mut drag: Option<usize> = ui.data(|d| d.get_temp::<i64>(state_id)).map(|i| i as usize);
+    if resp.drag_started()
+        && let Some(p) = pointer
+    {
+        drag = nearest_point(points, p, &x, &y);
+    }
+    if resp.dragged()
+        && let (Some(i), Some(p)) = (drag, pointer)
+    {
+        let n = points.len();
+        let is_end = i == 0 || i + 1 == n;
+        let f = ((r.max.y - pad - p.y) / h).clamp(0.0, 1.0) as f64;
+        let rr = ((p.x - (r.min.x + pad)) / w).clamp(0.0, 1.0) as f64;
+        if let Some(q) = points.get_mut(i) {
+            q[1] = rr;
+            if !is_end {
+                q[0] = f;
+            }
+        }
+    }
+    if resp.drag_stopped() {
+        drag = None;
+    }
+    if resp.double_clicked()
+        && let Some(p) = pointer
+        && points.len() > 3
+        && let Some(i) = nearest_point(points, p, &x, &y)
+    {
+        points.remove(i);
+        drag = None;
+    }
+    ui.data_mut(|d| d.insert_temp(state_id, drag.map_or(-1i64, |i| i as i64)));
 }
