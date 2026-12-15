@@ -205,8 +205,9 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   shapes-insert): groups and search, the recipe list, the sizes of the chosen recipe (typed lengths/ratios/counts),
   Insert at the view middle via `make_shape`/`place_matrix` with a group definition in one undo step. FP14.modelcraft.45 adds the Shapes tool in `cc_m3d_tools` (click on the ground or a face, standing along the face
   normal, snapping, overlay marker/tip, the chosen recipe and sizes from the panel, one undo step and selection; palette
-  and toolbar entry, `sh.*` catalog strings, click test). Open: drag from the panel, letters, starter models, My shapes,
-  icon pictures and text3d letter solids.
+  and toolbar entry, `sh.*` catalog strings, click test). FP14.modelcraft.46 adds letters (A-Z, 0-9 with height/depth sizes) and the five starter models to the shelf panel;
+  Insert places a letter solid through text3d.text_def or a starter as a group of its mesh parts. Open: drag from the
+  panel, tool placement of letters/starters, My shapes, icon pictures.
 - **ModelCraft set face angle (FP14.modelcraft.19, 0.14.0 / MW.505).** `cc_m3d::faceangle` ports `face-angle.js`:
   `parseAngle` (degrees, rise:run, percent, signed change), `angleFromLevel`, `hingeOffer`, `faceAnglePlan` /
   `setFaceAngle` (turned plane meets each corner's neighbor planes, coplanar-merge refusal, flat/curved/hinge checks,

@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 46
+
+- `FP14.modelcraft.46`: the Shapes shelf's **letters and starter models** (0.14 MW.445): the panel gains the Letters and
+  Starters tabs, the A–Z/0–9 list with Height/Depth sizes, the five starters, and Insert places a letter as a text3d solid
+  (`text_def`, one undo step) or a starter as a group of its mesh parts; panel actions shapes-letter and shapes-start.
+  Open: drag from the panel, tool placement of letters/starters, My shapes and icon pictures.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 45
 
 - `FP14.modelcraft.45`: the **Shapes tool** (0.14 MW.445): `cc_m3d_tools::ShapesTool` in the tool list (32) — a click on

@@ -12,11 +12,25 @@ pub struct ShapesDlg {
     pub query: String,
     pub id: String,
     pub sizes: Vec<(String, String)>,
+    pub kind: String,
+    pub letter: String,
+    pub start: String,
+    pub letter_sizes: Vec<(String, String)>,
     pub error: Option<String>,
 }
 impl Default for ShapesDlg {
     fn default() -> Self {
-        ShapesDlg { group: "basic".into(), query: String::new(), id: "box".into(), sizes: Vec::new(), error: None }
+        ShapesDlg {
+            group: "basic".into(),
+            query: String::new(),
+            id: "box".into(),
+            sizes: Vec::new(),
+            kind: "shape".into(),
+            letter: "A".into(),
+            start: "nameTag".into(),
+            letter_sizes: Vec::new(),
+            error: None,
+        }
     }
 }
 
@@ -58,6 +72,23 @@ impl ModelView {
             d.error = None;
         }
     }
+    fn sh_fill_letter_sizes(&mut self) {
+        let u = self.tools.host.model.units.clone();
+        let sizes: Vec<(String, String)> =
+            cc_m3d::shapesextra::letter_sizes().into_iter().map(|p| (p.k.to_string(), cc_m3d::units::format_length(p.def, &u))).collect();
+        if let Some(d) = self.shapes_dlg.as_mut() {
+            d.letter_sizes = sizes;
+            d.error = None;
+        }
+    }
+    fn sh_letter_size(&self, d: &ShapesDlg) -> Result<(f64, f64), String> {
+        let get = |k: &str| d.letter_sizes.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str()).unwrap_or("");
+        let h = self.parse_len(get("height")).ok_or_else(|| mt("sh.size.bad", &[("names", &mt("sh.size.height", &[]))]))?;
+        let dep = self.parse_len(get("depth")).ok_or_else(|| mt("sh.size.bad", &[("names", &mt("sh.size.depth", &[]))]))?;
+        let params = cc_m3d::shapesextra::letter_sizes();
+        let clamp = |k: &str, v: f64| -> f64 { params.iter().find(|p| p.k == k).map_or(v, |p| v.clamp(p.min, p.max)) };
+        Ok((clamp("height", h), clamp("depth", dep)))
+    }
     fn sh_pick(&mut self, id: &str) {
         if cc_m3d::shapeshelf::shape_sizes(id).is_none() {
             return;
@@ -67,6 +98,9 @@ impl ModelView {
             d.error = None;
         }
         self.tools.set_shapes(id);
+        if let Some(d) = self.shapes_dlg.as_mut() {
+            d.kind = "shape".into();
+        }
         self.sh_fill_sizes(id);
     }
     fn sh_sizes(&self, d: &ShapesDlg) -> Result<std::collections::HashMap<String, f64>, String> {
@@ -148,29 +182,121 @@ impl ModelView {
                 self.sh_pick(arg);
                 Some(Ok(()))
             }
+            "shapes-letter" => {
+                if cc_m3d::shapesextra::LETTERS.contains(arg) {
+                    if let Some(d) = self.shapes_dlg.as_mut() {
+                        d.kind = "letter".into();
+                        d.letter = arg.to_string();
+                        d.error = None;
+                    }
+                    self.sh_fill_letter_sizes();
+                }
+                Some(Ok(()))
+            }
+            "shapes-start" => {
+                if cc_m3d::shapesextra::STARTERS.contains(&arg) {
+                    if let Some(d) = self.shapes_dlg.as_mut() {
+                        d.kind = "starter".into();
+                        d.start = arg.to_string();
+                        d.error = None;
+                    }
+                }
+                Some(Ok(()))
+            }
             "shapes-insert" => {
                 let Some(d) = self.shapes_dlg.clone() else { return Some(Ok(())) };
-                let sizes = match self.sh_sizes(&d) {
-                    Ok(s) => s,
-                    Err(e) => {
-                        if let Some(dd) = self.shapes_dlg.as_mut() {
-                            dd.error = Some(e.clone());
-                        }
-                        self.print(e);
-                        return Some(Ok(()));
-                    }
-                };
-                self.tools.shapes_id = d.id.clone();
-                self.tools.shapes_sizes = sizes.clone();
                 let t = self.tools.host.cam.target;
                 let ax = self.tools.axes();
                 let p = [t[0], t[1], 0.0];
                 let n = ax.z;
-                match self.shapes_place(&d.id, &sizes, p, n) {
-                    Ok(_) => {
-                        self.print(mt("sh.placed", &[("name", &self.sh_name(&d.id))]));
+                if d.kind == "letter" {
+                    let (h, dep) = match self.sh_letter_size(&d) {
+                        Ok(x) => x,
+                        Err(e) => {
+                            if let Some(dd) = self.shapes_dlg.as_mut() {
+                                dd.error = Some(e);
+                            }
+                            return Some(Ok(()));
+                        }
+                    };
+                    let ch = d.letter.clone();
+                    let path = self.tools.host.path.clone();
+                    let label = mt("sh.undo", &[("name", &ch)]);
+                    let mut iid = f64::NAN;
+                    let r = self.tools.host.model.change(&label, |m| {
+                        let def_id = cc_io_m3d::text3d::text_def(m, &ch, h, dep, 0.14, &ch)?;
+                        let c = m.context(&path).or_else(|| m.context(&[])).ok_or(cc_m3d::Error::Type)?;
+                        let dd = m.def_mut(&c.def).ok_or(cc_m3d::Error::Type)?;
+                        iid = cc_m3d::model::place(dd, &def_id, &cc_m3d::vec::IDENT);
+                        Ok(())
+                    });
+                    match r {
+                        Ok(()) => {
+                            self.after_history();
+                            self.tools.host.set_sel(vec![cc_m3d::ops::Sel::new("i", iid)]);
+                            self.print(mt("sh.placed", &[("name", &ch)]));
+                        }
+                        Err(e) => self.print(mt("sh.failed", &[("error", &e.to_string())])),
                     }
-                    Err(e) => self.print(mt("sh.failed", &[("error", &e)])),
+                } else if d.kind == "starter" {
+                    let Some(parts) = cc_m3d::shapesextra::start_parts(&d.start) else { return Some(Ok(())) };
+                    let name_key = format!("sh.start.{}", kebab(&d.start));
+                    let name = mt(&name_key, &[]);
+                    let name = if name == name_key { d.start.clone() } else { name };
+                    let path = self.tools.host.path.clone();
+                    let label = mt("sh.undo", &[("name", &name)]);
+                    let mut iid = f64::NAN;
+                    let r = self.tools.host.model.change(&label, |m| {
+                        let group = m.new_def("group", Some(&name));
+                        for q in &parts {
+                            let polys: Vec<Value> = q
+                                .solid
+                                .faces
+                                .iter()
+                                .map(|f| {
+                                    Value::Array(
+                                        f.iter()
+                                            .filter_map(|i| q.solid.pts.get(*i).map(|p| serde_json::json!([p[0], p[1], p[2]])))
+                                            .collect(),
+                                    )
+                                })
+                                .collect();
+                            let nd = cc_m3d::mesh::mesh_def(m, &polys, Some(&shape_label(&q.shape)), "group", &[]);
+                            let gd = m.def_mut(&group).ok_or(cc_m3d::Error::Type)?;
+                            cc_m3d::model::place(gd, &nd, &q.m);
+                        }
+                        let c = m.context(&path).or_else(|| m.context(&[])).ok_or(cc_m3d::Error::Type)?;
+                        let d2 = m.def_mut(&c.def).ok_or(cc_m3d::Error::Type)?;
+                        iid = cc_m3d::model::place(d2, &group, &cc_m3d::vec::IDENT);
+                        Ok(())
+                    });
+                    match r {
+                        Ok(()) => {
+                            self.after_history();
+                            self.tools.host.set_sel(vec![cc_m3d::ops::Sel::new("i", iid)]);
+                            self.print(mt("sh.placed", &[("name", &name)]));
+                        }
+                        Err(e) => self.print(mt("sh.failed", &[("error", &e.to_string())])),
+                    }
+                } else {
+                    let sizes = match self.sh_sizes(&d) {
+                        Ok(s) => s,
+                        Err(e) => {
+                            if let Some(dd) = self.shapes_dlg.as_mut() {
+                                dd.error = Some(e.clone());
+                            }
+                            self.print(e);
+                            return Some(Ok(()));
+                        }
+                    };
+                    self.tools.shapes_id = d.id.clone();
+                    self.tools.shapes_sizes = sizes.clone();
+                    match self.shapes_place(&d.id, &sizes, p, n) {
+                        Ok(_) => {
+                            self.print(mt("sh.placed", &[("name", &self.sh_name(&d.id))]));
+                        }
+                        Err(e) => self.print(mt("sh.failed", &[("error", &e)])),
+                    }
                 }
                 Some(Ok(()))
             }
@@ -200,36 +326,77 @@ impl ModelView {
                             d.query.clear();
                         }
                     }
+                    for (g, key) in [("letters", "sh.group.letters"), ("starters", "sh.group.starters")] {
+                        if ui.selectable_label(d.group == g, mt(key, &[])).clicked() {
+                            d.group = g.to_string();
+                            d.query.clear();
+                        }
+                    }
                 });
-                let list: Vec<(String, String)> = names
-                    .iter()
-                    .filter(|(id, label)| {
-                        let ok_group = !q.is_empty() || cc_m3d::shapeshelf::SHAPES.iter().any(|(i, g)| i == id && *g == d.group);
-                        ok_group && (q.is_empty() || label.to_lowercase().contains(&q) || id.to_lowercase().contains(&q))
-                    })
-                    .cloned()
-                    .collect();
-                egui::ScrollArea::vertical().max_height(160.0).show(ui, |ui| {
+                if d.group == "letters" {
+                    let chars: Vec<char> = cc_m3d::shapesextra::LETTERS.chars().collect();
                     ui.horizontal_wrapped(|ui| {
-                        for (id, label) in &list {
-                            if ui.selectable_label(d.id == *id, label).clicked() {
-                                a = Some(format!("shapes-pick:{id}"));
+                        for ch in chars {
+                            if ui.selectable_label(d.kind == "letter" && d.letter == ch.to_string(), ch.to_string()).clicked() {
+                                a = Some(format!("shapes-letter:{ch}"));
                             }
                         }
                     });
-                    if list.is_empty() {
-                        ui.label(mt("sh.none", &[]));
-                    }
-                });
+                } else if d.group == "starters" {
+                    ui.horizontal_wrapped(|ui| {
+                        for id in cc_m3d::shapesextra::STARTERS {
+                            let key = format!("sh.start.{}", kebab(id));
+                            let label = mt(&key, &[]);
+                            let label = if label == key { (*id).to_string() } else { label };
+                            if ui.selectable_label(d.kind == "starter" && d.start == *id, label).clicked() {
+                                a = Some(format!("shapes-start:{id}"));
+                            }
+                        }
+                    });
+                } else {
+                    let list: Vec<(String, String)> = names
+                        .iter()
+                        .filter(|(id, label)| {
+                            let ok_group = !q.is_empty() || cc_m3d::shapeshelf::SHAPES.iter().any(|(i, g)| i == id && *g == d.group);
+                            ok_group && (q.is_empty() || label.to_lowercase().contains(&q) || id.to_lowercase().contains(&q))
+                        })
+                        .cloned()
+                        .collect();
+                    egui::ScrollArea::vertical().max_height(160.0).show(ui, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            for (id, label) in &list {
+                                if ui.selectable_label(d.kind == "shape" && d.id == *id, label).clicked() {
+                                    a = Some(format!("shapes-pick:{id}"));
+                                }
+                            }
+                        });
+                        if list.is_empty() {
+                            ui.label(mt("sh.none", &[]));
+                        }
+                    });
+                }
                 ui.separator();
-                ui.label(egui::RichText::new(mt("sh.sizes", &[("name", &self.sh_name(&d.id))])).strong());
-                egui::Grid::new("mc-shapes-sizes").num_columns(2).show(ui, |ui| {
-                    for (k, v) in d.sizes.iter_mut() {
-                        ui.label(mt(&format!("sh.size.{k}"), &[]));
-                        ui.add(crate::shell::field(v).desired_width(100.0));
-                        ui.end_row();
-                    }
-                });
+                if d.kind == "letter" {
+                    ui.label(egui::RichText::new(mt("sh.sizes", &[("name", &d.letter)])).strong());
+                    egui::Grid::new("mc-shapes-lsizes").num_columns(2).show(ui, |ui| {
+                        for (k, v) in d.letter_sizes.iter_mut() {
+                            ui.label(mt(&format!("sh.size.{k}"), &[]));
+                            ui.add(crate::shell::field(v).desired_width(100.0));
+                            ui.end_row();
+                        }
+                    });
+                } else if d.kind == "shape" {
+                    ui.label(egui::RichText::new(mt("sh.sizes", &[("name", &self.sh_name(&d.id))])).strong());
+                    egui::Grid::new("mc-shapes-sizes").num_columns(2).show(ui, |ui| {
+                        for (k, v) in d.sizes.iter_mut() {
+                            ui.label(mt(&format!("sh.size.{k}"), &[]));
+                            ui.add(crate::shell::field(v).desired_width(100.0));
+                            ui.end_row();
+                        }
+                    });
+                } else {
+                    ui.label(egui::RichText::new(mt("sh.start.note", &[])).small());
+                }
                 if let Some(e) = &d.error {
                     ui.colored_label(egui::Color32::from_rgb(0xd0, 0x22, 0x3e), e);
                 }
@@ -248,4 +415,10 @@ impl ModelView {
             *act = a;
         }
     }
+}
+
+fn shape_label(id: &str) -> String {
+    let key = format!("sh.shape.{}", kebab(id));
+    let n = mt(&key, &[]);
+    if n == key { id.to_string() } else { n }
 }
