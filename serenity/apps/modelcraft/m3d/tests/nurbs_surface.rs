@@ -110,3 +110,18 @@ fn surface_closest_and_tessellate() {
     assert!(t.k.as_ref().is_some_and(|k| k.iter().all(|x| x.abs() < 1e-12)), "zero K on a plane");
     assert!(t.h.as_ref().is_some_and(|h| h.iter().all(|x| x.abs() < 1e-12)), "zero H on a plane");
 }
+
+#[test]
+fn surface_closest_at_a_pole() {
+    // a cone: profile line (u,0,u) revolved about Z; the apex at u=0 is a pole where every v gives the same point
+    use cc_m3d::nurbs_construct::revolve;
+    let prof = cc_m3d::nurbs_curve::line([0.0, 0.0, 0.0], [1.0, 0.0, 1.0]);
+    let cone = revolve(&prof, [0.0; 3], [0.0, 0.0, 1.0], core::f64::consts::TAU).unwrap();
+    let (u, v, q, d) = closest_point(&cone, [0.0, 0.0, 0.5], None);
+    let want = (0.125_f64).sqrt();
+    assert!((d - want).abs() < 1e-5, "axis point at z=0.5 is sqrt(0.125) from the cone: d={d} u={u} v={v} q={q:?}");
+    assert!((q[0] * q[0] + q[1] * q[1]).sqrt() - 0.25 < 1e-5 && (q[2] - 0.25).abs() < 1e-5);
+    // a point on the surface itself is found at distance 0
+    let (_, _, _, d2) = closest_point(&cone, [0.5, 0.0, 0.5], None);
+    assert!(d2 < 1e-9, "on-surface point d={d2}");
+}

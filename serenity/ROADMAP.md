@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.93: ModelCraft cc-nurbs surface closestPoint pole handling (0.8 SU.747b) with cone test.
 - 2026-12-14 FP14.modelcraft.92: ModelCraft cc-nurbs construct curveCurve (0.8 SU.747b): closest pair of parameters with test.
 - 2026-12-14 FP14.modelcraft.91: ModelCraft cc-nurbs construct offset/rebuild (0.8 SU.747b): offset along normals, rebuild resample+fit, test.
 - 2026-12-14 FP14.modelcraft.90: ModelCraft cc-nurbs construct polynomial/coons (0.8 SU.747b): polynomial via fitTo, Coons blend of four boundary curves with corner checks; test.

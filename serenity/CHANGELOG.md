@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 93
+
+- `FP14.modelcraft.93`: cc-nurbs **closestPoint pole handling** (0.8 SU.747b): in `nurbs_surface::closest_point`, sampling
+  detects an iso-curve that is a single point at a domain boundary (three points within 1e-12 of the surface size) and
+  skips that sample unless it is the target point itself (the JS pole rule); test checks a revolved cone: the axis point
+  at z=0.5 gives the expected closest point (radius 0.25, z 0.25, d=sqrt(0.125)) and an on-surface point gives 0. All 4
+  nurbs_surface tests pass. Open: construct network/extend, fit rebuildToTolerance/curveFromPolyline, the mesh modules;
+  print-split splitForPrint/connectors/numbers/sheet/zip and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 92
 
 - `FP14.modelcraft.92`: **cc-nurbs curveCurve** (0.8 SU.747b): `nurbs_curve::curve_curve` (closest pair of parameters:

@@ -669,6 +669,10 @@ pub fn closest_point(s: &Surface, p: [f64; 3], uv0: Option<(f64, f64)>) -> (f64,
         let vs: Vec<f64> = crate::nurbs_basis::distinct_knots(&s.knots_v, crate::nurbs_basis::KTOL).into_iter().map(|(u, _)| u).collect();
         let pu = s.deg_u + 2;
         let pv = s.deg_v + 2;
+        let size = v::dist(&point(s, ua, va), &point(s, ub, vb)).max(v::dist(&point(s, ua, vb), &point(s, ub, va))).max(1e-300);
+        let one = |q0: [f64; 3], q1: [f64; 3], q2: [f64; 3]| v::dist(&q0, &q1) < 1e-12 * size && v::dist(&q0, &q2) < 1e-12 * size;
+        let pole_u = |u: f64| one(point(s, u, va), point(s, u, (va + vb) / 2.0), point(s, u, vb));
+        let pole_v = |vv: f64| one(point(s, ua, vv), point(s, (ua + ub) / 2.0, vv), point(s, ub, vv));
         bu = (ua + ub) / 2.0;
         bv = (va + vb) / 2.0;
         bd = v::dist(&point(s, bu, bv), &p);
@@ -680,9 +684,14 @@ pub fn closest_point(s: &Surface, p: [f64; 3], uv0: Option<(f64, f64)>) -> (f64,
                         let vv = vs[b] + (vs[b + 1] - vs[b]) * j as f64 / pv as f64;
                         let d = v::dist(&point(s, u, vv), &p);
                         if d < bd {
-                            bd = d;
-                            bu = u;
-                            bv = vv;
+                            // an iso-curve that is one point (a pole) says nothing about that parameter: such samples
+                            // count only when they are the point itself
+                            let is_pole = ((u == ua || u == ub) && pole_u(u)) || ((vv == va || vv == vb) && pole_v(vv));
+                            if d < 1e-12 * size || !is_pole {
+                                bd = d;
+                                bu = u;
+                                bv = vv;
+                            }
                         }
                     }
                 }
