@@ -21,6 +21,17 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 107
+
+- `FP14.modelcraft.107`: **bvh** (0.11 PERF foundation): new `cc_m3d::bvh` ports app/bvh.js — `BoxTree::new` with the
+  median split on the longest centre axis (LEAF 6, select), `walk`, `box_query`, `ray` (slab test with the side
+  handling and fixed tmax) and `boxes_of` (6 numbers per item with pad); min/max of the whole tree. JS-oracle test (node
+  against app/bvh.js at the tag): boxesOf pad 0.1 for three unit cubes (values [-0.1,-0.1,-0.1,1.1,1.1,1.1] etc),
+  min/max, box query [0,1,2], ray query [0,1,2], walk [] for lo.x>1.5, a point query hitting only cube 2. Passing.
+  Open: dynamic tmax in ray (the {t} object form), then the mesh modules (lassoPick/picker/camera, sculpt, UV,
+  modifiers applyMod/evaluate + decimateTris/nearestOnTris, mesh curves, divide, shading, remesh); print-split and the
+  live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 106
 
 - `FP14.modelcraft.106`: **mesh primitives** (0.7 MD.2): new `cc_m3d::mesh_primitives` ports app/mesh/primitives.js —
