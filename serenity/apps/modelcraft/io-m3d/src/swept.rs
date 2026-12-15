@@ -517,3 +517,235 @@ pub fn turn_solid(tris: &[Tri], axis_point: [f64; 3], axis_dir: [f64; 3], angle_
     }
     Ok(Turn { tris: out, volume, steps, gap, outside, widest: cut.1 })
 }
+
+/// `solidShells(P, T)`: without the shells thinner than a micrometre (slivers a union of many touching pieces can
+/// leave inside or beside it). P are the corners, T triangles of corner indices.
+pub fn solid_shells(p: &[[f64; 3]], t: &[[usize; 3]]) -> Vec<[usize; 3]> {
+    let n = p.len();
+    let mut up: Vec<usize> = (0..n).collect();
+    fn find(up: &mut [usize], mut x: usize) -> usize {
+        while up[x] != x {
+            let y = up[x];
+            up[x] = up[y];
+            x = up[x];
+        }
+        x
+    }
+    for tri in t {
+        let a = find(&mut up, tri[0]);
+        for &v in &tri[1..] {
+            let b = find(&mut up, v);
+            if b != a {
+                up[b] = a;
+            }
+        }
+    }
+    let mut shells: std::collections::HashMap<usize, (Vec<usize>, f64, [f64; 3])> = std::collections::HashMap::new();
+    for (i, tri) in t.iter().enumerate() {
+        let k = find(&mut up, tri[0]);
+        let e = shells.entry(k).or_insert_with(|| (Vec::new(), 0.0, p[tri[0]]));
+        let (a, b, c) = (p[tri[0]], p[tri[1]], p[tri[2]]);
+        let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let nn = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+        e.1 += (nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]).sqrt() / 2.0;
+        e.0.push(i);
+    }
+    let mut out = Vec::new();
+    for (_, (idx, area, o)) in shells {
+        let shell: Vec<Tri> = idx.iter().map(|&i| [p[t[i][0]], p[t[i][1]], p[t[i][2]]]).collect();
+        if signed_volume(&shell, o).abs() > area * 1e-6 {
+            for ti in idx {
+                out.push(t[ti]);
+            }
+        }
+    }
+    out
+}
+
+/// `widen(Q, T)`: no triangle without area (the model reads such a face as nothing, which opens the solid): its
+/// middle corner steps aside.
+pub fn widen(q: &mut Vec<[f64; 3]>, t: &[[usize; 3]]) {
+    const THIN: f64 = 3e-12;
+    let key = |p: [f64; 3]| -> (i64, i64, i64) {
+        (cc_m3d::js::round(p[0] * 1e6) as i64, cc_m3d::js::round(p[1] * 1e6) as i64, cc_m3d::js::round(p[2] * 1e6) as i64)
+    };
+    let mut used: std::collections::HashSet<(i64, i64, i64)> = std::collections::HashSet::new();
+    for tri in t {
+        for &i in tri {
+            used.insert(key(q[i]));
+        }
+    }
+    for pass in 0..6 {
+        let mut flat = 0;
+        for tri in t {
+            let (a, b, c) = (q[tri[0]], q[tri[1]], q[tri[2]]);
+            let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+            let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+            let nn = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+            if (nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]).sqrt() > THIN {
+                continue;
+            }
+            flat += 1;
+            let mut e = 0;
+            let mut w = -1.0_f64;
+            for i in 0..3 {
+                let (p, r) = (q[tri[i]], q[tri[(i + 1) % 3]]);
+                let x = ((r[0] - p[0]).powi(2) + (r[1] - p[1]).powi(2) + (r[2] - p[2]).powi(2)).sqrt();
+                if x > w {
+                    w = x;
+                    e = i;
+                }
+            }
+            let (p, r, m) = (q[tri[e]], q[tri[(e + 1) % 3]], tri[(e + 2) % 3]);
+            let d = [r[0] - p[0], r[1] - p[1], r[2] - p[2]];
+            let k = pass % 3;
+            let ax = [if k == 0 { 1.0 } else { 0.0 }, if k == 1 { 1.0 } else { 0.0 }, if k == 2 { 1.0 } else { 0.0 }];
+            let mut n = [d[1] * ax[2] - d[2] * ax[1], d[2] * ax[0] - d[0] * ax[2], d[0] * ax[1] - d[1] * ax[0]];
+            let nl = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+            if !(nl > 1e-3 * w) {
+                let dotd = d[0] * d[1] + d[1] * d[2] + d[2] * d[0];
+                n = [d[1], d[2], d[0]].map(|x: f64| x - d[0] * 0.0 - dotd / (w * w) * d[0]);
+                n = [d[1] - d[0] * dotd / (w * w), d[2] - d[1] * dotd / (w * w), d[0] - d[2] * dotd / (w * w)];
+            }
+            let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+            let len = if len == 0.0 { 1.0 } else { len };
+            let step = (1.5e-6_f64).max(2.0 * THIN / w) * (pass + 1) as f64;
+            let moved = [
+                cc_m3d::js::round((q[m][0] + n[0] / len * step) * 1e6) / 1e6,
+                cc_m3d::js::round((q[m][1] + n[1] / len * step) * 1e6) / 1e6,
+                cc_m3d::js::round((q[m][2] + n[2] / len * step) * 1e6) / 1e6,
+            ];
+            if used.contains(&key(moved)) {
+                continue;
+            }
+            used.insert(key(moved));
+            q[m] = moved;
+        }
+        if flat == 0 {
+            break;
+        }
+    }
+}
+
+/// `tidy(P, T)`: edges shorter than SHORT are collapsed and triangles flatter than FLAT flipped, only where the
+/// surface stays closed. Returns the kept triangles.
+pub fn tidy(p: &[[f64; 3]], t: &[[usize; 3]]) -> Vec<[usize; 3]> {
+    const SHORT: f64 = 4e-6;
+    const FLAT: f64 = 1e-6;
+    let mut tris: Vec<Option<[usize; 3]>> = t.iter().map(|x| Some(*x)).collect();
+    let mut at: Vec<std::collections::HashSet<usize>> = vec![Default::default(); p.len()];
+    for (k, tri) in tris.iter().enumerate() {
+        if let Some(tri) = tri {
+            for &v in tri {
+                at[v].insert(k);
+            }
+        }
+    }
+    let d2 = |a: usize, b: usize| -> f64 { (p[a][0] - p[b][0]).powi(2) + (p[a][1] - p[b][1]).powi(2) + (p[a][2] - p[b][2]).powi(2) };
+    let around =
+        |at: &Vec<std::collections::HashSet<usize>>, tris: &Vec<Option<[usize; 3]>>, v: usize| -> std::collections::HashSet<usize> {
+            let mut n = std::collections::HashSet::new();
+            for &k in &at[v] {
+                if let Some(tri) = tris[k] {
+                    for &w in &tri {
+                        if w != v {
+                            n.insert(w);
+                        }
+                    }
+                }
+            }
+            n
+        };
+    let mut collapse = |at: &mut Vec<std::collections::HashSet<usize>>, tris: &mut Vec<Option<[usize; 3]>>, u: usize, v: usize| -> bool {
+        let both: Vec<usize> = at[v].iter().copied().filter(|&k| tris[k].is_some_and(|tri| tri.contains(&u))).collect();
+        if both.len() != 2 {
+            return false;
+        }
+        let nu = around(at, tris, u);
+        let shared = around(at, tris, v).iter().filter(|w| nu.contains(w)).count();
+        if shared != 2 {
+            return false;
+        }
+        for k in both {
+            if let Some(tri) = tris[k] {
+                for &x in &tri {
+                    at[x].remove(&k);
+                }
+            }
+            tris[k] = None;
+        }
+        let ks: Vec<usize> = at[v].iter().copied().collect();
+        for k in ks {
+            if let Some(tri) = tris[k].as_mut() {
+                for x in tri.iter_mut() {
+                    if *x == v {
+                        *x = u;
+                    }
+                }
+                at[u].insert(k);
+            }
+        }
+        at[v].clear();
+        true
+    };
+    for _pass in 0..6 {
+        let mut changed = false;
+        for k in 0..tris.len() {
+            for i in 0..3 {
+                if tris[k].is_none() {
+                    break;
+                }
+                let tri = tris[k].unwrap_or([0; 3]);
+                let (a, b) = (tri[i], tri[(i + 1) % 3]);
+                if d2(a, b) < SHORT * SHORT && (collapse(&mut at, &mut tris, a, b) || collapse(&mut at, &mut tris, b, a)) {
+                    changed = true;
+                }
+            }
+            let Some(tri) = tris[k] else { continue };
+            let mut e = 0;
+            for i in 1..3 {
+                if d2(tri[i], tri[(i + 1) % 3]) > d2(tri[e], tri[(e + 1) % 3]) {
+                    e = i;
+                }
+            }
+            let (a, b, c) = (tri[e], tri[(e + 1) % 3], tri[(e + 2) % 3]);
+            let u = [p[b][0] - p[a][0], p[b][1] - p[a][1], p[b][2] - p[a][2]];
+            let v = [p[c][0] - p[a][0], p[c][1] - p[a][1], p[c][2] - p[a][2]];
+            let nn = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+            if (nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]).sqrt() > FLAT * d2(a, b).sqrt() {
+                continue;
+            }
+            let other: Vec<usize> = at[a].iter().copied().filter(|&j| j != k && tris[j].is_some_and(|tr| tr.contains(&b))).collect();
+            if other.len() != 1 {
+                continue;
+            }
+            let j = other[0];
+            let Some(tj) = tris[j] else { continue };
+            let Some(d) = tj.iter().copied().find(|&v| v != a && v != b) else { continue };
+            if d == c || around(&at, &tris, c).contains(&d) {
+                continue;
+            }
+            for &v in &tri {
+                at[v].remove(&k);
+            }
+            for &v in &tj {
+                at[v].remove(&j);
+            }
+            tris[k] = Some([a, d, c]);
+            tris[j] = Some([d, b, c]);
+            for x in [k, j] {
+                if let Some(tr) = tris[x] {
+                    for &v in &tr {
+                        at[v].insert(x);
+                    }
+                }
+            }
+            changed = true;
+        }
+        if !changed {
+            break;
+        }
+    }
+    tris.into_iter().flatten().collect()
+}

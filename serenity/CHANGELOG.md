@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 65
+
+- `FP14.modelcraft.65`: the swept solid's **shell tidy helpers** (0.14 MW.122): `swept::solid_shells` (drops shells thinner
+  than a micrometre), `swept::widen` (steps the middle corner of a flat triangle aside) and `swept::tidy` (collapses
+  edges under 4 µm and flips flat triangles only where the surface stays closed), ported from swept-solid.js; a helper
+  test checks the thin duplicate shell drop, the flat triangle opened and a clean box kept. Not yet wired into the
+  slide/turn output (the turn uses its own `apart` nudging). Open: `keepSolid` and the swept-solid UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 64
 
 - `FP14.modelcraft.64`: **swept solid: the turn** (0.14 MW.122): `swept::turn_steps` (the sagitta rule, 45° cap and

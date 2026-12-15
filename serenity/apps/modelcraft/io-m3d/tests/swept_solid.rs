@@ -158,3 +158,59 @@ fn turn_solid_cases() {
     assert_eq!(turn_solid(&cube, [0.0; 3], [0.0; 3], 90.0, 1e-4).err(), Some("axis"));
     assert_eq!(turn_solid(&cube[2..], [0.0; 3], [0.0, 0.0, 1.0], 90.0, 1e-4).err(), Some("not-solid"));
 }
+
+#[test]
+fn sweep_tidy_helpers() {
+    // widen opens a flat triangle by moving its middle corner
+    let mut q = vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.5, 0.0, 0.0]];
+    cc_io_m3d::swept::widen(&mut q, &[[0, 1, 2]]);
+    let a = q[0];
+    let b = q[1];
+    let c = q[2];
+    let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let area2 = (u[1] * v[2] - u[2] * v[1]).powi(2) + (u[2] * v[0] - u[0] * v[2]).powi(2) + (u[0] * v[1] - u[1] * v[0]).powi(2);
+    assert!(area2.sqrt() > 3e-12, "widen gives the flat triangle area");
+    // solid_shells drops a shell thinner than a micrometre
+    let mut p: Vec<[f64; 3]> = Vec::new();
+    let mut t: Vec<[usize; 3]> = Vec::new();
+    let push_cube = |p: &mut Vec<[f64; 3]>, t: &mut Vec<[usize; 3]>, s: f64, off: f64| {
+        let base = p.len();
+        let sy = if off > 0.0 { 1e-12 } else { s };
+        p.extend([
+            [off, 0.0, 0.0],
+            [off + s, 0.0, 0.0],
+            [off + s, sy, 0.0],
+            [off, sy, 0.0],
+            [off, 0.0, s],
+            [off + s, 0.0, s],
+            [off + s, sy, s],
+            [off, sy, s],
+        ]);
+        let b = base;
+        for tri in [
+            [0, 3, 2],
+            [0, 2, 1],
+            [4, 5, 6],
+            [4, 6, 7],
+            [0, 1, 5],
+            [0, 5, 4],
+            [2, 3, 7],
+            [2, 7, 6],
+            [1, 2, 6],
+            [1, 6, 5],
+            [3, 0, 4],
+            [3, 4, 7],
+        ] {
+            t.push([b + tri[0], b + tri[1], b + tri[2]]);
+        }
+    };
+    push_cube(&mut p, &mut t, 0.02, 0.0);
+    push_cube(&mut p, &mut t, 0.02, 1e-12);
+    assert_eq!(t.len(), 24);
+    let kept = cc_io_m3d::swept::solid_shells(&p, &t);
+    assert_eq!(kept.len(), 12, "the very thin duplicate shell is dropped");
+    // tidy leaves a clean cube's triangles alone (12)
+    let tidy = cc_io_m3d::swept::tidy(&p[..8], &t[..12]);
+    assert_eq!(tidy.len(), 12, "tidy keeps a clean box");
+}
