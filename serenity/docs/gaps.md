@@ -703,6 +703,27 @@ baseline is listed here.
   return, the 4-leg crossing / T / one leg / long radius, ISD and the sight triangle, the striping and its quantities, the
   crosswalks and signs. Open: the route.js UI entry, the intersection plan / dialog UI, and the rest of C9.
 
+- **Corridor objects and referenced alignments (FP14.civilcraft.46).** `cc_civil::corridor_objects` is `corridor-objects.js`:
+  `corridor_objects` (the main corridor first, the name from the alignment when it has none, then the others with their
+  range / switch / key / Merge clip), `add_corridor` (the range from the last corridor's end or the assembly's last
+  region, the assembly inherited, a main corridor that ended open closed at the new start, `cr<n>` ids through the
+  callback), `remove_corridor` (the alignment stays; its Merge order entry and clip target go), `rename_corridor` (the
+  main's empty name goes back to the alignment's, a sub-corridor's empty name is `Corridor`), `set_corridor_on`,
+  `set_corridor_range` (a backwards / empty range refused; a missing end removes the key), `move_corridor` (a
+  sub-corridor to another alignment keeps its id; the main gets a new id and its Merge order and clip targets move with
+  it; the 20-corridor limit), `keys_of` / `ordered_geometry` (the geometry keys, and the corridors when the reference
+  brought them), `ref_snapshot` / `ref_restore` (the source geometry of a referenced alignment put back after an edit, the
+  name and this file's own keys kept, the names returned), `alignments_of`, `bundle_notes` (the source targets and clips
+  that stay behind), `source_of` (same id and name, else the same name, else the same id), `reference_alignment` (the
+  geometry keys, `ref`, the corridor and templates brought along: the template copied into this file or remapped when the
+  id clashes with a different content), `reload_reference` (the copy replaced by the other file's alignment, the corridors
+  kept or replaced with their old ids, `changed`, the `notref` / `missing` answers) and `clean_ref` (the untrusted
+  reference: control characters to spaces, the file / id / name / at lengths, the corridor / ground flags). 4 tests
+  (`apps/civilcraft/civil/tests/corridor_objects.rs`): the one-corridor project and its split, the Merge order / clips on
+  relink and remove, the reference copy / read-only restore / reload / clean, and the bundle notes. Open: `groundOfProject`
+  (the source's existing ground and extra surfaces, needs the Project's `eg()` / `extraList()`), the project model's
+  grading / undo integration of the corridor objects, and the corridor UI.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **C9 corridor-objects.js** (`FP14.civilcraft.46`): the corridor object view and edits (add / remove / rename / range / relink),
+  Merge and clip bookkeeping, referenced alignments (copy with corridors and templates, read-only restore, reload from the
+  source, clean reference) and the bundle notes; 4 tests.
 - **C9 intersection.js** (`FP14.civilcraft.45`): curb fillets and the three-centre return, the intersection outline / area /
   curb length, ISD and the sight triangle, offset / slice / dash, striping and quantities, crosswalks, signs and road
   quantities; 5 tests from test-civilcraft-intersection.

@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.civilcraft.46: C9 corridor-objects.js — the corridor object view / add / remove / rename / range / relink, Merge and clip bookkeeping, referenced alignments (copy, read-only restore, reload, template bring-along, clean ref), bundle notes; 4 tests.
 - 2026-12-15 FP14.civilcraft.45: C9 intersection.js — curb fillets and the 3-centre return, the intersection outline / area / curb, ISD, sight triangle, offset / slice / dash, striping, crosswalks, signs and road quantities; 5 tests from test-civilcraft-intersection.
 - 2026-12-15 FP14.civilcraft.44: C9 route.js — the A* route across the terrain (grade / curve limits, forbid / avoid / prefer polygons, earthwork, stats / curves / profile), 7 tests from test-civilcraft-route.
 - 2026-12-15 FP14.civilcraft.43: full GIS analysis sub-tabs (Buffer / Overlay / Join / Select / Measure) and the attribute table sort / filter / selection / cell keyboard focus and editor; UI check.
