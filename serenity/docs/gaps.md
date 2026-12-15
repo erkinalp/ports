@@ -133,6 +133,12 @@
   `clean_signoff` (an untrusted file: the format/version/16-hex print checks, the record rebuilt through make_signoff,
   the lines count kept) and `holds` (the print still matches). One test (`tests/signoff.rs`) pinned against the JS
   module run under node (FP14.markupcraft.24). Open: the sign-off UI and the tables it signs.
+- **M.14 (in part), the bundle standards (`bundle/standards.js`, 0.8 DF.12b).** `cc_markup::bundle_standards`:
+  `standards_summary` (the eight standard rows counted, non-empty only), `layers_for` (a layer combination's
+  hidden/locked flags over the plain ones; an unknown combination noted; duplicate/blank/non-string names dropped),
+  `line_types_for` (dash patterns in mm with alternating signs, 2–64 finite non-negative entries; solid skipped,
+  symbol/other noted) and `pen_sets_for` (pens with integer index 1–255, #rrggbb colours lower-cased, weight 0–5). One
+  test (`tests/bundle_standards.rs`) pinned against the JS module run under node (FP14.markupcraft.25).
 
 ## MarkupCraft 0.14.0 (forward-port)
 

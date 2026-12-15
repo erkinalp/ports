@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.25: MarkupCraft's bundle standards (0.8 DF.12b) — `bundle_standards.rs` (standards_summary, layers_for, line_types_for, pen_sets_for); 1 test pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.24: MarkupCraft's table sign-off (0.10 BK.62) — `signoff.rs` (fingerprint, make_signoff, clean_signoff, holds); 1 test pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.23: MarkupCraft's report markdown blocks (report/md-blocks.js) — `md_blocks.rs` (inline, plain_text, parse_markdown); 2 tests pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.22: MarkupCraft's shared ui-util text helpers (0.11 PERF.74) — `uiutil.rs` (bytes, locale_number, fmt); 1 test pinned against the JS module run under node; full cc-markup suite green.

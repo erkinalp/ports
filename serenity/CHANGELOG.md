@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the bundle standards
+
+- **`cc_markup::bundle_standards`** (`bundle/standards.js`, 0.8 DF.12b): `standards_summary`, `layers_for` (with a layer
+  combination applied, an unknown one noted), `line_types_for` (dash patterns with alternating signs, the symbol and
+  wrong-pattern notes) and `pen_sets_for` (index 1–255, #rrggbb, 0–5 mm).
+- **Tests**: `apps/markupcraft/markup/tests/bundle_standards.rs` — 1 test pinned against the JS module run under node.
+  The full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the table sign-off
 
 - **`cc_markup::signoff`** (`tables/signoff.js`, 0.10 BK.62): `fingerprint` (two FNV-1a hashes of the signed lines as
