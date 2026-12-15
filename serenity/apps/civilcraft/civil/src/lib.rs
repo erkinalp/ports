@@ -74,6 +74,7 @@ pub mod points;
 pub mod predicates;
 pub mod profile;
 pub mod project;
+pub mod ref_bundle;
 pub mod route;
 pub mod script;
 pub mod script_contour;

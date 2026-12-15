@@ -28,6 +28,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **ref-bundle.js** (`FP14.civilcraft.59`): emptyFile, referenceWithBundle / reloadWithBundle (the alignment with its
+  corridors and the source's ground in one undo step), groundSig and describeRef; no new tests.
 - **Corridor objects in the project model** (`FP14.civilcraft.58`): every on-corridor is graded (the alignment's own and its
   cr<n> others, each with its own assembly / pc / CtlEnv), and `replaceRefSurfaces` replaces a referenced file's surfaces
   in one undo step.

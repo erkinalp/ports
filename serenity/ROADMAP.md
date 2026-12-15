@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.civilcraft.59: ref-bundle.js — empty_file, referenceWithBundle, reloadWithBundle, groundSig, describeRef; no new tests.
 - 2026-12-15 FP14.civilcraft.58: the project-model wiring of the corridor objects — every on-corridor graded (main + cr<n>), replaceRefSurfaces; no new tests.
 - 2026-12-15 FP14.civilcraft.57: the feature-template ctl (control on a feature line) and the script corridor.patch control env tests; 2 tests.
 - 2026-12-15 FP14.civilcraft.56: the control env for the feature-template sweep and the script corridor ops (self and named-alignment sources).

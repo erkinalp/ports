@@ -873,6 +873,18 @@ baseline is listed here.
   `referenceAlignment` / `reloadReference` + `replaceRefSurfaces` flow), `corridorEntries()` / `corridorOrder()` target
   ordering, the corridor-object undo commands in the UI, and the corridor UI itself.
 
+- **The reference bundle (FP14.civilcraft.59).** `cc_civil::ref_bundle` is `ref-bundle.js`: `empty_file` (no points, no
+  surface TIN, no extra surfaces, no alignments / pads / features / parcels / network / breaklines); `reference_with_bundle`
+  (the source's ground / extra surfaces as `ref`-tagged items through `replace_ref_surfaces` in one undo step with the
+  alignment copy — `reference_alignment` with the corridor and template bring-along; an empty file takes the source's
+  units; returns id / ground / notes / unitsAdopted, or null when the source has no such alignment); `reload_with_bundle`
+  (the referenced surfaces replaced by the source's current ground, `reload_reference` in the same step, the ref's file
+  updated, the ground flag removed when the source has none now, `changed` / `groundChanged` / `ground`, `notref` /
+  `missing`); `ground_sig` (the FNV-style fingerprint of the referenced surfaces' points and faces); `describe_ref` (file /
+  at / name / corridor / ground, the corridors on the alignment, the surfaces with role / nPts / nTris, the notes). No new
+  tests (suite 171 passes). Open: `corridorEntries()` / `corridorOrder()` (the junction and target ordering of the graded
+  corridors), the corridor-object undo UI commands, and the corridor / template editor UI.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
