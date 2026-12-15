@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the desktop bid transport
+
+- **`cc_live::bids::BidsHttp`**: `BidsClient`'s `BidsTransport` over `cc_live::http` — the host/port and the shell's
+  token, Content-Type and body per call, the status and JSON back, I/O failures as `Failed` (→ `offline`). `cc_live`
+  now depends on `cc-takeoff` for the trait.
+- **Tests**: `studio/live/tests/bids_http.rs` — a `BidsClient` over the transport against a loopback stub server.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the bid client and the desktop HTTP transport
 
 - **`cc_takeoff::bidsend`** (`bidsend.js` `BidsClient`): the `BidsTransport` trait, BidRequest/BidResponse/CallBody,

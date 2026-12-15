@@ -56,8 +56,13 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   (FP14.takeoffcraft.21): a small HTTP/1.1 client on std::net — GET/POST, Bearer, Host, Connection: close, JSON body,
   Content-Length and chunked responses, a bounded head (16 KB, 64 headers) and body (the caller's cap, 32 MB default),
   timeouts; plain http (the relay's https is the web edition's). Test `studio/live/tests/http.rs` against a loopback
-  stub server. Open: the `BidsTransport` glue over `cc_live::http`, `packageSheetsPdf`, `requestText`, the bid panel and
-  commands.
+  stub server. The glue is in too (FP14.takeoffcraft.22): `cc_live::bids::BidsHttp` (`cc_live` now depends on
+  cc-takeoff for the `BidsTransport` trait) — a transport to host:port with the shell's token (`new`, `with_timeout`);
+  a call sends the method/path with `Content-Type` and the body (text or bytes), maps the response's status and JSON
+  back (headers lower-cased), and turns any I/O or protocol error into `Failed` (→ `offline`). One test
+  (`studio/live/tests/bids_http.rs`) drives a `BidsClient` over it against a loopback stub server (the status, a JSON
+  invite, the 401 + retry-after, the 429 throttled, the closed port). Open: `packageSheetsPdf`, `requestText`, the bid
+  panel and commands.
 
 - **K.10, the office layout of the estimate (0.10 BK.149), in part.** `cc_takeoff::tables` is the one layout engine
   (`tables/table.js`, the shared canonical module: clean_layout, clean_standard, with_standard, apply_layout,

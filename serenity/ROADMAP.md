@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.takeoffcraft.22: TakeoffCraft's desktop bid transport (K.19) — `cc_live::bids::BidsHttp` (BidsTransport over cc_live::http; cc_live depends on cc-takeoff); 1 test with a BidsClient over a loopback stub server.
 - 2026-12-15 FP14.takeoffcraft.21: TakeoffCraft's bid client and the desktop HTTP transport (K.19) — `bidsend::BidsClient` over a `BidsTransport` trait (8 methods, BidsError), `cc_live::http` (std::net HTTP/1.1 client: GET/POST, Bearer, JSON, chunked, bounded); 2 tests (JS oracle + loopback stub); full cc-takeoff suite green, cc-live http test green.
 - 2026-12-15 FP14.takeoffcraft.20: TakeoffCraft's office layout of the estimate (0.10 BK.149) — `tables.rs` (the one layout engine), `defaults.rs` (the Default Policies hook, schedule_standard), `estimate_layout.rs` (estimate_table, sheet_table, lay_out, estimate_layout, sheet_layout, layout_answer); 1 test pinned against the JS module run under node; full cc-takeoff suite green.
 - 2026-12-15 FP14.takeoffcraft.19: TakeoffCraft's bid-package send helpers — `bidsend.rs` (scope_lines, package_payload with ISO due/opens, parse_invitees); 2 tests pinned against the JS module run under node; full cc-takeoff suite green.
