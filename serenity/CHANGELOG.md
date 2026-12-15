@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the project-level undo reporter
+
+- **`cc_markup::undo_report`** (`apps/markupcraft/markup/src/undo_report.rs`, MarkupCraft 0.14.0's `undo-report.js`, 0.8
+  round 4, EG.77): `UndoReporter` with `step_done` (s-id per step, `edit.done` post with step/label/depth/kind "do"),
+  `undone`/`redone` (ids synced to the depth, the top id posted with kind undo/redo) and `on_message` (undo.probe →
+  depth/step/label; undo.run → ok after the one undo when the stack is exactly as the step left it, else "moved" /
+  "failed"; other messages None). The depth, post, undo and label callbacks are injected.
+- **Tests**: `apps/markupcraft/markup/tests/undo_report.rs` — 2 tests of the id sequence, the posts, the probe, the run,
+  the app's own undo/redo and the moved/failed cases. The full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the shared vector and plane-geometry helpers
 
 - **`cc_markup::geomvec` + `cc_markup::geom2d`** (`geom-vec.js` 0.11 and `geom2d.js` 0.10, PERF.74): the 3D/2D vector

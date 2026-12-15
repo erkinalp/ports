@@ -77,6 +77,13 @@
   `cc_markup::geom2d` is `geom2d.js` (point_in_polygon and point_in_ring — the even-odd ray cast with the half-open
   edge answers the copies had — and the shoelace signed_area/ring_area taken from point 0). Two tests
   (`tests/geom_helpers.rs`) pinned against the JS modules run under node (FP14.markupcraft.16).
+- **M.13 (in part), the undo reporter (0.8 round 4, EG.77).** `cc_markup::undo_report::UndoReporter` is `undo-report.js`:
+  `step_done` (the next s-id, keeping the ids beside the depth, posting `edit.done { step, label, depth, kind: "do" }`),
+  `undone`/`redone` (sync the ids to the depth, post the top id with kind undo/redo), and `on_message`: `undo.probe` →
+  `{ depth, step, label }` (an empty step when the depth moved under the reporter), `undo.run` → `{ ok: true }` after the
+  one undo (steps on the stack, id matches, depth fell by one), `{ ok: false, why: "moved" | "failed" }` otherwise, and
+  None for other messages. The callbacks (depth, post, undo_one, label) are injected. Two tests
+  (`tests/undo_report.rs`). Open: the window/DOM mounting (`undo-hook.js`) and its Studio side.
 
 ## MarkupCraft 0.14.0 (forward-port)
 

@@ -75,6 +75,7 @@ pub mod summary;
 pub mod tasks;
 pub mod textsearch;
 pub mod titleblock;
+pub mod undo_report;
 pub mod units;
 pub mod util;
 pub mod vecdiff;
