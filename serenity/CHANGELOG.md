@@ -27,6 +27,10 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **meshimport.js's repair and flat faces** (FP14.partcraft.26): `repair_mesh` (weld, degenerate / doubled triangles, small
+  gap closing, small hole filling, shell orientation, the report, exact surfaces kept) and `planar_regions` (flat faces
+  merged into planes a sketch can sit on) in `cc_part::mesh_import`.
+- **keep-store's error codes** (FP14.partcraft.25): `keep_fail_code` in `cc_part::my_objects`.
 - **meshimport.js's kept mesh** (FP14.partcraft.24): `encode_mesh` and `decode_mesh` (base64 float32/uint32, round surfaces, `mesh.err.kept_bad`).
 - **meshimport.js's exact surfaces** (FP14.partcraft.23): `MAX_ROUND`, `read_surf`, `read_round` validation.
 - **meshimport.js's file entry** (FP14.partcraft.22): `read_mesh_file` with the size cap and STL/OBJ dispatch (3MF refused until its reader is ported).

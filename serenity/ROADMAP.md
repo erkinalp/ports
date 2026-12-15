@@ -130,6 +130,8 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.partcraft.26: meshimport's `repair_mesh` and `planar_regions` in `cc_part::mesh_import` — weld, degenerate/duplicate drop, gap close, hole fill, shell orientation and the full report; flat faces merged and grouped by plane, with the JS module run under node as the oracle; 4 tests (87 cc-part tests).
+- 2026-12-15 FP14.partcraft.25: keep-store's `keep_fail_code` error mapping in `cc_part::my_objects`, 1 test (83 cc-part tests). (Docs were missed in its commit; recorded here.)
 - 2026-12-15 FP14.partcraft.24: meshimport's `encode_mesh` / `decode_mesh` (kept mesh round trip, round surfaces via read_round, kept_bad checks), 1 test (82 cc-part tests).
 - 2026-12-15 FP14.partcraft.23: meshimport's exact-surface validation (`MAX_ROUND`, `read_surf`, `read_round`), 1 test (81 cc-part tests).
 - 2026-12-15 FP14.partcraft.22: meshimport's `read_mesh_file` (size cap + STL/OBJ dispatch, 3MF refused), 1 test (80 cc-part tests).

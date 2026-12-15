@@ -1,8 +1,12 @@
 //! meshimport.js — the pure readers of STL and OBJ meshes opened as solid bodies (0.7 D7.49; DOM-free).
 //!
 //! Ported here: [`mesh_format`], [`read_stl`] (binary and ASCII, untrusted counts/offsets checked), [`read_obj`]
-//! (`v` / `f` only, polygons fanned, negative indices). The limits and the notes match the JS. `read3mf`,
-//! `repair_mesh`, `planar_regions`, `encode_mesh` / `decode_mesh` are not ported yet.
+//! (`v` / `f` only, polygons fanned, negative indices), [`repair_mesh`] (weld, drop degenerate / doubled triangles,
+//! close small gaps, fill small holes, orient shells outward), [`planar_regions`] (flat faces merged and grouped by
+//! plane), [`encode_mesh`] / [`decode_mesh`] (the kept mesh) and the report helpers. The limits and the notes match
+//! the JS. `readZip` / `read3mf` and the STEP styles are not ported yet.
+
+use std::collections::{HashMap, HashSet};
 
 use crate::i18n::{F, t};
 
@@ -11,15 +15,7 @@ pub const MAX_TRIS: usize = 3_000_000;
 /// Bytes in one import.
 pub const MAX_BYTES: usize = 200 * 1024 * 1024;
 /// The units an imported file may name (to millimetres).
-pub const UNITS: [(&str, f64); 7] = [
-    ("um", 0.001),
-    ("mm", 1.0),
-    ("cm", 10.0),
-    ("m", 1000.0),
-    ("in", 25.4),
-    ("ft", 304.8),
-    ("", 1.0),
-];
+pub const UNITS: [(&str, f64); 7] = [("um", 0.001), ("mm", 1.0), ("cm", 10.0), ("m", 1000.0), ("in", 25.4), ("ft", 304.8), ("", 1.0)];
 
 /// A read problem: the message key and its number fills (`MeshError.key` / `.vars`).
 #[derive(Clone, Debug, PartialEq)]
@@ -74,12 +70,22 @@ pub fn mesh_format(name: &str, bytes: &[u8]) -> Option<&'static str> {
 }
 
 fn le_f32(b: &[u8], at: usize) -> f64 {
-    let arr = [b.get(at).copied().unwrap_or(0), b.get(at + 1).copied().unwrap_or(0), b.get(at + 2).copied().unwrap_or(0), b.get(at + 3).copied().unwrap_or(0)];
+    let arr = [
+        b.get(at).copied().unwrap_or(0),
+        b.get(at + 1).copied().unwrap_or(0),
+        b.get(at + 2).copied().unwrap_or(0),
+        b.get(at + 3).copied().unwrap_or(0),
+    ];
     f64::from(f32::from_le_bytes(arr))
 }
 
 fn le_u32(b: &[u8], at: usize) -> u32 {
-    let arr = [b.get(at).copied().unwrap_or(0), b.get(at + 1).copied().unwrap_or(0), b.get(at + 2).copied().unwrap_or(0), b.get(at + 3).copied().unwrap_or(0)];
+    let arr = [
+        b.get(at).copied().unwrap_or(0),
+        b.get(at + 1).copied().unwrap_or(0),
+        b.get(at + 2).copied().unwrap_or(0),
+        b.get(at + 3).copied().unwrap_or(0),
+    ];
     u32::from_le_bytes(arr)
 }
 
@@ -306,7 +312,10 @@ pub fn read_obj(bytes: &[u8]) -> Result<MeshData, MeshError> {
             let nv = (pos.len() / 3) as i64;
             let mut c: Vec<i64> = Vec::new();
             for s in sp.iter().skip(1) {
-                let Some(q0) = parse_leading_int(s) else { c.clear(); break };
+                let Some(q0) = parse_leading_int(s) else {
+                    c.clear();
+                    break;
+                };
                 if q0 == 0 {
                     c.clear();
                     break;
@@ -688,12 +697,1109 @@ pub fn decode_mesh(m: &serde_json::Value) -> Result<DecodedMesh, MeshError> {
         && let Ok(fb) = b64_decode(fs)
         && fb.len() == nt * 4
     {
-        let tf: Vec<i64> = (0..nt)
-            .map(|k| i64::from(i32::from_le_bytes([fb[k * 4], fb[k * 4 + 1], fb[k * 4 + 2], fb[k * 4 + 3]])))
-            .collect();
+        let tf: Vec<i64> =
+            (0..nt).map(|k| i64::from(i32::from_le_bytes([fb[k * 4], fb[k * 4 + 1], fb[k * 4 + 2], fb[k * 4 + 3]]))).collect();
         round = read_round(sv, nt, &tf);
     }
     Ok(DecodedMesh { positions, indices, round })
+}
+
+// ---- repair -----------------------------------------------------------------------------------------------------------
+
+fn f_at(v: &[f64], i: usize) -> f64 {
+    v.get(i).copied().unwrap_or(f64::NAN)
+}
+fn u_at(v: &[u32], i: usize) -> u32 {
+    v.get(i).copied().unwrap_or(0)
+}
+fn pt3(p: &[f64], i: u32) -> [f64; 3] {
+    let k = i as usize * 3;
+    [f_at(p, k), f_at(p, k + 1), f_at(p, k + 2)]
+}
+fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+fn norm3(a: [f64; 3]) -> f64 {
+    crate::js::hypot3(a[0], a[1], a[2])
+}
+
+/// `sizeOf(P).size`: the bounding box diagonal, at least 1e-12.
+fn mesh_size(p: &[f64]) -> f64 {
+    let mut lo = [f64::INFINITY; 3];
+    let mut hi = [f64::NEG_INFINITY; 3];
+    let mut i = 0usize;
+    while i + 2 < p.len() {
+        for k in 0..3 {
+            let v = f_at(p, i + k);
+            if v < lo[k] {
+                lo[k] = v;
+            }
+            if v > hi[k] {
+                hi[k] = v;
+            }
+        }
+        i += 3;
+    }
+    crate::js::max(1e-12, crate::js::hypot3(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]))
+}
+
+/// JS `ToInt32`.
+fn to_i32(x: f64) -> i32 {
+    if !x.is_finite() {
+        return 0;
+    }
+    let t = x.trunc();
+    let m = t % 4_294_967_296.0;
+    let m = if m < 0.0 { m + 4_294_967_296.0 } else { m };
+    (m as u32) as i32
+}
+
+/// The weld grid's numeric hash: `(imul(x, 73856093) ^ imul(y, 19349663) ^ imul(z, 83492791)) | 0`.
+fn grid_key(c: [f64; 3]) -> i32 {
+    to_i32(c[0]).wrapping_mul(73_856_093) ^ to_i32(c[1]).wrapping_mul(19_349_663) ^ to_i32(c[2]).wrapping_mul(83_492_791)
+}
+
+/// `weld(P, tol, only)`: merge points within `tol`; returns old index → representative old index.
+fn weld(p: &[f64], tol: f64, only: Option<&[u8]>) -> Vec<usize> {
+    let n = p.len() / 3;
+    let mut map: Vec<usize> = (0..n).collect();
+    let cell = crate::js::max(4.0 * tol, 1e-300);
+    let mut grid: HashMap<i32, Vec<usize>> = HashMap::new();
+    for i in 0..n {
+        if let Some(o) = only
+            && o.get(i).copied().unwrap_or(0) == 0
+        {
+            continue;
+        }
+        let q = [f_at(p, i * 3), f_at(p, i * 3 + 1), f_at(p, i * 3 + 2)];
+        let mut c = [0.0f64; 3];
+        let mut near: [Vec<f64>; 3] = [Vec::new(), Vec::new(), Vec::new()];
+        for k in 0..3 {
+            c[k] = (q[k] / cell).floor();
+            let off = q[k] - c[k] * cell;
+            near[k] = if off < tol {
+                if cell - off < tol { vec![0.0, -1.0, 1.0] } else { vec![0.0, -1.0] }
+            } else if cell - off < tol {
+                vec![0.0, 1.0]
+            } else {
+                vec![0.0]
+            };
+        }
+        let mut hit: Option<usize> = None;
+        let mut best = tol * tol;
+        for &dx in &near[0] {
+            for &dy in &near[1] {
+                for &dz in &near[2] {
+                    let key = grid_key([c[0] + dx, c[1] + dy, c[2] + dz]);
+                    if let Some(l) = grid.get(&key) {
+                        for &j in l {
+                            let a = f_at(p, j * 3) - q[0];
+                            let b = f_at(p, j * 3 + 1) - q[1];
+                            let d2 = f_at(p, j * 3 + 2) - q[2];
+                            let d = a * a + b * b + d2 * d2;
+                            let better = d <= best
+                                && match hit {
+                                    None => true,
+                                    Some(h) => d < best || j < h,
+                                };
+                            if better {
+                                best = d;
+                                hit = Some(j);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(h) = hit {
+            map[i] = h;
+            continue;
+        }
+        grid.entry(grid_key(c)).or_default().push(i);
+    }
+    map
+}
+
+fn ekey(u: u32, v: u32) -> u64 {
+    if u < v { ((u64::from(u)) << 32) | u64::from(v) } else { ((u64::from(v)) << 32) | u64::from(u) }
+}
+fn dkey(u: u32, v: u32) -> u64 {
+    ((u64::from(u)) << 32) | u64::from(v)
+}
+
+struct Census {
+    open: Vec<(u32, u32)>,
+    non_manifold: i64,
+}
+
+/// `edgeCensus(I)`: directed boundary half-edges and edges used by more than two triangles.
+fn edge_census(i: &[u32]) -> Census {
+    let nt = i.len() / 3;
+    let mut und: HashMap<u64, usize> = HashMap::new();
+    let mut order: Vec<u64> = Vec::new();
+    let mut dir: HashSet<u64> = HashSet::new();
+    for t in 0..nt {
+        for k in 0..3 {
+            let u = u_at(i, t * 3 + k);
+            let v = u_at(i, t * 3 + (k + 1) % 3);
+            let key = ekey(u, v);
+            if let Some(c) = und.get_mut(&key) {
+                *c += 1;
+            } else {
+                und.insert(key, 1);
+                order.push(key);
+            }
+            dir.insert(dkey(u, v));
+        }
+    }
+    let mut open = Vec::new();
+    let mut non_manifold = 0i64;
+    for key in order {
+        let c = und.get(&key).copied().unwrap_or(0);
+        if c > 2 {
+            non_manifold += 1;
+            continue;
+        }
+        if c != 1 {
+            continue;
+        }
+        let a = (key >> 32) as u32;
+        let b = (key & 0xffff_ffff) as u32;
+        if dir.contains(&dkey(a, b)) {
+            open.push((a, b));
+        } else {
+            open.push((b, a));
+        }
+    }
+    Census { open, non_manifold }
+}
+
+struct Cleaned {
+    i: Vec<u32>,
+    degenerate: i64,
+    duplicates: i64,
+    tag: Option<Vec<i64>>,
+}
+
+#[derive(Clone, Copy)]
+struct TriRec {
+    tri: [u32; 3],
+    par: i64,
+    gone: bool,
+    tag: i64,
+}
+
+/// `cleanTris(P, I, areaTol, tag)`: drop triangles with a repeated corner or no area, and doubled ones (two the same
+/// way: one kept; opposite ways: both go).
+fn clean_tris(p: &[f64], i: &[u32], area_tol: f64, tag: Option<&[i64]>) -> Cleaned {
+    let nt = i.len() / 3;
+    let mut out: Vec<TriRec> = Vec::new();
+    let mut seen: HashMap<(u32, u32, u32), usize> = HashMap::new();
+    let mut degenerate = 0i64;
+    let mut duplicates = 0i64;
+    for t in 0..nt {
+        let a = u_at(i, t * 3);
+        let b = u_at(i, t * 3 + 1);
+        let c = u_at(i, t * 3 + 2);
+        if a == b || b == c || a == c {
+            degenerate += 1;
+            continue;
+        }
+        let pa = pt3(p, a);
+        let pb = pt3(p, b);
+        let pc = pt3(p, c);
+        let ux = pb[0] - pa[0];
+        let uy = pb[1] - pa[1];
+        let uz = pb[2] - pa[2];
+        let vx = pc[0] - pa[0];
+        let vy = pc[1] - pa[1];
+        let vz = pc[2] - pa[2];
+        let ar = crate::js::hypot3(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2.0;
+        if !(ar > area_tol) {
+            degenerate += 1;
+            continue;
+        }
+        let mut s = [a, b, c];
+        s.sort_unstable();
+        let key = (s[0], s[1], s[2]);
+        let par = (i64::from(a < b) + i64::from(b < c) + i64::from(c < a)) & 1;
+        let tg = tag.map_or(-1, |x| x.get(t).copied().unwrap_or(-1));
+        if let Some(&idx) = seen.get(&key) {
+            duplicates += 1;
+            if let Some(prev) = out.get_mut(idx)
+                && prev.par != par
+            {
+                prev.gone = true;
+            }
+            continue;
+        }
+        seen.insert(key, out.len());
+        out.push(TriRec { tri: [a, b, c], par, gone: false, tag: tg });
+    }
+    let mut keep: Vec<u32> = Vec::new();
+    let mut kept: Vec<i64> = Vec::new();
+    for r in &out {
+        if r.gone {
+            duplicates += 1;
+            continue;
+        }
+        keep.extend_from_slice(&r.tri);
+        kept.push(r.tag);
+    }
+    Cleaned { i: keep, degenerate, duplicates, tag: if tag.is_some() { Some(kept) } else { None } }
+}
+
+/// `boundaryLoops(open)`: boundary half-edges chained into loops.
+fn boundary_loops(open: &[(u32, u32)]) -> Vec<Vec<u32>> {
+    let mut next: HashMap<u32, Vec<u32>> = HashMap::new();
+    for &(u, v) in open {
+        next.entry(u).or_default().push(v);
+    }
+    let mut used: HashSet<u64> = HashSet::new();
+    let mut loops = Vec::new();
+    for &(u0, v0) in open {
+        if used.contains(&dkey(u0, v0)) {
+            continue;
+        }
+        let mut lp = vec![u0];
+        let (mut u, mut v) = (u0, v0);
+        let mut ok = false;
+        for _ in 0..=open.len() {
+            used.insert(dkey(u, v));
+            if v == u0 {
+                ok = true;
+                break;
+            }
+            lp.push(v);
+            let mut nx: Option<u32> = None;
+            if let Some(list) = next.get(&v) {
+                for &w in list {
+                    if !used.contains(&dkey(v, w)) {
+                        nx = Some(w);
+                        break;
+                    }
+                }
+            }
+            match nx {
+                Some(w) => {
+                    u = v;
+                    v = w;
+                }
+                None => break,
+            }
+        }
+        if ok && lp.len() >= 3 {
+            loops.push(lp);
+        }
+    }
+    loops
+}
+
+fn cross2(o: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+    (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+}
+
+/// `fillLoop(P, loop, addPoint)`: ear clipping in the loop's best plane; a centre fan when the projection folds.
+fn fill_loop(p: &[f64], lp: &[u32], add_point: &mut dyn FnMut([f64; 3]) -> u32) -> Vec<[u32; 3]> {
+    let pts: Vec<[f64; 3]> = lp.iter().map(|&i| pt3(p, i)).collect();
+    let mut n = [0.0f64; 3];
+    for i in 0..pts.len() {
+        let a = pts[i];
+        let b = pts[(i + 1) % pts.len()];
+        n[0] += (a[1] - b[1]) * (a[2] + b[2]);
+        n[1] += (a[2] - b[2]) * (a[0] + b[0]);
+        n[2] += (a[0] - b[0]) * (a[1] + b[1]);
+    }
+    let nl = norm3(n);
+    let mut tris: Vec<[u32; 3]> = Vec::new();
+    if nl > 0.0 {
+        let nn = [n[0] / nl, n[1] / nl, n[2] / nl];
+        let ax = if nn[0].abs() < 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
+        let mut x = cross3(nn, ax);
+        let xl = norm3(x);
+        for k in 0..3 {
+            x[k] /= xl;
+        }
+        let y = cross3(nn, x);
+        let mut q: Vec<[f64; 2]> = pts.iter().map(|q| [dot3(*q, x), dot3(*q, y)]).collect();
+        q.reverse();
+        let mut ids: Vec<u32> = lp.iter().rev().copied().collect();
+        let mut area = 0.0;
+        for i in 0..q.len() {
+            let a = q[i];
+            let b = q[(i + 1) % q.len()];
+            area += a[0] * b[1] - b[0] * a[1];
+        }
+        if area < 0.0 {
+            q.reverse();
+            ids.reverse();
+        }
+        let flip = area < 0.0;
+        let mut live: Vec<usize> = (0..q.len()).collect();
+        let limit = 4 * q.len() * q.len();
+        let mut guard = 0usize;
+        while live.len() > 3 && guard < limit {
+            guard += 1;
+            let mut cut: Option<usize> = None;
+            for i in 0..live.len() {
+                let ia = live[(i + live.len() - 1) % live.len()];
+                let ib = live[i];
+                let ic = live[(i + 1) % live.len()];
+                let a = q[ia];
+                let b = q[ib];
+                let c = q[ic];
+                if cross2(a, b, c) <= 0.0 {
+                    continue;
+                }
+                let mut inside = false;
+                for &j in &live {
+                    if j == ia || j == ib || j == ic {
+                        continue;
+                    }
+                    let pt = q[j];
+                    if cross2(a, b, pt) >= 0.0 && cross2(b, c, pt) >= 0.0 && cross2(c, a, pt) >= 0.0 {
+                        inside = true;
+                        break;
+                    }
+                }
+                if !inside {
+                    cut = Some(i);
+                    break;
+                }
+            }
+            let Some(cut) = cut else {
+                tris.clear();
+                break;
+            };
+            let ia = live[(cut + live.len() - 1) % live.len()];
+            let ib = live[cut];
+            let ic = live[(cut + 1) % live.len()];
+            if flip {
+                tris.push([ids[ic], ids[ib], ids[ia]]);
+            } else {
+                tris.push([ids[ia], ids[ib], ids[ic]]);
+            }
+            live.remove(cut);
+        }
+        if live.len() == 3 && (!tris.is_empty() || q.len() == 3) {
+            let ia = live[0];
+            let ib = live[1];
+            let ic = live[2];
+            if flip {
+                tris.push([ids[ic], ids[ib], ids[ia]]);
+            } else {
+                tris.push([ids[ia], ids[ib], ids[ic]]);
+            }
+            return tris;
+        }
+    }
+    // a fan from the loop's centre (a warped or self-crossing hole)
+    let mut c = [0.0f64; 3];
+    for q in &pts {
+        c[0] += q[0];
+        c[1] += q[1];
+        c[2] += q[2];
+    }
+    let l = pts.len().max(1) as f64;
+    let ci = add_point([c[0] / l, c[1] / l, c[2] / l]);
+    let mut out = Vec::new();
+    for i in 0..lp.len() {
+        out.push([lp[(i + 1) % lp.len()], lp[i], ci]);
+    }
+    out
+}
+
+fn newell_center(pts: &[[f64; 3]]) -> ([f64; 3], [f64; 3]) {
+    let mut n = [0.0f64; 3];
+    let mut c = [0.0f64; 3];
+    for i in 0..pts.len() {
+        let a = pts[i];
+        let b = pts[(i + 1) % pts.len()];
+        n[0] += (a[1] - b[1]) * (a[2] + b[2]);
+        n[1] += (a[2] - b[2]) * (a[0] + b[0]);
+        n[2] += (a[0] - b[0]) * (a[1] + b[1]);
+        for k in 0..3 {
+            c[k] += a[k] / pts.len() as f64;
+        }
+    }
+    (n, c)
+}
+
+/// `flatLoop(P, loop, tol)`: every point of the loop within `tol` of the loop's own best plane.
+fn flat_loop(p: &[f64], lp: &[u32], tol: f64) -> bool {
+    let pts: Vec<[f64; 3]> = lp.iter().map(|&i| pt3(p, i)).collect();
+    let (n, c) = newell_center(&pts);
+    let l = norm3(n);
+    if !(l > 0.0) {
+        return false;
+    }
+    pts.iter().all(|q| {
+        let d = (q[0] - c[0]) * n[0] + (q[1] - c[1]) * n[1] + (q[2] - c[2]) * n[2];
+        d.abs() / l <= tol
+    })
+}
+
+fn plane_of(p: &[f64], lp: &[u32], tol: f64) -> Option<([f64; 3], [f64; 3])> {
+    if !flat_loop(p, lp, tol) {
+        return None;
+    }
+    let mut n = [0.0f64; 3];
+    let mut c = [0.0f64; 3];
+    for i in 0..lp.len() {
+        let a = lp[i] as usize * 3;
+        let b = lp[(i + 1) % lp.len()] as usize * 3;
+        n[0] += (f_at(p, a + 1) - f_at(p, b + 1)) * (f_at(p, a + 2) + f_at(p, b + 2));
+        n[1] += (f_at(p, a + 2) - f_at(p, b + 2)) * (f_at(p, a) + f_at(p, b));
+        n[2] += (f_at(p, a) - f_at(p, b)) * (f_at(p, a + 1) + f_at(p, b + 1));
+        for k in 0..3 {
+            c[k] += f_at(p, a + k) / lp.len() as f64;
+        }
+    }
+    let l = norm3(n);
+    if !(l > 0.0) {
+        return None;
+    }
+    Some(([n[0] / l, n[1] / l, n[2] / l], c))
+}
+
+fn tri_has(i: &[u32], t: usize, u: u32, v: u32) -> bool {
+    for k in 0..3 {
+        if u_at(i, t * 3 + k) == u && u_at(i, t * 3 + (k + 1) % 3) == v {
+            return true;
+        }
+    }
+    false
+}
+
+/// `orient(P, I)`: turn triangles so neighbours agree, then each closed shell so it encloses volume.
+fn orient(p: &[f64], i: &mut [u32]) -> (i64, i64) {
+    let nt = i.len() / 3;
+    let mut edge_tris: HashMap<u64, Vec<usize>> = HashMap::new();
+    for t in 0..nt {
+        for k in 0..3 {
+            let key = ekey(u_at(i, t * 3 + k), u_at(i, t * 3 + (k + 1) % 3));
+            edge_tris.entry(key).or_default().push(t);
+        }
+    }
+    let mut turned = vec![0u8; nt];
+    let mut shell = vec![-1i64; nt];
+    let mut shells = 0i64;
+    let mut shell_tris: Vec<Vec<usize>> = Vec::new();
+    let swap = |i: &mut [u32], t: usize| {
+        let a = u_at(i, t * 3 + 1);
+        let b = u_at(i, t * 3 + 2);
+        if let Some(x) = i.get_mut(t * 3 + 1) {
+            *x = b;
+        }
+        if let Some(x) = i.get_mut(t * 3 + 2) {
+            *x = a;
+        }
+    };
+    for s0 in 0..nt {
+        if shell[s0] >= 0 {
+            continue;
+        }
+        let id = shells;
+        shells += 1;
+        let mut list = vec![s0];
+        let mut q = vec![s0];
+        shell[s0] = id;
+        while let Some(t) = q.pop() {
+            for k in 0..3 {
+                let u = u_at(i, t * 3 + k);
+                let v = u_at(i, t * 3 + (k + 1) % 3);
+                let Some(l) = edge_tris.get(&ekey(u, v)) else { continue };
+                if l.len() != 2 {
+                    continue;
+                }
+                let o = if l.first() == Some(&t) { l.get(1).copied().unwrap_or(0) } else { l.first().copied().unwrap_or(0) };
+                if shell[o] >= 0 {
+                    continue;
+                }
+                if tri_has(i, o, u, v) {
+                    swap(i, o);
+                    if let Some(x) = turned.get_mut(o) {
+                        *x ^= 1;
+                    }
+                }
+                shell[o] = id;
+                list.push(o);
+                q.push(o);
+            }
+        }
+        shell_tris.push(list);
+    }
+    for list in &shell_tris {
+        let Some(&first) = list.first() else { continue };
+        let o = pt3(p, u_at(i, first * 3));
+        let mut vol = 0.0;
+        for &t in list {
+            let a = pt3(p, u_at(i, t * 3));
+            let b = pt3(p, u_at(i, t * 3 + 1));
+            let c = pt3(p, u_at(i, t * 3 + 2));
+            let ax = a[0] - o[0];
+            let ay = a[1] - o[1];
+            let az = a[2] - o[2];
+            let bx = b[0] - o[0];
+            let by = b[1] - o[1];
+            let bz = b[2] - o[2];
+            let cx = c[0] - o[0];
+            let cy = c[1] - o[1];
+            let cz = c[2] - o[2];
+            vol += ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx);
+        }
+        if vol < 0.0 {
+            for &t in list {
+                swap(i, t);
+                if let Some(x) = turned.get_mut(t) {
+                    *x ^= 1;
+                }
+            }
+        }
+    }
+    let flipped = turned.iter().map(|&x| i64::from(x)).sum();
+    (flipped, shells)
+}
+
+/// `compact(P, I)`: points no triangle uses go; indices renumbered.
+fn compact(p: &[f64], i: &[u32]) -> (Vec<f64>, Vec<u32>) {
+    let nv = p.len() / 3;
+    let mut map = vec![-1i64; nv];
+    let mut pos: Vec<f64> = Vec::new();
+    let mut out = vec![0u32; i.len()];
+    for (k, &v) in i.iter().enumerate() {
+        let vi = v as usize;
+        let m = map.get(vi).copied().unwrap_or(-1);
+        let ni = if m < 0 {
+            let idx = (pos.len() / 3) as i64;
+            if let Some(slot) = map.get_mut(vi) {
+                *slot = idx;
+            }
+            pos.extend_from_slice(&[f_at(p, vi * 3), f_at(p, vi * 3 + 1), f_at(p, vi * 3 + 2)]);
+            idx
+        } else {
+            m
+        };
+        if let Some(slot) = out.get_mut(k) {
+            *slot = ni as u32;
+        }
+    }
+    (pos, out)
+}
+
+/// Holes up to this many edges are filled.
+pub const HOLE_MAX_EDGES: usize = 2000;
+/// … and no wider than this share of the mesh's size.
+pub const HOLE_MAX_SPAN: f64 = 0.25;
+
+/// What `repairMesh` returns.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RepairedMesh {
+    pub positions: Vec<f64>,
+    pub indices: Vec<u32>,
+    pub report: Report,
+    pub round: Option<(Vec<serde_json::Value>, Vec<i64>)>,
+}
+
+/// `repairMesh({positions, indices, triTag, surfs}, {gap})`: weld, drop degenerate / doubled triangles, close small
+/// gaps, fill small holes, orient every shell consistently and outward.
+pub fn repair_mesh(
+    positions: &[f64],
+    indices: &[u32],
+    tri_tag: Option<&[i64]>,
+    surfs: Option<&[serde_json::Value]>,
+    gap: Option<f64>,
+) -> Result<RepairedMesh, MeshError> {
+    let mut p = positions.to_vec();
+    let mut i = indices.to_vec();
+    let mut tag: Option<Vec<i64>> = if let (Some(tt), Some(sv)) = (tri_tag, surfs)
+        && !sv.is_empty()
+        && tt.len() == indices.len() / 3
+    {
+        Some(tt.to_vec())
+    } else {
+        None
+    };
+    let mut report = Report::default();
+    // points that are not numbers: their triangles go
+    let nv0 = p.len() / 3;
+    let mut bad = vec![0u8; nv0];
+    for k in 0..nv0 {
+        let x = f_at(&p, k * 3);
+        let y = f_at(&p, k * 3 + 1);
+        let z = f_at(&p, k * 3 + 2);
+        if !(x.is_finite() && y.is_finite() && z.is_finite()) {
+            if let Some(slot) = bad.get_mut(k) {
+                *slot = 1;
+            }
+        }
+    }
+    if bad.iter().any(|&x| x == 1) {
+        let mut keep: Vec<u32> = Vec::new();
+        let mut keep_tag: Vec<i64> = Vec::new();
+        for t in 0..i.len() / 3 {
+            let a = u_at(&i, t * 3) as usize;
+            let b = u_at(&i, t * 3 + 1) as usize;
+            let c = u_at(&i, t * 3 + 2) as usize;
+            let ok =
+                bad.get(a).copied().unwrap_or(0) == 0 && bad.get(b).copied().unwrap_or(0) == 0 && bad.get(c).copied().unwrap_or(0) == 0;
+            if ok {
+                keep.extend_from_slice(&[a as u32, b as u32, c as u32]);
+                if let Some(tg) = &tag {
+                    keep_tag.push(tg.get(t).copied().unwrap_or(-1));
+                }
+            } else {
+                report.degenerate += 1;
+            }
+        }
+        i = keep;
+        if tag.is_some() {
+            tag = Some(keep_tag);
+        }
+        for k in 0..nv0 {
+            if bad.get(k).copied().unwrap_or(0) == 1 {
+                for m in 0..3 {
+                    if let Some(slot) = p.get_mut(k * 3 + m) {
+                        *slot = 0.0;
+                    }
+                }
+            }
+        }
+    }
+    if i.is_empty() {
+        return Err(MeshError::key("mesh.err.empty"));
+    }
+    let size = mesh_size(&compact(&p, &i).0);
+    let exact = 1e-7 * size;
+    let gap_tol = match gap {
+        Some(g) => g,
+        None => 1e-3 * size,
+    };
+    // 1. weld coincident corners (an STL repeats every corner for every triangle)
+    {
+        let map = weld(&p, exact, None);
+        let merged = map.iter().enumerate().filter(|(k, m)| **m != *k).count();
+        report.welded = merged as i64;
+        for v in &mut i {
+            *v = map.get(*v as usize).copied().unwrap_or(0) as u32;
+        }
+        let c = compact(&p, &i);
+        p = c.0;
+        i = c.1;
+    }
+    let area_tol = 1e-14 * size * size;
+    let mut cl = clean_tris(&p, &i, area_tol, tag.as_deref());
+    i = cl.i;
+    tag = cl.tag;
+    report.degenerate += cl.degenerate;
+    report.duplicates += cl.duplicates;
+    // 2. small gaps: boundary points within gapTol of another boundary point are merged
+    let mut census = edge_census(&i);
+    if !census.open.is_empty() && gap_tol > exact {
+        let mut on_edge = vec![0u8; p.len() / 3];
+        for &(u, v) in &census.open {
+            if let Some(slot) = on_edge.get_mut(u as usize) {
+                *slot = 1;
+            }
+            if let Some(slot) = on_edge.get_mut(v as usize) {
+                *slot = 1;
+            }
+        }
+        let map = weld(&p, gap_tol, Some(&on_edge));
+        let merged = map.iter().enumerate().filter(|(k, m)| **m != *k).count();
+        if merged > 0 {
+            for v in &mut i {
+                *v = map.get(*v as usize).copied().unwrap_or(0) as u32;
+            }
+            cl = clean_tris(&p, &i, area_tol, tag.as_deref());
+            i = cl.i;
+            tag = cl.tag;
+            report.degenerate += cl.degenerate;
+            report.duplicates += cl.duplicates;
+            let before = census.open.len();
+            census = edge_census(&i);
+            report.gaps_closed = (before as i64 - census.open.len() as i64).max(0);
+        }
+    }
+    // 3. orient first, so every hole's border runs one way round; then fill the holes small enough
+    let o1 = orient(&p, &mut i);
+    census = edge_census(&i);
+    if !census.open.is_empty() {
+        let mut pos = p.clone();
+        let extra: Vec<u32>;
+        {
+            let mut extra_v: Vec<u32> = Vec::new();
+            let loops = boundary_loops(&census.open);
+            let planes: Vec<Option<([f64; 3], [f64; 3])>> = loops.iter().map(|lp| plane_of(&p, lp, 1e-5 * size)).collect();
+            let shared: Vec<bool> = (0..loops.len())
+                .map(|i| {
+                    planes.get(i).and_then(|x| *x).is_some_and(|pi| {
+                        planes.iter().enumerate().any(|(j, q)| {
+                            j != i
+                                && q.is_some_and(|qj| {
+                                    (dot3(qj.0, pi.0).abs() - 1.0).abs() < 1e-6
+                                        && dot3([qj.1[0] - pi.1[0], qj.1[1] - pi.1[1], qj.1[2] - pi.1[2]], qj.0).abs() <= 1e-5 * size
+                                })
+                        })
+                    })
+                })
+                .collect();
+            for (li, lp) in loops.iter().enumerate() {
+                if shared.get(li).copied().unwrap_or(false) {
+                    report.holes_left += 1;
+                    continue;
+                }
+                let mut lo = [f64::INFINITY; 3];
+                let mut hi = [f64::NEG_INFINITY; 3];
+                for &v in lp {
+                    let q = pt3(&p, v);
+                    for k in 0..3 {
+                        lo[k] = crate::js::min(lo[k], q[k]);
+                        hi[k] = crate::js::max(hi[k], q[k]);
+                    }
+                }
+                let span = crate::js::hypot3(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
+                if lp.len() > HOLE_MAX_EDGES || (span > HOLE_MAX_SPAN * size && !flat_loop(&p, lp, 1e-5 * size)) {
+                    report.holes_left += 1;
+                    continue;
+                }
+                let tris = fill_loop(&p, lp, &mut |q: [f64; 3]| {
+                    pos.push(q[0]);
+                    pos.push(q[1]);
+                    pos.push(q[2]);
+                    ((pos.len() / 3) - 1) as u32
+                });
+                for tr in tris {
+                    extra_v.extend_from_slice(&tr);
+                }
+                report.holes_filled += 1;
+            }
+            extra = extra_v;
+        }
+        if !extra.is_empty() {
+            p = pos;
+            let mut all = Vec::with_capacity(i.len() + extra.len());
+            all.extend_from_slice(&i);
+            all.extend_from_slice(&extra);
+            let mut all_tag: Option<Vec<i64>> = None;
+            if let Some(tg) = &tag {
+                let mut at = vec![-1i64; all.len() / 3];
+                for (k, &x) in tg.iter().enumerate() {
+                    if let Some(slot) = at.get_mut(k) {
+                        *slot = x;
+                    }
+                }
+                all_tag = Some(at);
+            }
+            cl = clean_tris(&p, &all, area_tol, all_tag.as_deref());
+            i = cl.i;
+            tag = cl.tag;
+            census = edge_census(&i);
+        }
+    }
+    // holes the loop walk could not close (pinched boundaries) count too
+    if !census.open.is_empty() && report.holes_left == 0 {
+        report.holes_left = (boundary_loops(&census.open).len() as i64).max(1);
+    }
+    let o = orient(&p, &mut i);
+    report.flipped = o1.0 + o.0;
+    report.shells = o.1;
+    let c = compact(&p, &i);
+    p = c.0;
+    i = c.1;
+    report.open_edges = census.open.len() as i64;
+    report.non_manifold = census.non_manifold;
+    report.vertices = (p.len() / 3) as i64;
+    report.triangles = (i.len() / 3) as i64;
+    report.closed = census.open.is_empty() && census.non_manifold == 0;
+    let round = match (&tag, surfs) {
+        (Some(tg), Some(sv)) if tg.len() == i.len() / 3 && tg.iter().any(|&x| x >= 0) => Some((sv.to_vec(), tg.clone())),
+        _ => None,
+    };
+    Ok(RepairedMesh { positions: p, indices: i, report, round })
+}
+
+// ---- flat faces -------------------------------------------------------------------------------------------------------
+
+/// Degrees between neighbouring triangles' normals on one flat face.
+pub const FLAT_ANGLE: f64 = 0.05;
+/// Degrees: a flat face's border is mostly edges at least this sharp.
+pub const SHARP_ANGLE: f64 = 20.0;
+/// Named flat faces kept (the largest).
+pub const MAX_FLATS: usize = 2000;
+
+/// One named flat face: its plane's unit normal and a point on it, its area and triangle count.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FlatPlane {
+    pub n: [f64; 3],
+    pub o: [f64; 3],
+    pub area: f64,
+    pub tris: usize,
+}
+
+/// What `planarRegions` returns.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlanarRegions {
+    /// The plane index of each triangle, or −1.
+    pub tri_plane: Vec<i32>,
+    pub planes: Vec<FlatPlane>,
+}
+
+fn find_root(parent: &mut [usize], mut x: usize) -> usize {
+    while parent.get(x).copied() != Some(x) {
+        let p = parent.get(x).copied().unwrap_or(x);
+        let pp = parent.get(p).copied().unwrap_or(p);
+        if let Some(slot) = parent.get_mut(x) {
+            *slot = pp;
+        }
+        x = pp;
+    }
+    x
+}
+
+#[derive(Clone, Copy)]
+enum EdgeVal {
+    One(usize),
+    Two(usize, usize),
+    Many,
+}
+
+/// `planarRegions(P, I)`: flat faces merged across their triangles, then every region on one plane sharing an index.
+pub fn planar_regions(p: &[f64], i: &[u32]) -> PlanarRegions {
+    let nt = i.len() / 3;
+    let size = mesh_size(p);
+    let tol = 2e-6 * size + 1e-7;
+    let cos_a = crate::js::cos(FLAT_ANGLE * std::f64::consts::PI / 180.0);
+    let mut n = vec![0.0f64; nt * 3];
+    let mut a = vec![0.0f64; nt];
+    for t in 0..nt {
+        let pa = pt3(p, u_at(i, t * 3));
+        let pb = pt3(p, u_at(i, t * 3 + 1));
+        let pc = pt3(p, u_at(i, t * 3 + 2));
+        let ux = pb[0] - pa[0];
+        let uy = pb[1] - pa[1];
+        let uz = pb[2] - pa[2];
+        let vx = pc[0] - pa[0];
+        let vy = pc[1] - pa[1];
+        let vz = pc[2] - pa[2];
+        let nx = uy * vz - uz * vy;
+        let ny = uz * vx - ux * vz;
+        let nz = ux * vy - uy * vx;
+        let l = crate::js::hypot3(nx, ny, nz);
+        if let Some(slot) = a.get_mut(t) {
+            *slot = l / 2.0;
+        }
+        if l > 0.0 {
+            if let Some(slot) = n.get_mut(t * 3) {
+                *slot = nx / l;
+            }
+            if let Some(slot) = n.get_mut(t * 3 + 1) {
+                *slot = ny / l;
+            }
+            if let Some(slot) = n.get_mut(t * 3 + 2) {
+                *slot = nz / l;
+            }
+        }
+    }
+    let n_tri = |t: usize| [f_at(&n, t * 3), f_at(&n, t * 3 + 1), f_at(&n, t * 3 + 2)];
+    let mut parent: Vec<usize> = (0..nt).collect();
+    let mut edge_tris: HashMap<u64, EdgeVal> = HashMap::new();
+    let mut order: Vec<u64> = Vec::new();
+    for t in 0..nt {
+        for k in 0..3 {
+            let key = ekey(u_at(i, t * 3 + k), u_at(i, t * 3 + (k + 1) % 3));
+            match edge_tris.get(&key).copied() {
+                None => {
+                    edge_tris.insert(key, EdgeVal::One(t));
+                    order.push(key);
+                }
+                Some(EdgeVal::Many) => {}
+                Some(EdgeVal::Two(_, _)) => {
+                    edge_tris.insert(key, EdgeVal::Many);
+                }
+                Some(EdgeVal::One(s)) => {
+                    edge_tris.insert(key, EdgeVal::Two(s, t));
+                    let ns = n_tri(s);
+                    let ntg = n_tri(t);
+                    let d = dot3(ns, ntg);
+                    if d < cos_a {
+                        continue;
+                    }
+                    let o = pt3(p, u_at(i, s * 3));
+                    let mut ok = true;
+                    for q in 0..3 {
+                        if !ok {
+                            break;
+                        }
+                        let v = pt3(p, u_at(i, t * 3 + q));
+                        ok = ((v[0] - o[0]) * ns[0] + (v[1] - o[1]) * ns[1] + (v[2] - o[2]) * ns[2]).abs() <= tol;
+                    }
+                    if ok {
+                        let rs = find_root(&mut parent, s);
+                        let rt = find_root(&mut parent, t);
+                        if rs != rt {
+                            if let Some(slot) = parent.get_mut(rs) {
+                                *slot = rt;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // each region's border: how much of its length is a sharp edge (>= SHARP_ANGLE, or open)
+    let cos_s = crate::js::cos(SHARP_ANGLE * std::f64::consts::PI / 180.0);
+    let mut border: HashMap<usize, [f64; 2]> = HashMap::new();
+    let add_b = |r: usize, len: f64, sharp: bool, border: &mut HashMap<usize, [f64; 2]>| {
+        let b = border.entry(r).or_insert([0.0, 0.0]);
+        b[1] += len;
+        if sharp {
+            b[0] += len;
+        }
+    };
+    for key in &order {
+        let Some(l) = edge_tris.get(key).copied() else { continue };
+        let u = (key >> 32) as u32;
+        let v = (*key & 0xffff_ffff) as u32;
+        let pu = pt3(p, u);
+        let pv = pt3(p, v);
+        let len = crate::js::hypot3(pu[0] - pv[0], pu[1] - pv[1], pu[2] - pv[2]);
+        match l {
+            EdgeVal::Many => continue,
+            EdgeVal::One(t) => {
+                let r = find_root(&mut parent, t);
+                add_b(r, len, true, &mut border);
+            }
+            EdgeVal::Two(s, t) => {
+                let rs = find_root(&mut parent, s);
+                let rt = find_root(&mut parent, t);
+                if rs == rt {
+                    continue;
+                }
+                let sharp = dot3(n_tri(s), n_tri(t)) < cos_s;
+                add_b(rs, len, sharp, &mut border);
+                add_b(rt, len, sharp, &mut border);
+            }
+        }
+    }
+    // regions: area-weighted normal and centre, then every corner checked against that plane
+    struct Reg {
+        root: usize,
+        tris: Vec<usize>,
+        area: f64,
+        n: [f64; 3],
+        c: [f64; 3],
+    }
+    let mut reg: HashMap<usize, usize> = HashMap::new();
+    let mut regs: Vec<Reg> = Vec::new();
+    for t in 0..nt {
+        let r = find_root(&mut parent, t);
+        let idx = match reg.get(&r) {
+            Some(&x) => x,
+            None => {
+                let x = regs.len();
+                reg.insert(r, x);
+                regs.push(Reg { root: r, tris: Vec::new(), area: 0.0, n: [0.0; 3], c: [0.0; 3] });
+                x
+            }
+        };
+        let g = &mut regs[idx];
+        g.tris.push(t);
+        let at = f_at(&a, t);
+        g.area += at;
+        let nt_ = n_tri(t);
+        for k in 0..3 {
+            g.n[k] += nt_[k] * at;
+            let p1 = f_at(p, u_at(i, t * 3) as usize * 3 + k);
+            let p2 = f_at(p, u_at(i, t * 3 + 1) as usize * 3 + k);
+            let p3 = f_at(p, u_at(i, t * 3 + 2) as usize * 3 + k);
+            g.c[k] += (p1 + p2 + p3) / 3.0 * at;
+        }
+    }
+    struct Flat {
+        n: [f64; 3],
+        c: [f64; 3],
+        area: f64,
+        tris: Vec<usize>,
+    }
+    let mut flats: Vec<Flat> = Vec::new();
+    for g in &regs {
+        if !(g.area > 0.0) {
+            continue;
+        }
+        if let Some(b) = border.get(&g.root)
+            && b[1] > 0.0
+            && b[0] < 0.5 * b[1]
+        {
+            continue;
+        }
+        let nl = norm3(g.n);
+        if !(nl > 0.0) {
+            continue;
+        }
+        let nn = [g.n[0] / nl, g.n[1] / nl, g.n[2] / nl];
+        let cc = [g.c[0] / g.area, g.c[1] / g.area, g.c[2] / g.area];
+        let mut ok = true;
+        for &t in &g.tris {
+            for q in 0..3 {
+                if !ok {
+                    break;
+                }
+                let v = pt3(p, u_at(i, t * 3 + q));
+                ok = ((v[0] - cc[0]) * nn[0] + (v[1] - cc[1]) * nn[1] + (v[2] - cc[2]) * nn[2]).abs() <= 4.0 * tol;
+            }
+            if !ok {
+                break;
+            }
+        }
+        if ok {
+            flats.push(Flat { n: nn, c: cc, area: g.area, tris: g.tris.clone() });
+        }
+    }
+    flats.sort_by(|a, b| {
+        b.area
+            .partial_cmp(&a.area)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a.c[0].partial_cmp(&b.c[0]).unwrap_or(std::cmp::Ordering::Equal))
+            .then_with(|| a.c[1].partial_cmp(&b.c[1]).unwrap_or(std::cmp::Ordering::Equal))
+            .then_with(|| a.c[2].partial_cmp(&b.c[2]).unwrap_or(std::cmp::Ordering::Equal))
+    });
+    let mut planes: Vec<FlatPlane> = Vec::new();
+    let mut tri_plane = vec![-1i32; nt];
+    for f in flats {
+        let mut k: Option<usize> = None;
+        for (pi, q) in planes.iter().enumerate() {
+            let d = dot3(q.n, f.n);
+            let off = (f.c[0] - q.o[0]) * q.n[0] + (f.c[1] - q.o[1]) * q.n[1] + (f.c[2] - q.o[2]) * q.n[2];
+            if d > cos_a && off.abs() <= 4.0 * tol {
+                k = Some(pi);
+                break;
+            }
+        }
+        let k = match k {
+            Some(k) => k,
+            None => {
+                if planes.len() >= MAX_FLATS {
+                    continue;
+                }
+                planes.push(FlatPlane { n: f.n, o: f.c, area: 0.0, tris: 0 });
+                planes.len() - 1
+            }
+        };
+        if let Some(q) = planes.get_mut(k) {
+            q.area += f.area;
+            q.tris += f.tris.len();
+        }
+        for t in f.tris {
+            if let Some(slot) = tri_plane.get_mut(t) {
+                *slot = k as i32;
+            }
+        }
+    }
+    PlanarRegions { tri_plane, planes }
 }
 
 #[cfg(test)]
@@ -834,7 +1940,159 @@ mod tests {
         assert!(decode_mesh(&plain).unwrap_or_default().round.is_none());
         assert_eq!(decode_mesh(&serde_json::json!({"nv": 1, "nt": 1, "v": "", "i": ""})).err().map(|e| e.key), Some("mesh.err.kept_bad"));
         let mut bad = plain.clone();
-        crate::jv::set(&mut bad, "i", crate::script5::base64(&[9u32.to_le_bytes(), 0u32.to_le_bytes(), 0u32.to_le_bytes()].concat()).into());
+        crate::jv::set(
+            &mut bad,
+            "i",
+            crate::script5::base64(&[9u32.to_le_bytes(), 0u32.to_le_bytes(), 0u32.to_le_bytes()].concat()).into(),
+        );
         assert_eq!(decode_mesh(&bad).err().map(|e| e.key), Some("mesh.err.kept_bad"));
+    }
+
+    fn tetra() -> (Vec<f64>, Vec<u32>) {
+        (vec![0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0], vec![0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3])
+    }
+
+    fn unwelded_tetra() -> (Vec<f64>, Vec<u32>) {
+        let (tp, ti) = tetra();
+        let mut up = Vec::new();
+        let mut ui = Vec::new();
+        for t in 0..4usize {
+            for k in 0..3usize {
+                let v = ti[t * 3 + k] as usize;
+                up.extend_from_slice(&[tp[v * 3], tp[v * 3 + 1], tp[v * 3 + 2]]);
+                ui.push((t * 3 + k) as u32);
+            }
+        }
+        (up, ui)
+    }
+
+    fn box_hole() -> (Vec<f64>, Vec<u32>) {
+        let cp = vec![
+            0.0, 0.0, 10.0, 10.0, 0.0, 10.0, 10.0, 10.0, 10.0, 0.0, 10.0, 10.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 10.0, 0.0, 10.0, 0.0, 0.0,
+            10.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 10.0, 10.0, 10.0, 0.0, 10.0, 10.0, 0.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 10.0, 10.0, 0.0,
+            0.0, 10.0, 10.0, 0.0, 0.0, 10.0, 10.0, 0.0, 10.0, 10.0, 10.0, 10.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0,
+        ];
+        let ci = vec![
+            0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11, 12, 13, 14, 12, 14, 15, 16, 17, 18, 16, 18, 19, 0, 1, 2, 0, 3, 2, 20,
+            21, 22,
+        ];
+        (cp, ci)
+    }
+
+    #[test]
+    fn repair_welds_doubled_corners_and_orients_a_tetrahedron() {
+        let (tp, ti) = tetra();
+        let r = repair_mesh(&tp, &ti, None, None, None).unwrap_or_default();
+        assert_eq!(r.report, Report { vertices: 4, triangles: 4, shells: 1, closed: true, ..Report::default() });
+        assert_eq!(r.positions, vec![0.0, 0.0, 0.0, 0.0, 10.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0, 10.0]);
+        assert_eq!(r.indices, vec![0, 1, 2, 0, 2, 3, 0, 3, 1, 2, 1, 3]);
+        let (up, ui) = unwelded_tetra();
+        let r = repair_mesh(&up, &ui, None, None, None).unwrap_or_default();
+        assert_eq!(r.report, Report { vertices: 4, triangles: 4, welded: 8, shells: 1, closed: true, ..Report::default() });
+        assert_eq!(r.indices, vec![0, 1, 2, 0, 2, 3, 0, 3, 1, 2, 1, 3]);
+        // each triangle keeps its exact surface through the repair
+        let surfs = vec![
+            serde_json::json!({"type": "plane", "n": [1, 0, 0], "o": [0, 0, 0]}),
+            serde_json::json!({"type": "plane", "n": [0, 1, 0], "o": [0, 0, 0]}),
+            serde_json::json!({"type": "plane", "n": [0, 0, 1], "o": [0, 0, 0]}),
+            serde_json::json!({"type": "plane", "n": [0, 0.5, 0.5], "o": [0, 0, 0]}),
+        ];
+        let r = repair_mesh(&up, &ui, Some(&[0, 1, 2, 3]), Some(&surfs), None).unwrap_or_default();
+        assert_eq!(r.report.welded, 8);
+        assert_eq!(r.round.as_ref().map(|(s, f)| (s.len(), f.clone())), Some((4, vec![0, 1, 2, 3])));
+    }
+
+    #[test]
+    fn repair_fills_a_missing_face_and_drops_junk_triangles() {
+        let (cp, ci) = box_hole();
+        let r = repair_mesh(&cp, &ci, None, None, None).unwrap_or_default();
+        assert_eq!(
+            r.report,
+            Report {
+                vertices: 8,
+                triangles: 12,
+                welded: 14,
+                degenerate: 1,
+                duplicates: 3,
+                holes_filled: 2,
+                flipped: 4,
+                shells: 1,
+                closed: true,
+                ..Report::default()
+            }
+        );
+        assert_eq!(
+            r.positions,
+            vec![
+                0.0, 0.0, 10.0, 10.0, 0.0, 10.0, 10.0, 10.0, 10.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0, 0.0, 10.0, 10.0, 0.0, 0.0,
+                10.0, 10.0
+            ]
+        );
+        assert_eq!(
+            r.indices,
+            vec![0, 1, 2, 3, 4, 1, 3, 1, 0, 5, 2, 6, 5, 7, 2, 3, 7, 5, 3, 0, 7, 4, 6, 2, 4, 2, 1, 7, 0, 2, 4, 3, 5, 5, 6, 4]
+        );
+        // a triangle using a point that is not a number goes; the point is zeroed and unused afterward
+        let mut np = cp.clone();
+        let mut ni = ci.clone();
+        let bad = (np.len() / 3) as u32;
+        np.extend_from_slice(&[f64::NAN, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]);
+        ni.extend_from_slice(&[bad, bad + 1, bad + 2]);
+        let r = repair_mesh(&np, &ni, None, None, None).unwrap_or_default();
+        assert_eq!((r.report.welded, r.report.degenerate, r.report.vertices, r.report.closed), (15, 2, 8, true));
+        assert_eq!(repair_mesh(&[], &[], None, None, None).err().map(|e| e.key), Some("mesh.err.empty"));
+    }
+
+    #[test]
+    fn repair_closes_a_small_gap_unless_the_gap_is_asked_smaller() {
+        let (tp, ti) = tetra();
+        let mut hp = tp.clone();
+        hp.extend_from_slice(&[10.0, 0.0, 0.01]);
+        let mut hi = ti.clone();
+        hi[9] = 4;
+        let r = repair_mesh(&hp, &hi, None, None, None).unwrap_or_default();
+        assert_eq!((r.report.gaps_closed, r.report.vertices, r.report.triangles, r.report.closed), (4, 4, 4, true));
+        assert_eq!(r.indices, vec![0, 1, 2, 0, 2, 3, 0, 3, 1, 2, 1, 3]);
+        let r = repair_mesh(&hp, &hi, None, None, Some(0.001)).unwrap_or_default();
+        assert_eq!(
+            (r.report.gaps_closed, r.report.vertices, r.report.open_edges, r.report.holes_left, r.report.closed),
+            (0, 5, 4, 1, false)
+        );
+    }
+
+    #[test]
+    fn flat_faces_merge_and_share_one_plane() {
+        let (tp, ti) = tetra();
+        let pr = planar_regions(&tp, &ti);
+        assert_eq!(pr.tri_plane, vec![3, 2, 1, 0]);
+        assert_eq!(pr.planes.len(), 4);
+        assert_eq!(pr.planes.iter().map(|p| p.tris).collect::<Vec<_>>(), vec![1, 1, 1, 1]);
+        if let Some(first) = pr.planes.first() {
+            assert!((first.area - 86.602_540_378_443_86).abs() < 1e-9);
+            assert!((first.n[0] - 1.0 / 3.0_f64.sqrt()).abs() < 1e-12);
+            assert!((first.o[0] - 10.0 / 3.0).abs() < 1e-12);
+        }
+        let (cp, ci) = box_hole();
+        let pr = planar_regions(&cp, &ci);
+        assert_eq!(pr.tri_plane, vec![0, 0, 2, 2, 3, 3, 1, 1, 4, 4, 0, 5, -1]);
+        assert_eq!(pr.planes.len(), 6);
+        assert_eq!(pr.planes.first().map(|p| (p.area, p.tris)), Some((150.0, 3)));
+        assert_eq!(pr.planes.get(5).map(|p| (p.area, p.tris)), Some((50.0, 1)));
+        // a sphere-like fan of many small angles is not a flat face (each facet's border is not mostly sharp)
+        let mut sp = Vec::new();
+        let mut si = Vec::new();
+        let n = 24usize;
+        for k in 0..n {
+            let a = 2.0 * std::f64::consts::PI * (k as f64) / (n as f64);
+            sp.extend_from_slice(&[a.cos() * 10.0, a.sin() * 10.0, 0.0]);
+            sp.extend_from_slice(&[a.cos() * 10.0, a.sin() * 10.0, 10.0]);
+        }
+        for k in 0..n {
+            let a = 2 * k;
+            let b = ((k + 1) % n) * 2;
+            si.extend_from_slice(&[a as u32, b as u32, (b + 1) as u32, a as u32, (b + 1) as u32, (a + 1) as u32]);
+        }
+        let pr = planar_regions(&sp, &si);
+        assert!(pr.planes.is_empty());
     }
 }
