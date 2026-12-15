@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Terrain openings in the grading** (`FP14.civilcraft.21`): a terrain's interior boundaries are now cut out of the
+  proposed surface while the old ground inside them stays (grading `Patch` `holes` / `base_gap`; base breaklines cut at
+  the rings, points inside the openings kept); test of a square terrain with a 20 × 20 opening.
 - **Pad sides on the project pad** (`FP14.civilcraft.20`): `civil.sides` `setPad` writes the pad's cleaned side settings
   as one undo step and `padWalls` reports the graded pad's walls, quantities and warnings; still open are the dialog,
   wall layers / 3D solids and Problems panel.

@@ -351,6 +351,7 @@ pub fn outline_patch(name: &str, pts: &[P3]) -> Patch {
         points: Vec::new(),
         breaklines: vec![Breakline { name: name.to_string(), pts: bl, from_group: false }],
         info: crate::jo! { "poly" => pts.to_vec() },
+        ..Patch::default()
     }
 }
 

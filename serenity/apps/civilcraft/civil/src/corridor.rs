@@ -122,7 +122,10 @@ pub struct CorridorPatch {
 
 fn empty(msg: String) -> CorridorPatch {
     let info = Info::default();
-    CorridorPatch { patch: Patch { problems: vec![msg], region: None, points: Vec::new(), breaklines: Vec::new(), info: info.j() }, info }
+    CorridorPatch {
+        patch: Patch { problems: vec![msg], region: None, points: Vec::new(), breaklines: Vec::new(), info: info.j(), ..Patch::default() },
+        info,
+    }
 }
 
 /// `corridorPatch(surface, alignment, profile, asm)`: `asm` is `{ ...defaultAssembly(), ...asm }` already.
@@ -287,7 +290,7 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
         breaklines.push(Breakline { name: "section".into(), pts, from_group: false });
     }
     let info = Info { sections, lines, from: Some(from), to: Some(to), assembly: Some(a.clone()), sup: sp, full: true };
-    CorridorPatch { patch: Patch { problems, region: Some(region), points, breaklines, info: info.j() }, info }
+    CorridorPatch { patch: Patch { problems, region: Some(region), points, breaklines, info: info.j(), ..Patch::default() }, info }
 }
 
 /// `{ ...defaultAssembly(units), ...asm }` from a corridor object (trusted / cleaned).

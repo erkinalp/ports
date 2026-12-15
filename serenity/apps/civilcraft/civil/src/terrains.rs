@@ -539,6 +539,8 @@ fn piece_patch(tn: &Value, b: &TerrainBuild, surf: &Surface) -> Option<crate::gr
         points,
         breaklines: bls,
         info: json!({ "poly": outer.iter().map(|p| json!({ "x": p.x, "y": p.y })).collect::<Vec<_>>(), "terrain": true, "holes": holes.len(), "stats": b.stats }),
+        holes: holes.clone(),
+        base_gap: GAP,
     })
 }
 
@@ -552,6 +554,7 @@ pub fn terrain_patch(tn: &Value, b: &TerrainBuild, surf: &Surface) -> crate::gra
             points: Vec::new(),
             breaklines: Vec::new(),
             info: json!({ "terrain": true }),
+            ..Default::default()
         },
     }
 }

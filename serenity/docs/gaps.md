@@ -242,9 +242,11 @@ baseline is listed here.
   a design terrain is now a grading item of kind `terrain` in the proposed surface (`terrain_patch` = `piecePatch`:
   outer region, clipped breaklines, points, hole insets `insetRing`), `terrainContours` / `terrainViews3d` (contours by
   the display interval) and `terrainTriangleItems` (C-TOPO-TINN plan edges) are in, `grade_deps` includes the terrain
-  deps. Open still: multiple parts (`more` in a grading Patch) and base-ground inside holes (the Rust grading Patch has
-  one region only, so a terrain hole is not yet cut out of the proposed surface), `proposedFrom = 'terrains'` filtering
-  of the design objects, and terrain objects' parts. **Updated by FP14.civilcraft.19:** `existing`-use terrains are now
+  deps. Open still: multiple parts (`more` in a grading Patch), `proposedFrom = 'terrains'` filtering of the design objects, and
+  terrain objects' parts. **Updated by FP14.civilcraft.21:** grading `Patch` now carries `holes` and `base_gap`; a terrain
+  patch passes its openings and the old ground's points inside them are kept, its lines are cut at the rings stopping
+  the gap short of the edge (`clip_runs`), and the hole inset ring comes from the base surface. Test: a square terrain at
+  105 with a 20 × 20 opening keeps the old ground 100 inside the opening and 105 around it. **Updated by FP14.civilcraft.19:** `existing`-use terrains are now
   laid into the existing ground — `existing_terrains` (on, use existing, something of its own), `terrain_own_built`
   (never design objects), `Project::lay_existing_terrains` grades them as patches on the eg base (TIN triangles or the
   survey points/breaklines, boundary/maxEdge rules), `eg()` calls it on every build path, and `surface_deps` includes

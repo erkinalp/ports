@@ -378,6 +378,10 @@ pub struct Patch {
     pub breaklines: Vec<Breakline>,
     /// the item's own facts (daylightPad result, corridor info …) as JSON
     pub info: Value,
+    /// interior openings (terrains): the surface inside them is cut out and the old ground inside them stays
+    pub holes: Vec<Vec<P3>>,
+    /// how far the old ground's breaklines stop short of the outer edge (0 = the whole line outside is kept)
+    pub base_gap: f64,
 }
 
 /// A graded item: a pad, or anything that patches the surface.
@@ -429,9 +433,41 @@ pub fn graded_surface(
             }
         };
         // inside the region or on its edge (a ground point on the edge would pin the new surface to the old ground)
-        let inside = |x: f64, y: f64| point_in_poly(x, y, &region) || near_poly(x, y, &region, 1e-6);
+        let holes = pt.holes;
+        let inside = |x: f64, y: f64| {
+            if pt.base_gap > 0.0 {
+                // a terrain: the old ground goes inside the outer edge (and on it), except strictly inside an opening
+                if holes.iter().any(|h| near_poly(x, y, h, pt.base_gap * 1.5)) {
+                    return true;
+                }
+                if holes.iter().any(|h| point_in_poly(x, y, h)) {
+                    return false;
+                }
+                return point_in_poly(x, y, &region) || near_poly(x, y, &region, 1e-6);
+            }
+            point_in_poly(x, y, &region) || near_poly(x, y, &region, 1e-6)
+        };
         points.retain(|p| !inside(p.x, p.y));
-        breaklines.retain(|b| b.pts.iter().all(|p| !inside(p.x, p.y)) && !crosses_poly(&b.pts, &region));
+        if pt.base_gap > 0.0 {
+            // the old ground's lines are cut where they cross the rings, stopping base_gap short of the edge
+            let rings: Vec<Vec<P3>> = std::iter::once(region.clone()).chain(holes.iter().cloned()).collect();
+            let keep = |x: f64, y: f64| {
+                !(point_in_poly(x, y, &region) || near_poly(x, y, &region, 1e-6)) || holes.iter().any(|h| point_in_poly(x, y, h))
+            };
+            let mut kept: Vec<Breakline> = Vec::new();
+            for b in breaklines {
+                for r in crate::terrains::clip_runs(&b.pts, &rings, &keep, pt.base_gap) {
+                    if r.len() >= 2 {
+                        let mut nb = b.clone();
+                        nb.pts = r;
+                        kept.push(nb);
+                    }
+                }
+            }
+            breaklines = kept;
+        } else {
+            breaklines.retain(|b| b.pts.iter().all(|p| !inside(p.x, p.y)) && !crosses_poly(&b.pts, &region));
+        }
         out.regions.push(Some(region));
         points.extend(pt.points.iter().map(|p| ZPt { x: p.x, y: p.y, z: Some(p.z) }));
         breaklines.extend(pt.breaklines);
@@ -456,7 +492,7 @@ fn pad_patch(surf: &Surface, pad: &Pad) -> Patch {
     let dl = daylight_pad(surf, pad);
     if !dl.problems.is_empty() || dl.rays.is_empty() {
         let problems = if dl.problems.is_empty() { vec![t("grade.none", &[])] } else { dl.problems.clone() };
-        return Patch { problems, region: None, points: Vec::new(), breaklines: Vec::new(), info: dl.j() };
+        return Patch { problems, region: None, points: Vec::new(), breaklines: Vec::new(), info: dl.j(), ..Patch::default() };
     }
     let region = dl.daylight.clone();
     let pad_z = pad.z;
@@ -482,7 +518,7 @@ fn pad_patch(surf: &Surface, pad: &Pad) -> Patch {
             });
         }
     }
-    Patch { problems: Vec::new(), region: Some(region), points: Vec::new(), breaklines: bl, info: dl.j() }
+    Patch { problems: Vec::new(), region: Some(region), points: Vec::new(), breaklines: bl, info: dl.j(), ..Patch::default() }
 }
 
 /// `gridVolume(base, top, …)` → { cut, fill, net, cells, cell, area }.

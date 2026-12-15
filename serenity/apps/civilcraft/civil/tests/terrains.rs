@@ -319,3 +319,39 @@ fn an_existing_use_terrain_is_laid_into_the_existing_ground() {
         "an off terrain changes nothing",
     );
 }
+
+#[test]
+fn a_terrain_hole_keeps_the_old_ground_inside_it() {
+    use cc_civil::tin::{ZPt, build_surface};
+    let mut pts = Vec::new();
+    for j in 0..=20 {
+        for i in 0..=20 {
+            pts.push(ZPt { x: i as f64 * 10.0, y: j as f64 * 10.0, z: Some(100.0) });
+        }
+    }
+    let s = build_surface(&pts, &[], None, 0.0).surface.expect("flat ground");
+    let (fp, ff) = s.to_faces();
+    let tin = json!({ "pts": fp.iter().map(|p| json!({ "x": p.x, "y": p.y, "z": p.z })).collect::<Vec<_>>(),
+        "faces": ff.iter().map(|f| json!([f[0], f[1], f[2]])).collect::<Vec<_>>() });
+    let mut p = Project::new();
+    p.state["units"] = json!("ft");
+    p.set_tin("ground", tin, None);
+    let sq = json!({ "id": "f1", "name": "Pad square", "closed": true, "use": "off",
+        "pts": [{ "x": 0, "y": 0, "z": 105 }, { "x": 100, "y": 0, "z": 105 }, { "x": 100, "y": 100, "z": 105 }, { "x": 0, "y": 100, "z": 105 }] });
+    let hole = json!({ "id": "f2", "name": "Opening", "closed": true, "use": "off",
+        "pts": [{ "x": 20, "y": 20, "z": 105 }, { "x": 40, "y": 20, "z": 105 }, { "x": 40, "y": 40, "z": 105 }, { "x": 20, "y": 40, "z": 105 }] });
+    p.change("lines", &mut |s: &mut Value| {
+        s["features"] = json!([sq, hole]);
+    });
+    p.change("terrain", &mut |s: &mut Value| {
+        s["terrains"] = json!([{ "id": "tn1", "name": "Pad with opening", "on": true, "features": [], "points": [], "boundary": "f1", "holes": ["f2"] }]);
+    });
+    let g = p.graded();
+    let gs = g.surface.as_ref().expect("a graded surface");
+    assert_eq!(g.items.len(), 1);
+    assert!(g.items[0].problems.is_empty(), "{:?}", g.items[0].problems);
+    near(gs.elevation_at(60.0, 50.0, 1e-9).unwrap_or(f64::NAN), 105.0, 1e-9, "inside the terrain, outside the opening: 105");
+    near(gs.elevation_at(30.0, 30.0, 1e-9).unwrap_or(f64::NAN), 100.0, 1e-9, "inside the opening the old ground stays: 100");
+    near(gs.elevation_at(49.0, 30.0, 1e-9).unwrap_or(f64::NAN), 105.0, 1e-9, "just outside the opening: 105");
+    near(gs.elevation_at(150.0, 150.0, 1e-9).unwrap_or(f64::NAN), 100.0, 1e-9, "outside the terrain: 100");
+}
