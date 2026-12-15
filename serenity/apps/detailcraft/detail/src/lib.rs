@@ -54,6 +54,7 @@ pub mod framing;
 pub mod geom;
 pub mod i18n;
 pub mod issues;
+pub mod joint_check;
 pub mod js;
 pub mod jv;
 pub mod kiss;
