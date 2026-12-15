@@ -21,6 +21,17 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: permit review comments as notes
+
+- **`cc_markup::permit`** (`apps/markupcraft/markup/src/permit.rs`, MarkupCraft 0.14.0's `permit.js`, 0.8 round 3):
+  `parse_csv` (RFC 4180, doubled quotes and line breaks inside quotes, the leading-apostrophe formula guard),
+  `comments_from_csv` (the permit package's 01-review-comments.csv columns, kind checked, comment required, field
+  lengths, `bad` counted) and `permit_notes` (one Open note per comment down the left margin: "Fails: Egress width.
+  <comment> (1018.1, needs 36 in, found 30 in, Level 1, Hall)", the fix in the note's comment, the page's words
+  overridable).
+- **Tests**: `apps/markupcraft/markup/tests/permit.rs` — 2 tests pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: site progress marks
 
 - **`cc_markup::progress`** (`apps/markupcraft/markup/src/progress.rs`, MarkupCraft 0.14.0's `progress-marks.js`, 0.8

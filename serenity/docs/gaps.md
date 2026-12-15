@@ -12,6 +12,14 @@
   English labels), `progress_notes` (one `note` field per survey down the left margin: x = view x0 + 24, y = y1 − 24 −
   i·step; subject `words.subject` or "Site progress"; status Open when over-cut, over-filled or stockpile > 0.5 else
   Accepted). Two tests (`tests/progress.rs`) pinned against the JS module run under node (FP14.markupcraft.8).
+- **M.14 (in part), permit review comments (0.8 round 3).** `cc_markup::permit` is `permit.js`: `parse_csv` (RFC 4180 with
+  quotes, doubled quotes and line breaks inside quotes; a leading `'` before `=`, `+`, `-` or `@` dropped as the formula
+  guard), `comments_from_csv` (the header names kind, where, rule, clause, required, found, source, comment and "what to
+  do" as columns; kind must be fail/heads-up/question/problem and the comment non-empty, else the row counts in `bad`;
+  at most 2000 rows; the sizes each field keeps) and `permit_notes` (one note per comment down the left margin: head
+  "Kind: rule or where", the comment, and the citation "(clause, needs X, found Y, where)" in the text; the fix goes in
+  the note's comment; the page's words override the English labels; Open). Two tests (`tests/permit.rs`) pinned against
+  the JS module run under node (FP14.markupcraft.9).
 
 ## MarkupCraft 0.14.0 (forward-port)
 
