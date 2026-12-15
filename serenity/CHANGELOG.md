@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: Library credits
+
+- **`cc_markup::credits`** (`report/credits.js`): stepString, fromIfcText, dxfString, fromDxfText, fromFile, merge, line,
+  split, gather, wrapText, creditRows, creditsTable.
+- **Tests**: `apps/markupcraft/markup/tests/credits.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes (56 test binaries).
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the FreeText look
 
 - **`cc_markup::freetext`** (`freetext.js`, 0.7.1 71.4): `comps_hex`, `face_of_name`, `parse_da`, `parse_css`, `parse_rc`,

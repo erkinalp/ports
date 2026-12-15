@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.57: MarkupCraft's Library credits (M.14, report/credits.js) — `credits.rs` (step_string, from_ifc_text, dxf_string, from_dxf_text, from_file, merge, line, split, gather, wrap_text, credit_rows, credits_table); 1 test pinned against the JS module run under node; full cc-markup suite green (56 test binaries).
 - 2026-12-15 FP14.markupcraft.56: MarkupCraft's FreeText look (M.14, freetext.js) — `freetext.rs` (comps_hex, face_of_name, parse_da/parse_css/parse_rc, ap_text_look over the content stream, free_text_look); 1 test pinned against the JS module run under node; full cc-markup suite green (55 test binaries).
 - 2026-12-15 FP14.markupcraft.55: MarkupCraft's table sign-off (M.14, tables/signoff.js) — `tables_signoff.rs` (fingerprint, make_signoff, clean_signoff, holds); 1 test pinned against the JS module run under node; full cc-markup suite green (54 test binaries).
 - 2026-12-15 FP14.markupcraft.54: MarkupCraft's My objects folders (M.11, myobjects/folders.js) — `myobj_folders.rs` (clean_path/clean_name, folder_paths, build_tree, objects_in, the move/drop/remove plans, search, still_empty); 1 test pinned against the JS module run under node; full cc-markup suite green (53 test binaries).

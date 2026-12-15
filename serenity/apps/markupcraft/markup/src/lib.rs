@@ -53,6 +53,7 @@ pub mod clip;
 pub mod collate;
 pub mod columns;
 pub mod compare;
+pub mod credits;
 pub mod csv;
 pub mod en;
 pub mod font;

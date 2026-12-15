@@ -280,6 +280,22 @@
   7 cleanName, folderPaths, buildTree, objectsIn, 7 move-object plans, 8 move-folder plans, 3 drop-folder, 4
   remove-folder, 7 searches, 2 stillEmpty).
 
+- **M.14, Library credits (`report/credits.js`), done.** `cc_markup::credits`: LIBRARY_PSET, DXF_TAGS, MAX_SCAN_BYTES (256
+  MB); `step_string` ('' → ', \X2\hhhh\X0\ UTF-16, \X\hh, \S\c + 128); `from_ifc_text` (the CadCraft_LibraryItem
+  IFCPROPERTYSET lines, their IFCPROPERTYSINGLEVALUE items, the ItemUuid/ItemVersion/License/Attribution fields, the
+  entries through entry()); `dxf_string` (\U+hhhh); `from_dxf_text` (each INSERT's ATTRIB tags, 2/1/3 codes, dxfString on
+  the values); `from_file(name, bytes, dxf_text)` → { entries, checked } (dwg not checked; other extensions nothing and
+  checked; empty/over 256 MB not checked; a binary DXF through dxf_text or not checked; IFC/DXF text decoded UTF-8);
+  `merge(lists)` (by uuid@version or text:attribution, fills the empty name/license/attribution/url, sources unioned,
+  sorted by line); `line`, `split` (CC0 or none = welcome); `gather({members, live, dxf_text})` (live entries take their
+  app's source, binary members through dxf_text, a member's unchecked file listed unless its app has live entries);
+  `wrap_text` (long words cut at the width), `credit_rows(items, wrap)` (required first, a continuation row's license
+  ''), `credits_table(head, rows, h)` (the widths with 0.62·h per char + 2·pad, row height 1.9·h, header/row/vertical
+  rules, the continuation rows kept in their credit's box, the text boxes centred in the row). 1 test
+  (`tests/credits.rs`) pinned against the JS module run under node (stepString, fromIfcText, dxfString, fromDxfText,
+  fromFile per extension incl. binary DXF through the callback, merge, line, split, wrapText, creditRows, creditsTable,
+  gather). Deviation noted: merge sorts by a binary line order in place of localeCompare.
+
 - **M.14, FreeText look (`freetext.js`, 0.7.1 71.4), done.** `cc_markup::freetext`: `comps_hex` (1/3/4 finite components →
   #rrggbb, gray/RGB/CMYK), `face_of_name` (cour|mono|consolas → courier; times|georgia|garamond|palatino|serif → times;
   helv|arial|sans|calibri|verdana|tahoma → helv, the resource names he*/ti*/co* included); `parse_da` (the first
