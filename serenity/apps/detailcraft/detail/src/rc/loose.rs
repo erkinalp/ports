@@ -191,6 +191,90 @@ pub fn clean_loose(b: &Value, bars: &[BarSize]) -> Option<Value> {
     Some(Value::Object(out))
 }
 
+fn bar_of(name: &str) -> Option<crate::rebar::Bar> {
+    if let Some(b) = crate::rebar::bar(name) {
+        return Some(b.clone());
+    }
+    let db: f64 = name.strip_prefix('Ø')?.parse().ok()?;
+    if !db.is_finite() || db <= 0.0 {
+        return None;
+    }
+    let area = std::f64::consts::PI * db * db / 4.0;
+    Some(crate::rebar::Bar {
+        name: name.to_string(),
+        num: db,
+        db,
+        mass: area * 7850.0 * 1e-6,
+        area,
+        bend_d: 4.0 * db,
+        set: "other",
+        mark_pre: format!("D{}", round(db)),
+        metric: name.to_string(),
+        r: 0.0,
+        pp: 0.0,
+        pub_: None,
+    })
+}
+/// `looseGroups(list)` (rc-detail.js): identical loose bars of one host together, for the schedule/view/IFC writer.
+pub fn loose_groups(list: &[Value]) -> Vec<Value> {
+    let mut groups: Vec<Map<String, Value>> = Vec::new();
+    let mut keys: Vec<String> = Vec::new();
+    for b in list {
+        let Some(bar) = bar_of(&crate::js::string_of(b.get("bar"))) else { continue };
+        let pts_v = b.get("pts").and_then(Value::as_array).cloned().unwrap_or_default();
+        let pts: Vec<V3> = pts_v.iter().filter_map(p3).collect();
+        let shape = classify(&pts);
+        let dims = crate::rc::bars::out_dims(shape, &pts, &bar, crate::js::num(b.get("rc")));
+        let length = crate::rc::bars::center_length(&pts, crate::js::num(b.get("rc")));
+        let mark = crate::js::string_of(b.get("mark"));
+        let guid = crate::js::string_of(b.pointer("/host/guid"));
+        let host_name = crate::js::string_of(b.pointer("/host/name"));
+        let dims_vals: Vec<String> =
+            dims.as_object().into_iter().flatten().map(|(_, v)| crate::js::num_to_string(round(crate::js::num(Some(v))))).collect();
+        let key = format!(
+            "{}|{}|{}|{}|{}|{}",
+            crate::js::string_of(b.get("bar")),
+            shape,
+            mark,
+            guid,
+            dims_vals.join(","),
+            crate::js::num_to_string(round(length))
+        );
+        let idx = match keys.iter().position(|k| *k == key) {
+            Some(i) => i,
+            None => {
+                let mut g = Map::new();
+                g.insert("role".into(), json!("loose"));
+                g.insert("bar".into(), b.get("bar").cloned().unwrap_or(Value::Null));
+                g.insert("shape".into(), json!(shape));
+                g.insert("dims".into(), dims.clone());
+                g.insert("length".into(), json!(length));
+                g.insert("rc".into(), b.get("rc").cloned().unwrap_or(json!(0)));
+                g.insert("polys".into(), json!([]));
+                g.insert("ids".into(), json!([]));
+                g.insert("count".into(), json!(0));
+                g.insert("mark".into(), json!(mark));
+                g.insert("hostName".into(), json!(host_name));
+                g.insert("host".into(), b.get("host").cloned().unwrap_or(Value::Null));
+                keys.push(key);
+                groups.push(g);
+                groups.len().saturating_sub(1)
+            }
+        };
+        if let Some(g) = groups.get_mut(idx) {
+            if let Some(polys) = g.get_mut("polys").and_then(Value::as_array_mut) {
+                polys.push(json!(pts.iter().map(|p| json!([p[0], p[1], p[2]])).collect::<Vec<_>>()));
+            }
+            if let Some(ids) = g.get_mut("ids").and_then(Value::as_array_mut) {
+                ids.push(b.get("id").cloned().unwrap_or(Value::Null));
+            }
+            let count = g.get("count").and_then(Value::as_f64).unwrap_or(0.0) + 1.0;
+            g.insert("count".into(), json!(count));
+        }
+    }
+    groups.into_iter().map(Value::Object).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -219,5 +303,22 @@ mod tests {
         assert_eq!(c["pts"].as_array().map_or(0, Vec::len), 3);
         assert!(clean_loose(&json!({ "bar": "#5", "db": 90, "pts": [[0, 0, 0], [100, 0, 0]] }), &bars).is_none());
         assert!(clean_loose(&json!({ "pts": [[0, 0, 0]] }), &bars).is_none());
+        let list = vec![
+            json!({ "id": "x1", "bar": "#5", "db": 15.875, "rc": 25, "mark": "1", "pts": [[0, 0, 0], [1000, 0, 0]] }),
+            json!({ "id": "x2", "bar": "#5", "db": 15.875, "rc": 25, "mark": "1", "pts": [[0, 100, 0], [1000, 100, 0]] }),
+            json!({ "id": "x3", "bar": "Ø20", "db": 20, "rc": 0, "mark": "", "pts": [[0, 0, 0], [300, 0, 0], [300, 400, 0]] }),
+        ];
+        let g = loose_groups(&list);
+        assert_eq!(g.len(), 2);
+        assert_eq!(g[0]["mark"], json!("1"));
+        assert_eq!(g[0]["shape"], json!("S"));
+        assert_eq!(g[0]["dims"], json!({ "A": 1000.0 }));
+        assert_eq!(g[0]["length"].as_f64(), Some(1000.0));
+        assert_eq!(g[0]["count"].as_f64(), Some(2.0));
+        assert_eq!(g[0]["ids"], json!(["x1", "x2"]));
+        assert_eq!(g[1]["shape"], json!("L"));
+        assert_eq!(g[1]["dims"], json!({ "A": 310.0, "B": 410.0 }));
+        assert_eq!(g[1]["length"].as_f64(), Some(700.0));
+        assert_eq!(g[1]["count"].as_f64(), Some(1.0));
     }
 }

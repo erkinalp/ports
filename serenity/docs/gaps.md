@@ -176,6 +176,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   blocking, rafters/ridge/counts/pitch), marks/finish/summary, `cutList`, `nestPanels` through `nest.js`,
   `panelProblems`, `cleanPanelSpec` and `cleanFraming`. One test against the JS core expectations. Open: `panelSvg`/
   `panelPage`/`panelsPdf`, `placePanel` (placed members/profiles), and model/UI integration.
+- **D34, RC loose-bar groups (FP14.detailcraft.32).** `cc_detail::rc::loose::loose_groups` ports `looseGroups` from
+  rc-detail.js: `barOf` (table bars plus ad-hoc Ø sizes), shape classification, `outDims`/`centerLength`, grouping by
+  bar/shape/mark/host/dims/length and the group's polys/ids/count/host. Test against node oracle values for straight
+  and L bars. Open: IFC `readRebar`, `rcBuild`/schedule and model/IFC wiring.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
