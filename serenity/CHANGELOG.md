@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the drawing changes list
+
+- **`cc_markup::changes`** (`apps/markupcraft/markup/src/changes.rs`, MarkupCraft 0.14.0's `changes.js`, 0.8 EG.65):
+  `where_on`, `size_words` (paper inches and calibrated mm/m), `diff_text` (words on one revision and not the other),
+  `describe_changes` (per sheet: the clustered areas of removed/added lines with their kind, where, box, size, removed/
+  added lengths and the markups and tasks near them; words added/removed with their where; the added/removed/unchanged
+  sheets; totals; the plain lines), plus `changes_lines`, `changes_text` and `changes_csv_rows`.
+- **Tests**: `apps/markupcraft/markup/tests/changes.rs` — 2 tests pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: review links (the pack, the plan, the client's comments)
 
 - **`cc_markup::review_link`** (`apps/markupcraft/markup/src/review_link.rs`, MarkupCraft 0.14.0's `review-link.js`, 0.10

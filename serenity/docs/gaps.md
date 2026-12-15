@@ -39,6 +39,13 @@
   "Client", the created from the comment's ms `at` else the clock, ISO without milliseconds). Two tests
   (`tests/review_link.rs`) pinned against the JS module run under node (FP14.markupcraft.11). Open: `ReviewClient`
   with its transports, `sha256Hex`, `b64`, the review UI.
+- **M.8/M.14 (in part), the drawing changes list (0.8 EG.65).** `cc_markup::changes` is `changes.js`: `where_on` (the 3 × 3
+  grid words), `size_words` (inches on paper and the calibrated millimetres/metres), `diff_text` (word multisets by
+  normalized text), `describe_changes` (per sheet: the cluster boxes of the removed/added lines via `vecdiff::clusters`,
+  each area's kind by the minChange rule, its box to 0.1, size, removed/added lengths, the markups and tasks near it,
+  the words with their where, the summary; added/removed/unchanged sheets; totals; the lines) and `changes_lines`,
+  `changes_text`, `changes_csv_rows`. Two tests (`tests/changes.rs`) pinned against the JS module run under node
+  (FP14.markupcraft.12). Open: the comparison UI that feeds it, `redline.js`, the shared issuelog (M.8).
 
 ## MarkupCraft 0.14.0 (forward-port)
 

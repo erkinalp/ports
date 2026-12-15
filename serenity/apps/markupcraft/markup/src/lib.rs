@@ -37,6 +37,7 @@ pub mod addons;
 pub mod arcs;
 pub mod bcf;
 pub mod bcfread;
+pub mod changes;
 pub mod chest;
 pub mod clip;
 pub mod collate;
