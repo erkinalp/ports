@@ -104,3 +104,30 @@ fn fit_polyline() {
     assert!(cpoint(&s, a).iter().zip(cpoint(&s, b).iter()).all(|(x, y)| (x - y).abs() < 1e-9), "closed run starts and ends together");
     assert_eq!(curve_from_polyline(&[[0.0; 3]], 1e-6, 0.5).err(), Some("nurbs.err.cv_count"));
 }
+
+#[test]
+fn fit_tolerance_oracle() {
+    // oracle from node with app/nurbs/fit.js (modelcraft-v0.14.0): 16-point sine interpolated cubic, tol 0.01
+    let pts: Vec<[f64; 3]> = (0..16)
+        .map(|i| {
+            let t = i as f64 / 15.0;
+            [t, (t * core::f64::consts::PI * 1.5).sin() * 0.8, 0.0]
+        })
+        .collect();
+    let c = interpolate(&pts, 3, "chord", None, None, None).unwrap();
+    let r = rebuild_to_tolerance(&c, 0.01, 3, 50).unwrap().expect("the JS reduces it to 14 points");
+    assert_eq!(r.points, 14, "JS points 14");
+    assert_eq!(r.curve.cvs.len(), 14);
+    assert!((r.max_deviation - 0.007406493764375389).abs() < 1e-9, "JS maxDeviation 0.007406493764375389, got {}", r.max_deviation);
+    assert!((r.curve.cvs[0][0]).abs() < 1e-12 && (r.curve.cvs[0][1]).abs() < 1e-12);
+    let last = r.curve.cvs[r.curve.cvs.len() - 1];
+    assert!((last[0] - 1.0).abs() < 1e-9 && (last[1] + 0.8).abs() < 1e-9);
+    // oracle from node: curveFromPolyline of q with corner pi/6, tol 1e-3
+    let q = [[0.0, 0.0, 0.0], [0.5, 0.6, 0.0], [1.0, 0.9, 0.0], [1.5, 0.4, 0.0], [2.0, 0.0, 0.0]];
+    let f = curve_from_polyline(&q, 1e-3, core::f64::consts::FRAC_PI_6).unwrap();
+    assert_eq!(f.0.deg, 2, "JS deg 2");
+    assert_eq!(f.0.cvs.len(), 5, "JS 5 control points");
+    assert!(f.1.abs() < 1e-12, "JS maxDeviation 0");
+    assert_eq!(f.0.cvs[0], [0.0, 0.0, 0.0]);
+    assert!((f.0.knots[3] - 0.5041).abs() < 5e-4, "JS knot ~0.5041, got {}", f.0.knots[3]);
+}

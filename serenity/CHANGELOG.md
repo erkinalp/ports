@@ -21,6 +21,18 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 97
+
+- `FP14.modelcraft.97`: **cc-nurbs fit: the tolerance rebuild pass** (0.8 SU.747b): `far_between` (samples both ways plus
+  golden-section refinement of the three worst places), `rebuild_smooth` (straight-line shortcut with end-tangent check,
+  bend-measured bentKnots alternative, handle-aware least-squares fitWith with end tangents at degree > 1, spare-knot
+  thinning, early found curve, the JS control-count search 2..40 then ×1.12) and `rebuild_to_tolerance` (corners split
+  and join, error bounds, None when no fewer points fit); `curve_from_polyline` now uses the JS tolerance thinning
+  (rebuildToTolerance at 0.9·tol) in place of the earlier direct interpolation. The new test fit_tolerance_oracle pins
+  the JS module's outputs (16-point sine cubic at tol 0.01 → 14 points, maxDeviation 0.007406493764375389; the
+  q polyline → degree 2, 5 control points, maxDeviation 0, knot ~0.5041). All 4 nurbs_fit tests pass. Open: the mesh
+  modules; print-split splitForPrint/connectors/numbers/sheet/zip and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 96
 
 - `FP14.modelcraft.96`: **cc-nurbs fit: corners, straightness and curveFromPolyline** (0.8 SU.747b): `corners` (split at

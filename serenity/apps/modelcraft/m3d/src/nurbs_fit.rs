@@ -610,9 +610,8 @@ fn straightness(q: &[[f64; 3]], tol: f64) -> Option<f64> {
     Some(max)
 }
 
-/// `curveFromPolyline(points, tol, {corner})`: a line, or a smooth curve through the points' run, split at corners.
-/// This port keeps corners and straight runs, interpolating each smooth run at degree 3; the JS's rebuild-to-tolerance
-/// pass (rebuildToTolerance/rebuildSmooth) is open.
+/// `curveFromPolyline(points, tol, {corner})`: a line, or a smooth curve through the points' run, split at corners;
+/// each smooth run is interpolated at degree 3 and then thinned by rebuildToTolerance at 0.9·tol (the JS route).
 pub fn curve_from_polyline(points: &[[f64; 3]], tol: f64, corner: f64) -> Result<(Curve, f64), &'static str> {
     let mut q: Vec<[f64; 3]> = Vec::new();
     for p in points {
@@ -679,11 +678,402 @@ pub fn curve_from_polyline(points: &[[f64; 3]], tol: f64, corner: f64) -> Result
         } else {
             None
         };
-        let c = interpolate(p, 3, "chord", Some(&t), seam, seam)?;
+        let through = interpolate(p, 3, "chord", Some(&t), seam, seam)?;
+        let r = rebuild_to_tolerance(&through, tol * 0.9, 3, through.cvs.len())?;
+        let c = match r {
+            Some(q) => q.curve,
+            None => through,
+        };
         let dev = deviation(&c, p);
         max_dev = max_dev.max(dev.max);
         done.push(c);
     }
     let curve = if done.len() > 1 { crate::nurbs_curve::join(&done, tol.max(1e-6))? } else { done.remove(0) };
     Ok((curve, max_dev))
+}
+
+fn far_between(c: &Curve, d: &Curve, s: usize, limit: f64) -> f64 {
+    let (a, b) = crate::nurbs_curve::domain(c);
+    let fwd = |t: f64| -> f64 {
+        let q = crate::nurbs_curve::point(c, a + (b - a) * t);
+        let same = v::dist(&crate::nurbs_curve::point(d, t), &q);
+        if same <= limit / 4.0 { same } else { same.min(crate::nurbs_curve::closest_param(d, q, Some(t)).2) }
+    };
+    let back = |t: f64| -> f64 {
+        let q = crate::nurbs_curve::point(d, t);
+        let u = a + (b - a) * t;
+        let same = v::dist(&crate::nurbs_curve::point(c, u), &q);
+        if same <= limit / 4.0 { same } else { same.min(crate::nurbs_curve::closest_param(c, q, Some(u)).2) }
+    };
+    let mut max = 0.0_f64;
+    for f in [&fwd as &dyn Fn(f64) -> f64, &back] {
+        let mut vals: Vec<f64> = Vec::with_capacity(s + 1);
+        for i in 0..=s {
+            let x = f(i as f64 / s as f64);
+            vals.push(x);
+            if x > limit {
+                return x;
+            }
+            if x > max {
+                max = x;
+            }
+        }
+        let mut worst: Vec<(f64, usize)> = vals.iter().enumerate().map(|(i, x)| (*x, i)).collect();
+        worst.sort_by(|p, q| q.0.partial_cmp(&p.0).unwrap_or(core::cmp::Ordering::Equal));
+        for &(_, i) in worst.iter().take(3) {
+            let mut lo = 0.0_f64.max((i as f64 - 1.0) / s as f64);
+            let mut hi = 1.0_f64.min((i as f64 + 1.0) / s as f64);
+            for _ in 0..24 {
+                let m1 = hi - 0.6180339887498949 * (hi - lo);
+                let m2 = lo + 0.6180339887498949 * (hi - lo);
+                let f1 = f(m1);
+                let f2 = f(m2);
+                if f1 > max {
+                    max = f1;
+                }
+                if f2 > max {
+                    max = f2;
+                }
+                if f1 > f2 {
+                    hi = m2;
+                } else {
+                    lo = m1;
+                }
+            }
+            if max > limit {
+                return max;
+            }
+        }
+    }
+    max
+}
+
+struct SmoothFit {
+    curve: Curve,
+    max_deviation: f64,
+}
+
+fn rebuild_smooth(c: &Curve, tol: f64, degree: usize, max_points: usize) -> Option<SmoothFit> {
+    let (a, b) = crate::nurbs_curve::domain(c);
+    let w = b - a;
+    let mut uniq: Vec<f64> = c.knots.clone();
+    uniq.sort_by(|x, y| x.partial_cmp(y).unwrap_or(core::cmp::Ordering::Equal));
+    uniq.dedup();
+    let spans = uniq.len().saturating_sub(1);
+    let s = 4000usize.min(240usize.max(16 * spans));
+    let q: Vec<[f64; 3]> = (0..=s).map(|i| crate::nurbs_curve::point(c, a + w * i as f64 / s as f64)).collect();
+    let d0v = crate::nurbs_curve::derivs(c, a, 1)[1];
+    let d1v = crate::nurbs_curve::derivs(c, b, 1)[1];
+    let d0 = v::mul(&d0v, w);
+    let d1 = v::mul(&d1v, w);
+    let have = c.cvs.len();
+    let chord = v::sub(&q[s], &q[0]);
+    let along_chord = |d: &[f64]| -> bool {
+        let cr = v::cross([d[0], d[1], d[2]], [chord[0], chord[1], chord[2]]);
+        v::len(&cr) <= 1e-9 * v::len(d) * v::len(&chord)
+    };
+    if have > 2 && along_chord(&d0) && along_chord(&d1) {
+        if let Some(sd) = straightness(&q, tol) {
+            return Some(SmoothFit { curve: crate::nurbs_curve::line(q[0], q[s]), max_deviation: sd });
+        }
+    }
+    let p = degree.clamp(1, 9);
+    let min = if p == 1 { 2 } else { (p + 1).max(4) };
+    let top = max_points.min(have.saturating_sub(1));
+    let mut bend = Vec::with_capacity(s + 1);
+    for i in 0..=s {
+        let d = crate::nurbs_curve::derivs(c, a + w * i as f64 / s as f64, 2);
+        let l = v::len(&d[2]) * w * w;
+        bend.push(l.powf(1.0 / p.max(2) as f64));
+    }
+    let mean = {
+        let m = bend.iter().sum::<f64>() / bend.len() as f64;
+        if m == 0.0 { 1.0 } else { m }
+    };
+    let mut cum = vec![0.0; s + 1];
+    for i in 1..=s {
+        cum[i] = cum[i - 1] + (bend[i] + bend[i - 1]) / 2.0 + mean * 0.5;
+    }
+    let bent_knots = |n: usize| -> Vec<f64> {
+        let mut u = vec![0.0; p + 1];
+        let parts = n.saturating_sub(p);
+        let mut i = 1usize;
+        for j in 1..parts {
+            let goal = cum[s] * j as f64 / parts as f64;
+            while i < s && cum[i] < goal {
+                i += 1;
+            }
+            let den = (cum[i] - cum[i - 1]).max(1e-300);
+            u.push((i as f64 - 1.0 + (goal - cum[i - 1]) / den) / s as f64);
+        }
+        u.extend(vec![1.0; p + 1]);
+        u
+    };
+    let unit = |d: &[f64]| -> Option<[f64; 3]> {
+        let l = v::len(d);
+        if l > 1e-12 {
+            let qv = v::mul(d, 1.0 / l);
+            Some([qv[0], qv[1], qv[2]])
+        } else {
+            None
+        }
+    };
+    let t0 = unit(&d0);
+    let t1 = unit(&d1);
+    let fit_with = |n: usize, u: &[f64]| -> Option<Curve> {
+        let m = s.max(n * 8);
+        let mut pts: Vec<Option<[f64; 3]>> = vec![None; n];
+        pts[0] = Some(q[0]);
+        pts[n - 1] = Some(q[s]);
+        let held = p > 1;
+        let lo = if held { 2usize } else { 1 };
+        let hi_i = if held { n as i64 - 3 } else { n as i64 - 2 };
+        let k = if hi_i >= lo as i64 { (hi_i - lo as i64 + 1) as usize } else { 0 };
+        let mut mat = vec![vec![0.0_f64; k]; k];
+        let mut rr = vec![[0.0_f64; 3]; k];
+        let mut bb = vec![[0.0_f64; 2]; k];
+        let mut gmat = [[0.0_f64; 2]; 2];
+        let mut g = [[0.0_f64; 3]; 2];
+        for i in 1..m {
+            let t = i as f64 / m as f64;
+            let row = row_at(p, u, n - 1, t, 0);
+            let qp = if m == s { q[i] } else { crate::nurbs_curve::point(c, a + w * t) };
+            let e0 = if held { row.get(1).copied().unwrap_or(0.0) } else { 0.0 };
+            let e1 = if held { row.get(n - 2).copied().unwrap_or(0.0) } else { 0.0 };
+            let at0 = row.first().copied().unwrap_or(0.0) + e0;
+            let at1 = row.get(n - 1).copied().unwrap_or(0.0) + e1;
+            let p0 = pts[0].unwrap_or([0.0; 3]);
+            let pn = pts[n - 1].unwrap_or([0.0; 3]);
+            let mut rv = [0.0; 3];
+            for d in 0..3 {
+                rv[d] = qp[d] - at0 * p0[d] - at1 * pn[d];
+            }
+            gmat[0][0] += e0 * e0;
+            gmat[0][1] += e0 * e1;
+            gmat[1][0] += e0 * e1;
+            gmat[1][1] += e1 * e1;
+            for d in 0..3 {
+                g[0][d] += e0 * rv[d];
+                g[1][d] += e1 * rv[d];
+            }
+            if k > 0 {
+                for x in lo..=lo + k - 1 {
+                    let rx = row.get(x).copied().unwrap_or(0.0);
+                    if rx == 0.0 {
+                        continue;
+                    }
+                    for y in lo..=lo + k - 1 {
+                        let ry = row.get(y).copied().unwrap_or(0.0);
+                        if ry != 0.0 {
+                            mat[x - lo][y - lo] += rx * ry;
+                        }
+                    }
+                    for d in 0..3 {
+                        rr[x - lo][d] += rx * rv[d];
+                    }
+                    bb[x - lo][0] += rx * e0;
+                    bb[x - lo][1] += rx * e1;
+                }
+            }
+        }
+        for x in 0..k {
+            if mat[x][x] < 1e-12 {
+                mat[x][x] += 1e-9;
+            }
+        }
+        let z: Vec<[f64; 5]> = if k > 0 {
+            let bmat: Vec<Vec<f64>> = (0..k).map(|i| vec![rr[i][0], rr[i][1], rr[i][2], bb[i][0], bb[i][1]]).collect();
+            let sol = v::solve(&mat, &bmat)?;
+            sol.iter().map(|r| [r[0], r[1], r[2], r[3], r[4]]).collect()
+        } else {
+            Vec::new()
+        };
+        let along = [t0, t1.map(|t| [-t[0], -t[1], -t[2]])];
+        let mut h = [0.0_f64; 2];
+        if held {
+            let mut amat = [[0.0_f64; 2]; 2];
+            let mut f = [0.0_f64; 2];
+            for j in 0..2 {
+                let Some(aj) = along[j] else { continue };
+                for d in 0..3 {
+                    let zsum: f64 = (0..k).map(|i| bb[i][j] * z[i][d]).sum();
+                    f[j] += aj[d] * (g[j][d] - zsum);
+                }
+                for l in 0..2 {
+                    let Some(al) = along[l] else { continue };
+                    let zsum: f64 = (0..k).map(|i| bb[i][j] * z[i][3 + l]).sum();
+                    amat[j][l] = v::dot(&aj, &al) * (gmat[j][l] - zsum);
+                }
+            }
+            for j in 0..2 {
+                if !(amat[j][j].abs() > 1e-12) {
+                    amat[j] = if j == 0 { [1.0, 0.0] } else { [0.0, 1.0] };
+                    f[j] = 0.0;
+                }
+            }
+            let det = amat[0][0] * amat[1][1] - amat[0][1] * amat[1][0];
+            if det.abs() > 1e-14 {
+                h = [(f[0] * amat[1][1] - f[1] * amat[0][1]) / det, (amat[0][0] * f[1] - amat[1][0] * f[0]) / det];
+            }
+            if t0.is_some() && !(h[0] > 0.0) {
+                h[0] = v::len(&d0) * u[p + 1] / p as f64;
+            }
+            if t1.is_some() && !(h[1] > 0.0) {
+                h[1] = v::len(&d1) * (1.0 - u[n - 1]) / p as f64;
+            }
+            let p0 = pts[0].unwrap_or([0.0; 3]);
+            let pn = pts[n - 1].unwrap_or([0.0; 3]);
+            pts[1] = Some(match t0 {
+                Some(t) => [p0[0] + t[0] * h[0], p0[1] + t[1] * h[0], p0[2] + t[2] * h[0]],
+                None => p0,
+            });
+            pts[n - 2] = Some(match t1 {
+                Some(t) => [pn[0] - t[0] * h[1], pn[1] - t[1] * h[1], pn[2] - t[2] * h[1]],
+                None => pn,
+            });
+        }
+        for i in 0..k {
+            let mut qv = [0.0; 3];
+            for d in 0..3 {
+                let mut val = z[i][d];
+                if let Some(t) = t0 {
+                    val -= z[i][3] * t[d] * h[0];
+                }
+                if let Some(t) = t1 {
+                    val += z[i][4] * t[d] * h[1];
+                }
+                qv[d] = val;
+            }
+            pts[lo + i] = Some(qv);
+        }
+        let cvs: Vec<[f64; 3]> = pts.into_iter().map(|p| p.unwrap_or([0.0; 3])).collect();
+        clean_curve(p as i64, u, &cvs, None, crate::nurbs_curve::MAX_CVS, crate::nurbs_curve::MAX_DEG).ok()
+    };
+    let attempt = |n: usize| -> Option<SmoothFit> {
+        let mut best: Option<SmoothFit> = None;
+        for u in [clamped_uniform(n, p, 0.0, 1.0), bent_knots(n)] {
+            if let Some(d) = fit_with(n, &u) {
+                let far = far_between(c, &d, s.min(240usize.max(8 * n)), tol);
+                if far <= tol && best.as_ref().is_none_or(|b| far < b.max_deviation) {
+                    best = Some(SmoothFit { curve: d, max_deviation: far });
+                }
+            }
+        }
+        best
+    };
+    // removing spare knots answers exactly when the curve was only refined
+    let mut thin = c.clone();
+    let mut again = true;
+    while again && thin.cvs.len() > thin.deg + 1 {
+        again = false;
+        let mut interior: Vec<f64> = Vec::new();
+        for &u in thin.knots.iter().skip(thin.deg + 1).take(thin.cvs.len()) {
+            if !interior.iter().any(|x| *x == u) {
+                interior.push(u);
+            }
+        }
+        for u in interior {
+            let r = crate::nurbs_curve::remove_knot(&thin, u, 1, tol.min(1e-7));
+            if r.removed > 0 {
+                thin = r.curve;
+                again = true;
+            }
+        }
+    }
+    let mut found: Option<SmoothFit> = None;
+    if thin.cvs.len() < have && thin.deg == p {
+        let d = crate::nurbs_curve::reparam(&thin, 0.0, 1.0);
+        let same = |x: [f64; 3], y: Option<[f64; 3]>| -> bool {
+            match y {
+                None => true,
+                Some(y) => {
+                    let l = v::len(&x);
+                    l > 0.0 && {
+                        let nx = [x[0] / l, x[1] / l, x[2] / l];
+                        v::dist(&nx, &y) <= 1e-6
+                    }
+                }
+            }
+        };
+        let kept = same(crate::nurbs_curve::derivs(&d, 0.0, 1)[1], t0) && same(crate::nurbs_curve::derivs(&d, 1.0, 1)[1], t1);
+        let far = if kept { far_between(c, &d, s, tol) } else { f64::INFINITY };
+        if far <= tol && d.cvs.len() <= max_points {
+            found = Some(SmoothFit { curve: d, max_deviation: far });
+        }
+    }
+    let limit = match &found {
+        Some(f) => top.min(f.curve.cvs.len().saturating_sub(1)),
+        None => top,
+    };
+    let mut failed = min as i64 - 1;
+    let mut n = min;
+    while n <= limit {
+        let hit = attempt(n);
+        if hit.is_none() {
+            failed = n as i64;
+            let next = if n < 40 || n == limit { n + 1 } else { limit.min((n as f64 * 1.12).ceil() as usize) };
+            if next <= n {
+                break;
+            }
+            n = next;
+            continue;
+        }
+        let mut m = (failed + 1) as usize;
+        while m < n {
+            if let Some(e) = attempt(m) {
+                return Some(e);
+            }
+            m += 1;
+        }
+        return hit;
+    }
+    found
+}
+
+pub struct RebuildTol {
+    pub curve: Curve,
+    pub points: usize,
+    pub max_deviation: f64,
+}
+
+/// `rebuildToTolerance(c, tol, {degree, maxPoints})`: the fewest control points within tol, ends and end tangents kept,
+/// corners kept; None when nothing with fewer points than the original does it.
+pub fn rebuild_to_tolerance(c: &Curve, tol: f64, degree: usize, max_points: usize) -> Result<Option<RebuildTol>, &'static str> {
+    if !(tol > 0.0) {
+        return Err("nurbs.err.rebuild_tol");
+    }
+    let cuts = corners(c, 1e-3);
+    if cuts.is_empty() {
+        return Ok(rebuild_smooth(c, tol, degree, max_points).map(|r| RebuildTol {
+            points: r.curve.cvs.len(),
+            curve: r.curve,
+            max_deviation: r.max_deviation,
+        }));
+    }
+    let mut pieces: Vec<Curve> = Vec::new();
+    let mut rest = c.clone();
+    for u in cuts {
+        let (l, r) = crate::nurbs_curve::split(&rest, u)?;
+        pieces.push(l);
+        rest = r;
+    }
+    pieces.push(rest);
+    let mut done_curves: Vec<Curve> = Vec::new();
+    let mut max_dev = 0.0_f64;
+    for x in pieces {
+        match rebuild_smooth(&x, tol, degree, max_points) {
+            Some(r) => {
+                if r.max_deviation > max_dev {
+                    max_dev = r.max_deviation;
+                }
+                done_curves.push(r.curve);
+            }
+            None => done_curves.push(x),
+        }
+    }
+    let curve = crate::nurbs_curve::join(&done_curves, tol)?;
+    if curve.cvs.len() >= c.cvs.len() || curve.cvs.len() > max_points {
+        return Ok(None);
+    }
+    Ok(Some(RebuildTol { points: curve.cvs.len(), curve, max_deviation: max_dev }))
 }
