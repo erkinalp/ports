@@ -521,6 +521,16 @@ pub fn size_text(b: f64) -> String {
     format!("{:.1} MB", b / 1048576.0)
 }
 
+/// keep-store.js `fail(e)`: the IndexedDB error name to the store's own code — quota is "full", an absent or blocked
+/// database is "unavailable", anything else "failed".
+pub fn keep_fail_code(name: Option<&str>) -> &'static str {
+    match name {
+        Some("QuotaExceededError") => "full",
+        Some("unavailable") => "unavailable",
+        _ => "failed",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -734,5 +744,13 @@ mod tests {
         assert_eq!(size_text(1536.0), "1.5 KB");
         assert_eq!(size_text(20480.0), "20 KB");
         assert_eq!(size_text(2097152.0), "2.0 MB");
+    }
+
+    #[test]
+    fn the_keep_store_error_codes_match() {
+        assert_eq!(keep_fail_code(Some("QuotaExceededError")), "full");
+        assert_eq!(keep_fail_code(Some("unavailable")), "unavailable");
+        assert_eq!(keep_fail_code(Some("AbortError")), "failed");
+        assert_eq!(keep_fail_code(None), "failed");
     }
 }
