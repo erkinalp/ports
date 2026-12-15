@@ -6,7 +6,8 @@
     clippy::arithmetic_side_effects,
     clippy::too_many_lines,
     clippy::cast_possible_truncation,
-    clippy::cast_sign_loss
+    clippy::cast_sign_loss,
+    clippy::needless_range_loop
 )]
 use serde_json::{Map, Value, json};
 
@@ -396,6 +397,100 @@ pub fn problems_of(
     out
 }
 
+/// `floorWeights(model, entries, floors)`: the vertical load of each floor (N) from scaled cases, the total and the
+/// ground share. Frame-only (plates' own weight/area loads need prepareShell).
+pub fn floor_weights(model: &Value, entries: &Value, floors: &Value) -> Value {
+    let prep = crate::frame_solve::prepare(model, None);
+    if prep.get("error").is_some_and(|e| !e.is_null()) {
+        let code = prep.pointer("/error/code").and_then(Value::as_str).unwrap_or("no-solution").to_string();
+        return json!({ "ok": false, "error": code });
+    }
+    let cases = model.get("cases").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut list = Vec::new();
+    for e in entries.as_array().into_iter().flatten() {
+        let cid = e.get("id").and_then(Value::as_str).unwrap_or("");
+        let f = e.get("f").and_then(Value::as_f64).unwrap_or(0.0);
+        if f == 0.0 {
+            continue;
+        }
+        if let Some(c) = cases.iter().find(|c| c.get("id").and_then(Value::as_str) == Some(cid)) {
+            let mut c2 = c.clone();
+            if let Some(loads) = c.get("loads").and_then(Value::as_array) {
+                c2["loads"] =
+                    json!(loads.iter().filter(|l| l.get("type").and_then(Value::as_str) != Some("area")).cloned().collect::<Vec<_>>());
+            }
+            list.push(json!({ "c": c2, "f": f }));
+        }
+    }
+    let ls = crate::frame_solve::load_set(&prep, &Value::Array(list));
+    let nn = prep.get("nn").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let node_f: Vec<f64> = ls["nodeF"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+    let mut fz: Vec<f64> = (0..nn).map(|k| node_f.get(6 * k + 2).copied().unwrap_or(0.0)).collect();
+    let mem_loads: Vec<Vec<Value>> =
+        ls["memLoads"].as_array().into_iter().flatten().map(|a| a.as_array().cloned().unwrap_or_default()).collect();
+    for (k, e) in prep.get("mem").and_then(Value::as_array).into_iter().flatten().enumerate() {
+        let i = e.get("i").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let j = e.get("j").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let l = e.pointer("/ax/L").and_then(Value::as_f64).unwrap_or(0.0);
+        let ex: Vec<f64> = e.pointer("/ax/ex").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+        let ey: Vec<f64> = e.pointer("/ax/ey").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+        let ez: Vec<f64> = e.pointer("/ax/ez").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+        for pz in mem_loads.get(k).map(Vec::as_slice).unwrap_or(&[]) {
+            let p = crate::frame_solve::equivalent_loads(pz, l);
+            let g = |a: &Vec<f64>, idx: usize| a.get(idx).copied().unwrap_or(0.0);
+            if let Some(pa) = p.as_array() {
+                let pv = |idx: usize| pa.get(idx).and_then(Value::as_f64).unwrap_or(0.0);
+                fz[i] += g(&ex, 2) * pv(0) + g(&ey, 2) * pv(1) + g(&ez, 2) * pv(2);
+                fz[j] += g(&ex, 2) * pv(6) + g(&ey, 2) * pv(7) + g(&ez, 2) * pv(8);
+            }
+        }
+    }
+    let mut fl: Vec<Value> = floors.as_array().cloned().unwrap_or_default();
+    fl.sort_by(|a, b| a.get("z").and_then(Value::as_f64).unwrap_or(0.0).total_cmp(&b.get("z").and_then(Value::as_f64).unwrap_or(0.0)));
+    let mut weights: Map<String, Value> = Map::new();
+    for f in &fl {
+        weights.insert(f.get("id").and_then(Value::as_str).unwrap_or("").to_string(), json!(0.0));
+    }
+    let p: Vec<[f64; 3]> = prep
+        .get("P")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|q| {
+            let a = q.as_array();
+            [
+                a.and_then(|a| a.first()).and_then(Value::as_f64).unwrap_or(0.0),
+                a.and_then(|a| a.get(1)).and_then(Value::as_f64).unwrap_or(0.0),
+                a.and_then(|a| a.get(2)).and_then(Value::as_f64).unwrap_or(0.0),
+            ]
+        })
+        .collect();
+    let mut base = f64::INFINITY;
+    for s in model.get("supports").and_then(Value::as_array).into_iter().flatten() {
+        if let Some(n) = s.get("node").and_then(Value::as_str).and_then(|id| prep.pointer(&format!("/idx/{id}"))).and_then(Value::as_u64) {
+            base = base.min(p.get(n as usize).map(|q| q[2]).unwrap_or(0.0));
+        }
+    }
+    let (mut ground, mut total) = (0.0f64, 0.0f64);
+    for k in 0..nn {
+        let z = p.get(k).map(|q| q[2]).unwrap_or(0.0);
+        let w = -fz[k];
+        total += w;
+        if fl.is_empty() || z <= base + 1.0 {
+            ground += w;
+            continue;
+        }
+        let up = fl.iter().find(|f| f.get("z").and_then(Value::as_f64).unwrap_or(0.0) >= z - 1.0).or_else(|| fl.last());
+        if let Some(up) = up
+            && let Some(id) = up.get("id").and_then(Value::as_str)
+        {
+            let old = weights.get(id).and_then(Value::as_f64).unwrap_or(0.0);
+            weights.insert(id.to_string(), json!(old + w));
+        }
+    }
+    json!({ "ok": true, "weights": Value::Object(weights), "total": total, "ground": ground })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -515,5 +610,20 @@ mod tests {
         assert_eq!(probs[2]["msg"]["vars"]["ratio"].as_f64(), Some(120.0));
         assert_eq!(probs[2]["req"]["value"].as_f64(), Some(10.0));
         assert_eq!(probs[2]["found"]["value"].as_f64(), Some(12.5));
+        let fixb = json!([true, true, true, true, true, true]);
+        let model = json!({
+            "format": "cadcraft-frame", "version": 1,
+            "nodes": [{ "id": "n1", "x": 0, "y": 0, "z": 0 }, { "id": "n2", "x": 0, "y": 0, "z": 4000 }],
+            "materials": [{ "id": "m1", "E": 200000, "G": 77000, "rho": 7850 }],
+            "sections": [{ "id": "s1", "A": 9000, "Iy": 3.2e8, "Iz": 2.1e7, "J": 1.1e6 }],
+            "members": [{ "id": "c1", "i": "n1", "j": "n2", "section": "s1", "material": "m1", "roll": 0, "rel": { "i": [false,false,false,false,false,false], "j": [false,false,false,false,false,false] } }],
+            "supports": [{ "node": "n1", "fix": fixb }],
+            "cases": [{ "id": "c1", "name": "D", "kind": "dead", "selfWeight": 0, "loads": [{ "type": "node", "node": "n2", "F": [0, 0, -10000, 0, 0, 0] }] }], "combos": []
+        });
+        let fw = floor_weights(&model, &json!([{ "id": "c1", "f": 1.0 }]), &json!([{ "id": "F1", "name": "F1", "z": 4000.0, "w": 0.0 }]));
+        assert_eq!(fw["ok"], json!(true));
+        assert_eq!(fw["weights"]["F1"].as_f64(), Some(10000.0));
+        assert_eq!(fw["total"].as_f64(), Some(10000.0));
+        assert_eq!(fw["ground"].as_f64(), Some(0.0));
     }
 }

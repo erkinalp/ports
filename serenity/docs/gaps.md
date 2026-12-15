@@ -337,6 +337,11 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   returns results keyed case:<id>/combo:<id> with prep/dofs/band/warnings. Second-order requests return
   second-order-not-supported; plates remain prepareShell. 1 test against node oracle (u case -0.005208333333333333,
   combo -0.010416666666666666, combo name/kind).
+- **D71, floor weights (FP14.detailcraft.69).** `cc_detail::frame_concrete::floor_weights` prepares the frame, solves scaled
+  cases through loadSet/equivalentLoads, sums vertical node forces and member load components at each node, sorts floors,
+  assigns each node's weight to the floor at/above it (ground share below base+1), and returns weights/total/ground.
+  Frame-only; plates' self-weight/area loads need prepareShell. 1 test against node oracle (F1 10000, total 10000,
+  ground 0).
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
