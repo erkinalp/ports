@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 80
+
+- `FP14.modelcraft.80`: **cc-nurbs join** (0.8 SU.747b): `join(curves, tol)` joins curves end to start (turning each next
+  one round when its far end is the near one, or reversing the first when that makes the meet), raises each piece to
+  the highest degree, reparameterises by arc length, scales homogeneous weights so the shared weight matches and
+  averages the shared control point, with `nurbs.err.cv_count`/`join_gap`; test joins two lines end to end (length 2,
+  endpoints), joins a reversed piece to the first, and refuses a gap / empty list. All 6 nurbs_curve tests pass. Open:
+  surface.js, construct/fit, maps/comb/isoLines/deviation, the meshes; print-split splitForPrint/connectors/numbers/
+  sheet/zip and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 79
 
 - `FP14.modelcraft.79`: **cc-nurbs removeKnot and the knot-removal pass** (0.8 SU.747b): `remove_knot` (A5.8: homogeneous

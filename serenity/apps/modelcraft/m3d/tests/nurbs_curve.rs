@@ -164,3 +164,23 @@ fn curve_remove_knot() {
         assert!(close3(point(&e, u), point(&q, u), 1e-12));
     }
 }
+
+#[test]
+fn curve_join() {
+    let a = line([0.0, 0.0, 0.0], [1.0, 0.0, 0.0]);
+    let b = line([1.0, 0.0, 0.0], [2.0, 0.0, 0.0]);
+    let j = join(&[a.clone(), b.clone()], 1e-6).unwrap();
+    assert_eq!(j.deg, 1);
+    assert!((arc_length(&j, None, None) - 2.0).abs() < 1e-9, "joined length 2");
+    let (a0, a1) = ends_of(&j);
+    assert!(close3(a0, [0.0, 0.0, 0.0], 1e-9) && close3(a1, [2.0, 0.0, 0.0], 1e-9));
+    // a reversed second piece is turned round to meet the first
+    let r = reverse(&b);
+    let j2 = join(&[a.clone(), r], 1e-6).unwrap();
+    let (_, e2) = ends_of(&j2);
+    assert!(close3(e2, [2.0, 0.0, 0.0], 1e-9), "reversed piece joined end to start");
+    // a gap is refused
+    let gap = line([3.0, 0.0, 0.0], [4.0, 0.0, 0.0]);
+    assert_eq!(join(&[a, gap], 1e-6).err(), Some("nurbs.err.join_gap"));
+    assert_eq!(join(&[], 1e-6).err(), Some("nurbs.err.cv_count"));
+}

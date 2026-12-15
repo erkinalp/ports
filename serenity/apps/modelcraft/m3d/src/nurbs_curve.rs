@@ -1002,3 +1002,75 @@ pub fn reduce(c: &Curve, tol: f64) -> Option<(Curve, f64)> {
     }
     Some((out, err))
 }
+
+/// `join(curves, tol)`: join curves end to start (turning each next one round when its far end is the near one) into
+/// one curve, C0 at the joints; each piece is degree-raised to the highest degree and reparameterised by arc length.
+pub fn join(curves: &[Curve], tol: f64) -> Result<Curve, &'static str> {
+    if curves.is_empty() {
+        return Err("nurbs.err.cv_count");
+    }
+    let mut list: Vec<Curve> = vec![curves[0].clone()];
+    for i in 1..curves.len() {
+        let prev_end = ends_of(&list[i - 1]).1;
+        let e = ends_of(&curves[i]);
+        if v::dist(&prev_end, &e.0) <= tol {
+            list.push(curves[i].clone());
+        } else if v::dist(&prev_end, &e.1) <= tol {
+            list.push(reverse(&curves[i]));
+        } else if i == 1 && v::dist(&ends_of(&list[0]).0, &e.0) <= tol {
+            list[0] = reverse(&list[0]);
+            list.push(curves[i].clone());
+        } else if i == 1 && v::dist(&ends_of(&list[0]).0, &e.1) <= tol {
+            list[0] = reverse(&list[0]);
+            list.push(reverse(&curves[i]));
+        } else {
+            return Err("nurbs.err.join_gap");
+        }
+    }
+    let p = list.iter().map(|c| c.deg).max().unwrap_or(1);
+    let lens: Vec<f64> = list.iter().map(|c| arc_length(c, None, None).max(1e-12)).collect();
+    let total: f64 = lens.iter().sum();
+    let mut at = 0.0;
+    let mut knots: Vec<f64> = Vec::new();
+    let mut pw: Vec<[f64; 4]> = Vec::new();
+    for (i, c0) in list.iter().enumerate() {
+        let mut c = elevate(c0, p - c0.deg)?;
+        c = reparam(&c, at / total, (at + lens[i]) / total);
+        at += lens[i];
+        let mut h = hcvs(&c);
+        if pw.is_empty() {
+            knots = c.knots.clone();
+            pw = h;
+            continue;
+        }
+        let last_w = pw.last().map(|q| q[3]).unwrap_or(1.0);
+        let first_w = h.first().map(|q| q[3]).unwrap_or(1.0);
+        let f = last_w / first_w;
+        for q in h.iter_mut() {
+            for x in q.iter_mut() {
+                *x *= f;
+            }
+        }
+        let lp = *pw.last().unwrap_or(&[0.0; 4]);
+        let h0 = h[0];
+        let nb = *pw.last().unwrap_or(&[0.0; 4]);
+        let _ = lp;
+        if let Some(l) = pw.last_mut() {
+            *l = [(nb[0] + h0[0]) * 0.5, (nb[1] + h0[1]) * 0.5, (nb[2] + h0[2]) * 0.5, (nb[3] + h0[3]) * 0.5];
+        }
+        pw.extend_from_slice(&h[1..]);
+        let keep = knots.len().saturating_sub(1);
+        knots.truncate(keep);
+        knots.extend_from_slice(c.knots.get(p + 1..).unwrap_or(&[]));
+    }
+    if let Some(l) = knots.last_mut() {
+        *l = 1.0;
+    }
+    let len = knots.len();
+    for i in 0..=p {
+        if len > i {
+            knots[len - 1 - i] = 1.0;
+        }
+    }
+    Ok(from_h(p, &knots, &pw))
+}
