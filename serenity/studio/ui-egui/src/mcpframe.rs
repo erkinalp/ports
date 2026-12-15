@@ -153,11 +153,8 @@ impl ModelView {
                             .tris
                             .iter()
                             .map(|t| {
-                                json!([
-                                    [t[0][0] + part.dx, t[0][1] + part.dy, t[0][2]],
-                                    [t[1][0] + part.dx, t[1][1] + part.dy, t[1][2]],
-                                    [t[2][0] + part.dx, t[2][1] + part.dy, t[2][2]]
-                                ])
+                                let m = |q0: f64, q1: f64, q2: f64| json!([(q0 + part.dx) / 1000.0, (q1 + part.dy) / 1000.0, q2 / 1000.0]);
+                                json!([m(t[0][0], t[0][1], t[0][2]), m(t[1][0], t[1][1], t[1][2]), m(t[2][0], t[2][1], t[2][2])])
                             })
                             .collect();
                         let kind = if part.mesh { "mesh" } else { "group" };

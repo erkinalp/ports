@@ -143,6 +143,31 @@ impl ModelView {
     }
 
     /// The solids the dialog would place: one bin/open box or the baseplate pieces laid 15 mm apart.
+    /// The plates already holding something (ps-plates.js usedPlates): placements in the open context whose centre
+    /// falls on a bed-sized plate, counted from the left. Boxes are model metres, the bed mm.
+    fn gb_used_plates(&self, bed_w: f64, bed_d: f64) -> usize {
+        let Some(ctx) = self.tools.host.model.context(&self.tools.host.path) else { return 0 };
+        let Some(dd) = self.tools.host.model.def(&ctx.def) else { return 0 };
+        let step = bed_w + (bed_w * 0.2).round().max(30.0);
+        let mut n = 0usize;
+        for inst in dd.insts.values() {
+            if inst.hidden {
+                continue;
+            }
+            let Some(bb) = self.tools.host.model.bbox(&inst.def, &inst.m) else { continue };
+            let cx = (bb.min[0] + bb.max[0]) / 2.0 * 1000.0;
+            let cy = (bb.min[1] + bb.max[1]) / 2.0 * 1000.0;
+            if cy < -0.01 || cy > bed_d + 0.01 {
+                continue;
+            }
+            let i = ((cx + 0.01) / step).floor();
+            if i >= 0.0 && i < 100.0 && cx - i * step <= bed_w + 0.01 {
+                n = n.max(i as usize + 1);
+            }
+        }
+        n
+    }
+
     pub fn gridbin_build(&self, d: &GridBinDlg) -> Result<Vec<GridPart>, String> {
         let (kind, o) = self.gb_opts(d)?;
         let mut ops = cc_io_m3d::gridbin_bool::ManifoldBool;
@@ -198,14 +223,22 @@ impl ModelView {
                         self.print(mt("gridbin.err.bedd", &[]));
                         return Some(Ok(()));
                     };
-                    per_plate_layout(&mut parts, bw, bd);
+                    let first = self.gb_used_plates(bw, bd);
+                    per_plate_layout(&mut parts, bw, bd, first);
                 }
                 let path = self.tools.host.path.clone();
                 let mut placed: Vec<f64> = Vec::new();
                 let label = mt("gridbin.undo", &[]);
                 let r = self.tools.host.model.change(&label, |m| {
                     for part in &parts {
-                        let polys: Vec<Value> = part.tris.iter().map(|t| json!([t[0], t[1], t[2]])).collect();
+                        let polys: Vec<Value> = part
+                            .tris
+                            .iter()
+                            .map(|t| {
+                                let m = |q: [f64; 3]| json!([q[0] / 1000.0, q[1] / 1000.0, q[2] / 1000.0]);
+                                json!([m(t[0]), m(t[1]), m(t[2])])
+                            })
+                            .collect();
                         let kind = if part.mesh { "mesh" } else { "group" };
                         let id = cc_m3d::mesh::mesh_def(m, &polys, Some(&part.name), kind, &[]);
                         let ctx = m.context(&path).ok_or(cc_m3d::Error::Type)?;
@@ -514,7 +547,7 @@ impl ModelView {
 
 /// 0.14 MW.474 (plate-pieces-mc.js layout + ps-plates.js piecePlates): every piece square in the middle of a print plate
 /// of its own, plates in a row to the right; an oversize piece goes beside the plates. The bed is the dialog's.
-fn per_plate_layout(parts: &mut [GridPart], bed_w: f64, bed_d: f64) {
+fn per_plate_layout(parts: &mut [GridPart], bed_w: f64, bed_d: f64, first: usize) {
     const MAX_PLATES: usize = 100;
     const E: f64 = 0.01;
     let step = bed_w + (bed_w * 0.2).round().max(30.0);
@@ -533,7 +566,7 @@ fn per_plate_layout(parts: &mut [GridPart], bed_w: f64, bed_d: f64) {
             if lo[0].is_finite() { Some(([lo[0], lo[1], lo[2], 0.0], [hi[0], hi[1], hi[2], 0.0])) } else { None }
         })
         .collect();
-    let mut n = 0usize;
+    let mut n = first;
     let mut shifts: Vec<Option<[f64; 3]>> = vec![None; parts.len()];
     let mut over: Vec<usize> = Vec::new();
     for (i, b) in boxes.iter().enumerate() {

@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 62
+
+- `FP14.modelcraft.62`: **grid bin used plates and placement units** (0.14 MW.474): `gb_used_plates` counts the plates
+  already holding something from the open context's placement boxes (model metres → bed mm, plate step and centre test
+  like ps-plates.js usedPlates) and the per-plate layout starts after them; the grid bin, picture frame and vase dialogs
+  now divide their mm geometry by 1000 when placing (the JS placeParts) instead of creating raw-mm parts. Open: the
+  print stage's live bed and storing the plate count with the model.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 61
 
 - `FP14.modelcraft.61`: the grid bin dialog's **preview and plan show the per-plate offsets** (0.14 MW.474): when One piece
