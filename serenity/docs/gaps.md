@@ -210,7 +210,8 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   and toolbar entry, `sh.*` catalog strings, click test). FP14.modelcraft.46 adds letters (A-Z, 0-9 with height/depth sizes) and the five starter models to the shelf panel;
   Insert places a letter solid through text3d.text_def or a starter as a group of its mesh parts. FP14.modelcraft.47 adds tool placement of letters (text3d.text_def, bbox centred on the click) and starters (a group of
   their parts) through Tools::shapes_kind/shapes_letter/shapes_start fed by the panel; the tool test covers box,
-  nameTag and letter A. Open: drag from the panel, My shapes, icon pictures.
+  nameTag and letter A. FP14.modelcraft.49 adds the icon pictures: each recipe and starter tile draws its icon_faces in a 52 px clickable box with the
+  selected border, and the letters are larger buttons. Open: drag from the panel and My shapes.
 - **ModelCraft set face angle (FP14.modelcraft.19, 0.14.0 / MW.505).** `cc_m3d::faceangle` ports `face-angle.js`:
   `parseAngle` (degrees, rise:run, percent, signed change), `angleFromLevel`, `hingeOffer`, `faceAnglePlan` /
   `setFaceAngle` (turned plane meets each corner's neighbor planes, coplanar-merge refusal, flat/curved/hinge checks,

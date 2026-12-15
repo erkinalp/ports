@@ -343,7 +343,9 @@ impl ModelView {
                     let chars: Vec<char> = cc_m3d::shapesextra::LETTERS.chars().collect();
                     ui.horizontal_wrapped(|ui| {
                         for ch in chars {
-                            if ui.selectable_label(d.kind == "letter" && d.letter == ch.to_string(), ch.to_string()).clicked() {
+                            let sel = d.kind == "letter" && d.letter == ch.to_string();
+                            let resp = ui.add(egui::Button::new(egui::RichText::new(ch.to_string()).size(18.0)).frame(sel));
+                            if resp.clicked() {
                                 a = Some(format!("shapes-letter:{ch}"));
                             }
                         }
@@ -354,7 +356,7 @@ impl ModelView {
                             let key = format!("sh.start.{}", kebab(id));
                             let label = mt(&key, &[]);
                             let label = if label == key { (*id).to_string() } else { label };
-                            if ui.selectable_label(d.kind == "starter" && d.start == *id, label).clicked() {
+                            if starter_tile(ui, id, &label, d.kind == "starter" && d.start == *id) {
                                 a = Some(format!("shapes-start:{id}"));
                             }
                         }
@@ -368,10 +370,10 @@ impl ModelView {
                         })
                         .cloned()
                         .collect();
-                    egui::ScrollArea::vertical().max_height(160.0).show(ui, |ui| {
+                    egui::ScrollArea::vertical().max_height(180.0).show(ui, |ui| {
                         ui.horizontal_wrapped(|ui| {
                             for (id, label) in &list {
-                                if ui.selectable_label(d.kind == "shape" && d.id == *id, label).clicked() {
+                                if shape_tile(ui, id, label, d.kind == "shape" && d.id == *id) {
                                     a = Some(format!("shapes-pick:{id}"));
                                 }
                             }
@@ -427,4 +429,62 @@ fn shape_label(id: &str) -> String {
     let key = format!("sh.shape.{}", kebab(id));
     let n = mt(&key, &[]);
     if n == key { id.to_string() } else { n }
+}
+
+/// Draw the recipe's small picture (its icon faces) inside a clickable 52 px tile.
+fn shape_tile(ui: &mut egui::Ui, id: &str, label: &str, selected: bool) -> bool {
+    let mut clicked = false;
+    ui.vertical(|ui| {
+        let (resp, painter) = ui.allocate_painter(egui::vec2(52.0, 52.0), egui::Sense::click());
+        let r = resp.rect;
+        painter.rect_filled(r, 2.0, egui::Color32::from_rgb(0xf4, 0xf4, 0xf4));
+        if selected {
+            painter.rect_stroke(r, 2.0, egui::Stroke::new(1.5, egui::Color32::from_rgb(0x2f, 0x7f, 0xb0)), egui::StrokeKind::Inside);
+        }
+        if let Some(sh) = cc_m3d::shapeshelf::make_shape(id, cc_m3d::shapeshelf::default_sizes(id).as_ref()) {
+            draw_icon(&painter, r, &sh);
+        }
+        if resp.clicked() {
+            clicked = true;
+        }
+        ui.label(egui::RichText::new(label).small());
+    });
+    clicked
+}
+
+fn starter_tile(ui: &mut egui::Ui, id: &str, label: &str, selected: bool) -> bool {
+    let mut clicked = false;
+    ui.vertical(|ui| {
+        let (resp, painter) = ui.allocate_painter(egui::vec2(52.0, 52.0), egui::Sense::click());
+        let r = resp.rect;
+        painter.rect_filled(r, 2.0, egui::Color32::from_rgb(0xf4, 0xf4, 0xf4));
+        if selected {
+            painter.rect_stroke(r, 2.0, egui::Stroke::new(1.5, egui::Color32::from_rgb(0x2f, 0x7f, 0xb0)), egui::StrokeKind::Inside);
+        }
+        if let Some(solid) = cc_m3d::shapesextra::start_solid(id) {
+            draw_icon(&painter, r, &solid);
+        }
+        if resp.clicked() {
+            clicked = true;
+        }
+        ui.label(egui::RichText::new(label).small());
+    });
+    clicked
+}
+
+fn draw_icon(painter: &egui::Painter, r: egui::Rect, solid: &cc_m3d::shapeshelf::Shape) {
+    let side = r.width().min(r.height()) * 0.92;
+    let ox = r.min.x + (r.width() - side) / 2.0;
+    let oy = r.min.y + (r.height() - side) / 2.0;
+    for f in cc_m3d::shapesplace::icon_faces(solid) {
+        if f.loop_.len() < 3 {
+            continue;
+        }
+        let g = (70.0 + 150.0 * f.shade).round() as i32;
+        let fill = egui::Color32::from_rgb((g - 20).clamp(0, 255) as u8, g.clamp(0, 255) as u8, (g + 25).clamp(0, 255) as u8);
+        let stroke =
+            egui::Color32::from_rgb((g as f32 * 0.45).round() as u8, (g as f32 * 0.5).round() as u8, (g as f32 * 0.6).round() as u8);
+        let pts: Vec<egui::Pos2> = f.loop_.iter().map(|p| egui::Pos2::new(ox + p[0] as f32 * side, oy + p[1] as f32 * side)).collect();
+        painter.add(egui::Shape::convex_polygon(pts, fill, egui::Stroke::new(0.6, stroke)));
+    }
 }

@@ -21,6 +21,12 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 49
+
+- `FP14.modelcraft.49`: the Shapes shelf's **icon pictures** (0.14 MW.445): each recipe and starter is drawn as a 52 px
+  clickable tile from `shapesplace::icon_faces` (flat-shaded faces, a selection border), the label underneath, and the
+  letters are larger buttons. Open: drag from the panel and My shapes.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 48
 
 - `FP14.modelcraft.48`: the Vase dialog's **drawn profile entry and outline picker** (0.13 MW.101): a text field of
