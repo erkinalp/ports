@@ -29,8 +29,7 @@ pub fn platform_command(cv: &mut CivilView, name: &str) -> Result<(), String> {
         let Some(design) = graded.surface.as_ref() else { return Err("civil.platform: grade a pad first (no proposed surface)".into()) };
         let cell = d.get("cell").and_then(Value::as_f64).filter(|x| x.is_finite()).unwrap_or(0.0);
         let max_cells = d.get("maxCells").and_then(Value::as_f64).filter(|x| x.is_finite()).unwrap_or(4e6);
-        let regions: Vec<Vec<P2>> =
-            graded.regions.iter().filter_map(|r| r.as_ref()).map(|poly| poly.iter().map(|p| P2 { x: p.x, y: p.y }).collect()).collect();
+        let regions: Vec<Vec<P2>> = graded.all_regions().iter().map(|poly| poly.iter().map(|p| P2 { x: p.x, y: p.y }).collect()).collect();
         let reg = if regions.is_empty() { None } else { Some(regions.as_slice()) };
         let m = pf::depth_map(g, design, cell, reg, None, max_cells);
         let gets = |k: &str| m.get(k).and_then(Value::as_f64).unwrap_or(0.0);
@@ -61,8 +60,7 @@ pub fn platform_command(cv: &mut CivilView, name: &str) -> Result<(), String> {
             return Err("civil.platform: free.line needs two or more points".into());
         }
         let graded = cv.project.graded();
-        let regions: Vec<Vec<P2>> =
-            graded.regions.iter().filter_map(|r| r.as_ref()).map(|poly| poly.iter().map(|p| P2 { x: p.x, y: p.y }).collect()).collect();
+        let regions: Vec<Vec<P2>> = graded.all_regions().iter().map(|poly| poly.iter().map(|p| P2 { x: p.x, y: p.y }).collect()).collect();
         let reg = if regions.is_empty() { None } else { Some(regions.as_slice()) };
         let sec = pf::free_section(g, graded.surface.as_deref(), &line, reg);
         let cut = sec.get("cut").and_then(Value::as_f64).unwrap_or(0.0);

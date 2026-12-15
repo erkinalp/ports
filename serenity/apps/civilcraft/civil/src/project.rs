@@ -116,8 +116,18 @@ pub struct GradedResult {
     pub errors: Vec<String>,
     pub report_items: Vec<(String, Vec<String>)>,
     pub regions: Vec<Option<Vec<P3>>>,
+    /// the further pieces' regions with the index of the item they belong to (terrains of several objects)
+    pub extra_regions: Vec<(usize, Vec<P3>)>,
     /// per item: id, kind, name, problems, region, info (JSON spread into the item), corridor lines (typed)
     pub items: Vec<GradedItem>,
+}
+impl GradedResult {
+    /// Every region of the surface: the items' own first regions, then the extra pieces'.
+    pub fn all_regions(&self) -> Vec<Vec<P3>> {
+        let mut v: Vec<Vec<P3>> = self.regions.iter().flatten().cloned().collect();
+        v.extend(self.extra_regions.iter().map(|(_, r)| r.clone()));
+        v
+    }
 }
 #[derive(Debug, Clone)]
 pub struct GradedItem {
@@ -152,6 +162,7 @@ impl J for GradedResult {
             "surface": self.surface.as_ref().map(|s| crate::script_ops::surface_view(s)),
             "report": { "notes": self.notes, "errors": self.errors, "items": items },
             "regions": self.regions.j(),
+            "extraRegions": self.extra_regions.iter().map(|(_, r)| r).collect::<Vec<_>>().j(),
             "items": self.items.j(),
         })
     }
@@ -929,6 +940,7 @@ impl Project {
             errors: g.errors,
             report_items: g.items_report.clone(),
             regions: g.regions.clone(),
+            extra_regions: g.extra.clone(),
             items: Vec::new(),
         };
         for (i, info) in g.infos.into_iter().enumerate() {
@@ -974,7 +986,7 @@ impl Project {
         let eg = self.eg();
         let g = self.graded();
         let cor = g.items.iter().find(|x| x.kind == "corridor" && x.id.as_str() == Some(id.as_str()));
-        let regions: Vec<Vec<P3>> = g.regions.iter().flatten().cloned().collect();
+        let regions: Vec<Vec<P3>> = g.all_regions();
         let design = g.surface.as_deref().or(eg.surface.as_ref());
         let is_ground = g.surface.is_none();
         let set = sections::build_sections(
@@ -998,15 +1010,17 @@ impl Project {
         let g = self.graded();
         let eg = self.eg();
         let (Some(gs), Some(es)) = (g.surface.as_ref(), eg.surface.as_ref()) else { return None };
-        let regions: Vec<Vec<P3>> = g.regions.iter().flatten().cloned().collect();
+        let regions: Vec<Vec<P3>> = g.all_regions();
         if regions.is_empty() {
             return None;
         }
         let total = grading::grid_volume(es, gs, cell, Some(&regions), None, 4e6);
         let mut items = Vec::new();
-        for it in &g.items {
+        for (idx, it) in g.items.iter().enumerate() {
             let Some(r) = it.region.as_ref() else { continue };
-            let v = grading::grid_volume(es, gs, total.cell, Some(std::slice::from_ref(r)), None, 4e6);
+            let mut poly: Vec<Vec<P3>> = vec![r.clone()];
+            poly.extend(g.extra_regions.iter().filter(|(o, _)| *o == idx).map(|(_, rr)| rr.clone()));
+            let v = grading::grid_volume(es, gs, total.cell, Some(&poly), None, 4e6);
             let mut m = Map::new();
             m.insert("id".into(), it.id.clone());
             m.insert("name".into(), Value::String(it.name.clone()));

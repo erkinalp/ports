@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Extra piece regions of a grading item** (`FP14.civilcraft.24`): a multi-piece terrain item's further regions are kept
+  in the grading result (`extra_regions`, with their owner) and used by volumes, sections, the platform depth map and the
+  per-item volumes.
 - **Several pieces in one terrain and object filters** (`FP14.civilcraft.23`): a terrain of several pads is one grading item
   with `more` pieces (joined parts kept on `TerrainBuild`, both laid into the proposed surface); terrain filters work
   over design objects: `civil.terrainfilter` match reports objects, `add` / `update` put pads and feature lines into a

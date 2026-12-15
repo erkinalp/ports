@@ -249,8 +249,11 @@ baseline is listed here.
   lines and design objects (`matchingObjects`), `add` puts a filter's matches (feature lines and design objects, e.g.
   pads) into a terrain and remembers the filter, `update` picks up newly matching objects, all in one undo step; 1 test
   from terrains-1203 (two pads in one terrain: 110 and 108, two parts; terrains-only lays both in with ground between)
-  and a UI command test. Note: `GradedResult.regions` still holds one region per item (the extra pieces' regions are
-  not added to it), while their surfaces/points/breaklines are laid in. **Updated by FP14.civilcraft.22:** terrain objects — a terrain
+  and a UI command test. **Updated by FP14.civilcraft.24:** the extra pieces' regions are kept — grading `Graded.extra`
+  holds `(item index, region)`, `GradedResult.extra_regions` carries them (JSON `extraRegions`), and `GradedResult::all_regions`
+  returns the items' regions plus the extra pieces' for `volumes`, `sections`, `civil.platform`'s depth map, and the per-item
+  volume now unions the item's own region with its extra regions. Test: the two-pad terrain has one extra region covering
+  the second pad, two regions overall, and its volume item has fill. **Updated by FP14.civilcraft.22:** terrain objects — a terrain
   made of design objects now has object parts: `designObjects` (pads), `objectPart("pad", id)` (the pad's own `padPatch`
   surface, built with its boundary; counts/stats/data/object), `joinedBuild` (its own lines + each object as parts joined
   through `joinParts`), `terrainsOfObject`, `proposedFromTerrains`, `objectsOutsideTerrains`; `terrainBuilt` joins them; a

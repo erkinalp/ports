@@ -576,4 +576,20 @@ fn a_terrain_made_of_two_pads_and_the_object_filter() {
     near(gs.elevation_at(135.0, 115.0, 1e-9).unwrap_or(f64::NAN), 108.0, 1e-6, "second part laid in");
     near(gs.elevation_at(60.0, 60.0, 1e-9).unwrap_or(f64::NAN), 110.0, 1e-6, "first part laid in");
     near(gs.elevation_at(180.0, 20.0, 1e-9).unwrap_or(f64::NAN), 100.0, 1e-6, "ground between");
+    assert_eq!(g.extra_regions.len(), 1, "the second piece's region is kept with its owner item");
+    assert_eq!(g.extra_regions[0].0, g.items.iter().position(|i| i.id == json!("tn1")).unwrap_or(usize::MAX));
+    let extra = &g.extra_regions[0].1;
+    let (mut x0, mut y0, mut x1, mut y1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+    for q in extra {
+        x0 = x0.min(q.x);
+        y0 = y0.min(q.y);
+        x1 = x1.max(q.x);
+        y1 = y1.max(q.y);
+    }
+    assert!(x0 <= 135.0 && x1 >= 135.0 && y0 <= 115.0 && y1 >= 115.0, "the extra region covers the second pad");
+    assert_eq!(g.all_regions().len(), 2, "both pieces are in the regions for volume and sections");
+    let v = p.volumes(0.5).expect("volumes over both parts");
+    let items = v.get("items").and_then(Value::as_array).cloned().unwrap_or_default();
+    let tn_item = items.iter().find(|it| it.get("id") == Some(&json!("tn1"))).cloned().unwrap_or(Value::Null);
+    assert!(tn_item.get("fill").and_then(Value::as_f64).unwrap_or(0.0) > 0.0, "the terrain's per-item volume covers its pieces");
 }

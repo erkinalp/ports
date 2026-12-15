@@ -414,6 +414,8 @@ pub struct Graded {
     pub items_report: Vec<(String, Vec<String>)>,
     pub regions: Vec<Option<Vec<P3>>>,
     pub infos: Vec<Value>,
+    /// the further pieces' regions with the index of the item they belong to (0.12 #2167 `extra` / `extraOwner`)
+    pub extra: Vec<(usize, Vec<P3>)>,
 }
 
 /// `gradedSurface(base, basePoints, baseBreaklines, items, build)`; `names` are the items' names (report).
@@ -424,8 +426,15 @@ pub fn graded_surface(
     items: &[(String, Item)],
     build: BuildFn,
 ) -> Graded {
-    let mut out =
-        Graded { surface: None, notes: Vec::new(), errors: Vec::new(), items_report: Vec::new(), regions: Vec::new(), infos: Vec::new() };
+    let mut out = Graded {
+        surface: None,
+        notes: Vec::new(),
+        errors: Vec::new(),
+        items_report: Vec::new(),
+        regions: Vec::new(),
+        infos: Vec::new(),
+        extra: Vec::new(),
+    };
     let mut points: Vec<ZPt> = base_points.to_vec();
     let mut breaklines: Vec<Breakline> = base_breaklines.to_vec();
     let mut surf: Option<Surface> = None;
@@ -449,6 +458,9 @@ pub fn graded_surface(
         let mut failed = false;
         for (pi, piece) in pieces.iter().enumerate() {
             let Some(region) = piece.region.clone().filter(|r| r.len() >= 3 && (pi == 0 || piece.problems.is_empty())) else { continue };
+            if pi > 0 {
+                out.extra.push((out.infos.len().saturating_sub(1), region.clone()));
+            }
             let holes = piece.holes.clone();
             let inside = |x: f64, y: f64| {
                 if piece.base_gap > 0.0 {
