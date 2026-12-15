@@ -280,6 +280,19 @@
   7 cleanName, folderPaths, buildTree, objectsIn, 7 move-object plans, 8 move-folder plans, 3 drop-folder, 4
   remove-folder, 7 searches, 2 stillEmpty).
 
+- **M.8, the issue panel host (`issuelog/host.js`) + the model half of `issues-markup.js`, done.** `cc_markup::issuelog_host`:
+  `sheet_id` (the history's id alphabet, others '_', 80); `FileHost { t, app, read, write, sheets, can_issue, own, stage }`:
+  `get` (cleanHistory(read()), and with an `own` history the merge union without `added`), `set` (cleans, drops the app's own
+  issue ids, calls write with the label), `changes` (changesSince the issue on the app's sheets, null when unknown), `issue`
+  (sheets filtered by spec.sheetIds, planIssue with the app + stage, addIssue, set with the `issues.undo.issue` label);
+  `markup_sheets` (id from the key via sheet_id, number/title, hash = sheet_print({sheet: sheetNo||title}, markup ids +
+  ':' + modified||created)); `mark_records` (a cloud/cloudrect as 'cloud' else 'markup', existing record by target keeps
+  id/ref/status, title = text||label||typeName(type) sliced to 200, sheets = [sheetLabel(sheet)] when non-empty, rev = the
+  issue's code, app 'markupcraft', target, at). 1 test (`tests/issuelog_host.rs`) pinned against the JS modules run under
+  node with Date stubbed (sheetId ×5, host1 get/sheets/changes ×2/issue/get2/written, host2 with own get/set/written/get/
+  issue/written, markupSheets ×3 sheets, markRecords ×3). Open: `issuelog/panel.js` (the DOM panel), `mountMarkupIssues`,
+  and the rest of the UI glue.
+
 - **M.8, the one issue history (`issuelog/history.js`), done.** `cc_markup::issuelog`: FORMAT/VERSION/PURPOSES/RECORD_KINDS/
   RECORD_STATES/REF_PREFIX/LIMITS (500/2000/5000/60000/2000/500); `next_rev` (letters without I,O, AA after Z, numbered
   revisions count up with the same digit width), `text_print` (FNV-1a 32 over UTF-16 units, base 36), `sheet_print`

@@ -70,6 +70,7 @@ pub mod i18n;
 pub mod ids;
 pub mod imagestamp;
 pub mod issuelog;
+pub mod issuelog_host;
 pub mod journal;
 pub mod js;
 pub mod json;
