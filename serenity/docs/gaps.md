@@ -384,6 +384,31 @@ baseline is listed here.
   `merge` key in the project file, `mergeItems` putting a clip boundary on an item's patch, the merge order in
   `gradeItems`, `owned` in `volumes` and `markShown` for the daylight lines / rays / lines / outline that are still drawn.
 
+- **Choosing how points become the ground (FP14.civilcraft.30).** `cc_civil::gridding` is `gridding.js` (0.9 D9.6, 0.9.1
+  ABOS, 0.13 areas and cokriging): `METHODS` (19 entries: twelve height methods, the kriging error and six data metrics),
+  `makeIndex` with its `nearest` ring search, Gaussian elimination with partial pivoting, and every estimator — inverse
+  distance, nearest, moving average, modified Shepard, natural neighbours (Delaunay circumcircles, the cavity's boundary
+  cycle and Laplace weights), polynomial regression, local polynomial, multiquadric RBF, minimum curvature (Briggs),
+  ordinary kriging with a spherical variogram and its sigma, cokriging (one spherical structure, the cross-correlation
+  clamped to ±0.95, second readings with or without a height, a fixed `model` for the hand-worked case), the kriging
+  error surface, the six metrics, and ABOS from Dressler's description (filtering, tensioning, linear tensioning,
+  smoothing with the LES option, the linear fit, the cycle loop). `gridSurface` averages duplicate points, adds breakline
+  points, leaves nodes outside the convex hull and the boundary out, sizes the grid under the node caps, splits each cell
+  along the flatter diagonal, and returns residuals and the notes. Areas take their own method over a band of two cells
+  (smoothstep), over a triangulated whole (`method: 'tin'` with `baseSurface`) or the own method, with their own power /
+  q / acc. The project reads `surface.method` (only a known key) and `gridStep` / `gridPower` / `gridQ` / `gridAcc`, writes
+  them back in the file, and `eg()` builds the ground by the chosen method through `gridEg` with the catalog's report
+  lines (`cv.grid.n.*`, `cv.grid.m.*`, `cv.grid.err.*`), keeping the `se.note.method` line when edits exist. `grid.*`
+  script ops (`methods`, `gridSurface`, `estCokriging`) and 10 tests from test-civilcraft-gridding.mjs,
+  test-civilcraft-abos.mjs and test-civilcraft-cokriging.mjs (the plane for every method, the data points and smooth
+  hill, kriging sigma / minimum curvature convergence, breaklines / boundary / metrics / kriging error, the TIN surface and
+  its contours, ABOS on a plane, an area of its own method, the hand-worked cokriging system with the shift and
+  few-readings rules, the project's saved / reloaded / undone method). Open: the contouring-method dialog and its
+  report panel, `groundAreas()` from merge clips in the project (the pure areas and second-reading opts are in; the
+  project passes its points' `blk.v` where present, but the clip areas await the merge integration), and the JS test's
+  residual-count threshold: on its 120-point scatter `residuals.n` is 99 here against its `> 100` (the hull / boundary ray
+  casting leaves one more cell with a corner off the grid); the other values agree.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

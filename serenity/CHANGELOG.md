@@ -28,6 +28,11 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Gridding** (`FP14.civilcraft.30`): `gridding.js` — every contouring method (IDW, nearest, moving average, Shepard,
+  natural neighbours, polynomial and local regression, RBF, minimum curvature, kriging + error, cokriging, ABOS, six data
+  metrics), areas with a method of their own, breaklines, boundary, the project's `surface.method` and grid settings, and
+  the catalog's report lines; `grid.*` ops; tests from gridding, ABOS and cokriging. The dialog and project clip areas are
+  still open.
 - **Merge order and clip shapes** (`FP14.civilcraft.29`): the pure part of `surface-merge.js` — cleaned merge records,
   order and sorting, the clips that apply to an item, line runs, keyhole rings, edges without step slivers, ownership and
   visible lines, `sm.*` ops; tests from merge. `clipPatch` and the grading / project integration are still open.

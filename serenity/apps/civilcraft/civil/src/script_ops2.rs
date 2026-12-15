@@ -92,6 +92,7 @@ pub fn handle(reg: &mut Registry, c: &Call) -> R {
         "unit" => crate::script_unit::handle(reg, c),
         "vs" => crate::script_volume::handle(reg, c),
         "sm" => crate::script_merge::handle(reg, c),
+        "grid" => crate::script_grid::handle(reg, c),
         _ => None,
     }
 }

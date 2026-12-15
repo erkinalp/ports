@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.civilcraft.30: choosing how points become the ground (`gridding.js`): all 19 methods (IDW, nearest, moving average, Shepard, natural neighbours, regression, local polynomial, RBF, minimum curvature, kriging and its error, cokriging, ABOS, six data metrics), areas with their own method, breaklines and boundary, project `surface.method` and the report words; `grid.*` ops, 10 tests.
 - 2026-12-15 FP14.civilcraft.29: the pure part of surface merge (`surface-merge.js`): merge record cleaning, order and sort, clips that apply to an item, splitRuns / keyhole / crossings, edgesNoWalls, owned / visibleRuns / clipBreaklines, cleanAreaGrid; `sm.*` ops, 7 tests.
 - 2026-12-15 FP14.civilcraft.28: volumes between two surfaces (`surface-volume.js`): exact triangle-prism and grid-cell cut / fill / net, outlines, shrink / swell, depth bands, CSV, project `volSurfaces` read / written, `civil.volsurface`, `vs.*` ops, 11 tests.
 - 2026-12-14 FP14.civilcraft.12: terrains from feature lines (`terrains.js`): cleanTerrain, terrainData (stroked features, missing/open notes), buildTerrain (boundary, holes, hull, stats), clipRuns, terrainDeps, project file terrains/proposedFrom; feature stroke + flatten/stroking; `terrain_objects` cleanObjects/joinParts; `civil.terrains`, `tn.*` ops, 3 tests.

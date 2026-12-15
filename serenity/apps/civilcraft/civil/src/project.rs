@@ -596,6 +596,32 @@ impl Project {
         }
         out
     }
+    /// 0.13 D9.6: the ground's points for cokriging, each with its second reading (`v` from its side record), then the
+    /// points that carry one and no height.
+    pub fn eg_points_with_second(&self) -> Vec<crate::gridding::GridPoint> {
+        let mut out: Vec<crate::gridding::GridPoint> = self
+            .eg_points()
+            .iter()
+            .map(|p| crate::gridding::GridPoint {
+                x: p.x,
+                y: p.y,
+                z: p.z.unwrap_or(f64::NAN),
+                v: p.blk.as_ref().and_then(|b| b.get("v")).and_then(Value::as_f64).filter(|v| v.is_finite()),
+            })
+            .collect();
+        for p in &self.points {
+            if p.z.is_none() {
+                let v = p.blk.as_ref().and_then(|b| b.get("v")).and_then(Value::as_f64).filter(|v| v.is_finite());
+                let design = p.blk.as_ref().and_then(|b| b.get("src")).and_then(Value::as_str) == Some("design");
+                if let Some(v) = v
+                    && !design
+                {
+                    out.push(crate::gridding::GridPoint { x: p.x, y: p.y, z: f64::NAN, v: Some(v) });
+                }
+            }
+        }
+        out
+    }
     /// `egPoints()`.
     pub fn eg_points(&self) -> Vec<Pt> {
         let keys = self.state_keys();
@@ -661,6 +687,34 @@ impl Project {
             let no_bl = arr(sget(&p.state, &["surface", "breaklines"])).is_empty();
             if p.points.is_empty() && no_bl && !p.features().iter().any(|f| f.use_ == "eg") {
                 return Built { surface: None, report: tin::Report::default() };
+            }
+            let method_key =
+                sget(&p.state, &["surface", "method"]).and_then(Value::as_str).filter(|m| !m.is_empty() && *m != "tin").map(str::to_string);
+            if let Some(method) = method_key {
+                let second = method == "cokriging";
+                let grid_pts: Vec<crate::gridding::GridPoint> = if second {
+                    p.eg_points_with_second()
+                } else {
+                    p.eg_points()
+                        .iter()
+                        .map(|q| crate::gridding::GridPoint { x: q.x, y: q.y, z: q.z.unwrap_or(f64::NAN), v: None })
+                        .collect()
+                };
+                let lines: Vec<Vec<P3>> = p.eg_breaklines().iter().map(|b| b.pts.clone()).collect();
+                let bnd = p.boundary();
+                let mut r = crate::gridding::grid_eg(
+                    sget(&p.state, &["surface"]).unwrap_or(&Value::Null),
+                    &grid_pts,
+                    &lines,
+                    bnd.as_deref(),
+                    &[],
+                    None,
+                );
+                let edits = arr(sget(&p.state, &["surface", "edits"])).to_vec();
+                if !edits.is_empty() {
+                    r.report.notes.push(t("se.note.method", &[]));
+                }
+                return p.lay_existing_terrains(r);
             }
             let pts = Project::zpts(&p.eg_points());
             let bl = p.eg_breaklines();
@@ -1255,6 +1309,21 @@ impl Project {
         let bnd: Vec<P2> = arr(sf.get("boundary")).iter().take(1_000_000).filter_map(clean_xy).collect();
         surf.insert("boundary".into(), if bnd.len() >= 3 { bnd.j() } else { Value::Null });
         surf.insert("maxEdge".into(), crate::js::jnum(fin(sf.get("maxEdge")).filter(|m| *m >= 0.0).unwrap_or(0.0)));
+        if let Some(m) = sf.get("method").and_then(Value::as_str).filter(|m| crate::gridding::METHODS.iter().any(|g| g.key == *m)) {
+            surf.insert("method".into(), Value::String(m.to_string()));
+            if let Some(v) = fin(sf.get("gridStep")).filter(|v| *v > 0.0) {
+                surf.insert("gridStep".into(), crate::js::jnum(v));
+            }
+            if let Some(v) = fin(sf.get("gridPower")).filter(|v| *v > 0.0) {
+                surf.insert("gridPower".into(), crate::js::jnum(v.min(10.0)));
+            }
+            if let Some(v) = fin(sf.get("gridQ")).filter(|v| *v > 0.0) {
+                surf.insert("gridQ".into(), crate::js::jnum(v.min(100.0)));
+            }
+            if let Some(v) = fin(sf.get("gridAcc")).filter(|v| *v >= 0.0) {
+                surf.insert("gridAcc".into(), crate::js::jnum(v.min(100.0)));
+            }
+        }
         if let Some(ff) = fin(sf.get("flatFix")).filter(|v| *v > 0.0) {
             surf.insert("flatFix".into(), crate::js::jnum(ff));
         }
