@@ -1,0 +1,279 @@
+//! frame-solve.js (0.9/0.10) diagram helpers: internal actions and displacements along one member of a solved
+//! result, and member extremes. The solver itself (direct stiffness, plates, second-order) is not in this slice;
+//! `diagram`/`memberExtremes` read the same prep/result JSON the JS solver produces.
+
+#![allow(
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    clippy::too_many_lines,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::manual_clamp
+)]
+use crate::geom::V3;
+use serde_json::{Map, Value, json};
+
+const GAUSS4: [(f64, f64); 4] = [
+    (-0.8611363115940526, 0.3478548451374538),
+    (-0.3399810435848563, 0.6521451548625461),
+    (0.3399810435848563, 0.6521451548625461),
+    (0.8611363115940526, 0.3478548451374538),
+];
+fn val(a: &[f64], i: usize) -> f64 {
+    a.get(i).copied().unwrap_or(0.0)
+}
+fn fval(v: Option<&Value>) -> f64 {
+    v.and_then(Value::as_f64).unwrap_or(0.0)
+}
+/// `type Diagram` as JSON: x, N, Vy, Vz, T, My, Mz, dx, dy, dz, rel.
+pub fn diagram(prep: &Value, r: &Value, m: usize, n: usize) -> Value {
+    let e = prep.pointer(&format!("/mem/{m}")).cloned().unwrap_or(Value::Null);
+    let l = e.pointer("/ax/L").and_then(Value::as_f64).unwrap_or(0.0);
+    let ends_v = r.get("ends").and_then(Value::as_array).cloned().unwrap_or_default();
+    let end: Vec<f64> = (0..12).map(|i| ends_v.get(12 * m + i).and_then(Value::as_f64).unwrap_or(0.0)).collect();
+    let loads: Vec<Value> = r.pointer(&format!("/loads/{m}")).and_then(Value::as_array).cloned().unwrap_or_default();
+    let sub = r.pointer(&format!("/second/sub/{m}")).cloned();
+    let d0 = sub.as_ref().map(|s| sub_disp(s, 0.0));
+    let at = |x: f64| -> Value {
+        let mut s = [-val(&end, 0), -val(&end, 1), -val(&end, 2)];
+        let mut ms = [-val(&end, 3), -(val(&end, 4) + x * val(&end, 2)), -(val(&end, 5) - x * val(&end, 1))];
+        let dx = sub.as_ref().map(|s| sub_disp(s, x));
+        if let (Some(d0), Some(dx)) = (d0, dx) {
+            ms[1] -= (d0[1] - dx[1]) * val(&end, 0);
+            ms[2] += (d0[0] - dx[0]) * val(&end, 0);
+        }
+        let mut force = |ss: f64, q: f64, s: &mut [f64; 3], ms: &mut [f64; 3]| {
+            let _ = (ss, q, s, ms);
+        };
+        let _ = &mut force;
+        for pz in &loads {
+            let c = pz.get("comp").and_then(Value::as_u64).unwrap_or(0) as usize;
+            let mut apply = |ss: f64, q: f64| {
+                if c < 3 {
+                    s[c] -= q;
+                }
+                if c == 1 {
+                    ms[2] -= (ss - x) * q;
+                } else if c == 2 {
+                    ms[1] += (ss - x) * q;
+                } else if let (Some(sub), Some(dx)) = (sub.as_ref(), dx.as_ref()) {
+                    let ds = sub_disp(sub, ss);
+                    ms[1] -= (ds[1] - dx[1]) * q;
+                    ms[2] += (ds[0] - dx[0]) * q;
+                }
+            };
+            if pz.get("kind").and_then(Value::as_str) == Some("point") {
+                let a = fval(pz.get("a"));
+                if a < x - 1e-9 || (a <= x + 1e-9 && x >= l - 1e-9) {
+                    apply(a, fval(pz.get("P")));
+                }
+                continue;
+            }
+            let a = fval(pz.get("a"));
+            let b = fval(pz.get("b")).min(x);
+            if b <= a {
+                continue;
+            }
+            let h = (b - a) / 2.0;
+            let pa = fval(pz.get("a"));
+            let pb = fval(pz.get("b"));
+            let w1 = fval(pz.get("w1"));
+            let w2 = fval(pz.get("w2"));
+            for (g, wt) in GAUSS4 {
+                let ss = a + h * (g + 1.0);
+                let q = (w1 + (w2 - w1) * (ss - pa) / (pb - pa)) * wt * h;
+                apply(ss, q);
+            }
+        }
+        json!({ "N": s[0], "Vy": s[1], "Vz": s[2], "T": ms[0], "My": -ms[1], "Mz": ms[2], "MSy": ms[1], "MSz": ms[2] })
+    };
+    let nf = n.max(8) * 16;
+    let xs: Vec<f64> = (0..=nf).map(|k| l * k as f64 / nf as f64).collect();
+    let acts: Vec<Value> = xs.iter().map(|x| at(*x)).collect();
+    let h = l / nf as f64;
+    let integrate2 = |kappa: &[f64]| -> Vec<f64> {
+        let mut th = vec![0.0];
+        let mut d = vec![0.0];
+        for k in 1..=nf {
+            th.push(th[k - 1] + (kappa[k - 1] + kappa[k]) / 2.0 * h);
+            d.push(d[k - 1] + (th[k - 1] + th[k]) / 2.0 * h);
+        }
+        d
+    };
+    let integrate1 = |ff: &[f64]| -> Vec<f64> {
+        let mut d = vec![0.0];
+        for k in 1..=nf {
+            d.push(d[k - 1] + (ff[k - 1] + ff[k]) / 2.0 * h);
+        }
+        d
+    };
+    let ee = |k: &str| e.get(k).and_then(Value::as_f64).unwrap_or(1.0);
+    let (ei, eiy, eiz, ea) = (ee("E"), ee("Iy"), ee("Iz"), ee("A"));
+    let tt: Vec<f64> = e
+        .get("T")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_f64).collect())
+        .unwrap_or_else(|| vec![1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
+    let u: Vec<f64> = r.get("u").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_f64).collect()).unwrap_or_default();
+    let loc = |nd: usize| -> [f64; 6] {
+        let g: Vec<f64> = (0..6).map(|i| u.get(6 * nd + i).copied().unwrap_or(0.0)).collect();
+        let r = |a: usize, b: usize| -> f64 { tt[a * 3] * g[b] + tt[a * 3 + 1] * g[b + 1] + tt[a * 3 + 2] * g[b + 2] };
+        [r(0, 0), r(1, 0), r(2, 0), r(0, 3), r(1, 3), r(2, 3)]
+    };
+    let ui = loc(e.get("i").and_then(Value::as_u64).unwrap_or(0) as usize);
+    let uj = loc(e.get("j").and_then(Value::as_u64).unwrap_or(0) as usize);
+    let dv = integrate2(&acts.iter().map(|a| fval(a.get("MSz")) / (ei * eiz)).collect::<Vec<_>>());
+    let dw = integrate2(&acts.iter().map(|a| -fval(a.get("MSy")) / (ei * eiy)).collect::<Vec<_>>());
+    let du = integrate1(&acts.iter().map(|a| fval(a.get("N")) / (ei * ea)).collect::<Vec<_>>());
+    let fit = |d: &[f64], a: f64, b: f64| -> Vec<f64> {
+        (0..=nf)
+            .map(|k| {
+                let x = xs[k];
+                a + (b - a - d[nf]) * x / l + d[k]
+            })
+            .collect()
+    };
+    let vf = fit(&dv, ui[1], uj[1]);
+    let wf = fit(&dw, ui[2], uj[2]);
+    let uf = fit(&du, ui[0], uj[0]);
+    let mut out = Map::new();
+    for k in ["x", "N", "Vy", "Vz", "T", "My", "Mz", "dx", "dy", "dz", "rel"] {
+        out.insert(k.into(), json!([]));
+    }
+    let step = nf / n.max(1);
+    let mut k = 0usize;
+    while k <= nf {
+        let a = &acts[k];
+        let x = xs[k];
+        let push = |o: &mut Map<String, Value>, key: &str, v: f64| {
+            if let Some(arr) = o.get_mut(key).and_then(Value::as_array_mut) {
+                arr.push(json!(v));
+            }
+        };
+        push(&mut out, "x", x);
+        for key in ["N", "Vy", "Vz", "T", "My", "Mz"] {
+            push(&mut out, key, fval(a.get(key)));
+        }
+        push(&mut out, "dx", uf[k]);
+        push(&mut out, "dy", vf[k]);
+        push(&mut out, "dz", wf[k]);
+        let rv = dv[k] - dv[nf] * x / l;
+        let rw = dw[k] - dw[nf] * x / l;
+        push(&mut out, "rel", rv.hypot(rw));
+        k = k.saturating_add(step.max(1));
+    }
+    Value::Object(out)
+}
+fn sub_disp(sub: &Value, x: f64) -> [f64; 2] {
+    let st: Vec<Vec<f64>> = sub
+        .get("st")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|row| row.as_array().into_iter().flatten().filter_map(Value::as_f64).collect())
+        .collect();
+    if st.len() < 2 {
+        return [0.0, 0.0];
+    }
+    let rel: Vec<bool> =
+        sub.get("rel").and_then(Value::as_array).into_iter().flatten().take(2).map(|v| v.as_bool().unwrap_or(false)).collect();
+    let rel0 = rel.first().copied().unwrap_or(false);
+    let rel1 = rel.get(1).copied().unwrap_or(false);
+    let seg = st.len() - 1;
+    let l = sub.get("L").and_then(Value::as_f64).unwrap_or(1.0);
+    let ls = l / seg as f64;
+    let q = ((x / ls).floor().max(0.0) as usize).min(seg.saturating_sub(1));
+    let xi = (x / ls - q as f64).max(0.0).min(1.0);
+    let slope = |kk: usize, c: usize, rot: usize, sgn: f64| -> f64 {
+        let rel_end = (kk == 0 && rel0 && rot == 0) || (kk == seg && rel1 && rot == 1);
+        if !rel_end || seg < 2 {
+            return sgn * st.get(kk).and_then(|r| r.get(rot.min(5))).copied().unwrap_or(0.0);
+        }
+        if kk == 0 {
+            (-3.0 * st[0][c] + 4.0 * st[1][c] - st[2][c]) / (2.0 * ls)
+        } else {
+            (3.0 * st[seg][c] - 4.0 * st[seg - 1][c] + st[seg - 2][c]) / (2.0 * ls)
+        }
+    };
+    let h1 = 1.0 - 3.0 * xi * xi + 2.0 * xi.powi(3);
+    let h2 = ls * (xi - 2.0 * xi * xi + xi.powi(3));
+    let h3 = 3.0 * xi * xi - 2.0 * xi.powi(3);
+    let h4 = ls * (-xi * xi + xi.powi(3));
+    let v = h1 * st[q][1] + h2 * slope(q, 1, 5, 1.0) + h3 * st[q + 1][1] + h4 * slope(q + 1, 1, 5, 1.0);
+    let w = h1 * st[q][2] + h2 * slope(q, 2, 4, -1.0) + h3 * st[q + 1][2] + h4 * slope(q + 1, 2, 4, -1.0);
+    [v, w]
+}
+/// `memberExtremes(prep, R, m, n)`: largest/smallest of each action and the deflection off the chord.
+pub fn member_extremes(prep: &Value, r: &Value, m: usize, n: usize) -> Value {
+    let d = diagram(prep, r, m, n);
+    let l = prep.pointer(&format!("/mem/{m}/ax/L")).and_then(Value::as_f64).unwrap_or(0.0);
+    let mut out = Map::new();
+    for key in ["N", "Vy", "Vz", "T", "My", "Mz"] {
+        let xs: Vec<f64> = d.get("x").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+        let vs: Vec<f64> = d.get(key).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+        let mut mx = f64::NEG_INFINITY;
+        let mut mn = f64::INFINITY;
+        let (mut x_max, mut x_min) = (0.0, 0.0);
+        for (k, v) in vs.iter().enumerate() {
+            if *v > mx {
+                mx = *v;
+                x_max = xs.get(k).copied().unwrap_or(0.0);
+            }
+            if *v < mn {
+                mn = *v;
+                x_min = xs.get(k).copied().unwrap_or(0.0);
+            }
+        }
+        out.insert(key.into(), json!({ "max": mx, "min": mn, "xMax": x_max, "xMin": x_min, "abs": mx.abs().max(mn.abs()) }));
+    }
+    let rel: Vec<f64> = d.get("rel").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+    let xs: Vec<f64> = d.get("x").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+    let mut v = 0.0f64;
+    let mut xv = 0.0;
+    for (k, rv) in rel.iter().enumerate() {
+        if *rv > v {
+            v = *rv;
+            xv = xs.get(k).copied().unwrap_or(0.0);
+        }
+    }
+    out.insert("defl".into(), json!({ "value": v, "x": xv, "ratio": if v > 1e-12 { l / v } else { f64::INFINITY } }));
+    Value::Object(out)
+}
+pub fn _keep(_: V3) -> f64 {
+    0.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn diagram_and_extremes() {
+        let i = json!([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
+        let prep = json!({ "nn": 2, "mem": [{ "id": "m1", "i": 0, "j": 1, "ax": { "L": 1000.0 }, "T": i, "c": [0,0,0], "kg": 0, "E": 200000.0, "G": 77000.0, "rho": 7850.0, "A": 9000.0, "Iy": 3.2e8, "Iz": 2.1e7, "J": 1.1e6 }] });
+        let ends = json!([10000.0, 3000.0, -2000.0, 500000.0, 2000000.0, -1000000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+        let u = vec![0.0; 12];
+        let r = json!({ "ends": ends, "u": u, "loads": [[]] });
+        let d = diagram(&prep, &r, 0, 10);
+        let xs: Vec<f64> = d["x"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+        assert_eq!(xs, vec![0.0, 100.0, 200.0, 300.0, 400.0, 500.0, 600.0, 700.0, 800.0, 900.0, 1000.0]);
+        assert_eq!(d["N"][0].as_f64(), Some(-10000.0));
+        assert_eq!(d["My"][0].as_f64(), Some(2000000.0));
+        assert_eq!(d["My"][10].as_f64(), Some(0.0));
+        assert_eq!(d["Mz"][0].as_f64(), Some(1000000.0));
+        assert_eq!(d["Mz"][10].as_f64(), Some(4000000.0));
+        assert!((d["rel"][1].as_f64().unwrap_or(0.0) - 0.02251762005387392).abs() < 1e-12);
+        assert!((d["rel"][5].as_f64().unwrap_or(0.0) - 0.07443039225591876).abs() < 1e-12);
+        assert!((d["dy"][5].as_f64().unwrap_or(0.0) + 0.07440476190476189).abs() < 1e-12);
+        assert!((d["dz"][5].as_f64().unwrap_or(0.0) + 0.0019531250000000026).abs() < 1e-12);
+        let e = member_extremes(&prep, &r, 0, 10);
+        assert_eq!(e["N"]["max"].as_f64(), Some(-10000.0));
+        assert_eq!(e["My"]["max"].as_f64(), Some(2000000.0));
+        assert_eq!(e["My"]["xMin"].as_f64(), Some(1000.0));
+        assert_eq!(e["Mz"]["max"].as_f64(), Some(4000000.0));
+        assert_eq!(e["Mz"]["min"].as_f64(), Some(1000000.0));
+        assert_eq!(e["defl"]["x"].as_f64(), Some(500.0));
+        assert!((e["defl"]["value"].as_f64().unwrap_or(0.0) - 0.07443039225591876).abs() < 1e-12);
+        assert!((e["defl"]["ratio"].as_f64().unwrap_or(0.0) - 13435.371891654639).abs() < 1e-6);
+    }
+}

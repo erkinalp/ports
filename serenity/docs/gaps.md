@@ -233,6 +233,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `cleanDesign`), `typedForces` (forceV/forceN/forceNc/forceM), and `enValues` (EN 8.8 nodes and plate grade from the
   project's EN design grade, else S355). 1 test from the joint-check helpers. Open: `jointDesc`, `checkOne`, `checkAll`,
   the frame-joint-en resistance engine and the DesignChecks UI.
+- **D47, frame solve diagram helpers (FP14.detailcraft.45).** `cc_detail::frame_solve` ports `diagram` (end actions and
+  point/udl member loads, 4-point Gauss integration, section displacement integration, chord deflection, optional
+  second-order `subDisp`) and `memberExtremes` over the prep/result JSON. 1 test against node oracle. Open: the
+  direct-stiffness solver/prepare, then `checkFrame` driver.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
