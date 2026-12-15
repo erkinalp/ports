@@ -49,3 +49,36 @@ fn curve_evaluation() {
     let ok = clean_curve(1, &[0.0, 0.0, 1.0, 1.0], &[[0.0; 3], [1.0, 0.0, 0.0]], Some(&[1.0, 1.0]), MAX_CVS, MAX_DEG).unwrap();
     assert!(ok.w.is_none(), "all weights one is polynomial");
 }
+
+#[test]
+fn curve_operations() {
+    let l = line([0.0, 0.0, 0.0], [2.0, 0.0, 0.0]);
+    // insert a knot: the line is still the same line, with a knot at 0.25
+    let k = insert_knot(&l, 0.25, 1).unwrap();
+    assert_ne!(k.knots, l.knots);
+    assert!(close3(point(&k, 0.25), [0.5, 0.0, 0.0], 1e-12));
+    let r = refine(&l, &[0.25, 0.75]).unwrap();
+    assert!(close3(point(&r, 0.6), [1.2, 0.0, 0.0], 1e-12));
+    assert_eq!(insert_knot(&l, 0.0, 1).err(), Some("nurbs.err.knot_outside"), "a knot at an end is outside");
+    let (a, b) = split(&l, 0.5).unwrap();
+    assert!(close3(point(&a, 0.25), [0.5, 0.0, 0.0], 1e-12) && close3(point(&b, 0.75), [1.5, 0.0, 0.0], 1e-12));
+    let seg = segment(&l, 0.25, 0.75).unwrap();
+    assert!(close3(point(&seg, domain(&seg).0), [0.5, 0.0, 0.0], 1e-12) && close3(point(&seg, domain(&seg).1), [1.5, 0.0, 0.0], 1e-12));
+    let rv = reverse(&l);
+    assert!(close3(point(&rv, 0.0), [2.0, 0.0, 0.0], 1e-12) && close3(point(&rv, 1.0), [0.0, 0.0, 0.0], 1e-12));
+    let rp = reparam(&l, 2.0, 4.0);
+    assert_eq!(domain(&rp), (2.0, 4.0));
+    assert!(close3(point(&rp, 3.0), [1.0, 0.0, 0.0], 1e-12));
+    let m = [1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 0.0, 1.0, 3.0, 0.0, 0.0, 0.0, 1.0];
+    let tr = transform(&l, &m);
+    assert!(close3(point(&tr, 0.0), [1.0, 2.0, 3.0], 1e-12) && close3(point(&tr, 1.0), [3.0, 2.0, 3.0], 1e-12));
+    let (e0, e1) = ends_of(&l);
+    assert!(close3(e0, [0.0, 0.0, 0.0], 1e-12) && close3(e1, [2.0, 0.0, 0.0], 1e-12));
+    let (lo, hi) = bbox(&l);
+    assert_eq!(lo, [0.0, 0.0, 0.0]);
+    assert_eq!(hi, [2.0, 0.0, 0.0]);
+    assert!((arc_length(&l, None, None) - 2.0).abs() < 1e-12, "straight line length 2");
+    assert!((param_at_length(&l, 0.5) - 0.25).abs() < 1e-9, "half a unit along is u=0.25");
+    let t = tessellate(&l, 0.01, 64);
+    assert!(t.points.len() >= 2 && close3(t.points[0], [0.0, 0.0, 0.0], 1e-12));
+}

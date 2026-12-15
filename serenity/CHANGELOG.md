@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 76
+
+- `FP14.modelcraft.76`: **cc-nurbs curve operations** (0.8 SU.747b): `insert_knot` (A5.1), `refine`, `split`, `segment`,
+  `reverse`, `reparam`, `transform`, `ends_of`, `bbox`, `arc_length` (Gauss–Legendre 8 points on 4 pieces per span),
+  `param_at_length` (bracketed Newton) and `tessellate` (quarter-point chord check); test checks knot insertion on a
+  line, split/segment/reverse/reparam/transform/ends/bbox, length 2, half-length parameter, and tessellation. Open:
+  removeKnot/elevate/reduce, closestParam, arc/circle/join, surface.js, maps/comb/isoLines/deviation and the meshes.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 75
 
 - `FP14.modelcraft.75`: **cc-nurbs curve data and evaluation** (0.8 SU.747b): `cc_m3d::nurbs_curve` with `Curve`,

@@ -3,7 +3,7 @@
 //! curvatureVector, torsion and line; knot insertion, elevation/reduction, closestParam, arc/circle and tessellation are
 //! open. Ported from `modelcraft-v0.14.0/app/nurbs/curve.js`.
 
-use crate::nurbs_basis::{basis_funs, binomial, ders_basis_funs, find_span, knot_problem};
+use crate::nurbs_basis::{basis_funs, binomial, ders_basis_funs, distinct_knots, find_span, knot_problem, multiplicity};
 use crate::nurbs_vec as v;
 
 pub const MAX_DEG: usize = 15;
@@ -205,4 +205,312 @@ pub fn torsion(c: &Curve, u: f64) -> f64 {
 /// `line(a, b)`.
 pub fn line(a: [f64; 3], b: [f64; 3]) -> Curve {
     Curve { deg: 1, knots: vec![0.0, 0.0, 1.0, 1.0], cvs: vec![a, b], w: None }
+}
+
+fn no_copy(c: &Curve) -> Curve {
+    Curve { deg: c.deg, knots: c.knots.clone(), cvs: c.cvs.clone(), w: c.w.clone() }
+}
+
+/// A5.1 `insertKnot(c, u, r)`: a new curve with `r` more copies of u; the shape does not change.
+pub fn insert_knot(c: &Curve, u: f64, r: usize) -> Result<Curve, &'static str> {
+    let p = c.deg;
+    let n = c.cvs.len() - 1;
+    let (a, b) = domain(c);
+    if !(u > a + 1e-12 * (b - a) && u < b - 1e-12 * (b - a)) {
+        return Err("nurbs.err.knot_outside");
+    }
+    let s = multiplicity(&c.knots, u, crate::nurbs_basis::KTOL);
+    if r == 0 {
+        return Ok(no_copy(c));
+    }
+    if r + s > p {
+        return Err("nurbs.err.knot_mult");
+    }
+    let k = find_span(n, p, u, &c.knots);
+    let pw = hcvs(c);
+    let mp = n + p + 1;
+    let nq = n + r;
+    let mut uq = vec![0.0; mp + r + 1];
+    let mut qw = vec![[0.0; 4]; nq + 1];
+    for i in 0..=k {
+        uq[i] = c.knots[i];
+    }
+    for i in 1..=r {
+        uq[k + i] = u;
+    }
+    for i in k + 1..=mp {
+        uq[i + r] = c.knots[i];
+    }
+    for i in 0..=k - p {
+        qw[i] = pw[i];
+    }
+    for i in k - s..=n {
+        qw[i + r] = pw[i];
+    }
+    let mut rw: Vec<[f64; 4]> = (0..=p - s).map(|i| pw[k - p + i]).collect();
+    let mut l = 0usize;
+    for j in 1..=r {
+        l = k - p + j;
+        for i in 0..=p - j - s {
+            let al = (u - c.knots[l + i]) / (c.knots[i + k + 1] - c.knots[l + i]);
+            let a1 = rw[i + 1];
+            let b1 = rw[i];
+            rw[i] = [
+                a1[0] * al + b1[0] * (1.0 - al),
+                a1[1] * al + b1[1] * (1.0 - al),
+                a1[2] * al + b1[2] * (1.0 - al),
+                a1[3] * al + b1[3] * (1.0 - al),
+            ];
+        }
+        qw[l] = rw[0];
+        qw[k + r - j - s] = rw[p - j - s];
+    }
+    for i in l + 1..k - s {
+        qw[i] = rw[i - l];
+    }
+    Ok(from_h(p, &uq, &qw))
+}
+
+/// `refine(c, X)`.
+pub fn refine(c: &Curve, xs: &[f64]) -> Result<Curve, &'static str> {
+    let mut out = no_copy(c);
+    for &u in xs {
+        out = insert_knot(&out, u, 1)?;
+    }
+    Ok(out)
+}
+
+/// `split(c, u)` → (left, right).
+pub fn split(c: &Curve, u: f64) -> Result<(Curve, Curve), &'static str> {
+    let (a, b) = domain(c);
+    if !(u > a + 1e-12 * (b - a) && u < b - 1e-12 * (b - a)) {
+        return Err("nurbs.err.knot_outside");
+    }
+    let p = c.deg;
+    let s = multiplicity(&c.knots, u, crate::nurbs_basis::KTOL);
+    let full = if s < p { insert_knot(c, u, p - s)? } else { no_copy(c) };
+    let pw = hcvs(&full);
+    let uu = &full.knots;
+    let mut k = 0usize;
+    for (i, x) in uu.iter().enumerate() {
+        if (x - u).abs() <= 1e-12 * (b - a) {
+            k = i;
+            break;
+        }
+    }
+    let mut lk: Vec<f64> = uu[..k + p].to_vec();
+    lk.push(u);
+    let mut rk: Vec<f64> = vec![u];
+    rk.extend_from_slice(&uu[k..]);
+    let left = from_h(p, &lk, &pw[..k]);
+    let right = from_h(p, &rk, &pw[k - 1..]);
+    Ok((left, right))
+}
+
+/// `segment(c, a, b)`.
+pub fn segment(c: &Curve, a: f64, b: f64) -> Result<Curve, &'static str> {
+    let (ca, cb) = domain(c);
+    let eps = 1e-12 * (cb - ca);
+    let mut out = no_copy(c);
+    if b < cb - eps {
+        out = split(&out, b)?.0;
+    }
+    if a > ca + eps {
+        out = split(&out, a)?.1;
+    }
+    Ok(out)
+}
+
+/// `reverse(c)`.
+pub fn reverse(c: &Curve) -> Curve {
+    let (a, b) = domain(c);
+    let mut knots: Vec<f64> = c.knots.iter().map(|x| a + b - x).collect();
+    knots.reverse();
+    let mut cvs = c.cvs.clone();
+    cvs.reverse();
+    let w = c.w.as_ref().map(|w| {
+        let mut q = w.clone();
+        q.reverse();
+        q
+    });
+    Curve { deg: c.deg, knots, cvs, w }
+}
+
+/// `reparam(c, a, b)`: the same curve on [a, b].
+pub fn reparam(c: &Curve, a: f64, b: f64) -> Curve {
+    let (ca, cb) = domain(c);
+    let f = (b - a) / (cb - ca);
+    let mut knots: Vec<f64> = c.knots.iter().map(|x| a + (x - ca) * f).collect();
+    for i in 0..=c.deg {
+        knots[i] = a;
+        let len = knots.len();
+        knots[len - 1 - i] = b;
+    }
+    Curve { deg: c.deg, knots, cvs: c.cvs.clone(), w: c.w.clone() }
+}
+
+/// `transform(c, m)`: the control points moved by a 4×4 affine matrix.
+pub fn transform(c: &Curve, m: &[f64; 16]) -> Curve {
+    Curve { deg: c.deg, knots: c.knots.clone(), cvs: c.cvs.iter().map(|q| v::xform(m, *q, 1.0)).collect(), w: c.w.clone() }
+}
+
+pub fn ends_of(c: &Curve) -> ([f64; 3], [f64; 3]) {
+    let (a, b) = domain(c);
+    (point(c, a), point(c, b))
+}
+
+pub fn bbox(c: &Curve) -> ([f64; 3], [f64; 3]) {
+    let mut min = [f64::INFINITY; 3];
+    let mut max = [f64::NEG_INFINITY; 3];
+    for q in &c.cvs {
+        for i in 0..3 {
+            if q[i] < min[i] {
+                min[i] = q[i];
+            }
+            if q[i] > max[i] {
+                max[i] = q[i];
+            }
+        }
+    }
+    (min, max)
+}
+
+const GL_X: [f64; 8] = [
+    -0.9602898564975363,
+    -0.7966664774136267,
+    -0.5255324099163290,
+    -0.1834346424956498,
+    0.1834346424956498,
+    0.5255324099163290,
+    0.7966664774136267,
+    0.9602898564975363,
+];
+const GL_W: [f64; 8] = [
+    0.1012285362903763,
+    0.2223810344533745,
+    0.3137066458778873,
+    0.3626837833783620,
+    0.3626837833783620,
+    0.3137066458778873,
+    0.2223810344533745,
+    0.1012285362903763,
+];
+
+/// `arcLength(c, a, b)`: Gauss–Legendre (8 points) on 4 pieces of each knot span.
+pub fn arc_length(c: &Curve, a: Option<f64>, b: Option<f64>) -> f64 {
+    let (ca, cb) = domain(c);
+    let mut a = a.unwrap_or(ca);
+    let mut b = b.unwrap_or(cb);
+    if b < a {
+        core::mem::swap(&mut a, &mut b);
+    }
+    let mut cuts = vec![a];
+    for (u, _) in distinct_knots(&c.knots, crate::nurbs_basis::KTOL) {
+        if u > a && u < b {
+            cuts.push(u);
+        }
+    }
+    cuts.push(b);
+    let mut s = 0.0;
+    for k in 0..cuts.len().saturating_sub(1) {
+        for q in 0..4 {
+            let x0 = cuts[k] + (cuts[k + 1] - cuts[k]) * q as f64 / 4.0;
+            let x1 = cuts[k] + (cuts[k + 1] - cuts[k]) * (q + 1) as f64 / 4.0;
+            let h = (x1 - x0) / 2.0;
+            for g in 0..8 {
+                let x = x0 + h * (1.0 + GL_X[g]);
+                let d = derivs(c, x, 1);
+                s += GL_W[g] * h * v::len(&d[1]);
+            }
+        }
+    }
+    s
+}
+
+/// `paramAtLength(c, s)`: Newton on the length, bracketed.
+pub fn param_at_length(c: &Curve, s: f64) -> f64 {
+    let (a, b) = domain(c);
+    let total = arc_length(c, None, None);
+    if s <= 0.0 {
+        return a;
+    }
+    if s >= total {
+        return b;
+    }
+    let (mut lo, mut hi) = (a, b);
+    let mut u = a + (b - a) * s / total;
+    for _ in 0..50 {
+        let f = arc_length(c, Some(a), Some(u)) - s;
+        if f.abs() <= 1e-12 * total {
+            break;
+        }
+        if f > 0.0 {
+            hi = u;
+        } else {
+            lo = u;
+        }
+        let d = derivs(c, u, 1);
+        let sp = v::len(&d[1]);
+        let mut un = if sp > 1e-300 { u - f / sp } else { (lo + hi) / 2.0 };
+        if !(un > lo && un < hi) {
+            un = (lo + hi) / 2.0;
+        }
+        u = un;
+    }
+    u
+}
+
+pub struct Tess {
+    pub points: Vec<[f64; 3]>,
+    pub params: Vec<f64>,
+}
+
+fn seg_dist(p: [f64; 3], a: [f64; 3], b: [f64; 3]) -> f64 {
+    let ab = v::sub(&b, &a);
+    let l2 = v::dot(&ab, &ab);
+    if l2 < 1e-300 {
+        return v::dist(&p, &a);
+    }
+    let pa = v::sub(&p, &a);
+    let t = (v::dot(&pa, &ab) / l2).clamp(0.0, 1.0);
+    let q = v::add(&a, &v::mul(&ab, t));
+    v::dist(&p, &q)
+}
+
+/// `tessellate(c, {tol, maxSegs})`: chord deviation at 1/4, 1/2, 3/4 within tol, checked down to 20 levels.
+pub fn tessellate(c: &Curve, tol: f64, max_segs: usize) -> Tess {
+    let ks: Vec<f64> = distinct_knots(&c.knots, crate::nurbs_basis::KTOL).into_iter().map(|(u, _)| u).collect();
+    let mut params = vec![ks[0]];
+    let mut points = vec![point(c, ks[0])];
+    let mut budget = max_segs;
+    fn rec(
+        c: &Curve,
+        tol: f64,
+        budget: &mut usize,
+        params: &mut Vec<f64>,
+        points: &mut Vec<[f64; 3]>,
+        u0: f64,
+        p0: [f64; 3],
+        u1: f64,
+        p1: [f64; 3],
+        depth: usize,
+    ) {
+        let ok = [0.25, 0.5, 0.75].iter().all(|f| seg_dist(point(c, u0 + (u1 - u0) * f), p0, p1) <= tol);
+        if (ok && depth >= 1) || depth > 20 || *budget <= 1 {
+            params.push(u1);
+            points.push(p1);
+            *budget = budget.saturating_sub(1);
+            return;
+        }
+        let um = (u0 + u1) / 2.0;
+        let pm = point(c, um);
+        rec(c, tol, budget, params, points, u0, p0, um, pm, depth + 1);
+        rec(c, tol, budget, params, points, um, pm, u1, p1, depth + 1);
+    }
+    for s in 0..ks.len().saturating_sub(1) {
+        let p1 = point(c, ks[s + 1]);
+        let p0 = *points.last().unwrap_or(&p1);
+        rec(c, tol, &mut budget, &mut params, &mut points, ks[s], p0, ks[s + 1], p1, if c.deg > 1 { 0 } else { 1 });
+    }
+    Tess { points, params }
 }
