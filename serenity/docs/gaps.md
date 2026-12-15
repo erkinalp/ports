@@ -253,6 +253,11 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   anchors, T-stub/base moment, anchor shear), gusset (bolts, bearing, gross/net section, weld, tube slot), with rows,
   governing, needsEN/notChecked notes and the connection outputs. 1 test against node sheartab oracle. Open: joint-check
   jointDesc/checkOne/checkAll and the DesignChecks UI.
+- **D51, joint-check jointDesc/checkOne/checkAll (FP14.detailcraft.49).** `cc_detail::joint_check` now ports
+  `joint_desc` (boltClass/plateGrade/member grade rules, sheartab/endplate/baseplate/gusset descriptors, built plate
+  length/weld lengths, findJoints support face, project defaults notes), `check_one` (typed forces, baseplate sign,
+  EN checkConnection, info notes), `end_of`, `end_forces` and `check_all` (strength combos, worst utilisation/status,
+  notInAnalysis). 1 test against node sheartab jointDesc/checkOne oracle. Open: DesignChecks UI rows.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
