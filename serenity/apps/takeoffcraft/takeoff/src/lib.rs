@@ -58,6 +58,7 @@ pub mod library;
 pub mod masonry;
 pub mod matchbox;
 pub mod matcher;
+pub mod method_packs;
 pub mod model;
 pub mod overlay;
 pub mod packs;

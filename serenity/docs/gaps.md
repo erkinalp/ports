@@ -83,6 +83,14 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.9, measurement-method packs (`quantities/method-packs.js`), data done.** `cc_takeoff::method_packs`: the five packs
+  verbatim in `method_packs.json` (embedded), `packs()` → the array in JS order, `pack_ids()` → cadcraft-default,
+  rics-nrm2-2021, aaqs-africa-2015, is-1200-1976, us-bia-tn10-2009; each pack {format cadcraft-measurement-method,
+  version 1, id, name, region, source {title, publisher, edition, url, read, note}, review {state}, quantities
+  {wall.side/floor/finish.wall/finish.ceiling}, masonry {measure?, waste?, mortar?}} with the unconfirmed entries kept as
+  authored. 1 test (`tests/method_packs.rs`) pinned against the JS module run under node (the whole data, the ids, spot
+  fields). The engine that resolves a pack into the rule `rules.rs` takes (`methods.js`) is open.
+
 - **K.9, measuring rules (`quantities/rules.js`, BK.11/BK.84), done.** `cc_takeoff::rules`: RULE_VERSION 1; `rules()` →
   the four stated rules (wall.side, floor, finish.wall, finish.ceiling) each {id, gross, deductions, net, text "Gross: …
   Deductions: … Net: …"}; `rule_text(id)` ('' unknown); `measure(gross, deductions)` → {gross, deductions, net} (only
