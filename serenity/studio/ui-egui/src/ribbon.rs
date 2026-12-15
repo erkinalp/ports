@@ -951,6 +951,11 @@ pub fn paint_icon(painter: &egui::Painter, r: Rect, name: &str, color: Color32) 
             p.circle(10.0, 10.0, 7.0);
             p.line(&[(6.5, 10.0), (9.0, 12.5), (13.5, 7.5)]);
         }
+        "caret-down-square" => {
+            // a countersink note: a square with a filled caret pointing down
+            p.rect(3.5, 3.5, 16.5, 16.5);
+            p.fill(&[(6.5, 8.0), (13.5, 8.0), (10.0, 13.0)]);
+        }
         "hash" => {
             p.line(&[(8.0, 3.0), (6.5, 17.0)]);
             p.line(&[(13.5, 3.0), (12.0, 17.0)]);
@@ -980,6 +985,17 @@ pub fn paint_icon(painter: &egui::Painter, r: Rect, name: &str, color: Color32) 
                 for x in [4.0, 10.0, 16.0] {
                     p.dot(x, y, 1.0);
                 }
+            }
+        }
+        "bug" => {
+            // Report a problem: a beetle seen from above (head, body with its middle line, six legs)
+            p.circle(10.0, 5.2, 1.9);
+            p.closed(&[(10.0, 7.2), (12.6, 8.2), (13.8, 11.0), (13.2, 14.4), (10.0, 16.6), (6.8, 14.4), (6.2, 11.0), (7.4, 8.2)]);
+            p.line(&[(10.0, 7.2), (10.0, 16.6)]);
+            for (x0, x1) in [(6.6, 3.2), (13.4, 16.8)] {
+                p.line(&[(x0, 9.2), (x1, 7.4)]);
+                p.line(&[(x0, 11.6), (x1, 11.6)]);
+                p.line(&[(x0, 14.0), (x1, 16.0)]);
             }
         }
         "question-circle" => {

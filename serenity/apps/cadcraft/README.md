@@ -15,5 +15,6 @@
 CadCraft's interface (panels, tools, ribbon) is in [`studio/ui-egui`](../../studio/ui-egui/), with the interface of the
 other apps; the code it shares with them is in [`lib/`](../../lib/). State on SerenityOS: [`../README.md`](../README.md).
 
-On SerenityOS CadCraft takes chosen parts of the 0.14.0 release; what is in and what is not:
-[`docs/forward-port-0.14.0.md`](../../docs/forward-port-0.14.0.md) and [`docs/gaps.md`](../../docs/gaps.md).
+On SerenityOS CadCraft takes chosen parts of the 0.14.0 release and of the 0.14.2 patch; what is in and what is not:
+[`docs/forward-port-0.14.0.md`](../../docs/forward-port-0.14.0.md),
+[`docs/forward-port-0.14.2.md`](../../docs/forward-port-0.14.2.md) and [`docs/gaps.md`](../../docs/gaps.md).

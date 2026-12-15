@@ -50,7 +50,7 @@ Start menu after installing into an otherwise stock image:
 The workflow in `.github/workflows/release.yml` builds and publishes on a `v*` tag (a manual dispatch only builds):
 
 ```sh
-git tag v0.14.0-rust.1 && git push origin v0.14.0-rust.1
+git tag v0.14.2-rust.1 && git push origin v0.14.2-rust.1
 ```
 
 It builds Linux (x86_64), macOS (x86_64 and arm64) and Windows artifacts and attaches them to the GitHub Release. The
@@ -60,9 +60,9 @@ the same release. Without it, the other three assets are released and the Sereni
 by hand:
 
 ```sh
-VERSION=0.14.0-rust.1 packaging/serenity/package.sh
-gh release upload v0.14.0-rust.1 dist/cadcraft-serenity-0.14.0-rust.1-x86_64-serenity.tar.gz \
-    dist/cadcraft-serenity-0.14.0-rust.1-x86_64-serenity.tar.gz.sha256
+VERSION=0.14.2-rust.1 packaging/serenity/package.sh
+gh release upload v0.14.2-rust.1 dist/cadcraft-serenity-0.14.2-rust.1-x86_64-serenity.tar.gz \
+    dist/cadcraft-serenity-0.14.2-rust.1-x86_64-serenity.tar.gz.sha256
 ```
 
 Publishing and the domain are the owner's decisions (the project rules put releases and deployments there); the

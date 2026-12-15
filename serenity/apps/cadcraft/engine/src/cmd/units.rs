@@ -99,6 +99,8 @@ pub async fn units(c: Ctx) -> R {
     c.print(&c.tv("cmd.units.set", &[("format", length_format_label(&lang, rc, rp)), ("example", example(rc, rp))]));
     if is_imperial_format(rc) {
         c.print(&c.t("cmd.units.typing"));
+        // 0.14.2: a person read the angle beside a length in feet and inches as a mistake; the line says angles are separate
+        c.print(&c.t("cmd.units.angles"));
         let u = c.doc().meta.get("units").filter(|v| js::truthy(Some(v))).map(js::to_js_string);
         if let Some(u) = u.filter(|u| u != "inches") {
             c.print(&c.tv("cmd.units.inches", &[("units", u)]));

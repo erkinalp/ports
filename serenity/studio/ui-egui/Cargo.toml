@@ -50,6 +50,7 @@ cc-render = { workspace = true, features = ["gpu"] }
 cc-io-dwg.workspace = true
 cc-dwgview.workspace = true
 cc-io-cad.workspace = true
+cc-print.workspace = true
 cc-detail.workspace = true
 cc-io-detail.workspace = true
 egui = { version = "0.37", default-features = false }

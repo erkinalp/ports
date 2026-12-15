@@ -14,8 +14,9 @@ this is a port, and it does not have everything the apps have.
 | [`packaging/serenity/`](packaging/serenity/) | the package, its installers and the SerenityOS port recipe |
 | [`docs/`](docs/) | plans, gaps and progress; start with [`docs/gaps.md`](docs/gaps.md) |
 
-State on 2026-12-11: version 0.14.0, meaning CadCraft carries chosen parts of the 0.14.0 release
-([`docs/forward-port-0.14.0.md`](docs/forward-port-0.14.0.md)). Test packages have been built and run in guests; no
+State on 2026-12-13: version 0.14.2, meaning CadCraft carries chosen parts of the 0.14.0 release
+([`docs/forward-port-0.14.0.md`](docs/forward-port-0.14.0.md)) and of the 0.14.2 patch
+([`docs/forward-port-0.14.2.md`](docs/forward-port-0.14.2.md)). Test packages have been built and run in guests; no
 release has been published. What a release takes is in [`tools/port/RELEASE.md`](tools/port/RELEASE.md).
 
 The programs are built on Linux and tested there; SerenityOS cannot build them itself.
@@ -43,7 +44,7 @@ cp --sparse=always /path/to/disk.ext2 ~/cadcraft-try.ext2
 
 # 2. install the package into the copy
 packaging/serenity/install-into-image.sh --image ~/cadcraft-try.ext2 \
-    --tarball /path/to/cadcraft-serenity-0.14.0-x86_64-serenity.tar.gz
+    --tarball /path/to/cadcraft-serenity-0.14.2-x86_64-serenity.tar.gz
 
 # 3. start SerenityOS from the copy, open CadCraft Studio in it, and leave it running
 tools/port/e2e.py --disk ~/cadcraft-try.ext2 --kernel /path/to/Kernel \
@@ -104,7 +105,7 @@ That machine was set up by hand before the `provision` scripts existed; the scri
 been run from nothing there. Once the setup is in place:
 
 ```sh
-tools/port/release.sh 0.14.0       # builds both programs and dist/cadcraft-serenity-0.14.0-x86_64-serenity.tar.gz
+tools/port/release.sh 0.14.2       # builds both programs and dist/cadcraft-serenity-0.14.2-x86_64-serenity.tar.gz
 ```
 
 Measured on 2026-12-11 on that machine, from a fresh clone of this repository: 287 s at 8 jobs for both programs, the

@@ -1,14 +1,77 @@
-# Gaps against CadCraft 0.5, 0.12.1 and 0.14.0
+# Gaps against CadCraft 0.5, 0.12.1, 0.14.0 and 0.14.2
 
 > The 0.5 comparison below is unchanged. The 0.12.1 forward-port has its own plan in
 > [forward-port-0.12.1.md](forward-port-0.12.1.md); what has landed is listed here. The 0.14.0 forward-port has its plan in
-> [forward-port-0.14.0.md](forward-port-0.14.0.md), and its section comes first.
+> [forward-port-0.14.0.md](forward-port-0.14.0.md). The 0.14.2 forward-port (a patch release, a small plan) is in
+> [forward-port-0.14.2.md](forward-port-0.14.2.md), and its section comes first.
+
+## Against 0.14.2
+
+The plan is [forward-port-0.14.2.md](forward-port-0.14.2.md); its "Left for later" lists what the patch changed that
+was not brought over at all. What landed, and what each item leaves open:
+
+- **Hole notes (FP142.10–15, FP142.40).** HOLENOTE, THREADNOTE, CBORENOTE, CSINKNOTE and UPDATENOTES are in the
+  engine with the reference's prompts, options and printed lines, and a note follows its circle in the same undo step
+  (model in `cc_cad_geom::holenote`; 13 unit tests there, the new-key test in `chamfernote`, and 21 end-to-end tests in
+  `apps/cadcraft/engine/tests/fp142_u3.rs`, expected values from the reference run under Node). The four placing
+  commands are in the interface's list of commands; like the reference, no ribbon tab or menu shows them, so they are
+  typed. Run in a SerenityOS guest on 2026-12-13, typed: all five in the all-apps window (the counterbore and
+  countersink notes with a mouse pick on the circle), HOLENOTE and THREADNOTE in the CadCraft-only window. Open:
+  - **The counterbore and countersink symbols draw as an empty box** (seen in the guest, in the drawing and in the
+    command line): no font in `assets/fonts/` has U+2334 or U+2335. The note's text is right; the depth symbol
+    (U+21A7) comes from JetBrains Mono. A drawing can ask for words instead (the hole group's `sym` in `meta.mech`),
+    which only a file can set here.
+  - **After a save as DXF or DWG and a reopen, a note no longer follows its circle** (read in the code, not run): the
+    writers keep a note's record and not the circle's object key, which the reference keeps (`CCKEY`). The chamfer
+    notes of 0.14.0 are the same. Since FP142.15 such a note stays as it is; before, it could be moved onto another
+    hole.
+  - CENTERMARK and the centre marks UPDATENOTES redraws in the reference; the Mechanical page that sets the wording
+    (a drawing has the defaults unless it carries `meta.mech`); the commands' help lines; wording kept per dimension
+    style (looked up under "Standard": there is no current dimension style here).
+  - The notes' settings through DXF and DWG have not been checked (nothing in the file crates names `meta.mech`).
+  - Where the reference's UPDATENOTES, run on a layout tab, counts the model's notes and changes none, this port
+    rewrites them. A settings text longer than 2,048 bytes reads as the default wording (the reference parses any
+    length).
+  - In the CadCraft-only window Enter on an empty line does not take a prompt's default (`Depth <0>`, the thread's
+    number `<1>`): a right click does, or the value is typed. Several notes placed by one selection start at the
+    same angle, so a thread note placed on circles that have a hole note is drawn over it (seen; the reference
+    places them the same way).
+- **UNITS (FP142.20).** After a format in feet and inches is chosen, UNITS prints the line that angles stay in
+  degrees (seen in a guest in both windows). Open: AUNITS, which the line names, is not in this port.
+- **Report a problem (FP142.30).** The PRO-cad1 title bar has the button before Help and Settings; it opens About,
+  which holds the report form (seen in a guest). Open, as before: this build has no sender, so Send composes the
+  report and says that reports are sent from the website.
+- **The CadCraft-only window's words (FP142.2).** Its command line now has the words of 0.12.1, 0.14.0 and 0.14.2;
+  before, a command brought forward from those releases printed its key names there. Open: those words are English
+  in every language (the later files have no translation here), as in the all-apps window.
+- **Typed answers in the CadCraft-only window (FP142.16).** An answer typed while a command is asking now reaches
+  the command as typed (seen in a guest: CIRCLE with a typed radius of 10 draws the circle, ALL selects). Open, and
+  not changed: with no command asking, a line that starts with `f`, `m`, `1`, `+` or `-` loses that character to the
+  view keys (read in the code; typed in capitals, as in the guest sessions, F and M are text); the Start drawing
+  panel stays over the drawing after commands are typed (seen).
+- **Found while porting and not fixed**: CHAMFERNOTE puts its note on the layer the drawing keeps for leaders when it
+  has one, where the reference uses the current layer; a copied object loses its key, while the chamfer note's own
+  comment says a copy carries it; a typed-text prompt does not apply its `<default>` on Enter the way 0.14.2 does
+  (these three read in the code, not run). About in the SerenityOS all-apps window gives the edition as "Web (in the
+  browser)" (seen in a guest).
 
 ## Against 0.14.0
 
 The plan is [forward-port-0.14.0.md](forward-port-0.14.0.md). Each item says what landed and what it leaves open. The
 commands ask on the command line: none of 0.14.0's new dialogs and panels is built.
 
+- **The PRO-cad1 style in every app (FP14.96).** Under PRO-cad1 (what the SerenityOS program starts with) a DWG or
+  DXF opens for editing, with the layout's title bar, ribbon, options line and view bar, from every way in: a file
+  on the command line, Open, a recent file, the Sample menu, the start screen's CadCraft tile. Before, those gave
+  the read-only view under the old app bar, and only "New drawing" gave the layout. The other seven apps get the
+  layout's title bar and, under it, a row in the same skin with a File button (Open, New drawing, New building, the
+  samples, recent files) and what the old bar carried. Open: those seven apps have no ribbon tabs of their own in
+  the layout (their tool strips are as before, under the row); the start screen keeps its own bar (the released start
+  page has one of its own); the old arrangement is still the default of this tree's desktop and browser programs
+  and can still be chosen in Settings; a drawing the viewer reads but the importer refuses stays in the read-only
+  view, under the title bar and the row (by the code; no such file was at hand to see it); BimCraft's read-only DWG
+  view (print view, Find, the Drawing panel) is not reachable under the
+  layout, because a drawing is edited at once; Paper / Model is in Settings only.
 - **T1, drawing tools (FP14.10–14).** READYOUTLINE / -READYOUTLINE, QRCODE, TCIRCLE, CHAMFERNOTE and BOXJOINT /
   -BOXJOINT are in the engine with the reference's prompts, options, defaults and lines, each one undo step, their
   models in `cc_cad_geom` (`outlines`, `qrencode`, `tcircle`, `chamfernote`, `boxjoint`) checked against the reference
@@ -449,8 +512,10 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   custom paper and its margins, the portrait turn, `setupFromState`, upsert/rename/clash) and reading
   `plot-ui.js` + `pagesetup-ui.js` for the fields, order, defaults and messages. **Not done:** the plot style table
   editor (the dialog's Edit tables… runs `PLOTSTYLES`, which still has no window and prints its note), writing
-  `.ctb`/`.stb` files and the manager's Import (copy from a drawing), the 0.12.1 dialog's Download PNG / Download SVG /
-  Print… and its printer box (only Open to print and Download PDF are here), pictures in the preview (the PDF takes
+  `.ctb`/`.stb` files and the manager's Import (copy from a drawing), the 0.12.1 dialog's Download PNG / Download SVG
+  (only Open to print and Download PDF are here), the printer box's transport (the Print dialog and its job settings
+  are here as `PRINT`, this port's own: the reference's PRINT is PLOT; sending the job to a printer is the IPP slice,
+  and presets are kept only while the window is open), pictures in the preview (the PDF takes
   them), a text's width factor and oblique/italic (height, alignment, line spacing and rotation are drawn), the
   other programs' plot settings (PLOTSETTINGS objects and LAYOUT plot-settings groups) on the file side, and the
   reference's per-sheet `layout.pageSetup` shape (this port keeps the sheet map inside one record, as S6a says).
@@ -870,7 +935,7 @@ Last updated 2026-12-05 · Change: S8c the "I'm new…" guided tour (SER229–SE
    M3.11: CadCraft's save (app.save.written with the format's label), COUNT / PUBLISH / credits downloads (count.saved),
    TakeoffCraft's exports (file.written), MarkupCraft's save (save.done), ModelCraft's imports (app.import.skp.done,
    app.import.dae, app.import.site … with what was converted or left out) and opens (app.open.done), the sheet view's
-   status (nav.label.sheet, nav.zoom, hint.zoom). Still plain English, no 0.5 key: the "Rust test version" tag, the
+   status (nav.label.sheet, nav.zoom, hint.zoom). Still plain English, no 0.5 key: the
    UI_COMMANDS descriptions (agent docs, not on screen), the sheet view's page size in pt and render time, the timing
    lines (DetailCraft / BimCraft / PartCraft "Timings", `import … ms`), the 3D test scene's status line, bimedit's IFC
    attribute names (ObjectType, NominalValue: IFC's own), "There are no recovery copies to offer." and the damaged-copies
