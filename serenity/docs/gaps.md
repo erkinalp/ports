@@ -283,6 +283,12 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   (code, fc/fy/fyt/lambda/sway/k/betaDns, sections up to 2000 with bars limited and validated, ties Av/s, role/spiral)
   and `magnify_non_sway` (kLr limit 34+12 ratio ≤40, EI=0.4EcIg/(1+βdns), Pc, unstable at 0.75Pc, M2,min, Cm, delta/Mc).
   1 test against node oracle values. Open: `checkRcFrame`, sectionSetup, PM diagrams, Bresler, beam/column checks.
+- **D58, RC checkRcFrame (FP14.detailcraft.56).** `cc_detail::rc_design` now ports `section_setup` (beamFlexure both axes/signs,
+  interaction D y/z), `momentAt`, `rayUncapped` and `check_rc_frame`: member/role setup, area/axes mismatch partials, non-sway
+  magnification, beam flexure/ductility/As,min, column P–M with Bresler at high axial and linear low axial, M2,min checks,
+  slender-buckling, shear/phiVn, size, Av,min, spacing, torsion partial, sway-slender partial, governing check and set
+  counts/clauses. 1 test against node oracle (beam role, max 0.4015002139620898, two checks). Open: rcOf/frame-concrete
+  wiring, RC panel/UI.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

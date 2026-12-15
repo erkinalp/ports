@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.56: DetailCraft RC frame checkRcFrame (section setup, P-M, Bresler, beam/column/shear checks); 1 test.
 - 2026-12-14 FP14.detailcraft.55: DetailCraft rc-design cleanRc and non-sway magnification; 1 test.
 - 2026-12-14 FP14.detailcraft.54: DetailCraft plate/diaphragm/area-load cleaning wired into cleanFrame; 2 tests.
 - 2026-12-14 FP14.detailcraft.53: DetailCraft concrete settings/material/stiffness/diaphragm/floor helpers; 1 test.

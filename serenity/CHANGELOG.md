@@ -23,6 +23,7 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.56`: rc-design checkRcFrame (ACI 318-19 beam/column/shear checks) and section setup.
 - `FP14.detailcraft.55`: rc-design cleanRc and magnifyNonSway (0.8 SU.1056 step 3).
 - `FP14.detailcraft.54`: plate-model convexQuad/cleanPlates/cleanDiaphragms/cleanAreaLoad + cleanFrame wiring (0.8 SU.1056).
 - `FP14.detailcraft.53`: frame-concrete cleanConcrete/material/stiffness/diaphragms/suggestFloors (0.8 SU.1056).
