@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: right-to-left text
+
+- **`cc_markup::bidi`** (`report/bidi.js`): `is_rtl_code`, `joins_across`, `shape_arabic`, `bidi_class_of`,
+  `first_strong`, `bidi_levels`, `visual_line`, `reorder_by_level`, `bidi_line`. The UAX #9 levels come from the
+  `unicode-bidi` crate (added to cc-markup's deps); the Arabic forms table and the simplified line algorithm are ports.
+- **Tests**: `apps/markupcraft/markup/tests/bidi.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes (57 test binaries).
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: Library credits
 
 - **`cc_markup::credits`** (`report/credits.js`): stepString, fromIfcText, dxfString, fromDxfText, fromFile, merge, line,

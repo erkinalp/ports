@@ -40,6 +40,7 @@ pub mod arcs_lib;
 pub mod batchlink;
 pub mod bcf;
 pub mod bcfread;
+pub mod bidi;
 pub mod bookmarks;
 pub mod bundle_plan;
 pub mod bundle_read;

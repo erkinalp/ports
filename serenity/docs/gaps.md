@@ -280,6 +280,21 @@
   7 cleanName, folderPaths, buildTree, objectsIn, 7 move-object plans, 8 move-folder plans, 3 drop-folder, 4
   remove-folder, 7 searches, 2 stillEmpty).
 
+- **M.14, right-to-left text (`report/bidi.js`), done.** `cc_markup::bidi` (with the `unicode-bidi` crate added to
+  cc-markup): `is_rtl_code`, `joins_across`, `shape_arabic(s, o, has)` (the presentation-forms data: the sequential
+  0xFE80 block for 0x621..0x64A, the special firsts, the ORS.17 additions; NEAREST fallback letters; joiner = tatweel
+  and ZWJ; lam-alef ligatures 0xFEF5/7/9/B with the isolated/final choice; marks kept; before/after context; the has()
+  callback keeping a plain letter or taking the nearest letter's forms and the two-form/four-form rule); `bidi_class_of`
+  and `first_strong` through `unicode-bidi`'s `bidi_class`; `bidi_levels(s, dir)` and `visual_line(s, o, has)` — the
+  UAX#9 levels come from `BidiInfo` (explicit controls stripped first, the base level from dir or the first strong),
+  BN code points take the previous level, levels per UTF-16 unit, NSM joining the previous unit, mirroring of the odd
+  levels (MIRROR2), pieces by level, the trivial early return; `reorder_by_level`; `bidi_line(pieces, measure)` — the
+  file's own simplified line algorithm (chunks by class Nd/L/R/N, neutrals, level reversal, reversed clusters with
+  mirroring, measure callback). 1 test (`tests/bidi.rs`) pinned against the JS module run under node (isRtlCode,
+  joinsAcross, 11 shapeArabic, 24 bidiClass, 6 firstStrong, 15 bidiLevels, 4 reorderByLevel, 10 visualLine, 5 bidiLine).
+  The UAX#9 levels are the crate's, not the JS file's own tables (its own `bidiClass` ranges are replaced by the
+  crate's character data too).
+
 - **M.14, Library credits (`report/credits.js`), done.** `cc_markup::credits`: LIBRARY_PSET, DXF_TAGS, MAX_SCAN_BYTES (256
   MB); `step_string` ('' → ', \X2\hhhh\X0\ UTF-16, \X\hh, \S\c + 128); `from_ifc_text` (the CadCraft_LibraryItem
   IFCPROPERTYSET lines, their IFCPROPERTYSINGLEVALUE items, the ItemUuid/ItemVersion/License/Attribution fields, the

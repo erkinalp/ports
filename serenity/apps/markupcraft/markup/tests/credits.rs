@@ -100,10 +100,19 @@ fn the_credits() {
             r##"{"required":[{"uuid":"u1","version":2,"name":"Sink","license":"CC-BY-4.0","attribution":"A. Person","url":"","sources":["a.ifc"]}],"welcome":[{"uuid":"u2","version":2,"name":"Sink","license":"CC0-1.0","attribution":"A. Person","url":"","sources":["a.ifc"]},{"uuid":"u3","version":2,"name":"Sink","license":"","attribution":"A. Person","url":"","sources":["a.ifc"]}]}"##
         ))
     );
-    assert_eq!(stringify(&Value::Array(wrap_text("one two three four five", 10).into_iter().map(Value::String).collect())), stringify(&want(r##"["one two","three four","five"]"##)));
-    assert_eq!(stringify(&Value::Array(wrap_text("abcdefghijklmnop q", 10).into_iter().map(Value::String).collect())), stringify(&want(r##"["abcdefghij","klmnop q"]"##)));
+    assert_eq!(
+        stringify(&Value::Array(wrap_text("one two three four five", 10).into_iter().map(Value::String).collect())),
+        stringify(&want(r##"["one two","three four","five"]"##))
+    );
+    assert_eq!(
+        stringify(&Value::Array(wrap_text("abcdefghijklmnop q", 10).into_iter().map(Value::String).collect())),
+        stringify(&want(r##"["abcdefghij","klmnop q"]"##))
+    );
     assert_eq!(stringify(&Value::Array(wrap_text("", 5).into_iter().map(Value::String).collect())), stringify(&want(r##"[]"##)));
-    assert_eq!(stringify(&Value::Array(wrap_text("a  b   c", 10).into_iter().map(Value::String).collect())), stringify(&want(r##"["a b c"]"##)));
+    assert_eq!(
+        stringify(&Value::Array(wrap_text("a  b   c", 10).into_iter().map(Value::String).collect())),
+        stringify(&want(r##"["a b c"]"##))
+    );
     assert_eq!(
         stringify(&Value::Array(credit_rows(
             &want(
