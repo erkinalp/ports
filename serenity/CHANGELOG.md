@@ -28,6 +28,10 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Merge order and clip boundaries** (`FP14.civilcraft.32`): `surface-merge.js`'s `clipPatch` (clip shapes from parcels,
+  pads, feature lines or groups, holes, the step at the clip edge) and the project integration — the `merge` record in the
+  file, merge order and clips on the grading items, ownership in the volumes (`not`, `under`, the clip), what is still
+  drawn (`shown`), and clip areas with their own gridding method; tests from the merge test.
 - **GIS polygon sets** (`FP14.civilcraft.31`): `gis-poly.js` — the multi-polygon helpers, the edge-split boolean union /
   intersect / difference / unionAll, circles and capsules, `clipLine` and the point / line / polygon buffers (`gp.*` ops),
   with tests from the gisanalysis test; the `sections.js` surfaceSection exactness test added for the ported section

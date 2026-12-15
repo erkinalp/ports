@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.civilcraft.32: merge order and clip boundaries on the graded surface (`surface-merge.js` `clipPatch` and the project integration): clipped patches with holes and the clip-edge step, the `merge` key in the project file (cleaned, ids in `seq`, deps), merge order and clips on the grading items, ownership in `volumes` (`not` / `under` / `clip`), `markShown` daylight / rays / lines / outline, `groundAreas` into `gridEg`; 5 tests from the merge test.
 - 2026-12-15 FP14.civilcraft.31: GIS polygon sets (`gis-poly.js`): area / perimeter / bbox / point in / boundary, the edge-split boolean union / intersect / difference / unionAll, circle and capsule, clipLine, point / line / polygon buffers; `gp.*` ops; 4 tests from the gisanalysis test plus the `sections.js` surfaceSection exactness test.
 - 2026-12-15 FP14.civilcraft.30: choosing how points become the ground (`gridding.js`): all 19 methods (IDW, nearest, moving average, Shepard, natural neighbours, regression, local polynomial, RBF, minimum curvature, kriging and its error, cokriging, ABOS, six data metrics), areas with their own method, breaklines and boundary, project `surface.method` and the report words; `grid.*` ops, 10 tests.
 - 2026-12-15 FP14.civilcraft.29: the pure part of surface merge (`surface-merge.js`): merge record cleaning, order and sort, clips that apply to an item, splitRuns / keyhole / crossings, edgesNoWalls, owned / visibleRuns / clipBreaklines, cleanAreaGrid; `sm.*` ops, 7 tests.

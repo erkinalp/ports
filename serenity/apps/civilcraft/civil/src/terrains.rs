@@ -599,6 +599,7 @@ fn piece_patch(tn: &Value, b: &TerrainBuild, surf: &Surface) -> Option<crate::gr
         holes: holes.clone(),
         base_gap: GAP,
         more: Vec::new(),
+        clip_rings: None,
     })
 }
 

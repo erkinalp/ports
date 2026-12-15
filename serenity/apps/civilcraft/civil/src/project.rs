@@ -128,6 +128,12 @@ impl GradedResult {
         v.extend(self.extra_regions.iter().map(|(_, r)| r.clone()));
         v
     }
+    /// The owners of every outline in `all_regions` (0.12 #2167): the item index of each first region, then the extra pieces'.
+    pub fn owners(&self) -> Vec<usize> {
+        let mut v: Vec<usize> = (0..self.regions.len()).collect();
+        v.extend(self.extra_regions.iter().map(|(o, _)| *o));
+        v
+    }
 }
 #[derive(Debug, Clone)]
 pub struct GradedItem {
@@ -138,6 +144,8 @@ pub struct GradedItem {
     pub region: Option<Vec<P3>>,
     pub info: Value,
     pub lines: Option<Vec<(String, Vec<P3>)>>,
+    /// what is still drawn once the items on top (and, clipped, outside its clipped outline) are taken away
+    pub shown: Option<Value>,
 }
 impl J for GradedItem {
     fn j(&self) -> Value {
@@ -152,6 +160,9 @@ impl J for GradedItem {
                 m.insert(k.clone(), v.clone());
             }
         }
+        if let Some(sh) = &self.shown {
+            m.insert("shown".into(), sh.clone());
+        }
         Value::Object(m)
     }
 }
@@ -162,6 +173,7 @@ impl J for GradedResult {
             "surface": self.surface.as_ref().map(|s| crate::script_ops::surface_view(s)),
             "report": { "notes": self.notes, "errors": self.errors, "items": items },
             "regions": self.regions.j(),
+            "owners": self.owners(),
             "extraRegions": self.extra_regions.iter().map(|(_, r)| r).collect::<Vec<_>>().j(),
             "items": self.items.j(),
         })
@@ -567,7 +579,9 @@ impl Project {
             }
             format!("|ex:{}", crate::terrains::terrain_deps(&st, self.points_version))
         };
-        format!("{}|{}|{}|{}{}", self.points_version, tin_part, js_stringify(&s), js_stringify(&Value::Array(eg_f)), ex_deps)
+        let ga = self.ground_areas_values();
+        let ga_part = if ga.is_empty() { String::new() } else { format!("{}#", js_stringify(&Value::Array(ga))) };
+        format!("{}{}|{}|{}|{}{}", ga_part, self.points_version, tin_part, js_stringify(&s), js_stringify(&Value::Array(eg_f)), ex_deps)
     }
 
     /// `egBreaklines()`.
@@ -673,6 +687,88 @@ impl Project {
     pub(crate) fn max_edge_for_terrains(&self) -> f64 {
         self.max_edge()
     }
+    /// `mergeShape(shape)`: the outline a clip boundary takes its shape from (a group, a closed feature line, a parcel or a pad).
+    pub fn merge_shape(&self, shape: &Value) -> Option<Vec<P2>> {
+        merge_shape_of(&self.state, &self.points, self.units(), shape)
+    }
+    /// `groundAreas()`: [{ id, name, poly, method, power?, q?, acc? }] — a clip's own gridding method where its shape is there.
+    pub fn ground_areas(&self) -> Vec<crate::gridding::GridArea> {
+        let s = &self.state;
+        if sget(s, &["surface", "tin"]).is_some_and(|v| crate::js::truthy(Some(v))) {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for c in arr(sget(s, &["merge", "clips"])) {
+            let Some(g) = c.get("grid").filter(|g| g.is_object()) else { continue };
+            let Some(shape) = c.get("shape") else { continue };
+            let Some(poly) = merge_shape_of(s, &self.points, self.units(), shape) else { continue };
+            if poly.len() < 3 {
+                continue;
+            }
+            let f = |k: &str| g.get(k).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(f64::NAN);
+            out.push(crate::gridding::GridArea {
+                name: crate::js::string_or_empty(c.get("name")),
+                poly,
+                method: crate::js::string_or_empty(g.get("method")),
+                power: f("power"),
+                q: f("q"),
+                acc: f("acc"),
+            });
+        }
+        out
+    }
+    fn ground_areas_values(&self) -> Vec<Value> {
+        let s = &self.state;
+        if sget(s, &["surface", "tin"]).is_some_and(|v| crate::js::truthy(Some(v))) {
+            return Vec::new();
+        }
+        let mut out: Vec<Value> = Vec::new();
+        for c in arr(sget(s, &["merge", "clips"])) {
+            let Some(g) = c.get("grid").filter(|g| g.is_object()) else { continue };
+            let Some(shape) = c.get("shape") else { continue };
+            let Some(poly) = merge_shape_of(s, &self.points, self.units(), shape) else { continue };
+            if poly.len() < 3 {
+                continue;
+            }
+            let mut m = Map::new();
+            m.insert("id".into(), c.get("id").cloned().unwrap_or(Value::Null));
+            m.insert("name".into(), c.get("name").cloned().unwrap_or(Value::Null));
+            m.insert("poly".into(), p2_ring_json(&poly));
+            for (k, v) in g.as_object().cloned().unwrap_or_default() {
+                m.insert(k, v);
+            }
+            out.push(Value::Object(m));
+        }
+        out
+    }
+    /// `mergeDeps()`: the merge record and the outlines its clips take.
+    fn merge_deps(&self) -> String {
+        let Some(m) = self.state.get("merge").filter(|m| crate::js::truthy(Some(m))) else { return String::new() };
+        let shapes: Vec<Value> = arr(m.get("clips"))
+            .iter()
+            .map(|c| c.get("shape").and_then(|sh| self.merge_shape(sh)).map(|p| p2_ring_json(&p)).unwrap_or(Value::Null))
+            .collect();
+        js_stringify(&json!([m, shapes]))
+    }
+    /// `gridEg(...)` over the project's ground with the merge areas (and an optional TIN base for a triangulated whole).
+    fn grid_ground(p: &mut Project, areas: &[crate::gridding::GridArea], base: Option<&Surface>) -> tin::Built {
+        let method = sget(&p.state, &["surface", "method"]).and_then(Value::as_str).unwrap_or("tin").to_string();
+        let second = method == "cokriging";
+        let grid_pts: Vec<crate::gridding::GridPoint> = if second {
+            p.eg_points_with_second()
+        } else {
+            p.eg_points().iter().map(|q| crate::gridding::GridPoint { x: q.x, y: q.y, z: q.z.unwrap_or(f64::NAN), v: None }).collect()
+        };
+        let lines: Vec<Vec<P3>> = p.eg_breaklines().iter().map(|b| b.pts.clone()).collect();
+        let bnd = p.boundary();
+        let mut r =
+            crate::gridding::grid_eg(sget(&p.state, &["surface"]).unwrap_or(&Value::Null), &grid_pts, &lines, bnd.as_deref(), areas, base);
+        let edits = arr(sget(&p.state, &["surface", "edits"])).to_vec();
+        if !edits.is_empty() {
+            r.report.notes.push(t("se.note.method", &[]));
+        }
+        r
+    }
     /// `eg()`.
     pub fn eg(&mut self) -> Arc<Built> {
         let deps = self.surface_deps();
@@ -688,38 +784,29 @@ impl Project {
             if p.points.is_empty() && no_bl && !p.features().iter().any(|f| f.use_ == "eg") {
                 return Built { surface: None, report: tin::Report::default() };
             }
-            let method_key =
-                sget(&p.state, &["surface", "method"]).and_then(Value::as_str).filter(|m| !m.is_empty() && *m != "tin").map(str::to_string);
-            if let Some(method) = method_key {
-                let second = method == "cokriging";
-                let grid_pts: Vec<crate::gridding::GridPoint> = if second {
-                    p.eg_points_with_second()
-                } else {
-                    p.eg_points()
-                        .iter()
-                        .map(|q| crate::gridding::GridPoint { x: q.x, y: q.y, z: q.z.unwrap_or(f64::NAN), v: None })
-                        .collect()
-                };
-                let lines: Vec<Vec<P3>> = p.eg_breaklines().iter().map(|b| b.pts.clone()).collect();
+            let raw_method = sget(&p.state, &["surface", "method"]).and_then(Value::as_str).unwrap_or("");
+            let default_tin = raw_method.is_empty() || raw_method == "tin";
+            let method_key = (!raw_method.is_empty() && raw_method != "tin").then(|| raw_method.to_string());
+            let areas = p.ground_areas();
+            let flat_fix = crate::js::number_or0(sget(&p.state, &["surface", "flatFix"]));
+            if !areas.is_empty() && !(default_tin && flat_fix > 0.0) && default_tin {
+                let pts = Project::zpts(&p.eg_points());
+                let bl = p.eg_breaklines();
                 let bnd = p.boundary();
-                let mut r = crate::gridding::grid_eg(
-                    sget(&p.state, &["surface"]).unwrap_or(&Value::Null),
-                    &grid_pts,
-                    &lines,
-                    bnd.as_deref(),
-                    &[],
-                    None,
-                );
-                let edits = arr(sget(&p.state, &["surface", "edits"])).to_vec();
-                if !edits.is_empty() {
-                    r.report.notes.push(t("se.note.method", &[]));
+                let me = p.max_edge();
+                let base = tin::build_surface(&pts, &bl, bnd.as_deref(), me);
+                if let Some(s) = base.surface.as_ref() {
+                    let r = Project::grid_ground(p, &areas, Some(s));
+                    return p.lay_existing_terrains(r);
                 }
+            }
+            if method_key.is_some() {
+                let r = Project::grid_ground(p, &areas, None);
                 return p.lay_existing_terrains(r);
             }
             let pts = Project::zpts(&p.eg_points());
             let bl = p.eg_breaklines();
             let bnd = p.boundary();
-            let flat_fix = crate::js::number_or0(sget(&p.state, &["surface", "flatFix"]));
             if flat_fix > 0.0
                 && let Ok(g) = crate::ground_surface::build_ground(
                     &pts,
@@ -809,6 +896,7 @@ impl Project {
             td,
             js_stringify(self.state.get("proposedFrom").unwrap_or(&Value::Null))
         ) + &crate::feature_groups::group_deps(&self.state, self.points_version)
+            + &self.merge_deps()
     }
 
     /// A pad from the project's (or a script's) JSON, with its sides cleaned.
@@ -946,6 +1034,34 @@ impl Project {
         if specs.is_empty() {
             return GradedResult::default();
         }
+        let merge = self.state.get("merge").filter(|m| crate::js::truthy(Some(m))).cloned().unwrap_or(Value::Null);
+        if merge.as_object().is_some_and(|m| !m.is_empty()) {
+            specs.sort_by(|a, b| {
+                let ida = crate::js::string_of(Some(&a.id));
+                let idb = crate::js::string_of(Some(&b.id));
+                crate::js::ord(crate::surface_merge::order_of(&merge, &ida) - crate::surface_merge::order_of(&merge, &idb))
+            });
+        }
+        let mut in_groups: HashMap<String, Vec<String>> = HashMap::new();
+        for g in arr(self.state.get("featureGroups")) {
+            if g.get("on") == Some(&Value::Bool(false)) {
+                continue;
+            }
+            let gid = crate::js::string_of(g.get("id"));
+            for mb in arr(g.get("members")) {
+                if mb.get("kind").and_then(Value::as_str) == Some("line") {
+                    in_groups.entry(crate::js::string_of(mb.get("id"))).or_default().push(gid.clone());
+                }
+            }
+        }
+        let spec_clips: Vec<Option<crate::surface_merge::Clips>> = specs
+            .iter()
+            .map(|s| {
+                let id = crate::js::string_of(Some(&s.id));
+                let also = in_groups.get(&id).cloned().unwrap_or_default();
+                crate::surface_merge::clips_for(&merge, &id, &|sh: &Value| merge_shape_of(&self.state, &self.points, &units, sh), &also)
+            })
+            .collect();
         let has_tin = self.has_tin();
         let (base_pts, base_bl): (Vec<ZPt>, Vec<Breakline>) = if has_tin {
             (eg_s.to_faces().0.iter().map(|p| ZPt { x: p.x, y: p.y, z: Some(p.z) }).collect(), Vec::new())
@@ -995,6 +1111,10 @@ impl Project {
                     }
                 };
                 let item = if terrains_only && s.kind != "terrain" { Item::InfoOnly(Box::new(item)) } else { item };
+                let item = match spec_clips.get(k).cloned().flatten() {
+                    Some(c) if !matches!(item, Item::InfoOnly(_)) => Item::Clipped(Box::new(item), c),
+                    _ => item,
+                };
                 (s.name.clone(), item)
             })
             .collect();
@@ -1020,8 +1140,10 @@ impl Project {
                 region: g.regions.get(i).cloned().flatten(),
                 info,
                 lines: lines.get(i).cloned().flatten(),
+                shown: None,
             });
         }
+        mark_shown(&mut out);
         out
     }
 
@@ -1082,17 +1204,34 @@ impl Project {
             return None;
         }
         let total = grading::grid_volume(es, gs, cell, Some(&regions), None, 4e6);
+        // 0.12 #2167: a cell belongs to the LAST item whose outline holds it (the one on top), so the rows add up
+        let owners = g.owners();
+        let mut listed: Vec<bool> = g.items.iter().map(|it| it.region.is_some() && it.kind != "breakline").collect();
+        listed.resize(g.regions.len(), false);
+        let regions_flat: Vec<Option<Vec<P3>>> =
+            g.regions.iter().cloned().chain(g.extra_regions.iter().map(|(_, r)| Some(r.clone()))).collect();
+        let regions_p2: Vec<Option<Vec<P2>>> =
+            regions_flat.iter().map(|r| r.as_ref().map(|pts| pts.iter().map(|p| P2 { x: p.x, y: p.y }).collect())).collect();
         let mut items = Vec::new();
         for (idx, it) in g.items.iter().enumerate() {
-            let Some(r) = it.region.as_ref() else { continue };
-            let mut poly: Vec<Vec<P3>> = vec![r.clone()];
-            poly.extend(g.extra_regions.iter().filter(|(o, _)| *o == idx).map(|(_, rr)| rr.clone()));
-            let v = grading::grid_volume(es, gs, total.cell, Some(&poly), None, 4e6);
+            if !(it.region.is_some() && it.kind != "breakline") {
+                continue;
+            }
+            let o = crate::surface_merge::owned(&regions_p2, &owners, idx, &|k| listed.get(k).copied().unwrap_or(false));
+            let mine_p3: Vec<Vec<P3>> = o.mine.iter().map(|r| r.iter().map(|p| P3 { x: p.x, y: p.y, z: 0.0 }).collect()).collect();
+            let later_p3: Vec<Vec<P3>> = o.later.iter().map(|r| r.iter().map(|p| P3 { x: p.x, y: p.y, z: 0.0 }).collect()).collect();
+            let v = grading::grid_volume_not(es, gs, total.cell, Some(&mine_p3), Some(&later_p3), None, 4e6);
             let mut m = Map::new();
             m.insert("id".into(), it.id.clone());
             m.insert("name".into(), Value::String(it.name.clone()));
             if let Value::Object(vm) = v.j() {
                 m.extend(vm);
+            }
+            if !later_p3.is_empty() {
+                m.insert("under".into(), Value::Bool(true));
+            }
+            if let Some(clip) = it.info.get("clip").filter(|c| crate::js::truthy(Some(c))) {
+                m.insert("clip".into(), clip.clone());
             }
             items.push(Value::Object(m));
         }
@@ -1242,6 +1381,9 @@ impl Project {
             }
             if !arr(self.state.get("volSurfaces")).is_empty() {
                 o.insert("volSurfaces".into(), g("volSurfaces"));
+            }
+            if self.state.get("merge").is_some_and(|m| crate::js::truthy(Some(m))) {
+                o.insert("merge".into(), g("merge"));
             }
         }
         out
@@ -1696,6 +1838,7 @@ impl Project {
             network = Value::Object(net);
         }
         let vol_surfaces = crate::surface_volume::clean_vol_list(obj.get("volSurfaces"));
+        let merge = crate::surface_merge::clean_merge(obj.get("merge"));
         let crs = read_crs(obj.get("crs"), &mut notes);
         let (gis, gis_features) = gis_state::read_gis_state(obj.get("gis"), obj.get("gisFeatures"), &mut notes);
         let grids = read_crs_grids(obj.get("crsGrids"), &crs, &mut notes);
@@ -1721,6 +1864,9 @@ impl Project {
             }
             if !vol_surfaces.is_empty() {
                 s.insert("volSurfaces".into(), Value::Array(vol_surfaces));
+            }
+            if let Some(m) = merge.clone() {
+                s.insert("merge".into(), m);
             }
             s.insert("network".into(), network);
             s.insert("crs".into(), crs);
@@ -1754,6 +1900,7 @@ impl Project {
         all_ids.extend(arr(state.get("terrains")).iter().map(|a| crate::js::string_of(a.get("id"))));
         all_ids.extend(arr(state.get("featureGroups")).iter().map(|a| crate::js::string_of(a.get("id"))));
         all_ids.extend(arr(state.get("volSurfaces")).iter().map(|a| crate::js::string_of(a.get("id"))));
+        all_ids.extend(arr(sget(state, &["merge", "clips"])).iter().map(|a| crate::js::string_of(a.get("id"))));
         let mut seq = state.get("seq").and_then(Value::as_f64).unwrap_or(1.0);
         for id in all_ids {
             let digits = id.trim_start_matches(|c: char| !c.is_ascii_digit());
@@ -1951,4 +2098,166 @@ pub fn view(p: &Project) -> Value {
 /// A `blk` field kept on a point (for read_pt callers).
 pub fn obj_of(o: Obj) -> Value {
     o.done()
+}
+
+/// The outline a clip shape takes from the project (project.js `mergeShape`).
+fn merge_shape_of(state: &Value, points: &[Pt], units: &str, shape: &Value) -> Option<Vec<P2>> {
+    let kind = shape.get("kind").and_then(Value::as_str)?;
+    let id = shape.get("id").and_then(Value::as_str)?;
+    if kind == "group" {
+        let o = crate::feature_groups::group_outline(state, points, units, id)?;
+        return Some(o.iter().filter_map(|p| Some(P2 { x: p.get("x")?.as_f64()?, y: p.get("y")?.as_f64()? })).collect());
+    }
+    if kind == "feature" {
+        let fv = arr(state.get("features"))
+            .iter()
+            .find(|x| x.get("id").and_then(Value::as_str) == Some(id) && crate::js::truthy(x.get("closed")))?;
+        let f = featureline::read_feature(fv);
+        return Some(featureline::flatten_feature(&f).iter().map(|q| P2 { x: q.x, y: q.y }).collect());
+    }
+    let list = if kind == "parcel" { arr(state.get("parcels")) } else { arr(state.get("pads")) };
+    let src = list.iter().find(|x| x.get("id").and_then(Value::as_str) == Some(id))?;
+    let pts = arr(src.get("pts"));
+    if pts.len() < 3 {
+        return None;
+    }
+    Some(pts.iter().filter_map(|p| Some(P2 { x: p.get("x")?.as_f64()?, y: p.get("y")?.as_f64()? })).collect())
+}
+
+/// A ring of `{x, y}` objects.
+fn p2_ring_json(r: &[P2]) -> Value {
+    Value::Array(r.iter().map(|p| json!({ "x": p.x, "y": p.y })).collect())
+}
+
+fn pz_of_value(v: &Value) -> crate::geo::PZ {
+    crate::geo::PZ {
+        x: v.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN),
+        y: v.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN),
+        z: v.get("z").and_then(Value::as_f64).filter(|z| z.is_finite()),
+    }
+}
+fn pz_run_json(r: &[crate::geo::PZ]) -> Value {
+    Value::Array(r.iter().map(crate::js::J::j).collect())
+}
+
+/// `markShown(g)`: what is still drawn once the items on top (and, clipped, outside the clipped outline) are taken away.
+fn mark_shown(out: &mut GradedResult) {
+    let owners = out.owners();
+    let regions_p2: Vec<Option<Vec<P2>>> = out
+        .regions
+        .iter()
+        .cloned()
+        .chain(out.extra_regions.iter().map(|(_, r)| Some(r.clone())))
+        .map(|r| r.map(|pts| pts.iter().map(|p| P2 { x: p.x, y: p.y }).collect()))
+        .collect();
+    let listed: Vec<bool> = out.items.iter().map(|it| it.region.is_some() && it.kind != "breakline").collect();
+    for i in 0..out.items.len() {
+        let Some(it) = out.items.get(i) else { continue };
+        if it.region.is_none() || it.kind == "breakline" {
+            continue;
+        }
+        let info = it.info.clone();
+        let Some(info_obj) = info.as_object() else { continue };
+        let daylight_arr = arr(info_obj.get("daylight")).to_vec();
+        let rays_arr = arr(info_obj.get("rays")).to_vec();
+        let has_clip = info_obj.get("clip").is_some_and(|c| crate::js::truthy(Some(c)));
+        let lines_obj = info_obj.get("lines").and_then(Value::as_object).cloned();
+        let poly_arr = arr(info_obj.get("poly")).to_vec();
+        if daylight_arr.is_empty() && rays_arr.is_empty() && !(has_clip && (lines_obj.is_some() || poly_arr.len() >= 3)) {
+            continue;
+        }
+        let o = crate::surface_merge::owned(&regions_p2, &owners, i, &|k| listed.get(k).copied().unwrap_or(false));
+        let own_opt: Option<&[Vec<P2>]> = if has_clip { Some(o.mine.as_slice()) } else { None };
+        if own_opt.is_none() && o.later.is_empty() {
+            continue;
+        }
+        let mut sh = Map::new();
+        sh.insert("later".into(), Value::Array(o.later.iter().map(|r| p2_ring_json(r)).collect()));
+        if !daylight_arr.is_empty() {
+            let pts: Vec<crate::geo::PZ> = daylight_arr.iter().map(pz_of_value).collect();
+            let runs = crate::surface_merge::visible_runs(&pts, true, own_opt, &o.later);
+            sh.insert("daylight".into(), Value::Array(runs.iter().map(|r| pz_run_json(r)).collect()));
+        }
+        if !rays_arr.is_empty() {
+            let mut out_rays: Vec<Value> = Vec::new();
+            for ry in &rays_arr {
+                let d = ry.get("d").and_then(Value::as_f64).unwrap_or(f64::NAN);
+                if d > 1e-6 {
+                    let line = vec![
+                        crate::geo::PZ {
+                            x: ry.get("x0").and_then(Value::as_f64).unwrap_or(f64::NAN),
+                            y: ry.get("y0").and_then(Value::as_f64).unwrap_or(f64::NAN),
+                            z: None,
+                        },
+                        crate::geo::PZ {
+                            x: ry.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN),
+                            y: ry.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN),
+                            z: None,
+                        },
+                    ];
+                    for run in crate::surface_merge::visible_runs(&line, false, own_opt, &o.later) {
+                        if let (Some(a), Some(b)) = (run.first(), run.last()) {
+                            let mut obj = ry.as_object().cloned().unwrap_or_default();
+                            obj.insert("x0".into(), crate::js::jnum(a.x));
+                            obj.insert("y0".into(), crate::js::jnum(a.y));
+                            obj.insert("x".into(), crate::js::jnum(b.x));
+                            obj.insert("y".into(), crate::js::jnum(b.y));
+                            obj.insert("d".into(), crate::js::jnum(crate::js::hypot(b.x - a.x, b.y - a.y)));
+                            out_rays.push(Value::Object(obj));
+                        }
+                    }
+                } else {
+                    out_rays.push(ry.clone());
+                }
+            }
+            sh.insert("rays".into(), Value::Array(out_rays));
+        }
+        if has_clip {
+            if let Some(lines) = lines_obj {
+                let mut sh_lines = Map::new();
+                let mut sh_line1 = Map::new();
+                for (k, v) in &lines {
+                    let pts: Vec<crate::geo::PZ> =
+                        if arr(Some(v)).len() >= 2 { arr(Some(v)).iter().map(pz_of_value).collect() } else { Vec::new() };
+                    let runs =
+                        if pts.len() >= 2 { crate::surface_merge::visible_runs(&pts, false, Some(&o.mine), &[]) } else { Vec::new() };
+                    sh_lines.insert(k.clone(), Value::Array(runs.iter().map(|r| pz_run_json(r)).collect()));
+                    if let Some(longest) = runs.iter().max_by_key(|r| r.len())
+                        && longest.len() >= 2
+                    {
+                        sh_line1.insert(k.clone(), pz_run_json(longest));
+                    }
+                }
+                sh.insert("lines".into(), Value::Object(sh_lines));
+                sh.insert("line1".into(), Value::Object(sh_line1));
+                if let Some(sections) = info_obj.get("sections").and_then(Value::as_array) {
+                    let kept: Vec<Value> = sections
+                        .iter()
+                        .filter(|sec| {
+                            let q = sec
+                                .get("L")
+                                .and_then(Value::as_array)
+                                .and_then(|a| a.first())
+                                .or_else(|| sec.get("R").and_then(Value::as_array).and_then(|a| a.first()));
+                            q.is_some_and(|q| {
+                                let x = q.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN);
+                                let y = q.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN);
+                                o.mine.iter().any(|r| tin::point_in_poly(x, y, r))
+                            })
+                        })
+                        .cloned()
+                        .collect();
+                    sh.insert("sections".into(), Value::Array(kept));
+                }
+            }
+            if poly_arr.len() >= 3 {
+                let pts: Vec<crate::geo::PZ> = poly_arr.iter().map(pz_of_value).collect();
+                let runs = crate::surface_merge::visible_runs(&pts, true, Some(&o.mine), &[]);
+                sh.insert("outline".into(), Value::Array(runs.iter().map(|r| pz_run_json(r)).collect()));
+            }
+        }
+        if let Some(item) = out.items.get_mut(i) {
+            item.shown = Some(Value::Object(sh));
+        }
+    }
 }

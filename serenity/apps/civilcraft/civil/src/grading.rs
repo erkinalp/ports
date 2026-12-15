@@ -384,6 +384,9 @@ pub struct Patch {
     pub base_gap: f64,
     /// further pieces of the same item (a terrain of several objects): each is laid in like the first
     pub more: Vec<Patch>,
+    /// a clipPatch piece: its rings (outer + holes); the item's points inside it are dropped and the old ground's
+    /// breaklines are cut GAP short of it (surface-merge.js `inside` / `baseRuns`)
+    pub clip_rings: Option<Vec<Vec<P3>>>,
 }
 
 /// A graded item: a pad, or anything that patches the surface.
@@ -392,6 +395,8 @@ pub enum Item<'a> {
     Patch(Box<dyn Fn(&Surface) -> Patch + 'a>),
     /// an item worked out (its sections, figures, problems) but not laid in: `proposedFrom = 'terrains'` (its terrain lays it in)
     InfoOnly(Box<Item<'a>>),
+    /// an item whose patch is cut to its clip shapes (surface-merge.js `clipPatch`)
+    Clipped(Box<Item<'a>>, crate::surface_merge::Clips),
 }
 
 fn item_patch<'a>(item: &'a Item<'a>, cur: &Surface) -> Patch {
@@ -399,6 +404,14 @@ fn item_patch<'a>(item: &'a Item<'a>, cur: &Surface) -> Patch {
         Item::Patch(f) => f(cur),
         Item::Pad(p) => pad_patch(cur, p),
         Item::InfoOnly(inner) => item_patch(inner, cur),
+        Item::Clipped(inner, clip) => {
+            let pt = item_patch(inner, cur);
+            if pt.problems.is_empty() && pt.region.as_ref().is_some_and(|r| r.len() >= 3) && pt.more.is_empty() {
+                crate::surface_merge::clip_patch(cur, pt, clip)
+            } else {
+                pt
+            }
+        }
     }
 }
 
@@ -462,7 +475,11 @@ pub fn graded_surface(
                 out.extra.push((out.infos.len().saturating_sub(1), region.clone()));
             }
             let holes = piece.holes.clone();
+            let clip_rings = piece.clip_rings.clone();
             let inside = |x: f64, y: f64| {
+                if let Some(rings) = &clip_rings {
+                    return crate::surface_merge::clip_inside(rings, x, y);
+                }
                 if piece.base_gap > 0.0 {
                     if holes.iter().any(|h| near_poly(x, y, h, piece.base_gap * 1.5)) {
                         return true;
@@ -475,7 +492,9 @@ pub fn graded_surface(
                 point_in_poly(x, y, &region) || near_poly(x, y, &region, 1e-6)
             };
             points.retain(|p| !inside(p.x, p.y));
-            if piece.base_gap > 0.0 {
+            if let Some(rings) = &clip_rings {
+                breaklines = breaklines.iter().flat_map(|b| crate::surface_merge::clip_base_runs(b, rings)).collect();
+            } else if piece.base_gap > 0.0 {
                 let rings: Vec<Vec<P3>> = std::iter::once(region.clone()).chain(holes.iter().cloned()).collect();
                 let keep = |x: f64, y: f64| {
                     !(point_in_poly(x, y, &region) || near_poly(x, y, &region, 1e-6)) || holes.iter().any(|h| point_in_poly(x, y, h))
@@ -576,6 +595,19 @@ pub fn grid_volume(
     bounds: Option<crate::tin::Bounds>,
     max_cells: f64,
 ) -> Volume {
+    grid_volume_not(base, top, cell, regions, None, bounds, max_cells)
+}
+
+/// `gridVolume(base, top, { cell, region, bounds, maxCells, not })`: cells inside `not` belong to an object on top.
+pub fn grid_volume_not(
+    base: &Surface,
+    top: &Surface,
+    cell: f64,
+    regions: Option<&[Vec<P3>]>,
+    not: Option<&[Vec<P3>]>,
+    bounds: Option<crate::tin::Bounds>,
+    max_cells: f64,
+) -> Volume {
     let ba = base.bounds();
     let bb = top.bounds();
     let mut b = bounds.unwrap_or(crate::tin::Bounds {
@@ -621,6 +653,11 @@ pub fn grid_volume(
             i += 1.0;
             if let Some(regions) = regions
                 && !regions.iter().any(|poly| point_in_poly(x, y, poly))
+            {
+                continue;
+            }
+            if let Some(not) = not
+                && not.iter().any(|poly| point_in_poly(x, y, poly))
             {
                 continue;
             }

@@ -620,3 +620,414 @@ pub fn clip_breaklines(pt: &Value, clip: &Clips) -> Value {
     info.insert("clip".into(), json!({ "by": clip.ids.iter().map(|s| Value::String(s.clone())).collect::<Vec<_>>() }));
     json!({ "breaklines": Value::Array(bl), "info": Value::Object(info) })
 }
+
+// ---------------------------------------------------------------------------------------------------------------- clipPatch
+
+use crate::geo::P3;
+use crate::gis_poly;
+use crate::grading::Patch;
+use crate::sections;
+use crate::tin::{Breakline, ZPt};
+
+fn bbox_p2(ring: &[P2]) -> [f64; 4] {
+    let (mut x0, mut y0, mut x1, mut y1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+    for p in ring {
+        x0 = x0.min(p.x);
+        x1 = x1.max(p.x);
+        y0 = y0.min(p.y);
+        y1 = y1.max(p.y);
+    }
+    [x0, y0, x1, y1]
+}
+fn in_box_p2(x: f64, y: f64, b: [f64; 4], pad: f64) -> bool {
+    x >= b[0] - pad && x <= b[2] + pad && y >= b[1] - pad && y <= b[3] + pad
+}
+fn in_k(outer: &[P2], holes: &[Vec<P2>], x: f64, y: f64) -> bool {
+    crate::tin::point_in_poly(x, y, outer) && !holes.iter().any(|h| crate::tin::point_in_poly(x, y, h))
+}
+fn dedupe_finite_p2(pts: &[P2]) -> Vec<P2> {
+    let mut out: Vec<P2> = Vec::new();
+    for p in pts {
+        if p.x.is_finite()
+            && p.y.is_finite()
+            && (out.is_empty() || hypot(p.x - out.last().map_or(0.0, |q| q.x), p.y - out.last().map_or(0.0, |q| q.y)) > 1e-9)
+        {
+            out.push(*p);
+        }
+    }
+    if out.len() > 1 {
+        let (f, l) = (out.first().copied().unwrap_or_default(), out.last().copied().unwrap_or_default());
+        if hypot(f.x - l.x, f.y - l.y) <= 1e-9 {
+            out.pop();
+        }
+    }
+    out
+}
+fn to_ring(pts: &[P2]) -> gis_poly::Ring {
+    let mut r: gis_poly::Ring = pts.iter().map(|p| vec![p.x, p.y]).collect();
+    if let Some(f) = r.first().cloned() {
+        r.push(f);
+    }
+    r
+}
+fn ring_to_p2(r: &gis_poly::Ring) -> Vec<P2> {
+    let pts: Vec<P2> =
+        r.iter().map(|p| P2 { x: p.first().copied().unwrap_or(f64::NAN), y: p.get(1).copied().unwrap_or(f64::NAN) }).collect();
+    dedupe_finite_p2(&pts)
+}
+fn p3_ring_to_p2(r: &[P3]) -> Vec<P2> {
+    dedupe_finite_p2(&r.iter().map(|p| P2 { x: p.x, y: p.y }).collect::<Vec<_>>())
+}
+fn p2_ring_to_p3(r: &[P2]) -> Vec<P3> {
+    r.iter().map(|p| P3 { x: p.x, y: p.y, z: 0.0 }).collect()
+}
+fn p2s_to_p3s(rings: &[Vec<P2>]) -> Vec<Vec<P3>> {
+    rings.iter().map(|r| p2_ring_to_p3(r)).collect()
+}
+
+/// The `inside(p)` of a clipped piece: inside the outer ring, not in a hole, or within GAP of a ring.
+pub fn clip_inside(rings: &[Vec<P3>], x: f64, y: f64) -> bool {
+    let Some(first) = rings.first() else { return false };
+    let outer = p3_ring_to_p2(first);
+    let holes: Vec<Vec<P2>> = rings.iter().skip(1).map(|r| p3_ring_to_p2(r)).collect();
+    let b = bbox_p2(&outer);
+    let p = P2 { x, y };
+    let all_rings: Vec<Vec<P2>> = std::iter::once(outer.clone()).chain(holes.iter().cloned()).collect();
+    in_box_p2(x, y, b, GAP) && (in_box_p2(x, y, b, 0.0) && in_k(&outer, &holes, x, y) || near_rings(p, &all_rings, GAP))
+}
+
+/// `baseRuns(b)` of a clipped piece: the old ground's line cut to what is outside the clipped rings, stopping GAP short.
+pub fn clip_base_runs(b: &Breakline, rings: &[Vec<P3>]) -> Vec<Breakline> {
+    let Some(first) = rings.first() else { return vec![b.clone()] };
+    let outer = p3_ring_to_p2(first);
+    let holes: Vec<Vec<P2>> = rings.iter().skip(1).map(|r| p3_ring_to_p2(r)).collect();
+    let b_ring: Vec<P2> = b.pts.iter().map(|p| P2 { x: p.x, y: p.y }).collect();
+    let bb = bbox_p2(&b_ring);
+    let box_o = bbox_p2(&outer);
+    if !boxes_meet(bb, box_o, GAP) {
+        return vec![b.clone()];
+    }
+    let ring_p2s: Vec<Vec<P2>> = std::iter::once(outer.clone()).chain(holes.iter().cloned()).collect();
+    let out = |x: f64, y: f64| -> bool {
+        let p = P2 { x, y };
+        !in_box_p2(x, y, box_o, 1e-9) || (!(in_box_p2(x, y, box_o, 0.0) && in_k(&outer, &holes, x, y)) && !near_rings(p, &ring_p2s, 1e-9))
+    };
+    let pts: Vec<PZ> = b.pts.iter().map(|p| PZ { x: p.x, y: p.y, z: Some(p.z) }).collect();
+    split_runs(&pts, &ring_p2s, &out, SplitOpts { trim: GAP, hit: None })
+        .into_iter()
+        .filter(|r| r.len() >= 2)
+        .map(|r| Breakline {
+            name: b.name.clone(),
+            pts: r.iter().map(|p| P3 { x: p.x, y: p.y, z: p.z.unwrap_or(f64::NAN) }).collect(),
+            from_group: b.from_group,
+        })
+        .collect()
+}
+
+#[derive(Clone, Debug)]
+struct Hit {
+    v: f64,
+    x: f64,
+    y: f64,
+    z: f64,
+}
+#[derive(Clone, Debug)]
+struct LineV {
+    x: f64,
+    y: f64,
+    z: Option<f64>,
+    nx: f64,
+    ny: f64,
+    n2: Option<(f64, f64)>,
+}
+
+/// `clipPatch(surf, pt, clip)`: the item's patch cut to `region ∩ keep − out`, with the clip edge's step.
+pub fn clip_patch(surf: &Surface, pt: Patch, clip: &Clips) -> Patch {
+    let Some(pt_region) = pt.region.clone() else { return pt };
+    let region_p2 = p3_ring_to_p2(&pt_region);
+    if region_p2.len() < 3 || (clip.keep.is_empty() && clip.out.is_empty()) || !pt.more.is_empty() {
+        return pt;
+    }
+    let before = poly_area_p2(&region_p2).abs();
+    let mut k: gis_poly::Multi = vec![vec![to_ring(&region_p2)]];
+    for s in &clip.keep {
+        if !k.is_empty() {
+            k = gis_poly::intersect(&k, &vec![vec![to_ring(s)]]);
+        }
+    }
+    for s in &clip.out {
+        if !k.is_empty() {
+            k = gis_poly::difference(&k, &vec![vec![to_ring(s)]]);
+        }
+    }
+    let polys: Vec<Vec<Vec<P2>>> = k
+        .iter()
+        .map(|poly| poly.iter().map(ring_to_p2).filter(|r| r.len() >= 3).collect::<Vec<_>>())
+        .filter(|p| !p.is_empty() && p.first().is_some_and(|r| poly_area_p2(r).abs() > 1e-9))
+        .collect();
+    let after = if polys.is_empty() { 0.0 } else { gis_poly::area(&k) };
+    let mut info_obj = pt.info.as_object().cloned().unwrap_or_default();
+    info_obj.insert(
+        "clip".into(),
+        json!({ "before": jnum(before), "after": jnum(after), "parts": polys.len(), "holes": polys.iter().map(|p| p.len() - 1).sum::<usize>(), "by": clip.ids.iter().map(|s| Value::String(s.clone())).collect::<Vec<_>>() }),
+    );
+    if polys.is_empty() || !(after > 1e-9) {
+        let mut out = pt;
+        out.region = None;
+        out.points = Vec::new();
+        out.breaklines = Vec::new();
+        out.more = Vec::new();
+        out.clip_rings = None;
+        out.info = Value::Object(info_obj);
+        return out;
+    }
+    if (before - after).abs() <= 1e-9 * before.max(1.0) && polys.len() == 1 && polys.first().is_some_and(|p| p.len() == 1) {
+        return pt;
+    }
+    // the item's own surface: what the design's elevation is anywhere inside its outline
+    let zpts: Vec<ZPt> = pt.points.iter().map(|p| ZPt { x: p.x, y: p.y, z: Some(p.z) }).collect();
+    let local = crate::tin::build_surface(&zpts, &pt.breaklines, None, 0.0).surface;
+    let zd = |x: f64, y: f64| -> Option<f64> { local.as_ref().and_then(|s| s.elevation_at(x, y, 1e-6)).filter(|z| z.is_finite()) };
+    let zg = |x: f64, y: f64| -> Option<f64> { surf.elevation_at(x, y, 1e-6).filter(|z| z.is_finite()) };
+    let mut pieces: Vec<Patch> = Vec::new();
+    for rings in &polys {
+        let outer = rings.first().cloned().unwrap_or_default();
+        let holes: Vec<Vec<P2>> = rings.iter().skip(1).cloned().collect();
+        let b = bbox_p2(&outer);
+        let in_box = |x: f64, y: f64, pad: f64| in_box_p2(x, y, b, pad);
+        let in_k_pt = |x: f64, y: f64| in_k(&outer, &holes, x, y);
+        let keep_in = |x: f64, y: f64| -> bool {
+            let p = P2 { x, y };
+            in_box(x, y, 1e-6) && (in_box(x, y, 0.0) && in_k_pt(x, y) || near_rings(p, rings, 1e-6))
+        };
+        let mut hits: Vec<Vec<Vec<Hit>>> = rings.iter().map(|r| r.iter().map(|_| Vec::new()).collect()).collect();
+        let mut bl: Vec<Breakline> = Vec::new();
+        for br in &pt.breaklines {
+            let pz: Vec<PZ> = br.pts.iter().map(|p| PZ { x: p.x, y: p.y, z: Some(p.z) }).collect();
+            let mut hit = |c: &Cross, p: &PZ| {
+                if let Some(z) = p.z.filter(|z| z.is_finite())
+                    && let Some(rr) = hits.get_mut(c.r)
+                    && let Some(ee) = rr.get_mut(c.e)
+                {
+                    ee.push(Hit { v: c.v, x: p.x, y: p.y, z });
+                }
+            };
+            for run in split_runs(&pz, rings, &keep_in, SplitOpts { trim: 0.0, hit: Some(&mut hit) }) {
+                bl.push(Breakline {
+                    name: br.name.clone(),
+                    pts: run.iter().map(|p| P3 { x: p.x, y: p.y, z: p.z.unwrap_or(f64::NAN) }).collect(),
+                    from_group: br.from_group,
+                });
+            }
+        }
+        for (r_idx, ring) in rings.iter().enumerate() {
+            let n = ring.len();
+            if n < 3 {
+                continue;
+            }
+            let is_clip: Vec<bool> = (0..n)
+                .map(|e| {
+                    let a = ring.get(e).copied().unwrap_or_default();
+                    let bb = ring.get((e + 1) % n).copied().unwrap_or_default();
+                    !near_ring(P2 { x: (a.x + bb.x) / 2.0, y: (a.y + bb.y) / 2.0 }, &region_p2, 1e-6)
+                })
+                .collect();
+            if !is_clip.iter().any(|x| *x) {
+                continue;
+            }
+            struct Chain {
+                from: usize,
+                count: usize,
+                end: usize,
+                closed: bool,
+            }
+            let mut chains: Vec<Chain> = Vec::new();
+            if is_clip.iter().all(|x| *x) {
+                chains.push(Chain { from: 0, count: n, end: 0, closed: true });
+            } else {
+                let mut s = 0usize;
+                while s < n && is_clip.get(s).copied().unwrap_or(false) {
+                    s += 1;
+                }
+                for k in 0..n {
+                    let e = (s + k) % n;
+                    if !is_clip.get(e).copied().unwrap_or(false) {
+                        continue;
+                    }
+                    let extend = chains.last().is_some_and(|last| !last.closed && (last.from + last.count) % n == e && last.end == k);
+                    if extend {
+                        if let Some(last) = chains.last_mut() {
+                            last.count += 1;
+                            last.end = k + 1;
+                        }
+                    } else {
+                        chains.push(Chain { from: e, count: 1, end: k + 1, closed: false });
+                    }
+                }
+            }
+            for ch in chains {
+                let mut line: Vec<LineV> = Vec::new();
+                for k in 0..ch.count {
+                    let e = (ch.from + k) % n;
+                    let a = ring.get(e).copied().unwrap_or_default();
+                    let bb = ring.get((e + 1) % n).copied().unwrap_or_default();
+                    let l = hypot(bb.x - a.x, bb.y - a.y);
+                    if !(l > 0.0) {
+                        continue;
+                    }
+                    let nx = (bb.y - a.y) / l;
+                    let ny = -(bb.x - a.x) / l;
+                    let mut vs: Vec<(f64, Option<Hit>)> = vec![(0.0, None), (1.0, None)];
+                    let set_v = |vs: &mut Vec<(f64, Option<Hit>)>, key: f64, val: Option<Hit>| {
+                        if let Some(slot) = vs.iter_mut().find(|(v, _)| *v == key) {
+                            slot.1 = val;
+                        } else {
+                            vs.push((key, val));
+                        }
+                    };
+                    for sf in [local.as_ref(), Some(surf)] {
+                        let Some(sf) = sf else { continue };
+                        for run in sections::surface_section(Some(sf), P2 { x: a.x, y: a.y }, P2 { x: bb.x, y: bb.y }, 0.0, 1.0) {
+                            for q in run {
+                                if q.o > 1e-9 && q.o < 1.0 - 1e-9 {
+                                    set_v(&mut vs, q.o, None);
+                                }
+                            }
+                        }
+                    }
+                    if let Some(hs) = hits.get(r_idx).and_then(|rr| rr.get(e)) {
+                        for h in hs {
+                            let mut dup = false;
+                            for (v, slot) in vs.iter_mut() {
+                                if ((*v - h.v) * l).abs() < 1e-4 {
+                                    if slot.is_none() {
+                                        *slot = Some(h.clone());
+                                    }
+                                    dup = true;
+                                    break;
+                                }
+                            }
+                            if !dup {
+                                set_v(&mut vs, h.v, Some(h.clone()));
+                            }
+                        }
+                    }
+                    let mut keys: Vec<f64> = vs.iter().map(|(v, _)| *v).collect();
+                    keys.sort_by(|p, q| p.partial_cmp(q).unwrap_or(std::cmp::Ordering::Equal));
+                    let firm = |x: f64, vs: &Vec<(f64, Option<Hit>)>| -> bool {
+                        x == 0.0 || x == 1.0 || vs.iter().find(|(v, _)| *v == x).is_some_and(|(_, h)| h.is_some())
+                    };
+                    let mut kept: Vec<f64> = Vec::new();
+                    for v in keys {
+                        if let Some(&prev) = kept.last()
+                            && (v - prev) * l < 1e-3
+                        {
+                            if firm(v, &vs)
+                                && !firm(prev, &vs)
+                                && let Some(last) = kept.last_mut()
+                            {
+                                *last = v;
+                            }
+                            continue;
+                        }
+                        kept.push(v);
+                    }
+                    for v in kept {
+                        if v == 0.0 && !line.is_empty() && k != 0 {
+                            if let Some(last) = line.last_mut() {
+                                last.n2 = Some((nx, ny));
+                            }
+                            continue;
+                        }
+                        let h = vs.iter().find(|(key, _)| *key == v).and_then(|(_, h)| h.clone());
+                        let (x, y, z) = match &h {
+                            Some(h) => (h.x, h.y, Some(h.z)),
+                            None => (a.x + (bb.x - a.x) * v, a.y + (bb.y - a.y) * v, None),
+                        };
+                        line.push(LineV { x, y, z, nx, ny, n2: None });
+                    }
+                }
+                if ch.closed && line.len() > 2 {
+                    let last = line.pop();
+                    if let (Some(f), Some(l)) = (line.first_mut(), last) {
+                        f.n2 = Some((l.nx, l.ny));
+                    }
+                }
+                let mut inner: Vec<P3> = Vec::new();
+                let mut outer_l: Vec<P3> = Vec::new();
+                for q in &line {
+                    let mut z = q.z;
+                    if z.is_none() {
+                        z = zd(q.x, q.y);
+                    }
+                    if z.is_none() {
+                        let mx = q.x - q.nx * STEP;
+                        let my = q.y - q.ny * STEP;
+                        z = zd(mx, my);
+                    }
+                    let Some(z) = z else { continue };
+                    inner.push(P3 { x: q.x, y: q.y, z });
+                    let (mut ox, mut oy) = (q.nx, q.ny);
+                    if let Some((n2x, n2y)) = q.n2 {
+                        let sx = q.nx + n2x;
+                        let sy = q.ny + n2y;
+                        let sl = hypot(sx, sy);
+                        if sl > 1e-6 {
+                            let c = ((q.nx * sx + q.ny * sy) / sl).max(0.5);
+                            ox = sx / sl / c;
+                            oy = sy / sl / c;
+                        }
+                    }
+                    let px = q.x + ox * STEP;
+                    let py = q.y + oy * STEP;
+                    if in_k_pt(px, py) {
+                        continue;
+                    }
+                    let g = zg(px, py);
+                    if let Some(g) = g {
+                        outer_l.push(P3 { x: px, y: py, z: g });
+                    }
+                }
+                if ch.closed
+                    && inner.len() > 2
+                    && let Some(f) = inner.first().copied()
+                {
+                    inner.push(f);
+                }
+                if ch.closed
+                    && outer_l.len() > 2
+                    && let Some(f) = outer_l.first().copied()
+                {
+                    outer_l.push(f);
+                }
+                if inner.len() >= 2 {
+                    bl.push(Breakline { name: "clip".into(), pts: inner, from_group: false });
+                }
+                if outer_l.len() >= 2 {
+                    bl.push(Breakline { name: "clip-ground".into(), pts: outer_l, from_group: false });
+                }
+            }
+        }
+        let region_ring: Vec<P2> = if rings.len() > 1 { keyhole(rings) } else { outer.clone() };
+        let pts_kept: Vec<P3> = pt.points.iter().copied().filter(|p| keep_in(p.x, p.y)).collect();
+        pieces.push(Patch {
+            problems: Vec::new(),
+            region: Some(p2_ring_to_p3(&region_ring)),
+            points: pts_kept,
+            breaklines: bl,
+            info: Value::Null,
+            holes: Vec::new(),
+            base_gap: 0.0,
+            more: Vec::new(),
+            clip_rings: Some(p2s_to_p3s(rings)),
+        });
+    }
+    let mut it = pieces.into_iter();
+    let mut first = it.next().unwrap_or_default();
+    let rest: Vec<Patch> = it.collect();
+    first.problems = pt.problems.clone();
+    first.info = Value::Object(info_obj);
+    let mut out = first;
+    out.more = rest;
+    out
+}

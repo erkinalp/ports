@@ -425,6 +425,32 @@ baseline is listed here.
   (overlay, dissolve, spatial join, queries, statistics), `gis-symbology.js` and `gis-table.js` (C5), and `clipPatch`
   in `surface-merge.js` (it needs this module and `sections::surface_section`; both are now here).
 
+- **Merge order, clip boundaries and the ownership of ground (FP14.civilcraft.32).** `surface-merge.js`'s `clipPatch`
+  is in `cc_civil::surface_merge`: the item's outline is intersected with the clip `keep` shapes and cut by the `out`
+  shapes with `gis_poly`; each piece comes back with its rings (the outer and holes, `keyhole` joined into one outline),
+  its points, its breaklines cut at the rings with the clipped ends remembered, the clip edge's design and ground
+  breaklines at the `STEP` offset with the mitred normal at a shared corner, the clipped end and ground vertices from
+  `sections::surface_section` on the item's own surface and the current ground, and `info.clip = { before, after,
+  parts, holes, by }`. `grading::Patch` carries `clip_rings`; `graded_surface` uses them for `inside(p)` (GAP) and cuts
+  the old ground's breaklines with `baseRuns` (runs outside the rings, trimmed GAP). The project integrates the merge:
+  `cleanMerge` reads and writes the `merge` key (only when present), clip ids count in `seq`, the merge record and the
+  outlines its clips take are in `gradeDeps` and the areas in `groundAreas` are part of the ground (passed to `gridEg`,
+  so a clip's own gridding method builds the ground inside its shape, with a TIN base when the whole surface is the
+  triangulation); `mergeItems` sorts the grading items by merge order (stable, open breaklines last — the Rust grading
+  items are the closed design objects) and wraps each non-`InfoOnly` item in `Item::Clipped` where `clipsFor` applies
+  (with the feature group's line members as `alsoIds`); `volumes` counts a grid cell for the LAST item whose outline
+  holds it (`grid_volume_not` with `not = later`, `under: true` and the item's `clip` on its row, the rows adding up to
+  the total); `GradedResult::owners` and `markShown` compute the item's `shown` (the outlines of the items on top, the
+  daylight cut closed, the rays clipped and re-pointed, the clipped corridor's lines / longest runs / sections inside
+  what is left, and the clipped outline); the graded item JSON carries `shown` and the result `owners`. 5 tests ported
+  from the merge JS test: one pad by hand, two overlapping pads with order / shown / row ownership, a clip cut out
+  (before / after, the step, volumes, the daylight drawn only round what is left, moving and deleting the shape), a hole
+  and a skew `in` shape with named targets and a clip that leaves nothing, one pad clipping another, a skew corridor
+  end, the project file's merge round trip and cleaning, and clip areas with their own method (the report line, the
+  mode-ground clip not cutting an object). Open: `shown`'s junction curb `returns` (the junction module has no Rust
+  port yet), the 3D scene hiding a pad's outline under the items on top (`markShown.later` is in the data), and
+  `clipBreaklines` on open design feature line items (the Rust grading has no open-breakline item yet).
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
