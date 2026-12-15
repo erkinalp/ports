@@ -128,6 +128,7 @@ pub mod mcprint;
 mod mcrecord;
 mod mcrender;
 pub mod mcset;
+mod mcshapes;
 mod mcsoften;
 pub mod mcsolids;
 mod mcstarter;

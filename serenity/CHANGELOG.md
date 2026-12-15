@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 44
+
+- `FP14.modelcraft.44`: the **Shapes shelf panel** (0.14 MW.445): `mcshapes.rs`, `model.edit=shapes`, `shapes-pick`,
+  `shapes-cancel` and `shapes-insert`; the basic/flat/building groups, search over names and ids, the recipe list, the
+  sizes of the chosen recipe (typed lengths, ratios as percent, integer counts) and Insert at the view middle with
+  `make_shape` and the placing matrix, as a group definition in one undo step. Open: the click-on-view/drag tool, the
+  letters and starter models, My shapes, the icon pictures and text3d letter solids.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 43
 
 - `FP14.modelcraft.43`: the wood joint dialog's **side picture** (0.13 MW.106): the host and tongue rectangles seen along

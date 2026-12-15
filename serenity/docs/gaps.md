@@ -201,8 +201,10 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   shared edges, outward volume, finite corners, no collapsed faces); the JS lane-1 test ported in
   `m3d/tests/shapeshelf.rs`. `cc_m3d::shapesplace` is in (FP14.modelcraft.23: shape_mesh, place_matrix, icon_faces, typed_sizes, lane-2 test).
   `cc_m3d::shapesextra` is in (FP14.modelcraft.24: LETTERS/LETTER_SIZES, STARTERS start_parts/start_solid, hull2, My shapes
-  load/keep/rename/delete with clean names, clip checks, 1.5 MB cap and 60 kept; lane-3 test). Open: the text3d letter
-  solids and the shelf panel/tool.
+  load/keep/rename/delete with clean names, clip checks, 1.5 MB cap and 60 kept; lane-3 test). FP14.modelcraft.44 adds the Shapes shelf panel in `mcshapes.rs` (`model.edit=shapes`, shapes-pick, shapes-cancel,
+  shapes-insert): groups and search, the recipe list, the sizes of the chosen recipe (typed lengths/ratios/counts),
+  Insert at the view middle via `make_shape`/`place_matrix` with a group definition in one undo step. Open: the
+  click-on-view/drag tool, letters, starter models, My shapes and text3d letter solids.
 - **ModelCraft set face angle (FP14.modelcraft.19, 0.14.0 / MW.505).** `cc_m3d::faceangle` ports `face-angle.js`:
   `parseAngle` (degrees, rise:run, percent, signed change), `angleFromLevel`, `hingeOffer`, `faceAnglePlan` /
   `setFaceAngle` (turned plane meets each corner's neighbor planes, coplanar-merge refusal, flat/curved/hinge checks,

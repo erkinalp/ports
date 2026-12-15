@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.44: ModelCraft Shapes shelf panel (0.14 MW.445): mcshapes.rs, model.edit=shapes with pick/cancel/insert, groups/search, sizes and Insert in the view middle in one undo step; UI check.
 - 2026-12-14 FP14.modelcraft.43: ModelCraft wood joint side picture (0.13 MW.106): host/tongue rectangles, tenon and pocket drawn along the seat frame in the dialog; UI check.
 - 2026-12-14 FP14.modelcraft.42: ModelCraft vase remaining assertions (0.13 MW.101): twist mouth ring, star mouth/thinnest, ribs/rings/diamond, star/plain lids; tests extended and passing.
 - 2026-12-14 FP14.modelcraft.41: ModelCraft Wood joint dialog (0.13 MW.106 wood-joint-dialog.js): mcwoodjoint.rs, model.edit=woodjoint/wood-joint with swap/cancel/make, pair check, start figures, fields, stats/refusals, replacement of both boards in one undo step; UI check.
