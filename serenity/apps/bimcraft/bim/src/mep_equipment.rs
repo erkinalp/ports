@@ -1,7 +1,7 @@
 //! mep/equipment.js + mep/equip-more.js — the generic MEP equipment catalogue, typed values, build outlines and ports
 //! (the JavaScript 0.14.0 modules). No maker data: bodies and ports are sized by the person's typed values. This pure
-//! catalog/build half covers the 15 generic kinds (the `oem` family kind and the LibraryCraft item/mesh/shape writing
-//! wait on the family registry and libitem writer).
+//! catalog/build half covers the 15 generic kinds, their LibraryCraft item/mesh/plan builder and ports (the `oem`
+//! family kind waits on the family registry).
 
 #![allow(
     clippy::arithmetic_side_effects,
@@ -13,7 +13,7 @@
 
 use std::collections::BTreeMap;
 
-use serde_json::Value as J;
+use serde_json::{Map, Value as J, json};
 
 use crate::js::{num_str, round, str_num};
 
@@ -623,6 +623,456 @@ pub fn ports_at(kind: &str, values: &BTreeMap<String, J>, x: f64, y: f64, z: f64
         .collect())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Solid {
+    Box { a: [f64; 3], b: [f64; 3] },
+    Cyl { p0: [f64; 3], p1: [f64; 3], r: f64 },
+}
+
+fn bx(x0: f64, y0: f64, z0: f64, x1: f64, y1: f64, z1: f64) -> Solid {
+    Solid::Box { a: [x0.min(x1), y0.min(y1), z0.min(z1)], b: [x0.max(x1), y0.max(y1), z0.max(z1)] }
+}
+fn cy(p0: [f64; 3], p1: [f64; 3], r: f64) -> Solid {
+    Solid::Cyl { p0, p1, r }
+}
+
+fn vsub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+fn vadd(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+fn vmul(a: [f64; 3], s: f64) -> [f64; 3] {
+    [a[0] * s, a[1] * s, a[2] * s]
+}
+fn vcross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+fn vlen(a: [f64; 3]) -> f64 {
+    a[0].hypot(a[1]).hypot(a[2])
+}
+fn vnorm(a: [f64; 3]) -> [f64; 3] {
+    let l = vlen(a);
+    let l = if l == 0.0 { 1.0 } else { l };
+    [a[0] / l, a[1] / l, a[2] / l]
+}
+
+/// The closed solids of a kind (boxes and cylinders, mm), as `equipment.js`/`equip-more.js` draw them.
+fn solids_of(kind: &str, v: &BTreeMap<String, J>) -> Vec<Solid> {
+    let f = |k: &str| fv(v, k);
+    match kind {
+        "ahu" => {
+            let (l, w, h) = (f("length"), f("width"), f("height"));
+            let (sw, sh, rw, rh) = (f("supplyW"), f("supplyH"), f("returnW"), f("returnH"));
+            let c = nps_od(sv(v, "coil")).unwrap_or(0.0);
+            let dr = nps_od(sv(v, "drain")).unwrap_or(0.0);
+            vec![
+                bx(-l / 2.0, -w / 2.0, 0.0, l / 2.0, w / 2.0, h),
+                bx(l / 2.0, -sw / 2.0, h - 50.0 - sh, l / 2.0 + 50.0, sw / 2.0, h - 50.0),
+                bx(-l / 2.0 - 50.0, -rw / 2.0, h - 50.0 - rh, -l / 2.0, rw / 2.0, h - 50.0),
+                cy([l / 4.0, -w / 2.0, 300.0], [l / 4.0, -w / 2.0 - 75.0, 300.0], c / 2.0),
+                cy([l / 4.0 + 3.0 * c, -w / 2.0, 300.0], [l / 4.0 + 3.0 * c, -w / 2.0 - 75.0, 300.0], c / 2.0),
+                cy([-l / 4.0, -w / 2.0, 120.0], [-l / 4.0, -w / 2.0 - 75.0, 120.0], dr / 2.0),
+            ]
+        }
+        "fan" => {
+            let (d, l) = (f("diameter"), f("length"));
+            let r = d * 0.62;
+            let zc = r;
+            vec![
+                cy([-l / 2.0, 0.0, zc], [l / 2.0, 0.0, zc], r),
+                cy([-l / 2.0 - 50.0, 0.0, zc], [-l / 2.0, 0.0, zc], d / 2.0),
+                cy([l / 2.0, 0.0, zc], [l / 2.0 + 50.0, 0.0, zc], d / 2.0),
+                bx(-l / 6.0, r * 0.6, zc - r * 0.3, l / 6.0, r * 1.15, zc + r * 0.3),
+            ]
+        }
+        "pump" => {
+            let od = nps_od(sv(v, "size")).unwrap_or(0.0);
+            let l = (6.0 * od).max(300.0);
+            let zc = (1.6 * od).max(150.0);
+            let rc = od.max(80.0);
+            vec![
+                bx(-l / 2.0, -rc, 0.0, l / 2.0, rc, zc - rc * 0.9),
+                cy([0.0, 0.0, zc - rc * 0.9], [0.0, 0.0, zc + rc], rc),
+                cy([0.0, 0.0, zc + rc], [0.0, 0.0, zc + rc + 2.5 * rc], rc * 0.7),
+                cy([-l / 2.0 - 50.0, 0.0, zc], [0.0, 0.0, zc], od / 2.0),
+                cy([0.0, 0.0, zc], [l / 2.0 + 50.0, 0.0, zc], od / 2.0),
+            ]
+        }
+        "boiler" => {
+            let (l, w, h) = (f("length"), f("width"), f("height"));
+            let od = nps_od(sv(v, "size")).unwrap_or(0.0);
+            let g = nps_od(sv(v, "gas")).unwrap_or(0.0);
+            let fl = f("flue");
+            vec![
+                bx(-l / 2.0, -w / 2.0, 0.0, l / 2.0, w / 2.0, h),
+                cy([0.0, 0.0, h], [0.0, 0.0, h + 150.0], fl / 2.0),
+                cy([l / 4.0, w / 2.0, h - 200.0], [l / 4.0, w / 2.0 + 75.0, h - 200.0], od / 2.0),
+                cy([l / 4.0, w / 2.0, 300.0], [l / 4.0, w / 2.0 + 75.0, 300.0], od / 2.0),
+                cy([-l / 4.0, w / 2.0, 200.0], [-l / 4.0, w / 2.0 + 75.0, 200.0], g / 2.0),
+            ]
+        }
+        "heater" => {
+            let (d, h) = (f("diameter"), f("height"));
+            let od = nps_od(sv(v, "size")).unwrap_or(0.0);
+            let gas = sv(v, "fuel") == "gas";
+            let mut out = vec![
+                cy([0.0, 0.0, 0.0], [0.0, 0.0, h], d / 2.0),
+                cy([-d / 4.0, 0.0, h], [-d / 4.0, 0.0, h + 75.0], od / 2.0),
+                cy([d / 4.0, 0.0, h], [d / 4.0, 0.0, h + 75.0], od / 2.0),
+                cy([0.0, d / 2.0, 400.0], [0.0, d / 2.0 + 75.0, 400.0], nps_od("1/2").unwrap_or(0.0) / 2.0),
+            ];
+            if gas {
+                let g = nps_od("1/2").unwrap_or(0.0);
+                out.push(cy([0.0, 0.0, h], [0.0, 0.0, h + 150.0], 50.0));
+                out.push(cy([0.0, -d / 2.0, 250.0], [0.0, -d / 2.0 - 75.0, 250.0], g / 2.0));
+            }
+            out
+        }
+        "terminal" => {
+            let (l, w, h) = (f("length"), f("width"), f("height"));
+            let (inlet, ow, oh) = (f("inlet"), f("outW"), f("outH"));
+            let zc = h / 2.0;
+            vec![
+                bx(-l / 2.0, -w / 2.0, 0.0, l / 2.0, w / 2.0, h),
+                cy([-l / 2.0 - 200.0, 0.0, zc], [-l / 2.0, 0.0, zc], inlet / 2.0),
+                bx(l / 2.0, -ow / 2.0, zc - oh / 2.0, l / 2.0 + 50.0, ow / 2.0, zc + oh / 2.0),
+            ]
+        }
+        "diffuser" => {
+            let (ff, n) = (f("face"), f("neck"));
+            vec![
+                bx(-ff / 2.0, -ff / 2.0, 0.0, ff / 2.0, ff / 2.0, 25.0),
+                bx(-ff * 0.35, -ff * 0.35, 25.0, ff * 0.35, ff * 0.35, 60.0),
+                cy([0.0, 0.0, 60.0], [0.0, 0.0, 175.0], n / 2.0),
+            ]
+        }
+        "grille" => {
+            let (fw, fh, nw, nh) = (f("faceW"), f("faceH"), f("neckW"), f("neckH"));
+            vec![bx(-fw / 2.0, -fh / 2.0, 0.0, fw / 2.0, fh / 2.0, 25.0), bx(-nw / 2.0, -nh / 2.0, 25.0, nw / 2.0, nh / 2.0, 175.0)]
+        }
+        "tank" => {
+            let (d, h) = (f("diameter"), f("height"));
+            let od = nps_od(sv(v, "size")).unwrap_or(0.0);
+            vec![
+                cy([0.0, 0.0, 0.0], [0.0, 0.0, h], d / 2.0),
+                cy([0.0, 0.0, h], [0.0, 0.0, h + 75.0], od / 2.0),
+                cy([0.0, -d / 2.0, 2.0 * od], [0.0, -d / 2.0 - 75.0, 2.0 * od], od / 2.0),
+            ]
+        }
+        "radiator" => {
+            let (l, h, depth) = (f("length"), f("height"), f("depth"));
+            let od = nps_od(sv(v, "size")).unwrap_or(0.0);
+            let y0 = 30.0;
+            let yc = y0 + depth / 2.0;
+            let zt = h - (40.0_f64).max(od);
+            let zb = (40.0_f64).max(od);
+            vec![
+                bx(-l / 2.0, y0, 0.0, l / 2.0, y0 + depth, h),
+                cy([-l / 2.0, yc, zt], [-l / 2.0 - 40.0, yc, zt], od / 2.0),
+                cy([l / 2.0, yc, zb], [l / 2.0 + 40.0, yc, zb], od / 2.0),
+            ]
+        }
+        "convector" => {
+            let (l, h, depth) = (f("length"), f("height"), f("depth"));
+            let od = nps_od(sv(v, "size")).unwrap_or(0.0);
+            let yc = depth / 2.0;
+            let zc = (od * 1.5).max(50.0);
+            vec![
+                bx(-l / 2.0, 0.0, 0.0, l / 2.0, depth, h),
+                bx(-l / 2.0 + 40.0, depth * 0.2, h, l / 2.0 - 40.0, depth * 0.8, h + 8.0),
+                cy([-l / 2.0, yc, zc], [-l / 2.0 - 40.0, yc, zc], od / 2.0),
+                cy([l / 2.0, yc, zc], [l / 2.0 + 40.0, yc, zc], od / 2.0),
+            ]
+        }
+        "diffuser_round" => {
+            let (d, n) = (f("diameter"), f("neck"));
+            vec![
+                cy([0.0, 0.0, 0.0], [0.0, 0.0, 25.0], d / 2.0),
+                cy([0.0, 0.0, 25.0], [0.0, 0.0, 60.0], d * 0.35),
+                cy([0.0, 0.0, 60.0], [0.0, 0.0, 175.0], n / 2.0),
+            ]
+        }
+        "boiler_wall" => {
+            let (w, h, d) = (f("width"), f("height"), f("depth"));
+            let od = nps_od(sv(v, "size")).unwrap_or(0.0);
+            let g = nps_od(sv(v, "gas")).unwrap_or(0.0);
+            let dw = nps_od(sv(v, "dhw")).unwrap_or(0.0);
+            let fl = f("flue");
+            let n = 5usize;
+            let pitch = (w - 80.0) / (n as f64 - 1.0);
+            let yc = (d - 40.0).min(90.0);
+            let st = 75.0;
+            let rr = [od, od, g, dw, dw];
+            let mut out = vec![
+                bx(-w / 2.0, 0.0, 0.0, w / 2.0, d, h),
+                cy([0.0, (fl / 2.0 + 20.0).max(d / 2.0), h], [0.0, (fl / 2.0 + 20.0).max(d / 2.0), h + 150.0], fl / 2.0),
+            ];
+            for (i, &r) in rr.iter().enumerate().take(n) {
+                let x = -w / 2.0 + 40.0 + i as f64 * pitch;
+                out.push(cy([x, yc, 0.0], [x, yc, -st], r / 2.0));
+            }
+            out
+        }
+        "manifold" => {
+            let n = sv(v, "outlets").parse::<usize>().unwrap_or(0);
+            let od = nps_od(sv(v, "size")).unwrap_or(0.0);
+            let md = nps_od(sv(v, "main")).unwrap_or(0.0);
+            let pitch = f("pitch");
+            let l = (n as f64 - 1.0) * pitch + 160.0;
+            let (yf, yr, zb, st, rb) = (60.0, 140.0, 90.0, 60.0, 22.0);
+            let mut out = vec![
+                cy([-l / 2.0, yf, zb], [l / 2.0, yf, zb], rb),
+                cy([-l / 2.0, yr, zb], [l / 2.0, yr, zb], rb),
+                cy([-l / 2.0 - st, yf, zb], [-l / 2.0, yf, zb], md / 2.0),
+                cy([-l / 2.0 - st, yr, zb], [-l / 2.0, yr, zb], md / 2.0),
+            ];
+            for i in 0..n {
+                let x = -((n as f64 - 1.0) * pitch) / 2.0 + i as f64 * pitch;
+                out.push(cy([x, yf, zb], [x, yf, -st], od / 2.0));
+                out.push(cy([x, yr, zb], [x, yr, -st], od / 2.0));
+            }
+            out
+        }
+        "gas_meter" => {
+            let (w, h, d) = (f("width"), f("height"), f("depth"));
+            let od = nps_od(sv(v, "size")).unwrap_or(0.0);
+            let st = 75.0;
+            vec![bx(-w / 2.0, 0.0, 0.0, w / 2.0, d, h), cy([0.0, d / 2.0, h], [0.0, d / 2.0, h + st], od / 2.0)]
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// `meshOf(solids)`: closed solids to one mesh (16-sided cylinders, outward faces), positions rounded to 0.001 mm.
+pub fn mesh_of(solids: &[Solid]) -> (Vec<f64>, Vec<f64>) {
+    let mut p: Vec<f64> = Vec::new();
+    let mut idx: Vec<f64> = Vec::new();
+    let vert = |q: [f64; 3], p: &mut Vec<f64>| -> f64 {
+        p.push(round(q[0] * 1000.0) / 1000.0);
+        p.push(round(q[1] * 1000.0) / 1000.0);
+        p.push(round(q[2] * 1000.0) / 1000.0);
+        p.len() as f64 / 3.0 - 1.0
+    };
+    for s in solids {
+        match s {
+            Solid::Box { a, b } => {
+                let c: Vec<f64> = [
+                    [a[0], a[1], a[2]],
+                    [b[0], a[1], a[2]],
+                    [b[0], b[1], a[2]],
+                    [a[0], b[1], a[2]],
+                    [a[0], a[1], b[2]],
+                    [b[0], a[1], b[2]],
+                    [b[0], b[1], b[2]],
+                    [a[0], b[1], b[2]],
+                ]
+                .iter()
+                .map(|q| vert(*q, &mut p))
+                .collect();
+                for [x, y, z, w] in [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]] {
+                    idx.extend([c[x], c[y], c[z], c[x], c[z], c[w]]);
+                }
+            }
+            Solid::Cyl { p0, p1, r } => {
+                let ax = vsub(*p1, *p0);
+                let l = vlen(ax);
+                let l = if l == 0.0 { 1.0 } else { l };
+                let d = vmul(ax, 1.0 / l);
+                let u = vnorm(if d[2].abs() < 0.9 { vcross([0.0, 0.0, 1.0], d) } else { vcross([1.0, 0.0, 0.0], d) });
+                let w = vcross(d, u);
+                let ring = |o: [f64; 3], p: &mut Vec<f64>| -> Vec<f64> {
+                    (0..16)
+                        .map(|i| {
+                            let a = 2.0 * std::f64::consts::PI * i as f64 / 16.0;
+                            vert(vadd(o, vadd(vmul(u, r * a.cos()), vmul(w, r * a.sin()))), p)
+                        })
+                        .collect()
+                };
+                let a_ring = ring(*p0, &mut p);
+                let b_ring = ring(*p1, &mut p);
+                let ca = vert(*p0, &mut p);
+                let cb = vert(*p1, &mut p);
+                for i in 0..16 {
+                    let j = (i + 1) % 16;
+                    idx.extend([
+                        a_ring[i], a_ring[j], b_ring[j], a_ring[i], b_ring[j], b_ring[i], ca, a_ring[j], a_ring[i], cb, b_ring[i],
+                        b_ring[j],
+                    ]);
+                }
+            }
+        }
+    }
+    (p, idx)
+}
+
+fn rect_entity(x0: f64, y0: f64, x1: f64, y1: f64) -> J {
+    serde_json::json!({"type":"poly","layer":"0","color":null,"pts":[[x0,y0],[x1,y0],[x1,y1],[x0,y1]],"closed":true})
+}
+fn circle_entity(x: f64, y: f64, r: f64) -> J {
+    serde_json::json!({"type":"circle","layer":"0","color":null,"x":x,"y":y,"r":r})
+}
+
+fn plan_of(kind: &str, v: &BTreeMap<String, J>) -> Vec<J> {
+    let f = |k: &str| fv(v, k);
+    match kind {
+        "ahu" => vec![rect_entity(-f("length") / 2.0, -f("width") / 2.0, f("length") / 2.0, f("width") / 2.0)],
+        "fan" => {
+            let r = f("diameter") * 0.62;
+            vec![rect_entity(-f("length") / 2.0 - 50.0, -r, f("length") / 2.0 + 50.0, r)]
+        }
+        "pump" => {
+            let od = nps_od(sv(v, "size")).unwrap_or(0.0);
+            let l = (6.0 * od).max(300.0);
+            let rc = od.max(80.0);
+            vec![rect_entity(-l / 2.0 - 50.0, -rc, l / 2.0 + 50.0, rc)]
+        }
+        "boiler" => vec![rect_entity(-f("length") / 2.0, -f("width") / 2.0, f("length") / 2.0, f("width") / 2.0)],
+        "heater" | "tank" => vec![circle_entity(0.0, 0.0, f("diameter") / 2.0)],
+        "terminal" => {
+            let (l, w) = (f("length"), f("width"));
+            vec![rect_entity(-l / 2.0 - 200.0, -w / 2.0, l / 2.0 + 50.0, w / 2.0)]
+        }
+        "diffuser" => {
+            let ff = f("face");
+            vec![rect_entity(-ff / 2.0, -ff / 2.0, ff / 2.0, ff / 2.0), rect_entity(-ff * 0.35, -ff * 0.35, ff * 0.35, ff * 0.35)]
+        }
+        "grille" => vec![
+            rect_entity(-f("faceW") / 2.0, -f("faceH") / 2.0, f("faceW") / 2.0, f("faceH") / 2.0),
+            rect_entity(-f("neckW") / 2.0, -f("neckH") / 2.0, f("neckW") / 2.0, f("neckH") / 2.0),
+        ],
+        "radiator" => vec![rect_entity(-f("length") / 2.0, 30.0, f("length") / 2.0, 30.0 + f("depth"))],
+        "convector" => vec![rect_entity(-f("length") / 2.0, 0.0, f("length") / 2.0, f("depth"))],
+        "diffuser_round" => vec![circle_entity(0.0, 0.0, f("diameter") / 2.0), circle_entity(0.0, 0.0, f("diameter") * 0.35)],
+        "boiler_wall" | "gas_meter" => vec![rect_entity(-f("width") / 2.0, 0.0, f("width") / 2.0, f("depth"))],
+        "manifold" => {
+            let n = sv(v, "outlets").parse::<usize>().unwrap_or(0);
+            let l = (n as f64 - 1.0) * f("pitch") + 160.0;
+            vec![rect_entity(-l / 2.0 - 60.0, 0.0, l / 2.0, 180.0)]
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn ifc_name(cls: &str) -> Option<&'static str> {
+    Some(match cls {
+        "IFCUNITARYEQUIPMENT" => "IfcUnitaryEquipment",
+        "IFCFAN" => "IfcFan",
+        "IFCPUMP" => "IfcPump",
+        "IFCBOILER" => "IfcBoiler",
+        "IFCCHILLER" => "IfcChiller",
+        "IFCAIRTERMINALBOX" => "IfcAirTerminalBox",
+        "IFCAIRTERMINAL" => "IfcAirTerminal",
+        "IFCTANK" => "IfcTank",
+        "IFCPIPEFITTING" => "IfcPipeFitting",
+        "IFCSPACEHEATER" => "IfcSpaceHeater",
+        "IFCVALVE" => "IfcValve",
+        _ => return None,
+    })
+}
+
+fn cls_of(kind: &str) -> Option<[&'static str; 6]> {
+    Some(match kind {
+        "ahu" => [
+            "IFCUNITARYEQUIPMENT",
+            "IFCUNITARYEQUIPMENTTYPE",
+            "AIRHANDLER",
+            "IFCENERGYCONVERSIONDEVICE",
+            "IFCUNITARYEQUIPMENTTYPE",
+            "AIRHANDLER",
+        ],
+        "fan" => ["IFCFAN", "IFCFANTYPE", "NOTDEFINED", "IFCFLOWMOVINGDEVICE", "IFCFANTYPE", "NOTDEFINED"],
+        "pump" => ["IFCPUMP", "IFCPUMPTYPE", "CIRCULATOR", "IFCFLOWMOVINGDEVICE", "IFCPUMPTYPE", "CIRCULATOR"],
+        "boiler" => ["IFCBOILER", "IFCBOILERTYPE", "WATER", "IFCENERGYCONVERSIONDEVICE", "IFCBOILERTYPE", "WATER"],
+        "heater" => ["IFCBOILER", "IFCBOILERTYPE", "WATER", "IFCENERGYCONVERSIONDEVICE", "IFCBOILERTYPE", "WATER"],
+        "terminal" => [
+            "IFCAIRTERMINALBOX",
+            "IFCAIRTERMINALBOXTYPE",
+            "VARIABLEFLOWPRESSUREDEPENDANT",
+            "IFCFLOWCONTROLLER",
+            "IFCAIRTERMINALBOXTYPE",
+            "VARIABLEFLOWPRESSUREDEPENDANT",
+        ],
+        "diffuser" | "diffuser_round" => {
+            ["IFCAIRTERMINAL", "IFCAIRTERMINALTYPE", "DIFFUSER", "IFCFLOWTERMINAL", "IFCAIRTERMINALTYPE", "DIFFUSER"]
+        }
+        "grille" => ["IFCAIRTERMINAL", "IFCAIRTERMINALTYPE", "GRILLE", "IFCFLOWTERMINAL", "IFCAIRTERMINALTYPE", "GRILLE"],
+        "tank" => ["IFCTANK", "IFCTANKTYPE", "STORAGE", "IFCFLOWSTORAGEDEVICE", "IFCTANKTYPE", "NOTDEFINED"],
+        "radiator" => {
+            ["IFCSPACEHEATER", "IFCSPACEHEATERTYPE", "RADIATOR", "IFCENERGYCONVERSIONDEVICE", "IFCSPACEHEATERTYPE", "PANELRADIATOR"]
+        }
+        "convector" => {
+            ["IFCSPACEHEATER", "IFCSPACEHEATERTYPE", "CONVECTOR", "IFCENERGYCONVERSIONDEVICE", "IFCSPACEHEATERTYPE", "CONVECTOR"]
+        }
+        "boiler_wall" => ["IFCBOILER", "IFCBOILERTYPE", "WATER", "IFCENERGYCONVERSIONDEVICE", "IFCBOILERTYPE", "WATER"],
+        "manifold" => ["IFCPIPEFITTING", "IFCPIPEFITTINGTYPE", "JUNCTION", "IFCFLOWFITTING", "IFCPIPEFITTINGTYPE", "JUNCTION"],
+        "gas_meter" => ["IFCFLOWMETER", "IFCFLOWMETERTYPE", "GASMETER", "IFCFLOWCONTROLLER", "IFCFLOWMETERTYPE", "GASMETER"],
+        _ => return None,
+    })
+}
+
+fn category_of(kind: &str) -> &'static str {
+    match kind {
+        "heater" | "tank" | "gas_meter" => "plumbing/equipment",
+        _ => "mechanical/equipment",
+    }
+}
+
+/// `equipmentItem(kind, values, { name })`: the LibraryCraft item (format 1, partial) with mesh body, plan entities,
+/// params, source attrs and ports. `name` empty falls back to the kind.
+pub fn equipment_item(kind: &str, values: &BTreeMap<String, J>, name: &str) -> Result<J, EquipError> {
+    let (v, b) = build_equipment(kind, values)?;
+    let cls = cls_of(kind).ok_or_else(EquipError::kind)?;
+    let solids = solids_of(kind, &v);
+    let (positions, indices) = mesh_of(&solids);
+    let plan: Vec<J> = plan_of(kind, &v);
+    let ports: Vec<J> = b
+        .ports
+        .iter()
+        .map(|p| {
+            let mut o = Map::new();
+            o.insert("name".into(), J::String(p.name.clone()));
+            o.insert("system".into(), J::String(p.system.clone()));
+            o.insert("direction".into(), J::String(p.direction.to_string()));
+            o.insert("shape".into(), J::String(p.shape.to_string()));
+            o.insert("size".into(), json!(round(p.size * 1000.0) / 1000.0));
+            o.insert("x".into(), json!(round(p.at[0] * 1000.0) / 1000.0));
+            o.insert("y".into(), json!(round(p.at[1] * 1000.0) / 1000.0));
+            o.insert("z".into(), json!(round(p.at[2] * 1000.0) / 1000.0));
+            o.insert("axis".into(), json!(p.axis));
+            if let Some(h) = p.h {
+                o.insert("h".into(), json!(round(h * 1000.0) / 1000.0));
+            }
+            J::Object(o)
+        })
+        .collect();
+    let ifc = match ifc_name(cls[0]) {
+        Some(n) => json!({ "class": n, "predefined": cls[2] }),
+        None => json!({ "predefined": cls[2] }),
+    };
+    let values_json = serde_json::to_string(&v).unwrap_or_default();
+    let mut root = Map::new();
+    root.insert("format".into(), J::String("cadcraft-library-item".into()));
+    root.insert("format_version".into(), json!(1));
+    root.insert("name".into(), J::String(if name.is_empty() { kind.to_string() } else { name.to_string() }));
+    root.insert("kind".into(), J::String("equipment".into()));
+    root.insert("category".into(), J::String(category_of(kind).into()));
+    root.insert("description".into(), J::String(format!("Generic {kind} (CadCraft, sized by typed values; not a maker's product).")));
+    root.insert("ifc".into(), ifc);
+    root.insert("plan".into(), json!({ "layers": [{"name":"0"}], "entities": plan }));
+    root.insert("body".into(), json!({ "type":"mesh", "positions": positions, "indices": indices }));
+    root.insert("clearances".into(), J::Array(Vec::new()));
+    root.insert(
+        "params".into(),
+        json!({
+            "width": round(b.w * 1000.0) / 1000.0, "depth": round(b.d * 1000.0) / 1000.0, "height": round(b.h * 1000.0) / 1000.0
+        }),
+    );
+    root.insert("source_attrs".into(), json!({ "CC-MEP-KIND": kind, "CC-MEP-VALUES": values_json }));
+    root.insert("ports".into(), J::Array(ports));
+    Ok(J::Object(root))
+}
+
 /// A CSV-safe summary of a built piece's ports (name, kind, system, direction, shape, size, h, at, axis) for tests/schedules.
 pub fn port_json(p: &Port) -> J {
     serde_json::json!({
@@ -686,5 +1136,34 @@ mod tests {
         assert!((p[0].axis[0] - 0.0).abs() < 1e-9 && (p[0].axis[1] + 1.0).abs() < 1e-9);
         let j = port_json(&p[0].port);
         assert_eq!(j.get("name").and_then(J::as_str), Some("in"));
+    }
+    #[test]
+    fn equipment_item_mesh_and_ports() {
+        let ahu = equipment_item("ahu", &equipment_defaults("ahu").unwrap(), "").unwrap();
+        assert_eq!(ahu.get("format").and_then(J::as_str), Some("cadcraft-library-item"));
+        assert_eq!(ahu.get("kind").and_then(J::as_str), Some("equipment"));
+        assert_eq!(ahu.get("category").and_then(J::as_str), Some("mechanical/equipment"));
+        assert_eq!(ahu.get("ifc").and_then(|v| v.get("class")).and_then(J::as_str), Some("IfcUnitaryEquipment"));
+        assert_eq!(ahu.get("ifc").and_then(|v| v.get("predefined")).and_then(J::as_str), Some("AIRHANDLER"));
+        assert_eq!(ahu.get("params").and_then(|v| v.get("width")).and_then(J::as_f64), Some(2400.0));
+        assert_eq!(ahu.get("plan").and_then(|v| v.get("entities")).and_then(J::as_array).map(Vec::len), Some(1));
+        let body = ahu.get("body").unwrap();
+        assert_eq!(body.get("positions").and_then(J::as_array).map(Vec::len), Some(126 * 3));
+        assert_eq!(body.get("indices").and_then(J::as_array).map(Vec::len), Some(684));
+        assert_eq!(ahu.get("ports").and_then(J::as_array).map(Vec::len), Some(5));
+        assert_eq!(ahu.get("ports").and_then(|v| v.get(0)).and_then(|p| p.get("name")).and_then(J::as_str), Some("supply"));
+        let vals: J =
+            serde_json::from_str(ahu.get("source_attrs").and_then(|v| v.get("CC-MEP-VALUES")).and_then(J::as_str).unwrap()).unwrap();
+        assert_eq!(vals.get("length").and_then(J::as_f64), Some(2400.0));
+        let fan = equipment_item("fan", &equipment_defaults("fan").unwrap(), "Fan 1").unwrap();
+        assert_eq!(fan.get("name").and_then(J::as_str), Some("Fan 1"));
+        let fbody = fan.get("body").unwrap();
+        assert_eq!(fbody.get("positions").and_then(J::as_array).map(Vec::len), Some(110 * 3));
+        assert_eq!(fbody.get("indices").and_then(J::as_array).map(Vec::len), Some(612));
+        let rad = equipment_item("radiator", &equipment_defaults("radiator").unwrap(), "").unwrap();
+        assert_eq!(rad.get("ifc").and_then(|v| v.get("class")).and_then(J::as_str), Some("IfcSpaceHeater"));
+        assert_eq!(rad.get("ports").and_then(|v| v.get(0)).and_then(|p| p.get("name")).and_then(J::as_str), Some("flow"));
+        let man = equipment_item("manifold", &equipment_defaults("manifold").unwrap(), "").unwrap();
+        assert_eq!(man.get("ifc").and_then(|v| v.get("class")).and_then(J::as_str), Some("IfcPipeFitting"));
     }
 }
