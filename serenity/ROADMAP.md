@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.partcraft.50: assembly state behaviours — capture/update/rename/delete/keep-colors/apply/match/drop; 1 test (128 cc-part tests).
 - 2026-12-15 FP14.partcraft.49: assembly unload model (`asm_unload`) and the states reader (`asm_states`); `read_assembly` validates part boxes and states; 2 tests (127 cc-part tests).
 - 2026-12-15 FP14.partcraft.48: contact sets (asm_contactset) validated and read by read_assembly; 1 test + read-back (125 cc-part tests).
 - 2026-12-15 FP14.partcraft.47: version 5–17 assembly reader — VERSION 17, instance/joint/part extras, version ladder, clearance pairs round-trip, unported blocks kept verbatim; 124 cc-part tests.

@@ -164,8 +164,14 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   ports `readStates` (≤ 200, parts object required, `take` ids, cleaned name or `mw8.name_fallback`, a duplicate name gets
   `(id)` after 50, instance places of 16 finite numbers, `hidden`, a copy's `color` when `colors: true`, joint values in
   `VALUE_KEYS` only and finite, `mw8.err_file`); `asm::read_assembly` now validates each part's `box` and the `states`
-  through them; 2 tests; 127 cc-part tests. Open: the state behaviours (`captureState`, `applyState`, `updateState`,
-  `stateMatches`, `dropInstanceFromStates`, `keepsColors` / `setKeepColors`), the other preserved blocks, `fileHash` /
+  through them; 2 tests; 127 cc-part tests. FP14.partcraft.50: the state behaviours of `asm-states.js` — `capture_state`
+  (`q<seq>` with `asm.seq` advanced, `freeName` with the used-name error and the default name loop, `err_too_many` /
+  `err_empty`, the snapshot of every copy's place / hidden / colour and every joint's `VALUE_KEYS`), `update_state`
+  (snapshots again and keeps the state's colours choice), `rename_state` (`err_name_empty` / `err_name_used`),
+  `delete_state` (the key goes when the list is empty), `keeps_colors` / `set_keep_colors` (on stores the copies' colours
+  as they are; off drops every colour), `apply_state` (`{parts,joints,shown,hidden,colored}`, places / hidden / colours
+  and joint values), `state_matches` (places within 1e-9, hidden, colours lowercased when kept, joint values) and
+  `drop_instance_from_states`; 1 test; 128 cc-part tests. Open: the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
   `csvText`, contact pairs / job, other `asm-*` modules.
 

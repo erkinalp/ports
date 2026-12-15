@@ -27,6 +27,8 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Assembly state behaviours** (FP14.partcraft.50): capture, update, rename, delete, keep colours, apply, match and
+  drop-instance for named assembly states.
 - **Assembly unload model and state reader** (FP14.partcraft.49): unloading / loading copies and their boxes, the validated
   assembly states, and the assembly reader checking part boxes and states.
 - **Contact sets** (FP14.partcraft.48): the assembly contact-set model and its validated reader.
