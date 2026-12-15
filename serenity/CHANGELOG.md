@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the chunked history document
+
+- **`cc_markup::chunks`** (`history/chunks.js`, 0.10 PERF.21/24): `each_chunk` / `split` (the `#keys` order, the `k:`
+  whole values, and the `o:` + `e:` chunks of a by-id array), `serialize_keys` (the named chunks only, None when not in
+  the state now), `join` (back to the state in `#keys` order) and `chunk_bytes`.
+- **Tests**: `apps/markupcraft/markup/tests/chunks.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: expanding bundles into the files an app takes
 
 - **`cc_markup::bundle_plan::expand_bundles`** (`bundle/plan.js` `expandBundles`): a list of files in which each

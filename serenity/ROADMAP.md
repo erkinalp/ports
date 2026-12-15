@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.32: MarkupCraft's chunked history document (history/chunks.js, part) — `chunks.rs` (each_chunk, split, serialize_keys, join, chunk_bytes); 1 test pinned against the JS module run under node; full cc-markup suite green. `apply` and ChunkHistory are open.
 - 2026-12-15 FP14.markupcraft.31: MarkupCraft's bundle expansion (bundle/plan.js expandBundles) — `expand_bundles` (the files the app takes, the failed/empty/bundle notes, the limit); 1 test pinned against the JS module run under node; full cc-markup suite green. The bundle stack is complete.
 - 2026-12-15 FP14.markupcraft.30: MarkupCraft's bundle opening (bundle/read.js openBundle) — `open_bundle` (index, manifest, notes, missing, skipped; the nomanifest/format/nomodel codes); 1 test pinned against zips the JS module opened under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.29: MarkupCraft's bundle zip index (bundle/read.js ZipIndex) — `bundle_zip.rs` (ZipIndex: open, has, names, size, read); 1 test pinned against zips the JS module read under node; full cc-markup suite green.

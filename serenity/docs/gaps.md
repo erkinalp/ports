@@ -183,6 +183,14 @@
   path gives, the mime by extension; plain files pass through; notes: failed (with the code), empty, bundle (n). One
   test (`tests/expand_bundles.rs`) pinned against the JS module run under node (markupcraft/bimcraft/partcraft, a
   broken bundle, the limit). Open: the UI that calls it.
+- **M.14 (in part), the chunked history document (`history/chunks.js`, 0.10 PERF.21 / PERF.24).** `cc_markup::chunks`:
+  `each_chunk` / `split` (the `#keys` order chunk, `k:<name>` whole values, and for a top-level array of objects with
+  unique ids `o:<name>` (the id order) plus `e:<name>:<id>` per element; the `arrays` / `autoArrays` spec), the byte
+  count (a string as UTF-16 × 2, `chunk_bytes`), `serialize_keys` (only the named chunks, `None` when a chunk is not in
+  the state now, `k:` on a by-id array is None, unknown element ids None) and `join` (the keys in `#keys` order, whole
+  chunks first, else the array rebuilt from o:/e:). One test (`tests/chunks.rs`) pinned against the JS module run under
+  node. Open: `apply` (the in-place merge of changed chunks, with the hint contract) and `ChunkHistory` (`history.js`),
+  the journal (`journal.js`) and the ids/ifc-journal modules.
 
 ## MarkupCraft 0.14.0 (forward-port)
 
