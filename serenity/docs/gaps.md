@@ -242,8 +242,15 @@ baseline is listed here.
   a design terrain is now a grading item of kind `terrain` in the proposed surface (`terrain_patch` = `piecePatch`:
   outer region, clipped breaklines, points, hole insets `insetRing`), `terrainContours` / `terrainViews3d` (contours by
   the display interval) and `terrainTriangleItems` (C-TOPO-TINN plan edges) are in, `grade_deps` includes the terrain
-  deps. Open still: multiple parts (`more` in a grading Patch), corridors / feature groups as terrain objects (pads are done) and
-  the terrain filter "object is <name>" over design objects. **Updated by FP14.civilcraft.22:** terrain objects — a terrain
+  deps. Open still: corridors / feature groups as terrain objects (pads are done). **Updated by FP14.civilcraft.23:** grading
+  `Patch` now carries `more` pieces and `graded_surface` lays each in (a terrain of two pads is one item with two pieces:
+  the joined build's `parts` are kept on `TerrainBuild`, `terrain_patch` returns the first piece plus the rest in `more`).
+  The terrain filters now work over design objects in the project command: `civil.terrainfilter` `match` reports feature
+  lines and design objects (`matchingObjects`), `add` puts a filter's matches (feature lines and design objects, e.g.
+  pads) into a terrain and remembers the filter, `update` picks up newly matching objects, all in one undo step; 1 test
+  from terrains-1203 (two pads in one terrain: 110 and 108, two parts; terrains-only lays both in with ground between)
+  and a UI command test. Note: `GradedResult.regions` still holds one region per item (the extra pieces' regions are
+  not added to it), while their surfaces/points/breaklines are laid in. **Updated by FP14.civilcraft.22:** terrain objects — a terrain
   made of design objects now has object parts: `designObjects` (pads), `objectPart("pad", id)` (the pad's own `padPatch`
   surface, built with its boundary; counts/stats/data/object), `joinedBuild` (its own lines + each object as parts joined
   through `joinParts`), `terrainsOfObject`, `proposedFromTerrains`, `objectsOutsideTerrains`; `terrainBuilt` joins them; a

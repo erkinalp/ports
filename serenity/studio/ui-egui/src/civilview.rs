@@ -3527,4 +3527,25 @@ mod tests {
         assert!(arr(demo.project.state.get("pads"))[0].get("sides").is_none(), "one undo step takes the sides back out");
         assert!(crate::civilsides::sides_command(&mut cv, "{bad").is_err());
     }
+
+    #[test]
+    fn terrainfilter_command_match_and_add_design_objects() {
+        let mut cv = CivilView::demo().unwrap();
+        let pad = arr(cv.project.state.get("pads")).first().cloned().unwrap_or(Value::Null);
+        let name = pad.get("name").and_then(Value::as_str).unwrap_or("Pad").to_string();
+        let id = pad.get("id").and_then(Value::as_str).unwrap_or("p1").to_string();
+        cv.project.change("Terrain and object filter", &mut |s: &mut Value| {
+            s["terrains"] = json!([{ "id": "tn1", "name": "T", "on": true, "features": [], "points": [], "boundary": null, "holes": [], "filters": [] }]);
+            s["terrainFilters"] = json!([{ "id": "tf1", "name": "That pad", "match": { "object": { "kind": "pad", "name": name, "exact": true } } }]);
+        });
+        crate::civilfilter::terrainfilter_command(&mut cv, &json!({ "match": "tf1" }).to_string()).unwrap();
+        assert!(cv.message.contains("design object(s)") && cv.message.contains(&id), "{}", cv.message);
+        crate::civilfilter::terrainfilter_command(&mut cv, &json!({ "add": { "terrain": "tn1", "filters": ["tf1"] } }).to_string())
+            .unwrap();
+        let objs = arr(arr(cv.project.state.get("terrains"))[0].get("objects")).to_vec();
+        assert_eq!(objs.len(), 1, "{}", cv.message);
+        assert_eq!(objs[0]["kind"], json!("pad"));
+        assert_eq!(objs[0]["id"], json!(id));
+        assert!(cv.message.contains("1 design object(s) added"), "{}", cv.message);
+    }
 }

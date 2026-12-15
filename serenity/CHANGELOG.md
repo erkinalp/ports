@@ -28,6 +28,10 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Several pieces in one terrain and object filters** (`FP14.civilcraft.23`): a terrain of several pads is one grading item
+  with `more` pieces (joined parts kept on `TerrainBuild`, both laid into the proposed surface); terrain filters work
+  over design objects: `civil.terrainfilter` match reports objects, `add` / `update` put pads and feature lines into a
+  terrain and remember the filter.
 - **Terrains made of design objects (pads)** (`FP14.civilcraft.22`): a terrain can hold pad objects as parts — `designObjects`,
   `objectPart("pad")`, `joinedBuild`, `terrainsOfObject`, `objectsOutsideTerrains`; a terrain of objects only is not laid
   in twice in the design-objects mode; with `proposedFrom = 'terrains'` the design objects are worked out as info-only

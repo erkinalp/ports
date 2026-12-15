@@ -497,3 +497,83 @@ fn a_terrain_from_a_pad_and_the_terrains_only_mode() {
     assert!(b.state.get("proposedFrom").is_none(), "a bad setting is dropped");
     assert_eq!(b.state["terrains"][0]["objects"], json!([{ "kind": "pad", "id": "pd1" }]), "bad objects dropped, the good one kept");
 }
+
+#[test]
+fn a_terrain_made_of_two_pads_and_the_object_filter() {
+    use cc_civil::terrain_filters as tf;
+    let mut p = Project::new();
+    p.state["units"] = json!("ft");
+    let mut pts = Vec::new();
+    let mut n = 1usize;
+    for i in 0..=20 {
+        for j in 0..=16 {
+            pts.push(Pt { n: n.to_string(), x: i as f64 * 10.0, y: j as f64 * 10.0, z: Some(100.0), d: "G".into(), blk: None });
+            n += 1;
+        }
+    }
+    p.set_points(pts, "ground");
+    let pad = |id: &str, name: &str, x0: f64, y0: f64, x1: f64, y1: f64, z: f64| {
+        json!({ "id": id, "name": name, "z": z, "cut": 2, "fill": 3,
+            "pts": [{ "x": x0, "y": y0, "z": z }, { "x": x1, "y": y0, "z": z }, { "x": x1, "y": y1, "z": z }, { "x": x0, "y": y1, "z": z }] })
+    };
+    p.change("pads", &mut |s: &mut Value| {
+        s["pads"] = json!([pad("pd1", "Pad A", 40.0, 40.0, 80.0, 80.0, 110.0), pad("pd2", "Pad B", 120.0, 100.0, 150.0, 130.0, 108.0)]);
+        s["terrains"] = json!([{ "id": "tn1", "name": "T", "on": true, "features": [], "points": [], "boundary": null, "holes": [], "filters": [] }]);
+        s["terrainFilters"] = json!([{ "id": "tf1", "name": "Pad A", "match": tf::clean_match(Some(&json!({ "object": { "kind": "pad", "name": "Pad A", "exact": true } }))) }]);
+    });
+    let objs = p.design_objects();
+    assert_eq!(
+        tf::matching_objects(&p.state["terrainFilters"][0]["match"], &objs).iter().filter_map(|o| o["id"].as_str()).collect::<Vec<_>>(),
+        vec!["pd1"],
+        "exact name picks Pad A and not Pad B"
+    );
+    assert_eq!(
+        tf::matching_objects(&tf::clean_match(Some(&json!({ "object": { "kind": "pad", "name": "pad" } }))), &objs).len(),
+        2,
+        "contains \"pad\" picks both pads, any case"
+    );
+    assert_eq!(
+        tf::matching_objects(&tf::clean_match(Some(&json!({ "object": { "kind": "group", "name": "" } }))), &objs).len(),
+        0,
+        "kind group picks none here"
+    );
+    let mut state = p.state.clone();
+    let r = tf::add_by_filters(&mut state, "tn1", &["tf1".to_string()], &objs);
+    assert_eq!(r["added"].as_array().map(Vec::len), Some(1), "the filter adds the pad");
+    assert_eq!(state["terrains"][0]["objects"].as_array().map(Vec::len), Some(1));
+    assert_eq!(state["terrains"][0]["filters"], json!(["tf1"]), "and remembers the filter");
+    p.state = state;
+    let tn = p.state["terrains"][0].clone();
+    let b = p.terrain_built(&tn);
+    near(
+        b.surface.as_ref().and_then(|s| s.elevation_at(60.0, 60.0, 1e-9)).unwrap_or(f64::NAN),
+        110.0,
+        1e-6,
+        "the terrain now holds the pad (110)",
+    );
+    // widen the filter and Update: picks up the pad made since
+    p.change("wide", &mut |s: &mut Value| {
+        s["terrainFilters"][0]["match"] = tf::clean_match(Some(&json!({ "object": { "kind": "pad", "name": "Pad" } })));
+    });
+    let objs = p.design_objects();
+    let mut state = p.state.clone();
+    let r = tf::update_terrain(&mut state, "tn1", &objs);
+    assert_eq!(r["added"].as_array().map(Vec::len), Some(1), "Update adds the second pad");
+    assert_eq!(state["terrains"][0]["objects"].as_array().map(Vec::len), Some(2));
+    p.state = state;
+    let tn = p.state["terrains"][0].clone();
+    let b = p.terrain_built(&tn);
+    assert_eq!(b.parts.len(), 2, "two pads in one terrain: two parts");
+    let s = b.surface.as_ref().expect("joined surface");
+    near(s.elevation_at(60.0, 60.0, 1e-9).unwrap_or(f64::NAN), 110.0, 1e-6, "first pad 110");
+    near(s.elevation_at(135.0, 115.0, 1e-9).unwrap_or(f64::NAN), 108.0, 1e-6, "second pad 108");
+    // terrains only: both parts are laid in, with the ground between
+    p.change("mode", &mut |s: &mut Value| {
+        s["proposedFrom"] = json!("terrains");
+    });
+    let g = p.graded();
+    let gs = g.surface.as_ref().expect("proposed surface");
+    near(gs.elevation_at(135.0, 115.0, 1e-9).unwrap_or(f64::NAN), 108.0, 1e-6, "second part laid in");
+    near(gs.elevation_at(60.0, 60.0, 1e-9).unwrap_or(f64::NAN), 110.0, 1e-6, "first part laid in");
+    near(gs.elevation_at(180.0, 20.0, 1e-9).unwrap_or(f64::NAN), 100.0, 1e-6, "ground between");
+}

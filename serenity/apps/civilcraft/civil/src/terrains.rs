@@ -210,6 +210,8 @@ pub struct TerrainBuild {
     pub counts_features: usize,
     pub counts_points: usize,
     pub data: Value,
+    /// the parts of a terrain made of design objects (empty unless joined from several pieces)
+    pub parts: Vec<TerrainBuild>,
 }
 impl TerrainBuild {
     pub fn j(&self) -> Value {
@@ -253,7 +255,18 @@ pub fn build_terrain(tn: &Value, features: &[Value], points: &[Pt], units: &str)
     let counts_points = arr(d.get("points")).len();
     if n < 3 {
         problems.push(t("tn.err.empty", &[]));
-        return TerrainBuild { surface: None, problems, notes, outer, holes, stats: None, counts_features, counts_points, data: d };
+        return TerrainBuild {
+            surface: None,
+            problems,
+            notes,
+            outer,
+            holes,
+            stats: None,
+            counts_features,
+            counts_points,
+            data: d,
+            parts: Vec::new(),
+        };
     }
     let zpts: Vec<ZPt> = arr(d.get("points"))
         .iter()
@@ -279,7 +292,18 @@ pub fn build_terrain(tn: &Value, features: &[Value], points: &[Pt], units: &str)
         } else {
             problems.extend(r.report.errors.clone());
         }
-        return TerrainBuild { surface: None, problems, notes, outer, holes, stats: None, counts_features, counts_points, data: d };
+        return TerrainBuild {
+            surface: None,
+            problems,
+            notes,
+            outer,
+            holes,
+            stats: None,
+            counts_features,
+            counts_points,
+            data: d,
+            parts: Vec::new(),
+        };
     };
     notes.extend(r.report.notes.clone());
     if !holes.is_empty() {
@@ -300,13 +324,35 @@ pub fn build_terrain(tn: &Value, features: &[Value], points: &[Pt], units: &str)
             .collect::<Vec<[u32; 3]>>();
         if faces.is_empty() {
             problems.push(t("tn.err.holes", &[]));
-            return TerrainBuild { surface: None, problems, notes, outer, holes, stats: None, counts_features, counts_points, data: d };
+            return TerrainBuild {
+                surface: None,
+                problems,
+                notes,
+                outer,
+                holes,
+                stats: None,
+                counts_features,
+                counts_points,
+                data: d,
+                parts: Vec::new(),
+            };
         }
         let faces_v: Vec<Vec<f64>> = faces.iter().map(|f| vec![f[0] as f64, f[1] as f64, f[2] as f64]).collect();
         let s2 = surface_from_faces(&fp.iter().map(|p| Some(*p)).collect::<Vec<_>>(), &faces_v);
         let Some(s2s) = s2.surface else {
             problems.extend(s2.report.errors.clone());
-            return TerrainBuild { surface: None, problems, notes, outer, holes, stats: None, counts_features, counts_points, data: d };
+            return TerrainBuild {
+                surface: None,
+                problems,
+                notes,
+                outer,
+                holes,
+                stats: None,
+                counts_features,
+                counts_points,
+                data: d,
+                parts: Vec::new(),
+            };
         };
         surface = s2s;
     }
@@ -320,7 +366,18 @@ pub fn build_terrain(tn: &Value, features: &[Value], points: &[Pt], units: &str)
     let stats = Some(
         json!({ "points": st.points, "triangles": st.triangles, "minZ": st.min_z, "maxZ": st.max_z, "area2d": st.area2d, "area3d": st.area3d }),
     );
-    TerrainBuild { surface: Some(surface), problems, notes, outer, holes, stats, counts_features, counts_points, data: d }
+    TerrainBuild {
+        surface: Some(surface),
+        problems,
+        notes,
+        outer,
+        holes,
+        stats,
+        counts_features,
+        counts_points,
+        data: d,
+        parts: Vec::new(),
+    }
 }
 
 fn pull(r: Vec<P3>, d: f64, end: bool) -> Option<Vec<P3>> {
@@ -541,22 +598,27 @@ fn piece_patch(tn: &Value, b: &TerrainBuild, surf: &Surface) -> Option<crate::gr
         info: json!({ "poly": outer.iter().map(|p| json!({ "x": p.x, "y": p.y })).collect::<Vec<_>>(), "terrain": true, "holes": holes.len(), "stats": b.stats }),
         holes: holes.clone(),
         base_gap: GAP,
+        more: Vec::new(),
     })
 }
 
 /// `terrainItem(tn, getBuilt).patch(surface)`: the terrain laid into the proposed surface inside its outer edge.
 pub fn terrain_patch(tn: &Value, b: &TerrainBuild, surf: &Surface) -> crate::grading::Patch {
-    match piece_patch(tn, b, surf) {
-        Some(p) => p,
-        None => crate::grading::Patch {
+    let pieces: Vec<&TerrainBuild> = if b.parts.is_empty() { vec![b] } else { b.parts.iter().collect() };
+    let mut patches: Vec<crate::grading::Patch> = pieces.iter().filter_map(|p| piece_patch(tn, p, surf)).collect();
+    if patches.is_empty() {
+        return crate::grading::Patch {
             problems: if b.problems.is_empty() { vec![t("tn.err.empty", &[])] } else { b.problems.clone() },
             region: None,
             points: Vec::new(),
             breaklines: Vec::new(),
             info: json!({ "terrain": true }),
             ..Default::default()
-        },
+        };
     }
+    let mut main = patches.remove(0);
+    main.more = patches;
+    main
 }
 
 /// `terrainDeps(state, pointsVersion)`: what the terrains depend on (for the project's memo keys).
@@ -621,6 +683,7 @@ fn build_from_shape(shape: crate::terrain_objects::TerrainShape) -> TerrainBuild
         counts_features: shape.counts_features,
         counts_points: shape.counts_points,
         data: json!({ "breaklines": shape.data_breaklines, "points": shape.data_points }),
+        parts: shape.parts.into_iter().map(build_from_shape).collect(),
     }
 }
 

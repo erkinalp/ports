@@ -382,6 +382,8 @@ pub struct Patch {
     pub holes: Vec<Vec<P3>>,
     /// how far the old ground's breaklines stop short of the outer edge (0 = the whole line outside is kept)
     pub base_gap: f64,
+    /// further pieces of the same item (a terrain of several objects): each is laid in like the first
+    pub more: Vec<Patch>,
 }
 
 /// A graded item: a pad, or anything that patches the surface.
@@ -437,63 +439,67 @@ pub fn graded_surface(
             out.regions.push(None);
             continue;
         }
-        let region = match pt.region {
-            Some(r) if pt.problems.is_empty() && r.len() >= 3 => r,
-            _ => {
-                out.regions.push(None);
-                continue;
-            }
+        let Some(first_region) = pt.region.clone().filter(|r| pt.problems.is_empty() && r.len() >= 3) else {
+            out.regions.push(None);
+            continue;
         };
-        // inside the region or on its edge (a ground point on the edge would pin the new surface to the old ground)
-        let holes = pt.holes;
-        let inside = |x: f64, y: f64| {
-            if pt.base_gap > 0.0 {
-                // a terrain: the old ground goes inside the outer edge (and on it), except strictly inside an opening
-                if holes.iter().any(|h| near_poly(x, y, h, pt.base_gap * 1.5)) {
-                    return true;
+        out.regions.push(Some(first_region));
+        let mut pieces: Vec<Patch> = vec![pt.clone()];
+        pieces.extend(pt.more.iter().cloned());
+        let mut failed = false;
+        for (pi, piece) in pieces.iter().enumerate() {
+            let Some(region) = piece.region.clone().filter(|r| r.len() >= 3 && (pi == 0 || piece.problems.is_empty())) else { continue };
+            let holes = piece.holes.clone();
+            let inside = |x: f64, y: f64| {
+                if piece.base_gap > 0.0 {
+                    if holes.iter().any(|h| near_poly(x, y, h, piece.base_gap * 1.5)) {
+                        return true;
+                    }
+                    if holes.iter().any(|h| point_in_poly(x, y, h)) {
+                        return false;
+                    }
+                    return point_in_poly(x, y, &region) || near_poly(x, y, &region, 1e-6);
                 }
-                if holes.iter().any(|h| point_in_poly(x, y, h)) {
-                    return false;
-                }
-                return point_in_poly(x, y, &region) || near_poly(x, y, &region, 1e-6);
-            }
-            point_in_poly(x, y, &region) || near_poly(x, y, &region, 1e-6)
-        };
-        points.retain(|p| !inside(p.x, p.y));
-        if pt.base_gap > 0.0 {
-            // the old ground's lines are cut where they cross the rings, stopping base_gap short of the edge
-            let rings: Vec<Vec<P3>> = std::iter::once(region.clone()).chain(holes.iter().cloned()).collect();
-            let keep = |x: f64, y: f64| {
-                !(point_in_poly(x, y, &region) || near_poly(x, y, &region, 1e-6)) || holes.iter().any(|h| point_in_poly(x, y, h))
+                point_in_poly(x, y, &region) || near_poly(x, y, &region, 1e-6)
             };
-            let mut kept: Vec<Breakline> = Vec::new();
-            for b in breaklines {
-                for r in crate::terrains::clip_runs(&b.pts, &rings, &keep, pt.base_gap) {
-                    if r.len() >= 2 {
-                        let mut nb = b.clone();
-                        nb.pts = r;
-                        kept.push(nb);
+            points.retain(|p| !inside(p.x, p.y));
+            if piece.base_gap > 0.0 {
+                let rings: Vec<Vec<P3>> = std::iter::once(region.clone()).chain(holes.iter().cloned()).collect();
+                let keep = |x: f64, y: f64| {
+                    !(point_in_poly(x, y, &region) || near_poly(x, y, &region, 1e-6)) || holes.iter().any(|h| point_in_poly(x, y, h))
+                };
+                let mut kept: Vec<Breakline> = Vec::new();
+                for b in breaklines {
+                    for r in crate::terrains::clip_runs(&b.pts, &rings, &keep, piece.base_gap) {
+                        if r.len() >= 2 {
+                            let mut nb = b.clone();
+                            nb.pts = r;
+                            kept.push(nb);
+                        }
                     }
                 }
+                breaklines = kept;
+            } else {
+                breaklines.retain(|b| b.pts.iter().all(|p| !inside(p.x, p.y)) && !crosses_poly(&b.pts, &region));
             }
-            breaklines = kept;
-        } else {
-            breaklines.retain(|b| b.pts.iter().all(|p| !inside(p.x, p.y)) && !crosses_poly(&b.pts, &region));
+            points.extend(piece.points.iter().map(|p| ZPt { x: p.x, y: p.y, z: Some(p.z) }));
+            breaklines.extend(piece.breaklines.clone());
+            let built = build(&points, &breaklines);
+            match built.surface {
+                None => {
+                    out.errors.extend(built.report.errors);
+                    failed = true;
+                    break;
+                }
+                Some(s) => {
+                    out.notes.extend(built.report.notes);
+                    surf = Some(s);
+                }
+            }
         }
-        out.regions.push(Some(region));
-        points.extend(pt.points.iter().map(|p| ZPt { x: p.x, y: p.y, z: Some(p.z) }));
-        breaklines.extend(pt.breaklines);
-        let built = build(&points, &breaklines);
-        match built.surface {
-            None => {
-                out.errors.extend(built.report.errors);
-                out.surface = None;
-                return out;
-            }
-            Some(s) => {
-                out.notes.extend(built.report.notes);
-                surf = Some(s);
-            }
+        if failed {
+            out.surface = None;
+            return out;
         }
     }
     out.surface = surf;
