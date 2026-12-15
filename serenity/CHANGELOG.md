@@ -21,6 +21,18 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the task model (clean, snapshot, compare)
+
+- **`cc_markup::tasks`** (`apps/markupcraft/markup/src/tasks.rs`, MarkupCraft 0.14.0's `tasks.js`, 0.8 EG.64 — the pure
+  part): `clean_assignee`, `clean_element_state`, `clean_link` (region / element), `clean_task`; `clip_segments`,
+  `region_snapshot`, `compare_region` (the sheet's lines inside the region diffed with vecdiff, the 2 % / minChange
+  guard, the words) and `compare_element` (numbers within the tolerance, volatile keys ignored, the baseline on a first
+  report, gone when missing, up to four diffs shown); `is_task`, `is_overdue`, `today`.
+- **Tests**: `apps/markupcraft/markup/tests/tasks.rs` — 2 tests pinned against the JS module run under node. The full
+  cc-markup suite passes.
+- **Open**: the store operations (`setTask`/`clearTask`/`adoptBaselines`/`closeChanged`/`checkTasks`), the task rows
+  and filters, the `task` field on the Markup model, and `sidecar.js`.
+
 ## 2026-12-14 — MarkupCraft 0.14.0 forward-port: page sizes in the sheet view
 
 - **Properties** (`markupprops.rs`): with nothing selected the sheet's Paper now reads its named size and orientation

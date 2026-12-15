@@ -6,6 +6,19 @@
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **M.3, tasks: the pure model (0.8).** `cc_markup::tasks` is MarkupCraft 0.14.0's `tasks.js` so far: `clean_assignee`,
+  `clean_element_state` (flat keys, short strings, numbers, booleans, null, a short list of numbers), `clean_link` (a
+  region: normalised rectangle, segments to 0.1, the `at` fallback; an element: app/file/element/label/state/tol), and
+  `clean_task` (every field present, the state fallback from `closed`, the closing block, a task with no title,
+  assignee or link refused); `clip_segments` (Liang–Barsky), `region_snapshot` (the lines inside the rectangle grown by
+  the margin, the longest kept at the 300 cap), `compare_region` (diffed with the vecdiff segments; 2 % and the
+  minChange guard; the words) and `compare_element` (numbers within the tolerance, volatile keys ignored, the first
+  report is a baseline when the link has no state yet, a missing element is gone, the four diffs shown); `is_task`,
+  `is_overdue`, `today`. Two tests (`tests/tasks.rs`) pinned against the JS module run under node
+  (FP14.markupcraft.5). Open: the store operations (`setTask`, `clearTask`, `adopt_baselines`, `close_changed`,
+  `check_tasks`), `task_row`/`filter_tasks`/the CSV row, the `task` field on the Markup model, and `sidecar.js`.
+
+
 The plan is [forward-port-markupcraft-0.14.md](forward-port-markupcraft-0.14.md). Each slice says what landed and what
 it leaves open.
 

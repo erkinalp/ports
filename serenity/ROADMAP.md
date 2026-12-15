@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.5: MarkupCraft's task model (0.8 EG.64) — `tasks.rs` (clean_assignee/element_state/link/task, clip_segments, region_snapshot, compare_region, compare_element, is_task, is_overdue); 2 tests pinned against the JS module run under node, full cc-markup suite green. The store operations, the rows and the sidecar are open.
 - 2026-12-14 FP14.markupcraft.4: MarkupCraft's page sizes in the sheet view — Properties Paper/Size (named size, orientation, nearest named size) and the Sheets list's size line and "By size" grouping; the full 0.14.0 catalog overlays (1,247 English, 1,198 es-MX keys); cc-ui-egui checks clean.
 - 2026-12-14 FP14.markupcraft.3: MarkupCraft 0.14.0's page sizes — `pagesize.rs` (ISO 216 A/B, ISO 269 C, ANSI and ARCH tables, `page_size`, `size_text`, `group_by_size`); 3 tests ported from the JS test pass. The interface parts are open.
 - 2026-12-14 FP14.markupcraft.2: MarkupCraft's Field tab (field-ui.js): filters, list, detail form, thread, attachments by name, pins on the sheet (drawn, hit-tested, placed), CSV export, Merge through the host picker, and `markup.record` commands; cc-ui-egui checks clean. Open: BCF export of records, the remove confirmation, the file picker and the author prompt.

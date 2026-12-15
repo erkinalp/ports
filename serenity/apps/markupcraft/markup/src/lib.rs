@@ -63,6 +63,7 @@ pub mod shapes;
 pub mod slip;
 pub mod spaces;
 pub mod summary;
+pub mod tasks;
 pub mod textsearch;
 pub mod titleblock;
 pub mod units;
