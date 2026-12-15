@@ -656,6 +656,7 @@ struct MergeOut {
     joints: Vec<Value>,
     couplings: Vec<Value>,
     inner: Vec<Value>,
+    inst_map: HashMap<String, String>,
 }
 
 fn check_room(asm: &Value, src: &Value, replacing: Option<&str>) -> Result<(), String> {
@@ -897,7 +898,7 @@ fn merge(asm: &mut Value, src: &Value, g: &mut Value, at: &[f64; 16], keep: Opti
         map_g.insert(k.clone(), v.clone().into());
     }
     jv::set(g, "map", jv::obj(vec![("insts", Value::Object(map_i)), ("joints", Value::Object(map_j)), ("subs", Value::Object(map_g))]));
-    Ok(MergeOut { insts, joints, couplings, inner })
+    Ok(MergeOut { insts, joints, couplings, inner, inst_map: im })
 }
 
 fn next_name(asm: &Value, base: &str) -> String {
@@ -956,6 +957,7 @@ pub fn insert_sub(asm: &mut Value, src: &Value, at: Option<&[f64; 16]>, linked: 
     {
         jv::set(srcv, "parts", ph.into());
     }
+    let _ = crate::asm_groups::carry_groups(asm, src, &m.inst_map);
     Ok(sub_by_id(asm, &gid).cloned().unwrap_or(g))
 }
 
@@ -1063,6 +1065,11 @@ pub fn extract_sub(asm: &Value, gid: &str) -> Result<Value, String> {
         .collect();
     if !inner.is_empty() {
         jv::set(&mut out, "subs", Value::Array(inner));
+    }
+    let member_ids: HashSet<String> = sub_members(asm, gid).iter().map(|i| jv::s(i, "id").to_string()).collect();
+    let grps = crate::asm_groups::groups_of_sub(asm, &member_ids);
+    if !grps.is_empty() {
+        jv::set(&mut out, "groups", Value::Array(grps));
     }
     Ok(out)
 }
@@ -1198,7 +1205,9 @@ pub fn update_sub(asm: &mut Value, gid: &str, src: &Value) -> Result<Value, Stri
             o.insert("couplings".into(), Value::Array(m.couplings));
         }
     }
-    prune_couplings(asm);
+    crate::asm_groups::drop_from_groups(asm);
+    let lost_couplings = crate::asm_couple::prune_couplings(asm);
+    crate::asm_couple::apply_couplings(asm);
     drop_unused_parts(asm);
     let changed = hash != jv::s(&g0.get("source").cloned().unwrap_or(Value::Null), "hash");
     if let Some(arr) = asm.get_mut("subs").and_then(Value::as_array_mut)
@@ -1222,7 +1231,7 @@ pub fn update_sub(asm: &mut Value, gid: &str, src: &Value) -> Result<Value, Stri
         ("added", jv::unum(now.difference(&was).count())),
         ("removed", jv::unum(gone.len())),
         ("lostJoints", Value::Array(lost_names)),
-        ("lostCouplings", jv::unum(lost_len.min(0))),
+        ("lostCouplings", jv::unum(lost_couplings)),
     ]))
 }
 

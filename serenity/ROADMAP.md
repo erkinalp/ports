@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.partcraft.55: rigid groups and couplings modules, wired into insert/extract/update; 2 tests (134 cc-part tests).
 - 2026-12-15 FP14.partcraft.54: sub-assembly insert / extract / copy / update; 1 test (132 cc-part tests).
 - 2026-12-15 FP14.partcraft.53: sub-assembly editing — unlink/rename/treeRows/remove/dissolve and hashOf/sourceHash/editedHere; 1 test (131 cc-part tests).
 - 2026-12-15 FP14.partcraft.52: `asm_sub::drop_from_subs` (empty groups, gone ties / roots / map entries, ties recomputed); 1 test (130 cc-part tests).
