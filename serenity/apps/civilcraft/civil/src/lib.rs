@@ -98,6 +98,7 @@ pub mod terrain_filters;
 pub mod terrain_objects;
 pub mod terrain_regions;
 pub mod terrain_section;
+pub mod terrain_templates;
 pub mod terrains;
 pub mod tin;
 pub mod traverse;

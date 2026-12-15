@@ -482,6 +482,20 @@ pub fn free_section_csv(sec: &Value, units: &str) -> String {
 
 /// `freeSectionSvg(sec, { units, vexag, width, height })`: a section drawing.
 pub fn free_section_svg(sec: &Value, units: &str, vexag: f64, width: f64, height: f64) -> String {
+    free_section_svg_extra(sec, units, vexag, width, height, &[], None)
+}
+
+/// `freeSectionSvg` with extra points kept in view (`also`) and a drawing hook (`extra`) in the same axes.
+#[allow(clippy::too_many_arguments)]
+pub fn free_section_svg_extra(
+    sec: &Value,
+    units: &str,
+    vexag: f64,
+    width: f64,
+    height: f64,
+    also: &[Value],
+    extra: Option<&dyn Fn(f64, f64, f64, f64) -> String>,
+) -> String {
     let mut pts: Vec<f64> = Vec::new();
     for key in ["ground", "design"] {
         for r in crate::js::arr(sec.get(key)) {
@@ -490,6 +504,11 @@ pub fn free_section_svg(sec: &Value, units: &str, vexag: f64, width: f64, height
                     pts.push(z);
                 }
             }
+        }
+    }
+    for p in also {
+        if let Some(z) = p.get("z").and_then(Value::as_f64).filter(|z| z.is_finite()) {
+            pts.push(z);
         }
     }
     if pts.is_empty() {
@@ -617,8 +636,9 @@ pub fn free_section_svg(sec: &Value, units: &str, vexag: f64, width: f64, height
             ));
         }
     }
+    let extra_svg = extra.map(|f| f(kx, ky, zmin, zmax)).unwrap_or_default();
     format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {width} {height}\" width=\"{width}\" height=\"{height}\" style=\"max-width:100%;height:auto\" font-family=\"sans-serif\" color=\"#222\" data-free-section><rect width=\"{width}\" height=\"{height}\" fill=\"#fff\"/><text x=\"{ml}\" y=\"14\" font-size=\"13\" font-weight=\"600\" fill=\"currentColor\">{title}</text><text x=\"{ml}\" y=\"27\" font-size=\"11\" fill=\"currentColor\">{sub}</text><line x1=\"{ml}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"currentColor\"/><line x1=\"{ml}\" y1=\"{mt}\" x2=\"{ml}\" y2=\"{}\" stroke=\"currentColor\"/>{ticks}{zticks}{shade}<path d=\"{}\" fill=\"none\" stroke=\"#222\" stroke-width=\"1.6\"/>{}<path d=\"{}\" fill=\"none\" stroke=\"#2e6fb0\" stroke-width=\"1.6\" stroke-dasharray=\"6 3\"/>{marks}</svg>",
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {width} {height}\" width=\"{width}\" height=\"{height}\" style=\"max-width:100%;height:auto\" font-family=\"sans-serif\" color=\"#222\" data-free-section><rect width=\"{width}\" height=\"{height}\" fill=\"#fff\"/><text x=\"{ml}\" y=\"14\" font-size=\"13\" font-weight=\"600\" fill=\"currentColor\">{title}</text><text x=\"{ml}\" y=\"27\" font-size=\"11\" fill=\"currentColor\">{sub}</text><line x1=\"{ml}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"currentColor\"/><line x1=\"{ml}\" y1=\"{mt}\" x2=\"{ml}\" y2=\"{}\" stroke=\"currentColor\"/>{ticks}{zticks}{shade}<path d=\"{}\" fill=\"none\" stroke=\"#222\" stroke-width=\"1.6\"/>{}<path d=\"{}\" fill=\"none\" stroke=\"#2e6fb0\" stroke-width=\"1.6\" stroke-dasharray=\"6 3\"/>{marks}{extra_svg}</svg>",
         to_fixed1(height - mb),
         to_fixed1(width - mr),
         to_fixed1(height - mb),

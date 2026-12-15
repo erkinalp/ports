@@ -910,21 +910,67 @@ impl Project {
         let eg = self.eg();
         crate::feature_templates::feature_template_lines(&self.state, &units, eg.surface.as_ref(), ft)
     }
-    /// corridor.js componentQuantities, from the graded corridors / feature templates: the material rows.
-    pub fn materials(&self) -> Vec<Value> {
-        let Some(g) = self.cache.get("graded").and_then(|(_, v)| v.clone().downcast::<GradedResult>().ok()) else { return Vec::new() };
+    /// materials(): corridor components summed by name / material / kind, then the terrain templates' layers.
+    pub fn materials(&mut self) -> Vec<Value> {
         let mut out = Vec::new();
+        let g = self.graded();
         for it in &g.items {
             if it.kind != "corridor" && it.kind != "ftemplate" {
                 continue;
             }
+            let mut by: Vec<(String, Value)> = Vec::new();
             for c in arr(it.info.get("components")) {
-                let mut o = c.as_object().cloned().unwrap_or_default();
-                o.insert("source".into(), Value::String("corridor".into()));
-                o.insert("id".into(), it.id.clone());
-                o.insert("item".into(), it.id.clone());
-                o.insert("itemName".into(), Value::String(it.name.clone()));
-                out.push(Value::Object(o));
+                let key = format!(
+                    "{}|{}|{}",
+                    crate::js::string_of(c.get("name")),
+                    crate::js::string_of(c.get("material")),
+                    crate::js::string_of(c.get("kind"))
+                );
+                match by.iter_mut().find(|(k, _)| *k == key) {
+                    Some((_, r)) => {
+                        if let Some(m) = r.as_object_mut() {
+                            let vol = m.get("volume").and_then(Value::as_f64).unwrap_or(0.0)
+                                + c.get("volume").and_then(Value::as_f64).unwrap_or(0.0);
+                            m.insert("volume".into(), crate::js::jnum(vol));
+                            if m.contains_key("maxH") {
+                                let mh = m
+                                    .get("maxH")
+                                    .and_then(Value::as_f64)
+                                    .unwrap_or(0.0)
+                                    .max(c.get("maxH").and_then(Value::as_f64).unwrap_or(0.0));
+                                m.insert("maxH".into(), crate::js::jnum(mh));
+                            }
+                        }
+                    }
+                    None => {
+                        let mut m = Map::new();
+                        m.insert("source".into(), Value::String("corridor".into()));
+                        m.insert("id".into(), it.id.clone());
+                        m.insert("item".into(), Value::String(it.name.clone()));
+                        m.insert("name".into(), c.get("name").cloned().unwrap_or(Value::Null));
+                        m.insert("material".into(), c.get("material").cloned().unwrap_or(Value::Null));
+                        m.insert("kind".into(), c.get("kind").cloned().unwrap_or(Value::Null));
+                        m.insert("volume".into(), c.get("volume").cloned().unwrap_or(json!(0)));
+                        if c.get("wall").is_some() {
+                            m.insert("wall".into(), Value::Bool(true));
+                            m.insert("maxH".into(), c.get("maxH").cloned().unwrap_or(json!(0)));
+                        }
+                        by.push((key, Value::Object(m)));
+                    }
+                }
+            }
+            out.extend(by.into_iter().map(|(_, v)| v));
+        }
+        for r in self.terrain_results() {
+            if r.get("q").and_then(|q| q.get("ok")).and_then(Value::as_bool) != Some(true) {
+                continue;
+            }
+            for l in arr(r.get("q").and_then(|q| q.get("layers"))) {
+                out.push(json!({
+                    "source": "terrain", "id": r.get("id"), "item": r.get("name"),
+                    "name": l.get("name"), "material": l.get("material"), "kind": l.get("kind"),
+                    "volume": l.get("volume"), "area": l.get("planArea"), "where": l.get("where"), "t": l.get("t")
+                }));
             }
         }
         out
@@ -1252,9 +1298,10 @@ impl Project {
         }
         let id = crate::js::string_of(a.get("id"));
         let deps = format!(
-            "{}|{}|{}",
+            "{}|{}|{}|{}",
             self.surface_deps(),
             self.grade_deps(),
+            self.terrain_tpl_deps(),
             js_stringify(&Value::Array(vec![
                 a.get("pis").cloned().unwrap_or(Value::Null),
                 a.get("start").cloned().unwrap_or(Value::Null),
@@ -1274,7 +1321,7 @@ impl Project {
         let regions: Vec<Vec<P3>> = g.all_regions();
         let design = g.surface.as_deref().or(eg.surface.as_ref());
         let is_ground = g.surface.is_none();
-        let set = sections::build_sections(
+        let mut set = sections::build_sections(
             &al,
             eg.surface.as_ref(),
             design,
@@ -1285,6 +1332,89 @@ impl Project {
             f64::NAN,
             f64::NAN,
         );
+        // 0.9 WB.6 / 0.12 #2116: the terrain templates' layers across every section and the bottom surface they make
+        if !arr(self.state.get("terrainTemplates")).is_empty() {
+            let sec_jsons: Vec<Value> = set.sections.iter().map(crate::js::J::j).collect();
+            let bands_all: Vec<Vec<Value>> = sec_jsons.iter().map(|sj| crate::model_cut::section_bands(self, sj)).collect();
+            for (i, sec) in set.sections.iter_mut().enumerate() {
+                let Some(bands) = bands_all.get(i).filter(|b| !b.is_empty()) else { continue };
+                let mut spans: Vec<(f64, f64, f64)> = Vec::new();
+                for tm in bands {
+                    for b in arr(tm.get("bands")) {
+                        let bottom = b.get("bottom").and_then(Value::as_f64).unwrap_or(0.0);
+                        let top = b.get("top").and_then(Value::as_f64).unwrap_or(0.0);
+                        if bottom >= 0.0 {
+                            continue;
+                        }
+                        for poly in arr(b.get("polys")) {
+                            let os: Vec<f64> = arr(Some(poly)).iter().filter_map(|p| p.get("o").and_then(Value::as_f64)).collect();
+                            if let (Some(lo), Some(hi)) = (os.iter().copied().reduce(f64::min), os.iter().copied().reduce(f64::max)) {
+                                spans.push((lo, hi, bottom.min(top)));
+                            }
+                        }
+                    }
+                }
+                if spans.is_empty() {
+                    continue;
+                }
+                // the layer's cross-section area: the design lowered to the layer's bottom loses that much fill (and
+                // what passes the ground becomes cut)
+                let mut reduction = 0.0f64;
+                for tm in bands {
+                    for b in arr(tm.get("bands")) {
+                        for poly in arr(b.get("polys")) {
+                            let pts = arr(Some(poly));
+                            let n = pts.len();
+                            let mut area = 0.0;
+                            for k in 0..n {
+                                let p = pts.get(k).unwrap_or(&Value::Null);
+                                let q = pts.get((k + 1) % n.max(1)).unwrap_or(&Value::Null);
+                                area += p.get("o").and_then(Value::as_f64).unwrap_or(0.0)
+                                    * q.get("z").and_then(Value::as_f64).unwrap_or(0.0)
+                                    - q.get("o").and_then(Value::as_f64).unwrap_or(0.0) * p.get("z").and_then(Value::as_f64).unwrap_or(0.0);
+                            }
+                            reduction += (area / 2.0).abs();
+                        }
+                    }
+                }
+                let old_fill = sec.fill;
+                let old_cut = sec.cut;
+                let _ = (old_cut, old_fill);
+                sec.extra.insert("fillTop".into(), crate::js::jnum(old_fill));
+                sec.extra.insert("cutTop".into(), crate::js::jnum(old_cut));
+                sec.fill = (old_fill - reduction).max(0.0);
+                sec.cut = old_cut + (reduction - old_fill).max(0.0);
+                let _ = (&mut sec.parts, &mut sec.design);
+                sec.extra.insert("bands".into(), Value::Array(bands.clone()));
+                let mut layer_items: Vec<Value> = Vec::new();
+                for tm in bands {
+                    let tag = crate::js::string_of(tm.get("id"));
+                    for b in arr(tm.get("bands")) {
+                        layer_items.extend(crate::model_cut::band_segments(std::slice::from_ref(b), &tag));
+                    }
+                }
+                sec.extra.insert("layers".into(), Value::Array(layer_items));
+            }
+            // the rows and totals follow the adjusted areas
+            let mut cum_cut = 0.0;
+            let mut cum_fill = 0.0;
+            set.rows.clear();
+            for (i, s) in set.sections.iter().enumerate() {
+                let (mut cut_vol, mut fill_vol) = (0.0, 0.0);
+                if i > 0
+                    && let Some(p) = set.sections.get(i - 1)
+                {
+                    let l = s.sta - p.sta;
+                    cut_vol = ((p.cut + s.cut) / 2.0) * l;
+                    fill_vol = ((p.fill + s.fill) / 2.0) * l;
+                }
+                cum_cut += cut_vol;
+                cum_fill += fill_vol;
+                set.rows.push(sections::Row { sta: s.sta, cut: s.cut, fill: s.fill, cut_vol, fill_vol, cum_cut, cum_fill });
+            }
+            set.total_cut = cum_cut;
+            set.total_fill = cum_fill;
+        }
         let set = Arc::new(set);
         self.cache.insert(format!("sec:{id}"), (deps, set.clone() as Arc<dyn std::any::Any + Send + Sync>));
         Some(set)
@@ -1480,6 +1610,9 @@ impl Project {
             }
             if !arr(self.state.get("featureTemplates")).is_empty() {
                 o.insert("featureTemplates".into(), g("featureTemplates"));
+            }
+            if !arr(self.state.get("terrainTemplates")).is_empty() {
+                o.insert("terrainTemplates".into(), g("terrainTemplates"));
             }
             if !arr(self.state.get("volSurfaces")).is_empty() {
                 o.insert("volSurfaces".into(), g("volSurfaces"));
@@ -1841,6 +1974,38 @@ impl Project {
                 }
             }
         }
+        let mut terrain_templates: Vec<Value> = Vec::new();
+        {
+            let ids: Vec<String> = templates.iter().filter_map(|t| t.get("id").and_then(Value::as_str).map(str::to_string)).collect();
+            let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+            for x in arr(obj.get("terrainTemplates")).iter().take(400) {
+                let Some(mut c) = crate::terrain_templates::clean_terrain_tpl(x, &ids) else { continue };
+                let id_raw = c.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+                let mut id = if crate::js::test(re!(r"^tt\d{1,16}$"), &id_raw) { id_raw } else { String::new() };
+                if id.is_empty() || seen.contains(&id) {
+                    if !id.is_empty() {
+                        continue;
+                    }
+                    loop {
+                        id = p.next_id("tt");
+                        if !seen.contains(&id) {
+                            break;
+                        }
+                    }
+                }
+                if seen.contains(&id) {
+                    continue;
+                }
+                seen.insert(id.clone());
+                if let Some(o) = c.as_object_mut() {
+                    o.insert("id".into(), Value::String(id));
+                }
+                terrain_templates.push(c);
+                if terrain_templates.len() >= 200 {
+                    break;
+                }
+            }
+        }
         let mut terrain_filters: Vec<Value> = Vec::new();
         for z in arr(obj.get("terrainFilters")).iter().take(crate::terrain_filters::MAX_FILTERS) {
             if let Some(mut c) = crate::terrain_filters::clean_filter(Some(z)) {
@@ -2009,6 +2174,9 @@ impl Project {
             if !feature_templates.is_empty() {
                 s.insert("featureTemplates".into(), Value::Array(feature_templates));
             }
+            if !terrain_templates.is_empty() {
+                s.insert("terrainTemplates".into(), Value::Array(terrain_templates));
+            }
             if !vol_surfaces.is_empty() {
                 s.insert("volSurfaces".into(), Value::Array(vol_surfaces));
             }
@@ -2047,6 +2215,7 @@ impl Project {
         all_ids.extend(arr(state.get("terrains")).iter().map(|a| crate::js::string_of(a.get("id"))));
         all_ids.extend(arr(state.get("featureGroups")).iter().map(|a| crate::js::string_of(a.get("id"))));
         all_ids.extend(arr(state.get("featureTemplates")).iter().map(|a| crate::js::string_of(a.get("id"))));
+        all_ids.extend(arr(state.get("terrainTemplates")).iter().map(|a| crate::js::string_of(a.get("id"))));
         all_ids.extend(arr(state.get("volSurfaces")).iter().map(|a| crate::js::string_of(a.get("id"))));
         all_ids.extend(arr(sget(state, &["merge", "clips"])).iter().map(|a| crate::js::string_of(a.get("id"))));
         let mut seq = state.get("seq").and_then(Value::as_f64).unwrap_or(1.0);

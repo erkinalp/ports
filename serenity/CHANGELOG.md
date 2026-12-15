@@ -28,6 +28,10 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **The model cut and terrain templates** (`FP14.civilcraft.35`): `model-cut.js`'s `sectionBands` / `modelCut` / `modelCutSvg`
+  through every project element, `templates.js`'s `terrainQuantities`, the project's `terrainTemplates` / `terrainResults` /
+  region clips / material rows, the proposal sections' terrain template `bands`, `TT:` layer lines and bottom-surface fill;
+  tests from test-civilcraft-modelcut.
 - **Feature templates and corridor templates** (`FP14.civilcraft.34`): `templates.js` core (clean, paramValue, evalTemplate,
   endKind, templateProblems, examples, regions, terrainLayers), `feature-templates.js` (cleanFeatureTemplate, rig, deps,
   lines), feature line arcs, the corridor template sweep and station grid (stroke, corners, arc ends, 4000 cap), project

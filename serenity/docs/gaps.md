@@ -502,6 +502,37 @@ baseline is listed here.
   `noEnd`, the other corridor parts / presets / openings / widen / ties, the feature templates' own UI, and C9's offsets,
   corridor objects, intersections and junctions.
 
+- **The model cut and the terrain templates (FP14.civilcraft.35).** `cc_civil::model_cut` is `model-cut.js`'s rest:
+  `section_bands` (every terrain template's layers across a sample-line section, cut by `regionSpans`), `model_cut` (a
+  free section through the model — the terrain template layers on the design / on the existing ground / on a whole
+  terrain, the pipes with their invert and crown, the structures on the line with rim and sump, the feature lines (arcs
+  included), the alignments with station and profile elevation, the pad edges, the daylight lines (the shown ones when
+  there are items on top), the parcel lines, the masses with their ground floor and height — numbered in order along the
+  line, with `zd` on the ground when they have no elevation of their own), `model_cut_svg` (the layer fills, the pipe
+  ellipses, the structure rectangles, the mass blocks, the marks, the numbers and the titles, with the layer and element
+  points kept in view; `elements: false` is the plain free section) and the CSV (the layers' spans and thicknesses, the
+  elements and the formula-injection quote). `cc_civil::templates::terrain_quantities` is `terrainQuantities` (the grid
+  of default ~20,000 cells, the layer heights and the `on` / `below` / `both` where, the region clipping). The project
+  carries `terrainTemplates` (cleaned: the template id, the surface, the shape(s) and their hole flag, the params; ids
+  `tt<n>` from seq, written only when present), `terrain_results` (`terrainResults` with the `q` layers / plan and
+  sloped areas and the problem), `tt_region` / `clip_region` / `clip_shape` (parcel, pad, closed feature, feature
+  group outline, a pad's top / slopes, a terrain's exterior boundary), `tt_strips`, `terrain_tpl_deps` in the sample
+  sections' deps, and `materials` now sums corridor components by name / material / kind and adds the terrain template
+  layers. The sample line sections carry `bands` (the terrain templates across the section) and `layers` (their
+  `TT:<id>` lines) and the bottom-surface basis: `fill` is reduced by the layer's cross-section area with the top fill
+  kept as `fillTop` and what passes the ground as cut (the default `secBasis`). 2 tests ported from
+  `test-civilcraft-modelcut.mjs`: the terrain template on a pad (the default layer, station 60's band from −20 to 20 at
+  102 / 101.5 with area 20, its layer lines, station 20 missing it, the bottom-surface fill 20 less with `fillTop`
+  unchanged, on the existing ground 100 / 99.5, the whole-terrain shape, the material row), and the model cut through
+  everything (length 140, design 16..64, the topsoil band 20..60, pad edges, daylight at 16 / 64, pipe at 80 invert 95.5
+  crown 96.5, structure MH-3 at 100 rim 100.5 w 4, feature line at 90 z 102, crossing alignment at 70 station 60
+  z 105, parcels at 105 / 115 on the ground, mass 120..128 top 120 ground floor 100, numbering and order, the SVG's
+  `data-cut` marks and numbers, the CSV rows and the formula quote). Open: the platform panel's model-cut dialog and
+  its SVG / CSV download buttons; the terrain templates' 3D mesh (`site3d-templates.js` drape and strips); the
+  volume-basis switch (`display.secBasis`) and the strip layers in the volumes; the exact bottom-surface run splitting
+  (the section fill adjustment uses the layer's cross-section area rather than resampling the lowered surface); the
+  mass ground sampling cells.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

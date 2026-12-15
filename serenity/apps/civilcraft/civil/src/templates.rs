@@ -766,3 +766,128 @@ pub fn region_at(regions: &[Value], sta: f64) -> i64 {
     }
     k
 }
+
+/// `terrainQuantities(surface, clip, tpl, params, { cell })`: a terrain template draped on a surface inside a plan shape.
+pub fn terrain_quantities(
+    surface: Option<&crate::tin::Surface>,
+    clip: Option<&Value>,
+    tpl: &Value,
+    params: Option<&Value>,
+    cell: f64,
+) -> Value {
+    let layers = terrain_layers(tpl, params);
+    let Some(surface) = surface else {
+        return json!({ "ok": false, "why": "noground", "layers": [] });
+    };
+    let b = surface.bounds();
+    let r = clip.filter(|c| c.get("inc").is_some());
+    let poly: Option<Vec<Value>> = if r.is_none() { clip.and_then(|c| c.as_array()).filter(|a| a.len() >= 3).cloned() } else { None };
+    let (mut x0, mut y0, mut x1, mut y1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+    let rb = r.and_then(|r| crate::terrain_regions::region_bounds(Some(r)));
+    if let Some(poly) = &poly {
+        for p in poly {
+            let x = p.get("x").and_then(Value::as_f64).unwrap_or(0.0);
+            let y = p.get("y").and_then(Value::as_f64).unwrap_or(0.0);
+            x0 = x0.min(x);
+            y0 = y0.min(y);
+            x1 = x1.max(x);
+            y1 = y1.max(y);
+        }
+    } else if let Some(rb) = &rb {
+        x0 = rb.get("minX").and_then(Value::as_f64).unwrap_or(b.min_x);
+        y0 = rb.get("minY").and_then(Value::as_f64).unwrap_or(b.min_y);
+        x1 = rb.get("maxX").and_then(Value::as_f64).unwrap_or(b.max_x);
+        y1 = rb.get("maxY").and_then(Value::as_f64).unwrap_or(b.max_y);
+    } else {
+        x0 = b.min_x;
+        y0 = b.min_y;
+        x1 = b.max_x;
+        y1 = b.max_y;
+    }
+    let hole = |x: f64, y: f64| -> bool {
+        if let Some(r) = r {
+            !crate::terrain_regions::region_has(Some(r), x, y)
+        } else if let Some(poly) = &poly {
+            let ring: Vec<crate::geo::P2> =
+                poly.iter().filter_map(|p| Some(crate::geo::P2 { x: p.get("x")?.as_f64()?, y: p.get("y")?.as_f64()? })).collect();
+            ring.len() < 3 || !crate::tin::point_in_poly(x, y, &ring)
+        } else {
+            false
+        }
+    };
+    let box_area = (x1 - x0) * (y1 - y0);
+    let shape_area = if let Some(poly) = &poly { poly_area2(poly).abs() } else { box_area };
+    if !(shape_area > 0.0) {
+        return json!({ "ok": false, "why": "noshape", "layers": [] });
+    }
+    let c = if cell > 0.0 { cell } else { (shape_area / 20000.0).sqrt() };
+    let h = c / 2.0;
+    let (mut n, mut sloped, mut n_shape) = (0u64, 0.0f64, 0u64);
+    let mut y = y0 + h;
+    let mut guard = 0u64;
+    while y < y1 && guard < 50_000_000 {
+        let mut x = x0 + h;
+        while x < x1 && guard < 50_000_000 {
+            guard += 1;
+            let px = x;
+            x += c;
+            if hole(px, y) {
+                continue;
+            }
+            n_shape += 1;
+            let Some(z) = surface.elevation_at(px, y, 1e-9) else { continue };
+            if !z.is_finite() {
+                continue;
+            }
+            n += 1;
+            let zx1 = surface.elevation_at(px + h, y, 1e-9);
+            let zx0 = surface.elevation_at(px - h, y, 1e-9);
+            let zy1 = surface.elevation_at(px, y + h, 1e-9);
+            let zy0 = surface.elevation_at(px, y - h, 1e-9);
+            let gx = match (zx1, zx0) {
+                (Some(a), Some(b)) if a.is_finite() && b.is_finite() => (a - b) / c,
+                _ => 0.0,
+            };
+            let gy = match (zy1, zy0) {
+                (Some(a), Some(b)) if a.is_finite() && b.is_finite() => (a - b) / c,
+                _ => 0.0,
+            };
+            sloped += (1.0 + gx * gx + gy * gy).sqrt();
+        }
+        y += c;
+    }
+    let plan_area = n as f64 * c * c;
+    let sloped_area = sloped * c * c;
+    let shape_area_out = if r.is_some() { n_shape as f64 * c * c } else { shape_area };
+    let out_layers: Vec<Value> = layers
+        .iter()
+        .map(|l| {
+            let mut o = l.as_object().cloned().unwrap_or_default();
+            let bottom = o.get("bottom").and_then(Value::as_f64).unwrap_or(0.0);
+            let top = o.get("top").and_then(Value::as_f64).unwrap_or(0.0);
+            let t = o.get("t").and_then(Value::as_f64).unwrap_or(0.0);
+            o.insert("planArea".into(), crate::js::jnum(plan_area));
+            o.insert("slopedArea".into(), crate::js::jnum(sloped_area));
+            o.insert("volume".into(), crate::js::jnum(plan_area * t));
+            o.insert(
+                "where".into(),
+                Value::String(
+                    if bottom >= -1e-9 {
+                        "on"
+                    } else if top <= 1e-9 {
+                        "below"
+                    } else {
+                        "both"
+                    }
+                    .into(),
+                ),
+            );
+            Value::Object(o)
+        })
+        .collect();
+    json!({
+        "ok": n > 0, "why": if n > 0 { "" } else { "offground" }, "cells": n, "cell": crate::js::jnum(c),
+        "planArea": crate::js::jnum(plan_area), "slopedArea": crate::js::jnum(sloped_area), "shapeArea": crate::js::jnum(shape_area_out),
+        "layers": out_layers
+    })
+}
