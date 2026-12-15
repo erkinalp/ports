@@ -23,6 +23,10 @@ The features under "0.14.0 forward-port" are ported in the same way from **CadCr
 `assets/lang/cadcraft/0.14.0/en.json` (see `ASSETS.md`); where that release's own tests had no case for a command, the
 expected values in this repository's tests come from running the release's modules under `node` on the same input.
 
+The features under "0.14.2 forward-port" are ported in the same way from **CadCraft 0.14.2** — the same repository, tag
+`cadcraft-v0.14.2` (published 2026-12-13), Apache-2.0 — and its shared shell (`devshell/site/` at the same tag). The
+strings that release added are in `assets/lang/cadcraft/0.14.2/en.json` (see `ASSETS.md`).
+
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
@@ -245,6 +249,64 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
   is laid over the frozen 0.5 files. Masses and zoning save in `civilcraft.json`; `civil.mass` and `civil.zone` edit
   and check them (one undo step each), the left panel lists them, and `mass.*` / `zone.*` script ops let the parity
   harness drive them. 6 tests port the JS test's massing and zoning sections.
+## 2026-12-13 — 0.14.2 forward-port
+
+CadCraft 0.14.2 is a patch release; this brings over the parts of it a person using the SerenityOS programs sees. The
+plan, the measured difference between the releases and what is left for later: `docs/forward-port-0.14.2.md`; open
+items: `docs/gaps.md`, "Against 0.14.2". The version is 0.14.2 (`FP142.90`).
+
+- `FP142.10` HOLENOTE (HN): one pick on a circle writes its diameter and THRU or a depth on a leader; Find equal counts
+  equal holes, Several circles makes one note per size; the note follows its circle.
+- `FP142.11` THREADNOTE (TN): one pick lists the metric coarse threads a circle can stand for, or takes any text, and
+  writes the thread with its depth.
+- `FP142.12` CBORENOTE (CBN): one pick on a hole or its counter circle writes the hole and its counterbore; the note
+  follows both circles.
+- `FP142.13` CSINKNOTE (CSN): the same for a countersink, with its included angle.
+- `FP142.14` UPDATENOTES (UNOTES): rewrites every hole, thread, counterbore and countersink note with the drawing's
+  present wording, as one undo step.
+- `FP142.40`: the four note commands are in the interface's list of commands, with a drawing for the countersink
+  note's icon.
+- `FP142.15`: three things an independent read of the hole notes found. A new object key steps over the keys notes
+  still name (a note kept by a DXF or DWG file could otherwise move onto another hole in the next session); a
+  note's settings text is read up to 2,048 bytes; the pass after an edit reads only the notes that name a changed
+  circle.
+- `FP142.16`: in the CadCraft-only window an answer typed while a command is asking reaches the command as typed.
+  Before, the first character was lost when it was a view key (a radius typed as 10 arrived as 0), and a one-word
+  answer was replaced by a suggested command name (ALL at a selection went to the engine as GCPARALLEL). Both were
+  so in the 0.14.0 package too.
+- `FP142.20` UNITS: after Architectural or Engineering is chosen, it says that angles stay in degrees.
+- `FP142.30`: Report a problem in the PRO-cad1 title bar, before Help and Settings; it opens About's report form.
+- `FP142.2`: the CadCraft-only window's command line has the words of 0.12.1, 0.14.0 and 0.14.2; before, a command
+  brought forward from those releases printed its key names there.
+- `FP142.1`: the 353 strings 0.14.2 adds (`assets/lang/cadcraft/0.14.2/en.json`).
+
+## 2026-12-12 — printing: the job dialog and Print to PDF (pull request 1, merged 2026-12-14)
+
+- `cc-print` (L1, in `lib/print`): a print job's settings — queue, copies (clamped 1-999 when sent), collation, duplex, colour,
+  title — and named presets, with JSON. The shape is `craft-libs`' `craft-print` (`Job`), the print dialog the Craft
+  apps share so a print never goes through the system's.
+- The Print dialog (`studio/ui-egui/src/printdlg.rs`, `PRINT`): copies, collate, duplex, colour and the preset row; it
+  writes the sheet through the Plot dialog's output in the job's colour. Sending the job to a printer is the next
+  slice (IPP over `std::net`).
+- `PRINT` is a command of its own (`PLOT` no longer answers to it): `PLOT` stays the page setup's PDF.
+- `SER252` (2026-12-14, after the merge): a colour chosen in the Print dialog now reaches the PDF (before, the Plot
+  dialog's default "monochrome" table decided it and the choice did nothing), and a job with no colour chosen writes
+  the page as `PLOT` does. Where a window has no Print dialog, `PRINT` opens the Plot dialog as it did before. Seven
+  tests.
+- `REPO.13`: the crate's folder is `lib/print`.
+
+## 2026-12-12 — no "Rust test version" chip
+
+- `FP14.97`: the chip next to the name in the app bar and on the start screen is removed, on the owner's word. The
+  Start menu descriptions, the window titles of the desktop and browser programs and NOTICE keep the words.
+
+## 2026-12-11 — the 0.14 style in every app
+
+- `FP14.96`: under PRO-cad1 a drawing opens for editing from every way in, so CadCraft always has the layout's title
+  bar and ribbon; before, an opened file or the sample was shown read-only under the old app bar. The other apps
+  get the layout's title bar and a row in its skin with a File button in place of the old app bar. Seen in a
+  SerenityOS guest for CadCraft (sample, a DWG, the start screen's tile), ModelCraft, BimCraft, CivilCraft,
+  DetailCraft, PartCraft and MarkupCraft. What it leaves open is in `docs/gaps.md`.
 
 ## 2026-12-11 — the tree moves to the ports repository
 

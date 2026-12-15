@@ -181,6 +181,51 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.civilcraft.3: the shared unit table and unit preferences (`unit-table.js`, `unit-prefs.js`): 69 units with their exact fractions and marks, convert / parse / format (ft-in, dms, H:V, rise:run), $INSUNITS, the prefs model, `civil.units`, `unit.*` ops and 3 tests from node runs.
 - 2026-12-14 FP14.civilcraft.2: CivilCraft survey check and level reader (`survey.js`): plain text, levels from text and block attributes, the import check (units, CRS, far origin, flat contours, outliers, duplicates), Problem rows, `civil.survey`, `survey.*` script ops and 4 tests from node runs of the module.
 - 2026-12-14 FP14.civilcraft.1: CivilCraft's first catch-up slice from the 0.14.0 JavaScript (its baseline is 0.5): building masses and zoning limits in `cc-civil` (`massing.rs`, `zoning.rs` incl. the per-line mitre of `sitelines.js`), carried in `civilcraft.json`, `civil.mass` / `civil.zone` commands, `mass.*` / `zone.*` script ops, the 0.14.0 CivilCraft catalog layered over 0.5, a Building masses / Zoning block in the left panel, and 6 ported tests from `test-civilcraft-massing.mjs`. Plan: `docs/forward-port-civilcraft-0.14.md`.
+- 2026-12-14 REPO.13: the print job crate's folder is `lib/print` (was `lib/cc-print`), like every other folder under
+`lib/`; the package is still `cc-print`.
+- 2026-12-14 SER252: after the merge of the Print dialog (SER251, pull request 1), two things measured on it and fixed.
+The job's colour did nothing to the PDF while a plot style table was chosen, and the Plot dialog chooses
+"monochrome" by default: the four PDFs of the sample (PLOT, and Print to PDF with no colour, monochrome and colour)
+were the same 63,862 bytes. A colour the job names now picks the built-in table of that name for that one PDF
+(colour: 63,916 bytes), a job that names none writes the page as PLOT does, and the Plot dialog's own settings are as
+they were afterwards. And PRINT on a host without a Print dialog (the CadCraft-only SerenityOS window) said
+"Printing is not available here" where it had opened the Plot dialog before: it is PLOT there again, as in the
+reference, where PRINT is another name of PLOT. The dialog had no tests: 4 in `printdlg.rs`, 3 in the engine
+(`tests/ser252_print.rs`). In the merge itself one nested `if` was collapsed for clippy. Gate: 164 test binaries,
+1,945 passed. Open: the dialog sends nothing to a printer (the IPP slice), its presets live only as long as the
+window, and the reference has no PRINT of its own, so the dialog is this port's design.
+- 2026-12-12 SER251: the Print dialog: one print job, and Print to PDF. The port had no print job at all: `PLOT` wrote
+a PDF, and the reference's Print… dialog and its printer box were listed as not done (docs/gaps.md S6a). The job model
+is `cc-print` (L1), shaped after `craft-libs`' `craft-print` — the print dialog the Craft apps share so printing never
+goes through the system's: copies (clamped 1-999 when sent), collation, duplex (off / long edge / short edge, unset =
+the printer's), colour (colour / monochrome, unset = the printer's), the queue, the title, and named presets, with JSON
+for both so a drawing or the person's settings can carry them. `studio/ui-egui/src/printdlg.rs` is the dialog over it:
+copies, collate, duplex, colour and the preset row (save / apply / delete), every control a `print.*` command for the
+CLI. `PRINT` is its own engine command now (it used to be an alias of `PLOT`), reaching the UI through
+`Host::printer()`, so `PLOT` stays the plot dialog and its PDF and `PRINT` is the job. This slice writes the page
+through the Plot dialog's own output - paper, area, scale and plot style are the drawing's page setup, so printing
+never keeps a second set - in the job's colour; the IPP transport (chosen over a shim: `std::net`, once it is proven
+on the target) reads the same `PrintJob` next. The classic `cadcraft-serenity` window does not draw the dialog yet:
+its host answers `printer()` false and PRINT says printing is not available there.
+- 2026-12-13 FP142: the 0.14.2 forward-port, a patch release (`docs/forward-port-0.14.2.md`). Hole notes (HOLENOTE,
+THREADNOTE, CBORENOTE, CSINKNOTE, UPDATENOTES; FP142.10–15, FP142.40), the UNITS line about angles (FP142.20), Report
+a problem in the PRO-cad1 title bar (FP142.30), the 353 new strings (FP142.1). The CadCraft-only window has the words
+of the later releases (FP142.2) and takes typed answers as typed (FP142.16). Version 0.14.2 (FP142.90).
+- 2026-12-12 FP14.97: the "Rust test version" chip is gone from the app bar and the start screen (owner's word that
+day). The Start menu descriptions, the desktop and browser window titles and NOTICE still say "Rust test version".
+- 2026-12-11 FP14.96: the PRO-cad1 layout in every app. Under PRO-cad1 (what the SerenityOS program starts with) a
+DWG or DXF opened by any way in is opened for editing, so CadCraft always shows the layout's title bar and ribbon;
+before, an opened file or the sample was shown read-only under the old app bar and only New drawing gave the layout.
+The other seven apps get the layout's title bar and a row in its skin with a File button in place of the old app
+bar; they have no ribbon tabs of their own yet. Seen in a SerenityOS guest for seven of the eight apps (not
+TakeoffCraft). 1,890 tests pass. Open items: `docs/gaps.md`, "Against 0.14.0".
+- 2026-12-11 REPO.1–REPO.11: the tree moved from `getcadcraft/cadcraft-rust` to `getcadcraft/ports`, under
+`serenity/`, with its whole history (the same commits and authors); `cadcraft-rust` is archived with a pointer. The
+crates are sorted into `studio/`, `apps/<app>/` and `lib/`; the port's build directory is `tools/port`. CI runs in
+`serenity/`: on GitHub the gate passes every step but `deny` (five advisories, four yanked crates); a Windows checkout
+works since `gcons`' `con.rs` became `constraint.rs`, and the Windows tests have not finished a run yet; on macOS two
+tests of `lib/platform` fail. The page's "Clone and run" is the flow run in a guest that day, and building the
+package from a fresh clone on a set-up machine took 287 s.
 - 2026-12-11 FP14: the 0.14.0 forward-port. CadCraft 0.14.0 was published that day; measured against 0.12.1 its
 `app/` has 108 new top-level modules and 183 changed ones, and 2,384 new catalog strings (`docs/forward-port-0.14.0.md`).
 Brought forward as slices with ported tests: drawing tools (READYOUTLINE, QRCODE, TCIRCLE, CHAMFERNOTE, BOXJOINT), layers

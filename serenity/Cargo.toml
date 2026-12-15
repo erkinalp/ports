@@ -4,7 +4,7 @@ members = ["studio/*", "apps/*/*", "lib/*", "xtask", "tools/port/serenity-sys"]
 exclude = ["fuzz", "vendor"]
 
 [workspace.package]
-version = "0.14.0"
+version = "0.14.2"
 edition = "2024"
 rust-version = "1.95"
 license = "Apache-2.0"
@@ -62,6 +62,7 @@ cc-clock = { path = "lib/clock" }
 cc-lisp = { path = "apps/cadcraft/lisp" }
 cc-recovery = { path = "studio/recovery" }
 cc-lang = { path = "lib/lang" }
+cc-print = { path = "lib/print" }
 cc-ribbon = { path = "studio/ribbon" }
 cc-dwgview = { path = "apps/bimcraft/dwgview" }
 cc-video = { path = "studio/video" }
