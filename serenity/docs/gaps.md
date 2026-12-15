@@ -84,6 +84,15 @@
   one undo (steps on the stack, id matches, depth fell by one), `{ ok: false, why: "moved" | "failed" }` otherwise, and
   None for other messages. The callbacks (depth, post, undo_one, label) are injected. Two tests
   (`tests/undo_report.rs`). Open: the window/DOM mounting (`undo-hook.js`) and its Studio side.
+- **M.14 (in part), the assistant's picture arithmetic and selectable text (MW.526, 0.7.1 71.10).** `cc_markup::picture` is
+  `picture.js`: the limits (size 200–2000 default 900, margin ≤ 1000, 20 pictures, 12 MB, max scale 6), `picture_options`
+  (the size/margin checks and the redline flag) and the region arithmetic (`picture_region`: the box grown by the margin
+  (a quarter of the long side, at least 36), clamped to the page, at least 1 pt, the scale to maxPx and maxScale, the
+  pixel size; `region_fractions`: the region as 0–1 from the lower-left). `cc_markup::textselect` is `textselect.js`:
+  `words_of` (every run of non-space characters of a textsearch index, its box), `word_at` (the word under a point
+  within a tolerance), `between` (the words between the nearest to two points), `in_box` (words a box touches) and
+  `selection_text` (the picked words in reading order with a newline where the page had one). Two tests
+  (`tests/picture_select.rs`) pinned against the JS modules run under node (FP14.markupcraft.18).
 
 ## MarkupCraft 0.14.0 (forward-port)
 

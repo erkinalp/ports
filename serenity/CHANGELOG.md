@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the picture arithmetic and selectable page text
+
+- **`cc_markup::picture`** (`picture.js`, MW.526): `picture_options` (the picture size/margin checks and the redline
+  flag), `picture_region` (the markup's box grown by the margin, clamped to the page, the scale and pixel size) and
+  `region_fractions` (the region as 0–1 from the lower-left corner).
+- **`cc_markup::textselect`** (`textselect.js`, 0.7.1 71.10): `words_of` (the non-space runs of a textsearch index with
+  their boxes), `word_at`, `between`, `in_box` and `selection_text` (reading order, a newline where the page had one).
+- **Tests**: `apps/markupcraft/markup/tests/picture_select.rs` — 2 tests pinned against the JS modules run under node.
+  The full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the project-level undo reporter
 
 - **`cc_markup::undo_report`** (`apps/markupcraft/markup/src/undo_report.rs`, MarkupCraft 0.14.0's `undo-report.js`, 0.8

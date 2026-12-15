@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.18: MarkupCraft's picture arithmetic and selectable page text — `picture.rs` (picture_options, picture_region, region_fractions) and `textselect.rs` (words_of, word_at, between, in_box, selection_text); 2 tests pinned against the JS modules run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.17: MarkupCraft's project-level undo reporter (0.8 EG.77) — `undo_report.rs` (UndoReporter: step_done/undone/redone/on_message); 2 tests; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.16: MarkupCraft's shared geometry helpers (PERF.74) — `geomvec.rs` (vector one-liners, affine_mul) and `geom2d.rs` (point_in_polygon/ring, signed/ring area); 2 tests pinned against the JS modules run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.15: MarkupCraft's shared text helpers (0.11 PERF.74) — `util.rs` (esc, esc_xml, esc_xml_clean, csv_cell); 1 test pinned against the JS module run under node; full cc-markup suite green.
