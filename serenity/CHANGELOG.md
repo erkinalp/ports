@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: unit table and unit preferences
+
+- **`cc_takeoff::unittable`** (the shared `unit-table.js`, 0.7 UNITS): the 69 units, the conversions, the unit
+  parsing and formatting, the unit of a mark, the InsUnits codes.
+- **`cc_takeoff::unitprefs`** (the shared `unit-prefs.js`): UnitPrefs from_stored/stored, units_on, is_on, star_of,
+  set_on, set_star, reset, choices, default_unit.
+- **Tests**: `tests/unittable.rs` (2), `tests/unittable_parse.rs` (2), `tests/unitprefs.rs` (1). The full cc-takeoff
+  suite passes.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: formula columns for the table engine
 
 - **`cc_takeoff::tables_formula`** (`tables/formula.js`, 0.10): `clean_formulas`, `names_of`, `check_formula`,

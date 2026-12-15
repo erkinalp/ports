@@ -78,6 +78,16 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.2, unit lists and preferences (0.7/0.9, shared `lib/units`), in part.** `cc_takeoff::unittable` is
+  `unit-table.js`: the 69 units (KINDS, base, units_of, unit, factor, exact), `convert`/`to_base`/`from_base`,
+  `angle_to_slope`/`slope_to_angle`, `unit_of_mark`, `unit_name`, `by_insunits`/`insunits_of`, `num_text`,
+  `read_number`, `parse`/`parse_to` (compound feet-inches, mixed numbers, the error codes) and `format` (FormatOpts);
+  `cc_takeoff::unitprefs` is `unit-prefs.js` (`UnitPrefs` from_stored/stored, units_on, is_on, star_of, set_on,
+  set_star, reset, choices, default_unit; the `cc-units` JSON). Both are the shared canonical modules (the same as
+  MarkupCraft carries — hoist at integration). Tests: `tests/unittable.rs` (2), `tests/unittable_parse.rs` (2),
+  `tests/unitprefs.rs` (1), ported from the markups' JS oracles. Open: the unit-settings dialog UI, scales-ui (the
+  1:75 / 1:150 presets), areas-ui, Show lengths as wiring; lencalc is already in.
+
 - **K.9, the worksheet engine (0.10, shared `lib/worksheet`), in part.** `cc_takeoff::worksheet` is `worksheet.js`: the
   formula language (tokenizer, `parse_expr` with the precedence and the 16 functions, `eval_expr`, the AST — the same
   module MarkupCraft carries), `clean_worksheet` (untrusted: the `w<N>` id, the source against the host's list, the 40

@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.takeoffcraft.27: TakeoffCraft's unit table and unit preferences (K.2, shared unit-table.js and unit-prefs.js) — `unittable.rs` (the 69 units, convert/parse/format, marks, InsUnits), `unitprefs.rs` (UnitPrefs: from_stored/stored, on/star, choices, default_unit); 5 tests (the shared oracles); full cc-takeoff suite green.
 - 2026-12-15 FP14.takeoffcraft.26: TakeoffCraft's formula columns (K.9, tables/formula.js) — `tables_formula.rs` (clean_formulas, names_of, check_formula, with_formulas, describe_error: the unit powers, round/min/max/if, bool words, chains, loops, the error words); 1 test pinned against the JS module run under node; full cc-takeoff suite green.
 - 2026-12-15 FP14.takeoffcraft.25: TakeoffCraft's worksheet engine (K.9, worksheet.js) — `worksheet.rs` (the formula language, clean_worksheet, run_worksheet, fields_of, to_csv, to_xlsx_sheet, table_layout; the JS toFixed rule); 1 test pinned against the JS module run under node; full cc-takeoff suite green.
 - 2026-12-15 FP14.takeoffcraft.24: TakeoffCraft's bid package sheets PDF (K.19) — `cc_io_takeoff::bidsheets` (package_sheets_pdf, merge_pages: picked pages of the marked files merged into one PDF, references remapped, streams kept); 1 test; full cc-takeoff and cc-io-takeoff suites green.
