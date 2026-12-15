@@ -158,6 +158,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   FP14.detailcraft.26 adds `needs_of` (one need per nest group: bars, metres, kg from profile mass) and the model
   `supply` key in `read_model` (only when present, cleaned through `read_supply`). Open: the Supply tab UI/panel and
   its edit helpers.
+- **D29, shaped plate shop drawing (FP14.detailcraft.27).** `shop_drawing` uses a dedicated shaped-plate sheet for a
+  plate with an outline: tessellated loops, corner numbers, point table with radii, hole circles/marks and positions,
+  chained/overall dims with the tapered left depth, thickness section, holes/area/cut notes, origin note and title
+  block; 1 test against the FX.852 expectations. Open: drawing sets/plan views of shaped parts and IFC shaped geometry.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

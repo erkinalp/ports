@@ -23,6 +23,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.27`: shaped plate shop drawings (FX.852): true outline, corner numbering, point table, hole
+  positions, tapered dims and area note.
 - `FP14.detailcraft.26`: supplier needs from the cut list/nest (`needsOf`) and the model `supply` file key.
 - `FP14.detailcraft.25`: supplier stock engine (0.8 EG.51): `cc_detail::supply` CSV, file part, matching, checks and
   problems.
