@@ -64,6 +64,7 @@ pub mod jv;
 pub mod kiss;
 pub mod lasso_core;
 pub mod loads_asce7;
+pub mod loads_sources;
 pub mod marks;
 pub mod model;
 pub mod myobjects;

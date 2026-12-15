@@ -298,6 +298,9 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `at` for E{X/Y}{1/2}, with gen 'elf', skipped floors, elfBy and the original refusals (no-floors/no-weights/no-base).
   1 test against node oracle (V 20000, T 0.1623156923088172, EX1/EX2/EY1/EY2 forces and torsion). Open: rayleighPeriods,
   floorWeights, drift rows/tables/problems.
+- **D61, loads-sources catalogue (FP14.detailcraft.59).** `cc_detail::loads_sources` keeps the JS data module verbatim as an
+  embedded JSON catalogue (generated with the JS loader): DATE_READ, 31 SOURCES entries with what/edition/urls and 16
+  UNCONFIRMED entries; `sources()` and `unconfirmed()` accessors. 1 test. Open: loads panel and cleanLoads UI.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

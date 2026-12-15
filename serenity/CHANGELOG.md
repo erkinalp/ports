@@ -23,6 +23,7 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.59`: loads-sources catalogue (DATE_READ/SOURCES/UNCONFIRMED) (0.9 SU.1056b).
 - `FP14.detailcraft.58`: frame-concrete seismicCases from ELF on diaphragms (0.8 SU.1056).
 - `FP14.detailcraft.57`: frame-concrete rcOf (form bars/ties -> cleanRc) (0.8 SU.1056).
 - `FP14.detailcraft.56`: rc-design checkRcFrame (ACI 318-19 beam/column/shear checks) and section setup.
