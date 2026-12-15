@@ -55,6 +55,7 @@ pub mod elements;
 pub mod energy;
 pub mod energy_bim;
 pub mod energy_gather;
+pub mod energy_setup;
 pub mod find;
 pub mod frame_asce7;
 pub mod job;

@@ -74,6 +74,7 @@ release has them, es-MX) catalog keys, then updates the records.
 | B32 | **Daylight geometry primitives** — triangle bounding box/area+normal, closest point on triangle, nearest point on shell, `facing` thinnest level direction | `app/daylight-bim.js` (geometry helpers) | **landed engine half** (FP14.bimcraft.33): `cc_bim::daylight_bim` additions, 1 test. Open: `gatherRooms` IFC product-triangle walk (uses these helpers), setup/panels |
 | B33 | **Daylight gatherRooms IFC walk** — all product triangles via productTriangles (scaled to metres), IfcSpace shell areas (floor/ceiling/wall), storeys via containment/aggregation, window facing/room assignment within NEAR, five-section sky angle θ through blocking elements, roof/unassigned lists, daylight/CSV conversion | `app/daylight-bim.js` (`gatherRooms`) | **landed engine** (FP14.bimcraft.34): `cc_bim::daylight_ifc`, 1 test on the house sample (5 rooms, window angles, areas). Open: daylight setup panels/commands, SPA wiring |
 | B34 | **Energy gatherEnergy ray walk** — room-shell pieces at a spacing, outward rays (bounding elements, REACH/REACH_UP), adjacent/ground/outside/open classification, windows/doors resized from the wall they sit in, per-part mean outward direction, room floor area/volume/ids, EnergyRoom conversion | `app/energy-bim.js` (`gatherEnergy`) | **landed engine** (FP14.bimcraft.35): `cc_bim::energy_gather`, 1 test on the house sample. Open: energy setup panels/commands, SPA wiring, climate run/time-vs-fee |
+| B35 | **Energy setup/command half** — saved-state validation (input limits, typed lambdas, weather source), `setEnergyInputs`, R-value display units/text, thickness text, and the panel Run command chaining gatherEnergy → uValues → loads | `app/energy-bim-ui.js` (setup/command half) | **landed engine** (FP14.bimcraft.36): `cc_bim::energy_setup`, 1 test (settings, limits, full house panel command). Open: egui panels/SPA wiring, solar peaks UI |
 
 ### Remaining slices (not started here)
 
@@ -138,7 +139,7 @@ before retrying (the host has sporadic SIGSEGVs under heavy builds).
 ## Verification run (2026-12-14)
 
 - `CARGO_TARGET_DIR=/media/erkinalp/SteamLibrary/work/targets/bimcraft CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 RUST_MIN_STACK=268435456 cargo test -p cc-bim --lib --locked`
-  → **111 passed, 0 failed** (41 pre-existing 0.5 tests + 70 new test functions: `unit_table` 6, `unit_prefs` 3,
+  → **112 passed, 0 failed** (41 pre-existing 0.5 tests + 71 new test functions: `unit_table` 6, `unit_prefs` 3,
   `number_rules` 4, `snap_core` 3, `undo_report` 2, `live_shared` 3, `curtains` 3, `snap_feats` 2, `daylight` 2,
   `daylight_sky` 2, `energy` 2, `pipe_specs` 2, `mep_sizing` 2, `mep_fixtures` 1, `mep_inline` 1, `mep_network` 1,
   `mep_carrier` 1, `mep_spools` 1, `sun` 1, `pv_sun` 1, `pv_string` 1, `appraisal` 2, `frame_asce7` 2, `display_units` 2,
