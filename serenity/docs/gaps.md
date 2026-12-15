@@ -93,6 +93,16 @@
   within a tolerance), `between` (the words between the nearest to two points), `in_box` (words a box touches) and
   `selection_text` (the picked words in reading order with a newline where the page had one). Two tests
   (`tests/picture_select.rs`) pinned against the JS modules run under node (FP14.markupcraft.18).
+- **M.13 (in part), the shared unit table (0.7 UNITS).** `cc_markup::unittable` is the data and core of `unit-table.js`:
+  the 69 units in list order (id, kind, mark, exact fraction n/d, × π, the factor, on, dec, $INSUNITS, sys, pre, bare,
+  source, cs, the marks list with the sq/cu variants; the data embedded from the JS table's own JSON), `unit`,
+  `units_of`, `factor`, `exact`, `convert` (same kind only; slopes through the grade; temperature with the °C/°F
+  shortcut and the kelvin detour otherwise; one rounding through the fraction when pi agrees), `to_base`/`from_base`
+  (H:V as the reciprocal, the pre-offset for °C/°F), `angle_to_slope`/`slope_to_angle`, `unit_of_mark` (exact mark
+  first, then a case-folded lookup only when it finds one unit, a cs unit only by its exact mark: "nm" → nm, "NM" →
+  nmi, "Nm" refused), `unit_name` (the page's shell.units.<id> word else the mark), `by_insunits`/`insunits_of`. Two
+  tests (`tests/unittable.rs`) pinned against the JS module run under node (FP14.markupcraft.19). Open: `read_number`,
+  `parse`, `parse_to` (feet-and-inches, dms, percent, H:V, rise:run), `format`, the unit prefs and the settings dialog.
 
 ## MarkupCraft 0.14.0 (forward-port)
 

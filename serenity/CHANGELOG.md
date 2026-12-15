@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the shared unit table (the data, the conversions, the marks)
+
+- **`cc_markup::unittable`** (`unit-table.js`, 0.7 UNITS, the core): the 69 units in list order (embedded from the JS
+  table's data), `unit`, `units_of`, `factor`, `exact`, `convert` (slopes through the grade, temperature shortcuts),
+  `to_base`/`from_base`, `angle_to_slope`/`slope_to_angle`, `unit_of_mark` (exact first, then a single case-folded
+  match, case-sensitive units exact only), `unit_name`, `by_insunits`/`insunits_of`.
+- **Tests**: `apps/markupcraft/markup/tests/unittable.rs` — 2 tests pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the picture arithmetic and selectable page text
 
 - **`cc_markup::picture`** (`picture.js`, MW.526): `picture_options` (the picture size/margin checks and the redline

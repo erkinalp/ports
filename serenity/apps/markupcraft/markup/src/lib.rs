@@ -79,6 +79,7 @@ pub mod textselect;
 pub mod titleblock;
 pub mod undo_report;
 pub mod units;
+pub mod unittable;
 pub mod util;
 pub mod vecdiff;
 pub mod voice;
