@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: session-tag ids
+
+- **`cc_markup::ids`** (`history/ids.js`, 0.11 DC.27): `id_number`, `max_of`, `tag_of`, `random_tag`, `open_block`,
+  `next_number`, `take_number`, `saved_counter`, `drop_blocks`/`block_of_key`, `id_numbers` and `narrow_ids` (the old
+  version save: renumbered big ids, references rewritten, the floor and the limit error).
+- **Tests**: `apps/markupcraft/markup/tests/ids.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the chunk journal
 
 - **`cc_markup::journal`** (`history/journal.js`, the pure side — 0.10 PERF.24): `base` (the base copy: kind "chunks",

@@ -206,8 +206,15 @@
   the bytes, None when nothing changed), `commit_base`/`commit_delta`, `fold_chunks(base, deltas)` (a base and its
   deltas folded, "Not a chunk copy." / "Not a chunk change."), `recover_extras(rec)` (the x: chunks) and
   `recover_state(rec, spec)` (the joined state). One test (`tests/journal.rs`) pinned against the JS module run under
-  node. Open: `objectJournal` / `followJournal` (async get/identity closures and the app's hooks) and the ids /
-  ifc-journal modules.
+  node. The session-tag ids are in (FP14.markupcraft.37): `cc_markup::ids` — `id_number`/`max_of`/`tag_of`, `random_tag`
+  (a tag not in use, up to 1000 draws, "no free id tag"), `open_block` (a session's tag from the file's counter and
+  numbers, a block kept per holder/key), `next_number` (past the end of a tag's numbers or past 2^53 → a new tag),
+  `take_number` (the state's `seq`), `saved_counter` (the file's own counter while nothing was handed out),
+  `drop_blocks`/`block_of_key`, `id_numbers` (string ids like m42, plus numeric ids when asked, skipping `points`), and
+  `narrow_ids` (the old-version save: the big ids renumbered from the lowest free number above the limit in order, every
+  10–16-digit run in strings rewritten, numeric ids when asked, the map and floor, the "do not fit below N" error). One
+  test (`tests/ids.rs`) pinned against the JS module run under node. Open: `objectJournal` / `followJournal` (async
+  get/identity closures and the app's hooks), `ifc-journal` and the shared history index.
 
 ## MarkupCraft 0.14.0 (forward-port)
 
