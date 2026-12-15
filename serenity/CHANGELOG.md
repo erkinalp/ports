@@ -21,6 +21,17 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 85
+
+- `FP14.modelcraft.85`: **cc-nurbs fit core** (0.8 SU.747b): `cc_m3d::nurbs_fit` with `params` (chord/centripetal/uniform),
+  `averaged_knots` (eq. 9.8/A9.1), `interpolate` (A9.1 with optional end derivatives, each adding one control point and
+  one parameter copy), `fit_fixed_knots` (least squares with ends fixed, § 9.4.1), `approximate`, `deviation` and
+  `rebuild`; test checks chords, averaged knots [0,0,0,0.25,0.75,1,1,1], interpolation through a quadratic's three
+  points, end tangents honoured with d0/d1, the exact least-squares line through 5 collinear points, rebuild deviation
+  and the count error. Open: interpolateMany, fitSurfaceGrid/fitSurfaceTo, fitTo, rebuildToTolerance, curveFromPolyline,
+  construct.js, closestPoint pole handling, the meshes; print-split splitForPrint/connectors/numbers/sheet/zip and the
+  live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 84
 
 - `FP14.modelcraft.84`: **cc-nurbs analysis** (0.8 SU.747b): `nurbs_analysis` gains `maps` (tessellation with K, H, kmax from
