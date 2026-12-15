@@ -232,6 +232,32 @@ impl ModelView {
                     d.mine_id = arg.to_string();
                     d.error = None;
                 }
+                if let Some(e) = cc_m3d::shapesextra::load_mine(&self.mine).into_iter().find(|e| e.id == arg) {
+                    self.tools.set_shapes_mine(e.clip, &e.name);
+                }
+                Some(Ok(()))
+            }
+            "shapes-mine-rename" => {
+                let Some(d) = self.shapes_dlg.clone() else { return Some(Ok(())) };
+                let r = cc_m3d::shapesextra::rename_mine(&mut self.mine, arg, &d.mine_name);
+                if r.ok {
+                    if let Some(dd) = self.shapes_dlg.as_mut() {
+                        dd.mine_name.clear();
+                        dd.error = None;
+                    }
+                    if let Some(e) = r.list.iter().find(|e| e.id == arg) {
+                        let (clip, name) = (e.clip.clone(), e.name.clone());
+                        self.tools.set_shapes_mine(clip, &name);
+                    }
+                    self.print(mt("sh.mine.renamed", &[]));
+                } else {
+                    let code = r.error.unwrap_or("x");
+                    let msg = mt(&format!("sh.mine.err.{}", code.replace('_', "-")), &[]);
+                    if let Some(dd) = self.shapes_dlg.as_mut() {
+                        dd.error = Some(msg.clone());
+                    }
+                    self.print(msg);
+                }
                 Some(Ok(()))
             }
             "shapes-mine-keep" => {
@@ -262,6 +288,10 @@ impl ModelView {
                         dd.group = "mine".into();
                         dd.error = None;
                     }
+                    if let Some(e) = r.list.iter().find(|e| Some(&e.id) == r.id.as_ref()) {
+                        let (clip, n) = (e.clip.clone(), e.name.clone());
+                        self.tools.set_shapes_mine(clip, &n);
+                    }
                     self.print(mt("sh.mine.kept", &[("name", &name)]));
                 } else {
                     let code = r.error.unwrap_or("x");
@@ -280,6 +310,9 @@ impl ModelView {
                         && dd.mine_id == arg
                     {
                         dd.mine_id.clear();
+                    }
+                    if self.tools.shapes_mine_name == arg || self.tools.shapes_kind == "mine" {
+                        self.tools.shapes_mine = None;
                     }
                 }
                 Some(Ok(()))
@@ -479,9 +512,14 @@ impl ModelView {
                                     if ui.selectable_label(d.kind == "mine" && d.mine_id == e.id, &e.name).clicked() {
                                         a = Some(format!("shapes-mine-pick:{}", e.id));
                                     }
-                                    if ui.small_button("×").on_hover_text(mt("sh.mine.delete", &[])).clicked() {
-                                        a = Some(format!("shapes-mine-delete:{}", e.id));
-                                    }
+                                    ui.horizontal(|ui| {
+                                        if ui.small_button("×").on_hover_text(mt("sh.mine.delete", &[])).clicked() {
+                                            a = Some(format!("shapes-mine-delete:{}", e.id));
+                                        }
+                                        if ui.small_button("✎").on_hover_text(mt("sh.mine.rename", &[])).clicked() {
+                                            a = Some(format!("shapes-mine-rename:{}", e.id));
+                                        }
+                                    });
                                 });
                             }
                         });

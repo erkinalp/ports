@@ -57,4 +57,17 @@ fn shapes_tool_click_places_the_recipe() {
     let d = model.def(&inst.def).unwrap();
     assert!(d.name.starts_with("A"));
     assert!(!d.faces.is_empty());
+
+    // a kept shape ("my shapes"): the tool pastes the clip at the click
+    let mut g4 = Rig::new();
+    g4.cam([6.0, -6.0, 8.0], [0.0, 0.0, 0.0], 0.1);
+    g4.set("shapes");
+    g4.click([0.0, 0.0, 0.0]);
+    let first = g4.model().root().unwrap().insts.keys().next().unwrap();
+    let clip = g4.m().copy_clip(&[], &[cc_m3d::ops::Sel::new("i", first)]).unwrap().unwrap();
+    g4.t.set_shapes_mine(clip, "Box kept");
+    g4.click([2.0, 0.0, 0.0]);
+    assert_eq!(g4.model().root().unwrap().insts.len(), 2, "the kept shape pasted as a second placement");
+    let msg = g4.t.host.msgs.last().cloned().unwrap_or_default();
+    assert!(msg.starts_with("Placed Box kept"), "{msg}");
 }

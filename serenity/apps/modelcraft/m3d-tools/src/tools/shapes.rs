@@ -56,6 +56,7 @@ impl ToolImpl for ShapesTool {
                 let n = tr(&key, &[]);
                 if n == key { t.shapes_start.clone() } else { n }
             }
+            "mine" => t.shapes_mine_name.clone(),
             _ => shape_name(&t.shapes_id),
         };
         t.host.overlay(Some(Overlay {
@@ -80,7 +81,39 @@ impl ToolImpl for ShapesTool {
         let local = cc_m3d::vec::mmul(&ctx.inv, &m);
         let kind = t.shapes_kind.clone();
         let mut iid = f64::NAN;
-        let (name, res) = if kind == "letter" {
+        let (name, res) = if kind == "mine" {
+            let Some(clip) = t.shapes_mine.clone() else {
+                t.host.print(tr("sh.mine.gone", &[]));
+                return Ok(());
+            };
+            let name = t.shapes_mine_name.clone();
+            let mut off = cc_m3d::vec::IDENT;
+            if let Some(b) = clip.get("box")
+                && let (Some(mn), Some(mx)) = (b.get("min").and_then(Value::as_array), b.get("max").and_then(Value::as_array))
+                && mn.len() >= 3
+                && mx.len() >= 3
+                && let (Some(x0), Some(y0), Some(z0), Some(x1), Some(y1)) =
+                    (mn[0].as_f64(), mn[1].as_f64(), mn[2].as_f64(), mx[0].as_f64(), mx[1].as_f64())
+            {
+                off = cc_m3d::vec::translation([-(x0 + x1) / 2.0, -(y0 + y1) / 2.0, -z0]);
+            }
+            let world = cc_m3d::vec::mmul(&m, &off);
+            let mv: Value = Value::Array(world.iter().map(|v| serde_json::json!(v)).collect());
+            let label = tr("sh.undo", &[("name", &name)]);
+            let mut sel: Vec<cc_m3d::ops::Sel> = Vec::new();
+            let res = t.host.model.change(&label, |m| {
+                sel = m.paste_clip(&path, &clip, &mv)?;
+                Ok(())
+            });
+            if res.is_ok() {
+                t.host.changed();
+                t.host.set_sel(sel);
+                t.host.print(tr("sh.placed", &[("name", &name)]));
+            } else if let Err(e) = res {
+                t.host.print(tr("sh.failed", &[("error", &e.to_string())]));
+            }
+            return Ok(());
+        } else if kind == "letter" {
             let ch = t.shapes_letter.clone();
             let (hh, dd) = (t.shapes_letter_h, t.shapes_letter_d);
             let chart = ch.clone();

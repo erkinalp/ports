@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 51
+
+- `FP14.modelcraft.51`: **My shapes rename and tool placement** (0.14 MW.445): `shapes-mine-rename:<id>` renames a kept
+  shape from the panel's name field (with a ✎ button beside ×); `Tools` carries `shapes_mine`/`shapes_mine_name` and the
+  Shapes tool pastes the kept clip at the click with its box centred in one undo step; the tool test covers the kept
+  shape as well as box, starter and letter. Open: browser localStorage persistence and drag from the panel.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 50
 
 - `FP14.modelcraft.50`: **My shapes** in the Shapes shelf (0.14 MW.445): a session store (`SessionMine` implementing

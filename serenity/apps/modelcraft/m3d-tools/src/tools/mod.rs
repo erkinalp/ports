@@ -569,6 +569,9 @@ pub struct Tools {
     pub shapes_letter_h: f64,
     pub shapes_letter_d: f64,
     pub shapes_start: String,
+    /// the Shapes tool's kept shape (a modelcraft-clip) and its name for the "mine" kind
+    pub shapes_mine: Option<serde_json::Value>,
+    pub shapes_mine_name: String,
     /// set() ran while the tool was detached: the detached tool is cancelled when its method returns
     replaced: bool,
     micro: Vec<Micro>,
@@ -600,6 +603,8 @@ impl Tools {
             shapes_letter_h: 0.3,
             shapes_letter_d: 0.05,
             shapes_start: "nameTag".into(),
+            shapes_mine: None,
+            shapes_mine_name: String::new(),
             replaced: false,
             micro: Vec::new(),
             clock: 0.0,
@@ -724,6 +729,13 @@ impl Tools {
         self.shapes_letter = ch.to_string();
         self.shapes_letter_h = h;
         self.shapes_letter_d = d;
+    }
+
+    /// Choose a kept shape (a modelcraft-clip) for the Shapes tool's "mine" kind.
+    pub fn set_shapes_mine(&mut self, clip: serde_json::Value, name: &str) {
+        self.shapes_kind = "mine".into();
+        self.shapes_mine = Some(clip);
+        self.shapes_mine_name = name.to_string();
     }
 
     /// Choose a starter model for the Shapes tool.

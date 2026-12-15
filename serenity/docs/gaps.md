@@ -213,8 +213,10 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   nameTag and letter A. FP14.modelcraft.49 adds the icon pictures: each recipe and starter tile draws its icon_faces in a 52 px clickable box with the
   selected border, and the letters are larger buttons. FP14.modelcraft.50 adds My shapes in the shelf panel with a session store (SessionMine: the shapesextra My shapes
   model): Keep selection copies the selected placements (copy_clip) under a name, the My shapes tab lists them, Insert
-  pastes the clip at the view middle with its box centred (paste_clip) in one undo step, delete removes one. Open: the
-  browser localStorage persistence, rename and tool placement of kept shapes, drag from the panel.
+  pastes the clip at the view middle with its box centred (paste_clip) in one undo step, delete removes one. FP14.modelcraft.51 adds rename (`shapes-mine-rename`, the name field with the ✎ button) and tool placement of kept shapes
+  (Tools::shapes_mine/set_shapes_mine; the Shapes tool pastes the clip at the click with its box centred, one undo step,
+  sh.placed; tool test covers box/starter/letter/kept shape). Open: the browser localStorage persistence and drag from
+  the panel.
 - **ModelCraft set face angle (FP14.modelcraft.19, 0.14.0 / MW.505).** `cc_m3d::faceangle` ports `face-angle.js`:
   `parseAngle` (degrees, rise:run, percent, signed change), `angleFromLevel`, `hingeOffer`, `faceAnglePlan` /
   `setFaceAngle` (turned plane meets each corner's neighbor planes, coplanar-merge refusal, flat/curved/hinge checks,
