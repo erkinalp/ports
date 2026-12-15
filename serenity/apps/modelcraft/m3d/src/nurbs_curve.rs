@@ -662,6 +662,181 @@ pub fn same_curve(a: &Curve, b: &Curve, tol: f64, samples: usize) -> bool {
     true
 }
 
+fn h_tol(c: &Curve, tol: f64) -> f64 {
+    let Some(w) = &c.w else { return tol };
+    let wmin = w.iter().cloned().fold(f64::INFINITY, f64::min);
+    let pmax = c.cvs.iter().map(|q| v::len(q)).fold(0.0_f64, f64::max);
+    tol * wmin / (1.0 + pmax)
+}
+
+fn curve_size(c: &Curve) -> f64 {
+    let (lo, hi) = bbox(c);
+    let d = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
+    v::len(&d).max(1e-9)
+}
+
+fn dist4(a: [f64; 4], b: [f64; 4]) -> f64 {
+    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2) + (a[3] - b[3]).powi(2)).sqrt()
+}
+fn get4(v: &[[f64; 4]], i: i64) -> [f64; 4] {
+    if i >= 0 { v.get(i as usize).copied().unwrap_or([0.0; 4]) } else { [0.0; 4] }
+}
+fn set4(v: &mut Vec<[f64; 4]>, i: i64, q: [f64; 4]) {
+    if i >= 0 {
+        let u = i as usize;
+        if u >= v.len() {
+            v.resize(u + 1, [0.0; 4]);
+        }
+        v[u] = q;
+    }
+}
+
+pub struct Removed {
+    pub curve: Curve,
+    pub removed: usize,
+}
+
+/// A5.8 `removeKnot(c, u, num, tol)`: remove up to `num` copies of the interior knot u while the curve moves no more
+/// than tol (homogeneous tolerance as in § 5.4).
+pub fn remove_knot(c: &Curve, u: f64, num: usize, tol: f64) -> Removed {
+    let p = c.deg;
+    let n = c.cvs.len() - 1;
+    let ord = (p + 1) as i64;
+    let mut uu = c.knots.clone();
+    let mut pw = hcvs(c);
+    let m = uu.len() - 1;
+    let s = multiplicity(&uu, u, crate::nurbs_basis::KTOL);
+    let (a, b) = domain(c);
+    if s == 0 || !(u > a && u < b) {
+        return Removed { curve: no_copy(c), removed: 0 };
+    }
+    let mut r: i64 = -1;
+    for (i, x) in uu.iter().enumerate() {
+        if (*x - u).abs() <= 1e-12 * (b - a) {
+            r = i as i64;
+        }
+    }
+    let tolg = h_tol(c, tol);
+    let fout = (2 * r - s as i64 - p as i64) >> 1;
+    let mut first = r - p as i64;
+    let mut last = r - s as i64;
+    let mut temp: Vec<[f64; 4]> = Vec::new();
+    let mut t = 0usize;
+    while t < num.min(s) {
+        let off = first - 1;
+        set4(&mut temp, 0, get4(&pw, off));
+        set4(&mut temp, last + 1 - off, get4(&pw, last + 1));
+        let mut i = first;
+        let mut j = last;
+        let mut ii: i64 = 1;
+        let mut jj = last - off;
+        let mut remflag = false;
+        while j - i > t as i64 {
+            let ui = get_u(&uu, i);
+            let uj = get_u(&uu, j - t as i64);
+            let alfi = (u - get_u(&uu, i)) / (get_u(&uu, i + ord + t as i64) - ui);
+            let alfj = (u - get_u(&uu, j - t as i64)) / (get_u(&uu, j + ord) - uj);
+            let left = get4(&pw, i);
+            let lm = get4(&temp, ii - 1);
+            set4(
+                &mut temp,
+                ii,
+                [
+                    (left[0] - lm[0] * (1.0 - alfi)) / alfi,
+                    (left[1] - lm[1] * (1.0 - alfi)) / alfi,
+                    (left[2] - lm[2] * (1.0 - alfi)) / alfi,
+                    (left[3] - lm[3] * (1.0 - alfi)) / alfi,
+                ],
+            );
+            let right = get4(&pw, j);
+            let rp = get4(&temp, jj + 1);
+            set4(
+                &mut temp,
+                jj,
+                [
+                    (right[0] - rp[0] * alfj) / (1.0 - alfj),
+                    (right[1] - rp[1] * alfj) / (1.0 - alfj),
+                    (right[2] - rp[2] * alfj) / (1.0 - alfj),
+                    (right[3] - rp[3] * alfj) / (1.0 - alfj),
+                ],
+            );
+            i += 1;
+            ii += 1;
+            j -= 1;
+            jj -= 1;
+        }
+        if j - i < t as i64 {
+            if dist4(get4(&temp, ii - 1), get4(&temp, jj + 1)) <= tolg {
+                remflag = true;
+            }
+        } else {
+            let alfi = (u - get_u(&uu, i)) / (get_u(&uu, i + ord + t as i64) - get_u(&uu, i));
+            let ti = get4(&temp, ii + t as i64 + 1);
+            let tm = get4(&temp, ii - 1);
+            let combi = [
+                ti[0] * alfi + tm[0] * (1.0 - alfi),
+                ti[1] * alfi + tm[1] * (1.0 - alfi),
+                ti[2] * alfi + tm[2] * (1.0 - alfi),
+                ti[3] * alfi + tm[3] * (1.0 - alfi),
+            ];
+            if dist4(get4(&pw, i), combi) <= tolg {
+                remflag = true;
+            }
+        }
+        if !remflag {
+            break;
+        }
+        let mut i = first;
+        let mut j = last;
+        while j - i > t as i64 {
+            let qi = get4(&temp, i - off);
+            let qj = get4(&temp, j - off);
+            set4(&mut pw, i, qi);
+            set4(&mut pw, j, qj);
+            i += 1;
+            j -= 1;
+        }
+        first -= 1;
+        last += 1;
+        t += 1;
+    }
+    if t == 0 {
+        return Removed { curve: no_copy(c), removed: 0 };
+    }
+    let mut k = r as usize + 1;
+    while k <= m {
+        let target = k - t;
+        let val = get_u(&uu, k as i64);
+        if target < uu.len() {
+            uu[target] = val;
+        }
+        k += 1;
+    }
+    uu.truncate(m + 1 - t);
+    let mut j = fout;
+    let mut i = j;
+    for kk in 1..t {
+        if kk % 2 == 1 {
+            i += 1;
+        } else {
+            j -= 1;
+        }
+    }
+    let mut k = i + 1;
+    while k <= n as i64 {
+        let val = get4(&pw, k);
+        set4(&mut pw, j, val);
+        j += 1;
+        k += 1;
+    }
+    pw.truncate((n + 1 - t) as usize);
+    Removed { curve: from_h(p, &uu, &pw), removed: t }
+}
+
+fn get_u(u: &[f64], i: i64) -> f64 {
+    if i >= 0 { u.get(i as usize).copied().unwrap_or(0.0) } else { 0.0 }
+}
+
 /// `decompose(c)`: the curve as its Bézier pieces (one clamped curve per span, on that span's own interval).
 pub fn decompose(c: &Curve) -> Result<Vec<Curve>, &'static str> {
     let p = c.deg;
@@ -739,7 +914,12 @@ pub fn elevate(c: &Curve, t: usize) -> Result<Curve, &'static str> {
         }
         raised.push(q);
     }
-    Ok(assemble(ph, &raised, &breaks))
+    let mut out = assemble(ph, &raised, &breaks);
+    let tol = 1e-10 * curve_size(c);
+    for (u, m) in orig.iter().skip(1).take(orig.len().saturating_sub(2)) {
+        out = remove_knot(&out, *u, p - *m, tol).curve;
+    }
+    Ok(out)
 }
 
 /// `reduce(c, tol)`: one degree lower when the curve moves no more than `tol`; the error is the bound from re-elevating
@@ -815,5 +995,10 @@ pub fn reduce(c: &Curve, tol: f64) -> Option<(Curve, f64)> {
     if err > tol {
         return None;
     }
-    Some((assemble(q, &reduced, &breaks), err))
+    let mut out = assemble(q, &reduced, &breaks);
+    let rest = (tol - err).max(0.0);
+    for (u, m) in orig.iter().skip(1).take(orig.len().saturating_sub(2)) {
+        out = remove_knot(&out, *u, p - *m, rest).curve;
+    }
+    Some((out, err))
 }

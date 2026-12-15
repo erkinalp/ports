@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 79
+
+- `FP14.modelcraft.79`: **cc-nurbs removeKnot and the knot-removal pass** (0.8 SU.747b): `remove_knot` (A5.8: homogeneous
+  tolerance § 5.4, copies removed while the curve stays within tol, `Removed { curve, removed }`) and the post-pass in
+  `elevate` and `reduce` that removes `p − m` copies of each original interior knot (elevate tol 1e-10 × curve size,
+  reduce the remaining tol); test checks removing an inserted knot from a line keeps the line, no-knot removal returns
+  0, and a split quadratic raised to degree 3 has one copy removed (multiplicity 2, C1) with matching points. All 5
+  nurbs_curve tests pass. Open: join, surface.js, construct/fit, maps/comb/isoLines/deviation, the meshes; print-split
+  splitForPrint/connectors/numbers/sheet/zip and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 78
 
 - `FP14.modelcraft.78`: **cc-nurbs decompose, elevate and reduce** (0.8 SU.747b): `decompose` (Bézier pieces of each span),

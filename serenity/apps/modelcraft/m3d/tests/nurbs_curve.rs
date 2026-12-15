@@ -139,3 +139,28 @@ fn curve_degree_ops() {
     assert!(reduce(&q, 1e-12).is_none(), "a real quadratic does not reduce to a straight line");
     assert_eq!(elevate(&q, 14).err(), Some("nurbs.err.degree"), "above MAX_DEG");
 }
+
+#[test]
+fn curve_remove_knot() {
+    let l = line([0.0, 0.0, 0.0], [2.0, 0.0, 0.0]);
+    let k = insert_knot(&l, 0.25, 1).unwrap();
+    assert!(k.knots.contains(&0.25));
+    let r = remove_knot(&k, 0.25, 1, 1e-9);
+    assert_eq!(r.removed, 1);
+    assert!(!r.curve.knots.contains(&0.25), "the interior knot is gone");
+    for u in [0.0, 0.25, 0.5, 0.75, 1.0] {
+        assert!(close3(point(&r.curve, u), point(&l, u), 1e-12), "same line at {u}");
+    }
+    let none = remove_knot(&l, 0.5, 1, 1e-9);
+    assert_eq!(none.removed, 0, "no knot at 0.5 to remove");
+    // a multi-span quadratic raised and reduced: the post-pass restores the simple knot vector
+    let q = clean_curve(2, &[0.0, 0.0, 0.0, 1.0, 1.0, 1.0], &[[0.0, 0.0, 0.0], [1.0, 1.0, 0.0], [2.0, 0.0, 0.0]], None, MAX_CVS, MAX_DEG)
+        .unwrap();
+    let q2 = insert_knot(&q, 0.5, 1).unwrap();
+    let e = elevate(&q2, 1).unwrap();
+    let mult = e.knots.iter().filter(|x| (**x - 0.5).abs() < 1e-12).count();
+    assert_eq!(mult, 2, "degree 3, continuity C1: one knot copy removed after elevation");
+    for u in [0.0, 0.25, 0.5, 0.75, 1.0] {
+        assert!(close3(point(&e, u), point(&q, u), 1e-12));
+    }
+}
