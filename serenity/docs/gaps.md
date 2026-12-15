@@ -908,6 +908,14 @@ baseline is listed here.
   in `civilview.rs`'s COMMANDS. No new tests; the UI check compiled this round. Open: the corridor-objects panel (the
   buttons / lists over the command), the corridor / template editor UI.
 
+- **The corridor-object command tests (FP14.civilcraft.63).** Two tests in
+  `studio/ui-egui/src/civilcorridor.rs`: `civil.corridor` add (id cr30 from seq, the new corridor starting where the main one
+  ends, seq advanced) / rename / on / range (backwards refused) / move (a sub-corridor keeping its id, one undo; the main
+  corridor getting a new id with its merge order) / remove; and a no-op rename, `{}` and bad JSON answering errors with the
+  seq unchanged. The tests could not be RUN this round: `cargo test -p cc-ui-egui --lib` hit rustc 1.99 SIGSEGV at 8G
+  (asking 16G) and then an ICE in cc-io-dwg; they compile in the earlier `cargo check -p cc-ui-egui --tests` (the test
+  module is cfg(test)).
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

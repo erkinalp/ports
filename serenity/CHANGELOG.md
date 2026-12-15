@@ -28,6 +28,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **civil.corridor tests** (`FP14.civilcraft.63`): add / rename / on / range / move / remove, the seq ids and the no-op errors;
+  the UI test run hit a rustc ICE this round.
 - **Corridor-object command** (`FP14.civilcraft.62`): `civil.corridor` (add / remove / rename / on / range / move) through the
   corridor-object model in one undo step; UI check compiled.
 - **Corridor entries and order** (`FP14.civilcraft.61`): corridorEntries and corridorOrder (the major / minor junction order,
