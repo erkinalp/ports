@@ -223,6 +223,101 @@ pub fn rc_of(concrete: Option<&Value>, model: &Value) -> Value {
     crate::rc_design::clean_rc(Some(&input))
 }
 
+/// `seismicCases(frame, concrete, { name })`: ELF cases per direction/sign with the floors' forces on the diaphragms.
+pub fn seismic_cases(frame: &Value, concrete: Option<&Value>, name: Option<&dyn Fn(&str, i64) -> String>) -> Value {
+    let Some(c) = clean_concrete(concrete) else {
+        return json!({ "ok": false, "error": "no-floors" });
+    };
+    let floors_all = c["floors"].as_array().cloned().unwrap_or_default();
+    if floors_all.is_empty() {
+        return json!({ "ok": false, "error": "no-floors" });
+    }
+    let model = frame.get("model").cloned().unwrap_or(json!({}));
+    let have: Vec<String> = model
+        .get("diaphragms")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|d| d.get("id").and_then(Value::as_str).map(str::to_string))
+        .collect();
+    let floors: Vec<Value> = floors_all
+        .iter()
+        .filter(|f| f.get("id").and_then(Value::as_str).is_some_and(|id| have.contains(&id.to_string())))
+        .cloned()
+        .collect();
+    let skipped: Vec<Value> = floors_all
+        .iter()
+        .filter(|f| f.get("id").and_then(Value::as_str).is_none_or(|id| !have.contains(&id.to_string())))
+        .filter_map(|f| f.get("id").cloned())
+        .collect();
+    if floors.is_empty() {
+        return json!({ "ok": false, "error": "no-floors", "skipped": skipped });
+    }
+    if !floors.iter().any(|f| f.get("w").and_then(Value::as_f64).unwrap_or(0.0) > 0.0) {
+        return json!({ "ok": false, "error": "no-weights", "skipped": skipped });
+    }
+    let nodes = model.get("nodes").and_then(Value::as_array).cloned().unwrap_or_default();
+    let at = |id: &str| nodes.iter().find(|q| q.get("id").and_then(Value::as_str) == Some(id)).cloned();
+    let sup: Vec<f64> = model
+        .get("supports")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|s| at(s.get("node").and_then(Value::as_str).unwrap_or("")).and_then(|q| q.get("z").and_then(Value::as_f64)))
+        .collect();
+    if sup.is_empty() {
+        return json!({ "ok": false, "error": "no-base" });
+    }
+    let base = sup.iter().copied().fold(f64::INFINITY, f64::min);
+    let s = c["seismic"].clone();
+    let levels: Vec<Value> = floors
+        .iter()
+        .filter(|f| f.get("w").and_then(Value::as_f64).unwrap_or(0.0) > 0.0)
+        .map(|f| json!({ "id": f["id"], "z": f["z"], "w": f["w"].as_f64().unwrap_or(0.0) * 1000.0 }))
+        .collect();
+    let dirs: Vec<&str> = if s["dir"].as_str() == Some("both") { vec!["X", "Y"] } else { vec![s["dir"].as_str().unwrap_or("X")] };
+    let mut elf_by = Map::new();
+    for dir in &dirs {
+        let t = if s["useT"] == json!(true) {
+            if *dir == "X" { s.get("Tx").cloned().unwrap_or(Value::Null) } else { s.get("Ty").cloned().unwrap_or(Value::Null) }
+        } else {
+            Value::Null
+        };
+        let e = crate::loads_asce7::elf(&json!({
+            "levels": levels, "base": base, "SDS": s["SDS"], "SD1": s["SD1"], "S1": s["S1"], "R": s["R"], "Ie": s["Ie"],
+            "T": t, "TL": s["TL"], "system": s["system"]
+        }));
+        elf_by.insert((*dir).to_string(), e);
+    }
+    let first = elf_by.get(dirs[0]).cloned().unwrap_or(Value::Null);
+    let mut cases = Vec::new();
+    for dir in &dirs {
+        for sign in [1i64, -1i64] {
+            let id = format!("E{}{}", dir, if sign > 0 { "1" } else { "2" });
+            let nm = name.map(|f| f(dir, sign)).unwrap_or_else(|| format!("E{dir}{}", if sign > 0 { "1" } else { "2" }));
+            let e = elf_by.get(*dir).cloned().unwrap_or(Value::Null);
+            let forces: Map<String, Value> = e["levels"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|l| Some((l.get("id")?.as_str()?.to_string(), l.get("Fx")?.clone())))
+                .collect();
+            let fc = crate::loads_asce7::floor_case(
+                &model,
+                &json!({ "id": id, "name": nm, "kind": "seismic", "dir": dir, "forces": forces, "sign": sign }),
+            );
+            let loads: Vec<Value> = fc["loads"].as_array().into_iter().flatten().filter_map(|l| {
+                let q = at(l.get("node").and_then(Value::as_str).unwrap_or(""))?;
+                Some(json!({ "type": "node", "at": [q.get("x")?.as_f64()?, q.get("y")?.as_f64()?, q.get("z")?.as_f64()?], "F": l.get("F")?.clone() }))
+            }).collect();
+            cases.push(
+                json!({ "id": id, "name": fc["name"], "kind": "seismic", "selfWeight": 0.0, "gen": GEN, "dir": dir, "loads": loads }),
+            );
+        }
+    }
+    json!({ "ok": true, "elf": first, "elfBy": elf_by, "cases": cases, "skipped": skipped })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -291,5 +386,31 @@ mod tests {
         assert_eq!(s1["role"], json!("auto"));
         assert_eq!(rc["sections"]["s2"]["role"], json!("column"));
         assert_eq!(rc["sections"]["s2"]["bars"].as_array().map_or(0, Vec::len), 8);
+        let fix = json!([true, true, true, false, false, false]);
+        let frame = json!({ "model": {
+            "nodes": [{ "id": "na", "x": 0, "y": 0, "z": 0 }, { "id": "nb", "x": 0, "y": 0, "z": 4000 }, { "id": "nc", "x": 4000, "y": 0, "z": 4000 }, { "id": "nd", "x": 0, "y": 4000, "z": 4000 }],
+            "supports": [{ "node": "na", "fix": fix }, { "node": "nb", "fix": fix }],
+            "diaphragms": [{ "id": "F1", "name": "F1", "z": 4000, "tol": 1, "nodes": ["nb", "nc", "nd"] }]
+        } });
+        let conc = json!({
+            "mat": { "fc": 30 }, "floors": [{ "id": "F1", "name": "F1", "z": 4000, "w": 100 }, { "id": "F2", "name": "F2", "z": 8000, "w": 50 }],
+            "seismic": { "SDS": 1, "SD1": 0.6, "S1": 0.5, "R": 5, "Ie": 1, "Cd": 4.5, "TL": 8, "system": "concrete-mf", "risk": "II", "dir": "both" }
+        });
+        let nm = |dir: &str, sign: i64| format!("E{dir}{}", if sign > 0 { "+" } else { "-" });
+        let sc = seismic_cases(&frame, Some(&conc), Some(&nm));
+        assert_eq!(sc["ok"], json!(true));
+        assert_eq!(sc["elf"]["V"].as_f64(), Some(20000.0));
+        assert!((sc["elf"]["T"].as_f64().unwrap_or(0.0) - 0.1623156923088172).abs() < 1e-12);
+        assert_eq!(sc["skipped"], json!(["F2"]));
+        assert_eq!(sc["cases"].as_array().map_or(0, Vec::len), 4);
+        assert_eq!(sc["cases"][0]["id"], json!("EX1"));
+        assert_eq!(sc["cases"][0]["name"], json!("EX+"));
+        assert_eq!(sc["cases"][0]["gen"], json!("elf"));
+        assert_eq!(sc["cases"][0]["loads"][0]["at"], json!([4000.0, 0.0, 4000.0]));
+        assert_eq!(sc["cases"][0]["loads"][0]["F"][0].as_f64(), Some(20000.0));
+        assert_eq!(sc["cases"][0]["loads"][0]["F"][5].as_f64(), Some(-36000000.0));
+        assert_eq!(sc["cases"][1]["loads"][0]["F"][5].as_f64(), Some(-44000000.0));
+        assert_eq!(sc["cases"][2]["id"], json!("EY1"));
+        assert_eq!(sc["cases"][2]["loads"][0]["F"][1].as_f64(), Some(20000.0));
     }
 }

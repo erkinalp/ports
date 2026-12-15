@@ -293,6 +293,11 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   clean concrete forms, builds bars with rect_bars/perimeter_bars (cage), tie Av/s from legs and diameter, role/spiral,
   and returns clean_rc settings keyed by section id. 1 test against node oracle (B1 9 bars, S1 8-bar cage, ties, roles).
   Open: seismicCases, rayleighPeriods, floorWeights, drift rows/tables/problems.
+- **D60, seismic load cases (FP14.detailcraft.58).** `cc_detail::frame_concrete::seismic_cases` filters clean concrete floors to
+  model diaphragms, applies loads_asce7::elf per direction (useT/Tx/Ty aware), builds floor_case loads and maps them to node
+  `at` for E{X/Y}{1/2}, with gen 'elf', skipped floors, elfBy and the original refusals (no-floors/no-weights/no-base).
+  1 test against node oracle (V 20000, T 0.1623156923088172, EX1/EX2/EY1/EY2 forces and torsion). Open: rayleighPeriods,
+  floorWeights, drift rows/tables/problems.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
