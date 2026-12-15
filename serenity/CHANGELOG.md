@@ -23,6 +23,7 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.53`: frame-concrete cleanConcrete/material/stiffness/diaphragms/suggestFloors (0.8 SU.1056).
 - `FP14.detailcraft.52`: frame-model axesOf/memberAxes and total-load shares/expansion (0.6 LC.4).
 - `FP14.detailcraft.51`: frame-model cleanFrame, cleanShape and cleanLoad (0.6 LC.4).
 - `FP14.detailcraft.50`: frame-model section properties + analysis analysedLength/sectionsOf (0.6 LC.4).

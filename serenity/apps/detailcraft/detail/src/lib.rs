@@ -45,6 +45,7 @@ pub mod drawings;
 pub mod elevdepth;
 pub mod erection;
 pub mod foundation;
+pub mod frame_concrete;
 pub mod frame_design;
 pub mod frame_design_aisc;
 pub mod frame_design_en;

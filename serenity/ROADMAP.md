@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.53: DetailCraft concrete settings/material/stiffness/diaphragm/floor helpers; 1 test.
 - 2026-12-14 FP14.detailcraft.52: DetailCraft frame member axes and total-load expansion; 1 test.
 - 2026-12-14 FP14.detailcraft.51: DetailCraft frame model cleaning (cleanFrame/cleanShape/cleanLoad); 1 test.
 - 2026-12-14 FP14.detailcraft.50: DetailCraft frame section properties and analysis sections helpers; 2 tests.
