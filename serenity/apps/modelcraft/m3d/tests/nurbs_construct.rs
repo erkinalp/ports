@@ -125,3 +125,22 @@ fn construct_coons() {
     assert_eq!(d, 0.0);
     assert_eq!(p.deg, 1);
 }
+
+#[test]
+fn construct_offset_and_rebuild() {
+    let sq = planar_patch([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]);
+    // offset along the +Z normal by 1: the square moves to z = 1
+    let (o, dev) = offset(&sq, 1.0, 1e-9, 60).unwrap();
+    assert!(dev < 1e-7, "offset deviation {dev}");
+    let p = spoint(&o, 0.5, 0.5);
+    assert!(close3(p, [0.5, 0.5, 1.0], 1e-6), "offset midpoint {p:?}");
+    assert!((area(&o) - 1.0).abs() < 1e-4, "offset area {}", area(&o));
+    let (o0, _) = offset(&sq, 0.0, 1e-9, 60).unwrap();
+    assert!(close3(spoint(&o0, 0.25, 0.75), [0.25, 0.75, 0.0], 1e-6));
+    // rebuild the square with 2x2 degree-1 controls: exact
+    let (r, rdev) = rebuild_surface(&sq, 2, 2, 1, 1).unwrap();
+    assert_eq!((r.deg_u, r.deg_v, r.cvs.len(), r.cvs[0].len()), (1, 1, 2, 2));
+    assert!(rdev < 1e-9, "rebuild deviation {rdev}");
+    assert!(close3(spoint(&r, 0.3, 0.6), [0.3, 0.6, 0.0], 1e-9));
+    assert!((area(&r) - 1.0).abs() < 1e-9);
+}

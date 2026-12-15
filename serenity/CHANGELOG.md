@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 91
+
+- `FP14.modelcraft.91`: **cc-nurbs construct offset and rebuild** (0.8 SU.747b): `offset(s, d, tol, maxCvs)` (reparametrise
+  to [0,1], evaluate point + normal·d, fitSurfaceTo at degree max(3, deg), starting from the surface's control counts) and
+  `rebuild_surface(s, nu, nv, du, dv)` (resample nu*4/nv*4 at least 16 each way, fitSurfaceGrid on clamped uniform
+  knots, midpoint deviation); test offsets the flat unit square by 1 along +Z (midpoint z=1, area 1, deviation < 1e-7),
+  offsets by 0 and rebuilds the square with 2×2 degree-1 controls exactly. All 5 nurbs_construct tests pass. Open:
+  construct network/extend/curveCurve, fit rebuildToTolerance/curveFromPolyline, closestPoint pole handling, the mesh
+  modules; print-split splitForPrint/connectors/numbers/sheet/zip and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 90
 
 - `FP14.modelcraft.90`: **cc-nurbs construct polynomial and Coons** (0.8 SU.747b): `polynomial` (a rational curve fitted

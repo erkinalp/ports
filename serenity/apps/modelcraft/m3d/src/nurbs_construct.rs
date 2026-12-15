@@ -556,3 +556,44 @@ pub fn coons(c0: &Curve, c1: &Curve, d0: &Curve, d1: &Curve, tol: f64) -> Result
     let surface = sum_nets(&ss[0], &ss[1], &ss[2]);
     Ok(Coons { surface, exact: dev == 0.0, deviation: dev, corner_gap: gap })
 }
+
+/// `offset(s, d, {tol, maxCvs})`: a new surface at distance d along the normal, fitted to tolerance.
+pub fn offset(s: &Surface, d: f64, tol: f64, max_cvs: usize) -> Result<(Surface, f64), &'static str> {
+    let s01 = crate::nurbs_surface::reparam(s, (0.0, 1.0), (0.0, 1.0));
+    let du = s.deg_u.max(3);
+    let dv = s.deg_v.max(3);
+    let f = |u: f64, vv: f64| -> [f64; 3] {
+        let p = crate::nurbs_surface::point(&s01, u, vv);
+        let n = crate::nurbs_surface::normal(&s01, u, vv);
+        [p[0] + n[0] * d, p[1] + n[1] * d, p[2] + n[2] * d]
+    };
+    let (surf, dev) = f::fit_surface_to(&f, du, dv, tol, max_cvs, 4, Some((s.cvs.len(), s.cvs[0].len())))?;
+    Ok((surf, dev))
+}
+
+/// `rebuild(s, nu, nv, du, dv)`: resample the surface and fit it on clamped uniform knots (same parameterisation).
+pub fn rebuild_surface(s: &Surface, nu: usize, nv: usize, du: usize, dv: usize) -> Result<(Surface, f64), &'static str> {
+    let s01 = crate::nurbs_surface::reparam(s, (0.0, 1.0), (0.0, 1.0));
+    let su = (nu * 4).max(16);
+    let sv = (nv * 4).max(16);
+    let tu: Vec<f64> = (0..=su).map(|i| i as f64 / su as f64).collect();
+    let tv: Vec<f64> = (0..=sv).map(|j| j as f64 / sv as f64).collect();
+    let q: Vec<Vec<[f64; 3]>> = tu.iter().map(|&u| tv.iter().map(|&v| crate::nurbs_surface::point(&s01, u, v)).collect()).collect();
+    let du2 = du.min(nu.saturating_sub(1));
+    let dv2 = dv.min(nv.saturating_sub(1));
+    let ku = crate::nurbs_basis::clamped_uniform(nu, du2, 0.0, 1.0);
+    let kv = crate::nurbs_basis::clamped_uniform(nv, dv2, 0.0, 1.0);
+    let out = f::fit_surface_grid(&q, &tu, &tv, du2, dv2, &ku, &kv)?;
+    let mut dev = 0.0_f64;
+    for i in 0..su {
+        for j in 0..sv {
+            let u = (i as f64 + 0.5) / su as f64;
+            let v = (j as f64 + 0.5) / sv as f64;
+            let d = v::dist(&crate::nurbs_surface::point(&out, u, v), &crate::nurbs_surface::point(&s01, u, v));
+            if d > dev {
+                dev = d;
+            }
+        }
+    }
+    Ok((out, dev))
+}
