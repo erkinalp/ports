@@ -155,7 +155,8 @@ helpers** (`display_units`, `number_rules_model`, `curtains_model`; display form
 rules JSON, curtains pset text) and **B21 electrical wire** (`elec_wire`; resistance, current, drop/chain, sizes,
 ampacity table, pickSize), **B22 MEP flow** (`mep_flow`; water/duct hydraulic network analysis) and **B23 climate/electrical loads** (`climate`,
 `elec_loads`; scenario parsing/future flood, room load allocation by circuit), **B24 carbon factors** (`carbon_factors`;
-starter factors, row cleaning/merge, JSON/CSV tables, keyword matching). Open: the UI dialogs/panels and storage/event wiring for these engines,
+starter factors, row cleaning/merge, JSON/CSV tables, keyword matching) and **B25 carbon engine** (`carbon`;
+calcCarbon aggregates, problems, CSV). Open: the UI dialogs/panels and storage/event wiring for these engines,
 `curtains-model.js` (IFC pset), `snapPoint`/`model-tools.js` integration, writing number-rule marks into the model,
 `gatherRooms`/`daylightCsv`/solar-day/grid and `gatherEnergy`/`uValues` model walks, class-room crypto/ClassStore, and
 every remaining measured feature of BimCraft's 0.12.1/0.14.0 releases listed in the plan (MEP, electrical, solar PV,
