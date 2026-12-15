@@ -833,6 +833,20 @@ baseline is listed here.
   sweep's assembly and the script corridor ops still carry no CtlEnv; the offset source of another parent is treated as its
   own parent station.
 
+- **The offset-alignment remainder (FP14.civilcraft.55).** `offset_alignment::polyline(max_seg, max_turn)` (the plan points with
+  their own stations: the straight piece's endpoints, chords by the turn and the length on the curved / tapered pieces);
+  `to_alignment()` (a constant offset on a line is an exact line; on an arc the exact concentric arc with radius `r ± o`
+  and the parent's centre; anything else chords of at most 1/2880 radian of turn with the exact piece lengths);
+  `station_offset_at(x, y)` (`to_alignment().station_offset` refined by bisection on `(P(s) − q)·tangent` inside
+  `±0.001·length`, then off / parentOff / z / dir / dist / outside); the project install `project_offset_alignment(rec)`
+  (built against the parent alignment and design profile; ok, errors, id, name, parent, start, end, length, S0, S1, facts),
+  `project_offset_alignments()` (`{rec, oa, parent}` per `state.offsetAlignments` record, oa null when the parent is gone)
+  and `project_offset_deps()` (the state list as the memo string). 2 more tests (`tests/offset_alignment.rs`): the polyline,
+  the Alignment form (the straight's two points, the exact concentric arc), `pointAt(500)` → `stationOffsetAt` back to
+  station 500 / off 0, the point 5 right → off 5 / parentOff 17, the station inverse; the project install's build, list
+  and deps. Open: the spiral parent kinds (the Rust `Alignment` has no spiral element), the offset source of another
+  parent, the feature-template / script control env.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

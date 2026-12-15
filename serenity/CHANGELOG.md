@@ -28,6 +28,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Offset-alignment remainder** (`FP14.civilcraft.55`): polyline, toAlignment (the exact line / concentric arc / chords),
+  stationOffsetAt and the project install (offsetAlignment, offsetAlignments, offsetDeps); 2 tests.
 - **Project-level point controls** (`FP14.civilcraft.54`): the project's templates now reach the corridor assembly, and the
   three-road test grades the own-alignment, offset-alignment and super-elevation controls with their info.controls rows;
   3 tests.

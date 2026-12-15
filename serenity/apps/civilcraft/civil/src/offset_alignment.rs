@@ -14,7 +14,9 @@
     clippy::needless_range_loop,
     clippy::cast_precision_loss,
     clippy::excessive_precision,
-    clippy::needless_borrow
+    clippy::needless_borrow,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss
 )]
 
 use crate::alignment::{Alignment, Element};
@@ -476,6 +478,188 @@ impl OffsetAlignment {
             .collect();
         (pts.len() >= 2).then(|| build_profile(&pts))
     }
+    /// `polyline(maxSeg, maxTurn)`: the offset line as plan points with their own stations.
+    pub fn polyline(&self, max_seg: f64, max_turn: f64) -> Vec<Value> {
+        if !self.ok() {
+            return Vec::new();
+        }
+        let ang_diff = |a: f64, b: f64| -> f64 {
+            let mut d = a - b;
+            while d > std::f64::consts::PI {
+                d -= 2.0 * std::f64::consts::PI;
+            }
+            while d < -std::f64::consts::PI {
+                d += 2.0 * std::f64::consts::PI;
+            }
+            d
+        };
+        let mut out: Vec<Value> = Vec::new();
+        for p in &self.pieces {
+            let (ax, ay, adir, _) = self.geom(p, p.a);
+            let (bx, by, bdir, _) = self.geom(p, p.b);
+            if out.is_empty() {
+                out.push(json!({ "x": ax, "y": ay, "sta": self.start + p.cum0 }));
+            }
+            let mut n = 1.0f64;
+            if !p.chord {
+                let (_, _, mdir, _) = self.geom(p, (p.a + p.b) / 2.0);
+                let turn = ang_diff(mdir, adir).abs() + ang_diff(bdir, mdir).abs();
+                n = 1.0f64.max((turn / max_turn).ceil()).max(if max_seg.is_finite() { (p.len / max_seg).ceil() } else { 1.0 });
+            } else if max_seg.is_finite() {
+                n = 1.0f64.max((p.len / max_seg).ceil());
+            }
+            let ni = n.max(1.0) as usize;
+            for k in 1..=ni {
+                let x = p.a + ((p.b - p.a) * k as f64) / ni as f64;
+                let (gx, gy, _, _) = if k == ni { (bx, by, bdir, 0.0) } else { self.geom(p, x) };
+                let inc = if k == ni {
+                    p.len
+                } else if p.const_speed || p.chord {
+                    p.speed * (x - p.a)
+                } else {
+                    gauss(&|q| self.speed(p, q), p.a, x, 8)
+                };
+                out.push(json!({ "x": gx, "y": gy, "sta": self.start + p.cum0 + inc }));
+            }
+        }
+        out
+    }
+    /// `toAlignment()`: the offset line as an `Alignment` (an exact line for a constant offset on a line, an exact
+    /// concentric arc on an arc, chords of at most 1/2880 radian of turn otherwise).
+    pub fn to_alignment(&self) -> Option<Alignment> {
+        if !self.ok() {
+            return None;
+        }
+        let mut els: Vec<Element> = Vec::new();
+        for p in &self.pieces {
+            let sta = self.start + p.cum0;
+            let (ax, ay, adir, _) = self.geom(p, p.a);
+            let (bx, by, bdir, _) = self.geom(p, p.b);
+            let el = p.el.clone();
+            if !p.chord && p.g.o0 == p.g.o1 {
+                if let Some(e @ Element::Line { .. }) = &el {
+                    let _ = e;
+                    els.push(Element::Line { p0: P2 { x: ax, y: ay }, p1: P2 { x: bx, y: by }, dir: adir, sta, len: p.len });
+                    continue;
+                }
+                if let Some(Element::Arc(e)) = &el {
+                    let o = p.g.o0;
+                    let r = if e.ccw { e.r + o } else { e.r - o };
+                    let c = e.c;
+                    let a0 = (ay - c.y).atan2(ax - c.x);
+                    let delta = p.len / r;
+                    els.push(Element::Arc(crate::alignment::Arc {
+                        p0: P2 { x: ax, y: ay },
+                        p1: P2 { x: bx, y: by },
+                        c,
+                        r,
+                        ccw: e.ccw,
+                        delta,
+                        a0,
+                        sta,
+                        len: p.len,
+                        pi: P2 { x: ax, y: ay },
+                        pi_index: e.pi_index,
+                        t: r * (delta / 2.0).tan(),
+                        e: r * (1.0 / (delta / 2.0).cos() - 1.0),
+                        m: r * (1.0 - (delta / 2.0).cos()),
+                        chord: 2.0 * r * (delta / 2.0).sin(),
+                        dir_in: adir,
+                        dir_out: bdir,
+                    }));
+                    continue;
+                }
+            }
+            if p.chord || matches!(p.el, Some(Element::Line { .. })) && p.g.tr != "curve" {
+                els.push(Element::Line {
+                    p0: P2 { x: ax, y: ay },
+                    p1: P2 { x: bx, y: by },
+                    dir: (by - ay).atan2(bx - ax),
+                    sta,
+                    len: p.len,
+                });
+                continue;
+            }
+            // chords of at most 1/2880 radian of turn
+            let (_, _, mdir, _) = self.geom(p, (p.a + p.b) / 2.0);
+            let ad = |a: f64, b: f64| -> f64 {
+                let mut d = a - b;
+                while d > std::f64::consts::PI {
+                    d -= 2.0 * std::f64::consts::PI;
+                }
+                while d < -std::f64::consts::PI {
+                    d += 2.0 * std::f64::consts::PI;
+                }
+                d
+            };
+            let turn = ad(mdir, adir).abs() + ad(bdir, mdir).abs();
+            let n = (turn / (std::f64::consts::PI / 2880.0)).ceil().max(1.0) as usize;
+            let (mut qx, mut qy) = (ax, ay);
+            let mut cs = sta;
+            for k in 1..=n {
+                let x = p.a + ((p.b - p.a) * k as f64) / n as f64;
+                let (gx, gy, _, _) = if k == n { (bx, by, bdir, 0.0) } else { self.geom(p, x) };
+                let end = if k == n {
+                    sta + p.len
+                } else if p.const_speed {
+                    sta + p.speed * (x - p.a)
+                } else {
+                    sta + gauss(&|z| self.speed(p, z), p.a, x, 8)
+                };
+                els.push(Element::Line {
+                    p0: P2 { x: qx, y: qy },
+                    p1: P2 { x: gx, y: gy },
+                    dir: (gy - qy).atan2(gx - qx),
+                    sta: cs,
+                    len: end - cs,
+                });
+                qx = gx;
+                qy = gy;
+                cs = end;
+            }
+        }
+        Some(Alignment::new(els, self.start, Vec::new(), Vec::new()))
+    }
+    /// `stationOffsetAt(x, y)`: the nearest place on the offset line to a plan point.
+    pub fn station_offset_at(&self, x: f64, y: f64) -> Value {
+        if !self.ok() {
+            return Value::Null;
+        }
+        let Some(al) = self.to_alignment() else { return Value::Null };
+        let Some(r) = al.station_offset(x, y) else { return Value::Null };
+        let h = (self.length * 1e-3).max(1e-6);
+        let f = |s: f64| -> f64 {
+            let g = self.point_at(s);
+            let gx = g.get("x").and_then(Value::as_f64).unwrap_or(0.0);
+            let gy = g.get("y").and_then(Value::as_f64).unwrap_or(0.0);
+            let gd = g.get("dir").and_then(Value::as_f64).unwrap_or(0.0);
+            (gx - x) * gd.cos() + (gy - y) * gd.sin()
+        };
+        let mut lo = self.start.max(r.sta - h);
+        let mut hi = self.end.min(r.sta + h);
+        let mut s = r.sta;
+        if f(lo) < 0.0 && f(hi) > 0.0 {
+            for _ in 0..80 {
+                s = (lo + hi) / 2.0;
+                if f(s) < 0.0 {
+                    lo = s;
+                } else {
+                    hi = s;
+                }
+            }
+            s = (lo + hi) / 2.0;
+        }
+        let g = self.point_at(s);
+        let gx = g.get("x").and_then(Value::as_f64).unwrap_or(0.0);
+        let gy = g.get("y").and_then(Value::as_f64).unwrap_or(0.0);
+        let gd = g.get("dir").and_then(Value::as_f64).unwrap_or(0.0);
+        let psta = g.get("psta").and_then(Value::as_f64).unwrap_or(s);
+        let parent_off = self.as_offset(x, y, psta);
+        let off = (x - gx) * gd.sin() - (y - gy) * gd.cos();
+        let along = (x - gx) * gd.cos() + (y - gy) * gd.sin();
+        json!({ "sta": s, "psta": psta, "off": off, "parentOff": parent_off, "x": gx, "y": gy, "dir": gd, "z": g.get("z").cloned().unwrap_or(Value::Null),
+            "dist": (x - gx).hypot(y - gy), "outside": (s <= self.start + 1e-9 && along < -1e-9) || (s >= self.end - 1e-9 && along > 1e-9) })
+    }
     /// `facts()`.
     pub fn facts(&self) -> Option<Value> {
         if !self.ok() {
@@ -735,4 +919,37 @@ fn chord_speed(oa: &OffsetAlignment, g: &G) -> f64 {
     let q0 = P2 { x: a.x + g.o0 * a.dir.sin(), y: a.y - g.o0 * a.dir.cos() };
     let q1 = P2 { x: b.x + g.o1 * b.dir.sin(), y: b.y - g.o1 * b.dir.cos() };
     (q1.x - q0.x).hypot(q1.y - q0.y) / (g.s1 - g.s0)
+}
+
+/// `Project.prototype.offsetAlignment(rec)`: the offset alignment record built against its parent alignment and design
+/// profile (the project install of WB.11).
+pub fn project_offset_alignment(project: &mut crate::project::Project, rec: &Value) -> Value {
+    let parent_id = rec.get("parent").and_then(Value::as_str).unwrap_or("");
+    let als = arr(project.state.get("alignments")).to_vec();
+    let Some(a) = als.iter().find(|a| a.get("id").and_then(Value::as_str) == Some(parent_id)) else { return Value::Null };
+    let al = project.alignment(a);
+    let prof = project.design_profile(a);
+    let oa = build_offset_alignment(rec, Some(&al), Some(&prof));
+    json!({ "ok": oa.ok(), "errors": oa.errors, "id": oa.id, "name": oa.name, "parent": oa.parent, "start": oa.start, "end": oa.end,
+        "length": oa.length, "S0": oa.s0, "S1": oa.s1, "facts": oa.facts() })
+}
+
+/// `Project.prototype.offsetAlignments()`: `{rec, oa}` for every offset alignment of the project (the built object, or
+/// null when its parent is gone), and the parent alignment's state object.
+pub fn project_offset_alignments(project: &mut crate::project::Project) -> Vec<Value> {
+    let recs = arr(project.state.get("offsetAlignments")).to_vec();
+    let als = arr(project.state.get("alignments")).to_vec();
+    let parents: Vec<(String, std::sync::Arc<Alignment>, std::sync::Arc<Profile>)> =
+        als.iter().map(|a| (crate::js::string_of(a.get("id")), project.alignment(a), project.design_profile(a))).collect();
+    recs.iter().map(|rec| {
+        let parent_id = rec.get("parent").and_then(Value::as_str).unwrap_or("");
+        let built = parents.iter().find(|(id, _, _)| id == parent_id).map(|(_, al, pr)| build_offset_alignment(rec, Some(al), Some(pr)));
+        let parent = als.iter().find(|a| a.get("id").and_then(Value::as_str) == Some(parent_id)).cloned().unwrap_or(Value::Null);
+        json!({ "rec": rec, "oa": built.as_ref().map_or(Value::Null, |oa| json!({ "ok": oa.ok(), "errors": oa.errors, "id": oa.id, "name": oa.name, "parent": oa.parent, "start": oa.start, "end": oa.end, "length": oa.length, "S0": oa.s0, "S1": oa.s1, "facts": oa.facts() })), "parent": parent })
+    }).collect()
+}
+
+/// `Project.prototype.offsetDeps()`: the state's offset alignments as a string (the memo dependency).
+pub fn project_offset_deps(project: &crate::project::Project) -> String {
+    serde_json::to_string(project.state.get("offsetAlignments").unwrap_or(&Value::Null)).unwrap_or_default()
 }

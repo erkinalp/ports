@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.civilcraft.55: the offset-alignment remainder — polyline, toAlignment (exact line / concentric arc / chords), stationOffsetAt and the project install (offsetAlignment / offsetAlignments / offsetDeps); 2 tests.
 - 2026-12-15 FP14.civilcraft.54: the project-level point-control test (own alignment, offset alignment source, super-elevation table; info.controls rows) and the project template injection into the corridor assembly; 3 tests.
 - 2026-12-15 FP14.civilcraft.53: the corridor control wiring — Assembly pc + CtlEnv, compute_graded builds the env, walk_templates_side resolves ctl and calls eval_template with the real ControlHook, shared log and info.controls.
 - 2026-12-15 FP14.civilcraft.52: the templates control hook (eval_template control parameter, the point ctl mark) and the use ctl in clean_use; 2 tests.

@@ -195,3 +195,62 @@ fn the_cleaner_and_the_bad_tables() {
     let name = c["name"].as_str().unwrap_or("");
     assert!(!name.contains('\u{7}'), "control characters cleaned");
 }
+
+#[test]
+fn the_polyline_to_alignment_and_projection() {
+    let s = straight();
+    let o = build_offset_alignment(&mk(json!([{ "sta": 0, "off": 12 }]), None, json!({})), Some(&s), None);
+    let pl = o.polyline(f64::INFINITY, std::f64::consts::PI / 360.0);
+    assert!(pl.len() >= 2, "the offset line's plan points");
+    near(pl[0]["y"].as_f64().unwrap(), -12.0, 1e-9, "the offset line is 12 right");
+    near(pl[pl.len() - 1]["sta"].as_f64().unwrap(), o.length, 1e-9, "the last station is the length");
+    let al = o.to_alignment().expect("the Alignment form");
+    near(al.end - al.start, o.length, 1e-9, "the Alignment form has the same length");
+    near(pl.len() as f64, 2.0, 1e-9, "a straight constant offset is one line: two points");
+    // the concentric arc is one exact arc
+    let left = arc_left();
+    let oa = build_offset_alignment(&mk(json!([{ "sta": 0, "off": 20 }]), None, json!({})), Some(&left), None);
+    let aa = oa.to_alignment().expect("the arc's Alignment form");
+    let arc = aa
+        .elements
+        .iter()
+        .find_map(|e| if let cc_civil::alignment::Element::Arc(a) = e { Some(a.clone()) } else { None })
+        .expect("an arc element");
+    near(arc.r, 520.0, 1e-9, "the concentric arc radius");
+    near(arc.c.x, 500.0, 1e-9, "the same centre x");
+    near(arc.c.y, 500.0, 1e-9, "the same centre y");
+    near(aa.end - aa.start, oa.length, 1e-9, "and the same length");
+    // pointAt(500) then stationOffsetAt gives the same station and offset 0
+    let q = o.point_at(500.0);
+    let back = o.station_offset_at(q["x"].as_f64().unwrap(), q["y"].as_f64().unwrap());
+    near(back["sta"].as_f64().unwrap(), 500.0, 1e-6, "the station comes back");
+    assert!(back["off"].as_f64().unwrap().abs() < 1e-6, "offset 0 on the line");
+    // a point 5 to the right of the offset line: off 5, parentOff 17
+    let p2 = o.station_offset_at(500.0, -17.0);
+    near(p2["off"].as_f64().unwrap(), 5.0, 1e-6, "5 right of the offset line");
+    near(p2["parentOff"].as_f64().unwrap(), 17.0, 1e-6, "17 right of the parent");
+    // the parent / own stationing inverses
+    let ps = o.parent_station_of(777.7).unwrap();
+    near(o.station_of_parent(ps).unwrap(), 777.7, 1e-9, "stationOfParent and parentStationOf are inverses");
+}
+
+#[test]
+fn the_project_install_builds_and_lists_the_offsets() {
+    let mut p = cc_civil::project::Project::new();
+    p.change("offsets", &mut |s| {
+        s["alignments"] = json!([{ "id": "a1", "name": "Road", "start": 0,
+            "pis": [{ "x": 0, "y": 0, "r": 0 }, { "x": 1000, "y": 0, "r": 0 }],
+            "pvis": [{ "sta": 0, "z": 100, "L": 0 }, { "sta": 1000, "z": 100, "L": 0 }] }]);
+        s["offsetAlignments"] = json!([{ "id": "oa1", "name": "Left edge", "parent": "a1", "hz": [{ "sta": 0, "off": -14 }, { "sta": 1000, "off": -20 }], "vt": [{ "sta": 0, "slope": 0.03 }] }]);
+    });
+    let rec = p.state["offsetAlignments"][0].clone();
+    let one = project_offset_alignment(&mut p, &rec);
+    assert_eq!(one["ok"], json!(true), "{one}");
+    near(one["length"].as_f64().unwrap(), 1000.0_f64.hypot(6.0), 1e-6, "the offset line's length (a taper from -14 to -20)");
+    let list = project_offset_alignments(&mut p);
+    assert_eq!(list.len(), 1, "one offset alignment");
+    assert_eq!(list[0]["oa"]["ok"], json!(true));
+    assert_eq!(list[0]["parent"]["id"], json!("a1"));
+    let deps = project_offset_deps(&p);
+    assert!(deps.contains("hz") && deps.contains("oa1"), "the deps carry the state's offset alignments: {deps}");
+}
