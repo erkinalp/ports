@@ -40,6 +40,7 @@ pub mod carbon;
 pub mod carbon_factors;
 pub mod clipboard;
 pub mod collate;
+pub mod fixedqty;
 pub mod formula;
 pub mod geom;
 pub mod i18n;

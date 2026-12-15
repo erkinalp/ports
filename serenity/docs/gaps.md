@@ -16,6 +16,16 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   1,441 es-MX keys) are laid over the frozen 0.5 catalogs. Open: the Properties/Pages labels and the summary
   workbook/report columns. `cargo check -p cc-ui-egui` clean.
 
+- **K.18, quantities from another app (0.6 TK.5+, 0.12 CL).** `cc_takeoff::fixedqty` is `fixedqty.js`: `read_quantities`
+  (the `cadcraft-quantities` format/version/app checks, item keys, the fixed unit list, qty 0..1e12 and whole numbers for
+  `as: count`, the skipped count, the 500-item cap, duplicate keys, the `made` ISO check), `find_imported` (same app,
+  project and key, case-insensitive), `import_quantities` (one undo step: new keys become typed quantities or 0.12 count
+  items with `given` and the origin, a known key updates its qty and unit in place keeping the estimator's name, a count
+  follows the file's name/count, `same`/`unitChanged`/`ids`, nothing new → no undo step) and `origin_text` (the
+  "From CivilCraft, …" words from the catalog). Two tests (`tests/fixedqty.rs`) — the read cases and the import/update/
+  re-run/count cases pinned against the JS module run under node (FP14.takeoffcraft.14). Open: the commands/UI, the
+  `note` field on items, the other import paths and the tag-schedule CSV (`tagqty`).
+
 - **K.17, typed quantities (0.6 TK.5+): the `fixed` item type.** `fixed` is now a fourth item type in `cc_takeoff::model`:
   `kinds_of` returns none for it (so a mark on it is refused, and an item with marks cannot become one via `update_item`'s
   `err.item.type` guard); `vars_of("fixed")` is `Q`; `normal_item` keeps its own `qty` (0..1e12, else 0), a valid bid

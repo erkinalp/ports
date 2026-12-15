@@ -21,6 +21,19 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: quantities from another app
+
+- **`cc_takeoff::fixedqty`** (`apps/takeoffcraft/takeoff/src/fixedqty.rs`, TakeoffCraft 0.14.0's `fixedqty.js`, 0.6 TK.5+ /
+  0.12 CL): `read_quantities` (the `cadcraft-quantities` file validated: format, version, app, made time, item keys, the
+  fixed unit list, qty bounds, whole numbers for `as: count`, duplicates, the skipped count, the 500-item cap),
+  `find_imported`, `import_quantities` (ONE undo step: a new key becomes a typed quantity or a count item with `given`,
+  each carrying the origin; a known key updates its qty and unit in place and keeps the estimator's name; a count item
+  follows the file's name/count; `added`/`updated`/`same`/`unitChanged`/`ids`; nothing new → no undo step) and
+  `origin_text` ("From CivilCraft, Flat site (earthwork:cut), 2026-10-18"). `units_for("fixed")` takes the full 0.14
+  list (incl. lb, TON, kg, t, ac, ha).
+- **Tests**: `tests/fixedqty.rs` — 2 tests pinned against the JS module run under node (the read cases and the import/
+  update/re-run/count cases). The full cc-takeoff suite passes.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: given counts and the typed quantity in its bid area
 
 - **`cc_takeoff::model`** further: `quantities` sets `Q.fixed` for a typed quantity — its qty unless the bid area /
