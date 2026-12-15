@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Full GIS symbology editor** (`FP14.civilcraft.41`): method, classes, point size, polygon fill, legend, ramp strip, the
+  compiled-class preview with swatches / labels / counts and the colour-blindness simulation strip and swatches; map
+  layers confirmed in `civilmaps.rs`.
 - **GIS tools dialog** (`FP14.civilcraft.40`): `civil.gis.tools` opens the Analysis / Table / Symbology / Layers tabs (buffer,
   calculate geometry, dissolve, intersect / join, select, from selection, statistics; the table grid, cell edit, field
   add / remove / rename, calculate, CSV report and save; symbology mode / field / ramp / classes; add empty layers, move

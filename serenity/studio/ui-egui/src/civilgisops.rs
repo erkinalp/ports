@@ -277,7 +277,14 @@ pub struct GisToolsDlg {
     pub mode: usize,
     pub ramp: usize,
     pub classes: usize,
+    pub method: usize,
     pub reverse: bool,
+    pub cvd: usize,
+    pub size_field: String,
+    pub size_min: String,
+    pub size_max: String,
+    pub fill: bool,
+    pub legend: bool,
     pub dx: String,
     pub dy: String,
     pub new_name: String,
@@ -500,8 +507,10 @@ pub fn tools_window(cv: &mut CivilView, ctx: &egui::Context, tk: &crate::theme::
                 }
             }
             2 => {
+                let modes = ["single", "categorized", "graduated"];
+                let ramps = gs::ramp_ids();
+                let methods = ["equal", "quantile", "natural"];
                 ui.horizontal(|ui| {
-                    let modes = ["single", "categorized", "graduated"];
                     egui::ComboBox::from_id_salt("gis_sym_mode").selected_text(modes.get(dlg.mode).copied().unwrap_or("single")).show_ui(ui, |ui| {
                         for (k, m) in modes.iter().enumerate() {
                             if ui.selectable_label(dlg.mode == k, *m).clicked() {
@@ -510,7 +519,6 @@ pub fn tools_window(cv: &mut CivilView, ctx: &egui::Context, tk: &crate::theme::
                         }
                     });
                     { let lid = dlg.layer.clone(); pick_field(ui, cv, &lid, &mut dlg, "sym"); };
-                    let ramps = gs::ramp_ids();
                     egui::ComboBox::from_id_salt("gis_sym_ramp").selected_text(ramps.get(dlg.ramp).copied().unwrap_or("viridis")).show_ui(ui, |ui| {
                         for (k, r) in ramps.iter().enumerate() {
                             if ui.selectable_label(dlg.ramp == k, *r).clicked() {
@@ -518,16 +526,85 @@ pub fn tools_window(cv: &mut CivilView, ctx: &egui::Context, tk: &crate::theme::
                             }
                         }
                     });
-                    ui.label("classes");
-                    ui.add(egui::Slider::new(&mut dlg.classes, 2..=9));
+                    if dlg.mode == 2 {
+                        ui.label("method");
+                        egui::ComboBox::from_id_salt("gis_sym_method").selected_text(methods.get(dlg.method).copied().unwrap_or("quantile")).show_ui(ui, |ui| {
+                            for (k, m) in methods.iter().enumerate() {
+                                if ui.selectable_label(dlg.method == k, *m).clicked() {
+                                    dlg.method = k;
+                                }
+                            }
+                        });
+                        ui.label("classes");
+                        ui.add(egui::Slider::new(&mut dlg.classes, 2..=9));
+                    }
                     ui.checkbox(&mut dlg.reverse, "reverse");
+                });
+                // the ramp's colours, and the colour-blindness simulations
+                let kcol = if dlg.mode == 1 { 8 } else { dlg.classes.max(2) };
+                let cols = gs::ramp_colors(ramps.get(dlg.ramp).copied().unwrap_or("viridis"), kcol, dlg.reverse);
+                ui.horizontal(|ui| {
+                    ui.label("ramp");
+                    for c in &cols {
+                        let (rect, _) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
+                        ui.painter().rect_filled(rect, 0.0, hex_color(c));
+                    }
+                });
+                ui.horizontal(|ui| {
+                    ui.label("CVD");
+                    for (k, kind) in ["protan", "deutan", "tritan"].iter().enumerate() {
+                        if ui.selectable_label(dlg.cvd == k + 1, *kind).clicked() {
+                            dlg.cvd = if dlg.cvd == k + 1 { 0 } else { k + 1 };
+                        }
+                    }
+                    if dlg.cvd > 0 {
+                        let kind = ["protan", "deutan", "tritan"].get(dlg.cvd - 1).copied().unwrap_or("deutan");
+                        for c in &cols {
+                            let sim = gs::cvd_simulate(c, kind);
+                            let (rect, _) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), egui::Sense::hover());
+                            ui.painter().rect_filled(rect, 0.0, hex_color(&sim));
+                        }
+                    }
+                });
+                // size (points) and fill / legend
+                let geom = cv.gis_layers().into_iter().find(|l| l.id == dlg.layer).map(|l| l.geom).unwrap_or_default();
+                if geom == "pt" {
+                    let num_fields: Vec<String> = arr(cv.project.state.get("gis").and_then(|g| g.get("layers")))
+                        .iter()
+                        .find(|l| l.get("id").and_then(Value::as_str) == Some(dlg.layer.as_str()))
+                        .map(|l| arr(l.get("fields")).iter().filter(|f| f.get("type").and_then(Value::as_str) == Some("number")).filter_map(|f| f.get("name").and_then(Value::as_str).map(str::to_string)).collect())
+                        .unwrap_or_default();
+                    ui.horizontal(|ui| {
+                        ui.label("size field");
+                        egui::ComboBox::from_id_salt("gis_sym_size").selected_text(if dlg.size_field.is_empty() { "—".into() } else { dlg.size_field.clone() }).show_ui(ui, |ui| {
+                            if ui.selectable_label(dlg.size_field.is_empty(), "—").clicked() {
+                                dlg.size_field.clear();
+                            }
+                            for f in &num_fields {
+                                if ui.selectable_label(dlg.size_field == *f, f).clicked() {
+                                    dlg.size_field = f.clone();
+                                }
+                            }
+                        });
+                        ui.label("min");
+                        ui.add(egui::TextEdit::singleline(&mut dlg.size_min).desired_width(40.0));
+                        ui.label("max");
+                        ui.add(egui::TextEdit::singleline(&mut dlg.size_max).desired_width(40.0));
+                    });
+                }
+                ui.horizontal(|ui| {
+                    if geom == "pg" {
+                        ui.checkbox(&mut dlg.fill, "fill polygons");
+                    }
+                    ui.checkbox(&mut dlg.legend, "legend");
                     if ui.button("Apply").clicked() {
                         let mode = modes.get(dlg.mode).copied().unwrap_or("single");
                         let ramp = ramps.get(dlg.ramp).copied().unwrap_or("viridis");
-                        let mut sym = json!({ "mode": mode, "field": dlg.field, "ramp": ramp, "classes": dlg.classes.max(2), "reverse": dlg.reverse });
-                        if mode == "single" {
-                            sym = json!({ "mode": "single", "fill": true });
-                        }
+                        let method = methods.get(dlg.method).copied().unwrap_or("quantile");
+                        let sizef = if dlg.size_field.is_empty() { 0.6 } else { dlg.size_min.trim().parse::<f64>().unwrap_or(0.6) };
+                        let sizem = dlg.size_max.trim().parse::<f64>().unwrap_or(3.0);
+                        let sym = json!({ "mode": mode, "field": dlg.field, "ramp": ramp, "method": method, "classes": dlg.classes.max(2),
+                            "reverse": dlg.reverse, "sizeField": dlg.size_field, "sizeMin": sizef, "sizeMax": sizem, "fill": dlg.fill, "legend": dlg.legend });
                         if let Err(e) = table_command(cv, &json!({ "symbology": { "id": dlg.layer, "symbology": sym } }).to_string()) {
                             cv.message = e;
                         } else {
@@ -538,6 +615,56 @@ pub fn tools_window(cv: &mut CivilView, ctx: &egui::Context, tk: &crate::theme::
                         let _ = table_command(cv, &json!({ "symbology": { "id": dlg.layer, "symbology": Value::Null } }).to_string());
                     }
                 });
+                // the preview: the cleaned classes with swatches and counts
+                let mode = modes.get(dlg.mode).copied().unwrap_or("single");
+                let ramp = ramps.get(dlg.ramp).copied().unwrap_or("viridis");
+                let method = methods.get(dlg.method).copied().unwrap_or("quantile");
+                let raw = json!({ "mode": mode, "field": dlg.field, "ramp": ramp, "method": method, "classes": dlg.classes.max(2),
+                    "reverse": dlg.reverse, "sizeField": dlg.size_field, "sizeMin": 0.6, "sizeMax": 3.0, "fill": dlg.fill, "legend": dlg.legend });
+                if let Some(eng) = run::engine_layer(&cv.project, &dlg.layer) {
+                    let fields = arr(eng.get("fields")).to_vec();
+                    if let Some(clean) = gs::clean_symbology(Some(&raw), &Value::Array(fields)) {
+                        let feats = arr(eng.get("features"));
+                        let c = gs::compile(&json!({ "name": eng.get("name"), "geom": eng.get("geom"), "fields": eng.get("fields"), "symbology": clean }), feats, "#1e48c8");
+                        let classes = arr(c.get("classes")).to_vec();
+                        if !classes.is_empty() {
+                            egui::ScrollArea::vertical().max_height(140.0).show(ui, |ui| {
+                                for k in &classes {
+                                    ui.horizontal(|ui| {
+                                        let (rect, _) = ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::hover());
+                                        ui.painter().rect_filled(rect, 0.0, hex_color(k.get("color").and_then(Value::as_str).unwrap_or("#000000")));
+                                        let lab = match k.get("kind").and_then(Value::as_str) {
+                                            Some("none") => "(no value)".to_string(),
+                                            Some("other") => format!("(other {})", k.get("n").and_then(Value::as_u64).unwrap_or(0)),
+                                            _ => {
+                                                let s = cc_civil::js::string_of(k.get("label"));
+                                                if s.is_empty() { "(blank)".to_string() } else { s }
+                                            }
+                                        };
+                                        ui.label(format!("{lab}  ({})", k.get("count").and_then(Value::as_u64).unwrap_or(0)));
+                                        if dlg.cvd > 0 {
+                                            let kind = ["protan", "deutan", "tritan"].get(dlg.cvd - 1).copied().unwrap_or("deutan");
+                                            let sim = gs::cvd_simulate(k.get("color").and_then(Value::as_str).unwrap_or("#000000"), kind);
+                                            let (r2, _) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), egui::Sense::hover());
+                                            ui.painter().rect_filled(r2, 0.0, hex_color(&sim));
+                                        }
+                                    });
+                                }
+                            });
+                        }
+                        let note = cc_civil::js::string_of(c.get("note"));
+                        if !note.is_empty() {
+                            ui.label(egui::RichText::new(note).small().color(tk.text_dim));
+                        }
+                        if feats.len() > 200_000 {
+                            ui.label(egui::RichText::new("too many features to colour").small().color(tk.text_dim));
+                        }
+                    } else if mode == "single" {
+                        ui.label(egui::RichText::new("no symbology: plain layer colour").small().color(tk.text_dim));
+                    } else {
+                        ui.label(egui::RichText::new("pick a field for this mode").small().color(tk.text_dim));
+                    }
+                }
                 if let Some(l) = cv.gis_layers().into_iter().find(|l| l.id == dlg.layer) {
                     ui.label(egui::RichText::new(format!("layer: {} · geom {} · fields {}", l.name, l.geom, l.fields.len())).small().color(tk.text_dim));
                 }
@@ -625,4 +752,14 @@ fn transform_one(cv: &mut CivilView, id: &str, dx: f64, dy: f64) -> bool {
         Some(map)
     });
     ok
+}
+
+fn hex_color(h: &str) -> egui::Color32 {
+    let s = h.trim_start_matches('#');
+    if s.len() == 6
+        && let Ok(n) = u32::from_str_radix(s, 16)
+    {
+        return egui::Color32::from_rgb(((n >> 16) & 255) as u8, ((n >> 8) & 255) as u8, (n & 255) as u8);
+    }
+    egui::Color32::GRAY
 }

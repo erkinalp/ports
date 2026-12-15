@@ -627,6 +627,19 @@ baseline is listed here.
   the picture cache), the separate `gis-vector-ui.js` add-layer / move-layer import dialogs (the vector import dialog is
   already ported), and the full class-break editor / colour-blindness preview the symbology tab does not show.
 
+- **The full symbology editor (FP14.civilcraft.41).** The GIS tools Symbology tab now has the method (equal / quantile /
+  natural breaks), the class count, reverse, and for point layers the size field (numeric fields) with min / max; fill
+  polygons for polygon layers and the legend checkbox; the ramp colour strip drawn from `ramp_colors`; the compiled-class
+  preview (each class's swatch, label or no-value / other / blank wording and count, the approx / other note, the
+  too-many-features word) through `cleanSymbology` + `compile`; and the colour-blindness preview: the protan / deutan /
+  tritan choice draws the ramp's simulated strip and a simulated swatch beside each class through `cvd_simulate`. The
+  Apply writes the full spec via the layer's symbology (one undo step). Map layers are already ported in
+  `civilmaps.rs` (the Map dialog, `maps_cmd`, XYZ / WMTS / WMS / ArcGIS tiles, pictures with world files, underlay and
+  the picture cache); the vector layer add / move flows live in the GIS tools Layers tab and `civil.gis.move`, and the
+  vector import dialog in `civilgis.rs`. Open: the analysis selection overlay on the plan and the full analysis-tab
+  layouts (the tools dialog gives one compact form), the virtualised attribute table beyond the first 100 rows, and
+  manual class-break editing (the JS derives breaks only from the method and class count).
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
