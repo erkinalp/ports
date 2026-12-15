@@ -242,7 +242,19 @@ baseline is listed here.
   a design terrain is now a grading item of kind `terrain` in the proposed surface (`terrain_patch` = `piecePatch`:
   outer region, clipped breaklines, points, hole insets `insetRing`), `terrainContours` / `terrainViews3d` (contours by
   the display interval) and `terrainTriangleItems` (C-TOPO-TINN plan edges) are in, `grade_deps` includes the terrain
-  deps. Open still: feature groups as terrain objects. **Updated by FP14.civilcraft.25:** corridor alignments are terrain objects:
+  deps. **Updated by FP14.civilcraft.26:** feature groups — `cc_civil::feature_groups` is `feature-groups.js` (0.13 FX.777):
+  `cleanGroup` (untrusted: line / point / template members, ids, boundary, name), `membersOf`, `groupAsTerrain`,
+  `groupDeps`, `groupBuilt` (a group is a terrain made of its lines and points — `buildTerrain`), `groupOutline`; the
+  project file reads and writes `featureGroups` (ids `fg<n>` from seq, a repeated id dropped, a missing one made new),
+  `groupDeps` joins `grade_deps`, groups are grading items of kind `group` (one merge item each; `InfoOnly` with
+  proposedFrom terrains), `designObjects` lists groups and `objectPart("group", id)` returns the group's own build, so a
+  terrain can hold a group and the joined/multi-piece grading lays it in; `civil.featuregroup` (`set` / `remove` /
+  `build` / `list`) with a UI command test. Tests from test-civilcraft-groups-1203.mjs: one closed-line group (area 1,600,
+  16 edge points, 14 triangles, flat 102, grading item kind group, fill 3,200 within 25, outline 4 corners, off/undo),
+  a group with a survey point (17 points, 16 triangles, 100 at the middle / 105 half way / 110 on the edge), cleanGroup
+  untrusted rules, no `featureGroups` key when empty, save/reopen, duplicate/missing ids. Open: group merge order / clip
+  (merge modules not ported), feature-template members (`featureTemplates` / `featureTemplateLines` not ported), and
+  merging/clip shapes. **Updated by FP14.civilcraft.25:** corridor alignments are terrain objects:
   `designObjects` lists corridor alignments (kind `corridor`, id = the alignment id, name = the alignment name) and
   `objectPart("corridor", id)` builds the alignment / design profile / assembly and calls `corridor_patch` on the
   existing ground, then builds the object's own surface from the patch (region, points, breaklines) — the same

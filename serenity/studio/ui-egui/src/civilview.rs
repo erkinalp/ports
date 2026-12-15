@@ -320,6 +320,12 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     ("civil.cad.pick", "Open a DWG / DXF as linework", "", "{} → the platform's picker (the drawing opens into the linework dialog)"),
     (
+        "civil.featuregroup",
+        "Feature groups",
+        "",
+        "{name: JSON {set?: group {name, members: [{kind, id}], boundary?}, remove?: id, build?: id}} → saves or removes a feature group of lines / survey points (one undo step each), builds its own surface and reports its figures, or lists them",
+    ),
+    (
         "civil.terrain",
         "Terrain import dialog",
         "",
@@ -2655,6 +2661,7 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         "civil.contoursmooth" => crate::civilcontour::contoursmooth_command(cv, &name)?,
         "civil.groundclassify" => crate::civilgroundclassify::groundclassify_command(cv, &name)?,
         "civil.terrains" => crate::civilterrains::terrain_command(cv, &name)?,
+        "civil.featuregroup" => crate::civilgroup::featuregroup_command(cv, &name)?,
         "civil.units" => crate::civilunits::units_command(cv, &name)?,
         "civil.gis.use" => cv.use_open(&name)?,
         "civil.gis.use.dlg" => cv.use_cmd(&name)?,
@@ -3547,5 +3554,27 @@ mod tests {
         assert_eq!(objs[0]["kind"], json!("pad"));
         assert_eq!(objs[0]["id"], json!(id));
         assert!(cv.message.contains("1 design object(s) added"), "{}", cv.message);
+    }
+
+    #[test]
+    fn featuregroup_command_saves_and_builds() {
+        let mut cv = CivilView::sample();
+        cv.project.change("Features", &mut |s: &mut Value| {
+            if let Some(a) = s.get_mut("features").and_then(Value::as_array_mut) {
+                a.push(json!({ "id": "f1", "name": "Edge", "pts": [{ "x": 0, "y": 0, "z": 100 }, { "x": 100, "y": 0, "z": 101 }], "closed": false, "use": "off" }));
+            }
+        });
+        crate::civilgroup::featuregroup_command(
+            &mut cv,
+            &json!({ "set": { "name": "Group", "members": [{ "kind": "line", "id": "f1" }] } }).to_string(),
+        )
+        .unwrap();
+        assert_eq!(arr(cv.project.state.get("featureGroups")).len(), 1);
+        let id = arr(cv.project.state.get("featureGroups"))[0]["id"].as_str().unwrap_or("").to_string();
+        crate::civilgroup::featuregroup_command(&mut cv, &json!({ "build": id }).to_string()).unwrap();
+        assert!(cv.message.contains("no surface"), "a single line has no surface: {}", cv.message);
+        crate::civilgroup::featuregroup_command(&mut cv, &json!({ "remove": id }).to_string()).unwrap();
+        assert!(arr(cv.project.state.get("featureGroups")).is_empty());
+        assert!(crate::civilgroup::featuregroup_command(&mut cv, "{bad").is_err());
     }
 }

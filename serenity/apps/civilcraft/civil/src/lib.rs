@@ -40,6 +40,7 @@ pub mod delaunator;
 pub mod desckeys;
 pub mod drive;
 pub mod extra_surfaces;
+pub mod feature_groups;
 pub mod featureline;
 pub mod geo;
 pub mod gis_state;

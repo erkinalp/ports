@@ -28,6 +28,10 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Feature groups** (`FP14.civilcraft.26`): `feature-groups.js` — groups of feature lines and survey points as one design
+  object (cleaned records, members, group-as-terrain, dependencies, group surface and outline), kept in the project file,
+  graded as kind `group`, usable as terrain objects (`designObjects` / `objectPart("group")`), and the `civil.featuregroup`
+  command; tests from groups-1203.
 - **Terrains made of corridors** (`FP14.civilcraft.25`): corridor alignments are design objects a terrain can hold
   (`designObjects`, `objectPart("corridor")` through `corridor_patch`, joined/multi-piece grading); test of a straight
   alignment at 103 (road, shoulder, daylight, terrains-only, terrain off). Feature groups remain unported.

@@ -754,7 +754,7 @@ impl Project {
             js_stringify(&Value::Array(vec![pads, Value::Array(als), Value::Array(fs)])),
             td,
             js_stringify(self.state.get("proposedFrom").unwrap_or(&Value::Null))
-        )
+        ) + &crate::feature_groups::group_deps(&self.state, self.points_version)
     }
 
     /// A pad from the project's (or a script's) JSON, with its sides cleaned.
@@ -854,6 +854,19 @@ impl Project {
             });
         }
         let terrains_only = self.state.get("proposedFrom").and_then(Value::as_str) == Some("terrains");
+        let glist: Vec<Value> = arr(self.state.get("featureGroups")).to_vec();
+        for g in &glist {
+            if g.get("on") == Some(&Value::Bool(false)) {
+                continue;
+            }
+            let built = crate::feature_groups::group_built(&self.state, &self.points, &units, g);
+            specs.push(Spec {
+                id: g.get("id").cloned().unwrap_or(Value::Null),
+                kind: "group",
+                name: crate::js::string_or_empty(g.get("name")),
+                item: SpecItem::Terrain(crate::feature_groups::group_as_terrain(g), Box::new(built)),
+            });
+        }
         let tlist: Vec<Value> = arr(self.state.get("terrains")).to_vec();
         for tn in &tlist {
             if tn.get("on") == Some(&Value::Bool(false)) || crate::terrains::use_of(tn) != "design" {
@@ -1170,6 +1183,9 @@ impl Project {
             if self.state.get("proposedFrom").and_then(Value::as_str) == Some("terrains") {
                 o.insert("proposedFrom".into(), Value::String("terrains".into()));
             }
+            if !arr(self.state.get("featureGroups")).is_empty() {
+                o.insert("featureGroups".into(), g("featureGroups"));
+            }
         }
         out
     }
@@ -1439,6 +1455,37 @@ impl Project {
         {
             st.insert("proposedFrom".into(), Value::String("terrains".into()));
         }
+        let mut feature_groups: Vec<Value> = Vec::new();
+        {
+            let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+            for x in arr(obj.get("featureGroups")).iter().take(crate::feature_groups::MAX_GROUPS * 2) {
+                let Some(mut c) = crate::feature_groups::clean_group(Some(x)) else { continue };
+                let id_raw = c.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+                let mut id = if crate::js::test(re!(r"^fg\d{1,16}$"), &id_raw) { id_raw } else { String::new() };
+                if id.is_empty() || seen.contains(&id) {
+                    if !id.is_empty() {
+                        continue; // a repeated id is dropped (the JS test's file rule)
+                    }
+                    loop {
+                        id = p.next_id("fg");
+                        if !seen.contains(&id) {
+                            break;
+                        }
+                    }
+                }
+                if seen.contains(&id) {
+                    continue;
+                }
+                seen.insert(id.clone());
+                if let Some(o) = c.as_object_mut() {
+                    o.insert("id".into(), Value::String(id));
+                }
+                feature_groups.push(c);
+                if feature_groups.len() >= crate::feature_groups::MAX_GROUPS {
+                    break;
+                }
+            }
+        }
         let mut terrain_filters: Vec<Value> = Vec::new();
         for z in arr(obj.get("terrainFilters")).iter().take(crate::terrain_filters::MAX_FILTERS) {
             if let Some(mut c) = crate::terrain_filters::clean_filter(Some(z)) {
@@ -1596,6 +1643,9 @@ impl Project {
             if !terrains.is_empty() {
                 s.insert("terrains".into(), Value::Array(terrains));
             }
+            if !feature_groups.is_empty() {
+                s.insert("featureGroups".into(), Value::Array(feature_groups));
+            }
             s.insert("network".into(), network);
             s.insert("crs".into(), crs);
             s.insert("gis".into(), gis.j());
@@ -1626,6 +1676,7 @@ impl Project {
         all_ids.extend(arr(state.get("terrainFilters")).iter().map(|a| crate::js::string_of(a.get("id"))));
         all_ids.extend(arr(state.get("surfaces")).iter().map(|a| crate::js::string_of(a.get("id"))));
         all_ids.extend(arr(state.get("terrains")).iter().map(|a| crate::js::string_of(a.get("id"))));
+        all_ids.extend(arr(state.get("featureGroups")).iter().map(|a| crate::js::string_of(a.get("id"))));
         let mut seq = state.get("seq").and_then(Value::as_f64).unwrap_or(1.0);
         for id in all_ids {
             let digits = id.trim_start_matches(|c: char| !c.is_ascii_digit());

@@ -687,6 +687,26 @@ fn build_from_shape(shape: crate::terrain_objects::TerrainShape) -> TerrainBuild
     }
 }
 
+/// A TerrainBuild as a terrain object's shape (the inverse of `build_from_shape`).
+fn shape_from_build(b: TerrainBuild, object: Option<Value>) -> crate::terrain_objects::TerrainShape {
+    crate::terrain_objects::TerrainShape {
+        surface: b.surface,
+        problems: b.problems,
+        notes: b.notes,
+        outer: b.outer,
+        holes: b.holes,
+        stats: b.stats,
+        counts_features: b.counts_features,
+        counts_points: b.counts_points,
+        data_breaklines: arr(b.data.get("breaklines")).to_vec(),
+        data_points: arr(b.data.get("points")).to_vec(),
+        object,
+        gone: false,
+        parts: b.parts.into_iter().map(|p| shape_from_build(p, None)).collect(),
+        clipped: false,
+    }
+}
+
 /// `installTerrains`'s project methods.
 impl crate::project::Project {
     /// `terrainBuilt(tn)`: its own lines and points, and its design objects as parts (0.13 FX.778).
@@ -727,7 +747,18 @@ impl crate::project::Project {
             }
             out.push(json!({ "kind": "corridor", "id": a.get("id").cloned().unwrap_or(Value::Null), "name": crate::js::string_or_empty(a.get("name")) }));
         }
+        for g in arr(self.state.get("featureGroups")) {
+            out.push(json!({ "kind": "group", "id": g.get("id").cloned().unwrap_or(Value::Null), "name": crate::js::string_or_empty(g.get("name")) }));
+        }
         out
+    }
+    /// `groupBuilt(g)`: a group's own surface and figures.
+    pub fn group_built(&self, g: &Value) -> TerrainBuild {
+        crate::feature_groups::group_built(&self.state, &self.points, self.units(), g)
+    }
+    /// `groupOutline(id)`: a group's outline in plan, or None.
+    pub fn group_outline(&self, id: &str) -> Option<Vec<Value>> {
+        crate::feature_groups::group_outline(&self.state, &self.points, self.units(), id)
     }
     /// `terrainsOfObject(kind, id)`.
     pub fn terrains_of_object(&self, kind: &str, id: &str) -> Vec<Value> {
@@ -778,6 +809,22 @@ impl crate::project::Project {
     /// groups await their module).
     pub fn object_part(&mut self, kind: &str, id: &str) -> crate::terrain_objects::TerrainShape {
         use crate::terrain_objects::TerrainShape;
+        if kind == "group" {
+            let Some(g) = arr(self.state.get("featureGroups")).iter().find(|g| g.get("id").and_then(Value::as_str) == Some(id)).cloned()
+            else {
+                return TerrainShape::failed(
+                    Some(json!({ "kind": kind, "id": id, "name": id })),
+                    vec![t("tn.obj.gone", &[("id", id.into())])],
+                );
+            };
+            let name = crate::js::string_or_empty(g.get("name"));
+            let b = crate::feature_groups::group_built(&self.state, &self.points, self.units(), &g);
+            if b.surface.is_none() {
+                let problems = if b.problems.is_empty() { vec![t("tn.err.empty", &[])] } else { b.problems };
+                return TerrainShape::failed(Some(json!({ "kind": "group", "id": id, "name": name })), problems);
+            }
+            return shape_from_build(b, Some(json!({ "kind": "group", "id": id, "name": name })));
+        }
         let (obj, name) = match kind {
             "pad" => {
                 let Some(pv) = arr(self.state.get("pads")).iter().find(|p| p.get("id").and_then(Value::as_str) == Some(id)).cloned() else {
