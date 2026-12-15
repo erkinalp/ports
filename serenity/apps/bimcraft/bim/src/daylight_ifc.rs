@@ -90,6 +90,8 @@ pub struct GatherResult {
     pub unassigned: Vec<WindowBase>,
     pub roof: Vec<WindowBase>,
     pub skipped: usize,
+    /// every product's triangles (the sky, sun, grid and energy analyses read the same geometry)
+    pub prods: BTreeMap<u64, Product>,
 }
 
 impl GatherResult {
@@ -408,7 +410,7 @@ pub fn gather_rooms_ifc(w: &mut W) -> R<GatherResult> {
         r.areas.glass = g.min(r.areas.wall);
         r.areas.wall -= r.areas.glass;
     }
-    Ok(GatherResult { rooms, unassigned, roof, skipped })
+    Ok(GatherResult { rooms, unassigned, roof, skipped, prods })
 }
 
 #[cfg(test)]
