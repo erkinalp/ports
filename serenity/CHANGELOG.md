@@ -21,6 +21,11 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 43
+
+- `FP14.modelcraft.43`: the wood joint dialog's **side picture** (0.13 MW.106): the host and tongue rectangles seen along
+  the seat's v axis, the tenon and the pocket drawn from the current figures and joint, fitted into the dialog.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 42
 
 - `FP14.modelcraft.42`: the remaining **vase assertions** (0.13 MW.101): the polygon-8-to-round twist-90 case (mouth ring

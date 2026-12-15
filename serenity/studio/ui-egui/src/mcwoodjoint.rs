@@ -361,6 +361,91 @@ impl ModelView {
                     text_row(ui, &mt("wj.gap", &[]), &mut d.gap);
                     text_row(ui, &mt("wj.bottomgap", &[]), &mut d.bottom_gap);
                 });
+                // the two boards seen along the seat's v axis, with the tenon and the pocket when they make
+                {
+                    let pl = &d.seat.plane;
+                    let proj = |tris: &Vec<[[f64; 3]; 3]>| -> (f64, f64, f64, f64) {
+                        let (mut n0, mut n1, mut u0, mut u1) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+                        for t in tris {
+                            for p in t {
+                                let q = [p[0] - pl.o[0], p[1] - pl.o[1], p[2] - pl.o[2]];
+                                let a = q[0] * pl.n[0] + q[1] * pl.n[1] + q[2] * pl.n[2];
+                                let b = q[0] * pl.u[0] + q[1] * pl.u[1] + q[2] * pl.u[2];
+                                n0 = n0.min(a);
+                                n1 = n1.max(a);
+                                u0 = u0.min(b);
+                                u1 = u1.max(b);
+                            }
+                        }
+                        (n0, n1, u0, u1)
+                    };
+                    let (tb, hb) = if d.seat.tongue == 'a' { (&d.tris_a, &d.tris_b) } else { (&d.tris_b, &d.tris_a) };
+                    let (tn0, tn1, tu0, tu1) = proj(tb);
+                    let (hn0, hn1, hu0, hu1) = proj(hb);
+                    let (nl, nh, ul, uh) = (tn0.min(hn0), tn1.max(hn1), tu0.min(hu0), tu1.max(hu1));
+                    let sc = (280.0 / (nh - nl).max(1e-9)).min(130.0 / (uh - ul).max(1e-9));
+                    let x = |a: f64| 10.0 + (a - nl) * sc;
+                    let y = |b: f64| 140.0 - (b - ul) * sc;
+                    let (resp, painter) = ui.allocate_painter(egui::vec2(300.0, 150.0), egui::Sense::hover());
+                    let o = resp.rect.min;
+                    let draw_rect = |painter: &egui::Painter,
+                                     a0: f64,
+                                     a1: f64,
+                                     b0: f64,
+                                     b1: f64,
+                                     fill: Option<egui::Color32>,
+                                     stroke: egui::Color32| {
+                        let r = egui::Rect::from_min_max(
+                            o + egui::vec2(x(a0) as f32, y(b1) as f32),
+                            o + egui::vec2(x(a1) as f32, y(b0) as f32),
+                        );
+                        if let Some(f) = fill {
+                            painter.rect_filled(r, 0.0, f);
+                        }
+                        painter.rect_stroke(r, 0.0, egui::Stroke::new(1.0, stroke), egui::StrokeKind::Inside);
+                    };
+                    draw_rect(
+                        &painter,
+                        hn0,
+                        hn1,
+                        hu0,
+                        hu1,
+                        Some(egui::Color32::from_rgb(0xc9, 0xb4, 0x8a)),
+                        egui::Color32::from_rgb(0x6b, 0x5a, 0x3a),
+                    );
+                    draw_rect(
+                        &painter,
+                        tn0,
+                        tn1,
+                        tu0,
+                        tu1,
+                        Some(egui::Color32::from_rgb(0xb3, 0xcd, 0xe0)),
+                        egui::Color32::from_rgb(0x2f, 0x5f, 0x80),
+                    );
+                    if let Ok((j, opts)) = self.wj_now(&d) {
+                        let ub = if let Some(r) = d.seat.rect {
+                            [r.u0, r.u1]
+                        } else {
+                            [
+                                d.seat.outline.iter().map(|p| p[0]).fold(f64::INFINITY, f64::min),
+                                d.seat.outline.iter().map(|p| p[0]).fold(f64::NEG_INFINITY, f64::max),
+                            ]
+                        };
+                        let g = self.wj_len(&d.gap).unwrap_or(0.0);
+                        let sh = if opts.kind == "tenon" { self.wj_shoulders(&d.shoulders).unwrap_or([0.0; 4]) } else { [0.0; 4] };
+                        let (t0, t1) = if d.seat.rect.is_some() { (ub[0] + sh[3], ub[1] - sh[1]) } else { (ub[0], ub[1]) };
+                        draw_rect(&painter, 0.0, j.stats.pocket_depth, t0 - g, t1 + g, None, egui::Color32::from_rgb(0xc0, 0x39, 0x2b));
+                        draw_rect(
+                            &painter,
+                            0.0,
+                            j.stats.length,
+                            t0,
+                            t1,
+                            Some(egui::Color32::from_rgb(0x2f, 0x7f, 0xb0)),
+                            egui::Color32::from_rgb(0x1b, 0x4d, 0x6b),
+                        );
+                    }
+                }
                 if let Some(e) = &d.error {
                     let key = if e == "bad.shoulders" {
                         "wj.bad.shoulders".to_string()
