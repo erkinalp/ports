@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 108
+
+- `FP14.modelcraft.108`: **modifiers nearestOnTris** (0.7 MD.3): `mesh_modifiers::NearestOnTris::new(pos, tri)` builds the
+  triangle boxes and BoxTree (size = diagonal or 1) and `nearest(p)` searches with a radius growing from size/64 in up
+  to 30 steps (accepting a hit only when d ≤ r), using Ericson's closest-on-triangle point; returns NearHit {q, d, t}.
+  JS-oracle test (node against app/mesh/modifiers.js at the tag): for the two triangles of the modular test, p
+  (0.2,0.2,0.1) → q (0.2,0.2,0) d 0.1 t 0; p (2,2,2) → q (0.5,0.5,0) d 2.915476 t 0; p (0,0,0.5) → d 0 t 1. Passing.
+  Open: decimateTris and applyMod/evaluate, then sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading,
+  remesh; print-split and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 107
 
 - `FP14.modelcraft.107`: **bvh** (0.11 PERF foundation): new `cc_m3d::bvh` ports app/bvh.js — `BoxTree::new` with the

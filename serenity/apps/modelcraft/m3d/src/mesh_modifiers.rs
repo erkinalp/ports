@@ -217,3 +217,111 @@ impl CurveFrames {
         FrameAt { p, t, n, b }
     }
 }
+
+/// Ericson 5.1.5: the nearest point of triangle (a, b, c) to p.
+fn closest_on_tri(p: [f64; 3], a: [f64; 3], b: [f64; 3], c: [f64; 3]) -> [f64; 3] {
+    let ab = sub3(b, a);
+    let ac = sub3(c, a);
+    let ap = sub3(p, a);
+    let d1 = dot3(ab, ap);
+    let d2 = dot3(ac, ap);
+    if d1 <= 0.0 && d2 <= 0.0 {
+        return a;
+    }
+    let bp = sub3(p, b);
+    let d3 = dot3(ab, bp);
+    let d4 = dot3(ac, bp);
+    if d3 >= 0.0 && d4 <= d3 {
+        return b;
+    }
+    let vc = d1 * d4 - d3 * d2;
+    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
+        return add3(a, mul3(ab, d1 / (d1 - d3)));
+    }
+    let cp = sub3(p, c);
+    let d5 = dot3(ab, cp);
+    let d6 = dot3(ac, cp);
+    if d6 >= 0.0 && d5 <= d6 {
+        return c;
+    }
+    let vb = d5 * d2 - d1 * d6;
+    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
+        return add3(a, mul3(ac, d2 / (d2 - d6)));
+    }
+    let va = d3 * d6 - d5 * d4;
+    if va <= 0.0 && d4 - d3 >= 0.0 && d5 - d6 >= 0.0 {
+        return add3(b, mul3(sub3(c, b), (d4 - d3) / ((d4 - d3) + (d5 - d6))));
+    }
+    let den = 1.0 / (va + vb + vc);
+    add3(a, add3(mul3(ab, vb * den), mul3(ac, vc * den)))
+}
+fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+pub struct NearHit {
+    pub q: [f64; 3],
+    pub d: f64,
+    pub t: usize,
+}
+pub struct NearestOnTris {
+    pos: Vec<f64>,
+    tri: Vec<i32>,
+    tree: crate::bvh::BoxTree,
+    size: f64,
+}
+
+impl NearestOnTris {
+    /// `nearestOnTris(target)`: the BoxTree over the triangles and the search closure.
+    pub fn new(pos: &[f64], tri: &[i32]) -> NearestOnTris {
+        let n = tri.len() / 3;
+        let mut boxes = vec![0.0; n * 6];
+        for t in 0..n {
+            for k in 0..3 {
+                let xs = [pos[tri[t * 3] as usize * 3 + k], pos[tri[t * 3 + 1] as usize * 3 + k], pos[tri[t * 3 + 2] as usize * 3 + k]];
+                boxes[t * 6 + k] = xs[0].min(xs[1]).min(xs[2]);
+                boxes[t * 6 + 3 + k] = xs[0].max(xs[1]).max(xs[2]);
+            }
+        }
+        let tree = crate::bvh::BoxTree::new(&boxes);
+        let size = match (tree.min, tree.max) {
+            (Some(a), Some(b)) => {
+                let l = len3(sub3(b, a));
+                if l == 0.0 { 1.0 } else { l }
+            }
+            _ => 1.0,
+        };
+        NearestOnTris { pos: pos.to_vec(), tri: tri.to_vec(), tree, size }
+    }
+    /// `near(p)`: {q, d, t} of the closest triangle, or None when no triangle is near.
+    pub fn nearest(&self, p: [f64; 3]) -> Option<NearHit> {
+        let mut r = self.size / 64.0;
+        let mut best: Option<NearHit> = None;
+        for _ in 0..30 {
+            if best.is_some() {
+                break;
+            }
+            let mut b: Option<NearHit> = None;
+            self.tree.box_query([p[0] - r, p[1] - r, p[2] - r], [p[0] + r, p[1] + r, p[2] + r], |t| {
+                let t = t as usize;
+                let v = |i: i32| -> [f64; 3] {
+                    let i = i as usize * 3;
+                    [self.pos[i], self.pos[i + 1], self.pos[i + 2]]
+                };
+                let q = closest_on_tri(p, v(self.tri[t * 3]), v(self.tri[t * 3 + 1]), v(self.tri[t * 3 + 2]));
+                let d = len3(sub3(q, p));
+                if b.as_ref().is_none_or(|x| d < x.d) {
+                    b = Some(NearHit { q, d, t });
+                }
+                false
+            });
+            if let Some(h) = b {
+                if h.d <= r {
+                    best = Some(h);
+                }
+            }
+            r *= 2.0;
+        }
+        best
+    }
+}

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use cc_m3d::mesh_modifiers::{Lattice, curve_frames, lattice_displace, noise3};
+use cc_m3d::mesh_modifiers::{Lattice, NearestOnTris, curve_frames, lattice_displace, noise3};
 
 #[test]
 fn modifiers_geometry_oracle() {
@@ -36,4 +36,20 @@ fn modifiers_geometry_oracle() {
     assert_eq!(b.t, [0.0, 1.0, 0.0]);
     assert_eq!(b.n, [0.0, 0.0, 1.0]);
     assert_eq!(b.b, [1.0, 0.0, 0.0]);
+}
+
+#[test]
+fn nearest_on_tris_oracle() {
+    // node oracle (app/mesh/modifiers.js at the tag): two triangles (xy plane and xz plane)
+    let pos = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+    let tri = [0i32, 1, 2, 0, 1, 3];
+    let nr = NearestOnTris::new(&pos, &tri);
+    let r = nr.nearest([0.2, 0.2, 0.1]).unwrap();
+    assert!((r.q[0] - 0.2).abs() < 1e-9 && (r.q[1] - 0.2).abs() < 1e-9 && r.q[2].abs() < 1e-9, "JS q [0.2,0.2,0], got {:?}", r.q);
+    assert!((r.d - 0.1).abs() < 1e-9 && r.t == 0, "JS d 0.1 t 0");
+    let r2 = nr.nearest([2.0, 2.0, 2.0]).unwrap();
+    assert!((r2.q[0] - 0.5).abs() < 1e-6 && (r2.q[1] - 0.5).abs() < 1e-6 && r2.q[2].abs() < 1e-6, "JS q [0.5,0.5,0]");
+    assert!((r2.d - 2.915476).abs() < 1e-5 && r2.t == 0, "JS d 2.915476 t 0");
+    let r3 = nr.nearest([0.0, 0.0, 0.5]).unwrap();
+    assert!(r3.d < 1e-9 && r3.t == 1, "JS on the second triangle d 0 t 1, got d {} t {}", r3.d, r3.t);
 }
