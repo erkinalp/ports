@@ -1132,6 +1132,15 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
         jv::set(&mut asm, "contactSets", Value::Array(sets));
     }
     let joint_ids: HashSet<String> = joints(&asm).iter().map(|j| jv::s(j, "id").to_string()).collect();
+    let groups = crate::asm_groups::read_groups(j.get("groups"), &asm, &mut take)?;
+    if !groups.is_empty() {
+        jv::set(&mut asm, "groups", Value::Array(groups));
+    }
+    let couplings = crate::asm_couple::read_couplings(j.get("couplings"), &asm, &mut take)?;
+    if !couplings.is_empty() {
+        jv::set(&mut asm, "couplings", Value::Array(couplings));
+        crate::asm_couple::apply_couplings(&mut asm);
+    }
     let subs = crate::asm_sub::read_subs(j.get("subs"), &asm, &mut take)?;
     if !subs.is_empty() {
         jv::set(&mut asm, "subs", Value::Array(subs));
@@ -1140,22 +1149,16 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
     if !states.is_empty() {
         jv::set(&mut asm, "states", Value::Array(states));
     }
-    // The 0.12–0.14 blocks whose own readers are not ported yet (sub-assemblies, groups, contacts, grids, couplings,
-    // patterns, mirrors, hole sets, states, print / pack, numbering, templates, stackups, stock / laser, motion,
-    // drawing, traces, pins, notes, saved views, measure units): kept verbatim so a save keeps them; their checking
-    // and the behaviours that use them stay open.
+    // The 0.12–0.14 blocks whose own readers are not ported yet (grids, patterns, mirrors, hole sets, print / pack,
+    // numbering, templates, stackups, stock / laser, motion, drawing, traces, pins, notes, saved views, measure units):
+    // kept verbatim so a save keeps them; their checking and the behaviours that use them stay open.
     for k in [
-        "subs",
-        "groups",
-        "contactSets",
         "grids",
-        "couplings",
         "measureUnits",
         "savedViews",
         "patterns",
         "mirrors",
         "holeSets",
-        "states",
         "print",
         "pack",
         "numbering",
@@ -1251,5 +1254,50 @@ mod tests {
             back.get("parts").and_then(|p| p.get(&pid)).and_then(|p| p.get("link")).and_then(|l| l.get("file")).and_then(Value::as_str),
             Some("plate.partcraft")
         );
+    }
+
+    #[test]
+    fn groups_and_couplings_read_through_their_readers_with_refusals() {
+        let ident = jv::nums(&v::translation([0.0, 0.0, 0.0]));
+        let part = part::new_part("A");
+        let plane = serde_json::json!({"kind": "base", "name": "top"});
+        let raw = serde_json::json!({
+            "format": "partcraft-assembly", "version": 11, "name": "Top",
+            "parts": {"p1": {"name": "A", "part": part}},
+            "instances": [
+                {"id":"i1","part":"p1","name":"A","place": ident},
+                {"id":"i2","part":"p1","name":"B","place": ident}
+            ],
+            "joints": [
+                {"id":"j1","type":"revolute","name":"J1","a":{"inst":"i1","plane": plane},"b":{"inst":"i2","plane": plane},"angle":30},
+                {"id":"j2","type":"revolute","name":"J2","a":{"inst":"i1","plane": plane},"b":{"inst":"i2","plane": plane},"angle":0}
+            ],
+            "groups": [{"id":"k1","name":"Body","parts":["i1","i2"],"rel":{"i2": ident}}],
+            "couplings": [{"id":"c1","name":"Gear","type":"gear","za":20,"zb":40,"driver":{"joint":"j1","key":"angle"},"driven":{"joint":"j2","key":"angle"},"phase":0}]
+        });
+        let back = read_assembly(&Value::String(jv::stringify(&raw))).expect("reads back");
+        assert_eq!(jv::arr(back.get("groups")).len(), 1);
+        assert_eq!(jv::arr(back.get("groups")).get(0).and_then(|g| g.get("name")).and_then(Value::as_str), Some("Body"));
+        assert_eq!(jv::arr(back.get("couplings")).len(), 1);
+        // the driven joint is written at once: 30 deg × (−20/40) = −15
+        assert_eq!(jv::arr(back.get("joints")).get(1).and_then(|j| j.get("angle")).and_then(Value::as_f64), Some(-15.0));
+        // a group on a missing instance and a coupling whose units do not fit are refused
+        let mut bad_g = raw.clone();
+        jv::set(&mut bad_g, "groups", serde_json::json!([{"id":"k1","name":"B","parts":["i1","i9"],"rel":{"i9": ident}}]));
+        assert!(read_assembly(&Value::String(jv::stringify(&bad_g))).is_err());
+        let mut bad_c = raw.clone();
+        jv::set(
+            &mut bad_c,
+            "couplings",
+            serde_json::json!([{"id":"c1","type":"gear","za":20,"zb":40,"driver":{"joint":"j1","key":"angle"},"driven":{"joint":"j2","key":"offset"},"phase":0}]),
+        );
+        assert!(read_assembly(&Value::String(jv::stringify(&bad_c))).is_err());
+        let mut sub_c = raw.clone();
+        jv::set(
+            &mut sub_c,
+            "couplings",
+            serde_json::json!([{"id":"c1","type":"rack","diameter":100,"driver":{"joint":"j1","key":"angle"},"driven":{"joint":"j2","key":"angle"},"phase":0}]),
+        );
+        assert!(read_assembly(&Value::String(jv::stringify(&sub_c))).is_err());
     }
 }

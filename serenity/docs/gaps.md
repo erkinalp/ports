@@ -199,8 +199,11 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `cc_part::asm_couple` (units, cam table / camAt, ratio / driven / driver values, order, coupledValues, applyCouplings,
   sourceOf, readNumbers, checkCoupling, readCouplings, pruneCouplings returning the lost count); wired: insert_sub carries
   the source's groups, extract_sub takes the groups of its members, update_sub drops groups and reports the real
-  lostCouplings and applies the couplings; 2 tests; 134 cc-part tests. Open: read_assembly reading `groups` / `couplings`
-  through these readers (still verbatim), `bomTree` / `bomTreeCsv`, the other preserved blocks, `fileHash` /
+  lostCouplings and applies the couplings; 2 tests; 134 cc-part tests. FP14.partcraft.56: `read_assembly` now reads
+  `groups` and `couplings` through these readers (and applies the couplings at once; a driven joint takes the value, e.g.
+  −15° from 30° through a 20/40 gear), and `groups` / `couplings` — plus the already-read `subs`, `contactSets`, `states` —
+  are out of the verbatim list; 1 test (round trip, then a group on a missing instance, a gear in mixed units and a rack
+  in degree units refused); 135 cc-part tests. Open: `bomTree` / `bomTreeCsv`, the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
   `csvText`, contact pairs / job, other `asm-*` modules.
 
