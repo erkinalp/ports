@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: wall junctions
+
+- **`cc_takeoff::junctions`** (`quantities/junctions.js`, BK.42): `junction_cuts` (corners/tees/crossings, face and
+  overlap lengths and areas, the ends list) and `cut_for`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/junctions.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: door and window casings
 
 - **`cc_takeoff::casings`** (`quantities/casings.js`, 0.14 MW.220): `clean_casings`, `stock_pieces`, `casings_of` (sides by

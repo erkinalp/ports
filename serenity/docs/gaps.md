@@ -83,6 +83,16 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.9, wall junctions (`quantities/junctions.js`, BK.42), done.** `cc_takeoff::junctions`: `junction_cuts(walls, tol)` →
+  a JSON object id → { face: {length, area}, overlap: {length, area}, ends: [{with, kind, length}] } in the walls order
+  (a duplicate id resets its entry): each wall end against the other walls (not parallel within MIN_SIN 0.2, the end in
+  or on the other's body by t/2 + tol, along within the run ± W/2 + tol; near an end → corner else tee, the largest
+  single cut; two collinear walls through → tee), corner cuts count toward face only, tee cuts toward both; walls that
+  cross (both crossing points inside each run by the other's t/2 + tol) lose the other's thickness / |sin| on face, the
+  thinner (same thickness: later) also on overlap; height = the lower of the two; area = length × height. `cut_for(cuts,
+  id, mode)` → the face or overlap object, zeros for centre/unknown. 1 test (`tests/junctions.rs`) pinned against the JS
+  module run under node (a corner + T + crossing set, tol 2, empty/null walls, cutFor).
+
 - **K.9, casings (`quantities/casings.js`, 0.14 MW.220), done.** `cc_takeoff::casings`: CASING_DEFAULTS (60/2400/115,
   windows false), `clean_casings` (null unless an object; width 1–1000, stock 100–30000, frame 1–2000; nullish → default;
   windows only when `=== true`), `stock_pieces(cuts, stock)` (cut pieces ≤ 1e-6·stock ignored, a piece longer than the

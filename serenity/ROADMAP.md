@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.takeoffcraft.32: TakeoffCraft's wall junctions (K.9, quantities/junctions.js) — `junctions.rs` (junction_cuts: corners/tees/crossings, face+overlap length/area, ends; cut_for); 1 test pinned against the JS module run under node; full cc-takeoff suite green (34 test binaries).
 - 2026-12-15 FP14.takeoffcraft.31: TakeoffCraft's door and window casings (K.9, quantities/casings.js) — `casings.rs` (clean_casings, stock_pieces, casings_of with the sides, mitred cuts and jamb extensions); 1 test pinned against the JS module run under node; full cc-takeoff suite green (33 test binaries).
 - 2026-12-15 FP14.takeoffcraft.30: TakeoffCraft's typed data (K.9, quantities/typedata.js) — `typedata.rs` (basis lists/labels, clean_type_data with the error codes, rate_quantity, money, rate_amount, the text helpers); 1 test pinned against the JS module run under node; full cc-takeoff suite green (32 test binaries).
 - 2026-12-15 FP14.takeoffcraft.29: TakeoffCraft's masonry quantities (K.9, quantities/masonry.js) — `masonry.rs` (masonry_leaves, units_per_area, widths_across, masonry_of: per-leaf units and mortar, waste type/method/none, order rounding); 1 test pinned against the JS module run under node; full cc-takeoff suite green (31 test binaries).
