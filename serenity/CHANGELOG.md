@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 75
+
+- `FP14.modelcraft.75`: **cc-nurbs curve data and evaluation** (0.8 SU.747b): `cc_m3d::nurbs_curve` with `Curve`,
+  `clean_curve` (the nurbs.err.* codes), `domain`, `is_rational`, `hcvs`, `from_h`, `point` (A4.1), `derivs`
+  (A3.2/A4.2), `tangent`, `curvature`, `curvature_vector`, `torsion` and `line`; test checks a line, a quadratic Bézier
+  at its apex (point, tangent, curvature 1, curvature vector down, torsion 0), the homogeneous roundtrip and the
+  cleanCurve codes. Open: surface.js, knot insertion/elevation/reduction, closestParam/arcLength/bbox/tessellate,
+  arc/circle/join, maps/comb/isoLines/deviation and the meshes.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 74
 
 - `FP14.modelcraft.74`: **cc-nurbs vec and zebra** (0.8 SU.747b): `cc_m3d::nurbs_vec` ports vec.js (add, sub, mul, dot,

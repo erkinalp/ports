@@ -58,6 +58,7 @@ pub mod meshin;
 pub mod model;
 pub mod nurbs_analysis;
 pub mod nurbs_basis;
+pub mod nurbs_curve;
 pub mod nurbs_vec;
 pub mod offset;
 pub mod omap;
