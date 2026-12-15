@@ -318,6 +318,9 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
 - **D66, frame-solve loadSet (FP14.detailcraft.64).** `cc_detail::frame_solve::load_set(prep, entries)` accumulates nodeF (6 per
   node) and local member load pieces: selfWeight rho·A·g as a downward Z udl, node loads F*f, and point/udl member loads
   scaled by f and decomposed by `pieces`. 1 test with a node force, a Z udl, and selfWeight. Open: prepare/solveFrame.
+- **D67, frame-solve eigen and banded solve (FP14.detailcraft.65).** `cc_detail::frame_solve` adds `eig_sym3` (cyclic Jacobi,
+  ascending values/unit vectors) and `solve_band` (banded Cholesky forward/back substitution over prep n/band/B/L). 1 test
+  against node oracle for eigenvalues/vectors of [[4,1,2],[1,5,3],[2,3,6]] and a 2×2 banded solve. Open: prepare/solveFrame.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

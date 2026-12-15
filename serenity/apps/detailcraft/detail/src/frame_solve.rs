@@ -632,6 +632,70 @@ pub fn load_set(prep: &Value, entries: &Value) -> Value {
     json!({ "nodeF": node_f, "memLoads": mem_loads })
 }
 
+/// `eigSym3(m)`: eigenvalues ascending and unit eigenvectors of a symmetric 3×3 (cyclic Jacobi).
+pub fn eig_sym3(m: &[f64; 9]) -> Value {
+    let mut a = [[m[0], m[1], m[2]], [m[3], m[4], m[5]], [m[6], m[7], m[8]]];
+    let mut v = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    for _ in 0..50 {
+        let off = a[0][1].abs() + a[0][2].abs() + a[1][2].abs();
+        if off <= 1e-300 || off < 1e-15 * (a[0][0].abs() + a[1][1].abs() + a[2][2].abs()) {
+            break;
+        }
+        for (p, q) in [(0usize, 1usize), (0, 2), (1, 2)] {
+            if a[p][q] == 0.0 {
+                continue;
+            }
+            let th = (a[q][q] - a[p][p]) / (2.0 * a[p][q]);
+            let t = if th == 0.0 { 1.0 } else { th.signum() } / (th.abs() + (th * th + 1.0).sqrt());
+            let c = 1.0 / (t * t + 1.0).sqrt();
+            let s = t * c;
+            for k in 0..3 {
+                let (x, y) = (a[k][p], a[k][q]);
+                a[k][p] = c * x - s * y;
+                a[k][q] = s * x + c * y;
+            }
+            for k in 0..3 {
+                let (x, y) = (a[p][k], a[q][k]);
+                a[p][k] = c * x - s * y;
+                a[q][k] = s * x + c * y;
+            }
+            for k in 0..3 {
+                let (x, y) = (v[k][p], v[k][q]);
+                v[k][p] = c * x - s * y;
+                v[k][q] = s * x + c * y;
+            }
+        }
+    }
+    let mut order = [0usize, 1, 2];
+    order.sort_by(|x, y| a[*x][*x].total_cmp(&a[*y][*y]));
+    let values: Vec<f64> = order.iter().map(|k| a[*k][*k]).collect();
+    let vectors: Vec<Vec<f64>> = order.iter().map(|k| vec![v[0][*k], v[1][*k], v[2][*k]]).collect();
+    json!({ "values": values, "vectors": vectors })
+}
+/// `solveBand(prep, f)`: forward/back substitution in the banded Cholesky factor stored in prep.
+pub fn solve_band(prep: &Value, f: &[f64]) -> Vec<f64> {
+    let n = prep.get("n").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let band = prep.get("band").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let b = prep.get("B").and_then(Value::as_u64).unwrap_or(1) as usize;
+    let l: Vec<f64> = prep.get("L").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_f64).collect()).unwrap_or_default();
+    let mut y = vec![0.0; n];
+    for i in 0..n {
+        let mut s = f.get(i).copied().unwrap_or(0.0);
+        for k in i.saturating_sub(band)..i {
+            s -= l[i * b + (i - k)] * y[k];
+        }
+        y[i] = s / l[i * b];
+    }
+    for i in (0..n).rev() {
+        let mut s = y[i];
+        for k in i + 1..(i + band + 1).min(n) {
+            s -= l[k * b + (k - i)] * y[k];
+        }
+        y[i] = s / l[i * b];
+    }
+    y
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -768,5 +832,18 @@ mod tests {
         let ls2 = load_set(&prep, &entries2);
         let w = -7850.0 * 1e-9 * 9000.0 * 9806.65;
         assert!((ls2["memLoads"][0][0]["w1"].as_f64().unwrap_or(0.0) - w).abs() < 1e-6);
+        let ev = eig_sym3(&[4.0, 1.0, 2.0, 1.0, 5.0, 3.0, 2.0, 3.0, 6.0]);
+        let vals: Vec<f64> = ev["values"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+        let exp = [2.194397167422407, 3.386770156607548, 9.418832675970043];
+        for i in 0..3 {
+            assert!((vals[i] - exp[i]).abs() < 1e-9);
+        }
+        assert!((ev["vectors"][0][0].as_f64().unwrap_or(0.0) - 0.4412246968734643).abs() < 1e-9);
+        assert!((ev["vectors"][1][1].as_f64().unwrap_or(0.0) + 0.5773502691896257).abs() < 1e-9);
+        let prepb = json!({ "n": 2, "band": 1, "B": 2, "L": [4.0, 0.0, 3.0, 2.0] });
+        let x = solve_band(&prepb, &[8.0, 13.0]);
+        assert_eq!(x.len(), 2);
+        assert!((x[0] - 0.0).abs() < 1e-12);
+        assert!((x[1] - 1.0).abs() < 1e-12);
     }
 }
