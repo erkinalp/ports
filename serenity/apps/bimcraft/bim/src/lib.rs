@@ -34,6 +34,7 @@ pub mod appraisal;
 pub mod bcf;
 pub mod carbon;
 pub mod carbon_factors;
+pub mod carbon_ifc;
 pub mod carbon_model;
 pub mod checks;
 pub mod clash;
