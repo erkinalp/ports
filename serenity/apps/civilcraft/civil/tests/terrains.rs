@@ -182,6 +182,7 @@ fn survey_points_and_the_project_file() {
         id: Some("f1".into()),
         name: "Line".into(),
         pts: vec![P3 { x: 0.0, y: 0.0, z: 0.0 }, P3 { x: 100.0, y: 0.0, z: 10.0 }],
+        bulges: Vec::new(),
         closed: false,
         use_: "off".into(),
         daylight: false,

@@ -404,6 +404,7 @@ pub fn envelope(pts: &[Corner], zone: &Zone) -> Envelope {
             id: None,
             name: String::new(),
             pts: ring_pts.iter().map(|p| P3 { x: p.x, y: p.y, z: 0.0 }).collect(),
+            bulges: ring_pts.iter().map(|_| 0.0).collect(),
             closed: true,
             use_: "eg".into(),
             daylight: false,

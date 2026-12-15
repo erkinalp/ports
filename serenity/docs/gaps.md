@@ -468,6 +468,40 @@ baseline is listed here.
   steepest slope, refusal of zero, one undo step) and a `cc-ui-egui` check. Open: the same sides block in a platform
   dialog (there is no platform dialog yet) and the panel's `sides.mode.*` select showing the mixed option as text only.
 
+- **Feature templates and corridor templates (FP14.civilcraft.34).** `cc_civil::templates` is `templates.js`'s core:
+  `cleanTemplate` (untrusted: params with their kinds and limits, the ordered point kinds slope / delta / vertical /
+  daylight / ground / wall with number-or-param fields and defaults, the top points and targets, components through codes
+  and wall `_I` points), `paramValue` (the use's override first), `evalTemplate` (the template worked out from an origin:
+  offsets and heights, walls in cut / fill with their ground faces, components' polygons and areas, daylight through the
+  cast, `problems`), `endKind`, `templateProblems`, the examples (lanes, curb, walk, daylight, ditch, wall, topsoil,
+  gravel, parking), `cleanUse` / `cleanRegions` / `regionAt`, `polyArea2` and `terrainLayers`. Feature lines carry
+  their point bulges (`Feature.bulges`, `okBulge` / `arcOf` / `arcPieces`): `flatten_feature` draws arcs within 0.01 ft
+  and 5°, `stations` measures arc length, and the project file keeps the `b` values. `cc_civil::feature_templates` is
+  `feature-templates.js`: `cleanFeatureTemplate`, `rig` (the line as an alignment — flattened arcs — and its elevations
+  as the profile, the template as one assembly region on both / one side with the 0.001 sliver stub, the line's own
+  `stroke` as `stationStep` and its corners / arc ends as `extraStations`, the 4000-section cap, `from` / `to`, the
+  template's own cut / fill or the project's), `featureTemplateDeps` and `featureTemplateLines`. The corridor sweep
+  supports templates: `Assembly.templates` / `regions` / `stationStep` / `extraStations` / `from` / `to`; each section
+  walks its side's uses, evaluates its template against the surface (`castSlope` for the daylight, the ground for walls
+  and ground points), nudges top points outward at the sliver eps, ends at a daylight / wall / the corridor's own
+  slope, records component areas and computes `componentQuantities` (average end areas). The stations are the grid
+  (feature lines' own stroke or the default), the curve ends, `extraStations` replacing a grid station within the
+  0.01 ft / 0.003 m tolerance, and a section before each region change. The project reads and writes `templates`
+  (cleaned) and `featureTemplates` (cleaned, ids `ft<n>` from seq, absent when old), has `featureTemplateRig`,
+  `featureTemplateLines`, `materials` (corridor / template component volumes) and grading items of kind `ftemplate`
+  (a deleted line gives the item its problem, nothing crashes); feature group template members add their template's
+  design lines to the group's own surface; the corridor's section JSON carries its full top points and components. 4
+  tests ported from the feature templates section of `test-civilcraft-templates-1203.mjs` and
+  `test-civilcraft-ftstations-1209.mjs`: the engine and its examples, the curb on the line (flow line / curb top / fill
+  / ground untouched, both sides, left only, right only, follows the line, the arc length, the missing line, save /
+  reopen / cleaning, the group's own surface and its design lines, the concrete volume), and the station placement (grid,
+  stroke 4 / 0 / 25, corners, a corner 0.004 ft from a grid station, a vertex on the grid, the 12 ft stroke, the arc's
+  PC / PT and no duplicates, the 4000-section cap). Open: the templates UI and `.cctemplates.json` file (file
+  read/write, the template table), terrain templates on the project (`terrainTemplates` / `terrainResults` /
+  `terrainQuantities`), point controls and target lines in the sweep (`u.ctlRes`, `u.targets`, `hit`), named values,
+  `noEnd`, the other corridor parts / presets / openings / widen / ties, the feature templates' own UI, and C9's offsets,
+  corridor objects, intersections and junctions.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

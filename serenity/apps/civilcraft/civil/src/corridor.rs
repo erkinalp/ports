@@ -5,7 +5,7 @@ use crate::alignment::Alignment;
 use crate::geo::P3;
 use crate::grading::{Patch, cast_slope, self_crosses};
 use crate::i18n::t;
-use crate::js::{J, JsMath, Obj, hypot, max, min, round_fixed};
+use crate::js::{J, JsMath, Obj, arr, hypot, max, min, round_fixed};
 use crate::profile::Profile;
 use crate::superelev::{Plan, Super, key_stations as super_stations, slopes_at, super_plan};
 use crate::tin::{Breakline, Surface};
@@ -24,6 +24,13 @@ pub struct Assembly {
     pub step: f64,
     pub on: Option<bool>,
     pub sup: Option<Super>,
+    /// templates.js: the templates by id, the regions by station, the section grid and its extra stations, and the part of the alignment
+    pub templates: std::collections::HashMap<String, Value>,
+    pub regions: Vec<Value>,
+    pub station_step: Option<f64>,
+    pub extra_stations: Vec<f64>,
+    pub from: Option<f64>,
+    pub to: Option<f64>,
 }
 impl J for Assembly {
     fn j(&self) -> Value {
@@ -46,23 +53,56 @@ impl J for Assembly {
 /// `defaultAssembly(units)`.
 pub fn default_assembly(units: &str) -> Assembly {
     if units == "m" {
-        Assembly { lane: 3.6, lane_slope: 0.02, shoulder: 1.2, shoulder_slope: 0.04, cut: 2.0, fill: 3.0, step: 5.0, on: None, sup: None }
+        Assembly {
+            lane: 3.6,
+            lane_slope: 0.02,
+            shoulder: 1.2,
+            shoulder_slope: 0.04,
+            cut: 2.0,
+            fill: 3.0,
+            step: 5.0,
+            on: None,
+            sup: None,
+            templates: Default::default(),
+            regions: Vec::new(),
+            station_step: None,
+            extra_stations: Vec::new(),
+            from: None,
+            to: None,
+        }
     } else {
-        Assembly { lane: 12.0, lane_slope: 0.02, shoulder: 4.0, shoulder_slope: 0.04, cut: 2.0, fill: 3.0, step: 10.0, on: None, sup: None }
+        Assembly {
+            lane: 12.0,
+            lane_slope: 0.02,
+            shoulder: 4.0,
+            shoulder_slope: 0.04,
+            cut: 2.0,
+            fill: 3.0,
+            step: 10.0,
+            on: None,
+            sup: None,
+            templates: Default::default(),
+            regions: Vec::new(),
+            station_step: None,
+            extra_stations: Vec::new(),
+            from: None,
+            to: None,
+        }
     }
 }
 
 /// A corridor point with the daylight kind on the outer one.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct CP {
     pub x: f64,
     pub y: f64,
     pub z: f64,
     pub kind: Option<&'static str>,
+    pub code: Option<String>,
 }
 impl J for CP {
     fn j(&self) -> Value {
-        Obj::new().set("x", self.x).set("y", self.y).set("z", self.z).opt("kind", self.kind).done()
+        Obj::new().set("x", self.x).set("y", self.y).set("z", self.z).opt("kind", self.kind).opt("code", self.code.as_deref()).done()
     }
 }
 /// One section: station, (super slopes), left and right [cl, eop, sh, dl].
@@ -70,16 +110,20 @@ impl J for CP {
 pub struct Section {
     pub sta: f64,
     pub slopes: Option<(f64, f64)>,
-    pub l: [CP; 4],
-    pub r: [CP; 4],
+    pub l: Vec<CP>,
+    pub r: Vec<CP>,
+    pub comps: Option<Value>,
+    pub region: Option<usize>,
 }
 impl J for Section {
     fn j(&self) -> Value {
         Obj::new()
             .set("sta", self.sta)
             .opt("slopes", self.slopes.map(|(l, r)| crate::jo! { "L" => l, "R" => r }))
-            .set("L", self.l.to_vec())
-            .set("R", self.r.to_vec())
+            .set("L", &self.l)
+            .set("R", &self.r)
+            .opt("comps", self.comps.as_ref())
+            .opt("region", self.region)
             .done()
     }
 }
@@ -98,6 +142,7 @@ pub struct Info {
     pub assembly: Option<Assembly>,
     pub sup: Option<Plan>,
     pub full: bool,
+    pub components: Vec<Value>,
 }
 impl J for Info {
     fn j(&self) -> Value {
@@ -105,7 +150,7 @@ impl J for Info {
         for (k, v) in &self.lines {
             lines.insert(k.clone(), v.j());
         }
-        let o = Obj::new().set("sections", &self.sections).set("lines", Value::Object(lines));
+        let o = Obj::new().set("sections", &self.sections).set("lines", Value::Object(lines)).set("components", &self.components);
         if self.full {
             o.set("from", self.from).set("to", self.to).set("assembly", &self.assembly).set("super", &self.sup).done()
         } else {
@@ -136,8 +181,18 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
     if !(a.cut > 0.0 && a.fill > 0.0) {
         return empty(t("corr.err.slopes", &[]));
     }
-    let from = max(alignment.start, profile.start);
-    let to = min(alignment.end, profile.end);
+    let tpl_on = !a.regions.is_empty() && !a.templates.is_empty();
+    let mut from = max(alignment.start, profile.start);
+    let mut to = min(alignment.end, profile.end);
+    if let Some(f) = a.from.filter(|f| f.is_finite()) {
+        from = max(from, f);
+    }
+    if let Some(t) = a.to.filter(|t| t.is_finite()) {
+        to = min(to, t);
+    }
+    if tpl_on && let Some(f) = a.regions.first().and_then(|r| r.get("from")).and_then(Value::as_f64) {
+        from = max(from, f);
+    }
     if !(to - from > 1e-6) {
         return empty(t("corr.err.overlap", &[]));
     }
@@ -159,11 +214,12 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
     add(from, &mut st);
     add(to, &mut st);
     let step = if a.step > 0.0 { a.step } else { 10.0 };
-    let mut s = (from / step).ceil() * step;
+    let grid_step = a.station_step.filter(|x| *x > 0.0).unwrap_or(step);
+    let mut s = (from / grid_step).ceil() * grid_step;
     let mut guard = 0u64;
     while s < to && guard < 10_000_000 {
         add(round_fixed(s, 6), &mut st);
-        s += step;
+        s += grid_step;
         guard = guard.saturating_add(1);
     }
     for (k, _) in alignment.key_stations() {
@@ -175,6 +231,40 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
         for s in [c.bvc, c.evc] {
             if s > from && s < to {
                 add(s, &mut st);
+            }
+        }
+    }
+    if !a.extra_stations.is_empty() {
+        let tol = 0.01;
+        let mut extras: Vec<f64> = Vec::new();
+        for &es in &a.extra_stations {
+            if es.is_finite() && es > from + tol && es < to - tol {
+                let r = round_fixed(es, 6);
+                if !extras.iter().any(|x: &f64| (*x - r).abs() < tol) {
+                    extras.push(r);
+                }
+            }
+        }
+        for &es in &extras {
+            st.retain(|x| *x == from || *x == to || (x - es).abs() >= tol);
+        }
+        for &es in &extras {
+            if !st.iter().any(|x| (*x - es).abs() < 1e-12) {
+                st.push(es);
+            }
+        }
+    }
+    if tpl_on {
+        for r in &a.regions {
+            if let Some(rf) = r.get("from").and_then(Value::as_f64)
+                && rf > from
+                && rf < to
+            {
+                add(rf, &mut st);
+                let e = min(step * 0.01, 0.3);
+                if rf - e > from {
+                    add(round_fixed(rf - e, 6), &mut st);
+                }
             }
         }
     }
@@ -202,6 +292,7 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
     let far = 2.0 * hypot(sb.max_x - sb.min_x, sb.max_y - sb.min_y);
     let mut sections: Vec<Section> = Vec::new();
     let mut off = 0usize;
+    let eps = 0.01f64;
     for &sta in &stations {
         let Some(p) = alignment.point_at(sta) else { continue };
         let Some(z0) = profile.elevation_at(sta) else { continue };
@@ -211,25 +302,50 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
             Some(sp) => slopes_at(sp, sta, a.lane_slope),
             None => (a.lane_slope, a.lane_slope),
         };
-        let mut sides: [[CP; 4]; 2] = [[CP { x: 0.0, y: 0.0, z: 0.0, kind: None }; 4]; 2];
+        if tpl_on {
+            let ri = usize::try_from(crate::templates::region_at(&a.regions, sta).max(0)).unwrap_or(0);
+            let reg = a.regions.get(ri).cloned().unwrap_or(Value::Null);
+            let mut l: Vec<CP> = Vec::new();
+            let mut r: Vec<CP> = Vec::new();
+            let mut comps = serde_json::Map::new();
+            for (k, sx) in [(0usize, -1.0f64), (1usize, 1.0f64)] {
+                let ux = rx * sx;
+                let uy = ry * sx;
+                let side_name = if k == 0 { "L" } else { "R" };
+                let side_def = reg.get(side_name).cloned().unwrap_or(Value::Null);
+                let w = walk_templates_side(&side_def, p.x, p.y, ux, uy, z0, a, surface, &a.templates, step, far, eps, sta, ri);
+                if w.dl.kind == Some("off") {
+                    off += 1;
+                }
+                comps.insert(side_name.into(), Value::Array(w.comps));
+                if k == 0 {
+                    l = w.det;
+                } else {
+                    r = w.det;
+                }
+            }
+            sections.push(Section { sta, slopes: sp.as_ref().map(|_| sl), l, r, comps: Some(Value::Object(comps)), region: Some(ri) });
+            continue;
+        }
+        let mut sides: [Vec<CP>; 2] = [Vec::new(), Vec::new()];
         for (k, sx) in [(0usize, -1.0f64), (1usize, 1.0f64)] {
             let ux = rx * sx;
             let uy = ry * sx;
-            let cl = CP { x: p.x, y: p.y, z: z0, kind: None };
+            let cl = CP { x: p.x, y: p.y, z: z0, kind: None, code: Some("CL".into()) };
             let ls = if k == 0 { sl.0 } else { sl.1 };
             let ss = if ls > a.shoulder_slope { ls } else { a.shoulder_slope }; // the low side's shoulder no flatter than its lane
-            let eop = CP { x: p.x + ux * a.lane, y: p.y + uy * a.lane, z: z0 - a.lane * ls, kind: None };
-            let sh = CP { x: eop.x + ux * a.shoulder, y: eop.y + uy * a.shoulder, z: eop.z - a.shoulder * ss, kind: None };
+            let eop = CP { x: p.x + ux * a.lane, y: p.y + uy * a.lane, z: z0 - a.lane * ls, kind: None, code: None };
+            let sh = CP { x: eop.x + ux * a.shoulder, y: eop.y + uy * a.shoulder, z: eop.z - a.shoulder * ss, kind: None, code: None };
             let r = cast_slope(surface, crate::geo::p2(sh.x, sh.y), ux, uy, sh.z, a.cut, a.fill, 1.0, max(0.1, step / 20.0), far);
             if r.kind == "off" {
                 off += 1;
             }
             if let Some(side) = sides.get_mut(k) {
-                *side = [cl, eop, sh, CP { x: r.x, y: r.y, z: r.z, kind: Some(r.kind) }];
+                *side = vec![cl, eop, sh, CP { x: r.x, y: r.y, z: r.z, kind: Some(r.kind), code: None }];
             }
         }
         let [l, r] = sides;
-        sections.push(Section { sta, slopes: sp.as_ref().map(|_| sl), l, r });
+        sections.push(Section { sta, slopes: sp.as_ref().map(|_| sl), l, r, comps: None, region: None });
     }
     if sections.len() < 2 {
         return empty(t("corr.err.two", &[]));
@@ -237,27 +353,62 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
     if off > 0 {
         problems.push(tr!("corr.off", n = off));
     }
-    let cp0 = CP { x: f64::NAN, y: f64::NAN, z: f64::NAN, kind: None };
-    let line =
-        |left: bool, k: usize| -> Vec<CP> { sections.iter().map(|s| *(if left { &s.l } else { &s.r }).get(k).unwrap_or(&cp0)).collect() };
-    let lines: Vec<(String, Vec<CP>)> = vec![
-        ("CL".into(), line(true, 0)),
-        ("EOP_L".into(), line(true, 1)),
-        ("SH_L".into(), line(true, 2)),
-        ("DL_L".into(), line(true, 3)),
-        ("EOP_R".into(), line(false, 1)),
-        ("SH_R".into(), line(false, 2)),
-        ("DL_R".into(), line(false, 3)),
-    ];
-    let mut region: Vec<P3> = line(true, 3).iter().map(|q| P3 { x: q.x, y: q.y, z: q.z }).collect();
-    region.extend(line(false, 3).iter().rev().map(|q| P3 { x: q.x, y: q.y, z: q.z }));
+    let cp0 = CP { x: f64::NAN, y: f64::NAN, z: f64::NAN, kind: None, code: None };
+    let line = |left: bool, k: usize| -> Vec<CP> {
+        sections.iter().map(|s| (if left { &s.l } else { &s.r }).get(k).cloned().unwrap_or_else(|| cp0.clone())).collect()
+    };
+    let lines: Vec<(String, Vec<CP>)> = if tpl_on {
+        let mut names: Vec<String> = Vec::new();
+        for sec in &sections {
+            for q in sec.l.iter().chain(sec.r.iter()) {
+                let c = q.code.clone().unwrap_or_else(|| "P".into());
+                if !names.contains(&c) {
+                    names.push(c);
+                }
+            }
+        }
+        names
+            .iter()
+            .map(|name| {
+                let pts: Vec<CP> = sections
+                    .iter()
+                    .flat_map(|s| {
+                        s.l.iter().chain(s.r.iter()).filter(|q| q.code.as_deref() == Some(name.as_str())).cloned().collect::<Vec<_>>()
+                    })
+                    .collect();
+                (name.clone(), pts)
+            })
+            .collect()
+    } else {
+        vec![
+            ("CL".into(), line(true, 0)),
+            ("EOP_L".into(), line(true, 1)),
+            ("SH_L".into(), line(true, 2)),
+            ("DL_L".into(), line(true, 3)),
+            ("EOP_R".into(), line(false, 1)),
+            ("SH_R".into(), line(false, 2)),
+            ("DL_R".into(), line(false, 3)),
+        ]
+    };
+    let outer_pts = |left: bool| -> Vec<CP> {
+        sections
+            .iter()
+            .map(|s| {
+                let side = if left { &s.l } else { &s.r };
+                side.last().cloned().unwrap_or_else(|| cp0.clone())
+            })
+            .collect()
+    };
+    let mut region: Vec<P3> = outer_pts(true).iter().map(|q| P3 { x: q.x, y: q.y, z: q.z }).collect();
+    region.extend(outer_pts(false).iter().rev().map(|q| P3 { x: q.x, y: q.y, z: q.z }));
     // neighbouring sections must not cross (they do on the inside of a curve tighter than the corridor)
     let mut crossing = false;
     'outer: for w in sections.windows(2) {
         let [sa, sb] = w else { continue };
         for left in [true, false] {
             let (a1, b1) = if left { (&sa.l, &sb.l) } else { (&sa.r, &sb.r) };
-            if crate::grading::proper_cross((a1[0].x, a1[0].y), (a1[3].x, a1[3].y), (b1[0].x, b1[0].y), (b1[3].x, b1[3].y)) {
+            let (Some(a0), Some(a3), Some(b0), Some(b3)) = (a1.first(), a1.last(), b1.first(), b1.last()) else { continue };
+            if crate::grading::proper_cross((a0.x, a0.y), (a3.x, a3.y), (b0.x, b0.y), (b3.x, b3.y)) {
                 crossing = true;
                 break 'outer;
             }
@@ -289,7 +440,8 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
         pts.extend(s.r.iter().skip(1).map(|q| P3 { x: q.x, y: q.y, z: q.z }));
         breaklines.push(Breakline { name: "section".into(), pts, from_group: false });
     }
-    let info = Info { sections, lines, from: Some(from), to: Some(to), assembly: Some(a.clone()), sup: sp, full: true };
+    let components = if tpl_on { component_quantities(&sections) } else { Vec::new() };
+    let info = Info { sections, lines, from: Some(from), to: Some(to), assembly: Some(a.clone()), sup: sp, full: true, components };
     CorridorPatch { patch: Patch { problems, region: Some(region), points, breaklines, info: info.j(), ..Patch::default() }, info }
 }
 
@@ -307,5 +459,261 @@ pub fn read_assembly(v: &Value, units: &str) -> Assembly {
         step: n("step", d.step),
         on: v.get("on").and_then(Value::as_bool),
         sup: v.get("super").filter(|s| s.is_object()).map(crate::superelev::read_super),
+        templates: read_templates(v.get("templates"), units),
+        regions: {
+            let ids: Vec<String> = read_templates(v.get("templates"), units).keys().cloned().collect();
+            crate::templates::clean_regions(v.get("regions"), &ids).map(|r| arr(Some(&r)).to_vec()).unwrap_or_default()
+        },
+        station_step: v.get("stationStep").and_then(Value::as_f64).filter(|x| *x > 0.0),
+        extra_stations: arr(v.get("extraStations")).iter().filter_map(Value::as_f64).filter(|x| x.is_finite()).collect(),
+        from: v.get("from").and_then(Value::as_f64).filter(|x| x.is_finite()),
+        to: v.get("to").and_then(Value::as_f64).filter(|x| x.is_finite()),
     }
+}
+
+/// The templates of a corridor: an array of template records (or a map of id → template).
+pub fn read_templates(v: Option<&Value>, units: &str) -> std::collections::HashMap<String, Value> {
+    let mut out = std::collections::HashMap::new();
+    let mut push = |t: &Value| {
+        if let Some(c) = crate::templates::clean_template(Some(t), units)
+            && let Some(id) = c.get("id").and_then(Value::as_str)
+        {
+            out.insert(id.to_string(), c);
+        }
+    };
+    if let Some(a) = v.and_then(Value::as_array) {
+        for t in a {
+            push(t);
+        }
+    } else if let Some(o) = v.and_then(Value::as_object) {
+        for (id, t) in o {
+            let mut t = t.clone();
+            if let Some(m) = t.as_object_mut() {
+                m.entry("id".to_string()).or_insert_with(|| Value::String(id.clone()));
+            }
+            push(&t);
+        }
+    }
+    out
+}
+
+struct WalkTpl {
+    det: Vec<CP>,
+    dl: CP,
+    comps: Vec<Value>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn walk_templates_side(
+    side_def: &Value,
+    px: f64,
+    py: f64,
+    ux: f64,
+    uy: f64,
+    z0: f64,
+    a: &Assembly,
+    surface: &Surface,
+    templates: &std::collections::HashMap<String, Value>,
+    step: f64,
+    far: f64,
+    eps: f64,
+    sta: f64,
+    ri: usize,
+) -> WalkTpl {
+    let cl = CP { x: px, y: py, z: z0, kind: None, code: Some("CL".into()) };
+    let mut det = vec![cl.clone()];
+    let mut comps: Vec<Value> = Vec::new();
+    let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let cl_keep = cl.clone();
+    let mut dl: Option<CP> = None;
+    let mut base_o = 0.0f64;
+    let mut base_z = z0;
+    let mut last_o = 0.0f64;
+    let mut uses: Vec<(Value, bool, usize)> = Vec::new();
+    for (k, u) in arr(side_def.get("uses")).iter().enumerate() {
+        uses.push((u.clone(), false, k));
+    }
+    if let Some(e) = side_def.get("end").filter(|e| e.is_object()) {
+        let k = uses.len();
+        uses.push((e.clone(), true, k));
+    }
+    let mut tpl_miss: Vec<String> = Vec::new();
+    let ground = |o: f64| -> Option<f64> {
+        let (x, y) = (px + ux * o, py + uy * o);
+        surface.elevation_at(x, y, 1e-6).filter(|z| z.is_finite())
+    };
+    let cast = |bo: f64, bz: f64, cut: f64, fill: f64| -> String {
+        let (x, y) = (px + ux * bo, py + uy * bo);
+        let r = cast_slope(surface, crate::geo::p2(x, y), ux, uy, bz, cut, fill, 1.0, max(0.1, step / 20.0), far);
+        r.kind.to_string()
+    };
+    for (u, end, k) in &uses {
+        if dl.is_some() {
+            break;
+        }
+        let tpl_id = u.get("tpl").and_then(Value::as_str).unwrap_or("");
+        let Some(tpl) = templates.get(tpl_id) else {
+            if !tpl_miss.iter().any(|x| x == tpl_id) {
+                tpl_miss.push(tpl_id.to_string());
+            }
+            continue;
+        };
+        let params = u.get("params").cloned().unwrap_or(Value::Null);
+        let origin = (base_o, base_z);
+        let mut cast_out = (0.0, 0.0, String::new());
+        let cast_fn = |bo: f64, bz: f64, cut: f64, fill: f64| -> (f64, f64, String) {
+            let (x, y) = (px + ux * bo, py + uy * bo);
+            let r = cast_slope(surface, crate::geo::p2(x, y), ux, uy, bz, cut, fill, 1.0, max(0.1, step / 20.0), far);
+            let d = (r.x - x) * ux + (r.y - y) * uy;
+            (bo + d, r.z, r.kind.to_string())
+        };
+        let _ = (&mut cast_out, &cast);
+        let r = crate::templates::eval_template(
+            tpl,
+            if params.is_object() { Some(&params) } else { None },
+            origin.0,
+            origin.1,
+            Some(&ground),
+            Some(&cast_fn),
+            None,
+        );
+        for q in &r.top {
+            let qo = q.get("o").and_then(Value::as_f64).unwrap_or(f64::NAN);
+            let qz = q.get("z").and_then(Value::as_f64).unwrap_or(f64::NAN);
+            let o = qo.max(last_o + eps);
+            last_o = o;
+            let code0 = q.get("code").and_then(Value::as_str).unwrap_or("P").to_string();
+            let n = seen.entry(code0.clone()).or_insert(0);
+            *n += 1;
+            let code = if *n > 1 { format!("{code0}{n}") } else { code0 };
+            let off = q.get("kind").and_then(Value::as_str) == Some("off");
+            det.push(CP { x: px + ux * o, y: py + uy * o, z: qz, kind: off.then_some("off"), code: Some(code) });
+        }
+        for cp in &r.comps {
+            let key = format!(
+                "{}:{}:{}",
+                if *end { "E".to_string() } else { format!("P{k}") },
+                tpl_id,
+                cp.get("k").and_then(Value::as_f64).unwrap_or(0.0)
+            );
+            let mut o = serde_json::Map::new();
+            o.insert("key".into(), Value::String(key));
+            o.insert("use".into(), Value::from(*k));
+            o.insert("end".into(), Value::Bool(*end));
+            o.insert("tpl".into(), Value::String(tpl_id.to_string()));
+            for f in ["name", "material", "kind", "area"] {
+                if let Some(v) = cp.get(f) {
+                    o.insert(f.into(), v.clone());
+                }
+            }
+            if cp.get("wall").is_some() {
+                o.insert("wall".into(), Value::Bool(true));
+                if let Some(h) = cp.get("h") {
+                    o.insert("h".into(), h.clone());
+                }
+            }
+            comps.push(Value::Object(o));
+        }
+        if r.end {
+            if let Some(lastd) = det.last().cloned() {
+                let mut d = lastd;
+                d.code = Some("DL".into());
+                let lk = r.top.last().and_then(|t| t.get("kind")).and_then(Value::as_str);
+                d.kind = if lk == Some("off") {
+                    Some("off")
+                } else if d.z > base_z + 1e-9 {
+                    Some("cut")
+                } else if d.z < base_z - 1e-9 {
+                    Some("fill")
+                } else {
+                    Some("flat")
+                };
+                dl = Some(d);
+            }
+            break;
+        }
+        let ao = r.attach.get("o").and_then(Value::as_f64).unwrap_or(base_o);
+        let az = r.attach.get("z").and_then(Value::as_f64).unwrap_or(base_z);
+        base_o = ao;
+        base_z = az;
+    }
+    let dl = match dl {
+        Some(d) => d,
+        None => {
+            let sh0 = det.last().cloned().unwrap_or_else(|| cl.clone());
+            if side_def.get("noEnd") == Some(&Value::Bool(true)) {
+                let d = CP { x: sh0.x, y: sh0.y, z: sh0.z, kind: Some("off"), code: Some("DL".into()) };
+                det.push(d.clone());
+                d
+            } else {
+                let r = cast_slope(surface, crate::geo::p2(sh0.x, sh0.y), ux, uy, sh0.z, a.cut, a.fill, 1.0, max(0.1, step / 20.0), far);
+                let d = CP { x: r.x, y: r.y, z: r.z, kind: Some(r.kind), code: Some("DL".into()) };
+                det.push(d.clone());
+                d
+            }
+        }
+    };
+    let _ = (sta, ri, cl_keep);
+    WalkTpl { det, dl, comps }
+}
+
+fn component_quantities(sections: &[Section]) -> Vec<Value> {
+    let mut out: std::collections::HashMap<String, Value> = std::collections::HashMap::new();
+    for i in 1..sections.len() {
+        let (Some(a), Some(b)) = (sections.get(i - 1), sections.get(i)) else { continue };
+        let l = b.sta - a.sta;
+        if !(l > 0.0) {
+            continue;
+        }
+        for side in ["L", "R"] {
+            let av = arr(a.comps.as_ref().and_then(|c| c.get(side))).to_vec();
+            let bv = arr(b.comps.as_ref().and_then(|c| c.get(side))).to_vec();
+            let mut keys: Vec<String> = Vec::new();
+            for c in av.iter().chain(bv.iter()) {
+                let k = c.get("key").and_then(Value::as_str).unwrap_or("").to_string();
+                if !keys.contains(&k) {
+                    keys.push(k);
+                }
+            }
+            for key in keys {
+                let ca = av.iter().find(|c| c.get("key").and_then(Value::as_str) == Some(key.as_str()));
+                let cb = bv.iter().find(|c| c.get("key").and_then(Value::as_str) == Some(key.as_str()));
+                let Some(cc) = ca.or(cb) else { continue };
+                let id = format!("{side}|{}|{key}", a.region.unwrap_or(0));
+                let entry = out.entry(id).or_insert_with(|| {
+                    let mut o = serde_json::Map::new();
+                    o.insert("side".into(), Value::String(side.into()));
+                    o.insert("region".into(), Value::from(a.region.unwrap_or(0)));
+                    o.insert("key".into(), Value::String(key.clone()));
+                    for f in ["tpl", "name", "material", "kind"] {
+                        o.insert(f.into(), cc.get(f).cloned().unwrap_or(Value::Null));
+                    }
+                    o.insert("from".into(), crate::js::jnum(a.sta));
+                    o.insert("to".into(), crate::js::jnum(b.sta));
+                    o.insert("length".into(), crate::js::jnum(0.0));
+                    o.insert("volume".into(), crate::js::jnum(0.0));
+                    if cc.get("wall").is_some() {
+                        o.insert("wall".into(), Value::Bool(true));
+                        o.insert("maxH".into(), crate::js::jnum(0.0));
+                    }
+                    Value::Object(o)
+                });
+                let area = |c: Option<&Value>| c.and_then(|x| x.get("area")).and_then(Value::as_f64).unwrap_or(0.0);
+                let vol = (area(ca) + area(cb)) / 2.0 * l;
+                let prev_v = entry.get("volume").and_then(Value::as_f64).unwrap_or(0.0);
+                let from_s = entry.get("from").and_then(Value::as_f64).unwrap_or(a.sta);
+                if let Some(m) = entry.as_object_mut() {
+                    m.insert("volume".into(), crate::js::jnum(prev_v + vol));
+                    m.insert("to".into(), crate::js::jnum(b.sta));
+                    m.insert("length".into(), crate::js::jnum(b.sta - from_s));
+                    if m.contains_key("maxH") {
+                        let mh = |c: Option<&Value>| c.and_then(|x| x.get("h")).and_then(Value::as_f64).unwrap_or(0.0);
+                        let prev = m.get("maxH").and_then(Value::as_f64).unwrap_or(0.0);
+                        m.insert("maxH".into(), crate::js::jnum(prev.max(mh(ca)).max(mh(cb))));
+                    }
+                }
+            }
+        }
+    }
+    out.into_values().collect()
 }

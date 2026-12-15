@@ -1,0 +1,768 @@
+//! templates.js — corridor templates (0.9 SU.1110 + WB.6): a small cross-section drawn in template coordinates (o, z),
+//! its params, points and components; cleanTemplate, paramValue, evalTemplate, endKind, templateProblems, the examples,
+//! the corridor regions and the terrain layers.
+
+use crate::js::{arr, fin};
+use serde_json::{Map, Value, json};
+
+pub const TPL_KINDS: [&str; 3] = ["pavement", "end", "terrain"];
+pub const POINT_KINDS: [&str; 6] = ["slope", "delta", "vertical", "daylight", "ground", "wall"];
+pub const COMP_KINDS: [&str; 9] = ["surface", "binder", "base", "subbase", "concrete", "wall", "fill", "topsoil", "other"];
+pub const PARAM_KINDS: [&str; 3] = ["len", "slope", "ratio"];
+pub const MAX_POINTS: usize = 40;
+pub const MAX_COMPS: usize = 16;
+pub const MAX_PARAMS: usize = 16;
+pub const MAX_REGIONS: usize = 50;
+pub const MAX_USES: usize = 8;
+pub const ORIGIN: &str = "0";
+
+fn str_of(v: Option<&Value>, n: usize) -> String {
+    let s = crate::js::string_of(v).chars().map(|c| if (c as u32) <= 0x1f || c as u32 == 0x7f { ' ' } else { c }).collect::<String>();
+    s.trim().chars().take(n).collect()
+}
+fn code_ok(s: &str) -> bool {
+    let mut it = s.chars();
+    matches!(it.next(), Some(c) if c.is_ascii_uppercase())
+        && s.len() <= 16
+        && it.all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+}
+fn key_ok(s: &str) -> bool {
+    let mut it = s.chars();
+    matches!(it.next(), Some(c) if c.is_ascii_lowercase())
+        && s.len() <= 24
+        && it.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+}
+fn id_ok(s: &str) -> bool {
+    let lead = s.chars().take_while(char::is_ascii_lowercase).count();
+    lead > 0 && s.len() <= 41 && s[lead..].chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+fn fin_str(v: Option<&Value>) -> Option<f64> {
+    fin(v)
+}
+
+/// A number field: a finite number within limits, or a param key that exists.
+fn num_or_key(v: Option<&Value>, keys: &[String], lo: f64, hi: f64) -> Option<Value> {
+    if let Some(x) = fin_str(v) {
+        return (x >= lo && x <= hi).then(|| crate::js::jnum(x));
+    }
+    let s = v.and_then(Value::as_str)?;
+    let k = s.strip_prefix('-').unwrap_or(s);
+    if key_ok(k) && keys.iter().any(|x| x == k) { Some(Value::String(s.to_string())) } else { None }
+}
+
+/// `cleanTemplate(o, units)` → template | null (untrusted).
+pub fn clean_template(o: Option<&Value>, units: &str) -> Option<Value> {
+    let o = o.filter(|v| v.is_object())?;
+    let big = if units == "m" { 300.0 } else { 1000.0 };
+    let mut params: Vec<Value> = Vec::new();
+    let mut keys: Vec<String> = Vec::new();
+    for p in arr(o.get("params")).iter().take(64) {
+        if !p.is_object() {
+            continue;
+        }
+        let Some(key) = p.get("key").and_then(Value::as_str).filter(|k| key_ok(k)) else { continue };
+        let Some(val) = fin_str(p.get("value")) else { continue };
+        if val.abs() > big || keys.iter().any(|k| k == key) {
+            continue;
+        }
+        let kind = p.get("kind").and_then(Value::as_str).filter(|k| PARAM_KINDS.contains(k)).unwrap_or("len");
+        keys.push(key.to_string());
+        params.push(json!({ "key": key, "value": crate::js::jnum(val), "kind": kind }));
+        if params.len() >= MAX_PARAMS {
+            break;
+        }
+    }
+    let mut codes: Vec<String> = vec![ORIGIN.to_string()];
+    let mut points: Vec<Value> = Vec::new();
+    for q in arr(o.get("points")).iter().take(200) {
+        if !q.is_object() {
+            continue;
+        }
+        let Some(code) = q.get("code").and_then(Value::as_str).filter(|c| code_ok(c)) else { continue };
+        if codes.iter().any(|c| c == code) {
+            continue;
+        }
+        let from_s = crate::js::string_of(q.get("from"));
+        if !codes.contains(&from_s) {
+            continue;
+        }
+        let Some(kind) = q.get("kind").and_then(Value::as_str).filter(|k| POINT_KINDS.contains(k)) else { continue };
+        let mut pt = Map::new();
+        pt.insert("code".into(), Value::String(code.to_string()));
+        pt.insert("from".into(), Value::String(from_s));
+        pt.insert("kind".into(), Value::String(kind.to_string()));
+        let set = |pt: &mut Map<String, Value>, k: &str, lo: f64, hi: f64, need: Option<Value>| {
+            if let Some(v) = num_or_key(q.get(k), &keys, lo, hi) {
+                pt.insert(k.into(), v);
+            } else if let Some(n) = need {
+                pt.insert(k.into(), n);
+            }
+        };
+        match kind {
+            "slope" => {
+                set(&mut pt, "dx", -big, big, Some(json!(0)));
+                set(&mut pt, "slope", -10.0, 10.0, Some(json!(0)));
+            }
+            "delta" => {
+                set(&mut pt, "dx", -big, big, Some(json!(0)));
+                set(&mut pt, "dz", -big, big, Some(json!(0)));
+            }
+            "vertical" => set(&mut pt, "dz", -big, big, Some(json!(0))),
+            "daylight" => {
+                set(&mut pt, "cut", 0.05, 1000.0, Some(json!(2)));
+                set(&mut pt, "fill", 0.05, 1000.0, Some(json!(3)));
+            }
+            "ground" => set(&mut pt, "dx", -big, big, Some(json!(0))),
+            "wall" => {
+                set(&mut pt, "dx", 0.0, big / 10.0, Some(json!(if units == "m" { 0.3 } else { 1.0 })));
+                pt.insert("name".into(), Value::String(str_of(q.get("name"), 60)));
+                pt.insert("material".into(), Value::String(str_of(q.get("material"), 60)));
+            }
+            _ => {}
+        }
+        let top = q.get("top") == Some(&Value::Bool(true)) || kind == "wall";
+        pt.insert("top".into(), Value::Bool(top));
+        if q.get("sup") == Some(&Value::Bool(true)) && ["slope", "delta", "vertical"].contains(&kind) {
+            pt.insert("sup".into(), Value::Bool(true));
+        }
+        if let Some(tg) = q.get("target").and_then(Value::as_str).filter(|t| ["width", "elev"].contains(t))
+            && (kind == "slope" || kind == "delta" || (tg == "elev" && kind == "vertical"))
+        {
+            pt.insert("target".into(), Value::String(tg.to_string()));
+        }
+        codes.push(code.to_string());
+        points.push(Value::Object(pt));
+        if points.len() >= MAX_POINTS {
+            break;
+        }
+    }
+    let mut comps: Vec<Value> = Vec::new();
+    for c in arr(o.get("components")).iter().take(64) {
+        if !c.is_object() {
+            continue;
+        }
+        let pts: Vec<String> = arr(c.get("pts"))
+            .iter()
+            .take(64)
+            .map(crate::js::to_js_string)
+            .filter(|k| {
+                codes.iter().any(|x| x == k)
+                    || (k.ends_with("_I")
+                        && points.iter().any(|p| {
+                            p.get("kind").and_then(Value::as_str) == Some("wall")
+                                && format!("{}_I", crate::js::string_of(p.get("code"))) == *k
+                        }))
+            })
+            .collect();
+        if pts.len() < 3 {
+            continue;
+        }
+        comps.push(json!({
+            "name": str_of(c.get("name"), 60),
+            "material": str_of(c.get("material"), 60),
+            "kind": c.get("kind").and_then(Value::as_str).filter(|k| COMP_KINDS.contains(k)).unwrap_or("other"),
+            "pts": pts,
+        }));
+        if comps.len() >= MAX_COMPS {
+            break;
+        }
+    }
+    let name = str_of(o.get("name"), 80);
+    if points.is_empty() {
+        return None;
+    }
+    let mut out = Map::new();
+    if let Some(id) = o.get("id").and_then(Value::as_str).filter(|s| id_ok(s)) {
+        out.insert("id".into(), Value::String(id.to_string()));
+    }
+    out.insert("name".into(), Value::String(if name.is_empty() { "Template".into() } else { name }));
+    out.insert(
+        "kind".into(),
+        Value::String(o.get("kind").and_then(Value::as_str).filter(|k| TPL_KINDS.contains(k)).unwrap_or("pavement").into()),
+    );
+    out.insert("note".into(), Value::String(str_of(o.get("note"), 500)));
+    out.insert("check".into(), Value::Bool(o.get("check") == Some(&Value::Bool(true))));
+    out.insert("params".into(), Value::Array(params));
+    out.insert("points".into(), Value::Array(points));
+    out.insert("components".into(), Value::Array(comps));
+    if let Some(src) = o.get("source").and_then(Value::as_str).filter(|s| ["example", "mine", "file", "project"].contains(s)) {
+        out.insert("source".into(), Value::String(src.to_string()));
+    }
+    Some(Value::Object(out))
+}
+
+/// `paramValue(tpl, v, overrides)`: the value of a number field: a number, or a param (the use's override first).
+pub fn param_value(tpl: &Value, v: Option<&Value>, overrides: Option<&Value>) -> f64 {
+    if let Some(x) = fin(v) {
+        return x;
+    }
+    let Some(s) = v.and_then(Value::as_str) else { return f64::NAN };
+    let (neg, k) = match s.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, s),
+    };
+    let sg = if neg { -1.0 } else { 1.0 };
+    if let Some(x) = overrides.and_then(|o| o.get(k)).and_then(Value::as_f64).filter(|x| x.is_finite()) {
+        return sg * x;
+    }
+    if let Some(p) = arr(tpl.get("params")).iter().find(|p| p.get("key").and_then(Value::as_str) == Some(k))
+        && let Some(x) = p.get("value").and_then(Value::as_f64)
+    {
+        return sg * x;
+    }
+    f64::NAN
+}
+
+/// The end kind of a template: its last top point's kind when that is a daylight, ground or wall point.
+pub fn end_kind(tpl: &Value) -> Option<&'static str> {
+    let tops: Vec<&Value> = arr(tpl.get("points")).iter().filter(|p| p.get("top") == Some(&Value::Bool(true))).collect();
+    let last = tops.last()?;
+    match last.get("kind").and_then(Value::as_str) {
+        Some("daylight") => Some("daylight"),
+        Some("ground") => Some("ground"),
+        Some("wall") => Some("wall"),
+        _ => None,
+    }
+}
+
+/// What a template's evaluation produces.
+#[derive(Clone, Debug)]
+pub struct Eval {
+    pub pts: Map<String, Value>,
+    pub top: Vec<Value>,
+    pub attach: Value,
+    pub end: bool,
+    pub comps: Vec<Value>,
+    pub problems: Vec<String>,
+    pub hits: i64,
+}
+
+/// `polyArea2(poly)`: the signed area in (o, z).
+pub fn poly_area2(poly: &[Value]) -> f64 {
+    let n = poly.len();
+    let mut a = 0.0;
+    for i in 0..n {
+        let p = poly.get(i).unwrap_or(&Value::Null);
+        let q = poly.get((i + 1) % n).unwrap_or(&Value::Null);
+        let g = |v: &Value, k1: &str, k2: &str| v.get(k1).or_else(|| v.get(k2)).and_then(Value::as_f64).unwrap_or(0.0);
+        a += g(p, "o", "x") * g(q, "z", "y") - g(q, "o", "x") * g(p, "z", "y");
+    }
+    a / 2.0
+}
+
+/// The cut/fill cast a template's daylight point makes: (o, z, kind) from the start point's o, z.
+pub type Cast<'a> = &'a dyn Fn(f64, f64, f64, f64) -> (f64, f64, String);
+/// The ground at offset o.
+pub type Ground<'a> = &'a dyn Fn(f64) -> Option<f64>;
+/// A target's line for a point: (o, z), each optional.
+pub type Hit<'a> = &'a dyn Fn(&str, &str) -> Option<(Option<f64>, Option<f64>)>;
+
+/// `evalTemplate(tpl, { params, origin, ground, cast, hit })`.
+pub fn eval_template(
+    tpl: &Value,
+    params: Option<&Value>,
+    origin_o: f64,
+    origin_z: f64,
+    ground: Option<Ground<'_>>,
+    cast: Option<Cast<'_>>,
+    hit: Option<Hit<'_>>,
+) -> Eval {
+    let mut pts: Map<String, Value> = Map::new();
+    pts.insert(ORIGIN.into(), json!({ "o": origin_o, "z": origin_z, "code": ORIGIN, "kind": "origin" }));
+    let mut top: Vec<Value> = Vec::new();
+    let mut problems: Vec<String> = Vec::new();
+    let mut comps: Vec<Value> = Vec::new();
+    let mut wall_comps: Vec<(Value, Value)> = Vec::new();
+    let mut hits = 0i64;
+    let vv = |v: Option<&Value>| param_value(tpl, v, params);
+    for q in arr(tpl.get("points")) {
+        let code = q.get("code").and_then(Value::as_str).unwrap_or("").to_string();
+        let from = q.get("from").and_then(Value::as_str).unwrap_or("0");
+        let Some(b) = pts.get(from).cloned() else {
+            problems.push("from".into());
+            continue;
+        };
+        let bo = b.get("o").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        let bz = b.get("z").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        if !bz.is_finite() {
+            problems.push("from".into());
+            continue;
+        }
+        let kind = q.get("kind").and_then(Value::as_str).unwrap_or("");
+        let mut o = bo;
+        let mut z = bz;
+        let mut out_kind = kind.to_string();
+        let target = q.get("target").and_then(Value::as_str).unwrap_or("");
+        let h = if !target.is_empty() { hit.and_then(|f| f(&code, target)) } else { None };
+        if h.is_some() {
+            hits += 1;
+        }
+        match kind {
+            "slope" | "delta" => {
+                let dx = vv(q.get("dx"));
+                o = if target == "width" { h.and_then(|x| x.0).filter(|x| x.is_finite()).unwrap_or(bo + dx) } else { bo + dx };
+                z = if kind == "slope" { bz + (o - bo) * vv(q.get("slope")) } else { bz + vv(q.get("dz")) };
+                if target == "elev"
+                    && let Some(hz) = h.and_then(|x| x.1).filter(|x| x.is_finite())
+                {
+                    z = hz;
+                }
+            }
+            "vertical" => {
+                z = if target == "elev" {
+                    h.and_then(|x| x.1).filter(|x| x.is_finite()).unwrap_or(bz + vv(q.get("dz")))
+                } else {
+                    bz + vv(q.get("dz"))
+                };
+            }
+            "daylight" => {
+                let cut = vv(q.get("cut"));
+                let fill = vv(q.get("fill"));
+                if let Some(c) = cast {
+                    let r = c(bo, bz, cut, fill);
+                    o = r.0;
+                    z = r.1;
+                    out_kind = if r.2 == "off" { "off".into() } else { "daylight".into() };
+                } else {
+                    o = bo + fill;
+                    z = bz - 1.0;
+                    out_kind = "preview".into();
+                }
+            }
+            "ground" => {
+                o = bo + vv(q.get("dx"));
+                match ground {
+                    None => {
+                        z = bz - 1.0;
+                        out_kind = "preview".into();
+                    }
+                    Some(g) => match g(o) {
+                        Some(zz) => z = zz,
+                        None => {
+                            z = bz;
+                            out_kind = "off".into();
+                        }
+                    },
+                }
+            }
+            "wall" => {
+                let tt = vv(q.get("dx")).max(0.0);
+                let gio = match ground {
+                    Some(g) => g(bo).unwrap_or(f64::NAN),
+                    None => bz - 3.0,
+                };
+                let goo = match ground {
+                    Some(g) => g(bo + tt).unwrap_or(f64::NAN),
+                    None => bz - 3.0,
+                };
+                if !gio.is_finite() || !goo.is_finite() {
+                    let off = json!({ "o": bo + tt, "z": bz, "code": code, "kind": "off" });
+                    let ii = json!({ "o": bo + tt, "z": bz, "code": format!("{code}_I"), "kind": "wall" });
+                    pts.insert(format!("{code}_I"), ii.clone());
+                    pts.insert(code.clone(), off.clone());
+                    if q.get("top") == Some(&Value::Bool(true)) {
+                        top.push(ii);
+                        top.push(off);
+                    }
+                    continue;
+                }
+                let cut = goo > bz;
+                let inner = if cut { json!({ "o": bo, "z": gio }) } else { json!({ "o": bo + tt, "z": bz }) };
+                let outer = json!({ "o": bo + tt, "z": goo });
+                let mut ii = inner.clone();
+                if let Some(m) = ii.as_object_mut() {
+                    m.insert("code".into(), json!(format!("{code}_I")));
+                    m.insert("kind".into(), json!("wall"));
+                }
+                let mut oo = outer.clone();
+                if let Some(m) = oo.as_object_mut() {
+                    m.insert("code".into(), json!(code));
+                    m.insert("kind".into(), json!(if ground.is_some() { "wall" } else { "preview" }));
+                }
+                pts.insert(format!("{code}_I"), ii.clone());
+                pts.insert(code.clone(), oo.clone());
+                top.push(ii);
+                top.push(oo);
+                let poly = if cut {
+                    vec![
+                        json!({ "o": bo, "z": bz }),
+                        json!({ "o": bo, "z": gio }),
+                        json!({ "o": bo + tt, "z": goo }),
+                        json!({ "o": bo + tt, "z": bz }),
+                    ]
+                } else {
+                    vec![
+                        json!({ "o": bo, "z": bz }),
+                        json!({ "o": bo + tt, "z": bz }),
+                        json!({ "o": bo + tt, "z": goo }),
+                        json!({ "o": bo, "z": gio }),
+                    ]
+                };
+                let w = json!({
+                    "name": q.get("name").cloned().unwrap_or(Value::Null),
+                    "material": q.get("material").cloned().unwrap_or(Value::Null),
+                    "kind": "wall",
+                    "poly": poly,
+                    "wall": code,
+                    "h": (goo - bz).abs(),
+                });
+                wall_comps.push((w, Value::String(code)));
+                continue;
+            }
+            _ => {}
+        }
+        if !o.is_finite() || !z.is_finite() {
+            problems.push("number".into());
+            continue;
+        }
+        let p = json!({ "o": o, "z": z, "code": code, "kind": out_kind });
+        pts.insert(code, p.clone());
+        if q.get("top") == Some(&Value::Bool(true)) {
+            top.push(p);
+        }
+    }
+    for (k, c) in arr(tpl.get("components")).iter().enumerate() {
+        let codes = arr(c.get("pts"));
+        let mut poly: Vec<Value> = Vec::new();
+        let mut ok = true;
+        for code in codes {
+            let key = crate::js::string_of(Some(code));
+            if let Some(p) = pts.get(&key) {
+                poly.push(json!({ "o": p.get("o"), "z": p.get("z") }));
+            } else {
+                ok = false;
+                break;
+            }
+        }
+        if !ok || poly.len() < 3 {
+            continue;
+        }
+        let area = poly_area2(&poly).abs();
+        comps.push(json!({
+            "k": k,
+            "name": c.get("name").cloned().unwrap_or(Value::Null),
+            "material": c.get("material").cloned().unwrap_or(Value::Null),
+            "kind": c.get("kind").cloned().unwrap_or(Value::Null),
+            "poly": poly,
+            "area": area,
+        }));
+    }
+    let base_k = arr(tpl.get("components")).len();
+    for (i, (w, _)) in wall_comps.into_iter().enumerate() {
+        let poly: Vec<Value> = w.get("poly").map(|p| arr(Some(p)).to_vec()).unwrap_or_default();
+        let area = poly_area2(&poly).abs();
+        let mut obj = w.as_object().cloned().unwrap_or_default();
+        obj.insert("k".into(), json!(base_k + i));
+        obj.insert("area".into(), crate::js::jnum(area));
+        comps.push(Value::Object(obj));
+    }
+    let attach = top.last().cloned().or_else(|| pts.get(ORIGIN).cloned()).unwrap_or(Value::Null);
+    let end = end_kind(tpl).is_some();
+    Eval { pts, top, attach, end, comps, problems, hits }
+}
+
+/// `templateProblems(tpl)`: what is wrong with a template being drawn.
+pub fn template_problems(tpl: Option<&Value>) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    let Some(tpl) = tpl else { return vec![json!({ "code": "empty" })] };
+    let pts = arr(tpl.get("points"));
+    if pts.is_empty() {
+        out.push(json!({ "code": "nopoints" }));
+    }
+    let tops: Vec<&Value> = pts.iter().filter(|p| p.get("top") == Some(&Value::Bool(true))).collect();
+    if tpl.get("kind").and_then(Value::as_str) != Some("terrain") && tops.is_empty() {
+        out.push(json!({ "code": "notop" }));
+    }
+    for (i, p) in tops.iter().enumerate() {
+        let k = p.get("kind").and_then(Value::as_str).unwrap_or("");
+        if ["daylight", "ground", "wall"].contains(&k) && i + 1 < tops.len() {
+            out.push(json!({ "code": "endnotlast", "at": p.get("code") }));
+        }
+    }
+    let kind = tpl.get("kind").and_then(Value::as_str).unwrap_or("");
+    let ek = end_kind(tpl);
+    if kind == "end" && ek.is_none() {
+        out.push(json!({ "code": "endnoground" }));
+    }
+    if kind == "pavement" && ek.is_some() {
+        out.push(json!({ "code": "pavementends" }));
+    }
+    if kind == "terrain" && arr(tpl.get("components")).is_empty() {
+        out.push(json!({ "code": "terrainnocomp" }));
+    }
+    for p in pts {
+        for k in ["dx", "dz", "slope", "cut", "fill"] {
+            if let Some(skey) = p.get(k).and_then(Value::as_str) {
+                let key = skey.trim_start_matches('-');
+                if !arr(tpl.get("params")).iter().any(|x| x.get("key").and_then(Value::as_str) == Some(key)) {
+                    out.push(json!({ "code": "noparam", "at": p.get("code"), "vars": { "key": skey } }));
+                }
+            }
+        }
+    }
+    let r = eval_template(tpl, None, 0.0, 0.0, None, None, None);
+    for c in &r.comps {
+        if c.get("area").and_then(Value::as_f64).unwrap_or(0.0) < 1e-9 {
+            let at = c
+                .get("name")
+                .and_then(Value::as_str)
+                .filter(|n| !n.is_empty())
+                .map_or_else(|| json!(c.get("k").and_then(Value::as_f64).unwrap_or(0.0) + 1.0), |n| json!(n));
+            out.push(json!({ "code": "flatcomp", "at": at }));
+        }
+    }
+    out
+}
+
+/// `terrainLayers(tpl, params)`: a terrain template's layers, top down.
+pub fn terrain_layers(tpl: &Value, params: Option<&Value>) -> Vec<Value> {
+    let r = eval_template(tpl, params, 0.0, 0.0, None, None, None);
+    let mut out: Vec<Value> = Vec::new();
+    for c in &r.comps {
+        let poly = arr(c.get("poly"));
+        let zs: Vec<f64> = poly.iter().filter_map(|p| p.get("z").and_then(Value::as_f64)).collect();
+        let Some(top) = zs.iter().copied().reduce(f64::max) else { continue };
+        let Some(bottom) = zs.iter().copied().reduce(f64::min) else { continue };
+        let t = top - bottom;
+        if t <= 1e-9 {
+            continue;
+        }
+        out.push(json!({ "k": c.get("k"), "name": c.get("name"), "material": c.get("material"), "kind": c.get("kind"), "top": top, "bottom": bottom, "t": t }));
+    }
+    out.sort_by(|a, b| {
+        b.get("top")
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0)
+            .partial_cmp(&a.get("top").and_then(Value::as_f64).unwrap_or(0.0))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    out
+}
+
+/// `exampleTemplates(units)`: the example corridor / terrain templates.
+pub fn example_templates(units: &str) -> Vec<Value> {
+    let m = units == "m";
+    let l = |ft: f64, mm: f64| if m { mm } else { ft };
+    let p = |key: &str, value: f64, kind: &str| json!({ "key": key, "value": value, "kind": kind });
+    let ex = |id: &str, kind: &str, params: Vec<Value>, points: Vec<Value>, components: Vec<Value>| {
+        clean_template(
+            Some(&json!({
+                "id": format!("ex-{id}"), "name": format!("tpl.ex.{id}.name"), "note": format!("tpl.ex.{id}.note"),
+                "kind": kind, "check": true, "source": "example", "params": params, "points": points, "components": components
+            })),
+            units,
+        )
+    };
+    let mut out = Vec::new();
+    out.push(ex("lanes", "pavement",
+        vec![p("w", l(12.0, 3.6), "len"), p("s", -0.02, "slope"), p("t1", l(0.33, 0.1), "len"), p("t2", l(0.67, 0.2), "len")],
+        vec![
+            json!({ "code": "EOP", "from": "0", "kind": "slope", "dx": "w", "slope": "s", "top": true, "target": "width" }),
+            json!({ "code": "SUR_C", "from": "0", "kind": "vertical", "dz": "-t1" }),
+            json!({ "code": "SUR_E", "from": "EOP", "kind": "vertical", "dz": "-t1" }),
+            json!({ "code": "BAS_C", "from": "SUR_C", "kind": "vertical", "dz": "-t2" }),
+            json!({ "code": "BAS_E", "from": "SUR_E", "kind": "vertical", "dz": "-t2" }),
+        ],
+        vec![
+            json!({ "name": "tpl.ex.lanes.surface", "material": "tpl.mat.asphalt", "kind": "surface", "pts": ["0", "EOP", "SUR_E", "SUR_C"] }),
+            json!({ "name": "tpl.ex.lanes.base", "material": "tpl.mat.aggregate", "kind": "base", "pts": ["SUR_C", "SUR_E", "BAS_E", "BAS_C"] }),
+        ]));
+    out.push(ex("curb", "pavement",
+        vec![p("gw", l(2.0, 0.6), "len"), p("gs", -0.08, "slope"), p("ch", l(0.5, 0.15), "len"), p("cw", l(0.5, 0.15), "len"), p("d", l(0.67, 0.2), "len")],
+        vec![
+            json!({ "code": "FL", "from": "0", "kind": "slope", "dx": "gw", "slope": "gs", "top": true }),
+            json!({ "code": "TC", "from": "FL", "kind": "delta", "dx": l(0.01, 0.003), "dz": "ch", "top": true }),
+            json!({ "code": "BC", "from": "TC", "kind": "slope", "dx": "cw", "slope": 0, "top": true }),
+            json!({ "code": "GB", "from": "0", "kind": "vertical", "dz": "-d" }),
+            json!({ "code": "BCB", "from": "BC", "kind": "vertical", "dz": if m { -0.35 } else { -1.17 } }),
+        ],
+        vec![json!({ "name": "tpl.ex.curb.body", "material": "tpl.mat.concrete", "kind": "concrete", "pts": ["0", "FL", "TC", "BC", "BCB", "GB"] })]));
+    out.push(ex(
+        "walk",
+        "pavement",
+        vec![p("w", l(5.0, 1.5), "len"), p("s", 0.02, "slope"), p("t", l(0.33, 0.1), "len")],
+        vec![
+            json!({ "code": "BW", "from": "0", "kind": "slope", "dx": "w", "slope": "s", "top": true, "target": "width" }),
+            json!({ "code": "BWB", "from": "BW", "kind": "vertical", "dz": "-t" }),
+            json!({ "code": "FWB", "from": "0", "kind": "vertical", "dz": "-t" }),
+        ],
+        vec![json!({ "name": "tpl.ex.walk.slab", "material": "tpl.mat.concrete", "kind": "concrete", "pts": ["0", "BW", "BWB", "FWB"] })],
+    ));
+    out.push(ex(
+        "daylight",
+        "end",
+        vec![p("cut", 2.0, "ratio"), p("fill", 3.0, "ratio")],
+        vec![json!({ "code": "DL", "from": "0", "kind": "daylight", "cut": "cut", "fill": "fill", "top": true })],
+        vec![],
+    ));
+    out.push(ex(
+        "ditch",
+        "end",
+        vec![p("fw", l(8.0, 2.4), "len"), p("fs", -0.25, "slope"), p("b", l(4.0, 1.2), "len"), p("back", 3.0, "ratio")],
+        vec![
+            json!({ "code": "DF", "from": "0", "kind": "slope", "dx": "fw", "slope": "fs", "top": true }),
+            json!({ "code": "DB", "from": "DF", "kind": "slope", "dx": "b", "slope": 0, "top": true }),
+            json!({ "code": "DL", "from": "DB", "kind": "daylight", "cut": "back", "fill": "back", "top": true }),
+        ],
+        vec![],
+    ));
+    out.push(ex(
+        "wall",
+        "end",
+        vec![p("t", l(1.0, 0.3), "len")],
+        vec![json!({ "code": "W", "from": "0", "kind": "wall", "dx": "t", "name": "tpl.ex.wall.body", "material": "tpl.mat.concrete" })],
+        vec![],
+    ));
+    out.push(ex(
+        "topsoil",
+        "terrain",
+        vec![p("t", l(0.5, 0.15), "len")],
+        vec![
+            json!({ "code": "A", "from": "0", "kind": "delta", "dx": 1, "dz": 0 }),
+            json!({ "code": "B", "from": "A", "kind": "vertical", "dz": "-t" }),
+            json!({ "code": "C", "from": "0", "kind": "vertical", "dz": "-t" }),
+        ],
+        vec![json!({ "name": "tpl.ex.topsoil.layer", "material": "tpl.mat.topsoil", "kind": "topsoil", "pts": ["0", "A", "B", "C"] })],
+    ));
+    out.push(ex(
+        "gravel",
+        "terrain",
+        vec![p("t", l(0.5, 0.15), "len")],
+        vec![
+            json!({ "code": "A", "from": "0", "kind": "delta", "dx": 1, "dz": 0 }),
+            json!({ "code": "B", "from": "A", "kind": "vertical", "dz": "-t" }),
+            json!({ "code": "C", "from": "0", "kind": "vertical", "dz": "-t" }),
+        ],
+        vec![json!({ "name": "tpl.ex.gravel.layer", "material": "tpl.mat.gravel", "kind": "base", "pts": ["0", "A", "B", "C"] })],
+    ));
+    out.push(ex(
+        "parking",
+        "terrain",
+        vec![p("base", l(1.0, 0.3), "len"), p("pave", l(5.0 / 12.0, 0.125), "len")],
+        vec![
+            json!({ "code": "A", "from": "0", "kind": "delta", "dx": 1, "dz": 0 }),
+            json!({ "code": "B1", "from": "0", "kind": "vertical", "dz": "base" }),
+            json!({ "code": "B2", "from": "A", "kind": "vertical", "dz": "base" }),
+            json!({ "code": "S1", "from": "B1", "kind": "vertical", "dz": "pave" }),
+            json!({ "code": "S2", "from": "B2", "kind": "vertical", "dz": "pave" }),
+        ],
+        vec![
+            json!({ "name": "tpl.ex.parking.base", "material": "tpl.mat.aggregate", "kind": "base", "pts": ["0", "A", "B2", "B1"] }),
+            json!({ "name": "tpl.ex.parking.surface", "material": "tpl.mat.asphalt", "kind": "surface", "pts": ["B1", "B2", "S2", "S1"] }),
+        ],
+    ));
+    out.into_iter().flatten().collect()
+}
+
+/// `cleanUse(u, ids)`: one use of a template on one side (its params and targets cleaned).
+pub fn clean_use(u: Option<&Value>, ids: &[String]) -> Option<Value> {
+    let u = u.filter(|v| v.is_object())?;
+    let tpl = u.get("tpl").and_then(Value::as_str).filter(|t| ids.iter().any(|x| x == t))?;
+    let mut out = Map::new();
+    out.insert("tpl".into(), Value::String(tpl.to_string()));
+    if let Some(ps) = u.get("params").and_then(Value::as_object) {
+        let mut m = Map::new();
+        for (k, v) in ps.iter().take(MAX_PARAMS) {
+            if key_ok(k)
+                && let Some(x) = v.as_f64().filter(|x| x.is_finite() && x.abs() < 1e5)
+            {
+                m.insert(k.clone(), crate::js::jnum(x));
+            }
+        }
+        if !m.is_empty() {
+            out.insert("params".into(), Value::Object(m));
+        }
+    }
+    if let Some(ts) = u.get("targets").and_then(Value::as_object) {
+        let mut m = Map::new();
+        for (k, f) in ts.iter().take(8) {
+            if !code_ok(k) || !f.is_object() {
+                continue;
+            }
+            let id = crate::js::string_of(f.get("id"));
+            let kind = f.get("kind").and_then(Value::as_str).unwrap_or("");
+            let ok = match kind {
+                "feature" => {
+                    id.len() <= 17
+                        && id.starts_with('f')
+                        && id.get(1..).is_some_and(|r| !r.is_empty() && r.bytes().all(|b| b.is_ascii_digit()))
+                }
+                "corridor" => id.starts_with('a') && id.get(1..).is_some_and(|r| !r.is_empty() && r.bytes().all(|b| b.is_ascii_digit())),
+                "alignment" => id.starts_with('a') && id.get(1..).is_some_and(|r| !r.is_empty() && r.bytes().all(|b| b.is_ascii_digit())),
+                "offset" => id.starts_with("oa") && id.get(2..).is_some_and(|r| !r.is_empty() && r.bytes().all(|b| b.is_ascii_digit())),
+                _ => false,
+            };
+            if ok {
+                let mut o = Map::new();
+                o.insert("kind".into(), Value::String(kind.into()));
+                o.insert("id".into(), Value::String(id));
+                if kind == "corridor"
+                    && let Some(line) = f.get("line").cloned()
+                {
+                    o.insert("line".into(), line);
+                }
+                m.insert(k.clone(), Value::Object(o));
+            }
+        }
+        if !m.is_empty() {
+            out.insert("targets".into(), Value::Object(m));
+        }
+    }
+    Some(Value::Object(out))
+}
+
+/// `cleanRegions(list, ids)`: a corridor's regions, sorted by station.
+pub fn clean_regions(list: Option<&Value>, ids: &[String]) -> Option<Value> {
+    let items = list?.as_array()?;
+    let mut out: Vec<Value> = Vec::new();
+    for r in items.iter().take(200) {
+        if !r.is_object() {
+            continue;
+        }
+        let Some(from) = r.get("from").and_then(Value::as_f64).filter(|x| x.is_finite()) else { continue };
+        if out.iter().any(|x| (x.get("from").and_then(Value::as_f64).unwrap_or(0.0) - from).abs() < 1e-6) {
+            continue;
+        }
+        let side = |s: Option<&Value>| -> Value {
+            let uses: Vec<Value> =
+                arr(s.and_then(|x| x.get("uses"))).iter().take(MAX_USES).filter_map(|u| clean_use(Some(u), ids)).collect();
+            let end = clean_use(s.and_then(|x| x.get("end")), ids);
+            let mut o = Map::new();
+            o.insert("uses".into(), Value::Array(uses));
+            o.insert("end".into(), end.unwrap_or(Value::Null));
+            if s.and_then(|x| x.get("noEnd")) == Some(&Value::Bool(true)) && !o.get("end").is_some_and(|v| v.is_object()) {
+                o.insert("noEnd".into(), Value::Bool(true));
+            }
+            Value::Object(o)
+        };
+        let l = side(r.get("L"));
+        let rgt = side(r.get("R"));
+        let empty = |s: &Value| arr(s.get("uses")).is_empty() && s.get("end").is_none_or(Value::is_null);
+        if empty(&l) && empty(&rgt) {
+            continue;
+        }
+        out.push(json!({ "from": from, "L": l, "R": rgt }));
+        if out.len() >= MAX_REGIONS {
+            break;
+        }
+    }
+    out.sort_by(|a, b| {
+        a.get("from")
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0)
+            .partial_cmp(&b.get("from").and_then(Value::as_f64).unwrap_or(0.0))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    if out.is_empty() { None } else { Some(Value::Array(out)) }
+}
+
+/// `regionAt(regions, sta)`: the region a station falls in (-1 before the first).
+pub fn region_at(regions: &[Value], sta: f64) -> i64 {
+    let mut k = -1i64;
+    for (i, r) in regions.iter().enumerate() {
+        if r.get("from").and_then(Value::as_f64).unwrap_or(f64::INFINITY) <= sta + 1e-9 {
+            k = i64::try_from(i).unwrap_or(k);
+        }
+    }
+    k
+}

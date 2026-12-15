@@ -28,6 +28,11 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Feature templates and corridor templates** (`FP14.civilcraft.34`): `templates.js` core (clean, paramValue, evalTemplate,
+  endKind, templateProblems, examples, regions, terrainLayers), `feature-templates.js` (cleanFeatureTemplate, rig, deps,
+  lines), feature line arcs, the corridor template sweep and station grid (stroke, corners, arc ends, 4000 cap), project
+  `featureTemplates` / `templates`, grading items `ftemplate`, material component volumes, group template members; tests
+  from the templates and ftstations JS tests.
 - **Sides and retaining walls in the window** (`FP14.civilcraft.33`): `sides-ui.js` — the Sides and retaining walls block in
   the pad Properties panel (all / per-side modes, typed slopes, wall thickness, limit and steepest slope, quantities and
   warnings), `sides::set_prop` with `civil.sides` `padProp`, the `C-GRAD-WALL` plan layer, the wall solids mesh in the 3D

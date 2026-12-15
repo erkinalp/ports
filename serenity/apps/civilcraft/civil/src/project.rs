@@ -897,8 +897,38 @@ impl Project {
             js_stringify(self.state.get("proposedFrom").unwrap_or(&Value::Null))
         ) + &crate::feature_groups::group_deps(&self.state, self.points_version)
             + &self.merge_deps()
+            + &crate::feature_templates::feature_template_deps(&self.state)
     }
 
+    /// feature-templates.js `featureTemplateRig(ft)`.
+    pub fn feature_template_rig(&mut self, ft: &Value) -> crate::feature_templates::Rig {
+        crate::feature_templates::rig(&self.state, self.units(), ft)
+    }
+    /// feature-templates.js `featureTemplateLines(ft)`: the design lines against the existing ground.
+    pub fn feature_template_lines(&mut self, ft: &Value) -> Vec<Value> {
+        let units = self.units().to_string();
+        let eg = self.eg();
+        crate::feature_templates::feature_template_lines(&self.state, &units, eg.surface.as_ref(), ft)
+    }
+    /// corridor.js componentQuantities, from the graded corridors / feature templates: the material rows.
+    pub fn materials(&self) -> Vec<Value> {
+        let Some(g) = self.cache.get("graded").and_then(|(_, v)| v.clone().downcast::<GradedResult>().ok()) else { return Vec::new() };
+        let mut out = Vec::new();
+        for it in &g.items {
+            if it.kind != "corridor" && it.kind != "ftemplate" {
+                continue;
+            }
+            for c in arr(it.info.get("components")) {
+                let mut o = c.as_object().cloned().unwrap_or_default();
+                o.insert("source".into(), Value::String("corridor".into()));
+                o.insert("id".into(), it.id.clone());
+                o.insert("item".into(), it.id.clone());
+                o.insert("itemName".into(), Value::String(it.name.clone()));
+                out.push(Value::Object(o));
+            }
+        }
+        out
+    }
     /// A pad from the project's (or a script's) JSON, with its sides cleaned.
     pub(crate) fn pad_from_value(p: &Value, units: &str) -> Option<Pad> {
         let pts = crate::geo::read_pzs(p.get("pts"));
@@ -948,6 +978,8 @@ impl Project {
         }
         enum SpecItem {
             Corridor(Arc<Alignment>, Arc<Profile>, Assembly),
+            FTemplate(Arc<Alignment>, Arc<Profile>, Assembly, String),
+            FTError(Vec<String>),
             Pad(Pad),
             Outline(Vec<P3>),
             Terrain(Value, Box<crate::terrains::TerrainBuild>),
@@ -967,6 +999,29 @@ impl Project {
                 kind: "corridor",
                 name,
                 item: SpecItem::Corridor(al, prof, asm),
+            });
+        }
+        let ft_list: Vec<Value> = arr(self.state.get("featureTemplates")).to_vec();
+        for ft in &ft_list {
+            if ft.get("on") == Some(&Value::Bool(false)) {
+                continue;
+            }
+            let r = crate::feature_templates::rig(&self.state, &units, ft);
+            if !r.ok {
+                specs.push(Spec {
+                    id: ft.get("id").cloned().unwrap_or(Value::Null),
+                    kind: "ftemplate",
+                    name: crate::js::string_or_empty(ft.get("name")),
+                    item: SpecItem::FTError(r.problems),
+                });
+                continue;
+            }
+            let (Some(al), Some(prof), Some(asm)) = (r.al, r.prof, r.asm) else { continue };
+            specs.push(Spec {
+                id: ft.get("id").cloned().unwrap_or(Value::Null),
+                kind: "ftemplate",
+                name: crate::js::string_or_empty(ft.get("name")),
+                item: SpecItem::FTemplate(al, prof, asm, crate::js::string_or_empty(ft.get("line"))),
             });
         }
         for (fv, f) in arr(self.state.get("features")).iter().zip(self.features()) {
@@ -1001,12 +1056,13 @@ impl Project {
             if g.get("on") == Some(&Value::Bool(false)) {
                 continue;
             }
-            let built = crate::feature_groups::group_built(&self.state, &self.points, &units, g);
+            let (g2, st2) = crate::feature_templates::group_with_template_lines(&self.state, &units, eg.surface.as_ref(), g);
+            let built = crate::feature_groups::group_built(&st2, &self.points, &units, &g2);
             specs.push(Spec {
                 id: g.get("id").cloned().unwrap_or(Value::Null),
                 kind: "group",
                 name: crate::js::string_or_empty(g.get("name")),
-                item: SpecItem::Terrain(crate::feature_groups::group_as_terrain(g), Box::new(built)),
+                item: SpecItem::Terrain(crate::feature_groups::group_as_terrain(&g2), Box::new(built)),
             });
         }
         let tlist: Vec<Value> = arr(self.state.get("terrains")).to_vec();
@@ -1093,6 +1149,46 @@ impl Project {
                         let lo = &lines_out;
                         Item::Patch(Box::new(move |surf: &Surface| {
                             let cp = corridor::corridor_patch(surf, Some(al), Some(prof), asm);
+                            let lines: Vec<(String, Vec<P3>)> = cp
+                                .info
+                                .lines
+                                .iter()
+                                .map(|(n, v)| (n.clone(), v.iter().map(|q| P3 { x: q.x, y: q.y, z: q.z }).collect()))
+                                .collect();
+                            let mut l = lo.borrow_mut();
+                            while l.len() <= k {
+                                l.push(None);
+                            }
+                            if let Some(slot) = l.get_mut(k) {
+                                *slot = Some(lines);
+                            }
+                            cp.patch
+                        }))
+                    }
+                    SpecItem::FTError(problems) => {
+                        let problems = problems.clone();
+                        Item::Patch(Box::new(move |_surf: &Surface| crate::grading::Patch {
+                            problems: problems.clone(),
+                            region: None,
+                            points: Vec::new(),
+                            breaklines: Vec::new(),
+                            info: json!({ "sections": [], "lines": {} }),
+                            ..crate::grading::Patch::default()
+                        }))
+                    }
+                    SpecItem::FTemplate(al, prof, asm, line) => {
+                        let lo = &lines_out;
+                        let line = line.clone();
+                        Item::Patch(Box::new(move |surf: &Surface| {
+                            let mut cp = corridor::corridor_patch(surf, Some(al), Some(prof), asm);
+                            if let Some(o) = cp.patch.info.as_object_mut() {
+                                o.insert("featureLine".into(), Value::String(line.clone()));
+                                if let Some(fi) = o.get("info").and_then(Value::as_object).cloned() {
+                                    let mut m = fi;
+                                    m.insert("featureLine".into(), Value::String(line.clone()));
+                                    o.insert("info".into(), Value::Object(m));
+                                }
+                            }
                             let lines: Vec<(String, Vec<P3>)> = cp
                                 .info
                                 .lines
@@ -1378,6 +1474,12 @@ impl Project {
             }
             if !arr(self.state.get("featureGroups")).is_empty() {
                 o.insert("featureGroups".into(), g("featureGroups"));
+            }
+            if !arr(self.state.get("templates")).is_empty() {
+                o.insert("templates".into(), g("templates"));
+            }
+            if !arr(self.state.get("featureTemplates")).is_empty() {
+                o.insert("featureTemplates".into(), g("featureTemplates"));
             }
             if !arr(self.state.get("volSurfaces")).is_empty() {
                 o.insert("volSurfaces".into(), g("volSurfaces"));
@@ -1700,6 +1802,45 @@ impl Project {
                 }
             }
         }
+        let mut templates: Vec<Value> = Vec::new();
+        for x in arr(obj.get("templates")).iter().take(crate::templates::MAX_REGIONS * 4) {
+            if let Some(c) = crate::templates::clean_template(Some(x), units)
+                && templates.len() < 200
+            {
+                templates.push(c);
+            }
+        }
+        let mut feature_templates: Vec<Value> = Vec::new();
+        {
+            let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+            for x in arr(obj.get("featureTemplates")).iter().take(crate::feature_templates::MAX_FT * 2) {
+                let Some(mut c) = crate::feature_templates::clean_feature_template(Some(x)) else { continue };
+                let id_raw = c.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+                let mut id = if crate::js::test(re!(r"^ft\d{1,16}$"), &id_raw) { id_raw } else { String::new() };
+                if id.is_empty() || seen.contains(&id) {
+                    if !id.is_empty() {
+                        continue;
+                    }
+                    loop {
+                        id = p.next_id("ft");
+                        if !seen.contains(&id) {
+                            break;
+                        }
+                    }
+                }
+                if seen.contains(&id) {
+                    continue;
+                }
+                seen.insert(id.clone());
+                if let Some(o) = c.as_object_mut() {
+                    o.insert("id".into(), Value::String(id));
+                }
+                feature_templates.push(c);
+                if feature_templates.len() >= crate::feature_templates::MAX_FT {
+                    break;
+                }
+            }
+        }
         let mut terrain_filters: Vec<Value> = Vec::new();
         for z in arr(obj.get("terrainFilters")).iter().take(crate::terrain_filters::MAX_FILTERS) {
             if let Some(mut c) = crate::terrain_filters::clean_filter(Some(z)) {
@@ -1862,6 +2003,12 @@ impl Project {
             if !feature_groups.is_empty() {
                 s.insert("featureGroups".into(), Value::Array(feature_groups));
             }
+            if !templates.is_empty() {
+                s.insert("templates".into(), Value::Array(templates));
+            }
+            if !feature_templates.is_empty() {
+                s.insert("featureTemplates".into(), Value::Array(feature_templates));
+            }
             if !vol_surfaces.is_empty() {
                 s.insert("volSurfaces".into(), Value::Array(vol_surfaces));
             }
@@ -1899,6 +2046,7 @@ impl Project {
         all_ids.extend(arr(state.get("surfaces")).iter().map(|a| crate::js::string_of(a.get("id"))));
         all_ids.extend(arr(state.get("terrains")).iter().map(|a| crate::js::string_of(a.get("id"))));
         all_ids.extend(arr(state.get("featureGroups")).iter().map(|a| crate::js::string_of(a.get("id"))));
+        all_ids.extend(arr(state.get("featureTemplates")).iter().map(|a| crate::js::string_of(a.get("id"))));
         all_ids.extend(arr(state.get("volSurfaces")).iter().map(|a| crate::js::string_of(a.get("id"))));
         all_ids.extend(arr(sget(state, &["merge", "clips"])).iter().map(|a| crate::js::string_of(a.get("id"))));
         let mut seq = state.get("seq").and_then(Value::as_f64).unwrap_or(1.0);

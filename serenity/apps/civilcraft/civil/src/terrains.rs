@@ -753,9 +753,12 @@ impl crate::project::Project {
         }
         out
     }
-    /// `groupBuilt(g)`: a group's own surface and figures.
-    pub fn group_built(&self, g: &Value) -> TerrainBuild {
-        crate::feature_groups::group_built(&self.state, &self.points, self.units(), g)
+    /// `groupBuilt(g)`: a group's own surface and figures, with the lines of its template members (feature-templates.js).
+    pub fn group_built(&mut self, g: &Value) -> TerrainBuild {
+        let units = self.units().to_string();
+        let eg = self.eg();
+        let (g2, st2) = crate::feature_templates::group_with_template_lines(&self.state, &units, eg.surface.as_ref(), g);
+        crate::feature_groups::group_built(&st2, &self.points, &units, &g2)
     }
     /// `groupOutline(id)`: a group's outline in plan, or None.
     pub fn group_outline(&self, id: &str) -> Option<Vec<Value>> {

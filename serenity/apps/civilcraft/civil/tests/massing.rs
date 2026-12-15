@@ -284,6 +284,7 @@ fn zoning_setbacks_envelope_concave_and_circle() {
                 cc_civil::geo::P3 { x: 100.0, y: 200.0, z: 0.0 },
                 cc_civil::geo::P3 { x: 0.0, y: 200.0, z: 0.0 },
             ],
+            bulges: Vec::new(),
             closed: true,
             use_: "eg".into(),
             daylight: false,
