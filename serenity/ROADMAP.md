@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.23: MarkupCraft's report markdown blocks (report/md-blocks.js) — `md_blocks.rs` (inline, plain_text, parse_markdown); 2 tests pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.22: MarkupCraft's shared ui-util text helpers (0.11 PERF.74) — `uiutil.rs` (bytes, locale_number, fmt); 1 test pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.21: MarkupCraft's unit preferences (0.7 UNITS) — `unitprefs.rs` (UnitPrefs: stored text, units_on, set_on/set_star/reset, choices, default_unit); 1 test pinned against the JS module run under node; full cc-markup suite green. The dialog and the event/select wiring are open.
 - 2026-12-15 FP14.markupcraft.20: MarkupCraft's unit table parse and format (0.7 UNITS) — `read_number`, `parse`, `parse_to` (feet-and-inches, dms, percent/H:V/rise:run, marks), `format`; 2 tests pinned against the JS module run under node; full cc-markup suite green.

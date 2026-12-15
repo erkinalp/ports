@@ -56,6 +56,7 @@ pub mod imagestamp;
 pub mod js;
 pub mod json;
 pub mod link;
+pub mod md_blocks;
 pub mod model;
 pub mod nfd;
 pub mod pages;

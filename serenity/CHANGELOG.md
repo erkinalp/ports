@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the report's markdown blocks
+
+- **`cc_markup::md_blocks`** (`report/md-blocks.js`): `inline` (bold, italic with the underscore word rule, code, the `\`
+  escapes), `plain_text` and `parse_markdown` (paragraphs, headings 1–4 with the trailing hashes stripped, horizontal
+  rules, pipe tables with separator row and l/c/r alignment, ul/ol lists with continuation lines, quotes).
+- **Tests**: `apps/markupcraft/markup/tests/md_blocks.rs` — 2 tests pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the shared ui-util text helpers
 
 - **`cc_markup::uiutil`** (`ui-util-core.js`, 0.11 PERF.74, the pure part): `bytes`, `locale_number` (en-US grouping,

@@ -121,6 +121,11 @@
   "NaN") and `fmt` (a coordinate or length: |n| < 1e-10 to 0, 4 decimals, no trailing zeros, '' when not finite). One
   test (`tests/uiutil.rs`) pinned against the JS module run under node (FP14.markupcraft.22). Open: `makeEl`,
   `fillDlWith`, `frame` (DOM).
+- **M.14 (in part), the report's markdown blocks (`report/md-blocks.js`).** `cc_markup::md_blocks`: `inline` (**bold**,
+  *italic* / _italic_ with the `_` word rule, `code`, \ escapes), `plain_text`, and `parse_markdown` (p, h 1–4 with the
+  trailing hashes stripped, hr, the pipe table with its separator row and column alignment l/c/r, ul/ol items with
+  `open` continuation lines, quotes; CRLF normalised). Two tests (`tests/md_blocks.rs`) pinned against the JS module run
+  under node (FP14.markupcraft.23).
 
 ## MarkupCraft 0.14.0 (forward-port)
 
