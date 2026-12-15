@@ -597,3 +597,227 @@ pub fn rebuild_surface(s: &Surface, nu: usize, nv: usize, du: usize, dv: usize) 
     }
     Ok((out, dev))
 }
+
+/// Monotone cubic (PCHIP) interpolation of (x, y) (the JS pchip).
+struct Pchip {
+    x: Vec<f64>,
+    y: Vec<f64>,
+    h: Vec<f64>,
+    m: Vec<f64>,
+}
+
+impl Pchip {
+    fn new(x: &[f64], y: &[f64]) -> Self {
+        let n = x.len();
+        let mut h = Vec::new();
+        let mut dlt = Vec::new();
+        for i in 0..n.saturating_sub(1) {
+            let hi = x[i + 1] - x[i];
+            h.push(hi);
+            dlt.push((y[i + 1] - y[i]) / hi);
+        }
+        let mut m = vec![0.0; n];
+        if n == 2 {
+            m[0] = dlt[0];
+            m[1] = dlt[0];
+        } else if n >= 3 {
+            for i in 1..n - 1 {
+                if dlt[i - 1] * dlt[i] <= 0.0 {
+                    m[i] = 0.0;
+                } else {
+                    let w1 = 2.0 * h[i] + h[i - 1];
+                    let w2 = h[i] + 2.0 * h[i - 1];
+                    m[i] = (w1 + w2) / (w1 / dlt[i - 1] + w2 / dlt[i]);
+                }
+            }
+            m[0] = ((2.0 * h[0] + h[1]) * dlt[0] - h[0] * dlt[1]) / (h[0] + h[1]);
+            if m[0].signum() != dlt[0].signum() {
+                m[0] = 0.0;
+            } else if dlt[0].signum() != dlt[1].signum() && m[0].abs() > 3.0 * dlt[0].abs() {
+                m[0] = 3.0 * dlt[0];
+            }
+            let k = n - 1;
+            m[k] = ((2.0 * h[k - 1] + h[k - 2]) * dlt[k - 1] - h[k - 1] * dlt[k - 2]) / (h[k - 1] + h[k - 2]);
+            if m[k].signum() != dlt[k - 1].signum() {
+                m[k] = 0.0;
+            } else if dlt[k - 1].signum() != dlt[k - 2].signum() && m[k].abs() > 3.0 * dlt[k - 1].abs() {
+                m[k] = 3.0 * dlt[k - 1];
+            }
+        }
+        Pchip { x: x.to_vec(), y: y.to_vec(), h, m }
+    }
+    fn eval(&self, t: f64) -> f64 {
+        let n = self.x.len();
+        let mut i = 0;
+        while i + 2 < n && t > self.x[i + 1] {
+            i += 1;
+        }
+        let hh = self.h[i];
+        let s = (t - self.x[i]) / hh;
+        let s2 = s * s;
+        let s3 = s2 * s;
+        (2.0 * s3 - 3.0 * s2 + 1.0) * self.y[i]
+            + (s3 - 2.0 * s2 + s) * hh * self.m[i]
+            + (-2.0 * s3 + 3.0 * s2) * self.y[i + 1]
+            + (s3 - s2) * hh * self.m[i + 1]
+    }
+}
+
+fn norm01(a: &[f64]) -> Vec<f64> {
+    let first = a.first().copied().unwrap_or(0.0);
+    let last = a.last().copied().unwrap_or(0.0);
+    let span = last - first;
+    a.iter().map(|x| if span == 0.0 { 0.0 } else { (x - first) / span }).collect()
+}
+
+fn family(curves: &[Curve], own: &[Vec<f64>], common: &[f64], fit_tol: f64) -> Result<(Vec<Curve>, bool), &'static str> {
+    let mut exact = true;
+    let mut out = Vec::new();
+    for (k, c) in curves.iter().enumerate() {
+        let same = own[k].iter().enumerate().all(|(j, x)| common.get(j).is_some_and(|c| (x - c).abs() <= 1e-9));
+        if same && c.w.is_none() {
+            out.push(c.clone());
+            continue;
+        }
+        exact = false;
+        let r = Pchip::new(common, &own[k]);
+        let (q, _) =
+            f::fit_to(&|t| crate::nurbs_curve::point(c, r.eval(t)), c.deg.max(3), fit_tol, 400, 6, Some(c.cvs.len() + common.len()))?;
+        out.push(q);
+    }
+    Ok((out, exact))
+}
+
+pub struct Network {
+    pub surface: Surface,
+    pub exact: bool,
+    pub deviation: f64,
+    pub gap: f64,
+    pub profiles: usize,
+    pub guides: usize,
+    pub u_params: Vec<f64>,
+    pub v_params: Vec<f64>,
+}
+
+/// `network(profiles, guides, {tol, fitTol})`: the transfinite Coons/Gordon surface through an ordered grid of curves,
+/// fitted as a polynomial net.
+pub fn network(profiles: &[Curve], guides: &[Curve], tol: f64, fit_tol: Option<f64>) -> Result<Network, &'static str> {
+    if profiles.len() < 2 || guides.len() < 2 {
+        return Err("nurbs.err.network_size");
+    }
+    let fit_tol = fit_tol.unwrap_or(tol / 10.0);
+    let p0: Vec<Curve> = profiles.iter().map(|c| reparam(c, 0.0, 1.0)).collect();
+    let g0: Vec<Curve> = guides.iter().map(|c| reparam(c, 0.0, 1.0)).collect();
+    let order_by = |list: &[Curve], r: &Curve| -> Vec<Curve> {
+        let mut v: Vec<(f64, Curve)> = list.iter().map(|c| (crate::nurbs_curve::curve_curve(r, c).s, c.clone())).collect();
+        v.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(core::cmp::Ordering::Equal));
+        v.into_iter().map(|(_, c)| c).collect()
+    };
+    let g = order_by(&g0, &p0[0]);
+    let mut p = order_by(&p0, &g[0]);
+    let mut g = g;
+    let cross = |p: &[Curve], g: &[Curve]| -> Vec<Vec<crate::nurbs_curve::CurvePair>> {
+        p.iter().map(|pp| g.iter().map(|gg| crate::nurbs_curve::curve_curve(pp, gg)).collect()).collect()
+    };
+    let x = cross(&p, &g);
+    let mut gap = 0.0_f64;
+    for row in &x {
+        for q in row {
+            if q.d > gap {
+                gap = q.d;
+            }
+        }
+    }
+    if gap > tol {
+        return Err("nurbs.err.network_gap");
+    }
+    for k in 0..p.len() {
+        if x[k][x[k].len() - 1].s < x[k][0].s {
+            p[k] = crate::nurbs_curve::reverse(&p[k]);
+        }
+    }
+    for j in 0..g.len() {
+        if x[x.len() - 1][j].t < x[0][j].t {
+            g[j] = crate::nurbs_curve::reverse(&g[j]);
+        }
+    }
+    let y = cross(&p, &g);
+    let own_u: Vec<Vec<f64>> = y.iter().map(|row| row.iter().map(|q| q.s).collect()).collect();
+    let own_v: Vec<Vec<f64>> = (0..g.len()).map(|j| y.iter().map(|row| row[j].t).collect()).collect();
+    let ubar: Vec<f64> = (0..g.len()).map(|j| own_u.iter().map(|row| row[j]).sum::<f64>() / p.len() as f64).collect();
+    let vbar: Vec<f64> = (0..p.len()).map(|k| own_v.iter().map(|row| row[k]).sum::<f64>() / g.len() as f64).collect();
+    let ub = norm01(&ubar);
+    let vb = norm01(&vbar);
+    let trim_to = |c: &Curve, a: f64, b: f64| -> Result<Curve, &'static str> {
+        let seg = crate::nurbs_curve::segment(c, a.max(0.0), b.min(1.0))?;
+        Ok(reparam(&seg, 0.0, 1.0))
+    };
+    let mut pt = Vec::new();
+    for k in 0..p.len() {
+        pt.push(trim_to(&p[k], own_u[k][0], own_u[k][g.len() - 1])?);
+    }
+    let mut gt = Vec::new();
+    for j in 0..g.len() {
+        gt.push(trim_to(&g[j], own_v[j][0], own_v[j][p.len() - 1])?);
+    }
+    let own_u2: Vec<Vec<f64>> = own_u.iter().map(|r| norm01(r)).collect();
+    let own_v2: Vec<Vec<f64>> = own_v.iter().map(|r| norm01(r)).collect();
+    let (fp, exact_p) = family(&pt, &own_u2, &ub, fit_tol)?;
+    let (fg, exact_g) = family(&gt, &own_v2, &vb, fit_tol)?;
+    let lu = loft(&fp, p.len().saturating_sub(1).min(3), Some(&vb), "chord", None, None)?.surface;
+    let lv = crate::nurbs_surface::swap(&loft(&fg, g.len().saturating_sub(1).min(3), Some(&ub), "chord", None, None)?.surface);
+    let mut q: Vec<Vec<[f64; 4]>> = Vec::new();
+    for j in 0..ub.len() {
+        let mut row = Vec::new();
+        for k in 0..vb.len() {
+            let a = crate::nurbs_curve::point(&fp[k], ub[j]);
+            let b = crate::nurbs_curve::point(&fg[j], vb[k]);
+            row.push([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0, (a[2] + b[2]) / 2.0, 1.0]);
+        }
+        q.push(row);
+    }
+    let dv = p.len().saturating_sub(1).min(3);
+    let rows_v = f::interpolate_many(&q, &vb, dv, None, None)?;
+    let nvc = rows_v.rows[0].len();
+    let cols: Vec<Vec<[f64; 4]>> = (0..nvc).map(|jj| rows_v.rows.iter().map(|r| r[jj]).collect()).collect();
+    let du = g.len().saturating_sub(1).min(3);
+    let cols_u = f::interpolate_many(&cols, &ub, du, None, None)?;
+    let nuc = cols_u.rows[0].len();
+    let cvs: Vec<Vec<[f64; 3]>> = (0..nuc)
+        .map(|i| {
+            (0..nvc)
+                .map(|j| {
+                    let c = cols_u.rows[j][i];
+                    [c[0], c[1], c[2]]
+                })
+                .collect()
+        })
+        .collect();
+    let t = Surface { deg_u: cols_u.deg, deg_v: rows_v.deg, knots_u: cols_u.knots.clone(), knots_v: rows_v.knots.clone(), cvs, w: None };
+    let ss = make_same(&[lu, lv, t])?;
+    let surface = sum_nets(&ss[0], &ss[1], &ss[2]);
+    let mut dev = 0.0_f64;
+    for k in 0..pt.len() {
+        let pc = Pchip::new(&ub, &own_u2[k]);
+        for i in 0..=24 {
+            let u = i as f64 / 24.0;
+            let prm = if own_u2[k].is_empty() { u } else { pc.eval(u) };
+            let d = v::dist(&crate::nurbs_surface::point(&surface, u, vb[k]), &crate::nurbs_curve::point(&pt[k], prm));
+            if d > dev {
+                dev = d;
+            }
+        }
+    }
+    for j in 0..gt.len() {
+        let pc = Pchip::new(&vb, &own_v2[j]);
+        for i in 0..=24 {
+            let vv = i as f64 / 24.0;
+            let prm = if own_v2[j].is_empty() { vv } else { pc.eval(vv) };
+            let d = v::dist(&crate::nurbs_surface::point(&surface, ub[j], vv), &crate::nurbs_curve::point(&gt[j], prm));
+            if d > dev {
+                dev = d;
+            }
+        }
+    }
+    Ok(Network { surface, exact: exact_p && exact_g, deviation: dev, gap, profiles: p.len(), guides: g.len(), u_params: ub, v_params: vb })
+}

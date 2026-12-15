@@ -144,3 +144,21 @@ fn construct_offset_and_rebuild() {
     assert!(close3(spoint(&r, 0.3, 0.6), [0.3, 0.6, 0.0], 1e-9));
     assert!((area(&r) - 1.0).abs() < 1e-9);
 }
+
+#[test]
+fn construct_network() {
+    // two horizontal profiles (y=0, y=1) and two vertical guides (x=0, x=1): the unit square
+    let p1 = line([0.0, 0.0, 0.0], [1.0, 0.0, 0.0]);
+    let p2 = line([0.0, 1.0, 0.0], [1.0, 1.0, 0.0]);
+    let g1 = line([0.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+    let g2 = line([1.0, 0.0, 0.0], [1.0, 1.0, 0.0]);
+    let n = network(&[p1.clone(), p2.clone()], &[g1.clone(), g2.clone()], 1e-6, None).unwrap();
+    assert_eq!((n.profiles, n.guides), (2, 2));
+    assert!(n.gap < 1e-12 && n.deviation < 1e-5, "network deviation {} gap {}", n.deviation, n.gap);
+    assert!(close3(spoint(&n.surface, 0.5, 0.5), [0.5, 0.5, 0.0], 1e-6), "network midpoint {:?}", spoint(&n.surface, 0.5, 0.5));
+    assert!((area(&n.surface) - 1.0).abs() < 1e-4, "network area {}", area(&n.surface));
+    // too few curves / a gap between guide and profile are refused
+    assert_eq!(network(&[p1.clone()], &[g1.clone(), g2.clone()], 1e-6, None).err(), Some("nurbs.err.network_size"));
+    let off = line([0.0, 0.2, 0.0], [0.0, 1.0, 0.0]);
+    assert_eq!(network(&[p1, p2], &[off, g2], 1e-6, None).err(), Some("nurbs.err.network_gap"));
+}

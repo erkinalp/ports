@@ -21,6 +21,17 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 94
+
+- `FP14.modelcraft.94`: **cc-nurbs construct network** (0.8 SU.747b): `network(profiles, guides, tol, fitTol)` — order
+  guides along the first profile and profiles along the first guide by curveCurve, check the gap (nurbs.err.network_gap),
+  turn curves running backwards, measure own parameters at the crossings, average/normalise them, trim the curves, refit
+  each family onto shared parameters with pchip (fitTo), blend with lofts along u and v plus the tensor-interpolated
+  crossing points (make_same + sum_nets), measure the deviation; test builds the unit square from two profiles and two
+  guides (midpoint, area 1, small gap/deviation), refuses too few curves and a gap. All 6 nurbs_construct tests pass.
+  Open: construct extend, fit rebuildToTolerance/curveFromPolyline, the mesh modules; print-split splitForPrint/
+  connectors/numbers/sheet/zip and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 93
 
 - `FP14.modelcraft.93`: cc-nurbs **closestPoint pole handling** (0.8 SU.747b): in `nurbs_surface::closest_point`, sampling
