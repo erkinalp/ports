@@ -281,6 +281,604 @@ pub fn anchor_shear(cls: &Value, a_s: f64, n: f64, nc_ed: f64, cfd: f64, na: &Va
         "clause": "EN 1993-1-8 §6.2.2, JRC p. 125 (2.71)-(2.74)", "page": 125
     })
 }
+fn row(id: &str, clause: &str, page: i64, ed: f64, rd: f64, unit: &str, extra: Option<Value>) -> Value {
+    let ratio = if rd > 0.0 {
+        ed / rd
+    } else if ed > 0.0 {
+        f64::INFINITY
+    } else {
+        0.0
+    };
+    let mut o = json!({ "id": id, "clause": clause, "page": page, "Ed": ed, "Rd": rd, "ratio": ratio, "unit": unit });
+    if let Some(Value::Object(e)) = extra
+        && let Some(dst) = o.as_object_mut()
+    {
+        for (k, v) in e {
+            dst.insert(k, v);
+        }
+    }
+    o
+}
+fn steel_of(grade: &str, tmax: f64) -> Value {
+    crate::frame_design::grade_props("en", grade, tmax).unwrap_or(json!({ "fy": 235.0, "fu": 360.0 }))
+}
+fn opt(o: &Value, k: &str) -> Option<f64> {
+    o.get(k).and_then(Value::as_f64).filter(|v| v.is_finite())
+}
+fn sheartab(d: &Value, fv: &Value, na: &Value, cls: &Value, out: &mut Value) {
+    let pl = d.get("plate").cloned().unwrap_or(Value::Null);
+    let wb = d.get("web").cloned().unwrap_or(Value::Null);
+    let n = opt(d, "n").unwrap_or(1.0);
+    let big_d = opt(d, "d").unwrap_or(0.0);
+    let a_s = opt(d, "As").or_else(|| bolt_stress_area(big_d)).unwrap_or(0.0);
+    let pfy = opt(&pl, "grade").map(|_| "").unwrap_or("");
+    let pl_grade = pl.get("grade").and_then(Value::as_str).unwrap_or("S355");
+    let wb_grade = wb.get("grade").and_then(Value::as_str).unwrap_or("S355");
+    let _ = pfy;
+    let pf = steel_of(pl_grade, opt(&pl, "t").unwrap_or(0.0));
+    let wf = steel_of(wb_grade, opt(&wb, "t").unwrap_or(0.0));
+    let v = val(fv, "VEd");
+    let m = if val(fv, "MEd") != 0.0 { val(fv, "MEd") } else { v * opt(&pl, "e").unwrap_or(0.0) };
+    let fvrd = bolt_shear(cls, a_s, 1.0, None, false, na)["FvRd"].as_f64().unwrap_or(0.0);
+    let bp = bolt_bearing(
+        &json!({
+            "d": big_d, "d0": val(d, "d0"), "t": opt(&pl, "t").unwrap_or(0.0), "fu": pf["fu"], "fub": cls["fub"],
+            "e1": opt(&pl, "e1"), "p1": if n > 1.0 { opt(d, "p1") } else { None }, "e2": opt(&pl, "e2"), "conservative": true
+        }),
+        na,
+    );
+    let bw = bolt_bearing(
+        &json!({
+            "d": big_d, "d0": val(d, "d0"), "t": opt(&wb, "t").unwrap_or(0.0), "fu": wf["fu"], "fub": cls["fub"],
+            "e1": opt(&wb, "e1"), "p1": if n > 1.0 { opt(d, "p1") } else { None }, "e2": opt(&wb, "e2"), "conservative": true
+        }),
+        na,
+    );
+    let minv = fvrd.min(bp["FbRd"].as_f64().unwrap_or(0.0)).min(bw["FbRd"].as_f64().unwrap_or(0.0));
+    out["VRd"] = json!(n * (minv / 100.0).floor() * 100.0);
+    let push = |o: &mut Value, r: Value| {
+        if let Some(a) = o.get_mut("rows").and_then(Value::as_array_mut) {
+            a.push(r);
+        }
+    };
+    push(out, row("boltShear", "EN 1993-1-8 Table 3.4", 90, v / 1000.0, n * fvrd / 1000.0, "kN", None));
+    push(out, row("bearingPlate", "EN 1993-1-8 Table 3.4", 90, v / 1000.0, n * bp["FbRd"].as_f64().unwrap_or(0.0) / 1000.0, "kN", None));
+    push(out, row("bearingWeb", "EN 1993-1-8 Table 3.4", 90, v / 1000.0, n * bw["FbRd"].as_f64().unwrap_or(0.0) / 1000.0, "kN", None));
+    let bt = |t: f64, g: &Value, e1: f64, e2: f64| -> f64 {
+        let d0 = val(d, "d0");
+        let p1 = opt(d, "p1").unwrap_or(0.0);
+        block_tearing(
+            t * (e2 - d0 / 2.0),
+            t * (e1 + (n - 1.0) * p1 - (n - 0.5) * d0),
+            g["fu"].as_f64().unwrap_or(0.0),
+            g["fy"].as_f64().unwrap_or(0.0),
+            na,
+        )["Veff2Rd"]
+            .as_f64()
+            .unwrap_or(0.0)
+    };
+    push(
+        out,
+        row(
+            "blockPlate",
+            "EN 1993-1-8 §3.10.2",
+            107,
+            v / 1000.0,
+            bt(opt(&pl, "t").unwrap_or(0.0), &pf, opt(&pl, "e1").unwrap_or(0.0), opt(&pl, "e2").unwrap_or(0.0)) / 1000.0,
+            "kN",
+            None,
+        ),
+    );
+    push(
+        out,
+        row(
+            "blockWeb",
+            "EN 1993-1-8 §3.10.2",
+            108,
+            v / 1000.0,
+            bt(opt(&wb, "t").unwrap_or(0.0), &wf, opt(&wb, "e1").unwrap_or(0.0), opt(&wb, "e2").unwrap_or(0.0)) / 1000.0,
+            "kN",
+            None,
+        ),
+    );
+    push(
+        out,
+        row(
+            "shearPlate",
+            "EN 1993-1-1 (6.18)",
+            108,
+            v / 1000.0,
+            plate_shear(opt(&pl, "t").unwrap_or(0.0) * opt(&pl, "h").unwrap_or(0.0), pf["fy"].as_f64().unwrap_or(0.0), na)["VplRd"]
+                .as_f64()
+                .unwrap_or(0.0)
+                / 1000.0,
+            "kN",
+            None,
+        ),
+    );
+    push(
+        out,
+        row(
+            "bendingPlate",
+            "EN 1993-1-1 (6.13)",
+            108,
+            m / 1e6,
+            plate_bending(opt(&pl, "t").unwrap_or(0.0), opt(&pl, "h").unwrap_or(0.0), pf["fy"].as_f64().unwrap_or(0.0), na)["MelRd"]
+                .as_f64()
+                .unwrap_or(0.0)
+                / 1e6,
+            "kNm",
+            None,
+        ),
+    );
+    if opt(&pl, "a").unwrap_or(0.0) > 0.0 {
+        let bwv = opt(d, "betaW");
+        let w = fin_plate_weld(opt(&pl, "a").unwrap_or(0.0), opt(&pl, "h").unwrap_or(0.0), v, m, pl_grade, None, bwv, na);
+        push(
+            out,
+            row(
+                "weldCombined",
+                "EN 1993-1-8 §4.5.3.2",
+                107,
+                w["vonMises"].as_f64().unwrap_or(0.0),
+                w["limitEq"].as_f64().unwrap_or(0.0),
+                "MPa",
+                None,
+            ),
+        );
+        push(
+            out,
+            row(
+                "weldNormal",
+                "EN 1993-1-8 §4.5.3.2",
+                107,
+                w["sigPerp"].as_f64().unwrap_or(0.0),
+                w["limitPerp"].as_f64().unwrap_or(0.0),
+                "MPa",
+                Some(json!({ "unverified": true })),
+            ),
+        );
+        out["weld"] = w;
+    }
+    out["bolt"] = json!({ "Fv": fvrd, "FbPlate": bp["FbRd"], "FbWeb": bw["FbRd"], "kPlate": bp["k1"], "aPlate": bp["alphaB"], "kWeb": bw["k1"], "aWeb": bw["alphaB"] });
+    if let Some(a) = out.get_mut("notes").and_then(Value::as_array_mut) {
+        a.push(json!("eccentricityIgnored"));
+        a.push(json!("axialIgnored"));
+    }
+}
+fn header_plate(d: &Value, fv: &Value, na: &Value, cls: &Value, out: &mut Value) {
+    let pl = d.get("plate").cloned().unwrap_or(Value::Null);
+    let bw = d.get("beamWeb").cloned().unwrap_or(Value::Null);
+    let su = d.get("support").cloned().unwrap_or(Value::Null);
+    let n = opt(d, "n").unwrap_or(1.0);
+    let big_d = opt(d, "d").unwrap_or(0.0);
+    let a_s = opt(d, "As").or_else(|| bolt_stress_area(big_d)).unwrap_or(0.0);
+    let pl_grade = pl.get("grade").and_then(Value::as_str).unwrap_or("S355");
+    let bw_grade = bw.get("grade").and_then(Value::as_str).unwrap_or("S355");
+    let su_grade = su.get("grade").and_then(Value::as_str).unwrap_or("S355");
+    let pf = steel_of(pl_grade, opt(&pl, "t").unwrap_or(0.0));
+    let bf = steel_of(bw_grade, opt(&bw, "t").unwrap_or(0.0));
+    let sf = steel_of(su_grade, opt(&su, "t").unwrap_or(0.0));
+    let v = val(fv, "VEd");
+    let fvrd = bolt_shear(cls, a_s, 1.0, None, false, na)["FvRd"].as_f64().unwrap_or(0.0);
+    let bearing = |t: f64, f: &Value| -> Value {
+        bolt_bearing(
+            &json!({
+                "d": big_d, "d0": val(d, "d0"), "t": t, "fu": f["fu"], "fub": cls["fub"],
+                "e1": opt(&pl, "e1"), "p1": opt(d, "p1"), "e2": opt(&pl, "e2"), "p2": opt(d, "p2"), "conservative": true
+            }),
+            na,
+        )
+    };
+    let bs = bearing(opt(&su, "t").unwrap_or(0.0), &sf);
+    let bpl = bearing(opt(&pl, "t").unwrap_or(0.0), &pf);
+    let push = |o: &mut Value, r: Value| {
+        if let Some(a) = o.get_mut("rows").and_then(Value::as_array_mut) {
+            a.push(r);
+        }
+    };
+    push(
+        out,
+        row(
+            "shearWeb",
+            "EN 1993-1-1 (6.18)",
+            104,
+            v / 1000.0,
+            plate_shear(
+                opt(&bw, "t").unwrap_or(0.0) * opt(&bw, "hShear").or_else(|| opt(&pl, "h")).unwrap_or(0.0),
+                bf["fy"].as_f64().unwrap_or(0.0),
+                na,
+            )["VplRd"]
+                .as_f64()
+                .unwrap_or(0.0)
+                / 1000.0,
+            "kN",
+            None,
+        ),
+    );
+    push(out, row("boltShear", "EN 1993-1-8 Table 3.4", 104, v / 1000.0, n * fvrd / 1000.0, "kN", None));
+    push(out, row("bearingSupport", "EN 1993-1-8 Table 3.4", 105, v / 1000.0, n * bs["FbRd"].as_f64().unwrap_or(0.0) / 1000.0, "kN", None));
+    push(out, row("bearingPlate", "EN 1993-1-8 Table 3.4", 105, v / 1000.0, n * bpl["FbRd"].as_f64().unwrap_or(0.0) / 1000.0, "kN", None));
+    if let Some(wld) = d.get("weld")
+        && opt(wld, "a").unwrap_or(0.0) > 0.0
+    {
+        let grade = if pf["fu"].as_f64().unwrap_or(0.0) <= bf["fu"].as_f64().unwrap_or(0.0) { pl_grade } else { bw_grade };
+        let cap = fillet_capacity(
+            opt(wld, "a").unwrap_or(0.0),
+            opt(wld, "L").unwrap_or(0.0) * opt(wld, "n").unwrap_or(2.0),
+            grade,
+            None,
+            None,
+            0.0,
+            na,
+        );
+        push(out, row("weldShear", "EN 1993-1-8 §4.5.3.3", 105, v / 1000.0, cap["FwRd"].as_f64().unwrap_or(0.0) / 1000.0, "kN", None));
+    }
+    out["bolt"] = json!({ "Fv": fvrd, "FbSupport": bs["FbRd"], "FbPlate": bpl["FbRd"] });
+    if let Some(a) = out.get_mut("notes").and_then(Value::as_array_mut) {
+        a.push(json!("endplateShearOnly"));
+    }
+}
+fn baseplate(d: &Value, fv: &Value, na: &Value, cls: &Value, out: &mut Value) {
+    let col = d.get("column").cloned().unwrap_or(Value::Null);
+    let pl = d.get("plate").cloned().unwrap_or(Value::Null);
+    let cc_name = d.pointer("/concrete/class").and_then(Value::as_str).unwrap_or("");
+    let an = d.get("anchor").cloned().unwrap_or(Value::Null);
+    let Some(cc) = concrete_class(cc_name) else {
+        if let Some(a) = out.get_mut("notes").and_then(Value::as_array_mut) {
+            a.push(json!("needsConcrete"));
+        }
+        return;
+    };
+    let pl_grade = pl.get("grade").and_then(Value::as_str).unwrap_or("S355");
+    let col_grade = col.get("grade").and_then(Value::as_str).unwrap_or("S355");
+    let pf = steel_of(pl_grade, opt(&pl, "t").unwrap_or(0.0));
+    let cf = steel_of(col_grade, 0.0);
+    let kj = base_kj(
+        opt(&pl, "a").unwrap_or(0.0),
+        opt(&pl, "b").unwrap_or(0.0),
+        opt(d.pointer("/concrete/ar").unwrap_or(&Value::Null), "").unwrap_or(0.0),
+        d.pointer("/concrete/br").and_then(Value::as_f64).unwrap_or(0.0),
+        d.pointer("/concrete/h").and_then(Value::as_f64).unwrap_or(0.0),
+    );
+    let fjd =
+        base_fjd(cc["fck"].as_f64().unwrap_or(0.0), kj["kj"].as_f64().unwrap_or(0.0), opt(d, "betaJ"), na)["fjd"].as_f64().unwrap_or(0.0);
+    let c = strip_width(opt(&pl, "t").unwrap_or(0.0), pf["fy"].as_f64().unwrap_or(0.0), fjd, na);
+    let aeff = h_shape_aeff(
+        opt(&pl, "a").unwrap_or(0.0),
+        opt(&pl, "b").unwrap_or(0.0),
+        opt(&col, "hc").unwrap_or(0.0),
+        opt(&col, "bc").unwrap_or(0.0),
+        opt(&col, "tf").unwrap_or(0.0),
+        opt(&col, "tw").unwrap_or(0.0),
+        c,
+    );
+    let nrd = aeff * fjd;
+    let npl = opt(&col, "A").unwrap_or(0.0) * cf["fy"].as_f64().unwrap_or(0.0) / gm(na, "gammaM0");
+    let n = val(fv, "NEd");
+    let m = val(fv, "MEd");
+    let v = val(fv, "VEd");
+    out["base"] = json!({ "kj": kj["kj"], "fjd": fjd, "c": c, "Aeff": aeff, "NRd": nrd, "Npl": npl });
+    let a_s = opt(&an, "As").or_else(|| bolt_stress_area(opt(&an, "d").unwrap_or(0.0))).unwrap_or(0.0);
+    let fuk = opt(&an, "fuk").or_else(|| cls.get("fub").and_then(Value::as_f64)).unwrap_or(0.0);
+    let bt_rd = 0.9 * fuk * a_s / gm(na, "gammaM2");
+    let nanch = opt(&an, "n").unwrap_or(4.0);
+    let ntension = (nanch / 2.0).floor().max(1.0);
+    let push = |o: &mut Value, r: Value| {
+        if let Some(a) = o.get_mut("rows").and_then(Value::as_array_mut) {
+            a.push(r);
+        }
+    };
+    if n < 0.0 {
+        push(out, row("anchorTension", "EN 1993-1-8 Table 3.4", 90, -n / 1000.0, nanch * bt_rd / 1000.0, "kN", None));
+    } else if m <= 0.0 {
+        push(out, row("concreteBearing", "EN 1993-1-8 §6.2.5", 127, n / 1000.0, nrd / 1000.0, "kN", None));
+    }
+    if m > 0.0 && n >= 0.0 {
+        let mmv = t_stub_m(opt(&an, "ec").unwrap_or(0.0), opt(d, "weldThroat").unwrap_or(0.0));
+        let leff = t_stub_leff1(
+            mmv,
+            opt(&an, "ea").unwrap_or(0.0),
+            opt(&an, "eb").unwrap_or(0.0),
+            opt(&an, "p").unwrap_or(0.0),
+            opt(&pl, "b").unwrap_or(0.0),
+        );
+        let tst = t_stub_tension(leff, opt(&pl, "t").unwrap_or(0.0), pf["fy"].as_f64().unwrap_or(0.0), mmv, ntension, bt_rd, na);
+        let bm = base_moment(
+            n,
+            tst["FTRd"].as_f64().unwrap_or(0.0),
+            opt(&col, "hc").unwrap_or(0.0) / 2.0 + opt(&an, "ec").unwrap_or(0.0),
+            opt(&col, "hc").unwrap_or(0.0),
+            opt(&col, "bc").unwrap_or(0.0),
+            opt(&col, "tf").unwrap_or(0.0),
+            pf["fy"].as_f64().unwrap_or(0.0),
+            opt(&pl, "t").unwrap_or(0.0),
+            fjd,
+            na,
+        );
+        out["base"]["m"] = json!(mmv);
+        out["base"]["leff"] = json!(leff);
+        out["base"]["FT12"] = tst["FT12Rd"].clone();
+        out["base"]["FT3"] = tst["FT3Rd"].clone();
+        out["base"]["MRd"] = bm["MRd"].clone();
+        out["base"]["beff"] = bm["beff"].clone();
+        out["base"]["rc"] = bm["rc"].clone();
+        out["base"]["momentValid"] = bm["ok"].clone();
+        if bm["ok"].as_bool() == Some(true) {
+            push(out, row("baseMoment", "EN 1993-1-8 §6.2.8", 129, m / 1e6, bm["MRd"].as_f64().unwrap_or(0.0) / 1e6, "kNm", None));
+        } else if let Some(a) = out.get_mut("notes").and_then(Value::as_array_mut) {
+            a.push(json!("baseMomentInvalid"));
+        }
+        out["base"]["Mpl"] = json!(opt(&col, "Wpl").unwrap_or(0.0) * cf["fy"].as_f64().unwrap_or(0.0) / gm(na, "gammaM0"));
+    }
+    if v > 0.0 && opt(&an, "d").unwrap_or(0.0) > 0.0 {
+        let cls_use = if opt(&an, "fuk").unwrap_or(0.0) > 0.0 {
+            json!({ "fub": opt(&an, "fuk"), "fyb": opt(&an, "fyk").unwrap_or(0.6 * opt(&an, "fuk").unwrap_or(0.0)), "alphaV": 0.6 })
+        } else {
+            cls.clone()
+        };
+        let s = anchor_shear(&cls_use, a_s, nanch, n.max(0.0), 0.2, na);
+        push(
+            out,
+            row(
+                "anchorShear",
+                "EN 1993-1-8 §6.2.2",
+                125,
+                v / 1000.0,
+                s["FvRd"].as_f64().unwrap_or(0.0) / 1000.0,
+                "kN",
+                Some(json!({ "unverified": true })),
+            ),
+        );
+    }
+    if let Some(a) = out.get_mut("notes").and_then(Value::as_array_mut) {
+        a.push(json!("baseStiffnessNotBuilt"));
+    }
+}
+fn gusset(d: &Value, fv: &Value, na: &Value, cls: &Value, out: &mut Value) {
+    let br = d.get("brace").cloned().unwrap_or(Value::Null);
+    let gu = d.get("gusset").cloned().unwrap_or(Value::Null);
+    let n = opt(d, "n").unwrap_or(0.0);
+    let push = |o: &mut Value, r: Value| {
+        if let Some(a) = o.get_mut("rows").and_then(Value::as_array_mut) {
+            a.push(r);
+        }
+    };
+    if opt(&br, "A").is_none_or(|v| v <= 0.0) {
+        if let Some(a) = out.get_mut("notes").and_then(Value::as_array_mut) {
+            a.push(json!("notChecked.gussetTube"));
+        }
+        return;
+    }
+    let br_grade = br.get("grade").and_then(Value::as_str).unwrap_or("S355");
+    let gu_grade = gu.get("grade").and_then(Value::as_str).unwrap_or("S355");
+    let bf = steel_of(br_grade, opt(&br, "t").unwrap_or(0.0));
+    let _gf = steel_of(gu_grade, opt(&gu, "t").unwrap_or(0.0));
+    let nn = val(fv, "NEd").abs();
+    let support_weld = |out: &mut Value| {
+        if let Some(wld) = d.get("weld")
+            && opt(wld, "a").unwrap_or(0.0) > 0.0
+            && opt(wld, "L").unwrap_or(0.0) > 0.0
+        {
+            let w = fillet_capacity(opt(wld, "a").unwrap_or(0.0), opt(wld, "L").unwrap_or(0.0), gu_grade, None, None, 0.0, na);
+            push(
+                out,
+                row(
+                    "weldSimple",
+                    "EN 1993-1-8 §4.5.3.3",
+                    103,
+                    nn / 1000.0,
+                    w["FwRd"].as_f64().unwrap_or(0.0) / 1000.0,
+                    "kN",
+                    Some(json!({ "simplified": true })),
+                ),
+            );
+        }
+    };
+    if br.get("tube").and_then(Value::as_bool) == Some(true) {
+        push(
+            out,
+            row(
+                "grossSection",
+                "EN 1993-1-1 (6.6)",
+                95,
+                nn / 1000.0,
+                opt(&br, "A").unwrap_or(0.0) * bf["fy"].as_f64().unwrap_or(0.0) / gm(na, "gammaM0") / 1000.0,
+                "kN",
+                None,
+            ),
+        );
+        if val(fv, "NEd") > 0.0 {
+            let anet = opt(&br, "A").unwrap_or(0.0) - 2.0 * opt(&gu, "t").unwrap_or(0.0) * opt(&br, "t").unwrap_or(0.0);
+            push(
+                out,
+                row(
+                    "netSection",
+                    "EN 1993-1-1 (6.7)",
+                    95,
+                    nn / 1000.0,
+                    net_section(anet, bf["fu"].as_f64().unwrap_or(0.0), na)["NuRd"].as_f64().unwrap_or(0.0) / 1000.0,
+                    "kN",
+                    Some(json!({ "simplified": true })),
+                ),
+            );
+        }
+        if let Some(kn) = d.get("knife")
+            && opt(kn, "a").unwrap_or(0.0) > 0.0
+            && opt(kn, "L").unwrap_or(0.0) > 0.0
+        {
+            let grade = if bf["fu"].as_f64().unwrap_or(0.0) <= _gf["fu"].as_f64().unwrap_or(0.0) { br_grade } else { gu_grade };
+            let w = fillet_capacity(opt(kn, "a").unwrap_or(0.0), opt(kn, "L").unwrap_or(0.0), grade, None, None, 0.0, na);
+            push(
+                out,
+                row(
+                    "weldKnife",
+                    "EN 1993-1-8 §4.5.3.3",
+                    103,
+                    nn / 1000.0,
+                    w["FwRd"].as_f64().unwrap_or(0.0) / 1000.0,
+                    "kN",
+                    Some(json!({ "simplified": true })),
+                ),
+            );
+        }
+        support_weld(out);
+        if let Some(a) = out.get_mut("notes").and_then(Value::as_array_mut) {
+            a.push(json!("gussetTubeSlot"));
+            a.push(json!("gussetPlateNotChecked"));
+            a.push(json!("gussetBucklingNotChecked"));
+        }
+        return;
+    }
+    if n < 1.0 {
+        if let Some(a) = out.get_mut("notes").and_then(Value::as_array_mut) {
+            a.push(json!("notChecked.gussetTube"));
+        }
+        return;
+    }
+    let big_d = opt(d, "d").unwrap_or(0.0);
+    let a_s = opt(d, "As").or_else(|| bolt_stress_area(big_d)).unwrap_or(0.0);
+    let fvrd = bolt_shear(cls, a_s, 1.0, None, false, na)["FvRd"].as_f64().unwrap_or(0.0);
+    let bearing = |t: f64, f: &Value, e1: f64| -> (f64, f64) {
+        let end = bolt_bearing(
+            &json!({ "d": big_d, "d0": val(d, "d0"), "t": t, "fu": f["fu"], "fub": cls["fub"], "e1": e1, "p1": if n > 1.0 { opt(d, "p1") } else { None }, "e2": opt(d, "e2"), "conservative": false, "position": "end" }),
+            na,
+        );
+        let inner = bolt_bearing(
+            &json!({ "d": big_d, "d0": val(d, "d0"), "t": t, "fu": f["fu"], "fub": cls["fub"], "e1": e1, "p1": opt(d, "p1"), "e2": opt(d, "e2"), "conservative": false, "position": "inner" }),
+            na,
+        );
+        (end["FbRd"].as_f64().unwrap_or(0.0), inner["FbRd"].as_f64().unwrap_or(0.0))
+    };
+    let e1 = opt(d, "e1").unwrap_or(0.0);
+    let (be, bi) = bearing(opt(&br, "t").unwrap_or(0.0), &bf, e1);
+    let (bge, bgi) = bearing(opt(&gu, "t").unwrap_or(0.0), &steel_of(gu_grade, opt(&gu, "t").unwrap_or(0.0)), opt(&gu, "e1").unwrap_or(e1));
+    let sum = |e: f64, i: f64| e + (n - 1.0) * i;
+    push(out, row("boltShear", "EN 1993-1-8 Table 3.4", 96, nn / 1000.0, n * fvrd / 1000.0, "kN", None));
+    push(out, row("bearingBrace", "EN 1993-1-8 Table 3.4", 97, nn / 1000.0, sum(be, bi) / 1000.0, "kN", None));
+    push(out, row("bearingGusset", "EN 1993-1-8 Table 3.4", 97, nn / 1000.0, sum(bge, bgi) / 1000.0, "kN", None));
+    push(
+        out,
+        row(
+            "grossSection",
+            "EN 1993-1-1 (6.6)",
+            95,
+            nn / 1000.0,
+            opt(&br, "A").unwrap_or(0.0) * bf["fy"].as_f64().unwrap_or(0.0) / gm(na, "gammaM0") / 1000.0,
+            "kN",
+            None,
+        ),
+    );
+    if val(fv, "NEd") > 0.0 {
+        push(
+            out,
+            row(
+                "netSection",
+                "EN 1993-1-1 (6.7)",
+                95,
+                nn / 1000.0,
+                net_section(
+                    opt(&br, "A").unwrap_or(0.0) - val(d, "d0") * opt(&br, "t").unwrap_or(0.0),
+                    bf["fu"].as_f64().unwrap_or(0.0),
+                    na,
+                )["NuRd"]
+                    .as_f64()
+                    .unwrap_or(0.0)
+                    / 1000.0,
+                "kN",
+                None,
+            ),
+        );
+    }
+    support_weld(out);
+    if let Some(a) = out.get_mut("notes").and_then(Value::as_array_mut) {
+        a.push(json!("gussetAngleEccentricity"));
+        a.push(json!("gussetPlateNotChecked"));
+        a.push(json!("gussetBucklingNotChecked"));
+    }
+}
+/// `checkConnection(desc, forces, na)`: the EN joint checks for sheartab/endplate/baseplate/gusset.
+pub fn check_connection(desc: &Value, forces: &Value, na_in: Option<&Value>) -> Value {
+    let na = clean_joint_na(na_in);
+    let f = json!({
+        "VEd": val(forces, "VEd").abs(), "NEd": val(forces, "NEd"), "MEd": val(forces, "MEd").abs(), "VhEd": val(forces, "VhEd").abs()
+    });
+    let mut out = json!({
+        "ok": true, "checked": false, "rows": [], "governing": Value::Null, "notes": [], "edition": EDITION, "source": SOURCE
+    });
+    let finish = |mut out: Value| -> Value {
+        let rows: Vec<Value> = out
+            .get("rows")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|r| r.get("ratio").and_then(Value::as_f64).is_some_and(f64::is_finite))
+            .collect();
+        let governing = rows
+            .iter()
+            .max_by(|a, b| a["ratio"].as_f64().unwrap_or(0.0).total_cmp(&b["ratio"].as_f64().unwrap_or(0.0)))
+            .cloned()
+            .unwrap_or(Value::Null);
+        let ok = rows.iter().all(|r| r["ratio"].as_f64().unwrap_or(0.0) <= 1.0 + 1e-9);
+        let checked = !rows.is_empty();
+        out["rows"] = json!(rows);
+        out["governing"] = governing;
+        out["ok"] = json!(ok);
+        out["checked"] = json!(checked);
+        out
+    };
+    let cls = bolt_class(desc.get("boltClass").and_then(Value::as_str).unwrap_or(""));
+    let grades: Vec<&str> = ["plate", "web", "beamWeb", "support", "brace", "gusset", "column"]
+        .iter()
+        .filter_map(|k| desc.pointer(&format!("/{k}/grade")).and_then(Value::as_str))
+        .collect();
+    let ty = desc.get("type").and_then(Value::as_str).unwrap_or("");
+    let note = |o: &mut Value, s: &str| {
+        if let Some(a) = o.get_mut("notes").and_then(Value::as_array_mut) {
+            a.push(json!(s));
+        }
+    };
+    if ty == "splice" || ty == "mitre" {
+        note(&mut out, &format!("notChecked.{ty}"));
+        return finish(out);
+    }
+    if ty == "endplate" && val(&f, "MEd") > 0.0 {
+        note(&mut out, "notChecked.endplateMoment");
+        return finish(out);
+    }
+    if !["sheartab", "endplate", "baseplate", "gusset"].contains(&ty) {
+        note(&mut out, "notChecked.type");
+        return finish(out);
+    }
+    if ty != "baseplate" && cls.is_none() {
+        note(&mut out, "needsEN");
+        out["needsEN"] = json!(true);
+        return finish(out);
+    }
+    if ty == "baseplate" && cls.is_none() && !desc.pointer("/anchor/fuk").and_then(Value::as_f64).is_some_and(|v| v > 0.0) {
+        note(&mut out, "needsEN");
+        out["needsEN"] = json!(true);
+        return finish(out);
+    }
+    if grades.iter().any(|g| crate::frame_design::grade_props("en", g, 0.0).is_none()) {
+        note(&mut out, "needsEN");
+        out["needsEN"] = json!(true);
+        return finish(out);
+    }
+    for s in ["notBuilt.bolts", "notBuilt.support", "notBuilt.members"] {
+        note(&mut out, s);
+    }
+    let cls_v = cls.unwrap_or(json!({ "fub": 0.0, "fyb": 0.0, "alphaV": 0.0 }));
+    match ty {
+        "sheartab" => sheartab(desc, &f, &na, &cls_v, &mut out),
+        "endplate" => header_plate(desc, &f, &na, &cls_v, &mut out),
+        "baseplate" => baseplate(desc, &f, &na, &cls_v, &mut out),
+        _ => gusset(desc, &f, &na, &cls_v, &mut out),
+    }
+    finish(out)
+}
+
 pub fn _keep(_: Option<&Value>) -> Value {
     let mut m = Map::new();
     m.insert("bolt_table".into(), bolt_table());
@@ -349,5 +947,28 @@ mod tests {
         let an = anchor_shear(&cls, 245.0, 2.0, 200000.0, 0.2, &na);
         assert!((an["FvRd"].as_f64().unwrap_or(0.0) - 117772.80000000002).abs() < 1e-6);
         assert!((an["alphaBc"].as_f64().unwrap_or(0.0) - 0.248).abs() < 1e-12);
+        let desc = json!({
+            "type": "sheartab", "boltClass": "8.8", "d": 20.0, "d0": 22.0, "n": 2.0, "p1": 60.0,
+            "plate": { "t": 10.0, "h": 300.0, "e": 50.0, "e1": 40.0, "e2": 40.0, "grade": "S355", "a": 5.0 },
+            "web": { "t": 8.0, "e1": 40.0, "e2": 40.0, "grade": "S355" }
+        });
+        let res = check_connection(&desc, &json!({ "VEd": 100000.0, "MEd": 0.0 }), None);
+        assert_eq!(res["ok"], json!(true));
+        assert_eq!(res["checked"], json!(true));
+        assert_eq!(res["rows"].as_array().map_or(0, Vec::len), 9);
+        assert_eq!(res["rows"][0]["id"], json!("boltShear"));
+        assert!((res["rows"][0]["ratio"].as_f64().unwrap_or(0.0) - 0.5314625850340137).abs() < 1e-12);
+        assert_eq!(res["rows"][1]["id"], json!("bearingPlate"));
+        assert!((res["rows"][1]["Rd"].as_f64().unwrap_or(0.0) - 237.55199999999994).abs() < 1e-9);
+        assert_eq!(res["rows"][2]["id"], json!("bearingWeb"));
+        assert_eq!(res["governing"]["id"], json!("blockWeb"));
+        assert!((res["governing"]["ratio"].as_f64().unwrap_or(0.0) - 0.6437897721328866).abs() < 1e-12);
+        assert_eq!(res["VRd"].as_f64(), Some(188000.0));
+        assert_eq!(res["bolt"]["Fv"].as_f64(), Some(94080.0));
+        assert_eq!(res["notes"].as_array().map_or(0, Vec::len), 5);
+        assert_eq!(res["notes"][0], json!("notBuilt.bolts"));
+        assert_eq!(res["notes"][3], json!("eccentricityIgnored"));
+        assert_eq!(res["edition"], json!("EN 1993-1-8:2005+AC:2009 as reprinted in JRC EUR 27346 EN (2015), chapter 2"));
+        assert_eq!(res["weld"]["unverifiedLimitPerp"], json!(true));
     }
 }

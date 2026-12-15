@@ -23,6 +23,7 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.48`: EN joint checkConnection and connection sub-checks (0.13 FX.745).
 - `FP14.detailcraft.47`: EN 1993-1-8 joint resistances (0.13 FX.745): bolts, plates, welds, concrete bases.
 - `FP14.detailcraft.46`: frame design checkFrame driver (0.7 SU.878): member setup and AISC/EN/hollow member checks.
 - `FP14.detailcraft.45`: frame-solve diagram helpers and member extremes (0.9/0.10).

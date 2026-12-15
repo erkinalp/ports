@@ -247,6 +247,12 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   block tearing, plate shear/bending, fillet capacity (through frame-weld segment checks), weld length, fin plate weld,
   concreteClass, baseKj/baseFjd/stripWidth/hShapeAeff/tStub helpers/baseMoment/columnMN/anchorShear. 1 test against
   node oracle values. Open: checkConnection + sheartab/headerPlate/baseplate/gusset and jointDesc/checkOne/checkAll.
+- **D50, EN checkConnection driver (FP14.detailcraft.48).** `cc_detail::frame_joint_en::check_connection` ports the
+  EN connection check: sheartab (bolt shear, plate/web bearing, block tearing, plate shear/bending, fin-plate weld),
+  headerPlate (web shear, bolt shear, support/plate bearing, weld), baseplate (concrete class, base kj/fjd, strip, Aeff,
+  anchors, T-stub/base moment, anchor shear), gusset (bolts, bearing, gross/net section, weld, tube slot), with rows,
+  governing, needsEN/notChecked notes and the connection outputs. 1 test against node sheartab oracle. Open: joint-check
+  jointDesc/checkOne/checkAll and the DesignChecks UI.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
