@@ -28,6 +28,9 @@ pub struct GridBinDlg {
     pub plate_floor: String,
     pub margin: String,
     pub split: bool,
+    /// 0.14 MW.474 (plate-pieces-mc.js pref): one piece in the middle of a print plate of its own
+    #[serde(default)]
+    pub per_plate: bool,
     pub bed_w: String,
     pub bed_d: String,
     pub tabs: bool,
@@ -62,6 +65,7 @@ impl Default for GridBinDlg {
             plate_floor: mm(g.plate_floor),
             margin: mm(g.margin),
             split: false,
+            per_plate: false,
             bed_w: mm(220.0),
             bed_d: mm(220.0),
             tabs: true,
@@ -177,13 +181,24 @@ impl ModelView {
             }
             "gridbin-make" => {
                 let Some(d) = self.grid_bin_dlg.clone() else { return Some(Ok(())) };
-                let parts = match self.gridbin_build(&d) {
+                let mut parts = match self.gridbin_build(&d) {
                     Ok(p) => p,
                     Err(e) => {
                         self.print(e);
                         return Some(Ok(()));
                     }
                 };
+                if d.per_plate && d.split {
+                    let Some(bw) = self.gb_len(&d.bed_w) else {
+                        self.print(mt("gridbin.err.bedw", &[]));
+                        return Some(Ok(()));
+                    };
+                    let Some(bd) = self.gb_len(&d.bed_d) else {
+                        self.print(mt("gridbin.err.bedd", &[]));
+                        return Some(Ok(()));
+                    };
+                    per_plate_layout(&mut parts, bw, bd);
+                }
                 let path = self.tools.host.path.clone();
                 let mut placed: Vec<f64> = Vec::new();
                 let label = mt("gridbin.undo", &[]);
@@ -382,6 +397,9 @@ impl ModelView {
                             if d.split {
                                 row(ui, &mt("gridbin.bedw", &[]), &mut d.bed_w);
                                 row(ui, &mt("gridbin.bedd", &[]), &mut d.bed_d);
+                                ui.label("");
+                                ui.checkbox(&mut d.per_plate, mt("ppp.label", &[]));
+                                ui.end_row();
                             }
                             ui.label("");
                             ui.checkbox(&mut d.tabs, mt("gridbin.tabs", &[]));
@@ -489,6 +507,60 @@ impl ModelView {
         }
         if a.is_some() {
             *act = a;
+        }
+    }
+}
+
+/// 0.14 MW.474 (plate-pieces-mc.js layout + ps-plates.js piecePlates): every piece square in the middle of a print plate
+/// of its own, plates in a row to the right; an oversize piece goes beside the plates. The bed is the dialog's.
+fn per_plate_layout(parts: &mut [GridPart], bed_w: f64, bed_d: f64) {
+    const MAX_PLATES: usize = 100;
+    const E: f64 = 0.01;
+    let step = bed_w + (bed_w * 0.2).round().max(30.0);
+    let boxes: Vec<Option<([f64; 4], [f64; 4])>> = parts
+        .iter()
+        .map(|p| {
+            let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+            for t in &p.tris {
+                for q in t {
+                    for k in 0..3 {
+                        lo[k] = lo[k].min(q[k]);
+                        hi[k] = hi[k].max(q[k]);
+                    }
+                }
+            }
+            if lo[0].is_finite() { Some(([lo[0], lo[1], lo[2], 0.0], [hi[0], hi[1], hi[2], 0.0])) } else { None }
+        })
+        .collect();
+    let mut n = 0usize;
+    let mut shifts: Vec<Option<[f64; 3]>> = vec![None; parts.len()];
+    let mut over: Vec<usize> = Vec::new();
+    for (i, b) in boxes.iter().enumerate() {
+        let Some((lo, hi)) = b else { continue };
+        let (w, dep, h) = (hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
+        if w <= bed_w + E && dep <= bed_d + E && h <= f64::INFINITY && n < MAX_PLATES {
+            let atx = (bed_w - w) / 2.0;
+            let aty = (bed_d - dep) / 2.0;
+            shifts[i] = Some([n as f64 * step + atx - lo[0], aty - lo[1], -lo[2]]);
+            n += 1;
+        } else {
+            over.push(i);
+        }
+    }
+    for i in over {
+        if let Some(Some((lo, _))) = boxes.get(i) {
+            shifts[i] = Some([(bed_w + 60.0) * (n + 1) as f64 + 15.0 - lo[0], -lo[1], 0.0]);
+        }
+    }
+    for (p, sh) in parts.iter_mut().zip(shifts) {
+        if let Some(sh) = sh {
+            for t in &mut p.tris {
+                for q in t {
+                    q[0] += sh[0];
+                    q[1] += sh[1];
+                    q[2] += sh[2];
+                }
+            }
         }
     }
 }

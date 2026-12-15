@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 60
+
+- `FP14.modelcraft.60`: the grid bin's **One piece per plate** option (0.14 MW.474): a `per_plate` checkbox under Split
+  (serde default so older saved settings still load); on Make the split pieces are laid out one in the middle of a
+  bed-sized plate each (plates in a row to the right, plateStep = bedW + max(30, 20 %)), an oversize piece beside the
+  plates, using the dialog's Bed width/depth; preview/plan keep their own offsets. Open: the print stage's live bed and
+  the count of plates already in use (the layout starts at plate 0).
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 59
 
 - `FP14.modelcraft.59`: **drag for letters and kept shapes** from the Shapes shelf (0.14 MW.445): letters are now 36 px
