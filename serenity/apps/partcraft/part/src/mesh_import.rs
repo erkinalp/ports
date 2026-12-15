@@ -1,0 +1,409 @@
+//! meshimport.js — the pure readers of STL and OBJ meshes opened as solid bodies (0.7 D7.49; DOM-free).
+//!
+//! Ported here: [`mesh_format`], [`read_stl`] (binary and ASCII, untrusted counts/offsets checked), [`read_obj`]
+//! (`v` / `f` only, polygons fanned, negative indices). The limits and the notes match the JS. `read3mf`,
+//! `repair_mesh`, `planar_regions`, `encode_mesh` / `decode_mesh` are not ported yet.
+
+use crate::i18n::{F, t};
+
+/// Triangles in one import.
+pub const MAX_TRIS: usize = 3_000_000;
+/// Bytes in one import.
+pub const MAX_BYTES: usize = 200 * 1024 * 1024;
+/// The units an imported file may name (to millimetres).
+pub const UNITS: [(&str, f64); 7] = [
+    ("um", 0.001),
+    ("mm", 1.0),
+    ("cm", 10.0),
+    ("m", 1000.0),
+    ("in", 25.4),
+    ("ft", 304.8),
+    ("", 1.0),
+];
+
+/// A read problem: the message key and its number fills (`MeshError.key` / `.vars`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct MeshError {
+    pub key: &'static str,
+    pub vars: Vec<(&'static str, f64)>,
+}
+
+impl MeshError {
+    fn key(key: &'static str) -> MeshError {
+        MeshError { key, vars: Vec::new() }
+    }
+    fn at(key: &'static str, name: &'static str, v: f64) -> MeshError {
+        MeshError { key, vars: vec![(name, v)] }
+    }
+    /// `t(key, vars)`.
+    pub fn message(&self) -> String {
+        let v: Vec<(&str, F)> = self.vars.iter().map(|(k, x)| (*k, F::N(*x))).collect();
+        t(self.key, &v)
+    }
+}
+
+/// A note about what was skipped or ignored.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Note {
+    pub key: &'static str,
+    pub vars: Vec<(&'static str, f64)>,
+}
+
+/// What a file reader returns.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MeshData {
+    pub positions: Vec<f64>,
+    pub indices: Vec<u32>,
+    pub unit: Option<&'static str>,
+    pub objects: usize,
+    pub notes: Vec<Note>,
+}
+
+/// The file's format by name, then by its first bytes; None when it is none of `stl` / `obj` / `3mf`.
+pub fn mesh_format(name: &str, bytes: &[u8]) -> Option<&'static str> {
+    let lower = name.to_ascii_lowercase();
+    for (ext, f) in [(".stl", "stl"), (".obj", "obj"), (".3mf", "3mf")] {
+        if lower.ends_with(ext) {
+            return Some(f);
+        }
+    }
+    if bytes.len() >= 4 && bytes.first() == Some(&0x50) && bytes.get(1) == Some(&0x4b) {
+        return Some("3mf");
+    }
+    None
+}
+
+fn le_f32(b: &[u8], at: usize) -> f64 {
+    let arr = [b.get(at).copied().unwrap_or(0), b.get(at + 1).copied().unwrap_or(0), b.get(at + 2).copied().unwrap_or(0), b.get(at + 3).copied().unwrap_or(0)];
+    f64::from(f32::from_le_bytes(arr))
+}
+
+fn le_u32(b: &[u8], at: usize) -> u32 {
+    let arr = [b.get(at).copied().unwrap_or(0), b.get(at + 1).copied().unwrap_or(0), b.get(at + 2).copied().unwrap_or(0), b.get(at + 3).copied().unwrap_or(0)];
+    u32::from_le_bytes(arr)
+}
+
+/// `readStl(bytes)`: binary when the size is exactly 84 + 50 n for the count it states, else ASCII.
+pub fn read_stl(bytes: &[u8]) -> Result<MeshData, MeshError> {
+    if bytes.len() >= 84 {
+        let n = le_u32(bytes, 80) as usize;
+        if 84usize.saturating_add(50usize.saturating_mul(n)) == bytes.len() {
+            return stl_binary(bytes, n);
+        }
+    }
+    let head = latin1(bytes.get(..bytes.len().min(512)).unwrap_or(&[]));
+    let trimmed = head.trim_start();
+    let starts_solid = trimmed.len() >= 5
+        && trimmed.get(..5).is_some_and(|s| s.eq_ignore_ascii_case("solid"))
+        && trimmed.chars().nth(5).is_none_or(|c| !(c.is_ascii_alphanumeric() || c == '_'));
+    let rest = latin1(bytes.get(..bytes.len().min(4096)).unwrap_or(&[])).to_ascii_lowercase();
+    let has = ["facet", "endsolid"].iter().any(|w| has_word(&rest, w));
+    if starts_solid && has {
+        return stl_ascii(&latin1(bytes));
+    }
+    if bytes.len() >= 84 {
+        return Err(MeshError::key("mesh.err.stl_size"));
+    }
+    Err(MeshError::key("mesh.err.stl_bad"))
+}
+
+fn latin1(b: &[u8]) -> String {
+    b.iter().map(|&c| c as char).collect()
+}
+
+fn has_word(s: &str, w: &str) -> bool {
+    let bytes = s.as_bytes();
+    let mut i = 0usize;
+    while i + w.len() <= bytes.len() {
+        if s.get(i..i + w.len()).is_some_and(|x| x.eq_ignore_ascii_case(w)) {
+            let before = i == 0 || !(bytes[i - 1].is_ascii_alphanumeric() || bytes[i - 1] == b'_');
+            let after = bytes.get(i + w.len()).is_none_or(|c| !(c.is_ascii_alphanumeric() || *c == b'_'));
+            if before && after {
+                return true;
+            }
+        }
+        i += 1;
+    }
+    false
+}
+
+fn stl_binary(bytes: &[u8], n: usize) -> Result<MeshData, MeshError> {
+    if n > MAX_TRIS {
+        return Err(MeshError::at("mesh.err.too_many", "max", MAX_TRIS as f64));
+    }
+    if n == 0 {
+        return Err(MeshError::key("mesh.err.empty"));
+    }
+    let mut positions = Vec::with_capacity(n.saturating_mul(9));
+    let mut indices = Vec::with_capacity(n.saturating_mul(3));
+    for tr in 0..n {
+        let at = 84usize.saturating_add(50usize.saturating_mul(tr)).saturating_add(12);
+        for k in 0..9usize {
+            positions.push(le_f32(bytes, at.saturating_add(4usize.saturating_mul(k))));
+        }
+        let b = (tr.saturating_mul(3)) as u32;
+        indices.extend_from_slice(&[b, b.saturating_add(1), b.saturating_add(2)]);
+    }
+    Ok(MeshData { positions, indices, unit: None, objects: 1, notes: Vec::new() })
+}
+
+/// One word or number in the ASCII STL scan (the JS regex `\b(solid|vertex|endloop)\b` and its sticky number).
+fn stl_ascii(text: &str) -> Result<MeshData, MeshError> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut pos: Vec<f64> = Vec::new();
+    let mut solids = 0usize;
+    let mut facets = 0usize;
+    let mut bad = 0usize;
+    let mut loopv: Vec<f64> = Vec::new();
+    let mut i = 0usize;
+    while i < chars.len() {
+        let c = chars[i];
+        if c.is_ascii_alphabetic() || c == '_' {
+            let start = i;
+            while chars.get(i).is_some_and(|x| x.is_ascii_alphanumeric() || *x == '_') {
+                i += 1;
+            }
+            let w: String = chars.get(start..i).unwrap_or(&[]).iter().collect::<String>().to_ascii_lowercase();
+            if w == "solid" {
+                solids += 1;
+            } else if w == "endloop" {
+                if loopv.len() == 9 {
+                    pos.extend_from_slice(&loopv);
+                    facets += 1;
+                    if facets > MAX_TRIS {
+                        return Err(MeshError::at("mesh.err.too_many", "max", MAX_TRIS as f64));
+                    }
+                } else {
+                    bad += 1;
+                }
+                loopv.clear();
+            } else if w == "vertex" {
+                for _ in 0..3 {
+                    while chars.get(i).is_some_and(|x| x.is_whitespace()) {
+                        i += 1;
+                    }
+                    match scan_num(&chars, i) {
+                        Some((v, next)) => {
+                            loopv.push(v);
+                            i = next;
+                        }
+                        None => {
+                            bad += 1;
+                            break;
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+        i += 1;
+    }
+    if facets == 0 {
+        return Err(MeshError::key(if bad > 0 { "mesh.err.stl_bad" } else { "mesh.err.empty" }));
+    }
+    let mut notes = Vec::new();
+    if bad > 0 {
+        notes.push(Note { key: "mesh.note.skipped_facets", vars: vec![("n", bad as f64)] });
+    }
+    let indices: Vec<u32> = (0..facets.saturating_mul(3)).map(|x| x as u32).collect();
+    Ok(MeshData { positions: pos, indices, unit: None, objects: solids.max(1), notes })
+}
+
+fn scan_num(c: &[char], mut i: usize) -> Option<(f64, usize)> {
+    let start = i;
+    if c.get(i).is_some_and(|x| *x == '+' || *x == '-') {
+        i += 1;
+    }
+    let mut digits = 0usize;
+    while c.get(i).is_some_and(|x| x.is_ascii_digit()) {
+        i += 1;
+        digits += 1;
+    }
+    if c.get(i).is_some_and(|x| *x == '.') {
+        i += 1;
+        while c.get(i).is_some_and(|x| x.is_ascii_digit()) {
+            i += 1;
+            digits += 1;
+        }
+    }
+    if digits == 0 {
+        return None;
+    }
+    if c.get(i).is_some_and(|x| *x == 'e' || *x == 'E') {
+        let save = i;
+        i += 1;
+        if c.get(i).is_some_and(|x| *x == '+' || *x == '-') {
+            i += 1;
+        }
+        let mut ed = 0usize;
+        while c.get(i).is_some_and(|x| x.is_ascii_digit()) {
+            i += 1;
+            ed += 1;
+        }
+        if ed == 0 {
+            i = save;
+        }
+    }
+    let s: String = c.get(start..i)?.iter().collect();
+    s.parse::<f64>().ok().map(|v| (v, i))
+}
+
+fn parse_leading_int(s: &str) -> Option<i64> {
+    let b = s.as_bytes();
+    let mut i = 0usize;
+    let mut neg = false;
+    if let Some(&c) = b.first() {
+        if c == b'+' || c == b'-' {
+            neg = c == b'-';
+            i = 1;
+        }
+    }
+    let start = i;
+    while b.get(i).is_some_and(|x| x.is_ascii_digit()) {
+        i += 1;
+    }
+    if i == start {
+        return None;
+    }
+    let body: String = b.get(start..i)?.iter().map(|&c| c as char).collect();
+    let v: i64 = body.parse().ok()?;
+    Some(if neg { -v } else { v })
+}
+
+/// `readObj(bytes)`: `v` / `f` only (polygons fanned from their first corner; negative indices count back); texture,
+/// normals and curves are ignored.
+pub fn read_obj(bytes: &[u8]) -> Result<MeshData, MeshError> {
+    let text = String::from_utf8_lossy(bytes);
+    let mut pos: Vec<f64> = Vec::new();
+    let mut idx: Vec<u32> = Vec::new();
+    let mut objects = 0usize;
+    let mut bad = 0usize;
+    let mut curves = 0usize;
+    for raw in text.split('\n') {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let sp: Vec<&str> = line.split_whitespace().collect();
+        let Some(&k) = sp.first() else { continue };
+        if k == "v" {
+            let x = sp.get(1).and_then(|s| s.parse::<f64>().ok());
+            let y = sp.get(2).and_then(|s| s.parse::<f64>().ok());
+            let z = sp.get(3).and_then(|s| s.parse::<f64>().ok());
+            match (x, y, z) {
+                (Some(a), Some(b), Some(c)) if a.is_finite() && b.is_finite() && c.is_finite() => {
+                    pos.extend_from_slice(&[a, b, c]);
+                    if pos.len() / 3 > MAX_TRIS.saturating_mul(3) {
+                        return Err(MeshError::at("mesh.err.too_many", "max", MAX_TRIS as f64));
+                    }
+                }
+                _ => {
+                    bad += 1;
+                    pos.extend_from_slice(&[f64::NAN, f64::NAN, f64::NAN]);
+                }
+            }
+        } else if k == "f" {
+            let nv = (pos.len() / 3) as i64;
+            let mut c: Vec<i64> = Vec::new();
+            for s in sp.iter().skip(1) {
+                let Some(q0) = parse_leading_int(s) else { c.clear(); break };
+                if q0 == 0 {
+                    c.clear();
+                    break;
+                }
+                let q = if q0 < 0 { nv.saturating_add(q0) } else { q0.saturating_sub(1) };
+                if q < 0 || q >= nv {
+                    c.clear();
+                    break;
+                }
+                c.push(q);
+            }
+            if c.len() < 3 {
+                bad += 1;
+                continue;
+            }
+            for i in 1..c.len().saturating_sub(1) {
+                if let (Some(a), Some(b), Some(d)) = (c.first(), c.get(i), c.get(i + 1)) {
+                    idx.extend_from_slice(&[*a as u32, *b as u32, *d as u32]);
+                }
+            }
+            if idx.len() / 3 > MAX_TRIS {
+                return Err(MeshError::at("mesh.err.too_many", "max", MAX_TRIS as f64));
+            }
+        } else if k == "o" || k == "g" {
+            objects += 1;
+        } else if matches!(k, "curv" | "surf" | "cstype") {
+            curves += 1;
+        }
+    }
+    if idx.is_empty() {
+        return Err(MeshError::key(if pos.is_empty() { "mesh.err.empty" } else { "mesh.err.no_faces" }));
+    }
+    let mut notes = Vec::new();
+    if bad > 0 {
+        notes.push(Note { key: "mesh.note.skipped_faces", vars: vec![("n", bad as f64)] });
+    }
+    if curves > 0 {
+        notes.push(Note { key: "mesh.note.obj_curves", vars: Vec::new() });
+    }
+    Ok(MeshData { positions: pos, indices: idx, unit: None, objects: objects.max(1), notes })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_format_comes_from_the_name_then_the_bytes() {
+        assert_eq!(mesh_format("a.STL", &[]), Some("stl"));
+        assert_eq!(mesh_format("dir/b.obj", &[]), Some("obj"));
+        assert_eq!(mesh_format("", &[0x50, 0x4b, 3, 4]), Some("3mf"));
+        assert_eq!(mesh_format("", &[0x50, 0x4b]), None);
+        assert_eq!(mesh_format("c.txt", &[]), None);
+    }
+
+    #[test]
+    fn ascii_and_binary_stl_read_as_triangles() {
+        let ascii = "solid t\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid t\n";
+        let m = read_stl(ascii.as_bytes()).unwrap_or_default();
+        assert_eq!(m.indices, vec![0, 1, 2]);
+        assert_eq!(m.positions, vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]);
+        assert_eq!(m.objects, 1);
+        // one binary triangle: 80 header bytes, count, normal + 3 corners (12 floats), attribute
+        let mut b = vec![0u8; 84];
+        b.get_mut(80..84).map(|s| s.copy_from_slice(&1u32.to_le_bytes()));
+        for _ in 0..12 {
+            b.extend_from_slice(&1.5f32.to_le_bytes());
+        }
+        b.extend_from_slice(&0u16.to_le_bytes());
+        let m = read_stl(&b).unwrap_or_default();
+        assert_eq!(m.indices, vec![0, 1, 2]);
+        assert_eq!(m.positions.len(), 9);
+        // a cut-off binary file keeps the size message; junk says it is neither
+        let mut cut = b.clone();
+        cut.truncate(100);
+        assert_eq!(read_stl(&cut).err().map(|e| e.key), Some("mesh.err.stl_size"));
+        assert_eq!(read_stl(b"hello").err().map(|e| e.key), Some("mesh.err.stl_bad"));
+    }
+
+    #[test]
+    fn obj_reads_points_and_fans_faces() {
+        let obj = "o one\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4\n# comment\nf -4 -2 -1\n";
+        let m = read_obj(obj.as_bytes()).unwrap_or_default();
+        assert_eq!(m.positions.len(), 12);
+        assert_eq!(m.indices.len(), 9);
+        assert_eq!(m.indices.get(..6).map(|s| s.to_vec()), Some(vec![0, 1, 2, 0, 2, 3]));
+        assert_eq!(m.objects, 1);
+        assert_eq!(read_obj(b"v 0 0 0\n").err().map(|e| e.key), Some("mesh.err.no_faces"));
+        assert_eq!(read_obj(b"f 1 2 3\n").err().map(|e| e.key), Some("mesh.err.empty"));
+        let bad = read_obj(b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 9\nf 1 2 3\n");
+        let m = bad.unwrap_or_default();
+        assert_eq!(m.notes.first().map(|n| n.key), Some("mesh.note.skipped_faces"));
+    }
+
+    #[test]
+    fn mesh_errors_carry_their_words() {
+        let e = MeshError::at("mesh.err.too_many", "max", MAX_TRIS as f64);
+        assert!(e.message().contains("3000000"));
+    }
+}

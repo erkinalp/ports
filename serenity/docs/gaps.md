@@ -126,6 +126,15 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
 
 ## PartCraft against 0.14.0
 
+- **P7.9, meshimport.js's STL and OBJ readers (FP14.partcraft.18).** `cc_part::mesh_import` ports `meshFormat`
+  (extension then the zip magic), `readStl` (binary when 84 + 50 n equals the size; ASCII `solid`/`vertex`/`endloop`
+  scan with the number scanner; `mesh.err.too_big`, `.too_many`, `.empty`, `.stl_size`, `.stl_bad`, and the
+  `mesh.note.skipped_facets` note) and `readObj` (v/f only, polygons fanned from the first corner, negative indices,
+  `mesh.err.no_faces`, `.empty`, `.too_many`, notes `mesh.note.skipped_faces` / `.obj_curves`), with `MAX_TRIS`,
+  `MAX_BYTES`, `UNITS` and `MeshError::message()` through the catalog. 4 unit tests (format, ASCII + binary STL and
+  cut-off/junk, OBJ fan + errors/notes, error words). Open: `readZip` / `read3mf`, `readMeshFile` with the size cap,
+  `repairMesh`, `planarRegions`, `encodeMesh` / `decodeMesh`, `sealedMesh`, the report words and the styles/STEP
+  import; the My objects panel and keep-store.
 - **P7.8, extrude up to a face, an offset from it, or a vertex (FP14.partcraft.17).** `feat_extrude` now handles
   `end: "upto" | "offset" | "vertex"`: `resolve_plane` on `upto` (or the vertex through `MeshResolve::point`), the
   parallel-plane height, a slanted target plane as a long prism clipped by `Manifold::trim_by_plane` (the plane pointing
