@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.8: MarkupCraft's site progress marks (0.8 EG.39) — `progress.rs` (progress_from_json, progress_line, progress_notes); 2 tests pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.7: MarkupCraft's markups sidecar — `sidecar.rs` (build_sidecar, sidecar_text, read_sidecar, apply_sidecar, last_activity); 2 sidecar tests pinned against the JS module run under node; full cc-markup suite green (52 tests). M.3's engine complete; the Tasks tab and commands are open.
 - 2026-12-15 FP14.markupcraft.6: MarkupCraft's tasks in the store — set_task/clear_task/adopt_baselines/close_changed/check_tasks and the task rows (task_row, filter_tasks, task_csv_row); 4 tasks tests pass and the full cc-markup suite is green. sidecar.js and the tasks UI/commands are open.
 - 2026-12-15 FP14.markupcraft.5: MarkupCraft's task model (0.8 EG.64) — `tasks.rs` (clean_assignee/element_state/link/task, clip_segments, region_snapshot, compare_region, compare_element, is_task, is_overdue); 2 tests pinned against the JS module run under node, full cc-markup suite green. The store operations, the rows and the sidecar are open.

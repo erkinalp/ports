@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: site progress marks
+
+- **`cc_markup::progress`** (`apps/markupcraft/markup/src/progress.rs`, MarkupCraft 0.14.0's `progress-marks.js`, 0.8
+  EG.39): `progress_from_json` (the survey rows of CivilCraft's progress file — the array, `{progress}`, or
+  `{state:{progress}}` — cleaned field by field, bad rows counted, newest first), `progress_line` (the words of one
+  survey with the unit and the translated labels), `progress_notes` (one note field per survey down the left margin,
+  subject and Open/Accepted status).
+- **Tests**: `apps/markupcraft/markup/tests/progress.rs` — 2 tests pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the markups sidecar (.markups.json)
 
 - **`cc_markup::sidecar`** (`apps/markupcraft/markup/src/sidecar.rs`, MarkupCraft 0.14.0's `sidecar.js`, 0.8 EG.64):

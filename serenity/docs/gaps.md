@@ -4,6 +4,15 @@
 > [forward-port-0.12.1.md](forward-port-0.12.1.md); what has landed is listed here. The 0.14.0 forward-port has its plan in
 > [forward-port-0.14.0.md](forward-port-0.14.0.md), and its section comes first.
 
+- **M.14 (in part), site progress marks (0.8 EG.39).** `cc_markup::progress` is `progress-marks.js`: `progress_from_json`
+  (the array itself, `{ progress }` or CivilCraft's `state.progress`; of the first 400 entries a row needs a YYYY-MM-DD
+  date and a finite pct, else it counts in `bad`; the volumes clamp to 0 unless finite and >= 0, pct to 0..100, within
+  < 2; newest first), `progress_line` (the words: pct to 1 decimal under 10 else whole, the cut/fill/over-dug/
+  over-filled/stockpile/dig/within parts, volumes rounded with thousands separators and " m³"; `words` overrides the
+  English labels), `progress_notes` (one `note` field per survey down the left margin: x = view x0 + 24, y = y1 − 24 −
+  i·step; subject `words.subject` or "Site progress"; status Open when over-cut, over-filled or stockpile > 0.5 else
+  Accepted). Two tests (`tests/progress.rs`) pinned against the JS module run under node (FP14.markupcraft.8).
+
 ## MarkupCraft 0.14.0 (forward-port)
 
 - **M.3, tasks: the pure model (0.8).** `cc_markup::tasks` is MarkupCraft 0.14.0's `tasks.js` so far: `clean_assignee`,
