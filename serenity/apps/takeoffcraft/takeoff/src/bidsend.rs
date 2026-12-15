@@ -4,7 +4,12 @@
 //! POST /api/v1/bids/packages) and `parse_invitees` ("Name <a@b.c>", addresses, commas/semicolons/lines; duplicates
 //! once, what is not an address back in `bad`).
 //!
-//! Open: `BidsClient`, the browser/desktop transports, `packageSheetsPdf`, `requestText`.
+//! `BidsClient` (the API calls over a transport: status, subcontractors, createPackage, invite, uploadSheets, review,
+//! setStatus, remind) and `BidsError` (code, status, message, errors, retryAfter; `CONNECT_AGAIN` = the codes that mean
+//! sign in again). The transport is the caller's: `BidsTransport` (call → status/json/headers), implemented in
+//! `cc_live::http` over the desktop network stack (`HttpTransport`), or by a stub in tests.
+//!
+//! Open: `packageSheetsPdf`, `requestText`.
 
 use crate::jv::{self, n, s};
 use serde_json::{Map, Value, json};
@@ -293,4 +298,198 @@ pub fn parse_invitees(text: &str) -> Value {
         people.push(Value::Object(m));
     }
     json!({ "people": Value::Array(people), "bad": Value::Array(bad) })
+}
+
+use std::collections::HashMap;
+
+/// Errors that mean "sign in / connect again".
+pub const CONNECT_AGAIN: [&str; 4] = ["invalid_token", "token_revoked", "token_expired", "account_inactive"];
+
+/// `BidsError`: code, HTTP status (0 when the call never got there), message, the field errors, how long to wait.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BidsError {
+    pub code: String,
+    pub status: u16,
+    pub message: String,
+    pub errors: Option<Value>,
+    pub retry_after: Option<f64>,
+    /// true for a coded error from the site (carries `errors` and `retryAfter`, null when none), false for a transport
+    /// failure (only code/status/message, as the JS error has only the cause).
+    pub extras: bool,
+}
+
+impl BidsError {
+    fn bare(code: &str) -> BidsError {
+        BidsError { code: code.to_string(), status: 0, message: code.to_string(), errors: None, retry_after: None, extras: false }
+    }
+    /// The JS error as JSON: { code, status, message, errors?, retryAfter? } (`errors`/`retryAfter` only when set).
+    pub fn to_value(&self) -> Value {
+        let mut m = Map::new();
+        m.insert("code".into(), Value::from(self.code.clone()));
+        m.insert("status".into(), Value::from(self.status));
+        m.insert("message".into(), Value::from(self.message.clone()));
+        if self.extras {
+            m.insert("errors".into(), self.errors.clone().unwrap_or_else(|| json!({})));
+            m.insert("retryAfter".into(), self.retry_after.map_or(Value::Null, Value::from));
+        }
+        Value::Object(m)
+    }
+}
+impl std::fmt::Display for BidsError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.message)
+    }
+}
+impl std::error::Error for BidsError {}
+
+/// The request a transport sends: method, path, the body (text or bytes) and its content type.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BidRequest {
+    pub method: String,
+    pub path: String,
+    pub body: Option<CallBody>,
+    pub content_type: String,
+}
+
+/// The body a transport carries: JSON/text already stringified, or raw bytes (a PDF).
+#[derive(Debug, Clone, PartialEq)]
+pub enum CallBody {
+    Text(String),
+    Bytes(Vec<u8>),
+}
+
+/// What a transport got: the HTTP status, the parsed JSON (null when none) and the response headers.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct BidResponse {
+    pub status: u16,
+    pub json: Option<Value>,
+    pub headers: HashMap<String, String>,
+}
+
+/// A transport failure: `NotAllowed` (the shell refused: the user has not allowed network) or any other (offline).
+#[derive(Debug, Clone, PartialEq)]
+pub enum TransportError {
+    NotAllowed,
+    Failed(String),
+}
+
+/// The transport `BidsClient` calls: the shell's network (browser fetch, the desktop's HTTP stack) or a stub.
+pub trait BidsTransport {
+    fn call(&self, req: &BidRequest) -> Result<BidResponse, TransportError>;
+}
+
+/// What a client method sends: nothing, a JSON body (stringified by `call`), a text body or raw bytes.
+#[derive(Debug, Clone, PartialEq)]
+pub enum OutBody {
+    None,
+    Json(Value),
+    Text(String),
+    Bytes(Vec<u8>),
+}
+
+/// `BidsClient`: the bid API over a transport. Every method returns `data` on success or a `BidsError`.
+pub struct BidsClient<T: BidsTransport> {
+    pub transport: T,
+}
+
+impl<T: BidsTransport> BidsClient<T> {
+    pub fn new(transport: T) -> Self {
+        BidsClient { transport }
+    }
+
+    /// `call(method, path, body, contentType)`: JSON out, JSON back; a 2xx with `{status: 'success'}` gives `data || {}`.
+    pub fn call(&self, method: &str, path: &str, body: OutBody, content_type: &str) -> Result<Value, BidsError> {
+        let out = match body {
+            OutBody::None => None,
+            OutBody::Json(v) => Some(CallBody::Text(jv::stringify(&v))),
+            OutBody::Text(s) => Some(CallBody::Text(s)),
+            OutBody::Bytes(b) => Some(CallBody::Bytes(b)),
+        };
+        let req = BidRequest { method: method.to_string(), path: path.to_string(), body: out, content_type: content_type.to_string() };
+        let res = match self.transport.call(&req) {
+            Ok(r) => r,
+            Err(TransportError::NotAllowed) => return Err(BidsError::bare("not_allowed")),
+            Err(TransportError::Failed(_)) => return Err(BidsError::bare("offline")),
+        };
+        let j = res.json.as_ref();
+        if (200..300).contains(&res.status) && j.and_then(|v| v.get("status")).and_then(Value::as_str) == Some("success") {
+            let data = j.and_then(|v| v.get("data")).cloned().unwrap_or(Value::Null);
+            return Ok(if jv::truthy(Some(&data)) { data } else { json!({}) });
+        }
+        let truthy_string =
+            |k: &str| -> Option<String> { j.and_then(|v| v.get(k)).filter(|v| jv::truthy(Some(v))).map(|v| jv::to_string(Some(v))) };
+        let code = truthy_string("code").or_else(|| truthy_string("error")).unwrap_or_else(|| {
+            if res.status == 429 {
+                "throttled".to_string()
+            } else if res.status >= 500 {
+                "server".to_string()
+            } else {
+                "error".to_string()
+            }
+        });
+        let errors = j.and_then(|v| v.get("errors")).filter(|v| jv::truthy(Some(v))).cloned().unwrap_or_else(|| json!({}));
+        let message = truthy_string("error").or_else(|| truthy_string("message")).unwrap_or_else(|| code.clone());
+        let retry_after = res
+            .headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("retry-after"))
+            .map(|(_, v)| jv::str_to_number(v))
+            .filter(|n| n.is_finite() && *n != 0.0);
+        Err(BidsError { code, status: res.status, message, errors: Some(errors), retry_after, extras: true })
+    }
+
+    /// `status()` → GET /api/v1/bids/status.
+    pub fn status(&self) -> Result<Value, BidsError> {
+        self.call("GET", "/api/v1/bids/status", OutBody::None, "application/json")
+    }
+
+    /// `subcontractors()` → the list (or []).
+    pub fn subcontractors(&self) -> Result<Value, BidsError> {
+        let d = self.call("GET", "/api/v1/bids/subcontractors", OutBody::None, "application/json")?;
+        let v = d.get("subcontractors").cloned().unwrap_or(Value::Null);
+        Ok(if jv::truthy(Some(&v)) { v } else { json!([]) })
+    }
+
+    /// `createPackage(body)` → the new package.
+    pub fn create_package(&self, body: &Value) -> Result<Value, BidsError> {
+        let d = self.call("POST", "/api/v1/bids/packages", OutBody::Json(body.clone()), "application/json")?;
+        Ok(d.get("package").cloned().unwrap_or(Value::Null))
+    }
+
+    /// `invite(uuid, invitees)` → the results (or []).
+    pub fn invite(&self, uuid: &str, invitees: &Value) -> Result<Value, BidsError> {
+        let d = self.call(
+            "POST",
+            &format!("/api/v1/bids/packages/{uuid}/invite"),
+            OutBody::Json(json!({ "invitees": invitees })),
+            "application/json",
+        )?;
+        let v = d.get("results").cloned().unwrap_or(Value::Null);
+        Ok(if jv::truthy(Some(&v)) { v } else { json!([]) })
+    }
+
+    /// `uploadSheets(uuid, bytes)` → the response's data (the sheets are sent as a PDF).
+    pub fn upload_sheets(&self, uuid: &str, bytes: Vec<u8>) -> Result<Value, BidsError> {
+        self.call("POST", &format!("/api/v1/bids/packages/{uuid}/sheets"), OutBody::Bytes(bytes), "application/pdf")
+    }
+
+    /// `review(uuid)` → the package with its bids.
+    pub fn review(&self, uuid: &str) -> Result<Value, BidsError> {
+        self.call("GET", &format!("/api/v1/bids/packages/{uuid}"), OutBody::None, "application/json")
+    }
+
+    /// `setStatus(uuid, status)`.
+    pub fn set_status(&self, uuid: &str, status: &str) -> Result<Value, BidsError> {
+        self.call("POST", &format!("/api/v1/bids/packages/{uuid}/status"), OutBody::Json(json!({ "status": status })), "application/json")
+    }
+
+    /// `remind(uuid, invitation)`.
+    pub fn remind(&self, uuid: &str, invitation: &str) -> Result<Value, BidsError> {
+        self.call(
+            "POST",
+            &format!("/api/v1/bids/packages/{uuid}/remind"),
+            OutBody::Json(json!({ "invitation": invitation })),
+            "application/json",
+        )
+    }
 }

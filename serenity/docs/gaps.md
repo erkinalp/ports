@@ -45,8 +45,19 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   `cc_takeoff::bidsend`: `scope_lines` (the site's lines with qty to 4 decimals and sheet names, no prices),
   `package_payload` (trimmed title/project/message, pkg/trade/takeoff/sender_name, ISO due/opens with an empty opening
   time and the UTC default, the lines) and `parse_invitees` (angle-bracket names, quoted names with commas, separators,
-  lower-cased dedupe, invalid entries back). Open: `BidsClient` with the transports (the form/scope/PDF parts, an async
-  client), `packageSheetsPdf`, `requestText`, the bid panel and commands.
+  lower-cased dedupe, invalid entries back). `BidsClient` is in too (FP14.takeoffcraft.21): the `BidsTransport` trait
+  (`call(&BidRequest) → BidResponse {status, json, headers}`, `TransportError::NotAllowed`/`Failed`), `BidRequest` (the
+  body as `CallBody::Text`/`Bytes`), `OutBody` (None/Json/Text/Bytes — `call` stringifies a JSON body), `BidsClient`
+  (call: data on a 2xx success, else a `BidsError` with the code from `code`/`error` or 429 → throttled / ≥500 → server
+  / else error, the message, `errors`, `retryAfter` from the headers; a transport failure is not_allowed or offline)
+  with status, subcontractors, createPackage, invite, uploadSheets (the PDF bytes, application/pdf), review, setStatus
+  and remind; `CONNECT_AGAIN`. One test (`tests/bidsend_client.rs`) pinned against the JS module run under node over the
+  same scripted transport (the 17 calls' requests and results). The desktop HTTP client is in `cc_live::http`
+  (FP14.takeoffcraft.21): a small HTTP/1.1 client on std::net — GET/POST, Bearer, Host, Connection: close, JSON body,
+  Content-Length and chunked responses, a bounded head (16 KB, 64 headers) and body (the caller's cap, 32 MB default),
+  timeouts; plain http (the relay's https is the web edition's). Test `studio/live/tests/http.rs` against a loopback
+  stub server. Open: the `BidsTransport` glue over `cc_live::http`, `packageSheetsPdf`, `requestText`, the bid panel and
+  commands.
 
 - **K.10, the office layout of the estimate (0.10 BK.149), in part.** `cc_takeoff::tables` is the one layout engine
   (`tables/table.js`, the shared canonical module: clean_layout, clean_standard, with_standard, apply_layout,

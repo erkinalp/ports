@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the bid client and the desktop HTTP transport
+
+- **`cc_takeoff::bidsend`** (`bidsend.js` `BidsClient`): the `BidsTransport` trait, BidRequest/BidResponse/CallBody,
+  OutBody, BidsError (code, status, message, errors, retryAfter; CONNECT_AGAIN) and the eight client methods over it.
+- **`cc_live::http`** (serenity's desktop network stack): a small HTTP/1.1 client on std::net — GET/POST, Bearer, JSON,
+  Content-Length and chunked bodies, a bounded head and body, timeouts.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/bidsend_client.rs` (pinned to the JS module under node) and
+  `studio/live/tests/http.rs` (a loopback stub server). Full cc-takeoff suite passes.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the office layout of the estimate
 
 - **`cc_takeoff::tables`** (the one layout engine, `tables/table.js`): the clean layout/standard, with_standard,

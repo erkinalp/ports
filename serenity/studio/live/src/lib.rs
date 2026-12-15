@@ -17,6 +17,8 @@
 //! - [`mdns`] (desktop): LAN discovery, `_ccstudio._tcp` with only the session's tag (hand-written DNS on std UDP).
 //! - [`ws`], [`net`] (desktop): a small RFC 6455 WebSocket on std::net, the server's transport on threads and a
 //!   joiner's connection. LAN `ws://` only: the relay (wss://) is the web edition's.
+//! - [`http`] (desktop): a small HTTP/1.1 client on std::net for the desktop's website calls (the bid API: GET/POST,
+//!   a Bearer token, the JSON back, a bounded head and body). Plain http; the relay's https is the web edition's.
 //!
 //! Tests run the shared vectors on the core, over loopback sockets (plain and sealed), and against the 0.5 JS client in
 //! the fork's harness.
@@ -38,6 +40,8 @@ pub mod client; // softgl spike: builds on SerenityOS now that std is there
 pub mod crypto;
 pub mod doc;
 pub mod envelope;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod http;
 #[cfg(not(target_arch = "wasm32"))]
 #[cfg(not(target_os = "serenity"))]
 pub mod mdns;
