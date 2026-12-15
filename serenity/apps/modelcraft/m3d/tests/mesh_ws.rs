@@ -1,7 +1,7 @@
 //! app/mesh.js core oracle (modelcraft-v0.14.0): a cube built with addVertex/addFace, flags/attrs/normals/info,
 //! removeFaces, the delta undo journal (begin/end/goto) and replaceFaces (a quad split into four triangles).
 
-use cc_m3d::mesh_ws::{AddFace, AttrType, Domain, FL_SHARP, Mesh};
+use cc_m3d::mesh_ws::{AddFace, AttrType, Domain, FL_HIDE, FL_SHARP, Mesh};
 
 fn cube() -> (Mesh, Vec<i32>, Vec<i32>) {
     let mut m = Mesh::new();
@@ -81,4 +81,58 @@ fn mesh_ws_core_oracle() {
     assert!(r.split.is_empty(), "JS split []");
     let inf4 = m4.info();
     assert_eq!((m4.vertex_count(), m4.face_count(), inf4.boundary, inf4.closed), (9, 9, 0, true), "JS verts 9, faces 9, closed");
+}
+
+#[test]
+fn mesh_ws_files_oracle() {
+    // node oracle against app/mesh.js: cube + uv corner attr + paint 'a' on face 0 + face 0 hidden
+    let (mut m, _ids, _fids) = cube();
+    m.add_attr("uv", Domain::Corner, 2, AttrType::F32, 0.0).unwrap();
+    m.set_uv(0, 0.25, 0.5).unwrap();
+    let pi = m.paint_index("a").unwrap();
+    m.set_face_mat(0, pi);
+    m.set_face_flag(0, FL_HIDE, true);
+    let j = m.to_json();
+    let mut keys: Vec<String> = j.as_object().unwrap().keys().cloned().collect();
+    keys.sort();
+    assert_eq!(keys, vec!["attrs", "fc", "ff", "fi", "fm", "format", "nf", "nv", "p", "paints"], "JS JSON keys");
+    assert_eq!((j["nv"].as_u64().unwrap(), j["nf"].as_u64().unwrap()), (8, 6));
+    assert_eq!(j["paints"], serde_json::json!(["a"]));
+    assert_eq!(j["attrs"][0]["name"], "uv");
+    assert_eq!(j["attrs"][0]["domain"], "corner");
+    assert_eq!((j["attrs"][0]["size"].as_u64().unwrap(), j["attrs"][0]["type"].as_str().unwrap()), (2, "f32"));
+    let m2 = Mesh::from_json(&j, &|_| true).unwrap();
+    assert_eq!(m2.info().verts, 8, "JS fromJSON verts 8");
+    assert_eq!(m2.face_count(), 6, "JS fromJSON faces 6");
+    assert_eq!(m2.face_paint(0).as_deref(), Some("a"), "JS paint a");
+    assert_eq!(m2.uv(0), Some([0.25, 0.5]), "JS uv survives JSON");
+    // ARRAYS: fc all 4, fi first face 0,3,2,1, fm [0,-1,...], ff [4,0,...], uv 48 numbers, uv0 [0.25,0.5]
+    let arr = m.to_arrays();
+    assert_eq!((arr.nv, arr.nf), (8, 6));
+    assert_eq!(arr.fc, vec![4, 4, 4, 4, 4, 4]);
+    assert_eq!(&arr.fi[..4], &[0, 3, 2, 1], "JS fi first face");
+    assert_eq!(&arr.fm[..2], &[0, -1], "JS fm");
+    assert_eq!(&arr.ff[..2], &[4, 0], "JS ff");
+    assert_eq!(arr.attrs[0].data.len(), 48, "JS uv data 48 numbers");
+    let m3 = Mesh::from_arrays(&arr).unwrap();
+    assert_eq!(m3.face_count(), 6, "JS fromArrays faces 6");
+    assert_eq!(m3.uv(0), Some([0.25, 0.5]));
+    // APPEND: empty.appendMesh(m2) -> verts 0, 6 faces, 8 verts, closed, area 6, volume ~1, 12 tris
+    let mut empty = Mesh::new();
+    let ap = empty.append_mesh(&m2).unwrap();
+    assert_eq!((ap.verts, ap.faces.len()), (0, 6), "JS append verts 0, faces 6");
+    let inf = empty.info();
+    assert_eq!((empty.vertex_count(), empty.face_count(), inf.closed, inf.tris), (8, 6, true, 12));
+    assert!((inf.area - 6.0).abs() < 1e-9 && (inf.volume.unwrap_or(0.0) - 1.0).abs() < 1e-9);
+    // STATE: toState nv/nh/nf 8/24/6; fromState info and paint
+    let st = m.to_state().unwrap();
+    assert_eq!((st.nv, st.nh, st.nf), (8, 24, 6), "JS state 8/24/6");
+    let m4 = Mesh::from_state(&st);
+    let inf4 = m4.info();
+    assert_eq!((inf4.verts, inf4.faces, inf4.area, inf4.tris), (8, 6, 6.0, 12));
+    assert_eq!(m4.face_paint(0).as_deref(), Some("a"));
+    // clone keeps the shape
+    let c = m.clone_mesh();
+    assert_eq!(c.info().verts, 8, "JS clone verts 8");
+    assert_eq!(c.face_count(), 6);
 }

@@ -21,6 +21,22 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 103
+
+- `FP14.modelcraft.103`: **Mesh file side and earcut** (0.7 MD.1): in `mesh_ws`, `bulk` (_bulk: fill an empty mesh from
+  arrays, dropping repeated-vertex faces, pairing twins, splitting extra fans with vertFrom), `from_lists`, `to_arrays`
+  (compact, renumbered; fm/ff/vf/hf and attrs in file order), `from_arrays`, `to_json` (format 1, base64 little-endian
+  f64/i32/f32/u8, optional fm/paints/ff/vf/hf, attrs) / `from_json` (validated counts, bounds, corners, paints via
+  isPaint, flags kept on both halves, attrs checked and mapped), `append_mesh` (vertices, paints, missing layers, faces via
+  replaceFaces, flags and layer values copied), `clone_mesh`, `to_state`/`from_state` (slot-exact columns, no history),
+  and a new `earcut` module porting app/earcut.js (holes, ear clipping, local-intersection cure, split polygon) wired
+  into triangulate for n-gons and unsplittable quads. JS-ORACLE TESTS: JSON keys/roundtrip (8 verts, 6 faces, uv [0.25,
+  0.5], paint a, hidden face), arrays (fc 4s, fi first face 0,3,2,1, fm/ff, 48 uv numbers), append to empty (6 faces, area
+  6, volume 1, 12 tris), state (8/24/6) and fromState info; earcut concave pentagon area 3 and square-with-hole area 12
+  (8 triangles). All pass. Open: pathSteps/applySteps/slotCopy/slotHash, the mesh modules on top (lassoPick/picker/camera,
+  sculpt, UV, sets, modifiers applyMod/evaluate/decimateTris/nearestOnTris, mesh curves, divide, shading, remesh,
+  primitives); print-split and live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 102
 
 - `FP14.modelcraft.102`: **Mesh workspace core** (0.7 MD.1): new `cc_m3d::mesh_ws` ports app/mesh.js — the column-based

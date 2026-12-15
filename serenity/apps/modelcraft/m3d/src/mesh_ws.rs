@@ -750,7 +750,56 @@ impl Mesh {
         }
         true
     }
-    /// `triangulate({hidden})`: triangles and quads directly, bigger faces by a fan (the earcut path of the JS is open).
+    fn earcut_face(&self, cs: &[i32], normal: [f64; 3]) -> Vec<(i32, i32, i32)> {
+        let l = (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]).sqrt();
+        let mut out = Vec::new();
+        let want = cs.len().saturating_sub(2);
+        if !(l > 0.0) {
+            for i in 1..cs.len().saturating_sub(1) {
+                out.push((cs[0], cs[i], cs[i + 1]));
+            }
+            return out;
+        }
+        let n = [normal[0] / l, normal[1] / l, normal[2] / l];
+        let ax = if n[0].abs() < 0.9 { [1.0, 0.0, 0.0] } else { [0.0, 1.0, 0.0] };
+        let mut u = [n[1] * ax[2] - n[2] * ax[1], n[2] * ax[0] - n[0] * ax[2], n[0] * ax[1] - n[1] * ax[0]];
+        let ul = (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]).sqrt().max(1e-300);
+        for k in 0..3 {
+            u[k] /= ul;
+        }
+        let v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+        let mut flat = Vec::with_capacity(cs.len() * 2);
+        for &h in cs {
+            let a = self.h_v[h as usize] as usize * 3;
+            flat.push(self.p[a] * u[0] + self.p[a + 1] * u[1] + self.p[a + 2] * u[2]);
+            flat.push(self.p[a] * v[0] + self.p[a + 1] * v[1] + self.p[a + 2] * v[2]);
+        }
+        let ts = crate::earcut::earcut(&flat, &[]);
+        let up = |a: i32, b: i32, c: i32| -> bool {
+            let (a, b, c) = (self.h_v[a as usize] as usize * 3, self.h_v[b as usize] as usize * 3, self.h_v[c as usize] as usize * 3);
+            let (ux, uy, uz) = (self.p[b] - self.p[a], self.p[b + 1] - self.p[a + 1], self.p[b + 2] - self.p[a + 2]);
+            let (vx, vy, vz) = (self.p[c] - self.p[a], self.p[c + 1] - self.p[a + 1], self.p[c + 2] - self.p[a + 2]);
+            (uy * vz - uz * vy) * normal[0] + (uz * vx - ux * vz) * normal[1] + (ux * vy - uy * vx) * normal[2] > 0.0
+        };
+        let mut made = 0usize;
+        let mut i = 0usize;
+        while i + 2 < ts.len() && made < want {
+            let (a, b, c) = (cs[ts[i]], cs[ts[i + 1]], cs[ts[i + 2]]);
+            if up(a, b, c) {
+                out.push((a, b, c));
+            } else {
+                out.push((a, c, b));
+            }
+            made += 1;
+            i += 3;
+        }
+        while made < want {
+            out.push((cs[0], cs[0], cs[0]));
+            made += 1;
+        }
+        out
+    }
+    /// `triangulate({hidden})`: triangles and quads directly; bigger faces (and unsplittable quads) by earcut in their plane.
     pub fn triangulate(&self, hidden: bool) -> Triangulated {
         let mut tri = Vec::new();
         let mut face = Vec::new();
@@ -786,21 +835,13 @@ impl Mesh {
                     put(h1, h2, h3);
                     put(h1, h3, h0);
                 } else {
-                    for i in 1..cs.len() - 1 {
-                        if up(cs[0], cs[i], cs[i + 1]) {
-                            put(cs[0], cs[i], cs[i + 1]);
-                        } else {
-                            put(cs[0], cs[i + 1], cs[i]);
-                        }
+                    for (a, b, c) in self.earcut_face(&cs, normal) {
+                        put(a, b, c);
                     }
                 }
             } else {
-                for i in 1..cs.len() - 1 {
-                    if up(cs[0], cs[i], cs[i + 1]) {
-                        put(cs[0], cs[i], cs[i + 1]);
-                    } else {
-                        put(cs[0], cs[i + 1], cs[i]);
-                    }
+                for (a, b, c) in self.earcut_face(&cs, normal) {
+                    put(a, b, c);
                 }
             }
         }
@@ -1551,5 +1592,851 @@ impl Mesh {
                 st.d = None;
             }
         }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct ArrayAttr {
+    pub name: String,
+    pub domain: Domain,
+    pub size: usize,
+    pub ty: AttrType,
+    pub data: Vec<f64>,
+}
+#[derive(Clone, Debug)]
+pub struct MeshArrays {
+    pub nv: usize,
+    pub nf: usize,
+    pub p: Vec<f64>,
+    pub fc: Vec<i32>,
+    pub fi: Vec<i32>,
+    pub fm: Vec<i32>,
+    pub ff: Vec<u8>,
+    pub vf: Vec<u8>,
+    pub hf: Vec<u8>,
+    pub paints: Vec<String>,
+    pub attrs: Vec<ArrayAttr>,
+}
+#[derive(Clone, Debug, Default)]
+pub struct BulkKeep {
+    pub face_of: Vec<i32>,
+    pub corner_of: Vec<i32>,
+    pub vert_from: Vec<i32>,
+    pub dropped: usize,
+}
+#[derive(Clone, Debug)]
+pub struct MeshState {
+    pub nv: usize,
+    pub nh: usize,
+    pub nf: usize,
+    pub cap: [usize; 3],
+    pub p: Vec<f64>,
+    pub v_he: Vec<i32>,
+    pub v_fl: Vec<u8>,
+    pub h_v: Vec<i32>,
+    pub h_nx: Vec<i32>,
+    pub h_pv: Vec<i32>,
+    pub h_tw: Vec<i32>,
+    pub h_f: Vec<i32>,
+    pub h_fl: Vec<u8>,
+    pub f_he: Vec<i32>,
+    pub f_fl: Vec<u8>,
+    pub f_mat: Vec<i32>,
+    pub attrs: Vec<ArrayAttr>,
+    pub paints: Vec<String>,
+}
+pub struct AppendOut {
+    pub verts: i32,
+    pub faces: Vec<i32>,
+}
+
+fn round_attr(ty: AttrType, v: f64) -> f64 {
+    match ty {
+        AttrType::F32 => (v as f32) as f64,
+        AttrType::I32 => (v as i32) as f64,
+    }
+}
+fn base64_encode(bytes: &[u8]) -> String {
+    const B: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        let a = bytes[i] as u32;
+        let b = if i + 1 < bytes.len() { bytes[i + 1] as u32 } else { 0 };
+        let c = if i + 2 < bytes.len() { bytes[i + 2] as u32 } else { 0 };
+        out.push(B[(a >> 2) as usize] as char);
+        out.push(B[(((a & 3) << 4) | (b >> 4)) as usize] as char);
+        if i + 1 < bytes.len() {
+            out.push(B[(((b & 15) << 2) | (c >> 6)) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        if i + 2 < bytes.len() {
+            out.push(B[(c & 63) as usize] as char);
+        } else {
+            out.push('=');
+        }
+        i += 3;
+    }
+    out
+}
+fn base64_decode(s: &str) -> Option<Vec<u8>> {
+    if s.len() % 4 != 0 {
+        return None;
+    }
+    let val = |c: u8| -> Option<u32> {
+        Some(match c {
+            b'A'..=b'Z' => (c - b'A') as u32,
+            b'a'..=b'z' => (c - b'a' + 26) as u32,
+            b'0'..=b'9' => (c - b'0' + 52) as u32,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        })
+    };
+    let bytes = s.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        let a = val(bytes[i])?;
+        let b = val(bytes[i + 1])?;
+        let last = i + 4 == bytes.len();
+        let c = if bytes[i + 2] == b'=' && last { 0 } else { val(bytes[i + 2])? };
+        let d = if bytes[i + 3] == b'=' && last { 0 } else { val(bytes[i + 3])? };
+        let x = (a << 18) | (b << 12) | (c << 6) | d;
+        out.push((x >> 16) as u8);
+        if !(bytes[i + 2] == b'=' && last) {
+            out.push(((x >> 8) & 255) as u8);
+        }
+        if !(bytes[i + 3] == b'=' && last) {
+            out.push((x & 255) as u8);
+        }
+        i += 4;
+    }
+    Some(out)
+}
+fn b64_f64(v: &[f64]) -> String {
+    let mut b = Vec::with_capacity(v.len() * 8);
+    for x in v {
+        b.extend_from_slice(&x.to_le_bytes());
+    }
+    base64_encode(&b)
+}
+fn b64_i32(v: &[i32]) -> String {
+    let mut b = Vec::with_capacity(v.len() * 4);
+    for x in v {
+        b.extend_from_slice(&x.to_le_bytes());
+    }
+    base64_encode(&b)
+}
+fn b64_u8(v: &[u8]) -> String {
+    base64_encode(v)
+}
+fn unb64_f64(s: &str, n: usize) -> Option<Vec<f64>> {
+    let b = base64_decode(s)?;
+    if b.len() != n * 8 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let arr: [u8; 8] = b[i * 8..i * 8 + 8].try_into().ok()?;
+        out.push(f64::from_le_bytes(arr));
+    }
+    Some(out)
+}
+fn unb64_i32(s: &str, n: usize) -> Option<Vec<i32>> {
+    let b = base64_decode(s)?;
+    if b.len() != n * 4 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(n);
+    for i in 0..n {
+        let arr: [u8; 4] = b[i * 4..i * 4 + 4].try_into().ok()?;
+        out.push(i32::from_le_bytes(arr));
+    }
+    Some(out)
+}
+fn unb64_u8(s: &str, n: usize) -> Option<Vec<u8>> {
+    let b = base64_decode(s)?;
+    if b.len() != n {
+        return None;
+    }
+    Some(b)
+}
+fn domain_name(d: Domain) -> &'static str {
+    match d {
+        Domain::Vertex => "vertex",
+        Domain::Corner => "corner",
+        Domain::Face => "face",
+        Domain::Edge => "edge",
+    }
+}
+fn domain_of(s: &str) -> Option<Domain> {
+    Some(match s {
+        "vertex" => Domain::Vertex,
+        "corner" => Domain::Corner,
+        "face" => Domain::Face,
+        "edge" => Domain::Edge,
+        _ => return None,
+    })
+}
+
+impl Mesh {
+    /// `_bulk(p, nv, fc, fi)`: fill an empty mesh from arrays without the journal; faces with a repeated vertex are
+    /// left out, twins paired round each vertex, extra fans split into new vertices.
+    pub fn bulk(&mut self, p: &[f64], nv: usize, fc: &[i32], fi: &[i32]) -> Result<BulkKeep, &'static str> {
+        if self.nv != 0 || self.nf != 0 {
+            return Err("busy");
+        }
+        let nf_in = fc.len();
+        let mut nc = 0usize;
+        for &n in fc {
+            nc += n as usize;
+        }
+        self.reserve(0, nv);
+        self.reserve(1, nc);
+        self.reserve(2, nf_in);
+        self.p[..nv * 3].copy_from_slice(&p[..nv * 3]);
+        self.nv = nv;
+        for i in 0..nv {
+            self.v_he[i] = -1;
+        }
+        let mut face_of = vec![-1i32; nf_in];
+        let mut corner_of = vec![-1i32; nc];
+        let mut nh = 0usize;
+        let mut nf = 0usize;
+        let mut dropped = 0usize;
+        let mut seen = vec![-1i32; nv];
+        let mut c = 0usize;
+        for (i, &n) in fc.iter().enumerate() {
+            let n = n as usize;
+            let mut ok = true;
+            for q in 0..n {
+                let v = fi[c + q] as usize;
+                if seen[v] == i as i32 {
+                    ok = false;
+                    break;
+                }
+                seen[v] = i as i32;
+            }
+            if !ok {
+                dropped += 1;
+                c += n;
+                continue;
+            }
+            let f = nf;
+            let h0 = nh;
+            self.f_he[f] = h0 as i32;
+            for q in 0..n {
+                let h = h0 + q;
+                self.h_v[h] = fi[c + q];
+                self.h_nx[h] = (h0 + (q + 1) % n) as i32;
+                self.h_pv[h] = (h0 + (q + n - 1) % n) as i32;
+                self.h_f[h] = f as i32;
+                self.h_tw[h] = -1;
+                corner_of[c + q] = h as i32;
+            }
+            nh += n;
+            face_of[i] = f as i32;
+            nf += 1;
+            c += n;
+        }
+        self.nh = nh;
+        self.nf = nf;
+        self.topo += 1;
+        let mut start = vec![0usize; nv + 1];
+        for h in 0..nh {
+            start[self.h_v[h] as usize + 1] += 1;
+        }
+        for v in 0..nv {
+            start[v + 1] += start[v];
+        }
+        let mut fill = start[..nv].to_vec();
+        let mut out = vec![0i32; nh];
+        for h in 0..nh {
+            let v = self.h_v[h] as usize;
+            out[fill[v]] = h as i32;
+            fill[v] += 1;
+        }
+        for h in 0..nh {
+            if self.h_tw[h] >= 0 {
+                continue;
+            }
+            let a = self.h_v[h];
+            let b = self.h_v[self.h_nx[h] as usize];
+            for k in start[b as usize]..start[b as usize + 1] {
+                let g = out[k] as usize;
+                if g != h && self.h_tw[g] < 0 && self.h_v[self.h_nx[g] as usize] == a {
+                    self.h_tw[h] = g as i32;
+                    self.h_tw[g] = h as i32;
+                    break;
+                }
+            }
+        }
+        let mut vert_from: Vec<i32> = Vec::new();
+        let mut visited = vec![false; nh];
+        for v in 0..nv {
+            let mut first = true;
+            for k in start[v]..start[v + 1] {
+                let s = out[k];
+                if visited[s as usize] {
+                    continue;
+                }
+                let mut h = s;
+                let mut guard = 0;
+                loop {
+                    let q = self.h_tw[self.h_pv[h as usize] as usize];
+                    if q < 0 || q == s || guard > 1_000_000 {
+                        break;
+                    }
+                    guard += 1;
+                    h = q;
+                }
+                let mut target = v as i32;
+                if !first {
+                    target = self.nv as i32;
+                    self.reserve(0, self.nv + 1);
+                    self.nv += 1;
+                    let t = target as usize;
+                    let (x, y, z) = (self.p[v * 3], self.p[v * 3 + 1], self.p[v * 3 + 2]);
+                    self.p[t * 3] = x;
+                    self.p[t * 3 + 1] = y;
+                    self.p[t * 3 + 2] = z;
+                    vert_from.push(v as i32);
+                }
+                let mut g = h;
+                loop {
+                    visited[g as usize] = true;
+                    self.h_v[g as usize] = target;
+                    let t = self.h_tw[g as usize];
+                    if t < 0 {
+                        break;
+                    }
+                    g = self.h_nx[t as usize];
+                    if g == h {
+                        break;
+                    }
+                }
+                self.v_he[target as usize] = h;
+                first = false;
+            }
+        }
+        Ok(BulkKeep { face_of, corner_of, vert_from, dropped })
+    }
+    /// `toArrays()`: the mesh as compact typed-array-like lists (dead elements left out, numbered afresh).
+    pub fn to_arrays(&self) -> MeshArrays {
+        let mut vmap = vec![-1i32; self.nv];
+        let mut nv = 0usize;
+        for v in 0..self.nv {
+            if !self.vert_dead(v as i32) {
+                vmap[v] = nv as i32;
+                nv += 1;
+            }
+        }
+        let mut faces: Vec<usize> = Vec::new();
+        let mut nc = 0usize;
+        for f in 0..self.nf {
+            if !self.face_dead(f as i32) {
+                faces.push(f);
+                nc += self.face_size(f as i32);
+            }
+        }
+        let mut p = vec![0.0; nv * 3];
+        let mut vf = vec![0u8; nv];
+        for v in 0..self.nv {
+            let k = vmap[v];
+            if k < 0 {
+                continue;
+            }
+            let k = k as usize;
+            for j in 0..3 {
+                p[k * 3 + j] = self.p[v * 3 + j];
+            }
+            vf[k] = self.v_fl[v] & FL_HIDE;
+        }
+        let mut fc = vec![0i32; faces.len()];
+        let mut fi = vec![0i32; nc];
+        let mut fm = vec![-1i32; faces.len()];
+        let mut ff = vec![0u8; faces.len()];
+        let mut hf = vec![0u8; nc];
+        let mut corners = vec![0i32; nc];
+        let mut k = 0usize;
+        for (i, &f) in faces.iter().enumerate() {
+            let cs = self.face_corners(f as i32);
+            fc[i] = cs.len() as i32;
+            fm[i] = self.f_mat[f];
+            ff[i] = self.f_fl[f] & FL_HIDE;
+            for h in cs {
+                corners[k] = h;
+                fi[k] = vmap[self.h_v[h as usize] as usize];
+                hf[k] = self.h_fl[h as usize] & (FL_SHARP | FL_SEAM);
+                k += 1;
+            }
+        }
+        let mut attrs = Vec::new();
+        for l in &self.layers {
+            let s = l.size;
+            let mut data = vec![
+                0.0;
+                match l.domain {
+                    Domain::Vertex => nv * s,
+                    Domain::Face => faces.len() * s,
+                    _ => nc * s,
+                }
+            ];
+            match l.domain {
+                Domain::Vertex => {
+                    for v in 0..self.nv {
+                        if vmap[v] >= 0 {
+                            for j in 0..s {
+                                data[vmap[v] as usize * s + j] = round_attr(l.ty, l.data[v * s + j]);
+                            }
+                        }
+                    }
+                }
+                Domain::Face => {
+                    for (i, &f) in faces.iter().enumerate() {
+                        for j in 0..s {
+                            data[i * s + j] = round_attr(l.ty, l.data[f * s + j]);
+                        }
+                    }
+                }
+                _ => {
+                    for c in 0..nc {
+                        for j in 0..s {
+                            data[c * s + j] = round_attr(l.ty, l.data[corners[c] as usize * s + j]);
+                        }
+                    }
+                }
+            }
+            attrs.push(ArrayAttr { name: l.name.clone(), domain: l.domain, size: s, ty: l.ty, data });
+        }
+        MeshArrays { nv, nf: faces.len(), p, fc, fi, fm, ff, vf, hf, paints: self.paints.clone(), attrs }
+    }
+    /// `fromArrays(a)`: a mesh from toArrays()'s shape.
+    pub fn from_arrays(a: &MeshArrays) -> Result<Mesh, &'static str> {
+        let mut m = Mesh::new();
+        let keep = m.bulk(&a.p, a.nv, &a.fc, &a.fi)?;
+        m.paints = a.paints.clone();
+        let mut c = 0usize;
+        for i in 0..a.nf {
+            let f = keep.face_of[i];
+            let n = a.fc[i] as usize;
+            if f >= 0 {
+                m.f_mat[f as usize] = a.fm.get(i).copied().unwrap_or(-1);
+                if let Some(&fl) = a.ff.get(i) {
+                    m.f_fl[f as usize] |= fl & FL_HIDE;
+                }
+                for q in 0..n {
+                    let h = keep.corner_of[c + q];
+                    if h >= 0 {
+                        m.h_fl[h as usize] |= a.hf.get(c + q).copied().unwrap_or(0) & (FL_SHARP | FL_SEAM);
+                    }
+                }
+            }
+            c += n;
+        }
+        for v in 0..a.nv {
+            if let Some(&fl) = a.vf.get(v) {
+                m.v_fl[v] |= fl & FL_HIDE;
+            }
+        }
+        let nc: usize = a.fc.iter().map(|x| *x as usize).sum();
+        for l in &a.attrs {
+            m.add_attr(&l.name, l.domain, l.size, l.ty, 0.0)?;
+            let li = m.layers.iter().position(|x| x.name == l.name).unwrap();
+            let s = l.size;
+            let mut data = vec![0.0; m.layers[li].data.len()];
+            match l.domain {
+                Domain::Vertex => {
+                    for v in 0..a.nv {
+                        for q in 0..s {
+                            data[v * s + q] = l.data[v * s + q];
+                        }
+                    }
+                    for v in a.nv..m.nv {
+                        let o = keep.vert_from[v - a.nv] as usize;
+                        for q in 0..s {
+                            data[v * s + q] = l.data[o * s + q];
+                        }
+                    }
+                }
+                Domain::Face => {
+                    for i in 0..a.nf {
+                        let f = keep.face_of[i];
+                        if f >= 0 {
+                            for q in 0..s {
+                                data[f as usize * s + q] = l.data[i * s + q];
+                            }
+                        }
+                    }
+                }
+                _ => {
+                    for cc in 0..nc {
+                        let h = keep.corner_of[cc];
+                        if h >= 0 {
+                            for q in 0..s {
+                                data[h as usize * s + q] = l.data[cc * s + q];
+                            }
+                        }
+                    }
+                }
+            }
+            m.layers[li].data = data;
+        }
+        Ok(m)
+    }
+    /// `fromLists(points, faces)`.
+    pub fn from_lists(points: &[[f64; 3]], faces: &[Vec<i32>]) -> Result<Mesh, &'static str> {
+        let p: Vec<f64> = points.iter().flat_map(|q| q.iter().copied()).collect();
+        let fc: Vec<i32> = faces.iter().map(|f| f.len() as i32).collect();
+        let fi: Vec<i32> = faces.iter().flatten().copied().collect();
+        let mut m = Mesh::new();
+        m.bulk(&p, points.len(), &fc, &fi)?;
+        Ok(m)
+    }
+    /// `appendMesh(src)`: add src's vertices/faces, paints, flags and layers (layers only src has are added).
+    pub fn append_mesh(&mut self, src: &Mesh) -> Result<AppendOut, &'static str> {
+        let a = src.to_arrays();
+        let base = self.nv as i32;
+        for v in 0..a.nv {
+            self.add_vertex(a.p[v * 3], a.p[v * 3 + 1], a.p[v * 3 + 2]);
+        }
+        let pmap: Vec<i32> = a.paints.iter().map(|x| if x.is_empty() { -1 } else { self.paint_index(x).unwrap_or(-1) }).collect();
+        for l in &a.attrs {
+            if !self.has_attr(&l.name) {
+                self.add_attr(&l.name, l.domain, l.size, l.ty, 0.0)?;
+            }
+        }
+        let mut adds = Vec::new();
+        let mut c = 0usize;
+        for i in 0..a.nf {
+            let n = a.fc[i] as usize;
+            let verts: Vec<i32> = (0..n).map(|q| a.fi[c + q] + base).collect();
+            let mat = if a.fm[i] >= 0 { pmap.get(a.fm[i] as usize).copied().unwrap_or(-1) } else { -1 };
+            adds.push(AddFace { verts, mat: Some(mat), from: None, corners: None });
+            c += n;
+        }
+        let r = self.replace_faces(&[], &adds, true)?;
+        c = 0;
+        let mut a_vertex: Vec<(&ArrayAttr, String)> = Vec::new();
+        for (i, &f) in r.faces.iter().enumerate() {
+            if a.ff.get(i).copied().unwrap_or(0) != 0 {
+                self.set_face_flag(f, FL_HIDE, true);
+            }
+            let cs = self.face_corners(f);
+            for q in 0..cs.len() {
+                let cc = c + q;
+                let hf = a.hf.get(cc).copied().unwrap_or(0);
+                if hf != 0 {
+                    let cur = self.h_fl[cs[q] as usize] | hf;
+                    self.w(C_HFL, cs[q] as usize, cur as f64);
+                }
+                for l in &a.attrs {
+                    if l.domain == Domain::Corner || l.domain == Domain::Edge {
+                        let s = l.size;
+                        let vals: Vec<f64> = (0..s).map(|k| l.data.get(cc * s + k).copied().unwrap_or(0.0)).collect();
+                        self.set_attr(&l.name, cs[q], &vals)?;
+                    }
+                }
+            }
+            c += cs.len();
+            for l in &a.attrs {
+                if l.domain == Domain::Face {
+                    let s = l.size;
+                    let vals: Vec<f64> = (0..s).map(|k| l.data.get(i * s + k).copied().unwrap_or(0.0)).collect();
+                    self.set_attr(&l.name, f, &vals)?;
+                }
+            }
+        }
+        for l in &a.attrs {
+            if l.domain == Domain::Vertex {
+                a_vertex.push((l, l.name.clone()));
+            }
+        }
+        for (l, name) in a_vertex {
+            for v in 0..a.nv {
+                let s = l.size;
+                let vals: Vec<f64> = (0..s).map(|k| l.data.get(v * s + k).copied().unwrap_or(0.0)).collect();
+                self.set_attr(&name, base + v as i32, &vals)?;
+            }
+        }
+        Ok(AppendOut { verts: base, faces: r.faces })
+    }
+    /// `clone()`: a copy with no history.
+    pub fn clone_mesh(&self) -> Mesh {
+        Mesh::from_arrays(&self.to_arrays()).unwrap_or_default()
+    }
+    /// `toState()`: the mesh's own columns (slots and spare capacity included), no history.
+    pub fn to_state(&self) -> Result<MeshState, &'static str> {
+        if self.rec.is_some() {
+            return Err("busy");
+        }
+        let attrs = self
+            .layers
+            .iter()
+            .map(|l| ArrayAttr { name: l.name.clone(), domain: l.domain, size: l.size, ty: l.ty, data: l.data.clone() })
+            .collect();
+        Ok(MeshState {
+            nv: self.nv,
+            nh: self.nh,
+            nf: self.nf,
+            cap: self.cap,
+            p: self.p.clone(),
+            v_he: self.v_he.clone(),
+            v_fl: self.v_fl.clone(),
+            h_v: self.h_v.clone(),
+            h_nx: self.h_nx.clone(),
+            h_pv: self.h_pv.clone(),
+            h_tw: self.h_tw.clone(),
+            h_f: self.h_f.clone(),
+            h_fl: self.h_fl.clone(),
+            f_he: self.f_he.clone(),
+            f_fl: self.f_fl.clone(),
+            f_mat: self.f_mat.clone(),
+            attrs,
+            paints: self.paints.clone(),
+        })
+    }
+    /// `fromState(s)`: a mesh that takes over toState()'s columns (the same slots, no history).
+    pub fn from_state(s: &MeshState) -> Mesh {
+        let layers = s
+            .attrs
+            .iter()
+            .map(|l| Layer { name: l.name.clone(), domain: l.domain, size: l.size, ty: l.ty, data: l.data.clone() })
+            .collect();
+        let mut states = BTreeMap::new();
+        states.insert(0, State { p: -1, d: None });
+        Mesh {
+            nv: s.nv,
+            nh: s.nh,
+            nf: s.nf,
+            cap: s.cap,
+            p: s.p.clone(),
+            v_he: s.v_he.clone(),
+            v_fl: s.v_fl.clone(),
+            h_v: s.h_v.clone(),
+            h_nx: s.h_nx.clone(),
+            h_pv: s.h_pv.clone(),
+            h_tw: s.h_tw.clone(),
+            h_f: s.h_f.clone(),
+            h_fl: s.h_fl.clone(),
+            f_he: s.f_he.clone(),
+            f_fl: s.f_fl.clone(),
+            f_mat: s.f_mat.clone(),
+            layers,
+            paints: s.paints.clone(),
+            v: 0,
+            topo: 1,
+            live: 0,
+            live_topo: 0,
+            topo_edit: false,
+            states,
+            next: 1,
+            rec: None,
+            ring: Vec::new(),
+        }
+    }
+    /// `toJSON()`: the plain JSON value (format 1, base64 little-endian typed arrays, dead elements left out).
+    pub fn to_json(&self) -> serde_json::Value {
+        use serde_json::json;
+        let a = self.to_arrays();
+        let any_fm = a.fm.iter().any(|x| *x >= 0);
+        let any_ff = a.ff.iter().any(|x| *x != 0);
+        let any_vf = a.vf.iter().any(|x| *x != 0);
+        let any_hf = a.hf.iter().any(|x| *x != 0);
+        let mut attrs = Vec::new();
+        for l in &a.attrs {
+            let data = match l.ty {
+                AttrType::F32 => {
+                    let mut b = Vec::with_capacity(l.data.len() * 4);
+                    for x in &l.data {
+                        b.extend_from_slice(&(*x as f32).to_le_bytes());
+                    }
+                    base64_encode(&b)
+                }
+                AttrType::I32 => b64_i32(&l.data.iter().map(|x| *x as i32).collect::<Vec<_>>()),
+            };
+            attrs.push(json!({"name": l.name, "domain": domain_name(l.domain), "size": l.size, "type": if l.ty == AttrType::F32 {"f32"} else {"i32"}, "data": data}));
+        }
+        let mut o = serde_json::Map::new();
+        o.insert("format".into(), json!(MESH_FORMAT));
+        o.insert("nv".into(), json!(a.nv));
+        o.insert("nf".into(), json!(a.nf));
+        o.insert("p".into(), json!(b64_f64(&a.p)));
+        o.insert("fc".into(), json!(b64_i32(&a.fc)));
+        o.insert("fi".into(), json!(b64_i32(&a.fi)));
+        if any_fm {
+            o.insert("fm".into(), json!(b64_i32(&a.fm)));
+            o.insert("paints".into(), json!(a.paints));
+        }
+        if any_ff {
+            o.insert("ff".into(), json!(b64_u8(&a.ff)));
+        }
+        if any_vf {
+            o.insert("vf".into(), json!(b64_u8(&a.vf)));
+        }
+        if any_hf {
+            o.insert("hf".into(), json!(b64_u8(&a.hf)));
+        }
+        if !attrs.is_empty() {
+            o.insert("attrs".into(), json!(attrs));
+        }
+        serde_json::Value::Object(o)
+    }
+    /// `fromJSON(j, {isPaint})`: every count, index and number checked; attrs and flags carried over.
+    pub fn from_json(j: &serde_json::Value, is_paint: &dyn Fn(&str) -> bool) -> Result<Mesh, &'static str> {
+        if j.get("format").and_then(|v| v.as_i64()) != Some(MESH_FORMAT as i64) {
+            return Err("bad");
+        }
+        let nv = j.get("nv").and_then(|v| v.as_u64()).ok_or("bad")? as usize;
+        let nf = j.get("nf").and_then(|v| v.as_u64()).ok_or("bad")? as usize;
+        if nv > VERT_LIMIT || nf > FACE_LIMIT {
+            return Err("bad");
+        }
+        let p = unb64_f64(j.get("p").and_then(|v| v.as_str()).ok_or("bad")?, nv * 3).ok_or("bad")?;
+        if p.iter().any(|x| !x.is_finite() || x.abs() > 1e7) {
+            return Err("bad");
+        }
+        let fc = unb64_i32(j.get("fc").and_then(|v| v.as_str()).ok_or("bad")?, nf).ok_or("bad")?;
+        let mut nc = 0usize;
+        for &n in &fc {
+            if n < 3 || n as usize > FACE_CORNERS_LIMIT {
+                return Err("bad");
+            }
+            nc += n as usize;
+        }
+        if nc > CORNER_LIMIT {
+            return Err("bad");
+        }
+        let fi = unb64_i32(j.get("fi").and_then(|v| v.as_str()).ok_or("bad")?, nc).ok_or("bad")?;
+        for &x in &fi {
+            if x < 0 || x as usize >= nv {
+                return Err("bad");
+            }
+        }
+        let opt_i32 = |key: &str| -> Option<Vec<i32>> { j.get(key).and_then(|v| v.as_str()).and_then(|s| unb64_i32(s, nf)) };
+        let opt_u8 = |key: &str, n: usize| -> Option<Vec<u8>> { j.get(key).and_then(|v| v.as_str()).and_then(|s| unb64_u8(s, n)) };
+        let fm = opt_i32("fm");
+        let ff = opt_u8("ff", nf);
+        let vf = opt_u8("vf", nv);
+        let hf = opt_u8("hf", nc);
+        let paints: Vec<Option<String>> = match j.get("paints").and_then(|v| v.as_array()) {
+            Some(arr) => arr.iter().take(PAINT_LIMIT).map(|x| x.as_str().filter(|s| is_paint(s)).map(|s| s.to_string())).collect(),
+            None => Vec::new(),
+        };
+        let mut m = Mesh::new();
+        let keep = m.bulk(&p, nv, &fc, &fi)?;
+        m.paints = paints.iter().map(|x| x.clone().unwrap_or_default()).collect();
+        let mut c = 0usize;
+        for i in 0..nf {
+            let f = keep.face_of[i];
+            let n = fc[i] as usize;
+            if f >= 0 {
+                if let Some(fmv) = &fm {
+                    let x = fmv[i];
+                    m.f_mat[f as usize] = if x >= 0 && (x as usize) < paints.len() && paints[x as usize].is_some() { x } else { -1 };
+                }
+                if let Some(ffv) = &ff {
+                    m.f_fl[f as usize] |= ffv[i] & FL_HIDE;
+                }
+                if let Some(hfv) = &hf {
+                    for q in 0..n {
+                        if keep.corner_of[c + q] >= 0 {
+                            m.h_fl[keep.corner_of[c + q] as usize] |= hfv[c + q] & (FL_SHARP | FL_SEAM);
+                        }
+                    }
+                }
+            }
+            c += n;
+        }
+        if let Some(vfv) = &vf {
+            for v in 0..nv {
+                m.v_fl[v] |= vfv[v] & FL_HIDE;
+            }
+        }
+        for h in 0..m.nh {
+            let t = m.h_tw[h];
+            if t > h as i32 {
+                let e = (m.h_fl[h] | m.h_fl[t as usize]) & (FL_SHARP | FL_SEAM);
+                m.h_fl[h] |= e;
+                m.h_fl[t as usize] |= e;
+            }
+        }
+        if let Some(arr) = j.get("attrs").and_then(|v| v.as_array()) {
+            for a in arr.iter().take(ATTR_LIMIT) {
+                let Some(name) = a.get("name").and_then(|v| v.as_str()) else { continue };
+                let Some(domain) = a.get("domain").and_then(|v| v.as_str()).and_then(domain_of) else { continue };
+                let Some(size) = a.get("size").and_then(|v| v.as_u64()) else { continue };
+                let size = size as usize;
+                if !Self::valid_attr_name(name) || m.has_attr(name) || !(1..=16).contains(&size) {
+                    continue;
+                }
+                let Some(ty) = a.get("type").and_then(|v| v.as_str()) else { continue };
+                let n = match domain {
+                    Domain::Vertex => nv,
+                    Domain::Face => nf,
+                    _ => nc,
+                };
+                let Some(ds) = a.get("data").and_then(|v| v.as_str()) else { continue };
+                let data: Vec<f64> = if ty == "f32" {
+                    let Some(b) = base64_decode(ds) else { continue };
+                    if b.len() != n * size * 4 {
+                        continue;
+                    }
+                    let v: Vec<f64> = (0..n * size).map(|i| f32::from_le_bytes(b[i * 4..i * 4 + 4].try_into().unwrap()) as f64).collect();
+                    if v.iter().any(|x| !x.is_finite()) {
+                        continue;
+                    }
+                    v
+                } else if ty == "i32" {
+                    let Some(v) = unb64_i32(ds, n * size) else { continue };
+                    v.into_iter().map(|x| x as f64).collect()
+                } else {
+                    continue;
+                };
+                let tye = if ty == "f32" { AttrType::F32 } else { AttrType::I32 };
+                if m.add_attr(name, domain, size, tye, 0.0).is_err() {
+                    continue;
+                }
+                let li = m.layers.iter().position(|x| x.name == name).unwrap();
+                let mut dst = vec![0.0; m.layers[li].data.len()];
+                match domain {
+                    Domain::Vertex => {
+                        for v in 0..nv {
+                            for q in 0..size {
+                                dst[v * size + q] = data[v * size + q];
+                            }
+                        }
+                        for v in nv..m.nv {
+                            let o = keep.vert_from[v - nv] as usize;
+                            for q in 0..size {
+                                dst[v * size + q] = data[o * size + q];
+                            }
+                        }
+                    }
+                    Domain::Face => {
+                        for i in 0..nf {
+                            if keep.face_of[i] >= 0 {
+                                for q in 0..size {
+                                    dst[keep.face_of[i] as usize * size + q] = data[i * size + q];
+                                }
+                            }
+                        }
+                    }
+                    _ => {
+                        for cc in 0..nc {
+                            if keep.corner_of[cc] >= 0 {
+                                for q in 0..size {
+                                    dst[keep.corner_of[cc] as usize * size + q] = data[cc * size + q];
+                                }
+                            }
+                        }
+                    }
+                }
+                m.layers[li].data = dst;
+            }
+        }
+        Ok(m)
     }
 }
