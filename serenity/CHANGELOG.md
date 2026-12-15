@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the one table layout engine
+
+- **`cc_markup::tables`** (`tables/table.js`, 0.10 BK.149/BK.142/BK.39/BK.61): `clean_layout`, `clean_standard`,
+  `with_standard`, `heading_case`, `fill_title`, `apply_layout` (columns, grouping with the order rank and natural sort,
+  group/subtotal/total lines, the summed kinds, the title vars), `figure_ids`, `to_matrix`, `to_csv`, `to_tsv`,
+  `to_sheet` and `elements_sheet`.
+- **Tests**: `apps/markupcraft/markup/tests/tables.rs` — 1 test pinned against the JS module run under node on a grouped
+  table with subtotals and a grand total. The full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: session-tag ids
 
 - **`cc_markup::ids`** (`history/ids.js`, 0.11 DC.27): `id_number`, `max_of`, `tag_of`, `random_tag`, `open_block`,

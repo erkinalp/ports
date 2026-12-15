@@ -215,6 +215,17 @@
   10–16-digit run in strings rewritten, numeric ids when asked, the map and floor, the "do not fit below N" error). One
   test (`tests/ids.rs`) pinned against the JS module run under node. Open: `objectJournal` / `followJournal` (async
   get/identity closures and the app's hooks), `ifc-journal` and the shared history index.
+- **M.14 (in part), the one table layout engine (`tables/table.js`, 0.10 BK.149/BK.142/BK.39/BK.61).**
+  `cc_markup::tables`: the constants (kinds, sums, totals, cases, groups, limits), `clean_layout` / `clean_standard`
+  (unknown fields dropped, tidy labels, titles, headings, groupBy null/''), `with_standard` (groupBy from a column's
+  role, totals, title, headings case; `from`), `heading_case` (asis/upper/title), `fill_title` ({name} vars, unknown
+  kept, spaces collapsed), `apply_layout` (columns/grouping with the order rank and natural sort, group lines, rows
+  with cells/vals/ids/cellIds, the subtotal/grand/source total lines with the summed kinds and the `sum:false` opt-out,
+  the Total/Subtotal/no-group labels, the title vars), `figure_ids`, `to_matrix` / `to_csv` / `to_tsv` (tabs and line
+  breaks inside a cell to spaces), `to_sheet` (head/rows with the bold/head/int/qty styles, the converted numbers, the
+  widths, the note rows, freeze 1) and `elements_sheet`. One test (`tests/tables.rs`) pinned against the JS module run
+  under node on a 4-row grouped table with subtotals and a grand total (the laid result, the figure ids, the matrix,
+  the TSV, the sheet, the elements sheet, the plain layout and the clean-up edge cases).
 
 ## MarkupCraft 0.14.0 (forward-port)
 

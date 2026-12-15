@@ -83,6 +83,7 @@ pub mod signoff;
 pub mod slip;
 pub mod spaces;
 pub mod summary;
+pub mod tables;
 pub mod tasks;
 pub mod textsearch;
 pub mod textselect;
