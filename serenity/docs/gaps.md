@@ -187,9 +187,15 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `prune_couplings` by the joint's allowed values; `drop_from_subs`; unused parts; `app.asm.keep_one` for the whole
   assembly), `dissolve_sub` (places from the world, the parent's new ties from its root, members and children re-parented,
   couplings too, group removed), `hash_of` / `source_hash` / `edited_here` (FNV-1a over the stable sorted JSON, part keys
-  through `read_part` + `to_json`); 1 test; 131 cc-part tests. Open: `insertSub`, `extractSub`, `copySub`, `updateSub`
-  (merge of parts / instances / joints / couplings / inner groups, rigid ties, maps), `bomTree` / `bomTreeCsv` (BOM by
-  sub-assembly, needs `bomRows` / groups), the other preserved blocks, `fileHash` /
+  through `read_part` + `to_json`); 1 test; 131 cc-part tests. FP14.partcraft.54: `insert_sub` (merge part keys to
+  existing / new `p<n>` ids, instances / joints / couplings / inner groups with `memberName` names and maps, the rigid ties
+  by union-find over joints and subTies and `rigidInverse` × place, the `<n>` group name, linked source, `source.parts`),
+  `extract_sub` (root / tied / rest member order, tie places from the root, plain names, own joints / couplings / inner
+  groups, no groups carried — `carryGroups` / `groupsOfSub` still open), `copy_sub` (maps re-keyed from the original file
+  ids) and `update_sub` (the map keeps ids, old joints / couplings / inner groups replaced, lost joints removed and named,
+  joint order kept, grounded instance first, changed / added / removed; `dropFromGroups` and `applyCouplings` still open);
+  1 test; 132 cc-part tests. Open: `bomTree` / `bomTreeCsv` (BOM by sub-assembly, needs `bomRows` / groups), groups /
+  couplings modules, the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
   `csvText`, contact pairs / job, other `asm-*` modules.
 

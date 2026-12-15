@@ -2,7 +2,7 @@
 //! them from a file. `asm.subs = [{ id: 'g<n>', name, parent, root, ties: { <inst>: <16 matrix> }, source: { name, hash,
 //! linked?, file? }, map: { insts: {}, joints: {}, subs: {} } }]`. The editing (`asm-sub.js`) is still open.
 
-use crate::i18n::t;
+use crate::i18n::{F, t};
 use crate::js;
 use crate::jv;
 use serde_json::Value;
@@ -639,6 +639,593 @@ pub fn dissolve_sub(asm: &mut Value, gid: &str, world: Option<&HashMap<String, c
     }
 }
 
+const IDENT: [f64; 16] = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
+const MAX_PARTS: usize = 200;
+
+fn seq(asm: &Value) -> f64 {
+    jv::n(asm, "seq")
+}
+fn bump(asm: &mut Value, letter: char) -> String {
+    let s = seq(asm);
+    jv::set(asm, "seq", jv::num(s + 1.0));
+    format!("{letter}{}", js::num_str(s))
+}
+
+struct MergeOut {
+    insts: Vec<Value>,
+    joints: Vec<Value>,
+    couplings: Vec<Value>,
+    inner: Vec<Value>,
+}
+
+fn check_room(asm: &Value, src: &Value, replacing: Option<&str>) -> Result<(), String> {
+    if jv::arr(src.get("instances")).is_empty() {
+        return Err(t("asm.sub.err.empty", &[]));
+    }
+    let depth = jv::arr(src.get("subs")).iter().map(|g| sub_path(src, jv::s(g, "id")).len()).max().unwrap_or(0);
+    if depth + 1 > MAX_SUB_DEPTH {
+        return Err(t("asm.sub.err.deep", &[("max", F::from(MAX_SUB_DEPTH))]));
+    }
+    let going = replacing.map_or(0, |g| sub_members(asm, g).len());
+    let n = jv::arr(asm.get("instances")).len().saturating_sub(going) + jv::arr(src.get("instances")).len();
+    let max_i = crate::kernel_asm::MAX_INSTANCES;
+    if n > max_i {
+        return Err(t("model.assembly.file.too_many_instances", &[("n", F::S(format!("{n}"))), ("max", F::S(format!("{max_i}")))]));
+    }
+    if jv::arr(asm.get("subs")).len() + jv::arr(src.get("subs")).len() + 1 > MAX_SUBS {
+        return Err(t("asm.sub.err.many", &[("max", F::from(MAX_SUBS))]));
+    }
+    Ok(())
+}
+
+fn composed(m: Option<&Value>, to: &std::collections::HashMap<String, String>) -> Value {
+    let mut o = jv::Obj::new();
+    if let Some(ms) = m.and_then(Value::as_object) {
+        for (k, v) in ms {
+            if let Some(t) = v.as_str().and_then(|x| to.get(x)) {
+                o.insert(k.clone(), t.clone().into());
+            }
+        }
+    }
+    Value::Object(o)
+}
+
+fn merge(asm: &mut Value, src: &Value, g: &mut Value, at: &[f64; 16], keep: Option<&Value>) -> Result<MergeOut, String> {
+    let mut have: HashMap<String, String> = HashMap::new();
+    for (pid, p) in asm.get("parts").and_then(Value::as_object).into_iter().flatten() {
+        have.entry(part_key(p)).or_insert_with(|| pid.clone());
+    }
+    let mut part_map: HashMap<String, String> = HashMap::new();
+    let mut added = jv::Obj::new();
+    for (pid, p) in src.get("parts").and_then(Value::as_object).into_iter().flatten() {
+        let key = part_key(p);
+        let to = match have.get(&key) {
+            Some(t) => t.clone(),
+            None => {
+                let id = bump(asm, 'p');
+                added.insert(id.clone(), p.clone());
+                have.insert(key, id.clone());
+                id
+            }
+        };
+        part_map.insert(pid.clone(), to);
+    }
+    let total_parts = asm.get("parts").and_then(Value::as_object).map_or(0, |o| o.len()) + added.len();
+    if total_parts > MAX_PARTS {
+        return Err(t("asm.sub.err.parts", &[("max", F::from(MAX_PARTS))]));
+    }
+    if let Some(ps) = asm.get_mut("parts").and_then(Value::as_object_mut) {
+        for (k, v) in added {
+            ps.insert(k, v);
+        }
+    }
+    let id_for = |asm: &mut Value, kind: &str, letter: char, from: &str| -> String {
+        keep.and_then(|k| k.get(kind))
+            .and_then(|m| m.get(from))
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .unwrap_or_else(|| bump(asm, letter))
+    };
+    let src_subs: Vec<Value> = jv::arr(src.get("subs")).to_vec();
+    let mut gm: HashMap<String, String> = HashMap::new();
+    for ss in &src_subs {
+        let id = id_for(asm, "subs", 'g', jv::s(ss, "id"));
+        gm.insert(jv::s(ss, "id").to_string(), id);
+    }
+    let mut im: HashMap<String, String> = HashMap::new();
+    for i in jv::arr(src.get("instances")) {
+        let id = id_for(asm, "insts", 'i', jv::s(i, "id"));
+        im.insert(jv::s(i, "id").to_string(), id);
+    }
+    let mut jm: HashMap<String, String> = HashMap::new();
+    for j in jv::arr(src.get("joints")) {
+        let id = id_for(asm, "joints", 'j', jv::s(j, "id"));
+        jm.insert(jv::s(j, "id").to_string(), id);
+    }
+    let gname = jv::s(g, "name").to_string();
+    let gid = jv::s(g, "id").to_string();
+    let group_of = |x: &Value| -> String {
+        let sub = jv::s(x, "sub");
+        if sub.is_empty() { gid.clone() } else { gm.get(sub).cloned().unwrap_or_else(|| gid.clone()) }
+    };
+    let mut insts: Vec<Value> = Vec::new();
+    for i in jv::arr(src.get("instances")) {
+        let id = im.get(jv::s(i, "id")).cloned().unwrap_or_default();
+        let pid = part_map.get(jv::s(i, "part")).cloned().unwrap_or_default();
+        let place = m4(i.get("place").unwrap_or(&Value::Null)).unwrap_or(IDENT);
+        let out = crate::vec::mat_mul(at, &place);
+        insts.push(jv::obj(vec![
+            ("id", id.into()),
+            ("part", pid.into()),
+            ("name", member_name(&gname, jv::s(i, "name"), 80).into()),
+            ("place", jv::nums(&out)),
+            ("sub", group_of(i).into()),
+        ]));
+    }
+    let mut joints: Vec<Value> = Vec::new();
+    for j in jv::arr(src.get("joints")) {
+        let mut c = j.clone();
+        jv::set(&mut c, "id", jm.get(jv::s(j, "id")).cloned().unwrap_or_default().into());
+        jv::set(&mut c, "name", member_name(&gname, jv::s(j, "name"), 60).into());
+        for end in ["a", "b"] {
+            if let Some(e) = c.get_mut(end) {
+                let inst = im.get(jv::s(j.get(end).unwrap_or(&Value::Null), "inst")).cloned().unwrap_or_default();
+                jv::set(e, "inst", inst.into());
+            }
+        }
+        jv::set(&mut c, "sub", group_of(j).into());
+        joints.push(c);
+    }
+    let mut couplings: Vec<Value> = Vec::new();
+    for c in jv::arr(src.get("couplings")) {
+        let mut o = c.clone();
+        let id = bump(asm, 'c');
+        jv::set(&mut o, "id", id.into());
+        jv::set(&mut o, "name", member_name(&gname, jv::s(c, "name"), 60).into());
+        for side in ["driver", "driven"] {
+            if let Some(d) = o.get_mut(side)
+                && let Some(j) = jm.get(jv::s(c.get(side).unwrap_or(&Value::Null), "joint"))
+            {
+                jv::set(d, "joint", j.clone().into());
+            }
+        }
+        jv::set(&mut o, "sub", group_of(c).into());
+        couplings.push(o);
+    }
+    let to_set = |m: &HashMap<String, String>| -> HashSet<String> { m.values().cloned().collect() };
+    let (si, sj, sg) = (to_set(&im), to_set(&jm), to_set(&gm));
+    let mut inner: Vec<Value> = Vec::new();
+    for s in &src_subs {
+        let mut ties = jv::Obj::new();
+        if let Some(t) = s.get("ties").and_then(Value::as_object) {
+            for (id, rel) in t {
+                if let Some(to) = im.get(id) {
+                    ties.insert(to.clone(), rel.clone());
+                }
+            }
+        }
+        inner.push(jv::obj(vec![
+            ("id", gm.get(jv::s(s, "id")).cloned().unwrap_or_default().into()),
+            ("name", member_name(&gname, jv::s(s, "name"), 80).into()),
+            ("parent", s.get("parent").and_then(Value::as_str).and_then(|p| gm.get(p)).cloned().unwrap_or_else(|| gid.clone()).into()),
+            ("root", im.get(jv::s(s, "root")).cloned().unwrap_or_default().into()),
+            ("ties", Value::Object(ties)),
+            ("source", s.get("source").cloned().unwrap_or(Value::Null)),
+            (
+                "map",
+                jv::obj(vec![
+                    ("insts", composed(s.get("map").and_then(|m| m.get("insts")), &im)),
+                    ("joints", composed(s.get("map").and_then(|m| m.get("joints")), &jm)),
+                    ("subs", composed(s.get("map").and_then(|m| m.get("subs")), &gm)),
+                ]),
+            ),
+        ]));
+    }
+    let _ = (si, sj, sg);
+    // rigid ties: islands the source's joints and inner ties do not connect to its first instance
+    let src_insts: Vec<Value> = jv::arr(src.get("instances")).to_vec();
+    let mut up: HashMap<String, String> = src_insts.iter().map(|i| (jv::s(i, "id").to_string(), jv::s(i, "id").to_string())).collect();
+    fn find(up: &mut HashMap<String, String>, x: &str) -> String {
+        let mut cur = x.to_string();
+        while let Some(p) = up.get(&cur).cloned() {
+            if p == cur {
+                break;
+            }
+            cur = p;
+        }
+        // path compression
+        let mut walk = x.to_string();
+        while let Some(p) = up.get(&walk).cloned() {
+            if p == walk {
+                break;
+            }
+            up.insert(walk.clone(), cur.clone());
+            walk = p;
+        }
+        cur
+    }
+    for j in jv::arr(src.get("joints")) {
+        let a = jv::s(j.get("a").unwrap_or(&Value::Null), "inst").to_string();
+        let b = jv::s(j.get("b").unwrap_or(&Value::Null), "inst").to_string();
+        if up.contains_key(&a) && up.contains_key(&b) {
+            let (ra, rb) = (find(&mut up, &a), find(&mut up, &b));
+            up.insert(ra, rb);
+        }
+    }
+    for tie in sub_ties(src) {
+        let a = jv::s(&tie, "a").to_string();
+        let b = jv::s(&tie, "b").to_string();
+        if up.contains_key(&a) && up.contains_key(&b) {
+            let (ra, rb) = (find(&mut up, &a), find(&mut up, &b));
+            up.insert(ra, rb);
+        }
+    }
+    let ground = src_insts.first().cloned().unwrap_or(Value::Null);
+    let ground_id = jv::s(&ground, "id").to_string();
+    let mut tied: HashSet<String> = HashSet::new();
+    if let Some(r) = up.get(&ground_id).cloned() {
+        let rr = find(&mut up, &r);
+        tied.insert(rr);
+    }
+    let back = crate::asm::rigid_inverse(&m4(ground.get("place").unwrap_or(&Value::Null)).unwrap_or(IDENT));
+    let mut ties = jv::Obj::new();
+    for i in &src_insts {
+        let iid = jv::s(i, "id").to_string();
+        let r = find(&mut up, &iid);
+        if tied.contains(&r) {
+            continue;
+        }
+        tied.insert(r);
+        let pl = m4(i.get("place").unwrap_or(&Value::Null)).unwrap_or(IDENT);
+        let rel = crate::vec::mat_mul(&back, &pl);
+        if let Some(to) = im.get(&iid) {
+            ties.insert(to.clone(), jv::nums(&rel));
+        }
+    }
+    jv::set(g, "root", im.get(&ground_id).cloned().unwrap_or_default().into());
+    jv::set(g, "ties", Value::Object(ties));
+    let mut map_i = jv::Obj::new();
+    for (k, v) in &im {
+        map_i.insert(k.clone(), v.clone().into());
+    }
+    let mut map_j = jv::Obj::new();
+    for (k, v) in &jm {
+        map_j.insert(k.clone(), v.clone().into());
+    }
+    let mut map_g = jv::Obj::new();
+    for (k, v) in &gm {
+        map_g.insert(k.clone(), v.clone().into());
+    }
+    jv::set(g, "map", jv::obj(vec![("insts", Value::Object(map_i)), ("joints", Value::Object(map_j)), ("subs", Value::Object(map_g))]));
+    Ok(MergeOut { insts, joints, couplings, inner })
+}
+
+fn next_name(asm: &Value, base: &str) -> String {
+    let used: HashSet<String> = jv::arr(asm.get("subs")).iter().map(|g| jv::s(g, "name").to_string()).collect();
+    let mut n = 1;
+    loop {
+        let s = format!("{}<{n}>", clip(base, 60));
+        if !used.contains(&s) {
+            return s;
+        }
+        n += 1;
+    }
+}
+
+/// `insertSub(asm, src, { at, linked, file })`: the source assembly's content becomes one sub-assembly.
+pub fn insert_sub(asm: &mut Value, src: &Value, at: Option<&[f64; 16]>, linked: bool, file: &str) -> Result<Value, String> {
+    check_room(asm, src, None)?;
+    let at = at.copied().unwrap_or(IDENT);
+    let gid = bump(asm, 'g');
+    let base = if jv::s(src, "name").is_empty() { "Sub-assembly" } else { jv::s(src, "name") };
+    let mut source = jv::obj(vec![("name", jv::s(src, "name").into()), ("hash", source_hash(src).into())]);
+    if linked {
+        jv::set(&mut source, "linked", true.into());
+        jv::set(&mut source, "file", js::slice16(file, 200).into());
+    }
+    let mut g = jv::obj(vec![
+        ("id", gid.clone().into()),
+        ("name", next_name(asm, base).into()),
+        ("parent", Value::Null),
+        ("root", Value::Null),
+        ("ties", jv::obj(vec![])),
+        ("source", source),
+        ("map", jv::obj(vec![])),
+    ]);
+    let m = merge(asm, src, &mut g, &at, None)?;
+    let mut subs = jv::arr(asm.get("subs")).to_vec();
+    subs.push(g.clone());
+    subs.extend(m.inner);
+    jv::set(asm, "subs", Value::Array(subs));
+    if let Some(arr) = asm.get_mut("instances").and_then(Value::as_array_mut) {
+        arr.extend(m.insts);
+    }
+    if let Some(arr) = asm.get_mut("joints").and_then(Value::as_array_mut) {
+        arr.extend(m.joints);
+    }
+    if !m.couplings.is_empty() {
+        if let Some(arr) = asm.get_mut("couplings").and_then(Value::as_array_mut) {
+            arr.extend(m.couplings);
+        } else if let Some(o) = asm.as_object_mut() {
+            o.insert("couplings".into(), Value::Array(m.couplings));
+        }
+    }
+    let ph = parts_hash(asm, &sub_members(asm, &gid));
+    if let Some(g2) = asm.get_mut("subs").and_then(Value::as_array_mut).and_then(|a| a.iter_mut().find(|x| jv::is_str(x.get("id"), &gid)))
+        && let Some(srcv) = g2.get_mut("source")
+    {
+        jv::set(srcv, "parts", ph.into());
+    }
+    Ok(sub_by_id(asm, &gid).cloned().unwrap_or(g))
+}
+
+fn plain_name(group: &str, name: &str) -> String {
+    name.strip_prefix(&format!("{group} / ")).unwrap_or(name).to_string()
+}
+fn base_name(name: &str) -> String {
+    // strip a trailing <n>
+    if let Some(i) = name.rfind('<')
+        && name.ends_with('>')
+        && name[i + 1..name.len() - 1].chars().all(|c| c.is_ascii_digit())
+    {
+        return name[..i].to_string();
+    }
+    name.to_string()
+}
+fn plain_parent(asm: &Value, g: &Value) -> String {
+    match g.get("parent").and_then(Value::as_str) {
+        Some(p) => plain_name(&sub_by_id(asm, p).map(|x| jv::s(x, "name").to_string()).unwrap_or_default(), jv::s(g, "name")),
+        None => jv::s(g, "name").to_string(),
+    }
+}
+
+/// `extractSub(asm, gid)`: one sub-assembly as a new assembly of its own (ids as they are here).
+pub fn extract_sub(asm: &Value, gid: &str) -> Result<Value, String> {
+    let Some(g) = sub_by_id(asm, gid) else { return Err(t("asm.sub.err.gone", &[])) };
+    let tree = sub_tree(asm, gid);
+    let members: Vec<Value> = sub_members(asm, gid).into_iter().cloned().collect();
+    let root =
+        members.iter().find(|i| jv::is_str(i.get("id"), jv::s(g, "root"))).or_else(|| members.first()).cloned().unwrap_or(Value::Null);
+    let mut out = crate::asm::new_assembly(&base_name(&plain_parent(asm, g)));
+    jv::set(&mut out, "seq", jv::num(seq(asm)));
+    let down = |x: &Value| -> Value {
+        let mut c = x.clone();
+        let nm = plain_name(jv::s(g, "name"), jv::s(x, "name"));
+        jv::set(&mut c, "name", nm.into());
+        if jv::is_str(c.get("sub"), gid) {
+            jv::del(&mut c, "sub");
+        }
+        c
+    };
+    let root_id = jv::s(&root, "id").to_string();
+    let mut order: Vec<&Value> = vec![&root];
+    for i in &members {
+        let id = jv::s(i, "id");
+        if id != root_id && g.get("ties").and_then(|t| t.get(id)).is_some() {
+            order.push(i);
+        }
+    }
+    for i in &members {
+        let id = jv::s(i, "id");
+        if id != root_id && g.get("ties").and_then(|t| t.get(id)).is_none() {
+            order.push(i);
+        }
+    }
+    let root_place = m4(root.get("place").unwrap_or(&Value::Null)).unwrap_or(IDENT);
+    let mut instances: Vec<Value> = Vec::new();
+    for i in &order {
+        let mut c = down(i);
+        if let Some(tie) = g.get("ties").and_then(|t| t.get(jv::s(i, "id"))).and_then(m4) {
+            let p = crate::vec::mat_mul(&root_place, &tie);
+            jv::set(&mut c, "place", jv::nums(&p));
+        }
+        instances.push(c);
+    }
+    let mut parts = jv::Obj::new();
+    for i in &instances {
+        let pid = jv::s(i, "part");
+        if let Some(p) = asm.get("parts").and_then(|ps| ps.get(pid)) {
+            parts.insert(pid.to_string(), p.clone());
+        }
+    }
+    jv::set(&mut out, "parts", Value::Object(parts));
+    jv::set(&mut out, "instances", Value::Array(instances));
+    let joints: Vec<Value> = jv::arr(asm.get("joints"))
+        .iter()
+        .filter(|j| {
+            let sub = jv::s(j, "sub");
+            !sub.is_empty() && tree.contains(sub)
+        })
+        .map(&down)
+        .collect();
+    jv::set(&mut out, "joints", Value::Array(joints));
+    let cps: Vec<Value> = jv::arr(asm.get("couplings"))
+        .iter()
+        .filter(|c| {
+            let sub = jv::s(c, "sub");
+            !sub.is_empty() && tree.contains(sub)
+        })
+        .map(&down)
+        .collect();
+    if !cps.is_empty() {
+        jv::set(&mut out, "couplings", Value::Array(cps));
+    }
+    let inner: Vec<Value> = jv::arr(asm.get("subs"))
+        .iter()
+        .filter(|s| jv::s(s, "id") != gid && tree.contains(jv::s(s, "id")))
+        .map(|s| {
+            let mut c = down(s);
+            if jv::is_str(c.get("parent"), gid) {
+                jv::set(&mut c, "parent", Value::Null);
+            }
+            c
+        })
+        .collect();
+    if !inner.is_empty() {
+        jv::set(&mut out, "subs", Value::Array(inner));
+    }
+    Ok(out)
+}
+
+/// `copySub(asm, gid, at)`: another occurrence of a sub-assembly; the maps go from the original file's ids.
+pub fn copy_sub(asm: &mut Value, gid: &str, at: Option<&[f64; 16]>) -> Result<Value, String> {
+    let Some(g) = sub_by_id(asm, gid).cloned() else { return Err(t("asm.sub.err.gone", &[])) };
+    let src = extract_sub(asm, gid)?;
+    let linked = matches!(g.get("source").and_then(|s| s.get("linked")), Some(Value::Bool(true)));
+    let file = jv::s(g.get("source").unwrap_or(&Value::Null), "file").to_string();
+    let mut copy = insert_sub(asm, &src, at, linked, &file)?;
+    let copy_id = jv::s(&copy, "id").to_string();
+    jv::set(&mut copy, "source", g.get("source").cloned().unwrap_or(Value::Null));
+    for kind in ["insts", "joints", "subs"] {
+        let orig = g.get("map").and_then(|m| m.get(kind)).and_then(Value::as_object).cloned().unwrap_or_default();
+        let mut out = jv::Obj::new();
+        if let Some(cm) = copy.get("map").and_then(|m| m.get(kind)).and_then(Value::as_object) {
+            for (from, here) in &orig {
+                if let Some(h) = here.as_str().and_then(|x| cm.get(x)) {
+                    out.insert(from.clone(), h.clone());
+                }
+            }
+        }
+        if let Some(c) =
+            asm.get_mut("subs").and_then(Value::as_array_mut).and_then(|a| a.iter_mut().find(|x| jv::is_str(x.get("id"), &copy_id)))
+        {
+            jv::set(c, "source", g.get("source").cloned().unwrap_or(Value::Null));
+            if let Some(map) = c.get_mut("map") {
+                jv::set(map, kind, Value::Object(out));
+            }
+        }
+    }
+    if let Some(c) =
+        asm.get_mut("subs").and_then(Value::as_array_mut).and_then(|a| a.iter_mut().find(|x| jv::is_str(x.get("id"), &copy_id)))
+    {
+        jv::set(c, "source", g.get("source").cloned().unwrap_or(Value::Null));
+    }
+    Ok(copy)
+}
+
+/// `updateSub(asm, gid, src)`: the file's content replaces the group, ids kept through the map.
+pub fn update_sub(asm: &mut Value, gid: &str, src: &Value) -> Result<Value, String> {
+    let Some(g0) = sub_by_id(asm, gid).cloned() else { return Err(t("asm.sub.err.gone", &[])) };
+    if jv::truthy(g0.get("parent")) {
+        return Err(t("asm.sub.err.inner", &[]));
+    }
+    check_room(asm, src, Some(gid))?;
+    let hash = source_hash(src);
+    let tree = sub_tree(asm, gid);
+    let old: Vec<Value> = sub_members(asm, gid).into_iter().cloned().collect();
+    let root = old.iter().find(|i| jv::is_str(i.get("id"), jv::s(&g0, "root"))).or_else(|| old.first()).cloned().unwrap_or(Value::Null);
+    let was: HashSet<String> = old.iter().map(|i| jv::s(i, "id").to_string()).collect();
+    let root_was = m4(root.get("place").unwrap_or(&Value::Null)).unwrap_or(IDENT);
+    let src_root = jv::arr(src.get("instances")).first().cloned().unwrap_or(Value::Null);
+    let src_back = crate::asm::rigid_inverse(&m4(src_root.get("place").unwrap_or(&Value::Null)).unwrap_or(IDENT));
+    let keep = g0.get("map").cloned().unwrap_or(Value::Null);
+    let at = crate::vec::mat_mul(&root_was, &src_back);
+    let first = jv::arr(asm.get("instances")).iter().position(|i| was.contains(jv::s(i, "id"))).unwrap_or(0);
+    let grounded = jv::arr(asm.get("instances")).first().map(|i| jv::s(i, "id").to_string()).unwrap_or_default();
+    let joints_before: Vec<String> = jv::arr(asm.get("joints")).iter().map(|j| jv::s(j, "id").to_string()).collect();
+    let mut g = g0.clone();
+    let m = merge(asm, src, &mut g, &at, Some(&keep))?;
+    // replace the group record
+    if let Some(arr) = asm.get_mut("subs").and_then(Value::as_array_mut) {
+        if let Some(slot) = arr.iter_mut().find(|x| jv::is_str(x.get("id"), gid)) {
+            *slot = g.clone();
+        } else {
+            arr.push(g.clone());
+        }
+    }
+    // drop the old joints / couplings / inner groups of the group
+    if let Some(arr) = asm.get_mut("joints").and_then(Value::as_array_mut) {
+        arr.retain(|j| {
+            let sub = jv::s(j, "sub");
+            sub.is_empty() || !tree.contains(sub)
+        });
+    }
+    if let Some(arr) = asm.get_mut("couplings").and_then(Value::as_array_mut) {
+        arr.retain(|c| {
+            let sub = jv::s(c, "sub");
+            sub.is_empty() || !tree.contains(sub)
+        });
+    }
+    if let Some(arr) = asm.get_mut("subs").and_then(Value::as_array_mut) {
+        arr.retain(|s| jv::s(s, "id") == gid || !tree.contains(jv::s(s, "id")));
+        arr.extend(m.inner);
+    }
+    let now: HashSet<String> = m.insts.iter().map(|i| jv::s(i, "id").to_string()).collect();
+    let gone: HashSet<String> = was.difference(&now).cloned().collect();
+    // instances: replace the old members at the first old position, keep the grounded instance first
+    let mut rest: Vec<Value> = jv::arr(asm.get("instances")).iter().filter(|i| !was.contains(jv::s(i, "id"))).cloned().collect();
+    let at_i = first.min(rest.len());
+    for (k, i) in m.insts.iter().enumerate() {
+        rest.insert(at_i + k, i.clone());
+    }
+    if !grounded.is_empty()
+        && now.contains(&grounded)
+        && let Some(k) = rest.iter().position(|i| jv::is_str(i.get("id"), &grounded))
+    {
+        let x = rest.remove(k);
+        rest.insert(0, x);
+    }
+    jv::set(asm, "instances", Value::Array(rest));
+    take_out(asm, &gone);
+    let lost: Vec<Value> = jv::arr(asm.get("joints"))
+        .iter()
+        .filter(|j| {
+            let a = jv::s(j.get("a").unwrap_or(&Value::Null), "inst");
+            let b = jv::s(j.get("b").unwrap_or(&Value::Null), "inst");
+            gone.contains(a) || gone.contains(b)
+        })
+        .cloned()
+        .collect();
+    let lost_names: Vec<Value> = lost.iter().map(|j| jv::s(j, "name").into()).collect();
+    let lost_len = lost.len();
+    if let Some(arr) = asm.get_mut("joints").and_then(Value::as_array_mut) {
+        arr.retain(|j| {
+            let a = jv::s(j.get("a").unwrap_or(&Value::Null), "inst");
+            let b = jv::s(j.get("b").unwrap_or(&Value::Null), "inst");
+            !(gone.contains(a) || gone.contains(b))
+        });
+        arr.extend(m.joints);
+    }
+    // joints keep their order (rank; new ones after)
+    if let Some(arr) = asm.get_mut("joints").and_then(Value::as_array_mut) {
+        let rank = |id: &str| joints_before.iter().position(|x| x == id).unwrap_or(usize::MAX);
+        arr.sort_by_key(|j| rank(jv::s(j, "id")));
+    }
+    if !m.couplings.is_empty() {
+        if let Some(arr) = asm.get_mut("couplings").and_then(Value::as_array_mut) {
+            arr.extend(m.couplings);
+        } else if let Some(o) = asm.as_object_mut() {
+            o.insert("couplings".into(), Value::Array(m.couplings));
+        }
+    }
+    prune_couplings(asm);
+    drop_unused_parts(asm);
+    let changed = hash != jv::s(&g0.get("source").cloned().unwrap_or(Value::Null), "hash");
+    if let Some(arr) = asm.get_mut("subs").and_then(Value::as_array_mut)
+        && let Some(s) = arr.iter_mut().find(|x| jv::is_str(x.get("id"), gid))
+        && let Some(srcv) = s.get_mut("source")
+    {
+        jv::set(srcv, "hash", hash.into());
+        if !jv::s(src, "name").is_empty() {
+            jv::set(srcv, "name", jv::s(src, "name").into());
+        }
+    }
+    let ph = parts_hash(asm, &sub_members(asm, gid));
+    if let Some(arr) = asm.get_mut("subs").and_then(Value::as_array_mut)
+        && let Some(s) = arr.iter_mut().find(|x| jv::is_str(x.get("id"), gid))
+        && let Some(srcv) = s.get_mut("source")
+    {
+        jv::set(srcv, "parts", ph.into());
+    }
+    Ok(jv::obj(vec![
+        ("changed", changed.into()),
+        ("added", jv::unum(now.difference(&was).count())),
+        ("removed", jv::unum(gone.len())),
+        ("lostJoints", Value::Array(lost_names)),
+        ("lostCouplings", jv::unum(lost_len.min(0))),
+    ]))
+}
+
 fn fnv_hex(s: &str) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for c in s.encode_utf16() {
@@ -887,5 +1474,60 @@ mod tests {
         // hashes: a stable FNV over the sorted JSON
         assert_eq!(hash_of(&serde_json::json!({"b":1,"a":[2,3]})), hash_of(&serde_json::json!({"a":[2,3],"b":1})));
         assert_ne!(hash_of(&serde_json::json!({"a":1})), hash_of(&serde_json::json!({"a":2})));
+    }
+
+    #[test]
+    fn sub_assemblies_insert_extract_copy_and_update_like_the_js() {
+        let pt = crate::part::new_part("A");
+        let ident = crate::vec::translation([0.0, 0.0, 0.0]);
+        let mut src = crate::asm::new_assembly("Sub");
+        jv::set(&mut src, "parts", serde_json::json!({"p1": {"name": "Sub", "part": pt}}));
+        jv::set(&mut src, "instances", serde_json::json!([{"id":"i1","part":"p1","name":"A","place": jv::nums(&ident)}]));
+        jv::set(&mut src, "joints", serde_json::json!([]));
+        let mut asm = crate::asm::new_assembly("Top");
+        let g = insert_sub(&mut asm, &src, None, false, "").unwrap_or(Value::Null);
+        assert!(jv::s(&g, "id").starts_with('g'));
+        assert_eq!(jv::s(&g, "name"), "Sub<1>");
+        assert_eq!(jv::s(&g, "root"), jv::s(&asm["instances"][0], "id"));
+        assert!(g.get("source").and_then(|s| s.get("parts")).and_then(Value::as_str).is_some());
+        assert_eq!(jv::arr(asm.get("instances")).len(), 1);
+        assert_eq!(jv::s(&asm["instances"][0], "name"), "Sub<1> / A");
+        assert_eq!(jv::s(&asm["instances"][0], "sub"), jv::s(&g, "id"));
+        // extract gives the group as its own assembly with the member order and plain names
+        let ex = extract_sub(&asm, jv::s(&g, "id")).unwrap_or(Value::Null);
+        assert_eq!(jv::arr(ex.get("instances")).len(), 1);
+        assert_eq!(jv::s(&ex["instances"][0], "name"), "A");
+        assert!(ex["instances"][0].get("sub").is_none());
+        assert_eq!(jv::s(&ex, "name"), "Sub");
+        // a copy is another group with the same content
+        let c = copy_sub(&mut asm, jv::s(&g, "id"), Some(&crate::vec::translation([5.0, 0.0, 0.0]))).unwrap_or(Value::Null);
+        assert!(jv::s(&c, "id") != jv::s(&g, "id"));
+        assert_eq!(jv::arr(asm.get("instances")).len(), 2);
+        assert_eq!(jv::s(&c, "name"), "Sub<2>");
+        // updating with the same file changes nothing; a new instance is added
+        let r = update_sub(&mut asm, jv::s(&g, "id"), &src).unwrap_or(Value::Null);
+        assert_eq!((jv::truthy(r.get("changed")), jv::n(&r, "added"), jv::n(&r, "removed")), (false, 0.0, 0.0));
+        let mut src2 = src.clone();
+        jv::set(
+            &mut src2,
+            "instances",
+            serde_json::json!([
+                {"id":"i1","part":"p1","name":"A","place": jv::nums(&ident)},
+                {"id":"i2","part":"p1","name":"B","place": jv::nums(&crate::vec::translation([2.0,0.0,0.0]))}
+            ]),
+        );
+        let r = update_sub(&mut asm, jv::s(&g, "id"), &src2).unwrap_or(Value::Null);
+        assert_eq!((jv::truthy(r.get("changed")), jv::n(&r, "added"), jv::n(&r, "removed")), (true, 1.0, 0.0));
+        assert_eq!(sub_members(&asm, jv::s(&g, "id")).len(), 2);
+        // an inner group cannot be updated; an empty source is refused
+        let mut inner = asm.clone();
+        jv::set(
+            &mut inner,
+            "subs",
+            serde_json::json!([{"id":"g1","name":"G","parent":"g2","root":"i1","ties":{}},{"id":"g2","name":"P","parent":null,"root":"i1","ties":{}}]),
+        );
+        assert!(update_sub(&mut inner, "g1", &src).is_err());
+        let empty = crate::asm::new_assembly("Empty");
+        assert!(insert_sub(&mut asm, &empty, None, false, "").is_err());
     }
 }
