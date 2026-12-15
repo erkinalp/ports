@@ -54,6 +54,7 @@ pub mod jsmath;
 pub mod json;
 pub mod lencalc;
 pub mod mesh;
+pub mod mesh_reduce;
 pub mod meshin;
 pub mod model;
 pub mod nurbs_analysis;

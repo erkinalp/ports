@@ -21,6 +21,19 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 98
+
+- `FP14.modelcraft.98`: **mesh-reduce** (0.14 MW.149, first of the mesh modules): `cc_m3d::mesh_reduce` ports
+  app/mesh-reduce.js — read/weld on a 1e-9 box grid and normalise to a unit box, per-vertex quadrics (area-weighted
+  face planes), border/UV-seam/paint planes (BORDER_WEIGHT), the binary heap of edge candidates by quadric error
+  (ties by vertex numbers), the candidate order end/end/mid/least-error, joinable (2 shared faces, border guards,
+  no doubled faces), keepsFaces (no flip > 90°, no flattening, no degenerate), collapse with UV transfer and version
+  bumps, and the SAMPLES=2000 grid nearest-triangle deviation report; `reduce(input, share | triangles, keepBorders)`
+  returns positions/indices/paints/uvs/stats or the codes bad/too-small. JS-oracle test on the Cube: triangles 8 →
+  after 8, deviation 0.40090381368774364 (1e-9), pos 18/idx 24; triangles 4 and 3 → after 4, deviation
+  0.655369644267239, pos 12/idx 12; share 0.5 → 6; bad share / target ≥ before refused. Open: the remaining mesh
+  modules (sculpt, loop cut, mesh curves, divide, modifiers, UV, shading, sets/remesh).
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 97
 
 - `FP14.modelcraft.97`: **cc-nurbs fit: the tolerance rebuild pass** (0.8 SU.747b): `far_between` (samples both ways plus
