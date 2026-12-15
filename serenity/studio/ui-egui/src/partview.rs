@@ -59,6 +59,12 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{name: \"check\"|\"state\"} → part.rules judged on the current parameter values (config-rules.js): the note lists what refuses, sets, switches off, conflicts or errors, or each rule's state (ok, breached, conflict, broken, off)",
     ),
+    (
+        "part.useobject",
+        "Use an object as a part",
+        "",
+        "{name: <item.json text>} → the My objects item\'s 3D body added as an import feature (my-objects-pc.js \"Use as a part\"); one undo step",
+    ),
     ("part.undo", "Undo", "", "{}"),
     ("part.redo", "Redo", "", "{}"),
     ("part.rollto", "Roll back to here", "", "{name: feature id or name | \"end\"} → the rollback bar above that feature (one undo step)"),
@@ -1481,9 +1487,9 @@ impl PartView {
         }
         let n = if PP::length_names(&self.part).contains(&name.to_string()) {
             let units = cc_part::drawing_units::read_units(self.part.get("sizeUnits"));
-            cc_part::part_units::read(raw, "length", units.as_ref()).map(|s| s.value).map_err(|why| {
-                trv("ui.params.target_error", &[("label", name.to_string()), ("error", why)])
-            })?
+            cc_part::part_units::read(raw, "length", units.as_ref())
+                .map(|s| s.value)
+                .map_err(|why| trv("ui.params.target_error", &[("label", name.to_string()), ("error", why)]))?
         } else {
             cc_part::expr::literal(raw).ok_or_else(|| tr("ui.params.need_number"))?
         };
@@ -2691,6 +2697,15 @@ fn run_cmd(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         "part.drawing.set" => pv.drawing_set(&name)?,
         "part.analysis" => pv.analysis_cmd(&name)?,
         id if id.starts_with("part.sk.") => sketch_cmd(pv, id, &name)?,
+        "part.useobject" => {
+            let item: Value = cc_part::jv::parse(name.as_str()).ok_or_else(|| "part.useobject: name is not an item.json".to_string())?;
+            let card = match item.get("name").and_then(Value::as_str) {
+                Some(s) if !s.is_empty() => s.to_string(),
+                _ => "object".to_string(),
+            };
+            let pv = app.part.as_mut().ok_or("part.useobject: open a part first")?;
+            pv.use_object(&card, &item)?;
+        }
         "part.units" => {
             let (choice, step) = match name.split_once(';') {
                 Some((c, rest)) => {

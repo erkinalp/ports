@@ -126,6 +126,28 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
 
 ## PartCraft against 0.14.0
 
+- **P7.10, the mesh import feature: kernel builder, `meshOf` and the part reader (FP14.partcraft.37).** `mesh_import::mesh_of`
+  (decoded kept mesh + `planar_regions`, the JS four-entry cache not kept) and `kernel::feat_import` (`FEATURES.import` /
+  `meshImport`): units `um`/`mm`/`cm`/`m`/`in`/`ft` and `up` `z`/`y` applied to vertices, planes and directions; the
+  kept mesh built into a `Manifold` with its face ids (round surfaces after the flat faces, the flat-face plan of the
+  mesh, the file's own plane, then one per triangle), the flat faces offered to sketches as `flat` candidates and named
+  `<id>.flat:<k>`, the round surfaces named `<id>.surf:<j>` (plane, cylinder, cone, sphere, torus), `op` add / cut /
+  intersect, `reference: true` building nothing, damaged kept mesh → `kernel.mesh.import_bad`, a mesh that does not
+  enclose a solid → `kernel.mesh.import_not_solid`; the exact-only gate lets a mesh import through. The part file
+  reader's `import` case now reads a mesh feature: `!step`, `decode_mesh`, units in the six keys, op in add / cut /
+  intersect, the mesh's `nv`/`nt`/`v`/`i` with `s`/`f` only when the round surfaces check out, `file` / `units` /
+  `up` / `op` defaults, `reference`, `link` (`^[A-Za-z0-9_.:{}-]{1,200}$`), `report` through `read_report` (13 fields),
+  `userText` filtered and cut, `read_import_styles`'s `solids` / `fcol`, and `refSolids` (whole numbers in range, sorted,
+  unique; only on an add without reference), with `model.file.bad.its_mesh` / `.its_units` / `.the_operation`; the STEP
+  branch is kept when there is no `mesh`. UI: the `part.useobject` command (`{name: <item.json text>}`) calls
+  `PartView::use_object` (the My objects panel's "Use as a part": one undo step, the part takes the object's name when
+  empty). 2 tests (a box item's import feature builds a 1000 mm³ body with 6 flat faces and candidates; damaged mesh
+  and reference body; the reader's import fields, defaults, refusals, link, userText); 111 cc-part tests.
+  `cargo check -p cc-ui-egui --lib` clean. Shared file change: `studio/ui-egui/src/partfiles.rs` and `partview.rs`
+  (PartCraft's own UI modules in the shared crate). Open: the coloured import's run splitting and `solids` bodies
+  (`styleRuns`, `solidsOf`), `refSolids` / carved-solid removal, reference body display (refimport.js), the `meshOf`
+  cache, the panel UI / network transport and the IndexedDB backend.
+
 - **P10.1, sketch text loops and stencil bridges (FP14.partcraft.32).** `cc_part::sketch_text` ports `sketch-text.js`
   and `sketch-text-stencil.js`: [`text_loops`] places a record's loops by its angle and position (the bridged set when a
   `stencil` is on), `text_box`, `text_hit` (even-odd inside or within a tolerance of the outlines), `text_by_id`,

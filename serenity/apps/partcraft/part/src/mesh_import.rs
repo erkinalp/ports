@@ -1546,6 +1546,23 @@ fn b64_decode(s: &str) -> Result<Vec<u8>, ()> {
     Ok(out)
 }
 
+/// A kept mesh decoded with its flat faces (`meshOf(m)` without the JS module's four-entry cache).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MeshOf {
+    pub positions: Vec<f64>,
+    pub indices: Vec<u32>,
+    pub tri_plane: Vec<i32>,
+    pub planes: Vec<FlatPlane>,
+    pub round: Option<(Vec<serde_json::Value>, Vec<i64>)>,
+}
+
+/// `meshOf(m)`: the decoded kept mesh plus its flat faces (what the mesh kernel's import feature builds from).
+pub fn mesh_of(m: &serde_json::Value) -> Result<MeshOf, MeshError> {
+    let d = decode_mesh(m)?;
+    let pr = planar_regions(&d.positions, &d.indices);
+    Ok(MeshOf { positions: d.positions, indices: d.indices, tri_plane: pr.tri_plane, planes: pr.planes, round: d.round })
+}
+
 /// `encodeMesh({positions, indices, round})`: the repaired mesh as the part file keeps it — counts, base64 float32
 /// vertices, base64 uint32 indices, and with a round the checked surfaces `s` and per-triangle numbers `f`.
 pub fn encode_mesh(positions: &[f64], indices: &[u32], round: Option<(&[serde_json::Value], &[i64])>) -> serde_json::Value {

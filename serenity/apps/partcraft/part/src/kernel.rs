@@ -980,6 +980,124 @@ fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
     Ok(Out { tools: Some(vec![Tool { m: tool, op, surfs: Some(Value::Array(surfs)) }]), ..Out::default() })
 }
 
+/// `FEATURES.import` / `meshImport`: a kept mesh as a body (units and up axis applied, flat faces named
+/// `<id>.flat:<k>` and offered to sketches, round surfaces `<id>.surf:<j>`; 3D print colours, solid names, reference
+/// bodies and carved solids are not ported yet).
+fn feat_import(f: &Value, ctx: &mut Ctx) -> FR<Out> {
+    let id = js::str_of(f.get("id"));
+    let Some(mesh_v) = f.get("mesh").filter(|m| jv::truthy(Some(m))) else {
+        return Err(t("kernel.feature.not_built", &[("label", F::S(part::feature_label("import")))]));
+    };
+    // 0.14 MW.248: an imported reference body is shown apart and never built into the solid
+    if jv::is_true(f.get("reference")) {
+        return Ok(Out::default());
+    }
+    let src = crate::mesh_import::mesh_of(mesh_v).map_err(|_| tk("kernel.mesh.import_bad"))?;
+    let unit = js::str_of(f.get("units"));
+    let s = match unit.as_str() {
+        "um" => 0.001,
+        "cm" => 10.0,
+        "m" => 1000.0,
+        "in" => 25.4,
+        "ft" => 304.8,
+        "mm" | _ => 1.0,
+    };
+    let zup = !jv::is_str(f.get("up"), "y");
+    let at = |x: f64, y: f64, z: f64| -> V3 { if zup { [x * s, z * s, -y * s] } else { [x * s, y * s, z * s] } };
+    let dir = |x: f64, y: f64, z: f64| -> V3 { if zup { [x, z, -y] } else { [x, y, z] } };
+    let mut vp: Vec<f32> = Vec::with_capacity(src.positions.len());
+    let mut i = 0usize;
+    while i + 2 < src.positions.len() {
+        let q = at(src.positions[i], src.positions[i + 1], src.positions[i + 2]);
+        vp.extend_from_slice(&[q[0] as f32, q[1] as f32, q[2] as f32]);
+        i += 3;
+    }
+    let k_planes = src.planes.len();
+    let nt = src.indices.len() / 3;
+    let round = src.round.as_ref();
+    let c_round = round.map_or(0, |(surfs, _)| surfs.len());
+    let tri_surfs: Vec<i64> = round.map(|(_, ts)| ts.clone()).unwrap_or_else(|| vec![-1; nt]);
+    let mut face_id = vec![0u32; nt];
+    for ti in 0..nt {
+        let j = tri_surfs.get(ti).copied().unwrap_or(-1);
+        let j_round = round
+            .and_then(|(surfs, _)| usize::try_from(j).ok().and_then(|ji| surfs.get(ji).map(|q| (ji, q))))
+            .filter(|(_, q)| jv::s(q, "type") != "plane");
+        face_id[ti] = if let Some((ji, _)) = j_round {
+            (k_planes + ji) as u32
+        } else if src.tri_plane.get(ti).copied().unwrap_or(-1) >= 0 {
+            src.tri_plane[ti] as u32
+        } else if j >= 0 {
+            (k_planes + usize::try_from(j).unwrap_or(0)) as u32
+        } else {
+            (k_planes + c_round + ti) as u32
+        };
+    }
+    let mut mesh = cc_manifold::Mesh::new(3, vp, src.indices.clone());
+    mesh.face_id = face_id;
+    let m = match cc_manifold::Manifold::from_mesh(&mesh) {
+        Ok(m) if !m.is_empty() => m,
+        _ => return Err(tk("kernel.mesh.import_not_solid")),
+    };
+    let op = match js::str_of(f.get("op")).as_str() {
+        "cut" => "cut",
+        "intersect" => "intersect",
+        _ => "add",
+    };
+    let out = if op == "cut" { -1.0 } else { 1.0 };
+    let mut surfs: Vec<Value> = Vec::new();
+    let mut cands: Vec<Cand> = Vec::new();
+    for (k, p) in src.planes.iter().enumerate() {
+        let n = dir(p.n[0], p.n[1], p.n[2]);
+        let o = at(p.o[0], p.o[1], p.o[2]);
+        let mut sf = surf_plane(&format!("{id}.flat:{k}"), n, o);
+        jv::set(&mut sf, "noSpread", true.into());
+        surfs.push(sf);
+        cands.push(Cand { face: "flat".into(), entity: Some(k.to_string()), frame: v::frame_for(v::mul(n, out), o) });
+    }
+    ctx.candidates.set(&id, cands);
+    if let Some((rsurfs, _)) = round {
+        for (j, q) in rsurfs.iter().enumerate() {
+            let nm = format!("{id}.surf:{j}");
+            let g3 = |key: &str| -> V3 {
+                let a = jv::arr(q.get(key));
+                let x = |k: usize| jv::as_num(a.get(k)).unwrap_or(f64::NAN);
+                [x(0), x(1), x(2)]
+            };
+            let mut sf = match jv::s(q, "type") {
+                "plane" => {
+                    let n = dir(g3("n")[0], g3("n")[1], g3("n")[2]);
+                    let o = at(g3("o")[0], g3("o")[1], g3("o")[2]);
+                    surf_plane(&nm, n, o)
+                }
+                "cylinder" => {
+                    let o = at(g3("o")[0], g3("o")[1], g3("o")[2]);
+                    let d = dir(g3("d")[0], g3("d")[1], g3("d")[2]);
+                    surf_cylinder(&nm, o, d, jv::n(q, "r") * s)
+                }
+                "cone" => {
+                    let o = at(g3("o")[0], g3("o")[1], g3("o")[2]);
+                    let d = dir(g3("d")[0], g3("d")[1], g3("d")[2]);
+                    surf_cone(&nm, o, d, jv::n(q, "k"))
+                }
+                "sphere" => {
+                    let c = at(g3("c")[0], g3("c")[1], g3("c")[2]);
+                    surf_sphere(&nm, c, jv::n(q, "r") * s)
+                }
+                "torus" => {
+                    let c = at(g3("c")[0], g3("c")[1], g3("c")[2]);
+                    let d = dir(g3("d")[0], g3("d")[1], g3("d")[2]);
+                    surf_torus(&nm, c, d, jv::n(q, "R") * s, jv::n(q, "r") * s)
+                }
+                _ => surf_other(&nm),
+            };
+            jv::set(&mut sf, "noSpread", true.into());
+            surfs.push(sf);
+        }
+    }
+    Ok(Out { tools: Some(vec![Tool { m: ctx.t(m), op: op.to_string(), surfs: Some(Value::Array(surfs)) }]), ..Out::default() })
+}
+
 /// `FEATURES.revolve`.
 fn feat_revolve(f: &Value, ctx: &mut Ctx) -> FR<Out> {
     let (_, skv, sketch_frame) = sketch_of(ctx, jv::s(f, "sketch"))?;
@@ -1593,7 +1711,7 @@ pub fn regenerate(part: &Value, up_to: Option<f64>) -> Regen {
         }
         ctx.solve_info = None;
         let ty = js::str_of(f.get("type"));
-        if part::exact_only(&ty) && !MESH_BUILT.contains(&ty.as_str()) {
+        if part::exact_only(&ty) && !MESH_BUILT.contains(&ty.as_str()) && !(ty == "import" && jv::truthy(f.get("mesh"))) {
             jv::set(&mut r, "status", "skipped".into());
             jv::set(&mut r, "message", t("kernel.feature.not_built", &[("label", F::S(part::feature_label(&ty)))]).into());
             ctx.results.set(&fid, r);
@@ -1637,6 +1755,7 @@ fn build_feature(ty: &str, f: &Value, ctx: &mut Ctx, origin: &mut HashMap<i32, S
             out
         }
         "shell" => kernel_edge::shell_tools(f, ctx)?,
+        "import" => feat_import(f, ctx)?,
         "draft" => kernel_edge::draft_tools(f, ctx)?,
         _ => return Err(t("model.kernel.build_failed", &[("error", F::S("FEATURES[f.type] is not a function".into()))])),
     };
@@ -2044,6 +2163,46 @@ mod tests {
         let r = regenerate(&p2, None);
         let f2 = r.results.get("f2").cloned().unwrap_or(Value::Null);
         assert_eq!(jv::s(&f2, "message"), t("kernel.mesh.extrude_to_two", &[]));
+    }
+
+    #[test]
+    fn an_import_feature_builds_a_mesh_body() {
+        let item = serde_json::json!({"name": "Boxy", "body": {"type": "box", "w": 10, "d": 20, "h": 5}});
+        let prep = crate::my_objects::prepare_use_part(&item, "Boxy", true)
+            .unwrap_or(crate::my_objects::UsePartPrepared { name: String::new(), props: Value::Null });
+        let mut f = serde_json::json!({"id": "f1", "type": "import", "name": "Imported"});
+        if let Some(o) = prep.props.as_object() {
+            for (k, v) in o {
+                jv::set(&mut f, k, v.clone());
+            }
+        }
+        let part = serde_json::json!({
+            "format": "partcraft", "version": 2, "name": "X", "units": "mm", "resolution": 32, "seq": 2,
+            "features": [f]
+        });
+        let r = regenerate(&part, None);
+        let res = r.results.get("f1").cloned().unwrap_or(Value::Null);
+        assert_eq!(jv::s(&res, "status"), "ok", "{res}");
+        let v = r.stats.as_ref().map(|s| jv::n(s, "volume")).unwrap_or_default();
+        assert!((v - 1000.0).abs() < 1e-6, "volume {v}");
+        // the six flat faces of the box are candidates and named faces
+        assert_eq!(r.candidates.get("f1").map_or(0, Vec::len), 6);
+        assert_eq!(r.stats.as_ref().map(|s| jv::n(s, "faces")).unwrap_or_default(), 6.0);
+        // a damaged kept mesh says so; a reference body adds nothing to the solid
+        let mut bad = f.clone();
+        jv::set(&mut bad, "mesh", serde_json::json!({"nv": 1, "nt": 1, "v": "", "i": ""}));
+        let mut part2 = part.clone();
+        jv::set(&mut part2, "features", Value::Array(vec![bad]));
+        let r = regenerate(&part2, None);
+        let res = r.results.get("f1").cloned().unwrap_or(Value::Null);
+        assert_eq!(jv::s(&res, "message"), t("kernel.mesh.import_bad", &[]));
+        let mut refb = f.clone();
+        jv::set(&mut refb, "reference", true.into());
+        let mut part3 = part.clone();
+        jv::set(&mut part3, "features", Value::Array(vec![refb]));
+        let r = regenerate(&part3, None);
+        assert_eq!(r.results.get("f1").map(|x| jv::s(x, "status").to_string()), Some("ok".to_string()));
+        assert!(r.raw_mesh.is_none());
     }
 
     #[test]

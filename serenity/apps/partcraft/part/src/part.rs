@@ -872,19 +872,120 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
                 set_all(&mut g, vec![("t", fv("t")), ("outward", jv::is_true(f.get("outward")).into())]);
             }
             "import" => {
-                let ok = match f.get("step") {
-                    Some(Value::String(s)) => js::len16(s) <= 60 * 1024 * 1024 && js::trim_start(s).starts_with("ISO-10303-21;"),
-                    _ => false,
-                };
-                need(ok, "model.file.bad.its_step_data")?;
-                set_all(
-                    &mut g,
-                    vec![
+                if let Some(mesh_v) = f.get("mesh") {
+                    // a body from a mesh (D7.49): the mesh checked in full, then the small fields
+                    need(!jv::truthy(f.get("step")), "model.file.bad.its_mesh")?;
+                    let dm = match crate::mesh_import::decode_mesh(mesh_v) {
+                        Ok(d) => d,
+                        Err(_) => return Err(t("model.file.bad.its_mesh", &[("name", F::from(fname.as_str()))])),
+                    };
+                    let units_ok = match f.get("units") {
+                        None => true,
+                        Some(Value::String(u)) => matches!(u.as_str(), "um" | "mm" | "cm" | "m" | "in" | "ft"),
+                        _ => false,
+                    };
+                    need(units_ok, "model.file.bad.its_units")?;
+                    need(f.get("op").is_none() || in_list(f.get("op"), &["add", "cut", "intersect"]), "model.file.bad.the_operation")?;
+                    let mut mesh_out = jv::obj(vec![
+                        ("nv", mesh_v.get("nv").cloned().unwrap_or(Value::Null)),
+                        ("nt", mesh_v.get("nt").cloned().unwrap_or(Value::Null)),
+                        ("v", mesh_v.get("v").cloned().unwrap_or(Value::Null)),
+                        ("i", mesh_v.get("i").cloned().unwrap_or(Value::Null)),
+                    ]);
+                    if let Some((surfs, _)) = &dm.round {
+                        jv::set(&mut mesh_out, "s", Value::Array(surfs.clone()));
+                        if let Some(fstr) = mesh_v.get("f") {
+                            jv::set(&mut mesh_out, "f", fstr.clone());
+                        }
+                    }
+                    let units_out = f.get("units").and_then(Value::as_str).filter(|u| !u.is_empty()).unwrap_or("mm");
+                    let op_out = f.get("op").and_then(Value::as_str).filter(|o| !o.is_empty()).unwrap_or("add");
+                    let mut kv: Vec<(&str, Value)> = vec![
                         ("file", js::text(f.get("file"), 200).into()),
-                        ("step", fv("step")),
+                        ("mesh", mesh_out),
+                        ("units", units_out.into()),
                         ("up", if jv::is_str(f.get("up"), "y") { "y" } else { "z" }.into()),
-                    ],
-                );
+                        ("op", op_out.into()),
+                    ];
+                    if jv::is_true(f.get("reference")) {
+                        kv.push(("reference", true.into()));
+                    }
+                    set_all(&mut g, kv);
+                    if let Some(link) = f.get("link").and_then(Value::as_str)
+                        && (1..=200).contains(&link.len())
+                        && link.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'.' | b':' | b'{' | b'}' | b'-'))
+                    {
+                        jv::set(&mut g, "link", link.into());
+                    }
+                    if let Some(rep) = crate::mesh_import::read_report(f.get("report").unwrap_or(&Value::Null)) {
+                        jv::set(&mut g, "report", crate::my_objects::report_json(&rep));
+                    }
+                    if let Some(arr) = f.get("userText").and_then(Value::as_array) {
+                        let ut: Vec<Value> = arr
+                            .iter()
+                            .filter(|x| {
+                                x.is_object() && x.get("key").is_some_and(Value::is_string) && x.get("value").is_some_and(Value::is_string)
+                            })
+                            .take(500)
+                            .map(|x| {
+                                let name_v = x.get("name").filter(|v| v.is_string());
+                                jv::obj(vec![
+                                    ("name", js::text(name_v, 120).into()),
+                                    ("key", js::text(x.get("key"), 200).into()),
+                                    ("value", js::text(x.get("value"), 4000).into()),
+                                ])
+                            })
+                            .collect();
+                        if !ut.is_empty() {
+                            jv::set(&mut g, "userText", Value::Array(ut));
+                        }
+                    }
+                    let nt = mesh_v.get("nt").and_then(Value::as_f64).unwrap_or(0.0) as usize;
+                    let sty = crate::mesh_import::read_import_styles(f, nt);
+                    if let Some(v) = sty.get("solids") {
+                        jv::set(&mut g, "solids", v.clone());
+                    }
+                    if let Some(v) = sty.get("fcol") {
+                        jv::set(&mut g, "fcol", v.clone());
+                    }
+                    if let Some(rs) = f.get("refSolids").and_then(Value::as_array) {
+                        let solids_len = g.get("solids").and_then(Value::as_array).map_or(0, Vec::len);
+                        if solids_len > 0 && jv::s(&g, "op") == "add" && !jv::is_true(g.get("reference")) {
+                            let mut ks: Vec<i64> = Vec::new();
+                            for k in rs {
+                                if let Some(n) = k.as_f64()
+                                    && n.is_finite()
+                                    && n.fract() == 0.0
+                                    && n >= 0.0
+                                    && (n as usize) < solids_len
+                                {
+                                    let v = n as i64;
+                                    if !ks.contains(&v) {
+                                        ks.push(v);
+                                    }
+                                }
+                            }
+                            ks.sort_unstable();
+                            if !ks.is_empty() && ks.len() < solids_len + 1 {
+                                jv::set(&mut g, "refSolids", Value::Array(ks.into_iter().map(Value::from).collect()));
+                            }
+                        }
+                    }
+                } else {
+                    let ok = match f.get("step") {
+                        Some(Value::String(s)) => js::len16(s) <= 60 * 1024 * 1024 && js::trim_start(s).starts_with("ISO-10303-21;"),
+                        _ => false,
+                    };
+                    need(ok, "model.file.bad.its_step_data")?;
+                    set_all(
+                        &mut g,
+                        vec![
+                            ("file", js::text(f.get("file"), 200).into()),
+                            ("step", fv("step")),
+                            ("up", if jv::is_str(f.get("up"), "y") { "y" } else { "z" }.into()),
+                        ],
+                    );
+                }
             }
             _ => {}
         }
@@ -1064,4 +1165,62 @@ pub fn read_drawing(d: Option<&Value>) -> Result<Value, String> {
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_part_reader_reads_a_mesh_import_and_refuses_bad_ones() {
+        let item = serde_json::json!({"name": "Boxy", "body": {"type": "box", "w": 10, "d": 20, "h": 5}});
+        let prep = crate::my_objects::prepare_use_part(&item, "Boxy", true)
+            .unwrap_or(crate::my_objects::UsePartPrepared { name: String::new(), props: Value::Null });
+        let mut f = serde_json::json!({"id": "f1", "type": "import", "name": "Imported"});
+        if let Some(o) = prep.props.as_object() {
+            for (k, v) in o {
+                jv::set(&mut f, k, v.clone());
+            }
+        }
+        let raw = serde_json::json!({
+            "format": "partcraft", "version": 2, "name": "X", "units": "mm", "resolution": 32, "seq": 2,
+            "features": [f]
+        });
+        let part = read_part(&raw).unwrap_or(Value::Null);
+        let got = features(&part).first().cloned().unwrap_or(Value::Null);
+        assert_eq!(jv::s(&got, "type"), "import");
+        assert_eq!(jv::s(&got, "file"), "Boxy.item.json");
+        assert_eq!(jv::s(&got, "units"), "mm");
+        assert_eq!(jv::s(&got, "up"), "z");
+        assert_eq!(jv::s(&got, "op"), "add");
+        assert_eq!(got.get("mesh").and_then(|m| m.get("nt")).and_then(Value::as_f64), Some(12.0));
+        assert_eq!(got.get("report").and_then(|r| r.get("closed")), Some(&Value::Bool(true)));
+        assert_eq!(got.get("report").and_then(|r| r.get("triangles")).and_then(Value::as_f64), Some(12.0));
+        // bad mesh, bad units, bad op, mesh with STEP text, and bad report fields
+        let err = |raw: Value| read_part(&raw).err();
+        let mk = |f: Value| serde_json::json!({"format": "partcraft", "version": 2, "name": "X", "features": [f]});
+        let bad_mesh = serde_json::json!({"id": "f1", "type": "import", "mesh": {"nv": 1, "nt": 1, "v": "", "i": ""}});
+        assert_eq!(err(mk(bad_mesh)), Some(t("model.file.bad.its_mesh", &[("name", F::from("f1"))])));
+        let mut u = f.clone();
+        jv::set(&mut u, "units", "furlong".into());
+        assert_eq!(err(mk(u)), Some(t("model.file.bad.its_units", &[("name", F::from("Imported"))])));
+        let mut o = f.clone();
+        jv::set(&mut o, "op", "new".into());
+        assert_eq!(err(mk(o)), Some(t("model.file.bad.the_operation", &[("name", F::from("Imported"))])));
+        let mut st = f.clone();
+        jv::set(&mut st, "step", "ISO-10303-21;\n".into());
+        assert_eq!(err(mk(st)), Some(t("model.file.bad.its_mesh", &[("name", F::from("Imported"))])));
+        // the round surfaces, link, user text and styles check out as saved
+        let mut styled = f.clone();
+        jv::set(&mut styled, "link", "a/b".into());
+        jv::set(&mut styled, "userText", serde_json::json!([{"name": "n", "key": "k", "value": "v"}, {"key": 1}]));
+        let part = read_part(&mk(styled)).unwrap_or(Value::Null);
+        let got = features(&part).first().cloned().unwrap_or(Value::Null);
+        assert!(got.get("link").is_none(), "a link with / is not kept");
+        assert_eq!(jv::arr(got.get("userText")).len(), 1);
+        let mut styled2 = f.clone();
+        jv::set(&mut styled2, "link", "abc.1:x-{y}".into());
+        let part = read_part(&mk(styled2)).unwrap_or(Value::Null);
+        assert_eq!(jv::s(features(&part).first().unwrap_or(&Value::Null), "link"), "abc.1:x-{y}");
+    }
 }
