@@ -59,6 +59,7 @@ pub mod hydro;
 pub mod i18n;
 pub mod intersection;
 pub mod js;
+pub mod junction;
 pub mod masshaul;
 pub mod massing;
 pub mod model_cut;

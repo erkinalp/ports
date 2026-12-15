@@ -724,6 +724,21 @@ baseline is listed here.
   (the source's existing ground and extra surfaces, needs the Project's `eg()` / `extraList()`), the project model's
   grading / undo integration of the corridor objects, and the corridor UI.
 
+- **Junctions on the plan (FP14.civilcraft.47).** `cc_civil::junction` is `junction.js`: `nominal_widths` (the lane row and
+  the gutter / curb after it as the paved width, everything before the daylight the body; the simple lane / shoulder
+  fallback; a template assembly falls back to it); `seg_crossings`; `tangent_cross`; `find_junctions(roads, units)` with the
+  `Road` key / alignment id / `Alignment` / range / `nominalWidths` object — the later road's ends on the earlier one's
+  body as T junctions (tolerance = own pavement half width, at least 2 m / 6 ft, the side the minor comes from, the body
+  edge where the centreline meets it by bisection, the `openings`, the mouth `before` / `after`, the `cl` tangent
+  crossing), the centrelines that cross (the earlier road is major, the mouth on each side), the 20° minimum angle
+  (`MIN_SIN` / `MIN_ANGLE`), the stable ids (major|minor|end, #2 on repeats), the same-alignment skip; `pad_ends`; `body_of`
+  (the outline between the last points before the daylight, and the centreline / EOP / body-edge lines); `road_z_at` (the
+  built body's elevation by station and offset); `pad_z_at` (the flat z, and the mean-value corner interpolation inside /
+  on an edge / outside); `junction_angle_problem`. 4 tests (`apps/civilcraft/civil/tests/junction.rs`): the widths from
+  the parts, the segment and tangent crossings, the T junction and the crossing with the mouths, the pad ends and the
+  body / pad / road elevations. Open: `junction-corner.js` (the curb returns, corner pieces, turn widenings), the corridor
+  tie / opening use in corridor.js, the junction UI.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
