@@ -203,8 +203,10 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `cc_m3d::shapesextra` is in (FP14.modelcraft.24: LETTERS/LETTER_SIZES, STARTERS start_parts/start_solid, hull2, My shapes
   load/keep/rename/delete with clean names, clip checks, 1.5 MB cap and 60 kept; lane-3 test). FP14.modelcraft.44 adds the Shapes shelf panel in `mcshapes.rs` (`model.edit=shapes`, shapes-pick, shapes-cancel,
   shapes-insert): groups and search, the recipe list, the sizes of the chosen recipe (typed lengths/ratios/counts),
-  Insert at the view middle via `make_shape`/`place_matrix` with a group definition in one undo step. Open: the
-  click-on-view/drag tool, letters, starter models, My shapes and text3d letter solids.
+  Insert at the view middle via `make_shape`/`place_matrix` with a group definition in one undo step. FP14.modelcraft.45 adds the Shapes tool in `cc_m3d_tools` (click on the ground or a face, standing along the face
+  normal, snapping, overlay marker/tip, the chosen recipe and sizes from the panel, one undo step and selection; palette
+  and toolbar entry, `sh.*` catalog strings, click test). Open: drag from the panel, letters, starter models, My shapes,
+  icon pictures and text3d letter solids.
 - **ModelCraft set face angle (FP14.modelcraft.19, 0.14.0 / MW.505).** `cc_m3d::faceangle` ports `face-angle.js`:
   `parseAngle` (degrees, rise:run, percent, signed change), `angleFromLevel`, `hingeOffer`, `faceAnglePlan` /
   `setFaceAngle` (turned plane meets each corner's neighbor planes, coplanar-merge refusal, flat/curved/hinge checks,

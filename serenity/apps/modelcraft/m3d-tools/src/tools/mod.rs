@@ -19,6 +19,7 @@ mod freehand;
 mod measure;
 mod misc;
 mod select;
+mod shapes;
 mod transform;
 
 use std::rc::Rc;
@@ -43,6 +44,7 @@ pub use freehand::FreehandTool;
 pub use measure::{DimTool, ProtractorTool, TapeTool};
 pub use misc::{AxesTool, CamTool, CurveTool, LightTool, PasteTool, PickArg, PickTool, PlaceTool, SculptTool, SectionTool};
 pub use select::SelectTool;
+pub use shapes::ShapesTool;
 pub use transform::{MoveTool, RotateTool, ScaleTool};
 
 /// A kernel or model error, or a message the JS would throw.
@@ -52,7 +54,7 @@ pub type Res<T> = cc_m3d::Res<T>;
 pub const DRAG: f64 = 6.0;
 
 /// Tool names, in the order of `TOOL_NAMES`.
-pub const TOOL_LIST: [&str; 31] = [
+pub const TOOL_LIST: [&str; 32] = [
     "select",
     "line",
     "rect",
@@ -84,6 +86,7 @@ pub const TOOL_LIST: [&str; 31] = [
     "light",
     "freehand",
     "faceangle",
+    "shapes",
 ];
 /// `TOOL_NAMES[k]`: a tool's name in the page's language.
 pub fn tool_name(k: &str) -> String {
@@ -360,6 +363,7 @@ pub enum Tool {
     Sculpt(SculptTool),
     Light(LightTool),
     FaceAngle(FaceAngleTool),
+    Shapes(ShapesTool),
     Freehand(FreehandTool),
 }
 
@@ -412,6 +416,7 @@ macro_rules! each {
             Tool::Light($t) => $body,
             Tool::Freehand($t) => $body,
             Tool::FaceAngle($t) => $body,
+            Tool::Shapes($t) => $body,
         }
     };
 }
@@ -555,6 +560,9 @@ pub struct Tools {
     pub last_offset: Option<f64>,
     /// the Freehand tool's options (Smoothing 1..10, Pull up after drawing, Snap); the UI panel edits them
     pub freehand: cc_m3d::freehand::Settings,
+    /// the Shapes tool's chosen recipe and sizes (the Shapes shelf panel edits them)
+    pub shapes_id: String,
+    pub shapes_sizes: std::collections::HashMap<String, f64>,
     /// set() ran while the tool was detached: the detached tool is cancelled when its method returns
     replaced: bool,
     micro: Vec<Micro>,
@@ -579,6 +587,8 @@ impl Tools {
             last_copy: None,
             last_offset: None,
             freehand: cc_m3d::freehand::Settings::default(),
+            shapes_id: "box".into(),
+            shapes_sizes: cc_m3d::shapeshelf::default_sizes("box").unwrap_or_default(),
             replaced: false,
             micro: Vec::new(),
             clock: 0.0,
@@ -678,6 +688,7 @@ impl Tools {
             "sculpt" => Tool::Sculpt(SculptTool::new(name)),
             "light" => Tool::Light(LightTool::new(name, arg)),
             "freehand" => Tool::Freehand(FreehandTool::new(name)),
+            "shapes" => Tool::Shapes(ShapesTool::new(name)),
             "faceangle" => {
                 let mut ft = FaceAngleTool::new(name);
                 ft.maybe_begin(self);
@@ -685,6 +696,14 @@ impl Tools {
             }
             _ => Tool::Select(SelectTool::new(name)),
         })
+    }
+
+    /// Choose the Shapes tool's recipe (and its default sizes) from the shelf panel.
+    pub fn set_shapes(&mut self, id: &str) {
+        if let Some(d) = cc_m3d::shapeshelf::default_sizes(id) {
+            self.shapes_id = id.to_string();
+            self.shapes_sizes = d;
+        }
     }
 
     /// Queue handing a finished closed face to Push/Pull (Freehand's Pull up after drawing): runs after the event.

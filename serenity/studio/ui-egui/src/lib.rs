@@ -1365,6 +1365,7 @@ impl UiApp {
                     tool("dim", "arrow-left-right"),
                     tool("faceangle", "bounding-box"),
                     tool("freehand", "bezier2"),
+                    tool("shapes", "grid-3x3-gap"),
                 ],
             },
             ToolGroup {

@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 45
+
+- `FP14.modelcraft.45`: the **Shapes tool** (0.14 MW.445): `cc_m3d_tools::ShapesTool` in the tool list (32) — a click on
+  the ground or a face snaps there, stands the chosen recipe along the face normal (toward the viewer), places it as a
+  group in one undo step and selects it; the shelf panel's pick and sizes feed `Tools::shapes_id`/`shapes_sizes`; a
+  palette and toolbar entry, the `sh.*`/`ui.tool.shapes` catalog strings, and a click test. Open: letters, starter
+  models, My shapes, icon pictures, drag from the panel and text3d letter solids.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 44
 
 - `FP14.modelcraft.44`: the **Shapes shelf panel** (0.14 MW.445): `mcshapes.rs`, `model.edit=shapes`, `shapes-pick`,

@@ -53,6 +53,7 @@ pub const PALETTE: &[(&str, &str)] = &[
     ("follow", "Follow me"),
     ("freehand", "Freehand"),
     ("faceangle", "Set face angle"),
+    ("shapes", "Shapes"),
     ("move", "Move"),
     ("rotate", "Rotate"),
     ("scale", "Scale"),

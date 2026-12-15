@@ -66,6 +66,7 @@ impl ModelView {
             d.id = id.to_string();
             d.error = None;
         }
+        self.tools.set_shapes(id);
         self.sh_fill_sizes(id);
     }
     fn sh_sizes(&self, d: &ShapesDlg) -> Result<std::collections::HashMap<String, f64>, String> {
@@ -159,6 +160,8 @@ impl ModelView {
                         return Some(Ok(()));
                     }
                 };
+                self.tools.shapes_id = d.id.clone();
+                self.tools.shapes_sizes = sizes.clone();
                 let t = self.tools.host.cam.target;
                 let ax = self.tools.axes();
                 let p = [t[0], t[1], 0.0];
