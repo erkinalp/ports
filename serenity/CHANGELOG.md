@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the bundle reader helpers
+
+- **`cc_markup::bundle_read`** (`bundle/read.js`, the pure helpers — 0.6 DF.12 / 0.8 BIM-BUNDLE-OPEN):
+  `archicad_signature` (the eight signature bytes), `archicad_verdict` ("project" / "renamed" / none), `safe_entry_name`
+  (the zip entry name rules) and `is_bundle`; the bundle format and version constants.
+- **Tests**: `apps/markupcraft/markup/tests/bundle_read.rs` — 1 test pinned against the JS module run under node. The
+  full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: what each app takes from a project bundle
 
 - **`cc_markup::bundle_plan`** (`bundle/plan.js`, 0.8 BIM-BUNDLE-OPEN): `takes` (the app → kinds table), `files_in`

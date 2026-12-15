@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.27: MarkupCraft's bundle reader helpers (bundle/read.js) — `bundle_read.rs` (archicad_signature, archicad_verdict, safe_entry_name, is_bundle); 1 test pinned against the JS module run under node; full cc-markup suite green. ZipIndex, read_manifest and open_bundle are open.
 - 2026-12-15 FP14.markupcraft.26: MarkupCraft's bundle plan (0.8 BIM-BUNDLE-OPEN) — `bundle_plan.rs` (takes, files_in, takes_for); 1 test pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.25: MarkupCraft's bundle standards (0.8 DF.12b) — `bundle_standards.rs` (standards_summary, layers_for, line_types_for, pen_sets_for); 1 test pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.24: MarkupCraft's table sign-off (0.10 BK.62) — `signoff.rs` (fingerprint, make_signoff, clean_signoff, holds); 1 test pinned against the JS module run under node; full cc-markup suite green.

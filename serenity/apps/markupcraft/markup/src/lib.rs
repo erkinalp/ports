@@ -38,6 +38,7 @@ pub mod arcs;
 pub mod bcf;
 pub mod bcfread;
 pub mod bundle_plan;
+pub mod bundle_read;
 pub mod bundle_standards;
 pub mod changes;
 pub mod chest;

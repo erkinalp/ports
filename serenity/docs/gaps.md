@@ -147,6 +147,13 @@
   app takes, plus whether it takes standards and the manifest has any). One test (`tests/bundle_plan.rs`) pinned against
   the JS module run under node (FP14.markupcraft.26). Open: `expandBundles` (async: reads the bundle, makes Files) and
   the bundle reader itself (`bundle/read.js`).
+- **M.14 (in part), the bundle reader helpers (`bundle/read.js`).** `cc_markup::bundle_read`: the Archicad project
+  signature (the eight bytes "ROF FDB "), `archicad_verdict` ("project" on the signature, "renamed" on an Archicad
+  extension without it, else none), `safe_entry_name` (relative, '/'-separated, at most 255 UTF-16 units, no '..' or
+  '.' segment, no backslash, no NUL, no leading '/', no drive letter) and `is_bundle` (holds manifest.json); the
+  bundle format/version constants. One test (`tests/bundle_read.rs`) pinned against the JS module run under node
+  (FP14.markupcraft.27). Open: the `ZipIndex` zip reader (the central directory, stored/deflate entries), `read_manifest`
+  (the manifest cleaner with its notes), `open_bundle` and `expandBundles`.
 
 ## MarkupCraft 0.14.0 (forward-port)
 
