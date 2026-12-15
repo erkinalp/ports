@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.89: ModelCraft cc-nurbs construct frames/sweep1/sweep2 (0.8 SU.747b): RMF/fixed frames, placeProfile, sweepBy adaptive loft, sweep test.
 - 2026-12-14 FP14.modelcraft.88: ModelCraft cc-nurbs construct loft (0.8 SU.747b): skinParams + column interpolation, sections order errors, test.
 - 2026-12-14 FP14.modelcraft.87: ModelCraft cc-nurbs fit many/surface fits/fitTo (0.8 SU.747b): interpolateMany/lsqMany/fitSurfaceGrid/fitSurfaceTo/fitTo with test.
 - 2026-12-14 FP14.modelcraft.86: ModelCraft cc-nurbs construct core (0.8 SU.747b): compatible/extrude/ruled/revolve/planarPatch with test.

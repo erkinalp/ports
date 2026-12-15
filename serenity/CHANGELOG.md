@@ -21,6 +21,18 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 89
+
+- `FP14.modelcraft.89`: **cc-nurbs construct frames and sweeps** (0.8 SU.747b): `nurbs_construct` gains `frames`
+  (rotation-minimising double reflection or 'fixed', start normal from `up`, curvature vector or perp), `place_profile`
+  (profile coordinates in the start frame turned/scaled into a frame), `sweep_by` (sections doubled until the mid-section
+  deviation ≤ tol, lofted degree 3), `sweep1` (rmf/fixed, optional scale/twist closures, up, maxSections) and `sweep2`
+  (rails 1/2 frame with X along the rail gap and Z from both tangents, profile-on-rails check, keepHeight); test sweeps a
+  vertical unit profile along the X rail and between two parallel rails (unit squares, deviation < 1e-9) and refuses an
+  off-rail profile. All 3 nurbs_construct tests pass. Open: construct network/coons/offset/extend/curveCurve/polynomial/
+  rebuild, fit rebuildToTolerance/curveFromPolyline, closestPoint pole handling, the mesh modules; print-split
+  splitForPrint/connectors/numbers/sheet/zip and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 88
 
 - `FP14.modelcraft.88`: **cc-nurbs loft** (0.8 SU.747b): `nurbs_construct::loft` with skinParams (v parameters averaged over

@@ -189,3 +189,235 @@ pub fn loft(
     let surface = from_h_grid(cs[0].deg, r.deg, &cs[0].knots, &r.knots, &r.rows);
     Ok(Loft { surface, params: t })
 }
+
+#[derive(Clone, Copy, Debug)]
+pub struct Frame {
+    pub o: [f64; 3],
+    pub t: [f64; 3],
+    pub r: [f64; 3],
+    pub s: [f64; 3],
+}
+
+/// `frames(rail, ts, {frame, up})`: rotation-minimising (double reflection) from the start's frame, or fixed.
+pub fn frames(rail: &Curve, ts: &[f64], frame: &str, up: Option<[f64; 3]>) -> Vec<Frame> {
+    let (a, b) = crate::nurbs_curve::domain(rail);
+    let n = 64usize.max(ts.len() * 8);
+    let mut all: Vec<f64> = (0..=n).map(|i| a + (b - a) * i as f64 / n as f64).collect();
+    all.extend_from_slice(ts);
+    all.sort_by(|x, y| x.partial_cmp(y).unwrap_or(core::cmp::Ordering::Equal));
+    all.dedup_by(|x, y| (*x - *y).abs() < 1e-15);
+    let t0 = crate::nurbs_curve::tangent(rail, all[0]);
+    let mut r = match up {
+        Some(u) => {
+            let d = v::dot(&u, &t0);
+            let q = v::sub(&u, &v::mul(&t0, d));
+            let q = v::norm(&q);
+            [q[0], q[1], q[2]]
+        }
+        None => [0.0; 3],
+    };
+    if v::len(&r) < 1e-9 {
+        let kv = crate::nurbs_curve::curvature_vector(rail, all[0]);
+        if v::len(&kv) > 1e-9 {
+            let q = v::norm(&kv);
+            r = [q[0], q[1], q[2]];
+        } else {
+            r = crate::nurbs_vec::perp(t0);
+        }
+    }
+    let mut out: Vec<(f64, Frame)> = Vec::new();
+    let mut x = crate::nurbs_curve::point(rail, all[0]);
+    let mut t = t0;
+    out.push((all[0], Frame { o: x, t, r, s: v::cross(t, r) }));
+    for &u in all.iter().skip(1) {
+        let x1 = crate::nurbs_curve::point(rail, u);
+        let t1 = crate::nurbs_curve::tangent(rail, u);
+        if frame == "fixed" {
+            let d = v::dot(&r, &t1);
+            let q = v::norm(&v::sub(&r, &v::mul(&t1, d)));
+            r = [q[0], q[1], q[2]];
+        } else {
+            let v1 = v::sub(&x1, &x);
+            let c1 = v::dot(&v1, &v1);
+            if c1 > 1e-300 {
+                let f = 2.0 / c1;
+                let rl = v::sub(&r, &v::mul(&v1, f * v::dot(&v1, &r)));
+                let tl = v::sub(&t, &v::mul(&v1, f * v::dot(&v1, &t)));
+                let v2 = v::sub(&t1, &tl);
+                let c2 = v::dot(&v2, &v2);
+                r = if c2 > 1e-300 {
+                    let q = v::sub(&rl, &v::mul(&v2, 2.0 / c2 * v::dot(&v2, &rl)));
+                    [q[0], q[1], q[2]]
+                } else {
+                    [rl[0], rl[1], rl[2]]
+                };
+            }
+            let d = v::dot(&r, &t1);
+            let q = v::norm(&v::sub(&r, &v::mul(&t1, d)));
+            r = [q[0], q[1], q[2]];
+        }
+        x = x1;
+        t = t1;
+        out.push((u, Frame { o: x1, t: t1, r, s: v::cross(t1, r) }));
+    }
+    ts.iter()
+        .map(|&want| {
+            out.iter()
+                .min_by(|(u, _), (w, _)| (u - want).abs().partial_cmp(&(w - want).abs()).unwrap_or(core::cmp::Ordering::Equal))
+                .map(|(_, f)| *f)
+                .unwrap_or(out[0].1)
+        })
+        .collect()
+}
+
+fn place_profile(profile: &Curve, f0: &Frame, f: &Frame, scale: f64, twist: f64) -> Curve {
+    let (c, sn) = (twist.cos(), twist.sin());
+    let cvs: Vec<[f64; 3]> = profile
+        .cvs
+        .iter()
+        .map(|p| {
+            let d = v::sub(p, &f0.o);
+            let a0 = v::dot(&d, &f0.r);
+            let b0 = v::dot(&d, &f0.s);
+            let z = v::dot(&d, &f0.t);
+            let a = (a0 * c - b0 * sn) * scale;
+            let b = (a0 * sn + b0 * c) * scale;
+            let zz = z * scale;
+            let q = v::add(&f.o, &v::add(&v::add(&v::mul(&f.r, a), &v::mul(&f.s, b)), &v::mul(&f.t, zz)));
+            [q[0], q[1], q[2]]
+        })
+        .collect();
+    Curve { deg: profile.deg, knots: profile.knots.clone(), cvs, w: profile.w.clone() }
+}
+
+fn sweep_by<F: Fn(&[f64]) -> Vec<Curve>>(place: F, tol: f64, max_sections: usize, degree: usize) -> Result<(Surface, f64), &'static str> {
+    let mut n = 4usize;
+    loop {
+        let ts: Vec<f64> = (0..=n).map(|i| i as f64 / n as f64).collect();
+        let secs = place(&ts);
+        let l = loft(&secs, degree, Some(&ts), "chord", None, None)?;
+        let mids: Vec<f64> = (0..n).map(|i| (ts[i] + ts[i + 1]) / 2.0).collect();
+        let refs = place(&mids);
+        let mut dev = 0.0_f64;
+        for (k, &vv) in mids.iter().enumerate() {
+            let sec = &refs[k];
+            let (a, b) = crate::nurbs_curve::domain(sec);
+            for i in 0..=12 {
+                let u = a + (b - a) * i as f64 / 12.0;
+                let d = v::dist(&crate::nurbs_surface::point(&l.surface, (u - a) / (b - a), vv), &crate::nurbs_curve::point(sec, u));
+                if d > dev {
+                    dev = d;
+                }
+            }
+        }
+        if dev <= tol || n >= max_sections {
+            return Ok((l.surface, dev));
+        }
+        n = max_sections.min(n * 2);
+    }
+}
+
+/// `sweep1(profile, rail, {tol, frame, scale, twist, up, maxSections})`: the profile swept along the rail.
+pub fn sweep1(
+    profile: &Curve,
+    rail: &Curve,
+    tol: f64,
+    frame: &str,
+    up: Option<[f64; 3]>,
+    scale: Option<&dyn Fn(f64) -> f64>,
+    twist: Option<&dyn Fn(f64) -> f64>,
+    max_sections: usize,
+) -> Result<(Surface, f64), &'static str> {
+    let r = reparam(rail, 0.0, 1.0);
+    let pr = reparam(profile, 0.0, 1.0);
+    let f0 = frames(&r, &[0.0], frame, up)[0];
+    sweep_by(
+        |ts| {
+            let fs = frames(&r, ts, frame, up);
+            ts.iter()
+                .enumerate()
+                .map(|(k, &t)| place_profile(&pr, &f0, &fs[k], scale.map_or(1.0, |s| s(t)), twist.map_or(0.0, |w| w(t))))
+                .collect()
+        },
+        tol,
+        max_sections,
+        3,
+    )
+}
+
+/// `sweep2(profile, rail1, rail2, {tol, keepHeight, maxSections})`: the profile swept between two rails.
+pub fn sweep2(
+    profile: &Curve,
+    rail1: &Curve,
+    rail2: &Curve,
+    tol: f64,
+    keep_height: bool,
+    max_sections: usize,
+) -> Result<(Surface, f64), &'static str> {
+    let r1 = reparam(rail1, 0.0, 1.0);
+    let r2 = reparam(rail2, 0.0, 1.0);
+    let pr = reparam(profile, 0.0, 1.0);
+    let frame_at = |t: f64| -> Result<([f64; 3], [f64; 3], [f64; 3], [f64; 3], f64), &'static str> {
+        let a = crate::nurbs_curve::point(&r1, t);
+        let bp = crate::nurbs_curve::point(&r2, t);
+        let x = v::sub(&bp, &a);
+        let d = v::len(&x);
+        if d < 1e-12 {
+            return Err("nurbs.err.rails_meet");
+        }
+        let xx = v::mul(&x, 1.0 / d);
+        let t1 = crate::nurbs_curve::tangent(&r1, t);
+        let t2 = crate::nurbs_curve::tangent(&r2, t);
+        let mut z = v::add(&t1, &t2);
+        z = v::sub(&z, &v::mul(&xx, v::dot(&z, &xx)));
+        let mut zv = {
+            let q = v::norm(&z);
+            [q[0], q[1], q[2]]
+        };
+        if v::len(&zv) < 1e-12 {
+            let p = crate::nurbs_vec::perp([xx[0], xx[1], xx[2]]);
+            zv = p;
+        }
+        let y = v::cross(zv, [xx[0], xx[1], xx[2]]);
+        Ok((a, [xx[0], xx[1], xx[2]], y, zv, d))
+    };
+    let (g0o, g0x, g0y, g0z, g0d) = frame_at(0.0)?;
+    let (e0, e1) = crate::nurbs_curve::ends_of(&pr);
+    let limit = tol.max(1e-6 * g0d) * 10.0;
+    let end_b = v::add(&g0o, &v::mul(&g0x, g0d));
+    if v::dist(&e0, &g0o) > limit || v::dist(&e1, &end_b) > limit {
+        return Err("nurbs.err.profile_off_rails");
+    }
+    let local: Vec<[f64; 3]> = pr
+        .cvs
+        .iter()
+        .map(|p| {
+            let d = v::sub(p, &g0o);
+            [v::dot(&d, &g0x), v::dot(&d, &g0y), v::dot(&d, &g0z)]
+        })
+        .collect();
+    let prc = pr.clone();
+    let localc = local.clone();
+    sweep_by(
+        |ts| {
+            ts.iter()
+                .map(|&t| {
+                    let (go, gx, gy, gz, gd) = frame_at(t).unwrap_or((g0o, g0x, g0y, g0z, g0d));
+                    let s = gd / g0d;
+                    let sh = if keep_height { 1.0 } else { s };
+                    let cvs: Vec<[f64; 3]> = localc
+                        .iter()
+                        .map(|&[a, b, c]| {
+                            let q = v::add(&go, &v::add(&v::add(&v::mul(&gx, a * s), &v::mul(&gy, b * sh)), &v::mul(&gz, c * sh)));
+                            [q[0], q[1], q[2]]
+                        })
+                        .collect();
+                    Curve { deg: prc.deg, knots: prc.knots.clone(), cvs, w: prc.w.clone() }
+                })
+                .collect()
+        },
+        tol,
+        max_sections,
+        3,
+    )
+}

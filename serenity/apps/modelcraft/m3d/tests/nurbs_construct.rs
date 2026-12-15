@@ -81,3 +81,27 @@ fn construct_loft() {
         Some("nurbs.err.sections_order")
     );
 }
+
+#[test]
+fn construct_sweeps() {
+    // sweep1: a vertical unit profile (z 0..1) along the unit X rail -> unit square in x/z
+    let prof = line([0.0, 0.0, 0.0], [0.0, 0.0, 1.0]);
+    let rail = line([0.0, 0.0, 0.0], [1.0, 0.0, 0.0]);
+    let (s, dev) = sweep1(&prof, &rail, 0.001, "rmf", None, None, None, 64).unwrap();
+    assert!(dev < 1e-9, "sweep1 deviation {dev}");
+    let mid = spoint(&s, 0.5, 0.5);
+    assert!(close3(mid, [0.5, 0.0, 0.5], 1e-6), "sweep1 midpoint {mid:?}");
+    assert!((area(&s) - 1.0).abs() < 1e-4, "sweep1 area {}", area(&s));
+    // sweep2: two parallel X rails 1 apart, profile across them -> unit square
+    let rail1 = line([0.0, 0.0, 0.0], [1.0, 0.0, 0.0]);
+    let rail2 = line([0.0, 1.0, 0.0], [1.0, 1.0, 0.0]);
+    let prof2 = line([0.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+    let (s2, dev2) = sweep2(&prof2, &rail1, &rail2, 0.001, false, 64).unwrap();
+    assert!(dev2 < 1e-9, "sweep2 deviation {dev2}");
+    let m2 = spoint(&s2, 0.5, 0.5);
+    assert!(close3(m2, [0.5, 0.5, 0.0], 1e-6), "sweep2 midpoint {m2:?}");
+    assert!((area(&s2) - 1.0).abs() < 1e-4, "sweep2 area {}", area(&s2));
+    // a profile off the rails is refused
+    let prof3 = line([0.0, 0.0, 1.0], [0.0, 1.0, 1.0]);
+    assert_eq!(sweep2(&prof3, &rail1, &rail2, 0.001, false, 64).err(), Some("nurbs.err.profile_off_rails"));
+}
