@@ -236,9 +236,6 @@ pub fn smooth_verts(m: &mut Mesh, verts: &[i32], factor: f64, repeat: usize) {
             let border = m.is_boundary_vert(v);
             let ring = m.outgoing(v);
             let mut nb: Vec<i32> = if border {
-                let a = m.half_edge_vertex(m.half_edge_prev(ring[0]));
-                let b = m.half_edge_vertex(m.half_edge_next(ring[ring.len() - 1]));
-                let _ = b;
                 // JS: nb = [head(ring[last]), hV[hPv[ring[0]]]]
                 vec![m.half_edge_next_v(ring[ring.len() - 1]), m.half_edge_vertex(m.half_edge_prev(ring[0]))]
             } else {
@@ -259,4 +256,481 @@ pub fn smooth_verts(m: &mut Mesh, verts: &[i32], factor: f64, repeat: usize) {
             m.set_pos(v, next[i][0], next[i][1], next[i][2]);
         }
     }
+}
+
+// ---- the next ops group: dissolve, fill, flip, slide, shrink/fatten, crease, falloff ----
+
+pub fn live_faces(m: &Mesh, faces: &[i32]) -> Vec<i32> {
+    let mut seen: HashSet<i32> = HashSet::new();
+    faces.iter().copied().filter(|f| *f >= 0 && (*f as usize) < m.nf && !m.face_dead(*f) && seen.insert(*f)).collect()
+}
+
+/// `borderLoops(m, set)`: the border loops of a set of faces, each a list of half-edges (inside the set) in order.
+pub fn border_loops(m: &Mesh, set: &HashSet<i32>) -> Vec<Vec<i32>> {
+    let mut border: Vec<i32> = Vec::new();
+    for &f in set {
+        for h in m.face_corners(f) {
+            let t = m.half_edge_twin(h);
+            if t < 0 || !set.contains(&m.half_edge_face(t)) {
+                border.push(h);
+            }
+        }
+    }
+    let mut from: HashMap<i32, i32> = HashMap::new();
+    for &h in &border {
+        let v = m.half_edge_vertex(h);
+        if from.contains_key(&v) {
+            return Vec::new();
+        }
+        from.insert(v, h);
+    }
+    let mut used: HashSet<i32> = HashSet::new();
+    let mut loops: Vec<Vec<i32>> = Vec::new();
+    for &h0 in &border {
+        if used.contains(&h0) {
+            continue;
+        }
+        let mut lp: Vec<i32> = Vec::new();
+        let mut h = h0;
+        for _ in 0..1_000_000 {
+            used.insert(h);
+            lp.push(h);
+            let nx = from.get(&m.half_edge_next_v(h)).copied();
+            match nx {
+                Some(x) if x != h0 => h = x,
+                _ => break,
+            }
+        }
+        loops.push(lp);
+    }
+    loops
+}
+
+/// `dissolveFaces(m, faces)`: each connected piece with one border loop becomes one face.
+pub fn dissolve_faces(m: &mut Mesh, faces: &[i32]) -> Vec<i32> {
+    let r = live_faces(m, faces);
+    let in_r: HashSet<i32> = r.iter().copied().collect();
+    let mut done: HashSet<i32> = HashSet::new();
+    let mut made: Vec<i32> = Vec::new();
+    for &f0 in &r {
+        if done.contains(&f0) {
+            continue;
+        }
+        let mut piece = vec![f0];
+        let mut seen: HashSet<i32> = HashSet::new();
+        seen.insert(f0);
+        let mut i = 0usize;
+        while i < piece.len() {
+            let f = piece[i];
+            for h in m.face_corners(f) {
+                let t = m.half_edge_twin(h);
+                if t >= 0 {
+                    let g = m.half_edge_face(t);
+                    if in_r.contains(&g) && seen.insert(g) {
+                        piece.push(g);
+                    }
+                }
+            }
+            i += 1;
+        }
+        for &f in &piece {
+            done.insert(f);
+        }
+        let set: HashSet<i32> = piece.iter().copied().collect();
+        let loops = border_loops(m, &set);
+        if loops.len() != 1 {
+            continue;
+        }
+        let lp = &loops[0];
+        let add = AddFace {
+            verts: lp.iter().map(|h| m.half_edge_vertex(*h)).collect(),
+            mat: Some(m.face_mat_index(f0)),
+            from: Some(f0),
+            corners: Some(lp.iter().map(|h| Some(CornerSource::One(*h))).collect()),
+        };
+        match m.replace_faces(&piece, &[add], false) {
+            Ok(res) => made.extend(res.faces),
+            Err(_) => {}
+        }
+    }
+    made
+}
+
+/// `dissolveEdges(m, edges)`: the two faces on each are joined (each group becomes one).
+pub fn dissolve_edges(m: &mut Mesh, edges: &[i32]) -> Vec<i32> {
+    let inner: Vec<i32> = edges.iter().copied().filter(|h| !m.he_dead(*h) && m.half_edge_twin(*h) >= 0).collect();
+    let mut parent: HashMap<i32, i32> = HashMap::new();
+    fn find(parent: &mut HashMap<i32, i32>, mut x: i32) -> i32 {
+        while parent.get(&x).copied().unwrap_or(x) != x {
+            let p = parent.get(&x).copied().unwrap_or(x);
+            let pp = parent.get(&p).copied().unwrap_or(p);
+            parent.insert(x, pp);
+            x = pp;
+        }
+        x
+    }
+    for &h in &inner {
+        for f in [m.half_edge_face(h), m.half_edge_face(m.half_edge_twin(h))] {
+            parent.entry(f).or_insert(f);
+        }
+    }
+    for &h in &inner {
+        let a = find(&mut parent, m.half_edge_face(h));
+        let b = find(&mut parent, m.half_edge_face(m.half_edge_twin(h)));
+        if a != b {
+            parent.insert(a, b);
+        }
+    }
+    let keys: Vec<i32> = parent.keys().copied().collect();
+    let mut groups: HashMap<i32, Vec<i32>> = HashMap::new();
+    for f in keys {
+        let r = find(&mut parent, f);
+        groups.entry(r).or_default().push(f);
+    }
+    let mut made = Vec::new();
+    for g in groups.values() {
+        made.extend(dissolve_faces(m, g));
+    }
+    made
+}
+
+/// `dissolveVerts(m, verts)`: the faces round each become one face without it (a fan or a corner in a line).
+pub fn dissolve_verts(m: &mut Mesh, verts: &[i32]) -> Vec<i32> {
+    let mut made = Vec::new();
+    for &v in verts {
+        if m.vert_dead(v) || m.vertex_half_edge(v) < 0 {
+            continue;
+        }
+        let ring = m.outgoing(v);
+        let mut seen: HashSet<i32> = HashSet::new();
+        let mut faces: Vec<i32> = Vec::new();
+        for h in &ring {
+            let f = m.half_edge_face(*h);
+            if seen.insert(f) {
+                faces.push(f);
+            }
+        }
+        if faces.len() == 1 || (ring.len() == 2 && m.is_boundary_vert(v)) {
+            let mut adds: Vec<AddFace> = Vec::new();
+            for &f in &faces {
+                let cs: Vec<i32> = m.face_corners(f).into_iter().filter(|h| m.half_edge_vertex(*h) != v).collect();
+                if cs.len() >= 3 {
+                    adds.push(AddFace {
+                        verts: cs.iter().map(|h| m.half_edge_vertex(*h)).collect(),
+                        mat: Some(m.face_mat_index(f)),
+                        from: Some(f),
+                        corners: Some(cs.iter().map(|h| Some(CornerSource::One(*h))).collect()),
+                    });
+                }
+            }
+            let _ = m.replace_faces(&faces, &adds, false);
+            if !m.vert_dead(v) && m.vertex_half_edge(v) < 0 {
+                m.set_vert_flag(v, FL_DEAD, true);
+            }
+            continue;
+        }
+        let set: HashSet<i32> = faces.iter().copied().collect();
+        let loops = border_loops(m, &set);
+        if loops.len() != 1 {
+            continue;
+        }
+        let lp: Vec<i32> = loops[0].iter().copied().filter(|h| m.half_edge_vertex(*h) != v).collect();
+        if lp.len() < 3 {
+            continue;
+        }
+        let add = AddFace {
+            verts: lp.iter().map(|h| m.half_edge_vertex(*h)).collect(),
+            mat: Some(m.face_mat_index(faces[0])),
+            from: Some(faces[0]),
+            corners: Some(lp.iter().map(|h| Some(CornerSource::One(*h))).collect()),
+        };
+        match m.replace_faces(&faces, &[add], false) {
+            Ok(r) => {
+                if !m.vert_dead(v) && m.vertex_half_edge(v) < 0 {
+                    m.set_vert_flag(v, FL_DEAD, true);
+                }
+                made.extend(r.faces);
+            }
+            Err(_) => continue,
+        }
+    }
+    made
+}
+
+/// `fill(m, {verts, edges})`: close an open border loop with one face, or a quad between two facing open edges.
+pub fn fill(m: &mut Mesh, verts: &[i32], edges: &[i32]) -> Result<i32, &'static str> {
+    let mut vs: HashSet<i32> = verts.iter().copied().collect();
+    for &h in edges {
+        vs.insert(m.half_edge_vertex(h));
+        vs.insert(m.half_edge_next_v(h));
+    }
+    let mut open: Vec<i32> = Vec::new();
+    for h in 0..m.nh as i32 {
+        if !m.he_dead(h) && m.half_edge_twin(h) < 0 && vs.contains(&m.half_edge_vertex(h)) && vs.contains(&m.half_edge_next_v(h)) {
+            open.push(h);
+        }
+    }
+    if open.is_empty() {
+        return Err("need_border");
+    }
+    let mut from: HashMap<i32, i32> = HashMap::new();
+    for &h in &open {
+        from.insert(m.half_edge_vertex(h), h);
+    }
+    let mut lp: Vec<i32> = Vec::new();
+    let mut in_loop: HashSet<i32> = HashSet::new();
+    let mut h = open[0];
+    let mut closed = false;
+    for _ in 0..1_000_000 {
+        lp.push(h);
+        in_loop.insert(h);
+        let nx = from.get(&m.half_edge_next_v(h)).copied();
+        match nx {
+            Some(x) if x != open[0] && !in_loop.contains(&x) => h = x,
+            Some(x) if x == open[0] => {
+                closed = true;
+                break;
+            }
+            _ => break,
+        }
+    }
+    if closed && lp.len() >= 3 {
+        let rev: Vec<i32> = lp.iter().rev().copied().collect();
+        let add = AddFace {
+            verts: rev.iter().map(|h| m.half_edge_next_v(*h)).collect(),
+            mat: Some(m.face_mat_index(m.half_edge_face(open[0]))),
+            from: Some(m.half_edge_face(open[0])),
+            corners: Some(rev.iter().map(|h| Some(CornerSource::One(m.half_edge_next(*h)))).collect()),
+        };
+        return Ok(m.replace_faces(&[], &[add], true)?.faces[0]);
+    }
+    if open.len() == 2
+        && m.half_edge_next_v(open[0]) != m.half_edge_vertex(open[1])
+        && m.half_edge_next_v(open[1]) != m.half_edge_vertex(open[0])
+    {
+        let (h1, h2) = (open[0], open[1]);
+        let add = AddFace {
+            verts: vec![m.half_edge_next_v(h1), m.half_edge_vertex(h1), m.half_edge_next_v(h2), m.half_edge_vertex(h2)],
+            mat: Some(m.face_mat_index(m.half_edge_face(h1))),
+            from: Some(m.half_edge_face(h1)),
+            corners: Some(vec![
+                Some(CornerSource::One(m.half_edge_next(h1))),
+                Some(CornerSource::One(h1)),
+                Some(CornerSource::One(m.half_edge_next(h2))),
+                Some(CornerSource::One(h2)),
+            ]),
+        };
+        return Ok(m.replace_faces(&[], &[add], true)?.faces[0]);
+    }
+    Err("need_border")
+}
+
+/// `flipFaces(m, faces)`: reverse the winding of those faces (keeping their corners' values).
+pub fn flip_faces(m: &mut Mesh, faces: &[i32]) -> Result<Vec<i32>, &'static str> {
+    let r = live_faces(m, faces);
+    let mut adds: Vec<AddFace> = Vec::new();
+    for &f in &r {
+        let cs: Vec<i32> = m.face_corners(f).into_iter().rev().collect();
+        adds.push(AddFace {
+            verts: cs.iter().map(|h| m.half_edge_vertex(*h)).collect(),
+            mat: Some(m.face_mat_index(f)),
+            from: Some(f),
+            corners: Some(cs.iter().map(|h| Some(CornerSource::One(*h))).collect()),
+        });
+    }
+    Ok(m.replace_faces(&r, &adds, true)?.faces)
+}
+
+/// `slideRails(m, verts)`: each vertex's two rail neighbours (a, b) (b = -1 when both are the same).
+pub fn slide_rails(m: &Mesh, verts: &[i32]) -> HashMap<i32, (i32, i32)> {
+    let set: HashSet<i32> = verts.iter().copied().collect();
+    let mut out: HashMap<i32, (i32, i32)> = HashMap::new();
+    let mut open_in: HashMap<i32, Vec<i32>> = HashMap::new();
+    let mut ref_dir: Option<[f64; 3]> = None;
+    for &v in &set {
+        let mut others: Vec<i32> = m.outgoing_ro(v).into_iter().map(|h| m.half_edge_next_v(h)).filter(|w| !set.contains(w)).collect();
+        if open_in.is_empty() {
+            for h in 0..m.nh as i32 {
+                if !m.he_dead(h) && m.half_edge_twin(h) < 0 {
+                    open_in.entry(m.half_edge_next_v(h)).or_default().push(m.half_edge_vertex(h));
+                }
+            }
+        }
+        if let Some(list) = open_in.get(&v) {
+            for &w in list {
+                if !set.contains(&w) && !others.contains(&w) {
+                    others.push(w);
+                }
+            }
+        }
+        if others.is_empty() {
+            continue;
+        }
+        let pv = p3(m, v);
+        let mut dirs: Vec<(i32, [f64; 3])> = others
+            .iter()
+            .map(|&w| {
+                let d = sub(p3(m, w), pv);
+                let l = len(d);
+                let d = if l > 0.0 { [d[0] / l, d[1] / l, d[2] / l] } else { [0.0; 3] };
+                (w, d)
+            })
+            .collect();
+        if ref_dir.is_none() {
+            ref_dir = Some(dirs[0].1);
+        }
+        let rf = ref_dir.unwrap_or([0.0; 3]);
+        dirs.sort_by(|x, y| {
+            let dx = y.1[0] * rf[0] + y.1[1] * rf[1] + y.1[2] * rf[2];
+            let dy = x.1[0] * rf[0] + x.1[1] * rf[1] + x.1[2] * rf[2];
+            dx.partial_cmp(&dy).unwrap_or(core::cmp::Ordering::Equal)
+        });
+        let a = dirs[0].0;
+        let b = if dirs[dirs.len() - 1].0 == dirs[0].0 { -1 } else { dirs[dirs.len() - 1].0 };
+        out.insert(v, (a, b));
+    }
+    out
+}
+
+/// `applySlide(m, rails, t, base)`: put the slid vertices at t (−1…1) along their rails.
+pub fn apply_slide(m: &mut Mesh, rails: &HashMap<i32, (i32, i32)>, t: f64, base: Option<&[f64]>) {
+    for (&v, &(a, b)) in rails {
+        let p = match base {
+            Some(b) => [b[v as usize * 3], b[v as usize * 3 + 1], b[v as usize * 3 + 2]],
+            None => p3(m, v),
+        };
+        let w = if t >= 0.0 { a } else { b };
+        if w < 0 {
+            continue;
+        }
+        let q = add(p, mul(sub(p3(m, w), p), t.abs()));
+        m.set_pos(v, q[0], q[1], q[2]);
+    }
+}
+
+/// `shrinkFatten(m, verts, d)`: every vertex along its normal by d.
+pub fn shrink_fatten(m: &mut Mesh, verts: &[i32], d: f64) {
+    let n = vertex_normals(m, None);
+    for &v in verts {
+        let p = p3(m, v);
+        m.set_pos(v, p[0] + n[v as usize * 3] * d, p[1] + n[v as usize * 3 + 1] * d, p[2] + n[v as usize * 3 + 2] * d);
+    }
+}
+
+/// `setCrease(m, edges, value)`: the 'crease' edge layer, 0..1.
+pub fn set_crease(m: &mut Mesh, edges: &[i32], value: f64) -> usize {
+    let v = if value.is_finite() { value.clamp(0.0, 1.0) } else { 0.0 };
+    if !m.has_attr("crease") {
+        if v == 0.0 {
+            return 0;
+        }
+        let _ = m.add_attr("crease", Domain::Edge, 1, crate::mesh_ws::AttrType::F32, 0.0);
+    }
+    for &h in edges {
+        let _ = m.set_attr("crease", h, &[v]);
+    }
+    edges.len()
+}
+
+/// `creaseOfEdges(m, edges)`: the shared crease, or None when they differ (or there are none).
+pub fn crease_of_edges(m: &Mesh, edges: &[i32]) -> Option<f64> {
+    let a = m.attr_array("crease");
+    let mut v: Option<f64> = None;
+    for &h in edges {
+        let x = a.and_then(|d| d.get(h as usize).copied()).unwrap_or(0.0);
+        match v {
+            None => v = Some(x),
+            Some(pv) => {
+                if (x - pv).abs() > 1e-6 {
+                    return None;
+                }
+            }
+        }
+    }
+    v
+}
+
+/// `falloffWeights(m, sel, radius, {mode, connected})`: proportional-edit weights per vertex slot (1 selected, 0 outside).
+pub fn falloff_weights(m: &Mesh, sel: &[i32], radius: f64, mode: &str, connected: bool) -> Vec<f64> {
+    let nv = m.nv;
+    let mut w = vec![0.0_f64; nv];
+    let mut d = vec![f64::INFINITY; nv];
+    let f = |t: f64| -> f64 {
+        let x = 1.0 - t;
+        match mode {
+            "sphere" => (1.0 - t * t).max(0.0).sqrt(),
+            "root" => x.sqrt(),
+            "linear" => x,
+            "sharp" => x * x,
+            "constant" => 1.0,
+            _ => x * x * (3.0 - 2.0 * x),
+        }
+    };
+    let mut seen: HashSet<i32> = HashSet::new();
+    let s: Vec<i32> = sel.iter().copied().filter(|v| *v >= 0 && (*v as usize) < nv && seen.insert(*v)).collect();
+    for &v in &s {
+        d[v as usize] = 0.0;
+        w[v as usize] = 1.0;
+    }
+    if !(radius > 0.0) {
+        return w;
+    }
+    if connected {
+        let mut heap: Vec<(f64, i32)> = s.iter().map(|&v| (0.0, v)).collect();
+        while !heap.is_empty() {
+            let mut bi = 0usize;
+            for i in 1..heap.len() {
+                if heap[i].0 < heap[bi].0 {
+                    bi = i;
+                }
+            }
+            let (dd, v) = heap.remove(bi);
+            if dd > d[v as usize] || dd > radius {
+                continue;
+            }
+            for h in m.outgoing_ro(v) {
+                let wv = m.half_edge_next_v(h);
+                let nd = dd + len(sub(p3(m, wv), p3(m, v)));
+                if nd < d[wv as usize] && nd <= radius {
+                    d[wv as usize] = nd;
+                    heap.push((nd, wv));
+                }
+            }
+        }
+    } else if radius > 0.0 {
+        let cell = radius;
+        let mut grid: HashMap<(i64, i64, i64), Vec<i32>> = HashMap::new();
+        for &v in &s {
+            let p = p3(m, v);
+            let c = ((p[0] / cell).floor() as i64, (p[1] / cell).floor() as i64, (p[2] / cell).floor() as i64);
+            grid.entry(c).or_default().push(v);
+        }
+        for v in 0..nv {
+            if m.vert_dead(v as i32) || d[v] == 0.0 {
+                continue;
+            }
+            let p = p3(m, v as i32);
+            let c = ((p[0] / cell).floor() as i64, (p[1] / cell).floor() as i64, (p[2] / cell).floor() as i64);
+            for dx in -1..=1i64 {
+                for dy in -1..=1i64 {
+                    for dz in -1..=1i64 {
+                        if let Some(list) = grid.get(&(c.0 + dx, c.1 + dy, c.2 + dz)) {
+                            for &sv in list {
+                                let dd = len(sub(p3(m, sv), p));
+                                if dd < d[v] {
+                                    d[v] = dd;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for v in 0..nv {
+        if d[v] > 0.0 && d[v] <= radius {
+            w[v] = f(d[v] / radius);
+        }
+    }
+    w
 }

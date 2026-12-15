@@ -422,6 +422,29 @@ impl Mesh {
     pub fn outgoing(&mut self, v: i32) -> Vec<i32> {
         self.walk(v)
     }
+    /// The outgoing half-edges of v without the mutable ring scratch (for read-only callers).
+    pub fn outgoing_ro(&self, v: i32) -> Vec<i32> {
+        let h0 = self.v_he[v as usize];
+        if h0 < 0 {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        let mut h = h0;
+        let mut n = 0usize;
+        loop {
+            out.push(h);
+            n += 1;
+            let t = self.h_tw[h as usize];
+            if t < 0 {
+                break;
+            }
+            h = self.h_nx[t as usize];
+            if h == h0 || n >= 1_000_000 {
+                break;
+            }
+        }
+        out
+    }
     pub fn find_he(&mut self, a: i32, b: i32) -> i32 {
         for h in self.walk(a) {
             if self.head(h) == b {

@@ -76,3 +76,12 @@ id (`FP14.modelcraft.<n>`) as `CadCraft <ddgconsultant@getcadcraft.com>` with no
 - Tests: `apps/modelcraft/m3d/tests/report_bclass.rs` (2 tests ported from `test-modelcraft-report.mjs` and
   `test-modelcraft-bclass.mjs`) and `apps/modelcraft/io-m3d/tests/ifc_bclass.rs` (2 tests: classed elements/status/
   quantities, folder export). Existing `ifc_export` format test unchanged and passing.
+
+
+## Recent mesh/NURBS slices (FP14.modelcraft.104–.112)
+
+| Task | Slice | State |
+|---|---|---|
+| FP14.modelcraft.110 | **Modifier stack configuration and combine** (`mesh/modifiers.js` MODS/MOD_TYPES, cleanMods, newMod, refsOf, combine) | **landed**: `cc_m3d::mesh_modifiers` clean_params for all 17 types, clean_mods, new_mod, refs_of, combine(parts) with map/flip/paints/flags/common layers; JS-oracle test `mesh_modstack`. Open: applyMod/evaluate (need mesh/ops.js bevel + extrude/inset/subdivide/loopCut, mesh/subdiv.js, mesh/relief.js, mesh/pattern-skin.js) |
+| FP14.modelcraft.111 | **Mesh ops, first part** (`mesh/ops.js` newVert, vertexNormals, deleteElems, mergeVerts, mergeByDistance, smoothVerts) | **landed**: `cc_m3d::mesh_ops` with remap and Mesh accessors; JS-oracle test `mesh_ops`. Open: extrude/inset/dissolve/fill/subdivide/loopCut/ringFrom/bridgeLoops/bevel/flipFaces/spin/bisect/knife/gridFill/slideRails/shrinkFatten/creases/falloffWeights |
+| FP14.modelcraft.112 | **Mesh ops, second group** (`mesh/ops.js` dissolveFaces/Edges/Verts, borderLoops, fill, flipFaces, slideRails/applySlide, shrinkFatten, setCrease/creaseOfEdges, falloffWeights) | **landed**: `cc_m3d::mesh_ops` with a JS-oracle test `mesh_ops2` (dissolve/flip/fill/crease/falloff/shrink/slide). Open: bevel, extrude/inset, subdivide, loopCut/ringFrom/bridgeLoops, spin, bisect/knife/gridFill; then subdiv.js, relief.js, pattern-skin.js and applyMod/evaluate |
