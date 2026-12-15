@@ -154,6 +154,7 @@ pub mod pdfview;
 pub mod picmesh;
 pub mod plotdlg;
 pub mod popfit;
+pub mod printdlg;
 pub mod problems;
 pub mod qr;
 pub mod qsdlg;
@@ -665,6 +666,8 @@ pub struct UiApp {
     pub tab3d: cad3dtab::Tab3d,
     /// the drafting editor's Plot dialog (M4.12)
     pub plot: plotdlg::PlotDlg,
+    /// the drafting editor's Print dialog (the job is `cc-print`'s, as craft-print models one)
+    pub print: printdlg::PrintDlg,
     /// the drafting editor's page setup manager (0.12.1 `PAGESETUP`)
     pub psdlg: plotdlg::PageSetupDlg,
     /// the Layer states dialog and the properties a restore takes (0.12.1 `layerstates-ui.js`)
@@ -817,6 +820,7 @@ impl Default for UiApp {
             mcset: mcset::McSet::default(),
             tab3d: cad3dtab::Tab3d::default(),
             plot: plotdlg::PlotDlg::default(),
+            print: printdlg::PrintDlg::default(),
             psdlg: plotdlg::PageSetupDlg::default(),
             layer_states: layerstates_ui::LayerStatesDlg::default(),
             layer_filters: layerfilters_ui::LayerFiltersUi::default(),
@@ -996,9 +1000,13 @@ impl UiApp {
             return;
         }
         // a drawing opened while one is edited: edited too, in a tab of its own unless the open one is untouched
-        // (cadcraft.js openLocal, doctabs.js)
-        if self.editor.is_some() && (lower.ends_with(".dwg") || lower.ends_with(".dxf")) {
-            doctabs::before_open(self, &f.name);
+        // (cadcraft.js openLocal, doctabs.js). Under a Pro layout every drawing opens for editing, as in the released
+        // apps, which have no read-only view: the layout's ribbon is the editing interface. One the importer refuses
+        // stays in the read-only view, with why.
+        if (self.editor.is_some() || self.pro_cadcraft()) && (lower.ends_with(".dwg") || lower.ends_with(".dxf")) {
+            if self.editor.is_some() {
+                doctabs::before_open(self, &f.name);
+            }
             viewer::open_drawing(self, f);
             if self.error.is_none()
                 && let Err(e) = self.edit_source()
@@ -1838,6 +1846,10 @@ impl UiApp {
                 });
                 self.loaded(res);
                 self.source = Some(ImportedFile { name: "kitchen-equipment.dwg".into(), bytes: SAMPLE_DWG.to_vec(), dir: None });
+                // under a Pro layout the sample opens for editing, like any drawing (open_file)
+                if self.pro_cadcraft() && self.error.is_none() {
+                    self.edit_source()?;
+                }
             }
             "file.edit" => self.edit_source()?,
             "file.save" if self.mc.is_some() && self.editor.is_none() => self.save_model(params.name.as_deref())?,
@@ -2298,6 +2310,7 @@ impl UiApp {
             id if id.starts_with("props.") => return cadprops::run(self, id, params),
             id if id.starts_with("tab3d.") => return cad3dtab::run(self, id, params),
             id if id.starts_with("plot.") => return plotdlg::run(self, id, params),
+            id if id.starts_with("print.") => return printdlg::run(self, id, params),
             id if id.starts_with("choose.") || id.starts_with("lib.") => return libdlg::run(self, id, params),
             id if id.starts_with("lisp.") => return lispdlg::run(self, id, params),
             id if id.starts_with("par.") => return parpanel::run(self, id, params),
@@ -2355,6 +2368,10 @@ impl UiApp {
             let mut h = ed.hs.borrow_mut();
             (std::mem::take(&mut h.plot_open), h.plot_window.take())
         };
+        let print_req = {
+            let mut h = ed.hs.borrow_mut();
+            std::mem::take(&mut h.print_open)
+        };
         if let Some(w) = plot_win {
             if let Some(b) = w {
                 self.plot.win = Some(b);
@@ -2364,6 +2381,9 @@ impl UiApp {
         }
         if plot_req {
             self.plot.open = true;
+        }
+        if print_req {
+            self.print.open = true;
         }
         let (qs_req, find_req) = {
             let mut h = ed.hs.borrow_mut();
@@ -2717,11 +2737,18 @@ impl UiApp {
                 self.cadprops.open = !self.cadprops.open;
             }
         }
-        // a layout file with a title bar block in the Pro skin replaces the shell's own app bar (wsfile.rs)
-        // Only where the layout's ribbon block is drawn too (CadCraft with a drawing open): the app bar it replaces
-        // carries each other app's own commands (Sample, New building, Recent files, Live), which have no ribbon yet.
-        match self.workspace().filter(|w| w.pro() && w.has("titlebar") && self.editor.is_some()) {
-            Some(ws) => self.ws_titlebar(ui, ws),
+        // a layout file with a title bar block in the Pro skin replaces the shell's own app bar (wsfile.rs) in every
+        // app. Where the layout's ribbon block is drawn too (CadCraft with a drawing open) the ribbon follows; the
+        // other apps have no ribbon yet, so what their app bar carried (Sample, New building, Recent files, the views)
+        // follows as a row in the same skin, behind a File button. The start screen keeps its own bar: the released
+        // start page has one of its own.
+        match self.workspace().filter(|w| w.pro() && w.has("titlebar") && self.active_app() != "studio") {
+            Some(ws) => {
+                self.ws_titlebar(ui, ws);
+                if self.editor.is_none() {
+                    self.app_bar_in(ui, true);
+                }
+            }
             None => self.app_bar(ui),
         }
         if self.editor.is_some() {
@@ -2759,6 +2786,7 @@ impl UiApp {
         inputdlg::window(self, &ctx);
         viewer::frame(self, &ctx);
         plotdlg::window(self, &ctx);
+        printdlg::window(self, &ctx);
         plotdlg::pagesetup_window(self, &ctx);
         layerstates_ui::window(self, &ctx);
         layerfilters_ui::window(self, &ctx);
@@ -3032,6 +3060,11 @@ impl UiApp {
         wsfile::builtin(self.cadset.layouts.resolved(self.active_app()))
     }
 
+    /// CadCraft's interface style is a Pro layout (PRO-cad1): a drawing then opens for editing, never read-only.
+    pub(crate) fn pro_cadcraft(&self) -> bool {
+        wsfile::builtin(self.cadset.layouts.resolved("cadcraft")).is_some_and(|w| w.pro())
+    }
+
     /// A block of the Pro layout in force, where this interface draws that layout: CadCraft with a drawing open for
     /// editing. None everywhere else, and for a block the layout places "none".
     pub(crate) fn ws_block(&self, name: &str) -> Option<&'static wsfile::Block> {
@@ -3148,17 +3181,37 @@ impl UiApp {
 
     /// A layout's `titlebar` block in the Pro skin: the graphite bar with the app's colour as a 2 px line on top, the
     /// app's name, the block's quick-access commands, the document's name in the middle, and at the right end the
-    /// layout's name, Help and Settings.
+    /// layout's name, Report a problem, Help and Settings ([`WS_SHELL_BUTTONS`]).
     fn ws_titlebar(&mut self, ui: &mut egui::Ui, ws: &wsfile::Workspace) {
         let t = self.tokens;
         let sk = wsfile::pro_skin(self.preset.is_dark());
         let slug = self.active_app();
         let accent = t.app(slug);
         let name = hub::APPS.iter().find(|a| a.0 == slug).map_or("CadCraft Studio", |a| a.1);
-        let title = self.editor.as_ref().map(|e| e.name.clone()).unwrap_or_default();
-        let quick = ws.list("titlebar", "quick");
+        let title = self.editor.as_ref().map(|e| e.name.clone()).or_else(|| self.doc.as_ref().map(|d| d.name.clone())).unwrap_or_default();
+        // the block's quick commands this state has: Save needs something that saves, Undo / Redo a drawing being edited
+        let (editing, saves) = (self.editor.is_some(), self.editor.is_some() || self.mc.is_some());
+        let quick: Vec<String> = ws
+            .list("titlebar", "quick")
+            .into_iter()
+            .filter(|q| match q.as_str() {
+                "save" => saves,
+                "undo" | "redo" => editing,
+                _ => true,
+            })
+            .collect();
+        // Studio Live sits in the app bar this bar replaces (the ribbon has its own way to it while editing)
+        let live = liveapps::prefix_of(slug).filter(|_| !editing);
+        let live_tip = live::sw("window.live.button", &[]);
+        let mut live_open = false;
         let (help_tip, settings_tip, home_tip) =
             (lang::cad("input.cmd.app.help"), lang::shell("shell.bar.settings", &[]), hub::t(self.hub.loc(), "window.hub.title"));
+        let tip_of = |cmd: &str| match cmd {
+            // About's words are in CadCraft's 0.12.1 file, not in the shell's 0.5 one
+            "app.about" => edit::lang_text("shell.about.report", &[]),
+            "help.toggle" => help_tip.clone(),
+            _ => settings_tip.clone(),
+        };
         let mut act: Option<&'static str> = None;
         egui::Panel::top("ws_titlebar")
             .exact_size(wsfile::PRO_TITLE_H)
@@ -3180,11 +3233,14 @@ impl UiApp {
                 };
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
-                    if icon_button(ui, "gear", &settings_tip) {
-                        act = Some("settings.open");
+                    // laid out from the right edge, so the list is walked backwards: Report a problem, Help, Settings
+                    for (cmd, icon) in WS_SHELL_BUTTONS.iter().rev() {
+                        if icon_button(ui, icon, &tip_of(cmd)) {
+                            act = Some(*cmd);
+                        }
                     }
-                    if icon_button(ui, "question-circle", &help_tip) {
-                        act = Some("help.toggle");
+                    if live.is_some() && icon_button(ui, "globe", &live_tip) {
+                        live_open = true;
                     }
                     ui.add_space(8.0);
                     ui.label(egui::RichText::new(&ws.name).size(11.5).color(sk.title_muted));
@@ -3220,16 +3276,31 @@ impl UiApp {
         if let Some(id) = act {
             self.run_ui(id, &Params::default());
         }
+        if let Some(prefix) = live.filter(|_| live_open) {
+            self.run_ui(prefix, &Params { name: Some("open".into()), ..Default::default() });
+        }
     }
 
     fn app_bar(&mut self, ui: &mut egui::Ui) {
-        let t = self.tokens;
+        self.app_bar_in(ui, false);
+    }
+
+    /// The app bar. `pro`: as the row under a Pro layout's title bar, in that skin: the title bar has the mark, the
+    /// name, Help, Settings and Live, so the row starts with the File button and carries the rest.
+    fn app_bar_in(&mut self, ui: &mut egui::Ui, pro: bool) {
+        let sk = wsfile::pro_skin(self.preset.is_dark());
+        let mut t = self.tokens;
         let slug = self.active_app();
         let app_colour = t.app(slug);
-        // 0.7's app bar: 48 px, a 1 px ink rule under it, 16 px gutters
+        if pro {
+            (t.app_bar, t.rule, t.text, t.text_strong, t.text_dim) = (sk.bar, sk.line, sk.ink, sk.ink, sk.ink);
+        }
+        shell::set_bar_pro(ui.ctx(), pro);
+        // 0.7's app bar: 48 px, a 1 px ink rule under it, 16 px gutters; the Pro row: 34 px, 10 px gutters
+        let gutter = if pro { 10 } else { 16 };
         egui::Panel::top("app_bar")
-            .exact_size(shell::APP_BAR_H)
-            .frame(egui::Frame::new().fill(t.app_bar).inner_margin(egui::Margin { left: 16, right: 16, top: 0, bottom: 0 }))
+            .exact_size(if pro { wsfile::PRO_BAR_H + 6.0 } else { shell::APP_BAR_H })
+            .frame(egui::Frame::new().fill(t.app_bar).inner_margin(egui::Margin { left: gutter, right: gutter, top: 0, bottom: 0 }))
             .show(ui, |ui| {
                 let full = ui.max_rect();
                 ui.painter().line_segment(
@@ -3239,77 +3310,84 @@ impl UiApp {
                 // the shell's buttons (Help, Settings, Recent files) and Paper | Model stay at the right end
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.spacing_mut().item_spacing.x = 16.0;
-                    let (paper, model) = (lang::shell("shell.bar.paper", &[]), lang::shell("shell.bar.model", &[]));
-                    if let Some(dark) = shell::space_toggle(ui, &t, &paper, &model, self.preset.is_dark()) {
-                        self.settings.theme = if dark { "model" } else { "paper" }.into();
-                        self.set_preset(if dark { Preset::Dark } else { Preset::Light });
+                    if !pro {
+                        let (paper, model) = (lang::shell("shell.bar.paper", &[]), lang::shell("shell.bar.model", &[]));
+                        if let Some(dark) = shell::space_toggle(ui, &t, &paper, &model, self.preset.is_dark()) {
+                            self.settings.theme = if dark { "model" } else { "paper" }.into();
+                            self.set_preset(if dark { Preset::Dark } else { Preset::Light });
+                        }
+                        self.app_bar_shell(ui);
+                        ui.add_space(8.0);
                     }
-                    self.app_bar_shell(ui);
-                    ui.add_space(8.0);
                     // a narrow window scrolls the bar rather than cutting it off
                     egui::ScrollArea::horizontal()
                         .id_salt("app_bar_scroll")
                         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
                         .show(ui, |ui| {
                             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                                ui.spacing_mut().item_spacing.x = 12.0;
-                                // the mark, the app's swatch and name™ (Studio's on the start screen), the test chip
-                                let (mr, mresp) = ui.allocate_exact_size(egui::vec2(22.0, 22.0), egui::Sense::click());
-                                shell::mark(ui.painter(), mr, t.text_strong);
-                                let home_tip = hub::t(self.hub.loc(), "window.hub.title");
-                                let mut home = mresp.on_hover_text(home_tip.clone()).clicked();
-                                ui.add_space(4.0);
-                                let name = hub::APPS.iter().find(|a| a.0 == slug).map_or("CadCraft Studio", |a| a.1);
-                                if slug != "studio" {
-                                    ui.spacing_mut().item_spacing.x = 9.0;
-                                    shell::swatch(ui, &t, 18.0, app_colour);
-                                }
-                                let app_name_resp = shell::app_name(ui, &t, name, slug != "studio");
-                                self.tour.anchors.app_bar = Some(app_name_resp.rect);
-                                home |= app_name_resp.on_hover_text(home_tip).clicked();
-                                ui.spacing_mut().item_spacing.x = 16.0;
-                                // "Rust test version": a test version of CadCraft (CLAUDE.md § 15), in 0.7's area chip
-                                shell::chip(ui, "Rust test version", app_colour);
-                                if home {
-                                    self.run_ui("hub.home", &Params::default());
-                                }
-                                if shell::bar_link(ui, &t, &lang::cad("input.cmd.file.open"), true)
-                                    .on_hover_text(lang::cad("ui.open_dwg_dxf_ctrl"))
-                                    .clicked()
-                                {
-                                    self.run_ui("file.open", &Params::default());
-                                }
-                                // the apps' samples (the start screen's tiles open the same)
-                                let mut sample: Option<&str> = None;
-                                shell::bar_menu(ui, &t, &lang::t0(&cc_detail::i18n::CATALOG, "page.tool.sample"), |ui| {
-                                    for (slug, name, _, _) in hub::APPS {
-                                        if let Some(cmd) = hub::sample_command(slug)
-                                            && ui
-                                                .add(crate::shell::Btn::new(name))
-                                                .on_hover_text(hub::word(hub::loc(), slug, "short"))
-                                                .clicked()
-                                        {
-                                            sample = Some(cmd);
-                                            ui.close();
-                                        }
+                                if pro {
+                                    ui.spacing_mut().item_spacing.x = 14.0;
+                                    self.app_bar_file(ui, app_colour);
+                                } else {
+                                    ui.spacing_mut().item_spacing.x = 12.0;
+                                    // the mark, the app's swatch and name™ (Studio's on the start screen), the test chip
+                                    let (mr, mresp) = ui.allocate_exact_size(egui::vec2(22.0, 22.0), egui::Sense::click());
+                                    shell::mark(ui.painter(), mr, t.text_strong);
+                                    let home_tip = hub::t(self.hub.loc(), "window.hub.title");
+                                    let mut home = mresp.on_hover_text(home_tip.clone()).clicked();
+                                    ui.add_space(4.0);
+                                    let name = hub::APPS.iter().find(|a| a.0 == slug).map_or("CadCraft Studio", |a| a.1);
+                                    if slug != "studio" {
+                                        ui.spacing_mut().item_spacing.x = 9.0;
+                                        shell::swatch(ui, &t, 18.0, app_colour);
                                     }
-                                });
-                                if let Some(cmd) = sample {
-                                    self.run_ui(cmd, &Params::default());
+                                    let app_name_resp = shell::app_name(ui, &t, name, slug != "studio");
+                                    self.tour.anchors.app_bar = Some(app_name_resp.rect);
+                                    home |= app_name_resp.on_hover_text(home_tip).clicked();
+                                    ui.spacing_mut().item_spacing.x = 16.0;
+                                    if home {
+                                        self.run_ui("hub.home", &Params::default());
+                                    }
+                                    if shell::bar_link(ui, &t, &lang::cad("input.cmd.file.open"), true)
+                                        .on_hover_text(lang::cad("ui.open_dwg_dxf_ctrl"))
+                                        .clicked()
+                                    {
+                                        self.run_ui("file.open", &Params::default());
+                                    }
+                                    // the apps' samples (the start screen's tiles open the same)
+                                    let mut sample: Option<&str> = None;
+                                    shell::bar_menu(ui, &t, &lang::t0(&cc_detail::i18n::CATALOG, "page.tool.sample"), |ui| {
+                                        for (slug, name, _, _) in hub::APPS {
+                                            if let Some(cmd) = hub::sample_command(slug)
+                                                && ui
+                                                    .add(crate::shell::Btn::new(name))
+                                                    .on_hover_text(hub::word(hub::loc(), slug, "short"))
+                                                    .clicked()
+                                            {
+                                                sample = Some(cmd);
+                                                ui.close();
+                                            }
+                                        }
+                                    });
+                                    if let Some(cmd) = sample {
+                                        self.run_ui(cmd, &Params::default());
+                                    }
+                                    if shell::bar_link(ui, &t, &bimtools::bt("new.button", &[]), true)
+                                        .on_hover_text(bimtools::bt("new.title", &[]))
+                                        .clicked()
+                                    {
+                                        self.bimh.new_dlg = Some(bimedit::NewDlg::default());
+                                    }
+                                    if shell::bar_link(ui, &t, &lang::cad("ui.new"), true)
+                                        .on_hover_text(format!("{} (Ctrl+N)", lang::cad("ui.new_drawing")))
+                                        .clicked()
+                                    {
+                                        self.run_ui("file.new", &Params::default());
+                                    }
                                 }
-                                if shell::bar_link(ui, &t, &bimtools::bt("new.button", &[]), true)
-                                    .on_hover_text(bimtools::bt("new.title", &[]))
-                                    .clicked()
-                                {
-                                    self.bimh.new_dlg = Some(bimedit::NewDlg::default());
-                                }
-                                if shell::bar_link(ui, &t, &lang::cad("ui.new"), true)
-                                    .on_hover_text(format!("{} (Ctrl+N)", lang::cad("ui.new_drawing")))
-                                    .clicked()
-                                {
-                                    self.run_ui("file.new", &Params::default());
-                                }
+                                // the Pro row leaves out a link that cannot be used here (the old bar greys it)
                                 if self.editor.is_none()
+                                    && (!pro || self.source.is_some())
                                     && shell::bar_link(ui, &t, &lang::cad("opt.edit"), self.source.is_some())
                                         .on_hover_text(lang::cad("input.grp.edit"))
                                         .clicked()
@@ -3357,9 +3435,10 @@ impl UiApp {
                                     || self.pdf.is_some()
                                     || self.civil.is_some()
                                     || self.part.is_some();
-                                if shell::bar_link(ui, &t, &lang::bim("dwg.tab.fit"), any_open)
-                                    .on_hover_text(lang::bim("dwg.tab.fit.title"))
-                                    .clicked()
+                                if (!pro || any_open)
+                                    && shell::bar_link(ui, &t, &lang::bim("dwg.tab.fit"), any_open)
+                                        .on_hover_text(lang::bim("dwg.tab.fit.title"))
+                                        .clicked()
                                 {
                                     self.run_ui("view.fit", &Params::default());
                                 }
@@ -3421,7 +3500,9 @@ impl UiApp {
                                     }
                                 }
                                 ui.spacing_mut().item_spacing.x = 16.0;
-                                if shell::bar_link(ui, &t, &lang::cad("ui.layers"), self.doc.is_some()).clicked() {
+                                if (!pro || self.doc.is_some())
+                                    && shell::bar_link(ui, &t, &lang::cad("ui.layers"), self.doc.is_some()).clicked()
+                                {
                                     self.show_layers = !self.show_layers;
                                 }
                                 self.app_bar_more(ui);
@@ -3442,6 +3523,58 @@ impl UiApp {
                         });
                 });
             });
+    }
+
+    /// The Pro row's File button, filled with the app's colour like the ribbon's File tab: what the app bar's left end
+    /// holds (Open, New drawing, New building, the samples) and the recent files.
+    fn app_bar_file(&mut self, ui: &mut egui::Ui, accent: egui::Color32) {
+        let mut act: Option<(&str, Params)> = None;
+        let mut new_building = false;
+        let recent = self.hub.recent.clone();
+        let txt = RichText::new(crate::inputdlg::tx("input.m.file")).strong().family(theme::bold_family()).color(egui::Color32::WHITE);
+        let b = egui::Button::new(txt).fill(wsfile::pro_file(accent)).stroke(egui::Stroke::NONE).min_size(egui::vec2(56.0, 24.0));
+        egui::containers::menu::MenuButton::from_button(b).ui(ui, |ui| {
+            let item = |ui: &mut egui::Ui, label: String| ui.add(crate::shell::Btn::new(label)).clicked();
+            if item(ui, lang::cad("input.cmd.file.open")) {
+                act = Some(("file.open", Params::default()));
+                ui.close();
+            }
+            if item(ui, lang::cad("ui.new_drawing")) {
+                act = Some(("file.new", Params::default()));
+                ui.close();
+            }
+            if item(ui, bimtools::bt("new.title", &[])) {
+                new_building = true;
+                ui.close();
+            }
+            ui.separator();
+            ui.label(lang::t0(&cc_detail::i18n::CATALOG, "page.tool.sample"));
+            for (slug, name, _, _) in hub::APPS {
+                if let Some(cmd) = hub::sample_command(slug)
+                    && item(ui, (*name).to_string())
+                {
+                    act = Some((cmd, Params::default()));
+                    ui.close();
+                }
+            }
+            ui.separator();
+            ui.label(lang::shell("shell.recent.title", &[]));
+            if recent.is_empty() {
+                ui.label(hub::t(hub::loc(), "recent.empty"));
+            }
+            for (i, r) in recent.iter().enumerate().take(10) {
+                if ui.add_enabled(r.dir.is_some(), crate::shell::Btn::new(&r.name)).clicked() {
+                    act = Some(("hub.recent", Params { index: Some(i), ..Default::default() }));
+                    ui.close();
+                }
+            }
+        });
+        if new_building {
+            self.bimh.new_dlg = Some(bimedit::NewDlg::default());
+        }
+        if let Some((id, p)) = act {
+            self.run_ui(id, &p);
+        }
     }
 
     /// The viewer's buttons (print view, Find, the Drawing panel).
@@ -4818,6 +4951,11 @@ pub fn settle_frees() {
     }
 }
 
+/// The shell's buttons at the right end of a Pro layout's title bar, left to right: (command, icon). 0.14.2's shell
+/// (`app-workspace.js`) puts Report a problem before Help and Settings; it opens About, which holds the report form.
+pub(crate) const WS_SHELL_BUTTONS: [(&str, &str); 3] =
+    [("app.about", "bug"), ("help.toggle", "question-circle"), ("settings.open", "gear")];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -5038,6 +5176,56 @@ mod tests {
         app.raw_input_hook(&mut raw);
         assert!(raw.events.is_empty(), "a dialog with no field focused takes the key");
         assert_eq!(app.editor.as_ref().map(|e| e.line.as_str()), Some("LINE"));
+    }
+
+    #[test]
+    fn the_pro_title_bar_has_report_a_problem_before_help_and_settings() {
+        // 0.14.2's shell: Report a problem, Help, Settings, left to right
+        let cmds: Vec<&str> = WS_SHELL_BUTTONS.iter().map(|b| b.0).collect();
+        assert_eq!(cmds, ["app.about", "help.toggle", "settings.open"]);
+        // its tooltip is the heading of About's report form
+        assert_eq!(edit::lang_text("shell.about.report", &[]), "Report a problem");
+        // the button opens About, where the report form is
+        let mut app = UiApp::new(Services::default());
+        app.set_layout("pro-cad1");
+        app.run("file.sample", &Params::default()).unwrap();
+        assert!(!app.about.open);
+        app.run_ui(WS_SHELL_BUTTONS[0].0, &Params::default());
+        assert!(app.about.open, "Report a problem opens About: {:?}", app.error);
+        // and every button of the list is a command this interface has
+        for (cmd, _) in WS_SHELL_BUTTONS {
+            let mut app = UiApp::new(Services::default());
+            assert!(app.run(cmd, &Params::default()).is_ok(), "{cmd}");
+        }
+    }
+
+    #[test]
+    fn under_the_pro_layout_a_drawing_opens_for_editing() {
+        // the interface's own arrangement: a drawing is shown read-only until "Edit"
+        let mut plain = UiApp::new(Services::default());
+        plain.run("file.sample", &Params::default()).unwrap();
+        assert!(plain.editor.is_none() && plain.doc.is_some(), "the standard arrangement keeps its read-only view");
+        // PRO-cad1 (what the SerenityOS program starts with): the sample and an opened file are edited at once
+        let mut app = UiApp::new(Services::default());
+        app.set_layout("pro-cad1");
+        assert!(app.pro_cadcraft());
+        app.run("file.sample", &Params::default()).unwrap();
+        assert!(app.editor.is_some(), "the sample opens for editing: {:?}", app.error);
+        assert_eq!(app.active_app(), "cadcraft");
+        let n = app.editor.as_ref().unwrap().eng.doc().every_entity().count();
+        assert!(n > 100, "the sample imported: {n} objects");
+        // from the start screen too (nothing open), and a second drawing joins the first
+        let mut app = UiApp::new(Services::default());
+        app.set_layout("pro-cad1");
+        app.open_bytes("kitchen-equipment.dwg", SAMPLE_DWG);
+        assert!(app.editor.is_some(), "an opened DWG is edited: {:?}", app.error);
+        app.open_bytes("base-plan.dwg", SAMPLE_XREF);
+        assert!(app.editor.is_some() && app.error.is_none(), "{:?}", app.error);
+        // bytes that are no drawing: nothing is edited, and the reason is said
+        let mut app = UiApp::new(Services::default());
+        app.set_layout("pro-cad1");
+        app.open_bytes("broken.dwg", b"not a drawing");
+        assert!(app.editor.is_none() && app.error.is_some());
     }
 
     #[test]

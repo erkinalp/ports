@@ -47,6 +47,7 @@ pub mod font;
 pub mod geom;
 pub mod geomclean;
 pub mod hatch;
+pub mod holenote;
 pub mod jsmath;
 pub mod leader;
 pub mod linetypes;
