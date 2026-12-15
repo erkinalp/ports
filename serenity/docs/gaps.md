@@ -139,6 +139,14 @@
   `line_types_for` (dash patterns in mm with alternating signs, 2–64 finite non-negative entries; solid skipped,
   symbol/other noted) and `pen_sets_for` (pens with integer index 1–255, #rrggbb colours lower-cased, weight 0–5). One
   test (`tests/bundle_standards.rs`) pinned against the JS module run under node (FP14.markupcraft.25).
+- **M.14 (in part), what each app takes from a bundle (`bundle/plan.js`, 0.8 BIM-BUNDLE-OPEN).** `cc_markup::bundle_plan`:
+  `takes` (the app → kinds table: bimcraft/supercadcraft model+dwg+pdf+standards, cadcraft dwg+standards, markupcraft
+  pdf, takeoffcraft pdf+dwg, civilcraft/detailcraft model, modelcraft dwg, partcraft nothing), `files_in` (the model file
+  always first (project.name or the model file's name), then each layout's pdf and dwg that the index has (number when
+  truthy), then each view by extension (pdf or dwg); duplicate paths once) and `takes_for` (the files of the kinds the
+  app takes, plus whether it takes standards and the manifest has any). One test (`tests/bundle_plan.rs`) pinned against
+  the JS module run under node (FP14.markupcraft.26). Open: `expandBundles` (async: reads the bundle, makes Files) and
+  the bundle reader itself (`bundle/read.js`).
 
 ## MarkupCraft 0.14.0 (forward-port)
 

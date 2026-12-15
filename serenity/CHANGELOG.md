@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: what each app takes from a project bundle
+
+- **`cc_markup::bundle_plan`** (`bundle/plan.js`, 0.8 BIM-BUNDLE-OPEN): `takes` (the app → kinds table), `files_in`
+  (the model file first, each layout's pdf/dwg the index has, each view by extension, duplicates once) and `takes_for`
+  (the files of the taken kinds plus the standards flag).
+- **Tests**: `apps/markupcraft/markup/tests/bundle_plan.rs` — 1 test pinned against the JS module run under node. The
+  full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the bundle standards
 
 - **`cc_markup::bundle_standards`** (`bundle/standards.js`, 0.8 DF.12b): `standards_summary`, `layers_for` (with a layer
