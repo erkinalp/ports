@@ -27,6 +27,7 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Pack summary, violations and hand moves** (FP14.partcraft.63): the post-processing of the packing solver.
 - **Assembly pack settings reader** (FP14.partcraft.62): the arrangement in a box and its placed copies, read by the
   assembly reader.
 - **Assembly print block read** (FP14.partcraft.61): the assembly reader validates `print` and its per-part settings.

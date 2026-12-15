@@ -110,3 +110,132 @@ mod tests {
         assert!(read_pack(Some(&json!("x")), None).is_none());
     }
 }
+
+/// The packing solver's post-processing (`summarize`, `violations`, `movePlaced` of `asm-pack3d.js`) over the placed
+/// records: `{ box, gap, wall?, cell, placed: [{ id, copy, rot, lo, hi, size, volume, turn? }] }`.
+/// The voxel packer itself (`Packer::place`, the turnings, the points and cells) is still open.
+pub fn summarize(pk: &Value, not_fitted: &[Value]) -> Value {
+    let mut placed: Vec<Value> = Vec::new();
+    let mut height = 0.0f64;
+    let mut vol = 0.0f64;
+    for r in jv::arr(pk.get("placed")) {
+        let lo = jv::arr(r.get("lo"));
+        let size = jv::arr(r.get("size"));
+        let pos: Vec<Value> = lo.to_vec();
+        let sz: Vec<Value> = size.to_vec();
+        let mut o = jv::obj(vec![
+            ("id", r.get("id").cloned().unwrap_or(Value::Null)),
+            ("copy", r.get("copy").cloned().unwrap_or(Value::Null)),
+            ("rot", r.get("rot").cloned().unwrap_or(Value::Null)),
+            ("pos", Value::Array(pos)),
+            ("size", Value::Array(sz)),
+        ]);
+        if let Some(t) = r.get("turn") {
+            jv::set(&mut o, "turn", t.clone());
+        }
+        if let (Some(h), Some(sz)) = (lo.get(2).and_then(Value::as_f64), size.get(2).and_then(Value::as_f64)) {
+            height = height.max(h + sz);
+        }
+        vol += jv::n(r, "volume");
+        placed.push(o);
+    }
+    let b = jv::arr(pk.get("box"));
+    let box_vol = b.first().and_then(Value::as_f64).unwrap_or(0.0)
+        * b.get(1).and_then(Value::as_f64).unwrap_or(0.0)
+        * b.get(2).and_then(Value::as_f64).unwrap_or(0.0);
+    jv::obj(vec![
+        ("placed", Value::Array(placed)),
+        ("notFitted", Value::Array(not_fitted.to_vec())),
+        ("height", jv::num(height)),
+        ("volume", jv::num(vol)),
+        ("filled", jv::num(if box_vol > 0.0 { vol / box_vol } else { 0.0 })),
+        ("box", Value::Array(b.to_vec())),
+        ("gap", jv::num(jv::n(pk, "gap"))),
+        ("cell", jv::num(jv::n(pk, "cell"))),
+        ("packer", pk.clone()),
+    ])
+}
+
+/// `violations(pk)`: the placements outside the box (the wall gap) or nearer than the gap to another (box gap test).
+pub fn violations(pk: &Value) -> Vec<usize> {
+    const EPS: f64 = 1e-7;
+    let g = jv::n(pk, "gap");
+    let wall = pk.get("wall").and_then(Value::as_f64).unwrap_or(g);
+    let b = jv::arr(pk.get("box"));
+    let placed = jv::arr(pk.get("placed"));
+    let mut bad: Vec<usize> = Vec::new();
+    for (i, r) in placed.iter().enumerate() {
+        let lo = jv::arr(r.get("lo"));
+        let hi = jv::arr(r.get("hi"));
+        for k in 0..3 {
+            let l = lo.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+            let h = hi.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+            let bk = b.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+            if l < wall - EPS || h > bk - wall + EPS {
+                bad.push(i);
+                break;
+            }
+        }
+    }
+    for i in 0..placed.len() {
+        for j in i + 1..placed.len() {
+            let (a, c) = (&placed[i], &placed[j]);
+            let (al, ah, cl, ch) = (jv::arr(a.get("lo")), jv::arr(a.get("hi")), jv::arr(c.get("lo")), jv::arr(c.get("hi")));
+            let sep = (0..3).any(|k| {
+                let v = |x: &[Value], idx: usize| x.get(idx).and_then(Value::as_f64).unwrap_or(0.0);
+                v(ah, k) <= v(cl, k) - g + EPS || v(ch, k) <= v(al, k) - g + EPS
+            });
+            if !sep {
+                bad.push(i);
+                bad.push(j);
+            }
+        }
+    }
+    bad.sort_unstable();
+    bad.dedup();
+    bad
+}
+
+/// `movePlaced(pk, i, { lo, rot })`: by hand, optionally to another turning (a rotation index, or −1 for the next);
+/// the gap is not forced. The turning's new size is not recomputed here (the turn meshes are the packer's).
+pub fn move_placed(pk: &mut Value, i: usize, lo: Option<[f64; 3]>, rot: Option<i64>) -> Option<Value> {
+    let placed = pk.get_mut("placed").and_then(Value::as_array_mut)?;
+    let r = placed.get_mut(i)?;
+    if let Some(rot) = rot {
+        let cur = jv::as_num(r.get("rot")).unwrap_or(0.0) as i64;
+        let nr = if rot < 0 { (cur + 1) % 24.max(1) } else { rot };
+        jv::set(r, "rot", jv::num(nr as f64));
+    }
+    if let Some(lo) = lo {
+        let size: Vec<f64> = jv::arr(r.get("size")).iter().filter_map(Value::as_f64).collect();
+        jv::set(r, "lo", jv::nums(&lo));
+        if size.len() == 3 {
+            jv::set(r, "hi", jv::nums(&[lo[0] + size[0], lo[1] + size[1], lo[2] + size[2]]));
+        }
+    }
+    Some(r.clone())
+}
+
+#[test]
+fn pack_summary_violations_and_move_follow_the_js() {
+    let mut pk = serde_json::json!({"box":[100,100,100],"gap":2,"wall":2,"cell":10,"placed":[
+        {"id":"p1","copy":1,"rot":0,"lo":[2,2,2],"hi":[12,12,12],"size":[10,10,10],"volume":1000.0,"turn":{"pos":1}},
+        {"id":"p1","copy":2,"rot":0,"lo":[12,2,2],"hi":[22,12,12],"size":[10,10,10],"volume":1000.0},
+        {"id":"p1","copy":3,"rot":0,"lo":[90,2,2],"hi":[100,12,12],"size":[10,10,10],"volume":1000.0}
+    ]});
+    let out = summarize(&pk, &[serde_json::json!({"id":"p2","copy":1,"reason":"full"})]);
+    assert_eq!(jv::arr(out.get("placed")).len(), 3);
+    assert_eq!(jv::n(&out, "volume"), 3000.0);
+    assert!((jv::n(&out, "filled") - 0.003).abs() < 1e-12);
+    assert_eq!(jv::n(&out, "height"), 12.0);
+    assert_eq!(
+        out.get("placed").and_then(|p| p.get(0)).and_then(|p| p.get("turn")).and_then(|t| t.get("pos")).and_then(Value::as_f64),
+        Some(1.0)
+    );
+    // the second is nearer than the gap to the first; the third is inside the wall
+    assert_eq!(violations(&pk), vec![0, 1, 2]);
+    let moved = move_placed(&mut pk, 1, Some([30.0, 30.0, 30.0]), Some(5)).unwrap_or(Value::Null);
+    assert_eq!(jv::n(&moved, "rot"), 5.0);
+    assert_eq!(jv::arr(moved.get("hi")).get(0).and_then(Value::as_f64), Some(40.0));
+    assert_eq!(violations(&pk), vec![2]);
+}

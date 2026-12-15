@@ -223,7 +223,11 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `asm-pack3d.js` (PACK_DEFAULTS box 200³ / gap 2 / turn all / counts / fill / placed; TURN_MODES none / up / all; box 1–5000,
   gap 0–500, part id filter, counts 0–10000 whole, fill id, placed id / copy ≥1 whole / rot 0–23 whole / pos finite
   ±1e5, first 20000) and `read_assembly` reads `pack` with the file's part ids (it left the verbatim list; the test
-  round-trips a pack block); 1 test; 139 cc-part tests. Open: the other preserved blocks, `fileHash` /
+  round-trips a pack block); 1 test; 139 cc-part tests. FP14.partcraft.63: `asm_pack::summarize` (placed records with
+  pos / size / turn, notFitted, height, volume, filled, box, gap, cell, the packer), `violations` (wall gap and pairwise box
+  gap) and `move_placed` (lo / rot by hand, hi from the size); 1 test; 140 cc-part tests. Open: the voxel Packer itself
+  (`place`, `orientsOf` / rotations, points / cells, `packVolume`, `fillWith`, `restorePacker`), the other preserved
+  blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
   `csvText`, contact pairs / job, other `asm-*` modules.
 

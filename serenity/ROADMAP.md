@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.partcraft.63: pack summary / violations / move helpers (the voxel packer still open); 1 test (140 cc-part tests).
 - 2026-12-15 FP14.partcraft.62: pack settings reader (`asm_pack`) wired into read_assembly; 1 test (139 cc-part tests).
 - 2026-12-15 FP14.partcraft.61: read_assembly reads print through asm_print; 138 cc-part tests.
 - 2026-12-15 FP14.partcraft.60: print settings reader (`asm_print` with print-lists cleaning); 1 test (138 cc-part tests).
