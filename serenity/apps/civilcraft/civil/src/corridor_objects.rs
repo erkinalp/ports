@@ -757,3 +757,36 @@ pub fn clean_ref(r: Option<&Value>) -> Option<Value> {
     }
     Some(Value::Object(o))
 }
+
+/// `groundOfProject(project)`: the source's ground as TINs — its existing ground first (role 'ground'), then its extra
+/// surfaces (role 'extra'): `[{ name, pts: [{x, y, z}], faces: [[a, b, c]], role }]`. A ground that cannot be worked out
+/// brings none.
+pub fn ground_of_project(project: &mut crate::project::Project) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    let built = project.eg();
+    if let Some(s) = built.surface.as_ref() {
+        let (pts, faces) = s.to_faces();
+        if pts.len() >= 3 && !faces.is_empty() {
+            let name = project.state.get("surface").and_then(|s| s.get("name")).and_then(Value::as_str).unwrap_or("Existing ground");
+            out.push(json!({ "name": name, "role": "ground",
+                "pts": pts.iter().map(|p| json!({ "x": p.x, "y": p.y, "z": p.z })).collect::<Vec<_>>(),
+                "faces": faces.iter().map(|f| json!([f[0], f[1], f[2]])).collect::<Vec<_>>() }));
+        }
+    }
+    let metas: Vec<(String, String)> = project
+        .extra_list()
+        .iter()
+        .filter_map(|m| Some((m.get("id")?.as_str()?.to_string(), m.get("name").and_then(Value::as_str).unwrap_or("").to_string())))
+        .collect();
+    for (id, name) in metas {
+        let Some(tin) = project.xtins.get(&id) else { continue };
+        let pts: Vec<Value> = tin
+            .get("pts")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().map(|p| json!({ "x": p.get("x"), "y": p.get("y"), "z": p.get("z") })).collect())
+            .unwrap_or_default();
+        let faces: Vec<Value> = tin.get("faces").and_then(Value::as_array).map(|a| a.to_vec()).unwrap_or_default();
+        out.push(json!({ "name": name, "pts": pts, "faces": faces, "role": "extra" }));
+    }
+    out
+}

@@ -166,3 +166,20 @@ fn what_the_source_corridors_use_that_stays_behind() {
     assert_eq!(notes["targets"], json!(3), "the corridor's targets + the use's targets");
     assert_eq!(notes["clips"], json!(1));
 }
+
+#[test]
+fn the_source_ground_comes_as_tins() {
+    let mut empty = cc_civil::project::Project::new();
+    assert!(ground_of_project(&mut empty).is_empty(), "a project with no ground brings none");
+    let mut p = cc_civil::project::Project::new();
+    let pt = |n: &str, x: f64, y: f64, z: f64| cc_civil::points::Pt { n: n.into(), x, y, z: Some(z), d: "G".into(), blk: None };
+    p.set_points(
+        vec![pt("1", 0.0, 0.0, 90.0), pt("2", 100.0, 0.0, 90.0), pt("3", 100.0, 100.0, 90.0), pt("4", 0.0, 100.0, 90.0)],
+        "ground",
+    );
+    let g = ground_of_project(&mut p);
+    assert_eq!(g.len(), 1, "the existing ground");
+    assert_eq!(g[0]["role"], json!("ground"));
+    assert!(g[0]["pts"].as_array().unwrap().len() >= 3, "the TIN's points");
+    assert!(!g[0]["faces"].as_array().unwrap().is_empty(), "and its faces");
+}

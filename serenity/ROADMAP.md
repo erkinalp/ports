@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.civilcraft.49: C9 groundOfProject — the source's existing ground and extra surfaces as TIN points / faces; 1 test.
 - 2026-12-15 FP14.civilcraft.48: C9 junction-corner.js — the return defaults and untrusted returns / turns, the corner area, junctionCorners (fillet, kinds, clamping, angle), laneZ, the corner patch, widthAt and turnWidenings; 4 tests.
 - 2026-12-15 FP14.civilcraft.47: C9 junction.js — nominal widths, seg crossing, tangent crossing, T / crossing junction search with mouths and ids, pad ends, body outline / lines, body and pad elevations; 4 tests.
 - 2026-12-15 FP14.civilcraft.46: C9 corridor-objects.js — the corridor object view / add / remove / rename / range / relink, Merge and clip bookkeeping, referenced alignments (copy, read-only restore, reload, template bring-along, clean ref), bundle notes; 4 tests.

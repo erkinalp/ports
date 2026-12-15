@@ -756,6 +756,14 @@ baseline is listed here.
   patch, the width and the turn widenings. Open: the corridor tie / opening and turn-widening use in corridor.js, the
   junction UI, the template editor / file and the corridor UI.
 
+- **The source project's ground (FP14.civilcraft.49).** `corridor_objects::ground_of_project(project)`: the existing ground
+  of the source as its TIN (`to_faces`: points and triangular faces), named from `state.surface.name` or `Existing
+  ground`, role `ground`; then every extra surface in `project.extra_list()` whose `xtins` TIN is there, with its points
+  and faces and role `extra`. An empty project brings no rows. 1 test (`apps/civilcraft/civil/tests/corridor_objects.rs`):
+  an empty project and a four-point ground TIN. Open: the project-model wiring of the corridor objects (the grading /
+  undo paths), the reference-alignment ground replace (`project.replaceRefSurfaces`), and the offset alignments /
+  point controls.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
