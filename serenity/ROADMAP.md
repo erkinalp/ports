@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.63: MarkupCraft's mouse input profile (input-mouse.js, 0.5 part 4) — `input_mouse.rs` (InputMouse: mouse/set_mouse/on_mouse/off_mouse, wheel_factor, pan_button, drag_select, action_3d); 1 test pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.62: MarkupCraft's trackpad wheel pad (wheel-pad.js, 0.7 D7.56) — `wheel_pad.rs` (PadDetector is_swipe/until); 1 test pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.61: MarkupCraft's PDF font faces (M.14, font-faces.js) — `font_faces.rs` (FACES/clean_face/base_font/font_key/da_name/CSS_FAMILY, the four Times width tables, byte_advance); 1 test pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.60: MarkupCraft's issue panel host (M.8, issuelog/host.js + the model half of issues-markup.js) — `issuelog_host.rs` (sheet_id, FileHost get/set/changes/issue with the app's own issues merged, markup_sheets, mark_records); 1 test pinned against the JS modules under node; full cc-markup suite green (57 test files).

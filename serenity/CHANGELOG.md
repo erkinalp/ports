@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the mouse input profile
+
+- **`cc_markup::input_mouse::InputMouse`** (`input-mouse.js`, 0.5 part 4): mouse/set_mouse/on_mouse/off_mouse,
+  wheel_factor, pan_button, set_drag_select/drag_select, action_3d.
+- **Tests**: `apps/markupcraft/markup/tests/input_mouse.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the trackpad wheel pad
 
 - **`cc_markup::wheel_pad`** (`wheel-pad.js`, 0.7 D7.56): PadDetector (is_swipe, until).

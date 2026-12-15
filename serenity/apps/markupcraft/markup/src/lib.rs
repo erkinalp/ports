@@ -70,6 +70,7 @@ pub mod holes;
 pub mod i18n;
 pub mod ids;
 pub mod imagestamp;
+pub mod input_mouse;
 pub mod issuelog;
 pub mod issuelog_host;
 pub mod journal;

@@ -280,6 +280,13 @@
   7 cleanName, folderPaths, buildTree, objectsIn, 7 move-object plans, 8 move-folder plans, 3 drop-folder, 4
   remove-folder, 7 searches, 2 stillEmpty).
 
+- **M.14/input, the mouse profile (`input-mouse.js`), done.** `cc_markup::input_mouse::InputMouse` (the JS module state as a
+  value): mouse() defaults {wheel 1, zoomSpeed 1, pan2d ['middle','right'], orbit3d null}; set_mouse replaces and notifies
+  the listeners; on_mouse calls now and returns a handle, off_mouse removes it; wheel_factor = wheel·zoomSpeed;
+  pan_button(b) checks NAME[b] in pan2d (out-of-range false); set_drag_select/drag_select; action_3d(b) = null when
+  orbit3d is null, else orbit3d[NAME[b]] or 'none'. 1 test (`tests/input_mouse.rs`) pinned against the JS module run under
+  node (defaults, subscriber called now and on setMouse, not after unsubscribe, dragSelect, action3d ×4).
+
 - **M.14/input, the trackpad wheel pad (`wheel-pad.js`), done.** `cc_markup::wheel_pad::PadDetector` (until; is_swipe):
   ctrlKey or a deltaMode that is not 0 (a missing one too) → false; a mouse-wheel step (dx 0 and either a finite non-zero
   wheelDeltaY multiple of 120, or an integer |dy| ≥ 50) → false; anything else with a sideways part, a fractional dy or
