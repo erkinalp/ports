@@ -721,6 +721,12 @@ impl crate::project::Project {
             }
             out.push(json!({ "kind": "pad", "id": p.get("id").cloned().unwrap_or(Value::Null), "name": crate::js::string_or_empty(p.get("name")) }));
         }
+        for a in arr(self.state.get("alignments")) {
+            if !a.get("corridor").and_then(|c| c.get("on")).is_some_and(|v| crate::js::truthy(Some(v))) {
+                continue;
+            }
+            out.push(json!({ "kind": "corridor", "id": a.get("id").cloned().unwrap_or(Value::Null), "name": crate::js::string_or_empty(a.get("name")) }));
+        }
         out
     }
     /// `terrainsOfObject(kind, id)`.
@@ -768,37 +774,68 @@ impl crate::project::Project {
             })
             .collect()
     }
-    /// `objectPart(kind, id)`: a design object's own graded surface (a pad here; corridors and groups await their modules).
+    /// `objectPart(kind, id)`: a design object's own graded surface (pads and corridor alignments here; feature
+    /// groups await their module).
     pub fn object_part(&mut self, kind: &str, id: &str) -> crate::terrain_objects::TerrainShape {
         use crate::terrain_objects::TerrainShape;
-        if kind != "pad" {
-            return TerrainShape::failed(Some(json!({ "kind": kind, "id": id })), vec![format!("{kind} objects are not ported yet")]);
-        }
-        let Some(pv) = arr(self.state.get("pads")).iter().find(|p| p.get("id").and_then(Value::as_str) == Some(id)).cloned() else {
-            return TerrainShape::failed(Some(json!({ "kind": kind, "id": id, "name": id })), vec![t("tn.obj.gone", &[("id", id.into())])]);
+        let (obj, name) = match kind {
+            "pad" => {
+                let Some(pv) = arr(self.state.get("pads")).iter().find(|p| p.get("id").and_then(Value::as_str) == Some(id)).cloned() else {
+                    return TerrainShape::failed(
+                        Some(json!({ "kind": kind, "id": id, "name": id })),
+                        vec![t("tn.obj.gone", &[("id", id.into())])],
+                    );
+                };
+                let name = crate::js::string_or_empty(pv.get("name"));
+                (json!({ "kind": "pad", "id": id, "name": name, "raw": pv }), name)
+            }
+            "corridor" => {
+                let Some(av) = arr(self.state.get("alignments")).iter().find(|a| a.get("id").and_then(Value::as_str) == Some(id)).cloned()
+                else {
+                    return TerrainShape::failed(
+                        Some(json!({ "kind": kind, "id": id, "name": id })),
+                        vec![t("tn.obj.gone", &[("id", id.into())])],
+                    );
+                };
+                let name = crate::js::string_or_empty(av.get("name"));
+                (json!({ "kind": "corridor", "id": id, "name": name, "raw": av }), name)
+            }
+            _ => {
+                return TerrainShape::failed(Some(json!({ "kind": kind, "id": id })), vec![format!("{kind} objects are not ported yet")]);
+            }
         };
-        let name = crate::js::string_or_empty(pv.get("name"));
-        let obj = json!({ "kind": kind, "id": id, "name": name });
-        let units = self.units().to_string();
-        let Some(pad) = crate::project::Project::pad_from_value(&pv, &units) else {
-            return TerrainShape::failed(Some(obj), vec![t("tn.obj.nosurface", &[("name", name.clone().into())])]);
-        };
+        let obj_out = json!({ "kind": obj.get("kind").cloned().unwrap_or(Value::Null), "id": id, "name": name });
         let eg = self.eg();
         let Some(base) = eg.surface.as_ref() else {
-            return TerrainShape::failed(Some(obj), vec![t("tn.obj.noground", &[("name", name.clone().into())])]);
+            return TerrainShape::failed(Some(obj_out), vec![t("tn.obj.noground", &[("name", name.clone().into())])]);
         };
-        let pt = crate::grading::pad_patch(base, &pad);
+        let units = self.units().to_string();
+        let raw = obj.get("raw").cloned().unwrap_or(Value::Null);
+        let pt = if kind == "pad" {
+            let Some(pad) = crate::project::Project::pad_from_value(&raw, &units) else {
+                return TerrainShape::failed(Some(obj_out), vec![t("tn.obj.nosurface", &[("name", name.clone().into())])]);
+            };
+            crate::grading::pad_patch(base, &pad)
+        } else {
+            let al = self.alignment(&raw);
+            if !al.ok() {
+                return TerrainShape::failed(Some(obj_out), vec![t("tn.obj.nosurface", &[("name", name.clone().into())])]);
+            }
+            let prof = self.design_profile(&raw);
+            let asm = crate::corridor::read_assembly(raw.get("corridor").unwrap_or(&Value::Null), &units);
+            crate::corridor::corridor_patch(base, Some(&al), Some(&prof), &asm).patch
+        };
         let Some(region) = pt.region.clone().filter(|r| r.len() >= 3 && pt.problems.is_empty()) else {
             let problems = if pt.problems.is_empty() { vec![t("tn.obj.nosurface", &[("name", name.clone().into())])] } else { pt.problems };
-            return TerrainShape::failed(Some(obj), problems);
+            return TerrainShape::failed(Some(obj_out), problems);
         };
-        let bls: Vec<crate::tin::Breakline> = pt.breaklines.iter().filter(|b| b.pts.len() >= 2).cloned().collect();
-        let zpts: Vec<crate::tin::ZPt> = pt.points.iter().map(|p| crate::tin::ZPt { x: p.x, y: p.y, z: Some(p.z) }).collect();
+        let bls: Vec<Breakline> = pt.breaklines.iter().filter(|b| b.pts.len() >= 2).cloned().collect();
+        let zpts: Vec<ZPt> = pt.points.iter().map(|p| ZPt { x: p.x, y: p.y, z: Some(p.z) }).collect();
         let boundary: Vec<P2> = region.iter().map(|p| P2 { x: p.x, y: p.y }).collect();
         let r = build_surface(&zpts, &bls, Some(&boundary), 0.0);
         let Some(sf) = r.surface else {
             let problems = if r.report.errors.is_empty() { vec![t("tn.err.flat", &[])] } else { r.report.errors };
-            return TerrainShape::failed(Some(obj), problems);
+            return TerrainShape::failed(Some(obj_out), problems);
         };
         let outer: Vec<P3> = region
             .iter()
@@ -824,7 +861,7 @@ impl crate::project::Project {
                 )
                 .collect(),
             data_points: Vec::new(),
-            object: Some(obj),
+            object: Some(obj_out),
             gone: false,
             parts: Vec::new(),
             clipped: false,

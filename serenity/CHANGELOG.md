@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Terrains made of corridors** (`FP14.civilcraft.25`): corridor alignments are design objects a terrain can hold
+  (`designObjects`, `objectPart("corridor")` through `corridor_patch`, joined/multi-piece grading); test of a straight
+  alignment at 103 (road, shoulder, daylight, terrains-only, terrain off). Feature groups remain unported.
 - **Extra piece regions of a grading item** (`FP14.civilcraft.24`): a multi-piece terrain item's further regions are kept
   in the grading result (`extra_regions`, with their owner) and used by volumes, sections, the platform depth map and the
   per-item volumes.

@@ -593,3 +593,77 @@ fn a_terrain_made_of_two_pads_and_the_object_filter() {
     let tn_item = items.iter().find(|it| it.get("id") == Some(&json!("tn1"))).cloned().unwrap_or(Value::Null);
     assert!(tn_item.get("fill").and_then(Value::as_f64).unwrap_or(0.0) > 0.0, "the terrain's per-item volume covers its pieces");
 }
+
+#[test]
+fn a_terrain_from_a_corridor() {
+    // test-civilcraft-terrains-1203.mjs § A terrain from a corridor: flat ground z = 100, a straight alignment at 103
+    // with a 3.5 lane, 1 shoulder, 2:1 cut / 3:1 fill, step 5.
+    let mut p = Project::new();
+    p.state["units"] = json!("ft");
+    let mut pts = Vec::new();
+    let mut n = 1usize;
+    for i in 0..=20 {
+        for j in 0..=16 {
+            pts.push(Pt { n: n.to_string(), x: i as f64 * 10.0, y: j as f64 * 10.0, z: Some(100.0), d: "G".into(), blk: None });
+            n += 1;
+        }
+    }
+    p.set_points(pts, "ground");
+    p.change("alignment", &mut |s: &mut Value| {
+        s["alignments"] = json!([{ "id": "a1", "name": "Main", "start": 0,
+            "pis": [{ "x": 20, "y": 80, "r": 0 }, { "x": 180, "y": 80, "r": 0 }],
+            "pvis": [{ "sta": 0, "z": 103, "L": 0 }, { "sta": 160, "z": 103, "L": 0 }],
+            "corridor": { "on": true, "lane": 3.5, "laneSlope": 0.02, "shoulder": 1, "shoulderSlope": 0.04, "cut": 2, "fill": 3, "step": 5 } }]);
+    });
+    let ob = p.design_objects();
+    let cor = ob.iter().find(|o| o["kind"] == json!("corridor")).cloned().unwrap_or(Value::Null);
+    assert_eq!(cor["id"], json!("a1"), "the corridor is a design object");
+    assert_eq!(cor["name"], json!("Main"), "named after its alignment");
+    let g0 = p.graded();
+    let zr = g0.surface.as_ref().and_then(|s| s.elevation_at(100.0, 80.0, 1e-9)).unwrap_or(f64::NAN);
+    let zs = g0.surface.as_ref().and_then(|s| s.elevation_at(100.0, 84.5, 1e-9)).unwrap_or(f64::NAN);
+    near(zr, 103.0, 1e-6, "the proposed surface reads 103 on the centreline");
+    p.change("terrain", &mut |s: &mut Value| {
+        s["terrains"] = json!([{ "id": "tn1", "name": "Main", "on": true, "features": [], "points": [], "boundary": null, "holes": [],
+            "objects": [{ "kind": "corridor", "id": "a1" }] }]);
+    });
+    let tn = p.state["terrains"][0].clone();
+    let b = p.terrain_built(&tn);
+    let s = b.surface.as_ref().expect("the corridor's terrain has a surface");
+    assert!(b.problems.is_empty(), "{:?}", b.problems);
+    near(
+        s.elevation_at(100.0, 80.0, 1e-9).unwrap_or(f64::NAN),
+        zr,
+        1e-6,
+        "on the centreline it reads the design level 103, as the proposed surface does",
+    );
+    near(s.elevation_at(100.0, 80.0, 1e-9).unwrap_or(f64::NAN), 103.0, 1e-6, "103");
+    near(
+        s.elevation_at(100.0, 84.5, 1e-9).unwrap_or(f64::NAN),
+        zs,
+        0.03,
+        "on the shoulder it reads what the proposed surface reads, within 0.03",
+    );
+    let w = b.stats.as_ref().and_then(|s| s["area2d"].as_f64()).unwrap_or(0.0);
+    assert!(w > 120.0 * 7.0 && w < 200.0 * 40.0, "its plan area is the road and its side slopes: {w}");
+    // terrains only: the corridor is in through its terrain; its grading item is kept
+    p.change("mode", &mut |s: &mut Value| {
+        s["proposedFrom"] = json!("terrains");
+    });
+    let g = p.graded();
+    let gs = g.surface.as_ref().expect("proposed surface");
+    near(gs.elevation_at(100.0, 80.0, 1e-9).unwrap_or(f64::NAN), 103.0, 1e-6, "the corridor is in through its terrain (103)");
+    near(gs.elevation_at(100.0, 140.0, 1e-9).unwrap_or(f64::NAN), 100.0, 1e-6, "ground 100 away from it");
+    assert!(g.items.iter().any(|i| i.kind == "corridor" && i.id == json!("a1")), "its corridor item is still worked out");
+    p.change("off", &mut |s: &mut Value| {
+        s["terrains"][0]["on"] = json!(false);
+    });
+    let g2 = p.graded();
+    let z_after = g2
+        .surface
+        .as_ref()
+        .and_then(|s| s.elevation_at(100.0, 80.0, 1e-9))
+        .or_else(|| p.eg().surface.as_ref().and_then(|s| s.elevation_at(100.0, 80.0, 1e-9)))
+        .unwrap_or(f64::NAN);
+    near(z_after, 100.0, 1e-6, "terrain off: the road is not in the proposed surface (ground 100)");
+}

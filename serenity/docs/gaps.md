@@ -242,7 +242,15 @@ baseline is listed here.
   a design terrain is now a grading item of kind `terrain` in the proposed surface (`terrain_patch` = `piecePatch`:
   outer region, clipped breaklines, points, hole insets `insetRing`), `terrainContours` / `terrainViews3d` (contours by
   the display interval) and `terrainTriangleItems` (C-TOPO-TINN plan edges) are in, `grade_deps` includes the terrain
-  deps. Open still: corridors / feature groups as terrain objects (pads are done). **Updated by FP14.civilcraft.23:** grading
+  deps. Open still: feature groups as terrain objects. **Updated by FP14.civilcraft.25:** corridor alignments are terrain objects:
+  `designObjects` lists corridor alignments (kind `corridor`, id = the alignment id, name = the alignment name) and
+  `objectPart("corridor", id)` builds the alignment / design profile / assembly and calls `corridor_patch` on the
+  existing ground, then builds the object's own surface from the patch (region, points, breaklines) — the same
+  shape/counts/stats path as a pad; `joinedBuild` and the multi-piece terrain grading lay it in. Test from
+  terrains-1203 (straight alignment at 103 with lane 3.5, shoulder 1, cut 2, fill 3, step 5): centreline 103 as the
+  proposed surface, shoulder within 0.03, area in the road + side slopes, terrains-only proposed surface 103 with ground
+  100 away, corridor item kept, terrain off returns the ground. Feature groups remain unported (no feature-groups
+  module / state.featureGroups yet). **Updated by FP14.civilcraft.23:** grading
   `Patch` now carries `more` pieces and `graded_surface` lays each in (a terrain of two pads is one item with two pieces:
   the joined build's `parts` are kept on `TerrainBuild`, `terrain_patch` returns the first piece plus the rest in `more`).
   The terrain filters now work over design objects in the project command: `civil.terrainfilter` `match` reports feature
