@@ -7,7 +7,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::mesh_ws::{AddFace, CornerSource, Domain, FL_DEAD, Mesh};
 use crate::vec::P3;
-use crate::vec::{add, mul, sub};
+use crate::vec::{add, cross, lerp, mul, norm, sub};
 
 fn p3(m: &Mesh, v: i32) -> P3 {
     m.pos(v)
@@ -733,4 +733,289 @@ pub fn falloff_weights(m: &Mesh, sel: &[i32], radius: f64, mode: &str, connected
         }
     }
     w
+}
+
+// ---- bevel ----
+#[derive(Clone)]
+struct Slide {
+    sum: f64,
+    n: i32,
+    h: i32,
+    v: i32,
+    vert: i32,
+}
+fn want_slide(slide: &mut HashMap<(i32, i32), Slide>, v: i32, edge: i32, h: i32, d: Option<f64>) {
+    let s = slide.entry((v, edge)).or_insert(Slide { sum: 0.0, n: 0, h, v, vert: -1 });
+    if let Some(dd) = d {
+        s.sum += dd;
+        s.n += 1;
+    }
+}
+fn profile_pts(m: &mut Mesh, p0: P3, p1: P3, pc: P3, from: i32, segs: usize, profile: f64) -> Vec<i32> {
+    let mut out = Vec::new();
+    let mid = lerp(p0, p1, 0.5);
+    let q = add(mid, mul(sub(pc, mid), 2.0 * profile));
+    for k in 1..segs {
+        let t = k as f64 / segs as f64;
+        let a = (1.0 - t) * (1.0 - t);
+        let b = 2.0 * t * (1.0 - t);
+        let c = t * t;
+        let p = add(add(mul(p0, a), mul(q, b)), mul(p1, c));
+        out.push(new_vert(m, p, from));
+    }
+    out
+}
+
+pub struct BevelOut {
+    pub faces: Vec<i32>,
+    pub verts: Vec<i32>,
+}
+
+/// `bevel(m, {edges, verts, width, segments, profile})`: bevel the edges (and interior vertices); returns the faces
+/// made and the new vertices.
+pub fn bevel(m: &mut Mesh, edges: &[i32], verts: &[i32], width: f64, segments: usize, profile: f64) -> Result<BevelOut, &'static str> {
+    let mut b_vec: Vec<i32> = Vec::new();
+    let mut b_set: HashSet<i32> = HashSet::new();
+    for &h in edges {
+        if !m.he_dead(h) && m.half_edge_twin(h) >= 0 {
+            let e = m.edge_of(h);
+            if b_set.insert(e) {
+                b_vec.push(e);
+            }
+        }
+    }
+    let is_b = |m: &Mesh, h: i32| b_set.contains(&m.edge_of(h));
+    let mut v_order: Vec<i32> = Vec::new();
+    let mut v_set: HashSet<i32> = HashSet::new();
+    for &h in &b_vec {
+        for v in [m.half_edge_vertex(h), m.half_edge_next_v(h)] {
+            if v_set.insert(v) {
+                v_order.push(v);
+            }
+        }
+    }
+    for &v in verts {
+        let ring = m.outgoing_ro(v);
+        let boundary = !ring.is_empty() && m.half_edge_twin(ring[ring.len() - 1]) < 0;
+        if !m.vert_dead(v) && m.vertex_half_edge(v) >= 0 && !boundary && v_set.insert(v) {
+            v_order.push(v);
+        }
+    }
+    if v_set.is_empty() {
+        return Err("need_edges");
+    }
+    let segs = if b_set.is_empty() { 1 } else { segments.clamp(1, 64) };
+    let dir_of = |m: &Mesh, v: i32, w: i32| -> P3 {
+        let d = sub(p3(m, w), p3(m, v));
+        norm(d)
+    };
+    let elen = |m: &Mesh, h: i32| -> f64 { len(sub(p3(m, m.half_edge_next_v(h)), p3(m, m.half_edge_vertex(h)))) };
+    let mut slide: HashMap<(i32, i32), Slide> = HashMap::new();
+    let mut corners: Vec<(i32, Vec<i32>)> = Vec::new();
+    for &v in &v_order {
+        let cs = m.outgoing(v);
+        corners.push((v, cs));
+    }
+    for (v, cs) in &corners {
+        for &c in cs {
+            let hin = m.half_edge_prev(c);
+            let ein = is_b(m, hin);
+            let eout = is_b(m, c);
+            let u_out = dir_of(m, *v, m.half_edge_next_v(c));
+            let u_in = dir_of(m, *v, m.half_edge_vertex(hin));
+            let sn = len(cross(u_in, u_out));
+            if ein && !eout {
+                let d = if sn > 1e-6 { width / sn } else { width };
+                want_slide(&mut slide, *v, m.edge_of(c), c, Some(d));
+            } else if eout && !ein {
+                let d = if sn > 1e-6 { width / sn } else { width };
+                want_slide(&mut slide, *v, m.edge_of(hin), hin, Some(d));
+            } else if !ein && !eout {
+                want_slide(&mut slide, *v, m.edge_of(hin), hin, None);
+                want_slide(&mut slide, *v, m.edge_of(c), c, None);
+            }
+        }
+    }
+    let keys: Vec<(i32, i32)> = slide.keys().copied().collect();
+    for k in keys {
+        let s = slide.get(&k).cloned().unwrap_or(Slide { sum: 0.0, n: 0, h: -1, v: -1, vert: -1 });
+        let v = s.v;
+        let h = s.h;
+        let far = if m.half_edge_vertex(h) == v { m.half_edge_next_v(h) } else { m.half_edge_vertex(h) };
+        let mut d = if s.n > 0 { s.sum / s.n as f64 } else { width };
+        let l = elen(m, h);
+        let cap = (if v_set.contains(&far) { 0.45 } else { 0.9 }) * l;
+        if d > cap {
+            d = cap;
+        }
+        let p = add(p3(m, v), mul(dir_of(m, v, far), d));
+        let vert = new_vert(m, p, v);
+        if let Some(q) = slide.get_mut(&k) {
+            q.vert = vert;
+        }
+    }
+    let s_at = |slide: &HashMap<(i32, i32), Slide>, m: &Mesh, v: i32, h: i32| -> i32 {
+        slide.get(&(v, m.edge_of(h))).map(|s| s.vert).unwrap_or(-1)
+    };
+    let mut meets: HashMap<i32, i32> = HashMap::new();
+    for (v, cs) in &corners {
+        for &c in cs {
+            let hin = m.half_edge_prev(c);
+            if !(is_b(m, hin) && is_b(m, c)) {
+                continue;
+            }
+            let u_out = dir_of(m, *v, m.half_edge_next_v(c));
+            let u_in = dir_of(m, *v, m.half_edge_vertex(hin));
+            let sn = len(cross(u_in, u_out));
+            let mut k = if sn > 1e-6 { width / sn } else { width };
+            let lu = len(add(u_in, u_out)) / 2.0;
+            let cap = 0.45 * elen(m, c).min(elen(m, hin)) / (if lu == 0.0 { 1.0 } else { lu });
+            if k > cap * 2.0 {
+                k = cap * 2.0;
+            }
+            let p = add(p3(m, *v), mul(add(u_in, u_out), k));
+            let id = new_vert(m, p, *v);
+            meets.insert(c, id);
+        }
+    }
+    let mut rep: HashMap<i32, Vec<i32>> = HashMap::new();
+    for (v, cs) in &corners {
+        for &c in cs {
+            let hin = m.half_edge_prev(c);
+            let ein = is_b(m, hin);
+            let eout = is_b(m, c);
+            let r = if ein && eout {
+                vec![meets.get(&c).copied().unwrap_or(-1)]
+            } else if ein {
+                vec![s_at(&slide, m, *v, c)]
+            } else if eout {
+                vec![s_at(&slide, m, *v, hin)]
+            } else {
+                vec![s_at(&slide, m, *v, hin), s_at(&slide, m, *v, c)]
+            };
+            rep.insert(c, r);
+        }
+    }
+    let mut faces: Vec<i32> = Vec::new();
+    let mut fseen: HashSet<i32> = HashSet::new();
+    for (_, cs) in &corners {
+        for &c in cs {
+            let f = m.half_edge_face(c);
+            if fseen.insert(f) {
+                faces.push(f);
+            }
+        }
+    }
+    let mut adds: Vec<AddFace> = Vec::new();
+    for &f in &faces {
+        let mut vs: Vec<i32> = Vec::new();
+        let mut cc: Vec<i32> = Vec::new();
+        for c in m.face_corners(f) {
+            if let Some(repc) = rep.get(&c) {
+                for &x in repc {
+                    vs.push(x);
+                    cc.push(c);
+                }
+            } else {
+                vs.push(m.half_edge_vertex(c));
+                cc.push(c);
+            }
+        }
+        let uniq: HashSet<i32> = vs.iter().copied().collect();
+        if vs.len() >= 3 && uniq.len() == vs.len() {
+            adds.push(AddFace {
+                verts: vs,
+                mat: Some(m.face_mat_index(f)),
+                from: Some(f),
+                corners: Some(cc.into_iter().map(|c| Some(CornerSource::One(c))).collect()),
+            });
+        }
+    }
+    let mut prof: HashMap<i32, Vec<i32>> = HashMap::new();
+    let mut made: Vec<i32> = Vec::new();
+    for &h in &b_vec {
+        let t = m.half_edge_twin(h);
+        let a = m.half_edge_vertex(h);
+        let b = m.half_edge_next_v(h);
+        let ca1 = h;
+        let ca2 = m.half_edge_next(t);
+        let cb1 = m.half_edge_next(h);
+        let cb2 = t;
+        let a0 = rep.get(&ca1).and_then(|r| r.last()).copied().unwrap_or(-1);
+        let av_s = rep.get(&ca2).and_then(|r| r.first()).copied().unwrap_or(-1);
+        let b0 = rep.get(&cb1).and_then(|r| r.first()).copied().unwrap_or(-1);
+        let bs = rep.get(&cb2).and_then(|r| r.last()).copied().unwrap_or(-1);
+        let amid = profile_pts(m, p3(m, a0), p3(m, av_s), p3(m, a), a, segs, profile);
+        let bmid = profile_pts(m, p3(m, b0), p3(m, bs), p3(m, b), b, segs, profile);
+        prof.insert(ca1, amid.clone());
+        let mut bm_rev = bmid.clone();
+        bm_rev.reverse();
+        prof.insert(cb2, bm_rev);
+        let mut av = vec![a0];
+        av.extend_from_slice(&amid);
+        av.push(av_s);
+        let mut bv = vec![b0];
+        bv.extend_from_slice(&bmid);
+        bv.push(bs);
+        for k in 0..segs {
+            let q = [bv[k], av[k], av[k + 1], bv[k + 1]];
+            let uniq: HashSet<i32> = q.iter().copied().collect();
+            if uniq.len() == 4 {
+                adds.push(AddFace {
+                    verts: q.to_vec(),
+                    mat: Some(m.face_mat_index(m.half_edge_face(h))),
+                    from: Some(m.half_edge_face(h)),
+                    corners: Some(vec![
+                        Some(CornerSource::One(cb1)),
+                        Some(CornerSource::One(ca1)),
+                        Some(CornerSource::One(ca2)),
+                        Some(CornerSource::One(cb2)),
+                    ]),
+                });
+            }
+        }
+        made.extend(amid);
+        made.extend(bmid);
+    }
+    for (v, cs) in &corners {
+        let mut ring: Vec<i32> = Vec::new();
+        for &c in cs {
+            if let Some(r) = rep.get(&c) {
+                ring.extend(r);
+            }
+            if is_b(m, c) {
+                if let Some(p) = prof.get(&c) {
+                    ring.extend(p);
+                }
+            }
+        }
+        let mut out: Vec<i32> = Vec::new();
+        for i in 0..ring.len() {
+            let prev = ring[(i + ring.len() - 1) % ring.len()];
+            if ring[i] != prev {
+                out.push(ring[i]);
+            }
+        }
+        let uniq: HashSet<i32> = out.iter().copied().collect();
+        if out.len() >= 3 && uniq.len() == out.len() {
+            let c0 = cs[0];
+            let mut verts = out.clone();
+            verts.reverse();
+            adds.push(AddFace {
+                verts,
+                mat: Some(m.face_mat_index(m.half_edge_face(c0))),
+                from: Some(m.half_edge_face(c0)),
+                corners: Some(out.iter().map(|_| Some(CornerSource::One(c0))).collect()),
+            });
+        }
+        let _ = v;
+    }
+    let r = m.replace_faces(&faces, &adds, false)?;
+    for s in slide.values() {
+        if s.vert >= 0 {
+            made.push(s.vert);
+        }
+    }
+    made.extend(meets.values());
+    Ok(BevelOut { faces: r.faces, verts: made })
 }
