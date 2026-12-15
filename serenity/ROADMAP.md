@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.partcraft.39: Settings › General › Units dialog model in `cc_part::unit_settings` (`dialog`, `UnitRow` / `KindView`, `name_of`); 1 test (114 cc-part tests). Open: the egui dialog rendering and storage wiring.
 - 2026-12-15 FP14.partcraft.38: My objects network client in `cc_part::my_objects` — `MyObjectsClient` over a host `MyObjectsFetch` trait (call, list, listAll, file, keep, remove, itemJson, previewText, listQuery); 2 tests with a fake transport (113 cc-part tests). Open: the panel UI, platform fetch, IndexedDB backend.
 - 2026-12-15 FP14.partcraft.37: the mesh import feature — `mesh_import::mesh_of` (decoded mesh + flat faces), `kernel::feat_import` (units/up, flat-face candidates, round surfaces, ops, reference bodies, import errors), the part reader's import mesh branch and the `part.useobject` UI command (`PartView::use_object`); 2 tests (111 cc-part tests), UI check clean.
 - 2026-12-15 FP14.partcraft.36: "Use as a part" preparation in `cc_part::my_objects` — `prepare_use_part`, `report_json`, `UsePartPrepared` / `UsePartRefusal` (body mesh, repair, closed check, import props with the report); 1 test (109 cc-part tests). Open: the UI command and the kernel import feature builder.

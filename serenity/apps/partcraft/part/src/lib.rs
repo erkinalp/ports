@@ -101,6 +101,7 @@ pub mod twist_mesh;
 pub mod typed_size;
 pub mod undo_report;
 pub mod unit_prefs;
+pub mod unit_settings;
 pub mod unit_table;
 pub mod v8json;
 pub mod vec;

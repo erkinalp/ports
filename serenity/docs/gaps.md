@@ -397,6 +397,14 @@ app is complete at 0.5; each item says what landed and what it leaves open.
   size boxes still use the 0.5 lengths reader).
 
 ## Against 0.12.1
+  FP14.partcraft.39: `cc_part::unit_settings` is the Settings › General › Units dialog model of `unit-settings.js`:
+  `dialog(prefs, tr)` lays out every kind of `Kind::ALL` with its `UnitRow`s (id, name through the translator / `unit_name`,
+  mark, `show_mark` when the name says more than the mark, on / star, `on:<id>` / `star:<id>` focus keys and the
+  `shell.units.star` / `.starred` key), the kind's `shell.units.kind.<kind>` title key, on count / total, the starred id
+  and name, `shell.units.count` and the `show_nostar` hint; `name_of` is `unitName`. State changes stay `unit_prefs::set_on`
+  / `set_star` / `reset_units`. 1 test (defaults, names / marks, star, switching off the star, count); 114 cc-part tests.
+  Open: the egui dialog rendering and the Settings storage (`cc-units` through the host store), the DOM `fillSelect` /
+  `limitSelect`.
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
   spec gap below): Welcome, The eight apps, Settings, Help and information, You're set, with the task picker's suggested
