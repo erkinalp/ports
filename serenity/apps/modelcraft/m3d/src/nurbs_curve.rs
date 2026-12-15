@@ -514,3 +514,150 @@ pub fn tessellate(c: &Curve, tol: f64, max_segs: usize) -> Tess {
     }
     Tess { points, params }
 }
+
+/// `closestParam(c, p, {u0})`: the nearest point on the curve and its parameter (sample all spans, then Newton 30).
+pub fn closest_param(c: &Curve, p: [f64; 3], u0: Option<f64>) -> (f64, [f64; 3], f64) {
+    let (a, b) = domain(c);
+    let mut best = u0;
+    let mut bd = match u0 {
+        Some(u) => v::dist(&point(c, u), &p),
+        None => f64::INFINITY,
+    };
+    if u0.is_none() {
+        let ks = distinct_knots(&c.knots, crate::nurbs_basis::KTOL);
+        let per = 4 * c.deg + 4;
+        for s in 0..ks.len().saturating_sub(1) {
+            for i in 0..=per {
+                let u = ks[s].0 + (ks[s + 1].0 - ks[s].0) * i as f64 / per as f64;
+                let d = v::dist(&point(c, u), &p);
+                if d < bd {
+                    bd = d;
+                    best = Some(u);
+                }
+            }
+        }
+    }
+    let mut u = best.unwrap_or(a);
+    for _ in 0..30 {
+        let d = derivs(c, u, 2);
+        let (cc, d1, d2) = (d[0], d[1], d[2]);
+        let r = v::sub(&cc, &p);
+        let f = v::dot(&d1, &r);
+        let df = v::dot(&d2, &r) + v::dot(&d1, &d1);
+        if df.abs() < 1e-300 {
+            break;
+        }
+        let mut un = u - f / df;
+        un = un.clamp(a, b);
+        if (un - u).abs() <= 1e-15 * (b - a + 1.0) {
+            u = un;
+            break;
+        }
+        u = un;
+    }
+    let q = point(c, u);
+    let d = v::dist(&q, &p);
+    let bu = best.unwrap_or(a);
+    if d <= bd { (u, q, d) } else { (bu, point(c, bu), bd) }
+}
+
+/// `polyline(pts)`: a degree-1 curve through the points, knots by cumulative chord length.
+pub fn polyline(pts: &[[f64; 3]]) -> Result<Curve, &'static str> {
+    if pts.len() < 2 {
+        return Err("nurbs.err.cv_count");
+    }
+    let mut l = vec![0.0];
+    for i in 1..pts.len() {
+        l.push(l[i - 1] + v::dist(&pts[i], &pts[i - 1]).max(1e-12));
+    }
+    let total = l[l.len() - 1];
+    let mut knots = vec![0.0];
+    for x in &l {
+        knots.push(x / total);
+    }
+    knots.push(1.0);
+    Ok(Curve { deg: 1, knots, cvs: pts.to_vec(), w: None })
+}
+
+/// A7.1 `arc(center, xAxis, yAxis, r, a0, a1)`: a circular arc as a rational quadratic (1–4 pieces).
+pub fn arc(center: [f64; 3], x_axis: [f64; 3], y_axis: [f64; 3], r: f64, a0: f64, a1: f64) -> Result<Curve, &'static str> {
+    let mut th = a1 - a0;
+    if !(th.abs() > 1e-12) {
+        return Err("nurbs.err.arc");
+    }
+    let tau = core::f64::consts::TAU;
+    if th.abs() > tau {
+        th = th.signum() * tau;
+    }
+    let x = v::norm(&x_axis);
+    let y = v::norm(&y_axis);
+    let narcs = if th.abs() <= core::f64::consts::FRAC_PI_2 {
+        1
+    } else if th.abs() <= core::f64::consts::PI {
+        2
+    } else if th.abs() <= 1.5 * core::f64::consts::PI {
+        3
+    } else {
+        4
+    };
+    let dth = th / narcs as f64;
+    let w1 = (dth / 2.0).cos();
+    let at = |ang: f64| -> [f64; 3] {
+        let a = v::mul(&x, r * ang.cos());
+        let b = v::mul(&y, r * ang.sin());
+        let q = v::add(&a, &b);
+        let out = v::add(&center, &q);
+        [out[0], out[1], out[2]]
+    };
+    let tan = |ang: f64| -> Vec<f64> {
+        let a = v::mul(&x, -ang.sin());
+        let b = v::mul(&y, ang.cos());
+        v::add(&a, &b)
+    };
+    let mut cvs = vec![at(a0)];
+    let mut w = vec![1.0];
+    let mut ang = a0;
+    let mut p0 = at(a0);
+    let mut t0 = tan(a0);
+    for _ in 0..narcs {
+        ang += dth;
+        let p2 = at(ang);
+        let t2 = tan(ang);
+        let step = v::mul(&t0, r * (dth / 2.0).tan());
+        let p1 = v::add(&p0, &step);
+        cvs.push([p1[0], p1[1], p1[2]]);
+        cvs.push(p2);
+        w.push(w1);
+        w.push(1.0);
+        p0 = p2;
+        t0 = t2;
+    }
+    let mut knots = vec![0.0, 0.0, 0.0];
+    for i in 1..narcs {
+        knots.push(i as f64 / narcs as f64);
+        knots.push(i as f64 / narcs as f64);
+    }
+    knots.extend_from_slice(&[1.0, 1.0, 1.0]);
+    Ok(Curve { deg: 2, knots, cvs, w: Some(w) })
+}
+
+/// `circle(center, normal, r)`.
+pub fn circle(center: [f64; 3], normal: [f64; 3], r: f64) -> Result<Curve, &'static str> {
+    let n = v::norm(&normal);
+    let nn = [n[0], n[1], n[2]];
+    let x = v::perp(nn);
+    let y = v::cross(nn, x);
+    arc(center, x, y, r, 0.0, core::f64::consts::TAU)
+}
+
+/// `sameCurve(a, b, tol, samples)`: sampled distance (closest point on b for each sample of a).
+pub fn same_curve(a: &Curve, b: &Curve, tol: f64, samples: usize) -> bool {
+    let (a0, a1) = domain(a);
+    for i in 0..=samples {
+        let p = point(a, a0 + (a1 - a0) * i as f64 / samples as f64);
+        if closest_param(b, p, None).2 > tol {
+            return false;
+        }
+    }
+    true
+}

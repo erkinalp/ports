@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 77
+
+- `FP14.modelcraft.77`: **cc-nurbs closestParam and curve constructors** (0.8 SU.747b): `closest_param` (samples every
+  span then up to 30 Newton steps, keeping the better), `polyline`, `arc` (A7.1 rational quadratic with 1–4 pieces),
+  `circle` and `same_curve`; test checks the closest point on a line, starting guess improved, polyline knots/points,
+  quarter arc endpoints/midpoint/length, circle radius/rational knots, and sameCurve on a line and its reverse. Open:
+  removeKnot/elevate/reduce, join, surface.js, maps/comb/isoLines/deviation and the meshes.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 76
 
 - `FP14.modelcraft.76`: **cc-nurbs curve operations** (0.8 SU.747b): `insert_knot` (A5.1), `refine`, `split`, `segment`,

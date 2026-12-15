@@ -82,3 +82,36 @@ fn curve_operations() {
     let t = tessellate(&l, 0.01, 64);
     assert!(t.points.len() >= 2 && close3(t.points[0], [0.0, 0.0, 0.0], 1e-12));
 }
+
+#[test]
+fn curve_closest_and_constructors() {
+    let l = line([0.0, 0.0, 0.0], [2.0, 0.0, 0.0]);
+    let (u, q, d) = closest_param(&l, [0.5, 1.0, 0.0], None);
+    assert!((u - 0.25).abs() < 1e-9 && close3(q, [0.5, 0.0, 0.0], 1e-9) && (d - 1.0).abs() < 1e-9);
+    let (_, _, d0) = closest_param(&l, [0.5, 1.0, 0.0], Some(0.9));
+    assert!(d0 > 0.5, "the starting guess is improved");
+    let pl = polyline(&[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0]]).unwrap();
+    assert_eq!(pl.deg, 1);
+    assert_eq!(domain(&pl), (0.0, 1.0));
+    assert!(close3(point(&pl, 0.25), [0.5, 0.0, 0.0], 1e-9));
+    assert!(close3(point(&pl, 0.75), [1.0, 0.5, 0.0], 1e-9));
+    // quarter circle: endpoints on X and Y, the middle at 45 degrees, length pi/2
+    let qarc = arc([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 1.0, 0.0, core::f64::consts::FRAC_PI_2).unwrap();
+    let (a, b) = domain(&qarc);
+    assert!(close3(point(&qarc, a), [1.0, 0.0, 0.0], 1e-12));
+    assert!(close3(point(&qarc, b), [0.0, 1.0, 0.0], 1e-9));
+    let mid = point(&qarc, (a + b) / 2.0);
+    assert!(close3(mid, [core::f64::consts::FRAC_1_SQRT_2, core::f64::consts::FRAC_1_SQRT_2, 0.0], 1e-9), "quarter arc midpoint {mid:?}");
+    let len = arc_length(&qarc, None, None);
+    assert!((len - core::f64::consts::FRAC_PI_2).abs() < 1e-3, "arc length {len}");
+    let c = circle([1.0, 2.0, 3.0], [0.0, 0.0, 1.0], 2.0).unwrap();
+    assert!(is_rational(&c));
+    assert_eq!(c.knots.iter().filter(|x| **x == 0.0).count(), 3);
+    let p0 = point(&c, domain(&c).0);
+    assert!(
+        ((p0[0] - 1.0).powi(2) + (p0[1] - 2.0).powi(2)).sqrt() - 2.0 < 1e-9 && (p0[2] - 3.0).abs() < 1e-12,
+        "circle starts on its radius"
+    );
+    assert!(same_curve(&l, &l, 1e-9, 16));
+    assert!(same_curve(&l, &reverse(&l), 1e-9, 16), "a curve and its reverse are the same curve");
+}
