@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the worksheet engine
+
+- **`cc_markup::worksheet`** (`worksheet.js`, the shared canonical module, whole): the formula language (in .40) plus
+  `clean_worksheet`, `run_worksheet` (filter, group, sort, totals, subtotals, error cells), `fields_of`, `to_csv`,
+  `to_xlsx_sheet`, `table_layout` (paper mm), and the JS toFixed rule.
+- **Tests**: `apps/markupcraft/markup/tests/worksheet_engine.rs` — 1 test pinned against the JS module run under node.
+  The full cc-markup suite passes.
+
 ## Attribution
 
 The features under "0.12.1 forward-port" are ported from **CadCraft 0.12.1** — `github.com/getcadcraft/cadcraft`, tag

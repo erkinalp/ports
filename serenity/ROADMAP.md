@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.41: MarkupCraft's worksheet engine finished (M.14, worksheet.js) — `worksheet.rs` gains clean_worksheet, run_worksheet, fields_of, to_csv, to_xlsx_sheet, table_layout (the JS toFixed rule); 1 test pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.40: MarkupCraft's worksheet formula language (worksheet.js, part) — `worksheet.rs` (parse_expr, eval_expr, ast_to_value); 1 test pinned against the JS module run under node; full cc-markup suite green. clean_worksheet/run_worksheet/to_csv/to_xlsx_sheet/table_layout are open.
 - 2026-12-15 FP14.markupcraft.39: MarkupCraft's shared workbook writer (tables/xlsx.js) — `xlsx.rs` upgraded (12 styles, typed/typedHead, currency, quotePrefix, filter, defined names, creator/created/stamp, conditional calcPr); 1 test pinned to the JS bytes; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.38: MarkupCraft's one table layout engine (tables/table.js) — `tables.rs` (clean_layout, clean_standard, with_standard, apply_layout, figure_ids, to_matrix, to_csv, to_tsv, to_sheet, elements_sheet); 1 test pinned against the JS module run under node; full cc-markup suite green.

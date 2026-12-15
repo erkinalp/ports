@@ -242,8 +242,15 @@
   the AST (`Ast`, `ast_to_value`) and `eval_expr` (number coercion, string rendering, comparisons, `&` join, `if`, and,
   or, not, round, ceil, floor, abs, sqrt, min, max, concat, upper, lower, len, text; a cell error and a non-finite
   number as their code strings "#ERR"/"#DIV/0"; a missing field as null). One test (`tests/worksheet.rs`) pinned against
-  the JS module run under node (11 ASTs, 24 evaluations and 6 parse errors). Open: clean_worksheet, run_worksheet,
-  to_csv, to_xlsx_sheet, table_layout, fields_of; `tables/formula.js` rides on this.
+  the JS module run under node (11 ASTs, 24 evaluations and 6 parse errors). The engine is finished (FP14.markupcraft.41):
+  `clean_worksheet` (the w<N> id, source against the host list, the 40 columns with label/expr/total/dec, group/filter
+  only when they parse, sort inside the columns, onSheet), `run_worksheet` (filter, group lines with sorted groups and a
+  subtotal per group when a total column exists, numeric-then-text sort, sum/count/avg/min/max totals, `#ERR` cells
+  with listed errors, `Number(v.toFixed(dec))`), `fields_of`, `to_csv` (formula-guarded cells, \r\n rows, total label),
+  `to_xlsx_sheet` (head/total styles, column widths, name rules) and `table_layout` (the ruled grid in paper mm). Test
+  `tests/worksheet_engine.rs` pinned against the JS module run under node (a grouped/filtered/sorted sheet with every
+  total kind, a formula error, CSV/XLSX/layout, a second sheet, the clean-up edge cases). Open: `tables/formula.js`
+  (formula columns — the takeoff branch has it as the reference); the tasks/UI wiring.
 
 ## MarkupCraft 0.14.0 (forward-port)
 
