@@ -217,6 +217,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   FP14.detailcraft.40 adds `checkWelds` over solved model/solution JSON (strength combos, segment materials, warnings,
   per-set scanning at 21 points, governs/counts/clauses/sources) and `perimeterSegments` for I/RHS/CHS, with node
   synthetic oracle and perimeter tests. Open: `weldTables` and the joint/DesignChecks UI.
+- **D43, AISC member checks (FP14.detailcraft.41).** `cc_detail::frame_design_aisc` ports the AISC 360-16 doubly symmetric
+  I-shape checks: `props`, `slender`, `tension`, `compression` (flexural/torsional), `cb`, `flexure_major` (plastic/
+  inelastic/elastic LTB + FLB), `flexure_minor`, `cv`, `shear_major`/`shear_minor`, `interaction`. 1 test against node
+  oracle values. Open: EN and hollow-section code modules, then `checkFrame` driver and DesignChecks UI.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
