@@ -45,3 +45,49 @@ fn surface_core() {
         Some("nurbs.err.cv_count")
     );
 }
+
+#[test]
+fn surface_operations_and_edges() {
+    let cvs = vec![vec![[0.0, 0.0, 0.0], [0.0, 1.0, 0.0]], vec![[1.0, 0.0, 0.0], [1.0, 1.0, 0.0]]];
+    let s = clean_surface(1, 1, &[0.0, 0.0, 1.0, 1.0], &[0.0, 0.0, 1.0, 1.0], &cvs, None, MAX_CVS, MAX_DEG).unwrap();
+    // insert a knot along u: same shape, with a knot at 0.5
+    let k = insert_knot(&s, 'u', 0.5, 1).unwrap();
+    assert!(k.knots_u.contains(&0.5));
+    assert!(close3(point(&k, 0.25, 0.25), [0.25, 0.25, 0.0], 1e-12));
+    let r = refine(&s, 'v', &[0.25, 0.75]).unwrap();
+    assert!(close3(point(&r, 0.6, 0.3), [0.6, 0.3, 0.0], 1e-12));
+    let e = elevate(&s, 'u', 1).unwrap();
+    assert_eq!(e.deg_u, 2);
+    assert!(close3(point(&e, 0.3, 0.7), [0.3, 0.7, 0.0], 1e-12));
+    // reverse u: u=0.25 now reads the point that was at 0.75
+    let rv = reverse(&s, 'u').unwrap();
+    assert!(close3(point(&rv, 0.25, 0.25), [0.75, 0.25, 0.0], 1e-12));
+    // swap: u and v exchange
+    let sw = swap(&s);
+    assert_eq!((sw.deg_u, sw.deg_v), (1, 1));
+    assert!(close3(point(&sw, 0.25, 0.75), [0.75, 0.25, 0.0], 1e-12));
+    // split at u = 0.5
+    let (a, b) = split(&s, 'u', 0.5).unwrap();
+    assert!(close3(point(&a, 0.25, 0.25), [0.25, 0.25, 0.0], 1e-12));
+    assert!(close3(point(&b, 0.75, 0.25), [0.75, 0.25, 0.0], 1e-12));
+    // reparam, transform, bbox, size, area
+    let rp = reparam(&s, (2.0, 4.0), (10.0, 20.0));
+    assert_eq!(domain_u(&rp), (2.0, 4.0));
+    assert_eq!(domain_v(&rp), (10.0, 20.0));
+    assert!(close3(point(&rp, 3.0, 15.0), [0.5, 0.5, 0.0], 1e-12));
+    let m = [1.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0, 2.0, 0.0, 0.0, 1.0, 3.0, 0.0, 0.0, 0.0, 1.0];
+    let tr = transform(&s, &m);
+    assert!(close3(point(&tr, 0.25, 0.75), [1.25, 2.75, 3.0], 1e-12));
+    let (lo, hi) = bbox(&s);
+    assert_eq!(lo, [0.0, 0.0, 0.0]);
+    assert_eq!(hi, [1.0, 1.0, 0.0]);
+    assert!((size(&s) - 2.0_f64.sqrt()).abs() < 1e-12);
+    assert!((area(&s) - 1.0).abs() < 1e-9, "flat unit square area 1");
+    // edges
+    let ep = edge_params(&s, "u0").unwrap();
+    assert_eq!((ep.dir, ep.fixed, ep.a, ep.b, ep.inward), ('u', 0.0, 0.0, 1.0, 1));
+    assert_eq!(edge_uv(&s, "v1", 0.25).unwrap(), (0.25, 1.0));
+    let c = edge_curve(&s, "u0").unwrap();
+    assert!(close3(cc_m3d::nurbs_curve::point(&c, 0.5), [0.0, 0.5, 0.0], 1e-12), "u0 runs along v at x=0");
+    assert_eq!(edge_params(&s, "x").err(), Some("nurbs.err.edge"));
+}

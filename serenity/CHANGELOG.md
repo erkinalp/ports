@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 82
+
+- `FP14.modelcraft.82`: **cc-nurbs surface operations and edges** (0.8 SU.747b): `nurbs_surface` gains rowsOf/fromRows helpers,
+  insert_knot/refine/elevate/reverse (row-wise through the curve operations), swap, split, reparam, transform, bbox, size,
+  area (5 × 5 Gauss–Legendre over 2 × 2 pieces per knot-span cell), and edge_params/edge_uv/edge_curve for u0/u1/v0/v1;
+  test checks knot insertion/refinement/elevation shape, reverse, swap, split, reparam, transform, bbox/size, area 1 for
+  the unit square, edge params/UV/curve and the edge error. Both nurbs_surface tests pass. Open: closestPoint/tessellate,
+  construct/fit, maps/comb/isoLines/deviation, the mesh modules; print-split splitForPrint/connectors/numbers/sheet/zip
+  and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 81
 
 - `FP14.modelcraft.81`: **cc-nurbs surface core** (0.8 SU.747b): `cc_m3d::nurbs_surface` ports cleanSurface (nurbs.err.*

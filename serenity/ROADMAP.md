@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.82: ModelCraft cc-nurbs surface operations and edges (0.8 SU.747b): insert/refine/elevate/reverse/swap/split/reparam/transform/area/edges with test.
 - 2026-12-14 FP14.modelcraft.81: ModelCraft cc-nurbs surface core (0.8 SU.747b): nurbs_surface clean/point/derivs/normal/forms/curvature/isoCurve with bilinear test.
 - 2026-12-14 FP14.modelcraft.80: ModelCraft cc-nurbs join (0.8 SU.747b): C0 chain with degree raise/reparam/weight matching, join test.
 - 2026-12-14 FP14.modelcraft.79: ModelCraft cc-nurbs removeKnot A5.8 + knot removal pass after elevate/reduce (0.8 SU.747b) with test.

@@ -418,3 +418,236 @@ pub fn iso_curve(s: &Surface, dir: char, t: f64) -> Curve {
         .collect();
     from_h(s.deg_u, &s.knots_u, &col)
 }
+
+#[derive(Clone, Copy, Debug)]
+pub struct EdgeParams {
+    pub dir: char,
+    pub fixed: f64,
+    pub a: f64,
+    pub b: f64,
+    pub inward: i32,
+}
+
+/// `edgeParams(s, edge)` for 'u0', 'u1', 'v0', 'v1'.
+pub fn edge_params(s: &Surface, edge: &str) -> Result<EdgeParams, &'static str> {
+    let (ua, ub) = domain_u(s);
+    let (va, vb) = domain_v(s);
+    match edge {
+        "u0" => Ok(EdgeParams { dir: 'u', fixed: ua, a: va, b: vb, inward: 1 }),
+        "u1" => Ok(EdgeParams { dir: 'u', fixed: ub, a: va, b: vb, inward: -1 }),
+        "v0" => Ok(EdgeParams { dir: 'v', fixed: va, a: ua, b: ub, inward: 1 }),
+        "v1" => Ok(EdgeParams { dir: 'v', fixed: vb, a: ua, b: ub, inward: -1 }),
+        _ => Err("nurbs.err.edge"),
+    }
+}
+
+/// The (u, v) of the point at parameter t along an edge.
+pub fn edge_uv(s: &Surface, edge: &str, t: f64) -> Result<(f64, f64), &'static str> {
+    let e = edge_params(s, edge)?;
+    Ok(if e.dir == 'u' { (e.fixed, t) } else { (t, e.fixed) })
+}
+
+/// The exact curve along an edge.
+pub fn edge_curve(s: &Surface, edge: &str) -> Result<Curve, &'static str> {
+    let e = edge_params(s, edge)?;
+    Ok(iso_curve(s, e.dir, e.fixed))
+}
+
+/// Columns (dir 'u') or rows (dir 'v') of the net as homogeneous curves.
+fn rows_of(s: &Surface, dir: char) -> Vec<Curve> {
+    let pw = hgrid(s);
+    if dir == 'v' {
+        return pw.iter().map(|row| from_h(s.deg_v, &s.knots_v, row)).collect();
+    }
+    (0..pw[0].len())
+        .map(|j| {
+            let col: Vec<[f64; 4]> = pw.iter().map(|r| r[j]).collect();
+            from_h(s.deg_u, &s.knots_u, &col)
+        })
+        .collect()
+}
+
+fn from_rows(s: &Surface, dir: char, rows: &[Curve]) -> Option<Surface> {
+    let h: Vec<Vec<[f64; 4]>> = rows.iter().map(crate::nurbs_curve::hcvs).collect();
+    let k0 = rows.first()?.knots.clone();
+    for c in rows {
+        if c.knots.len() != k0.len() {
+            return None;
+        }
+        for (x, y) in c.knots.iter().zip(&k0) {
+            if (x - y).abs() > 1e-12 * (1.0 + y.abs()) {
+                return None;
+            }
+        }
+    }
+    if dir == 'v' {
+        return Some(from_h_grid(s.deg_u, rows[0].deg, &s.knots_u, &k0, &h));
+    }
+    let pw: Vec<Vec<[f64; 4]>> = (0..h[0].len()).map(|i| h.iter().map(|col| col[i]).collect()).collect();
+    Some(from_h_grid(rows[0].deg, s.deg_v, &k0, &s.knots_v, &pw))
+}
+
+fn check_dir(dir: char) -> Result<(), &'static str> {
+    if dir == 'u' || dir == 'v' { Ok(()) } else { Err("nurbs.err.dir") }
+}
+
+/// `insertKnot(s, dir, t, r)`: the surface operation is the curve insertion on every row of the net.
+pub fn insert_knot(s: &Surface, dir: char, t: f64, r: usize) -> Result<Surface, &'static str> {
+    check_dir(dir)?;
+    let rows = rows_of(s, dir);
+    let mut out = Vec::new();
+    for c in &rows {
+        out.push(crate::nurbs_curve::insert_knot(c, t, r)?);
+    }
+    from_rows(s, dir, &out).ok_or("nurbs.err.failed")
+}
+
+pub fn refine(s: &Surface, dir: char, xs: &[f64]) -> Result<Surface, &'static str> {
+    let mut out = s.clone();
+    for &t in xs {
+        out = insert_knot(&out, dir, t, 1)?;
+    }
+    Ok(out)
+}
+
+pub fn elevate(s: &Surface, dir: char, t: usize) -> Result<Surface, &'static str> {
+    check_dir(dir)?;
+    let rows = rows_of(s, dir);
+    let mut out = Vec::new();
+    for c in &rows {
+        out.push(crate::nurbs_curve::elevate(c, t)?);
+    }
+    from_rows(s, dir, &out).ok_or("nurbs.err.failed")
+}
+
+pub fn reverse(s: &Surface, dir: char) -> Result<Surface, &'static str> {
+    check_dir(dir)?;
+    let rows: Vec<Curve> = rows_of(s, dir).iter().map(crate::nurbs_curve::reverse).collect();
+    from_rows(s, dir, &rows).ok_or("nurbs.err.failed")
+}
+
+/// `swap(s)`: u and v exchanged.
+pub fn swap(s: &Surface) -> Surface {
+    let nu = s.cvs.len();
+    let nv = s.cvs[0].len();
+    let mut cvs = Vec::new();
+    let mut w: Option<Vec<Vec<f64>>> = if s.w.is_some() { Some(Vec::new()) } else { None };
+    for j in 0..nv {
+        let mut row = Vec::new();
+        for i in 0..nu {
+            row.push(s.cvs[i][j]);
+        }
+        cvs.push(row);
+        if let (Some(sw), Some(wv)) = (&s.w, w.as_mut()) {
+            let mut wr = Vec::new();
+            for i in 0..nu {
+                wr.push(sw[i][j]);
+            }
+            wv.push(wr);
+        }
+    }
+    Surface { deg_u: s.deg_v, deg_v: s.deg_u, knots_u: s.knots_v.clone(), knots_v: s.knots_u.clone(), cvs, w }
+}
+
+pub fn split(s: &Surface, dir: char, t: f64) -> Result<(Surface, Surface), &'static str> {
+    check_dir(dir)?;
+    let rows = rows_of(s, dir);
+    let mut left = Vec::new();
+    let mut right = Vec::new();
+    for c in &rows {
+        let (a, b) = crate::nurbs_curve::split(c, t)?;
+        left.push(a);
+        right.push(b);
+    }
+    let l = from_rows(s, dir, &left).ok_or("nurbs.err.failed")?;
+    let r = from_rows(s, dir, &right).ok_or("nurbs.err.failed")?;
+    Ok((l, r))
+}
+
+fn map_knots(k: &[f64], p: usize, n: usize, a: f64, b: f64) -> Vec<f64> {
+    let ka = k[p];
+    let kb = k[n];
+    let f = (b - a) / (kb - ka);
+    let mut out: Vec<f64> = k.iter().map(|x| a + (x - ka) * f).collect();
+    for i in 0..=p {
+        out[i] = a;
+        let len = out.len();
+        out[len - 1 - i] = b;
+    }
+    out
+}
+
+/// `reparam(s, [a,b], [c,d])`.
+pub fn reparam(s: &Surface, ab: (f64, f64), cd: (f64, f64)) -> Surface {
+    let ru = map_knots(&s.knots_u, s.deg_u, s.cvs.len(), ab.0, ab.1);
+    let rv = map_knots(&s.knots_v, s.deg_v, s.cvs[0].len(), cd.0, cd.1);
+    Surface { deg_u: s.deg_u, deg_v: s.deg_v, knots_u: ru, knots_v: rv, cvs: s.cvs.clone(), w: s.w.clone() }
+}
+
+pub fn transform(s: &Surface, m: &[f64; 16]) -> Surface {
+    Surface {
+        deg_u: s.deg_u,
+        deg_v: s.deg_v,
+        knots_u: s.knots_u.clone(),
+        knots_v: s.knots_v.clone(),
+        cvs: s.cvs.iter().map(|r| r.iter().map(|q| v::xform(m, *q, 1.0)).collect()).collect(),
+        w: s.w.clone(),
+    }
+}
+
+pub fn bbox(s: &Surface) -> ([f64; 3], [f64; 3]) {
+    let mut min = [f64::INFINITY; 3];
+    let mut max = [f64::NEG_INFINITY; 3];
+    for r in &s.cvs {
+        for q in r {
+            for i in 0..3 {
+                if q[i] < min[i] {
+                    min[i] = q[i];
+                }
+                if q[i] > max[i] {
+                    max[i] = q[i];
+                }
+            }
+        }
+    }
+    (min, max)
+}
+
+pub fn size(s: &Surface) -> f64 {
+    let (lo, hi) = bbox(s);
+    let d = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
+    v::len(&d).max(1e-9)
+}
+
+const GX: [f64; 5] = [-0.9061798459386640, -0.5384693101056831, 0.0, 0.5384693101056831, 0.9061798459386640];
+const GW: [f64; 5] = [0.2369268850561891, 0.4786286704993665, 0.5688888888888889, 0.4786286704993665, 0.2369268850561891];
+
+/// `area(s)`: 5 × 5 Gauss–Legendre on 2 × 2 pieces of every knot-span cell.
+pub fn area(s: &Surface) -> f64 {
+    let us: Vec<f64> = crate::nurbs_basis::distinct_knots(&s.knots_u, crate::nurbs_basis::KTOL).into_iter().map(|(u, _)| u).collect();
+    let vs: Vec<f64> = crate::nurbs_basis::distinct_knots(&s.knots_v, crate::nurbs_basis::KTOL).into_iter().map(|(u, _)| u).collect();
+    let sub = |lst: &[f64]| -> Vec<(f64, f64)> {
+        let mut o = Vec::new();
+        for i in 0..lst.len().saturating_sub(1) {
+            let m = (lst[i] + lst[i + 1]) / 2.0;
+            o.push((lst[i], m));
+            o.push((m, lst[i + 1]));
+        }
+        o
+    };
+    let mut a = 0.0;
+    for (u0, u1) in sub(&us) {
+        for (v0, v1) in sub(&vs) {
+            let (hu, hv) = ((u1 - u0) / 2.0, (v1 - v0) / 2.0);
+            for ia in 0..5 {
+                for ib in 0..5 {
+                    let u = u0 + hu * (1.0 + GX[ia]);
+                    let vv = v0 + hv * (1.0 + GX[ib]);
+                    let d = derivs(s, u, vv, 1);
+                    a += GW[ia] * GW[ib] * hu * hv * v::len(&cross3(d[1][0], d[0][1]));
+                }
+            }
+        }
+    }
+    a
+}
