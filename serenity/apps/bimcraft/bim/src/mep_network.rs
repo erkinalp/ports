@@ -55,7 +55,7 @@ pub struct Graph {
     pub node_of: BTreeMap<String, String>,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Tree {
     pub root: String,
     pub order: Vec<String>,

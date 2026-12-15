@@ -53,6 +53,7 @@ pub mod libitem;
 pub mod live_shared;
 pub mod mep_carrier;
 pub mod mep_fixtures;
+pub mod mep_flow;
 pub mod mep_inline;
 pub mod mep_network;
 pub mod mep_sizing;
