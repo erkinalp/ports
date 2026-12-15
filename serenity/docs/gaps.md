@@ -83,6 +83,18 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.8, model element measure (`modeltakeoff/measure.js`), done.** `cc_takeoff::model_measure`: WELD 1e-5; `Measure` (add per
+  placed geometry with a column-major 4×4 or none, stride; triangles of no area skipped; surface; signed volume per piece,
+  |vol| added only when the piece is closed — the closed test welds within WELD on the round(p/WELD) grid and needs every
+  edge once each direction (d sum 0, count even); open count; plan/slope for uy > 0.5; upright faces |uy| < 0.5 with their
+  horizontal unit normals area-weighted cxx/cxz/czz; area-weighted centroid and exact second moments; transformed
+  vertices kept once per piece for the extents; done() → tris/bbox/surface/volume (null when open)/open/plan/slope/side/
+  sideExact (the oblique share 0.1)/run/thick/height/long (Jacobi eigenvector of the largest covariance eigenvalue; 1,0,0
+  without area)); `measure_mesh(verts, indices, stride, matrix)`. `hypot` is the V8 form (scale by max, sqrt of the
+  normalized squares). 1 test (`tests/model_measure.rs`) pinned against the JS module run under node (cube, wall, open
+  triangle, matrix, stride 6, tilted roof, two pieces, empty; floats compared within 1e-9 relative). Open: read.js,
+  rows.js, panel.js, view3d.js.
+
 - **K.8, model takeoff picking (`modeltakeoff/pick.js`), done.** `cc_takeoff::model_pick`: `ray_box` (slab test: miss,
   behind, ray inside, t=0), `ray_triangle` (Möller–Trumbore both faces, t > 1e-9, the barycentric bounds), `pick_element`
   (iterate the read.js elements: no mesh or no bbox skipped, the optional skip() filter, the bbox reject, then the

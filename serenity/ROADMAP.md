@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.takeoffcraft.42: TakeoffCraft's model element measure (K.8, modeltakeoff/measure.js) — `model_measure.rs` (WELD, Measure add/done, measure_mesh: weld/closed test, surface/volume/open, plan/slope/side/sideExact, run/thick/height/long, Jacobi long axis); 1 test pinned against the JS module run under node; full cc-takeoff suite green (43 test binaries).
 - 2026-12-15 FP14.takeoffcraft.41: TakeoffCraft's model picking (K.8, modeltakeoff/pick.js) — `model_pick.rs` (ray_box, ray_triangle, pick_element); 1 test pinned against the JS module run under node; full cc-takeoff suite green (42 test binaries).
 - 2026-12-15 FP14.takeoffcraft.40: TakeoffCraft's learn store complete (K.3, learn.js) — `learn.rs` second half (learn_symbol, symbol_used, save_set, save_repeat, forget, forget_all, merge_learn, read_learn with the i18n warnings, write_learn, the id minting); 1 test pinned against the JS module run under node with Math.random stubbed; full cc-takeoff suite green (41 test binaries).
 - 2026-12-15 FP14.takeoffcraft.39: TakeoffCraft's learn store, deterministic half (K.3, learn.js) — `learn.rs` (LEARN_LIMITS/SAME_SYMBOL/KINDS, empty_learn/learned_count, to_base64/from_base64, pack_template/unpack_template, template_ncc, set_item, set_plan, job_key, used_assemblies, with_job, rank_assemblies, learned_rows, asm_id, search_scales, repeat_used); 1 test pinned against the JS module run under node; full cc-takeoff suite green (40 test binaries).
