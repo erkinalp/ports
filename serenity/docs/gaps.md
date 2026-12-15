@@ -235,6 +235,16 @@
   `write_xlsx(sheets, title, compress, now_ms, zone)` keeps its signature and uses creator 'CadCraft', currency '$',
   the workbook and zip dated now. One test (`tests/xlsx_shared.rs`) pinned to the JS module's exact bytes (compress
   off, TZ=UTC), the STYLE table, the formula-looking text cases, the sheet names, the refs and the filter range.
+- **Pen markup cleaning (`pen-clean.js`, 0.8 EG.55), done.** `cc_markup::pen_clean`: `fields_for(entity)` — line →
+  `{type:"line", pts:[[x1,y1],[x2,y2]]}`, circle → `{type:"ellipse", rect:[cx-r,cy-r,cx+r,cy+r]}`, arc → three points
+  at a0, a0+sweep/2, a1 across its (positive) sweep, a level closed 4-gon → `{type:"rect", rect:[x0,y0,x1,y1]}`, else
+  polygon (closed) / polyline (open) when enough points — and `clean_pens(markups, opts)` → `{changes:[{id, add, kind,
+  joined}], skipped}`: pens only (not locked, ≥2 points), grouped by sheet (the `Map` order) and run through
+  `sketch::clean_sketch` with no drawing corners; a stroke the cleaner dropped, or an entity with no markup form, is
+  counted in `skipped`. 1 test (`tests/pen_clean.rs`) pinned against the JS module run under node (a mixed list across
+  two sheets: line, circle, polyline with a join, rectangle, arc, locked pen, non-pen, one-point scribble; eight
+  fields_for cases; the empty list).
+
 - **Pen sketch cleaning (`stroke-clean.js`, sketch.js, 0.8 round 2 EG.55), in part.** `cc_markup::sketch`:
   `fit_circle` (Kåsa least squares → {cx, cy, r, rms}), `clean_stroke(points, opts)` → { kind, entity, score } | null
   (the DEFAULTS orthoDeg 8/rightDeg 12/tolFrac 0.03/closeFrac 0.18; thin, the length/gap guards; the nearly-straight line
