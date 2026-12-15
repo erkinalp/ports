@@ -77,6 +77,12 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{name: step id | \"\"} → answers Studio's undo.run: the part's own next undo when the stack is where the report left it; queues the edit.done event in PartView.undo_events",
     ),
+    (
+        "part.textfields",
+        "Sketch text: anchor and angle",
+        "",
+        "{name: \"<id>@<x>@<y>@<angle>\"} → sets a text record's x, y and angle (degrees) in one undo step; the letters are unchanged",
+    ),
     ("part.undo", "Undo", "", "{}"),
     ("part.redo", "Redo", "", "{}"),
     ("part.rollto", "Roll back to here", "", "{name: feature id or name | \"end\"} → the rollback bar above that feature (one undo step)"),
@@ -919,6 +925,26 @@ impl PartView {
         if let Some(sk) = self.sketch_mut() {
             f(sk);
         }
+    }
+
+    /// A text record's anchor and turn (sketchview.js `editText` for the fields that need no new letter outlines):
+    /// `x`, `y`, `angle` (degrees). One undo step; refuses a missing text.
+    pub fn sketch_text_fields(&mut self, id: &str, x: f64, y: f64, angle: f64) -> Result<(), String> {
+        if ![x, y, angle].iter().all(|v| v.is_finite()) {
+            return Err("part.textfields: the fields must be numbers".to_string());
+        }
+        let label = tr("ui.sketch.op.text_edit");
+        self.sketch_commit(&label, false, |sk| {
+            let Some(i) = jv::arr(sk.get("texts")).iter().position(|r| jv::is_str(r.get("id"), id)) else {
+                return Err(cc_part::i18n::t("model.sketch.text.gone", &[]));
+            };
+            if let Some(r) = sk.get_mut("texts").and_then(Value::as_array_mut).and_then(|a| a.get_mut(i)) {
+                jv::set(r, "x", jv::num(x));
+                jv::set(r, "y", jv::num(y));
+                jv::set(r, "angle", jv::num(angle));
+            }
+            Ok(())
+        })
     }
 
     /// partcraft.js `status(msg)`.
@@ -2569,6 +2595,17 @@ fn run_cmd(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
             let pv = app.part.as_mut().ok_or("part.undorun: open a part first")?;
             let r = pv.undo_message("undo.run", if data.is_null() { None } else { Some(&data) }).unwrap_or(Value::Null);
             pv.note = cc_part::jv::stringify(&r);
+        }
+        "part.textfields" => {
+            let parts: Vec<&str> = name.split('@').collect();
+            if parts.len() != 4 {
+                return Err("part.textfields: name is <id>@<x>@<y>@<angle>".to_string());
+            }
+            let num = |s: &str| s.parse::<f64>().map_err(|_| format!("part.textfields: {s} is not a number"));
+            let x = num(parts[1])?;
+            let y = num(parts[2])?;
+            let angle = num(parts[3])?;
+            pv.sketch_text_fields(parts[0], x, y, angle)?;
         }
         "part.undo" => pv.undo_redo(true),
         "part.redo" => pv.undo_redo(false),

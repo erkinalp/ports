@@ -234,6 +234,34 @@ pub fn sketch_props(ui: &mut egui::Ui, pv: &mut PartView, t: &Tokens, act: &mut 
     let ents: Vec<String> = pv.sk.sel.iter().filter(|id| S::by_id(&sk, id).is_some()).cloned().collect();
     let cons: Vec<String> =
         pv.sk.sel.iter().filter(|id| S::constraints(&sk).iter().any(|c| jv::is_str(c.get("id"), id))).cloned().collect();
+    // 0.13 MW.7: the text record's fields (the panel's words/font rows need the font layout: open)
+    for id in pv.sk.sel.clone() {
+        let Some(r) = cc_part::sketch_text::text_by_id(&sk, &id) else { continue };
+        ui.label(
+            RichText::new(trv("app.sketch.text.title", &[("id", id.clone())]))
+                .strong()
+                .family(crate::theme::bold_family())
+                .color(t.text_strong),
+        );
+        ui.label(RichText::new(jv::s(r, "text")).color(t.text));
+        let (x, y, angle) = (jv::n(r, "x"), jv::n(r, "y"), jv::n(r, "angle"));
+        for (key, lab, val) in [("x", "app.sketch.text.x", x), ("y", "app.sketch.text.y", y), ("angle", "app.sketch.text.angle", angle)] {
+            let fid = format!("text:{key}:{id}");
+            let shown = cc_part::js::num_str(val);
+            if let Some(text) = crate::partpanel::field(ui, &mut pv.edits, &fid, &shown, 70.0, &tr(lab))
+                && let Ok(v) = text.trim().parse::<f64>()
+            {
+                let (nx, ny, na) = match key {
+                    "x" => (v, y, angle),
+                    "y" => (x, v, angle),
+                    _ => (x, y, v),
+                };
+                *act = cmd("part.textfields", format!("{id}@{nx}@{ny}@{na}"));
+            }
+        }
+        crate::shell::note(ui, t, &tr("app.sketch.text.note"));
+        ui.separator();
+    }
     if !ents.is_empty() {
         let names: Vec<String> = ents.iter().map(|id| entity_name(&sk, id)).collect();
         ui.label(
@@ -555,6 +583,29 @@ fn draw_sketch(painter: &egui::Painter, rect: Rect, pv: &mut PartView, p: &Pal) 
                 q.push(f);
             }
             painter.extend(egui::Shape::dashed_line(&q, Stroke::new(1.0, st.color.gamma_multiply(0.6)), 3.0, 3.0));
+        }
+    }
+    // texts: their outlines, a light fill, the anchor dot when selected (sketchview.js `drawTexts`)
+    for r in jv::arr(sk.get("texts")) {
+        let id = jv::s(r, "id");
+        let hot = ed.sel.iter().any(|s| s == id) || hover.as_deref() == Some(id);
+        let col = if ed.sel.iter().any(|s| s == id) {
+            p.sel
+        } else if hover.as_deref() == Some(id) {
+            p.hover
+        } else {
+            p.full
+        };
+        let st = Stroke::new(if hot { 2.25 } else { 1.5 }, col);
+        for loop_ in cc_part::sketch_text::text_loops(r) {
+            let pts: Vec<Pos2> = loop_.into_iter().map(to).collect();
+            if pts.len() >= 3 {
+                painter.add(egui::Shape::closed_line(pts, st));
+            }
+        }
+        if ed.sel.iter().any(|s| s == id) {
+            let at = to([jv::n(r, "x"), jv::n(r, "y")]);
+            painter.circle_filled(at, 3.5, p.sel);
         }
     }
     let loose: Vec<String> = S::loose_points(&sk).iter().map(|q| jv::s(q, "id").to_string()).collect();

@@ -125,6 +125,7 @@ enum DragKind {
     Label,
     Radius,
     Geom,
+    Text,
 }
 #[derive(Clone, Debug)]
 struct Drag {
@@ -493,6 +494,16 @@ impl SketchEd {
                     best = Some(Hit { constraint: false, id: jv::s(e, "id").to_string(), d });
                 }
             }
+            // a text is picked on its letters (inside an outline, or near it), behind a nearer line or circle
+            for r in jv::arr(sk.get("texts")) {
+                if !cc_part::sketch_text::text_hit(r, p, PICK / self.view.2) {
+                    continue;
+                }
+                let d = PICK * 0.9;
+                if best.as_ref().is_none_or(|b| d < b.d) {
+                    best = Some(Hit { constraint: false, id: jv::s(r, "id").to_string(), d });
+                }
+            }
         }
         best
     }
@@ -736,6 +747,15 @@ impl SketchEd {
         match h {
             Some(hh) if hh.id != S::ORIGIN => {
                 let sk = host.sketch();
+                if S::by_id(sk, &hh.id).is_none() {
+                    let at = self.to_sketch(x, y);
+                    if cc_part::sketch_text::text_by_id(sk, &hh.id).is_some() {
+                        self.drag =
+                            Some(Drag { kind: DragKind::Text, id: hh.id.clone(), pins: Vec::new(), from: at, start: [x, y], moved: false });
+                        return;
+                    }
+                    return;
+                }
                 let Some(e0) = S::by_id(sk, &hh.id) else { return };
                 let at = self.to_sketch(x, y);
                 let mut pins: Vec<(String, P2)> = Vec::new();
@@ -778,7 +798,11 @@ impl SketchEd {
             }
             if !d.moved {
                 d.moved = true;
-                host.drag_start(&tr(if matches!(d.kind, DragKind::Label) { "ui.sketch.op.move_dimension" } else { "ui.sketch.op.drag" }));
+                host.drag_start(&tr(match d.kind {
+                    DragKind::Label => "ui.sketch.op.move_dimension",
+                    DragKind::Text => "ui.sketch.op.text_move",
+                    _ => "ui.sketch.op.drag",
+                }));
             }
             let p = self.to_sketch(x, y);
             match d.kind {
@@ -803,6 +827,17 @@ impl SketchEd {
                     }
                     host.drag_solve(Some(&pins), None);
                 }
+                DragKind::Text => host.with_sketch(|sk| {
+                    let at = jv::arr(sk.get("texts")).iter().position(|r| jv::is_str(r.get("id"), &d.id));
+                    if let Some(i) = at
+                        && let Some(r) = sk.get_mut("texts").and_then(Value::as_array_mut).and_then(|a| a.get_mut(i))
+                    {
+                        let x0 = if d.from[0].is_finite() { jv::n(r, "x") + p[0] - d.from[0] } else { jv::n(r, "x") };
+                        let y0 = if d.from[1].is_finite() { jv::n(r, "y") + p[1] - d.from[1] } else { jv::n(r, "y") };
+                        jv::set(r, "x", jv::num(x0));
+                        jv::set(r, "y", jv::num(y0));
+                    }
+                }),
             }
             self.drag = Some(d);
             return;

@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.partcraft.43: sketch text editing UI — texts drawn and picked on their letters, dragged, and a properties block with x / y / angle (`part.textfields`); UI check clean. Open: text-font.js and the words/font/size/style/stencil rows.
 - 2026-12-15 FP14.partcraft.42: parameter panel — parameter sources and sliders in `cc_part::params` (from/slider/fav/precise fields, cleanFrom/cleanLink/cleanSlider, nozzle/plain steps, sliderStops/nearestStop/onStop/snapToNozzle, unsourced/guesses/preciseRefusal) plus the panel's source line and slider row; 2 tests (117 cc-part tests), UI check clean.
 - 2026-12-15 FP14.partcraft.41: undo report hook in `PartView` (commit/undo/redo queue edit.done, `undo_message`, part.undoprobe/part.undorun commands) and the markmenu-pc model in `cc_part::marking_menu` (CONTEXTS, DEFAULT_RINGS, context_of, ring_slots, clean_rings); 1 test (115 cc-part tests), UI check clean. Open: ring drawing/gestures, settings rows, window event bridge.
 - 2026-12-15 FP14.partcraft.40: sketch dimension labels in the part's units — `dim_geometry_units` / `label_boxes_units` (`part_units::label`, driven brackets, box width), wired through the sketch editor, hit test, label drag and edit box; UI check clean.
