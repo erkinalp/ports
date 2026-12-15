@@ -23,6 +23,7 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.67`: frame-solve runSet/totals/solve_case (one case, first order) (0.9/0.10).
 - `FP14.detailcraft.66`: frame-solve prepare (member matrices, dofs, banded Cholesky) (0.9/0.10).
 - `FP14.detailcraft.65`: frame-solve eigSym3 and banded Cholesky solveBand (0.9/0.10).
 - `FP14.detailcraft.64`: frame-solve loadSet (node forces + member load pieces) (0.9/0.10).

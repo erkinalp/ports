@@ -994,6 +994,321 @@ pub fn prepare(model: &Value, axial: Option<&Value>) -> Value {
     })
 }
 
+fn condense_loads_val(c: &Value, p: &[f64]) -> Vec<f64> {
+    let rel: Vec<usize> =
+        c.get("rel").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_u64).map(|v| v as usize).collect();
+    if rel.is_empty() {
+        return p.to_vec();
+    }
+    let keep: Vec<usize> =
+        c.get("keep").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_u64).map(|v| v as usize).collect();
+    let gm: Vec<f64> = c.get("Gm").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+    let r = rel.len();
+    let mut out = vec![0.0; 12];
+    for &i in &keep {
+        let mut s = p[i];
+        for b in 0..r {
+            s -= gm[i * r + b] * p[rel[b]];
+        }
+        out[i] = s;
+    }
+    out
+}
+/// `totals(prep, nodeF, memLoads)`: resultant of every load about the global origin [Fx,Fy,Fz,Mx,My,Mz].
+pub fn totals(prep: &Value, node_f: &[f64], mem_loads: &[Vec<Value>]) -> [f64; 6] {
+    let mut t = [0.0f64; 6];
+    fn add(t: &mut [f64; 6], p: [f64; 3], f: [f64; 3]) {
+        t[0] += f[0];
+        t[1] += f[1];
+        t[2] += f[2];
+        t[3] += p[1] * f[2] - p[2] * f[1];
+        t[4] += p[2] * f[0] - p[0] * f[2];
+        t[5] += p[0] * f[1] - p[1] * f[0];
+    }
+    let nn = prep.get("nn").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let p: Vec<[f64; 3]> = prep
+        .get("P")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|q| {
+            let a = q.as_array();
+            [
+                a.and_then(|a| a.first()).and_then(Value::as_f64).unwrap_or(0.0),
+                a.and_then(|a| a.get(1)).and_then(Value::as_f64).unwrap_or(0.0),
+                a.and_then(|a| a.get(2)).and_then(Value::as_f64).unwrap_or(0.0),
+            ]
+        })
+        .collect();
+    for nd in 0..nn {
+        let f = [node_f[6 * nd], node_f[6 * nd + 1], node_f[6 * nd + 2]];
+        add(&mut t, p.get(nd).copied().unwrap_or([0.0; 3]), f);
+        t[3] += node_f[6 * nd + 3];
+        t[4] += node_f[6 * nd + 4];
+        t[5] += node_f[6 * nd + 5];
+    }
+    for (k, e) in prep.get("mem").and_then(Value::as_array).into_iter().flatten().enumerate() {
+        let i = e.get("i").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let o = p.get(i).copied().unwrap_or([0.0; 3]);
+        let ax = e.get("ax").cloned().unwrap_or(Value::Null);
+        let ex = ax.get("ex").and_then(Value::as_array).cloned().unwrap_or_default();
+        let ey = ax.get("ey").and_then(Value::as_array).cloned().unwrap_or_default();
+        let ez = ax.get("ez").and_then(Value::as_array).cloned().unwrap_or_default();
+        let dirs = [ex, ey, ez];
+        for pz in mem_loads.get(k).map(Vec::as_slice).unwrap_or(&[]) {
+            let comp = pz.get("comp").and_then(Value::as_u64).unwrap_or(0) as usize;
+            let dir: Vec<f64> = dirs.get(comp).map(|a| a.iter().filter_map(Value::as_f64).collect()).unwrap_or_else(|| vec![0.0, 0.0, 0.0]);
+            let mut at = |x: f64, q: f64| {
+                add(
+                    &mut t,
+                    [
+                        o[0] + ax.pointer("/ex/0").and_then(Value::as_f64).unwrap_or(0.0) * x,
+                        o[1] + ax.pointer("/ex/1").and_then(Value::as_f64).unwrap_or(0.0) * x,
+                        o[2] + ax.pointer("/ex/2").and_then(Value::as_f64).unwrap_or(0.0) * x,
+                    ],
+                    [dir[0] * q, dir[1] * q, dir[2] * q],
+                );
+            };
+            if pz.get("kind").and_then(Value::as_str) == Some("point") {
+                at(gv(pz, "a"), gv(pz, "P"));
+            } else {
+                let a = gv(pz, "a");
+                let b = gv(pz, "b");
+                let h = (b - a) / 2.0;
+                for (g, wt) in GAUSS4 {
+                    let x = a + h * (g + 1.0);
+                    at(x, (gv(pz, "w1") + (gv(pz, "w2") - gv(pz, "w1")) * (x - a) / (b - a)) * wt * h);
+                }
+            }
+        }
+    }
+    t
+}
+/// `runSet(prep, { entries })` frame-only: solve one load set (u, ends, reactions, loads, applied, reacted), with one
+/// step of iterative refinement. Shell/second-order sets are not in this slice.
+pub fn run_set(prep: &Value, entries: &Value) -> Value {
+    let mem = prep.get("mem").and_then(Value::as_array).cloned().unwrap_or_default();
+    let nn = prep.get("nn").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let n = prep.get("n").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let eq: Vec<i64> = prep.get("eq").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_i64).collect();
+    let model = prep.get("model").cloned().unwrap_or(json!({}));
+    let ls = load_set(prep, entries);
+    let node_f: Vec<f64> = ls["nodeF"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+    let mem_loads: Vec<Vec<Value>> =
+        ls["memLoads"].as_array().into_iter().flatten().map(|a| a.as_array().cloned().unwrap_or_default()).collect();
+    let mut fvec = vec![0.0f64; n];
+    let mut pcs: Vec<(Vec<f64>, Vec<f64>)> = Vec::new();
+    for (k, e) in mem.iter().enumerate() {
+        let l = e.pointer("/ax/L").and_then(Value::as_f64).unwrap_or(0.0);
+        let mut p = vec![0.0f64; 12];
+        for pz in mem_loads.get(k).map(Vec::as_slice).unwrap_or(&[]) {
+            let ep = equivalent_loads(pz, l);
+            if let Some(a) = ep.as_array() {
+                for i in 0..12 {
+                    p[i] += a.get(i).and_then(Value::as_f64).unwrap_or(0.0);
+                }
+            }
+        }
+        let cp = condense_loads_val(e.get("c").unwrap_or(&Value::Null), &p);
+        pcs.push((p, cp));
+    }
+    let mut fg = node_f.clone();
+    for (k, e) in mem.iter().enumerate() {
+        let t: Vec<f64> = e.get("T").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+        let i = e.get("i").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let j = e.get("j").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let cp = &pcs[k].1;
+        for blk in 0..4 {
+            for r in 0..3 {
+                let mut s = 0.0;
+                for a in 0..3 {
+                    s += t[a * 3 + r] * cp[blk * 3 + a];
+                }
+                fg[6 * if blk < 2 { i } else { j } + (blk % 2) * 3 + r] += s;
+            }
+        }
+    }
+    for q in 0..6 * nn {
+        if eq.get(q).copied().unwrap_or(-1) >= 0 {
+            fvec[eq[q] as usize] += fg[q];
+        }
+    }
+    for q in 0..6 * nn {
+        if prep.get("idle").and_then(|a| a.get(q)).is_some_and(|v| v == &json!(1)) && fg[q].abs() > 1e-9 {
+            return json!({ "error": { "code": "mechanism", "node": model.pointer(&format!("/nodes/{}", q / 6)).and_then(|n| n.get("id")).cloned().unwrap_or(Value::Null), "dof": q % 6 } });
+        }
+    }
+    for rs in prep.get("rotSprings").and_then(Value::as_array).into_iter().flatten() {
+        let nd = rs.get("n").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let v: Vec<f64> = rs.get("v").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+        let m = v.first().copied().unwrap_or(0.0) * fg[6 * nd + 3]
+            + v.get(1).copied().unwrap_or(0.0) * fg[6 * nd + 4]
+            + v.get(2).copied().unwrap_or(0.0) * fg[6 * nd + 5];
+        if m.abs() > 1e-6 {
+            let mut dof = 0usize;
+            for a in 0..3 {
+                if v[a].abs() > v[dof].abs() {
+                    dof = a;
+                }
+            }
+            return json!({ "error": { "code": "mechanism", "node": model.pointer(&format!("/nodes/{nd}")).and_then(|n| n.get("id")).cloned().unwrap_or(Value::Null), "dof": 3 + dof } });
+        }
+    }
+    let back = |x: &[f64]| -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+        let mut u = vec![0.0; 6 * nn];
+        for q in 0..6 * nn {
+            if eq.get(q).copied().unwrap_or(-1) >= 0 {
+                u[q] = x[eq[q] as usize];
+            }
+        }
+        let mut ends = vec![0.0; 12 * mem.len()];
+        let mut reactions = vec![0.0; 6 * nn];
+        for (k, e) in mem.iter().enumerate() {
+            let t: Vec<f64> = e.get("T").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+            let i = e.get("i").and_then(Value::as_u64).unwrap_or(0) as usize;
+            let j = e.get("j").and_then(Value::as_u64).unwrap_or(0) as usize;
+            let mut ul = [0.0f64; 12];
+            for blk in 0..4 {
+                let base = 6 * if blk < 2 { i } else { j } + (blk % 2) * 3;
+                for a in 0..3 {
+                    ul[blk * 3 + a] = t[a * 3] * u[base] + t[a * 3 + 1] * u[base + 1] + t[a * 3 + 2] * u[base + 2];
+                }
+            }
+            let kc: Vec<f64> = e.pointer("/c/k").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect();
+            let cp = &pcs[k].1;
+            for r in 0..12 {
+                let mut s = -cp[r];
+                for q in 0..12 {
+                    s += kc[r * 12 + q] * ul[q];
+                }
+                ends[12 * k + r] = s;
+            }
+            for rr in e.pointer("/c/rel").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_u64) {
+                ends[12 * k + rr as usize] = 0.0;
+            }
+            for blk in 0..4 {
+                for r in 0..3 {
+                    let mut s = 0.0;
+                    for a in 0..3 {
+                        s += t[a * 3 + r] * ends[12 * k + blk * 3 + a];
+                    }
+                    reactions[6 * if blk < 2 { i } else { j } + (blk % 2) * 3 + r] += s;
+                }
+            }
+        }
+        for q in 0..6 * nn {
+            reactions[q] -= node_f[q];
+        }
+        (u, ends, reactions)
+    };
+    let x = solve_band(prep, &fvec);
+    let (mut u, mut ends, mut reactions) = back(&x);
+    if prep.get("rotSprings").and_then(Value::as_array).is_none_or(Vec::is_empty) {
+        let mut r = vec![0.0; n];
+        let mut big = 0.0f64;
+        let mut refv = 0.0f64;
+        let spr = |q: usize| -> bool {
+            model.get("supports").and_then(Value::as_array).into_iter().flatten().any(|s| {
+                let nd = s
+                    .get("node")
+                    .and_then(Value::as_str)
+                    .and_then(|id| prep.pointer(&format!("/idx/{id}")))
+                    .and_then(Value::as_u64)
+                    .map(|v| v as usize);
+                nd == Some(q / 6) && s.get("k").and_then(|k| k.get(q % 6)).and_then(Value::as_f64).is_some_and(|v| v != 0.0)
+            })
+        };
+        for q in 0..6 * nn {
+            if eq.get(q).copied().unwrap_or(-1) >= 0 && prep.get("idle").and_then(|a| a.get(q)).is_none_or(|v| v == &json!(0)) && !spr(q) {
+                r[eq[q] as usize] = -reactions[q];
+                big = big.max(r[eq[q] as usize].abs());
+            }
+        }
+        for i in 0..n {
+            refv = refv.max(fvec[i].abs());
+        }
+        if big > 1e-13 * if refv > 0.0 { refv } else { 1.0 } {
+            let dx = solve_band(prep, &r);
+            let mut x2 = vec![0.0; n];
+            for i in 0..n {
+                x2[i] = x[i] + dx[i];
+            }
+            let (u2, e2, r2) = back(&x2);
+            let mut big2 = 0.0f64;
+            for q in 0..6 * nn {
+                if eq.get(q).copied().unwrap_or(-1) >= 0
+                    && prep.get("idle").and_then(|a| a.get(q)).is_none_or(|v| v == &json!(0))
+                    && !spr(q)
+                {
+                    big2 = big2.max(r2[q].abs());
+                }
+            }
+            if big2 < big {
+                u = u2;
+                ends = e2;
+                reactions = r2;
+            }
+        }
+    }
+    let supported = |q: usize| -> bool {
+        model.get("supports").and_then(Value::as_array).into_iter().flatten().any(|s| {
+            let nd = s
+                .get("node")
+                .and_then(Value::as_str)
+                .and_then(|id| prep.pointer(&format!("/idx/{id}")))
+                .and_then(Value::as_u64)
+                .map(|v| v as usize);
+            nd == Some(q / 6)
+                && (s.get("fix").and_then(|f| f.get(q % 6)).is_some_and(|v| crate::js::truthy(Some(v)))
+                    || s.get("k").and_then(|k| k.get(q % 6)).and_then(Value::as_f64).is_some_and(|v| v != 0.0))
+        })
+    };
+    for q in 0..6 * nn {
+        if !supported(q) {
+            reactions[q] = 0.0;
+        }
+    }
+    let applied = totals(prep, &node_f, &mem_loads);
+    let p: Vec<[f64; 3]> = prep
+        .get("P")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|q| {
+            let a = q.as_array();
+            [
+                a.and_then(|a| a.first()).and_then(Value::as_f64).unwrap_or(0.0),
+                a.and_then(|a| a.get(1)).and_then(Value::as_f64).unwrap_or(0.0),
+                a.and_then(|a| a.get(2)).and_then(Value::as_f64).unwrap_or(0.0),
+            ]
+        })
+        .collect();
+    let mut reacted = [0.0f64; 6];
+    for nd in 0..nn {
+        let [x0, y0, z0] = p.get(nd).copied().unwrap_or([0.0; 3]);
+        let r = &reactions[6 * nd..6 * nd + 6];
+        reacted[0] += r[0];
+        reacted[1] += r[1];
+        reacted[2] += r[2];
+        reacted[3] += r[3] + y0 * r[2] - z0 * r[1];
+        reacted[4] += r[4] + z0 * r[0] - x0 * r[2];
+        reacted[5] += r[5] + x0 * r[1] - y0 * r[0];
+    }
+    json!({ "u": u, "ends": ends, "reactions": reactions, "loads": mem_loads, "applied": applied, "reacted": reacted })
+}
+/// `solveFrame` for one case (frame-only): prepare + runSet. Combined sets and second order follow later.
+pub fn solve_case(model: &Value, entries: &Value) -> Value {
+    let prep = prepare(model, None);
+    if prep.get("error").is_some_and(|e| !e.is_null()) {
+        return json!({ "ok": false, "error": prep["error"] });
+    }
+    let r = run_set(&prep, entries);
+    if r.get("error").is_some_and(|e| !e.is_null()) {
+        return json!({ "ok": false, "error": r["error"] });
+    }
+    json!({ "ok": true, "prep": prep, "result": r })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

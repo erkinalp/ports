@@ -327,6 +327,11 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   mechanism diagnostics, loose-node warnings; returns prep fields (mem, idx, P, nn, n, band, B, L, eq, held, idle, spring,
   edofs, rotSprings). 1 test against node prepare oracle (nn 3, n 6, band 5, B 6, L first 30, held/eq/idle). Open:
   prepareShell/plate solve and solveFrame.
+- **D69, frame-solve runSet and totals (FP14.detailcraft.67).** `cc_detail::frame_solve` adds `totals` (resultant of node and
+  member loads about the origin), `run_set(prep, entries)` (loadSet, equivalentLoads, condensed loads, global F from T,
+  idle-dof/rotation spring mechanism checks, banded solve, back-substitution to u/ends/reactions, one iterative
+  refinement, supported-reaction filter, applied/reacted) and a `solve_case` wrapper for one case. 1 test against node
+  solveFrame oracle for a cantilever: u 0.005208333333333333 / 0.0000078125, ends 1000/-1e6, reactions and totals.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
