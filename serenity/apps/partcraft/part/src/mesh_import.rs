@@ -442,6 +442,86 @@ pub fn report_lines(report: &Report, notes: &[Note]) -> Vec<Note> {
     out
 }
 
+/// `sealedMesh({positions, indices})`: a mesh that arrives closed is checked, not repaired — every directed edge must
+/// run back along a neighbour once, and the report counts open edges, edges used twice the same way (non-manifold)
+/// and connected shells (by shared points).
+pub fn sealed_mesh(positions: &[f64], indices: &[u32]) -> Result<Report, MeshError> {
+    let nt = indices.len() / 3;
+    let nv = positions.len() / 3;
+    if nt == 0 {
+        return Err(MeshError::key("mesh.err.empty"));
+    }
+    let nvf = nv as f64;
+    let mut fwd = Vec::with_capacity(nt.saturating_mul(3));
+    let mut rev = Vec::with_capacity(nt.saturating_mul(3));
+    for t in 0..nt {
+        for k in 0..3usize {
+            let a = indices.get(t * 3 + k).copied().unwrap_or(0) as f64;
+            let b = indices.get(t * 3 + (k + 1) % 3).copied().unwrap_or(0) as f64;
+            fwd.push(a * nvf + b);
+            rev.push(b * nvf + a);
+        }
+    }
+    fwd.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    rev.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let mut open = 0i64;
+    let mut non_manifold = 0i64;
+    let mut j = 0usize;
+    for i in 0..fwd.len() {
+        let cur = fwd.get(i).copied().unwrap_or(f64::NAN);
+        if i > 0 && fwd.get(i - 1).copied() == Some(cur) {
+            non_manifold += 1;
+            continue;
+        }
+        while rev.get(j).copied().is_some_and(|x| x < cur) {
+            j += 1;
+        }
+        if rev.get(j).copied() != Some(cur) {
+            open += 1;
+        }
+    }
+    // connected pieces by shared points (union-find over the vertices)
+    let mut up: Vec<usize> = (0..nv).collect();
+    fn find(up: &mut [usize], mut x: usize) -> usize {
+        while up.get(x).copied() != Some(x) {
+            let p = up.get(x).copied().unwrap_or(x);
+            let pp = up.get(p).copied().unwrap_or(p);
+            if let Some(slot) = up.get_mut(x) {
+                *slot = pp;
+            }
+            x = pp;
+        }
+        x
+    }
+    for t in 0..nt {
+        let a = find(&mut up, indices.get(t * 3).copied().unwrap_or(0) as usize);
+        for k in 1..3usize {
+            let b = find(&mut up, indices.get(t * 3 + k).copied().unwrap_or(0) as usize);
+            if a != b {
+                if let Some(slot) = up.get_mut(b) {
+                    *slot = a;
+                }
+            }
+        }
+    }
+    let mut roots: Vec<usize> = Vec::new();
+    for t in 0..nt {
+        let r = find(&mut up, indices.get(t * 3).copied().unwrap_or(0) as usize);
+        if !roots.contains(&r) {
+            roots.push(r);
+        }
+    }
+    Ok(Report {
+        vertices: nv as i64,
+        triangles: nt as i64,
+        open_edges: open,
+        non_manifold,
+        shells: roots.len() as i64,
+        closed: open == 0 && non_manifold == 0,
+        ..Report::default()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -515,5 +595,26 @@ mod tests {
         let keys: Vec<&str> = ls.iter().map(|n| n.key).collect();
         assert_eq!(keys, vec!["mesh.note.skipped_faces", "mesh.rep.holes_left", "mesh.rep.non_manifold"]);
         assert_eq!(ls.get(1).map(|n| n.vars.clone()), Some(vec![("n", 1.0), ("edges", 3.0)]));
+    }
+
+    #[test]
+    fn a_sealed_mesh_is_checked_not_repaired() {
+        let pos = vec![0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0];
+        let closed_idx = vec![0, 2, 1, 0, 1, 3, 0, 3, 2, 1, 2, 3];
+        let r = sealed_mesh(&pos, &closed_idx).unwrap_or_default();
+        assert_eq!((r.vertices, r.triangles, r.open_edges, r.non_manifold, r.shells, r.closed), (4, 4, 0, 0, 1, true));
+        let open_idx = vec![0, 2, 1, 0, 1, 3];
+        let r = sealed_mesh(&pos, &open_idx).unwrap_or_default();
+        assert!(!r.closed && r.open_edges > 0 && r.shells == 1);
+        assert_eq!(sealed_mesh(&pos, &[]).err().map(|e| e.key), Some("mesh.err.empty"));
+        // two separate closed tetrahedra: two shells
+        let mut two = closed_idx.clone();
+        for &i in &closed_idx {
+            two.push(i + 4);
+        }
+        let mut pos2 = pos.clone();
+        pos2.extend(pos.iter().map(|x| x + 1.0));
+        let r = sealed_mesh(&pos2, &two).unwrap_or_default();
+        assert_eq!((r.shells, r.closed), (2, true));
     }
 }
