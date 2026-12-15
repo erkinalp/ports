@@ -77,6 +77,7 @@ pub mod tasks;
 pub mod textsearch;
 pub mod textselect;
 pub mod titleblock;
+pub mod uiutil;
 pub mod undo_report;
 pub mod unitprefs;
 pub mod units;

@@ -115,6 +115,12 @@
   nothing fits) and `default_unit` (the star when offered, else the fallback). One test (`tests/unitprefs.rs`) pinned
   against the JS module run under node. Open: the DOM dialog (`unit-settings.js`), `onUnitsChange` and fillSelect/
   limitSelect.
+- **M.13 (in part), the shared ui-util text helpers (0.11 PERF.74).** `cc_markup::uiutil` is the pure part of
+  `ui-util-core.js`: `bytes` ("0 B", "1023 B", "1 KB" (n / 1024 to 0 decimals), "1.0 MB" (n / 1048576 to 1 decimal)),
+  `locale_number` (Number(n).toLocaleString('en-US'): thousands separators, at most 3 decimals, trailing zeros dropped,
+  "NaN") and `fmt` (a coordinate or length: |n| < 1e-10 to 0, 4 decimals, no trailing zeros, '' when not finite). One
+  test (`tests/uiutil.rs`) pinned against the JS module run under node (FP14.markupcraft.22). Open: `makeEl`,
+  `fillDlWith`, `frame` (DOM).
 
 ## MarkupCraft 0.14.0 (forward-port)
 

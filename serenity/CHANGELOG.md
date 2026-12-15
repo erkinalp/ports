@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the shared ui-util text helpers
+
+- **`cc_markup::uiutil`** (`ui-util-core.js`, 0.11 PERF.74, the pure part): `bytes`, `locale_number` (en-US grouping,
+  at most 3 decimals) and `fmt` (a coordinate or length: 4 decimals, no trailing zeros; empty when not finite).
+- **Tests**: `apps/markupcraft/markup/tests/uiutil.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the unit preferences
 
 - **`cc_markup::unitprefs`** (`unit-prefs.js`, 0.7 UNITS): `UnitPrefs` with the `cc-units` stored text (`from_stored` /
