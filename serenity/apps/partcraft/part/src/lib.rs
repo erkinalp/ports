@@ -94,6 +94,7 @@ pub mod spline;
 pub mod start_offset;
 pub mod stdparts;
 pub mod threads;
+pub mod thin_region;
 pub mod typed_size;
 pub mod twist_mesh;
 pub mod undo_report;

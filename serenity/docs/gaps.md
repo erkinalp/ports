@@ -126,6 +126,23 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
 
 ## PartCraft against 0.14.0
 
+- **P9.1, thin-region.js — offsetting a sketch's outlines (FP14.partcraft.29).** `cc_part::thin_region` ports `chains_of`
+  (the sketch's non-construction lines / arcs / circles / splines as open and closed chains walked end to end, end nodes
+  within 10× the sketch tolerance, loose ends first, branches, zero-length lines and circles without size refused with
+  their words), `reverse_chain`, `chords` / `chords_of` / `chain_points` (lines, arcs, circles, splines with
+  `sketch-spline`'s tessellation, fitted offset splines, `poly` pieces), `signed_area`, `point_in`, `straight_corners`,
+  `offset_chain` (left offset, mitered corners by `sketch_intersect` where lines and circles meet, fitted splines for
+  `splinePoints: 0`, polyline splines for `splinePoints` > 0, the inside-out line / arc checks; `Refuse::Fold` /
+  `Refuse::SplineCorner`), `polys_touch` (sorted edge sweep with the shared-corner exception), `offset_holds` (fine base
+  sampling with chord and spline slack), `thin_sketch` (side `in` / `out` / `mid` walls of closed loops and open chains
+  closed by their end lines `_c0` / `_c1`, kept curves, generated `tp<N>` points and their entities, the text, too-thick,
+  spline-corner and overlap refusals) and `thin_feature` (clears picked regions). 4 unit tests pinned against the JS
+  module run under node (triangle in / out / mid, open chain, circle, arc, chains of lines and circles, mitred offset,
+  signed area / point-in / touch, fold refusal, region clearing); 95 cc-part tests. Open: sketch text loops
+  (`sketch-text.js` `allTextLoops` is not ported — `chains_of` ignores `sk.texts`; `thin_sketch` refuses a sketch with
+  text as the JS does), `taper-mesh.js` (`taperLoops`, `levelOf`, `taperPoints`, `taperSolid`, `taperSurfs`) and the
+  kernel callers (`thinFeature` in extrude / revolve, thin wall and taper features), the rest of P9.
+
 - **P7.9, meshimport.js's STL and OBJ readers (FP14.partcraft.18).** `cc_part::mesh_import` ports `meshFormat`
   (extension then the zip magic), `readStl` (binary when 84 + 50 n equals the size; ASCII `solid`/`vertex`/`endloop`
   scan with the number scanner; `mesh.err.too_big`, `.too_many`, `.empty`, `.stl_size`, `.stl_bad`, and the
