@@ -201,7 +201,13 @@
   write loses nothing). `amend` (a typed value on top of a drag: still one step), `begin`/`sync` (an open step filled
   by what changed, closed by `close`; the counted-bytes bookkeeping), `capture`/`restore` (the record for an app with
   its own stacks) are in too (FP14.markupcraft.35). Two tests (`tests/history.rs`) pinned against the JS module run
-  under node. Open: the journal (`journal.js`) and the ids/ifc-journal modules.
+  under node. The journal's pure side is in (FP14.markupcraft.36): `cc_markup::journal` — `base(h, meta)` (kind "chunks",
+  v 1, the chunk pairs, the bytes, the rev to commit), `delta(h, meta)` (kind "chunks-delta", v 1, set pairs, del keys,
+  the bytes, None when nothing changed), `commit_base`/`commit_delta`, `fold_chunks(base, deltas)` (a base and its
+  deltas folded, "Not a chunk copy." / "Not a chunk change."), `recover_extras(rec)` (the x: chunks) and
+  `recover_state(rec, spec)` (the joined state). One test (`tests/journal.rs`) pinned against the JS module run under
+  node. Open: `objectJournal` / `followJournal` (async get/identity closures and the app's hooks) and the ids /
+  ifc-journal modules.
 
 ## MarkupCraft 0.14.0 (forward-port)
 

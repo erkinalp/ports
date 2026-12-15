@@ -59,6 +59,7 @@ pub mod history;
 pub mod holes;
 pub mod i18n;
 pub mod imagestamp;
+pub mod journal;
 pub mod js;
 pub mod json;
 pub mod link;

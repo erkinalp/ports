@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the chunk journal
+
+- **`cc_markup::journal`** (`history/journal.js`, the pure side — 0.10 PERF.24): `base` (the base copy: kind "chunks",
+  v 1, chunk pairs, bytes, rev), `delta` (kind "chunks-delta", set/del, bytes, None when clean), `commit_base` /
+  `commit_delta`, `fold_chunks`, `recover_extras` and `recover_state`.
+- **Tests**: `apps/markupcraft/markup/tests/journal.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: amend, open steps and capture
 
 - **`cc_markup::history`** further (`history/history.js`): `amend` (an edit on top of the newest step: one step still),
