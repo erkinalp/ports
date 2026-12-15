@@ -115,3 +115,27 @@ fn curve_closest_and_constructors() {
     assert!(same_curve(&l, &l, 1e-9, 16));
     assert!(same_curve(&l, &reverse(&l), 1e-9, 16), "a curve and its reverse are the same curve");
 }
+
+#[test]
+fn curve_degree_ops() {
+    let q = clean_curve(2, &[0.0, 0.0, 0.0, 1.0, 1.0, 1.0], &[[0.0, 0.0, 0.0], [1.0, 1.0, 0.0], [2.0, 0.0, 0.0]], None, MAX_CVS, MAX_DEG)
+        .unwrap();
+    let pieces = decompose(&q).unwrap();
+    assert_eq!(pieces.len(), 1, "a Bézier curve is one piece");
+    assert_eq!(pieces[0].deg, 2);
+    // degree elevation keeps the curve's points (no knot removal yet, but the shape is the same)
+    let e = elevate(&q, 1).unwrap();
+    assert_eq!(e.deg, 3);
+    for u in [0.0, 0.25, 0.5, 0.75, 1.0] {
+        assert!(close3(point(&e, u), point(&q, u), 1e-12), "elevated point at {u}");
+    }
+    // reducing the elevated cubic recovers the quadratic's points
+    let (r, err) = reduce(&e, 1e-9).expect("a raised quadratic reduces back");
+    assert_eq!(r.deg, 2);
+    assert!(err < 1e-12);
+    for u in [0.0, 0.25, 0.5, 0.75, 1.0] {
+        assert!(close3(point(&r, u), point(&q, u), 1e-9), "reduced point at {u}");
+    }
+    assert!(reduce(&q, 1e-12).is_none(), "a real quadratic does not reduce to a straight line");
+    assert_eq!(elevate(&q, 14).err(), Some("nurbs.err.degree"), "above MAX_DEG");
+}

@@ -661,3 +661,159 @@ pub fn same_curve(a: &Curve, b: &Curve, tol: f64, samples: usize) -> bool {
     }
     true
 }
+
+/// `decompose(c)`: the curve as its Bézier pieces (one clamped curve per span, on that span's own interval).
+pub fn decompose(c: &Curve) -> Result<Vec<Curve>, &'static str> {
+    let p = c.deg;
+    let ks0 = distinct_knots(&c.knots, crate::nurbs_basis::KTOL);
+    let mut full = no_copy(c);
+    for (u, m) in ks0.iter().skip(1).take(ks0.len().saturating_sub(2)) {
+        if *m < p {
+            full = insert_knot(&full, *u, p - *m)?;
+        }
+    }
+    let pw = hcvs(&full);
+    let ks = distinct_knots(&full.knots, crate::nurbs_basis::KTOL);
+    let mut out = Vec::new();
+    for s in 0..ks.len().saturating_sub(1) {
+        let (a, b) = (ks[s].0, ks[s + 1].0);
+        let seg = pw[s * p..(s * p + p + 1).min(pw.len())].to_vec();
+        let mut knots = vec![a; p + 1];
+        knots.extend(vec![b; p + 1]);
+        out.push(from_h(p, &knots, &seg));
+    }
+    Ok(out)
+}
+
+/// Bézier pieces (homogeneous, sharing ends) back into one curve; interior knots have multiplicity p.
+fn assemble(p: usize, pieces: &[Vec<[f64; 4]>], breaks: &[f64]) -> Curve {
+    let mut knots = vec![*breaks.first().unwrap_or(&0.0); p + 1];
+    for s in 1..breaks.len().saturating_sub(1) {
+        for _ in 0..p {
+            knots.push(breaks[s]);
+        }
+    }
+    knots.extend(vec![*breaks.last().unwrap_or(&1.0); p + 1]);
+    let mut pw: Vec<[f64; 4]> = Vec::new();
+    for (s, seg) in pieces.iter().enumerate() {
+        let start = if s > 0 { 1 } else { 0 };
+        for q in seg.iter().skip(start) {
+            pw.push(*q);
+        }
+    }
+    from_h(p, &knots, &pw)
+}
+
+/// `elevate(c, t)`: the same curve of degree p + t (Bézier pieces raised with eq. 5.36 and assembled). Open: the knot
+/// removal the JS does afterwards.
+pub fn elevate(c: &Curve, t: usize) -> Result<Curve, &'static str> {
+    if t == 0 {
+        let (a, b) = domain(c);
+        return Ok(reparam(c, a, b));
+    }
+    let p = c.deg;
+    let ph = p + t;
+    if ph > MAX_DEG {
+        return Err("nurbs.err.degree");
+    }
+    let orig = distinct_knots(&c.knots, crate::nurbs_basis::KTOL);
+    let breaks: Vec<f64> = orig.iter().map(|(u, _)| *u).collect();
+    let pieces = decompose(c)?;
+    let mut raised: Vec<Vec<[f64; 4]>> = Vec::new();
+    for b in &pieces {
+        let pp = hcvs(b);
+        let mut q: Vec<[f64; 4]> = Vec::new();
+        for i in 0..=ph {
+            let mut acc = [0.0; 4];
+            let lo = i.saturating_sub(t);
+            let hi = p.min(i);
+            for j in lo..=hi {
+                let f = binomial(p, j as i64) * binomial(t, (i - j) as i64) / binomial(ph, i as i64);
+                if let Some(pj) = pp.get(j) {
+                    for k in 0..4 {
+                        acc[k] += pj[k] * f;
+                    }
+                }
+            }
+            q.push(acc);
+        }
+        raised.push(q);
+    }
+    Ok(assemble(ph, &raised, &breaks))
+}
+
+/// `reduce(c, tol)`: one degree lower when the curve moves no more than `tol`; the error is the bound from re-elevating
+/// the Bézier pieces. Open: the knot removal the JS does afterwards.
+pub fn reduce(c: &Curve, tol: f64) -> Option<(Curve, f64)> {
+    let p = c.deg;
+    if p < 2 {
+        return None;
+    }
+    let orig = distinct_knots(&c.knots, crate::nurbs_basis::KTOL);
+    let breaks: Vec<f64> = orig.iter().map(|(u, _)| *u).collect();
+    let pieces = decompose(c).ok()?;
+    let q = p - 1;
+    let mut err = 0.0_f64;
+    let mut reduced: Vec<Vec<[f64; 4]>> = Vec::new();
+    for b in &pieces {
+        let pp = hcvs(b);
+        let mut l = vec![[0.0; 4]; p];
+        let mut r = vec![[0.0; 4]; p];
+        l[0] = pp[0];
+        for i in 1..p {
+            let al = i as f64 / p as f64;
+            let prev = l[i - 1];
+            l[i] = [
+                (pp[i][0] - prev[0] * al) / (1.0 - al),
+                (pp[i][1] - prev[1] * al) / (1.0 - al),
+                (pp[i][2] - prev[2] * al) / (1.0 - al),
+                (pp[i][3] - prev[3] * al) / (1.0 - al),
+            ];
+        }
+        r[q] = pp[p];
+        for i in (0..q).rev() {
+            let al = (i + 1) as f64 / p as f64;
+            let next = r[i + 1];
+            r[i] = [
+                (pp[i + 1][0] - next[0] * (1.0 - al)) / al,
+                (pp[i + 1][1] - next[1] * (1.0 - al)) / al,
+                (pp[i + 1][2] - next[2] * (1.0 - al)) / al,
+                (pp[i + 1][3] - next[3] * (1.0 - al)) / al,
+            ];
+        }
+        let mut qq: Vec<[f64; 4]> = Vec::new();
+        for i in 0..=q {
+            let lam = if q > 0 { i as f64 / q as f64 } else { 0.5 };
+            qq.push([
+                l[i][0] * (1.0 - lam) + r[i][0] * lam,
+                l[i][1] * (1.0 - lam) + r[i][1] * lam,
+                l[i][2] * (1.0 - lam) + r[i][2] * lam,
+                l[i][3] * (1.0 - lam) + r[i][3] * lam,
+            ]);
+        }
+        qq[0] = pp[0];
+        qq[q] = pp[p];
+        for i in 0..=p {
+            let a = i as f64 / p as f64;
+            let e = if i == 0 {
+                qq[0]
+            } else if i == p {
+                qq[q]
+            } else {
+                [
+                    qq[i - 1][0] * a + qq[i][0] * (1.0 - a),
+                    qq[i - 1][1] * a + qq[i][1] * (1.0 - a),
+                    qq[i - 1][2] * a + qq[i][2] * (1.0 - a),
+                    qq[i - 1][3] * a + qq[i][3] * (1.0 - a),
+                ]
+            };
+            let d = [e[0] / e[3] - pp[i][0] / pp[i][3], e[1] / e[3] - pp[i][1] / pp[i][3], e[2] / e[3] - pp[i][2] / pp[i][3]];
+            err = err.max(v::len(&d));
+        }
+        reduced.push(qq);
+    }
+    if err > tol {
+        return None;
+    }
+    Some((assemble(q, &reduced, &breaks), err))
+}

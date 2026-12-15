@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 78
+
+- `FP14.modelcraft.78`: **cc-nurbs decompose, elevate and reduce** (0.8 SU.747b): `decompose` (Bézier pieces of each span),
+  `elevate` (eq. 5.36 degree raise per piece, assembled) and `reduce` (eq. 5.41/5.42 piece reduction with the
+  re-elevation error bound, None over tol); test checks one-piece decomposition, an elevated quadratic's points, the
+  reduced cubic recovering the quadratic (error < 1e-12), a real quadratic refusing to reduce, and MAX_DEG. Open:
+  removeKnot (A5.8) and the knot-removal pass after elevate/reduce, join, surface.js, maps/comb/isoLines/deviation and
+  the meshes.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 77
 
 - `FP14.modelcraft.77`: **cc-nurbs closestParam and curve constructors** (0.8 SU.747b): `closest_param` (samples every
