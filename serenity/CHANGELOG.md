@@ -21,6 +21,17 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: bid packages, leveling and awards
+
+- **`cc_takeoff::level`** (`apps/takeoffcraft/takeoff/src/level.rs`, TakeoffCraft 0.14.0's `level.js`, 0.6 LC.13):
+  `pkg_of`, `clean_bid`/`clean_bids`, `bid_packages` (by CSI division, items with qty/unit/cost and their sheets, sorted
+  with the no-CSI package last), `leveling` (plugs for the left-out items at our cost, leveled amount, diff, the low
+  bid), `package_csv` (a subcontractor's scope with no prices, guarded cells), `add_bid` / `update_bid` / `remove_bid`
+  (one undo step each; the package cannot change; an award on a removed bid goes), `clean_awards` and `set_award`.
+- **Tests**: `tests/level.rs` — 2 tests (packages and the scope CSV; bids, leveling, undo, tampered list, awards). The
+  full cc-takeoff suite passes.
+- **Open**: `apply_awards` (the chosen bid in the estimate), `merge_review`/the requests, the bid panel and commands.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: quantities from another app
 
 - **`cc_takeoff::fixedqty`** (`apps/takeoffcraft/takeoff/src/fixedqty.rs`, TakeoffCraft 0.14.0's `fixedqty.js`, 0.6 TK.5+ /

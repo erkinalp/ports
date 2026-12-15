@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.takeoffcraft.15: TakeoffCraft's bid packages, leveling and awards, in part — `level.rs` (clean_bid(s), bid_packages, leveling with plugs/low, package_csv, add/update/remove bid, clean_awards, set_award); 2 level tests pass and the full cc-takeoff suite is green. apply_awards, merge_review and the panel are open.
 - 2026-12-15 FP14.takeoffcraft.14: TakeoffCraft's quantities from another app — `fixedqty.rs` (read_quantities, find_imported, import_quantities one undo step with typed quantities / count items and origins, origin_text); 2 tests pinned against the JS module run under node pass and the full cc-takeoff suite is green.
 - 2026-12-15 FP14.takeoffcraft.13: TakeoffCraft's given counts and the typed quantity in its bid area — `quantities` Q.fixed with the area/exclude filter, count `given` + origin in `normal_item`/estimate/update, item vars using the filtered qty; 4 fixed_items tests pass and the full cc-takeoff suite is green.
 - 2026-12-15 FP14.takeoffcraft.12: TakeoffCraft 0.6's typed quantities — the `fixed` item type in `model.rs` (qty, bid area, origin, no marks, no conditions, vars Q, units LS EA CY m³ …, estimate row at its quantity with origin; guards and area cleanup); 3 tests pass and the full cc-takeoff suite is green. `fixedqty`/tag-schedule imports and bid leveling build on it next.

@@ -16,6 +16,18 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   1,441 es-MX keys) are laid over the frozen 0.5 catalogs. Open: the Properties/Pages labels and the summary
   workbook/report columns. `cargo check -p cc-ui-egui` clean.
 
+- **K.19, bid packages and leveling (0.6 LC.13), in part.** `cc_takeoff::level` is `level.js`: `pkg_of` (the CSI
+  division), `clean_bid` (pkg `''` or two digits, bidder, amount 0..1e13 whole cents, `excl` only the package's own
+  items, note, the `src` UUID pair and revision) and `clean_bids` (id, cap 500, duplicate ids); `bid_packages` (one
+  package per CSI division, its items with qty/unit/cost from the estimate and the sheets its marks are on, sorted with
+  no-CSI last); `leveling` (each bid's plugs at our own cost of the left-out items, leveled = amount + plug, diff to our
+  cost, the first low); `package_csv` (the scope for a subcontractor: title, Item/CSI/Quantity/Unit/Sheets, the sheets,
+  no prices, formula-guarded cells); `add_bid` / `update_bid` / `remove_bid` (one undo step each, the package cannot
+  change, a removed bid's award goes), `clean_awards` and `set_award`. Two tests (`tests/level.rs`) cover the packages,
+  the scope CSV, the bids, the leveling figures, the undos, the tampered list and the awards (FP14.takeoffcraft.15).
+  Open: `apply_awards` (the chosen bid in the estimate: own pricing dropped, one subcontract row per award),
+  `merge_review` and the `bidreqs` requests, the bid panel and the commands.
+
 - **K.18, quantities from another app (0.6 TK.5+, 0.12 CL).** `cc_takeoff::fixedqty` is `fixedqty.js`: `read_quantities`
   (the `cadcraft-quantities` format/version/app checks, item keys, the fixed unit list, qty 0..1e12 and whole numbers for
   `as: count`, the skipped count, the 500-item cap, duplicate keys, the `made` ISO check), `find_imported` (same app,
