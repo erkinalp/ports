@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: HAZOP marks
+
+- **`cc_markup::hazop`** (`apps/markupcraft/markup/src/hazop.rs`, MarkupCraft 0.14.0's `hazop-marks.js`, 0.8 CH.14):
+  `markers_from_json` (the CadCraft P&ID add-on's `cadcraft-hazop-markers` v1 file: nodes with a valid box and a name,
+  their equipment and line lists, the sheet, the bad count) and `hazop_markers` (one Open rectangle field per node on
+  the printed sheet: mm × 72/25.4 × scale from the view's lower left, clamped; outside nodes counted; the text with the
+  node, equipment and lines, the HAZOP subject, the page's words overridable).
+- **Tests**: `apps/markupcraft/markup/tests/hazop.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: redline to revision
 
 - **`cc_markup::redline`** (`apps/markupcraft/markup/src/redline.rs`, MarkupCraft 0.14.0's `redline.js`, 0.8 EG.19):

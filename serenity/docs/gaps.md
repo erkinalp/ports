@@ -58,6 +58,13 @@
   person unless the decision was rejected; applied/unknown/skipped). Two tests (`tests/redline.rs`) pinned against the
   JS module run under node (FP14.markupcraft.13). Open: the redline export/import commands and panel, the shared
   issuelog (M.8).
+- **M.14 (in part), HAZOP marks (0.8 CH.14).** `cc_markup::hazop` is `hazop-marks.js`: `markers_from_json` (the CadCraft
+  P&ID add-on's `cadcraft-hazop-markers` version 1 file: format/version/nodes checked, up to 500 nodes, each box four
+  finite numbers with x1 > x0 and y1 > y0 and a name; equipment/lines up to 60 strings of 40 characters; the sheet name
+  and the bad count; a wrong file gives no nodes) and `hazop_markers` (a rectangle field per node: mm × 72/25.4 (× scale
+  when the sheet was printed at another scale) from the lower left of the view, clamped to the view; nodes whose box
+  falls outside are counted; the text "HAZOP node <id>: <name>. equipment … lines …", subject HAZOP, Open; the page's
+  words override). One test (`tests/hazop.rs`) pinned against the JS module run under node (FP14.markupcraft.14).
 
 ## MarkupCraft 0.14.0 (forward-port)
 
