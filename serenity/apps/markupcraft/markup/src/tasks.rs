@@ -139,7 +139,7 @@ fn iso_ok(s: &str) -> bool {
     !mid.is_empty() && mid.chars().all(|c| c.is_ascii_digit() || c == ':' || c == '.')
 }
 
-fn iso_or(v: Option<&Value>, fallback: &str) -> String {
+pub(crate) fn iso_or(v: Option<&Value>, fallback: &str) -> String {
     let raw = plain(v);
     // String(v || ''): a falsy value is the empty string
     let t = match v {

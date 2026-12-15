@@ -71,6 +71,7 @@ pub mod textsearch;
 pub mod titleblock;
 pub mod units;
 pub mod vecdiff;
+pub mod voice;
 pub mod xlsx;
 
 pub use model::{Env, Markup, Store};

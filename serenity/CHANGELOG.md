@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: voice notes and decisions
+
+- **`cc_markup::voice`** (`apps/markupcraft/markup/src/voice.rs`, MarkupCraft 0.14.0's `voice.js`, 0.8 EG.66):
+  `base_mime`, `clean_voice` (base64-only recording, 700,000 chars, dur up to 120 s, by/at), `clean_decision`
+  (Decided/Superseded, supersededBy), `recording_budget` (120 s), `voice_from_bytes`, `pinned`, `pin_row` (never the
+  audio, transcript null) and `add_decision` (a note with subject Decision and the green colour, one undo step, an
+  earlier decision superseded).
+- **Tests**: `apps/markupcraft/markup/tests/voice.rs` — 2 tests pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: permit review comments as notes
 
 - **`cc_markup::permit`** (`apps/markupcraft/markup/src/permit.rs`, MarkupCraft 0.14.0's `permit.js`, 0.8 round 3):

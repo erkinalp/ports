@@ -20,6 +20,15 @@
   "Kind: rule or where", the comment, and the citation "(clause, needs X, found Y, where)" in the text; the fix goes in
   the note's comment; the page's words override the English labels; Open). Two tests (`tests/permit.rs`) pinned against
   the JS module run under node (FP14.markupcraft.9).
+- **M.14 (in part), voice notes and decisions (0.8 EG.66).** `cc_markup::voice` is `voice.js`: `base_mime` (the MIME
+  without its codec, only the four kept types), `clean_voice` (mime/data/dur bounded: base64 only, at most 700,000
+  chars, dur > 0 rounded to 0.1 up to 120 s; by and the `at` ISO fallback), `clean_decision` (words required, state
+  Decided/Superseded, a valid supersededBy or empty), `recording_budget` (120 s for the 24 kbit/s default),
+  `voice_from_bytes` (the bytes to base64, the same cleaning, the refusal sentence), `pinned` (voice or decision
+  markups, newest modified first), `pin_row` (never the audio, transcript null, the decision in full) and
+  `add_decision` (a note with subject Decision, author, the decision extra, the green colour overridable, an earlier
+  decision superseded, one undo step). Two tests (`tests/voice.rs`) pinned against the JS module run under node
+  (FP14.markupcraft.10).
 
 ## MarkupCraft 0.14.0 (forward-port)
 
