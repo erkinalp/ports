@@ -158,6 +158,8 @@ pub struct ModelView {
     pub pframe_dlg: Option<crate::mcpframe::PFrameDlg>,
     /// the Vase and pot dialog (mcvase.rs)
     pub vase_dlg: Option<crate::mcvase::VaseDlg>,
+    /// the Wood joint dialog (mcwoodjoint.rs)
+    pub woodjoint_dlg: Option<crate::mcwoodjoint::WoodJointDlg>,
     pub(crate) sub_cutter: Option<Option<f64>>,
     /// the Stretch this copy dialog (mcstretch.rs)
     pub stretch_dlg: Option<crate::mcstretch::StretchDlg>,
@@ -291,6 +293,7 @@ impl ModelView {
             grid_bin_dlg: None,
             pframe_dlg: None,
             vase_dlg: None,
+            woodjoint_dlg: None,
             sub_cutter: None,
             stretch_dlg: None,
             sel_light: None,

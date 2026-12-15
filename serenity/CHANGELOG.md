@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 41
+
+- `FP14.modelcraft.41`: the **Wood joint dialog** (0.13 MW.106): `mcwoodjoint.rs`, `model.edit=woodjoint` (and
+  `wood-joint`), `woodjoint-swap`, `woodjoint-cancel` and `woodjoint-make`; exactly two selected solids and the seat
+  found through `findSeat`, start figures from the seat and the thickness probe, Kind (tenon/housing/rebate), shoulders
+  (one or four), length/depth, Through, gap and bottom gap; the stats line and refusal codes; Swap re-runs the seat
+  search with the other tongue; Make replaces both boards by new group definitions from the joint triangles in one undo
+  step and prints `wj.done.*`. Open: the SVG side picture.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 40
 
 - `FP14.modelcraft.40`: the wood joint **solids** (0.13 MW.106 `jointSolids`): `io_m3d::woodjoint_solid` builds the tongue

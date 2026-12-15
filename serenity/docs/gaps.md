@@ -157,7 +157,11 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   30° far from origin). FP14.modelcraft.40 adds `jointSolids` in `io-m3d/src/woodjoint_solid.rs`: seat inset by the shoulders (rect; non-rect
   shoulders need a CrossSection offset that this kernel does not have yet), tongue prism, thickness probe, through/gap/
   bottom-gap pocket, tongue added and pocket cut, split test by decompose_count, added/removed stats; JS assertions
-  ported in `io-m3d/tests/wood_joint_solid.rs`. Open: non-rect shoulders, the wood joint dialog.
+  ported in `io-m3d/tests/wood_joint_solid.rs`. FP14.modelcraft.41 adds the Wood joint dialog in `mcwoodjoint.rs` (`model.edit=woodjoint`, `wood-joint`,
+  woodjoint-swap, woodjoint-cancel, woodjoint-make): the pair check (two selected solids, seat found), start figures
+  from the seat and the thickness probe, kind/shoulders/length/depth/through/gap/bottom-gap fields, stats line,
+  refusals, Swap, and replacing both boards by new group definitions in one undo step. Open: non-rect shoulders and
+  the SVG side picture.
 - **ModelCraft vase body and sections (FP14.modelcraft.33, 0.13 MW.101).** `cc_m3d::vase` ports the base of
   `vase-solid.js`: BODIES/SECTIONS/PATTERNS, max_rows (triangle limit), the monotone cubic body profile with
   Fritsch–Carlson controls, drawn profiles (3–12 points, clamped/held at wall + 1), the width/rows sampling, the

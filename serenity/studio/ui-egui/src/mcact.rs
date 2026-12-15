@@ -422,6 +422,10 @@ impl ModelView {
                 let i = num(arg)?;
                 self.go_scene(i as usize);
             }
+            "woodjoint" | "wood-joint" | "woodjoint-cancel" | "woodjoint-swap" | "woodjoint-make" => match self.woodjoint_act(name) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
             "vase" | "vase-cancel" | "vase-make" => match self.vase_act(name) {
                 Some(r) => r?,
                 None => return Err(format!("model.edit: unknown action {name}")),

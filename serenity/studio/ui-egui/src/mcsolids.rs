@@ -405,6 +405,7 @@ impl ModelView {
         self.gridbin_dialog_ui(ctx, act);
         self.pframe_dialog_ui(ctx, act);
         self.vase_dialog_ui(ctx, act);
+        self.woodjoint_dialog_ui(ctx, act);
     }
 }
 
