@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.60: DetailCraft frame-concrete problemsOf (RC/drift shared problems); 1 test.
 - 2026-12-14 FP14.detailcraft.59: DetailCraft loads-sources catalogue (31 sources/16 unconfirmed); 1 test.
 - 2026-12-14 FP14.detailcraft.58: DetailCraft frame-concrete seismicCases (ELF load cases on diaphragms); 1 test.
 - 2026-12-14 FP14.detailcraft.57: DetailCraft concrete rcOf (forms to bars/ties -> cleanRc); 1 test.

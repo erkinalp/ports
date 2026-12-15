@@ -318,6 +318,84 @@ pub fn seismic_cases(frame: &Value, concrete: Option<&Value>, name: Option<&dyn 
     json!({ "ok": true, "elf": first, "elfBy": elf_by, "cases": cases, "skipped": skipped })
 }
 
+fn f2(v: f64, d: usize) -> String {
+    format!("{v:.d$}")
+}
+/// `problemsOf({ rc, drift, drawn, label, t })`: shared Problems for failed/partial RC members and over-limit drifts.
+pub fn problems_of(
+    rc: &Value,
+    drift: &Value,
+    drawn: Option<&dyn Fn(&str) -> String>,
+    label: Option<&dyn Fn(&str) -> String>,
+    t: &dyn Fn(&str, &Value) -> String,
+) -> Vec<Value> {
+    let mut out = Vec::new();
+    let source = json!({ "name": "detailcraft.frame" });
+    let mut seen: Vec<String> = Vec::new();
+    if rc.get("ok") == Some(&json!(true)) {
+        for m in rc.get("members").and_then(Value::as_array).into_iter().flatten() {
+            let id = drawn.map(|f| f(m["id"].as_str().unwrap_or(""))).unwrap_or_else(|| m["id"].as_str().unwrap_or("").to_string());
+            let st = m["status"].as_str().unwrap_or("");
+            if st == "fail" {
+                let key = format!("rc.fail|{id}");
+                if seen.contains(&key) {
+                    continue;
+                }
+                seen.push(key);
+                let util = m["util"].as_f64().unwrap_or(0.0);
+                let chk = m["check"].clone();
+                let check_id = chk["id"].as_str().unwrap_or("");
+                let clause = chk["clause"].as_str().unwrap_or("");
+                let check_t = t(&format!("frame.rc.check.{check_id}"), &json!({}));
+                let text = t("frame.rc.prob.fail", &json!({ "util": f2(util * 100.0, 1), "check": check_t, "clause": clause }));
+                out.push(json!({
+                    "id": format!("rc.fail:{id}"), "code": "rc.fail", "severity": "warning", "source": source,
+                    "about": [{ "kind": "member", "id": id, "label": label.map(|f| f(&id)).unwrap_or_default() }],
+                    "msg": { "key": "frame.rc.prob.fail", "vars": { "util": (util * 1000.0).round() / 10.0, "check": check_id, "clause": clause } },
+                    "text": text, "req": { "op": "<=", "value": 1.0, "unit": "ratio" },
+                    "found": { "value": (util * 1e4).round() / 1e4, "unit": "ratio" }
+                }));
+            } else if st == "partial" {
+                let key = format!("rc.partial|{id}");
+                if seen.contains(&key) {
+                    continue;
+                }
+                seen.push(key);
+                let why = m["partial"].as_array().and_then(|a| a.first()).and_then(Value::as_str).unwrap_or("");
+                let why_t = t(&format!("frame.rc.why.{why}"), &json!({}));
+                let text = t("frame.rc.prob.partial", &json!({ "why": why_t }));
+                out.push(json!({
+                    "id": format!("rc.partial:{id}"), "code": "rc.partial", "severity": "note", "source": source,
+                    "about": [{ "kind": "member", "id": id, "label": label.map(|f| f(&id)).unwrap_or_default() }],
+                    "msg": { "key": "frame.rc.prob.partial", "vars": { "why": why } }, "text": text
+                }));
+            }
+        }
+    }
+    for d in drift.as_array().into_iter().flatten() {
+        let ratio = d["ratio"].as_f64().unwrap_or(0.0);
+        if ratio <= 1.0 {
+            continue;
+        }
+        let name = d["name"].as_str().unwrap_or("");
+        let set = d["set"].as_str().unwrap_or("");
+        let set_name = d["setName"].as_str().unwrap_or("");
+        let design = d["design"].as_f64().unwrap_or(0.0);
+        let allowed = d["allowed"].as_f64().unwrap_or(0.0);
+        let text = t(
+            "frame.eq.prob.drift",
+            &json!({ "floor": name, "set": set_name, "design": f2(design, 1), "allowed": f2(allowed, 1), "ratio": f2(ratio * 100.0, 1) }),
+        );
+        out.push(json!({
+            "id": format!("drift:{set}:{}", d["id"].as_str().unwrap_or("")), "code": "seismic.drift", "severity": "warning", "source": source,
+            "about": [], "msg": { "key": "frame.eq.prob.drift", "vars": { "floor": name, "ratio": (ratio * 1000.0).round() / 10.0 } },
+            "text": text, "req": { "op": "<=", "value": (allowed * 100.0).round() / 100.0, "unit": "mm" },
+            "found": { "value": (design * 100.0).round() / 100.0, "unit": "mm" }
+        }));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -412,5 +490,30 @@ mod tests {
         assert_eq!(sc["cases"][1]["loads"][0]["F"][5].as_f64(), Some(-44000000.0));
         assert_eq!(sc["cases"][2]["id"], json!("EY1"));
         assert_eq!(sc["cases"][2]["loads"][0]["F"][1].as_f64(), Some(20000.0));
+        let t = |k: &str, v: &Value| format!("{k}|{}", v);
+        let rc = json!({ "ok": true, "members": [
+            { "id": "m1", "status": "fail", "util": 1.23456, "check": { "id": "rc-flexure", "clause": "ACI 318-19 22.2" }, "partial": [] },
+            { "id": "m2", "status": "partial", "util": 0.9, "partial": ["area-mismatch"] },
+            { "id": "m3", "status": "ok", "util": 0.5 }
+        ] });
+        let drift =
+            json!([{ "id": "F1", "name": "Floor 1", "set": "EX1", "setName": "EX+", "ratio": 1.2, "design": 12.5, "allowed": 10.0 }]);
+        let probs = problems_of(&rc, &drift, None, None, &t);
+        assert_eq!(probs.len(), 3);
+        assert_eq!(probs[0]["id"], json!("rc.fail:m1"));
+        assert_eq!(probs[0]["code"], json!("rc.fail"));
+        assert_eq!(probs[0]["severity"], json!("warning"));
+        assert_eq!(probs[0]["msg"]["vars"]["util"].as_f64(), Some(123.5));
+        assert_eq!(probs[0]["msg"]["vars"]["check"], json!("rc-flexure"));
+        assert_eq!(probs[0]["found"]["value"].as_f64(), Some(1.2346));
+        assert_eq!(probs[0]["req"]["value"].as_f64(), Some(1.0));
+        assert_eq!(probs[0]["source"]["name"], json!("detailcraft.frame"));
+        assert_eq!(probs[1]["id"], json!("rc.partial:m2"));
+        assert_eq!(probs[1]["msg"]["vars"]["why"], json!("area-mismatch"));
+        assert_eq!(probs[2]["id"], json!("drift:EX1:F1"));
+        assert_eq!(probs[2]["code"], json!("seismic.drift"));
+        assert_eq!(probs[2]["msg"]["vars"]["ratio"].as_f64(), Some(120.0));
+        assert_eq!(probs[2]["req"]["value"].as_f64(), Some(10.0));
+        assert_eq!(probs[2]["found"]["value"].as_f64(), Some(12.5));
     }
 }

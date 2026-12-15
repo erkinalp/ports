@@ -301,6 +301,9 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
 - **D61, loads-sources catalogue (FP14.detailcraft.59).** `cc_detail::loads_sources` keeps the JS data module verbatim as an
   embedded JSON catalogue (generated with the JS loader): DATE_READ, 31 SOURCES entries with what/edition/urls and 16
   UNCONFIRMED entries; `sources()` and `unconfirmed()` accessors. 1 test. Open: loads panel and cleanLoads UI.
+- **D62, concrete problemsOf (FP14.detailcraft.60).** `cc_detail::frame_concrete::problems_of` emits the shared Problem
+  shape for failed RC members (util/check/clause, req/found), partial members (first partial reason) and drifts over the
+  limit (floor/set/design/allowed ratio), with drawn/label/t callbacks and dedupe. 1 test against node oracle.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
