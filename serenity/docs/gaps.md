@@ -192,8 +192,14 @@
   node. `apply` is in too (FP14.markupcraft.33): the changed chunks merged in place — the `k:` values replaced, `o:`/`e:`
   edits collected per array, a deleted `k:` removed only when no `o:` chunk remains for it, each edited array rebuilt
   from its `o:` order with the unchanged elements kept from the state and new ones from `all`, the `#keys` order
-  restored at the end; it takes set/del/all and the spec. Open: `ChunkHistory` (`history.js`), the journal
-  (`journal.js`) and the ids/ifc-journal modules.
+  restored at the end; it takes set/del/all and the spec. `ChunkHistory` is in (FP14.markupcraft.34): `new` (spec,
+  limit, maxBytes, minSteps), `reset` (the baseline), `epoch`, `bytes`, `can_undo`/`can_redo`/`chunk_count`, `diff`
+  (the changed chunks, with the keys hint), `commit` (a step of before/after chunk strings shared with the table, bytes
+  counted; the keys hint and `verify` the missed keys; trims the oldest past limit/maxBytes), `undo`/`redo` (only the
+  changed chunks put back), `rollback` (a half-made edit back to the table), `set_extra`/`extra_keys` (the `x:` chunks
+  outside undo), and the journal side: `take_all`/`commit_all`, `take_dirty`/`commit_dirty` (rev-guarded so a failed
+  write loses nothing). One test (`tests/history.rs`) pinned against the JS module run under node. Open: `amend`,
+  `begin`/`sync` (open steps), `capture`/`restore`, the journal (`journal.js`) and the ids/ifc-journal modules.
 
 ## MarkupCraft 0.14.0 (forward-port)
 

@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the chunked undo history
+
+- **`cc_markup::history::ChunkHistory`** (`history/history.js`, 0.10 PERF.21/24): reset, epoch/bytes/can_undo/can_redo/
+  chunk_count, diff (with the keys hint), commit (a step of before/after chunk strings, the missed-hint verify, the
+  trims), undo/redo (only the changed chunks put back), rollback, set_extra/extra_keys, take_all/commit_all and
+  take_dirty/commit_dirty.
+- **Tests**: `apps/markupcraft/markup/tests/history.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: applying changed chunks to the state
 
 - **`cc_markup::chunks::apply`** (`history/chunks.js` `apply`): the changed chunks merged into the state in place — `k:`

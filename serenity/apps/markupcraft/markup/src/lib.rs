@@ -55,6 +55,7 @@ pub mod geom;
 pub mod geom2d;
 pub mod geomvec;
 pub mod hazop;
+pub mod history;
 pub mod holes;
 pub mod i18n;
 pub mod imagestamp;
