@@ -343,6 +343,20 @@ impl Mesh {
     pub fn edge_count(&self) -> usize {
         (0..self.nh).filter(|&i| !self.he_dead(i as i32) && (self.h_tw[i] < 0 || self.h_tw[i] > i as i32)).count()
     }
+    pub fn half_edge_twin(&self, h: i32) -> i32 {
+        self.h_tw.get(h as usize).copied().unwrap_or(-1)
+    }
+    pub fn half_edge_face(&self, h: i32) -> i32 {
+        self.h_f.get(h as usize).copied().unwrap_or(-1)
+    }
+    pub fn half_edge_flag(&self, h: i32) -> u8 {
+        self.h_fl.get(h as usize).copied().unwrap_or(0)
+    }
+    pub fn or_half_edge_flag(&mut self, h: i32, flag: u8) {
+        if let Some(x) = self.h_fl.get_mut(h as usize) {
+            *x |= flag;
+        }
+    }
     pub fn face_corners(&self, f: i32) -> Vec<i32> {
         let mut out = Vec::new();
         let h0 = self.f_he[f as usize];

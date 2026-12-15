@@ -21,6 +21,18 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 106
+
+- `FP14.modelcraft.106`: **mesh primitives** (0.7 MD.2): new `cc_m3d::mesh_primitives` ports app/mesh/primitives.js —
+  `make_primitive(name, PrimOpts)` for PRIMITIVES plane, grid, cube, circle (ring or fan), cylinder, cone, uvsphere,
+  icosphere (midpoint subdivision) and torus, with the JS clamps, the uv corner layer, sharp edges where faces bend
+  past 30° (cube) and the cylinder/cone rims (cap vs side), and the new Mesh accessors half_edge_twin/half_edge_face/
+  half_edge_flag/or_half_edge_flag. JS-oracle test (node against app/mesh/primitives.js at the tag) checks each
+  primitive's verts/faces/edges/tris, area, volume, bounds, first uv and sharp-edge count (e.g. cube area 24 volume 8
+  sharp 24; cylinder area 17.1962 volume 5.1962 sharp 24; uvsphere 26/32/56; icosphere 42/80/120; torus area 7.9373).
+  Passing. Open: lassoPick/picker/camera, sculpt, UV, modifiers applyMod/evaluate + decimateTris/nearestOnTris, mesh
+  curves, divide, shading, remesh; print-split and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 105
 
 - `FP14.modelcraft.105`: **mesh sets** (0.14): new `cc_m3d::mesh_sets` ports app/mesh/sets.js — `clean_name` (lowercase,
