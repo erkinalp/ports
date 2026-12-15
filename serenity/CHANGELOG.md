@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Corridor point controls wired** (`FP14.civilcraft.53`): the Assembly carries `pc` and a CtlEnv (alignments / profiles /
+  built offset alignments) set by compute_graded; the template sweep resolves each use's ctl and calls eval_template with the
+  real control hook; the shared log becomes the corridor item's `info.controls`.
 - **Template control hook** (`FP14.civilcraft.52`): `eval_template`'s `control` hook places a slope / delta / vertical point
   and marks it, and `clean_use` keeps the use's cleaned `ctl`; 2 tests. The corridor sweep hook + `info.controls` remain.
 - **C9 point-controls.js** (`FP14.civilcraft.51`): the untrusted control / rate cleaners, the rate table (linear / S / hold),

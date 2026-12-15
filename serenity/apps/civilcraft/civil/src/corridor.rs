@@ -31,6 +31,31 @@ pub struct Assembly {
     pub extra_stations: Vec<f64>,
     pub from: Option<f64>,
     pub to: Option<f64>,
+    /// `corridor.pc` (the super-elevation rates), cleaned
+    pub pc: Option<Value>,
+    /// the project's alignments / profiles / offset alignments for the point-control sources (set by the project)
+    pub ctl_env: Option<std::sync::Arc<CtlEnv>>,
+}
+/// The control sources of a corridor: its own alignment id, every alignment with its design profile, and the built
+/// offset alignments (id, name, parent alignment id).
+pub struct CtlEnv {
+    pub alignment_id: String,
+    pub alignments: Vec<(String, String, Alignment, Option<Profile>)>,
+    pub offsets: Vec<(String, String, String, crate::offset_alignment::OffsetAlignment)>,
+}
+impl std::fmt::Debug for CtlEnv {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CtlEnv")
+            .field("alignment_id", &self.alignment_id)
+            .field("alignments", &self.alignments.len())
+            .field("offsets", &self.offsets.len())
+            .finish()
+    }
+}
+impl PartialEq for CtlEnv {
+    fn eq(&self, o: &Self) -> bool {
+        self.alignment_id == o.alignment_id && self.alignments.len() == o.alignments.len() && self.offsets.len() == o.offsets.len()
+    }
 }
 impl J for Assembly {
     fn j(&self) -> Value {
@@ -69,6 +94,8 @@ pub fn default_assembly(units: &str) -> Assembly {
             extra_stations: Vec::new(),
             from: None,
             to: None,
+            pc: None,
+            ctl_env: None,
         }
     } else {
         Assembly {
@@ -87,6 +114,8 @@ pub fn default_assembly(units: &str) -> Assembly {
             extra_stations: Vec::new(),
             from: None,
             to: None,
+            pc: None,
+            ctl_env: None,
         }
     }
 }
@@ -143,6 +172,8 @@ pub struct Info {
     pub sup: Option<Plan>,
     pub full: bool,
     pub components: Vec<Value>,
+    /// the point-control log rows (`info.controls`), when any control ran
+    pub controls: Option<Vec<Value>>,
 }
 impl J for Info {
     fn j(&self) -> Value {
@@ -151,10 +182,11 @@ impl J for Info {
             lines.insert(k.clone(), v.j());
         }
         let o = Obj::new().set("sections", &self.sections).set("lines", Value::Object(lines)).set("components", &self.components);
-        if self.full {
-            o.set("from", self.from).set("to", self.to).set("assembly", &self.assembly).set("super", &self.sup).done()
-        } else {
-            o.done()
+        let o =
+            if self.full { o.set("from", self.from).set("to", self.to).set("assembly", &self.assembly).set("super", &self.sup) } else { o };
+        match &self.controls {
+            Some(c) => o.set("controls", c).done(),
+            None => o.done(),
         }
     }
 }
@@ -290,6 +322,7 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
 
     let sb = surface.bounds();
     let far = 2.0 * hypot(sb.max_x - sb.min_x, sb.max_y - sb.min_y);
+    let log = std::cell::RefCell::new(Vec::<crate::point_controls::LogEntry>::new());
     let mut sections: Vec<Section> = Vec::new();
     let mut off = 0usize;
     let eps = 0.01f64;
@@ -313,7 +346,7 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
                 let uy = ry * sx;
                 let side_name = if k == 0 { "L" } else { "R" };
                 let side_def = reg.get(side_name).cloned().unwrap_or(Value::Null);
-                let w = walk_templates_side(&side_def, p.x, p.y, ux, uy, z0, a, surface, &a.templates, step, far, eps, sta, ri);
+                let w = walk_templates_side(&side_def, p.x, p.y, ux, uy, sx, z0, a, surface, &a.templates, step, far, eps, sta, ri, &log);
                 if w.dl.kind == Some("off") {
                     off += 1;
                 }
@@ -441,7 +474,9 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
         breaklines.push(Breakline { name: "section".into(), pts, from_group: false });
     }
     let components = if tpl_on { component_quantities(&sections) } else { Vec::new() };
-    let info = Info { sections, lines, from: Some(from), to: Some(to), assembly: Some(a.clone()), sup: sp, full: true, components };
+    let controls = if log.borrow().is_empty() { None } else { Some(crate::point_controls::log_rows(&log.borrow())) };
+    let info =
+        Info { sections, lines, from: Some(from), to: Some(to), assembly: Some(a.clone()), sup: sp, full: true, components, controls };
     CorridorPatch { patch: Patch { problems, region: Some(region), points, breaklines, info: info.j(), ..Patch::default() }, info }
 }
 
@@ -468,6 +503,8 @@ pub fn read_assembly(v: &Value, units: &str) -> Assembly {
         extra_stations: arr(v.get("extraStations")).iter().filter_map(Value::as_f64).filter(|x| x.is_finite()).collect(),
         from: v.get("from").and_then(Value::as_f64).filter(|x| x.is_finite()),
         to: v.get("to").and_then(Value::as_f64).filter(|x| x.is_finite()),
+        pc: crate::point_controls::clean_pc(v.get("pc")),
+        ctl_env: None,
     }
 }
 
@@ -510,6 +547,7 @@ fn walk_templates_side(
     py: f64,
     ux: f64,
     uy: f64,
+    sx: f64,
     z0: f64,
     a: &Assembly,
     surface: &Surface,
@@ -519,6 +557,7 @@ fn walk_templates_side(
     eps: f64,
     sta: f64,
     ri: usize,
+    log: &std::cell::RefCell<Vec<crate::point_controls::LogEntry>>,
 ) -> WalkTpl {
     let cl = CP { x: px, y: py, z: z0, kind: None, code: Some("CL".into()) };
     let mut det = vec![cl.clone()];
@@ -568,6 +607,61 @@ fn walk_templates_side(
             (bo + d, r.z, r.kind.to_string())
         };
         let _ = (&mut cast_out, &cast);
+        // 0.13 WB.10: the use's point controls (point-controls.js) on this side of this section
+        let resolved = match (a.ctl_env.as_deref(), crate::point_controls::clean_ctl(u.get("ctl"))) {
+            (Some(env), Some(ctl)) => crate::point_controls::resolve_ctl(Some(&ctl), &env.alignment_id, &|id| {
+                if id.starts_with("oa") {
+                    env.offsets
+                        .iter()
+                        .find(|(i, _, _, _)| i == id)
+                        .map(|(_, n, _, oa)| crate::point_controls::Source::Offset { name: n.clone(), oa: oa.clone() })
+                } else {
+                    env.alignments.iter().find(|(i, _, _, _)| i == id).map(|(_, n, al, pr)| crate::point_controls::Source::Line {
+                        kind: "alignment",
+                        name: n.clone(),
+                        al: al.clone(),
+                        prof: pr.clone(),
+                    })
+                }
+            }),
+            _ => Vec::new(),
+        };
+        let rates = a.pc.as_ref();
+        let right_x = ux * sx;
+        let right_y = uy * sx;
+        let sec = crate::point_controls::Sec {
+            sta,
+            px,
+            py,
+            dir: right_x.atan2(-right_y),
+            rx: right_x,
+            ry: right_y,
+            sx,
+            z0,
+            side: if sx < 0.0 { "L" } else { "R" },
+            region: i64::try_from(ri).unwrap_or(0),
+            use_: i64::try_from(*k).unwrap_or(0),
+        };
+        let tpl_id_c = tpl_id.to_string();
+        let hook = |q: &Value, o: f64, _z: f64, pts: &serde_json::Map<String, Value>| -> Option<(Option<f64>, Option<f64>, String)> {
+            let code = q.get("code").and_then(Value::as_str).unwrap_or("").to_string();
+            let kind = q.get("kind").and_then(Value::as_str).unwrap_or("").to_string();
+            let mut pm: std::collections::HashMap<String, (f64, Option<f64>)> = std::collections::HashMap::new();
+            for (kk, vv) in pts {
+                let oo = vv.get("o").and_then(Value::as_f64).unwrap_or(0.0);
+                let zz = vv.get("z").and_then(Value::as_f64);
+                pm.insert(kk.clone(), (oo, zz));
+            }
+            let mut lg = log.borrow_mut();
+            let mut c = crate::point_controls::Control { resolved: &resolved, rates, sec, log: &mut lg, tpl_id: tpl_id_c.clone() };
+            let out = c.eval(&crate::point_controls::ControlPoint { code, kind }, o, &pm)?;
+            Some((
+                out.get("o").and_then(Value::as_f64),
+                out.get("z").and_then(Value::as_f64),
+                out.get("mark").and_then(Value::as_str).unwrap_or("").to_string(),
+            ))
+        };
+        let control: Option<crate::templates::ControlHook<'_>> = if resolved.is_empty() { None } else { Some(&hook) };
         let r = crate::templates::eval_template(
             tpl,
             if params.is_object() { Some(&params) } else { None },
@@ -576,7 +670,7 @@ fn walk_templates_side(
             Some(&ground),
             Some(&cast_fn),
             None,
-            None,
+            control,
         );
         for q in &r.top {
             let qo = q.get("o").and_then(Value::as_f64).unwrap_or(f64::NAN);

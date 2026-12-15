@@ -1054,13 +1054,38 @@ impl Project {
         }
         let mut specs: Vec<Spec> = Vec::new();
         let als: Vec<Value> = arr(self.state.get("alignments")).to_vec();
+        // 0.13 WB.10: the point-control sources — every alignment with its design profile, and the built offset alignments
+        let mut ctl_alignments: Vec<(String, String, crate::alignment::Alignment, Option<crate::profile::Profile>)> = Vec::new();
+        for a in &als {
+            let id = crate::js::string_of(a.get("id"));
+            let name = crate::js::string_of(a.get("name"));
+            let al = self.alignment(a);
+            let prof = self.design_profile(a);
+            ctl_alignments.push((id, name, al.as_ref().clone(), Some(prof.as_ref().clone())));
+        }
+        let raw_offsets: Vec<Value> = arr(self.state.get("offsetAlignments")).to_vec();
+        let mut ctl_offsets: Vec<(String, String, String, crate::offset_alignment::OffsetAlignment)> = Vec::new();
+        for rec in &raw_offsets {
+            let Some(c) = crate::offset_alignment::clean_offset_alignment(Some(rec)) else { continue };
+            let parent = c.get("parent").and_then(Value::as_str).unwrap_or("").to_string();
+            let Some((_, _, al, prof)) = ctl_alignments.iter().find(|(id, _, _, _)| *id == parent) else { continue };
+            let oa = crate::offset_alignment::build_offset_alignment(&c, Some(al), prof.as_ref());
+            let id = c.get("id").and_then(Value::as_str).map(str::to_string).unwrap_or_default();
+            let name = c.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+            ctl_offsets.push((id, name, parent, oa));
+        }
         for a in &als {
             if !a.get("corridor").and_then(|c| c.get("on")).is_some_and(|v| crate::js::truthy(Some(v))) {
                 continue;
             }
             let al = self.alignment(a);
             let prof = self.design_profile(a);
-            let asm = corridor::read_assembly(a.get("corridor").unwrap_or(&Value::Null), &units);
+            let mut asm = corridor::read_assembly(a.get("corridor").unwrap_or(&Value::Null), &units);
+            asm.ctl_env = Some(std::sync::Arc::new(corridor::CtlEnv {
+                alignment_id: crate::js::string_of(a.get("id")),
+                alignments: ctl_alignments.clone(),
+                offsets: ctl_offsets.clone(),
+            }));
             let name = tr!("project.corridor", name = crate::js::string_of(a.get("name")));
             specs.push(Spec {
                 id: a.get("id").cloned().unwrap_or(Value::Null),

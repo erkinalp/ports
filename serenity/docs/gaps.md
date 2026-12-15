@@ -807,6 +807,21 @@ baseline is listed here.
   calls `eval_template` with no control yet: the assembly does not carry the project's `pc` / offset alignments) and the
   corridor item's `info.controls` report; the template editor's marked points UI (the `sup` flag is cleaned already).
 
+- **The corridor control hook and `info.controls` (FP14.civilcraft.53).** `corridor::Assembly` now carries the corridor's
+  cleaned `pc` (the super-elevation rates) and a `CtlEnv` (the corridor's alignment id, every project alignment with its
+  design profile, and the built offset alignments: id, name, parent id). `project::compute_graded` builds that env for each
+  corridor (the offset alignments from `state.offsetAlignments` through `clean_offset_alignment` /
+  `build_offset_alignment`) and attaches it to the assembly. `corridor::walk_templates_side` resolves each use's `ctl`
+  (via `point_controls::clean_ctl` / `resolve_ctl`), builds the side / region / use / section `Sec`, and hands
+  `eval_template` a real `ControlHook` that calls `point_controls::Control::eval` (the alignment and super-elevation
+  controls, with side as self, offset alignments as offset sources and the other alignments as line sources). The log is
+  shared across the whole corridor sweep (a `RefCell<Vec<LogEntry>>` in `corridor_patch`), and the corridor item's
+  `info.controls` is `log_rows` of it (sorted; n, used, nfb, why, fb, minRate / maxRate) when any control ran. The
+  feature-template sweep and the script corridor ops still pass no env; the offset source of another parent is treated as
+  its own parent station. No new test: the shared hook tests and the full suite pass (164). Open: the offset-alignment
+  remainder (`stationOffsetAt`, `polyline`, `toAlignment`, `offsetAlignments()` / `offsetDeps()`), the spiral kinds, the
+  template editor / corridor UI.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
