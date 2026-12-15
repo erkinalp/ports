@@ -83,6 +83,19 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.9, measuring rules (`quantities/rules.js`, BK.11/BK.84), done.** `cc_takeoff::rules`: RULE_VERSION 1; `rules()` →
+  the four stated rules (wall.side, floor, finish.wall, finish.ceiling) each {id, gross, deductions, net, text "Gross: …
+  Deductions: … Net: …"}; `rule_text(id)` ('' unknown); `measure(gross, deductions)` → {gross, deductions, net} (only
+  positive finite numbers; a list or a single value; deductions never exceed gross); `deducts(area, rule)` (minArea > 0
+  else true; within min·2e-4 → inclusive === false; else area > min); `wall_side({length, height, gross, openings, rule,
+  cut})` (openings with a non-null id once by id; area or width×height; with a rule an opening not above the minimum stays
+  in (kept / keptArea); gross wins over length×height; cut taken off the gross; when a rule or a cut is present the
+  junctions / deducted / notDeducted / notDeductedArea fields are added); `outline_area(outer, holes, rule)` (holes as
+  one or a list, filtered by deducts with a rule); `finish_faces(layers)` (finish layers with t > 0 that are not a
+  cavity, outside the cores: {index, mat, materialId, side exterior|interior}); `add_measures(list)` (sums, truthy
+  measures only). 1 test (`tests/rules.rs`) pinned against the JS module run under node (RULES text, 7 measure cases, 8
+  wallSide cases, 6 deducts, 4 outlineArea, 5 finishFaces, 3 addMeasures).
+
 - **K.9, curtains and blinds (`quantities/curtains.js`, 0.13 MW.54), done.** `cc_takeoff::curtains`: CURTAIN_FORMAT,
   CHOICES, ENDS, FITS, CURTAIN_DEFAULTS (past 150, above 100, end floor, below 150, floorGap 10, fullness 2, fabricWidth
   1400, hem 150, heading 100, sideHem 50, hookSpacing 100, shareGap 300, pair false, blind inside/50/75/5);

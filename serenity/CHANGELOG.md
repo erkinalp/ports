@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the measuring rules
+
+- **`cc_takeoff::rules`** (`quantities/rules.js`, BK.11/BK.84): the stated rules, `rule_text`, `measure`, `wall_side`,
+  `deducts`, `outline_area`, `finish_faces`, `add_measures`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/rules.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: curtains and blinds
 
 - **`cc_takeoff::curtains`** (`quantities/curtains.js`, 0.13 MW.54): `clean_curtain_settings`, `clean_curtains`, `choice_for`,
