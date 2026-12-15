@@ -1186,6 +1186,9 @@ impl Project {
             if !arr(self.state.get("featureGroups")).is_empty() {
                 o.insert("featureGroups".into(), g("featureGroups"));
             }
+            if !arr(self.state.get("volSurfaces")).is_empty() {
+                o.insert("volSurfaces".into(), g("volSurfaces"));
+            }
         }
         out
     }
@@ -1623,6 +1626,7 @@ impl Project {
             }
             network = Value::Object(net);
         }
+        let vol_surfaces = crate::surface_volume::clean_vol_list(obj.get("volSurfaces"));
         let crs = read_crs(obj.get("crs"), &mut notes);
         let (gis, gis_features) = gis_state::read_gis_state(obj.get("gis"), obj.get("gisFeatures"), &mut notes);
         let grids = read_crs_grids(obj.get("crsGrids"), &crs, &mut notes);
@@ -1645,6 +1649,9 @@ impl Project {
             }
             if !feature_groups.is_empty() {
                 s.insert("featureGroups".into(), Value::Array(feature_groups));
+            }
+            if !vol_surfaces.is_empty() {
+                s.insert("volSurfaces".into(), Value::Array(vol_surfaces));
             }
             s.insert("network".into(), network);
             s.insert("crs".into(), crs);
@@ -1677,6 +1684,7 @@ impl Project {
         all_ids.extend(arr(state.get("surfaces")).iter().map(|a| crate::js::string_of(a.get("id"))));
         all_ids.extend(arr(state.get("terrains")).iter().map(|a| crate::js::string_of(a.get("id"))));
         all_ids.extend(arr(state.get("featureGroups")).iter().map(|a| crate::js::string_of(a.get("id"))));
+        all_ids.extend(arr(state.get("volSurfaces")).iter().map(|a| crate::js::string_of(a.get("id"))));
         let mut seq = state.get("seq").and_then(Value::as_f64).unwrap_or(1.0);
         for id in all_ids {
             let digits = id.trim_start_matches(|c: char| !c.is_ascii_digit());

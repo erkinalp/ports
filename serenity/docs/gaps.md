@@ -350,6 +350,25 @@ baseline is listed here.
   modules), `modelCutSvg` (the SVG's extra elements / also points), `sectionBands`, and the command/panel that shows a
   model cut.
 
+- **Volumes between surfaces (FP14.civilcraft.28).** `cc_civil::surface_volume` is `surface-volume.js` (MW.284):
+  `meshOf`, `triangulateOutline` (ear clipping), and `compareSurfaces` by the exact triangle-prism method (a plane per
+  triangle, Sutherland–Hodgman overlap, split on d = 0, prism volume area × mean d; outlines triangulated and clipped;
+  400,000 kept pieces) and by the grid method (cells anchored at whole multiples of the cell size, both surfaces read at
+  the centers, auto cell and the 4,000,000-cell cap with `raised`), with cut / fill / net, cut and fill areas, largest
+  depths, shrink and swell (`usable`, `netAfterShrink`, `loose`), `bands` / `bandOf`, `volumeCsv` / `parseCsv` (the
+  0.14.0 `sv.csv.*` words, the formula-cell quoting) and `cleanVolSurface` / `cleanVolList` (untrusted file data). The
+  project API: `volSurfaces`, `volChoices` (eg / fg when something grades / every extra), `volSurfaceOf`, `volOutlines`
+  (surface boundary, parcels, closed feature lines; the `pc` + id and `ft` + id keys as the JS builds them), `volCompare`
+  (nosurface / nooutline), `volResult`, `addVolSurface` (one undo step with `seq`, at most 40), `removeVolSurface`,
+  `setVolSurface` (false, null or empty deletes a key; `show: false` stays false). `volSurfaces` is read and written only
+  when non-empty and its ids count in `seq`. `vs.*` script ops (compare, bands, bandOf, CSV, parseCsv, clean, csvWords,
+  triangulateOutline), `project.vol*` ops, `civil.volsurface` (choices, outlines, compare, add, set, remove, result, list)
+  with a UI command test, and 11 tests from the JS test's sections (two planes, pyramid, outlines, grid cells compared with
+  `grading::grid_volume`, shrink and swell, far from the origin, an irregular TIN, depth bands, CSV, the project's
+  save / undo / reopen / change / remove and junk cleaning). Open: the `surface-volume-ui.js` panel (the form, Keep /
+  Update, CSV save, the plan's depth colors, legend and spot depths, the volumes row in the extra surfaces list) and the
+  JS WeakMap result cache — the Rust works a volume surface out on demand every time.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

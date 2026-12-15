@@ -82,6 +82,7 @@ pub mod civilterrains;
 pub mod civiltools;
 pub mod civilunits;
 pub mod civilview;
+pub mod civilvolume;
 pub mod cloudview;
 pub mod cycle;
 pub mod detail3d;

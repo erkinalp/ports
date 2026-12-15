@@ -90,6 +90,7 @@ pub fn handle(reg: &mut Registry, c: &Call) -> R {
         "ts" | "plat" => crate::script_platform::handle(reg, c),
         "tn" => crate::script_terrains::handle(reg, c),
         "unit" => crate::script_unit::handle(reg, c),
+        "vs" => crate::script_volume::handle(reg, c),
         _ => None,
     }
 }
@@ -1002,6 +1003,17 @@ fn project_ops(reg: &mut Registry, c: &Call) -> R {
             None => Value::Null,
         },
         "project.volumes" => p.volumes(opt_f(c.arg(0), f64::NAN)).unwrap_or(Value::Null),
+        "project.volSurfaces" => Value::Array(p.vol_surfaces()),
+        "project.volChoices" => Value::Array(p.vol_choices()),
+        "project.volOutlines" => Value::Array(p.vol_outlines()),
+        "project.volSurfaceOf" => p.vol_surface_of(c.str(0)).map_or(Value::Null, |s| crate::script_ops::surface_view(&s)),
+        "project.volCompare" => {
+            p.vol_compare(c.raw(0).unwrap_or(&Value::Null), c.arg(1).and_then(|o| o.get("keep")).and_then(Value::as_bool).unwrap_or(true))
+        }
+        "project.volResult" => p.vol_result(c.str(0)).unwrap_or(Value::Null),
+        "project.addVolSurface" => p.add_vol_surface(c.str(0), c.raw(1).unwrap_or(&Value::Null)).map_or(Value::Null, Value::String),
+        "project.removeVolSurface" => Value::Bool(p.remove_vol_surface(c.str(0), c.str(1))),
+        "project.setVolSurface" => Value::Bool(p.set_vol_surface(c.str(0), c.str(1), c.raw(2).unwrap_or(&Value::Null))),
         "project.networkCheck" => p.network_check().map_or(Value::Null, |a| a.j()),
         "project.toJSON" => p.to_json(),
         "project.editPoint" => {

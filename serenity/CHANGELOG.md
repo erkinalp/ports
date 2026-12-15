@@ -28,6 +28,10 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Volumes between surfaces** (`FP14.civilcraft.28`): `surface-volume.js` — cut, fill and net between any two surfaces by
+  exact triangle prisms or grid cells, outlines, shrink and swell, depth bands, the CSV, project volume surfaces
+  (`volSurfaces`, worked out again when either surface changes), the `civil.volsurface` command and `vs.*` ops; tests
+  from volume-1209. The panel is still open.
 - **Model-cut helpers** (`FP14.civilcraft.27`): template bands, band segments, line crossings, element words and the
   model-cut CSV of `model-cut.js` (`mc.*` ops). The full model cut (project objects, SVG) is still open.
 - **Feature groups** (`FP14.civilcraft.26`): `feature-groups.js` — groups of feature lines and survey points as one design

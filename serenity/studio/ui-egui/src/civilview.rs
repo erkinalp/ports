@@ -320,6 +320,12 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
     ),
     ("civil.cad.pick", "Open a DWG / DXF as linework", "", "{} → the platform's picker (the drawing opens into the linework dialog)"),
     (
+        "civil.volsurface",
+        "Volume between surfaces",
+        "",
+        "{name: JSON {choices?: true} | {outlines?: true} | {compare?: {base, comp, outline?, method?, cell?, shrink?, swell?}} | {add?: {name, base, comp, method?, cell?, shrink?, swell?, outline?, spots?}} | {set?: {id, patch}} | {remove?: id} | {result?: id} | {}} → works out cut / fill / net between any two surfaces (triangle prisms or grid cells), keeps or changes a volume surface (one undo step each, saved in the project), or lists them",
+    ),
+    (
         "civil.featuregroup",
         "Feature groups",
         "",
@@ -2662,6 +2668,7 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         "civil.groundclassify" => crate::civilgroundclassify::groundclassify_command(cv, &name)?,
         "civil.terrains" => crate::civilterrains::terrain_command(cv, &name)?,
         "civil.featuregroup" => crate::civilgroup::featuregroup_command(cv, &name)?,
+        "civil.volsurface" => crate::civilvolume::volsurface_command(cv, &name)?,
         "civil.units" => crate::civilunits::units_command(cv, &name)?,
         "civil.gis.use" => cv.use_open(&name)?,
         "civil.gis.use.dlg" => cv.use_cmd(&name)?,
@@ -3576,5 +3583,37 @@ mod tests {
         crate::civilgroup::featuregroup_command(&mut cv, &json!({ "remove": id }).to_string()).unwrap();
         assert!(arr(cv.project.state.get("featureGroups")).is_empty());
         assert!(crate::civilgroup::featuregroup_command(&mut cv, "{bad").is_err());
+    }
+
+    #[test]
+    fn volsurface_command_compares_and_keeps() {
+        let mut cv = CivilView::demo().expect("the demo");
+        crate::civilvolume::volsurface_command(&mut cv, r#"{ "choices": true }"#).unwrap();
+        assert!(cv.message.contains("eg = ") && cv.message.contains("fg = "), "{}", cv.message);
+        crate::civilvolume::volsurface_command(
+            &mut cv,
+            &json!({ "compare": { "base": "eg", "comp": "fg", "method": "grid", "cell": 5 } }).to_string(),
+        )
+        .unwrap();
+        assert!(cv.message.contains("cut ") && cv.message.contains("fill "), "{}", cv.message);
+        assert!(crate::civilvolume::volsurface_command(&mut cv, r#"{ "compare": { "base": "eg", "comp": "eg" } }"#).is_err());
+        crate::civilvolume::volsurface_command(
+            &mut cv,
+            &json!({ "add": { "name": "EG to FG", "base": "eg", "comp": "fg", "method": "prism", "shrink": 5 } }).to_string(),
+        )
+        .unwrap();
+        assert_eq!(arr(cv.project.state.get("volSurfaces")).len(), 1);
+        let id = arr(cv.project.state.get("volSurfaces"))[0]["id"].as_str().unwrap_or("").to_string();
+        assert!(cv.message.contains("EG to FG"), "{}", cv.message);
+        crate::civilvolume::volsurface_command(&mut cv, &json!({ "result": id }).to_string()).unwrap();
+        assert!(cv.message.contains(&id) && cv.message.contains("cut "), "{}", cv.message);
+        crate::civilvolume::volsurface_command(&mut cv, &json!({ "set": { "id": id, "patch": { "show": false } } }).to_string()).unwrap();
+        assert_eq!(arr(cv.project.state.get("volSurfaces"))[0]["show"], json!(false));
+        crate::civilvolume::volsurface_command(&mut cv, "{ }").unwrap();
+        assert!(cv.message.contains("volume surface") && cv.message.contains("1 hidden"), "{}", cv.message);
+        crate::civilvolume::volsurface_command(&mut cv, &json!({ "remove": id }).to_string()).unwrap();
+        assert!(arr(cv.project.state.get("volSurfaces")).is_empty());
+        assert!(crate::civilvolume::volsurface_command(&mut cv, "{bad").is_err());
+        assert!(crate::civilvolume::volsurface_command(&mut cv, &json!({ "result": "vs999" }).to_string()).is_err());
     }
 }
