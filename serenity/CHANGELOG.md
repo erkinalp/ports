@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Full GIS analysis tabs and attribute table** (`FP14.civilcraft.43`): the five analysis sub-tabs; the table filter, sort,
+  selection (click / ctrl / shift / Space, shown / invert / clear / zoom / make), selection measure total and cell
+  keyboard focus / editor (arrows, Tab, Enter / F2, double-click).
 - **GIS selection overlay, virtual grid and SVG** (`FP14.civilcraft.42`): selected features drawn on the plan, virtualised
   attribute table rows, `civil.gis.svgsave` and the Save SVG button; GIS export dialog / map layers confirmed already ported.
 - **Full GIS symbology editor** (`FP14.civilcraft.41`): method, classes, point size, polygon fill, legend, ramp strip, the

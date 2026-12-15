@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.civilcraft.43: full GIS analysis sub-tabs (Buffer / Overlay / Join / Select / Measure) and the attribute table sort / filter / selection / cell keyboard focus and editor; UI check.
 - 2026-12-15 FP14.civilcraft.42: GIS analysis selection overlay on the plan, virtualised attribute table grid (show_rows), layer SVG export (civil.gis.svgsave + Save SVG); map layers / GIS export dialog confirmed already ported; UI check.
 - 2026-12-15 FP14.civilcraft.41: the full GIS symbology editor tab (method, classes, size, fill, legend, ramp strip, compiled-class preview, CVD simulation strip/swatches); map layers confirmed already ported in civilmaps.rs; UI check.
 - 2026-12-15 FP14.civilcraft.40: GIS tools dialog (Analysis / Table / Symbology / Layers tabs) on the run tools; civil.gis.tools; UI check.

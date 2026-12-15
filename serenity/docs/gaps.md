@@ -652,6 +652,21 @@ baseline is listed here.
   `civilgisx.rs`. Open: the full analysis-tab layouts (compact forms in the tools dialog) and the table's cell keyboard
   focus / selection range.
 
+- **The full analysis tabs and the table's sort / filter / selection / cell keyboard (FP14.civilcraft.43).** The GIS tools
+  Analysis tab is the five sub-tabs of `gis-analysis-ui.js`: Buffer (distance, numeric field, quarter 4 / 8 / 16,
+  dissolve), Overlay (intersect / union / erase / dissolve, second layer, the dissolve field), Join (source layer, the
+  five relations, the distance for nearest / within-distance, first / summary, keep all target rows), Select (the
+  expression / words text area; Select sets `gis_selection` and the first-100 rows table with the selected count and
+  measure total; From selection, Zoom to selection, Clear) and Measure (the layer's count / area / perimeter / length,
+  Calculate geometry, the statistics field and by pickers and the statistics table with the group keys and
+  count / n / sum / mean / min / max). The attribute table now follows `gis-table-ui.js`: the filter (an expression, else
+  all-words value search, marked "value search"), column headers that sort ascending / descending and clear on the third
+  click, row selection by click, Ctrl / Command toggle and Shift range (in the filtered / sorted row order), Space on a
+  cell, Select shown / Invert / Clear / Zoom to selection / From selection, the selection's area / perimeter / length
+  total, cell keyboard focus (arrow keys move the cell, Tab / Shift+Tab the field, Enter / F2 opens the value editor,
+  Space toggles the row), double-click opens the value editor with the cell's value, Enter applies, and the selection is
+  the same `gis_selection` the plan draws. The virtual rows still render through `ScrollArea::show_rows`.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
