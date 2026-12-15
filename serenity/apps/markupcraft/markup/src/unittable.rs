@@ -8,9 +8,9 @@
 //! Marks (what can be typed after a number): matched exactly first, otherwise without case and only when that finds one
 //! unit ("nm" → nm, "NM" → nmi, "Nm" → refused).
 //!
-//! Landed so far: the table (`UNITS` data: `unit`, `units_of`, `factor`, `exact`), `convert`, `to_base`, `from_base`,
-//! `angle_to_slope`, `slope_to_angle`, `unit_of_mark`, `unit_name`, `by_insunits`, `insunits_of`.
-//! Open: `read_number`, `parse`, `parse_to` (feet-and-inches, dms, percent, H:V, rise:run), `format`.
+//! The whole table: the data (`unit`, `units_of`, `factor`, `exact`), `convert`, `to_base`, `from_base`,
+//! `angle_to_slope`, `slope_to_angle`, `unit_of_mark`, `read_number`, `parse`, `parse_to` (feet-and-inches, dms, percent,
+//! H:V, rise:run), `format`, `unit_name`, `by_insunits`, `insunits_of`.
 
 use crate::js::num_to_string;
 use serde_json::{Value, json};
@@ -230,4 +230,664 @@ pub fn insunits_of(id: &str) -> i64 {
 /// `String(n)` for a number, as the JS table prints them.
 pub fn num_text(x: f64) -> String {
     num_to_string(x)
+}
+
+// ---- parse ----
+
+fn fail(code: &str) -> Value {
+    json!({ "ok": false, "code": code })
+}
+
+/// `done(value, id, amount, per)`: the parse answer, or the number refusal.
+fn done(value: f64, id: &str, amount: Option<f64>, per: Option<&str>) -> Value {
+    if !value.is_finite() {
+        return fail("number");
+    }
+    let amount = amount.unwrap_or_else(|| from_base(value, id));
+    let per = per.filter(|p| !p.is_empty()).unwrap_or(id);
+    json!({ "ok": true, "value": value, "unit": id, "amount": amount, "per": per })
+}
+
+fn skip_ws(b: &[u8], mut i: usize) -> usize {
+    while i < b.len() && b[i].is_ascii_whitespace() {
+        i += 1;
+    }
+    i
+}
+
+/// `\d+` at i → (end, text).
+fn scan_uint(b: &[u8], i: usize) -> Option<(usize, String)> {
+    let mut j = i;
+    while j < b.len() && b[j].is_ascii_digit() {
+        j += 1;
+    }
+    if j == i { None } else { Some((j, String::from_utf8_lossy(&b[i..j]).to_string())) }
+}
+
+/// `NUM`: (\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)? at i → (end, text).
+fn scan_num(b: &[u8], i: usize) -> Option<(usize, String)> {
+    let mut j = i;
+    if j < b.len() && b[j].is_ascii_digit() {
+        while j < b.len() && b[j].is_ascii_digit() {
+            j += 1;
+        }
+        if j < b.len() && b[j] == b'.' {
+            j += 1;
+            while j < b.len() && b[j].is_ascii_digit() {
+                j += 1;
+            }
+        }
+    } else if j + 1 < b.len() && b[j] == b'.' && b[j + 1].is_ascii_digit() {
+        j += 1;
+        while j < b.len() && b[j].is_ascii_digit() {
+            j += 1;
+        }
+    } else {
+        return None;
+    }
+    if j < b.len() && (b[j] == b'e' || b[j] == b'E') {
+        let mut k = j + 1;
+        if k < b.len() && (b[k] == b'+' || b[k] == b'-') {
+            k += 1;
+        }
+        let d0 = k;
+        while k < b.len() && b[k].is_ascii_digit() {
+            k += 1;
+        }
+        if k > d0 {
+            j = k;
+        }
+    }
+    Some((j, String::from_utf8_lossy(&b[i..j]).to_string()))
+}
+
+/// `\d+\s*/\s*\d+` at i → (end, num, den).
+fn scan_frac(b: &[u8], i: usize) -> Option<(usize, f64, f64)> {
+    let (e1, a) = scan_uint(b, i)?;
+    let j = skip_ws(b, e1);
+    if j >= b.len() || b[j] != b'/' {
+        return None;
+    }
+    let k = skip_ws(b, j + 1);
+    let (e2, c) = scan_uint(b, k)?;
+    Some((e2, a.parse::<f64>().ok()?, c.parse::<f64>().ok()?))
+}
+
+/// `(?:\s+|\s*-\s*)\d+\s*/\s*\d+` at i → (end, num, den).
+fn scan_mixed(b: &[u8], i: usize) -> Option<(usize, f64, f64)> {
+    let j = skip_ws(b, i);
+    if j > i {
+        if let Some(r) = scan_frac(b, j) {
+            return Some(r);
+        }
+    }
+    let mut k = skip_ws(b, i);
+    if k < b.len() && b[k] == b'-' {
+        k += 1;
+        k = skip_ws(b, k);
+        if let Some(r) = scan_frac(b, k) {
+            return Some(r);
+        }
+    }
+    None
+}
+
+/// "6", "6.5", "6 1/2", "6-1/2", "1/2" → a number, else None.
+pub fn read_number(s: &str) -> Option<f64> {
+    let t = s.trim();
+    let b = t.as_bytes();
+    if let Some((end, text)) = scan_num(b, 0) {
+        if let Some((me, m2, m3)) = scan_mixed(b, end) {
+            if me == b.len() {
+                // the first alternative matched with its mixed part
+                if m3 != 0.0 && !text.contains('.') && !text.contains('e') && !text.contains('E') {
+                    return Some(text.parse::<f64>().ok()? + m2 / m3);
+                }
+                return None;
+            }
+        }
+        if end == b.len() {
+            return text.parse::<f64>().ok();
+        }
+    }
+    // ^(\d+)\s*/\s*(\d+)$
+    if let Some((e1, a)) = scan_uint(b, 0) {
+        let j = skip_ws(b, e1);
+        if j < b.len() && b[j] == b'/' {
+            let k = skip_ws(b, j + 1);
+            if let Some((e2, c)) = scan_uint(b, k) {
+                if e2 == b.len() {
+                    let num: f64 = a.parse().ok()?;
+                    let den: f64 = c.parse().ok()?;
+                    return if den != 0.0 { Some(num / den) } else { None };
+                }
+            }
+        }
+    }
+    None
+}
+
+/// `clean(text)`: the primes and dashes to ASCII, `''` to `"`, whitespace collapsed, trimmed.
+fn clean_text(text: &str) -> String {
+    let mut out = String::new();
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '′' | '’' | '‘' | '`' | '´' => out.push('\''),
+            '″' | '“' | '”' => out.push('"'),
+            '−' | '–' | '—' => out.push('-'),
+            _ => out.push(c),
+        }
+    }
+    let out = out.replace("''", "\"");
+    let mut s = String::new();
+    let mut space = false;
+    for c in out.chars() {
+        if c.is_whitespace() {
+            if !space {
+                s.push(' ');
+                space = true;
+            }
+        } else {
+            s.push(c);
+            space = false;
+        }
+    }
+    s.trim().to_string()
+}
+
+fn has_digit(s: &str) -> bool {
+    s.chars().any(|c| c.is_ascii_digit())
+}
+
+/// `12'  12'6"  12' 6 1/2"  12'-6-1/2"  12'-6  6"  6 1/2"  1/2"` → inches, else None.
+fn feet_inches(s: &str) -> Option<f64> {
+    if !has_digit(s) {
+        return None;
+    }
+    // s.replace(/\s*-\s*(?=\d+\s*\/)/g, ' ')
+    let ch: Vec<char> = s.chars().collect();
+    let mut norm = String::new();
+    let mut i = 0usize;
+    while i < ch.len() {
+        let mut j = i;
+        while j < ch.len() && ch[j].is_whitespace() {
+            j += 1;
+        }
+        if j < ch.len() && ch[j] == '-' {
+            let mut k = j + 1;
+            while k < ch.len() && ch[k].is_whitespace() {
+                k += 1;
+            }
+            let mut m = k;
+            while m < ch.len() && ch[m].is_ascii_digit() {
+                m += 1;
+            }
+            let mut n = m;
+            while n < ch.len() && ch[n].is_whitespace() {
+                n += 1;
+            }
+            if m > k && n < ch.len() && ch[n] == '/' {
+                norm.push(' ');
+                i = k;
+                continue;
+            }
+        }
+        norm.push(ch[i]);
+        i += 1;
+    }
+    let s = norm;
+    // ^(?:([\d./ ]+?)\s*')?\s*(?:-?\s*([\d./ -]+?)\s*"?)?$
+    let mut feet_text: Option<String> = None;
+    let mut rest: &str = &s;
+    if let Some(pos) = s.find('\'') {
+        let before = s[..pos].trim_end();
+        if !before.is_empty() && before.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | '/' | ' ')) {
+            feet_text = Some(before.to_string());
+            rest = &s[pos + 1..];
+        }
+    }
+    if feet_text.is_none() && !s.ends_with('"') {
+        // 6 alone is not feet-and-inches
+        return None;
+    }
+    let mut r = rest.trim();
+    let mut had_inch = false;
+    if let Some(stripped) = r.strip_suffix('"') {
+        r = stripped;
+        had_inch = true;
+    }
+    let r = r.trim();
+    let mut inch_text: Option<String> = None;
+    if !r.is_empty() {
+        if !r.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | '/' | ' ' | '-')) {
+            return None;
+        }
+        inch_text = Some(r.to_string());
+    } else if had_inch || feet_text.is_some() {
+        inch_text = Some(String::new());
+    }
+    if feet_text.is_none() && inch_text.as_deref().unwrap_or("").trim().is_empty() {
+        return None;
+    }
+    let ft = match &feet_text {
+        Some(t) => read_number(t)?,
+        None => 0.0,
+    };
+    let inch = match &inch_text {
+        Some(t) if !t.trim().is_empty() => read_number(&t.replace('-', " "))?,
+        _ => 0.0,
+    };
+    Some(ft * 12.0 + inch)
+}
+
+/// `45°30'15"  45° 30'  45d30m15s  45°` → degrees, else None.
+fn dms(s: &str) -> Option<f64> {
+    let b = s.as_bytes();
+    let mut i = 0usize;
+    let (e, deg_text) = scan_num(b, i).filter(|(_, t)| !t.contains('.') || true)?;
+    let deg: f64 = deg_text.parse().ok()?;
+    i = skip_ws(b, e);
+    if i < b.len() && b[i] == b'\xc2' && b.get(i + 1) == Some(&0xb0) {
+        i += 2; // °
+    } else if i < b.len() && (b[i] == b'd' || b[i] == b'D') {
+        i += 1;
+    } else {
+        return None;
+    }
+    i = skip_ws(b, i);
+    let mut mi = 0.0f64;
+    let mut se = 0.0f64;
+    // minutes: (\d+(?:\.\d+)?)\s*(?:'|m)
+    if i < b.len() && (b[i].is_ascii_digit() || b[i] == b'.') {
+        let (e2, t2) = scan_num(b, i)?;
+        if t2.contains('e') || t2.contains('E') {
+            return None;
+        }
+        let j = skip_ws(b, e2);
+        if j < b.len() && (b[j] == b'\'' || b[j] == b'm' || b[j] == b'M') {
+            mi = t2.parse().ok()?;
+            i = skip_ws(b, j + 1);
+        } else {
+            return None;
+        }
+        if i < b.len() && (b[i].is_ascii_digit() || b[i] == b'.') {
+            let (e3, t3) = scan_num(b, i)?;
+            if t3.contains('e') || t3.contains('E') {
+                return None;
+            }
+            let k = skip_ws(b, e3);
+            if k < b.len() && (b[k] == b'"' || b[k] == b's' || b[k] == b'S') {
+                se = t3.parse().ok()?;
+                i = k + 1;
+            } else {
+                return None;
+            }
+        }
+    }
+    if i != b.len() || mi >= 60.0 || se >= 60.0 {
+        return None;
+    }
+    Some(deg + mi / 60.0 + se / 3600.0)
+}
+
+/// `2%  3H:1V  1V:3H  3:1 (H:V) / 1:3 (rise:run)  6/12  6 in 12` → { ok, value (grade), unit }, else None.
+fn slope(s: &str, bare_unit: Option<&str>) -> Option<Value> {
+    let b = s.as_bytes();
+    // 2%
+    if let Some((e, t)) = scan_num(b, 0) {
+        let i = skip_ws(b, e);
+        if i < b.len() && b[i] == b'%' && i + 1 == b.len() {
+            return Some(done(t.parse::<f64>().ok()? / 100.0, "pct", None, None));
+        }
+        // H:V / V:H / ratio / "in"
+        if i < b.len() && b[i].is_ascii_alphabetic() {
+            let word = b[i].to_ascii_uppercase();
+            let mut j = skip_ws(b, i + 1);
+            if word == b'H' || word == b'V' {
+                if j < b.len() && b[j] == b':' {
+                    j = skip_ws(b, j + 1);
+                    if let Some((e2, t2)) = scan_num(b, j) {
+                        let k = skip_ws(b, e2);
+                        if k < b.len() && b[k].to_ascii_uppercase() == if word == b'H' { b'V' } else { b'H' } && k + 1 == b.len() {
+                            let a: f64 = t.parse().ok()?;
+                            let c: f64 = t2.parse().ok()?;
+                            return if word == b'H' {
+                                Some(done(c / a, "hv", None, None))
+                            } else {
+                                Some(done(a / c, "riserun", None, None))
+                            };
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // (\d+:\d+) or (\d+/\d+) or (\d+ in \d+) with NUMs
+    if let Some((e, t)) = scan_num(b, 0) {
+        let mut j = skip_ws(b, e);
+        let sep: Option<&str> = if j < b.len() && (b[j] == b':' || b[j] == b'/') {
+            let s2 = if b[j] == b':' { ":" } else { "/" };
+            Some(s2)
+        } else if t.len() + 0 == e {
+            // "in" as a separator after a digit
+            if j + 2 <= b.len() && b[j..j + 2].eq_ignore_ascii_case(b"in") { Some("in") } else { None }
+        } else {
+            None
+        };
+        if let Some(sep) = sep {
+            j = if sep == "in" { j + 2 } else { j + 1 };
+            j = skip_ws(b, j);
+            if let Some((e2, t2)) = scan_num(b, j) {
+                if e2 == b.len() {
+                    let a: f64 = t.parse().ok()?;
+                    let c: f64 = t2.parse().ok()?;
+                    if sep == ":" && bare_unit == Some("hv") {
+                        return Some(done(c / a, "hv", None, None));
+                    }
+                    return if c != 0.0 { Some(done(a / c, "riserun", None, None)) } else { Some(fail("number")) };
+                }
+            }
+        }
+    }
+    None
+}
+
+fn dms_trigger(s: &str) -> bool {
+    if s.contains('\'') || s.contains('"') {
+        return true;
+    }
+    let b = s.as_bytes();
+    for i in 0..b.len() {
+        if b[i] == b'\xc2' && i + 1 < b.len() && b[i + 1] == 0xb0 {
+            // °\s*\d
+            let j = skip_ws(b, i + 2);
+            if j < b.len() && b[j].is_ascii_digit() {
+                return true;
+            }
+        }
+        if b[i].is_ascii_digit() {
+            // \d\s*d\s*\d or \d\s*d$
+            let mut j = i + 1;
+            while j < b.len() && b[j].is_ascii_digit() {
+                j += 1;
+            }
+            let k = skip_ws(b, j);
+            if k < b.len() && (b[k] == b'd' || b[k] == b'D') {
+                let m = skip_ws(b, k + 1);
+                if m < b.len() && b[m].is_ascii_digit() {
+                    return true;
+                }
+                if k + 1 == b.len() {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+fn parse_abs(s: &str, kind: &str, bare_unit: Option<&str>) -> Value {
+    let b = s.as_bytes();
+    if kind == "length" && (s.contains('\'') || s.contains('"')) {
+        if let Some(v) = feet_inches(s) {
+            return done(to_base(v, "in"), "ft-in", Some(v), Some("in"));
+        }
+    }
+    if kind == "length" {
+        // ^(.+?)\s*(?:ft|foot|feet)\s*(.+?)\s*(?:in|inch|inches)$ (i)
+        let lower = s.to_ascii_lowercase();
+        let lb = lower.as_bytes();
+        for i in 1..lb.len() {
+            let mut unit_end = None;
+            for word in ["feet", "foot", "ft"] {
+                if lb[i..].starts_with(word.as_bytes()) {
+                    unit_end = Some(i + word.len());
+                    break;
+                }
+            }
+            let Some(ue) = unit_end else { continue };
+            let j = skip_ws(lb, ue);
+            // (.+?)\s*(?:in|inch|inches)$
+            for tail in ["inches", "inch", "in"] {
+                if lb.len() >= j + tail.len() + 1 && lb[j..].ends_with(tail.as_bytes()) {
+                    let end = lb.len() - tail.len();
+                    let g2 = s[j..end].trim();
+                    if g2.is_empty() {
+                        continue;
+                    }
+                    let f = read_number(&s[..i]);
+                    let inch = read_number(g2);
+                    if let (Some(f), Some(inch)) = (f, inch) {
+                        return done(to_base(f * 12.0 + inch, "in"), "ft-in", Some(f * 12.0 + inch), Some("in"));
+                    }
+                }
+            }
+        }
+    }
+    if kind == "angle" && dms_trigger(s) {
+        if let Some(v) = dms(s) {
+            return done(to_base(v, "deg"), "dms", Some(v), Some("deg"));
+        }
+    }
+    if kind == "slope" {
+        if let Some(v) = slope(s, bare_unit) {
+            return v;
+        }
+    }
+    // a number and a mark
+    let mut end = 0usize;
+    let mut matched = false;
+    if let Some((e, _)) = scan_num(b, 0) {
+        end = e;
+        matched = true;
+        if let Some((me, _, _)) = scan_mixed(b, e) {
+            end = me;
+        }
+    }
+    if !matched {
+        // the fraction-only alternative ^\d+\s*/\s*\d+
+        if let Some((e, _a)) = scan_uint(b, 0) {
+            let j = skip_ws(b, e);
+            if j < b.len() && b[j] == b'/' {
+                let k = skip_ws(b, j + 1);
+                if let Some((e2, _c)) = scan_uint(b, k) {
+                    end = e2;
+                    matched = true;
+                }
+            }
+        }
+    }
+    if !matched {
+        return fail("number");
+    }
+    let num_part = &s[..end];
+    let Some(n) = read_number(num_part) else { return fail("number") };
+    let mark = s[end..].trim();
+    if mark.is_empty() {
+        let Some(bu) = bare_unit else { return fail("bare") };
+        let Some(u) = unit(bu) else { return fail("bare") };
+        if s_of(u, "kind") != kind {
+            return fail("bare");
+        }
+        let b2 = u.get("bare").and_then(Value::as_str).unwrap_or(bu).to_string();
+        return done(to_base(n, &b2), bu, Some(n), Some(&b2));
+    }
+    let Some(id) = unit_of_mark(mark, kind) else { return fail("unit") };
+    done(to_base(n, &id), &id, Some(n), Some(&id))
+}
+
+/// A typed value of a kind → { ok: true, value (in the base unit), unit } | { ok: false, code }.
+/// `bare_unit` is the unit a bare number is read in.
+pub fn parse(text: &str, kind: &str, bare_unit: Option<&str>) -> Value {
+    let mut s = clean_text(text);
+    if s.is_empty() {
+        return fail("empty");
+    }
+    let mut sign = 1.0f64;
+    if s.starts_with('-') || s.starts_with('+') {
+        if s.starts_with('-') {
+            sign = -1.0;
+        }
+        s = s[1..].trim().to_string();
+    }
+    if s.is_empty() {
+        return fail("number");
+    }
+    let mut r = parse_abs(&s, kind, bare_unit);
+    if r.get("ok") == Some(&Value::Bool(true)) && sign < 0.0 {
+        let per = r.get("per").and_then(Value::as_str).unwrap_or("").to_string();
+        let amount = -r.get("amount").and_then(Value::as_f64).unwrap_or(0.0);
+        let value = if unit(&per).is_some_and(|u| f_of(u, "pre") != 0.0) {
+            to_base(amount, &per)
+        } else {
+            -r.get("value").and_then(Value::as_f64).unwrap_or(0.0)
+        };
+        if let Some(o) = r.as_object_mut() {
+            o.insert("amount".into(), Value::from(amount));
+            o.insert("value".into(), Value::from(value));
+        }
+    }
+    r
+}
+
+/// `parse`, with the value in unit `to` (same kind) and one rounding: parse_to("3 yd", "length", "ft") → 9.
+pub fn parse_to(text: &str, kind: &str, to: &str, bare_unit: Option<&str>) -> Value {
+    let r = parse(text, kind, bare_unit);
+    if r.get("ok") != Some(&Value::Bool(true)) {
+        return r;
+    }
+    let value = if kind == "slope" {
+        from_base(r.get("value").and_then(Value::as_f64).unwrap_or(f64::NAN), to)
+    } else {
+        let amount = r.get("amount").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        let per = r.get("per").and_then(Value::as_str).unwrap_or("").to_string();
+        convert(amount, &per, to)
+    };
+    let mut out = r;
+    if let Some(o) = out.as_object_mut() {
+        o.insert("value".into(), Value::from(value));
+    }
+    out
+}
+
+// ---- format ----
+
+fn fix_num(v: f64, dec: i32, trim: bool) -> String {
+    let r = crate::js::to_fixed(v, dec as usize).parse::<f64>().unwrap_or(0.0);
+    let r = if r == 0.0 { 0.0 } else { r };
+    let mut s = crate::js::to_fixed(r, dec as usize);
+    if trim && s.contains('.') {
+        while s.ends_with('0') {
+            s.pop();
+        }
+        if s.ends_with('.') {
+            s.pop();
+        }
+    }
+    s
+}
+
+/// The format options: dec (the unit's own by default), den (ft-in inches to 1/den, 16), mark (with the mark), trim
+/// (drop trailing zeros).
+#[derive(Debug, Clone, Copy)]
+pub struct FormatOpts {
+    pub dec: Option<i32>,
+    pub den: f64,
+    pub mark: bool,
+    pub trim: bool,
+}
+impl Default for FormatOpts {
+    fn default() -> Self {
+        Self { dec: None, den: 16.0, mark: true, trim: true }
+    }
+}
+
+fn reduce(mut n: f64, mut d: f64) -> (f64, f64) {
+    while n != 0.0 && n % 2.0 == 0.0 && d % 2.0 == 0.0 {
+        n /= 2.0;
+        d /= 2.0;
+    }
+    (n, d)
+}
+
+/// A base value as text in unit `id`: format(3.81, "ft-in") → 12'-6"; format(0.785398, "dms") → 45°00'00";
+/// format(1/3, "hv") → 3:1.
+pub fn format(value: f64, id: &str, o: &FormatOpts) -> String {
+    let Some(u) = unit(id) else { return String::new() };
+    if !value.is_finite() {
+        return String::new();
+    }
+    let d = o.dec.unwrap_or_else(|| u.get("dec").and_then(Value::as_f64).unwrap_or(2.0) as i32);
+    if id == "ft-in" {
+        let neg = value < 0.0;
+        let den = o.den;
+        let mut n = crate::js::round(from_base(value.abs(), "in") * den);
+        let ft = (n / (12.0 * den)).floor();
+        n -= ft * 12.0 * den;
+        let inch = (n / den).floor();
+        let (fn_, fd) = reduce(n - inch * den, den);
+        let zero = ft == 0.0 && inch == 0.0 && fn_ == 0.0;
+        let mut out = String::new();
+        if neg && !zero {
+            out.push('-');
+        }
+        out.push_str(&num_text(ft));
+        out.push_str("'-");
+        out.push_str(&num_text(inch));
+        if fn_ != 0.0 {
+            out.push(' ');
+            out.push_str(&num_text(fn_));
+            out.push('/');
+            out.push_str(&num_text(fd));
+        }
+        out.push('"');
+        return out;
+    }
+    if id == "dms" {
+        let neg = value < 0.0;
+        let p = 10f64.powi(d);
+        let mut t = crate::js::round(from_base(value.abs(), "deg") * 3600.0 * p);
+        let dg = (t / (3600.0 * p)).floor();
+        t -= dg * 3600.0 * p;
+        let mi = (t / (60.0 * p)).floor();
+        t -= mi * 60.0 * p;
+        let sec = crate::js::to_fixed(t / p, d as usize);
+        let sec_trim = sec.trim().to_string();
+        let nonzero = dg != 0.0 || mi != 0.0 || sec_trim.parse::<f64>().unwrap_or(0.0) != 0.0;
+        let mi_s = num_text(mi);
+        let sec_pad = pad_start(&sec_trim, if d > 0 { 3 + d as usize } else { 2 });
+        return format!("{}{}°{}'{}\"", if neg && nonzero { "-" } else { "" }, num_text(dg), pad_start(&mi_s, 2), sec_pad);
+    }
+    if id == "hv" {
+        return if value == 0.0 { "∞:1".to_string() } else { format!("{}:1", fix_num(1.0 / value, d, o.trim)) };
+    }
+    if id == "riserun" {
+        return if value.abs() >= 1.0 || value == 0.0 {
+            format!("{}:1", fix_num(value, d, o.trim))
+        } else {
+            format!("1:{}", fix_num(1.0 / value, d, o.trim))
+        };
+    }
+    let v = from_base(value, id);
+    let s = fix_num(v, d, o.trim);
+    if !o.mark {
+        return s;
+    }
+    let mark = s_of(u, "mark");
+    if id == "pct" || id == "deg" || (s_of(u, "kind") == "temperature" && mark.starts_with('°')) {
+        format!("{s}{mark}")
+    } else {
+        format!("{s} {mark}")
+    }
+}
+
+fn pad_start(s: &str, n: usize) -> String {
+    if s.len() >= n {
+        s.to_string()
+    } else {
+        let mut out = "0".repeat(n - s.len());
+        out.push_str(s);
+        out
+    }
 }

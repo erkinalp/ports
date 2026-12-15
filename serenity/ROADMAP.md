@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.20: MarkupCraft's unit table parse and format (0.7 UNITS) — `read_number`, `parse`, `parse_to` (feet-and-inches, dms, percent/H:V/rise:run, marks), `format`; 2 tests pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.19: MarkupCraft's shared unit table (0.7 UNITS, core) — `unittable.rs` (69 units, convert, to_base/from_base, unit_of_mark, unit_name, by_insunits); 2 tests pinned against the JS module run under node; full cc-markup suite green. parse/parse_to/format are open.
 - 2026-12-15 FP14.markupcraft.18: MarkupCraft's picture arithmetic and selectable page text — `picture.rs` (picture_options, picture_region, region_fractions) and `textselect.rs` (words_of, word_at, between, in_box, selection_text); 2 tests pinned against the JS modules run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.17: MarkupCraft's project-level undo reporter (0.8 EG.77) — `undo_report.rs` (UndoReporter: step_done/undone/redone/on_message); 2 tests; full cc-markup suite green.

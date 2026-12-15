@@ -101,8 +101,12 @@
   (H:V as the reciprocal, the pre-offset for °C/°F), `angle_to_slope`/`slope_to_angle`, `unit_of_mark` (exact mark
   first, then a case-folded lookup only when it finds one unit, a cs unit only by its exact mark: "nm" → nm, "NM" →
   nmi, "Nm" refused), `unit_name` (the page's shell.units.<id> word else the mark), `by_insunits`/`insunits_of`. Two
-  tests (`tests/unittable.rs`) pinned against the JS module run under node (FP14.markupcraft.19). Open: `read_number`,
-  `parse`, `parse_to` (feet-and-inches, dms, percent, H:V, rise:run), `format`, the unit prefs and the settings dialog.
+  tests (`tests/unittable.rs`) pinned against the JS module run under node (FP14.markupcraft.19). The parse/format half
+  is in too (FP14.markupcraft.20): `read_number` ("6", "6.5", "6 1/2", "6-1/2", "1/2"), `parse` (the sign, clean text,
+  the bare-number rule, feet-and-inches `12'6"`/`6"`/`12'-6 1/2"`/`3 ft 6 in`, dms, percent/H:V/V:H/rise:run/in, the
+  marks via `unit_of_mark`, the negative °C/°F rule; `{ok, value, unit, amount, per}` or `{ok:false, code}`),
+  `parse_to` (the value in a target unit, one rounding) and `format` (ft-in to 1/den, dms, H:V/rise:run, the unit's
+  decimals, trim, mark); two tests (`tests/unittable_parse.rs`). Open: the unit prefs and the settings dialog.
 
 ## MarkupCraft 0.14.0 (forward-port)
 

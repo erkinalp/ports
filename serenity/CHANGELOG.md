@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the unit table's parse and format
+
+- **`cc_markup::unittable`** (0.7 UNITS, the parse/format half): `read_number`, `parse` (the sign, the cleaned text, the
+  bare-number rule, feet-and-inches, dms, percent, H:V, V:H, rise:run and ratio forms, the marks, the negative °C/°F
+  handling; `{ok, value, unit, amount, per}` or `{ok:false, code}`), `parse_to` and `format` (ft-in to 1/den, dms, hv,
+  rise:run, decimals, trim, mark).
+- **Tests**: `apps/markupcraft/markup/tests/unittable_parse.rs` — 2 tests pinned against the JS module run under node
+  (39 parse cases, parseTo, readNumber, 19 formats). The full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the shared unit table (the data, the conversions, the marks)
 
 - **`cc_markup::unittable`** (`unit-table.js`, 0.7 UNITS, the core): the 69 units in list order (embedded from the JS
