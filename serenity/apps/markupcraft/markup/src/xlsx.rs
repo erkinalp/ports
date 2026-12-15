@@ -1,26 +1,49 @@
-//! xlsx.js — a minimal Office Open XML workbook writer (MarkupCraft's copy of TakeoffCraft's, 0.4 K6).
+//! `tables/xlsx.js` — THE Office Open XML workbook writer and the zip it lives in (MarkupCraft 0.10 BK.39; one copy for
+//! every host). DOM-free.
 //!
-//! `writeXlsx(sheets, {title, compress})`; sheets and cells are the JS objects (JSON values here):
-//! `{name, cols: [widths], rows: [[cell…]…], freeze}`, cell = null | text | number | `{v, f, s}`. Strings are inline,
-//! formulas carry their value, styles are the `STYLE` keys. With `compress: false` the bytes equal the JS's; with
-//! `compress: true` the entries are deflated by miniz instead of zlib (same contents).
+//! `writeXlsx(sheets, { title, creator, currency, created, stamp, compress })`; sheets and cells are the JS objects (JSON
+//! values here): `{ name, cols: [widths], rows: [[cell…]…], freeze, filter }`, cell = null | text | number | `{ v, f, s }`.
+//! Strings are inline (no shared-string table) and never formulas: text that a spreadsheet would take for a formula if
+//! typed (`= + - @ \t \r` first) is stored with quotePrefix when it has no style of its own, so it shows as the text it is.
+//! A formula is only ever what the caller gave as `f`; it carries its computed value. Styles: the STYLE keys below.
+//! `filter: true` puts a filter on the header row over every column and row ('A1:F12'). The zip is deflated with
+//! miniz when `compress`, else stored; `stamp: None` dates every entry 1980-01-01 so two writes are the same bytes.
+//!
+//!   write_xlsx_shared(sheets, &WriteOpts { .. }) · write_xlsx(sheets, title, compress, now_ms, zone) (the app's door:
+//!   creator 'CadCraft', currency '$', created now, the zip dated now)
 
 use crate::bcf::{ZipFile, zip_with};
 use crate::js::{num_to_string, to_js_string, trim};
 use serde_json::Value;
 
-/// `STYLE`: style key → cellXfs index.
-pub const STYLE: [(&str, u32); 10] =
-    [("none", 0), ("head", 1), ("qty", 2), ("pct", 3), ("rate", 4), ("money", 5), ("bold", 6), ("boldMoney", 7), ("text", 8), ("int", 9)];
+/// `STYLE`: style key → cellXfs index. `typed` / `typedHead`: text kept as typed (quotePrefix).
+pub const STYLE: [(&str, u32); 12] = [
+    ("none", 0),
+    ("head", 1),
+    ("qty", 2),
+    ("pct", 3),
+    ("rate", 4),
+    ("money", 5),
+    ("bold", 6),
+    ("boldMoney", 7),
+    ("text", 8),
+    ("int", 9),
+    ("typed", 10),
+    ("typedHead", 11),
+];
 
-const STYLES_XML: &str = r##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+fn styles_xml(currency: &str) -> String {
+    let c = crate::xlsx::xml_text(currency);
+    let c = if c.is_empty() { "$".to_string() } else { currency.replace('&', "&amp;").replace('<', "&lt;").replace('"', "&quot;") };
+    format!(
+        r##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="4"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="0.0#%"/><numFmt numFmtId="166" formatCode="&quot;$&quot;#,##0.00##"/><numFmt numFmtId="167" formatCode="&quot;$&quot;#,##0.00"/></numFmts>
+<numFmts count="4"><numFmt numFmtId="164" formatCode="#,##0.00"/><numFmt numFmtId="165" formatCode="0.0#%"/><numFmt numFmtId="166" formatCode="&quot;{c}&quot;#,##0.00##"/><numFmt numFmtId="167" formatCode="&quot;{c}&quot;#,##0.00"/></numFmts>
 <fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font><font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts>
 <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color auto="1"/></bottom><diagonal/></border></borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="10">
+<cellXfs count="12">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"/>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
@@ -31,9 +54,13 @@ const STYLES_XML: &str = r##"<?xml version="1.0" encoding="UTF-8" standalone="ye
 <xf numFmtId="167" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>
 <xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
 <xf numFmtId="1" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" quotePrefix="1"/>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" quotePrefix="1"/>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
-</styleSheet>"##;
+</styleSheet>"##
+    )
+}
 
 /// `xmlText(s)`: characters XML 1.0 forbids dropped, `& < > "` escaped.
 pub fn xml_text(s: &str) -> String {
@@ -105,6 +132,11 @@ fn style_index(s: Option<&Value>) -> u32 {
     s.and_then(Value::as_str).and_then(|k| STYLE.iter().find(|(n, _)| *n == k)).map_or(0, |(_, i)| *i)
 }
 
+/// Text a spreadsheet would run as a formula if a person typed it.
+pub fn looks_like_formula(s: &str) -> bool {
+    matches!(s.chars().next(), Some('=') | Some('+') | Some('-') | Some('@') | Some('\t') | Some('\r'))
+}
+
 /// `cellXml(v, r, c)`.
 pub fn cell_xml(v: &Value, r: usize, c: usize) -> String {
     match v {
@@ -117,9 +149,12 @@ pub fn cell_xml(v: &Value, r: usize, c: usize) -> String {
         Value::Array(_) => (None, None, None),
         x => (Some(x), None, None),
     };
-    let si = style_index(s);
-    let at = format!(" r=\"{}\"{}", cell_ref(r, c), if si != 0 { format!(" s=\"{si}\"") } else { String::new() });
+    let mut si = style_index(s);
+    let at_of = |si: u32, r: usize, c: usize| -> String {
+        format!(" r=\"{}\"{}", cell_ref(r, c), if si != 0 { format!(" s=\"{si}\"") } else { String::new() })
+    };
     if crate::js::truthy(f) {
+        let at = at_of(si, r, c);
         let val = match cv.and_then(Value::as_f64) {
             Some(x) if x.is_finite() && cv.is_some_and(Value::is_number) => format!("<v>{}</v>", num_str(x)),
             _ => String::new(),
@@ -128,9 +163,21 @@ pub fn cell_xml(v: &Value, r: usize, c: usize) -> String {
     }
     if let Some(Value::Number(n)) = cv {
         let x = n.as_f64().unwrap_or(f64::NAN);
+        let at = at_of(si, r, c);
         return if x.is_finite() { format!("<c{at}><v>{}</v></c>", num_str(x)) } else { String::new() };
     }
-    format!("<c{at} t=\"inlineStr\"><is><t xml:space=\"preserve\">{}</t></is></c>", xml_text(&js_string(cv)))
+    let text = js_string(cv);
+    if looks_like_formula(&text) {
+        si = if si == 0 {
+            10
+        } else if si == 1 {
+            11
+        } else {
+            si
+        };
+    }
+    let at = at_of(si, r, c);
+    format!("<c{at} t=\"inlineStr\"><is><t xml:space=\"preserve\">{}</t></is></c>", xml_text(&text))
 }
 
 /// `sheetXml(sh)`.
@@ -180,15 +227,60 @@ pub fn sheet_xml(sh: &Value) -> String {
     } else {
         String::new()
     };
+    let range = filter_range(sh);
     format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">{freeze}{}<sheetData>{rows}</sheetData></worksheet>",
-        if cols.is_empty() { String::new() } else { format!("<cols>{cols}</cols>") }
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">{freeze}{}<sheetData>{rows}</sheetData>{}</worksheet>",
+        if cols.is_empty() { String::new() } else { format!("<cols>{cols}</cols>") },
+        if range.is_empty() { String::new() } else { format!("<autoFilter ref=\"{range}\"/>") }
     )
 }
 
-/// `writeXlsx(sheets, {title, compress})` at time `now_ms` (the core properties' date and the zip's).
-pub fn write_xlsx(sheets: &[Value], title: &str, compress: bool, now_ms: f64, zone: cc_clock::Zone) -> Vec<u8> {
-    let mut used = Vec::new();
+/// `filterRange(sh)`: `filter: true` puts a filter on the header row (the row above the frozen split, else row 1) over
+/// every column and row: 'A1:F12'.
+pub fn filter_range(sh: &Value) -> String {
+    if !crate::js::truthy(sh.get("filter")) {
+        return String::new();
+    }
+    let rows = sh.get("rows").and_then(Value::as_array).cloned().unwrap_or_default();
+    let width = rows.iter().map(|r| r.as_array().map_or(0, |a| a.len())).max().unwrap_or(0);
+    if width == 0 {
+        return String::new();
+    }
+    let head = match sh.get("freeze").and_then(Value::as_f64) {
+        Some(x) if x.is_finite() && x != 0.0 => x.max(1.0),
+        _ => 1.0,
+    };
+    let head_i = head as usize;
+    let end_row = ((head as usize).max(rows.len())).saturating_sub(1);
+    format!("{}:{}", cell_ref(head_i.saturating_sub(1), 0), cell_ref(end_row, width.saturating_sub(1)))
+}
+
+/// What `write_xlsx_shared` takes.
+pub struct WriteOpts<'a> {
+    pub title: &'a str,
+    pub creator: &'a str,
+    pub currency: &'a str,
+    /// The workbook's creation time as W3CDTF (`2026-01-02T03:04:05Z`).
+    pub created_iso: &'a str,
+    /// The zip entries' date (None = 1980-01-01, repeatable bytes) and the zone it is expressed in.
+    pub stamp_ms: Option<f64>,
+    pub zone: cc_clock::Zone,
+    pub compress: bool,
+}
+
+fn dollar_ref(r: &str) -> String {
+    r.split(':')
+        .map(|part| {
+            let cut = part.find(|c: char| c.is_ascii_digit()).unwrap_or(part.len());
+            format!("${}${}", &part[..cut], &part[cut..])
+        })
+        .collect::<Vec<_>>()
+        .join(":")
+}
+
+/// `writeXlsx(sheets, options)` → the .xlsx bytes (the shared writer, `tables/xlsx.js`).
+pub fn write_xlsx_shared(sheets: &[Value], o: &WriteOpts) -> Vec<u8> {
+    let mut used: Vec<String> = Vec::new();
     let named: Vec<(String, &Value)> = sheets
         .iter()
         .map(|s| {
@@ -199,8 +291,15 @@ pub fn write_xlsx(sheets: &[Value], title: &str, compress: bool, now_ms: f64, zo
             (sheet_name(&nm, &mut used), s)
         })
         .collect();
-    let mut ct = String::from(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>",
+    let is_formula = |v: &Value| -> bool { v.is_object() && crate::js::truthy(v.get("f")) };
+    let formulas = named.iter().any(|(_, s)| {
+        s.get("rows")
+            .and_then(Value::as_array)
+            .is_some_and(|rows| rows.iter().any(|row| row.as_array().is_some_and(|cs| cs.iter().any(is_formula))))
+    });
+    let x = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
+    let mut ct = format!(
+        "{x}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>"
     );
     for i in 0..named.len() {
         ct.push_str(&format!(
@@ -210,23 +309,44 @@ pub fn write_xlsx(sheets: &[Value], title: &str, compress: bool, now_ms: f64, zo
     }
     ct.push_str("<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/><Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/></Types>");
     let rels = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/><Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties\" Target=\"docProps/app.xml\"/></Relationships>";
-    let created = crate::js::to_iso_s(now_ms).unwrap_or_default();
     let core = format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><dc:title>{}</dc:title><dc:creator>TakeoffCraft</dc:creator><dcterms:created xsi:type=\"dcterms:W3CDTF\">{created}</dcterms:created></cp:coreProperties>",
-        xml_text(title)
+        "{x}<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><dc:title>{}</dc:title><dc:creator>{}</dc:creator><dcterms:created xsi:type=\"dcterms:W3CDTF\">{}</dcterms:created></cp:coreProperties>",
+        xml_text(o.title),
+        xml_text(o.creator),
+        o.created_iso
     );
-    let app = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\"><Application>TakeoffCraft</Application></Properties>";
-    let mut wb = String::from(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><bookViews><workbookView/></bookViews><sheets>",
+    let app = format!(
+        "{x}<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\"><Application>{}</Application></Properties>",
+        xml_text(o.creator)
+    );
+    let mut wb = format!(
+        "{x}<workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><bookViews><workbookView/></bookViews><sheets>"
     );
     for (i, (n, _)) in named.iter().enumerate() {
         let k = i.saturating_add(1);
         wb.push_str(&format!("<sheet name=\"{}\" sheetId=\"{k}\" r:id=\"rId{k}\"/>", xml_text(n)));
     }
-    wb.push_str("</sheets><calcPr calcId=\"191029\" fullCalcOnLoad=\"1\"/></workbook>");
-    let mut wr = String::from(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">",
-    );
+    wb.push_str("</sheets>");
+    if named.iter().any(|(_, s)| !filter_range(s).is_empty()) {
+        wb.push_str("<definedNames>");
+        for (i, (n, s)) in named.iter().enumerate() {
+            let r = filter_range(s);
+            if !r.is_empty() {
+                let q = n.replace('\'', "''");
+                wb.push_str(&format!(
+                    "<definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"{i}\" hidden=\"1\">{}{}</definedName>",
+                    xml_text(&format!("'{q}'!")),
+                    dollar_ref(&r)
+                ));
+            }
+        }
+        wb.push_str("</definedNames>");
+    }
+    if formulas {
+        wb.push_str("<calcPr calcId=\"191029\" fullCalcOnLoad=\"1\"/>");
+    }
+    wb.push_str("</workbook>");
+    let mut wr = format!("{x}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
     for i in 0..named.len() {
         let k = i.saturating_add(1);
         wr.push_str(&format!(
@@ -244,10 +364,23 @@ pub fn write_xlsx(sheets: &[Value], title: &str, compress: bool, now_ms: f64, zo
         ZipFile { name: "docProps/app.xml".into(), data: app.as_bytes().to_vec() },
         ZipFile { name: "xl/workbook.xml".into(), data: wb.into_bytes() },
         ZipFile { name: "xl/_rels/workbook.xml.rels".into(), data: wr.into_bytes() },
-        ZipFile { name: "xl/styles.xml".into(), data: STYLES_XML.as_bytes().to_vec() },
+        ZipFile { name: "xl/styles.xml".into(), data: styles_xml(o.currency).into_bytes() },
     ];
     for (i, (_, s)) in named.iter().enumerate() {
         files.push(ZipFile { name: format!("xl/worksheets/sheet{}.xml", i.saturating_add(1)), data: sheet_xml(s).into_bytes() });
     }
-    zip_with(&files, now_ms, zone, compress)
+    match o.stamp_ms {
+        Some(ms) => zip_with(&files, ms, o.zone, o.compress),
+        None => zip_with(&files, 315532800000.0, cc_clock::Zone::Fixed(0), o.compress),
+    }
+}
+
+/// `writeXlsx(sheets, {title, compress})` at time `now_ms`: the app's door to the shared writer (creator 'CadCraft',
+/// currency '$', the workbook and the zip dated `now_ms`).
+pub fn write_xlsx(sheets: &[Value], title: &str, compress: bool, now_ms: f64, zone: cc_clock::Zone) -> Vec<u8> {
+    let created = crate::js::to_iso_s(now_ms).unwrap_or_default();
+    write_xlsx_shared(
+        sheets,
+        &WriteOpts { title, creator: "CadCraft", currency: "$", created_iso: &created, stamp_ms: Some(now_ms), zone, compress },
+    )
 }

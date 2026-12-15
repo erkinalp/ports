@@ -226,6 +226,15 @@
   widths, the note rows, freeze 1) and `elements_sheet`. One test (`tests/tables.rs`) pinned against the JS module run
   under node on a 4-row grouped table with subtotals and a grand total (the laid result, the figure ids, the matrix,
   the TSV, the sheet, the elements sheet, the plain layout and the clean-up edge cases).
+- **M.14 (in part), the shared workbook writer (`tables/xlsx.js`, 0.10 BK.39).** `cc_markup::xlsx` is now the 0.10 shared
+  writer (it replaced the 0.4 K6 copy): the 12 STYLE keys (typed 10, typedHead 11), `styles_xml(currency)` (the money
+  formats carry the currency), `looks_like_formula` and the quotePrefix rule for text that would be taken for a formula
+  when it has no style of its own (or `typedHead` when head), `filter_range` + the `<autoFilter>` and the
+  `_xlnm._FilterDatabase` defined names, the creator/currency/created/stamp options (`write_xlsx_shared`), `calcPr` only
+  when a sheet has a formula, and the zip dated 1980-01-01 when no stamp is given. The app's door
+  `write_xlsx(sheets, title, compress, now_ms, zone)` keeps its signature and uses creator 'CadCraft', currency '$',
+  the workbook and zip dated now. One test (`tests/xlsx_shared.rs`) pinned to the JS module's exact bytes (compress
+  off, TZ=UTC), the STYLE table, the formula-looking text cases, the sheet names, the refs and the filter range.
 
 ## MarkupCraft 0.14.0 (forward-port)
 

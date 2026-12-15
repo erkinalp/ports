@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the shared workbook writer
+
+- **`cc_markup::xlsx`** (`tables/xlsx.js`, 0.10 BK.39): the workbook writer is now the shared one — 12 styles
+  (typed/typedHead), the currency money formats, quotePrefix for formula-looking text, filter autoFilter + defined
+  names, calcPr only with formulas, creator/currency/created/stamp options (`write_xlsx_shared`), the 1980-01-01 zip
+  date when no stamp is given.
+- **Tests**: `apps/markupcraft/markup/tests/xlsx_shared.rs` — 1 test pinned to the JS module's exact bytes (compress
+  off, TZ=UTC). The full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the one table layout engine
 
 - **`cc_markup::tables`** (`tables/table.js`, 0.10 BK.149/BK.142/BK.39/BK.61): `clean_layout`, `clean_standard`,
