@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 50
+
+- `FP14.modelcraft.50`: **My shapes** in the Shapes shelf (0.14 MW.445): a session store (`SessionMine` implementing
+  shapesextra's MineStorage); Keep selection copies the selected placements with `copy_clip` under the typed name; the
+  My shapes tab lists them (pick/delete); Insert pastes the kept clip at the view middle with its box centred through
+  `paste_clip` in one undo step; the JS localStorage store, rename and tool placement of kept shapes are open.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 49
 
 - `FP14.modelcraft.49`: the Shapes shelf's **icon pictures** (0.14 MW.445): each recipe and starter is drawn as a 52 px

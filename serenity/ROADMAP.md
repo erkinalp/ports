@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.50: ModelCraft Shapes My shapes in the shelf panel (0.14 MW.445): SessionMine store, Keep selection via copy_clip, My shapes tab, Insert via paste_clip centred, delete; UI check.
 - 2026-12-14 FP14.modelcraft.49: ModelCraft Shapes shelf icon pictures (0.14 MW.445): recipe and starter tiles draw icon_faces in clickable 52 px boxes, larger letter buttons; UI check.
 - 2026-12-14 FP14.modelcraft.48: ModelCraft Vase dialog drawn-profile entry and Pick outline (0.13 MW.101): points text, selected face loop -> outline section, actions; UI check.
 - 2026-12-14 FP14.modelcraft.47: ModelCraft Shapes tool letters/starters (0.14 MW.445): ShapesTool places a text3d letter or a starter group on click, Tools shapes_kind/letter/start state fed by the panel; shapes_tool test extended.

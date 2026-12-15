@@ -422,12 +422,11 @@ impl ModelView {
                 let i = num(arg)?;
                 self.go_scene(i as usize);
             }
-            "shapes" | "shapes-cancel" | "shapes-pick" | "shapes-letter" | "shapes-start" | "shapes-insert" => {
-                match self.shapes_act(name, arg) {
-                    Some(r) => r?,
-                    None => return Err(format!("model.edit: unknown action {name}")),
-                }
-            }
+            "shapes" | "shapes-cancel" | "shapes-pick" | "shapes-letter" | "shapes-start" | "shapes-mine-pick" | "shapes-mine-keep"
+            | "shapes-mine-delete" | "shapes-insert" => match self.shapes_act(name, arg) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
             "woodjoint" | "wood-joint" | "woodjoint-cancel" | "woodjoint-swap" | "woodjoint-make" => match self.woodjoint_act(name) {
                 Some(r) => r?,
                 None => return Err(format!("model.edit: unknown action {name}")),

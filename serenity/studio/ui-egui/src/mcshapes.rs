@@ -6,6 +6,21 @@ use serde_json::Value;
 
 use crate::modelcraft::{ModelView, mt};
 
+/// My shapes kept for this visit (the JS keeps them in the browser store; no localStorage here yet).
+#[derive(Clone, Debug, Default)]
+pub struct SessionMine {
+    pub d: std::collections::HashMap<String, String>,
+}
+impl cc_m3d::shapesextra::MineStorage for SessionMine {
+    fn get_item(&self, key: &str) -> Option<String> {
+        self.d.get(key).cloned()
+    }
+    fn set_item(&mut self, key: &str, value: &str) -> bool {
+        self.d.insert(key.to_string(), value.to_string());
+        true
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct ShapesDlg {
     pub group: String,
@@ -16,6 +31,8 @@ pub struct ShapesDlg {
     pub letter: String,
     pub start: String,
     pub letter_sizes: Vec<(String, String)>,
+    pub mine_id: String,
+    pub mine_name: String,
     pub error: Option<String>,
 }
 impl Default for ShapesDlg {
@@ -29,6 +46,8 @@ impl Default for ShapesDlg {
             letter: "A".into(),
             start: "nameTag".into(),
             letter_sizes: Vec::new(),
+            mine_id: String::new(),
+            mine_name: String::new(),
             error: None,
         }
     }
@@ -207,6 +226,64 @@ impl ModelView {
                 }
                 Some(Ok(()))
             }
+            "shapes-mine-pick" => {
+                if let Some(d) = self.shapes_dlg.as_mut() {
+                    d.kind = "mine".into();
+                    d.mine_id = arg.to_string();
+                    d.error = None;
+                }
+                Some(Ok(()))
+            }
+            "shapes-mine-keep" => {
+                let Some(d) = self.shapes_dlg.clone() else { return Some(Ok(())) };
+                let ids: Vec<f64> = self.tools.host.sel.iter().filter(|s| s.t == "i").map(|s| s.id).collect();
+                if ids.is_empty() {
+                    self.print(mt("sh.mine.nosel", &[]));
+                    return Some(Ok(()));
+                }
+                let sel: Vec<cc_m3d::ops::Sel> = ids.iter().map(|id| cc_m3d::ops::Sel::new("i", *id)).collect();
+                let path = self.tools.host.path.clone();
+                let clip = match self.tools.host.model.copy_clip(&path, &sel) {
+                    Ok(Some(c)) => c,
+                    _ => {
+                        if let Some(dd) = self.shapes_dlg.as_mut() {
+                            dd.error = Some(mt("sh.mine.err.no-clip", &[]));
+                        }
+                        return Some(Ok(()));
+                    }
+                };
+                let r = cc_m3d::shapesextra::keep_mine(&mut self.mine, &d.mine_name, &clip, &[]);
+                if r.ok {
+                    let name = r.list.last().map(|e| e.name.clone()).unwrap_or_default();
+                    if let Some(dd) = self.shapes_dlg.as_mut() {
+                        dd.mine_name.clear();
+                        dd.mine_id = r.id.clone().unwrap_or_default();
+                        dd.kind = "mine".into();
+                        dd.group = "mine".into();
+                        dd.error = None;
+                    }
+                    self.print(mt("sh.mine.kept", &[("name", &name)]));
+                } else {
+                    let code = r.error.unwrap_or("x");
+                    let msg = mt(&format!("sh.mine.err.{}", code.replace('_', "-")), &[]);
+                    if let Some(dd) = self.shapes_dlg.as_mut() {
+                        dd.error = Some(msg.clone());
+                    }
+                    self.print(msg);
+                }
+                Some(Ok(()))
+            }
+            "shapes-mine-delete" => {
+                let r = cc_m3d::shapesextra::delete_mine(&mut self.mine, arg);
+                if r.ok {
+                    if let Some(dd) = self.shapes_dlg.as_mut()
+                        && dd.mine_id == arg
+                    {
+                        dd.mine_id.clear();
+                    }
+                }
+                Some(Ok(()))
+            }
             "shapes-insert" => {
                 let Some(d) = self.shapes_dlg.clone() else { return Some(Ok(())) };
                 let t = self.tools.host.cam.target;
@@ -284,6 +361,43 @@ impl ModelView {
                         }
                         Err(e) => self.print(mt("sh.failed", &[("error", &e.to_string())])),
                     }
+                } else if d.kind == "mine" {
+                    let mine = cc_m3d::shapesextra::load_mine(&self.mine);
+                    let Some(entry) = mine.into_iter().find(|e| e.id == d.mine_id) else {
+                        self.print(mt("sh.mine.gone", &[]));
+                        return Some(Ok(()));
+                    };
+                    let path = self.tools.host.path.clone();
+                    let hint = self.tools.axes().x;
+                    let place = cc_m3d::shapesplace::place_matrix(p, n, Some(hint));
+                    let mut shift = cc_m3d::vec::IDENT;
+                    if let Some(b) = entry.clip.get("box")
+                        && let (Some(mn), Some(mx)) = (b.get("min").and_then(Value::as_array), b.get("max").and_then(Value::as_array))
+                        && mn.len() >= 3
+                        && mx.len() >= 3
+                        && let (Some(x0), Some(y0), Some(z0), Some(x1), Some(y1)) =
+                            (mn[0].as_f64(), mn[1].as_f64(), mn[2].as_f64(), mx[0].as_f64(), mx[1].as_f64())
+                    {
+                        let _ = y1;
+                        shift = cc_m3d::vec::translation([-(x0 + x1) / 2.0, -(y0 + y1) / 2.0, -z0]);
+                    }
+                    let m = cc_m3d::vec::mmul(&place, &shift);
+                    let mv: Value = Value::Array(m.iter().map(|v| serde_json::json!(v)).collect());
+                    let label = mt("sh.undo", &[("name", &entry.name)]);
+                    let clip = entry.clip.clone();
+                    let mut sel: Vec<cc_m3d::ops::Sel> = Vec::new();
+                    let r = self.tools.host.model.change(&label, |m| {
+                        sel = m.paste_clip(&path, &clip, &mv)?;
+                        Ok(())
+                    });
+                    match r {
+                        Ok(()) => {
+                            self.after_history();
+                            self.tools.host.set_sel(sel);
+                            self.print(mt("sh.placed", &[("name", &entry.name)]));
+                        }
+                        Err(e) => self.print(mt("sh.failed", &[("error", &e.to_string())])),
+                    }
                 } else {
                     let sizes = match self.sh_sizes(&d) {
                         Ok(s) => s,
@@ -332,7 +446,7 @@ impl ModelView {
                             d.query.clear();
                         }
                     }
-                    for (g, key) in [("letters", "sh.group.letters"), ("starters", "sh.group.starters")] {
+                    for (g, key) in [("letters", "sh.group.letters"), ("starters", "sh.group.starters"), ("mine", "sh.group.mine")] {
                         if ui.selectable_label(d.group == g, mt(key, &[])).clicked() {
                             d.group = g.to_string();
                             d.query.clear();
@@ -348,6 +462,31 @@ impl ModelView {
                             if resp.clicked() {
                                 a = Some(format!("shapes-letter:{ch}"));
                             }
+                        }
+                    });
+                } else if d.group == "mine" {
+                    let mine = cc_m3d::shapesextra::load_mine(&self.mine);
+                    ui.horizontal(|ui| {
+                        ui.add(crate::shell::field(&mut d.mine_name).hint_text(mt("sh.mine.name", &[])).desired_width(140.0));
+                        if ui.add(crate::shell::Btn::new(mt("sh.mine.keep", &[]))).clicked() {
+                            a = Some("shapes-mine-keep".into());
+                        }
+                    });
+                    egui::ScrollArea::vertical().max_height(160.0).show(ui, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            for e in &mine {
+                                ui.vertical(|ui| {
+                                    if ui.selectable_label(d.kind == "mine" && d.mine_id == e.id, &e.name).clicked() {
+                                        a = Some(format!("shapes-mine-pick:{}", e.id));
+                                    }
+                                    if ui.small_button("×").on_hover_text(mt("sh.mine.delete", &[])).clicked() {
+                                        a = Some(format!("shapes-mine-delete:{}", e.id));
+                                    }
+                                });
+                            }
+                        });
+                        if mine.is_empty() {
+                            ui.label(mt("sh.mine.empty", &[]));
                         }
                     });
                 } else if d.group == "starters" {
@@ -402,6 +541,8 @@ impl ModelView {
                             ui.end_row();
                         }
                     });
+                } else if d.kind == "mine" {
+                    ui.label(egui::RichText::new(mt("sh.mine.note", &[])).small());
                 } else {
                     ui.label(egui::RichText::new(mt("sh.start.note", &[])).small());
                 }
