@@ -901,6 +901,13 @@ baseline is listed here.
   (or itself) is recorded in `loops` with its index. 1 test in `tests/corridor_objects.rs` (a junction + target dependency,
   a two-corridor loop). The corridor-object undo commands in the UI remain open.
 
+- **The corridor-object command (FP14.civilcraft.62).** `studio/ui-egui/src/civilcorridor.rs` (`civil.corridor`): JSON
+  `{add:{alignment,name,from,to,end} | remove:{key} | rename:{key,name} | on:{key,on} | range:{key,from,to} |
+  move:{key,alignment}}` runs the corridor-objects.js state functions inside `Project::change` (one undo step; the add /
+  move ids come from a sequence counter written back to the state's `seq`); a no-change answers an error. Command registered
+  in `civilview.rs`'s COMMANDS. No new tests; the UI check compiled this round. Open: the corridor-objects panel (the
+  buttons / lists over the command), the corridor / template editor UI.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

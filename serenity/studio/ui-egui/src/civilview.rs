@@ -317,6 +317,12 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{name: \"<layer id>\"} → the layer's features drawn as an SVG plan through the save service",
     ),
     (
+        "civil.corridor",
+        "Corridor object",
+        "",
+        "{name: JSON `{add:{alignment,name,from,to,end} | remove:{key} | rename:{key,name} | on:{key,on} | range:{key,from,to} | move:{key,alignment}}`} → the corridor-object action (one undo step)",
+    ),
+    (
         "civil.gis.import",
         "Import GIS layers",
         "",
@@ -2724,6 +2730,7 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         },
         "civil.import.info" => cv.message = cv.import_info()?,
         "civil.gis.layer" => cv.gis_layer_cmd(&name)?,
+        "civil.corridor" => crate::civilcorridor::corridor_command(cv, &name)?,
         "civil.gis.tools" => {
             cv.gis_tools_dlg = if name.trim() == "off" { None } else { Some(crate::civilgisops::GisToolsDlg::default()) };
         }
