@@ -574,6 +574,43 @@ pub fn rayleigh_periods(frame: &Value, sol: &Value, concrete: Option<&Value>) ->
     Value::Object(out)
 }
 
+/// `driftRows(frame, sol, concrete)`: drift-check rows for each seismic case EX1/EY1/EX2/EY2 in sol.results, per floor.
+pub fn drift_rows(frame: &Value, sol: &Value, concrete: Option<&Value>) -> Vec<Value> {
+    let Some(c) = clean_concrete(concrete) else { return Vec::new() };
+    if sol.get("ok").and_then(Value::as_bool) != Some(true)
+        || frame.pointer("/model/diaphragms").and_then(Value::as_array).is_none_or(Vec::is_empty)
+    {
+        return Vec::new();
+    }
+    let seismic = c.get("seismic").cloned().unwrap_or(json!({}));
+    let mut out = Vec::new();
+    for (key, r) in sol.get("results").and_then(Value::as_object).into_iter().flatten() {
+        if !key.starts_with("case:") {
+            continue;
+        }
+        let rid = r.get("id").and_then(Value::as_str).unwrap_or("");
+        let b = rid.as_bytes();
+        if rid.len() != 3 || b[0] != b'E' || (b[1] != b'X' && b[1] != b'Y') || (b[2] != b'1' && b[2] != b'2') {
+            continue;
+        }
+        let dir = if b[1] == b'X' { "X" } else { "Y" };
+        let drifts = crate::plate_solve::story_drifts(sol.get("prep").unwrap_or(&Value::Null), r);
+        let rows = crate::loads_asce7::drift_check(
+            &json!(drifts),
+            &json!({
+                "Cd": seismic.get("Cd"), "Ie": seismic.get("Ie"), "risk": seismic.get("risk"), "dir": dir
+            }),
+        );
+        for mut d in rows.as_array().cloned().unwrap_or_default() {
+            d["dir"] = json!(dir);
+            d["set"] = r.get("id").cloned().unwrap_or(Value::Null);
+            d["setName"] = r.get("name").cloned().unwrap_or(Value::Null);
+            out.push(d);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -733,5 +770,30 @@ mod tests {
         assert_eq!(rp["X"]["floors"][0]["f"].as_f64(), Some(1000.0));
         assert_eq!(rp["X"]["floors"][1]["delta"].as_f64(), Some(0.000002));
         assert_eq!(rp["Y"], Value::Null);
+        let prep2 = json!({
+            "P": [[0,0,0],[0,0,4000],[0,0,8000]], "idx": { "n0": 0, "n1": 1, "n2": 2 },
+            "model": { "supports": [{ "node": "n0" }], "nodes": [{ "id": "n0" }, { "id": "n1" }, { "id": "n2" }] },
+            "shell": { "floors": [
+                { "id": "F1", "name": "F1", "z": 4000, "nodes": [1], "xm": 0, "ym": 0, "k": 0 },
+                { "id": "F2", "name": "F2", "z": 8000, "nodes": [2], "xm": 0, "ym": 0, "k": 1 }
+            ] }
+        });
+        let rf = json!({ "id": "EX1", "name": "EX+", "masters": [0.001, 0.0005, 0.0001, 0.002, -0.0004, -0.0002] });
+        let frame2 = json!({ "model": { "diaphragms": [{ "id": "F1", "nodes": ["n1"] }, { "id": "F2", "nodes": ["n2"] }] } });
+        let sol2 = json!({ "ok": true, "prep": prep2, "results": { "case:EX1": rf } });
+        let dr = drift_rows(&frame2, &sol2, Some(&json!({ "seismic": { "Cd": 4.5, "Ie": 1, "risk": "II" } })));
+        assert_eq!(dr.len(), 2);
+        assert_eq!(dr[0]["id"], json!("F1"));
+        assert_eq!(dr[0]["h"].as_f64(), Some(4000.0));
+        assert_eq!(dr[0]["elastic"].as_f64(), Some(0.001));
+        assert_eq!(dr[0]["design"].as_f64(), Some(0.0045000000000000005));
+        assert_eq!(dr[0]["allowed"].as_f64(), Some(80.0));
+        assert!((dr[0]["ratio"].as_f64().unwrap_or(0.0) - 0.000056250000000000005).abs() < 1e-15);
+        assert_eq!(dr[0]["node"], json!("n1"));
+        assert_eq!(dr[0]["dir"], json!("X"));
+        assert_eq!(dr[0]["set"], json!("EX1"));
+        assert_eq!(dr[0]["setName"], json!("EX+"));
+        assert_eq!(dr[1]["id"], json!("F2"));
+        assert_eq!(dr[1]["node"], json!("n2"));
     }
 }

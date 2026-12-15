@@ -348,6 +348,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   computes 2π√(Σwδ²/(gΣfδ)) per direction with the floor list. 2 tests against node oracle (story drifts for two floors;
   T 0.008512473699752485, F1 w 10000/f 1000/delta 1e-6). Also corrected `G_ACC` to 9.80665 m/s² (was 9806.65), which
   fixes self-weight load pieces (frame-solve loadSet). Open: driftRows, prepareShell/plate solve.
+- **D73, drift rows (FP14.detailcraft.71).** `cc_detail::frame_concrete::drift_rows` scans sol.results for case:EX1/EY1/EX2/EY2,
+  computes story drifts and applies loads_asce7::drift_check with Cd/Ie/risk and the case direction, returning each row with
+  dir/set/setName. 1 test against node oracle (F1/F2 h 4000, elastic 0.001, design 0.0045, allowed 80, ratio 5.625e-5,
+  node n1/n2, set EX1, name EX+).
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

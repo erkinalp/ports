@@ -23,6 +23,7 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.71`: frame-concrete driftRows (seismic drift check rows) (0.8 SU.1056).
 - `FP14.detailcraft.70`: plate-solve storyDrifts and frame-concrete rayleighPeriods (0.8 SU.1056); G_ACC fixed to 9.80665.
 - `FP14.detailcraft.69`: frame-concrete floorWeights from cases (0.8 SU.1056).
 - `FP14.detailcraft.68`: frame-solve solveFrame first order cases/combinations (0.9/0.10).
