@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: counting everything (the pure parts)
+
+- **`cc_takeoff::matchbox`** (`match.js` pure): `iou`, `suppress`, `work_scale`.
+- **`cc_takeoff::legend`** (`legend.js` pure): `group_labels`, `likeness`, `keep_best`, `tally`, `render_scales`,
+  `run_scale`.
+- **`cc_takeoff::countall`** (`countall.js` pure): `decide`, `without`, `plan_items`, `sheet_links`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/countall.rs` — 1 test pinned against the JS modules run under node. The
+  full cc-takeoff suite passes.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: unit table and unit preferences
 
 - **`cc_takeoff::unittable`** (the shared `unit-table.js`, 0.7 UNITS): the 69 units, the conversions, the unit

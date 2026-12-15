@@ -78,6 +78,22 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.5, count everything (0.8 EG.67), in part.** `cc_takeoff::matchbox` (`match.js` pure): `iou`, `suppress`
+  (finds at a threshold, best score first, same-sheet overlap > maxOverlap dropped), `work_scale`.
+  `cc_takeoff::legend` (`legend.js` pure): `group_labels` (text pieces → one label per legend row: pieces on a line
+  joined by height/gap, a wrapped line joined under its start up to 4 lines, cleaned text cut to 80), `likeness` (the
+  best normalized correlation over ±1 px shifts), `keep_best` (overlapping finds of one symbol collapsed with
+  `matchbox::suppress` at the first hit's entry threshold; a spot two symbols match goes to the higher score with the
+  mix-up counted `a|b`), `tally` (total/bySheet/sheets/all, rejected hits skipped), `render_scales`, `run_scale`.
+  `cc_takeoff::countall` (`countall.js` pure): `decide` (score filter by a per-entry threshold, keep_best, tally),
+  `without` (indices turned off), `plan_items` (entry → its existing COUNT item by name or a new "Symbol <id>"; marks
+  around each find, a hand mark within `near` of a find on the same sheet counted as already there), `sheet_links`.
+  One test (`tests/countall.rs`) pinned against the JS modules run under node (labels, likeness, scales, keepBest,
+  tally, decide at three thresholds, without, planItems with and without `near`, sheetLinks, suppress, workScale).
+  Open: the image parts of `match.js` (`to_ink`, `crop`, `rotate`, `blur`, `trim`, `template_problem`, `integrals`,
+  `find_symbol`), `legend.js`'s `strip_rules`/`read_legend`/`search_sheet` and `distinct_turns`, `run_count_all` (the
+  async run), the review panel, `learn*.js`.
+
 - **K.2, unit lists and preferences (0.7/0.9, shared `lib/units`), in part.** `cc_takeoff::unittable` is
   `unit-table.js`: the 69 units (KINDS, base, units_of, unit, factor, exact), `convert`/`to_base`/`from_base`,
   `angle_to_slope`/`slope_to_angle`, `unit_of_mark`, `unit_name`, `by_insunits`/`insunits_of`, `num_text`,
