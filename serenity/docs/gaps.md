@@ -29,6 +29,16 @@
   `add_decision` (a note with subject Decision, author, the decision extra, the green colour overridable, an earlier
   decision superseded, one undo step). Two tests (`tests/voice.rs`) pinned against the JS module run under node
   (FP14.markupcraft.10).
+- **M.14 (in part), review links (0.10 BK.177).** `cc_markup::review_link` is the pure part of `review-link.js`:
+  `build_pack` (the issue code/date/name/purpose/signed_by clipped, the note kept as typed up to 2000, the sheets kept
+  only with a name and a 64-character lowercase SHA-256; size as the JS int32), `plan_sheets` (keep / skipped with why
+  type, size (> 3 MB) or count (> 20)) and `comment_notes` (comments → note fields: id `rv-` plus the lower-cased
+  alnum/dash id, unknown or already-seen ids skipped — seen only against `have` as the JS does, so a repeated id
+  within one batch is kept; the sheet matched by name without the file extension else the first sheet; notes stacked
+  down the left edge from page height − 36 − (n mod 20)·30; the body clipped 4000, the author clipped 120 else
+  "Client", the created from the comment's ms `at` else the clock, ISO without milliseconds). Two tests
+  (`tests/review_link.rs`) pinned against the JS module run under node (FP14.markupcraft.11). Open: `ReviewClient`
+  with its transports, `sha256Hex`, `b64`, the review UI.
 
 ## MarkupCraft 0.14.0 (forward-port)
 

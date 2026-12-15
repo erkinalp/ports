@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.11: MarkupCraft's review links (0.10 BK.177) — `review_link.rs` (build_pack, plan_sheets, comment_notes); 2 tests pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.10: MarkupCraft's voice notes and decisions (0.8 EG.66) — `voice.rs` (base_mime, clean_voice, clean_decision, recording_budget, voice_from_bytes, pinned, pin_row, add_decision); 2 tests pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.9: MarkupCraft's permit review comments as notes (0.8 round 3) — `permit.rs` (parse_csv, comments_from_csv, permit_notes); 2 tests pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.8: MarkupCraft's site progress marks (0.8 EG.39) — `progress.rs` (progress_from_json, progress_line, progress_notes); 2 tests pinned against the JS module run under node; full cc-markup suite green.

@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: review links (the pack, the plan, the client's comments)
+
+- **`cc_markup::review_link`** (`apps/markupcraft/markup/src/review_link.rs`, MarkupCraft 0.14.0's `review-link.js`, 0.10
+  BK.177 — the pure part): `build_pack` (the issue words and the sheet list: a sheet needs a name and a 64-hex
+  lowercase SHA-256), `plan_sheets` (keep / skipped by type, size over 3 MB or count over 20) and `comment_notes`
+  (the client's comments as Open note fields down the left margin, the sheet by name without extension else the first,
+  `rv-` ids, existing ids skipped, the created time from the comment's ms or the clock).
+- **Tests**: `apps/markupcraft/markup/tests/review_link.rs` — 2 tests pinned against the JS module run under node. The
+  full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: voice notes and decisions
 
 - **`cc_markup::voice`** (`apps/markupcraft/markup/src/voice.rs`, MarkupCraft 0.14.0's `voice.js`, 0.8 EG.66):
