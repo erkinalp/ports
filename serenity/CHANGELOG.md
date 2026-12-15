@@ -21,6 +21,17 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 86
+
+- `FP14.modelcraft.86`: **cc-nurbs construct core** (0.8 SU.747b): `cc_m3d::nurbs_construct` with compatible (degree raise to
+  max, [0,1] reparam, union knots, insert missing multiplicities, snap to one vector), extrude, ruled, revolve (A8.1:
+  profile in u, rotation in v, rational quadratic arcs, axis/on-axis errors) and planarPatch; test checks the extruded
+  unit square (area 1), ruled interpolation, compatible lifting a quadratic and a line to one knot vector with the
+  endpoints kept, a quarter cylinder from a vertical profile (endpoints, 45° midpoint, area π/2) and the axis errors,
+  and planarPatch (area 2). Open: loft, frames, sweep1/sweep2, network, coons, offset, extend, curveCurve, polynomial,
+  rebuild, interpolateMany/fitSurface*/fitTo/rebuildToTolerance/curveFromPolyline, closestPoint pole handling, the
+  meshes; print-split splitForPrint/connectors/numbers/sheet/zip and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 85
 
 - `FP14.modelcraft.85`: **cc-nurbs fit core** (0.8 SU.747b): `cc_m3d::nurbs_fit` with `params` (chord/centripetal/uniform),
