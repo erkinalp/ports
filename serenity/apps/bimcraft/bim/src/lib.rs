@@ -75,6 +75,7 @@ pub mod props;
 pub mod pv_string;
 pub mod pv_sun;
 pub mod qto;
+pub mod res_elec;
 pub mod snap_core;
 pub mod snap_feats;
 pub mod sun;

@@ -21,7 +21,7 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
-## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow, climate, electrical loads, carbon factors/engine and carbon model core, MEP connection helpers and carbon IFC reader/writer model wrapper and energy U-values (FP14.bimcraft.1–31)
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow, climate, electrical loads, carbon factors/engine and carbon model core, MEP connection helpers and carbon IFC reader/writer model wrapper and energy U-values and electrical device reads (FP14.bimcraft.1–32)
 
 The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
 Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
@@ -110,6 +110,8 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   (`carbon-calc.js` model wrapper). Tests: `cc_bim --lib` 106 passed (65 new).
 - **Energy U-values and uOp** (FP14.bimcraft.31): `cc_bim::energy_bim` (`energy-bim.js` U-value half: lambda table,
   uValues model read, uOp pset write/remove). Tests: `cc_bim --lib` 107 passed (66 new).
+- **Electrical devices read** (FP14.bimcraft.32): `cc_bim::res_elec` (`res-elec.js`: device table, Electrical pset read,
+  readDevices, DeviceIn). Tests: `cc_bim --lib` 108 passed (67 new).
 
 ## 2026-12-11 — the tree moves to the ports repository
 
