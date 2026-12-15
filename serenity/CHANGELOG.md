@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: model picking
+
+- **`cc_takeoff::model_pick`** (`modeltakeoff/pick.js`, 0.11 MT.3): ray_box, ray_triangle, pick_element.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/model_pick.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes (42 test binaries).
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the learn store completed
 
 - **`cc_takeoff::learn`** (second half of `learn.js`, K.3): learn_symbol, symbol_used, save_set, save_repeat, forget,

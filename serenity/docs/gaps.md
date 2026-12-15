@@ -83,6 +83,13 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.8, model takeoff picking (`modeltakeoff/pick.js`), done.** `cc_takeoff::model_pick`: `ray_box` (slab test: miss,
+  behind, ray inside, t=0), `ray_triangle` (Möller–Trumbore both faces, t > 1e-9, the barycentric bounds), `pick_element`
+  (iterate the read.js elements: no mesh or no bbox skipped, the optional skip() filter, the bbox reject, then the
+  triangles with the vertex stride 6; nearest `t` wins, ties keep the earlier element; the point computed from the best
+  `t`; null when nothing is hit). 1 test (`tests/model_pick.rs`) pinned against the JS module run under node (rayBox ×5,
+  rayTriangle ×6, pickElement ×5). Open: read.js, measure.js, rows.js, panel.js, view3d.js.
+
 - **K.3, the learn store (`learn.js`), complete.** With FP14.takeoffcraft.40 the rest of `learn.js` is in `learn.rs`:
   the id minting (a process-wide counter, base 36, plus floor(rand × 1296) base 36, retried while taken), `learn_symbol`
   (merge on the same name, |Δtpl.w/h| ≤ 2 and template_ncc ≥ SAME_SYMBOL → found += n, runs + 1, th, last; else a new

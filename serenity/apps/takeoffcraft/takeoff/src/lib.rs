@@ -63,6 +63,7 @@ pub mod matcher;
 pub mod method_packs;
 pub mod methods;
 pub mod model;
+pub mod model_pick;
 pub mod overlay;
 pub mod packs;
 pub mod pagesize;
