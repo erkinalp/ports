@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the bundle manifest cleaner
+
+- **`cc_markup::bundle_read`** further (`bundle/read.js` `readManifest`, 0.6 DF.12 / 0.8 BIM-BUNDLE-OPEN): the checker with
+  its notes (str/num/bool/oneOf/color/path/arr/strs/size/obj), `read_manifest` and `read_manifest_text` — the refusals
+  (json, format, version, depth, model), the cleaned manifest (generator, project, model, stories, views, layouts with
+  their drawings, masters, numbering, properties, classifications, the standards and their lists, notes) and the cross
+  references (unknown story, layer combination, drawing view) with the `_i` markers dropped.
+- **Tests**: `apps/markupcraft/markup/tests/manifest.rs` — 2 tests pinned against the JS module run under node on a rich
+  manifest (the exact cleaned result with 18 notes; the six refusals). The full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the bundle reader helpers
 
 - **`cc_markup::bundle_read`** (`bundle/read.js`, the pure helpers — 0.6 DF.12 / 0.8 BIM-BUNDLE-OPEN):

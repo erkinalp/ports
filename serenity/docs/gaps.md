@@ -152,8 +152,19 @@
   extension without it, else none), `safe_entry_name` (relative, '/'-separated, at most 255 UTF-16 units, no '..' or
   '.' segment, no backslash, no NUL, no leading '/', no drive letter) and `is_bundle` (holds manifest.json); the
   bundle format/version constants. One test (`tests/bundle_read.rs`) pinned against the JS module run under node
-  (FP14.markupcraft.27). Open: the `ZipIndex` zip reader (the central directory, stored/deflate entries), `read_manifest`
-  (the manifest cleaner with its notes), `open_bundle` and `expandBundles`.
+  (FP14.markupcraft.27). The manifest cleaner is in too (FP14.markupcraft.28): `read_manifest` / `read_manifest_text` —
+  the format/version/depth/model refusals (a wrong format/version, too deep, or a missing/invalid model file; the
+  text size cap and the JSON parse), the checker with its notes (str with the control characters out and the number
+  stringified, num ranges, bool, oneOf, colour, path via safe_entry_name, arrays with the toolong/list notes, object
+  notes, strings, size) and the cleaned manifest: generator (with host), project, model, stories (integer index), views
+  (required name; id fallback view-N; path strings; kind; integer story; scale; the style names; zoom; file),
+  layouts (name; number; path; master; size; pdf; pdf_page; dwg; drawings with view/scale/x/y/w/h), masters, numbering,
+  properties (groups, definitions with type/unit/values/default/description/classifications/ifc), classifications (nested
+  items to depth 12), the standards (layers, layer_combinations as maps of layer state, pen_sets, line_types with the
+  pattern, fills, surfaces, composites with skins, materials), the notes list, and the cross references (unknown story,
+  layer combination, drawing view) with the `_i` markers dropped. Two tests (`tests/manifest.rs`) pinned against the JS
+  module run under node on a rich manifest (the cleaned result, 18 notes, the six refusals). Open: the `ZipIndex` zip
+  reader (the central directory, stored/deflate entries), `open_bundle` and `expandBundles`.
 
 ## MarkupCraft 0.14.0 (forward-port)
 
