@@ -21,6 +21,14 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 72
+
+- `FP14.modelcraft.72`: **split for printing: the bed grid** (0.8 SU.929): `cc_io_m3d::print_split` with `grid_for_bed`
+  (fewest pieces, the six orientations, extra on cut axes, slack, no-turning preference) and `grid_planes` (the cut
+  planes of a grid); the split08 grid assertions are ported (300 cube → 2×2×2 of 150, 300 bed whole, 500 rod → 3,
+  240 plank turned perm 2,0,1, bad bed None, three planes at 150). Open: `splitForPrint` (manifold cuts, connectors,
+  numbers), the assembly sheet and zip, and the live print stage UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 71
 
 - `FP14.modelcraft.71`: **model add-on data and the grid bin's stage/plates** (0.14 MW.474): `Model::addons` (JSON carried by
