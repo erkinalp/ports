@@ -281,6 +281,9 @@ fn outline_inside(small: &[P2], big: &[P2], eps: f64) -> bool {
     }
     true
 }
+pub fn rect_of_public(poly: &[P2], eps: f64) -> Option<Rect> {
+    rect_of(poly, eps)
+}
 fn rect_of(poly: &[P2], eps: f64) -> Option<Rect> {
     if poly.len() != 4 {
         return None;

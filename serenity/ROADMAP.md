@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-14 FP14.modelcraft.40: ModelCraft wood joint jointSolids (0.13 MW.106): io_m3d::woodjoint_solid with tenon/housing/rebate, shoulders/gap/through, probe, split, stats; JS jointSolids assertions ported and passing.
 - 2026-12-14 FP14.modelcraft.39: ModelCraft wood joint findSeat (0.13 MW.106): cc_m3d::woodjoint flat sides/candidates/frames/refusals, SeatOps overlap via ManifoldBool; JS findSeat assertions ported and passing.
 - 2026-12-14 FP14.modelcraft.38: ModelCraft Vase and pot dialog (0.13 MW.101 vase-dialog.js): mcvase.rs, model.edit=vase/cancel/make, body/section/top/twist/pattern/wall/holes/foot/saucer/lid fields, size and warning lines, placement with saucer lift and lid beside; UI check.
 - 2026-12-14 FP14.modelcraft.37: ModelCraft vase hole-cut CSG test (0.13 MW.101): vase_solid holes with ManifoldBool; three holes, layouts, old forms, plan-only and refusals ported and passing.

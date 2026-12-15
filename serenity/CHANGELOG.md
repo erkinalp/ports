@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 40
+
+- `FP14.modelcraft.40`: the wood joint **solids** (0.13 MW.106 `jointSolids`): `io_m3d::woodjoint_solid` builds the tongue
+  from the seat and shoulders, probes the other board's thickness, adds the tongue and cuts the pocket (gap, bottomGap,
+  through), tests whether the pocket splits the board, and reports the added/removed volumes and stats; the JS
+  jointSolids assertions are ported in `io-m3d/tests/wood_joint_solid.rs` (rail/leg tenon, gap, bottomGap, through,
+  too-big/too-long/bad, housing, not-edge, splits, turned and far, shelf/side). Open: non-rectangular shoulders (the
+  CrossSection offset is not in the kernel), the wood joint dialog.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 39
 
 - `FP14.modelcraft.39`: the wood joint **seat** (0.13 MW.106): `cc_m3d::woodjoint::find_seat` with flat sides (connected

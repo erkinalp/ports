@@ -8,7 +8,7 @@ use cc_manifold::{Manifold, Mesh, Status};
 
 type Tri = [[f64; 3]; 3];
 
-fn to_manifold(tris: &[Tri], o: [f64; 3]) -> Res<Manifold> {
+pub(crate) fn to_manifold(tris: &[Tri], o: [f64; 3]) -> Res<Manifold> {
     let mut key: FxMap<String, u32> = FxMap::default();
     let mut verts: Vec<f32> = Vec::new();
     let mut idx: Vec<u32> = Vec::new();
@@ -47,7 +47,7 @@ fn to_manifold(tris: &[Tri], o: [f64; 3]) -> Res<Manifold> {
     Ok(man)
 }
 
-fn origin(all: &[&[Tri]]) -> [f64; 3] {
+pub(crate) fn origin(all: &[&[Tri]]) -> [f64; 3] {
     let mut lo = [f64::INFINITY; 3];
     let mut hi = [f64::NEG_INFINITY; 3];
     for list in all {
@@ -63,7 +63,7 @@ fn origin(all: &[&[Tri]]) -> [f64; 3] {
     [(lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0, (lo[2] + hi[2]) / 2.0]
 }
 
-fn tris_of(r: &Manifold, o: [f64; 3]) -> Vec<Tri> {
+pub(crate) fn tris_of(r: &Manifold, o: [f64; 3]) -> Vec<Tri> {
     let g = r.get_mesh();
     let np = usize::try_from(g.num_prop).unwrap_or(3);
     let vp = |i: u32, k: usize| -> f32 {
