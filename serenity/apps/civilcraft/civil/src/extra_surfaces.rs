@@ -226,6 +226,32 @@ impl crate::project::Project {
         }
         ids
     }
+    /// `replaceRefSurfaces(label, file, items, fn)` (0.13 FX.803): the surfaces brought along from `file` (the ones with
+    /// `ref.file` = file) are replaced by `items` in ONE undo step with whatever `fn(state)` changes; the ids added.
+    pub fn replace_ref_surfaces(&mut self, label: &str, file: &str, items: &[Value], f: Option<&mut dyn FnMut(&mut Value)>) -> Vec<String> {
+        let before = self.snapshot();
+        let tin_was = surface_tin(&self.state).clone();
+        let xt_was = self.xtins.clone();
+        if let Some(f) = f {
+            f(&mut self.state);
+        }
+        let drop: Vec<String> = arr(self.state.get("surfaces"))
+            .iter()
+            .filter(|m| m.get("ref").and_then(|r| r.get("file")).and_then(Value::as_str) == Some(file))
+            .filter_map(|m| m.get("id").and_then(Value::as_str).map(str::to_string))
+            .collect();
+        if !drop.is_empty() {
+            if let Some(a) = self.state.get_mut("surfaces").and_then(Value::as_array_mut) {
+                a.retain(|m| m.get("ref").and_then(|r| r.get("file")).and_then(Value::as_str) != Some(file));
+            }
+            for id in &drop {
+                self.xtins.remove(id);
+            }
+        }
+        let ids = self.stage_extras(items);
+        self.push_extra_step(label, before, tin_was, xt_was);
+        ids
+    }
     /// `addExtraSurfaces(label, items)` → the ids added (one undo step).
     pub fn add_extra_surfaces(&mut self, label: &str, items: &[Value]) -> Vec<String> {
         let before = self.snapshot();

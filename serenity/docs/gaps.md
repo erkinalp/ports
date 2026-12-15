@@ -863,6 +863,16 @@ baseline is listed here.
   y 10 and `info.controls` has the L row with nfb 0. Open: offset sources only in the project sweep, the spiral parent
   kinds, and the offset source of another parent.
 
+- **The corridor objects in the project model (FP14.civilcraft.58).** `project::compute_graded` grades every corridor that is
+  on, in alignment order: the alignment's own (`corridor.on`, id the alignment's id, name `project.corridor`) and then its
+  others (`corridors[]` with `on`, id `cr<n>`, name the corridor's or the alignment's), each from its own JSON with the
+  project's templates, `pc` and `CtlEnv` (alignment id = the corridor's id). `extra_surfaces::replace_ref_surfaces(label,
+  file, items, fn)`: the surfaces whose `ref.file` is the file are dropped (and their `xtins` entries), the callback's
+  state changes apply, the items are staged (`stage_extras`) and the whole is one undo step (`push_extra_step`); returns
+  the ids added. No new tests (the suite, 171, passes). Open: `ref-bundle.js`'s `refBundle` / `reloadRefBundle` (the
+  `referenceAlignment` / `reloadReference` + `replaceRefSurfaces` flow), `corridorEntries()` / `corridorOrder()` target
+  ordering, the corridor-object undo commands in the UI, and the corridor UI itself.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

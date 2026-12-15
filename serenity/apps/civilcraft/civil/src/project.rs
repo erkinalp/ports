@@ -1075,31 +1075,47 @@ impl Project {
             ctl_offsets.push((id, name, parent, oa));
         }
         for a in &als {
-            if !a.get("corridor").and_then(|c| c.get("on")).is_some_and(|v| crate::js::truthy(Some(v))) {
+            // 0.9 SU.1110: every corridor on, alignment order — the alignment's own (id = its id) then its others (cr<n>)
+            let aid = crate::js::string_of(a.get("id"));
+            let aname = crate::js::string_of(a.get("name"));
+            let mut entries: Vec<(String, Value)> = Vec::new();
+            if a.get("corridor").is_some_and(|c| crate::js::truthy(Some(c.get("on").unwrap_or(&Value::Null)))) {
+                entries.push((aid.clone(), a.get("corridor").cloned().unwrap_or(Value::Null)));
+            }
+            for c in arr(a.get("corridors")) {
+                if !crate::js::truthy(c.get("on")) {
+                    continue;
+                }
+                let Some(cid) = c.get("id").and_then(Value::as_str) else { continue };
+                entries.push((cid.to_string(), c.clone()));
+            }
+            if entries.is_empty() {
                 continue;
             }
             let al = self.alignment(a);
             let prof = self.design_profile(a);
-            // the project's corridor templates (0.9 SU.1110): the corridor object names them by id
-            let mut cj = a.get("corridor").cloned().unwrap_or(Value::Null);
-            if !arr(self.state.get("templates")).is_empty()
-                && let Some(o) = cj.as_object_mut()
-            {
-                o.insert("templates".into(), Value::Array(arr(self.state.get("templates")).to_vec()));
+            for (cid, cobj) in entries {
+                // the project's corridor templates (0.9 SU.1110): the corridor object names them by id
+                let mut cj = cobj.clone();
+                if !arr(self.state.get("templates")).is_empty()
+                    && let Some(o) = cj.as_object_mut()
+                {
+                    o.insert("templates".into(), Value::Array(arr(self.state.get("templates")).to_vec()));
+                }
+                let mut asm = corridor::read_assembly(&cj, &units);
+                asm.ctl_env = Some(std::sync::Arc::new(corridor::CtlEnv {
+                    alignment_id: cid.clone(),
+                    alignments: ctl_alignments.clone(),
+                    offsets: ctl_offsets.clone(),
+                }));
+                let name = if cid == aid {
+                    tr!("project.corridor", name = aname.as_str())
+                } else {
+                    let n = crate::js::string_of(cobj.get("name"));
+                    if n.is_empty() { tr!("project.corridor", name = aname.as_str()) } else { n }
+                };
+                specs.push(Spec { id: json!(cid), kind: "corridor", name, item: SpecItem::Corridor(al.clone(), prof.clone(), asm) });
             }
-            let mut asm = corridor::read_assembly(&cj, &units);
-            asm.ctl_env = Some(std::sync::Arc::new(corridor::CtlEnv {
-                alignment_id: crate::js::string_of(a.get("id")),
-                alignments: ctl_alignments.clone(),
-                offsets: ctl_offsets.clone(),
-            }));
-            let name = tr!("project.corridor", name = crate::js::string_of(a.get("name")));
-            specs.push(Spec {
-                id: a.get("id").cloned().unwrap_or(Value::Null),
-                kind: "corridor",
-                name,
-                item: SpecItem::Corridor(al, prof, asm),
-            });
         }
         let ft_list: Vec<Value> = arr(self.state.get("featureTemplates")).to_vec();
         for ft in &ft_list {

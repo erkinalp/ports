@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Corridor objects in the project model** (`FP14.civilcraft.58`): every on-corridor is graded (the alignment's own and its
+  cr<n> others, each with its own assembly / pc / CtlEnv), and `replaceRefSurfaces` replaces a referenced file's surfaces
+  in one undo step.
 - **Feature-template and script control tests** (`FP14.civilcraft.57`): a feature template's `ctl` now reaches its uses, and
   the project-level test grades a controlled feature line and a controlled `corridor.patch` script op; 2 tests.
 - **Control env beyond the project corridor** (`FP14.civilcraft.56`): the feature-template sweep and the script corridor ops
