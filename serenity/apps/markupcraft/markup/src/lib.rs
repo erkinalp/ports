@@ -54,6 +54,7 @@ pub mod compare;
 pub mod csv;
 pub mod en;
 pub mod font;
+pub mod forms;
 pub mod geom;
 pub mod geom2d;
 pub mod geomvec;

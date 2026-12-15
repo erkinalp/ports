@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the PDF form helpers
+
+- **`cc_markup::forms`** (`forms.js`, pure helpers): `ref_id`, `storage_value`, `drawn_by_us`, `clean_value`.
+- **Tests**: `apps/markupcraft/markup/tests/forms.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the page and task problems
 
 - **`cc_markup::problems`** (`problems-markupcraft.js`, pure part): `page_problems` (pages that failed to draw, pictures

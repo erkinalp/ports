@@ -265,6 +265,16 @@
   pinned against the JS module run under node (mixed lengths, units/operators, error codes and positions, name
   lookup, namesIn, hasArithmetic).
 
+- **M.10, PDF form fields (`forms.js`), in part — the pure helpers.** `cc_markup::forms`: `ref_id` ('12R', '12R3' — pdf.js's
+  id for an object reference), `storage_value(field, widget, value)` (text → String(value ?? ''), check → !!value, radio →
+  value != null && value === widget.on, dropdown/list → (value || []).slice(), button/signature → null),
+  `drawn_by_us` (a check box or radio button without an appearance: the page paints it) and `clean_value(field, raw)` →
+  the field's value or None (text: cut to 100000 UTF-16 units, a single line unless multiline (/[\r\n]+/ → ' '), then the
+  maxLen by code point; check: truthiness; radio: null for null/'' else the option when it exists, None otherwise;
+  dropdown/list: an array or [raw], the options filter unless a dropdown is editable, all when multi else the first;
+  other types None). 1 test (`tests/forms.rs`) pinned against the JS module run under node. Open: `read_form`,
+  `fill_form` (the appearances), `form-ui.js` and the field editing UI.
+
 - **Problems (`problems-markupcraft.js`, the pure part), done.** `cc_markup::problems`: `page_problems(render, ocr, title_of,
   t)` — per render entry: `kind === "image"` → page.image warning with the render.image_failed message {sheet, n},
   otherwise page.draw error with render.failed {sheet, reason cut to 200}; per OCR entry: "failed" → page.ocr.failed
