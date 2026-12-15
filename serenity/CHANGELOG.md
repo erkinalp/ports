@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the arc geometry and the arc tool
+
+- **`cc_markup::arcs_lib`** (the shared `arcs/arcs.js`, cc-arcs 0.9 FX.137): the eleven methods and roles, circle3,
+  arcThrough, solve with the error codes, pointerValue, drag, the point helpers.
+- **`cc_markup::arc_tool`** (`arc-tool.js`): ARC_METHODS, arc_session (the step machine: role/numeric/started, point,
+  value, pointer, back, preview, finish) and typed_value (degrees, direction with rotation, lengths/radii).
+- **Tests**: `apps/markupcraft/markup/tests/arcs_lib.rs`, `tests/arc_tool.rs` — pinned against the JS modules run under
+  node. The full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: pen markup cleaning
 
 - **`cc_markup::pen_clean`** (`pen-clean.js`, 0.8 EG.55): `fields_for` (the markup form of a cleaned entity) and

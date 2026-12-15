@@ -34,7 +34,9 @@
 #![allow(clippy::cast_precision_loss)]
 
 pub mod addons;
+pub mod arc_tool;
 pub mod arcs;
+pub mod arcs_lib;
 pub mod bcf;
 pub mod bcfread;
 pub mod bundle_plan;

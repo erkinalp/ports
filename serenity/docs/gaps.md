@@ -265,6 +265,20 @@
   pinned against the JS module run under node (mixed lengths, units/operators, error codes and positions, name
   lookup, namesIn, hasArithmetic).
 
+- **M.7, the arc tool (0.9 FX.137), in part.** The shared `arcs/arcs.js` (cc-arcs) is `cc_markup::arcs_lib`:
+  `METHODS`/`METHOD_IDS`/`roles_of` (the eleven methods incl. Continue: names, steps, prompt roles), `circle3`,
+  `arc_through` (CCW from its three points), `solve(id, v, from)` for every method (SCE/CSE, SCA/CSA, SCL/CSL with the
+  chord rule, SEA, SER minor/major by the sign of the radius, SED/CON from the start tangent, the error codes same/
+  line/chord/angle/direction/radius/method), `pointer_value` (angle round the centre or through start/pointer/end,
+  length/radius distance, direction, or the point itself), `drag`, and the point helpers (`sweep`, `start_point`,
+  `end_point`, `mid_point`, `three_points`, `end_tangent`). The step machine `arc-tool.js` is `cc_markup::arc_tool`:
+  `ARC_METHODS` (ten), `arc_session(method)` (role/numeric/started, point, value, pointer, back, preview → {pts} or
+  {guide}, finish → {pts} or {error}; 3P stores the clicked points as they are; a full-circle sweep is "full") and
+  `typed_value(role, text, cal, rot)` (degrees, direction turned by the page rotation, lengths/radii through
+  `units::parse_length`, the lang-key errors). Tests: `tests/arcs_lib.rs`, `tests/arc_tool.rs` pinned against the JS
+  modules run under node. Open: the arc-method box and Arc tool UI (`arc-draw-ui.js`), and the runs/areas/cut-outs
+  using it.
+
 - **M.14 (in part), the worksheet formula language (`worksheet.js`, 0.8 LA.8).** `cc_markup::worksheet` — the tokenizer
   (`tokenize`), the precedence parser `parse_expr` (operators + - * / % ^ & = <> < <= > >=, unary minus, fields by
   name or in brackets, the 16 functions; the token/expression/depth limits; the parse error messages "<code> at <pos>":
