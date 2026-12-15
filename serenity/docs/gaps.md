@@ -68,7 +68,15 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   moves the instant; an unreadable date prints empty), `iso_ms` (ISO to epoch ms; a datetime with no zone is UTC — JS
   reads it as local; the site sends Z) and the one test (`tests/bidsend_request.rs`) pinned against the JS module run
   under node (en and es-MX lines, singular/plural, no dates, the app zone, an offset, a bad date). Open:
-  `packageSheetsPdf`, the bid panel and commands.
+  `packageSheetsPdf`, the bid panel and commands. `packageSheetsPdf` is in too (FP14.takeoffcraft.24): `bidsheets.rs` —
+  `package_sheets_pdf(files, state, item_ids, legend)` (the package's marks on each PDF file, the file redrawn with
+  them via pdf_with_marks and the marked pages picking the file's pages; None when no mark of the package is on any
+  sheet; CAD files skipped until `cadSheetsPdf`) and `merge_pages` (pdf-lib's copyPages: every object a picked page
+  reaches copied under a fresh number with its references remapped, streams kept with their filters, the page's
+  /Parent pointing at the new Pages node; a page that inherits MediaBox/Resources from its old Pages node keeps
+  nothing of that). One test (`tests/bidsheets.rs`): a 3-page PDF, the 09 package's one marked page → 1 page, the 05
+  package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
+  `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
 - **K.10, the office layout of the estimate (0.10 BK.149), in part.** `cc_takeoff::tables` is the one layout engine
   (`tables/table.js`, the shared canonical module: clean_layout, clean_standard, with_standard, apply_layout,

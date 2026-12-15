@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the sheets PDF of a bid package
+
+- **`cc_io_takeoff::bidsheets`** (`bidsend.js` `packageSheetsPdf`): `package_sheets_pdf` (the sheets holding the
+  package's marks, redrawn with them via pdfmarks, merged into one PDF; None without marks), `merge_pages` (the picked
+  pages of each source copied into a new PDF — references remapped, streams kept, a new Pages node) and `SheetsFile`.
+- **Tests**: `apps/takeoffcraft/io-takeoff/tests/bidsheets.rs` — 1 test (1/2 pages, None, CAD skipped). The full
+  cc-takeoff and cc-io-takeoff suites pass.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the request line under a bid package
 
 - **`cc_takeoff::bidsend::request_text`** (`bidsend.js` `requestText`): the request line with the due/opens times
