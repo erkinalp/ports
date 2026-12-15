@@ -83,6 +83,25 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.9, measurement methods (`quantities/methods.js`, BK.42), done.** `cc_takeoff::methods`: METHOD_FORMAT/VERSION,
+  DEFAULT_METHOD, QUANTITIES, JUNCTION_MODES, FIELD_STATES, MASONRY_UNITS, `area_units`, the limits; `clean_method(input)`
+  → { method | null, errors } (format/version gates; id /^[a-z0-9][a-z0-9._-]{0,79}$/, name ≤ 120, region ≤ 120, source
+  (title required ≤ 300, publisher/edition ≤ 300, url https and ≤ 500, read YYYY-MM-DD, note ≤ 1000), review
+  unchecked/checked with by/date rules and the unchecked clearing, each quantity's fields opened by the field-state rule
+  (stated needs a clause ≤ 300; not stated is left; openings: minArea 0..1000 finite, unit m2|ft2, inclusive boolean with
+  the default true; junctions on wall* only with mode centre|overlap|face; reveals on finish.wall only with measured
+  boolean, linearUpTo 0..5000 and 0 unless measured), unknown quantity/field errors, masonry measure/waste/mortar fields
+  with the unit/pct/allowancePct ranges, the errors deduped in order; `read_method_file(text)` (≤ 60000 UTF-16, JSON
+  parse else "json", builtin id taken); `builtin_methods()` (the five packs validated, default first),
+  `default_method()`, `find_method(id, own)`, `is_default`; `method_rule(method, quantity, m2, mm)` → { minArea (stated
+  openings' minArea × AREA_UNITS[unit] × m2), inclusive, junction, reveals {measured, linearUpTo × mm}, fallback,
+  unheld } named field lists; `method_masonry` → { unit, wastePct, allowancePct, fallback, unheld }; `reveals_of(...)` →
+  { area, length, n } (deducted openings only, girth 2h + (window ? 2 : 1)w, length when the depth ≤ linearUpTo else
+  area); TEXT (43 English strings) and method_line / method_rule_text / method_masonry_text in English (the JS tr
+  callback is not carried). 1 test (`tests/methods.rs`) pinned against the JS module run under node (constants, TEXT,
+  8 cleanMethod cases, 9 methodRule cases with m2/mm factors, 4 methodMasonry, 6 revealsOf, 6 readMethodFile,
+  findMethod/isDefault, 4 method_line, 15 rule texts, 4 masonry texts).
+
 - **K.9, measurement-method packs (`quantities/method-packs.js`), data done.** `cc_takeoff::method_packs`: the five packs
   verbatim in `method_packs.json` (embedded), `packs()` → the array in JS order, `pack_ids()` → cadcraft-default,
   rics-nrm2-2021, aaqs-africa-2015, is-1200-1976, us-bia-tn10-2009; each pack {format cadcraft-measurement-method,

@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: measurement methods engine
+
+- **`cc_takeoff::methods`** (`quantities/methods.js`, BK.42): `clean_method`, `read_method_file`, `builtin_methods`,
+  `default_method`, `find_method`, `is_default`, `method_rule`, `method_masonry`, `reveals_of`, `TEXT`,
+  `method_line`/`method_rule_text`/`method_masonry_text`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/methods.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: measurement-method packs (data)
 
 - **`cc_takeoff::method_packs`** (`quantities/method-packs.js`): the five method packs verbatim (`method_packs.json`),
