@@ -50,6 +50,7 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("mirror", "ui.tb.sketchmenu.tool_mirror"),
     ("polygon", "ui.tb.sketchmenu.tool_polygon"),
     ("slot", "ui.tb.sketchmenu.tool_slot"),
+    ("text", "ui.tb.sketchmenu.tool_text"),
     ("lpattern", "ui.tb.sketchmenu.tool_lpattern"),
     ("cpattern", "ui.tb.sketchmenu.tool_cpattern"),
     ("project", "ui.tb.sketchmenu.tool_project"),
@@ -917,6 +918,14 @@ impl SketchEd {
             return;
         }
         match tl.as_str() {
+            "text" => match host.sketch_text_add(sn.xy) {
+                Ok(id) => {
+                    self.set_tool(host, "select");
+                    self.sel = vec![id.clone()];
+                    host.set_note(&crate::partview::trv("ui.sketch.text.added", &[("id", id)]));
+                }
+                Err(e) => host.set_note(&e),
+            },
             "point" => {
                 let auto = self.auto_relations;
                 let _ = host.sketch_commit(&tr("ui.sketch.op.point"), false, |sk| {
@@ -1542,13 +1551,16 @@ impl SketchEd {
         let sk = host.sketch();
         let cons: Vec<String> =
             self.sel.iter().filter(|id| S::constraints(sk).iter().any(|c| jv::is_str(c.get("id"), id))).cloned().collect();
-        let ents: Vec<String> = self.sel.iter().filter(|id| !has(&cons, id) && id.as_str() != S::ORIGIN).cloned().collect();
-        if cons.is_empty() && ents.is_empty() {
+        let texts: Vec<String> = self.sel.iter().filter(|id| cc_part::sketch_text::text_by_id(sk, id).is_some()).cloned().collect();
+        let ents: Vec<String> =
+            self.sel.iter().filter(|id| !has(&cons, id) && !has(&texts, id) && id.as_str() != S::ORIGIN).cloned().collect();
+        if cons.is_empty() && ents.is_empty() && texts.is_empty() {
             return;
         }
         let _ = host.sketch_commit(&tr("ui.sketch.op.delete"), false, |sk| {
             S::remove_constraints(sk, &cons);
             S::remove_entities(sk, &ents);
+            cc_part::sketch_text::remove_texts(sk, &texts);
             Ok(())
         });
         self.sel.clear();

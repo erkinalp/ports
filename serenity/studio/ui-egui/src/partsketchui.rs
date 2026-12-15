@@ -243,7 +243,121 @@ pub fn sketch_props(ui: &mut egui::Ui, pv: &mut PartView, t: &Tokens, act: &mut 
                 .family(crate::theme::bold_family())
                 .color(t.text_strong),
         );
-        ui.label(RichText::new(jv::s(r, "text")).color(t.text));
+        let set = |act: &mut Cmd, changes: Value| {
+            *act = cmd("part.textchange", format!("{id}@{changes}"));
+        };
+        let words = jv::s(r, "text").to_string();
+        if let Some(text) =
+            crate::partpanel::field(ui, &mut pv.edits, &format!("text:words:{id}"), &words, 150.0, &tr("app.sketch.text.words"))
+        {
+            set(act, serde_json::json!({"text": text}));
+        }
+        let font_opts: Vec<(String, String)> =
+            cc_part::sketch_text::FAMILIES.iter().map(|f| ((*f).to_string(), tr(&format!("app.sketch.text.font.{f}")))).collect();
+        if let Some(f) = crate::partpanel::combo(ui, format!("text:font:{id}"), &tr("app.sketch.text.font"), jv::s(r, "font"), &font_opts) {
+            set(act, serde_json::json!({"font": f}));
+        }
+        if let Some(b) = crate::partpanel::check_row(ui, jv::truthy(r.get("bold")), &tr("app.sketch.text.bold")) {
+            set(act, serde_json::json!({"bold": b}));
+        }
+        if let Some(b) = crate::partpanel::check_row(ui, jv::truthy(r.get("italic")), &tr("app.sketch.text.italic")) {
+            set(act, serde_json::json!({"italic": b}));
+        }
+        if let Some(text) = crate::partpanel::field(
+            ui,
+            &mut pv.edits,
+            &format!("text:size:{id}"),
+            &cc_part::js::num_str(jv::n(r, "size")),
+            70.0,
+            &tr("app.sketch.text.size"),
+        ) && let Ok(v) = text.trim().parse::<f64>()
+        {
+            set(act, serde_json::json!({"size": v}));
+        }
+        let align_opts: Vec<(String, String)> =
+            cc_part::sketch_text::ALIGNS.iter().map(|a| ((*a).to_string(), tr(&format!("app.sketch.text.align.{a}")))).collect();
+        if let Some(a) =
+            crate::partpanel::combo(ui, format!("text:align:{id}"), &tr("app.sketch.text.align"), jv::s(r, "align"), &align_opts)
+        {
+            set(act, serde_json::json!({"align": a}));
+        }
+        if let Some(b) = crate::partpanel::check_row(ui, jv::truthy(r.get("kern")), &tr("app.sketch.text.kern")) {
+            set(act, serde_json::json!({"kern": b}));
+        }
+        if let Some(text) = crate::partpanel::field(
+            ui,
+            &mut pv.edits,
+            &format!("text:tracking:{id}"),
+            &cc_part::js::num_str(jv::n(r, "tracking")),
+            70.0,
+            &tr("app.sketch.text.tracking"),
+        ) && let Ok(v) = text.trim().parse::<f64>()
+        {
+            set(act, serde_json::json!({"tracking": v}));
+        }
+        crate::shell::note(ui, t, &tr("app.sketch.text.spacing_note"));
+        if let Some(b) = crate::partpanel::check_row(ui, jv::truthy(r.get("tabular")), &tr("app.sketch.text.tabular")) {
+            set(act, serde_json::json!({"tabular": b}));
+        }
+        let has_stencil = r.get("stencil").is_some_and(|s| !s.is_null());
+        if let Some(b) = crate::partpanel::check_row(ui, has_stencil, &tr("app.sketch.text.stencil")) {
+            let st =
+                if b { serde_json::json!({"width": (jv::n(r, "size") / 12.0).max(0.5), "count": 1, "angle": 0.0}) } else { Value::Null };
+            set(act, serde_json::json!({"stencil": st}));
+        }
+        if let Some(st) = r.get("stencil").filter(|s| !s.is_null()) {
+            if let Some(text) = crate::partpanel::field(
+                ui,
+                &mut pv.edits,
+                &format!("text:stwidth:{id}"),
+                &cc_part::js::num_str(jv::n(st, "width")),
+                70.0,
+                &tr("app.sketch.text.stencil.width"),
+            ) && let Ok(v) = text.trim().parse::<f64>()
+            {
+                let mut n = st.clone();
+                jv::set(&mut n, "width", jv::num(v));
+                set(act, serde_json::json!({"stencil": n}));
+            }
+            if let Some(text) = crate::partpanel::field(
+                ui,
+                &mut pv.edits,
+                &format!("text:stangle:{id}"),
+                &cc_part::js::num_str(jv::n(st, "angle")),
+                70.0,
+                &tr("app.sketch.text.stencil.angle"),
+            ) && let Ok(v) = text.trim().parse::<f64>()
+            {
+                let mut n = st.clone();
+                jv::set(&mut n, "angle", jv::num(v));
+                set(act, serde_json::json!({"stencil": n}));
+            }
+            if let Some(text) = crate::partpanel::field(
+                ui,
+                &mut pv.edits,
+                &format!("text:stheight:{id}"),
+                &cc_part::js::num_str(jv::n(st, "height")),
+                70.0,
+                &tr("app.sketch.text.stencil.height"),
+            ) && let Ok(v) = text.trim().parse::<f64>()
+            {
+                let mut n = st.clone();
+                if v > 0.0 {
+                    jv::set(&mut n, "height", jv::num(v));
+                } else {
+                    jv::del(&mut n, "height");
+                }
+                set(act, serde_json::json!({"stencil": n}));
+            }
+            let cnt = if jv::n(st, "count") == 2.0 { "2" } else { "1" };
+            let cnt_opts = vec![("1".to_string(), tr("app.sketch.text.stencil.one")), ("2".to_string(), tr("app.sketch.text.stencil.two"))];
+            if let Some(c) = crate::partpanel::combo(ui, format!("text:stcount:{id}"), &tr("app.sketch.text.stencil.count"), cnt, &cnt_opts)
+            {
+                let mut n = st.clone();
+                jv::set(&mut n, "count", if c == "2" { 2.into() } else { 1.into() });
+                set(act, serde_json::json!({"stencil": n}));
+            }
+        }
         let (x, y, angle) = (jv::n(r, "x"), jv::n(r, "y"), jv::n(r, "angle"));
         for (key, lab, val) in [("x", "app.sketch.text.x", x), ("y", "app.sketch.text.y", y), ("angle", "app.sketch.text.angle", angle)] {
             let fid = format!("text:{key}:{id}");

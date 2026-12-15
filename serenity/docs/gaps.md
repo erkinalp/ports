@@ -166,9 +166,17 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   its letters (`text_hit`, behind a nearer entity) and `select_down` / `select_move` drag it (undo label
   `ui.sketch.op.text_move`), and the properties panel shows a selected text's title, words and x / y / angle fields
   (numeric entry, one undo step via `part.textfields` → `PartView::sketch_text_fields`; the words are read-only).
-  `cargo check -p cc-ui-egui --lib` clean; 117 cc-part tests unchanged. Open: the font layout (`text-font.js` — baked
-  outlines only), the words / font / bold / italic / size / align / kerning / tracking / tabular / stencil rows, the Text
-  tool (`placeText`), the text delete path, the rest of P10.
+  `cargo check -p cc-ui-egui --lib` clean; 117 cc-part tests unchanged. FP14.partcraft.44: `cc_part::text_font` ports
+  `text-font.js` — the Liberation 2.1.5 fonts (copied under `apps/partcraft/part/assets/liberation-fonts/2.1.5` with their
+  OFL licence) and our TrueType reader (`cmap` 4/12, `hmtx`, `loca`, `glyf` simple and composite glyphs, `kern` format 0),
+  the glyph flattener (quadratics to a 0.12 % chord tolerance), `layout_text` / `layout_record` / `bake` / `add_text` /
+  `change_text` / `check_fields` with alignment, 1.2 em lines, kerning, tracking (crossing refusal), tabular figures and
+  the text defaults; `load_font` caches a parsed font. UI: the Text tool (`placeText`: `niceNumber(36/s)` size, then
+  selects the new text), the panel's words / font / bold / italic / size / align / kerning / tracking / tabular / stencil
+  rows (`part.textchange` → `PartView::sketch_text_change`, one undo step, rebakes the outlines) and Delete on selected
+  texts (`remove_texts`). 2 cc-part tests (font parse + layout properties, add / change / refusals); 119 cc-part tests;
+  `cargo check -p cc-ui-egui --lib` clean. Open: a byte-exact layout compare with the JS under Node, the remembered text
+  defaults (`textDefaults`), the `kern_none` note, the rest of P10.
 
 - **P9.2, taper-mesh.js and the thin-wall kernel callers (FP14.partcraft.30).** `cc_part::taper_mesh` ports `taperLoops`
   (chains from `thin_region`, the same outer-with-holes grouping and regionsAt selection, outer turned counter-clockwise

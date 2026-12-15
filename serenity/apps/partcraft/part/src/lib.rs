@@ -89,6 +89,7 @@ pub mod shapes_parts;
 pub mod sketch;
 pub mod sketch_intersect;
 pub mod sketch_text;
+pub mod text_font;
 pub mod sketch_tools;
 pub mod solver;
 pub mod spline;

@@ -78,6 +78,12 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{name: step id | \"\"} → answers Studio's undo.run: the part's own next undo when the stack is where the report left it; queues the edit.done event in PartView.undo_events",
     ),
     (
+        "part.textchange",
+        "Sketch text: change fields",
+        "",
+        "{name: \"<id>@<changes JSON>\"} → changes a text record's text, font, bold, italic, size, x, y, angle, align, kern, tracking, tabular or stencil, rebaking its outlines from the font in one undo step",
+    ),
+    (
         "part.textfields",
         "Sketch text: anchor and angle",
         "",
@@ -925,6 +931,39 @@ impl PartView {
         if let Some(sk) = self.sketch_mut() {
             f(sk);
         }
+    }
+
+    /// The sketch Text tool's click (`placeText`): a new text at `at` with the last settings' defaults and the outline
+    /// baked from the font. One undo step; leaves the text selected.
+    pub fn sketch_text_add(&mut self, at: [f64; 2]) -> Result<String, String> {
+        let size = crate::partsketch::nice_number(36.0 / self.sk.view.2);
+        let font = cc_part::text_font::load_font("sans", false, false)?;
+        let label = tr("ui.sketch.op.text");
+        let mut made = String::new();
+        self.sketch_commit(&label, false, |sk| {
+            let rec = cc_part::text_font::add_text(
+                sk,
+                &serde_json::json!({"text": "Text", "font": "sans", "size": size, "x": at[0], "y": at[1], "align": "left", "kern": true}),
+                &font,
+            )?;
+            made = jv::s(&rec, "id").to_string();
+            Ok(())
+        })?;
+        Ok(made)
+    }
+
+    /// A text record's fields by `text-font.js` `changeText` (words, font, style, size, place, align, spacing, stencil).
+    /// Loads the font; one undo step; refuses a layout whose letters cross.
+    pub fn sketch_text_change(&mut self, id: &str, changes: &Value) -> Result<(), String> {
+        let Some(rec) = cc_part::sketch_text::text_by_id(self.sketch(), id).cloned() else {
+            return Err(cc_part::i18n::t("model.sketch.text.gone", &[]));
+        };
+        let family = changes.get("font").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| jv::s(&rec, "font").to_string());
+        let bold = changes.get("bold").map(|v| jv::truthy(Some(v))).unwrap_or_else(|| jv::truthy(rec.get("bold")));
+        let italic = changes.get("italic").map(|v| jv::truthy(Some(v))).unwrap_or_else(|| jv::truthy(rec.get("italic")));
+        let font = cc_part::text_font::load_font(&family, bold, italic)?;
+        let label = tr("ui.sketch.op.text_edit");
+        self.sketch_commit(&label, false, |sk| cc_part::text_font::change_text(sk, id, changes, Some(&font)).map(|_| ()))
     }
 
     /// A text record's anchor and turn (sketchview.js `editText` for the fields that need no new letter outlines):
@@ -2595,6 +2634,11 @@ fn run_cmd(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
             let pv = app.part.as_mut().ok_or("part.undorun: open a part first")?;
             let r = pv.undo_message("undo.run", if data.is_null() { None } else { Some(&data) }).unwrap_or(Value::Null);
             pv.note = cc_part::jv::stringify(&r);
+        }
+        "part.textchange" => {
+            let (id, raw) = name.split_once('@').ok_or("part.textchange: name is <id>@<changes JSON>")?;
+            let changes: Value = cc_part::jv::parse(raw).ok_or_else(|| "part.textchange: changes are not JSON".to_string())?;
+            pv.sketch_text_change(id, &changes)?;
         }
         "part.textfields" => {
             let parts: Vec<&str> = name.split('@').collect();
