@@ -1002,6 +1002,13 @@ impl Model {
         o.str(&self.units);
         o.raw(",\"nextId\":");
         o.num(self.next_id);
+        if !self.addons.is_null() {
+            o.raw(",\"addons\":");
+            match serde_json::to_string(&self.addons) {
+                Ok(t) => o.raw(&t),
+                Err(_) => o.raw("null"),
+            }
+        }
         if !self.variables.is_empty() {
             o.raw(",\"variables\":[");
             for (i, v) in self.variables.iter().enumerate() {
@@ -1491,6 +1498,7 @@ impl Model {
         self.ensure_tags();
         self.units = json::str(j.get("units")).filter(|u| UNIT_KEYS.contains(u)).unwrap_or("ft-in").to_string();
         self.variables = crate::variables::clean_variables(j.get("variables"));
+        self.addons = j.get("addons").cloned().unwrap_or(serde_json::Value::Null);
         self.next_id = js::max(json::int(j.get("nextId")).unwrap_or(1.0), max_id + 1.0);
         if !keep_history {
             self.undo_stack.clear();

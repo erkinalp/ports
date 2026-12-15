@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 71
+
+- `FP14.modelcraft.71`: **model add-on data and the grid bin's stage/plates** (0.14 MW.474): `Model::addons` (JSON carried by
+  the model file as `"addons"`, written only when not null; load reads it) and a roundtrip test; the grid bin per-plate
+  layout reads `print3d › plates › bed` when the model has one within 10–5000 mm (stageBed) else the dialog's bed, counts
+  the plates already in use, and on Make stores `{count (never lowered), current, bed}` in `print3d › plates` like
+  plate-pieces-mc.js keep; the preview and plan apply the same plated offsets. Open: the live print stage and
+  print-split.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 70
 
 - `FP14.modelcraft.70`: **sweeping a multi-part group as the union of its solids** (0.14 MW.122): `wrap::placement_parts_tris`

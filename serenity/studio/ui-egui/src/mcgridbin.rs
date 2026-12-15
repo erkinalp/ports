@@ -168,6 +168,21 @@ impl ModelView {
         n
     }
 
+    /// `stageBed(docData, fallback)` of plate-pieces-mc.js: the kept print3d plates bed when the model has one within
+    /// 10–5000 mm, else the dialog's bed. The live print stage itself is not ported.
+    fn gb_stage_bed(&self, fbw: f64, fbd: f64) -> (f64, f64) {
+        if let Some(b) = self.tools.host.model.addons.get("print3d").and_then(|p| p.get("plates")).and_then(|p| p.get("bed"))
+            && let Some(a) = b.as_array()
+            && a.len() >= 2
+            && let (Some(w), Some(d)) = (a[0].as_f64(), a[1].as_f64())
+            && (10.0..=5000.0).contains(&w)
+            && (10.0..=5000.0).contains(&d)
+        {
+            return (w, d);
+        }
+        (fbw, fbd)
+    }
+
     pub fn gridbin_build(&self, d: &GridBinDlg) -> Result<Vec<GridPart>, String> {
         let (kind, o) = self.gb_opts(d)?;
         let mut ops = cc_io_m3d::gridbin_bool::ManifoldBool;
@@ -214,17 +229,20 @@ impl ModelView {
                         return Some(Ok(()));
                     }
                 };
+                let mut plate_keep: Option<(f64, f64, f64)> = None;
                 if d.per_plate && d.split {
-                    let Some(bw) = self.gb_len(&d.bed_w) else {
+                    let Some(fbw) = self.gb_len(&d.bed_w) else {
                         self.print(mt("gridbin.err.bedw", &[]));
                         return Some(Ok(()));
                     };
-                    let Some(bd) = self.gb_len(&d.bed_d) else {
+                    let Some(fbd) = self.gb_len(&d.bed_d) else {
                         self.print(mt("gridbin.err.bedd", &[]));
                         return Some(Ok(()));
                     };
+                    let (bw, bd) = self.gb_stage_bed(fbw, fbd);
                     let first = self.gb_used_plates(bw, bd);
-                    per_plate_layout(&mut parts, bw, bd, first);
+                    let count = per_plate_layout(&mut parts, bw, bd, first);
+                    plate_keep = Some((count as f64, bw, bd));
                 }
                 let path = self.tools.host.path.clone();
                 let mut placed: Vec<f64> = Vec::new();
@@ -244,6 +262,9 @@ impl ModelView {
                         let ctx = m.context(&path).ok_or(cc_m3d::Error::Type)?;
                         let d = m.def_mut(&ctx.def).ok_or(cc_m3d::Error::Type)?;
                         placed.push(cc_m3d::model::place(d, &id, &cc_m3d::vec::IDENT));
+                    }
+                    if let Some((count, bw, bd)) = plate_keep {
+                        gb_keep_plates(m, count, bw, bd);
                     }
                     Ok(())
                 });
@@ -313,7 +334,16 @@ impl ModelView {
         let Some(mut d) = self.grid_bin_dlg.clone() else { return };
         let mut a: Option<String> = None;
         let line = self.gb_line(&d);
-        let built = self.gridbin_build(&d);
+        let mut built = self.gridbin_build(&d);
+        if d.per_plate
+            && d.split
+            && let (Some(fbw), Some(fbd)) = (self.gb_len(&d.bed_w), self.gb_len(&d.bed_d))
+            && let Ok(ps) = built.as_mut()
+        {
+            let (bw, bd) = self.gb_stage_bed(fbw, fbd);
+            let first = self.gb_used_plates(bw, bd);
+            let _ = per_plate_layout(ps, bw, bd, first);
+        }
         let preview: Vec<[[f64; 3]; 3]> =
             built.as_ref().map(|ps| ps.iter().flat_map(|p| p.tris.iter().copied()).collect()).unwrap_or_default();
         // the plan of a baseplate's pieces: their boxes in the xy plane, numbered
@@ -547,7 +577,7 @@ impl ModelView {
 
 /// 0.14 MW.474 (plate-pieces-mc.js layout + ps-plates.js piecePlates): every piece square in the middle of a print plate
 /// of its own, plates in a row to the right; an oversize piece goes beside the plates. The bed is the dialog's.
-fn per_plate_layout(parts: &mut [GridPart], bed_w: f64, bed_d: f64, first: usize) {
+fn per_plate_layout(parts: &mut [GridPart], bed_w: f64, bed_d: f64, first: usize) -> usize {
     const MAX_PLATES: usize = 100;
     const E: f64 = 0.01;
     let step = bed_w + (bed_w * 0.2).round().max(30.0);
@@ -597,4 +627,29 @@ fn per_plate_layout(parts: &mut [GridPart], bed_w: f64, bed_d: f64, first: usize
             }
         }
     }
+    n
+}
+
+/// `keep(docData, layout)` of plate-pieces-mc.js: the model's plate count is set (never lowered), current kept or 0,
+/// and the bed kept in mm.
+fn gb_keep_plates(m: &mut cc_m3d::model::Model, count: f64, bw: f64, bd: f64) {
+    if !m.addons.is_object() {
+        m.addons = serde_json::json!({});
+    }
+    let Some(root) = m.addons.as_object_mut() else { return };
+    let p3 = root.entry("print3d").or_insert_with(|| serde_json::json!({}));
+    if !p3.is_object() {
+        *p3 = serde_json::json!({});
+    }
+    let p3o = p3.as_object_mut().unwrap();
+    let pl = p3o.entry("plates").or_insert_with(|| serde_json::json!({}));
+    if !pl.is_object() {
+        *pl = serde_json::json!({});
+    }
+    let o = pl.as_object_mut().unwrap();
+    let was = o.get("count").and_then(|v| v.as_f64()).unwrap_or(1.0);
+    o.insert("count".into(), serde_json::json!(was.max(count).max(1.0)));
+    let current = o.get("current").and_then(|v| v.as_f64()).unwrap_or(0.0);
+    o.insert("current".into(), serde_json::json!(current));
+    o.insert("bed".into(), serde_json::json!([bw, bd]));
 }
