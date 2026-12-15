@@ -218,3 +218,113 @@ fn the_chosen_bid_in_the_estimate() {
     assert_eq!(jv::num(ay.get("total")), Some(1060000.0));
     assert_eq!(jv::num(ay.get("days")), jv::num(e.get("days")));
 }
+
+fn item_id(w: &W, i: usize) -> String {
+    w.t.state["items"][i]["id"].as_str().unwrap_or("").to_string()
+}
+
+#[test]
+fn website_requests_and_reviews() {
+    let mut w = takeoff();
+    let uuid_a = "aaaaaaaa-0000-4000-8000-000000000001";
+    let uuid_b = "bbbbbbbb-0000-4000-8000-000000000002";
+    let req = |opens: &str, n: i64| {
+        json!({ "uuid": uuid_a, "pkg": "09", "title": "Library: 09", "at": "2026-10-23T12:00:00.000Z",
+                "due": "2026-11-02T22:00:00.000Z", "opens": opens, "n": n })
+    };
+    let u0 = w.t.undo_stack.len();
+    assert!(add_request(&mut w.t, &req("2026-11-02T23:00:00.000Z", 2)).unwrap_or(false));
+    assert!(add_request(&mut w.t, &req("", 3)).unwrap_or(false));
+    assert_eq!(w.t.state["bidreqs"].as_array().map(Vec::len), Some(1));
+    assert_eq!(jv::num(w.t.state["bidreqs"][0].get("n")), Some(3.0));
+    assert_eq!(w.t.state["bidreqs"][0]["opens"], json!(""));
+    assert_eq!(w.t.undo_stack.len(), u0 + 2);
+    let reqs = clean_requests(&json!([
+        { "uuid": uuid_a, "pkg": "09", "title": "Library: 09", "at": "2026-10-23T12:00:00.000Z", "due": "2026-11-02T22:00:00.000Z", "opens": "2026-11-02T23:00:00.000Z", "n": 2 },
+        { "uuid": "nope", "pkg": "09" }, { "uuid": uuid_b, "pkg": "x" }, { "uuid": uuid_a, "pkg": "09", "n": 9 }, null,
+        { "uuid": uuid_b, "pkg": "", "title": "T\u{0}\u{1}", "n": -4, "due": "soon" }
+    ]));
+    assert_eq!(reqs.len(), 2);
+    assert!(
+        reqs[1]["uuid"] == json!(uuid_b)
+            && reqs[1]["pkg"] == json!("")
+            && jv::num(reqs[1].get("n")) == Some(0.0)
+            && reqs[1]["due"] == json!("")
+            && reqs[1]["title"] == json!("T")
+    );
+
+    // prices come back
+    let ra = "cccccccc-0000-4000-8000-000000000001";
+    let rb = "cccccccc-0000-4000-8000-000000000002";
+    let rc = "cccccccc-0000-4000-8000-000000000003";
+    let board = item_id(&w, 0);
+    let slab = item_id(&w, 3);
+    let review = |sealed: bool, bids: Value| {
+        json!({ "package": { "uuid": uuid_a, "pkg": "09", "status": "open" }, "sealed": sealed, "sealed_until": null,
+            "invitations": [{ "answered": true }, { "answered": true }, { "answered": true }, { "answered": false }],
+            "bids": bids })
+    };
+    let base_bids = json!([
+        { "response": ra, "bidder": "Sub One", "declined": false, "amount_cents": 420000, "excl": [board, "ghost", slab], "note": "valid 30 days", "late": false, "revision": 1 },
+        { "response": rb, "bidder": "Sub Two", "declined": false, "amount_cents": 300000, "excl": [], "note": "", "late": true, "revision": 1 },
+        { "response": rc, "bidder": "Sub Three", "declined": true, "amount_cents": 0, "excl": [], "note": "", "late": false, "revision": 1 }
+    ]);
+    let u1 = w.t.undo_stack.len();
+    let sealed = merge_review(&mut w.t, &review(true, json!([]))).unwrap_or(Value::Null);
+    assert!(sealed["sealed"] == json!(true) && jv::num(sealed.get("waiting")) == Some(1.0));
+    assert_eq!(w.t.undo_stack.len(), u1);
+    assert!(w.t.state.get("bids").is_none(), "sealed: nothing comes in");
+    let m1 = merge_review(&mut w.t, &review(false, base_bids.clone())).unwrap_or(Value::Null);
+    assert!(
+        jv::num(m1.get("added")) == Some(2.0)
+            && jv::num(m1.get("updated")) == Some(0.0)
+            && jv::num(m1.get("declined")) == Some(1.0)
+            && jv::num(m1.get("late")) == Some(1.0)
+            && jv::num(m1.get("waiting")) == Some(1.0)
+    );
+    assert_eq!(w.t.undo_stack.len(), u1 + 1, "the whole merge is one undo step");
+    let bids = w.t.state["bids"].as_array().cloned().unwrap_or_default();
+    let b1 = bids.iter().find(|b| b["src"]["r"] == json!(ra)).cloned().unwrap_or(Value::Null);
+    assert!(b1["bidder"] == json!("Sub One") && jv::num(b1.get("amount")) == Some(420000.0) && b1["pkg"] == json!("09"));
+    assert!(same(&b1["excl"], &json!([board])), "only its own package's items are left out");
+    assert!(b1["note"] == json!("valid 30 days") && jv::num(b1["src"].get("v")) == Some(1.0) && b1["src"]["late"] == json!(false));
+    let b2 = bids.iter().find(|b| b["src"]["r"] == json!(rb)).cloned().unwrap_or(Value::Null);
+    assert_eq!(b2["src"]["late"], json!(true));
+    let n1 = bids.len();
+    let again = merge_review(&mut w.t, &review(false, base_bids.clone())).unwrap_or(Value::Null);
+    assert!(jv::num(again.get("added")) == Some(0.0) && jv::num(again.get("updated")) == Some(0.0));
+    assert_eq!(w.t.undo_stack.len(), u1 + 1, "merging the same answer again is no undo step");
+    assert_eq!(w.t.state["bids"].as_array().map(Vec::len), Some(n1));
+    let b1_id = b1["id"].as_str().unwrap_or("").to_string();
+    assert!(update_bid(&mut w.t, &b1_id, &json!({ "amount": 410000 }), None).unwrap_or(false));
+    merge_review(&mut w.t, &review(false, base_bids.clone())).unwrap_or(Value::Null);
+    assert_eq!(
+        jv::num(w.t.state["bids"].as_array().and_then(|l| l.iter().find(|b| b["src"]["r"] == json!(ra))).and_then(|b| b.get("amount"))),
+        Some(410000.0),
+        "the estimator's own edit stays until the bidder sends a new version"
+    );
+    let m3 = merge_review(&mut w.t, &review(false, json!([
+        { "response": ra, "bidder": "Sub One", "declined": false, "amount_cents": 400000, "excl": [], "note": "valid 30 days", "late": false, "revision": 2 } ])))
+        .unwrap_or(Value::Null);
+    assert_eq!(jv::num(m3.get("updated")), Some(1.0));
+    let now = w.t.state["bids"].as_array().and_then(|l| l.iter().find(|b| b["src"]["r"] == json!(ra))).cloned().unwrap_or(Value::Null);
+    assert_eq!(jv::num(now.get("amount")), Some(400000.0));
+    assert_eq!(jv::num(now["src"].get("v")), Some(2.0));
+    assert_eq!(w.t.state["bids"].as_array().map(Vec::len), Some(n1));
+    set_award(&mut w.t, "09", Some(&b1_id), None).unwrap_or(false);
+    let e = est(&w.t);
+    assert_eq!(jv::num(apply_awards(&w.t.state, &e).get("subTotal")), Some(400000.0));
+    merge_review(&mut w.t, &review(false, json!([
+        { "response": ra, "bidder": "Sub One", "declined": false, "amount_cents": 380000, "excl": [], "note": "valid 30 days", "late": false, "revision": 3 } ])))
+        .unwrap_or(Value::Null);
+    let e2 = est(&w.t);
+    assert_eq!(jv::num(apply_awards(&w.t.state, &e2).get("subTotal")), Some(380000.0));
+    let wrong =
+        merge_review(&mut w.t, &json!({ "package": { "uuid": "bad", "pkg": "09" }, "bids": [{ "response": ra }] })).unwrap_or(Value::Null);
+    assert!(jv::num(wrong.get("added")) == Some(0.0) && jv::num(wrong.get("updated")) == Some(0.0));
+    // a forged src is dropped by clean_bids
+    let items = w.t.state["items"].as_array().cloned().unwrap_or_default();
+    let forged =
+        clean_bids(&json!([{ "id": "v1", "pkg": "09", "bidder": "x", "amount": 1, "src": { "p": "x", "r": "y", "v": -3 } }]), &items);
+    assert!(forged.len() == 1 && forged[0].get("src").is_none());
+}

@@ -37,8 +37,12 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   `apply_awards` is the chosen bid in the estimate: the awarded packages' own rows drop their extensions (keeping
   `ownTotal` and marking `awarded`), the items a bid leaves out stay at our own cost, one `subcontract` row per award
   (pkg, bidId, bidder, subExt, total = the bid's amount) is appended, and matTotal/labTotal/subTotal/total/errors/
-  incomplete/hours/workerHours/days are recomputed. Open: `merge_review` and the `bidreqs` requests, the bid panel and
-  the commands.
+  incomplete/hours/workerHours/days are recomputed. The site side is in: `clean_requests` (uuid/pkg/title/at/due/opens/n, the ISO date check, a repeat and bad
+  entries dropped), `add_request` (one undo step; a repeat updates the same uuid and `n` only grows) and
+  `merge_review` (a review's package pkg/uuid, `waiting` = unanswered invitations, sealed stops the merge; each
+  non-declined bid matched by its `src.r` is added, or replaced when its revision grew; the estimator's own edit stays
+  until a new revision; `late` kept; one undo step, none when nothing changed). Open: the `bidsend.js` client/scope/PDF
+  parts, the bid panel and commands.
 
 - **K.18, quantities from another app (0.6 TK.5+, 0.12 CL).** `cc_takeoff::fixedqty` is `fixedqty.js`: `read_quantities`
   (the `cadcraft-quantities` format/version/app checks, item keys, the fixed unit list, qty 0..1e12 and whole numbers for

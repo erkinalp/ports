@@ -582,3 +582,275 @@ pub fn apply_awards(state: &Value, est: &Value) -> Value {
     out.insert("subTotal".into(), n(sub));
     Value::Object(out)
 }
+
+// ---- the packages sent to the site, and the prices that came back (0.7 LC.13 B4 + B6) ----
+
+/// Roughly `!Number.isNaN(Date.parse(v))` for the ISO dates the site writes.
+fn iso_date_ok(v: &str) -> bool {
+    let b = v.as_bytes();
+    if b.len() < 10 || b.len() > 40 {
+        return false;
+    }
+    let digits = |r: std::ops::Range<usize>| b.get(r).is_some_and(|d| d.iter().all(u8::is_ascii_digit));
+    if !(digits(0..4) && b.get(4) == Some(&b'-') && digits(5..7) && b.get(7) == Some(&b'-') && digits(8..10)) {
+        return false;
+    }
+    if b.len() == 10 {
+        return true;
+    }
+    if !matches!(b.get(10), Some(b'T') | Some(b' ')) {
+        return false;
+    }
+    if !(digits(11..13) && b.get(13) == Some(&b':') && digits(14..16)) {
+        return false;
+    }
+    let mut i = 16usize;
+    if b.get(i) == Some(&b':') {
+        if !digits(i + 1..i + 3) {
+            return false;
+        }
+        i += 3;
+    }
+    if b.get(i) == Some(&b'.') {
+        let mut j = i + 1;
+        while b.get(j).is_some_and(u8::is_ascii_digit) {
+            j += 1;
+        }
+        if j == i + 1 {
+            return false;
+        }
+        i = j;
+    }
+    match b.get(i) {
+        None => true,
+        Some(b'Z') => i + 1 == b.len(),
+        Some(b'+') | Some(b'-') => {
+            let zone_ok = (digits(i + 1..i + 3) && b.get(i + 3) == Some(&b':') && digits(i + 4..i + 6) && i + 6 == b.len())
+                || (digits(i + 1..i + 3) && digits(i + 3..i + 5) && i + 5 == b.len());
+            zone_ok
+        }
+        _ => false,
+    }
+}
+fn iso_clean(v: Option<&Value>) -> String {
+    match v.and_then(Value::as_str) {
+        Some(x) if x.len() <= 40 && iso_date_ok(x) => x.to_string(),
+        _ => String::new(),
+    }
+}
+
+/// `cleanRequests(list)`: the packages sent to the site, clean (an untrusted file).
+pub fn clean_requests(list: &Value) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    if let Some(Value::Array(l)) = Some(list) {
+        for r in l.iter().take(BID_LIMITS_REQUESTS) {
+            let Some(o) = r.as_object() else { continue };
+            let (Some(uuid), Some(pkg)) = (o.get("uuid").and_then(Value::as_str), o.get("pkg").and_then(Value::as_str)) else { continue };
+            if !uuid_ok(uuid) || seen.iter().any(|x| x == uuid) || !pkg_ok(pkg) {
+                continue;
+            }
+            seen.push(uuid.to_string());
+            let nn = jv::int(o.get("n")).filter(|x| *x >= 0.0 && *x < 1e4).unwrap_or(0.0);
+            let mut m = Map::new();
+            m.insert("uuid".into(), s(uuid));
+            m.insert("pkg".into(), s(pkg));
+            m.insert("title".into(), s(clean_str(o.get("title"), 160)));
+            m.insert("at".into(), s(iso_clean(o.get("at"))));
+            m.insert("due".into(), s(iso_clean(o.get("due"))));
+            m.insert("opens".into(), s(iso_clean(o.get("opens"))));
+            m.insert("n".into(), crate::jv::n(nn));
+            out.push(Value::Object(m));
+        }
+    }
+    out
+}
+
+fn bidreqs_mut(st: &mut Value) -> Option<&mut Vec<Value>> {
+    match st {
+        Value::Object(o) => {
+            let e = o.entry("bidreqs").or_insert_with(|| Value::Array(Vec::new()));
+            if !e.is_array() {
+                *e = Value::Array(Vec::new());
+            }
+            match e {
+                Value::Array(a) => Some(a),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+/// `addRequest(model, req)`: record a package sent to the site (one undo step); invitations added later bump `n`.
+pub fn add_request(model: &mut Takeoff, req: &Value) -> Res<bool> {
+    let r = model.change(&t("undo.bidreq"), |st| -> Res<Ch<()>> {
+        let c = clean_requests(&Value::Array(vec![req.clone()])).into_iter().next();
+        let Some(c) = c else { return Ok(Ch::Cancel) };
+        let uuid = jv::str(c.get("uuid")).unwrap_or("").to_string();
+        let existing = jv::arr(st.get("bidreqs")).and_then(|l| l.iter().position(|x| jv::str(x.get("uuid")) == Some(uuid.as_str())));
+        match existing {
+            Some(i) => {
+                let old = jv::arr(st.get("bidreqs")).and_then(|l| l.get(i)).cloned().unwrap_or(Value::Null);
+                let mut merged = old.as_object().cloned().unwrap_or_default();
+                for (k, v) in c.as_object().cloned().unwrap_or_default() {
+                    merged.insert(k, v);
+                }
+                let n_old = jv::num(old.get("n")).unwrap_or(0.0);
+                let n_new = jv::num(c.get("n")).unwrap_or(0.0);
+                merged.insert("n".into(), n(n_old.max(n_new)));
+                if let Some(Value::Object(mo)) = bidreqs_mut(st).and_then(|l| l.get_mut(i)) {
+                    jv::assign(mo, &merged);
+                }
+            }
+            None => {
+                if jv::arr(st.get("bidreqs")).map_or(0, Vec::len) >= BID_LIMITS_REQUESTS {
+                    return Err(t("err.bids.many"));
+                }
+                if let Some(l) = bidreqs_mut(st) {
+                    l.push(c);
+                }
+            }
+        }
+        Ok(Ch::Commit(()))
+    })?;
+    Ok(r.is_some())
+}
+
+fn to_int32(v: Option<&Value>) -> f64 {
+    let x = jv::to_number(v);
+    if !x.is_finite() {
+        return 0.0;
+    }
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let w = (x.trunc() as i64) as u32 as i32;
+    f64::from(w)
+}
+
+/// `mergeReview(model, review)`: pull the prices that came back for one package into the takeoff's bids. A response is
+/// matched by its uuid: new → added; known and its revision grew → amount, left-out lines and note replaced; known and
+/// unchanged → left alone (the estimator's own edits stay until the bidder sends a new price). Declined answers are
+/// counted, not added. One undo step, none when nothing changed. →
+/// { added, updated, declined, late, sealed, waiting }.
+pub fn merge_review(model: &mut Takeoff, review: &Value) -> Res<Value> {
+    let mut added = 0usize;
+    let mut updated = 0usize;
+    let mut declined = 0usize;
+    let mut late = 0usize;
+    let sealed = review.get("sealed").is_some_and(|x| jv::truthy(Some(x)));
+    let mut waiting = 0usize;
+    let pkg_key = review.get("package").and_then(|p| p.get("pkg")).and_then(Value::as_str).map(str::to_string);
+    let puuid = review.get("package").and_then(|p| p.get("uuid")).and_then(Value::as_str).map(str::to_string);
+    let done = |added: usize, updated: usize, declined: usize, late: usize, sealed: bool, waiting: usize, pkg: &Option<String>| -> Value {
+        let mut m = Map::new();
+        m.insert("added".into(), n(added as f64));
+        m.insert("updated".into(), n(updated as f64));
+        m.insert("declined".into(), n(declined as f64));
+        m.insert("late".into(), n(late as f64));
+        m.insert("sealed".into(), Value::Bool(sealed));
+        m.insert("waiting".into(), n(waiting as f64));
+        let _ = pkg;
+        Value::Object(m)
+    };
+    let (Some(pkg_key), Some(puuid)) = (pkg_key, puuid) else {
+        return Ok(done(added, updated, declined, late, sealed, waiting, &None));
+    };
+    if !uuid_ok(&puuid) {
+        return Ok(done(added, updated, declined, late, sealed, waiting, &None));
+    }
+    if let Some(Value::Array(inv)) = review.get("invitations") {
+        for i in inv {
+            if !i.get("answered").is_some_and(|x| jv::truthy(Some(x))) {
+                waiting = waiting.saturating_add(1);
+            }
+        }
+    }
+    if sealed {
+        return Ok(done(added, updated, declined, late, sealed, waiting, &None));
+    }
+    let list: Vec<Value> = jv::arr(review.get("bids")).map(|l| l.iter().take(BID_LIMITS_BIDS).cloned().collect()).unwrap_or_default();
+    for b in &list {
+        if b.get("declined").is_some_and(|x| jv::truthy(Some(x))) {
+            declined = declined.saturating_add(1);
+        }
+    }
+    let label = t("undo.bid.sync");
+    let list2 = list.clone();
+    let puuid2 = puuid.clone();
+    let pkg2 = pkg_key.clone();
+    model.change(&label, |st| -> Res<Ch<()>> {
+        let items = items_of(st);
+        if jv::arr(st.get("bids")).is_none() {
+            if let Some(o) = st.as_object_mut() {
+                o.insert("bids".into(), Value::Array(Vec::new()));
+            }
+        }
+        for b in &list2 {
+            if b.get("declined").is_some_and(|x| jv::truthy(Some(x))) {
+                continue;
+            }
+            let Some(response) = b.get("response").and_then(Value::as_str) else { continue };
+            if !uuid_ok(response) {
+                continue;
+            }
+            let v = to_int32(b.get("revision")).max(1.0);
+            let late_b = b.get("late") == Some(&Value::Bool(true));
+            let mut src = Map::new();
+            src.insert("p".into(), s(puuid2.as_str()));
+            src.insert("r".into(), s(response));
+            src.insert("v".into(), n(v));
+            src.insert("late".into(), Value::Bool(late_b));
+            let mut fields = Map::new();
+            fields.insert("pkg".into(), s(pkg2.as_str()));
+            fields.insert("bidder".into(), b.get("bidder").cloned().unwrap_or(Value::Null));
+            fields.insert("amount".into(), b.get("amount_cents").cloned().unwrap_or(Value::Null));
+            fields.insert("excl".into(), b.get("excl").cloned().unwrap_or(Value::Null));
+            fields.insert("note".into(), b.get("note").cloned().unwrap_or(Value::Null));
+            fields.insert("src".into(), Value::Object(src.clone()));
+            let bids = jv::arr(st.get("bids")).map(|l| l.to_vec()).unwrap_or_default();
+            let found = bids.iter().position(|x| x.get("src").and_then(|s| s.get("r")).and_then(Value::as_str) == Some(response));
+            match found {
+                Some(i) => {
+                    let old = bids.get(i).cloned().unwrap_or(Value::Null);
+                    let old_v = jv::num(old.get("src").and_then(|s| s.get("v"))).unwrap_or(1.0);
+                    if v <= old_v {
+                        continue;
+                    }
+                    let mut f = fields.clone();
+                    f.insert("id".into(), old.get("id").cloned().unwrap_or(Value::Null));
+                    let Some(c) = clean_bid(&Value::Object(f), &items) else { continue };
+                    if let Some(Value::Object(mo)) = bids_mut(st).and_then(|l| l.get_mut(i)) {
+                        jv::assign(mo, &c.as_object().cloned().unwrap_or_default());
+                    }
+                    updated = updated.saturating_add(1);
+                    if late_b {
+                        late = late.saturating_add(1);
+                    }
+                }
+                None => {
+                    if jv::arr(st.get("bids")).map_or(0, Vec::len) >= BID_LIMITS_BIDS {
+                        break;
+                    }
+                    let mut f = fields.clone();
+                    f.insert("id".into(), s("x"));
+                    let Some(c) = clean_bid(&Value::Object(f), &items) else { continue };
+                    let id = model::next_id(st, "v");
+                    let mut cm = c.as_object().cloned().unwrap_or_default();
+                    cm.insert("id".into(), s(id));
+                    if let Some(l) = bids_mut(st) {
+                        l.push(Value::Object(cm));
+                    }
+                    added = added.saturating_add(1);
+                    if late_b {
+                        late = late.saturating_add(1);
+                    }
+                }
+            }
+        }
+        if added == 0 && updated == 0 {
+            return Ok(Ch::Cancel);
+        }
+        Ok(Ch::Commit(()))
+    })?;
+    Ok(done(added, updated, declined, late, sealed, waiting, &None))
+}

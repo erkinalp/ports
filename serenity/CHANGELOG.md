@@ -21,6 +21,17 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: packages sent to the site and the prices that come back
+
+- **`cc_takeoff::level`** further (0.7 LC.13 B4 + B6): `clean_requests` (the packages sent to the site, untrusted: uuid,
+  pkg, title, ISO at/due/opens, n), `add_request` (one undo step; a repeat by uuid updates it and n only grows) and
+  `merge_review` (the review: `waiting` unanswered invitations, sealed stops the merge, declined counted, each bid
+  matched by `src.r` added or replaced when its revision grew, the estimator's own edit kept until a new revision,
+  `late` kept; one undo step, none when nothing changed).
+- **Tests**: `tests/level.rs` — now 4 tests (the fourth: requests, the tampered list, the sealed review, the opened
+  merge, the unchanged re-merge, an own edit kept, a new revision, the award moving the estimate, a bad package, a forged
+  src). The full cc-takeoff suite passes.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the tag schedule as quantities
 
 - **`cc_takeoff::tagqty`** (`apps/takeoffcraft/takeoff/src/tagqty.rs`, TakeoffCraft 0.14.0's `tagqty.js`, 0.8 SU.915):
