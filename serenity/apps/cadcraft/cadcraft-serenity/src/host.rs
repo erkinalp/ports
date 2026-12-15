@@ -15,18 +15,20 @@ use std::rc::Rc;
 
 use cc_cad::Doc;
 
-/// The words the engine prints: 0.5's English catalog (the frozen file) with the 0.12.1 and 0.14.0 additions this port grew
+/// The words the engine prints: 0.5's English catalog (the frozen file) with the 0.12.1, 0.14.0 and 0.14.2 additions this port grew
 /// laid over it. The window is English-only (no language switch), and an empty catalog would print the key names.
 /// The catalogue the engine resolves labels against, assembled the way the app does it (0.5's `en.json` plus the
-/// 0.12.1 and 0.14.0 overlays). Only the host's tests build an engine by hand; the window asks `catalog()` in the session, so a
+/// 0.12.1, 0.14.0 and 0.14.2 overlays). Only the host's tests build an engine by hand; the window asks `catalog()` in the session, so a
 /// non-test build has no reader.
 #[cfg_attr(not(test), allow(dead_code))]
 fn serenity_lang() -> serde_json::Value {
     let mut map: serde_json::Map<String, serde_json::Value> =
         serde_json::from_str(include_str!("../../../../assets/lang/cadcraft/en.json")).unwrap_or_default();
-    for later in
-        [include_str!("../../../../assets/lang/cadcraft/0.12.1/en.json"), include_str!("../../../../assets/lang/cadcraft/0.14.0/en.json")]
-    {
+    for later in [
+        include_str!("../../../../assets/lang/cadcraft/0.12.1/en.json"),
+        include_str!("../../../../assets/lang/cadcraft/0.14.0/en.json"),
+        include_str!("../../../../assets/lang/cadcraft/0.14.2/en.json"),
+    ] {
         if let Ok(extra) = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(later) {
             for (k, v) in extra {
                 map.insert(k, v);

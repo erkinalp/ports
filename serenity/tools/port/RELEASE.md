@@ -7,7 +7,7 @@ Last updated 2026-12-07. Measured numbers are from a QEMU/KVM guest on the build
 One command on a machine that has been set up once (below):
 
 ```sh
-tools/port/release.sh 0.14.0
+tools/port/release.sh 0.14.2
 ```
 
 It does, from the tagged tree:

@@ -116,7 +116,7 @@ database ends with exactly one entry.
 ## Building the release artifact (maintainers)
 
 ```sh
-VERSION=0.14.0-rust.1 packaging/serenity/package.sh
+VERSION=0.14.2-rust.1 packaging/serenity/package.sh
 ```
 
 It packages `target/x86_64-unknown-serenity/debug/cadcraft-serenity` (building it with
