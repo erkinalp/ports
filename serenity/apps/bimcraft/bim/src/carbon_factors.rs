@@ -276,7 +276,8 @@ pub fn merge_table(user: &[J]) -> Vec<Row> {
     out
 }
 
-fn row_json(r: &Row, with_origin: bool) -> J {
+/// The JSON object of a row as the table files store it (origin only when asked).
+pub fn row_value(r: &Row, with_origin: bool) -> J {
     let mut m = Map::new();
     m.insert("id".into(), J::String(r.id.clone()));
     m.insert("match".into(), J::Array(r.match_.iter().map(|s| J::String(s.clone())).collect()));
@@ -297,7 +298,7 @@ fn row_json(r: &Row, with_origin: bool) -> J {
 
 /// `tableJson(rows)`: `{ format, version: 1, label: STARTER_LABEL, rows: cleanRows }` (no `origin` field).
 pub fn table_json(rows: &[Row]) -> String {
-    let clean: Vec<J> = rows.iter().filter_map(|r| clean_row(&row_json(r, false)).0).map(|r| row_json(&r, false)).collect();
+    let clean: Vec<J> = rows.iter().filter_map(|r| clean_row(&row_value(r, false)).0).map(|r| row_value(&r, false)).collect();
     serde_json::to_string_pretty(&json!({ "format": FORMAT, "version": 1, "label": STARTER_LABEL, "rows": clean })).unwrap_or_default()
 }
 
@@ -612,7 +613,7 @@ mod tests {
         r0.note = "=HYPERLINK(\"http://x\",\"y\"), with comma".into();
         r0.source = "@src".into();
         let mut rows = vec![r0];
-        rows.extend(merge_table(&[]).into_iter().take(3).map(|r| clean_row(&row_json(&r, false)).0.unwrap()));
+        rows.extend(merge_table(&[]).into_iter().take(3).map(|r| clean_row(&row_value(&r, false)).0.unwrap()));
         let csv = table_csv(&rows);
         assert!(csv.contains("'=HYPERLINK") && csv.contains("'@src"));
         let back = read_table_csv(&csv);
@@ -623,7 +624,7 @@ mod tests {
         let js = read_table_json(&table_json(&rows));
         assert!(js.errors.is_empty());
         assert_eq!(js.rows.len(), 4);
-        assert_eq!(row_json(&js.rows[1], false), row_json(&rows[1], false));
+        assert_eq!(row_value(&js.rows[1], false), row_value(&rows[1], false));
         assert_eq!(read_table_csv("a,b\n1,2\n").errors[0].code, "header");
         assert_eq!(read_table_csv("").errors[0].code, "empty");
         assert_eq!(read_table_json("{").errors[0].code, "json");

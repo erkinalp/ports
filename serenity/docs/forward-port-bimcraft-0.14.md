@@ -65,6 +65,7 @@ release has them, es-MX) catalog keys, then updates the records.
 | B23 | **Climate futures and electrical room loads** — climate scenario JSON/CSV parse, interpolation/held ends, future flood; electrical room polygon/area, natural tag order, room loads by circuit, outside/total (devices/levels/worlds handed in) | `app/climate.js`, `app/elec-loads.js` | **landed engine** (FP14.bimcraft.24): `cc_bim::climate`, `elec_loads`, 2 tests from Node oracle/JS cases. Open: model device/level reads, energy/climate panels and CSV dialogs |
 | B24 | **Embodied-carbon factor table** — 19 labelled starter rows, strict `cleanRow` codes, `mergeTable` origins, JSON/CSV table round trips with formula guard, keyword whole-word matching (longest keyword, class filter) | `app/carbon-factors.js` | **landed engine** (FP14.bimcraft.25): `cc_bim::carbon_factors`, 1 test from `eg-carbon-test.mjs` table section. Open: `carbon.js` engine/items/problems/CSV and carbon-5D/model walk/UI |
 | B25 | **Embodied-carbon engine** — items from takeoff lines, `calcCarbon` (kgCO2e A1–A3/A4/A5 by material/class/storey, totals/per m², unmatched/missing/gaps/unchecked), problems and CSV | `app/carbon.js` | **landed engine** (FP14.bimcraft.26): `cc_bim::carbon`, 1 test from `eg-carbon-test.mjs` hand-worked cases. Open: `carbon-calc.js` model walk, carbon-5D panels/CSV dialogs |
+| B26 | **Carbon model-walk core and daylight results/CSV** — mesh volume, element records→items (Qto volume/area/length, material shares, geometry volume, factor override), carbon settings pset read/validation, floor areas, `calcCarbonModel`; daylight R/glazed/ADF/band and CSV with heading guard | `app/carbon-calc.js`, `app/daylight-bim.js` | **landed engine half** (FP14.bimcraft.27): `cc_bim::carbon_model`, `daylight_bim`, 2 tests from Node oracle/JS cases. Open: IFC reader traversal (`readElements`, `gatherRooms` geometry, `productTriangles`), `setCarbonSettings` write op, carbon-5D panels/commands |
 
 ### Remaining slices (not started here)
 
@@ -129,12 +130,12 @@ before retrying (the host has sporadic SIGSEGVs under heavy builds).
 ## Verification run (2026-12-14)
 
 - `CARGO_TARGET_DIR=/media/erkinalp/SteamLibrary/work/targets/bimcraft CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 RUST_MIN_STACK=268435456 cargo test -p cc-bim --lib --locked`
-  → **101 passed, 0 failed** (41 pre-existing 0.5 tests + 60 new test functions: `unit_table` 6, `unit_prefs` 3,
+  → **103 passed, 0 failed** (41 pre-existing 0.5 tests + 62 new test functions: `unit_table` 6, `unit_prefs` 3,
   `number_rules` 4, `snap_core` 3, `undo_report` 2, `live_shared` 3, `curtains` 3, `snap_feats` 2, `daylight` 2,
   `daylight_sky` 2, `energy` 2, `pipe_specs` 2, `mep_sizing` 2, `mep_fixtures` 1, `mep_inline` 1, `mep_network` 1,
   `mep_carrier` 1, `mep_spools` 1, `sun` 1, `pv_sun` 1, `pv_string` 1, `appraisal` 2, `frame_asce7` 2, `display_units` 2,
   `number_rules_model` 1, `curtains_model` 1, `elec_wire` 2, `mep_flow` 2, `climate` 1, `elec_loads` 1, `carbon_factors` 1,
-  `carbon` 1).
+  `carbon` 1, `carbon_model` 1, `daylight_bim` 1).
 - `cargo clippy -p cc-bim --lib --tests --locked -- -D warnings` → clean; `cargo fmt --all -- --check` → clean.
 - Node oracle cases were generated with `node --input-type=module` against `app/unit-table.js`,
   `app/number-rules.js` and the JS test `tests/tools/bimcraft-test/number-rules-test.mjs`, `app/snap-core.js`,
