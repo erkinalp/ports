@@ -58,6 +58,7 @@ pub mod credits;
 pub mod csv;
 pub mod en;
 pub mod font;
+pub mod font_faces;
 pub mod forms;
 pub mod freetext;
 pub mod geom;

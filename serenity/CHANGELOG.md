@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the PDF font faces
+
+- **`cc_markup::font_faces`** (`font-faces.js`, FX.960): FACES, clean_face, base_font, font_key, da_name, CSS_FAMILY,
+  the four Times WinAnsi width tables, byte_advance.
+- **Tests**: `apps/markupcraft/markup/tests/font_faces.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the issue panel host
 
 - **`cc_markup::issuelog_host`** (`issuelog/host.js` + the model half of `issues-markup.js`): sheet_id, FileHost

@@ -280,6 +280,13 @@
   7 cleanName, folderPaths, buildTree, objectsIn, 7 move-object plans, 8 move-folder plans, 3 drop-folder, 4
   remove-folder, 7 searches, 2 stillEmpty).
 
+- **M.14, the PDF font faces (`font-faces.js`), done.** `cc_markup::font_faces`: FACES (helv/times/courier), `clean_face`
+  ('times'/'courier' else 'helv'), `base_font` (Helvetica/Times/Courier × regular/bold/italic/bold-italic PostScript
+  names), `font_key` (F<face>b/i), `da_name` (Helv/TiRo/Cour forms), CSS_FAMILY (3), the four Times WinAnsi width tables
+  (225 entries each as in the JS) and `byte_advance` (Courier 600; Times by style, 0 → 500; out of range → 500). 1 test
+  (`tests/font_faces.rs`) pinned against the JS module run under node (FACES, cleanFace ×7, the 3 CSS families,
+  baseFont/fontKey/daName ×16 each, byteAdvance ×10).
+
 - **M.8, the issue panel host (`issuelog/host.js`) + the model half of `issues-markup.js`, done.** `cc_markup::issuelog_host`:
   `sheet_id` (the history's id alphabet, others '_', 80); `FileHost { t, app, read, write, sheets, can_issue, own, stage }`:
   `get` (cleanHistory(read()), and with an `own` history the merge union without `added`), `set` (cleans, drops the app's own
