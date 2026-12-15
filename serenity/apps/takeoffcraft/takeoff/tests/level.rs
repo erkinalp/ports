@@ -32,7 +32,7 @@ struct W {
 
 fn takeoff() -> W {
     let mut t = Takeoff::default();
-    let board = add(
+    let _board = add(
         &mut t,
         &[
             ("name", json!("Gypsum board")),
@@ -56,7 +56,7 @@ fn takeoff() -> W {
             ("csi", json!("09 91 23")),
         ],
     );
-    let base = add(
+    let _base = add(
         &mut t,
         &[
             ("name", json!("Base")),
@@ -165,4 +165,56 @@ fn bids_and_leveling() {
         &w.t.state["bids"].as_array().cloned().unwrap_or_default(),
     );
     assert!(same(&Value::Array(awards), &json!([{ "pkg": "09", "bid": y }])));
+}
+
+#[test]
+fn the_chosen_bid_in_the_estimate() {
+    let mut w = takeoff();
+    let e = est(&w.t);
+    assert_eq!(jv::num(e.get("total")), Some(1050400.0));
+    assert!(same(&apply_awards(&w.t.state, &e), &e), "without awards the estimate is itself");
+    let x = add_bid(&mut w.t, &json!({ "pkg": "09", "bidder": "Xavier Drywall", "amount": 420000 })).unwrap_or(None).unwrap_or_default();
+    let y = add_bid(&mut w.t, &json!({ "pkg": "09", "bidder": "Yates Interiors", "amount": 360000, "excl": [w.paint] }))
+        .unwrap_or(None)
+        .unwrap_or_default();
+    set_award(&mut w.t, "09", Some(&x), None).unwrap_or(false);
+    let e = est(&w.t);
+    let ax = apply_awards(&w.t.state, &e);
+    let rows = ax["rows"].as_array().cloned().unwrap_or_default();
+    let item_id = |i: usize| w.t.state["items"][i]["id"].as_str().unwrap_or("").to_string();
+    let row_of = |id: &str| rows.iter().find(|r| r["itemId"] == json!(id)).cloned().unwrap_or(Value::Null);
+    let board = row_of(&item_id(0));
+    assert_eq!(jv::num(board.get("total")), Some(0.0));
+    assert_eq!(jv::num(board.get("matExt")), Some(0.0));
+    assert_eq!(board["awarded"], json!("Xavier Drywall"));
+    assert_eq!(jv::num(board.get("ownTotal")), Some(350000.0));
+    assert_eq!(jv::num(row_of(&item_id(3)).get("total")), Some(400000.0), "another package keeps its pricing");
+    let sub = rows.iter().find(|r| r["kind"] == json!("subcontract")).cloned().unwrap_or(Value::Null);
+    assert_eq!(sub["pkg"], json!("09"));
+    assert_eq!(sub["bidId"], json!(x));
+    assert_eq!(sub["bidder"], json!("Xavier Drywall"));
+    assert_eq!(jv::num(sub.get("subExt")), Some(420000.0));
+    assert!(
+        jv::num(ax.get("matTotal")) == Some(500000.0)
+            && jv::num(ax.get("labTotal")) == Some(100000.0)
+            && jv::num(ax.get("subTotal")) == Some(420000.0)
+    );
+    assert_eq!(jv::num(ax.get("total")), Some(1020000.0));
+    // a bid that leaves paint out: paint stays at our own cost, board and base drop out
+    set_award(&mut w.t, "09", Some(&y), None).unwrap_or(false);
+    let e = est(&w.t);
+    let ay = apply_awards(&w.t.state, &e);
+    let rows2 = ay["rows"].as_array().cloned().unwrap_or_default();
+    let paint_row = rows2.iter().find(|r| r["name"] == json!("Paint")).cloned().unwrap_or(Value::Null);
+    assert_eq!(jv::num(paint_row.get("total")), Some(100000.0));
+    assert!(paint_row.get("awarded").is_none());
+    let b2 = rows2.iter().find(|r| r["name"] == json!("Gypsum board")).cloned().unwrap_or(Value::Null);
+    assert_eq!(jv::num(b2.get("total")), Some(0.0));
+    assert!(
+        jv::num(ay.get("matTotal")) == Some(540000.0)
+            && jv::num(ay.get("labTotal")) == Some(160000.0)
+            && jv::num(ay.get("subTotal")) == Some(360000.0)
+    );
+    assert_eq!(jv::num(ay.get("total")), Some(1060000.0));
+    assert_eq!(jv::num(ay.get("days")), jv::num(e.get("days")));
 }

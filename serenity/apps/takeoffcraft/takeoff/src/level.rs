@@ -473,3 +473,112 @@ pub fn set_award(model: &mut Takeoff, pkg: &str, bid_id: Option<&str>, label: Op
     })?;
     Ok(r.is_some())
 }
+
+/// `applyAwards(state, est)`: the base bid with the chosen bids in it (the awarded packages' own pricing drops out —
+/// except the items the bid leaves out, which stay at our own cost — and one subcontract row per award carries the
+/// bid's amount). Without awards, est itself.
+pub fn apply_awards(state: &Value, est: &Value) -> Value {
+    let bids = jv::arr(state.get("bids")).map(|l| l.to_vec()).unwrap_or_default();
+    let awards = clean_awards(state.get("awards").unwrap_or(&Value::Null), &bids);
+    if awards.is_empty() {
+        return est.clone();
+    }
+    let mut by_pkg: Vec<(String, Value)> = Vec::new();
+    for a in &awards {
+        let pkg = jv::str(a.get("pkg")).unwrap_or("").to_string();
+        let bid = jv::str(a.get("bid")).unwrap_or("");
+        if let Some(b) = bids.iter().find(|b| jv::str(b.get("id")) == Some(bid)) {
+            by_pkg.push((pkg, b.clone()));
+        }
+    }
+    let items = jv::arr(state.get("items")).map(|l| l.to_vec()).unwrap_or_default();
+    let mut gone: Vec<String> = Vec::new();
+    for it in &items {
+        let id = jv::to_string(it.get("id"));
+        let pkg = pkg_of(Some(it));
+        if let Some((_, b)) = by_pkg.iter().find(|(k, _)| *k == pkg) {
+            let excl: Vec<String> =
+                jv::arr(b.get("excl")).map(|l| l.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+            if !excl.contains(&id) {
+                gone.push(id);
+            }
+        }
+    }
+    let rows_in = jv::arr(est.get("rows")).map(|l| l.to_vec()).unwrap_or_default();
+    let mut rows: Vec<Value> = Vec::new();
+    for r in &rows_in {
+        let is_err = r.get("error").is_some_and(|e| jv::truthy(Some(e)));
+        let iid = jv::str(r.get("itemId")).unwrap_or("").to_string();
+        if is_err || !gone.contains(&iid) {
+            rows.push(r.clone());
+            continue;
+        }
+        let pkg = pkg_of(items.iter().find(|x| jv::str(x.get("id")) == Some(iid.as_str())));
+        let bidder =
+            by_pkg.iter().find(|(k, _)| *k == pkg).map(|(_, b)| jv::str(b.get("bidder")).unwrap_or("").to_string()).unwrap_or_default();
+        let mut m = r.as_object().cloned().unwrap_or_default();
+        m.remove("work");
+        m.insert("matExt".into(), n(0.0));
+        m.insert("labExt".into(), n(0.0));
+        m.insert("total".into(), n(0.0));
+        m.insert("awarded".into(), s(bidder));
+        m.insert("ownTotal".into(), r.get("total").cloned().unwrap_or(Value::Null));
+        rows.push(Value::Object(m));
+    }
+    by_pkg.sort_by(|a, b| {
+        let ka = if a.0.is_empty() { "99".to_string() } else { a.0.clone() };
+        let kb = if b.0.is_empty() { "99".to_string() } else { b.0.clone() };
+        ka.cmp(&kb)
+    });
+    let mut sub = 0.0f64;
+    for (pkg, b) in &by_pkg {
+        let amount = jv::num(b.get("amount")).unwrap_or(0.0);
+        sub += amount;
+        let mut m = Map::new();
+        m.insert("kind".into(), s("subcontract"));
+        m.insert("itemId".into(), Value::Null);
+        m.insert("pkg".into(), s(pkg.as_str()));
+        m.insert("bidId".into(), b.get("id").cloned().unwrap_or(Value::Null));
+        m.insert("bidder".into(), b.get("bidder").cloned().unwrap_or(Value::Null));
+        m.insert("name".into(), b.get("bidder").cloned().unwrap_or(Value::Null));
+        m.insert("unit".into(), s("LS"));
+        m.insert("qty".into(), n(1.0));
+        m.insert("qtyW".into(), n(1.0));
+        m.insert("waste".into(), n(0.0));
+        m.insert("mat".into(), n(0.0));
+        m.insert("lab".into(), n(0.0));
+        m.insert("matExt".into(), n(0.0));
+        m.insert("labExt".into(), n(0.0));
+        m.insert("subExt".into(), n(amount));
+        m.insert("total".into(), n(amount));
+        m.insert("type".into(), s("sub"));
+        m.insert("marks".into(), n(0.0));
+        rows.push(Value::Object(m));
+    }
+    let (mut mat, mut lab, mut errors, mut hours, mut worker_hours) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    for r in &rows {
+        if r.get("error").is_some_and(|e| jv::truthy(Some(e))) {
+            errors += 1.0;
+            continue;
+        }
+        mat += jv::num(r.get("matExt")).unwrap_or(0.0);
+        lab += jv::num(r.get("labExt")).unwrap_or(0.0);
+        if let Some(w) = r.get("work").and_then(Value::as_object) {
+            hours += jv::num(w.get("hours")).unwrap_or(0.0);
+            worker_hours += jv::num(w.get("workerHours")).unwrap_or(0.0);
+        }
+    }
+    let unscaled = jv::num(est.get("unscaled")).unwrap_or(0.0);
+    let mut out = est.as_object().cloned().unwrap_or_default();
+    out.insert("rows".into(), Value::Array(rows));
+    out.insert("matTotal".into(), n(mat));
+    out.insert("labTotal".into(), n(lab));
+    out.insert("total".into(), n(mat + lab + sub));
+    out.insert("errors".into(), n(errors));
+    out.insert("incomplete".into(), Value::Bool(errors > 0.0 || unscaled > 0.0));
+    out.insert("hours".into(), n(hours));
+    out.insert("workerHours".into(), n(worker_hours));
+    out.insert("days".into(), n(hours / 8.0));
+    out.insert("subTotal".into(), n(sub));
+    Value::Object(out)
+}

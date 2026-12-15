@@ -25,8 +25,11 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   no prices, formula-guarded cells); `add_bid` / `update_bid` / `remove_bid` (one undo step each, the package cannot
   change, a removed bid's award goes), `clean_awards` and `set_award`. Two tests (`tests/level.rs`) cover the packages,
   the scope CSV, the bids, the leveling figures, the undos, the tampered list and the awards (FP14.takeoffcraft.15).
-  Open: `apply_awards` (the chosen bid in the estimate: own pricing dropped, one subcontract row per award),
-  `merge_review` and the `bidreqs` requests, the bid panel and the commands.
+  `apply_awards` is the chosen bid in the estimate: the awarded packages' own rows drop their extensions (keeping
+  `ownTotal` and marking `awarded`), the items a bid leaves out stay at our own cost, one `subcontract` row per award
+  (pkg, bidId, bidder, subExt, total = the bid's amount) is appended, and matTotal/labTotal/subTotal/total/errors/
+  incomplete/hours/workerHours/days are recomputed. Open: `merge_review` and the `bidreqs` requests, the bid panel and
+  the commands.
 
 - **K.18, quantities from another app (0.6 TK.5+, 0.12 CL).** `cc_takeoff::fixedqty` is `fixedqty.js`: `read_quantities`
   (the `cadcraft-quantities` format/version/app checks, item keys, the fixed unit list, qty 0..1e12 and whole numbers for

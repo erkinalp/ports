@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the chosen bid in the estimate
+
+- **`cc_takeoff::level::apply_awards`** (`level.js`, 0.7 LC.13 B3): the base bid with the chosen bids — the awarded
+  packages' item rows drop their extensions (opening `ownTotal` and `awarded` in their place), the items a bid leaves out
+  stay at our own cost, one `subcontract` row per award carries the bid's amount (`subExt`, `total`), and the totals
+  (matTotal, labTotal, subTotal, total, errors, incomplete, hours, workerHours, days) are recomputed. Without awards the
+  estimate is returned as it is.
+- **Tests**: `tests/level.rs` — now 3 tests (the third: the estimate with an awarded bid, a bid leaving paint out, the
+  totals). The full cc-takeoff suite passes.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: bid packages, leveling and awards
 
 - **`cc_takeoff::level`** (`apps/takeoffcraft/takeoff/src/level.rs`, TakeoffCraft 0.14.0's `level.js`, 0.6 LC.13):
