@@ -83,6 +83,12 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.8, model read helpers (`modeltakeoff/read.js`), done.** `cc_takeoff::model_read`: MESH_BUDGET 1500000, `box_mesh(b)`
+  (24 vertices × x y z nx ny nz + 36 indices, numbers rounded to f32 as the JS Float32Arrays), `linear_class` (the
+  IfcBeam/Column/Member/Pile/Railing/PipeSegment/DuctSegment/CableSegment/CableCarrierSegment/FlowSegment/ReinforcingBar/
+  Tendon prefixes). 1 test (`tests/model_read.rs`) pinned against the JS module run under node. Open: the element read
+  over `cc_io_ifc` (typeFromNames, materialsOf, unitScales, the element loop), panel.js, view3d.js.
+
 - **K.8, model read direction (recorded, FP14.takeoffcraft.44).** `modeltakeoff/read.js` in JS is handed a WebIFC object and
   the bytes; the Rust port will not port WebIFC. The workspace's shared Rust IFC reader `lib/io-ifc` (`cc_io_ifc`,
   engine_step / engine_geom / geo/*), already used by BimCraft (`libitem/ifc.rs`) and DetailCraft (`io-detail/ifc_import.rs`),

@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: model read helpers
+
+- **`cc_takeoff::model_read`** (pure helpers of `modeltakeoff/read.js`): MESH_BUDGET, box_mesh, linear_class.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/model_read.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes (45 test binaries).
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: model read direction
 
 - Docs only: the model takeoff read path (`modeltakeoff/read.js`) will use the shared Rust IFC reader `lib/io-ifc`
