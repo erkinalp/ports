@@ -101,6 +101,40 @@ fn tris_of(man: &Manifold, o: [f64; 3]) -> Vec<Tri> {
     g.tri_verts.as_chunks::<3>().0.iter().map(|&[a, b, c]| [pt(a), pt(b), pt(c)]).collect()
 }
 
+/// Weld the triangles by corner position, then the shell tidy of swept-solid.js: `solidShells(tidy(P, T))`, `widen`,
+/// back to triangles. (The `apart` nudge is kept in the turn's own output path before this.)
+pub fn clean_tris(tris: &[Tri]) -> Vec<Tri> {
+    use std::collections::HashMap;
+    let mut id: HashMap<(i64, i64, i64), usize> = HashMap::new();
+    let mut p: Vec<[f64; 3]> = Vec::new();
+    let mut key = |q: [f64; 3]| -> (i64, i64, i64) {
+        (cc_m3d::js::round(q[0] * 1e6) as i64, cc_m3d::js::round(q[1] * 1e6) as i64, cc_m3d::js::round(q[2] * 1e6) as i64)
+    };
+    let mut t: Vec<[usize; 3]> = Vec::with_capacity(tris.len());
+    for tri in tris {
+        let mut ix = [0usize; 3];
+        for (i, pnt) in tri.iter().enumerate() {
+            let k = key(*pnt);
+            let n = if let Some(&v) = id.get(&k) {
+                v
+            } else {
+                let v = p.len();
+                id.insert(k, v);
+                p.push(*pnt);
+                v
+            };
+            ix[i] = n;
+        }
+        if ix[0] != ix[1] && ix[1] != ix[2] && ix[0] != ix[2] {
+            t.push(ix);
+        }
+    }
+    let t = tidy(&p, &t);
+    let t = solid_shells(&p, &t);
+    widen(&mut p, &t);
+    t.iter().map(|tri| [p[tri[0]], p[tri[1]], p[tri[2]]]).collect()
+}
+
 pub struct Sweep {
     pub tris: Vec<Tri>,
     pub volume: f64,
@@ -180,7 +214,7 @@ pub fn slide_solid(tris: &[Tri], d: [f64; 3]) -> Result<Sweep, &'static str> {
     if all.is_empty() {
         return Err("failed");
     }
-    let tris = tris_of(&all, o);
+    let tris = clean_tris(&tris_of(&all, o));
     if tris.is_empty() || !is_closed(&tris) {
         return Err("failed");
     }
@@ -504,7 +538,7 @@ pub fn turn_solid(tris: &[Tri], axis_point: [f64; 3], axis_dir: [f64; 3], angle_
         }
         pos = outpos;
     }
-    let out: Vec<Tri> = idx.iter().map(|t| [pos[t[0]], pos[t[1]], pos[t[2]]]).collect();
+    let out = clean_tris(&idx.iter().map(|t| [pos[t[0]], pos[t[1]], pos[t[2]]]).collect::<Vec<_>>());
     if out.is_empty() {
         return Err("failed");
     }
