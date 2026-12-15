@@ -265,6 +265,13 @@
   pinned against the JS module run under node (mixed lengths, units/operators, error codes and positions, name
   lookup, namesIn, hasArithmetic).
 
+- **Bookmarks (`bookmarks.js`, the pure model), done.** `cc_markup::bookmarks`: `from_sheets(pages)` (one bookmark per
+  page, plain title), `clean_bookmarks(v)` (untrusted: ≤ 2000 items per level, titles with control characters to spaces
+  trimmed and cut to 200, a non-object or empty title dropped, `page` only when an integer ≥ -1 else -1, children read
+  only at depth < 2 so at most 3 levels) and `count(items)` (children included). 1 test (`tests/bookmarks.rs`) pinned
+  against the JS module run under node. Open: `read_outline`/`write_outline` (pdf.js / pdf-lib halves) and the
+  Bookmarks panel.
+
 - **M.7, the arc tool (0.9 FX.137), in part.** The shared `arcs/arcs.js` (cc-arcs) is `cc_markup::arcs_lib`:
   `METHODS`/`METHOD_IDS`/`roles_of` (the eleven methods incl. Continue: names, steps, prompt roles), `circle3`,
   `arc_through` (CCW from its three points), `solve(id, v, from)` for every method (SCE/CSE, SCA/CSA, SCL/CSL with the

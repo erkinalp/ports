@@ -39,6 +39,7 @@ pub mod arcs;
 pub mod arcs_lib;
 pub mod bcf;
 pub mod bcfread;
+pub mod bookmarks;
 pub mod bundle_plan;
 pub mod bundle_read;
 pub mod bundle_standards;
