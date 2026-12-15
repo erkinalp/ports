@@ -221,6 +221,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   I-shape checks: `props`, `slender`, `tension`, `compression` (flexural/torsional), `cb`, `flexure_major` (plastic/
   inelastic/elastic LTB + FLB), `flexure_minor`, `cv`, `shear_major`/`shear_minor`, `interaction`. 1 test against node
   oracle values. Open: EN and hollow-section code modules, then `checkFrame` driver and DesignChecks UI.
+- **D44, EN member checks (FP14.detailcraft.42).** `cc_detail::frame_design_en` ports EN 1993-1-1 rolled I-shape checks:
+  `props`, `classify`, `tension`, compression/bending/shear resistances, `bending_with_shear`, `moment_axial`,
+  `chi_of`/`curves`, `buckling` (y/z/torsional), `ltb` and `ltbRolled`, `kc`/`cm`, `interaction` (Annex B method 2).
+  Test against node oracle values. Open: hollow-section code module, then `checkFrame` driver and DesignChecks UI.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
