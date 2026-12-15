@@ -409,6 +409,22 @@ baseline is listed here.
   residual-count threshold: on its 120-point scatter `residuals.n` is 99 here against its `> 100` (the hull / boundary ray
   casting leaves one more cell with a corner off the grid); the other values agree.
 
+- **Polygon sets for GIS and the merge clips (FP14.civilcraft.31).** `cc_civil::gis_poly` is `gis-poly.js` (0.9
+  SU.1080): the ring / polygon set (multi) helpers (`ringArea`, `area`, `ringLen`, `perimeter`, `bbox`, `pointIn` by
+  ray casting over every ring, `onBoundary`, `ptSegDist`, `segsCross`, `segDist`), the shapes (`circle` as 4 × quarter
+  inscribed pieces, `capsule` with round ends), the edge-split and edge-classification boolean (`union`, `intersect`,
+  `difference`, `unionAll` balanced pairwise; vertices canonicalised in cells, edges split at crossings / T-junctions /
+  collinear overlaps, shared edges resolved by direction, kept sub-edges stitched by the sharpest turn, holes attached
+  to the smallest outer, a stray hole becoming an outer), `clipLine` (parts cut at the edges, inside / outside by the
+  midpoint), and the buffers (`bufferPoint`, `bufferLine` with round joins, `bufferMulti` grown or shrunk by the edge
+  capsules, a square shrunk past its half width leaving nothing). `gp.*` script ops for all of them. 4 tests from the
+  `gisanalysis` JS test (squares / rectangles worked by hand, the inclusion–exclusion identities and probe grid on 60
+  random polygon pairs, the buffers by the n-gon formula, the line clip and the small helpers) and the `sections.js`
+  `surfaceSection` exactness section against the already-ported `sections::surface_section` (`zAt` samples within 1e-9
+  of the surface, off-surface lines empty, a line starting off the surface starts at its edge). Open: `gis-analysis.js`
+  (overlay, dissolve, spatial join, queries, statistics), `gis-symbology.js` and `gis-table.js` (C5), and `clipPatch`
+  in `surface-merge.js` (it needs this module and `sections::surface_section`; both are now here).
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

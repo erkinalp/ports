@@ -28,6 +28,10 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **GIS polygon sets** (`FP14.civilcraft.31`): `gis-poly.js` — the multi-polygon helpers, the edge-split boolean union /
+  intersect / difference / unionAll, circles and capsules, `clipLine` and the point / line / polygon buffers (`gp.*` ops),
+  with tests from the gisanalysis test; the `sections.js` surfaceSection exactness test added for the ported section
+  code. `gis-analysis.js` and the merge `clipPatch` are the next users.
 - **Gridding** (`FP14.civilcraft.30`): `gridding.js` — every contouring method (IDW, nearest, moving average, Shepard,
   natural neighbours, polynomial and local regression, RBF, minimum curvature, kriging + error, cokriging, ABOS, six data
   metrics), areas with a method of their own, breaklines, boundary, the project's `surface.method` and grid settings, and
