@@ -71,6 +71,7 @@ pub mod supply;
 pub mod tables;
 pub mod tables_formula;
 pub mod tagqty;
+pub mod typedata;
 pub mod typein;
 pub mod unitprefs;
 pub mod units;

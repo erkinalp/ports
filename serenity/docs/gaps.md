@@ -83,6 +83,18 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.9, typed data (`quantities/typedata.js`), done.** `cc_takeoff::typedata`: the basis lists (RATE_BASES 5,
+  MASONRY_BASES 3, ALL_BASES 8) and BASIS_LABEL, LIMITS (name 100, size 5000, joint 100, amount 1e9, waste 100, extra 300);
+  `clean_type_data(input)` → { data, errors } — null for null, ['format'] for a non-object, and per section: unit (any of
+  name/size/waste present → name required ≤ 100, sizes finite in (0, 5000], waste in [0, 100] with 0 kept), mortar (name
+  required, joint in [0, 100] kept only above 0, extra in [0, 300] kept only above 0), rate (amount in [0, 1e9], currency
+  /^[A-Z]{3}$/ after upper-casing, basis in ALL_BASES), the duplicate errors removed in first-seen order, data null when
+  any error or nothing present; `rate_quantity(basis, net_area, length, count, units, mortar)` (unit/k/m3/m2/ft2/m/ft/each,
+  304.8 mm per foot, mm³ → m³); `money` (the EPSILON nudge + JS round to the cent); `rate_amount(rate, measured)` (null
+  without a finite amount or known basis); `unit_text`/`mortar_text` (with a caller fmt_len or the default "<n> mm"),
+  `rate_text` and `amount_text` (JS toFixed(2)). 1 test (`tests/typedata.rs`) pinned against the JS module run under node
+  (18 clean_type_data cases, every basis, the money values, rate_amount, the texts).
+
 - **K.9, quantities (`quantities/masonry.js`), in part.** `cc_takeoff::masonry`: `masonry_leaves(layers)` (the layers
   flagged `masonry` that are not cavities and have a thickness; none flagged → the core's material layers each marked
   `assumed`), `units_per_area(unit, joint)` (1 / ((L+j)(H+j)), 0 without L and H), `widths_across(leaf_t, unit, joint)`
