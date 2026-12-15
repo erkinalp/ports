@@ -45,6 +45,7 @@ pub mod bundle_plan;
 pub mod bundle_read;
 pub mod bundle_standards;
 pub mod bundle_zip;
+pub mod calc_report;
 pub mod changes;
 pub mod chest;
 pub mod chunks;

@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the clause-traced report kit
+
+- **`cc_markup::calc_report`** (`report/calc.js`, IND.5): the constants, `meets`, `validate`, `problems_of`, `to_markdown`
+  and `to_html` (the exact report words and the refusal messages).
+- **Tests**: `apps/markupcraft/markup/tests/calc_report.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes (51 test binaries).
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: batch links engine
 
 - **`cc_markup::batchlink`** (`batchlink.js`, 0.9 SU.1085; `regex` added to cc-markup): `shape_of`, `find_callouts`,

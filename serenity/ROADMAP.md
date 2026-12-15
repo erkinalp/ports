@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.52: MarkupCraft's clause-traced report kit (M.14, report/calc.js) — `calc_report.rs` (meets, validate, problems_of, to_markdown, to_html with the exact report words); 1 test pinned against the JS module run under node; full cc-markup suite green (51 test binaries).
 - 2026-12-15 FP14.markupcraft.51: MarkupCraft's batch links engine (M.6, batchlink.js) — `batchlink.rs` (shape_of, find_callouts with the SLASH/WORDS regexes and bubbles, sheet_views, resolve_callout with fixes, view_key, link_view_for, plan_links); regex added to cc-markup (Cargo.lock); 1 test pinned against the JS module run under node; full cc-markup suite green (50 test binaries).
 - 2026-12-15 FP14.markupcraft.50: MarkupCraft's PDF form helpers (M.10, forms.js pure) — `forms.rs` (ref_id, storage_value, drawn_by_us, clean_value with the maxLen/multiline/options rules); 1 test pinned against the JS module run under node; full cc-markup suite green (49 test binaries).
 - 2026-12-15 FP14.markupcraft.49: MarkupCraft's page and task problems (problems-markupcraft.js, pure) — `problems.rs` (page_problems with the render.image_failed/render.failed/ocr.done.* keys, task_problems for overdue tasks); 1 test pinned against the JS module run under node; full cc-markup suite green (48 test binaries).

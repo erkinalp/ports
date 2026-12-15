@@ -265,6 +265,23 @@
   pinned against the JS module run under node (mixed lengths, units/operators, error codes and positions, name
   lookup, namesIn, hasArithmetic).
 
+- **M.14, the clause-traced report kit (`report/calc.js`), done.** `cc_markup::calc_report`: FORMAT
+  'cadcraft-calc-report', VERSION 1, ENGINEER_LINE and DISCLAIMER verbatim; `meets(value, limit)` (op in <=, >=, <, > and a
+  finite value, else null); `validate(r)` → { ok, errors }: format then version (a non-object gives ['no report']; arrays
+  count as objects), title ≤160, engine.id ≤80 / engine.version ≤40, inputs a list with name ≤120, unit ≤20, value a
+  finite number or text ≤80, equations a list with id ≤60 (duplicates named "is used twice"), text ≤400, clause ≤200,
+  results a non-empty list with name ≤120, value a finite number, unit ≤20, equation naming an equation in the report,
+  a present `limit` that meets val gridded (op value) and a present `pass` that agrees with its limit, revisions non-empty
+  with rev ≤20, date YYYY-MM-DD, by ≤120, change ≤300; `problems_of(r)` — the results failing their limit (or pass ===
+  false without a limit) as {id "report:<id or engine.id>:<equation>:<symbol>", code report.limit, severity error, msg
+  {key, vars {}}, text "<name> (<symbol>) = <value> <unit> does not meet <op value> (<clause>)", about
+  [{kind report, id, label}], source {kind engine, name engine.id}, req {op, value, unit} or null, found {value, unit},
+  acceptable true}; `to_markdown(r)` / `to_html(r)` → the exact report text (pipes escaped in Markdown table cells, values
+  to 6 significant digits, the inputs/equations/results/checks/revisions sections, the signature line and disclaimer,
+  HTML-escaped), and Err "report is not valid: <errors joined by '; '>" otherwise. 1 test (`tests/calc_report.rs`) pinned
+  against the JS module run under node (constants, 8 meets cases, 4 validate cases + a bad report, problems, the full
+  Markdown and HTML strings, both refusal messages).
+
 - **M.6, batch links (`batchlink.js`), in part — the engine.** `cc_markup::batchlink` (uses the `regex` crate now in
   cc-markup's deps): `shape_of` ("A-501" → {prefix "A", pattern "-ddd"}); `find_callouts(index, sheet_nos, own_no)` —
   WORDS first then SLASH (case-insensitive, ASCII word boundaries; matches converted to UTF-16 spans), the push rules
