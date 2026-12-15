@@ -205,6 +205,11 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   and `hookDevelopment`; test takes the JS test-foundation pressure and development expectations. Open: `checkFooting`
   checks (bearing/sliding/overturning/shear/punching/flexure/depth/combined), pile groups, retaining walls,
   settlement/flexible mats and cleanFoundation.
+- **D40, frame design foundation (FP14.detailcraft.38).** `cc_detail::frame_design` ports `GRADES`/`DEFAULT_GRADE`,
+  `gradeProps` (EN thickness >40 mm), `cleanNA` and `cleanSteelNA` (National Annex tables and ranges), `cleanDesign`
+  (code/grade defaults, overrides, eq/torsionFree, NA), `shapeOf` I-shape records and `utilRamp`. One test on defaults,
+  EN/ASCE grades, overrides, NA cleaning, shape records and ramp. Open: `checkFrame` (AISC/EN/hollow member checks),
+  weld checks, joint checks and the DesignChecks UI rows.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

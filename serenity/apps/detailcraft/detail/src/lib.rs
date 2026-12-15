@@ -45,6 +45,7 @@ pub mod elevdepth;
 pub mod erection;
 pub mod foundation;
 pub mod frame_combos;
+pub mod frame_design;
 pub mod framing;
 pub mod geom;
 pub mod i18n;
