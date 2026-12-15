@@ -609,6 +609,321 @@ pub fn clean_framing(j: &Value) -> Option<Value> {
 }
 pub fn _keep(_: Res<()>) {}
 
+fn esc(s: &str) -> String {
+    let mut o = String::new();
+    for c in s.chars() {
+        match c {
+            '&' => o.push_str("&amp;"),
+            '<' => o.push_str("&lt;"),
+            '>' => o.push_str("&gt;"),
+            '"' => o.push_str("&quot;"),
+            _ => o.push(c),
+        }
+    }
+    o
+}
+fn nf(v: f64) -> String {
+    crate::js::num_to_string(r1(v))
+}
+/// `panelSvg(panel, { words, title })`: the shop drawing as SVG text.
+pub fn panel_svg(panel: &Value, words: Option<&Value>, title: &str) -> String {
+    let w_panel = panel.get("width").and_then(Value::as_f64).unwrap_or(1000.0);
+    let h_panel = panel.get("height").and_then(Value::as_f64).unwrap_or(1000.0);
+    let w_panel = if w_panel == 0.0 { 1000.0 } else { w_panel };
+    let h_panel = if h_panel == 0.0 { 1000.0 } else { h_panel };
+    let margin = max(w_panel, h_panel) * 0.12;
+    let vw = w_panel + 2.0 * margin;
+    let vh = h_panel + 2.0 * margin;
+    let fs = max(w_panel, h_panel) / 60.0;
+    let kind = panel.pointer("/spec/kind").and_then(Value::as_str).unwrap_or("wall");
+    let roof = kind == "roof";
+    let lgs = panel.pointer("/spec/material").and_then(Value::as_str) == Some("lgs");
+    let yy = |y: f64, h: f64| if kind == "wall" || kind == "roof" { margin + h_panel - y - h } else { margin + y };
+    let color = |k: &str| match k {
+        "stud" => "#8a6a3a",
+        "king" => "#6b4f27",
+        "jack" => "#6b4f27",
+        "header" => "#a0522d",
+        "cripple" => "#a58b5a",
+        "sill" => "#a58b5a",
+        "plate" => "#5c4a2e",
+        "joist" => "#8a6a3a",
+        "rim" => "#5c4a2e",
+        "blocking" => "#a58b5a",
+        "rafter" => "#8a6a3a",
+        "ridge" => "#5c4a2e",
+        _ => "#999",
+    };
+    let label = if !title.is_empty() {
+        title.to_string()
+    } else if let Some(w) = words.and_then(|w| w.get("drawing")).and_then(Value::as_str) {
+        w.to_string()
+    } else {
+        "Framing panel".into()
+    };
+    let mut parts: Vec<String> = Vec::new();
+    parts.push(format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {} {}\" role=\"img\" aria-label=\"{}\" font-family=\"sans-serif\" font-size=\"{}\">",
+        nf(vw), nf(vh), esc(&label), nf(fs)
+    ));
+    parts.push(format!("<rect x=\"0\" y=\"0\" width=\"{}\" height=\"{}\" fill=\"#fff\"/>", nf(vw), nf(vh)));
+    for p in panel.get("pieces").and_then(Value::as_array).into_iter().flatten() {
+        let pk = p.get("kind").and_then(Value::as_str).unwrap_or("");
+        let x = margin + p.get("x").and_then(Value::as_f64).unwrap_or(0.0);
+        let py = p.get("y").and_then(Value::as_f64).unwrap_or(0.0);
+        let pw = p.get("w").and_then(Value::as_f64).unwrap_or(0.0);
+        let ph = p.get("h").and_then(Value::as_f64).unwrap_or(0.0);
+        let mark = p.get("mark").and_then(Value::as_str).unwrap_or("");
+        let id = p.get("id").and_then(Value::as_str).unwrap_or("");
+        let min_t = max(ph, fs * 0.25);
+        if roof && pk == "rafter" {
+            let rise = ph;
+            let run = pw;
+            let left = p.get("x").and_then(Value::as_f64).unwrap_or(0.0) == 0.0;
+            let pts = if left { [[x, yy(0.0, 0.0)], [x + run, yy(rise, 0.0)]] } else { [[x, yy(rise, 0.0)], [x + run, yy(0.0, 0.0)]] };
+            parts.push(format!(
+                "<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"{}\" stroke-width=\"{}\" data-piece=\"{}\"/>",
+                nf(pts[0][0]),
+                nf(pts[0][1]),
+                nf(pts[1][0]),
+                nf(pts[1][1]),
+                color("rafter"),
+                nf(max(fs * 0.5, 40.0)),
+                esc(id)
+            ));
+            continue;
+        }
+        let h = if pk == "plate" || pk == "sill" { min_t } else { ph };
+        parts.push(format!(
+            "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"{}\" fill-opacity=\"0.55\" stroke=\"#222\" stroke-width=\"{}\" data-piece=\"{}\" data-mark=\"{}\"/>",
+            nf(x), nf(yy(py, h)), nf(pw), nf(h), if lgs { String::from("#b8c2cc") } else { String::from(color(pk)) }, nf(fs / 14.0), esc(id), esc(mark)
+        ));
+        if pk != "plate" && pk != "sill" && pw >= fs * 0.8 && ph >= fs * 1.2 && pk != "cripple" {
+            let cx = x + pw / 2.0;
+            let cy = yy(py, h) + h / 2.0;
+            parts.push(format!(
+                "<text x=\"{}\" y=\"{}\" text-anchor=\"middle\" dominant-baseline=\"middle\" transform=\"rotate(-90 {} {})\">{}</text>",
+                nf(cx),
+                nf(cy),
+                nf(cx),
+                nf(cy),
+                esc(mark)
+            ));
+        } else if pk == "plate" {
+            parts.push(format!(
+                "<text x=\"{}\" y=\"{}\" font-size=\"{}\">{}</text>",
+                nf(x + 40.0),
+                nf(yy(py, h) - fs * 0.2),
+                nf(fs * 0.8),
+                esc(mark)
+            ));
+        }
+    }
+    if kind == "wall" {
+        let base = panel
+            .get("pieces")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .find(|q| q["kind"] == json!("plate"))
+            .and_then(|q| q["h"].as_f64())
+            .unwrap_or(38.0);
+        for o in panel.pointer("/spec/openings").and_then(Value::as_array).into_iter().flatten() {
+            let ox = margin + o.get("x").and_then(Value::as_f64).unwrap_or(0.0);
+            let oh = o.get("height").and_then(Value::as_f64).unwrap_or(0.0);
+            let sill = o.get("sill").and_then(Value::as_f64).unwrap_or(0.0);
+            let oy = yy(base + sill, oh);
+            parts.push(format!(
+                "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"none\" stroke=\"#2a6\" stroke-width=\"{}\" stroke-dasharray=\"{} {}\"/>",
+                nf(ox), nf(oy), nf(o.get("width").and_then(Value::as_f64).unwrap_or(0.0)), nf(oh), nf(fs / 10.0), nf(fs), nf(fs / 2.0)
+            ));
+        }
+    }
+    let dim = |x1: f64, y1: f64, x2: f64, y2: f64, text: String| -> String {
+        format!(
+            "<g stroke=\"#c0392b\" fill=\"#c0392b\" stroke-width=\"{}\"><line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\"/><text x=\"{}\" y=\"{}\" text-anchor=\"middle\" stroke=\"none\">{}</text></g>",
+            nf(fs / 14.0),
+            nf(x1),
+            nf(y1),
+            nf(x2),
+            nf(y2),
+            nf((x1 + x2) / 2.0),
+            nf((y1 + y2) / 2.0 - fs * 0.4),
+            esc(&text)
+        )
+    };
+    parts.push(dim(
+        margin,
+        margin + h_panel + margin * 0.5,
+        margin + w_panel,
+        margin + h_panel + margin * 0.5,
+        crate::js::num_to_string(round(w_panel)),
+    ));
+    parts.push(format!(
+        "<g stroke=\"#c0392b\" fill=\"#c0392b\" stroke-width=\"{}\"><line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\"/><text x=\"{}\" y=\"{}\" text-anchor=\"middle\" stroke=\"none\" transform=\"rotate(-90 {} {})\">{}</text></g>",
+        nf(fs / 14.0), nf(margin * 0.5), nf(margin), nf(margin * 0.5), nf(margin + h_panel), nf(margin * 0.5 - fs * 0.4), nf(margin + h_panel / 2.0), nf(margin * 0.5 - fs * 0.4), nf(margin + h_panel / 2.0), crate::js::num_to_string(round(h_panel))
+    ));
+    if !title.is_empty() {
+        parts.push(format!(
+            "<text x=\"{}\" y=\"{}\" font-size=\"{}\" font-weight=\"bold\">{}</text>",
+            nf(margin),
+            nf(margin * 0.6),
+            nf(fs * 1.3),
+            esc(title)
+        ));
+    }
+    parts.push("</svg>".into());
+    parts.join("")
+}
+
+/// `placePanel(panel, place)`: the members and custom profiles a panel makes in the model.
+pub fn place_panel(panel: &Value, place: Option<&Value>) -> Value {
+    let spec = panel.get("spec").cloned().unwrap_or(json!({}));
+    let kind = spec.get("kind").and_then(Value::as_str).unwrap_or("wall");
+    let material_s = spec.get("material").and_then(Value::as_str).unwrap_or("timber");
+    let lgs = material_s == "lgs";
+    let angle = place.and_then(|p| p.get("angle")).and_then(Value::as_f64).unwrap_or(0.0);
+    let a = angle * std::f64::consts::PI / 180.0;
+    let (ux, uy) = (a.cos(), a.sin());
+    let (nx, ny) = (-a.sin(), a.cos());
+    let ox = place.and_then(|p| p.get("x")).and_then(Value::as_f64).unwrap_or(0.0);
+    let oy = place.and_then(|p| p.get("y")).and_then(Value::as_f64).unwrap_or(0.0);
+    let oz = place.and_then(|p| p.get("z")).and_then(Value::as_f64).unwrap_or(0.0);
+    let at = |u: f64, n: f64, z: f64| -> Value { json!([r1(ox + ux * u + nx * n), r1(oy + uy * u + ny * n), r1(oz + z)]) };
+    let mut profiles: Vec<Value> = Vec::new();
+    let mut members: Vec<Value> = Vec::new();
+    let profile_for = |profiles: &mut Vec<Value>, size: &str, across: f64, up: f64| -> String {
+        if lgs {
+            let name = format!("LGS {size}");
+            if !profiles.iter().any(|p| p["name"] == json!(name))
+                && let Some(lum) = size_of("lgs", size)
+            {
+                profiles.push(json!({
+                    "name": name, "kind": "C", "d": lum["depth"], "bf": lum["face"], "tw": lum["t"], "tf": lum["t"]
+                }));
+            }
+            name
+        } else {
+            let name = format!("TIM {}x{}", nf(across), nf(up));
+            if !profiles.iter().any(|p| p["name"] == json!(name)) {
+                profiles.push(json!({ "name": name, "kind": "FLAT", "b": r1(across), "t": r1(up), "density": 500.0 }));
+            }
+            name
+        }
+    };
+    let material = if lgs { "S235" } else { "timber" };
+    let push = |members: &mut Vec<Value>, ty: &str, profile: &str, start: Value, end: Value, mark: &str, panel_id: &str, rotation: f64| {
+        members.push(json!({
+            "type": ty, "profile": profile, "material": material, "position": "middle", "rotation": rotation,
+            "start": start, "end": end, "name": mark, "panel": panel_id
+        }));
+    };
+    let pid = spec.get("id").and_then(Value::as_str).unwrap_or("");
+    let mut plies: Vec<(String, usize)> = Vec::new();
+    for pc in panel.get("pieces").and_then(Value::as_array).into_iter().flatten() {
+        let pk = pc.get("kind").and_then(Value::as_str).unwrap_or("");
+        let size = pc.get("size").and_then(Value::as_str).unwrap_or("");
+        let Some(lum) = size_of(material_s, size) else { continue };
+        let px = pc.get("x").and_then(Value::as_f64).unwrap_or(0.0);
+        let py = pc.get("y").and_then(Value::as_f64).unwrap_or(0.0);
+        let pw = pc.get("w").and_then(Value::as_f64).unwrap_or(0.0);
+        let ph = pc.get("h").and_then(Value::as_f64).unwrap_or(0.0);
+        let mark = pc.get("mark").and_then(Value::as_str).unwrap_or("");
+        if kind == "wall" {
+            let vertical = ["stud", "king", "jack", "cripple"].contains(&pk);
+            let in_plane = if vertical { pw } else { ph };
+            let face = lum["face"].as_f64().unwrap_or(0.0);
+            let depth = lum["depth"].as_f64().unwrap_or(0.0);
+            let normal = if (in_plane - face).abs() < 1.0 { depth } else { face };
+            let mut off = 0.0;
+            if pk == "header" {
+                let key = format!("{}|{}", nf(px), nf(py));
+                let k = plies.iter().find(|(kk, _)| *kk == key).map_or(0, |(_, k)| *k);
+                if let Some(e) = plies.iter_mut().find(|(kk, _)| *kk == key) {
+                    e.1 += 1;
+                } else {
+                    plies.push((key, 1));
+                }
+                off = k as f64 * normal;
+            }
+            let prof = profile_for(&mut profiles, size, normal, in_plane);
+            let rot = if lgs { 90.0 } else { 0.0 };
+            if vertical {
+                push(&mut members, "column", &prof, at(px + pw / 2.0, off, py), at(px + pw / 2.0, off, py + ph), mark, pid, rot);
+            } else {
+                push(&mut members, "beam", &prof, at(px, off, py + ph / 2.0), at(px + pw, off, py + ph / 2.0), mark, pid, rot);
+            }
+        } else if kind == "floor" {
+            let face = lum["face"].as_f64().unwrap_or(0.0);
+            let depth = lum["depth"].as_f64().unwrap_or(0.0);
+            let prof = profile_for(&mut profiles, size, face, depth);
+            let z = depth / 2.0;
+            if pk == "joist" {
+                push(&mut members, "beam", &prof, at(px + pw / 2.0, py, z), at(px + pw / 2.0, py + ph, z), mark, pid, 0.0);
+            } else {
+                push(&mut members, "beam", &prof, at(px, py + ph / 2.0, z), at(px + pw, py + ph / 2.0, z), mark, pid, 0.0);
+            }
+        }
+    }
+    if kind == "roof" {
+        let sz = size_of(material_s, spec.get("size").and_then(Value::as_str).unwrap_or("2x6"));
+        let rg = size_of(material_s, spec.get("ridge").and_then(Value::as_str).unwrap_or("2x8")).or_else(|| sz.clone());
+        if let (Some(sz), Some(rg)) = (sz, rg) {
+            let prof = profile_for(
+                &mut profiles,
+                spec.get("size").and_then(Value::as_str).unwrap_or("2x6"),
+                sz["face"].as_f64().unwrap_or(0.0),
+                sz["depth"].as_f64().unwrap_or(0.0),
+            );
+            let rprof = profile_for(
+                &mut profiles,
+                spec.get("ridge").and_then(Value::as_str).unwrap_or("2x8"),
+                rg["face"].as_f64().unwrap_or(0.0),
+                rg["depth"].as_f64().unwrap_or(0.0),
+            );
+            let face = sz["face"].as_f64().unwrap_or(0.0);
+            let pairs = panel.get("pairAt").and_then(Value::as_array).cloned().unwrap_or_else(|| vec![json!(0.0)]);
+            let p_len = spec.get("length").and_then(Value::as_f64).unwrap_or(4800.0);
+            for pc in panel.get("pieces").and_then(Value::as_array).into_iter().flatten() {
+                let pk = pc.get("kind").and_then(Value::as_str).unwrap_or("");
+                let px = pc.get("x").and_then(Value::as_f64).unwrap_or(0.0);
+                let py = pc.get("y").and_then(Value::as_f64).unwrap_or(0.0);
+                let pw = pc.get("w").and_then(Value::as_f64).unwrap_or(0.0);
+                let ph = pc.get("h").and_then(Value::as_f64).unwrap_or(0.0);
+                let mark = pc.get("mark").and_then(Value::as_str).unwrap_or("");
+                if pk == "rafter" {
+                    let left = px == 0.0;
+                    for c in &pairs {
+                        let n = c.as_f64().unwrap_or(0.0) + face / 2.0;
+                        push(
+                            &mut members,
+                            "beam",
+                            &prof,
+                            at(if left { px } else { px + pw }, n, 0.0),
+                            at(if left { px + pw } else { px }, n, ph),
+                            mark,
+                            pid,
+                            0.0,
+                        );
+                    }
+                } else if pk == "ridge" {
+                    push(
+                        &mut members,
+                        "beam",
+                        &rprof,
+                        at(px + pw / 2.0, 0.0, py + ph / 2.0),
+                        at(px + pw / 2.0, p_len, py + ph / 2.0),
+                        mark,
+                        pid,
+                        0.0,
+                    );
+                }
+            }
+        }
+    }
+    json!({ "profiles": profiles, "members": members })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

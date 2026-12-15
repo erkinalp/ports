@@ -23,6 +23,7 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.31`: framing panel SVG shop drawings and panel member placement (EG.6).
 - `FP14.detailcraft.30`: framing panels core (0.8 EG.6): wall/floor/roof panels, cut list, nesting, problems and
   cleanFraming.
 - `FP14.detailcraft.29`: shaped plate marks by canonical outline shape (FX.852) and hole-shift edge test.
