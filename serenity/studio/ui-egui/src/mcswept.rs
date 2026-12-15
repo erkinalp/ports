@@ -56,12 +56,32 @@ impl ModelView {
                     self.print(mt("sw.err.solid", &[("name", &name)]));
                     return Some(Ok(()));
                 }
-                let tris = match self.tools.host.model.def(&ctx.def) {
-                    Some(dd) => cc_m3d::wrap::placement_tris(&self.tools.host.model, dd, iid),
+                let parts = match self.tools.host.model.def(&ctx.def) {
+                    Some(dd) => cc_m3d::wrap::placement_parts_tris(&self.tools.host.model, dd, iid),
                     None => Vec::new(),
                 };
-                if tris.len() > 100_000 {
-                    self.print(mt("sw.err.too-fine", &[("n", "100000")]));
+                let total: usize = parts.iter().map(|p| p.len()).sum();
+                let tris: Vec<[[f64; 3]; 3]> = if total == 0 {
+                    Vec::new()
+                } else if parts.len() == 1 || total > cc_io_m3d::swept::SWEEP_MAX_TRIS {
+                    if total > cc_io_m3d::swept::SWEEP_MAX_TRIS {
+                        self.print(mt("sw.err.too-fine", &[("n", &cc_io_m3d::swept::SWEEP_MAX_TRIS.to_string())]));
+                        return Some(Ok(()));
+                    }
+                    parts.into_iter().flatten().collect()
+                } else {
+                    use cc_m3d::gridbin::BoolOps;
+                    let mut ops = cc_io_m3d::gridbin_bool::ManifoldBool;
+                    match ops.join(&parts) {
+                        Ok(t) => t,
+                        Err(_) => {
+                            self.print(mt("sw.err.solid", &[("name", &name)]));
+                            return Some(Ok(()));
+                        }
+                    }
+                };
+                if tris.len() > cc_io_m3d::swept::SWEEP_MAX_TRIS {
+                    self.print(mt("sw.err.too-fine", &[("n", &cc_io_m3d::swept::SWEEP_MAX_TRIS.to_string())]));
                     return Some(Ok(()));
                 }
                 let mut lo = [f64::INFINITY; 3];

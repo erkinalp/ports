@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 70
+
+- `FP14.modelcraft.70`: **sweeping a multi-part group as the union of its solids** (0.14 MW.122): `wrap::placement_parts_tris`
+  lists one triangle list per face definition in the placement; the swept dialog takes the flat list for a single part,
+  refuses over 60000 triangles, and otherwise unions the parts through `ManifoldBool::join` before sweeping; test covers
+  the two-part group listing (24 triangles). Open: print-split/stage and grid bin stage pieces.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 69
 
 - `FP14.modelcraft.69`: the swept dialog's **two-point picks** (0.14 MW.122): the `sweptpts` tool (33 in the tool list)

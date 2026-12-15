@@ -52,6 +52,34 @@ pub fn placement_tris(model: &Model, def: &Def, iid: f64) -> Vec<[P3; 3]> {
     out
 }
 
+/// `partTris(model, ctxDef, iid)` of swept-solid-dialog.js: one list of triangles for each definition in the placement
+/// that has faces, in ctxDef's coordinates.
+pub fn placement_parts_tris(model: &Model, def: &Def, iid: f64) -> Vec<Vec<[P3; 3]>> {
+    let Some(inst) = def.insts.get(iid) else { return Vec::new() };
+    let mut parts: Vec<Vec<[P3; 3]>> = Vec::new();
+    fn visit(model: &Model, def_id: &str, m: &M4, depth: u32, parts: &mut Vec<Vec<[P3; 3]>>) {
+        if depth > 32 {
+            return;
+        }
+        let Some(d) = model.defs.get(def_id) else { return };
+        if !d.faces.is_empty() {
+            let mut tris: Vec<[P3; 3]> = Vec::new();
+            for f in d.faces.values() {
+                for t in face_tris(d, f) {
+                    let p = |v: f64| apply(m, d.v(v));
+                    tris.push([p(t[0]), p(t[1]), p(t[2])]);
+                }
+            }
+            parts.push(tris);
+        }
+        for sub in d.insts.values() {
+            visit(model, &sub.def, &mmul(m, &sub.m), depth + 1, parts);
+        }
+    }
+    visit(model, &inst.def, &inst.m, 0, &mut parts);
+    parts
+}
+
 /// `collectPoints(model, path, sel)`.
 pub fn collect_points(model: &Model, path: &[f64], sel: &[Sel]) -> Collected {
     let def_id = model.context(path).map(|c| c.def).unwrap_or_else(|| "root".into());

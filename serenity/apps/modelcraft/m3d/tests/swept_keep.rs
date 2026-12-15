@@ -41,3 +41,22 @@ fn keep_solid_cube_and_open() {
     let open = cube[2..].to_vec();
     assert!(keep_solid(&mut m, &open, "Open").is_none(), "an open shell is refused");
 }
+
+#[test]
+fn placement_parts_lists_each_face_definition() {
+    let mut m = Model::new();
+    let cube = box_tris([0.0, 0.0, 0.0], [0.02, 0.02, 0.02]);
+    let polys: Vec<serde_json::Value> = cube.iter().map(|t| serde_json::json!([t[0], t[1], t[2]])).collect();
+    let a = cc_m3d::mesh::mesh_def(&mut m, &polys, Some("A"), "group", &[]);
+    let b = cc_m3d::mesh::mesh_def(&mut m, &polys, Some("B"), "group", &[]);
+    let g = m.new_def("group", Some("Both"));
+    let gi = m.defs.get_mut(&g).unwrap();
+    let _ = cc_m3d::model::place(gi, &a, &cc_m3d::vec::IDENT);
+    let _ = cc_m3d::model::place(gi, &b, &cc_m3d::vec::IDENT);
+    let root = m.defs.get_mut("root").unwrap();
+    let iid = cc_m3d::model::place(root, &g, &cc_m3d::vec::IDENT);
+    let d = m.defs.get("root").unwrap();
+    let parts = cc_m3d::wrap::placement_parts_tris(&m, d, iid);
+    assert_eq!(parts.len(), 2, "two face definitions are two parts");
+    assert_eq!(parts.iter().map(|p| p.len()).sum::<usize>(), 24, "all the boxes' triangles come along");
+}
