@@ -17,6 +17,8 @@ workspace = true
 
 [dependencies]
 cc-lang.workspace = true
+# the app's zone for the bid request words (toLocaleString of the due/opens times)
+cc-clock.workspace = true
 # V8's Math helpers (hypot, round, Number#toString, toFixed, fdlibm sin / cos) and earcut, ported once in cc-m3d
 cc-m3d.workspace = true
 serde_json = { version = "1", default-features = false, features = ["alloc", "float_roundtrip", "preserve_order"] }

@@ -61,8 +61,14 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   a call sends the method/path with `Content-Type` and the body (text or bytes), maps the response's status and JSON
   back (headers lower-cased), and turns any I/O or protocol error into `Failed` (→ `offline`). One test
   (`studio/live/tests/bids_http.rs`) drives a `BidsClient` over it against a loopback stub server (the status, a JSON
-  invite, the 401 + retry-after, the 429 throttled, the closed port). Open: `packageSheetsPdf`, `requestText`, the bid
-  panel and commands.
+  invite, the 401 + retry-after, the 429 throttled, the closed port). `request_text` is in too (FP14.takeoffcraft.23):
+  the request line under a package — "Sent to 3 people. Due Oct 30, 2026, 2:15 PM, sealed until Nov 5, 2026, 9:00 AM."
+  from the catalog's plural words, the due/opens ISO times formatted as the locale's medium date and short time
+  (`locale_datetime`: en-US "Oct 30, 2026, 2:15 PM", es-MX "30 oct 2026, 2:15 p.m.", on the app's zone; an ISO offset
+  moves the instant; an unreadable date prints empty), `iso_ms` (ISO to epoch ms; a datetime with no zone is UTC — JS
+  reads it as local; the site sends Z) and the one test (`tests/bidsend_request.rs`) pinned against the JS module run
+  under node (en and es-MX lines, singular/plural, no dates, the app zone, an offset, a bad date). Open:
+  `packageSheetsPdf`, the bid panel and commands.
 
 - **K.10, the office layout of the estimate (0.10 BK.149), in part.** `cc_takeoff::tables` is the one layout engine
   (`tables/table.js`, the shared canonical module: clean_layout, clean_standard, with_standard, apply_layout,

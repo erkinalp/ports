@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the request line under a bid package
+
+- **`cc_takeoff::bidsend::request_text`** (`bidsend.js` `requestText`): the request line with the due/opens times
+  formatted in the locale's medium date and short time (en-US, es-MX) on the app's zone, the plural words from the
+  catalog, and `locale_datetime` / `iso_ms`; `cc-takeoff` now depends on `cc-clock` for the zone.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/bidsend_request.rs` — 1 test pinned against the JS module run under node.
+  The full cc-takeoff suite passes.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the desktop bid transport
 
 - **`cc_live::bids::BidsHttp`**: `BidsClient`'s `BidsTransport` over `cc_live::http` — the host/port and the shell's

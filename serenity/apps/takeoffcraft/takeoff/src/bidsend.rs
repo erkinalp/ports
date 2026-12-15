@@ -9,7 +9,10 @@
 //! sign in again). The transport is the caller's: `BidsTransport` (call → status/json/headers), implemented in
 //! `cc_live::http` over the desktop network stack (`HttpTransport`), or by a stub in tests.
 //!
-//! Open: `packageSheetsPdf`, `requestText`.
+//! `request_text` (the request line under a package: "Sent to 3 people. Due Oct 30, 2026, 2:15 PM, sealed until …",
+//! the due/opens times in the locale's medium date and short time; English and es-MX; the words from the catalog).
+//!
+//! Open: `packageSheetsPdf`.
 
 use crate::jv::{self, n, s};
 use serde_json::{Map, Value, json};
@@ -492,4 +495,141 @@ impl<T: BidsTransport> BidsClient<T> {
             "application/json",
         )
     }
+}
+
+// ---- the request line ----
+
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = y - i64::from(m <= 2);
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146097 + doe - 719468
+}
+
+/// `new Date(v)` as epoch ms: ISO 8601 with Z or an offset; a datetime with no zone is taken as UTC.
+fn iso_ms(v: &str) -> Option<f64> {
+    let chars: Vec<char> = v.trim().chars().collect();
+    let num = |a: usize, b: usize| -> Option<i64> {
+        let part: String = chars.get(a..b)?.iter().collect();
+        if !part.is_empty() && part.chars().all(|c| c.is_ascii_digit()) { part.parse().ok() } else { None }
+    };
+    if chars.len() < 10 || chars.get(4) != Some(&'-') || chars.get(7) != Some(&'-') {
+        return None;
+    }
+    let (y, mo, d) = (num(0, 4)?, num(5, 7)?, num(8, 10)?);
+    let (mut h, mut mi, mut sec, mut ms) = (0i64, 0i64, 0i64, 0i64);
+    let mut i = 10usize;
+    if i < chars.len() {
+        if !matches!(chars.get(i), Some('T') | Some(' ')) {
+            return None;
+        }
+        i += 1;
+        if chars.get(i + 2) != Some(&':') {
+            return None;
+        }
+        h = num(i, i + 2)?;
+        mi = num(i + 3, i + 5)?;
+        i += 5;
+        if chars.get(i) == Some(&':') {
+            sec = num(i + 1, i + 3)?;
+            i += 3;
+        }
+        if chars.get(i) == Some(&'.') {
+            let mut j = i + 1;
+            while chars.get(j).is_some_and(|c| c.is_ascii_digit()) {
+                j += 1;
+            }
+            let frac: String = chars.get(i + 1..j)?.iter().take(3).collect();
+            let mut f = frac;
+            while f.len() < 3 {
+                f.push('0');
+            }
+            ms = f.parse().ok()?;
+            i = j;
+        }
+    }
+    let mut off = 0i64;
+    match chars.get(i) {
+        None => {}
+        Some('Z') => {
+            if i + 1 != chars.len() {
+                return None;
+            }
+        }
+        Some('+') | Some('-') => {
+            let sign = if chars.get(i) == Some(&'+') { 1 } else { -1 };
+            let rest: String = chars.get(i + 1..)?.iter().collect();
+            let digits: String = rest.chars().filter(|c| *c != ':').collect();
+            if digits.len() != 4 || !digits.chars().all(|c| c.is_ascii_digit()) {
+                return None;
+            }
+            let oh: i64 = digits.get(0..2)?.parse().ok()?;
+            let om: i64 = digits.get(2..4)?.parse().ok()?;
+            off = sign * (oh * 60 + om);
+        }
+        _ => return None,
+    }
+    let days = days_from_civil(y, mo, d);
+    let total = days * 86_400_000 + (h * 3600 + mi * 60 + sec) * 1000 + ms - off * 60_000;
+    Some(total as f64)
+}
+
+fn civil_parts(local_ms: f64) -> (i64, i64, i64, i64, i64) {
+    let t = local_ms.floor() as i64;
+    let days = t.div_euclid(86_400_000);
+    let rem = t.rem_euclid(86_400_000);
+    // civil_from_days
+    let z = days + 719468;
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let mo = mp + if mp < 10 { 3 } else { -9 };
+    let y = yoe + era * 400 + i64::from(mo <= 2);
+    (y, mo, d, rem / 3_600_000, (rem % 3_600_000) / 60_000)
+}
+
+const MONTHS_EN: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_ES: [&str; 12] = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+/// `new Date(ms).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })` on the zone's wall clock:
+/// en-US "Oct 30, 2026, 2:15 PM"; es-MX "30 oct 2026, 2:15 p.m.". Other locales fall back to en-US.
+pub fn locale_datetime(ms: f64, locale: &str, zone: cc_clock::Zone) -> String {
+    let (y, mo, d, h, mi) = civil_parts(zone.local_ms(ms));
+    let spanish = locale.to_lowercase().starts_with("es");
+    let hour12 = if h % 12 == 0 { 12 } else { h % 12 };
+    if spanish {
+        let ap = if h < 12 { "a.m." } else { "p.m." };
+        let m = MONTHS_ES.get((mo - 1).clamp(0, 11) as usize).copied().unwrap_or("");
+        format!("{d} {m} {y}, {hour12}:{mi:02} {ap}")
+    } else {
+        let ap = if h < 12 { "AM" } else { "PM" };
+        let m = MONTHS_EN.get((mo - 1).clamp(0, 11) as usize).copied().unwrap_or("");
+        format!("{m} {d}, {y}, {hour12}:{mi:02} {ap}")
+    }
+}
+
+/// `requestText(req, locale)`: "Sent to 3 people. Due Oct 30, 2026, 2:15 PM, sealed until …" (the catalog's plural
+/// words with the due/opens times; an empty date when the value is null). `zone` is the app's zone (JS uses the
+/// device's). An ISO datetime with no zone is taken as UTC (JS treats it as the device's local time; the site always
+/// sends Z).
+pub fn request_text(req: &Value, locale: &str, zone: cc_clock::Zone) -> String {
+    let d = |k: &str| -> String {
+        match req.get(k) {
+            None | Some(Value::Null) => String::new(),
+            Some(Value::String(s)) if s.is_empty() => String::new(),
+            Some(Value::String(s)) => iso_ms(s).map_or(String::new(), |ms| locale_datetime(ms, locale, zone)),
+            Some(Value::Number(n)) => locale_datetime(n.as_f64().unwrap_or(f64::NAN), locale, zone),
+            _ => String::new(),
+        }
+    };
+    let n = jv::to_number(req.get("n"));
+    let due = d("due");
+    let opens = d("opens");
+    let key = if jv::truthy(req.get("opens")) { "bids.req.sealed" } else { "bids.req.open" };
+    crate::i18n::tf(key, &[("n", crate::i18n::F::N(n)), ("due", crate::i18n::F::S(due)), ("opens", crate::i18n::F::S(opens))])
 }
