@@ -27,6 +27,8 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Extrude to the next face** (FP14.partcraft.31): `feat_extrude` builds `end: "next"` — the probe prism intersected with
+  the body, the nearest flat face inside it named through the body face table, and the taper / two-direction refusals.
 - **Taper outlines and thin walls** (FP14.partcraft.30): `cc_part::taper_mesh` (`taperLoops`, `levelOf`, `taperPoints`,
   `taperSurfs`) and `feat_extrude` / `feat_revolve` building a Thin wall from the wall sketch; `taperSolid` stays
   open until `cc-manifold` has `Manifold.warp`.

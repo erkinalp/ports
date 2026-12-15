@@ -591,6 +591,15 @@ fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
     let taper = jv::truthy(f.get("taper"));
     let up_to = ["upto", "next", "vertex", "offset"].contains(&end.as_str());
     let twist = jv::truthy(f.get("twist"));
+    if taper && jv::truthy(f.get("two")) {
+        return Err(tk("model.brep_design.taper_two"));
+    }
+    if taper && end == "mid" {
+        return Err(tk("model.brep_design.taper_mid"));
+    }
+    if up_to && jv::truthy(f.get("two")) {
+        return Err(tk("kernel.mesh.extrude_to_two"));
+    }
     if twist && jv::truthy(f.get("two")) {
         return Err(tk("model.twist.two"));
     }
@@ -610,8 +619,8 @@ fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
             return Err(tk("model.extrude_dir.end"));
         }
     }
-    if end == "next" || taper {
-        return Err(tk(if taper { "kernel.mesh.taper" } else { "kernel.mesh.extrude_to" }));
+    if taper {
+        return Err(tk("kernel.mesh.taper"));
     }
     let lean = match dir {
         Some(_) => {
@@ -636,7 +645,7 @@ fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
     let mut zs = 0.0;
     let mut ze_opt: Option<f64> = None;
     let mut clip: Option<(V3, V3)> = None;
-    let up_end = end == "upto" || end == "offset" || end == "vertex";
+    let up_end = end == "upto" || end == "offset" || end == "vertex" || end == "next";
     if jv::truthy(f.get("two")) && end == "blind" {
         h = (n(f, "depth") + n(f, "depth2")) * kd;
         z0 = if sign > 0.0 { -n(f, "depth2") * kd } else { -n(f, "depth") * kd };
@@ -645,10 +654,30 @@ fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
     } else if end == "mid" {
         z0 = -h / 2.0;
     } else if up_end {
-        // MW.1: up to a face, an offset from it, or a vertex (the exact kernel's rules and messages)
+        // MW.1: up to a face, an offset from it, a vertex, or the next face (the exact kernel's rules and messages)
         let u = v::mul(frame.n, sign);
         let poly_pts: Vec<V3> = loops.iter().flatten().map(|p| v::to_world(&frame, p[0], p[1])).collect();
-        let b;
+        let mut b = 0.0f64;
+        let mut to_plane = |o: V3, nrm: V3, which: &str| -> FR<()> {
+            let un = v::dot(u, nrm);
+            if un.abs() < 1e-9 {
+                return Err(tk(if which == "next" { "model.brep_design.next_parallel" } else { "model.brep_design.upto_parallel" }));
+            }
+            let ts: Vec<f64> = poly_pts.iter().map(|x| v::dot(v::sub(o, *x), nrm) / un).collect();
+            let lo = ts.iter().fold(f64::INFINITY, |a, &x| js::min(a, x));
+            let hi = ts.iter().fold(f64::NEG_INFINITY, |a, &x| js::max(a, x));
+            let sc = poly_pts.iter().fold(1.0, |a, x| js::max(a, v::len(v::sub(*x, frame.o))));
+            if lo <= 1e-9 * sc {
+                return Err(tk(if which == "next" { "model.brep_design.next_behind" } else { "model.brep_design.upto_behind" }));
+            }
+            if hi - lo <= 1e-9 * sc {
+                b = lo;
+            } else {
+                b = hi * 1.02 + 1.0;
+                clip = Some((o, v::mul(v::norm(nrm), if un > 0.0 { 1.0 } else { -1.0 })));
+            }
+            Ok(())
+        };
         if end == "upto" || end == "offset" {
             if !jv::truthy(f.get("upto")) {
                 return Err(tk("model.brep_design.upto_pick"));
@@ -666,40 +695,115 @@ fn feat_extrude(f: &Value, ctx: &mut Ctx) -> FR<Out> {
                 };
                 o = v::sub(tp.o, v::mul(tp.n, side * n(f, "offset")));
             }
-            let nrm = tp.n;
-            let un = v::dot(u, nrm);
-            if un.abs() < 1e-9 {
-                return Err(tk("model.brep_design.upto_parallel"));
-            }
-            let ts: Vec<f64> = poly_pts.iter().map(|x| v::dot(v::sub(o, *x), nrm) / un).collect();
-            let lo = ts.iter().fold(f64::INFINITY, |a, &x| js::min(a, x));
-            let hi = ts.iter().fold(f64::NEG_INFINITY, |a, &x| js::max(a, x));
-            let sc = poly_pts.iter().fold(1.0, |a, x| js::max(a, v::len(v::sub(*x, frame.o))));
-            if lo <= 1e-9 * sc {
-                return Err(tk("model.brep_design.upto_behind"));
-            }
-            if hi - lo <= 1e-9 * sc {
-                b = lo;
-            } else {
-                b = hi * 1.02 + 1.0;
-                clip = Some((o, v::mul(v::norm(nrm), if un > 0.0 { 1.0 } else { -1.0 })));
-            }
-        } else {
+            to_plane(o, tp.n, "upto")?;
+        } else if end == "vertex" {
             if !jv::truthy(f.get("vertex")) {
                 return Err(tk("model.brep_design.vertex_pick"));
             }
             let pt = MeshResolve { ctx }.point(f.get("vertex").unwrap_or(&Value::Null))?;
-            let vb = v::dot(v::sub(pt, frame.o), u);
-            if vb <= 1e-9 {
-                return Err(tk("model.brep_design.vertex_behind"));
-            }
-            b = vb;
+            b = v::dot(v::sub(pt, frame.o), u);
             if b <= 1e-9 {
                 return Err(tk("model.brep_design.vertex_behind"));
             }
+        } else {
+            let Some(r) = body_range(ctx, &frame) else { return Err(tk("model.brep_design.next_no_body")) };
+            let far = (if sign > 0.0 { r.1 } else { -r.0 }) + 1.0 + 0.01 * (r.1 - r.0);
+            if far <= 1e-9 {
+                return Err(tk("model.brep_design.next_nothing_side"));
+            }
+            // the nearest flat face of the body that a long prism meets: the body triangles inside the prism,
+            // the one that starts nearest the sketch
+            let e = cs_extrude(&cs, far, 0, 0.0, [1.0, 1.0]);
+            let e = ctx.t(e);
+            let tr = ctx.t(e.translate([0.0, 0.0, if sign > 0.0 { 0.0 } else { -far }]));
+            let tf = ctx.t(xf(&tr, &v::frame_matrix(&frame)));
+            let probe = ctx.t(tf.as_original());
+            let probe_id = probe.original_id();
+            let Some(body) = ctx.body.clone() else { return Err(tk("model.brep_design.next_no_body")) };
+            let hit = ctx.t(body.intersect(&probe));
+            let gm = hit.get_mesh();
+            let np = usize::try_from(gm.num_prop).unwrap_or(3).max(1);
+            let sc = poly_pts.iter().fold(js::max(1.0, far), |a, x| js::max(a, v::len(v::sub(*x, frame.o))));
+            let pt = |v: u32| -> V3 {
+                let base = (v as usize).saturating_mul(np);
+                [0, 1, 2].map(|k| f64::from(gm.vert_properties.get(base + k).copied().unwrap_or(f32::NAN)))
+            };
+            let mut best: Option<(f64, f64, [V3; 3])> = None;
+            let runs = gm.run_index.len().saturating_sub(1);
+            for r2 in 0..runs {
+                let oid = gm.run_original_id.get(r2).map_or(-1, |&x| x.cast_signed());
+                if oid == probe_id {
+                    continue;
+                }
+                let ra = gm.run_index.get(r2).copied().unwrap_or(0) / 3;
+                let rb = gm.run_index.get(r2 + 1).copied().unwrap_or(0) / 3;
+                for ti in ra..rb {
+                    let tix = ti as usize;
+                    let verts: Vec<u32> = (0..3).filter_map(|k| gm.tri_verts.get(tix * 3 + k).copied()).collect();
+                    if verts.len() < 3 {
+                        continue;
+                    }
+                    let p3 = [pt(verts[0]), pt(verts[1]), pt(verts[2])];
+                    let d: Vec<f64> = p3.iter().map(|x| v::dot(v::sub(*x, frame.o), u)).collect();
+                    let lo = d.iter().fold(f64::INFINITY, |a, &x| js::min(a, x));
+                    let hi = d.iter().fold(f64::NEG_INFINITY, |a, &x| js::max(a, x));
+                    let mid = (d[0] + d[1] + d[2]) / 3.0;
+                    if hi <= 1e-6 * sc {
+                        continue;
+                    }
+                    let better = match best {
+                        None => true,
+                        Some((blo, bmid, _)) => lo < blo - 1e-5 * sc || ((lo - blo).abs() <= 1e-5 * sc && mid < bmid),
+                    };
+                    if better {
+                        best = Some((lo, mid, p3));
+                    }
+                }
+            }
+            let Some((_, _, p3)) = best else { return Err(tk("model.brep_design.next_no_face")) };
+            let tn = v::norm(v::cross(v::sub(p3[1], p3[0]), v::sub(p3[2], p3[0])));
+            let tol = 1e-5 * sc;
+            // which named face of the body is it, and is it flat
+            let saved: Option<NamedCall> = (*ctx.last_named.borrow()).clone();
+            let names = body_faces(ctx).map(|bf| bf.named);
+            *ctx.last_named.borrow_mut() = saved;
+            let Some(named) = names else { return Err(tk("model.brep_design.next_no_body")) };
+            let face = named.faces.iter().find(|fc| {
+                fc.ty == "plane"
+                    && fc.n.is_some_and(|n| v::dot(tn, n).abs() > 1.0 - 1e-6)
+                    && fc.o.is_some_and(|o| p3.iter().all(|x| v::dot(v::sub(*x, o), fc.n.unwrap_or([0.0; 3])).abs() <= tol))
+            });
+            let Some(face) = face else { return Err(tk("model.brep_design.next_curved")) };
+            let fo = face.o.ok_or_else(|| tk("model.brep_design.next_curved"))?;
+            let fn_ = face.n.ok_or_else(|| tk("model.brep_design.next_curved"))?;
+            to_plane(fo, fn_, "next")?;
         }
         if !(b > 0.0) {
             return Err(tk("model.brep.depth_positive"));
+        }
+        if clip.is_some() && taper {
+            // MW.168: the long tapered prism reaches only just past the slanted face
+            let (co, cn) = clip.unwrap_or((frame.o, frame.n));
+            let un = v::dot(u, cn);
+            let groups = crate::taper_mesh::taper_loops(sk, jv::arr(f.get("regions")))?;
+            let tn = js::tan(n(f, "taper") * core::f64::consts::PI / 180.0);
+            let segs = ctx.resolution_or64();
+            let reach = |w: f64| -> FR<f64> {
+                let pts = crate::taper_mesh::taper_points(&groups, w, tn, segs)?;
+                let mut far = f64::NEG_INFINITY;
+                for p in pts {
+                    let wp = v::to_world(&frame, p[0], p[1]);
+                    far = js::max(far, v::dot(v::sub(co, wp), cn) / un);
+                }
+                Ok(far)
+            };
+            let mut far = reach(0.0)?;
+            let mut i = 0;
+            while i < 12 && n(f, "taper") < 0.0 {
+                far = js::max(far, reach(far * 1.001 + 1e-3)?);
+                i += 1;
+            }
+            b = far * 1.001 + 1e-3;
         }
         h = b;
         z0 = if sign > 0.0 { 0.0 } else { -b };
@@ -1850,6 +1954,44 @@ mod tests {
         let f2 = r.results.get("f2").cloned().unwrap_or(Value::Null);
         assert_ne!(jv::s(&f2, "status"), "ok");
         assert!(!jv::s(&f2, "message").is_empty());
+    }
+
+    #[test]
+    fn an_extrude_can_stop_at_the_next_face() {
+        let mut p = block_part(40.0, 20.0, 5.0);
+        if let Some(fs) = p.get_mut("features").and_then(Value::as_array_mut) {
+            fs.push(serde_json::json!({
+                "id": "f3", "type": "sketch", "name": "Sketch2", "plane": { "kind": "base", "name": "front" }, "sketch": {
+                    "seq": 9,
+                    "entities": [
+                        { "id": "p1", "type": "point", "x": 5, "y": 5 }, { "id": "p2", "type": "point", "x": 15, "y": 5 },
+                        { "id": "p3", "type": "point", "x": 15, "y": 15 }, { "id": "p4", "type": "point", "x": 5, "y": 15 },
+                        { "id": "l1", "type": "line", "p1": "p1", "p2": "p2" }, { "id": "l2", "type": "line", "p1": "p2", "p2": "p3" },
+                        { "id": "l3", "type": "line", "p1": "p3", "p2": "p4" }, { "id": "l4", "type": "line", "p1": "p4", "p2": "p1" }
+                    ],
+                    "constraints": []
+                }
+            }));
+            fs.push(serde_json::json!({
+                "id": "f4", "type": "extrude", "name": "Extrude2", "sketch": "f3", "op": "cut", "reverse": true,
+                "end": "next", "depth": 1
+            }));
+        }
+        let r = regenerate(&p, None);
+        let f4 = r.results.get("f4").cloned().unwrap_or(Value::Null);
+        assert_eq!(jv::s(&f4, "status"), "ok", "{f4}");
+        let v = r.stats.as_ref().map(|s| jv::n(s, "volume")).unwrap_or_default();
+        assert!((v - 3500.0).abs() < 1e-6, "volume {v}");
+        // the end candidate sits on the body's next flat face (z = 5)
+        let c = r.candidates.get("f4").cloned().unwrap_or_default();
+        assert!(c.len() >= 2);
+        assert!((c[1].frame.o[2] - 5.0).abs() < 1e-9, "end candidate z {}", c[1].frame.o[2]);
+        // up to a face with two directions is refused with its own wording
+        let p2 =
+            extrude_with(&[("end", "upto".into()), ("two", true.into()), ("upto", serde_json::json!({"feature": "f2", "face": "end"}))]);
+        let r = regenerate(&p2, None);
+        let f2 = r.results.get("f2").cloned().unwrap_or(Value::Null);
+        assert_eq!(jv::s(&f2, "message"), t("kernel.mesh.extrude_to_two", &[]));
     }
 
     #[test]

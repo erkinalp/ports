@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.partcraft.31: next extrude — `feat_extrude` builds an end: "next" extrude (probe prism, body intersect, nearest flat face inside it, named face match, the shared plane rules, taper/two refusals); 1 kernel test (100 cc-part tests). Open: taper/twist+taper build, stencil bars.
 - 2026-12-15 FP14.partcraft.30: taper-mesh.js pure parts (`taper_loops`, `level_of`, `taper_points`, `taper_surfs`) in `cc_part::taper_mesh`, and thin walls in the kernel's extrude and revolve (`thin_region::thin_feature` / `thin_sketch`); 4 tests (99 cc-part tests). Open: `taperSolid` (Manifold.warp), the taper feature, sketch text loops.
 - 2026-12-15 FP14.partcraft.29: thin-region.js in `cc_part::thin_region` — chainsOf, offsetChain (mitred, fold / spline-corner refusals), chainPoints, signedArea, pointIn, polysTouch, offsetHolds, thinSketch (thin-wall sketches in / out / mid), thinFeature; 4 tests against the JS module run under node (95 cc-part tests). Open: sketch text loops, taper-mesh.js, kernel callers.
 - 2026-12-15 FP14.partcraft.28: meshimport's STEP styles and STEP mesh — `step_styles`, `step_colour_runs`, `read_import_styles` and `mesh_from_step` (names, colours and per-face colour runs checked as saved; solids joined in mm with shared exact surfaces and per-triangle tags) in `cc_part::mesh_import`; 2 tests (91 cc-part tests).
