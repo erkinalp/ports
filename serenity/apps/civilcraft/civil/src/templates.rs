@@ -2,6 +2,8 @@
 //! its params, points and components; cleanTemplate, paramValue, evalTemplate, endKind, templateProblems, the examples,
 //! the corridor regions and the terrain layers.
 
+#![allow(clippy::too_many_arguments, clippy::collapsible_if)]
+
 use crate::js::{arr, fin};
 use serde_json::{Map, Value, json};
 
@@ -257,6 +259,9 @@ pub type Ground<'a> = &'a dyn Fn(f64) -> Option<f64>;
 /// A target's line for a point: (o, z), each optional.
 pub type Hit<'a> = &'a dyn Fn(&str, &str) -> Option<(Option<f64>, Option<f64>)>;
 
+/// A point control (point-controls.js) on a template point: `(q, o, z, pts)` → the controlled `(o?, z?, mark)` or None.
+pub type ControlHook<'a> = &'a dyn Fn(&Value, f64, f64, &Map<String, Value>) -> Option<(Option<f64>, Option<f64>, String)>;
+
 /// `evalTemplate(tpl, { params, origin, ground, cast, hit })`.
 pub fn eval_template(
     tpl: &Value,
@@ -266,6 +271,7 @@ pub fn eval_template(
     ground: Option<Ground<'_>>,
     cast: Option<Cast<'_>>,
     hit: Option<Hit<'_>>,
+    control: Option<ControlHook<'_>>,
 ) -> Eval {
     let mut pts: Map<String, Value> = Map::new();
     pts.insert(ORIGIN.into(), json!({ "o": origin_o, "z": origin_z, "code": ORIGIN, "kind": "origin" }));
@@ -411,11 +417,27 @@ pub fn eval_template(
             }
             _ => {}
         }
+        let mut ctl_mark = String::new();
+        if let Some(ctl) = control.filter(|_| matches!(kind, "slope" | "delta" | "vertical")) {
+            if let Some((co, cz, mark)) = ctl(q, o, z, &pts) {
+                if let Some(co) = co.filter(|x| x.is_finite()) {
+                    o = co;
+                }
+                if let Some(cz) = cz.filter(|x| x.is_finite()) {
+                    z = cz;
+                }
+                ctl_mark = mark;
+            }
+        }
         if !o.is_finite() || !z.is_finite() {
             problems.push("number".into());
             continue;
         }
-        let p = json!({ "o": o, "z": z, "code": code, "kind": out_kind });
+        let p = if ctl_mark.is_empty() {
+            json!({ "o": o, "z": z, "code": code, "kind": out_kind })
+        } else {
+            json!({ "o": o, "z": z, "code": code, "kind": out_kind, "ctl": ctl_mark })
+        };
         pts.insert(code, p.clone());
         if q.get("top") == Some(&Value::Bool(true)) {
             top.push(p);
@@ -500,7 +522,7 @@ pub fn template_problems(tpl: Option<&Value>) -> Vec<Value> {
             }
         }
     }
-    let r = eval_template(tpl, None, 0.0, 0.0, None, None, None);
+    let r = eval_template(tpl, None, 0.0, 0.0, None, None, None, None);
     for c in &r.comps {
         if c.get("area").and_then(Value::as_f64).unwrap_or(0.0) < 1e-9 {
             let at = c
@@ -516,7 +538,7 @@ pub fn template_problems(tpl: Option<&Value>) -> Vec<Value> {
 
 /// `terrainLayers(tpl, params)`: a terrain template's layers, top down.
 pub fn terrain_layers(tpl: &Value, params: Option<&Value>) -> Vec<Value> {
-    let r = eval_template(tpl, params, 0.0, 0.0, None, None, None);
+    let r = eval_template(tpl, params, 0.0, 0.0, None, None, None, None);
     let mut out: Vec<Value> = Vec::new();
     for c in &r.comps {
         let poly = arr(c.get("poly"));
@@ -672,6 +694,9 @@ pub fn clean_use(u: Option<&Value>, ids: &[String]) -> Option<Value> {
         if !m.is_empty() {
             out.insert("params".into(), Value::Object(m));
         }
+    }
+    if let Some(c) = crate::point_controls::clean_ctl(u.get("ctl")) {
+        out.insert("ctl".into(), c);
     }
     if let Some(ts) = u.get("targets").and_then(Value::as_object) {
         let mut m = Map::new();

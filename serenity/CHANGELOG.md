@@ -28,6 +28,8 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Template control hook** (`FP14.civilcraft.52`): `eval_template`'s `control` hook places a slope / delta / vertical point
+  and marks it, and `clean_use` keeps the use's cleaned `ctl`; 2 tests. The corridor sweep hook + `info.controls` remain.
 - **C9 point-controls.js** (`FP14.civilcraft.51`): the untrusted control / rate cleaners, the rate table (linear / S / hold),
   the self / offset-alignment / other-alignment sources, `resolveCtl`, the control evaluator (alignment + super
   elevation, fallbacks and marks) and its log rows; 2 tests from the point-controls test's worked values.

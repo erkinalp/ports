@@ -797,6 +797,16 @@ baseline is listed here.
   the use controls, and the remaining offset-alignment parts (`stationOffsetAt`, `polyline`, `toAlignment`, the project
   install, the spiral kinds).
 
+- **The template control hook (FP14.civilcraft.52).** `templates::eval_template` takes an optional `ControlHook`
+  `(q, o, z, pts) → (o?, z?, mark)`: after a slope / delta / vertical point's own position, the hook may place it and the
+  point carries its `ctl` mark (a / s / as) in the template's points map; `ControlHook` is the type point-controls.js's
+  `makeControl` fits (the corridor's control is built per use and passed there). `templates::clean_use` now keeps the use's
+  `ctl` (cleaned by `point_controls::clean_ctl`) in the project file. 2 tests
+  (`apps/civilcraft/civil/tests/point_control_hook.rs`): the hook places the lanes template's EOP and marks it, no control
+  leaves it at the template's own position, and a use keeps its cleaned controls. Open: the corridor sweep itself (it
+  calls `eval_template` with no control yet: the assembly does not carry the project's `pc` / offset alignments) and the
+  corridor item's `info.controls` report; the template editor's marked points UI (the `sup` flag is cleaned already).
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

@@ -576,6 +576,7 @@ fn walk_templates_side(
             Some(&ground),
             Some(&cast_fn),
             None,
+            None,
         );
         for q in &r.top {
             let qo = q.get("o").and_then(Value::as_f64).unwrap_or(f64::NAN);

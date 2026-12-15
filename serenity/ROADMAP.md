@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.civilcraft.52: the templates control hook (eval_template control parameter, the point ctl mark) and the use ctl in clean_use; 2 tests.
 - 2026-12-15 FP14.civilcraft.51: C9 point-controls.js — the control / rate cleaners, the rate table, the sources (self / offset alignment / other alignment cut), resolveCtl, the evaluator for the alignment and super controls with its log and rows; 2 tests.
 - 2026-12-15 FP14.civilcraft.50: C9 offset-alignment.js — the clean tables, the offset alignment built from a parent alignment / profile (pieces, exact Gauss lengths, chords, own stationing, elevations / slopes, key stations, profile samples / profile, facts); 4 tests.
 - 2026-12-15 FP14.civilcraft.49: C9 groundOfProject — the source's existing ground and extra surfaces as TIN points / faces; 1 test.

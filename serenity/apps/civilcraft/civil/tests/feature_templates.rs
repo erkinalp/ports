@@ -78,7 +78,7 @@ fn the_template_engine_and_its_examples() {
     let curb = ex.iter().find(|x| x.get("id").and_then(Value::as_str) == Some("ex-curb")).expect("curb");
     assert_eq!(curb.get("kind").and_then(Value::as_str), Some("pavement"));
     assert!(tp::template_problems(Some(curb)).is_empty(), "the curb has no problem: {:?}", tp::template_problems(Some(curb)));
-    let r = tp::eval_template(curb, None, 0.0, 100.0, None, None, None);
+    let r = tp::eval_template(curb, None, 0.0, 100.0, None, None, None, None);
     assert_eq!(r.problems.len(), 0, "{:?}", r.problems);
     let fl = r.pts.get("FL").cloned().unwrap_or(Value::Null);
     near(fl.get("o").and_then(Value::as_f64).unwrap_or(f64::NAN), 2.0, 1e-12, "flow line 2 ft out");
@@ -100,7 +100,7 @@ fn the_template_engine_and_its_examples() {
     // the end templates end on the ground; the wall is a wall component
     let wall = ex.iter().find(|x| x.get("id").and_then(Value::as_str) == Some("ex-wall")).expect("wall");
     assert_eq!(tp::end_kind(wall), Some("wall"));
-    let rw = tp::eval_template(wall, None, 0.0, 100.0, Some(&|o: f64| Some(if o > 0.5 { 102.0 } else { 100.0 })), None, None);
+    let rw = tp::eval_template(wall, None, 0.0, 100.0, Some(&|o: f64| Some(if o > 0.5 { 102.0 } else { 100.0 })), None, None, None);
     assert_eq!(rw.comps.len(), 1, "the wall's own component");
     assert_eq!(rw.comps[0].get("kind").and_then(Value::as_str), Some("wall"));
     near(rw.comps[0].get("h").and_then(Value::as_f64).unwrap_or(0.0), 2.0, 1e-9, "wall height 2 ft");
