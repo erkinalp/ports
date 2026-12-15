@@ -66,4 +66,48 @@ fn vase_body_profiles_and_sections() {
     let out = offset_ring(&ring, 0.1);
     assert!(out.len() == 4 && close(out[0][0], -0.1, 1e-9) && close(out[0][1], -0.1, 1e-9));
     assert!(max_rows(96, true) > 100);
+
+    // drain hole layout
+    let floor: Vec<[f64; 2]> = (0..96)
+        .map(|i| {
+            let a = core::f64::consts::TAU * i as f64 / 96.0;
+            [45.0 * a.cos(), 45.0 * a.sin()]
+        })
+        .collect();
+    let ang = |x: f64, y: f64| -> i64 { ((y.atan2(x) * 180.0 / core::f64::consts::PI + 360.0) % 360.0).round() as i64 };
+    let r1 = plan_holes(&json!({"mid": true, "midDia": 12, "count": 6, "dia": 6, "circle": 70, "start": 0}), &floor).unwrap().unwrap();
+    let ring1: Vec<&MadeHole> = r1.made.iter().filter(|h| h.x != 0.0 || h.y != 0.0).collect();
+    assert!(r1.made.len() == 7 && r1.left.is_empty() && r1.made[0].dia == 12.0, "middle 12 mm + 6 x 6 mm = seven");
+    assert!(
+        ring1.iter().all(|h| (h.x.hypot(h.y) - 35.0).abs() < 1e-6)
+            && ring1.iter().map(|h| ang(h.x, h.y)).collect::<Vec<_>>() == vec![0, 60, 120, 180, 240, 300],
+        "ring at 35 mm every 60 from 0"
+    );
+    let r2 = plan_holes(&json!({"mid": true, "midDia": 12, "count": 6, "dia": 6, "circle": 70, "start": 30}), &floor).unwrap().unwrap();
+    assert!(
+        r2.made.iter().filter(|h| h.x != 0.0 || h.y != 0.0).map(|h| ang(h.x, h.y)).collect::<Vec<_>>() == vec![30, 90, 150, 210, 270, 330],
+        "start angle 30 turns the ring by 30"
+    );
+    let r3 = plan_holes(&json!({"mid": false, "midDia": 0, "count": 25, "dia": 10, "circle": 40, "start": 0}), &floor).unwrap().unwrap();
+    assert!(
+        r3.made.len() + r3.left.len() == 25 && !r3.left.is_empty() && r3.made.len() > 1 && r3.left.iter().all(|x| x.why == "neighbour"),
+        "25 x 10 on 40: made with fewer, left out for neighbour"
+    );
+    let r4 = plan_holes(&json!({"mid": true, "midDia": 30, "count": 6, "dia": 10, "circle": 40, "start": 0}), &floor).unwrap().unwrap();
+    assert!(
+        r4.left.len() == 6 && r4.left.iter().all(|x| x.why == "middle") && r4.made.len() == 1,
+        "ring holes too near a big middle hole left out (middle)"
+    );
+    let r6 = plan_holes(&json!({"mid": false, "count": 3, "dia": 6, "circle": 130, "start": 0}), &floor).unwrap().unwrap();
+    assert!(r6.made.is_empty() && r6.left.iter().all(|x| x.why == "edge"), "a circle beyond the floor leaves every hole out (edge)");
+    assert!(plan_holes(&json!({"mid": false, "count": 26, "dia": 2}), &floor).is_err(), "more than 25 refused");
+    let old3 = normalize_holes(&json!({"count": 3, "dia": 8})).unwrap().unwrap();
+    assert!(!old3.mid && old3.count == 3 && old3.circle == 0.0);
+    let old1 = normalize_holes(&json!({"count": 1, "dia": 8})).unwrap().unwrap();
+    assert!(old1.mid && old1.count == 0 && old1.mid_dia == 8.0);
+    assert!(normalize_holes(&json!({})).unwrap().is_none());
+    assert!(
+        plan_holes(&json!({"mid": false, "count": 9, "dia": 60}), &floor).is_ok(),
+        "planning itself reports left-outs; the vase refuses when nothing fits"
+    );
 }

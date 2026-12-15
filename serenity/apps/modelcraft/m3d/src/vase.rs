@@ -316,3 +316,151 @@ pub fn offset_ring(p: &[[f64; 2]], d: f64) -> Vec<[f64; 2]> {
     }
     out
 }
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct HoleSettings {
+    pub mid: bool,
+    pub mid_dia: f64,
+    pub count: i64,
+    pub dia: f64,
+    pub circle: f64,
+    pub start: f64,
+}
+
+fn hole_num(o: &serde_json::Map<String, Value>, k: &str, d: f64) -> f64 {
+    o.get(k).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(d)
+}
+
+/// The hole settings in the current form {mid, midDia, count, dia, circle, start}; the old form {count, dia} is read as
+/// before: count 1 = the middle hole only, count n > 1 = n on the automatic circle and no middle hole. None when
+/// nothing is asked.
+pub fn normalize_holes(h: &Value) -> Res<Option<HoleSettings>> {
+    let Some(o) = h.as_object() else { return Ok(None) };
+    let new_form = o.contains_key("mid") || o.contains_key("circle") || o.contains_key("start") || o.contains_key("midDia");
+    let dia = hole_num(o, "dia", f64::NAN);
+    let r = if new_form {
+        HoleSettings {
+            mid: o.get("mid").and_then(Value::as_bool).unwrap_or(false),
+            mid_dia: hole_num(o, "midDia", dia),
+            count: hole_num(o, "count", 0.0).round() as i64,
+            dia,
+            circle: hole_num(o, "circle", 0.0),
+            start: hole_num(o, "start", 0.0),
+        }
+    } else {
+        let n = hole_num(o, "count", 0.0).round() as i64;
+        if n == 1 {
+            HoleSettings { mid: true, mid_dia: dia, count: 0, dia, circle: 0.0, start: 0.0 }
+        } else {
+            HoleSettings { mid: false, mid_dia: dia, count: n, dia, circle: 0.0, start: 0.0 }
+        }
+    };
+    if r.count > 25 {
+        return Err(refuse("holes", "at most 25 holes on the circle"));
+    }
+    if r.count < 0 || !(r.mid || r.count > 0) {
+        return Ok(None);
+    }
+    if r.mid && !(r.mid_dia >= 1.0) {
+        return Err(refuse("holes", "the middle hole must be at least 1 mm"));
+    }
+    if r.count > 0 && !(r.dia >= 1.0) {
+        return Err(refuse("holes", "the holes must be at least 1 mm"));
+    }
+    Ok(Some(r))
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct MadeHole {
+    pub x: f64,
+    pub y: f64,
+    pub dia: f64,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct LeftHole {
+    pub n: i64,
+    pub why: &'static str,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct HolePlan {
+    pub made: Vec<MadeHole>,
+    pub left: Vec<LeftHole>,
+    pub asked: i64,
+    pub min_r: f64,
+    pub circle: f64,
+}
+
+fn seg_dist2(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+    let (abx, aby) = (b[0] - a[0], b[1] - a[1]);
+    let l = abx * abx + aby * aby;
+    let t = if l > 0.0 { (((p[0] - a[0]) * abx + (p[1] - a[1]) * aby) / l).clamp(0.0, 1.0) } else { 0.0 };
+    (p[0] - a[0] - t * abx).hypot(p[1] - a[1] - t * aby)
+}
+
+/// Fit the holes on a floor outline (plan points about the origin). The middle hole first, then the ring in order from
+/// the start angle. A ring hole is left out when under 1 mm would stay to the floor edge ('edge'), the middle hole
+/// ('middle') or a hole made before it ('neighbour').
+pub fn plan_holes(holes: &Value, floor_plan: &[[f64; 2]]) -> Res<Option<HolePlan>> {
+    let Some(h) = normalize_holes(holes)? else { return Ok(None) };
+    let min_r = floor_plan.iter().map(|p| p[0].hypot(p[1])).fold(f64::INFINITY, f64::min);
+    let m = floor_plan.len();
+    let inside = |x: f64, y: f64| -> bool {
+        let mut c = false;
+        let mut j = m.saturating_sub(1);
+        for i in 0..m {
+            let (xi, yi) = (floor_plan[i][0], floor_plan[i][1]);
+            let (xj, yj) = (floor_plan[j][0], floor_plan[j][1]);
+            if (yi > y) != (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi {
+                c = !c;
+            }
+            j = i;
+        }
+        c
+    };
+    let room = |x: f64, y: f64| -> f64 {
+        if !inside(x, y) {
+            return -1.0;
+        }
+        let mut d = f64::INFINITY;
+        for i in 0..m {
+            d = d.min(seg_dist2([x, y], floor_plan[i], floor_plan[(i + 1) % m]));
+        }
+        d
+    };
+    let mut made: Vec<MadeHole> = Vec::new();
+    let mut left: Vec<LeftHole> = Vec::new();
+    let mut asked = 0i64;
+    let min_gap = 1.0;
+    if h.mid {
+        asked += 1;
+        if room(0.0, 0.0) >= h.mid_dia / 2.0 + min_gap {
+            made.push(MadeHole { x: 0.0, y: 0.0, dia: h.mid_dia });
+        } else {
+            left.push(LeftHole { n: 0, why: "edge" });
+        }
+    }
+    let rc = if h.circle > 0.0 { h.circle / 2.0 } else { ((min_r - h.dia / 2.0 - 1.0) * 0.55).max(0.0) };
+    let mut ring: Vec<MadeHole> = Vec::new();
+    for i in 0..h.count {
+        asked += 1;
+        let a = (h.start + 360.0 * i as f64 / h.count as f64) * core::f64::consts::PI / 180.0;
+        let (x, y) = (rc * a.cos(), rc * a.sin());
+        let n = i + 1;
+        let mut why: Option<&'static str> = None;
+        if room(x, y) < h.dia / 2.0 + min_gap {
+            why = Some("edge");
+        } else if h.mid && made.first().is_some_and(|q| q.x == 0.0 && q.y == 0.0) && x.hypot(y) - h.dia / 2.0 - h.mid_dia / 2.0 < min_gap {
+            why = Some("middle");
+        } else if ring.iter().any(|q: &MadeHole| (x - q.x).hypot(y - q.y) - h.dia < min_gap) {
+            why = Some("neighbour");
+        }
+        if let Some(w) = why {
+            left.push(LeftHole { n, why: w });
+        } else {
+            let q = MadeHole { x, y, dia: h.dia };
+            ring.push(q.clone());
+            made.push(q);
+        }
+    }
+    Ok(Some(HolePlan { made, left, asked, min_r, circle: 2.0 * rc }))
+}

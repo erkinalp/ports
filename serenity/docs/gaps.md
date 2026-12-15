@@ -152,8 +152,9 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `vase-solid.js`: BODIES/SECTIONS/PATTERNS, max_rows (triangle limit), the monotone cubic body profile with
   Fritsch–Carlson controls, drawn profiles (3–12 points, clamped/held at wall + 1), the width/rows sampling, the
   cross-sections round/polygon/star/wave/outline (with the twice-crossed outline refusal) and offset_ring mitres; the
-  JS body/section assertions are ported in `m3d/tests/vase.rs`. Open: vaseSolid's rings/pattern mesh, drain-hole
-  planning, saucerSolid and lidSolid.
+  JS body/section assertions are ported in `m3d/tests/vase.rs`. FP14.modelcraft.34 adds drain-hole planning (`normalize_holes` current and old forms, `plan_holes` middle hole,
+  ring from the start angle at the circle radius, left-out reasons edge/middle/neighbour, 25-hole limit; assertions in
+  `m3d/tests/vase.rs`). Open: vaseSolid's rings/patterns mesh and cut of the holes, saucerSolid and lidSolid.
 - **ModelCraft picture frame base (FP14.modelcraft.28, 0.14 MW.463).** `cc_m3d::pictureframe` ports the base of
   `picture-frame-solid.js`: the nine profiles, `section_of` (rabbet, edge treatments square/chamfer/round/bead/step,
   overhang flattening at maxOverhang, self-crossing refusal, overhang angle/bridge), the outline family (rect, rounded,

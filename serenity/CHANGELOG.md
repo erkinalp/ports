@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 34
+
+- `FP14.modelcraft.34`: the vase's **drain-hole layout** (0.13 MW.101): `normalize_holes` (current {mid, midDia, count,
+  dia, circle, start} and the older {count, dia} form; count 1 is the middle hole; more than 25 refused) and
+  `plan_holes` (the middle hole first, the ring every 360/count degrees from the start angle at the typed or automatic
+  circle, leaving holes out with reason edge/middle/neighbour, returning the asked count, made holes, left-outs, min
+  radius and circle); the JS hole-layout assertions extended in `m3d/tests/vase.rs`. Open: vaseSolid's mesh, the cut of
+  the holes, saucerSolid and lidSolid.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 33
 
 - `FP14.modelcraft.33`: the vase and pot **body profile and sections** (0.13 MW.101): `cc_m3d::vase` with BODIES,
