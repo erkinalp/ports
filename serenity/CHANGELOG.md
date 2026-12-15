@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 67
+
+- `FP14.modelcraft.67`: swept solid's **keepSolid** (0.14 MW.122): `cc_m3d::wrap::keep_solid` builds the group of faces
+  with `solid_from_tris` first, reads the result back as closed with the triangles' volume (0.1 %), falls back to the
+  triangles kept as a mesh group, softens at 30°; None when neither is closed. Test: a cube's swept triangles are kept
+  as a closed group with the cube's volume and an open shell is refused. Open: the swept-solid dialog/UI.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 66
 
 - `FP14.modelcraft.66`: the sweep **output shell tidy** (0.14 MW.122): `clean_tris` welds the result triangles by corner

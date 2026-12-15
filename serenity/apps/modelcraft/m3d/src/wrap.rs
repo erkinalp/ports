@@ -144,6 +144,77 @@ fn solid_from_tris(model: &mut Model, tris: &[[P3; 3]], name: &str) -> Option<St
     Some(id)
 }
 
+/// `keepSolid(model, tris, name)` of swept-solid.js: a new group definition of faces from the swept triangles — the
+/// kernel's `solidFromTris` first, else the triangles kept as a mesh group, both only when the faces read closed and
+/// their volume is the triangles' volume within 0.1 %. None when neither can be kept.
+pub fn keep_solid(model: &mut Model, tris: &[[P3; 3]], name: &str) -> Option<String> {
+    if tris.is_empty() {
+        return None;
+    }
+    let want = volume_of(tris);
+    let good = |model: &Model, id: &str| -> bool {
+        let Some(d) = model.defs.get(id) else { return false };
+        let info = solid_info(d);
+        if !info.closed || !info.volume.is_some_and(|v| (v - want).abs() <= want.abs() * 1e-3 + 1e-15) {
+            return false;
+        }
+        let mut tris_out: Vec<[P3; 3]> = Vec::new();
+        for f in d.faces.values() {
+            for t in face_tris(d, f) {
+                let p: Vec<P3> = t.iter().filter_map(|&v| d.verts.get(v).copied()).collect();
+                if let (Some(a), Some(b), Some(c)) = (p.first(), p.get(1), p.get(2)) {
+                    tris_out.push([*a, *b, *c]);
+                }
+            }
+        }
+        // closed as the next tool will read it (every edge shared once each way)
+        use std::collections::{HashMap, HashSet};
+        let mut seen: HashMap<(i64, i64, i64), u32> = HashMap::new();
+        let key = |q: P3| -> (i64, i64, i64) { (js::round(q[0] * 1e6) as i64, js::round(q[1] * 1e6) as i64, js::round(q[2] * 1e6) as i64) };
+        let mut vid = |q: P3| -> u32 {
+            let n = seen.len() as u32;
+            *seen.entry(key(q)).or_insert(n)
+        };
+        let mut edges: HashSet<(u32, u32)> = HashSet::new();
+        for t in &tris_out {
+            let v = [vid(t[0]), vid(t[1]), vid(t[2])];
+            for i in 0..3 {
+                let (a, b) = (v[i], v[(i + 1) % 3]);
+                if a == b || !edges.insert((a, b)) {
+                    return false;
+                }
+            }
+        }
+        !tris_out.is_empty() && edges.iter().all(|&(a, b)| edges.contains(&(b, a)))
+    };
+    if let Some(id) = solid_from_tris(model, tris, name) {
+        if good(model, &id) {
+            return Some(id);
+        }
+        model.defs.delete(&id);
+    }
+    if tris.len() > SOLID_MAX_FACES {
+        return None;
+    }
+    let g = |x: f64| js::round(x * 1e6) / 1e6;
+    let mut polys: Vec<Value> = Vec::with_capacity(tris.len());
+    for t in tris {
+        polys.push(Value::Array(
+            t.iter().map(|p| Value::Array(vec![Value::from(g(p[0])), Value::from(g(p[1])), Value::from(g(p[2]))])).collect(),
+        ));
+    }
+    let id = crate::mesh::mesh_def(model, &polys, Some(name), "group", &[]);
+    if !good(model, &id) {
+        model.defs.delete(&id);
+        return None;
+    }
+    if let Some(d) = model.defs.get_mut(&id) {
+        let eids: Vec<f64> = d.edges.keys().collect();
+        soften_edges(d, &eids, 30.0);
+    }
+    Some(id)
+}
+
 /// `place(tris, {keep, iids, fids, eids})` of Wrap: one new group of faces placed in the open group (call inside
 /// `Model::change`); `keep` false replaces the selected originals. → the new placement's id.
 #[allow(clippy::too_many_arguments)]
