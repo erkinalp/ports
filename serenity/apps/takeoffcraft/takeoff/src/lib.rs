@@ -49,6 +49,7 @@ pub mod formula;
 pub mod geom;
 pub mod i18n;
 pub mod junctions;
+pub mod curtains;
 pub mod jv;
 pub mod legend;
 pub mod lencalc;

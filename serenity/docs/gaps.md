@@ -83,6 +83,23 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.9, curtains and blinds (`quantities/curtains.js`, 0.13 MW.54), done.** `cc_takeoff::curtains`: CURTAIN_FORMAT,
+  CHOICES, ENDS, FITS, CURTAIN_DEFAULTS (past 150, above 100, end floor, below 150, floorGap 10, fullness 2, fabricWidth
+  1400, hem 150, heading 100, sideHem 50, hookSpacing 100, shareGap 300, pair false, blind inside/50/75/5);
+  `choice_for(doc, win)` (doc.windows key in CHOICES else door ? none : curtain); `clean_curtain_settings` (each field a
+  number in its range — lengths 0..1e5 with fabricWidth/hookSpacing above 0, fullness above 0 up to 10 — else the default;
+  end/fit words; pair only when `=== true`); `empty_curtains`; `clean_curtains` → { doc, errors: [{code, at}] } (format
+  error stops; a key empty or > 64 UTF-16 gives 'window' with the key sliced to 40; a non-choice gives 'choice');
+  `group_rods` (windows of one wall sorted by offset then width, sharing when the gap < shareGap, rod rounded from
+  right − left + 2·past, top the highest sill+height, sill the lowest); `curtain_for` (group or single window; rodHeight
+  capped at the room's height when present; hangsTo floor/sill/below; drop; widths = max(n, ceil((rod·fullness +
+  2·sideHem·n)/fabricWidth)) rounded up to a multiple of n when n > 1; cut, fabric, tape, hooks = ceil(tape/hookSpacing)
+  + n; panels); `blind_for` (over: width+2·side/height+top, else width−2·inset clamped at 0/height); `curtain_rows`
+  (rooms → edges → openings with a key, wall order, curtain groups then blinds, each with its sums). 1 test
+  (`tests/curtains.rs`) pinned against the JS module run under node (constants, 4 settings cases, empty, 4 clean cases
+  with errors, choiceFor, 2 groups, 6 curtainFor cases, 3 blindFor, curtainRows with a door and a keyless opening, empty
+  rooms).
+
 - **K.9, wallpaper rolls (`quantities/rolls.js`, 0.13 MW.53), done.** `cc_takeoff::rolls`: MATCHES (none/straight/half),
   `clean_rolls` ({width, length, repeat, match, trim}; width (0, 1e5], length (0, 1e8], repeat/trim [0, 1e5], match absent →
   none); `strips_for(room, finish, start_edge, zones)` — the walk from the start edge (integer > 0 < n else 0) in strips
