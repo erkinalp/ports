@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 42
+
+- `FP14.modelcraft.42`: the remaining **vase assertions** (0.13 MW.101): the polygon-8-to-round twist-90 case (mouth ring
+  of 96 at radius ~35, turned a quarter), the star case (closed, thinnest under the wall at the tips, a star mouth for
+  the lip), ribs/rings/diamond patterns closed with the ribs wall check, and the star and plain lids; extended in
+  `m3d/tests/vase.rs`.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 41
 
 - `FP14.modelcraft.41`: the **Wood joint dialog** (0.13 MW.106): `mcwoodjoint.rs`, `model.edit=woodjoint` (and

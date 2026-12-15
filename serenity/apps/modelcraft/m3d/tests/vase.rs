@@ -170,6 +170,62 @@ fn vase_solid_base_meshes() {
         "more levels than the triangle limit allows refused"
     );
     assert!(vase_solid(&VaseOpts { rows: 100.0, n: 96.0, ..base_opts() }, None).unwrap().tris.len() <= MAX_TRIS);
+
+    // the remaining option cases of the JS test
+    let tw = vase_solid(
+        &VaseOpts {
+            section: "polygon".into(),
+            section_opt: json!({"sides": 8}),
+            top: "round".into(),
+            top_opt: json!({}),
+            twist: 90.0,
+            ..base_opts()
+        },
+        None,
+    )
+    .unwrap();
+    assert!(closed(&tw.tris, 1e5) == 0 && tw.stats.volume > 0.0, "polygon 8 to round, twist 90: closed");
+    assert!(
+        tw.rings.top.len() == 96 && (tw.rings.top[0][0].hypot(tw.rings.top[0][1]) - 35.0).abs() < 1.2,
+        "twist: a ring of 96 points at the mouth, radius ~35"
+    );
+    assert!(
+        (tw.rings.top[0][1].atan2(tw.rings.top[0][0]) - core::f64::consts::FRAC_PI_2).abs() < 0.05,
+        "twist 90: the mouth ring is turned a quarter (first point at 90 deg)"
+    );
+    let st = vase_solid(
+        &VaseOpts {
+            section: "star".into(),
+            section_opt: json!({"points": 8, "depth": 0.6}),
+            top: "star".into(),
+            top_opt: json!({"points": 8, "depth": 0.6}),
+            ..base_opts()
+        },
+        None,
+    )
+    .unwrap();
+    assert!(closed(&st.tris, 1e5) == 0, "star: closed, outward");
+    let thin = st.stats.thinnest.unwrap_or(f64::NAN);
+    assert!(thin < 1.97 && thin > 0.3, "star: the real thinnest wall is measured ({thin}), under the wall at the tips");
+    let spread = st.rings.inner_top.as_ref().unwrap().iter().map(|p| p[0].hypot(p[1])).fold(f64::NEG_INFINITY, f64::max)
+        - st.rings.inner_top.as_ref().unwrap().iter().map(|p| p[0].hypot(p[1])).fold(f64::INFINITY, f64::min);
+    assert!(spread > 5.0, "star vase: the mouth is a star (the lip follows it)");
+    for (name, o) in [
+        ("ribs 24", VaseOpts { pattern: "ribs".into(), pat_count: 24.0, pat_depth: 2.0, ..base_opts() }),
+        ("rings", VaseOpts { pattern: "rings".into(), pat_count: 6.0, pat_depth: 1.5, ..base_opts() }),
+        ("diamond", VaseOpts { pattern: "diamond".into(), pat_count: 12.0, pat_depth: 1.5, ..base_opts() }),
+    ] {
+        let r = vase_solid(&o, None).unwrap();
+        assert!(closed(&r.tris, 1e5) == 0 && r.stats.volume > 0.0, "vase {name}: closed, outward");
+        if name == "ribs 24" {
+            assert!(r.stats.thinnest.unwrap_or(0.0) >= 2.0 - 0.1, "ribs 24 depth 2 on a round section: thinnest not under wall - 0.1");
+        }
+    }
+    // a star lid: the lip follows the star mouth
+    let sl = lid_solid(&st, &LidOpts { gap: 0.4, lip_depth: 8.0, cap: 2.4, knob: true, knob_dia: 16.0, knob_height: 10.0 }).unwrap();
+    assert!(closed(&sl.tris, 1e5) == 0 && volume_tris(&sl.tris) > 0.0, "lid with knob on a star vase: closed, outward");
+    let ln = lid_solid(&res["belly round hollow"], &LidOpts::default()).unwrap();
+    assert!(closed(&ln.tris, 1e5) == 0 && volume_tris(&ln.tris) > 0.0, "lid without a knob: closed, outward");
 }
 
 #[test]
