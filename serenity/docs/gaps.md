@@ -181,9 +181,15 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `dropFromSubs` of `asm-sub-read.js`) — empty groups go and their children take the parent, ties of missing instances and
   map entries whose `to` is gone go, a root that left becomes the first tied member (or the first member) and the ties are
   recomputed from it (`rigid_inverse` × `mat_mul`), and the `subs` key goes when empty; 1 test; 130 cc-part tests. Open:
-  the rest of the sub-assembly editing (`asm-sub.js`: `insertSub`, `extractSub`, `copySub`, `updateSub`, `dissolveSub`,
-  `removeSub`, `renameSub`, `unlinkSub`, `sourceHash` / `editedHere` / `treeRows` / `bomTree`), the other preserved
-  blocks, `fileHash` /
+  FP14.partcraft.53: the sub-assembly editing that does not need the merge / groups / couplings modules — `unlink_sub`,
+  `rename_sub` (instance names 80, joint / coupling names 60, inner groups 80), `tree_rows` (sub / inst rows and depths),
+  `remove_sub` (take_out of instances, their view steps, clash pairs and stackup links; joints touching the group;
+  `prune_couplings` by the joint's allowed values; `drop_from_subs`; unused parts; `app.asm.keep_one` for the whole
+  assembly), `dissolve_sub` (places from the world, the parent's new ties from its root, members and children re-parented,
+  couplings too, group removed), `hash_of` / `source_hash` / `edited_here` (FNV-1a over the stable sorted JSON, part keys
+  through `read_part` + `to_json`); 1 test; 131 cc-part tests. Open: `insertSub`, `extractSub`, `copySub`, `updateSub`
+  (merge of parts / instances / joints / couplings / inner groups, rigid ties, maps), `bomTree` / `bomTreeCsv` (BOM by
+  sub-assembly, needs `bomRows` / groups), the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
   `csvText`, contact pairs / job, other `asm-*` modules.
 

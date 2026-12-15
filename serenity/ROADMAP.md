@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.partcraft.53: sub-assembly editing — unlink/rename/treeRows/remove/dissolve and hashOf/sourceHash/editedHere; 1 test (131 cc-part tests).
 - 2026-12-15 FP14.partcraft.52: `asm_sub::drop_from_subs` (empty groups, gone ties / roots / map entries, ties recomputed); 1 test (130 cc-part tests).
 - 2026-12-15 FP14.partcraft.51: sub-assembly reader (`asm_sub`) and `read_assembly` reading `subs`; 1 test (129 cc-part tests).
 - 2026-12-15 FP14.partcraft.50: assembly state behaviours — capture/update/rename/delete/keep-colors/apply/match/drop; 1 test (128 cc-part tests).
