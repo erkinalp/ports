@@ -764,6 +764,22 @@ baseline is listed here.
   undo paths), the reference-alignment ground replace (`project.replaceRefSurfaces`), and the offset alignments /
   point controls.
 
+- **Offset alignments (FP14.civilcraft.50).** `cc_civil::offset_alignment` is `offset-alignment.js` (the DOM-free model):
+  `clean_hz` / `clean_vt` / `clean_offset_alignment` (the plan and profile tables sorted, the bad rows and unknown keys
+  dropped, the transition names, the positive widen, the parent id, the from / to / start, an `on: false`); the offset
+  alignment built from a parent `Alignment` and parent `Profile`: the entries expanded (a widening becomes a flat run and
+  the change), the offset line's pieces cut at the parent's element boundaries, the straight (chord) run, the curvature
+  of a line / arc, the constant-speed cases and the exact length by 8-point Gauss–Legendre, the refusal of an offset
+  past the centre of a curve, the own start / end / length, `offset_at` / `at_parent_station` / `point_at` /
+  `elevation_at` / `elevation_at_parent` / `slope_at_parent` (the cross-slope table, the own elevation profile built
+  with `build_profile`, the parent's profile plus slope × offset), `station_of_parent` / `parent_station_of` (Newton on
+  the Gauss length), `key_stations`, `profile_samples`, `to_profile`, `facts`. 4 tests
+  (`apps/civilcraft/civil/tests/offset_alignment.rs`) selected from test-civilcraft-offset-alignment-1204: the straight
+  offset / taper / S curve / widening, the concentric arc offsets and the own stationing / range, the vertical cross
+  slopes and the elevation table, and the cleaner / bad tables. Open: `stationOffsetAt`, `polyline`, `toAlignment` and
+  the project install (`offsetAlignments()` / `offsetDeps()`), the spiral parent kinds, and the remaining JS test
+  assertions; point controls (`point-controls.js`) build on this.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

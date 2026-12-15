@@ -28,6 +28,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **C9 offset-alignment.js** (`FP14.civilcraft.50`): the untrusted plan / profile tables, the offset alignment built from a
+  parent alignment and profile (widening, taper, S curve, chord, Gauss lengths, own stationing, elevations and cross
+  slopes, key stations, profile samples / profile, facts); 4 tests from the offset-alignment test.
 - **C9 groundOfProject** (`FP14.civilcraft.49`): the source's existing ground and extra surfaces as TIN points / faces, with
   their roles and names; 1 test.
 - **C9 junction-corner.js** (`FP14.civilcraft.48`): the return radius and turn defaults, the untrusted returns / turns, the
