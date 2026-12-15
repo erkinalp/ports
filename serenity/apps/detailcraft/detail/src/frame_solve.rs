@@ -565,6 +565,73 @@ pub fn rcm(nn: usize, adj: &[Vec<usize>]) -> Vec<usize> {
     order
 }
 
+fn gacc() -> f64 {
+    9806.65
+}
+/// `loadSet(prep, entries)`: node forces (6 per node) and local member load pieces for scaled case entries.
+pub fn load_set(prep: &Value, entries: &Value) -> Value {
+    let nn = prep.get("nn").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let mut node_f = vec![0.0f64; 6 * nn];
+    let mem = prep.get("mem").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut mem_loads: Vec<Vec<Value>> = vec![Vec::new(); mem.len()];
+    let model = prep.get("model").cloned().unwrap_or(json!({}));
+    let members = model.get("members").and_then(Value::as_array).cloned().unwrap_or_default();
+    let idx = |id: &str| -> Option<usize> {
+        if let Some(i) = prep.pointer(&format!("/idx/{id}")).and_then(Value::as_u64) {
+            return Some(i as usize);
+        }
+        model.get("nodes").and_then(Value::as_array).into_iter().flatten().position(|n| n.get("id").and_then(Value::as_str) == Some(id))
+    };
+    for entry in entries.as_array().into_iter().flatten() {
+        let c = entry.get("c").cloned().unwrap_or(json!({}));
+        let f = entry.get("f").and_then(Value::as_f64).unwrap_or(1.0);
+        let sw = c.get("selfWeight").and_then(Value::as_f64).unwrap_or(0.0);
+        if sw != 0.0 {
+            for (k, e) in mem.iter().enumerate() {
+                let rho = e.get("rho").and_then(Value::as_f64).unwrap_or(0.0);
+                let a = e.get("A").and_then(Value::as_f64).unwrap_or(0.0);
+                let w = -sw * f * rho * 1e-9 * a * gacc();
+                if w != 0.0 {
+                    let ax = e.get("ax").cloned().unwrap_or(Value::Null);
+                    for pz in pieces(&json!({ "type": "udl", "dir": "Z", "w": w }), &ax) {
+                        if let Some(slot) = mem_loads.get_mut(k) {
+                            slot.push(pz);
+                        }
+                    }
+                }
+            }
+        }
+        for l in c.get("loads").and_then(Value::as_array).into_iter().flatten() {
+            if l.get("type").and_then(Value::as_str) == Some("node") {
+                if let Some(n) = l.get("node").and_then(Value::as_str).and_then(idx)
+                    && let Some(ff) = l.get("F").and_then(Value::as_array)
+                {
+                    for d in 0..6 {
+                        node_f[6 * n + d] += f * ff.get(d).and_then(Value::as_f64).unwrap_or(0.0);
+                    }
+                }
+                continue;
+            }
+            let Some(mid) = l.get("member").and_then(Value::as_str) else { continue };
+            let Some(k) = members.iter().position(|m| m.get("id").and_then(Value::as_str) == Some(mid)) else { continue };
+            let scaled = if l.get("type").and_then(Value::as_str) == Some("point") {
+                json!({ "type": "point", "dir": l.get("dir"), "a": l.get("a"), "P": gv(l, "P") * f })
+            } else {
+                let w = gv(l, "w");
+                let w2 = l.get("w2").and_then(Value::as_f64).unwrap_or(w);
+                json!({ "type": "udl", "dir": l.get("dir"), "a": l.get("a"), "b": l.get("b"), "w": w * f, "w2": w2 * f })
+            };
+            let ax = mem.get(k).and_then(|e| e.get("ax")).cloned().unwrap_or(Value::Null);
+            for pz in pieces(&scaled, &ax) {
+                if let Some(slot) = mem_loads.get_mut(k) {
+                    slot.push(pz);
+                }
+            }
+        }
+    }
+    json!({ "nodeF": node_f, "memLoads": mem_loads })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -681,5 +748,25 @@ mod tests {
         assert_eq!(cp[4], 0.0);
         let order = rcm(3, &[vec![1], vec![0, 2], vec![1]]);
         assert_eq!(order.len(), 3);
+        let ax = json!({ "L": 1000.0, "ex": [1.0, 0.0, 0.0], "ey": [0.0, 1.0, 0.0], "ez": [0.0, 0.0, 1.0] });
+        let prep = json!({
+            "nn": 2, "idx": { "n1": 0, "n2": 1 },
+            "model": { "nodes": [{ "id": "n1" }, { "id": "n2" }], "members": [{ "id": "e1" }] },
+            "mem": [{ "ax": ax, "rho": 7850.0, "A": 9000.0 }]
+        });
+        let entries = json!([{ "f": 2.0, "c": { "selfWeight": 0.0, "loads": [
+            { "type": "node", "node": "n2", "F": [0.0, 0.0, -1000.0, 0.0, 0.0, 0.0] },
+            { "type": "udl", "member": "e1", "dir": "Z", "w": -10.0 }
+        ] } }]);
+        let ls = load_set(&prep, &entries);
+        assert_eq!(ls["nodeF"].as_array().map_or(0, Vec::len), 12);
+        assert_eq!(ls["nodeF"][8].as_f64(), Some(-2000.0));
+        assert_eq!(ls["memLoads"][0].as_array().map_or(0, Vec::len), 1);
+        assert_eq!(ls["memLoads"][0][0]["comp"], json!(2));
+        assert_eq!(ls["memLoads"][0][0]["w1"].as_f64(), Some(-20.0));
+        let entries2 = json!([{ "f": 1.0, "c": { "selfWeight": 1.0, "loads": [] } }]);
+        let ls2 = load_set(&prep, &entries2);
+        let w = -7850.0 * 1e-9 * 9000.0 * 9806.65;
+        assert!((ls2["memLoads"][0][0]["w1"].as_f64().unwrap_or(0.0) - w).abs() < 1e-6);
     }
 }

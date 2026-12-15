@@ -23,6 +23,7 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.64`: frame-solve loadSet (node forces + member load pieces) (0.9/0.10).
 - `FP14.detailcraft.63`: frame-solve static condensation, condensed loads and RCM ordering (0.9/0.10).
 - `FP14.detailcraft.62`: frame-solve localK and geometric stiffness addGeometric (0.9 SU.1056).
 - `FP14.detailcraft.61`: frame-solve equivalentLoads and local load pieces (0.9/0.10).
