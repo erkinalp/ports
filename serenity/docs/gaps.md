@@ -235,6 +235,14 @@
   `write_xlsx(sheets, title, compress, now_ms, zone)` keeps its signature and uses creator 'CadCraft', currency '$',
   the workbook and zip dated now. One test (`tests/xlsx_shared.rs`) pinned to the JS module's exact bytes (compress
   off, TZ=UTC), the STYLE table, the formula-looking text cases, the sheet names, the refs and the filter range.
+- **lencalc (0.6 DF.3, shared `lib/lencalc`), done.** `cc_markup::lencalc` is the canonical `lencalc.js`: `calc(src, atom,
+  opt)` → { ok, value, unit, plain } | { ok: false, code, pos, text } (the expression grammar, unary signs, mixed
+  lengths via the host's atom reader, optional name lookup with the name/broken codes and a leading "=", plain
+  numbers scaled by `plain`, the maxLength/maxDepth/plain limits), `names_in`, `has_arithmetic` and the codes
+  (char, end, paren, extra, length, divide, deep, long, area, ratio, function, number). 3 tests (`tests/lencalc.rs`)
+  pinned against the JS module run under node (mixed lengths, units/operators, error codes and positions, name
+  lookup, namesIn, hasArithmetic).
+
 - **M.14 (in part), the worksheet formula language (`worksheet.js`, 0.8 LA.8).** `cc_markup::worksheet` — the tokenizer
   (`tokenize`), the precedence parser `parse_expr` (operators + - * / % ^ & = <> < <= > >=, unary minus, fields by
   name or in brackets, the 16 functions; the token/expression/depth limits; the parse error messages "<code> at <pos>":

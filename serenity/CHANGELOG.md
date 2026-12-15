@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: length arithmetic
+
+- **`cc_markup::lencalc`** (the canonical `lencalc.js`, 0.6 DF.3): `calc`, `names_in`, `has_arithmetic`, the error codes.
+- **Tests**: `apps/markupcraft/markup/tests/lencalc.rs` — 3 tests against the JS oracle. The full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: formula columns for the table engine
 
 - **`cc_markup::tables_formula`** (`tables/formula.js`, the shared canonical module): `clean_formulas`, `names_of`,
