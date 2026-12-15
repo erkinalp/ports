@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 81
+
+- `FP14.modelcraft.81`: **cc-nurbs surface core** (0.8 SU.747b): `cc_m3d::nurbs_surface` ports cleanSurface (nurbs.err.*
+  codes), domainU/domainV, hgrid, fromHGrid, point (A4.3), derivs (A3.6/A4.4 with the homogeneous quotient), normal (Su×Sv
+  with the collapsed-edge limits and interior fallback), forms (E,F,G,L,M,N), curvature (K,H,k1,k2 and principal
+  directions), normalCurvature and isoCurve; test checks a flat bilinear patch (point, derivatives, normal, forms,
+  curvature 0, normal curvature 0, iso-curves along u/v, hgrid roundtrip, degree/cv-count codes). Open: surface
+  insertKnot/refine/elevate/split/area/closestPoint/tessellate, edges/construct/fit, maps/comb/isoLines/deviation and the
+  meshes.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 80
 
 - `FP14.modelcraft.80`: **cc-nurbs join** (0.8 SU.747b): `join(curves, tol)` joins curves end to start (turning each next
