@@ -21,6 +21,24 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 102
+
+- `FP14.modelcraft.102`: **Mesh workspace core** (0.7 MD.1): new `cc_m3d::mesh_ws` ports app/mesh.js — the column-based
+  half-edge storage (P/vHe/vFl, hV/hNx/hPv/hTw/hF/hFl, fHe/fFl/fMat), reserve growth, journaled writes, dead/flag and
+  count queries, faceCorners/faceVerts/outgoing/findHe/isBoundaryVert/fixV, addVertex/addFace (validation: bad,
+  nonmanifold; twin pairing, sharp/seam and edge attributes carried), removeFaces + splitFans (fans split with copied
+  vertex layers), replaceFaces (remove then add, opening pairs, edge/face/corner/edge layers and flags, vertex fan
+  splitting), setEdgeFlag/setFaceFlag/setVertFlag/setFaceMat, paints, the attribute API (add/remove/has/info/names/array/
+  get/set, uv/setUv), Newell normals/area/center/planar, triangulate (triangles and quads directly, larger faces fan —
+  earcut open), cornerNormals (custom normal layer, flat, sharp-split fans), bounds, info, and the delta undo journal
+  (begin/end/cancel/goto/hasState/stateCount/journalBytes/gc with paint and attribute ops). JS-ORACLE TEST (node against
+  app/mesh.js at the tag): cube counts 8/12/24/6, findHe(0,1)=8, twin sharp, uv [0.25,0.5], normal (0,0,-1), center
+  (0.5,0.5,0), info area 6 volume 1 tris 12; removeFaces([0]) gives 8 verts/5 faces/4 boundary/open; undo state 1
+  (8,5,4) -> state 0 (8,6,0) -> state 1 (8,5,4), moved pos (2,3,4); replaceFaces splitting a quad into four triangles
+  creates faces 6..9, no split vertices, 9 verts/9 faces/closed. Open: toJSON/fromJSON/_bulk, appendMesh, clone,
+  toArrays/toState, earcut n-gons; then lassoPick/picker/camera, sculpt, UV, sets, modifiers applyMod/evaluate,
+  decimateTris/nearestOnTris, mesh curves, divide, shading, remesh, primitives.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 101
 
 - `FP14.modelcraft.101`: **mesh modifier geometry helpers** (0.7 MD.3): `cc_m3d::mesh_modifiers` ports the parts of
