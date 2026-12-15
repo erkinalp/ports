@@ -596,6 +596,106 @@ pub fn read_round(surfs: &[serde_json::Value], n: usize, tri_surf: &[i64]) -> Op
     Some((out, tri_surf.to_vec()))
 }
 
+fn b64_decode(s: &str) -> Result<Vec<u8>, ()> {
+    let mut out = Vec::new();
+    let mut acc = 0u32;
+    let mut bits = 0u32;
+    for ch in s.bytes() {
+        let v = match ch {
+            b'A'..=b'Z' => ch - b'A',
+            b'a'..=b'z' => ch - b'a' + 26,
+            b'0'..=b'9' => ch - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            b'=' => break,
+            _ => return Err(()),
+        };
+        acc = (acc << 6) | u32::from(v);
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((acc >> bits) & 0xff) as u8);
+        }
+    }
+    Ok(out)
+}
+
+/// `encodeMesh({positions, indices, round})`: the repaired mesh as the part file keeps it — counts, base64 float32
+/// vertices, base64 uint32 indices, and with a round the checked surfaces `s` and per-triangle numbers `f`.
+pub fn encode_mesh(positions: &[f64], indices: &[u32], round: Option<(&[serde_json::Value], &[i64])>) -> serde_json::Value {
+    let nv = positions.len() / 3;
+    let nt = indices.len() / 3;
+    let vb: Vec<u8> = positions.iter().flat_map(|x| (*x as f32).to_le_bytes()).collect();
+    let ib: Vec<u8> = indices.iter().flat_map(|x| x.to_le_bytes()).collect();
+    let mut out = serde_json::json!({
+        "nv": nv, "nt": nt, "v": crate::script5::base64(&vb), "i": crate::script5::base64(&ib)
+    });
+    if let Some((surfs, tri)) = round
+        && let Some((s, f)) = read_round(surfs, nt, tri)
+    {
+        let fb: Vec<u8> = f.iter().flat_map(|x| (*x as i32).to_le_bytes()).collect();
+        crate::jv::set(&mut out, "s", serde_json::Value::Array(s));
+        crate::jv::set(&mut out, "f", crate::script5::base64(&fb).into());
+    }
+    out
+}
+
+/// A kept mesh, read back.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DecodedMesh {
+    pub positions: Vec<f64>,
+    pub indices: Vec<u32>,
+    pub round: Option<(Vec<serde_json::Value>, Vec<i64>)>,
+}
+
+/// `decodeMesh(m)`: the mesh a part file keeps, checked as untrusted — counts against the data, every index in
+/// range, every number finite; anything wrong is `mesh.err.kept_bad`.
+pub fn decode_mesh(m: &serde_json::Value) -> Result<DecodedMesh, MeshError> {
+    let bad = || MeshError::key("mesh.err.kept_bad");
+    let int = |k: &str| m.get(k).and_then(|x| x.as_f64()).filter(|x| x.is_finite() && x.fract() == 0.0);
+    let nv = int("nv").filter(|x| *x >= 3.0 && *x <= (3 * MAX_TRIS) as f64).ok_or_else(bad)? as usize;
+    let nt = int("nt").filter(|x| *x >= 1.0 && *x <= MAX_TRIS as f64).ok_or_else(bad)? as usize;
+    let vs = m.get("v").and_then(|x| x.as_str()).ok_or_else(bad)?;
+    let is = m.get("i").and_then(|x| x.as_str()).ok_or_else(bad)?;
+    let blen = |bytes: usize, groups: usize| 4usize.saturating_mul((bytes.saturating_add(groups - 1)) / groups);
+    if vs.len() != blen(nv * 12, 3) || is.len() != blen(nt * 12, 3) {
+        return Err(bad());
+    }
+    let vb = b64_decode(vs).map_err(|_| bad())?;
+    let ib = b64_decode(is).map_err(|_| bad())?;
+    if vb.len() != nv * 12 || ib.len() != nt * 12 {
+        return Err(bad());
+    }
+    let mut positions = Vec::with_capacity(nv * 3);
+    for k in 0..nv * 3 {
+        let x = f64::from(f32::from_le_bytes([vb[k * 4], vb[k * 4 + 1], vb[k * 4 + 2], vb[k * 4 + 3]]));
+        if !x.is_finite() {
+            return Err(bad());
+        }
+        positions.push(x);
+    }
+    let mut indices = Vec::with_capacity(nt * 3);
+    for k in 0..nt * 3 {
+        let x = u32::from_le_bytes([ib[k * 4], ib[k * 4 + 1], ib[k * 4 + 2], ib[k * 4 + 3]]);
+        if x as usize >= nv {
+            return Err(bad());
+        }
+        indices.push(x);
+    }
+    let mut round = None;
+    if let (Some(sv), Some(fs)) = (m.get("s").and_then(|x| x.as_array()), m.get("f").and_then(|x| x.as_str()))
+        && fs.len() == blen(nt * 4, 3)
+        && let Ok(fb) = b64_decode(fs)
+        && fb.len() == nt * 4
+    {
+        let tf: Vec<i64> = (0..nt)
+            .map(|k| i64::from(i32::from_le_bytes([fb[k * 4], fb[k * 4 + 1], fb[k * 4 + 2], fb[k * 4 + 3]])))
+            .collect();
+        round = read_round(sv, nt, &tf);
+    }
+    Ok(DecodedMesh { positions, indices, round })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -718,5 +818,23 @@ mod tests {
         assert!(read_round(&[plane.clone()], 1, &[1]).is_none());
         assert!(read_round(&[], 0, &[]).is_none());
         assert!(read_surf(&serde_json::json!({"type": "sphere", "c": [0, 0, 0], "r": -1})).is_none());
+    }
+
+    #[test]
+    fn a_kept_mesh_round_trips_and_bad_data_is_refused() {
+        let pos = vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+        let idx = vec![0, 1, 2];
+        let surf = serde_json::json!({"type": "plane", "n": [0, 0, 1], "o": [0, 0, 0]});
+        let m = encode_mesh(&pos, &idx, Some((&[surf], &[0])));
+        let d = decode_mesh(&m).unwrap_or_default();
+        assert_eq!(d.positions, pos);
+        assert_eq!(d.indices, idx);
+        assert!(d.round.is_some());
+        let plain = encode_mesh(&pos, &idx, None);
+        assert!(decode_mesh(&plain).unwrap_or_default().round.is_none());
+        assert_eq!(decode_mesh(&serde_json::json!({"nv": 1, "nt": 1, "v": "", "i": ""})).err().map(|e| e.key), Some("mesh.err.kept_bad"));
+        let mut bad = plain.clone();
+        crate::jv::set(&mut bad, "i", crate::script5::base64(&[9u32.to_le_bytes(), 0u32.to_le_bytes(), 0u32.to_le_bytes()].concat()).into());
+        assert_eq!(decode_mesh(&bad).err().map(|e| e.key), Some("mesh.err.kept_bad"));
     }
 }
