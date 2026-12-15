@@ -27,6 +27,7 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Small meshimport / keep-store helpers** (FP14.partcraft.21): `clean_solid_name` and `size_text`.
 - **meshimport.js's sealed mesh check** (FP14.partcraft.20): `sealed_mesh` in `cc_part::mesh_import`.
 - **meshimport.js's report helpers** (FP14.partcraft.19): `REPORT_KEYS`, `Report`, `read_report` and `report_lines` in
   `cc_part::mesh_import`.

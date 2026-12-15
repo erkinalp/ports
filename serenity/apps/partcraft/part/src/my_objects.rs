@@ -510,6 +510,17 @@ pub fn body_mesh(body: &Value) -> Option<BodyMesh> {
     None
 }
 
+/// `sizeText(b)` (keep-store.js): "512 B", "1.5 KB" (one decimal under 10 KB, none up to 1 MB), "2.0 MB".
+pub fn size_text(b: f64) -> String {
+    if b < 1024.0 {
+        return format!("{} B", crate::js::num_str(b));
+    }
+    if b < 1048576.0 {
+        return if b < 10240.0 { format!("{:.1} KB", b / 1024.0) } else { format!("{:.0} KB", b / 1024.0) };
+    }
+    format!("{:.1} MB", b / 1048576.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -715,5 +726,13 @@ mod tests {
         assert!(body_mesh(&json!({"type":"box","w":"10","d":2,"h":1})).is_some());
         // indices that are not numbers (numbers only: Number.isInteger) leave no triangles
         assert!(body_mesh(&json!({"type":"mesh","positions":[0,0,0,1,0,0,0,1,0],"indices":["0",1,2]})).is_none());
+    }
+
+    #[test]
+    fn the_size_text_reads_bytes_kilobytes_and_megabytes() {
+        assert_eq!(size_text(512.0), "512 B");
+        assert_eq!(size_text(1536.0), "1.5 KB");
+        assert_eq!(size_text(20480.0), "20 KB");
+        assert_eq!(size_text(2097152.0), "2.0 MB");
     }
 }

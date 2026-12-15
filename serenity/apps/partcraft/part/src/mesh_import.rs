@@ -522,6 +522,12 @@ pub fn sealed_mesh(positions: &[f64], indices: &[u32]) -> Result<Report, MeshErr
     })
 }
 
+/// `cleanSolidName(s)`: control characters out, trimmed, at most 60 UTF-16 units (a STEP solid's name).
+pub fn clean_solid_name(s: &str) -> String {
+    let v: String = s.chars().filter(|c| !((*c as u32) <= 0x1f || *c as u32 == 0x7f)).collect();
+    crate::js::slice16(crate::js::trim(&v), 60)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -616,5 +622,12 @@ mod tests {
         pos2.extend(pos.iter().map(|x| x + 1.0));
         let r = sealed_mesh(&pos2, &two).unwrap_or_default();
         assert_eq!((r.shells, r.closed), (2, true));
+    }
+
+    #[test]
+    fn solid_names_lose_control_characters_and_stop_at_60() {
+        assert_eq!(clean_solid_name("  a\u{0}b\u{7f}c  "), "abc");
+        assert_eq!(clean_solid_name(&"x".repeat(80)).len(), 60);
+        assert_eq!(clean_solid_name(""), "");
     }
 }
