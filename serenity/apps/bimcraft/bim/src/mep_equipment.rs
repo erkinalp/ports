@@ -21,7 +21,7 @@ use serde_json::{Map, Value as J, json};
 use crate::api::R;
 use crate::draw::writer::W;
 use crate::js::{locale_cmp, num_str, round, str_num};
-use crate::wapi::P;
+use crate::wapi::{JV, P};
 
 const IN: f64 = 25.4;
 
@@ -1212,6 +1212,179 @@ pub fn equipment_schedule_ifc(w: &mut W) -> R<Vec<EquipmentScheduleRow>> {
     Ok(equipment_schedule(&eq))
 }
 
+fn kind_of_system(system: &str) -> Option<&'static str> {
+    if DUCT_SYSTEMS.contains(&system) {
+        Some("duct")
+    } else if PIPE_SYSTEMS.contains(&system) {
+        Some("pipe")
+    } else {
+        None
+    }
+}
+
+/// The IFC system enumeration for a kind + our system key (`sysType` of equipment.js).
+pub fn system_type(kind: &str, system: &str) -> &'static str {
+    if kind == "duct" {
+        match system {
+            "supply" => "AIRCONDITIONING",
+            "return" | "outside" => "VENTILATION",
+            "exhaust" => "EXHAUST",
+            "tray" | "conduit" => "ELECTRICAL",
+            _ => "NOTDEFINED",
+        }
+    } else {
+        match system {
+            "cw" => "DOMESTICCOLDWATER",
+            "hw" | "hwr" => "DOMESTICHOTWATER",
+            "san" => "SEWAGE",
+            "vent" => "VENT",
+            "storm" => "STORMWATER",
+            "chw" => "CHILLEDWATER",
+            "hhw" => "HEATING",
+            "gas" => "GAS",
+            "fire" => "FIREPROTECTION",
+            "refl" | "refg" => "REFRIGERATION",
+            "cond" => "DRAINAGE",
+            "cdw" => "CONDENSERWATER",
+            _ => "NOTDEFINED",
+        }
+    }
+}
+
+/// A port to write on an element (the LibraryCraft/ports shape): at/x/y/z mm, axis, optional label.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PortWrite {
+    pub name: String,
+    /// "pipe" | "duct" | "" (inferred from the system)
+    pub kind: Option<String>,
+    pub system: String,
+    /// "in" | "out" | "both" | ""
+    pub direction: String,
+    /// "round" | "rect" | "oval" | ""
+    pub shape: String,
+    pub size: f64,
+    pub h: Option<f64>,
+    pub nominal: Option<String>,
+    pub at: Option<[f64; 3]>,
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub axis: Option<[f64; 3]>,
+    pub label: Option<String>,
+}
+
+fn vnorm3(a: [f64; 3]) -> [f64; 3] {
+    let l = a[0].hypot(a[1]).hypot(a[2]);
+    let l = if l == 0.0 { 1.0 } else { l };
+    [a[0] / l, a[1] / l, a[2] / l]
+}
+fn vcross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+}
+
+/// `writePorts(w, elementId, ports, { label })`: each port becomes an IfcDistributionPort under the element's own
+/// placement (nested in IFC4; IfcRelConnectsPortToElement in IFC2X3) with its `CadCraft_Port` set. Returns (id, name).
+pub fn write_ports(w: &mut W, element_id: Id, ports: &[PortWrite], label: &str) -> Result<Vec<(Id, String)>, String> {
+    let Some(el) = w.line(element_id).map_err(|e| e.0)? else { return Err("mep.eq.err.noplace".into()) };
+    let Some(lp) = el.a("ObjectPlacement").href() else { return Err("mep.eq.err.noplace".into()) };
+    let mut made: Vec<(Id, String)> = Vec::new();
+    for p in ports {
+        let at = p.at.unwrap_or([p.x, p.y, p.z]);
+        if at.iter().any(|v| !v.is_finite()) {
+            return Err("mep.eq.err.port".into());
+        }
+        let ax = vnorm3(p.axis.unwrap_or([1.0, 0.0, 0.0]));
+        let kind = p.kind.clone().filter(|k| !k.is_empty()).or_else(|| kind_of_system(&p.system).map(str::to_string));
+        let xdir = if ax[2].abs() < 0.9 { vnorm3(vcross3([0.0, 0.0, 1.0], ax)) } else { [1.0, 0.0, 0.0] };
+        let frame = w.axis_frame(at, ax, xdir).map_err(|e| e.0)?;
+        let plp = w.make("IFCLOCALPLACEMENT", vec![JV::H(lp), JV::H(frame)]).map_err(|e| e.0)?;
+        let flow = match p.direction.as_str() {
+            "in" => "SINK",
+            "out" => "SOURCE",
+            "both" => "SOURCEANDSINK",
+            _ => "NOTDEFINED",
+        };
+        let name = if p.label.as_deref().is_some_and(|s| !s.is_empty()) {
+            p.label.clone().unwrap_or_default()
+        } else if !p.name.is_empty() {
+            p.name.clone()
+        } else {
+            label.to_string()
+        };
+        let name_l = w.l(&name);
+        let g = w.guid();
+        let oh = w.owner_history();
+        let kind_enum = if kind.as_deref() == Some("duct") {
+            "DUCT"
+        } else if kind.as_deref() == Some("pipe") {
+            "PIPE"
+        } else {
+            "NOTDEFINED"
+        };
+        let sys_enum = match &kind {
+            Some(k) => system_type(k, &p.system),
+            None => "NOTDEFINED",
+        };
+        let pid = if w.v4 {
+            w.make(
+                "IFCDISTRIBUTIONPORT",
+                vec![g, oh, name_l, JV::Null, JV::Null, JV::H(plp), JV::Null, JV::e(flow), JV::e(kind_enum), JV::e(sys_enum)],
+            )
+            .map_err(|e| e.0)?
+        } else {
+            w.make("IFCDISTRIBUTIONPORT", vec![g, oh, name_l, JV::Null, JV::Null, JV::H(plp), JV::Null, JV::e(flow)]).map_err(|e| e.0)?
+        };
+        if !w.v4 {
+            let g2 = w.guid();
+            let oh2 = w.owner_history();
+            w.make("IFCRELCONNECTSPORTTOELEMENT", vec![g2, oh2, JV::Null, JV::Null, JV::H(pid), JV::H(element_id)]).map_err(|e| e.0)?;
+        }
+        let shape = if p.shape.is_empty() { "round" } else { p.shape.as_str() };
+        let lenm = |v: f64| round(w.u(v) * 1e6) / 1e6;
+        let height = if shape == "round" { p.size } else { p.h.unwrap_or(0.0) };
+        let rows: Vec<(String, String, P)> = vec![
+            ("PortName".into(), "IFCLABEL".into(), P::s(&p.name)),
+            ("Kind".into(), "IFCLABEL".into(), P::s(kind.as_deref().unwrap_or(""))),
+            ("System".into(), "IFCLABEL".into(), P::s(&p.system)),
+            ("Shape".into(), "IFCLABEL".into(), P::s(shape)),
+            ("Width".into(), "IFCLENGTHMEASURE".into(), P::Num(lenm(p.size))),
+            ("Height".into(), "IFCLENGTHMEASURE".into(), P::Num(lenm(height))),
+            ("NominalSize".into(), "IFCLABEL".into(), P::s(p.nominal.as_deref().unwrap_or(""))),
+            ("Direction".into(), "IFCLABEL".into(), P::s(&p.direction)),
+        ];
+        w.upsert_pset(pid, PORT_PSET, &rows).map_err(|e| e.0)?;
+        made.push((pid, p.name.clone()));
+    }
+    if w.v4 && !made.is_empty() {
+        let g = w.guid();
+        let oh = w.owner_history();
+        w.make("IFCRELNESTS", vec![g, oh, JV::Null, JV::Null, JV::H(element_id), JV::L(made.iter().map(|(id, _)| JV::H(*id)).collect())])
+            .map_err(|e| e.0)?;
+    }
+    Ok(made)
+}
+
+/// `portsOfElement(w, id)`: the ports nested in (IFC4) or connected to (IFC2X3) the element.
+pub fn ports_of_element(w: &mut W, id: Id) -> R<Vec<Id>> {
+    let mut out: Vec<Id> = Vec::new();
+    for rid in w.api.ids("IFCRELNESTS", false) {
+        if let Some(r) = w.line(rid)?
+            && r.a("RelatingObject").href() == Some(id)
+        {
+            out.extend(r.a("RelatedObjects").hrefs());
+        }
+    }
+    for rid in w.api.ids("IFCRELCONNECTSPORTTOELEMENT", false) {
+        if let Some(r) = w.line(rid)?
+            && r.a("RelatedElement").href() == Some(id)
+            && let Some(pid) = r.a("RelatingPort").href()
+        {
+            out.push(pid);
+        }
+    }
+    Ok(out)
+}
+
 /// A CSV-safe summary of a built piece's ports (name, kind, system, direction, shape, size, h, at, axis) for tests/schedules.
 pub fn port_json(p: &Port) -> J {
     serde_json::json!({
@@ -1357,6 +1530,73 @@ mod tests {
             assert!(read_equipment_ifc(&mut w).unwrap().is_empty());
             assert!(equipment_schedule_ifc(&mut w).unwrap().is_empty());
         }
+        let _ = Api::open(Arc::from(vec![].into_boxed_slice()), 1);
+    }
+    #[test]
+    fn write_ports_and_read_back_on_the_house() {
+        use crate::draw::editor::Editor;
+        use crate::wapi::Api;
+        use std::sync::Arc;
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
+        let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
+        let mut w = W::new(&mut ed.api).unwrap();
+        let wall = w.api.ids("IFCWALL", false)[0];
+        let ports = vec![
+            PortWrite {
+                name: "supply".into(),
+                kind: None,
+                system: "supply".into(),
+                direction: "out".into(),
+                shape: "rect".into(),
+                size: 400.0,
+                h: Some(300.0),
+                nominal: None,
+                at: Some([100.0, 200.0, 300.0]),
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+                axis: Some([1.0, 0.0, 0.0]),
+                label: None,
+            },
+            PortWrite {
+                name: "coil".into(),
+                kind: Some("pipe".into()),
+                system: "chw".into(),
+                direction: "in".into(),
+                shape: "round".into(),
+                size: 48.26,
+                h: None,
+                nominal: Some("1-1/2".into()),
+                at: None,
+                x: 500.0,
+                y: 0.0,
+                z: 300.0,
+                axis: Some([0.0, -1.0, 0.0]),
+                label: None,
+            },
+        ];
+        w.begin();
+        let made = write_ports(&mut w, wall, &ports, "Port").unwrap();
+        assert_eq!(made.len(), 2);
+        assert_eq!(made[0].1, "supply");
+        let nested = ports_of_element(&mut w, wall).unwrap();
+        assert_eq!(nested.len(), 2);
+        assert!(nested.contains(&made[0].0) && nested.contains(&made[1].0));
+        let ps = w.read_pset(made[0].0, PORT_PSET).unwrap().unwrap();
+        assert_eq!(ps.get("Kind").map(|p| p.string()).as_deref(), Some("duct"));
+        assert_eq!(ps.get("System").map(|p| p.string()).as_deref(), Some("supply"));
+        assert_eq!(ps.get("Shape").map(|p| p.string()).as_deref(), Some("rect"));
+        let hv = ps.get("Height").map(|p| p.number()).unwrap_or(0.0);
+        assert!((hv - 300.0).abs() < 1e-9, "height {hv}");
+        let ps2 = w.read_pset(made[1].0, PORT_PSET).unwrap().unwrap();
+        assert_eq!(ps2.get("NominalSize").map(|p| p.string()).as_deref(), Some("1-1/2"));
+        let line = w.line(made[0].0).unwrap().unwrap();
+        assert_eq!(line.a("FlowDirection").val().string(), "SOURCE");
+        assert_eq!(line.a("PredefinedType").val().string(), "DUCT");
+        assert_eq!(line.a("SystemType").val().string(), "AIRCONDITIONING");
+        assert_eq!(system_type("pipe", "chw"), "CHILLEDWATER");
+        assert_eq!(system_type("duct", "exhaust"), "EXHAUST");
+        assert_eq!(system_type("pipe", "other"), "NOTDEFINED");
         let _ = Api::open(Arc::from(vec![].into_boxed_slice()), 1);
     }
 }

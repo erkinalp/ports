@@ -81,6 +81,7 @@ release has them, es-MX) catalog keys, then updates the records.
 | B39 | **OEM family model read/write** — `family_value` JSON, `sync_families` (index + per-family psets read/clean, cap 40), `save_family_model` (revision bump, F_<id> + index psets, registry in force, `mep.oem.err.many`), `remove_family_model` (in-use refusal, clear pset, index, registry) | `app/mep/pipe-specs-model.js` (family pset half) | **landed engine** (FP14.bimcraft.40): `cc_bim::mep_oem` additions, 1 test on the house sample (save/sync/revision/remove). Open: familyUse/in-use counting from runs/equipment, regen, UI |
 | B40 | **EquipmentItem solid/mesh/LibraryCraft builder** — closed solids for the 15 generic kinds, 16-sided cylinder mesh, boxes/cylinders mesh, plan entities, IFC class/predefined, params/source attrs/ports, LibraryCraft item JSON | `app/mep/equipment.js`, `equip-more.js` (`equipmentItem`) | **landed engine** (FP14.bimcraft.41): `cc_bim::mep_equipment` additions, 1 test (AHU/fan mesh counts, radiator/manifold classes). Open: oem family kind, equipment schedule/model read/write, UI |
 | B41 | **Equipment model read and schedule** — `CadCraft_MepEquipment` pset → ReadEquipment (checked values/pose/tag), class traversal, `equipmentSchedule` grouping by kind+values with outline/port counts, kind/values sorting | `app/mep/equipment.js` (`readEquipment`, `equipmentSchedule`) | **landed engine** (FP14.bimcraft.42): `cc_bim::mep_equipment` additions, 1 test. Open: place/change/remove, writePorts/portsOfElement, type sharing, shapes, UI |
+| B42 | **Equipment ports write/read** — `writePorts` (IfcDistributionPort under the element placement, IFC4 flow/kind/system enums, IFC2X3 connects-port relation, `CadCraft_Port` sets, nested relation), `portsOfElement`, system key→IFC enum mapping | `app/mep/equipment.js` (`writePorts`, `portsOfElement`, sysType) | **landed engine** (FP14.bimcraft.43): `cc_bim::mep_equipment` additions, 1 test on the house wall (port psets, relations, enums). Open: place/change/remove equipment, type sharing, shape/sets/systems/regen, UI |
 
 ### Remaining slices (not started here)
 
@@ -145,7 +146,7 @@ before retrying (the host has sporadic SIGSEGVs under heavy builds).
 ## Verification run (2026-12-14)
 
 - `CARGO_TARGET_DIR=/media/erkinalp/SteamLibrary/work/targets/bimcraft CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 RUST_MIN_STACK=268435456 cargo test -p cc-bim --lib --locked`
-  → **119 passed, 0 failed** (41 pre-existing 0.5 tests + 78 new test functions: `unit_table` 6, `unit_prefs` 3,
+  → **120 passed, 0 failed** (41 pre-existing 0.5 tests + 79 new test functions: `unit_table` 6, `unit_prefs` 3,
   `number_rules` 4, `snap_core` 3, `undo_report` 2, `live_shared` 3, `curtains` 3, `snap_feats` 2, `daylight` 2,
   `daylight_sky` 2, `energy` 2, `pipe_specs` 2, `mep_sizing` 2, `mep_fixtures` 1, `mep_inline` 1, `mep_network` 1,
   `mep_carrier` 1, `mep_spools` 1, `sun` 1, `pv_sun` 1, `pv_string` 1, `appraisal` 2, `frame_asce7` 2, `display_units` 2,

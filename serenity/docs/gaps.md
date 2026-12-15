@@ -168,7 +168,7 @@ window/door sizing, room area/volume) and **B35 energy setup/command** (`energy_
 setEnergyInputs, R display, gatherEnergy→uValues→loads command); **B36 daylight/carbon panels** (`daylight_setup`,
 `carbon_panel`; daylight inputs/CSV/sky profiles, carbon state/check/import/export commands); **B37 MEP equipment** (`mep_equipment`; 15-kind catalog, typed values,
 build outlines/ports, portsAt) and **B38 OEM families** (`mep_oem`; family cleaning/registry, mesh box/hull, inline frame,
-size fits, family library item); **B39 OEM model read/write** (`mep_oem`; family index/F_ psets, revision, remove); **B40 equipmentItem** (`mep_equipment`; solids/mesh/plan/LibraryCraft JSON); **B41 equipment read/schedule** (`mep_equipment`; pset read, schedule rows). Open: the UI dialogs/panels and storage/event wiring for these engines,
+size fits, family library item); **B39 OEM model read/write** (`mep_oem`; family index/F_ psets, revision, remove); **B40 equipmentItem** (`mep_equipment`; solids/mesh/plan/LibraryCraft JSON); **B41 equipment read/schedule** (`mep_equipment`; pset read, schedule rows); **B42 equipment ports** (`mep_equipment`; writePorts/portsOfElement, port psets/relations). Open: the UI dialogs/panels and storage/event wiring for these engines,
 `curtains-model.js` (IFC pset), `snapPoint`/`model-tools.js` integration, writing number-rule marks into the model,
 `gatherRooms`/`daylightCsv`/solar-day/grid and `gatherEnergy`/`uValues` model walks, class-room crypto/ClassStore, and
 every remaining measured feature of BimCraft's 0.12.1/0.14.0 releases listed in the plan (MEP, electrical, solar PV,
