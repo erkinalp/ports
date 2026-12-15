@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.takeoffcraft.44: TakeoffCraft model takeoff — direction recorded: `modeltakeoff/read.js` is ported over the shared Rust IFC reader `lib/io-ifc` (cc_io_ifc) instead of WebIFC; K.8 plan row and gaps note (docs only).
 - 2026-12-15 FP14.takeoffcraft.43: TakeoffCraft's model rows (K.8, modeltakeoff/rows.js) — `model_rows.rs` (GROUPS/BY/KIND_UNITS/MAX_ITEMS, group_of, group_rows for type/class/level/material/layer/size, size_text, group_label/row_label, quantity_items, quantities_file, rows_csv, openings_schedule/openings_csv, compare); 1 test pinned against the JS module run under node; full cc-takeoff suite green (44 test binaries).
 - 2026-12-15 FP14.takeoffcraft.42: TakeoffCraft's model element measure (K.8, modeltakeoff/measure.js) — `model_measure.rs` (WELD, Measure add/done, measure_mesh: weld/closed test, surface/volume/open, plan/slope/side/sideExact, run/thick/height/long, Jacobi long axis); 1 test pinned against the JS module run under node; full cc-takeoff suite green (43 test binaries).
 - 2026-12-15 FP14.takeoffcraft.41: TakeoffCraft's model picking (K.8, modeltakeoff/pick.js) — `model_pick.rs` (ray_box, ray_triangle, pick_element); 1 test pinned against the JS module run under node; full cc-takeoff suite green (42 test binaries).

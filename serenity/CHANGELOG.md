@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: model read direction
+
+- Docs only: the model takeoff read path (`modeltakeoff/read.js`) will use the shared Rust IFC reader `lib/io-ifc`
+  (cc_io_ifc) rather than porting WebIFC (plan row K.8, gaps note).
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: model rows
 
 - **`cc_takeoff::model_rows`** (`modeltakeoff/rows.js`, 0.11 MT.1/MT.4): groupRows (six grouping modes, layered rows),

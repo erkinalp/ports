@@ -83,6 +83,13 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
   `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
 
+- **K.8, model read direction (recorded, FP14.takeoffcraft.44).** `modeltakeoff/read.js` in JS is handed a WebIFC object and
+  the bytes; the Rust port will not port WebIFC. The workspace's shared Rust IFC reader `lib/io-ifc` (`cc_io_ifc`,
+  engine_step / engine_geom / geo/*), already used by BimCraft (`libitem/ifc.rs`) and DetailCraft (`io-detail/ifc_import.rs`),
+  is the read path: walk the step model for elements (classes, types, storeys, layers, materials, opening sizes, meshes,
+  boxes) into the model shape `model_measure` and `model_rows` consume (`model.elements[]`). Open: `model_read` over
+  `cc_io_ifc`, panel.js, view3d.js.
+
 - **K.8, model rows (`modeltakeoff/rows.js`), done.** `cc_takeoff::model_rows`: GROUPS (the 12 IFC categories with
   their class-prefix patterns and kinds), BY, KIND_UNITS, MAX_ITEMS; `group_of`; `group_rows(model, by)` for
   class/type/level/material/layer/size (each row: id from `mt:` + slug of the head + slug of type/level/size + the two
