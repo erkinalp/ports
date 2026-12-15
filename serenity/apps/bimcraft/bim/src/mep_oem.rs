@@ -14,6 +14,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Map, Value as J, json};
 
+use cc_io_ifc::model::Id;
+
+use crate::api::R;
+use crate::draw::writer::W;
+use crate::wapi::P;
+
 use crate::js::{round, str_num};
 
 pub const FAMILY_FORMAT: &str = "cadcraft-mep-family";
@@ -662,6 +668,147 @@ pub fn family_to_library_item(fam: &Family) -> J {
     J::Object(root)
 }
 
+pub const FAM_INDEX_PSET: &str = "CadCraft_MepFamilyIndex";
+pub const FAM_PSET: &str = "CadCraft_MepFamilies";
+
+/// The JSON object of a family as the model's `CadCraft_MepFamilies.F_<id>` text stores it.
+pub fn family_value(f: &Family) -> J {
+    let ports: Vec<J> = f
+        .ports
+        .iter()
+        .map(|p| {
+            let mut o = Map::new();
+            o.insert("name".into(), J::String(p.name.clone()));
+            o.insert("kind".into(), J::String(p.kind.clone()));
+            o.insert("system".into(), J::String(p.system.clone()));
+            o.insert("direction".into(), J::String(p.direction.clone()));
+            o.insert("shape".into(), J::String(p.shape.clone()));
+            o.insert("size".into(), json!(p.size));
+            if let Some(h) = p.h {
+                o.insert("h".into(), json!(h));
+            }
+            o.insert("nominal".into(), J::String(p.nominal.clone()));
+            o.insert("end".into(), J::String(p.end.clone()));
+            o.insert("x".into(), json!(p.x));
+            o.insert("y".into(), json!(p.y));
+            o.insert("z".into(), json!(p.z));
+            o.insert("axis".into(), json!(p.axis));
+            J::Object(o)
+        })
+        .collect();
+    let mut root = Map::new();
+    root.insert("format".into(), J::String(f.format.clone()));
+    root.insert("version".into(), json!(f.version));
+    root.insert("id".into(), J::String(f.id.clone()));
+    root.insert("name".into(), J::String(f.name.clone()));
+    root.insert("maker".into(), J::String(f.maker.clone()));
+    root.insert("model".into(), J::String(f.model.clone()));
+    root.insert("role".into(), J::String(f.role.clone()));
+    root.insert("base".into(), J::String(f.base.clone()));
+    root.insert("note".into(), J::String(f.note.clone()));
+    root.insert("rev".into(), json!(f.rev));
+    root.insert("source".into(), json!({ "file": f.source.file, "format": f.source.format }));
+    root.insert("ports".into(), J::Array(ports));
+    root.insert("body".into(), json!({ "positions": f.body.positions, "indices": f.body.indices }));
+    if let Some(p) = &f.purchase {
+        root.insert("purchase".into(), J::Object(p.iter().map(|(k, v)| (k.clone(), J::String(v.clone()))).collect()));
+    }
+    J::Object(root)
+}
+
+fn project_of(w: &mut W) -> Option<Id> {
+    w.api.ids("IFCPROJECT", false).first().copied()
+}
+
+fn pstr(v: &P) -> String {
+    if v.truthy() { v.string() } else { String::new() }
+}
+
+fn index_json(fams: &[Family]) -> String {
+    let rows: Vec<J> = fams.iter().map(|f| json!({ "id": f.id, "name": f.name, "rev": if f.rev > 0 { f.rev } else { 1 } })).collect();
+    serde_json::to_string(&rows).unwrap_or_default()
+}
+
+/// `syncMepData`'s family half: the project's `CadCraft_MepFamilyIndex.Index` and `CadCraft_MepFamilies.F_<id>`
+/// JSON are read and cleaned into the registry (indices are capped at 40).
+pub fn sync_families(w: &mut W, registry: &mut OemRegistry) -> R<()> {
+    let Some(pid) = project_of(w) else {
+        registry.set_model_families(&[]);
+        return Ok(());
+    };
+    let ix = w.read_pset(pid, FAM_INDEX_PSET)?;
+    let all = w.read_pset(pid, FAM_PSET)?;
+    let index = ix.as_ref().and_then(|m| m.get("Index")).map(pstr).and_then(|t| serde_json::from_str::<J>(&t).ok());
+    let mut out: Vec<Family> = Vec::new();
+    if let Some(J::Array(rows)) = index {
+        for row in rows.iter().take(FAMILY_LIMITS_FAMILIES) {
+            let Some(id) = row.get("id").and_then(J::as_str) else { continue };
+            let key = format!("F_{id}");
+            let Some(txt) = all.as_ref().and_then(|m| m.get(&key)).map(pstr) else { continue };
+            if txt.is_empty() {
+                continue;
+            }
+            if let Ok(v) = serde_json::from_str::<J>(&txt)
+                && let Ok(f) = clean_family(&v)
+            {
+                out.push(f);
+            }
+        }
+    }
+    registry.set_model_families(&out);
+    Ok(())
+}
+
+/// `saveFamily(family)`'s pset writes: clean the family, bump its revision (new rows start at 1), write `F_<id>` and the
+/// index on the project, and put the family in force in the registry. Refuses `mep.oem.err.many` at 40 families.
+pub fn save_family_model(w: &mut W, registry: &mut OemRegistry, raw: &J) -> Result<Id, OemError> {
+    let fam = clean_family(raw)?;
+    let Some(pid) = project_of(w) else { return Err(OemError::new("mep.spec.err.project")) };
+    let mut cur = registry.model_families();
+    let old = cur.iter().find(|f| f.id == fam.id).cloned();
+    if old.is_none() && cur.len() >= FAMILY_LIMITS_FAMILIES {
+        return Err(OemError::with("mep.oem.err.many", "n", FAMILY_LIMITS_FAMILIES.to_string()));
+    }
+    let rev = old.as_ref().map(|f| f.rev).unwrap_or(0) + 1;
+    let fam = Family { rev, ..fam };
+    let next: Vec<Family> = if old.is_some() {
+        cur.iter().map(|f| if f.id == fam.id { fam.clone() } else { f.clone() }).collect()
+    } else {
+        cur.push(fam.clone());
+        cur
+    };
+    let txt = family_value(&fam).to_string();
+    let ix = index_json(&next);
+    if let Err(e) = w.upsert_pset(pid, FAM_PSET, &[(format!("F_{}", fam.id), "IFCTEXT".to_string(), P::s(&txt))]) {
+        return Err(OemError::with("mep.spec.err.project", "detail", e.0));
+    }
+    if let Err(e) = w.upsert_pset(pid, FAM_INDEX_PSET, &[("Index".to_string(), "IFCTEXT".to_string(), P::s(&ix))]) {
+        return Err(OemError::with("mep.spec.err.project", "detail", e.0));
+    }
+    registry.set_model_families(&next);
+    Ok(pid)
+}
+
+/// `removeFamily(id)`'s pset writes: refused while the family is used (`mep.oem.err.inuse`, `n`); clears `F_<id>`,
+/// updates the index and the registry.
+pub fn remove_family_model(w: &mut W, registry: &mut OemRegistry, fam_id: &str, used: usize) -> Result<Id, OemError> {
+    let Some(pid) = project_of(w) else { return Err(OemError::new("mep.spec.err.project")) };
+    if used > 0 {
+        return Err(OemError::with("mep.oem.err.inuse", "n", used.to_string()));
+    }
+    let cur = registry.model_families();
+    let next: Vec<Family> = cur.iter().filter(|f| f.id != fam_id).cloned().collect();
+    let ix = index_json(&next);
+    if let Err(e) = w.upsert_pset(pid, FAM_PSET, &[(format!("F_{fam_id}"), "IFCTEXT".to_string(), P::s(""))]) {
+        return Err(OemError::with("mep.spec.err.project", "detail", e.0));
+    }
+    if let Err(e) = w.upsert_pset(pid, FAM_INDEX_PSET, &[("Index".to_string(), "IFCTEXT".to_string(), P::s(&ix))]) {
+        return Err(OemError::with("mep.spec.err.project", "detail", e.0));
+    }
+    registry.set_model_families(&next);
+    Ok(pid)
+}
+
 /// The `familyFromItem` box→mesh case: a LibraryCraft box body becomes a family draft body.
 pub fn box_body_to_mesh(a: [f64; 3], b: [f64; 3]) -> Body {
     let (x0, y0, z0, x1, y1, z1) = (a[0], a[1], a[2], b[0], b[1], b[2]);
@@ -761,5 +908,41 @@ mod tests {
         assert_eq!(reg.version, 1);
         assert!(reg.family_by_id("my-valve").is_some());
         assert!(reg.family_by_id("nope").is_none());
+    }
+    #[test]
+    fn family_model_read_write_on_the_house() {
+        use crate::draw::editor::Editor;
+        use crate::wapi::Api;
+        use std::sync::Arc;
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
+        let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
+        let mut w = W::new(&mut ed.api).unwrap();
+        let fv = raw_family();
+        let mut reg = OemRegistry::default();
+        sync_families(&mut w, &mut reg).unwrap();
+        assert!(reg.families.is_empty());
+        w.begin();
+        let pid = save_family_model(&mut w, &mut reg, &fv).unwrap();
+        assert!(pid > 0.0);
+        let fam = reg.family_by_id("my-valve").expect("saved family");
+        assert_eq!(fam.rev, 1);
+        assert_eq!(fam.ports.len(), 2);
+        assert_eq!(family_value(fam).get("format").and_then(J::as_str), Some(FAMILY_FORMAT));
+        let mut reg2 = OemRegistry::default();
+        sync_families(&mut w, &mut reg2).unwrap();
+        assert_eq!(reg2.model_families().len(), 1);
+        assert_eq!(reg2.family_by_id("my-valve").map(|f| f.rev), Some(1));
+        let pid2 = save_family_model(&mut w, &mut reg2, &fv).unwrap();
+        assert_eq!(pid2, pid);
+        assert_eq!(reg2.family_by_id("my-valve").map(|f| f.rev), Some(2));
+        let e = remove_family_model(&mut w, &mut reg2, "my-valve", 1).unwrap_err();
+        assert_eq!(e.error, "mep.oem.err.inuse");
+        assert_eq!(e.fill.get("n").map(String::as_str), Some("1"));
+        remove_family_model(&mut w, &mut reg2, "my-valve", 0).unwrap();
+        assert!(reg2.model_families().is_empty());
+        let mut reg3 = OemRegistry::default();
+        sync_families(&mut w, &mut reg3).unwrap();
+        assert!(reg3.model_families().is_empty());
+        let _ = Api::open(Arc::from(vec![].into_boxed_slice()), 1);
     }
 }

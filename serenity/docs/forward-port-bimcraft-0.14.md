@@ -78,6 +78,7 @@ release has them, es-MX) catalog keys, then updates the records.
 | B36 | **Daylight and carbon panel command halves** — daylight saved inputs/limits, CSV command (inputs JSON/heading/band words), window sky profiles (frontTris → profile → obstruction angle → VSC); carbon pane load state, Check status, new row, import merge/JSON-CSV dispatch, save filter, three exports | `app/daylight-bim-ui.js`, `app/carbon-ui.js` (pure halves) | **landed engine** (FP14.bimcraft.37): `cc_bim::daylight_setup`, `carbon_panel`, 2 tests on the house sample. Open: egui/SPA panels; MEP equipment/PCF/connections/routing |
 | B37 | **MEP equipment catalogue and ports** — 15 generic kinds (base + equip-more), steel NPS OD table, typed-value checks (lengths/nps/systems/choices/fit), built w/d/h/ports for each kind, placed ports with rotation, port JSON | `app/mep/equipment.js`, `app/mep/equip-more.js` (pure catalog/build) | **landed engine** (FP14.bimcraft.38): `cc_bim::mep_equipment`, 1 test from JS cases. Open: solids/mesh/LibraryCraft item, oem family kind, equipment schedule/read/write, UI |
 | B38 | **OEM MEP families** — family slug/free id, port/family strict cleaning (limits, body, ports, purchase), registry (set/model/by-id), mesh box/plan hull, inline frame/placement, size fit, LibraryCraft family item, box body to mesh | `app/mep/oem-families.js` | **landed engine** (FP14.bimcraft.39): `cc_bim::mep_oem`, 1 test from JS cases. Open: OEM model writing/reading (`oem-families-model.js`), equipmentItem mesh/library builder, UI |
+| B39 | **OEM family model read/write** — `family_value` JSON, `sync_families` (index + per-family psets read/clean, cap 40), `save_family_model` (revision bump, F_<id> + index psets, registry in force, `mep.oem.err.many`), `remove_family_model` (in-use refusal, clear pset, index, registry) | `app/mep/pipe-specs-model.js` (family pset half) | **landed engine** (FP14.bimcraft.40): `cc_bim::mep_oem` additions, 1 test on the house sample (save/sync/revision/remove). Open: familyUse/in-use counting from runs/equipment, regen, UI |
 
 ### Remaining slices (not started here)
 
@@ -142,7 +143,7 @@ before retrying (the host has sporadic SIGSEGVs under heavy builds).
 ## Verification run (2026-12-14)
 
 - `CARGO_TARGET_DIR=/media/erkinalp/SteamLibrary/work/targets/bimcraft CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 RUST_MIN_STACK=268435456 cargo test -p cc-bim --lib --locked`
-  → **116 passed, 0 failed** (41 pre-existing 0.5 tests + 75 new test functions: `unit_table` 6, `unit_prefs` 3,
+  → **117 passed, 0 failed** (41 pre-existing 0.5 tests + 76 new test functions: `unit_table` 6, `unit_prefs` 3,
   `number_rules` 4, `snap_core` 3, `undo_report` 2, `live_shared` 3, `curtains` 3, `snap_feats` 2, `daylight` 2,
   `daylight_sky` 2, `energy` 2, `pipe_specs` 2, `mep_sizing` 2, `mep_fixtures` 1, `mep_inline` 1, `mep_network` 1,
   `mep_carrier` 1, `mep_spools` 1, `sun` 1, `pv_sun` 1, `pv_string` 1, `appraisal` 2, `frame_asce7` 2, `display_units` 2,
