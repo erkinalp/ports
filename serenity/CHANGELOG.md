@@ -21,6 +21,15 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: opening a bundle
+
+- **`cc_takeoff`-free `cc_markup::bundle_read::open_bundle`** (`bundle/read.js` `openBundle`): the zip index, the manifest
+  read and cleaned (refusals: nomanifest, json, format, version, depth, model), the model file required in the zip
+  (`nomodel` with the entry), the `missing` list (view files, layout pdf/dwg) and the skipped entries; returns the
+  opened bundle with its index.
+- **Tests**: `apps/markupcraft/markup/tests/open_bundle.rs` — 1 test pinned against zips the JS module opened under
+  node. The full cc-markup suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the bundle zip index
 
 - **`cc_markup::bundle_zip::ZipIndex`** (`bundle/read.js` `ZipIndex`, 0.6 DF.12 / 0.8 BIM-BUNDLE-OPEN): the central

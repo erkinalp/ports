@@ -171,7 +171,13 @@
   (missing, encrypted, toolarge over max, the local header signature, the stored and deflate-raw methods via
   miniz_oxide, the wrong method, data length != usize → broken). One test (`tests/bundle_zip.rs`) pinned against zips
   the JS module read under node (stored + deflate, the skipped unsafe name, notzip, an encrypted entry, an unknown
-  method, missing/toolarge). Open: `open_bundle` and `expandBundles`.
+  method, missing/toolarge). `open_bundle` is in too (FP14.markupcraft.30): the zip index, the manifest.json text read
+  (max 32 MB), `is_bundle` (nomanifest), the manifest cleaned (a refusal code when it gives one: json, format, version,
+  depth, model), the model file required in the zip (nomodel with the entry), the missing list (each view's file, each
+  layout's pdf and dwg that the zip lacks, once) and the skipped entries; the opened bundle carries its index for the
+  later reads. One test (`tests/open_bundle.rs`) pinned against zips the JS module opened under node (the manifest,
+  notes, missing, skipped; nomanifest, format, nomodel with its entry, notzip). Open: `expandBundles` (async: reads the
+  bundle, makes Files).
 
 ## MarkupCraft 0.14.0 (forward-port)
 

@@ -788,3 +788,53 @@ pub fn read_manifest_text(text: &str) -> Value {
         Err(_) => json!({ "ok": false, "error": "json", "notes": [] }),
     }
 }
+
+/// `openBundle(input)`: open a bundle → { index, manifest, notes, missing [paths the manifest names but the zip lacks],
+/// skipped }. Errors carry the code: notzip, zip64, broken, toomany, nomanifest, json, format, version, depth, model,
+/// nomodel (with the entry), missing, encrypted, toolarge, method.
+pub struct OpenedBundle {
+    pub index: crate::bundle_zip::ZipIndex,
+    pub manifest: Value,
+    pub notes: Vec<Value>,
+    pub missing: Vec<String>,
+    pub skipped: Vec<String>,
+}
+
+pub fn open_bundle(bytes: &[u8]) -> Result<OpenedBundle, Value> {
+    let err = |code: &str| json!({ "code": code });
+    let index = crate::bundle_zip::ZipIndex::open(bytes).map_err(err)?;
+    if !is_bundle(&|p: &str| index.has(p)) {
+        return Err(err("nomanifest"));
+    }
+    let text = index.read("manifest.json", MAX_MANIFEST as f64).map_err(err)?;
+    let r = read_manifest_text(&String::from_utf8_lossy(&text));
+    if r.get("ok") != Some(&Value::Bool(true)) {
+        let code = r.get("error").and_then(Value::as_str).unwrap_or("error").to_string();
+        return Err(json!({ "code": code }));
+    }
+    let manifest = r.get("manifest").cloned().unwrap_or(Value::Null);
+    let model_file = manifest.get("model").and_then(|m| m.get("file")).and_then(Value::as_str).unwrap_or("").to_string();
+    if !index.has(&model_file) {
+        return Err(json!({ "code": "nomodel", "entry": model_file }));
+    }
+    let mut missing: Vec<String> = Vec::new();
+    {
+        let mut want = |p: Option<&str>| {
+            if let Some(p) = p.filter(|p| !p.is_empty())
+                && !index.has(p)
+                && !missing.iter().any(|x| x == p)
+            {
+                missing.push(p.to_string());
+            }
+        };
+        for v in manifest.get("views").and_then(Value::as_array).cloned().unwrap_or_default() {
+            want(v.get("file").and_then(Value::as_str));
+        }
+        for l in manifest.get("layouts").and_then(Value::as_array).cloned().unwrap_or_default() {
+            want(l.get("pdf").and_then(Value::as_str));
+            want(l.get("dwg").and_then(Value::as_str));
+        }
+    }
+    let skipped = index.skipped.clone();
+    Ok(OpenedBundle { index, manifest, notes: r.get("notes").and_then(Value::as_array).cloned().unwrap_or_default(), missing, skipped })
+}

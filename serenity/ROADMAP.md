@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.markupcraft.30: MarkupCraft's bundle opening (bundle/read.js openBundle) — `open_bundle` (index, manifest, notes, missing, skipped; the nomanifest/format/nomodel codes); 1 test pinned against zips the JS module opened under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.29: MarkupCraft's bundle zip index (bundle/read.js ZipIndex) — `bundle_zip.rs` (ZipIndex: open, has, names, size, read); 1 test pinned against zips the JS module read under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.28: MarkupCraft's bundle manifest cleaner (bundle/read.js readManifest) — `read_manifest`/`read_manifest_text` (the checker, the notes, the cross references, the refusals); 2 tests pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.27: MarkupCraft's bundle reader helpers (bundle/read.js) — `bundle_read.rs` (archicad_signature, archicad_verdict, safe_entry_name, is_bundle); 1 test pinned against the JS module run under node; full cc-markup suite green. ZipIndex, read_manifest and open_bundle are open.
