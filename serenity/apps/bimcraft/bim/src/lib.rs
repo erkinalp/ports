@@ -42,6 +42,7 @@ pub mod daylight_sky;
 pub mod digest;
 pub mod display_units;
 pub mod draw;
+pub mod elec_wire;
 pub mod elements;
 pub mod energy;
 pub mod find;
