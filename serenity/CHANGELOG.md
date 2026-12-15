@@ -21,7 +21,7 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
-## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow (FP14.bimcraft.1–23)
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow, climate and electrical loads (FP14.bimcraft.1–24)
 
 The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
 Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
@@ -93,6 +93,8 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   kcmil sizes, ampacity CSV, pickSize). Tests: `cc_bim --lib` 95 passed (54 new).
 - **MEP hydraulic/duct flow** (FP14.bimcraft.23): `cc_bim::mep_flow` (`mep/flow.js`: Hazen–Williams/Darcy water,
   fixture-unit curves/demand, fittings/junctions, analyzePipes and analyzeDucts). Tests: `cc_bim --lib` 97 passed (56 new).
+- **Climate futures and electrical loads** (FP14.bimcraft.24): `cc_bim::climate` (`climate.js`: scenario JSON/CSV,
+  scenarioAt, futureFlood), `elec_loads` (`elec-loads.js`: room polygons, loads by circuit/outside/total). Tests: `cc_bim --lib` 99 passed (58 new).
 
 ## 2026-12-11 — the tree moves to the ports repository
 
