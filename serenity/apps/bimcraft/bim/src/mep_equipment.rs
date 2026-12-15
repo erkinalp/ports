@@ -1024,6 +1024,19 @@ fn category_of(kind: &str) -> &'static str {
     }
 }
 
+/// A kind's IFC ObjectType override (`objectType` of equipment.js: a water heater, round diffuser, wall-hung boiler,
+/// manifold, gas meter).
+pub fn equipment_object_type(kind: &str) -> Option<&'static str> {
+    Some(match kind {
+        "heater" => "Water heater",
+        "diffuser_round" => "Round diffuser",
+        "boiler_wall" => "Wall-hung boiler",
+        "manifold" => "Manifold",
+        "gas_meter" => "Gas meter",
+        _ => return None,
+    })
+}
+
 /// `equipmentItem(kind, values, { name })`: the LibraryCraft item (format 1, partial) with mesh body, plan entities,
 /// params, source attrs and ports. `name` empty falls back to the kind.
 pub fn equipment_item(kind: &str, values: &BTreeMap<String, J>, name: &str) -> Result<J, EquipError> {
@@ -1738,5 +1751,40 @@ mod tests {
         assert!(w.line(t1).unwrap().is_none());
         assert!(remove_equipment(&mut w, &[]).unwrap().is_empty());
         let _ = Api::open(Arc::from(vec![].into_boxed_slice()), 1);
+    }
+    #[test]
+    fn place_equipment_writes_occurrence_body_sets_and_ports() {
+        use crate::draw::editor::Editor;
+        use crate::draw::place::Placer;
+        use std::sync::Arc;
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
+        let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
+        let storey = ed.api.ids("IFCBUILDINGSTOREY", false)[0];
+        let storey_guid = ed.api.line(storey).unwrap().unwrap().a("GlobalId").val().string();
+        let spec = serde_json::json!({
+            "kind": "ahu", "storey": storey_guid, "x": 1000, "y": 2000, "z": 0, "rot": 0, "tag": "AHU-1",
+            "values": {"length": 2400, "width": 1200, "height": 1500, "supplyW": 600, "supplyH": 400, "returnW": 600, "returnH": 400, "coil": "1-1/2", "coilSys": "chw", "drain": "1"}
+        });
+        let mut pl = Placer::new(&mut ed.api).unwrap();
+        let placed = pl.place_equipment_item(&spec).unwrap();
+        assert!(placed.id > 0.0 && placed.type_id > 0.0);
+        let mut w = W::new(&mut ed.api).unwrap();
+        let line = w.line(placed.id).unwrap().unwrap();
+        assert_eq!(line.class.to_uppercase(), "IFCUNITARYEQUIPMENT");
+        assert_eq!(line.a("PredefinedType").val().string(), "AIRHANDLER");
+        assert_eq!(line.a("Tag").val().string(), "AHU-1");
+        assert!(line.a("Representation").truthy());
+        let ps = w.read_pset(placed.id, EQ_PSET).unwrap().unwrap();
+        assert_eq!(ps.get("Kind").map(|p| p.string()).as_deref(), Some("ahu"));
+        assert_eq!(ps.get("Generic").map(|p| p.string()).as_deref(), Some("true"));
+        let lib = w.read_pset(placed.id, "CadCraft_LibraryItem").unwrap().unwrap();
+        assert_eq!(lib.get("Library").map(|p| p.string()).as_deref(), Some("cadcraft-generic"));
+        let eqp = w.read_pset(placed.id, "CadCraft_Equipment").unwrap().unwrap();
+        assert_eq!(eqp.get("Name").map(|p| p.string()).as_deref(), Some("ahu"));
+        let ports = ports_of_element(&mut w, placed.id).unwrap();
+        assert_eq!(ports.len(), 5);
+        let first = w.line(ports[0]).unwrap().unwrap();
+        assert_eq!(first.a("PredefinedType").val().string(), "DUCT");
+        assert_eq!(first.a("FlowDirection").val().string(), "SOURCE");
     }
 }
