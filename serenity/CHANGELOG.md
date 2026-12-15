@@ -21,7 +21,7 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
-## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads (FP14.bimcraft.1–20)
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads and wiring helpers (FP14.bimcraft.1–21)
 
 The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
 Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
@@ -86,6 +86,9 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
 - **Structure ASCE 7 loads and combinations** (FP14.bimcraft.20): `cc_bim::frame_asce7` (`frame/loads-asce7.js`,
   `combos-asce7.js`: period/cu/Cs, ELF storey forces, floor cases, drift check, LRFD/ASD combinations with overstrength
   and warnings). Tests: `cc_bim --lib` 89 passed (48 new).
+- **Wiring helpers** (FP14.bimcraft.21): `cc_bim::display_units` (`display-units.js`: lengths/areas/volumes, localization,
+  paper/CRS/shop figures), `number_rules_model` (mark plan, saved-rules JSON), `curtains_model` (pset text read/save).
+  Tests: `cc_bim --lib` 93 passed (52 new).
 
 ## 2026-12-11 — the tree moves to the ports repository
 

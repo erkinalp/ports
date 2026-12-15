@@ -59,6 +59,7 @@ release has them, es-MX) catalog keys, then updates the records.
 | B17 | **Solar sun and PV strings** — NOAA sun position and day of year, site frame, solar→clock, sun at solar hour, daily extraterrestrial, Erbs diffuse fraction, Collares-Pereira & Rabl day irradiance (clear/monthly), POA with ASHRAE IAM; PV module temperature, string window, string design (MPPT spread, checks/problems, DC/AC) | `app/render/sun.js`, `app/pv-sun.js`, `app/pv-string.js` | **landed engine** (FP14.bimcraft.18): `cc_bim::sun`, `pv_sun`, `pv_string`, 3 tests from Node oracle values. Open: `pv.js` roof/ground planning, `pv-calc` IFC model walk, `pv-yield`/`pv-shade`/`pv-oneline` and UI |
 | B18 | **Development appraisal (0.14 MW.132)** — `parseFigure`, `mergeAreas`, `appraise` (build/value/basis, missing/lacks, fees/other/contingency/finance, cost/profit/break-even), `optionAreas`, `modelAreas`, rates CSV in/out, report rows/CSV | `app/appraisal.js` | **landed engine** (FP14.bimcraft.19): `cc_bim::appraisal`, 2 tests from `appraisal-test.mjs` sums/areas/CSV. Open: the panel/dialog and CSV file dialogs, print through the app UI |
 | B19 | **Structure ASCE 7 loads, drift and combinations** — `approxPeriod`, `cuFactor`, `periodUsed`, `seismicCs`, `exponentK`, `elf` (base shear/storey forces), `floorCase`, `driftCheck`; LRFD/ASD `asce7Combos` (wind/seismic ±, overstrength, warnings) | `app/frame/loads-asce7.js`, `app/frame/combos-asce7.js` | **landed engine** (FP14.bimcraft.20): `cc_bim::frame_asce7`, 2 tests from Node oracle values. Open: `wind-asce7`/`seismic-asce7`/`spectrum-asce7`, frame solving/FEM, frame members/design checks, UI |
+| B20 | **Wiring helpers** — display units (`fmtLen`, marks, coords/small numbers, areas/volumes, `localizeLengths`/`localizeQuantities`, paper labels, CRS notes, `fmtShop`/`onStep`), number-rule model half (`marksOp` plan, saved-rules JSON), curtains pset text (`CadCraft_Curtains` read/save JSON and format) | `app/display-units.js`, `app/number-rules-model.js`, `app/curtains-model.js` | **landed engine** (FP14.bimcraft.21): `cc_bim::display_units`, `number_rules_model`, `curtains_model`, 4 tests from Node oracle/JS cases. Open: the IFC/tag write paths, unit dialog, UI commands |
 
 ### Remaining slices (not started here)
 
@@ -123,10 +124,11 @@ before retrying (the host has sporadic SIGSEGVs under heavy builds).
 ## Verification run (2026-12-14)
 
 - `CARGO_TARGET_DIR=/media/erkinalp/SteamLibrary/work/targets/bimcraft CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 RUST_MIN_STACK=268435456 cargo test -p cc-bim --lib --locked`
-  → **89 passed, 0 failed** (41 pre-existing 0.5 tests + 48 new test functions: `unit_table` 6, `unit_prefs` 3,
+  → **93 passed, 0 failed** (41 pre-existing 0.5 tests + 52 new test functions: `unit_table` 6, `unit_prefs` 3,
   `number_rules` 4, `snap_core` 3, `undo_report` 2, `live_shared` 3, `curtains` 3, `snap_feats` 2, `daylight` 2,
   `daylight_sky` 2, `energy` 2, `pipe_specs` 2, `mep_sizing` 2, `mep_fixtures` 1, `mep_inline` 1, `mep_network` 1,
-  `mep_carrier` 1, `mep_spools` 1, `sun` 1, `pv_sun` 1, `pv_string` 1, `appraisal` 2, `frame_asce7` 2).
+  `mep_carrier` 1, `mep_spools` 1, `sun` 1, `pv_sun` 1, `pv_string` 1, `appraisal` 2, `frame_asce7` 2, `display_units` 2,
+  `number_rules_model` 1, `curtains_model` 1).
 - `cargo clippy -p cc-bim --lib --tests --locked -- -D warnings` → clean; `cargo fmt --all -- --check` → clean.
 - Node oracle cases were generated with `node --input-type=module` against `app/unit-table.js`,
   `app/number-rules.js` and the JS test `tests/tools/bimcraft-test/number-rules-test.mjs`, `app/snap-core.js`,

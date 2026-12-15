@@ -150,7 +150,9 @@ component lengths, network graph/tree/loads/path, conduit/tray fill, cable routi
 **B16 MEP spools** (`mep_spools`; part spans, spool planning/cuts/breaks, spool ids, duct cut list) and **B17 solar
 sun/PV strings** (`sun`, `pv_sun`, `pv_string`; NOAA sun position, irradiance day, POA, string window/design) and
 **B18 development appraisal** (`appraisal`; figures, sums, areas, rates CSV, report rows/CSV) and **B19 structure ASCE
-7** (`frame_asce7`; ELF seismic loads/storey forces, floor cases, drift check, LRFD/ASD combinations). Open: the UI dialogs/panels and storage/event wiring for these engines,
+7** (`frame_asce7`; ELF seismic loads/storey forces, floor cases, drift check, LRFD/ASD combinations) and **B20 wiring
+helpers** (`display_units`, `number_rules_model`, `curtains_model`; display formatting/localizing, mark plans, saved
+rules JSON, curtains pset text). Open: the UI dialogs/panels and storage/event wiring for these engines,
 `curtains-model.js` (IFC pset), `snapPoint`/`model-tools.js` integration, writing number-rule marks into the model,
 `gatherRooms`/`daylightCsv`/solar-day/grid and `gatherEnergy`/`uValues` model walks, class-room crypto/ClassStore, and
 every remaining measured feature of BimCraft's 0.12.1/0.14.0 releases listed in the plan (MEP, electrical, solar PV,
