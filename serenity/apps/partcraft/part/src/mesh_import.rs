@@ -4,9 +4,10 @@
 //! (`v` / `f` only, polygons fanned, negative indices), [`repair_mesh`] (weld, drop degenerate / doubled triangles,
 //! close small gaps, fill small holes, orient shells outward), [`planar_regions`] (flat faces merged and grouped by
 //! plane), [`encode_mesh`] / [`decode_mesh`] (the kept mesh) and the report helpers. The limits and the notes match
-//! the JS. `readZip` / `read3mf` and the STEP styles are not ported yet.
+//! the JS, with [`read_zip`] / [`read_3mf`] for 3MF files. The STEP styles are not ported yet.
 
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use crate::i18n::{F, t};
 
@@ -358,6 +359,523 @@ pub fn read_obj(bytes: &[u8]) -> Result<MeshData, MeshError> {
     Ok(MeshData { positions: pos, indices: idx, unit: None, objects: objects.max(1), notes })
 }
 
+// ---- 3MF (a zip of XML parts; the 3MF Core Specification 1.3) ---------------------------------------------------------
+
+fn le_u16_at(b: &[u8], at: usize) -> u16 {
+    let g = |k: usize| u16::from(b.get(at.saturating_add(k)).copied().unwrap_or(0));
+    g(0) | (g(1) << 8)
+}
+fn le_u32_at(b: &[u8], at: usize) -> u32 {
+    let g = |k: usize| u32::from(b.get(at.saturating_add(k)).copied().unwrap_or(0));
+    g(0) | (g(1) << 8) | (g(2) << 16) | (g(3) << 24)
+}
+
+/// One zip entry as read from the central directory (its bytes inflated when asked for).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ZipEntry {
+    pub name: String,
+    pub method: u16,
+    pub usize: usize,
+    data: Vec<u8>,
+}
+
+/// `readZip(bytes)`: the entries of a zip archive by name, stored and deflated entries; zip64 and encryption refused.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ZipArchive {
+    pub entries: Vec<ZipEntry>,
+}
+
+impl ZipArchive {
+    /// The entry with this name; a later entry of the same name wins, as `Map.set` does.
+    pub fn get(&self, name: &str) -> Option<&ZipEntry> {
+        self.entries.iter().rev().find(|e| e.name == name)
+    }
+    /// The entry's bytes, inflated (raw deflate) when it is compressed. `mesh.err.zip_method` for a method other
+    /// than stored / deflated, `mesh.err.zip_bad` when it inflates past its stated size, `mesh.err.zip_cut` when the
+    /// stream is cut off or gives another size.
+    pub fn bytes(&self, name: &str) -> Result<Option<Vec<u8>>, MeshError> {
+        let Some(e) = self.get(name) else { return Ok(None) };
+        if e.method == 0 {
+            return Ok(Some(e.data.clone()));
+        }
+        if e.method != 8 {
+            return Err(MeshError::key("mesh.err.zip_method"));
+        }
+        let got = inflate_raw(&e.data, e.usize)?;
+        if got.len() != e.usize {
+            return Err(MeshError::key("mesh.err.zip_cut"));
+        }
+        Ok(Some(got))
+    }
+}
+
+fn inflate_raw(data: &[u8], expect: usize) -> Result<Vec<u8>, MeshError> {
+    use miniz_oxide::inflate::{TINFLStatus, decompress_to_vec_with_limit};
+    match decompress_to_vec_with_limit(data, expect) {
+        Ok(out) => Ok(out),
+        Err(e) if e.status == TINFLStatus::HasMoreOutput => Err(MeshError::key("mesh.err.zip_bad")),
+        Err(_) => Err(MeshError::key("mesh.err.zip_cut")),
+    }
+}
+
+/// `readZip(bytes)`: the central directory checked against the bytes; every entry's data range checked.
+pub fn read_zip(bytes: &[u8]) -> Result<ZipArchive, MeshError> {
+    let bad = || MeshError::key("mesh.err.zip_bad");
+    if bytes.len() < 22 {
+        return Err(bad());
+    }
+    let lo = bytes.len().saturating_sub(22).saturating_sub(65535);
+    let hi = bytes.len() - 22;
+    let mut eocd: Option<usize> = None;
+    let mut i = hi;
+    loop {
+        if le_u32_at(bytes, i) == 0x0605_4b50 {
+            eocd = Some(i);
+            break;
+        }
+        if i == lo {
+            break;
+        }
+        i -= 1;
+    }
+    let Some(eocd) = eocd else { return Err(bad()) };
+    let count = u32::from(le_u16_at(bytes, eocd + 10));
+    let cd_size = u64::from(le_u32_at(bytes, eocd + 12));
+    let cd_at = u64::from(le_u32_at(bytes, eocd + 16));
+    if count == 0xffff || cd_at == 0xffff_ffff {
+        return Err(MeshError::key("mesh.err.zip64"));
+    }
+    if cd_at.saturating_add(cd_size) > eocd as u64 || count > 20000 {
+        return Err(bad());
+    }
+    let mut out = ZipArchive::default();
+    let mut p = cd_at as usize;
+    for _ in 0..count {
+        if p.saturating_add(46) > bytes.len() || le_u32_at(bytes, p) != 0x0201_4b50 {
+            return Err(bad());
+        }
+        let flags = le_u16_at(bytes, p + 8);
+        let method = le_u16_at(bytes, p + 10);
+        let csize = u64::from(le_u32_at(bytes, p + 20));
+        let usize_ = u64::from(le_u32_at(bytes, p + 24));
+        let nl = usize::from(le_u16_at(bytes, p + 28));
+        let xl = usize::from(le_u16_at(bytes, p + 30));
+        let cl = usize::from(le_u16_at(bytes, p + 32));
+        let lho = u64::from(le_u32_at(bytes, p + 42));
+        if p.saturating_add(46).saturating_add(nl) > bytes.len() {
+            return Err(bad());
+        }
+        let name = String::from_utf8_lossy(&bytes[p + 46..p + 46 + nl]).into_owned();
+        p = p.saturating_add(46).saturating_add(nl).saturating_add(xl).saturating_add(cl);
+        if flags & 1 != 0 {
+            return Err(MeshError::key("mesh.err.zip_encrypted"));
+        }
+        if lho.saturating_add(30) > bytes.len() as u64 || le_u32_at(bytes, lho as usize) != 0x0403_4b50 {
+            return Err(bad());
+        }
+        let start = lho
+            .saturating_add(30)
+            .saturating_add(u64::from(le_u16_at(bytes, (lho as usize).saturating_add(26))))
+            .saturating_add(u64::from(le_u16_at(bytes, (lho as usize).saturating_add(28))));
+        if start.saturating_add(csize) > bytes.len() as u64 {
+            return Err(MeshError::key("mesh.err.zip_cut"));
+        }
+        if usize_ > MAX_BYTES as u64 {
+            return Err(MeshError::at("mesh.err.too_big", "mb", ((MAX_BYTES / 1048576) as f64).round()));
+        }
+        let data = bytes.get(start as usize..(start + csize) as usize).unwrap_or(&[]).to_vec();
+        out.entries.push(ZipEntry { name: name.trim_start_matches('/').to_string(), method, usize: usize_ as usize, data });
+    }
+    Ok(out)
+}
+
+fn is_name_byte(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || c == b'_' || c == b':'
+}
+
+/// `attrs(tag)`: the `name="value"` / `name='value'` attributes of a tag, in order (a later one of a name wins on lookup).
+fn attrs(tag: &str) -> Vec<(String, String)> {
+    let b = tag.as_bytes();
+    let mut out: Vec<(String, String)> = Vec::new();
+    let mut i = 0usize;
+    while i < b.len() {
+        if b.get(i).copied().is_some_and(is_name_byte) {
+            let start = i;
+            while b.get(i).copied().is_some_and(is_name_byte) {
+                i += 1;
+            }
+            let mut j = i;
+            while b.get(j).is_some_and(u8::is_ascii_whitespace) {
+                j += 1;
+            }
+            if b.get(j) == Some(&b'=') {
+                j += 1;
+                while b.get(j).is_some_and(u8::is_ascii_whitespace) {
+                    j += 1;
+                }
+                if let Some(&q) = b.get(j)
+                    && (q == b'"' || q == b'\'')
+                {
+                    let vstart = j + 1;
+                    let mut k = vstart;
+                    while k < b.len() && b.get(k) != Some(&q) {
+                        k += 1;
+                    }
+                    if k < b.len() {
+                        out.push((String::from_utf8_lossy(&b[start..i]).into_owned(), String::from_utf8_lossy(&b[vstart..k]).into_owned()));
+                        i = k + 1;
+                        continue;
+                    }
+                }
+            }
+            continue;
+        }
+        i += 1;
+    }
+    out
+}
+
+fn attr<'a>(a: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    a.iter().rev().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
+}
+
+/// The first `<name ...>` at or after `from`: (tag start, after '>', attributes start, attributes end).
+fn find_tag(xml: &str, name: &str, from: usize) -> Option<(usize, usize, usize, usize)> {
+    let b = xml.as_bytes();
+    let nb = name.as_bytes();
+    let mut i = from;
+    while i + 1 + nb.len() <= b.len() {
+        if b.get(i) == Some(&b'<') && b.get(i + 1..i + 1 + nb.len()) == Some(nb) {
+            let after = i + 1 + nb.len();
+            if b.get(after).is_none_or(|c| !(c.is_ascii_alphanumeric() || *c == b'_')) {
+                let mut j = after;
+                while j < b.len() && b.get(j) != Some(&b'>') {
+                    j += 1;
+                }
+                if j < b.len() {
+                    return Some((i, j + 1, after, j));
+                }
+            }
+        }
+        i += 1;
+    }
+    None
+}
+
+fn transform_3mf(s: Option<&str>) -> Result<Option<[f64; 12]>, MeshError> {
+    let Some(s) = s else { return Ok(None) };
+    let trimmed = crate::js::trim(s);
+    let parts: Vec<f64> = if trimmed.is_empty() {
+        Vec::new()
+    } else {
+        trimmed.split(|c: char| crate::js::is_ws(c)).filter(|x| !x.is_empty()).map(crate::js::str_num).collect()
+    };
+    if parts.len() != 12 || parts.iter().any(|x| !x.is_finite()) {
+        return Err(MeshError::key("mesh.err.3mf_bad"));
+    }
+    let mut out = [0.0f64; 12];
+    for (k, v) in parts.iter().enumerate() {
+        if let Some(slot) = out.get_mut(k) {
+            *slot = *v;
+        }
+    }
+    Ok(Some(out))
+}
+
+fn mul3mf(a: [f64; 12], b: [f64; 12]) -> [f64; 12] {
+    let mut r = [0.0f64; 12];
+    for i in 0..4usize {
+        for j in 0..3usize {
+            let v = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j] + if i == 3 { b[9 + j] } else { 0.0 };
+            if let Some(slot) = r.get_mut(i * 3 + j) {
+                *slot = v;
+            }
+        }
+    }
+    r
+}
+
+const IDENT_3MF: [f64; 12] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0];
+
+fn clamp_path(s: Option<&str>) -> Option<String> {
+    let t = s.unwrap_or("").trim_start_matches('/');
+    if t.is_empty() { None } else { Some(t.to_string()) }
+}
+
+fn unit_3mf(name: &str) -> Option<&'static str> {
+    match name {
+        "micron" => Some("um"),
+        "millimeter" => Some("mm"),
+        "centimeter" => Some("cm"),
+        "meter" => Some("m"),
+        "inch" => Some("in"),
+        "foot" => Some("ft"),
+        _ => None,
+    }
+}
+
+fn unit_mm(unit: &str) -> f64 {
+    match unit {
+        "um" => 0.001,
+        "mm" => 1.0,
+        "cm" => 10.0,
+        "m" => 1000.0,
+        "in" => 25.4,
+        "ft" => 304.8,
+        _ => 1.0,
+    }
+}
+
+#[derive(Clone, Debug)]
+struct Mesh3 {
+    vs: Vec<f64>,
+    ts: Vec<u32>,
+}
+
+#[derive(Clone, Debug)]
+struct Comp3 {
+    id: Option<String>,
+    path: Option<String>,
+    m: Option<[f64; 12]>,
+}
+
+#[derive(Clone, Debug)]
+struct Item3 {
+    id: Option<String>,
+    path: Option<String>,
+    m: Option<[f64; 12]>,
+}
+
+#[derive(Clone, Debug)]
+struct Ob3 {
+    ty: String,
+    mesh: Option<Mesh3>,
+    comps: Option<Vec<Comp3>>,
+}
+
+#[derive(Clone, Debug)]
+struct Md3 {
+    unit: &'static str,
+    objects: HashMap<Option<String>, Ob3>,
+    build: Vec<Item3>,
+}
+
+fn parse_object(body: &str, ty: String) -> Result<Ob3, MeshError> {
+    let bad = || MeshError::key("mesh.err.3mf_bad");
+    let mut ob = Ob3 { ty, mesh: None, comps: None };
+    if let Some((_, m_end, _, _)) = find_tag(body, "mesh", 0)
+        && let Some(close) = body[m_end..].find("</mesh>")
+    {
+        let mb = &body[m_end..m_end + close];
+        let mut vs: Vec<f64> = Vec::new();
+        let mut c = 0usize;
+        while let Some((_, te, a, b)) = find_tag(mb, "vertex", c) {
+            let q = attrs(&mb[a..b]);
+            for k in ["x", "y", "z"] {
+                vs.push(attr(&q, k).map_or(f64::NAN, crate::js::str_num));
+            }
+            c = te;
+        }
+        let nv = vs.len() / 3;
+        let mut ts: Vec<u32> = Vec::new();
+        let mut c = 0usize;
+        while let Some((_, te, a, b)) = find_tag(mb, "triangle", c) {
+            let q = attrs(&mb[a..b]);
+            for k in ["v1", "v2", "v3"] {
+                let x = attr(&q, k).unwrap_or("");
+                let ok = !x.is_empty() && x.bytes().all(|c| c.is_ascii_digit());
+                let ix = if ok {
+                    let n = crate::js::str_num(x);
+                    if n.is_finite() && n >= 0.0 && n < nv as f64 { Some(n as usize) } else { None }
+                } else {
+                    None
+                };
+                let Some(ix) = ix else { return Err(bad()) };
+                ts.push(ix as u32);
+            }
+            c = te;
+        }
+        if vs.iter().any(|x| !x.is_finite()) {
+            return Err(bad());
+        }
+        ob.mesh = Some(Mesh3 { vs, ts });
+    }
+    let mut comps: Vec<Comp3> = Vec::new();
+    let mut c = 0usize;
+    while let Some((_, te, a, b)) = find_tag(body, "component", c) {
+        let q = attrs(&body[a..b]);
+        comps.push(Comp3 {
+            id: attr(&q, "objectid").map(str::to_string),
+            path: clamp_path(attr(&q, "p:path")),
+            m: transform_3mf(attr(&q, "transform"))?,
+        });
+        c = te;
+    }
+    if !comps.is_empty() {
+        ob.comps = Some(comps);
+    }
+    Ok(ob)
+}
+
+struct ThreeMf<'a> {
+    zip: &'a ZipArchive,
+    models: HashMap<String, Rc<Md3>>,
+}
+
+impl ThreeMf<'_> {
+    fn text(&self, name: &str) -> Result<Option<String>, MeshError> {
+        Ok(self.zip.bytes(name)?.map(|b| String::from_utf8_lossy(&b).into_owned()))
+    }
+    fn model(&mut self, path: &str, root: &str) -> Result<Rc<Md3>, MeshError> {
+        if let Some(m) = self.models.get(path) {
+            return Ok(Rc::clone(m));
+        }
+        let xml = match self.text(path)? {
+            Some(x) => x,
+            None => return Err(MeshError::key(if path == root { "mesh.err.3mf_no_model" } else { "mesh.err.3mf_bad" })),
+        };
+        let Some((_, head_end, ha, hb)) = find_tag(&xml, "model", 0) else {
+            return Err(MeshError::key("mesh.err.3mf_bad"));
+        };
+        let head = attrs(&xml[ha..hb]);
+        let unit_name = attr(&head, "unit").filter(|s| !s.is_empty()).unwrap_or("millimeter");
+        let Some(unit) = unit_3mf(unit_name) else {
+            return Err(MeshError::key("mesh.err.3mf_unit"));
+        };
+        let mut md = Md3 { unit, objects: HashMap::new(), build: Vec::new() };
+        let mut cur = head_end;
+        while let Some((_, te, a, b)) = find_tag(&xml, "object", cur) {
+            let Some(rel) = xml[te..].find("</object>") else {
+                cur = te;
+                continue;
+            };
+            let body = &xml[te..te + rel];
+            let q = attrs(&xml[a..b]);
+            let ty = attr(&q, "type").filter(|s| !s.is_empty()).unwrap_or("model").to_string();
+            let ob = parse_object(body, ty)?;
+            md.objects.insert(attr(&q, "id").map(str::to_string), ob);
+            cur = te + rel + "</object>".len();
+        }
+        if let Some((_, b_end, _, _)) = find_tag(&xml, "build", 0)
+            && let Some(rel) = xml[b_end..].find("</build>")
+        {
+            let body = &xml[b_end..b_end + rel];
+            let mut c = 0usize;
+            while let Some((_, te, a, b)) = find_tag(body, "item", c) {
+                let q = attrs(&body[a..b]);
+                md.build.push(Item3 {
+                    id: attr(&q, "objectid").map(str::to_string),
+                    path: clamp_path(attr(&q, "p:path")),
+                    m: transform_3mf(attr(&q, "transform"))?,
+                });
+                c = te;
+            }
+        }
+        let rc = Rc::new(md);
+        self.models.insert(path.to_string(), Rc::clone(&rc));
+        Ok(rc)
+    }
+}
+
+struct PlaceState {
+    pos: Vec<f64>,
+    idx: Vec<u32>,
+    objects: usize,
+    skipped: usize,
+}
+
+fn place3(
+    ctx: &mut ThreeMf,
+    root: &str,
+    scale: f64,
+    path: &str,
+    id: Option<String>,
+    m: [f64; 12],
+    depth: usize,
+    st: &mut PlaceState,
+) -> Result<(), MeshError> {
+    let bad = || MeshError::key("mesh.err.3mf_bad");
+    if depth > 16 {
+        return Err(bad());
+    }
+    let md = ctx.model(path, root)?;
+    let Some(ob) = md.objects.get(&id) else { return Err(bad()) };
+    if matches!(ob.ty.as_str(), "support" | "surface" | "other") {
+        st.skipped += 1;
+        return Ok(());
+    }
+    let s = unit_mm(md.unit) / scale;
+    if let Some(mesh) = &ob.mesh {
+        st.objects += 1;
+        let base = st.pos.len() / 3;
+        let vs = &mesh.vs;
+        let mut i = 0usize;
+        while i + 2 < vs.len() {
+            let x = vs[i] * s;
+            let y = vs[i + 1] * s;
+            let z = vs[i + 2] * s;
+            st.pos.extend_from_slice(&[
+                x * m[0] + y * m[3] + z * m[6] + m[9],
+                x * m[1] + y * m[4] + z * m[7] + m[10],
+                x * m[2] + y * m[5] + z * m[8] + m[11],
+            ]);
+            i += 3;
+        }
+        for &v in &mesh.ts {
+            st.idx.push((base + v as usize) as u32);
+        }
+        if st.idx.len() / 3 > MAX_TRIS {
+            return Err(MeshError::at("mesh.err.too_many", "max", MAX_TRIS as f64));
+        }
+    }
+    if let Some(comps) = &ob.comps {
+        for c in comps {
+            let cpath = c.path.clone().unwrap_or_else(|| path.to_string());
+            let cm = c.m.map_or(m, |x| mul3mf(x, m));
+            place3(ctx, root, scale, &cpath, c.id.clone(), cm, depth + 1, st)?;
+        }
+    }
+    Ok(())
+}
+
+/// `read3mf(bytes)`: the 3MF model's built meshes in the root unit, support/surface/other objects left out with a note.
+pub fn read_3mf(bytes: &[u8]) -> Result<MeshData, MeshError> {
+    let zip = read_zip(bytes)?;
+    let mut ctx = ThreeMf { zip: &zip, models: HashMap::new() };
+    let mut root = "3D/3dmodel.model".to_string();
+    if let Some(rels) = ctx.text("_rels/.rels")? {
+        let mut c = 0usize;
+        while let Some((_, te, a, b)) = find_tag(&rels, "Relationship", c) {
+            let q = attrs(&rels[a..b]);
+            if let (Some(ty), Some(target)) = (attr(&q, "Type"), attr(&q, "Target"))
+                && ty.ends_with("3dmodel")
+                && !target.is_empty()
+            {
+                root = target.trim_start_matches('/').to_string();
+            }
+            c = te;
+        }
+    }
+    let top = ctx.model(&root, &root)?;
+    if top.build.is_empty() {
+        return Err(MeshError::key("mesh.err.3mf_no_items"));
+    }
+    let scale = unit_mm(top.unit);
+    let mut st = PlaceState { pos: Vec::new(), idx: Vec::new(), objects: 0, skipped: 0 };
+    for it in &top.build {
+        let ipath = it.path.clone().unwrap_or_else(|| root.clone());
+        place3(&mut ctx, &root, scale, &ipath, it.id.clone(), it.m.unwrap_or(IDENT_3MF), 0, &mut st)?;
+    }
+    if st.idx.is_empty() {
+        return Err(MeshError::key("mesh.err.empty"));
+    }
+    let mut notes = Vec::new();
+    if st.skipped > 0 {
+        notes.push(Note { key: "mesh.note.3mf_skipped", vars: vec![("n", st.skipped as f64)] });
+    }
+    Ok(MeshData { positions: st.pos, indices: st.idx, unit: Some(top.unit), objects: st.objects, notes })
+}
+
 /// The repair report's number keys (`REPORT_KEYS`).
 pub const REPORT_KEYS: [&str; 12] = [
     "vertices",
@@ -537,8 +1055,8 @@ pub fn clean_solid_name(s: &str) -> String {
     crate::js::slice16(crate::js::trim(&v), 60)
 }
 
-/// `readMeshFile(bytes, name)`: the size cap, then the format by name / magic, then STL or OBJ. A 3MF (a zip) is
-/// refused with its own wording until the 3MF reader is ported. The file's units and axes stay as they are.
+/// `readMeshFile(bytes, name)`: the size cap, then the format by name / magic, then STL, OBJ or 3MF. The file's units
+/// and axes stay as they are.
 pub fn read_mesh_file(bytes: &[u8], name: &str) -> Result<MeshData, MeshError> {
     if bytes.len() > MAX_BYTES {
         return Err(MeshError::at("mesh.err.too_big", "mb", ((MAX_BYTES / 1048576) as f64).round()));
@@ -546,7 +1064,7 @@ pub fn read_mesh_file(bytes: &[u8], name: &str) -> Result<MeshData, MeshError> {
     match mesh_format(name, bytes) {
         Some("stl") => read_stl(bytes),
         Some("obj") => read_obj(bytes),
-        Some("3mf") => Err(MeshError::key("mesh.err.3mf_unbuilt")),
+        Some("3mf") => read_3mf(bytes),
         _ => Err(MeshError::key("mesh.err.unknown_kind")),
     }
 }
@@ -1910,7 +2428,7 @@ mod tests {
         let m = read_mesh_file(b"v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n", "a.obj").unwrap_or_default();
         assert_eq!(m.indices, vec![0, 1, 2]);
         assert_eq!(read_mesh_file(b"x", "a.txt").err().map(|e| e.key), Some("mesh.err.unknown_kind"));
-        assert_eq!(read_mesh_file(&[0x50, 0x4b, 3, 4], "").err().map(|e| e.key), Some("mesh.err.3mf_unbuilt"));
+        assert_eq!(read_mesh_file(&[0x50, 0x4b, 3, 4], "").err().map(|e| e.key), Some("mesh.err.zip_bad"));
     }
 
     #[test]
@@ -2094,5 +2612,131 @@ mod tests {
         }
         let pr = planar_regions(&sp, &si);
         assert!(pr.planes.is_empty());
+    }
+
+    fn put_u16(v: &mut Vec<u8>, x: u16) {
+        v.extend_from_slice(&x.to_le_bytes());
+    }
+    fn put_u32(v: &mut Vec<u8>, x: u32) {
+        v.extend_from_slice(&x.to_le_bytes());
+    }
+
+    /// A zip archive with the given entries: (name, payload, method, uncompressed size, flags).
+    fn build_zip(entries: &[(&str, Vec<u8>, u16, usize, u16)]) -> Vec<u8> {
+        let mut out: Vec<u8> = Vec::new();
+        let mut central: Vec<u8> = Vec::new();
+        for (name, payload, method, usize_, flags) in entries {
+            let nb = name.as_bytes();
+            let off = out.len() as u32;
+            put_u32(&mut out, 0x0403_4b50);
+            put_u16(&mut out, 20);
+            put_u16(&mut out, *flags);
+            put_u16(&mut out, *method);
+            put_u16(&mut out, 0);
+            put_u16(&mut out, 0);
+            put_u32(&mut out, 0);
+            put_u32(&mut out, payload.len() as u32);
+            put_u32(&mut out, *usize_ as u32);
+            put_u16(&mut out, nb.len() as u16);
+            put_u16(&mut out, 0);
+            out.extend_from_slice(nb);
+            out.extend_from_slice(payload);
+            put_u32(&mut central, 0x0201_4b50);
+            put_u16(&mut central, 20);
+            put_u16(&mut central, 20);
+            put_u16(&mut central, *flags);
+            put_u16(&mut central, *method);
+            put_u16(&mut central, 0);
+            put_u16(&mut central, 0);
+            put_u32(&mut central, 0);
+            put_u32(&mut central, payload.len() as u32);
+            put_u32(&mut central, *usize_ as u32);
+            put_u16(&mut central, nb.len() as u16);
+            put_u16(&mut central, 0);
+            put_u16(&mut central, 0);
+            put_u16(&mut central, 0);
+            put_u16(&mut central, 0);
+            put_u32(&mut central, 0);
+            put_u32(&mut central, off);
+            central.extend_from_slice(nb);
+        }
+        let cd_at = out.len() as u32;
+        let cd_len = central.len() as u32;
+        out.extend_from_slice(&central);
+        put_u32(&mut out, 0x0605_4b50);
+        put_u16(&mut out, 0);
+        put_u16(&mut out, 0);
+        put_u16(&mut out, entries.len() as u16);
+        put_u16(&mut out, entries.len() as u16);
+        put_u32(&mut out, cd_len);
+        put_u32(&mut out, cd_at);
+        put_u16(&mut out, 0);
+        out
+    }
+
+    const MODEL_XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+<resources>
+<object id="1" type="model"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="10" y="0" z="0"/><vertex x="0" y="10" z="0"/></vertices><triangles><triangle v1="0" v2="2" v3="1"/></triangles></mesh></object>
+<object id="2" type="model"><components><component objectid="1" transform="1 0 0 0 1 0 0 0 1 10 20 30"/></components></object>
+<object id="3" type="support"><mesh><vertices><vertex x="1" y="1" z="1"/><vertex x="2" y="1" z="1"/><vertex x="1" y="2" z="1"/></vertices><triangles><triangle v1="0" v2="1" v3="2"/></triangles></mesh></object>
+</resources>
+<build><item objectid="2"/><item objectid="3"/></build>
+</model>
+"#;
+
+    #[test]
+    fn a_3mf_is_unpacked_and_its_components_placed() {
+        let z = build_zip(&[("3D/3dmodel.model", MODEL_XML.as_bytes().to_vec(), 0, MODEL_XML.len(), 0)]);
+        let m = read_3mf(&z).unwrap_or_default();
+        assert_eq!(m.positions, vec![10.0, 20.0, 30.0, 20.0, 20.0, 30.0, 10.0, 30.0, 30.0]);
+        assert_eq!(m.indices, vec![0, 2, 1]);
+        assert_eq!((m.unit, m.objects), (Some("mm"), 1));
+        assert_eq!(m.notes, vec![Note { key: "mesh.note.3mf_skipped", vars: vec![("n", 1.0)] }]);
+        let m2 = read_mesh_file(&z, "part.3mf").unwrap_or_default();
+        assert_eq!(m2.indices, vec![0, 2, 1]);
+        // a deflated model reads the same
+        let deflated = miniz_oxide::deflate::compress_to_vec(MODEL_XML.as_bytes(), 6);
+        let z = build_zip(&[("3D/3dmodel.model", deflated, 8, MODEL_XML.len(), 0)]);
+        let m = read_3mf(&z).unwrap_or_default();
+        assert_eq!(m.positions, vec![10.0, 20.0, 30.0, 20.0, 20.0, 30.0, 10.0, 30.0, 30.0]);
+        // the root model path comes from _rels/.rels; the root unit scales a part file in another unit
+        let rels = r#"<Relationships><Relationship Target="/3D/3dmodel.model" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>"#;
+        let z = build_zip(&[
+            ("_rels/.rels", rels.as_bytes().to_vec(), 0, rels.len(), 0),
+            ("3D/3dmodel.model", MODEL_XML.replace("millimeter", "inch").into_bytes(), 0, MODEL_XML.replace("millimeter", "inch").len(), 0),
+        ]);
+        let m = read_3mf(&z).unwrap_or_default();
+        assert_eq!((m.unit, m.objects), (Some("in"), 1));
+        assert_eq!(m.positions, vec![10.0, 20.0, 30.0, 20.0, 20.0, 30.0, 10.0, 30.0, 30.0]);
+    }
+
+    #[test]
+    fn a_broken_or_hostile_3mf_says_which_part_is_wrong() {
+        assert_eq!(read_3mf(&[1, 2, 3]).err().map(|e| e.key), Some("mesh.err.zip_bad"));
+        let z = build_zip(&[("x.txt", b"hi".to_vec(), 0, 2, 0)]);
+        assert_eq!(read_3mf(&z).err().map(|e| e.key), Some("mesh.err.3mf_no_model"));
+        let bad_unit = MODEL_XML.replace("millimeter", "furlong");
+        let z = build_zip(&[("3D/3dmodel.model", bad_unit.clone().into_bytes(), 0, bad_unit.len(), 0)]);
+        assert_eq!(read_3mf(&z).err().map(|e| e.key), Some("mesh.err.3mf_unit"));
+        let no_items = r#"<model unit="millimeter"><resources></resources><build></build></model>"#;
+        let z = build_zip(&[("3D/3dmodel.model", no_items.as_bytes().to_vec(), 0, no_items.len(), 0)]);
+        assert_eq!(read_3mf(&z).err().map(|e| e.key), Some("mesh.err.3mf_no_items"));
+        let z = build_zip(&[("3D/3dmodel.model", b"<foo/>".to_vec(), 0, 6, 0)]);
+        assert_eq!(read_3mf(&z).err().map(|e| e.key), Some("mesh.err.3mf_bad"));
+        let z = build_zip(&[("3D/3dmodel.model", MODEL_XML.as_bytes().to_vec(), 0, MODEL_XML.len(), 0)]);
+        assert_eq!(read_3mf(&z[..40]).err().map(|e| e.key), Some("mesh.err.zip_bad"));
+        // a method and encryption the reader does not take
+        let z = build_zip(&[("3D/3dmodel.model", MODEL_XML.as_bytes().to_vec(), 12, MODEL_XML.len(), 0)]);
+        assert_eq!(read_3mf(&z).err().map(|e| e.key), Some("mesh.err.zip_method"));
+        let z = build_zip(&[("3D/3dmodel.model", MODEL_XML.as_bytes().to_vec(), 0, MODEL_XML.len(), 1)]);
+        assert_eq!(read_3mf(&z).err().map(|e| e.key), Some("mesh.err.zip_encrypted"));
+        // zip64's count marker
+        let mut z = build_zip(&[("3D/3dmodel.model", MODEL_XML.as_bytes().to_vec(), 0, MODEL_XML.len(), 0)]);
+        let n = z.len();
+        z[n - 12..n - 10].copy_from_slice(&0xffffu16.to_le_bytes());
+        assert_eq!(read_3mf(&z).err().map(|e| e.key), Some("mesh.err.zip64"));
+        let z = build_zip(&[("3D/3dmodel.model", MODEL_XML.as_bytes().to_vec(), 0, MAX_BYTES + 1, 0)]);
+        assert_eq!(read_3mf(&z).err().map(|e| e.key), Some("mesh.err.too_big"));
     }
 }
