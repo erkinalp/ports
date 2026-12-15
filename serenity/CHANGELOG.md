@@ -4,6 +4,18 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the office layout of the estimate
+
+- **`cc_takeoff::tables`** (the one layout engine, `tables/table.js`): the clean layout/standard, with_standard,
+  apply_layout (grouping, subtotals, totals, title vars), figure_ids, the matrix/CSV/TSV, the sheet and the elements
+  sheet.
+- **`cc_takeoff::defaults`** (`defaults-hook.js`, the Default Policies hook): the provider trait, set_defaults,
+  has_defaults, policy, policy_source and schedule_standard (the four all.schedule.* policies).
+- **`cc_takeoff::estimate_layout`** (`estimate-layout.js`): estimate_table, sheet_table, lay_out (the plan, the sums,
+  the heading mode), estimate_layout, sheet_layout and layout_answer.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/estimate_layout.rs` — 1 test pinned against the JS module run under node.
+  The full cc-takeoff suite passes.
+
 ## Attribution
 
 The features under "0.12.1 forward-port" are ported from **CadCraft 0.12.1** — `github.com/getcadcraft/cadcraft`, tag

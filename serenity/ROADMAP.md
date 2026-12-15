@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-15 FP14.takeoffcraft.20: TakeoffCraft's office layout of the estimate (0.10 BK.149) — `tables.rs` (the one layout engine), `defaults.rs` (the Default Policies hook, schedule_standard), `estimate_layout.rs` (estimate_table, sheet_table, lay_out, estimate_layout, sheet_layout, layout_answer); 1 test pinned against the JS module run under node; full cc-takeoff suite green.
 - 2026-12-15 FP14.takeoffcraft.19: TakeoffCraft's bid-package send helpers — `bidsend.rs` (scope_lines, package_payload with ISO due/opens, parse_invitees); 2 tests pinned against the JS module run under node; full cc-takeoff suite green.
 - 2026-12-15 FP14.takeoffcraft.18: TakeoffCraft's bid packages on the website and the prices back — clean_requests/add_request and merge_review (sealed/waiting, added/updated by revision, declined, late, one undo step); 4 level tests and the full cc-takeoff suite pass.
 - 2026-12-15 FP14.takeoffcraft.17: TakeoffCraft's tag schedule — `tagqty.rs` (parse_num, read_schedule, guess, build into a cadcraft-quantities file) with 2 tests pinned against the JS module run under node; full cc-takeoff suite green.

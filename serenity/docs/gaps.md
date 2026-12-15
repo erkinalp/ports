@@ -48,6 +48,20 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
   lower-cased dedupe, invalid entries back). Open: `BidsClient` with the transports (the form/scope/PDF parts, an async
   client), `packageSheetsPdf`, `requestText`, the bid panel and commands.
 
+- **K.10, the office layout of the estimate (0.10 BK.149), in part.** `cc_takeoff::tables` is the one layout engine
+  (`tables/table.js`, the shared canonical module: clean_layout, clean_standard, with_standard, apply_layout,
+  figure_ids, to_matrix, to_csv, to_tsv, to_sheet, elements_sheet — the same engine MarkupCraft carries);
+  `cc_takeoff::defaults` is the Default Policies hook (a provider trait, `set_defaults`, `has_defaults`, `policy`,
+  `policy_source`, `schedule_standard` from the four all.schedule.* policies); `cc_takeoff::estimate_layout` is
+  `estimate-layout.js`: `estimate_table` (the type column from the item or the row, the subcontract group, the money
+  cells and the blanks of an error row, the type order), `sheet_table` (by sheet, first-seen order), `lay_out` (the
+  standard applied through `with_standard`, the money/count formats, the total/subtotal/no-value words, the plan of
+  group/row/subtotal lines with their summed columns, the heading mode and `case_of`), `estimate_layout`,
+  `sheet_layout` and `layout_answer` (the assistant answer or null when no standard is set). One test
+  (`tests/estimate_layout.rs`) pinned against the JS module run under node (the tables, the standard, the full laid
+  result, the plan, the assistant answer and the no-standard case). Open: missing rates (`estimate-*.js`), sign-off,
+  the estimate layout UI/commands, the layout in the CSV/XLSX exports.
+
 - **K.18, quantities from another app (0.6 TK.5+, 0.12 CL).** `cc_takeoff::fixedqty` is `fixedqty.js`: `read_quantities`
   (the `cadcraft-quantities` format/version/app checks, item keys, the fixed unit list, qty 0..1e12 and whole numbers for
   `as: count`, the skipped count, the 500-item cap, duplicate keys, the `made` ISO check), `find_imported` (same app,
