@@ -137,10 +137,21 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `read_link` (trimmed file ≤ 300, 16 lowercase hex hashes, optional `at` ≤ 40, whole `size`, `local`) and `state_of`
   (current / changed / missing / noaccess / unchecked). `asm::read_assembly` now keeps each part's `link`, the
   `contactStudy` and `clearance` (a gap without pairs, which needs no version change); 3 tests with a Node oracle plus a
-  read-back test; 124 cc-part tests. Open: the version 5–17 reader (chosen clearance pairs are version 11 and are
-  refused until the reader knows those versions: the version stays 4 to avoid silently dropping the unported fields),
-  `fileHash` / `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` /
-  `clashPoints` / `csvText`, contact pair faces and the contact job, and every other `asm-*` module.
+  read-back test; 124 cc-part tests. FP14.partcraft.47: the version 5–17 reader — `asm::VERSION` is 17 (files up to 17
+  open), each instance keeps `sub`, `color` (`#rrggbb`), `hidden`, `nopick`, `unloaded`; a joint end keeps `plane2`
+  (readPlane), `at` (three numbers when no axis) and a joint keeps `rest` / `restReturn` / `sub`; each part keeps `box`,
+  `cfg`, `handedOf`; the top-level blocks whose own readers are still open (`subs`, `groups`, `contactSets`, `grids`,
+  `couplings`, `measureUnits`, `savedViews`, `patterns`, `mirrors`, `holeSets`, `states`, `print`, `pack`, `numbering`,
+  `codeTemplates`, `stackups`, `stock`, `laser`, `motion`, `drawing`, `traces`, `pins`, `notes`) are kept verbatim
+  (not yet validated or acted on, so a save does not drop them); `file_version` follows the JS ladder (17 states colors,
+  16 pattern2 / skip / hole-set repeat / mirror set, 15 plane2, 14 traces, 13 cfg, 12 mirrors / hole sets / path pattern /
+  mirrored part, 11 chosen clearance pairs, 10 states / patterns, 9 drawing, 8 at / mate / stdPart, 7 subs / couplings,
+  5 stackups, 4 clashFilter); chosen clearance pairs now round-trip at version 11. Tests updated (pairs + patterns
+  round trip, a version-17 file opens); 124 cc-part tests. Open: the validation and behaviours of those preserved blocks
+  (sub-assemblies, couplings, groups, contact sets, grids, patterns, mirrors, hole sets, states, print / pack, numbering,
+  templates, stackups, stock / laser, motion, drawing, traces, notes), `fileHash` / `isEdited` / `listLinks` / insertion
+  and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` / `csvText`, contact pair faces and
+  the contact job, and every other `asm-*` module.
 
 - **P7.10, the mesh import feature: kernel builder, `meshOf` and the part reader (FP14.partcraft.37).** `mesh_import::mesh_of`
   (decoded kept mesh + `planar_regions`, the JS four-entry cache not kept) and `kernel::feat_import` (`FEATURES.import` /
