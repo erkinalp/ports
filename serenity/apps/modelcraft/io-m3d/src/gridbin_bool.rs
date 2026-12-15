@@ -110,3 +110,13 @@ impl BoolOps for ManifoldBool {
         Ok(tris_of(&r, o))
     }
 }
+
+impl cc_m3d::woodjoint::SeatOps for ManifoldBool {
+    fn overlap_volume(&mut self, a: &[Tri], b: &[Tri]) -> Res<f64> {
+        let o = origin(&[a, b]);
+        let ma = to_manifold(a, o)?;
+        let mb = to_manifold(b, o)?;
+        let x = Manifold::intersection(&[ma, mb]);
+        Ok(if x.is_empty() { 0.0 } else { x.volume() })
+    }
+}

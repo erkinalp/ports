@@ -148,6 +148,13 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `test-variables.mjs` ported). FP14.modelcraft.15 adds value-box name completion (Tab and a clickable list; not after a unit) and the panel's Last used
   column. Open: per-field name completion outside the value box, the computed-result preview before Enter, and the shared
   unit table / unit preferences (later slice).
+- **ModelCraft wood joint seat (FP14.modelcraft.39, 0.13 MW.106).** `cc_m3d::woodjoint::find_seat` ports the seat half of
+  `wood-joint.js`: bounds/eps, flat sides (coplanar connected triangle groups, edge-companded components, loop boundary),
+  the candidate seat pairs (opposed normals, same plane, outline inside the host), the touching/ambiguous/swap rules,
+  the frame (v up; a turned rectangle takes its longest edge as u) and the refusal codes apart / not-flat / overlap /
+  open / no-swap; `SeatOps::overlap_volume` through `ManifoldBool`; the JS findSeat assertions ported in
+  `io-m3d/tests/wood_joint_seat.rs` (rail/leg, swap no-swap, equal boards tie, shelf/side, apart/overlap/open, turned
+  30° far from origin). Open: `jointSolids` (tenon/housing/rebate booleans, legs/tabs/rebates) and the dialog.
 - **ModelCraft vase body and sections (FP14.modelcraft.33, 0.13 MW.101).** `cc_m3d::vase` ports the base of
   `vase-solid.js`: BODIES/SECTIONS/PATTERNS, max_rows (triangle limit), the monotone cubic body profile with
   Fritsch–Carlson controls, drawn profiles (3–12 points, clamped/held at wall + 1), the width/rows sampling, the

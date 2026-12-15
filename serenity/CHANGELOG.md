@@ -21,6 +21,13 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 39
+
+- `FP14.modelcraft.39`: the wood joint **seat** (0.13 MW.106): `cc_m3d::woodjoint::find_seat` with flat sides (connected
+  coplanar triangles and boundary loops), candidate seats, the frame and outlines, the turned-rectangle frame, the
+  ambiguous/swapped tongue choice and the refusal codes apart/not-flat/overlap/open/no-swap; `SeatOps` reports the
+  overlap through `ManifoldBool`; the JS findSeat assertions ported. Open: `jointSolids` and the wood joint dialog.
+
 ## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 38
 
 - `FP14.modelcraft.38`: the **Vase and pot dialog** (0.13 MW.101): `mcvase.rs`, `model.edit=vase`, `vase-cancel` and
