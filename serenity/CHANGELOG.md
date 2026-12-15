@@ -23,6 +23,7 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.40`: weld check driver over solved combos and all-round perimeter segments (0.10 SU.1811).
 - `FP14.detailcraft.39`: weld group foundation (0.10 SU.1811): group properties, elastic line forces, fillet/butt
   segment checks.
 - `FP14.detailcraft.38`: frame design foundation (0.7 SU.878): grades, cleanDesign/NA, shapeOf, utilRamp.

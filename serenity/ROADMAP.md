@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.40: DetailCraft weld checks driver and perimeter segments; test against node.
 - 2026-12-14 FP14.detailcraft.39: DetailCraft weld group math (groupProps, line forces, segment checks, settings);
   1 test.
 - 2026-12-14 FP14.detailcraft.38: DetailCraft frame design foundation (grades, cleanDesign, NA tables, shapeOf, utilRamp);
