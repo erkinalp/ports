@@ -167,6 +167,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   arcs as IfcIndexedPolyCurve points with IFCARCINDEX/IFCLINEINDEX, profile positioned at voff with the plate's true
   thickness and extruded; 1 test. Open: clipboard previews/plan views of shaped parts and IFC import parity beyond
   the existing reader.
+- **D31, shaped plate marks and hole-shift edge (FP14.detailcraft.29).** `part_sig` now uses `canonical_plate` over the
+  outline and holes for plates (tolerance, profile thickness and material in the signature), so the same shape drawn
+  turned/over shares a mark, a flipped copy matches, and another outline in the same box gets its own mark; a test also
+  re-checks that reshaping the outline refits line/profile while the hole stays at its world position. 1 test.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

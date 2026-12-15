@@ -130,6 +130,8 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-14 FP14.detailcraft.29: DetailCraft shaped plate marks (canonical shape + holes) and outline-refit hole
+  invariance; 1 test.
 - 2026-12-14 FP14.detailcraft.28: DetailCraft IFC shaped plate export (arbitrary profile with voids, indexed
   polycurve arcs, true extrusion); 1 test.
 - 2026-12-14 FP14.detailcraft.27: DetailCraft shaped plate shop drawing (true outline, point table, holes, dims,

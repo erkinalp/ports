@@ -23,6 +23,7 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.29`: shaped plate marks by canonical outline shape (FX.852) and hole-shift edge test.
 - `FP14.detailcraft.28`: IFC shaped plate export (FX.852): arbitrary profile/voids, straight polylines or indexed
   polycurves with arcs, extrusion at voff.
 - `FP14.detailcraft.27`: shaped plate shop drawings (FX.852): true outline, corner numbering, point table, hole

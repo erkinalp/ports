@@ -148,6 +148,17 @@ fn turn_point(p: Local, v: &str, l: f64) -> Local {
 
 /// The part's own signature in variant v.
 fn part_sig(p: &Part, v: &str, tol: f64) -> String {
+    if let Some(o) = &p.outline {
+        let holes = Value::Array(p.holes.iter().map(|h| serde_json::json!({ "x": h.x, "y": h.y, "d": h.d })).collect());
+        let sig = crate::plate_shape::canonical_plate(o, &holes, tol).get("sig").cloned().unwrap_or(Value::Null);
+        return stringify(&Value::Array(vec![
+            Value::from("plate"),
+            Value::from("outline"),
+            Value::from(rq(p.profile.t(), 0.1)),
+            Value::from(upper(&p.material)),
+            sig,
+        ]));
+    }
     let l = p.length;
     let mut holes: Vec<Vec<It>> = p
         .holes
@@ -650,4 +661,75 @@ pub fn marks_json(m: &Marks) -> Value {
         )
         .set("phased", m.phased)
         .done()
+}
+
+#[cfg(test)]
+mod shaped_mark_tests {
+    use super::*;
+    use crate::build::build;
+    use crate::model::{Model, starter_state};
+    use serde_json::json;
+    fn add_trap(m: &mut Model, start: [f64; 3], end: [f64; 3], outline: Value) -> String {
+        m.change("add", |tx| {
+            tx.add_member(Some(&json!({
+                "type": "plate", "profile": "PL12x200", "material": "S355", "start": start, "end": end,
+                "outline": outline, "position": "middle", "rotation": 0
+            })))
+        })
+        .map(|v| v.as_str().unwrap_or("").to_string())
+        .expect("add")
+    }
+    #[test]
+    fn shaped_part_marks_follow_the_shape() {
+        let trap = json!({ "pts": [[0, -100], [1000, -100], [1000, 100], [0, 0]] });
+        let mut m = Model::new(starter_state("S"));
+        let a = add_trap(&mut m, [0.0, 0.0, 0.0], [1000.0, 0.0, 0.0], trap.clone());
+        m.change("hole", |tx| tx.add_hole(Some(&json!(a)), Some(&json!({ "face": "plate", "x": 500, "y": -20, "d": 22 })))).expect("hole");
+        let b =
+            add_trap(&mut m, [0.0, 6000.0, 0.0], [1000.0, 6000.0, 0.0], json!({ "pts": [[0, -100], [1000, -100], [1000, 100], [0, 20]] }));
+        let c =
+            add_trap(&mut m, [1000.0, 9000.0, 0.0], [0.0, 9000.0, 0.0], json!({ "pts": [[0, -100], [1000, -100], [1000, 0], [0, 100]] }));
+        m.change("h2", |tx| tx.add_hole(Some(&json!(c)), Some(&json!({ "face": "plate", "x": 500, "y": -20, "d": 22 })))).expect("hole c");
+        // copy the first shaped part (with its hole) and paste at z=3000
+        let refs = vec![json!({ "kind": "member", "id": a })];
+        let clip = crate::clipboard::copy_clip(&m.state, &refs, true, "t").expect("clip").get("clip").cloned().unwrap_or(Value::Null);
+        let read = crate::clipboard::read_clip(&clip).expect("read");
+        m.change("paste", |tx| crate::clipboard::paste_into(tx, &read, Some(&json!([0, 3000, 0])))).expect("paste");
+        let built = build(&m.state).expect("build");
+        let marks = mark_parts(&built, 1.0, true);
+        let mark = |id: &str| marks.part_mark(&id).unwrap_or("").to_string();
+        assert_eq!(mark(&a), mark(&c), "same shape turned over shares its mark");
+        assert_ne!(mark(&b), mark(&a), "another outline in the same box has its own mark");
+        let mv: Value = m.state.to_value();
+        let a_copy = mv["members"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|x| (x["start"][1].as_f64().unwrap_or(0.0) - 3000.0).abs() < 1e-6)
+            .and_then(|x| x["id"].as_str())
+            .unwrap_or("")
+            .to_string();
+        assert_eq!(mark(&a_copy), mark(&a), "a pasted copy has the same mark");
+        assert_eq!(marks.parts.iter().map(|p| p.count).sum::<usize>(), 4);
+        // a hole moving with the outline keeps its place on the steel
+        let before = {
+            let p = built.get(&a).cloned().expect("part");
+            let h = p.holes.first().cloned().expect("hole");
+            crate::geom::to_world(&p.frame, h.x, h.y, 0.0, p.voff)
+        };
+        m.change("points", |tx| {
+            tx.update_member(Some(&json!(a)), Some(&json!({ "outline": { "pts": [[-200, -100], [1000, -100], [1000, 160], [-200, 0]] } })))
+        })
+        .expect("reshape");
+        let built2 = build(&m.state).expect("build2");
+        let p2 = built2.get(&a).cloned().expect("part2");
+        assert!((p2.length - 1200.0).abs() < 0.01);
+        assert_eq!(p2.profile_name, "PL12x260");
+        let h = p2.holes.first().cloned().expect("hole");
+        let after = crate::geom::to_world(&p2.frame, h.x, h.y, 0.0, p2.voff);
+        assert!(
+            (before[0] - after[0]).abs() < 0.01 && (before[1] - after[1]).abs() < 0.01 && (before[2] - after[2]).abs() < 0.01,
+            "{before:?} {after:?}"
+        );
+    }
 }
