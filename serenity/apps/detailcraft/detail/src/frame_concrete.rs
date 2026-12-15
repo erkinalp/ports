@@ -175,6 +175,54 @@ pub fn suggest_floors(model: &Value) -> Vec<Value> {
         .collect()
 }
 
+/// `rcOf(concrete, model)`: the bars and ties of every form whose name a model section carries, keyed by section id.
+pub fn rc_of(concrete: Option<&Value>, model: &Value) -> Value {
+    let c = clean_concrete(concrete).or_else(|| clean_concrete(Some(&json!({})))).unwrap_or(json!({}));
+    let area = |d: f64| std::f64::consts::PI * d * d / 4.0;
+    let mut sections = Map::new();
+    for s in model.get("sections").and_then(Value::as_array).into_iter().flatten() {
+        let name = s.get("name").and_then(Value::as_str).unwrap_or("").to_uppercase();
+        let Some(f) = c.get("forms").and_then(|fm| fm.get(&name)) else { continue };
+        let b = f["b"].as_f64().unwrap_or(0.0);
+        let h = f["h"].as_f64().unwrap_or(0.0);
+        let cover = f["cover"].as_f64().unwrap_or(50.0);
+        let bars: Vec<Value> = if let Some(cage) = f.get("cage").filter(|v| !v.is_null()) {
+            crate::rc::section::perimeter_bars(
+                b,
+                h,
+                cover,
+                cage["ny"].as_f64().unwrap_or(3.0),
+                cage["nz"].as_f64().unwrap_or(3.0),
+                area(cage["d"].as_f64().unwrap_or(25.0)),
+            )
+            .into_iter()
+            .map(|p| json!({ "y": p.y, "z": p.z, "A": p.a }))
+            .collect()
+        } else {
+            let row = |k: &str, default_d: f64| -> Option<crate::rc::section::BarRow> {
+                let r = f.get(k).unwrap_or(&Value::Null);
+                let n = r["n"].as_f64().unwrap_or(0.0);
+                (n > 0.0).then(|| crate::rc::section::BarRow { n, a: area(r["d"].as_f64().unwrap_or(default_d)), cover })
+            };
+            crate::rc::section::rect_bars(b, h, row("top", 20.0), row("bottom", 20.0), row("side", 12.0))
+                .into_iter()
+                .map(|p| json!({ "y": p.y, "z": p.z, "A": p.a }))
+                .collect()
+        };
+        let role = f["role"].as_str().unwrap_or("auto");
+        let mut sec = json!({ "b": b, "h": h, "bars": bars, "role": role, "spiral": f["spiral"] });
+        let legs = f.pointer("/tie/legs").and_then(Value::as_f64).unwrap_or(0.0);
+        if legs > 0.0 {
+            sec["ties"] = json!({ "Av": legs * area(f.pointer("/tie/d").and_then(Value::as_f64).unwrap_or(10.0)), "s": f.pointer("/tie/s").and_then(Value::as_f64).unwrap_or(150.0) });
+        }
+        sections.insert(s.get("id").and_then(Value::as_str).unwrap_or("").to_string(), sec);
+    }
+    let mut input = c.get("mat").cloned().unwrap_or(json!({}));
+    input["code"] = json!("aci318");
+    input["sections"] = Value::Object(sections);
+    crate::rc_design::clean_rc(Some(&input))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -220,5 +268,28 @@ mod tests {
         let fl = suggest_floors(&model);
         assert_eq!(fl.len(), 1);
         assert_eq!(fl[0], json!({ "id": "F1", "name": "F1", "z": 4000.0, "w": 0.0 }));
+        let rc = rc_of(
+            Some(&json!({
+                "mat": { "fc": 30, "fy": 420, "fyt": 420 },
+                "forms": {
+                    "B1": { "b": 300, "h": 600, "cover": 40, "top": { "n": 2, "d": 20 }, "bottom": { "n": 3, "d": 25 }, "side": { "n": 2, "d": 12 }, "tie": { "legs": 2, "d": 10, "s": 150 } },
+                    "S1": { "b": 400, "h": 400, "cover": 40, "cage": { "ny": 3, "nz": 3, "d": 20 }, "tie": { "legs": 2, "d": 10, "s": 200 }, "role": "column" }
+                }
+            })),
+            &json!({ "sections": [{ "id": "s1", "name": "B1" }, { "id": "s2", "name": "S1" }, { "id": "s3", "name": "OTHER" }] }),
+        );
+        assert_eq!(rc["code"], json!("aci318"));
+        assert_eq!(rc["fc"].as_f64(), Some(30.0));
+        assert_eq!(rc["sections"].as_object().map_or(0, |o| o.len()), 2);
+        let s1 = &rc["sections"]["s1"];
+        assert_eq!(s1["b"].as_f64(), Some(300.0));
+        assert_eq!(s1["bars"].as_array().map_or(0, Vec::len), 9);
+        assert!((s1["bars"][0]["y"].as_f64().unwrap_or(0.0) + 110.0).abs() < 1e-9);
+        assert!((s1["bars"][0]["z"].as_f64().unwrap_or(0.0) - 260.0).abs() < 1e-9);
+        assert!((s1["bars"][0]["A"].as_f64().unwrap_or(0.0) - 314.1592653589793).abs() < 1e-9);
+        assert!((s1["ties"]["Av"].as_f64().unwrap_or(0.0) - 157.07963267948966).abs() < 1e-9);
+        assert_eq!(s1["role"], json!("auto"));
+        assert_eq!(rc["sections"]["s2"]["role"], json!("column"));
+        assert_eq!(rc["sections"]["s2"]["bars"].as_array().map_or(0, Vec::len), 8);
     }
 }

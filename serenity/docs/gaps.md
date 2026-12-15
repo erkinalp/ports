@@ -289,6 +289,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   slender-buckling, shear/phiVn, size, Av,min, spacing, torsion partial, sway-slender partial, governing check and set
   counts/clauses. 1 test against node oracle (beam role, max 0.4015002139620898, two checks). Open: rcOf/frame-concrete
   wiring, RC panel/UI.
+- **D59, concrete forms to RC bars (FP14.detailcraft.57).** `cc_detail::frame_concrete::rc_of` maps model section names to
+  clean concrete forms, builds bars with rect_bars/perimeter_bars (cage), tie Av/s from legs and diameter, role/spiral,
+  and returns clean_rc settings keyed by section id. 1 test against node oracle (B1 9 bars, S1 8-bar cage, ties, roles).
+  Open: seismicCases, rayleighPeriods, floorWeights, drift rows/tables/problems.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
