@@ -163,8 +163,15 @@
   items to depth 12), the standards (layers, layer_combinations as maps of layer state, pen_sets, line_types with the
   pattern, fills, surfaces, composites with skins, materials), the notes list, and the cross references (unknown story,
   layer combination, drawing view) with the `_i` markers dropped. Two tests (`tests/manifest.rs`) pinned against the JS
-  module run under node on a rich manifest (the cleaned result, 18 notes, the six refusals). Open: the `ZipIndex` zip
-  reader (the central directory, stored/deflate entries), `open_bundle` and `expandBundles`.
+  module run under node on a rich manifest (the cleaned result, 18 notes, the six refusals). The zip index is in too
+  (FP14.markupcraft.29): `cc_markup::bundle_zip::ZipIndex` — `open` (the end of central directory found from the end
+  within the last 64 KiB, the entry count/offset/size checked: notzip, zip64, toomany over 20,000, broken; the
+  directory entries parsed: flags/method/csize/usize/lho, directory names skipped, unsafe names to the skipped list
+  (80 characters), zip64 markers again, a repeated name replacing its entry), `has`, `names`, `size` and `read`
+  (missing, encrypted, toolarge over max, the local header signature, the stored and deflate-raw methods via
+  miniz_oxide, the wrong method, data length != usize → broken). One test (`tests/bundle_zip.rs`) pinned against zips
+  the JS module read under node (stored + deflate, the skipped unsafe name, notzip, an encrypted entry, an unknown
+  method, missing/toolarge). Open: `open_bundle` and `expandBundles`.
 
 ## MarkupCraft 0.14.0 (forward-port)
 

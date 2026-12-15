@@ -21,6 +21,16 @@ expected values in this repository's tests come from running the release's modul
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the bundle zip index
+
+- **`cc_markup::bundle_zip::ZipIndex`** (`bundle/read.js` `ZipIndex`, 0.6 DF.12 / 0.8 BIM-BUNDLE-OPEN): the central
+  directory read from the end (notzip/zip64/toomany/broken checks, entries with flags/method/csize/usize/lho, directory
+  names skipped, unsafe names to the skipped list), `has`, `names`, `size` and `read` (missing, encrypted, toolarge,
+  the local header check, stored and deflate-raw entries, the wrong method, a length mismatch).
+- **Tests**: `apps/markupcraft/markup/tests/bundle_zip.rs` — 1 test pinned against zips the JS module read under node
+  (stored + deflate, the skipped unsafe name, notzip, encrypted, unknown method, missing/toolarge). The full cc-markup
+  suite passes.
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the bundle manifest cleaner
 
 - **`cc_markup::bundle_read`** further (`bundle/read.js` `readManifest`, 0.6 DF.12 / 0.8 BIM-BUNDLE-OPEN): the checker with
