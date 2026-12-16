@@ -1,4 +1,4 @@
-//! The layer moves and the command-line property changes of CadCraft 0.15.0 (forward-port slice a), driven
+//! The layer moves, the command-line property changes and MOCORO of CadCraft 0.15.0 (forward-port slice a), driven
 //! end to end through the command line with a stub host.
 //!
 //! Where the expected values come from. The moves' own test in the reference (`tests/bin/test-cadcraft-layermove.mjs`)
@@ -370,4 +370,93 @@ fn chprop_leaves_a_locked_layer_alone_but_may_move_onto_one() {
     assert_eq!(h.said()[1..3], ["1 found", "1 object is on a locked layer and was left as it was."]);
     assert_eq!(h.ent(1).color, Some(Color::Num(5.0)));
     assert_eq!(h.ent(2).color, Some(Color::Num(1.0)));
+}
+
+// ---------------------------------------------------------------------------------------------- MOCORO
+
+#[test]
+fn mocoro_move_copy_rotate_scale_and_undo() {
+    let mut h = H::with(&[1]);
+    h.ty(&["MOCORO", "0,0", "M", "5,0"]);
+    assert_eq!(h.line(1), [5.0, 1.0, 7.0, 1.0]);
+    // the base moved with the move: @ is from the last point typed
+    h.ty(&["C", "@0,10", "@0,20"]);
+    assert_eq!(h.layers().len(), 5);
+    assert_eq!(h.sel(), [1]);
+    assert_eq!((h.line(4), h.line(5)), ([5.0, 11.0, 7.0, 11.0], [5.0, 31.0, 7.0, 31.0]));
+    h.ty(&["R", "90"]);
+    let [x1, y1, x2, y2] = h.line(1);
+    assert!((x1 - 4.0).abs() < 1e-9 && y1.abs() < 1e-9 && (x2 - 4.0).abs() < 1e-9 && (y2 - 2.0).abs() < 1e-9);
+    h.ty(&["S", "2", "B", "1,1", "S", "0"]);
+    assert_eq!(h.said().last().map(String::as_str), Some("Requires a positive number or two points."));
+    h.ty(&["3"]);
+    h.ty(&["U", "U", "U", "U", "U", "U", "U"]);
+    assert!(h.running());
+    assert_eq!((h.layers().len(), h.line(1)), (3, [0.0, 1.0, 2.0, 1.0]));
+    h.log();
+    h.ty(&["U"]);
+    assert_eq!(h.said(), ["Nothing to undo in this command."]);
+    h.ty(&["X"]);
+    assert_eq!((h.depth(), h.running(), h.sel()), (0, false, Vec::new()));
+}
+
+#[test]
+fn mocoro_prompts_and_one_undo_step() {
+    let mut h = H::with(&[1]);
+    h.ty(&["MOCORO", "0,0", "C", "1,0", "2,0", ""]);
+    let menu = " [Move/Copy/Rotate/Scale/Base/Undo/eXit (X)]:";
+    let copy = format!("? Specify place for a copy (the original objects stay picked){menu}");
+    assert_eq!(
+        h.log(),
+        [
+            "Command: MOCORO".to_string(),
+            "1 found".to_string(),
+            "? Specify base point:".to_string(),
+            format!("? MOCORO: choose what to do with the picked objects{menu}"),
+            copy.clone(),
+            copy.clone(),
+            copy,
+        ]
+    );
+    assert_eq!((h.depth(), h.layers().len()), (1, 5));
+    assert_eq!(h.line(5), [2.0, 1.0, 4.0, 1.0]);
+    h.eng.doc_mut().undo();
+    assert_eq!(h.layers().len(), 3);
+}
+
+#[test]
+fn mocoro_escape_and_a_full_undo_list_keep_one_step() {
+    let mut h = H::with(&[1]);
+    for i in 0..500 {
+        h.eng.doc_mut().change("fill", |d| d.set_layer(&format!("L{i}"), &cc_cad::Obj::new(), false)).expect("added");
+    }
+    assert_eq!(h.depth(), 500);
+    h.ty(&["MOCORO", "0,0", "C", "1,0", "2,0", "3,0"]);
+    h.eng.escape();
+    assert_eq!(h.layers().len(), 6);
+    assert_eq!(h.depth(), 498);
+    h.eng.doc_mut().undo();
+    assert_eq!(h.layers().len(), 3);
+}
+
+#[test]
+fn mocoro_scales_about_the_new_base() {
+    let mut h = H::with(&[1]);
+    h.ty(&["MOCORO", "0,0", "S", "2", "B", "1,1", "S", "3"]);
+    assert_eq!(h.line(1), [-2.0, 4.0, 10.0, 4.0]);
+}
+
+#[test]
+fn mocoro_nothing_to_do() {
+    let mut h = H::new();
+    h.ty(&["MOCORO", ""]);
+    assert_eq!(h.log(), ["Command: MOCORO", "? Select objects:"]);
+    let mut h = H::with(&[1]);
+    h.ty(&["MOCORO", "0,0", ""]);
+    assert_eq!((h.depth(), h.running()), (0, false));
+    let mut h = H::with(&[1]);
+    h.ty(&["MOCORO", "0,0", "S", "-1", "nonsense", "1e999,0"]);
+    assert!(h.running());
+    h.eng.escape();
+    assert_eq!(h.depth(), 0);
 }

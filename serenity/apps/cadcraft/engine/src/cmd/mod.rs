@@ -32,6 +32,7 @@ mod laytrans;
 mod laywalk;
 pub mod libplace;
 pub mod livecmd;
+pub mod mocoro;
 pub mod modify;
 pub mod outlines;
 pub mod pack;
@@ -179,6 +180,7 @@ pub static COMMANDS: &[CmdDef] = &[
     CmdDef { keep_selection: true, ..def("LAYDUP", &["DUPLICATELAYER"], |c| Box::pin(layermove::laydup(c))) },
     def("CHPROP", &[], |c| Box::pin(chprop::chprop(c))),
     def("CHANGE", &["-CHANGE"], |c| Box::pin(chprop::change(c))),
+    def("MOCORO", &[], |c| Box::pin(mocoro::mocoro(c))),
     def("MATCHPROP", &["MA", "PAINTER"], |c| Box::pin(arrange::matchprop(c))),
     def("FILLET", &["F"], |c| Box::pin(corner::fillet(c))),
     def("CHAMFER", &["CHA"], |c| Box::pin(corner::chamfer(c))),
