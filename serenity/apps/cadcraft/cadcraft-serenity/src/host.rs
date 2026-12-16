@@ -116,6 +116,8 @@ pub struct Shared {
     /// `Some(multiple)` records what the command asked for, for the log line when the platform's picker is single-file
     /// (`SER146`).
     pub want_pick_pictures: Option<bool>,
+    /// the engine asked for SCRIPT's file (`Host::pick_text_file`): the window owns the picker
+    pub want_pick_script: bool,
     /// the clipboard every drawing in this window shares (`Host::clip_put` / `clip_get`, SER147): a copy in one tab is
     /// what another tab pastes. The engine keeps one of its own per drawing; this is the window's cross-drawing half.
     pub clip: Option<cc_engine::clip::Shared>,
@@ -183,6 +185,7 @@ impl Shared {
             want_sheet_set: false,
             want_pick_drawing: false,
             want_pick_pictures: None,
+            want_pick_script: false,
             clip: None,
             want_props: None,
             want_quick_props: false,
@@ -286,6 +289,15 @@ impl Host for WindowHost {
     /// session answers through `Engine::deliver_files` (`SER146`).
     fn pick_pictures(&mut self, multiple: bool) -> cc_engine::Pick<Vec<cc_engine::PickedFile>> {
         self.shared.borrow_mut().want_pick_pictures = Some(multiple);
+        cc_engine::Pick::Later
+    }
+
+    /// SCRIPT's file, queued like a drawing (the other askers of a text file have no picker here yet).
+    fn pick_text_file(&mut self, _title: &str, accept: &str) -> cc_engine::Pick<Option<cc_engine::PickedFile>> {
+        if accept != cc_engine::cmd::script::SCRIPT_ACCEPT {
+            return cc_engine::Pick::Unsupported;
+        }
+        self.shared.borrow_mut().want_pick_script = true;
         cc_engine::Pick::Later
     }
 

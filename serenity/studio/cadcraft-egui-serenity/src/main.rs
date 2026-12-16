@@ -283,6 +283,7 @@ mod host {
             "cuix" => ("CUIx", ".cuix"),
             "icon" => ("Icons", ".png,.svg"),
             "lisp" => ("LISP", ".lsp,.dcl,.fas,.vlx,.arx,.crx,.dbx,.dvb,.craft,.lua"),
+            "script" => ("Scripts", ".scr,.txt"),
             "ground" => ("Survey files", ".csv,.txt,.xyz,.pnezd,.dxf,.dwg,.las,.laz,.tif,.tiff,.asc"),
             "cloud" => ("Point clouds", ".las,.laz,.xyz,.pts"),
             "gis" => (

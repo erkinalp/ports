@@ -282,7 +282,7 @@ pub struct Services {
     pub read_dropped: Option<ReadDropped>,
     /// desktop: read a file by its path (the start screen's recent files)
     pub read_path: Option<ReadPath>,
-    /// pick files for a command: ("drawing" | "pictures", several?) → desktop: Some(files) at once (empty = cancelled);
+    /// pick files for a command: ("drawing" | "pictures" | "script" ..., several?) → desktop: Some(files) at once (empty = cancelled);
     /// web: None, the picker is open and the files arrive in `picked`
     pub pick_files: Option<PickFiles>,
     /// web: what the last `pick_files` picker read (an empty list = cancelled)
@@ -2456,12 +2456,14 @@ impl UiApp {
         // XATTACH / XREF Reload / IMAGEATTACH / IMAGE: the picker (desktop answers at once, web later through `picked`)
         ed.hs.borrow_mut().can_pick = self.services.pick_files.is_some();
         ed.hs.borrow_mut().plot_prefs = Some((if self.plot.mono { "mono" } else { "color" }.into(), self.plot.pen));
-        let req = ed.hs.borrow_mut().pick_req.take();
+        // (a script's own command may have asked and been ended before the window got here: no dialog for that)
+        let req = ed.hs.borrow_mut().pick_req.take().filter(|_| ed.eng.expects() == Some(cc_engine::prompt::Kind::File));
         if let Some(req) = req {
             let (kind, multiple) = match req {
                 edit::PickReq::Drawing => ("drawing", false),
                 edit::PickReq::Pictures { multiple } => ("pictures", multiple),
                 edit::PickReq::Cloud => ("cloud", false),
+                edit::PickReq::Script => ("script", false),
             };
             match self.services.pick_files.as_mut().map(|f| f(kind, multiple)) {
                 Some(Some(files)) => deliver_pick(ed, req, files),
@@ -4915,7 +4917,7 @@ fn deliver_pick(ed: &mut edit::Editor, req: edit::PickReq, files: Vec<ImportedFi
             });
             ed.eng.deliver_drawing(got);
         }
-        edit::PickReq::Pictures { .. } | edit::PickReq::Cloud => {
+        edit::PickReq::Pictures { .. } | edit::PickReq::Cloud | edit::PickReq::Script => {
             ed.eng.deliver_files(files.into_iter().map(|f| cc_engine::PickedFile { name: f.name, bytes: f.bytes }).collect());
         }
     }

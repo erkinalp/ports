@@ -156,6 +156,8 @@ pub enum PickReq {
     Pictures { multiple: bool },
     /// a LAS / LAZ / XYZ / PTS point cloud (POINTCLOUDATTACH)
     Cloud,
+    /// a .scr or .txt for SCRIPT
+    Script,
 }
 
 impl HostState {
@@ -536,6 +538,14 @@ impl Host for UiHost {
     /// The window's picker answers later: `UiApp::sync_editor` opens it and delivers the file.
     fn pick_drawing(&mut self) -> cc_engine::Pick<Option<cc_engine::PickedDrawing>> {
         self.0.borrow_mut().pick_req = Some(PickReq::Drawing);
+        cc_engine::Pick::Later
+    }
+    /// SCRIPT's file (the other askers of a text file have no picker here yet).
+    fn pick_text_file(&mut self, _title: &str, accept: &str) -> cc_engine::Pick<Option<cc_engine::PickedFile>> {
+        if accept != cc_engine::cmd::script::SCRIPT_ACCEPT || !self.0.borrow().can_pick {
+            return cc_engine::Pick::Unsupported;
+        }
+        self.0.borrow_mut().pick_req = Some(PickReq::Script);
         cc_engine::Pick::Later
     }
     fn pick_pictures(&mut self, multiple: bool) -> cc_engine::Pick<Vec<cc_engine::PickedFile>> {

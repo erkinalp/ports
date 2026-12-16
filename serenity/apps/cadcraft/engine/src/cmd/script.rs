@@ -17,6 +17,8 @@ use crate::prompt::Kind;
 
 /// `SCRIPT_MAX`: characters (UTF-16 units, as the reference counts them).
 pub const SCRIPT_MAX: usize = 1_000_000;
+/// The file types SCRIPT asks the window's picker for.
+pub const SCRIPT_ACCEPT: &str = ".scr,.txt";
 /// Times a LISP routine that pauses is let run on before the script gives up on it (the reference waits 120 seconds).
 const MAX_PUMPS: u32 = 1_000_000;
 
@@ -78,6 +80,17 @@ impl Engine {
         let pending = self.sh.st.borrow_mut().script.pending.take();
         if let Some((name, text)) = pending {
             self.run_script_text(&name, &text);
+        }
+    }
+
+    /// A script file as the window read it (a dropped or picked .scr): an empty or over-long one is said, not run.
+    pub fn run_script_file(&mut self, name: &str, bytes: &[u8]) -> bool {
+        match decode_script(bytes) {
+            Ok(text) => self.run_script_text(name, &text),
+            Err(key) => {
+                self.print(&self.tv(key, &[("name", name.to_string())]));
+                false
+            }
         }
     }
 
@@ -172,13 +185,29 @@ impl Engine {
     }
 }
 
+/// A script file's text, or the key of why it does not run.
+fn decode_script(bytes: &[u8]) -> Result<String, &'static str> {
+    // no text of a million UTF-16 units is over three million bytes: a bigger file is not decoded at all
+    if bytes.len() > SCRIPT_MAX.saturating_mul(3).saturating_add(3) {
+        return Err("script.big");
+    }
+    let text = cc_lisp::reader::decode_source(bytes);
+    if cc_cad::js::trim(&text).is_empty() {
+        Err("script.empty")
+    } else if text.encode_utf16().nth(SCRIPT_MAX).is_some() {
+        Err("script.big")
+    } else {
+        Ok(text)
+    }
+}
+
 /// `SCRIPT`.
 pub async fn script(c: Ctx) -> R {
     if c.st().script.running {
         c.print(&c.t("script.busy"));
         return Ok(());
     }
-    let picked = c.sh().host.borrow_mut().pick_text_file("SCRIPT", ".scr,.txt");
+    let picked = c.sh().host.borrow_mut().pick_text_file("SCRIPT", SCRIPT_ACCEPT);
     let file: Option<PickedFile> = match picked {
         Pick::Unsupported => {
             c.print(&c.t("script.none"));
@@ -192,18 +221,9 @@ pub async fn script(c: Ctx) -> R {
     };
     let Some(f) = file else { return Ok(()) };
     let name = f.name;
-    // no text of a million UTF-16 units is over three million bytes: a bigger file is not decoded at all
-    if f.bytes.len() > SCRIPT_MAX.saturating_mul(3).saturating_add(3) {
-        c.print(&c.tv("script.big", &[("name", name)]));
-        return Ok(());
-    }
-    let text = cc_lisp::reader::decode_source(&f.bytes);
-    if cc_cad::js::trim(&text).is_empty() {
-        c.print(&c.tv("script.empty", &[("name", name)]));
-    } else if text.encode_utf16().nth(SCRIPT_MAX).is_some() {
-        c.print(&c.tv("script.big", &[("name", name)]));
-    } else {
-        c.st().script.pending = Some((name, text));
+    match decode_script(&f.bytes) {
+        Ok(text) => c.st().script.pending = Some((name, text)),
+        Err(key) => c.print(&c.tv(key, &[("name", name)])),
     }
     Ok(())
 }

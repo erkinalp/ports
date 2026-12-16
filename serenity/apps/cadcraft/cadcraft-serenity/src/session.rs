@@ -660,6 +660,39 @@ impl Session {
         }
     }
 
+    /// A request left by a command that a script has since ended opens no dialog.
+    fn waits_for_a_file(&self) -> bool {
+        self.engine.expects() == Some(cc_engine::prompt::Kind::File)
+    }
+
+    /// Answer SCRIPT's `Host::pick_text_file`: the platform's picker, filtered to .scr and .txt. A cancelled dialog
+    /// answers with no file.
+    fn deliver_picked_script(&mut self) {
+        #[cfg(target_os = "serenity")]
+        {
+            if !cc_serenity_gui::ffi::gui_ready() {
+                self.shared.borrow_mut().print_line("no file dialog: no window to put a picker on");
+                self.engine.deliver_files(Vec::new());
+                return;
+            }
+            let start = self.picker_start();
+            let picked = cc_serenity_gui::ffi::open_file_dialog_with("Run a script", &start, cc_engine::cmd::script::SCRIPT_ACCEPT);
+            let file = picked.and_then(|path| match read_script(&path) {
+                Ok(bytes) => Some(cc_engine::PickedFile { name: cc_cad::pictures::base_name(&path).to_string(), bytes }),
+                Err(e) => {
+                    self.shared.borrow_mut().print_line(&format!("{path}: {e}"));
+                    None
+                }
+            });
+            self.engine.deliver_files(file.into_iter().collect());
+        }
+        #[cfg(not(target_os = "serenity"))]
+        {
+            self.shared.borrow_mut().print_line("no file dialog on the host");
+            self.engine.deliver_files(Vec::new());
+        }
+    }
+
     /// The platform's file picker, with no question asked: the other half of [`Session::open_dialog`].
     fn pick_file_now(&mut self) {
         #[cfg(target_os = "serenity")]
@@ -3454,12 +3487,16 @@ impl Session {
             cc_serenity_gui::invalidate();
         }
         // XATTACH / XREF Reload: the engine asked for a drawing, and only the window can put a picker on screen
-        if core::mem::take(&mut self.shared.borrow_mut().want_pick_drawing) {
+        if core::mem::take(&mut self.shared.borrow_mut().want_pick_drawing) && self.waits_for_a_file() {
             self.deliver_picked_drawing();
+        }
+        // SCRIPT: the same for its file; the script then runs before the window rebuilds
+        if core::mem::take(&mut self.shared.borrow_mut().want_pick_script) && self.waits_for_a_file() {
+            self.deliver_picked_script();
         }
         // IMAGEATTACH / IMAGE: the same for picture files (`SER146`)
         let want_pictures = self.shared.borrow_mut().want_pick_pictures.take();
-        if let Some(multiple) = want_pictures {
+        if let Some(multiple) = want_pictures.filter(|_| self.waits_for_a_file()) {
             self.deliver_picked_pictures(multiple);
         }
         // PROPERTIES / PROPERTIESCLOSE: the right dock is the Properties panel, so the command shows or folds it
@@ -3959,6 +3996,16 @@ pub fn move_grip(e: &cc_cad::Entity, grip: Grip, x: f64, y: f64) -> Option<cc_ca
 /// The pen widths the Plot dialog offers, in mm: the ISO/CAD drafting set (0.13 is the thinnest the plotter maths keeps
 /// visible, 0.70 the heaviest most drawings use).
 const PLOT_PENS: [f64; 6] = [0.13, 0.18, 0.25, 0.35, 0.50, 0.70];
+
+/// A picked script's bytes, no more than it takes to see that it is too long to run.
+#[cfg(target_os = "serenity")]
+fn read_script(path: &str) -> std::io::Result<Vec<u8>> {
+    use std::io::Read as _;
+    let mut bytes = Vec::new();
+    let most = cc_engine::cmd::script::SCRIPT_MAX.saturating_mul(3).saturating_add(4);
+    std::fs::File::open(path)?.take(u64::try_from(most).unwrap_or(u64::MAX)).read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
 
 /// The words the later releases added to 0.5's catalog (English; 0.12.1, 0.14.0, 0.14.2, 0.15.0), in the order they are laid
 /// over it.
@@ -7527,6 +7574,23 @@ mod tests {
         s.command("0,0");
         let xref = s.engine.doc().blocks.values().find(|b| b.xref.is_some()).map(|b| b.entities.len());
         assert!(xref.unwrap_or(0) > 0, "the delivered drawing did not attach as a reference: {xref:?}");
+    }
+
+    /// SCRIPT asks the window for its file, and runs what is delivered.
+    #[test]
+    fn script_asks_the_window_for_its_file() {
+        let mut s = session();
+        s.engine.text("SCRIPT");
+        assert_eq!(s.engine.expects(), Some(cc_engine::prompt::Kind::File), "SCRIPT did not reach the file prompt");
+        assert!(s.shared.borrow().want_pick_script, "the host did not ask the window for a picker");
+        let before = s.engine.doc().entities().count();
+        s.engine.deliver_files(vec![cc_engine::PickedFile { name: "a.scr".into(), bytes: b"CIRCLE 0,0 5".to_vec() }]);
+        assert_eq!(s.engine.doc().entities().count(), before + 1, "the script did not run");
+        // the host test build has no dialog: the request is answered, not left waiting
+        s.shared.borrow_mut().want_pick_script = false;
+        s.command("SCRIPT");
+        assert_eq!(s.engine.expects(), None);
+        assert!(!s.shared.borrow().want_pick_script);
     }
 
     /// Pictures (SER146): the window could not pick one, so `IMAGEATTACH` printed "this host has no files" while the

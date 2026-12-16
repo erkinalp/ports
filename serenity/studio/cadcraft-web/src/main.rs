@@ -186,6 +186,7 @@ mod web {
                                 let mine = kind == "mytools";
                                 let cuix = kind == "cuix";
                                 let icon = kind == "icon";
+                                let script = kind == "script";
                                 wasm_bindgen_futures::spawn_local(async move {
                                     let d = if lisp {
                                         rfd::AsyncFileDialog::new()
@@ -200,6 +201,8 @@ mod web {
                                         rfd::AsyncFileDialog::new().add_filter("CUIx", &["cuix"])
                                     } else if icon {
                                         rfd::AsyncFileDialog::new().add_filter("Icons", &["png", "svg"])
+                                    } else if script {
+                                        rfd::AsyncFileDialog::new().add_filter("Scripts", &["scr", "txt"])
                                     } else if library {
                                         rfd::AsyncFileDialog::new().add_filter("Library items", &["json"])
                                     } else if cloud {
