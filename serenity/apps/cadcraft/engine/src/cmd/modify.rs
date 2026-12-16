@@ -30,7 +30,7 @@ pub async fn erase(c: Ctx) -> R {
 }
 
 /// `apply(c, src, m, copy)`: one change moving (or copying) the objects through m.
-fn apply(c: &Ctx, src: &[u64], m: &M, copy: bool) -> R {
+pub(crate) fn apply(c: &Ctx, src: &[u64], m: &M, copy: bool) -> R {
     apply_then(c, src, m, copy, |_, _| Ok(()))
 }
 

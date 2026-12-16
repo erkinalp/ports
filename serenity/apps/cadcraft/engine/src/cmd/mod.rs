@@ -1,6 +1,7 @@
 //! The drafting commands (commands.js `def(...)`): the registry, lookup by name or alias.
 
 pub mod arrange;
+pub mod bestfit;
 pub mod block;
 pub mod blockcopy;
 pub mod blockparams;
@@ -73,6 +74,9 @@ pub struct Memo {
     pub hatch: Option<HatchMemo>,
     /// the last dimension made (DIMCONTINUE / DIMBASELINE start from it)
     pub last_dim: Option<u64>,
+    /// BESTFIT's method and whether it holds the scale (`E.fitMethod`, `E.fitUnit`)
+    pub fit_affine: bool,
+    pub fit_unit: bool,
     /// FILLET's radius (`E.filletR`)
     pub fillet_r: Option<f64>,
     /// FILLET / CHAMFER trim mode (`E.cornerTrim`; None = trim)
@@ -161,6 +165,7 @@ pub static COMMANDS: &[CmdDef] = &[
     def("COPY", &["CO", "CP"], |c| Box::pin(modify::move_like(c, true))),
     def("ROTATE", &["RO"], |c| Box::pin(modify::rotate(c))),
     def("SCALE", &["SC"], |c| Box::pin(modify::scale(c))),
+    def("BESTFIT", &["BFIT"], |c| Box::pin(bestfit::bestfit(c))),
     def("MIRROR", &["MI"], |c| Box::pin(modify::mirror(c))),
     def("OFFSET", &["O"], |c| Box::pin(modify::offset(c))),
     def("TRIM", &["TR"], |c| Box::pin(trim::trim_or_extend(c, true))),
