@@ -58,7 +58,7 @@ pub fn hatch_is_metric_doc(e: Option<&Entity>, doc: &Doc) -> bool {
     }
     let u = doc.meta.get("units").and_then(Value::as_str);
     let lu = doc.meta.get("lunits").and_then(Value::as_f64);
-    !(u == Some("inches") || u == Some("feet") || lu == Some(3.0) || lu == Some(4.0))
+    !(u == Some("inches") || u == Some("feet") || u == Some("ussurveyfeet") || lu == Some(3.0) || lu == Some(4.0))
 }
 
 /// The pattern's lines as L primitives, clipped even-odd to the loops; None = solid, unknown pattern, or too dense.

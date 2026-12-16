@@ -1,6 +1,7 @@
 //! The drafting commands (commands.js `def(...)`): the registry, lookup by name or alias.
 
 pub mod arrange;
+pub mod bestfit;
 pub mod block;
 pub mod blockcopy;
 pub mod blockparams;
@@ -43,6 +44,7 @@ pub mod plotstyles;
 pub mod publish;
 pub mod qr;
 pub mod qselect;
+pub mod script;
 pub mod selsets;
 pub mod solid3d;
 pub mod svgin;
@@ -75,6 +77,9 @@ pub struct Memo {
     pub hatch: Option<HatchMemo>,
     /// the last dimension made (DIMCONTINUE / DIMBASELINE start from it)
     pub last_dim: Option<u64>,
+    /// BESTFIT's method and whether it holds the scale (`E.fitMethod`, `E.fitUnit`)
+    pub fit_affine: bool,
+    pub fit_unit: bool,
     /// FILLET's radius (`E.filletR`)
     pub fillet_r: Option<f64>,
     /// FILLET / CHAMFER trim mode (`E.cornerTrim`; None = trim)
@@ -163,6 +168,7 @@ pub static COMMANDS: &[CmdDef] = &[
     def("COPY", &["CO", "CP"], |c| Box::pin(modify::move_like(c, true))),
     def("ROTATE", &["RO"], |c| Box::pin(modify::rotate(c))),
     def("SCALE", &["SC"], |c| Box::pin(modify::scale(c))),
+    def("BESTFIT", &["BFIT"], |c| Box::pin(bestfit::bestfit(c))),
     def("MIRROR", &["MI"], |c| Box::pin(modify::mirror(c))),
     def("OFFSET", &["O"], |c| Box::pin(modify::offset(c))),
     def("TRIM", &["TR"], |c| Box::pin(trim::trim_or_extend(c, true))),
@@ -225,6 +231,7 @@ pub static COMMANDS: &[CmdDef] = &[
     quiet(def("-SELECTIONSET", &["-NAMEDSEL"], |c| Box::pin(selsets::selectionset_line(c)))),
     // geomclean-cmd.js (0.14.0): ends that almost meet, lines almost level, plumb, parallel or square
     quiet(def("CLEANUP", &[], |c| Box::pin(geomclean::cleanup(c)))),
+    CmdDef { no_repeat: true, ..def("SCRIPT", &[], |c| Box::pin(script::script(c))) },
     quiet(def("UNITS", &["UN", "DDUNITS"], |c| Box::pin(units::units(c)))),
     def("DIST", &["DI"], |c| Box::pin(inquiry::dist_cmd(c))),
     def("AREA", &["AA"], |c| Box::pin(inquiry::area(c))),

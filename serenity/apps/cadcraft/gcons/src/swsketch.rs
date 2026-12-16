@@ -58,6 +58,7 @@ fn unit_mm(u: &str) -> Option<f64> {
         "meters" => 1000.0,
         "inches" => 25.4,
         "feet" => 304.8,
+        "ussurveyfeet" => 1_200_000.0 / 3937.0,
         "yards" => 914.4,
         "mils" => 0.0254,
         "microinches" => 0.000_025_4,
@@ -71,7 +72,7 @@ fn sw_unit(u: &str) -> Option<u8> {
         "centimeters" => 1,
         "meters" => 2,
         "inches" => 3,
-        "feet" => 4,
+        "feet" | "ussurveyfeet" => 4,
         _ => return None,
     })
 }

@@ -85,6 +85,7 @@ pub fn unit_mm(u: &str) -> Option<f64> {
         "miles" => 1_609_344.0,
         "microinches" => 25.4e-6,
         "mils" => 0.0254,
+        "ussurveyfeet" => 1_200_000.0 / 3937.0,
         _ => return None,
     })
 }
@@ -92,7 +93,7 @@ fn doc_units(doc: &Doc) -> String {
     doc.meta.get("units").and_then(Value::as_str).unwrap_or("").to_string()
 }
 pub fn is_imperial(doc: &Doc) -> bool {
-    matches!(doc_units(doc).as_str(), "inches" | "feet" | "yards" | "miles" | "microinches" | "mils")
+    matches!(doc_units(doc).as_str(), "inches" | "feet" | "ussurveyfeet" | "yards" | "miles" | "microinches" | "mils")
 }
 /// Model units in millimetres (unitless = the paper's unit).
 pub fn model_mm(doc: &Doc, paper_unit: &str) -> f64 {

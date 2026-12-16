@@ -29,6 +29,7 @@
 #![allow(clippy::chunks_exact_to_as_chunks)]
 
 #[allow(unused_imports)]
+pub mod bestfit;
 pub mod blockmatch;
 pub mod blockparams;
 pub mod boxjoint;

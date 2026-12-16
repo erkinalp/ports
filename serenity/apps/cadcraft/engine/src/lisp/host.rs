@@ -1790,6 +1790,7 @@ impl CadHost {
             "INSUNITS" => Pv::Int(match meta("units").and_then(Value::as_str) {
                 Some("inches") => 1,
                 Some("feet") => 2,
+                Some("ussurveyfeet") => 21,
                 Some("millimeters") => 4,
                 Some("centimeters") => 5,
                 Some("meters") => 6,

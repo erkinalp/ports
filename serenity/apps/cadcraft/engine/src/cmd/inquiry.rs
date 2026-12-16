@@ -11,7 +11,7 @@ use cc_cad_geom::geom::{Prim, TAU, angle_of, deg, dist, intersect, m_translate, 
 use cc_cad_geom::jsmath::JsMath;
 use cc_cad_geom::pick::{entity_bounds, valid_bounds};
 use cc_cad_geom::tx::tx_entity;
-use cc_cad_geom::units::{format_area, format_length, units_of};
+use cc_cad_geom::units::{format_area, format_length, is_imperial_format, units_of};
 use cc_geom::P2;
 use serde_json::Value;
 
@@ -28,14 +28,32 @@ fn fmt_area(c: &Ctx, a: f64) -> String {
     format_area(a, f64::from(code), Some(&Value::from(prec)), &look)
 }
 
+/// What an inquiry (DIST, AREA, MEASUREGEOM) says: in a US survey feet drawing the number carries its unit, so it is not
+/// taken for international feet. Model space and a numeric format only (feet-and-inches formats read one drawing unit
+/// as one inch).
+fn us_survey(c: &Ctx) -> bool {
+    let d = c.doc();
+    d.meta.get("units").and_then(Value::as_str) == Some("ussurveyfeet") && d.in_model() && !is_imperial_format(units_of(Some(&d.meta)).0)
+}
+
+fn read_out(c: &Ctx, n: f64) -> String {
+    let v = fmt_len(c, n);
+    if us_survey(c) { c.tv("units.usft.length", &[("v", v)]) } else { v }
+}
+
+fn read_area(c: &Ctx, n: f64) -> String {
+    let v = fmt_area(c, n);
+    if us_survey(c) { c.tv("units.usft.area", &[("v", v)]) } else { v }
+}
+
 fn dist_line(c: &Ctx, a: P2, b: P2) -> String {
     c.tv(
         "cmd.mea.dist",
         &[
-            ("d", fmt_len(c, dist(a, b))),
+            ("d", read_out(c, dist(a, b))),
             ("ang", fmt(deg(norm_angle(angle_of(a, b))))),
-            ("dx", fmt_len(c, b.x - a.x)),
-            ("dy", fmt_len(c, b.y - a.y)),
+            ("dx", read_out(c, b.x - a.x)),
+            ("dy", read_out(c, b.y - a.y)),
         ],
     )
 }
@@ -90,7 +108,7 @@ async fn area_by_points(c: &Ctx, first: P2) -> R<Option<f64>> {
         return Ok(None);
     }
     let (area, per) = polygon_measure(&pts);
-    c.print(&c.tv("cmd.area.result", &[("area", fmt_area(c, area.abs())), ("perimeter", fmt_len(c, per))]));
+    c.print(&c.tv("cmd.area.result", &[("area", read_area(c, area.abs())), ("perimeter", read_out(c, per))]));
     Ok(Some(area.abs()))
 }
 
@@ -105,7 +123,7 @@ fn area_of_object(c: &Ctx, e: Option<&Entity>) -> Option<f64> {
         "open" => "cmd.area.result.open",
         _ => "cmd.area.result",
     };
-    c.print(&c.tv(key, &[("area", fmt_area(c, area)), ("perimeter", fmt_len(c, per))]));
+    c.print(&c.tv(key, &[("area", read_area(c, area)), ("perimeter", read_out(c, per))]));
     Some(area)
 }
 
@@ -115,7 +133,7 @@ pub async fn area(c: Ctx) -> R {
     let tally = |c: &Ctx, a: Option<f64>, mode: Option<&str>, total: &mut f64| {
         let (Some(a), Some(m)) = (a, mode) else { return };
         *total += if m == "add" { a } else { -a };
-        c.print(&c.tv("cmd.area.total", &[("area", fmt_area(c, *total))]));
+        c.print(&c.tv("cmd.area.total", &[("area", read_area(c, *total))]));
     };
     let lead = |c: &Ctx, mode: Option<&str>| match mode {
         Some(m) => format!("({}) ", c.t(if m == "add" { "cmd.area.mode.add" } else { "cmd.area.mode.sub" })),
@@ -209,7 +227,7 @@ pub async fn measuregeom(c: Ctx) -> R {
                     c.print(&c.t("cmd.mea.arc.only"));
                     continue;
                 };
-                c.print(&c.tv("cmd.mea.radius", &[("r", fmt_len(&c, rr)), ("d", fmt_len(&c, 2.0 * rr))]));
+                c.print(&c.tv("cmd.mea.radius", &[("r", read_out(&c, rr)), ("d", read_out(&c, 2.0 * rr))]));
                 break;
             },
             "A" => {

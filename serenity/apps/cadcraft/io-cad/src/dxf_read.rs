@@ -2316,7 +2316,7 @@ fn build_layouts(r: &mut Reader) {
     let measurement_in = r.header_code("$MEASUREMENT", 70.0) == Some("0");
     let guess_unit = || -> &'static str {
         if !units.is_empty() {
-            if ["inches", "feet", "yards", "miles", "mils", "microinches"].contains(&units.as_str()) { "in" } else { "mm" }
+            if ["inches", "feet", "ussurveyfeet", "yards", "miles", "mils", "microinches"].contains(&units.as_str()) { "in" } else { "mm" }
         } else if measurement_in {
             "in"
         } else {

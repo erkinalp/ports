@@ -103,7 +103,7 @@ pub async fn units(c: Ctx) -> R {
         c.print(&c.t("cmd.units.angles"));
         let u = c.doc().meta.get("units").filter(|v| js::truthy(Some(v))).map(js::to_js_string);
         if let Some(u) = u.filter(|u| u != "inches") {
-            c.print(&c.tv("cmd.units.inches", &[("units", u)]));
+            c.print(&c.tv("cmd.units.inches", &[("units", crate::cmd::xref::unit_word(&lang, &u))]));
         }
     }
     Ok(())
