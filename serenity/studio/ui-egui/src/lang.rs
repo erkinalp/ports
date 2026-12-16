@@ -22,6 +22,8 @@ pub static CADCRAFT_0140: Catalog = Catalog::new(include_str!("../../../assets/l
 /// The words CadCraft 0.14.2's catalog adds to 0.14.0's (353; the 0.14.2 forward-port prints some of them); laid over
 /// in the same way.
 pub static CADCRAFT_0142: Catalog = Catalog::new(include_str!("../../../assets/lang/cadcraft/0.14.2/en.json"), "{}");
+/// The words CadCraft 0.15.0's catalog adds to 0.14.2's (704), laid over in the same way.
+pub static CADCRAFT_0150: Catalog = Catalog::new(include_str!("../../../assets/lang/cadcraft/0.15.0/en.json"), "{}");
 /// The words of CadCraft's workspace adapter (`ws.*` in the app's own language file: the options bar, the palettes'
 /// names, the project browser), copied as they are; laid over like the 0.12.1 additions.
 pub static CADCRAFT_WS: Catalog = Catalog::new(include_str!("../../../assets/lang/cadcraft/ws/en.json"), "{}");
@@ -100,7 +102,12 @@ pub fn shell(key: &str, vars: &[(&str, String)]) -> String {
 /// A CadCraft word the frozen 0.5 file does not have: 0.12.1's additions, then 0.14.0's, then 0.14.2's, then the
 /// workspace adapter's.
 fn cadcraft_later(key: &str) -> Option<&'static Value> {
-    CADCRAFT_0121.get(key).or_else(|| CADCRAFT_0140.get(key)).or_else(|| CADCRAFT_0142.get(key)).or_else(|| CADCRAFT_WS.get(key))
+    CADCRAFT_0121
+        .get(key)
+        .or_else(|| CADCRAFT_0140.get(key))
+        .or_else(|| CADCRAFT_0142.get(key))
+        .or_else(|| CADCRAFT_0150.get(key))
+        .or_else(|| CADCRAFT_WS.get(key))
 }
 
 /// CadCraft's catalog for a language: the frozen 0.5 file with [`CADCRAFT_0121`]'s, [`CADCRAFT_0140`]'s and
@@ -108,7 +115,7 @@ fn cadcraft_later(key: &str) -> Option<&'static Value> {
 pub fn cadcraft_merged(l: Locale) -> Value {
     let mut v = CADCRAFT.merged(l);
     if let Some(map) = v.as_object_mut() {
-        for (k, text) in CADCRAFT_0121.en().iter().chain(CADCRAFT_0140.en()).chain(CADCRAFT_0142.en()) {
+        for (k, text) in CADCRAFT_0121.en().iter().chain(CADCRAFT_0140.en()).chain(CADCRAFT_0142.en()).chain(CADCRAFT_0150.en()) {
             map.insert(k.clone(), text.clone());
         }
     }

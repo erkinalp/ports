@@ -3960,12 +3960,13 @@ pub fn move_grip(e: &cc_cad::Entity, grip: Grip, x: f64, y: f64) -> Option<cc_ca
 /// visible, 0.70 the heaviest most drawings use).
 const PLOT_PENS: [f64; 6] = [0.13, 0.18, 0.25, 0.35, 0.50, 0.70];
 
-/// The words the later releases added to 0.5's catalog (English; 0.12.1, 0.14.0, 0.14.2), in the order they are laid
+/// The words the later releases added to 0.5's catalog (English; 0.12.1, 0.14.0, 0.14.2, 0.15.0), in the order they are laid
 /// over it.
-const LATER_WORDS: [&str; 3] = [
+const LATER_WORDS: [&str; 4] = [
     include_str!("../../../../assets/lang/cadcraft/0.12.1/en.json"),
     include_str!("../../../../assets/lang/cadcraft/0.14.0/en.json"),
     include_str!("../../../../assets/lang/cadcraft/0.14.2/en.json"),
+    include_str!("../../../../assets/lang/cadcraft/0.15.0/en.json"),
 ];
 
 /// CadCraft's own string catalog, in the language now: without it the engine has the keys but not the words, and
