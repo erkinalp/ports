@@ -881,7 +881,7 @@ fn open(app: &mut UiApp) {
     } else {
         p.setup.clear();
         if !p.paper_set {
-            p.paper = if matches!(units.as_str(), "inches" | "feet") { "letter".into() } else { "iso-a4".into() };
+            p.paper = if matches!(units.as_str(), "inches" | "feet" | "ussurveyfeet") { "letter".into() } else { "iso-a4".into() };
         }
     }
     // the sheet's or the model's own table; else the dialog keeps a table the drawing has, else monochrome
@@ -932,7 +932,9 @@ fn current_sheet(app: &UiApp) -> (Option<cc_io_cad::plot::Sheet>, String) {
             let b_mm = (area.max_y - area.min_y) * sc.s;
             if sc.fits && a_mm < sheet.w * 0.1 && b_mm < sheet.h * 0.1 {
                 let u = match doc.meta.get("units").and_then(Value::as_str) {
-                    Some(u @ ("millimeters" | "centimeters" | "meters" | "inches" | "feet")) => t(&format!("props.units.{u}")),
+                    Some(u @ ("millimeters" | "centimeters" | "meters" | "inches" | "feet" | "ussurveyfeet")) => {
+                        t(&format!("props.units.{u}"))
+                    }
                     _ => t("props.units.none"),
                 };
                 line.push(' ');

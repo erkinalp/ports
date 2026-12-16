@@ -86,6 +86,7 @@ fn unit_mm(u: &str) -> Option<f64> {
         "kilometers" => 1e6,
         "inches" | "in" => 25.4,
         "feet" => 304.8,
+        "ussurveyfeet" => 1_200_000.0 / 3937.0,
         "yards" => 914.4,
         "miles" => 1_609_344.0,
         "microinches" => 25.4e-6,
@@ -97,7 +98,7 @@ fn meta_units(doc: &Doc) -> &str {
     doc.meta.get("units").and_then(Value::as_str).unwrap_or("")
 }
 fn is_imperial(doc: &Doc) -> bool {
-    matches!(meta_units(doc), "inches" | "feet" | "yards" | "miles" | "microinches" | "mils")
+    matches!(meta_units(doc), "inches" | "feet" | "ussurveyfeet" | "yards" | "miles" | "microinches" | "mils")
 }
 /// `Number(n.toPrecision(6)).toString()`.
 fn fmt_n(n: f64) -> String {
@@ -325,6 +326,7 @@ pub fn loose_faces_note(doc: &Doc, model3d: Option<&str>) -> Option<Vec<String>>
         "kilometers" => 1000.0,
         "inches" => 0.0254,
         "feet" => 0.3048,
+        "ussurveyfeet" => 1200.0 / 3937.0,
         "yards" => 0.9144,
         "miles" => 1609.344,
         "microinches" => 2.54e-8,
