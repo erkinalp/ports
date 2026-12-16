@@ -1,16 +1,17 @@
-//! LAYMCH and COPYTOLAYER (0.15.0 `layermove-cmds.js`); the work is [`cc_cad_geom::layermove`].
+//! LAYMCH, COPYTOLAYER and LAYDUP (0.15.0 `layermove-cmds.js`); the work is [`cc_cad_geom::layermove`].
 //!
 //! ```text
 //! LAYMCH (MOVETOLAYER)     select objects (or use the selection), then name the layer (or the start of its name),
 //!                          pick an object on it (Object), type it in full (Name) or make a new one (NEW).
 //! COPYTOLAYER              the same, but copies are put on the layer, in place; the copies end up selected.
+//! LAYDUP (DUPLICATELAYER)  name a layer (Enter: the current one): it is copied with its settings and objects.
 //! ```
 //!
 //! One undo step each. Not here: the Layers list's "Move to layer" dialog and rows (`layermove-ui.js`, `layerLines`),
 //! and `moveToLayer`'s take-the-whole-group switch, which only add-ons use (this port has no object groups).
 
 use cc_cad::js;
-use cc_cad_geom::layermove::{MoveError, Moved, find_layer, layer_name_problem, move_to_layer};
+use cc_cad_geom::layermove::{MoveError, Moved, duplicate_layer, find_layer, layer_name_problem, move_to_layer};
 
 use crate::engine::{Ctx, Opts, R, Reply, doc_err};
 
@@ -144,6 +145,26 @@ pub async fn move_cmd(c: Ctx, copy: bool) -> R {
     said(&c, &r, copy);
     if copy && !r.ids.is_empty() {
         c.set_selection(&r.ids);
+    }
+    Ok(())
+}
+
+/// `LAYDUP` (`DUPLICATELAYER`).
+pub async fn laydup(c: Ctx) -> R {
+    let s = typed(&c.string(c.t("cmd.laydup.which"), Opts::default()).await?);
+    let from = if s.is_empty() { Some(c.doc().current.layer.clone()) } else { find_layer(&c.doc(), &s) };
+    let none = || c.tv("cmd.layer.none", &[("layer", js::slice16(&s, 60))]);
+    let Some(from) = from else {
+        c.print(&none());
+        return Ok(());
+    };
+    let word = c.t("layer.copy.word");
+    let label = c.tv("layer.dup.undo", &[("name", from.clone())]);
+    let done = duplicate_layer(&mut c.sh().doc.borrow_mut(), &from, &word, &label).map_err(doc_err)?;
+    c.flush_notes();
+    match done {
+        Some((name, n)) => c.print(&c.tv("layer.dup.done", &[("name", name), ("from", from), ("n", n.to_string())])),
+        None => c.print(&none()),
     }
     Ok(())
 }

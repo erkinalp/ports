@@ -239,3 +239,26 @@ fn copytolayer_copies_in_place_and_selects_the_copies() {
     h.eng.doc_mut().undo();
     assert_eq!(h.layers().len(), 3);
 }
+
+// ---------------------------------------------------------------------------------------------- LAYDUP
+
+#[test]
+fn laydup_the_current_layer() {
+    for line in [["LAYDUP", ""], ["DUPLICATELAYER", "0"]] {
+        let mut h = H::new();
+        h.ty(&line);
+        assert_eq!(h.log(), ["Command: LAYDUP", "? Layer to duplicate <current>:", "Layer 0 copy made from 0: 3 objects copied."]);
+        assert_eq!(h.depth(), 1);
+        assert_eq!(h.layers(), ["0", "0", "0", "0 copy", "0 copy", "0 copy"]);
+        h.eng.doc_mut().undo();
+        assert!(!h.eng.doc().layers.contains_key("0 copy"));
+    }
+}
+
+#[test]
+fn laydup_an_unknown_layer() {
+    let mut h = H::new();
+    h.ty(&["LAYDUP", "zz"]);
+    assert_eq!(h.said().last().map(String::as_str), Some("There is no layer called zz."));
+    assert_eq!((h.depth(), h.running()), (0, false));
+}
