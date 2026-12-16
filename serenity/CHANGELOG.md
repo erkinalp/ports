@@ -22,8 +22,33 @@ The features under "0.14.2 forward-port" are ported in the same way from **CadCr
 `cadcraft-v0.14.2` (published 2026-12-13), Apache-2.0 — and its shared shell (`devshell/site/` at the same tag). The
 strings that release added are in `assets/lang/cadcraft/0.14.2/en.json` (see `ASSETS.md`).
 
+The features under "0.15.0 forward-port" are ported in the same way from **CadCraft 0.15.0** — the same repository, tag
+`cadcraft-v0.15.0` (published 2026-12-16), Apache-2.0. The strings that release added are in
+`assets/lang/cadcraft/0.15.0/en.json` (see `ASSETS.md`).
+
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
+
+## 2026-12-16 — 0.15.0 forward-port
+
+Chosen parts of CadCraft 0.15.0. The plan and what is left for later: `docs/forward-port-0.15.0.md`; open items:
+`docs/gaps.md`, "Against 0.15.0". The version is 0.15.0 (`FP15.90`).
+
+- `FP15.10` LAYMCH (MOVETOLAYER) moves the selected objects to a layer named, picked or newly made; COPYTOLAYER copies
+  them there in place.
+- `FP15.11` LAYDUP (DUPLICATELAYER) duplicates a layer with its settings and objects.
+- `FP15.12` CHPROP and CHANGE set color, layer, linetype, scale, lineweight, thickness and transparency at the command
+  line.
+- `FP15.13` MOCORO moves, copies, rotates and scales the same objects in one command.
+- `FP15.20`, `FP15.23` US survey feet as a drawing unit, kept in DWG and DXF; insert, attach and paste convert between
+  feet, survey feet and metric, and a pasted copy keeps its real size between drawings of different units.
+- `FP15.21` SCRIPT runs a command script (.scr) on the drawing; one Undo takes it all back.
+- `FP15.22` BESTFIT (BFIT) moves a drawing onto surveyed points over any number of point pairs and shows each pair's
+  error.
+- `FP15.30` QR codes keep the two timing squares beside the corner marks.
+- `FP15.31` Counts of a mixed selection read "2 lines".
+- `FP15.32` A dropped .pgp file that is a plain list of short names and commands is read as aliases.
+- `FP15.1` the 704 strings 0.15.0 adds.
 
 ## 2026-12-13 — 0.14.2 forward-port
 
