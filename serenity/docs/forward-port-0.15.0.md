@@ -34,6 +34,10 @@ TXTRECOVER, TXTTEACH.
 | FP15.30 | QR codes keep the timing squares | `qr-encode.js` |
 | FP15.31 | "2 lines" in selection counts | `props.js` |
 | FP15.32 | a plain list of aliases is read | `aliases.js` |
+| FP15.40 | SCRIPT's file picker in both windows; a dropped .scr in Studio | `appload.js`, `cadcraft.js` |
+| FP15.41 | the undo list at 500 steps | `doc.js` |
+| FP15.42 | long scripts read in one pass | `appload.js` |
+| FP15.43 | UNDO inside a script stops at its start | |
 | FP15.90 | the version a person sees is 0.15.0 | |
 
 ## Left for later

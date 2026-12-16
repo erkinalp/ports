@@ -15,7 +15,8 @@ What landed, and what each item leaves open:
   and unit suffixes in CHPROP's typed lengths, and MOCORO's constraint and alignment previews.
 - **US survey feet (FP15.20, FP15.23).** Kept in DXF and DWG; insert, attach and paste convert. Not there: the
   reference's location data, typed marks such as "10 US ft" and a unit setting for new drawings.
-- **SCRIPT (FP15.21)** runs a `.scr` as one undo step; dropping one on a window does not run it. As in the reference,
+- **SCRIPT (FP15.21)** runs a `.scr` as one undo step. The SerenityOS window takes no dropped files, so a dropped `.scr` does not
+  run there; use SCRIPT. As in the reference,
   a line that starts with `;` is not skipped as a comment.
 - **BESTFIT (FP15.22)** fits at the command line, without the reference's table of pairs.
 - **Aliases (FP15.32).** A dropped plain list is read; the alias editor has no Import or Export button.

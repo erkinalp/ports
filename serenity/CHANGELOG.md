@@ -48,6 +48,10 @@ Chosen parts of CadCraft 0.15.0. The plan and what is left for later: `docs/forw
 - `FP15.30` QR codes keep the two timing squares beside the corner marks.
 - `FP15.31` Counts of a mixed selection read "2 lines".
 - `FP15.32` A dropped .pgp file that is a plain list of short names and commands is read as aliases.
+- `FP15.40` SCRIPT asks for its file in Studio and in the SerenityOS window; a .scr dropped on a drawing in Studio runs.
+- `FP15.41` A script or a command is one undo step, and U inside a command works, when the undo list is full.
+- `FP15.42` A long script, or a LISP expression typed over many lines, no longer freezes the app.
+- `FP15.43` U and UNDO inside a script take back only what the script did.
 - `FP15.1` the 704 strings 0.15.0 adds.
 
 ## 2026-12-13 — 0.14.2 forward-port
