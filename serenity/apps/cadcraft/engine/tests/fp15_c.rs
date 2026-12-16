@@ -13,6 +13,7 @@ use cc_cad::Doc;
 use cc_cad::entity::{Entity, Geo};
 use cc_cad_geom::geom::Bounds;
 use cc_cad_geom::qrencode::{Ecc, encode_qr};
+use cc_engine::lisp::aliases::list_to_pgp;
 use cc_engine::props::{groups_of, type_counts};
 use cc_engine::{Engine, Host, Lang};
 use cc_geom::P2;
@@ -127,4 +128,58 @@ fn a_mixed_selection_counts_in_the_plural() {
     let g = groups_of(&entities(&["solid", "solid", "arc", "arc", "arc"]), &l);
     assert_eq!(type_counts(&g, &l), "2 solid, 3 arcs");
     assert_eq!(type_counts(&[], &l), "");
+}
+
+// ---- alias import of a plain list ----
+
+/// The list and what it becomes: the reference's own test (`test-cadcraft-lisp.mjs`, `listToPgp`).
+#[test]
+fn a_plain_list_of_short_names_is_read_as_aliases() {
+    let note = lang().s("aliases.list.macro");
+    let list = "C _Circle\nL !_Line\nQQ _NoSuchThing\nLC _Line _Circle\n; note\n\nZZ '-Zoom";
+    let (text, converted, comments) = list_to_pgp(list, &note);
+    assert!(converted);
+    assert_eq!(comments, 1);
+    assert_eq!(
+        text.split('\n').collect::<Vec<_>>(),
+        [
+            "C, *Circle",
+            "L, *Line",
+            "QQ, *NoSuchThing",
+            "; LC _Line _Circle  (not an alias: more than one word after the command)",
+            "; note",
+            "",
+            "ZZ, *Zoom"
+        ]
+    );
+    // applied: three short names work and the missing command is listed by its line
+    let (mut eng, log) = engine();
+    log.borrow_mut().aliases = text;
+    eng.text("REINIT");
+    let printed = log.borrow().printed.clone();
+    assert!(printed.iter().any(|p| p.starts_with("Line 3: ") && p.contains("NOSUCHTHING")), "{printed:?}");
+    assert_eq!(eng.lookup("ZZ").map(|c| c.name), Some("ZOOM"));
+}
+
+/// A `.pgp` file passes as it is; hostile text neither converts into something else nor stops the reader.
+#[test]
+fn a_pgp_file_and_odd_lines_pass_unchanged() {
+    for pgp in ["LL,  *LINE\nbad line", "L, *LINE\r\nC _Circle"] {
+        assert_eq!(list_to_pgp(pgp, "n"), (pgp.to_string(), false, 0));
+    }
+    assert_eq!(list_to_pgp("", "n"), (String::new(), true, 0));
+    // one word, a comma in the short name, a command that is only prefix marks: left for the usual check
+    let odd = "ALONE\nA,B Line\nX !'_-\n\u{0}\u{0}";
+    assert_eq!(list_to_pgp(odd, "n"), (odd.to_string(), true, 0));
+    let long = "a ".repeat(100_000);
+    assert_eq!(list_to_pgp(&long, "n").2, 1);
+}
+
+// ---- a new drawing ----
+
+/// 0.15.0 (FX.1197) stopped a panel's stamp from marking a new drawing changed. This port has no such stamp.
+#[test]
+fn a_new_drawing_is_unchanged_and_has_nothing_to_undo() {
+    let (eng, _log) = engine();
+    assert!(!eng.doc().dirty() && !eng.doc().can_undo());
 }
