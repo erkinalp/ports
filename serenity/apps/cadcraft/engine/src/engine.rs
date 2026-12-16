@@ -1135,7 +1135,11 @@ impl Engine {
         if self.busy() {
             self.escape();
         }
-        let mark = self.sh.doc.borrow().mark();
+        // one that was not waiting is dropped with its hold
+        if self.busy() {
+            self.sh.doc.borrow_mut().release();
+        }
+        let mark = self.sh.doc.borrow_mut().hold();
         {
             let mut st = self.sh.st.borrow_mut();
             if !c.no_repeat {
@@ -1175,7 +1179,11 @@ impl Engine {
             let st = self.sh.st.borrow();
             (st.cmd_mark, st.keep_selection)
         };
-        self.sh.doc.borrow_mut().squash(mark, name);
+        {
+            let mut d = self.sh.doc.borrow_mut();
+            d.squash(mark, name);
+            d.release();
+        }
         {
             let mut st = self.sh.st.borrow_mut();
             st.running = None;

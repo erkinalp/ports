@@ -115,7 +115,7 @@ impl Engine {
         }
         self.print(&self.tv("script.running", &[("name", name.to_string()), ("n", script_stats(text).0.to_string())]));
         let before = snapshot(&self.sh.doc.borrow());
-        let mark = self.sh.doc.borrow().mark();
+        let mark = self.sh.doc.borrow_mut().hold();
         let stuck = !self.type_script(text);
         // an expression the script left open is dropped
         if self.lisp_typing("") {
@@ -127,7 +127,11 @@ impl Engine {
                 self.escape();
             }
         }
-        self.sh.doc.borrow_mut().squash(mark, &format!("SCRIPT {name}"));
+        {
+            let mut d = self.sh.doc.borrow_mut();
+            d.squash(mark, &format!("SCRIPT {name}"));
+            d.release();
+        }
         let after = snapshot(&self.sh.doc.borrow());
         let was: HashMap<u64, &Entity> = before.iter().map(|(k, v)| (*k, v)).collect();
         let now: HashSet<u64> = after.iter().map(|(k, _)| *k).collect();

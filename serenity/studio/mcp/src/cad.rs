@@ -1017,7 +1017,7 @@ pub fn run_input(eng: &mut Engine, input: &Value, select: Option<&[u64]>, label:
         eng.host_mut().set_selection(&ok);
     }
     let before = snapshot(&eng.doc());
-    let mark = eng.doc().mark();
+    let mark = eng.doc_mut().hold();
     let mut error: Option<String> = None;
     for raw in &lines {
         if let Some(e) = feed(eng, &st, raw) {
@@ -1044,7 +1044,11 @@ pub fn run_input(eng: &mut Engine, input: &Value, select: Option<&[u64]>, label:
     }
     let joined = crate::json::slice16(&uniq.join(", "), 60);
     let what = label.map(str::to_string).unwrap_or(if joined.is_empty() { "command".into() } else { joined });
-    eng.doc_mut().squash(mark, &format!("{prefix}{what}"));
+    {
+        let mut d = eng.doc_mut();
+        d.squash(mark, &format!("{prefix}{what}"));
+        d.release();
+    }
     let after = snapshot(&eng.doc());
     let before_map: HashMap<u64, &Entity> = before.iter().map(|(k, v)| (*k, v)).collect();
     let after_ids: std::collections::HashSet<u64> = after.iter().map(|(k, _)| *k).collect();
@@ -1063,7 +1067,7 @@ pub fn run_input(eng: &mut Engine, input: &Value, select: Option<&[u64]>, label:
     }
     let undo = {
         let d = eng.doc();
-        if d.undo_stack.len() > mark { d.undo_stack.last().map(|s| Value::String(s.label.clone())) } else { None }
+        if d.mark() > mark { d.undo_stack.last().map(|s| Value::String(s.label.clone())) } else { None }
     };
     // give the window its host back
     if let Some(h) = inner.borrow_mut().take() {
@@ -1086,7 +1090,7 @@ pub fn run_lisp(eng: &mut Engine, text: &str, prefix: &str) -> Value {
     let st = std::rc::Rc::new(std::cell::RefCell::new(RecState::default()));
     *eng.host_mut() = Box::new(Rec { inner: inner.clone(), st: st.clone() });
     let before = snapshot(&eng.doc());
-    let mark = eng.doc().mark();
+    let mark = eng.doc_mut().hold();
     eng.lisp_load(vec![cc_engine::lisp::AppFile { name: "script.lsp".into(), text: text.to_string(), kind: "lsp".into() }], label);
     let mut waiting = Value::Null;
     if eng.busy() {
@@ -1095,7 +1099,11 @@ pub fn run_lisp(eng: &mut Engine, text: &str, prefix: &str) -> Value {
         waiting = json!({"command": eng.running(), "kind": kind.as_ref().map(kind_name), "prompt": prompt});
         eng.escape();
     }
-    eng.doc_mut().squash(mark, &format!("{prefix}{label}"));
+    {
+        let mut d = eng.doc_mut();
+        d.squash(mark, &format!("{prefix}{label}"));
+        d.release();
+    }
     let after = snapshot(&eng.doc());
     let before_map: HashMap<u64, &Entity> = before.iter().map(|(k, v)| (*k, v)).collect();
     let after_ids: std::collections::HashSet<u64> = after.iter().map(|(k, _)| *k).collect();
@@ -1114,7 +1122,7 @@ pub fn run_lisp(eng: &mut Engine, text: &str, prefix: &str) -> Value {
     }
     let undo = {
         let d = eng.doc();
-        if d.undo_stack.len() > mark { d.undo_stack.last().map(|s| Value::String(s.label.clone())) } else { None }
+        if d.mark() > mark { d.undo_stack.last().map(|s| Value::String(s.label.clone())) } else { None }
     };
     if let Some(h) = inner.borrow_mut().take() {
         *eng.host_mut() = h;

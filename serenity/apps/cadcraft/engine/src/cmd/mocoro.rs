@@ -73,11 +73,11 @@ pub async fn mocoro(c: Ctx) -> R {
     let Some(base) = c.point(c.t("cmd.stretch.base"), Opts::default()).await?.point() else { return Ok(()) };
     let mut run = Run { base, steps: Vec::new() };
     let out = body(&c, &ids.0, &mut run).await;
-    // one undo step for the run, also when the undo list is full (the engine's own folding counts from a depth)
+    // one undo step for the run, also when a routine ran the command (the engine folds only a typed command's steps)
     {
         let mut d = c.sh().doc.borrow_mut();
         let n = run.steps.iter().filter(|s| s.changed).count();
-        let mark = d.undo_stack.len().saturating_sub(n);
+        let mark = d.mark().saturating_sub(n);
         d.squash(mark, "MOCORO");
     }
     out

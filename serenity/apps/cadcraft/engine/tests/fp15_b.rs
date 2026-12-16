@@ -606,3 +606,47 @@ fn bestfit_refusals_leave_the_drawing_alone() {
     assert_eq!(h.e.running(), None);
     assert_eq!(h.all(), before);
 }
+
+// ---- the undo list at its 500 steps ----
+
+fn full_of_points(n: usize) -> H {
+    let h = H::units("");
+    for i in 0..n {
+        h.e.doc_mut()
+            .change("POINT", |d| d.add_id(Entity::from_value(&json!({ "type": "point", "x": i, "y": 0 }))).map(|_| ()))
+            .expect("a point");
+    }
+    h
+}
+
+fn count(h: &H, kind: &str) -> usize {
+    h.all().iter().filter(|e| e["type"] == kind).count()
+}
+
+#[test]
+fn a_script_is_one_undo_step_on_a_full_undo_list_and_past_500_commands() {
+    for (before, circles) in [(500, 3), (400, 200), (0, 600)] {
+        let mut h = full_of_points(before);
+        assert!(h.e.run_script_text("a.scr", &"CIRCLE 0,0 1\n".repeat(circles)));
+        assert_eq!(count(&h, "circle"), circles);
+        assert_eq!(h.undo_steps(), 500.min(before + 1));
+        h.e.doc_mut().undo();
+        assert_eq!((count(&h, "circle"), count(&h, "point")), (0, before), "{before} steps before, {circles} circles");
+    }
+}
+
+#[test]
+fn a_command_on_a_full_undo_list_is_one_step_and_its_undo_works() {
+    let mut h = full_of_points(500);
+    h.ty(&["CIRCLE", "0,0", "3"]);
+    h.select_all();
+    h.ty(&["CHPROP", "C", "1", "S", "2", ""]);
+    assert_eq!(h.undo_labels()[498..], ["CIRCLE".to_string(), "CHPROP".to_string()]);
+
+    let mut h = full_of_points(500);
+    h.ty(&["CIRCLE", "20,20", "1", "COPY", "L", "", "0,0", "5,0", "10,0"]);
+    assert_eq!(count(&h, "circle"), 3);
+    h.take();
+    h.ty(&["U"]);
+    assert_eq!(count(&h, "circle"), 2, "{:?}", h.take());
+}

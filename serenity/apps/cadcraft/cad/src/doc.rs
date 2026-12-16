@@ -511,6 +511,9 @@ pub enum LiveReq {
     Unlock(Vec<String>),
 }
 
+/// How many undo steps a drawing keeps (doc.js).
+const UNDO_STEPS: usize = 500;
+
 /// The drawing. See the module doc.
 #[derive(Clone, Debug)]
 pub struct Doc {
@@ -530,6 +533,10 @@ pub struct Doc {
     pub current: Current,
     pub meta: Obj,
     pub undo_stack: Vec<Step>,
+    /// steps the 500-step limit has taken off the front, so that a [`Doc::mark`] stays good after it
+    dropped: usize,
+    /// commands and scripts gathering their steps into one ([`Doc::hold`]): the limit waits for them
+    holds: usize,
     pub redo_stack: Vec<Step>,
     /// bumps on every change (renderers cache on it)
     pub version: u64,
@@ -633,6 +640,8 @@ impl Doc {
             },
             meta: default_meta(),
             undo_stack: Vec::new(),
+            dropped: 0,
+            holds: 0,
             redo_stack: Vec::new(),
             version: 0,
             live: false,
@@ -992,9 +1001,7 @@ impl Doc {
             Ok(r) => {
                 if !step.ops.is_empty() {
                     self.undo_stack.push(step);
-                    if self.undo_stack.len() > 500 {
-                        self.undo_stack.remove(0);
-                    }
+                    self.trim_undo();
                     self.redo_stack.clear();
                     self.version = self.version.saturating_add(1);
                     self.emit(DocEvent::Change);
@@ -1002,6 +1009,14 @@ impl Doc {
                 }
                 Ok(r)
             }
+        }
+    }
+    /// Keep the newest [`UNDO_STEPS`] steps; while one is being gathered, its parts are not counted against the older ones.
+    fn trim_undo(&mut self) {
+        let over = self.undo_stack.len().saturating_sub(UNDO_STEPS);
+        if self.holds == 0 && over > 0 {
+            self.undo_stack.drain(..over);
+            self.dropped = self.dropped.saturating_add(over);
         }
     }
     /// The keys of the model objects this change touched (before and after), handed to the installed [`KeyHook`]. A
@@ -1437,22 +1452,31 @@ impl Doc {
         .map(Box::new);
     }
 
-    /// Undo steps recorded so far: pass to `squash` to fold everything after it into one step.
+    /// The place the next undo step goes: pass to `squash` to fold everything after it into one step.
     pub fn mark(&self) -> usize {
-        self.undo_stack.len()
+        self.dropped.saturating_add(self.undo_stack.len())
+    }
+    /// A [`Doc::mark`] for a command or script that becomes one step: the limit takes nothing until [`Doc::release`].
+    pub fn hold(&mut self) -> usize {
+        self.holds = self.holds.saturating_add(1);
+        self.mark()
+    }
+    /// End the newest [`Doc::hold`] (after its `squash`).
+    pub fn release(&mut self) {
+        self.holds = self.holds.saturating_sub(1);
+        self.trim_undo();
     }
     pub fn squash(&mut self, mark: usize, label: &str) {
-        let n = self.undo_stack.len();
-        if n.saturating_sub(mark) < 2 {
-            if n > mark
-                && let Some(s) = self.undo_stack.get_mut(mark)
-            {
-                s.label = label.into();
-            }
+        let at = mark.saturating_sub(self.dropped);
+        if at >= self.undo_stack.len() {
             return;
         }
-        let steps = self.undo_stack.split_off(mark.min(n));
-        self.undo_stack.push(Step { label: label.into(), ops: steps.into_iter().flat_map(|s| s.ops).collect() });
+        // appended to the first, not collected anew: a script folds step after step into one
+        let rest = self.undo_stack.split_off(at.saturating_add(1));
+        if let Some(first) = self.undo_stack.last_mut() {
+            first.ops.extend(rest.into_iter().flat_map(|s| s.ops));
+            first.label = label.into();
+        }
     }
     pub fn can_undo(&self) -> bool {
         !self.undo_stack.is_empty()
@@ -1700,6 +1724,8 @@ impl Doc {
         // saved Quick select filters and selection set names (selsets-file.js `applySelsetsData`; untrusted)
         crate::selsets::apply_data(self, input.get(crate::selsets::DATA_KEY));
         self.undo_stack.clear();
+        self.dropped = 0;
+        self.holds = 0;
         self.redo_stack.clear();
         self.version = self.version.saturating_add(1);
         self.saved_version = self.version;

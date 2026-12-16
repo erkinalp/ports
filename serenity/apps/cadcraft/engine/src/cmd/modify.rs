@@ -73,7 +73,7 @@ pub(crate) fn undo_last(c: &Ctx) {
 /// Undo the last step the running command made (its own U option).
 pub fn undo_inside(c: &Ctx) {
     let mark = c.st().cmd_mark;
-    let n = c.doc().undo_stack.len();
+    let n = c.doc().mark();
     if n > mark {
         undo_last(c);
     } else {

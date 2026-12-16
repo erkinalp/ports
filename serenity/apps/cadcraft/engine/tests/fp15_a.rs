@@ -434,7 +434,8 @@ fn mocoro_escape_and_a_full_undo_list_keep_one_step() {
     h.ty(&["MOCORO", "0,0", "C", "1,0", "2,0", "3,0"]);
     h.eng.escape();
     assert_eq!(h.layers().len(), 6);
-    assert_eq!(h.depth(), 498);
+    // the run is one new step: the limit takes one old one for it, not one for each copy
+    assert_eq!(h.depth(), 500);
     h.eng.doc_mut().undo();
     assert_eq!(h.layers().len(), 3);
 }
