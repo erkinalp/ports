@@ -49,6 +49,7 @@ pub mod geomclean;
 pub mod hatch;
 pub mod holenote;
 pub mod jsmath;
+pub mod layermove;
 pub mod leader;
 pub mod linetypes;
 pub mod linfile;
