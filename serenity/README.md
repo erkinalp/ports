@@ -14,10 +14,40 @@ this is a port, and it does not have everything the apps have.
 | [`packaging/serenity/`](packaging/serenity/) | the package, its installers and the SerenityOS port recipe |
 | [`docs/`](docs/) | plans, gaps and progress; start with [`docs/gaps.md`](docs/gaps.md) |
 
-State on 2026-12-13: version 0.14.2, meaning CadCraft carries chosen parts of the 0.14.0 release
-([`docs/forward-port-0.14.0.md`](docs/forward-port-0.14.0.md)) and of the 0.14.2 patch
-([`docs/forward-port-0.14.2.md`](docs/forward-port-0.14.2.md)). Test packages have been built and run in guests; no
-release has been published. What a release takes is in [`tools/port/RELEASE.md`](tools/port/RELEASE.md).
+**Version 0.15.0** (2026-12-16): CadCraft carries chosen parts of the 0.14.0, 0.14.2 and 0.15.0 releases, not all of
+any of them. Test packages have been built and run in guests; no package has been published. What a release takes is
+in [`tools/port/RELEASE.md`](tools/port/RELEASE.md).
+
+## Release notes
+
+Every change, task by task, is in [CHANGELOG.md](CHANGELOG.md).
+
+### 0.15.0 (2026-12-16)
+
+Chosen parts of CadCraft 0.15.0 ([plan and what is left for later](docs/forward-port-0.15.0.md),
+[open items](docs/gaps.md)).
+
+- **New commands:** LAYMCH and COPYTOLAYER move or copy objects to another layer, LAYDUP duplicates a layer, CHPROP
+  and CHANGE set object properties, MOCORO moves, copies, rotates and scales in one command, SCRIPT runs a `.scr` file
+  as one Undo step, BESTFIT moves a drawing onto surveyed points.
+- **US survey feet** as a drawing unit, kept in DWG and DXF.
+- **Fixes:** QR codes keep their timing squares; selection counts read "2 lines"; a plain list of aliases is read;
+  one Undo takes back a whole command when the undo list is full.
+- **Not in it:** text from lines, multiline editing, rulers and guides, blend modes and clipping masks, SVG and `.ai`
+  export, and the new screen layouts and dialogs.
+- **Checked:** the quality gate's tests pass (2,003); its dependency check reports five security advisories and one
+  withdrawn crate that were there before. Both programs start in two of three test images; in the third, without the
+  LibGfx patch, only CadCraft Studio does. The new commands have not been typed in a SerenityOS guest.
+
+### 0.14.2 (2026-12-13)
+
+Chosen parts of the CadCraft 0.14.2 patch ([details](docs/forward-port-0.14.2.md)): hole, thread, counterbore and
+countersink notes; UNITS says that angles stay in degrees; Report a problem in the title bar.
+
+### 0.14.0 (2026-12-11)
+
+Chosen parts of CadCraft 0.14.0 ([details](docs/forward-port-0.14.0.md)): new drawing tools, layer tools, selection
+sets, dimensions, viewports and files, and a start screen that follows Studio 0.14.0.
 
 The programs are built on Linux and tested there; SerenityOS cannot build them itself.
 
@@ -44,7 +74,7 @@ cp --sparse=always /path/to/disk.ext2 ~/cadcraft-try.ext2
 
 # 2. install the package into the copy
 packaging/serenity/install-into-image.sh --image ~/cadcraft-try.ext2 \
-    --tarball /path/to/cadcraft-serenity-0.14.2-x86_64-serenity.tar.gz
+    --tarball /path/to/cadcraft-serenity-0.15.0-x86_64-serenity.tar.gz
 
 # 3. start SerenityOS from the copy, open CadCraft Studio in it, and leave it running
 tools/port/e2e.py --disk ~/cadcraft-try.ext2 --kernel /path/to/Kernel \
@@ -105,7 +135,7 @@ That machine was set up by hand before the `provision` scripts existed; the scri
 been run from nothing there. Once the setup is in place:
 
 ```sh
-tools/port/release.sh 0.14.2       # builds both programs and dist/cadcraft-serenity-0.14.2-x86_64-serenity.tar.gz
+tools/port/release.sh 0.15.0       # builds both programs and dist/cadcraft-serenity-0.15.0-x86_64-serenity.tar.gz
 ```
 
 Measured on 2026-12-11 on that machine, from a fresh clone of this repository: 287 s at 8 jobs for both programs, the

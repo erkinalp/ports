@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-16 FP15.92: the READMEs give the version (0.15.0) and carry release notes.
 - 2026-12-16 FP15: the 0.15.0 forward-port, chosen slices of a minor release (`docs/forward-port-0.15.0.md`). The new
 strings (FP15.1); LAYMCH and COPYTOLAYER (FP15.10), LAYDUP (FP15.11), CHPROP and CHANGE (FP15.12), MOCORO (FP15.13);
 US survey feet (FP15.20, in Studio FP15.23), SCRIPT (FP15.21), BESTFIT (FP15.22); QR timing squares (FP15.30),
