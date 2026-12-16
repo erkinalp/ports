@@ -10,12 +10,13 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use cc_cad::Doc;
-use cc_cad::entity::Entity;
+use cc_cad::entity::{Entity, Geo};
 use cc_cad_geom::geom::Bounds;
 use cc_cad_geom::qrencode::{Ecc, encode_qr};
-use cc_engine::{Host, Lang};
+use cc_engine::props::{groups_of, type_counts};
+use cc_engine::{Engine, Host, Lang};
 use cc_geom::P2;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 #[derive(Default)]
 struct Log {
@@ -23,7 +24,6 @@ struct Log {
     aliases: String,
 }
 
-#[allow(dead_code)]
 struct Stub(Rc<RefCell<Log>>);
 
 impl Host for Stub {
@@ -52,7 +52,6 @@ impl Host for Stub {
     }
 }
 
-#[allow(dead_code)]
 fn lang() -> Lang {
     let mut all = serde_json::Map::new();
     for text in [
@@ -68,6 +67,11 @@ fn lang() -> Lang {
         }
     }
     Lang::new(&Value::Object(all))
+}
+
+fn engine() -> (Engine, Rc<RefCell<Log>>) {
+    let log = Rc::new(RefCell::new(Log::default()));
+    (Engine::new(Doc::new(), Box::new(Stub(Rc::clone(&log))), lang()), log)
 }
 
 // ---- QR codes (MW.648) ----
@@ -97,4 +101,30 @@ fn a_qr_code_keeps_the_timing_squares_beside_the_corner_marks() {
             "fe10bfc117d06eae4bb75ee5dbab2aec179907faaafe010000be0dbe6e5a48afc9ff7c880e14eef6bc8b06aaad75f763a7718b57fa0056c63f91aaf05d51abacffbdd6237eeaec1b046779feb85f8"
         )
     );
+}
+
+// ---- totals of a mixed selection (FX.1269) ----
+
+fn entities(types: &[&str]) -> Vec<Entity> {
+    types
+        .iter()
+        .enumerate()
+        .map(|(i, t)| {
+            let mut e = Entity::new(Geo::Other);
+            e.extra.insert("type".into(), json!(t));
+            e.id = Some(i as u64 + 1);
+            e
+        })
+        .collect()
+}
+
+/// Words: 0.15.0's `type.<key>.n` plural forms; a type without them keeps "{n} name" (props.js `countOf`).
+#[test]
+fn a_mixed_selection_counts_in_the_plural() {
+    let l = lang();
+    let g = groups_of(&entities(&["line", "line", "circle", "insert", "insert", "xline"]), &l);
+    assert_eq!(type_counts(&g, &l), "2 lines, 1 circle, 2 block references, 1 construction line");
+    let g = groups_of(&entities(&["solid", "solid", "arc", "arc", "arc"]), &l);
+    assert_eq!(type_counts(&g, &l), "2 solid, 3 arcs");
+    assert_eq!(type_counts(&[], &l), "");
 }

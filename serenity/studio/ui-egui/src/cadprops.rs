@@ -1303,9 +1303,7 @@ fn body(app: &mut UiApp, ui: &mut egui::Ui, asks: &mut Asks) {
             }
         }
         if gkey == "all" {
-            let parts: Vec<String> =
-                groups.iter().filter(|g| g.key != "all").map(|g| format!("{} {}", g.ids.len(), g.label.to_lowercase())).collect();
-            ui.label(RichText::new(parts.join(", ")).small().color(t.text_dim));
+            ui.label(RichText::new(cc_engine::props::type_counts(&groups, &l)).small().color(t.text_dim));
         }
     });
 }
