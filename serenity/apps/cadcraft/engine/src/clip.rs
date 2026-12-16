@@ -20,12 +20,13 @@ use cc_cad::doc::{Block, block_ref};
 use cc_cad::entity::{Entity, Geo, Obj, Poly, Vertex, num, pt};
 use cc_cad::js;
 use cc_cad::omap::OMap;
-use cc_cad_geom::geom::{Blocks, Bounds, K, TAU, m_translate, norm_angle, prims};
+use cc_cad_geom::geom::{Blocks, Bounds, K, M, TAU, m_mul, m_scale, m_translate, norm_angle, prims};
 use cc_cad_geom::pick::{empty_bounds, entity_bounds, grow_pt, valid_bounds};
 use cc_cad_geom::tx::tx_entity;
 use cc_geom::P2;
 use serde_json::{Map, Value, json};
 
+use crate::cmd::xref::{mm_per_unit, unit_word};
 use crate::lang::Lang;
 
 pub const CLIP_FORMAT: &str = "cadcraft-clipboard";
@@ -862,7 +863,27 @@ pub struct Pasted {
     pub constraints: usize,
 }
 
-/// Add the copy to doc's open space, moved by dx, dy (inside a doc change).
+/// `pasteScale(doc, clip)`: the scale a copy goes in at so it keeps its real size (INSERT's rule): model space to model
+/// space, both drawings with units; else 1.
+pub fn paste_scale(doc: &Doc, clip: &Clip) -> f64 {
+    if clip.space == "paper" || !doc.in_model() {
+        return 1.0;
+    }
+    let from = Value::from(clip.units.as_str());
+    let a = mm_per_unit(Some(&from)).filter(|x| *x != 0.0);
+    let b = mm_per_unit(doc.meta.get("units")).filter(|x| *x != 0.0);
+    match (a, b) {
+        (Some(a), Some(b)) => a / b,
+        _ => 1.0,
+    }
+}
+
+/// `pasteMatrix(dx, dy, s)`: scaled by `s` about the drawing's origin, then moved by dx, dy.
+pub fn paste_matrix(dx: f64, dy: f64, s: f64) -> M {
+    if s == 1.0 { m_translate(dx, dy) } else { m_mul(&m_translate(dx, dy), &m_scale(s, s)) }
+}
+
+/// Add the copy to doc's open space, scaled ([`paste_scale`]) and then moved by dx, dy (inside a doc change).
 pub fn paste_clip(doc: &mut Doc, clip: &Clip, dx: f64, dy: f64, lang: &Lang) -> Result<Pasted, cc_cad::DocError> {
     // blockcopy.js planCopy(doc, src, { refs: true }): every block the entities reach, nested first
     let needed: Vec<String> = {
@@ -972,8 +993,10 @@ pub fn paste_clip(doc: &mut Doc, clip: &Clip, dx: f64, dy: f64, lang: &Lang) -> 
             added.push(name);
         }
     }
-    let m = m_translate(dx, dy);
-    let moved = dx.abs() > 0.0 || dy.abs() > 0.0;
+    let scale = paste_scale(doc, clip);
+    let m = paste_matrix(dx, dy, scale);
+    #[allow(clippy::float_cmp)]
+    let moved = scale != 1.0 || dx.abs() > 0.0 || dy.abs() > 0.0;
     let mut ids = Vec::with_capacity(clip.entities.len());
     for e0 in &clip.entities {
         let mut e = e0.clone();
@@ -988,14 +1011,24 @@ pub fn paste_clip(doc: &mut Doc, clip: &Clip, dx: f64, dy: f64, lang: &Lang) -> 
     }
     let a = clip.units.as_str();
     let b = doc.meta.get("units").filter(|v| js::truthy(Some(v))).map(js::to_js_string).unwrap_or_default();
-    let note = if !a.is_empty() && !b.is_empty() && a != b {
-        lang.t("clip.units_differ", &[("from", a.into()), ("to", b)])
-    } else {
+    #[allow(clippy::float_cmp)]
+    let scaled = scale != 1.0;
+    let mut note = if a.is_empty() || b.is_empty() || a == b {
         String::new()
+    } else if scaled {
+        let by = js::str_to_number(&cc_part::js::to_precision(scale, 10));
+        lang.t("clip.units_scaled", &[("from", unit_word(lang, a)), ("to", unit_word(lang, &b)), ("scale", js::num_to_string(by))])
+    } else {
+        lang.t("clip.units_differ", &[("from", unit_word(lang, a)), ("to", unit_word(lang, &b))])
     };
+    // constraint values are numbers of the source drawing's units: a rescaled copy arrives without them, and says so
+    if scaled && !clip.constraints.is_empty() {
+        note.push(' ');
+        note.push_str(&lang.s("clip.units_scaled.constraints"));
+    }
     // constraints among the copied objects come along (model space; dimensional ones get new names)
     let ids_opt: Vec<Option<u64>> = ids.iter().map(|i| Some(*i)).collect();
-    let constraints = if clip.constraints.is_empty() {
+    let constraints = if scaled || clip.constraints.is_empty() {
         0
     } else {
         cc_gcons::gcons::paste_constraints(doc, &clip.constraints, &ids_opt, if moved { dx } else { 0.0 }, if moved { dy } else { 0.0 })?

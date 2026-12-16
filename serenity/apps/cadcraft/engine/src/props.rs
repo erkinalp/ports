@@ -1802,6 +1802,7 @@ pub fn mm_per_unit(c: &ReadCtx) -> Option<f64> {
         "miles" => Some(1_609_344.0),
         "yards" => Some(914.4),
         "microns" => Some(0.001),
+        "ussurveyfeet" => Some(1_200_000.0 / 3937.0),
         _ => None,
     };
     if v.is_some() {

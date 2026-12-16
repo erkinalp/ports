@@ -31,6 +31,7 @@ pub fn m_per_unit(units: &str) -> f64 {
         "microinches" => 2.54e-8,
         "mils" => 2.54e-5,
         "yards" => 0.9144,
+        "ussurveyfeet" => 1200.0 / 3937.0,
         _ => 0.001,
     }
 }

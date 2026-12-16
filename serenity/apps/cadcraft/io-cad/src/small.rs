@@ -240,6 +240,7 @@ pub fn unit_mm(u: &str) -> Option<f64> {
         "miles" => 1_609_344.0,
         "microinches" => 25.4e-6,
         "mils" => 0.0254,
+        "ussurveyfeet" => 1_200_000.0 / 3937.0,
         _ => return None,
     })
 }

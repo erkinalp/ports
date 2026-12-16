@@ -60,6 +60,7 @@ pub fn units_name(v: Ov) -> &'static str {
         "8" => "microinches",
         "9" => "mils",
         "10" => "yards",
+        "21" => "ussurveyfeet",
         _ => "",
     }
 }
@@ -2243,8 +2244,8 @@ pub fn import_dwg_v(db: &Obj, version_tag: &str, cat: &Catalog) -> R<Obj> {
     // layouts, in tab order; the first viewport of each is the sheet itself
     let insunits = jsv::get(hv, "INSUNITS");
     let meas = jsv::get(hv, "MEASUREMENT");
-    let inches =
-        jsv::num(meas) == Some(0.0) || (meas.is_none() && jsv::num(insunits).is_some_and(|u| [1.0, 2.0, 3.0, 8.0, 9.0, 10.0].contains(&u)));
+    let inches = jsv::num(meas) == Some(0.0)
+        || (meas.is_none() && jsv::num(insunits).is_some_and(|u| [1.0, 2.0, 3.0, 8.0, 9.0, 10.0, 21.0].contains(&u)));
     let mut sorted = layout_objs.clone();
     sorted.sort_by(|a, b| {
         let d = jsv::nn(jsv::get(Some(a), "tabOrder"), 0.0) - jsv::nn(jsv::get(Some(b), "tabOrder"), 0.0);

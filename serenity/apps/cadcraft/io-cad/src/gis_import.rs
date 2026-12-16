@@ -87,6 +87,7 @@ fn mm_per_drawing_unit(lunits: f64, units: &str) -> Option<f64> {
         "miles" => Some(1_609_344.0),
         "yards" => Some(914.4),
         "microns" => Some(0.001),
+        "ussurveyfeet" => Some(1_200_000.0 / 3937.0),
         _ => None,
     };
     table.or(if lunits == 3.0 || lunits == 4.0 { Some(25.4) } else { None })

@@ -74,8 +74,15 @@ pub fn mm_per_unit(units: Option<&Value>) -> Option<f64> {
         "miles" => 1_609_344.0,
         "mils" => 0.0254,
         "microinches" => 0.000_025_4,
+        "ussurveyfeet" => 1_200_000.0 / 3937.0,
         _ => return None,
     })
+}
+
+/// blockcopy.js `unitWord(units)`: a drawing's unit name as a message writes it (the US survey foot by its own words,
+/// the others as stored).
+pub fn unit_word(lang: &Lang, units: &str) -> String {
+    if units == "ussurveyfeet" { lang.s("props.units.ussurveyfeet") } else { units.to_string() }
 }
 
 /// blockcopy.js `blockNameFromFile(file)`: no folder, no extension, no characters block names refuse.
@@ -295,8 +302,8 @@ pub fn attach_xref(doc: &mut Doc, src: XSource, file_name: &str, name: Option<&s
             lang.t(
                 "xref.units",
                 &[
-                    ("a", su.map(js::to_js_string).unwrap_or_default()),
-                    ("b", du.as_ref().map(js::to_js_string).unwrap_or_default()),
+                    ("a", unit_word(lang, &su.map(js::to_js_string).unwrap_or_default())),
+                    ("b", unit_word(lang, &du.as_ref().map(js::to_js_string).unwrap_or_default())),
                     ("scale", js::num_to_string(sc)),
                 ],
             )
