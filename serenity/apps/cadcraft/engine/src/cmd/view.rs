@@ -96,7 +96,12 @@ pub async fn zoom(c: Ctx) -> R {
 pub async fn undo(c: Ctx) -> R {
     // Studio Live: the session undoes this person's own last step (the window carries it out and says what)
     if c.sh().doc.borrow().live {
-        c.sh().doc.borrow_mut().live_asks.push(true);
+        // the session would carry the asks out after a script has ended, past the script's start
+        if c.sh().doc.borrow().keeping() {
+            c.print(&c.t("cmd.undo.nothing_undo"));
+        } else {
+            c.sh().doc.borrow_mut().live_asks.push(true);
+        }
         return Ok(());
     }
     let l = c.sh().doc.borrow_mut().undo();

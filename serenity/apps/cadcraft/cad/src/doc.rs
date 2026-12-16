@@ -537,6 +537,8 @@ pub struct Doc {
     dropped: usize,
     /// commands and scripts gathering their steps into one ([`Doc::hold`]): the limit waits for them
     holds: usize,
+    /// a running script's start: UNDO takes back nothing before it ([`Doc::keep_from`])
+    floor: Option<usize>,
     pub redo_stack: Vec<Step>,
     /// bumps on every change (renderers cache on it)
     pub version: u64,
@@ -642,6 +644,7 @@ impl Doc {
             undo_stack: Vec::new(),
             dropped: 0,
             holds: 0,
+            floor: None,
             redo_stack: Vec::new(),
             version: 0,
             live: false,
@@ -1466,6 +1469,14 @@ impl Doc {
         self.holds = self.holds.saturating_sub(1);
         self.trim_undo();
     }
+    /// While `mark` is given, [`Doc::undo`] leaves the steps before it alone (None: every step again).
+    pub fn keep_from(&mut self, mark: Option<usize>) {
+        self.floor = mark;
+    }
+    /// Is a [`Doc::keep_from`] mark in force?
+    pub fn keeping(&self) -> bool {
+        self.floor.is_some()
+    }
     pub fn squash(&mut self, mark: usize, label: &str) {
         let at = mark.saturating_sub(self.dropped);
         if at >= self.undo_stack.len() {
@@ -1486,6 +1497,9 @@ impl Doc {
     }
     /// Undo the last step → its label (None = nothing to undo).
     pub fn undo(&mut self) -> Option<String> {
+        if self.floor.is_some_and(|floor| self.mark() <= floor) {
+            return None;
+        }
         let mut step = self.undo_stack.pop()?;
         for op in step.ops.iter_mut().rev() {
             self.apply_moving(op, false);
@@ -1726,6 +1740,7 @@ impl Doc {
         self.undo_stack.clear();
         self.dropped = 0;
         self.holds = 0;
+        self.floor = None;
         self.redo_stack.clear();
         self.version = self.version.saturating_add(1);
         self.saved_version = self.version;

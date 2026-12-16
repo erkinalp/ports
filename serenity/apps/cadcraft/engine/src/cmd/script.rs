@@ -116,6 +116,8 @@ impl Engine {
         self.print(&self.tv("script.running", &[("name", name.to_string()), ("n", script_stats(text).0.to_string())]));
         let before = snapshot(&self.sh.doc.borrow());
         let mark = self.sh.doc.borrow_mut().hold();
+        // U and UNDO in the script take back its own steps only
+        self.sh.doc.borrow_mut().keep_from(Some(mark));
         let stuck = !self.type_script(text);
         // an expression the script left open is dropped
         if self.lisp_typing("") {
@@ -129,6 +131,7 @@ impl Engine {
         }
         {
             let mut d = self.sh.doc.borrow_mut();
+            d.keep_from(None);
             d.squash(mark, &format!("SCRIPT {name}"));
             d.release();
         }

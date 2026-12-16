@@ -662,3 +662,21 @@ fn a_long_unclosed_or_spaced_out_script_is_read_in_one_pass() {
     h.e.run_script_text("spaces.scr", &" ".repeat(200_000));
     assert!(started.elapsed() < std::time::Duration::from_secs(5), "{:?}", started.elapsed());
 }
+
+// ---- UNDO inside a script ----
+
+#[test]
+fn undo_inside_a_script_stops_at_the_scripts_start() {
+    let mut h = H::units("");
+    h.ty(&["CIRCLE", "0,0", "1", "CIRCLE", "5,0", "1"]);
+    h.take();
+    h.e.run_script_text("u.scr", "U\n(command \"UNDO\")\nLINE 0,0 1,1\n\nLINE 2,2 3,3\n\n");
+    assert_eq!((count(&h, "circle"), count(&h, "line")), (2, 2), "{:?}", h.take());
+    assert_eq!(h.undo_labels(), ["CIRCLE", "CIRCLE", "SCRIPT u.scr"]);
+    // the script's own steps can be taken back, and no more
+    h.e.run_script_text("own.scr", "CIRCLE 9,9 1\nU\nU\n");
+    assert_eq!((count(&h, "circle"), count(&h, "line")), (2, 2));
+    // afterwards UNDO reaches everything again
+    h.ty(&["U", "U", "U"]);
+    assert_eq!(h.all().len(), 0);
+}
