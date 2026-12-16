@@ -6,6 +6,7 @@ pub mod blockcopy;
 pub mod blockparams;
 pub mod boxjoint;
 pub mod chamfernote;
+pub mod chprop;
 pub mod clipcmd;
 pub mod cloud;
 pub mod corner;
@@ -23,6 +24,7 @@ pub mod holenote;
 pub mod inquiry;
 mod kindlayers;
 mod layerfilters;
+pub mod layermove;
 pub mod layers;
 mod layerstates;
 pub mod layout;
@@ -30,6 +32,7 @@ mod laytrans;
 mod laywalk;
 pub mod libplace;
 pub mod livecmd;
+pub mod mocoro;
 pub mod modify;
 pub mod outlines;
 pub mod pack;
@@ -172,6 +175,12 @@ pub static COMMANDS: &[CmdDef] = &[
     def("BREAKATPOINT", &[], |c| Box::pin(arrange::break_cmd(c, true))),
     def("LENGTHEN", &["LEN"], |c| Box::pin(arrange::lengthen(c))),
     def("JOIN", &["J"], |c| Box::pin(arrange::join(c))),
+    CmdDef { keep_selection: true, ..def("LAYMCH", &["MOVETOLAYER"], |c| Box::pin(layermove::move_cmd(c, false))) },
+    CmdDef { keep_selection: true, ..def("COPYTOLAYER", &[], |c| Box::pin(layermove::move_cmd(c, true))) },
+    CmdDef { keep_selection: true, ..def("LAYDUP", &["DUPLICATELAYER"], |c| Box::pin(layermove::laydup(c))) },
+    def("CHPROP", &[], |c| Box::pin(chprop::chprop(c))),
+    def("CHANGE", &["-CHANGE"], |c| Box::pin(chprop::change(c))),
+    def("MOCORO", &[], |c| Box::pin(mocoro::mocoro(c))),
     def("MATCHPROP", &["MA", "PAINTER"], |c| Box::pin(arrange::matchprop(c))),
     def("FILLET", &["F"], |c| Box::pin(corner::fillet(c))),
     def("CHAMFER", &["CHA"], |c| Box::pin(corner::chamfer(c))),
