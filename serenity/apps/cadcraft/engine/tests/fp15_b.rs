@@ -650,3 +650,15 @@ fn a_command_on_a_full_undo_list_is_one_step_and_its_undo_works() {
     h.ty(&["U"]);
     assert_eq!(count(&h, "circle"), 2, "{:?}", h.take());
 }
+
+// ---- a long script is read in one pass ----
+
+#[test]
+fn a_long_unclosed_or_spaced_out_script_is_read_in_one_pass() {
+    let mut h = H::units("");
+    let started = std::time::Instant::now();
+    h.e.run_script_text("open.scr", &format!("(command \"CIRCLE\"\n{}\"0,0\" \"2\")", "\n".repeat(30_000)));
+    assert_eq!(count(&h, "circle"), 1, "the expression still runs once it closes");
+    h.e.run_script_text("spaces.scr", &" ".repeat(200_000));
+    assert!(started.elapsed() < std::time::Duration::from_secs(5), "{:?}", started.elapsed());
+}

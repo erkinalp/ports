@@ -165,9 +165,16 @@ impl Engine {
         let mut pumps: u32 = 0;
         for line in script_lines(text) {
             let mut rest = Some(line);
+            // where the next character that is no space stands, looked for again only once it is passed
+            let mut solid = 0;
             while let Some(r) = rest {
+                let at = line.len().saturating_sub(r.len());
+                if at == 0 || at > solid {
+                    solid = at.saturating_add(r.len().saturating_sub(cc_cad::js::trim_start(r).len()));
+                }
                 // a LISP expression typed over several lines takes each one whole
-                let (piece, more) = next_typed(r, self.expects() == Some(Kind::Text) || self.lisp_typing(r));
+                let lisp_next = self.lisp_typing(line.get(solid..).unwrap_or(""));
+                let (piece, more) = next_typed(r, self.expects() == Some(Kind::Text) || lisp_next);
                 // "(…" and "!symbol" are LISP, as at the window's command line
                 let lisp = (self.lisp_typing(piece) || cc_cad::js::trim_start(piece).starts_with('!')) && self.lisp_line(piece);
                 if !lisp {
