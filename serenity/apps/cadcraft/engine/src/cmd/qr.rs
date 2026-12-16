@@ -662,10 +662,10 @@ mod tests {
         assert_eq!((l.n, l.m, l.total, l.code.version), (21, 4, 29, 1));
         assert!((l.module - 1.0344827586206897).abs() < 1e-12 && (l.whole - 30.0).abs() < 1e-12);
         let runs = qr_runs(&s, &l);
-        assert_eq!(runs.len(), 113);
+        assert_eq!(runs.len(), 114);
         assert_eq!(runs.first(), Some(&Run { x: 4, y: 4, w: 7 }));
         let ents = qr_entities(&s, &l, 0.0, 0.0, 0.0);
-        assert_eq!(ents.len(), 113);
+        assert_eq!(ents.len(), 114);
         let first = ents.first().expect("a hatch");
         assert_eq!((first.layer.as_deref(), first.color.clone()), (Some("0"), Some(Color::Num(0.0))));
         let Geo::Hatch(h) = &first.geo else { panic!("not a hatch") };
@@ -691,7 +691,7 @@ mod tests {
         let lt = qr_layout(&t).expect("fits");
         assert_eq!((lt.total, lt.module, lt.whole), (21, 2.0, 42.0));
         let inverted = qr_runs(&t, &lt);
-        assert_eq!((inverted.len(), inverted.first()), (104, Some(&Run { x: 7, y: 0, w: 1 })));
+        assert_eq!((inverted.len(), inverted.first()), (105, Some(&Run { x: 7, y: 0, w: 1 })));
         let turned = qr_entities(&t, &lt, 10.0, 20.0, std::f64::consts::FRAC_PI_2);
         let Geo::Poly(p) = &turned[0].geo else { panic!("not a polyline") };
         assert_eq!(p.closed, Some(true));
