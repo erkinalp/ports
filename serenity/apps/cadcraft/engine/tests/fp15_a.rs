@@ -1,4 +1,4 @@
-//! The layer moves of CadCraft 0.15.0 (forward-port slice a), driven
+//! The layer moves and the command-line property changes of CadCraft 0.15.0 (forward-port slice a), driven
 //! end to end through the command line with a stub host.
 //!
 //! Where the expected values come from. The moves' own test in the reference (`tests/bin/test-cadcraft-layermove.mjs`)
@@ -15,7 +15,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use cc_cad::Doc;
-use cc_cad::entity::{Entity, Geo};
+use cc_cad::entity::{Color, Entity, Geo};
 use cc_cad_geom::geom::Bounds;
 use cc_cad_geom::pick::dist_to_entity;
 use cc_engine::{Engine, Host, Lang};
@@ -261,4 +261,113 @@ fn laydup_an_unknown_layer() {
     h.ty(&["LAYDUP", "zz"]);
     assert_eq!(h.said().last().map(String::as_str), Some("There is no layer called zz."));
     assert_eq!((h.depth(), h.running()), (0, false));
+}
+
+// ---------------------------------------------------------------------------------------------- CHPROP, CHANGE
+
+const ASK: &str = "? Enter property to change [Color/LAyer/LType/ltScale (S)/LWeight/Thickness/TRansparency]:";
+
+#[test]
+fn chprop_every_property_in_one_undo_step() {
+    let mut h = H::with(&[1, 2, 3]);
+    h.ty(&["CHPROP", "C", "red", "LA", "beta", "LT", "dashed", "S", "2", "LW", "0.3mm", "T", "5", "TR", "50%", ""]);
+    assert_eq!(
+        h.log(),
+        [
+            "Command: CHPROP",
+            "3 found",
+            ASK,
+            "? New color (ByLayer, ByBlock, 1-255, a color name, or Truecolor):",
+            ASK,
+            "? New layer name (? to list):",
+            ASK,
+            "? New linetype name (ByLayer, ByBlock, a name, ? to list):",
+            ASK,
+            "? New linetype scale:",
+            ASK,
+            "? New lineweight in mm (ByLayer, ByBlock, Default, ? to list):",
+            ASK,
+            "? New thickness:",
+            "1 object of a kind that has no thickness was left as it was.",
+            ASK,
+            "? New transparency (ByLayer, ByBlock, 0 to 90):",
+            ASK,
+        ]
+    );
+    for id in [1, 2, 3] {
+        let e = h.ent(id);
+        assert_eq!((e.layer_str(), e.color.clone()), ("Beta", Some(Color::Num(1.0))));
+        assert_eq!((e.lt.clone(), e.lw), (Some(Some("DASHED".to_string())), Some(Some(0.3))));
+        assert_eq!((e.num("lts"), e.num("tr")), (Some(2.0), Some(50.0)));
+        assert_eq!(e.num("th"), (id != 3).then_some(5.0));
+    }
+    assert_eq!((h.depth(), h.sel()), (1, Vec::new()));
+    h.eng.doc_mut().undo();
+    assert_eq!(h.layers(), ["0", "0", "0"]);
+}
+
+#[test]
+fn chprop_refusals_and_lists() {
+    let mut h = H::with(&[1]);
+    h.ty(&["CHPROP", "C", "puce", "T", "#123", "LA", "nope", "?", "", "LT", "zig", "?", "", "S", "0", ""]);
+    h.ty(&["LW", "9", "?", "", "T", "abc", "", "TR", "95", "", ""]);
+    let said = h.said();
+    assert_eq!(
+        said[2..],
+        [
+            "\"puce\" is not a color: type 1 to 255, a color name, #rrggbb or r,g,b.",
+            "There is no layer called nope. Type ? for the list.",
+            "0, A, Beta",
+            "There is no linetype called zig. Type ? for the list.",
+            "By layer, By block, Continuous, DASHED, DASHED2, DASHEDX2, HIDDEN, HIDDEN2, HIDDENX2, CENTER, CENTER2, CENTERX2, \
+             PHANTOM, PHANTOM2, PHANTOMX2, DOT, DOT2, DOTX2, DASHDOT, DASHDOT2, DASHDOTX2, BORDER, BORDER2, BORDERX2, DIVIDE, \
+             DIVIDE2, DIVIDEX2",
+            "The linetype scale must be more than 0.",
+            "9 is not a lineweight: type a number of mm from 0 to 2.11, ByLayer, ByBlock or Default.",
+            "By layer, By block, Default, 0, 0.05, 0.09, 0.13, 0.15, 0.18, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5, 0.53, 0.6, 0.7, 0.8, \
+             0.9, 1, 1.06, 1.2, 1.4, 1.58, 2, 2.11",
+            "\"abc\" is not a thickness: type a length.",
+            "\"95\" is not a transparency: type 0 to 90.",
+        ]
+    );
+    assert_eq!(h.ent(1).color, Some(Color::Str("#112233".into())));
+    assert_eq!((h.depth(), h.running()), (1, false));
+}
+
+#[test]
+fn change_p_truecolor_and_byblock() {
+    let mut h = H::with(&[1]);
+    h.ty(&["-CHANGE", "P", "C", "truecolor", "red"]);
+    assert_eq!(h.said().last().map(String::as_str), Some("\"red\" is not a color: type 1 to 255, a color name, #rrggbb or r,g,b."));
+    h.ty(&["10,20,30"]);
+    assert_eq!(h.ent(1).color, Some(Color::Str("#0a141e".into())));
+    h.ty(&["C", "byblock", ""]);
+    assert_eq!(h.ent(1).color, Some(Color::Num(0.0)));
+    assert_eq!((h.depth(), h.running()), (1, false));
+}
+
+#[test]
+fn change_enter_and_no_objects() {
+    let mut h = H::with(&[1]);
+    h.ty(&["CHANGE", ""]);
+    assert_eq!(h.log(), ["Command: CHANGE", "1 found", "? Enter an option [Properties]:"]);
+    let mut h = H::new();
+    h.ty(&["CHPROP", ""]);
+    assert_eq!(h.log(), ["Command: CHPROP", "? Select objects:"]);
+    assert_eq!((h.depth(), h.running()), (0, false));
+}
+
+#[test]
+fn chprop_leaves_a_locked_layer_alone_but_may_move_onto_one() {
+    let mut h = H::new();
+    h.lock("Beta");
+    h.log.borrow_mut().selection = vec![1];
+    h.ty(&["CHPROP", "LA", "Beta", "C", "5", ""]);
+    assert_eq!((h.ent(1).layer_str().to_string(), h.ent(1).color), ("Beta".to_string(), Some(Color::Num(5.0))));
+    h.log();
+    h.log.borrow_mut().selection = vec![1, 2];
+    h.ty(&["CHPROP", "C", "1", ""]);
+    assert_eq!(h.said()[1..3], ["1 found", "1 object is on a locked layer and was left as it was."]);
+    assert_eq!(h.ent(1).color, Some(Color::Num(5.0)));
+    assert_eq!(h.ent(2).color, Some(Color::Num(1.0)));
 }
