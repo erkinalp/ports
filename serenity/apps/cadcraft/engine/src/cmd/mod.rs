@@ -40,6 +40,7 @@ pub mod plotstyles;
 pub mod publish;
 pub mod qr;
 pub mod qselect;
+pub mod script;
 pub mod selsets;
 pub mod solid3d;
 pub mod svgin;
@@ -216,6 +217,7 @@ pub static COMMANDS: &[CmdDef] = &[
     quiet(def("-SELECTIONSET", &["-NAMEDSEL"], |c| Box::pin(selsets::selectionset_line(c)))),
     // geomclean-cmd.js (0.14.0): ends that almost meet, lines almost level, plumb, parallel or square
     quiet(def("CLEANUP", &[], |c| Box::pin(geomclean::cleanup(c)))),
+    CmdDef { no_repeat: true, ..def("SCRIPT", &[], |c| Box::pin(script::script(c))) },
     quiet(def("UNITS", &["UN", "DDUNITS"], |c| Box::pin(units::units(c)))),
     def("DIST", &["DI"], |c| Box::pin(inquiry::dist_cmd(c))),
     def("AREA", &["AA"], |c| Box::pin(inquiry::area(c))),

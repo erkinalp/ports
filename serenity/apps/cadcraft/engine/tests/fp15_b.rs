@@ -147,6 +147,9 @@ impl H {
         let ids: Vec<u64> = self.e.doc().entities().filter_map(|e| e.id).collect();
         self.log.borrow_mut().selection = ids;
     }
+    fn undo_labels(&self) -> Vec<String> {
+        self.e.doc().undo_stack.iter().map(|s| s.label.clone()).collect()
+    }
     /// A copy of everything in this drawing, put in `to`'s clipboard store.
     fn copy_to(&mut self, to: &H) {
         self.select_all();
@@ -317,4 +320,152 @@ fn every_table_of_lengths_knows_the_survey_foot() {
     let mut d = Doc::new();
     d.meta.insert("units".into(), json!("ussurveyfeet"));
     assert!(!cc_cad_geom::hatch::hatch_is_metric_doc(None, &d), "an inch pattern, as in a drawing in feet");
+}
+
+// ---- SCRIPT ----
+
+fn file(name: &str, text: &str) -> Option<PickedFile> {
+    Some(PickedFile { name: name.into(), bytes: text.as_bytes().to_vec() })
+}
+
+fn script(h: &mut H, name: &str, text: &str) -> Vec<String> {
+    h.take();
+    h.log.borrow_mut().file = file(name, text);
+    h.ty(&["SCRIPT"]);
+    h.take()
+}
+
+fn kinds(h: &H) -> Vec<String> {
+    h.all().iter().map(|e| e["type"].as_str().unwrap_or("").to_string()).collect()
+}
+
+/// The printed lines of each are those of the reference's `runInput` under Node; the cases are
+/// `bin/test-cadcraft-script.mjs`'s.
+#[test]
+fn a_script_runs_as_typed_in_one_undo_step() {
+    let mut h = H::units("");
+    let said = script(&mut h, "box.scr", "RECTANG 0,0 100,50\nCIRCLE 50,25 20\n");
+    assert_eq!(h.log.borrow().accept, ".scr,.txt");
+    assert_eq!(
+        said,
+        [
+            "Command: SCRIPT",
+            "SCRIPT box.scr: running 2 lines.",
+            "Command: RECTANG",
+            "Command: CIRCLE",
+            "SCRIPT box.scr: done. 2 added, 0 changed, 0 removed. Undo takes the whole script back.",
+        ]
+    );
+    assert_eq!(kinds(&h), ["poly", "circle"]);
+    let labels: Vec<String> = h.e.doc().undo_stack.iter().map(|s| s.label.clone()).collect();
+    assert_eq!(labels, ["SCRIPT box.scr"]);
+    h.e.doc_mut().undo();
+    assert!(h.all().is_empty(), "one Undo takes the whole script back");
+    assert_eq!(h.e.running(), None);
+}
+
+#[test]
+fn an_empty_line_is_enter_and_a_command_left_waiting_is_ended() {
+    let mut h = H::units("");
+    script(&mut h, "lines.scr", "LINE 0,0 10,0 10,10\n\nCIRCLE 5,5 2\r\n");
+    assert_eq!(kinds(&h), ["line", "line", "circle"]);
+
+    let mut h = H::units("");
+    let said = script(&mut h, "open.scr", "LINE 0,0 10,0");
+    assert_eq!(said[3..], ["*Cancel*", "SCRIPT open.scr: done. 1 added, 0 changed, 0 removed. Undo takes the whole script back."]);
+    assert_eq!(kinds(&h), ["line"]);
+    assert_eq!(h.e.running(), None);
+
+    // a text takes the rest of its line, spaces and all
+    let mut h = H::units("");
+    script(&mut h, "text.scr", "TEXT 0,0 2 0\nTwo words here\n\n");
+    assert_eq!(h.all()[0]["s"], "Two words here", "{:?}", h.all());
+}
+
+#[test]
+fn a_script_counts_what_it_added_changed_and_removed() {
+    let mut h = H::units("");
+    h.ty(&["CIRCLE", "0,0", "3", "CIRCLE", "9,9", "1"]);
+    // Node: "1 added, 0 changed, 2 removed", and the two circles drawn before keep their own undo steps
+    let said = script(&mut h, "edit.scr", "MOVE ALL  0,0 5,0\nERASE ALL \nLINE 1,1 2,2 \n");
+    assert_eq!(
+        said.last().map(String::as_str),
+        Some("SCRIPT edit.scr: done. 1 added, 0 changed, 2 removed. Undo takes the whole script back.")
+    );
+    assert_eq!(h.undo_labels(), ["CIRCLE", "CIRCLE", "SCRIPT edit.scr"]);
+}
+
+#[test]
+fn a_script_through_a_picker_that_answers_later_runs_when_the_file_arrives() {
+    let mut h = H::units("");
+    h.log.borrow_mut().picker_later = true;
+    h.ty(&["SCRIPT"]);
+    assert_eq!(h.e.running(), Some("SCRIPT"));
+    h.e.deliver_files(vec![PickedFile { name: "late.scr".into(), bytes: b"CIRCLE 0,0 5".to_vec() }]);
+    assert_eq!(kinds(&h), ["circle"]);
+    assert_eq!(h.e.running(), None);
+    // closed without a file: nothing
+    h.ty(&["SCRIPT"]);
+    h.take();
+    h.e.deliver_files(Vec::new());
+    assert!(h.take().is_empty());
+}
+
+#[test]
+fn a_script_that_cannot_run_is_said() {
+    let mut h = H::units("");
+    assert_eq!(script(&mut h, "empty.scr", "  \n")[1..], ["empty.scr is empty."]);
+    let big = "L".repeat(1_000_001);
+    assert_eq!(script(&mut h, "big.scr", &big)[1..], ["big.scr is too long to run (more than a million characters)."]);
+    let huge = "L".repeat(4_000_000);
+    assert_eq!(script(&mut h, "huge.scr", &huge)[1..], ["huge.scr is too long to run (more than a million characters)."]);
+    h.log.borrow_mut().no_picker = true;
+    assert_eq!(script(&mut h, "x.scr", "LINE")[1..], ["Scripts cannot be run here."]);
+    assert!(h.all().is_empty() && h.undo_labels().is_empty());
+}
+
+#[test]
+fn a_script_does_not_start_another() {
+    let mut h = H::units("");
+    let said = script(&mut h, "nest.scr", "SCRIPT\nCIRCLE 0,0 1");
+    assert!(said.iter().any(|l| l == "A script is already running."), "{said:#?}");
+    assert_eq!(kinds(&h), ["circle"]);
+}
+
+#[test]
+fn a_script_of_junk_ends_with_an_idle_command_line() {
+    let mut h = H::units("");
+    // the reference does not skip a ";" line: it is typed like any other (Node: Unknown command ";", then A is ARC)
+    let said = script(&mut h, "note.scr", "; a note\nCIRCLE 0,0 1\n");
+    assert!(said.iter().any(|l| l.starts_with("Unknown command \";\"")), "{said:#?}");
+    assert_eq!(h.e.running(), None);
+    let junk = "\u{0}\u{7f} (((( )))) \"\n!nope\n((defun\nLINE 1e999,nan @<< \n@@@\nU U U\nUNDO\n".repeat(20);
+    script(&mut h, "junk.scr", &junk);
+    assert_eq!(h.e.running(), None);
+    let mut bytes = vec![0xff, 0xfe, 0x00, 0x81];
+    bytes.extend_from_slice(b"\nCIRCLE 0,0 2");
+    h.log.borrow_mut().file = Some(PickedFile { name: "latin.scr".into(), bytes });
+    h.ty(&["SCRIPT"]);
+    assert_eq!(h.e.running(), None);
+}
+
+#[test]
+fn a_script_runs_lisp_expressions() {
+    let mut h = H::units("");
+    let said = script(&mut h, "lisp.scr", "(command \"CIRCLE\" \"0,0\" \"4\")\n(command \"LINE\" \"0,0\" \"1,1\" \"\")");
+    assert!(!said.iter().any(|l| l.starts_with("Unknown command")), "{said:#?}");
+    assert_eq!(kinds(&h), ["circle", "line"]);
+    assert_eq!(h.undo_labels(), ["SCRIPT lisp.scr"]);
+    // an expression over two lines, and one the script never closes
+    script(&mut h, "two.scr", "(command \"CIRCLE\"\n  \"5,5\" \"1\")\n(command \"CIRCLE\"");
+    assert_eq!(kinds(&h), ["circle", "line", "circle"]);
+    assert!(!h.e.lisp_typing(""));
+}
+
+#[test]
+fn the_window_runs_a_dropped_script() {
+    let mut h = H::units("");
+    assert!(h.e.run_script_text("drop.scr", "CIRCLE 0,0 1"));
+    assert_eq!(h.undo_labels(), ["SCRIPT drop.scr"]);
+    assert_eq!(cc_engine::cmd::script::script_stats("LINE 0,0 1,1\n\n; a note\nCIRCLE 0,0 1\n"), (4, 2));
 }
