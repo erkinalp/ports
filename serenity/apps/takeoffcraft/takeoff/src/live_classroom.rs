@@ -464,3 +464,28 @@ pub fn can_start(role: &str, students: usize) -> Result<(), &'static str> {
     }
     Ok(())
 }
+
+/// `isOwn(o)` of the class room wrapper: a class op is this window's own when its `x` is in `keep` (the plain copies of
+/// the edits this window sent) and its direction `d` is the one this window sends (`shared_dir`: "s" for a student in
+/// the class, "t" for the teacher while helping).
+pub fn is_own(o: Option<&Value>, keep: &[f64], shared_dir: &str) -> bool {
+    let Some(o) = o else { return false };
+    let x = jv::num(o.get("x")).filter(|x| *x != 0.0);
+    let mine = x.is_some_and(|x| keep.iter().any(|k| *k == x));
+    mine && jv::str(o.get("d")) == Some(shared_dir)
+}
+
+/// The class room wrapper's `validate(ops)` (`wrapped.validate` in `live-classroom.js`): in an ordinary session
+/// (`mode_off`) a list without class ops goes to the app's own verdict; a list with class ops is judged by
+/// [`check_wire_ops`] alone (`malformed` / `too big`), so a class op never reaches the app's model; when the app has no
+/// validate (`inner` None) an ordinary list is fine. `inner` is the app's own verdict for the list (or None).
+pub fn validate_ops(mode_off: bool, ops: &[Value], inner: Option<String>) -> Option<String> {
+    let has_cls = ops.iter().any(|o| is_cls_op(Some(o)));
+    if mode_off && !has_cls && inner.is_some() {
+        return inner;
+    }
+    if has_cls {
+        return check_wire_ops(Some(&Value::Array(ops.to_vec()))).map(str::to_string);
+    }
+    inner
+}

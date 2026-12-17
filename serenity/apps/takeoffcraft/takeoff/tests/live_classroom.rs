@@ -160,3 +160,27 @@ fn the_class_room_roster_lists_the_students_and_counts_them() {
     assert_eq!(can_start("host", 2), Err("busy"));
     assert_eq!(can_start("editor", 0), Err("role"));
 }
+
+#[test]
+fn the_wrapper_validates_wire_ops_and_knows_its_own_edits() {
+    // isOwn: the x must be in this window's kept x's and the direction must be the one this window sends
+    let op = json!({"op": "cls", "r": "s3", "d": "s", "k": "O", "b": [1, 2], "x": 7});
+    assert!(is_own(Some(&op), &[5.0, 7.0], "s"));
+    assert!(!is_own(Some(&op), &[5.0], "s"), "an unknown x is not ours");
+    assert!(!is_own(Some(&op), &[7.0], "t"), "the other direction is not ours");
+    assert!(!is_own(Some(&json!({"d": "s", "x": 0})), &[0.0], "s"), "x is truthy in the JS");
+    assert!(!is_own(None, &[7.0], "s"));
+    // validate: an ordinary session keeps class ops out of the model — they are judged by checkWireOps alone
+    let ok = json!({"op": "cls", "r": "s7", "d": "s", "k": "sn", "b": [1, 2, 3]});
+    assert_eq!(validate_ops(true, std::slice::from_ref(&ok), Some("app-ok".into())), None, "a valid class op is fine");
+    let bad = json!({"op": "cls", "r": "x7", "d": "s", "k": "sn", "b": [1]});
+    assert_eq!(validate_ops(true, std::slice::from_ref(&bad), Some("app-ok".into())), Some("malformed".to_string()));
+    let big = json!({"op": "cls", "r": "s7", "d": "s", "k": "sn", "b": vec![0; 900 * 1024 + 1]});
+    assert_eq!(validate_ops(false, &[big], Some("app-ok".into())), Some("too big".to_string()));
+    // an ordinary list goes to the app's verdict; without one it is fine
+    let plain = json!({"mark": 1});
+    assert_eq!(validate_ops(true, std::slice::from_ref(&plain), Some("app-bad".into())), Some("app-bad".to_string()));
+    assert_eq!(validate_ops(false, std::slice::from_ref(&plain), Some("app-bad".into())), Some("app-bad".to_string()));
+    assert_eq!(validate_ops(true, std::slice::from_ref(&plain), None), None);
+    assert_eq!(validate_ops(true, &[], Some("app-bad".into())), Some("app-bad".to_string()));
+}
