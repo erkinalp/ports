@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: applying a class copy
+
+- **Applying a class copy (FP14.takeoffcraft.206).** `takeofflive::apply_copy` is `lookIn(r)`'s model side of
+  `live-classroom.js`: the student's snapshot bytes (the live snapshot format `{v, takeoff, pdfs}`) replace this
+  window's takeoff state — ids claimed for the student, undo/redo stacks cleared — and then each kept ops list is
+  applied in order; the snapshot's PDFs are not opened (this window keeps its own files); false for bytes that are not
+  a takeoff snapshot. `cargo check -p cc-ui-egui --lib` clean. Open: the panel's Look in calling it, the class ops in
+  the model stream and the 1 s tick.
+
 ## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: takeoff presence body
 
 - **TakeoffCraft presence body (FP14.takeoffcraft.205).** `TkLive::presence` now builds the JS `presenceBody` — `sp`,

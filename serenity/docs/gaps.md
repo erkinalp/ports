@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Applying a class copy, done (FP14.takeoffcraft.206).** `takeofflive::apply_copy` (snapshot bytes loaded, ids
+  claimed for the student, stacks cleared, kept ops applied; PDFs kept). Open: Look in calling it, class ops in the
+  model stream, the 1 s tick.
+
 - **TakeoffCraft presence body, done (FP14.takeoffcraft.205).** `sp`, `cur`, `sel` (the selected mark's box), `cmd`,
   `vw`/`ld` (follow view body, no lead yet) and the class room's `cls`/`cr`. Open: class ops in the model stream, the
   1 s tick, applying copies.
