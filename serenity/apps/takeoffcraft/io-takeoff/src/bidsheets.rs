@@ -23,18 +23,24 @@ pub struct Sheets {
     pub pages: usize,
 }
 
-/// A file offered to the package (the JS input `files: [{ hash, name, bytes, kind? }]`); `kind` is "pdf" or "cad".
+/// A file offered to the package (the JS input `files: [{ hash, name, bytes, kind?, cad? }]`); `kind` is "pdf" or "cad".
+/// A drawing carries its open set (`cadset::build_set`) instead of PDF bytes; `cad_sheets_pdf` draws its sheets first.
 #[derive(Debug, Clone)]
 pub struct SheetsFile {
     pub hash: String,
     pub bytes: Vec<u8>,
     pub kind: String,
+    pub cad: Option<Value>,
 }
 
 impl SheetsFile {
     /// A PDF file.
     pub fn pdf(hash: &str, bytes: Vec<u8>) -> SheetsFile {
-        SheetsFile { hash: hash.to_string(), bytes, kind: "pdf".to_string() }
+        SheetsFile { hash: hash.to_string(), bytes, kind: "pdf".to_string(), cad: None }
+    }
+    /// A drawing (DWG/DXF) as its open sheet set.
+    pub fn cad(hash: &str, set: Value) -> SheetsFile {
+        SheetsFile { hash: hash.to_string(), bytes: Vec::new(), kind: "cad".to_string(), cad: Some(set) }
     }
 }
 
@@ -260,9 +266,6 @@ pub fn package_sheets_pdf(files: &[SheetsFile], state: &Value, item_ids: &[Strin
     }
     let mut sources: Vec<(Vec<u8>, Vec<usize>)> = Vec::new();
     for f in files {
-        if f.kind == "cad" {
-            continue;
-        }
         let pre = format!("{}:", f.hash);
         let mine: Vec<Value> =
             marks.iter().filter(|m| cc_takeoff::jv::str(m.get("sheet")).is_some_and(|s| s.starts_with(&pre))).cloned().collect();
@@ -286,8 +289,18 @@ pub fn package_sheets_pdf(files: &[SheetsFile], state: &Value, item_ids: &[Strin
             o.insert("marks".into(), Value::Array(mine.clone()));
             o.insert("notes".into(), Value::Array(Vec::new()));
         }
-        let marked = pdf_with_marks(&f.bytes, &f.hash, &st, legend)?;
-        sources.push((marked.bytes, picks));
+        if f.kind == "cad" {
+            // a drawing is drawn as a PDF first (cadpdf.js), as Export › Marked PDF does; its marks move onto those pages
+            let Some(set) = f.cad.as_ref() else { continue };
+            let made = crate::cadpdf::cad_sheets_pdf(set, &picks);
+            let remapped = crate::cadpdf::remap_state(&st, &f.hash, &made.pages);
+            let marked = pdf_with_marks(&made.bytes, &f.hash, &remapped, legend)?;
+            let page_picks: Vec<usize> = (0..made.pages.len()).collect();
+            sources.push((marked.bytes, page_picks));
+        } else {
+            let marked = pdf_with_marks(&f.bytes, &f.hash, &st, legend)?;
+            sources.push((marked.bytes, picks));
+        }
     }
     let total: usize = sources.iter().map(|(_, p)| p.len()).fold(0usize, |a, b| a.saturating_add(b));
     if total == 0 {

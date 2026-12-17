@@ -42,7 +42,35 @@ fn the_package_sheets_pdf() {
     assert_eq!(pdfread::pages(&d2).len(), 2);
     // a package with no marks has no sheets
     assert!(package_sheets_pdf(&files, &t.state, &["none".to_string()], true).unwrap().is_none());
-    // a CAD file is skipped
-    let cad = SheetsFile { hash: hash.clone(), bytes: bytes.clone(), kind: "cad".to_string() };
+    // a CAD file with no drawing set here is skipped
+    let cad = SheetsFile { hash: hash.clone(), bytes: bytes.clone(), kind: "cad".to_string(), cad: None };
     assert!(package_sheets_pdf(&[cad], &t.state, &[base.clone()], true).unwrap().is_none());
+}
+
+#[test]
+fn the_package_sheets_pdf_draws_a_cad_file() {
+    use cc_takeoff::cadset::{BuildOpts, build_set};
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../../takeoff/tests/data/cadset_cases.json")).unwrap_or(serde_json::Value::Null);
+    let set = build_set(&fixture["model"], &BuildOpts { name: "house.dwg", hash: "cad1", size: 10.0, format: "dwg", xrefs: &[] });
+    let hash = "cad1".to_string();
+    let mut t = Takeoff::default();
+    t.add_file(&o(json!({ "hash": hash, "name": "house.dwg", "size": 10, "pages": 3 })));
+    let wall = item(&mut t, json!({ "name": "Wall", "type": "count", "mat": rate("1") }));
+    // one mark on the layout K-101 (sheet index 1)
+    mark(&mut t, json!({ "item": wall, "sheet": format!("{hash}:1"), "pts": [{ "x": 100, "y": 100 }] }));
+    let files = vec![SheetsFile::cad(&hash, set.clone())];
+    let one = package_sheets_pdf(&files, &t.state, &[wall.clone()], true).unwrap().unwrap();
+    assert_eq!(one.pages, 1);
+    let d1 = pdfread::open(&one.bytes).unwrap();
+    assert_eq!(pdfread::pages(&d1).len(), 1);
+    assert_eq!(pdfread::pages(&d1)[0].view, [0.0, 0.0, 2592.0, 1728.0]);
+    // marks on the Model and on K-101: both sheets are drawn, in order
+    mark(&mut t, json!({ "item": wall, "sheet": format!("{hash}:0"), "pts": [{ "x": 10, "y": 10 }] }));
+    let two = package_sheets_pdf(&files, &t.state, &[wall.clone()], true).unwrap().unwrap();
+    assert_eq!(two.pages, 2);
+    let d2 = pdfread::open(&two.bytes).unwrap();
+    assert_eq!(pdfread::pages(&d2).len(), 2);
+    // no mark of the package on any sheet: nothing to draw
+    assert!(package_sheets_pdf(&[SheetsFile::cad(&hash, set)], &t.state, &["other".to_string()], true).unwrap().is_none());
 }
