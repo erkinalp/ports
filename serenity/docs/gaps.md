@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Tool shortcut map, done (FP14.markupcraft.103).** `TOOL_KEYS`/`tool_for_key`; test passes. Open: keyboard handler/shell UI.
 - **Scope select values, done (FP14.markupcraft.102).** `scope_value`/`set_scope`; 4 notes tests pass. Open: Notes UI/file store.
 - **dl_rows helper, done (FP14.markupcraft.101).** `uiutil::dl_rows`; lib check clean (test unrun: host rustc crash).
 - **Notes pack_for, done (FP14.markupcraft.100).** sealed-list helper; 3 notes tests pass. Open: Notes UI/file store.

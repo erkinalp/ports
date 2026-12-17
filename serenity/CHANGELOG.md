@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: tool shortcut map
+
+- **Tool shortcut map (FP14.markupcraft.103).** `toolkeys::TOOL_KEYS`/`tool_for_key` port markupcraft.js's 22
+  single-letter shortcuts (`f` fill, `b` content, `o` arc, … `u` count); a test passes. Open: the keyboard handler and
+  the rest of the shell UI.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: scope select values
 
 - **Scope select values (FP14.markupcraft.102).** `notes::scope_value` and `set_scope` port the Properties scope select's
