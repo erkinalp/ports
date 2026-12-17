@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **KvStore adapter, done (FP14.markupcraft.123).** `KvOp`/`Kv`/`KvStore`; 17 tests pass. Open: host Kv adapter/page wiring.
 - **Autosave Store adapter, done (FP14.markupcraft.122).** `Store` trait + MemoryStore impl; 16 tests pass.
 - **Follow journal, done (FP14.markupcraft.121).** `FollowJournal`; 5 journal tests pass.
 - **Autosave doc rename/close, done (FP14.markupcraft.120).** `DocState::rename`/`close`; 15 tests pass.
