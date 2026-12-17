@@ -199,3 +199,37 @@ pub fn group_by_size(items: &[(String, Option<PageSize>)]) -> Vec<SizeGroup> {
     }
     groups
 }
+
+/// One PDF page of the open set for the estimate workbook's "Page sizes" sheet.
+pub struct SizeSheet {
+    pub key: String,
+    pub title: String,
+    pub file: String,
+    pub page: i64,
+    pub info: PageSize,
+}
+
+/// `pageSizeRows()`: every PDF page's size name, mm/in text, orientation, rounded mm and whether its size is one of the
+/// odd groups (all but the biggest). `key` links a row to its size group.
+pub fn page_size_rows(sheets: &[SizeSheet]) -> Vec<serde_json::Value> {
+    let items: Vec<(String, Option<PageSize>)> = sheets.iter().map(|s| (s.key.clone(), Some(s.info.clone()))).collect();
+    let groups = group_by_size(&items);
+    let mut odd_ids: Vec<String> = groups.iter().filter(|g| g.odd).flat_map(|g| g.keys.clone()).collect();
+    odd_ids.sort();
+    let custom = crate::i18n::t("psize.custom");
+    sheets
+        .iter()
+        .map(|s| {
+            let z = &s.info;
+            let name = z.name.map(str::to_string).unwrap_or_else(|| custom.clone());
+            let orient = crate::i18n::t(&format!("psize.orient.{}", z.orient));
+            serde_json::json!({
+                "title": s.title, "file": s.file, "page": s.page,
+                "size": name, "mm": size_text(z), "orient": orient,
+                "wMm": cc_m3d::js::round(z.w_mm * 10.0) / 10.0,
+                "hMm": cc_m3d::js::round(z.h_mm * 10.0) / 10.0,
+                "odd": odd_ids.binary_search(&s.key).is_ok(),
+            })
+        })
+        .collect()
+}
