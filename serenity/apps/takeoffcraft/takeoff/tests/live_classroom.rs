@@ -497,3 +497,69 @@ fn the_sealed_payloads_have_the_js_shapes() {
     assert_eq!(help_payload(true), json!({"k": "H", "on": 1}));
     assert_eq!(help_payload(false), json!({"k": "H", "on": 0}));
 }
+
+#[test]
+fn the_class_controller_mode_transitions_and_presence() {
+    use cc_takeoff::live_classroom::ClassCtl;
+    let mut c = ClassCtl::default();
+    assert_eq!(c.mode, "off");
+    // start: only the host, and only with no student yet
+    assert_eq!(c.start("editor", 0), Err("role"));
+    assert_eq!(c.start("host", 2), Err("busy"));
+    assert_eq!(c.start("host", 0), Ok(()));
+    assert_eq!(c.mode, "host");
+    assert_eq!(c.start("host", 9), Ok(()), "already hosting");
+    // a host's presence: {pk, on:1} sent once, again when forced
+    c.pk = Some("ab".into());
+    assert_eq!(c.publish(false, None), Some(json!({"pk": "ab", "on": 1})));
+    let have = c.publish(false, Some(&json!({"pk": "ab", "on": 1})));
+    assert_eq!(have, None);
+    assert!(c.publish(true, Some(&json!({"pk": "ab", "on": 1}))).is_some(), "forced");
+    // end clears looking/helping and the store
+    assert_eq!(c.mode, "host");
+    c.end();
+    assert_eq!(c.mode, "off");
+    // a pending student (from the host's marker), accepted → in with the counters restarted
+    c.enter_pending(Some("cd".into()), "Ann");
+    assert_eq!((c.mode, c.host_name.as_str()), ("pending", "Ann"));
+    c.sealed.ops_sent = 5.0;
+    c.sealed.since_snap = 7.0;
+    assert!(c.accept());
+    assert_eq!((c.mode, c.sealed.ops_sent, c.sealed.since_snap, c.sealed.thumb_dirty), ("in", 0.0, 0.0, true));
+    assert!(!c.accept(), "not pending any more");
+    assert_eq!(c.publish(false, None), Some(json!({"pk": "cd", "ok": 1, "big": 0})));
+    c.big = true;
+    assert_eq!(c.publish(false, Some(&json!({"pk": "cd", "ok": 1, "big": 0}))), Some(json!({"pk": "cd", "ok": 1, "big": 1})));
+    c.leave();
+    assert_eq!(c.mode, "left");
+    // look in: host only, the room must exist with a copy and not be big; look in another → back to class first
+    let mut h = ClassCtl::default();
+    assert_eq!(h.look_in("s3"), Err("mode"));
+    h.start("host", 0).unwrap_or(());
+    assert_eq!(h.look_in("s3"), Err("nocopy"));
+    h.store.room("s3", 3.0, "Bea");
+    assert_eq!(h.look_in("s3"), Err("nocopy"), "no copy yet");
+    assert!(h.store.on_ops("s3", Some(&json!({"i": 1, "ops": [1]})), 100.0));
+    h.store.set_snapshot("s3", json!({"name": "Bea"}), 1.0, 0.0, 200.0);
+    assert_eq!(h.look_in("s3"), Ok(()));
+    assert_eq!((h.looking.as_str(), h.helping), ("s3", false));
+    // helping: only in the looked-in room; its plain H payload
+    assert_eq!(h.help_on("s4"), None);
+    assert_eq!(h.help_on("s3"), Some(json!({"k": "H", "on": 1})));
+    assert!(h.helping);
+    assert_eq!(h.help_off(), Some(json!({"k": "H", "on": 0})));
+    assert!(!h.helping);
+    assert_eq!(h.help_off(), None, "not helping");
+    // a big room cannot be looked in; looking in on another room goes back first
+    h.store.room("s4", 4.0, "Cy");
+    h.store.room("s4", 0.0, "").big = true;
+    assert_eq!(h.look_in("s4"), Err("big"));
+    h.store.room("s5", 5.0, "Di");
+    h.store.set_snapshot("s5", json!({}), 0.0, 0.0, 300.0);
+    h.looking = "s3".into();
+    h.helping = true;
+    assert_eq!(h.look_in("s5"), Ok(()));
+    assert_eq!((h.looking.as_str(), h.helping), ("s5", false));
+    h.back_to_class();
+    assert!(h.looking.is_empty() && !h.helping);
+}

@@ -969,3 +969,153 @@ pub fn thumb_payload(img: &[u8], w: f64, h: f64) -> Value {
 pub fn help_payload(on: bool) -> Value {
     json!({ "k": "H", "on": if on { 1 } else { 0 } })
 }
+
+/// The class room controller's state and mode transitions (`live-classroom.js`'s `mode`, key public half, big flag,
+/// looking/helping, the store and sealed edits, the snapshot number and the last presence published). The sealed
+/// payloads and the model (snapshots, loading a copy) are the live layer's; this keeps the state machine and the
+/// plain payloads.
+#[derive(Debug, Clone)]
+pub struct ClassCtl {
+    pub mode: &'static str,
+    /// The key pair's public key in hex (from the live layer's `newKeyPair`), None without one.
+    pub pk: Option<String>,
+    pub looking: String,
+    pub helping: bool,
+    pub helper_on: bool,
+    pub big: bool,
+    pub store: ClassStore,
+    pub sealed: SealedEdits,
+    pub t_applied: f64,
+    pub snap_id: f64,
+    pub last_cls: Option<Value>,
+    pub host_name: String,
+}
+
+impl Default for ClassCtl {
+    fn default() -> Self {
+        ClassCtl {
+            mode: "off",
+            pk: None,
+            looking: String::new(),
+            helping: false,
+            helper_on: false,
+            big: false,
+            store: ClassStore::default(),
+            sealed: SealedEdits::default(),
+            t_applied: 0.0,
+            snap_id: 0.0,
+            last_cls: None,
+            host_name: String::new(),
+        }
+    }
+}
+
+impl ClassCtl {
+    /// `start()`: the host starts a class room — Ok at once when already hosting, else only the host's window and only
+    /// with no student in the session yet; the store is cleared and the window becomes the host.
+    pub fn start(&mut self, role: &str, students: usize) -> Result<(), &'static str> {
+        if self.mode == "host" {
+            return Ok(());
+        }
+        can_start(role, students)?;
+        self.mode = "host";
+        self.store.clear();
+        Ok(())
+    }
+
+    /// `end()`: back to the class (no room looked in), then an ordinary session.
+    pub fn end(&mut self) {
+        self.back_to_class();
+        self.mode = "off";
+    }
+
+    /// `enterPending()`: an ordinary session that saw the host's marker becomes a student waiting to join.
+    pub fn enter_pending(&mut self, pk: Option<String>, host_name: &str) {
+        if self.mode != "off" {
+            return;
+        }
+        self.mode = "pending";
+        self.pk = pk;
+        self.host_name = host_name.to_string();
+    }
+
+    /// `accept()`: a pending student joins — the counters restart and a picture is due; false unless pending.
+    pub fn accept(&mut self) -> bool {
+        if self.mode != "pending" {
+            return false;
+        }
+        self.mode = "in";
+        self.sealed.ops_sent = 0.0;
+        self.sealed.t_count = 0.0;
+        self.t_applied = 0.0;
+        self.sealed.since_snap = 0.0;
+        self.sealed.thumb_dirty = true;
+        true
+    }
+
+    /// `leave()`: the student leaves the class room.
+    pub fn leave(&mut self) {
+        self.mode = "left";
+    }
+
+    /// `lookIn(r)`: the teacher looks in on a student's copy — only while hosting, the room must have its copy and it
+    /// must not be too big; looking in on another room first goes back. The caller loads the copy.
+    pub fn look_in(&mut self, r: &str) -> Result<(), &'static str> {
+        if self.mode != "host" {
+            return Err("mode");
+        }
+        let room = self.store.rooms.get(r).ok_or("nocopy")?;
+        if room.big {
+            return Err("big");
+        }
+        if self.store.copy(r).is_none() {
+            return Err("nocopy");
+        }
+        if !self.looking.is_empty() && self.looking != r {
+            self.back_to_class();
+        }
+        self.looking = r.to_string();
+        self.helping = false;
+        Ok(())
+    }
+
+    /// `backToClass()`: stop looking in (helping ends too).
+    pub fn back_to_class(&mut self) {
+        if self.looking.is_empty() {
+            return;
+        }
+        self.helping = false;
+        self.looking.clear();
+    }
+
+    /// `helpOn(r)`: the teacher starts helping in the looked-in room — its plain `{ k: "H", on: 1 }` payload when it
+    /// worked, None unless hosting, looking at `r` and having that room.
+    pub fn help_on(&mut self, r: &str) -> Option<Value> {
+        if self.mode != "host" || self.looking != r || !self.store.rooms.contains_key(r) {
+            return None;
+        }
+        self.helping = true;
+        Some(help_payload(true))
+    }
+
+    /// `helpOff()`: stop helping — its plain `{ k: "H", on: 0 }` payload when the lookup room is there.
+    pub fn help_off(&mut self) -> Option<Value> {
+        if !self.helping {
+            return None;
+        }
+        self.helping = false;
+        if self.store.rooms.contains_key(&self.looking) { Some(help_payload(false)) } else { None }
+    }
+
+    /// `publish(force)`: the `cls` presence to set when it must be sent (None when it did not change and is already the
+    /// session's own), the value may be `null` to clear it in an ordinary session. `have_cls` is what the session's
+    /// last presence carries; the caller merges `cls` into its presence and adds 1 to `cr` when `force`.
+    pub fn publish(&mut self, force: bool, have_cls: Option<&Value>) -> Option<Value> {
+        let cls = presence_cls(self.mode, self.pk.as_deref(), self.big);
+        if !publish_needed(force, cls.as_ref(), self.last_cls.as_ref(), have_cls) {
+            return None;
+        }
+        self.last_cls = cls.clone();
+        Some(cls.unwrap_or(Value::Null))
+    }
+}
