@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Journal documents/hooks, done (FP14.markupcraft.117).** ChunkJournal/ObjectJournal + view/revive hooks; 4 tests pass.
 - **History view/revive hooks, done (FP14.markupcraft.116).** `ChunkHistory` hooks threaded through chunks; 3 tests pass.
 - **Chunks view/revive hooks, done (FP14.markupcraft.115).** `Hooks`/`*_with`; 3 chunks tests pass.
 - **Presence overlay easing state, done (FP14.markupcraft.114).** `presence_others`/`OverlayState`; 9 tests pass. Open: overlay drawing/UI.

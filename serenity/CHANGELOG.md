@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: journal documents
+
+- **Journal documents/hooks (FP14.markupcraft.117).** `journal.rs` catches up with `chunk_journal_base`/`delta`,
+  `ChunkJournal` and `ObjectJournal`, `set_view`/`set_revive` and `meta` beside the copy; the journal tests now cover
+  the doc adapters and hooks (4 tests pass).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: history view/revive hooks
 
 - **History view/revive hooks (FP14.markupcraft.116).** `ChunkHistory` carries optional `view`/`revive` closures, and
