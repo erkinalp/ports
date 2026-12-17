@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.105: MarkupCraft's three.js camera view helpers; 4 live_presence tests pass.
 - 2026-12-17 FP14.markupcraft.104: MarkupCraft's live camera marker helper; 3 live_presence tests pass.
 - 2026-12-17 FP14.markupcraft.103: MarkupCraft's tool shortcut map (`toolkeys.rs`); test passes.
 - 2026-12-17 FP14.markupcraft.102: MarkupCraft's scope select values; 4 notes tests pass.

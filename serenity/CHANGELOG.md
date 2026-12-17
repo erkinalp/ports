@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: three.js camera view helpers
+
+- **Three.js camera view helpers (FP14.markupcraft.105).** `live_presence::{mat4_mul, three_to_screen, three_to_model}`
+  port `live-presence.js`'s `threeView` projection/unprojection (column-major matrices, depth clip, hit-or-target
+  plane); a fourth live_presence test passes (4 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: live camera markers
 
 - **Live camera marker helper (FP14.markupcraft.104).** `live_presence::camera_mark`/`cameras_on` add the MW.210
