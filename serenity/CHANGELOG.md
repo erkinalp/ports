@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: settings display choices
+
+- **Settings display choices (FP14.takeoffcraft.155).** `cc_takeoff::settings_ui` is `settings-ui.js`'s pure display
+  choices: `len_mode` (TakeoffCraft's length choice or Follow Global's starred metric, else feet-inches), `temp_mode`
+  (Follow Global's temperature, else °C for metric lengths and °F otherwise), `field_unit` (display unit when metric,
+  else the item's own), `len_field`, `len_hint`, `ft_in` and `area_show` (m² for metric lengths or a metric item, else
+  SF); a new settings_ui test passes. `cargo check -p cc-ui-egui --lib` clean. Open: the typed-quantity dialogs.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: bundle targets
 
 - **Bundle targets for models and drawings (FP14.takeoffcraft.154).** A project bundle opened with a BIM model

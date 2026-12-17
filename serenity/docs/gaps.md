@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Settings display choices, done (FP14.takeoffcraft.155).** `settings_ui` (len_mode, temp_mode, field_unit, len_field,
+  len_hint, ft_in, area_show); 1 settings_ui test passes. Open: the typed-quantity dialogs.
+
 - **Bundle targets for models and drawings, done (FP14.takeoffcraft.154).** `.ccbundle` with a BIM model open takes
   BimCraft's model/drawings/sheets; with a drawing being edited, CadCraft's drawings; nothing open says what to open
   first. lib check clean.
