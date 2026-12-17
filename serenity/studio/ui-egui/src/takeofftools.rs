@@ -15,6 +15,23 @@ use crate::theme::Tokens;
 /// Points a linear or area mark keeps at most while it is clicked (the model caps the file; this caps the gesture).
 const MAX_PTS: usize = 10_000;
 
+/// The autosave store: the desktop's folder under the user's data directory (a key-value driver per key file), or the
+/// in-memory store where there is no storage driver yet.
+fn autosave_store() -> Box<dyn cc_takeoff::autosave::Store> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let root = std::env::var_os("HOME")
+            .map(|h| std::path::PathBuf::from(h).join(".local/share/cadcraft/autosave-takeoffcraft"))
+            .unwrap_or_else(|| std::env::temp_dir().join("cadcraft-autosave-takeoffcraft"));
+        let _ = std::fs::create_dir_all(&root);
+        Box::new(cc_takeoff::autosave::KvStore::new(cc_takeoff::autosave::folder_kv(&root)))
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        Box::new(cc_takeoff::autosave::MemoryStore::default())
+    }
+}
+
 /// The takeoff of one open plan set.
 pub struct TakeoffMode {
     pub tk: Takeoff,
@@ -51,6 +68,9 @@ pub struct TakeoffMode {
     pub geom_box: Option<([f64; 2], [f64; 2])>,
     /// `takeoff.quantities pick`: the quantities-file button asked for the host file picker
     pub want_quantities_pick: bool,
+    /// the takeoff's autosave document (`takeoffcraft.js`: `autosave.doc({ id, name, journal })`) and its store
+    pub autosave: Option<cc_takeoff::autosave::TakeoffDoc>,
+    pub autosave_store: Option<Box<dyn cc_takeoff::autosave::Store>>,
     /// arc mode (R), the pending point on the curve of the 3-Point arc being clicked, the chosen method (the ten
     /// `cc_markup::arc_tool` methods for runs / areas / cut-outs), the inputs given to it so far (sheet points or
     /// numbers) and the handedness of the view's user space (+1 / -1)
@@ -233,6 +253,8 @@ impl TakeoffMode {
             geom_cad: None,
             geom_box: None,
             want_quantities_pick: false,
+            autosave: None,
+            autosave_store: None,
             arc_method: "3P".into(),
             arc_got: Vec::new(),
             arc_sign: 1.0,
@@ -431,6 +453,44 @@ impl TakeoffMode {
                 }
             }
             Err(e) => self.message = e,
+        }
+    }
+
+    /// The takeoff's autosave (`takeoffcraft.js`: `autosave.doc({ id: 'takeoff', name, journal })` over `objectJournal`,
+    /// with `model.on(() => adoc.changed())`): while the takeoff differs from the journal's last state the document is
+    /// dirty; the wait is two seconds after the edits stop, at most thirty between the first unsaved change and its
+    /// copy, and the copy is written when it is due. The desktop writes to the autosave folder under the user's data
+    /// directory; without a storage driver (the web until its crate exists) the copy is in memory. `files` are the open
+    /// PDFs (name, bytes) for `takeoff_meta`.
+    pub fn autosave_tick(&mut self, now: f64, files: &[(String, f64)]) {
+        let name = self.tk.state.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+        let meta = cc_takeoff::autosave::takeoff_meta(&name, files);
+        if self.autosave.is_none() {
+            let mut h = cc_takeoff::history::ChunkHistory::new(serde_json::json!({"autoArrays": "id"}), 200, 96e6, 20);
+            h.reset(&self.tk.state);
+            let j = cc_takeoff::journal::ChunkJournal::new(h, Some(meta.clone()));
+            self.autosave = Some(cc_takeoff::autosave::TakeoffDoc::new(
+                "takeoffcraft",
+                &format!("{:x}", now as u64),
+                "takeoff",
+                &name,
+                j,
+                Some(meta.clone()),
+            ));
+            self.autosave_store = Some(crate::takeofftools::autosave_store());
+        }
+        let Some(doc) = self.autosave.as_mut() else { return };
+        doc.meta = Some(meta);
+        doc.rename(&name);
+        if doc.journal.h.sync(&self.tk.state, false, None) {
+            let _ = doc.changed(now, 2000.0, 30000.0);
+        }
+        if doc.state.dirty
+            && doc.state.wait(now, 2000.0, 30000.0) <= 0.0
+            && let Some(store) = self.autosave_store.as_deref_mut()
+        {
+            let generation = format!("{:x}", (now as u64) & 0xffff_ffff);
+            let _ = doc.save(store, now, &generation);
         }
     }
 

@@ -500,6 +500,10 @@ impl PdfView {
             let key = self.takeoff.sheet(idx);
             self.takeoff.geom.refresh(&set, idx, &key);
         }
+        // the takeoff's autosave document (takeoffcraft.js `autosave.doc` + its model change hook): the copy is written
+        // when the takeoff differs from its journal and the wait is due
+        let files: Vec<(String, f64)> = self.files().iter().map(|f| (f.name.clone(), f.bytes.len() as f64)).collect();
+        self.takeoff.autosave_tick(cc_clock::now_ms(), &files);
     }
 
     /// Make one of the other files the open one (its first sheet).
