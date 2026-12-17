@@ -1146,7 +1146,12 @@ impl PdfView {
         }
         if !typing && ui.input(|i| i.modifiers.command && (i.key_pressed(egui::Key::Z) || i.key_pressed(egui::Key::Y))) {
             let redo = ui.input(|i| i.modifiers.shift || i.key_pressed(egui::Key::Y));
-            if self.mode == "takeoff" {
+            // the Path tool's undo per segment (keys-ui.js: Ctrl+Z with picked segments trims the last one)
+            if self.mode == "takeoff" && !redo && self.takeoff.tool == "path" && !self.takeoff.path.staged.is_empty() {
+                if let Some(ix) = self.tk_snap_idx() {
+                    self.takeoff.path_trim(&ix);
+                }
+            } else if self.mode == "takeoff" {
                 self.takeoff.history(redo);
             } else {
                 self.history(redo);
@@ -1189,6 +1194,7 @@ impl PdfView {
                     (egui::Key::L, "l"),
                     (egui::Key::A, "a"),
                     (egui::Key::O, "o"),
+                    (egui::Key::P, "p"),
                     (egui::Key::X, "x"),
                     (egui::Key::C, "c"),
                     (egui::Key::S, "s"),
