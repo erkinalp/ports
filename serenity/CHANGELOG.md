@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room controller state
+
+- **Class room controller state (FP14.takeoffcraft.200).** `live_classroom::ClassCtl` is the controller's state and mode
+  transitions of `live-classroom.js`: `start` (host only, no student yet; clears the store), `end`,
+  `enter_pending`, `accept` (counters restart, picture due), `leave`, `look_in` (host only, copy present and not big;
+  another room goes back first), `back_to_class`, `help_on`/`help_off` (the plain `{k:"H",on}` payload), and
+  `publish(force, have_cls)` (the `cls` to set, `null` to clear, None when unchanged). A new live_classroom test
+  (14 pass). `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room sealed payloads
 
 - **Class room sealed payloads (FP14.takeoffcraft.199).** `live_classroom::{snap_payloads, big_payload, thumb_payload,
