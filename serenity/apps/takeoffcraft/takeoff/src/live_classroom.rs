@@ -927,3 +927,45 @@ pub fn peer_join_publish(mode: &str, state: &str) -> bool {
 pub fn welcome_snapshot(mode: &str) -> bool {
     mode == "in"
 }
+
+/// The snapshot pieces' payloads (`sendSnapshot`'s loop in `live-classroom.js`): one `{ k: "S", id, i, of, enc, upto,
+/// tj, data }` per piece of the [`SnapshotPlan`], `data` a JSON array of bytes, `i` from 0 to `of` - 1. None when the
+/// plan is too big (no pieces; the `'B'` payload is sent instead).
+pub fn snap_payloads(plan: &SnapshotPlan) -> Option<Vec<Value>> {
+    if plan.too_big {
+        return None;
+    }
+    Some(
+        plan.pieces
+            .iter()
+            .enumerate()
+            .map(|(i, data)| {
+                json!({
+                    "k": "S",
+                    "id": plan.id,
+                    "i": i,
+                    "of": plan.of,
+                    "enc": plan.enc,
+                    "upto": plan.upto,
+                    "tj": plan.tj,
+                    "data": bytes_json(data),
+                })
+            })
+            .collect(),
+    )
+}
+
+/// The too-big payload (`{ k: "B" }`): the student's file cannot be copied to the teacher.
+pub fn big_payload() -> Value {
+    json!({ "k": "B" })
+}
+
+/// The picture payload (`{ k: "T", img, w, h }`): the small bitmap of the student's work, `img` a JSON array of bytes.
+pub fn thumb_payload(img: &[u8], w: f64, h: f64) -> Value {
+    json!({ "k": "T", "img": bytes_json(img), "w": w, "h": h })
+}
+
+/// The help payload (`{ k: "H", on }`): the teacher starts (`on` 1) or stops (`on` 0) helping in the student's file.
+pub fn help_payload(on: bool) -> Value {
+    json!({ "k": "H", "on": if on { 1 } else { 0 } })
+}

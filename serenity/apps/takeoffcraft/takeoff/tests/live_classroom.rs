@@ -480,3 +480,20 @@ fn the_class_room_panel_view_model_follows_the_js() {
     assert_eq!(cr_word("live.cr.student.away"), "Away");
     assert_eq!(cr_word("live.cr.title"), "Class room");
 }
+
+#[test]
+fn the_sealed_payloads_have_the_js_shapes() {
+    // the snapshot pieces: one {k:"S", id, i, of, enc, upto, tj, data} per piece; too big → none
+    let mut id = 0.0;
+    let plan = snapshot_plan(&[1, 2, 3], 4.0, 2.0, &mut id);
+    let ps = snap_payloads(&plan).unwrap_or_default();
+    assert_eq!(ps.len(), 1);
+    assert_eq!(ps[0], json!({"k": "S", "id": 1.0, "i": 0, "of": 1, "enc": "", "upto": 4.0, "tj": 2.0, "data": [1, 2, 3]}));
+    let big = snapshot_plan(&vec![0u8; MAX_COPY as usize + 1], 0.0, 0.0, &mut id);
+    assert_eq!(snap_payloads(&big), None, "too big sends the B payload");
+    // the other sealed payloads
+    assert_eq!(big_payload(), json!({"k": "B"}));
+    assert_eq!(thumb_payload(&[0x89, 0x50], 192.0, 120.0), json!({"k": "T", "img": [0x89, 0x50], "w": 192.0, "h": 120.0}));
+    assert_eq!(help_payload(true), json!({"k": "H", "on": 1}));
+    assert_eq!(help_payload(false), json!({"k": "H", "on": 0}));
+}
