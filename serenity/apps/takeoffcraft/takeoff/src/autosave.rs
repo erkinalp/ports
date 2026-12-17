@@ -357,6 +357,8 @@ pub fn save_wait(now: f64, first_dirty: Option<f64>, delay: f64, max_wait: f64) 
 /// unsaved change came and the last save; the host's timer/keyboard/store callbacks drive it.
 #[derive(Clone, Debug, Default)]
 pub struct DocState {
+    /// the record's name (`rename`: the document's own name)
+    pub name: String,
     pub dirty: bool,
     pub rev: u64,
     pub first_dirty: Option<f64>,
@@ -400,6 +402,19 @@ impl DocState {
         self.saved_at = None;
         self.generation += 1;
         self.generation
+    }
+
+    /// `rename(name)`: the record's name follows the document.
+    pub fn rename(&mut self, name: &str) {
+        self.name = name.to_string();
+    }
+
+    /// `close()`: the document is closed or discarded on purpose — clean, then closed (a write started before the
+    /// close must not bring the copy back, and a closed doc takes no more changes).
+    pub fn close(&mut self) -> u64 {
+        let g = self.clean();
+        self.closed = true;
+        g
     }
 }
 

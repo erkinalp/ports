@@ -322,3 +322,31 @@ fn the_journal_picks_a_base_or_a_delta() {
     assert!(journal_epoch_changed(Some(&base), Some("1:2")));
     assert!(!journal_epoch_changed(Some(&no_epoch), None));
 }
+
+#[test]
+fn a_closed_document_is_clean_and_takes_no_more_changes() {
+    use cc_takeoff::autosave::DocState;
+    let mut d = DocState::default();
+    assert_eq!(d.name, "");
+    d.rename("Takeoff 1");
+    assert_eq!(d.name, "Takeoff 1");
+    assert!(d.changed(1000.0));
+    assert!(d.dirty);
+    assert_eq!(d.rev, 1);
+    assert_eq!(d.first_dirty, Some(1000.0));
+    d.saved(1, 1500.0);
+    assert!(!d.dirty);
+    assert_eq!(d.saved_at, Some(1500.0));
+    // a write in flight from before the close must not bring the copy back: the generation moves
+    let g0 = d.generation;
+    let g = d.close();
+    assert_eq!(g, g0 + 1);
+    assert!(d.closed);
+    assert!(!d.dirty);
+    assert!(d.first_dirty.is_none());
+    assert!(d.saved_at.is_none());
+    assert!(!d.changed(2000.0), "a closed doc takes no more changes");
+    assert_eq!(d.rev, 1);
+    d.rename("Gone");
+    assert_eq!(d.name, "Gone");
+}
