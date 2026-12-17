@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Carbon state and export commands, done (FP14.takeoffcraft.77).** `model::read_project`/`project_json` keep
+  `carbon`, `Takeoff::set_carbon` and `takeoff.carbon` (`set`, `clear`, `csv`, `price-csv`); lib check clean. Open: the
+  carbon panel UI and factor-table import UI.
 - **Settings › Units and scale presets, done (FP14.takeoffcraft.76).** `takeoffunits.rs` (per-kind switches/stars/Reset,
   `takeoff.units`), `TakeoffMode.unit_prefs`/`units_open`, and Metric 1:75/1:150 presets; lib check clean. Open: live
   `onUnitsChange` propagation to unit dropdowns and persistence of the prefs in the Takeoff settings file.

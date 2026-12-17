@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: carbon state and exports
+
+- **Carbon choices in the project and export commands (FP14.takeoffcraft.77).** `read_project`/`project_json` keep the
+  optional `carbon` member through `carbon::read_carbon`/`write_carbon`; `Takeoff::set_carbon` replaces/clears it in one
+  undo step. `takeoff.carbon` adds `set:<JSON>`, `clear`, `csv` (carbonCsv to outbox) and `price-csv`
+  (priceRows/priceTableCsv); `cargo check -p cc-ui-egui --lib` clean. Open: the carbon panel UI.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: unit settings dialog and 1:75/1:150 presets
 
 - **Settings › Units and scale presets (FP14.takeoffcraft.76).** `takeoffunits.rs` adds the per-kind unit lists,

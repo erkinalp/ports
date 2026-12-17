@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.77: TakeoffCraft's carbon state (`read_carbon`/`write_carbon`, `set_carbon`) and `takeoff.carbon` export commands; lib check clean.
 - 2026-12-17 FP14.takeoffcraft.76: TakeoffCraft's Settings › Units dialog (`takeoffunits.rs`, `takeoff.units`), and 1:75/1:150 scale presets; lib check clean.
 - 2026-12-17 FP14.takeoffcraft.75: TakeoffCraft's `takeoff.quantities` and `takeoff.tagqty` import commands (host read, tagqty build/guess, fixedqty import); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.74: TakeoffCraft's typed-length arithmetic (`units::parse_length` over `lencalc::calc`, calc.err keys; test `item_note` 2 passes).
