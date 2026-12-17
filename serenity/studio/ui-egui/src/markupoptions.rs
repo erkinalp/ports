@@ -82,6 +82,7 @@ impl PdfView {
         });
         if dirty {
             self.tools.prefs_dirty = true;
+            self.tex = None;
         }
         self.tools.settings_open = open;
     }

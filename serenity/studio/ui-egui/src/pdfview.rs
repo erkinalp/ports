@@ -641,7 +641,10 @@ impl PdfView {
         let t0 = web_time::Instant::now();
         let own = self.show_markups && self.cur.annots_drawn.get(self.page).copied().unwrap_or(false);
         match pdfread::render_rgba(&self.cur.doc, self.page, scale, !own) {
-            Ok((rgba, w, h)) => {
+            Ok((mut rgba, w, h)) => {
+                if self.tools.contrast != "normal" {
+                    apply_page_contrast(&mut rgba, &self.tools.contrast);
+                }
                 let img = egui::ColorImage::from_rgba_premultiplied([w, h], &rgba);
                 let opts = egui::TextureOptions::LINEAR;
                 match &mut self.tex {
@@ -1913,5 +1916,21 @@ mod tests {
         // on an A0 sheet at the renderer's pixel budget first (it refuses bigger rasters: "raster too large")
         let s = render_scale(40.0, 3370.0, 2384.0);
         assert!(3370.0 * s <= MAX_SIDE && (3370.0 * s).ceil() * (2384.0 * s).ceil() <= cc_takeoff::matcher::MAX_PIXELS as f64, "{s}");
+    }
+}
+
+/// `applyContrast`: the CSS contrast()/brightness() filter for the page texture (view only; saved files untouched).
+fn apply_page_contrast(rgba: &mut [u8], name: &str) {
+    let (c, b) = match name {
+        "stronger" => (1.35, 0.92),
+        "strongest" => (1.8, 0.8),
+        _ => return,
+    };
+    for px in rgba.chunks_exact_mut(4) {
+        for value in &mut px[0..3] {
+            let v = f64::from(*value) / 255.0;
+            let out = (((v - 0.5) * c + 0.5) * b).clamp(0.0, 1.0);
+            *value = (out * 255.0).round() as u8;
+        }
     }
 }
