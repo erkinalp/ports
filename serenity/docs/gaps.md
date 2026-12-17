@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Presence overlay geometry, done (FP14.markupcraft.145).** arrow/label/camera helpers; 12 tests pass.
 - **Clean-pen model loop, done (FP14.markupcraft.144).** `Store::clean_pen_markups`; 2 tests pass. Open: Edit command/UI wiring.
 - **Addon job rules, done (FP14.markupcraft.143).** progress/error/stop helpers; test passes. Open: the host worker.
 - **Form fill command, done (FP14.markupcraft.142).** `markup.forms fill:NAME=VALUE`; lib check clean. Open: in-panel edit fields/appearances/flatten.

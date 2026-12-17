@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: presence overlay geometry
+
+- **Presence overlay geometry (FP14.markupcraft.145).** `live_presence::{presence_arrow, label_place, camera_label_x}`
+  port the arrow polygon, clamped label placement and camera name side; a twelfth live_presence test passes.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: clean-pen model loop
 
 - **Clean-pen model loop (FP14.markupcraft.144).** `Store::clean_pen_markups` replaces the cleanable pen markups with
