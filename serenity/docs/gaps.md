@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Autosave save wait, done (FP14.takeoffcraft.107).** `save_wait` delay/max-wait formula; 6 tests pass. Open:
+  timers/stores/dialog.
 - **Page-size name labels, done (FP14.takeoffcraft.106).** `size_name`/`size_name_orient`; 5 pagesize tests pass.
 - **Page sizes rows wired, done (FP14.takeoffcraft.105).** `page_size_rows` feeds `estimate_xlsx_with_page_sizes`; lib
   check clean. Open: Properties/Pages labels.

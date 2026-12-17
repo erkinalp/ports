@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave save wait
+
+- **Autosave save wait (FP14.takeoffcraft.107).** `autosave::save_wait` implements the `changed()`/`retime()` wait
+  (`max(0, min(delay, firstDirty + maxWait - now))`); a sixth test passes (6 tests). Open: timers/stores/dialog.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: page-size name labels
 
 - **Page-size name labels (FP14.takeoffcraft.106).** `pagesize::size_name` and `size_name_orient` port `sizeName` /
