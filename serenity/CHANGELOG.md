@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: tool key shortcuts
+
+- **Tool key shortcuts (FP14.takeoffcraft.132).** `cc_takeoff::keys_ui` is `keys-ui.js`'s pure key maps (`tool_key`
+  v/l/a/o/b/p/x/c/s/k/d, `starts_type_in`, `plain_key` r/e/f/w/+/-), and the sheet view now takes the single-key tool
+  shortcuts in Takeoff mode: v select, l linear, a area, o circle, x cut-out, c count, s auto count (no modifier, not
+  typing, no open type-in); a new keys_ui test passes. `cargo check -p cc-ui-egui --lib` clean. Open: the remaining
+  keys (room/path/calibrate/check tools, f/w/+/-/3, Alt guards) as those tools land.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: recovery dialog state
 
 - **Autosave recovery dialog state (FP14.takeoffcraft.131).** `autosave::Recovery` is `offer`/`recoverDialog`'s state:

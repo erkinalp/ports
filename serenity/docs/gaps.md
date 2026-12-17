@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Tool key shortcuts, done (FP14.takeoffcraft.132).** `cc_takeoff::keys_ui` (`tool_key`, `starts_type_in`, `plain_key`)
+  and the sheet view's single-key tool shortcuts (v/l/a/o/x/c/s); 1 keys_ui test passes. Open: room/path/calibrate/check
+  keys and f/w/+/-/3.
+
 - **Autosave recovery dialog state, done (FP14.takeoffcraft.131).** `autosave::Recovery` (rows, recover/discard/discard_all/
   later, close when empty, `{ recovered, discarded, kept }`); 12 autosave tests pass. Open: the dialog widgets and the
   IndexedDB/Web Locks page driver.
