@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room foreign routing
+
+- **Class-room foreign routing (FP14.markupcraft.177).** `live_classroom::{MAX_KEEP, Foreign, foreign_route}` route
+  `'s'`/`'t'` class ops by mode and direction; lib check clean. Open: controller/panel.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room ingest
 
 - **Class-room ingest (FP14.markupcraft.176).** `live_classroom::Ingest`/`ingest` make the teacher's O/S/T/B decisions

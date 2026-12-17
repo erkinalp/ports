@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.177: MarkupCraft's class-room foreign routing; lib check clean.
 - 2026-12-17 FP14.markupcraft.176: MarkupCraft's class-room ingest; lib check clean.
 - 2026-12-17 FP14.markupcraft.175: MarkupCraft's class-room wrapper helpers; lib check clean.
 - 2026-12-17 FP14.markupcraft.174: MarkupCraft's class-room room-key helpers; lib check clean.
