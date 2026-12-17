@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: history view/revive hooks
+
+- **ChunkHistory view/revive hooks (FP14.takeoffcraft.143).** `ChunkHistory` holds the caller's `view`/`revive` hooks
+  (None by default) and passes them to `chunks` in `reset` (split), `diff` (serialize_keys/each_chunk) and `swap`
+  (apply, so undo/redo/rollback put values back through `revive`); a new history test (3 pass) shows the view keeping
+  a cache out of the chunks and undo reviving the elements. `cargo check -p cc-ui-egui --lib` clean. Open: the journal
+  documents setting their hooks.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: chunks view/revive hooks
 
 - **Chunks `view`/`revive` hooks (FP14.takeoffcraft.142).** `cc_takeoff::chunks::Hooks` carries `chunks.js`'s caller

@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **ChunkHistory view/revive hooks, done (FP14.takeoffcraft.143).** `ChunkHistory.view`/`revive` threaded through reset,
+  diff and swap; 3 history tests pass. Open: the journal documents setting their hooks.
+
 - **Chunks view/revive hooks, done (FP14.takeoffcraft.142).** `chunks::Hooks` + `each_chunk_with`/`split_with`/
   `serialize_keys_with`/`apply_with`; 3 chunks tests pass. Open: threading the hooks through `ChunkHistory` and the
   journal.
