@@ -133,6 +133,7 @@ pub mod viewports;
 pub mod voice;
 pub mod wheel_pad;
 pub mod worksheet;
+pub mod workspace;
 pub mod xlsx;
 
 pub use model::{Env, Markup, Store};
