@@ -574,6 +574,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Split-view pane seeds, done (FP14.markupcraft.90).** `viewports.rs` PRESET/seed/reseed; test passes. Open: the 2×2
+  stage layout, active-pane switching and crisp painting in the view.
 - **Live code/link helpers, done (FP14.markupcraft.89).** `live_crypto.rs` (`parse_code`, `new_code_from`, `room_tag`,
   base64url, link secret, `picture_matches`); test passes. Open: Ed25519 assertion checks and the SPAKE2/session layer.
 - **Class-room store, done (FP14.markupcraft.88).** `ClassStore` state machine over rooms/ops/snapshots/thumbs; 2

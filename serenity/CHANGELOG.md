@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: split-view seeds
+
+- **Split-view pane seeds (FP14.markupcraft.90).** `viewports.rs` ports the 2×2 preset and `seed`/`reseed` start views
+  from `viewports-markupcraft.js` (fit pane 0, close-ups 1–3); a test passes. Open: the pane stage/layout and crisp
+  painting in the view.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: live join-code/link helpers
 
 - **Live code/link helpers (FP14.markupcraft.89).** `live_crypto.rs` ports `parse_code`, `new_code_from`, `room_tag`,
