@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: MarkupCraftShell persistence
+
+- **MarkupCraftShell persistence (FP14.markupcraft.167).** `/MarkupCraftShell` is read from the PDF Info dictionary into
+  `Record::shell` and written back from `WriteOpts::shell` (removed when None); a shell_pdf test passes. Open: app UI
+  wiring of calc/reasons/issues to the shell.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: onUnitsChange propagation
 
 - **onUnitsChange propagation (FP14.markupcraft.166).** After a Units change, the calibration unit falls back to the

@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **MarkupCraftShell persistence, done (FP14.markupcraft.167).** Info read/write; test passes. Open: UI wiring.
 - **onUnitsChange propagation, done (FP14.markupcraft.166).** calibration unit fallback after Units changes; lib check clean.
 - **Live people presence line, done (FP14.markupcraft.165).** people section shows person_line; lib check clean.
 - **Content-clip helpers, done (FP14.markupcraft.164).** clean/paste helpers; test passes. Open: copyContent/isolateState.
