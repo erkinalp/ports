@@ -127,6 +127,7 @@ pub mod units;
 pub mod unittable;
 pub mod util;
 pub mod vecdiff;
+pub mod viewports;
 pub mod voice;
 pub mod wheel_pad;
 pub mod worksheet;
