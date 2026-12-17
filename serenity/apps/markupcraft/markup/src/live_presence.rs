@@ -658,3 +658,34 @@ pub fn camera_glyph(m: &Value) -> Option<Value> {
         .map(|l| [rot(12.0, 0.0), rot(l, 0.0)]);
     Some(json!({ "body": body, "lens": lens, "line": line }))
 }
+
+/// `cameraMarks(others, …)`: for each other person, their camera glyph on this space at this window's 3D view
+/// (`camera_mark`; same camera, wrong space or behind the camera gives no mark).
+pub fn camera_marks(
+    others: &[(f64, Value)],
+    here: &str,
+    to_screen: &dyn Fn(&[f64]) -> Option<[f64; 2]>,
+    w: f64,
+    h: f64,
+    own: Option<&Value>,
+) -> Vec<Value> {
+    let mut out = Vec::new();
+    for (c, p) in others {
+        let pres = p.get("presence").unwrap_or(&Value::Null);
+        let m = camera_mark(pres, here, to_screen, w, h, own);
+        if m.is_null() {
+            continue;
+        }
+        let mut row = serde_json::Map::new();
+        row.insert("c".into(), json!(c));
+        row.insert("name".into(), p.get("name").cloned().unwrap_or(json!("")));
+        row.insert("colour".into(), p.get("colour").cloned().unwrap_or(Value::Null));
+        for k in ["at", "dir", "line"] {
+            if let Some(v) = m.get(k) {
+                row.insert(k.into(), v.clone());
+            }
+        }
+        out.push(Value::Object(row));
+    }
+    out
+}
