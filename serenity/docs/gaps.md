@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Folder autosave driver, done (FP14.takeoffcraft.151).** `autosave::folder_kv` (desktop folder as a `Kv`: one file
+  per key named by its hex); 18 autosave tests pass. Open: the web storage `Kv` and the document wired into
+  TakeoffCraft.
+
 - **Key-value autosave driver, done (FP14.takeoffcraft.150).** `KvOp`/`Kv`/`KvStore` (index/data/beat over a
   key-value driver); 17 autosave tests pass. Open: the host's Kv adapter (desktop folder / web) and the document wired
   into TakeoffCraft.

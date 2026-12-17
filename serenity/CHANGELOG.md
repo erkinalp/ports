@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: folder autosave driver
+
+- **Folder autosave driver (FP14.takeoffcraft.151).** `autosave::folder_kv(root)` (desktop; not wasm) is a
+  [`Kv`](autosave::Kv) over a folder: one file per key, its name the key's hex, `Put`/`Get`/`Delete`/`List` (a file
+  that is not a key's hex is ignored); with `KvStore` it gives the desktop a concrete autosave store. A new autosave
+  test (18 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the web storage `Kv` and wiring the document into
+  TakeoffCraft.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: key-value autosave driver
 
 - **Key-value autosave driver (FP14.takeoffcraft.150).** `autosave::{KvOp, Kv, KvStore}` is an autosave [`Store`] over a
