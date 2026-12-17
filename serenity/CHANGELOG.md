@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: paste-at setting behavior
+
+- **Paste-at setting behavior (FP14.markupcraft.152).** Ctrl+V now uses the pointer only when Settings › Paste is "At the
+  pointer", pasting beside the copy when "Beside the copy"; lib check clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: form appearance refresh flag
 
 - **Form appearance refresh flag (FP14.markupcraft.151).** `fill_form` clears stale `/AP` entries on text/choice widgets,
