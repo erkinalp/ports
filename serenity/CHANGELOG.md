@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: camera glyph drawing
+
+- **Camera glyph drawing (FP14.markupcraft.158).** `presenceoverlay::draw_cameras` draws each mark's lens line, rotated
+  box/lens and clamped name label for a 3D view; lib check clean. Open: cameraMark→glyph piping from a 3D view.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: camera glyph geometry
 
 - **Camera glyph geometry (FP14.markupcraft.157).** `live_presence::camera_glyph` builds the rotated box/lens/line glyph

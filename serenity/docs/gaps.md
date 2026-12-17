@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Camera glyph drawing, done (FP14.markupcraft.158).** `draw_cameras`; lib check clean. Open: 3D view piping.
 - **Camera glyph geometry, done (FP14.markupcraft.157).** `camera_glyph`; 14 tests pass. Open: drawing glyphs in the 3D overlay.
 - **Live presence overlay, done (FP14.markupcraft.156).** eased pointers + presence rows over the sheet; lib check clean.
 - **Select drag shape, done (FP14.markupcraft.155).** ellipse/lasso selection; lib check clean. Open: exact geometry/fence modes.
