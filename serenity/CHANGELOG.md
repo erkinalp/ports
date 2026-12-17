@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room panel thumbnails
+
+- **Class-room panel thumbnails (FP14.markupcraft.197).** The class panel decodes the student thumbnails (PNG/JPEG)
+  into a per-room texture cache and draws them in the 96×60 card box, with a grey placeholder when absent; lib check
+  clean. WebP still needs the image crate's webp feature.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class controller test
 
 - **Class controller test (FP14.markupcraft.196).** A live_classroom test covers start/end/pending/accept/leave and a

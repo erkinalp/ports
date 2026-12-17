@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Class-room panel thumbnails, done (FP14.markupcraft.197).** PNG/JPEG thumbnails; lib check clean. Open: WebP feature.
 - **Class controller test, done (FP14.markupcraft.196).** mode transitions test; 8 tests pass.
 - **Class-room controller state, done (FP14.markupcraft.195).** ClassCtl transitions; lib check clean. Open: live wiring.
 - **Adopt private notes UI, done (FP14.markupcraft.194).** adopt_from_host button; lib check clean.
