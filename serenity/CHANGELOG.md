@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: carbon item links
+
+- **Carbon item selection links (FP14.takeoffcraft.94).** Each counted carbon line has a Select button; choosing it sets the
+  current takeoff item and closes the dialog, like carbon-ui's `setActive(itemId)`. `cargo check -p cc-ui-egui --lib`
+  clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: carbon factor picker and export
 
 - **Carbon factor picker/export (FP14.takeoffcraft.93).** The Carbon dialog has Import factor file (host picker →
