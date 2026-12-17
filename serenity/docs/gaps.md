@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Split-view state, done (FP14.markupcraft.189).** Split state/command; lib check clean. Open: stage painting.
 - **Class-room payload builders, done (FP14.markupcraft.188).** S/B/T/H payloads; lib check clean. Open: controller.
 - **Class-room panel wired, done (FP14.markupcraft.187).** live session calls panel; lib check clean.
 - **Class-room panel widget, done (FP14.markupcraft.186).** egui panel/ClassAct; lib check clean. Open: live session call/controller.
