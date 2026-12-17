@@ -628,6 +628,21 @@ impl PdfView {
         self.fitted = false;
     }
 
+    /// `view.fit('width')` (viewer.js): the page across the view with the 16 px padding at the sides and the top,
+    /// the height left to scroll.
+    pub fn fit_width(&mut self) {
+        let Some(view) = self.view_size else {
+            self.fit();
+            return;
+        };
+        let (w, _) = self.size();
+        let z = ((f64::from(view.x) - 32.0) / w).clamp(ZOOM_MIN, ZOOM_MAX);
+        self.zoom = z;
+        let sw = w * z;
+        self.pan = Vec2::new(((f64::from(view.x) - sw) / 2.0) as f32, 16.0);
+        self.fitted = true;
+    }
+
     fn fit_to(&mut self, view: Vec2) {
         let (w, h) = self.size();
         let z = (f64::from(view.x) / w).min(f64::from(view.y) / h) * 0.95;
@@ -1136,9 +1151,10 @@ impl PdfView {
                 }
             }
             // f fits the page, +/=/- zoom about the view's centre, 3 toggles the 3D check view (keys-ui.js)
-            let (f, plus, minus, three) = ui.input(|i| {
+            let (f, w, plus, minus, three) = ui.input(|i| {
                 (
                     i.key_pressed(egui::Key::F),
+                    i.key_pressed(egui::Key::W),
                     i.key_pressed(egui::Key::Plus) || i.key_pressed(egui::Key::Equals),
                     i.key_pressed(egui::Key::Minus),
                     i.key_pressed(egui::Key::Num3),
@@ -1146,6 +1162,9 @@ impl PdfView {
             });
             if f {
                 self.fit();
+            }
+            if w {
+                self.fit_width();
             }
             if plus || minus {
                 let factor = if plus { 1.25 } else { 0.8 };
