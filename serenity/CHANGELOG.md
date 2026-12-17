@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: journal hooks
+
+- **Journal documents set their hooks (FP14.takeoffcraft.144).** `ChunkJournal` and `ObjectJournal` gain
+  `set_view`/`set_revive`: the document's `spec.view`/`spec.revive` hooks reach the history a journal holds (a cache
+  the view leaves out is not a chunk and its edits make no delta; a revive hook runs when undo puts a value back); a
+  new journal test (4 pass). `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: history view/revive hooks
 
 - **ChunkHistory view/revive hooks (FP14.takeoffcraft.143).** `ChunkHistory` holds the caller's `view`/`revive` hooks
