@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Shell lesson probes, done (FP14.markupcraft.160).** first-review probes; test passes. Open: shell module mount/UI.
 - **Camera marks piping, done (FP14.markupcraft.159).** `camera_marks`; lib check clean. Open: 3D view call site.
 - **Camera glyph drawing, done (FP14.markupcraft.158).** `draw_cameras`; lib check clean. Open: 3D view piping.
 - **Camera glyph geometry, done (FP14.markupcraft.157).** `camera_glyph`; 14 tests pass. Open: drawing glyphs in the 3D overlay.

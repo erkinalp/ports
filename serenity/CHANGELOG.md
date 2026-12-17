@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: shell lesson probes
+
+- **Shell lesson probes (FP14.markupcraft.160).** `shell_mount::probe` answers the first-review lesson's four probes
+  (note/cloud/reply/saved) from the markups; a shell_mount test passes. Open: mounting the seven shell modules.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: camera marks piping
 
 - **Camera marks piping (FP14.markupcraft.159).** `live_presence::camera_marks` turns the other people's presence into the
