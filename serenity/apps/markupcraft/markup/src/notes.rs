@@ -103,3 +103,13 @@ pub fn set_scope(m: &mut Markup, value: &str) -> bool {
         _ => false,
     }
 }
+
+/// `localStorage['markupcraft.notesShown'] != '0'`: notes are shown unless the stored value is "0".
+pub fn notes_shown(stored: Option<&str>) -> bool {
+    stored != Some("0")
+}
+
+/// The value to keep for the notes switch (`None` clears it; "0" turns notes off).
+pub fn notes_shown_setting(shown: bool) -> Option<&'static str> {
+    if shown { None } else { Some("0") }
+}

@@ -87,3 +87,13 @@ fn scope_select_values_round_trip() {
     assert_eq!(scope_value(&m), "");
     assert!(m.scope.is_none());
 }
+
+#[test]
+fn notes_visibility_defaults_on_and_stores_zero() {
+    use cc_markup::notes::{notes_shown, notes_shown_setting};
+    assert!(notes_shown(None));
+    assert!(!notes_shown(Some("0")));
+    assert!(notes_shown(Some("1")));
+    assert_eq!(notes_shown_setting(true), None);
+    assert_eq!(notes_shown_setting(false), Some("0"));
+}
