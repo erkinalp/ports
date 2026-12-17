@@ -311,3 +311,29 @@ fn the_presence_overlay_geometry_follows_the_js() {
     assert_eq!(camera_label_x(100.0, Some([-0.8, 0.0]), 40.0), 114.0);
     assert_eq!(camera_label_x(100.0, None, 40.0), 114.0);
 }
+
+#[test]
+fn the_camera_glyph_rotates_its_box_lens_and_line() {
+    let near = |a: &Value, b: &Value| {
+        let (a, b) = (a.as_array().cloned().unwrap_or_default(), b.as_array().cloned().unwrap_or_default());
+        a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| (x.as_f64().unwrap_or(0.0) - y.as_f64().unwrap_or(0.0)).abs() < 1e-9)
+    };
+    // looking right: upright, the line from (12,0) to (line,0)
+    let g = camera_glyph(&json!({"at": [100, 50], "dir": [1, 0], "line": 20})).unwrap_or(Value::Null);
+    assert!(near(&g["body"], &json!([[91, 44], [104, 44], [104, 56], [91, 56]])));
+    assert!(near(&g["lens"], &json!([[104, 48], [112, 44], [112, 56], [104, 52]])));
+    assert!(near(&g["line"], &json!([[112, 50], [120, 50]])));
+    // looking down (+y): the box and lens turn a quarter turn
+    let g = camera_glyph(&json!({"at": [100, 50], "dir": [0, 1], "line": 20})).unwrap_or(Value::Null);
+    assert!(near(&g["body"], &json!([[106, 41], [106, 54], [94, 54], [94, 41]])));
+    assert!(near(&g["lens"], &json!([[102, 54], [106, 62], [94, 62], [98, 54]])));
+    assert!(near(&g["line"], &json!([[100, 62], [100, 70]])));
+    // no direction: upright, no line; a short line (<= 13) is not drawn either
+    let g = camera_glyph(&json!({"at": [100, 50]})).unwrap_or(Value::Null);
+    assert!(near(&g["body"], &json!([[91, 44], [104, 44], [104, 56], [91, 56]])));
+    assert!(g["line"].is_null());
+    let g = camera_glyph(&json!({"at": [100, 50], "dir": [1, 0], "line": 13})).unwrap_or(Value::Null);
+    assert!(g["line"].is_null());
+    // no at: no glyph
+    assert_eq!(camera_glyph(&json!({"dir": [1, 0]})), None);
+}

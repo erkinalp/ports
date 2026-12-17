@@ -752,3 +752,24 @@ pub fn label_place(x: f64, y: f64, text_w: f64, w: f64, h: f64) -> [f64; 2] {
 pub fn camera_label_x(x: f64, dir: Option<[f64; 2]>, name_w: f64) -> f64 {
     if dir.is_some_and(|d| d[0] > 0.3) { x - name_w - 22.0 } else { x + 14.0 }
 }
+
+/// `camera()`'s glyph (`live-presence.js`): the box (-9,-6)–(4,6) and the lens (4,-2)–(12,-6)–(12,6)–(4,2), rotated by
+/// the mark's direction around `at` (no direction: upright), and the lens line from (12,0) to (line,0) when the
+/// direction is known and `line` is longer than 13. None without a valid `at`. The name is placed with
+/// [`camera_label_x`] and `label_place`.
+pub fn camera_glyph(m: &Value) -> Option<Value> {
+    let at = m.get("at").and_then(Value::as_array)?;
+    let at = [jv::num(at.first())?, jv::num(at.get(1))?];
+    let dir = m.get("dir").and_then(Value::as_array).and_then(|d| Some([jv::num(d.first())?, jv::num(d.get(1))?]));
+    let (c, s) = dir
+        .map(|d| {
+            let a = d[1].atan2(d[0]);
+            (a.cos(), a.sin())
+        })
+        .unwrap_or((1.0, 0.0));
+    let rot = |px: f64, py: f64| [at[0] + px * c - py * s, at[1] + px * s + py * c];
+    let body = [rot(-9.0, -6.0), rot(4.0, -6.0), rot(4.0, 6.0), rot(-9.0, 6.0)];
+    let lens = [rot(4.0, -2.0), rot(12.0, -6.0), rot(12.0, 6.0), rot(4.0, 2.0)];
+    let line = jv::num(m.get("line")).filter(|l| *l > 13.0).filter(|_| dir.is_some()).map(|l| [rot(12.0, 0.0), rot(l, 0.0)]);
+    Some(json!({ "body": body, "lens": lens, "line": line }))
+}
