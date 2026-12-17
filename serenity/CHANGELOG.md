@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: people list presence line
+
+- **People list presence line (FP14.takeoffcraft.180).** TakeoffCraft's Live window now builds its people rows with
+  `person_rows` (peers, presence, this window's `c`/role/name) and shows each person's
+  `person_line` under their name — what they are running, the sheet they are on, when they last edited and how many
+  edits this window saw. `cargo check -p cc-ui-egui --lib` clean. Open: the follow list itself (follow/stop buttons)
+  and the class room's own list.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: path key and undo
 
 - **Path tool's `p` key and Ctrl+Z (FP14.takeoffcraft.179).** The sheet view's single-key tool list now carries `p`

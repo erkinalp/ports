@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **People list presence line, done (FP14.takeoffcraft.180).** The Live window's TakeoffCraft people rows show
+  `person_line` (running, sheet, edited, edits). Open: the follow list itself and the class room's list.
+
 - **Path tool `p` key and per-segment Ctrl+Z, done (FP14.takeoffcraft.179).** `p` added to the single-key tool list;
   Ctrl+Z with staged path segments trims the last segment. Open: room/calibrate/check tool keys (not ported).
 
