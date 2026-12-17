@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.172: TakeoffCraft's presence overlay wired into the sheet view (page_at + presence_overlay + draw_presence); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.171: TakeoffCraft's workspace view entries (`workspace_takeoff::view_entry`); 2 workspace_takeoff tests pass.
 - 2026-12-17 FP14.takeoffcraft.170: TakeoffCraft's presence overlay drawing (`presenceoverlay::draw_presence`); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.169: TakeoffCraft's presence overlay geometry (`presence_arrow`, `label_place`, `camera_label_x`); 12 live_presence tests pass.

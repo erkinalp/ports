@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Presence overlay wired into the sheet view, done (FP14.takeoffcraft.172).** `PdfView::page_at`, presence/peers rows
+  from the live session, `draw_presence` with the view origin and the row's projected point fallback. Open: the eased
+  `OverlayState` driver and the camera glyphs.
+
 - **Workspace view entries, done (FP14.takeoffcraft.171).** `workspace_takeoff::view_entry` (`listViews()`: id/kind/name/
   icon per open sheet); 2 workspace_takeoff tests pass. Open: the adapter engine/registry mount and widgets.
 
