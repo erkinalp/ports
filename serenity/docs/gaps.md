@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Autosave engine, done (FP14.markupcraft.118).** `autosave.rs` shared engine + PDF hooks; 13 tests pass. Open: page wiring/IndexedDB/timers.
 - **Journal documents/hooks, done (FP14.markupcraft.117).** ChunkJournal/ObjectJournal + view/revive hooks; 4 tests pass.
 - **History view/revive hooks, done (FP14.markupcraft.116).** `ChunkHistory` hooks threaded through chunks; 3 tests pass.
 - **Chunks view/revive hooks, done (FP14.markupcraft.115).** `Hooks`/`*_with`; 3 chunks tests pass.
