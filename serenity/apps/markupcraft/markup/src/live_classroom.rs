@@ -676,3 +676,37 @@ pub fn ingest(store: &mut ClassStore, room: &str, c: f64, name: &str, plain: &Va
         _ => Ingest::Ignored,
     }
 }
+
+/// The plain copies of this window's own sealed edits kept for a rollback or undo (`live-classroom.js`'s `MAX_KEEP`).
+pub const MAX_KEEP: usize = 4000;
+
+/// What a class op from someone else does here.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Foreign {
+    /// The teacher's window ingests the op as from this client.
+    Ingest(f64),
+    /// A student's window opens the teacher's payload for its room.
+    Teacher,
+    Ignore,
+}
+
+/// `foreign(o)`'s decision by mode: the teacher takes `'s'` ops whose room `s<c>` is a positive client other than
+/// this window; a student takes `'t'` ops for its own room; anything else is ignored.
+pub fn foreign_route(mode: &str, o: Option<&Value>, me: f64) -> Foreign {
+    let Some(o) = o else { return Foreign::Ignore };
+    if mode == "host" {
+        if o.get("d").and_then(Value::as_str) != Some("s") {
+            return Foreign::Ignore;
+        }
+        let rest = o.get("r").and_then(Value::as_str).unwrap_or("").trim_start_matches('s');
+        let c = rest.parse::<f64>().unwrap_or(f64::NAN);
+        if !c.is_finite() || c == 0.0 || c == me {
+            return Foreign::Ignore;
+        }
+        Foreign::Ingest(c)
+    } else if mode == "in" && o.get("d").and_then(Value::as_str) == Some("t") && o.get("r").and_then(Value::as_str) == Some(room_of(me).as_str()) {
+        Foreign::Teacher
+    } else {
+        Foreign::Ignore
+    }
+}
