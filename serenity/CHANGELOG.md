@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave live sessions
+
+- **Autosave live sessions (FP14.takeoffcraft.101).** `autosave::live_sessions` implements the heartbeat branch of
+  `liveSessions` (this session plus beats fresher than `stale`); a fifth test passes (5 tests). Open: the Web Locks
+  branch, IndexedDB adapter, timers and recovery dialog.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: in-memory autosave store
 
 - **In-memory autosave store (FP14.takeoffcraft.100).** `autosave::MemoryStore` ports `memoryStore()`'s index/data/heartbeat
