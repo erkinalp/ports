@@ -120,3 +120,43 @@ fn the_teacher_store_keeps_copies_times_and_pictures() {
     st.clear();
     assert!(st.rooms.is_empty());
 }
+
+#[test]
+fn the_class_room_roster_lists_the_students_and_counts_them() {
+    // others(): the host, this window, assistants (of) and gone peers are not students
+    let peers = vec![
+        (1.0, json!({"c": 1, "name": "Host", "role": "host", "state": "in"})),
+        (2.0, json!({"c": 2, "name": "Me", "role": "editor", "state": "in"})),
+        (3.0, json!({"c": 3, "name": "Bea", "role": "editor", "state": "in"})),
+        (4.0, json!({"c": 4, "name": "Ai", "role": "assistant", "state": "in", "of": true})),
+        (5.0, json!({"c": 5, "name": "Gone", "role": "editor", "state": "gone"})),
+        (7.0, json!({"c": 7, "name": "Abe", "role": "editor", "state": "in"})),
+    ];
+    assert_eq!(others_of(&peers, 2.0).iter().map(|(c, _)| *c).collect::<Vec<f64>>(), vec![3.0, 7.0]);
+    // the store has Bea's room: one edit at t=500 and a snapshot; her presence says she is in the class
+    let mut st = ClassStore::default();
+    assert!(st.on_ops("s3", Some(&json!({"i": 1, "ops": [1, 2]})), 500.0));
+    st.set_snapshot("s3", json!({"name": "Bea's plan"}), 1.0, 0.0, 600.0);
+    let presence = vec![(3.0, json!({"sp": "s1", "cls": {"ok": 1}})), (7.0, json!({"sp": "s1", "cls": {"ok": 0, "big": 1}}))];
+    let rows = roster(&peers, &presence, &st.rooms, 2.0, "s3", true);
+    assert_eq!(rows.iter().map(|r| r.name.as_str()).collect::<Vec<&str>>(), vec!["Abe", "Bea"], "sorted by name");
+    let bea = &rows[1];
+    assert_eq!((bea.r.as_str(), bea.c, bea.state), ("s3", 3.0, "in"));
+    assert_eq!((bea.last_edit, bea.edits), (500.0, 1.0));
+    assert!(bea.has_copy && bea.looking && bea.helping && !bea.big);
+    assert!(bea.thumb.is_none());
+    let abe = &rows[0];
+    assert_eq!(abe.state, "joined");
+    assert!(abe.big && !abe.has_copy && !abe.looking && !abe.helping, "cls.big marks a too-big snapshot");
+    assert_eq!(counts(&rows), (1, 2), "one in the class of two");
+    // a peer whose state is gone (not reaching others) would read as away; presence ok must be exactly 1
+    let p2 = vec![(9.0, json!({"c": 9, "name": "Cy", "role": "editor", "state": "gone"}))];
+    let mut st2 = ClassStore::default();
+    st2.room("s9", 9.0, "Cy");
+    let rows2 = roster(&p2, &[(9.0, json!({"cls": {"ok": 2}}))], &st2.rooms, 2.0, "s9", true);
+    assert!(rows2.is_empty(), "gone peers are left out of others()");
+    // start(): only the host, and only with no students
+    assert_eq!(can_start("host", 0), Ok(()));
+    assert_eq!(can_start("host", 2), Err("busy"));
+    assert_eq!(can_start("editor", 0), Err("role"));
+}

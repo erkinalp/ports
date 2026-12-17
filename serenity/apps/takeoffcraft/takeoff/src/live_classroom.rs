@@ -366,3 +366,101 @@ impl ClassStore {
         self.rooms.clear();
     }
 }
+
+/// One student's row in the class room panel (`roster()` of `live-classroom.js`): their room key `s<c>` and client,
+/// the cleaned name, the state ("in" when their presence says `cls.ok === 1`, "away" when the peer is gone, else
+/// "joined"), the room's last edit and edit count, its picture, whether their snapshot is too big or absent, and
+/// whether the teacher is looking at / helping in this room.
+#[derive(Debug, Clone)]
+pub struct StudentRow {
+    pub r: String,
+    pub c: f64,
+    pub name: String,
+    pub state: &'static str,
+    pub last_edit: f64,
+    pub edits: f64,
+    pub thumb: Option<Value>,
+    pub big: bool,
+    pub has_copy: bool,
+    pub looking: bool,
+    pub helping: bool,
+}
+
+fn gone_peer(p: &Value) -> bool {
+    p.is_null() || matches!(jv::str(p.get("state")), Some("gone" | "removed" | "left"))
+}
+
+/// `others()` of the class room controller: the students the teacher manages — the peers other than this window, the
+/// host and the assistants (`of`) that are not gone.
+pub fn others_of(peers: &[(f64, Value)], me: f64) -> Vec<(f64, Value)> {
+    peers
+        .iter()
+        .filter(|(c, p)| {
+            *c != me && !gone_peer(p) && !p.get("of").is_some_and(|v| jv::truthy(Some(v))) && jv::str(p.get("role")) != Some("host")
+        })
+        .cloned()
+        .collect()
+}
+
+/// `roster()`: the students in the class, sorted by name (the JS `localeCompare`, approximated case-insensitively)
+/// then by client. Their presence `cls` says whether they are in the class (`ok === 1`) and whether their snapshot is
+/// too big (`big`); `rooms` is the teacher's store and `looking`/`helping` the teacher's own state.
+pub fn roster(
+    peers: &[(f64, Value)],
+    presence: &[(f64, Value)],
+    rooms: &std::collections::BTreeMap<String, ClassRoom>,
+    me: f64,
+    looking: &str,
+    helping: bool,
+) -> Vec<StudentRow> {
+    let mut out: Vec<StudentRow> = Vec::new();
+    for (c, p) in others_of(peers, me) {
+        let q = presence.iter().find(|(x, _)| *x == c).map(|(_, v)| v);
+        let cls = q.and_then(|v| v.get("cls")).filter(|v| !v.is_null());
+        let r = format!("s{}", c as u64);
+        let room = rooms.get(&r);
+        let in_class = cls.and_then(|cl| jv::num(cl.get("ok"))) == Some(1.0);
+        let state = if jv::str(p.get("state")) == Some("gone") {
+            "away"
+        } else if in_class {
+            "in"
+        } else {
+            "joined"
+        };
+        let big = cls.is_some_and(|cl| cl.get("big").is_some_and(|v| jv::truthy(Some(v)))) || room.is_some_and(|x| x.big);
+        let name = crate::live_presence::clean_name(p.get("name"), 24);
+        let here = looking == r.as_str();
+        out.push(StudentRow {
+            r,
+            c,
+            name: if name.is_empty() { "?".to_string() } else { name },
+            state,
+            last_edit: room.map(|x| x.last_edit).unwrap_or(0.0),
+            edits: room.map(|x| x.edits).unwrap_or(0.0),
+            thumb: room.and_then(|x| x.thumb.clone()),
+            big,
+            has_copy: room.is_some_and(|x| x.snap.is_some()),
+            looking: !looking.is_empty() && here,
+            helping: helping && !looking.is_empty() && here,
+        });
+    }
+    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.c.total_cmp(&b.c)));
+    out
+}
+
+/// `counts()`: how many students are in the class (`in`) and how many are listed.
+pub fn counts(rows: &[StudentRow]) -> (usize, usize) {
+    (rows.iter().filter(|x| x.state == "in").count(), rows.len())
+}
+
+/// `start()`'s preconditions: this window must be the host (`role`) and no student may be in the session yet (`busy`).
+/// Ok when the class room can start; the reason word otherwise.
+pub fn can_start(role: &str, students: usize) -> Result<(), &'static str> {
+    if role != "host" {
+        return Err("role");
+    }
+    if students > 0 {
+        return Err("busy");
+    }
+    Ok(())
+}
