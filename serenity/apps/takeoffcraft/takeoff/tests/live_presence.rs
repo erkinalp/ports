@@ -262,3 +262,23 @@ fn the_presence_overlay_eases_pointers_and_cameras() {
     assert_eq!(f5[0].1["point"], Value::Null);
     assert!(st.shown.is_empty());
 }
+
+#[test]
+fn the_people_list_bits_follow_the_row() {
+    let row = json!({"cmd": "Line", "sp": "h:2", "edits": 3.0, "ago": {"key": "live.class.edited_min", "n": 2.0}});
+    assert_eq!(
+        person_bits(&row),
+        vec!["Running Line".to_string(), "On h:2".to_string(), "Edited 2 min ago".to_string(), "Edits: 3".to_string()]
+    );
+    assert_eq!(person_line(&row), "Running Line · On h:2 · Edited 2 min ago · Edits: 3");
+    // no command, no space, no edits
+    let quiet = json!({"cmd": "", "sp": "", "edits": 0.0, "ago": null});
+    assert_eq!(person_bits(&quiet), vec!["No edits yet".to_string()]);
+    // edits with no ago: the count only
+    let count = json!({"cmd": "", "sp": "x", "edits": 2.0, "ago": null});
+    assert_eq!(person_line(&count), "On x · Edits: 2");
+    // a very long space is cut to 40 chars in the row
+    let long = "a".repeat(60);
+    let l = person_line(&json!({"cmd": "", "sp": long, "edits": 0.0, "ago": null}));
+    assert_eq!(l, format!("On {}… · No edits yet", "a".repeat(39)));
+}

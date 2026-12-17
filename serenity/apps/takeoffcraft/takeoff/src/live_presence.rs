@@ -669,3 +669,40 @@ impl OverlayState {
         out
     }
 }
+
+/// One row's second line (`row()` in `live-follow.js`): what the person is running, the space they are on (cleaned to
+/// 40 chars; the caller's `spaceName` is the UI's) and the edits this window saw — "Edited …", "Edits: n", or "No edits
+/// yet" — in the language now. `row` is one [`person_rows`] entry.
+pub fn person_bits(row: &Value) -> Vec<String> {
+    use crate::i18n::{F, t, tf};
+    let mut bits: Vec<String> = Vec::new();
+    let cmd = jv::str(row.get("cmd")).unwrap_or("");
+    if !cmd.is_empty() {
+        bits.push(tf("live.class.running", &[("cmd", F::S(cmd.to_string()))]));
+    }
+    let sp = jv::str(row.get("sp")).unwrap_or("");
+    if !sp.is_empty() {
+        let where_ = clean_name(Some(&Value::String(sp.to_string())), 40);
+        if !where_.is_empty() {
+            bits.push(tf("live.class.on", &[("where", F::S(where_))]));
+        }
+    }
+    let n = jv::num(row.get("edits")).unwrap_or(0.0);
+    if n > 0.0 {
+        if let Some(ago) = row.get("ago")
+            && let Some(key) = jv::str(ago.get("key"))
+        {
+            let an = jv::num(ago.get("n")).unwrap_or(0.0);
+            bits.push(tf(key, &[("n", F::N(an))]));
+        }
+        bits.push(tf("live.class.edits", &[("n", F::N(n))]));
+    } else {
+        bits.push(t("live.class.no_edits"));
+    }
+    bits
+}
+
+/// `bits.join(' · ')`: the people list row's second line.
+pub fn person_line(row: &Value) -> String {
+    person_bits(row).join(" · ")
+}
