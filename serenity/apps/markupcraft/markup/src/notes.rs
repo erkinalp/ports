@@ -153,3 +153,55 @@ pub fn adopt_lists(keychain: &Keychain, sealed: &[Value], store_blobs: &[Value])
     }
     (add, left_sealed, left_store)
 }
+
+/// The host's file store for private notes (`hostStore()` in `notes-ui.js`): blobs filed under a 32-hex uid.
+pub trait NotesHost {
+    fn read(&mut self, uid: &str) -> Vec<Value>;
+    fn write(&mut self, uid: &str, blobs: &[Value]);
+}
+
+/// What `packFor` gives back when the host files the private blobs: the note markups, the file's sealed blobs, the
+/// uid (None when nothing was stored) and whether the private notes were filed with the host.
+#[derive(Debug, Clone, Default)]
+pub struct HostPacked {
+    pub notes: Vec<Value>,
+    pub sealed: Vec<Value>,
+    pub uid: Option<String>,
+    pub filed: bool,
+}
+
+/// `packFor` with a host store: seal this writer's private notes, combine the incoming blobs with the file's store
+/// blobs, allocate a uid from `new_uid` when needed, write them, and return the note markups plus the sealed ones.
+pub fn pack_for_host(
+    markups: &[Markup],
+    writer: &str,
+    keychain: &mut Keychain,
+    sealed: &[Value],
+    store_blobs: &[Value],
+    host: &mut dyn NotesHost,
+    uid: Option<String>,
+    new_uid: &mut dyn FnMut() -> String,
+) -> Result<HostPacked, String> {
+    let p = pack_notes(markups, writer, keychain)?;
+    let mut stored = store_blobs.to_vec();
+    if let Some(b) = p.blob {
+        stored.push(b);
+    }
+    let mut filed = false;
+    let mut uid = uid;
+    if !stored.is_empty() && uid.is_none() {
+        uid = Some(new_uid());
+    }
+    if let Some(u) = uid.as_ref() {
+        host.write(u, &stored);
+    }
+    if !stored.is_empty() {
+        filed = true;
+    }
+    Ok(HostPacked {
+        notes: p.notes.iter().map(markup_value).collect(),
+        sealed: sealed.to_vec(),
+        uid: if stored.is_empty() { None } else { uid },
+        filed,
+    })
+}
