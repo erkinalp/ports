@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: form appearance refresh flag
+
+- **Form appearance refresh flag (FP14.markupcraft.151).** `fill_form` clears stale `/AP` entries on text/choice widgets,
+  sets check/radio appearance states and sets the AcroForm `/NeedAppearances` flag so readers draw filled values; the
+  form tests pass (2 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: notes host store packing
 
 - **Notes host store packing (FP14.markupcraft.150).** `notes::NotesHost`/`HostPacked` and `pack_for_host` file the
