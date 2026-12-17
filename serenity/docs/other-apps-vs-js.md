@@ -1,14 +1,16 @@
-# The other seven apps against their JavaScript versions
+# The other apps against their JavaScript versions
 
-Status: measured 2026-12-14. This is a measurement, not a forward-port plan.
+Status: measured 2026-12-14; **port status refreshed 2026-12-17**. The JavaScript measurements below are unchanged.
+Five of the seven non-CadCraft apps (ModelCraft, BimCraft, CivilCraft, DetailCraft and PartCraft) now have partial
+0.14.0 forward-port branches. MarkupCraft and TakeoffCraft are outside this update; their current gaps are in their own
+branch documents (`docs/forward-port-markupcraft-0.14.md`, `docs/forward-port-takeoffcraft-0.14.md`).
 
-The Rust port's seven non-CadCraft apps are at their 0.5 JavaScript level
+The Rust port's seven non-CadCraft apps started at their 0.5 JavaScript level
 ([`apps/README.md`](../apps/README.md); [`gaps.md`](gaps.md) items 4–7 record the 0.5 work).
-The JavaScript apps now carry 0.14.0 with Studio 0.14.0 (the release notes are in
+The JavaScript apps carry 0.14.0 with Studio 0.14.0 (the release notes are in
 [`forward-port-0.14.0.md`](forward-port-0.14.0.md)); their repositories already have 0.14.2 tags
-(repositories pushed 2026-12-13). Nothing from 0.6 to 0.14.0 has been ported for these seven apps:
-the 0.12.1 and 0.14.0 forward-ports were CadCraft's alone. The only post-0.5 work that reaches them
-is the shared machinery changed on the CadCraft/Studio side (layers, plotting, files, the shell).
+(repositories pushed 2026-12-13). The 0.12.1 and 0.14.0 forward-port plans for the five apps are in their own
+`forward-port-<app>-0.14.md`; the JavaScript 0.14.0 delta below remains the roadmap for what is not yet ported.
 
 ## What was measured
 
@@ -45,11 +47,27 @@ Each app's JavaScript files are a copy of the shared code as well as its own (an
 another app's folder), so some new files are shared across all seven. The shared post-0.5 features
 that show up in several apps' help are `my-objects`, `split-view`, `usd`, `issues-and-revisions`,
 `check-against-ids`, `units-on-import`, `live-view` / `follow-in-live`, `nodes`, `nurbs-surfaces`,
-`reference-pictures`, the render-pages family and `vr-review`. The Rust tree has no counterpart to
-these yet (`my_objects`, `splitview`, `classroom`, `wheel_pad`, `unit_pref` and `undo_report` do not
-occur in `apps/`, `studio/` or `lib/`).
+`reference-pictures`, the render-pages family and `vr-review`. Shared Rust pieces have started to land on the partial
+branches (unit tables/preferences, undo reporters, workspace/viewport state, live/presence helpers and the like), but
+each app still has open shared-shell, model/IFC, UI and wiring work; the per-app sections say what is landed.
+
+## Current port status (2026-12-17)
+
+The five apps below, as of the named `feat/fp-<app>-0.14` branches. "Landed" names the engine/UI areas already on the
+branch; the full slice-by-slice record and every open item are in that app's `docs/forward-port-<app>-0.14.md` and
+`docs/gaps.md`.
+
+| App | Branch head | Landed (summary) | Main remaining |
+|---|---|---|---|
+| ModelCraft | `feat/fp-modelcraft-0.14` @ `06ff8682` | Building class/model report, variables, wrap/hull, weld/soften, freehand, face angle, cut list/print preparation (partly), shapes/grid bin/picture frame/vase slices, mesh ops/Catmull-Clark/modifier stack, 0.14 help and catalog overlay | Remaining NURBS/mesh/UV/sculpt/shading/curves/divide and applyMod/evaluate; USD/ACIS/IFC/3DM/EXR/raster; render/path tracing; nodes/flow/compute/factory/plc/twin; live/XR/animation; hand-offs and 0.14 shapes; shared shell/UI/settings wiring |
+| BimCraft | `feat/fp-bimcraft-0.14` @ `b6666db3` | B1–B57 engines and catalogs: units/prefs, number rules, snap core, live helpers, curtains, daylight/energy, pipe specs, MEP sizing/fixtures/inline/network, read-ports/follow/route/reroute, full 0.14 catalogs and help | Mostly model/IFC and UI wiring: units/snap settings, number-rules model/panel, live crypto/store/overlay, curtains model/dialog, daylight/energy model walks and panels, MEP read-runs/regenerate/connection checks and route UI; a few MEP route pieces |
+| CivilCraft | `feat/fp-civilcraft-0.14` @ `3a9fbbcc` | Learned in part: C1 units, C2 building masses/zoning, C4 survey/units-on-import, C5 GIS analysis, C8 terrain and C9 corridors/roads | Most of C2–C18 still open: masses/zoning finishing, sun/solar, GIS, parking, point clouds, terrain, corridors, railway, swept paths, water/utilities, environment, landscape, power lines, IFC/IDS/USD data, shared shell and 0.14 additions |
+| DetailCraft | `feat/fp-detailcraft-0.14` @ `e61a7550` | Large engine coverage through D77: frame/FEM/plate/shell/RC/timber/steel/foundation/weld and related segments; D1–D5, D9–D77 largely landed or partly landed | Shaped plates and cutting DXF (D6), tapered built-up I-beam (D7), units (D8); plus the open model/UI wiring and the remaining parts of the partially landed slices |
+| PartCraft | `feat/fp-partcraft-0.14` @ `692647ab` | P1–P7.9 largely landed/partly landed: units, configuration rules, part units, extrude extras, my-objects, undo report, catalog overlay, sketch text, assemblies engine start, and related wiring | P7 shared-shell remainder and P8–P13: assemblies, document features, sketch remainder, drawing/documents, manufacturing/analysis/NURBS/render/import-export, scripting/extensibility; plus open UI wiring and the partial slice remainders |
 
 ## ModelCraft
+
+**Port status (2026-12-17):** partial, branch `feat/fp-modelcraft-0.14` @ `06ff8682`. Major engines and several UI panels landed (building class/report, variables, wrap/hull, weld/soften, freehand, face angle, print preparation, mesh ops/subdivision, help/catalog overlay). The open areas are the remaining NURBS/mesh/UV/sculpt/shading/curves work, USD/ACIS/IFC/3DM/EXR/raster readers, render/path tracing, nodes/flow/compute/factory/plc/twin, live/XR/animation, hand-offs and shared-shell UI/settings. See [forward-port-modelcraft-0.14.md](forward-port-modelcraft-0.14.md).
 
 Rust: four crates over `m3d`; `apps/modelcraft` is complete at 0.5 (gaps item 5).
 
@@ -89,6 +107,8 @@ picture-frame, picture-to-print, set-face-angle, shapes, swept-solid, variables,
 weld-edges, wood-joints, wrap`
 
 ## BimCraft
+
+**Port status (2026-12-17):** partial, branch `feat/fp-bimcraft-0.14` @ `b6666db3`. The B1–B57 engines and full 0.14 catalogs/help are largely in; most remaining work is model/IFC integration, panels, commands and live/shared-shell UI (see the B-row open notes). See [forward-port-bimcraft-0.14.md](forward-port-bimcraft-0.14.md).
 
 Rust: `cc-bim` and `cc-dwgview`; complete at 0.5 (gaps item 6).
 
@@ -162,6 +182,8 @@ write-a-regulation-pack`
 
 ## CivilCraft
 
+**Port status (2026-12-17):** early partial, branch `feat/fp-civilcraft-0.14` @ `3a9fbbcc`. Parts of C1/C2/C4/C5/C8/C9 landed; most of C2–C18 and the 0.14 additions remain open. See [forward-port-civilcraft-0.14.md](forward-port-civilcraft-0.14.md).
+
 Rust: `cc-civil` and `cc-io-civil`; complete at 0.5 (gaps item 4).
 
 JavaScript 0.14.0 adds 532 code files (7.3 MB) and 78 English help topics on top of 0.5.
@@ -204,6 +226,8 @@ terrain-template-shapes, volume-between-surfaces`
 
 ## DetailCraft
 
+**Port status (2026-12-17):** partial, branch `feat/fp-detailcraft-0.14` @ `e61a7550`. Most engines through D77 landed or partly landed; D6 shaped plates/cutting DXF, D7 tapered built-up I-beam and D8 units remain planned, with model/UI wiring and partial-slice remainders open. See [forward-port-detailcraft-0.14.md](forward-port-detailcraft-0.14.md).
+
 Rust: `cc-detail` and `cc-io-detail`; complete at 0.5.
 
 JavaScript 0.14.0 adds 203 code files (2.6 MB) and 33 English help topics on top of 0.5.
@@ -230,6 +254,8 @@ New help topics, 0.12.1 → 0.14.0:
 `connection-checks, connection-templates, plant-steel, shaped-plates, split-view, tapered-beam`
 
 ## PartCraft
+
+**Port status (2026-12-17):** partial, branch `feat/fp-partcraft-0.14` @ `692647ab`. P1–P7.9 largely landed/partly landed; P7 shared shell remainder and P8–P13 (assemblies, document features, drawing, manufacturing/analysis/NURBS/render/import-export, scripting) remain open. See [forward-port-partcraft-0.14.md](forward-port-partcraft-0.14.md).
 
 Rust: `cc-part`; complete at 0.5 including the rebuild kernel on `cc-manifold`.
 
@@ -293,6 +319,10 @@ tolerances-on-the-part, try-shared-parameters`
 
 ## MarkupCraft
 
+> MarkupCraft is outside this 2026-12-17 refresh; this section remains the 2026-12-14 measurement. Its current state is in
+> the MarkupCraft branch's `docs/forward-port-markupcraft-0.14.md`.
+
+
 Rust: `cc-markup` and `cc-io-markup`; complete at 0.5 (gaps item 7).
 
 JavaScript 0.14.0 adds 126 code files (1.4 MB) and 23 English help topics on top of 0.5.
@@ -318,6 +348,10 @@ New help topics, 0.12.1 → 0.14.0:
 `split-view`
 
 ## TakeoffCraft
+
+> TakeoffCraft is outside this 2026-12-17 refresh; this section remains the 2026-12-14 measurement. Its current state is in
+> the TakeoffCraft branch's `docs/forward-port-takeoffcraft-0.14.md`.
+
 
 Rust: `cc-takeoff` and `cc-io-takeoff`; complete at 0.5 (gaps item 7).
 
