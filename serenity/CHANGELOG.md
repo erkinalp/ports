@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: Look in loads the copy
+
+- **Look in loads the copy (FP14.takeoffcraft.207).** The panel's Look in now does `lookIn(r)`'s model work: when the
+  room is not big and has a copy, the copy's snapshot bytes and kept ops are applied to this window's takeoff with
+  `takeofflive::apply_copy` (the student's client claims the ids), and only when that load succeeds does the panel
+  show the room as looked in (`looking`, helping off). `cargo check -p cc-ui-egui --lib` clean. Open: class ops in
+  the model stream, the 1 s tick and Back's restore of the teacher's own file.
+
 ## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: applying a class copy
 
 - **Applying a class copy (FP14.takeoffcraft.206).** `takeofflive::apply_copy` is `lookIn(r)`'s model side of

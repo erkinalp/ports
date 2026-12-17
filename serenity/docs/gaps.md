@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Look in loads the copy, done (FP14.takeoffcraft.207).** The panel's Look in applies the room's copy (snapshot
+  bytes + kept ops) via `takeofflive::apply_copy` and shows the room looked in on success. Open: class ops in the
+  model stream, the 1 s tick, Back's restore.
+
 - **Applying a class copy, done (FP14.takeoffcraft.206).** `takeofflive::apply_copy` (snapshot bytes loaded, ids
   claimed for the student, stacks cleared, kept ops applied; PDFs kept). Open: Look in calling it, class ops in the
   model stream, the 1 s tick.
