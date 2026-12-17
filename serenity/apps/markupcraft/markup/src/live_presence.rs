@@ -612,3 +612,25 @@ pub fn label_place(x: f64, y: f64, text_w: f64, w: f64, h: f64) -> [f64; 2] {
 pub fn camera_label_x(x: f64, dir: Option<[f64; 2]>, name_w: f64) -> f64 {
     if dir.is_some_and(|d| d[0] > 0.3) { x - name_w - 22.0 } else { x + 14.0 }
 }
+
+/// The people-list row's first line: You / cleaned name / someone, with " · host" for the host.
+pub fn person_who(row: &Value, me: bool) -> String {
+    let name = row.get("name").and_then(Value::as_str).unwrap_or("");
+    let mut who = if me {
+        crate::i18n::t("live.class.you", &[])
+    } else if name.is_empty() {
+        crate::i18n::t("live.someone", &[])
+    } else {
+        name.to_string()
+    };
+    if row.get("host").is_some_and(|h| crate::js::truthy(Some(h))) {
+        who.push_str(" \u{00b7} ");
+        who.push_str(&crate::i18n::t("live.class.host", &[]));
+    }
+    who
+}
+
+/// The row's follow button: "Stop following" while following, else "Follow".
+pub fn person_follow_label(following: bool) -> String {
+    crate::i18n::t(if following { "live.class.stop" } else { "live.class.follow" }, &[])
+}

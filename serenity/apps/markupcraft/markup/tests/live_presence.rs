@@ -207,3 +207,13 @@ fn presence_overlay_geometry_follows_the_js() {
     assert_eq!(camera_label_x(100.0, Some([0.1, 0.0]), 30.0), 114.0);
     assert_eq!(camera_label_x(100.0, None, 30.0), 114.0);
 }
+
+#[test]
+fn people_list_who_and_follow_words() {
+    use cc_markup::live_presence::{person_follow_label, person_who};
+    assert_eq!(person_who(&json!({"name": "Ada", "host": true}), false).contains("Ada"), true);
+    assert!(person_who(&json!({"name": "Ada", "host": true}), false).contains("host"));
+    assert_eq!(person_who(&json!({}), true), person_who(&json!({"name": "x"}), true));
+    assert!(person_follow_label(true).contains("Stop"));
+    assert!(person_follow_label(false).contains("Follow"));
+}
