@@ -110,6 +110,7 @@ pub mod report_outline;
 pub mod review_link;
 pub mod script;
 pub mod script2;
+pub mod shell_mount;
 pub mod shapes;
 pub mod sidecar;
 pub mod signoff;
