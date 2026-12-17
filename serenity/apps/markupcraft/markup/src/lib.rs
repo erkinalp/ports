@@ -96,6 +96,7 @@ pub mod pdf_font;
 pub mod pen_clean;
 pub mod permit;
 pub mod picture;
+pub mod private_notes;
 pub mod problems;
 pub mod progress;
 pub mod records;
