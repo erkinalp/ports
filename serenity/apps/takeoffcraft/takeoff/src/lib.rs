@@ -34,6 +34,7 @@
 
 pub mod arcmethods;
 pub mod arcs;
+pub mod autosave;
 pub mod bid;
 pub mod bids_ui;
 pub mod bidsend;
