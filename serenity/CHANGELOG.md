@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: form fill command
+
+- **Form fill command (FP14.markupcraft.142).** `markup.forms fill:NAME=VALUE` fills the current file's field through
+  `forms_write::fill_form_bytes` and keeps the new bytes; lib check clean. Open: the in-panel edit fields and appearance
+  refresh/flatten.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: form value writer
 
 - **Form value writer (FP14.markupcraft.141).** `cc_io_markup::forms_write::fill_form`/`fill_form_bytes` set text,
