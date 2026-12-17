@@ -746,3 +746,64 @@ pub fn shared_dir(mode: &str) -> &'static str {
 pub fn help_active(mode: &str, helper_on: bool, helping: bool) -> bool {
     if mode == "in" { helper_on } else { helping }
 }
+
+/// The plain copies of this window's own sealed edits, their inverses and payload counters.
+#[derive(Debug, Default, Clone)]
+pub struct SealedEdits {
+    next_x: f64,
+    keep: std::collections::BTreeMap<u64, Value>,
+    inv: std::collections::BTreeMap<u64, u64>,
+    pub ops_sent: f64,
+    pub t_count: f64,
+    pub since_snap: f64,
+    pub thumb_dirty: bool,
+}
+
+impl SealedEdits {
+    /// The next x, its plain ops kept; the oldest x goes once there are more than `MAX_KEEP`.
+    pub fn add(&mut self, ops: Value) -> u64 {
+        self.next_x += 1.0;
+        let x = self.next_x as u64;
+        self.keep.insert(x, ops);
+        while self.keep.len() > MAX_KEEP {
+            let Some(k) = self.keep.keys().next().copied() else { break };
+            self.keep.remove(&k);
+            self.inv.remove(&k);
+        }
+        x
+    }
+
+    /// `isOwn`'s `keep.has(o.x)`: the x is one of this window's kept edits (0 never is).
+    pub fn has(&self, x: f64) -> bool {
+        x > 0.0 && self.keep.contains_key(&(x as u64))
+    }
+
+    pub fn ops(&self, x: f64) -> Option<&Value> {
+        self.keep.get(&(x as u64))
+    }
+
+    pub fn set_inv(&mut self, x: u64, inv_x: u64) {
+        if self.keep.contains_key(&x) {
+            self.inv.insert(x, inv_x);
+        }
+    }
+
+    pub fn inv_of(&self, x: u64) -> Option<u64> {
+        self.inv.get(&x).copied()
+    }
+
+    /// The sealed payload: `{k:"O", i, ops}` for a student's edit (counting `ops_sent` and marking a snapshot due) or
+    /// `{k:"O", j, ops}` for the teacher's; None for an x not kept.
+    pub fn payload(&mut self, x: f64, dir: &str) -> Option<Value> {
+        let ops = self.keep.get(&(x as u64))?.clone();
+        if dir == "s" {
+            self.ops_sent += 1.0;
+            self.since_snap += 1.0;
+            self.thumb_dirty = true;
+            Some(json!({ "k": "O", "i": self.ops_sent, "ops": ops }))
+        } else {
+            self.t_count += 1.0;
+            Some(json!({ "k": "O", "j": self.t_count, "ops": ops }))
+        }
+    }
+}
