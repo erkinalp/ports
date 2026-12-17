@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **CAD sheets PDF, done (FP14.takeoffcraft.112).** `cc_io_takeoff::cadpdf` (`cad_sheets_pdf`, `remap_state`); 2 tests
+  pass (`tests/cadpdf.rs`). Open: the CAD export/UI caller and `packageSheetsPdf`'s CAD branch.
 - **Autosave apply interval, done (FP14.takeoffcraft.111).** `apply_interval`; 8 tests pass. Open: timers/stores/dialog.
 - **Learn repeat command, done (FP14.takeoffcraft.110).** `takeoff.learn repeat:<id>:<keys>` via `repeat_on_sheets`; lib
   check clean. Open: Learn dialog/editor and repeat picker.

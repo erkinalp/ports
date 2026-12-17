@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: CAD sheets PDF
+
+- **CAD sheets PDF and state remap (FP14.takeoffcraft.112).** `cc_io_takeoff::cadpdf::cad_sheets_pdf` draws a drawing's
+  sheets as a vector PDF from the compiled batches (paths, fills with the pattern alpha, paper/model line weights,
+  layer-panel overrides, viewport clips and frozen layers, Helvetica text with the JS's WinAnsi fallback), and
+  `remap_state` moves the takeoff's sheets, marks and notes onto the drawn pages; two tests (`tests/cadpdf.rs`) pin the
+  page sizes, the searchable text and the layer override, and the remapped state. `cargo check -p cc-ui-egui --lib`
+  clean. Open: the CAD export/UI caller and `packageSheetsPdf`'s CAD branch.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave apply interval
 
 - **Autosave apply interval (FP14.takeoffcraft.111).** `autosave::apply_interval` implements `applySetting()`'s pure part
