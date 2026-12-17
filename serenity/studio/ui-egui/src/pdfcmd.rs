@@ -546,6 +546,27 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
                     })?;
                     p.takeoff.message = format!("Learned item forgotten: {changed}.");
                 }
+                "repeat" => {
+                    let (id, keys) = rest.split_once(':').ok_or_else(|| "takeoff.learn: repeat:<id>:<key,key,...>".to_string())?;
+                    let rep = cc_takeoff::jv::arr(p.takeoff.tk.state.get("learn").and_then(|l| l.get("repeats")))
+                        .and_then(|l| l.iter().find(|r| r.get("id").and_then(|v| v.as_str()) == Some(id)).cloned())
+                        .ok_or_else(|| "takeoff.learn: no such repeat".to_string())?;
+                    let clip = cc_takeoff::learn_apply::pattern_clip(&rep);
+                    let keys: Vec<String> = keys.split(',').filter(|k| !k.is_empty()).map(str::to_string).collect();
+                    if keys.is_empty() {
+                        return Err("takeoff.learn: repeat needs sheet keys".into());
+                    }
+                    let at = cc_takeoff::bids_ui::to_iso(cc_clock::now_ms());
+                    let mut seed = 0.317_f64;
+                    let mut rnd = move || {
+                        seed = (seed * 9301.0 + 49297.0) % 233280.0;
+                        seed / 233280.0
+                    };
+                    let o = cc_takeoff::learn_apply::RepeatOpts { learn: Some(serde_json::json!({"id": id})), ..Default::default() };
+                    let r = cc_takeoff::learn_apply::repeat_on_sheets(&mut p.takeoff.tk, &clip, &keys, &o, &at, &mut rnd)?;
+                    let n = r.as_ref().and_then(|r| r.get("marks")).and_then(|v| v.as_u64()).unwrap_or(0);
+                    p.takeoff.message = format!("Repeated on {n} marks.");
+                }
                 "clear" => {
                     let gone = cc_takeoff::learn_apply::change_learn(&mut p.takeoff.tk, "Learn: clear", |l| {
                         cc_takeoff::learn::forget_all(l);
