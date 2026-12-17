@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room route decisions
+
+- **Class room route decisions (FP14.takeoffcraft.191).** `live_classroom::{RouteDecision, route_mode, shared_c,
+  shared_dir, help_active}` are the controller's `route(step)` and adapter decisions of `live-classroom.js`: an
+  ordinary session shares locally, the teacher with no room looked in stays local, looking in without helping rolls
+  the step back (read-only), a student in the class or the teacher helping shares, pending/left keeps it out; whose
+  room the shared edits belong to (`sharedC`), this window's direction (`sharedDir`) and whether its edits go into the
+  shared model (`helpActive`). A new live_classroom test (7 pass). `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room foreign ops
 
 - **Class room foreign-op routing (FP14.takeoffcraft.190).** `live_classroom::{MAX_KEEP, Foreign, foreign_route}` are

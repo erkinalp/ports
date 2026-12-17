@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.191: TakeoffCraft's class room route decisions (`route_mode`, `shared_c`, `shared_dir`, `help_active`); 7 live_classroom tests pass.
 - 2026-12-17 FP14.takeoffcraft.190: TakeoffCraft's class room foreign-op routing (`foreign_route`, `MAX_KEEP`); 6 live_classroom tests pass. Web storage Kv unported (native app; maybe not relevant; decide with Richard).
 - 2026-12-17 FP14.takeoffcraft.189: TakeoffCraft's class room ingest (`live_classroom::{Ingest, ingest}`); 5 live_classroom tests pass.
 - 2026-12-17 FP14.takeoffcraft.188: TakeoffCraft's class room wrapper helpers (`live_classroom::{is_own, validate_ops}`); 4 live_classroom tests pass.
