@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: typed-quantity new item
+
+- **Typed quantity in the new-item form (FP14.takeoffcraft.157).** The item form's type choices now include
+  `type.fixed` (Typed quantity (no drawing)), as the JS item form does; a fixed item made there gets the LS unit and
+  the typed-quantity fields (quantity, bid area, origin). `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: typed-quantity item fields
 
 - **Typed-quantity item fields (FP14.takeoffcraft.156).** A fixed item's properties now show `fixedFields`

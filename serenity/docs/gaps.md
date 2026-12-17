@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Typed-quantity new item, done (FP14.takeoffcraft.157).** The new-item form's type choices include "Typed quantity
+  (no drawing)" (type.fixed), giving LS and the fixed fields.
+
 - **Typed-quantity item fields, done (FP14.takeoffcraft.156).** `fixedFields` (quantity field committed as
   undo.item.qty, bid area picker, origin line) in the item properties; lib check clean. Open: the dedicated
   typed-quantity dialogs.
