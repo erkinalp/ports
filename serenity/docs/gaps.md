@@ -574,6 +574,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Settings › General › Units, done (FP14.markupcraft.79).** `markupunits.rs` (per-kind lists, switches, stars, Reset),
+  `UnitPrefs` prefs persistence and `markup.units`; lib check clean. Open: the `onUnitsChange` live propagation to
+  already-open unit dropdowns and the remaining shell pieces.
 - **M.2 author prompt, done (FP14.markupcraft.78).** `FDialog::AuthorPrompt` / `field_new_offering_author` ask for the
   author before a new RFI, submittal or log when none is set; empty names are refused and "Not now" continues with an
   empty author.

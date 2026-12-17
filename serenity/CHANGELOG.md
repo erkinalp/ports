@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: unit settings dialog
+
+- **Settings › General › Units (FP14.markupcraft.79).** `markupunits.rs` renders the per-kind unit lists with switches,
+  stars and Reset over `UnitPrefs`; `MarkupTools.unit_prefs`/`units_open` keep the lists and dialog state and persist
+  them in the tool prefs (`units`); `markup.units` adds open/close/toggle/star/reset; the `shell.units.*` EN/ES keys
+  were added. `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: record author prompt
 
 - **M.2 author prompt (FP14.markupcraft.78).** `FDialog::AuthorPrompt` + `field_new_offering_author`: starting an RFI,
