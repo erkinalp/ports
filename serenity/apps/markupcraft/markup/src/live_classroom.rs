@@ -639,3 +639,40 @@ pub fn validate_ops(mode_off: bool, ops: &[Value], inner: Option<String>) -> Opt
     }
     inner
 }
+
+/// The teacher's decision after a student payload opens.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Ingest {
+    Ops { applied: bool, ask_snap: bool },
+    SnapPiece(Option<Value>),
+    Thumb(bool),
+    TooBig,
+    Ignored,
+}
+
+/// Ingest one opened student payload: `'O'` keeps the edit (applying when looking at this room and `ops` is a list),
+/// `'S'` adds a snapshot piece, `'T'` takes a picture, `'B'` marks the room big and drops its copy; others ignored.
+pub fn ingest(store: &mut ClassStore, room: &str, c: f64, name: &str, plain: &Value, looking: &str, now: f64) -> Ingest {
+    store.now = now;
+    store.room(room, c as i64, name);
+    match plain.get("k").and_then(Value::as_str).unwrap_or("") {
+        "O" => {
+            let kept = store.on_ops(room, plain);
+            let has_ops = plain.get("ops").is_some_and(Value::is_array);
+            let applied = kept && looking == room && has_ops;
+            let ask_snap = store.room(room, 0, "").want_snap;
+            Ingest::Ops { applied, ask_snap }
+        }
+        "S" => Ingest::SnapPiece(store.on_snap_piece(room, plain)),
+        "T" => Ingest::Thumb(store.on_thumb(room, plain)),
+        "B" => {
+            let x = store.room(room, 0, "");
+            x.big = true;
+            x.snap = None;
+            x.ops.clear();
+            x.ops_bytes = 0;
+            Ingest::TooBig
+        }
+        _ => Ingest::Ignored,
+    }
+}
