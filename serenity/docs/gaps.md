@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Live camera helpers, done (FP14.takeoffcraft.127).** `live_presence::{camera_mark, mat4_mul, three_to_screen,
+  three_to_model, cameras_on, cameras_setting}`; 5 live_presence tests pass. Open: the presence overlay/people-list UI.
 - **Drawing layers panel and inside counts, done (FP14.takeoffcraft.126).** Count shape "inside blocks" limited to the
   sheet's visible refs; layer panel helpers and UI section; `takeoff.cad layer:<name>:on|off|reset`, `layers:reset`,
   `PdfView::set_cad_layer` redraws keeping the file hash; 4 cad_ui tests pass. Open: the CAD geometry pick tool.

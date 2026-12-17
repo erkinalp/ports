@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.127: TakeoffCraft's live camera helpers (`camera_mark`, `three_to_screen`/`three_to_model`, `cameras_on`); 5 live_presence tests pass.
 - 2026-12-17 FP14.takeoffcraft.126: TakeoffCraft's drawing layers panel and inside counts (`cad_ui` layer helpers, `set_cad_layer`, `takeoff.cad layer`); 4 cad_ui tests pass.
 - 2026-12-17 FP14.takeoffcraft.125: TakeoffCraft's Count from the drawing (retained CAD set, `cad_ui::CountDialog`, `add_counted`, dialog); 3 cad_ui tests pass.
 - 2026-12-17 FP14.takeoffcraft.124: TakeoffCraft's Quantities table (By item / By sheet / By area modes in the panel); lib check clean.

@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: live camera helpers
+
+- **Live camera helpers (FP14.takeoffcraft.127).** `cc_takeoff::live_presence` gains `camera_mark` (where someone's
+  camera shows: `at`/`dir`/`line`, left out in another space, behind the camera, off the view or on this window's own
+  eye), the `threeView` math (`mat4_mul`, `three_to_screen`, `three_to_model` over column-major 4×4 matrices) and
+  the "Show cameras" switch (`cameras_on`/`cameras_setting`); a camera test pinned to the JS module under node (5
+  live_presence tests pass). `cargo check -p cc-ui-egui --lib` clean. Open: the presence overlay/people-list UI.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: drawing layers and inside counts
 
 - **Drawing layers panel and inside counts (FP14.takeoffcraft.126).** The Count dialog's shape "inside blocks" now
