@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.155: MarkupCraft's settings Select drag shape; lib check clean.
 - 2026-12-17 FP14.markupcraft.154: MarkupCraft applies page contrast to the rendered sheet; lib check clean.
 - 2026-12-17 FP14.markupcraft.153: MarkupCraft's people-list who/follow words; 13 live_presence tests pass.
 - 2026-12-17 FP14.markupcraft.152: MarkupCraft obeys the paste-at setting for Ctrl+V; lib check clean.

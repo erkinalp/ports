@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Select drag shape
+
+- **Select drag shape (FP14.markupcraft.155).** `selDrag` now selects by ellipse or freehand lasso (as well as the
+  default rectangle), checking each markup's bounds centre against the dragged shape; lib check clean. Open: exact
+  painted geometry/fence modes.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: page contrast rendering
 
 - **Page contrast rendering (FP14.markupcraft.154).** The Settings page contrast (stronger/strongest) now filters the

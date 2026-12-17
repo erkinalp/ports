@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Select drag shape, done (FP14.markupcraft.155).** ellipse/lasso selection; lib check clean. Open: exact geometry/fence modes.
 - **Page contrast rendering, done (FP14.markupcraft.154).** CSS contrast/brightness on the page texture; lib check clean.
 - **People-list who/follow words, done (FP14.markupcraft.153).** `person_who`/`person_follow_label`; 13 tests pass.
 - **Paste-at setting behavior, done (FP14.markupcraft.152).** Ctrl+V respects Settings › Paste; lib check clean.
