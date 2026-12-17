@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: carbon factor import/export
+
+- **Carbon factor table import/export (FP14.takeoffcraft.79).** `takeoff.carbon import:PATH` reads a JSON or CSV factor
+  file through the host (`carbon_factors::read_table_json`/`read_table_csv`), overlays the rows by id up to
+  `LIMIT_ROWS`, reports imported/skipped counts and stores them via `set_carbon`; `takeoff.carbon table` writes
+  `carbon-factors.csv` to the outbox. `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: carbon panel
 
 - **Carbon dialog (FP14.takeoffcraft.78).** `takeoffcarbon.rs` renders the embodied-carbon total, counted lines with a
