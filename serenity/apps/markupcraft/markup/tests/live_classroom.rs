@@ -94,3 +94,21 @@ fn classroom_crypto_matches_x25519_hkdf_and_xchacha_vectors() {
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
+
+#[test]
+fn msgpack_lengths_follow_the_js_pack() {
+    use cc_markup::live_classroom::msgpack_len;
+    assert_eq!(msgpack_len(&serde_json::json!(null)), 1);
+    assert_eq!(msgpack_len(&serde_json::json!(true)), 1);
+    assert_eq!(msgpack_len(&serde_json::json!(0)), 1);
+    assert_eq!(msgpack_len(&serde_json::json!(127)), 1);
+    assert_eq!(msgpack_len(&serde_json::json!(128)), 2);
+    assert_eq!(msgpack_len(&serde_json::json!(256)), 3);
+    assert_eq!(msgpack_len(&serde_json::json!(65536)), 5);
+    assert_eq!(msgpack_len(&serde_json::json!(-32)), 1);
+    assert_eq!(msgpack_len(&serde_json::json!(-33)), 2);
+    assert_eq!(msgpack_len(&serde_json::json!("abc")), 4);
+    assert_eq!(msgpack_len(&serde_json::json!([1, 2, 3])), 4);
+    assert_eq!(msgpack_len(&serde_json::json!({"a": 1})), 4);
+    assert_eq!(msgpack_len(&serde_json::json!([{"a": "x"}])), 6);
+}

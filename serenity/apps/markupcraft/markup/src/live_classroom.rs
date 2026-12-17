@@ -90,9 +90,69 @@ pub fn ago_parts(ms: f64) -> (String, f64) {
 
 use std::collections::BTreeMap;
 
+/// The length of the JS `pack()` (msgpack) of a JSON-shaped value: the same headings, integers, floats, strings and
+/// containers live-client.js writes. (No binary values in an ops array; strings are UTF-8.)
+pub fn msgpack_len(v: &Value) -> usize {
+    fn int(n: i64) -> usize {
+        if n >= 0 {
+            if n < 128 {
+                1
+            } else if n < 0x100 {
+                2
+            } else if n < 0x10000 {
+                3
+            } else if n < 0x1_0000_0000 {
+                5
+            } else {
+                9
+            }
+        } else if n >= -32 {
+            1
+        } else if n >= -128 {
+            2
+        } else if n >= -32768 {
+            3
+        } else if n >= -0x8000_0000 {
+            5
+        } else {
+            9
+        }
+    }
+    fn head(n: usize) -> usize {
+        if n < 16 {
+            1
+        } else if n < 0x10000 {
+            3
+        } else {
+            5
+        }
+    }
+    fn str_len(s: &str) -> usize {
+        let n = s.len();
+        if n < 32 {
+            1 + n
+        } else if n < 0x100 {
+            2 + n
+        } else if n < 0x10000 {
+            3 + n
+        } else {
+            5 + n
+        }
+    }
+    match v {
+        Value::Null | Value::Bool(_) => 1,
+        Value::Number(x) => {
+            let f = x.as_f64().unwrap_or(f64::NAN);
+            if f.is_finite() && f.fract() == 0.0 && f.abs() <= 9_007_199_254_740_991.0 { int(f as i64) } else { 9 }
+        }
+        Value::String(s) => str_len(s),
+        Value::Array(a) => head(a.len()) + a.iter().map(msgpack_len).sum::<usize>(),
+        Value::Object(o) => head(o.len()) + o.iter().map(|(k, v)| str_len(k) + msgpack_len(v)).sum::<usize>(),
+    }
+}
+
 fn size_of_ops(ops: &Value) -> usize {
-    // the JS packs to msgpack; this port measures the JSON bytes (documented spec gap; the caps still bound the data)
-    serde_json::to_vec(ops).map(|v| v.len()).unwrap_or(0)
+    msgpack_len(ops)
 }
 
 fn bytes_of(v: &Value) -> Option<Vec<u8>> {
