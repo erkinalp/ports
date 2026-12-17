@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: tag schedule dialog
+
+- **Tag schedule dialog (FP14.takeoffcraft.113).** `takeofftagqty.rs` is `tagqty-ui.js`: pick a BimCraft tag-schedule
+  CSV, choose the name and quantity columns, unit and multiplier (starting from `tagqty::guess`), preview the
+  quantities and add them as typed quantities through `fixedqty::import_quantities` (one undo step);
+  `takeoff.tagqty open|close` opens it and the host file picker feeds it. `cc_takeoff::tagqty::Picker` holds the read
+  file and the pick (`load`/`preview`/`clear`); two new tests in `tests/tagqty.rs` (4 pass). `cargo check -p cc-ui-egui
+  --lib` clean. Open: the Tags toolbar button.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: CAD sheets PDF
 
 - **CAD sheets PDF and state remap (FP14.takeoffcraft.112).** `cc_io_takeoff::cadpdf::cad_sheets_pdf` draws a drawing's
