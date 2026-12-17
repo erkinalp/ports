@@ -282,3 +282,16 @@ fn the_people_list_bits_follow_the_row() {
     let l = person_line(&json!({"cmd": "", "sp": long, "edits": 0.0, "ago": null}));
     assert_eq!(l, format!("On {}… · No edits yet", "a".repeat(39)));
 }
+
+#[test]
+fn the_people_list_who_and_follow_words() {
+    // row()'s first line: You / the cleaned name / "someone", with " · host" after a host's
+    assert_eq!(person_who(&json!({"name": "Alice", "host": false}), true), "You");
+    assert_eq!(person_who(&json!({"name": "Alice", "host": false}), false), "Alice");
+    assert_eq!(person_who(&json!({"name": "", "host": false}), false), "someone");
+    assert_eq!(person_who(&json!({"name": "Bob", "host": true}), false), "Bob \u{00b7} host");
+    assert_eq!(person_who(&json!({"name": "Alice", "host": true}), true), "You \u{00b7} host");
+    // the follow button: Follow / Stop following
+    assert_eq!(person_follow_label(false), "Follow");
+    assert_eq!(person_follow_label(true), "Stop following");
+}

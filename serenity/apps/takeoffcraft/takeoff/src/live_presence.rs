@@ -706,3 +706,28 @@ pub fn person_bits(row: &Value) -> Vec<String> {
 pub fn person_line(row: &Value) -> String {
     person_bits(row).join(" · ")
 }
+
+/// The people list's first line (`row()` in `live-follow.js`): "You" for this window, else the cleaned name or
+/// "someone", with " · host" after a host's name. `row` is one [`person_rows`] entry; `me` is whether it is this
+/// window's row.
+pub fn person_who(row: &Value, me: bool) -> String {
+    use crate::i18n::t;
+    let name = jv::str(row.get("name")).unwrap_or("");
+    let mut who = if me {
+        t("live.class.you")
+    } else if name.is_empty() {
+        t("live.someone")
+    } else {
+        name.to_string()
+    };
+    if row.get("host").is_some_and(|h| jv::truthy(Some(h))) {
+        who.push_str(" \u{00b7} ");
+        who.push_str(&t("live.class.host"));
+    }
+    who
+}
+
+/// The row's follow button: "Stop following" while following them, else "Follow".
+pub fn person_follow_label(following: bool) -> String {
+    crate::i18n::t(if following { "live.class.stop" } else { "live.class.follow" })
+}
