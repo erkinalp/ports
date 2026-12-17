@@ -970,6 +970,7 @@ pub fn read_project(json: &Value) -> Result<Read, String> {
     let seq = int_in(j.get("seq"), 0.0, 1e9, 0.0);
     // MW.354: the quantities before the last revision move (optional key; untrusted)
     let qchg = crate::qchanges::clean_qchg(j.get("qchg").unwrap_or(&Value::Null));
+    let carbon = crate::carbon::read_carbon(j.get("carbon").unwrap_or(&Value::Null));
     if let Value::Object(st) = &mut state {
         st.insert("name".into(), s(if name.is_empty() { "Takeoff".to_string() } else { name }));
         st.insert("files".into(), Value::Array(files));
@@ -989,6 +990,9 @@ pub fn read_project(json: &Value) -> Result<Read, String> {
         }
         if let Some(qc) = qchg {
             st.insert("qchg".into(), qc);
+        }
+        if let Some(c) = carbon {
+            st.insert("carbon".into(), c);
         }
     }
     Ok(Read { state, warnings })
@@ -2977,6 +2981,9 @@ pub fn project_json(st: &Value, saved_at: &str) -> Value {
     if let Some(qc) = st.get("qchg").filter(|v| jv::truthy(Some(v))) {
         o.insert("qchg".into(), qc.clone());
     }
+    if let Some(c) = st.get("carbon").filter(|v| jv::truthy(Some(v))) {
+        o.insert("carbon".into(), crate::carbon::write_carbon(c));
+    }
     if let Some(v) = st.get("items") {
         o.insert("items".into(), v.clone());
     }
@@ -3064,5 +3071,21 @@ impl Takeoff {
         self.version += 1.0;
         self.saved_version = -1.0;
         true
+    }
+}
+
+impl Takeoff {
+    /// `carbon-ui.js`'s `edit`: replace the carbon choices (or clear them) in one undo step.
+    pub fn set_carbon(&mut self, raw: &Value, label: &str) -> Res<bool> {
+        let clean = if jv::truthy(Some(raw)) { crate::carbon::read_carbon(raw) } else { None };
+        self.change(label, |s| {
+            if let Some(c) = clean {
+                st_obj(s).insert("carbon".into(), c);
+            } else if let Some(o) = s.as_object_mut() {
+                o.remove("carbon");
+            }
+            Ok(Ch::Commit(true))
+        })?;
+        Ok(true)
     }
 }

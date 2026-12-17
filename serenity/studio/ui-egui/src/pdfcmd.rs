@@ -312,6 +312,40 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             tk.set_tool(tool);
             Ok(())
         }
+        "takeoff.carbon" => {
+            let (k, rest) = name.as_str().split_once(':').unwrap_or((name.as_str(), ""));
+            match k {
+                "set" | "clear" => {
+                    let raw = if k == "set" {
+                        serde_json::from_str::<serde_json::Value>(rest).map_err(|_| "takeoff.carbon: set:<JSON>")?
+                    } else {
+                        serde_json::Value::Null
+                    };
+                    p.takeoff.tk.set_carbon(&raw, &cc_takeoff::i18n::t("undo.carbon"))?;
+                    p.takeoff.message = if k == "set" { "Carbon choices saved.".into() } else { "Carbon choices cleared.".into() };
+                }
+                "csv" => {
+                    let state = p.takeoff.tk.state.clone();
+                    let est = cc_takeoff::model::base_estimate(&state).to_json();
+                    let items = cc_takeoff::jv::arr(state.get("items")).cloned().unwrap_or_default();
+                    let res = cc_takeoff::carbon::calc_carbon(&est, &items, state.get("carbon"));
+                    let csv = cc_takeoff::carbon::carbon_csv(&res, None);
+                    p.outbox.push(("carbon.csv".into(), csv.into_bytes()));
+                    p.takeoff.message = format!("Carbon: {:.1} kgCO2e.", res.get("total").and_then(|v| v.as_f64()).unwrap_or(0.0));
+                }
+                "price-csv" => {
+                    let state = p.takeoff.tk.state.clone();
+                    let est = cc_takeoff::model::base_estimate(&state).to_json();
+                    let items = cc_takeoff::jv::arr(state.get("items")).cloned().unwrap_or_default();
+                    let pr = cc_takeoff::carbon::price_rows(&est, &items);
+                    let rows = pr.get("rows").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+                    let csv = cc_takeoff::carbon::price_table_csv(&rows);
+                    p.outbox.push(("price-table.csv".into(), csv.into_bytes()));
+                }
+                other => return Err(format!("takeoff.carbon: unknown action {other} (set:<JSON>, clear, csv, price-csv)")),
+            }
+            Ok(())
+        }
         "takeoff.signoff" => p.signoff_act(&name),
         "takeoff.units" => p.takeoff.takeoff_units_act(&name),
         "takeoff.arc" => {
