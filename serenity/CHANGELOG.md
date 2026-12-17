@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: quantities picker
+
+- **Quantities file picker (FP14.takeoffcraft.129).** `takeoff.quantities pick` opens the host file picker for a
+  `cadcraft-quantities` JSON; the chosen file goes through `PdfView::takeoff_quantities_import`
+  (`read_quantities` → `import_quantities`, one undo step, `fixedqty::import_message`'s status line). Also records that
+  the bid panel's CAD sheets work implicitly: its `send` maps every open file to `SheetsFile::pdf` and an opened
+  drawing's bytes are its vector PDF. `cargo check -p cc-ui-egui --lib` clean. Open: the worksheet schedules UI.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: Pick lines
 
 - **Pick lines (FP14.takeoffcraft.128).** `cc_takeoff::cad_ui::GeomTool` is the `cad-geom-ui.js` state (the sheet's

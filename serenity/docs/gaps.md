@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Quantities file picker, done (FP14.takeoffcraft.129).** `takeoff.quantities pick` and
+  `PdfView::takeoff_quantities_import`; lib check clean. Open: the worksheet schedules UI.
 - **Pick lines, done (FP14.takeoffcraft.128).** `cad_ui::GeomTool`, the `cadgeom` tool with toolbar button, click and
   window picks, Enter adds / Esc clears, the geometry bar and `add_geometry`; 5 cad_ui tests pass. Open: the canvas
   highlight of picked geometry.
