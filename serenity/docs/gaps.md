@@ -1022,6 +1022,24 @@ baseline is listed here.
   VERIFICATION: the `cargo check -p cc-ui-egui --tests` for this round failed on rustc 1.99 SIGSEGV in cc-engine (retried),
   so the window's compilation and the earlier pending civil.corridor tests/fmt checks still need a quiet host.
 
+- **The best-route dialog model (FP14.civilcraft.70).** `cc_civil::route` gains the model half of `eg-ui.js`'s best-route
+  window (0.8 EG.71): `ui_state(saved)` (the `saved('eg71', ...)` defaults overlaid with a saved object), `ui_points(ui)`
+  (the `go` precheck: all four finite and the start x / end x not the empty string), `ui_options(ui, vol_per)` (`grade`
+  percent → `maxGrade`, `radius` → `minRadius`, `width`, `side` → `sideSlope`, `earth` divided by the unit's volume
+  factor → `earthCost`, a positive `cell` else the distance rule, the other engine options at their defaults; the values
+  are passed through without clamping as the JS does), `ui_run(ground, ui, unit)` (the `go` result: the status word
+  (`eg.rt.needpts` / `eg.rt.fail.<reason>` / `eg.rt.done` with the searched places, cell and unit), the summary rows
+  (length with the end-gap note over half a cell, steepest grade in percent, tightest curve or straight, cut / fill
+  volumes only when the width is positive), the point table rows, the profile and the point CSV),
+  `ui_failure_key`, `ui_profile`, `ui_csv`, `ui_alignment_pis(path, radius)` (the `makeAlignment` PIs: the bend radius
+  clamped to what the two legs allow, rounded to 2 decimals; the ends and straight bends 0) and
+  `ui_ends_from_tool(pts)` (the `eg-route` tool's finish: the first and last point become the ends rounded to 3
+  decimals; fewer than two points refused). 3 tests (`tests/route.rs`: the defaults / overlay, the options and the
+  precheck; the run's status, summary, profile, points, CSV and failures; the alignment PIs and the tool ends). The
+  best-route window / command over this model remains open. The `cargo check -p cc-ui-egui --tests --locked` after
+  `cargo clean -p cc-ui-egui` was attempted this round and hit the host's rustc 1.99 SIGSEGV in cc-civil (RUST_MIN_STACK
+  16G), so the UI compile check and the earlier pending UI test runs stay recorded as pending.
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the

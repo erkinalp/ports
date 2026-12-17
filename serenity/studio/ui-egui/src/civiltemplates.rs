@@ -27,7 +27,11 @@ pub fn templates_command(cv: &mut CivilView, name: &str) -> Result<(), String> {
             cv.message = format!("templates file: {} (nothing changed)", r.get("notes").cloned().unwrap_or(Value::Null));
             return Err(cv.message.clone());
         }
-        cv.message = format!("templates: {} added, {} replaced", r.get("added").and_then(Value::as_u64).unwrap_or(0), r.get("replaced").and_then(Value::as_u64).unwrap_or(0));
+        cv.message = format!(
+            "templates: {} added, {} replaced",
+            r.get("added").and_then(Value::as_u64).unwrap_or(0),
+            r.get("replaced").and_then(Value::as_u64).unwrap_or(0)
+        );
         cv.templates_open = true;
         return Ok(());
     }

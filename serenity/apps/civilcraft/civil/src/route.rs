@@ -521,3 +521,225 @@ pub fn read_path(v: Option<&Value>) -> Vec<Pt3> {
         })
         .collect()
 }
+
+/// The Route dialog's remembered state (`eg-ui.js`: `saved('eg71', {fx:'', fy:'', tx:'', ty:'', grade:8, radius:0,
+/// width:0, side:3, earth:0, cell:0})`): the defaults overlaid with a saved object (any saved key wins).
+pub fn ui_state(saved: Option<&Value>) -> Value {
+    let mut s = json!({ "fx": "", "fy": "", "tx": "", "ty": "", "grade": 8.0, "radius": 0.0, "width": 0.0, "side": 3.0, "earth": 0.0, "cell": 0.0 });
+    if let (Some(o), Some(m)) = (saved.and_then(Value::as_object), s.as_object_mut()) {
+        for (k, v) in o {
+            m.insert(k.clone(), v.clone());
+        }
+    }
+    s
+}
+
+/// `Number(v)` over a state field: a number, a numeric string (empty = 0), a bool (1 / 0) or null (0); else NaN.
+fn ui_number(v: Option<&Value>) -> Option<f64> {
+    match v {
+        Some(Value::Number(n)) => n.as_f64().filter(|x| x.is_finite()),
+        Some(Value::String(s)) => {
+            let t = crate::js::trim(s);
+            if t.is_empty() {
+                Some(0.0)
+            } else {
+                crate::units::is_num_str(t).then(|| crate::js::str_to_number(t)).filter(|x| x.is_finite())
+            }
+        }
+        Some(Value::Bool(b)) => Some(if *b { 1.0 } else { 0.0 }),
+        Some(Value::Null) => Some(0.0),
+        _ => None,
+    }
+}
+
+/// The route dialog's start and end as the `go` handler reads them: all four numbers finite and the start x / end x
+/// not the empty string the default state starts with (`eg-ui.js`).
+pub fn ui_points(ui: &Value) -> Option<((f64, f64), (f64, f64))> {
+    let s = ui_state(Some(ui));
+    if s.get("fx").and_then(Value::as_str) == Some("") || s.get("tx").and_then(Value::as_str) == Some("") {
+        return None;
+    }
+    let fx = ui_number(s.get("fx"))?;
+    let fy = ui_number(s.get("fy"))?;
+    let tx = ui_number(s.get("tx"))?;
+    let ty = ui_number(s.get("ty"))?;
+    Some(((fx, fy), (tx, ty)))
+}
+
+/// The route dialog's settings turned into the engine options (`eg-ui.js` `go`): the remembered state's `grade` in
+/// percent is the `maxGrade` rise / run, `radius` the `minRadius`, `width` the roadway width, `side` the `sideSlope`,
+/// `earth` the cost of one cubic project unit (divided by the unit's cubic-per-volume factor: 27 for feet, 1 for
+/// metres) and a positive `cell` the search grid (else the engine's distance rule). The engine's other options keep
+/// their defaults; the dialog passes the settings through as typed (no clamp), as the JS does.
+pub fn ui_options(ui: &Value, vol_per: f64) -> RouteOpts {
+    let s = ui_state(Some(ui));
+    let n = |k: &str| ui_number(s.get(k));
+    let vp = if vol_per > 0.0 { vol_per } else { 1.0 };
+    RouteOpts {
+        cell: n("cell").filter(|c| *c > 0.0),
+        max_grade: n("grade").unwrap_or(8.0) / 100.0,
+        min_radius: n("radius").unwrap_or(0.0),
+        width: n("width").unwrap_or(0.0),
+        side_slope: n("side").unwrap_or(3.0),
+        earth_cost: n("earth").filter(|e| *e > 0.0).map_or(0.0, |e| e / vp),
+        ..RouteOpts::default()
+    }
+}
+
+/// The failure word suffix of the dialog's `eg.rt.fail.<reason>` status: the four reasons it names itself, else
+/// `unreachable`.
+pub fn ui_failure_key(reason: &str) -> &'static str {
+    match reason {
+        "off-ground" => "off-ground",
+        "forbidden-end" => "forbidden-end",
+        "unreachable-curve" => "unreachable-curve",
+        "same" => "same",
+        _ => "unreachable",
+    }
+}
+
+/// `routeProfile` as the dialog's profile canvas and point table read it: `[d, z]` per point.
+pub fn ui_profile(path: &[Pt3]) -> Vec<[f64; 2]> {
+    route_profile(path).into_iter().map(|(d, z)| [d, z]).collect()
+}
+
+/// The route CSV the dialog downloads (`point,x,y,z,station`, three decimals, CRLF lines).
+pub fn ui_csv(path: &[Pt3]) -> String {
+    let prof = route_profile(path);
+    let mut lines = vec!["point,x,y,z,station".to_string()];
+    for (i, p) in path.iter().enumerate() {
+        let d = prof.get(i).map_or(f64::NAN, |x| x.0);
+        lines.push(format!(
+            "{},{},{},{},{}",
+            i.saturating_add(1),
+            crate::units::fixed(p.x, 3),
+            crate::units::fixed(p.y, 3),
+            crate::units::fixed(p.z, 3),
+            crate::units::fixed(d, 3)
+        ));
+    }
+    lines.join("\r\n")
+}
+
+/// The route dialog's result (`eg-ui.js` `go`): the status word, the summary rows, the point table rows, the profile
+/// and the CSV; a missing / non-numeric end is `needpts`, a failed search the `eg.rt.fail.<reason>` word. The ground is
+/// the caller's closure (the graded surface or the existing one), `unit` is "m" or "ft".
+pub fn ui_run(ground: &dyn Fn(f64, f64) -> Option<f64>, ui: &Value, unit: &str) -> Value {
+    let s = ui_state(Some(ui));
+    let Some((from, to)) = ui_points(ui) else {
+        return json!({ "ok": false, "statusKey": "eg.rt.needpts", "status": crate::i18n::t0("eg.rt.needpts") });
+    };
+    let u = crate::units::unit_of(unit);
+    let opts = ui_options(ui, u.vol_per);
+    let r = find_route(ground, from, to, &opts);
+    if r.get("found") != Some(&Value::Bool(true)) {
+        let reason = r.get("reason").and_then(Value::as_str).unwrap_or("unreachable");
+        let key = format!("eg.rt.fail.{}", ui_failure_key(reason));
+        return json!({ "ok": false, "reason": reason, "statusKey": key, "status": crate::i18n::t(&key, &[]) });
+    }
+    let path = read_path(r.get("path"));
+    let prof = route_profile(&path);
+    let expanded = r.get("expanded").and_then(Value::as_f64).unwrap_or(0.0);
+    let cell = r.get("cell").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let status = crate::i18n::t(
+        "eg.rt.done",
+        &[
+            ("n", crate::i18n::F::N(expanded)),
+            ("cell", crate::i18n::F::S(crate::units::fixed(cell, 1))),
+            ("u", crate::i18n::F::from(u.short)),
+        ],
+    );
+    // kv([...]): Length, steepest grade, tightest curve, then cut / fill only when the dialog's width is positive
+    let length = r.get("length").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let snapped = r.get("snapped").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let max_grade = r.get("maxGrade").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let min_radius = r.get("minRadius").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let width = ui_number(s.get("width")).unwrap_or(0.0);
+    let mut length_txt = format!("{} {}", crate::units::fixed(length, 0), u.short);
+    if snapped > cell * 0.5 {
+        let snap = crate::i18n::t(
+            "eg.rt.snap",
+            &[("d", crate::i18n::F::S(crate::units::fixed(snapped, 1))), ("u", crate::i18n::F::from(u.short))],
+        );
+        length_txt.push_str(&format!(" ({snap})"));
+    }
+    let min_radius_txt = if min_radius.is_finite() {
+        format!("{} {}", crate::units::fixed(min_radius, 0), u.short)
+    } else {
+        crate::i18n::t0("eg.rt.straight")
+    };
+    let mut summary = vec![
+        json!({ "key": "eg.rt.len", "label": crate::i18n::t0("eg.rt.len"), "value": length_txt }),
+        json!({ "key": "eg.rt.maxg", "label": crate::i18n::t0("eg.rt.maxg"), "value": format!("{} %", crate::units::fixed(max_grade * 100.0, 1)) }),
+        json!({ "key": "eg.rt.minr", "label": crate::i18n::t0("eg.rt.minr"), "value": min_radius_txt }),
+    ];
+    if width > 0.0 {
+        let cut = r.get("cut").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        let fill = r.get("fill").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        summary
+            .push(json!({ "key": "eg.rt.cut", "label": crate::i18n::t0("eg.rt.cut"), "value": crate::units::volume_text(cut, unit, 0) }));
+        summary.push(
+            json!({ "key": "eg.rt.fill", "label": crate::i18n::t0("eg.rt.fill"), "value": crate::units::volume_text(fill, unit, 0) }),
+        );
+    }
+    let rows: Vec<Value> = path
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            let d = prof.get(i).map_or(f64::NAN, |x| x.0);
+            json!([
+                (i.saturating_add(1)).to_string(),
+                crate::units::fixed(p.x, 1),
+                crate::units::fixed(p.y, 1),
+                crate::units::fixed(p.z, 2),
+                crate::units::fixed(d, 0)
+            ])
+        })
+        .collect();
+    json!({
+        "ok": true,
+        "statusKey": "eg.rt.done",
+        "status": status,
+        "result": r,
+        "profile": ui_profile(&path),
+        "summary": summary,
+        "points": rows,
+        "csv": ui_csv(&path),
+    })
+}
+
+/// The PIs of an alignment made from a route (`eg-ui.js` `makeAlignment`): every route point, with the radius at an
+/// interior bend when `radius > 0` clamped to what the two legs allow (`min(R, min(l1, l2) / (2 tan(d / 2)))`, d the
+/// deflection), rounded to two decimals as `Number(fixed(r, 2))`; the ends and a straight bend carry 0.
+pub fn ui_alignment_pis(path: &[Pt3], radius: f64) -> Vec<Value> {
+    path.iter()
+        .enumerate()
+        .map(|(i, q)| {
+            let mut rad = 0.0;
+            if i > 0 && i + 1 < path.len() && radius > 0.0 {
+                let a = path[i - 1];
+                let b = path[i + 1];
+                let l1 = (q.x - a.x).hypot(q.y - a.y);
+                let l2 = (b.x - q.x).hypot(b.y - q.y);
+                let t1 = (q.y - a.y).atan2(q.x - a.x);
+                let t2 = (b.y - q.y).atan2(b.x - q.x);
+                let mut d = (t2 - t1).abs();
+                if d > std::f64::consts::PI {
+                    d = 2.0 * std::f64::consts::PI - d;
+                }
+                rad = if d > 1e-6 { radius.min(l1.min(l2) / (2.0 * (d / 2.0).tan())) } else { 0.0 };
+            }
+            json!({ "x": q.x, "y": q.y, "r": crate::js::str_to_number(&crate::units::fixed(rad, 2)) })
+        })
+        .collect()
+}
+
+/// The route tool's finish (`eg-ui.js` `finish` on `eg-route`): the first and last clicked points become the dialog's
+/// start / end, each rounded to three decimals (`Number(fixed(v, 3))`); fewer than two points give `None`.
+pub fn ui_ends_from_tool(pts: &[(f64, f64)]) -> Option<[f64; 4]> {
+    let _ = pts.get(1)?;
+    let first = pts.first()?;
+    let last = pts.last()?;
+    let f = |v: f64| crate::js::str_to_number(&crate::units::fixed(v, 3));
+    Some([f(first.0), f(first.1), f(last.0), f(last.1)])
+}

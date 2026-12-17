@@ -32,6 +32,9 @@ CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `
 
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Best-route dialog model** (`FP14.civilcraft.70`): ui_state / ui_points / ui_options / ui_run (status, summary, points,
+  profile, CSV) / failure keys / ui_alignment_pis / ui_ends_from_tool for eg-ui's best route window; 3 tests; the UI
+  compile check still hits the host's rustc SIGSEGV (pending).
 - **Template manager window** (`FP14.civilcraft.69`): civil.templates (open / off / apply a file, one undo step),
   civil.templates.save and the Templates window; UI check pending (rustc SIGSEGV).
 - **Template file applied to the project** (`FP14.civilcraft.68`): projectTemplatesFile and applyTemplatesFile (replace /
