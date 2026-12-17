@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Presence overlay drawing, done (FP14.takeoffcraft.170).** `presenceoverlay::draw_presence`: dashed selection boxes,
+  arrow pointers with clamped labels, the away list at the top right. Open: calling it from a view with live presence,
+  and the camera glyphs.
+
 - **Presence overlay geometry, done (FP14.takeoffcraft.169).** `presence_arrow`, `label_place`, `camera_label_x`; 12
   live_presence tests pass. Open: the egui overlay drawing that uses them.
 
