@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.164: TakeoffCraft's threeFollow camera snap/apply (`three_follow_snap`/`three_follow_apply`); 4 live_follow tests pass.
 - 2026-12-17 FP14.takeoffcraft.163: TakeoffCraft's autosave heartbeats + live-session checks (live_sessions/orphans in autosave_offer); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.162: TakeoffCraft's recovery dialog wired (autosave_offer + recovery_window, Recover/Discard/Discard all/Not now); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.161: TakeoffCraft's autosave wired into the takeoff (`autosave_tick` from `sync_takeoff`: journal follow, change wait, due writes); lib check clean.

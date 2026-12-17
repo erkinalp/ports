@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: three follow camera
+
+- **`threeFollow` camera snap/apply (FP14.takeoffcraft.164).** `live_follow::{three_follow_snap, three_follow_apply}` are
+  `threeFollow({camera, controls, scale})`'s pure side in `live-follow.js`: the camera state as a 3D view body (eye
+  and target divided by the three units per model unit; up; orthographic `o`/`z` or a finite `f`) and a view body back
+  to the camera's eye and target (times the scale; up; an orthographic zoom or a perspective fov when the body carries
+  them); a new live_follow test pinned to the JS module under node (4 pass). `cargo check -p cc-ui-egui --lib` clean.
+  Open: the three.js camera/controls callbacks in the app.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave heartbeats
 
 - **Autosave heartbeats and live-session checks (FP14.takeoffcraft.163).** The takeoff's autosave writes a heartbeat

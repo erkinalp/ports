@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **threeFollow camera snap/apply, done (FP14.takeoffcraft.164).** `live_follow::three_follow_snap` and
+  `three_follow_apply` (the 3D view body ↔ camera eye/target, up, ortho zoom or fov); 4 live_follow tests pass. Open:
+  the three.js camera/controls callbacks in the app.
+
 - **Autosave heartbeats and live-session checks, done (FP14.takeoffcraft.163).** A heartbeat per tick; the offer keeps
   the running sessions' copies out (45 s), prunes past 30 days / 20 per app and stopped heartbeats. Open: the web store.
 
