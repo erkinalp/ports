@@ -106,6 +106,27 @@ impl TakeoffMode {
                 Ok(r) => self.commit_item(&id, o(vec![(field, json!(r))]), if field == "mat" { "undo.item.mat" } else { "undo.item.lab" }),
                 Err(e) => self.fail(e),
             },
+            "qty" | "given" => {
+                let x = text.replace(',', "");
+                let Ok(v) = x.trim().parse::<f64>() else { return self.fail(t("item.qty.err")) };
+                if !v.is_finite() || !(0.0..=1e12).contains(&v) {
+                    return self.fail(t("item.qty.err"));
+                }
+                let key = if field == "given" { "given" } else { "qty" };
+                self.commit_item(&id, o(vec![(key, json!(v))]), if field == "given" { "undo.item.qty" } else { "undo.item.qty" })
+            }
+            "area" => {
+                let x = text.trim();
+                let ok = x.is_empty() || (x.len() <= 40 && x.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-')));
+                if !ok {
+                    return self.fail(t("err.area.none"));
+                }
+                self.commit_item(&id, o(vec![("area", if x.is_empty() { Value::Null } else { json!(x) })]), "undo.item.area")
+            }
+            "note" => {
+                let x: String = text.trim().chars().take(400).collect();
+                self.commit_item(&id, o(vec![("note", if x.is_empty() { Value::Null } else { json!(x) })]), "undo.item.edit")
+            }
             "csi" => {
                 let x = text.split_whitespace().collect::<Vec<_>>().join(" ");
                 if !x.is_empty() && !cc_takeoff::model::csi_ok(Some(&json!(x))) {
