@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: autosave document state
+
+- **Autosave document state (FP14.markupcraft.132).** `autosave::MarkupDoc` holds the doc state, journal, meta, base/rec
+  with `changed`/`save`/`rename`/`clean`/`close`; a twenty-first autosave test passes (21 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: writeJournal driver
 
 - **writeJournal driver (FP14.markupcraft.131).** `put_big`/`put_big_with`/`get_big`/`del_big`/`del_record_data`/`del_record`
