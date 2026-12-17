@@ -9,11 +9,23 @@ use crate::pdfview::PdfView;
 
 impl PdfView {
     pub fn forms_act(&mut self, name: &str) -> Result<(), String> {
+        if let Some(rest) = name.strip_prefix("fill:") {
+            let (field, raw) = rest.split_once('=').ok_or("markup.forms: fill:NAME=VALUE")?;
+            let value: serde_json::Value = serde_json::from_str(raw).unwrap_or_else(|_| serde_json::Value::String(raw.to_string()));
+            let (bytes, filled, failed) = cc_io_markup::forms_write::fill_form_bytes(&self.cur.bytes, &[(field.to_string(), value)])
+                .ok_or("markup.forms: the current file is not a readable PDF")?;
+            if !failed.is_empty() {
+                return Err(format!("markup.forms: cannot fill {}", failed.join(", ")));
+            }
+            self.cur.bytes = std::sync::Arc::new(bytes);
+            self.tools.message = format!("Filled {filled} field{}.", if filled == 1 { "" } else { "s" });
+            return Ok(());
+        }
         match name {
             "open" => self.tools.forms_open = true,
             "close" => self.tools.forms_open = false,
             "toggle" => self.tools.forms_open = !self.tools.forms_open,
-            other => return Err(format!("markup.forms: unknown action {other} (open, close, toggle)")),
+            other => return Err(format!("markup.forms: unknown action {other} (open, close, toggle, fill:NAME=VALUE)")),
         }
         Ok(())
     }
