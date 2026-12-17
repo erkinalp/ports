@@ -28,6 +28,7 @@
 #![allow(clippy::cast_precision_loss)]
 
 pub mod annots;
+pub mod forms_read;
 pub mod image;
 pub mod jsdoc;
 pub mod libdoc;
