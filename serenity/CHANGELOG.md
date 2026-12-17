@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: journal record bookkeeping
+
+- **Journal record bookkeeping (FP14.markupcraft.130).** `JOURNAL_SUFFIX`/`JOURNAL_FORMAT`, `journal_base_record`,
+  `journal_delta_record`, `journal_base_written` and `journal_delta_written` port writeJournal's index records and base
+  state; a nineteenth autosave test passes (19 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: author name cleaner
 
 - **Author name cleaner (FP14.markupcraft.129).** `markupsettings::clean_author_name` port `useAccount`/the name box's

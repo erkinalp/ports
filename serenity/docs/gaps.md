@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Journal record bookkeeping, done (FP14.markupcraft.130).** journal records/base state helpers; 19 tests pass.
 - **Author name cleaner, done (FP14.markupcraft.129).** `clean_author_name`; 2 markupsettings tests pass. Open: Settings dialog DOM.
 - **Note adoption remainders, done (FP14.markupcraft.128).** `adopt_lists`; 7 tests pass. Open: Notes UI/file store.
 - **Settings clean/defaults, done (FP14.markupcraft.127).** `clean_settings` + CONTRAST/WEIGHTS; test passes. Open: Settings dialog DOM.
