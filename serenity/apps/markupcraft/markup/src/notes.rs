@@ -65,3 +65,13 @@ pub fn notes_on_sheet<'a>(markups: &'a [Markup], sheet: &str) -> Vec<&'a Markup>
 pub fn adopt_all(keychain: &Keychain, blobs: &[Value]) -> Vec<Markup> {
     blobs.iter().flat_map(|b| adopt_blob(keychain, b)).collect()
 }
+
+/// `packFor` without a host store: the note markups as JSON and `sealed` plus one new private blob.
+pub fn pack_for(markups: &[Markup], writer: &str, keychain: &mut Keychain, sealed: &[Value]) -> Result<Value, String> {
+    let p = pack_notes(markups, writer, keychain)?;
+    let mut all = sealed.to_vec();
+    if let Some(b) = p.blob {
+        all.push(b);
+    }
+    Ok(json!({"notes": p.notes.iter().map(markup_value).collect::<Vec<_>>(), "sealed": all}))
+}

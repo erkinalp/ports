@@ -56,3 +56,18 @@ fn notes_filter_by_sheet_and_adopt_all() {
     assert_eq!(notes_on_sheet(&all, "a:0").len(), 2);
     assert_eq!(notes_on_sheet(&all, "b:0").len(), 1);
 }
+
+#[test]
+fn pack_for_keeps_the_old_sealed_blobs() {
+    use cc_markup::notes::pack_for;
+    let mut store = Mem(None);
+    let mut rng = Rng;
+    let mut kc = Keychain::new(&mut store, &mut rng);
+    assert_eq!(kc.unlock("correct horse battery staple", true, &[]).get("ok").and_then(Value::as_bool), Some(true));
+    let m = markup_from_value(&json!({"type":"note","scope":"private","text":"new"}));
+    let old = json!({"f":"cc-private-notes","v":1,"it":600000,"salt":"AAAAAAAAAAAAAAAAAAAAAA==","iv":"AAAAAAAAAAAAAAAA","ct":"AQID"});
+    let out = pack_for(&[m], "Ada", &mut kc, std::slice::from_ref(&old)).unwrap_or_default();
+    assert_eq!(out.get("notes").and_then(Value::as_array).map(Vec::len), Some(0));
+    assert_eq!(out.get("sealed").and_then(Value::as_array).map(Vec::len), Some(2));
+    assert_eq!(out["sealed"][0], old);
+}
