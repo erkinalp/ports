@@ -195,6 +195,44 @@ impl MemoryStore {
         self.beats.remove(&format!("{app}:{session}"));
     }
 
+    /// `records()`: the copies of an app, plain ones and journals (the journal's records carry the app `<app>~j`).
+    pub fn records(&self, app: &str) -> Vec<Value> {
+        let mut out = self.index(app);
+        out.extend(self.index(&format!("{app}~j")));
+        out
+    }
+
+    /// `load(rec)`: one copy with its data (None when it is gone — another tab recovered or discarded it): the index
+    /// record as `publicRec` shows it plus `data`, and a journal's `segments` (oldest first, ending at the last whole
+    /// state before a missing change).
+    pub fn load_record(&self, app: &str, key: &str) -> Option<Value> {
+        let idx = self.records(app).into_iter().find(|r| jv::str(r.get("key")) == Some(key))?;
+        let journal = idx.get("journal").is_some_and(|v| jv::truthy(Some(v)));
+        let dk = data_key(&idx);
+        let data = if journal { self.get_big(&dk)? } else { self.data.get(&dk)?.clone() };
+        let mut out = public_rec(&idx);
+        let Some(o) = out.as_object_mut() else { return None };
+        o.insert("data".into(), data);
+        if journal {
+            let mut segs: Vec<Value> = Vec::new();
+            let n = count_of(idx.get("segs"));
+            for i in 0..n {
+                let Some(seg) = self.get_big(&seg_key(&idx, i)) else { break };
+                segs.push(seg);
+            }
+            o.insert("segments".into(), Value::Array(segs));
+        }
+        Some(out)
+    }
+
+    /// `discard(rec)`: remove a copy (recovered, or discarded by the person).
+    pub fn discard(&mut self, app: &str, key: &str) {
+        match self.records(app).into_iter().find(|r| jv::str(r.get("key")) == Some(key)) {
+            Some(idx) => self.del_record(&idx),
+            None => self.del(key),
+        }
+    }
+
     /// `putBig(store, key, data, size)`: write a payload, split into parts when it is big. → the number of parts
     /// (0 = written whole).
     pub fn put_big(&mut self, key: &str, data: &Value, size: f64) -> usize {

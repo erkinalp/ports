@@ -175,3 +175,40 @@ fn deleting_a_journal_record_removes_its_change_and_base_parts() {
     assert_eq!(s.get_data(&sk), None);
     assert_eq!(s.get_data(&part_key(&sk, 0)), None);
 }
+
+#[test]
+fn records_load_and_discard_recover_a_copy() {
+    let mut s = MemoryStore::default();
+    // a plain copy
+    s.put_index(
+        json!({"key":"takeoff:s1:d1","app":"takeoff","session":"s1","doc":"d1","name":"Kitchen","savedAt":100.0,"size":4.0,"format":1}),
+    );
+    s.put_data("takeoff:s1:d1", json!({"x": 1}));
+    // a journal copy: its index record is under takeoff~j, its base carries generation 2 and is split in parts
+    let j = json!({"key":"takeoff:s2:d2","app":"takeoff~j","session":"s2","doc":"d2","name":"House","savedAt":200.0,"size":8.0,"format":1,"journal":true,"gen":2,"segs":2,"parts":1});
+    s.put_index(j.clone());
+    s.put_data("takeoff:s2:d2@2", json!({"kind":"chunks","__parts":1,"__field":"chunks"}));
+    s.put_data("takeoff:s2:d2@2~p0", json!([["k:name", "\"House\""]]));
+    s.put_data("takeoff:s2:d2@2#0", json!({"kind":"chunks-delta","v":1,"set":[],"del":[]}));
+    // segment 1 is missing: the copy ends at the last whole state before it
+    assert_eq!(s.records("takeoff").len(), 2);
+    let plain = s.load_record("takeoff", "takeoff:s1:d1").unwrap_or(json!(null));
+    assert_eq!(plain["data"], json!({"x": 1}));
+    assert_eq!(plain["name"], "Kitchen");
+    let jl = s.load_record("takeoff", "takeoff:s2:d2").unwrap_or(json!(null));
+    assert_eq!(jl["app"], "takeoff");
+    assert_eq!(jl["data"]["chunks"], json!([["k:name", "\"House\""]]));
+    assert_eq!(jl["segments"].as_array().map(Vec::len), Some(1));
+    // a base with a missing part is gone
+    s.put_data("takeoff:s2:d2@2", json!({"kind":"chunks","__parts":2,"__field":"chunks"}));
+    assert_eq!(s.load_record("takeoff", "takeoff:s2:d2"), None);
+    // discard removes the copy: a plain one's index and data, a journal's changes and base/parts
+    s.discard("takeoff", "takeoff:s1:d1");
+    assert!(s.get_data("takeoff:s1:d1").is_none());
+    s.discard("takeoff", "takeoff:s2:d2");
+    assert_eq!(s.load_record("takeoff", "takeoff:s2:d2"), None);
+    assert!(s.records("takeoff").is_empty());
+    assert!(s.get_data("takeoff:s2:d2@2").is_none());
+    assert!(s.get_data("takeoff:s2:d2@2~p0").is_none());
+    assert!(s.get_data("takeoff:s2:d2@2#0").is_none());
+}
