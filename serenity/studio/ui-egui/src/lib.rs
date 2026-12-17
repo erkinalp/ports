@@ -106,6 +106,7 @@ pub mod livestate;
 pub mod markuparc;
 pub mod markupbatch;
 pub mod markupbcf;
+pub mod markupclass;
 pub mod markupchest;
 pub mod markupcompare;
 pub mod markupedit;
