@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: eased presence pointers
+
+- **Eased presence pointers (FP14.takeoffcraft.173).** The sheet view now drives
+  `cc_takeoff::live_presence::OverlayState::frame` (τ 70 ms, this view 2D so no cameras) over the other people's
+  presence each frame (`UiApp` keeps the state and the last frame's time), so their pointers glide as in
+  `live-presence.js`; the eased points go to `presenceoverlay::draw_presence`. `cargo check -p cc-ui-egui --lib`
+  clean. Open: the camera glyphs (3D views).
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: presence over the sheet
 
 - **Presence overlay wired into the sheet view (FP14.takeoffcraft.172).** The central view now draws the live presence
