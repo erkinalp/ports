@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Temperature display mode, done (FP14.takeoffcraft.87).** `temp_mode` affects bare item temperature input,
+  `takeoff.temp` sets it and `takeoffcraft.tempShow` persists it; lib check clean. Open: the full follow-the-unit-star
+  `tempMode` rule.
 - **Review bar unseen marks, done (FP14.takeoffcraft.86).** `next_flag`/`flag_count` include unseen marks (not under
   handover) and `next_flag` calls `mark_seen`; lib check clean.
 - **Review-seen model, done (FP14.takeoffcraft.85).** `mark_seen`/`is_seen` and `takeoff.review seen/counts`; test

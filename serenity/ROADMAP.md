@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.87: TakeoffCraft's temperature display mode (`takeoff.temp`, `takeoffcraft.tempShow`); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.86: TakeoffCraft's review bar/next flag now includes unseen marks and marks shown marks seen; lib check clean.
 - 2026-12-17 FP14.takeoffcraft.85: TakeoffCraft's review-seen model/commands (`mark_seen`/`is_seen`, `takeoff.review`); tests pass.
 - 2026-12-17 FP14.takeoffcraft.84: TakeoffCraft's temperature parse/format helpers and item temp field (`item_note` 3 tests); lib check clean.

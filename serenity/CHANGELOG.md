@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: temperature display mode
+
+- **Temperature display mode (FP14.takeoffcraft.87).** `TakeoffMode.temp_mode` (degc | degf) drives the bare value used
+  by `item_field("temp")`; `takeoff.temp degc|degf` sets it; `UiApp.tk_temp` persists it as `takeoffcraft.tempShow`
+  (only when non-default) and seeds open takeoffs. `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: review bar includes unseen marks
 
 - **Review bar / next flag (FP14.takeoffcraft.86).** `next_flag` and `flag_count` now include marks nobody has seen yet
