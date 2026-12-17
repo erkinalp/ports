@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room payload builders
+
+- **Class-room payload builders (FP14.markupcraft.188).** `snap_payloads`, `big_payload`, `thumb_payload`, `help_payload`
+  port the sealed S/B/T/H shapes; lib check clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room panel wired
 
 - **Class-room panel wired (FP14.markupcraft.187).** `UiApp` gains `class_ui`; `markupclass::live_panel` builds the
