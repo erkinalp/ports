@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Class-room snapshot inflate, done (FP14.markupcraft.180).** finish_snapshot; lib check clean. Open: controller/panel.
 - **Class-room sealed edits, done (FP14.markupcraft.179).** SealedEdits; lib check clean. Open: controller/panel.
 - **Class-room route decisions, done (FP14.markupcraft.178).** route_mode/shared helpers; lib check clean.
 - **Class-room foreign routing, done (FP14.markupcraft.177).** foreign_route; lib check clean. Open: controller/panel.

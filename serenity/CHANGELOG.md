@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room snapshot inflate
+
+- **Class-room snapshot inflate (FP14.markupcraft.180).** `live_classroom::finish_snapshot` inflates a deflate snapshot
+  (512 MB cap) and takes it as the copy; lib check clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room sealed edits
 
 - **Class-room sealed edits (FP14.markupcraft.179).** `live_classroom::SealedEdits` keeps x/ops/inv, drops the oldest
