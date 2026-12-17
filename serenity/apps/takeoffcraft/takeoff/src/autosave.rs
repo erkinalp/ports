@@ -193,3 +193,18 @@ impl MemoryStore {
         self.beats.remove(&format!("{app}:{session}"));
     }
 }
+
+/// `liveSessions`'s heartbeat branch: this session plus every beat fresher than `stale` (when Web Locks are absent).
+pub fn live_sessions(beats: &[Value], now: f64, stale: f64, session: &str) -> Vec<String> {
+    let mut out: Vec<String> = vec![session.to_string()];
+    for b in beats {
+        let t = b.get("beat").and_then(Value::as_f64).unwrap_or(f64::NEG_INFINITY);
+        if now - t < stale
+            && let Some(s) = b.get("session").and_then(Value::as_str)
+            && !out.iter().any(|x| x == s)
+        {
+            out.push(s.to_string());
+        }
+    }
+    out
+}

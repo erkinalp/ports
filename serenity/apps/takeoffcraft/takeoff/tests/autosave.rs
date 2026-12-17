@@ -69,3 +69,11 @@ fn memory_store_keeps_index_data_and_beats() {
     assert!(s.index("takeoff").is_empty());
     assert_eq!(s.get_data("k1"), None);
 }
+
+#[test]
+fn live_sessions_count_fresh_beats_only() {
+    use cc_takeoff::autosave::live_sessions;
+    let beats = vec![json!({"session":"a","beat":950.0}), json!({"session":"b","beat":100.0}), json!({"session":"c","beat":901.0})];
+    let live = live_sessions(&beats, 1000.0, 100.0, "me");
+    assert_eq!(live, vec!["me".to_string(), "a".to_string(), "c".to_string()]);
+}
