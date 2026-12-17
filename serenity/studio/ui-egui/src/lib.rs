@@ -155,6 +155,7 @@ pub mod pdfview;
 pub mod picmesh;
 pub mod plotdlg;
 pub mod popfit;
+pub mod presenceoverlay;
 pub mod printdlg;
 pub mod problems;
 pub mod qr;
