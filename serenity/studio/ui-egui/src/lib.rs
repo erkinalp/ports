@@ -617,6 +617,8 @@ pub struct UiApp {
     /// TakeoffCraft's Snap and Snap to 45° (takeoffcraft.js `takeoffcraft.settings` snap / snap45: per viewer, kept
     /// between runs): (snap on, 45° without Shift)
     pub tk_snap: (bool, bool),
+    /// TakeoffCraft's Settings › Units lists (`cc-units`), kept between runs
+    pub tk_units: cc_takeoff::unitprefs::UnitPrefs,
     /// TakeoffCraft's model takeoff window (takeoffmodel.rs: an IFC read through cc-io-ifc, the panel model, the 3D
     /// preview and the Add import behind `takeoff.model.*`)
     pub model_takeoff: takeoffmodel::ModelTakeoff,
@@ -793,6 +795,7 @@ impl Default for UiApp {
             cv_prefs: serde_json::Value::Null,
             dc_prefs: serde_json::Value::Null,
             tk_snap: (true, false),
+            tk_units: cc_takeoff::unitprefs::UnitPrefs::default(),
             model_takeoff: takeoffmodel::ModelTakeoff::default(),
             cut3: (false, 0.5),
             sel3: None,
@@ -2676,6 +2679,7 @@ impl UiApp {
         // what the open sheets' Snap / Snap to 45° are now is what is kept
         if let Some(p) = self.pdf.as_ref() {
             self.tk_snap = (!p.takeoff.snap.off, p.takeoff.snap.s45);
+            self.tk_units = p.takeoff.unit_prefs.clone();
         }
         if !self.held.is_empty() {
             ctx.request_repaint();
