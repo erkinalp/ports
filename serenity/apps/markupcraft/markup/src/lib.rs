@@ -77,6 +77,7 @@ pub mod issuelog_host;
 pub mod journal;
 pub mod js;
 pub mod json;
+pub mod lasso_core;
 pub mod lencalc;
 pub mod link;
 pub mod md_blocks;
