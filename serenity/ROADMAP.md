@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.97: TakeoffCraft's autosave interval/size/key helpers (`autosave.rs`); test passes.
 - 2026-12-17 FP14.takeoffcraft.96: TakeoffCraft's split-view geometry (`viewports.rs`, pane boxes/seeds/Split); test passes.
 - 2026-12-17 FP14.takeoffcraft.95: TakeoffCraft's text imports for quantities/tag-schedule/supply/carbon; lib check clean.
 - 2026-12-17 FP14.takeoffcraft.94: TakeoffCraft's carbon item selection links; lib check clean.

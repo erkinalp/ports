@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Autosave helpers, done (FP14.takeoffcraft.97).** interval/size/key helpers from `app-autosave.js`; test passes.
+  Open: IndexedDB stores, Web Locks and the page timer.
 - **Split-view geometry, done (FP14.takeoffcraft.96).** `viewports.rs` pane size/boxes/seeds and `Split`; test passes.
   Open: the stage canvases/active-pane painting.
 - **Text imports, done (FP14.takeoffcraft.95).** `text:` input for quantities, tag schedule, supply and carbon joins
