@@ -487,6 +487,83 @@ pub fn write_journal(
     }
 }
 
+/// The takeoff's autosave document (`takeoffcraft.js`: `autosave.doc({ id: 'takeoff', name, journal })` with its model
+/// change hook): the timing state, the journal, the meta beside the copy, the recovery record and the base state, and
+/// the writes through a [`Store`]. The timers, the recovery dialog and the model change hook are the host's: `changed`
+/// says how long to wait, `save` writes now, `clean`/`close` drop the copy.
+pub struct TakeoffDoc {
+    pub app: String,
+    pub session: String,
+    pub id: String,
+    pub state: DocState,
+    pub journal: crate::journal::ChunkJournal,
+    pub meta: Option<Value>,
+    pub base: Option<Value>,
+    pub rec: Option<Value>,
+}
+
+impl TakeoffDoc {
+    pub fn new(app: &str, session: &str, id: &str, name: &str, journal: crate::journal::ChunkJournal, meta: Option<Value>) -> Self {
+        let mut state = DocState::default();
+        state.rename(name);
+        TakeoffDoc { app: app.to_string(), session: session.to_string(), id: id.to_string(), state, journal, meta, base: None, rec: None }
+    }
+
+    /// The model changed: a new revision and the wait to schedule (None for a closed doc).
+    pub fn changed(&mut self, now: f64, delay: f64, max_wait: f64) -> Option<f64> {
+        self.state.changed(now).then(|| self.state.wait(now, delay, max_wait))
+    }
+
+    /// `save()`: write the copy now (if changed) — the journal write, then the timing state marked saved for the
+    /// revision that was current. None when nothing was written.
+    pub fn save(&mut self, store: &mut dyn Store, now: f64, generation: &str) -> Option<Value> {
+        if self.state.closed || !self.state.dirty {
+            return None;
+        }
+        let rev = self.state.rev;
+        let meta = self.meta.clone().unwrap_or(Value::Null);
+        let name = self.state.name.clone();
+        let w = write_journal(
+            store,
+            &mut self.journal,
+            &self.app,
+            &self.session,
+            &self.id,
+            &name,
+            &meta,
+            &mut self.base,
+            &mut self.rec,
+            now,
+            generation,
+        )?;
+        self.state.saved(rev, now);
+        Some(w)
+    }
+
+    /// `rename(name)`: the copy's name follows the document.
+    pub fn rename(&mut self, name: &str) {
+        self.state.rename(name);
+    }
+
+    /// `clean()`: the document matches a file again — the copy goes (its record and data), the timing state is clean
+    /// and a new generation invalidates writes in flight.
+    pub fn clean(&mut self, store: &mut dyn Store) -> u64 {
+        let g = self.state.clean();
+        if let Some(r) = self.rec.take() {
+            del_record(store, &r);
+        }
+        self.base = None;
+        g
+    }
+
+    /// `close()`: closed or discarded on purpose — clean, then closed (no more changes).
+    pub fn close(&mut self, store: &mut dyn Store) -> u64 {
+        let g = self.clean(store);
+        self.state.closed = true;
+        g
+    }
+}
+
 impl Store for MemoryStore {
     fn put_index(&mut self, rec: Value) {
         MemoryStore::put_index(self, rec);
