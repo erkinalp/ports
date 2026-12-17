@@ -167,3 +167,71 @@ fn the_counts() {
     let work = [work_scale(100.0, 50.0, 40.0), work_scale(2.0, 2.0, 40.0), work_scale(100.0, 100.0, 100.0)];
     assert_eq!(stringify(&json!(work)), stringify(&want(r##"[0.4,4,1]"##)));
 }
+
+#[test]
+fn run_count_all_driver() {
+    use cc_takeoff::countall::{CountAll, blank, run_count_all};
+    use cc_takeoff::legend::search_sheet;
+    use cc_takeoff::matchbox::Raster;
+    let img = Raster {
+        w: 5,
+        h: 5,
+        data: vec![0., 0., 0., 0., 0., 0., 0., 1., 0., 0., 0., 1., 1., 1., 0., 0., 0., 1., 0., 0., 0., 0., 0., 0., 0.],
+    };
+    let tpl = json!({"w": 3, "h": 3, "data": [0, 0, 0, 0, 1, 0, 0, 1, 1]});
+    let sheets = vec![json!({"key": "s1", "width": 100, "height": 100}), json!({"key": "s2", "width": 100000, "height": 100000})];
+    let entries = vec![json!({"id": "e1", "name": "Door", "tpl": tpl, "turns": [0, 90]})];
+    let ft_of = |_: &str| -> Option<f64> { None };
+    let rasterize =
+        |sh: &Value, _wt: f64| -> Raster { if sh.get("key").and_then(Value::as_str) == Some("s2") { img.clone() } else { img.clone() } };
+    let unit = |_sh: &Value, _wt: f64, x: f64, y: f64| -> (f64, f64) { (x, y) };
+    let search = |im: &Raster, jobs: &[Value]| -> Value { search_sheet(im, jobs, None, Some([0.4, 2.5]), 0) };
+    let on_progress = |_p: f64, _k: &str| {};
+    let stop = || true;
+    let now = || 1.0;
+    let c = CountAll {
+        sheets: &sheets,
+        entries: &entries,
+        w: 1.0,
+        legend: None,
+        ft_of: &ft_of,
+        rasterize: &rasterize,
+        unit: &unit,
+        search: &search,
+        on_progress: &on_progress,
+        stop: &stop,
+        any_angle: false,
+        now_ms: &now,
+        parallel: 1,
+    };
+    let out = run_count_all(&c);
+    assert_eq!(out.get("stopped"), Some(&json!(true)));
+    assert_eq!(out.get("searched"), Some(&json!(0)));
+    let stop2 = || false;
+    let c2 = CountAll {
+        sheets: &sheets[..1],
+        entries: &entries,
+        w: 1.0,
+        legend: None,
+        ft_of: &ft_of,
+        rasterize: &rasterize,
+        unit: &unit,
+        search: &search,
+        on_progress: &on_progress,
+        stop: &stop2,
+        any_angle: false,
+        now_ms: &now,
+        parallel: 1,
+    };
+    let out2 = run_count_all(&c2);
+    assert_eq!(out2.get("searched"), Some(&json!(1)));
+    let hits = out2.get("hits").and_then(Value::as_array).cloned().unwrap_or_default();
+    assert_eq!(hits.len(), 2);
+    assert_eq!(hits[0].get("entry").and_then(Value::as_str), Some("e1"));
+    assert_eq!((hits[0].get("x").and_then(Value::as_f64), hits[0].get("y").and_then(Value::as_f64)), (Some(1.0), Some(0.0)));
+    // blank clears the box
+    let mut im = img.clone();
+    blank(&mut im, &json!({"x": 1, "y": 0, "w": 2, "h": 3}), 0.0);
+    assert_eq!(im.data[1], 0.0);
+    assert_eq!(im.data[2], 0.0);
+}
