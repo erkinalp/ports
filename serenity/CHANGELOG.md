@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: classroom msgpack lengths
+
+- **Classroom msgpack lengths (FP14.markupcraft.112).** `live_classroom::msgpack_len` measures an ops value as the JS
+  `pack()` writes it, and `ClassStore` now uses it instead of JSON bytes (closing the earlier spec gap); a fifth
+  live_classroom test passes (5 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: clean-copy note stripping
 
 - **Clean-copy note stripping (FP14.markupcraft.111).** `notes::clean_copy` removes note/private markups for "Save a clean
