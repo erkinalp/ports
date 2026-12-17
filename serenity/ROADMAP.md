@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.174: MarkupCraft's class-room room-key helpers; lib check clean.
 - 2026-12-17 FP14.markupcraft.173: MarkupCraft's follow chip; lib check clean.
 - 2026-12-17 FP14.markupcraft.172: MarkupCraft's class-room roster helpers; 6 live_classroom tests pass.
 - 2026-12-17 FP14.markupcraft.171: MarkupCraft's live follow/stop buttons; lib check clean.

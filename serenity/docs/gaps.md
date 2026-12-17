@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Class-room room-key helpers, done (FP14.markupcraft.174).** hex/unhex/room_key; lib check clean.
 - **Follow chip, done (FP14.markupcraft.173).** Follow/Stop chip; lib check clean.
 - **Class-room roster helpers, done (FP14.markupcraft.172).** roster/counts/can_start; 6 tests pass. Open: panel/controller.
 - **Live follow/stop buttons, done (FP14.markupcraft.171).** Live window buttons + LiveView follow methods; lib check clean. Open: chip.
