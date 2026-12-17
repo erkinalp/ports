@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Follow chip, done (FP14.takeoffcraft.185).** Top-left chip while following (Following/note + Stop) or when a leader
+  asks (asks + Follow); the button changes the tracker. Open: the class room's own list.
+
 - **Follow tick wired, done (FP14.takeoffcraft.184).** `FollowView` trait; `follow_mine`/`follow_step2d`/
   `follow_go_space`; `follow_tick` each frame from the sheet view. Open: the follow chip (Stop) and the class room's
   list.

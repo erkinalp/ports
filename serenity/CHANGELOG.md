@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: follow chip
+
+- **Follow chip (FP14.takeoffcraft.185).** `PdfView::follow_chip` draws `attachFollow`'s chip at the top left of the
+  sheet view in the person's colour: "Following {name}" (or the tracker's note: on another sheet / cannot follow) with
+  Stop, or, when a leader asks everyone to follow, "{name} asks everyone to follow" with Follow; the button stops
+  following or follows the leader (`follow(leader, true)`). `UiApp` calls it after the follow tick.
+  `cargo check -p cc-ui-egui --lib` clean. Open: the class room's own list/panel.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: follow tick
 
 - **Follow tick wired (FP14.takeoffcraft.184).** `live_follow` gains the `FollowView` trait (`has_apply`, `mine`,
