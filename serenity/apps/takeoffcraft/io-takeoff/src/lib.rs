@@ -20,6 +20,7 @@
 #![allow(clippy::neg_cmp_op_on_partial_ord, clippy::cast_precision_loss)]
 
 pub mod bidsheets;
+pub mod cadpdf;
 pub mod embed;
 pub mod export;
 pub mod glb;
