@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: path tool state
+
+- **Path tool state (FP14.takeoffcraft.165).** `cc_takeoff::pick_ui::PathTool` is `pick-ui.js`'s Path tool state over
+  the sheet's linework (`pickpath`): `click` (a line near the point, or the loops around it as alternatives; Shift
+  adds unless the seed is staged; another sheet clears the picks), `hover_at`, `cycle` (Tab over candidates or a
+  pick's loops), `trim` (Backspace per segment), `step_gap` (the tolerance steps and the staged picks re-join at it)
+  and `clear_staged`; a new pick_ui test passes. `cargo check -p cc-ui-egui --lib` clean. Open: the Path tool UI
+  (the overlay drawing and the status words) in the app.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: three follow camera
 
 - **`threeFollow` camera snap/apply (FP14.takeoffcraft.164).** `live_follow::{three_follow_snap, three_follow_apply}` are

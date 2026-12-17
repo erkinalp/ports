@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Path tool state, done (FP14.takeoffcraft.165).** `pick_ui::PathTool` (click/hover_at/cycle/trim/step_gap/
+  clear_staged over `pickpath`); 1 pick_ui test passes. Open: the Path tool UI (overlay drawing and status words).
+
 - **threeFollow camera snap/apply, done (FP14.takeoffcraft.164).** `live_follow::three_follow_snap` and
   `three_follow_apply` (the 3D view body ↔ camera eye/target, up, ortho zoom or fov); 4 live_follow tests pass. Open:
   the three.js camera/controls callbacks in the app.
