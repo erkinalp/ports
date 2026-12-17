@@ -30,10 +30,16 @@ pub enum ClassAct {
     Leave,
 }
 
+/// The cards' pictures by room: the image bytes they were made from and their GPU texture (PNG and JPEG decode; a
+/// WebP picture, which the image crate build lacks, keeps the placeholder).
+#[derive(Default)]
+pub struct Thumbs {
+    pub map: std::collections::HashMap<String, (Vec<u8>, egui::TextureHandle)>,
+}
+
 /// The class room panel's UI state: open or not, the controller's mode ("off", "host", "pending", "in", "left"), who
 /// is looked in and whether the teacher helps, the teacher's name and whether a student's file is being helped, and
 /// the teacher's store.
-#[derive(Debug, Clone)]
 pub struct ClassUi {
     pub open: bool,
     pub mode: String,
@@ -42,6 +48,7 @@ pub struct ClassUi {
     pub helper: bool,
     pub host_name: String,
     pub store: ClassStore,
+    pub thumbs: Thumbs,
 }
 
 impl Default for ClassUi {
@@ -54,6 +61,7 @@ impl Default for ClassUi {
             helper: false,
             host_name: String::new(),
             store: ClassStore::default(),
+            thumbs: Thumbs::default(),
         }
     }
 }
@@ -123,6 +131,42 @@ pub fn panel(ctx: &egui::Context, c: &mut ClassUi, rows: &[StudentRow], role: &s
             ui.label(t("live.cr.none"));
         }
         for row in rows {
+            // the card's picture (`card(s)`): the student's thumbnail, 96x60 contained, or its grey placeholder
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(96.0, 60.0), egui::Sense::hover());
+            if let Some(th) = &row.thumb {
+                let bytes: Vec<u8> = th
+                    .get("img")
+                    .and_then(serde_json::Value::as_array)
+                    .map(|a| a.iter().filter_map(serde_json::Value::as_u64).map(|x| x as u8).collect())
+                    .unwrap_or_default();
+                let tw = cc_takeoff::jv::num(th.get("w")).unwrap_or(0.0) as f32;
+                let thh = cc_takeoff::jv::num(th.get("h")).unwrap_or(0.0) as f32;
+                if !bytes.is_empty() && tw > 0.0 && thh > 0.0 {
+                    let stale = c.thumbs.map.get(&row.r).is_none_or(|(b, _)| b != &bytes);
+                    if stale {
+                        if let Ok(img) = image::load_from_memory(&bytes) {
+                            let rgba = img.to_rgba8();
+                            let (iw, ih) = rgba.dimensions();
+                            let color = egui::ColorImage::from_rgba_unmultiplied([iw as usize, ih as usize], rgba.as_raw());
+                            let tex = ui.ctx().load_texture(format!("tk-class-thumb-{}", row.r), color, egui::TextureOptions::LINEAR);
+                            c.thumbs.map.insert(row.r.clone(), (bytes.clone(), tex));
+                        } else {
+                            c.thumbs.map.remove(&row.r);
+                        }
+                    }
+                }
+            }
+            let mut drawn = false;
+            if let Some((_, tex)) = c.thumbs.map.get(&row.r) {
+                let tw = row.thumb.as_ref().and_then(|t| cc_takeoff::jv::num(t.get("w"))).unwrap_or(192.0) as f32;
+                let thh = row.thumb.as_ref().and_then(|t| cc_takeoff::jv::num(t.get("h"))).unwrap_or(120.0) as f32;
+                let k = (96.0 / tw).min(60.0 / thh);
+                ui.put(rect, egui::Image::new((tex.id(), egui::vec2(tw * k, thh * k))));
+                drawn = true;
+            }
+            if !drawn {
+                ui.painter().rect_filled(rect, 2.0, egui::Color32::from_gray(230));
+            }
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
                     ui.label(egui::RichText::new(row.name.clone()).strong());
