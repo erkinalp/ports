@@ -40,6 +40,8 @@ pub struct TakeoffMode {
     pub tagqty: crate::takeofftagqty::TagQtyUi,
     /// the Quantities table's mode: "item" (the estimate) | "sheet" | "area" (`qty-ui.js`'s `app.qtyMode`)
     pub qty_mode: String,
+    /// the CAD "Count from the drawing" dialog (`takeoffcad.rs`)
+    pub cad: crate::takeoffcad::CadUi,
     /// arc mode (R), the pending point on the curve of the 3-Point arc being clicked, the chosen method (the ten
     /// `cc_markup::arc_tool` methods for runs / areas / cut-outs), the inputs given to it so far (sheet points or
     /// numbers) and the handedness of the view's user space (+1 / -1)
@@ -217,6 +219,7 @@ impl TakeoffMode {
             supply: crate::takeoffsupply::SupplyUi::default(),
             tagqty: crate::takeofftagqty::TagQtyUi::default(),
             qty_mode: "item".into(),
+            cad: crate::takeoffcad::CadUi::default(),
             arc_method: "3P".into(),
             arc_got: Vec::new(),
             arc_sign: 1.0,
@@ -850,6 +853,7 @@ impl TakeoffMode {
                         .on(matches!(self.tool, "note" | "cloud" | "highlight")),
                     Tool::new("3d", "box", tr("d3.button")).tip(tr("d3.button.title")),
                     Tool::new("tagqty", "tag", tr("eg915.tool")).tip(tr("eg915.tool.title")),
+                    Tool::new("cadcount", "collection", tr("input.lbl.ribbon.cadcount")).tip(tr("cad.count.needs")),
                 ],
             },
             ToolGroup { label: tr("group.edit"), tools: edit },
@@ -901,6 +905,7 @@ impl TakeoffMode {
             }
             "3d" => self.want_3d = true,
             "tagqty" => self.tagqty.open = true,
+            "cadcount" => self.cad.open = true,
             "live" => self.want_live = true,
             _ => {}
         }

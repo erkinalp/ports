@@ -42,6 +42,7 @@ pub mod bundle_plan;
 pub mod bundle_read;
 pub mod bundle_standards;
 pub mod bundle_zip;
+pub mod cad_ui;
 pub mod cadcount;
 pub mod cadgeom;
 pub mod cadmarks;

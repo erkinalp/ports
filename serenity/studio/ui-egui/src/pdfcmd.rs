@@ -406,6 +406,30 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             }
             Ok(())
         }
+        "takeoff.cad" => {
+            let (k, rest) = name.as_str().split_once(':').unwrap_or((name.as_str(), ""));
+            match k {
+                "open" => p.takeoff.cad.open = true,
+                "close" => p.takeoff.cad.open = false,
+                "tab" => {
+                    if !matches!(rest, "block" | "shape" | "text") {
+                        return Err("takeoff.cad: tab = block | shape | text".into());
+                    }
+                    p.takeoff.cad.count.tab = rest.to_string();
+                }
+                "scope" => {
+                    if !matches!(rest, "sheet" | "drawing") {
+                        return Err("takeoff.cad: scope = sheet | drawing".into());
+                    }
+                    p.takeoff.cad.count.scope = rest.to_string();
+                }
+                "block" => p.takeoff.cad.count.block = Some(rest.to_string()),
+                "text" => p.takeoff.cad.count.text = rest.to_string(),
+                "target" => p.takeoff.cad.count.target = rest.to_string(),
+                other => return Err(format!("takeoff.cad: unknown action {other} (open, close, tab, scope, block, text, target)")),
+            }
+            Ok(())
+        }
         "takeoff.supply" => {
             let (k, _rest) = name.as_str().split_once(':').unwrap_or((name.as_str(), ""));
             match k {

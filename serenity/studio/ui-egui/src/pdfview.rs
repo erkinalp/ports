@@ -41,6 +41,9 @@ pub struct PdfFile {
     /// Save writes them)
     pub bookmarks: Vec<cc_io_markup::read::Bookmark>,
     pub bookmarks_edited: bool,
+    /// a DWG / DXF opened as sheets: the drawing's set (the CAD count / geometry / layer tools read its `cad`), with
+    /// `hash` set to the vector PDF's hash so marks planned from the set key the same sheets as the takeoff
+    pub cad: Option<serde_json::Value>,
 }
 
 impl PdfFile {
@@ -90,6 +93,7 @@ impl PdfFile {
             blank,
             bookmarks,
             bookmarks_edited: false,
+            cad: None,
         })
     }
 
@@ -420,7 +424,13 @@ impl PdfView {
         let made = cc_io_takeoff::cadpdf::cad_sheets_pdf(&set, &indexes);
         let labels = cc_io_takeoff::cadpdf::cad_sheet_labels(&set, &indexes);
         let id = format!("f{}", self.file_seq.saturating_add(1));
-        let f = PdfFile::read(&id, name, &made.bytes, &mut self.store)?;
+        let mut f = PdfFile::read(&id, name, &made.bytes, &mut self.store)?;
+        let pdf_hash = f.hash().to_string();
+        let mut set = set;
+        if let Some(o) = set.as_object_mut() {
+            o.insert("hash".into(), serde_json::Value::String(pdf_hash));
+        }
+        f.cad = Some(set);
         self.file_seq = self.file_seq.saturating_add(1);
         self.takeoff.add_file(f.hash(), name, bytes.len(), f.pages.len());
         page_infos(&mut self.takeoff, &f);
@@ -1335,6 +1345,7 @@ impl PdfView {
         self.takeoff.carbon_dialog(ui.ctx(), t);
         self.takeoff.supply_dialog(ui.ctx(), t);
         self.takeoff.tagqty_dialog(ui.ctx(), t);
+        self.takeoff_cad_dialog(ui.ctx(), t);
         if self.takeoff.supply.want_import {
             self.takeoff.supply.want_import = false;
             self.want_pick = Some("supply-import");

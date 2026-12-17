@@ -167,6 +167,7 @@ pub mod sheetsetdlg;
 pub mod shell;
 pub mod takeoff3d;
 pub mod takeoffbids;
+pub mod takeoffcad;
 pub mod takeoffcarbon;
 pub mod takeoffedit;
 pub mod takeofflive;
