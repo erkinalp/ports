@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave records
+
+- **Autosave records, load and discard (FP14.takeoffcraft.117).** The memory store gains `records`, `load_record` and
+  `discard` (the JS `records()`, `load(rec)`, `discard(rec)`): an app's plain copies and its journals (`<app>~j`), a
+  copy's public record with its data and a journal's segments (stopping at a missing change), and removing a copy's
+  index, changes and base/parts; a new test (11 autosave tests pass). `cargo check -p cc-ui-egui --lib` clean. Open:
+  IndexedDB/Web Locks/timers and the recovery dialog.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: live follow view helpers
 
 - **Live follow view helpers (FP14.takeoffcraft.116).** `cc_takeoff::live_follow` is `live-follow.js`'s pure part:
