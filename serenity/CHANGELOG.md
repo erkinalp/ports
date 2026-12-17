@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: shared length-unit marks
+
+- **Shared length marks in typed lengths (FP14.takeoffcraft.81).** `parse_one_length` now falls back to
+  `unittable::parse_to(raw, "length", "ft")` for alphabetic units, so `3 yd`, `1.5 km`, `2 ch`, `10 US ft` and the
+  table's other length marks parse like the JS `parseOne`; the `item_note` test covers yd and km (2 tests pass).
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: carbon state tests
 
 - **Carbon state and preset tests (FP14.takeoffcraft.80).** `tests/carbon_state.rs` checks `set_carbon`/project
