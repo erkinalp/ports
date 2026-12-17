@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Camera marks piping, done (FP14.takeoffcraft.176).** `live_presence::camera_marks` (per person camera_mark → marks
+  for draw_cameras); 14 live_presence tests pass. Open: calling it and draw_cameras from a 3D view.
+
 - **Camera glyph drawing, done (FP14.takeoffcraft.175).** `presenceoverlay::draw_cameras` (box/lens filled + white
   outline, lens line, clamped name); lib check clean. Open: the cameraMark → glyph piping from a 3D view.
 

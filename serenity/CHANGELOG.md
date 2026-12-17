@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: camera marks piping
+
+- **Camera marks piping (FP14.takeoffcraft.176).** `live_presence::camera_marks` is `drawPresence`'s camera pass of
+  `live-presence.js`: for each other person (`{ name, colour, presence }`) it runs `camera_mark` on their view body on
+  this space with this window's 3D view (the same camera as ours skipped; no line of sight → no mark) and returns the
+  `{ c, name, colour, at, dir, line }` marks `presenceoverlay::draw_cameras` takes; a new live_presence test (14 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: calling it and `draw_cameras` from a 3D view.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: camera glyph drawing
 
 - **Camera glyph drawing (FP14.takeoffcraft.175).** `presenceoverlay::draw_cameras` draws the other people's 3D cameras
