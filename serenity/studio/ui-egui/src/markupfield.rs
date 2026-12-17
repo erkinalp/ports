@@ -34,6 +34,8 @@ pub struct FieldState {
     pub f_sheet: String,
     pub f_q: String,
     pub f_mine: bool,
+    /// the record type waiting for the author prompt (`askAuthor`)
+    pub pending_author: Option<String>,
 }
 
 enum Act {
@@ -188,6 +190,22 @@ impl PdfView {
     }
 
     /// `startNew(type)`: a daily log is made at once; an RFI or a submittal waits for the click that places its pin.
+    /// `askAuthor()` before starting a new record when no author is set; then `field_new`.
+    pub fn field_new_offering_author(&mut self, typ: &str) {
+        if self.tools.author.trim().is_empty() {
+            self.field.pending_author = Some(typ.to_string());
+            self.fdlg = Some(crate::markupfind::FDialog::AuthorPrompt {
+                title: t0("dlg.author.title"),
+                text: t0("dlg.author.text"),
+                label: t0("dlg.author.name"),
+                value: String::new(),
+                error: String::new(),
+            });
+            return;
+        }
+        self.field_new(typ);
+    }
+
     pub fn field_new(&mut self, typ: &str) {
         let Some(key) = self.cur.page_keys.get(self.page).cloned() else { return };
         if typ == "log" {
@@ -782,7 +800,7 @@ impl PdfView {
         self.field.f_mine = f_mine;
         for a in acts {
             match a {
-                Act::New(t) => self.field_new(t),
+                Act::New(t) => self.field_new_offering_author(t),
                 Act::Pick => self.want_pick = Some("record-merge"),
                 Act::Select(id) => self.field_select(&id, true, false),
                 Act::Goto(id) => self.field_select(&id, true, true),
