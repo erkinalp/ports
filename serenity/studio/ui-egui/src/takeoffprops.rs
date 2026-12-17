@@ -127,7 +127,7 @@ impl TakeoffMode {
                 let x: String = text.trim().chars().take(400).collect();
                 self.commit_item(&id, o(vec![("note", if x.is_empty() { Value::Null } else { json!(x) })]), "undo.item.edit")
             }
-            "temp" => match U::parse_temp(text, "degc") {
+            "temp" => match U::parse_temp(text, if self.temp_mode == "degf" { "degf" } else { "degc" }) {
                 Ok(k) => self.commit_item(&id, o(vec![("tempK", json!(k))]), "undo.item.temp"),
                 Err(e) => self.fail(e),
             },

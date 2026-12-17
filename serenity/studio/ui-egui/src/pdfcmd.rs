@@ -446,6 +446,14 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             }
             Ok(())
         }
+        "takeoff.temp" => {
+            let t = match name.as_str() {
+                "degc" | "degf" => name.as_str(),
+                _ => return Err("takeoff.temp: name = degc | degf".into()),
+            };
+            p.takeoff.temp_mode = t.to_string();
+            Ok(())
+        }
         "takeoff.review" => {
             let (k, rest) = name.as_str().split_once(':').unwrap_or((name.as_str(), ""));
             match k {

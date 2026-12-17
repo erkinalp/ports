@@ -619,6 +619,8 @@ pub struct UiApp {
     pub tk_snap: (bool, bool),
     /// TakeoffCraft's Settings › Units lists (`cc-units`), kept between runs
     pub tk_units: cc_takeoff::unitprefs::UnitPrefs,
+    /// TakeoffCraft's temperature display for bare item temperatures (degc | degf)
+    pub tk_temp: String,
     /// TakeoffCraft's model takeoff window (takeoffmodel.rs: an IFC read through cc-io-ifc, the panel model, the 3D
     /// preview and the Add import behind `takeoff.model.*`)
     pub model_takeoff: takeoffmodel::ModelTakeoff,
@@ -796,6 +798,7 @@ impl Default for UiApp {
             dc_prefs: serde_json::Value::Null,
             tk_snap: (true, false),
             tk_units: cc_takeoff::unitprefs::UnitPrefs::default(),
+            tk_temp: "degc".into(),
             model_takeoff: takeoffmodel::ModelTakeoff::default(),
             cut3: (false, 0.5),
             sel3: None,
@@ -2680,6 +2683,7 @@ impl UiApp {
         if let Some(p) = self.pdf.as_ref() {
             self.tk_snap = (!p.takeoff.snap.off, p.takeoff.snap.s45);
             self.tk_units = p.takeoff.unit_prefs.clone();
+            self.tk_temp = p.takeoff.temp_mode.clone();
         }
         if !self.held.is_empty() {
             ctx.request_repaint();

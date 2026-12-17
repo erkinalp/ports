@@ -239,6 +239,10 @@ impl UiApp {
             if let Some(u) = p.get("units") {
                 self.tk_units = cc_takeoff::unitprefs::UnitPrefs::from_stored(Some(&u.to_string()));
             }
+            self.tk_temp = match p.get("tempShow").and_then(Value::as_str) {
+                Some(t) if t == "degf" || t == "degc" => t.to_string(),
+                _ => "degc".into(),
+            };
             self.seed_tk_snap();
         }
         if let Some(p) = v.get("detailcraft").filter(|p| p.is_object()) {
@@ -261,6 +265,10 @@ impl UiApp {
         if let Some(stored) = units.stored() {
             o.insert("units".into(), serde_json::from_str::<Value>(&stored).unwrap_or(Value::Null));
         }
+        let temp = self.pdf.as_ref().map_or_else(|| self.tk_temp.clone(), |p| p.takeoff.temp_mode.clone());
+        if temp != "degc" {
+            o.insert("tempShow".into(), json!(temp));
+        }
         Value::Object(o)
     }
 
@@ -271,6 +279,7 @@ impl UiApp {
             p.takeoff.snap.off = !snap;
             p.takeoff.snap.s45 = s45;
             p.takeoff.unit_prefs = self.tk_units.clone();
+            p.takeoff.temp_mode = self.tk_temp.clone();
         }
     }
 
