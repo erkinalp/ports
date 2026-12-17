@@ -88,3 +88,25 @@ pub fn csv_cell(v: Option<&Value>) -> String {
     }
     if s.contains(['"', ',', '\r', '\n']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s }
 }
+
+/// `uid(prefix)`: a random UUID when the host has one, else `prefix + 'id' + Date.now().toString(36) + random36`.
+/// The host supplies the UUID or the base-36 fraction; this only joins it (and converts the clock the same way).
+pub fn uid_from(prefix: &str, uuid: Option<&str>, now_ms: f64, random36: &str) -> String {
+    if let Some(u) = uuid {
+        return format!("{prefix}{u}");
+    }
+    format!("{prefix}id{}{random36}", base36(now_ms.max(0.0) as u64))
+}
+
+fn base36(mut n: u64) -> String {
+    const D: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
+    if n == 0 {
+        return "0".into();
+    }
+    let mut s = Vec::new();
+    while n > 0 {
+        s.push(D[(n % 36) as usize] as char);
+        n /= 36;
+    }
+    s.iter().rev().collect()
+}
