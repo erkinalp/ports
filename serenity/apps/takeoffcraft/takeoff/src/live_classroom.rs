@@ -572,3 +572,50 @@ pub fn ingest(store: &mut ClassStore, room: &str, c: f64, name: &str, plain: &Va
         _ => Ingest::Ignored,
     }
 }
+
+/// What `route(step)` does with this window's own edit by mode (`live-classroom.js`): an ordinary session shares it
+/// locally; the teacher with no one looked in keeps it local; the teacher looking in without helping rolls the step
+/// back (read-only); a class room shares it; a pending or left student keeps it out.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum RouteDecision {
+    /// mode "off": the ordinary session's own local change.
+    Local,
+    /// the teacher's own file during a class (no room looked in): local, never shared.
+    LocalOnly,
+    /// the teacher looking in without helping: the step is rolled back and the room shown read-only.
+    ReadonlyRollback,
+    /// a student in the class, or the teacher helping in a room: the edit is sealed and shared.
+    Share,
+    /// pending / left (or unknown): stays in this window, shared with no one.
+    Ignore,
+}
+
+/// `route(step)`'s decision for `mode` ("off", "host", "in", "pending", "left"), `looking` (a room is looked in) and
+/// `helping` (the teacher helps in it).
+pub fn route_mode(mode: &str, looking: bool, helping: bool) -> RouteDecision {
+    match mode {
+        "off" => RouteDecision::Local,
+        "host" if !looking => RouteDecision::LocalOnly,
+        "host" if !helping => RouteDecision::ReadonlyRollback,
+        "host" | "in" => RouteDecision::Share,
+        _ => RouteDecision::Ignore,
+    }
+}
+
+/// `sharedC()`: whose room the shared edits belong to — this window's client when a student in the class
+/// (`mode == "in"`), else the looked-in room's client (0 for none).
+pub fn shared_c(mode: &str, me: f64, looking_room_c: Option<f64>) -> f64 {
+    if mode == "in" { me } else { looking_room_c.unwrap_or(0.0) }
+}
+
+/// `sharedDir()`: the direction this window sends — "s" from a student to the teacher, "t" from the teacher to a
+/// student.
+pub fn shared_dir(mode: &str) -> &'static str {
+    if mode == "in" { "s" } else { "t" }
+}
+
+/// `helpActive()`: whether this window's own edits actually go into the shared model — for a student the teacher's
+/// help flag (`helper_on`), for the teacher its own `helping`.
+pub fn help_active(mode: &str, helper_on: bool, helping: bool) -> bool {
+    if mode == "in" { helper_on } else { helping }
+}

@@ -251,3 +251,28 @@ fn foreign_class_ops_are_routed_by_mode_and_direction() {
     assert_eq!(foreign_route("host", None, 1.0), Foreign::Ignore);
     assert_eq!(MAX_KEEP, 4000);
 }
+
+#[test]
+fn route_decisions_and_shared_room_helpers_follow_the_controller() {
+    // route(step): off local, teacher without a room local, teacher looking read-only, in/host-helping share, others out
+    assert_eq!(route_mode("off", false, false), RouteDecision::Local);
+    assert_eq!(route_mode("host", false, false), RouteDecision::LocalOnly);
+    assert_eq!(route_mode("host", true, false), RouteDecision::ReadonlyRollback);
+    assert_eq!(route_mode("host", true, true), RouteDecision::Share);
+    assert_eq!(route_mode("in", false, false), RouteDecision::Share);
+    assert_eq!(route_mode("pending", true, true), RouteDecision::Ignore);
+    assert_eq!(route_mode("left", true, true), RouteDecision::Ignore);
+    // sharedC: a student's own client, the teacher's looked-in room, 0 with none
+    assert_eq!(shared_c("in", 5.0, Some(9.0)), 5.0);
+    assert_eq!(shared_c("host", 5.0, Some(9.0)), 9.0);
+    assert_eq!(shared_c("host", 5.0, None), 0.0);
+    assert_eq!(shared_c("off", 5.0, Some(9.0)), 9.0);
+    // sharedDir / helpActive
+    assert_eq!(shared_dir("in"), "s");
+    assert_eq!(shared_dir("host"), "t");
+    assert_eq!(shared_dir("off"), "t");
+    assert!(help_active("in", true, false));
+    assert!(!help_active("in", false, true));
+    assert!(help_active("host", false, true));
+    assert!(!help_active("host", true, false));
+}
