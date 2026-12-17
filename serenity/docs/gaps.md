@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Path tool overlay, done (FP14.takeoffcraft.167).** Hover candidates dashed, picked paths solid with vertices and
+  bridged-gap rings, loop fill when convex, tolerance circles at the pointer/ends; lib check clean.
+
 - **Path tool UI, done (FP14.takeoffcraft.166).** Clicks/hover/`[` `]`/Tab/Backspace/Esc/Enter in the sheet view with the
   status pick report and the Enter commit (lines → linear marks, loops → area marks); lib check clean. Open: the
   overlay drawing of the picked paths.

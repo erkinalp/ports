@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: path overlay
+
+- **Path tool overlay (FP14.takeoffcraft.167).** The sheet view draws the Path tool's overlay as `pick-ui.js`'s
+  `drawPick`: the hover candidates dashed (the hot one 3 px at 80 %, the others 1.5 px at 30 %) with the tolerance
+  rings at an open hot path's ends, the picked paths solid at 85 % with their vertices (up to 300) and the bridged
+  gaps ringed in the flag colour, a closed loop's light fill when convex, and the tolerance circle at the pointer;
+  `TakeoffMode` keeps the sheet's snap index and Shift for the drawing (set by the view each hover/click).
+  `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: path tool UI
 
 - **Path tool UI (FP14.takeoffcraft.166).** The Path tool (`p`, `takeoff.set_tool` path with the scale check) is wired
