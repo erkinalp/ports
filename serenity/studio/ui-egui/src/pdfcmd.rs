@@ -315,6 +315,55 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
         "takeoff.carbon" => {
             let (k, rest) = name.as_str().split_once(':').unwrap_or((name.as_str(), ""));
             match k {
+                "open" => p.takeoff.carbon.open = true,
+                "close" => p.takeoff.carbon.open = false,
+                "module" => {
+                    let (m, val) = rest.split_once(':').ok_or("takeoff.carbon: module:<a4|a5>:on|off")?;
+                    if m != "a4" && m != "a5" {
+                        return Err("takeoff.carbon: only a4 and a5 can be switched".into());
+                    }
+                    let on = matches!(val, "on" | "true" | "1");
+                    let mut c = p
+                        .takeoff
+                        .tk
+                        .state
+                        .get("carbon")
+                        .cloned()
+                        .unwrap_or(serde_json::json!({"v":1,"rows":[],"pick":{},"modules":["a1a3"]}));
+                    let mut mods: Vec<serde_json::Value> =
+                        c.get("modules").and_then(|v| v.as_array()).cloned().unwrap_or_else(|| vec![serde_json::json!("a1a3")]);
+                    mods.retain(|x| x.as_str() != Some(m));
+                    if on {
+                        mods.push(serde_json::json!(m));
+                    }
+                    if !mods.iter().any(|x| x.as_str() == Some("a1a3")) {
+                        mods.push(serde_json::json!("a1a3"));
+                    }
+                    if let Some(o) = c.as_object_mut() {
+                        o.insert("modules".into(), serde_json::Value::Array(mods));
+                    }
+                    p.takeoff.tk.set_carbon(&c, &cc_takeoff::i18n::t("eg14.undo.modules"))?;
+                }
+                "pick" => {
+                    let (item, val) = rest.split_once(':').ok_or("takeoff.carbon: pick:<itemId>:<rowId|none>")?;
+                    let mut c = p
+                        .takeoff
+                        .tk
+                        .state
+                        .get("carbon")
+                        .cloned()
+                        .unwrap_or(serde_json::json!({"v":1,"rows":[],"pick":{},"modules":["a1a3"]}));
+                    if let Some(o) = c.as_object_mut() {
+                        if let Some(pk) = o.get_mut("pick").and_then(|v| v.as_object_mut()) {
+                            if val == "-" || val == "auto" {
+                                pk.remove(item);
+                            } else {
+                                pk.insert(item.to_string(), serde_json::json!(val));
+                            }
+                        }
+                    }
+                    p.takeoff.tk.set_carbon(&c, &cc_takeoff::i18n::t("eg14.undo.pick"))?;
+                }
                 "set" | "clear" => {
                     let raw = if k == "set" {
                         serde_json::from_str::<serde_json::Value>(rest).map_err(|_| "takeoff.carbon: set:<JSON>")?

@@ -30,6 +30,8 @@ pub struct TakeoffMode {
     /// Settings › Units (`unit-prefs.js`): the on/starred lists and whether the dialog is open
     pub unit_prefs: cc_takeoff::unitprefs::UnitPrefs,
     pub units_open: bool,
+    /// the Carbon dialog (`takeoffcarbon.rs`)
+    pub carbon: crate::takeoffcarbon::CarbonUi,
     /// arc mode (R), the pending point on the curve of the 3-Point arc being clicked, the chosen method (the ten
     /// `cc_markup::arc_tool` methods for runs / areas / cut-outs), the inputs given to it so far (sheet points or
     /// numbers) and the handedness of the view's user space (+1 / -1)
@@ -191,6 +193,7 @@ impl TakeoffMode {
             signoff: crate::takeoffsignoff::SignoffUi::default(),
             unit_prefs: cc_takeoff::unitprefs::UnitPrefs::default(),
             units_open: false,
+            carbon: crate::takeoffcarbon::CarbonUi::default(),
             arc_method: "3P".into(),
             arc_got: Vec::new(),
             arc_sign: 1.0,

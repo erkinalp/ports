@@ -1302,6 +1302,22 @@ impl PdfView {
         self.bids_windows(ui.ctx(), t);
         self.signoff_windows(ui.ctx(), t);
         self.takeoff.takeoff_units_dialog(ui.ctx());
+        self.takeoff.carbon_dialog(ui.ctx(), t);
+        if let Some(kind) = self.takeoff.carbon.export.take() {
+            let state = self.takeoff.tk.state.clone();
+            let est = cc_takeoff::model::base_estimate(&state).to_json();
+            let items = cc_takeoff::jv::arr(state.get("items")).cloned().unwrap_or_default();
+            if kind == "csv" {
+                let res = cc_takeoff::carbon::calc_carbon(&est, &items, state.get("carbon"));
+                let csv = cc_takeoff::carbon::carbon_csv(&res, None);
+                self.outbox.push(("carbon.csv".into(), csv.into_bytes()));
+            } else {
+                let pr = cc_takeoff::carbon::price_rows(&est, &items);
+                let rows = pr.get("rows").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+                let csv = cc_takeoff::carbon::price_table_csv(&rows);
+                self.outbox.push(("price-table.csv".into(), csv.into_bytes()));
+            }
+        }
         if std::mem::take(&mut self.takeoff.want_3d) {
             let on = self.d3.is_none();
             self.toggle3d(on);
