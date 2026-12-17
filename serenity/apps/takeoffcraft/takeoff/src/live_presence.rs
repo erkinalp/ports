@@ -300,3 +300,126 @@ pub fn ease(shown: Option<&[f64]>, target: Option<&[f64]>, dt: f64, tau: f64) ->
     let k = 1.0 - (-(dt / tau)).exp();
     Some(shown.iter().zip(target).map(|(v, t)| v + (t - v) * k).collect())
 }
+
+/// The "Show cameras" switch of this browser: on unless it was turned off (`'0'`).
+pub fn cameras_on(stored: Option<&Value>) -> bool {
+    stored.and_then(Value::as_str) != Some("0")
+}
+
+/// What to store for the switch: on removes the key (None), off stores `'0'`.
+pub fn cameras_setting(on: bool) -> Option<&'static str> {
+    if on { None } else { Some("0") }
+}
+
+fn arr3(v: Option<&Value>) -> [f64; 3] {
+    let a = v.and_then(Value::as_array);
+    let at = |i: usize| a.and_then(|a| a.get(i)).and_then(Value::as_f64).unwrap_or(f64::NAN);
+    [at(0), at(1), at(2)]
+}
+
+/// `cameraMark(p, here, toScreen, w, h, own)`: where someone's camera shows in this window — `{ at, dir, line }` or
+/// None (not a 3D view, another space, behind this camera, off the view, or sitting on this window's own eye).
+pub fn camera_mark(
+    p: Option<&Value>,
+    here: &str,
+    to_screen: &mut dyn FnMut(&[f64]) -> Option<[f64; 2]>,
+    w: f64,
+    h: f64,
+    own: Option<&Value>,
+) -> Option<Value> {
+    let p = p?;
+    let v = p.get("vw")?;
+    if jv::str(v.get("k")) != Some("3d") || jv::str(p.get("sp")) != Some(here) {
+        return None;
+    }
+    let e = arr3(v.get("e"));
+    let t = arr3(v.get("t"));
+    if let Some(own) = own.filter(|o| jv::str(o.get("k")) == Some("3d")) {
+        let oe = arr3(own.get("e"));
+        let ot = arr3(own.get("t"));
+        let d = cc_m3d::js::hypot3(oe[0] - ot[0], oe[1] - ot[1], oe[2] - ot[2]);
+        if cc_m3d::js::hypot3(e[0] - oe[0], e[1] - oe[1], e[2] - oe[2]) <= d * CAM_SAME {
+            return None;
+        }
+    }
+    let at = to_screen(&e)?;
+    if !(at[0].is_finite() && at[1].is_finite()) || at[0] < 0.0 || at[1] < 0.0 || at[0] > w || at[1] > h {
+        return None;
+    }
+    for k in [1.0, 0.5, 0.25, 0.1, 0.02] {
+        let qp = [e[0] + (t[0] - e[0]) * k, e[1] + (t[1] - e[1]) * k, e[2] + (t[2] - e[2]) * k];
+        let Some(q) = to_screen(&qp) else { continue };
+        if !(q[0].is_finite() && q[1].is_finite()) {
+            continue;
+        }
+        let dx = q[0] - at[0];
+        let dy = q[1] - at[1];
+        let n = cc_m3d::js::hypot2(dx, dy);
+        if n < 2.0 {
+            break;
+        }
+        let line = if (k - 1.0).abs() < f64::EPSILON { CAM_LINE.min(n) } else { CAM_LINE };
+        return Some(json!({ "at": [at[0], at[1]], "dir": [dx / n, dy / n], "line": line }));
+    }
+    Some(json!({ "at": [at[0], at[1]], "dir": Value::Null, "line": 0.0 }))
+}
+
+/// `mul4(m, v)`: three.js' column-major 4×4 matrix times a vector.
+pub fn mat4_mul(m: &[f64; 16], v: [f64; 4]) -> [f64; 4] {
+    let at = |i: usize| m.get(i).copied().unwrap_or(f64::NAN);
+    let r = |i: usize| at(i) * v[0] + at(4 + i) * v[1] + at(8 + i) * v[2] + at(12 + i) * v[3];
+    [r(0), r(1), r(2), r(3)]
+}
+
+/// `threeView(...).toScreen(p, w, h)`: a model point (scaled by `scale`) through the world-inverse and projection
+/// matrices to the view in CSS px; None behind the camera or outside the clip range.
+pub fn three_to_screen(world_inverse: &[f64; 16], projection: &[f64; 16], p: [f64; 3], w: f64, h: f64, scale: f64) -> Option<[f64; 2]> {
+    let v = mat4_mul(world_inverse, [p[0] * scale, p[1] * scale, p[2] * scale, 1.0]);
+    let q = mat4_mul(projection, v);
+    if q[3] <= 1e-9 {
+        return None;
+    }
+    let z = q[2] / q[3];
+    if !(-1.0..=1.0).contains(&z) {
+        return None;
+    }
+    Some([((q[0] / q[3]) + 1.0) / 2.0 * w, (1.0 - q[1] / q[3]) / 2.0 * h])
+}
+
+/// `threeView(...).toModel(x, y, w, h)`: where the pointer's ray meets the plane through `target` facing the camera
+/// (the caller tries its own surface hit first, as `threeView`'s optional `hit`).
+pub fn three_to_model(
+    projection_inverse: Option<&[f64; 16]>,
+    world: Option<&[f64; 16]>,
+    target: Option<[f64; 3]>,
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    scale: f64,
+) -> Option<[f64; 3]> {
+    let (Some(pinv), Some(m), Some(t)) = (projection_inverse, world, target) else { return None };
+    let nx = (x / w) * 2.0 - 1.0;
+    let ny = 1.0 - (y / h) * 2.0;
+    let at = |z: f64| -> [f64; 3] {
+        let v = mat4_mul(pinv, [nx, ny, z, 1.0]);
+        let e = mat4_mul(m, [v[0] / v[3], v[1] / v[3], v[2] / v[3], 1.0]);
+        [e[0], e[1], e[2]]
+    };
+    let a = at(-1.0);
+    let b = at(1.0);
+    let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let m8 = m.get(8).copied().unwrap_or(f64::NAN);
+    let m9 = m.get(9).copied().unwrap_or(f64::NAN);
+    let m10 = m.get(10).copied().unwrap_or(f64::NAN);
+    let f = [-m8, -m9, -m10];
+    let den = f[0] * d[0] + f[1] * d[1] + f[2] * d[2];
+    if den.abs() < 1e-12 {
+        return None;
+    }
+    let k = (f[0] * (t[0] - a[0]) + f[1] * (t[1] - a[1]) + f[2] * (t[2] - a[2])) / den;
+    if !k.is_finite() {
+        return None;
+    }
+    Some([(a[0] + d[0] * k) / scale, (a[1] + d[1] * k) / scale, (a[2] + d[2] * k) / scale])
+}

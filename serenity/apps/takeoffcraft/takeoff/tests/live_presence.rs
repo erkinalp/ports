@@ -69,3 +69,40 @@ fn a_shown_point_eases_toward_the_newest() {
     assert_eq!(ease(Some(&[0.0]), Some(&[1.0, 2.0]), 70.0, 70.0), Some(vec![1.0, 2.0]));
     assert_eq!(ease(Some(&[0.0]), None, 70.0, 70.0), None);
 }
+
+#[test]
+fn cameras_mark_and_project_views() {
+    let ts = |c: &[f64]| -> Option<[f64; 2]> { Some([c[0] * 100.0, (c[1] + 1.0) * 100.0]) };
+    let p = json!({"vw":{"k":"3d","e":[1,0,0],"t":[0,0,0]},"sp":"A"});
+    let m = camera_mark(Some(&p), "A", &mut |c| ts(c), 500.0, 400.0, None).unwrap_or(Value::Null);
+    assert_eq!(jv::stringify(&m), r#"{"at":[100,100],"dir":[-1,0],"line":34}"#);
+    // not for another space
+    assert_eq!(camera_mark(Some(&p), "B", &mut |c| ts(c), 500.0, 400.0, None), None);
+    // someone on this window's own eye is left out; a distant one is not
+    let near = json!({"k":"3d","e":[1.001,0,0],"t":[0,0,0]});
+    assert_eq!(camera_mark(Some(&p), "A", &mut |c| ts(c), 500.0, 400.0, Some(&near)), None);
+    let far = json!({"k":"3d","e":[2,0,0],"t":[0,0,0]});
+    let m2 = camera_mark(Some(&p), "A", &mut |c| ts(c), 500.0, 400.0, Some(&far)).unwrap_or(Value::Null);
+    assert_eq!(jv::stringify(&m2), r#"{"at":[100,100],"dir":[-1,0],"line":34}"#);
+    // off the view
+    let off = json!({"vw":{"k":"3d","e":[10,0,0],"t":[0,0,0]},"sp":"A"});
+    assert_eq!(camera_mark(Some(&off), "A", &mut |c| ts(c), 500.0, 400.0, None), None);
+    // looking along the line of sight: a point with no direction
+    let same = camera_mark(Some(&p), "A", &mut |_c| Some([100.0, 100.0]), 500.0, 400.0, None).unwrap_or(Value::Null);
+    assert_eq!(jv::stringify(&same), r#"{"at":[100,100],"dir":null,"line":0}"#);
+    // the "Show cameras" switch
+    assert!(cameras_on(None));
+    assert!(cameras_on(Some(&json!("1"))));
+    assert!(!cameras_on(Some(&json!("0"))));
+    assert_eq!(cameras_setting(true), None);
+    assert_eq!(cameras_setting(false), Some("0"));
+    // threeView with identity matrices (the values from the JS module run under node)
+    let i = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
+    assert_eq!(three_to_screen(&i, &i, [0.5, 0.5, 0.0], 100.0, 100.0, 1.0), Some([75.0, 25.0]));
+    assert_eq!(three_to_screen(&i, &i, [0.5, 0.5, 2.0], 100.0, 100.0, 1.0), None);
+    assert_eq!(three_to_model(Some(&i), Some(&i), Some([0.0, 0.0, 0.0]), 25.0, 75.0, 100.0, 100.0, 1.0), Some([-0.5, -0.5, 0.0]));
+    assert_eq!(three_to_model(Some(&i), Some(&i), Some([0.0, 0.0, 0.0]), 50.0, 50.0, 100.0, 100.0, 1.0), Some([0.0, 0.0, 0.0]));
+    assert_eq!(three_to_screen(&i, &i, [1.0, 1.0, 0.0], 100.0, 100.0, 2.0), Some([150.0, -50.0]));
+    assert_eq!(three_to_model(Some(&i), Some(&i), Some([0.0, 0.0, 0.0]), 25.0, 75.0, 100.0, 100.0, 2.0), Some([-0.25, -0.25, 0.0]));
+    assert_eq!(three_to_model(None, Some(&i), Some([0.0, 0.0, 0.0]), 25.0, 75.0, 100.0, 100.0, 1.0), None);
+}
