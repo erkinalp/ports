@@ -352,3 +352,46 @@ pub fn three_to_model(
 pub fn cameras_setting(on: bool) -> Option<&'static str> {
     if on { None } else { Some("0") }
 }
+
+/// `row()`'s data for the people list: one row per `people_order` person with the cleaned name, colour, me/host flags,
+/// presence command/space, edit count and the "edited …" key of the last edit.
+pub fn person_rows(
+    peers: &[(f64, Value)],
+    me: Option<(f64, &str, &str)>,
+    presence: &[(f64, Value)],
+    edits: &[(f64, Value)],
+    now: f64,
+) -> Vec<Value> {
+    let q_of = |c: f64| presence.iter().find(|(x, _)| *x == c).map(|(_, v)| v);
+    let ed_of = |c: f64| edits.iter().find(|(x, _)| *x == c).map(|(_, v)| v);
+    crate::live_follow::people_order(peers, me)
+        .into_iter()
+        .map(|(c, p)| {
+            let q = q_of(c).cloned().unwrap_or(Value::Null);
+            let cmd = q.get("cmd").and_then(Value::as_str).map(|s| clean_name(s, CMD_MAX)).unwrap_or_default();
+            let sp = q.get("sp").and_then(Value::as_str).unwrap_or("").to_string();
+            let ed = ed_of(c).cloned().unwrap_or(Value::Null);
+            let n = ed.get("n").and_then(Value::as_f64).unwrap_or(0.0);
+            let edits_n = if n > 0.0 { n } else { 0.0 };
+            let ago = if edits_n > 0.0 {
+                ed.get("at").and_then(Value::as_f64).map(|at| {
+                    let (k, v) = crate::live_follow::ago_key(now - at);
+                    json!({"key": k, "n": v})
+                })
+            } else {
+                None
+            };
+            json!({
+                "c": c,
+                "name": p.get("name").and_then(Value::as_str).map(|s| clean_name(s, NAME_MAX)).unwrap_or_default(),
+                "colour": person_colour(c),
+                "me": me.is_some_and(|(mc, _, _)| mc == c),
+                "host": p.get("role").and_then(Value::as_str) == Some("host"),
+                "cmd": cmd,
+                "sp": sp,
+                "edits": edits_n,
+                "ago": ago.unwrap_or(Value::Null),
+            })
+        })
+        .collect()
+}

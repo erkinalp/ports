@@ -102,3 +102,19 @@ fn people_order_is_me_host_then_colour() {
     let cs2: Vec<f64> = out2.iter().map(|(c, _)| *c).collect();
     assert_eq!(cs2, vec![1.0, 2.0, 3.0]);
 }
+
+#[test]
+fn person_rows_carry_presence_and_edits() {
+    use cc_markup::live_presence::person_rows;
+    let peers = vec![(1.0, json!({"role":"host","name":"H"})), (2.0, json!({"role":"editor","name":"B"}))];
+    let presence = vec![(2.0, json!({"cmd":"go","sp":"sheet 1"}))];
+    let edits = vec![(2.0, json!({"n":2,"at":100000.0}))];
+    let rows = person_rows(&peers, Some((1.0, "host", "H")), &presence, &edits, 220000.0);
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0].get("me").and_then(|v| v.as_bool()), Some(true));
+    assert_eq!(rows[0].get("host").and_then(|v| v.as_bool()), Some(true));
+    assert_eq!(rows[1].get("cmd").and_then(|v| v.as_str()), Some("go"));
+    assert_eq!(rows[1].get("sp").and_then(|v| v.as_str()), Some("sheet 1"));
+    assert_eq!(rows[1].get("edits").and_then(|v| v.as_f64()), Some(2.0));
+    assert_eq!(rows[1].get("ago").and_then(|a| a.get("key")).and_then(|v| v.as_str()), Some("live.class.edited_min"));
+}
