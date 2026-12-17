@@ -132,3 +132,33 @@ fn the_people_list_is_ordered_me_host_then_colour() {
     let ids3: Vec<f64> = out3.iter().map(|(c, _)| *c).collect();
     assert_eq!(ids3, vec![8.0, 3.0, 9.0]);
 }
+
+#[test]
+fn the_people_list_rows_carry_their_state() {
+    let peers = vec![(1.0, json!({"name":"Alice"})), (2.0, json!({"name":"  B\u{0}ob  ","role":"host"})), (4.0, json!({}))];
+    let presence = vec![(1.0, json!({"cmd":" Line ","sp":"h:2"})), (2.0, json!({"cmd":""}))];
+    let edits = vec![(1.0, json!({"n":3,"at":1000.0})), (2.0, json!({"n":0})), (4.0, json!({"n":2,"at":119000.0}))];
+    let rows = person_rows(&peers, Some((1.0, "member", "Alice")), &presence, &edits, 121000.0);
+    assert_eq!(rows.len(), 3);
+    let r0 = rows.first().cloned().unwrap_or(json!(null));
+    assert_eq!(r0["c"], json!(1.0));
+    assert_eq!(r0["me"], json!(true));
+    assert_eq!(r0["host"], json!(false));
+    assert_eq!(r0["name"], json!("Alice"));
+    assert_eq!(r0["colour"], json!("#c8102e"));
+    assert_eq!(r0["cmd"], json!("Line"), "the command is cleaned");
+    assert_eq!(r0["sp"], json!("h:2"));
+    assert_eq!(r0["edits"], json!(3.0));
+    assert_eq!(r0["ago"], json!({"key": "live.class.edited_min", "n": 2.0}));
+    let r1 = rows.get(1).cloned().unwrap_or(json!(null));
+    assert_eq!(r1["c"], json!(2.0));
+    assert_eq!(r1["host"], json!(true));
+    assert_eq!(r1["name"], json!("B ob"), "control characters become spaces, whitespace is collapsed");
+    assert_eq!(r1["edits"], json!(0.0));
+    assert_eq!(r1["ago"], json!(null));
+    let r2 = rows.get(2).cloned().unwrap_or(json!(null));
+    assert_eq!(r2["c"], json!(4.0));
+    assert_eq!(r2["name"], json!(""), "no name: the UI says someone");
+    assert_eq!(r2["edits"], json!(2.0));
+    assert_eq!(r2["ago"], json!({"key": "live.class.edited_now", "n": 0.0}));
+}

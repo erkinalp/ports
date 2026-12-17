@@ -452,3 +452,48 @@ pub fn people_order(peers: &[(f64, Value)], me: Option<(f64, &str, &str)>) -> Ve
     });
     out
 }
+
+/// One row of the people list (`row()` in `live-follow.js`): the ordered people with each row's data — the cleaned
+/// name (empty when someone gave none: the UI says "someone"), colour, whether it is this window or the host, the
+/// cleaned command and the space key on the wire, and the edits this window saw from them (count and the `ago_key` of
+/// the last one when `at` is there). The live.class.* words are the UI's.
+pub fn person_rows(
+    peers: &[(f64, Value)],
+    me: Option<(f64, &str, &str)>,
+    presence: &[(f64, Value)],
+    edits: &[(f64, Value)],
+    now: f64,
+) -> Vec<Value> {
+    let q_of = |c: f64| presence.iter().find(|(x, _)| *x == c).map(|(_, v)| v);
+    let ed_of = |c: f64| edits.iter().find(|(x, _)| *x == c).map(|(_, v)| v);
+    people_order(peers, me)
+        .into_iter()
+        .map(|(c, p)| {
+            let q = q_of(c).cloned().unwrap_or(Value::Null);
+            let cmd = jv::str(q.get("cmd")).map(|s| clean_name(Some(&Value::String(s.to_string())), CMD_MAX)).unwrap_or_default();
+            let sp = jv::str(q.get("sp")).unwrap_or("").to_string();
+            let ed = ed_of(c).cloned().unwrap_or(Value::Null);
+            let n = jv::num(ed.get("n")).unwrap_or(0.0);
+            let edits_n = if n > 0.0 { n } else { 0.0 };
+            let ago = if edits_n > 0.0 {
+                jv::num(ed.get("at")).map(|at| {
+                    let (k, v) = crate::live_follow::ago_key(now - at);
+                    json!({ "key": k, "n": v })
+                })
+            } else {
+                None
+            };
+            json!({
+                "c": c,
+                "name": clean_name(p.get("name"), NAME_MAX),
+                "colour": person_colour(Some(&json!(c))),
+                "me": me.is_some_and(|(mc, _, _)| mc == c),
+                "host": jv::str(p.get("role")) == Some("host"),
+                "cmd": cmd,
+                "sp": sp,
+                "edits": edits_n,
+                "ago": ago.unwrap_or(Value::Null),
+            })
+        })
+        .collect()
+}
