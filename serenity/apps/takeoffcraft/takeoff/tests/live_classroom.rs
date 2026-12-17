@@ -307,3 +307,27 @@ fn the_sealed_edits_keep_xs_and_number_the_payloads() {
     assert!(big.has(2.0) && big.has(last as f64));
     assert_eq!(big.ops(1.0), None);
 }
+
+#[test]
+fn a_snapshot_is_inflated_when_deflated_and_taken_as_the_copy() {
+    let mut st = ClassStore::default();
+    st.room("s3", 3.0, "Bea");
+    // a plain snapshot: the bytes become the copy; the edits it covers are dropped
+    assert!(st.on_ops("s3", Some(&json!({"i": 1, "ops": [1]})), 100.0));
+    assert!(finish_snapshot(&mut st, "s3", &json!({"bytes": [1, 2, 3], "enc": "", "upto": 1, "tj": 0}), 200.0));
+    let copy = st.copy("s3").unwrap_or(Value::Null);
+    assert_eq!(copy.get("snap"), Some(&json!([1, 2, 3])));
+    assert!(copy.get("ops").and_then(Value::as_array).is_some_and(|a| a.is_empty()), "the covered edit went");
+    assert_eq!(st.room("s3", 0.0, "").snap_at, 200.0);
+    // a deflated (zlib) snapshot: node's deflateSync("hello snapshot") = these 22 bytes, inflated to the text
+    let z = vec![120, 156, 203, 72, 205, 201, 201, 87, 40, 206, 75, 44, 40, 206, 200, 47, 1, 0, 41, 111, 5, 165];
+    assert!(finish_snapshot(&mut st, "s3", &json!({"bytes": z, "enc": "deflate", "upto": 0, "tj": 0}), 300.0));
+    let snap = st.copy("s3").and_then(|c| c.get("snap").cloned()).unwrap_or(Value::Null);
+    let text: Vec<u8> = snap.as_array().map(|a| a.iter().filter_map(Value::as_u64).map(|x| x as u8).collect()).unwrap_or_default();
+    assert_eq!(String::from_utf8_lossy(&text), "hello snapshot");
+    // broken deflate bytes, or none: refused and the copy stays
+    assert!(!finish_snapshot(&mut st, "s3", &json!({"bytes": [1, 2, 3], "enc": "deflate"}), 400.0));
+    assert_eq!(st.room("s3", 0.0, "").snap_at, 300.0);
+    assert!(!finish_snapshot(&mut st, "s3", &json!({"enc": ""}), 400.0));
+    assert!(!finish_snapshot(&mut st, "s3", &json!(null), 400.0));
+}

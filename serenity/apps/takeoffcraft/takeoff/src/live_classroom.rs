@@ -688,3 +688,22 @@ pub fn shared_dir(mode: &str) -> &'static str {
 pub fn help_active(mode: &str, helper_on: bool, helping: bool) -> bool {
     if mode == "in" { helper_on } else { helping }
 }
+
+/// `finishSnapshot(r, done)` of `live-classroom.js`: the assembled snapshot's bytes — inflated when `enc` is
+/// "deflate" (zlib, at most 512 MB out as live's own snapshots) — become the room's copy (`set_snapshot`, which drops
+/// the edits it covers), its time `now`. False when the bytes are missing or do not inflate.
+pub fn finish_snapshot(store: &mut ClassStore, r: &str, done: &Value, now: f64) -> bool {
+    let Some(bytes) = bytes_of(done.get("bytes")) else { return false };
+    let raw = if jv::str(done.get("enc")) == Some("deflate") {
+        match miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(&bytes, 512 << 20) {
+            Ok(v) => v,
+            Err(_) => return false,
+        }
+    } else {
+        bytes
+    };
+    let upto = jv::num(done.get("upto")).unwrap_or(0.0);
+    let tj = jv::num(done.get("tj")).unwrap_or(0.0);
+    store.set_snapshot(r, bytes_json(&raw), upto, tj, now);
+    true
+}
