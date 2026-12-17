@@ -35,6 +35,7 @@
 
 pub mod addons;
 pub mod arc_tool;
+pub mod areaclip;
 pub mod arcs;
 pub mod arcs_lib;
 pub mod batchlink;
