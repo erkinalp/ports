@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class controller test
+
+- **Class controller test (FP14.markupcraft.196).** A live_classroom test covers start/end/pending/accept/leave and a
+  look-in without a copy (8 live_classroom tests pass).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room controller state
 
 - **Class-room controller state (FP14.markupcraft.195).** `ClassCtl` implements the controller's mode transitions
