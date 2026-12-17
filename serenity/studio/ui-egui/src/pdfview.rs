@@ -373,6 +373,12 @@ impl PdfView {
     pub fn open(name: &str, bytes: &[u8]) -> Result<PdfView, String> {
         let mut store = cc_markup::model::Store::new();
         let cur = PdfFile::read("f1", name, bytes, &mut store)?;
+        let mut issues = crate::markupissues::IssueState::default();
+        if let Some(sh) = cur.shell.as_ref() {
+            if let Some(h) = sh.get("issues") {
+                issues.history = h.clone();
+            }
+        }
         let mut takeoff = crate::takeofftools::TakeoffMode::new(cur.hash());
         takeoff.add_file(cur.hash(), name, bytes.len(), cur.pages.len());
         page_infos(&mut takeoff, &cur);
@@ -415,7 +421,7 @@ impl PdfView {
             find: crate::markupfind::FindState::default(),
             fdlg: None,
             batch: crate::markupbatch::BatchState::default(),
-            issues: crate::markupissues::IssueState::default(),
+            issues,
             follow: Default::default(),
             field: crate::markupfield::FieldState::default(),
             tasks: crate::markuptasks::TasksState::default(),
@@ -1460,13 +1466,28 @@ impl PdfView {
     /// without one clears the file's), its badge size and typed sheet name; typed sheet numbers become page labels;
     /// the file's own annotations MarkupCraft read are rewritten; layers and columns travel. "<name>-marked.pdf".
     pub fn save_marked(&mut self, now_ms: f64) -> Result<(String, Vec<u8>), String> {
+        self.sync_shell();
         let now = self.clock.unwrap_or(now_ms);
         self.cur.bake(&self.store, now, None, &self.link_sheets())
+    }
+
+    /// Put the issues history into the open file's shell before it is written.
+    fn sync_shell(&mut self) {
+        let mut sh = match self.cur.shell.clone() {
+            Some(serde_json::Value::Object(o)) => serde_json::Value::Object(o),
+            Some(other) => other,
+            None => serde_json::Value::Object(serde_json::Map::new()),
+        };
+        if let Some(o) = sh.as_object_mut() {
+            o.insert("issues".into(), self.issues.history.clone());
+        }
+        self.cur.shell = Some(sh);
     }
 
     /// Save as markupcraft.js saveFiles: one file → it; several → the files with changes (or the open one when none
     /// has): a marked-up copy of each. Saved sheets are no longer dirty.
     pub fn save_files(&mut self, now_ms: f64) -> Result<Vec<(String, Vec<u8>)>, String> {
+        self.sync_shell();
         let now = self.clock.unwrap_or(now_ms);
         let files = self.files();
         let dirty = |f: &PdfFile| self.store.dirty_sheets.iter().any(|k| k.starts_with(&format!("{}:", f.id)));
