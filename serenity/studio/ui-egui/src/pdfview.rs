@@ -1051,7 +1051,7 @@ impl PdfView {
                 self.cut();
             }
             if paste {
-                let at = self.pointer;
+                let at = if self.tools.paste_at == "pointer" { self.pointer } else { None };
                 if shift {
                     self.paste("place", None);
                 } else {
