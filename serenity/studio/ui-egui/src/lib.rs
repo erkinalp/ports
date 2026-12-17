@@ -598,6 +598,9 @@ pub struct UiApp {
     pub pdf: Option<pdfview::PdfView>,
     /// the Studio Live session of this window (every app but DetailCraft, which keeps its own: liveapps.rs) and its window
     pub live: Option<live::LiveSession>,
+    /// the presence overlay's eased pointers (cc_takeoff::live_presence::OverlayState) and the last frame time (ms)
+    pub presence_state: cc_takeoff::live_presence::OverlayState,
+    pub presence_t: f64,
     pub live_window: bool,
     /// a joiner's takeoff while the snapshot's PDFs are not open yet (takeofflive.rs)
     pub live_hold_tk: Option<cc_takeoff::model::Takeoff>,
@@ -791,6 +794,8 @@ impl Default for UiApp {
             ifc_name: String::new(),
             pdf: None,
             live: None,
+            presence_state: cc_takeoff::live_presence::OverlayState::default(),
+            presence_t: 0.0,
             live_window: false,
             live_hold_tk: None,
             live_hold_mk: None,
@@ -3004,6 +3009,12 @@ impl UiApp {
                     let (w, h) = (f64::from(rect.width()), f64::from(rect.height()));
                     let presence: Vec<(f64, serde_json::Value)> =
                         live.doc.presence.iter().map(|(c, v)| (*c as f64, crate::livestate::to_json(v))).collect();
+                    // the eased pointers (OverlayState::frame, tau 70 ms): this view is 2D here, so no cameras
+                    let now = cc_clock::now_ms();
+                    let dt = if self.presence_t > 0.0 { (now - self.presence_t).max(0.0) } else { 0.0 };
+                    self.presence_t = now;
+                    let others: Vec<(f64, serde_json::Value)> = presence.iter().filter(|(c, _)| *c != live.doc.c as f64).cloned().collect();
+                    let points = self.presence_state.frame(&others, false, dt);
                     let peers: Vec<(f64, serde_json::Value)> = live
                         .doc
                         .peers
@@ -3027,7 +3038,7 @@ impl UiApp {
                         h,
                     );
                     let painter = ui.painter_at(rect);
-                    crate::presenceoverlay::draw_presence(&painter, &data, &[], rect.min, w, h);
+                    crate::presenceoverlay::draw_presence(&painter, &data, &points, rect.min, w, h);
                 }
             });
             pdf.take_space();
