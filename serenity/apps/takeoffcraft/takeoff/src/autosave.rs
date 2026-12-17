@@ -754,3 +754,74 @@ pub fn journal_epoch_changed(base: Option<&Value>, epoch: Option<&str>) -> bool 
     let Some(b) = base else { return true };
     jv::str(b.get("epoch")) != epoch
 }
+
+/// Journal copies are listed under the record app `<app>~j` (so a build without journal mode never offers a base
+/// without its changes); a journal index record is format 2.
+pub const JOURNAL_SUFFIX: &str = "~j";
+pub const JOURNAL_FORMAT: f64 = 2.0;
+
+/// `writeJournal`'s base index record (`format` 2, `app` `<app>~j`, `journal` true, `gen` the short id of this base
+/// generation, `segs` 0).
+pub fn journal_base_record(
+    app: &str,
+    session: &str,
+    id: &str,
+    name: &str,
+    saved_at: f64,
+    size: f64,
+    meta: Value,
+    generation: &str,
+) -> Value {
+    json!({
+        "key": rec_key(app, session, id),
+        "format": JOURNAL_FORMAT,
+        "app": format!("{app}{JOURNAL_SUFFIX}"),
+        "session": session,
+        "doc": id,
+        "name": name,
+        "savedAt": saved_at,
+        "size": size,
+        "meta": meta,
+        "journal": true,
+        "gen": generation,
+        "segs": 0.0,
+    })
+}
+
+/// `writeJournal`'s next index record after a delta segment: savedAt now, the total size (the last total plus this
+/// segment), the meta and the name now, and one more segment; `big_segs` is this segment's split parts, kept in the
+/// record's `bigSegs` map at the old segment count.
+pub fn journal_delta_record(prev: &Value, name: &str, saved_at: f64, size: f64, meta: Value, big_segs: Option<&Value>) -> Value {
+    let mut next = prev.clone();
+    if let Some(o) = next.as_object_mut() {
+        let total = jv::num(prev.get("size")).unwrap_or(0.0) + size;
+        let segs = jv::num(prev.get("segs")).unwrap_or(0.0);
+        o.insert("savedAt".into(), json!(saved_at));
+        o.insert("size".into(), json!(total));
+        o.insert("meta".into(), meta);
+        o.insert("name".into(), json!(name));
+        o.insert("segs".into(), json!(segs + 1.0));
+        if let Some(b) = big_segs {
+            let mut map = prev.get("bigSegs").and_then(Value::as_object).cloned().unwrap_or_default();
+            map.insert(crate::jv::num_str(segs), b.clone());
+            o.insert("bigSegs".into(), Value::Object(map));
+        }
+    }
+    next
+}
+
+/// The journal base state after a base write: `{ epoch, segs: 0, baseBytes: size, segBytes: 0 }` (`journal_full`'s
+/// input). The epoch is the journal's `epoch()` when the base was taken.
+pub fn journal_base_written(epoch: &str, size: f64) -> Value {
+    json!({ "epoch": epoch, "segs": 0.0, "baseBytes": size, "segBytes": 0.0 })
+}
+
+/// The journal base state after a delta of `size` bytes: one more segment, its bytes added.
+pub fn journal_delta_written(base: &Value, size: f64) -> Value {
+    let mut b = base.clone();
+    if let Some(o) = b.as_object_mut() {
+        o.insert("segs".into(), json!(jv::num(base.get("segs")).unwrap_or(0.0) + 1.0));
+        o.insert("segBytes".into(), json!(jv::num(base.get("segBytes")).unwrap_or(0.0) + size));
+    }
+    b
+}

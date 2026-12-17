@@ -447,3 +447,40 @@ fn the_folder_kv_drives_an_autosave_adapter() {
     assert!(st.index("takeoffcraft").is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_journal_records_and_base_state_follow_write_journal() {
+    use cc_takeoff::autosave::*;
+    let rec = journal_base_record("takeoffcraft", "s1", "takeoff", "T", 1000.0, 500_000.0, json!({"name": "T"}), "abcd1234");
+    assert_eq!(rec["key"], json!("takeoffcraft:s1:takeoff"));
+    assert_eq!(rec["app"], json!("takeoffcraft~j"));
+    assert_eq!(rec["format"], json!(2.0));
+    assert_eq!(rec["journal"], json!(true));
+    assert_eq!(rec["gen"], json!("abcd1234"));
+    assert_eq!(rec["segs"], json!(0.0));
+    assert_eq!(data_key(&rec), "takeoffcraft:s1:takeoff@abcd1234", "a journal base's data key carries the generation");
+    assert_eq!(seg_key(&rec, 2), "takeoffcraft:s1:takeoff@abcd1234#2");
+    // a delta: total size grows, segs+1, bigSegs at the old count
+    let d1 = journal_delta_record(&rec, "T2", 2000.0, 1000.0, json!({"name": "T2"}), Some(&json!([1, 2])));
+    assert_eq!(d1["segs"], json!(1.0));
+    assert_eq!(d1["size"], json!(501_000.0));
+    assert_eq!(d1["name"], json!("T2"));
+    assert_eq!(d1["bigSegs"]["0"], json!([1, 2]));
+    let d2 = journal_delta_record(&d1, "T3", 3000.0, 500.0, json!({"name": "T3"}), Some(&json!([3])));
+    assert_eq!(d2["segs"], json!(2.0));
+    assert_eq!(d2["size"], json!(501_500.0));
+    assert_eq!(d2["bigSegs"]["0"], json!([1, 2]));
+    assert_eq!(d2["bigSegs"]["1"], json!([3]));
+    // the base state: a base starts at zero segments/bytes, each delta adds to them
+    let mut b = journal_base_written("e1", 500_000.0);
+    assert!(!journal_full(Some(&b), Some("e1")));
+    b = journal_delta_written(&b, 150_000.0);
+    assert_eq!(b["segs"], json!(1.0));
+    assert_eq!(b["segBytes"], json!(150_000.0));
+    assert!(!journal_full(Some(&b), Some("e1")), "under half of the base");
+    b = journal_delta_written(&b, 120_000.0);
+    assert_eq!(b["segBytes"], json!(270_000.0));
+    assert!(journal_full(Some(&b), Some("e1")), "past max(256 KB, half the base): a new base");
+    // another epoch: a new base at once
+    assert!(journal_full(Some(&b), Some("e2")));
+}
