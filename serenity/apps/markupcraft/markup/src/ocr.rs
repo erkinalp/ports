@@ -399,3 +399,15 @@ pub fn remembered_langs(raw: Option<&str>) -> Option<Vec<Value>> {
 pub fn remember_langs(langs: &[Value]) -> String {
     json!({ "langs": langs }).to_string()
 }
+
+/// `window.ccOfflineExtra()`: the tessdata files to keep for offline use — English and the interface language's
+/// languages, distinct, under `data_dir` with `.traineddata.gz`.
+pub fn offline_extra(locale: &str, data_dir: &str) -> Vec<String> {
+    let mut langs: Vec<&str> = vec!["eng"];
+    for l in default_langs(locale) {
+        if !langs.contains(&l) {
+            langs.push(l);
+        }
+    }
+    langs.into_iter().map(|c| format!("{}/{c}.traineddata.gz", data_dir.trim_end_matches('/'))).collect()
+}

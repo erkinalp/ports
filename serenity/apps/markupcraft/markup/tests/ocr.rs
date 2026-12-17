@@ -152,3 +152,12 @@ fn ocr_language_memory_round_trips() {
     assert_eq!(remembered_langs(None), None);
     assert_eq!(remembered_langs(Some("not json")), None);
 }
+
+#[test]
+fn offline_extra_keeps_english_and_the_locale() {
+    use cc_markup::ocr::offline_extra;
+    let v = offline_extra("tr", "https://x/tessdata");
+    assert!(v.iter().any(|s| s.ends_with("/eng.traineddata.gz")));
+    assert!(v.iter().any(|s| s.ends_with("/tur.traineddata.gz")));
+    assert_eq!(offline_extra("en", "/d"), vec!["/d/eng.traineddata.gz"]);
+}
