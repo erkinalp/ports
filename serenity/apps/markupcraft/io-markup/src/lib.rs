@@ -36,6 +36,7 @@ pub mod libdoc;
 pub mod obj;
 pub mod ops;
 pub mod pages;
+pub mod outline_pdf;
 pub mod picture;
 pub mod read;
 pub mod summary;
