@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: supply state and commands
+
+- **Supply state, import and check commands (FP14.takeoffcraft.89).** `read_project`/`project_json` keep the optional
+  `supply` member through `supply::read_supply`/`write_supply`; `Takeoff::set_supply` replaces/clears it in one undo
+  step. `takeoff.supply import:PATH` reads a supplier CSV through the host, joins it with `add_source` and reports
+  kept/dropped/matched; `check` reports short/late/unknown/unit/unmatched; `clear` drops the record. Test
+  `carbon_state` gained the supply round-trip (3 tests pass); `cargo check -p cc-ui-egui --lib` clean. Open: the Supply
+  panel and order-list CSV UI.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: follow-the-star temperature mode
 
 - **Follow-the-star temp mode (FP14.takeoffcraft.88).** `takeoff.temp follow` makes bare item temperatures use the
