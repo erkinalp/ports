@@ -8,7 +8,9 @@
 //!   recover_extras(rec)                            the extra chunks (x: keys) of a copy
 //!   recover_state(rec, spec)                       what Autosave.load() returned as the state it was cut from
 //!
-//! Open: `objectJournal` / `followJournal` (async get/identity closatures; the app's hooks).
+//! `chunk_journal_base`/`chunk_journal_delta` add `chunkJournal`'s `prepare` hook to `base`/`delta`, and
+//! `ObjectJournal` is `objectJournal` (an object built on demand, synced against its identity and extras before each
+//! write). Open: `followJournal` (the app's get-that-journal hook) and the async storage drivers.
 
 use crate::chunks::join;
 use crate::history::ChunkHistory;
@@ -63,6 +65,71 @@ pub fn commit_base(h: &mut ChunkHistory, rev: f64) {
 
 pub fn commit_delta(h: &mut ChunkHistory, taken: &[(String, f64)]) {
     h.commit_dirty(taken);
+}
+
+/// `chunkJournal(history, { meta, prepare })`'s base: run `prepare` (the app brings its extra chunks up to date),
+/// then every chunk. Commit the result with [`commit_base`].
+pub fn chunk_journal_base(h: &mut ChunkHistory, meta: Option<&Value>, prepare: Option<&mut dyn FnMut(&mut ChunkHistory)>) -> BaseOut {
+    if let Some(p) = prepare {
+        p(h);
+    }
+    base(h, meta)
+}
+
+/// `chunkJournal`'s delta: `prepare`, then the chunks changed since the last write (None when none). Commit with
+/// [`commit_delta`].
+pub fn chunk_journal_delta(
+    h: &mut ChunkHistory,
+    meta: Option<&Value>,
+    prepare: Option<&mut dyn FnMut(&mut ChunkHistory)>,
+) -> Option<DeltaOut> {
+    if let Some(p) = prepare {
+        p(h);
+    }
+    delta(h, meta)
+}
+
+/// `objectJournal({ spec, get, identity, extras, meta })`: a journal for an object built on demand, with no undo history
+/// of its own to read the changes from. The app gives `sync` the object now, the identity it belongs to (a new one
+/// resets the baseline, so a new base is written) and its extras hook; `base`/`delta` sync first.
+pub struct ObjectJournal {
+    pub h: ChunkHistory,
+    pub meta: Option<Value>,
+    started: bool,
+    ident: Value,
+}
+
+impl ObjectJournal {
+    pub fn new(spec: Value, meta: Option<Value>) -> Self {
+        ObjectJournal { h: ChunkHistory::new(spec, 200, 96e6, 20), meta, started: false, ident: Value::Null }
+    }
+    /// `epoch()`: the baseline's identity (changes when the object's identity resets it).
+    pub fn epoch(&self) -> String {
+        self.h.epoch()
+    }
+    /// `sync()`: the object now, the identity it belongs to and the extras hook.
+    pub fn sync(&mut self, obj: &Value, identity: &Value, extras: Option<&mut dyn FnMut(&mut ChunkHistory)>) {
+        if !self.started || self.ident != *identity {
+            self.h.reset(obj);
+            self.ident = identity.clone();
+            self.started = true;
+        } else {
+            self.h.sync(obj, false, None);
+        }
+        if let Some(e) = extras {
+            e(&mut self.h);
+        }
+    }
+    /// `base()`: sync, then every chunk. Commit the result with [`commit_base`].
+    pub fn base(&mut self, obj: &Value, identity: &Value, extras: Option<&mut dyn FnMut(&mut ChunkHistory)>) -> BaseOut {
+        self.sync(obj, identity, extras);
+        base(&self.h, self.meta.as_ref())
+    }
+    /// `delta()`: sync, then the chunks changed since the last write (None when none).
+    pub fn delta(&mut self, obj: &Value, identity: &Value, extras: Option<&mut dyn FnMut(&mut ChunkHistory)>) -> Option<DeltaOut> {
+        self.sync(obj, identity, extras);
+        delta(&self.h, self.meta.as_ref())
+    }
 }
 
 /// A base and its deltas (oldest first) folded into one chunk table (key → string).

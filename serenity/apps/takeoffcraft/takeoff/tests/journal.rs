@@ -43,3 +43,48 @@ fn the_journal() {
     assert_eq!(fold_chunks(&json!({ "kind": "nope", "chunks": [] }), &[]), Err("Not a chunk copy.".to_string()));
     assert_eq!(fold_chunks(&b.data, &[json!({ "kind": "nope", "set": [], "del": [] })]), Err("Not a chunk change.".to_string()));
 }
+
+#[test]
+fn the_journal_adapters_sync_and_prepare() {
+    use cc_takeoff::journal::{ObjectJournal, chunk_journal_base, chunk_journal_delta};
+    let spec = json!({ "arrays": { "items": "id" } });
+    let mut obj = json!({ "name": "Tower", "items": [{ "id": "a", "n": 1 }] });
+    let mut j = ObjectJournal::new(spec.clone(), Some(json!({ "name": "Tower" })));
+    let mut extras = |h: &mut ChunkHistory| {
+        let _ = h.set_extra("x:pic", Some("PIC"));
+    };
+    let b = j.base(&obj, &json!(1), Some(&mut extras));
+    assert_eq!(b.data["kind"], "chunks");
+    assert!(b.data["chunks"].as_array().is_some_and(|a| a.iter().any(|c| c.get(0) == Some(&json!("x:pic")))));
+    let e0 = j.epoch();
+    commit_base(&mut j.h, b.rev);
+    // the same identity and object: nothing changed
+    assert!(j.delta(&obj, &json!(1), Some(&mut extras)).is_none());
+    obj["name"] = json!("Tower 2");
+    let d = j.delta(&obj, &json!(1), Some(&mut extras)).unwrap_or_else(|| panic!("delta"));
+    assert_eq!(d.data["set"], json!([["k:name", "\"Tower 2\""]]));
+    assert_eq!(j.epoch(), e0, "the same identity keeps the baseline");
+    commit_delta(&mut j.h, &d.taken);
+    assert!(j.delta(&obj, &json!(1), Some(&mut extras)).is_none());
+    // a new identity resets the baseline: a base again, with a new epoch
+    let b2 = j.base(&obj, &json!(2), Some(&mut extras));
+    assert_eq!(b2.data["kind"], "chunks");
+    assert_ne!(j.epoch(), e0);
+    // chunkJournal's prepare hook runs before the write
+    let mut h = ChunkHistory::new(spec.clone(), 200, 96e6, 20);
+    h.reset(&json!({ "name": "A", "items": [] }));
+    let mut prep = |hh: &mut ChunkHistory| {
+        let _ = hh.set_extra("x:prep", Some("V"));
+    };
+    let bb = chunk_journal_base(&mut h, None, Some(&mut prep));
+    let chunks = bb.data["chunks"].as_array().cloned().unwrap_or_default();
+    assert!(chunks.iter().any(|c| c.get(0) == Some(&json!("x:prep")) && c.get(1) == Some(&json!("V"))));
+    commit_base(&mut h, bb.rev);
+    let mut st = json!({ "name": "A", "items": [] });
+    st["name"] = json!("B");
+    assert!(h.commit(&st, "Rename", None, false).unwrap_or(None).is_some());
+    let dd = chunk_journal_delta(&mut h, Some(&json!({ "n": 1 })), Some(&mut prep)).unwrap_or_else(|| panic!("delta"));
+    assert_eq!(dd.data["kind"], "chunks-delta");
+    assert_eq!(dd.meta.as_ref().and_then(|m| m.get("n")).and_then(Value::as_u64), Some(1));
+    assert!(fold_chunks(&bb.data, &[dd.data.clone()]).is_ok());
+}
