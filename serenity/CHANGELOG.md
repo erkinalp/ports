@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: reply author prompt
+
+- **Reply author prompt (FP14.markupcraft.81).** `FieldState.pending_reply` + `field_reply_offering_author` ask for the
+  author before posting a record reply when none is set; the shared `ask_author_prompt` is used by both the new-record
+  and reply paths, and "Not now" continues with an empty author. `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: date display helpers
 
 - **ui-util date words (FP14.markupcraft.80).** `uiutil::short_date` ("Oct 10, 2026") and `date_time`

@@ -574,6 +574,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Reply author prompt, done (FP14.markupcraft.81).** `field_reply_offering_author`/`pending_reply` reuse the
+  author dialog for record replies; lib check clean.
 - **ui-util date words, done (FP14.markupcraft.80).** `uiutil::short_date`/`date_time` match the JS formatting in the
   computer's zone; `uiutil` unit test passes. Open: `download` (browser/DOM) remains host-side.
 - **Settings › General › Units, done (FP14.markupcraft.79).** `markupunits.rs` (per-kind lists, switches, stars, Reset),
