@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave apply interval
+
+- **Autosave apply interval (FP14.takeoffcraft.111).** `autosave::apply_interval` implements `applySetting()`'s pure part
+  (valid setting replaces delay/maxWait, otherwise the defaults; changed flag); an eighth test passes (8 tests).
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: learn repeat command
 
 - **Learn repeat command (FP14.takeoffcraft.110).** `takeoff.learn repeat:<id>:<key,key,...>` reads the learned pattern's

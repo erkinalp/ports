@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.111: TakeoffCraft's autosave apply-interval helper; 8 tests pass.
 - 2026-12-17 FP14.takeoffcraft.110: TakeoffCraft's `takeoff.learn repeat` command; lib check clean.
 - 2026-12-17 FP14.takeoffcraft.109: TakeoffCraft's learn commands (list/use/forget/clear); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.108: TakeoffCraft's autosave document timing state (`DocState`); 7 tests pass.
