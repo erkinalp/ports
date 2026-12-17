@@ -41,6 +41,8 @@ pub struct PdfFile {
     /// Save writes them)
     pub bookmarks: Vec<cc_io_markup::read::Bookmark>,
     pub bookmarks_edited: bool,
+    /// the file's `/MarkupCraftShell` extras (read from the Info entry; preserved on save)
+    pub shell: Option<serde_json::Value>,
 }
 
 impl PdfFile {
@@ -55,7 +57,7 @@ impl PdfFile {
         // MarkupCraft's reading of the same file (a file it cannot read still shows as a plan set)
         // the title block's text too (sheet numbers and names, as 0.5's openPdf reads them)
         let opts = cc_io_markup::read::OpenOpts { file_id: id.into(), name: name.to_string(), read_text: true };
-        let (page_keys, annots_drawn, page_views, remove_refs, recs, blank, bookmarks) =
+        let (page_keys, annots_drawn, page_views, remove_refs, recs, blank, bookmarks, shell) =
             match cc_io_markup::read::open_pdf(&mut store.env, bytes, &opts) {
                 Ok(r) => {
                     let names = r
@@ -84,9 +86,10 @@ impl PdfFile {
                         r.pages.clone(),
                         r.blank.clone(),
                         r.bookmarks.clone(),
+                        r.shell.clone(),
                     )
                 }
-                Err(_) => (Vec::new(), Vec::new(), Vec::new(), indexmap::IndexSet::new(), Vec::new(), None, Vec::new()),
+                Err(_) => (Vec::new(), Vec::new(), Vec::new(), indexmap::IndexSet::new(), Vec::new(), None, Vec::new(), None),
             };
         Ok(PdfFile {
             id: id.to_string(),
@@ -102,6 +105,7 @@ impl PdfFile {
             blank,
             bookmarks,
             bookmarks_edited: false,
+            shell,
         })
     }
 
@@ -236,7 +240,7 @@ impl PdfFile {
             flatten,
             bookmarks: self.bookmarks_edited.then(|| self.bookmarks.clone()),
             records,
-            shell: None,
+            shell: self.shell.clone(),
         };
         let (pdf, report) = cc_io_markup::write::write_marked_up(&self.bytes, &opts)?;
         let stem = self.name.rsplit_once('.').map_or(self.name.as_str(), |(a, _)| a);
