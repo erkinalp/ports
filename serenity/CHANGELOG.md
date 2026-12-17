@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: follow tracker test
+
+- **Follow tracker test (FP14.markupcraft.184).** A live_follow test covers leader detection, follow/stop and a missing
+  followed peer stopping the tracker (1 test).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: issues history shell
 
 - **Issues history shell (FP14.markupcraft.183).** The Issues history is loaded from the open PDF's
