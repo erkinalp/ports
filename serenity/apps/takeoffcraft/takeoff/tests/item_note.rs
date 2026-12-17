@@ -34,3 +34,17 @@ fn typed_lengths_use_length_arithmetic() {
     assert!(parse_length("1/0", "ft").is_err());
     assert!(parse_length("2'*3'", "ft").is_err());
 }
+
+#[test]
+fn temperatures_parse_and_format_like_the_js() {
+    use cc_takeoff::units::{format_temp, parse_temp};
+    let close = |a: f64, b: f64| (a - b).abs() < 1e-6;
+    assert!(close(parse_temp("72°F", "degc").unwrap(), 295.372222222));
+    assert!(close(parse_temp("22.2°C", "degc").unwrap(), 295.35));
+    assert!(close(parse_temp("300K", "degc").unwrap(), 300.0));
+    assert!(close(parse_temp("0°F", "degc").unwrap(), 255.372222222));
+    assert!(parse_temp("-300°C", "degc").unwrap_err().contains("absolute zero"));
+    assert_eq!(parse_temp("bad", "degc").unwrap_err().contains("not a temperature"), true);
+    assert_eq!(format_temp(293.15, "degc"), "20°C");
+    assert_eq!(format_temp(293.15, "degf"), "68°F");
+}

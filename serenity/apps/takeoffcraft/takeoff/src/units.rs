@@ -104,6 +104,30 @@ pub(crate) fn num_lit_strict(b: &[u8]) -> Option<usize> {
     None
 }
 
+/// `parseTemp(text, bare)`: text with °C/°F/K/°R (a bare number in `bare`) → kelvin, refusing ≤ 0 or ≥ 1e4.
+pub fn parse_temp(text: &str, bare: &str) -> Result<f64, String> {
+    let b = if bare == "degf" { "degf" } else { "degc" };
+    let r = crate::unittable::parse_to(text.trim(), "temperature", "kelvin", Some(b));
+    if r.get("ok") != Some(&serde_json::Value::Bool(true)) {
+        let code = r.get("code").and_then(serde_json::Value::as_str).unwrap_or("");
+        return Err(t(if code == "empty" { "temp.err.empty" } else { "temp.err.bad" }));
+    }
+    let v = r.get("value").and_then(serde_json::Value::as_f64).unwrap_or(f64::NAN);
+    if !(v.is_finite() && v > 0.0 && v < 1e4) {
+        return Err(t("temp.err.range"));
+    }
+    Ok((v * 1e9).round() / 1e9)
+}
+
+/// `formatTemp(kelvin, unit)`: °C / °F with one decimal.
+pub fn format_temp(kelvin: f64, unit: &str) -> String {
+    if !kelvin.is_finite() {
+        return String::new();
+    }
+    let id = if unit == "degf" { "degf" } else { "degc" };
+    crate::unittable::format(kelvin, id, &crate::unittable::FormatOpts { dec: Some(1), ..Default::default() })
+}
+
 /// Parse a typed distance into feet (`parseLength(text, { defaultUnit })`), with arithmetic at 0.6 DF.3's
 /// `lencalc.calc` (`4+7/16`, `12'6" + 3/4"`, `(24'-0")/3`, `2*450mm`).
 pub fn parse_length(text: &str, default_unit: &str) -> LenResult {

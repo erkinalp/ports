@@ -2718,5 +2718,8 @@
   "item.given.note": "Count of {n} taken from a file, no marks needed. {from} Marks you add on a sheet count on top.",
   "item.given.tag": "(from file)",
   "undo.item.qty": "Item quantity",
-  "undo.item.area": "Item bid area"
+  "undo.item.area": "Item bid area",
+  "temp.err.empty": "Type a temperature, for example 5 °C or 40 °F.",
+  "temp.err.bad": "That is not a temperature. Try 5 °C, 40 °F or 300 K.",
+  "temp.err.range": "A temperature must be above absolute zero (0 K, −273.15 °C, −459.67 °F)."
 }

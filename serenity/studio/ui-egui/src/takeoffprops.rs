@@ -127,6 +127,10 @@ impl TakeoffMode {
                 let x: String = text.trim().chars().take(400).collect();
                 self.commit_item(&id, o(vec![("note", if x.is_empty() { Value::Null } else { json!(x) })]), "undo.item.edit")
             }
+            "temp" => match U::parse_temp(text, "degc") {
+                Ok(k) => self.commit_item(&id, o(vec![("tempK", json!(k))]), "undo.item.temp"),
+                Err(e) => self.fail(e),
+            },
             "csi" => {
                 let x = text.split_whitespace().collect::<Vec<_>>().join(" ");
                 if !x.is_empty() && !cc_takeoff::model::csi_ok(Some(&json!(x))) {

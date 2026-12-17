@@ -1896,5 +1896,8 @@
   "item.given.note": "Conteo de {n} tomado de un archivo, sin necesidad de marcas. {from} Las marcas que agregue en una hoja se suman al conteo.",
   "item.given.tag": "(del archivo)",
   "undo.item.qty": "Cantidad de la partida",
-  "undo.item.area": "Área de oferta de la partida"
+  "undo.item.area": "Área de oferta de la partida",
+  "temp.err.empty": "Escriba una temperatura, por ejemplo 5 °C o 40 °F.",
+  "temp.err.bad": "Eso no es una temperatura. Pruebe con 5 °C, 40 °F o 300 K.",
+  "temp.err.range": "Una temperatura debe estar por encima del cero absoluto (0 K, −273.15 °C, −459.67 °F)."
 }
