@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room upkeep tick
+
+- **Class-room upkeep tick (FP14.markupcraft.182).** `TICK_EVERY`, `TickPlan`, `tick_plan`, `peer_join_publish`,
+  `welcome_snapshot` port the 1 s tick's decisions; lib check clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room presence/snapshot cadence
 
 - **Class-room presence/snapshot cadence (FP14.markupcraft.181).** `presence_cls`, `publish_needed`, `maybe_snapshot`,
