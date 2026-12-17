@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Note adoption remainders, done (FP14.markupcraft.128).** `adopt_lists`; 7 tests pass. Open: Notes UI/file store.
 - **Settings clean/defaults, done (FP14.markupcraft.127).** `clean_settings` + CONTRAST/WEIGHTS; test passes. Open: Settings dialog DOM.
 - **Project bundle open, done (FP14.markupcraft.126).** `.ccbundle` expansion + PDF plan-set opening; lib check clean.
 - **People-list row line, done (FP14.markupcraft.125).** `person_bits`/`person_line`; 10 tests pass. Open: people-list widgets.

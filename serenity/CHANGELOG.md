@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: note adoption remainders
+
+- **Note adoption remainders (FP14.markupcraft.128).** `notes::adopt_lists` opens the file's sealed/store blobs that this
+  keychain can, returns the private markups and keeps the unopened blobs untouched; a seventh notes test passes
+  (7 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Settings model
 
 - **Settings clean/defaults (FP14.markupcraft.127).** `markupsettings.rs` ports `SET_DEFAULTS`/`cleanSettings` plus the
