@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Settings › Units and scale presets, done (FP14.takeoffcraft.76).** `takeoffunits.rs` (per-kind switches/stars/Reset,
+  `takeoff.units`), `TakeoffMode.unit_prefs`/`units_open`, and Metric 1:75/1:150 presets; lib check clean. Open: live
+  `onUnitsChange` propagation to unit dropdowns and persistence of the prefs in the Takeoff settings file.
 - **Quantities/tag-schedule import commands, done (FP14.takeoffcraft.75).** `takeoff.quantities import:PATH` and
   `takeoff.tagqty import:PATH` read through the host, build the quantities file and import via
   `fixedqty::import_quantities` (one undo step); lib check clean. Open: the picker/modal UI and schedule panel.
