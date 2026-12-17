@@ -182,6 +182,17 @@ fn iso_time(ms: f64) -> String {
 }
 
 impl TakeoffMode {
+    /// `tempMode()`: the bare temperature unit (`degc`/`degf`), with `follow` reading the temperature unit's star.
+    pub fn temp_bare(&self) -> String {
+        match self.temp_mode.as_str() {
+            "degc" | "degf" => self.temp_mode.clone(),
+            _ => match self.unit_prefs.star_of("temperature").as_deref() {
+                Some("degf") => "degf".into(),
+                _ => "degc".into(),
+            },
+        }
+    }
+
     /// A new takeoff of the file whose SHA-256 is `hash`.
     pub fn new(hash: &str) -> TakeoffMode {
         TakeoffMode {

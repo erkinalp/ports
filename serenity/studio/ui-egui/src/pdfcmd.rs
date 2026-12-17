@@ -448,8 +448,8 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
         }
         "takeoff.temp" => {
             let t = match name.as_str() {
-                "degc" | "degf" => name.as_str(),
-                _ => return Err("takeoff.temp: name = degc | degf".into()),
+                "degc" | "degf" | "follow" => name.as_str(),
+                _ => return Err("takeoff.temp: name = degc | degf | follow".into()),
             };
             p.takeoff.temp_mode = t.to_string();
             Ok(())

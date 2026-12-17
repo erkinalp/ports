@@ -240,7 +240,7 @@ impl UiApp {
                 self.tk_units = cc_takeoff::unitprefs::UnitPrefs::from_stored(Some(&u.to_string()));
             }
             self.tk_temp = match p.get("tempShow").and_then(Value::as_str) {
-                Some(t) if t == "degf" || t == "degc" => t.to_string(),
+                Some(t) if t == "degf" || t == "degc" || t == "follow" => t.to_string(),
                 _ => "degc".into(),
             };
             self.seed_tk_snap();
