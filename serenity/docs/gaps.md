@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Adopt private notes UI, done (FP14.markupcraft.194).** adopt_from_host button; lib check clean.
 - **File private notes, done (FP14.markupcraft.193).** in-memory host filing; lib check clean. Open: IndexedDB/browser binding.
 - **Seal private notes UI, done (FP14.markupcraft.192).** pack_notes button; lib check clean. Open: filing/persistence.
 - **Class-room panel model test, done (FP14.markupcraft.191).** toggle/card test; 7 tests pass.
