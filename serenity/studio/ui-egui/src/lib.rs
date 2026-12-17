@@ -162,6 +162,7 @@ pub mod partsketchui;
 pub mod partview;
 pub mod pdfcmd;
 pub mod pdfview;
+pub mod presenceoverlay;
 pub mod picmesh;
 pub mod plotdlg;
 pub mod popfit;
