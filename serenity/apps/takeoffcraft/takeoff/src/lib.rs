@@ -79,6 +79,7 @@ pub mod lencalc;
 pub mod level;
 pub mod library;
 pub mod live_classroom;
+pub mod msgpack_len;
 pub mod live_follow;
 pub mod live_presence;
 pub mod masonry;
