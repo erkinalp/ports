@@ -487,6 +487,10 @@ impl TakeoffMode {
         let Some(doc) = self.autosave.as_mut() else { return };
         doc.meta = Some(meta);
         doc.rename(&name);
+        // this session is alive: a heartbeat (another window's or the next start's offer skips it while it beats)
+        if let Some(store) = self.autosave_store.as_deref_mut() {
+            store.put_beat("takeoffcraft", &doc.session.clone(), now);
+        }
         if doc.journal.h.sync(&self.tk.state, false, None) {
             let _ = doc.changed(now, 2000.0, 30000.0);
         }
@@ -499,7 +503,7 @@ impl TakeoffMode {
         }
         // the copies another session left are offered once, when the store first exists
         if !self.recovery_checked && self.autosave_store.is_some() {
-            self.autosave_offer();
+            self.autosave_offer(now);
         }
     }
 

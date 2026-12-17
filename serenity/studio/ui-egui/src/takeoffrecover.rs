@@ -3,7 +3,7 @@
 //! segments), recovers the takeoff state and loads it, unsaved; Discard removes one; "Not now" keeps them. The words
 //! are the shell's (the same dialog CadCraft draws in recoverdlg.rs); this is the takeoff's own store and document.
 
-use cc_takeoff::autosave::{Recovery, data_key, del_record, get_big, public_rec, seg_key};
+use cc_takeoff::autosave::{Recovery, data_key, del_record, get_big, live_sessions, orphans, public_rec, seg_key};
 use cc_takeoff::jv;
 use serde_json::{Value, json};
 
@@ -19,16 +19,24 @@ fn record_of(store: &dyn cc_takeoff::autosave::Store, key: &str) -> Option<Value
 }
 
 impl TakeoffMode {
-    /// `autosave.offer()`: the journal copies in the store that another session left, newest first, put in the dialog
-    /// (`recovery`). Checked once, the first frame the store exists.
-    pub fn autosave_offer(&mut self) {
+    /// `autosave.offer()`: the copies in the store whose sessions are not running now (heartbeats: a session that beat
+    /// within 45 s is alive), newest first, keeping the newest 20 within 30 days; the rest (and the heartbeats of
+    /// stopped sessions) are removed. Checked once, the first frame the store exists.
+    pub fn autosave_offer(&mut self, now: f64) {
         if self.recovery_checked {
             return;
         }
         self.recovery_checked = true;
         let me = self.autosave.as_ref().map(|d| d.session.clone()).unwrap_or_default();
-        let Some(store) = self.autosave_store.as_deref() else { return };
-        let mut rows: Vec<Value> = Vec::new();
+        let Some(store) = self.autosave_store.as_deref_mut() else { return };
+        let beats = store.beats("takeoffcraft");
+        let live = cc_takeoff::autosave::live_sessions(&beats, now, 45000.0, &me);
+        let stopped: Vec<String> =
+            beats.iter().filter_map(|b| jv::str(b.get("session")).map(str::to_string)).filter(|s| !live.iter().any(|l| l == s)).collect();
+        for s in stopped {
+            cc_takeoff::autosave::Store::del_beat(store, "takeoffcraft", &s);
+        }
+        let mut records: Vec<Value> = Vec::new();
         let mut seen: Vec<String> = Vec::new();
         for app in ["takeoffcraft", "takeoffcraft~j"] {
             for r in store.index(app) {
@@ -36,18 +44,15 @@ impl TakeoffMode {
                 if key.is_empty() || seen.iter().any(|k| *k == key) {
                     continue;
                 }
-                if !me.is_empty() && jv::str(r.get("session")) == Some(me.as_str()) {
-                    continue;
-                }
                 seen.push(key);
-                rows.push(public_rec(&r));
+                records.push(r);
             }
         }
-        rows.sort_by(|a, b| {
-            let sa = jv::num(a.get("savedAt")).unwrap_or(0.0);
-            let sb = jv::num(b.get("savedAt")).unwrap_or(0.0);
-            sb.partial_cmp(&sa).unwrap_or(std::cmp::Ordering::Equal)
-        });
+        let (keep, drop) = cc_takeoff::autosave::orphans(&records, &live, now, 30.0, 20);
+        for d in &drop {
+            cc_takeoff::autosave::del_record(store, d);
+        }
+        let rows: Vec<Value> = keep.iter().map(public_rec).collect();
         if !rows.is_empty() {
             self.recovery = Some(Recovery::new(&rows));
         }
