@@ -448,3 +448,66 @@ fn the_journal_records_and_base_state_follow_write_journal() {
     assert!(journal_full(Some(&b), Some("e1")));
     assert!(journal_full(Some(&b), Some("e2")));
 }
+
+#[test]
+fn write_journal_writes_a_base_then_deltas_through_the_store() {
+    use cc_markup::autosave::*;
+    use cc_markup::history::ChunkHistory;
+    use cc_markup::journal::ChunkJournal;
+    use serde_json::Value;
+    let spec = json!({ "arrays": { "items": "id" } });
+    let mut h = ChunkHistory::new(spec, 200, 96e6, 20);
+    let mut st = json!({"name": "A", "items": [{"id": "a", "n": 1}]});
+    h.reset(&st);
+    let mut j = ChunkJournal::new(h, Some(json!({"name": "A"})));
+    let meta = json!({"name": "A"});
+    let mut base: Option<Value> = None;
+    let mut rec: Option<Value> = None;
+    let mut store = MemoryStore::default();
+    // the first write is a base
+    let w = write_journal(&mut store, &mut j, "takeoffcraft", "s1", "takeoff", "A", &meta, &mut base, &mut rec, 1000.0, "gen1")
+        .unwrap_or(Value::Null);
+    assert_eq!(w["savedAt"], json!(1000.0));
+    let r1 = rec.clone().unwrap_or(Value::Null);
+    assert_eq!(r1["format"], json!(2.0));
+    assert_eq!(r1["app"], json!("takeoffcraft~j"));
+    assert_eq!(r1["segs"], json!(0.0));
+    assert_eq!(r1["gen"], json!("gen1"));
+    assert_eq!(store.index("takeoffcraft~j").len(), 1);
+    assert!(get_big(&mut store, &data_key(&r1)).is_some(), "the base data is in the store");
+    assert_eq!(base.as_ref().and_then(|b| b.get("segs")).and_then(Value::as_f64), Some(0.0));
+    // no changes: nothing to write
+    assert!(write_journal(&mut store, &mut j, "takeoffcraft", "s1", "takeoff", "A", &meta, &mut base, &mut rec, 1500.0, "gen1").is_none());
+    // a change: a delta segment under the base's generation
+    st["name"] = json!("B");
+    assert!(j.h.commit(&st, "Rename", None, false).unwrap_or(None).is_some());
+    let w2 =
+        write_journal(&mut store, &mut j, "takeoffcraft", "s1", "takeoff", "B", &json!({"name": "B"}), &mut base, &mut rec, 2000.0, "gen1")
+            .unwrap_or(Value::Null);
+    assert_eq!(w2["savedAt"], json!(2000.0));
+    let r2 = rec.clone().unwrap_or(Value::Null);
+    assert_eq!(r2["segs"], json!(1.0));
+    assert_eq!(r2["name"], json!("B"));
+    assert_eq!(r2["gen"], json!("gen1"));
+    assert!(get_big(&mut store, &seg_key(&r2, 0)).is_some(), "the segment is in the store");
+    assert_eq!(base.as_ref().and_then(|b| b.get("segs")).and_then(Value::as_f64), Some(1.0));
+    assert!(base.as_ref().and_then(|b| b.get("segBytes")).and_then(Value::as_f64).unwrap_or(0.0) > 0.0);
+    // a new baseline (reset): the epoch changes, so a new base is written and the old data removed
+    let old_data = data_key(&r2);
+    let old_seg = seg_key(&r2, 0);
+    let mut st2 = json!({"name": "C", "items": [{"id": "a", "n": 1}]});
+    j.h.reset(&st2);
+    let w3 = write_journal(&mut store, &mut j, "takeoffcraft", "s1", "takeoff", "C", &meta, &mut base, &mut rec, 3000.0, "gen2")
+        .unwrap_or(Value::Null);
+    assert_eq!(w3["savedAt"], json!(3000.0));
+    let r3 = rec.clone().unwrap_or(Value::Null);
+    assert_eq!(r3["gen"], json!("gen2"));
+    assert_eq!(r3["segs"], json!(0.0));
+    assert!(get_big(&mut store, &old_data).is_none(), "the old base's data went");
+    assert!(MemoryStore::get_data(&mut store, &old_seg).is_none(), "the old segments went");
+    // deleting the record clears the index and its data
+    del_record(&mut store, &r3);
+    assert!(store.index("takeoffcraft~j").is_empty());
+    assert!(get_big(&mut store, &data_key(&r3)).is_none());
+    let _ = st2;
+}
