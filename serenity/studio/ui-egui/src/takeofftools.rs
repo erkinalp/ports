@@ -1184,6 +1184,7 @@ impl TakeoffMode {
                 ("count", cc_takeoff::i18n::t("type.count")),
                 ("linear", cc_takeoff::i18n::t("type.linear")),
                 ("area", cc_takeoff::i18n::t("type.area")),
+                ("fixed", cc_takeoff::i18n::t("type.fixed")),
             ] {
                 ui.radio_value(&mut self.new_type, ty.to_string(), label);
             }
