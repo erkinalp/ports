@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.124: MarkupCraft's folder autosave storage driver; 18 autosave tests pass.
 - 2026-12-17 FP14.markupcraft.123: MarkupCraft's KvStore autosave adapter; 17 autosave tests pass.
 - 2026-12-17 FP14.markupcraft.122: MarkupCraft's autosave Store adapter trait; 16 autosave tests pass.
 - 2026-12-17 FP14.markupcraft.121: MarkupCraft's follow journal wrapper; 5 journal tests pass.
