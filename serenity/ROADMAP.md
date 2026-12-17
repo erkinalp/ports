@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.124: TakeoffCraft's Quantities table (By item / By sheet / By area modes in the panel); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.123: TakeoffCraft's journal adapters (`chunk_journal_base`/`chunk_journal_delta`, `ObjectJournal`); 2 journal tests pass.
 - 2026-12-17 FP14.takeoffcraft.122: TakeoffCraft's quantities file import on open (`import_message`, open_file); 3 fixedqty tests pass.
 - 2026-12-17 FP14.takeoffcraft.121: TakeoffCraft's drawings open as sheets (`PdfView::open_cad_file`, `cad_sheet_labels`); 2 cadpdf tests pass.

@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Quantities table, done (FP14.takeoffcraft.124).** The Takeoff panel's Quantities section has By item (the estimate
+  layout), By sheet (`sheet_breakdown` layout) and By area; lib check clean. Open: the custom schedules (worksheets)
+  UI.
 - **Journal adapters, done (FP14.takeoffcraft.123).** `chunk_journal_base`/`chunk_journal_delta` (the `prepare` hook) and
   `ObjectJournal` (`sync` with identity reset and extras); 2 journal tests pass. Open: `followJournal` and the async
   storage drivers.

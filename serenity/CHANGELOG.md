@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: Quantities table
+
+- **Quantities table (FP14.takeoffcraft.124).** The Takeoff panel's Quantities section now has the `qty-ui.js` modes
+  By item / By sheet / By area: By item lays out the estimate through `estimate_layout`, By sheet lays out
+  `sheet_breakdown` through `sheet_layout` (headings, group/subtotal/total lines in bold, the note under the table),
+  By area is the existing `by_area` table; `qty_mode` holds the chosen mode; `cargo check -p cc-ui-egui --lib` clean.
+  Open: the custom schedules (worksheets) UI.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: journal adapters
 
 - **Journal adapters (FP14.takeoffcraft.123).** `journal::chunk_journal_base` / `chunk_journal_delta` add
