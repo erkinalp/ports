@@ -82,6 +82,7 @@ pub mod lasso_core;
 pub mod lencalc;
 pub mod link;
 pub mod live_classroom;
+pub mod live_crypto;
 pub mod live_follow;
 pub mod live_presence;
 pub mod md_blocks;
