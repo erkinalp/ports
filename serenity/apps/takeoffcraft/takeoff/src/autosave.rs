@@ -514,3 +514,31 @@ pub fn takeoff_extras(files: &[(String, f64, String)], extra_keys: &[String]) ->
     }
     out
 }
+
+/// The journal base is rewritten when the changes written since it pass half of it (at least 256 KB) or reach 400
+/// changes (`app-autosave.js`).
+pub const JOURNAL_RATIO: f64 = 0.5;
+pub const JOURNAL_MIN: f64 = 262144.0;
+pub const JOURNAL_MAX_SEGS: f64 = 400.0;
+
+/// `writeJournal`'s choice: whether this write is a new base. Yes when there is no base, its epoch is not the
+/// journal's now (another document, or a new baseline), the deltas written since reached `JOURNAL_MAX_SEGS`, or their
+/// bytes passed `max(JOURNAL_MIN, baseBytes * JOURNAL_RATIO)`. `base` = `{ epoch, segs, baseBytes, segBytes }` once a
+/// base was written (`epoch` is the journal's `epoch()`, None when it has none).
+pub fn journal_full(base: Option<&Value>, epoch: Option<&str>) -> bool {
+    let Some(b) = base else { return true };
+    if journal_epoch_changed(base, epoch) {
+        return true;
+    }
+    let segs = jv::num(b.get("segs")).unwrap_or(0.0);
+    let seg_bytes = jv::num(b.get("segBytes")).unwrap_or(0.0);
+    let base_bytes = jv::num(b.get("baseBytes")).unwrap_or(0.0);
+    segs >= JOURNAL_MAX_SEGS || seg_bytes > JOURNAL_MIN.max(base_bytes * JOURNAL_RATIO)
+}
+
+/// `writeJournal`'s second look: after a delta was taken, the epoch is read again — another document (or a new
+/// baseline) since the last write means a base is taken instead of that delta.
+pub fn journal_epoch_changed(base: Option<&Value>, epoch: Option<&str>) -> bool {
+    let Some(b) = base else { return true };
+    jv::str(b.get("epoch")) != epoch
+}
