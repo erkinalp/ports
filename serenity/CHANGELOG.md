@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: fit, zoom and 3D keys
+
+- **Fit, zoom and 3D keys (FP14.takeoffcraft.133).** `keys_ui::plain_key` now also maps `3` to the 3D check view, and
+  the sheet view takes `f` (fit the page), `+`/`=` (zoom in), `-` (zoom out about the view's centre) and `3` (toggle
+  the 3D view) in Takeoff mode, as `keys-ui.js` does; the keys_ui test passes. `cargo check -p cc-ui-egui --lib`
+  clean. Open: `w` fit-width and the room/path/calibrate/check tool keys.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: tool key shortcuts
 
 - **Tool key shortcuts (FP14.takeoffcraft.132).** `cc_takeoff::keys_ui` is `keys-ui.js`'s pure key maps (`tool_key`

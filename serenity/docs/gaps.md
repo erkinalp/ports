@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Fit, zoom and 3D keys, done (FP14.takeoffcraft.133).** `plain_key` maps `3`; the sheet view takes f, +/=/- (about
+  the view's centre) and 3 in Takeoff mode; 1 keys_ui test passes. Open: `w` fit-width and the room/path/calibrate/check
+  tool keys.
+
 - **Tool key shortcuts, done (FP14.takeoffcraft.132).** `cc_takeoff::keys_ui` (`tool_key`, `starts_type_in`, `plain_key`)
   and the sheet view's single-key tool shortcuts (v/l/a/o/x/c/s); 1 keys_ui test passes. Open: room/path/calibrate/check
   keys and f/w/+/-/3.
