@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: dl-rows helper
+
+- **dl-rows helper (FP14.markupcraft.101).** `uiutil::dl_rows` keeps the non-empty `[key, value]` rows of `fillDlWith`;
+  the unit test is added (`tests/uiutil.rs`). `cargo check -p cc-markup --lib` clean; the test run hit the host rustc
+  LLVM SIGSEGV, so it is recorded as unrun here.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: notes pack_for
 
 - **Notes pack_for (FP14.markupcraft.100).** `notes::pack_for` returns the note JSON plus `sealed` (old blobs + the new

@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **dl_rows helper, done (FP14.markupcraft.101).** `uiutil::dl_rows`; lib check clean (test unrun: host rustc crash).
 - **Notes pack_for, done (FP14.markupcraft.100).** sealed-list helper; 3 notes tests pass. Open: Notes UI/file store.
 - **Notes list/adoption helpers, done (FP14.markupcraft.99).** `notes_on_sheet`/`adopt_all`; 2 tests pass. Open: Notes UI/file store.
 - **Notes packing/adoption, done (FP14.markupcraft.98).** `pack_notes`/`adopt_blob` through the keychain; test passes.
