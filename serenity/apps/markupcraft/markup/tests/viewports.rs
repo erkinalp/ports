@@ -15,3 +15,21 @@ fn seeds_fit_and_close_ups() {
     let s = seed(0, 10.0, 10.0, vpw, vph);
     assert!(s[0] >= 0.01);
 }
+
+#[test]
+fn split_state_activates_and_saves_views() {
+    use cc_markup::viewports::Split;
+    let mut s = Split::default();
+    assert_eq!(s.count(), 1);
+    s.set("four", 800.0, 600.0, 100.0, 80.0);
+    assert_eq!(s.count(), 4);
+    assert!(s.saved[1].is_some() && s.saved[0].is_none());
+    let cur = [7.1, 45.0, 16.0];
+    let next = s.activate(1, cur).unwrap_or([0.0; 3]);
+    assert_eq!(s.active, 1);
+    assert_eq!(s.saved[0], Some(cur));
+    assert!((next[0] - 14.2).abs() < 1e-9);
+    assert!(s.activate(1, cur).is_none());
+    s.set("single", 800.0, 600.0, 100.0, 80.0);
+    assert_eq!((s.count(), s.active), (1, 0));
+}
