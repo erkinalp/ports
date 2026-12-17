@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Autosave doc rename/close, done (FP14.markupcraft.120).** `DocState::rename`/`close`; 15 tests pass.
 - **Journal base-or-delta choice, done (FP14.markupcraft.119).** `journal_full`/`journal_epoch_changed`; 14 tests pass.
 - **Autosave engine, done (FP14.markupcraft.118).** `autosave.rs` shared engine + PDF hooks; 13 tests pass. Open: page wiring/IndexedDB/timers.
 - **Journal documents/hooks, done (FP14.markupcraft.117).** ChunkJournal/ObjectJournal + view/revive hooks; 4 tests pass.

@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.120: MarkupCraft's autosave doc rename/close; 15 autosave tests pass.
 - 2026-12-17 FP14.markupcraft.119: MarkupCraft's journal base-or-delta choice; 14 autosave tests pass.
 - 2026-12-17 FP14.markupcraft.118: MarkupCraft's autosave engine + PDF hooks; 13 tests pass.
 - 2026-12-17 FP14.markupcraft.117: MarkupCraft's journal documents/hooks; 4 journal tests pass.
