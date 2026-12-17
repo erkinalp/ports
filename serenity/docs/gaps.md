@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Class room sealed payloads, done (FP14.takeoffcraft.199).** `snap_payloads`, `big_payload`, `thumb_payload`,
+  `help_payload` (the S/T/H/B bodies); 13 live_classroom tests pass. Open: the controller that seals and sends them.
+
 - **Class room panel in the live session, done (FP14.takeoffcraft.198).** `takeoffclass::live_panel` from `liveapps`:
   roster rows from the session, `ClassAct` moves `ClassUi` (Start/End/Look in/Help/Back/Leave/Follow); nothing is sent
   yet. Open: the controller's keys, sealed wire ops and timers; panel thumbnails.

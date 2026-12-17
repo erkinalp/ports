@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room sealed payloads
+
+- **Class room sealed payloads (FP14.takeoffcraft.199).** `live_classroom::{snap_payloads, big_payload, thumb_payload,
+  help_payload}` build the bodies the controller seals for its control messages of `live-classroom.js`: one
+  `{k:"S", id, i, of, enc, upto, tj, data}` per snapshot piece (None for a too-big plan, which sends `{k:"B"}`),
+  `{k:"T", img, w, h}` for a picture and `{k:"H", on: 1|0}` for starting or stopping help. A new live_classroom test
+  (13 pass). `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room panel in the live session
 
 - **Class room panel in the live session (FP14.takeoffcraft.198).** `takeoffclass::live_panel` draws the panel each frame
