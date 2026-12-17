@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Settings applied to new styles
+
+- **Settings applied to new styles (FP14.markupcraft.135).** `MarkupTools::style_for` now applies the Settings mark color
+  and line-weight scale to color-bearing tools (rounding to 0.25) like `baseStyle`; a tool test is added, lib check
+  clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Settings dialog
 
 - **Settings dialog (FP14.markupcraft.134).** `markupoptions.rs` shows the Settings › MarkupCraft fields (mark colour,
