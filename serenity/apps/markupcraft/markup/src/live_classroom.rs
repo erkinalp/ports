@@ -807,3 +807,22 @@ impl SealedEdits {
         }
     }
 }
+
+/// `finishSnapshot`: the assembled snapshot's bytes, inflated when `enc == "deflate"` (zlib, capped at 512 MB), then
+/// taken as the copy (covered edits dropped). False when the bytes are missing or the inflate fails.
+pub fn finish_snapshot(store: &mut ClassStore, r: &str, done: &Value, now: f64) -> bool {
+    let Some(bytes) = done.get("bytes").and_then(bytes_of) else { return false };
+    let raw = if done.get("enc").and_then(Value::as_str) == Some("deflate") {
+        match miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(&bytes, 512 << 20) {
+            Ok(v) => v,
+            Err(_) => return false,
+        }
+    } else {
+        bytes
+    };
+    let upto = done.get("upto").and_then(Value::as_f64).unwrap_or(0.0) as i64;
+    let tj = done.get("tj").and_then(Value::as_f64).unwrap_or(0.0) as i64;
+    store.now = now;
+    store.set_snapshot(r, raw, upto, tj);
+    true
+}
