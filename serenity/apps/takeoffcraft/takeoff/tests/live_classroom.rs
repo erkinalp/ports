@@ -230,3 +230,24 @@ fn a_students_payload_is_ingested_by_kind() {
     let y = st.room("s4", 0.0, "");
     assert_eq!((y.c, y.name.as_str()), (4.0, "Cy"));
 }
+
+#[test]
+fn foreign_class_ops_are_routed_by_mode_and_direction() {
+    // the teacher takes a student's 's' op whose room names a positive client other than this window
+    let s_op = json!({"op": "cls", "r": "s3", "d": "s", "k": "O", "b": [1], "x": 1});
+    assert_eq!(foreign_route("host", Some(&s_op), 1.0), Foreign::Ingest(3.0));
+    assert_eq!(foreign_route("host", Some(&json!({"d": "t", "r": "s3"})), 1.0), Foreign::Ignore, "a student's window's direction");
+    assert_eq!(foreign_route("host", Some(&json!({"d": "s", "r": "s1"})), 1.0), Foreign::Ignore, "this window's own client");
+    assert_eq!(foreign_route("host", Some(&json!({"d": "s", "r": "s0"})), 1.0), Foreign::Ignore);
+    assert_eq!(foreign_route("host", Some(&json!({"d": "s", "r": "x3"})), 1.0), Foreign::Ignore);
+    // a student takes the teacher's 't' op for its own room only
+    assert_eq!(foreign_route("in", Some(&json!({"d": "t", "r": "s2"})), 2.0), Foreign::Teacher);
+    assert_eq!(foreign_route("in", Some(&json!({"d": "t", "r": "s3"})), 2.0), Foreign::Ignore, "another room's payload");
+    assert_eq!(foreign_route("in", Some(&json!({"d": "s", "r": "s2"})), 2.0), Foreign::Ignore);
+    // an ordinary session (off, pending, left) ignores class ops; so does a missing op
+    assert_eq!(foreign_route("off", Some(&s_op), 1.0), Foreign::Ignore);
+    assert_eq!(foreign_route("pending", Some(&s_op), 1.0), Foreign::Ignore);
+    assert_eq!(foreign_route("left", Some(&s_op), 1.0), Foreign::Ignore);
+    assert_eq!(foreign_route("host", None, 1.0), Foreign::Ignore);
+    assert_eq!(MAX_KEEP, 4000);
+}

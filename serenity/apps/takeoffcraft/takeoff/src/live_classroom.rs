@@ -96,6 +96,48 @@ pub fn ago_parts(ms: f64) -> (&'static str, f64) {
     ("live.cr.ago.h", (m / 60.0).round())
 }
 
+/// The plain copies of this window's own sealed edits kept so a rollback or undo can apply them (`MAX_KEEP` of
+/// `live-classroom.js`).
+pub const MAX_KEEP: usize = 4000;
+
+/// What `foreign(o)` does with a class op from someone else: the teacher ingests a student's op in the `'s'`
+/// direction (whose `r` names the student, `s<client>`), a student lets the teacher's `'t'` op for their own room in,
+/// anything else is ignored.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Foreign {
+    /// The teacher's window ingests the op as from this client (the number after the room's `s`).
+    Ingest(f64),
+    /// A student's window opens the teacher's payload for its room.
+    Teacher,
+    Ignore,
+}
+
+fn room_of(c: f64) -> String {
+    format!("s{}", c as u64)
+}
+
+/// `foreign(o)`'s decision by mode (`"host"` or `"in"` in the class room, anything else is the ordinary session):
+/// the teacher only takes `'s'` ops whose room `s<c>` is a positive client other than this window; a student only
+/// takes `'t'` ops for its own room.
+pub fn foreign_route(mode: &str, o: Option<&Value>, me: f64) -> Foreign {
+    let Some(o) = o else { return Foreign::Ignore };
+    if mode == "host" {
+        if jv::str(o.get("d")) != Some("s") {
+            return Foreign::Ignore;
+        }
+        let rest = jv::str(o.get("r")).unwrap_or("").trim_start_matches('s');
+        let c = rest.parse::<f64>().unwrap_or(f64::NAN);
+        if !c.is_finite() || c == 0.0 || c == me {
+            return Foreign::Ignore;
+        }
+        Foreign::Ingest(c)
+    } else if mode == "in" && jv::str(o.get("d")) == Some("t") && jv::str(o.get("r")) == Some(room_of(me).as_str()) {
+        Foreign::Teacher
+    } else {
+        Foreign::Ignore
+    }
+}
+
 /// One edit the teacher's store kept: a student's (`i`, ops, size) or the teacher's own while helping (`i` = 0, `j`,
 /// ops, size).
 #[derive(Debug, Clone)]
