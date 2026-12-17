@@ -62,6 +62,23 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Shared shell host-free models, done (FP14.takeoffcraft.53–.57).** `cc_takeoff` now has chunks/history/journal/ids,
+  ifc_journal and undo_report, myobj_folders/myobj_client, lasso_core, wheel_pad, input_mouse and bundle_plan/read/
+  standards/zip (miniz_oxide); 26 tests ported from MarkupCraft and pinned to the reference JS. Open: workspace,
+  viewports, shell mount, pointer/keys/tools/settings UI, objectJournal/followJournal and async journal hooks,
+  `spec.view`/`spec.revive` in chunks, the bundle open path, USD, live follow/presence/classroom, path tool, autosave,
+  RVT reader; `journal.rs` nests `meta` inside `data` unlike the JS sibling field (shared port fix pending).
+- **XLSX reader and learned-price application, done (FP14.takeoffcraft.59–.60).** `xlsx_read.rs` (zip entries,
+  workbook/sheet rels, shared/inline strings, boolean/numeric cached values, entity decoding, row/col/cell caps, error
+  shapes; 4 node-oracle tests) and `learn_apply.rs` (SAME_SPOT, repeat_plan, repeat_on_sheets, pattern_clip,
+  apply_set/apply_assembly, change_learn; 3 node-oracle tests). Open: supplier XLSX import and learn-ui wiring.
+- **Count-everything image engines, done (FP14.takeoffcraft.67–.68).** `matchbox.rs` holds the full `match.js` image
+  parts (to_ink, crop, rot90, rotate, blur, trim, template_problem, integrals, ncc_peaks, find_symbol; node-oracle
+  tests) and `legend.rs` holds strip_rules/read_legend/distinct_turns/search_sheet (node-oracle tests). Open:
+  `runCountAll` async driver, review/learn UI.
+- **Help topics, done (FP14.takeoffcraft.66).** All 70 English help topics of TakeoffCraft 0.14.0 are registered; the
+  29 missing topics were copied unchanged. Open: translated help catalogs.
+
 - **K.7, CAD takeoff engines, done (FP14.takeoffcraft.47–.50).** `cc_takeoff::cadgeom` (collect_geometry,
   hit_test, in_window, marks_for, totals), `cadmarks` (vp_matrix, place_ref, plan_marks), `cadcount` (Index, walk_inside,
   count_blocks/shapes/texts, catalog, hidden_layers, nearest_ref) and `cadset` (sniff, open_cad with the refusals,

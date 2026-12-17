@@ -4,6 +4,25 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: shared shell, bundles, xlsx, learned prices, help, match/legend
+
+- FP14.takeoffcraft.53–.57: the shared shell's host-free models in `cc-takeoff` — chunked undo history and journals
+  (`chunks.rs`, `history.rs`, `journal.rs`, `ids.rs`), the IFC journal (`ifc_journal.rs`, `cc_io_ifc` recovery) and the
+  project undo reporter (`undo_report.rs`), My objects folders/keep-store/panel model (`myobj_folders.rs`,
+  `myobj_client.rs`), lasso selection (`lasso_core.rs`), wheel/trackpad detection (`wheel_pad.rs`), input mouse profile
+  (`input_mouse.rs`), and project bundles (`bundle_plan.rs`, `bundle_read.rs`, `bundle_standards.rs`, `bundle_zip.rs`;
+  `miniz_oxide`).
+- FP14.takeoffcraft.58–.60 (bundle port folded into .57): `xlsx_read.rs` (the XLSX reader over zips, shared strings,
+  inline/numeric/boolean values and the caps; 4 node-oracle tests) and `learn_apply.rs` (repeat_plan, repeat_on_sheets,
+  pattern_clip, apply_set/apply_assembly; clock/random injected; 3 node-oracle tests).
+- FP14.takeoffcraft.66: the 29 missing English 0.14.0 help topics are in `studio/ui-egui/help/takeoffcraft/` and
+  `help_files.rs` (70 topics). FP14.takeoffcraft.67–.68: the remaining `match.js` image parts (`matchbox.rs`: Raster,
+  to_ink, crop, rot90, rotate, ANY_ANGLES, blur, trim, template_problem, integrals, ncc_peaks, find_symbol, Hit,
+  refine-angle logic) and `legend.js` image parts (`legend.rs`: strip_rules, read_legend, ink_bands, likeness_raster,
+  distinct_turns, search_sheet); node-oracle tests in `tests/matchimg.rs` and `tests/legendimg.rs`.
+- Open: the UI/command wiring for the shell modules (workspace/viewports/mount/pointer/settings), runCountAll's async
+  driver, the review/learn UI and estimate sign-off.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: CAD takeoff and model panel/view math
 
 - **`cc_takeoff::cadgeom`** (`cadgeom.js`): collect_geometry / collect_geometry_limits, hit_test, in_window,

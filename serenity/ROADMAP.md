@@ -130,6 +130,11 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.68: TakeoffCraft's legend image reader and symbol search — legend.rs strip_rules/read_legend/ink_bands/likeness_raster/distinct_turns/search_sheet; node-oracle test tests/legendimg.rs.
+- 2026-12-17 FP14.takeoffcraft.67: TakeoffCraft's symbol-match image helpers — matchbox.rs Raster/to_ink/crop/rot90/rotate/ANY_ANGLES/blur/trim/template_problem/integrals/ncc_peaks/find_symbol; node-oracle test tests/matchimg.rs.
+- 2026-12-17 FP14.takeoffcraft.66: TakeoffCraft's remaining 0.14.0 help topics — 29 missing English help files added and registered (70 topics).
+- 2026-12-17 FP14.takeoffcraft.59–.60: TakeoffCraft's xlsx reader (xlsx_read.rs, 4 tests) and apply-learned prices (learn_apply.rs, 3 tests).
+- 2026-12-17 FP14.takeoffcraft.53–.57: TakeoffCraft's shared shell models — chunks/history/journal/ids, ifc_journal/undo_report, myobj_folders/myobj_client, lasso_core/wheel_pad/input_mouse, bundle_plan/read/standards/zip (miniz_oxide); 26 tests.
 - 2026-12-17 FP14.takeoffcraft.52: TakeoffCraft's model 3D view math (`modeltakeoff/view3d.js`) — `model_view.rs` (vec/matrix, camera/home/eye, ray_at, pick_at, orbit/pan/zoom, fit/reset/focus, view_projection, summary); 4 node-oracle tests.
 - 2026-12-17 FP14.takeoffcraft.51: TakeoffCraft's model takeoff panel model (`modeltakeoff/panel.js`) — `model_panel.rs` (PanelState, regroup/shown, file/add_file, colors/paint, picked_part, selection, CSV texts, render_view); 6 tests; quantity_items count-note order matches JS.
 - 2026-12-17 FP14.takeoffcraft.50: TakeoffCraft's CAD set (`cadset.js` pure part) — `cadset.rs` (sniff, open_cad, build_set, xrefs, placeRef/sheetRefs/toDrawing, cad_linework); 2 node-oracle tests; cc-takeoff now depends on cc-io-dwg.
