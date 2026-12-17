@@ -46,3 +46,8 @@ fn assertion_verification_follows_the_contract() {
     );
     assert_eq!(verify_assertion("bad", Some("aud1"), 120.0, &keys, 60.0).get("reason").and_then(serde_json::Value::as_str), Some("format"));
 }
+
+#[test]
+fn assertion_audience_is_base64url_of_the_exporter() {
+    assert_eq!(assertion_audience(&[0, 255, 1]), "AP8B");
+}

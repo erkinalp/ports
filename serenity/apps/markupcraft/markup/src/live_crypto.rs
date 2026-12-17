@@ -169,3 +169,9 @@ pub fn verify_assertion(token: &str, aud: Option<&str>, now: f64, keys: &[(&str,
         "pic": if pic.is_null() { serde_json::Value::Null } else { pic },
     })
 }
+
+/// `assertionAudience(session)`: base64url of `session.exporter('assertion')`; the caller passes those 32 bytes from
+/// the live session (cc-live's `Session::exporter`) so this module stays free of the SPAKE2 layer.
+pub fn assertion_audience(exporter: &[u8]) -> String {
+    to_b64url(exporter)
+}
