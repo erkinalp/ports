@@ -574,6 +574,18 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Tasks UI/commands, done (FP14.markupcraft.64).** `markuptasks.rs` (Tasks tab, Check now, task dialog, sidecar
+  `markup.sidecar`, CSV, `tasks_set`/`tasks_check`/`tasks_list`, auto-close on newer revision). Open: any browser-only
+  worker paths.
+- **Batch links, Arc tool and Issues UI, done (FP14.markupcraft.72–.74).** `markupbatch.rs`, `markuparc.rs` (the ten
+  methods + typed input; its `tkarc` half is shared with TakeoffCraft's arc tool), `markupissues.rs` (panel, changes,
+  records, export/import and commands). Open: the PDF shell writing for issue history; browser-only DOM pieces.
+- **My objects panel/network client, done (FP14.markupcraft.76).** `markupmyobj.rs` (panel state/widgets, folders, keep,
+  remove, use, token/base, desktop `HttpTransport`, `markup.myobjects` commands). Open: browser IndexedDB store and
+  drag-drop.
+- **Record remove confirmation and attachment picker, done (FP14.markupcraft.77).** `FDialog::RecordRemove`,
+  `field_remove_ask`, `field_attach_file`, `record-attach`; open: the author prompt (`askAuthor`) and remaining M.2 UI.
+
 - **PDF font embedding (`report/pdf-font.js`), done (FP14.markupcraft.69).** `cc_markup::pdf_font`: read_ttf (table
   checks, head/hhea/maxp/hmtx/loca/glyf, cmap 4/12, OS/2, post), FontUse, missing_glyphs, subset_ttf and font_objects;
   6 node-oracle tests, byte-exact subsets/font objects. Open: Thai font fixture for non-missing Thai mark paths; pack is a

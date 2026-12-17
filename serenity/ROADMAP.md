@@ -130,6 +130,10 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.76: MarkupCraft's My objects panel and client — `markupmyobj.rs` state/panel/transport and `markup.myobjects` commands.
+- 2026-12-17 FP14.markupcraft.72–.74: MarkupCraft batch links, Arc tool and Issues UI — `markupbatch.rs`, `markuparc.rs` (plus `tkarc` for Takeoff), `markupissues.rs`, commands and panel glue.
+- 2026-12-17 FP14.markupcraft.64: MarkupCraft's tasks tab and task commands — `markuptasks.rs`, Tasks tab, Check now, task dialog/sidecar/CSV, `tasks_*` commands.
+- 2026-12-17 FP14.markupcraft.77: MarkupCraft record remove confirmation and attachment file picker.
 - 2026-12-17 FP14.markupcraft.70: MarkupCraft's document PDF (`report/doc-pdf.js`, `report/outline.js` pure plan) — `doc_pdf.rs` (text_width, font_kinds, FONT_FILES, layout, handwritten PDF 1.4 assembly, doc_pdf_fonts), `report_outline.rs` (write_outline_plan, add_page_link); 5 node-oracle tests; open: pdf-lib outline/page-link object graph and app wiring.
 - 2026-12-17 FP14.markupcraft.69: MarkupCraft's TrueType PDF font embedding (`report/pdf-font.js`) — `pdf_font.rs` (read_ttf, FontUse, missing_glyphs, subset_ttf, font_objects); 6 tests with byte-exact node-oracle subsets/font objects; open: Thai font fixture, async pack.
 - 2026-12-17 FP14.markupcraft.71: MarkupCraft summary page sizes (0.10 SU.1805) — `SummaryPage`/`summary_sheets_with_pages` (By-sheet Paper size column, Page sizes worksheet), `SheetRef.size/size_mm`, `summary_pdf_with_pages` page-sizes line, UI builds page rows for every open sheet with the odd-size grouping; 3 tests; lib check clean.

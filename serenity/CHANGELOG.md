@@ -4,6 +4,23 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: tasks, batch links, Arc tool, Issues, My objects, record UI
+
+- **M.4 tasks UI (FP14.markupcraft.64).** `markuptasks.rs`: the Tasks tab (rows with title/assignee/state/due/link,
+  overdue and filters), Check now, the task dialog, task sidecar save/open (`markup.sidecar`), CSV export and the
+  `tasks_set`/`tasks_check`/`tasks_list` commands with the auto-close-on-newer-revision hook; `markup.tab=tasks`.
+- **M.6/M.7/M.8 UI (FP14.markupcraft.72–.74).** `markupbatch.rs` (batch links review over `cc_markup::batchlink`),
+  `markuparc.rs` (Arc tool ten methods, typed angle/length/radius/direction and `markup.arc`), `markupissues.rs`
+  (Issues panel, issue history/changes, record forms, exports/imports and `markup.issues`), plus the shared TakeoffCraft
+  arc-method state in `tkarc` (used by `takeofftools.rs`).
+- **M.11 panel (FP14.markupcraft.76).** `markupmyobj.rs`: My objects panel state/widgets and desktop `HttpTransport`
+  (`list`, keep, remove, folders, use, token/base) over `cc_takeoff`/`cc_markup` and the `markup.myobjects` commands;
+  `HttpTransport` tests cover request building/response parsing. Browser IndexedDB/drag-drop remain browser-only.
+- **M.2 record UI (FP14.markupcraft.77).** Record remove now asks first (`FDialog::RecordRemove`), and the Field tab has
+  a file picker for attachments (`record-attach` → `field_attach_file`). Author prompt still open.
+- **Tests/checks:** `cargo check -p cc-ui-egui --lib` clean for the merged branch; the new unit tests are in
+  `markuptasks.rs`, `markupbatch.rs`, `markuparc.rs`, `markupissues.rs` and `markupmyobj.rs`.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: PDF font embedding and the document PDF
 
 - **`cc_markup::pdf_font`** (`report/pdf-font.js`): read_ttf (table checks, head/hhea/maxp/hmtx/loca/glyf, cmap formats 4
