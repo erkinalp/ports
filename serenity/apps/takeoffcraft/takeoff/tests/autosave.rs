@@ -86,3 +86,24 @@ fn save_wait_is_the_delay_capped_by_max_wait() {
     assert_eq!(save_wait(29000.0, Some(0.0), 2000.0, 30000.0), 1000.0);
     assert_eq!(save_wait(40000.0, Some(0.0), 2000.0, 30000.0), 0.0);
 }
+
+#[test]
+fn doc_state_tracks_revisions_and_generations() {
+    use cc_takeoff::autosave::DocState;
+    let mut d = DocState::default();
+    assert!(d.changed(100.0));
+    assert_eq!(d.rev, 1);
+    assert_eq!(d.first_dirty, Some(100.0));
+    assert_eq!(d.wait(100.0, 2000.0, 30000.0), 2000.0);
+    let captured = d.rev;
+    assert!(d.changed(500.0));
+    d.saved(captured, 600.0);
+    assert!(d.dirty);
+    assert_eq!(d.saved_at, Some(600.0));
+    d.saved(d.rev, 700.0);
+    assert!(!d.dirty && d.first_dirty.is_none());
+    let g = d.clean();
+    assert_eq!(g, 1);
+    d.closed = true;
+    assert!(!d.changed(800.0));
+}

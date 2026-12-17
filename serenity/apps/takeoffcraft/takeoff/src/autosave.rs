@@ -214,3 +214,53 @@ pub fn save_wait(now: f64, first_dirty: Option<f64>, delay: f64, max_wait: f64) 
     let fd = first_dirty.unwrap_or(now);
     (delay.min(fd + max_wait - now)).max(0.0)
 }
+
+/// The pure timing state of one `AutosaveDoc`: whether it is dirty, the revision a write captured, when the first
+/// unsaved change came and the last save; the host's timer/keyboard/store callbacks drive it.
+#[derive(Clone, Debug, Default)]
+pub struct DocState {
+    pub dirty: bool,
+    pub rev: u64,
+    pub first_dirty: Option<f64>,
+    pub saved_at: Option<f64>,
+    pub generation: u64,
+    pub closed: bool,
+}
+
+impl DocState {
+    /// `changed()`: a new revision; the first unsaved change's time is kept. A closed doc stays closed.
+    pub fn changed(&mut self, now: f64) -> bool {
+        if self.closed {
+            return false;
+        }
+        self.dirty = true;
+        self.rev += 1;
+        if self.first_dirty.is_none() {
+            self.first_dirty = Some(now);
+        }
+        true
+    }
+
+    /// The wait the owner should schedule for this doc (`retime()`/`changed()`).
+    pub fn wait(&self, now: f64, delay: f64, max_wait: f64) -> f64 {
+        save_wait(now, self.first_dirty, delay, max_wait)
+    }
+
+    /// A write of revision `rev` finished at `now`: clean only when no newer change has come since.
+    pub fn saved(&mut self, rev: u64, now: f64) {
+        self.saved_at = Some(now);
+        if rev == self.rev {
+            self.dirty = false;
+            self.first_dirty = None;
+        }
+    }
+
+    /// `clean()`: the document matches a file again; a new generation invalidates writes in flight.
+    pub fn clean(&mut self) -> u64 {
+        self.dirty = false;
+        self.first_dirty = None;
+        self.saved_at = None;
+        self.generation += 1;
+        self.generation
+    }
+}
