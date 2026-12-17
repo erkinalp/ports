@@ -35,3 +35,18 @@ fn split_data_and_public_rec_follow_the_js() {
         public_rec(&json!({"key":"k","app":"takeoff","session":"s","doc":"d","name":"n","savedAt":1,"size":2,"format":1,"meta":{"x":1}}));
     assert_eq!(rec.get("meta"), Some(&json!({"x":1})));
 }
+
+#[test]
+fn orphan_selection_keeps_newest_and_drops_old() {
+    let recs = vec![
+        json!({"key":"a","session":"live","savedAt":100.0}),
+        json!({"key":"b","session":"dead1","savedAt":900.0}),
+        json!({"key":"c","session":"dead2","savedAt":800.0}),
+        json!({"key":"d","session":"dead3","savedAt":1.0}),
+    ];
+    let live = vec!["live".to_string()];
+    let (keep, drop) = orphans(&recs, &live, 1000.0, 1.0, 1);
+    assert_eq!(keep.len(), 1);
+    assert_eq!(keep[0].get("key").and_then(|v| v.as_str()), Some("b"));
+    assert_eq!(drop.len(), 2);
+}

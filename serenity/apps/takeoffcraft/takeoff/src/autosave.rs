@@ -126,3 +126,31 @@ pub fn public_rec(r: &Value) -> Value {
         "savedAt": get("savedAt"), "size": get("size"), "meta": meta, "format": get("format"),
     })
 }
+
+/// `orphans()`'s pure part: records from dead sessions, newest first; keep those under `keepDays` and within
+/// `keepPerApp` (a dropped copy is not offered), returning `(keep, drop)`.
+pub fn orphans(records: &[Value], live: &[String], now: f64, keep_days: f64, keep_per_app: usize) -> (Vec<Value>, Vec<Value>) {
+    let mut dead: Vec<&Value> = records
+        .iter()
+        .filter(|r| {
+            let s = r.get("session").and_then(Value::as_str).unwrap_or("");
+            !live.iter().any(|l| l == s)
+        })
+        .collect();
+    dead.sort_by(|a, b| {
+        let sa = a.get("savedAt").and_then(Value::as_f64).unwrap_or(0.0);
+        let sb = b.get("savedAt").and_then(Value::as_f64).unwrap_or(0.0);
+        sb.partial_cmp(&sa).unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let max_age = keep_days * 86400000.0;
+    let (mut keep, mut drop) = (Vec::new(), Vec::new());
+    for r in dead {
+        let saved = r.get("savedAt").and_then(Value::as_f64).unwrap_or(0.0);
+        if now - saved > max_age || keep.len() >= keep_per_app {
+            drop.push(r.clone());
+        } else {
+            keep.push(r.clone());
+        }
+    }
+    (keep, drop)
+}
