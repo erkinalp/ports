@@ -137,3 +137,58 @@ impl PdfView {
         }
     }
 }
+
+impl PdfView {
+    /// The follow chip (`attachFollow`'s chip): at the top-left of the sheet view in the followed person's colour;
+    /// "Following / note" with Stop while following, or "asks everyone to follow" with Follow when a leader is present.
+    pub fn follow_chip(&mut self, ui: &mut egui::Ui, rect: egui::Rect, peers: &[(f64, Value)], presence: &[(f64, Value)], me: f64) {
+        if self.mode != "markup" {
+            return;
+        }
+        let leader = cc_markup::live_follow::FollowTracker::leader_now(peers, presence, me);
+        if self.follow.following == 0.0 && leader == 0.0 {
+            return;
+        }
+        let name_of = |c: f64| {
+            let name = peers.iter().find(|(x, _)| *x == c).map(|(_, p)| p.get("name").and_then(Value::as_str).unwrap_or("").to_string()).unwrap_or_default();
+            let n = cc_markup::live_presence::clean_name(&name, 24);
+            if n.is_empty() { cc_markup::i18n::t("live.someone", &[]) } else { n }
+        };
+        let (text, btn, following) = if self.follow.following != 0.0 {
+            let c = self.follow.following;
+            let text = match &self.follow.note {
+                Some(n) if n.key == "live.follow.elsewhere" => {
+                    cc_markup::i18n::t("live.follow.elsewhere", &[("name", cc_markup::i18n::Fill::S(n.name.clone())), ("where", cc_markup::i18n::Fill::S(n.where_.clone()))])
+                }
+                Some(n) if n.key == "live.follow.cant" => {
+                    cc_markup::i18n::t("live.follow.cant", &[("name", cc_markup::i18n::Fill::S(n.name.clone()))])
+                }
+                _ => cc_markup::i18n::t("live.follow.following", &[("name", cc_markup::i18n::Fill::S(name_of(c)))]),
+            };
+            (text, cc_markup::i18n::t("live.follow.stop", &[]), true)
+        } else {
+            (cc_markup::i18n::t("live.follow.asks", &[("name", cc_markup::i18n::Fill::S(name_of(leader)))]), cc_markup::i18n::t("live.follow.rejoin", &[]), false)
+        };
+        let hex = cc_markup::live_presence::person_colour(if following { self.follow.following } else { leader });
+        let colour = crate::pdfview::hex_color(&hex, 1.0).unwrap_or(egui::Color32::from_rgb(0x1f, 0x6f, 0xd1));
+        let mut act = 0u8;
+        egui::Area::new(egui::Id::new("mk_follow_chip")).order(egui::Order::Foreground).fixed_pos(rect.min + egui::vec2(8.0, 8.0)).show(
+            ui.ctx(),
+            |ui| {
+                egui::Frame::popup(ui.style()).fill(colour).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(text).color(egui::Color32::WHITE).strong());
+                        if ui.add(crate::shell::Btn::new(btn)).clicked() {
+                            act = if following { 1 } else { 2 };
+                        }
+                    });
+                });
+            },
+        );
+        if act == 1 {
+            self.follow.stop();
+        } else if act == 2 {
+            self.follow.follow(leader, true);
+        }
+    }
+}

@@ -2937,6 +2937,7 @@ impl UiApp {
                     let presence: Vec<(f64, serde_json::Value)> =
                         live.doc.presence.iter().map(|(c, v)| (*c as f64, crate::livestate::to_json(v))).collect();
                     pdf.follow_tick(rect, &peers, &presence, live.doc.c as f64);
+                    pdf.follow_chip(ui, rect, &peers, &presence, live.doc.c as f64);
                 }
                 // the live presence over the sheet: other people's selections and pointers on this sheet
                 if pdf.mode == "markup"
