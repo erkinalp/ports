@@ -176,6 +176,8 @@ pub struct MarkupTools {
     pub notes_remember: bool,
     pub notes_key: Option<serde_json::Value>,
     pub notes_status: String,
+    /// the last sealed private-notes blob made in the Notes panel
+    pub notes_blob: Option<serde_json::Value>,
     /// Settings › MarkupCraft (`markup.settings`)
     pub settings_open: bool,
     pub mark_color: String,
@@ -239,6 +241,7 @@ impl Default for MarkupTools {
             notes_remember: false,
             notes_key: None,
             notes_status: String::new(),
+            notes_blob: None,
             settings_open: false,
             mark_color: String::new(),
             weight: "normal".into(),

@@ -93,9 +93,22 @@ impl PdfView {
                         "That passphrase is not right.".to_string()
                     };
                 }
-            } else if ui.add(crate::shell::Btn::new("Lock")).clicked() {
-                kc.lock();
-                status = "Private notes locked and sealed.".to_string();
+            } else {
+                if ui.add(crate::shell::Btn::new("Lock")).clicked() {
+                    kc.lock();
+                    status = "Private notes locked and sealed.".to_string();
+                }
+                if ui.add(crate::shell::Btn::new("Seal private notes")).clicked() {
+                    let all: Vec<cc_markup::model::Markup> = self.store.markups.values().cloned().collect();
+                    match cc_markup::notes::pack_notes(&all, &self.tools.author, &mut kc) {
+                        Ok(p) if p.blob.is_some() => {
+                            self.tools.notes_blob = p.blob;
+                            status = format!("Sealed {} private note{}.", all.iter().filter(|m| m.is_private()).count(), if all.iter().filter(|m| m.is_private()).count() == 1 { "" } else { "s" });
+                        }
+                        Ok(_) => status = "No private notes to seal.".to_string(),
+                        Err(e) => status = e,
+                    }
+                }
             }
             if !status.is_empty() {
                 ui.label(RichText::new(&status).small());
