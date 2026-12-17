@@ -6,7 +6,7 @@ use egui::RichText;
 use serde_json::{Value, json};
 
 use cc_takeoff::carbon::{calc_carbon, table_of};
-use cc_takeoff::i18n::t as tx;
+use cc_takeoff::i18n::{F, t as tx, tf};
 use cc_takeoff::jv;
 use cc_takeoff::model::base_estimate;
 
@@ -17,8 +17,10 @@ use crate::takeofftools::TakeoffMode;
 pub struct CarbonUi {
     pub open: bool,
     pub msg: String,
-    /// an export requested by the dialog (`csv` | `price-csv`), applied by the PdfView after the dialog closes
+    /// an export requested by the dialog (`csv` | `price-csv` | `factors`), applied by the PdfView after the dialog
     pub export: Option<String>,
+    /// the Import button asked for the host file picker
+    pub want_import: bool,
 }
 
 impl TakeoffMode {
@@ -47,9 +49,17 @@ impl TakeoffMode {
         let mut act: Option<String> = None;
         crate::shell::Dialog::new(tx("eg14.h")).collapsible(false).show(ctx, |ui| {
             ui.set_max_width(760.0);
-            ui.label(RichText::new(tx("eg14.starter")).small().color(tok.text_dim));
+            ui.label(RichText::new(tx("eg14.lead.text")).small().color(tok.text_dim));
             let total = res.get("total").and_then(Value::as_f64).unwrap_or(0.0);
-            ui.label(RichText::new(format!("{}: {:.1} kgCO2e", tx("eg14.total"), total)).strong());
+            let lines_n = res.get("lines").and_then(Value::as_array).map_or(0, Vec::len);
+            let left_n = res.get("left").and_then(Value::as_array).map_or(0, Vec::len);
+            ui.label(
+                RichText::new(tf(
+                    "eg14.summary",
+                    &[("kg", F::S(format!("{total:.2}"))), ("n", F::N(lines_n as f64)), ("left", F::N(left_n as f64))],
+                ))
+                .strong(),
+            );
             ui.horizontal_wrapped(|ui| {
                 for m in ["a1a3", "a4", "a5"] {
                     let mut on = modules.iter().any(|x| x == m);
@@ -57,6 +67,12 @@ impl TakeoffMode {
                     if ui.add_enabled(enabled, egui::Checkbox::new(&mut on, tx(&format!("eg14.mod.{m}")))).changed() {
                         act = Some(format!("module:{m}:{}", if on { "on" } else { "off" }));
                     }
+                }
+                if ui.button(tx("eg14.import")).clicked() {
+                    act = Some("import".into());
+                }
+                if ui.button(tx("eg14.export")).clicked() {
+                    act = Some("factors".into());
                 }
                 if ui.button(tx("eg14.csv")).clicked() {
                     act = Some("csv".into());
@@ -121,7 +137,11 @@ impl TakeoffMode {
 
     /// The Carbon dialog's actions (also reachable through `takeoff.carbon`).
     pub fn takeoff_carbon_act(&mut self, name: &str) -> Result<(), String> {
-        if name == "csv" || name == "price-csv" {
+        if name == "import" {
+            self.carbon.want_import = true;
+            return Ok(());
+        }
+        if name == "csv" || name == "price-csv" || name == "factors" {
             self.carbon.export = Some(name.to_string());
             return Ok(());
         }
@@ -170,6 +190,43 @@ impl TakeoffMode {
             }
             other => return Err(format!("takeoff.carbon: unknown action {other}")),
         }
+        Ok(())
+    }
+}
+
+impl crate::pdfview::PdfView {
+    /// A carbon factor file chosen in the Carbon dialog: read JSON/CSV rows, overlay by id and store via `set_carbon`.
+    pub fn takeoff_carbon_import(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
+        let text = String::from_utf8(bytes.to_vec()).map_err(|_| "takeoff.carbon: the file is not text".to_string())?;
+        let (rows, errors) = if name.to_ascii_lowercase().ends_with(".csv") {
+            cc_takeoff::carbon_factors::read_table_csv(&text)
+        } else {
+            cc_takeoff::carbon_factors::read_table_json(&text)
+        };
+        if rows.is_empty() {
+            return Err(format!(
+                "takeoff.carbon: {name} has no factor rows ({})",
+                errors.first().and_then(|e| e.get("code")).and_then(|v| v.as_str()).unwrap_or("empty")
+            ));
+        }
+        self.sync_takeoff();
+        let base = self.takeoff.tk.state.get("carbon").cloned().unwrap_or_else(cc_takeoff::carbon::empty_carbon);
+        let mut c = cc_takeoff::carbon::read_carbon(&base).unwrap_or_else(cc_takeoff::carbon::empty_carbon);
+        let mut existing: Vec<serde_json::Value> = c.get("rows").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        for r in rows.iter().take(cc_takeoff::carbon::LIMIT_ROWS) {
+            let id = r.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            if let Some(slot) = existing.iter_mut().find(|x| x.get("id").and_then(|v| v.as_str()) == Some(id)) {
+                *slot = r.clone();
+            } else {
+                existing.push(r.clone());
+            }
+        }
+        existing.truncate(cc_takeoff::carbon::LIMIT_ROWS);
+        if let Some(o) = c.as_object_mut() {
+            o.insert("rows".into(), serde_json::Value::Array(existing));
+        }
+        self.takeoff.tk.set_carbon(&c, &tx("eg14.undo.import"))?;
+        self.takeoff.message = format!("Carbon factors: {} rows imported.", rows.len());
         Ok(())
     }
 }

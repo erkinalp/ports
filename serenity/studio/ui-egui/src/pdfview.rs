@@ -1313,11 +1313,19 @@ impl PdfView {
             let text = crate::takeoffsupply::order_csv(&state);
             self.outbox.push(("supply-order.csv".into(), text.into_bytes()));
         }
+        if self.takeoff.carbon.want_import {
+            self.takeoff.carbon.want_import = false;
+            self.want_pick = Some("carbon-import");
+        }
         if let Some(kind) = self.takeoff.carbon.export.take() {
             let state = self.takeoff.tk.state.clone();
             let est = cc_takeoff::model::base_estimate(&state).to_json();
             let items = cc_takeoff::jv::arr(state.get("items")).cloned().unwrap_or_default();
-            if kind == "csv" {
+            if kind == "factors" {
+                let rows = cc_takeoff::carbon::table_of(state.get("carbon"));
+                let json = cc_takeoff::carbon_factors::table_json(&rows);
+                self.outbox.push(("carbon-factors.json".into(), json.into_bytes()));
+            } else if kind == "csv" {
                 let res = cc_takeoff::carbon::calc_carbon(&est, &items, state.get("carbon"));
                 let csv = cc_takeoff::carbon::carbon_csv(&res, None);
                 self.outbox.push(("carbon.csv".into(), csv.into_bytes()));

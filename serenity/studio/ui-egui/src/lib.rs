@@ -2912,6 +2912,7 @@ impl UiApp {
                                 Ok(())
                             }
                             "supply-import" => pdf.takeoff_supply_import(&f.name, &f.bytes),
+                            "carbon-import" => pdf.takeoff_carbon_import(&f.name, &f.bytes),
                             _ => Ok(()),
                         };
                         if let Err(e) = r {
