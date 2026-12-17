@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Quantities file import on open, done (FP14.takeoffcraft.122).** Opening a `cadcraft-quantities` JSON in TakeoffCraft
+  imports it in one undo step and `fixedqty::import_message` gives the status words; 3 fixedqty tests pass. Open: a
+  dedicated picker button/modal (the app's Open is the picker).
 - **Drawings open as sheets, done (FP14.takeoffcraft.121).** `PdfView::open_cad_file` (DWG/DXF → `cad_sheets_pdf` vector
   PDF in the plan set, labels via `cad_sheet_labels`); export and package sheets work on it as on any plan set; 2 cadpdf
   tests pass. Open: the CAD count/geom/layers panels and the pick tool UI.
