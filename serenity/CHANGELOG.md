@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: follow chip
+
+- **Follow chip (FP14.markupcraft.173).** `markupfollow::PdfView::follow_chip` draws the Follow/Stop chip at the sheet
+  view's top-left in the person's colour; `UiApp` calls it after the follow tick; lib check clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room roster helpers
 
 - **Class-room roster helpers (FP14.markupcraft.172).** `live_classroom::{others_of, roster, StudentRow, counts,
