@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: follow-the-star temperature mode
+
+- **Follow-the-star temp mode (FP14.takeoffcraft.88).** `takeoff.temp follow` makes bare item temperatures use the
+  temperature unit's star (`degf` if starred, else `degc`); `tempShow` accepts `follow`; `TakeoffMode::temp_bare`
+  implements the rule. `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: temperature display mode
 
 - **Temperature display mode (FP14.takeoffcraft.87).** `TakeoffMode.temp_mode` (degc | degf) drives the bare value used

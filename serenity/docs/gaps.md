@@ -62,6 +62,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Follow-the-star temp mode, done (FP14.takeoffcraft.88).** `temp_bare`/`takeoff.temp follow`; lib check clean.
 - **Temperature display mode, done (FP14.takeoffcraft.87).** `temp_mode` affects bare item temperature input,
   `takeoff.temp` sets it and `takeoffcraft.tempShow` persists it; lib check clean. Open: the full follow-the-unit-star
   `tempMode` rule.
