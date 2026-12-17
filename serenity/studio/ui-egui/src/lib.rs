@@ -603,6 +603,8 @@ pub struct UiApp {
     /// the presence overlay's eased pointers (cc_takeoff::live_presence::OverlayState) and the last frame time (ms)
     pub presence_state: cc_takeoff::live_presence::OverlayState,
     pub presence_t: f64,
+    /// TakeoffCraft's class room panel state (`takeoffclass::ClassUi`)
+    pub class_ui: crate::takeoffclass::ClassUi,
     pub live_window: bool,
     /// a joiner's takeoff while the snapshot's PDFs are not open yet (takeofflive.rs)
     pub live_hold_tk: Option<cc_takeoff::model::Takeoff>,
@@ -798,6 +800,7 @@ impl Default for UiApp {
             live: None,
             presence_state: cc_takeoff::live_presence::OverlayState::default(),
             presence_t: 0.0,
+            class_ui: crate::takeoffclass::ClassUi::default(),
             live_window: false,
             live_hold_tk: None,
             live_hold_mk: None,

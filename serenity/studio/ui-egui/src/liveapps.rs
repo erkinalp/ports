@@ -176,6 +176,9 @@ pub fn frame(app: &mut UiApp, ctx: &egui::Context) {
                 app.message = e;
             }
         }
+        // TakeoffCraft's class room panel (live-classroom.js mountUi): the toggle, bar, Start screen and the teacher's
+        // roster cards; only this UI's state moves for now (the controller's keys, wire ops and timers are not wired)
+        crate::takeoffclass::live_panel(app, ctx);
         if app.live.is_some() {
             ctx.request_repaint_after(std::time::Duration::from_millis(30));
         }
