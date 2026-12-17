@@ -130,6 +130,12 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.52: TakeoffCraft's model 3D view math (`modeltakeoff/view3d.js`) — `model_view.rs` (vec/matrix, camera/home/eye, ray_at, pick_at, orbit/pan/zoom, fit/reset/focus, view_projection, summary); 4 node-oracle tests.
+- 2026-12-17 FP14.takeoffcraft.51: TakeoffCraft's model takeoff panel model (`modeltakeoff/panel.js`) — `model_panel.rs` (PanelState, regroup/shown, file/add_file, colors/paint, picked_part, selection, CSV texts, render_view); 6 tests; quantity_items count-note order matches JS.
+- 2026-12-17 FP14.takeoffcraft.50: TakeoffCraft's CAD set (`cadset.js` pure part) — `cadset.rs` (sniff, open_cad, build_set, xrefs, placeRef/sheetRefs/toDrawing, cad_linework); 2 node-oracle tests; cc-takeoff now depends on cc-io-dwg.
+- 2026-12-17 FP14.takeoffcraft.49: TakeoffCraft's CAD count (`cadcount.js`) — `cadcount.rs` (drawing units, read_text, Index/index_drawing, walk_inside, count_blocks/shapes/texts, catalog, hidden_layers, nearest_ref); 4 node-oracle tests.
+- 2026-12-17 FP14.takeoffcraft.48: TakeoffCraft's CAD count marks (`cadmarks.js`) — `cadmarks.rs` (vp_matrix, place_ref, plan_marks/plan_marks_with_key); 3 node-oracle tests.
+- 2026-12-17 FP14.takeoffcraft.47: TakeoffCraft's CAD takeoff geometry (`cadgeom.js`) — `cadgeom.rs` (collect_geometry/limits, hit_test, in_window, marks_for, totals); 3 node-oracle tests.
 - 2026-12-15 FP14.takeoffcraft.46: TakeoffCraft's model read (K.8, modeltakeoff/read.js) — `model_read.rs` over `cc_io_ifc`: project/storeys/unit scales/types/property+quantity sets/materials/geometry loop/Measure/f32 mesh chunks/budget/box fallbacks/spaces; 4 tests pinned against the JS module run under node (full model, meshes, 100-triangle budget, manifold openings); full cc-takeoff suite green (46 test binaries).
 - 2026-12-15 FP14.takeoffcraft.45: TakeoffCraft's model read helpers (K.8, modeltakeoff/read.js) — `model_read.rs` (MESH_BUDGET, box_mesh, linear_class); 1 test pinned against the JS module run under node; full cc-takeoff suite green (45 test binaries).
 - 2026-12-15 FP14.takeoffcraft.44: TakeoffCraft model takeoff — direction recorded: `modeltakeoff/read.js` is ported over the shared Rust IFC reader `lib/io-ifc` (cc_io_ifc) instead of WebIFC; K.8 plan row and gaps note (docs only).

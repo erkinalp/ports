@@ -62,6 +62,18 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **K.7, CAD takeoff engines, done (FP14.takeoffcraft.47–.50).** `cc_takeoff::cadgeom` (collect_geometry,
+  hit_test, in_window, marks_for, totals), `cadmarks` (vp_matrix, place_ref, plan_marks), `cadcount` (Index, walk_inside,
+  count_blocks/shapes/texts, catalog, hidden_layers, nearest_ref) and `cadset` (sniff, open_cad with the refusals,
+  build_set sheets/scales/notes, xrefs, place_ref/sheet_refs/to_drawing, cad_linework → snap::Linework); 12 node-oracle
+  tests; `cc-takeoff` now depends on `cc-io-dwg` and `cc_io_dwg::compile::spline_points` is public. Open: cadpdf.js
+  (`cadSheetsPdf`/`remapState`), the CAD count/geom/layers panels and app file-open wiring, the pick tool UI.
+- **K.8, model panel and 3D view math, done (FP14.takeoffcraft.51–.52).** `cc_takeoff::model_panel` (PanelState,
+  regroup/shown, file/add_file, colors/paint, picked_part, selection, CSV names/texts, render_view) and `model_view`
+  (vec/matrix, camera/eye, ray_at, pick_at via model_pick, orbit/pan/zoom, fit/reset/focus, view_projection, summary);
+  10 node-oracle tests; quantity_items calls the count note in the JS object-literal order. Open: the egui wiring/host
+  command for the panel and 3D view.
+
 The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.md).
 
 - **K.1, page sizes and paper names (0.11).** `cc_takeoff::pagesize` is TakeoffCraft 0.14.0's `pagesize.js` (the same

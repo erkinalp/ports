@@ -4,6 +4,27 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: CAD takeoff and model panel/view math
+
+- **`cc_takeoff::cadgeom`** (`cadgeom.js`): collect_geometry / collect_geometry_limits, hit_test, in_window,
+  marks_for, totals — lines/arcs/circles/bulged polylines with exact areas, ellipse/spline/edge-hatch approximations,
+  -Z extrusion mirror, layout viewports with frozen layers/clipping and each model object once. 3 node-oracle tests.
+- **`cc_takeoff::cadmarks`** (`cadmarks.js`): vp_matrix, place_ref, plan_marks/plan_marks_with_key (sheet vs drawing
+  scope, model through viewports, paper on its layout, used-once marks, stacked/unplaced). 3 tests.
+- **`cc_takeoff::cadcount`** (`cadcount.js`): drawing_units, shape_point, read_text, Index/index_drawing (INSERT/MINSERT,
+  dynamic blocks, xrefs, spaces, caps), walk_inside, count_blocks/count_shapes/count_texts, catalog, hidden_layers,
+  nearest_ref. 4 tests (72 refs, 25 block/10 shape/17 text queries, hostile models).
+- **`cc_takeoff::cadset`** (`cadset.js` pure part): sniff/Readers/DefaultReaders, open_cad with refusals, build_set
+  sheets/scales/notes/warnings/layers, with_xrefs/match_xrefs, place_ref/sheet_refs/to_drawing, cad_linework.
+  2 tests. `cc-takeoff` now depends on `cc-io-dwg`; `cc_io_dwg::compile::spline_points` is public.
+- **`cc_takeoff::model_panel`** (`modeltakeoff/panel.js`): PanelState defaults/regroup/shown, file/add_file over
+  MAX_ITEMS, hue/color_of/css, paint colors/hidden/lit, picked_part cycling, selection/focus ids, CSV names/texts,
+  render_view in the JS t-call order. 6 tests. `cc_takeoff::model_view` (`modeltakeoff/view3d.js`): vec/matrix
+  look_at/perspective/mul, camera/home/eye, ray_at, pick_at via model_pick, orbit/pan/zoom, fit/reset/focus,
+  view_projection, drawn/summary. 4 tests.
+- Open: cadpdf.js (cadSheetsPdf/remapState), the CAD/geom/layers panels and app file-open wiring, the pick tool UI, the
+  egui wiring for the model panel/3D view.
+
 ## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: model read
 
 - **`cc_takeoff::model_read`** (`modeltakeoff/read.js`): `read_model` and `read_model_with_ops` over the shared
