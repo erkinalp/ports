@@ -77,3 +77,9 @@ pub fn contrast_css(name: &str) -> &'static str {
 pub fn weight_scale(name: &str) -> f64 {
     WEIGHTS.iter().find(|(k, _)| *k == name).map_or(1.0, |(_, v)| *v)
 }
+
+/// `useAccount`/the name box: control characters to spaces, trimmed, at most 80 characters (the JS `.slice(0,80)`).
+pub fn clean_author_name(s: &str) -> String {
+    let cleaned: String = s.chars().map(|c| if (c as u32) <= 0x1f || c == '\u{7f}' { ' ' } else { c }).collect();
+    crate::js::slice16(cleaned.trim(), 80).to_string()
+}

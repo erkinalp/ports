@@ -30,3 +30,10 @@ fn settings_clean_and_defaults_match_the_js() {
     assert_eq!(weight_scale("heavy"), 1.5);
     assert!(contrast_css("strongest").contains("contrast(1.8)"));
 }
+
+#[test]
+fn author_names_are_cleaned_to_eighty_characters() {
+    use cc_markup::markupsettings::clean_author_name;
+    assert_eq!(clean_author_name("  Ada\u{0}Lovelace  "), "Ada Lovelace");
+    assert_eq!(clean_author_name(&"a".repeat(100)).len(), 80);
+}
