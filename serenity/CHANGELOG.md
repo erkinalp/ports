@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: drawings open as sheets
+
+- **Drawings open as sheets in TakeoffCraft (FP14.takeoffcraft.121).** `PdfView::open_cad_file` opens a DWG / DXF with
+  a Takeoff plan set (`open_file` in takeoff mode): `cadset::open_cad_default` reads the model, `cad_sheets_pdf` draws
+  its Model and layout sheets as a vector PDF that joins the plan set as a file named by the drawing, the takeoff
+  records the CAD file's size and the sheets' labels (`cadpdf::cad_sheet_labels`) become their titles. Marks, the
+  marked PDF export and `packageSheetsPdf` then run on that vector PDF like any plan set; two cadpdf tests pass.
+  `cargo check -p cc-ui-egui --lib` clean. Open: the CAD count/geom/layers panels and the pick tool UI.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: Tags toolbar button
 
 - **Tags toolbar button (FP14.takeoffcraft.120).** The Takeoff toolbar has the `eg915.tool` Tags button (icon `tag`,
