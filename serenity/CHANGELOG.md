@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: sign-off and hand-over UI
+
+- **Sign-off UI and commands (FP14.takeoffcraft.70).** `takeoffsignoff.rs`: the no-rate count, signed line, Clear / Hand
+  over / Copy for Sheets buttons, the Sign off dialog (name, role), `takeoff.signoff` (`open`, `close`,
+  `sign:<by>|<role>`, `clear`, `handover`, `workingcopy`, `tsv`); `model::Takeoff::sign_off/clear_signoff/
+  handover_json/make_working_copy`; EN/ES sign-off, hand-over and sheets keys added. `cargo check -p cc-ui-egui --lib`
+  clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: estimate sign-off engine
 
 - **Sign-off and hand-over engine (FP14.takeoffcraft.69).** `signoff.rs` is the shared `tables/signoff.js` port

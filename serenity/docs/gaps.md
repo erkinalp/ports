@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Sign-off/hand-over UI and commands, done (FP14.takeoffcraft.70).** `takeoffsignoff.rs` (no-rate count, signed line,
+  dialog, Clear/Hand over/Copy for Sheets) and `takeoff.signoff` commands; model sign-off/handover/working-copy methods;
+  EN/ES keys; lib check clean. Open: clipboard vs outbox delivery details and any browser-only sign-in behavior.
 - **Sign-off/hand-over engine, done (FP14.takeoffcraft.69).** `signoff.rs` (shared table port) and
   `estimate_signoff.rs` (`estimate_lines`, `missing_rates`, `sign_off`, `signoff_holds`, `mark_sig`, `review_counts`,
   `handover_json`, `clean_handover`), plus `model::flag_no_rate`/`Estimate::no_rate`; 1 test passes. Open: sign-off
