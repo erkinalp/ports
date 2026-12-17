@@ -56,6 +56,7 @@ pub mod formula;
 pub mod geom;
 pub mod history;
 pub mod i18n;
+pub mod input_mouse;
 pub mod ids;
 pub mod ifc_journal;
 pub mod journal;
@@ -63,6 +64,7 @@ pub mod junctions;
 pub mod jv;
 pub mod learn;
 pub mod legend;
+pub mod lasso_core;
 pub mod lencalc;
 pub mod level;
 pub mod library;
@@ -103,6 +105,7 @@ pub mod undo_report;
 pub mod unitprefs;
 pub mod units;
 pub mod unittable;
+pub mod wheel_pad;
 pub mod worksheet;
 
 /// V8's `Math` functions: fdlibm (FreeBSD msun) through `libm` and cc-m3d's port of sin / cos.
