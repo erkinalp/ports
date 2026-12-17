@@ -78,6 +78,8 @@ pub mod model_pick;
 pub mod model_read;
 pub mod model_rows;
 pub mod model_view;
+pub mod myobj_client;
+pub mod myobj_folders;
 pub mod overlay;
 pub mod packs;
 pub mod pagesize;
