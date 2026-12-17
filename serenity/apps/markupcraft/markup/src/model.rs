@@ -249,6 +249,8 @@ pub struct Markup {
     pub img: String,
     /// `legend.scope` (legend markups only)
     pub legend: Option<String>,
+    /// 0.9 NOTES.1: "note" (shows/hides, never prints) | "private" (sealed, writer only) | None (a regular markup)
+    pub scope: Option<String>,
     pub holes: Option<Vec<Vec<P>>>,
     pub layer: String,
     pub fields: IndexMap<String, String>,
@@ -272,6 +274,18 @@ impl Markup {
     /// The sheet key ('' when unset).
     pub fn sheet(&self) -> &str {
         self.sheet.as_deref().unwrap_or("")
+    }
+    /// A note: shows and hides, never prints (`scope: 'note'`).
+    pub fn is_note(&self) -> bool {
+        self.scope.as_deref() == Some("note")
+    }
+    /// A private note (`scope: 'private'`).
+    pub fn is_private(&self) -> bool {
+        self.scope.as_deref() == Some("private")
+    }
+    /// `store.isShared(m)`: a regular markup (not a note/private, not wholly on the pasteboard) is the only kind that may leave.
+    pub fn is_shared(&self, off_page: bool) -> bool {
+        self.scope.is_none() && !off_page
     }
     /// `m.pts || []`.
     pub fn pts(&self) -> &[P] {
@@ -484,6 +498,11 @@ pub fn make_markup(env: &mut Env, f: &Map<String, Value>) -> Markup {
         label: nn("label"),
         img,
         legend,
+        scope: match f.get("scope").and_then(Value::as_str) {
+            Some("note") => Some("note".to_string()),
+            Some("private") => Some("private".to_string()),
+            _ => None,
+        },
         holes,
         layer: clean_layer_name(f.get("layer")),
         fields: clean_fields(f.get("fields")),

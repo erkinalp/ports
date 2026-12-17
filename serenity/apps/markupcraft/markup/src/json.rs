@@ -91,6 +91,7 @@ pub fn set_key(m: &mut Markup, k: &str, v: &Value) {
         "label" => m.label = s_of(v),
         "img" => m.img = s_of(v),
         "legend" => m.legend = v.as_object().map(|o| str_or_empty(o.get("scope"))),
+        "scope" => m.scope = v.as_str().filter(|x| *x == "note" || *x == "private").map(str::to_string),
         "holes" => m.holes = v.as_array().map(|h| h.iter().map(pts_of).collect()),
         "layer" => m.layer = s_of(v),
         "fields" => {
@@ -153,6 +154,7 @@ pub fn markup_from_value(v: &Value) -> Markup {
         label: String::new(),
         img: String::new(),
         legend: None,
+        scope: None,
         holes: None,
         layer: String::new(),
         fields: Default::default(),
@@ -339,8 +341,15 @@ pub fn write_markup(o: &mut Out, m: &Markup) {
         o.raw(",\"xd\":");
         o.value(x);
     }
+    o.ch(',');
+    o.key("link");
+    o.str(&m.link);
+    if let Some(sc) = &m.scope {
+        o.ch(',');
+        o.key("scope");
+        o.str(sc);
+    }
     for (k, v) in [
-        ("link", &m.link),
         ("subject", &m.subject),
         ("comment", &m.comment),
         ("author", &m.author),
