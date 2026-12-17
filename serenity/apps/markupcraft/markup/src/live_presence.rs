@@ -395,3 +395,71 @@ pub fn person_rows(
         })
         .collect()
 }
+
+/// `others()` + `frame()`'s data: for every other person, the here-space rows (name, colour, command, label, projected
+/// selection boxes and pointer) and the away rows. This window, gone/removed/left peers and other spaces are handled
+/// as live-presence.js does.
+pub fn presence_overlay(
+    me: Option<f64>,
+    presence: &[(f64, Value)],
+    peers: &[(f64, Value)],
+    here: &str,
+    to_screen: &dyn Fn(&[f64]) -> Option<[f64; 2]>,
+    w: f64,
+    h: f64,
+) -> Value {
+    let here = clean_name(here, SPACE_MAX);
+    let peer_of = |c: f64| peers.iter().find(|(x, _)| *x == c).map(|(_, p)| p);
+    let gone = |p: &Value| p.is_null() || matches!(p.get("state").and_then(Value::as_str), Some("gone" | "removed" | "left"));
+    let mut here_rows: Vec<Value> = Vec::new();
+    let mut away: Vec<Value> = Vec::new();
+    for (c, raw) in presence {
+        if me == Some(*c) {
+            continue;
+        }
+        if let Some(peer) = peer_of(*c)
+            && gone(peer)
+        {
+            continue;
+        }
+        let p = read_presence(raw);
+        if p.is_null() {
+            continue;
+        }
+        let name = peer_of(*c).and_then(|p| p.get("name")).and_then(Value::as_str).map(|s| clean_name(s, NAME_MAX)).unwrap_or_default();
+        let sp = p.get("sp").and_then(Value::as_str).unwrap_or("").to_string();
+        if sp != here {
+            away.push(json!({"c": c, "name": name, "sp": sp, "colour": person_colour(*c)}));
+            continue;
+        }
+        let mut boxes: Vec<Value> = Vec::new();
+        if let Some(a) = p.get("sel").and_then(Value::as_array) {
+            for b in a {
+                let nums: Vec<f64> = b.as_array().map(|x| x.iter().filter_map(Value::as_f64).collect()).unwrap_or_default();
+                if let Some(q) = box_rect(&nums, to_screen).filter(|q| q[2] < w * 4.0 && q[3] < h * 4.0) {
+                    boxes.push(json!([q[0], q[1], q[2], q[3]]));
+                }
+            }
+        }
+        let point = p
+            .get("cur")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(Value::as_f64).collect::<Vec<f64>>())
+            .and_then(|cur| to_screen(&cur))
+            .filter(|s| s[0] >= -20.0 && s[1] >= -20.0 && s[0] <= w + 20.0 && s[1] <= h + 20.0)
+            .map(|s| json!([s[0], s[1]]))
+            .unwrap_or(Value::Null);
+        let cmd = p.get("cmd").and_then(Value::as_str).unwrap_or("").to_string();
+        let label = if cmd.is_empty() { name.clone() } else { format!("{name} \u{2014} {cmd}") };
+        here_rows.push(json!({
+            "c": c,
+            "name": name,
+            "colour": person_colour(*c),
+            "point": point,
+            "boxes": boxes,
+            "cmd": cmd,
+            "label": label,
+        }));
+    }
+    json!({"here": here_rows, "away": away})
+}

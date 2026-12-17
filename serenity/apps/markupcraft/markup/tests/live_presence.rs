@@ -118,3 +118,27 @@ fn person_rows_carry_presence_and_edits() {
     assert_eq!(rows[1].get("edits").and_then(|v| v.as_f64()), Some(2.0));
     assert_eq!(rows[1].get("ago").and_then(|a| a.get("key")).and_then(|v| v.as_str()), Some("live.class.edited_min"));
 }
+
+#[test]
+fn presence_overlay_lists_here_and_away_people() {
+    use cc_markup::live_presence::presence_overlay;
+    let id = |p: &[f64]| Some([p[0] * 2.0, p[1] * 2.0]);
+    let peers =
+        vec![(1.0, json!({"name":"A"})), (2.0, json!({"name":"B"})), (4.0, json!({"name":"D","state":"gone"})), (5.0, json!({"name":"E"}))];
+    let presence = vec![
+        (1.0, json!({"sp":"sheet 1","cmd":"draw","cur":[1,2],"sel":[[0,0,1,1]]})),
+        (2.0, json!({"sp":"sheet 1","cur":[1,2]})),
+        (4.0, json!({"sp":"sheet 1"})),
+        (5.0, json!({"sp":"other"})),
+    ];
+    let o = presence_overlay(Some(2.0), &presence, &peers, "sheet 1", &id, 400.0, 300.0);
+    let here = o.get("here").and_then(Value::as_array).cloned().unwrap_or_default();
+    let away = o.get("away").and_then(Value::as_array).cloned().unwrap_or_default();
+    assert_eq!(here.len(), 1);
+    assert_eq!(here[0].get("name").and_then(Value::as_str), Some("A"));
+    assert_eq!(here[0].get("point"), Some(&json!([2.0, 4.0])));
+    assert_eq!(here[0].get("boxes"), Some(&json!([[0.0, 0.0, 2.0, 2.0]])));
+    assert_eq!(away.len(), 1);
+    assert_eq!(away[0].get("name").and_then(Value::as_str), Some("E"));
+    assert_eq!(away[0].get("sp").and_then(Value::as_str), Some("other"));
+}
