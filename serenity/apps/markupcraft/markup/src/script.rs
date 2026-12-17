@@ -487,6 +487,7 @@ fn run_step(st: &mut Store, step: &Map<String, Value>, o: &mut Out) {
                     Value::Number(n) => Cell::N(n.as_f64().unwrap_or(f64::NAN)),
                     v => Cell::S(s(Some(v))),
                 }),
+                ..Default::default()
             });
             let sheet_of = |_: &Markup| sh.clone();
             let meas = step.get("measure").and_then(Value::as_object).cloned().unwrap_or_default();

@@ -285,6 +285,7 @@ impl PdfView {
                 title: f.title(&self.store, i),
                 file: f.name.clone(),
                 page: Some(cc_markup::csv::Cell::N((i + 1) as f64)),
+                ..Default::default()
             })
         });
         let name = format!("{}.csv", t("punch.file", &[("set", Fill::S(self.set_name()))]));
