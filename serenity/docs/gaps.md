@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Notes host store packing, done (FP14.markupcraft.150).** `pack_for_host`/`NotesHost`; 8 tests pass. Open: IndexedDB host binding/UI.
 - **Forms panel editing, done (FP14.markupcraft.149).** editable field boxes + Fill; lib check clean. Open: appearance refresh/flatten.
 - **Clean-pen command, done (FP14.markupcraft.148).** `markup.penclean`; lib check clean. Open: Edit menu/button wiring.
 - **PDF outline/page-link writer, done (FP14.markupcraft.147).** `outline_pdf` object graph; test passes. Open: app command/page wiring.

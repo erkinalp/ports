@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: notes host store packing
+
+- **Notes host store packing (FP14.markupcraft.150).** `notes::NotesHost`/`HostPacked` and `pack_for_host` file the
+  private-note blobs under a uid and return note markups/sealed blobs, matching `notes-ui.js` `packFor`; an eighth notes
+  test passes.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Forms panel editing
 
 - **Forms panel editing (FP14.markupcraft.149).** Each field in the Forms panel has an editable value box and a Fill button
