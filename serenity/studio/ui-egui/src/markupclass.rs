@@ -269,8 +269,15 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
             app.class_ui.store.clear();
         }
         Some(ClassAct::LookIn(r)) => {
-            app.class_ui.looking = r;
-            app.class_ui.helping = false;
+            let room = app.class_ui.store.rooms.get(&r);
+            if room.is_some_and(|x| x.big) {
+                app.message = "That student's file is too large to look in.".into();
+            } else if room.is_none() || app.class_ui.store.copy(&r).is_null() {
+                app.message = "That student's copy has not arrived yet.".into();
+            } else {
+                app.class_ui.looking = r;
+                app.class_ui.helping = false;
+            }
         }
         Some(ClassAct::Follow(c)) => {
             if let Some(p) = app.pdf.as_mut() {
