@@ -913,6 +913,35 @@ impl UiApp {
 
     /// Open a file; linked drawings are looked for in its folder (desktop) through `Services::read_xref`.
     pub fn open_file(&mut self, f: &ImportedFile) {
+        // a project bundle (0.12.1/0.14): expand it and open the plan set (PDF) it carries
+        let lower = f.name.to_ascii_lowercase();
+        if lower.ends_with(".ccbundle") || lower.ends_with("ccbundle.zip") {
+            let list = vec![serde_json::json!({
+                "name": f.name, "bytes": cc_markup::imagestamp::b64_encode(&f.bytes), "type": "application/zip"
+            })];
+            match cc_markup::bundle_plan::expand_bundles(&list, "markupcraft", &["pdf".to_string()], 64) {
+                Ok(r) => {
+                    let files = r.get("files").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+                    if files.is_empty() {
+                        self.message = "The project bundle holds no plan set to open.".into();
+                    }
+                    for x in files {
+                        let name = x.get("name").and_then(|v| v.as_str()).unwrap_or("bundle.pdf").to_string();
+                        let bytes = cc_markup::imagestamp::b64_decode(x.get("bytes").and_then(|v| v.as_str()).unwrap_or(""));
+                        self.open_file(&ImportedFile { name, bytes, dir: None });
+                    }
+                    for n in r.get("notes").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
+                        if n.get("code").and_then(|v| v.as_str()) == Some("failed") {
+                            let why = n.get("why").and_then(|v| v.as_str()).unwrap_or("broken");
+                            let file = n.get("file").and_then(|v| v.as_str()).unwrap_or("bundle");
+                            self.message = format!("Bundle {file}: {why}.");
+                        }
+                    }
+                }
+                Err(e) => self.message = format!("Bundle: {e}"),
+            }
+            return;
+        }
         // a library item onto the model being edited: placing starts (the model stays)
         if self.bimh.ed.is_some() && bimplace::open_item(self, f) {
             return;
