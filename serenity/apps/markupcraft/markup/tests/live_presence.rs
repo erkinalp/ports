@@ -178,3 +178,21 @@ fn people_list_row_line_has_bits() {
     let none = person_line(&json!({"edits":0.0}));
     assert_eq!(none, "No edits yet");
 }
+
+#[test]
+fn three_follow_snaps_and_applies_a_camera() {
+    use cc_markup::live_follow::{three_follow_apply, three_follow_snap};
+    let v = three_follow_snap(Some([3.0, 4.0, 5.0]), Some([1.0, 2.0, 3.0]), Some([0.0, 0.0, 1.0]), true, 2.0, Some(40.0), 2.0).unwrap();
+    assert_eq!(v["k"], json!("3d"));
+    assert_eq!(v["e"], json!([1.5, 2.0, 2.5]));
+    assert_eq!(v["o"], json!(1.0));
+    assert_eq!(v["z"], json!(2.0));
+    assert!(v.get("f").is_none());
+    let a = three_follow_apply(Some(&v), 2.0, true).unwrap();
+    assert_eq!(a["e"], json!([3.0, 4.0, 5.0]));
+    assert_eq!(a["t"], json!([1.0, 2.0, 3.0]));
+    assert_eq!(a["zoom"], json!(2.0));
+    let persp = three_follow_snap(Some([0.0, 0.0, 1.0]), Some([0.0, 0.0, 0.0]), None, false, 1.0, Some(45.0), 1.0).unwrap();
+    assert_eq!(persp["f"], json!(45.0));
+    assert_eq!(three_follow_apply(Some(&json!({"k": "2d"})), 1.0, true), None);
+}

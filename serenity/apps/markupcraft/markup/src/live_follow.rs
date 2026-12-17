@@ -152,3 +152,66 @@ pub fn people_order(peers: &[(f64, Value)], me: Option<(f64, &str, &str)>) -> Ve
     });
     out
 }
+
+fn v3_opt(v: Option<&Value>) -> Option<[f64; 3]> {
+    let a = v.and_then(Value::as_array)?;
+    Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2)?.as_f64()?])
+}
+
+/// `threeFollow(...)`'s `snap`: the 3D view body for a camera position/target, the up vector when given, orthographic
+/// `o`/`z` or perspective `f`, scaled into the page's units.
+pub fn three_follow_snap(
+    pos: Option<[f64; 3]>,
+    target: Option<[f64; 3]>,
+    up: Option<[f64; 3]>,
+    ortho: bool,
+    zoom: f64,
+    fov: Option<f64>,
+    scale: f64,
+) -> Option<Value> {
+    let (pos, target) = (pos?, target?);
+    let s = if scale == 0.0 { 1.0 } else { scale };
+    let mut o = serde_json::Map::new();
+    o.insert("k".into(), json!("3d"));
+    o.insert("e".into(), json!([pos[0] / s, pos[1] / s, pos[2] / s]));
+    o.insert("t".into(), json!([target[0] / s, target[1] / s, target[2] / s]));
+    if let Some(u) = up {
+        o.insert("up".into(), json!([u[0], u[1], u[2]]));
+    }
+    if ortho {
+        o.insert("o".into(), json!(1.0));
+        o.insert("z".into(), json!(if zoom.is_finite() && zoom != 0.0 { zoom } else { 1.0 }));
+    } else if let Some(f) = fov.filter(|f| f.is_finite()) {
+        o.insert("f".into(), json!(f));
+    }
+    Some(Value::Object(o))
+}
+
+/// `threeFollow(...).apply(v)`: a 3D view body gives the camera's new eye/target (times `scale`), up when carried, and
+/// an orthographic `zoom` (`o` and `z`) or a perspective `fov` (`f` without `o`).
+pub fn three_follow_apply(vw: Option<&Value>, scale: f64, ortho: bool) -> Option<Value> {
+    let v = vw?;
+    if v.get("k").and_then(Value::as_str) != Some("3d") {
+        return None;
+    }
+    let e = v3_opt(v.get("e"))?;
+    let t = v3_opt(v.get("t"))?;
+    let s = if scale == 0.0 { 1.0 } else { scale };
+    let mut o = serde_json::Map::new();
+    o.insert("e".into(), json!([e[0] * s, e[1] * s, e[2] * s]));
+    o.insert("t".into(), json!([t[0] * s, t[1] * s, t[2] * s]));
+    if let Some(u) = v3_opt(v.get("up")) {
+        o.insert("up".into(), json!([u[0], u[1], u[2]]));
+    }
+    let has_o = v.get("o").is_some_and(|x| crate::js::truthy(Some(x)));
+    if ortho && has_o {
+        if let Some(z) = v.get("z").and_then(Value::as_f64).filter(|z| *z != 0.0) {
+            o.insert("zoom".into(), json!(z));
+        }
+    } else if !ortho && !has_o {
+        if let Some(f) = v.get("f").and_then(Value::as_f64).filter(|f| *f != 0.0) {
+            o.insert("fov".into(), json!(f));
+        }
+    }
+    Some(Value::Object(o))
+}
