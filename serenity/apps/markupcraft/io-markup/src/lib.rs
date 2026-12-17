@@ -29,6 +29,7 @@
 
 pub mod annots;
 pub mod forms_read;
+pub mod forms_write;
 pub mod image;
 pub mod jsdoc;
 pub mod libdoc;
