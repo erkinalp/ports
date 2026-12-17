@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: page-size name labels
+
+- **Page-size name labels (FP14.takeoffcraft.106).** `pagesize::size_name` and `size_name_orient` port `sizeName` /
+  `sizeNameOrient` (`psize.named`) for the Properties/Pages labels; a fifth pagesize test passes (5 tests).
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: Page sizes rows wired into the workbook
 
 - **Page sizes workbook rows (FP14.takeoffcraft.105).** `TakeoffMode::page_size_rows` builds the rows from the open
