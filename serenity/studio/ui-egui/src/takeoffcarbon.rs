@@ -47,6 +47,7 @@ impl TakeoffMode {
             .unwrap_or_else(|| vec!["a1a3".into()]);
         let mut open = true;
         let mut act: Option<String> = None;
+        let mut select: Option<String> = None;
         crate::shell::Dialog::new(tx("eg14.h")).collapsible(false).show(ctx, |ui| {
             ui.set_max_width(760.0);
             ui.label(RichText::new(tx("eg14.lead.text")).small().color(tok.text_dim));
@@ -112,6 +113,9 @@ impl TakeoffMode {
                         if pick != row {
                             act = Some(format!("pick:{key}:{pick}"));
                         }
+                        if ui.small_button(tx("eg51.select")).clicked() {
+                            select = l.get("itemId").and_then(Value::as_str).map(str::to_string);
+                        }
                     });
                 }
                 for l in res.get("left").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]) {
@@ -128,6 +132,10 @@ impl TakeoffMode {
             });
         });
         self.carbon.open = open;
+        if let Some(id) = select {
+            self.item = Some(id);
+            self.carbon.open = false;
+        }
         if let Some(a) = act {
             if let Err(e) = self.takeoff_carbon_act(&a) {
                 self.carbon.msg = e;
