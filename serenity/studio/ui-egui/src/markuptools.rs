@@ -99,6 +99,8 @@ enum Drag {
     Move { ids: Vec<String>, m0s: Vec<Markup>, a: P, d: P, s0: P, moved: bool },
     Grip { id: String, grip: Grip, m0: Box<Markup>, p: P, shift: bool, s0: P, moved: bool },
     Window { a: P, b: P, s0: P, moved: bool },
+    /// Select by an ellipse (first/current corners) or freehand lasso (screen points).
+    Lasso { pts: Vec<P>, s0: P },
 }
 
 #[derive(Debug, Clone)]
@@ -511,6 +513,11 @@ impl MarkupTools {
                         *b = s;
                         *mvd = *mvd || moved(s0);
                     }
+                    Drag::Lasso { pts, .. } => {
+                        if pts.len() < MAX_POLY && pts.last().is_none_or(|l| dist(*l, s) > 0.75 / z) {
+                            pts.push(s);
+                        }
+                    }
                 }
             }
         }
@@ -560,6 +567,54 @@ impl MarkupTools {
                     tx.update(&id, &patch, true);
                     Ok(())
                 });
+            }
+            Drag::Lasso { pts, s0 } => {
+                if pts.len() < 2 || dist(s0, s) <= 4.0 {
+                    return;
+                }
+                let user: Vec<P> = pts.iter().map(|q| to_user(*q)).collect();
+                let poly: Vec<cc_markup::lasso_core::Pt> = user.iter().map(|p| cc_markup::lasso_core::Pt { x: p[0], y: p[1] }).collect();
+                let env = Self::env_of(store, badge);
+                let list: Vec<&Markup> = store.on_sheet(sheet).into_iter().filter(|m| store.open(m)).collect();
+                let hits: Vec<String> = if self.sel_drag == "lasso" {
+                    list.into_iter()
+                        .filter(|m| {
+                            let e = env(m);
+                            cc_markup::geom::bounds_of(m, &e).is_some_and(|b| {
+                                cc_markup::lasso_core::point_in_poly(cc_markup::lasso_core::Pt { x: (b[0] + b[2]) / 2.0, y: (b[1] + b[3]) / 2.0 }, &poly)
+                            })
+                        })
+                        .map(|m| m.id.clone())
+                        .collect()
+                } else {
+                    let (mut x0, mut y0, mut x1, mut y1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+                    for p in &user {
+                        x0 = x0.min(p[0]);
+                        y0 = y0.min(p[1]);
+                        x1 = x1.max(p[0]);
+                        y1 = y1.max(p[1]);
+                    }
+                    let (cx, cy, rx, ry) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0, ((x1 - x0) / 2.0).max(1e-9), ((y1 - y0) / 2.0).max(1e-9));
+                    list.into_iter()
+                        .filter(|m| {
+                            let e = env(m);
+                            cc_markup::geom::bounds_of(m, &e).is_some_and(|b| {
+                                let (px, py) = ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
+                                ((px - cx) / rx).powi(2) + ((py - cy) / ry).powi(2) <= 1.0
+                            })
+                        })
+                        .map(|m| m.id.clone())
+                        .collect()
+                };
+                if shift {
+                    for h in hits {
+                        if !self.sel.contains(&h) {
+                            self.sel.push(h.clone());
+                        }
+                    }
+                } else {
+                    self.sel = hits;
+                }
             }
             Drag::Window { a, b, moved: mvd, .. } => {
                 if !mvd {
@@ -641,7 +696,11 @@ impl MarkupTools {
         if !shift {
             self.sel.clear();
         }
-        self.drag = Some(Drag::Window { a: s, b: s, s0: s, moved: false });
+        self.drag = Some(if matches!(self.sel_drag.as_str(), "lasso" | "ellipse") {
+            Drag::Lasso { pts: vec![s], s0: s }
+        } else {
+            Drag::Window { a: s, b: s, s0: s, moved: false }
+        });
     }
 
     /// `finishFree(pts)`.
