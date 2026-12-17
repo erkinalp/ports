@@ -115,3 +115,43 @@ fn amend_drag_and_capture() {
     h.restore(&mut s, &rec.redo);
     assert_eq!(stringify(&s), r#"{"name":"Cap","items":[{"id":"a","n":9},{"id":"b","n":2}],"num":5}"#);
 }
+
+#[test]
+fn the_history_applies_the_view_and_revive_hooks() {
+    let spec = json!({ "arrays": { "items": "id" } });
+    let mut h = ChunkHistory::new(spec, 200, 96e6, 20);
+    h.view = Some(Box::new(|s: &Value| -> Value {
+        let mut o = s.as_object().cloned().unwrap_or_default();
+        o.remove("cache");
+        Value::Object(o)
+    }));
+    h.revive = Some(Box::new(|key: &str, v: Value, _s: &Value| -> Value {
+        if key.starts_with("e:items:") {
+            let mut o = v.as_object().cloned().unwrap_or_default();
+            o.insert("seen".into(), Value::from(key));
+            Value::Object(o)
+        } else {
+            v
+        }
+    }));
+    let mut s = json!({"name": "A", "items": [{"id": "a", "n": 1}, {"id": "b", "n": 2}], "cache": {"x": 1}});
+    h.reset(&s);
+    assert!(h.cur.iter().all(|(k, _)| !k.contains("cache")), "view left the cache out of the chunks");
+    // an edit that only changes what view leaves out is no change
+    s["cache"]["x"] = json!(2);
+    assert!(h.commit(&s, "cache", None, false).unwrap_or(None).is_none());
+    // a real edit commits; undo puts the chunks back and the elements pass through revive
+    s["name"] = json!("B");
+    s["items"][0]["n"] = json!(9);
+    assert!(h.commit(&s, "Edit", None, false).unwrap_or(None).is_some());
+    assert_eq!(h.undo(&mut s), Some("Edit".to_string()));
+    assert_eq!(s["name"], json!("A"));
+    assert_eq!(s["items"][0]["n"], json!(1));
+    assert!(
+        s["items"].as_array().is_some_and(|a| a.iter().all(|e| e.get("seen").is_some())),
+        "every element put back into the state is revived"
+    );
+    assert_eq!(s["items"][0]["seen"], json!("e:items:a"));
+    assert_eq!(s["items"][1]["seen"], json!("e:items:b"));
+    assert_eq!(s["cache"], json!({"x": 2}), "the state keeps what view left out");
+}
