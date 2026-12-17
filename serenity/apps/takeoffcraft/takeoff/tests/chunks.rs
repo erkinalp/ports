@@ -73,3 +73,59 @@ fn applying_changed_chunks() {
     assert_eq!(items.len(), 2);
     assert_eq!(stringify(&items[0]), "{\"id\":\"a\",\"n\":10}");
 }
+
+#[test]
+fn the_view_and_revive_hooks_are_the_callers() {
+    use cc_takeoff::chunks::{Hooks, KEYS, apply, apply_with, serialize_keys, serialize_keys_with, split, split_with};
+    let spec = json!({"arrays": {"items": "id"}});
+    let state = json!({"name": "A", "items": [{"id": "a", "n": 1}], "cache": {"x": 1}});
+    let view = |s: &Value| -> Value {
+        let mut o = s.as_object().cloned().unwrap_or_default();
+        o.remove("cache");
+        Value::Object(o)
+    };
+    // without the hook the cache is a chunk; with view() it is not cut
+    let all = split(&state, &spec);
+    assert!(all.iter().any(|(k, _)| k == "k:cache"));
+    let cut = split_with(&state, &spec, &Hooks { view: Some(&view), revive: None });
+    assert!(!cut.iter().any(|(k, _)| k == "k:cache"));
+    assert!(cut.iter().any(|(k, _)| k == "k:name"));
+    assert_eq!(cut.iter().find(|(k, _)| k == KEYS).map(|(_, s)| s.as_str()), Some(r#"["name","items"]"#));
+    // serialize_keys follows the view
+    let keys = vec!["k:cache".to_string(), "k:name".to_string()];
+    let plain = serialize_keys(&state, &spec, &keys);
+    assert_eq!(plain.iter().find(|(k, _)| k == "k:cache").map(|(_, v)| v.as_deref()), Some(Some("{\"x\":1}")));
+    let viewed = serialize_keys_with(&state, &spec, &keys, &Hooks { view: Some(&view), revive: None });
+    assert_eq!(viewed.iter().find(|(k, _)| k == "k:cache").map(|(_, v)| v.clone()), Some(None));
+    assert_eq!(viewed.iter().find(|(k, _)| k == "k:name").map(|(_, v)| v.clone()), Some(Some("\"A\"".to_string())));
+    // revive on apply: a k: chunk and every element (the ones the state already held too) pass through it with their key
+    let updated = json!({"name": "B", "items": [{"id": "a", "n": 1}, {"id": "b", "n": 2}]});
+    let all2: Vec<(String, Option<String>)> = split(&updated, &spec).into_iter().map(|(k, s)| (k, Some(s))).collect();
+    let set = vec![
+        ("k:name".to_string(), "\"B\"".to_string()),
+        ("o:items".to_string(), "[\"a\",\"b\"]".to_string()),
+        ("e:items:b".to_string(), "{\"id\":\"b\",\"n\":2}".to_string()),
+    ];
+    let revive = |key: &str, v: Value, s: &Value| -> Value {
+        if key == "k:name" {
+            json!(format!("{}!", v.as_str().unwrap_or("")))
+        } else {
+            let mut o = v.as_object().cloned().unwrap_or_default();
+            o.insert("seen".into(), s.get("name").cloned().unwrap_or(Value::Null));
+            o.insert("from".into(), Value::from(key));
+            Value::Object(o)
+        }
+    };
+    let mut plain_state = state.clone();
+    apply(&mut plain_state, &spec, &set, &[], &all2);
+    assert_eq!(plain_state["name"], json!("B"));
+    assert!(plain_state["items"][0].get("from").is_none());
+    let mut hooked = state.clone();
+    apply_with(&mut hooked, &spec, &set, &[], &all2, &Hooks { view: None, revive: Some(&revive) });
+    assert_eq!(hooked["name"], json!("B!"));
+    for (i, id) in ["a", "b"].iter().enumerate() {
+        assert_eq!(hooked["items"][i]["from"], json!(format!("e:items:{id}")));
+        assert_eq!(hooked["items"][i]["seen"], json!("B!"), "revive sees the state as it is being changed");
+    }
+    assert_eq!(hooked["cache"], json!({"x": 1}), "the state itself keeps what view left out");
+}

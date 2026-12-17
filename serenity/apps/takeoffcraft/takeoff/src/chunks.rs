@@ -63,8 +63,24 @@ fn is_by_id_array(spec: &Value, name: &str, v: &Value) -> bool {
 }
 
 /// Calls `f(key, string)` for every chunk of `state` (no list is built: a big state is cut in one pass).
+/// `spec.view`/`spec.revive` of `chunks.js`: the caller's hooks. `view` decides what of the state is cut (a state that
+/// keeps display settings or caches); `revive(key, value, state)` is a value after a chunk is parsed back into the
+/// state (a cache the chunk does not hold). Without hooks the state is cut as it is and values come back as they were.
+#[derive(Default)]
+pub struct Hooks<'a> {
+    pub view: Option<&'a dyn Fn(&Value) -> Value>,
+    pub revive: Option<&'a dyn Fn(&str, Value, &Value) -> Value>,
+}
+
 pub fn each_chunk(state: &Value, spec: &Value, f: &mut dyn FnMut(&str, &str)) {
-    let Some(src) = state.as_object() else {
+    each_chunk_with(state, spec, &Hooks::default(), f);
+}
+
+/// `eachChunk` with the caller's `view` hook: the chunks of what `view` cuts of the state.
+pub fn each_chunk_with(state: &Value, spec: &Value, hooks: &Hooks, f: &mut dyn FnMut(&str, &str)) {
+    let viewed = hooks.view.map(|v| v(state));
+    let src_value = viewed.as_ref().unwrap_or(state);
+    let Some(src) = src_value.as_object() else {
         f(KEYS, &stringify(&Value::Array(Vec::new())));
         return;
     };
@@ -92,8 +108,13 @@ pub fn each_chunk(state: &Value, spec: &Value, f: &mut dyn FnMut(&str, &str)) {
 
 /// Every chunk of `state` as [key, string] pairs.
 pub fn split(state: &Value, spec: &Value) -> Vec<(String, String)> {
+    split_with(state, spec, &Hooks::default())
+}
+
+/// `split` with the caller's `view` hook.
+pub fn split_with(state: &Value, spec: &Value, hooks: &Hooks) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
-    each_chunk(state, spec, &mut |k, s| out.push((k.to_string(), s.to_string())));
+    each_chunk_with(state, spec, hooks, &mut |k, s| out.push((k.to_string(), s.to_string())));
     out
 }
 
@@ -106,7 +127,13 @@ fn set_out(out: &mut Vec<(String, Option<String>)>, key: &str, val: Option<Strin
 
 /// The chunks named in `keys` only, as key → string (None = that chunk is not in the state now).
 pub fn serialize_keys(state: &Value, spec: &Value, keys: &[String]) -> Vec<(String, Option<String>)> {
-    let src = state.as_object();
+    serialize_keys_with(state, spec, keys, &Hooks::default())
+}
+
+/// `serializeKeys` with the caller's `view` hook.
+pub fn serialize_keys_with(state: &Value, spec: &Value, keys: &[String], hooks: &Hooks) -> Vec<(String, Option<String>)> {
+    let viewed = hooks.view.map(|v| v(state));
+    let src = viewed.as_ref().unwrap_or(state).as_object();
     let mut wanted: Vec<(String, Option<Vec<String>>)> = Vec::new(); // None = whole (o:/k:)
     for key in keys {
         let kind = key.get(..2).unwrap_or(key);
@@ -248,6 +275,19 @@ struct Edit {
 /// keep their values). `set` = key → string, `del` = keys removed, `all` = every chunk after the change (the order chunk
 /// is read from it). The key order of the state follows `#keys`.
 pub fn apply(state: &mut Value, spec: &Value, set: &[(String, String)], del: &[String], all: &[(String, Option<String>)]) {
+    apply_with(state, spec, set, del, all, &Hooks::default());
+}
+
+/// `apply` with the caller's `revive` hook: a value put back into the state passes through `revive(key, value, state)`
+/// (a `k:` chunk, and every element of an array, the ones the state already held too).
+pub fn apply_with(
+    state: &mut Value,
+    spec: &Value,
+    set: &[(String, String)],
+    del: &[String],
+    all: &[(String, Option<String>)],
+    hooks: &Hooks,
+) {
     let mut touched: Vec<String> = Vec::new();
     let mut edits: Vec<(String, Edit)> = Vec::new();
     fn touch(touched: &mut Vec<String>, name: &str) {
@@ -269,8 +309,13 @@ pub fn apply(state: &mut Value, spec: &Value, set: &[(String, String)], del: &[S
         let rest = key.get(2..).unwrap_or("");
         match kind {
             "k:" => {
+                let v = serde_json::from_str::<Value>(str).unwrap_or(Value::Null);
+                let v = match hooks.revive {
+                    Some(f) => f(&format!("k:{rest}"), v, state),
+                    None => v,
+                };
                 if let Some(o) = state.as_object_mut() {
-                    o.insert(rest.to_string(), serde_json::from_str::<Value>(str).unwrap_or(Value::Null));
+                    o.insert(rest.to_string(), v);
                 }
                 touch(&mut touched, rest);
             }
@@ -353,9 +398,17 @@ pub fn apply(state: &mut Value, spec: &Value, set: &[(String, String)], del: &[S
             .unwrap_or_default();
         let vals: Vec<Value> = ids
             .iter()
-            .map(|id| match by_id.iter().find(|(i, _)| i == id) {
-                Some((_, v)) => v.clone(),
-                None => all_get(all, &format!("e:{name}:{id}")).and_then(|s| serde_json::from_str::<Value>(s).ok()).unwrap_or(Value::Null),
+            .map(|id| {
+                let v = match by_id.iter().find(|(i, _)| i == id) {
+                    Some((_, v)) => v.clone(),
+                    None => {
+                        all_get(all, &format!("e:{name}:{id}")).and_then(|s| serde_json::from_str::<Value>(s).ok()).unwrap_or(Value::Null)
+                    }
+                };
+                match hooks.revive {
+                    Some(f) => f(&format!("e:{name}:{id}"), v, state),
+                    None => v,
+                }
             })
             .collect();
         if let Some(o) = state.as_object_mut() {
