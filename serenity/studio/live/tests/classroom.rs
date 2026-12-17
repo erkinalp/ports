@@ -51,3 +51,30 @@ fn the_keys_and_sealing_follow_the_class_room() {
     let (sk, pk) = new_key_pair().unwrap_or(([0; 32], [0; 32]));
     assert_eq!(public_of(&sk), pk);
 }
+
+#[test]
+fn the_room_keys_name_the_student_and_direction() {
+    // hex / unhex: lower-case 64 characters only
+    let a = [0xabu8; 32];
+    assert_eq!(cc_live::classroom::unhex(&cc_live::classroom::hex(&a)), Some(a));
+    assert_eq!(cc_live::classroom::hex(&[0, 0xab, 0xff]), "00abff");
+    assert_eq!(cc_live::classroom::unhex(&cc_live::classroom::hex(&a).to_uppercase()), None, "no upper case");
+    assert_eq!(cc_live::classroom::unhex("1234"), None, "too short");
+    assert_eq!(cc_live::classroom::unhex(&format!("{}zz", &cc_live::classroom::hex(&a)[..62])), None, "not hex");
+    assert_eq!(room_of(3.0), "s3");
+    assert_eq!(room_of(17.0), "s17");
+    // the room key: other side's cls.pk hex, session and room in the HKDF info (values from Python)
+    let a_sk: [u8; 32] = cc_live::classroom::unhex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a").unwrap_or([0; 32]);
+    let b_sk: [u8; 32] = cc_live::classroom::unhex("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb").unwrap_or([0; 32]);
+    let a_pk = "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a";
+    let b_pk = "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f";
+    let k_s = room_key(&a_sk, 3.0, "s", "sess", Some(&serde_json::json!({"cls": {"pk": b_pk}}))).unwrap_or([0; 32]);
+    assert_eq!(hex(&k_s), "11964ba402196f319a1d973f92c8565f681489f2e6da1513ebb44518437e6d24");
+    let k_t = room_key(&b_sk, 3.0, "t", "sess", Some(&serde_json::json!({"cls": {"pk": a_pk}}))).unwrap_or([0; 32]);
+    assert_eq!(hex(&k_t), "f320aa933033f04fd6f13abc442cbb04d469e600997df291f62578554d61317b");
+    assert_eq!(k_s, pair_key(&a_sk, &cc_live::classroom::unhex(b_pk).unwrap_or([0; 32]), "sess", "s3", "s").unwrap_or([0; 32]));
+    // no cls.pk, or a bad one: no key
+    assert_eq!(room_key(&a_sk, 3.0, "s", "sess", None), None);
+    assert_eq!(room_key(&a_sk, 3.0, "s", "sess", Some(&serde_json::json!({"sp": "x"}))), None);
+    assert_eq!(room_key(&a_sk, 3.0, "s", "sess", Some(&serde_json::json!({"cls": {"pk": "nope"}}))), None);
+}

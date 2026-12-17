@@ -60,3 +60,35 @@ pub fn open(key: &[u8; 32], data: &[u8]) -> Option<Vec<u8>> {
     let cipher = XChaCha20Poly1305::new(Key::from_slice(key));
     cipher.decrypt(XNonce::from_slice(&data[..24]), &data[24..]).ok()
 }
+
+/// `roomOf(c)` of the class room controller: a client's room — "s" and its number.
+pub fn room_of(c: f64) -> String {
+    format!("s{}", c as u64)
+}
+
+/// `hex(b)`: the lower-case hex of bytes.
+pub fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// `unhex(s)`: exactly 64 lower-case hex characters → 32 bytes; None for anything else.
+pub fn unhex(s: &str) -> Option<[u8; 32]> {
+    if s.len() != 64 || !s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+        return None;
+    }
+    let mut out = [0u8; 32];
+    for (i, slot) in out.iter_mut().enumerate() {
+        *slot = u8::from_str_radix(&s[i * 2..i * 2 + 2], 16).ok()?;
+    }
+    Some(out)
+}
+
+/// `keyFor(studentC, dir)`'s key: the other side's public key is the 64-char hex `cls.pk` in their presence (the
+/// student's when hosting, the host's when a student, which the caller picks); the room key is [`pair_key`] over this
+/// window's secret key, that public key, `session`, the room `s<student>` and the direction (`s` or `t`). None when
+/// the presence has no valid `cls.pk`.
+pub fn room_key(sk: &[u8; 32], student_c: f64, dir: &str, session: &str, other_presence: Option<&serde_json::Value>) -> Option<[u8; 32]> {
+    let pk = other_presence.and_then(|p| p.get("cls")).and_then(|c| c.get("pk")).and_then(|v| v.as_str())?;
+    let other = unhex(pk)?;
+    pair_key(sk, &other, session, &room_of(student_c), dir)
+}
