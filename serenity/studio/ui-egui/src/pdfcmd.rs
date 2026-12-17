@@ -161,6 +161,43 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         p.pages_op("insert-pdf", "", Some((&f.name, &f.bytes)))?;
         return Ok(());
     }
+    if id == "takeoff.quantities" || id == "takeoff.tagqty" {
+        // a quantities file / a tag-schedule CSV, read through the host and imported into the open takeoff
+        let path = name.strip_prefix("import:").or_else(|| name.strip_prefix("open:")).ok_or("takeoff.quantities: name = import:PATH")?;
+        let read = app.services.read_path.as_mut().ok_or("takeoff.quantities: reading files is not available here")?;
+        let f = read(path)?;
+        let text = String::from_utf8(f.bytes).map_err(|_| "takeoff.quantities: the file is not text")?;
+        let now = cc_takeoff::bids_ui::to_iso(cc_clock::now_ms());
+        let p = app.pdf.as_mut().ok_or("takeoff.quantities: open a PDF first")?;
+        p.sync_takeoff();
+        let project = p.takeoff.tk.state.get("name").and_then(|v| v.as_str()).unwrap_or("Takeoff").to_string();
+        let qf = if id == "takeoff.tagqty" {
+            let sched = cc_takeoff::tagqty::read_schedule(&text);
+            let g = cc_takeoff::tagqty::guess(&sched);
+            let name_col = g.get("nameCol").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+            let qty_col = g.get("qtyCol").and_then(|v| v.as_u64()).map(|v| v as usize);
+            let unit = g.get("unit").and_then(|v| v.as_str()).unwrap_or("EA");
+            let mult = g.get("mult").and_then(|v| v.as_f64()).unwrap_or(1.0);
+            let b = cc_takeoff::tagqty::build(&sched, name_col, qty_col, unit, mult, &project, "Tag schedule", &now);
+            if b.get("ok") != Some(&serde_json::json!(true)) {
+                return Err(format!("takeoff.tagqty: {}", b.get("error").and_then(|v| v.as_str()).unwrap_or("error")));
+            }
+            cc_takeoff::fixedqty::read_quantities(b.get("file").unwrap_or(&serde_json::json!({})))
+        } else {
+            let v: serde_json::Value = serde_json::from_str(&text).map_err(|_| "takeoff.quantities: not JSON")?;
+            if !cc_takeoff::fixedqty::is_quantities(&v) {
+                return Err("takeoff.quantities: not a cadcraft-quantities file".into());
+            }
+            cc_takeoff::fixedqty::read_quantities(&v)
+        };
+        if qf.get("ok") != Some(&serde_json::json!(true)) {
+            return Err(format!("takeoff.quantities: {}", qf.get("error").and_then(|v| v.as_str()).unwrap_or("refused")));
+        }
+        let res = cc_takeoff::fixedqty::import_quantities(&mut p.takeoff.tk, &qf, &now)?;
+        let n = |k: &str| res.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0);
+        p.takeoff.message = format!("Added {:.0} quantities, updated {:.0}, unchanged {:.0}.", n("added"), n("updated"), n("same"));
+        return Ok(());
+    }
     let r = if id == "takeoff.bids" {
         let p = app.pdf.as_mut().ok_or("takeoff.bids: open a PDF first")?;
         p.sync_takeoff();
