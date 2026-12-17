@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Typed item fields, done (FP14.takeoffcraft.83).** `item_field` handles `qty`/`given`/`area`/`note` with the JS
+  validations and messages; lib check clean. Open: temp field and remaining typed-quantity dialogs.
 - **Unit preferences persistence, done (FP14.takeoffcraft.82).** `UiApp.tk_units` round-trips through
   `takeoffcraft.units` and seeds open takeoffs; lib check clean. Open: live `onUnitsChange` propagation to open
   dropdowns.

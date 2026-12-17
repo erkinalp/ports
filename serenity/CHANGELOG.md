@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: item quantity/area/note fields
+
+- **Typed item fields (FP14.takeoffcraft.83).** `TakeoffMode::item_field` now handles `qty`/`given` (0..=1e12, comma
+  removal, `item.qty.err`), `area` (bid-area id checked with `err.area.none`) and `note` (trimmed to 400 chars); the
+  `item.*`/`undo.item.*`/`area.none` EN/ES keys were added. `cargo check -p cc-ui-egui --lib` clean. Open: the temp
+  field UI and remaining typed-quantity dialogs.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: unit preferences persistence
 
 - **Unit preferences between runs (FP14.takeoffcraft.82).** `UiApp.tk_units` keeps `cc_takeoff::unitprefs::UnitPrefs`
