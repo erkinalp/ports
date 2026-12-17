@@ -3,9 +3,31 @@
 //! `cc_markup::private_notes`/`notes` and the host store; this panel is read-only about them.
 
 use cc_markup::i18n::t0;
+use cc_markup::private_notes::{KeyStore, Keychain, Random};
 use egui::RichText;
 
 use crate::pdfview::PdfView;
+
+struct UiKeyStore {
+    rec: Option<serde_json::Value>,
+}
+impl KeyStore for UiKeyStore {
+    fn get(&mut self) -> Option<serde_json::Value> {
+        self.rec.clone()
+    }
+    fn set(&mut self, v: &serde_json::Value) {
+        self.rec = Some(v.clone());
+    }
+    fn clear(&mut self) {
+        self.rec = None;
+    }
+}
+struct UiRng(u64);
+impl Random for UiRng {
+    fn bytes(&mut self, n: usize) -> Vec<u8> {
+        (0..n).map(|i| ((self.0 + i as u64) as u8).wrapping_mul(31)).collect()
+    }
+}
 
 impl PdfView {
     /// `markup.notes`: open | close | toggle | shown:on|off.
@@ -28,6 +50,11 @@ impl PdfView {
         }
         let mut open = true;
         let mut shown = self.tools.notes_shown;
+        let mut store = UiKeyStore { rec: self.tools.notes_key.clone() };
+        let mut rng = UiRng(1);
+        let mut kc = Keychain::new(&mut store, &mut rng);
+        let state = kc.load();
+        let mut status = self.tools.notes_status.clone();
         let notes: Vec<_> = self.store.markups.values().filter(|m| cc_markup::notes::is_note_markup(m)).cloned().collect();
         crate::shell::Dialog::new(t0("pnotes.list.h")).collapsible(false).show(ctx, |ui| {
             ui.label(RichText::new(t0("pnotes.about")).small());
@@ -50,6 +77,29 @@ impl PdfView {
                     ui.label(RichText::new(format!("Sheet: {}", m.sheet())).small());
                 }
             });
+            ui.separator();
+            ui.label(RichText::new(format!("Private notes: {}", state)).strong());
+            if state != "open" {
+                ui.horizontal(|ui| {
+                    ui.label("Passphrase");
+                    ui.text_edit_singleline(&mut self.tools.notes_pass);
+                });
+                ui.checkbox(&mut self.tools.notes_remember, "Stay unlocked on this device");
+                if ui.add(crate::shell::Btn::new("Unlock")).clicked() {
+                    let r = kc.unlock(&self.tools.notes_pass, self.tools.notes_remember, &[]);
+                    status = if r.get("ok").and_then(serde_json::Value::as_bool) == Some(true) {
+                        "Private notes are on.".to_string()
+                    } else {
+                        "That passphrase is not right.".to_string()
+                    };
+                }
+            } else if ui.add(crate::shell::Btn::new("Lock")).clicked() {
+                kc.lock();
+                status = "Private notes locked and sealed.".to_string();
+            }
+            if !status.is_empty() {
+                ui.label(RichText::new(&status).small());
+            }
             crate::shell::foot(ui, |ui| {
                 if ui.add(crate::shell::Btn::primary(t0("dlg.cancel"))).clicked() {
                     open = false;
@@ -57,6 +107,8 @@ impl PdfView {
             });
         });
         self.tools.notes_shown = shown;
+        self.tools.notes_key = store.rec;
+        self.tools.notes_status = status;
         self.tools.notes_open = open;
     }
 }

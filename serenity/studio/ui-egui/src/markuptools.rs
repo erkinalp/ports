@@ -171,6 +171,11 @@ pub struct MarkupTools {
     /// the Notes panel (`markupnotes.rs`) and whether notes are shown
     pub notes_open: bool,
     pub notes_shown: bool,
+    /// the private-notes keychain (passphrase, remember switch, stored key record, status)
+    pub notes_pass: String,
+    pub notes_remember: bool,
+    pub notes_key: Option<serde_json::Value>,
+    pub notes_status: String,
     /// Settings › MarkupCraft (`markup.settings`)
     pub settings_open: bool,
     pub mark_color: String,
@@ -230,6 +235,10 @@ impl Default for MarkupTools {
             units_open: false,
             notes_open: false,
             notes_shown: true,
+            notes_pass: String::new(),
+            notes_remember: false,
+            notes_key: None,
+            notes_status: String::new(),
             settings_open: false,
             mark_color: String::new(),
             weight: "normal".into(),
