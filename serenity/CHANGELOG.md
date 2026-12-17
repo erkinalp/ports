@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave split/public record
+
+- **Autosave splitData/publicRec (FP14.takeoffcraft.98).** `autosave.rs` ports `split_data` (journal `chunks`/`set`
+  shapes split at PART_BYTES with the `__parts`/`__field` marker) and `public_rec` (journal `~j` app suffix stripped,
+  meta present/absent); a second test passes (2 tests). Open: IndexedDB/locks/timer and the dialog.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave helpers
 
 - **Autosave interval/size helpers (FP14.takeoffcraft.97).** `autosave.rs` ports `clamp_seconds`, `read_interval`
