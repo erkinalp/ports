@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Quantities/tag-schedule import commands, done (FP14.takeoffcraft.75).** `takeoff.quantities import:PATH` and
+  `takeoff.tagqty import:PATH` read through the host, build the quantities file and import via
+  `fixedqty::import_quantities` (one undo step); lib check clean. Open: the picker/modal UI and schedule panel.
 - **Typed-length arithmetic, done (FP14.takeoffcraft.74).** `units::parse_length` uses `lencalc::calc` when
   `has_arithmetic` holds (operator/function expressions), with the JS atom/plain rules and `calc.err.*`/`len.err.*`
   catalogs; single lengths keep the fast path; test `item_note` (2) passes. Open: the remaining non-imperial length

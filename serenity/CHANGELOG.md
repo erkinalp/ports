@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: quantities and tag-schedule imports
+
+- **Quantities and tag-schedule import commands (FP14.takeoffcraft.75).** `takeoff.quantities import:PATH` reads a
+  `cadcraft-quantities` JSON file through the host and `takeoff.tagqty import:PATH` reads a tag-schedule CSV through
+  `tagqty::read_schedule/guess/build` + `fixedqty::read_quantities`; both import into the open takeoff in one undo step
+  and report added/updated/unchanged. `cargo check -p cc-ui-egui --lib` clean. Open: the picker/modal UI and
+  fixed-qty schedule panel.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: typed-length arithmetic
 
 - **Length arithmetic in the typed boxes (FP14.takeoffcraft.74).** `units::parse_length` now calls `lencalc::calc`
