@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.120: TakeoffCraft's Tags toolbar button (opens the Tag schedule dialog); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.119: TakeoffCraft's sheet bar size label (`pagesize::size_label`, panel wiring); 5 pagesize tests pass.
 - 2026-12-17 FP14.takeoffcraft.118: TakeoffCraft's live presence helpers (`person_colour`, `clean_name`, `presence_body`, `read_presence`, `cap_boxes`, `points_box`, `box_rect`, `ease`); 4 tests pass.
 - 2026-12-17 FP14.takeoffcraft.117: TakeoffCraft's autosave records/load/discard (`records`, `load_record`, `discard`); 11 autosave tests pass.

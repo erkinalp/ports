@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: Tags toolbar button
+
+- **Tags toolbar button (FP14.takeoffcraft.120).** The Takeoff toolbar has the `eg915.tool` Tags button (icon `tag`,
+  the tooltip from `eg915.tool.title`) and clicking it opens the Tag schedule dialog; `cargo check -p cc-ui-egui --lib`
+  clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: sheet bar size label
 
 - **Sheet bar size label (FP14.takeoffcraft.119).** `pagesize::size_label` is the JS sheet bar's

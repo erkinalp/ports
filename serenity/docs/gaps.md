@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Tags toolbar button, done (FP14.takeoffcraft.120).** The Takeoff toolbar's Tags button opens the Tag schedule dialog;
+  lib check clean.
 - **Sheet bar size label, done (FP14.takeoffcraft.119).** `pagesize::size_label` and the Takeoff panel's sheet size
   (name/orientation · size, the nearest named size in a custom size's tooltip); 5 pagesize tests pass. Open: report
   page-size columns.
@@ -77,8 +79,8 @@ was not brought over at all. What landed, and what each item leaves open:
 - **Bid package sheets from a drawing, done (FP14.takeoffcraft.114).** `SheetsFile::cad` and the `package_sheets_pdf` CAD
   branch (draw, remap, mark, merge); 2 bidsheets tests pass. Open: the bid panel passing CAD files.
 - **Tag schedule dialog, done (FP14.takeoffcraft.113).** `takeofftagqty.rs` (`takeoff.tagqty open|close`, column/unit/
-  multiplier pickers, preview, Add) and `cc_takeoff::tagqty::Picker`; 4 tagqty tests pass. Open: the Tags toolbar
-  button.
+  multiplier pickers, preview, Add) and `cc_takeoff::tagqty::Picker`; 4 tagqty tests pass. The Tags toolbar button
+  landed in FP14.takeoffcraft.120.
 - **CAD sheets PDF, done (FP14.takeoffcraft.112).** `cc_io_takeoff::cadpdf` (`cad_sheets_pdf`, `remap_state`); 2 tests
   pass (`tests/cadpdf.rs`). Open: the CAD export/UI caller and `packageSheetsPdf`'s CAD branch.
 - **Autosave apply interval, done (FP14.takeoffcraft.111).** `apply_interval`; 8 tests pass. Open: timers/stores/dialog.
