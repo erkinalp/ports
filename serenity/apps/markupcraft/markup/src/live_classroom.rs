@@ -1027,3 +1027,41 @@ pub fn card_actions(row: &StudentRow) -> Vec<&'static str> {
 pub fn card_can_look(row: &StudentRow) -> bool {
     row.state == "in" && !row.looking && row.has_copy && !row.big
 }
+
+fn bytes_json(b: &[u8]) -> Value {
+    Value::Array(b.iter().map(|x| json!(*x)).collect())
+}
+
+/// The snapshot piece payloads, one per piece; None for a too-big plan.
+pub fn snap_payloads(plan: &SnapshotPlan) -> Option<Vec<Value>> {
+    if plan.too_big {
+        return None;
+    }
+    Some(
+        plan.pieces
+            .iter()
+            .enumerate()
+            .map(|(i, data)| {
+                json!({
+                    "k": "S", "id": plan.id, "i": i, "of": plan.of, "enc": plan.enc,
+                    "upto": plan.upto, "tj": plan.tj, "data": bytes_json(data),
+                })
+            })
+            .collect(),
+    )
+}
+
+/// The too-big payload.
+pub fn big_payload() -> Value {
+    json!({ "k": "B" })
+}
+
+/// A picture payload.
+pub fn thumb_payload(img: &[u8], w: f64, h: f64) -> Value {
+    json!({ "k": "T", "img": bytes_json(img), "w": w, "h": h })
+}
+
+/// The help payload: teacher starts (`on` 1) or stops (`on` 0) helping.
+pub fn help_payload(on: bool) -> Value {
+    json!({ "k": "H", "on": if on { 1 } else { 0 } })
+}
