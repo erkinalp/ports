@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Follow journal, done (FP14.takeoffcraft.148).** `journal::FollowJournal` (epoch/base/delta over the current
+  ChunkJournal); 5 journal tests pass. Open: the async storage drivers.
+
 - **Autosave document close and rename, done (FP14.takeoffcraft.147).** `DocState.name`/`rename`/`close`; 15 autosave
   tests pass. Open: the autosave document wired into TakeoffCraft.
 

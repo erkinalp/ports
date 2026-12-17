@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: follow journal
+
+- **Follow journal (FP14.takeoffcraft.148).** `journal::FollowJournal` is `followJournal(get)`: it carries the three
+  calls Autosave makes (epoch/base/delta) on to the journal of the document open now (the app holds that journal and
+  hands it in; the app replaces it when another file opens). A new journal test (5 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: the async storage drivers.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: document close and rename
 
 - **Autosave document close and rename (FP14.takeoffcraft.147).** `autosave::DocState` gains `name`/`rename` and

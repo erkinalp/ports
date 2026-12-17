@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.148: TakeoffCraft's follow journal (`journal::FollowJournal` epoch/base/delta over the current ChunkJournal); 5 journal tests pass.
 - 2026-12-17 FP14.takeoffcraft.147: TakeoffCraft's autosave document close/rename (DocState.close/rename/name); 15 autosave tests pass.
 - 2026-12-17 FP14.takeoffcraft.146: TakeoffCraft's journal base choice (`journal_full`/`journal_epoch_changed`, JOURNAL limits); 14 autosave tests pass.
 - 2026-12-17 FP14.takeoffcraft.145: TakeoffCraft's autosave PDF hooks (`AUTOSAVE_PDF_MAX`, `takeoff_meta`, `takeoff_extras`); 13 autosave tests pass.
