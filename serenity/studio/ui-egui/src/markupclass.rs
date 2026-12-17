@@ -153,3 +153,52 @@ pub fn panel(ctx: &egui::Context, c: &mut ClassUi, rows: &[StudentRow], role: &s
     });
     act
 }
+
+/// The class room panel in the live session: roster from the live peers/presence, panel drawn, `ClassAct` applied to
+/// this window's class state (Start/End/LookIn/Follow/Help/Back/Leave).
+pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
+    use cc_markup::live_classroom::roster;
+    let Some(s) = app.live.as_ref().filter(|s| s.app == "markupcraft") else { return };
+    let peers: Vec<(f64, serde_json::Value)> = s
+        .doc
+        .peers
+        .values()
+        .map(|p| (p.c as f64, serde_json::json!({"c": p.c, "name": p.name, "role": p.role, "state": p.state})))
+        .collect();
+    let presence: Vec<(f64, serde_json::Value)> = s.doc.presence.iter().map(|(c, v)| (*c as f64, crate::livestate::to_json(v))).collect();
+    let me = s.doc.c as f64;
+    let role = s.doc.role.clone();
+    let rows = roster(&peers, &presence, &app.class_ui.store.rooms, me, &app.class_ui.looking, app.class_ui.helping);
+    let now = cc_clock::now_ms();
+    let act = panel(ctx, &mut app.class_ui, &rows, &role, now);
+    match act {
+        Some(ClassAct::Start) => app.class_ui.mode = "host".into(),
+        Some(ClassAct::End) => {
+            app.class_ui.mode = "off".into();
+            app.class_ui.looking.clear();
+            app.class_ui.helping = false;
+            app.class_ui.store.clear();
+        }
+        Some(ClassAct::LookIn(r)) => {
+            app.class_ui.looking = r;
+            app.class_ui.helping = false;
+        }
+        Some(ClassAct::Follow(c)) => {
+            if let Some(p) = app.pdf.as_mut() {
+                p.follow.follow(c, false);
+            }
+        }
+        Some(ClassAct::HelpOn) => {
+            if !app.class_ui.looking.is_empty() {
+                app.class_ui.helping = true;
+            }
+        }
+        Some(ClassAct::HelpOff) => app.class_ui.helping = false,
+        Some(ClassAct::Back) => {
+            app.class_ui.looking.clear();
+            app.class_ui.helping = false;
+        }
+        Some(ClassAct::Leave) => app.class_ui.mode = "left".into(),
+        None => {}
+    }
+}

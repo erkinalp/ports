@@ -606,6 +606,8 @@ pub struct UiApp {
     pub pdf: Option<pdfview::PdfView>,
     /// the Studio Live session of this window (every app but DetailCraft, which keeps its own: liveapps.rs) and its window
     pub live: Option<live::LiveSession>,
+    /// MarkupCraft's class room panel state (`markupclass.rs`)
+    pub class_ui: crate::markupclass::ClassUi,
     /// the eased presence pointers over the sheet (live-presence.js)
     pub presence_state: cc_markup::live_presence::OverlayState,
     pub presence_t: f64,
@@ -797,6 +799,7 @@ impl Default for UiApp {
             ifc_name: String::new(),
             pdf: None,
             live: None,
+            class_ui: Default::default(),
             presence_state: Default::default(),
             presence_t: 0.0,
             live_window: false,

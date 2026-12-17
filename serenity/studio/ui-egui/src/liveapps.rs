@@ -171,6 +171,7 @@ pub fn frame(app: &mut UiApp, ctx: &egui::Context) {
             Some("cadcraft") => crate::live::window(&mut crate::cadlive::CadLive(app), ctx, &tk, &mut acts),
             _ => {}
         }
+        crate::markupclass::live_panel(app, ctx);
         for (id, n) in acts {
             if let Some(Err(e)) = run(app, &id, &n) {
                 app.message = e;
