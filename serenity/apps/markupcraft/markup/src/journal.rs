@@ -152,6 +152,21 @@ pub struct ObjectJournal {
     ident: Value,
 }
 
+/// `followJournal(get)`: the three calls Autosave makes (epoch/base/delta) on to the journal of the document open now.
+pub struct FollowJournal<'a>(pub &'a mut ChunkJournal);
+
+impl FollowJournal<'_> {
+    pub fn epoch(&self) -> String {
+        self.0.epoch()
+    }
+    pub fn base(&mut self) -> BaseOut {
+        self.0.base()
+    }
+    pub fn delta(&mut self) -> Option<DeltaOut> {
+        self.0.delta()
+    }
+}
+
 impl ObjectJournal {
     pub fn new(spec: Value, meta: Option<Value>) -> Self {
         ObjectJournal { h: ChunkHistory::new(spec, 200, 96e6, 20), meta, started: false, ident: Value::Null }

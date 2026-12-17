@@ -171,3 +171,28 @@ fn the_journal_documents_set_their_view_and_revive_hooks() {
     assert_eq!(cj.h.undo(&mut st), Some("Rename".to_string()));
     assert_eq!(st["name"], json!("revived"), "the revive hook ran when undo put the value back");
 }
+
+#[test]
+fn follow_journal_delegates_to_the_current_journal() {
+    use cc_markup::journal::{ChunkJournal, FollowJournal};
+    let spec = json!({ "arrays": { "items": "id" } });
+    let mut h = ChunkHistory::new(spec, 200, 96e6, 20);
+    let mut st = json!({"name": "A", "items": [{"id": "a", "n": 1}]});
+    h.reset(&st);
+    let mut j = ChunkJournal::new(h, Some(json!({ "n": 1 })));
+    {
+        let mut fj = FollowJournal(&mut j);
+        let e0 = fj.epoch();
+        let b = fj.base();
+        assert_eq!(b.data["kind"], "chunks");
+        fj.0.commit_base(&b);
+        st["name"] = json!("B");
+        assert!(fj.0.h.commit(&st, "Rename", None, false).unwrap_or(None).is_some());
+        let d = fj.delta().unwrap_or_else(|| panic!("delta"));
+        assert_eq!(d.data["set"], json!([["k:name", "\"B\""]]));
+        fj.0.commit_delta(&d);
+        assert!(fj.delta().is_none());
+        assert_eq!(fj.epoch(), e0);
+    }
+    assert!(j.delta().is_none(), "the journal follows on after the wrapper goes");
+}
