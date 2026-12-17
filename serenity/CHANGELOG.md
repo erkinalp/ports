@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: page-size rows
+
+- **Page-size rows (FP14.takeoffcraft.103).** `pagesize::SizeSheet` / `page_size_rows` build the workbook's "Page sizes"
+  rows (title, file, page, size name, mm/in text, orientation, rounded mm and the odd-group flag, linked by key); a
+  fourth pagesize test passes (4 tests). Open: the export sheet wiring and the Properties/Pages labels.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: journal meta beside the copy
 
 - **Journal meta shape (FP14.takeoffcraft.102).** `journal::base`/`delta` now return `meta` beside `data` (as
