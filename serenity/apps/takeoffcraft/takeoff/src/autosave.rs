@@ -415,3 +415,66 @@ pub fn apply_interval(delay: f64, max_wait: f64, setting: Option<&Value>) -> (f6
         (DELAY, MAX_WAIT, delay != DELAY || max_wait != MAX_WAIT)
     }
 }
+
+/// The recovery dialog's state (`offer`/`recoverDialog` in `app-autosave.js`): the orphan copies offered, the Recover
+/// and Discard actions and the outcome `{ recovered, discarded, kept }`. The dialog's widgets, the locale words and
+/// loading a copy's data are the UI's.
+#[derive(Clone, Debug, Default)]
+pub struct Recovery {
+    pub rows: Vec<Value>,
+    pub recovered: usize,
+    pub discarded: usize,
+    pub closed: bool,
+}
+
+impl Recovery {
+    /// The dialog for these copies (newest first, as `orphans` gives them). No copies → closed at once.
+    pub fn new(list: &[Value]) -> Self {
+        Recovery { rows: list.to_vec(), recovered: 0, discarded: 0, closed: list.is_empty() }
+    }
+    pub fn rows_left(&self) -> usize {
+        self.rows.len()
+    }
+    fn close_if_empty(&mut self) {
+        if self.rows.is_empty() {
+            self.closed = true;
+        }
+    }
+    /// "Recover": the row leaves the list and counts as recovered (the copy itself is removed by the caller once its
+    /// data loaded and opened).
+    pub fn recover(&mut self, key: &str) -> Option<Value> {
+        let i = self.rows.iter().position(|r| jv::str(r.get("key")) == Some(key))?;
+        let r = self.rows.remove(i);
+        self.recovered = self.recovered.saturating_add(1);
+        self.close_if_empty();
+        Some(r)
+    }
+    /// "Discard": one row leaves (False when it was not offered).
+    pub fn discard(&mut self, key: &str) -> bool {
+        let Some(i) = self.rows.iter().position(|r| jv::str(r.get("key")) == Some(key)) else { return false };
+        self.rows.remove(i);
+        self.discarded = self.discarded.saturating_add(1);
+        self.close_if_empty();
+        true
+    }
+    /// "Discard all": every row left, returning their keys; the dialog closes.
+    pub fn discard_all(&mut self) -> Vec<String> {
+        let keys: Vec<String> = self.rows.iter().map(|r| jv::to_string(r.get("key"))).collect();
+        self.discarded = self.discarded.saturating_add(keys.len());
+        self.rows.clear();
+        self.closed = true;
+        keys
+    }
+    /// "Not now" (or the close button): the copies stay (`kept`), the dialog closes.
+    pub fn later(&mut self) {
+        self.closed = true;
+    }
+    /// The outcome once it closes: `{ recovered, discarded, kept }` (`kept` = rows still there).
+    pub fn result(&self) -> Value {
+        json!({
+            "recovered": self.recovered as f64,
+            "discarded": self.discarded as f64,
+            "kept": self.rows_left() as f64,
+        })
+    }
+}

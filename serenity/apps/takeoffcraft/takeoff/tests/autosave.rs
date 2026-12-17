@@ -212,3 +212,42 @@ fn records_load_and_discard_recover_a_copy() {
     assert!(s.get_data("takeoff:s2:d2@2~p0").is_none());
     assert!(s.get_data("takeoff:s2:d2@2#0").is_none());
 }
+
+#[test]
+fn the_recovery_dialog_state_follows_offer() {
+    use cc_takeoff::autosave::Recovery;
+    let rows = vec![
+        json!({"key":"a","name":"A","savedAt":3.0}),
+        json!({"key":"b","name":"B","savedAt":2.0}),
+        json!({"key":"c","name":"C","savedAt":1.0}),
+    ];
+    let mut r = Recovery::new(&rows);
+    assert_eq!((r.rows_left(), r.closed), (3, false));
+    // recover one: it leaves the list and counts as recovered
+    let got = r.recover("b").unwrap_or(json!(null));
+    assert_eq!(got.get("key"), Some(&json!("b")));
+    assert_eq!(r.rows_left(), 2);
+    assert!(r.recover("zz").is_none());
+    assert_eq!(r.result()["recovered"], json!(1.0));
+    // discard one; discarding it again is refused
+    assert!(r.discard("a"));
+    assert!(!r.discard("a"));
+    assert_eq!(r.result()["discarded"], json!(1.0));
+    // discard all: the last row, then the dialog closes with nothing kept
+    assert_eq!(r.discard_all(), vec!["c".to_string()]);
+    assert!(r.closed);
+    assert_eq!(r.result()["kept"], json!(0.0));
+    assert_eq!(r.result()["discarded"], json!(2.0));
+    // "Not now" closes and keeps every copy
+    let mut r2 = Recovery::new(&rows);
+    r2.later();
+    assert!(r2.closed);
+    assert_eq!(r2.result()["kept"], json!(3.0));
+    assert_eq!(r2.rows_left(), 3);
+    // no orphans: closed at once; recovering the last row closes the dialog
+    let r3 = Recovery::new(&[]);
+    assert!(r3.closed && r3.rows_left() == 0);
+    let mut r4 = Recovery::new(&[json!({"key":"x"})]);
+    assert!(r4.recover("x").is_some());
+    assert!(r4.closed);
+}
