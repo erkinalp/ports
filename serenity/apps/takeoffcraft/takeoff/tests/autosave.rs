@@ -422,3 +422,28 @@ fn the_kv_store_drives_an_autosave_adapter() {
     assert_eq!(st.get_data(&key), None);
     assert_eq!(st.index("markupcraft").len(), 1, "another app's record is untouched");
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn the_folder_kv_drives_an_autosave_adapter() {
+    use cc_takeoff::autosave::{KvStore, Store, folder_kv, rec_key};
+    let nano = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
+    let dir = std::env::temp_dir().join(format!("cc-autosave-test-{}-{nano}", std::process::id()));
+    let mut st = KvStore::new(folder_kv(&dir));
+    let key = rec_key("takeoffcraft", "s1", "takeoff");
+    st.put_index(json!({"key": key, "format": 1, "app": "takeoffcraft", "session": "s1", "doc": "takeoff", "name": "T", "savedAt": 10.0, "size": 3.0}));
+    st.put_data(&key, json!({"kind": "chunks", "v": 1}));
+    assert_eq!(st.index("takeoffcraft").len(), 1);
+    assert_eq!(st.get_data(&key), Some(json!({"kind": "chunks", "v": 1})));
+    st.put_beat("takeoffcraft", "s1", 100.0);
+    assert_eq!(st.beats("takeoffcraft").len(), 1);
+    st.del(&key);
+    st.del_beat("takeoffcraft", "s1");
+    assert!(st.index("takeoffcraft").is_empty());
+    assert!(st.beats("takeoffcraft").is_empty());
+    assert_eq!(st.get_data(&key), None);
+    // the folder holds one file per key; a file that is not a key's hex is ignored by List
+    std::fs::write(dir.join("not-hex"), b"x").unwrap_or_default();
+    assert!(st.index("takeoffcraft").is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
