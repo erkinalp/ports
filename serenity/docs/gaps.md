@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Typed-quantity item fields, done (FP14.takeoffcraft.156).** `fixedFields` (quantity field committed as
+  undo.item.qty, bid area picker, origin line) in the item properties; lib check clean. Open: the dedicated
+  typed-quantity dialogs.
+
 - **Settings display choices, done (FP14.takeoffcraft.155).** `settings_ui` (len_mode, temp_mode, field_unit, len_field,
   len_hint, ft_in, area_show); 1 settings_ui test passes. Open: the typed-quantity dialogs.
 

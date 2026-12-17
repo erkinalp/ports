@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.156: TakeoffCraft's typed-quantity item fields (fixedFields: qty, bid area picker, origin line); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.155: TakeoffCraft's settings display choices (`settings_ui`: len/temp mode, field unit, len field/hint, ftIn, areaShow); 1 settings_ui test passes.
 - 2026-12-17 FP14.takeoffcraft.154: TakeoffCraft's bundle targets for models/drawings (BimCraft model+dwg+pdf, CadCraft dwg); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.153: TakeoffCraft's project bundle open path (`expand_bundles` in `open_file`, TakeoffCraft/MarkupCraft targets); lib check clean.
