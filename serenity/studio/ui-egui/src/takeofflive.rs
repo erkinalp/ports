@@ -525,6 +525,14 @@ pub fn shared(s: &J) -> J {
     s
 }
 
+/// The live snapshot bytes of a takeoff (`Adapter::snapshot` in `takeofflive.rs`, live.js `inner.snapshot()`): the
+/// schema, the shared takeoff state and the open PDFs, MessagePack-packed.
+pub fn takeoff_snapshot(tk: &mut cc_takeoff::model::Takeoff, files: &[(String, std::sync::Arc<Vec<u8>>)], _c: u64) -> Vec<u8> {
+    let pdfs: Vec<Mp> = files.iter().map(|(n, b)| Mp::map(vec![("name", Mp::Str(n.clone())), ("bytes", Mp::Bin(b.to_vec()))])).collect();
+    let v = Mp::map(vec![("v", Mp::from(SCHEMA)), ("takeoff", to_mp(&shared(&tk.state))), ("pdfs", Mp::Arr(pdfs))]);
+    cc_live::msgpack::pack(&v).unwrap_or_default()
+}
+
 /// `lookIn(r)`'s model side (`live-classroom.js`: `inner.load(cp.snap, 0)` then `inner.apply(ops, "remote")` for each
 /// kept ops list): the student's snapshot bytes (the live snapshot format `{v, takeoff, pdfs}`) replace this window's
 /// takeoff state — ids claimed for the student `c`, the undo/redo stacks cleared — and then each ops list is applied
@@ -578,10 +586,7 @@ impl Adapter for TkAdapter<'_> {
         touched(&ops_json(ops))
     }
     fn snapshot(&mut self) -> Vec<u8> {
-        let pdfs: Vec<Mp> =
-            self.files.iter().map(|(n, b)| Mp::map(vec![("name", Mp::Str(n.clone())), ("bytes", Mp::Bin(b.to_vec()))])).collect();
-        let v = Mp::map(vec![("v", Mp::from(SCHEMA)), ("takeoff", to_mp(&shared(&self.tk.state))), ("pdfs", Mp::Arr(pdfs))]);
-        cc_live::msgpack::pack(&v).unwrap_or_default()
+        takeoff_snapshot(self.tk, &self.files, self.c)
     }
     fn load(&mut self, bytes: &[u8], _q: u64) -> Result<(), String> {
         let x = cc_live::msgpack::unpack(bytes).map_err(|e| e.0.to_string())?;

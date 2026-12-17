@@ -56,6 +56,9 @@ pub struct ClassUi {
     pub cr: f64,
     pub last_cls: Option<serde_json::Value>,
     pub session: String,
+    /// the teacher's own snapshot while looking in (`own = inner.snapshot()` on `lookIn`, loaded back by
+    /// `backToClass`)
+    pub own: Option<Vec<u8>>,
 }
 
 impl Default for ClassUi {
@@ -74,6 +77,7 @@ impl Default for ClassUi {
             cr: 0.0,
             last_cls: None,
             session: String::new(),
+            own: None,
         }
     }
 }
@@ -218,6 +222,15 @@ pub fn panel(ctx: &egui::Context, c: &mut ClassUi, rows: &[StudentRow], role: &s
 /// toggle helping while looking in, Back returns to the class, Leave makes the window a left student, and Follow
 /// follows the student's view through the sheet view's tracker. The controller's keys, sealed wire ops and timers are
 /// not wired yet. Nothing is drawn when this window is not in a TakeoffCraft live session.
+/// `backToClass()`'s model restore: the teacher's own snapshot (kept by `lookIn`) is loaded back into the takeoff.
+fn restore_own(app: &mut crate::UiApp, me: u64) {
+    if let Some(own) = app.class_ui.own.take()
+        && let Some(p) = app.pdf.as_mut()
+    {
+        let _ = crate::takeofflive::apply_copy(&mut p.takeoff.tk, &own, &[], me);
+    }
+}
+
 pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
     use cc_takeoff::live_classroom::roster;
     let Some(s) = app.live.as_ref().filter(|s| s.app == "takeoffcraft") else { return };
@@ -229,6 +242,7 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
         .collect();
     let presence: Vec<(f64, serde_json::Value)> = s.doc.presence.iter().map(|(c, v)| (*c as f64, crate::livestate::to_json(v))).collect();
     let me = s.doc.c as f64;
+    let me_c = s.doc.c;
     let role = s.doc.role.clone();
     let rows = roster(&peers, &presence, &app.class_ui.store.rooms, me, &app.class_ui.looking, app.class_ui.helping);
     let now = cc_clock::now_ms();
@@ -240,6 +254,7 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
             }
         }
         Some(ClassAct::End) => {
+            restore_own(app, me_c);
             app.class_ui.mode = "off".into();
             app.class_ui.looking.clear();
             app.class_ui.helping = false;
@@ -247,7 +262,15 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
         }
         Some(ClassAct::LookIn(r)) => {
             // `lookIn(r)`: the room's copy (its snapshot bytes and the kept ops since) is loaded into this window's
-            // takeoff; a room that is too big or has no copy cannot be looked in
+            // takeoff; a room that is too big or has no copy cannot be looked in. Looking in from the teacher's own
+            // file first keeps that file's snapshot (own = inner.snapshot()) for backToClass.
+            if app.class_ui.looking.is_empty()
+                && app.class_ui.own.is_none()
+                && let Some(p) = app.pdf.as_mut()
+            {
+                let files: Vec<(String, std::sync::Arc<Vec<u8>>)> = p.files().iter().map(|f| (f.name.clone(), f.bytes.clone())).collect();
+                app.class_ui.own = Some(crate::takeofflive::takeoff_snapshot(&mut p.takeoff.tk, &files, me_c));
+            }
             let big = app.class_ui.store.rooms.get(&r).is_some_and(|x| x.big);
             let copy = app.class_ui.store.copy(&r);
             let student = app.class_ui.store.rooms.get(&r).map(|x| x.c as u64).unwrap_or(0);
@@ -277,6 +300,7 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
         }
         Some(ClassAct::HelpOff) => app.class_ui.helping = false,
         Some(ClassAct::Back) => {
+            restore_own(app, me_c);
             app.class_ui.looking.clear();
             app.class_ui.helping = false;
         }
