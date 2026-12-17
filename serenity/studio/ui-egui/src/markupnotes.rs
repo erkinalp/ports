@@ -3,6 +3,7 @@
 //! `cc_markup::private_notes`/`notes` and the host store; this panel is read-only about them.
 
 use cc_markup::i18n::t0;
+use cc_markup::notes::NotesHost;
 use cc_markup::private_notes::{KeyStore, Keychain, Random};
 use egui::RichText;
 
@@ -20,6 +21,15 @@ impl KeyStore for UiKeyStore {
     }
     fn clear(&mut self) {
         self.rec = None;
+    }
+}
+struct UiHost<'a>(&'a mut std::collections::BTreeMap<String, Vec<serde_json::Value>>);
+impl NotesHost for UiHost<'_> {
+    fn read(&mut self, uid: &str) -> Vec<serde_json::Value> {
+        self.0.get(uid).cloned().unwrap_or_default()
+    }
+    fn write(&mut self, uid: &str, blobs: &[serde_json::Value]) {
+        self.0.insert(uid.to_string(), blobs.to_vec());
     }
 }
 struct UiRng(u64);
@@ -106,6 +116,24 @@ impl PdfView {
                             status = format!("Sealed {} private note{}.", all.iter().filter(|m| m.is_private()).count(), if all.iter().filter(|m| m.is_private()).count() == 1 { "" } else { "s" });
                         }
                         Ok(_) => status = "No private notes to seal.".to_string(),
+                        Err(e) => status = e,
+                    }
+                }
+                if ui.add(crate::shell::Btn::new("File private notes")).clicked() {
+                    let all: Vec<cc_markup::model::Markup> = self.store.markups.values().cloned().collect();
+                    let stored = self.tools.notes_uid.as_ref().and_then(|u| self.tools.notes_host.get(u)).cloned().unwrap_or_default();
+                    let mut seq = self.tools.notes_host_seq;
+                    let mut new_uid = || {
+                        seq += 1;
+                        format!("{seq:032x}")
+                    };
+                    let mut host = UiHost(&mut self.tools.notes_host);
+                    match cc_markup::notes::pack_for_host(&all, &self.tools.author, &mut kc, &[], &stored, &mut host, self.tools.notes_uid.clone(), &mut new_uid) {
+                        Ok(p) => {
+                            self.tools.notes_uid = p.uid;
+                            self.tools.notes_host_seq = seq;
+                            status = if p.filed { "Private notes filed with the host.".to_string() } else { "No private notes to file.".to_string() };
+                        }
                         Err(e) => status = e,
                     }
                 }

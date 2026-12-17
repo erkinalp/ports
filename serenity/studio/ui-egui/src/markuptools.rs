@@ -178,6 +178,9 @@ pub struct MarkupTools {
     pub notes_status: String,
     /// the last sealed private-notes blob made in the Notes panel
     pub notes_blob: Option<serde_json::Value>,
+    pub notes_host: std::collections::BTreeMap<String, Vec<serde_json::Value>>,
+    pub notes_uid: Option<String>,
+    pub notes_host_seq: u64,
     /// Settings › MarkupCraft (`markup.settings`)
     pub settings_open: bool,
     pub mark_color: String,
@@ -242,6 +245,9 @@ impl Default for MarkupTools {
             notes_key: None,
             notes_status: String::new(),
             notes_blob: None,
+            notes_host: Default::default(),
+            notes_uid: None,
+            notes_host_seq: 0,
             settings_open: false,
             mark_color: String::new(),
             weight: "normal".into(),
