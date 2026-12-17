@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Text imports, done (FP14.takeoffcraft.95).** `text:` input for quantities, tag schedule, supply and carbon joins
+  the host-file import paths; lib check clean.
 - **Carbon item links, done (FP14.takeoffcraft.94).** Select buttons on counted lines set the current item and close the
   dialog; lib check clean.
 - **Carbon factor picker/export, done (FP14.takeoffcraft.93).** Import via the host picker, JSON/CSV overlay and

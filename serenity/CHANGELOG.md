@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: text imports
+
+- **Text imports (FP14.takeoffcraft.95).** `takeoff.quantities`, `takeoff.tagqty`, `takeoff.supply` and `takeoff.carbon`
+  accept `text:...` as well as `import:PATH`, so modal/pasted input reaches the same read/import paths (the command names
+  the source as "text"; supply/carbon use the JSON reader for text). `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: carbon item links
 
 - **Carbon item selection links (FP14.takeoffcraft.94).** Each counted carbon line has a Select button; choosing it sets the
