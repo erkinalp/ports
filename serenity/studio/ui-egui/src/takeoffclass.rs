@@ -246,8 +246,24 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
             app.class_ui.store.clear();
         }
         Some(ClassAct::LookIn(r)) => {
-            app.class_ui.looking = r;
-            app.class_ui.helping = false;
+            // `lookIn(r)`: the room's copy (its snapshot bytes and the kept ops since) is loaded into this window's
+            // takeoff; a room that is too big or has no copy cannot be looked in
+            let big = app.class_ui.store.rooms.get(&r).is_some_and(|x| x.big);
+            let copy = app.class_ui.store.copy(&r);
+            let student = app.class_ui.store.rooms.get(&r).map(|x| x.c as u64).unwrap_or(0);
+            if !big && let Some(copy) = copy {
+                let snap: Vec<u8> = copy
+                    .get("snap")
+                    .and_then(serde_json::Value::as_array)
+                    .map(|a| a.iter().filter_map(serde_json::Value::as_u64).map(|x| x as u8).collect())
+                    .unwrap_or_default();
+                let ops: Vec<serde_json::Value> = copy.get("ops").and_then(serde_json::Value::as_array).cloned().unwrap_or_default();
+                let loaded = app.pdf.as_mut().is_some_and(|p| crate::takeofflive::apply_copy(&mut p.takeoff.tk, &snap, &ops, student));
+                if loaded {
+                    app.class_ui.looking = r;
+                    app.class_ui.helping = false;
+                }
+            }
         }
         Some(ClassAct::Follow(c)) => {
             if let Some(p) = app.pdf.as_mut() {
