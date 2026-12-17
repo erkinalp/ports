@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: history view/revive hooks
+
+- **History view/revive hooks (FP14.markupcraft.116).** `ChunkHistory` carries optional `view`/`revive` closures, and
+  `reset`/`diff`/undo/redo/rollback use the `chunks` `*_with` paths; a third history test passes (3 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: chunks view/revive hooks
 
 - **Chunks view/revive hooks (FP14.markupcraft.115).** `chunks::Hooks` plus `each_chunk_with`/`split_with`/
