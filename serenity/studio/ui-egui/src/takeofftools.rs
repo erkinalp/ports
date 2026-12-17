@@ -1381,6 +1381,54 @@ impl TakeoffMode {
         let action = Color32::from_rgb(0x1e, 0x48, 0xc8);
         let ink = Color32::from_rgb(0x17, 0x20, 0x2b);
         self.draw_compare(painter, sheet, at);
+        // "Pick lines" (cad-geom-ui.js drawCadGeom): the object under the pointer (2 px, dim) and the picked ones
+        // (3 px, with a light fill on a closed convex outline, 18 %) in the active item's colour
+        if self.tool == "cadgeom" && !self.geom.items.is_empty() {
+            let color = self
+                .item
+                .as_deref()
+                .and_then(|i| self.tk.item(i))
+                .and_then(|it| it.get("color"))
+                .and_then(Value::as_str)
+                .and_then(|c| crate::pdfview::hex_color(c, 1.0))
+                .unwrap_or(action);
+            let hit_id = if self.geom_box.is_none() {
+                self.cursor.and_then(|c| {
+                    let hit = cc_takeoff::cadgeom::hit_test(
+                        &self.geom.items,
+                        &json!({ "x": c[0], "y": c[1] }),
+                        self.upx(crate::takeoffedit::HIT),
+                    );
+                    if hit.is_null() { None } else { Some(jv::to_string(hit.get("id"))) }
+                })
+            } else {
+                None
+            };
+            for it in &self.geom.items {
+                let id = jv::to_string(it.get("id"));
+                let selected = self.geom.sel.iter().any(|s| *s == id);
+                let hover = !selected && hit_id.as_deref() == Some(id.as_str());
+                if !selected && !hover {
+                    continue;
+                }
+                let pts = cc_takeoff::model::pts_of(it.get("pts"));
+                let holes = cc_takeoff::model::holes_of(it.get("holes"));
+                let closed = it.get("closed").is_some_and(|v| jv::truthy(Some(v)));
+                let col = if hover { color.gamma_multiply(0.55) } else { color };
+                let stroke = if hover { egui::Stroke::new(2.0, col) } else { egui::Stroke::new(3.0, col) };
+                if selected && closed && holes.is_empty() && cc_takeoff::geom::is_convex(&cc_takeoff::geom::flatten(&pts, true)) {
+                    let mut fill = path(&pts, true);
+                    fill.pop();
+                    if fill.len() >= 3 {
+                        painter.add(egui::Shape::convex_polygon(fill, color.gamma_multiply(0.18), egui::Stroke::NONE));
+                    }
+                }
+                painter.add(egui::Shape::line(path(&pts, closed), stroke));
+                for h in &holes {
+                    painter.add(egui::Shape::line(path(h, true), stroke));
+                }
+            }
+        }
         let drag = self.drag.as_ref().filter(|d| d.moved);
         for m0 in self.tk.marks() {
             if m0.get("sheet").and_then(Value::as_str) != Some(sheet) {
