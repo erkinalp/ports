@@ -1,0 +1,156 @@
+//! TakeoffCraft's class room panel (`live-classroom.js`'s `mountUi`): the fixed top-right toggle with its count, the
+//! bar ("Class room: {name} can look in at your work." or "Looking in on {name}'s work…"), and the panel — the Start
+//! button for a host's ordinary session, the teacher's roster cards (name, the card's bits, Look in / Follow or Help /
+//! Stop helping and Back to class), the "How the class room works" note and End. The controller (modes, keys, wire ops,
+//! snapshots, timers) is the live session's; this draws its state and returns the button pressed (at most one a frame).
+
+use cc_takeoff::i18n::t;
+use cc_takeoff::live_classroom::{
+    ClassStore, StudentRow, banner_text, can_start, card_actions, card_bits, card_can_look, counts, cr_word, toggle_shown, toggle_text,
+};
+
+/// A button the class room panel reported this frame.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ClassAct {
+    /// Start a class room (the host's window, no student yet).
+    Start,
+    /// End the class room.
+    End,
+    /// Look in on a student's copy (their room key, `s<c>`).
+    LookIn(String),
+    /// Follow a student's view (their client).
+    Follow(f64),
+    /// Help in the looked-in room (the teacher's edits go into the student's file).
+    HelpOn,
+    /// Stop helping.
+    HelpOff,
+    /// Back to the teacher's own file / the class room.
+    Back,
+    /// A student leaves the class room.
+    Leave,
+}
+
+/// The class room panel's UI state: open or not, the controller's mode ("off", "host", "pending", "in", "left"), who
+/// is looked in and whether the teacher helps, the teacher's name and whether a student's file is being helped, and
+/// the teacher's store.
+#[derive(Debug, Clone)]
+pub struct ClassUi {
+    pub open: bool,
+    pub mode: String,
+    pub looking: String,
+    pub helping: bool,
+    pub helper: bool,
+    pub host_name: String,
+    pub store: ClassStore,
+}
+
+impl Default for ClassUi {
+    fn default() -> Self {
+        ClassUi {
+            open: false,
+            mode: "off".into(),
+            looking: String::new(),
+            helping: false,
+            helper: false,
+            host_name: String::new(),
+            store: ClassStore::default(),
+        }
+    }
+}
+
+fn looking_name<'a>(rows: &'a [StudentRow], looking: &str) -> &'a str {
+    rows.iter().find(|r| r.r == looking).map(|r| r.name.as_str()).unwrap_or("")
+}
+
+/// Draw the class room toggle, bar and panel over `ctx`: `rows` is [`cc_takeoff::live_classroom::roster`]'s list,
+/// `role` this window's role and `now` the clock (for the card's "last edit …"). Returns the button pressed.
+pub fn panel(ctx: &egui::Context, c: &mut ClassUi, rows: &[StudentRow], role: &str, now: f64) -> Option<ClassAct> {
+    let mut act: Option<ClassAct> = None;
+    if !toggle_shown(&c.mode, role) {
+        c.open = false;
+        return None;
+    }
+    let (working, total) = counts(rows);
+    let label = toggle_text(&c.mode, working, total);
+    egui::Area::new(egui::Id::new("tk_class_toggle"))
+        .order(egui::Order::Foreground)
+        .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-12.0, 56.0))
+        .show(ctx, |ui| {
+            if ui.add(crate::shell::Btn::new(label)).clicked() {
+                c.open = !c.open;
+            }
+        });
+    let lname = looking_name(rows, &c.looking).to_string();
+    if let Some(line) = banner_text(&c.mode, c.helper, &c.host_name, &c.looking, c.helping, &lname) {
+        egui::Area::new(egui::Id::new("tk_class_bar"))
+            .order(egui::Order::Foreground)
+            .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-12.0, 96.0))
+            .show(ctx, |ui| {
+                egui::Frame::popup(ui.style()).fill(egui::Color32::from_rgb(0x1f, 0x6f, 0xd1)).show(ui, |ui| {
+                    ui.label(egui::RichText::new(line).color(egui::Color32::WHITE).strong());
+                    if c.mode == "in" && ui.add(crate::shell::Btn::new(t("live.cr.banner.leave"))).clicked() {
+                        act = Some(ClassAct::Leave);
+                    }
+                    if c.mode == "host" && !c.looking.is_empty() {
+                        ui.label(egui::RichText::new(t("live.cr.nosave")).color(egui::Color32::WHITE));
+                    }
+                });
+            });
+    }
+    if !c.open {
+        return act;
+    }
+    let weak = egui::Color32::from_gray(140);
+    let pos = ctx.content_rect().right_top() + egui::vec2(-420.0, 140.0);
+    egui::Window::new(cr_word("live.cr.title")).collapsible(false).resizable(false).default_pos(pos).default_width(380.0).show(ctx, |ui| {
+        if c.mode != "host" {
+            ui.label(t("live.cr.start.note"));
+            let can = can_start(role, rows.len()).is_ok();
+            if ui.add_enabled(can, crate::shell::Btn::primary(t("live.cr.start"))).clicked() {
+                act = Some(ClassAct::Start);
+                c.open = false;
+            }
+            if !can {
+                ui.label(egui::RichText::new(t("live.cr.start.busy")).color(weak));
+            }
+            if c.mode == "in" && ui.add(crate::shell::Btn::new(t("live.cr.banner.leave"))).clicked() {
+                act = Some(ClassAct::Leave);
+            }
+            return;
+        }
+        ui.label(egui::RichText::new(t("live.cr.privacy.teacher")).color(weak));
+        if rows.is_empty() {
+            ui.label(t("live.cr.none"));
+        }
+        for row in rows {
+            ui.horizontal(|ui| {
+                ui.vertical(|ui| {
+                    ui.label(egui::RichText::new(row.name.clone()).strong());
+                    ui.label(egui::RichText::new(card_bits(row, now).join(" · ")).color(weak));
+                    ui.horizontal(|ui| {
+                        for key in card_actions(row) {
+                            let enabled = key != "live.cr.lookin" || card_can_look(row);
+                            if ui.add_enabled(enabled, crate::shell::Btn::new(cr_word(key))).clicked() {
+                                act = Some(match key {
+                                    "live.cr.lookin" => ClassAct::LookIn(row.r.clone()),
+                                    "live.cr.follow" => ClassAct::Follow(row.c),
+                                    "live.cr.help" => ClassAct::HelpOn,
+                                    "live.cr.help.stop" => ClassAct::HelpOff,
+                                    _ => ClassAct::Back,
+                                });
+                            }
+                        }
+                    });
+                });
+            });
+            ui.separator();
+        }
+        ui.collapsing(cr_word("live.cr.how.title"), |ui| {
+            ui.label(cr_word("live.cr.how.body"));
+        });
+        if ui.add(crate::shell::Btn::new(cr_word("live.cr.end"))).clicked() {
+            act = Some(ClassAct::End);
+        }
+    });
+    act
+}

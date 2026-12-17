@@ -170,6 +170,7 @@ pub mod takeoff3d;
 pub mod takeoffbids;
 pub mod takeoffcad;
 pub mod takeoffcarbon;
+pub mod takeoffclass;
 pub mod takeoffedit;
 pub mod takeofffollow;
 pub mod takeofflive;
