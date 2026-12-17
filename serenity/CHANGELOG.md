@@ -4,6 +4,16 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room teacher store
+
+- **Class room teacher store (FP14.takeoffcraft.177).** `cc_takeoff::live_classroom::ClassStore` is the teacher's store of
+  `live-classroom.js`: `room`, `on_ops` (counted, timed, kept, sized, repeats refused, a gap asks for a fresh snapshot,
+  `OPS_KEEP` asks too), `on_teacher_ops`, `on_snap_piece` (assembles a snapshot in pieces), `set_snapshot` (drops the
+  edits it covers, keeps later ones), `on_thumb` (JPEG/PNG/WebP, 8..=32768 bytes, 2500 ms apart, w/h capped at 512),
+  `copy`, `forget` and `clear`; `msgpack_len::packed_len` is `pack(value).length` as `sizeOfOps` measures edits (node
+  oracle test). live_classroom 2 tests and msgpack_len 1 test pass. `cargo check -p cc-ui-egui --lib` clean. Open: the
+  class room's crypto (`seal`/`open`, pair keys) and the UI.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: camera marks piping
 
 - **Camera marks piping (FP14.takeoffcraft.176).** `live_presence::camera_marks` is `drawPresence`'s camera pass of
