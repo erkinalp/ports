@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Presence overlay easing state, done (FP14.markupcraft.114).** `presence_others`/`OverlayState`; 9 tests pass. Open: overlay drawing/UI.
 - **Presence overlay rows, done (FP14.markupcraft.113).** `presence_overlay`; 8 tests pass. Open: overlay drawing/UI.
 - **Classroom msgpack lengths, done (FP14.markupcraft.112).** `msgpack_len` used by `ClassStore`; 5 tests pass. Spec gap closed.
 - **Clean-copy note stripping, done (FP14.markupcraft.111).** `clean_copy`; 6 notes tests pass. Open: Notes UI/file store.
