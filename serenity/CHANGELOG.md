@@ -4,6 +4,16 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: Count from the drawing
+
+- **Count from the drawing (FP14.takeoffcraft.125).** `PdfFile::cad` keeps the DWG / DXF set of a drawing opened as
+  sheets (its `hash` set to the vector PDF's hash so planned marks key the takeoff's sheets);
+  `cc_takeoff::cad_ui::CountDialog` is `cadcount-ui.js`'s state (block / layer+type / text counts over the sheet or
+  the drawing, the catalog, hidden layers, the new item's name, the mark plan); `Takeoff::add_counted` adds a count
+  item and its marks in one undo step; `takeoffcad.rs` is the dialog (`takeoff.cad open|close|tab|scope|block|text|
+  target`, the "Count blocks" toolbar button). Three cad_ui tests pass; `cargo check -p cc-ui-egui --lib` clean. Open:
+  the CAD geometry pick tool and the layers panel.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: Quantities table
 
 - **Quantities table (FP14.takeoffcraft.124).** The Takeoff panel's Quantities section now has the `qty-ui.js` modes
