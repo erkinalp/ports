@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Camera glyph geometry, done (FP14.takeoffcraft.174).** `camera_glyph` (rotated body/lens/line at `at`); 13
+  live_presence tests pass. Open: drawing the glyphs in a 3D view.
+
 - **Eased presence pointers, done (FP14.takeoffcraft.173).** `OverlayState::frame` (τ 70 ms, 2D) driven each frame from
   the other people's presence, eased points drawn by `draw_presence`. Open: the camera glyphs (3D views).
 

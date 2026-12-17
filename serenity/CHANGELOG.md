@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: camera glyph geometry
+
+- **Camera glyph geometry (FP14.takeoffcraft.174).** `live_presence::camera_glyph` is `camera()`'s glyph from
+  `live-presence.js`: the box (-9,-6)–(4,6) and the lens (4,-2)–(12,-6)–(12,6)–(4,2) rotated by the mark's direction
+  around `at` (upright without one), and the lens line (12,0)–(line,0) when the direction is known and `line > 13`;
+  a new live_presence test (13 pass). `cargo check -p cc-ui-egui --lib` clean. Open: drawing the glyphs in a 3D view.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: eased presence pointers
 
 - **Eased presence pointers (FP14.takeoffcraft.173).** The sheet view now drives
