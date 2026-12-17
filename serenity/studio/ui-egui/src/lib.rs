@@ -176,6 +176,7 @@ pub mod takeoffrev;
 pub mod takeoffsignoff;
 pub mod takeoffsnap;
 pub mod takeofftools;
+pub mod takeoffunits;
 pub mod theme;
 pub mod tips;
 pub mod tkbench;

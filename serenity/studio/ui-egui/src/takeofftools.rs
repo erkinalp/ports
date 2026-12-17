@@ -27,6 +27,9 @@ pub struct TakeoffMode {
     pub pts: Vec<P>,
     /// the estimate sign-off row/dialog state (`takeoffsignoff.rs`)
     pub signoff: crate::takeoffsignoff::SignoffUi,
+    /// Settings › Units (`unit-prefs.js`): the on/starred lists and whether the dialog is open
+    pub unit_prefs: cc_takeoff::unitprefs::UnitPrefs,
+    pub units_open: bool,
     /// arc mode (R), the pending point on the curve of the 3-Point arc being clicked, the chosen method (the ten
     /// `cc_markup::arc_tool` methods for runs / areas / cut-outs), the inputs given to it so far (sheet points or
     /// numbers) and the handedness of the view's user space (+1 / -1)
@@ -186,6 +189,8 @@ impl TakeoffMode {
             arc: false,
             mid: None,
             signoff: crate::takeoffsignoff::SignoffUi::default(),
+            unit_prefs: cc_takeoff::unitprefs::UnitPrefs::default(),
+            units_open: false,
             arc_method: "3P".into(),
             arc_got: Vec::new(),
             arc_sign: 1.0,

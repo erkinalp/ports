@@ -313,6 +313,7 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             Ok(())
         }
         "takeoff.signoff" => p.signoff_act(&name),
+        "takeoff.units" => p.takeoff.takeoff_units_act(&name),
         "takeoff.arc" => {
             if let Some(id) = name.strip_prefix("method:") {
                 if !tk.arc_set_method(id) {

@@ -517,7 +517,7 @@ pub struct Preset {
     pub ratio: f64,
     pub group: &'static str,
 }
-pub const PRESETS: [Preset; 30] = [
+pub const PRESETS: [Preset; 32] = [
     Preset { key: "a1/16", label: "1/16\" = 1'-0\"", ratio: 192.0, group: "Architectural" },
     Preset { key: "a3/32", label: "3/32\" = 1'-0\"", ratio: 128.0, group: "Architectural" },
     Preset { key: "a1/8", label: "1/8\" = 1'-0\"", ratio: 96.0, group: "Architectural" },
@@ -543,7 +543,9 @@ pub const PRESETS: [Preset; 30] = [
     Preset { key: "m20", label: "1:20", ratio: 20.0, group: "Metric" },
     Preset { key: "m25", label: "1:25", ratio: 25.0, group: "Metric" },
     Preset { key: "m50", label: "1:50", ratio: 50.0, group: "Metric" },
+    Preset { key: "m75", label: "1:75", ratio: 75.0, group: "Metric" },
     Preset { key: "m100", label: "1:100", ratio: 100.0, group: "Metric" },
+    Preset { key: "m150", label: "1:150", ratio: 150.0, group: "Metric" },
     Preset { key: "m200", label: "1:200", ratio: 200.0, group: "Metric" },
     Preset { key: "m250", label: "1:250", ratio: 250.0, group: "Metric" },
     Preset { key: "m500", label: "1:500", ratio: 500.0, group: "Metric" },

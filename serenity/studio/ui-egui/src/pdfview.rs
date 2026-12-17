@@ -1301,6 +1301,7 @@ impl PdfView {
         self.takeoff_compare_panel(ui, t);
         self.bids_windows(ui.ctx(), t);
         self.signoff_windows(ui.ctx(), t);
+        self.takeoff.takeoff_units_dialog(ui.ctx());
         if std::mem::take(&mut self.takeoff.want_3d) {
             let on = self.d3.is_none();
             self.toggle3d(on);
