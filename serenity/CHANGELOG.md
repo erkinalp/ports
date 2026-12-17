@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: estimate sign-off engine
+
+- **Sign-off and hand-over engine (FP14.takeoffcraft.69).** `signoff.rs` is the shared `tables/signoff.js` port
+  (fingerprint, make/clean sign-off, holds) with ISO date parsing/normalising; `estimate_signoff.rs` adds
+  `estimate_lines`, `missing_rates`, `sign_off`, `signoff_holds`, `mark_sig`, `review_counts`, `handover_json`,
+  `clean_handover`; `model::estimate` now sets `noRate` through `flag_no_rate` (a priced component/condition prices its
+  item) and carries the count in `noRate`. Test `tests/estimate_signoff.rs` passes. Open: the sign-off panel/commands.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: arc methods UI
 
 - **Arc ten-method UI (FP14.takeoffcraft.73).** The shared `cc_markup::arcs_lib` (copied from MarkupCraft) and

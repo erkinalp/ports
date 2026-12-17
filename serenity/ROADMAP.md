@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.69: TakeoffCraft's estimate sign-off and hand-over engine (`signoff.rs`, `estimate_signoff.rs`, `flag_no_rate`/`noRate`); test `estimate_signoff` passes.
 - 2026-12-17 FP14.takeoffcraft.73: TakeoffCraft's arc ten-method UI and shared arcs library (`markuparc.rs` `tkarc`, `takeofftools/takeoffedit/takeoffsnap`, `takeoff.arc method:`, EN/ES keys); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.72: TakeoffCraft's item note and temperature fields in normal_item/estimate/update.
 - 2026-12-17 FP14.takeoffcraft.71: TakeoffCraft's count-everything plan-set run (`run_count_all`, `blank`).

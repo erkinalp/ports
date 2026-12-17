@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Sign-off/hand-over engine, done (FP14.takeoffcraft.69).** `signoff.rs` (shared table port) and
+  `estimate_signoff.rs` (`estimate_lines`, `missing_rates`, `sign_off`, `signoff_holds`, `mark_sig`, `review_counts`,
+  `handover_json`, `clean_handover`), plus `model::flag_no_rate`/`Estimate::no_rate`; 1 test passes. Open: sign-off
+  panel/commands and working-copy action.
 - **Arc ten-method UI, done (FP14.takeoffcraft.73).** `cc_markup::arcs_lib` + `tkarc` state machine, typed inputs,
   previews and `takeoff.arc method:M`; lib check clean. Open: wiring into every other tool path if any remains.
 - **Model takeoff panel/3D view UI, done (FP14.takeoffcraft.61).** `takeoffmodel.rs` + `takeoff.model.*` commands
