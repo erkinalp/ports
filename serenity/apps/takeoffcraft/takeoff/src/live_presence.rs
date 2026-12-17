@@ -1,0 +1,302 @@
+//! `live-presence.js` (0.9 SU.1112, shared by the apps): the pure parts of who is where in a Studio Live session —
+//! the people colours, a name/space/command from someone else, the presence body a window sends and reads, selection
+//! boxes, the box round a model object's points, a box on screen and the easing of a shown pointer. The page's
+//! overlay, the people list and the timers are the UI's.
+
+use serde_json::{Value, json};
+
+use crate::jv;
+
+/// Colours for people: the site's eight layer colours.
+pub const PEOPLE: [&str; 8] = ["#c8102e", "#1f6fd1", "#d9640a", "#b5179e", "#9a7b00", "#1d8a4b", "#6a3fd6", "#008c9e"];
+pub const NAME_MAX: usize = 24;
+pub const SEL_MAX: usize = 16;
+pub const CMD_MAX: usize = 32;
+pub const SPACE_MAX: usize = 160;
+pub const SEND_EVERY: f64 = 33.0;
+pub const SLOW_EVERY: f64 = 250.0;
+/// Other people's cameras: "Show cameras" (on unless turned off in this browser), its line and hit sizes.
+pub const CAMERAS_KEY: &str = "cc-live-cameras";
+pub const CAM_LINE: f64 = 34.0;
+pub const CAM_HIT: f64 = 26.0;
+pub const CAM_SAME: f64 = 0.05;
+
+fn round3(v: f64) -> f64 {
+    cc_m3d::js::round(v * 1000.0) / 1000.0
+}
+
+/// `fin`: a finite number in the JSON.
+fn fin(v: Option<&Value>) -> Option<f64> {
+    v.and_then(Value::as_f64).filter(|x| x.is_finite())
+}
+
+/// `personColour(c)`: the colour of a person's number (1-based, wrapping, missing = 1).
+pub fn person_colour(c: Option<&Value>) -> String {
+    let n = jv::to_number(c);
+    let n = if n == 0.0 || n.is_nan() { 1.0 } else { n }.trunc();
+    if !n.is_finite() {
+        return String::new();
+    }
+    let len = PEOPLE.len() as f64;
+    let i = (((n - 1.0) % len) + len) % len;
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let i = i as usize;
+    PEOPLE.get(i).copied().unwrap_or("").to_string()
+}
+
+fn is_control(c: char) -> bool {
+    let u = c as u32;
+    u <= 0x1f || u == 0x7f || u == 0x2028 || u == 0x2029 || (0x202a..=0x202e).contains(&u) || (0x2066..=0x2069).contains(&u)
+}
+
+/// `cleanName(s, max)`: one line, no direction overrides, whitespace collapsed, at most `max` UTF-16 units (with `…`).
+pub fn clean_name(s: Option<&Value>, max: usize) -> String {
+    let raw = jv::to_string_or_empty(s);
+    let mut out = String::new();
+    let mut pending = false;
+    for c in raw.chars() {
+        let c = if is_control(c) { ' ' } else { c };
+        if jv::is_space(c) {
+            pending = true;
+        } else {
+            if pending && !out.is_empty() {
+                out.push(' ');
+            }
+            pending = false;
+            out.push(c);
+        }
+    }
+    let len16: usize = out.chars().map(char::len_utf16).sum();
+    if len16 > max {
+        let mut cut = String::new();
+        let mut n = 0usize;
+        let limit = max.saturating_sub(1);
+        for c in out.chars() {
+            let w = c.len_utf16();
+            if n.saturating_add(w) > limit {
+                break;
+            }
+            cut.push(c);
+            n = n.saturating_add(w);
+        }
+        cut.push('…');
+        return cut;
+    }
+    out
+}
+
+/// `point(p)`: `[x, y]` or `[x, y, z]` of finite numbers, rounded to 3 decimals; None otherwise.
+fn point_nums(p: Option<&Value>) -> Option<Vec<f64>> {
+    let a = p?.as_array()?;
+    if !(a.len() == 2 || a.len() == 3) || !a.iter().all(|x| x.as_f64().is_some_and(f64::is_finite)) {
+        return None;
+    }
+    Some(a.iter().filter_map(Value::as_f64).map(round3).collect())
+}
+
+/// `box(b)`: four (2D) or six (3D) finite numbers, rounded to 3 decimals; None otherwise.
+fn box_nums(b: Option<&Value>) -> Option<Vec<f64>> {
+    let a = b?.as_array()?;
+    if !(a.len() == 4 || a.len() == 6) || !a.iter().all(|x| x.as_f64().is_some_and(f64::is_finite)) {
+        return None;
+    }
+    Some(a.iter().filter_map(Value::as_f64).map(round3).collect())
+}
+
+fn nums_json(v: &[f64]) -> Value {
+    Value::Array(v.iter().map(|x| jv::n(*x)).collect())
+}
+
+/// `capBoxes(list, max)`: the first max-1 boxes as they are, the rest as one box round them all (same dimension only).
+pub fn cap_boxes(list: Option<&Value>, max: usize) -> Vec<Vec<f64>> {
+    let ok: Vec<Vec<f64>> =
+        list.and_then(Value::as_array).map(|a| a.iter().filter_map(|b| box_nums(Some(b))).collect()).unwrap_or_default();
+    if ok.len() <= max {
+        return ok;
+    }
+    let keep: Vec<Vec<f64>> = ok.iter().take(max.saturating_sub(1)).cloned().collect();
+    let rest: Vec<&Vec<f64>> = ok.iter().skip(max.saturating_sub(1)).collect();
+    let Some(first) = rest.first() else { return keep };
+    let n = first.len() / 2;
+    let mut u = (*first).clone();
+    for b in rest {
+        if b.len() != u.len() {
+            continue;
+        }
+        for i in 0..n {
+            let lo = u.get(i).copied().unwrap_or(f64::INFINITY).min(b.get(i).copied().unwrap_or(f64::INFINITY));
+            let hi = u.get(n + i).copied().unwrap_or(f64::NEG_INFINITY).max(b.get(n + i).copied().unwrap_or(f64::NEG_INFINITY));
+            if let Some(slot) = u.get_mut(i) {
+                *slot = lo;
+            }
+            if let Some(slot) = u.get_mut(n + i) {
+                *slot = hi;
+            }
+        }
+    }
+    let mut out = keep;
+    out.push(u);
+    out
+}
+
+/// `presenceBody({ sp, cur, sel, cmd })`: what this window sends, every field checked and rounded.
+pub fn presence_body(sp: Option<&Value>, cur: Option<&Value>, sel: Option<&Value>, cmd: Option<&Value>) -> Value {
+    let s: Option<Vec<Vec<f64>>> = if sel.is_some_and(Value::is_array) { Some(cap_boxes(sel, SEL_MAX)) } else { None };
+    let sel_out = match s {
+        Some(v) if !v.is_empty() => Value::Array(v.iter().map(|b| nums_json(b)).collect()),
+        _ => Value::Null,
+    };
+    json!({
+        "sp": clean_name(sp, SPACE_MAX),
+        "cur": point_nums(cur).map_or(Value::Null, |p| nums_json(&p)),
+        "sel": sel_out,
+        "cmd": clean_name(cmd, CMD_MAX),
+    })
+}
+
+/// `readPresence(p)`: someone else's presence as it arrived (any shape) → the checked body, or None.
+pub fn read_presence(p: Option<&Value>) -> Option<Value> {
+    let p = p?;
+    if p.is_null() || !(p.is_object() || p.is_array()) {
+        return None;
+    }
+    let sel: Vec<Value> = p
+        .get("sel")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().take(SEL_MAX).filter_map(|b| box_nums(Some(b))).map(|b| nums_json(&b)).collect())
+        .unwrap_or_default();
+    let sp = match jv::str(p.get("sp")) {
+        Some(s) => clean_name(Some(&Value::String(s.to_string())), SPACE_MAX),
+        None => String::new(),
+    };
+    let cmd = match jv::str(p.get("cmd")) {
+        Some(s) => clean_name(Some(&Value::String(s.to_string())), CMD_MAX),
+        None => String::new(),
+    };
+    Some(json!({
+        "sp": sp,
+        "cur": point_nums(p.get("cur")).map_or(Value::Null, |pt| nums_json(&pt)),
+        "sel": Value::Array(sel),
+        "cmd": cmd,
+    }))
+}
+
+fn walk_points(v: &Value, d: i32, dims: usize, lo: &mut [f64], hi: &mut [f64], n: &mut usize) {
+    if *n > 5000 || d < 0 || v.is_null() {
+        return;
+    }
+    if let Some(a) = v.as_array() {
+        let is_point = (a.len() == dims || (dims == 2 && a.len() == 3)) && a.iter().all(|x| x.as_f64().is_some_and(f64::is_finite));
+        if is_point {
+            for i in 0..dims {
+                let x = a.get(i).and_then(Value::as_f64).unwrap_or(f64::NAN);
+                if let Some(slot) = lo.get_mut(i) {
+                    *slot = slot.min(x);
+                }
+                if let Some(slot) = hi.get_mut(i) {
+                    *slot = slot.max(x);
+                }
+            }
+            *n = (*n).saturating_add(1);
+            return;
+        }
+        for x in a {
+            walk_points(x, d.saturating_sub(1), dims, lo, hi, n);
+        }
+        return;
+    }
+    if let Some(o) = v.as_object() {
+        let x = fin(o.get("x"));
+        let y = fin(o.get("y"));
+        let z = fin(o.get("z"));
+        if let (Some(x), Some(y)) = (x, y)
+            && (dims == 2 || z.is_some())
+        {
+            let p = if dims == 2 { [x, y, 0.0] } else { [x, y, z.unwrap_or(f64::NAN)] };
+            for i in 0..dims {
+                let v = p.get(i).copied().unwrap_or(f64::NAN);
+                if let Some(slot) = lo.get_mut(i) {
+                    *slot = slot.min(v);
+                }
+                if let Some(slot) = hi.get_mut(i) {
+                    *slot = slot.max(v);
+                }
+            }
+            *n = (*n).saturating_add(1);
+            return;
+        }
+        for x in o.values() {
+            walk_points(x, d.saturating_sub(1), dims, lo, hi, n);
+        }
+    }
+}
+
+/// `pointsBox(obj, dims, depth)`: the box round every point in a model object (arrays of `dims` numbers and
+/// `{x, y(, z)}` records, a few levels down); None when it holds no point.
+pub fn points_box(obj: Option<&Value>, dims: usize, depth: i32) -> Option<Value> {
+    if dims == 0 || dims > 3 {
+        return None;
+    }
+    let mut lo = vec![f64::INFINITY; dims];
+    let mut hi = vec![f64::NEG_INFINITY; dims];
+    let mut n = 0usize;
+    if let Some(v) = obj {
+        walk_points(v, depth, dims, &mut lo, &mut hi, &mut n);
+    }
+    if n == 0 {
+        return None;
+    }
+    let mut out = lo;
+    out.extend(hi);
+    Some(nums_json(&out))
+}
+
+/// `boxRect(b, toScreen)`: the rectangle round the box's projected corners `[x, y, w, h]`, or None when none is
+/// drawable. `to_screen` maps a model point (2 or 3 numbers) to CSS px.
+pub fn box_rect(b: &[f64], to_screen: &mut dyn FnMut(&[f64]) -> Option<[f64; 2]>) -> Option<[f64; 4]> {
+    let at = |i: usize| b.get(i).copied().unwrap_or(f64::NAN);
+    let mut corners: Vec<Vec<f64>> = Vec::new();
+    match b.len() {
+        4 => {
+            corners.push(vec![at(0), at(1)]);
+            corners.push(vec![at(2), at(1)]);
+            corners.push(vec![at(0), at(3)]);
+            corners.push(vec![at(2), at(3)]);
+        }
+        6 => {
+            for i in 0u32..8 {
+                corners.push(vec![
+                    if i & 1 != 0 { at(3) } else { at(0) },
+                    if i & 2 != 0 { at(4) } else { at(1) },
+                    if i & 4 != 0 { at(5) } else { at(2) },
+                ]);
+            }
+        }
+        _ => return None,
+    }
+    let (mut x0, mut y0, mut x1, mut y1, mut any) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY, false);
+    for c in &corners {
+        let Some(s) = to_screen(c) else { continue };
+        let Some(sx) = s.first().copied() else { continue };
+        let Some(sy) = s.get(1).copied() else { continue };
+        if !(sx.is_finite() && sy.is_finite()) {
+            continue;
+        }
+        any = true;
+        x0 = x0.min(sx);
+        y0 = y0.min(sy);
+        x1 = x1.max(sx);
+        y1 = y1.max(sy);
+    }
+    any.then(|| [x0, y0, x1 - x0, y1 - y0])
+}
+
+/// `ease(shown, target, dt, tau)`: about 63 % of the way to the newest point every `tau` ms; a jump of a new shape
+/// snaps.
+pub fn ease(shown: Option<&[f64]>, target: Option<&[f64]>, dt: f64, tau: f64) -> Option<Vec<f64>> {
+    let target = target?;
+    let Some(shown) = shown.filter(|s| s.len() == target.len()) else { return Some(target.to_vec()) };
+    let dt = if dt.is_nan() { f64::NAN } else { dt.max(0.0) };
+    let k = 1.0 - (-(dt / tau)).exp();
+    Some(shown.iter().zip(target).map(|(v, t)| v + (t - v) * k).collect())
+}
