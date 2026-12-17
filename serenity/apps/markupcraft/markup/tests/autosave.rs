@@ -287,3 +287,33 @@ fn the_markupcraft_autosave_pdf_hooks() {
     assert_eq!(ex2.iter().find(|(n, _)| n == "x:pdf:0").map(|(_, v)| v.clone()), Some(None));
     assert_eq!(ex2.iter().find(|(n, _)| n == "x:name:0").map(|(_, v)| v.clone()), Some(Some("a.pdf".to_string())));
 }
+
+#[test]
+fn the_journal_picks_a_base_or_a_delta() {
+    use cc_markup::autosave::{JOURNAL_MAX_SEGS, JOURNAL_MIN, JOURNAL_RATIO, journal_epoch_changed, journal_full};
+    assert_eq!(JOURNAL_RATIO, 0.5);
+    assert_eq!(JOURNAL_MIN, 262144.0);
+    assert_eq!(JOURNAL_MAX_SEGS, 400.0);
+    let base = json!({"epoch": "1:1", "segs": 0.0, "baseBytes": 1_000_000.0, "segBytes": 0.0});
+    assert!(journal_full(None, Some("1:1")));
+    assert!(!journal_full(Some(&base), Some("1:1")));
+    assert!(journal_full(Some(&base), Some("1:2")));
+    let no_epoch = json!({"segs": 0.0, "baseBytes": 1000.0, "segBytes": 0.0});
+    assert!(!journal_full(Some(&no_epoch), None));
+    let many = json!({"epoch": "e", "segs": 400.0, "baseBytes": 1_000_000_000.0, "segBytes": 0.0});
+    assert!(journal_full(Some(&many), Some("e")));
+    let many2 = json!({"epoch": "e", "segs": 399.0, "baseBytes": 1_000_000_000.0, "segBytes": 0.0});
+    assert!(!journal_full(Some(&many2), Some("e")));
+    let half = json!({"epoch": "e", "segs": 1.0, "baseBytes": 1_000_000.0, "segBytes": 500_000.0});
+    assert!(!journal_full(Some(&half), Some("e")));
+    let over = json!({"epoch": "e", "segs": 1.0, "baseBytes": 1_000_000.0, "segBytes": 500_001.0});
+    assert!(journal_full(Some(&over), Some("e")));
+    let small_base = json!({"epoch": "e", "segs": 1.0, "baseBytes": 1000.0, "segBytes": 262_144.0});
+    assert!(!journal_full(Some(&small_base), Some("e")));
+    let small_over = json!({"epoch": "e", "segs": 1.0, "baseBytes": 1000.0, "segBytes": 262_145.0});
+    assert!(journal_full(Some(&small_over), Some("e")));
+    assert!(journal_epoch_changed(None, Some("e")));
+    assert!(!journal_epoch_changed(Some(&base), Some("1:1")));
+    assert!(journal_epoch_changed(Some(&base), Some("1:2")));
+    assert!(!journal_epoch_changed(Some(&no_epoch), None));
+}
