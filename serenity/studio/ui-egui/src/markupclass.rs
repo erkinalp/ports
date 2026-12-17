@@ -53,6 +53,8 @@ pub struct ClassUi {
     pub cr: f64,
     pub last_cls: Option<serde_json::Value>,
     pub session: String,
+    /// the teacher's own store snapshot while looking in (Back restores it)
+    pub own: Option<Vec<u8>>,
 }
 
 impl Default for ClassUi {
@@ -71,6 +73,7 @@ impl Default for ClassUi {
             cr: 0.0,
             last_cls: None,
             session: String::new(),
+            own: None,
         }
     }
 }
@@ -266,6 +269,7 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
             app.class_ui.mode = "off".into();
             app.class_ui.looking.clear();
             app.class_ui.helping = false;
+            app.class_ui.own = None;
             app.class_ui.store.clear();
         }
         Some(ClassAct::LookIn(r)) => {
@@ -283,7 +287,11 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
                     .unwrap_or_default();
                 let ops: Vec<serde_json::Value> = copy.get("ops").and_then(serde_json::Value::as_array).cloned().unwrap_or_default();
                 let c = app.class_ui.store.rooms.get(&r).map(|x| x.c).unwrap_or(0) as f64;
+                let own = app.pdf.as_ref().map(|p| {
+                    cc_live::msgpack::pack(&crate::livestate::to_mp(&crate::markuplive::state_json(&p.store))).unwrap_or_default()
+                });
                 if app.pdf.as_mut().is_some_and(|p| crate::markuplive::apply_copy(p, &snap, &ops, c)) {
+                    app.class_ui.own = own;
                     app.class_ui.looking = r;
                     app.class_ui.helping = false;
                 } else {
@@ -303,6 +311,11 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
         }
         Some(ClassAct::HelpOff) => app.class_ui.helping = false,
         Some(ClassAct::Back) => {
+            if let Some(own) = app.class_ui.own.take()
+                && let Some(p) = app.pdf.as_mut()
+            {
+                crate::markuplive::apply_copy(p, &own, &[], 0.0);
+            }
             app.class_ui.looking.clear();
             app.class_ui.helping = false;
         }
