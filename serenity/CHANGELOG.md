@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: shell preserved on save
+
+- **Shell preserved on save (FP14.markupcraft.168).** `PdfFile` keeps the `/MarkupCraftShell` Info extras read on open
+  and passes them to `WriteOpts.shell` when saving; lib check clean. Open: wiring calc/reasons/issues UI to the shell.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: MarkupCraftShell persistence
 
 - **MarkupCraftShell persistence (FP14.markupcraft.167).** `/MarkupCraftShell` is read from the PDF Info dictionary into
