@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.102: MarkupCraft's scope select values; 4 notes tests pass.
 - 2026-12-17 FP14.markupcraft.101: MarkupCraft's `dl_rows` helper; lib check clean (test unrun: rustc LLVM crash).
 - 2026-12-17 FP14.markupcraft.100: MarkupCraft's `pack_for` sealed-list helper; 3 notes tests pass.
 - 2026-12-17 FP14.markupcraft.99: MarkupCraft's notes list/adopt helpers; 2 notes tests pass.

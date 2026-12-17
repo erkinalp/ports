@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: scope select values
+
+- **Scope select values (FP14.markupcraft.102).** `notes::scope_value` and `set_scope` port the Properties scope select's
+  regular/note/private values (unknown refused); a fourth notes test passes (4 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: dl-rows helper
 
 - **dl-rows helper (FP14.markupcraft.101).** `uiutil::dl_rows` keeps the non-empty `[key, value]` rows of `fillDlWith`;
