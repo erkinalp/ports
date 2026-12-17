@@ -574,6 +574,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Class-room store, done (FP14.markupcraft.88).** `ClassStore` state machine over rooms/ops/snapshots/thumbs; 2
+  tests pass. Spec gap: op-size measured as JSON rather than msgpack. Open: crypto/controller/page wiring.
 - **Private-notes keychain, done (FP14.markupcraft.87).** `Keychain` lifecycle over `KeyStore`/`Random` traits; 3 tests
   pass. Open: browser IndexedDB binding and notes UI.
 - **Private-notes crypto, done (FP14.markupcraft.86).** PBKDF2-HMAC-SHA-256 + AES-256-GCM sealing/opening matching a

@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room store
+
+- **Class room store (FP14.markupcraft.88).** `live_classroom::ClassStore` ports the teacher's in-memory store:
+  `room`, `on_ops`, `on_teacher_ops`, `on_snap_piece`, `set_snapshot`, `on_thumb`, `copy`, `forget`, `clear`; a state
+  test passes (2 tests total in `live_classroom`). Spec gap: `size_of_ops` measures JSON instead of msgpack (caps
+  still apply). Open: the crypto controller/page wiring.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: private-notes keychain
 
 - **Private-notes keychain (FP14.markupcraft.87).** `Keychain` with `KeyStore`/`Random` host traits: `state`, `load`,
