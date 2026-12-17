@@ -49,6 +49,13 @@ pub struct ClassUi {
     pub host_name: String,
     pub store: ClassStore,
     pub thumbs: Thumbs,
+    /// this window's class key pair (secret, public) while it has one, the public key in hex in `pk`, the `cr` count,
+    /// the last `cls` published and the session id the keys derive with (`client.session`)
+    pub keys: Option<([u8; 32], [u8; 32])>,
+    pub pk: Option<String>,
+    pub cr: f64,
+    pub last_cls: Option<serde_json::Value>,
+    pub session: String,
 }
 
 impl Default for ClassUi {
@@ -62,6 +69,11 @@ impl Default for ClassUi {
             host_name: String::new(),
             store: ClassStore::default(),
             thumbs: Thumbs::default(),
+            keys: None,
+            pk: None,
+            cr: 0.0,
+            last_cls: None,
+            session: String::new(),
         }
     }
 }
@@ -222,7 +234,11 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
     let now = cc_clock::now_ms();
     let act = panel(ctx, &mut app.class_ui, &rows, &role, now);
     match act {
-        Some(ClassAct::Start) => app.class_ui.mode = "host".into(),
+        Some(ClassAct::Start) => {
+            if let Err(why) = start_class(&mut app.class_ui, &role, rows.len()) {
+                app.message = why.to_string();
+            }
+        }
         Some(ClassAct::End) => {
             app.class_ui.mode = "off".into();
             app.class_ui.looking.clear();
@@ -251,4 +267,84 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
         Some(ClassAct::Leave) => app.class_ui.mode = "left".into(),
         None => {}
     }
+}
+
+/// `start()`'s keys: a fresh X25519 key pair for this window (its public key in hex on `ClassUi`), the store cleared
+/// and the window the host — only the host's window, and only with no student yet.
+pub fn start_class(c: &mut ClassUi, role: &str, students: usize) -> Result<(), &'static str> {
+    if c.mode == "host" {
+        return Ok(());
+    }
+    cc_takeoff::live_classroom::can_start(role, students)?;
+    let (sk, pk) = cc_live::classroom::new_key_pair().ok_or("keys")?;
+    c.pk = Some(cc_live::classroom::hex(&pk));
+    c.keys = Some((sk, pk));
+    c.mode = "host".into();
+    c.store.clear();
+    Ok(())
+}
+
+/// `publish(force)`: the presence fields to set — `{ cls, cr }`, `cls` may be `null` — when `publish_needed` says the
+/// presence changes (None when it does not); the `cr` count goes up on a forced publish (a newcomer asked for it).
+/// `have_cls` is the session's last presence `cls`.
+pub fn class_presence(c: &mut ClassUi, force: bool, have_cls: Option<&serde_json::Value>) -> Option<serde_json::Value> {
+    let cls = cc_takeoff::live_classroom::presence_cls(&c.mode, c.pk.as_deref(), false).unwrap_or(serde_json::Value::Null);
+    if !cc_takeoff::live_classroom::publish_needed(force, Some(&cls), c.last_cls.as_ref(), have_cls) {
+        return None;
+    }
+    c.last_cls = Some(cls.clone());
+    if force {
+        c.cr += 1.0;
+    }
+    Some(serde_json::json!({ "cls": cls, "cr": c.cr }))
+}
+
+fn wire_bytes(b: &[u8]) -> serde_json::Value {
+    serde_json::Value::Array(b.iter().map(|x| serde_json::Value::from(*x)).collect())
+}
+
+fn op_bytes(o: &serde_json::Value) -> Option<Vec<u8>> {
+    let a = o.get("b")?.as_array()?;
+    let mut out: Vec<u8> = Vec::with_capacity(a.len());
+    for x in a {
+        let n = x.as_u64()?;
+        out.push(u8::try_from(n).ok()?);
+    }
+    Some(out)
+}
+
+/// `sealedEdit`'s wire op on this side: the payload sealed with the room key (the other side's `cls.pk` hex is in
+/// `other_presence`; the caller picks whose: the student's when hosting, the host's when a student) and wrapped by
+/// `wire_op(room, dir, kind, sealed, x)`. None without a key pair or a valid other key. The plain ops the caller keeps
+/// for a rollback are [`cc_takeoff::live_classroom::SealedEdits`]'s.
+#[allow(clippy::too_many_arguments)]
+pub fn seal_wire(
+    c: &ClassUi,
+    student_c: f64,
+    dir: &str,
+    kind: &str,
+    payload: &serde_json::Value,
+    other_presence: Option<&serde_json::Value>,
+    x: Option<&str>,
+) -> Option<serde_json::Value> {
+    let (sk, _) = c.keys.as_ref()?;
+    let key = cc_live::classroom::room_key(sk, student_c, dir, &c.session, other_presence)?;
+    let sealed = cc_live::classroom::seal_json(&key, payload)?;
+    let room = cc_live::classroom::room_of(student_c);
+    Some(cc_takeoff::live_classroom::wire_op(&room, dir, kind, wire_bytes(&sealed), x))
+}
+
+/// The other side of [`seal_wire`]: a class op's sealed `b` opened with the room key and unpacked to JSON; None for a
+/// missing key, a wrong room or anything that does not open.
+pub fn open_wire(
+    c: &ClassUi,
+    student_c: f64,
+    dir: &str,
+    other_presence: Option<&serde_json::Value>,
+    o: &serde_json::Value,
+) -> Option<serde_json::Value> {
+    let (sk, _) = c.keys.as_ref()?;
+    let key = cc_live::classroom::room_key(sk, student_c, dir, &c.session, other_presence)?;
+    let bytes = op_bytes(o)?;
+    cc_live::classroom::open_json(&key, &bytes)
 }
