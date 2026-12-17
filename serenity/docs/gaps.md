@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Class-room panel widget, done (FP14.markupcraft.186).** egui panel/ClassAct; lib check clean. Open: live session call/controller.
 - **Class-room panel view model, done (FP14.markupcraft.185).** panel words/cards; lib check clean. Open: egui panel.
 - **Follow tracker test, done (FP14.markupcraft.184).** leader/follow/stop/missing-peer test; 1 test passes.
 - **Issues history shell, done (FP14.markupcraft.183).** load/save shell issues; lib check clean. Open: calc/reasons shell wiring.

@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room panel widget
+
+- **Class-room panel widget (FP14.markupcraft.186).** `markupclass.rs` draws the toggle, bar, Start screen and teacher
+  roster cards, returning a `ClassAct`; lib check clean. Open: calling it from the live session/controller.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room panel model
 
 - **Class-room panel model (FP14.markupcraft.185).** `cr_word`, `toggle_shown`, `toggle_text`, `banner_text`, `card_bits`,
