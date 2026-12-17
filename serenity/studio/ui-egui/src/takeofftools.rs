@@ -846,6 +846,7 @@ impl TakeoffMode {
                         .tip(tr("note.menu.title"))
                         .on(matches!(self.tool, "note" | "cloud" | "highlight")),
                     Tool::new("3d", "box", tr("d3.button")).tip(tr("d3.button.title")),
+                    Tool::new("tagqty", "tag", tr("eg915.tool")).tip(tr("eg915.tool.title")),
                 ],
             },
             ToolGroup { label: tr("group.edit"), tools: edit },
@@ -896,6 +897,7 @@ impl TakeoffMode {
                 self.toggle_deduct(!self.deduct);
             }
             "3d" => self.want_3d = true,
+            "tagqty" => self.tagqty.open = true,
             "live" => self.want_live = true,
             _ => {}
         }
