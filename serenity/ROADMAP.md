@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.87: MarkupCraft's private-notes keychain (`Keychain` state machine, storage/RNG traits); 3 tests pass.
 - 2026-12-17 FP14.markupcraft.86: MarkupCraft's private-notes PBKDF2/AES-GCM sealing (`derive_key`/`seal_with_iv`/`open_blob`, browser vector test); 2 tests pass.
 - 2026-12-17 FP14.markupcraft.85: MarkupCraft's private-notes blob helpers (`private_notes.rs`); test passes.
 - 2026-12-17 FP14.markupcraft.84: MarkupCraft's classroom wire/ago helpers (`live_classroom.rs`); test passes.

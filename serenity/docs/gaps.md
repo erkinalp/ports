@@ -574,6 +574,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Private-notes keychain, done (FP14.markupcraft.87).** `Keychain` lifecycle over `KeyStore`/`Random` traits; 3 tests
+  pass. Open: browser IndexedDB binding and notes UI.
 - **Private-notes crypto, done (FP14.markupcraft.86).** PBKDF2-HMAC-SHA-256 + AES-256-GCM sealing/opening matching a
   browser-generated vector (2 tests pass). Open: keychain/IndexedDB store and UI wiring.
 - **Private-notes blob helpers, done (FP14.markupcraft.85).** `private_notes.rs` base64 + `clean_blob`; test passes.
