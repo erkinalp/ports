@@ -167,6 +167,7 @@ pub mod shell;
 pub mod takeoff3d;
 pub mod takeoffedit;
 pub mod takeofflive;
+pub mod takeoffmodel;
 pub mod takeoffnotes;
 pub mod takeoffprops;
 pub mod takeoffrev;
@@ -611,6 +612,9 @@ pub struct UiApp {
     /// TakeoffCraft's Snap and Snap to 45° (takeoffcraft.js `takeoffcraft.settings` snap / snap45: per viewer, kept
     /// between runs): (snap on, 45° without Shift)
     pub tk_snap: (bool, bool),
+    /// TakeoffCraft's model takeoff window (takeoffmodel.rs: an IFC read through cc-io-ifc, the panel model, the 3D
+    /// preview and the Add import behind `takeoff.model.*`)
+    pub model_takeoff: takeoffmodel::ModelTakeoff,
     /// the horizontal section cut of the 3D view: on, and its height as a fraction of the model's height
     pub cut3: (bool, f64),
     /// the instance clicked in the 3D view, and what the Properties panel shows for it
@@ -784,6 +788,7 @@ impl Default for UiApp {
             cv_prefs: serde_json::Value::Null,
             dc_prefs: serde_json::Value::Null,
             tk_snap: (true, false),
+            model_takeoff: takeoffmodel::ModelTakeoff::default(),
             cut3: (false, 0.5),
             sel3: None,
             sel_props: Vec::new(),
@@ -2295,6 +2300,7 @@ impl UiApp {
                 self.set_preset(p);
             }
             id if id.starts_with("civil.") => return civilview::run(self, id, params),
+            id if id.starts_with("takeoff.model.") => return takeoffmodel::run(self, id, params),
             id if id.starts_with("takeoff.") || id.starts_with("markup.") || matches!(id, "pdf.zoom" | "pdf.file") => {
                 return pdfcmd::run(self, id, params);
             }
@@ -2776,6 +2782,7 @@ impl UiApp {
         about::window(self, &ctx);
         tour::window(self, &ctx);
         blockparams_ui::window(self, &ctx);
+        takeoffmodel::window(self, &ctx);
         if let Some(id) = cycle::window(self, &ctx)
             && let Some(ed) = self.editor.as_mut()
         {
