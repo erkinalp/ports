@@ -67,6 +67,7 @@ pub mod journal;
 pub mod junctions;
 pub mod jv;
 pub mod learn;
+pub mod learn_apply;
 pub mod legend;
 pub mod lasso_core;
 pub mod lencalc;
