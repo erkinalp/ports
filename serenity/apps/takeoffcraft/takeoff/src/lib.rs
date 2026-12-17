@@ -36,6 +36,7 @@ pub mod arcmethods;
 pub mod arcs;
 pub mod bid;
 pub mod bidsend;
+pub mod cadcount;
 pub mod cadgeom;
 pub mod cadmarks;
 pub mod carbon;

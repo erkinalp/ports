@@ -1,0 +1,1914 @@
+{
+ "model": {
+  "version": "AC1032",
+  "header": {
+   "INSUNITS": 1
+  },
+  "tables": {
+   "layers": [
+    {
+     "name": "0",
+     "handle": "10"
+    },
+    {
+     "name": "E-LITE",
+     "handle": "20"
+    },
+    {
+     "name": "K-EQPM",
+     "handle": "30"
+    },
+    {
+     "name": "K-OLD",
+     "handle": "40",
+     "frozen": true
+    },
+    {
+     "name": "A-WALL",
+     "handle": "50"
+    },
+    {
+     "name": "A-HIDDEN",
+     "handle": "60",
+     "off": true
+    },
+    {
+     "name": "A-FRZ",
+     "handle": "70",
+     "frozen": true
+    },
+    {
+     "name": "A-ANNO",
+     "handle": "80"
+    }
+   ]
+  },
+  "blocks": [
+   {
+    "name": "*Model_Space",
+    "record": "M",
+    "entities": [
+     {
+      "type": "INSERT",
+      "handle": "S1",
+      "layer": "K-EQPM",
+      "block": "SHELF-18X48",
+      "insert": {
+       "x": 10,
+       "y": 20,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": [
+       {
+        "type": "ATTRIB",
+        "handle": "AS1",
+        "layer": "0",
+        "tag": "ITEM",
+        "value": "A3",
+        "attType": 1
+       },
+       {
+        "type": "ATTRIB",
+        "handle": "AS2",
+        "layer": "0",
+        "tag": "KCL-ITEM",
+        "value": "C7",
+        "attType": 1
+       }
+      ]
+     },
+     {
+      "type": "INSERT",
+      "handle": "S2",
+      "layer": "K-EQPM",
+      "block": "SHELF-18X48",
+      "insert": {
+       "x": 30,
+       "y": 20,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": [
+       {
+        "type": "ATTRIB",
+        "handle": "AS3",
+        "layer": "0",
+        "tag": "ITEM",
+        "value": "A3",
+        "attType": 1
+       }
+      ]
+     },
+     {
+      "type": "INSERT",
+      "handle": "S3",
+      "layer": "0",
+      "block": "SHELF-18X48",
+      "insert": {
+       "x": 50,
+       "y": 20,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     },
+     {
+      "type": "INSERT",
+      "handle": "S4",
+      "layer": "K-OLD",
+      "block": "SHELF-18X48",
+      "insert": {
+       "x": 70,
+       "y": 20,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     },
+     {
+      "type": "INSERT",
+      "handle": "Z1",
+      "layer": "K-EQPM",
+      "block": "PREP-ZONE",
+      "insert": {
+       "x": 100,
+       "y": 100,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     },
+     {
+      "type": "INSERT",
+      "handle": "Z2",
+      "layer": "K-EQPM",
+      "block": "PREP-ZONE",
+      "insert": {
+       "x": 200,
+       "y": 100,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     },
+     {
+      "type": "INSERT",
+      "handle": "T1",
+      "layer": "K-EQPM",
+      "block": "TABLE-30X60",
+      "insert": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": [
+       {
+        "type": "ATTRIB",
+        "handle": "AT1",
+        "layer": "0",
+        "tag": "ITEM",
+        "value": "B1",
+        "attType": 1
+       }
+      ]
+     },
+     {
+      "type": "MINSERT",
+      "handle": "A1",
+      "layer": "0",
+      "block": "POST",
+      "insert": {
+       "x": 400,
+       "y": 0,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": [],
+      "cols": 3,
+      "rows": 2,
+      "colSpacing": 20,
+      "rowSpacing": 20
+     },
+     {
+      "type": "INSERT",
+      "handle": "P0",
+      "layer": "A-WALL",
+      "block": "POST",
+      "insert": {
+       "x": 800,
+       "y": 0,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     },
+     {
+      "type": "INSERT",
+      "handle": "U5",
+      "layer": "0",
+      "block": "*U5",
+      "insert": {
+       "x": 810,
+       "y": 0,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     },
+     {
+      "type": "INSERT",
+      "handle": "U6",
+      "layer": "0",
+      "block": "*U6",
+      "insert": {
+       "x": 820,
+       "y": 0,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     },
+     {
+      "type": "INSERT",
+      "handle": "D1",
+      "layer": "0",
+      "block": "CC-SOCKET",
+      "insert": {
+       "x": 900,
+       "y": 0,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": [],
+      "dyn": {
+       "def": "D",
+       "state": "Outdoor"
+      }
+     },
+     {
+      "type": "INSERT",
+      "handle": "U7",
+      "layer": "0",
+      "block": "*U7",
+      "insert": {
+       "x": 830,
+       "y": 0,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     },
+     {
+      "type": "INSERT",
+      "handle": "R0",
+      "layer": "0",
+      "block": "Receptacle",
+      "insert": {
+       "x": 840,
+       "y": 0,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     },
+     {
+      "type": "INSERT",
+      "handle": "U9",
+      "layer": "0",
+      "block": "*U9",
+      "insert": {
+       "x": 850,
+       "y": 0,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     },
+     {
+      "type": "INSERT",
+      "handle": "XB1",
+      "layer": "0",
+      "block": "base",
+      "insert": {
+       "x": 1000,
+       "y": 0,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     },
+     {
+      "type": "CIRCLE",
+      "handle": "C1",
+      "layer": "E-LITE",
+      "center": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "radius": 5
+     },
+     {
+      "type": "CIRCLE",
+      "handle": "C2",
+      "layer": "E-LITE",
+      "center": {
+       "x": 20,
+       "y": 0,
+       "z": 0
+      },
+      "radius": 5
+     },
+     {
+      "type": "CIRCLE",
+      "handle": "C3",
+      "layer": "E-LITE",
+      "center": {
+       "x": 40,
+       "y": 0,
+       "z": 0
+      },
+      "radius": 5
+     },
+     {
+      "type": "LINE",
+      "handle": "L1",
+      "layer": "A-WALL",
+      "start": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "end": {
+       "x": 100,
+       "y": 0,
+       "z": 0
+      }
+     },
+     {
+      "type": "LWPOLYLINE",
+      "handle": "P1",
+      "layer": "A-WALL",
+      "closed": true,
+      "vertices": [
+       {
+        "x": 0,
+        "y": 0
+       },
+       {
+        "x": 10,
+        "y": 0
+       },
+       {
+        "x": 10,
+        "y": 10
+       },
+       {
+        "x": 0,
+        "y": 10
+       }
+      ]
+     },
+     {
+      "type": "TEXT",
+      "handle": "TX1",
+      "layer": "0",
+      "insert": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "value": "A3",
+      "height": 1
+     },
+     {
+      "type": "TEXT",
+      "handle": "TX2",
+      "layer": "0",
+      "insert": {
+       "x": 5,
+       "y": 0,
+       "z": 0
+      },
+      "value": "B1",
+      "height": 1
+     },
+     {
+      "type": "TEXT",
+      "handle": "TX3",
+      "layer": "0",
+      "insert": {
+       "x": 10,
+       "y": 0,
+       "z": 0
+      },
+      "value": "B1",
+      "height": 1
+     },
+     {
+      "type": "TEXT",
+      "handle": "TX4",
+      "layer": "0",
+      "insert": {
+       "x": 15,
+       "y": 0,
+       "z": 0
+      },
+      "value": "%%c50 A3",
+      "height": 1
+     },
+     {
+      "type": "MTEXT",
+      "handle": "MT1",
+      "layer": "A-ANNO",
+      "insert": {
+       "x": 0,
+       "y": 10,
+       "z": 0
+      },
+      "value": "FREEZER ROOM",
+      "height": 1
+     },
+     {
+      "type": "MTEXT",
+      "handle": "MT2",
+      "layer": "A-ANNO",
+      "insert": {
+       "x": 20,
+       "y": 10,
+       "z": 0
+      },
+      "value": "{\\fArial;LINE1\\PLine2}",
+      "height": 1
+     },
+     {
+      "type": "TEXT",
+      "handle": "HT1",
+      "layer": "K-OLD",
+      "insert": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "value": "HIDDEN",
+      "height": 1
+     },
+     {
+      "type": "LINE",
+      "handle": "HL1",
+      "layer": "A-HIDDEN",
+      "start": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "end": {
+       "x": 10,
+       "y": 0,
+       "z": 0
+      }
+     },
+     {
+      "type": "UNKNOWN",
+      "handle": "UN1",
+      "layer": "0",
+      "className": "AcDbProxyThing",
+      "center": {
+       "x": 5,
+       "y": 5,
+       "z": 0
+      }
+     },
+     {
+      "type": "UNKNOWN",
+      "handle": "UN2",
+      "layer": "0",
+      "className": "AcDbProxyThing"
+     },
+     {
+      "type": "WIPEOUT",
+      "handle": "W1",
+      "layer": "0"
+     },
+     {
+      "type": "INSERT",
+      "handle": "MISS1",
+      "layer": "0",
+      "block": "MISSING",
+      "insert": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     },
+     {
+      "type": "INSERT",
+      "handle": "LOOP1",
+      "layer": "0",
+      "block": "LOOP",
+      "insert": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     },
+     {
+      "type": "INSERT",
+      "handle": "LG1",
+      "layer": "E-LITE",
+      "block": "LIGHT",
+      "insert": {
+       "x": 600,
+       "y": 0,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     }
+    ]
+   },
+   {
+    "name": "*Paper_Space",
+    "record": "P1",
+    "entities": [
+     {
+      "type": "TEXT",
+      "handle": "PT1",
+      "layer": "0",
+      "insert": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "value": "TITLE",
+      "height": 1
+     },
+     {
+      "type": "INSERT",
+      "handle": "PP1",
+      "layer": "0",
+      "block": "POST",
+      "insert": {
+       "x": 5,
+       "y": 5,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     }
+    ]
+   },
+   {
+    "name": "SHELF-18X48",
+    "record": "SH",
+    "base": {
+     "x": 0,
+     "y": 0
+    },
+    "entities": []
+   },
+   {
+    "name": "TABLE-30X60",
+    "record": "TB",
+    "base": {
+     "x": 0,
+     "y": 0
+    },
+    "entities": []
+   },
+   {
+    "name": "SINK-3COMP",
+    "record": "SK",
+    "base": {
+     "x": 0,
+     "y": 0
+    },
+    "entities": []
+   },
+   {
+    "name": "POST",
+    "record": "PT",
+    "base": {
+     "x": 0,
+     "y": 0
+    },
+    "entities": []
+   },
+   {
+    "name": "PREP-ZONE",
+    "record": "PZ",
+    "base": {
+     "x": 0,
+     "y": 0
+    },
+    "entities": [
+     {
+      "type": "INSERT",
+      "handle": "TZ1",
+      "layer": "0",
+      "block": "TABLE-30X60",
+      "insert": {
+       "x": 5,
+       "y": 5,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     },
+     {
+      "type": "INSERT",
+      "handle": "SZ1",
+      "layer": "0",
+      "block": "SINK-3COMP",
+      "insert": {
+       "x": 15,
+       "y": 5,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": [
+       {
+        "type": "ATTRIB",
+        "handle": "ASZ1",
+        "layer": "0",
+        "tag": "KCL-ITEM",
+        "value": "A3",
+        "attType": 1
+       }
+      ]
+     },
+     {
+      "type": "TEXT",
+      "handle": "ZT1",
+      "layer": "0",
+      "insert": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "value": "ZONE",
+      "height": 1
+     }
+    ]
+   },
+   {
+    "name": "LIGHT",
+    "record": "LT",
+    "base": {
+     "x": 0,
+     "y": 0
+    },
+    "entities": [
+     {
+      "type": "CIRCLE",
+      "handle": "LC1",
+      "layer": "0",
+      "center": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "radius": 2
+     },
+     {
+      "type": "TEXT",
+      "handle": "LT1",
+      "layer": "0",
+      "insert": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "value": "A3",
+      "height": 1
+     }
+    ]
+   },
+   {
+    "name": "LOOP",
+    "record": "LP",
+    "base": {
+     "x": 0,
+     "y": 0
+    },
+    "entities": [
+     {
+      "type": "INSERT",
+      "handle": "LP1",
+      "layer": "0",
+      "block": "LOOP",
+      "insert": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     }
+    ]
+   },
+   {
+    "name": "CC-SOCKET",
+    "record": "D",
+    "base": {
+     "x": 0,
+     "y": 0
+    },
+    "dynamic": {
+     "params": [
+      {
+       "kind": "visibility",
+       "label": "Type",
+       "states": [
+        {
+         "name": "Single",
+         "entities": [
+          "E1"
+         ]
+        },
+        {
+         "name": "Double",
+         "entities": [
+          "E1",
+          "E2"
+         ]
+        },
+        {
+         "name": "Outdoor",
+         "entities": [
+          "E2"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "entities": [
+     {
+      "handle": "E1",
+      "type": "POINT",
+      "layer": "0",
+      "position": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      }
+     },
+     {
+      "handle": "E2",
+      "type": "POINT",
+      "layer": "0",
+      "position": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      }
+     }
+    ]
+   },
+   {
+    "name": "*U5",
+    "record": "U5",
+    "dynamicOf": "D",
+    "base": {
+     "x": 0,
+     "y": 0
+    },
+    "entities": [
+     {
+      "handle": "z1",
+      "type": "POINT",
+      "layer": "0",
+      "position": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      }
+     },
+     {
+      "handle": "z2",
+      "invisible": true,
+      "type": "POINT",
+      "layer": "0",
+      "position": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      }
+     }
+    ]
+   },
+   {
+    "name": "*U6",
+    "record": "U6",
+    "dynamicOf": "D",
+    "base": {
+     "x": 0,
+     "y": 0
+    },
+    "entities": [
+     {
+      "handle": "q1",
+      "type": "POINT",
+      "layer": "0",
+      "position": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      }
+     },
+     {
+      "handle": "q2",
+      "type": "POINT",
+      "layer": "0",
+      "position": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      }
+     }
+    ]
+   },
+   {
+    "name": "*U7",
+    "record": "U7",
+    "base": {
+     "x": 0,
+     "y": 0
+    },
+    "entities": []
+   },
+   {
+    "name": "Receptacle",
+    "record": "DREC",
+    "base": {
+     "x": 0,
+     "y": 0
+    },
+    "entities": []
+   },
+   {
+    "name": "*U9",
+    "record": "U9",
+    "dynamicOf": "DREC",
+    "base": {
+     "x": 0,
+     "y": 0
+    },
+    "entities": []
+   },
+   {
+    "name": "base",
+    "record": "X",
+    "flags": 4,
+    "xrefPath": "C:\\projects\\Base.DWG",
+    "base": {
+     "x": 0,
+     "y": 0
+    },
+    "entities": []
+   }
+  ],
+  "layouts": [
+   {
+    "name": "K-101",
+    "handle": "L1",
+    "block": "P1",
+    "tabOrder": 1
+   }
+  ],
+  "objects": [],
+  "report": {
+   "notes": [],
+   "truncated": false
+  }
+ },
+ "xref_base": {
+  "version": "AC1032",
+  "header": {
+   "INSUNITS": 1
+  },
+  "tables": {
+   "layers": [
+    {
+     "name": "0",
+     "handle": "10"
+    },
+    {
+     "name": "A-DOOR",
+     "handle": "20",
+     "off": true
+    }
+   ]
+  },
+  "blocks": [
+   {
+    "name": "*Model_Space",
+    "record": "M",
+    "entities": [
+     {
+      "type": "INSERT",
+      "handle": "B1",
+      "layer": "A-DOOR",
+      "block": "DOOR",
+      "insert": {
+       "x": 0,
+       "y": 0,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     },
+     {
+      "type": "INSERT",
+      "handle": "B2",
+      "layer": "0",
+      "block": "DOOR",
+      "insert": {
+       "x": 10,
+       "y": 0,
+       "z": 0
+      },
+      "scale": {
+       "x": 1,
+       "y": 1,
+       "z": 1
+      },
+      "rotation": 0,
+      "attribs": []
+     }
+    ]
+   },
+   {
+    "name": "DOOR",
+    "record": "DR",
+    "base": {
+     "x": 0,
+     "y": 0
+    },
+    "entities": []
+   }
+  ],
+  "layouts": [],
+  "objects": [],
+  "report": {}
+ },
+ "hostile": {
+  "bigMINSERT": {
+   "version": "AC1032",
+   "header": {
+    "INSUNITS": 1
+   },
+   "tables": {
+    "layers": [
+     {
+      "name": "0"
+     }
+    ]
+   },
+   "layouts": [],
+   "blocks": [
+    {
+     "name": "*Model_Space",
+     "record": "M",
+     "entities": [
+      {
+       "type": "MINSERT",
+       "handle": "H",
+       "layer": "0",
+       "block": "P",
+       "insert": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+       },
+       "scale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+       },
+       "rotation": 0,
+       "attribs": [],
+       "cols": 1000000000.0,
+       "rows": 1000000000.0,
+       "colSpacing": 1,
+       "rowSpacing": 1
+      }
+     ]
+    },
+    {
+     "name": "P",
+     "record": "P",
+     "entities": []
+    }
+   ],
+   "objects": [],
+   "report": {}
+  },
+  "medMINSERT": {
+   "version": "AC1032",
+   "header": {
+    "INSUNITS": 1
+   },
+   "tables": {
+    "layers": [
+     {
+      "name": "0"
+     }
+    ]
+   },
+   "layouts": [],
+   "blocks": [
+    {
+     "name": "*Model_Space",
+     "record": "M",
+     "entities": [
+      {
+       "type": "MINSERT",
+       "handle": "H",
+       "layer": "0",
+       "block": "P",
+       "insert": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+       },
+       "scale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+       },
+       "rotation": 0,
+       "attribs": [],
+       "cols": 700,
+       "rows": 700,
+       "colSpacing": 1,
+       "rowSpacing": 1
+      }
+     ]
+    },
+    {
+     "name": "P",
+     "record": "P",
+     "entities": []
+    }
+   ],
+   "objects": [],
+   "report": {}
+  },
+  "odd": {
+   "version": "AC1032",
+   "header": {
+    "INSUNITS": 1
+   },
+   "tables": {
+    "layers": [
+     {
+      "name": "0"
+     }
+    ]
+   },
+   "layouts": [],
+   "blocks": [
+    {
+     "name": "*Model_Space",
+     "record": "M",
+     "entities": [
+      {
+       "type": "INSERT",
+       "handle": "H",
+       "layer": "0",
+       "block": "GONE",
+       "insert": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+       },
+       "scale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+       },
+       "rotation": 0,
+       "attribs": []
+      },
+      {
+       "type": "INSERT",
+       "handle": "H",
+       "layer": "0",
+       "block": "P",
+       "insert": {
+        "x": null,
+        "y": 0,
+        "z": 0
+       },
+       "scale": {
+        "x": 1,
+        "y": 1,
+        "z": 1
+       },
+       "rotation": 0,
+       "attribs": []
+      },
+      {
+       "type": "CIRCLE",
+       "layer": "0",
+       "center": {
+        "x": null,
+        "y": 0,
+        "z": 0
+       },
+       "radius": 1
+      },
+      {
+       "type": "TEXT",
+       "layer": "0",
+       "insert": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+       },
+       "value": "ok",
+       "height": 1
+      }
+     ]
+    }
+   ],
+   "objects": [],
+   "report": {}
+  },
+  "unknowns": {
+   "version": "AC1032",
+   "header": {
+    "INSUNITS": 1
+   },
+   "tables": {
+    "layers": [
+     {
+      "name": "0"
+     }
+    ]
+   },
+   "layouts": [],
+   "blocks": [
+    {
+     "name": "*Model_Space",
+     "record": "M",
+     "entities": [
+      {
+       "type": "UNKNOWN",
+       "layer": "0",
+       "className": "AcDbProxyThing"
+      },
+      {
+       "type": "UNKNOWN",
+       "layer": "0",
+       "className": "AcDbProxyThing"
+      },
+      {
+       "type": "WIPEOUT",
+       "layer": "0"
+      },
+      {
+       "type": "CIRCLE",
+       "layer": "0",
+       "center": {
+        "x": 1,
+        "y": 1,
+        "z": 0
+       },
+       "radius": 1
+      }
+     ]
+    }
+   ],
+   "objects": [],
+   "report": {}
+  }
+ },
+ "sp_entities": [
+  {
+   "type": "LINE",
+   "layer": "0",
+   "start": {
+    "x": 0,
+    "y": 0
+   },
+   "end": {
+    "x": 10,
+    "y": 20
+   }
+  },
+  {
+   "type": "CIRCLE",
+   "layer": "0",
+   "center": {
+    "x": 5,
+    "y": 6,
+    "z": 0
+   },
+   "radius": 1
+  },
+  {
+   "type": "LWPOLYLINE",
+   "layer": "0",
+   "vertices": [
+    {
+     "x": 0,
+     "y": 0
+    },
+    {
+     "x": 10,
+     "y": 20
+    }
+   ]
+  },
+  {
+   "type": "TEXT",
+   "layer": "0",
+   "insert": {
+    "x": 3,
+    "y": 4
+   },
+   "value": "x"
+  },
+  {
+   "type": "SOLID",
+   "layer": "0",
+   "points": [
+    {
+     "x": 0,
+     "y": 0
+    },
+    {
+     "x": 10,
+     "y": 0
+    },
+    {
+     "x": 10,
+     "y": 10
+    },
+    {
+     "x": 0,
+     "y": 10
+    }
+   ]
+  },
+  {
+   "type": "SPLINE",
+   "layer": "0",
+   "fit": [
+    {
+     "x": 0,
+     "y": 0
+    },
+    {
+     "x": 10,
+     "y": 10
+    }
+   ]
+  },
+  {
+   "type": "SPLINE",
+   "layer": "0",
+   "control": [
+    {
+     "x": 0,
+     "y": 0
+    },
+    {
+     "x": 10,
+     "y": 10
+    }
+   ]
+  },
+  {
+   "type": "HATCH",
+   "layer": "0",
+   "loops": [
+    {
+     "polyline": {
+      "vertices": [
+       {
+        "x": 0,
+        "y": 0
+       },
+       {
+        "x": 10,
+        "y": 10
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "type": "HATCH",
+   "layer": "0",
+   "loops": [
+    {
+     "edges": [
+      {
+       "start": {
+        "x": 0,
+        "y": 0
+       },
+       "end": {
+        "x": 10,
+        "y": 10
+       }
+      },
+      {
+       "start": {
+        "x": 0,
+        "y": 20
+       },
+       "end": {
+        "x": 10,
+        "y": 30
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "type": "LEADER",
+   "layer": "0",
+   "vertices": [
+    {
+     "x": 2,
+     "y": 2
+    },
+    {
+     "x": 8,
+     "y": 4
+    }
+   ]
+  },
+  {
+   "type": "DIMENSION",
+   "layer": "0",
+   "textMid": {
+    "x": 7,
+    "y": 8
+   }
+  },
+  {
+   "type": "DIMENSION",
+   "layer": "0",
+   "defPoint": {
+    "x": 9,
+    "y": 10
+   }
+  },
+  {
+   "type": "MULTILEADER",
+   "layer": "0",
+   "context": {
+    "text": {
+     "location": {
+      "x": 4,
+      "y": 5
+     }
+    }
+   }
+  },
+  {
+   "type": "MULTILEADER",
+   "layer": "0",
+   "context": {
+    "block": {
+     "location": {
+      "x": 6,
+      "y": 7
+     }
+    }
+   }
+  },
+  {
+   "type": "ARC",
+   "layer": "0",
+   "center": {
+    "x": 1,
+    "y": 2
+   },
+   "radius": 3
+  },
+  {
+   "type": "POINT",
+   "layer": "0",
+   "position": {
+    "x": 5,
+    "y": 5
+   }
+  },
+  {
+   "type": "INSERT",
+   "layer": "0",
+   "insert": {
+    "x": 1,
+    "y": 2
+   }
+  }
+ ],
+ "rt_entities": [
+  {
+   "type": "TEXT",
+   "value": "A3"
+  },
+  {
+   "type": "TEXT",
+   "value": "%%c50 %%d %%p95"
+  },
+  {
+   "type": "TEXT",
+   "value": "\\U+00E9t\u00e9"
+  },
+  {
+   "type": "MTEXT",
+   "value": "{\\fArial;LINE1\\PLine2}"
+  },
+  {
+   "type": "MTEXT",
+   "value": "A\\~B\\S1/2;#  C"
+  },
+  {
+   "type": "ATTRIB",
+   "attType": 1,
+   "value": "Hello"
+  },
+  {
+   "type": "ATTRIB",
+   "attType": 2,
+   "value": "{\\rtf1 Hi\\Pthere}",
+   "mtext": {
+    "value": "{\\rtf1 Hi\\Pthere}"
+   }
+  },
+  {
+   "type": "ATTRIB",
+   "attType": 5,
+   "mtext": {
+    "value": "M1\\PM2"
+   }
+  },
+  {
+   "type": "MULTILEADER",
+   "context": {
+    "text": {
+     "label": "FOO\\PBAR"
+    }
+   }
+  },
+  {
+   "type": "CIRCLE"
+  }
+ ],
+ "units_models": [
+  {},
+  {
+   "header": {}
+  },
+  {
+   "header": {
+    "INSUNITS": 1
+   }
+  },
+  {
+   "header": {
+    "INSUNITS": 2
+   }
+  },
+  {
+   "header": {
+    "INSUNITS": 4
+   }
+  },
+  {
+   "header": {
+    "INSUNITS": 6
+   }
+  },
+  {
+   "header": {
+    "INSUNITS": 10
+   }
+  },
+  {
+   "header": {
+    "INSUNITS": 14
+   }
+  },
+  {
+   "header": {
+    "INSUNITS": 21
+   }
+  },
+  {
+   "header": {
+    "INSUNITS": 0
+   }
+  },
+  {
+   "header": {
+    "INSUNITS": 99
+   }
+  },
+  {
+   "header": {
+    "INSUNITS": "4"
+   }
+  },
+  {
+   "header": {
+    "INSUNITS": null
+   }
+  },
+  {
+   "header": {
+    "INSUNITS": 13
+   }
+  },
+  {
+   "header": {
+    "INSUNITS": -2
+   }
+  }
+ ],
+ "block_queries": [
+  {
+   "names": [
+    "SHELF-18X48"
+   ]
+  },
+  {
+   "names": [
+    "SHELF-18X48"
+   ],
+   "hidden": "include"
+  },
+  {
+   "names": [
+    "shelf-18x48"
+   ]
+  },
+  {
+   "names": [
+    "TABLE-30X60"
+   ],
+   "nested": "top"
+  },
+  {
+   "names": [
+    "TABLE-30X60"
+   ],
+   "nested": "inside"
+  },
+  {
+   "names": [
+    "TABLE-30X60"
+   ]
+  },
+  {
+   "names": [
+    "SINK-3COMP"
+   ]
+  },
+  {
+   "names": [
+    "SINK-3COMP"
+   ],
+   "nested": "top"
+  },
+  {
+   "names": [
+    "PREP-ZONE"
+   ]
+  },
+  {
+   "names": [
+    "POST"
+   ]
+  },
+  {
+   "names": [
+    "SHELF-18X48"
+   ],
+   "layers": [
+    "K-EQPM"
+   ]
+  },
+  {
+   "names": [
+    "SHELF-18X48"
+   ],
+   "layers": [
+    "K-OLD"
+   ]
+  },
+  {
+   "names": [
+    "SHELF-18X48"
+   ],
+   "layers": [
+    "K-OLD"
+   ],
+   "hidden": "include"
+  },
+  {
+   "names": [
+    "NO-SUCH-BLOCK"
+   ]
+  },
+  {
+   "names": [
+    "TABLE-30X60"
+   ],
+   "nested": "all"
+  },
+  {
+   "names": [
+    "CC-SOCKET"
+   ]
+  },
+  {
+   "names": [
+    "CC-SOCKET"
+   ],
+   "variant": "Single"
+  },
+  {
+   "names": [
+    "CC-SOCKET"
+   ],
+   "variant": "Double"
+  },
+  {
+   "names": [
+    "CC-SOCKET"
+   ],
+   "variant": "Outdoor"
+  },
+  {
+   "names": [
+    "CC-SOCKET"
+   ],
+   "variant": "Triple"
+  },
+  {
+   "names": [
+    "Receptacle"
+   ]
+  },
+  {
+   "names": [
+    "Receptacle"
+   ],
+   "variant": ""
+  },
+  {
+   "name": "POST"
+  },
+  {
+   "names": [
+    "LIGHT"
+   ]
+  },
+  {
+   "names": [
+    "LOOP"
+   ]
+  }
+ ],
+ "shape_queries": [
+  {
+   "layer": "E-LITE",
+   "type": "CIRCLE"
+  },
+  {
+   "layer": "e-lite",
+   "type": "circle"
+  },
+  {
+   "layer": "A-WALL",
+   "type": "LINE"
+  },
+  {
+   "layer": "A-WALL",
+   "type": "LWPOLYLINE"
+  },
+  {
+   "type": "CIRCLE"
+  },
+  {
+   "type": "AcDbProxyThing"
+  },
+  {
+   "layer": "E-LITE",
+   "type": "CIRCLE",
+   "inside": "MODEL"
+  },
+  {
+   "layer": "A-HIDDEN",
+   "type": "LINE"
+  },
+  {
+   "layer": "A-HIDDEN",
+   "type": "LINE",
+   "hidden": "include"
+  },
+  {
+   "type": "TEXT"
+  }
+ ],
+ "text_queries": [
+  {
+   "text": "A3"
+  },
+  {
+   "text": "A3",
+   "attribute": "ITEM"
+  },
+  {
+   "text": "C7",
+   "attribute": "KCL-ITEM"
+  },
+  {
+   "text": "B1"
+  },
+  {
+   "text": "b1"
+  },
+  {
+   "text": "b1",
+   "caseSensitive": true
+  },
+  {
+   "text": "FREEZER",
+   "mode": "contains"
+  },
+  {
+   "text": "ROOM",
+   "mode": "word"
+  },
+  {
+   "text": "OOM",
+   "mode": "word"
+  },
+  {
+   "text": ""
+  },
+  {
+   "text": "LINE1",
+   "mode": "contains"
+  },
+  {
+   "text": "LINE1 LINE2"
+  },
+  {
+   "text": "A3",
+   "attribute": "KCL-ITEM"
+  },
+  {
+   "text": "HIDDEN"
+  },
+  {
+   "text": "HIDDEN",
+   "hidden": "include"
+  },
+  {
+   "text": "50",
+   "mode": "contains"
+  },
+  {
+   "text": "ZONE"
+  }
+ ]
+}
