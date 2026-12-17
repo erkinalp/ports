@@ -592,3 +592,29 @@ pub fn can_start(role: &str, students: usize) -> Result<(), &'static str> {
     }
     Ok(())
 }
+
+/// `hex(b)`: the lower-case hex of bytes.
+pub fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// `unhex(s)`: exactly 64 lower-case hex characters → 32 bytes; None for anything else.
+pub fn unhex(s: &str) -> Option<[u8; 32]> {
+    if s.len() != 64 || !s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+        return None;
+    }
+    let mut out = [0u8; 32];
+    for (i, slot) in out.iter_mut().enumerate() {
+        *slot = u8::from_str_radix(&s[i * 2..i * 2 + 2], 16).ok()?;
+    }
+    Some(out)
+}
+
+/// The room key for a student and a direction: the other side's public key is the 64-char hex `cls.pk` in their
+/// presence; the key is `pair_key` over this window's secret key, that public key, the session, the room `s<student>`
+/// and the direction (`s` or `t`).
+pub fn room_key(sk: &[u8; 32], student_c: f64, dir: &str, session: &str, other_presence: Option<&Value>) -> Option<[u8; 32]> {
+    let pk = other_presence.and_then(|p| p.get("cls")).and_then(|c| c.get("pk")).and_then(Value::as_str)?;
+    let other = unhex(pk)?;
+    Some(pair_key(sk, &other, session, &room_of(student_c), dir))
+}
