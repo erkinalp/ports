@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: temperature field
+
+- **Temperature helpers and item field (FP14.takeoffcraft.84).** `units::parse_temp`/`format_temp` use
+  `unittable::parse_to`/`format` for °C/°F/K/°R (bare °C, `temp.err.*`, one-decimal formats); `item_field("temp")`
+  stores `tempK`; `temp.*`/`item.f.temp`/`undo.item.temp` EN/ES keys added. `item_note` tests 3 pass; UI check clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: item quantity/area/note fields
 
 - **Typed item fields (FP14.takeoffcraft.83).** `TakeoffMode::item_field` now handles `qty`/`given` (0..=1e12, comma
