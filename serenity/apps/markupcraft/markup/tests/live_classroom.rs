@@ -56,3 +56,14 @@ fn class_store_tracks_rooms_snapshots_and_thumbs() {
     s.forget("s1");
     assert!(s.copy("s1").is_null());
 }
+
+#[test]
+fn marker_bytes_match_the_msgpack_map() {
+    use cc_markup::live_classroom::{is_marker, marker_bytes};
+    assert_eq!(marker_bytes(), vec![0x81, 0xa3, b'c', b'l', b's', 0x01]);
+    assert!(is_marker(&marker_bytes()));
+    assert!(!is_marker(&[0x81, 0xa3, b'c', b'l', b's', 0x02]));
+    assert!(!is_marker(&[0x81, 0xa3, b'c', b'l', b's']));
+    assert!(!is_marker(&[0x80]));
+    assert!(!is_marker(&vec![0u8; 65]));
+}

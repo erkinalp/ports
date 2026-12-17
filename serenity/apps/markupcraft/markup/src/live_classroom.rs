@@ -303,3 +303,79 @@ impl ClassStore {
         self.rooms.clear();
     }
 }
+
+/// `markerBytes()`: msgpack `{ cls: 1 }` — the host's snapshot marker for a class room.
+pub fn marker_bytes() -> Vec<u8> {
+    vec![0x81, 0xa3, b'c', b'l', b's', 0x01]
+}
+
+fn read_str(b: &[u8], i: &mut usize) -> Option<String> {
+    let n = match *b.get(*i)? {
+        x @ 0xa0..=0xbf => {
+            *i += 1;
+            (x & 0x1f) as usize
+        }
+        0xd9 => {
+            let n = *b.get(*i + 1)? as usize;
+            *i += 2;
+            n
+        }
+        0xda => {
+            let n = u16::from_be_bytes([*b.get(*i + 1)?, *b.get(*i + 2)?]) as usize;
+            *i += 3;
+            n
+        }
+        0xdb => {
+            let n = u32::from_be_bytes([*b.get(*i + 1)?, *b.get(*i + 2)?, *b.get(*i + 3)?, *b.get(*i + 4)?]) as usize;
+            *i += 5;
+            n
+        }
+        _ => return None,
+    };
+    let s = std::str::from_utf8(b.get(*i..*i + n)?).ok()?.to_string();
+    *i += n;
+    Some(s)
+}
+
+fn read_int(b: &[u8], i: &mut usize) -> Option<i64> {
+    let x = *b.get(*i)?;
+    *i += 1;
+    Some(match x {
+        0x00..=0x7f => i64::from(x),
+        0xcc => {
+            let v = *b.get(*i)?;
+            *i += 1;
+            i64::from(v)
+        }
+        0xcd => {
+            let n = u16::from_be_bytes([*b.get(*i)?, *b.get(*i + 1)?]);
+            *i += 2;
+            i64::from(n)
+        }
+        0xce => {
+            let n = u32::from_be_bytes([*b.get(*i)?, *b.get(*i + 1)?, *b.get(*i + 2)?, *b.get(*i + 3)?]);
+            *i += 4;
+            i64::from(n)
+        }
+        0xff => -1,
+        _ => return None,
+    })
+}
+
+/// `isMarker(bytes)`: ≤ 64 bytes, msgpack map `{ cls: 1 }` only.
+pub fn is_marker(b: &[u8]) -> bool {
+    if b.len() < 3 || b.len() > 64 {
+        return false;
+    }
+    let mut i = 0usize;
+    if b.first() != Some(&0x81) {
+        return false;
+    }
+    i += 1;
+    let Some(k) = read_str(b, &mut i) else { return false };
+    if k != "cls" {
+        return false;
+    }
+    let Some(v) = read_int(b, &mut i) else { return false };
+    v == 1 && i == b.len()
+}
