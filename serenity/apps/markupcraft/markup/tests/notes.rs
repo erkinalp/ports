@@ -97,3 +97,14 @@ fn notes_visibility_defaults_on_and_stores_zero() {
     assert_eq!(notes_shown_setting(true), None);
     assert_eq!(notes_shown_setting(false), Some("0"));
 }
+
+#[test]
+fn clean_copy_drops_notes_and_private_notes() {
+    use cc_markup::notes::clean_copy;
+    let n = markup_from_value(&json!({"type":"note","scope":"note","text":"x"}));
+    let p = markup_from_value(&json!({"type":"note","scope":"private","text":"y"}));
+    let r = markup_from_value(&json!({"type":"note","text":"z"}));
+    let out = clean_copy(&[n, p, r]);
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0].text, "z");
+}

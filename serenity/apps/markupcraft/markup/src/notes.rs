@@ -113,3 +113,8 @@ pub fn notes_shown(stored: Option<&str>) -> bool {
 pub fn notes_shown_setting(shown: bool) -> Option<&'static str> {
     if shown { None } else { Some("0") }
 }
+
+/// "Save a clean copy": the markups without notes or private notes (the ones that may leave the app).
+pub fn clean_copy(markups: &[Markup]) -> Vec<Markup> {
+    markups.iter().filter(|m| !is_note_markup(m)).cloned().collect()
+}
