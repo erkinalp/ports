@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave document state
+
+- **Autosave document state (FP14.takeoffcraft.160).** `autosave::TakeoffDoc` is the takeoff's autosave document over a
+  [`Store`]: the timing state, the journal, the meta and the recovery record/base state; `changed` gives the wait,
+  `save` writes now (the journal write, then the revision marked saved), `rename`, `clean` (the copy goes) and `close`
+  (clean, then closed). A new autosave test (21 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the host's
+  timers, model change hook and recovery dialog.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: journal write driver
 
 - **Autosave journal write driver (FP14.takeoffcraft.159).** `autosave::{put_big, put_big_with, get_big, del_big,

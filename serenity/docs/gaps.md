@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Autosave document state, done (FP14.takeoffcraft.160).** `TakeoffDoc` (changed/save/rename/clean/close over a
+  Store); 21 autosave tests pass. Open: the host's timers, model change hook and recovery dialog.
+
 - **Autosave journal write driver, done (FP14.takeoffcraft.159).** `write_journal` over a `Store` (base or delta, big
   payload parts, old data cleanup, commit last), `put_big`/`get_big`/`del_big`/`del_record`; 20 autosave tests pass.
   Open: the document's timers and model change hooks.
