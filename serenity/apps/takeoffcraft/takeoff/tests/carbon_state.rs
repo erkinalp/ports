@@ -39,3 +39,18 @@ fn review_seen_tracks_the_mark_print() {
     assert!(!t.mark_seen(&id), "second click is not a new print");
     assert_eq!(t.state.get("reviewed").and_then(|r| r.get(&id)).and_then(|v| v.as_str()).is_some(), true);
 }
+
+#[test]
+fn supply_survives_the_project_and_clears() {
+    use cc_takeoff::model::{Takeoff, project_json, read_project};
+    use serde_json::{Value, json};
+    let mut t = Takeoff::default();
+    let sup = json!({"v":1,"leadDays":14,"sources":[{"name":"a.csv","at":"2026-12-17T00:00:00Z","rows":[{"name":"Door","unit":"EA","stock":5}]}],"ignore":[]});
+    t.set_supply(&sup, "test").unwrap();
+    let saved = project_json(&t.state, "2026-12-17T00:00:00Z");
+    assert!(saved.get("supply").is_some());
+    let back = read_project(&saved).unwrap();
+    assert_eq!(back.state.get("supply").and_then(|v| v.get("sources")).and_then(Value::as_array).map(|a| a.len()), Some(1));
+    t.set_supply(&Value::Null, "clear").unwrap();
+    assert!(t.state.get("supply").is_none());
+}

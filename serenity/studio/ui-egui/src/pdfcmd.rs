@@ -206,6 +206,32 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
             format!("Carbon factors: {n} rows imported{}", if skipped > 0 { format!(", {skipped} skipped") } else { String::new() });
         return Ok(());
     }
+    if id == "takeoff.supply"
+        && let Some(path) = name.strip_prefix("import:")
+    {
+        // a supplier's stock/lead CSV, read through the host and joined to the project's supply sources
+        let read = app.services.read_path.as_mut().ok_or("takeoff.supply: reading files is not available here")?;
+        let f = read(path)?;
+        let text = String::from_utf8(f.bytes).map_err(|_| "takeoff.supply: the file is not text")?;
+        let parsed = cc_takeoff::supply::read_supply_csv(&text);
+        let rows = parsed.get("rows").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        if rows.is_empty() {
+            return Err(format!(
+                "takeoff.supply: {} has no stock rows ({})",
+                f.name,
+                parsed.get("error").and_then(|v| v.as_str()).unwrap_or("empty")
+            ));
+        }
+        let p = app.pdf.as_mut().ok_or("takeoff.supply: open a PDF first")?;
+        p.sync_takeoff();
+        let state = p.takeoff.tk.state.clone();
+        let est = cc_takeoff::model::base_estimate(&state).to_json();
+        let src = serde_json::json!({"name": f.name, "at": cc_takeoff::bids_ui::to_iso(cc_clock::now_ms()), "rows": rows});
+        let res = cc_takeoff::supply::add_source(state.get("supply"), &src, Some(&est));
+        p.takeoff.tk.set_supply(&res.supply, &cc_takeoff::i18n::t("eg51.undo.import"))?;
+        p.takeoff.message = format!("Supply: {} rows kept, {} dropped, {} matched.", res.kept, res.dropped, res.matched);
+        return Ok(());
+    }
     if id == "takeoff.quantities" || id == "takeoff.tagqty" {
         // a quantities file / a tag-schedule CSV, read through the host and imported into the open takeoff
         let path = name.strip_prefix("import:").or_else(|| name.strip_prefix("open:")).ok_or("takeoff.quantities: name = import:PATH")?;
@@ -355,6 +381,31 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
                 }
             };
             tk.set_tool(tool);
+            Ok(())
+        }
+        "takeoff.supply" => {
+            let (k, _rest) = name.as_str().split_once(':').unwrap_or((name.as_str(), ""));
+            match k {
+                "check" => {
+                    let state = p.takeoff.tk.state.clone();
+                    let est = cc_takeoff::model::base_estimate(&state).to_json();
+                    let supply = state.get("supply").cloned().unwrap_or_else(cc_takeoff::supply::empty_supply);
+                    let res = cc_takeoff::supply::check(&est, &supply);
+                    let n = |k: &str| res.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    p.takeoff.message = format!(
+                        "Supply check: {} short, {} late, {} unknown, {} unit, {} unmatched.",
+                        n("short"),
+                        n("late"),
+                        n("unknown"),
+                        n("unit"),
+                        n("unmatched")
+                    );
+                }
+                "clear" => {
+                    p.takeoff.tk.set_supply(&serde_json::Value::Null, &cc_takeoff::i18n::t("eg51.undo.clear"))?;
+                }
+                other => return Err(format!("takeoff.supply: unknown action {other} (check, clear, import:PATH)")),
+            }
             Ok(())
         }
         "takeoff.carbon" => {

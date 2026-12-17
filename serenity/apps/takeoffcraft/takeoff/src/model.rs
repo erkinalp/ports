@@ -971,6 +971,7 @@ pub fn read_project(json: &Value) -> Result<Read, String> {
     // MW.354: the quantities before the last revision move (optional key; untrusted)
     let qchg = crate::qchanges::clean_qchg(j.get("qchg").unwrap_or(&Value::Null));
     let carbon = crate::carbon::read_carbon(j.get("carbon").unwrap_or(&Value::Null));
+    let supply = crate::supply::read_supply(j.get("supply").unwrap_or(&Value::Null));
     if let Value::Object(st) = &mut state {
         st.insert("name".into(), s(if name.is_empty() { "Takeoff".to_string() } else { name }));
         st.insert("files".into(), Value::Array(files));
@@ -993,6 +994,9 @@ pub fn read_project(json: &Value) -> Result<Read, String> {
         }
         if let Some(c) = carbon {
             st.insert("carbon".into(), c);
+        }
+        if let Some(sup) = supply {
+            st.insert("supply".into(), sup);
         }
     }
     Ok(Read { state, warnings })
@@ -2984,6 +2988,9 @@ pub fn project_json(st: &Value, saved_at: &str) -> Value {
     if let Some(c) = st.get("carbon").filter(|v| jv::truthy(Some(v))) {
         o.insert("carbon".into(), crate::carbon::write_carbon(c));
     }
+    if let Some(sup) = st.get("supply").filter(|v| jv::truthy(Some(v))) {
+        o.insert("supply".into(), crate::supply::write_supply(sup));
+    }
     if let Some(v) = st.get("items") {
         o.insert("items".into(), v.clone());
     }
@@ -3127,5 +3134,21 @@ impl Takeoff {
             .and_then(|r| r.get(&id))
             .and_then(|v| v.as_str())
             .is_some_and(|s| s == crate::estimate_signoff::mark_sig(m))
+    }
+}
+
+impl Takeoff {
+    /// Replace/clear the supplier stock record (optional project key `supply`) in one undo step.
+    pub fn set_supply(&mut self, raw: &Value, label: &str) -> Res<bool> {
+        let clean = if jv::truthy(Some(raw)) { crate::supply::read_supply(raw) } else { None };
+        self.change(label, |s| {
+            if let Some(sup) = clean {
+                st_obj(s).insert("supply".into(), sup);
+            } else if let Some(o) = s.as_object_mut() {
+                o.remove("supply");
+            }
+            Ok(Ch::Commit(true))
+        })?;
+        Ok(true)
     }
 }
