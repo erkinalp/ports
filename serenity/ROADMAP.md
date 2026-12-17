@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.166: MarkupCraft onUnitsChange keeps the calibration unit valid; lib check clean.
 - 2026-12-17 FP14.markupcraft.165: MarkupCraft's live people presence line; lib check clean.
 - 2026-12-17 FP14.markupcraft.164: MarkupCraft's content-clip clean and paste helpers; test passes.
 - 2026-12-17 FP14.markupcraft.163: MarkupCraft's adopt-from-host notes; 9 notes tests pass.
