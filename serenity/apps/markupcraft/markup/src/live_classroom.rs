@@ -618,3 +618,24 @@ pub fn room_key(sk: &[u8; 32], student_c: f64, dir: &str, session: &str, other_p
     let other = unhex(pk)?;
     Some(pair_key(sk, &other, session, &room_of(student_c), dir))
 }
+
+/// `isOwn(o)`: this edit's `x` is one of `keep` and its direction `d` is this window's shared direction.
+pub fn is_own(o: Option<&Value>, keep: &[f64], shared_dir: &str) -> bool {
+    let Some(o) = o else { return false };
+    let x = o.get("x").and_then(Value::as_f64).filter(|x| *x != 0.0);
+    let mine = x.is_some_and(|x| keep.iter().any(|k| *k == x));
+    mine && o.get("d").and_then(Value::as_str) == Some(shared_dir)
+}
+
+/// The class-room wrapper's `validate(ops)`: a list with class ops is judged by `check_wire_ops` alone; in an
+/// ordinary session a list without class ops goes to the app's own verdict (`inner`).
+pub fn validate_ops(mode_off: bool, ops: &[Value], inner: Option<String>) -> Option<String> {
+    let has_cls = ops.iter().any(|o| is_cls_op(Some(o)));
+    if mode_off && !has_cls && inner.is_some() {
+        return inner;
+    }
+    if has_cls {
+        return check_wire_ops(&Value::Array(ops.to_vec())).map(str::to_string);
+    }
+    inner
+}
