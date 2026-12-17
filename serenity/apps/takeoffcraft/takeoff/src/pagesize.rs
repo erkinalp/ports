@@ -233,3 +233,16 @@ pub fn page_size_rows(sheets: &[SizeSheet]) -> Vec<serde_json::Value> {
         })
         .collect()
 }
+
+/// `sizeName(z)`: the paper name, or the custom word.
+pub fn size_name(info: &PageSize, custom: &str) -> String {
+    info.name.map(str::to_string).unwrap_or_else(|| custom.to_string())
+}
+
+/// `sizeNameOrient(z)`: `psize.named` with the name and the orientation word.
+pub fn size_name_orient(info: &PageSize, custom: &str, orient: &str) -> String {
+    crate::i18n::tf(
+        "psize.named",
+        &[("name", crate::i18n::F::S(size_name(info, custom))), ("orient", crate::i18n::F::S(orient.to_string()))],
+    )
+}

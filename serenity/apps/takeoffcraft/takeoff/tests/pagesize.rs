@@ -104,3 +104,14 @@ fn page_size_rows_links_groups_and_marks_odd() {
     assert_eq!(rows[0].get("page").and_then(|v| v.as_i64()), Some(1));
     assert!((rows[0].get("wMm").and_then(|v| v.as_f64()).unwrap_or(0.0) - 210.0).abs() < 0.1);
 }
+
+#[test]
+fn size_names_use_the_named_or_custom_words() {
+    use cc_takeoff::pagesize::*;
+    let a4 = page_size(595.28, 841.89, 1.0, 2.0);
+    assert_eq!(size_name(&a4, "Custom"), "A4");
+    let custom = page_size(700.0, 900.0, 1.0, 2.0);
+    assert_eq!(size_name(&custom, "Custom"), "Custom");
+    let s = size_name_orient(&a4, "Custom", "Portrait");
+    assert!(s.contains("A4") && s.contains("Portrait"));
+}
