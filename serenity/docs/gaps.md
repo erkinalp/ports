@@ -574,6 +574,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Live presence/follow pure helpers, done (FP14.markupcraft.83).** `live_presence.rs` and `live_follow.rs` with
+  node-oracle tests (2 pass). Open: the DOM/canvas attach and classroom/crypto wiring.
 - **Download file name, done (FP14.markupcraft.82).** `uiutil::download_name` matches the JS replacement rule; test
   passes. `download` itself remains the browser/desktop host action.
 - **Reply author prompt, done (FP14.markupcraft.81).** `field_reply_offering_author`/`pending_reply` reuse the

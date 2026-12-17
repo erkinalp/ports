@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: live presence/follow pure helpers
+
+- **Live presence and follow models (FP14.markupcraft.83).** `live_presence.rs` ports `live-presence.js`'s pure parts
+  (`PEOPLE`, `person_colour`, `clean_name`, `cap_boxes`, `presence_body`, `read_presence`, `points_box`, `box_rect`,
+  `ease`) and `live_follow.rs` ports `view_body`, `fit_units`, `same2d`, `same3d`, `ago_key`; node-oracle tests in
+  `tests/live_presence.rs` pass. Open: the DOM/canvas attach and classroom/crypto wiring.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: download file-name helper
 
 - **`download`'s file name (FP14.markupcraft.82).** `uiutil::download_name` replaces runs of `\ / : * ? " < > |`
