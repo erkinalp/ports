@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: typed-length arithmetic
+
+- **Length arithmetic in the typed boxes (FP14.takeoffcraft.74).** `units::parse_length` now calls `lencalc::calc`
+  when `has_arithmetic` sees operators/functions (`4+7/16`, `12'6" + 3/4"`, `(24'-0")/3`, `2*450mm`), with the first
+  length as atom, the default unit as the plain factor, and the `calc.err.*` messages; single lengths keep the fast
+  path. `calc.err.*`/`len.err.*` EN/ES keys added; test `tests/item_note.rs` now covers the formulas, division and
+  area refusals.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: sign-off and hand-over UI
 
 - **Sign-off UI and commands (FP14.takeoffcraft.70).** `takeoffsignoff.rs`: the no-rate count, signed line, Clear / Hand
