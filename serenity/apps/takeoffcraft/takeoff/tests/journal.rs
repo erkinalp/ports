@@ -20,13 +20,15 @@ fn the_journal() {
     assert_eq!(b.data["v"], 1);
     assert_eq!(b.data["chunks"].as_array().map(|a| a.len()), Some(split(&state, &spec).len() + 1));
     assert_eq!(b.size, 148.0);
-    assert_eq!(b.data["meta"]["name"], "Tower");
+    assert_eq!(b.meta.as_ref().and_then(|m| m.get("name")).and_then(Value::as_str), Some("Tower"));
+    assert!(b.data.get("meta").is_none());
     commit_base(&mut h, b.rev);
     assert!(h.dirty.is_empty());
     state["name"] = json!("Tower 2");
     assert!(h.commit(&state, "Rename", None, false).unwrap_or(None).is_some());
     let d = delta(&h, Some(&meta)).unwrap_or_else(|| panic!("delta"));
-    assert_eq!(stringify(&d.data), r#"{"kind":"chunks-delta","v":1,"set":[["k:name","\"Tower 2\""]],"del":[],"meta":{"name":"Tower"}}"#);
+    assert_eq!(stringify(&d.data), r#"{"kind":"chunks-delta","v":1,"set":[["k:name","\"Tower 2\""]],"del":[]}"#);
+    assert_eq!(d.meta.as_ref().and_then(|m| m.get("name")).and_then(Value::as_str), Some("Tower"));
     assert_eq!(d.size, 18.0);
     commit_delta(&mut h, &d.taken);
     assert!(h.dirty.is_empty());

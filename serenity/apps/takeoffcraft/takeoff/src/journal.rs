@@ -21,6 +21,8 @@ pub struct BaseOut {
     pub data: Value,
     pub size: f64,
     pub rev: f64,
+    /// `meta()` is stored beside the copy (the index record's `meta`), not inside `data` (as `journal.js`'s base())
+    pub meta: Option<Value>,
 }
 
 /// Every chunk, for a base copy. Call `commit_base(rev)` on the result once it is written.
@@ -31,10 +33,7 @@ pub fn base(h: &ChunkHistory, meta: Option<&Value>) -> BaseOut {
     m.insert("kind".into(), Value::from(BASE));
     m.insert("v".into(), Value::from(1));
     m.insert("chunks".into(), Value::Array(chunks));
-    if let Some(meta) = meta {
-        m.insert("meta".into(), meta.clone());
-    }
-    BaseOut { data: Value::Object(m), size: t.bytes, rev: t.rev }
+    BaseOut { data: Value::Object(m), size: t.bytes, rev: t.rev, meta: meta.cloned() }
 }
 
 /// What changed since the last write (None when nothing did). Call `commit_delta(taken)` once it is written.
@@ -42,6 +41,8 @@ pub struct DeltaOut {
     pub data: Value,
     pub size: f64,
     pub taken: Vec<(String, f64)>,
+    /// `meta()` beside the copy, not inside `data` (as `journal.js`'s delta())
+    pub meta: Option<Value>,
 }
 
 pub fn delta(h: &ChunkHistory, meta: Option<&Value>) -> Option<DeltaOut> {
@@ -53,10 +54,7 @@ pub fn delta(h: &ChunkHistory, meta: Option<&Value>) -> Option<DeltaOut> {
     m.insert("v".into(), Value::from(1));
     m.insert("set".into(), Value::Array(set));
     m.insert("del".into(), Value::Array(del));
-    if let Some(meta) = meta {
-        m.insert("meta".into(), meta.clone());
-    }
-    Some(DeltaOut { data: Value::Object(m), size: d.bytes, taken: d.taken })
+    Some(DeltaOut { data: Value::Object(m), size: d.bytes, taken: d.taken, meta: meta.cloned() })
 }
 
 pub fn commit_base(h: &mut ChunkHistory, rev: f64) {
