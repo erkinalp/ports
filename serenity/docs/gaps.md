@@ -574,6 +574,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **uid helper, done (FP14.markupcraft.93).** `util::uid_from` UUID/base-36 join; test passes. Open: host UUID/random
+  source and DOM download action.
 - **Split-view state, done (FP14.markupcraft.92).** `Split` layout/active/saved with `set`/`activate`; 2 tests pass.
   Open: the stage DOM and crisp painting.
 - **Assertion verification, done (FP14.markupcraft.91).** `verify_assertion` + `ASSERTION_KEYS` with Ed25519

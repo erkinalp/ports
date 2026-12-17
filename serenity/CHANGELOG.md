@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: uid helper
+
+- **uid join/clock helper (FP14.markupcraft.93).** `util::uid_from(prefix, uuid, now_ms, random36)` joins a host UUID or
+  the `id` + `Date.now().toString(36)` + base-36 fraction fallback; a test passes. Open: the host's UUID / random
+  source and the DOM download action.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: split-view state
 
 - **Split-view state machine (FP14.markupcraft.92).** `viewports::Split` holds layout (single|four), the active pane and
