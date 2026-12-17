@@ -386,6 +386,8 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
         "takeoff.supply" => {
             let (k, _rest) = name.as_str().split_once(':').unwrap_or((name.as_str(), ""));
             match k {
+                "open" => p.takeoff.supply.open = true,
+                "close" => p.takeoff.supply.open = false,
                 "check" => {
                     let state = p.takeoff.tk.state.clone();
                     let est = cc_takeoff::model::base_estimate(&state).to_json();

@@ -1303,6 +1303,7 @@ impl PdfView {
         self.signoff_windows(ui.ctx(), t);
         self.takeoff.takeoff_units_dialog(ui.ctx());
         self.takeoff.carbon_dialog(ui.ctx(), t);
+        self.takeoff.supply_dialog(ui.ctx(), t);
         if let Some(kind) = self.takeoff.carbon.export.take() {
             let state = self.takeoff.tk.state.clone();
             let est = cc_takeoff::model::base_estimate(&state).to_json();
