@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Class room sealed JSON payloads, done (FP14.takeoffcraft.201).** `seal_json`/`open_json` (JSON ↔ MessagePack,
+  sealed with the room key); 3 classroom tests pass. Open: the live-session wiring that seals and sends them.
+
 - **Class room controller state, done (FP14.takeoffcraft.200).** `ClassCtl` (start/end/enter_pending/accept/leave/
   look_in/back_to_class/help_on/help_off/publish); 14 live_classroom tests pass. Open: the live-session wiring of the
   controller (keys, sealed wire ops, presence, timers) and panel thumbnails.

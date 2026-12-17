@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room sealed JSON payloads
+
+- **Class room sealed JSON payloads (FP14.takeoffcraft.201).** `cc_live::classroom::{seal_json, open_json}` are
+  `sealPayload`/`openPayload`'s sealing of a payload: JSON → MessagePack (`pack` of live-client.js, via cc-live's own
+  msgpack), sealed with the room key (24-byte nonce + XChaCha20-Poly1305); opening unseals, unpacks and turns the
+  MessagePack value back to JSON (integers stay integers, bytes arrays stay arrays). A new classroom test (3 pass).
+  `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room controller state
 
 - **Class room controller state (FP14.takeoffcraft.200).** `live_classroom::ClassCtl` is the controller's state and mode
