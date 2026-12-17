@@ -108,3 +108,23 @@ fn clean_copy_drops_notes_and_private_notes() {
     assert_eq!(out.len(), 1);
     assert_eq!(out[0].text, "z");
 }
+
+#[test]
+fn adopt_lists_keeps_unopened_blobs() {
+    use cc_markup::notes::{adopt_lists, pack_notes};
+    let mut store = Mem(None);
+    let mut rng = Rng;
+    let mut kc = Keychain::new(&mut store, &mut rng);
+    assert_eq!(kc.unlock("correct horse battery staple", true, &[]).get("ok").and_then(Value::as_bool), Some(true));
+    let private = markup_from_value(&json!({"type":"note","scope":"private","text":"secret"}));
+    let p = pack_notes(&[private], "Ada", &mut kc).unwrap_or_default();
+    let blob = p.blob.unwrap_or(Value::Null);
+    let junk = json!({"f":"x","v":1});
+    let (add, left_sealed, left_store) = adopt_lists(&kc, std::slice::from_ref(&blob), std::slice::from_ref(&junk));
+    assert_eq!(add.len(), 1);
+    assert!(left_sealed.is_empty());
+    assert_eq!(left_store, vec![junk.clone()]);
+    let (add2, left2, _) = adopt_lists(&kc, std::slice::from_ref(&junk), &[]);
+    assert!(add2.is_empty());
+    assert_eq!(left2, vec![junk]);
+}

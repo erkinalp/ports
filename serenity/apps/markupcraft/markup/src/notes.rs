@@ -118,3 +118,38 @@ pub fn notes_shown_setting(shown: bool) -> Option<&'static str> {
 pub fn clean_copy(markups: &[Markup]) -> Vec<Markup> {
     markups.iter().filter(|m| !is_note_markup(m)).cloned().collect()
 }
+
+fn open_private(keychain: &Keychain, blob: &Value) -> Option<Vec<Markup>> {
+    let p = keychain.open_payload(&clean_blob(blob))?;
+    let list = p.get("markups")?.as_array()?;
+    let mut out = Vec::new();
+    for d in list {
+        let mut m = markup_from_value(d);
+        if m.scope.is_none() {
+            m.scope = Some("private".into());
+        }
+        out.push(m);
+    }
+    Some(out)
+}
+
+/// `adopt`: open what this person can of the file's sealed and store blobs, returning the private markups and the blobs
+/// that did not open (they stay on the file untouched).
+pub fn adopt_lists(keychain: &Keychain, sealed: &[Value], store_blobs: &[Value]) -> (Vec<Markup>, Vec<Value>, Vec<Value>) {
+    let mut add = Vec::new();
+    let mut left_sealed = Vec::new();
+    for b in sealed {
+        match open_private(keychain, b) {
+            Some(mut ms) => add.append(&mut ms),
+            None => left_sealed.push(b.clone()),
+        }
+    }
+    let mut left_store = Vec::new();
+    for b in store_blobs {
+        match open_private(keychain, b) {
+            Some(mut ms) => add.append(&mut ms),
+            None => left_store.push(b.clone()),
+        }
+    }
+    (add, left_sealed, left_store)
+}
