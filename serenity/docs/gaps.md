@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **People list rows, done (FP14.takeoffcraft.136).** `live_presence::person_rows` (cleaned name, colour, me/host, cmd,
+  sp, edits, `ago_key`); 7 live_presence tests pass. Open: the people-list widgets and the presence overlay draw.
+
 - **People list order, done (FP14.takeoffcraft.135).** `live_presence::people_order` (me first, host next, then colour;
   gone/removed/left peers out; me added when unlisted); 6 live_presence tests pass. Open: the people-list and presence
   overlay UI.

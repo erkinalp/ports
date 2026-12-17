@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: people list rows
+
+- **People list rows (FP14.takeoffcraft.136).** `live_presence::person_rows` is `live-follow.js`'s `row()` data: the
+  ordered people with their cleaned name (empty when none was given), colour, me/host flags, the cleaned command and
+  space key from presence, and the edits this window saw from them (count, and the `ago_key` of the last one when
+  `at` is there); a new live_presence test (7 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the people-list
+  widgets and the presence overlay draw.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: people list order
 
 - **People list order (FP14.takeoffcraft.135).** `live_presence::people_order` is `live-follow.js`'s `people()`: this
