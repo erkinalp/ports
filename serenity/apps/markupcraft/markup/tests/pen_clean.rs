@@ -64,3 +64,18 @@ fn the_pen_cleaning() {
     );
     assert_eq!(stringify(&clean_pens(&want("[]"), &Opt::default())), stringify(&want(r##"{"changes":[],"skipped":0}"##)));
 }
+
+#[test]
+fn clean_pen_markups_replaces_a_pen_and_undoes_it() {
+    use cc_markup::model::Store;
+    use serde_json::json;
+    let mut s = Store::new();
+    let f = json!({"sheet": "s1", "type": "pen", "pts": [[0, 10], [10, 10.2], [50, 9.9], [100, 10]], "author": "Ada"});
+    let mk = s.change("add", |tx| tx.add_fields(f.as_object().unwrap())).unwrap();
+    let made = s.clean_pen_markups(&[mk.clone()], &Opt::default(), "PENFIX").unwrap();
+    assert_eq!(made.len(), 1);
+    assert!(s.get(&mk.id).is_none());
+    assert!(s.get(&made[0]).is_some());
+    assert!(s.undo().is_some());
+    assert!(s.get(&mk.id).is_some());
+}

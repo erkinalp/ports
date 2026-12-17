@@ -918,6 +918,34 @@ impl Store {
         Ok(ids)
     }
 
+    /// `cleanPenMarkups`: turn the given pen markups into precise ones in one undo step; returns the new ids.
+    pub fn clean_pen_markups(&mut self, pool: &[Markup], opts: &crate::sketch::Opt, label: &str) -> Result<Vec<String>, StoreError> {
+        let vals: Vec<Value> = pool.iter().map(crate::json::markup_value).collect();
+        let r = crate::pen_clean::clean_pens(&Value::Array(vals), opts);
+        let changes = r.get("changes").and_then(Value::as_array).cloned().unwrap_or_default();
+        let mut made = Vec::new();
+        self.change(label, |tx| {
+            for c in &changes {
+                let Some(id) = c.get("id").and_then(Value::as_str) else { continue };
+                let Some(old) = pool.iter().find(|m| m.id == id) else { continue };
+                let mut base = crate::json::markup_value(old).as_object().cloned().unwrap_or_default();
+                for k in ["id", "pts", "rect", "type", "created", "modified"] {
+                    base.remove(k);
+                }
+                if let Some(add) = c.get("add").and_then(Value::as_object) {
+                    for (k, v) in add {
+                        base.insert(k.clone(), v.clone());
+                    }
+                }
+                tx.remove(id);
+                let mk = tx.add_fields(&base)?;
+                made.push(mk.id);
+            }
+            Ok(())
+        })?;
+        Ok(made)
+    }
+
     pub fn change<R>(&mut self, label: &str, f: impl FnOnce(&mut Tx<'_>) -> Result<R, StoreError>) -> Result<R, StoreError> {
         let mut tx = Tx { store: self, ops: Vec::new() };
         let res = f(&mut tx);
