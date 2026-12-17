@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Learn repeat command, done (FP14.takeoffcraft.110).** `takeoff.learn repeat:<id>:<keys>` via `repeat_on_sheets`; lib
+  check clean. Open: Learn dialog/editor and repeat picker.
 - **Learn commands, done (FP14.takeoffcraft.109).** `takeoff.learn` list/set/asm/forget/clear over `learn_apply`; lib
   check clean. Open: the Learn dialog/editor and repeat/pattern commands.
 - **Autosave document state, done (FP14.takeoffcraft.108).** `DocState` changed/wait/saved/clean; 7 tests pass. Open:
