@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room upkeep tick
+
+- **Class room upkeep tick (FP14.takeoffcraft.195).** `live_classroom::{TICK_EVERY, TickPlan, tick_plan, peer_join_publish,
+  welcome_snapshot}` are `tick()`'s decisions of `live-classroom.js` (the 1 s upkeep): an ordinary session joins only
+  on the host's `cls.on === 1` marker once welcomed and not from the host's own window; otherwise the presence is
+  published, the stash retried when non-empty, a student sends a picture and the teacher's panel ticks; a peer arriving
+  (`state == "in"`) makes the host publish again, and a welcomed student sends a fresh snapshot. A new live_classroom
+  test (11 pass). `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room presence and snapshot cadence
 
 - **Class room presence and snapshot cadence (FP14.takeoffcraft.194).** `live_classroom::{presence_cls, publish_needed,
