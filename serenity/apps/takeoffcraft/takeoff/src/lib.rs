@@ -35,6 +35,7 @@
 pub mod arcmethods;
 pub mod arcs;
 pub mod bid;
+pub mod bids_ui;
 pub mod bidsend;
 pub mod bundle_plan;
 pub mod bundle_read;

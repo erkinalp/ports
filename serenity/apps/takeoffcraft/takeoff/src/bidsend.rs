@@ -381,6 +381,12 @@ pub trait BidsTransport {
     fn call(&self, req: &BidRequest) -> Result<BidResponse, TransportError>;
 }
 
+impl<T: BidsTransport + ?Sized> BidsTransport for &T {
+    fn call(&self, req: &BidRequest) -> Result<BidResponse, TransportError> {
+        (**self).call(req)
+    }
+}
+
 /// What a client method sends: nothing, a JSON body (stringified by `call`), a text body or raw bytes.
 #[derive(Debug, Clone, PartialEq)]
 pub enum OutBody {
@@ -499,7 +505,7 @@ impl<T: BidsTransport> BidsClient<T> {
 
 // ---- the request line ----
 
-fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+pub(crate) fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = y - i64::from(m <= 2);
     let era = if y >= 0 { y } else { y - 399 } / 400;
     let yoe = y - era * 400;
@@ -509,7 +515,7 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
 }
 
 /// `new Date(v)` as epoch ms: ISO 8601 with Z or an offset; a datetime with no zone is taken as UTC.
-fn iso_ms(v: &str) -> Option<f64> {
+pub(crate) fn iso_ms(v: &str) -> Option<f64> {
     let chars: Vec<char> = v.trim().chars().collect();
     let num = |a: usize, b: usize| -> Option<i64> {
         let part: String = chars.get(a..b)?.iter().collect();
@@ -576,7 +582,8 @@ fn iso_ms(v: &str) -> Option<f64> {
     Some(total as f64)
 }
 
-fn civil_parts(local_ms: f64) -> (i64, i64, i64, i64, i64) {
+/// The civil fields of a wall-clock value (ms read as UTC): (year, month, day, hour, minute).
+pub(crate) fn civil_parts(local_ms: f64) -> (i64, i64, i64, i64, i64) {
     let t = local_ms.floor() as i64;
     let days = t.div_euclid(86_400_000);
     let rem = t.rem_euclid(86_400_000);
@@ -591,6 +598,20 @@ fn civil_parts(local_ms: f64) -> (i64, i64, i64, i64, i64) {
     let mo = mp + if mp < 10 { 3 } else { -9 };
     let y = yoe + era * 400 + i64::from(mo <= 2);
     (y, mo, d, rem / 3_600_000, (rem % 3_600_000) / 60_000)
+}
+
+/// The civil date of a day number (`days_from_civil`'s inverse): (year, month, day).
+pub(crate) fn civil_from_days(days: i64) -> (i64, i64, i64) {
+    let z = days + 719468;
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let mo = mp + if mp < 10 { 3 } else { -9 };
+    let y = yoe + era * 400 + i64::from(mo <= 2);
+    (y, mo, d)
 }
 
 const MONTHS_EN: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
