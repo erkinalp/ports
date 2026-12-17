@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: presence overlay drawing
+
+- **Presence overlay drawing (FP14.markupcraft.146).** `presenceoverlay.rs` draws the dashed selection boxes, arrow and
+  clamped name labels at eased points, and the away rows at the top right; lib check clean. Open: calling it from the
+  view that holds live presence/cameras.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: presence overlay geometry
 
 - **Presence overlay geometry (FP14.markupcraft.145).** `live_presence::{presence_arrow, label_place, camera_label_x}`
