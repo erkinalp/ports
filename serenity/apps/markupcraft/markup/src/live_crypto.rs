@@ -115,3 +115,57 @@ pub fn picture_matches(bytes: &[u8], pic: &str) -> bool {
     let d = Sha256::digest(bytes);
     d.iter().map(|x| format!("{x:02x}")).collect::<String>() == pic
 }
+
+pub const ASSERTION_KEYS: [(&str, &str); 1] = [("a1f5b9cc", "e2Bo1-R1Hnd9kDkp3I7LvT1kZWGMm1Ha2K_XRQVW6DY")];
+
+fn assertion_claims(body: &[u8]) -> Option<serde_json::Value> {
+    let text = std::str::from_utf8(body).ok()?;
+    serde_json::from_str::<serde_json::Value>(text).ok()
+}
+
+/// `verifyAssertion(token, { aud, now, keys, skew })` → `{ ok: true, name, sub, verified, pic }` or
+/// `{ ok: false, reason }` (format | key | signature | expired | audience).
+pub fn verify_assertion(token: &str, aud: Option<&str>, now: f64, keys: &[(&str, &str)], skew: f64) -> serde_json::Value {
+    use ed25519_dalek::{Signature, Verifier, VerifyingKey};
+    use serde_json::json;
+    let parts: Vec<&str> = token.split('.').collect();
+    if parts.len() != 3 || parts[0] != "v1" || parts[1].len() < 20 || parts[1].len() > 2000 || parts[2].len() != 86 {
+        return json!({"ok": false, "reason": "format"});
+    }
+    let (Some(body), Some(sig)) = (from_b64url(parts[1]), from_b64url(parts[2])) else {
+        return json!({"ok": false, "reason": "format"});
+    };
+    let Some(claims) = assertion_claims(&body) else { return json!({"ok": false, "reason": "format"}) };
+    if claims.get("v").and_then(serde_json::Value::as_f64) != Some(1.0) || claims.get("name").and_then(serde_json::Value::as_str).is_none()
+    {
+        return json!({"ok": false, "reason": "format"});
+    }
+    let kid = claims.get("kid").and_then(serde_json::Value::as_str).unwrap_or("");
+    let Some((_, key)) = keys.iter().find(|(k, _)| *k == kid) else { return json!({"ok": false, "reason": "key"}) };
+    let Some(pub_bytes) = from_b64url(key).filter(|b| b.len() == 32) else { return json!({"ok": false, "reason": "key"}) };
+    let mut pub_arr = [0u8; 32];
+    pub_arr.copy_from_slice(&pub_bytes);
+    let Ok(vk) = VerifyingKey::from_bytes(&pub_arr) else { return json!({"ok": false, "reason": "key"}) };
+    let Ok(s) = Signature::from_slice(&sig) else { return json!({"ok": false, "reason": "signature"}) };
+    let mut msg = b"cadcraft-live-assertion/1.".to_vec();
+    msg.extend_from_slice(parts[1].as_bytes());
+    if vk.verify(&msg, &s).is_err() {
+        return json!({"ok": false, "reason": "signature"});
+    }
+    let exp = claims.get("exp").and_then(serde_json::Value::as_f64).unwrap_or(f64::NAN);
+    let iat = claims.get("iat").and_then(serde_json::Value::as_f64).unwrap_or(f64::NAN);
+    if !(exp + skew > now) || !(iat - skew <= now) {
+        return json!({"ok": false, "reason": "expired"});
+    }
+    if aud.is_none() || claims.get("aud").and_then(serde_json::Value::as_str) != aud {
+        return json!({"ok": false, "reason": "audience"});
+    }
+    let pic = claims.get("pic").cloned().unwrap_or(serde_json::Value::Null);
+    json!({
+        "ok": true,
+        "name": claims.get("name").cloned().unwrap_or(serde_json::Value::Null),
+        "sub": claims.get("sub").cloned().unwrap_or(serde_json::Value::Null),
+        "verified": claims.get("verified").and_then(serde_json::Value::as_bool).unwrap_or(false),
+        "pic": if pic.is_null() { serde_json::Value::Null } else { pic },
+    })
+}
