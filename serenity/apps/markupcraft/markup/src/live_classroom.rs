@@ -1193,3 +1193,10 @@ pub fn random_key_pair() -> Option<([u8; 32], [u8; 32])> {
     getrandom::fill(&mut sk).ok()?;
     Some(new_key_pair(&sk))
 }
+
+/// Random bytes for a class room nonce or key (`crypto.getRandomValues`).
+pub fn random_bytes(n: usize) -> Option<Vec<u8>> {
+    let mut b = vec![0u8; n];
+    getrandom::fill(&mut b).ok()?;
+    Some(b)
+}

@@ -323,3 +323,56 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
         None => {}
     }
 }
+
+/// Seal a class payload as its JSON-byte-array `b` (msgpack then XChaCha20-Poly1305).
+pub fn seal_json(key: &[u8; 32], payload: &serde_json::Value) -> Option<serde_json::Value> {
+    let mp = crate::livestate::to_mp(payload);
+    let bytes = cc_live::msgpack::pack(&mp).ok()?;
+    let nonce: [u8; 24] = cc_markup::live_classroom::random_bytes(24)?.try_into().ok()?;
+    let sealed = cc_markup::live_classroom::seal_with_nonce(key, &bytes, &nonce);
+    Some(serde_json::Value::Array(sealed.into_iter().map(|b| serde_json::json!(b)).collect()))
+}
+
+/// Open a class payload's JSON-byte-array `b` back to its JSON value.
+pub fn open_json(key: &[u8; 32], data: &serde_json::Value) -> Option<serde_json::Value> {
+    let bytes: Vec<u8> = data
+        .as_array()?
+        .iter()
+        .filter_map(serde_json::Value::as_u64)
+        .map(|x| x as u8)
+        .collect();
+    let plain = cc_markup::live_classroom::open_with_key(key, &bytes)?;
+    let mp = cc_live::msgpack::unpack(&plain).ok()?;
+    Some(crate::livestate::to_json(&mp))
+}
+
+/// The class op for one of this window's sealed edits (room key, sealed payload, `wire_op`).
+pub fn seal_wire(
+    c: &mut ClassUi,
+    student_c: f64,
+    dir: &str,
+    kind: &str,
+    payload: &serde_json::Value,
+    other_presence: Option<&serde_json::Value>,
+    x: Option<&serde_json::Value>,
+) -> Option<serde_json::Value> {
+    use cc_markup::live_classroom::{room_key, room_of, wire_op};
+    let (sk, _) = c.keys?;
+    let key = room_key(&sk, student_c, dir, &c.session, other_presence)?;
+    let sealed = seal_json(&key, payload)?;
+    Some(wire_op(&room_of(student_c), dir, kind, &sealed, x))
+}
+
+/// Open a received class op's sealed payload with this window's room key.
+pub fn open_wire(
+    c: &mut ClassUi,
+    student_c: f64,
+    dir: &str,
+    other_presence: Option<&serde_json::Value>,
+    o: &serde_json::Value,
+) -> Option<serde_json::Value> {
+    use cc_markup::live_classroom::room_key;
+    let (sk, _) = c.keys?;
+    let key = room_key(&sk, student_c, dir, &c.session, other_presence)?;
+    open_json(&key, o.get("b")?)
+}
