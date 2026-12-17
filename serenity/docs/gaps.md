@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Issues history shell, done (FP14.markupcraft.183).** load/save shell issues; lib check clean. Open: calc/reasons shell wiring.
 - **Class-room upkeep tick, done (FP14.markupcraft.182).** tick_plan/peer/welcome helpers; lib check clean. Open: timer wiring/panel.
 - **Class-room presence/snapshot cadence, done (FP14.markupcraft.181).** cadence helpers; lib check clean. Open: timer wiring/panel.
 - **Class-room snapshot inflate, done (FP14.markupcraft.180).** finish_snapshot; lib check clean. Open: controller/panel.

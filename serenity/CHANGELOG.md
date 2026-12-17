@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: issues history shell
+
+- **Issues history shell (FP14.markupcraft.183).** The Issues history is loaded from the open PDF's
+  `/MarkupCraftShell.issues` and written back into the shell before `save_marked`/`save_files`; lib check clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room upkeep tick
 
 - **Class-room upkeep tick (FP14.markupcraft.182).** `TICK_EVERY`, `TickPlan`, `tick_plan`, `peer_join_publish`,
