@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Supply file picker, done (FP14.takeoffcraft.92).** The Supply dialog's Add button opens the host picker and imports a
+  supplier CSV; lib check clean.
 - **Supply order CSV, done (FP14.takeoffcraft.91).** `order_csv` and the dialog's order button/`takeoff.supply order-csv`;
   lib check clean. Open: supplier file-picker button (the import command exists).
 - **Supply dialog, done (FP14.takeoffcraft.90).** `takeoffsupply.rs` (sources, lead limit, check summary) with

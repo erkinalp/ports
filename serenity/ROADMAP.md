@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.92: TakeoffCraft's Supply dialog file picker (`eg51.add`, `takeoff_supply_import`); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.91: TakeoffCraft's supply order CSV export (`order_csv`, dialog button, `takeoff.supply order-csv`); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.90: TakeoffCraft's Supply dialog (`takeoffsupply.rs`, source list/check summary); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.89: TakeoffCraft's supply state/import/check commands (`set_supply`, `takeoff.supply`); tests pass.
