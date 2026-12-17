@@ -276,6 +276,79 @@ impl Store for KvStore {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+mod folder {
+    use super::{Kv, KvOp};
+    use std::path::{Path, PathBuf};
+
+    /// The file name of a key: its bytes as hex, so any key is a safe name.
+    fn hex_of(key: &str) -> String {
+        key.bytes().map(|b| format!("{b:02x}")).collect()
+    }
+
+    /// The key of a file name (None when the name is not a key's hex).
+    fn key_of(file: &str) -> Option<String> {
+        if file.len() % 2 != 0 {
+            return None;
+        }
+        let b = file.as_bytes();
+        let mut bytes: Vec<u8> = Vec::new();
+        let mut i = 0;
+        while i < b.len() {
+            let hi = (b[i] as char).to_digit(16)?;
+            let lo = (b[i + 1] as char).to_digit(16)?;
+            bytes.push(u8::try_from(hi * 16 + lo).ok()?);
+            i += 2;
+        }
+        String::from_utf8(bytes).ok()
+    }
+
+    /// A folder-backed key-value driver for [`super::KvStore`] (the desktop): one file per key under `root`, its name
+    /// the key's hex. The keys `KvStore` uses are `index/<key>`, `data/<key>` and `beat/<app>:<session>`.
+    pub fn folder_kv(root: &Path) -> Kv {
+        let root: PathBuf = root.to_path_buf();
+        Box::new(move |op| match op {
+            KvOp::Put(k, v) => {
+                std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
+                std::fs::write(root.join(hex_of(&k)), v).map_err(|e| e.to_string())?;
+                Ok(None)
+            }
+            KvOp::Get(k) => match std::fs::read(root.join(hex_of(&k))) {
+                Ok(b) => Ok(Some(b)),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+                Err(e) => Err(e.to_string()),
+            },
+            KvOp::Delete(k) => {
+                match std::fs::remove_file(root.join(hex_of(&k))) {
+                    Ok(()) => {}
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(e) => return Err(e.to_string()),
+                }
+                Ok(None)
+            }
+            KvOp::List => {
+                let mut keys: Vec<String> = Vec::new();
+                match std::fs::read_dir(&root) {
+                    Ok(rd) => {
+                        for e in rd.flatten() {
+                            let name = e.file_name().to_string_lossy().to_string();
+                            if let Some(k) = key_of(&name) {
+                                keys.push(k);
+                            }
+                        }
+                    }
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(e) => return Err(e.to_string()),
+                }
+                Ok(Some(keys.join("\n").into_bytes()))
+            }
+        })
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub use folder::folder_kv;
+
 impl Store for MemoryStore {
     fn put_index(&mut self, rec: Value) {
         MemoryStore::put_index(self, rec);
