@@ -731,3 +731,24 @@ pub fn person_who(row: &Value, me: bool) -> String {
 pub fn person_follow_label(following: bool) -> String {
     crate::i18n::t(if following { "live.class.stop" } else { "live.class.follow" })
 }
+
+/// `drawPresence`'s pointer arrow at `at` (screen px): the four corners of its polygon, relative offsets (0,0), (3,14),
+/// (6.5,9) and (12,9).
+pub fn presence_arrow(at: [f64; 2]) -> [[f64; 2]; 4] {
+    [[at[0], at[1]], [at[0] + 3.0, at[1] + 14.0], [at[0] + 6.5, at[1] + 9.0], [at[0] + 12.0, at[1] + 9.0]]
+}
+
+/// `label(x, y, text, …)` of `live-presence.js`: the clamped top-left of the label's box (the box is 17 px tall and
+/// `text_w + 8` wide; the text sits at (x + 4, y)), keeping the whole label `w` × `h` in view. `text_w` is the
+/// measured width of the text.
+pub fn label_place(x: f64, y: f64, text_w: f64, w: f64, h: f64) -> [f64; 2] {
+    let tw = text_w + 8.0;
+    [x.max(2.0).min(w - tw - 2.0), y.max(15.0).min(h - 4.0)]
+}
+
+/// `camera(m, name, …)`'s name position in `live-presence.js`: the name goes on the side away from where the lens
+/// points — left of the glyph (`x - name_w - 22`) when the camera looks right (`dir[0] > 0.3`), else right of it
+/// (`x + 14`), at `y - 8`. `dir` is the camera's direction (None for none); `name_w` is the measured width of the name.
+pub fn camera_label_x(x: f64, dir: Option<[f64; 2]>, name_w: f64) -> f64 {
+    if dir.is_some_and(|d| d[0] > 0.3) { x - name_w - 22.0 } else { x + 14.0 }
+}

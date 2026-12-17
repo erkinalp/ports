@@ -295,3 +295,19 @@ fn the_people_list_who_and_follow_words() {
     assert_eq!(person_follow_label(false), "Follow");
     assert_eq!(person_follow_label(true), "Stop following");
 }
+
+#[test]
+fn the_presence_overlay_geometry_follows_the_js() {
+    // the pointer arrow: the polygon's four corners at the point
+    let a = presence_arrow([10.0, 20.0]);
+    assert_eq!(a, [[10.0, 20.0], [13.0, 34.0], [16.5, 29.0], [22.0, 29.0]]);
+    // label(): tw = text_w + 8; x clamped to [2, w - tw - 2], y to [15, h - 4]
+    assert_eq!(label_place(0.0, 0.0, 30.0, 100.0, 80.0), [2.0, 15.0]);
+    assert_eq!(label_place(200.0, 100.0, 30.0, 100.0, 80.0), [60.0, 76.0]);
+    assert_eq!(label_place(10.0, 40.0, 30.0, 100.0, 80.0), [10.0, 40.0]);
+    // the camera name: left of the glyph when the lens looks right, else right of it
+    assert_eq!(camera_label_x(100.0, Some([0.5, 0.0]), 40.0), 38.0);
+    assert_eq!(camera_label_x(100.0, Some([0.2, 0.0]), 40.0), 114.0);
+    assert_eq!(camera_label_x(100.0, Some([-0.8, 0.0]), 40.0), 114.0);
+    assert_eq!(camera_label_x(100.0, None, 40.0), 114.0);
+}
