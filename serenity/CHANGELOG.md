@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Forms panel editing
+
+- **Forms panel editing (FP14.markupcraft.149).** Each field in the Forms panel has an editable value box and a Fill button
+  that writes the value through `forms_write::fill_form_bytes`; lib check clean. Open: appearance refresh/flatten.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: clean-pen command
 
 - **Clean-pen command (FP14.markupcraft.148).** `markup.penclean` cleans the selected pens (or the open sheet's pens) through
