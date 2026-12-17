@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Class room foreign-op routing, done (FP14.takeoffcraft.190).** `foreign_route` (teacher ingests s<c>, student
+  opens t for its room) + `MAX_KEEP` = 4000; 6 live_classroom tests pass. **Web storage `Kv` unported**: the Serenity
+  port is a native app, so browser storage may not be relevant at all (to be decided with Richard).
+
 - **Class room ingest, done (FP14.takeoffcraft.189).** `Ingest`/`ingest` (student payloads: O/S/T/B); 5 live_classroom
   tests pass. Open: the controller's routes/sealed edits and the panel widget. **Web storage `Kv` deferred** until a
   replacement is decided with Richard.

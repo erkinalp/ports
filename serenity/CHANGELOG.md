@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room foreign ops
+
+- **Class room foreign-op routing (FP14.takeoffcraft.190).** `live_classroom::{MAX_KEEP, Foreign, foreign_route}` are
+  `foreign(o)`'s decisions of `live-classroom.js`: the teacher's window ingests only `'s'`-direction ops whose room
+  `s<c>` names a positive client other than itself, a student's window opens only the teacher's `'t'` op for its own
+  room, and an ordinary session (off / pending / left) ignores class ops; `MAX_KEEP` = 4000 plain copies. A new
+  live_classroom test (6 pass). `cargo check -p cc-ui-egui --lib` clean. Web storage `Kv` stays unported: the Serenity
+  port is a native app and browser storage may not be relevant at all (to be decided with Richard).
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room ingest
 
 - **Class room ingest (FP14.takeoffcraft.189).** `live_classroom::{Ingest, ingest}` are the teacher's `ingest(o, c)`
