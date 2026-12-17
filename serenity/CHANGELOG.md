@@ -4,6 +4,16 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: Pick lines
+
+- **Pick lines (FP14.takeoffcraft.128).** `cc_takeoff::cad_ui::GeomTool` is the `cad-geom-ui.js` state (the sheet's
+  geometry via `cadgeom::collect_geometry`, cached by sheet and layer panel; `click` picks/unpicks by `hit_test`, a
+  window by `in_window`; `kind_of` the active item; `marks`/`totals`; `add_marks` one undo step on the sheet's key);
+  the "Pick lines" toolbar button sets the `cadgeom` tool (needs a drawing, a scale and a linear/area item), clicks and
+  drag windows pick objects, Enter adds, Esc clears, and the Takeoff panel shows the geometry bar (hint, selected
+  total, skipped/approximate notes, Add/Clear). A fifth cad_ui test passes with the cadgeom fixture.
+  `cargo check -p cc-ui-egui --lib` clean. Open: the canvas highlight of picked geometry.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: live camera helpers
 
 - **Live camera helpers (FP14.takeoffcraft.127).** `cc_takeoff::live_presence` gains `camera_mark` (where someone's
