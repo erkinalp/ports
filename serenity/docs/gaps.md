@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Workspace adapter tables, done (FP14.takeoffcraft.137).** `workspace_takeoff` (MAP/map_action, TOOLBOX/toolbox_group,
+  MORE_OF/more_of, TOOL_CMD/tool_command, view_kind); 1 workspace_takeoff test passes. Open: the adapter's engine/registry
+  mount and widgets.
+
 - **People list rows, done (FP14.takeoffcraft.136).** `live_presence::person_rows` (cleaned name, colour, me/host, cmd,
   sp, edits, `ago_key`); 7 live_presence tests pass. Open: the people-list widgets and the presence overlay draw.
 

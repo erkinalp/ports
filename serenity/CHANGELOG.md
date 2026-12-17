@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: workspace adapter tables
+
+- **Workspace adapter tables (FP14.takeoffcraft.137).** `cc_takeoff::workspace_takeoff` holds
+  `workspace-takeoffcraft.js`'s pure tables — `MAP` (well-known actions → commands, `map_action`), `TOOLBOX` (the ORS4
+  groups, `toolbox_group`), `MORE_OF` (`more_of`), `TOOL_CMD` (`tool_command`) — and `view_kind` (a CAD sheet's view is
+  a drawing with its bounding-box icon, a PDF sheet a sheet); a new workspace_takeoff test passes.
+  `cargo check -p cc-ui-egui --lib` clean. Open: the adapter's engine/registry mount and widgets.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: people list rows
 
 - **People list rows (FP14.takeoffcraft.136).** `live_presence::person_rows` is `live-follow.js`'s `row()` data: the
