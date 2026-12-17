@@ -2959,6 +2959,7 @@ impl UiApp {
                                 pdf.takeoff_tagqty_import(&f.name, &f.bytes);
                                 Ok(())
                             }
+                            "quantities-import" => pdf.takeoff_quantities_import(&f.name, &f.bytes),
                             _ => Ok(()),
                         };
                         if let Err(e) = r {

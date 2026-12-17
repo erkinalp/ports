@@ -205,3 +205,26 @@ impl crate::pdfview::PdfView {
         }
     }
 }
+
+impl crate::pdfview::PdfView {
+    /// A `cadcraft-quantities` JSON chosen in the file picker: validate it and join the takeoff in one undo step, with
+    /// `importQuantityFile`'s status line (`fixedqty::import_message`).
+    pub fn takeoff_quantities_import(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
+        let v: Value = serde_json::from_slice(bytes).map_err(|_| "takeoff.quantities: not JSON".to_string())?;
+        if !cc_takeoff::fixedqty::is_quantities(&v) {
+            return Err("takeoff.quantities: not a cadcraft-quantities file".into());
+        }
+        let r = cc_takeoff::fixedqty::read_quantities(&v);
+        let now = cc_takeoff::bids_ui::to_iso(cc_clock::now_ms());
+        if r.get("ok") == Some(&Value::Bool(true)) {
+            match cc_takeoff::fixedqty::import_quantities(&mut self.takeoff.tk, &r, &now) {
+                Ok(res) => self.takeoff.message = cc_takeoff::fixedqty::import_message(name, &r, &res),
+                Err(e) => return Err(e),
+            }
+        } else {
+            let err = r.get("error").and_then(|x| x.as_str()).unwrap_or("").to_string();
+            self.takeoff.message = tf("qty.in.failed", &[("file", F::S(name.to_string())), ("error", F::S(err))]);
+        }
+        Ok(())
+    }
+}

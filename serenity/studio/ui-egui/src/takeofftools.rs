@@ -49,6 +49,8 @@ pub struct TakeoffMode {
     pub geom_cad: Option<(Value, usize)>,
     /// the geometry window being dragged (primary press → release)
     pub geom_box: Option<([f64; 2], [f64; 2])>,
+    /// `takeoff.quantities pick`: the quantities-file button asked for the host file picker
+    pub want_quantities_pick: bool,
     /// arc mode (R), the pending point on the curve of the 3-Point arc being clicked, the chosen method (the ten
     /// `cc_markup::arc_tool` methods for runs / areas / cut-outs), the inputs given to it so far (sheet points or
     /// numbers) and the handedness of the view's user space (+1 / -1)
@@ -230,6 +232,7 @@ impl TakeoffMode {
             geom: cc_takeoff::cad_ui::GeomTool::default(),
             geom_cad: None,
             geom_box: None,
+            want_quantities_pick: false,
             arc_method: "3P".into(),
             arc_got: Vec::new(),
             arc_sign: 1.0,

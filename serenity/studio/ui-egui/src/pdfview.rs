@@ -1399,6 +1399,10 @@ impl PdfView {
             self.takeoff.tagqty.want_pick = false;
             self.want_pick = Some("tagqty-import");
         }
+        if self.takeoff.want_quantities_pick {
+            self.takeoff.want_quantities_pick = false;
+            self.want_pick = Some("quantities-import");
+        }
         if self.takeoff.supply.export.take().is_some() {
             let state = self.takeoff.tk.state.clone();
             let text = crate::takeoffsupply::order_csv(&state);

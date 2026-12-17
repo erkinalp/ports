@@ -406,6 +406,14 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             }
             Ok(())
         }
+        "takeoff.quantities" => {
+            if name.as_str() == "pick" {
+                p.takeoff.want_quantities_pick = true;
+                Ok(())
+            } else {
+                Err("takeoff.quantities: pick | import:PATH | text:TEXT".into())
+            }
+        }
         "takeoff.cad" => {
             let (k, rest) = name.as_str().split_once(':').unwrap_or((name.as_str(), ""));
             match k {
