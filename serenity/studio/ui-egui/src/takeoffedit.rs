@@ -236,6 +236,11 @@ impl TakeoffMode {
         if self.mid.take().is_some() {
             return;
         }
+        if !self.arc_got.is_empty() {
+            self.arc_got.pop();
+            self.arc_prompt();
+            return;
+        }
         if self.pts.pop().is_none() {
             return;
         }
@@ -255,8 +260,35 @@ impl TakeoffMode {
         self.arc = on;
         if !on {
             self.mid = None;
+            self.arc_got.clear();
         }
-        self.message = t(if on { "arc.on" } else { "arc.off" });
+        self.message = if on {
+            if self.arc_method == "3P" {
+                t("arc.on")
+            } else {
+                tf("arc.on.method", &[("method", F::S(t(&format!("arc.m.{}", self.arc_method.to_lowercase()))))])
+            }
+        } else {
+            t("arc.off")
+        };
+    }
+
+    /// `setArcMethod(id)`: one of the ten methods; an arc under way starts over (`toggleArc`'s words, or the prompt).
+    pub fn arc_set_method(&mut self, id: &str) -> bool {
+        if !crate::markuparc::tkarc::METHOD_ORDER.contains(&id) {
+            return false;
+        }
+        self.arc_method = id.to_string();
+        if !self.pts.is_empty() {
+            self.mid = None;
+            self.arc_got.clear();
+        }
+        if self.arc {
+            self.message =
+                if id == "3P" { t("arc.on") } else { tf("arc.on.method", &[("method", F::S(t(&format!("arc.m.{}", id.to_lowercase()))))]) };
+            self.arc_prompt();
+        }
+        true
     }
 
     // ---- dragging corners ----
@@ -656,6 +688,9 @@ impl TakeoffMode {
             self.message = t("ac.discarded");
         } else if self.mid.is_some() {
             self.mid = None;
+        } else if !self.arc_got.is_empty() {
+            self.arc_got.clear();
+            self.arc_prompt();
         } else if !self.pts.is_empty() || self.note_start.is_some() {
             self.cancel_draft();
         } else if self.tool != "select" {

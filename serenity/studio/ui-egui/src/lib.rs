@@ -103,6 +103,7 @@ pub mod lispdlg;
 pub mod live;
 pub mod liveapps;
 pub mod livestate;
+pub mod markuparc;
 pub mod markupbcf;
 pub mod markupchest;
 pub mod markupcompare;

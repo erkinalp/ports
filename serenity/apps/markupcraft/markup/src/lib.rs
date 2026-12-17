@@ -35,6 +35,7 @@
 
 pub mod addons;
 pub mod arcs;
+pub mod arcs_lib;
 pub mod bcf;
 pub mod bcfread;
 pub mod chest;

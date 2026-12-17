@@ -123,7 +123,11 @@ impl PdfView {
     pub fn tk_open_typein(&mut self, first: &str) {
         let kind = self.takeoff.tool_kind().unwrap_or_default();
         self.takeoff.snap.typein = Some(first.to_string());
-        self.takeoff.message = t(if kind == "circle" || kind == "cutcircle" { "typein.hint.circle" } else { "typein.hint" });
+        self.takeoff.message = match self.takeoff.arc_role() {
+            Some(r) if crate::markuparc::tkarc::scalar(r) => t(&format!("arc.type.{r}")),
+            _ if kind == "circle" || kind == "cutcircle" => t("typein.hint.circle"),
+            _ => t("typein.hint"),
+        };
     }
 
     /// Enter in the box: an empty box closes and finishes the draft; else applyTyped — the point read from the text is
@@ -140,6 +144,22 @@ impl PdfView {
             self.takeoff.snap.typein = None;
             return;
         };
+        if let Some(role) = self.takeoff.arc_role().filter(|r| crate::markuparc::tkarc::scalar(r)) {
+            let ftu = self.takeoff.ft_per_unit(&sheet);
+            let tr = self.cur.pages.get(self.page).map_or([1.0, 0.0, 0.0, -1.0, 0.0, 0.0], |p| p.transform);
+            let linear = [tr[0], tr[1], tr[2], tr[3]];
+            match crate::markuparc::tkarc::typed_value(role, &text, ftu, &linear) {
+                Err(e) => self.takeoff.message = t(e),
+                Ok(v) => {
+                    self.takeoff.snap.typein = Some(String::new());
+                    self.takeoff.arc_step(&sheet, serde_json::Value::from(v));
+                    if self.takeoff.pts.is_empty() {
+                        self.takeoff.snap.typein = None;
+                    }
+                }
+            }
+            return;
+        }
         let last = self.takeoff.pts.last().copied().unwrap_or(first);
         let ftu = self.takeoff.ft_per_unit(&sheet);
         let kind = self.takeoff.tool_kind().unwrap_or_default();

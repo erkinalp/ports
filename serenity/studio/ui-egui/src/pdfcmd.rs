@@ -11,7 +11,8 @@
 //!   text:TEXT | status:open|answered|closed | remove | open-only:on|off.
 //! - `takeoff.group` name = new:NAME|REPEAT (a typical group of the selected marks) | cancel | rename:<id>:NAME |
 //!   repeat:<id>:N | select:<id> | delete:<id>.
-//! - `takeoff.arc` name = on | off (no name: toggles): arc mode (R).
+//! - `takeoff.arc` name = on | off (no name: toggles) | method:3P|SCE|SCA|SCL|SEA|SED|SER|CSE|CSA|CSL (the arc method
+//!   for runs / areas / cut-outs): arc mode (R).
 //! - `takeoff.drag` name = `x1,y1:x2,y2`: a press, the pointer moved, the release (Select drags a corner of the
 //!   selected mark or the middle of one of its arcs).
 //! - `takeoff.compare` name = `<file>:<page>` (the older sheet, e.g. "f1:0", over the open one) | align (the next four
@@ -275,6 +276,15 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             Ok(())
         }
         "takeoff.arc" => {
+            if let Some(id) = name.strip_prefix("method:") {
+                if !tk.arc_set_method(id) {
+                    return Err(format!(
+                        "takeoff.arc: unknown method {id} (one of {})",
+                        crate::markuparc::tkarc::METHOD_ORDER.join(", ")
+                    ));
+                }
+                return Ok(());
+            }
             let on = match name.as_str() {
                 "on" => true,
                 "off" => false,
