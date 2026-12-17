@@ -76,4 +76,6 @@ fn fill_form_sets_a_text_value() {
     assert_eq!((filled, failed.len()), (1, 0));
     let r = read_form(&doc).unwrap();
     assert_eq!(r["fields"][0]["value"], json!("Grace"));
+    let acro = doc.get((6, 0)).and_then(|o| o.as_dict()).and_then(|d| d.get("NeedAppearances"));
+    assert_eq!(acro, Some(&Obj::Bool(true)));
 }

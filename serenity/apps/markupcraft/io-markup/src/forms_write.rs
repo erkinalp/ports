@@ -79,6 +79,14 @@ fn collect(doc: &LibDoc, o: &Obj, prefix: &str, out: &mut Vec<FieldInfo>) {
     out.push(FieldInfo { name, ty: field_ty(ft, ff), field: r, widgets });
 }
 
+fn remove_ap(doc: &mut LibDoc, f: &FieldInfo) {
+    for w in &f.widgets {
+        if let Some(d) = doc.get_mut(*w).and_then(Obj::as_dict_mut) {
+            d.delete("AP");
+        }
+    }
+}
+
 fn set_text(doc: &mut LibDoc, f: &FieldInfo, value: &Value) {
     let s = match value {
         Value::String(s) => s.clone(),
@@ -88,6 +96,7 @@ fn set_text(doc: &mut LibDoc, f: &FieldInfo, value: &Value) {
     if let Some(d) = doc.get_mut(f.field).and_then(Obj::as_dict_mut) {
         d.set("V", Obj::hex_text(&s));
     }
+    remove_ap(doc, f);
 }
 
 fn set_check(doc: &mut LibDoc, f: &FieldInfo, value: &Value) {
@@ -97,6 +106,11 @@ fn set_check(doc: &mut LibDoc, f: &FieldInfo, value: &Value) {
     };
     if let Some(d) = doc.get_mut(f.field).and_then(Obj::as_dict_mut) {
         d.set("V", Obj::name(on));
+    }
+    for w in &f.widgets {
+        if let Some(d) = doc.get_mut(*w).and_then(Obj::as_dict_mut) {
+            d.set("AS", Obj::name(on));
+        }
     }
 }
 
@@ -119,16 +133,11 @@ fn set_choice(doc: &mut LibDoc, f: &FieldInfo, value: &Value) {
         Value::String(s) => Obj::hex_text(s),
         other => Obj::hex_text(&other.to_string()),
     };
-    let remove_ap: Vec<(u32, u16)> = f.widgets.clone();
     let field = f.field;
     if let Some(d) = doc.get_mut(field).and_then(Obj::as_dict_mut) {
         d.set("V", v);
     }
-    for w in remove_ap {
-        if let Some(d) = doc.get_mut(w).and_then(Obj::as_dict_mut) {
-            d.delete("AP");
-        }
-    }
+    remove_ap(doc, f);
 }
 
 /// Fill values by field name. Text/choice fields take a string/array, check a boolean, radio an option name (or null).
@@ -173,6 +182,20 @@ pub fn fill_form(doc: &mut LibDoc, edits: &[(String, Value)]) -> (usize, Vec<Str
                 filled += 1;
             }
             _ => failed.push(name.clone()),
+        }
+    }
+    if filled > 0 && let Some(root) = doc.root_ref() {
+        let acro_ref = doc.get(root).and_then(Obj::as_dict).and_then(|c| c.get("AcroForm")).and_then(Obj::as_ref);
+        if let Some((n, g)) = acro_ref {
+            if let Some(ad) = doc.get_mut((n, g)).and_then(Obj::as_dict_mut) {
+                ad.set("NeedAppearances", Obj::Bool(true));
+            }
+        } else if let Some(cat) = doc.get_mut(root).and_then(Obj::as_dict_mut) {
+            if let Some((_, a)) = cat.0.iter_mut().find(|(k, _)| k == "AcroForm") {
+                if let Some(ad) = a.as_dict_mut() {
+                    ad.set("NeedAppearances", Obj::Bool(true));
+                }
+            }
         }
     }
     (filled, failed)
