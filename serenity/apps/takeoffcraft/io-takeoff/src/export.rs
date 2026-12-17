@@ -1195,6 +1195,21 @@ pub fn estimate_sheets_with_page_sizes(state: &Value, label: Labeler<'_>, est: &
     out
 }
 
+/// The workbook (`estimateXlsx`, with the caller's "Page sizes" rows).
+pub fn estimate_xlsx_with_page_sizes(
+    state: &Value,
+    label: Labeler<'_>,
+    compress: bool,
+    date: &crate::xlsx::Stamp,
+    local: &crate::xlsx::Stamp,
+    page_sizes: &[Value],
+) -> Vec<u8> {
+    let est = base_estimate(state);
+    let sheets = estimate_sheets_with_page_sizes(state, label, &est, page_sizes);
+    let title = jv::to_string(state.get("name"));
+    crate::xlsx::write_xlsx(&sheets, &title, compress, date, local)
+}
+
 /// The workbook (`estimateXlsx`).
 pub fn estimate_xlsx(state: &Value, label: Labeler<'_>, compress: bool, date: &crate::xlsx::Stamp, local: &crate::xlsx::Stamp) -> Vec<u8> {
     let est = base_estimate(state);

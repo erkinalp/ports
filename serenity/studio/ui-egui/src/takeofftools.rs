@@ -304,6 +304,31 @@ impl TakeoffMode {
     /// One of the 0.5 exports, named as takeoffcraft.js names it: the estimate as XLSX or CSV (with a BOM), the PDF
     /// with the takeoff drawn in ("<pdf> (takeoff).pdf"), or the project ("<name>.takeoff.json", indent 1).
     /// `now_ms` dates the workbook (created in UTC, its zip entries on `zone`'s wall clock) and the project's savedAt.
+    /// `pageSizeRows()`: every open PDF page's size for the workbook's "Page sizes" sheet.
+    pub fn page_size_rows(&self) -> Vec<Value> {
+        let mut keys: Vec<&String> = self.page_info.keys().collect();
+        keys.sort();
+        let mut sheets = Vec::new();
+        for k in keys {
+            let Some((view, uu)) = self.page_info.get(k) else { continue };
+            let w = (view[2] - view[0]).abs();
+            let h = (view[3] - view[1]).abs();
+            let info = cc_takeoff::pagesize::page_size(w, h, if *uu > 0.0 { *uu } else { 1.0 }, cc_takeoff::pagesize::DEFAULT_TOL_MM);
+            let (hash, idx) = k.split_once(':').unwrap_or((k.as_str(), "0"));
+            let file = self
+                .tk
+                .state
+                .get("files")
+                .and_then(Value::as_array)
+                .and_then(|fs| fs.iter().find(|f| f.get("hash").and_then(Value::as_str) == Some(hash)))
+                .and_then(|f| f.get("name").and_then(Value::as_str))
+                .map_or_else(String::new, str::to_string);
+            let page = idx.parse::<f64>().map_or(1.0, |i| i + 1.0) as i64;
+            sheets.push(cc_takeoff::pagesize::SizeSheet { key: k.clone(), title: self.sheet_label(k), file, page, info });
+        }
+        cc_takeoff::pagesize::page_size_rows(&sheets)
+    }
+
     pub fn export_file(
         &self,
         kind: &str,
@@ -321,7 +346,17 @@ impl TakeoffMode {
                 let label = |k: &str| self.sheet_label(k);
                 let stamp = cc_io_takeoff::xlsx::Stamp::from_ms(now_ms);
                 let local = cc_io_takeoff::xlsx::Stamp::local(now_ms, zone);
-                Ok((format!("{name}.xlsx"), cc_io_takeoff::export::estimate_xlsx(&self.tk.state, &label, true, &stamp, &local)))
+                Ok((
+                    format!("{name}.xlsx"),
+                    cc_io_takeoff::export::estimate_xlsx_with_page_sizes(
+                        &self.tk.state,
+                        &label,
+                        true,
+                        &stamp,
+                        &local,
+                        &self.page_size_rows(),
+                    ),
+                ))
             }
             "csv" => {
                 // exportCsv: the estimate without bid alternates (baseEstimate), as the JS writes it
