@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Back restores the teacher's own file, done (FP14.takeoffcraft.208).** `ClassUi.own` snapshot captured before the
+  first Look in (`takeoff_snapshot`), restored by Back/End via `apply_copy`. Open: class ops in the model stream, the
+  1 s tick, `ld`.
+
 - **Look in loads the copy, done (FP14.takeoffcraft.207).** The panel's Look in applies the room's copy (snapshot
   bytes + kept ops) via `takeofflive::apply_copy` and shows the room looked in on success. Open: class ops in the
   model stream, the 1 s tick, Back's restore.

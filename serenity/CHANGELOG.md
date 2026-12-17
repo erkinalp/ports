@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: Back restores the teacher's own file
+
+- **Back restores the teacher's own file (FP14.takeoffcraft.208).** `takeofflive::takeoff_snapshot` is the live snapshot
+  bytes (the adapter's `snapshot` now calls it); `ClassUi.own` keeps the teacher's own snapshot taken before the first
+  Look in (`own = inner.snapshot()`), and Back (and End) load it back into the takeoff with `apply_copy` before
+  clearing the looking/helping state. `cargo check -p cc-ui-egui --lib` clean. Open: class ops in the model stream, the
+  1 s tick, a lead flag for `ld`.
+
 ## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: Look in loads the copy
 
 - **Look in loads the copy (FP14.takeoffcraft.207).** The panel's Look in now does `lookIn(r)`'s model work: when the
