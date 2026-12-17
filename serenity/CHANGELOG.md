@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: journal base choice
+
+- **Journal base-or-delta choice (FP14.takeoffcraft.146).** `autosave::{JOURNAL_RATIO, JOURNAL_MIN, JOURNAL_MAX_SEGS,
+  journal_full, journal_epoch_changed}` are `writeJournal`'s decision: a new base on the first write, another epoch
+  (another document or a new baseline), 400 deltas, or deltas over max(256 KB, half the base); and the second look
+  after a delta. A new autosave test (14 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the autosave document
+  (timers/store) wired into TakeoffCraft.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave PDF hooks
 
 - **TakeoffCraft autosave PDF hooks (FP14.takeoffcraft.145).** `autosave::{AUTOSAVE_PDF_MAX, takeoff_meta,

@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Journal base-or-delta choice, done (FP14.takeoffcraft.146).** `journal_full`/`journal_epoch_changed` with the
+  JOURNAL_RATIO/MIN/MAX_SEGS limits; 14 autosave tests pass. Open: the autosave document wired into TakeoffCraft.
+
 - **TakeoffCraft autosave PDF hooks, done (FP14.takeoffcraft.145).** `AUTOSAVE_PDF_MAX`, `takeoff_meta`,
   `takeoff_extras`; 13 autosave tests pass. Open: wiring the autosave document into TakeoffCraft.
 
