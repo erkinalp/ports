@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Drawing layers panel and inside counts, done (FP14.takeoffcraft.126).** Count shape "inside blocks" limited to the
+  sheet's visible refs; layer panel helpers and UI section; `takeoff.cad layer:<name>:on|off|reset`, `layers:reset`,
+  `PdfView::set_cad_layer` redraws keeping the file hash; 4 cad_ui tests pass. Open: the CAD geometry pick tool.
 - **Count from the drawing, done (FP14.takeoffcraft.125).** `PdfFile::cad` retains the drawing set; `cad_ui::CountDialog`
   (block/shape/text counts, catalog, hidden layers, name, plan); `Takeoff::add_counted` (one undo step); `takeoffcad.rs`
   dialog with `takeoff.cad` commands and the "Count blocks" toolbar button; 3 cad_ui tests pass. Open: the CAD geometry

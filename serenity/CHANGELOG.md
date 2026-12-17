@@ -4,6 +4,16 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: drawing layers and inside counts
+
+- **Drawing layers panel and inside counts (FP14.takeoffcraft.126).** The Count dialog's shape "inside blocks" now
+  filters to what the sheet shows (`count_shapes_with` with the sheet's visible refs, as `cadcount-ui.js`'s accept);
+  `cad_ui` gains the layer panel helpers (`layer_names`, `layer_counts`, `file_hidden`, `file_state`, `has_override`,
+  `set_layer_override`), the Takeoff panel shows the drawing's Layers section (`layers-ui.js`: Show all, back to the
+  file's layers, per-layer states and counts), and `takeoff.cad layer:<name>:on|off|reset` / `layers:reset` /
+  `PdfView::set_cad_layer` redraw the vector PDF with the new overrides while keeping the file's hash (so marks keep
+  their sheets); four cad_ui tests pass. `cargo check -p cc-ui-egui --lib` clean. Open: the CAD geometry pick tool.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: Count from the drawing
 
 - **Count from the drawing (FP14.takeoffcraft.125).** `PdfFile::cad` keeps the DWG / DXF set of a drawing opened as
