@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: supply order CSV
+
+- **Supply order list CSV (FP14.takeoffcraft.91).** `takeoffsupply::order_csv` builds the BOM/CRLF CSV of the short rows
+  (item, need, stock, short, unit, supplier, lead, price) with the `eg51.col.*` headers; the dialog's "Order list"
+  button and `takeoff.supply order-csv` write `supply-order.csv` to the outbox. `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: supply panel
 
 - **Supply dialog (FP14.takeoffcraft.90).** `takeoffsupply.rs` shows the supplier sources (rows/date), the lead-day limit
