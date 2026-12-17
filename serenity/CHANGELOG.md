@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class Look-in checks the copy
+
+- **Class Look-in checks the copy (FP14.markupcraft.201).** The panel's Look in now refuses a too-big or not-yet-arrived
+  copy with the message and only then sets the looked-in room; lib check clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: presence body fields
 
 - **Presence body fields (FP14.markupcraft.200).** `MkLive::presence` adds `sel` (empty for now), `cmd`, the `vw` view

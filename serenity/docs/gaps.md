@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Class Look-in checks the copy, done (FP14.markupcraft.201).** too-big/no-copy guards; lib check clean. Open: applying copies.
 - **Presence body fields, done (FP14.markupcraft.200).** vw/cmd/sel/ld; lib check clean. Open: selection boxes/lead flag.
 - **Presence with class fields, done (FP14.markupcraft.199).** sp/cur + cls/cr; lib check clean. Open: class ops/sealing.
 - **Class-room keys and presence, done (FP14.markupcraft.198).** random key pair, pk/cr/presence; lib check clean. Open: sealing/send.
