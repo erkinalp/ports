@@ -105,6 +105,7 @@ impl PdfView {
             }
             other => return Err(format!("markup.units: unknown action {other}")),
         }
+        self.tools.on_units_change();
         Ok(())
     }
 }

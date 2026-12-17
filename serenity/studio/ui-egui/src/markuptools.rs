@@ -1198,6 +1198,15 @@ impl MarkupTools {
         }
     }
 
+    /// `onUnitsChange`: if the current calibration unit is no longer offered for lengths, fall back to the starred
+    /// default length unit.
+    pub fn on_units_change(&mut self) {
+        let choices = self.unit_prefs.choices("length", None, &[]);
+        if !choices.iter().any(|c| c == &self.cal_unit) {
+            self.cal_unit = self.unit_prefs.default_unit("length", None, Some("ft-in")).unwrap_or_else(|| "ft-in".to_string());
+        }
+    }
+
     /// The window being dragged (screen corners).
     pub fn window(&self) -> Option<(P, P)> {
         match &self.drag {
