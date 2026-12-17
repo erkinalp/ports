@@ -414,3 +414,69 @@ fn the_upkeep_tick_plans_its_work_by_mode() {
     assert!(!welcome_snapshot("host"));
     assert!(!welcome_snapshot("off"));
 }
+
+#[test]
+fn the_class_room_panel_view_model_follows_the_js() {
+    use cc_takeoff::live_classroom::{StudentRow, banner_text, card_actions, card_bits, card_can_look, toggle_shown, toggle_text};
+    // the toggle: the host while hosting, or a host's ordinary session; the host's text counts the working
+    assert!(toggle_shown("host", "host"));
+    assert!(toggle_shown("off", "host"));
+    assert!(!toggle_shown("in", "host"));
+    assert!(!toggle_shown("off", "editor"));
+    assert_eq!(toggle_text("off", 1, 2), "Class room");
+    assert_eq!(toggle_text("host", 1, 2), "Class room · 1 of 2 working");
+    // the bar: a student's reminder, or the teacher's looking/helping line; empty otherwise
+    assert_eq!(banner_text("in", false, "", "", false, ""), Some("Class room: Your teacher can look in at your work.".to_string()));
+    assert_eq!(banner_text("in", true, "Ann", "", false, ""), Some("Ann is helping in your file.".to_string()));
+    assert_eq!(
+        banner_text("host", false, "", "s3", false, "Bea"),
+        Some("Looking in on Bea's work. This is a read-only copy; your own file is set aside until you go back.".to_string())
+    );
+    assert!(banner_text("host", true, "", "s3", true, "Bea").unwrap_or_default().starts_with("Helping Bea:"));
+    assert_eq!(banner_text("host", false, "", "", false, ""), None);
+    assert_eq!(banner_text("in", false, "", "s3", false, "Bea"), Some("Class room: Your teacher can look in at your work.".to_string()));
+    // card bits: joined/away, the last edit's age or no edits, edits, big or no copy
+    let row = StudentRow {
+        r: "s3".into(),
+        c: 3.0,
+        name: "Bea".into(),
+        state: "in",
+        last_edit: 0.0,
+        edits: 0.0,
+        thumb: None,
+        big: false,
+        has_copy: false,
+        looking: false,
+        helping: false,
+    };
+    assert_eq!(card_bits(&row, 1000.0), vec!["no edits yet".to_string(), "Waiting for the file".to_string()]);
+    let mut r2 = row.clone();
+    r2.last_edit = 970_000.0;
+    r2.edits = 2.0;
+    r2.has_copy = true;
+    assert_eq!(card_bits(&r2, 1_000_000.0), vec!["last edit 30 s ago".to_string(), "2 edits".to_string()]);
+    let mut r3 = row.clone();
+    r3.big = true;
+    assert_eq!(card_bits(&r3, 0.0), vec!["no edits yet".to_string(), "File too large to look in; picture and edit time only".to_string()]);
+    let mut r4 = row.clone();
+    r4.state = "joined";
+    assert_eq!(card_bits(&r4, 0.0), vec!["Joined, has not accepted yet".to_string()]);
+    let mut r5 = row.clone();
+    r5.state = "away";
+    assert_eq!(card_bits(&r5, 0.0), vec!["Away".to_string()]);
+    // card actions: in class → Look in/Follow, or Help/Stop helping + Back; not in → none; Look in disabled without a copy
+    assert_eq!(card_actions(&row), vec!["live.cr.lookin", "live.cr.follow"]);
+    assert!(!card_can_look(&row), "no copy yet");
+    assert!(card_can_look(&r2));
+    let mut r6 = r2.clone();
+    r6.looking = true;
+    assert_eq!(card_actions(&r6), vec!["live.cr.help", "live.cr.back"]);
+    r6.helping = true;
+    assert_eq!(card_actions(&r6), vec!["live.cr.help.stop", "live.cr.back"]);
+    assert!(!card_can_look(&r6));
+    assert!(card_actions(&r4).is_empty());
+    assert_eq!(cr_word("live.cr.help"), "Help");
+    assert_eq!(cr_word("live.cr.follow"), "Follow");
+    assert_eq!(cr_word("live.cr.student.away"), "Away");
+    assert_eq!(cr_word("live.cr.title"), "Class room");
+}

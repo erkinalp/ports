@@ -781,6 +781,105 @@ pub fn snapshot_plan(raw: &[u8], upto: f64, tj: f64, snap_id: &mut f64) -> Snaps
     SnapshotPlan { id: *snap_id, of, enc, upto, tj, pieces, too_big: false }
 }
 
+/// A class room word: the catalog's text, or — for the three keys the catalog does not carry — the English default
+/// `live-classroom.js`'s `WORDS` gives them (i18n-ignore in the JS).
+pub fn cr_word(key: &str) -> String {
+    let s = crate::i18n::t(key);
+    if s != key {
+        return s;
+    }
+    match key {
+        "live.cr.student.away" => "Away".to_string(),
+        "live.cr.follow" => "Follow".to_string(),
+        "live.cr.help" => "Help".to_string(),
+        _ => s,
+    }
+}
+
+/// Whether the class room toggle shows (`render()` of `live-classroom.js`): the teacher's window while hosting, or a
+/// host's ordinary session (`role == "host"` and `mode == "off"`).
+pub fn toggle_shown(mode: &str, role: &str) -> bool {
+    mode == "host" || (role == "host" && mode == "off")
+}
+
+/// The toggle's text: "Class room · {n} of {m} working" while hosting, else "Class room".
+pub fn toggle_text(mode: &str, working: usize, total: usize) -> String {
+    let b = crate::i18n::t("live.cr.button");
+    if mode == "host" {
+        format!(
+            "{b} · {}",
+            crate::i18n::tf("live.cr.count", &[("n", crate::i18n::F::N(working as f64)), ("m", crate::i18n::F::N(total as f64))])
+        )
+    } else {
+        b
+    }
+}
+
+/// The bar's text (`render()`): a student's reminder ("Class room: {name} can look in at your work." or
+/// "{name} is helping in your file."), or the teacher's "Looking in on {name}'s work…" / "Helping {name}: …" while
+/// looking in; None in the other states. `host_name` is the teacher's cleaned name for a student, `looking_name` the
+/// looked-in room's name for the teacher; an empty name reads as "Your teacher".
+pub fn banner_text(mode: &str, helper: bool, host_name: &str, looking: &str, helping: bool, looking_name: &str) -> Option<String> {
+    use crate::i18n::{F, t, tf};
+    let who = |n: &str| if n.is_empty() { t("live.cr.someone") } else { n.to_string() };
+    if mode == "in" {
+        let name = who(host_name);
+        return Some(if helper { tf("live.cr.helper", &[("name", F::S(name))]) } else { tf("live.cr.banner", &[("name", F::S(name))]) });
+    }
+    if mode == "host" && !looking.is_empty() {
+        let key = if helping { "live.cr.helping" } else { "live.cr.looking" };
+        return Some(tf(key, &[("name", F::S(looking_name.to_string()))]));
+    }
+    None
+}
+
+/// One card's bits (`card(s)` of `live-classroom.js`): "Joined, has not accepted yet", "Away", or the last edit's
+/// age / "no edits yet", the edit count, and "File too large to look in…" or "Waiting for the file".
+pub fn card_bits(row: &StudentRow, now: f64) -> Vec<String> {
+    use crate::i18n::{F, t, tf};
+    let mut bits: Vec<String> = Vec::new();
+    if row.state == "joined" {
+        bits.push(cr_word("live.cr.student.joined"));
+    } else if row.state == "away" {
+        bits.push(cr_word("live.cr.student.away"));
+    } else {
+        if row.last_edit != 0.0 {
+            let (k, n) = ago_parts((now - row.last_edit).max(0.0));
+            bits.push(tf("live.cr.last", &[("ago", F::S(tf(k, &[("n", F::N(n))])))]));
+        } else {
+            bits.push(t("live.cr.noedit"));
+        }
+        if row.edits != 0.0 {
+            bits.push(tf("live.cr.edits", &[("n", F::N(row.edits))]));
+        }
+        if row.big {
+            bits.push(cr_word("live.cr.student.big"));
+        } else if !row.has_copy {
+            bits.push(cr_word("live.cr.student.nocopy"));
+        }
+    }
+    bits
+}
+
+/// The card's buttons (`card(s)`): a student in the class who is looked at has Help/Stop helping and Back to class;
+/// not looked at has Look in and Follow; other states have none. The keys are the catalog's (`cr_word` for the text).
+pub fn card_actions(row: &StudentRow) -> Vec<&'static str> {
+    if row.state != "in" {
+        return Vec::new();
+    }
+    if row.looking {
+        vec![if row.helping { "live.cr.help.stop" } else { "live.cr.help" }, "live.cr.back"]
+    } else {
+        vec!["live.cr.lookin", "live.cr.follow"]
+    }
+}
+
+/// Whether the card's Look in button is enabled: the student is in the class, not looked at, their copy is there and
+/// not too big.
+pub fn card_can_look(row: &StudentRow) -> bool {
+    row.state == "in" && !row.looking && row.has_copy && !row.big
+}
+
 /// ms between the controller's upkeep ticks (`timers.set(tick, 1000)` in `live-classroom.js`).
 pub const TICK_EVERY: f64 = 1000.0;
 
