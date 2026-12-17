@@ -49,6 +49,20 @@ pub fn statuses_of(typ: &str) -> &'static [&'static str] {
     record_statuses(typ).unwrap_or(&RFI_STATUSES)
 }
 
+/// Every record status, in `Object.values(RECORD_STATUSES).flat()` order, deduped (the BCF extension schema's
+/// `TopicStatus` list adds these after the markup statuses).
+pub fn all_record_statuses() -> Vec<&'static str> {
+    let mut out: Vec<&'static str> = Vec::new();
+    for list in [&RFI_STATUSES[..], &SUBMITTAL_STATUSES[..], &LOG_STATUSES[..]] {
+        for s in list {
+            if !out.contains(s) {
+                out.push(*s);
+            }
+        }
+    }
+    out
+}
+
 fn done_statuses(typ: &str) -> &'static [&'static str] {
     match typ {
         "rfi" => &RFI_DONE,

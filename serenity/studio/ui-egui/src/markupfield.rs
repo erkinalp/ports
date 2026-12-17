@@ -51,6 +51,7 @@ enum Act {
     Attach(String),
     Unattach(String),
     ExportCsv,
+    ExportBcf,
 }
 
 fn rec_edit_label() -> String {
@@ -350,6 +351,38 @@ impl PdfView {
         self.tools.message = t("rec.exported", &[("n", Fill::N(list.len() as f64))]);
     }
 
+    /// `exportBcf()` (field-ui.js, bcf.js recordTopicFiles): the listed records as BCF topics in the outbox.
+    pub fn field_export_bcf(&mut self) {
+        let list = self.field_shown();
+        if list.is_empty() {
+            self.tools.message = t0("rec.export.none");
+            return;
+        }
+        let now = self.now();
+        let topics: Vec<cc_markup::bcf::RecordTopic<'_>> = list
+            .iter()
+            .map(|r| {
+                let (sheet_title, file_name, bbox, png) = match self.locate(&r.sheet) {
+                    Some((f, i)) => {
+                        let view = f.page_views.get(i).map_or([0.0, 0.0, 612.0, 792.0], |v| v.0);
+                        let box_ = match r.at {
+                            Some(at) => [at[0] - 120.0, at[1] - 120.0, at[0] + 120.0, at[1] + 120.0],
+                            None => view,
+                        };
+                        let png = self.snapshot_page(&r.sheet, box_);
+                        (f.title(&self.store, i), f.name.clone(), Some(box_), png)
+                    }
+                    None => (String::new(), String::new(), None, None),
+                };
+                cc_markup::bcf::RecordTopic { record: r, sheet_title, file_name, bbox, png }
+            })
+            .collect();
+        let (bytes, count) = cc_markup::bcf::build_record_bcf(&topics, &self.set_name(), now, now, self.zone);
+        let file = format!("{}.bcfzip", t("rec.file", &[("set", Fill::S(self.set_name()))]));
+        self.outbox.push((file, bytes));
+        self.tools.message = t("rec.bcf.done", &[("n", Fill::N(count as f64))]);
+    }
+
     /// `merge(file)`: join the records of another copy of the set into this one, one undo step for what changed.
     pub fn field_merge_bytes(&mut self, name: &str, bytes: &[u8]) {
         let opts = cc_io_markup::read::OpenOpts { file_id: "merge".to_string(), name: name.to_string(), read_text: false };
@@ -481,6 +514,9 @@ impl PdfView {
             ui.horizontal_wrapped(|ui| {
                 if ui.add(crate::shell::Btn::new(t0("rec.csv"))).clicked() {
                     acts.push(Act::ExportCsv);
+                }
+                if ui.add(crate::shell::Btn::new(t0("rec.bcf"))).on_hover_text(t0("rec.bcf.title")).clicked() {
+                    acts.push(Act::ExportBcf);
                 }
                 if ui.add(crate::shell::Btn::new(t0("rec.merge"))).on_hover_text(t0("rec.merge.title")).clicked() {
                     acts.push(Act::Pick);
@@ -774,6 +810,7 @@ impl PdfView {
                     }
                 }
                 Act::ExportCsv => self.field_export_csv(),
+                Act::ExportBcf => self.field_export_bcf(),
             }
         }
     }
@@ -864,12 +901,16 @@ pub fn run(p: &mut PdfView, id: &str, name: &str) -> Result<(), String> {
             p.field_export_csv();
             Ok(())
         }
+        "export:bcf" => {
+            p.field_export_bcf();
+            Ok(())
+        }
         "close" => {
             p.field.selected.clear();
             Ok(())
         }
         _ => Err(format!(
-            "{id}: unknown action {name} (add, select, title, text, assignee, due, date, weather, crew, status, reply, pin, remove, export:csv, merge:PATH, close)"
+            "{id}: unknown action {name} (add, select, title, text, assignee, due, date, weather, crew, status, reply, pin, remove, export:csv, export:bcf, merge:PATH, close)"
         )),
     }
 }

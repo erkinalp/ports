@@ -75,6 +75,54 @@ impl PdfView {
         cc_io_markup::picture::encode_png(u32::try_from(cw).ok()?, u32::try_from(ch).ok()?, &out)
     }
 
+    /// The sheet (no markups drawn) cropped to `b`, as field-ui.js `view.snapshot(proxy, page, box, [], 900)` gives
+    /// for a record's BCF topic.
+    pub(crate) fn snapshot_page(&self, sheet_key: &str, b: [f64; 4]) -> Option<Vec<u8>> {
+        let (f, i) = self.locate(sheet_key)?;
+        let page = cc_io_markup::write::WritePage {
+            index: i,
+            markups: Vec::new(),
+            badge: f.badge_of(i),
+            cal: self.store.calibrations.get(sheet_key).cloned(),
+            legends: Vec::new(),
+            ..Default::default()
+        };
+        let opts = cc_io_markup::write::WriteOpts {
+            pages: vec![page],
+            flatten: cc_io_markup::write::Flatten::All,
+            now_ms: self.now(),
+            ..Default::default()
+        };
+        let (pdf, _) = cc_io_markup::write::write_marked_up(&f.bytes, &opts).ok()?;
+        let doc = cc_io_takeoff::pdfread::open(&pdf).ok()?;
+        let info = cc_io_takeoff::pdfread::pages(&doc).into_iter().nth(i)?;
+        let tr = info.transform;
+        let a = cc_io_takeoff::pdfread::to_viewport(&tr, b[0], b[1]);
+        let c = cc_io_takeoff::pdfread::to_viewport(&tr, b[2], b[3]);
+        let (mut x0, mut y0, mut w, mut h) = (a.0.min(c.0), a.1.min(c.1), (c.0 - a.0).abs(), (c.1 - a.1).abs());
+        let mg = 36f64.max(w.max(h) * 0.25);
+        x0 = (x0 - mg).max(0.0);
+        y0 = (y0 - mg).max(0.0);
+        let (pw, ph) = (info.width, info.height);
+        let (vw, vh) = if info.rotate % 180.0 != 0.0 { (ph, pw) } else { (pw, ph) };
+        w = (vw - x0).min(w + 2.0 * mg);
+        h = (vh - y0).min(h + 2.0 * mg);
+        let cap = (cc_takeoff::matcher::MAX_PIXELS as f64 * 0.9 / (vw * vh).max(1.0)).sqrt();
+        let sc = (900.0 / w.max(h).max(1.0)).min(6.0).min(cap);
+        let annots = !self.locate(sheet_key).is_some_and(|(f, i)| f.annots_drawn.get(i).copied().unwrap_or(false));
+        let (rgba, rw, rh) = cc_io_takeoff::pdfread::render_rgba(&doc, i, sc, annots).ok()?;
+        let cx = ((x0 * sc).floor().max(0.0) as usize).min(rw);
+        let cy = ((y0 * sc).floor().max(0.0) as usize).min(rh);
+        let cw = ((w * sc).ceil().max(1.0) as usize).min(rw - cx).max(1);
+        let ch = ((h * sc).ceil().max(1.0) as usize).min(rh - cy).max(1);
+        let mut out = Vec::with_capacity(cw * ch * 4);
+        for y in cy..cy + ch {
+            let row = rgba.get((y * rw + cx) * 4..(y * rw + cx + cw) * 4)?;
+            out.extend_from_slice(row);
+        }
+        cc_io_markup::picture::encode_png(u32::try_from(cw).ok()?, u32::try_from(ch).ok()?, &out)
+    }
+
     /// exportBcf: the listed markups as a .bcfzip (to the host's save).
     pub fn export_bcf(&mut self) {
         let keys: Vec<String> = self.sheet_keys();
