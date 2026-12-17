@@ -10,8 +10,8 @@
 //!
 //! `chunk_journal_base`/`chunk_journal_delta` add `chunkJournal`'s `prepare` hook to `base`/`delta`, `ChunkJournal`
 //! holds a history, its meta and prepare hook together, and `ObjectJournal` is `objectJournal` (an object built on
-//! demand, synced against its identity and extras before each write). Open: `followJournal` (the app's
-//! get-that-journal hook) and the async storage drivers.
+//! demand, synced against its identity and extras before each write). `FollowJournal` is `followJournal` (the app's
+//! get-that-journal hook). Open: the async storage drivers.
 
 use crate::chunks::join;
 use crate::history::ChunkHistory;
@@ -150,6 +150,23 @@ pub struct ObjectJournal {
     pub meta: Option<Value>,
     started: bool,
     ident: Value,
+}
+
+/// `followJournal(get)`: a journal for the document an app has open now. The JS `get()` returns the current journal,
+/// which the app replaces when another file opens; in Rust the app holds the current journal and hands it in, and
+/// [`FollowJournal`] carries the three calls (epoch/base/delta) on to it.
+pub struct FollowJournal<'a>(pub &'a mut ChunkJournal);
+
+impl FollowJournal<'_> {
+    pub fn epoch(&self) -> String {
+        self.0.epoch()
+    }
+    pub fn base(&mut self) -> BaseOut {
+        self.0.base()
+    }
+    pub fn delta(&mut self) -> Option<DeltaOut> {
+        self.0.delta()
+    }
 }
 
 impl ObjectJournal {
