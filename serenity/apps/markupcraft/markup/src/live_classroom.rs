@@ -893,3 +893,41 @@ pub fn snapshot_plan(raw: &[u8], upto: f64, tj: f64, snap_id: &mut f64) -> Snaps
     }
     SnapshotPlan { id: *snap_id, of, enc, upto, tj, pieces, too_big: false }
 }
+
+/// The upkeep tick's period (ms).
+pub const TICK_EVERY: f64 = 1000.0;
+
+/// What one upkeep tick does.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TickPlan {
+    pub enter_pending: bool,
+    pub publish: bool,
+    pub retry_stash: bool,
+    pub send_thumb: bool,
+    pub emit_tick: bool,
+}
+
+/// `tick()`'s decisions: an ordinary session only starts the join when the host's class marker is on for a welcomed
+/// non-host; otherwise the presence is published, the stash retried, students send a picture and the host's panel ticks.
+pub fn tick_plan(mode: &str, role: &str, welcomed: bool, host_on: bool, stash: usize) -> TickPlan {
+    if mode == "off" {
+        return TickPlan {
+            enter_pending: host_on && role != "host" && welcomed,
+            publish: false,
+            retry_stash: false,
+            send_thumb: false,
+            emit_tick: false,
+        };
+    }
+    TickPlan { enter_pending: false, publish: true, retry_stash: stash > 0, send_thumb: mode == "in", emit_tick: mode == "host" }
+}
+
+/// The session's `peer` event: a person arriving in the session makes the host publish its presence again.
+pub fn peer_join_publish(mode: &str, state: &str) -> bool {
+    mode == "host" && state == "in"
+}
+
+/// The session's `welcome` event: a student whose window was welcomed sends a fresh snapshot.
+pub fn welcome_snapshot(mode: &str) -> bool {
+    mode == "in"
+}
