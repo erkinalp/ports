@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: author name cleaner
+
+- **Author name cleaner (FP14.markupcraft.129).** `markupsettings::clean_author_name` port `useAccount`/the name box's
+  control-strip, trim and 80-character limit; a second markupsettings test passes (2 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: note adoption remainders
 
 - **Note adoption remainders (FP14.markupcraft.128).** `notes::adopt_lists` opens the file's sealed/store blobs that this
