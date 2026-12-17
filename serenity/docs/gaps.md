@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Workspace view entries, done (FP14.takeoffcraft.171).** `workspace_takeoff::view_entry` (`listViews()`: id/kind/name/
+  icon per open sheet); 2 workspace_takeoff tests pass. Open: the adapter engine/registry mount and widgets.
+
 - **Presence overlay drawing, done (FP14.takeoffcraft.170).** `presenceoverlay::draw_presence`: dashed selection boxes,
   arrow pointers with clamped labels, the away list at the top right. Open: calling it from a view with live presence,
   and the camera glyphs.

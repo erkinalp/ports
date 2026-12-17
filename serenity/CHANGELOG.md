@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: workspace views
+
+- **Workspace view entries (FP14.takeoffcraft.171).** `workspace_takeoff::view_entry` is `listViews()` of
+  `workspace-takeoffcraft.js`: an open sheet as the workspace's view list entry — `id` its sheet key, `kind` a drawing
+  for a CAD sheet or a sheet for a PDF page, `name` its title and the toolbox icon; a new workspace_takeoff test
+  (2 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the workspace adapter engine/registry mount and widgets.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: presence overlay drawing
 
 - **Presence overlay drawing (FP14.takeoffcraft.170).** `presenceoverlay::draw_presence` (egui) draws `live-presence.js`'s
