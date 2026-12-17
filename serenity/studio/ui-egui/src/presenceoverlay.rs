@@ -16,7 +16,7 @@ fn dashed_rect(painter: &egui::Painter, r: egui::Rect, stroke: egui::Stroke) {
 
 /// Draws the overlay: `data` is `presence_overlay`'s `{ here, away }`, `points` is the last `OverlayState::frame`
 /// (`(colour, { point, cam })`); `w` × `h` is the view. A pointer without an eased point is not drawn.
-pub fn draw_presence(painter: &egui::Painter, data: &Value, points: &[(f64, Value)], w: f64, h: f64) {
+pub fn draw_presence(painter: &egui::Painter, data: &Value, points: &[(f64, Value)], origin: egui::Pos2, w: f64, h: f64) {
     let colour_of = |row: &Value| {
         row.get("colour")
             .and_then(Value::as_str)
@@ -35,22 +35,24 @@ pub fn draw_presence(painter: &egui::Painter, data: &Value, points: &[(f64, Valu
                         continue;
                     }
                     let r = egui::Rect::from_min_size(
-                        egui::pos2((a[0] - 4.0) as f32, (a[1] - 4.0) as f32),
+                        egui::pos2((a[0] - 4.0) as f32 + origin.x, (a[1] - 4.0) as f32 + origin.y),
                         egui::vec2((a[2] + 8.0) as f32, (a[3] + 8.0) as f32),
                     );
                     dashed_rect(painter, r, egui::Stroke::new(1.5, c.gamma_multiply(0.8)));
                 }
             }
             let id = row.get("c").and_then(Value::as_f64);
-            let point = points
+            let raw = points
                 .iter()
                 .find(|(x, _)| Some(*x) == id)
-                .and_then(|(_, v)| v.get("point"))
-                .and_then(Value::as_array)
+                .and_then(|(_, v)| v.get("point").cloned())
+                .or_else(|| row.get("point").cloned());
+            let point = raw
+                .and_then(|v| v.as_array().cloned())
                 .map(|a| a.iter().filter_map(Value::as_f64).collect::<Vec<f64>>())
                 .filter(|a| a.len() == 2);
             let Some(s) = point else { continue };
-            let arrow: Vec<egui::Pos2> = presence_arrow([s[0], s[1]]).iter().map(|p| egui::pos2(p[0] as f32, p[1] as f32)).collect();
+            let arrow: Vec<egui::Pos2> = presence_arrow([s[0], s[1]]).iter().map(|p| egui::pos2(p[0] as f32 + origin.x, p[1] as f32 + origin.y)).collect();
             painter.add(egui::Shape::convex_polygon(arrow, c, egui::Stroke::NONE));
             let text = row.get("label").and_then(Value::as_str).filter(|t| !t.is_empty()).or_else(|| row.get("name").and_then(Value::as_str)).unwrap_or("").to_string();
             if text.is_empty() {
@@ -58,9 +60,9 @@ pub fn draw_presence(painter: &egui::Painter, data: &Value, points: &[(f64, Valu
             }
             let tw = text_w(&text);
             let [lx, ly] = label_place(s[0] + 12.0, s[1] + 24.0, tw, w, h);
-            let rect = egui::Rect::from_min_size(egui::pos2((lx - 4.0) as f32, (ly - 13.0) as f32), egui::vec2((tw + 8.0) as f32, 17.0));
+            let rect = egui::Rect::from_min_size(egui::pos2((lx - 4.0) as f32 + origin.x, (ly - 13.0) as f32 + origin.y), egui::vec2((tw + 8.0) as f32, 17.0));
             painter.rect_filled(rect, 0.0, c.gamma_multiply(0.92));
-            painter.text(egui::pos2(lx as f32, ly as f32), egui::Align2::LEFT_BOTTOM, text, font.clone(), egui::Color32::WHITE);
+            painter.text(egui::pos2(lx as f32 + origin.x, ly as f32 + origin.y), egui::Align2::LEFT_BOTTOM, text, font.clone(), egui::Color32::WHITE);
         }
     }
     if let Some(rows) = data.get("away").and_then(Value::as_array) {
@@ -75,7 +77,7 @@ pub fn draw_presence(painter: &egui::Painter, data: &Value, points: &[(f64, Valu
             let tw = text_w(&text);
             let [lx, ly] = label_place(w - tw - 16.0, 22.0 + i as f64 * 20.0, tw, w, h);
             let c = colour_of(row);
-            painter.text(egui::pos2(lx as f32, ly as f32), egui::Align2::LEFT_BOTTOM, text, font.clone(), c.gamma_multiply(0.75));
+            painter.text(egui::pos2(lx as f32 + origin.x, ly as f32 + origin.y), egui::Align2::LEFT_BOTTOM, text, font.clone(), c.gamma_multiply(0.75));
         }
     }
 }

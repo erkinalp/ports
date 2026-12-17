@@ -604,6 +604,9 @@ pub struct UiApp {
     pub pdf: Option<pdfview::PdfView>,
     /// the Studio Live session of this window (every app but DetailCraft, which keeps its own: liveapps.rs) and its window
     pub live: Option<live::LiveSession>,
+    /// the eased presence pointers over the sheet (live-presence.js)
+    pub presence_state: cc_markup::live_presence::OverlayState,
+    pub presence_t: f64,
     pub live_window: bool,
     /// a joiner's takeoff while the snapshot's PDFs are not open yet (takeofflive.rs)
     pub live_hold_tk: Option<cc_takeoff::model::Takeoff>,
@@ -792,6 +795,8 @@ impl Default for UiApp {
             ifc_name: String::new(),
             pdf: None,
             live: None,
+            presence_state: Default::default(),
+            presence_t: 0.0,
             live_window: false,
             live_hold_tk: None,
             live_hold_mk: None,
@@ -2920,6 +2925,45 @@ impl UiApp {
             egui::CentralPanel::no_frame().show(ui, |ui| {
                 let rect = ui.max_rect();
                 pdf.show(ui, rect, &t);
+                // the live presence over the sheet: other people's selections and pointers on this sheet
+                if pdf.mode == "markup"
+                    && let Some(live) = self.live.as_ref()
+                    && let Some(at) = pdf.page_at(rect.min)
+                {
+                    let here = pdf.sheet_key();
+                    let (w, h) = (f64::from(rect.width()), f64::from(rect.height()));
+                    let presence: Vec<(f64, serde_json::Value)> =
+                        live.doc.presence.iter().map(|(c, v)| (*c as f64, crate::livestate::to_json(v))).collect();
+                    let now = cc_clock::now_ms();
+                    let dt = if self.presence_t > 0.0 { (now - self.presence_t).max(0.0) } else { 0.0 };
+                    self.presence_t = now;
+                    let others: Vec<(f64, serde_json::Value)> = presence.iter().filter(|(c, _)| *c != live.doc.c as f64).cloned().collect();
+                    let points = self.presence_state.frame(&others, false, dt);
+                    let peers: Vec<(f64, serde_json::Value)> = live
+                        .doc
+                        .peers
+                        .values()
+                        .map(|p| (p.c as f64, serde_json::json!({"c": p.c, "name": p.name, "role": p.role, "state": p.state})))
+                        .collect();
+                    let mut to_screen = |p: &[f64]| -> Option<[f64; 2]> {
+                        if p.len() < 2 {
+                            return None;
+                        }
+                        let q = at(p[0], p[1]);
+                        Some([f64::from(q.x - rect.min.x), f64::from(q.y - rect.min.y)])
+                    };
+                    let data = cc_markup::live_presence::presence_overlay(
+                        Some(live.doc.c as f64),
+                        &presence,
+                        &peers,
+                        &here,
+                        &mut to_screen,
+                        w,
+                        h,
+                    );
+                    let painter = ui.painter_at(rect);
+                    crate::presenceoverlay::draw_presence(&painter, &data, &points, rect.min, w, h);
+                }
             });
             pdf.take_space();
             pdf.dialogs(ui.ctx(), &t);

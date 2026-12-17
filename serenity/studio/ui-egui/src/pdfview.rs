@@ -543,6 +543,17 @@ impl PdfView {
         [x * self.zoom, y * self.zoom]
     }
 
+    /// PDF user (x, y) → screen position (`page_at(view_min)` of the Takeoff view: page transform + pan/zoom).
+    pub fn page_at(&self, view_min: egui::Pos2) -> Option<Box<dyn Fn(f64, f64) -> egui::Pos2 + '_>> {
+        self.cur.pages.get(self.page)?;
+        let z = self.zoom;
+        let o = view_min + self.pan;
+        Some(Box::new(move |x, y| {
+            let q = self.screen_of([x, y]);
+            o + egui::Vec2::new((q[0] * z) as f32, (q[1] * z) as f32)
+        }))
+    }
+
     /// Screen pixels (from the page's top-left) → PDF user space.
     pub fn user_of(&self, s: [f64; 2]) -> [f64; 2] {
         let tr = self.cur.pages.get(self.page).map_or([1.0, 0.0, 0.0, -1.0, 0.0, 0.0], |i| i.transform);
