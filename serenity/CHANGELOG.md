@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: Page sizes rows wired into the workbook
+
+- **Page sizes workbook rows (FP14.takeoffcraft.105).** `TakeoffMode::page_size_rows` builds the rows from the open
+  pages' `page_info` (view box, user unit, sheet title/file/page) and the XLSX export now calls
+  `export::estimate_xlsx_with_page_sizes`; `cargo check -p cc-ui-egui --lib` clean. Open: Properties/Pages labels.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: workbook Page sizes sheet
 
 - **Workbook Page sizes sheet (FP14.takeoffcraft.104).** `export::page_sizes_sheet` and

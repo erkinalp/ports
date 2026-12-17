@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Page sizes rows wired, done (FP14.takeoffcraft.105).** `page_size_rows` feeds `estimate_xlsx_with_page_sizes`; lib
+  check clean. Open: Properties/Pages labels.
 - **Workbook Page sizes sheet, done (FP14.takeoffcraft.104).** `page_sizes_sheet`/`estimate_sheets_with_page_sizes`
   with the `x.sheet.sizes` sheet; export test passes. Open: the UI caller passing rows and Properties/Pages labels.
 - **Page-size rows, done (FP14.takeoffcraft.103).** `page_size_rows` builds the workbook "Page sizes" rows; 4 pagesize
