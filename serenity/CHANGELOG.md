@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: note/private markup scope
+
+- **Note/private scope (FP14.markupcraft.97).** `Markup` now carries `scope` (`note`/`private`, cleaned as
+  `cleanScope`), with `is_note`/`is_private`/`is_shared(off_page)` and the JSON reader/writer preserving it; a test
+  passes. Open: the Notes tab/pasteboard UI, packing/sealing notes and the private-notes keychain wiring.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: classroom crypto
 
 - **Classroom X25519/HKDF/XChaCha (FP14.markupcraft.96).** `live_classroom` adds `new_key_pair`, `pair_key`

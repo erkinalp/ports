@@ -574,6 +574,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Note/private scope, done (FP14.markupcraft.97).** `Markup::scope` with clean/parse/write and is_* helpers; test
+  passes. Open: Notes tab/pasteboard UI, packing/sealing and keychain wiring.
 - **Classroom crypto, done (FP14.markupcraft.96).** X25519 key pairs, HKDF pair keys and XChaCha20-Poly1305
   seal/open with PyNaCl vectors; 4 tests pass. Open: page controller/classroom UI.
 - **Classroom marker bytes, done (FP14.markupcraft.95).** `marker_bytes`/`is_marker` msgpack marker; 3 tests pass.
