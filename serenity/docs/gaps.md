@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Sheet bar size label, done (FP14.takeoffcraft.119).** `pagesize::size_label` and the Takeoff panel's sheet size
+  (name/orientation · size, the nearest named size in a custom size's tooltip); 5 pagesize tests pass. Open: report
+  page-size columns.
 - **Live presence helpers, done (FP14.takeoffcraft.118).** `cc_takeoff::live_presence` (`person_colour`, `clean_name`,
   `presence_body`, `read_presence`, `cap_boxes`, `points_box`, `box_rect`, `ease`); 4 tests pass. Open:
   `cameraMark`/`threeView`, the camera switch and the overlay/follow UI.

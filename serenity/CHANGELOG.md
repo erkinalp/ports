@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: sheet bar size label
+
+- **Sheet bar size label (FP14.takeoffcraft.119).** `pagesize::size_label` is the JS sheet bar's
+  `sizeNameOrient(z) + ' · ' + sizeText(z)` and the Takeoff panel now shows it for the open sheet (with the nearest
+  named size in the tooltip of a custom size), using `size_name`/`size_name_orient`; a fifth pagesize test passes.
+  `cargo check -p cc-ui-egui --lib` clean. Open: report page-size columns (the workbook Page sizes sheet is in).
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: live presence helpers
 
 - **Live presence helpers (FP14.takeoffcraft.118).** `cc_takeoff::live_presence` is `live-presence.js`'s pure part:
