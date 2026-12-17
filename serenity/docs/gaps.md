@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **People list row lines, done (FP14.takeoffcraft.152).** `person_bits`/`person_line` (running, space, edited ago,
+  edits, in the language now); 10 live_presence tests pass. Open: the people-list widgets.
+
 - **Folder autosave driver, done (FP14.takeoffcraft.151).** `autosave::folder_kv` (desktop folder as a `Kv`: one file
   per key named by its hex); 18 autosave tests pass. Open: the web storage `Kv` and the document wired into
   TakeoffCraft.

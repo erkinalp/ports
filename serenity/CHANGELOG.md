@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: people list lines
+
+- **People list row lines (FP14.takeoffcraft.152).** `live_presence::{person_bits, person_line}` are `row()`'s second
+  line of `live-follow.js`: what the person is running, the space they are on (cleaned to 40 chars) and the edits this
+  window saw ("Edited …", "Edits: n", or "No edits yet") in the language now, joined with " · "; a new live_presence
+  test (10 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the people-list widgets that show the rows.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: folder autosave driver
 
 - **Folder autosave driver (FP14.takeoffcraft.151).** `autosave::folder_kv(root)` (desktop; not wasm) is a

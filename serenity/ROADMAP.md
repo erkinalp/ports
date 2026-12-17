@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.152: TakeoffCraft's people list row lines (`live_presence::person_bits`/`person_line`); 10 live_presence tests pass.
 - 2026-12-17 FP14.takeoffcraft.151: TakeoffCraft's desktop folder driver (`autosave::folder_kv`); 18 autosave tests pass.
 - 2026-12-17 FP14.takeoffcraft.150: TakeoffCraft's key-value autosave driver (`KvOp`/`Kv`/`KvStore`); 17 autosave tests pass.
 - 2026-12-17 FP14.takeoffcraft.149: TakeoffCraft's autosave store driver trait (`autosave::Store`, implemented by MemoryStore); 16 autosave tests pass.
