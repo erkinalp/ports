@@ -252,6 +252,8 @@ pub struct PdfView {
     pub mode: &'static str,
     /// TakeoffCraft's takeoff of this plan set
     pub takeoff: crate::takeofftools::TakeoffMode,
+    /// TakeoffCraft's following of someone's view (`live-follow.js` attachFollow: Follow/Stop in the people list)
+    pub follow: cc_takeoff::live_follow::FollowTracker,
     /// MarkupCraft in a Studio Live session (markuplive.rs): Undo / Redo asked for (Some(redo)), what the session's can
     /// do, the Live button pressed
     pub live_on: bool,
@@ -350,6 +352,7 @@ impl PdfView {
             tools: crate::markuptools::MarkupTools::default(),
             mode: "markup",
             takeoff,
+            follow: cc_takeoff::live_follow::FollowTracker::default(),
             live_on: false,
             live_req: None,
             live_can: (false, false),
