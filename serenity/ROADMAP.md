@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.157: MarkupCraft's camera glyph geometry; 14 live_presence tests pass.
 - 2026-12-17 FP14.markupcraft.156: MarkupCraft's live presence overlay; lib check clean.
 - 2026-12-17 FP14.markupcraft.155: MarkupCraft's settings Select drag shape; lib check clean.
 - 2026-12-17 FP14.markupcraft.154: MarkupCraft applies page contrast to the rendered sheet; lib check clean.

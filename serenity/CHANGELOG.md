@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: camera glyph geometry
+
+- **Camera glyph geometry (FP14.markupcraft.157).** `live_presence::camera_glyph` builds the rotated box/lens/line glyph
+  used by the 3D presence overlay; a fourteenth live_presence test passes.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: live presence overlay
 
 - **Live presence overlay (FP14.markupcraft.156).** `UiApp` gains the eased `OverlayState`; the Markup sheet view builds
