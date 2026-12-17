@@ -39,6 +39,7 @@ pub mod bidsend;
 pub mod cadcount;
 pub mod cadgeom;
 pub mod cadmarks;
+pub mod cadset;
 pub mod carbon;
 pub mod carbon_factors;
 pub mod casings;
