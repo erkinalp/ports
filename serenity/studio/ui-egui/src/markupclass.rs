@@ -275,8 +275,20 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
             } else if room.is_none() || app.class_ui.store.copy(&r).is_null() {
                 app.message = "That student's copy has not arrived yet.".into();
             } else {
-                app.class_ui.looking = r;
-                app.class_ui.helping = false;
+                let copy = app.class_ui.store.copy(&r);
+                let snap: Vec<u8> = copy
+                    .get("snap")
+                    .and_then(serde_json::Value::as_array)
+                    .map(|a| a.iter().filter_map(serde_json::Value::as_u64).map(|x| x as u8).collect())
+                    .unwrap_or_default();
+                let ops: Vec<serde_json::Value> = copy.get("ops").and_then(serde_json::Value::as_array).cloned().unwrap_or_default();
+                let c = app.class_ui.store.rooms.get(&r).map(|x| x.c).unwrap_or(0) as f64;
+                if app.pdf.as_mut().is_some_and(|p| crate::markuplive::apply_copy(p, &snap, &ops, c)) {
+                    app.class_ui.looking = r;
+                    app.class_ui.helping = false;
+                } else {
+                    app.message = "That student's copy could not be opened.".into();
+                }
             }
         }
         Some(ClassAct::Follow(c)) => {

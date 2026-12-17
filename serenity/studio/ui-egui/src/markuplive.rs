@@ -782,3 +782,45 @@ impl crate::live::LiveView for MkLive<'_> {
         out
     }
 }
+
+/// Apply a student's class copy to this window's MarkupCraft store (`lookIn(r)`'s model side): unpack the Markup
+/// snapshot bytes, replace the store's state (undo/redo cleared, version bumped), then apply the kept ops in order.
+pub fn apply_copy(p: &mut crate::pdfview::PdfView, snap: &[u8], ops: &[J], _c: f64) -> bool {
+    let Ok(x) = cc_live::msgpack::unpack(snap) else { return false };
+    if x.get("v").and_then(Mp::as_u64) != Some(SCHEMA) {
+        return false;
+    }
+    let s = &mut p.store;
+    s.markups.clear();
+    for m in x.get("markups").map(Mp::as_arr).unwrap_or(&[]) {
+        let mk = markup_from_value(&to_json(m));
+        s.markups.insert(mk.id.clone(), mk);
+    }
+    s.calibrations.clear();
+    for p in x.get("calibrations").map(Mp::as_arr).unwrap_or(&[]) {
+        let p = to_json(p);
+        if let (Some(k), Some(c)) = (p.get(0).map(crate::livestate::id_text), p.get(1).and_then(cc_markup::json::cal_of)) {
+            s.calibrations.insert(k, c);
+        }
+    }
+    s.sheet_names.clear();
+    for p in x.get("sheetNames").map(Mp::as_arr).unwrap_or(&[]) {
+        let p = to_json(p);
+        if let (Some(k), Some(n)) = (p.get(0).map(crate::livestate::id_text), p.get(1).and_then(name_of)) {
+            s.sheet_names.insert(k, n);
+        }
+    }
+    let pn = x.get("punchNext").map(to_json).and_then(|v| v.as_f64()).filter(|v| *v != 0.0 && !v.is_nan()).unwrap_or(1.0);
+    s.punch_next = pn;
+    s.undo_stack.clear();
+    s.redo_stack.clear();
+    s.version = s.version.saturating_add(1);
+    for list in ops {
+        if let Some(a) = list.as_array() {
+            for op in a {
+                apply_one(s, op);
+            }
+        }
+    }
+    true
+}
