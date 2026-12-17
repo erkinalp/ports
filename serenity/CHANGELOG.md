@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: presence overlay rows
+
+- **Presence overlay rows (FP14.markupcraft.113).** `live_presence::presence_overlay` ports `others()`/`frame()`'s data:
+  here-space rows (name/colour/command/label, projected selection boxes, pointer) and away rows; an eighth live_presence
+  test passes (8 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: classroom msgpack lengths
 
 - **Classroom msgpack lengths (FP14.markupcraft.112).** `live_classroom::msgpack_len` measures an ops value as the JS

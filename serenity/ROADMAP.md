@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.113: MarkupCraft's presence overlay rows; 8 live_presence tests pass.
 - 2026-12-17 FP14.markupcraft.112: MarkupCraft's classroom msgpack length measurement; 5 live_classroom tests pass.
 - 2026-12-17 FP14.markupcraft.111: MarkupCraft's clean-copy note stripping; 6 notes tests pass.
 - 2026-12-17 FP14.markupcraft.110: MarkupCraft's workspace tables; test passes.
