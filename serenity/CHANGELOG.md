@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room panel model
+
+- **Class-room panel model (FP14.markupcraft.185).** `cr_word`, `toggle_shown`, `toggle_text`, `banner_text`, `card_bits`,
+  `card_actions`, `card_can_look` port the panel's words/visibility/card state; lib check clean. Open: egui panel.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: follow tracker test
 
 - **Follow tracker test (FP14.markupcraft.184).** A live_follow test covers leader detection, follow/stop and a missing
