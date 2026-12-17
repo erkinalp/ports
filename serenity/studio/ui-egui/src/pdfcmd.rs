@@ -161,6 +161,51 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         p.pages_op("insert-pdf", "", Some((&f.name, &f.bytes)))?;
         return Ok(());
     }
+    if id == "takeoff.carbon"
+        && let Some(path) = name.strip_prefix("import:")
+    {
+        // carbon factor rows from a JSON/CSV file, read through the host and overlaid on the takeoff's carbon table
+        let read = app.services.read_path.as_mut().ok_or("takeoff.carbon: reading files is not available here")?;
+        let f = read(path)?;
+        let text = String::from_utf8(f.bytes).map_err(|_| "takeoff.carbon: the file is not text")?;
+        let (rows, errors) = if f.name.to_ascii_lowercase().ends_with(".csv") {
+            cc_takeoff::carbon_factors::read_table_csv(&text)
+        } else {
+            cc_takeoff::carbon_factors::read_table_json(&text)
+        };
+        if rows.is_empty() {
+            return Err(format!(
+                "takeoff.carbon: {} has no factor rows ({})",
+                f.name,
+                errors.first().and_then(|e| e.get("code")).and_then(|v| v.as_str()).unwrap_or("empty")
+            ));
+        }
+        let p = app.pdf.as_mut().ok_or("takeoff.carbon: open a PDF first")?;
+        p.sync_takeoff();
+        let base = p.takeoff.tk.state.get("carbon").cloned().unwrap_or_else(cc_takeoff::carbon::empty_carbon);
+        let mut c = cc_takeoff::carbon::read_carbon(&base).unwrap_or_else(cc_takeoff::carbon::empty_carbon);
+        let mut existing: Vec<serde_json::Value> = c.get("rows").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        for r in rows.iter().take(cc_takeoff::carbon::LIMIT_ROWS) {
+            let id = r.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            if existing.iter().any(|x| x.get("id").and_then(|v| v.as_str()) == Some(id)) {
+                if let Some(slot) = existing.iter_mut().find(|x| x.get("id").and_then(|v| v.as_str()) == Some(id)) {
+                    *slot = r.clone();
+                }
+            } else {
+                existing.push(r.clone());
+            }
+        }
+        existing.truncate(cc_takeoff::carbon::LIMIT_ROWS);
+        if let Some(o) = c.as_object_mut() {
+            o.insert("rows".into(), serde_json::Value::Array(existing));
+        }
+        p.takeoff.tk.set_carbon(&c, &cc_takeoff::i18n::t("eg14.undo.import"))?;
+        let n = rows.len();
+        let skipped = errors.len();
+        p.takeoff.message =
+            format!("Carbon factors: {n} rows imported{}", if skipped > 0 { format!(", {skipped} skipped") } else { String::new() });
+        return Ok(());
+    }
     if id == "takeoff.quantities" || id == "takeoff.tagqty" {
         // a quantities file / a tag-schedule CSV, read through the host and imported into the open takeoff
         let path = name.strip_prefix("import:").or_else(|| name.strip_prefix("open:")).ok_or("takeoff.quantities: name = import:PATH")?;
@@ -381,6 +426,12 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
                     let csv = cc_takeoff::carbon::carbon_csv(&res, None);
                     p.outbox.push(("carbon.csv".into(), csv.into_bytes()));
                     p.takeoff.message = format!("Carbon: {:.1} kgCO2e.", res.get("total").and_then(|v| v.as_f64()).unwrap_or(0.0));
+                }
+                "table" => {
+                    let state = p.takeoff.tk.state.clone();
+                    let rows = cc_takeoff::carbon::table_of(state.get("carbon"));
+                    let csv = cc_takeoff::carbon_factors::table_csv(&rows);
+                    p.outbox.push(("carbon-factors.csv".into(), csv.into_bytes()));
                 }
                 "price-csv" => {
                     let state = p.takeoff.tk.state.clone();
