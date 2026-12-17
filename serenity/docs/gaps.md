@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Content-clip helpers, done (FP14.markupcraft.164).** clean/paste helpers; test passes. Open: copyContent/isolateState.
 - **Adopt-from-host notes, done (FP14.markupcraft.163).** `adopt_from_host`; 9 notes tests pass.
 - **OCR offline extra files, done (FP14.markupcraft.162).** `offline_extra`; 3 OCR tests pass.
 - **OCR language memory, done (FP14.markupcraft.161).** remembered/remember language JSON; 2 OCR tests pass.

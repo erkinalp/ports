@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: content-clip helpers
+
+- **Content-clip helpers (FP14.markupcraft.164).** `content_clip::clean_content_clip` and `paste_content` port the
+  untrusted clip check and the pasted `add` item's affine placement; a content_clip test passes. Open: `copyContent` /
+  `isolateState` over base-edit.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: adopt-from-host notes
 
 - **Adopt-from-host notes (FP14.markupcraft.163).** `notes::adopt_from_host` reads the filed blobs under a uid and opens
