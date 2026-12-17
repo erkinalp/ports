@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Back restores own file
+
+- **Back restores own file (FP14.markupcraft.203).** Look in saves the teacher's own store snapshot; Back re-applies it
+  through `apply_copy` before leaving the room; lib check clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class Look-in applies the copy
 
 - **Class Look-in applies the copy (FP14.markupcraft.202).** `markuplive::apply_copy` unpacks the student's Markup
