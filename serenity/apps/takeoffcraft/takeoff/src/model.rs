@@ -506,6 +506,9 @@ pub fn normal_item(f: &Obj) -> Obj {
     if let Some(c) = crew_of(f.get("crew")) {
         o.insert("crew".into(), c);
     }
+    if let Some(v) = jv::finite(f.get("tempK")).filter(|v| *v > 0.0 && *v < 1e4) {
+        o.insert("tempK".into(), n(v));
+    }
     if ty != "count"
         && let Some(p) = pitch_ok(f.get("pitch")).filter(|p| *p > 0.0)
     {
@@ -556,6 +559,10 @@ pub fn normal_item(f: &Obj) -> Obj {
         for (k, v) in fixed_fields(f) {
             o.insert(k, v);
         }
+    }
+    let note = clean_str(f.get("note"), 400);
+    if !note.is_empty() {
+        o.insert("note".into(), s(note));
     }
     if ty == "count"
         && let Some(g) = jv::int(f.get("given")).filter(|g| *g >= 0.0 && *g <= 1e12)
@@ -1626,6 +1633,9 @@ pub fn estimate(state: &Value, q: &Quantities) -> Estimate {
                 json!({ "value": n(var(&vars, "P")), "unit": if length_unit_of(&unit) == "m" { "m" } else { "LF" } }),
             );
         }
+        if let Some(note) = it.get("note").filter(|v| jv::truthy(Some(v))) {
+            row.insert("note".into(), note.clone());
+        }
         unscaled += qq.unscaled;
         mat += jv::num(row.get("matExt")).unwrap_or(f64::NAN);
         lab += jv::num(row.get("labExt")).unwrap_or(f64::NAN);
@@ -2191,12 +2201,14 @@ impl Takeoff {
                 "headFt",
                 "conds",
                 "crew",
+                "tempK",
                 "xd",
                 "csi",
                 "qty",
                 "area",
                 "origin",
                 "given",
+                "note",
             ] {
                 if !next.contains_key(k) {
                     jv::del(it, k);
