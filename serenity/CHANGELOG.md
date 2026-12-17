@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: assertion audience helper
+
+- **Assertion audience helper (FP14.markupcraft.94).** `live_crypto::assertion_audience(exporter)` base64url-encodes the
+  session's `exporter('assertion')` bytes (passed from cc-live's Session); a test passes (3 tests in `live_crypto`).
+  Open: wiring the live session and the UI tick.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: uid helper
 
 - **uid join/clock helper (FP14.markupcraft.93).** `util::uid_from(prefix, uuid, now_ms, random36)` joins a host UUID or
