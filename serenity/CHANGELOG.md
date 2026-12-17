@@ -4,6 +4,21 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: area clip, lasso, My objects model, record BCF
+
+- **`cc_markup::areaclip`** (`areaclip.js`): the AREA_FORMAT/KEY/MAX_BYTES/MAX_PX/DPI/MM_PER_PT/TINTS constants, png_size,
+  make_area_clip, clean_area_clip, same_image, size_mm, ellipse_points, shape_box, overlay_pixels, pixels_for,
+  fit_two_points and turned_size. 9 tests pinned to the JS module under node.
+- **`cc_markup::lasso_core`** (`lasso-core.js`): LASSO_MODES/next_mode/lasso_mode/thin/point_in_poly/segs_cross and
+  lasso_select with the JS grid index and runs_inside. 5 tests pinned to the JS module under node.
+- **`cc_markup::myobj_client`** (`myobjects/keep-store.js`, `myobjects/my-objects.js` DOM-free model): constants,
+  uuid/token/read_token, clean_card/clean_list, query and request builders, list_all_more, size_text, kept_record,
+  keep_error_code and the 76 English fallback keys. 7 tests pinned to the JS module under node.
+- **`cc_markup::bcf` record export** (`bcf.js` recordTopicFiles, `field-ui.js` exportBcf): `RecordTopic` and
+  `build_record_bcf` write RFI/Submittal/Daily-log topics with facts, comments, viewpoint and snapshot; extensions.xsd
+  gains the record TopicTypes/statuses; the Field tab has the `rec.bcf` export and `markup.record` learns `export:bcf`.
+  1 test (`tests/bcf_records.rs`). UI check pending on this host (rustc ICE/SIGSEGV).
+
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the mouse input profile
 
 - **`cc_markup::input_mouse::InputMouse`** (`input-mouse.js`, 0.5 part 4): mouse/set_mouse/on_mouse/off_mouse,

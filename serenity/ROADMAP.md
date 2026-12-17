@@ -130,6 +130,10 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.68: MarkupCraft's field record BCF export — `bcf.rs` `RecordTopic`/`build_record_bcf` (RFI/Submittal/Daily-log topics, comments, viewpoint, snapshot), extensions.xsd record types/statuses, `field_export_bcf` + `markup.record export:bcf`; 1 test pinned by the JS formulas, UI check pending on the host.
+- 2026-12-17 FP14.markupcraft.67: MarkupCraft's My objects client model (`myobjects/my-objects.js`, `keep-store.js` DOM-free parts) — `myobj_client.rs` (uuid/token/read_token, clean_card/clean_list, query/request builders, list_all_more, size_text, kept_record, keep_error_code, 76 EN keys); 7 tests pinned to the JS module under node.
+- 2026-12-17 FP14.markupcraft.66: MarkupCraft's lasso selection core (`lasso-core.js`) — `lasso_core.rs` (LASSO_MODES/next_mode/lasso_mode, thin, point_in_poly, segs_cross, lasso_select with the grid index and runs_inside); 5 tests pinned to the JS module under node.
+- 2026-12-17 FP14.markupcraft.65: MarkupCraft's area clip helpers (`areaclip.js`) — `areaclip.rs` (constants, png_size, make_area_clip, clean_area_clip, same_image, size_mm, ellipse_points, shape_box, overlay_pixels, pixels_for, fit_two_points, turned_size); 9 tests pinned to the JS module under node.
 - 2026-12-15 FP14.markupcraft.63: MarkupCraft's mouse input profile (input-mouse.js, 0.5 part 4) — `input_mouse.rs` (InputMouse: mouse/set_mouse/on_mouse/off_mouse, wheel_factor, pan_button, drag_select, action_3d); 1 test pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.62: MarkupCraft's trackpad wheel pad (wheel-pad.js, 0.7 D7.56) — `wheel_pad.rs` (PadDetector is_swipe/until); 1 test pinned against the JS module run under node; full cc-markup suite green.
 - 2026-12-15 FP14.markupcraft.61: MarkupCraft's PDF font faces (M.14, font-faces.js) — `font_faces.rs` (FACES/clean_face/base_font/font_key/da_name/CSS_FAMILY, the four Times width tables, byte_advance); 1 test pinned against the JS module run under node; full cc-markup suite green.

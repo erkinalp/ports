@@ -574,6 +574,24 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Area clip helpers (`areaclip.js`), done (FP14.markupcraft.65).** `cc_markup::areaclip`: AREA_FORMAT/AREA_KEY/
+  AREA_MAX_BYTES/AREA_MAX_PX/AREA_DPI/MM_PER_PT/TINTS, png_size, make_area_clip, clean_area_clip, same_image, size_mm,
+  ellipse_points, shape_box, overlay_pixels, pixels_for, fit_two_points, turned_size; 9 node-oracle tests. Open:
+  areacopy-ui.js and clipboard-ui.js wiring.
+- **Lasso selection core (`lasso-core.js`), done (FP14.markupcraft.66).** `cc_markup::lasso_core`: LASSO_MODES,
+  next_mode, lasso_mode, thin, point_in_poly, segs_cross, lasso_select (grid index, runs_inside); 5 node-oracle tests.
+  Open: draw-ui.js lasso drag/selection wiring.
+- **My objects client model (`myobjects/my-objects.js`, `keep-store.js` DOM-free parts), done
+  (FP14.markupcraft.67).** `cc_markup::myobj_client`: constants, is_uuid/valid_token/read_token, clean_card/clean_list,
+  my_items_query, file_body/remove_path/keep_body/item_json_path, list_all_more, size_text, kept_record,
+  keep_error_code, the 76 EN keys and fmt; 7 node-oracle tests. Open: IndexedDB KeepStore, the mountMyObjects panel
+  and network fetch calls.
+- **Field record BCF export (`bcf.js` record topics, `field-ui.js` exportBcf), done (FP14.markupcraft.68).**
+  `cc_markup::bcf::RecordTopic`/`build_record_bcf` write RFI/Submittal/Daily-log topics with their facts, comments,
+  viewpoint and snapshot; extensions.xsd carries the record TopicTypes and statuses; `field_export_bcf` and the
+  `markup.record export:bcf` action are wired (Field tab button `rec.bcf`). 1 test (`tests/bcf_records.rs`). UI check
+  pending on the host (rustc SIGSEGV/ICE).
+
 - **M.3, tasks: the pure model (0.8).** `cc_markup::tasks` is MarkupCraft 0.14.0's `tasks.js` so far: `clean_assignee`,
   `clean_element_state` (flat keys, short strings, numbers, booleans, null, a short list of numbers), `clean_link` (a
   region: normalised rectangle, segments to 0.1, the `at` fallback; an element: app/file/element/label/state/tol), and
