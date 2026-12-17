@@ -1,7 +1,7 @@
 #!/bin/sh
 # Shared helpers for CadCraft's release scripts. Sourced by packaging/<platform>/package.sh; not run directly.
 #
-# The version is the release tag when the release workflow sets VERSION (e.g. VERSION=0.8.2-rust.1), otherwise
+# The version is the release tag when the release workflow sets VERSION (e.g. VERSION=0.8.2), otherwise
 # `git describe`, otherwise the workspace version. No script invents a version the repository cannot name.
 #
 # Every artifact is named the same way: <product>-<version>-<os>-<arch>[.tar.gz|.zip]. The Serenity package adds
