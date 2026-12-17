@@ -161,14 +161,17 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         p.pages_op("insert-pdf", "", Some((&f.name, &f.bytes)))?;
         return Ok(());
     }
-    if id == "takeoff.carbon"
-        && let Some(path) = name.strip_prefix("import:")
-    {
-        // carbon factor rows from a JSON/CSV file, read through the host and overlaid on the takeoff's carbon table
-        let read = app.services.read_path.as_mut().ok_or("takeoff.carbon: reading files is not available here")?;
-        let f = read(path)?;
-        let text = String::from_utf8(f.bytes).map_err(|_| "takeoff.carbon: the file is not text")?;
-        let (rows, errors) = if f.name.to_ascii_lowercase().ends_with(".csv") {
+    if id == "takeoff.carbon" && (name.starts_with("import:") || name.starts_with("text:")) {
+        // carbon factor rows from a JSON/CSV file (or text), read through the host and overlaid on the takeoff's carbon table
+        let (text, file_name) = if let Some(t) = name.strip_prefix("text:") {
+            (t.to_string(), "text".to_string())
+        } else {
+            let path = name.strip_prefix("import:").unwrap_or("");
+            let read = app.services.read_path.as_mut().ok_or("takeoff.carbon: reading files is not available here")?;
+            let f = read(path)?;
+            (String::from_utf8(f.bytes).map_err(|_| "takeoff.carbon: the file is not text")?, f.name)
+        };
+        let (rows, errors) = if file_name.to_ascii_lowercase().ends_with(".csv") {
             cc_takeoff::carbon_factors::read_table_csv(&text)
         } else {
             cc_takeoff::carbon_factors::read_table_json(&text)
@@ -176,7 +179,7 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         if rows.is_empty() {
             return Err(format!(
                 "takeoff.carbon: {} has no factor rows ({})",
-                f.name,
+                file_name,
                 errors.first().and_then(|e| e.get("code")).and_then(|v| v.as_str()).unwrap_or("empty")
             ));
         }
@@ -206,19 +209,22 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
             format!("Carbon factors: {n} rows imported{}", if skipped > 0 { format!(", {skipped} skipped") } else { String::new() });
         return Ok(());
     }
-    if id == "takeoff.supply"
-        && let Some(path) = name.strip_prefix("import:")
-    {
-        // a supplier's stock/lead CSV, read through the host and joined to the project's supply sources
-        let read = app.services.read_path.as_mut().ok_or("takeoff.supply: reading files is not available here")?;
-        let f = read(path)?;
-        let text = String::from_utf8(f.bytes).map_err(|_| "takeoff.supply: the file is not text")?;
+    if id == "takeoff.supply" && (name.starts_with("import:") || name.starts_with("text:")) {
+        // a supplier's stock/lead CSV (or text), read through the host and joined to the project's supply sources
+        let (text, file_name) = if let Some(t) = name.strip_prefix("text:") {
+            (t.to_string(), "text".to_string())
+        } else {
+            let path = name.strip_prefix("import:").unwrap_or("");
+            let read = app.services.read_path.as_mut().ok_or("takeoff.supply: reading files is not available here")?;
+            let f = read(path)?;
+            (String::from_utf8(f.bytes).map_err(|_| "takeoff.supply: the file is not text")?, f.name)
+        };
         let parsed = cc_takeoff::supply::read_supply_csv(&text);
         let rows = parsed.get("rows").and_then(|v| v.as_array()).cloned().unwrap_or_default();
         if rows.is_empty() {
             return Err(format!(
                 "takeoff.supply: {} has no stock rows ({})",
-                f.name,
+                file_name,
                 parsed.get("error").and_then(|v| v.as_str()).unwrap_or("empty")
             ));
         }
@@ -226,18 +232,25 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         p.sync_takeoff();
         let state = p.takeoff.tk.state.clone();
         let est = cc_takeoff::model::base_estimate(&state).to_json();
-        let src = serde_json::json!({"name": f.name, "at": cc_takeoff::bids_ui::to_iso(cc_clock::now_ms()), "rows": rows});
+        let src = serde_json::json!({"name": file_name, "at": cc_takeoff::bids_ui::to_iso(cc_clock::now_ms()), "rows": rows});
         let res = cc_takeoff::supply::add_source(state.get("supply"), &src, Some(&est));
         p.takeoff.tk.set_supply(&res.supply, &cc_takeoff::i18n::t("eg51.undo.import"))?;
         p.takeoff.message = format!("Supply: {} rows kept, {} dropped, {} matched.", res.kept, res.dropped, res.matched);
         return Ok(());
     }
     if id == "takeoff.quantities" || id == "takeoff.tagqty" {
-        // a quantities file / a tag-schedule CSV, read through the host and imported into the open takeoff
-        let path = name.strip_prefix("import:").or_else(|| name.strip_prefix("open:")).ok_or("takeoff.quantities: name = import:PATH")?;
-        let read = app.services.read_path.as_mut().ok_or("takeoff.quantities: reading files is not available here")?;
-        let f = read(path)?;
-        let text = String::from_utf8(f.bytes).map_err(|_| "takeoff.quantities: the file is not text")?;
+        // a quantities file / a tag-schedule CSV, read through the host or given as text, imported into the open takeoff
+        let text = if let Some(t) = name.strip_prefix("text:") {
+            t.to_string()
+        } else {
+            let path = name
+                .strip_prefix("import:")
+                .or_else(|| name.strip_prefix("open:"))
+                .ok_or("takeoff.quantities: name = import:PATH | text:TEXT")?;
+            let read = app.services.read_path.as_mut().ok_or("takeoff.quantities: reading files is not available here")?;
+            let f = read(path)?;
+            String::from_utf8(f.bytes).map_err(|_| "takeoff.quantities: the file is not text")?
+        };
         let now = cc_takeoff::bids_ui::to_iso(cc_clock::now_ms());
         let p = app.pdf.as_mut().ok_or("takeoff.quantities: open a PDF first")?;
         p.sync_takeoff();
