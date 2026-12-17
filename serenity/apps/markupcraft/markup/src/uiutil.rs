@@ -78,6 +78,24 @@ fn local_civil(iso: &str) -> Option<(i64, u32, u32, u32, u32)> {
     Some((y, mo, d, h, mi))
 }
 
+/// `download`'s file name: characters a file system refuses (`\ / : * ? " < > |`) become `_`.
+pub fn download_name(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    let mut replacing = false;
+    for c in name.chars() {
+        if matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+            if !replacing {
+                out.push('_');
+                replacing = true;
+            }
+        } else {
+            out.push(c);
+            replacing = false;
+        }
+    }
+    out
+}
+
 /// `shortDate(iso)`: a date for lists, "Oct 10, 2026" ('' when not a date), in the computer's zone.
 pub fn short_date(iso: &str) -> String {
     let Some((y, mo, d, _h, _mi)) = local_civil(iso) else { return String::new() };
@@ -113,5 +131,7 @@ mod tests {
         assert!(date_time("2026-06-15T12:00:00Z").contains(", 2026, "));
         assert!(date_time("2026-06-15T12:00:00Z").ends_with(" AM") || date_time("2026-06-15T12:00:00Z").ends_with(" PM"));
         assert_eq!(short_date(""), "");
+        assert_eq!(download_name("a/b:c*?\"<>|d"), "a_b_c_d");
+        assert_eq!(download_name("plain.pdf"), "plain.pdf");
     }
 }
