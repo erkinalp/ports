@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: takeoff presence body
+
+- **TakeoffCraft presence body (FP14.takeoffcraft.205).** `TkLive::presence` now builds the JS `presenceBody` — `sp`,
+  `cur`, `sel` (the selected mark's box through `points_box`, capped by `cap_boxes`), `cmd` (empty: the takeoff
+  adapter sends no command word) — and adds the follow view body `vw` and `ld` (0: no lead toggle yet) when the sheet
+  view's size is known, plus the class room's `cls`/`cr` when `class_presence` says they change.
+  `cargo check -p cc-ui-egui --lib` clean. Open: the model stream's class ops, the 1 s tick and applying copies.
+
 ## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: takeoff presence with class fields
 
 - **TakeoffCraft presence with the class fields (FP14.takeoffcraft.204).** `TkLive::presence` (TakeoffCraft's

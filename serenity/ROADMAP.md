@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-18 FP14.takeoffcraft.205: TakeoffCraft's presence body (sp, cur, sel via points_box, cmd, vw/ld from follow_mine + cls/cr); lib check clean.
 - 2026-12-18 FP14.takeoffcraft.204: TakeoffCraft's presence with the class fields (TkLive::presence: sp, cur + cls/cr from class_presence); lib check clean.
 - 2026-12-18 FP14.takeoffcraft.203: TakeoffCraft's class room keys and sealed wires (`start_class`, `class_presence`, `seal_wire`, `open_wire`); lib check clean.
 - 2026-12-18 FP14.takeoffcraft.202: TakeoffCraft's class room panel thumbnails (Thumbs cache, 96x60 contained PNG/JPEG; WebP keeps the placeholder); lib check clean.
