@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Settings dialog
+
+- **Settings dialog (FP14.markupcraft.134).** `markupoptions.rs` shows the Settings › MarkupCraft fields (mark colour,
+  line weight, paste place, Select drag shape, contrast, page mode) with `markup.settings open|close|toggle`, and the
+  tool prefs persist/read them; lib check clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Notes panel
 
 - **Notes panel (FP14.markupcraft.133).** `markupnotes.rs` lists the open set's note/private markups with their sheet and
