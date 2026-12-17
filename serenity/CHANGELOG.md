@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: project bundle open
+
+- **Project bundle open (FP14.markupcraft.126).** Opening a `.ccbundle`/`.ccbundle.zip` in MarkupCraft expands it through
+  `bundle_plan::expand_bundles` (MarkupCraft takes PDF plan sets) and opens the extracted files; a bundle with no plan
+  set or a failed bundle reports a message; lib check clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: people-list row line
 
 - **People-list row line (FP14.markupcraft.125).** `live_presence::person_bits`/`person_line` build the row's second line
