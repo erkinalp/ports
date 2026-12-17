@@ -77,3 +77,12 @@ fn live_sessions_count_fresh_beats_only() {
     let live = live_sessions(&beats, 1000.0, 100.0, "me");
     assert_eq!(live, vec!["me".to_string(), "a".to_string(), "c".to_string()]);
 }
+
+#[test]
+fn save_wait_is_the_delay_capped_by_max_wait() {
+    use cc_takeoff::autosave::save_wait;
+    assert_eq!(save_wait(1000.0, None, 2000.0, 30000.0), 2000.0);
+    assert_eq!(save_wait(1000.0, Some(0.0), 2000.0, 30000.0), 2000.0);
+    assert_eq!(save_wait(29000.0, Some(0.0), 2000.0, 30000.0), 1000.0);
+    assert_eq!(save_wait(40000.0, Some(0.0), 2000.0, 30000.0), 0.0);
+}

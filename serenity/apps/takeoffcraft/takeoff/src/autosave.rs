@@ -208,3 +208,9 @@ pub fn live_sessions(beats: &[Value], now: f64, stale: f64, session: &str) -> Ve
     }
     out
 }
+
+/// `changed()`/`retime()`'s wait before the next write: `max(0, min(delay, firstDirty + maxWait - now))`.
+pub fn save_wait(now: f64, first_dirty: Option<f64>, delay: f64, max_wait: f64) -> f64 {
+    let fd = first_dirty.unwrap_or(now);
+    (delay.min(fd + max_wait - now)).max(0.0)
+}
