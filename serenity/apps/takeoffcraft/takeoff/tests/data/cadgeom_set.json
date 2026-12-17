@@ -1,0 +1,660 @@
+{
+ "hash": "cadge0mhash",
+ "cad": {
+  "model": {
+   "version": "AC1032",
+   "header": {
+    "INSUNITS": 1
+   },
+   "tables": {
+    "layers": [
+     {
+      "name": "0",
+      "handle": "10"
+     },
+     {
+      "name": "A-WALL",
+      "handle": "20"
+     },
+     {
+      "name": "A-HID",
+      "handle": "30",
+      "off": true
+     },
+     {
+      "name": "A-NOPLOT",
+      "handle": "40"
+     },
+     {
+      "name": "P-BORDER",
+      "handle": "50"
+     }
+    ]
+   },
+   "blockdefs": null,
+   "blocks": [
+    {
+     "name": "*Model_Space",
+     "record": "M",
+     "entities": [
+      {
+       "type": "LINE",
+       "handle": "L1",
+       "layer": "0",
+       "start": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+       },
+       "end": {
+        "x": 120,
+        "y": 0,
+        "z": 0
+       }
+      },
+      {
+       "type": "ARC",
+       "handle": "A1",
+       "layer": "A-WALL",
+       "center": {
+        "x": 500,
+        "y": 500,
+        "z": 0
+       },
+       "radius": 50,
+       "startAngle": 0,
+       "endAngle": 1.5707963267948966
+      },
+      {
+       "type": "CIRCLE",
+       "handle": "C1",
+       "layer": "A-WALL",
+       "center": {
+        "x": 700,
+        "y": 100,
+        "z": 0
+       },
+       "radius": 30
+      },
+      {
+       "type": "LWPOLYLINE",
+       "handle": "P1",
+       "layer": "A-WALL",
+       "closed": true,
+       "vertices": [
+        {
+         "x": 0,
+         "y": 200
+        },
+        {
+         "x": 100,
+         "y": 200
+        },
+        {
+         "x": 100,
+         "y": 300
+        },
+        {
+         "x": 0,
+         "y": 300
+        }
+       ]
+      },
+      {
+       "type": "LWPOLYLINE",
+       "handle": "P2",
+       "layer": "A-WALL",
+       "closed": true,
+       "vertices": [
+        {
+         "x": 0,
+         "y": 400
+        },
+        {
+         "x": 100,
+         "y": 400,
+         "bulge": 1
+        },
+        {
+         "x": 100,
+         "y": 420
+        },
+        {
+         "x": 0,
+         "y": 420,
+         "bulge": 1
+        }
+       ]
+      },
+      {
+       "type": "LWPOLYLINE",
+       "handle": "P3",
+       "layer": "A-WALL",
+       "closed": false,
+       "vertices": [
+        {
+         "x": 0,
+         "y": 500
+        },
+        {
+         "x": 100,
+         "y": 500
+        },
+        {
+         "x": 100,
+         "y": 550
+        },
+        {
+         "x": 200,
+         "y": 550
+        }
+       ]
+      },
+      {
+       "type": "ELLIPSE",
+       "handle": "E1",
+       "layer": "A-WALL",
+       "center": {
+        "x": 400,
+        "y": 600,
+        "z": 0
+       },
+       "majorAxis": {
+        "x": 40,
+        "y": 0,
+        "z": 0
+       },
+       "ratio": 0.5
+      },
+      {
+       "type": "SPLINE",
+       "handle": "S1",
+       "layer": "A-WALL",
+       "fit": [
+        {
+         "x": 600,
+         "y": 400,
+         "z": 0
+        },
+        {
+         "x": 610,
+         "y": 410,
+         "z": 0
+        },
+        {
+         "x": 620,
+         "y": 400,
+         "z": 0
+        }
+       ],
+       "flags": 0,
+       "closed": false
+      },
+      {
+       "type": "SOLID",
+       "handle": "D1",
+       "layer": "0",
+       "points": [
+        {
+         "x": 700,
+         "y": 400,
+         "z": 0
+        },
+        {
+         "x": 710,
+         "y": 400,
+         "z": 0
+        },
+        {
+         "x": 700,
+         "y": 410,
+         "z": 0
+        },
+        {
+         "x": 710,
+         "y": 410,
+         "z": 0
+        }
+       ]
+      },
+      {
+       "type": "HATCH",
+       "handle": "H1",
+       "layer": "A-WALL",
+       "loops": [
+        {
+         "polyline": {
+          "closed": true,
+          "vertices": [
+           {
+            "x": 800,
+            "y": 600
+           },
+           {
+            "x": 900,
+            "y": 600
+           },
+           {
+            "x": 900,
+            "y": 700
+           },
+           {
+            "x": 800,
+            "y": 700
+           }
+          ]
+         }
+        },
+        {
+         "polyline": {
+          "closed": true,
+          "vertices": [
+           {
+            "x": 820,
+            "y": 620
+           },
+           {
+            "x": 840,
+            "y": 620
+           },
+           {
+            "x": 840,
+            "y": 640
+           },
+           {
+            "x": 820,
+            "y": 640
+           }
+          ]
+         }
+        }
+       ]
+      },
+      {
+       "type": "HATCH",
+       "handle": "H2",
+       "layer": "0",
+       "loops": [
+        {
+         "edges": [
+          {
+           "type": "line",
+           "start": {
+            "x": 900,
+            "y": 600
+           },
+           "end": {
+            "x": 1000,
+            "y": 600
+           }
+          },
+          {
+           "type": "line",
+           "start": {
+            "x": 1000,
+            "y": 600
+           },
+           "end": {
+            "x": 1000,
+            "y": 700
+           }
+          },
+          {
+           "type": "line",
+           "start": {
+            "x": 1000,
+            "y": 700
+           },
+           "end": {
+            "x": 900,
+            "y": 700
+           }
+          },
+          {
+           "type": "line",
+           "start": {
+            "x": 900,
+            "y": 700
+           },
+           "end": {
+            "x": 900,
+            "y": 600
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "POLYLINE_2D",
+       "handle": "Q1",
+       "layer": "A-WALL",
+       "flags": 6,
+       "closed": false,
+       "vertices": [
+        {
+         "x": 0,
+         "y": 700
+        },
+        {
+         "x": 50,
+         "y": 700
+        },
+        {
+         "x": 100,
+         "y": 700
+        }
+       ]
+      },
+      {
+       "type": "TEXT",
+       "handle": "T1",
+       "layer": "0",
+       "insert": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+       },
+       "value": "ROOM",
+       "height": 1
+      },
+      {
+       "type": "POINT",
+       "handle": "PT1",
+       "layer": "0",
+       "position": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+       }
+      },
+      {
+       "type": "UNKNOWN",
+       "handle": "U1",
+       "layer": "0",
+       "className": "AcDbProxyThing"
+      },
+      {
+       "type": "WIPEOUT",
+       "handle": "W1",
+       "layer": "0"
+      },
+      {
+       "type": "LINE",
+       "handle": "HID1",
+       "layer": "A-HID",
+       "start": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+       },
+       "end": {
+        "x": 10,
+        "y": 0,
+        "z": 0
+       }
+      },
+      {
+       "type": "LINE",
+       "handle": "NOP1",
+       "layer": "A-NOPLOT",
+       "start": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+       },
+       "end": {
+        "x": 10,
+        "y": 0,
+        "z": 0
+       }
+      },
+      {
+       "type": "LINE",
+       "handle": "INV1",
+       "layer": "0",
+       "invisible": true,
+       "start": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+       },
+       "end": {
+        "x": 10,
+        "y": 10,
+        "z": 0
+       }
+      },
+      {
+       "type": "LINE",
+       "handle": "MIR1",
+       "layer": "0",
+       "extrusion": {
+        "x": 0,
+        "y": 0,
+        "z": -1
+       },
+       "start": {
+        "x": 10,
+        "y": 10,
+        "z": 0
+       },
+       "end": {
+        "x": 30,
+        "y": 10,
+        "z": 0
+       }
+      },
+      {
+       "type": "INSERT",
+       "handle": "I1",
+       "layer": "0",
+       "block": "SOMEBLOCK",
+       "insert": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+       }
+      },
+      {
+       "type": "DIMENSION",
+       "handle": "DIM1",
+       "layer": "0"
+      },
+      {
+       "type": "POLYLINE_3D",
+       "handle": "R1",
+       "layer": "0",
+       "vertices": [
+        {
+         "x": 0,
+         "y": 0,
+         "z": 0
+        }
+       ]
+      },
+      {
+       "type": "CIRCLE",
+       "handle": "BIG1",
+       "layer": "0",
+       "center": {
+        "x": 5000,
+        "y": 5000,
+        "z": 0
+       },
+       "radius": 1000
+      }
+     ]
+    },
+    {
+     "name": "*Paper_Space",
+     "record": "P1",
+     "entities": [
+      {
+       "type": "LINE",
+       "handle": "PB1",
+       "layer": "P-BORDER",
+       "start": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+       },
+       "end": {
+        "x": 300,
+        "y": 0,
+        "z": 0
+       }
+      },
+      {
+       "type": "TEXT",
+       "handle": "PTX1",
+       "layer": "P-BORDER",
+       "insert": {
+        "x": 10,
+        "y": 10,
+        "z": 0
+       },
+       "value": "KITCHEN COUNT",
+       "height": 2
+      }
+     ]
+    }
+   ],
+   "layouts": [
+    {
+     "name": "K-101",
+     "handle": "L1",
+     "block": "P1",
+     "tabOrder": 1
+    }
+   ],
+   "objects": [],
+   "report": {
+    "notes": [],
+    "truncated": false
+   }
+  },
+  "sheets": [
+   {
+    "index": 0,
+    "key": "model",
+    "name": "Model",
+    "kind": "model",
+    "toPage": [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    "viewports": []
+   },
+   {
+    "index": 1,
+    "key": "layout:L1",
+    "name": "K-101",
+    "kind": "paper",
+    "toPage": [
+     1,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    "viewports": [
+     {
+      "cx": 150,
+      "cy": 100,
+      "w": 300,
+      "h": 200,
+      "vx": 50,
+      "vy": 50,
+      "viewHeight": 200,
+      "twist": 0,
+      "rect": {
+       "x0": 0,
+       "y0": 0,
+       "x1": 300,
+       "y1": 200
+      },
+      "m": [
+       1,
+       0,
+       0,
+       1,
+       100,
+       50
+      ],
+      "frozen": [
+       "20"
+      ]
+     },
+     {
+      "cx": 150,
+      "cy": 100,
+      "w": 300,
+      "h": 200,
+      "vx": 50,
+      "vy": 50,
+      "viewHeight": 200,
+      "twist": 0,
+      "rect": {
+       "x0": 0,
+       "y0": 0,
+       "x1": 300,
+       "y1": 200
+      },
+      "m": [
+       1,
+       0,
+       0,
+       1,
+       100,
+       50
+      ],
+      "frozen": [
+       "20"
+      ]
+     }
+    ]
+   }
+  ],
+  "layers": [
+   {
+    "name": "0",
+    "on": true,
+    "plot": true
+   },
+   {
+    "name": "A-WALL",
+    "on": true,
+    "plot": true
+   },
+   {
+    "name": "A-HID",
+    "on": false,
+    "plot": true
+   },
+   {
+    "name": "A-NOPLOT",
+    "on": true,
+    "plot": false
+   },
+   {
+    "name": "P-BORDER",
+    "on": true,
+    "plot": true
+   }
+  ],
+  "layerHandles": {
+   "0": "10",
+   "A-WALL": "20",
+   "A-HID": "30",
+   "A-NOPLOT": "40",
+   "P-BORDER": "50"
+  },
+  "layerOverride": {}
+ }
+}

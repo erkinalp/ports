@@ -942,6 +942,7 @@ name = "cc-takeoff"
 version = "0.14.2"
 dependencies = [
  "cc-clock",
+ "cc-io-dwg",
  "cc-io-ifc",
  "cc-lang",
  "cc-m3d",

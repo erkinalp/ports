@@ -403,7 +403,7 @@ fn flat_xy<'a>(it: impl Iterator<Item = Option<&'a V>>) -> Vec<f64> {
 }
 
 /// Fit points when present, else the B-spline evaluated from its control points (de Boor).
-fn spline_points(e: &Obj) -> Vec<f64> {
+pub fn spline_points(e: &Obj) -> Vec<f64> {
     let fit = e.arr("fit");
     if e.truthy("fit")
         && let Some(fit) = fit
