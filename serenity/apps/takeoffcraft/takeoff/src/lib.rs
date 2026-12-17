@@ -107,6 +107,7 @@ pub mod roomfill;
 pub mod rules;
 pub mod scaletext;
 pub mod scene3d;
+pub mod settings_ui;
 pub mod signoff;
 pub mod snap;
 pub mod supply;
