@@ -144,7 +144,7 @@ pub fn parse_length(text: &str, default_unit: &str) -> LenResult {
     parse_one_length(&s, default_unit, text)
 }
 
-fn parse_one_length(s: &str, default_unit: &str, _raw: &str) -> LenResult {
+fn parse_one_length(s: &str, default_unit: &str, raw: &str) -> LenResult {
     if s.starts_with('-') {
         return Err(t("len.err.positive"));
     }
@@ -169,6 +169,13 @@ fn parse_one_length(s: &str, default_unit: &str, _raw: &str) -> LenResult {
         }
     }
     if s.chars().any(|c| c.is_ascii_lowercase()) {
+        // any other length mark of the shared unit table (0.7 UNITS): 3 yd, 2 ch, 10 US ft, 1.5 km
+        let r = crate::unittable::parse_to(raw.trim(), "length", "ft", None);
+        if r.get("ok") == Some(&serde_json::Value::Bool(true))
+            && let Some(v) = r.get("value").and_then(serde_json::Value::as_f64)
+        {
+            return positive(v);
+        }
         return Err(t("len.err.units"));
     }
     let Some(tokens) = tokenize(s) else { return Err(t("len.err.read")) };
