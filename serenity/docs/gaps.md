@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Class room panel in the live session, done (FP14.takeoffcraft.198).** `takeoffclass::live_panel` from `liveapps`:
+  roster rows from the session, `ClassAct` moves `ClassUi` (Start/End/Look in/Help/Back/Leave/Follow); nothing is sent
+  yet. Open: the controller's keys, sealed wire ops and timers; panel thumbnails.
+
 - **Class room panel widget, done (FP14.takeoffcraft.197).** `takeoffclass::panel` (toggle/bar/Start/roster cards/End in
   egui, `ClassAct` for the controller); lib check clean. Open: calling it from the live session; the controller and
   panel thumbnails.

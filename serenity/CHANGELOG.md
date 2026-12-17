@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room panel in the live session
+
+- **Class room panel in the live session (FP14.takeoffcraft.198).** `takeoffclass::live_panel` draws the panel each frame
+  of a TakeoffCraft live session (called from `liveapps` after the Live window's commands): the roster rows come from
+  `live_classroom::roster` over the session's peers and presence, and the pressed `ClassAct` moves this window's
+  `ClassUi` state — Start ("host"), End (clears the store and looking/helping), Look in (that room), Help/Stop helping,
+  Back, Leave ("left"), Follow (the sheet view's follow tracker). The controller's keys, sealed wire ops and timers are
+  not wired yet, so nothing is sent. `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room panel widget
 
 - **Class room panel widget (FP14.takeoffcraft.197).** `takeoffclass::{ClassUi, ClassAct, panel}` draw
