@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Bundle targets for models and drawings, done (FP14.takeoffcraft.154).** `.ccbundle` with a BIM model open takes
+  BimCraft's model/drawings/sheets; with a drawing being edited, CadCraft's drawings; nothing open says what to open
+  first. lib check clean.
+
 - **Project bundle open path, done (FP14.takeoffcraft.153).** `.ccbundle` opens in a plan set: `expand_bundles` into
   the app's files (TakeoffCraft pdf/dwg, MarkupCraft pdf) and each opened normally, notes in the message; lib check
   clean. Open: the BimCraft/CadCraft bundle targets.

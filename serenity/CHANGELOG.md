@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: bundle targets
+
+- **Bundle targets for models and drawings (FP14.takeoffcraft.154).** A project bundle opened with a BIM model
+  (BimCraft: the model and the drawings) or a drawing being edited (CadCraft: the drawings) takes that app's files
+  through `expand_bundles` as a plan set does; with nothing open the message names what to open first.
+  `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: bundle open path
 
 - **Project bundle open path (FP14.takeoffcraft.153).** Opening a `.ccbundle` / `ccbundle.zip` in a plan set expands it
