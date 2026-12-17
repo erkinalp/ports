@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave PDF hooks
+
+- **TakeoffCraft autosave PDF hooks (FP14.takeoffcraft.145).** `autosave::{AUTOSAVE_PDF_MAX, takeoff_meta,
+  takeoff_extras}` are `takeoffcraft.js`'s `objectJournal` `meta`/`extras` closures: the meta lists the document name,
+  every PDF's file name and how many PDFs the copy keeps (all while their total is within 64 MiB, else none); the
+  extras set `x:pdf:<i>` (the bytes, or None over the cap) and `x:name:<i>` per file and clear existing extra keys
+  whose index is past the file count. A new autosave test (13 pass). `cargo check -p cc-ui-egui --lib` clean. Open:
+  wiring the autosave document (model change hooks, IndexedDB/Web Locks driver) into TakeoffCraft.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: journal hooks
 
 - **Journal documents set their hooks (FP14.takeoffcraft.144).** `ChunkJournal` and `ObjectJournal` gain

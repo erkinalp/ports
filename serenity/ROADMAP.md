@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.145: TakeoffCraft's autosave PDF hooks (`AUTOSAVE_PDF_MAX`, `takeoff_meta`, `takeoff_extras`); 13 autosave tests pass.
 - 2026-12-17 FP14.takeoffcraft.144: TakeoffCraft's journal hook setters (`ChunkJournal`/`ObjectJournal` set_view/set_revive); 4 journal tests pass.
 - 2026-12-17 FP14.takeoffcraft.143: TakeoffCraft's ChunkHistory view/revive hooks (`ChunkHistory.view`/`revive` through reset/diff/swap); 3 history tests pass.
 - 2026-12-17 FP14.takeoffcraft.142: TakeoffCraft's chunks view/revive hooks (`chunks::Hooks`, `*_with` functions); 3 chunks tests pass.
