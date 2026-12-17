@@ -54,6 +54,8 @@ pub struct SupplyUi {
     pub msg: String,
     /// an export requested by the dialog (`order-csv`), applied by the PdfView after the dialog closes
     pub export: Option<String>,
+    /// the Add supplier file button asked for the host file picker
+    pub want_import: bool,
 }
 
 impl TakeoffMode {
@@ -67,11 +69,15 @@ impl TakeoffMode {
         let res = check(&est, &supply);
         let mut open = true;
         let mut want_order = false;
+        let mut want_import = false;
         crate::shell::Dialog::new(t("eg51.h")).collapsible(false).show(ctx, |ui| {
             ui.set_max_width(680.0);
             let lead = supply.get("leadDays").and_then(|v| v.as_f64()).unwrap_or(14.0);
             ui.label(RichText::new(format!("{}: {}", t("eg51.lead"), cc_takeoff::units::fixed(lead, 0))).small().color(tok.text_dim));
             let sources = jv::arr(supply.get("sources")).map(Vec::as_slice).unwrap_or(&[]);
+            if ui.button(t("eg51.add")).clicked() {
+                want_import = true;
+            }
             if sources.is_empty() {
                 ui.label(RichText::new(t("eg51.none")).small().color(tok.text_dim));
             }
@@ -115,5 +121,31 @@ impl TakeoffMode {
         if want_order {
             self.supply.export = Some("order-csv".into());
         }
+        if want_import {
+            self.supply.want_import = true;
+        }
+    }
+}
+
+impl crate::pdfview::PdfView {
+    /// A supplier file chosen in the Supply dialog: read the CSV, join it as a source and say what happened.
+    pub fn takeoff_supply_import(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
+        let text = String::from_utf8(bytes.to_vec()).map_err(|_| "takeoff.supply: the file is not text".to_string())?;
+        let parsed = cc_takeoff::supply::read_supply_csv(&text);
+        let rows = jv::arr(parsed.get("rows")).cloned().unwrap_or_default();
+        if rows.is_empty() {
+            return Err(format!(
+                "takeoff.supply: {name} has no stock rows ({})",
+                parsed.get("error").and_then(|v| v.as_str()).unwrap_or("empty")
+            ));
+        }
+        self.sync_takeoff();
+        let state = self.takeoff.tk.state.clone();
+        let est = cc_takeoff::model::base_estimate(&state).to_json();
+        let src = serde_json::json!({"name": name, "at": cc_takeoff::bids_ui::to_iso(cc_clock::now_ms()), "rows": rows});
+        let res = cc_takeoff::supply::add_source(state.get("supply"), &src, Some(&est));
+        self.takeoff.tk.set_supply(&res.supply, &t("eg51.undo.add"))?;
+        self.takeoff.message = format!("Supply: {} rows kept, {} dropped, {} matched.", res.kept, res.dropped, res.matched);
+        Ok(())
     }
 }

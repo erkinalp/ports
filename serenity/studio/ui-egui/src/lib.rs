@@ -2911,6 +2911,7 @@ impl UiApp {
                                 pdf.slip_open(&[(f.name.clone(), f.bytes.clone())]);
                                 Ok(())
                             }
+                            "supply-import" => pdf.takeoff_supply_import(&f.name, &f.bytes),
                             _ => Ok(()),
                         };
                         if let Err(e) = r {
