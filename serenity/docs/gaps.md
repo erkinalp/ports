@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Chunks view/revive hooks, done (FP14.takeoffcraft.142).** `chunks::Hooks` + `each_chunk_with`/`split_with`/
+  `serialize_keys_with`/`apply_with`; 3 chunks tests pass. Open: threading the hooks through `ChunkHistory` and the
+  journal.
+
 - **Presence overlay state, done (FP14.takeoffcraft.141).** `presence_others` (`others()`) and `OverlayState` (`shown`/
   `camShown` easing of pointers and 3D cameras); 9 live_presence tests pass. Open: the overlay's arrow/label/camera draw.
 

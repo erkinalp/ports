@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: chunks view/revive hooks
+
+- **Chunks `view`/`revive` hooks (FP14.takeoffcraft.142).** `cc_takeoff::chunks::Hooks` carries `chunks.js`'s caller
+  hooks: `view` decides what of the state is cut (`each_chunk_with`, `split_with`, `serialize_keys_with`) and `revive`
+  is a value after a chunk is parsed back into the state (`apply_with`: a `k:` chunk and every element of an array, the
+  ones the state already held too); without hooks the state is cut as it is. A new chunks test (3 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: threading the hooks through `ChunkHistory` and the journal.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: presence overlay state
 
 - **Presence overlay state (FP14.takeoffcraft.141).** `live_presence::presence_others` is `others()` (the read,
