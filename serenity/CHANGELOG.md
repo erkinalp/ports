@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room controller state
+
+- **Class-room controller state (FP14.markupcraft.195).** `ClassCtl` implements the controller's mode transitions
+  (start/end/pending/accept/leave/look-in/back/help on-off/publish); lib check clean. Open: live-session wiring.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: adopt private notes UI
 
 - **Adopt private notes UI (FP14.markupcraft.194).** The Notes panel can adopt the filed blobs under its uid through
