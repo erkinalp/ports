@@ -1239,6 +1239,22 @@ pub fn window<V: LiveView>(v: &mut V, ctx: &egui::Context, tk: &crate::theme::To
                         .strong()
                         .family(crate::theme::bold_family()),
                 );
+                // MarkupCraft's people list carries the presence line (`personRows` in live-presence.js): what the
+                // person is running, the sheet they are on, their last edit and how many edits this window saw
+                let presence_rows: Vec<serde_json::Value> = if V::PREFIX == "markup" {
+                    let peers: Vec<(f64, serde_json::Value)> = s
+                        .doc
+                        .peers
+                        .values()
+                        .map(|p| (p.c as f64, serde_json::json!({"c": p.c, "name": p.name, "role": p.role, "state": p.state})))
+                        .collect();
+                    let presence: Vec<(f64, serde_json::Value)> =
+                        s.doc.presence.iter().map(|(c, v)| (*c as f64, crate::livestate::to_json(v))).collect();
+                    let me = Some((s.doc.c as f64, s.doc.role.as_str(), s.me.as_str()));
+                    cc_markup::live_presence::person_rows(&peers, me, &presence, &[], cc_clock::now_ms())
+                } else {
+                    Vec::new()
+                };
                 if !s.doc.peers.contains_key(&s.doc.c) {
                     let role = match s.doc.role.as_str() {
                         "host" => sw("window.live.role.host", &[]),
@@ -1286,6 +1302,14 @@ pub fn window<V: LiveView>(v: &mut V, ctx: &egui::Context, tk: &crate::theme::To
                             }
                         }
                     });
+                    if !presence_rows.is_empty()
+                        && let Some(row) = presence_rows.iter().find(|r| r.get("c").and_then(|v| v.as_f64()) == Some(pr.c as f64))
+                    {
+                        let line = cc_markup::live_presence::person_line(row);
+                        if !line.is_empty() {
+                            ui.label(RichText::new(line).color(tk.text_dim).small());
+                        }
+                    }
                     if ask_ho == Some(pr.c) {
                         ui.label(sw("window.live.handover.ask", &[("name", name.clone())]));
                         ui.horizontal(|ui| {
