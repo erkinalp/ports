@@ -38,6 +38,7 @@ pub mod arc_tool;
 pub mod arcs;
 pub mod arcs_lib;
 pub mod areaclip;
+pub mod autosave;
 pub mod batchlink;
 pub mod bcf;
 pub mod bcfread;

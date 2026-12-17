@@ -1,0 +1,289 @@
+//! `app-autosave.js`'s interval/size/key helpers.
+
+use cc_markup::autosave::*;
+use serde_json::json;
+
+#[test]
+fn interval_and_size_follow_the_js() {
+    assert_eq!(clamp_seconds(0.0, 2.0), 1.0);
+    assert_eq!(clamp_seconds(900.0, 2.0), 600.0);
+    assert_eq!(clamp_seconds(f64::NAN, 2.0), 2.0);
+    assert_eq!(read_interval(None), None);
+    let r = read_interval(Some(&json!({"asDelay": 5, "asMax": 0}))).unwrap_or(json!(null));
+    assert_eq!(r, json!({"delay": 5000.0, "maxWait": 5000.0}));
+    assert_eq!(rec_key("takeoff", "s1", "d1"), "takeoff:s1:d1");
+    assert_eq!(new_id_from(Some("u"), &[0; 16]), "u");
+    assert_eq!(new_id_from(None, &[0x01; 16]), "01010101010101010101010101010101");
+    assert_eq!(size_of(&json!("abc")), 6.0);
+    assert_eq!(size_of(&json!(null)), 0.0);
+    assert_eq!(size_of(&json!({"a": 1})), 14.0);
+}
+
+#[test]
+fn split_data_and_public_rec_follow_the_js() {
+    let data = json!({"chunks": [["a","xxxx"],["b","yyyy"],["c","zzzz"]], "head": 1});
+    let sp = split_data(&data, 100.0, 10.0, 16.0).unwrap_or(json!(null));
+    assert_eq!(sp.get("marker").and_then(|m| m.get("__parts")).and_then(|v| v.as_u64()), Some(2));
+    assert_eq!(sp.get("marker").and_then(|m| m.get("__field")).and_then(|v| v.as_str()), Some("chunks"));
+    assert_eq!(sp.get("parts").and_then(|v| v.as_array()).map(|a| a.len()), Some(2));
+    assert_eq!(split_data(&data, 5.0, 10.0, 16.0), None);
+    assert_eq!(split_data(&json!({"x": [1]}), 100.0, 10.0, 16.0), None);
+    let rec =
+        public_rec(&json!({"key":"k","app":"takeoff~j","session":"s","doc":"d","name":"n","savedAt":1,"size":2,"format":1,"journal":true}));
+    assert_eq!(rec.get("app").and_then(|v| v.as_str()), Some("takeoff"));
+    let rec =
+        public_rec(&json!({"key":"k","app":"takeoff","session":"s","doc":"d","name":"n","savedAt":1,"size":2,"format":1,"meta":{"x":1}}));
+    assert_eq!(rec.get("meta"), Some(&json!({"x":1})));
+}
+
+#[test]
+fn orphan_selection_keeps_newest_and_drops_old() {
+    let recs = vec![
+        json!({"key":"a","session":"live","savedAt":100.0}),
+        json!({"key":"b","session":"dead1","savedAt":900.0}),
+        json!({"key":"c","session":"dead2","savedAt":800.0}),
+        json!({"key":"d","session":"dead3","savedAt":1.0}),
+    ];
+    let live = vec!["live".to_string()];
+    let (keep, drop) = orphans(&recs, &live, 1000.0, 1.0, 1);
+    assert_eq!(keep.len(), 1);
+    assert_eq!(keep[0].get("key").and_then(|v| v.as_str()), Some("b"));
+    assert_eq!(drop.len(), 2);
+}
+
+#[test]
+fn memory_store_keeps_index_data_and_beats() {
+    use cc_markup::autosave::MemoryStore;
+    let mut s = MemoryStore::default();
+    s.put_index(json!({"key":"k1","app":"takeoff","session":"s","doc":"d"}));
+    s.put_data("k1", json!({"x": 1}));
+    s.put_data("other", json!(2));
+    assert_eq!(s.index("takeoff").len(), 1);
+    assert_eq!(s.index("other"), Vec::<serde_json::Value>::new());
+    assert_eq!(s.get_data("k1"), Some(json!({"x": 1})));
+    s.put_beat("takeoff", "s", 100.0);
+    assert_eq!(s.beats("takeoff").len(), 1);
+    s.del_beat("takeoff", "s");
+    assert!(s.beats("takeoff").is_empty());
+    s.del("k1");
+    assert!(s.index("takeoff").is_empty());
+    assert_eq!(s.get_data("k1"), None);
+}
+
+#[test]
+fn live_sessions_count_fresh_beats_only() {
+    use cc_markup::autosave::live_sessions;
+    let beats = vec![json!({"session":"a","beat":950.0}), json!({"session":"b","beat":100.0}), json!({"session":"c","beat":901.0})];
+    let live = live_sessions(&beats, 1000.0, 100.0, "me");
+    assert_eq!(live, vec!["me".to_string(), "a".to_string(), "c".to_string()]);
+}
+
+#[test]
+fn save_wait_is_the_delay_capped_by_max_wait() {
+    use cc_markup::autosave::save_wait;
+    assert_eq!(save_wait(1000.0, None, 2000.0, 30000.0), 2000.0);
+    assert_eq!(save_wait(1000.0, Some(0.0), 2000.0, 30000.0), 2000.0);
+    assert_eq!(save_wait(29000.0, Some(0.0), 2000.0, 30000.0), 1000.0);
+    assert_eq!(save_wait(40000.0, Some(0.0), 2000.0, 30000.0), 0.0);
+}
+
+#[test]
+fn doc_state_tracks_revisions_and_generations() {
+    use cc_markup::autosave::DocState;
+    let mut d = DocState::default();
+    assert!(d.changed(100.0));
+    assert_eq!(d.rev, 1);
+    assert_eq!(d.first_dirty, Some(100.0));
+    assert_eq!(d.wait(100.0, 2000.0, 30000.0), 2000.0);
+    let captured = d.rev;
+    assert!(d.changed(500.0));
+    d.saved(captured, 600.0);
+    assert!(d.dirty);
+    assert_eq!(d.saved_at, Some(600.0));
+    d.saved(d.rev, 700.0);
+    assert!(!d.dirty && d.first_dirty.is_none());
+    let g = d.clean();
+    assert_eq!(g, 1);
+    d.closed = true;
+    assert!(!d.changed(800.0));
+}
+
+#[test]
+fn apply_interval_takes_the_setting_or_built_in_defaults() {
+    use cc_markup::autosave::*;
+    let (d, m, c) = apply_interval(DELAY, MAX_WAIT, Some(&json!({"delay": 5000.0, "maxWait": 20000.0})));
+    assert_eq!((d, m, c), (5000.0, 20000.0, true));
+    let (d, m, c) = apply_interval(5000.0, 20000.0, Some(&json!({"delay": 5000.0, "maxWait": 20000.0})));
+    assert_eq!((d, m, c), (5000.0, 20000.0, false));
+    let (d, m, c) = apply_interval(5000.0, 20000.0, None);
+    assert_eq!((d, m, c), (DELAY, MAX_WAIT, true));
+}
+
+#[test]
+fn big_records_split_into_parts_and_rejoin() {
+    let mut s = MemoryStore::default();
+    let data = json!({"kind":"chunks","v":1,"chunks":[["a","xxxx"],["b","yyyy"],["c","zzzz"]],"head":1});
+    let n = s.put_big_with("k", &data, 100.0, 10.0, 16.0);
+    assert_eq!(n, 2);
+    assert_eq!(s.get_data("k").unwrap_or(json!(null)).get("__parts"), Some(&json!(2)));
+    assert!(s.get_data("k").unwrap_or(json!(null)).get("chunks").is_none());
+    assert_eq!(s.get_data("k~p0"), Some(json!([["a", "xxxx"], ["b", "yyyy"]])));
+    assert_eq!(s.get_data("k~p1"), Some(json!([["c", "zzzz"]])));
+    assert_eq!(s.get_big("k"), Some(data.clone()));
+    // a payload under the limit is written whole; getBig returns it as it is
+    assert_eq!(s.put_big("small", &json!({"x": 1}), 1.0), 0);
+    assert_eq!(s.get_big("small"), Some(json!({"x": 1})));
+    assert_eq!(s.get_big("missing"), None);
+    // a missing part means the copy is gone
+    s.put_data("k~p1", json!([]));
+    let mut s2 = MemoryStore::default();
+    s2.put_data("m", json!({"kind":"chunks","__parts":2,"__field":"chunks"}));
+    s2.put_data("m~p0", json!([["a", "x"]]));
+    assert_eq!(s2.get_big("m"), None);
+    // delBig removes the parts and the marker
+    s.del_big("k", 2);
+    assert_eq!(s.get_data("k"), None);
+    assert_eq!(s.get_data("k~p0"), None);
+    assert_eq!(s.get_data("k~p1"), None);
+}
+
+#[test]
+fn deleting_a_journal_record_removes_its_change_and_base_parts() {
+    let rec = json!({"key":"app:s:d","app":"app","session":"s","doc":"d","journal":true,"gen":2,"segs":1,"parts":1,"bigSegs":{"0":1}});
+    assert_eq!(data_key(&rec), "app:s:d@2");
+    assert_eq!(seg_key(&rec, 0), "app:s:d@2#0");
+    assert_eq!(part_key("k", 3), "k~p3");
+    let mut s = MemoryStore::default();
+    s.put_index(rec.clone());
+    let dk = data_key(&rec);
+    s.put_data(&dk, json!({"kind":"chunks","chunks":[]}));
+    s.put_data(&part_key(&dk, 0), json!([["a", "x"]]));
+    let sk = seg_key(&rec, 0);
+    s.put_data(&sk, json!({"kind":"chunks-delta","set":[],"del":[]}));
+    s.put_data(&part_key(&sk, 0), json!([["b", "y"]]));
+    // a plain record deletes only its index entry and data
+    let plain = json!({"key":"app:s:p","app":"app","session":"s","doc":"p"});
+    s.put_index(plain.clone());
+    s.put_data("app:s:p", json!({"x": 1}));
+    s.del_record(&plain);
+    assert_eq!(s.get_data("app:s:p"), None);
+    // the journal: index entry, seg 0 (parts 1) and the base (parts 1)
+    s.del_record(&rec);
+    assert!(s.index("app").is_empty());
+    assert_eq!(s.get_data(&dk), None);
+    assert_eq!(s.get_data(&part_key(&dk, 0)), None);
+    assert_eq!(s.get_data(&sk), None);
+    assert_eq!(s.get_data(&part_key(&sk, 0)), None);
+}
+
+#[test]
+fn records_load_and_discard_recover_a_copy() {
+    let mut s = MemoryStore::default();
+    // a plain copy
+    s.put_index(
+        json!({"key":"takeoff:s1:d1","app":"takeoff","session":"s1","doc":"d1","name":"Kitchen","savedAt":100.0,"size":4.0,"format":1}),
+    );
+    s.put_data("takeoff:s1:d1", json!({"x": 1}));
+    // a journal copy: its index record is under takeoff~j, its base carries generation 2 and is split in parts
+    let j = json!({"key":"takeoff:s2:d2","app":"takeoff~j","session":"s2","doc":"d2","name":"House","savedAt":200.0,"size":8.0,"format":1,"journal":true,"gen":2,"segs":2,"parts":1});
+    s.put_index(j.clone());
+    s.put_data("takeoff:s2:d2@2", json!({"kind":"chunks","__parts":1,"__field":"chunks"}));
+    s.put_data("takeoff:s2:d2@2~p0", json!([["k:name", "\"House\""]]));
+    s.put_data("takeoff:s2:d2@2#0", json!({"kind":"chunks-delta","v":1,"set":[],"del":[]}));
+    // segment 1 is missing: the copy ends at the last whole state before it
+    assert_eq!(s.records("takeoff").len(), 2);
+    let plain = s.load_record("takeoff", "takeoff:s1:d1").unwrap_or(json!(null));
+    assert_eq!(plain["data"], json!({"x": 1}));
+    assert_eq!(plain["name"], "Kitchen");
+    let jl = s.load_record("takeoff", "takeoff:s2:d2").unwrap_or(json!(null));
+    assert_eq!(jl["app"], "takeoff");
+    assert_eq!(jl["data"]["chunks"], json!([["k:name", "\"House\""]]));
+    assert_eq!(jl["segments"].as_array().map(Vec::len), Some(1));
+    // a base with a missing part is gone
+    s.put_data("takeoff:s2:d2@2", json!({"kind":"chunks","__parts":2,"__field":"chunks"}));
+    assert_eq!(s.load_record("takeoff", "takeoff:s2:d2"), None);
+    // discard removes the copy: a plain one's index and data, a journal's changes and base/parts
+    s.discard("takeoff", "takeoff:s1:d1");
+    assert!(s.get_data("takeoff:s1:d1").is_none());
+    s.discard("takeoff", "takeoff:s2:d2");
+    assert_eq!(s.load_record("takeoff", "takeoff:s2:d2"), None);
+    assert!(s.records("takeoff").is_empty());
+    assert!(s.get_data("takeoff:s2:d2@2").is_none());
+    assert!(s.get_data("takeoff:s2:d2@2~p0").is_none());
+    assert!(s.get_data("takeoff:s2:d2@2#0").is_none());
+}
+
+#[test]
+fn the_recovery_dialog_state_follows_offer() {
+    use cc_markup::autosave::Recovery;
+    let rows = vec![
+        json!({"key":"a","name":"A","savedAt":3.0}),
+        json!({"key":"b","name":"B","savedAt":2.0}),
+        json!({"key":"c","name":"C","savedAt":1.0}),
+    ];
+    let mut r = Recovery::new(&rows);
+    assert_eq!((r.rows_left(), r.closed), (3, false));
+    // recover one: it leaves the list and counts as recovered
+    let got = r.recover("b").unwrap_or(json!(null));
+    assert_eq!(got.get("key"), Some(&json!("b")));
+    assert_eq!(r.rows_left(), 2);
+    assert!(r.recover("zz").is_none());
+    assert_eq!(r.result()["recovered"], json!(1.0));
+    // discard one; discarding it again is refused
+    assert!(r.discard("a"));
+    assert!(!r.discard("a"));
+    assert_eq!(r.result()["discarded"], json!(1.0));
+    // discard all: the last row, then the dialog closes with nothing kept
+    assert_eq!(r.discard_all(), vec!["c".to_string()]);
+    assert!(r.closed);
+    assert_eq!(r.result()["kept"], json!(0.0));
+    assert_eq!(r.result()["discarded"], json!(2.0));
+    // "Not now" closes and keeps every copy
+    let mut r2 = Recovery::new(&rows);
+    r2.later();
+    assert!(r2.closed);
+    assert_eq!(r2.result()["kept"], json!(3.0));
+    assert_eq!(r2.rows_left(), 3);
+    // no orphans: closed at once; recovering the last row closes the dialog
+    let r3 = Recovery::new(&[]);
+    assert!(r3.closed && r3.rows_left() == 0);
+    let mut r4 = Recovery::new(&[json!({"key":"x"})]);
+    assert!(r4.recover("x").is_some());
+    assert!(r4.closed);
+}
+
+#[test]
+fn the_markupcraft_autosave_pdf_hooks() {
+    use cc_markup::autosave::{AUTOSAVE_PDF_MAX, markup_extras, markup_meta};
+    assert_eq!(AUTOSAVE_PDF_MAX, 64.0 * 1024.0 * 1024.0);
+    let files = vec![("a.pdf".to_string(), 1000.0), ("b.pdf".to_string(), 2000.0)];
+    let m = markup_meta("Takeoff", &files);
+    assert_eq!(m, json!({"name": "Takeoff", "pdfs": ["a.pdf", "b.pdf"], "kept": 2.0}));
+    // over the cap nothing is kept, but every name is listed
+    let big = vec![("a.pdf".to_string(), AUTOSAVE_PDF_MAX), ("b.pdf".to_string(), 1.0)];
+    let mb = markup_meta("Takeoff", &big);
+    assert_eq!(mb["kept"], json!(0.0));
+    assert_eq!(mb["pdfs"], json!(["a.pdf", "b.pdf"]));
+    // at the cap exactly the PDFs still travel
+    let at = vec![("a.pdf".to_string(), AUTOSAVE_PDF_MAX)];
+    assert_eq!(markup_meta("T", &at)["kept"], json!(1.0));
+    // the extras: the PDFs and names, and keys past the file count cleared
+    let three = vec![("a.pdf".to_string(), 10.0, "P0".to_string()), ("b.pdf".to_string(), 20.0, "P1".to_string())];
+    let ex = markup_extras(
+        &three,
+        &["x:pdf:0".to_string(), "x:name:1".to_string(), "x:name:2".to_string(), "x:pic:3".to_string(), "x:noidx".to_string()],
+    );
+    let get = |k: &str| ex.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());
+    assert_eq!(get("x:pdf:0"), Some(Some("P0".to_string())));
+    assert_eq!(get("x:pdf:1"), Some(Some("P1".to_string())));
+    assert_eq!(get("x:name:0"), Some(Some("a.pdf".to_string())));
+    assert_eq!(get("x:name:1"), Some(Some("b.pdf".to_string())));
+    assert_eq!(get("x:name:2"), Some(None), "a key past the file count is cleared");
+    assert_eq!(get("x:pic:3"), Some(None));
+    assert_eq!(get("x:noidx"), None, "no index: left as it is");
+    // over the cap the pdf keys are set to None, the names stay
+    let over = vec![("a.pdf".to_string(), AUTOSAVE_PDF_MAX + 1.0, "P0".to_string())];
+    let ex2 = markup_extras(&over, &[]);
+    assert_eq!(ex2.iter().find(|(n, _)| n == "x:pdf:0").map(|(_, v)| v.clone()), Some(None));
+    assert_eq!(ex2.iter().find(|(n, _)| n == "x:name:0").map(|(_, v)| v.clone()), Some(Some("a.pdf".to_string())));
+}
