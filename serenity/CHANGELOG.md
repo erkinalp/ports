@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room roster helpers
+
+- **Class-room roster helpers (FP14.markupcraft.172).** `live_classroom::{others_of, roster, StudentRow, counts,
+  can_start}` port the teacher's roster/count/start preconditions; a live_classroom test passes (6 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: live follow/stop buttons
 
 - **Live follow/stop buttons (FP14.markupcraft.171).** `LiveView` gains follow methods; the Live window's MarkupCraft
