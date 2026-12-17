@@ -50,3 +50,18 @@ pub fn adopt_blob(keychain: &Keychain, blob: &Value) -> Vec<Markup> {
     }
     out
 }
+
+/// Both note scopes (a note or a private note).
+pub fn is_note_markup(m: &Markup) -> bool {
+    m.is_note() || m.is_private()
+}
+
+/// The notes of one sheet (the Notes tab's list when a sheet is shown).
+pub fn notes_on_sheet<'a>(markups: &'a [Markup], sheet: &str) -> Vec<&'a Markup> {
+    markups.iter().filter(|m| is_note_markup(m) && m.sheet() == sheet).collect()
+}
+
+/// `adoptAll`: every sealed blob's private markups, in the given order.
+pub fn adopt_all(keychain: &Keychain, blobs: &[Value]) -> Vec<Markup> {
+    blobs.iter().flat_map(|b| adopt_blob(keychain, b)).collect()
+}

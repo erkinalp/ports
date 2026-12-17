@@ -44,3 +44,15 @@ fn notes_stay_clear_and_private_ones_seal() {
     kc.lock();
     assert!(adopt_blob(&kc, &blob).is_empty());
 }
+
+#[test]
+fn notes_filter_by_sheet_and_adopt_all() {
+    use cc_markup::notes::notes_on_sheet;
+    let n = markup_from_value(&json!({"type":"note","scope":"note","sheet":"a:0","text":"x"}));
+    let p = markup_from_value(&json!({"type":"note","scope":"private","sheet":"a:0","text":"y"}));
+    let r = markup_from_value(&json!({"type":"note","sheet":"a:0","text":"z"}));
+    let other = markup_from_value(&json!({"type":"note","scope":"note","sheet":"b:0","text":"w"}));
+    let all = vec![n, p, r, other];
+    assert_eq!(notes_on_sheet(&all, "a:0").len(), 2);
+    assert_eq!(notes_on_sheet(&all, "b:0").len(), 1);
+}
