@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Bid package sheets from a drawing, done (FP14.takeoffcraft.114).** `SheetsFile::cad` and the `package_sheets_pdf` CAD
+  branch (draw, remap, mark, merge); 2 bidsheets tests pass. Open: the bid panel passing CAD files.
 - **Tag schedule dialog, done (FP14.takeoffcraft.113).** `takeofftagqty.rs` (`takeoff.tagqty open|close`, column/unit/
   multiplier pickers, preview, Add) and `cc_takeoff::tagqty::Picker`; 4 tagqty tests pass. Open: the Tags toolbar
   button.

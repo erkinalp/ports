@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: bids on drawings
+
+- **Bid package sheets from a drawing (FP14.takeoffcraft.114).** `packageSheetsPdf`'s CAD branch: `SheetsFile::cad` carries
+  the open drawing set, `package_sheets_pdf` draws the marked sheets with `cad_sheets_pdf`, remaps the state onto those
+  pages and marks them with `pdf_with_marks` before merging; a new test draws a package's one K-101 page and both Model
+  and K-101 pages and checks the page counts and sizes (`tests/bidsheets.rs`, 2 pass). `cargo check -p cc-ui-egui --lib`
+  clean. Open: the bid panel passing CAD files.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: tag schedule dialog
 
 - **Tag schedule dialog (FP14.takeoffcraft.113).** `takeofftagqty.rs` is `tagqty-ui.js`: pick a BimCraft tag-schedule
