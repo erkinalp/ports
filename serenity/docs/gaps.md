@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Class room roster, done (FP14.takeoffcraft.186).** `live_classroom::{others_of, roster, counts, can_start}`;
+  3 live_classroom tests pass. Open: the panel widget and the controller.
+
 - **Follow chip, done (FP14.takeoffcraft.185).** Top-left chip while following (Following/note + Stop) or when a leader
   asks (asks + Follow); the button changes the tracker. Open: the class room's own list.
 

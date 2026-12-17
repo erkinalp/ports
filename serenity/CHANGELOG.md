@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room roster
+
+- **Class room roster (FP14.takeoffcraft.186).** `live_classroom::{others_of, roster, counts, can_start}` are the class
+  room panel's data from `live-classroom.js`: the students (peers other than this window, the host and assistants
+  that are not gone), their row (room `s<c>`, cleaned name or `?`, state in / away / joined from the peer state and
+  presence `cls.ok === 1`, last edit, edits, picture, big flag, has-copy, looking/helping), sorted by name; the
+  working/total counts; and `start()`'s role/busy checks. A new live_classroom test (3 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: the panel widget and the controller.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: follow chip
 
 - **Follow chip (FP14.takeoffcraft.185).** `PdfView::follow_chip` draws `attachFollow`'s chip at the top left of the
