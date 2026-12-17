@@ -33,6 +33,7 @@
 // counts are JS numbers (f64) by design
 #![allow(clippy::cast_precision_loss)]
 
+pub mod addon_job;
 pub mod addons;
 pub mod arc_tool;
 pub mod arcs;
