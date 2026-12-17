@@ -918,6 +918,8 @@ impl PdfView {
                 && let Some(ix) = self.tk_snap_idx()
             {
                 let tol = 8.0 / self.zoom;
+                self.takeoff.path_ix = Some(ix.clone());
+                self.takeoff.path_shift = shift;
                 self.takeoff.path_hover(&ix, cc_takeoff::geom::P::new(c[0], c[1]), tol);
             }
             if self.takeoff.tool == "cadgeom" {
@@ -985,6 +987,8 @@ impl PdfView {
                         match self.tk_snap_idx() {
                             Some(ix) => {
                                 let tol = 8.0 / self.zoom;
+                                self.takeoff.path_ix = Some(ix.clone());
+                                self.takeoff.path_shift = shift;
                                 self.takeoff.path_click(&ix, &key, cc_takeoff::geom::P::new(q[0], q[1]), tol, shift);
                             }
                             None => self.takeoff.message = cc_takeoff::i18n::t("sx.su880.nolines"),

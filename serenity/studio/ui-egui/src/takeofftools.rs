@@ -69,6 +69,9 @@ pub struct TakeoffMode {
     pub geom_box: Option<([f64; 2], [f64; 2])>,
     /// the Path tool (`pick-ui.js`): the picked paths of the sheet's own linework (`pickpath`)
     pub path: cc_takeoff::pick_ui::PathTool,
+    /// the open sheet's linework for drawing the Path tool's overlay (set by the view), and whether Shift is held
+    pub path_ix: Option<std::sync::Arc<SnapIndex>>,
+    pub path_shift: bool,
     /// `takeoff.quantities pick`: the quantities-file button asked for the host file picker
     pub want_quantities_pick: bool,
     /// the takeoff's autosave document (`takeoffcraft.js`: `autosave.doc({ id, name, journal })`) and its store
@@ -259,6 +262,8 @@ impl TakeoffMode {
             geom_cad: None,
             geom_box: None,
             path: cc_takeoff::pick_ui::PathTool::new(),
+            path_ix: None,
+            path_shift: false,
             want_quantities_pick: false,
             autosave: None,
             autosave_store: None,
@@ -1680,6 +1685,67 @@ impl TakeoffMode {
                 for h in &holes {
                     painter.add(egui::Shape::line(path(h, true), stroke));
                 }
+            }
+        }
+        // the Path tool's overlay (pick-ui.js drawPick): the hover candidates (dashed; the hot one wide), the picked
+        // paths (solid, 85 %, with their vertices and the bridged gaps ringed) and the tolerance at the pointer
+        if self.tool == "path"
+            && let Some(ix) = self.path_ix.clone()
+        {
+            let action = Color32::from_rgb(0x1e, 0x48, 0xc8);
+            let flag = Color32::from_rgb(0xff, 0x7f, 0x0e);
+            let layer = Color32::from_rgb(0x5b, 0x66, 0x73);
+            let tol_r = (self.path.gap / self.px.max(1e-9)).max(3.0) as f32;
+            let pts_of = |path: &cc_takeoff::pickpath::Path| -> Vec<P> { cc_takeoff::pickpath::path_points(path, &ix) };
+            if self.path.staged.is_empty() || self.path_shift {
+                let hot_i = self.path.hi.min(self.path.hover.len().saturating_sub(1));
+                for (i, c) in self.path.hover.iter().enumerate() {
+                    let hot = i == hot_i;
+                    let mut pts: Vec<Pos2> = pts_of(c).iter().map(|p| at(p.x, p.y)).collect();
+                    if c.closed
+                        && let Some(f) = pts.first().copied()
+                    {
+                        pts.push(f);
+                    }
+                    let stroke = egui::Stroke::new(
+                        if hot { 3.0 } else { 1.5 },
+                        if hot { action.gamma_multiply(0.8) } else { action.gamma_multiply(0.3) },
+                    );
+                    painter.extend(egui::Shape::dashed_line(&pts, stroke, if hot { 8.0 } else { 3.0 }, if hot { 5.0 } else { 4.0 }));
+                }
+                if let Some(hot) = self.path.hover.get(hot_i)
+                    && !hot.closed
+                {
+                    let pts = pts_of(hot);
+                    for p in [pts.first(), pts.last()].into_iter().flatten() {
+                        painter.circle_stroke(at(p.x, p.y), tol_r, egui::Stroke::new(1.0, action.gamma_multiply(0.9)));
+                    }
+                }
+            }
+            for e in &self.path.staged {
+                let p3 = pts_of(&e.path);
+                let mut marks: Vec<Pos2> = p3.iter().map(|p| at(p.x, p.y)).collect();
+                if e.kind == "loop" && cc_takeoff::geom::is_convex(&p3) && marks.len() >= 3 {
+                    painter.add(egui::Shape::convex_polygon(marks.clone(), action.gamma_multiply(0.16), egui::Stroke::NONE));
+                }
+                if e.path.closed
+                    && let Some(f) = marks.first().copied()
+                {
+                    marks.push(f);
+                }
+                painter.add(egui::Shape::line(marks, egui::Stroke::new(4.0, action.gamma_multiply(0.85))));
+                if p3.len() <= 300 {
+                    for p in &p3 {
+                        let s = at(p.x, p.y);
+                        painter.rect_filled(egui::Rect::from_min_size(s - egui::vec2(2.5, 2.5), egui::vec2(5.0, 5.0)), 0.0, action);
+                    }
+                }
+                for g in &e.path.gaps {
+                    painter.circle_stroke(at(g.x, g.y), tol_r, egui::Stroke::new(2.0, flag));
+                }
+            }
+            if let Some(c) = self.cursor {
+                painter.circle_stroke(at(c[0], c[1]), tol_r, egui::Stroke::new(1.0, layer.gamma_multiply(0.8)));
             }
         }
         let drag = self.drag.as_ref().filter(|d| d.moved);
