@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **`w` fit-width, done (FP14.takeoffcraft.134).** `PdfView::fit_width` (page across the view, 16 px padding, top
+  aligned) and the `w` key in Takeoff mode; lib check clean. Open: the room/path/calibrate/check tool keys.
+
 - **Fit, zoom and 3D keys, done (FP14.takeoffcraft.133).** `plain_key` maps `3`; the sheet view takes f, +/=/- (about
   the view's centre) and 3 in Takeoff mode; 1 keys_ui test passes. Open: `w` fit-width and the room/path/calibrate/check
   tool keys.
