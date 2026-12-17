@@ -276,3 +276,34 @@ fn route_decisions_and_shared_room_helpers_follow_the_controller() {
     assert!(help_active("host", false, true));
     assert!(!help_active("host", true, false));
 }
+
+#[test]
+fn the_sealed_edits_keep_xs_and_number_the_payloads() {
+    let mut se = SealedEdits::default();
+    let x1 = se.add(json!([1, 2, 3]));
+    let x2 = se.add(json!([4]));
+    assert_eq!((x1, x2), (1, 2));
+    assert!(se.has(1.0) && se.has(2.0) && !se.has(0.0) && !se.has(9.0));
+    assert_eq!(se.ops(2.0), Some(&json!([4])));
+    // the inverse's x sits beside the forward's
+    se.set_inv(x1, x2);
+    assert_eq!(se.inv_of(x1), Some(x2));
+    assert_eq!(se.inv_of(99), None);
+    // a student's payload counts opsSent and marks a snapshot due; the teacher's counts tcount
+    assert_eq!(se.payload(1.0, "s"), Some(json!({"k": "O", "i": 1.0, "ops": [1, 2, 3]})));
+    assert_eq!(se.payload(2.0, "s"), Some(json!({"k": "O", "i": 2.0, "ops": [4]})));
+    assert_eq!((se.ops_sent, se.since_snap, se.thumb_dirty), (2.0, 2.0, true));
+    assert_eq!(se.payload(2.0, "t"), Some(json!({"k": "O", "j": 1.0, "ops": [4]})));
+    assert_eq!((se.t_count, se.since_snap), (1.0, 2.0));
+    assert_eq!(se.payload(99.0, "s"), None, "an unknown x has no payload");
+    // beyond MAX_KEEP x's the oldest go (with their inverses)
+    let mut big = SealedEdits::default();
+    let mut last = 0u64;
+    for i in 0..=MAX_KEEP {
+        last = big.add(json!([i]));
+    }
+    assert_eq!(last as usize, MAX_KEEP + 1);
+    assert!(!big.has(1.0), "the oldest x was dropped");
+    assert!(big.has(2.0) && big.has(last as f64));
+    assert_eq!(big.ops(1.0), None);
+}

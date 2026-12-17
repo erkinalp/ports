@@ -507,6 +507,75 @@ pub fn can_start(role: &str, students: usize) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// The controller's own sealed edits (`keep`, `xid`, `opsSent`, `tcount`, `sinceSnap`, `thumbDirty` of
+/// `live-classroom.js`): each edit of this window gets an x number and its plain ops are kept (the newest
+/// [`MAX_KEEP`] of them), with the inverse's x when one was made. Sealing a student's edit (`"s"`) numbers its `i`
+/// and marks a snapshot due (`sinceSnap` + 1, `thumbDirty`); the teacher's (`"t"`) numbers its `j`.
+#[derive(Debug, Clone, Default)]
+pub struct SealedEdits {
+    next_x: f64,
+    keep: std::collections::BTreeMap<u64, Value>,
+    inv: std::collections::BTreeMap<u64, u64>,
+    pub ops_sent: f64,
+    pub t_count: f64,
+    pub since_snap: f64,
+    pub thumb_dirty: bool,
+}
+
+impl SealedEdits {
+    /// `sealedEdit`'s x: the next number, its plain ops kept; the oldest x goes once there are more than
+    /// [`MAX_KEEP`] (as the JS `keep` map's first key does).
+    pub fn add(&mut self, ops: Value) -> u64 {
+        self.next_x += 1.0;
+        let x = self.next_x as u64;
+        self.keep.insert(x, ops);
+        while self.keep.len() > MAX_KEEP {
+            let Some(k) = self.keep.keys().next().copied() else { break };
+            self.keep.remove(&k);
+            self.inv.remove(&k);
+        }
+        x
+    }
+
+    /// `isOwn`'s `keep.has(o.x)`: the x is one of this window's kept edits (0 never is).
+    pub fn has(&self, x: f64) -> bool {
+        x > 0.0 && self.keep.contains_key(&(x as u64))
+    }
+
+    /// The kept plain ops of an x.
+    pub fn ops(&self, x: f64) -> Option<&Value> {
+        self.keep.get(&(x as u64))
+    }
+
+    /// `keep.get(fwd.x).inv = inv`: the inverse's x beside the forward's.
+    pub fn set_inv(&mut self, x: u64, inv_x: u64) {
+        if self.keep.contains_key(&x) {
+            self.inv.insert(x, inv_x);
+        }
+    }
+
+    /// The inverse x of a kept edit, when one was made.
+    pub fn inv_of(&self, x: u64) -> Option<u64> {
+        self.inv.get(&x).copied()
+    }
+
+    /// The sealed payload the wire reads (`sealedEdit`'s `b` getter): `{ k: "O", i, ops }` for a student's edit
+    /// (counting `opsSent` and marking a snapshot due) or `{ k: "O", j, ops }` for the teacher's. None for an x not
+    /// kept.
+    pub fn payload(&mut self, x: f64, dir: &str) -> Option<Value> {
+        let ops = self.keep.get(&(x as u64))?.clone();
+        if dir == "s" {
+            self.ops_sent += 1.0;
+            self.since_snap += 1.0;
+            self.thumb_dirty = true;
+            Some(json!({ "k": "O", "i": self.ops_sent, "ops": ops }))
+        } else {
+            self.t_count += 1.0;
+            Some(json!({ "k": "O", "j": self.t_count, "ops": ops }))
+        }
+    }
+}
+
 /// `isOwn(o)` of the class room wrapper: a class op is this window's own when its `x` is in `keep` (the plain copies of
 /// the edits this window sent) and its direction `d` is the one this window sends (`shared_dir`: "s" for a student in
 /// the class, "t" for the teacher while helping).
