@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: people-list ordering
+
+- **People-list ordering (FP14.markupcraft.108).** `live_follow::people_order` ports `people()`: gone/removed/left peers
+  dropped, this window first (added if absent), then host, then colour number; a sixth live_presence test passes
+  (6 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: notes visibility value
 
 - **Notes visibility value (FP14.markupcraft.107).** `notes::notes_shown`/`notes_shown_setting` port the

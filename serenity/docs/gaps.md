@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **People-list ordering, done (FP14.markupcraft.108).** `live_follow::people_order`; 6 tests pass. Open: people-list/presence UI.
 - **Notes visibility value, done (FP14.markupcraft.107).** `notes_shown`/`notes_shown_setting`; 5 notes tests pass. Open: Notes UI/file store.
 - **Camera switch value, done (FP14.markupcraft.106).** `cameras_setting`; 5 live_presence tests pass. Open: overlay/UI.
 - **Three.js camera view helpers, done (FP14.markupcraft.105).** `mat4_mul`/`three_to_screen`/`three_to_model`; 4 tests pass. Open: canvas attachment/UI.
