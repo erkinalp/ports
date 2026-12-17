@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: private-notes crypto
+
+- **Private-notes PBKDF2/AES-GCM (FP14.markupcraft.86).** `private_notes.rs` adds `derive_key` (PBKDF2-HMAC-SHA-256 with
+  NFKC-normalized passphrase), `seal_with_iv` and `open_blob` (AES-256-GCM, AAD `cc-private-notes/1`, 12-byte IV) using
+  `aes-gcm`, `hmac`, `sha2` (Cargo.toml/lock updated); a browser-produced vector test passes (2 tests total). Open: the
+  keychain/IndexedDB store and UI wiring.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: private-notes blob helpers
 
 - **Private-notes base64/cleanBlob (FP14.markupcraft.85).** `private_notes.rs` ports `toB64`, `fromB64` and `cleanBlob`
