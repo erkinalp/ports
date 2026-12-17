@@ -163,6 +163,9 @@ pub struct MarkupTools {
     pub arc_method: String,
     arc_pending: Option<ArcPending>,
     pub arc_typed: Option<String>,
+    /// Settings › General › Units (`unit-prefs.js`): the on/starred unit lists and whether the dialog is open
+    pub unit_prefs: cc_markup::unitprefs::UnitPrefs,
+    pub units_open: bool,
 }
 
 /// An arc being drawn with the Arc tool's method machine (`cc_markup::arc_tool`): its method, the inputs so far (points
@@ -205,6 +208,8 @@ impl Default for MarkupTools {
             arc_method: "3P".into(),
             arc_pending: None,
             arc_typed: None,
+            unit_prefs: cc_markup::unitprefs::UnitPrefs::default(),
+            units_open: false,
         }
     }
 }

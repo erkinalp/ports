@@ -39,6 +39,9 @@ impl MarkupTools {
         o.insert("stamp".into(), json!(self.stamp));
         o.insert("countLabel".into(), json!(self.count_label));
         o.insert("arcMethod".into(), json!(self.arc_method));
+        if let Some(stored) = self.unit_prefs.stored() {
+            o.insert("units".into(), serde_json::from_str::<Value>(&stored).unwrap_or(Value::Null));
+        }
         let styles: Map<String, Value> = self.styles.iter().map(|(k, v)| (k.clone(), Value::Object(v.clone()))).collect();
         o.insert("styles".into(), Value::Object(styles));
         Value::Object(o)
@@ -73,6 +76,9 @@ impl MarkupTools {
             && cc_markup::arc_tool::ARC_METHODS.contains(&m)
         {
             self.arc_method = m.to_string();
+        }
+        if let Some(u) = v.get("units") {
+            self.unit_prefs = cc_markup::unitprefs::UnitPrefs::from_stored(Some(&u.to_string()));
         }
         if let Some(st) = v.get("styles").and_then(Value::as_object) {
             for (k, s) in st {
