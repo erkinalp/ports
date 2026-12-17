@@ -38,6 +38,8 @@ pub struct TakeoffMode {
     pub supply: crate::takeoffsupply::SupplyUi,
     /// the Tag schedule dialog (`takeofftagqty.rs`)
     pub tagqty: crate::takeofftagqty::TagQtyUi,
+    /// the Quantities table's mode: "item" (the estimate) | "sheet" | "area" (`qty-ui.js`'s `app.qtyMode`)
+    pub qty_mode: String,
     /// arc mode (R), the pending point on the curve of the 3-Point arc being clicked, the chosen method (the ten
     /// `cc_markup::arc_tool` methods for runs / areas / cut-outs), the inputs given to it so far (sheet points or
     /// numbers) and the handedness of the view's user space (+1 / -1)
@@ -214,6 +216,7 @@ impl TakeoffMode {
             temp_mode: "degc".into(),
             supply: crate::takeoffsupply::SupplyUi::default(),
             tagqty: crate::takeofftagqty::TagQtyUi::default(),
+            qty_mode: "item".into(),
             arc_method: "3P".into(),
             arc_got: Vec::new(),
             arc_sign: 1.0,
@@ -1064,7 +1067,22 @@ impl TakeoffMode {
         if e.unscaled > 0.0 {
             ui.label(RichText::new(cc_takeoff::i18n::tn("qty.warn.unscaled", e.unscaled)).color(t.text_dim));
         }
-        self.by_area(ui, t);
+        ui.separator();
+        egui::CollapsingHeader::new(RichText::new(cc_takeoff::i18n::t("qty.h")).strong().family(crate::theme::bold_family()))
+            .id_salt("tk_qty")
+            .default_open(true)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    for (m, label) in [("item", "By item"), ("sheet", "By sheet"), ("area", "By area")] {
+                        ui.selectable_value(&mut self.qty_mode, m.to_string(), label);
+                    }
+                });
+                if self.qty_mode == "area" {
+                    self.by_area(ui, t);
+                } else {
+                    self.qty_table(ui, t, &q, "panel");
+                }
+            });
         self.autocount_panel(ui, t);
         self.area_windows(ui.ctx());
         // Export and Edit are in the toolbar over the sheet (0.7's groups: `toolbar_groups`)

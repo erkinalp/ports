@@ -1287,6 +1287,53 @@ impl TakeoffMode {
         }
     }
 
+    /// The Quantities table (`qty-ui.js` + `estimate-layout-ui.js`): By item is the office layout of the estimate and
+    /// By sheet the sheets' breakdown (each through the one table layout, `estimate_layout`/`sheet_layout`); the laid
+    /// lines are drawn with the headings, group/subtotal/total lines in bold.
+    pub fn qty_table(&self, ui: &mut egui::Ui, tok: &Tokens, q: &cc_takeoff::model::Quantities, id: &str) {
+        let state = &self.tk.state;
+        let laid = if self.qty_mode == "sheet" {
+            let rows = Value::Array(cc_takeoff::model::sheet_breakdown(state, q));
+            cc_takeoff::estimate_layout::sheet_layout(&rows, &|k| self.sheet_label(k), None).laid().clone()
+        } else {
+            let est = cc_takeoff::model::base_estimate(state).to_json();
+            cc_takeoff::estimate_layout::estimate_layout(state, &est, None).laid().clone()
+        };
+        let head = cc_takeoff::jv::arr(laid.get("head")).map(Vec::as_slice).unwrap_or(&[]);
+        let lines = cc_takeoff::jv::arr(laid.get("lines")).map(Vec::as_slice).unwrap_or(&[]);
+        if lines.is_empty() {
+            return;
+        }
+        egui::ScrollArea::horizontal().id_salt(format!("tk_qty_scroll_{id}")).show(ui, |ui| {
+            egui::Grid::new(format!("tk_qty_grid_{id}")).striped(true).show(ui, |ui| {
+                for h in head {
+                    ui.label(RichText::new(cc_takeoff::jv::to_string(Some(h))).strong().family(crate::theme::bold_family()));
+                }
+                ui.end_row();
+                for l in lines {
+                    let kind = cc_takeoff::jv::str(l.get("kind")).unwrap_or("");
+                    let cells = cc_takeoff::jv::arr(l.get("cells")).map(Vec::as_slice).unwrap_or(&[]);
+                    let bold = matches!(kind, "group" | "subtotal" | "total");
+                    for c in cells.iter().take(head.len()) {
+                        let txt = cc_takeoff::jv::to_string(Some(c));
+                        if bold {
+                            ui.label(RichText::new(txt).strong().family(crate::theme::bold_family()));
+                        } else {
+                            ui.label(txt);
+                        }
+                    }
+                    for _ in cells.len().min(head.len())..head.len() {
+                        ui.label("");
+                    }
+                    ui.end_row();
+                }
+            });
+        });
+        if let Some(note) = laid.get("note").and_then(Value::as_str).filter(|n| !n.is_empty()) {
+            ui.label(RichText::new(note).small().color(tok.text_dim));
+        }
+    }
+
     /// Quantities by bid area with the alternates under them (buildAreaTable), as text rows.
     pub fn by_area(&self, ui: &mut egui::Ui, tok: &Tokens) {
         if self.tk.state.get("areas").and_then(Value::as_array).is_none_or(Vec::is_empty) {
