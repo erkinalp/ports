@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **People list order, done (FP14.takeoffcraft.135).** `live_presence::people_order` (me first, host next, then colour;
+  gone/removed/left peers out; me added when unlisted); 6 live_presence tests pass. Open: the people-list and presence
+  overlay UI.
+
 - **`w` fit-width, done (FP14.takeoffcraft.134).** `PdfView::fit_width` (page across the view, 16 px padding, top
   aligned) and the `w` key in Takeoff mode; lib check clean. Open: the room/path/calibrate/check tool keys.
 

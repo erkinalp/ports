@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: people list order
+
+- **People list order (FP14.takeoffcraft.135).** `live_presence::people_order` is `live-follow.js`'s `people()`: this
+  window first, the host next, then by colour number, with gone/removed/left peers left out and this window added when
+  the client has not listed it; a new live_presence test (6 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the
+  people-list and presence overlay UI.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: fit-width key
 
 - **`w` fit-width (FP14.takeoffcraft.134).** `PdfView::fit_width` is `view.fit('width')` (viewer.js): the page across

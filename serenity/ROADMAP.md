@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.135: TakeoffCraft's people list order (`live_presence::people_order`); 6 live_presence tests pass.
 - 2026-12-17 FP14.takeoffcraft.134: TakeoffCraft's `w` fit-width (`PdfView::fit_width`, the `w` key); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.133: TakeoffCraft's fit/zoom/3D keys (f, +/=/- about the view centre, 3); 1 keys_ui test passes.
 - 2026-12-17 FP14.takeoffcraft.132: TakeoffCraft's tool key shortcuts (`keys_ui`, single-key tool keys in the sheet view); 1 keys_ui test passes.
