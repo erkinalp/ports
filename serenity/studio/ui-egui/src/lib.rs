@@ -113,6 +113,7 @@ pub mod markuplive;
 pub mod markupplus;
 pub mod markupprops;
 pub mod markupslip;
+pub mod markuptasks;
 pub mod markuptools;
 pub mod mcact;
 pub mod mcedit;
@@ -962,6 +963,9 @@ impl UiApp {
             // a plan set is open: the PDF joins it, as 0.5's Open does
             if let Err(e) = p.add_file(&f.name, &f.bytes) {
                 self.error = Some(format!("{}: {e}", f.name));
+            } else {
+                // EG.64: with auto-close on, a newer revision closes the tasks it answers
+                p.maybe_auto_close();
             }
             return;
         }
@@ -969,6 +973,8 @@ impl UiApp {
             match pdfview::PdfView::open(&f.name, &f.bytes) {
                 Ok(mut v) => {
                     v.tools.load_prefs(&self.mc_prefs);
+                    v.tasks.store = self.services.store.clone();
+                    v.tasks_load_auto();
                     v.zone = self.zone;
                     self.doc = None;
                     self.editor = None;
@@ -2296,7 +2302,11 @@ impl UiApp {
                 self.set_preset(p);
             }
             id if id.starts_with("civil.") => return civilview::run(self, id, params),
-            id if id.starts_with("takeoff.") || id.starts_with("markup.") || matches!(id, "pdf.zoom" | "pdf.file") => {
+            id if id.starts_with("takeoff.")
+                || id.starts_with("markup.")
+                || id.starts_with("tasks_")
+                || matches!(id, "pdf.zoom" | "pdf.file") =>
+            {
                 return pdfcmd::run(self, id, params);
             }
             id if id.starts_with("detail.") => return detailview::run(self, id, params),
@@ -2865,6 +2875,7 @@ impl UiApp {
             pdf.take_space();
             pdf.dialogs(ui.ctx(), &t);
             pdf.find_dialogs(ui.ctx(), &t);
+            pdf.tasks_dialog(ui.ctx());
             if let Some(what) = pdf.want_pick.take() {
                 // a file for an action: Insert pages from a PDF, a picture for the stamp, a photo, a tool chest
                 match self.services.pick_open.as_mut().and_then(|f| f()) {
@@ -2895,6 +2906,7 @@ impl UiApp {
                                 pdf.field_attach_file(&f.name);
                                 Ok(())
                             }
+                            "sidecar-open" => pdf.sidecar_open(&f.name, &f.bytes),
                             "slip" => {
                                 pdf.slip_open(&[(f.name.clone(), f.bytes.clone())]);
                                 Ok(())

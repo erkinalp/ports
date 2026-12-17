@@ -896,7 +896,7 @@ impl PdfView {
     pub fn right_panel(&mut self, ui: &mut egui::Ui, tok: &Tokens) {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
-            for k in ["props", "list", "punch", "chest", "compare", "field"] {
+            for k in ["props", "list", "punch", "tasks", "chest", "compare", "field"] {
                 if crate::shell::tab(ui, tok, &t0(&format!("tab.{k}")), self.tab == k).clicked() {
                     self.tab = k;
                 }
@@ -909,6 +909,7 @@ impl PdfView {
             "punch" => self.punch_panel(ui, tok),
             "compare" => self.compare_panel(ui, tok),
             "field" => self.field_panel(ui, tok),
+            "tasks" => self.tasks_panel(ui, tok),
             _ => self.props_panel(ui, tok),
         });
     }

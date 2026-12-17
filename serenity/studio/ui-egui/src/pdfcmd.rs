@@ -67,6 +67,16 @@
 //!   with several sheets) | pages (the window) | sheet | file | set | pages:LIST | cancel; `markup.close` (the unsaved
 //!   question when there are changes) | discard | save | cancel.
 //! - `markup.prop` name = `field:<column key>=value`: the selected markup's value in a custom column.
+//! - `markup.sidecar` name = `save` (the tasks file `<name>.markups.json` to the host's save) | `open:PATH` (read a
+//!   tasks file through the host and put its tasks on the markups it names; one undo step).
+//! - `tasks_list` name = JSON filter options (`state`, `assignee`, `open`, `overdue`, `sheet`, `offset`, `limit`):
+//!   the task rows as `{total, offset, tasks}` (agents.js `tasks_list`), written to the trace note.
+//! - `tasks_set` name = JSON task patch (`id`, `title`, `assignee`, `assigneeKind`, `due`, `state`, `link`, `element`,
+//!   `elementApp`, `elementFile`, `elementState`, `tolerance`): make a markup a task or change its task (agents.js
+//!   `task_set`); the result `{id, task, undo}` is the trace note.
+//! - `tasks_check` name = JSON (`ids`, `elements`, `tolerance`): check open tasks against the reported element states
+//!   and the newer sheets; the first element state is kept as the baseline, what changed is closed (agents.js
+//!   `tasks_check`); the result object is the trace note.
 //! - `markup.find` name = go=TEXT (Find) | scope=all|sheet | case=on|off | word=on|off | show=I (the hit's sheet,
 //!   zoomed) | cloud (Cloud all); `markup.autolink` (look for sheet callouts: the review opens) | ok | ok:I,J… (only
 //!   those rows ticked) | cancel; `markup.bookmarks` name = build | add:TITLE | rename:I:TITLE | remove:I | go:I (the
@@ -109,6 +119,7 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         "markup.photo" => Some(name.split_once('|').map_or(name.as_str(), |(a, _)| a)),
         "markup.chest" => name.strip_prefix("import:"),
         "markup.record" => name.strip_prefix("merge:"),
+        "markup.sidecar" => name.strip_prefix("open:"),
         _ => None,
     };
     if let Some(path) = file_arg {
@@ -125,6 +136,7 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
             "markup.photo" => p.photo_reply(&f.name, &f.bytes, name.split_once('|').map_or("", |(_, c)| c))?,
             "markup.bcf" => p.import_bcf(&f.name, &f.bytes),
             "markup.record" => p.field_merge_bytes(&f.name, &f.bytes),
+            "markup.sidecar" => p.sidecar_open(&f.name, &f.bytes)?,
             _ => p.import_chest(&f.name, &f.bytes),
         }
         if p.tools.prefs_dirty {
@@ -478,6 +490,16 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
         }
         "markup.find" | "markup.autolink" | "markup.bookmarks" | "markup.columns" => crate::markupfind::run(p, id, &name),
         "markup.record" => crate::markupfield::run(p, id, &name),
+        "markup.sidecar" => match name.as_str() {
+            "save" => {
+                p.sidecar_save();
+                Ok(())
+            }
+            other => Err(format!("markup.sidecar: unknown action {other} (save, open:PATH)")),
+        },
+        "tasks_set" => p.tasks_set_command(&name),
+        "tasks_check" => p.tasks_check_command(&name),
+        "tasks_list" => p.tasks_list_command(&name),
         "markup.slip" | "markup.flatten" | "markup.print" | "markup.close" => p.slip_run(id, &name),
         "markup.cal" => {
             // the calibrate line's real distance (in the sheet's unit, else feet-and-inches), then Set scale
@@ -525,7 +547,8 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
                 "punch" => "punch",
                 "compare" => "compare",
                 "field" => "field",
-                _ => return Err(format!("markup.tab: unknown tab {name} (props, list, punch, chest, compare, field)")),
+                "tasks" => "tasks",
+                _ => return Err(format!("markup.tab: unknown tab {name} (props, list, punch, chest, compare, field, tasks)")),
             };
             Ok(())
         }

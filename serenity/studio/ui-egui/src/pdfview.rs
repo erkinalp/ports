@@ -325,6 +325,8 @@ pub struct PdfView {
     pub fdlg: Option<crate::markupfind::FDialog>,
     /// MarkupCraft's Field tab (field-ui.js): the open record, filters and placing mode
     pub field: crate::markupfield::FieldState,
+    /// MarkupCraft's Tasks tab (tasks-ui.js): filters, the task dialog and the project's auto-close setting
+    pub tasks: crate::markuptasks::TasksState,
     /// what a panel or window says after the last command (the Find count line, a window's text): for the trace
     pub note: String,
     /// what the host is to do next (show a PDF to print, close the set)
@@ -402,6 +404,7 @@ impl PdfView {
             find: crate::markupfind::FindState::default(),
             fdlg: None,
             field: crate::markupfield::FieldState::default(),
+            tasks: crate::markuptasks::TasksState::default(),
             note: String::new(),
             host_act: None,
             page: 0,
