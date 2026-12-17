@@ -78,3 +78,10 @@ fn three_view_matrices_project_and_unproject() {
     let h = three_to_model(&id, &id, [0.0, 0.0, 1.0], 1.0, 1.0, 10.0, 10.0, 1.0, Some(&hit)).unwrap_or([0.0; 3]);
     assert_eq!(h, [1.0, 2.0, 3.0]);
 }
+
+#[test]
+fn cameras_setting_clears_or_stores_zero() {
+    use cc_markup::live_presence::cameras_setting;
+    assert_eq!(cameras_setting(true), None);
+    assert_eq!(cameras_setting(false), Some("0"));
+}

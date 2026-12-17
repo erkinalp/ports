@@ -347,3 +347,8 @@ pub fn three_to_model(
     }
     Some([(a[0] + d[0] * k) / scale, (a[1] + d[1] * k) / scale, (a[2] + d[2] * k) / scale])
 }
+
+/// `setCameras(on, storage)`: the value to keep under `CAMERAS_KEY` (`None` clears it; `"0"` turns the switch off).
+pub fn cameras_setting(on: bool) -> Option<&'static str> {
+    if on { None } else { Some("0") }
+}
