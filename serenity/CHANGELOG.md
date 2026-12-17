@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Settings model
+
+- **Settings clean/defaults (FP14.markupcraft.127).** `markupsettings.rs` ports `SET_DEFAULTS`/`cleanSettings` plus the
+  CONTRAST/WEIGHTS maps and `contrast_css`/`weight_scale`; a test passes. Open: the Settings dialog DOM/fields.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: project bundle open
 
 - **Project bundle open (FP14.markupcraft.126).** Opening a `.ccbundle`/`.ccbundle.zip` in MarkupCraft expands it through

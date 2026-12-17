@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Settings clean/defaults, done (FP14.markupcraft.127).** `clean_settings` + CONTRAST/WEIGHTS; test passes. Open: Settings dialog DOM.
 - **Project bundle open, done (FP14.markupcraft.126).** `.ccbundle` expansion + PDF plan-set opening; lib check clean.
 - **People-list row line, done (FP14.markupcraft.125).** `person_bits`/`person_line`; 10 tests pass. Open: people-list widgets.
 - **Folder storage driver, done (FP14.markupcraft.124).** `folder_kv`; 18 tests pass. Open: web storage Kv/page wiring.

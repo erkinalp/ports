@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.127: MarkupCraft's settings clean/default model; test passes.
 - 2026-12-17 FP14.markupcraft.126: MarkupCraft's project bundle open path; lib check clean.
 - 2026-12-17 FP14.markupcraft.125: MarkupCraft's people-list row line; 10 live_presence tests pass.
 - 2026-12-17 FP14.markupcraft.124: MarkupCraft's folder autosave storage driver; 18 autosave tests pass.
