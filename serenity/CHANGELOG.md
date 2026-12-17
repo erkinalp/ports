@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: clean-pen model loop
+
+- **Clean-pen model loop (FP14.markupcraft.144).** `Store::clean_pen_markups` replaces the cleanable pen markups with
+  their precise `add` fields in one undo step, as `clipboard-ui.js`'s cleanPenMarkups does; a pen_clean test passes (2 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: addon job rules
 
 - **Addon job rules (FP14.markupcraft.143).** `addon_job.rs` ports the worker's progress clamp/50 ms throttle, error
