@@ -215,3 +215,176 @@ pub fn three_follow_apply(vw: Option<&Value>, scale: f64, ortho: bool) -> Option
     }
     Some(Value::Object(o))
 }
+
+/// The "another space" or "cannot follow" note.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FollowNote {
+    pub key: &'static str,
+    pub name: String,
+    pub where_: String,
+}
+
+/// The view side of following (`attachFollow`'s `view`): this window's view body, the app's move toward someone's
+/// view, go to another space, and a space's name.
+pub trait FollowView {
+    fn has_apply(&self) -> bool {
+        false
+    }
+    fn mine(&mut self) -> Option<Value>;
+    fn move_view(&mut self, their: &Value, use_apply: bool) -> bool;
+    fn go_space(&mut self, sp: &str) -> bool;
+    fn space_name(&self, sp: &str) -> String;
+}
+
+/// `attachFollow`'s following state.
+#[derive(Clone, Debug, Default)]
+pub struct FollowTracker {
+    pub following: f64,
+    pub by_lead: bool,
+    pub lead_seen: f64,
+    pub target: String,
+    pub expect: Option<Value>,
+    pub tries: f64,
+    pub went_to: String,
+    pub note: Option<FollowNote>,
+}
+
+fn gone_peer(p: &Value) -> bool {
+    p.is_null() || matches!(p.get("state").and_then(Value::as_str), Some("gone" | "removed" | "left"))
+}
+
+impl FollowTracker {
+    pub fn follow(&mut self, c: f64, via_lead: bool) {
+        self.following = c;
+        self.by_lead = c != 0.0 && via_lead;
+        self.target.clear();
+        self.expect = None;
+        self.tries = 0.0;
+        self.went_to.clear();
+        self.note = None;
+    }
+
+    pub fn stop(&mut self) {
+        self.follow(0.0, false);
+    }
+
+    /// The host peer whose presence says `ld === 1`, not this window and not gone; 0 for none.
+    pub fn leader_now(peers: &[(f64, Value)], presence: &[(f64, Value)], me: f64) -> f64 {
+        for (c, p) in peers {
+            if *c == me || gone_peer(p) || p.get("role").and_then(Value::as_str) != Some("host") {
+                continue;
+            }
+            let q = presence.iter().find(|(x, _)| x == c).map(|(_, v)| v);
+            if q.and_then(|v| v.get("ld")).and_then(Value::as_f64) == Some(1.0) {
+                return *c;
+            }
+        }
+        0.0
+    }
+
+    /// One tick of following: the leader's status, the followed person leaving, their space, their view body against
+    /// ours, movement and up to six moves of our view; the note is left in `self.note`.
+    pub fn track(&mut self, peers: &[(f64, Value)], presence: &[(f64, Value)], me: f64, here: &str, view: &mut dyn FollowView) {
+        let leader = Self::leader_now(peers, presence, me);
+        if leader != 0.0 && leader != self.lead_seen {
+            self.lead_seen = leader;
+            if self.following != leader {
+                self.follow(leader, true);
+            }
+        }
+        if leader == 0.0 {
+            if self.by_lead && self.following != 0.0 {
+                self.stop();
+            }
+            self.lead_seen = 0.0;
+        }
+        if self.following == 0.0 {
+            return;
+        }
+        let c = self.following;
+        let peer = peers.iter().find(|(x, _)| *x == c).map(|(_, p)| p);
+        if peer.is_none_or(gone_peer) {
+            self.stop();
+            return;
+        }
+        let q = presence.iter().find(|(x, _)| *x == c).map(|(_, v)| v).cloned().unwrap_or(Value::Null);
+        let their = view_body(q.get("vw").unwrap_or(&Value::Null));
+        let sp = q.get("sp").and_then(Value::as_str).unwrap_or("");
+        let has_apply = view.has_apply();
+        if sp != here {
+            if self.went_to != sp && view.go_space(sp) {
+                self.went_to = sp.to_string();
+                self.target.clear();
+                self.expect = None;
+                return;
+            }
+            self.note = Some(FollowNote {
+                key: "live.follow.elsewhere",
+                name: self.name_of(peers, c),
+                where_: crate::live_presence::clean_name(&view.space_name(sp), 40),
+            });
+            return;
+        }
+        self.went_to.clear();
+        if their.is_null() {
+            self.note = None;
+            return;
+        }
+        let now = view.mine();
+        let k = their.get("k").and_then(Value::as_str).unwrap_or("");
+        match &now {
+            Some(n) if n.get("k").and_then(Value::as_str) == Some(k) => {}
+            _ => {
+                self.note = Some(FollowNote { key: "live.follow.cant", name: self.name_of(peers, c), where_: String::new() });
+                return;
+            }
+        }
+        let now = now.unwrap_or(Value::Null);
+        self.note = None;
+        let tk = crate::json::stringify(&their);
+        let want = if k == "2d" {
+            let mut t = their.clone();
+            let u = now
+                .get("w")
+                .and_then(Value::as_f64)
+                .zip(now.get("h").and_then(Value::as_f64))
+                .and_then(|(w, h)| fit_units(&their, w, h))
+                .or_else(|| their.get("u").and_then(Value::as_f64));
+            if let Some(u) = u
+                && let Some(o) = t.as_object_mut()
+            {
+                o.insert("u".into(), json!(u));
+            }
+            t
+        } else {
+            their.clone()
+        };
+        let settled = if k == "2d" { same2d(&now, &want, 1.5) } else { same3d(&now, &their) };
+        if tk != self.target {
+            self.target = tk;
+            self.tries = 0.0;
+            self.expect = None;
+        } else if let Some(exp) = self.expect.clone() {
+            let still = if k == "2d" { same2d(&now, &exp, 3.0) } else { same3d(&now, &exp) };
+            if !still {
+                self.stop();
+                return;
+            }
+        }
+        if !settled && self.tries < 6.0 {
+            self.tries += 1.0;
+            if !has_apply && k != "2d" {
+                self.note = Some(FollowNote { key: "live.follow.cant", name: self.name_of(peers, c), where_: String::new() });
+                return;
+            }
+            let _ = view.move_view(&their, has_apply);
+        }
+        self.expect = view.mine();
+    }
+
+    fn name_of(&self, peers: &[(f64, Value)], c: f64) -> String {
+        let name = peers.iter().find(|(x, _)| *x == c).map(|(_, p)| p.get("name").and_then(Value::as_str).unwrap_or("").to_string()).unwrap_or_default();
+        let n = crate::live_presence::clean_name(&name, 24);
+        if n.is_empty() { crate::i18n::t("live.someone", &[]) } else { n }
+    }
+}
