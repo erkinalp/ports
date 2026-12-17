@@ -177,6 +177,8 @@ pub struct MarkupTools {
     pub sel_drag: String,
     pub contrast: String,
     pub page_mode: String,
+    /// the Pages dialog (`markup.pages`)
+    pub pages_open: bool,
 }
 
 /// An arc being drawn with the Arc tool's method machine (`cc_markup::arc_tool`): its method, the inputs so far (points
@@ -230,6 +232,7 @@ impl Default for MarkupTools {
             sel_drag: "box".into(),
             contrast: "normal".into(),
             page_mode: "tabs".into(),
+            pages_open: false,
         }
     }
 }
