@@ -3,7 +3,8 @@
 //! middle), `goSpace` to another sheet, and one tick of the tracker per frame from the live session's peers and
 //! presence. The note words go to the takeoff's message line; the follow chip is the view's own.
 
-use cc_takeoff::live_follow::{FollowView, fit_units, view_body};
+use cc_takeoff::i18n::{F, t, tf};
+use cc_takeoff::live_follow::{FollowTracker, FollowView, fit_units, view_body};
 use serde_json::Value;
 
 use crate::pdfview::PdfView;
@@ -138,6 +139,63 @@ impl PdfView {
                 "live.follow.elsewhere" => tf("live.follow.elsewhere", &[("name", F::S(note.name)), ("where", F::S(note.where_))]),
                 _ => tf("live.follow.cant", &[("name", F::S(note.name))]),
             };
+        }
+    }
+}
+
+fn peer_name(peers: &[(f64, Value)], c: f64) -> String {
+    let raw =
+        peers.iter().find(|(x, _)| *x == c).map(|(_, p)| cc_takeoff::jv::str(p.get("name")).unwrap_or("").to_string()).unwrap_or_default();
+    let n = cc_takeoff::live_presence::clean_name(Some(&Value::String(raw)), 24);
+    if n.is_empty() { t("live.someone") } else { n }
+}
+
+impl PdfView {
+    /// The follow chip (`attachFollow`'s chip in `live-follow.js`), at the top left of the sheet view: while following
+    /// someone, "Following {name}" (or the tracker's note: on another sheet / cannot follow) with Stop; otherwise,
+    /// when a leader (host with `ld === 1`) asks everyone to follow, "{name} asks everyone to follow" with Follow.
+    /// The button stops following or follows the leader.
+    pub fn follow_chip(&mut self, ui: &mut egui::Ui, rect: egui::Rect, peers: &[(f64, Value)], presence: &[(f64, Value)], me: f64) {
+        if self.mode != "takeoff" {
+            return;
+        }
+        let leader = FollowTracker::leader_now(peers, presence, me);
+        if self.follow.following == 0.0 && leader == 0.0 {
+            return;
+        }
+        let (text, btn, following) = if self.follow.following != 0.0 {
+            let c = self.follow.following;
+            let text = match &self.follow.note {
+                Some(n) if n.key == "live.follow.elsewhere" => {
+                    tf("live.follow.elsewhere", &[("name", F::S(n.name.clone())), ("where", F::S(n.where_.clone()))])
+                }
+                Some(n) if n.key == "live.follow.cant" => tf("live.follow.cant", &[("name", F::S(n.name.clone()))]),
+                _ => tf("live.follow.following", &[("name", F::S(peer_name(peers, c)))]),
+            };
+            (text, t("live.follow.stop"), true)
+        } else {
+            (tf("live.follow.asks", &[("name", F::S(peer_name(peers, leader)))]), t("live.follow.rejoin"), false)
+        };
+        let hex = cc_takeoff::live_presence::person_colour(Some(&Value::from(if following { self.follow.following } else { leader })));
+        let colour = crate::pdfview::hex_color(&hex, 1.0).unwrap_or(egui::Color32::from_rgb(0x1f, 0x6f, 0xd1));
+        let mut act = 0u8;
+        egui::Area::new(egui::Id::new("tk_follow_chip")).order(egui::Order::Foreground).fixed_pos(rect.min + egui::vec2(8.0, 8.0)).show(
+            ui.ctx(),
+            |ui| {
+                egui::Frame::popup(ui.style()).fill(colour).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(text).color(egui::Color32::WHITE).strong());
+                        if ui.add(crate::shell::Btn::new(btn)).clicked() {
+                            act = if following { 1 } else { 2 };
+                        }
+                    });
+                });
+            },
+        );
+        if act == 1 {
+            self.follow.stop();
+        } else if act == 2 {
+            self.follow.follow(leader, true);
         }
     }
 }

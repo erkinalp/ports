@@ -3043,6 +3043,8 @@ impl UiApp {
                     }
                     // the follow tick (attachFollow's track): the ease is done, the view may move toward theirs
                     pdf.follow_tick(rect, &peers, &presence, live.doc.c as f64);
+                    // the follow chip: Following {name} / Stop, or the leader's ask / Follow
+                    pdf.follow_chip(ui, rect, &peers, &presence, live.doc.c as f64);
                 }
             });
             pdf.take_space();
