@@ -28,6 +28,7 @@ pub mod pdfmarks;
 pub mod pdfread;
 pub mod pdfw;
 pub mod proposal;
+pub mod qchanges_pdf;
 pub mod script;
 pub mod stdfont;
 pub mod xlsx;
