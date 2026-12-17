@@ -90,3 +90,18 @@ fn the_sketch_cleaning() {
         Some(1.0)
     );
 }
+
+#[test]
+fn apply_sketch_adds_entities_in_one_undo_step() {
+    use cc_markup::model::Store;
+    let mut s = Store::new();
+    let base = json!({"sheet": "f1:0", "style": {"color": "#d0021b", "width": 1.0}, "author": "Ada"});
+    let base = base.as_object().unwrap();
+    let adds = vec![json!({"type": "line", "pts": [[0, 0], [10, 0]]})];
+    let ids = s.apply_sketch(&adds, "SKETCHFIX", base).unwrap();
+    assert_eq!(ids.len(), 1);
+    assert_eq!(s.markups.len(), 1);
+    assert_eq!(s.markups[&ids[0]].author, "Ada");
+    assert!(s.undo().is_some());
+    assert!(s.markups.is_empty());
+}

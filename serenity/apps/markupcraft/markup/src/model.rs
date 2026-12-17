@@ -898,6 +898,26 @@ impl Store {
 
     /// `change(label, fn)`: run one edit; one undo step when anything changed. An error (the JS throws) leaves what
     /// was already done in place and records no step, as the JS does.
+    /// `applySketch(doc, adds, label, base)`: add each processed entity in one undo step, the base fields under the
+    /// entity's own. Returns the new markup ids.
+    pub fn apply_sketch(&mut self, adds: &[Value], label: &str, base: &Map<String, Value>) -> Result<Vec<String>, StoreError> {
+        let mut ids = Vec::new();
+        self.change(label, |tx| {
+            for e in adds {
+                let mut f = base.clone();
+                if let Some(o) = e.as_object() {
+                    for (k, v) in o {
+                        f.insert(k.clone(), v.clone());
+                    }
+                }
+                let mk = tx.add_fields(&f)?;
+                ids.push(mk.id);
+            }
+            Ok(())
+        })?;
+        Ok(ids)
+    }
+
     pub fn change<R>(&mut self, label: &str, f: impl FnOnce(&mut Tx<'_>) -> Result<R, StoreError>) -> Result<R, StoreError> {
         let mut tx = Tx { store: self, ops: Vec::new() };
         let res = f(&mut tx);
