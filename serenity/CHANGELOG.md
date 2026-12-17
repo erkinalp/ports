@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: download file-name helper
+
+- **`download`'s file name (FP14.markupcraft.82).** `uiutil::download_name` replaces runs of `\ / : * ? " < > |`
+  with `_` like `ui-util.js`; the `uiutil` unit test covers it (1 test passes).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: reply author prompt
 
 - **Reply author prompt (FP14.markupcraft.81).** `FieldState.pending_reply` + `field_reply_offering_author` ask for the
