@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: notes visibility value
+
+- **Notes visibility value (FP14.markupcraft.107).** `notes::notes_shown`/`notes_shown_setting` port the
+  `markupcraft.notesShown` switch (shown unless the stored value is "0"); a fifth notes test passes (5 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: camera switch value
 
 - **Camera switch value (FP14.markupcraft.106).** `live_presence::cameras_setting(on)` returns the value to keep under
