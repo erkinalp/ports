@@ -86,6 +86,7 @@ pub mod live_classroom;
 pub mod live_crypto;
 pub mod live_follow;
 pub mod live_presence;
+pub mod markupsettings;
 pub mod md_blocks;
 pub mod model;
 pub mod myobj_client;
