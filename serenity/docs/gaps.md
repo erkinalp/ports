@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Split-view geometry, done (FP14.takeoffcraft.96).** `viewports.rs` pane size/boxes/seeds and `Split`; test passes.
+  Open: the stage canvases/active-pane painting.
 - **Text imports, done (FP14.takeoffcraft.95).** `text:` input for quantities, tag schedule, supply and carbon joins
   the host-file import paths; lib check clean.
 - **Carbon item links, done (FP14.takeoffcraft.94).** Select buttons on counted lines set the current item and close the

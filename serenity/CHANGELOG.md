@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: split-view geometry
+
+- **Split-view geometry (FP14.takeoffcraft.96).** `viewports.rs` ports the 2×2 pane size/boxes with the 4 px gap,
+  `PRESET` seed views (fit + three close-ups) and `Split` layout/active/saved state from
+  `viewports-takeoffcraft.js`; a geometry test passes. Open: the stage canvases, active-pane moving and painting.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: text imports
 
 - **Text imports (FP14.takeoffcraft.95).** `takeoff.quantities`, `takeoff.tagqty`, `takeoff.supply` and `takeoff.carbon`
