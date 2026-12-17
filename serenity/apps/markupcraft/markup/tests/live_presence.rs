@@ -1,0 +1,51 @@
+//! `live-presence.js` and `live-follow.js` pure helpers against values from the JS modules under node.
+
+use cc_markup::json::stringify;
+use cc_markup::live_follow::*;
+use cc_markup::live_presence::*;
+use serde_json::{Value, json};
+
+#[test]
+fn presence_helpers_follow_the_js() {
+    assert_eq!(person_colour(1.0), "#c8102e");
+    assert_eq!(person_colour(9.0), "#c8102e");
+    assert_eq!(person_colour(-1.0), "#6a3fd6");
+    assert_eq!(person_colour(0.0), "#c8102e");
+    assert_eq!(clean_name(" a\u{0}b\n c ", 10), "a b c");
+    assert_eq!(clean_name("abcdefghij", 5), "abcd…");
+    let boxes = json!([[0, 0, 1, 1], [2, 2, 3, 3], [4, 4, 5, 5]]);
+    assert_eq!(stringify(&Value::Array(cap_boxes(Some(&boxes), 2))), stringify(&json!([[0, 0, 1, 1], [2, 2, 5, 5]])));
+    let body = presence_body(&json!({"sp":" a\n b ","cur":[1.23456,2.34567],"sel":[[0,0,1,1]],"cmd":"go"}));
+    assert_eq!(stringify(&body), stringify(&json!({"sp":"a b","cur":[1.235,2.346],"sel":[[0,0,1,1]],"cmd":"go"})));
+    let read = read_presence(&json!({"sp":"x","cur":[1,2,3],"sel":[[0,0,1]],"cmd":5}));
+    assert_eq!(stringify(&read), stringify(&json!({"sp":"x","cur":[1,2,3],"sel":[],"cmd":""})));
+    let obj = json!({"a":{"x":1,"y":2},"b":[{"x":3,"y":4,"z":5},[0,0]],"c":[[1,2,3]]});
+    assert_eq!(stringify(&points_box(&obj, 2, 4)), stringify(&json!([0, 0, 3, 4])));
+    assert_eq!(stringify(&points_box(&obj, 3, 4)), stringify(&json!([1, 2, 3, 3, 4, 5])));
+    assert_eq!(box_rect(&[0.0, 0.0, 2.0, 3.0], &|c| Some([c[0], c[1]])), Some([0.0, 0.0, 2.0, 3.0]));
+    let e = ease(Some(&[0.0, 0.0]), Some(&[10.0, 20.0]), 70.0, 70.0).unwrap_or_default();
+    assert!((e[0] - 6.321205588285577).abs() < 1e-12 && (e[1] - 12.642411176571153).abs() < 1e-12);
+    assert_eq!(ease(None, Some(&[1.0, 2.0]), 10.0, 70.0), Some(vec![1.0, 2.0]));
+    assert_eq!(ease(Some(&[1.0]), None, 10.0, 70.0), None);
+}
+
+#[test]
+fn follow_view_helpers_follow_the_js() {
+    assert_eq!(
+        stringify(&view_body(&json!({"k":"2d","c":[1,2],"u":3,"w":100,"h":50}))),
+        stringify(&json!({"k":"2d","c":[1,2],"u":3,"w":100,"h":50}))
+    );
+    assert_eq!(view_body(&json!({"k":"3d","e":[1,2,3],"t":[1,2,3]})), Value::Null);
+    assert_eq!(
+        stringify(&view_body(&json!({"k":"3d","e":[1,2,3],"t":[4,5,6],"up":[0,1,0],"o":1,"z":2}))),
+        stringify(&json!({"k":"3d","e":[1,2,3],"t":[4,5,6],"up":[0,1,0],"o":1,"z":2}))
+    );
+    let their = json!({"u":2,"w":100,"h":50});
+    assert_eq!(fit_units(&their, 200.0, 100.0), Some(1.0));
+    assert_eq!(fit_units(&their, 50.0, 50.0), Some(4.0));
+    assert!(same2d(&json!({"c":[0,0],"u":1}), &json!({"c":[1,0],"u":1}), 1.5));
+    assert!(same3d(&json!({"k":"3d","e":[0,0,0],"t":[0,0,10]}), &json!({"k":"3d","e":[0,0,0],"t":[0,0,10]})));
+    assert_eq!(ago_key(1000.0).0, "live.class.edited_now");
+    assert_eq!(ago_key(120000.0), ("live.class.edited_min".to_string(), Some(2.0)));
+    assert_eq!(ago_key(7200000.0), ("live.class.edited_h".to_string(), Some(2.0)));
+}

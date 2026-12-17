@@ -1,0 +1,229 @@
+//! `live-presence.js` (the pure parts) — people's colours, names, presence bodies, selection boxes, point boxes and the
+//! eased pointer. The page's DOM/canvas wiring is the UI's.
+
+use serde_json::{Map, Value, json};
+
+use crate::js::round;
+
+pub const PEOPLE: [&str; 8] = ["#c8102e", "#1f6fd1", "#d9640a", "#b5179e", "#9a7b00", "#1d8a4b", "#6a3fd6", "#008c9e"];
+pub const NAME_MAX: usize = 24;
+pub const SEL_MAX: usize = 16;
+pub const CMD_MAX: usize = 32;
+pub const SPACE_MAX: usize = 160;
+
+pub fn person_colour(c: f64) -> String {
+    let n = if c.is_finite() { c.trunc() } else { 0.0 };
+    let n = if n == 0.0 { 1.0 } else { n };
+    let i = (((n - 1.0) % 8.0) + 8.0) % 8.0;
+    PEOPLE.get(i as usize).copied().unwrap_or(PEOPLE[0]).to_string()
+}
+
+fn control(c: char) -> bool {
+    let u = c as u32;
+    u <= 0x1f || u == 0x7f || u == 0x2028 || u == 0x2029 || (0x202a..=0x202e).contains(&u) || (0x2066..=0x2069).contains(&u)
+}
+
+/// A name, a space key or a command from someone else: one line, no direction overrides, at most `max` characters.
+pub fn clean_name(s: &str, max: usize) -> String {
+    let replaced: String = s.chars().map(|c| if control(c) { ' ' } else { c }).collect();
+    let mut out = String::new();
+    let mut sp = false;
+    for c in replaced.chars() {
+        if c.is_whitespace() {
+            if !sp {
+                out.push(' ');
+            }
+            sp = true;
+        } else {
+            out.push(c);
+            sp = false;
+        }
+    }
+    let t = out.trim();
+    if t.encode_utf16().count() > max && max > 0 { format!("{}…", crate::js::slice16(t, max - 1)) } else { t.to_string() }
+}
+
+fn fin(v: Option<&Value>) -> Option<f64> {
+    v.and_then(Value::as_f64).filter(|x| x.is_finite())
+}
+
+fn point(v: Option<&Value>) -> Value {
+    let Some(a) = v.and_then(Value::as_array) else { return Value::Null };
+    if !(a.len() == 2 || a.len() == 3) || !a.iter().all(|x| fin(Some(x)).is_some()) {
+        return Value::Null;
+    }
+    Value::Array(a.iter().map(|x| json!(round(x.as_f64().unwrap_or(0.0) * 1000.0) / 1000.0)).collect())
+}
+
+fn box_of(v: &Value) -> Option<Vec<f64>> {
+    let a = v.as_array()?;
+    if !(a.len() == 4 || a.len() == 6) || !a.iter().all(|x| fin(Some(x)).is_some()) {
+        return None;
+    }
+    Some(a.iter().map(|x| round(x.as_f64().unwrap_or(0.0) * 1000.0) / 1000.0).collect())
+}
+
+/// Boxes past `max`: the first max - 1 as they are, the rest as one box round them all (same dimension only).
+pub fn cap_boxes(list: Option<&Value>, max: usize) -> Vec<Value> {
+    let mut ok: Vec<Vec<f64>> = list.and_then(Value::as_array).map(|a| a.iter().filter_map(box_of).collect()).unwrap_or_default();
+    if ok.len() <= max {
+        return ok.into_iter().map(|b| Value::Array(b.into_iter().map(|x| json!(x)).collect())).collect();
+    }
+    let keep: Vec<Vec<f64>> = ok.drain(..max.saturating_sub(1)).collect();
+    let rest = ok;
+    let u_len = rest.first().map(Vec::len).unwrap_or(0);
+    let mut u = rest.first().cloned().unwrap_or_default();
+    let n = u_len / 2;
+    for b in rest {
+        if b.len() != u_len {
+            continue;
+        }
+        for i in 0..n {
+            if b[i] < u[i] {
+                u[i] = b[i];
+            }
+            if b[i + n] > u[i + n] {
+                u[i + n] = b[i + n];
+            }
+        }
+    }
+    let mut out: Vec<Value> = keep.into_iter().map(|b| Value::Array(b.into_iter().map(|x| json!(x)).collect())).collect();
+    out.push(Value::Array(u.into_iter().map(|x| json!(x)).collect()));
+    out
+}
+
+/// What this window sends: `{ sp, cur, sel, cmd }`, every field checked and rounded.
+pub fn presence_body(p: &Value) -> Value {
+    let sp = p.get("sp").and_then(Value::as_str).unwrap_or("");
+    let sel = p.get("sel").and_then(Value::as_array).map(|a| {
+        let v = Value::Array(a.clone());
+        cap_boxes(Some(&v), SEL_MAX)
+    });
+    let sel = sel.filter(|s| !s.is_empty()).map(Value::Array).unwrap_or(Value::Null);
+    let cmd = p.get("cmd").and_then(Value::as_str).unwrap_or("");
+    json!({
+        "sp": clean_name(sp, SPACE_MAX),
+        "cur": point(p.get("cur")),
+        "sel": sel,
+        "cmd": clean_name(cmd, CMD_MAX),
+    })
+}
+
+/// Someone else's presence as it arrived (any shape) → `{ sp, cur, sel, cmd }`.
+pub fn read_presence(p: &Value) -> Value {
+    let Some(o) = p.as_object() else { return Value::Null };
+    let sel: Vec<Value> = o
+        .get("sel")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().take(SEL_MAX).filter_map(box_of).map(|b| Value::Array(b.into_iter().map(|x| json!(x)).collect())).collect())
+        .unwrap_or_default();
+    json!({
+        "sp": o.get("sp").and_then(Value::as_str).map(|s| clean_name(s, SPACE_MAX)).unwrap_or_default(),
+        "cur": point(o.get("cur")),
+        "sel": sel,
+        "cmd": o.get("cmd").and_then(Value::as_str).map(|s| clean_name(s, CMD_MAX)).unwrap_or_default(),
+    })
+}
+
+fn walk_points(v: &Value, dims: usize, depth: i32, lo: &mut [f64], hi: &mut [f64], n: &mut usize) {
+    if *n > 5000 || depth < 0 {
+        return;
+    }
+    if let Some(a) = v.as_array() {
+        let fits = (a.len() == dims || (dims == 2 && a.len() == 3)) && a.iter().all(|x| fin(Some(x)).is_some());
+        if fits {
+            for i in 0..dims.min(a.len()) {
+                let x = a[i].as_f64().unwrap_or(0.0);
+                if x < lo[i] {
+                    lo[i] = x;
+                }
+                if x > hi[i] {
+                    hi[i] = x;
+                }
+            }
+            *n += 1;
+            return;
+        }
+        for x in a {
+            walk_points(x, dims, depth - 1, lo, hi, n);
+        }
+        return;
+    }
+    if let Some(o) = v.as_object() {
+        let has = fin(o.get("x")).is_some() && fin(o.get("y")).is_some() && (dims == 2 || fin(o.get("z")).is_some());
+        if has {
+            let p = [fin(o.get("x")).unwrap_or(0.0), fin(o.get("y")).unwrap_or(0.0), fin(o.get("z")).unwrap_or(0.0)];
+            for i in 0..dims {
+                if p[i] < lo[i] {
+                    lo[i] = p[i];
+                }
+                if p[i] > hi[i] {
+                    hi[i] = p[i];
+                }
+            }
+            *n += 1;
+            return;
+        }
+        for x in o.values() {
+            walk_points(x, dims, depth - 1, lo, hi, n);
+        }
+    }
+}
+
+/// The box round every point inside a model object (dims = 2 or 3, depth 4), or null.
+pub fn points_box(obj: &Value, dims: usize, depth: i32) -> Value {
+    let mut lo = vec![f64::INFINITY; dims];
+    let mut hi = vec![f64::NEG_INFINITY; dims];
+    let mut n = 0usize;
+    walk_points(obj, dims, depth, &mut lo, &mut hi, &mut n);
+    if n == 0 {
+        return Value::Null;
+    }
+    let mut out: Vec<Value> = lo.into_iter().map(|x| json!(x)).collect();
+    out.extend(hi.into_iter().map(|x| json!(x)));
+    Value::Array(out)
+}
+
+/// A model box on screen: the rectangle round its projected corners `[x, y, w, h]`, or null.
+pub fn box_rect(b: &[f64], to_screen: &dyn Fn(&[f64]) -> Option<[f64; 2]>) -> Option<[f64; 4]> {
+    let n = b.len() / 2;
+    let mut corners: Vec<Vec<f64>> = Vec::new();
+    if n == 2 {
+        if b.len() < 4 {
+            return None;
+        }
+        corners = vec![vec![b[0], b[1]], vec![b[2], b[1]], vec![b[0], b[3]], vec![b[2], b[3]]];
+    } else if n == 3 && b.len() >= 6 {
+        for i in 0..8 {
+            corners.push(vec![
+                if i & 1 != 0 { b[3] } else { b[0] },
+                if i & 2 != 0 { b[4] } else { b[1] },
+                if i & 4 != 0 { b[5] } else { b[2] },
+            ]);
+        }
+    }
+    let (mut x0, mut y0, mut x1, mut y1, mut any) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY, false);
+    for c in corners {
+        if let Some(s) = to_screen(&c).filter(|s| s[0].is_finite() && s[1].is_finite()) {
+            any = true;
+            x0 = x0.min(s[0]);
+            y0 = y0.min(s[1]);
+            x1 = x1.max(s[0]);
+            y1 = y1.max(s[1]);
+        }
+    }
+    any.then_some([x0, y0, x1 - x0, y1 - y0])
+}
+
+/// Ease a shown point toward the newest one: about 63 % of the way every `tau` ms; a jump of a new space snaps.
+pub fn ease(shown: Option<&[f64]>, target: Option<&[f64]>, dt: f64, tau: f64) -> Option<Vec<f64>> {
+    let t = target?;
+    let Some(s) = shown.filter(|s| s.len() == t.len()) else { return Some(t.to_vec()) };
+    let k = 1.0 - (-(dt.max(0.0)) / tau).exp();
+    Some(s.iter().zip(t).map(|(v, x)| v + (x - v) * k).collect())
+}
+
+/// Presence fields kept in a map (helper for callers building the JSON).
+pub fn presence_fields(v: Value) -> Map<String, Value> {
+    v.as_object().cloned().unwrap_or_default()
+}
