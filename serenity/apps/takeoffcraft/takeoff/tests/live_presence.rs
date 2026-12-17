@@ -216,3 +216,49 @@ fn the_presence_overlay_lists_here_and_away_people() {
     assert_eq!(away[0]["name"], json!("Away"));
     assert_eq!(away[0]["colour"], json!("#b5179e"));
 }
+
+#[test]
+fn the_presence_overlay_eases_pointers_and_cameras() {
+    use cc_takeoff::live_presence::{OverlayState, ease, presence_others};
+    let peers = vec![(2.0, json!({"name":"B"})), (3.0, json!({"name":"C"})), (4.0, json!({"name":"D"}))];
+    let presence = vec![
+        (2.0, json!({"sp":"h:1","cur":[10,0]})),
+        (3.0, json!({"sp":"h:1","cur":null})),
+        (4.0, json!({"sp":"h:1","cur":null,"vw":{"k":"3d","e":[1,0,0],"t":[0,0,0]}})),
+    ];
+    let others = presence_others(None, &presence, &peers);
+    assert_eq!(others.len(), 3);
+    assert_eq!(others[0].1["cur"], json!([10.0, 0.0]));
+    assert_eq!(others[2].1["vw"]["k"], json!("3d"));
+    let mut st = OverlayState::default();
+    // frame 1: own view is not 3D — the pointer snaps to its first point, there is no camera, no pointer stays null
+    let f1 = st.frame(&others, false, 16.0);
+    assert_eq!(f1[0].1["point"], json!([10.0, 0.0]));
+    assert_eq!(f1[1].1["point"], Value::Null);
+    assert_eq!(f1[2].1["cam"], Value::Null);
+    // frame 2: c2 moves to 20; dt 70 eases it (tau 70). c4's camera snaps to its first eye/target
+    let mut o2 = others.clone();
+    o2[0].1["cur"] = json!([20.0, 0.0]);
+    let f2 = st.frame(&o2, true, 70.0);
+    let want = ease(Some(&[10.0, 0.0]), Some(&[20.0, 0.0]), 70.0, 70.0).unwrap_or_default();
+    assert_eq!(f2[0].1["point"], json!(want));
+    assert_eq!(f2[2].1["cam"], json!({"e":[1.0,0.0,0.0],"t":[0.0,0.0,0.0]}));
+    // frame 3: c4's eye moves; dt 70 eases it, the target stays
+    let mut o3 = o2.clone();
+    o3[2].1["vw"]["e"] = json!([2.0, 0.0, 0.0]);
+    let f3 = st.frame(&o3, true, 70.0);
+    let want_e = ease(Some(&[1.0, 0.0, 0.0]), Some(&[2.0, 0.0, 0.0]), 70.0, 70.0).unwrap_or_default();
+    assert_eq!(f3[2].1["cam"]["e"], json!(want_e));
+    assert_eq!(f3[2].1["cam"]["t"], json!([0.0, 0.0, 0.0]));
+    // a person who leaves is forgotten
+    let f4 = st.frame(&o3[..1], true, 16.0);
+    assert_eq!(f4.len(), 1);
+    assert_eq!(st.shown.len(), 1);
+    assert!(st.cams.is_empty());
+    // a person with no pointer: their point is null and the shown point goes
+    let mut o5 = o3.clone();
+    o5[0].1["cur"] = Value::Null;
+    let f5 = st.frame(&o5[..1], false, 16.0);
+    assert_eq!(f5[0].1["point"], Value::Null);
+    assert!(st.shown.is_empty());
+}

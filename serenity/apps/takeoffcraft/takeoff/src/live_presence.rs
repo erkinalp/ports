@@ -568,3 +568,104 @@ pub fn presence_overlay(
     }
     json!({ "here": here_rows, "away": away })
 }
+
+/// `others()` of `live-presence.js`: the other people whose presence the overlay draws — read and checked, with their
+/// view body (`vw`) when valid. This window and the peers gone/removed/left are left out, and a presence that does not
+/// read is not drawn.
+pub fn presence_others(me: Option<f64>, presence: &[(f64, Value)], peers: &[(f64, Value)]) -> Vec<(f64, Value)> {
+    let gone = |p: &Value| p.is_null() || matches!(jv::str(p.get("state")), Some("gone" | "removed" | "left"));
+    let mut out: Vec<(f64, Value)> = Vec::new();
+    for (c, raw) in presence {
+        if me == Some(*c) {
+            continue;
+        }
+        if let Some(peer) = peers.iter().find(|(x, _)| x == c).map(|(_, p)| p)
+            && gone(peer)
+        {
+            continue;
+        }
+        if let Some(mut p) = read_presence(Some(raw))
+            && let Some(o) = p.as_object_mut()
+        {
+            let vw = crate::live_follow::view_body(raw.get("vw")).unwrap_or(Value::Null);
+            o.insert("vw".into(), vw);
+            out.push((*c, p));
+        }
+    }
+    out
+}
+
+fn v3(v: Option<&Value>) -> Option<Vec<f64>> {
+    let a: Vec<f64> = v.and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_f64).collect()).unwrap_or_default();
+    (a.len() == 3).then_some(a)
+}
+
+/// The overlay's frame-to-frame state (`shown`/`camShown` in `live-presence.js`): each person's eased pointer and eased
+/// 3D camera eye/target. `frame` advances it by `dt` ms toward `others()`'s newest values (tau 70) and reports what to
+/// draw per person in `others`'s order: the eased pointer (`point`, null when they have none) and the eased camera
+/// (`cam` = `{ e, t }` when this window's view is 3D and theirs is too, else null); people not in `others` are dropped.
+#[derive(Clone, Debug, Default)]
+pub struct OverlayState {
+    pub shown: Vec<(f64, Vec<f64>)>,
+    pub cams: Vec<(f64, Value)>,
+}
+
+impl OverlayState {
+    pub fn frame(&mut self, others: &[(f64, Value)], own_3d: bool, dt: f64) -> Vec<(f64, Value)> {
+        let tau = 70.0;
+        let mut out: Vec<(f64, Value)> = Vec::new();
+        for (c, p) in others {
+            // their pointer, eased toward the newest point
+            let target: Option<Vec<f64>> = p
+                .get("cur")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(Value::as_f64).collect::<Vec<f64>>())
+                .filter(|v| v.len() == 2 || v.len() == 3);
+            let prev = self.shown.iter().find(|(x, _)| x == c).map(|(_, v)| v.clone());
+            let point = match ease(prev.as_deref(), target.as_deref(), dt, tau) {
+                Some(v) => {
+                    if let Some(i) = self.shown.iter().position(|(x, _)| x == c) {
+                        self.shown[i].1 = v.clone();
+                    } else {
+                        self.shown.push((*c, v.clone()));
+                    }
+                    json!(v)
+                }
+                None => {
+                    self.shown.retain(|(x, _)| x != c);
+                    Value::Null
+                }
+            };
+            // their camera, when both views are 3D
+            let vw = p.get("vw").cloned().unwrap_or(Value::Null);
+            let cam = if own_3d && jv::str(vw.get("k")) == Some("3d") {
+                let prev_cam = self.cams.iter().find(|(x, _)| x == c).map(|(_, v)| v.clone());
+                let pe = prev_cam.as_ref().and_then(|v| v.get("e")).and_then(|v| v3(Some(v)));
+                let pt = prev_cam.as_ref().and_then(|v| v.get("t")).and_then(|v| v3(Some(v)));
+                match (ease(pe.as_deref(), v3(vw.get("e")).as_deref(), dt, tau), ease(pt.as_deref(), v3(vw.get("t")).as_deref(), dt, tau)) {
+                    (Some(e), Some(t)) => {
+                        let v = json!({ "e": e, "t": t });
+                        if let Some(i) = self.cams.iter().position(|(x, _)| x == c) {
+                            self.cams[i].1 = v.clone();
+                        } else {
+                            self.cams.push((*c, v.clone()));
+                        }
+                        v
+                    }
+                    _ => {
+                        self.cams.retain(|(x, _)| x != c);
+                        Value::Null
+                    }
+                }
+            } else {
+                self.cams.retain(|(x, _)| x != c);
+                Value::Null
+            };
+            out.push((*c, json!({ "c": c, "point": point, "cam": cam })));
+        }
+        // forget the people who are no longer in the list
+        self.shown.retain(|(c, _)| others.iter().any(|(x, _)| x == c));
+        self.cams.retain(|(c, _)| others.iter().any(|(x, _)| x == c));
+        out
+    }
+}
