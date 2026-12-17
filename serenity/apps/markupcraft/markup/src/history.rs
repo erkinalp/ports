@@ -15,7 +15,7 @@
 //! (open steps for drags), undo, redo, rollback, capture/restore, set_extra/extra_keys, trims,
 //! take_all/commit_all, take_dirty/commit_dirty.
 
-use crate::chunks::{apply, chunk_bytes, each_chunk, serialize_keys, split};
+use crate::chunks::{Hooks, apply_with, chunk_bytes, each_chunk_with, serialize_keys_with, split_with};
 use serde_json::Value;
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -56,6 +56,10 @@ pub struct ChunkHistory {
     pub uid: f64,
     pub resets: f64,
     pub extras: f64,
+    /// `spec.view`: what of a state is cut (None cuts the state as it is)
+    pub view: Option<Box<dyn Fn(&Value) -> Value>>,
+    /// `spec.revive`: a value after a chunk is parsed back into the state
+    pub revive: Option<Box<dyn Fn(&str, Value, &Value) -> Value>>,
 }
 
 impl ChunkHistory {
@@ -76,7 +80,14 @@ impl ChunkHistory {
             uid,
             resets: 0.0,
             extras: 0.0,
+            view: None,
+            revive: None,
         }
+    }
+
+    /// The `view`/`revive` hooks as `chunks` wants them.
+    fn hooks(&self) -> Hooks<'_> {
+        Hooks { view: self.view.as_deref(), revive: self.revive.as_deref() }
     }
 
     pub fn epoch(&self) -> String {
@@ -89,7 +100,8 @@ impl ChunkHistory {
 
     /// Start from `state`: the baseline, no steps.
     pub fn reset(&mut self, state: &Value) {
-        self.cur = split(state, &self.spec);
+        let cur = split_with(state, &self.spec, &self.hooks());
+        self.cur = cur;
         self.extras = 0.0;
         self.resets += 1.0;
         self.undo_stack.clear();
@@ -118,7 +130,8 @@ impl ChunkHistory {
         let mut set: Vec<(String, String)> = Vec::new();
         let mut del: Vec<String> = Vec::new();
         if let Some(keys) = keys {
-            for (k, s) in serialize_keys(state, &self.spec, keys) {
+            let h = self.hooks();
+            for (k, s) in serialize_keys_with(state, &self.spec, keys, &h) {
                 let was = self.cur_get(&k);
                 match s {
                     None => {
@@ -136,7 +149,8 @@ impl ChunkHistory {
             return (set, del);
         }
         let mut known = 0usize;
-        each_chunk(state, &self.spec, &mut |k, s| {
+        let h = self.hooks();
+        each_chunk_with(state, &self.spec, &h, &mut |k, s| {
             let was = self.cur_get(k);
             if was.map(String::as_str) != Some(s) {
                 set.push((k.to_string(), s.to_string()));
@@ -148,7 +162,7 @@ impl ChunkHistory {
         let have = self.cur.len() as i64 - self.extras as i64;
         if (known as i64) < have {
             let mut now: Vec<String> = Vec::new();
-            each_chunk(state, &self.spec, &mut |k, _| now.push(k.to_string()));
+            each_chunk_with(state, &self.spec, &h, &mut |k, _| now.push(k.to_string()));
             for (k, _) in &self.cur {
                 if !now.iter().any(|x| x == k) && !k.starts_with("x:") {
                     del.push(k.clone());
@@ -186,7 +200,8 @@ impl ChunkHistory {
         }
         self.put(changes);
         let all: Vec<(String, Option<String>)> = self.cur.iter().map(|(k, v)| (k.clone(), Some(v.clone()))).collect();
-        apply(state, &self.spec, &set, &del, &all);
+        let h = self.hooks();
+        apply_with(state, &self.spec, &set, &del, &all, &h);
     }
 
     fn trim(&mut self) {
@@ -289,7 +304,8 @@ impl ChunkHistory {
             }
         }
         let all: Vec<(String, Option<String>)> = self.cur.iter().map(|(k, v)| (k.clone(), Some(v.clone()))).collect();
-        apply(state, &self.spec, &set, &del_all, &all);
+        let h = self.hooks();
+        apply_with(state, &self.spec, &set, &del_all, &all, &h);
         true
     }
 
