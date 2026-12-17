@@ -28,7 +28,7 @@ pub fn starts_type_in(key: &str) -> bool {
 }
 
 /// `keys-ui.js`'s other plain keys: `r` toggles arc, `e` deduct, `f` fit page, `w` fit width, `+`/`=` zoom in,
-/// `-` zoom out.
+/// `-` zoom out, `3` toggles the 3D check view.
 pub fn plain_key(key: &str) -> Option<&'static str> {
     match key {
         "r" => Some("arc"),
@@ -37,6 +37,7 @@ pub fn plain_key(key: &str) -> Option<&'static str> {
         "w" => Some("fit-width"),
         "+" | "=" => Some("zoom-in"),
         "-" => Some("zoom-out"),
+        "3" => Some("3d"),
         _ => None,
     }
 }

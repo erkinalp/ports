@@ -35,5 +35,6 @@ fn the_key_maps_follow_the_js() {
     assert_eq!(plain_key("+"), Some("zoom-in"));
     assert_eq!(plain_key("="), Some("zoom-in"));
     assert_eq!(plain_key("-"), Some("zoom-out"));
+    assert_eq!(plain_key("3"), Some("3d"));
     assert_eq!(plain_key("z"), None);
 }

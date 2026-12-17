@@ -1135,6 +1135,32 @@ impl PdfView {
                     _ => {}
                 }
             }
+            // f fits the page, +/=/- zoom about the view's centre, 3 toggles the 3D check view (keys-ui.js)
+            let (f, plus, minus, three) = ui.input(|i| {
+                (
+                    i.key_pressed(egui::Key::F),
+                    i.key_pressed(egui::Key::Plus) || i.key_pressed(egui::Key::Equals),
+                    i.key_pressed(egui::Key::Minus),
+                    i.key_pressed(egui::Key::Num3),
+                )
+            });
+            if f {
+                self.fit();
+            }
+            if plus || minus {
+                let factor = if plus { 1.25 } else { 0.8 };
+                let nz = (self.zoom * factor).clamp(ZOOM_MIN, ZOOM_MAX);
+                let k = (nz / self.zoom) as f32;
+                if let Some(vs) = self.view_size {
+                    let at = vs / 2.0;
+                    self.pan = at - (at - self.pan) * k;
+                }
+                self.zoom = nz;
+            }
+            if three {
+                let on = self.d3.is_none();
+                self.toggle3d(on);
+            }
         }
         if !typing && self.mode != "takeoff" {
             // Ctrl+C / X / V (egui hands them over as events), Ctrl+Shift+V pastes in place, Ctrl+D duplicates, Ctrl+A
