@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Class room crypto, done (FP14.takeoffcraft.178).** `cc_live::classroom`: `new_key_pair`/`public_of`/`shared`/
+  `pair_key` (HKDF-SHA-256, salt "cadcraft-class-room/1", info "session|room|dir")/`seal`/`open` (XChaCha20-Poly1305,
+  24-byte nonce); 1 classroom test passes. Open: the controller and UI.
+
 - **Class room teacher store, done (FP14.takeoffcraft.177).** `live_classroom::ClassStore` (rooms, edits, snapshot pieces,
   pictures, copy/forget/clear) with `msgpack_len::packed_len` (`pack(value).length`); live_classroom 2 tests, msgpack_len
   1 test pass. Open: the class room's crypto and UI.

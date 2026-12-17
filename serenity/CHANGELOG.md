@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room crypto
+
+- **Class room crypto (FP14.takeoffcraft.178).** `cc_live::classroom` is `live-classroom.js`'s sealing: `new_key_pair`
+  (X25519), `public_of`, `shared`, `pair_key` (HKDF-SHA-256 over the shared secret, salt "cadcraft-class-room/1", info
+  "session|room|dir", 32 bytes), `seal` (24-byte random nonce then XChaCha20-Poly1305 ciphertext and tag) and `open`
+  (None for a wrong key, altered or short copy); a cc-live test pinned to the RFC 7748 keys/shared secret and an
+  HKDF-SHA-256 value from Python. `cargo check -p cc-ui-egui --lib` clean. Open: the class room's controller and UI.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room teacher store
 
 - **Class room teacher store (FP14.takeoffcraft.177).** `cc_takeoff::live_classroom::ClassStore` is the teacher's store of
