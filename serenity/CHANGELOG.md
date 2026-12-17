@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room ingest
+
+- **Class-room ingest (FP14.markupcraft.176).** `live_classroom::Ingest`/`ingest` make the teacher's O/S/T/B decisions
+  after a student's payload opens; lib check clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room wrapper helpers
 
 - **Class-room wrapper helpers (FP14.markupcraft.175).** `live_classroom::{is_own, validate_ops}` port the wrapper's

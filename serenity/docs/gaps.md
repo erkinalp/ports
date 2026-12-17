@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Class-room ingest, done (FP14.markupcraft.176).** Ingest decisions; lib check clean. Open: controller/panel.
 - **Class-room wrapper helpers, done (FP14.markupcraft.175).** is_own/validate_ops; lib check clean. Open: controller/panel.
 - **Class-room room-key helpers, done (FP14.markupcraft.174).** hex/unhex/room_key; lib check clean.
 - **Follow chip, done (FP14.markupcraft.173).** Follow/Stop chip; lib check clean.
