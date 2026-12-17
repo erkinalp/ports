@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Notes panel, done (FP14.markupcraft.133).** Read-only list/Show notes/commands; lib check clean. Open: passphrase/keychain dialogs, lock/unlock, pasteboard.
 - **Autosave document state, done (FP14.markupcraft.132).** `MarkupDoc`; 21 tests pass. Open: timers/model hook/page wiring.
 - **writeJournal driver, done (FP14.markupcraft.131).** big-record helpers + `write_journal`; 20 tests pass.
 - **Journal record bookkeeping, done (FP14.markupcraft.130).** journal records/base state helpers; 19 tests pass.

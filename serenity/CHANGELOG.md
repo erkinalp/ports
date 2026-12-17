@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Notes panel
+
+- **Notes panel (FP14.markupcraft.133).** `markupnotes.rs` lists the open set's note/private markups with their sheet and
+  scope, a Show notes switch and close; `markup.notes open|close|toggle|shown:on|off`; lib check clean. Open: the
+  passphrase/keychain dialogs, private-note lock/unlock and pasteboard.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: autosave document state
 
 - **Autosave document state (FP14.markupcraft.132).** `autosave::MarkupDoc` holds the doc state, journal, meta, base/rec
