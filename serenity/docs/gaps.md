@@ -574,6 +574,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Split-view state, done (FP14.markupcraft.92).** `Split` layout/active/saved with `set`/`activate`; 2 tests pass.
+  Open: the stage DOM and crisp painting.
 - **Assertion verification, done (FP14.markupcraft.91).** `verify_assertion` + `ASSERTION_KEYS` with Ed25519
   verification; 2 tests pass. Open: `assertion_audience`/session exporter and UI tick wiring.
 - **Split-view pane seeds, done (FP14.markupcraft.90).** `viewports.rs` PRESET/seed/reseed; test passes. Open: the 2×2

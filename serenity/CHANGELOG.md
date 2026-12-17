@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: split-view state
+
+- **Split-view state machine (FP14.markupcraft.92).** `viewports::Split` holds layout (single|four), the active pane and
+  saved views; `set` seeds/resets, `activate` saves the current view and returns the chosen pane's. A test passes
+  (2 tests in `viewports`). Open: the stage DOM and crisp painting.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: signed-in assertion verification
 
 - **Assertion verification (FP14.markupcraft.91).** `live_crypto.rs` adds `ASSERTION_KEYS` and `verify_assertion`
