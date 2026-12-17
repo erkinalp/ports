@@ -668,6 +668,30 @@ impl crate::live::LiveView for TkLive<'_> {
         self.0.pdf.as_ref().map(|p| p.follow.following).unwrap_or(0.0)
     }
 
+    /// This window's presence: the sheet on screen and the pointer (`sp`, `cur`), plus the class room's `cls` and
+    /// `cr` fields when `publish` says they must be sent (the class room controller's presence, `live-classroom.js`).
+    fn presence(&mut self) -> Option<Mp> {
+        let (sp, cur) = match self.0.pdf.as_ref() {
+            Some(p) => {
+                let cur = p.takeoff.cursor.map_or(Mp::Nil, |c| {
+                    let num = |v: f64| if v.fract() == 0.0 && v.abs() < 9.0e15 { Mp::Int(v as i128) } else { Mp::F64(v) };
+                    Mp::Arr(vec![num(c[0]), num(c[1])])
+                });
+                (p.takeoff.cur_sheet.clone(), cur)
+            }
+            None => (String::new(), Mp::Nil),
+        };
+        let mut fields: Vec<(&str, Mp)> = vec![("sp", Mp::from(sp.as_str())), ("cur", cur)];
+        let have = self.0.class_ui.last_cls.clone();
+        if let Some(patch) = crate::takeoffclass::class_presence(&mut self.0.class_ui, false, have.as_ref()) {
+            let cls = patch.get("cls").cloned().unwrap_or(serde_json::Value::Null);
+            let cr = patch.get("cr").and_then(serde_json::Value::as_f64).unwrap_or(0.0);
+            fields.push(("cls", to_mp(&cls)));
+            fields.push(("cr", if cr.fract() == 0.0 && cr.abs() < 9.0e15 { Mp::Int(cr as i128) } else { Mp::F64(cr) }));
+        }
+        Some(Mp::map(fields))
+    }
+
     const APP: &'static str = "takeoffcraft";
     const PREFIX: &'static str = "takeoff";
     fn live_slot(&mut self) -> &mut Option<crate::live::LiveSession> {
