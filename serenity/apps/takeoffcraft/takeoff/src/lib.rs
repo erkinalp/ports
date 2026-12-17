@@ -98,6 +98,7 @@ pub mod myobj_folders;
 pub mod overlay;
 pub mod packs;
 pub mod pagesize;
+pub mod pick_ui;
 pub mod pickpath;
 pub mod prices;
 pub mod qchanges;
