@@ -574,6 +574,16 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **PDF font embedding (`report/pdf-font.js`), done (FP14.markupcraft.69).** `cc_markup::pdf_font`: read_ttf (table
+  checks, head/hhea/maxp/hmtx/loca/glyf, cmap 4/12, OS/2, post), FontUse, missing_glyphs, subset_ttf and font_objects;
+  6 node-oracle tests, byte-exact subsets/font objects. Open: Thai font fixture for non-missing Thai mark paths; pack is a
+  sync callback.
+- **Document PDF (`report/doc-pdf.js`) and outline plan (`report/outline.js`), done (FP14.markupcraft.70).**
+  `cc_markup::doc_pdf` (text_width, font_kinds, FONT_FILES, layout, handwritten PDF 1.4 assembly, doc_pdf_fonts with
+  pdf_font/bidi) and `cc_markup::report_outline` (write_outline_plan, add_page_link); 5 node-oracle tests, byte-exact
+  docPdf/docPdfFonts. Open: the pdf-lib object graph assigning outlines/link annotations into a PDF, app commands/pages
+  wiring, Arabic doc_pdf_fonts fixture.
+
 - **M.9, page sizes in the summary workbook and report, done (FP14.markupcraft.71).** `cc_markup::summary::SummaryPage` and
   `summary_sheets_with_pages` add the By-sheet Paper size column and the Page sizes worksheet; `SheetRef` carries `size`
   and `size_mm`; `cc_io_markup::summary::summary_pdf_with_pages` adds the "Page sizes: A4 × n, ..." line under the title

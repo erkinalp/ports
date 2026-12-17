@@ -130,6 +130,8 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.70: MarkupCraft's document PDF (`report/doc-pdf.js`, `report/outline.js` pure plan) — `doc_pdf.rs` (text_width, font_kinds, FONT_FILES, layout, handwritten PDF 1.4 assembly, doc_pdf_fonts), `report_outline.rs` (write_outline_plan, add_page_link); 5 node-oracle tests; open: pdf-lib outline/page-link object graph and app wiring.
+- 2026-12-17 FP14.markupcraft.69: MarkupCraft's TrueType PDF font embedding (`report/pdf-font.js`) — `pdf_font.rs` (read_ttf, FontUse, missing_glyphs, subset_ttf, font_objects); 6 tests with byte-exact node-oracle subsets/font objects; open: Thai font fixture, async pack.
 - 2026-12-17 FP14.markupcraft.71: MarkupCraft summary page sizes (0.10 SU.1805) — `SummaryPage`/`summary_sheets_with_pages` (By-sheet Paper size column, Page sizes worksheet), `SheetRef.size/size_mm`, `summary_pdf_with_pages` page-sizes line, UI builds page rows for every open sheet with the odd-size grouping; 3 tests; lib check clean.
 - 2026-12-17 FP14.markupcraft.68: MarkupCraft's field record BCF export — `bcf.rs` `RecordTopic`/`build_record_bcf` (RFI/Submittal/Daily-log topics, comments, viewpoint, snapshot), extensions.xsd record types/statuses, `field_export_bcf` + `markup.record export:bcf`; 1 test pinned by the JS formulas, UI check pending on the host.
 - 2026-12-17 FP14.markupcraft.67: MarkupCraft's My objects client model (`myobjects/my-objects.js`, `keep-store.js` DOM-free parts) — `myobj_client.rs` (uuid/token/read_token, clean_card/clean_list, query/request builders, list_all_more, size_text, kept_record, keep_error_code, 76 EN keys); 7 tests pinned to the JS module under node.

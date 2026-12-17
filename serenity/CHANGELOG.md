@@ -4,6 +4,20 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: PDF font embedding and the document PDF
+
+- **`cc_markup::pdf_font`** (`report/pdf-font.js`): read_ttf (table checks, head/hhea/maxp/hmtx/loca/glyf, cmap formats 4
+  and 12, OS/2 metrics, post italic), FontUse (cid/box/encode with NFC + stand-ins + Thai ops), missing_glyphs,
+  subset_ttf (renumbered glyphs, composite components, head/hhea/maxp/post/cmap 4, cvt/fpgm/prep/gasp/OS2/name, sfnt
+  checksums) and font_objects (Type0/CIDFontType2/FontDescriptor/FontFile2/ToUnicode, optional pack). 6 tests, byte-exact
+  subsets and font objects against the JS module under node.
+- **`cc_markup::doc_pdf`** (`report/doc-pdf.js`): text_width, font_kinds, FONT_FILES, document layout (wrapping, lists,
+  quotes, rules, tables with column sizing, repeated header, footers), handwritten PDF 1.4 assembly and doc_pdf_fonts
+  with pdf_font subsets/bidi shaping; 5 tests, byte-exact docPdf/docPdfFonts against node. **`cc_markup::report_outline`**
+  (`report/outline.js` pure plan): write_outline_plan (ref order and node/root dictionaries) and add_page_link plan; the
+  pdf-lib object graph is not ported.
+- **Tests**: `tests/pdf_font.rs` 6, `tests/doc_pdf.rs` 5, lib report_outline 1.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: summary page sizes
 
 - **Summary workbook and report page sizes** (`summary.js`, `list-export-ui.js` `pageSizeRows`, 0.10 SU.1805):
