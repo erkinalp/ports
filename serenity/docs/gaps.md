@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Class-room panel model test, done (FP14.markupcraft.191).** toggle/card test; 7 tests pass.
 - **Private-notes passphrase UI, done (FP14.markupcraft.190).** passphrase/remember/unlock/lock; lib check clean. Open: sealing/persistence.
 - **Split-view state, done (FP14.markupcraft.189).** Split state/command; lib check clean. Open: stage painting.
 - **Class-room payload builders, done (FP14.markupcraft.188).** S/B/T/H payloads; lib check clean. Open: controller.

@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.191: MarkupCraft class-room panel model test; 7 live_classroom tests pass.
 - 2026-12-17 FP14.markupcraft.190: MarkupCraft's private-notes passphrase UI; lib check clean.
 - 2026-12-17 FP14.markupcraft.189: MarkupCraft's split-view state command; lib check clean.
 - 2026-12-17 FP14.markupcraft.188: MarkupCraft's class-room payload builders; lib check clean.
