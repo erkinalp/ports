@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: carbon factor picker and export
+
+- **Carbon factor picker/export (FP14.takeoffcraft.93).** The Carbon dialog has Import factor file (host picker →
+  `takeoff_carbon_import`, JSON/CSV overlay) and Export factors (`carbon-factors.json` via `table_of`/`table_json`);
+  the summary uses the existing `eg14.summary` words and the lead text uses `eg14.lead.text`. `cargo check -p
+  cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: supply file picker
 
 - **Supply file picker (FP14.takeoffcraft.92).** The Supply dialog's "Add supplier file" button asks the host picker; the

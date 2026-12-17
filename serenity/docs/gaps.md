@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Carbon factor picker/export, done (FP14.takeoffcraft.93).** Import via the host picker, JSON/CSV overlay and
+  `carbon-factors.json` export; dialog uses the existing summary/lead words; lib check clean.
 - **Supply file picker, done (FP14.takeoffcraft.92).** The Supply dialog's Add button opens the host picker and imports a
   supplier CSV; lib check clean.
 - **Supply order CSV, done (FP14.takeoffcraft.91).** `order_csv` and the dialog's order button/`takeoff.supply order-csv`;
