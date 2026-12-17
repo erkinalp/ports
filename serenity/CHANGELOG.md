@@ -25,7 +25,7 @@ strings that release added are in `assets/lang/cadcraft/0.14.2/en.json` (see `AS
 The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
 CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
 
-## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow, climate, electrical loads, carbon factors/engine and carbon model core, MEP connection helpers and carbon IFC reader/writer model wrapper and energy U-values and electrical device reads daylight geometry gatherRooms, gatherEnergy energy setup command and daylight/carbon panel commands and MEP equipment, OEM families and OEM model read/write and equipmentItem and equipment read/schedule and port writing, types/sets/removal and placement and changeEquipment and MEP systems and equipment kind replacement and wind/seismic values and steel stair shape and pipe tables and BR/ACR pipes wrapper and ports and run following the router and the network router (FP14.bimcraft.1–56)
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow, climate, electrical loads, carbon factors/engine and carbon model core, MEP connection helpers and carbon IFC reader/writer model wrapper and energy U-values and electrical device reads daylight geometry gatherRooms, gatherEnergy energy setup command and daylight/carbon panel commands and MEP equipment, OEM families and OEM model read/write and equipmentItem and equipment read/schedule and port writing, types/sets/removal and placement and changeEquipment and MEP systems and equipment kind replacement and wind/seismic values and steel stair shape and pipe tables and BR/ACR pipes wrapper and ports and run following the router the network router and the reroute planner (FP14.bimcraft.1–57)
 
 The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
 Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
@@ -163,6 +163,9 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
 - **Orthogonal router** (FP14.bimcraft.55): `cc_bim::mep_route` (A* grid route, legs/length/hits).
 - **Duct/pipe network router** (FP14.bimcraft.56): `cc_bim::mep_route_network` (`mep-route/network.js`:
   source-to-terminals network, tee placement, main pieces/reducers/flows, branches, clash check; sliceLine/selfOverlaps).
+- **MEP reroute** (FP14.bimcraft.57): `cc_bim::mep_reroute` (`mep/reroute.js`: networkOf/openEnds over run
+  ends, planReroute with the 13 router variants, fixed port ends (source/terminals/unsupported), kept sizes and old-run
+  chain/items/drop, valve filtering, layout callback with new-run guids).
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-13 — 0.14.2 forward-port
 

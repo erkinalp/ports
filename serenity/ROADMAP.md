@@ -130,7 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
-- 2026-12-14 FP14.bimcraft.1–56: BimCraft's 0.14.0 JavaScript forward-port began (`docs/forward-port-bimcraft-0.14.md`):
+- 2026-12-14 FP14.bimcraft.1–57: BimCraft's 0.14.0 JavaScript forward-port began (`docs/forward-port-bimcraft-0.14.md`):
   the shared units table and preferences, the number-by-rule engine, snap core and the project-level undo reporter, the
   Studio Live presence/follow/class-room pure helpers, the curtains-and-blinds model, the snap feature points, the
   daylight-factor core, the daylight sky/VSC maths and the energy loads/envelope helpers are ported to `cc-bim` with 90
@@ -139,6 +139,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
   topics, the MEP pipe-specs engine/data and the MEP duct-sizing math, fixtures/inline components, network graph, cable carriers steel spools and the solar sun/PV string maths the development appraisal engine and ASCE 7 loads/combos plus display-unit/number-rule/curtains wiring helpers and electrical wire sizing and MEP flow analysis plus climate scenarios, electrical room loads and carbon factor table/engine plus carbon model core, daylight results/CSV and MEP connection helpers and the carbon IFC reader/writer and carbon model wrapper and energy U-values read/write and electrical device reads and daylight geometry primitives and gatherRooms and gatherEnergy walks and the energy setup/command half plus daylight/carbon panel commands and the MEP equipment catalog/build OEM families and their model read/write added. The rest of the 17.3 MB / 157-topic delta (MEP, energy/climate,
   structure, architecture, documentation, scans, USD, UI) stays open and listed in the plan and `docs/gaps.md`.
 - 2026-12-14 FP14.bimcraft.56: MEP network router (`cc_bim::mep_route_network`; routeNetwork, tee placement, main pieces/flows, branches, sliceLine/selfOverlaps); cc-bim --lib 133 tests green.
+- 2026-12-17 FP14.bimcraft.57: MEP reroute planner (`cc_bim::mep_reroute`; networkOf/openEnds, planReroute variants, fixed ends/sizes/items/drop, layout callback); cc-bim --lib 136 tests green.
 - 2026-12-14 REPO.13: the print job crate's folder is `lib/print` (was `lib/cc-print`), like every other folder under
 `lib/`; the package is still `cc-print`.
 - 2026-12-14 SER252: after the merge of the Print dialog (SER251, pull request 1), two things measured on it and fixed.
