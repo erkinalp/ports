@@ -92,3 +92,10 @@ pub fn more_of(group: &str) -> Option<&'static [&'static str]> {
 pub fn view_kind(cad: bool) -> (&'static str, &'static str) {
     if cad { ("drawing", "bounding-box") } else { ("sheet", "file-earmark") }
 }
+
+/// `listViews()` of `workspace-takeoffcraft.js`: an open sheet as the workspace's view list entry — `id` its sheet key,
+/// `kind` a drawing for a CAD sheet or a sheet for a PDF page, `name` its title and the toolbox icon.
+pub fn view_entry(key: &str, title: &str, cad: bool) -> serde_json::Value {
+    let (kind, icon) = view_kind(cad);
+    serde_json::json!({ "id": key, "kind": kind, "name": title, "icon": icon })
+}

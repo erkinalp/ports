@@ -23,3 +23,12 @@ fn the_workspace_tables_follow_the_js() {
     assert_eq!(view_kind(true), ("drawing", "bounding-box"));
     assert_eq!(view_kind(false), ("sheet", "file-earmark"));
 }
+
+#[test]
+fn an_open_sheet_is_a_workspace_view() {
+    // listViews(): the sheet key is the id, a CAD sheet is a drawing with the bounding-box icon, a PDF page a sheet
+    let d = view_entry("abc:0", "Plan", true);
+    assert_eq!(d, serde_json::json!({"id": "abc:0", "kind": "drawing", "name": "Plan", "icon": "bounding-box"}));
+    let s = view_entry("abc:2", "Sheet 3", false);
+    assert_eq!(s, serde_json::json!({"id": "abc:2", "kind": "sheet", "name": "Sheet 3", "icon": "file-earmark"}));
+}
