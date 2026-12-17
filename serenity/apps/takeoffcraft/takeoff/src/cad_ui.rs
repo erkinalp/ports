@@ -196,6 +196,164 @@ impl CountDialog {
     }
 }
 
+/// `cad-geom-ui.js`'s state for "Pick lines" (0.7 TD.4): the sheet's own geometry items, the picked ids, the active
+/// item's measure kind, the marks a commit would add, and adding them to the takeoff (one undo step).
+#[derive(Clone, Debug, Default)]
+pub struct GeomTool {
+    pub sel: Vec<String>,
+    /// sheet key + the layer panel's choices: a change collects the sheet's geometry again and clears the pick
+    pub tag: String,
+    pub items: Vec<Value>,
+    pub skipped: Value,
+    pub clipped: bool,
+    pub truncated: bool,
+}
+
+impl GeomTool {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn override_tag(set: &Value) -> String {
+        let ov = set.get("cad").and_then(|c| c.get("layerOverride")).and_then(Value::as_object);
+        ov.map(|o| o.iter().map(|(k, v)| format!("{k}={}", jv::to_string(Some(v)))).collect::<Vec<_>>().join(";")).unwrap_or_default()
+    }
+
+    /// `geomList(sheet)`: collect the sheet's geometry when the sheet or the layer panel's choice changed; a change
+    /// clears the pick.
+    pub fn refresh(&mut self, set: &Value, sheet_index: usize, sheet_key: &str) {
+        let tag = format!("{sheet_key}|{}", Self::override_tag(set));
+        if self.tag == tag {
+            return;
+        }
+        self.tag = tag;
+        let g = crate::cadgeom::collect_geometry(set, sheet_index);
+        self.items = jv::arr(g.get("items")).cloned().unwrap_or_default();
+        self.skipped = g.get("skipped").cloned().unwrap_or(Value::Null);
+        self.clipped = g.get("clipped").is_some_and(|v| jv::truthy(Some(v)));
+        self.truncated = g.get("truncated").is_some_and(|v| jv::truthy(Some(v)));
+        self.sel.clear();
+    }
+
+    /// `geomClick(p, additive)`: the object under `p` (within `tol`) joins or leaves the pick; a click on nothing
+    /// clears it unless additive.
+    pub fn click(&mut self, p: &Value, tol: f64, additive: bool) {
+        let hit = crate::cadgeom::hit_test(&self.items, p, tol);
+        if hit.is_null() {
+            if !additive {
+                self.sel.clear();
+            }
+            return;
+        }
+        let id = jv::to_string(hit.get("id"));
+        if id.is_empty() {
+            if !additive {
+                self.sel.clear();
+            }
+            return;
+        }
+        match self.sel.iter().position(|x| *x == id) {
+            Some(i) => {
+                self.sel.remove(i);
+            }
+            None => self.sel.push(id),
+        }
+    }
+
+    /// `geomWindow(a, b, additive)`: every object inside the window joins the pick (an additive window keeps it).
+    pub fn window(&mut self, a: &Value, b: &Value, additive: bool) {
+        if !additive {
+            self.sel.clear();
+        }
+        for it in crate::cadgeom::in_window(&self.items, a, b) {
+            let id = jv::to_string(it.get("id"));
+            if !id.is_empty() && !self.sel.iter().any(|x| *x == id) {
+                self.sel.push(id);
+            }
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.sel.clear();
+    }
+
+    /// `geomSelected()`: the picked items in the sheet's order.
+    pub fn selected(&self) -> Vec<Value> {
+        self.items
+            .iter()
+            .filter(|i| {
+                let id = jv::to_string(i.get("id"));
+                !id.is_empty() && self.sel.iter().any(|s| *s == id)
+            })
+            .cloned()
+            .collect()
+    }
+
+    /// `geomKind(item)`: the measure kind of the active item — its own `linear` or `area` type, else a second condition
+    /// it takes — or None.
+    pub fn kind_of(it: Option<&Value>) -> Option<&'static str> {
+        let it = it?;
+        match jv::str(it.get("type")) {
+            Some("linear") => Some("linear"),
+            Some("area") => Some("area"),
+            _ => {
+                let ks = crate::model::kinds_of(Some(it));
+                if ks.iter().any(|k| k == "area") {
+                    Some("area")
+                } else if ks.iter().any(|k| k == "linear") {
+                    Some("linear")
+                } else {
+                    None
+                }
+            }
+        }
+    }
+
+    /// `marksFor(sel, kind)`: the marks the picked objects make (a run for each line/arc/polyline, an outline for each
+    /// closed shape), with the skipped and approximate counts.
+    pub fn marks(&self, kind: &str) -> Value {
+        crate::cadgeom::marks_for(&self.selected(), kind)
+    }
+
+    /// `totals(sel, kind)`: the picked objects' length or area in the drawing's own units.
+    pub fn totals(&self, kind: &str) -> Value {
+        crate::cadgeom::totals(&self.selected(), kind)
+    }
+
+    /// `addGeometry()`: the picked objects as marks of the active item on `sheet`, in one undo step.
+    pub fn add_marks(
+        &self,
+        tk: &mut crate::model::Takeoff,
+        sheet: &str,
+        item: &str,
+        kind: &str,
+        label: &str,
+        area: Option<&str>,
+    ) -> Result<Vec<String>, String> {
+        let r = self.marks(kind);
+        let list: Vec<Value> = jv::arr(r.get("list"))
+            .map(|l| {
+                l.iter()
+                    .map(|m| {
+                        let mut x = m.clone();
+                        if let Some(o) = x.as_object_mut() {
+                            o.insert("sheet".into(), Value::String(sheet.to_string()));
+                            if let Some(a) = area {
+                                o.insert("area".into(), Value::String(a.to_string()));
+                            }
+                        }
+                        x
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        if list.is_empty() {
+            return Ok(Vec::new());
+        }
+        tk.add_marks(item, &list, Some(label), Some(kind))
+    }
+}
+
 /// The layer panel's rows: the drawing's layers plus the layers the sheet's objects use, sorted naturally.
 pub fn layer_names(set: &Value, sheet_index: usize) -> Vec<String> {
     let cad = set.get("cad").unwrap_or(&Value::Null);

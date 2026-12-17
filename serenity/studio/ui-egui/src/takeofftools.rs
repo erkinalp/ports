@@ -5,6 +5,7 @@
 
 use cc_takeoff::geom::P;
 use cc_takeoff::i18n::{F, t, tf};
+use cc_takeoff::jv;
 use cc_takeoff::model::{QOpts, Takeoff, quantities, sheet_key};
 use egui::{Color32, Pos2, RichText};
 use serde_json::{Map, Value, json};
@@ -42,6 +43,12 @@ pub struct TakeoffMode {
     pub qty_mode: String,
     /// the CAD "Count from the drawing" dialog (`takeoffcad.rs`)
     pub cad: crate::takeoffcad::CadUi,
+    /// "Pick lines" (`cad-geom-ui.js`): the sheet's measurable geometry and the picked ids
+    pub geom: cc_takeoff::cad_ui::GeomTool,
+    /// the open drawing's set and sheet index for the geometry pick tool (set by PdfView::sync_takeoff)
+    pub geom_cad: Option<(Value, usize)>,
+    /// the geometry window being dragged (primary press → release)
+    pub geom_box: Option<([f64; 2], [f64; 2])>,
     /// arc mode (R), the pending point on the curve of the 3-Point arc being clicked, the chosen method (the ten
     /// `cc_markup::arc_tool` methods for runs / areas / cut-outs), the inputs given to it so far (sheet points or
     /// numbers) and the handedness of the view's user space (+1 / -1)
@@ -220,6 +227,9 @@ impl TakeoffMode {
             tagqty: crate::takeofftagqty::TagQtyUi::default(),
             qty_mode: "item".into(),
             cad: crate::takeoffcad::CadUi::default(),
+            geom: cc_takeoff::cad_ui::GeomTool::default(),
+            geom_cad: None,
+            geom_box: None,
             arc_method: "3P".into(),
             arc_got: Vec::new(),
             arc_sign: 1.0,
@@ -438,6 +448,145 @@ impl TakeoffMode {
         }
     }
 
+    /// `geomWindow(a, b, additive)`: the picked objects inside the window join the geometry pick.
+    pub fn geom_window(&mut self, sheet: &str, a: [f64; 2], b: [f64; 2], additive: bool) {
+        if self.tool != "cadgeom" {
+            return;
+        }
+        if let Some((set, idx)) = self.geom_cad.clone() {
+            self.geom.refresh(&set, idx, sheet);
+            self.geom.window(&json!({ "x": a[0], "y": a[1] }), &json!({ "x": b[0], "y": b[1] }), additive);
+        }
+    }
+
+    /// `addGeometry()`: the picked objects as marks of the active item (one undo step), with the measured total in the
+    /// status line; the first new mark is selected and the pick is cleared.
+    pub fn add_geometry(&mut self, sheet: &str) {
+        use cc_takeoff::cad_ui::GeomTool;
+        let Some(item_id) = self.item.clone() else {
+            self.message = t("cad.geom.item");
+            return;
+        };
+        let Some(it) = self.tk.item(&item_id).cloned() else {
+            self.message = t("cad.geom.item");
+            return;
+        };
+        let Some(kind) = GeomTool::kind_of(Some(&it)) else {
+            self.message = t("cad.geom.item");
+            return;
+        };
+        let Some(fpu) = self.ft_per_unit(sheet) else {
+            self.message = t("tool.err.noscale.measure");
+            return;
+        };
+        let r = self.geom.marks(kind);
+        let list_n = jv::arr(r.get("list")).map_or(0, Vec::len);
+        if list_n == 0 {
+            self.message = t(if kind == "area" { "cad.geom.none.area" } else { "cad.geom.none.linear" });
+            return;
+        }
+        let name = jv::str(it.get("name")).unwrap_or("").to_string();
+        let label = tf("cad.geom.undo", &[("n", F::N(list_n as f64)), ("item", F::S(name.clone()))]);
+        let area = self.cur_area.clone().filter(|a| self.tk.area(a).is_some());
+        match self.geom.add_marks(&mut self.tk, sheet, &item_id, kind, &label, area.as_deref()) {
+            Ok(ids) if !ids.is_empty() => {
+                let mut qty = 0.0f64;
+                for id in &ids {
+                    if let Some(m) = self.tk.mark(id).cloned()
+                        && let Some(ms) = cc_takeoff::model::measure_mark(&m, fpu, Some(&it))
+                    {
+                        match ms {
+                            cc_takeoff::model::Measure::Area { area_sqft, .. } if kind == "area" => qty += area_sqft,
+                            cc_takeoff::model::Measure::Linear { length_ft, .. } if kind == "linear" => qty += length_ft,
+                            _ => {}
+                        }
+                    }
+                }
+                let qty_text = if kind == "area" {
+                    format!("{} sq ft", cc_takeoff::units::fixed(qty, 2))
+                } else {
+                    cc_takeoff::units::format_ft_in(qty, 16.0)
+                };
+                let approx = jv::num(r.get("approx")).unwrap_or(0.0);
+                let mut msg = tf("cad.geom.done", &[("n", F::N(ids.len() as f64)), ("item", F::S(name)), ("qty", F::S(qty_text))]);
+                if approx > 0.0 {
+                    msg.push(' ');
+                    msg.push_str(&tf("cad.geom.approx", &[("n", F::N(approx))]));
+                }
+                self.message = msg;
+                self.geom.clear();
+                self.set_sel(ids.first().cloned());
+            }
+            Ok(_) => {}
+            Err(e) => self.message = e,
+        }
+    }
+
+    /// `renderGeomBar()` + `addGeometry`: the "Pick lines" bar in the Takeoff panel — what is picked, its total, the
+    /// skipped/approximate notes and Add / Clear.
+    pub fn geom_bar(&mut self, ui: &mut egui::Ui, t: &Tokens, sheet: &str) {
+        use cc_takeoff::cad_ui::GeomTool;
+        if self.tool != "cadgeom" {
+            return;
+        }
+        let Some(item) = self.item.as_deref().and_then(|i| self.tk.item(i)).cloned() else { return };
+        let name = jv::str(item.get("name")).unwrap_or("").to_string();
+        let kind = GeomTool::kind_of(Some(&item));
+        ui.separator();
+        if self.geom.sel.is_empty() {
+            let key = if kind == Some("area") { "cad.geom.hint.area" } else { "cad.geom.hint.linear" };
+            ui.label(RichText::new(tf(key, &[("item", F::S(name.clone()))])).small().color(t.text_dim));
+        } else if let Some(k) = kind {
+            let marks = self.geom.marks(k);
+            let n = jv::arr(marks.get("list")).map_or(0, Vec::len) as f64;
+            let mut line = String::new();
+            if let Some(fpu) = self.ft_per_unit(sheet) {
+                let tot = self.geom.totals(k);
+                if k == "area" {
+                    let area = jv::num(tot.get("area")).unwrap_or(0.0) * fpu * fpu;
+                    line =
+                        tf("cad.geom.sel.area", &[("n", F::N(n)), ("area", F::S(format!("{} sq ft", cc_takeoff::units::fixed(area, 2))))]);
+                } else {
+                    let len = jv::num(tot.get("len")).unwrap_or(0.0) * fpu;
+                    line = tf("cad.geom.sel.linear", &[("n", F::N(n)), ("len", F::S(cc_takeoff::units::format_ft_in(len, 16.0)))]);
+                }
+            }
+            let skipped = marks.get("skipped");
+            let open = jv::num(skipped.and_then(|s| s.get("open"))).unwrap_or(0.0);
+            let hatch = jv::num(skipped.and_then(|s| s.get("hatch"))).unwrap_or(0.0);
+            let approx = jv::num(marks.get("approx")).unwrap_or(0.0);
+            if open > 0.0 {
+                line.push(' ');
+                line.push_str(&tf("cad.geom.left.open", &[("n", F::N(open))]));
+            }
+            if hatch > 0.0 {
+                line.push(' ');
+                line.push_str(&tf("cad.geom.left.hatch", &[("n", F::N(hatch))]));
+            }
+            if approx > 0.0 {
+                line.push(' ');
+                line.push_str(&tf("cad.geom.approx", &[("n", F::N(approx))]));
+            }
+            if !line.is_empty() {
+                ui.label(RichText::new(line).small().color(t.text_dim));
+            }
+        }
+        let n_add = kind.map_or(0, |k| jv::arr(self.geom.marks(k).get("list")).map_or(0, Vec::len));
+        ui.horizontal(|ui| {
+            let label = tf("cad.geom.add", &[("n", F::N(n_add as f64)), ("item", F::S(name.clone()))]);
+            if ui.add_enabled(n_add > 0, crate::shell::Btn::new(label)).clicked() {
+                self.add_geometry(sheet);
+            }
+            let can_clear = !self.geom.sel.is_empty();
+            if ui.add_enabled(can_clear, crate::shell::Btn::new(cc_takeoff::i18n::t("cad.geom.clear"))).clicked() {
+                self.geom.clear();
+            }
+        });
+        if self.geom.truncated {
+            ui.label(RichText::new(cc_takeoff::i18n::t("cad.count.truncated")).small().color(t.text_dim));
+        }
+    }
+
     /// The kind of thing the tool draws: the current item's type for Draw (linear, area, count), cutout, circle,
     /// cutcircle, a markup tool (note, cloud, highlight), or None (Select).
     pub(crate) fn tool_kind(&self) -> Option<String> {
@@ -465,6 +614,14 @@ impl TakeoffMode {
     /// `click` with Shift held (Select: add to or take out of the selection).
     pub fn click_mod(&mut self, sheet: &str, p: [f64; 2], shift: bool) {
         let p = P::new(p[0], p[1]);
+        if self.tool == "cadgeom" {
+            if let Some((set, idx)) = self.geom_cad.clone() {
+                self.geom.refresh(&set, idx, sheet);
+                let tol = self.upx(crate::takeoffedit::HIT);
+                self.geom.click(&json!({ "x": p.x, "y": p.y }), tol, shift);
+            }
+            return;
+        }
         if self.cmp.as_ref().is_some_and(|c| c.align.is_some()) {
             self.align_pick(p);
             return;
@@ -854,6 +1011,7 @@ impl TakeoffMode {
                     Tool::new("3d", "box", tr("d3.button")).tip(tr("d3.button.title")),
                     Tool::new("tagqty", "tag", tr("eg915.tool")).tip(tr("eg915.tool.title")),
                     Tool::new("cadcount", "collection", tr("input.lbl.ribbon.cadcount")).tip(tr("cad.count.needs")),
+                    Tool::new("cadgeom", "bounding-box", tr("input.lbl.ribbon.cadgeom")).tip(tr("help.cadgeom")).on(self.tool == "cadgeom"),
                 ],
             },
             ToolGroup { label: tr("group.edit"), tools: edit },
@@ -906,6 +1064,9 @@ impl TakeoffMode {
             "3d" => self.want_3d = true,
             "tagqty" => self.tagqty.open = true,
             "cadcount" => self.cad.open = true,
+            "cadgeom" => {
+                self.set_tool("cadgeom");
+            }
             "live" => self.want_live = true,
             _ => {}
         }

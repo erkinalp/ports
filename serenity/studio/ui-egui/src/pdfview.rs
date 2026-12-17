@@ -492,6 +492,14 @@ impl PdfView {
         self.takeoff.open_files = self.files().into_iter().map(|f| f.hash().to_string()).collect();
         self.takeoff.cur_sheet = self.takeoff.sheet(self.page);
         self.takeoff.px = 1.0 / self.zoom;
+        // the drawing's set for "Pick lines" (cad-geom-ui.js), collected when the sheet or layer panel changed
+        self.takeoff.geom_cad = self.cur.cad.clone().map(|s| (s, self.page));
+        if self.takeoff.tool == "cadgeom"
+            && let Some((set, idx)) = self.takeoff.geom_cad.clone()
+        {
+            let key = self.takeoff.sheet(idx);
+            self.takeoff.geom.refresh(&set, idx, &key);
+        }
     }
 
     /// Make one of the other files the open one (its first sheet).
@@ -885,39 +893,71 @@ impl PdfView {
                 self.takeoff.snap.hit = None;
             }
             crate::takeoffsnap::keys(self, ui);
-            if resp.drag_started_by(egui::PointerButton::Primary) {
-                // a corner (or an arc's middle) of the selected mark is grabbed where the press began
-                let at = ui.input(|i| i.pointer.press_origin()).or_else(|| resp.interact_pointer_pos());
-                self.takeoff.drag = match at {
-                    Some(o) if self.takeoff.tool == "select" && self.takeoff.paste.is_none() => {
-                        self.takeoff.handle_at(&key, self.to_pdf(origin, o))
+            if self.takeoff.tool == "cadgeom" {
+                // 0.7 TD.4: a click picks / unpicks the object under it; a drag boxes a window of objects
+                if resp.drag_started_by(egui::PointerButton::Primary) {
+                    if let Some(o) = ui.input(|i| i.pointer.press_origin()).or_else(|| resp.interact_pointer_pos()) {
+                        let q = self.to_pdf(origin, o);
+                        self.takeoff.geom_box = Some((q, q));
                     }
-                    _ => None,
-                };
-            }
-            if self.takeoff.drag.is_some() && resp.dragged_by(egui::PointerButton::Primary) {
-                if let Some(p) = resp.interact_pointer_pos() {
+                } else if resp.dragged_by(egui::PointerButton::Primary) {
+                    if let (Some(p), Some((a, _))) = (resp.interact_pointer_pos(), self.takeoff.geom_box) {
+                        self.takeoff.geom_box = Some((a, self.to_pdf(origin, p)));
+                    }
+                } else if resp.drag_stopped() {
+                    if let Some((a, b)) = self.takeoff.geom_box.take() {
+                        let dx = (a[0] - b[0]) * self.zoom;
+                        let dy = (a[1] - b[1]) * self.zoom;
+                        if dx.hypot(dy) > 6.0 {
+                            self.takeoff.geom_window(&key, a, b, shift);
+                        } else {
+                            self.takeoff.click_mod(&key, a, shift);
+                        }
+                    }
+                } else if resp.clicked()
+                    && let Some(p) = resp.interact_pointer_pos()
+                {
                     let raw = self.to_pdf(origin, p);
                     let q = self.tk_point_for(raw, shift);
-                    self.takeoff.drag_to(q);
+                    self.takeoff.click_mod(&key, q, shift);
+                } else if resp.secondary_clicked() {
+                    self.takeoff.set_tool("select");
                 }
-            } else if resp.dragged() {
-                self.pan += resp.drag_delta();
-            }
-            if resp.drag_stopped() && self.takeoff.drag.is_some() {
-                self.takeoff.commit_drag();
-            } else if resp.double_clicked() {
-                if self.takeoff.mid.is_none() {
+            } else {
+                if resp.drag_started_by(egui::PointerButton::Primary) {
+                    // a corner (or an arc's middle) of the selected mark is grabbed where the press began
+                    let at = ui.input(|i| i.pointer.press_origin()).or_else(|| resp.interact_pointer_pos());
+                    self.takeoff.drag = match at {
+                        Some(o) if self.takeoff.tool == "select" && self.takeoff.paste.is_none() => {
+                            self.takeoff.handle_at(&key, self.to_pdf(origin, o))
+                        }
+                        _ => None,
+                    };
+                }
+                if self.takeoff.drag.is_some() && resp.dragged_by(egui::PointerButton::Primary) {
+                    if let Some(p) = resp.interact_pointer_pos() {
+                        let raw = self.to_pdf(origin, p);
+                        let q = self.tk_point_for(raw, shift);
+                        self.takeoff.drag_to(q);
+                    }
+                } else if resp.dragged() {
+                    self.pan += resp.drag_delta();
+                }
+                if resp.drag_stopped() && self.takeoff.drag.is_some() {
+                    self.takeoff.commit_drag();
+                } else if resp.double_clicked() {
+                    if self.takeoff.mid.is_none() {
+                        self.takeoff.finish(&key);
+                    }
+                } else if resp.clicked()
+                    && let Some(p) = resp.interact_pointer_pos()
+                {
+                    let raw = self.to_pdf(origin, p);
+                    let q = self.tk_point_for(raw, shift);
+                    self.takeoff.click_mod(&key, q, shift);
+                } else if resp.secondary_clicked() {
                     self.takeoff.finish(&key);
                 }
-            } else if resp.clicked()
-                && let Some(p) = resp.interact_pointer_pos()
-            {
-                let raw = self.to_pdf(origin, p);
-                let q = self.tk_point_for(raw, shift);
-                self.takeoff.click_mod(&key, q, shift);
-            } else if resp.secondary_clicked() {
-                self.takeoff.finish(&key);
             }
             if !ui.ctx().egui_wants_keyboard_input() && self.takeoff.snap.typein.is_none() {
                 let (enter, esc, e, r) = ui.input(|i| {
@@ -931,6 +971,9 @@ impl PdfView {
                 });
                 if enter && !self.takeoff.pts.is_empty() {
                     self.takeoff.finish(&key);
+                }
+                if enter && self.takeoff.tool == "cadgeom" {
+                    self.takeoff.add_geometry(&key);
                 }
                 if esc {
                     self.takeoff.escape();
@@ -1336,6 +1379,7 @@ impl PdfView {
         let size = self.cur.pages.get(self.page).map(page_size_of);
         self.takeoff_cad_layers(ui, t);
         self.takeoff.panel(ui, t, &key, uu, size.as_ref());
+        self.takeoff.geom_bar(ui, t, &key);
         self.takeoff.bids_row(ui, t);
         self.signoff_row(ui, t);
         ui.separator();

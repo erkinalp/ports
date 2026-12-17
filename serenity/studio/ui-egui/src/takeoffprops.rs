@@ -1232,6 +1232,36 @@ impl TakeoffMode {
     pub fn set_tool(&mut self, tool: &'static str) -> bool {
         self.end_paste(true);
         let sheet = self.cur_sheet.clone();
+        if tool == "cadgeom" {
+            // 0.7 TD.4: needs a drawing's sheet, a scale and a linear or area item
+            if self.geom_cad.is_none() {
+                self.message = t("cad.count.needs");
+                return false;
+            }
+            if self.ft_per_unit(&sheet).is_none() {
+                self.message = t("tool.err.noscale.measure");
+                return false;
+            }
+            let ok = self
+                .item
+                .as_deref()
+                .and_then(|i| self.tk.item(i))
+                .is_some_and(|it| cc_takeoff::cad_ui::GeomTool::kind_of(Some(it)).is_some());
+            if !ok {
+                self.message = t("cad.geom.item");
+                return false;
+            }
+            self.cancel_draft();
+            self.geom.clear();
+            self.geom_box = None;
+            self.tool = "cadgeom";
+            self.message = t("help.cadgeom");
+            return true;
+        }
+        if self.tool == "cadgeom" {
+            self.geom.clear();
+            self.geom_box = None;
+        }
         let kind = if tool == "draw" { self.item_type() } else { Some(tool.to_string()) };
         let Some(kind) = kind else {
             self.message = t("tool.err.item");

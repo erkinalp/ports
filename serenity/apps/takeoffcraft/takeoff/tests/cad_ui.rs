@@ -157,3 +157,48 @@ fn shapes_inside_blocks_are_limited_to_the_sheet_and_layers_toggle() {
     assert!(!has_override(&s, "E-LITE"));
     assert!(has_override(&off, "E-LITE"));
 }
+
+#[test]
+fn the_geometry_pick_tool_collects_picks_and_marks() {
+    let s: Value = serde_json::from_str(include_str!("data/cadgeom_set.json")).unwrap_or(Value::Null);
+    let mut g = GeomTool::new();
+    g.refresh(&s, 0, "h:0");
+    assert_eq!(g.items.len(), 14);
+    assert!(g.sel.is_empty());
+    // pick an object by clicking one of its points; a second click takes it out again
+    let first = g.items.first().cloned().unwrap_or(Value::Null);
+    let p = first.get("pts").and_then(Value::as_array).and_then(|a| a.first()).cloned().unwrap_or(json!({ "x": 0, "y": 0 }));
+    g.click(&p, 2.0, false);
+    let n = g.sel.len();
+    assert!(n > 0);
+    g.click(&p, 2.0, false);
+    assert_eq!(g.sel.len(), n.saturating_sub(1));
+    // a window takes everything inside it
+    g.window(&json!({ "x": -1e6, "y": -1e6 }), &json!({ "x": 1e6, "y": 1e6 }), false);
+    assert_eq!(g.sel.len(), 14);
+    let m = g.marks("linear");
+    assert!(jv::arr(m.get("list")).is_some_and(|l| !l.is_empty()));
+    assert!(jv::num(g.totals("linear").get("len")).unwrap_or(0.0) > 0.0);
+    // the active item's kind
+    assert_eq!(GeomTool::kind_of(Some(&json!({ "type": "linear" }))), Some("linear"));
+    assert_eq!(GeomTool::kind_of(Some(&json!({ "type": "area" }))), Some("area"));
+    assert_eq!(GeomTool::kind_of(Some(&json!({ "type": "count" }))), None);
+    // add the picked objects to a takeoff item in one undo step
+    let o = |v: Value| v.as_object().cloned().unwrap_or_default();
+    let mut t = cc_takeoff::model::Takeoff::default();
+    let item = t.add_item(&o(json!({ "name": "Lines", "type": "linear" }))).unwrap_or(None).unwrap_or_default();
+    let ids = g.add_marks(&mut t, "h:0", &item, "linear", "Take objects from the drawing: Lines", None).unwrap_or_default();
+    assert!(!ids.is_empty());
+    assert!(t.marks().iter().all(|mk| jv::str(mk.get("sheet")) == Some("h:0")));
+    assert_eq!(t.marks().len(), ids.len());
+    assert!(t.undo().is_some());
+    assert_eq!(t.marks().len(), 0);
+    // a layer panel change collects the sheet again and clears the pick
+    g.click(&p, 2.0, false);
+    let mut s2 = s.clone();
+    if let Some(cad) = s2.get_mut("cad") {
+        cad["layerOverride"] = json!({ "A-WALL": false });
+    }
+    g.refresh(&s2, 0, "h:0");
+    assert!(g.sel.is_empty());
+}
