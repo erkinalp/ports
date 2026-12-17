@@ -1065,3 +1065,124 @@ pub fn thumb_payload(img: &[u8], w: f64, h: f64) -> Value {
 pub fn help_payload(on: bool) -> Value {
     json!({ "k": "H", "on": if on { 1 } else { 0 } })
 }
+
+/// The class room controller's state and mode transitions.
+pub struct ClassCtl {
+    pub mode: &'static str,
+    pub pk: Option<String>,
+    pub looking: String,
+    pub helping: bool,
+    pub helper_on: bool,
+    pub big: bool,
+    pub store: ClassStore,
+    pub sealed: SealedEdits,
+    pub t_applied: f64,
+    pub snap_id: f64,
+    pub last_cls: Option<Value>,
+    pub host_name: String,
+}
+
+impl Default for ClassCtl {
+    fn default() -> Self {
+        ClassCtl {
+            mode: "off", pk: None, looking: String::new(), helping: false, helper_on: false, big: false,
+            store: ClassStore::default(), sealed: SealedEdits::default(), t_applied: 0.0, snap_id: 0.0,
+            last_cls: None, host_name: String::new(),
+        }
+    }
+}
+
+impl ClassCtl {
+    pub fn start(&mut self, role: &str, students: usize) -> Result<(), &'static str> {
+        if self.mode == "host" {
+            return Ok(());
+        }
+        can_start(role, students)?;
+        self.mode = "host";
+        self.store.clear();
+        Ok(())
+    }
+
+    pub fn end(&mut self) {
+        self.back_to_class();
+        self.mode = "off";
+    }
+
+    pub fn enter_pending(&mut self, pk: Option<String>, host_name: &str) {
+        if self.mode != "off" {
+            return;
+        }
+        self.mode = "pending";
+        self.pk = pk;
+        self.host_name = host_name.to_string();
+    }
+
+    pub fn accept(&mut self) -> bool {
+        if self.mode != "pending" {
+            return false;
+        }
+        self.mode = "in";
+        self.sealed.ops_sent = 0.0;
+        self.sealed.t_count = 0.0;
+        self.t_applied = 0.0;
+        self.sealed.since_snap = 0.0;
+        self.sealed.thumb_dirty = true;
+        true
+    }
+
+    pub fn leave(&mut self) {
+        self.mode = "left";
+    }
+
+    pub fn look_in(&mut self, r: &str) -> Result<(), &'static str> {
+        if self.mode != "host" {
+            return Err("mode");
+        }
+        let room = self.store.rooms.get(r).ok_or("nocopy")?;
+        if room.big {
+            return Err("big");
+        }
+        if self.store.copy(r).is_null() {
+            return Err("nocopy");
+        }
+        if !self.looking.is_empty() && self.looking != r {
+            self.back_to_class();
+        }
+        self.looking = r.to_string();
+        self.helping = false;
+        Ok(())
+    }
+
+    pub fn back_to_class(&mut self) {
+        if self.looking.is_empty() {
+            return;
+        }
+        self.helping = false;
+        self.looking.clear();
+    }
+
+    pub fn help_on(&mut self, r: &str) -> Option<Value> {
+        if self.mode != "host" || self.looking != r || !self.store.rooms.contains_key(r) {
+            return None;
+        }
+        self.helping = true;
+        Some(help_payload(true))
+    }
+
+    pub fn help_off(&mut self) -> Option<Value> {
+        if !self.helping {
+            return None;
+        }
+        self.helping = false;
+        if self.store.rooms.contains_key(&self.looking) { Some(help_payload(false)) } else { None }
+    }
+
+    pub fn publish(&mut self, force: bool, have_cls: Option<&Value>) -> Option<Value> {
+        let cls = presence_cls(self.mode, self.pk.as_deref(), self.big);
+        if !publish_needed(force, cls.as_ref(), self.last_cls.as_ref(), have_cls) {
+            return None;
+        }
+        self.last_cls = cls.clone();
+        Some(cls.unwrap_or(Value::Null))
+    }
+}
