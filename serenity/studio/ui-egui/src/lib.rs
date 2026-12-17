@@ -113,6 +113,7 @@ pub mod markupfield;
 pub mod markupfind;
 pub mod markupissues;
 pub mod markuplive;
+pub mod markupmyobj;
 pub mod markupplus;
 pub mod markupprops;
 pub mod markupslip;
@@ -311,6 +312,10 @@ pub struct Services {
     /// `fetched`. None = this host cannot fetch.
     pub fetch: Option<Fetch>,
     pub fetched: Option<Arc<Mutex<Vec<Fetched>>>>,
+    /// My objects' HTTP transport (desktop / web); None = the library cannot be reached unless the panel's base URL is set.
+    pub myobjects: Option<Box<dyn crate::markupmyobj::Transport>>,
+    /// My objects' Use hook (MarkupCraft's "Stamp it"): the open PDF, the card, the preview text → status line.
+    pub myobjects_use: Option<crate::markupmyobj::UseFn>,
     /// values shared with this user's other windows (see [`SharedStore`]); None = this window keeps them to itself
     pub store: Option<SharedStore>,
 }
@@ -609,6 +614,8 @@ pub struct UiApp {
     /// what MarkupCraft keeps between runs (the tool chest, the picture and signature, tool settings): the desktop
     /// app reads and writes it as `markupcraft.json`
     pub mc_prefs: serde_json::Value,
+    /// MarkupCraft's My objects panel (my-objects.js mountMyObjects)
+    pub myobj: markupmyobj::MyObjPanel,
     /// what CivilCraft keeps between runs (Settings › CivilCraft, the mass haul factor; 0.5: localStorage)
     pub cv_prefs: serde_json::Value,
     /// Settings › DetailCraft kept between runs (detailcraft.js `detailcraft.settings`; in the app's settings file)
@@ -786,6 +793,7 @@ impl Default for UiApp {
             live_cad_lids: cadlive::Lids::default(),
             zone: cc_clock::Zone::System,
             mc_prefs: serde_json::Value::Null,
+            myobj: markupmyobj::MyObjPanel::default(),
             cv_prefs: serde_json::Value::Null,
             dc_prefs: serde_json::Value::Null,
             tk_snap: (true, false),
@@ -2816,6 +2824,8 @@ impl UiApp {
         bimlib::sync(self);
         bimres::sync(self);
         bimlib::window(self, &ctx);
+        markupmyobj::sync(self);
+        markupmyobj::window(self, &ctx);
         bimsheets::dialog(self, &ctx);
         bimequip::windows(self, &ctx);
         parpanel::window(self, &ctx);

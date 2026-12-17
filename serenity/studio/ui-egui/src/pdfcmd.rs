@@ -93,6 +93,10 @@
 //!   record:ID | record-cancel | record-save:{json} | record-remove:ID | issue-remove:ID | mark | export | csv |
 //!   import-json:TEXT | import:PATH: the Issues panel and issues-markup glue over `cc_markup::issuelog` (the history
 //!   is kept per open set; the PDF shell is not written yet).
+//! - `markup.myobjects` name = open | close | refresh | keep | signout | signin | remove-no | search:<TEXT> |
+//!   token:<ccu_…> | remove:<UUID> | remove-yes:<UUID> | move:<UUID>|<FOLDER> | use:<UUID> |
+//!   folder:new:<PARENT>|<NAME> | folder:rename:<PATH>|<NAME> | folder:move:<FROM>|<INTO> | folder:remove:<PATH> |
+//!   base:<http://host:port> (MarkupCraft's My objects panel: list, folders, Keep a file, Remove, Stamp it).
 
 use crate::{Params, UiApp};
 
@@ -107,6 +111,9 @@ fn pt(spec: &str, what: &str) -> Result<[f64; 2], String> {
 /// Run one of the sheet view's commands.
 pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
     let name = params.name.clone().unwrap_or_default();
+    if id == "markup.myobjects" {
+        return crate::markupmyobj::run(app, &name);
+    }
     if id == "markup.save" {
         // Save marked-up PDF through the host's save
         let now = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64);
