@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Follow view/tick, done (FP14.markupcraft.170).** Markup FollowView + tick; lib check clean. Open: buttons/chip.
 - **Follow tracker engine, done (FP14.markupcraft.169).** `FollowView`/`FollowTracker`; lib check clean. Open: UI view/buttons/timers.
 - **Shell preserved on save, done (FP14.markupcraft.168).** `PdfFile.shell` read/passed; lib check clean. Open: shell UI wiring.
 - **MarkupCraftShell persistence, done (FP14.markupcraft.167).** Info read/write; test passes. Open: UI wiring.
