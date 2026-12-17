@@ -4,6 +4,16 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room presence and snapshot cadence
+
+- **Class room presence and snapshot cadence (FP14.takeoffcraft.194).** `live_classroom::{presence_cls, publish_needed,
+  maybe_snapshot, SnapshotPlan, snapshot_plan}` are the controller's cadence helpers of `live-classroom.js`: the `cls`
+  presence (host `{pk, on: 1}`, student `{pk, ok, big}`), whether `publish(force)` must send (forced, or the cls differs
+  from the last sent / the session's presence), whether `maybeSnapshot` fires at `SNAP_EVERY` edits (resetting the
+  count), and `sendSnapshot`'s plan — a raw snapshot over `MAX_COPY` is too big (no pieces, id not spent), else
+  deflated (zlib) over 4096 bytes, split into at most `CHUNK`-byte pieces with the next id, `of`, `upto` and `tj`. A new
+  live_classroom test (10 pass). `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room snapshot inflate
 
 - **Class room snapshot inflate (FP14.takeoffcraft.193).** `live_classroom::finish_snapshot` is `finishSnapshot` of
