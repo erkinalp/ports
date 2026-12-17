@@ -217,3 +217,16 @@ fn people_list_who_and_follow_words() {
     assert!(person_follow_label(true).contains("Stop"));
     assert!(person_follow_label(false).contains("Follow"));
 }
+
+#[test]
+fn camera_glyph_rotates_its_box_lens_and_line() {
+    use cc_markup::live_presence::camera_glyph;
+    let g = camera_glyph(&json!({"at": [10.0, 20.0], "dir": [0.0, 1.0], "line": 20.0})).unwrap();
+    assert!(g["body"].is_array() && g["lens"].is_array());
+    let line = g["line"][1].as_array().unwrap();
+    assert!((line[0].as_f64().unwrap() - 10.0).abs() < 1e-9);
+    assert_eq!(line[1], json!(40.0));
+    let g2 = camera_glyph(&json!({"at": [10.0, 20.0], "dir": [0.0, 1.0], "line": 10.0})).unwrap();
+    assert_eq!(g2["line"], json!(null));
+    assert_eq!(camera_glyph(&json!({})), None);
+}

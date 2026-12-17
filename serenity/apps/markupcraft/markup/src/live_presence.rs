@@ -634,3 +634,27 @@ pub fn person_who(row: &Value, me: bool) -> String {
 pub fn person_follow_label(following: bool) -> String {
     crate::i18n::t(if following { "live.class.stop" } else { "live.class.follow" }, &[])
 }
+
+/// `camera(m, …)`'s glyph: box (-9,-6)–(4,6), lens (4,-2)–(12,-6)–(12,6)–(4,2), and a line (12,0)–(line,0) when the
+/// direction is known and the line is longer than 13, all rotated by the direction around `at`.
+pub fn camera_glyph(m: &Value) -> Option<Value> {
+    let at = m.get("at").and_then(Value::as_array)?;
+    let at = [at.first()?.as_f64()?, at.get(1)?.as_f64()?];
+    let dir = m.get("dir").and_then(Value::as_array).and_then(|d| Some([d.first()?.as_f64()?, d.get(1)?.as_f64()?]));
+    let (c, s) = dir
+        .map(|d| {
+            let a = d[1].atan2(d[0]);
+            (a.cos(), a.sin())
+        })
+        .unwrap_or((1.0, 0.0));
+    let rot = |px: f64, py: f64| [at[0] + px * c - py * s, at[1] + px * s + py * c];
+    let body = [rot(-9.0, -6.0), rot(4.0, -6.0), rot(4.0, 6.0), rot(-9.0, 6.0)];
+    let lens = [rot(4.0, -2.0), rot(12.0, -6.0), rot(12.0, 6.0), rot(4.0, 2.0)];
+    let line = m
+        .get("line")
+        .and_then(Value::as_f64)
+        .filter(|l| *l > 13.0)
+        .filter(|_| dir.is_some())
+        .map(|l| [rot(12.0, 0.0), rot(l, 0.0)]);
+    Some(json!({ "body": body, "lens": lens, "line": line }))
+}
