@@ -574,6 +574,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Notes packing/adoption, done (FP14.markupcraft.98).** `pack_notes`/`adopt_blob` through the keychain; test passes.
+  Open: Notes tab/pasteboard UI and host file store.
 - **Note/private scope, done (FP14.markupcraft.97).** `Markup::scope` with clean/parse/write and is_* helpers; test
   passes. Open: Notes tab/pasteboard UI, packing/sealing and keychain wiring.
 - **Classroom crypto, done (FP14.markupcraft.96).** X25519 key pairs, HKDF pair keys and XChaCha20-Poly1305
