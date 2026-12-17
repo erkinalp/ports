@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave heartbeats
+
+- **Autosave heartbeats and live-session checks (FP14.takeoffcraft.163).** The takeoff's autosave writes a heartbeat
+  for this session each tick; the recovery offer now uses `live_sessions` (a session that beat within 45 s is alive)
+  and `orphans` (the newest 20 copies within 30 days kept, the rest removed), clears the heartbeats of stopped
+  sessions, and offers only the copies whose sessions are not running. `cargo check -p cc-ui-egui --lib` clean. Open:
+  the web store.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: recovery dialog
 
 - **Recovery dialog wired (FP14.takeoffcraft.162).** `takeoffrecover.rs` is TakeoffCraft's "Recover your work?" dialog:

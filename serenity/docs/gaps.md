@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Autosave heartbeats and live-session checks, done (FP14.takeoffcraft.163).** A heartbeat per tick; the offer keeps
+  the running sessions' copies out (45 s), prunes past 30 days / 20 per app and stopped heartbeats. Open: the web store.
+
 - **Recovery dialog wired, done (FP14.takeoffcraft.162).** `takeoffrecover.rs`: `autosave_offer` (orphan journal copies,
   newest first) and `recovery_window` (Recover/Discard/Discard all/Not now; Recover folds the journal, loads the
   project unsaved, removes the copy). Open: live-session checks and the web store.
