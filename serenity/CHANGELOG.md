@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: follow buttons
+
+- **Follow / Stop following buttons (FP14.takeoffcraft.183).** The Live window's TakeoffCraft people list has a Follow
+  button per person, reading Stop following for the person this window follows (`person_follow_label`), which pushes
+  `takeoff.live.follow <c>` or `takeoff.live.follow-stop`; `LiveView` gains `follow_person`/`follow_stop`/`following`
+  and `live::run` handles the two commands; `TkLive` drives `PdfView::follow` (`FollowTracker::follow`/`stop`). The
+  tracker is not ticked yet. `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: follow tracker
 
 - **Follow tracker (FP14.takeoffcraft.182).** `live_follow::FollowTracker` is `attachFollow`'s following state of
