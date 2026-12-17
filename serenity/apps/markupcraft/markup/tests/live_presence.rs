@@ -142,3 +142,27 @@ fn presence_overlay_lists_here_and_away_people() {
     assert_eq!(away[0].get("name").and_then(Value::as_str), Some("E"));
     assert_eq!(away[0].get("sp").and_then(Value::as_str), Some("other"));
 }
+
+#[test]
+fn presence_others_filters_and_overlay_state_eases() {
+    use cc_markup::live_presence::{OverlayState, presence_others};
+    let peers = vec![(2.0, json!({"name":"B"})), (4.0, json!({"name":"D","state":"gone"}))];
+    let presence = vec![
+        (1.0, json!({"sp":"s","cur":[1,2]})),
+        (2.0, json!({"sp":"s","cur":[3,4],"vw":{"k":"3d","e":[1,1,1],"t":[2,2,2]}})),
+        (4.0, json!({"sp":"s","cur":[5,6]})),
+    ];
+    let others = presence_others(Some(1.0), &presence, &peers);
+    assert_eq!(others.len(), 1);
+    assert_eq!(others[0].1.get("sp").and_then(|v| v.as_str()), Some("s"));
+    let mut st = OverlayState::default();
+    let rows = st.frame(&others, true, 70.0);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].1.get("c"), Some(&json!(2.0)));
+    let p = rows[0].1.get("point").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    assert!((p[0].as_f64().unwrap_or(0.0) - 3.0).abs() < 1e-9);
+    assert!(rows[0].1.get("cam").and_then(|v| v.get("e")).is_some());
+    let empty: Vec<(f64, Value)> = Vec::new();
+    let rows = st.frame(&empty, true, 70.0);
+    assert!(rows.is_empty() && st.shown.is_empty() && st.cams.is_empty());
+}
