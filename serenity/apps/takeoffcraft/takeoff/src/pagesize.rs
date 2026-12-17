@@ -246,3 +246,8 @@ pub fn size_name_orient(info: &PageSize, custom: &str, orient: &str) -> String {
         &[("name", crate::i18n::F::S(size_name(info, custom))), ("orient", crate::i18n::F::S(orient.to_string()))],
     )
 }
+
+/// The sheet bar's size label: `sizeNameOrient(z) + ' · ' + sizeText(z)` (`sheet-list-ui.js`'s `showSheet`).
+pub fn size_label(info: &PageSize, custom: &str, orient: &str) -> String {
+    format!("{} · {}", size_name_orient(info, custom, orient), size_text(info))
+}

@@ -1294,7 +1294,8 @@ impl PdfView {
     pub fn takeoff_panel(&mut self, ui: &mut egui::Ui, t: &Tokens) {
         let key = self.takeoff.sheet(self.page);
         let uu = self.cur.pages.get(self.page).map_or(1.0, |p| p.user_unit);
-        self.takeoff.panel(ui, t, &key, uu);
+        let size = self.cur.pages.get(self.page).map(page_size_of);
+        self.takeoff.panel(ui, t, &key, uu, size.as_ref());
         self.takeoff.bids_row(ui, t);
         self.signoff_row(ui, t);
         ui.separator();

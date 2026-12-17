@@ -915,8 +915,20 @@ impl TakeoffMode {
         }
     }
 
-    pub fn panel(&mut self, ui: &mut egui::Ui, t: &Tokens, sheet: &str, user_unit: f64) {
+    pub fn panel(&mut self, ui: &mut egui::Ui, t: &Tokens, sheet: &str, user_unit: f64, size: Option<&cc_takeoff::pagesize::PageSize>) {
         crate::shell::h(ui, t, &cc_takeoff::i18n::t("group.takeoff"));
+        // the sheet bar's size label (sheet-list-ui.js showSheet): "A4, portrait · 210 × 297 mm"
+        if let Some(z) = size {
+            let custom = cc_takeoff::i18n::t("psize.custom");
+            let orient = cc_takeoff::i18n::t(&format!("psize.orient.{}", z.orient));
+            let mut label = ui.label(RichText::new(cc_takeoff::pagesize::size_label(z, &custom, &orient)).small().color(t.text_dim));
+            if z.custom
+                && let Some(near) = z.near_name
+            {
+                label =
+                    label.on_hover_text(tf("psize.near", &[("name", F::S(near.to_string())), ("mm", F::N(z.near_delta.unwrap_or(0.0)))]));
+            }
+        }
         // scale
         let cur = self
             .tk

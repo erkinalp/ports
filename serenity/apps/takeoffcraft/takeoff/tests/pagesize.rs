@@ -114,4 +114,6 @@ fn size_names_use_the_named_or_custom_words() {
     assert_eq!(size_name(&custom, "Custom"), "Custom");
     let s = size_name_orient(&a4, "Custom", "Portrait");
     assert!(s.contains("A4") && s.contains("Portrait"));
+    let l = size_label(&a4, "Custom", "Portrait");
+    assert!(l.contains("A4") && l.contains("Portrait") && l.contains("210") && l.contains("297"), "{l}");
 }
