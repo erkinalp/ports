@@ -608,6 +608,9 @@ was not brought over at all. What landed, and what each item leaves open:
   viewpoint and snapshot; extensions.xsd carries the record TopicTypes and statuses; `field_export_bcf` and the
   `markup.record export:bcf` action are wired (Field tab button `rec.bcf`). 1 test (`tests/bcf_records.rs`). UI check
   pending on the host (rustc SIGSEGV/ICE).
+- **Help topics (0.12.1 + 0.14.0), done (FP14.markupcraft.75).** All 61 English help topics of MarkupCraft 0.14.0 are in
+  `studio/ui-egui/help/markupcraft/` and registered in `help_files.rs`; the 23 missing topics were copied unchanged
+  from the 0.14.0 reference. Open: the translated help catalogs.
 
 - **M.3, tasks: the pure model (0.8).** `cc_markup::tasks` is MarkupCraft 0.14.0's `tasks.js` so far: `clean_assignee`,
   `clean_element_state` (flat keys, short strings, numbers, booleans, null, a short list of numbers), `clean_link` (a

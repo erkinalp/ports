@@ -41,6 +41,14 @@ behaviour is the CadCraft JavaScript application this port derives from.
   `build_record_bcf` write RFI/Submittal/Daily-log topics with facts, comments, viewpoint and snapshot; extensions.xsd
   gains the record TopicTypes/statuses; the Field tab has the `rec.bcf` export and `markup.record` learns `export:bcf`.
   1 test (`tests/bcf_records.rs`). UI check pending on this host (rustc ICE/SIGSEGV).
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: the remaining help topics
+
+- **Help topics** (`app/help/*.md`, 0.12.1 + 0.14.0): the 23 English topics missing from `studio/ui-egui/help/markupcraft/`
+  (clean up and bring in, copy an area, draw an arc, field records, fill a form, follow in live, issues and revisions,
+  markups that act, merge markups, my objects, notes and pasteboard, page content, page sizes and paper names, redline
+  to revision, scroll pages, split view, voice notes and decisions, what changed in words, and the five what's-new
+  notes) are copied unchanged and registered in `studio/ui-egui/src/help_files.rs` (61 topics for the app). `cargo check
+  -p cc-ui-egui --lib` clean.
 
 ## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the mouse input profile
 
