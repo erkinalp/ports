@@ -131,6 +131,15 @@ impl ChunkJournal {
     pub fn commit_delta(&mut self, d: &DeltaOut) {
         commit_delta(&mut self.h, &d.taken);
     }
+    /// The document's `view` hook (`spec.view`): what of the state is cut (a state that keeps display settings or
+    /// caches), None to cut the state as it is.
+    pub fn set_view(&mut self, view: Option<Box<dyn Fn(&Value) -> Value>>) {
+        self.h.view = view;
+    }
+    /// The document's `revive` hook (`spec.revive`): a value after a chunk is parsed back into the state.
+    pub fn set_revive(&mut self, revive: Option<Box<dyn Fn(&str, Value, &Value) -> Value>>) {
+        self.h.revive = revive;
+    }
 }
 
 /// `objectJournal({ spec, get, identity, extras, meta })`: a journal for an object built on demand, with no undo history
@@ -173,6 +182,14 @@ impl ObjectJournal {
     pub fn delta(&mut self, obj: &Value, identity: &Value, extras: Option<&mut dyn FnMut(&mut ChunkHistory)>) -> Option<DeltaOut> {
         self.sync(obj, identity, extras);
         delta(&self.h, self.meta.as_ref())
+    }
+    /// The object's `view` hook (`spec.view`): what of the object is cut, None to cut it as it is.
+    pub fn set_view(&mut self, view: Option<Box<dyn Fn(&Value) -> Value>>) {
+        self.h.view = view;
+    }
+    /// The object's `revive` hook (`spec.revive`): a value after a chunk is parsed back into the state.
+    pub fn set_revive(&mut self, revive: Option<Box<dyn Fn(&str, Value, &Value) -> Value>>) {
+        self.h.revive = revive;
     }
 }
 

@@ -129,3 +129,45 @@ fn the_chunk_journal_runs_prepare_and_commits() {
     assert_eq!(stringify(&recovered), stringify(&st2));
     assert_eq!(recover_extras(&rec), vec![("x:pic".to_string(), "PIC".to_string())]);
 }
+
+#[test]
+fn the_journal_documents_set_their_view_and_revive_hooks() {
+    use cc_takeoff::journal::{ChunkJournal, ObjectJournal};
+    let spec = json!({ "arrays": { "items": "id" } });
+    // ObjectJournal: a cache the view leaves out is not a chunk and its edits make no delta
+    let mut j = ObjectJournal::new(spec.clone(), Some(json!({ "n": 1 })));
+    j.set_view(Some(Box::new(|s: &Value| -> Value {
+        let mut o = s.as_object().cloned().unwrap_or_default();
+        o.remove("cache");
+        Value::Object(o)
+    })));
+    let mut obj = json!({"name": "A", "items": [{"id": "a", "n": 1}], "cache": {"x": 1}});
+    let b = j.base(&obj, &json!(1), None);
+    assert!(
+        b.data["chunks"].as_array().is_some_and(|a| !a.iter().any(|c| c.get(0) == Some(&json!("k:cache")))),
+        "the view left the cache out of the base"
+    );
+    commit_base(&mut j.h, b.rev);
+    obj["cache"]["x"] = json!(2);
+    assert!(j.delta(&obj, &json!(1), None).is_none(), "a cache-only edit is no delta");
+    obj["name"] = json!("B");
+    let d = j.delta(&obj, &json!(1), None).unwrap_or_else(|| panic!("delta"));
+    assert_eq!(stringify(&d.data), r#"{"kind":"chunks-delta","v":1,"set":[["k:name","\"B\""]],"del":[]}"#);
+    // ChunkJournal: revive on undo through the history it holds
+    let mut h = ChunkHistory::new(spec, 200, 96e6, 20);
+    h.reset(&obj);
+    let mut cj = ChunkJournal::new(h, None);
+    cj.set_revive(Some(Box::new(|key: &str, v: Value, _s: &Value| -> Value {
+        if key == "k:name" { json!("revived") } else { v }
+    })));
+    let mut st = obj.clone();
+    let base_out = cj.base();
+    cj.commit_base(&base_out);
+    st["name"] = json!("C");
+    assert!(cj.h.commit(&st, "Rename", None, false).unwrap_or(None).is_some());
+    let d2 = cj.delta().unwrap_or_else(|| panic!("delta2"));
+    assert_eq!(d2.data["set"], json!([["k:name", "\"C\""]]));
+    cj.commit_delta(&d2);
+    assert_eq!(cj.h.undo(&mut st), Some("Rename".to_string()));
+    assert_eq!(st["name"], json!("revived"), "the revive hook ran when undo put the value back");
+}
