@@ -317,3 +317,16 @@ fn the_journal_picks_a_base_or_a_delta() {
     assert!(journal_epoch_changed(Some(&base), Some("1:2")));
     assert!(!journal_epoch_changed(Some(&no_epoch), None));
 }
+
+#[test]
+fn a_closed_document_is_clean_and_takes_no_more_changes() {
+    use cc_markup::autosave::DocState;
+    let mut d = DocState::default();
+    assert!(d.changed(100.0));
+    d.rename("Plan.pdf");
+    assert_eq!(d.name, "Plan.pdf");
+    let g = d.close();
+    assert!(d.closed && !d.dirty && d.first_dirty.is_none());
+    assert_eq!(d.generation, g);
+    assert!(!d.changed(200.0));
+}
