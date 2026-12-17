@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Class room ingest, done (FP14.takeoffcraft.189).** `Ingest`/`ingest` (student payloads: O/S/T/B); 5 live_classroom
+  tests pass. Open: the controller's routes/sealed edits and the panel widget. **Web storage `Kv` deferred** until a
+  replacement is decided with Richard.
+
 - **Class room wrapper helpers, done (FP14.takeoffcraft.188).** `is_own` and `validate_ops` (class ops judged by
   check_wire_ops alone; ordinary lists to the app's validate); 4 live_classroom tests pass. Open: the controller.
 

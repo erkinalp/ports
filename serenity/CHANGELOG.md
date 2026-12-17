@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room ingest
+
+- **Class room ingest (FP14.takeoffcraft.189).** `live_classroom::{Ingest, ingest}` are the teacher's `ingest(o, c)`
+  decisions after a student's payload opens: `'O'` keeps the edit in the store (and says whether the teacher looking
+  in applies its ops and whether a fresh snapshot is asked for), `'S'` adds a snapshot piece (the assembled snapshot
+  when the last comes in), `'T'` takes a picture, `'B'` marks the room big and drops its stale copy; a new
+  live_classroom test (5 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the controller's routes, sealed edits
+  and the panel widget. Note: the web storage `Kv` is deferred until a replacement is decided with Richard.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room wrapper
 
 - **Class room wrapper helpers (FP14.takeoffcraft.188).** `live_classroom::{is_own, validate_ops}` are the wrapper's
