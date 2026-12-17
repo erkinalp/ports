@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **OCR offline extra files, done (FP14.markupcraft.162).** `offline_extra`; 3 OCR tests pass.
 - **OCR language memory, done (FP14.markupcraft.161).** remembered/remember language JSON; 2 OCR tests pass.
 - **Shell lesson probes, done (FP14.markupcraft.160).** first-review probes; test passes. Open: shell module mount/UI.
 - **Camera marks piping, done (FP14.markupcraft.159).** `camera_marks`; lib check clean. Open: 3D view call site.

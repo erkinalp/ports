@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: OCR offline extra files
+
+- **OCR offline extra files (FP14.markupcraft.162).** `ocr::offline_extra` returns the English + interface-language
+  tessdata files to keep offline; a third OCR test passes.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: OCR language memory
 
 - **OCR language memory (FP14.markupcraft.161).** `ocr::remembered_langs`/`remember_langs`/`OCR_LS_KEY` port the
