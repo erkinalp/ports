@@ -968,6 +968,8 @@ pub fn read_project(json: &Value) -> Result<Read, String> {
         }
     }
     let seq = int_in(j.get("seq"), 0.0, 1e9, 0.0);
+    // MW.354: the quantities before the last revision move (optional key; untrusted)
+    let qchg = crate::qchanges::clean_qchg(j.get("qchg").unwrap_or(&Value::Null));
     if let Value::Object(st) = &mut state {
         st.insert("name".into(), s(if name.is_empty() { "Takeoff".to_string() } else { name }));
         st.insert("files".into(), Value::Array(files));
@@ -984,6 +986,9 @@ pub fn read_project(json: &Value) -> Result<Read, String> {
         }
         if let Some(gl) = groups {
             st.insert("groups".into(), Value::Array(gl));
+        }
+        if let Some(qc) = qchg {
+            st.insert("qchg".into(), qc);
         }
     }
     Ok(Read { state, warnings })
@@ -2762,6 +2767,21 @@ impl Takeoff {
         scale: Option<&Value>,
         label: Option<&str>,
     ) -> Res<f64> {
+        self.carry_marks_qchg(ids, to, mv, flagged, scale, label, None)
+    }
+    /// `carryMarks(…, { extra })` with the revision record: the marks are moved and `qchg` is written in the same
+    /// undo step (the quantities before the revision, its two sheets and the date).
+    #[allow(clippy::too_many_arguments)]
+    pub fn carry_marks_qchg(
+        &mut self,
+        ids: &[String],
+        to: &str,
+        mv: &dyn Fn(&[Value]) -> Vec<Value>,
+        flagged: &HashSet<String>,
+        scale: Option<&Value>,
+        label: Option<&str>,
+        qchg: Option<&Value>,
+    ) -> Res<f64> {
         let set: HashSet<&String> = ids.iter().collect();
         let label = label.map_or_else(|| t("undo.rev.carry"), str::to_string);
         let mut cnt = 0.0;
@@ -2797,6 +2817,9 @@ impl Takeoff {
                 if !has {
                     Self::put_scale(s, to, sc);
                 }
+            }
+            if let Some(qc) = qchg.filter(|q| jv::truthy(Some(q))) {
+                st_obj(s).insert("qchg".into(), qc.clone());
             }
             Ok(Ch::Commit(()))
         })?;
@@ -2907,6 +2930,9 @@ pub fn project_json(st: &Value, saved_at: &str) -> Value {
     if let Some(groups) = jv::arr(st.get("groups")).filter(|l| !l.is_empty()) {
         let l: Vec<Value> = groups.iter().map(|g| json!({ "id": g.get("id"), "name": g.get("name"), "repeat": g.get("repeat") })).collect();
         o.insert("groups".into(), Value::Array(l));
+    }
+    if let Some(qc) = st.get("qchg").filter(|v| jv::truthy(Some(v))) {
+        o.insert("qchg".into(), qc.clone());
     }
     if let Some(v) = st.get("items") {
         o.insert("items".into(), v.clone());
