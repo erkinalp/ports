@@ -107,3 +107,14 @@ fn doc_state_tracks_revisions_and_generations() {
     d.closed = true;
     assert!(!d.changed(800.0));
 }
+
+#[test]
+fn apply_interval_takes_the_setting_or_built_in_defaults() {
+    use cc_takeoff::autosave::*;
+    let (d, m, c) = apply_interval(DELAY, MAX_WAIT, Some(&json!({"delay": 5000.0, "maxWait": 20000.0})));
+    assert_eq!((d, m, c), (5000.0, 20000.0, true));
+    let (d, m, c) = apply_interval(5000.0, 20000.0, Some(&json!({"delay": 5000.0, "maxWait": 20000.0})));
+    assert_eq!((d, m, c), (5000.0, 20000.0, false));
+    let (d, m, c) = apply_interval(5000.0, 20000.0, None);
+    assert_eq!((d, m, c), (DELAY, MAX_WAIT, true));
+}

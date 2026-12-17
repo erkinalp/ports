@@ -264,3 +264,16 @@ impl DocState {
         self.generation
     }
 }
+
+/// `applySetting()`'s pure part: the global settings' interval replaces the current delay/maxWait when valid; returns
+/// `(delay, maxWait, changed)`.
+pub fn apply_interval(delay: f64, max_wait: f64, setting: Option<&Value>) -> (f64, f64, bool) {
+    if let Some(v) = setting {
+        let d = v.get("delay").and_then(Value::as_f64).unwrap_or(DELAY);
+        let m = v.get("maxWait").and_then(Value::as_f64).unwrap_or(MAX_WAIT);
+        let changed = d != delay || m != max_wait;
+        (d, m, changed)
+    } else {
+        (DELAY, MAX_WAIT, delay != DELAY || max_wait != MAX_WAIT)
+    }
+}
