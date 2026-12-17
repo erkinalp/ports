@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: applySketch model loop
+
+- **applySketch model loop (FP14.markupcraft.137).** `Store::apply_sketch` adds the processed sketch entities under a base
+  in one undo step, as `stroke-clean.js`'s `applySketch` does; a sketch test passes (2 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Pages dialog
 
 - **Pages dialog (FP14.markupcraft.136).** `markuppages.rs` lists every open page with its paper size name, dimensions and
