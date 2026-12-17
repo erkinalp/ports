@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: journal adapters
+
+- **Journal adapters (FP14.takeoffcraft.123).** `journal::chunk_journal_base` / `chunk_journal_delta` add
+  `chunkJournal`'s `prepare` hook before the write, and `journal::ObjectJournal` is `objectJournal`: an object built on
+  demand, synced against its identity (a new identity resets the baseline and its epoch) and its extras hook before
+  each base/delta; a new journal test (2 journal tests pass). Open: `followJournal` and the async storage drivers.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: quantities file import
 
 - **Quantities file opened in TakeoffCraft (FP14.takeoffcraft.122).** A `cadcraft-quantities` JSON opened with a Takeoff
