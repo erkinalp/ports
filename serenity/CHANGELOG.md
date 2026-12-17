@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: presence carries class fields
+
+- **Presence with class fields (FP14.markupcraft.199).** `MkLive::presence` now returns `{sp, cur}` and, when the class
+  controller says it changed, `{cls, cr}`; lib check clean. Open: class ops/sealing in the live stream.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room keys and presence
 
 - **Class-room keys and presence (FP14.markupcraft.198).** `live_classroom::random_key_pair`; the class panel generates
