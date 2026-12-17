@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: classroom wire helpers
+
+- **Classroom protocol helpers (FP14.markupcraft.84).** `live_classroom.rs` ports the host-free constants, `room_of`,
+  `wire_op`, `is_cls_op`, `check_wire_ops` and `ago_parts`; a node-oracle test passes. Open: crypto sealing, the
+  teacher's ClassStore and the page controller.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: live presence/follow pure helpers
 
 - **Live presence and follow models (FP14.markupcraft.83).** `live_presence.rs` ports `live-presence.js`'s pure parts

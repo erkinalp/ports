@@ -574,6 +574,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Classroom wire helpers, done (FP14.markupcraft.84).** `live_classroom.rs` (constants, `room_of`, `wire_op`,
+  `is_cls_op`, `check_wire_ops`, `ago_parts`); test passes. Open: crypto sealing, ClassStore and the page controller.
 - **Live presence/follow pure helpers, done (FP14.markupcraft.83).** `live_presence.rs` and `live_follow.rs` with
   node-oracle tests (2 pass). Open: the DOM/canvas attach and classroom/crypto wiring.
 - **Download file name, done (FP14.markupcraft.82).** `uiutil::download_name` matches the JS replacement rule; test

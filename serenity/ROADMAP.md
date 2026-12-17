@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.84: MarkupCraft's classroom wire/ago helpers (`live_classroom.rs`); test passes.
 - 2026-12-17 FP14.markupcraft.83: MarkupCraft's live presence/follow pure helpers (`live_presence.rs`, `live_follow.rs`); 2 tests pass.
 - 2026-12-17 FP14.markupcraft.82: MarkupCraft's `uiutil::download_name` (download.js file-name rule); test passes.
 - 2026-12-17 FP14.markupcraft.81: MarkupCraft's reply author prompt (`field_reply_offering_author`, `pending_reply`); lib check clean.
