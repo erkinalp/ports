@@ -574,6 +574,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Classroom marker bytes, done (FP14.markupcraft.95).** `marker_bytes`/`is_marker` msgpack marker; 3 tests pass.
+  Open: controller/crypto wiring.
 - **Assertion audience helper, done (FP14.markupcraft.94).** `assertion_audience`; 3 live_crypto tests pass. Open: live
   session and UI tick wiring.
 - **uid helper, done (FP14.markupcraft.93).** `util::uid_from` UUID/base-36 join; test passes. Open: host UUID/random

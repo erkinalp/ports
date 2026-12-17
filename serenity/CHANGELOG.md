@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: classroom marker bytes
+
+- **Classroom marker bytes (FP14.markupcraft.95).** `live_classroom::marker_bytes`/`is_marker` port the msgpack
+  `{ cls: 1 }` snapshot marker (≤ 64 bytes, one map key); a third live_classroom test passes (3 tests). Open: the
+  controller/crypto wiring.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: assertion audience helper
 
 - **Assertion audience helper (FP14.markupcraft.94).** `live_crypto::assertion_audience(exporter)` base64url-encodes the
