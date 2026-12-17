@@ -25,6 +25,8 @@ pub struct TakeoffMode {
     /// the mark being clicked (linear / area / cut-out / circle centre), PDF user space; a point's `b` is the bulge of
     /// the arc that starts at it
     pub pts: Vec<P>,
+    /// the estimate sign-off row/dialog state (`takeoffsignoff.rs`)
+    pub signoff: crate::takeoffsignoff::SignoffUi,
     /// arc mode (R), the pending point on the curve of the 3-Point arc being clicked, the chosen method (the ten
     /// `cc_markup::arc_tool` methods for runs / areas / cut-outs), the inputs given to it so far (sheet points or
     /// numbers) and the handedness of the view's user space (+1 / -1)
@@ -183,6 +185,7 @@ impl TakeoffMode {
             pts: Vec::new(),
             arc: false,
             mid: None,
+            signoff: crate::takeoffsignoff::SignoffUi::default(),
             arc_method: "3P".into(),
             arc_got: Vec::new(),
             arc_sign: 1.0,

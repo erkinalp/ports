@@ -173,6 +173,7 @@ pub mod takeoffmodel;
 pub mod takeoffnotes;
 pub mod takeoffprops;
 pub mod takeoffrev;
+pub mod takeoffsignoff;
 pub mod takeoffsnap;
 pub mod takeofftools;
 pub mod theme;

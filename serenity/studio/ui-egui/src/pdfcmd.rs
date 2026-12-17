@@ -275,13 +275,11 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             tk.set_tool(tool);
             Ok(())
         }
+        "takeoff.signoff" => p.signoff_act(&name),
         "takeoff.arc" => {
             if let Some(id) = name.strip_prefix("method:") {
                 if !tk.arc_set_method(id) {
-                    return Err(format!(
-                        "takeoff.arc: unknown method {id} (one of {})",
-                        crate::markuparc::tkarc::METHOD_ORDER.join(", ")
-                    ));
+                    return Err(format!("takeoff.arc: unknown method {id} (one of {})", crate::markuparc::tkarc::METHOD_ORDER.join(", ")));
                 }
                 return Ok(());
             }

@@ -3013,3 +3013,56 @@ pub fn project_json(st: &Value, saved_at: &str) -> Value {
     o.insert("marks".into(), Value::Array(marks));
     Value::Object(o)
 }
+
+impl Takeoff {
+    /// `signOff({ by, role, at })` (0.10 BK.62): a person signs the base estimate as it stands; one undo step.
+    pub fn sign_off(&mut self, by: &str, role: &str, at: &str) -> Res<Value> {
+        let r = crate::estimate_signoff::sign_off(&self.state, by, role, at);
+        if r.get("ok") != Some(&Value::Bool(true)) {
+            return Ok(r);
+        }
+        let so = r.get("signoff").cloned().unwrap_or(Value::Null);
+        let label = t("undo.signoff");
+        self.change(&label, |s| {
+            st_obj(s).insert("signoff".into(), so);
+            Ok(Ch::Commit(()))
+        })?;
+        Ok(r)
+    }
+
+    /// `clearSignoff()`: drop the record; false when there was none.
+    pub fn clear_signoff(&mut self) -> Res<bool> {
+        let label = t("undo.signoff.clear");
+        let r = self.change(&label, |s| {
+            let Some(o) = s.as_object_mut() else { return Ok(Ch::Cancel) };
+            if !o.contains_key("signoff") {
+                return Ok(Ch::Cancel);
+            }
+            o.remove("signoff");
+            Ok(Ch::Commit(true))
+        })?;
+        Ok(r.unwrap_or(false))
+    }
+
+    /// `handoverJSON({ at })`: the file plus the sealed handover member; this takeoff stays editable.
+    pub fn handover_json(&self, at: &str) -> Value {
+        crate::estimate_signoff::handover_json(&self.state, at)
+    }
+
+    /// `makeWorkingCopy()`: a handed-over takeoff becomes an editable one naming its origin.
+    pub fn make_working_copy(&mut self) -> bool {
+        let Some(h) = self.state.get("handover").filter(|v| jv::truthy(Some(v))).cloned() else { return false };
+        let by = h.get("by").cloned().unwrap_or(Value::Null);
+        let at = h.get("at").cloned().unwrap_or(Value::Null);
+        if let Some(o) = self.state.as_object_mut() {
+            o.remove("handover");
+            o.remove("signoff");
+            o.insert("copyOf".into(), json!({ "by": by, "at": at }));
+        }
+        self.undo_stack.clear();
+        self.redo_stack.clear();
+        self.version += 1.0;
+        self.saved_version = -1.0;
+        true
+    }
+}
