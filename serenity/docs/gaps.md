@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **threeFollow camera helpers, done (FP14.markupcraft.138).** snap/apply 3D view bodies; 11 tests pass.
 - **applySketch model loop, done (FP14.markupcraft.137).** `Store::apply_sketch` one-step add; 2 sketch tests pass.
 - **Pages dialog size labels, done (FP14.markupcraft.136).** `markup.pagesizes` dialog lists sizes/grouping; lib check clean.
 - **Settings applied to new styles, done (FP14.markupcraft.135).** style_for mark color/weight; lib check clean. Open: contrast/page-mode wiring.

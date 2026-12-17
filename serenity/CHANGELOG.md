@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: threeFollow camera helpers
+
+- **threeFollow camera helpers (FP14.markupcraft.138).** `live_follow::three_follow_snap`/`three_follow_apply` port the 3D
+  view body's snap/apply (eye/target, up, orthographic zoom or perspective fov); an eleventh live_presence test passes.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: applySketch model loop
 
 - **applySketch model loop (FP14.markupcraft.137).** `Store::apply_sketch` adds the processed sketch entities under a base
