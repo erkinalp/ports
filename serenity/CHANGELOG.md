@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: page contrast rendering
+
+- **Page contrast rendering (FP14.markupcraft.154).** The Settings page contrast (stronger/strongest) now filters the
+  rendered page texture with the CSS contrast/brightness values; changing a setting invalidates the texture; lib check
+  clean (view only, saved files untouched).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: people-list who/follow words
 
 - **People-list who/follow words (FP14.markupcraft.153).** `live_presence::person_who` (You/cleaned name/someone, host
