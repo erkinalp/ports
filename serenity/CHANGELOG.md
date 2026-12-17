@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: journal write driver
+
+- **Autosave journal write driver (FP14.takeoffcraft.159).** `autosave::{put_big, put_big_with, get_big, del_big,
+  del_record_data, del_record, write_journal}` is `writeJournal` over a [`Store`]: the whole payload or its parts then
+  the marker, the journal record's data cleaned segment by segment, and one write — a new base (first write, another
+  epoch, many/large deltas) or a delta — with the data split when big, the index moved, the old base's data removed and
+  the chunks committed last; a new autosave test (20 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the document
+  timers and the model change hooks.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: journal records
 
 - **Autosave journal records (FP14.takeoffcraft.158).** `autosave::{JOURNAL_SUFFIX, JOURNAL_FORMAT,

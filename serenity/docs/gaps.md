@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Autosave journal write driver, done (FP14.takeoffcraft.159).** `write_journal` over a `Store` (base or delta, big
+  payload parts, old data cleanup, commit last), `put_big`/`get_big`/`del_big`/`del_record`; 20 autosave tests pass.
+  Open: the document's timers and model change hooks.
+
 - **Autosave journal records, done (FP14.takeoffcraft.158).** Base/delta index records and the base state
   (epoch/segs/baseBytes/segBytes) after a base or a delta; 19 autosave tests pass. Open: the writeJournal driver and
   timers.
