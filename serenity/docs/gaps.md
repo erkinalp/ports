@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Class room helpers, done (FP14.takeoffcraft.138).** `live_classroom` (limits, `wire_op`/`is_cls_op`,
+  `check_wire_ops`, `ago_parts`); 1 live_classroom test passes. Open: the crypto, the teacher's store and the UI.
+
 - **Workspace adapter tables, done (FP14.takeoffcraft.137).** `workspace_takeoff` (MAP/map_action, TOOLBOX/toolbox_group,
   MORE_OF/more_of, TOOL_CMD/tool_command, view_kind); 1 workspace_takeoff test passes. Open: the adapter's engine/registry
   mount and widgets.

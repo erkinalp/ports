@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room helpers
+
+- **Class room pure helpers (FP14.takeoffcraft.138).** `cc_takeoff::live_classroom` holds `live-classroom.js`'s limits
+  (`CLASS_VERSION`, the thumbnail/snapshot/edit limits), the wire envelope (`wire_op`, `is_cls_op`), the host's check
+  (`check_wire_ops`: malformed room/direction/kind/`b`, more than 8 ops, or a piece over 900 KiB), and `ago_parts`;
+  a new live_classroom test pinned to the JS module under node. `cargo check -p cc-ui-egui --lib` clean. Open: the
+  crypto (pair keys, seal/open), the teacher's store and the class room UI.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: workspace adapter tables
 
 - **Workspace adapter tables (FP14.takeoffcraft.137).** `cc_takeoff::workspace_takeoff` holds
