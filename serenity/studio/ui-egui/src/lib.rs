@@ -2994,6 +2994,41 @@ impl UiApp {
             egui::CentralPanel::no_frame().show(ui, |ui| {
                 let rect = ui.max_rect();
                 pdf.show(ui, rect, &t);
+                // the live presence over the sheet (live-presence.js): other people's selections and pointers on this
+                // sheet, from the session's presence map and peers
+                if pdf.mode == "takeoff"
+                    && let Some(live) = self.live.as_ref()
+                    && let Some(at) = pdf.page_at(rect.min)
+                {
+                    let here = pdf.takeoff.cur_sheet.clone();
+                    let (w, h) = (f64::from(rect.width()), f64::from(rect.height()));
+                    let presence: Vec<(f64, serde_json::Value)> =
+                        live.doc.presence.iter().map(|(c, v)| (*c as f64, crate::livestate::to_json(v))).collect();
+                    let peers: Vec<(f64, serde_json::Value)> = live
+                        .doc
+                        .peers
+                        .values()
+                        .map(|p| (p.c as f64, serde_json::json!({"c": p.c, "name": p.name, "role": p.role, "state": p.state})))
+                        .collect();
+                    let mut to_screen = |p: &[f64]| -> Option<[f64; 2]> {
+                        if p.len() < 2 {
+                            return None;
+                        }
+                        let q = at(p[0], p[1]);
+                        Some([f64::from(q.x - rect.min.x), f64::from(q.y - rect.min.y)])
+                    };
+                    let data = cc_takeoff::live_presence::presence_overlay(
+                        Some(live.doc.c as f64),
+                        &presence,
+                        &peers,
+                        &here,
+                        &mut to_screen,
+                        w,
+                        h,
+                    );
+                    let painter = ui.painter_at(rect);
+                    crate::presenceoverlay::draw_presence(&painter, &data, &[], rect.min, w, h);
+                }
             });
             pdf.take_space();
             pdf.dialogs(ui.ctx(), &t);

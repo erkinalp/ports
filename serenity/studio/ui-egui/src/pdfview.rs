@@ -506,6 +506,19 @@ impl PdfView {
         self.takeoff.autosave_tick(cc_clock::now_ms(), &files);
     }
 
+    /// The open page's transform into screen pixels for a view whose rect starts at `view_min`: PDF user (x, y) →
+    /// screen. App-level overlays (the live presence) read it with the view's own rect; None without a page.
+    pub fn page_at(&self, view_min: egui::Pos2) -> Option<Box<dyn Fn(f64, f64) -> egui::Pos2 + '_>> {
+        let info = self.cur.pages.get(self.page)?;
+        let tr = info.transform;
+        let z = self.zoom;
+        let o = view_min + self.pan;
+        Some(Box::new(move |x, y| {
+            let (vx, vy) = pdfread::to_viewport(&tr, x, y);
+            o + Vec2::new((vx * z) as f32, (vy * z) as f32)
+        }))
+    }
+
     /// Make one of the other files the open one (its first sheet).
     pub fn switch(&mut self, j: usize) {
         if let Some(o) = self.others.get_mut(j) {
