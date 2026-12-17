@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: takeoff presence with class fields
+
+- **TakeoffCraft presence with the class fields (FP14.takeoffcraft.204).** `TkLive::presence` (TakeoffCraft's
+  `LiveView` presence) now sends `sp` (the sheet on screen) and `cur` (the pointer in PDF user units, or null) each
+  frame, and — when `takeoffclass::class_presence` says the class presence changes — the class room's `cls` and `cr`
+  fields (`live-classroom.js` `publish`); the live session's own poll sends it when it changes. `cargo check
+  -p cc-ui-egui --lib` clean. Open: the class ops in the model stream, the 1 s tick and applying copies.
+
 ## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room keys and sealed wires
 
 - **Class room keys and sealed wires (FP14.takeoffcraft.203).** `takeoffclass::ClassUi` now carries this window's class
