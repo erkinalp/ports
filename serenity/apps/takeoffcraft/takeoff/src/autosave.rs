@@ -63,3 +63,66 @@ pub fn size_of(data: &Value) -> f64 {
         other => serde_json::to_string(other).map_or(0.0, |s| s.len() as f64 * 2.0),
     }
 }
+
+pub const SPLIT_AT: f64 = 64.0 * 1048576.0;
+pub const PART_BYTES: f64 = 48.0 * 1048576.0;
+
+/// `splitData(data, size, splitAt, partBytes)`: None when the record stays whole; else `{ marker, parts }` (only the
+/// journal shapes: an object with a `chunks` or `set` array).
+pub fn split_data(data: &Value, size: f64, split_at: f64, part_bytes: f64) -> Option<Value> {
+    if !(size > split_at) {
+        return None;
+    }
+    let o = data.as_object()?;
+    let field = if o.get("chunks").is_some_and(Value::is_array) {
+        "chunks"
+    } else if o.get("set").is_some_and(Value::is_array) {
+        "set"
+    } else {
+        return None;
+    };
+    let list = o.get(field)?.as_array()?;
+    let mut parts: Vec<Value> = Vec::new();
+    let mut cur: Vec<Value> = Vec::new();
+    let mut bytes = 0.0;
+    for e in list {
+        let b = if let Some(a) = e.as_array()
+            && a.len() >= 2
+            && let Some(st) = a[1].as_str()
+        {
+            st.encode_utf16().count() as f64 * 2.0
+        } else {
+            size_of(e)
+        };
+        if !cur.is_empty() && bytes + b > part_bytes {
+            parts.push(Value::Array(std::mem::take(&mut cur)));
+            bytes = 0.0;
+        }
+        cur.push(e.clone());
+        bytes += b;
+    }
+    parts.push(Value::Array(cur));
+    if parts.len() < 2 {
+        return None;
+    }
+    let mut marker = o.clone();
+    marker.remove(field);
+    marker.insert("__parts".into(), json!(parts.len()));
+    marker.insert("__field".into(), json!(field));
+    Some(json!({"marker": marker, "parts": parts}))
+}
+
+/// `publicRec(r)`: the index record as the recovery list shows it (journal keys lose the `~j` suffix on the app).
+pub fn public_rec(r: &Value) -> Value {
+    let get = |k: &str| r.get(k).cloned().unwrap_or(Value::Null);
+    let journal = r.get("journal").is_some_and(|v| crate::jv::truthy(Some(v)));
+    let mut app = crate::jv::str(r.get("app")).unwrap_or("").to_string();
+    if journal && let Some(stripped) = app.strip_suffix("~j") {
+        app = stripped.to_string();
+    }
+    let meta = r.get("meta").cloned().unwrap_or(Value::Null);
+    json!({
+        "key": get("key"), "app": app, "session": get("session"), "doc": get("doc"), "name": get("name"),
+        "savedAt": get("savedAt"), "size": get("size"), "meta": meta, "format": get("format"),
+    })
+}

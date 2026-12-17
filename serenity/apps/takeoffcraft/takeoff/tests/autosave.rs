@@ -18,3 +18,20 @@ fn interval_and_size_follow_the_js() {
     assert_eq!(size_of(&json!(null)), 0.0);
     assert_eq!(size_of(&json!({"a": 1})), 14.0);
 }
+
+#[test]
+fn split_data_and_public_rec_follow_the_js() {
+    let data = json!({"chunks": [["a","xxxx"],["b","yyyy"],["c","zzzz"]], "head": 1});
+    let sp = split_data(&data, 100.0, 10.0, 16.0).unwrap_or(json!(null));
+    assert_eq!(sp.get("marker").and_then(|m| m.get("__parts")).and_then(|v| v.as_u64()), Some(2));
+    assert_eq!(sp.get("marker").and_then(|m| m.get("__field")).and_then(|v| v.as_str()), Some("chunks"));
+    assert_eq!(sp.get("parts").and_then(|v| v.as_array()).map(|a| a.len()), Some(2));
+    assert_eq!(split_data(&data, 5.0, 10.0, 16.0), None);
+    assert_eq!(split_data(&json!({"x": [1]}), 100.0, 10.0, 16.0), None);
+    let rec =
+        public_rec(&json!({"key":"k","app":"takeoff~j","session":"s","doc":"d","name":"n","savedAt":1,"size":2,"format":1,"journal":true}));
+    assert_eq!(rec.get("app").and_then(|v| v.as_str()), Some("takeoff"));
+    let rec =
+        public_rec(&json!({"key":"k","app":"takeoff","session":"s","doc":"d","name":"n","savedAt":1,"size":2,"format":1,"meta":{"x":1}}));
+    assert_eq!(rec.get("meta"), Some(&json!({"x":1})));
+}
