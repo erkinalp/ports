@@ -376,3 +376,8 @@ pub fn open_wire(
     let key = room_key(&sk, student_c, dir, &c.session, other_presence)?;
     open_json(&key, o.get("b")?)
 }
+
+/// The 1 s upkeep tick's decisions for this window's class room state.
+pub fn class_tick(c: &ClassUi, role: &str, welcomed: bool, host_on: bool, stash: usize) -> cc_markup::live_classroom::TickPlan {
+    cc_markup::live_classroom::tick_plan(&c.mode, role, welcomed, host_on, stash)
+}
