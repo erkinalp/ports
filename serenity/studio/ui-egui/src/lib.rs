@@ -1004,6 +1004,17 @@ impl UiApp {
             }
             return;
         }
+        // a drawing opened in TakeoffCraft: its sheets (Model and every layout) are drawn as a vector PDF and join the
+        // plan set (0.7 TD.1, TD.6; TakeoffCraft opens DWG / DXF as sheets)
+        if (lower.ends_with(".dwg") || lower.ends_with(".dxf"))
+            && let Some(p) = self.pdf.as_mut()
+            && p.mode == "takeoff"
+        {
+            if let Err(e) = p.open_cad_file(&f.name, &f.bytes) {
+                self.error = Some(format!("{}: {e}", f.name));
+            }
+            return;
+        }
         self.pdf = None;
         if lower.ends_with(".modelcraft") {
             self.open_model(f);

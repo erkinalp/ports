@@ -3,7 +3,7 @@
 //! text entity added so the page's real (searchable) text can be checked; the papers are read back with this
 //! crate's reader: page count, page size and the text operators the writer emitted.
 
-use cc_io_takeoff::cadpdf::{cad_sheets_pdf, remap_state};
+use cc_io_takeoff::cadpdf::{cad_sheet_labels, cad_sheets_pdf, remap_state};
 use cc_io_takeoff::pdfread;
 use cc_io_takeoff::stdfont;
 use cc_takeoff::cadset::{BuildOpts, build_set};
@@ -55,6 +55,8 @@ fn the_cad_sheets_pdf() {
     let kw = at(&sheets[1], "width").as_f64().unwrap_or(0.0);
     let kh = at(&sheets[1], "height").as_f64().unwrap_or(0.0);
     assert!((kw - 2592.0).abs() < 1e-6 && (kh - 1728.0).abs() < 1e-6, "K-101 is 36 x 24 in in points");
+    assert_eq!(cad_sheet_labels(&set, &[0, 1, 2]), vec!["Model".to_string(), "K-101".to_string(), "K-102".to_string()]);
+    assert_eq!(cad_sheet_labels(&set, &[1, 9]), vec!["K-101".to_string()]);
 
     // sheet K-101 is drawn as one PDF page: the sheet's size, its searchable text and the title block
     let made = cad_sheets_pdf(&set, &[1]);

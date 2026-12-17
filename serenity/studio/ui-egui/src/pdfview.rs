@@ -406,6 +406,35 @@ impl PdfView {
         Ok(())
     }
 
+    /// TakeoffCraft's open of a DWG / DXF (0.7 TD.1, TD.6): the drawing's sheets are drawn as a vector PDF
+    /// (`cad_sheets_pdf`) and join the plan set as a file of their own, named by the CAD file. Its sheet labels are the
+    /// drawing's ("Model", "K-101"); marks, the marked PDF and the sheet list then work as on any plan set.
+    pub fn open_cad_file(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
+        let hash = pdfread::sha256_hex(bytes);
+        let set = cc_takeoff::cadset::open_cad_default(bytes, name, &hash)?;
+        let n = set.get("cad").and_then(|c| c.get("sheets")).and_then(serde_json::Value::as_array).map_or(0, Vec::len);
+        if n == 0 {
+            return Err(cc_takeoff::i18n::t("cad.warn.empty"));
+        }
+        let indexes: Vec<usize> = (0..n).collect();
+        let made = cc_io_takeoff::cadpdf::cad_sheets_pdf(&set, &indexes);
+        let labels = cc_io_takeoff::cadpdf::cad_sheet_labels(&set, &indexes);
+        let id = format!("f{}", self.file_seq.saturating_add(1));
+        let f = PdfFile::read(&id, name, &made.bytes, &mut self.store)?;
+        self.file_seq = self.file_seq.saturating_add(1);
+        self.takeoff.add_file(f.hash(), name, bytes.len(), f.pages.len());
+        page_infos(&mut self.takeoff, &f);
+        for (i, label) in labels.iter().enumerate() {
+            if let Some(key) = f.page_keys.get(i) {
+                self.store.sheet_names.insert(key.clone(), cc_markup::model::SheetName { number: label.clone(), title: String::new() });
+            }
+        }
+        self.others.push(f);
+        self.switch(self.others.len().saturating_sub(1));
+        self.go(0);
+        Ok(())
+    }
+
     /// Studio Live (markuplive.rs): a file of the plan set a host shares, opened under the host's file id; its own
     /// annotations are not read in (the markups come from the session: markupcraft.js `openFiles(…, {ids, keepMarkups})`).
     pub fn add_shared(&mut self, id: &str, name: &str, bytes: &[u8]) -> Result<(), String> {

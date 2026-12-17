@@ -235,6 +235,21 @@ fn title_of(name: &str) -> String {
     name.to_string()
 }
 
+/// The sheet labels of `indexes` in order: `sheet.info.label` (the drawing's own name for the sheet, "Model" or the
+/// layout's tab name), else the sheet's `name`.
+pub fn cad_sheet_labels(set: &Value, indexes: &[usize]) -> Vec<String> {
+    let cad = get(Some(set), "cad");
+    let sheets = arr(cad, "sheets");
+    indexes
+        .iter()
+        .filter_map(|i| sheets.get(*i))
+        .map(|s| {
+            let label = get(get(Some(s), "info"), "label").and_then(Value::as_str).unwrap_or("");
+            if label.is_empty() { str_of(get(Some(s), "name")) } else { label.to_string() }
+        })
+        .collect()
+}
+
 /// `cadSheetsPdf`: sheets `indexes` of the drawing as one PDF. → the bytes and `pages` (the sheet index of each
 /// page, in order; a missing sheet is skipped).
 pub fn cad_sheets_pdf(set: &Value, indexes: &[usize]) -> CadPdf {
