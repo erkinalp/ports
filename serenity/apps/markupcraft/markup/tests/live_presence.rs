@@ -166,3 +166,15 @@ fn presence_others_filters_and_overlay_state_eases() {
     let rows = st.frame(&empty, true, 70.0);
     assert!(rows.is_empty() && st.shown.is_empty() && st.cams.is_empty());
 }
+
+#[test]
+fn people_list_row_line_has_bits() {
+    use cc_markup::live_presence::person_line;
+    let row = json!({"cmd":"go","sp":"sheet 1","edits":2.0,"ago":{"key":"live.class.edited_min","n":2.0}});
+    let line = person_line(&row);
+    assert!(line.contains("Running go"));
+    assert!(line.contains("On sheet 1"));
+    assert!(line.contains("Edits: 2"));
+    let none = person_line(&json!({"edits":0.0}));
+    assert_eq!(none, "No edits yet");
+}

@@ -561,3 +561,38 @@ impl OverlayState {
         out
     }
 }
+
+/// `row()`'s second line: Running {cmd}, On {space} (space cleaned to 40 chars), the ago key, Edits: n / No edits yet.
+pub fn person_bits(row: &Value) -> Vec<String> {
+    use crate::i18n::{Fill, t};
+    let mut bits: Vec<String> = Vec::new();
+    let cmd = row.get("cmd").and_then(Value::as_str).unwrap_or("");
+    if !cmd.is_empty() {
+        bits.push(t("live.class.running", &[("cmd", Fill::S(cmd.to_string()))]));
+    }
+    let sp = row.get("sp").and_then(Value::as_str).unwrap_or("");
+    if !sp.is_empty() {
+        let where_ = clean_name(sp, 40);
+        if !where_.is_empty() {
+            bits.push(t("live.class.on", &[("where", Fill::S(where_))]));
+        }
+    }
+    let n = row.get("edits").and_then(Value::as_f64).unwrap_or(0.0);
+    if n > 0.0 {
+        if let Some(ago) = row.get("ago")
+            && let Some(key) = ago.get("key").and_then(Value::as_str)
+        {
+            let an = ago.get("n").and_then(Value::as_f64).unwrap_or(0.0);
+            bits.push(t(key, &[("n", Fill::N(an))]));
+        }
+        bits.push(t("live.class.edits", &[("n", Fill::N(n))]));
+    } else {
+        bits.push(t("live.class.no_edits", &[]));
+    }
+    bits
+}
+
+/// `bits.join(' · ')`: the people list row's second line.
+pub fn person_line(row: &Value) -> String {
+    person_bits(row).join(" · ")
+}
