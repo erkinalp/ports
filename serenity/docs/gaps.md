@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Class room panel thumbnails, done (FP14.takeoffcraft.202).** `Thumbs` cache + 96×60 contained PNG/JPEG thumbnails
+  (WebP not decodable with the image crate build → placeholder). Open: the live-session controller wiring and a WebP
+  decoder.
+
 - **Class room sealed JSON payloads, done (FP14.takeoffcraft.201).** `seal_json`/`open_json` (JSON ↔ MessagePack,
   sealed with the room key); 3 classroom tests pass. Open: the live-session wiring that seals and sends them.
 

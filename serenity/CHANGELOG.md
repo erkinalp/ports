@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room panel thumbnails
+
+- **Class room panel thumbnails (FP14.takeoffcraft.202).** `takeoffclass`'s cards now draw the student's picture: a
+  `Thumbs` cache on `ClassUi` keys each room's bytes to a GPU texture (decoded with the image crate — PNG and JPEG;
+  a WebP picture the crate build cannot decode, and any absent picture, keeps the 96×60 grey placeholder), the image is
+  drawn contained in a 96×60 box. `cargo check -p cc-ui-egui --lib` clean. Open: the live-session controller wiring
+  (keys, sealed ops, presence, ticks) and a WebP decoder (the image crate's `webp` feature is not in the lockfile).
+
 ## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room sealed JSON payloads
 
 - **Class room sealed JSON payloads (FP14.takeoffcraft.201).** `cc_live::classroom::{seal_json, open_json}` are
