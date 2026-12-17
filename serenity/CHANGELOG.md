@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: presence overlay geometry
+
+- **Presence overlay geometry (FP14.takeoffcraft.169).** `live_presence::{presence_arrow, label_place,
+  camera_label_x}` are `live-presence.js`'s overlay geometry: the pointer arrow's four polygon corners, a label's
+  clamped box position (`tw = text_w + 8`, x in [2, w - tw - 2], y in [15, h - 4]) and a camera name's side (left of
+  the glyph when the lens looks right, else right); a new live_presence test (12 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: the egui overlay drawing that uses them.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: people list words
 
 - **People list words (FP14.takeoffcraft.168).** `live_presence::{person_who, person_follow_label}` are `row()`'s first

@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Presence overlay geometry, done (FP14.takeoffcraft.169).** `presence_arrow`, `label_place`, `camera_label_x`; 12
+  live_presence tests pass. Open: the egui overlay drawing that uses them.
+
 - **People list words, done (FP14.takeoffcraft.168).** `person_who` ("You"/name/"someone", " · host") and
   `person_follow_label` (Follow/Stop following); 11 live_presence tests pass. Open: the people-list widgets.
 
