@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: live follow/stop buttons
+
+- **Live follow/stop buttons (FP14.markupcraft.171).** `LiveView` gains follow methods; the Live window's MarkupCraft
+  people rows carry Follow/Stop; `MkLive` drives `PdfView.follow`; lib check clean. Open: the follow chip.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: follow view/tick
 
 - **Follow view/tick (FP14.markupcraft.170).** `markupfollow.rs` implements `FollowView` for the Markup sheet view
