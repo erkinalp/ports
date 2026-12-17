@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Class-room presence/snapshot cadence, done (FP14.markupcraft.181).** cadence helpers; lib check clean. Open: timer wiring/panel.
 - **Class-room snapshot inflate, done (FP14.markupcraft.180).** finish_snapshot; lib check clean. Open: controller/panel.
 - **Class-room sealed edits, done (FP14.markupcraft.179).** SealedEdits; lib check clean. Open: controller/panel.
 - **Class-room route decisions, done (FP14.markupcraft.178).** route_mode/shared helpers; lib check clean.
