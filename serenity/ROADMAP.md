@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.188: TakeoffCraft's class room wrapper helpers (`live_classroom::{is_own, validate_ops}`); 4 live_classroom tests pass.
 - 2026-12-17 FP14.takeoffcraft.187: TakeoffCraft's class room room keys (`cc_live::classroom`: room_of/hex/unhex/room_key); 2 classroom tests pass.
 - 2026-12-17 FP14.takeoffcraft.186: TakeoffCraft's class room roster (`others_of`/`roster`/`counts`/`can_start`); 3 live_classroom tests pass.
 - 2026-12-17 FP14.takeoffcraft.185: TakeoffCraft's follow chip (Following {name}/note + Stop, leader's ask + Follow); lib check clean.

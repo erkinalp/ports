@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Class room wrapper helpers, done (FP14.takeoffcraft.188).** `is_own` and `validate_ops` (class ops judged by
+  check_wire_ops alone; ordinary lists to the app's validate); 4 live_classroom tests pass. Open: the controller.
+
 - **Class room room keys, done (FP14.takeoffcraft.187).** `cc_live::classroom::{room_of, hex, unhex, room_key}`
   (`keyFor`'s per-student/per-direction key from the presence's `cls.pk`); 2 classroom tests pass. Open: the controller.
 
