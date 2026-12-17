@@ -85,3 +85,221 @@ pub fn ago_parts(ms: f64) -> (String, f64) {
     }
     ("live.cr.ago.h".into(), crate::js::round(m / 60.0))
 }
+
+// ---- the teacher's store: copies, times, pictures (memory only) ----
+
+use std::collections::BTreeMap;
+
+fn size_of_ops(ops: &Value) -> usize {
+    // the JS packs to msgpack; this port measures the JSON bytes (documented spec gap; the caps still bound the data)
+    serde_json::to_vec(ops).map(|v| v.len()).unwrap_or(0)
+}
+
+fn bytes_of(v: &Value) -> Option<Vec<u8>> {
+    let a = v.as_array()?;
+    let mut out = Vec::with_capacity(a.len());
+    for x in a {
+        let n = x.as_f64()?;
+        if !n.is_finite() || n < 0.0 || n > 255.0 || n.fract() != 0.0 {
+            return None;
+        }
+        out.push(n as u8);
+    }
+    Some(out)
+}
+
+#[derive(Clone, Default)]
+struct OpEntry {
+    i: i64,
+    j: i64,
+    ops: Value,
+    size: usize,
+}
+
+#[derive(Clone, Default)]
+struct Parts {
+    id: String,
+    of: usize,
+    got: BTreeMap<usize, Vec<u8>>,
+    enc: String,
+    upto: i64,
+    tj: i64,
+}
+
+#[derive(Clone, Default)]
+pub struct Room {
+    pub r: String,
+    pub c: i64,
+    pub name: String,
+    pub edits: usize,
+    pub last_edit: f64,
+    pub thumb: Option<Value>,
+    pub thumb_at: f64,
+    pub thumbs: usize,
+    pub thumbs_dropped: usize,
+    pub snap: Option<Vec<u8>>,
+    pub snap_at: f64,
+    ops: Vec<OpEntry>,
+    pub ops_bytes: usize,
+    parts: Option<Parts>,
+    pub tsent: i64,
+    pub big: bool,
+    pub seen_i: i64,
+    pub want_snap: bool,
+    pub gaps: usize,
+}
+
+/// The teacher's class-room store (`ClassStore`), in memory only.
+#[derive(Default)]
+pub struct ClassStore {
+    pub now: f64,
+    pub rooms: BTreeMap<String, Room>,
+}
+
+impl ClassStore {
+    pub fn new(now: f64) -> Self {
+        ClassStore { now, rooms: BTreeMap::new() }
+    }
+
+    pub fn room(&mut self, r: &str, c: i64, name: &str) -> &mut Room {
+        let x = self.rooms.entry(r.to_string()).or_insert_with(|| Room { r: r.to_string(), ..Default::default() });
+        if c != 0 {
+            x.c = c;
+        }
+        if !name.is_empty() {
+            x.name = name.to_string();
+        }
+        x
+    }
+
+    /// A student's edit `{i, ops}`: counted, timed and kept after the snapshot it follows.
+    pub fn on_ops(&mut self, r: &str, p: &Value) -> bool {
+        let Some(o) = p.as_object() else { return false };
+        let i = o.get("i").and_then(Value::as_f64).filter(|n| n.fract() == 0.0 && *n > 0.0).unwrap_or(0.0) as i64;
+        let ops = o.get("ops").cloned().unwrap_or(Value::Null);
+        if i <= 0 || !ops.is_array() {
+            return false;
+        }
+        let now = self.now;
+        let x = self.room(r, 0, "");
+        if i <= x.seen_i {
+            return false;
+        }
+        if x.seen_i != 0 && i != x.seen_i + 1 {
+            x.gaps += 1;
+            x.want_snap = true;
+        }
+        x.seen_i = i;
+        let size = size_of_ops(&ops);
+        x.ops.push(OpEntry { i, j: 0, ops, size });
+        x.ops_bytes += size;
+        x.edits += 1;
+        x.last_edit = now;
+        if x.ops_bytes > OPS_KEEP {
+            x.want_snap = true;
+        }
+        true
+    }
+
+    /// The teacher's own edit while helping `{ops}`; returns `tsent`.
+    pub fn on_teacher_ops(&mut self, r: &str, ops: &Value) -> i64 {
+        let x = self.room(r, 0, "");
+        x.tsent += 1;
+        let size = size_of_ops(ops);
+        x.ops.push(OpEntry { i: 0, j: x.tsent, ops: ops.clone(), size });
+        x.ops_bytes += size;
+        x.tsent
+    }
+
+    /// One piece of a snapshot `{id, i, of, enc, upto, tj, data}`; the assembled snapshot on the last piece.
+    pub fn on_snap_piece(&mut self, r: &str, p: &Value) -> Option<Value> {
+        let o = p.as_object()?;
+        let of = o.get("of").and_then(Value::as_f64).filter(|x| x.fract() == 0.0 && *x >= 1.0 && *x <= 64.0)? as usize;
+        let i = o.get("i").and_then(Value::as_f64).filter(|x| x.fract() == 0.0 && *x >= 0.0 && (*x as usize) < of)? as usize;
+        let data = bytes_of(o.get("data")?)?;
+        let id = o.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+        let enc = o.get("enc").and_then(Value::as_str).unwrap_or("").to_string();
+        let upto = o.get("upto").and_then(Value::as_f64).unwrap_or(0.0) as i64;
+        let tj = o.get("tj").and_then(Value::as_f64).unwrap_or(0.0) as i64;
+        let x = self.room(r, 0, "");
+        let fresh = !matches!(&x.parts, Some(parts) if parts.id == id);
+        if fresh {
+            x.parts = Some(Parts { id, of, got: BTreeMap::new(), enc, upto, tj });
+        }
+        let parts = x.parts.as_mut()?;
+        parts.got.insert(i, data);
+        if parts.got.len() < parts.of {
+            return None;
+        }
+        let parts_ = x.parts.take()?;
+        let mut bytes = Vec::new();
+        for k in 0..parts_.of {
+            let d = parts_.got.get(&k)?;
+            bytes.extend_from_slice(d);
+        }
+        Some(serde_json::json!({"bytes": bytes, "enc": parts_.enc, "upto": parts_.upto, "tj": parts_.tj}))
+    }
+
+    /// A decoded snapshot replaces the copy; edits it already contains are dropped, later ones stay.
+    pub fn set_snapshot(&mut self, r: &str, raw: Vec<u8>, upto: i64, tj: i64) {
+        let now = self.now;
+        let x = self.room(r, 0, "");
+        x.snap = Some(raw);
+        x.snap_at = now;
+        x.want_snap = false;
+        x.ops.retain(|o| if o.j != 0 { o.j > tj } else { o.i > upto });
+        x.ops_bytes = x.ops.iter().map(|o| o.size).sum();
+        x.big = false;
+    }
+
+    /// A picture: ignored if too soon after the last, too big, or not a known image.
+    pub fn on_thumb(&mut self, r: &str, p: &Value) -> bool {
+        let Some(o) = p.as_object() else { return false };
+        let Some(img) = o.get("img").and_then(bytes_of) else { return false };
+        if img.len() > MAX_THUMB || img.len() < 8 {
+            return false;
+        }
+        let t = self.now;
+        let x = self.room(r, 0, "");
+        if x.thumb_at != 0.0 && t - x.thumb_at < THUMB_MIN_GAP {
+            x.thumbs_dropped += 1;
+            return false;
+        }
+        let sig = &img;
+        let jpeg = sig.get(0) == Some(&0xff) && sig.get(1) == Some(&0xd8);
+        let png = sig.get(0) == Some(&0x89) && sig.get(1) == Some(&0x50);
+        let webp = sig.get(0) == Some(&0x52) && sig.get(1) == Some(&0x49) && sig.get(8) == Some(&0x57);
+        if !(jpeg || png || webp) {
+            return false;
+        }
+        let w = o.get("w").and_then(Value::as_f64).unwrap_or(0.0) as i64;
+        let h = o.get("h").and_then(Value::as_f64).unwrap_or(0.0) as i64;
+        let mime = if jpeg {
+            "image/jpeg"
+        } else if png {
+            "image/png"
+        } else {
+            "image/webp"
+        };
+        x.thumb = Some(serde_json::json!({"img": img, "w": w.min(512), "h": h.min(512), "mime": mime}));
+        x.thumb_at = t;
+        x.thumbs += 1;
+        true
+    }
+
+    /// The copy as the snapshot plus the edits after it, or null while no snapshot has come.
+    pub fn copy(&self, r: &str) -> Value {
+        let Some(x) = self.rooms.get(r) else { return Value::Null };
+        let Some(snap) = &x.snap else { return Value::Null };
+        let ops: Vec<Value> = x.ops.iter().map(|o| o.ops.clone()).collect();
+        serde_json::json!({"snap": snap, "ops": ops})
+    }
+
+    pub fn forget(&mut self, r: &str) {
+        self.rooms.remove(r);
+    }
+
+    pub fn clear(&mut self) {
+        self.rooms.clear();
+    }
+}

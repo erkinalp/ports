@@ -26,3 +26,33 @@ fn classroom_wire_and_ago_follow_the_js() {
     assert_eq!(ago_parts(120000.0), ("live.cr.ago.m".into(), 2.0));
     assert_eq!(ago_parts(7200000.0), ("live.cr.ago.h".into(), 2.0));
 }
+
+#[test]
+fn class_store_tracks_rooms_snapshots_and_thumbs() {
+    use cc_markup::live_classroom::ClassStore;
+    let mut s = ClassStore::new(1000.0);
+    assert!(s.on_ops("s1", &json!({"i":1,"ops":[{"a":1}]})));
+    assert!(!s.on_ops("s1", &json!({"i":1,"ops":[{"a":1}]})));
+    assert!(s.on_ops("s1", &json!({"i":3,"ops":[{"a":2}]})));
+    let room = s.rooms.get("s1").unwrap();
+    assert_eq!(room.gaps, 1);
+    assert!(room.want_snap);
+    assert!(room.last_edit == 1000.0);
+    assert_eq!(s.on_teacher_ops("s1", &json!([{"t":1}])), 1);
+    let p0 = json!({"id":"a","i":0,"of":2,"enc":"","upto":1,"tj":0,"data":[1,2]});
+    assert!(s.on_snap_piece("s1", &p0).is_none());
+    let p1 = json!({"id":"a","i":1,"of":2,"enc":"","upto":1,"tj":0,"data":[3,4]});
+    let snap = s.on_snap_piece("s1", &p1).unwrap_or(serde_json::Value::Null);
+    assert_eq!(snap.get("bytes"), Some(&json!([1, 2, 3, 4])));
+    s.set_snapshot("s1", vec![9, 9], 1, 0);
+    let copy = s.copy("s1");
+    assert_eq!(copy.get("ops").and_then(serde_json::Value::as_array).map(|a| a.len()), Some(2));
+    let img = json!([255, 216, 0, 0, 0, 0, 0, 0]);
+    assert!(s.on_thumb("s1", &json!({"img": img, "w": 100, "h": 50})));
+    assert!(!s.on_thumb("s1", &json!({"img": img, "w": 100, "h": 50})));
+    assert_eq!(s.rooms.get("s1").unwrap().thumbs_dropped, 1);
+    s.now += 3000.0;
+    assert!(s.on_thumb("s1", &json!({"img": img, "w": 100, "h": 50})));
+    s.forget("s1");
+    assert!(s.copy("s1").is_null());
+}
