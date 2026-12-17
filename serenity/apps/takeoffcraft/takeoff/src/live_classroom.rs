@@ -489,3 +489,44 @@ pub fn validate_ops(mode_off: bool, ops: &[Value], inner: Option<String>) -> Opt
     }
     inner
 }
+
+/// What a student's opened payload does to the teacher's store (`ingest(o, c)` in `live-classroom.js`): an edit kept
+/// (and whether the teacher looking in applies its ops, and whether a fresh snapshot is asked for), a snapshot piece
+/// (the assembled snapshot when the last comes in), a picture (whether it was taken), or the file announced too big.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Ingest {
+    Ops { applied: bool, ask_snap: bool },
+    SnapPiece(Option<Value>),
+    Thumb(bool),
+    TooBig,
+    Ignored,
+}
+
+/// `ingest(o, c)`'s decisions after the student's payload `plain` was opened: the room record is made first
+/// (`name` when new); `'O'` keeps the edit in the store ([`ClassStore::on_ops`], `now` is the clock) and applies it
+/// when the teacher is looking at this room and `ops` is a list; `'S'` adds one snapshot piece; `'T'` takes a
+/// picture; `'B'` marks the room big and drops a stale copy (snapshot and edits). `looking` is the room the teacher
+/// is looking in ("" for none). Other kinds are ignored.
+pub fn ingest(store: &mut ClassStore, room: &str, c: f64, name: &str, plain: &Value, looking: &str, now: f64) -> Ingest {
+    store.room(room, c, name);
+    match jv::str(plain.get("k")).unwrap_or("") {
+        "O" => {
+            let kept = store.on_ops(room, Some(plain), now);
+            let has_ops = plain.get("ops").is_some_and(|o| o.is_array());
+            let applied = kept && looking == room && has_ops;
+            let ask_snap = store.room(room, 0.0, "").want_snap;
+            Ingest::Ops { applied, ask_snap }
+        }
+        "S" => Ingest::SnapPiece(store.on_snap_piece(room, Some(plain))),
+        "T" => Ingest::Thumb(store.on_thumb(room, Some(plain), now)),
+        "B" => {
+            let x = store.room(room, 0.0, "");
+            x.big = true;
+            x.snap = None;
+            x.ops.clear();
+            x.ops_bytes = 0.0;
+            Ingest::TooBig
+        }
+        _ => Ingest::Ignored,
+    }
+}

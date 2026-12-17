@@ -184,3 +184,49 @@ fn the_wrapper_validates_wire_ops_and_knows_its_own_edits() {
     assert_eq!(validate_ops(true, std::slice::from_ref(&plain), None), None);
     assert_eq!(validate_ops(true, &[], Some("app-bad".into())), Some("app-bad".to_string()));
 }
+
+#[test]
+fn a_students_payload_is_ingested_by_kind() {
+    let mut st = ClassStore::default();
+    // 'O': an edit is kept; the teacher looking in applies its ops; a repeat is refused
+    let o1 = json!({"k": "O", "i": 1, "ops": [1, 2, 3]});
+    assert_eq!(ingest(&mut st, "s3", 3.0, "Bea", &o1, "s3", 100.0), Ingest::Ops { applied: true, ask_snap: false });
+    assert_eq!(st.room("s3", 0.0, "").edits, 1.0);
+    assert_eq!(
+        ingest(&mut st, "s3", 3.0, "Bea", &o1, "s9", 200.0),
+        Ingest::Ops { applied: false, ask_snap: false },
+        "kept, but not the room being looked at, and a repeat"
+    );
+    // an edit that takes the room over OPS_KEEP asks for a fresh snapshot
+    let mut huge = json!({"k": "O", "i": 2, "ops": []});
+    if let Some(o) = huge.as_object_mut() {
+        let mut arr = Vec::new();
+        for _ in 0..9000 {
+            arr.push(serde_json::Value::String("x".repeat(120)));
+        }
+        o.insert("ops".into(), Value::Array(arr));
+    }
+    assert!(matches!(ingest(&mut st, "s3", 3.0, "Bea", &huge, "", 300.0), Ingest::Ops { ask_snap: true, .. }));
+    // 'S': a snapshot in two pieces is assembled on the last
+    let a = json!({"k": "S", "id": "sn1", "i": 0, "of": 2, "enc": "deflate", "upto": 2, "tj": 0, "data": [1, 2]});
+    let b = json!({"k": "S", "id": "sn1", "i": 1, "of": 2, "enc": "deflate", "upto": 2, "tj": 0, "data": [3]});
+    assert_eq!(ingest(&mut st, "s3", 3.0, "Bea", &a, "", 400.0), Ingest::SnapPiece(None));
+    assert_eq!(
+        ingest(&mut st, "s3", 3.0, "Bea", &b, "", 400.0),
+        Ingest::SnapPiece(Some(json!({"bytes": [1, 2, 3], "enc": "deflate", "upto": 2.0, "tj": 0.0})))
+    );
+    // 'T': a valid picture is taken, a bad one ignored
+    let png = vec![0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    assert_eq!(ingest(&mut st, "s3", 3.0, "Bea", &json!({"k": "T", "img": png, "w": 4, "h": 3}), "", 500.0), Ingest::Thumb(true));
+    assert_eq!(ingest(&mut st, "s3", 3.0, "Bea", &json!({"k": "T", "img": [1, 2]}), "", 500.0), Ingest::Thumb(false));
+    // 'B': the file is too big: the room is marked big and its stale copy dropped
+    st.set_snapshot("s3", json!({"name": "Bea's plan"}), 2.0, 0.0, 600.0);
+    assert!(st.copy("s3").is_some());
+    assert_eq!(ingest(&mut st, "s3", 3.0, "Bea", &json!({"k": "B"}), "", 700.0), Ingest::TooBig);
+    let x = st.room("s3", 0.0, "");
+    assert!(x.big && x.snap.is_none() && x.ops.is_empty() && x.ops_bytes == 0.0);
+    // an unknown kind is ignored; a new room takes the client and name it is given
+    assert_eq!(ingest(&mut st, "s4", 4.0, "Cy", &json!({"k": "Z"}), "", 800.0), Ingest::Ignored);
+    let y = st.room("s4", 0.0, "");
+    assert_eq!((y.c, y.name.as_str()), (4.0, "Cy"));
+}
