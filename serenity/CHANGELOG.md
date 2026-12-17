@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: recovery dialog state
+
+- **Autosave recovery dialog state (FP14.takeoffcraft.131).** `autosave::Recovery` is `offer`/`recoverDialog`'s state:
+  the orphan copies offered, `recover`/`discard`/`discard_all`/`later`, the closing rule when no rows are left and the
+  `{ recovered, discarded, kept }` result; a new autosave test (12 pass). `cargo check -p cc-ui-egui --lib` clean. Open:
+  the recovery dialog's widgets and the IndexedDB/Web Locks page driver.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: picked geometry highlight
 
 - **Picked geometry highlight (FP14.takeoffcraft.130).** The sheet view draws the geometry under the "Pick lines"

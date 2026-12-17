@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Autosave recovery dialog state, done (FP14.takeoffcraft.131).** `autosave::Recovery` (rows, recover/discard/discard_all/
+  later, close when empty, `{ recovered, discarded, kept }`); 12 autosave tests pass. Open: the dialog widgets and the
+  IndexedDB/Web Locks page driver.
+
 - **Picked geometry highlight, done (FP14.takeoffcraft.130).** The sheet view draws the hovered geometry and the picked
   objects (stroke, convex fill, holes) in the active item's colour; lib check clean.
 
