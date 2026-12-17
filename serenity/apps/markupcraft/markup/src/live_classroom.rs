@@ -502,3 +502,93 @@ pub fn open_with_key(key: &[u8; 32], data: &[u8]) -> Option<Vec<u8>> {
     let cipher = XChaCha20Poly1305::new_from_slice(key).ok()?;
     cipher.decrypt(XNonce::from_slice(nonce), ct).ok()
 }
+
+/// A student row the teacher's class-room panel shows.
+#[derive(Debug, Clone)]
+pub struct StudentRow {
+    pub r: String,
+    pub c: f64,
+    pub name: String,
+    pub state: &'static str,
+    pub last_edit: f64,
+    pub edits: f64,
+    pub thumb: Option<Value>,
+    pub big: bool,
+    pub has_copy: bool,
+    pub looking: bool,
+    pub helping: bool,
+}
+
+fn gone_peer(p: &Value) -> bool {
+    p.is_null() || matches!(p.get("state").and_then(Value::as_str), Some("gone" | "removed" | "left"))
+}
+
+/// `others()` of the class-room controller: peers other than this window, the host and assistants (`of`).
+pub fn others_of(peers: &[(f64, Value)], me: f64) -> Vec<(f64, Value)> {
+    peers
+        .iter()
+        .filter(|(c, p)| *c != me && !gone_peer(p) && !p.get("of").is_some_and(|v| crate::js::truthy(Some(v))) && p.get("role").and_then(Value::as_str) != Some("host"))
+        .cloned()
+        .collect()
+}
+
+/// The students in the class, sorted by name (case-insensitive) then client; their presence `cls` says whether
+/// they are in the class (`ok === 1`) and whether their snapshot is too big.
+pub fn roster(
+    peers: &[(f64, Value)],
+    presence: &[(f64, Value)],
+    rooms: &std::collections::BTreeMap<String, Room>,
+    me: f64,
+    looking: &str,
+    helping: bool,
+) -> Vec<StudentRow> {
+    let mut out = Vec::new();
+    for (c, p) in others_of(peers, me) {
+        let q = presence.iter().find(|(x, _)| *x == c).map(|(_, v)| v);
+        let cls = q.and_then(|v| v.get("cls")).filter(|v| !v.is_null());
+        let r = format!("s{}", c as u64);
+        let room = rooms.get(&r);
+        let in_class = cls.and_then(|cl| cl.get("ok")).and_then(Value::as_f64) == Some(1.0);
+        let state = if p.get("state").and_then(Value::as_str) == Some("gone") {
+            "away"
+        } else if in_class {
+            "in"
+        } else {
+            "joined"
+        };
+        let big = cls.is_some_and(|cl| cl.get("big").is_some_and(|v| crate::js::truthy(Some(v)))) || room.is_some_and(|x| x.big);
+        let name = crate::live_presence::clean_name(p.get("name").and_then(Value::as_str).unwrap_or(""), 24);
+        let here = looking == r.as_str();
+        out.push(StudentRow {
+            r,
+            c,
+            name: if name.is_empty() { "?".to_string() } else { name },
+            state,
+            last_edit: room.map(|x| x.last_edit).unwrap_or(0.0),
+            edits: room.map(|x| x.edits as f64).unwrap_or(0.0),
+            thumb: room.and_then(|x| x.thumb.clone()),
+            big,
+            has_copy: room.is_some_and(|x| x.snap.is_some()),
+            looking: !looking.is_empty() && here,
+            helping: helping && !looking.is_empty() && here,
+        });
+    }
+    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.c.total_cmp(&b.c)));
+    out
+}
+
+/// How many students are in the class (`in`) and how many are listed.
+pub fn counts(rows: &[StudentRow]) -> (usize, usize) {
+    (rows.iter().filter(|x| x.state == "in").count(), rows.len())
+}
+
+/// `start()`'s preconditions: host role and no student in yet.
+pub fn can_start(role: &str, students: usize) -> Result<(), &'static str> {
+    if role != "host" {
+        return Err("role");
+    }
+    if students > 0 {
+        return Err("busy");
+    }
+    Ok(())
+}

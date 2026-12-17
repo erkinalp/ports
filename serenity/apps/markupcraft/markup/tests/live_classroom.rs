@@ -112,3 +112,22 @@ fn msgpack_lengths_follow_the_js_pack() {
     assert_eq!(msgpack_len(&serde_json::json!({"a": 1})), 4);
     assert_eq!(msgpack_len(&serde_json::json!([{"a": "x"}])), 6);
 }
+
+#[test]
+fn roster_lists_students_and_counts() {
+    use std::collections::BTreeMap;
+    let peers = vec![
+        (1.0, json!({"c":1,"name":"Teach","role":"host","state":"in"})),
+        (2.0, json!({"c":2,"name":"Ada","role":"editor","state":"in"})),
+        (3.0, json!({"c":3,"name":"Bob","role":"assistant","of":true,"state":"in"})),
+    ];
+    let presence = vec![(2.0, json!({"cls":{"ok":1}}))];
+    let rooms: BTreeMap<String, cc_markup::live_classroom::Room> = BTreeMap::new();
+    let rows = roster(&peers, &presence, &rooms, 1.0, "", false);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].name, "Ada");
+    assert_eq!(rows[0].state, "in");
+    assert_eq!(counts(&rows), (1, 1));
+    assert!(can_start("host", 0).is_ok());
+    assert!(can_start("viewer", 0).is_err());
+}
