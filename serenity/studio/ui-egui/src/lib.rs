@@ -918,6 +918,72 @@ impl UiApp {
 
     /// Open a file; linked drawings are looked for in its folder (desktop) through `Services::read_xref`.
     pub fn open_file(&mut self, f: &ImportedFile) {
+        self.open_file_inner(f, true);
+    }
+
+    /// `open_file`, with `expand` false for the PDFs and drawings a project bundle gave: those are ordinary files the
+    /// open path below knows, never bundles again (`expandBundles` in bundle/plan.js).
+    fn open_file_inner(&mut self, f: &ImportedFile, expand: bool) {
+        // a project bundle (`.ccbundle` / `ccbundle.zip`): replaced by the files this app takes from it — for a plan
+        // set the layout sheets and the drawings (bundle/plan.js expandBundles, TakeoffCraft's `takes`)
+        if expand && {
+            let lower = f.name.to_ascii_lowercase();
+            lower.ends_with(".ccbundle") || lower.ends_with("ccbundle.zip")
+        } {
+            let app = match self.pdf.as_ref().map(|p| p.mode) {
+                Some("takeoff") => "takeoffcraft",
+                Some(_) => "markupcraft",
+                None => {
+                    self.error = Some(format!("{}: open a plan set before a project bundle", f.name));
+                    return;
+                }
+            };
+            let list = vec![serde_json::json!({
+                "name": f.name,
+                "bytes": cc_takeoff::learn::to_base64(&f.bytes),
+                "type": "",
+            })];
+            let prefer: Vec<String> =
+                if app == "takeoffcraft" { vec!["pdf".to_string(), "dwg".to_string()] } else { vec!["pdf".to_string()] };
+            match cc_takeoff::bundle_plan::expand_bundles(&list, app, &prefer, 40) {
+                Ok(r) => {
+                    let files = r.get("files").and_then(serde_json::Value::as_array).cloned().unwrap_or_default();
+                    let notes = r.get("notes").and_then(serde_json::Value::as_array).cloned().unwrap_or_default();
+                    for x in &files {
+                        let name = x.get("name").and_then(serde_json::Value::as_str).unwrap_or("").to_string();
+                        let Some(bytes) = x.get("bytes").and_then(serde_json::Value::as_str).and_then(cc_takeoff::learn::from_base64)
+                        else {
+                            continue;
+                        };
+                        self.open_file_inner(&ImportedFile { name, bytes, dir: f.dir.clone() }, false);
+                    }
+                    let lines: Vec<String> = notes
+                        .iter()
+                        .map(|n| {
+                            let code = n.get("code").and_then(serde_json::Value::as_str).unwrap_or("");
+                            let file = n.get("file").and_then(serde_json::Value::as_str).unwrap_or(&f.name);
+                            match code {
+                                "bundle" => {
+                                    format!("{file}: {} files", n.get("n").and_then(serde_json::Value::as_f64).unwrap_or(0.0) as i64)
+                                }
+                                "empty" => format!("{file}: nothing to open from the bundle"),
+                                _ => format!("{file}: {}", n.get("why").and_then(serde_json::Value::as_str).unwrap_or("not a bundle")),
+                            }
+                        })
+                        .collect();
+                    if !lines.is_empty() {
+                        let text = lines.join("; ");
+                        if let Some(p) = self.pdf.as_mut() {
+                            p.takeoff.message = text;
+                        } else {
+                            self.error = Some(text);
+                        }
+                    }
+                }
+                Err(e) => self.error = Some(format!("{}: {e}", f.name)),
+            }
+            return;
+        }
         // a library item onto the model being edited: placing starts (the model stays)
         if self.bimh.ed.is_some() && bimplace::open_item(self, f) {
             return;
