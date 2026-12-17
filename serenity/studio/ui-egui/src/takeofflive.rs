@@ -668,28 +668,48 @@ impl crate::live::LiveView for TkLive<'_> {
         self.0.pdf.as_ref().map(|p| p.follow.following).unwrap_or(0.0)
     }
 
-    /// This window's presence: the sheet on screen and the pointer (`sp`, `cur`), plus the class room's `cls` and
-    /// `cr` fields when `publish` says they must be sent (the class room controller's presence, `live-classroom.js`).
+    /// This window's presence (`attachPresence` + `attachFollow` + the class room's `publish`): the sheet on screen,
+    /// the pointer and the selected mark's box (`presenceBody`), the view body and `ld` when the sheet view is there
+    /// (`vw`, `ld`), and the class room's `cls`/`cr` when `class_presence` says they change.
     fn presence(&mut self) -> Option<Mp> {
-        let (sp, cur) = match self.0.pdf.as_ref() {
-            Some(p) => {
-                let cur = p.takeoff.cursor.map_or(Mp::Nil, |c| {
-                    let num = |v: f64| if v.fract() == 0.0 && v.abs() < 9.0e15 { Mp::Int(v as i128) } else { Mp::F64(v) };
-                    Mp::Arr(vec![num(c[0]), num(c[1])])
-                });
-                (p.takeoff.cur_sheet.clone(), cur)
-            }
-            None => (String::new(), Mp::Nil),
-        };
-        let mut fields: Vec<(&str, Mp)> = vec![("sp", Mp::from(sp.as_str())), ("cur", cur)];
+        use serde_json::Value;
+        let sp = self.0.pdf.as_ref().map(|p| p.takeoff.cur_sheet.clone()).unwrap_or_default();
+        let cur: Option<Value> = self.0.pdf.as_ref().and_then(|p| p.takeoff.cursor).map(|c| serde_json::json!([c[0], c[1]]));
+        let sel: Vec<Value> = self
+            .0
+            .pdf
+            .as_ref()
+            .and_then(|p| {
+                let id = p.takeoff.sel.as_deref()?;
+                let m = p.takeoff.tk.mark(id)?;
+                cc_takeoff::live_presence::points_box(m.get("pts"), 2, 0)
+            })
+            .into_iter()
+            .collect();
+        let body = cc_takeoff::live_presence::presence_body(
+            Some(&Value::String(sp)),
+            cur.as_ref(),
+            Some(&Value::Array(sel)),
+            Some(&Value::String(String::new())),
+        );
+        let mut obj = body.as_object().cloned().unwrap_or_default();
+        if let Some(p) = self.0.pdf.as_ref()
+            && let Some(size) = p.view_size
+            && let Some(vw) = p.follow_mine(egui::Rect::from_min_size(egui::Pos2::ZERO, size))
+        {
+            obj.insert("vw".into(), vw);
+            obj.insert("ld".into(), Value::from(0));
+        }
         let have = self.0.class_ui.last_cls.clone();
         if let Some(patch) = crate::takeoffclass::class_presence(&mut self.0.class_ui, false, have.as_ref()) {
-            let cls = patch.get("cls").cloned().unwrap_or(serde_json::Value::Null);
-            let cr = patch.get("cr").and_then(serde_json::Value::as_f64).unwrap_or(0.0);
-            fields.push(("cls", to_mp(&cls)));
-            fields.push(("cr", if cr.fract() == 0.0 && cr.abs() < 9.0e15 { Mp::Int(cr as i128) } else { Mp::F64(cr) }));
+            if let Some(cls) = patch.get("cls") {
+                obj.insert("cls".into(), cls.clone());
+            }
+            if let Some(cr) = patch.get("cr") {
+                obj.insert("cr".into(), cr.clone());
+            }
         }
-        Some(Mp::map(fields))
+        Some(to_mp(&Value::Object(obj)))
     }
 
     const APP: &'static str = "takeoffcraft";

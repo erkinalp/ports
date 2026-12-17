@@ -36,7 +36,7 @@ impl FollowView for TkFollow<'_> {
 impl PdfView {
     /// `attachFollow`'s `mine()`: the 2D view body this window sends — the view centre in PDF user units, the units
     /// per pixel there, the view's size in pixels. None in the 3D check view or without a page.
-    fn follow_mine(&self, rect: egui::Rect) -> Option<Value> {
+    pub(crate) fn follow_mine(&self, rect: egui::Rect) -> Option<Value> {
         if self.mode != "takeoff" || self.d3.is_some() {
             return None;
         }
