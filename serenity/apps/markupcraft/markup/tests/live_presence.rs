@@ -196,3 +196,14 @@ fn three_follow_snaps_and_applies_a_camera() {
     assert_eq!(persp["f"], json!(45.0));
     assert_eq!(three_follow_apply(Some(&json!({"k": "2d"})), 1.0, true), None);
 }
+
+#[test]
+fn presence_overlay_geometry_follows_the_js() {
+    use cc_markup::live_presence::{camera_label_x, label_place, presence_arrow};
+    assert_eq!(presence_arrow([10.0, 20.0]), [[10.0, 20.0], [13.0, 34.0], [16.5, 29.0], [22.0, 29.0]]);
+    assert_eq!(label_place(-5.0, 0.0, 20.0, 200.0, 100.0), [2.0, 15.0]);
+    assert_eq!(label_place(190.0, 90.0, 20.0, 200.0, 100.0), [170.0, 90.0]);
+    assert_eq!(camera_label_x(100.0, Some([0.5, 0.0]), 30.0), 48.0);
+    assert_eq!(camera_label_x(100.0, Some([0.1, 0.0]), 30.0), 114.0);
+    assert_eq!(camera_label_x(100.0, None, 30.0), 114.0);
+}

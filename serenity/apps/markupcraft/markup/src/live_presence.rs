@@ -596,3 +596,19 @@ pub fn person_bits(row: &Value) -> Vec<String> {
 pub fn person_line(row: &Value) -> String {
     person_bits(row).join(" · ")
 }
+
+/// `live-presence.js`'s arrow polygon at the cursor.
+pub fn presence_arrow(at: [f64; 2]) -> [[f64; 2]; 4] {
+    [[at[0], at[1]], [at[0] + 3.0, at[1] + 14.0], [at[0] + 6.5, at[1] + 9.0], [at[0] + 12.0, at[1] + 9.0]]
+}
+
+/// The clamped top-left of a 17-px-tall, `text_w + 8` wide label box, keeping it in the view.
+pub fn label_place(x: f64, y: f64, text_w: f64, w: f64, h: f64) -> [f64; 2] {
+    let tw = text_w + 8.0;
+    [x.max(2.0).min(w - tw - 2.0), y.max(15.0).min(h - 4.0)]
+}
+
+/// The camera-name x: left of the glyph when the camera looks right, else right of it.
+pub fn camera_label_x(x: f64, dir: Option<[f64; 2]>, name_w: f64) -> f64 {
+    if dir.is_some_and(|d| d[0] > 0.3) { x - name_w - 22.0 } else { x + 14.0 }
+}
