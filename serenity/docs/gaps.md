@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Autosave document close and rename, done (FP14.takeoffcraft.147).** `DocState.name`/`rename`/`close`; 15 autosave
+  tests pass. Open: the autosave document wired into TakeoffCraft.
+
 - **Journal base-or-delta choice, done (FP14.takeoffcraft.146).** `journal_full`/`journal_epoch_changed` with the
   JOURNAL_RATIO/MIN/MAX_SEGS limits; 14 autosave tests pass. Open: the autosave document wired into TakeoffCraft.
 
