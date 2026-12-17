@@ -113,3 +113,23 @@ fn importing_into_a_takeoff() {
     assert_eq!(origin_text(None), "");
     assert_eq!(origin_text(t.item("i1").and_then(|x| x.get("origin"))), "From CivilCraft, Flat site (earthwork:cut), 2026-10-18");
 }
+
+#[test]
+fn the_import_status_names_the_counts_units_and_skipped_entries() {
+    let qf = json!({ "format": "cadcraft-quantities", "version": 1, "app": "CivilCraft", "project": "P", "made": "2026-10-18T12:00:00Z", "items": [
+        { "key": "a", "name": "A", "unit": "CY", "qty": 1 },
+        { "key": "", "name": "B", "unit": "CY", "qty": 2 } ] });
+    let read = read_quantities(&qf);
+    assert_eq!(jv::num(read.get("skipped")), Some(1.0));
+    let res = json!({ "added": 2, "updated": 0, "same": 1, "unitChanged": ["Wall", "Floor"], "ids": [] });
+    let msg = import_message("q.json", &read, &res);
+    assert!(msg.contains("CivilCraft (q.json): 2 added, 0 updated, 1 unchanged."), "{msg}");
+    assert!(msg.contains("The unit changed for \"Wall\", \"Floor\": check the rates."), "{msg}");
+    assert!(msg.contains("1 entries were left out"), "{msg}");
+    // no changed units and nothing skipped: only the done line, without a trailing space
+    let res = json!({ "added": 1, "updated": 0, "same": 0, "unitChanged": [], "ids": [] });
+    let read = read_quantities(&json!({ "format": "cadcraft-quantities", "version": 1, "app": "CivilCraft", "project": "P", "items": [
+        { "key": "a", "name": "A", "unit": "CY", "qty": 1 } ] }));
+    let msg = import_message("q.json", &read, &res);
+    assert_eq!(msg, "Quantities from CivilCraft (q.json): 1 added, 0 updated, 0 unchanged.");
+}

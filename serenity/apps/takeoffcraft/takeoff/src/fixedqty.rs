@@ -305,6 +305,33 @@ pub fn import_quantities(model: &mut Takeoff, file: &Value, now: &str) -> Res<Va
     Ok(Value::Object(out))
 }
 
+/// The status words after a quantities file joined the takeoff (`project-ui.js`'s `importQuantityFile`): the done
+/// line, then the changed units (quoted names) and the skipped entries when there are any.
+pub fn import_message(file: &str, read: &Value, res: &Value) -> String {
+    let n = |k: &str| jv::num(res.get(k)).unwrap_or(0.0);
+    let app = jv::str(read.get("app")).unwrap_or("");
+    let mut msg = vec![tf(
+        "qty.in.done",
+        &[
+            ("file", F::S(file.to_string())),
+            ("app", F::S(app.to_string())),
+            ("added", F::N(n("added"))),
+            ("updated", F::N(n("updated"))),
+            ("same", F::N(n("same"))),
+        ],
+    )];
+    let changed = jv::arr(res.get("unitChanged")).map(Vec::as_slice).unwrap_or(&[]);
+    if !changed.is_empty() {
+        let names: Vec<String> = changed.iter().map(|v| format!("\"{}\"", jv::to_string(Some(v)))).collect();
+        msg.push(tf("qty.in.unit", &[("items", F::S(names.join(", ")))]));
+    }
+    let skipped = jv::num(read.get("skipped")).unwrap_or(0.0);
+    if skipped > 0.0 {
+        msg.push(tf("qty.in.skipped", &[("n", F::N(skipped))]));
+    }
+    msg.join(" ")
+}
+
 /// "From CivilCraft, North lot (earthwork:cut), 2026-10-18" — where a typed quantity came from.
 pub fn origin_text(o: Option<&Value>) -> String {
     let Some(o) = o.filter(|x| jv::truthy(Some(x))) else { return String::new() };

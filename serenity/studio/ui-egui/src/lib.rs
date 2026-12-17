@@ -1015,6 +1015,35 @@ impl UiApp {
             }
             return;
         }
+        // a quantities file from another app (cadcraft-quantities JSON) opened in TakeoffCraft joins the takeoff as
+        // typed quantities, one undo step, and says what it added (0.6 TK.5+, `project-ui.js` importQuantityFile)
+        if lower.ends_with(".json")
+            && let Some(p) = self.pdf.as_mut()
+            && p.mode == "takeoff"
+            && let Ok(v) = serde_json::from_slice::<serde_json::Value>(&f.bytes)
+            && cc_takeoff::fixedqty::is_quantities(&v)
+        {
+            let r = cc_takeoff::fixedqty::read_quantities(&v);
+            let now = cc_takeoff::bids_ui::to_iso(cc_clock::now_ms());
+            if r.get("ok") == Some(&serde_json::Value::Bool(true)) {
+                match cc_takeoff::fixedqty::import_quantities(&mut p.takeoff.tk, &r, &now) {
+                    Ok(res) => p.takeoff.message = cc_takeoff::fixedqty::import_message(&f.name, &r, &res),
+                    Err(e) => {
+                        p.takeoff.message = cc_takeoff::i18n::tf(
+                            "qty.in.failed",
+                            &[("file", cc_takeoff::i18n::F::S(f.name.clone())), ("error", cc_takeoff::i18n::F::S(e))],
+                        );
+                    }
+                }
+            } else {
+                let err = r.get("error").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                p.takeoff.message = cc_takeoff::i18n::tf(
+                    "qty.in.failed",
+                    &[("file", cc_takeoff::i18n::F::S(f.name.clone())), ("error", cc_takeoff::i18n::F::S(err))],
+                );
+            }
+            return;
+        }
         self.pdf = None;
         if lower.ends_with(".modelcraft") {
             self.open_model(f);
