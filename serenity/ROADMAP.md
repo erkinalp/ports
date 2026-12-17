@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.204: MarkupCraft class sealed JSON and wire helpers; lib check clean.
 - 2026-12-17 FP14.markupcraft.203: MarkupCraft Back restores the teacher own file; lib check clean.
 - 2026-12-17 FP14.markupcraft.202: MarkupCraft class Look-in applies the student copy; lib check clean.
 - 2026-12-17 FP14.markupcraft.201: MarkupCraft class Look-in checks the student copy; lib check clean.

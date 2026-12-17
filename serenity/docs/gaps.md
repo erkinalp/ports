@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Class sealed wire helpers, done (FP14.markupcraft.204).** seal_json/open_json/seal_wire/open_wire; lib check clean. Open: live stream send.
 - **Back restores own file, done (FP14.markupcraft.203).** own snapshot saved/restored; lib check clean.
 - **Class Look-in applies the copy, done (FP14.markupcraft.202).** apply_copy + panel call; lib check clean. Open: Back restore.
 - **Class Look-in checks the copy, done (FP14.markupcraft.201).** too-big/no-copy guards; lib check clean. Open: applying copies.
