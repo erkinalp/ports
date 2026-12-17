@@ -1295,8 +1295,10 @@ impl PdfView {
         let key = self.takeoff.sheet(self.page);
         let uu = self.cur.pages.get(self.page).map_or(1.0, |p| p.user_unit);
         self.takeoff.panel(ui, t, &key, uu);
+        self.takeoff.bids_row(ui, t);
         ui.separator();
         self.takeoff_compare_panel(ui, t);
+        self.bids_windows(ui.ctx(), t);
         if std::mem::take(&mut self.takeoff.want_3d) {
             let on = self.d3.is_none();
             self.toggle3d(on);

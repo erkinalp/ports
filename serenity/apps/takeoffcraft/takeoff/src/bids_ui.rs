@@ -544,32 +544,14 @@ impl BidsUi {
         for r in &list {
             let uuid = jv::to_string(r.get("uuid"));
             match c.review(&uuid) {
-                Ok(review) => match merge_review(model, &review) {
-                    Ok(m) => {
-                        let n = |k: &str| jv::num(m.get(k)).unwrap_or(0.0).max(0.0) as usize;
-                        let invitations = jv::arr(review.get("invitations")).map_or(&[][..], Vec::as_slice);
-                        let answered = invitations.iter().filter(|i| jv::truthy(i.get("answered"))).count();
-                        let sealed_path =
-                            review.get("package").and_then(|p| p.get("status")).and_then(Value::as_str).unwrap_or("").to_string();
-                        self.info.insert(
-                            uuid.clone(),
-                            ReviewInfo {
-                                sealed: m.get("sealed").is_some_and(|x| jv::truthy(Some(x))),
-                                sealed_until: review.get("sealed_until").cloned().unwrap_or(Value::Null),
-                                waiting: n("waiting"),
-                                status: sealed_path,
-                                answered,
-                                invited: invitations.len(),
-                            },
-                        );
-                        out.added = out.added.saturating_add(n("added"));
-                        out.updated = out.updated.saturating_add(n("updated"));
-                        out.declined = out.declined.saturating_add(n("declined"));
-                        out.late = out.late.saturating_add(n("late"));
-                        out.waiting = out.waiting.saturating_add(n("waiting"));
-                        if m.get("sealed").is_some_and(|x| jv::truthy(Some(x))) {
-                            out.sealed = out.sealed.saturating_add(1);
-                        }
+                Ok(review) => match self.review_into(model, &uuid, &review) {
+                    Ok(o) => {
+                        out.added = out.added.saturating_add(o.added);
+                        out.updated = out.updated.saturating_add(o.updated);
+                        out.declined = out.declined.saturating_add(o.declined);
+                        out.late = out.late.saturating_add(o.late);
+                        out.waiting = out.waiting.saturating_add(o.waiting);
+                        out.sealed = out.sealed.saturating_add(o.sealed);
                     }
                     Err(e) => {
                         out.failed = out.failed.saturating_add(1);
@@ -591,6 +573,40 @@ impl BidsUi {
         }
         self.last_get = Some(out);
         out
+    }
+
+    /// One review (`merge_review`) into the takeoff, keeping its request's summary: the body of `getPrices` for a
+    /// review the caller already has (a test, a saved response). `requests` is 1; `sealed` is 1 when the package is
+    /// still sealed.
+    pub fn review_into(&mut self, model: &mut Takeoff, uuid: &str, review: &Value) -> Result<GetPricesOutcome, String> {
+        let m = merge_review(model, review)?;
+        let n = |k: &str| jv::num(m.get(k)).unwrap_or(0.0).max(0.0) as usize;
+        let invitations = jv::arr(review.get("invitations")).map_or(&[][..], Vec::as_slice);
+        let answered = invitations.iter().filter(|i| jv::truthy(i.get("answered"))).count();
+        let status = review.get("package").and_then(|p| p.get("status")).and_then(Value::as_str).unwrap_or("").to_string();
+        let sealed = m.get("sealed").is_some_and(|x| jv::truthy(Some(x)));
+        self.info.insert(
+            uuid.to_string(),
+            ReviewInfo {
+                sealed,
+                sealed_until: review.get("sealed_until").cloned().unwrap_or(Value::Null),
+                waiting: n("waiting"),
+                status,
+                answered,
+                invited: invitations.len(),
+            },
+        );
+        Ok(GetPricesOutcome {
+            added: n("added"),
+            updated: n("updated"),
+            declined: n("declined"),
+            late: n("late"),
+            sealed: usize::from(sealed),
+            waiting: n("waiting"),
+            failed: 0,
+            requests: 1,
+            need_connect: false,
+        })
     }
 
     /// The invitees for the invite call: what was typed, then the picked subcontractor contacts (a contact already

@@ -97,6 +97,11 @@ pub struct TakeoffMode {
     pub snap: crate::takeoffsnap::SnapState,
     pub manage_areas: bool,
     pub new_area: String,
+    /// Bid packages, leveling and the send-for-bids dialog (takeoffbids.rs): the bids UI state, whether the leveling
+    /// window is open and its message line.
+    pub bids: cc_takeoff::bids_ui::BidsUi,
+    pub bids_level: bool,
+    pub bids_msg: String,
 }
 
 impl std::fmt::Debug for TakeoffMode {
@@ -214,6 +219,9 @@ impl TakeoffMode {
             snap: crate::takeoffsnap::SnapState::default(),
             manage_areas: false,
             new_area: String::new(),
+            bids: cc_takeoff::bids_ui::BidsUi::new(cc_clock::Zone::System, "en-US"),
+            bids_level: false,
+            bids_msg: String::new(),
         }
     }
 

@@ -31,6 +31,11 @@
 //! - `takeoff.mark` name = `select:<id>` | `field=text` (see `TakeoffMode::mark_field`).
 //! - `takeoff.area` name = see `TakeoffMode::area_edit`.
 //! - `takeoff.undo`, `takeoff.redo`.
+//! - `takeoff.bids` name = the bid packages and leveling actions (takeoffbids.rs): `level` | `close` (the windows) |
+//!   `open:<pkg key>` | `field:<name>=<text>` | `pick:<uuid>:<email>=on|off` | `connect` | `subs` | `send` (the send
+//!   dialog) | `get:<pkg key>` | `getall` | `review:<request uuid>|<review JSON>` | `csv:<pkg key>` |
+//!   `addbid:<pkg>|<bidder>|<amount>` | `bidder:<bid id>=<text>` | `amount:<bid id>=<text>` |
+//!   `left:<bid id>:<item id>=on|off` | `removebid:<bid id>` | `award:<pkg>|<bid id or ->`.
 //!
 //! MarkupCraft (points in PDF user space of the open sheet):
 //! - `pdf.zoom` factor = screen pixels per PDF point; `markup.clock` factor = ms (a fixed clock for ids and dates;
@@ -155,7 +160,13 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         p.pages_op("insert-pdf", "", Some((&f.name, &f.bytes)))?;
         return Ok(());
     }
-    let r = run_pdf(app, id, params, &name);
+    let r = if id == "takeoff.bids" {
+        let p = app.pdf.as_mut().ok_or("takeoff.bids: open a PDF first")?;
+        p.sync_takeoff();
+        p.bid_act(&name)
+    } else {
+        run_pdf(app, id, params, &name)
+    };
     host(app)?;
     if let Some(p) = app.pdf.as_mut() {
         p.sync_takeoff();
