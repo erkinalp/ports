@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave big records
+
+- **Autosave big-record storage (FP14.takeoffcraft.115).** `data_key`/`seg_key`/`part_key` and the memory store's
+  `put_big`/`get_big`/`del_big`/`del_record` port `putBig`, `getBig`, `delBig`, `delRecord` and `delRecordData` of
+  `app-autosave.js`: a big journal base/change is split at 64 MiB into ~48 MiB parts under `<key>~p<i>` with a marker
+  at the key, read back and reassembled (a missing part means gone), and a deleted journal record removes its index
+  entry, its changes (with the two spare segments) and its base; two new tests (10 pass). `cargo check -p cc-ui-egui
+  --lib` clean. Open: IndexedDB/Web Locks/timers and the recovery dialog.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: bids on drawings
 
 - **Bid package sheets from a drawing (FP14.takeoffcraft.114).** `packageSheetsPdf`'s CAD branch: `SheetsFile::cad` carries
