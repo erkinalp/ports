@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: review-seen model
+
+- **Review-seen model and commands (FP14.takeoffcraft.85).** `Takeoff::mark_seen`/`is_seen` store the FNV print of a
+  mark's figures under `reviewed` (no undo step; read-only under a handover; a changed mark is unseen again);
+  `takeoff.review` adds `seen:<mark id>` and `counts` (marks/seen/no-rate/empty pages). Test `carbon_state` gained the
+  review case (2 tests pass); UI check clean. Open: wiring the review bar into the comparison panel.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: temperature field
 
 - **Temperature helpers and item field (FP14.takeoffcraft.84).** `units::parse_temp`/`format_temp` use

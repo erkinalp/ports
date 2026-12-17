@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Review-seen model, done (FP14.takeoffcraft.85).** `mark_seen`/`is_seen` and `takeoff.review seen/counts`; test
+  passes. Open: the review bar in the comparison panel.
 - **Temperature field, done (FP14.takeoffcraft.84).** `units::parse_temp`/`format_temp` and `item_field("temp")`
   (tempK); `item_note` 3 tests pass; lib check clean. Open: temperature-mode UI preference (the JS `tempMode`).
 - **Typed item fields, done (FP14.takeoffcraft.83).** `item_field` handles `qty`/`given`/`area`/`note` with the JS
