@@ -517,6 +517,46 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             }
             Ok(())
         }
+        "takeoff.learn" => {
+            let (k, rest) = name.as_str().split_once(':').unwrap_or((name.as_str(), ""));
+            match k {
+                "list" => {
+                    let learn = p.takeoff.tk.state.get("learn").cloned().unwrap_or_else(cc_takeoff::learn::empty_learn);
+                    p.takeoff.message = format!("Learned: {} items.", cc_takeoff::learn::learned_count(&learn));
+                }
+                "set" => {
+                    let set = cc_takeoff::jv::arr(p.takeoff.tk.state.get("learn").and_then(|l| l.get("sets")))
+                        .and_then(|a| a.iter().find(|s| s.get("id").and_then(|v| v.as_str()) == Some(rest)).cloned())
+                        .ok_or_else(|| "takeoff.learn: no such set".to_string())?;
+                    let r = cc_takeoff::learn_apply::apply_set(&mut p.takeoff.tk, &set, None)?;
+                    let n = r.get("ids").and_then(|v| v.as_array()).map_or(0, Vec::len);
+                    p.takeoff.message = format!("Set: {n} items added.");
+                }
+                "asm" => {
+                    let a = cc_takeoff::jv::arr(p.takeoff.tk.state.get("learn").and_then(|l| l.get("asm")))
+                        .and_then(|l| l.iter().find(|a| cc_takeoff::learn::asm_id(a) == rest).cloned())
+                        .ok_or_else(|| "takeoff.learn: no such assembly".to_string())?;
+                    let id = cc_takeoff::learn_apply::apply_assembly(&mut p.takeoff.tk, &a)?;
+                    p.takeoff.message = if id.is_some() { "Assembly added.".into() } else { "Assembly already present.".into() };
+                }
+                "forget" => {
+                    let (kind, id) = rest.split_once(':').ok_or_else(|| "takeoff.learn: forget:<kind>:<id>".to_string())?;
+                    let changed = cc_takeoff::learn_apply::change_learn(&mut p.takeoff.tk, "Learn: forget", |l| {
+                        cc_takeoff::learn::forget(l, kind, id)
+                    })?;
+                    p.takeoff.message = format!("Learned item forgotten: {changed}.");
+                }
+                "clear" => {
+                    let gone = cc_takeoff::learn_apply::change_learn(&mut p.takeoff.tk, "Learn: clear", |l| {
+                        cc_takeoff::learn::forget_all(l);
+                        true
+                    })?;
+                    p.takeoff.message = format!("Learned cleared: {gone}.");
+                }
+                _ => return Err("takeoff.learn: list | set:<id> | asm:<id> | forget:<kind>:<id> | clear".into()),
+            }
+            Ok(())
+        }
         "takeoff.temp" => {
             let t = match name.as_str() {
                 "degc" | "degf" | "follow" => name.as_str(),
