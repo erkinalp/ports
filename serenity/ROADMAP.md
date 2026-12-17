@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.99: TakeoffCraft's autosave orphan selection (`orphans` keep/drop); 3 tests pass.
 - 2026-12-17 FP14.takeoffcraft.98: TakeoffCraft's autosave split/publicRec helpers; 2 tests pass.
 - 2026-12-17 FP14.takeoffcraft.97: TakeoffCraft's autosave interval/size/key helpers (`autosave.rs`); test passes.
 - 2026-12-17 FP14.takeoffcraft.96: TakeoffCraft's split-view geometry (`viewports.rs`, pane boxes/seeds/Split); test passes.

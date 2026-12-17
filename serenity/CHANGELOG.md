@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave orphan selection
+
+- **Autosave orphan selection (FP14.takeoffcraft.99).** `autosave::orphans` filters records of dead sessions, sorts
+  newest first and splits them into keep/drop by `keepDays` and `keepPerApp` (the pure part of `orphans()`); a third
+  test passes (3 tests). Open: the IndexedDB access and recovery dialog.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave split/public record
 
 - **Autosave splitData/publicRec (FP14.takeoffcraft.98).** `autosave.rs` ports `split_data` (journal `chunks`/`set`
