@@ -337,3 +337,32 @@ fn the_camera_glyph_rotates_its_box_lens_and_line() {
     // no at: no glyph
     assert_eq!(camera_glyph(&json!({"dir": [1, 0]})), None);
 }
+
+#[test]
+fn camera_marks_pipe_the_other_peoples_cameras() {
+    let vw = json!({"k": "3d", "e": [1, 2, 3], "t": [0, 0, 0]});
+    let mut px = |p: &[f64]| Some([p[0] * 10.0, p[1] * 10.0]);
+    let p = json!({"sp": "h:0", "vw": vw});
+    let others = vec![(7.0, json!({"name": "Ann", "colour": "#112233", "presence": p}))];
+    let marks = camera_marks(&others, "h:0", &mut px, 400.0, 300.0, None);
+    assert_eq!(marks.len(), 1);
+    let m = &marks[0];
+    assert_eq!(m.get("c").and_then(Value::as_f64), Some(7.0));
+    assert_eq!(m.get("name").and_then(Value::as_str), Some("Ann"));
+    assert_eq!(m.get("colour").and_then(Value::as_str), Some("#112233"));
+    let at = m.get("at").and_then(Value::as_array).cloned().unwrap_or_default();
+    assert!(at.len() == 2 && (at[0].as_f64().unwrap_or(0.0) - 10.0).abs() < 1e-9 && (at[1].as_f64().unwrap_or(0.0) - 20.0).abs() < 1e-9);
+    // dir is the unit vector from the eye toward the target on screen; the line is the shorter of 34 and that distance
+    let d = m.get("dir").and_then(Value::as_array).cloned().unwrap_or_default();
+    let (dx, dy) = (d.first().and_then(Value::as_f64).unwrap_or(0.0), d.get(1).and_then(Value::as_f64).unwrap_or(0.0));
+    assert!((dx + 10.0 / 500f64.sqrt()).abs() < 1e-9 && (dy + 20.0 / 500f64.sqrt()).abs() < 1e-9);
+    assert!((m.get("line").and_then(Value::as_f64).unwrap_or(0.0) - 500f64.sqrt()).abs() < 1e-9);
+    // the same camera as ours, or another space, or no line of sight: no mark
+    let same = json!({"k": "3d", "e": [1, 2, 3], "t": [0, 0, 0]});
+    assert!(camera_marks(&others, "h:0", &mut px, 400.0, 300.0, Some(&same)).is_empty());
+    assert!(camera_marks(&others, "h:1", &mut px, 400.0, 300.0, None).is_empty());
+    let other = json!({"k": "3d", "e": [9, 9, 9], "t": [0, 0, 0]});
+    assert_eq!(camera_marks(&others, "h:0", &mut px, 400.0, 300.0, Some(&other)).len(), 1, "a different camera is drawn");
+    let mut none = |_: &[f64]| None;
+    assert!(camera_marks(&others, "h:0", &mut none, 400.0, 300.0, None).is_empty(), "behind the camera: no mark");
+}

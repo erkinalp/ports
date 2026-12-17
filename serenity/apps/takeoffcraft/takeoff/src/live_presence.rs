@@ -773,3 +773,33 @@ pub fn camera_glyph(m: &Value) -> Option<Value> {
     let line = jv::num(m.get("line")).filter(|l| *l > 13.0).filter(|_| dir.is_some()).map(|l| [rot(12.0, 0.0), rot(l, 0.0)]);
     Some(json!({ "body": body, "lens": lens, "line": line }))
 }
+
+/// `drawPresence`'s camera marks (`live-presence.js`): for each other person (their colour and
+/// `{ name, colour, presence }`) the mark [`camera_mark`] makes of their view body on `here` with this window's view
+/// `own` (a 3D view; the same camera as ours is skipped), as `{ c, name, colour, at, dir, line }` for
+/// `presenceoverlay::draw_cameras`. People with no camera mark on this space are left out.
+pub fn camera_marks(
+    others: &[(f64, Value)],
+    here: &str,
+    to_screen: &mut dyn FnMut(&[f64]) -> Option<[f64; 2]>,
+    w: f64,
+    h: f64,
+    own: Option<&Value>,
+) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    for (c, p) in others {
+        let pres = p.get("presence").unwrap_or(&Value::Null);
+        let Some(m) = camera_mark(Some(pres), here, to_screen, w, h, own) else { continue };
+        let mut row = serde_json::Map::new();
+        row.insert("c".into(), json!(c));
+        row.insert("name".into(), p.get("name").cloned().unwrap_or(json!("")));
+        row.insert("colour".into(), p.get("colour").cloned().unwrap_or(Value::Null));
+        for k in ["at", "dir", "line"] {
+            if let Some(v) = m.get(k) {
+                row.insert(k.into(), v.clone());
+            }
+        }
+        out.push(Value::Object(row));
+    }
+    out
+}
