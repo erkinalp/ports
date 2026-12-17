@@ -36,6 +36,8 @@ impl PdfView {
         }
         let forms = cc_io_markup::forms_read::read_form_bytes(&self.cur.bytes);
         let mut open = true;
+        let mut pending: Option<(String, String)> = None;
+        let edit = &mut self.tools.form_edit;
         crate::shell::Dialog::new("Form fields").collapsible(false).show(ctx, |ui| {
             let Some(form) = forms.as_ref() else {
                 ui.label("This file has no fillable form fields on its pages.");
@@ -48,7 +50,7 @@ impl PdfView {
             };
             egui::ScrollArea::vertical().max_height(480.0).show(ui, |ui| {
                 for f in form.get("fields").and_then(|v| v.as_array()).cloned().unwrap_or_default() {
-                    let name = f.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                    let name = f.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
                     let ty = f.get("type").and_then(|v| v.as_str()).unwrap_or("");
                     let value = match f.get("value") {
                         Some(serde_json::Value::String(s)) => s.clone(),
@@ -59,8 +61,15 @@ impl PdfView {
                     };
                     let n = f.get("widgets").and_then(|v| v.as_array()).map_or(0, Vec::len);
                     ui.horizontal(|ui| {
-                        ui.label(RichText::new(name).strong());
-                        ui.label(format!("{ty}: {value} ({n} widget{})", if n == 1 { "" } else { "s" }));
+                        ui.label(RichText::new(&name).strong());
+                        let field = edit.entry(name.clone()).or_insert(value);
+                        if ui.text_edit_singleline(field).changed() {
+                            // the typing itself is enough; Fill commits it below
+                        }
+                        if ui.button("Fill").clicked() {
+                            pending = Some((name.clone(), field.clone()));
+                        }
+                        ui.label(RichText::new(format!("{ty} · {n} widget{}", if n == 1 { "" } else { "s" })).small());
                     });
                 }
             });
@@ -70,6 +79,18 @@ impl PdfView {
                 }
             });
         });
+        if let Some((name, raw)) = pending {
+            let value: serde_json::Value = serde_json::from_str(&raw).unwrap_or_else(|_| serde_json::Value::String(raw));
+            if let Some((bytes, filled, failed)) = cc_io_markup::forms_write::fill_form_bytes(&self.cur.bytes, &[(name.clone(), value)]) {
+                if failed.is_empty() {
+                    self.cur.bytes = std::sync::Arc::new(bytes);
+                    self.tools.message = format!("Filled {filled} field{}.", if filled == 1 { "" } else { "s" });
+                    self.tools.form_edit.remove(&name);
+                } else {
+                    self.tools.message = format!("Could not fill {}.", failed.join(", "));
+                }
+            }
+        }
         self.tools.forms_open = open;
     }
 }

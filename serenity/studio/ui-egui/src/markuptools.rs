@@ -179,8 +179,9 @@ pub struct MarkupTools {
     pub page_mode: String,
     /// the Pages dialog (`markup.pages`)
     pub pages_open: bool,
-    /// the Forms panel (`markup.forms`, read-only fields of the current file)
+    /// the Forms panel (`markup.forms`) and the values being edited there
     pub forms_open: bool,
+    pub form_edit: std::collections::BTreeMap<String, String>,
 }
 
 /// An arc being drawn with the Arc tool's method machine (`cc_markup::arc_tool`): its method, the inputs so far (points
@@ -236,6 +237,7 @@ impl Default for MarkupTools {
             page_mode: "tabs".into(),
             pages_open: false,
             forms_open: false,
+            form_edit: Default::default(),
         }
     }
 }
