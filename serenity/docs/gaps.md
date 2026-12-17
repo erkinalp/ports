@@ -574,6 +574,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Live code/link helpers, done (FP14.markupcraft.89).** `live_crypto.rs` (`parse_code`, `new_code_from`, `room_tag`,
+  base64url, link secret, `picture_matches`); test passes. Open: Ed25519 assertion checks and the SPAKE2/session layer.
 - **Class-room store, done (FP14.markupcraft.88).** `ClassStore` state machine over rooms/ops/snapshots/thumbs; 2
   tests pass. Spec gap: op-size measured as JSON rather than msgpack. Open: crypto/controller/page wiring.
 - **Private-notes keychain, done (FP14.markupcraft.87).** `Keychain` lifecycle over `KeyStore`/`Random` traits; 3 tests

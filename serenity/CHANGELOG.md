@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: live join-code/link helpers
+
+- **Live code/link helpers (FP14.markupcraft.89).** `live_crypto.rs` ports `parse_code`, `new_code_from`, `room_tag`,
+  `from_b64url`/`to_b64url`, `parse_link_secret`, `new_link_secret_from` and `picture_matches`; a test passes
+  (`tests/live_crypto.rs`). Open: assertion Ed25519 verification and the SPAKE2/session layer (cc-live).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room store
 
 - **Class room store (FP14.markupcraft.88).** `live_classroom::ClassStore` ports the teacher's in-memory store:
