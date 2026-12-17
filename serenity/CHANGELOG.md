@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: adopt-from-host notes
+
+- **Adopt-from-host notes (FP14.markupcraft.163).** `notes::adopt_from_host` reads the filed blobs under a uid and opens
+  what this keychain can; a ninth notes test passes.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: OCR offline extra files
 
 - **OCR offline extra files (FP14.markupcraft.162).** `ocr::offline_extra` returns the English + interface-language
