@@ -145,3 +145,68 @@ pub fn ago_key(ms: f64) -> (&'static str, f64) {
         ("live.class.edited_h", (ms / 3600000.0).floor())
     }
 }
+
+/// `threeFollow({ camera, controls, scale }).snap()`: the camera state as a view body — eye and target divided by
+/// `scale` (three units per model unit), the up vector when the camera has one, `o` and `z` for an orthographic
+/// camera (`z` = zoom or 1) or `f` when the fov is finite. None when `pos` or `target` is missing.
+pub fn three_follow_snap(
+    pos: Option<[f64; 3]>,
+    target: Option<[f64; 3]>,
+    up: Option<[f64; 3]>,
+    ortho: bool,
+    zoom: f64,
+    fov: Option<f64>,
+    scale: f64,
+) -> Option<Value> {
+    let (pos, target) = (pos?, target?);
+    let s = if scale == 0.0 { 1.0 } else { scale };
+    let mut o = serde_json::Map::new();
+    o.insert("k".into(), json!("3d"));
+    o.insert("e".into(), json!([pos[0] / s, pos[1] / s, pos[2] / s]));
+    o.insert("t".into(), json!([target[0] / s, target[1] / s, target[2] / s]));
+    if let Some(u) = up {
+        o.insert("up".into(), json!([u[0], u[1], u[2]]));
+    }
+    if ortho {
+        o.insert("o".into(), json!(1.0));
+        o.insert("z".into(), json!(if zoom.is_finite() && zoom != 0.0 { zoom } else { 1.0 }));
+    } else if let Some(f) = fov.filter(|f| f.is_finite()) {
+        o.insert("f".into(), json!(f));
+    }
+    Some(Value::Object(o))
+}
+
+fn v3(v: Option<&Value>) -> Option<[f64; 3]> {
+    let a = v.and_then(Value::as_array)?;
+    Some([jv::num(a.first())?, jv::num(a.get(1))?, jv::num(a.get(2))?])
+}
+
+/// `threeFollow(...).apply(v)`: a 3D view body gives the camera's new eye and target (times `scale`), the up vector
+/// when the body carries one, and an orthographic `zoom` (`o` and `z` in the body) or a perspective `fov` (`f` without
+/// `o`). None when the body is not a 3D view or has no eye/target (the camera is left alone, as `apply` returns false).
+pub fn three_follow_apply(vw: Option<&Value>, scale: f64, ortho: bool) -> Option<Value> {
+    let v = vw?;
+    if jv::str(v.get("k")) != Some("3d") {
+        return None;
+    }
+    let e = v3(v.get("e"))?;
+    let t = v3(v.get("t"))?;
+    let s = if scale == 0.0 { 1.0 } else { scale };
+    let mut o = serde_json::Map::new();
+    o.insert("e".into(), json!([e[0] * s, e[1] * s, e[2] * s]));
+    o.insert("t".into(), json!([t[0] * s, t[1] * s, t[2] * s]));
+    if let Some(u) = v3(v.get("up")) {
+        o.insert("up".into(), json!([u[0], u[1], u[2]]));
+    }
+    let has_o = v.get("o").is_some_and(|x| jv::truthy(Some(x)));
+    if ortho && has_o {
+        if let Some(z) = jv::num(v.get("z")).filter(|z| *z != 0.0) {
+            o.insert("zoom".into(), json!(z));
+        }
+    } else if !ortho && !has_o {
+        if let Some(f) = jv::num(v.get("f")).filter(|f| *f != 0.0) {
+            o.insert("fov".into(), json!(f));
+        }
+    }
+    Some(Value::Object(o))
+}

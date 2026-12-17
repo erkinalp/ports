@@ -63,3 +63,38 @@ fn the_edited_words_follow_the_elapsed_time() {
     assert_eq!(k(f64::NAN), ("live.class.edited_now", 0.0));
     assert_eq!(k(-5.0), ("live.class.edited_now", 0.0));
 }
+
+#[test]
+fn three_follow_snaps_and_applies_a_camera() {
+    // the values the JS module printed under node for the same camera (scale 2)
+    let snap = three_follow_snap(Some([2.0, 4.0, 6.0]), Some([1.0, 2.0, 3.0]), Some([0.0, 0.0, 1.0]), false, 0.0, Some(45.0), 2.0)
+        .unwrap_or(Value::Null);
+    assert!(same(&snap, &json!({"k":"3d","e":[1,2,3],"t":[0.5,1,1.5],"up":[0,0,1],"f":45})));
+    // an orthographic camera carries o/z (zoom, or 1 without one); no f
+    let ortho = three_follow_snap(Some([2.0, 4.0, 6.0]), Some([1.0, 2.0, 3.0]), Some([0.0, 0.0, 1.0]), true, 3.0, Some(60.0), 2.0)
+        .unwrap_or(Value::Null);
+    assert!(same(&ortho, &json!({"k":"3d","e":[1,2,3],"t":[0.5,1,1.5],"up":[0,0,1],"o":1,"z":3})));
+    let ortho1 = three_follow_snap(Some([2.0, 4.0, 6.0]), Some([1.0, 2.0, 3.0]), None, true, f64::NAN, None, 2.0).unwrap_or(Value::Null);
+    assert!(same(&ortho1, &json!({"k":"3d","e":[1,2,3],"t":[0.5,1,1.5],"o":1,"z":1})));
+    // no camera or target: no view body
+    assert_eq!(three_follow_snap(None, Some([1.0, 2.0, 3.0]), None, false, 0.0, None, 1.0), None);
+    assert_eq!(three_follow_snap(Some([2.0, 4.0, 6.0]), None, None, false, 0.0, None, 1.0), None);
+    // apply: a perspective body moves the eye and target (times scale) and sets the fov
+    let applied = three_follow_apply(Some(&json!({"k":"3d","e":[1,1,1],"t":[0,0,0],"f":60})), 2.0, false).unwrap_or(Value::Null);
+    assert!(same(&applied, &json!({"e":[2,2,2],"t":[0,0,0],"fov":60})));
+    // an orthographic camera takes the zoom from o/z
+    let applied_ortho = three_follow_apply(Some(&json!({"k":"3d","e":[1,0,0],"t":[0,0,0],"o":1,"z":5})), 2.0, true).unwrap_or(Value::Null);
+    assert!(same(&applied_ortho, &json!({"e":[2,0,0],"t":[0,0,0],"zoom":5})));
+    // the up vector goes along when the body has one
+    let applied_up = three_follow_apply(Some(&json!({"k":"3d","e":[1,0,0],"t":[0,0,0],"up":[0,0,1]})), 1.0, false).unwrap_or(Value::Null);
+    assert!(same(&applied_up, &json!({"e":[1,0,0],"t":[0,0,0],"up":[0,0,1]})));
+    // a 2D body or a missing eye/target: nothing happens
+    assert_eq!(three_follow_apply(Some(&json!({"k":"2d","c":[0,0]})), 1.0, false), None);
+    assert_eq!(three_follow_apply(Some(&json!({"k":"3d","t":[0,0,0]})), 1.0, false), None);
+    assert_eq!(three_follow_apply(None, 1.0, false), None);
+    // an orthographic body without o/z or a perspective body with o leaves zoom/fov alone
+    let no_zoom = three_follow_apply(Some(&json!({"k":"3d","e":[1,0,0],"t":[0,0,0]})), 1.0, true).unwrap_or(Value::Null);
+    assert!(no_zoom.get("zoom").is_none());
+    let no_fov = three_follow_apply(Some(&json!({"k":"3d","e":[1,0,0],"t":[0,0,0],"o":1,"f":60})), 1.0, false).unwrap_or(Value::Null);
+    assert!(no_fov.get("fov").is_none());
+}
