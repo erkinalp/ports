@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Follow tracker, done (FP14.takeoffcraft.182).** `live_follow::FollowTracker` (`follow`/`stop`/`leader_now`/`track`:
+  leader follow, space change + elsewhere note, 2D/3D comparisons, six tries, expected-view stop); 5 live_follow tests
+  pass. Open: the people list's follow/stop buttons and the timers.
+
 - **Key modifier guards, done (FP14.takeoffcraft.181).** `f`/`w`/`+`/`=`/`-`/`3` ignore command and Alt modifiers (Ctrl+F,
   Alt+3 do nothing, as keys-ui.js).
 
