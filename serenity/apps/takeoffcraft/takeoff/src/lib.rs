@@ -68,6 +68,7 @@ pub mod method_packs;
 pub mod methods;
 pub mod model;
 pub mod model_measure;
+pub mod model_panel;
 pub mod model_pick;
 pub mod model_read;
 pub mod model_rows;

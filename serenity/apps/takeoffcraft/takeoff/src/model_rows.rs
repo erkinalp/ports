@@ -529,12 +529,16 @@ pub fn quantity_items(rows: &[Value], t: &dyn Fn(&str, &Value) -> String, units:
         let label = slice16s(&row_label(r, t, units), 170);
         let count = r.get("count").and_then(Value::as_f64).unwrap_or(0.0);
         let boxes_n = r.get("boxes").and_then(Value::as_f64).unwrap_or(0.0);
+        // the JS object literal evaluates `name` before `note`: keep that order for the host's `t` calls
+        let kind_label = t("mt.kind.count", &Value::Null);
         let mut note = t("mt.note.count", &json!({ "n": count }));
         if boxes_n != 0.0 {
             note.push(' ');
             note.push_str(&t("mt.note.boxes", &json!({ "n": boxes_n })));
         }
-        items.push(json!({ "key": format!("{id}:count"), "name": format!("{label}: {}", t("mt.kind.count", &Value::Null)), "unit": "EA", "qty": count, "note": note }));
+        items.push(
+            json!({ "key": format!("{id}:count"), "name": format!("{label}: {kind_label}"), "unit": "EA", "qty": count, "note": note }),
+        );
         let kinds: Vec<String> = r
             .get("kinds")
             .and_then(Value::as_array)
