@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: journal base-or-delta choice
+
+- **Journal base-or-delta choice (FP14.markupcraft.119).** `autosave::{JOURNAL_RATIO, JOURNAL_MIN, JOURNAL_MAX_SEGS,
+  journal_full, journal_epoch_changed}` port writeJournal's new-base decision and second epoch look; a fourteenth
+  autosave test passes (14 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: autosave engine
 
 - **Autosave engine (FP14.markupcraft.118).** Added `autosave.rs` (intervals, big records, memory store, doc timing,
