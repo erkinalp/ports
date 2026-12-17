@@ -331,3 +331,60 @@ fn a_snapshot_is_inflated_when_deflated_and_taken_as_the_copy() {
     assert!(!finish_snapshot(&mut st, "s3", &json!({"enc": ""}), 400.0));
     assert!(!finish_snapshot(&mut st, "s3", &json!(null), 400.0));
 }
+
+#[test]
+fn the_presence_cls_publish_and_snapshot_plans_follow_the_cadence() {
+    // publish(): the host's {pk, on:1}; a student's {pk, ok, big}; none without a key or in an ordinary session
+    assert_eq!(presence_cls("host", Some("ab"), false), Some(json!({"pk": "ab", "on": 1})));
+    assert_eq!(presence_cls("in", Some("ab"), false), Some(json!({"pk": "ab", "ok": 1, "big": 0})));
+    assert_eq!(presence_cls("pending", Some("ab"), true), Some(json!({"pk": "ab", "ok": 0, "big": 1})));
+    assert_eq!(presence_cls("host", None, false), None);
+    assert_eq!(presence_cls("off", Some("ab"), false), None);
+    assert_eq!(presence_cls("left", Some("ab"), false), None);
+    // publish is sent when forced, or when cls differs from what was last sent / from the session's presence
+    let cls = json!({"pk": "ab", "on": 1});
+    assert!(publish_needed(true, Some(&cls), Some(&cls), Some(&cls)), "force");
+    assert!(!publish_needed(false, Some(&cls), Some(&cls), Some(&cls)));
+    assert!(publish_needed(false, Some(&cls), Some(&json!(null)), Some(&cls),), "nothing sent yet");
+    assert!(publish_needed(false, Some(&cls), Some(&cls), None), "the session lost its presence");
+    assert!(publish_needed(false, Some(&cls), Some(&json!({"pk": "cd"})), Some(&cls)));
+    // maybeSnapshot: at SNAP_EVERY edits a fresh snapshot is due and the count restarts
+    let mut since = 99.0;
+    assert!(!maybe_snapshot(&mut since));
+    assert_eq!(since, 99.0);
+    since = 100.0;
+    assert!(maybe_snapshot(&mut since));
+    assert_eq!(since, 0.0);
+    // sendSnapshot: a small raw snapshot goes whole, uncompressed, as snapshot 1
+    let mut id = 0.0;
+    let plan = snapshot_plan(&[1, 2, 3], 2.0, 0.0, &mut id);
+    assert_eq!((plan.id, plan.of, plan.enc, plan.upto, plan.tj, plan.too_big), (1.0, 1, "", 2.0, 0.0, false));
+    assert_eq!(plan.pieces, vec![vec![1, 2, 3]]);
+    // over 4096 bytes it is deflated; a piece is at most CHUNK bytes
+    let big_raw = vec![7u8; 4097];
+    let plan = snapshot_plan(&big_raw, 5.0, 1.0, &mut id);
+    assert_eq!((plan.id, plan.enc), (2.0, "deflate"));
+    assert_eq!(plan.of, plan.pieces.len());
+    assert!(plan.pieces.iter().all(|p| p.len() <= CHUNK as usize));
+    // 900 KB of poorly compressible data spans more than one CHUNK piece
+    let mut x: u64 = 0x9e37_79b9_7f4a_7c15;
+    let raw: Vec<u8> = (0..900_000)
+        .map(|_| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 24) as u8
+        })
+        .collect();
+    let plan = snapshot_plan(&raw, 0.0, 0.0, &mut id);
+    assert_eq!(plan.enc, "deflate");
+    assert!(plan.of >= 2, "of = ceil(data / CHUNK)");
+    assert_eq!(plan.of, plan.pieces.len());
+    assert!(plan.pieces.iter().all(|p| p.len() <= CHUNK as usize));
+    assert!(plan.pieces.iter().filter(|p| !p.is_empty()).count() >= 2);
+    // over MAX_COPY: no pieces, the snapshot number is not spent, the room is marked big
+    let before = id;
+    let too = snapshot_plan(&vec![0u8; MAX_COPY as usize + 1], 0.0, 0.0, &mut id);
+    assert!(too.too_big && too.pieces.is_empty() && too.of == 0);
+    assert_eq!(id, before);
+}
