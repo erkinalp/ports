@@ -834,6 +834,7 @@ dependencies = [
  "regex",
  "serde_json",
  "unicode-bidi",
+ "unicode-normalization",
 ]
 
 [[package]]

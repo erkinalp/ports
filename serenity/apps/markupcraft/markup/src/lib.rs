@@ -89,6 +89,7 @@ pub mod ocr;
 pub mod pages;
 pub mod pagesize;
 pub mod pen_clean;
+pub mod pdf_font;
 pub mod permit;
 pub mod picture;
 pub mod problems;

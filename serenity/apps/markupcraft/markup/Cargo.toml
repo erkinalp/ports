@@ -23,5 +23,6 @@ cc-m3d.workspace = true
 serde_json.workspace = true
 regex = "1"
 unicode-bidi = "0.3"
+unicode-normalization = "0.1"
 indexmap = "2.14"
 miniz_oxide = "0.8"
