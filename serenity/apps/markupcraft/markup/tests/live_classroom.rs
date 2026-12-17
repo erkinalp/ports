@@ -67,3 +67,30 @@ fn marker_bytes_match_the_msgpack_map() {
     assert!(!is_marker(&[0x80]));
     assert!(!is_marker(&vec![0u8; 65]));
 }
+
+#[test]
+fn classroom_crypto_matches_x25519_hkdf_and_xchacha_vectors() {
+    use cc_markup::live_classroom::*;
+    let sk: [u8; 32] = core::array::from_fn(|i| i as u8);
+    let sk2: [u8; 32] = core::array::from_fn(|i| (i + 32) as u8);
+    let (_, pk) = new_key_pair(&sk);
+    let (_, pk2) = new_key_pair(&sk2);
+    assert_eq!(hex(&pk), "8f40c5adb68f25624ae5b214ea767a6ec94d829d3d7b5e1ad1ba6f3e2138285f");
+    assert_eq!(hex(&pk2), "358072d6365880d1aeea329adf9121383851ed21a28e3b75e965d0d2cd166254");
+    let k = pair_key(&sk, &pk2, "s1", "s2", "s");
+    assert_eq!(hex(&k), "45469368dadb65f3ad64cb023b1c60169e951506702b0c2dd24f5936cec029e6");
+    let k2 = pair_key(&sk2, &pk, "s1", "s2", "s");
+    assert_eq!(k, k2);
+    assert_ne!(pair_key(&sk, &pk2, "s1", "s2", "t"), k);
+    let nonce: [u8; 24] = core::array::from_fn(|i| i as u8);
+    let sealed = seal_with_nonce(&k, b"hello class", &nonce);
+    assert_eq!(hex(&sealed), "000102030405060708090a0b0c0d0e0f101112131415161700e0b21e2390c9f43d93e33934e1c24f4521ce5d1ab1823efbebdf");
+    assert_eq!(open_with_key(&k, &sealed).as_deref(), Some(&b"hello class"[..]));
+    let mut bad = sealed.clone();
+    bad[30] ^= 1;
+    assert_eq!(open_with_key(&k, &bad), None);
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}

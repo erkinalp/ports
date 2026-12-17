@@ -379,3 +379,66 @@ pub fn is_marker(b: &[u8]) -> bool {
     let Some(v) = read_int(b, &mut i) else { return false };
     v == 1 && i == b.len()
 }
+
+// ---- the class room's crypto (live-classroom.js X25519 key pairs, HKDF pair keys, XChaCha20-Poly1305) ----
+
+use chacha20poly1305::aead::{Aead, KeyInit};
+use chacha20poly1305::{XChaCha20Poly1305, XNonce};
+use hmac::{Hmac, Mac};
+use sha2::Sha256;
+use x25519_dalek::{PublicKey, StaticSecret};
+
+type HmacSha256 = Hmac<Sha256>;
+
+fn hmac_sha256(key: &[u8], msg: &[u8]) -> [u8; 32] {
+    let mut mac = <HmacSha256 as Mac>::new_from_slice(key)
+        .unwrap_or_else(|_| <HmacSha256 as Mac>::new_from_slice(&[0u8; 32]).unwrap_or_else(|_| unreachable!()));
+    mac.update(msg);
+    let out = mac.finalize().into_bytes();
+    let mut b = [0u8; 32];
+    b.copy_from_slice(&out);
+    b
+}
+
+fn hkdf_sha256(salt: &[u8], ikm: &[u8], info: &[u8]) -> [u8; 32] {
+    let prk = hmac_sha256(salt, ikm);
+    let mut msg = Vec::with_capacity(info.len() + 1);
+    msg.extend_from_slice(info);
+    msg.push(1);
+    hmac_sha256(&prk, &msg)
+}
+
+/// `newKeyPair()` from 32 random secret bytes: `(secret, public)`.
+pub fn new_key_pair(sk: &[u8; 32]) -> ([u8; 32], [u8; 32]) {
+    let secret = StaticSecret::from(*sk);
+    let public = PublicKey::from(&secret);
+    (*secret.as_bytes(), *public.as_bytes())
+}
+
+/// `pairKey(sk, otherPk, session, room, dir)`: HKDF-SHA-256 over the X25519 shared secret, salt
+/// `cadcraft-class-room/1`, info `<session>|<room>|<dir>`.
+pub fn pair_key(sk: &[u8; 32], other_pk: &[u8; 32], session: &str, room: &str, dir: &str) -> [u8; 32] {
+    let secret = StaticSecret::from(*sk);
+    let shared = secret.diffie_hellman(&PublicKey::from(*other_pk)).to_bytes();
+    hkdf_sha256(b"cadcraft-class-room/1", &shared, format!("{session}|{room}|{dir}").as_bytes())
+}
+
+/// `seal(key, bytes)`: 24-byte nonce + XChaCha20-Poly1305 ciphertext.
+pub fn seal_with_nonce(key: &[u8; 32], bytes: &[u8], nonce: &[u8; 24]) -> Vec<u8> {
+    let Ok(cipher) = XChaCha20Poly1305::new_from_slice(key) else { return Vec::new() };
+    let Ok(ct) = cipher.encrypt(XNonce::from_slice(nonce), bytes) else { return Vec::new() };
+    let mut out = Vec::with_capacity(24 + ct.len());
+    out.extend_from_slice(nonce);
+    out.extend_from_slice(&ct);
+    out
+}
+
+/// `open(key, data)`: the plain bytes, or None for a wrong key, altered or too short.
+pub fn open_with_key(key: &[u8; 32], data: &[u8]) -> Option<Vec<u8>> {
+    if data.len() < 24 + 16 {
+        return None;
+    }
+    let (nonce, ct) = data.split_at(24);
+    let cipher = XChaCha20Poly1305::new_from_slice(key).ok()?;
+    cipher.decrypt(XNonce::from_slice(nonce), ct).ok()
+}
