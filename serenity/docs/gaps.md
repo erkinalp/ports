@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Pages dialog size labels, done (FP14.markupcraft.136).** `markup.pagesizes` dialog lists sizes/grouping; lib check clean.
 - **Settings applied to new styles, done (FP14.markupcraft.135).** style_for mark color/weight; lib check clean. Open: contrast/page-mode wiring.
 - **Settings dialog, done (FP14.markupcraft.134).** settings fields + prefs persistence; lib check clean. Open: applying those preferences to tool behavior/contrast rendering.
 - **Notes panel, done (FP14.markupcraft.133).** Read-only list/Show notes/commands; lib check clean. Open: passphrase/keychain dialogs, lock/unlock, pasteboard.

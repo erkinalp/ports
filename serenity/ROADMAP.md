@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.136: MarkupCraft's Pages dialog with size labels; lib check clean.
 - 2026-12-17 FP14.markupcraft.135: MarkupCraft applies Settings mark color/line weight to new styles; lib check clean.
 - 2026-12-17 FP14.markupcraft.134: MarkupCraft's Settings dialog + prefs persistence; lib check clean.
 - 2026-12-17 FP14.markupcraft.133: MarkupCraft's Notes panel; lib check clean.
