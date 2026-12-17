@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **People-list who/follow words, done (FP14.markupcraft.153).** `person_who`/`person_follow_label`; 13 tests pass.
 - **Paste-at setting behavior, done (FP14.markupcraft.152).** Ctrl+V respects Settings › Paste; lib check clean.
 - **Form appearance refresh flag, done (FP14.markupcraft.151).** stale AP cleanup + NeedAppearances; 2 tests pass. Open: flatten.
 - **Notes host store packing, done (FP14.markupcraft.150).** `pack_for_host`/`NotesHost`; 8 tests pass. Open: IndexedDB host binding/UI.

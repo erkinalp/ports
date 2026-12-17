@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: people-list who/follow words
+
+- **People-list who/follow words (FP14.markupcraft.153).** `live_presence::person_who` (You/cleaned name/someone, host
+  suffix) and `person_follow_label` (Follow/Stop following); a thirteenth live_presence test passes.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: paste-at setting behavior
 
 - **Paste-at setting behavior (FP14.markupcraft.152).** Ctrl+V now uses the pointer only when Settings › Paste is "At the
