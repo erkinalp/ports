@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Workspace tables, done (FP14.markupcraft.110).** `workspace.rs` map/views; test passes. Open: engine/DOM mount.
 - **People-list row data, done (FP14.markupcraft.109).** `person_rows`; 7 tests pass. Open: people-list widgets/presence overlay.
 - **People-list ordering, done (FP14.markupcraft.108).** `live_follow::people_order`; 6 tests pass. Open: people-list/presence UI.
 - **Notes visibility value, done (FP14.markupcraft.107).** `notes_shown`/`notes_shown_setting`; 5 notes tests pass. Open: Notes UI/file store.

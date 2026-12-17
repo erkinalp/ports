@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: workspace tables
+
+- **Workspace tables (FP14.markupcraft.110).** `workspace.rs` ports `MAP`/`map_action`, `sheet_view`, `file_view` and
+  `current_view_id` (Scroll mode); a test passes. Open: the workspace engine/registry mount and DOM moving.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: people-list row data
 
 - **People-list row data (FP14.markupcraft.109).** `live_presence::person_rows` builds `row()`'s data over
