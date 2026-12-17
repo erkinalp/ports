@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Key modifier guards, done (FP14.takeoffcraft.181).** `f`/`w`/`+`/`=`/`-`/`3` ignore command and Alt modifiers (Ctrl+F,
+  Alt+3 do nothing, as keys-ui.js).
+
 - **People list presence line, done (FP14.takeoffcraft.180).** The Live window's TakeoffCraft people rows show
   `person_line` (running, sheet, edited, edits). Open: the follow list itself and the class room's list.
 

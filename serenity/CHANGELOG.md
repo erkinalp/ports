@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: key modifier guards
+
+- **Modifier guards on the view keys (FP14.takeoffcraft.181).** `f` (fit page), `w` (fit width), `+`/`=`/`-` (zoom) and
+  `3` (3D view) are handled only without a command modifier and without Alt, as `keys-ui.js` reaches them only after its
+  command block and its Alt return (so Ctrl+F and Alt+3 do nothing). `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: people list presence line
 
 - **People list presence line (FP14.takeoffcraft.180).** TakeoffCraft's Live window now builds its people rows with
