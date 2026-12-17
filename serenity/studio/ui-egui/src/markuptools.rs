@@ -169,6 +169,14 @@ pub struct MarkupTools {
     /// the Notes panel (`markupnotes.rs`) and whether notes are shown
     pub notes_open: bool,
     pub notes_shown: bool,
+    /// Settings › MarkupCraft (`markup.settings`)
+    pub settings_open: bool,
+    pub mark_color: String,
+    pub weight: String,
+    pub paste_at: String,
+    pub sel_drag: String,
+    pub contrast: String,
+    pub page_mode: String,
 }
 
 /// An arc being drawn with the Arc tool's method machine (`cc_markup::arc_tool`): its method, the inputs so far (points
@@ -215,6 +223,13 @@ impl Default for MarkupTools {
             units_open: false,
             notes_open: false,
             notes_shown: true,
+            settings_open: false,
+            mark_color: String::new(),
+            weight: "normal".into(),
+            paste_at: "pointer".into(),
+            sel_drag: "box".into(),
+            contrast: "normal".into(),
+            page_mode: "tabs".into(),
         }
     }
 }
