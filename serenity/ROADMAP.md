@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.78: MarkupCraft's record author prompt (`FDialog::AuthorPrompt`, `field_new_offering_author`, `pending_author`); lib check clean.
 - 2026-12-17 FP14.markupcraft.76: MarkupCraft's My objects panel and client — `markupmyobj.rs` state/panel/transport and `markup.myobjects` commands.
 - 2026-12-17 FP14.markupcraft.72–.74: MarkupCraft batch links, Arc tool and Issues UI — `markupbatch.rs`, `markuparc.rs` (plus `tkarc` for Takeoff), `markupissues.rs`, commands and panel glue.
 - 2026-12-17 FP14.markupcraft.64: MarkupCraft's tasks tab and task commands — `markuptasks.rs`, Tasks tab, Check now, task dialog/sidecar/CSV, `tasks_*` commands.

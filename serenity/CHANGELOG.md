@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: record author prompt
+
+- **M.2 author prompt (FP14.markupcraft.78).** `FDialog::AuthorPrompt` + `field_new_offering_author`: starting an RFI,
+  submittal or daily log with no author asks for the name (max 80 chars, empty refused, Not now continues with an empty
+  author) and then starts the record; `FieldState.pending_author` carries the type. `cargo check -p cc-ui-egui --lib`
+  clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: tasks, batch links, Arc tool, Issues, My objects, record UI
 
 - **M.4 tasks UI (FP14.markupcraft.64).** `markuptasks.rs`: the Tasks tab (rows with title/assignee/state/due/link,

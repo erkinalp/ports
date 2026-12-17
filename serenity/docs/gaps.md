@@ -574,6 +574,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **M.2 author prompt, done (FP14.markupcraft.78).** `FDialog::AuthorPrompt` / `field_new_offering_author` ask for the
+  author before a new RFI, submittal or log when none is set; empty names are refused and "Not now" continues with an
+  empty author.
 - **Tasks UI/commands, done (FP14.markupcraft.64).** `markuptasks.rs` (Tasks tab, Check now, task dialog, sidecar
   `markup.sidecar`, CSV, `tasks_set`/`tasks_check`/`tasks_list`, auto-close on newer revision). Open: any browser-only
   worker paths.
