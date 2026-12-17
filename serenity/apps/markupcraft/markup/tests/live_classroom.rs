@@ -147,3 +147,19 @@ fn class_room_panel_model_states_and_cards() {
     assert_eq!(card_actions(&row), vec!["live.cr.lookin", "live.cr.follow"]);
     assert!(card_can_look(&row));
 }
+
+#[test]
+fn class_controller_transitions_follow_the_modes() {
+    let mut c = cc_markup::live_classroom::ClassCtl::default();
+    assert!(c.start("host", 0).is_ok());
+    assert_eq!(c.mode, "host");
+    assert_eq!(c.look_in("s1"), Err("nocopy"));
+    c.end();
+    assert_eq!(c.mode, "off");
+    c.enter_pending(Some("pk".into()), "Teacher");
+    assert_eq!(c.mode, "pending");
+    assert!(c.accept());
+    assert_eq!(c.mode, "in");
+    c.leave();
+    assert_eq!(c.mode, "left");
+}
