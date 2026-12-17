@@ -478,3 +478,39 @@ impl Recovery {
         })
     }
 }
+
+/// `takeoffcraft.js`'s autosave cap on the PDFs a copy carries: while their total size is within it they travel in
+/// the copy (as `x:pdf:<i>` extras); bigger sets are opened again by hand (listed by name in the meta).
+pub const AUTOSAVE_PDF_MAX: f64 = 64.0 * 1024.0 * 1024.0;
+
+/// `takeoffcraft.js`'s autosave meta: the document's name, every PDF's file name and how many PDFs the copy keeps
+/// (all of them while their total size is within [`AUTOSAVE_PDF_MAX`], else none).
+pub fn takeoff_meta(name: &str, files: &[(String, f64)]) -> Value {
+    let total: f64 = files.iter().map(|(_, s)| *s).sum();
+    let kept = if total <= AUTOSAVE_PDF_MAX { files.len() } else { 0 };
+    json!({
+        "name": name,
+        "pdfs": files.iter().map(|(n, _)| Value::from(n.clone())).collect::<Vec<Value>>(),
+        "kept": kept as f64,
+    })
+}
+
+/// `takeoffcraft.js`'s autosave `extras` for the PDFs: one `x:pdf:<i>` (the PDF's bytes as the chunk string, or None
+/// while over the cap) and one `x:name:<i>` per file, and the existing extra keys whose index is past the file count
+/// cleared. Returns the `set_extra` changes (key, Some value | None).
+pub fn takeoff_extras(files: &[(String, f64, String)], extra_keys: &[String]) -> Vec<(String, Option<String>)> {
+    let keep = files.iter().map(|(_, s, _)| *s).sum::<f64>() <= AUTOSAVE_PDF_MAX;
+    let mut out: Vec<(String, Option<String>)> = Vec::new();
+    for (i, (name, _, bytes)) in files.iter().enumerate() {
+        out.push((format!("x:pdf:{i}"), if keep { Some(bytes.clone()) } else { None }));
+        out.push((format!("x:name:{i}"), Some(name.clone())));
+    }
+    for k in extra_keys {
+        if let Some(i) = k.split(':').nth(2).and_then(|s| s.parse::<usize>().ok())
+            && i >= files.len()
+        {
+            out.push((k.clone(), None));
+        }
+    }
+    out
+}

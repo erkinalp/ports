@@ -251,3 +251,39 @@ fn the_recovery_dialog_state_follows_offer() {
     assert!(r4.recover("x").is_some());
     assert!(r4.closed);
 }
+
+#[test]
+fn the_takeoffcraft_autosave_pdf_hooks() {
+    use cc_takeoff::autosave::{AUTOSAVE_PDF_MAX, takeoff_extras, takeoff_meta};
+    assert_eq!(AUTOSAVE_PDF_MAX, 64.0 * 1024.0 * 1024.0);
+    let files = vec![("a.pdf".to_string(), 1000.0), ("b.pdf".to_string(), 2000.0)];
+    let m = takeoff_meta("Takeoff", &files);
+    assert_eq!(m, json!({"name": "Takeoff", "pdfs": ["a.pdf", "b.pdf"], "kept": 2.0}));
+    // over the cap nothing is kept, but every name is listed
+    let big = vec![("a.pdf".to_string(), AUTOSAVE_PDF_MAX), ("b.pdf".to_string(), 1.0)];
+    let mb = takeoff_meta("Takeoff", &big);
+    assert_eq!(mb["kept"], json!(0.0));
+    assert_eq!(mb["pdfs"], json!(["a.pdf", "b.pdf"]));
+    // at the cap exactly the PDFs still travel
+    let at = vec![("a.pdf".to_string(), AUTOSAVE_PDF_MAX)];
+    assert_eq!(takeoff_meta("T", &at)["kept"], json!(1.0));
+    // the extras: the PDFs and names, and keys past the file count cleared
+    let three = vec![("a.pdf".to_string(), 10.0, "P0".to_string()), ("b.pdf".to_string(), 20.0, "P1".to_string())];
+    let ex = takeoff_extras(
+        &three,
+        &["x:pdf:0".to_string(), "x:name:1".to_string(), "x:name:2".to_string(), "x:pic:3".to_string(), "x:noidx".to_string()],
+    );
+    let get = |k: &str| ex.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());
+    assert_eq!(get("x:pdf:0"), Some(Some("P0".to_string())));
+    assert_eq!(get("x:pdf:1"), Some(Some("P1".to_string())));
+    assert_eq!(get("x:name:0"), Some(Some("a.pdf".to_string())));
+    assert_eq!(get("x:name:1"), Some(Some("b.pdf".to_string())));
+    assert_eq!(get("x:name:2"), Some(None), "a key past the file count is cleared");
+    assert_eq!(get("x:pic:3"), Some(None));
+    assert_eq!(get("x:noidx"), None, "no index: left as it is");
+    // over the cap the pdf keys are set to None, the names stay
+    let over = vec![("a.pdf".to_string(), AUTOSAVE_PDF_MAX + 1.0, "P0".to_string())];
+    let ex2 = takeoff_extras(&over, &[]);
+    assert_eq!(ex2.iter().find(|(n, _)| n == "x:pdf:0").map(|(_, v)| v.clone()), Some(None));
+    assert_eq!(ex2.iter().find(|(n, _)| n == "x:name:0").map(|(_, v)| v.clone()), Some(Some("a.pdf".to_string())));
+}
