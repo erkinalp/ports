@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: PDF AcroForm reader
+
+- **PDF AcroForm reader (FP14.markupcraft.139).** `cc_io_markup::forms_read` reads the AcroForm field tree (names, types,
+  flags, values, options, widgets with page/rect/appearance/on-state, byWidget) as `forms.js` `readForm` does; a test
+  passes. Open: `fill_form` and form-ui.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: threeFollow camera helpers
 
 - **threeFollow camera helpers (FP14.markupcraft.138).** `live_follow::three_follow_snap`/`three_follow_apply` port the 3D
