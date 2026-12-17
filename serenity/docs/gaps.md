@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Class room panel view model, done (FP14.takeoffcraft.196).** Toggle text/visibility, banner lines, card bits,
+  actions (Look in/Follow, Help/Stop helping + Back), Look-in enablement; the three catalog-missing words use the JS
+  English defaults. 12 live_classroom tests pass. Open: the egui panel widget and timer registration.
+
 - **Class room upkeep tick, done (FP14.takeoffcraft.195).** `tick_plan`/`TICK_EVERY` (1 s), `peer_join_publish`,
   `welcome_snapshot`; 11 live_classroom tests pass. Open: the actual timer registration and panel widget.
 

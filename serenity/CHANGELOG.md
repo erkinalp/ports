@@ -4,6 +4,16 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room panel view model
+
+- **Class room panel view model (FP14.takeoffcraft.196).** `live_classroom::{cr_word, toggle_shown, toggle_text,
+  banner_text, card_bits, card_actions, card_can_look}` are the panel's words and state from `live-classroom.js`:
+  the toggle's visibility and "Class room · n of m working" text, the bar's reminder / looking / helping lines, a
+  student's card bits (joined/away, last edit age or no edits, edits, big/no copy), the card's buttons
+  (Look in / Follow, or Help / Stop helping + Back to class) and whether Look in is enabled; the three words the
+  catalogs lack (`live.cr.student.away`, `live.cr.follow`, `live.cr.help`) use the JS's English defaults. A new
+  live_classroom test (12 pass). `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room upkeep tick
 
 - **Class room upkeep tick (FP14.takeoffcraft.195).** `live_classroom::{TICK_EVERY, TickPlan, tick_plan, peer_join_publish,

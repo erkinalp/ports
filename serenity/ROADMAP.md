@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.196: TakeoffCraft's class room panel view model (`toggle_text`, `banner_text`, `card_bits`, `card_actions`, `card_can_look`, `cr_word`); 12 live_classroom tests pass.
 - 2026-12-17 FP14.takeoffcraft.195: TakeoffCraft's class room upkeep tick (`tick_plan`, `TICK_EVERY`, `peer_join_publish`, `welcome_snapshot`); 11 live_classroom tests pass.
 - 2026-12-17 FP14.takeoffcraft.194: TakeoffCraft's class room presence and snapshot cadence (`presence_cls`, `publish_needed`, `maybe_snapshot`, `snapshot_plan`); 10 live_classroom tests pass.
 - 2026-12-17 FP14.takeoffcraft.193: TakeoffCraft's class room snapshot inflate (`finish_snapshot`); 9 live_classroom tests pass.
