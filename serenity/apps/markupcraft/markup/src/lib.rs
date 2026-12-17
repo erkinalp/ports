@@ -90,6 +90,7 @@ pub mod model;
 pub mod myobj_client;
 pub mod myobj_folders;
 pub mod nfd;
+pub mod notes;
 pub mod ocr;
 pub mod pages;
 pub mod pagesize;

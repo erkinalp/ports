@@ -1,0 +1,52 @@
+//! 0.9 NOTES.1: the pure packing/adopting of a file's notes (notes-ui.js `packFor`/`adopt`, without the page/PDF store):
+//! regular note markups stay in the file; private markups are sealed into one blob. The Notes tab UI and the file store
+//! call these.
+
+use serde_json::{Value, json};
+
+use crate::json::{markup_from_value, markup_value};
+use crate::model::Markup;
+use crate::private_notes::{Keychain, clean_blob};
+
+/// `packFor`'s result: the `scope: 'note'` markups (written in the clear) and an optional sealed blob of private ones.
+#[derive(Debug, Default)]
+pub struct PackedNotes {
+    pub notes: Vec<Markup>,
+    pub blob: Option<Value>,
+}
+
+/// Split `markups` into notes and private notes; seal the private ones under `writer` with the keychain.
+pub fn pack_notes(markups: &[Markup], writer: &str, keychain: &mut Keychain) -> Result<PackedNotes, String> {
+    let mut notes = Vec::new();
+    let mut mine = Vec::new();
+    for m in markups {
+        match m.scope.as_deref() {
+            Some("private") => mine.push(markup_value(m)),
+            Some("note") => notes.push(m.clone()),
+            _ => {}
+        }
+    }
+    let blob = if mine.is_empty() {
+        None
+    } else {
+        Some(keychain.seal_payload(&json!({"writer": writer, "markups": mine})).ok_or("notes: the keychain is locked")?)
+    };
+    Ok(PackedNotes { notes, blob })
+}
+
+/// `adopt`: open a sealed blob and return its private markups (an unreadable blob gives no markups).
+pub fn adopt_blob(keychain: &Keychain, blob: &Value) -> Vec<Markup> {
+    let clean = clean_blob(blob);
+    let Some(p) = keychain.open_payload(&clean) else { return Vec::new() };
+    let mut out = Vec::new();
+    if let Some(list) = p.get("markups").and_then(Value::as_array) {
+        for d in list {
+            let mut m = markup_from_value(d);
+            if m.scope.is_none() {
+                m.scope = Some("private".into());
+            }
+            out.push(m);
+        }
+    }
+    out
+}

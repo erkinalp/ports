@@ -1,0 +1,46 @@
+//! NOTES.1 notes/private packing and adopting through the keychain.
+
+use cc_markup::json::markup_from_value;
+use cc_markup::notes::{adopt_blob, pack_notes};
+use cc_markup::private_notes::{KeyStore, Keychain, Random};
+use serde_json::{Value, json};
+
+struct Mem(Option<Value>);
+impl KeyStore for Mem {
+    fn get(&mut self) -> Option<Value> {
+        self.0.clone()
+    }
+    fn set(&mut self, v: &Value) {
+        self.0 = Some(v.clone());
+    }
+    fn clear(&mut self) {
+        self.0 = None;
+    }
+}
+struct Rng;
+impl Random for Rng {
+    fn bytes(&mut self, n: usize) -> Vec<u8> {
+        (0..n).map(|i| i as u8).collect()
+    }
+}
+
+#[test]
+fn notes_stay_clear_and_private_ones_seal() {
+    let mut store = Mem(None);
+    let mut rng = Rng;
+    let mut kc = Keychain::new(&mut store, &mut rng);
+    assert_eq!(kc.unlock("correct horse battery staple", true, &[]).get("ok").and_then(Value::as_bool), Some(true));
+    let note = markup_from_value(&json!({"type":"note","scope":"note","text":"a note"}));
+    let private = markup_from_value(&json!({"type":"note","scope":"private","text":"secret"}));
+    let regular = markup_from_value(&json!({"type":"note","text":"plain"}));
+    let p = pack_notes(&[note.clone(), private, regular], "Ada", &mut kc).unwrap_or_default();
+    assert_eq!(p.notes.len(), 1);
+    assert_eq!(p.notes[0].text, "a note");
+    let blob = p.blob.unwrap_or(Value::Null);
+    let back = adopt_blob(&kc, &blob);
+    assert_eq!(back.len(), 1);
+    assert_eq!(back[0].text, "secret");
+    assert!(back[0].is_private());
+    kc.lock();
+    assert!(adopt_blob(&kc, &blob).is_empty());
+}
