@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: recovery dialog
+
+- **Recovery dialog wired (FP14.takeoffcraft.162).** `takeoffrecover.rs` is TakeoffCraft's "Recover your work?" dialog:
+  on the first frame the store exists, `autosave_offer` lists the journal copies another session left (newest first,
+  this session's own records skipped); `recovery_window` shows them with Recover / Discard / Discard all / Not now in
+  the shell's words; Recover folds a copy's journal (`recover_state`), loads it as an unsaved project (`project_json`
+  + `Takeoff::load`), removes the copy and starts a fresh journal; Discard removes one. `cargo check -p cc-ui-egui --lib`
+  clean. Open: live-session checks for the copies and the web store.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: takeoff autosave wired
 
 - **Takeoff autosave wired (FP14.takeoffcraft.161).** `TakeoffMode::autosave_tick` (`takeoffcraft.js`'s

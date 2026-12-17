@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Recovery dialog wired, done (FP14.takeoffcraft.162).** `takeoffrecover.rs`: `autosave_offer` (orphan journal copies,
+  newest first) and `recovery_window` (Recover/Discard/Discard all/Not now; Recover folds the journal, loads the
+  project unsaved, removes the copy). Open: live-session checks and the web store.
+
 - **Takeoff autosave wired, done (FP14.takeoffcraft.161).** `TakeoffMode::autosave_tick` from `PdfView::sync_takeoff`:
   journal follows the state, changes schedule the wait, due writes go to the desktop autosave folder (memory without a
   driver). Open: the recovery dialog and the web store.
