@@ -71,6 +71,9 @@ pub struct TakeoffMode {
     /// the takeoff's autosave document (`takeoffcraft.js`: `autosave.doc({ id, name, journal })`) and its store
     pub autosave: Option<cc_takeoff::autosave::TakeoffDoc>,
     pub autosave_store: Option<Box<dyn cc_takeoff::autosave::Store>>,
+    /// the "Recover your work?" dialog: the copies offered and whether the store was looked at
+    pub recovery: Option<cc_takeoff::autosave::Recovery>,
+    pub recovery_checked: bool,
     /// arc mode (R), the pending point on the curve of the 3-Point arc being clicked, the chosen method (the ten
     /// `cc_markup::arc_tool` methods for runs / areas / cut-outs), the inputs given to it so far (sheet points or
     /// numbers) and the handedness of the view's user space (+1 / -1)
@@ -255,6 +258,8 @@ impl TakeoffMode {
             want_quantities_pick: false,
             autosave: None,
             autosave_store: None,
+            recovery: None,
+            recovery_checked: false,
             arc_method: "3P".into(),
             arc_got: Vec::new(),
             arc_sign: 1.0,
@@ -491,6 +496,10 @@ impl TakeoffMode {
         {
             let generation = format!("{:x}", (now as u64) & 0xffff_ffff);
             let _ = doc.save(store, now, &generation);
+        }
+        // the copies another session left are offered once, when the store first exists
+        if !self.recovery_checked && self.autosave_store.is_some() {
+            self.autosave_offer();
         }
     }
 

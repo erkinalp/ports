@@ -1474,6 +1474,7 @@ impl PdfView {
         self.takeoff_cad_layers(ui, t);
         self.takeoff.panel(ui, t, &key, uu, size.as_ref());
         self.takeoff.geom_bar(ui, t, &key);
+        self.takeoff.recovery_window(ui, t);
         self.takeoff.bids_row(ui, t);
         self.signoff_row(ui, t);
         ui.separator();
