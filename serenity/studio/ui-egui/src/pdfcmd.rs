@@ -238,7 +238,9 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         p.takeoff.message = format!("Supply: {} rows kept, {} dropped, {} matched.", res.kept, res.dropped, res.matched);
         return Ok(());
     }
-    if id == "takeoff.quantities" || id == "takeoff.tagqty" {
+    if (id == "takeoff.quantities" || id == "takeoff.tagqty")
+        && (name.starts_with("text:") || name.starts_with("import:") || name.starts_with("open:"))
+    {
         // a quantities file / a tag-schedule CSV, read through the host or given as text, imported into the open takeoff
         let text = if let Some(t) = name.strip_prefix("text:") {
             t.to_string()
@@ -394,6 +396,14 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
                 }
             };
             tk.set_tool(tool);
+            Ok(())
+        }
+        "takeoff.tagqty" => {
+            match name.as_str() {
+                "open" => p.takeoff.tagqty.open = true,
+                "close" => p.takeoff.tagqty.open = false,
+                other => return Err(format!("takeoff.tagqty: unknown action {other} (open, close, import:PATH, text:TEXT)")),
+            }
             Ok(())
         }
         "takeoff.supply" => {

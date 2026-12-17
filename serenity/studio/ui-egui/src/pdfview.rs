@@ -1304,9 +1304,14 @@ impl PdfView {
         self.takeoff.takeoff_units_dialog(ui.ctx());
         self.takeoff.carbon_dialog(ui.ctx(), t);
         self.takeoff.supply_dialog(ui.ctx(), t);
+        self.takeoff.tagqty_dialog(ui.ctx(), t);
         if self.takeoff.supply.want_import {
             self.takeoff.supply.want_import = false;
             self.want_pick = Some("supply-import");
+        }
+        if self.takeoff.tagqty.want_pick {
+            self.takeoff.tagqty.want_pick = false;
+            self.want_pick = Some("tagqty-import");
         }
         if self.takeoff.supply.export.take().is_some() {
             let state = self.takeoff.tk.state.clone();

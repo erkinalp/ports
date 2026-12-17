@@ -168,6 +168,72 @@ pub fn guess(sched: &Value) -> Value {
     json!({ "nameCol": name_col, "qtyCol": qty_col.map_or(Value::Null, |c| n(c as f64)), "unit": unit, "mult": n(mult) })
 }
 
+/// The Tag schedule dialog's state (`tagqty-ui.js`'s `sched`, `name` and `pick`): the file read, the columns, unit and
+/// multiplier the person picked, and the quantities file they make. The words and the window are the UI's.
+#[derive(Debug, Clone)]
+pub struct Picker {
+    pub file: String,
+    pub sched: Option<Value>,
+    pub name_col: usize,
+    pub qty_col: Option<usize>,
+    pub unit: String,
+    pub mult: f64,
+}
+impl Default for Picker {
+    fn default() -> Self {
+        Picker { file: String::new(), sched: None, name_col: 0, qty_col: None, unit: "EA".into(), mult: 1.0 }
+    }
+}
+impl Picker {
+    /// `load(file)`: read the schedule and take the guessed columns. On a refusal the old schedule is kept; Err is the
+    /// read_schedule error code (`empty` | `header`).
+    pub fn load(&mut self, name: &str, text: &str) -> Result<(), String> {
+        let s = read_schedule(text);
+        if s.get("ok") != Some(&Value::Bool(true)) {
+            return Err(s.get("error").and_then(Value::as_str).unwrap_or("empty").to_string());
+        }
+        let g = guess(&s);
+        self.name_col = idx_of(g.get("nameCol")).unwrap_or(0);
+        self.qty_col = idx_of(g.get("qtyCol"));
+        self.unit = g.get("unit").and_then(Value::as_str).unwrap_or("EA").to_string();
+        self.mult = g.get("mult").and_then(Value::as_f64).unwrap_or(1.0);
+        self.file = name.to_string();
+        self.sched = Some(s);
+        Ok(())
+    }
+    /// `preview()`: the quantities file the current pick would make (None without a schedule).
+    pub fn preview(&self, project: &str, made: &str) -> Option<Value> {
+        let sched = self.sched.as_ref()?;
+        Some(build(sched, self.name_col, self.qty_col, &self.unit, self.mult, project, "", made))
+    }
+    /// `addNow()`'s reset once the quantities file was imported.
+    pub fn clear(&mut self) {
+        self.sched = None;
+        self.file.clear();
+    }
+}
+
+/// A column index in `guess`'s JSON (a JS number, so usually a float): a whole, non-negative number → usize.
+fn idx_of(v: Option<&Value>) -> Option<usize> {
+    let x = jv::num(v)?;
+    if !(x >= 0.0 && x.fract() == 0.0 && x <= 9_007_199_254_740_991.0) {
+        return None;
+    }
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let u = x as usize;
+    Some(u)
+}
+
+/// `name.replace(/\.[^.]+$/, '')`: the file name without its extension (the quantities file's `project`).
+pub fn project_of(name: &str) -> String {
+    match name.rfind('.') {
+        Some(i) if name.get(i.saturating_add(1)..).is_some_and(|rest| !rest.is_empty() && !rest.contains('.')) => {
+            name.get(..i).unwrap_or("").to_string()
+        }
+        _ => name.to_string(),
+    }
+}
+
 fn slug(v: &str) -> String {
     let k = crate::prices::key_of(v).replace(' ', "-");
     let cut = cc_m3d::js::slice16(&k, 50);

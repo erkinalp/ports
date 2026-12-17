@@ -177,6 +177,7 @@ pub mod takeoffrev;
 pub mod takeoffsignoff;
 pub mod takeoffsnap;
 pub mod takeoffsupply;
+pub mod takeofftagqty;
 pub mod takeofftools;
 pub mod takeoffunits;
 pub mod theme;
@@ -2913,6 +2914,10 @@ impl UiApp {
                             }
                             "supply-import" => pdf.takeoff_supply_import(&f.name, &f.bytes),
                             "carbon-import" => pdf.takeoff_carbon_import(&f.name, &f.bytes),
+                            "tagqty-import" => {
+                                pdf.takeoff_tagqty_import(&f.name, &f.bytes);
+                                Ok(())
+                            }
                             _ => Ok(()),
                         };
                         if let Err(e) = r {

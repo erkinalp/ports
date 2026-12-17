@@ -36,6 +36,8 @@ pub struct TakeoffMode {
     pub temp_mode: String,
     /// the Supply dialog (`takeoffsupply.rs`)
     pub supply: crate::takeoffsupply::SupplyUi,
+    /// the Tag schedule dialog (`takeofftagqty.rs`)
+    pub tagqty: crate::takeofftagqty::TagQtyUi,
     /// arc mode (R), the pending point on the curve of the 3-Point arc being clicked, the chosen method (the ten
     /// `cc_markup::arc_tool` methods for runs / areas / cut-outs), the inputs given to it so far (sheet points or
     /// numbers) and the handedness of the view's user space (+1 / -1)
@@ -211,6 +213,7 @@ impl TakeoffMode {
             carbon: crate::takeoffcarbon::CarbonUi::default(),
             temp_mode: "degc".into(),
             supply: crate::takeoffsupply::SupplyUi::default(),
+            tagqty: crate::takeofftagqty::TagQtyUi::default(),
             arc_method: "3P".into(),
             arc_got: Vec::new(),
             arc_sign: 1.0,
