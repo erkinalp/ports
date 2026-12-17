@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.202: MarkupCraft class Look-in applies the student copy; lib check clean.
 - 2026-12-17 FP14.markupcraft.201: MarkupCraft class Look-in checks the student copy; lib check clean.
 - 2026-12-17 FP14.markupcraft.200: MarkupCraft presence body with view fields; lib check clean.
 - 2026-12-17 FP14.markupcraft.199: MarkupCraft presence carries the class fields; lib check clean.
