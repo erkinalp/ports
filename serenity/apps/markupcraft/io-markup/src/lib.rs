@@ -50,6 +50,7 @@ pub const PRIVATE_PHOTO_KEY: &str = "MarkupCraftPhoto";
 pub const PRIVATE_COLUMNS_KEY: &str = "MarkupCraftColumns";
 pub const PRIVATE_LINK_KEY: &str = "MarkupCraftLink";
 pub const PRIVATE_LAYERS_KEY: &str = "MarkupCraftLayers";
+pub const PRIVATE_SHELL_KEY: &str = "MarkupCraftShell";
 pub const BLANK_KEY: &str = "MarkupCraftBlank";
 pub const PRIVATE_RECORDS_KEY: &str = "MarkupCraftRecords";
 

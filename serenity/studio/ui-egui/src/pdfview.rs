@@ -236,6 +236,7 @@ impl PdfFile {
             flatten,
             bookmarks: self.bookmarks_edited.then(|| self.bookmarks.clone()),
             records,
+            shell: None,
         };
         let (pdf, report) = cc_io_markup::write::write_marked_up(&self.bytes, &opts)?;
         let stem = self.name.rsplit_once('.').map_or(self.name.as_str(), |(a, _)| a);

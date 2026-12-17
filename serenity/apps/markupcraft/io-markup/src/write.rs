@@ -14,7 +14,7 @@ use crate::obj::{Dict, Obj, Stream};
 use crate::read::Bookmark;
 use crate::{
     PRIVATE_CAL_KEY, PRIVATE_COLUMNS_KEY, PRIVATE_KEY, PRIVATE_LAYERS_KEY, PRIVATE_LINK_KEY, PRIVATE_PHOTO_KEY, PRIVATE_RECORDS_KEY,
-    PRIVATE_SHEET_KEY, refkey,
+    PRIVATE_SHELL_KEY, PRIVATE_SHEET_KEY, refkey,
 };
 use cc_m3d::json::Out;
 use cc_markup::font::win_ansi_hex;
@@ -389,6 +389,8 @@ pub struct WriteOpts {
     pub bookmarks: Option<Vec<Bookmark>>,
     /// Info `/MarkupCraftRecords`: the records of the set as JSON (records.js `packRecords`); `None` removes the entry
     pub records: Option<String>,
+    /// Info `/MarkupCraftShell`: the shell's calc sheets/reasons/docinfo/issues JSON; `None` removes the entry
+    pub shell: Option<Value>,
     /// `new Date()` (ms)
     pub now_ms: f64,
 }
@@ -1071,6 +1073,11 @@ pub fn write_marked_up(bytes: &[u8], opts: &WriteOpts) -> Result<(Vec<u8>, Repor
             info.set(PRIVATE_RECORDS_KEY, txt(rec));
         } else {
             info.delete(PRIVATE_RECORDS_KEY);
+        }
+        if let Some(sh) = &opts.shell {
+            info.set(PRIVATE_SHELL_KEY, txt(&cc_markup::json::stringify(sh)));
+        } else {
+            info.delete(PRIVATE_SHELL_KEY);
         }
         info.set("ModDate", pdf_date_obj("", now));
     }
