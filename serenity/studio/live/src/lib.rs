@@ -39,6 +39,7 @@
 pub mod assertion;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod bids;
+pub mod classroom;
 pub mod client; // softgl spike: builds on SerenityOS now that std is there
 pub mod crypto;
 pub mod doc;
