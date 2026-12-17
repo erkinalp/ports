@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: arc methods UI
+
+- **Arc ten-method UI (FP14.takeoffcraft.73).** The shared `cc_markup::arcs_lib` (copied from MarkupCraft) and
+  `studio/ui-egui/src/markuparc.rs`'s `tkarc` support `takeofftools.rs`'s arc methods (3P/SCE/SCA/SCL/SEA/SED/SER/CSE/
+  CSA/CSL), typed angle/length/radius/direction, prompts, preview and `takeoff.arc method:M`; the EN/ES arc keys came
+  with it. `cargo check -p cc-ui-egui --lib` clean. Open: using the methods in every tool's click path beyond the
+  shared state machine and the UI box.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: model panel UI, quantity-change PDF, bids UI, count-all run
 
 - **Model takeoff panel and 3D view (FP14.takeoffcraft.61).** `studio/ui-egui/src/takeoffmodel.rs` and `takeoff.model.*`

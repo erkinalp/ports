@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Arc ten-method UI, done (FP14.takeoffcraft.73).** `cc_markup::arcs_lib` + `tkarc` state machine, typed inputs,
+  previews and `takeoff.arc method:M`; lib check clean. Open: wiring into every other tool path if any remains.
 - **Model takeoff panel/3D view UI, done (FP14.takeoffcraft.61).** `takeoffmodel.rs` + `takeoff.model.*` commands
   (open/sample/close, units/By/filter/pick/select/part, 3D preview, Fit/Reset, CSV/Openings, Add); 2 tests passed
   (sample house, path service) after fixing the view argument. Open: web-host file dialog specifics.
