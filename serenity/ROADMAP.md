@@ -130,6 +130,13 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.72: TakeoffCraft's item note and temperature fields in normal_item/estimate/update.
+- 2026-12-17 FP14.takeoffcraft.71: TakeoffCraft's count-everything plan-set run (`run_count_all`, `blank`).
+- 2026-12-17 FP14.takeoffcraft.65: TakeoffCraft's bids panel and send dialog (`takeoffbids.rs`, `takeoff.bids`).
+- 2026-12-17 FP14.takeoffcraft.64: TakeoffCraft's bids UI state and send/get-prices flow (`bids_ui.rs`).
+- 2026-12-17 FP14.takeoffcraft.63: TakeoffCraft's qchg record in project read/write and `carry_marks_qchg`.
+- 2026-12-17 FP14.takeoffcraft.62: TakeoffCraft's quantity-change PDF (`qchanges_pdf.rs`, 2 node-oracle tests).
+- 2026-12-17 FP14.takeoffcraft.61: TakeoffCraft's model takeoff panel and 3D view (`takeoffmodel.rs`, `takeoff.model.*`; 2 tests).
 - 2026-12-17 FP14.takeoffcraft.68: TakeoffCraft's legend image reader and symbol search — legend.rs strip_rules/read_legend/ink_bands/likeness_raster/distinct_turns/search_sheet; node-oracle test tests/legendimg.rs.
 - 2026-12-17 FP14.takeoffcraft.67: TakeoffCraft's symbol-match image helpers — matchbox.rs Raster/to_ink/crop/rot90/rotate/ANY_ANGLES/blur/trim/template_problem/integrals/ncc_peaks/find_symbol; node-oracle test tests/matchimg.rs.
 - 2026-12-17 FP14.takeoffcraft.66: TakeoffCraft's remaining 0.14.0 help topics — 29 missing English help files added and registered (70 topics).

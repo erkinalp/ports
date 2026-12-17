@@ -4,6 +4,23 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: model panel UI, quantity-change PDF, bids UI, count-all run
+
+- **Model takeoff panel and 3D view (FP14.takeoffcraft.61).** `studio/ui-egui/src/takeoffmodel.rs` and `takeoff.model.*`
+  commands: open/sample/close, units/By/filter/pick/select/part, 3D preview, Fit/Reset, CSV/Openings, Add to the takeoff;
+  tests cover the sample house and the path service.
+- **Quantity-change PDF and project record (FP14.takeoffcraft.62–.63).** `cc_io_takeoff::qchanges_pdf::changes_pdf`
+  (Letter landscape revision report with repeated header, truncation and footers; 2 tests) and the `qchg` record in
+  project read/write plus `carry_marks_qchg` (K.11); 3 qchanges tests.
+- **Bids UI (FP14.takeoffcraft.64–.65).** `cc_takeoff::bids_ui` state/send/get-prices flow with a stub transport and
+  `studio/ui-egui/src/takeoffbids.rs` (Bid packages/leveling window, Send for bids dialog, `takeoff.bids` commands);
+  UI check clean (fixing the `t` shadowing and dialog borrow).
+- **Count-everything run (FP14.takeoffcraft.71) and item note/temperature (FP14.takeoffcraft.72).** `countall::run_count_all`
+  + `blank` with callback bundle and a driver test; `normal_item` keeps `tempK` (0 < K < 1e4) and `note` (400 chars),
+  the estimate row carries `note`, and item update clears them; test `tests/item_note.rs`.
+- **Open:** TakeoffCraft arc ten-method UI wiring, sign-off/missing-rates, workspace/viewports/shell UI, USD/live, cadpdf,
+  and the remaining UI/command wiring listed in docs/gaps.md.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: shared shell, bundles, xlsx, learned prices, help, match/legend
 
 - FP14.takeoffcraft.53–.57: the shared shell's host-free models in `cc-takeoff` — chunked undo history and journals

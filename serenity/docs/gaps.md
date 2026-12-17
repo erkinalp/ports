@@ -62,6 +62,19 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Model takeoff panel/3D view UI, done (FP14.takeoffcraft.61).** `takeoffmodel.rs` + `takeoff.model.*` commands
+  (open/sample/close, units/By/filter/pick/select/part, 3D preview, Fit/Reset, CSV/Openings, Add); 2 tests passed
+  (sample house, path service) after fixing the view argument. Open: web-host file dialog specifics.
+- **Quantity-change PDF and project record, done (FP14.takeoffcraft.62–.63).** `qchanges_pdf::changes_pdf` (2 tests) and
+  the `qchg` record in `read_project`/`project_json`/`carry_marks_qchg` (3 qchanges tests). Open: compare panel UI.
+- **Bids UI, done (FP14.takeoffcraft.64–.65).** `bids_ui.rs` state/send/get-prices with stub transport and
+  `takeoffbids.rs` windows/commands; UI check clean. Open: real sign-in/token/session storage and browser transports.
+- **Count-everything run and item note/tempK, done (FP14.takeoffcraft.71–.72).** `run_count_all`/`blank` (sequential
+  callback driver) and `normal_item` note/tempK, estimate note, update cleanup; tests `countall` (2) and `item_note` (1).
+  Open: async/parallel search driver, review/learn UI.
+- **Still open:** TakeoffCraft arc ten-method UI; sign-off/missing-rates; workspace/viewports/shell UI; cadpdf;
+  USD/live; schedule/tag/fixedqty UI wiring; estimate/missing-rate UI.
+
 - **Shared shell host-free models, done (FP14.takeoffcraft.53–.57).** `cc_takeoff` now has chunks/history/journal/ids,
   ifc_journal and undo_report, myobj_folders/myobj_client, lasso_core, wheel_pad, input_mouse and bundle_plan/read/
   standards/zip (miniz_oxide); 26 tests ported from MarkupCraft and pinned to the reference JS. Open: workspace,
