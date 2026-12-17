@@ -119,6 +119,22 @@ impl PdfView {
                         Err(e) => status = e,
                     }
                 }
+                if ui.add_enabled(self.tools.notes_uid.is_some(), crate::shell::Btn::new("Adopt private notes")).clicked() {
+                    if let Some(uid) = self.tools.notes_uid.clone() {
+                        let mut host = UiHost(&mut self.tools.notes_host);
+                        let (add, left) = cc_markup::notes::adopt_from_host(&kc, &mut host, &uid);
+                        let n = add.len();
+                        if n > 0 {
+                            let _ = self.store.change("Adopt private notes", |tx| {
+                                for m in add {
+                                    tx.add(m)?;
+                                }
+                                Ok(())
+                            });
+                        }
+                        status = if n > 0 { format!("Private notes opened: {n}.") } else if left.is_empty() { "No private notes to open.".to_string() } else { format!("{} blobs could not be opened.", left.len()) };
+                    }
+                }
                 if ui.add(crate::shell::Btn::new("File private notes")).clicked() {
                     let all: Vec<cc_markup::model::Markup> = self.store.markups.values().cloned().collect();
                     let stored = self.tools.notes_uid.as_ref().and_then(|u| self.tools.notes_host.get(u)).cloned().unwrap_or_default();
