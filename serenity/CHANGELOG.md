@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: supply panel
+
+- **Supply dialog (FP14.takeoffcraft.90).** `takeoffsupply.rs` shows the supplier sources (rows/date), the lead-day limit
+  and the short/late/fine/unmatched summary from `supply::check`; `takeoff.supply open|close` opens/closes it;
+  `TakeoffMode.supply` holds the dialog state. `cargo check -p cc-ui-egui --lib` clean. Open: supplier file picker
+  button and order-list CSV UI.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: supply state and commands
 
 - **Supply state, import and check commands (FP14.takeoffcraft.89).** `read_project`/`project_json` keep the optional

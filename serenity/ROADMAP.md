@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.90: TakeoffCraft's Supply dialog (`takeoffsupply.rs`, source list/check summary); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.89: TakeoffCraft's supply state/import/check commands (`set_supply`, `takeoff.supply`); tests pass.
 - 2026-12-17 FP14.takeoffcraft.88: TakeoffCraft's follow-the-star temperature mode (`temp_bare`); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.87: TakeoffCraft's temperature display mode (`takeoff.temp`, `takeoffcraft.tempShow`); lib check clean.
