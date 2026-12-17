@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Presence overlay state, done (FP14.takeoffcraft.141).** `presence_others` (`others()`) and `OverlayState` (`shown`/
+  `camShown` easing of pointers and 3D cameras); 9 live_presence tests pass. Open: the overlay's arrow/label/camera draw.
+
 - **Presence overlay data, done (FP14.takeoffcraft.140).** `live_presence::presence_overlay` (here rows with name/
   colour/label/boxes/point; away rows); 8 live_presence tests pass. Open: the overlay's easing/arrow/label/camera draw.
 
