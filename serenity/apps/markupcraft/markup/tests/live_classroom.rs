@@ -131,3 +131,19 @@ fn roster_lists_students_and_counts() {
     assert!(can_start("host", 0).is_ok());
     assert!(can_start("viewer", 0).is_err());
 }
+
+#[test]
+fn class_room_panel_model_states_and_cards() {
+    use cc_markup::live_classroom::{StudentRow, card_actions, card_bits, card_can_look, toggle_shown, toggle_text};
+    assert!(toggle_shown("host", "host"));
+    assert!(toggle_shown("off", "host"));
+    assert!(!toggle_shown("off", "editor"));
+    assert!(toggle_text("host", 2, 3).contains("2"));
+    let row = StudentRow {
+        r: "s2".into(), c: 2.0, name: "Ada".into(), state: "in".into(), last_edit: 0.0,
+        edits: 0.0, thumb: None, big: false, has_copy: true, looking: false, helping: false,
+    };
+    assert!(!card_bits(&row, 1000.0).is_empty());
+    assert_eq!(card_actions(&row), vec!["live.cr.lookin", "live.cr.follow"]);
+    assert!(card_can_look(&row));
+}
