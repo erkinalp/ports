@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Learn commands, done (FP14.takeoffcraft.109).** `takeoff.learn` list/set/asm/forget/clear over `learn_apply`; lib
+  check clean. Open: the Learn dialog/editor and repeat/pattern commands.
 - **Autosave document state, done (FP14.takeoffcraft.108).** `DocState` changed/wait/saved/clean; 7 tests pass. Open:
   store/timer/journal writes.
 - **Autosave save wait, done (FP14.takeoffcraft.107).** `save_wait` delay/max-wait formula; 6 tests pass. Open:

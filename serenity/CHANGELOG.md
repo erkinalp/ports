@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: learn commands
+
+- **Learn commands (FP14.takeoffcraft.109).** `takeoff.learn list|set:<id>|asm:<id>|forget:<kind>:<id>|clear` exposes the
+  learned sets/assemblies through `learn_apply` and `change_learn` (one undo step each); `cargo check -p cc-ui-egui
+  --lib` clean. Open: the Learn dialog/editor and repeat/pattern commands.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave document state
 
 - **Autosave document timing state (FP14.takeoffcraft.108).** `autosave::DocState` ports an `AutosaveDoc`'s pure timing
