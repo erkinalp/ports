@@ -121,6 +121,7 @@ pub mod unittable;
 pub mod viewports;
 pub mod wheel_pad;
 pub mod worksheet;
+pub mod workspace_takeoff;
 pub mod xlsx_read;
 
 /// V8's `Math` functions: fdlibm (FreeBSD msun) through `libm` and cc-m3d's port of sin / cos.
