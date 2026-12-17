@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: live follow view helpers
+
+- **Live follow view helpers (FP14.takeoffcraft.116).** `cc_takeoff::live_follow` is `live-follow.js`'s pure part:
+  `view_body` (a checked, rounded 2D/3D view), `fit_units` (someone's 2D view fitted to a window), `same_2d`/`same_3d`
+  (the checks that stop following when the person moves their own view) and `ago_key` (the "Edited …" words), with
+  `VIEW_EVERY`/`LIST_EVERY`; 3 tests pinned to the JS module run under node. `cargo check -p cc-ui-egui --lib` clean.
+  Open: the people list/follow UI and live-presence/live-classroom.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave big records
 
 - **Autosave big-record storage (FP14.takeoffcraft.115).** `data_key`/`seg_key`/`part_key` and the memory store's

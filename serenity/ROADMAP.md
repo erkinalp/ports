@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.116: TakeoffCraft's live follow view helpers (`view_body`, `fit_units`, `same_2d`, `same_3d`, `ago_key`); 3 tests pass.
 - 2026-12-17 FP14.takeoffcraft.115: TakeoffCraft's autosave big records (`put_big`/`get_big`/`del_big`/`del_record`); 10 autosave tests pass.
 - 2026-12-17 FP14.takeoffcraft.114: TakeoffCraft's bid package sheets from a drawing (`package_sheets_pdf` CAD branch); 2 bidsheets tests pass.
 - 2026-12-17 FP14.takeoffcraft.113: TakeoffCraft's tag schedule dialog (`takeofftagqty.rs`, `tagqty::Picker`); 4 tagqty tests pass.
