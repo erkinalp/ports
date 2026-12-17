@@ -1166,6 +1166,35 @@ pub fn area_rows(state: &Value) -> Vec<Vec<XCell>> {
     rows
 }
 
+/// The estimate workbook's "Page sizes" sheet (0.10 SU.1805): every PDF page's size and paper name, odd sizes marked.
+pub fn page_sizes_sheet(rows: &[Value]) -> Sheet {
+    let keys = ["sheet", "file", "page", "size", "wmm", "hmm", "mm", "orient", "odd"];
+    let mut out: Vec<Vec<XCell>> = vec![keys.iter().map(|k| XCell::ts(t(&format!("x.size.{k}")), "head")).collect()];
+    for p in rows {
+        out.push(vec![
+            xcell_of(p.get("title")),
+            xcell_of(p.get("file")),
+            xcell_of(p.get("page")),
+            xcell_of(p.get("size")),
+            xcell_of(p.get("wMm")),
+            xcell_of(p.get("hMm")),
+            xcell_of(p.get("mm")),
+            xcell_of(p.get("orient")),
+            if p.get("odd").is_some_and(|v| jv::truthy(Some(v))) { XCell::t(t("x.size.odd.yes")) } else { XCell::Empty },
+        ]);
+    }
+    Sheet { name: t("x.sheet.sizes"), rows: out, cols: vec![40.0, 24.0, 6.0, 10.0, 10.0, 10.0, 30.0, 11.0, 14.0], freeze: 1 }
+}
+
+/// `estimateSheets(..., pageSizes)`: the workbook sheets plus the "Page sizes" sheet when rows are given.
+pub fn estimate_sheets_with_page_sizes(state: &Value, label: Labeler<'_>, est: &Estimate, page_sizes: &[Value]) -> Vec<Sheet> {
+    let mut out = estimate_sheets(state, label, est);
+    if !page_sizes.is_empty() {
+        out.push(page_sizes_sheet(page_sizes));
+    }
+    out
+}
+
 /// The workbook (`estimateXlsx`).
 pub fn estimate_xlsx(state: &Value, label: Labeler<'_>, compress: bool, date: &crate::xlsx::Stamp, local: &crate::xlsx::Stamp) -> Vec<u8> {
     let est = base_estimate(state);
