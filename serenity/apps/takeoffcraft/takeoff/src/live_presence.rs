@@ -497,3 +497,74 @@ pub fn person_rows(
         })
         .collect()
 }
+
+/// `others()` and the `frame()` drawing of `live-presence.js`: what the presence overlay draws for the other people —
+/// for each one on this space (`sp` cleaned against `here`): the cleaned name, colour, the command, the label
+/// (`name — cmd`), the projected selection boxes that fit the view (`box_rect`, under 4× the view each way) and the
+/// projected pointer (None when off the view by more than 20 px); and the people on another space (`away`: colour
+/// number, name, space). This window and the peers gone/removed/left are left out. Easing, the pointer arrow, labels
+/// and cameras are the UI's (use `ease`/`camera_mark`).
+pub fn presence_overlay(
+    me: Option<f64>,
+    presence: &[(f64, Value)],
+    peers: &[(f64, Value)],
+    here: &str,
+    to_screen: &mut dyn FnMut(&[f64]) -> Option<[f64; 2]>,
+    w: f64,
+    h: f64,
+) -> Value {
+    let here = clean_name(Some(&Value::String(here.to_string())), SPACE_MAX);
+    let peer_of = |c: f64| peers.iter().find(|(x, _)| *x == c).map(|(_, p)| p);
+    let gone = |p: &Value| p.is_null() || matches!(jv::str(p.get("state")), Some("gone" | "removed" | "left"));
+    let mut here_rows: Vec<Value> = Vec::new();
+    let mut away: Vec<Value> = Vec::new();
+    for (c, raw) in presence {
+        if me == Some(*c) {
+            continue;
+        }
+        if let Some(peer) = peer_of(*c)
+            && gone(peer)
+        {
+            continue;
+        }
+        let Some(p) = read_presence(Some(raw)) else { continue };
+        let name = clean_name(peer_of(*c).and_then(|p| p.get("name")), NAME_MAX);
+        let sp = jv::str(p.get("sp")).unwrap_or("").to_string();
+        if sp != here {
+            away.push(json!({ "c": c, "name": name, "sp": sp, "colour": person_colour(Some(&json!(c))) }));
+            continue;
+        }
+        let mut boxes: Vec<Value> = Vec::new();
+        if let Some(a) = p.get("sel").and_then(Value::as_array) {
+            for b in a {
+                let nums: Vec<f64> = b.as_array().map(|x| x.iter().filter_map(Value::as_f64).collect()).unwrap_or_default();
+                if let Some(q) = box_rect(&nums, to_screen)
+                    && q[2] < w * 4.0
+                    && q[3] < h * 4.0
+                {
+                    boxes.push(json!([q[0], q[1], q[2], q[3]]));
+                }
+            }
+        }
+        let point = p
+            .get("cur")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(Value::as_f64).collect::<Vec<f64>>())
+            .and_then(|cur| to_screen(&cur))
+            .filter(|s| s[0] >= -20.0 && s[1] >= -20.0 && s[0] <= w + 20.0 && s[1] <= h + 20.0)
+            .map(|s| json!([s[0], s[1]]))
+            .unwrap_or(Value::Null);
+        let cmd = jv::str(p.get("cmd")).unwrap_or("").to_string();
+        let label = if cmd.is_empty() { name.clone() } else { format!("{name} \u{2014} {cmd}") };
+        here_rows.push(json!({
+            "c": c,
+            "name": name,
+            "colour": person_colour(Some(&json!(c))),
+            "point": point,
+            "boxes": boxes,
+            "cmd": cmd,
+            "label": label,
+        }));
+    }
+    json!({ "here": here_rows, "away": away })
+}

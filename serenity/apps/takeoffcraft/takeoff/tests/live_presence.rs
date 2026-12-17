@@ -162,3 +162,57 @@ fn the_people_list_rows_carry_their_state() {
     assert_eq!(r2["edits"], json!(2.0));
     assert_eq!(r2["ago"], json!({"key": "live.class.edited_now", "n": 0.0}));
 }
+
+#[test]
+fn the_presence_overlay_lists_here_and_away_people() {
+    let peers = vec![
+        (1.0, json!({"name":"Me"})),
+        (2.0, json!({"name":"Bob"})),
+        (3.0, json!({"name":"Gone","state":"gone"})),
+        (4.0, json!({"name":"Away"})),
+        (5.0, json!({"name":"Edge"})),
+        (6.0, json!({"name":"Sel"})),
+        (8.0, json!({"name":"NullPres"})),
+    ];
+    let presence = vec![
+        (1.0, json!({"sp":"h:2","cur":[1,1]})),
+        (2.0, json!({"sp":"h:2","cur":[10,20],"sel":[[0,0,1,1]],"cmd":"Line"})),
+        (3.0, json!({"sp":"h:2","cur":[1,2]})),
+        (4.0, json!({"sp":"other","cur":[5,5]})),
+        (5.0, json!({"sp":"h:2","cur":[9999,5]})),
+        (6.0, json!({"sp":"h:2","sel":[[0,0,1,1]],"cur":null})),
+        (7.0, json!({"sp":"h:2","cur":[1,2]})),
+        (8.0, Value::Null),
+    ];
+    let mut ts = |p: &[f64]| -> Option<[f64; 2]> { Some([p[0], p[1]]) };
+    let out = presence_overlay(Some(1.0), &presence, &peers, "h:2", &mut ts, 100.0, 80.0);
+    let here = out["here"].as_array().cloned().unwrap_or_default();
+    let ids: Vec<f64> = here.iter().filter_map(|r| r.get("c").and_then(Value::as_f64)).collect();
+    // me, the gone peer and the null presence are left out; a peer-less entry is still drawn
+    assert_eq!(ids, vec![2.0, 5.0, 6.0, 7.0]);
+    let r2 = here.first().cloned().unwrap_or(json!(null));
+    assert_eq!(r2["name"], json!("Bob"));
+    assert_eq!(r2["colour"], json!("#1f6fd1"));
+    assert_eq!(r2["label"], json!("Bob \u{2014} Line"));
+    assert_eq!(r2["cmd"], json!("Line"));
+    assert_eq!(r2["point"], json!([10.0, 20.0]));
+    assert_eq!(r2["boxes"], json!([[0.0, 0.0, 1.0, 1.0]]));
+    // off the view by more than 20 px: no pointer
+    assert_eq!(here.get(1).and_then(|r| r.get("point")), Some(&Value::Null));
+    // a selection without a pointer: boxes still there
+    let r6 = here.get(2).cloned().unwrap_or(json!(null));
+    assert_eq!(r6["point"], Value::Null);
+    assert_eq!(r6["boxes"], json!([[0.0, 0.0, 1.0, 1.0]]));
+    // no peer entry: still drawn, empty name and label
+    let r7 = here.get(3).cloned().unwrap_or(json!(null));
+    assert_eq!(r7["name"], json!(""));
+    assert_eq!(r7["label"], json!(""));
+    assert_eq!(r7["colour"], json!("#6a3fd6"));
+    // someone on another space: the away list
+    let away = out["away"].as_array().cloned().unwrap_or_default();
+    assert_eq!(away.len(), 1);
+    assert_eq!(away[0]["c"], json!(4.0));
+    assert_eq!(away[0]["sp"], json!("other"));
+    assert_eq!(away[0]["name"], json!("Away"));
+    assert_eq!(away[0]["colour"], json!("#b5179e"));
+}
