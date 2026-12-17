@@ -65,3 +65,16 @@ fn camera_mark_shows_other_eyes() {
     let own = serde_json::json!({"k":"3d","e":[10.0,20.0,30.0],"t":[100.0,20.0,30.0]});
     assert!(camera_mark(&p, "s1", &id, 800.0, 600.0, Some(&own)).is_null());
 }
+
+#[test]
+fn three_view_matrices_project_and_unproject() {
+    use cc_markup::live_presence::*;
+    let id: [f64; 16] = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
+    let s = three_to_screen(&id, &id, [0.5, 0.0, 0.0], 1.0, 100.0, 80.0).unwrap_or([0.0, 0.0]);
+    assert!((s[0] - 75.0).abs() < 1e-9 && (s[1] - 40.0).abs() < 1e-9);
+    let m = three_to_model(&id, &id, [0.0, 0.0, 1.0], 75.0, 40.0, 100.0, 80.0, 1.0, None).unwrap_or([9.0, 9.0, 9.0]);
+    assert!((m[0] - 0.5).abs() < 1e-9 && m[1].abs() < 1e-9 && (m[2] - 1.0).abs() < 1e-9);
+    let hit = |_x: f64, _y: f64, _w: f64, _h: f64| Some([1.0, 2.0, 3.0]);
+    let h = three_to_model(&id, &id, [0.0, 0.0, 1.0], 1.0, 1.0, 10.0, 10.0, 1.0, Some(&hit)).unwrap_or([0.0; 3]);
+    assert_eq!(h, [1.0, 2.0, 3.0]);
+}

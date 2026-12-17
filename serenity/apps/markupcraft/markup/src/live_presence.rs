@@ -279,3 +279,71 @@ pub fn camera_mark(p: &Value, here: &str, to_screen: &dyn Fn(&[f64]) -> Option<[
     }
     json!({"at": at, "dir": Value::Null, "line": 0.0})
 }
+
+/// `threeView`'s matrix multiply: three.js column-major 4×4 by a column vector.
+pub fn mat4_mul(m: &[f64; 16], v: [f64; 4]) -> [f64; 4] {
+    let mut out = [0.0; 4];
+    for (r, slot) in out.iter_mut().enumerate() {
+        let mut n = 0.0;
+        for (c, x) in v.iter().enumerate() {
+            n += m[4 * c + r] * x;
+        }
+        *slot = n;
+    }
+    out
+}
+
+/// A Three.js camera's `toScreen`: world → camera (`world_inverse`) → clip (`projection`) → CSS px. None behind the
+/// camera or outside its depth range.
+pub fn three_to_screen(world_inverse: &[f64; 16], projection: &[f64; 16], p: [f64; 3], scale: f64, w: f64, h: f64) -> Option<[f64; 2]> {
+    let v = mat4_mul(world_inverse, [p[0] * scale, p[1] * scale, p[2] * scale, 1.0]);
+    let q = mat4_mul(projection, v);
+    if q[3] <= 1e-9 {
+        return None;
+    }
+    let z = q[2] / q[3];
+    if !(-1.0..=1.0).contains(&z) {
+        return None;
+    }
+    Some([(q[0] / q[3] + 1.0) / 2.0 * w, (1.0 - q[1] / q[3]) / 2.0 * h])
+}
+
+/// A Three.js camera's `toModel`: the pointer's ray meets `hit(x, y, w, h)` (optional), else the plane through `target`
+/// facing the camera.
+pub fn three_to_model(
+    proj_inverse: &[f64; 16],
+    world: &[f64; 16],
+    target: [f64; 3],
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    scale: f64,
+    hit: Option<&dyn Fn(f64, f64, f64, f64) -> Option<[f64; 3]>>,
+) -> Option<[f64; 3]> {
+    if let Some(hb) = hit
+        && let Some(p) = hb(x, y, w, h)
+    {
+        return Some(p);
+    }
+    let nx = (x / w) * 2.0 - 1.0;
+    let ny = 1.0 - (y / h) * 2.0;
+    let at = |z: f64| -> [f64; 3] {
+        let v = mat4_mul(proj_inverse, [nx, ny, z, 1.0]);
+        let e = mat4_mul(world, [v[0] / v[3], v[1] / v[3], v[2] / v[3], 1.0]);
+        [e[0], e[1], e[2]]
+    };
+    let a = at(-1.0);
+    let b = at(1.0);
+    let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let f = [-world[8], -world[9], -world[10]];
+    let den = f[0] * d[0] + f[1] * d[1] + f[2] * d[2];
+    if den.abs() < 1e-12 {
+        return None;
+    }
+    let k = (f[0] * (target[0] - a[0]) + f[1] * (target[1] - a[1]) + f[2] * (target[2] - a[2])) / den;
+    if !k.is_finite() {
+        return None;
+    }
+    Some([(a[0] + d[0] * k) / scale, (a[1] + d[1] * k) / scale, (a[2] + d[2] * k) / scale])
+}
