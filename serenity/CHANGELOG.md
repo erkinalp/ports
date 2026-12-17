@@ -31,6 +31,10 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **The voxel packing solver** (FP14.partcraft.64): `asm_pack` now carries the `Packer` of `asm-pack3d.js` — the 24
+  rotations and up-turns, z-up meshes, oriented volumes and surface cells; placement by sorted corners with the lowest-top
+  turning and the shaped-part cell slide; `packVolume` with its time / stop / progress hooks, `restorePacker`, `fillWith`,
+  cell-aware `violations` and hand `movePlaced`; compared with the JS under Node in 16 hashed cases.
 - **Pack summary, violations and hand moves** (FP14.partcraft.63): the post-processing of the packing solver.
 - **Assembly pack settings reader** (FP14.partcraft.62): the arrangement in a box and its placed copies, read by the
   assembly reader.

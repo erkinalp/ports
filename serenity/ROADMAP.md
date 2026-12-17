@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.partcraft.64: the voxel `Packer` of `asm-pack3d.js` — rotations / orient / surface cells, `place` with corner points and the shaped-part cell slide, `packVolume` / `restorePacker` / `fillWith`, cell-aware violations and hand moves; 2 tests (142 cc-part tests) and 16 Node-oracle hashes (`tests/asm_pack_oracle.mjs`).
 - 2026-12-15 FP14.partcraft.63: pack summary / violations / move helpers (the voxel packer still open); 1 test (140 cc-part tests).
 - 2026-12-15 FP14.partcraft.62: pack settings reader (`asm_pack`) wired into read_assembly; 1 test (139 cc-part tests).
 - 2026-12-15 FP14.partcraft.61: read_assembly reads print through asm_print; 138 cc-part tests.

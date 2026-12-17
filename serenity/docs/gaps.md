@@ -288,8 +288,19 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   ±1e5, first 20000) and `read_assembly` reads `pack` with the file's part ids (it left the verbatim list; the test
   round-trips a pack block); 1 test; 139 cc-part tests. FP14.partcraft.63: `asm_pack::summarize` (placed records with
   pos / size / turn, notFitted, height, volume, filled, box, gap, cell, the packer), `violations` (wall gap and pairwise box
-  gap) and `move_placed` (lo / rot by hand, hi from the size); 1 test; 140 cc-part tests. Open: the voxel Packer itself
-  (`place`, `orientsOf` / rotations, points / cells, `packVolume`, `fillWith`, `restorePacker`), the other preserved
+  gap) and `move_placed` (lo / rot by hand, hi from the size); 1 test; 140 cc-part tests. FP14.partcraft.64:
+  `cc_part::asm_pack` ports the voxel `Packer` of `asm-pack3d.js` — the 24 rotations (identity first) / `UP` /
+  `rotations_for`, `z_up_mesh`, `orient` and `volume_of`; surface cells (`cell_key`, `unkey`, `shift_key`,
+  `surface_cells`), `Packer::new` (box / gap / wall / turn / tighten), `set_cell` (gap/3, part/48, box/60000, 1e-6;
+  reach), `orients_of` (block-size dedupe), `settle`, `boxes_ok`, `fits_empty`, `place` (corner points, lowest-top
+  turning, `failed`), the shaped-part `slide` (one-cell steps and swept jumps, dilated cells in a grid, `pair_ok`,
+  `cells_clear`, `swept_ok`), `rebuild_points`, `add_points` (dead / duplicate point removal), `mesh_of`, `summarize`,
+  `violations` (cell-aware pairs), `move_placed` (reorient from the stored mesh around the centre, lo / hi),
+  `pack_volume` / `pack_volume_with` (volume sort, `toobig` / `full` / `time`, `now` / `stop` / `on_progress`),
+  `restore_packer` (saved `placed` + cell override) and `fill_with`; checked against the JS under Node by
+  `tests/asm_pack_oracle.mjs` (16 FNV-1a hashes: block and shaped packs, too-big / full, time / stop / progress,
+  restore / fill / move / violations / explicit cell, rotations, z-up and orient); 2 tests; 142 cc-part tests. Open:
+  the pack worker op (`asm-pack-ops.js`) and the packing window, the other preserved
   blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
   `csvText`, contact pairs / job, other `asm-*` modules.
