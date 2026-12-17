@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: chunk journal
+
+- **Chunk journal holder (FP14.takeoffcraft.139).** `cc_takeoff::journal::ChunkJournal` holds `chunkJournal`'s history,
+  meta and `prepare` hook: `kind`, `epoch`, `base` (prepare then every chunk), `delta` (prepare then what changed) and
+  `commit_base`/`commit_delta` for a write that reached storage; a new journal test (3 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: `followJournal` and the async storage drivers.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room helpers
 
 - **Class room pure helpers (FP14.takeoffcraft.138).** `cc_takeoff::live_classroom` holds `live-classroom.js`'s limits

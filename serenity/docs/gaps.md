@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Chunk journal holder, done (FP14.takeoffcraft.139).** `journal::ChunkJournal` (kind/epoch/base/delta, prepare hook,
+  commit_base/commit_delta); 3 journal tests pass. Open: `followJournal` and the async storage drivers.
+
 - **Class room helpers, done (FP14.takeoffcraft.138).** `live_classroom` (limits, `wire_op`/`is_cls_op`,
   `check_wire_ops`, `ago_parts`); 1 live_classroom test passes. Open: the crypto, the teacher's store and the UI.
 
