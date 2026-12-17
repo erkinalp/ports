@@ -50,7 +50,8 @@ pub fn kind(tool: &str) -> &'static str {
         "pen" | "highlight" => "free",
         "line" | "arrow" | "measure" | "calibrate" => "two",
         "rect" | "ellipse" | "cloudrect" | "text" | "stamp" => "box",
-        "arc" | "angle" => "three",
+        "angle" => "three",
+        "arc" => "arcm",
         "polyline" | "polygon" | "cloud" | "area" => "poly",
         "callout" => "callout",
         "note" => "note",
@@ -158,6 +159,19 @@ pub struct MarkupTools {
     pub cut_for: Option<String>,
     pub space_draw: bool,
     pub space_pts: Option<Vec<P>>,
+    /// the Arc tool's method (`settings.arcMethod`; the ten `ARC_METHODS`), the arc being drawn, and its typed value box
+    pub arc_method: String,
+    arc_pending: Option<ArcPending>,
+    pub arc_typed: Option<String>,
+}
+
+/// An arc being drawn with the Arc tool's method machine (`cc_markup::arc_tool`): its method, the inputs so far (points
+/// as {x, y}, numbers for angle/length/radius/direction) and the pointer's last place (for the preview).
+#[derive(Debug, Clone)]
+struct ArcPending {
+    method: String,
+    v: Vec<Value>,
+    cur: P,
 }
 
 impl Default for MarkupTools {
@@ -188,6 +202,9 @@ impl Default for MarkupTools {
             cut_for: None,
             space_draw: false,
             space_pts: None,
+            arc_method: "3P".into(),
+            arc_pending: None,
+            arc_typed: None,
         }
     }
 }
@@ -315,6 +332,9 @@ impl MarkupTools {
             self.sel.clear();
         }
         self.tool = name;
+        if self.tool == "arc" {
+            self.message = self.arc_hint();
+        }
     }
 
     /// `cancelOps()` (Esc).
@@ -323,6 +343,8 @@ impl MarkupTools {
         self.pending = None;
         self.cut_for = None;
         self.space_draw = false;
+        self.arc_pending = None;
+        self.arc_typed = None;
     }
 
     /// `constrain(from, p, e)`.
@@ -368,6 +390,7 @@ impl MarkupTools {
                     self.pending = Some(Pending::Poly { pts: vec![p, p] });
                 }
             }
+            "arcm" => self.arc_press(store, sheet, p),
             "three" => {
                 if let Some(Pending::Three { pts }) = self.pending.as_mut() {
                     if let Some(l) = pts.last_mut() {
@@ -452,6 +475,9 @@ impl MarkupTools {
                     }
                 }
             }
+        }
+        if let Some(a) = self.arc_pending.as_mut() {
+            a.cur = p;
         }
         let _ = store;
     }
@@ -1048,6 +1074,17 @@ impl MarkupTools {
             }
             _ => {}
         }
+        if tool == "arc"
+            && let Some(p) = &self.arc_pending
+        {
+            let s = Self::arc_build(p);
+            let r = s.preview(&json!([p.cur[0], p.cur[1]]));
+            if let Some(pts) = r.get("pts").and_then(Value::as_array).filter(|a| a.len() >= 3) {
+                out.extend(mk("arc", json!({ "pts": pts })));
+            } else if let Some(g) = r.get("guide").and_then(Value::as_array).filter(|a| a.len() >= 2) {
+                out.extend(mk("line", json!({ "pts": g })));
+            }
+        }
         if let Some(ed) = &self.editing {
             out.push(ed.m.clone());
         }
@@ -1074,7 +1111,188 @@ impl MarkupTools {
 
     /// Whether a gesture is under way (the view then does not pan with the primary button).
     pub fn busy(&self) -> bool {
-        self.drag.is_some() || self.pending.is_some()
+        self.drag.is_some() || self.pending.is_some() || self.arc_pending.is_some()
+    }
+
+    // ---- Arc tool: the ten methods (arc-tool.js / arc-draw-ui.js) ----
+
+    /// Rebuild the method machine with the inputs given so far.
+    fn arc_build(p: &ArcPending) -> cc_markup::arc_tool::ArcSession {
+        let mut s = cc_markup::arc_tool::arc_session(&p.method);
+        let roles = s.roles();
+        for (i, val) in p.v.iter().enumerate() {
+            let role = roles.get(i).and_then(Value::as_str).unwrap_or("");
+            if matches!(role, "angle" | "length" | "radius" | "direction") {
+                let _ = s.value(val.as_f64().unwrap_or(f64::NAN));
+            } else {
+                let x = val.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN);
+                let y = val.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN);
+                let _ = s.point(&json!([x, y]));
+            }
+        }
+        s
+    }
+
+    /// Whether the next input of the arc under way is a typed/clicked number (angle, length, radius or direction).
+    pub fn arc_numeric(&self) -> bool {
+        if let Some(p) = &self.arc_pending {
+            Self::arc_build(p).numeric()
+        } else {
+            cc_markup::arc_tool::arc_session(&self.arc_method).numeric()
+        }
+    }
+
+    /// The role the arc waits for (`start`, `center`, `angle`, …), or None when it is complete.
+    pub fn arc_role(&self) -> Option<&'static str> {
+        if let Some(p) = &self.arc_pending { Self::arc_build(p).role() } else { cc_markup::arc_tool::arc_session(&self.arc_method).role() }
+    }
+
+    /// The hint line: the method's name, what the next step asks and the key help (`arcHint`).
+    pub fn arc_hint(&self) -> String {
+        let method = self.arc_pending.as_ref().map_or(self.arc_method.as_str(), |p| p.method.as_str());
+        let role = self.arc_role().unwrap_or("start");
+        format!("{}: {} {}", t0(&format!("arc.method.{}", method.to_lowercase())), t0(&format!("arc.role.{role}")), t0("arc.esc"))
+    }
+
+    /// `setArcMethod(id)`: one of the ten methods; an arc under way ends.
+    pub fn arc_method_set(&mut self, id: &str) -> bool {
+        if !cc_markup::arc_tool::ARC_METHODS.contains(&id) {
+            return false;
+        }
+        if self.arc_pending.is_some() {
+            self.arc_pending = None;
+            self.arc_typed = None;
+        }
+        self.arc_method = id.to_string();
+        self.prefs_dirty = true;
+        self.message = self.arc_hint();
+        true
+    }
+
+    /// `arcPress(p)`: a click for the arc under way (a point, or the pointer's value for a numeric step).
+    pub fn arc_press(&mut self, store: &mut Store, sheet: &str, p: P) {
+        if self.arc_pending.is_none() {
+            let method =
+                if cc_markup::arc_tool::ARC_METHODS.contains(&self.arc_method.as_str()) { self.arc_method.clone() } else { "3P".into() };
+            self.arc_pending = Some(ArcPending { method, v: Vec::new(), cur: p });
+        }
+        {
+            let Some(pending) = self.arc_pending.as_mut() else { return };
+            pending.cur = p;
+            let mut s = Self::arc_build(pending);
+            if s.numeric() {
+                let pv = cc_markup::arcs_lib::pointer_value(&pending.method, &Value::Array(s.v()), &json!({ "x": p[0], "y": p[1] }), None);
+                let x = pv.as_f64().unwrap_or(f64::NAN);
+                if s.value(x) {
+                    pending.v = s.v();
+                }
+            } else if s.point(&json!([p[0], p[1]])) {
+                pending.v = s.v();
+            }
+        }
+        self.arc_advance(store, sheet);
+    }
+
+    /// After an input: ask the next step, or finish the arc (an error takes the last input back).
+    fn arc_advance(&mut self, store: &mut Store, sheet: &str) {
+        let Some(pending) = self.arc_pending.clone() else { return };
+        let s = Self::arc_build(&pending);
+        if s.role().is_some() {
+            self.message = self.arc_hint();
+            return;
+        }
+        let r = s.finish();
+        if let Some(err) = r.get("error").and_then(Value::as_str) {
+            if let Some(p) = self.arc_pending.as_mut() {
+                p.v.pop();
+            }
+            self.message = t0(&format!("arc.err.{err}"));
+            return;
+        }
+        let pts: Vec<P> = r
+            .get("pts")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|q| {
+                        let q = q.as_array()?;
+                        Some([q.first()?.as_f64()?, q.get(1)?.as_f64()?])
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        if pts.len() < 3 {
+            self.message = t0("arc.err.incomplete");
+            return;
+        }
+        let span = dist(pts[0], pts[2]);
+        if pending.method == "3P" && span < 2.0 / self.z() {
+            if let Some(p) = self.arc_pending.as_mut() {
+                p.v.pop();
+            }
+            self.message = t("poly.need", &[("type", Fill::S(tlow("arc"))), ("n", Fill::N(3.0))]);
+            return;
+        }
+        self.arc_pending = None;
+        self.arc_typed = None;
+        let mut g = Map::new();
+        g.insert("pts".into(), json!(pts));
+        let m = self.new_markup(store, sheet, "arc", g);
+        self.commit_new(store, m, None);
+        self.message = self.arc_hint();
+    }
+
+    /// The typed value box's Enter (`typedValue(role, text, cal, rot)`): a number appended to the arc under way.
+    pub fn arc_type(&mut self, store: &mut Store, sheet: &str, text: &str, cal: Option<&Cal>, rot: f64) -> Result<(), String> {
+        let Some(pending) = self.arc_pending.clone() else {
+            return Err("markup.arc: no arc is being drawn (click its first point first)".into());
+        };
+        let role = Self::arc_build(&pending).role().ok_or("markup.arc: the arc needs no more input")?;
+        if !matches!(role, "angle" | "length" | "radius" | "direction") {
+            return Err("markup.arc: the arc waits for a point, not a value".into());
+        }
+        let r =
+            cc_markup::arc_tool::typed_value(role, text, cal.map(|c| c.mm_per_pt), cal.map(|c| c.unit.as_str()).unwrap_or("ft-in"), rot);
+        if let Some(err) = r.get("error").and_then(Value::as_str) {
+            self.message = t0(err);
+            return Ok(());
+        }
+        let Some(val) = r.get("value").and_then(Value::as_f64) else { return Ok(()) };
+        let mut s = Self::arc_build(&pending);
+        if !s.value(val) {
+            return Ok(());
+        }
+        if let Some(p) = self.arc_pending.as_mut() {
+            p.v = s.v();
+        }
+        self.arc_typed = None;
+        self.arc_advance(store, sheet);
+        Ok(())
+    }
+
+    /// Backspace: take back the last input of the arc under way (an empty arc ends).
+    pub fn arc_back(&mut self) {
+        let Some(pending) = self.arc_pending.clone() else { return };
+        let mut s = Self::arc_build(&pending);
+        s.back();
+        let v = s.v();
+        if v.is_empty() {
+            self.arc_pending = None;
+        } else if let Some(p) = self.arc_pending.as_mut() {
+            p.v = v;
+        }
+        self.arc_typed = None;
+        self.message = self.arc_hint();
+    }
+
+    /// The inputs of the arc under way (for tests and traces).
+    pub fn arc_pending_v(&self) -> Vec<Value> {
+        self.arc_pending.as_ref().map(|p| p.v.clone()).unwrap_or_default()
+    }
+
+    /// Whether an arc is under way (and not yet finished).
+    pub fn arc_started(&self) -> bool {
+        self.arc_pending.is_some()
     }
 
     /// Set the sheet's scale from the calibrate line and the typed distance (cal.set, one undo step); then the

@@ -103,12 +103,15 @@ pub mod lispdlg;
 pub mod live;
 pub mod liveapps;
 pub mod livestate;
+pub mod markuparc;
+pub mod markupbatch;
 pub mod markupbcf;
 pub mod markupchest;
 pub mod markupcompare;
 pub mod markupedit;
 pub mod markupfield;
 pub mod markupfind;
+pub mod markupissues;
 pub mod markuplive;
 pub mod markupplus;
 pub mod markupprops;
@@ -2876,6 +2879,7 @@ impl UiApp {
             pdf.dialogs(ui.ctx(), &t);
             pdf.find_dialogs(ui.ctx(), &t);
             pdf.tasks_dialog(ui.ctx());
+            pdf.batch_dialogs(ui.ctx(), &t);
             if let Some(what) = pdf.want_pick.take() {
                 // a file for an action: Insert pages from a PDF, a picture for the stamp, a photo, a tool chest
                 match self.services.pick_open.as_mut().and_then(|f| f()) {
@@ -2907,6 +2911,15 @@ impl UiApp {
                                 Ok(())
                             }
                             "sidecar-open" => pdf.sidecar_open(&f.name, &f.bytes),
+                            "issues-import" => {
+                                if let Ok(text) = String::from_utf8(f.bytes.clone()) {
+                                    pdf.issue_import_json(&text);
+                                } else {
+                                    pdf.issues.msg = cc_markup::i18n::t0("issues.err.import.format");
+                                    pdf.issues.err = true;
+                                }
+                                Ok(())
+                            }
                             "slip" => {
                                 pdf.slip_open(&[(f.name.clone(), f.bytes.clone())]);
                                 Ok(())

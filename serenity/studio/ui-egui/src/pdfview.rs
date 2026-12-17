@@ -323,6 +323,10 @@ pub struct PdfView {
     /// MarkupCraft's Find panel and the text read from the sheets; the Find / bookmark / columns windows
     pub find: crate::markupfind::FindState,
     pub fdlg: Option<crate::markupfind::FDialog>,
+    /// MarkupCraft's Batch links (markupbatch.rs): the sheet list, the plan and the window
+    pub batch: crate::markupbatch::BatchState,
+    /// MarkupCraft's Issues panel state (markupissues.rs)
+    pub issues: crate::markupissues::IssueState,
     /// MarkupCraft's Field tab (field-ui.js): the open record, filters and placing mode
     pub field: crate::markupfield::FieldState,
     /// MarkupCraft's Tasks tab (tasks-ui.js): filters, the task dialog and the project's auto-close setting
@@ -403,6 +407,8 @@ impl PdfView {
             d3: None,
             find: crate::markupfind::FindState::default(),
             fdlg: None,
+            batch: crate::markupbatch::BatchState::default(),
+            issues: crate::markupissues::IssueState::default(),
             field: crate::markupfield::FieldState::default(),
             tasks: crate::markuptasks::TasksState::default(),
             note: String::new(),
@@ -479,6 +485,8 @@ impl PdfView {
         self.takeoff.open_files = self.files().into_iter().map(|f| f.hash().to_string()).collect();
         self.takeoff.cur_sheet = self.takeoff.sheet(self.page);
         self.takeoff.px = 1.0 / self.zoom;
+        let tr = self.cur.pages.get(self.page).map_or([1.0, 0.0, 0.0, -1.0, 0.0, 0.0], |p| p.transform);
+        self.takeoff.arc_sign = crate::markuparc::tkarc::handedness(&[tr[0], tr[1], tr[2], tr[3]]);
     }
 
     /// Make one of the other files the open one (its first sheet).
@@ -757,6 +765,8 @@ impl PdfView {
         if self.mode != "takeoff" {
             // MarkupCraft's left panel (ui.inc): Find text, Bookmarks and Spaces as folding rows, then the Sheets
             self.find_panels(ui, t);
+            self.batch_panel(ui, t);
+            self.issues_panel(ui, t);
             crate::shell::fold_row(
                 ui,
                 t,
@@ -952,6 +962,9 @@ impl PdfView {
                 }
             }
         }
+        if self.mode != "takeoff" {
+            self.arc_typing(ui, origin);
+        }
         if self.mode != "takeoff" && !ui.ctx().egui_wants_keyboard_input() {
             if ui.input(|i| i.modifiers.alt && i.key_pressed(egui::Key::ArrowLeft)) && !self.back_stack.is_empty() {
                 self.go_back();
@@ -968,7 +981,11 @@ impl PdfView {
             }
         }
         let typing = ui.ctx().egui_wants_keyboard_input();
-        if !typing && ui.input(|i| i.key_pressed(egui::Key::Delete) || i.key_pressed(egui::Key::Backspace)) {
+        let arc_back = !typing && self.mode != "takeoff" && self.tools.arc_started() && ui.input(|i| i.key_pressed(egui::Key::Backspace));
+        if arc_back {
+            self.tools.arc_back();
+        }
+        if !typing && !arc_back && ui.input(|i| i.key_pressed(egui::Key::Delete) || i.key_pressed(egui::Key::Backspace)) {
             if self.mode == "takeoff" {
                 if self.takeoff.mid.is_some() || !self.takeoff.pts.is_empty() {
                     self.takeoff.drop_last_point();
@@ -1487,6 +1504,35 @@ impl PdfView {
                 self.takeoff.toolbar_click(&id, &sheet);
             }
             egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 2)).show(ui, |ui| self.tk_snap_row(ui, t));
+            if self.takeoff.arc {
+                let cur = self.takeoff.arc_method.clone();
+                let mut pick: Option<&'static str> = None;
+                egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 2)).show(ui, |ui| {
+                    ui.horizontal_wrapped(|ui| {
+                        let l = ui.label(egui::RichText::new(cc_takeoff::i18n::t("arc.method")).small());
+                        egui::ComboBox::from_id_salt("tk-arc-method")
+                            .selected_text(cc_takeoff::i18n::t(&format!("arc.m.{}", cur.to_lowercase())))
+                            .show_ui(ui, |ui| {
+                                for m in crate::markuparc::tkarc::METHOD_ORDER {
+                                    if ui.selectable_label(cur == m, cc_takeoff::i18n::t(&format!("arc.m.{}", m.to_lowercase()))).clicked()
+                                    {
+                                        pick = Some(m);
+                                    }
+                                }
+                            })
+                            .response
+                            .labelled_by(l.id)
+                            .on_hover_text(cc_takeoff::i18n::t("arc.method.title"));
+                        if let Some(m) = pick {
+                            self.takeoff.arc_set_method(m);
+                        }
+                        let ask = self.takeoff.arc_role().map(|r| cc_takeoff::i18n::t(&format!("arc.ask.{r}"))).unwrap_or_default();
+                        if !ask.is_empty() {
+                            ui.label(egui::RichText::new(ask).small().color(t.text_dim));
+                        }
+                    });
+                });
+            }
             return save;
         }
         {
@@ -1636,6 +1682,31 @@ impl PdfView {
                 }
             })
         });
+        if self.tools.tool == "arc" {
+            let cur = self.tools.arc_method.clone();
+            let mut pick: Option<&'static str> = None;
+            egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 2)).show(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    let l = ui.label(egui::RichText::new(t0("arc.method")).small());
+                    egui::ComboBox::from_id_salt("mc-arc-method")
+                        .selected_text(t0(&format!("arc.method.{}", cur.to_lowercase())))
+                        .show_ui(ui, |ui| {
+                            for m in cc_markup::arc_tool::ARC_METHODS {
+                                if ui.selectable_label(cur == m, t0(&format!("arc.method.{}", m.to_lowercase()))).clicked() {
+                                    pick = Some(m);
+                                }
+                            }
+                        })
+                        .response
+                        .labelled_by(l.id)
+                        .on_hover_text(t0("arc.method.title"));
+                    if let Some(m) = pick {
+                        self.tools.arc_method_set(m);
+                    }
+                    ui.label(egui::RichText::new(self.tools.arc_hint()).small().color(t.text_dim));
+                });
+            });
+        }
         save
     }
 

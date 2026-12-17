@@ -38,6 +38,7 @@ impl MarkupTools {
         }
         o.insert("stamp".into(), json!(self.stamp));
         o.insert("countLabel".into(), json!(self.count_label));
+        o.insert("arcMethod".into(), json!(self.arc_method));
         let styles: Map<String, Value> = self.styles.iter().map(|(k, v)| (k.clone(), Value::Object(v.clone()))).collect();
         o.insert("styles".into(), Value::Object(styles));
         Value::Object(o)
@@ -67,6 +68,11 @@ impl MarkupTools {
         }
         if let Some(s) = v.get("countLabel").and_then(Value::as_str) {
             self.count_label = s.chars().take(60).collect();
+        }
+        if let Some(m) = v.get("arcMethod").and_then(Value::as_str)
+            && cc_markup::arc_tool::ARC_METHODS.contains(&m)
+        {
+            self.arc_method = m.to_string();
         }
         if let Some(st) = v.get("styles").and_then(Value::as_object) {
             for (k, s) in st {

@@ -11,7 +11,8 @@
 //!   text:TEXT | status:open|answered|closed | remove | open-only:on|off.
 //! - `takeoff.group` name = new:NAME|REPEAT (a typical group of the selected marks) | cancel | rename:<id>:NAME |
 //!   repeat:<id>:N | select:<id> | delete:<id>.
-//! - `takeoff.arc` name = on | off (no name: toggles): arc mode (R).
+//! - `takeoff.arc` name = on | off (no name: toggles) | method:3P|SCE|SCA|SCL|SEA|SED|SER|CSE|CSA|CSL (the arc method
+//!   for runs / areas / cut-outs): arc mode (R).
 //! - `takeoff.drag` name = `x1,y1:x2,y2`: a press, the pointer moved, the release (Select drags a corner of the
 //!   selected mark or the middle of one of its arcs).
 //! - `takeoff.compare` name = `<file>:<page>` (the older sheet, e.g. "f1:0", over the open one) | align (the next four
@@ -82,6 +83,16 @@
 //!   those rows ticked) | cancel; `markup.bookmarks` name = build | add:TITLE | rename:I:TITLE | remove:I | go:I (the
 //!   open file's bookmarks, I = the panel's row); `markup.columns` (the editor) or name = a JSON list of columns
 //!   [{key?, name, type: text|choice|number|date, choices}] (Save columns).
+//! - `markup.batchlinks` (M.6) name = start | refresh | edit:I:NUMBER|TITLE | fix:NO=SHEET | view:I=VIEWID | ok |
+//!   ok:I,J… | cancel: the two-step batch links review over `cc_markup::batchlink` (the sheet list from the title
+//!   blocks, then the plan of new / keep / update / broken / miss / hand callout links made in one undo step;
+//!   existing `linkView`s are cleaned as hostile input).
+//! - `markup.arc` (M.7) name = method:3P|SCE|SCA|SCL|SEA|SED|SER|CSE|CSA|CSL | type:TEXT | back | cancel: the Arc tool's
+//!   ten-method state machine (clicks come through `markup.tool=arc` and `markup.down` / `markup.move`).
+//! - `markup.issues` (M.8) name = open | issue | issue:{json} | issue-cancel | changes:ID | changes-close | record |
+//!   record:ID | record-cancel | record-save:{json} | record-remove:ID | issue-remove:ID | mark | export | csv |
+//!   import-json:TEXT | import:PATH: the Issues panel and issues-markup glue over `cc_markup::issuelog` (the history
+//!   is kept per open set; the PDF shell is not written yet).
 
 use crate::{Params, UiApp};
 
@@ -157,6 +168,22 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         }
         let p = app.pdf.as_mut().ok_or("markup.slip: open a PDF first")?;
         p.slip_open(&list);
+        return Ok(());
+    }
+    if id == "markup.issues"
+        && let Some(path) = name.strip_prefix("import:")
+    {
+        // an issue history JSON file, read through the host
+        let read = app.services.read_path.as_mut().ok_or("markup.issues: reading files is not available here")?;
+        let f = read(path)?;
+        let p = app.pdf.as_mut().ok_or("markup.issues: open a PDF first")?;
+        match String::from_utf8(f.bytes) {
+            Ok(text) => p.issue_import_json(&text),
+            Err(_) => {
+                p.issues.msg = cc_markup::i18n::t0("issues.err.import.format");
+                p.issues.err = true;
+            }
+        }
         return Ok(());
     }
     if id == "markup.pages"
@@ -278,6 +305,12 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             Ok(())
         }
         "takeoff.arc" => {
+            if let Some(id) = name.strip_prefix("method:") {
+                if !tk.arc_set_method(id) {
+                    return Err(format!("takeoff.arc: unknown method {id} (one of {})", crate::markuparc::tkarc::METHOD_ORDER.join(", ")));
+                }
+                return Ok(());
+            }
             let on = match name.as_str() {
                 "on" => true,
                 "off" => false,
@@ -489,6 +522,9 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             }
         }
         "markup.find" | "markup.autolink" | "markup.bookmarks" | "markup.columns" => crate::markupfind::run(p, id, &name),
+        "markup.batchlinks" => crate::markupbatch::run(p, &name),
+        "markup.arc" => crate::markuparc::run(p, &name),
+        "markup.issues" => crate::markupissues::run(p, &name),
         "markup.record" => crate::markupfield::run(p, id, &name),
         "markup.sidecar" => match name.as_str() {
             "save" => {

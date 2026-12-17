@@ -25,9 +25,14 @@ pub struct TakeoffMode {
     /// the mark being clicked (linear / area / cut-out / circle centre), PDF user space; a point's `b` is the bulge of
     /// the arc that starts at it
     pub pts: Vec<P>,
-    /// arc mode (R) and the pending point on the curve of the arc being clicked
+    /// arc mode (R), the pending point on the curve of the 3-Point arc being clicked, the chosen method (the ten
+    /// `cc_markup::arc_tool` methods for runs / areas / cut-outs), the inputs given to it so far (sheet points or
+    /// numbers) and the handedness of the view's user space (+1 / -1)
     pub arc: bool,
     pub mid: Option<P>,
+    pub arc_method: String,
+    pub arc_got: Vec<Value>,
+    pub arc_sign: f64,
     /// where the last click of the draft landed (a double-click's second press adds no point)
     pub last_click: Option<P>,
     /// the pointer on the sheet (PDF user space): the rubber band, the paste preview
@@ -173,6 +178,9 @@ impl TakeoffMode {
             pts: Vec::new(),
             arc: false,
             mid: None,
+            arc_method: "3P".into(),
+            arc_got: Vec::new(),
+            arc_sign: 1.0,
             last_click: None,
             cursor: None,
             sel_more: Vec::new(),
@@ -423,6 +431,80 @@ impl TakeoffMode {
         self.markup_click(sheet, &kind, p);
     }
 
+    // ---- arc methods for runs / areas / cut-outs (arc-mode-ui.js over arcmethods.js) ----
+
+    /// `arcPending()`: the chosen method and its inputs while a run, outline or cut-out has a point to start from
+    /// (3-Point keeps its own two clicks), else None.
+    pub fn arc_pending(&self) -> Option<String> {
+        let kind = self.tool_kind().unwrap_or_default();
+        if !self.arc || self.arc_method == "3P" || self.pts.is_empty() || !matches!(kind.as_str(), "linear" | "area" | "cutout") {
+            return None;
+        }
+        Some(self.arc_method.clone())
+    }
+
+    /// `arcRole()`: the step the arc waits for (`center`, `end`, `angle`, `length`, `direction`, `radius`) or None.
+    pub fn arc_role(&self) -> Option<&'static str> {
+        let id = self.arc_pending()?;
+        crate::markuparc::tkarc::next_role(&id, &self.arc_got)
+    }
+
+    /// `arcPrompt()`: the status line's question for the step.
+    pub fn arc_prompt(&mut self) {
+        if let Some(r) = self.arc_role() {
+            self.message = t(&format!("arc.ask.{r}"));
+        }
+    }
+
+    /// `arcStep(value)`: one input given (a point, or a number from a click or the typing box) — the next prompt, or
+    /// the finished arc added to the run (a closing click finishes an area / cut-out).
+    pub fn arc_step(&mut self, sheet: &str, value: Value) {
+        let Some(id) = self.arc_pending() else { return };
+        self.arc_got.push(value);
+        if crate::markuparc::tkarc::next_role(&id, &self.arc_got).is_some() {
+            self.arc_prompt();
+            return;
+        }
+        let Some(last) = self.pts.last().copied() else { return };
+        let r = match crate::markuparc::tkarc::finish(&id, &last, &self.arc_got, self.arc_sign) {
+            Ok(r) => r,
+            Err(e) => {
+                self.arc_got.pop();
+                self.message = t(&format!("arc.err.{e}"));
+                return;
+            }
+        };
+        self.arc_got.clear();
+        let kind = self.tool_kind().unwrap_or_default();
+        let mut end = r.end;
+        let mut b = r.b;
+        let mut closing = false;
+        if matches!(kind.as_str(), "area" | "cutout")
+            && self.pts.len() >= 2
+            && let Some(f0) = self.pts.first().copied()
+            && (f0.x - end.x).hypot(f0.y - end.y) <= self.upx(9.0)
+        {
+            closing = true;
+            end = f0;
+            let b2 = cc_takeoff::geom::bulge_through(&last, &r.mid, &end);
+            if b2 != 0.0 && b2.is_finite() {
+                b = b2;
+            }
+        }
+        if let Some(l) = self.pts.last_mut() {
+            *l = P::arc(last.x, last.y, if b != 0.0 && b.is_finite() { b } else { 0.0 });
+        }
+        if closing {
+            self.finish(sheet);
+            return;
+        }
+        if self.pts.len() < MAX_PTS {
+            self.pts.push(P::new(end.x, end.y));
+            self.note_deduct(&kind);
+        }
+        self.message.clear();
+    }
+
     /// The rest of `click`: markups, then the draft's points.
     fn markup_click(&mut self, sheet: &str, kind: &str, p: P) {
         match kind {
@@ -461,7 +543,14 @@ impl TakeoffMode {
         let outline = matches!(kind, "area" | "cutout");
         let near_first = |me: &Self| me.pts.first().is_some_and(|f0| (f0.x - p.x).hypot(f0.y - p.y) <= me.upx(9.0));
         if self.arc && !self.pts.is_empty() {
-            // arc mode: the first click after a point is on the curve, the second is where it ends
+            // arc mode: 3-Point takes a point on the curve then the end; the other methods ask their own steps
+            if self.arc_method != "3P" {
+                let Some(last) = self.pts.last().copied() else { return };
+                let got = self.arc_got.clone();
+                let v = crate::markuparc::tkarc::click_value(&self.arc_method, &last, &got, &p, self.arc_sign);
+                self.arc_step(sheet, v);
+                return;
+            }
             let Some(mid) = self.mid.take() else {
                 self.mid = Some(p);
                 return;
@@ -509,6 +598,7 @@ impl TakeoffMode {
         self.pts.clear();
         self.ded.clear();
         self.mid = None;
+        self.arc_got.clear();
         self.last_click = None;
         self.drag = None;
         self.note_start = None;
@@ -521,6 +611,7 @@ impl TakeoffMode {
         let raw = std::mem::take(&mut self.pts);
         let ded0 = std::mem::take(&mut self.ded);
         self.mid = None;
+        self.arc_got.clear();
         self.last_click = None;
         let Some(ty) = self.tool_kind().filter(|k| matches!(k.as_str(), "linear" | "area" | "cutout")) else { return };
         let Some(item) = self.item.clone().or_else(|| (ty == "cutout").then(String::new)) else { return };
@@ -1251,6 +1342,16 @@ impl TakeoffMode {
                 && let Some(l) = pts.last_mut()
             {
                 l.b = b;
+            }
+        }
+        if let Some(id) = self.arc_pending() {
+            let got = self.arc_got.clone();
+            if let Some(seg) = crate::markuparc::tkarc::preview(&id, &last, &got, &c, self.arc_sign) {
+                if let Some(l) = pts.last_mut() {
+                    l.b = seg.b;
+                }
+                pts.push(seg.end);
+                return pts;
             }
         }
         pts.push(c);
