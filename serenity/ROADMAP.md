@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.158: TakeoffCraft's autosave journal records (`journal_base_record`/`journal_delta_record`/base-state helpers); 19 autosave tests pass.
 - 2026-12-17 FP14.takeoffcraft.157: TakeoffCraft's typed-quantity new item form (type.fixed radio); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.156: TakeoffCraft's typed-quantity item fields (fixedFields: qty, bid area picker, origin line); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.155: TakeoffCraft's settings display choices (`settings_ui`: len/temp mode, field unit, len field/hint, ftIn, areaShow); 1 settings_ui test passes.

@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Autosave journal records, done (FP14.takeoffcraft.158).** Base/delta index records and the base state
+  (epoch/segs/baseBytes/segBytes) after a base or a delta; 19 autosave tests pass. Open: the writeJournal driver and
+  timers.
+
 - **Typed-quantity new item, done (FP14.takeoffcraft.157).** The new-item form's type choices include "Typed quantity
   (no drawing)" (type.fixed), giving LS and the fixed fields.
 

@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: journal records
+
+- **Autosave journal records (FP14.takeoffcraft.158).** `autosave::{JOURNAL_SUFFIX, JOURNAL_FORMAT,
+  journal_base_record, journal_delta_record, journal_base_written, journal_delta_written}` are `writeJournal`'s
+  bookkeeping: the base index record (format 2, app `<app>~j`, journal true, generation, segs 0), the delta record
+  (savedAt, total size, meta, name, one more segment, bigSegs at the old count) and the base state journal_full reads
+  (epoch, segs, baseBytes, segBytes) after a base or a delta; a new autosave test (19 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: the writeJournal driver (putBig/clean/close hooks) and the timers.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: typed-quantity new item
 
 - **Typed quantity in the new-item form (FP14.takeoffcraft.157).** The item form's type choices now include
