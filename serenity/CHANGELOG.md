@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: room keys
+
+- **Class room room keys (FP14.takeoffcraft.187).** `cc_live::classroom::{room_of, hex, unhex, room_key}` are
+  `live-classroom.js`'s key routing: a client's room `s<c>`, the lower-case hex (and `unhex` for 64 lower-case hex
+  characters only) and `keyFor`'s derivation — the other side's `cls.pk` hex in their presence (the student's when
+  hosting, the host's when a student, chosen by the caller) with HKDF-SHA-256 over the shared secret, salt
+  "cadcraft-class-room/1", info "session|s<student>|dir"; a new classroom test pinned to Python's HKDF values
+  (2 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the class room's controller.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room roster
 
 - **Class room roster (FP14.takeoffcraft.186).** `live_classroom::{others_of, roster, counts, can_start}` are the class
