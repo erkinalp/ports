@@ -574,6 +574,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Classroom crypto, done (FP14.markupcraft.96).** X25519 key pairs, HKDF pair keys and XChaCha20-Poly1305
+  seal/open with PyNaCl vectors; 4 tests pass. Open: page controller/classroom UI.
 - **Classroom marker bytes, done (FP14.markupcraft.95).** `marker_bytes`/`is_marker` msgpack marker; 3 tests pass.
   Open: controller/crypto wiring.
 - **Assertion audience helper, done (FP14.markupcraft.94).** `assertion_audience`; 3 live_crypto tests pass. Open: live

@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: classroom crypto
+
+- **Classroom X25519/HKDF/XChaCha (FP14.markupcraft.96).** `live_classroom` adds `new_key_pair`, `pair_key`
+  (X25519 + HKDF-SHA-256, salt `cadcraft-class-room/1`, info `session|room|dir`), `seal_with_nonce` and `open_with_key`
+  (XChaCha20-Poly1305, 24-byte nonce prefix); PyNaCl-generated vectors pass (4 live_classroom tests). Dependencies
+  `x25519-dalek`/`chacha20poly1305` added to Cargo.toml/lock. Open: the page controller/classroom UI.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: classroom marker bytes
 
 - **Classroom marker bytes (FP14.markupcraft.95).** `live_classroom::marker_bytes`/`is_marker` port the msgpack
