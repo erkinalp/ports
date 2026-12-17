@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: clean-copy note stripping
+
+- **Clean-copy note stripping (FP14.markupcraft.111).** `notes::clean_copy` removes note/private markups for "Save a clean
+  copy"; a sixth notes test passes (6 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: workspace tables
 
 - **Workspace tables (FP14.markupcraft.110).** `workspace.rs` ports `MAP`/`map_action`, `sheet_view`, `file_view` and
