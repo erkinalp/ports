@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Path tool `p` key and per-segment Ctrl+Z, done (FP14.takeoffcraft.179).** `p` added to the single-key tool list;
+  Ctrl+Z with staged path segments trims the last segment. Open: room/calibrate/check tool keys (not ported).
+
 - **Class room crypto, done (FP14.takeoffcraft.178).** `cc_live::classroom`: `new_key_pair`/`public_of`/`shared`/
   `pair_key` (HKDF-SHA-256, salt "cadcraft-class-room/1", info "session|room|dir")/`seal`/`open` (XChaCha20-Poly1305,
   24-byte nonce); 1 classroom test passes. Open: the controller and UI.

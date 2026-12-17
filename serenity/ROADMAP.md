@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.179: TakeoffCraft's Path tool p key and per-segment Ctrl+Z (path_trim); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.178: TakeoffCraft's class room crypto (`cc_live::classroom`: new_key_pair, pair_key, seal, open); 1 classroom test passes.
 - 2026-12-17 FP14.takeoffcraft.177: TakeoffCraft's class room teacher store (`live_classroom::ClassStore`) and `msgpack_len::packed_len`; live_classroom 2 tests, msgpack_len 1 test pass.
 - 2026-12-17 FP14.takeoffcraft.176: TakeoffCraft's camera marks piping (`live_presence::camera_marks`); 14 live_presence tests pass.

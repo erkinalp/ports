@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: path key and undo
+
+- **Path tool's `p` key and Ctrl+Z (FP14.takeoffcraft.179).** The sheet view's single-key tool list now carries `p`
+  (it was missing from the list while `path` was already mapped), and Ctrl+Z with the Path tool's staged segments takes
+  the last segment off (`path_trim`, as `keys-ui.js` undoes per segment) instead of undoing the project. `cargo check
+  -p cc-ui-egui --lib` clean. Open: the room, calibrate and check tool keys (those tools are not ported).
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room crypto
 
 - **Class room crypto (FP14.takeoffcraft.178).** `cc_live::classroom` is `live-classroom.js`'s sealing: `new_key_pair`
