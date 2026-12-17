@@ -1304,6 +1304,11 @@ impl PdfView {
         self.takeoff.takeoff_units_dialog(ui.ctx());
         self.takeoff.carbon_dialog(ui.ctx(), t);
         self.takeoff.supply_dialog(ui.ctx(), t);
+        if self.takeoff.supply.export.take().is_some() {
+            let state = self.takeoff.tk.state.clone();
+            let text = crate::takeoffsupply::order_csv(&state);
+            self.outbox.push(("supply-order.csv".into(), text.into_bytes()));
+        }
         if let Some(kind) = self.takeoff.carbon.export.take() {
             let state = self.takeoff.tk.state.clone();
             let est = cc_takeoff::model::base_estimate(&state).to_json();

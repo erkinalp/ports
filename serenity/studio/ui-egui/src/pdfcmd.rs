@@ -406,6 +406,11 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
                 "clear" => {
                     p.takeoff.tk.set_supply(&serde_json::Value::Null, &cc_takeoff::i18n::t("eg51.undo.clear"))?;
                 }
+                "order-csv" => {
+                    let state = p.takeoff.tk.state.clone();
+                    let text = crate::takeoffsupply::order_csv(&state);
+                    p.outbox.push(("supply-order.csv".into(), text.into_bytes()));
+                }
                 other => return Err(format!("takeoff.supply: unknown action {other} (check, clear, import:PATH)")),
             }
             Ok(())

@@ -5,8 +5,45 @@ use egui::RichText;
 
 use cc_takeoff::i18n::{F, t, tf};
 use cc_takeoff::jv;
+use cc_takeoff::library::{Cell, csv_line};
 use cc_takeoff::model::base_estimate;
 use cc_takeoff::supply::{check, empty_supply};
+
+/// `orderCsv()`: the short rows as the supplier order CSV (BOM, CRLF; the header uses the app's words).
+pub fn order_csv(state: &serde_json::Value) -> String {
+    let est = base_estimate(state).to_json();
+    let supply = state.get("supply").cloned().unwrap_or_else(empty_supply);
+    let res = check(&est, &supply);
+    let mut lines = vec![csv_line(&[
+        Cell::Str(t("eg51.col.item")),
+        Cell::Str(t("eg51.col.need")),
+        Cell::Str(t("eg51.col.stock")),
+        Cell::Str(t("eg51.col.short")),
+        Cell::Str(t("eg51.col.unit")),
+        Cell::Str(t("eg51.col.supplier")),
+        Cell::Str(t("eg51.col.lead")),
+        Cell::Str(t("eg51.col.price")),
+    ])];
+    for x in jv::arr(res.get("rows")).map(Vec::as_slice).unwrap_or(&[]) {
+        if jv::str(x.get("status")) != Some("short") {
+            continue;
+        }
+        let stock = x.get("stock").and_then(|v| v.as_f64());
+        let lead = x.get("lead").and_then(|v| v.as_f64());
+        let price = x.get("price").and_then(|v| v.as_f64());
+        lines.push(csv_line(&[
+            Cell::Str(jv::to_string(x.get("name"))),
+            Cell::Num(jv::num(x.get("need")).unwrap_or(0.0)),
+            stock.map_or(Cell::Null, Cell::Num),
+            Cell::Num(jv::num(x.get("short")).unwrap_or(0.0)),
+            Cell::Str(jv::to_string(x.get("unit"))),
+            Cell::Str(jv::str(x.get("supplier")).unwrap_or("").to_string()),
+            lead.map_or(Cell::Null, Cell::Num),
+            Cell::Str(price.map_or(String::new(), cc_takeoff::units::format_rate)),
+        ]));
+    }
+    format!("\u{feff}{}\r\n", lines.join("\r\n"))
+}
 
 use crate::takeofftools::TakeoffMode;
 
@@ -15,6 +52,8 @@ use crate::takeofftools::TakeoffMode;
 pub struct SupplyUi {
     pub open: bool,
     pub msg: String,
+    /// an export requested by the dialog (`order-csv`), applied by the PdfView after the dialog closes
+    pub export: Option<String>,
 }
 
 impl TakeoffMode {
@@ -27,6 +66,7 @@ impl TakeoffMode {
         let est = base_estimate(&state).to_json();
         let res = check(&est, &supply);
         let mut open = true;
+        let mut want_order = false;
         crate::shell::Dialog::new(t("eg51.h")).collapsible(false).show(ctx, |ui| {
             ui.set_max_width(680.0);
             let lead = supply.get("leadDays").and_then(|v| v.as_f64()).unwrap_or(14.0);
@@ -63,11 +103,17 @@ impl TakeoffMode {
             }
             ui.label(RichText::new(&self.supply.msg).small().color(tok.text_dim));
             crate::shell::foot(ui, |ui| {
+                if short > 0.0 && ui.add(crate::shell::Btn::new(t("eg51.order"))).clicked() {
+                    want_order = true;
+                }
                 if ui.add(crate::shell::Btn::primary(t("btn.close"))).clicked() {
                     open = false;
                 }
             });
         });
         self.supply.open = open;
+        if want_order {
+            self.supply.export = Some("order-csv".into());
+        }
     }
 }
