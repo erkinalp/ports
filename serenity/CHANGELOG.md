@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: follow tracker engine
+
+- **Follow tracker engine (FP14.markupcraft.169).** `live_follow::{FollowView, FollowNote, FollowTracker}` port
+  `attachFollow`'s track tick (leader, exit, space, same-view, expect stop, up to six moves); lib check clean. Open: the
+  app's FollowView and follow buttons/timers.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: shell preserved on save
 
 - **Shell preserved on save (FP14.markupcraft.168).** `PdfFile` keeps the `/MarkupCraftShell` Info extras read on open
