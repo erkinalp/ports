@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.161: TakeoffCraft's autosave wired into the takeoff (`autosave_tick` from `sync_takeoff`: journal follow, change wait, due writes); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.160: TakeoffCraft's autosave document state (`TakeoffDoc`: changed/save/rename/clean/close); 21 autosave tests pass.
 - 2026-12-17 FP14.takeoffcraft.159: TakeoffCraft's journal write driver (`write_journal`, `put_big`/`get_big`/`del_record` over the Store); 20 autosave tests pass.
 - 2026-12-17 FP14.takeoffcraft.158: TakeoffCraft's autosave journal records (`journal_base_record`/`journal_delta_record`/base-state helpers); 19 autosave tests pass.

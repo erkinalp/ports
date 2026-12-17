@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Takeoff autosave wired, done (FP14.takeoffcraft.161).** `TakeoffMode::autosave_tick` from `PdfView::sync_takeoff`:
+  journal follows the state, changes schedule the wait, due writes go to the desktop autosave folder (memory without a
+  driver). Open: the recovery dialog and the web store.
+
 - **Autosave document state, done (FP14.takeoffcraft.160).** `TakeoffDoc` (changed/save/rename/clean/close over a
   Store); 21 autosave tests pass. Open: the host's timers, model change hook and recovery dialog.
 

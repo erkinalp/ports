@@ -4,6 +4,16 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: takeoff autosave wired
+
+- **Takeoff autosave wired (FP14.takeoffcraft.161).** `TakeoffMode::autosave_tick` (`takeoffcraft.js`'s
+  `autosave.doc` and its `model.on(() => adoc.changed())`, called from `PdfView::sync_takeoff` each frame) follows the
+  takeoff through the journal (`ChunkHistory::sync`), gives the document a change when it differs (2 s after the edits
+  stop, at most 30 s between the first unsaved change and the copy), writes when due (`writeJournal`: base or delta)
+  with the meta from `takeoff_meta(name, files)`; the desktop store is the autosave folder under the user's data
+  directory, memory without a driver yet. `cargo check -p cc-ui-egui --lib` clean. Open: the recovery dialog and the
+  web store.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave document state
 
 - **Autosave document state (FP14.takeoffcraft.160).** `autosave::TakeoffDoc` is the takeoff's autosave document over a
