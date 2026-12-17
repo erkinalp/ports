@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: in-memory autosave store
+
+- **In-memory autosave store (FP14.takeoffcraft.100).** `autosave::MemoryStore` ports `memoryStore()`'s index/data/heartbeat
+  maps (`put_index`/`put_data`/`get_data`/`del`/`index`/`put_beat`/`beats`/`del_beat`); a fourth test passes (4 tests).
+  Open: the IndexedDB adapter, timers and recovery dialog.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave orphan selection
 
 - **Autosave orphan selection (FP14.takeoffcraft.99).** `autosave::orphans` filters records of dead sessions, sorts

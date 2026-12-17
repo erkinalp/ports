@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **In-memory autosave store, done (FP14.takeoffcraft.100).** `MemoryStore` index/data/heartbeat adapter; 4 tests pass.
+  Open: IndexedDB adapter, timers and recovery dialog.
 - **Autosave orphan selection, done (FP14.takeoffcraft.99).** keep/drop by dead sessions, age and count; 3 tests pass.
   Open: IndexedDB access and recovery dialog.
 - **Autosave split/public record, done (FP14.takeoffcraft.98).** `split_data`, `public_rec`; 2 tests pass. Open:
