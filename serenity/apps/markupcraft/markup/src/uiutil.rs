@@ -66,3 +66,52 @@ pub fn fmt(n: f64) -> String {
     let s = to_fixed(a, 4);
     num_to_string(s.parse::<f64>().unwrap_or(0.0))
 }
+
+const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+fn local_civil(iso: &str) -> Option<(i64, u32, u32, u32, u32)> {
+    let ms = crate::js::parse_date(iso);
+    if ms.is_nan() {
+        return None;
+    }
+    let (y, mo, d, h, mi, _s, _ms) = crate::js::civil(cc_clock::local_ms(ms));
+    Some((y, mo, d, h, mi))
+}
+
+/// `shortDate(iso)`: a date for lists, "Oct 10, 2026" ('' when not a date), in the computer's zone.
+pub fn short_date(iso: &str) -> String {
+    let Some((y, mo, d, _h, _mi)) = local_civil(iso) else { return String::new() };
+    let (Some(m), true) = (MONTHS.get(mo.saturating_sub(1) as usize), (1..=12).contains(&mo)) else { return String::new() };
+    format!("{m} {d}, {y}")
+}
+
+/// `dateTime(iso)`: "Oct 10, 2026, 5:05 PM" ('' when not a date), in the computer's zone.
+pub fn date_time(iso: &str) -> String {
+    let Some((y, mo, d, h, mi)) = local_civil(iso) else { return String::new() };
+    let Some(m) = MONTHS.get(mo.saturating_sub(1) as usize) else { return String::new() };
+    let (hh, ampm) = if h % 24 == 0 {
+        (12, "AM")
+    } else if h < 12 {
+        (h, "AM")
+    } else if h == 12 {
+        (12, "PM")
+    } else {
+        (h - 12, "PM")
+    };
+    format!("{m} {d}, {y}, {hh}:{mi:02} {ampm}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn date_words_follow_the_js_locale() {
+        assert_eq!(short_date("2026-06-15T12:00:00Z").starts_with("Jun 15, 2026"), true);
+        assert_eq!(short_date("bad"), "");
+        assert_eq!(date_time("bad"), "");
+        assert!(date_time("2026-06-15T12:00:00Z").contains(", 2026, "));
+        assert!(date_time("2026-06-15T12:00:00Z").ends_with(" AM") || date_time("2026-06-15T12:00:00Z").ends_with(" PM"));
+        assert_eq!(short_date(""), "");
+    }
+}
