@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Unit preferences persistence, done (FP14.takeoffcraft.82).** `UiApp.tk_units` round-trips through
+  `takeoffcraft.units` and seeds open takeoffs; lib check clean. Open: live `onUnitsChange` propagation to open
+  dropdowns.
 - **Shared length-unit marks, done (FP14.takeoffcraft.81).** `parse_one_length` falls back to
   `unittable::parse_to` for alphabetic length units (yd/ch/km/US ft/…); `item_note` 2 tests pass.
 - **Carbon state/preset tests, done (FP14.takeoffcraft.80).** `tests/carbon_state.rs` passes.

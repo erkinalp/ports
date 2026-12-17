@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: unit preferences persistence
+
+- **Unit preferences between runs (FP14.takeoffcraft.82).** `UiApp.tk_units` keeps `cc_takeoff::unitprefs::UnitPrefs`
+  in `takeoffcraft.units` of the settings JSON (`tk_prefs_json`/`load_settings`) and seeds open takeoffs in
+  `seed_tk_snap`, syncing the open takeoff back each frame; existing settings tests still pass shape-wise (the key is
+  only present when non-default). `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: shared length-unit marks
 
 - **Shared length marks in typed lengths (FP14.takeoffcraft.81).** `parse_one_length` now falls back to
