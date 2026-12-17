@@ -414,6 +414,17 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   loads via quad area/normal, member point/udl projected vertical share → lumped t at nodes), `stories_of` (held base,
   diaphragms or free-node levels, probes at x/y/diagonal extremes, xc/yc, h), `floor_motion`, `drift_vector`, `probe_count`
   and `drift_rows`. 1 test against node oracle. Open: app/fem model assemblies, dynamics, shell, pushover.
+- **D78, plate/floor hybrid solve (FP14.detailcraft.76).** `cc_detail::plate_solve` ports `prepareShell` (member and
+  plate elements, plate-material ν check and warp warning, support holds/springs, rigid-diaphragm master–slave map with
+  support/empty warnings, idle translational dofs and rotation springs, RCM numbering, floor master unknowns, skyline
+  assembly and in-place Cholesky with mechanism naming), `runShellSet` (area loads and plate self-weight, mechanism
+  checks, solve, member end forces/reactions, plate resultants and `plateU`, rigid-floor masters, applied/reacted),
+  `combineShell`, `plateCentre` and `plateNodeResults` (same-axes groups, Gauss extrapolation on interiors and a
+  least-squares patch plane on edges). `frame_solve::prepare`/`run_set` dispatch to the shell path, and `solveFrame`
+  warns `second-order-plates` and stays first order when plates/diaphragms are present. `PlateEl` now round-trips its
+  thickness in the JS-shaped JSON. 2 tests against node oracle values (frame+diaphragm+plate with area load and
+  self-weight; plate-only cantilever slab with real resultants, reactions and smoothed node values). Open: frame-solve
+  `combine`/`combineShell` wrapper, plate-mesh draw/preview and model/command/UI integration.
 - **D77, plate shell element (FP14.detailcraft.75).** `cc_detail::plate_fem` ports `plate.js`: `plate_axes` (mean plane,
   normal, axes choice, corner order, warp and area), `plate_stiffness` (Mindlin–Reissner bending, MITC4 assumed shear
   at the edge midpoints, Taylor incompatible-mode membrane condensed per element, 24×24 local and global matrices),

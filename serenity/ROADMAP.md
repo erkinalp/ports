@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.detailcraft.76: DetailCraft plate/floor shell solve (prepareShell/runShellSet/plateNodeResults); 2 tests.
 - 2026-12-14 FP14.detailcraft.75: DetailCraft plate shell element (plateAxes/plateStiffness/resultants); 2 tests.
 - 2026-12-14 FP14.detailcraft.74: DetailCraft app/fem hinge plastic capacity/gauge; 1 test.
 - 2026-12-14 FP14.detailcraft.73: DetailCraft app/fem stories (masses/stories/drifts); 1 test.

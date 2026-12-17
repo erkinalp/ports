@@ -706,7 +706,7 @@ pub fn prepare(model: &Value, axial: Option<&Value>) -> Value {
     if model.get("plates").and_then(Value::as_array).is_some_and(|a| !a.is_empty())
         || model.get("diaphragms").and_then(Value::as_array).is_some_and(|a| !a.is_empty())
     {
-        return json!({ "error": { "code": "shell-not-supported" }, "warnings": [] });
+        return crate::plate_solve::prepare_shell(model);
     }
     let mut warnings: Vec<Value> = Vec::new();
     let nodes = model.get("nodes").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -994,7 +994,7 @@ pub fn prepare(model: &Value, axial: Option<&Value>) -> Value {
     })
 }
 
-fn condense_loads_val(c: &Value, p: &[f64]) -> Vec<f64> {
+pub(crate) fn condense_loads_val(c: &Value, p: &[f64]) -> Vec<f64> {
     let rel: Vec<usize> =
         c.get("rel").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_u64).map(|v| v as usize).collect();
     if rel.is_empty() {
@@ -1087,6 +1087,9 @@ pub fn totals(prep: &Value, node_f: &[f64], mem_loads: &[Vec<Value>]) -> [f64; 6
 /// `runSet(prep, { entries })` frame-only: solve one load set (u, ends, reactions, loads, applied, reacted), with one
 /// step of iterative refinement. Shell/second-order sets are not in this slice.
 pub fn run_set(prep: &Value, entries: &Value) -> Value {
+    if prep.get("shell").is_some_and(|s| !s.is_null()) {
+        return crate::plate_solve::run_shell_set(prep, &json!({ "entries": entries }));
+    }
     let mem = prep.get("mem").and_then(Value::as_array).cloned().unwrap_or_default();
     let nn = prep.get("nn").and_then(Value::as_u64).unwrap_or(0) as usize;
     let n = prep.get("n").and_then(Value::as_u64).unwrap_or(0) as usize;
@@ -1312,11 +1315,18 @@ pub fn solve_case(model: &Value, entries: &Value) -> Value {
 /// `solveFrame(model, { sets, secondOrder })` for first-order frame-only models: every case and combination (or the
 /// requested `sets` list), returning results keyed case:<id>/combo:<id>. Second order and plates are not in this slice.
 pub fn solve_frame(model: &Value, sets: Option<&Value>, second_order: Option<&Value>) -> Value {
-    let prep = prepare(model, None);
+    let mut prep = prepare(model, None);
     if prep.get("error").is_some_and(|e| !e.is_null()) {
         return json!({ "ok": false, "error": prep["error"], "warnings": prep["warnings"] });
     }
-    let so = second_order.filter(|v| !v.is_null());
+    let is_shell = prep.get("shell").is_some_and(|s| !s.is_null());
+    if second_order.is_some_and(|v| !v.is_null())
+        && is_shell
+        && let Some(w) = prep.get_mut("warnings").and_then(Value::as_array_mut)
+    {
+        w.push(json!({ "code": "second-order-plates" }));
+    }
+    let so = second_order.filter(|v| !v.is_null()).filter(|_| !is_shell);
     let fine = so.map(|o| {
         let seg = o.get("segments").and_then(Value::as_i64).unwrap_or(4).clamp(1, 16) as usize;
         subdivide(model, seg)

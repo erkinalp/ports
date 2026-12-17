@@ -128,6 +128,7 @@ pub struct PlateEl {
     pub kl: Vec<f64>,
     pub ax: PlateAxes,
     pub t: [f64; 9],
+    pub thick: f64,
     pub e: f64,
     pub nu: f64,
     pub dm: [f64; 9],
@@ -256,9 +257,9 @@ pub fn plate_stiffness(p: &[[f64; 3]; 4], e: f64, nu: f64, t: f64) -> PlateEl {
             }
         }
     }
-    let t = [ax.ex[0], ax.ex[1], ax.ex[2], ax.ey[0], ax.ey[1], ax.ey[2], ax.ez[0], ax.ez[1], ax.ez[2]];
-    let kg = transform(&kl, &t);
-    PlateEl { kg, kl, ax, t, e, nu, dm, db, ds, r }
+    let tr = [ax.ex[0], ax.ex[1], ax.ex[2], ax.ey[0], ax.ey[1], ax.ey[2], ax.ez[0], ax.ez[1], ax.ez[2]];
+    let kg = transform(&kl, &tr);
+    PlateEl { kg, kl, ax, t: tr, thick: t, e, nu, dm, db, ds, r }
 }
 fn bend_b(s: &Shape, j: &Jac) -> [f64; 36] {
     let mut b = [0.0; 36];
@@ -503,6 +504,84 @@ pub fn corner_areas(ax: &PlateAxes) -> [f64; 4] {
         }
     }
     out
+}
+
+fn arr(v: &Value, n: usize) -> Vec<f64> {
+    let a: Vec<f64> = v.as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+    let mut o = vec![0.0; n];
+    for (i, x) in a.into_iter().take(n).enumerate() {
+        o[i] = x;
+    }
+    o
+}
+impl PlateEl {
+    /// The element as the JS object's own shape (`kg`, `kl`, `ax`, `T`, `E`, `nu`, `t`, `Dm`, `Db`, `Ds`, `R`).
+    pub fn to_json(&self) -> Value {
+        json!({
+            "kg": self.kg, "kl": self.kl, "ax": axes_json(&self.ax),
+            "T": self.t, "E": self.e, "nu": self.nu, "t": self.thick, "Dm": self.dm, "Db": self.db, "Ds": self.ds, "R": self.r
+        })
+    }
+    /// Rebuild an element stored in that shape.
+    pub fn from_json(v: &Value) -> Option<PlateEl> {
+        let axv = v.get("ax")?;
+        let a3 = |k: &str| -> [f64; 3] {
+            let a = arr(axv.get(k).unwrap_or(&Value::Null), 3);
+            [a[0], a[1], a[2]]
+        };
+        let c = arr(axv.get("c").unwrap_or(&Value::Null), 3);
+        let mut xy = [[0.0; 2]; 4];
+        for i in 0..4 {
+            if let Some(p) = axv.get("xy").and_then(|x| x.get(i)) {
+                let a = arr(p, 2);
+                xy[i] = [a[0], a[1]];
+            }
+        }
+        let mut order = [0usize; 4];
+        for (i, x) in axv.get("order").and_then(Value::as_array).into_iter().flatten().enumerate().take(4) {
+            order[i] = x.as_u64().unwrap_or(0) as usize;
+        }
+        let ax = PlateAxes {
+            ex: a3("ex"),
+            ey: a3("ey"),
+            ez: a3("ez"),
+            c: [c[0], c[1], c[2]],
+            xy,
+            order,
+            warp: axv.get("warp").and_then(Value::as_f64).unwrap_or(0.0),
+            area: axv.get("area").and_then(Value::as_f64).unwrap_or(0.0),
+        };
+        let mut t = [0.0; 9];
+        for (i, x) in arr(v.get("T").unwrap_or(&Value::Null), 9).into_iter().enumerate() {
+            t[i] = x;
+        }
+        let mut dm = [0.0; 9];
+        for (i, x) in arr(v.get("Dm").unwrap_or(&Value::Null), 9).into_iter().enumerate() {
+            dm[i] = x;
+        }
+        let mut db = [0.0; 9];
+        for (i, x) in arr(v.get("Db").unwrap_or(&Value::Null), 9).into_iter().enumerate() {
+            db[i] = x;
+        }
+        Some(PlateEl {
+            kg: arr(v.get("kg").unwrap_or(&Value::Null), 576),
+            kl: arr(v.get("kl").unwrap_or(&Value::Null), 576),
+            ax,
+            t,
+            thick: v.get("t").and_then(Value::as_f64).unwrap_or(0.0),
+            e: v.get("E").and_then(Value::as_f64).unwrap_or(0.0),
+            nu: v.get("nu").and_then(Value::as_f64).unwrap_or(0.0),
+            dm,
+            db,
+            ds: v.get("Ds").and_then(Value::as_f64).unwrap_or(0.0),
+            r: arr(v.get("R").unwrap_or(&Value::Null), 32),
+        })
+    }
+}
+/// Rebuild plate axes stored as `axes_json`.
+pub fn axes_from_json(v: &Value) -> Option<PlateAxes> {
+    let el = PlateEl::from_json(&json!({ "ax": v }))?;
+    Some(el.ax)
 }
 
 #[cfg(test)]
