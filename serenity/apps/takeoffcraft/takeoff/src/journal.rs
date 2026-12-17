@@ -8,9 +8,10 @@
 //!   recover_extras(rec)                            the extra chunks (x: keys) of a copy
 //!   recover_state(rec, spec)                       what Autosave.load() returned as the state it was cut from
 //!
-//! `chunk_journal_base`/`chunk_journal_delta` add `chunkJournal`'s `prepare` hook to `base`/`delta`, and
-//! `ObjectJournal` is `objectJournal` (an object built on demand, synced against its identity and extras before each
-//! write). Open: `followJournal` (the app's get-that-journal hook) and the async storage drivers.
+//! `chunk_journal_base`/`chunk_journal_delta` add `chunkJournal`'s `prepare` hook to `base`/`delta`, `ChunkJournal`
+//! holds a history, its meta and prepare hook together, and `ObjectJournal` is `objectJournal` (an object built on
+//! demand, synced against its identity and extras before each write). Open: `followJournal` (the app's
+//! get-that-journal hook) and the async storage drivers.
 
 use crate::chunks::join;
 use crate::history::ChunkHistory;
@@ -87,6 +88,49 @@ pub fn chunk_journal_delta(
         p(h);
     }
     delta(h, meta)
+}
+
+/// `chunkJournal(history, { meta, prepare })`: the journal an app hands its Autosave — `kind`, `epoch`, `base`
+/// (prepare, then every chunk), `delta` (prepare, then what changed), and the commits to call once the write reached
+/// storage (a failed write leaves the chunks dirty for the next try).
+pub struct ChunkJournal {
+    pub h: ChunkHistory,
+    pub meta: Option<Value>,
+    pub prepare: Option<Box<dyn FnMut(&mut ChunkHistory)>>,
+}
+
+impl ChunkJournal {
+    pub fn new(h: ChunkHistory, meta: Option<Value>) -> Self {
+        ChunkJournal { h, meta, prepare: None }
+    }
+    pub fn kind(&self) -> &'static str {
+        BASE
+    }
+    pub fn epoch(&self) -> String {
+        self.h.epoch()
+    }
+    /// `base()`: `prepare`, then every chunk.
+    pub fn base(&mut self) -> BaseOut {
+        if let Some(p) = self.prepare.as_deref_mut() {
+            p(&mut self.h);
+        }
+        base(&self.h, self.meta.as_ref())
+    }
+    /// `delta()`: `prepare`, then the chunks changed since the last write (None when none).
+    pub fn delta(&mut self) -> Option<DeltaOut> {
+        if let Some(p) = self.prepare.as_deref_mut() {
+            p(&mut self.h);
+        }
+        delta(&self.h, self.meta.as_ref())
+    }
+    /// `commit()` of a base: the write reached storage.
+    pub fn commit_base(&mut self, r: &BaseOut) {
+        commit_base(&mut self.h, r.rev);
+    }
+    /// `commit()` of a delta: the write reached storage.
+    pub fn commit_delta(&mut self, d: &DeltaOut) {
+        commit_delta(&mut self.h, &d.taken);
+    }
 }
 
 /// `objectJournal({ spec, get, identity, extras, meta })`: a journal for an object built on demand, with no undo history

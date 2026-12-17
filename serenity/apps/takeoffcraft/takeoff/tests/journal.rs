@@ -88,3 +88,44 @@ fn the_journal_adapters_sync_and_prepare() {
     assert_eq!(dd.meta.as_ref().and_then(|m| m.get("n")).and_then(Value::as_u64), Some(1));
     assert!(fold_chunks(&bb.data, &[dd.data.clone()]).is_ok());
 }
+
+#[test]
+fn the_chunk_journal_runs_prepare_and_commits() {
+    use cc_takeoff::journal::ChunkJournal;
+    let spec = json!({ "arrays": { "items": "id" } });
+    let mut h = ChunkHistory::new(spec.clone(), 200, 96e6, 20);
+    let state = json!({ "name": "Tower", "items": [{ "id": "a", "n": 1 }], "num": 5 });
+    h.reset(&state);
+    let mut j = ChunkJournal::new(h, Some(json!({ "name": "Tower" })));
+    j.prepare = Some(Box::new(|hh: &mut ChunkHistory| {
+        let _ = hh.set_extra("x:pic", Some("PIC"));
+    }));
+    assert_eq!(j.kind(), "chunks");
+    let e0 = j.epoch();
+    // base(): prepare runs first, so the extra chunk is in the copy
+    let b = j.base();
+    assert_eq!(b.data["kind"], "chunks");
+    assert_eq!(b.meta.as_ref().and_then(|m| m.get("name")).and_then(Value::as_str), Some("Tower"));
+    assert!(
+        b.data["chunks"].as_array().is_some_and(|a| a.iter().any(|c| c.get(0) == Some(&json!("x:pic")) && c.get(1) == Some(&json!("PIC"))))
+    );
+    j.commit_base(&b);
+    // nothing changed; prepare runs again, sets the same extra, and delta() is None
+    assert!(j.delta().is_none());
+    // an edit: delta() carries only the changed chunk and commits clean
+    let mut st2 = state.clone();
+    st2["name"] = json!("Tower 2");
+    assert!(j.h.commit(&st2, "Rename", None, false).unwrap_or(None).is_some());
+    let d = j.delta().unwrap_or_else(|| panic!("delta"));
+    assert_eq!(d.data["kind"], "chunks-delta");
+    assert_eq!(stringify(&d.data), r#"{"kind":"chunks-delta","v":1,"set":[["k:name","\"Tower 2\""]],"del":[]}"#);
+    assert_eq!(d.meta.as_ref().and_then(|m| m.get("name")).and_then(Value::as_str), Some("Tower"));
+    j.commit_delta(&d);
+    assert!(j.delta().is_none(), "after the commit nothing is dirty");
+    assert_eq!(j.epoch(), e0, "the epoch only moves on a reset");
+    // fold the base with the delta: the recovered state
+    let rec = json!({ "data": b.data, "segments": [d.data] });
+    let recovered = recover_state(&rec, &spec).unwrap_or(Value::Null);
+    assert_eq!(stringify(&recovered), stringify(&st2));
+    assert_eq!(recover_extras(&rec), vec![("x:pic".to_string(), "PIC".to_string())]);
+}
