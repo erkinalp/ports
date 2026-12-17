@@ -4,6 +4,16 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room keys and sealed wires
+
+- **Class room keys and sealed wires (FP14.takeoffcraft.203).** `takeoffclass::ClassUi` now carries this window's class
+  key pair (`keys`), its public key hex (`pk`), the `cr` count, the last `cls` and the session id; `start_class`
+  generates the pair with `cc_live::classroom::new_key_pair` (Start in the panel now calls it), `class_presence` gives
+  the `{cls, cr}` fields to set when `publish_needed` says so (the `cr` count up on a forced send), and `seal_wire` /
+  `open_wire` seal a payload (`seal_json` with the room key from the other side's `cls.pk`) and wrap it with
+  `wire_op`, or open a class op's `b` back to JSON. `cargo check -p cc-ui-egui --lib` clean. Open: sending these
+  through the live session (privacy presence, ops, ticks) and the panel's own presence.
+
 ## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room panel thumbnails
 
 - **Class room panel thumbnails (FP14.takeoffcraft.202).** `takeoffclass`'s cards now draw the student's picture: a

@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-18 FP14.takeoffcraft.203: TakeoffCraft's class room keys and sealed wires (`start_class`, `class_presence`, `seal_wire`, `open_wire`); lib check clean.
 - 2026-12-18 FP14.takeoffcraft.202: TakeoffCraft's class room panel thumbnails (Thumbs cache, 96x60 contained PNG/JPEG; WebP keeps the placeholder); lib check clean.
 - 2026-12-18 FP14.takeoffcraft.201: TakeoffCraft's class room sealed JSON payloads (`cc_live::classroom::{seal_json, open_json}`); 3 classroom tests pass.
 - 2026-12-18 FP14.takeoffcraft.200: TakeoffCraft's class room controller state (`ClassCtl`: start/end/enter_pending/accept/leave/look_in/back_to_class/help_on/help_off/publish); 14 live_classroom tests pass.

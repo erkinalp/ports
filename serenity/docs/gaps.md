@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Class room keys and sealed wires, done (FP14.takeoffcraft.203).** `ClassUi.keys/pk/cr/last_cls/session`;
+  `start_class` (new_key_pair, store cleared), `class_presence` ({cls, cr} when needed), `seal_wire`/`open_wire`
+  (seal_json + wire_op and back). Open: sending through the live session and the panel's own presence.
+
 - **Class room panel thumbnails, done (FP14.takeoffcraft.202).** `Thumbs` cache + 96×60 contained PNG/JPEG thumbnails
   (WebP not decodable with the image crate build → placeholder). Open: the live-session controller wiring and a WebP
   decoder.
