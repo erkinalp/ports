@@ -330,3 +330,19 @@ fn a_closed_document_is_clean_and_takes_no_more_changes() {
     assert_eq!(d.generation, g);
     assert!(!d.changed(200.0));
 }
+
+#[test]
+fn the_store_adapter_trait_covers_memory_store() {
+    use cc_markup::autosave::{MemoryStore, Store};
+    let mut s = MemoryStore::default();
+    let st: &mut dyn Store = &mut s;
+    st.put_index(json!({"key":"k","app":"markupcraft"}));
+    st.put_data("k", json!({"x":1}));
+    assert_eq!(st.get_data("k"), Some(json!({"x":1})));
+    assert_eq!(st.index("markupcraft").len(), 1);
+    st.put_beat("markupcraft", "s", 1.0);
+    assert_eq!(st.beats("markupcraft").len(), 1);
+    st.del_beat("markupcraft", "s");
+    st.del("k");
+    assert!(st.get_data("k").is_none() && st.index("markupcraft").is_empty());
+}

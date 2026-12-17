@@ -174,12 +174,51 @@ pub fn orphans(records: &[Value], live: &[String], now: f64, keep_days: f64, kee
     (keep, drop)
 }
 
+/// `app-autosave.js`'s adapter surface: an IndexedDB or desktop-folder driver can plug in through this trait.
+pub trait Store {
+    fn put_index(&mut self, rec: Value);
+    fn put_data(&mut self, key: &str, data: Value);
+    fn get_data(&mut self, key: &str) -> Option<Value>;
+    fn del(&mut self, key: &str);
+    fn index(&self, app: &str) -> Vec<Value>;
+    fn put_beat(&mut self, app: &str, session: &str, t: f64);
+    fn beats(&self, app: &str) -> Vec<Value>;
+    fn del_beat(&mut self, app: &str, session: &str);
+}
+
 /// `memoryStore()`: the in-memory adapter (tests, or a page without IndexedDB). The IndexedDB adapter is the host's.
 #[derive(Default)]
 pub struct MemoryStore {
     index: std::collections::BTreeMap<String, Value>,
     data: std::collections::BTreeMap<String, Value>,
     beats: std::collections::BTreeMap<String, Value>,
+}
+
+impl Store for MemoryStore {
+    fn put_index(&mut self, rec: Value) {
+        MemoryStore::put_index(self, rec);
+    }
+    fn put_data(&mut self, key: &str, data: Value) {
+        MemoryStore::put_data(self, key, data);
+    }
+    fn get_data(&mut self, key: &str) -> Option<Value> {
+        MemoryStore::get_data(self, key)
+    }
+    fn del(&mut self, key: &str) {
+        MemoryStore::del(self, key);
+    }
+    fn index(&self, app: &str) -> Vec<Value> {
+        MemoryStore::index(self, app)
+    }
+    fn put_beat(&mut self, app: &str, session: &str, t: f64) {
+        MemoryStore::put_beat(self, app, session, t);
+    }
+    fn beats(&self, app: &str) -> Vec<Value> {
+        MemoryStore::beats(self, app)
+    }
+    fn del_beat(&mut self, app: &str, session: &str) {
+        MemoryStore::del_beat(self, app, session);
+    }
 }
 
 impl MemoryStore {
