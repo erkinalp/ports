@@ -2891,6 +2891,10 @@ impl UiApp {
                                 pdf.field_merge_bytes(&f.name, &f.bytes);
                                 Ok(())
                             }
+                            "record-attach" => {
+                                pdf.field_attach_file(&f.name);
+                                Ok(())
+                            }
                             "slip" => {
                                 pdf.slip_open(&[(f.name.clone(), f.bytes.clone())]);
                                 Ok(())

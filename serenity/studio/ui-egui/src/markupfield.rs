@@ -52,6 +52,7 @@ enum Act {
     Unattach(String),
     ExportCsv,
     ExportBcf,
+    PickAttach,
 }
 
 fn rec_edit_label() -> String {
@@ -247,6 +248,26 @@ impl PdfView {
         patch.insert("removed".into(), Value::String(self.store.env.now_iso()));
         self.record_edit(&t0("rec.undo.remove"), patch);
         self.field.selected.clear();
+    }
+
+    /// `removeSelected()`'s confirmation before removing the open record.
+    pub fn field_remove_ask(&mut self) {
+        let Some(r) = self.field_current() else { return };
+        self.fdlg = Some(crate::markupfind::FDialog::RecordRemove { title: t("rec.remove.title", &[("no", Fill::S(record_no(&r)))]) });
+    }
+
+    /// The attachment file picker (`rec.attach.pick`): append a chosen file's name to the open record.
+    pub fn field_attach_file(&mut self, name: &str) {
+        let name = cc_markup::js::trim(name).to_string();
+        let Some(cur) = self.field_current() else { return };
+        if name.is_empty() {
+            return;
+        }
+        let mut names = cur.attachments.clone();
+        names.push(name);
+        let mut p = Map::new();
+        p.insert("attachments".into(), json!(names));
+        self.record_edit(&rec_edit_label(), p);
     }
 
     /// `choose(id, {jump, force})`.
@@ -717,6 +738,9 @@ impl PdfView {
                 if let Some(v) = set(edits, format!("rec:{}:attach", r.id), "", ui, t0("rec.attach.name")) {
                     acts.push(Act::Attach(v));
                 }
+                if ui.add(crate::shell::Btn::new(t0("rec.attach.pick"))).clicked() {
+                    acts.push(Act::PickAttach);
+                }
                 ui.label(RichText::new(t0("rec.attach.note")).small().color(tok.text_dim));
                 // the thread
                 ui.label(RichText::new(t0("rec.thread")).small());
@@ -780,7 +804,7 @@ impl PdfView {
                 }
                 Act::Status(s) => self.field_status(&s),
                 Act::Reply(t) => self.field_reply(&t),
-                Act::Remove => self.field_remove(),
+                Act::Remove => self.field_remove_ask(),
                 Act::Arm(p) => {
                     self.field.placing = Some(p);
                     let note = match self.field.placing.as_ref() {
@@ -811,6 +835,7 @@ impl PdfView {
                 }
                 Act::ExportCsv => self.field_export_csv(),
                 Act::ExportBcf => self.field_export_bcf(),
+                Act::PickAttach => self.want_pick = Some("record-attach"),
             }
         }
     }
@@ -894,7 +919,7 @@ pub fn run(p: &mut PdfView, id: &str, name: &str) -> Result<(), String> {
     }
     match name {
         "remove" => {
-            p.field_remove();
+            p.field_remove_ask();
             Ok(())
         }
         "export:csv" => {

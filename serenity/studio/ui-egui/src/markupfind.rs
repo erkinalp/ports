@@ -70,6 +70,8 @@ pub enum FDialog {
     Print { which: &'static str, pages: String, error: String },
     /// closeSet with unsaved markups
     Unsaved,
+    /// field-ui `removeSelected`'s question before removing a record
+    RecordRemove { title: String },
 }
 
 /// The Find panel's state, the text read from each sheet, and the panels' open / closed state.
@@ -866,6 +868,23 @@ impl PdfView {
                 }
                 if !close {
                     self.fdlg = Some(FDialog::Columns { cols, choices, error });
+                }
+            }
+            FDialog::RecordRemove { title } => {
+                let mut yes = false;
+                crate::shell::Dialog::new(title.clone()).collapsible(false).resizable(false).show(ctx, |ui| {
+                    ui.label(t0("rec.remove.text"));
+                    crate::shell::foot(ui, |ui| {
+                        close = ui.add(crate::shell::Btn::new(t0("dlg.cancel"))).clicked();
+                        yes = ui.add(crate::shell::Btn::new(t0("rec.remove"))).clicked();
+                    });
+                });
+                if yes {
+                    self.field_remove();
+                    close = true;
+                }
+                if !close {
+                    self.fdlg = Some(FDialog::RecordRemove { title });
                 }
             }
         }
