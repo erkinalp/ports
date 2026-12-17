@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: seal private notes UI
+
+- **Seal private notes UI (FP14.markupcraft.192).** When the notes keychain is open the Notes panel can seal the
+  private notes through `notes::pack_notes`, keeping the blob/status; lib check clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room panel model test
 
 - **Class-room panel model test (FP14.markupcraft.191).** A live_classroom test covers toggle visibility/text, card bits
