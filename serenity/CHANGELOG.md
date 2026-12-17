@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave store driver
+
+- **Autosave store driver trait (FP14.takeoffcraft.149).** `autosave::Store` is `app-autosave.js`'s storage-adapter
+  surface — `put_index`, `put_data`, `get_data`, `del`, `index`, `put_beat`, `beats`, `del_beat` — implemented by
+  `MemoryStore` so a desktop folder or web IndexedDB driver can plug in; a new autosave test (16 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: a concrete desktop/web driver and the document wired into
+  TakeoffCraft.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: follow journal
 
 - **Follow journal (FP14.takeoffcraft.148).** `journal::FollowJournal` is `followJournal(get)`: it carries the three

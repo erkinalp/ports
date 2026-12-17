@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Autosave store driver trait, done (FP14.takeoffcraft.149).** `autosave::Store` (put_index/put_data/get_data/del/
+  index/put_beat/beats/del_beat), implemented by `MemoryStore`; 16 autosave tests pass. Open: a concrete desktop/web
+  driver and the document wired into TakeoffCraft.
+
 - **Follow journal, done (FP14.takeoffcraft.148).** `journal::FollowJournal` (epoch/base/delta over the current
   ChunkJournal); 5 journal tests pass. Open: the async storage drivers.
 
