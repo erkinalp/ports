@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **People list words, done (FP14.takeoffcraft.168).** `person_who` ("You"/name/"someone", " · host") and
+  `person_follow_label` (Follow/Stop following); 11 live_presence tests pass. Open: the people-list widgets.
+
 - **Path tool overlay, done (FP14.takeoffcraft.167).** Hover candidates dashed, picked paths solid with vertices and
   bridged-gap rings, loop fill when convex, tolerance circles at the pointer/ends; lib check clean.
 

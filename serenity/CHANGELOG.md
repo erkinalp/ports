@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: people list words
+
+- **People list words (FP14.takeoffcraft.168).** `live_presence::{person_who, person_follow_label}` are `row()`'s first
+  line of `live-follow.js` — "You" for this window, else the cleaned name or "someone", with " · host" after a host's
+  name — and the row's Follow / Stop following button words; a new live_presence test (11 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: the people-list widgets that show the rows.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: path overlay
 
 - **Path tool overlay (FP14.takeoffcraft.167).** The sheet view draws the Path tool's overlay as `pick-ui.js`'s
