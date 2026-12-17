@@ -1526,6 +1526,7 @@ pub struct Estimate {
     pub hours: f64,
     pub worker_hours: f64,
     pub days: f64,
+    pub no_rate: usize,
 }
 impl Estimate {
     pub fn to_json(&self) -> Value {
@@ -1533,6 +1534,7 @@ impl Estimate {
             "rows": self.rows, "matTotal": n(self.mat_total), "labTotal": n(self.lab_total), "total": n(self.total),
             "errors": n(self.errors), "unscaled": n(self.unscaled), "incomplete": self.incomplete,
             "hours": n(self.hours), "workerHours": n(self.worker_hours), "days": n(self.days),
+            "noRate": n(self.no_rate as f64),
         })
     }
 }
@@ -1713,6 +1715,7 @@ pub fn estimate(state: &Value, q: &Quantities) -> Estimate {
             rows.push(Value::Object(cr));
         }
     }
+    let no_rate = flag_no_rate(&mut rows);
     Estimate {
         rows,
         mat_total: mat,
@@ -1724,7 +1727,47 @@ pub fn estimate(state: &Value, q: &Quantities) -> Estimate {
         hours,
         worker_hours,
         days: hours / CREW_DAY,
+        no_rate,
     }
+}
+
+/// 0.10 BK.62: the lines that have a quantity and no rate (a priced component/condition prices its item). A formula
+/// error or a subcontract line is not a missing rate; sets `noRate` on those rows and returns how many.
+pub fn flag_no_rate(rows: &mut [Value]) -> usize {
+    let has = |r: &Value| {
+        r.get("mat").and_then(Value::as_f64).unwrap_or(0.0) != 0.0
+            || r.get("lab").and_then(Value::as_f64).unwrap_or(0.0) != 0.0
+            || r.get("crew").is_some_and(|c| jv::truthy(Some(c)))
+    };
+    let priced_parts: HashSet<String> = rows
+        .iter()
+        .filter(|r| {
+            let kind = jv::str(r.get("kind")).unwrap_or("");
+            (kind == "component" || kind == "condition") && !r.get("error").is_some_and(|v| jv::truthy(Some(v))) && has(r)
+        })
+        .map(|r| jv::to_string(r.get("itemId")))
+        .collect();
+    let mut n = 0usize;
+    for r in rows.iter_mut() {
+        if let Some(o) = r.as_object_mut() {
+            o.remove("noRate");
+        }
+        let kind = jv::str(r.get("kind")).unwrap_or("");
+        let err = r.get("error").is_some_and(|v| jv::truthy(Some(v)));
+        let awarded = jv::truthy(r.get("awarded"));
+        let qty = r.get("qty").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        if err || kind == "subcontract" || awarded || !(qty > 0.0) || has(r) {
+            continue;
+        }
+        if kind == "item" && priced_parts.contains(&jv::to_string(r.get("itemId"))) {
+            continue;
+        }
+        if let Some(o) = r.as_object_mut() {
+            o.insert("noRate".into(), Value::Bool(true));
+        }
+        n += 1;
+    }
+    n
 }
 
 /// `estimate(state)` with its own quantities.
