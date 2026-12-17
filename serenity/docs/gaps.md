@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Picked geometry highlight, done (FP14.takeoffcraft.130).** The sheet view draws the hovered geometry and the picked
+  objects (stroke, convex fill, holes) in the active item's colour; lib check clean.
+
 - **Quantities file picker, done (FP14.takeoffcraft.129).** `takeoff.quantities pick` and
   `PdfView::takeoff_quantities_import`; lib check clean. Open: the worksheet schedules UI.
 - **Pick lines, done (FP14.takeoffcraft.128).** `cad_ui::GeomTool`, the `cadgeom` tool with toolbar button, click and

@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: picked geometry highlight
+
+- **Picked geometry highlight (FP14.takeoffcraft.130).** The sheet view draws the geometry under the "Pick lines"
+  pointer (2 px, dimmed) and the picked objects (3 px, a light 18 % fill on a closed convex outline, the active item's
+  colour) as `cad-geom-ui.js`'s `drawCadGeom` does, with the holes stroked too; `cargo check -p cc-ui-egui --lib`
+  clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: quantities picker
 
 - **Quantities file picker (FP14.takeoffcraft.129).** `takeoff.quantities pick` opens the host file picker for a

@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.130: TakeoffCraft's picked geometry highlight (hover and picked outlines/fills in the sheet view); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.129: TakeoffCraft's quantities file picker (`takeoff.quantities pick`, `takeoff_quantities_import`); lib check clean.
 - 2026-12-17 FP14.takeoffcraft.128: TakeoffCraft's Pick lines (`cad_ui::GeomTool`, `cadgeom` tool, geometry bar, Add/Clear); 5 cad_ui tests pass.
 - 2026-12-17 FP14.takeoffcraft.127: TakeoffCraft's live camera helpers (`camera_mark`, `three_to_screen`/`three_to_model`, `cameras_on`); 5 live_presence tests pass.
