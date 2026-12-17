@@ -373,3 +373,52 @@ fn the_store_adapter_trait_covers_memory_store() {
     assert!(st.index("takeoffcraft").is_empty());
     assert!(st.get_data(&key).is_none());
 }
+
+#[test]
+fn the_kv_store_drives_an_autosave_adapter() {
+    use cc_takeoff::autosave::{KvOp, KvStore, Store, rec_key};
+    use std::cell::RefCell;
+    use std::collections::BTreeMap;
+    use std::rc::Rc;
+    let map = Rc::new(RefCell::new(BTreeMap::<String, Vec<u8>>::new()));
+    let m = map.clone();
+    let kv: Box<dyn FnMut(KvOp) -> Result<Option<Vec<u8>>, String>> = Box::new(move |op| match op {
+        KvOp::Put(k, v) => {
+            m.borrow_mut().insert(k, v);
+            Ok(None)
+        }
+        KvOp::Get(k) => Ok(m.borrow().get(&k).cloned()),
+        KvOp::Delete(k) => {
+            m.borrow_mut().remove(&k);
+            Ok(None)
+        }
+        KvOp::List => {
+            let keys: Vec<String> = m.borrow().keys().cloned().collect();
+            Ok(Some(keys.join("\n").into_bytes()))
+        }
+    });
+    let mut st = KvStore::new(kv);
+    let key = rec_key("takeoffcraft", "s1", "takeoff");
+    st.put_index(json!({"key": key, "format": 1, "app": "takeoffcraft", "session": "s1", "doc": "takeoff", "name": "T", "savedAt": 10.0, "size": 3.0}));
+    st.put_index(
+        json!({"key": rec_key("markupcraft", "s1", "d"), "format": 1, "app": "markupcraft", "session": "s1", "doc": "d", "name": "M"}),
+    );
+    st.put_data(&key, json!({"kind": "chunks", "v": 1}));
+    assert_eq!(st.index("takeoffcraft").len(), 1);
+    assert_eq!(st.index("markupcraft").len(), 1);
+    assert!(st.index("other").is_empty());
+    assert_eq!(st.get_data(&key), Some(json!({"kind": "chunks", "v": 1})));
+    assert_eq!(st.get_data("nope"), None);
+    st.put_beat("takeoffcraft", "s1", 100.0);
+    let bs = st.beats("takeoffcraft");
+    assert_eq!(bs.len(), 1);
+    assert_eq!(bs[0]["beat"], json!(100.0));
+    assert_eq!(bs[0]["session"], json!("s1"));
+    assert!(st.beats("markupcraft").is_empty());
+    st.del_beat("takeoffcraft", "s1");
+    assert!(st.beats("takeoffcraft").is_empty());
+    st.del(&key);
+    assert!(st.index("takeoffcraft").is_empty());
+    assert_eq!(st.get_data(&key), None);
+    assert_eq!(st.index("markupcraft").len(), 1, "another app's record is untouched");
+}

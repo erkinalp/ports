@@ -179,6 +179,89 @@ pub struct MemoryStore {
     beats: std::collections::BTreeMap<String, Value>,
 }
 
+/// One request to a key-value driver (the desktop's folder, the browser's storage).
+pub enum KvOp {
+    Put(String, Vec<u8>),
+    Get(String),
+    Delete(String),
+    /// every key, one per line
+    List,
+}
+
+/// The driver: answers one [`KvOp`] (an error is a message; "quota" in it = the storage is full), as `cc-recovery`'s
+/// service does for CadCraft's copies.
+pub type Kv = Box<dyn FnMut(KvOp) -> Result<Option<Vec<u8>>, String>>;
+
+/// An autosave [`Store`] over a key-value driver: index records under `index/<key>`, data under `data/<key>`, the
+/// session heartbeats under `beat/<app>:<session>` (each a JSON string). The host adapts its existing key-value store
+/// (a locked folder on the desktop, browser storage on the web) to [`KvOp`].
+pub struct KvStore {
+    pub kv: std::cell::RefCell<Kv>,
+}
+
+impl KvStore {
+    pub fn new(kv: Kv) -> Self {
+        KvStore { kv: std::cell::RefCell::new(kv) }
+    }
+    fn call(&self, op: KvOp) -> Result<Option<Vec<u8>>, String> {
+        (self.kv.borrow_mut())(op)
+    }
+    fn get(&self, key: &str) -> Option<Vec<u8>> {
+        self.call(KvOp::Get(key.to_string())).ok().flatten()
+    }
+    fn list(&self, prefix: &str) -> Vec<String> {
+        let mut keys: Vec<String> = self
+            .call(KvOp::List)
+            .ok()
+            .flatten()
+            .map(|b| String::from_utf8_lossy(&b).split('\n').filter(|k| k.starts_with(prefix)).map(str::to_string).collect::<Vec<String>>())
+            .unwrap_or_default();
+        keys.sort();
+        keys
+    }
+}
+
+impl Store for KvStore {
+    fn put_index(&mut self, rec: Value) {
+        let Some(key) = rec.get("key").and_then(Value::as_str).map(str::to_string) else { return };
+        let _ = self.call(KvOp::Put(format!("index/{key}"), rec.to_string().into_bytes()));
+    }
+    fn put_data(&mut self, key: &str, data: Value) {
+        let _ = self.call(KvOp::Put(format!("data/{key}"), data.to_string().into_bytes()));
+    }
+    fn get_data(&mut self, key: &str) -> Option<Value> {
+        let bytes = self.get(&format!("data/{key}"))?;
+        serde_json::from_slice(&bytes).ok()
+    }
+    fn del(&mut self, key: &str) {
+        let _ = self.call(KvOp::Delete(format!("index/{key}")));
+        let _ = self.call(KvOp::Delete(format!("data/{key}")));
+    }
+    fn index(&self, app: &str) -> Vec<Value> {
+        self.list("index/")
+            .into_iter()
+            .filter_map(|k| self.get(&k))
+            .filter_map(|b| serde_json::from_slice::<Value>(&b).ok())
+            .filter(|r| r.get("app").and_then(Value::as_str) == Some(app))
+            .collect()
+    }
+    fn put_beat(&mut self, app: &str, session: &str, t: f64) {
+        let v = json!({"app": app, "session": session, "beat": t});
+        let _ = self.call(KvOp::Put(format!("beat/{app}:{session}"), v.to_string().into_bytes()));
+    }
+    fn beats(&self, app: &str) -> Vec<Value> {
+        self.list("beat/")
+            .into_iter()
+            .filter_map(|k| self.get(&k))
+            .filter_map(|b| serde_json::from_slice::<Value>(&b).ok())
+            .filter(|b| b.get("app").and_then(Value::as_str) == Some(app))
+            .collect()
+    }
+    fn del_beat(&mut self, app: &str, session: &str) {
+        let _ = self.call(KvOp::Delete(format!("beat/{app}:{session}")));
+    }
+}
+
 impl Store for MemoryStore {
     fn put_index(&mut self, rec: Value) {
         MemoryStore::put_index(self, rec);
