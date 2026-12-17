@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room snapshot inflate
+
+- **Class room snapshot inflate (FP14.takeoffcraft.193).** `live_classroom::finish_snapshot` is `finishSnapshot` of
+  `live-classroom.js`: the assembled snapshot's bytes, inflated when `enc` is "deflate" (zlib, at most 512 MB out, as
+  live's own snapshots), become the room's copy (`set_snapshot` at `now`, dropping the edits it covers); false when the
+  bytes are missing or do not inflate. A new live_classroom test (9 pass; deflate bytes from node's zlib).
+  `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room sealed edits
 
 - **Class room sealed edits (FP14.takeoffcraft.192).** `live_classroom::SealedEdits` is the controller's `keep`/`xid`/

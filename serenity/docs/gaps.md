@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Class room snapshot inflate, done (FP14.takeoffcraft.193).** `finish_snapshot` (deflate zlib inflate ≤512 MB,
+  `set_snapshot` with the covered edits dropped); 9 live_classroom tests pass. Open: the timers and panel widget.
+
 - **Class room sealed edits, done (FP14.takeoffcraft.192).** `SealedEdits` (x numbers, kept plain ops up to MAX_KEEP,
   inverse x, sealed payloads i/j, sinceSnap/thumbDirty); 8 live_classroom tests pass. Open: snapshot deflate/timers and
   the panel widget.
