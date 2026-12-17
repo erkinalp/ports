@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.71: MarkupCraft summary page sizes (0.10 SU.1805) — `SummaryPage`/`summary_sheets_with_pages` (By-sheet Paper size column, Page sizes worksheet), `SheetRef.size/size_mm`, `summary_pdf_with_pages` page-sizes line, UI builds page rows for every open sheet with the odd-size grouping; 3 tests; lib check clean.
 - 2026-12-17 FP14.markupcraft.68: MarkupCraft's field record BCF export — `bcf.rs` `RecordTopic`/`build_record_bcf` (RFI/Submittal/Daily-log topics, comments, viewpoint, snapshot), extensions.xsd record types/statuses, `field_export_bcf` + `markup.record export:bcf`; 1 test pinned by the JS formulas, UI check pending on the host.
 - 2026-12-17 FP14.markupcraft.67: MarkupCraft's My objects client model (`myobjects/my-objects.js`, `keep-store.js` DOM-free parts) — `myobj_client.rs` (uuid/token/read_token, clean_card/clean_list, query/request builders, list_all_more, size_text, kept_record, keep_error_code, 76 EN keys); 7 tests pinned to the JS module under node.
 - 2026-12-17 FP14.markupcraft.66: MarkupCraft's lasso selection core (`lasso-core.js`) — `lasso_core.rs` (LASSO_MODES/next_mode/lasso_mode, thin, point_in_poly, segs_cross, lasso_select with the grid index and runs_inside); 5 tests pinned to the JS module under node.

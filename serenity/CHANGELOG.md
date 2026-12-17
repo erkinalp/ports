@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: summary page sizes
+
+- **Summary workbook and report page sizes** (`summary.js`, `list-export-ui.js` `pageSizeRows`, 0.10 SU.1805):
+  `cc_markup::summary::SummaryPage` and `summary_sheets_with_pages` add the By-sheet Paper size column and the "Page sizes"
+  worksheet (title, file, page, Paper size, Width/Height mm, size text, Orientation, Not the main size); `SheetRef`
+  carries `size`/`size_mm`; `cc_io_markup::summary::summary_pdf_with_pages` prints the "Page sizes: ..." line under
+  the title block. The export builds the page rows from every open sheet with `pagesize::group_by_size` and the odd-size
+  marking. 3 tests (`summary_pages.rs`, `frozen.rs`, `frozen_pdf.rs`), `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: area clip, lasso, My objects model, record BCF
 
 - **`cc_markup::areaclip`** (`areaclip.js`): the AREA_FORMAT/KEY/MAX_BYTES/MAX_PX/DPI/MM_PER_PT/TINTS constants, png_size,

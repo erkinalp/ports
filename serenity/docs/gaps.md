@@ -574,6 +574,13 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **M.9, page sizes in the summary workbook and report, done (FP14.markupcraft.71).** `cc_markup::summary::SummaryPage` and
+  `summary_sheets_with_pages` add the By-sheet Paper size column and the Page sizes worksheet; `SheetRef` carries `size`
+  and `size_mm`; `cc_io_markup::summary::summary_pdf_with_pages` adds the "Page sizes: A4 × n, ..." line under the title
+  block; the export builds the page rows for every open sheet with `pagesize::group_by_size` and marks odd sizes. 3 tests
+  (`summary_pages.rs`, `frozen.rs`, `frozen_pdf.rs`), `cargo check -p cc-ui-egui --lib` clean. Open: the Pages dialog's
+  size label.
+
 - **Area clip helpers (`areaclip.js`), done (FP14.markupcraft.65).** `cc_markup::areaclip`: AREA_FORMAT/AREA_KEY/
   AREA_MAX_BYTES/AREA_MAX_PX/AREA_DPI/MM_PER_PT/TINTS, png_size, make_area_clip, clean_area_clip, same_image, size_mm,
   ellipse_points, shape_box, overlay_pixels, pixels_for, fit_two_points, turned_size; 9 node-oracle tests. Open:
