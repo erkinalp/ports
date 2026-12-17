@@ -115,6 +115,7 @@ pub mod markupissues;
 pub mod markuplive;
 pub mod markupmyobj;
 pub mod markupnotes;
+pub mod markupforms;
 pub mod markupoptions;
 pub mod markuppages;
 pub mod markupplus;
@@ -2927,6 +2928,7 @@ impl UiApp {
             pdf.notes_dialog(ui.ctx());
             pdf.settings_dialog(ui.ctx());
             pdf.pages_dialog(ui.ctx());
+            pdf.forms_dialog(ui.ctx());
             if let Some(what) = pdf.want_pick.take() {
                 // a file for an action: Insert pages from a PDF, a picture for the stamp, a photo, a tool chest
                 match self.services.pick_open.as_mut().and_then(|f| f()) {

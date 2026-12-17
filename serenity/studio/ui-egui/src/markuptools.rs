@@ -179,6 +179,8 @@ pub struct MarkupTools {
     pub page_mode: String,
     /// the Pages dialog (`markup.pages`)
     pub pages_open: bool,
+    /// the Forms panel (`markup.forms`, read-only fields of the current file)
+    pub forms_open: bool,
 }
 
 /// An arc being drawn with the Arc tool's method machine (`cc_markup::arc_tool`): its method, the inputs so far (points
@@ -233,6 +235,7 @@ impl Default for MarkupTools {
             contrast: "normal".into(),
             page_mode: "tabs".into(),
             pages_open: false,
+            forms_open: false,
         }
     }
 }
