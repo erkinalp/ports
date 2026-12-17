@@ -47,6 +47,12 @@ pub struct ClassUi {
     pub host_name: String,
     pub store: ClassStore,
     pub thumbs: Thumbs,
+    /// the class room key pair (secret, public), its public key in hex, the presence counter and the last cls
+    pub keys: Option<([u8; 32], [u8; 32])>,
+    pub pk: String,
+    pub cr: f64,
+    pub last_cls: Option<serde_json::Value>,
+    pub session: String,
 }
 
 impl Default for ClassUi {
@@ -60,8 +66,42 @@ impl Default for ClassUi {
             host_name: String::new(),
             store: ClassStore::default(),
             thumbs: Thumbs::default(),
+            keys: None,
+            pk: String::new(),
+            cr: 0.0,
+            last_cls: None,
+            session: String::new(),
         }
     }
+}
+
+/// `start()`: the host starts a class room — only the host's window with no student, generating the room key pair.
+pub fn start_class(c: &mut ClassUi, role: &str, students: usize) -> Result<(), &'static str> {
+    use cc_markup::live_classroom::{can_start, hex, random_key_pair};
+    if c.mode == "host" {
+        return Ok(());
+    }
+    can_start(role, students)?;
+    let (secret, public) = random_key_pair().ok_or("random")?;
+    c.pk = hex(&public);
+    c.keys = Some((secret, public));
+    c.mode = "host".into();
+    c.store.clear();
+    Ok(())
+}
+
+/// The class presence to set (with the `cr` counter), when it changed or was forced.
+pub fn class_presence(c: &mut ClassUi, force: bool, have_cls: Option<&serde_json::Value>) -> Option<serde_json::Value> {
+    use cc_markup::live_classroom::{presence_cls, publish_needed};
+    let cls = presence_cls(&c.mode, if c.pk.is_empty() { None } else { Some(&c.pk) }, false);
+    if !publish_needed(force, cls.as_ref(), c.last_cls.as_ref(), have_cls) {
+        return None;
+    }
+    if force {
+        c.cr += 1.0;
+    }
+    c.last_cls = cls.clone();
+    Some(serde_json::json!({"cls": cls.unwrap_or(serde_json::Value::Null), "cr": c.cr}))
 }
 
 fn looking_name<'a>(rows: &'a [StudentRow], looking: &str) -> &'a str {
@@ -215,7 +255,13 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
     let now = cc_clock::now_ms();
     let act = panel(ctx, &mut app.class_ui, &rows, &role, now);
     match act {
-        Some(ClassAct::Start) => app.class_ui.mode = "host".into(),
+        Some(ClassAct::Start) => {
+            let role = app.live.as_ref().map(|s| s.doc.role.clone()).unwrap_or_default();
+            let students = app.live.as_ref().map(|s| s.doc.peers.values().filter(|p| p.c != s.doc.c).count()).unwrap_or(0);
+            if start_class(&mut app.class_ui, &role, students).is_err() {
+                app.message = "The class room could not start.".into();
+            }
+        }
         Some(ClassAct::End) => {
             app.class_ui.mode = "off".into();
             app.class_ui.looking.clear();

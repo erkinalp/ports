@@ -1186,3 +1186,10 @@ impl ClassCtl {
         Some(cls.unwrap_or(Value::Null))
     }
 }
+
+/// A fresh class room key pair from the system random source.
+pub fn random_key_pair() -> Option<([u8; 32], [u8; 32])> {
+    let mut sk = [0u8; 32];
+    getrandom::fill(&mut sk).ok()?;
+    Some(new_key_pair(&sk))
+}
