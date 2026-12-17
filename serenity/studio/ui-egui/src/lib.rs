@@ -115,6 +115,7 @@ pub mod markupissues;
 pub mod markuplive;
 pub mod markupmyobj;
 pub mod markupnotes;
+pub mod markupfollow;
 pub mod markupforms;
 pub mod markupoptions;
 pub mod markuppages;
@@ -2925,6 +2926,18 @@ impl UiApp {
             egui::CentralPanel::no_frame().show(ui, |ui| {
                 let rect = ui.max_rect();
                 pdf.show(ui, rect, &t);
+                // one tick of following: the tracker's view side and the live peers/presence
+                if let Some(live) = self.live.as_ref() {
+                    let peers: Vec<(f64, serde_json::Value)> = live
+                        .doc
+                        .peers
+                        .values()
+                        .map(|p| (p.c as f64, serde_json::json!({"c": p.c, "name": p.name, "role": p.role, "state": p.state})))
+                        .collect();
+                    let presence: Vec<(f64, serde_json::Value)> =
+                        live.doc.presence.iter().map(|(c, v)| (*c as f64, crate::livestate::to_json(v))).collect();
+                    pdf.follow_tick(rect, &peers, &presence, live.doc.c as f64);
+                }
                 // the live presence over the sheet: other people's selections and pointers on this sheet
                 if pdf.mode == "markup"
                     && let Some(live) = self.live.as_ref()

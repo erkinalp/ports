@@ -332,6 +332,8 @@ pub struct PdfView {
     pub batch: crate::markupbatch::BatchState,
     /// MarkupCraft's Issues panel state (markupissues.rs)
     pub issues: crate::markupissues::IssueState,
+    /// who this window follows in a Live session (`attachFollow`'s tracker)
+    pub follow: cc_markup::live_follow::FollowTracker,
     /// MarkupCraft's Field tab (field-ui.js): the open record, filters and placing mode
     pub field: crate::markupfield::FieldState,
     /// MarkupCraft's Tasks tab (tasks-ui.js): filters, the task dialog and the project's auto-close setting
@@ -414,6 +416,7 @@ impl PdfView {
             fdlg: None,
             batch: crate::markupbatch::BatchState::default(),
             issues: crate::markupissues::IssueState::default(),
+            follow: Default::default(),
             field: crate::markupfield::FieldState::default(),
             tasks: crate::markuptasks::TasksState::default(),
             note: String::new(),
