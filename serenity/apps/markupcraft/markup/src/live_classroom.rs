@@ -826,3 +826,70 @@ pub fn finish_snapshot(store: &mut ClassStore, r: &str, done: &Value, now: f64) 
     store.set_snapshot(r, raw, upto, tj);
     true
 }
+
+/// The class presence `cls` for this window's mode and public key; None when the class is not on.
+pub fn presence_cls(mode: &str, pk: Option<&str>, big: bool) -> Option<Value> {
+    let pk = pk?;
+    if mode == "host" {
+        return Some(json!({ "pk": pk, "on": 1 }));
+    }
+    if mode == "pending" || mode == "in" {
+        let ok = if mode == "in" { 1 } else { 0 };
+        let big = if big { 1 } else { 0 };
+        return Some(json!({ "pk": pk, "ok": ok, "big": big }));
+    }
+    None
+}
+
+/// `publish(force)`: whether the presence must be sent now — always when forced, else only when the new `cls` differs
+/// from the class last sent or from what the session's last presence carries.
+pub fn publish_needed(force: bool, cls: Option<&Value>, last_cls: Option<&Value>, have_cls: Option<&Value>) -> bool {
+    if force {
+        return true;
+    }
+    let k = crate::json::stringify(cls.unwrap_or(&Value::Null));
+    let last = crate::json::stringify(last_cls.unwrap_or(&Value::Null));
+    let have = crate::json::stringify(have_cls.unwrap_or(&Value::Null));
+    !(k == last && have == k)
+}
+
+/// `maybeSnapshot()`: whether a student's fresh snapshot is due (`sinceSnap >= SNAP_EVERY` edits), resetting the count.
+pub fn maybe_snapshot(since_snap: &mut f64) -> bool {
+    if *since_snap >= SNAP_EVERY as f64 {
+        *since_snap = 0.0;
+        true
+    } else {
+        false
+    }
+}
+
+/// What `sendSnapshot()` makes of the raw snapshot.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SnapshotPlan {
+    pub id: f64,
+    pub of: usize,
+    pub enc: &'static str,
+    pub upto: f64,
+    pub tj: f64,
+    pub pieces: Vec<Vec<u8>>,
+    pub too_big: bool,
+}
+
+/// `sendSnapshot()`'s plan; `snap_id` bumps only for a copy that is sent.
+pub fn snapshot_plan(raw: &[u8], upto: f64, tj: f64, snap_id: &mut f64) -> SnapshotPlan {
+    if raw.len() > MAX_COPY {
+        return SnapshotPlan { id: *snap_id, of: 0, enc: "", upto, tj, pieces: Vec::new(), too_big: true };
+    }
+    let (data, enc): (Vec<u8>, &'static str) =
+        if raw.len() > 4096 { (miniz_oxide::deflate::compress_to_vec_zlib(raw, 6), "deflate") } else { (raw.to_vec(), "") };
+    *snap_id += 1.0;
+    let chunk = CHUNK;
+    let of = data.len().div_ceil(chunk).max(1);
+    let mut pieces: Vec<Vec<u8>> = Vec::with_capacity(of);
+    for i in 0..of {
+        let a = (i.saturating_mul(chunk)).min(data.len());
+        let b = (a + chunk).min(data.len());
+        pieces.push(data.get(a..b).unwrap_or(&[]).to_vec());
+    }
+    SnapshotPlan { id: *snap_id, of, enc, upto, tj, pieces, too_big: false }
+}
