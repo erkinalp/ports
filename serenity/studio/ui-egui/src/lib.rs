@@ -930,21 +930,24 @@ impl UiApp {
             let lower = f.name.to_ascii_lowercase();
             lower.ends_with(".ccbundle") || lower.ends_with("ccbundle.zip")
         } {
-            let app = match self.pdf.as_ref().map(|p| p.mode) {
-                Some("takeoff") => "takeoffcraft",
-                Some(_) => "markupcraft",
-                None => {
-                    self.error = Some(format!("{}: open a plan set before a project bundle", f.name));
-                    return;
-                }
-            };
+            // the app whose open path this is: the plan set (TakeoffCraft layouts and drawings, MarkupCraft sheets), a
+            // BIM model (BimCraft: the model and the drawings), a drawing being edited (CadCraft: drawings)
+            let (app, prefer): (&str, Vec<String>) =
+                match (self.pdf.as_ref().map(|p| p.mode), self.model3.is_some() || self.ifc3.is_some(), self.editor.is_some()) {
+                    (Some("takeoff"), _, _) => ("takeoffcraft", vec!["pdf".to_string(), "dwg".to_string()]),
+                    (Some(_), _, _) => ("markupcraft", vec!["pdf".to_string()]),
+                    (None, true, _) => ("bimcraft", vec!["model".to_string(), "dwg".to_string(), "pdf".to_string()]),
+                    (None, false, true) => ("cadcraft", vec!["dwg".to_string()]),
+                    (None, false, false) => {
+                        self.error = Some(format!("{}: open a plan set, a model or a drawing before a project bundle", f.name));
+                        return;
+                    }
+                };
             let list = vec![serde_json::json!({
                 "name": f.name,
                 "bytes": cc_takeoff::learn::to_base64(&f.bytes),
                 "type": "",
             })];
-            let prefer: Vec<String> =
-                if app == "takeoffcraft" { vec!["pdf".to_string(), "dwg".to_string()] } else { vec!["pdf".to_string()] };
             match cc_takeoff::bundle_plan::expand_bundles(&list, app, &prefer, 40) {
                 Ok(r) => {
                     let files = r.get("files").and_then(serde_json::Value::as_array).cloned().unwrap_or_default();
