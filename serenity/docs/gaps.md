@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Path tool UI, done (FP14.takeoffcraft.166).** Clicks/hover/`[` `]`/Tab/Backspace/Esc/Enter in the sheet view with the
+  status pick report and the Enter commit (lines → linear marks, loops → area marks); lib check clean. Open: the
+  overlay drawing of the picked paths.
+
 - **Path tool state, done (FP14.takeoffcraft.165).** `pick_ui::PathTool` (click/hover_at/cycle/trim/step_gap/
   clear_staged over `pickpath`); 1 pick_ui test passes. Open: the Path tool UI (overlay drawing and status words).
 
