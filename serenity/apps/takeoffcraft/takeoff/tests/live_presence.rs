@@ -106,3 +106,29 @@ fn cameras_mark_and_project_views() {
     assert_eq!(three_to_model(Some(&i), Some(&i), Some([0.0, 0.0, 0.0]), 25.0, 75.0, 100.0, 100.0, 2.0), Some([-0.25, -0.25, 0.0]));
     assert_eq!(three_to_model(None, Some(&i), Some([0.0, 0.0, 0.0]), 25.0, 75.0, 100.0, 100.0, 1.0), None);
 }
+
+#[test]
+fn the_people_list_is_ordered_me_host_then_colour() {
+    let peers = vec![
+        (5.0, json!({"name":"E","role":"member","state":"live"})),
+        (2.0, json!({"name":"B","role":"host"})),
+        (3.0, json!({"name":"C","state":"gone"})),
+        (4.0, json!({"name":"D","state":"removed"})),
+        (6.0, json!({"name":"F","state":"left"})),
+        (1.0, json!({"name":"A"})),
+    ];
+    let out = people_order(&peers, Some((1.0, "member", "Me")));
+    let ids: Vec<f64> = out.iter().map(|(c, _)| *c).collect();
+    // me (1) first — listed by the client, not duplicated; the host (2) next; then the rest by colour; gone/removed/left out
+    assert_eq!(ids, vec![1.0, 2.0, 5.0]);
+    // when the client has not listed this window, it is added in front with its colour, role and name
+    let out2 = people_order(&peers, Some((7.0, "host", "Teacher")));
+    let ids2: Vec<f64> = out2.iter().map(|(c, _)| *c).collect();
+    assert_eq!(ids2, vec![7.0, 2.0, 1.0, 5.0]);
+    assert_eq!(out2.first().and_then(|(_, p)| p.get("name")), Some(&json!("Teacher")));
+    assert_eq!(out2.first().and_then(|(_, p)| p.get("role")), Some(&json!("host")));
+    // no host: others by colour number
+    let out3 = people_order(&[(9.0, json!({"name":"I"})), (3.0, json!({"name":"C"}))], Some((8.0, "member", "Me")));
+    let ids3: Vec<f64> = out3.iter().map(|(c, _)| *c).collect();
+    assert_eq!(ids3, vec![8.0, 3.0, 9.0]);
+}

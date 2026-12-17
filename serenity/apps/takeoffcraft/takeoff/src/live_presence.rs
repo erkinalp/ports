@@ -423,3 +423,32 @@ pub fn three_to_model(
     }
     Some([(a[0] + d[0] * k) / scale, (a[1] + d[1] * k) / scale, (a[2] + d[2] * k) / scale])
 }
+
+/// `people()` of `live-follow.js`: the session's people — this window first, then the host, then by colour number —
+/// with the peers whose state is gone/removed/left left out. This window is added in front when the client has not
+/// listed itself (`me` is its colour, role and name). The list's rows, words and buttons are the UI's.
+pub fn people_order(peers: &[(f64, Value)], me: Option<(f64, &str, &str)>) -> Vec<(f64, Value)> {
+    let gone = |p: &Value| p.is_null() || matches!(jv::str(p.get("state")), Some("gone" | "removed" | "left"));
+    let my = me.map(|(c, _, _)| c);
+    let mut out: Vec<(f64, Value)> = peers.iter().filter(|(_, p)| !gone(p)).map(|(c, p)| (*c, p.clone())).collect();
+    if let Some((c, role, name)) = me
+        && !out.iter().any(|(x, _)| *x == c)
+    {
+        out.insert(0, (c, json!({ "c": c, "role": role, "name": name })));
+    }
+    out.sort_by(|(a, ap), (b, bp)| {
+        let key = |c: f64, p: &Value| -> (u8, f64) {
+            if Some(c) == my {
+                (0, 0.0)
+            } else if jv::str(p.get("role")) == Some("host") {
+                (1, 0.0)
+            } else {
+                (2, c)
+            }
+        };
+        let (ka, ca) = key(*a, ap);
+        let (kb, cb) = key(*b, bp);
+        ka.cmp(&kb).then(ca.partial_cmp(&cb).unwrap_or(std::cmp::Ordering::Equal))
+    });
+    out
+}
