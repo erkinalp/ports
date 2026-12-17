@@ -72,6 +72,7 @@ pub mod model_panel;
 pub mod model_pick;
 pub mod model_read;
 pub mod model_rows;
+pub mod model_view;
 pub mod overlay;
 pub mod packs;
 pub mod pagesize;
