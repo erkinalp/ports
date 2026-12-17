@@ -26,3 +26,16 @@ fn the_sizes_numbers_and_lengths() {
     assert_eq!(fmt(1e-11), "0");
     assert_eq!(fmt(12.3456), "12.3456");
 }
+
+#[test]
+fn dl_rows_drop_empty_values() {
+    use cc_markup::uiutil::dl_rows;
+    let rows = vec![
+        ("A".to_string(), Some("1".to_string())),
+        ("B".to_string(), None),
+        ("C".to_string(), Some(String::new())),
+        ("D".to_string(), Some("4".to_string())),
+    ];
+    let out = dl_rows(&rows);
+    assert_eq!(out, vec![("A".to_string(), "1".to_string()), ("D".to_string(), "4".to_string())]);
+}

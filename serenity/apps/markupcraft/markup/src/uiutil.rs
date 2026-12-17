@@ -135,3 +135,11 @@ mod tests {
         assert_eq!(download_name("plain.pdf"), "plain.pdf");
     }
 }
+
+/// `fillDlWith`: the `[key, value]` rows that are shown — null/undefined and empty values are left out.
+pub fn dl_rows(rows: &[(String, Option<String>)]) -> Vec<(String, String)> {
+    rows.iter()
+        .filter(|(_, v)| v.as_deref().is_some_and(|s| !s.is_empty()))
+        .map(|(k, v)| (k.clone(), v.clone().unwrap_or_default()))
+        .collect()
+}
