@@ -661,7 +661,19 @@ impl crate::live::LiveView for MkLive<'_> {
             }
             None => (String::new(), Mp::Nil),
         };
-        let mut fields: Vec<(&str, Mp)> = vec![("sp", Mp::from(sp.as_str())), ("cur", cur)];
+        let mut fields: Vec<(&str, Mp)> = vec![
+            ("sp", Mp::from(sp.as_str())),
+            ("cur", cur),
+            ("sel", Mp::Nil),
+            ("cmd", Mp::from("")),
+        ];
+        if let Some(size) = self.0.pdf.as_ref().and_then(|p| p.view_size)
+            && let Some(p) = self.0.pdf.as_ref()
+            && let Some(vw) = p.follow_mine(egui::Rect::from_min_size(egui::Pos2::ZERO, size))
+        {
+            fields.push(("vw", to_mp(&vw)));
+        }
+        fields.push(("ld", Mp::Int(0)));
         let have = self.0.class_ui.last_cls.clone();
         if let Some(patch) = crate::markupclass::class_presence(&mut self.0.class_ui, false, have.as_ref()) {
             let cls = patch.get("cls").cloned().unwrap_or(serde_json::Value::Null);

@@ -30,7 +30,7 @@ impl FollowView for MkFollow<'_> {
 }
 
 impl PdfView {
-    fn follow_mine(&self, rect: egui::Rect) -> Option<Value> {
+    pub(crate) fn follow_mine(&self, rect: egui::Rect) -> Option<Value> {
         if self.mode != "markup" {
             return None;
         }
