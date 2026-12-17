@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Class room sealed edits, done (FP14.takeoffcraft.192).** `SealedEdits` (x numbers, kept plain ops up to MAX_KEEP,
+  inverse x, sealed payloads i/j, sinceSnap/thumbDirty); 8 live_classroom tests pass. Open: snapshot deflate/timers and
+  the panel widget.
+
 - **Class room route decisions, done (FP14.takeoffcraft.191).** `RouteDecision`/`route_mode`, `shared_c`, `shared_dir`,
   `help_active`; 7 live_classroom tests pass. Open: the remaining controller glue (sealed edits, timers) and the
   panel widget.

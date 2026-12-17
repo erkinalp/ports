@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room sealed edits
+
+- **Class room sealed edits (FP14.takeoffcraft.192).** `live_classroom::SealedEdits` is the controller's `keep`/`xid`/
+  `opsSent`/`tcount`/`sinceSnap`/`thumbDirty` of `live-classroom.js`: `add` numbers an own edit's x and keeps its
+  plain ops (the newest `MAX_KEEP`), `has`/`ops` look them up, `set_inv`/`inv_of` hold the inverse's x, and
+  `payload(x, dir)` is the sealed body — `{k:"O", i, ops}` for a student's edit (counting opsSent and marking a
+  snapshot due) or `{k:"O", j, ops}` for the teacher's. A new live_classroom test (8 pass).
+  `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room route decisions
 
 - **Class room route decisions (FP14.takeoffcraft.191).** `live_classroom::{RouteDecision, route_mode, shared_c,
