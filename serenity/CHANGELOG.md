@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: notes list helpers
+
+- **Notes list/adoption helpers (FP14.markupcraft.99).** `notes::is_note_markup`, `notes_on_sheet` and `adopt_all` join the
+  pack/adopt engine (the Notes tab's per-sheet list and all sealed blobs); a second notes test passes (2 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: notes packing/adoption
 
 - **Notes packing/adoption (FP14.markupcraft.98).** `notes::pack_notes` splits note/private markups and seals the
