@@ -98,3 +98,116 @@ fn three_follow_snaps_and_applies_a_camera() {
     let no_fov = three_follow_apply(Some(&json!({"k":"3d","e":[1,0,0],"t":[0,0,0],"o":1,"f":60})), 1.0, false).unwrap_or(Value::Null);
     assert!(no_fov.get("fov").is_none());
 }
+
+#[test]
+fn the_follow_tracker_follows_the_leader_and_stops_on_exit() {
+    use std::cell::RefCell;
+    let host = (1.0, json!({"c": 1, "name": "Alice", "role": "host", "state": "in"}));
+    let me = (2.0, json!({"c": 2, "name": "Me", "role": "editor", "state": "in"}));
+    let peers = vec![host.clone(), me.clone()];
+    let view = json!({"k": "2d", "c": [100, 100], "u": 1.0, "w": 800, "h": 600});
+    let pres = vec![(1.0, json!({"sp": "s1", "vw": view, "ld": 1}))];
+    let now = RefCell::new(view.clone());
+    let mut moved: std::cell::Cell<f64> = std::cell::Cell::new(0.0);
+    let mut track_once = |t: &mut FollowTracker, pres: &Vec<(f64, Value)>, peers: &Vec<(f64, Value)>| {
+        let mut mine = || Some(now.borrow().clone());
+        let mut mv = |_: &Value, _: bool| {
+            moved.set(moved.get() + 1.0);
+            false
+        };
+        let mut go = |_: &str| true;
+        t.track(peers, pres, 2.0, "s1", &|k| format!("name:{k}"), true, &mut mine, &mut mv, &mut go);
+    };
+    // the leader (host with ld=1) is followed automatically; the same view settles at once
+    let mut t = FollowTracker::default();
+    track_once(&mut t, &pres, &peers);
+    assert_eq!(t.following, 1.0);
+    assert!(t.by_lead);
+    assert_eq!(t.lead_seen, 1.0);
+    assert!(t.note.is_none());
+    assert_eq!(t.tries, 0.0);
+    assert!(moved.get() == 0.0);
+    assert_eq!(t.target, jv::stringify(&view));
+    assert!(t.expect.is_some());
+    // their view asks for another zoom and ours does not move: a move is asked for, at most six times
+    let pres_zoom = vec![(1.0, json!({"sp": "s1", "vw": {"k": "2d", "c": [100, 100], "u": 2.0, "w": 800, "h": 600}, "ld": 1}))];
+    let cell = RefCell::new(view.clone());
+    let mut t = FollowTracker::default();
+    for _ in 0..8 {
+        let mut mine = || Some(cell.borrow().clone());
+        let mut mv = |_: &Value, _: bool| {
+            moved.set(moved.get() + 1.0);
+            false
+        };
+        let mut go = |_: &str| true;
+        t.track(&peers, &pres_zoom, 2.0, "s1", &|k| format!("name:{k}"), true, &mut mine, &mut mv, &mut go);
+    }
+    assert_eq!(t.following, 1.0, "still following (our view did not move)");
+    assert_eq!(moved.get(), 6.0, "at most six moves for one target");
+    assert_eq!(t.tries, 6.0);
+    // their space differs: goSpace once, then the "elsewhere" note names the space
+    let went = RefCell::new(Vec::<String>::new());
+    let pres2 = vec![(1.0, json!({"sp": "s2", "vw": view, "ld": 1}))];
+    {
+        let mut mine = || Some(now.borrow().clone());
+        let mut mv = |_: &Value, _: bool| false;
+        let mut go = |sp: &str| {
+            went.borrow_mut().push(sp.to_string());
+            true
+        };
+        let mut t2 = FollowTracker::default();
+        t2.follow(1.0, false);
+        t2.track(&peers, &pres2, 2.0, "s1", &|k| format!("name:{k}"), true, &mut mine, &mut mv, &mut go);
+        assert_eq!(*went.borrow(), vec!["s2".to_string()]);
+        assert_eq!(t2.went_to, "s2");
+        assert!(t2.target.is_empty() && t2.expect.is_none() && t2.note.is_none());
+        t2.track(&peers, &pres2, 2.0, "s1", &|k| format!("name:{k}"), true, &mut mine, &mut mv, &mut go);
+        assert_eq!(went.borrow().len(), 1, "goSpace once");
+        let note = t2.note.clone().unwrap_or(FollowNote { key: "", name: String::new(), where_: String::new() });
+        assert_eq!(note.key, "live.follow.elsewhere");
+        assert_eq!(note.name, "Alice");
+        assert_eq!(note.where_, "name:s2");
+    }
+    // the followed person leaving stops following; so does a lost leader for a leader-follower
+    let t3 = {
+        let mut t = FollowTracker::default();
+        t.follow(1.0, true);
+        let peers_no_host = vec![me.clone()];
+        let mut mine = || Some(view.clone());
+        let mut mv = |_: &Value, _: bool| false;
+        let mut go = |_: &str| true;
+        t.track(&peers_no_host, &pres, 2.0, "s1", &|k| format!("name:{k}"), true, &mut mine, &mut mv, &mut go);
+        assert_eq!(t.following, 0.0, "the leader is gone");
+        assert!(!t.by_lead && t.lead_seen == 0.0 && t.note.is_none());
+        t
+    };
+    let _ = t3;
+    // a 3D view body cannot be followed without apply; a different kind cannot be followed at all
+    let pres3 = vec![(1.0, json!({"sp": "s1", "vw": {"k": "3d", "e": [1, 2, 3], "t": [0, 0, 0]}}))];
+    let mut t = FollowTracker::default();
+    t.follow(1.0, false);
+    let mut mine = || Some(view.clone());
+    let mut mv = |_: &Value, _: bool| false;
+    let mut go = |_: &str| true;
+    t.track(&peers, &pres3, 2.0, "s1", &|k| format!("name:{k}"), true, &mut mine, &mut mv, &mut go);
+    let note = t.note.clone().unwrap_or(FollowNote { key: "", name: String::new(), where_: String::new() });
+    assert_eq!(note.key, "live.follow.cant");
+    assert_eq!(note.name, "Alice");
+    // our view moved and theirs did not: following stops (expect)
+    let mut t = FollowTracker::default();
+    t.follow(1.0, false);
+    let cell = RefCell::new(view.clone());
+    {
+        let mut mine = || Some(cell.borrow().clone());
+        let mut mv = |_: &Value, _: bool| false;
+        let mut go = |_: &str| true;
+        let pres_no_ld = vec![(1.0, json!({"sp": "s1", "vw": view}))];
+        t.track(&peers, &pres_no_ld, 2.0, "s1", &|k| format!("name:{k}"), true, &mut mine, &mut mv, &mut go);
+        assert_eq!(t.following, 1.0);
+        assert!(t.expect.is_some());
+        cell.replace(json!({"k": "2d", "c": [150, 100], "u": 1.0, "w": 800, "h": 600}));
+        t.track(&peers, &pres_no_ld, 2.0, "s1", &|k| format!("name:{k}"), true, &mut mine, &mut mv, &mut go);
+    }
+    assert_eq!(t.following, 0.0, "our view moved and theirs did not: stop");
+    assert!(t.note.is_none());
+}

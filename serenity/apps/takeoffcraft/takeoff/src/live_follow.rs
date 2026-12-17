@@ -210,3 +210,180 @@ pub fn three_follow_apply(vw: Option<&Value>, scale: f64, ortho: bool) -> Option
     }
     Some(Value::Object(o))
 }
+
+/// The "another space" or "cannot follow" note (`note` in `attachFollow` of `live-follow.js`): its key and words.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FollowNote {
+    pub key: &'static str,
+    pub name: String,
+    pub where_: String,
+}
+
+/// `attachFollow`'s following state (`live-follow.js`): who this window follows (0 none), whether because they lead,
+/// the leader last seen, the target view's JSON, the view expected after the last move, the tries, the space already
+/// gone to and the note shown.
+#[derive(Clone, Debug, Default)]
+pub struct FollowTracker {
+    pub following: f64,
+    pub by_lead: bool,
+    pub lead_seen: f64,
+    pub target: String,
+    pub expect: Option<Value>,
+    pub tries: f64,
+    pub went_to: String,
+    pub note: Option<FollowNote>,
+}
+
+fn gone_peer(p: &Value) -> bool {
+    p.is_null() || matches!(jv::str(p.get("state")), Some("gone" | "removed" | "left"))
+}
+
+impl FollowTracker {
+    /// `follow(c, viaLead)`: follow `c` (0 stops), clearing the target, expectation, tries, space and note.
+    pub fn follow(&mut self, c: f64, via_lead: bool) {
+        self.following = c;
+        self.by_lead = c != 0.0 && via_lead;
+        self.target.clear();
+        self.expect = None;
+        self.tries = 0.0;
+        self.went_to.clear();
+        self.note = None;
+    }
+
+    /// `stop()`: stop following.
+    pub fn stop(&mut self) {
+        self.follow(0.0, false);
+    }
+
+    /// `leaderNow()`: the host peer whose presence says `ld === 1`, not this window and not gone; 0 for none.
+    pub fn leader_now(peers: &[(f64, Value)], presence: &[(f64, Value)], me: f64) -> f64 {
+        for (c, p) in peers {
+            if *c == me || gone_peer(p) || jv::str(p.get("role")) != Some("host") {
+                continue;
+            }
+            let q = presence.iter().find(|(x, _)| x == c).map(|(_, v)| v);
+            if jv::num(q.and_then(|v| v.get("ld"))) == Some(1.0) {
+                return *c;
+            }
+        }
+        0.0
+    }
+
+    /// `track()`: one tick of following — the leader's lead status, the followed person leaving (stop), their space
+    /// (`go_space` once; `space_name` for the "on <where>" note), their view body against ours (`same2d` with the fitted
+    /// unit / `same3d`), the target's movement and the expected view (stop when our view moved and theirs did not), and
+    /// up to six moves of our view. `move_view(body, use_apply)` is the app's `view.apply` when `has_apply` is true,
+    /// else its `step2d` (2D bodies only). The note is left in `note`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn track(
+        &mut self,
+        peers: &[(f64, Value)],
+        presence: &[(f64, Value)],
+        me: f64,
+        here: &str,
+        space_name: &dyn Fn(&str) -> String,
+        has_apply: bool,
+        mine: &mut dyn FnMut() -> Option<Value>,
+        move_view: &mut dyn FnMut(&Value, bool) -> bool,
+        go_space: &mut dyn FnMut(&str) -> bool,
+    ) {
+        let leader = Self::leader_now(peers, presence, me);
+        if leader != 0.0 && leader != self.lead_seen {
+            self.lead_seen = leader;
+            if self.following != leader {
+                self.follow(leader, true);
+            }
+        }
+        if leader == 0.0 {
+            if self.by_lead && self.following != 0.0 {
+                self.stop();
+            }
+            self.lead_seen = 0.0;
+        }
+        if self.following == 0.0 {
+            return;
+        }
+        let c = self.following;
+        let peer = peers.iter().find(|(x, _)| *x == c).map(|(_, p)| p);
+        if peer.is_none_or(gone_peer) {
+            self.stop();
+            return;
+        }
+        let q = presence.iter().find(|(x, _)| *x == c).map(|(_, v)| v).cloned().unwrap_or(Value::Null);
+        let their = view_body(q.get("vw"));
+        let sp = jv::str(q.get("sp")).unwrap_or("");
+        if sp != here {
+            if self.went_to != sp && go_space(sp) {
+                self.went_to = sp.to_string();
+                self.target.clear();
+                self.expect = None;
+                return;
+            }
+            self.note = Some(FollowNote {
+                key: "live.follow.elsewhere",
+                name: self.name_of(peers, c),
+                where_: crate::live_presence::clean_name(Some(&Value::String(space_name(sp))), 40),
+            });
+            return;
+        }
+        self.went_to.clear();
+        let Some(their) = their else {
+            self.note = None;
+            return;
+        };
+        let now = mine();
+        let k = jv::str(their.get("k")).unwrap_or("");
+        match &now {
+            Some(n) if jv::str(n.get("k")) == Some(k) => {}
+            _ => {
+                self.note = Some(FollowNote { key: "live.follow.cant", name: self.name_of(peers, c), where_: String::new() });
+                return;
+            }
+        }
+        let now = now.unwrap_or(Value::Null);
+        self.note = None;
+        let tk = jv::stringify(&their);
+        let want = if k == "2d" {
+            let mut t = their.clone();
+            let u = jv::num(now.get("w"))
+                .zip(jv::num(now.get("h")))
+                .and_then(|(w, h)| fit_units(Some(&their), w, h))
+                .or_else(|| jv::num(their.get("u")));
+            if let Some(u) = u
+                && let Some(o) = t.as_object_mut()
+            {
+                o.insert("u".into(), json!(u));
+            }
+            t
+        } else {
+            their.clone()
+        };
+        let settled = if k == "2d" { same_2d(Some(&now), Some(&want), 1.5) } else { same_3d(Some(&now), Some(&their)) };
+        if tk != self.target {
+            self.target = tk;
+            self.tries = 0.0;
+            self.expect = None;
+        } else if let Some(exp) = self.expect.clone() {
+            let still = if k == "2d" { same_2d(Some(&now), Some(&exp), 3.0) } else { same_3d(Some(&now), Some(&exp)) };
+            if !still {
+                self.stop();
+                return;
+            }
+        }
+        if !settled && self.tries < 6.0 {
+            self.tries += 1.0;
+            if !has_apply && k != "2d" {
+                self.note = Some(FollowNote { key: "live.follow.cant", name: self.name_of(peers, c), where_: String::new() });
+                return;
+            }
+            let _ = move_view(&their, has_apply);
+        }
+        self.expect = mine();
+    }
+
+    fn name_of(&self, peers: &[(f64, Value)], c: f64) -> String {
+        let name = peers.iter().find(|(x, _)| *x == c).map(|(_, p)| jv::str(p.get("name")).unwrap_or("").to_string()).unwrap_or_default();
+        let n = crate::live_presence::clean_name(Some(&Value::String(name)), 24);
+        if n.is_empty() { crate::i18n::t("live.someone") } else { n }
+    }
+}
