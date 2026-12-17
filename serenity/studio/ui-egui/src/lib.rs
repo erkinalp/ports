@@ -120,6 +120,7 @@ pub mod markupfollow;
 pub mod markupforms;
 pub mod markupoptions;
 pub mod markuppages;
+pub mod markupsplit;
 pub mod markuppen;
 pub mod markupplus;
 pub mod markupprops;
