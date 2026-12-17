@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Follow tick wired, done (FP14.takeoffcraft.184).** `FollowView` trait; `follow_mine`/`follow_step2d`/
+  `follow_go_space`; `follow_tick` each frame from the sheet view. Open: the follow chip (Stop) and the class room's
+  list.
+
 - **Follow / Stop following buttons, done (FP14.takeoffcraft.183).** Live window people list (TakeoffCraft) + the
   takeoff.live.follow / follow-stop commands + TkLive driving PdfView::follow. Open: the tracker's tick.
 

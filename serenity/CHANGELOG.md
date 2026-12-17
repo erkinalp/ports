@@ -4,6 +4,17 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: follow tick
+
+- **Follow tick wired (FP14.takeoffcraft.184).** `live_follow` gains the `FollowView` trait (`has_apply`, `mine`,
+  `move_view`, `go_space`, `space_name`) and `track` drives it instead of closures; a new `takeofffollow.rs` gives
+  TakeoffCraft's view: `follow_mine` (the 2D body: centre in user units, units per pixel, size; none in 3D),
+  `follow_step2d` (zoom to their units per pixel about the centre when off by >0.2 %, pan their centre to the middle
+  when off by >0.5 px), `follow_go_space` (another sheet of the open set, switching files) and `follow_tick` (the
+  tracker's tick each frame from the live session's peers/presence, the note on the takeoff's message); `UiApp` calls
+  it after drawing the sheet. live_follow 5 tests pass. `cargo check -p cc-ui-egui --lib` clean. Open: the follow chip
+  (the Stop button while following) and the class room's list.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: follow buttons
 
 - **Follow / Stop following buttons (FP14.takeoffcraft.183).** The Live window's TakeoffCraft people list has a Follow

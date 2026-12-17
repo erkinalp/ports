@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.184: TakeoffCraft's follow tick (FollowView trait, follow_mine/step2d/go_space, follow_tick from the sheet view); 5 live_follow tests pass.
 - 2026-12-17 FP14.takeoffcraft.183: TakeoffCraft's people list Follow/Stop buttons and takeoff.live.follow/follow-stop commands; lib check clean.
 - 2026-12-17 FP14.takeoffcraft.182: TakeoffCraft's follow tracker (`live_follow::FollowTracker`: follow/stop/leader_now/track); 5 live_follow tests pass.
 - 2026-12-17 FP14.takeoffcraft.181: TakeoffCraft's key modifier guards (f/w/+/-/3 need no command and no Alt); lib check clean.
