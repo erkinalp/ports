@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: live presence overlay
+
+- **Live presence overlay (FP14.markupcraft.156).** `UiApp` gains the eased `OverlayState`; the Markup sheet view builds
+  presence rows/peers from the live session, projects them through `PdfView::page_at`, eases pointers and draws them with
+  `presenceoverlay::draw_presence` (which now takes the view origin and falls back to already-projected points); lib
+  check clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Select drag shape
 
 - **Select drag shape (FP14.markupcraft.155).** `selDrag` now selects by ellipse or freehand lasso (as well as the
