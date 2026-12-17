@@ -752,6 +752,42 @@ impl TakeoffMode {
             })
             .response
             .labelled_by(l.id);
+        // TK.5+: a typed quantity's own fields — the quantity, its bid area and where it came from (`fixedFields`)
+        if ty == "fixed" {
+            let qty = f(it.get("qty"));
+            let qty_text = if qty != 0.0 { cc_takeoff::jv::num_str((qty * 1e6).round() / 1e6) } else { "0".to_string() };
+            if let Some(v) = self.text_field(ui, "qty", &qty_text, &tf("item.f.qty", &[("unit", F::S(U::unit_label(&unit)))]), "") {
+                let _ = self.item_field("qty", &v);
+            }
+            let areas: Vec<Value> = self.tk.state.get("areas").and_then(Value::as_array).cloned().unwrap_or_default();
+            if !areas.is_empty() {
+                let cur = s(it.get("area"));
+                let cur_name = areas.iter().find(|a| s(a.get("id")) == cur).map_or_else(|| t("area.none"), |a| s(a.get("name")));
+                let l = ui.label(RichText::new(t("item.f.area")).small());
+                let mut pick = cur.clone();
+                egui::ComboBox::from_id_salt("tk_i_fixed_area")
+                    .selected_text(cur_name)
+                    .show_ui(ui, |ui| {
+                        if ui.selectable_label(cur.is_empty(), t("area.none")).clicked() {
+                            pick.clear();
+                        }
+                        for a in &areas {
+                            let id = s(a.get("id"));
+                            if ui.selectable_label(cur == id, s(a.get("name"))).clicked() {
+                                pick = id;
+                            }
+                        }
+                    })
+                    .response
+                    .labelled_by(l.id);
+                if pick != cur {
+                    let _ = self.item_field("area", &pick);
+                }
+            }
+            let origin = cc_takeoff::fixedqty::origin_text(it.get("origin"));
+            let note = if origin.is_empty() { t("item.typed.note") } else { origin };
+            ui.label(RichText::new(note).small().color(tok.text_dim));
+        }
         // second conditions
         ui.label(RichText::new(t("item.f.also")).small());
         let conds: Vec<Value> = it.get("conds").and_then(Value::as_array).cloned().unwrap_or_default();
