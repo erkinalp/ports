@@ -7,6 +7,7 @@ use cc_takeoff::geom::P;
 use cc_takeoff::i18n::{F, t, tf};
 use cc_takeoff::jv;
 use cc_takeoff::model::{QOpts, Takeoff, quantities, sheet_key};
+use cc_takeoff::snap::SnapIndex;
 use egui::{Color32, Pos2, RichText};
 use serde_json::{Map, Value, json};
 
@@ -66,6 +67,8 @@ pub struct TakeoffMode {
     pub geom_cad: Option<(Value, usize)>,
     /// the geometry window being dragged (primary press → release)
     pub geom_box: Option<([f64; 2], [f64; 2])>,
+    /// the Path tool (`pick-ui.js`): the picked paths of the sheet's own linework (`pickpath`)
+    pub path: cc_takeoff::pick_ui::PathTool,
     /// `takeoff.quantities pick`: the quantities-file button asked for the host file picker
     pub want_quantities_pick: bool,
     /// the takeoff's autosave document (`takeoffcraft.js`: `autosave.doc({ id, name, journal })`) and its store
@@ -255,6 +258,7 @@ impl TakeoffMode {
             geom: cc_takeoff::cad_ui::GeomTool::default(),
             geom_cad: None,
             geom_box: None,
+            path: cc_takeoff::pick_ui::PathTool::new(),
             want_quantities_pick: false,
             autosave: None,
             autosave_store: None,
@@ -507,6 +511,178 @@ impl TakeoffMode {
         }
     }
 
+    /// The gap tolerance for the status words: the sheet's units from the scale when it has one, else points.
+    fn gap_text(&self) -> String {
+        match self.ft_per_unit(&self.cur_sheet) {
+            Some(fpu) => cc_takeoff::units::format_ft_in(self.path.gap * fpu, 16.0),
+            None => format!("{} pt", cc_takeoff::units::fixed(self.path.gap, 2)),
+        }
+    }
+
+    /// `pickClick`: a click on the sheet's own linework — the whole connected path of a line, or the loops around a
+    /// point — with Shift adding; the pick report goes to the status line.
+    pub fn path_click(&mut self, ix: &SnapIndex, sheet: &str, p: P, tol: f64, shift: bool) {
+        use cc_takeoff::pick_ui::PickOutcome;
+        match self.path.click(ix, sheet, p, tol, shift) {
+            PickOutcome::Added | PickOutcome::Replaced => self.path_report(ix),
+            PickOutcome::None => self.message = tf("sx.su880.none", &[("gap", F::S(self.gap_text()))]),
+            PickOutcome::NoLoop => self.message = tf("sx.su880.noloop", &[("gap", F::S(self.gap_text()))]),
+        }
+    }
+
+    /// `pickReport`: the lengths and areas of what is picked, the tolerance and the gaps bridged.
+    pub fn path_report(&mut self, ix: &SnapIndex) {
+        let Some(fpu) = self.ft_per_unit(&self.cur_sheet) else { return };
+        let staged = self.path.staged.clone();
+        if staged.is_empty() {
+            return;
+        }
+        let tol = tf("sx.su880.tol", &[("gap", F::S(self.gap_text()))]);
+        let seg = |n: usize| tf("sx.su880.seg", &[("n", F::N(n as f64))]);
+        let bridged = |e: &cc_takeoff::pick_ui::Staged| -> String {
+            if e.path.gaps.is_empty() {
+                String::new()
+            } else {
+                format!(" {}", tf("sx.su880.bridged", &[("n", F::N(e.path.gaps.len() as f64))]))
+            }
+        };
+        if staged.len() == 1 {
+            let e = staged.first().cloned().unwrap_or_else(|| staged[0].clone());
+            let segs = seg(e.path.segs.len());
+            let len = cc_takeoff::units::format_ft_in(cc_takeoff::pickpath::path_length(&e.path, ix) * fpu, 16.0);
+            self.message = if e.kind == "loop" {
+                let area = format!("{} SF", cc_takeoff::units::fixed(cc_takeoff::pickpath::path_area(&e.path, ix) * fpu * fpu, 2));
+                tf(
+                    "sx.su880.measure.area.u",
+                    &[("area", F::S(area)), ("len", F::S(len)), ("segs", F::S(segs)), ("tol", F::S(tol)), ("bridged", F::S(bridged(&e)))],
+                )
+            } else {
+                tf(
+                    if e.path.closed { "sx.su880.measure.closed" } else { "sx.su880.measure.line" },
+                    &[("segs", F::S(segs)), ("len", F::S(len)), ("tol", F::S(tol)), ("bridged", F::S(bridged(&e)))],
+                )
+            };
+        } else {
+            let mut len = 0.0f64;
+            let mut area = 0.0f64;
+            for e in &staged {
+                if e.kind == "loop" {
+                    area += cc_takeoff::pickpath::path_area(&e.path, ix) * fpu * fpu;
+                } else {
+                    len += cc_takeoff::pickpath::path_length(&e.path, ix) * fpu;
+                }
+            }
+            self.message = tf(
+                "sx.su880.measure.many.u",
+                &[
+                    ("n", F::N(staged.len() as f64)),
+                    ("len", F::S(cc_takeoff::units::format_ft_in(len, 16.0))),
+                    ("area", F::S(format!("{} SF", cc_takeoff::units::fixed(area, 2)))),
+                    ("tol", F::S(tol)),
+                ],
+            );
+        }
+    }
+
+    /// `pickHover(p)`: the candidates under the pointer; with nothing staged the hover words go to the status line.
+    pub fn path_hover(&mut self, ix: &SnapIndex, p: P, tol: f64) {
+        self.path.hover_at(ix, p, tol);
+        if !self.path.staged.is_empty() || self.path.hover.is_empty() {
+            return;
+        }
+        let Some(fpu) = self.ft_per_unit(&self.cur_sheet) else { return };
+        let i = self.path.hi.min(self.path.hover.len().saturating_sub(1));
+        let Some(c) = self.path.hover.get(i).cloned() else { return };
+        self.message = tf(
+            "sx.su880.measure.hover",
+            &[
+                ("segs", F::S(tf("sx.su880.seg", &[("n", F::N(c.segs.len() as f64))]))),
+                ("len", F::S(cc_takeoff::units::format_ft_in(cc_takeoff::pickpath::path_length(&c, ix) * fpu, 16.0))),
+                ("i", F::N((i + 1) as f64)),
+                ("n", F::N(self.path.hover.len() as f64)),
+                ("tol", F::S(tf("sx.su880.tol", &[("gap", F::S(self.gap_text()))]))),
+            ],
+        );
+    }
+
+    /// `pickTrim` (Backspace / Ctrl+Z): the last segment off the last pick.
+    pub fn path_trim(&mut self, ix: &SnapIndex) {
+        if self.path.trim(ix) {
+            self.message = t("sx.su880.trim");
+            if !self.path.staged.is_empty() {
+                self.path_report(ix);
+            }
+        }
+    }
+
+    /// `pickCycle` (Tab): the candidates under the pointer, else the alternatives of the last pick.
+    pub fn path_cycle(&mut self) {
+        if let Some((i, n)) = self.path.cycle() {
+            let key = if self.path.hover.len() > 1 { "sx.su880.cycle" } else { "sx.su880.cycle.loop" };
+            self.message = tf(key, &[("i", F::N((i + 1) as f64)), ("n", F::N(n as f64))]);
+        }
+    }
+
+    /// `pickGapStep([ ])`: the tolerance steps and the staged picks re-join at it.
+    pub fn path_step_gap(&mut self, ix: &SnapIndex, dir: f64) {
+        let staged = !self.path.staged.is_empty();
+        self.path.step_gap(ix, dir);
+        if staged {
+            self.path_report(ix);
+        }
+        self.message = tf("sx.su880.tol.set", &[("gap", F::S(self.gap_text())), ("pt", F::S(cc_takeoff::units::fixed(self.path.gap, 2)))]);
+    }
+
+    /// `pickClearStaged` (Esc): the staged picks go (the selection is left alone).
+    pub fn path_clear(&mut self) {
+        self.path.clear_staged();
+        self.message = t("sx.su880.cleared");
+    }
+
+    /// `pickCommit` (Enter): the staged lines become marks of a linear item and the loops outlines of an area item
+    /// (`ensure_kind` picks the active or newest one), one undo step each; the staged picks go and the count is back.
+    pub fn path_commit(&mut self, sheet: &str, ix: &SnapIndex) -> Result<usize, String> {
+        let staged = self.path.staged.clone();
+        if staged.is_empty() {
+            return Ok(0);
+        }
+        if self.ft_per_unit(sheet).is_none() {
+            self.message = t("tool.err.noscale.measure");
+            return Err(self.message.clone());
+        }
+        let mut n = 0usize;
+        for (kind, item_type, label_key) in [("line", "linear", "sx.su880.undo.linear"), ("loop", "area", "sx.su880.undo.area")] {
+            let marks: Vec<Value> = staged
+                .iter()
+                .filter(|e| e.kind == kind)
+                .map(|e| {
+                    let pts = cc_takeoff::pickpath::path_points(&e.path, ix);
+                    let mut list: Vec<Value> = pts.iter().map(|p| json!({ "x": p.x, "y": p.y })).collect();
+                    if kind == "line"
+                        && e.path.closed
+                        && let Some(first) = list.first().cloned()
+                    {
+                        list.push(first);
+                    }
+                    json!({ "sheet": sheet, "pts": list })
+                })
+                .collect();
+            if marks.is_empty() {
+                continue;
+            }
+            if !self.ensure_kind(item_type) {
+                return Err(self.message.clone());
+            }
+            let Some(item) = self.item.clone() else { return Err(t("tool.err.item")) };
+            match self.tk.add_marks(&item, &marks, Some(&t(label_key)), Some(item_type)) {
+                Ok(ids) => n += ids.len(),
+                Err(e) => return Err(e),
+            }
+        }
+        self.path.clear_staged();
+        Ok(n)
+    }
+
     /// Add an item (count, linear or area) and make it the current one.
     pub fn add_item(&mut self, name: &str, ty: &str) -> Option<String> {
         let f = obj(json!({ "name": name, "type": ty }));
@@ -690,6 +866,9 @@ impl TakeoffMode {
     /// `click` with Shift held (Select: add to or take out of the selection).
     pub fn click_mod(&mut self, sheet: &str, p: [f64; 2], shift: bool) {
         let p = P::new(p[0], p[1]);
+        if self.tool == "path" {
+            return;
+        }
         if self.tool == "cadgeom" {
             if let Some((set, idx)) = self.geom_cad.clone() {
                 self.geom.refresh(&set, idx, sheet);

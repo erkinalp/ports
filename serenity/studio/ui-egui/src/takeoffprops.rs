@@ -1268,6 +1268,21 @@ impl TakeoffMode {
     pub fn set_tool(&mut self, tool: &'static str) -> bool {
         self.end_paste(true);
         let sheet = self.cur_sheet.clone();
+        if tool == "path" {
+            // 0.8 SU.880: the sheet's own linework needs a sheet and a scale
+            if self.ft_per_unit(&sheet).is_none() {
+                self.message = t("tool.err.noscale");
+                return false;
+            }
+            self.cancel_draft();
+            self.path.clear_staged();
+            self.tool = "path";
+            self.message = t("help.path");
+            return true;
+        }
+        if self.tool == "path" {
+            self.path.clear_staged();
+        }
         if tool == "cadgeom" {
             // 0.7 TD.4: needs a drawing's sheet, a scale and a linear or area item
             if self.geom_cad.is_none() {

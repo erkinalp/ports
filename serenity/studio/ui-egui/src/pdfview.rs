@@ -912,6 +912,14 @@ impl PdfView {
                 self.takeoff.snap.hit = None;
             }
             crate::takeoffsnap::keys(self, ui);
+            // the Path tool's hover (pick-ui.js pickHover): the paths of the sheet's own linework under the pointer
+            if self.takeoff.tool == "path"
+                && let Some(c) = self.takeoff.cursor
+                && let Some(ix) = self.tk_snap_idx()
+            {
+                let tol = 8.0 / self.zoom;
+                self.takeoff.path_hover(&ix, cc_takeoff::geom::P::new(c[0], c[1]), tol);
+            }
             if self.takeoff.tool == "cadgeom" {
                 // 0.7 TD.4: a click picks / unpicks the object under it; a drag boxes a window of objects
                 if resp.drag_started_by(egui::PointerButton::Primary) {
@@ -973,21 +981,57 @@ impl PdfView {
                 {
                     let raw = self.to_pdf(origin, p);
                     let q = self.tk_point_for(raw, shift);
-                    self.takeoff.click_mod(&key, q, shift);
+                    if self.takeoff.tool == "path" {
+                        match self.tk_snap_idx() {
+                            Some(ix) => {
+                                let tol = 8.0 / self.zoom;
+                                self.takeoff.path_click(&ix, &key, cc_takeoff::geom::P::new(q[0], q[1]), tol, shift);
+                            }
+                            None => self.takeoff.message = cc_takeoff::i18n::t("sx.su880.nolines"),
+                        }
+                    } else {
+                        self.takeoff.click_mod(&key, q, shift);
+                    }
                 } else if resp.secondary_clicked() {
                     self.takeoff.finish(&key);
                 }
             }
             if !ui.ctx().egui_wants_keyboard_input() && self.takeoff.snap.typein.is_none() {
-                let (enter, esc, e, r) = ui.input(|i| {
+                let (enter, esc, tab, bracket_open, bracket_close, e, r) = ui.input(|i| {
                     let plain = !i.modifiers.command && !i.modifiers.alt;
                     (
                         i.key_pressed(egui::Key::Enter),
                         i.key_pressed(egui::Key::Escape),
+                        i.key_pressed(egui::Key::Tab),
+                        i.key_pressed(egui::Key::OpenBracket),
+                        i.key_pressed(egui::Key::CloseBracket),
                         plain && i.key_pressed(egui::Key::E),
                         plain && i.key_pressed(egui::Key::R),
                     )
                 });
+                // the Path tool's keys (pick-ui.js pickKey): Tab cycles, [ ] step the tolerance, Enter adds, Esc clears
+                if self.takeoff.tool == "path" {
+                    if tab {
+                        self.takeoff.path_cycle();
+                    }
+                    if (bracket_open || bracket_close)
+                        && let Some(ix) = self.tk_snap_idx()
+                    {
+                        self.takeoff.path_step_gap(&ix, if bracket_close { 1.0 } else { -1.0 });
+                    }
+                    if enter && !self.takeoff.path.staged.is_empty() {
+                        if let Some(ix) = self.tk_snap_idx() {
+                            match self.takeoff.path_commit(&key, &ix) {
+                                Ok(n) if n > 0 => {
+                                    self.takeoff.message =
+                                        cc_takeoff::i18n::tf("sx.su880.added", &[("n", cc_takeoff::i18n::F::N(n as f64))]);
+                                }
+                                Ok(_) => {}
+                                Err(e) => self.takeoff.message = e,
+                            }
+                        }
+                    }
+                }
                 if enter && !self.takeoff.pts.is_empty() {
                     self.takeoff.finish(&key);
                 }
@@ -995,7 +1039,11 @@ impl PdfView {
                     self.takeoff.add_geometry(&key);
                 }
                 if esc {
-                    self.takeoff.escape();
+                    if self.takeoff.tool == "path" && !self.takeoff.path.staged.is_empty() {
+                        self.takeoff.path_clear();
+                    } else {
+                        self.takeoff.escape();
+                    }
                 }
                 if e {
                     let d = !self.takeoff.deduct;
@@ -1066,7 +1114,11 @@ impl PdfView {
         let typing = ui.ctx().egui_wants_keyboard_input();
         if !typing && ui.input(|i| i.key_pressed(egui::Key::Delete) || i.key_pressed(egui::Key::Backspace)) {
             if self.mode == "takeoff" {
-                if self.takeoff.mid.is_some() || !self.takeoff.pts.is_empty() {
+                if self.takeoff.tool == "path" && !self.takeoff.path.staged.is_empty() {
+                    if let Some(ix) = self.tk_snap_idx() {
+                        self.takeoff.path_trim(&ix);
+                    }
+                } else if self.takeoff.mid.is_some() || !self.takeoff.pts.is_empty() {
                     self.takeoff.drop_last_point();
                 } else {
                     let _ = self.takeoff.edit(&self.takeoff.cur_sheet.clone(), "delete");
@@ -1142,6 +1194,9 @@ impl PdfView {
                     }
                     "circle" => {
                         self.takeoff.set_tool("circle");
+                    }
+                    "path" => {
+                        self.takeoff.set_tool("path");
                     }
                     "cutout" => {
                         self.takeoff.set_tool("cutout");
