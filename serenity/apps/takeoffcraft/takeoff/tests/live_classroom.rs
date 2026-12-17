@@ -388,3 +388,29 @@ fn the_presence_cls_publish_and_snapshot_plans_follow_the_cadence() {
     assert!(too.too_big && too.pieces.is_empty() && too.of == 0);
     assert_eq!(id, before);
 }
+
+#[test]
+fn the_upkeep_tick_plans_its_work_by_mode() {
+    assert_eq!(TICK_EVERY, 1000.0);
+    // an ordinary session: join only on the host's marker, welcomed, not the host's own window
+    let p = tick_plan("off", "editor", true, true, 0);
+    assert!(p.enter_pending && !p.publish && !p.retry_stash && !p.send_thumb && !p.emit_tick);
+    assert!(!tick_plan("off", "host", true, true, 0).enter_pending);
+    assert!(!tick_plan("off", "editor", false, true, 0).enter_pending, "not welcomed yet");
+    assert!(!tick_plan("off", "editor", true, false, 0).enter_pending, "no marker");
+    // a student in the class: publish, stash retried when non-empty, a picture; the teacher's panel ticks
+    let p = tick_plan("in", "editor", true, true, 2);
+    assert!(p.publish && p.retry_stash && p.send_thumb && !p.emit_tick && !p.enter_pending);
+    assert!(!tick_plan("in", "editor", true, true, 0).retry_stash);
+    let p = tick_plan("host", "host", true, true, 0);
+    assert!(p.publish && p.emit_tick && !p.send_thumb && !p.retry_stash);
+    let p = tick_plan("pending", "editor", true, true, 0);
+    assert!(p.publish && !p.send_thumb && !p.emit_tick);
+    // the peer event: a host publishes again when someone arrives; the welcome event: a student sends a snapshot
+    assert!(peer_join_publish("host", "in"));
+    assert!(!peer_join_publish("host", "gone"));
+    assert!(!peer_join_publish("in", "in"));
+    assert!(welcome_snapshot("in"));
+    assert!(!welcome_snapshot("host"));
+    assert!(!welcome_snapshot("off"));
+}

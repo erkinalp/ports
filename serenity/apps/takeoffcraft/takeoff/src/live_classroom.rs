@@ -780,3 +780,51 @@ pub fn snapshot_plan(raw: &[u8], upto: f64, tj: f64, snap_id: &mut f64) -> Snaps
     }
     SnapshotPlan { id: *snap_id, of, enc, upto, tj, pieces, too_big: false }
 }
+
+/// ms between the controller's upkeep ticks (`timers.set(tick, 1000)` in `live-classroom.js`).
+pub const TICK_EVERY: f64 = 1000.0;
+
+/// What one upkeep tick does (`tick()` of `live-classroom.js`) for `mode`, this window's `role`, `welcomed` (the
+/// session has welcomed it), whether the host's presence says `cls.on === 1` (`host_on`) and how many class ops are
+/// stashed waiting for a key (`stash`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TickPlan {
+    /// An ordinary session that sees the host's class marker asks to join (`enterPending`), once welcomed.
+    pub enter_pending: bool,
+    /// Send the presence again when it changed (`publish()`).
+    pub publish: bool,
+    /// Open the stashed ops again (`retryStash`).
+    pub retry_stash: bool,
+    /// A student's window refreshes the teacher's name and sends a picture (`sendThumb`).
+    pub send_thumb: bool,
+    /// The teacher's window tells its panel to redraw (`emit('tick')`).
+    pub emit_tick: bool,
+}
+
+/// `tick()`'s decisions: in an ordinary session (`mode == "off"`) only the host's marker on a welcomed non-host
+/// window starts the join; otherwise the presence is published, the stash retried when non-empty, a student sends a
+/// picture and the teacher's panel ticks.
+pub fn tick_plan(mode: &str, role: &str, welcomed: bool, host_on: bool, stash: usize) -> TickPlan {
+    if mode == "off" {
+        return TickPlan {
+            enter_pending: host_on && role != "host" && welcomed,
+            publish: false,
+            retry_stash: false,
+            send_thumb: false,
+            emit_tick: false,
+        };
+    }
+    TickPlan { enter_pending: false, publish: true, retry_stash: stash > 0, send_thumb: mode == "in", emit_tick: mode == "host" }
+}
+
+/// The session's `peer` event (`live-classroom.js`): a person arriving in the session (`state == "in"`) makes the
+/// host publish its presence again (the server hands a newcomer no earlier presence).
+pub fn peer_join_publish(mode: &str, state: &str) -> bool {
+    mode == "host" && state == "in"
+}
+
+/// The session's `welcome` event: a student whose window was welcomed sends a fresh snapshot (the teacher may have
+/// missed a stretch).
+pub fn welcome_snapshot(mode: &str) -> bool {
+    mode == "in"
+}
