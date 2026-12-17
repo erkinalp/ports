@@ -525,6 +525,35 @@ pub fn shared(s: &J) -> J {
     s
 }
 
+/// `lookIn(r)`'s model side (`live-classroom.js`: `inner.load(cp.snap, 0)` then `inner.apply(ops, "remote")` for each
+/// kept ops list): the student's snapshot bytes (the live snapshot format `{v, takeoff, pdfs}`) replace this window's
+/// takeoff state — ids claimed for the student `c`, the undo/redo stacks cleared — and then each ops list is applied
+/// in order. The snapshot's PDFs are not opened here (this window keeps its own files). False when the bytes are not
+/// a takeoff snapshot.
+pub fn apply_copy(tk: &mut cc_takeoff::model::Takeoff, snap: &[u8], ops: &[serde_json::Value], c: u64) -> bool {
+    let Ok(x) = cc_live::msgpack::unpack(snap) else { return false };
+    if x.get("v").and_then(Mp::as_u64) != Some(SCHEMA) {
+        return false;
+    }
+    let Some(mut st) = x.get("takeoff").map(to_json).filter(J::is_object) else { return false };
+    let seq = tk.state.get("seq").and_then(J::as_f64).filter(|q| *q != 0.0).unwrap_or(0.0);
+    if let (Some(o), Some(n)) = (st.as_object_mut(), serde_json::Number::from_f64(seq)) {
+        o.insert("seq".into(), J::Number(n));
+    }
+    claim_ids(&mut st, c);
+    tk.state = st;
+    tk.undo_stack.clear();
+    tk.redo_stack.clear();
+    tk.version += 1.0;
+    for list in ops {
+        for op in list.as_array().cloned().unwrap_or_default() {
+            apply_one(&mut tk.state, &op);
+        }
+    }
+    tk.version += 1.0;
+    true
+}
+
 /// The adapter over a takeoff (live.js `createLive`). `files` = the open PDFs (name, bytes) for the snapshot;
 /// `opened` gets the PDFs a snapshot brings, for the window to open.
 pub struct TkAdapter<'a> {
