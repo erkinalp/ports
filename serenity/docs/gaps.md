@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Addon job rules, done (FP14.markupcraft.143).** progress/error/stop helpers; test passes. Open: the host worker.
 - **Form fill command, done (FP14.markupcraft.142).** `markup.forms fill:NAME=VALUE`; lib check clean. Open: in-panel edit fields/appearances/flatten.
 - **Form value writer, done (FP14.markupcraft.141).** fill_form writes /V by name; 2 tests pass. Open: appearances/flatten/UI edit.
 - **Forms panel, done (FP14.markupcraft.140).** Read-only field list from read_form; lib check clean. Open: fill_form/editing.

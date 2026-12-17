@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: addon job rules
+
+- **Addon job rules (FP14.markupcraft.143).** `addon_job.rs` ports the worker's progress clamp/50 ms throttle, error
+  code (`job_failed`/`cancelled`), 500-character message cut and Stop flag; an addon_job test passes.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: form fill command
 
 - **Form fill command (FP14.markupcraft.142).** `markup.forms fill:NAME=VALUE` fills the current file's field through

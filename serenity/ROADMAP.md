@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.143: MarkupCraft's addon job progress/error rules; test passes.
 - 2026-12-17 FP14.markupcraft.142: MarkupCraft's form fill command; lib check clean.
 - 2026-12-17 FP14.markupcraft.141: MarkupCraft's form value writer; 2 form tests pass.
 - 2026-12-17 FP14.markupcraft.140: MarkupCraft's Forms panel; lib check clean.
