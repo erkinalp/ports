@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Presence overlay data, done (FP14.takeoffcraft.140).** `live_presence::presence_overlay` (here rows with name/
+  colour/label/boxes/point; away rows); 8 live_presence tests pass. Open: the overlay's easing/arrow/label/camera draw.
+
 - **Chunk journal holder, done (FP14.takeoffcraft.139).** `journal::ChunkJournal` (kind/epoch/base/delta, prepare hook,
   commit_base/commit_delta); 3 journal tests pass. Open: `followJournal` and the async storage drivers.
 

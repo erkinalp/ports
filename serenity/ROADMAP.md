@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.140: TakeoffCraft's presence overlay data (`live_presence::presence_overlay`); 8 live_presence tests pass.
 - 2026-12-17 FP14.takeoffcraft.139: TakeoffCraft's chunk journal holder (`ChunkJournal`: kind/epoch/base/delta/commits); 3 journal tests pass.
 - 2026-12-17 FP14.takeoffcraft.138: TakeoffCraft's class room helpers (`live_classroom`: limits, wire_op/is_cls_op, check_wire_ops, ago_parts); 1 live_classroom test passes.
 - 2026-12-17 FP14.takeoffcraft.137: TakeoffCraft's workspace adapter tables (`workspace_takeoff`: MAP/TOOLBOX/MORE_OF/TOOL_CMD, view_kind); 1 workspace_takeoff test passes.
