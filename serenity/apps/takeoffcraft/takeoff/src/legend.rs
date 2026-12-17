@@ -6,6 +6,7 @@
 //! match goes to the better one; the mix-ups counted), `tally`, `render_scales`, `run_scale`.
 //! Open: the image paths (strip_rules, read_legend, search_sheet) and `distinct_turns` (needs `rotate`).
 
+use crate::matchbox::{ANY_ANGLES, Hit, Raster, blur, crop, find_symbol, rotate, template_problem, trim};
 use serde_json::{Map, Value, json};
 
 fn is_ws_space(c: char) -> bool {
@@ -309,4 +310,404 @@ pub fn run_scale(boxes: &[Value], target: f64) -> f64 {
     }
     let small = longest.iter().cloned().fold(f64::INFINITY, f64::min);
     (target / small).max(0.2).min(4.0)
+}
+
+// ---- the image parts of legend.js ----
+
+fn ink_rows(img: &Raster, x0: usize, x1: usize, y0: usize, y1: usize) -> Vec<bool> {
+    let mut r = Vec::new();
+    for y in y0..y1 {
+        let mut on = false;
+        for x in x0..x1 {
+            if img.data.get(y * img.w + x).copied().unwrap_or(0.0) > 0.15 {
+                on = true;
+                break;
+            }
+        }
+        r.push(on);
+    }
+    r
+}
+
+fn ink_cols(img: &Raster, x0: usize, x1: usize, y0: usize, y1: usize) -> Vec<bool> {
+    let mut c = Vec::new();
+    for x in x0..x1 {
+        let mut on = false;
+        for y in y0..y1 {
+            if img.data.get(y * img.w + x).copied().unwrap_or(0.0) > 0.15 {
+                on = true;
+                break;
+            }
+        }
+        c.push(on);
+    }
+    c
+}
+
+/// `runBeside(img, band, from, dir, gap, reach)`.
+fn run_beside(img: &Raster, band: &Value, from: usize, dir: i64, gap: usize, reach: usize) -> Option<(usize, usize)> {
+    let (lo, hi) = if dir < 0 { (from.saturating_sub(reach), from.min(img.w)) } else { (from.min(img.w), (from + reach).min(img.w)) };
+    let cols = ink_cols(
+        img,
+        lo,
+        hi,
+        band.get("y0").and_then(Value::as_f64).unwrap_or(0.0) as usize,
+        band.get("y1").and_then(Value::as_f64).unwrap_or(0.0) as usize,
+    );
+    let idx = |i: usize| -> usize { if dir < 0 { cols.len().saturating_sub(1).saturating_sub(i) } else { i } };
+    let mut i = 0usize;
+    while i < cols.len() && !cols.get(idx(i)).copied().unwrap_or(false) {
+        i += 1;
+    }
+    if i >= cols.len() {
+        return None;
+    }
+    let start = i;
+    let mut end = i;
+    let mut blank = 0usize;
+    while i < cols.len() {
+        if cols.get(idx(i)).copied().unwrap_or(false) {
+            end = i;
+            blank = 0;
+        } else {
+            blank += 1;
+            if blank > gap {
+                break;
+            }
+        }
+        i += 1;
+    }
+    let a = lo + if dir < 0 { cols.len().saturating_sub(1).saturating_sub(end) } else { start };
+    let b = lo + if dir < 0 { cols.len().saturating_sub(1).saturating_sub(start) } else { end } + 1;
+    Some((a, b))
+}
+
+/// `stripRules(img, frac = 0.5)`: blank long straight rules of a boxed legend (its frame, an underline), in place.
+pub fn strip_rules(img: &mut Raster, frac: f64) {
+    let min_h = 12f64.max(cc_m3d::js::round(frac * img.w as f64)) as usize;
+    let min_v = 12f64.max(cc_m3d::js::round(frac * img.h as f64)) as usize;
+    let src = img.data.clone();
+    let hit = |v: f64| v > 0.15;
+    for y in 0..img.h {
+        let mut x = 0usize;
+        while x < img.w {
+            if !hit(src.get(y * img.w + x).copied().unwrap_or(0.0)) {
+                x += 1;
+                continue;
+            }
+            let mut e = x;
+            while e < img.w && hit(src.get(y * img.w + e).copied().unwrap_or(0.0)) {
+                e += 1;
+            }
+            if e - x >= min_h {
+                for k in x..e {
+                    if let Some(slot) = img.data.get_mut(y * img.w + k) {
+                        *slot = 0.0;
+                    }
+                }
+            }
+            x = e;
+        }
+    }
+    for x in 0..img.w {
+        let mut y = 0usize;
+        while y < img.h {
+            if !hit(src.get(y * img.w + x).copied().unwrap_or(0.0)) {
+                y += 1;
+                continue;
+            }
+            let mut e = y;
+            while e < img.h && hit(src.get(e * img.w + x).copied().unwrap_or(0.0)) {
+                e += 1;
+            }
+            if e - y >= min_v {
+                for k in y..e {
+                    if let Some(slot) = img.data.get_mut(k * img.w + x) {
+                        *slot = 0.0;
+                    }
+                }
+            }
+            y = e;
+        }
+    }
+}
+
+fn ink_bands(img: &Raster) -> Vec<Value> {
+    let rows = ink_rows(img, 0, img.w, 0, img.h);
+    let mut out = Vec::new();
+    let mut y = 0usize;
+    while y < img.h {
+        while y < img.h && !rows.get(y).copied().unwrap_or(false) {
+            y += 1;
+        }
+        if y >= img.h {
+            break;
+        }
+        let a = y;
+        while y < img.h && rows.get(y).copied().unwrap_or(false) {
+            y += 1;
+        }
+        if y - a >= 4 {
+            out.push(json!({"text": "", "x0": 0, "y0": a, "x1": 0, "y1": y}));
+        }
+    }
+    out
+}
+
+/// `readLegend(ink, labels, { side })`.
+pub fn read_legend(ink: &Raster, labels: &[Value], side: &str) -> Value {
+    let mut img = ink.clone();
+    strip_rules(&mut img, 0.5);
+    for l in labels {
+        let pad = 1.5;
+        let x0 = l.get("x0").and_then(Value::as_f64).unwrap_or(0.0);
+        let y0 = l.get("y0").and_then(Value::as_f64).unwrap_or(0.0);
+        let x1 = l.get("x1").and_then(Value::as_f64).unwrap_or(0.0);
+        let y1 = l.get("y1").and_then(Value::as_f64).unwrap_or(0.0);
+        let ys = libm::floor(y0 - pad).max(0.0) as usize;
+        let ye = libm::ceil(y1 + pad).min(img.h as f64) as usize;
+        let xs = libm::floor(x0 - pad).max(0.0) as usize;
+        let xe = libm::ceil(x1 + pad).min(img.w as f64) as usize;
+        for y in ys..ye {
+            for x in xs..xe {
+                if let Some(slot) = img.data.get_mut(y * img.w + x) {
+                    *slot = 0.0;
+                }
+            }
+        }
+    }
+    let rows: Vec<Value> = if labels.is_empty() { ink_bands(&img) } else { labels.to_vec() };
+    let mut sorted = rows.clone();
+    sorted.sort_by(|a, b| {
+        a.get("y0")
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0)
+            .partial_cmp(&b.get("y0").and_then(Value::as_f64).unwrap_or(0.0))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut rows2: Vec<Value> = rows.clone();
+    for r in rows2.iter_mut() {
+        let ry0 = r.get("y0").and_then(Value::as_f64).unwrap_or(0.0);
+        let ry1 = r.get("y1").and_then(Value::as_f64).unwrap_or(0.0);
+        let rx0 = r.get("x0").and_then(Value::as_f64).unwrap_or(0.0);
+        let rx1 = r.get("x1").and_then(Value::as_f64).unwrap_or(0.0);
+        let cy = (ry0 + ry1) / 2.0;
+        let h = ry1 - ry0;
+        let near: Vec<&Value> = sorted
+            .iter()
+            .filter(|o| {
+                let oy0 = o.get("y0").and_then(Value::as_f64).unwrap_or(0.0);
+                let oy1 = o.get("y1").and_then(Value::as_f64).unwrap_or(0.0);
+                let ox0 = o.get("x0").and_then(Value::as_f64).unwrap_or(0.0);
+                let ox1 = o.get("x1").and_then(Value::as_f64).unwrap_or(0.0);
+                !(ox0 == rx0 && oy0 == ry0 && ox1 == rx1 && oy1 == ry1) && ox0 < rx1 && ox1 > rx0 - 4.0 * h
+            })
+            .collect();
+        let above: Option<f64> = near
+            .iter()
+            .filter_map(|o| {
+                let y = (o.get("y0").and_then(Value::as_f64).unwrap_or(0.0) + o.get("y1").and_then(Value::as_f64).unwrap_or(0.0)) / 2.0;
+                (y < cy).then_some(y)
+            })
+            .max_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        let below: Option<f64> = near
+            .iter()
+            .filter_map(|o| {
+                let y = (o.get("y0").and_then(Value::as_f64).unwrap_or(0.0) + o.get("y1").and_then(Value::as_f64).unwrap_or(0.0)) / 2.0;
+                (y > cy).then_some(y)
+            })
+            .min_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        let up = above.map_or(1.6 * h, |a| (cy - a) / 2.0);
+        let dn = below.map_or(1.6 * h, |b| (b - cy) / 2.0);
+        let band = json!({
+            "y0": libm::floor(cy - up.max(h * 0.6)).max(0.0),
+            "y1": libm::ceil(cy + dn.max(h * 0.6)).min(img.h as f64),
+        });
+        let band_h = band.get("y1").and_then(Value::as_f64).unwrap_or(0.0) - band.get("y0").and_then(Value::as_f64).unwrap_or(0.0);
+        let gap = 3f64.max(cc_m3d::js::round(band_h * 0.22));
+        let reach = cc_m3d::js::round((12.0 * h).max(band_h * 4.0));
+        if let Some(o) = r.as_object_mut() {
+            o.insert("band".into(), band);
+            o.insert("gap".into(), json!(gap));
+            o.insert("reach".into(), json!(reach));
+        }
+    }
+    let look = |r: &Value, dir: i64| -> Option<(usize, usize)> {
+        let band = r.get("band").cloned().unwrap_or(Value::Null);
+        let from = if dir < 0 {
+            libm::floor(r.get("x0").and_then(Value::as_f64).unwrap_or(0.0)) as usize
+        } else {
+            libm::ceil(r.get("x1").and_then(Value::as_f64).unwrap_or(0.0)) as usize
+        };
+        run_beside(
+            &img,
+            &band,
+            from,
+            dir,
+            r.get("gap").and_then(Value::as_f64).unwrap_or(3.0) as usize,
+            r.get("reach").and_then(Value::as_f64).unwrap_or(0.0) as usize,
+        )
+    };
+    let mut use_side = side.to_string();
+    if side == "auto" {
+        let mut l = 0;
+        let mut rt = 0;
+        for r in &rows2 {
+            if look(r, -1).is_some() {
+                l += 1;
+            }
+            if look(r, 1).is_some() {
+                rt += 1;
+            }
+        }
+        use_side = if l >= rt { "left".into() } else { "right".into() };
+    }
+    rows2.sort_by(|a, b| {
+        let ay = a.get("y0").and_then(Value::as_f64).unwrap_or(0.0);
+        let by = b.get("y0").and_then(Value::as_f64).unwrap_or(0.0);
+        if ay != by {
+            ay.partial_cmp(&by).unwrap_or(std::cmp::Ordering::Equal)
+        } else {
+            a.get("x0")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0)
+                .partial_cmp(&b.get("x0").and_then(Value::as_f64).unwrap_or(0.0))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        }
+    });
+    let mut entries = Vec::new();
+    for r in &rows2 {
+        let run = look(r, if use_side == "left" { -1 } else { 1 });
+        let Some((rx0, rx1)) = run else { continue };
+        let band = r.get("band").cloned().unwrap_or(Value::Null);
+        let by0 = band.get("y0").and_then(Value::as_f64).unwrap_or(0.0) as usize;
+        let by1 = band.get("y1").and_then(Value::as_f64).unwrap_or(0.0) as usize;
+        let rows_on = ink_rows(&img, rx0, rx1, by0, by1);
+        let first = rows_on.iter().position(|x| *x);
+        let last = rows_on.iter().rposition(|x| *x);
+        let (Some(first), Some(last)) = (first, last) else { continue };
+        let box_ = json!({ "x": rx0, "y": by0 + first, "w": rx1 - rx0, "h": last - first + 1 });
+        let pad = 2.0;
+        let raw =
+            crop(ink, rx0 as f64 - pad, (by0 + first) as f64 - pad, (rx1 - rx0) as f64 + 2.0 * pad, (last - first + 1) as f64 + 2.0 * pad);
+        let (tpl, _, _) = trim(&raw, 0.08);
+        let problem = template_problem(&tpl);
+        entries.push(json!({
+            "label": r.get("text").and_then(Value::as_str).unwrap_or(""),
+            "box": box_,
+            "tpl": { "w": tpl.w, "h": tpl.h, "data": tpl.data },
+            "problem": problem.map_or(Value::Null, Value::String),
+        }));
+    }
+    json!({ "side": use_side, "entries": entries })
+}
+
+/// `likeness(a, b)` for two rasters (the best normalized correlation over ±1 px shifts).
+pub fn likeness_raster(a: &Raster, b: &Raster) -> f64 {
+    let w = a.w.max(b.w) + 2;
+    let h = a.h.max(b.h) + 2;
+    let put = |t: &Raster, dx: i64, dy: i64| -> Vec<f64> {
+        let mut o = vec![0.0f64; w * h];
+        let ox = ((w - t.w) / 2) as i64 + dx;
+        let oy = ((h - t.h) / 2) as i64 + dy;
+        for y in 0..t.h {
+            for x in 0..t.w {
+                let xx = x as i64 + ox;
+                let yy = y as i64 + oy;
+                if xx >= 0 && yy >= 0 && xx < w as i64 && yy < h as i64 {
+                    o[(yy as usize) * w + (xx as usize)] = t.data.get(y * t.w + x).copied().unwrap_or(0.0);
+                }
+            }
+        }
+        o
+    };
+    let q = put(b, 0, 0);
+    let mq = q.iter().sum::<f64>() / q.len() as f64;
+    let vq: f64 = q.iter().map(|v| (v - mq) * (v - mq)).sum();
+    let mut best = 0.0f64;
+    for dy in -1i64..=1 {
+        for dx in -1i64..=1 {
+            let p = put(a, dx, dy);
+            let mp = p.iter().sum::<f64>() / p.len() as f64;
+            let mut dot = 0.0;
+            let mut vp = 0.0;
+            for i in 0..p.len() {
+                let x = p[i] - mp;
+                dot += x * (q[i] - mq);
+                vp += x * x;
+            }
+            if vp > 0.0 && vq > 0.0 {
+                best = best.max(dot / libm::sqrt(vp * vq));
+            }
+        }
+    }
+    best
+}
+
+/// `distinctTurns(tpl, any = false)`: the right-angle turns that give a different picture (`any`: every 15°).
+pub fn distinct_turns(tpl: &Raster, any: bool) -> Vec<f64> {
+    if any {
+        let mut out = vec![0.0];
+        let mut seen = vec![tpl.clone()];
+        for deg in ANY_ANGLES.iter().skip(1) {
+            let r = rotate(tpl, *deg);
+            if seen.iter().any(|q| likeness_raster(q, &r) > 0.8) {
+                continue;
+            }
+            out.push(*deg);
+            seen.push(r);
+        }
+        return out;
+    }
+    let mut turns = vec![0.0];
+    let same = |deg: f64| -> bool { likeness_raster(tpl, &rotate(tpl, deg)) > 0.9 };
+    if !same(180.0) {
+        turns.push(180.0);
+    }
+    if !same(90.0) {
+        turns.push(90.0);
+        if !same(270.0) {
+            turns.push(270.0);
+        }
+    }
+    turns
+}
+
+fn raster_of(v: &Value) -> Raster {
+    let w = v.get("w").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let h = v.get("h").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let data: Vec<f64> =
+        v.get("data").and_then(Value::as_array).cloned().unwrap_or_default().iter().map(|x| x.as_f64().unwrap_or(0.0)).collect();
+    Raster { w, h, data }
+}
+
+/// `searchSheet(img0, jobs, { rotations, gate, soften })`: every symbol on one rendered sheet.
+pub fn search_sheet(img0: &Raster, jobs: &[Value], rotations: Option<&[f64]>, gate: Option<[f64; 2]>, soften: usize) -> Value {
+    let img = if soften > 0 { blur(img0, soften) } else { img0.clone() };
+    let mut out = Map::new();
+    for j in jobs {
+        let key = crate::jv::to_string(j.get("key"));
+        let problem = j.get("problem").is_some_and(|v| crate::jv::truthy(Some(v)));
+        if problem {
+            out.insert(key, Value::Array(Vec::new()));
+            continue;
+        }
+        let tpl0 = raster_of(j.get("tpl").unwrap_or(&Value::Null));
+        let tpl = if soften > 0 { blur(&tpl0, soften) } else { tpl0.clone() };
+        let floor = j.get("floor").and_then(Value::as_f64).unwrap_or(0.5);
+        let turns: Vec<f64> = if let Some(r) = rotations {
+            r.to_vec()
+        } else if let Some(t) = j.get("turns").and_then(Value::as_array) {
+            t.iter().filter_map(Value::as_f64).collect()
+        } else {
+            distinct_turns(&tpl0, false)
+        };
+        let found: Vec<Value> = find_symbol(&img, &tpl, &turns, floor, 0, gate, None)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|h: Hit| json!({"x": h.x, "y": h.y, "w": h.w, "h": h.h, "rot": h.rot, "score": h.score}))
+            .collect();
+        out.insert(key, Value::Array(found));
+    }
+    Value::Object(out)
 }
