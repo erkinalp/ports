@@ -257,8 +257,13 @@ impl MarkupTools {
     /// `styleFor(type)`: the default (Settings › New markups at their defaults) with the tool's own choices.
     pub fn style_for(&self, kind: &str) -> cc_markup::model::Style {
         let mut st = cc_markup::model::default_style(kind);
-        if color_type(kind) && st.width != 0.0 {
-            st.width = (st.width * 4.0).round() / 4.0;
+        if color_type(kind) {
+            if !self.mark_color.is_empty() && cc_markup::js::is_hex_color(&self.mark_color) {
+                st.color = self.mark_color.clone();
+            }
+            if st.width != 0.0 {
+                st.width = (st.width * cc_markup::markupsettings::weight_scale(&self.weight) * 4.0).round() / 4.0;
+            }
         }
         if let Some(own) = self.styles.get(kind) {
             st.merge(own);
@@ -1500,5 +1505,17 @@ mod tests {
         assert!(m.sel.is_empty());
         drag(&mut m, &mut s, [50.0, 50.0], [400.0, 400.0]);
         assert_eq!(m.sel, vec![id]);
+    }
+
+    #[test]
+    fn settings_mark_color_and_weight_shape_new_styles() {
+        let mut m = MarkupTools::default();
+        m.mark_color = "#123456".into();
+        m.weight = "heavy".into();
+        let st = m.style_for("rect");
+        assert_eq!(st.color, "#123456");
+        assert_eq!(st.width, 1.5);
+        m.weight = "thin".into();
+        assert_eq!(m.style_for("rect").width, 0.5);
     }
 }
