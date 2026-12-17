@@ -85,3 +85,20 @@ fn cameras_setting_clears_or_stores_zero() {
     assert_eq!(cameras_setting(true), None);
     assert_eq!(cameras_setting(false), Some("0"));
 }
+
+#[test]
+fn people_order_is_me_host_then_colour() {
+    use cc_markup::live_follow::people_order;
+    let peers = vec![
+        (3.0, json!({"role":"editor","name":"C"})),
+        (1.0, json!({"role":"host","name":"H"})),
+        (4.0, json!({"role":"editor","state":"gone"})),
+        (2.0, json!({"role":"editor","name":"B"})),
+    ];
+    let out = people_order(&peers, Some((5.0, "editor", "Me")));
+    let cs: Vec<f64> = out.iter().map(|(c, _)| *c).collect();
+    assert_eq!(cs, vec![5.0, 1.0, 2.0, 3.0]);
+    let out2 = people_order(&peers, Some((1.0, "host", "H")));
+    let cs2: Vec<f64> = out2.iter().map(|(c, _)| *c).collect();
+    assert_eq!(cs2, vec![1.0, 2.0, 3.0]);
+}

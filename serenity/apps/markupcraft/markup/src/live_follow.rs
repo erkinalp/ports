@@ -124,3 +124,31 @@ pub fn ago_key(ms: f64) -> (String, Option<f64>) {
         ("live.class.edited_h".into(), Some((ms / 3600000.0).floor()))
     }
 }
+
+/// `people()`: the peers still present (gone/removed/left left out), this window first (added in front when the client
+/// has not listed it), then the host, then by colour number.
+pub fn people_order(peers: &[(f64, Value)], me: Option<(f64, &str, &str)>) -> Vec<(f64, Value)> {
+    let gone = |p: &Value| p.is_null() || matches!(p.get("state").and_then(Value::as_str), Some("gone" | "removed" | "left"));
+    let my = me.map(|(c, _, _)| c);
+    let mut out: Vec<(f64, Value)> = peers.iter().filter(|(_, p)| !gone(p)).map(|(c, p)| (*c, p.clone())).collect();
+    if let Some((c, role, name)) = me
+        && !out.iter().any(|(x, _)| *x == c)
+    {
+        out.insert(0, (c, json!({"c": c, "role": role, "name": name})));
+    }
+    out.sort_by(|(a, ap), (b, bp)| {
+        let key = |c: f64, p: &Value| -> (u8, f64) {
+            if Some(c) == my {
+                (0, 0.0)
+            } else if p.get("role").and_then(Value::as_str) == Some("host") {
+                (1, 0.0)
+            } else {
+                (2, c)
+            }
+        };
+        let (ka, ca) = key(*a, ap);
+        let (kb, cb) = key(*b, bp);
+        ka.cmp(&kb).then(ca.partial_cmp(&cb).unwrap_or(std::cmp::Ordering::Equal))
+    });
+    out
+}
