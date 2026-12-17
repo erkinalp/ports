@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.161: MarkupCraft's OCR language memory; 2 OCR tests pass.
 - 2026-12-17 FP14.markupcraft.160: MarkupCraft's shell lesson probes; test passes.
 - 2026-12-17 FP14.markupcraft.159: MarkupCraft's camera marks piping; lib check clean.
 - 2026-12-17 FP14.markupcraft.158: MarkupCraft's camera glyph drawing; lib check clean.
