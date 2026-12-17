@@ -350,3 +350,26 @@ fn a_closed_document_is_clean_and_takes_no_more_changes() {
     d.rename("Gone");
     assert_eq!(d.name, "Gone");
 }
+
+#[test]
+fn the_store_adapter_trait_covers_memory_store() {
+    use cc_takeoff::autosave::{MemoryStore, Store, rec_key};
+    let mut mem = MemoryStore::default();
+    // driven through the trait, as a desktop folder or web IndexedDB driver would be
+    let st: &mut dyn Store = &mut mem;
+    let key = rec_key("takeoffcraft", "s1", "takeoff");
+    assert_eq!(key, "takeoffcraft:s1:takeoff");
+    st.put_index(json!({"key": key, "format": 1, "app": "takeoffcraft", "session": "s1", "doc": "takeoff", "name": "T", "savedAt": 10.0, "size": 3.0}));
+    st.put_data(&key, json!({"kind": "chunks"}));
+    assert_eq!(st.index("takeoffcraft").len(), 1);
+    assert!(st.index("markupcraft").is_empty());
+    assert_eq!(st.get_data(&key), Some(json!({"kind": "chunks"})));
+    assert_eq!(st.get_data("missing"), None);
+    st.put_beat("takeoffcraft", "s1", 100.0);
+    assert_eq!(st.beats("takeoffcraft").len(), 1);
+    st.del_beat("takeoffcraft", "s1");
+    assert!(st.beats("takeoffcraft").is_empty());
+    st.del(&key);
+    assert!(st.index("takeoffcraft").is_empty());
+    assert!(st.get_data(&key).is_none());
+}
