@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Forms panel
+
+- **Forms panel (FP14.markupcraft.140).** `markupforms.rs` lists the current file's AcroForm fields (name, type, value,
+  widget count) read through `cc_io_markup::forms_read`; `markup.forms open|close|toggle`; lib check clean. Open: field
+  editing (fill_form).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: PDF AcroForm reader
 
 - **PDF AcroForm reader (FP14.markupcraft.139).** `cc_io_markup::forms_read` reads the AcroForm field tree (names, types,
