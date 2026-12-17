@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: PDF outline/page-link writer
+
+- **PDF outline/page-link writer (FP14.markupcraft.147).** `cc_io_markup::outline_pdf` writes the `/Outlines` object graph
+  from `report_outline::write_outline_plan` and registers Link annotations from `add_page_link` into a `LibDoc`; a test
+  passes. Open: app command/page wiring.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: presence overlay drawing
 
 - **Presence overlay drawing (FP14.markupcraft.146).** `presenceoverlay.rs` draws the dashed selection boxes, arrow and
