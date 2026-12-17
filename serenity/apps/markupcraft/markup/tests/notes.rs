@@ -71,3 +71,19 @@ fn pack_for_keeps_the_old_sealed_blobs() {
     assert_eq!(out.get("sealed").and_then(Value::as_array).map(Vec::len), Some(2));
     assert_eq!(out["sealed"][0], old);
 }
+
+#[test]
+fn scope_select_values_round_trip() {
+    use cc_markup::notes::{scope_value, set_scope};
+    let mut m = markup_from_value(&json!({"type":"note"}));
+    assert_eq!(scope_value(&m), "");
+    assert!(set_scope(&mut m, "note"));
+    assert_eq!(scope_value(&m), "note");
+    assert!(set_scope(&mut m, "private"));
+    assert_eq!(scope_value(&m), "private");
+    assert!(!set_scope(&mut m, "bogus"));
+    assert_eq!(scope_value(&m), "private");
+    assert!(set_scope(&mut m, "regular"));
+    assert_eq!(scope_value(&m), "");
+    assert!(m.scope.is_none());
+}

@@ -75,3 +75,31 @@ pub fn pack_for(markups: &[Markup], writer: &str, keychain: &mut Keychain, seale
     }
     Ok(json!({"notes": p.notes.iter().map(markup_value).collect::<Vec<_>>(), "sealed": all}))
 }
+
+/// `scopeControl`'s value for the Properties select: `''` (regular), `note` or `private`.
+pub fn scope_value(m: &Markup) -> &'static str {
+    match m.scope.as_deref() {
+        Some("note") => "note",
+        Some("private") => "private",
+        _ => "",
+    }
+}
+
+/// Choose a scope from that select (`''` clears it). Unknown values are refused.
+pub fn set_scope(m: &mut Markup, value: &str) -> bool {
+    match value {
+        "" | "regular" => {
+            m.scope = None;
+            true
+        }
+        "note" => {
+            m.scope = Some("note".into());
+            true
+        }
+        "private" => {
+            m.scope = Some("private".into());
+            true
+        }
+        _ => false,
+    }
+}
