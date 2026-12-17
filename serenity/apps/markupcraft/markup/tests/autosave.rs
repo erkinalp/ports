@@ -511,3 +511,57 @@ fn write_journal_writes_a_base_then_deltas_through_the_store() {
     assert!(get_big(&mut store, &data_key(&r3)).is_none());
     let _ = st2;
 }
+
+#[test]
+fn the_markup_document_changes_saves_cleans_and_closes() {
+    use cc_markup::autosave::*;
+    use cc_markup::history::ChunkHistory;
+    use cc_markup::journal::ChunkJournal;
+    use serde_json::Value;
+    let spec = json!({ "arrays": { "items": "id" } });
+    let mut h = ChunkHistory::new(spec, 200, 96e6, 20);
+    let mut st = json!({"name": "A", "items": [{"id": "a", "n": 1}]});
+    h.reset(&st);
+    let j = ChunkJournal::new(h, Some(json!({"name": "A"})));
+    let mut doc = MarkupDoc::new("markupcraft", "s1", "takeoff", "A", j, Some(json!({"name": "A"})));
+    let mut store = MemoryStore::default();
+    // a change: the wait is min(delay, maxWait from the first unsaved change)
+    assert_eq!(doc.changed(1000.0, 2000.0, 30000.0), Some(2000.0));
+    assert!(doc.state.dirty);
+    assert_eq!(doc.state.rev, 1);
+    // save: a base copy, the state saved for that revision
+    let w = doc.save(&mut store, 1200.0, "g1").unwrap_or(Value::Null);
+    assert_eq!(w["savedAt"], json!(1200.0));
+    assert!(!doc.state.dirty);
+    assert_eq!(doc.state.saved_at, Some(1200.0));
+    assert!(doc.state.first_dirty.is_none());
+    assert_eq!(doc.rec.as_ref().and_then(|r| r.get("segs")).and_then(Value::as_f64), Some(0.0));
+    assert!(store.index("markupcraft~j").len() == 1);
+    // no change: save writes nothing
+    assert!(doc.save(&mut store, 1300.0, "g1").is_none());
+    // another change and a save: a delta under the same base
+    st["name"] = json!("B");
+    assert!(doc.journal.h.commit(&st, "Rename", None, false).unwrap_or(None).is_some());
+    doc.rename("B");
+    assert_eq!(doc.changed(2000.0, 2000.0, 30000.0), Some(2000.0));
+    let w2 = doc.save(&mut store, 2200.0, "g1").unwrap_or(Value::Null);
+    assert_eq!(w2["savedAt"], json!(2200.0));
+    assert_eq!(doc.rec.as_ref().and_then(|r| r.get("segs")).and_then(Value::as_f64), Some(1.0));
+    assert_eq!(doc.rec.as_ref().and_then(|r| r.get("name")).and_then(Value::as_str), Some("B"));
+    // clean: the copy goes, the state is clean, a new generation
+    let g0 = doc.state.generation;
+    let g = doc.clean(&mut store);
+    assert_eq!(g, g0 + 1);
+    assert!(doc.rec.is_none());
+    assert!(doc.base.is_none());
+    assert!(store.index("markupcraft~j").is_empty());
+    assert!(!doc.state.dirty);
+    assert!(doc.save(&mut store, 2500.0, "g2").is_none(), "nothing to write after clean");
+    // changed again, then close: clean and closed, and a closed doc takes no more changes
+    assert!(doc.changed(3000.0, 2000.0, 30000.0).is_some());
+    assert!(doc.save(&mut store, 3200.0, "g3").is_some());
+    assert!(doc.close(&mut store) > g);
+    assert!(doc.state.closed);
+    assert!(doc.changed(4000.0, 2000.0, 30000.0).is_none());
+    assert!(store.index("markupcraft~j").is_empty());
+}
