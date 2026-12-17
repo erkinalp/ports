@@ -157,3 +157,30 @@ fn pack_for_host_files_private_blobs_under_a_uid() {
     assert!(r.filed);
     assert_eq!(host.0.get("0123456789abcdef0123456789abcdef").map(Vec::len), Some(1));
 }
+
+#[test]
+fn adopt_from_host_reads_the_files_blobs() {
+    use cc_markup::notes::{NotesHost, adopt_from_host, pack_for_host};
+    use std::collections::BTreeMap;
+    struct Host(BTreeMap<String, Vec<Value>>);
+    impl NotesHost for Host {
+        fn read(&mut self, uid: &str) -> Vec<Value> {
+            self.0.get(uid).cloned().unwrap_or_default()
+        }
+        fn write(&mut self, uid: &str, blobs: &[Value]) {
+            self.0.insert(uid.to_string(), blobs.to_vec());
+        }
+    }
+    let mut store = Mem(None);
+    let mut rng = Rng;
+    let mut kc = Keychain::new(&mut store, &mut rng);
+    assert_eq!(kc.unlock("correct horse battery staple", true, &[]).get("ok").and_then(Value::as_bool), Some(true));
+    let private = markup_from_value(&json!({"type":"note","scope":"private","text":"secret"}));
+    let mut host = Host(BTreeMap::new());
+    let mut make_uid = || "u".to_string();
+    let r = pack_for_host(&[private], "Ada", &mut kc, &[], &[], &mut host, None, &mut make_uid).unwrap_or_default();
+    let uid = r.uid.unwrap_or_default();
+    let (add, left) = adopt_from_host(&kc, &mut host, &uid);
+    assert_eq!(add.len(), 1);
+    assert!(left.is_empty());
+}

@@ -205,3 +205,11 @@ pub fn pack_for_host(
         filed,
     })
 }
+
+/// `adopt(f)` with the host store: read the file's filed blobs under `uid` and open what this keychain can, returning
+/// the private markups and the blobs it could not open.
+pub fn adopt_from_host(keychain: &Keychain, host: &mut dyn NotesHost, uid: &str) -> (Vec<Markup>, Vec<Value>) {
+    let blobs = host.read(uid);
+    let (add, left_store, _) = adopt_lists(keychain, &[], &blobs);
+    (add, left_store)
+}
