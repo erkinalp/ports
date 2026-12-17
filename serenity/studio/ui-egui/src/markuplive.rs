@@ -650,6 +650,20 @@ impl MkLive<'_> {
 }
 
 impl crate::live::LiveView for MkLive<'_> {
+    fn follow_person(&mut self, c: u64) {
+        if let Some(p) = self.0.pdf.as_mut() {
+            p.follow.follow(c as f64, false);
+        }
+    }
+    fn follow_stop(&mut self) {
+        if let Some(p) = self.0.pdf.as_mut() {
+            p.follow.stop();
+        }
+    }
+    fn following(&self) -> f64 {
+        self.0.pdf.as_ref().map(|p| p.follow.following).unwrap_or(0.0)
+    }
+
     const APP: &'static str = "markupcraft";
     const PREFIX: &'static str = "markup";
     fn live_slot(&mut self) -> &mut Option<crate::live::LiveSession> {
