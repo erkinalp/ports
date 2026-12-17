@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: live presence helpers
+
+- **Live presence helpers (FP14.takeoffcraft.118).** `cc_takeoff::live_presence` is `live-presence.js`'s pure part:
+  `person_colour`, `clean_name`, `presence_body`/`read_presence` (the `{sp, cur, sel, cmd}` body checked and rounded),
+  `cap_boxes`, `points_box`, `box_rect` and `ease`, with the people colours and size limits; 4 tests pinned to the JS
+  module run under node. `cargo check -p cc-ui-egui --lib` clean. Open: `cameraMark`/`threeView`, the camera switch
+  and the overlay/follow UI.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave records
 
 - **Autosave records, load and discard (FP14.takeoffcraft.117).** The memory store gains `records`, `load_record` and

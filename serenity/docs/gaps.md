@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Live presence helpers, done (FP14.takeoffcraft.118).** `cc_takeoff::live_presence` (`person_colour`, `clean_name`,
+  `presence_body`, `read_presence`, `cap_boxes`, `points_box`, `box_rect`, `ease`); 4 tests pass. Open:
+  `cameraMark`/`threeView`, the camera switch and the overlay/follow UI.
 - **Autosave records, load and discard, done (FP14.takeoffcraft.117).** `MemoryStore::{records,load_record,discard}`;
   11 autosave tests pass. Open: IndexedDB/Web Locks/timers and the recovery dialog.
 - **Live follow view helpers, done (FP14.takeoffcraft.116).** `cc_takeoff::live_follow` (`view_body`, `fit_units`,

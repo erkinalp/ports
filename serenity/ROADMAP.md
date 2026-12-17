@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.118: TakeoffCraft's live presence helpers (`person_colour`, `clean_name`, `presence_body`, `read_presence`, `cap_boxes`, `points_box`, `box_rect`, `ease`); 4 tests pass.
 - 2026-12-17 FP14.takeoffcraft.117: TakeoffCraft's autosave records/load/discard (`records`, `load_record`, `discard`); 11 autosave tests pass.
 - 2026-12-17 FP14.takeoffcraft.116: TakeoffCraft's live follow view helpers (`view_body`, `fit_units`, `same_2d`, `same_3d`, `ago_key`); 3 tests pass.
 - 2026-12-17 FP14.takeoffcraft.115: TakeoffCraft's autosave big records (`put_big`/`get_big`/`del_big`/`del_record`); 10 autosave tests pass.
