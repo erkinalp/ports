@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: writeJournal driver
+
+- **writeJournal driver (FP14.markupcraft.131).** `put_big`/`put_big_with`/`get_big`/`del_big`/`del_record_data`/`del_record`
+  and `write_journal` over `Store`: base or delta choice, split payloads, index moved before old data is removed, chunks
+  committed last; a twentieth autosave test passes (20 tests).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: journal record bookkeeping
 
 - **Journal record bookkeeping (FP14.markupcraft.130).** `JOURNAL_SUFFIX`/`JOURNAL_FORMAT`, `journal_base_record`,
