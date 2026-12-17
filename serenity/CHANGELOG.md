@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: live people presence line
+
+- **Live people presence line (FP14.markupcraft.165).** The Live window's people section for MarkupCraft now builds
+  `person_rows` from peers/presence and shows each person's `person_line` under their name; lib check clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: content-clip helpers
 
 - **Content-clip helpers (FP14.markupcraft.164).** `content_clip::clean_content_clip` and `paste_content` port the
