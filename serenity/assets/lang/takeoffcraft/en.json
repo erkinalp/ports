@@ -2485,5 +2485,17 @@
   "handover.refused": "This takeoff was handed over and opens read only. Make a working copy to change it.",
   "handover.copyof": "From the handover of {by} on {when}",
   "handover.save.refused": "A handed-over takeoff is not saved again. Make a working copy first.",
-  "handover.file": "{name} (handover)"
+  "handover.file": "{name} (handover)",
+  "calc.err.char": "Can't read \"{text}\" there (character {pos}).",
+  "calc.err.end": "The calculation ends too soon (character {pos}): a value is missing.",
+  "calc.err.paren": "A bracket is not closed (character {pos}).",
+  "calc.err.extra": "Something follows the end of the calculation at character {pos}: \"{text}\".",
+  "calc.err.length": "\"{text}\" is not a length here (character {pos}).",
+  "calc.err.divide": "Division by zero (character {pos}).",
+  "calc.err.deep": "Too many brackets inside each other (character {pos}).",
+  "calc.err.long": "That is too long to read (over {pos} characters).",
+  "calc.err.area": "Two lengths multiplied make an area, not a length (character {pos}).",
+  "calc.err.ratio": "A plain number divided by a length is not a length (character {pos}).",
+  "calc.err.function": "No function called \"{text}\" (character {pos}). Use abs, round, ceil or floor.",
+  "calc.err.number": "The result is not a number (character {pos})."
 }

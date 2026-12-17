@@ -19,3 +19,16 @@ fn item_note_and_temp() {
     let est = estimate_all(&state);
     assert_eq!(est.rows[0].get("note").and_then(Value::as_str), Some("insulation 2 in"));
 }
+
+#[test]
+fn typed_lengths_use_length_arithmetic() {
+    use cc_takeoff::units::parse_length;
+    let close = |a: f64, b: f64| (a - b).abs() < 1e-9;
+    assert!(close(parse_length("4+7/16", "ft").unwrap(), 4.4375));
+    assert!(close(parse_length(r#"12'6" + 3/4""#, "ft").unwrap(), 12.5625));
+    assert!(close(parse_length(r#"(24'-0")/3"#, "ft").unwrap(), 8.0));
+    assert!(close(parse_length("2*450mm", "ft").unwrap(), (0.9 / 0.3048)));
+    assert!(parse_length("2*450mm", "ft").is_ok());
+    assert!(parse_length("1/0", "ft").is_err());
+    assert!(parse_length("2'*3'", "ft").is_err());
+}

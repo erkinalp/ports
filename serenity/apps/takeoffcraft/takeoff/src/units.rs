@@ -104,7 +104,8 @@ pub(crate) fn num_lit_strict(b: &[u8]) -> Option<usize> {
     None
 }
 
-/// Parse a typed distance into feet (`parseLength(text, { defaultUnit })`).
+/// Parse a typed distance into feet (`parseLength(text, { defaultUnit })`), with arithmetic at 0.6 DF.3's
+/// `lencalc.calc` (`4+7/16`, `12'6" + 3/4"`, `(24'-0")/3`, `2*450mm`).
 pub fn parse_length(text: &str, default_unit: &str) -> LenResult {
     let s0 = jsm::lower(cc_m3d::js::trim(text));
     if s0.is_empty() {
@@ -123,6 +124,27 @@ pub fn parse_length(text: &str, default_unit: &str) -> LenResult {
     s = replace_words(&s, &["feet", "foot", "ft"], '\'');
     s = replace_words(&s, &["inches", "inch", "in"], '"');
     let s = collapse_ws(&s);
+    if crate::lencalc::has_arithmetic(&s) {
+        let atom = |x: &str| -> Option<crate::lencalc::Atom> {
+            let bare = !x.is_empty() && x.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | ' ' | '/' | '-'));
+            let one = parse_one_length(x, if bare { "ft" } else { default_unit }, x).ok()?;
+            Some(crate::lencalc::Atom { value: one, unit: !bare })
+        };
+        let plain = to_ft(1.0, default_unit).unwrap_or(1.0);
+        let opt = crate::lencalc::Opt { plain, ..Default::default() };
+        let r = crate::lencalc::calc(&s, &atom, &opt);
+        if r.get("ok").and_then(serde_json::Value::as_bool) == Some(true) {
+            return positive(r.get("value").and_then(serde_json::Value::as_f64).unwrap_or(f64::NAN));
+        }
+        let code = r.get("code").and_then(serde_json::Value::as_str).unwrap_or("char");
+        let pos = r.get("pos").and_then(serde_json::Value::as_f64).unwrap_or(0.0) + 1.0;
+        let text = r.get("text").and_then(serde_json::Value::as_str).unwrap_or("");
+        return Err(tf(&format!("calc.err.{code}"), &[("pos", crate::i18n::F::N(pos)), ("text", crate::i18n::F::S(text.to_string()))]));
+    }
+    parse_one_length(&s, default_unit, text)
+}
+
+fn parse_one_length(s: &str, default_unit: &str, _raw: &str) -> LenResult {
     if s.starts_with('-') {
         return Err(t("len.err.positive"));
     }
@@ -149,7 +171,7 @@ pub fn parse_length(text: &str, default_unit: &str) -> LenResult {
     if s.chars().any(|c| c.is_ascii_lowercase()) {
         return Err(t("len.err.units"));
     }
-    let Some(tokens) = tokenize(&s) else { return Err(t("len.err.read")) };
+    let Some(tokens) = tokenize(s) else { return Err(t("len.err.read")) };
     let ft = imperial(&tokens, default_unit)?;
     positive(ft)
 }

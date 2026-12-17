@@ -1663,5 +1663,17 @@
   "handover.refused": "Este cómputo fue entregado y se abre solo para lectura. Haga una copia de trabajo para cambiarlo.",
   "handover.copyof": "De la entrega de {by} el {when}",
   "handover.save.refused": "Un cómputo entregado no se guarda de nuevo. Haga primero una copia de trabajo.",
-  "handover.file": "{name} (entrega)"
+  "handover.file": "{name} (entrega)",
+  "calc.err.char": "No se puede leer \"{text}\" ahí (carácter {pos}).",
+  "calc.err.end": "El cálculo termina antes de tiempo (carácter {pos}): falta un valor.",
+  "calc.err.paren": "Un paréntesis no está cerrado (carácter {pos}).",
+  "calc.err.extra": "Hay algo después del final del cálculo en el carácter {pos}: \"{text}\".",
+  "calc.err.length": "\"{text}\" no es una longitud aquí (carácter {pos}).",
+  "calc.err.divide": "División entre cero (carácter {pos}).",
+  "calc.err.deep": "Demasiados paréntesis uno dentro de otro (carácter {pos}).",
+  "calc.err.long": "Es demasiado largo para leerlo (más de {pos} caracteres).",
+  "calc.err.area": "Dos longitudes multiplicadas dan un área, no una longitud (carácter {pos}).",
+  "calc.err.ratio": "Un número dividido entre una longitud no es una longitud (carácter {pos}).",
+  "calc.err.function": "No hay ninguna función llamada \"{text}\" (carácter {pos}). Use abs, round, ceil o floor.",
+  "calc.err.number": "El resultado no es un número (carácter {pos})."
 }
