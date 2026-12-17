@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: signed-in assertion verification
+
+- **Assertion verification (FP14.markupcraft.91).** `live_crypto.rs` adds `ASSERTION_KEYS` and `verify_assertion`
+  (v1 token format, base64url claims/signature, Ed25519 over `cadcraft-live-assertion/1.` + body, key lookup,
+  exp/iat/skew, aud and the `{ok:true,name,sub,verified,pic}` / `{ok:false,reason}` shapes) with `ed25519-dalek` in
+  Cargo.toml/lock; a generated-key test passes (2 tests in `live_crypto`). Open: `assertion_audience`/session exporter
+  and UI tick wiring.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: split-view seeds
 
 - **Split-view pane seeds (FP14.markupcraft.90).** `viewports.rs` ports the 2×2 preset and `seed`/`reseed` start views

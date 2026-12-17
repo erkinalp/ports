@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.91: MarkupCraft's signed-in assertion verification (`verify_assertion`); 2 tests pass.
 - 2026-12-17 FP14.markupcraft.90: MarkupCraft's split-view pane seeds (`viewports.rs`, `seed`/`reseed`); test passes.
 - 2026-12-17 FP14.markupcraft.89: MarkupCraft's live crypto code/link helpers (`live_crypto.rs`); test passes.
 - 2026-12-17 FP14.markupcraft.88: MarkupCraft's classroom `ClassStore` (rooms/ops/snapshots/thumbs); 2 tests pass.
