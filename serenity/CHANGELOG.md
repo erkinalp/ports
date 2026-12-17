@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: journal meta beside the copy
+
+- **Journal meta shape (FP14.takeoffcraft.102).** `journal::base`/`delta` now return `meta` beside `data` (as
+  `journal.js`'s base()/delta() do) instead of nesting it inside the chunk copy; `tests/journal.rs` asserts the new
+  shape and still passes.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave live sessions
 
 - **Autosave live sessions (FP14.takeoffcraft.101).** `autosave::live_sessions` implements the heartbeat branch of

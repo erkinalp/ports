@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Journal meta shape, done (FP14.takeoffcraft.102).** `BaseOut`/`DeltaOut` carry `meta` beside `data`, matching the JS
+  journal; `journal` test passes.
 - **Autosave live sessions, done (FP14.takeoffcraft.101).** heartbeat branch of `liveSessions`; 5 tests pass. Open: Web
   Locks, IndexedDB adapter, timers and recovery dialog.
 - **In-memory autosave store, done (FP14.takeoffcraft.100).** `MemoryStore` index/data/heartbeat adapter; 4 tests pass.
