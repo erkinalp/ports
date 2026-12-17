@@ -574,6 +574,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **ui-util date words, done (FP14.markupcraft.80).** `uiutil::short_date`/`date_time` match the JS formatting in the
+  computer's zone; `uiutil` unit test passes. Open: `download` (browser/DOM) remains host-side.
 - **Settings › General › Units, done (FP14.markupcraft.79).** `markupunits.rs` (per-kind lists, switches, stars, Reset),
   `UnitPrefs` prefs persistence and `markup.units`; lib check clean. Open: the `onUnitsChange` live propagation to
   already-open unit dropdowns and the remaining shell pieces.

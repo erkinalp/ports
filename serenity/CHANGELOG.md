@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: date display helpers
+
+- **ui-util date words (FP14.markupcraft.80).** `uiutil::short_date` ("Oct 10, 2026") and `date_time`
+  ("Oct 10, 2026, 5:05 PM") format in the computer's zone from `js::parse_date`/`civil` + `cc_clock::local_ms`, with
+  empty strings for invalid input; unit test added. `cargo test -p cc-markup --lib uiutil` passes.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: unit settings dialog
 
 - **Settings › General › Units (FP14.markupcraft.79).** `markupunits.rs` renders the per-kind unit lists with switches,
