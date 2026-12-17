@@ -219,6 +219,25 @@ pub struct FollowNote {
     pub where_: String,
 }
 
+/// The view side of following (`attachFollow`'s `view` in `live-follow.js`): this window's view body (`mine()`), the
+/// app's `apply` (or `step2d`) toward someone's view, `goSpace` to another sheet/space and the space's name.
+pub trait FollowView {
+    /// The app has `view.apply` (a camera or a 2D view set in one call); without it only a 2D body can be followed
+    /// by `step2d`.
+    fn has_apply(&self) -> bool {
+        false
+    }
+    /// `mine()`: the view body this window sends (`2d`: centre, units per px, size; `3d`: eye/target/up/fov/orient),
+    /// None in a view that does not send one (the 3D check view).
+    fn mine(&mut self) -> Option<Value>;
+    /// `view.apply(their)` when `has_apply`, else `step2d(their)` (2D bodies): move our view toward theirs.
+    fn move_view(&mut self, their: &Value, use_apply: bool) -> bool;
+    /// `goSpace(sp)`: go to another sheet/space; false when the app cannot.
+    fn go_space(&mut self, sp: &str) -> bool;
+    /// `spaceName(sp)`: a space's name for the "on <where>" words.
+    fn space_name(&self, sp: &str) -> String;
+}
+
 /// `attachFollow`'s following state (`live-follow.js`): who this window follows (0 none), whether because they lead,
 /// the leader last seen, the target view's JSON, the view expected after the last move, the tries, the space already
 /// gone to and the note shown.
@@ -272,21 +291,9 @@ impl FollowTracker {
     /// `track()`: one tick of following — the leader's lead status, the followed person leaving (stop), their space
     /// (`go_space` once; `space_name` for the "on <where>" note), their view body against ours (`same2d` with the fitted
     /// unit / `same3d`), the target's movement and the expected view (stop when our view moved and theirs did not), and
-    /// up to six moves of our view. `move_view(body, use_apply)` is the app's `view.apply` when `has_apply` is true,
-    /// else its `step2d` (2D bodies only). The note is left in `note`.
-    #[allow(clippy::too_many_arguments)]
-    pub fn track(
-        &mut self,
-        peers: &[(f64, Value)],
-        presence: &[(f64, Value)],
-        me: f64,
-        here: &str,
-        space_name: &dyn Fn(&str) -> String,
-        has_apply: bool,
-        mine: &mut dyn FnMut() -> Option<Value>,
-        move_view: &mut dyn FnMut(&Value, bool) -> bool,
-        go_space: &mut dyn FnMut(&str) -> bool,
-    ) {
+    /// up to six moves of our view. The view side is [`FollowView`] (the app's `mine`, `apply`/`step2d` and `goSpace`).
+    /// The note is left in `note`.
+    pub fn track(&mut self, peers: &[(f64, Value)], presence: &[(f64, Value)], me: f64, here: &str, view: &mut dyn FollowView) {
         let leader = Self::leader_now(peers, presence, me);
         if leader != 0.0 && leader != self.lead_seen {
             self.lead_seen = leader;
@@ -312,8 +319,9 @@ impl FollowTracker {
         let q = presence.iter().find(|(x, _)| *x == c).map(|(_, v)| v).cloned().unwrap_or(Value::Null);
         let their = view_body(q.get("vw"));
         let sp = jv::str(q.get("sp")).unwrap_or("");
+        let has_apply = view.has_apply();
         if sp != here {
-            if self.went_to != sp && go_space(sp) {
+            if self.went_to != sp && view.go_space(sp) {
                 self.went_to = sp.to_string();
                 self.target.clear();
                 self.expect = None;
@@ -322,7 +330,7 @@ impl FollowTracker {
             self.note = Some(FollowNote {
                 key: "live.follow.elsewhere",
                 name: self.name_of(peers, c),
-                where_: crate::live_presence::clean_name(Some(&Value::String(space_name(sp))), 40),
+                where_: crate::live_presence::clean_name(Some(&Value::String(view.space_name(sp))), 40),
             });
             return;
         }
@@ -331,7 +339,7 @@ impl FollowTracker {
             self.note = None;
             return;
         };
-        let now = mine();
+        let now = view.mine();
         let k = jv::str(their.get("k")).unwrap_or("");
         match &now {
             Some(n) if jv::str(n.get("k")) == Some(k) => {}
@@ -376,9 +384,9 @@ impl FollowTracker {
                 self.note = Some(FollowNote { key: "live.follow.cant", name: self.name_of(peers, c), where_: String::new() });
                 return;
             }
-            let _ = move_view(&their, has_apply);
+            let _ = view.move_view(&their, has_apply);
         }
-        self.expect = mine();
+        self.expect = view.mine();
     }
 
     fn name_of(&self, peers: &[(f64, Value)], c: f64) -> String {

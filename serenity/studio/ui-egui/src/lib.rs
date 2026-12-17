@@ -171,6 +171,7 @@ pub mod takeoffbids;
 pub mod takeoffcad;
 pub mod takeoffcarbon;
 pub mod takeoffedit;
+pub mod takeofffollow;
 pub mod takeofflive;
 pub mod takeoffmodel;
 pub mod takeoffnotes;
@@ -3003,7 +3004,6 @@ impl UiApp {
                 // sheet, from the session's presence map and peers
                 if pdf.mode == "takeoff"
                     && let Some(live) = self.live.as_ref()
-                    && let Some(at) = pdf.page_at(rect.min)
                 {
                     let here = pdf.takeoff.cur_sheet.clone();
                     let (w, h) = (f64::from(rect.width()), f64::from(rect.height()));
@@ -3021,24 +3021,28 @@ impl UiApp {
                         .values()
                         .map(|p| (p.c as f64, serde_json::json!({"c": p.c, "name": p.name, "role": p.role, "state": p.state})))
                         .collect();
-                    let mut to_screen = |p: &[f64]| -> Option<[f64; 2]> {
-                        if p.len() < 2 {
-                            return None;
-                        }
-                        let q = at(p[0], p[1]);
-                        Some([f64::from(q.x - rect.min.x), f64::from(q.y - rect.min.y)])
-                    };
-                    let data = cc_takeoff::live_presence::presence_overlay(
-                        Some(live.doc.c as f64),
-                        &presence,
-                        &peers,
-                        &here,
-                        &mut to_screen,
-                        w,
-                        h,
-                    );
-                    let painter = ui.painter_at(rect);
-                    crate::presenceoverlay::draw_presence(&painter, &data, &points, rect.min, w, h);
+                    if let Some(at) = pdf.page_at(rect.min) {
+                        let mut to_screen = |p: &[f64]| -> Option<[f64; 2]> {
+                            if p.len() < 2 {
+                                return None;
+                            }
+                            let q = at(p[0], p[1]);
+                            Some([f64::from(q.x - rect.min.x), f64::from(q.y - rect.min.y)])
+                        };
+                        let data = cc_takeoff::live_presence::presence_overlay(
+                            Some(live.doc.c as f64),
+                            &presence,
+                            &peers,
+                            &here,
+                            &mut to_screen,
+                            w,
+                            h,
+                        );
+                        let painter = ui.painter_at(rect);
+                        crate::presenceoverlay::draw_presence(&painter, &data, &points, rect.min, w, h);
+                    }
+                    // the follow tick (attachFollow's track): the ease is done, the view may move toward theirs
+                    pdf.follow_tick(rect, &peers, &presence, live.doc.c as f64);
                 }
             });
             pdf.take_space();
