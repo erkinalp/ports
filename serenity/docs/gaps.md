@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Clean-pen command, done (FP14.markupcraft.148).** `markup.penclean`; lib check clean. Open: Edit menu/button wiring.
 - **PDF outline/page-link writer, done (FP14.markupcraft.147).** `outline_pdf` object graph; test passes. Open: app command/page wiring.
 - **Presence overlay drawing, done (FP14.markupcraft.146).** `draw_presence`; lib check clean. Open: live view call site.
 - **Presence overlay geometry, done (FP14.markupcraft.145).** arrow/label/camera helpers; 12 tests pass.

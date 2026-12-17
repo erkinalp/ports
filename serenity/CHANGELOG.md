@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: clean-pen command
+
+- **Clean-pen command (FP14.markupcraft.148).** `markup.penclean` cleans the selected pens (or the open sheet's pens) through
+  `Store::clean_pen_markups` in one undo step and selects the new precise markups; lib check clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: PDF outline/page-link writer
 
 - **PDF outline/page-link writer (FP14.markupcraft.147).** `cc_io_markup::outline_pdf` writes the `/Outlines` object graph
