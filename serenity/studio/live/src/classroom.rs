@@ -92,3 +92,61 @@ pub fn room_key(sk: &[u8; 32], student_c: f64, dir: &str, session: &str, other_p
     let other = unhex(pk)?;
     pair_key(sk, &other, session, &room_of(student_c), dir)
 }
+
+fn json_to_mp(v: &serde_json::Value) -> crate::msgpack::Value {
+    use crate::msgpack::Value as M;
+    match v {
+        serde_json::Value::Null => M::Nil,
+        serde_json::Value::Bool(b) => M::Bool(*b),
+        serde_json::Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                M::Int(i128::from(i))
+            } else if let Some(u) = n.as_u64() {
+                M::Int(i128::from(u))
+            } else {
+                M::F64(n.as_f64().unwrap_or(0.0))
+            }
+        }
+        serde_json::Value::String(s) => M::Str(s.clone()),
+        serde_json::Value::Array(a) => M::Arr(a.iter().map(json_to_mp).collect()),
+        serde_json::Value::Object(m) => M::Map(m.iter().map(|(k, v)| (k.clone(), json_to_mp(v))).collect()),
+    }
+}
+
+fn mp_to_json(m: &crate::msgpack::Value) -> serde_json::Value {
+    use crate::msgpack::Value as M;
+    match m {
+        M::Nil => serde_json::Value::Null,
+        M::Bool(b) => serde_json::Value::Bool(*b),
+        M::Int(i) => {
+            if let Ok(x) = i64::try_from(*i) {
+                serde_json::Value::from(x)
+            } else if let Ok(x) = u64::try_from(*i) {
+                serde_json::Value::from(x)
+            } else {
+                serde_json::Number::from_f64(*i as f64).map_or(serde_json::Value::Null, serde_json::Value::Number)
+            }
+        }
+        M::F64(f) => serde_json::Number::from_f64(*f).map_or(serde_json::Value::Null, serde_json::Value::Number),
+        M::Str(s) => serde_json::Value::String(s.clone()),
+        M::Bin(b) => serde_json::Value::Array(b.iter().map(|x| serde_json::Value::from(*x)).collect()),
+        M::Arr(a) => serde_json::Value::Array(a.iter().map(mp_to_json).collect()),
+        M::Map(m) => serde_json::Value::Object(m.iter().map(|(k, v)| (k.clone(), mp_to_json(v))).collect()),
+        M::Ext(_, d) => serde_json::Value::Array(d.iter().map(|x| serde_json::Value::from(*x)).collect()),
+    }
+}
+
+/// `sealPayload(...)`: a JSON payload packed as MessagePack (`pack` of live-client.js) and sealed with the room key.
+/// None for a payload that cannot be packed.
+pub fn seal_json(key: &[u8; 32], payload: &serde_json::Value) -> Option<Vec<u8>> {
+    let mp = json_to_mp(payload);
+    let bytes = crate::msgpack::pack(&mp).ok()?;
+    seal(key, &bytes)
+}
+
+/// `openPayload(...)`'s tail: unseal the bytes and unpack the payload; None for anything that does not open or unpack.
+pub fn open_json(key: &[u8; 32], data: &[u8]) -> Option<serde_json::Value> {
+    let plain = open(key, data)?;
+    let mp = crate::msgpack::unpack(&plain).ok()?;
+    Some(mp_to_json(&mp))
+}

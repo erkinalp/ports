@@ -78,3 +78,21 @@ fn the_room_keys_name_the_student_and_direction() {
     assert_eq!(room_key(&a_sk, 3.0, "s", "sess", Some(&serde_json::json!({"sp": "x"}))), None);
     assert_eq!(room_key(&a_sk, 3.0, "s", "sess", Some(&serde_json::json!({"cls": {"pk": "nope"}}))), None);
 }
+
+#[test]
+fn payloads_are_packed_sealed_and_reopened() {
+    use serde_json::json;
+    let key = [7u8; 32];
+    // a class room payload round-trips: JSON → MessagePack → sealed with the room key → open → unpack → JSON
+    let p = json!({"k": "S", "id": 1, "i": 0, "of": 1, "enc": "", "upto": 2, "tj": 0, "data": [1, 2, 3]});
+    let sealed = seal_json(&key, &p).unwrap_or_default();
+    assert!(sealed.len() > 24 + 16);
+    assert_eq!(open_json(&key, &sealed), Some(p));
+    // another key does not open it; garbage does not
+    assert_eq!(open_json(&[8u8; 32], &sealed), None);
+    assert_eq!(open_json(&key, &[1, 2, 3]), None);
+    // numbers stay as they were (integers as integers, floats as floats), bytes arrays as arrays
+    let p2 = json!({"a": 1, "b": -2.5, "c": "é", "d": [true, null]});
+    let sealed2 = seal_json(&key, &p2).unwrap_or_default();
+    assert_eq!(open_json(&key, &sealed2), Some(p2));
+}
