@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Project bundle open path, done (FP14.takeoffcraft.153).** `.ccbundle` opens in a plan set: `expand_bundles` into
+  the app's files (TakeoffCraft pdf/dwg, MarkupCraft pdf) and each opened normally, notes in the message; lib check
+  clean. Open: the BimCraft/CadCraft bundle targets.
+
 - **People list row lines, done (FP14.takeoffcraft.152).** `person_bits`/`person_line` (running, space, edited ago,
   edits, in the language now); 10 live_presence tests pass. Open: the people-list widgets.
 

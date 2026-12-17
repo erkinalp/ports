@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: bundle open path
+
+- **Project bundle open path (FP14.takeoffcraft.153).** Opening a `.ccbundle` / `ccbundle.zip` in a plan set expands it
+  through `bundle_plan::expand_bundles` into the files this app takes (TakeoffCraft: layout PDFs then drawings;
+  MarkupCraft: sheets) and opens each ordinary file through the open path, with the bundle's notes (count, empty,
+  failed) in the takeoff message; a bundle opened with no plan set says so. `cargo check -p cc-ui-egui --lib` clean.
+  Open: the BimCraft/CadCraft bundle targets (their apps' open paths).
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: people list lines
 
 - **People list row lines (FP14.takeoffcraft.152).** `live_presence::{person_bits, person_line}` are `row()`'s second
