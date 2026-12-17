@@ -919,6 +919,8 @@ impl PdfView {
                 if close {
                     if let Some(typ) = self.field.pending_author.take() {
                         self.field_new(&typ);
+                    } else if let Some(text) = self.field.pending_reply.take() {
+                        self.field_reply(&text);
                     }
                 } else {
                     self.fdlg = Some(FDialog::AuthorPrompt { title, text, label, value, error });

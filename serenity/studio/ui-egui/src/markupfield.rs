@@ -36,6 +36,8 @@ pub struct FieldState {
     pub f_mine: bool,
     /// the record type waiting for the author prompt (`askAuthor`)
     pub pending_author: Option<String>,
+    /// the reply text waiting for the author prompt
+    pub pending_reply: Option<String>,
 }
 
 enum Act {
@@ -194,16 +196,30 @@ impl PdfView {
     pub fn field_new_offering_author(&mut self, typ: &str) {
         if self.tools.author.trim().is_empty() {
             self.field.pending_author = Some(typ.to_string());
-            self.fdlg = Some(crate::markupfind::FDialog::AuthorPrompt {
-                title: t0("dlg.author.title"),
-                text: t0("dlg.author.text"),
-                label: t0("dlg.author.name"),
-                value: String::new(),
-                error: String::new(),
-            });
+            self.ask_author_prompt();
             return;
         }
         self.field_new(typ);
+    }
+
+    /// `askAuthor()` before a reply when no author is set; then `field_reply`.
+    pub fn field_reply_offering_author(&mut self, text: &str) {
+        if self.tools.author.trim().is_empty() {
+            self.field.pending_reply = Some(text.to_string());
+            self.ask_author_prompt();
+            return;
+        }
+        self.field_reply(text);
+    }
+
+    fn ask_author_prompt(&mut self) {
+        self.fdlg = Some(crate::markupfind::FDialog::AuthorPrompt {
+            title: t0("dlg.author.title"),
+            text: t0("dlg.author.text"),
+            label: t0("dlg.author.name"),
+            value: String::new(),
+            error: String::new(),
+        });
     }
 
     pub fn field_new(&mut self, typ: &str) {
@@ -821,7 +837,7 @@ impl PdfView {
                     self.record_edit(&rec_edit_label(), p);
                 }
                 Act::Status(s) => self.field_status(&s),
-                Act::Reply(t) => self.field_reply(&t),
+                Act::Reply(t) => self.field_reply_offering_author(&t),
                 Act::Remove => self.field_remove_ask(),
                 Act::Arm(p) => {
                     self.field.placing = Some(p);
