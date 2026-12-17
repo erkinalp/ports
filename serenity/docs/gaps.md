@@ -62,6 +62,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Carbon state/preset tests, done (FP14.takeoffcraft.80).** `tests/carbon_state.rs` passes.
 - **Carbon factor import/export, done (FP14.takeoffcraft.79).** `takeoff.carbon import:PATH` (JSON/CSV overlay, LIMIT_ROWS,
   imported/skipped messages) and `takeoff.carbon table`; lib check clean. Open: a file-picker button in the dialog and
   item-selection links.

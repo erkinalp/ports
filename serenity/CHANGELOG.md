@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: carbon state tests
+
+- **Carbon state and preset tests (FP14.takeoffcraft.80).** `tests/carbon_state.rs` checks `set_carbon`/project
+  round-trip/clearing and the presence of the Metric 1:75/1:150 presets (32 total); 1 test passes.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: carbon factor import/export
 
 - **Carbon factor table import/export (FP14.takeoffcraft.79).** `takeoff.carbon import:PATH` reads a JSON or CSV factor
