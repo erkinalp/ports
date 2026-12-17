@@ -710,3 +710,39 @@ pub fn foreign_route(mode: &str, o: Option<&Value>, me: f64) -> Foreign {
         Foreign::Ignore
     }
 }
+
+/// What `route(step)` decides for this window.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum RouteDecision {
+    Local,
+    LocalOnly,
+    ReadonlyRollback,
+    Share,
+    Ignore,
+}
+
+/// `route(step)`'s decision for the class mode and whether a room is looked in / being helped in.
+pub fn route_mode(mode: &str, looking: bool, helping: bool) -> RouteDecision {
+    match mode {
+        "off" => RouteDecision::Local,
+        "host" if !looking => RouteDecision::LocalOnly,
+        "host" if !helping => RouteDecision::ReadonlyRollback,
+        "host" | "in" => RouteDecision::Share,
+        _ => RouteDecision::Ignore,
+    }
+}
+
+/// Whose room the shared edits belong to: this window when a student, else the looked-in room's client.
+pub fn shared_c(mode: &str, me: f64, looking_room_c: Option<f64>) -> f64 {
+    if mode == "in" { me } else { looking_room_c.unwrap_or(0.0) }
+}
+
+/// The direction this window sends: "s" from a student to the teacher, "t" from the teacher to a student.
+pub fn shared_dir(mode: &str) -> &'static str {
+    if mode == "in" { "s" } else { "t" }
+}
+
+/// Whether this window's own edits go into the shared model.
+pub fn help_active(mode: &str, helper_on: bool, helping: bool) -> bool {
+    if mode == "in" { helper_on } else { helping }
+}
