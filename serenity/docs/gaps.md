@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Camera switch value, done (FP14.markupcraft.106).** `cameras_setting`; 5 live_presence tests pass. Open: overlay/UI.
 - **Three.js camera view helpers, done (FP14.markupcraft.105).** `mat4_mul`/`three_to_screen`/`three_to_model`; 4 tests pass. Open: canvas attachment/UI.
 - **Live camera marker helper, done (FP14.markupcraft.104).** `camera_mark`/`cameras_on`; 3 tests pass. Open: canvas overlay/UI.
 - **Tool shortcut map, done (FP14.markupcraft.103).** `TOOL_KEYS`/`tool_for_key`; test passes. Open: keyboard handler/shell UI.
