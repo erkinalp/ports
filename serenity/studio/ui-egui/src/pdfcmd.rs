@@ -533,6 +533,7 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
         "markup.arc" => crate::markuparc::run(p, &name),
         "markup.issues" => crate::markupissues::run(p, &name),
         "markup.units" => p.units_act(&name),
+        "markup.notes" => p.notes_act(&name),
         "markup.record" => crate::markupfield::run(p, id, &name),
         "markup.sidecar" => match name.as_str() {
             "save" => {
