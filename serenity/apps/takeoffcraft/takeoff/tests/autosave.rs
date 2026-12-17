@@ -50,3 +50,22 @@ fn orphan_selection_keeps_newest_and_drops_old() {
     assert_eq!(keep[0].get("key").and_then(|v| v.as_str()), Some("b"));
     assert_eq!(drop.len(), 2);
 }
+
+#[test]
+fn memory_store_keeps_index_data_and_beats() {
+    use cc_takeoff::autosave::MemoryStore;
+    let mut s = MemoryStore::default();
+    s.put_index(json!({"key":"k1","app":"takeoff","session":"s","doc":"d"}));
+    s.put_data("k1", json!({"x": 1}));
+    s.put_data("other", json!(2));
+    assert_eq!(s.index("takeoff").len(), 1);
+    assert_eq!(s.index("other"), Vec::<serde_json::Value>::new());
+    assert_eq!(s.get_data("k1"), Some(json!({"x": 1})));
+    s.put_beat("takeoff", "s", 100.0);
+    assert_eq!(s.beats("takeoff").len(), 1);
+    s.del_beat("takeoff", "s");
+    assert!(s.beats("takeoff").is_empty());
+    s.del("k1");
+    assert!(s.index("takeoff").is_empty());
+    assert_eq!(s.get_data("k1"), None);
+}

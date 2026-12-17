@@ -154,3 +154,42 @@ pub fn orphans(records: &[Value], live: &[String], now: f64, keep_days: f64, kee
     }
     (keep, drop)
 }
+
+/// `memoryStore()`: the in-memory adapter (tests, or a page without IndexedDB). The IndexedDB adapter is the host's.
+#[derive(Default)]
+pub struct MemoryStore {
+    index: std::collections::BTreeMap<String, Value>,
+    data: std::collections::BTreeMap<String, Value>,
+    beats: std::collections::BTreeMap<String, Value>,
+}
+
+impl MemoryStore {
+    pub fn put_index(&mut self, rec: Value) {
+        if let Some(k) = rec.get("key").and_then(Value::as_str).map(str::to_string) {
+            self.index.insert(k, rec);
+        }
+    }
+    pub fn put_data(&mut self, key: &str, data: Value) {
+        self.data.insert(key.to_string(), data);
+    }
+    pub fn get_data(&mut self, key: &str) -> Option<Value> {
+        self.data.get(key).cloned()
+    }
+    pub fn del(&mut self, key: &str) {
+        self.index.remove(key);
+        self.data.remove(key);
+    }
+    /// The index records of one app, as the JS adapter's `index(app)` copies them.
+    pub fn index(&self, app: &str) -> Vec<Value> {
+        self.index.values().filter(|r| r.get("app").and_then(Value::as_str) == Some(app)).cloned().collect()
+    }
+    pub fn put_beat(&mut self, app: &str, session: &str, t: f64) {
+        self.beats.insert(format!("{app}:{session}"), json!({"app": app, "session": session, "beat": t}));
+    }
+    pub fn beats(&self, app: &str) -> Vec<Value> {
+        self.beats.values().filter(|b| b.get("app").and_then(Value::as_str) == Some(app)).cloned().collect()
+    }
+    pub fn del_beat(&mut self, app: &str, session: &str) {
+        self.beats.remove(&format!("{app}:{session}"));
+    }
+}
