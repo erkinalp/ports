@@ -446,6 +446,27 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             }
             Ok(())
         }
+        "takeoff.review" => {
+            let (k, rest) = name.as_str().split_once(':').unwrap_or((name.as_str(), ""));
+            match k {
+                "seen" => {
+                    p.takeoff.tk.mark_seen(rest);
+                }
+                "counts" => {
+                    let rc = cc_takeoff::estimate_signoff::review_counts(&p.takeoff.tk.state);
+                    p.takeoff.message = format!(
+                        "Reviewed {} of {} marks; {} no-rate lines; {}/{} pages empty.",
+                        rc.get("seen").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                        rc.get("marks").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                        rc.get("noRate").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                        rc.get("emptyPages").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                        rc.get("pages").and_then(|v| v.as_f64()).unwrap_or(0.0)
+                    );
+                }
+                other => return Err(format!("takeoff.review: unknown action {other} (seen:<mark id>, counts)")),
+            }
+            Ok(())
+        }
         "takeoff.signoff" => p.signoff_act(&name),
         "takeoff.units" => p.takeoff.takeoff_units_act(&name),
         "takeoff.arc" => {

@@ -3089,3 +3089,43 @@ impl Takeoff {
         Ok(true)
     }
 }
+
+impl Takeoff {
+    /// `markSeen(id)` (MW.446): a person saw this mark's figures while stepping through the review; not an undo step,
+    /// the sign-off stays. A changed mark is unseen again because its print differs.
+    pub fn mark_seen(&mut self, id: &str) -> bool {
+        if self.state.get("handover").is_some_and(|v| jv::truthy(Some(v))) {
+            return false;
+        }
+        let Some(m) = self.mark(id).cloned() else { return false };
+        let sig = crate::estimate_signoff::mark_sig(&m);
+        let same = self.state.get("reviewed").and_then(|r| r.get(id)).and_then(|v| v.as_str()).is_some_and(|s| s == sig);
+        if same {
+            return false;
+        }
+        if let Some(o) = self.state.as_object_mut() {
+            match o.get_mut("reviewed") {
+                Some(Value::Object(r)) => {
+                    r.insert(id.to_string(), Value::String(sig));
+                }
+                _ => {
+                    let mut r = Obj::new();
+                    r.insert(id.to_string(), Value::String(sig));
+                    o.insert("reviewed".into(), Value::Object(r));
+                }
+            }
+        }
+        self.version += 1.0;
+        true
+    }
+
+    /// `isSeen(m)`: the mark's current figures match the print a person saw.
+    pub fn is_seen(&self, m: &Value) -> bool {
+        let id = jv::to_string(m.get("id"));
+        self.state
+            .get("reviewed")
+            .and_then(|r| r.get(&id))
+            .and_then(|v| v.as_str())
+            .is_some_and(|s| s == crate::estimate_signoff::mark_sig(m))
+    }
+}

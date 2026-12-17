@@ -20,3 +20,22 @@ fn carbon_survives_the_project_and_can_be_cleared() {
     assert!(cc_takeoff::units::preset("m150").is_some());
     assert_eq!(cc_takeoff::units::PRESETS.len(), 32);
 }
+
+#[test]
+fn review_seen_tracks_the_mark_print() {
+    use cc_takeoff::model::Takeoff;
+    use serde_json::json;
+    let mut t = Takeoff::default();
+    let itv = json!({"name":"Door","type":"count","unit":"EA"});
+    let it = t.add_item(itv.as_object().unwrap()).unwrap().unwrap();
+    let sheet = "h:0";
+    t.set_scale(sheet, &json!({"key":"a1/4","label":"1/4\" = 1'-0\"","ratio":48.0}), None).unwrap();
+    let mv = json!({"item":it,"sheet":sheet,"kind":"count","pts":[[10.0,10.0]]});
+    let id = t.add_mark(mv.as_object().unwrap()).unwrap().unwrap();
+    let m = t.mark(&id).unwrap().clone();
+    assert!(!t.is_seen(&m));
+    assert!(t.mark_seen(&id));
+    assert!(t.is_seen(&m));
+    assert!(!t.mark_seen(&id), "second click is not a new print");
+    assert_eq!(t.state.get("reviewed").and_then(|r| r.get(&id)).and_then(|v| v.as_str()).is_some(), true);
+}
