@@ -384,3 +384,18 @@ pub fn clean_ocr_state(list: &Value, n_pages: f64) -> Vec<Value> {
 fn num_str(x: f64) -> String {
     num_to_string(x)
 }
+
+/// `localStorage['markupcraft.ocr']`'s key.
+pub const OCR_LS_KEY: &str = "markupcraft.ocr";
+
+/// `remembered()`: the stored `{langs}` cleaned, or None when absent/unreadable.
+pub fn remembered_langs(raw: Option<&str>) -> Option<Vec<Value>> {
+    let v: Value = serde_json::from_str(raw?).ok()?;
+    let langs = v.get("langs")?.as_array()?;
+    Some(clean_langs(&Value::Array(langs.clone())))
+}
+
+/// `remember(langs)`: the JSON text to store (`{"langs":[...]}`).
+pub fn remember_langs(langs: &[Value]) -> String {
+    json!({ "langs": langs }).to_string()
+}

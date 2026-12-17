@@ -5,7 +5,7 @@
 use cc_markup::geom::Affine;
 use cc_markup::json::stringify;
 use cc_markup::ocr::*;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 fn want(s: &str) -> Value {
     serde_json::from_str(s).unwrap_or(Value::Null)
@@ -141,4 +141,14 @@ fn the_ocr_words() {
         ))
     );
     assert!(clean_ocr_state(&Value::Null, 5.0).is_empty());
+}
+
+#[test]
+fn ocr_language_memory_round_trips() {
+    use cc_markup::ocr::{remember_langs, remembered_langs};
+    let langs = vec![json!("eng"), json!("tur")];
+    let text = remember_langs(&langs);
+    assert_eq!(remembered_langs(Some(&text)), Some(langs));
+    assert_eq!(remembered_langs(None), None);
+    assert_eq!(remembered_langs(Some("not json")), None);
 }
