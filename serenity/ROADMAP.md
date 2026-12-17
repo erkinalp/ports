@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.takeoffcraft.104: TakeoffCraft's workbook Page sizes sheet (`page_sizes_sheet`, `estimate_sheets_with_page_sizes`); export test passes.
 - 2026-12-17 FP14.takeoffcraft.103: TakeoffCraft's page-size row builder (`page_size_rows`); 4 pagesize tests pass.
 - 2026-12-17 FP14.takeoffcraft.102: TakeoffCraft's journal meta now sits beside the copy (JS shape); journal test passes.
 - 2026-12-17 FP14.takeoffcraft.101: TakeoffCraft's autosave live-session helper; 5 tests pass.
