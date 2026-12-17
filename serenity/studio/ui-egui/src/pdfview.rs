@@ -1234,12 +1234,14 @@ impl PdfView {
             }
             // f fits the page, +/=/- zoom about the view's centre, 3 toggles the 3D check view (keys-ui.js)
             let (f, w, plus, minus, three) = ui.input(|i| {
+                // keys-ui.js reaches these only when no command/meta and no Alt is held (Ctrl+F, Alt+3 do nothing)
+                let plain = !i.modifiers.command && !i.modifiers.alt;
                 (
-                    i.key_pressed(egui::Key::F),
-                    i.key_pressed(egui::Key::W),
-                    i.key_pressed(egui::Key::Plus) || i.key_pressed(egui::Key::Equals),
-                    i.key_pressed(egui::Key::Minus),
-                    i.key_pressed(egui::Key::Num3),
+                    plain && i.key_pressed(egui::Key::F),
+                    plain && i.key_pressed(egui::Key::W),
+                    plain && (i.key_pressed(egui::Key::Plus) || i.key_pressed(egui::Key::Equals)),
+                    plain && i.key_pressed(egui::Key::Minus),
+                    plain && i.key_pressed(egui::Key::Num3),
                 )
             });
             if f {
