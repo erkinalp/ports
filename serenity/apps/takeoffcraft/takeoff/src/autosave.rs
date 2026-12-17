@@ -3,6 +3,8 @@
 
 use serde_json::{Value, json};
 
+use crate::jv;
+
 pub const FORMAT: i64 = 1;
 pub const DB_NAME: &str = "cadcraft-autosave";
 pub const DB_VERSION: i64 = 1;
@@ -192,6 +194,104 @@ impl MemoryStore {
     pub fn del_beat(&mut self, app: &str, session: &str) {
         self.beats.remove(&format!("{app}:{session}"));
     }
+
+    /// `putBig(store, key, data, size)`: write a payload, split into parts when it is big. → the number of parts
+    /// (0 = written whole).
+    pub fn put_big(&mut self, key: &str, data: &Value, size: f64) -> usize {
+        self.put_big_with(key, data, size, SPLIT_AT, PART_BYTES)
+    }
+    /// `putBig` with its split thresholds given (tests).
+    pub fn put_big_with(&mut self, key: &str, data: &Value, size: f64, split_at: f64, part_bytes: f64) -> usize {
+        let Some(sp) = split_data(data, size, split_at, part_bytes) else {
+            self.put_data(key, data.clone());
+            return 0;
+        };
+        let parts = sp.get("parts").and_then(Value::as_array).cloned().unwrap_or_default();
+        for (i, part) in parts.iter().enumerate() {
+            self.put_data(&part_key(key, i), part.clone());
+        }
+        if let Some(marker) = sp.get("marker") {
+            self.put_data(key, marker.clone()); // the marker last: a record with a marker always has its parts
+        }
+        parts.len()
+    }
+    /// `getBig(store, key)`: a payload written whole or in parts (None = gone or a missing part), markers stripped.
+    pub fn get_big(&self, key: &str) -> Option<Value> {
+        let d = self.data.get(key)?.clone();
+        let Some(o) = d.as_object() else { return Some(d) };
+        let Some(n) = o.get("__parts").and_then(Value::as_f64).filter(|n| *n != 0.0) else { return Some(d) };
+        let field = o.get("__field").map_or_else(|| "undefined".to_string(), |f| jv::to_string(Some(f)));
+        let n = if n.is_finite() && n >= 0.0 && n.fract() == 0.0 && n <= 9_007_199_254_740_991.0 {
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let u = n as usize;
+            u
+        } else {
+            return None;
+        };
+        let mut all: Vec<Value> = Vec::new();
+        for i in 0..n {
+            let part = self.data.get(&part_key(key, i))?;
+            let Some(arr) = part.as_array() else { return None };
+            all.extend(arr.iter().cloned());
+        }
+        let mut out = o.clone();
+        out.insert(field, Value::Array(all));
+        out.remove("__parts");
+        out.remove("__field");
+        Some(Value::Object(out))
+    }
+    /// `delBig(store, key, n)`: its parts (n of them) then the key itself.
+    pub fn del_big(&mut self, key: &str, n: usize) {
+        for i in 0..n {
+            self.data.remove(&part_key(key, i));
+        }
+        self.del(key);
+    }
+    /// `delRecord(store, r)`: the index entry first (a copy is gone the moment it is not listed), then a journal's
+    /// changes (its segments, with the two extra for a change written just before a crash) and its base.
+    pub fn del_record(&mut self, r: &Value) {
+        if let Some(k) = jv::str(r.get("key")) {
+            self.del(k);
+        }
+        if !r.get("journal").is_some_and(|v| jv::truthy(Some(v))) {
+            return;
+        }
+        let big = r.get("bigSegs").and_then(Value::as_object);
+        let segs = count_of(r.get("segs")).saturating_add(2);
+        for i in 0..segs {
+            let n = big.and_then(|b| b.get(&i.to_string())).map_or(0, |v| count_of(Some(v)));
+            self.del_big(&seg_key(r, i), n);
+        }
+        self.del_big(&data_key(r), count_of(r.get("parts")));
+    }
+}
+
+/// A whole count in a record (`segs`, `parts`, `bigSegs`): 0 for anything else.
+fn count_of(v: Option<&Value>) -> usize {
+    let x = jv::num(v).unwrap_or(0.0);
+    if x.is_finite() && x > 0.0 && x.fract() == 0.0 && x <= 9_007_199_254_740_991.0 {
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let u = x as usize;
+        u
+    } else {
+        0
+    }
+}
+
+/// `dataKey(r)`: where a record's data lives (a journal's base carries its generation).
+pub fn data_key(r: &Value) -> String {
+    let key = jv::str(r.get("key")).unwrap_or("").to_string();
+    if r.get("journal").is_some_and(|v| jv::truthy(Some(v))) { format!("{key}@{}", jv::to_string(r.get("gen"))) } else { key }
+}
+
+/// `segKey(r, i)`: a journal change's key.
+pub fn seg_key(r: &Value, i: usize) -> String {
+    format!("{}#{i}", data_key(r))
+}
+
+/// `partKey(k, i)`: one part of a big payload.
+pub fn part_key(key: &str, i: usize) -> String {
+    format!("{key}~p{i}")
 }
 
 /// `liveSessions`'s heartbeat branch: this session plus every beat fresher than `stale` (when Web Locks are absent).

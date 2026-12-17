@@ -118,3 +118,60 @@ fn apply_interval_takes_the_setting_or_built_in_defaults() {
     let (d, m, c) = apply_interval(5000.0, 20000.0, None);
     assert_eq!((d, m, c), (DELAY, MAX_WAIT, true));
 }
+
+#[test]
+fn big_records_split_into_parts_and_rejoin() {
+    let mut s = MemoryStore::default();
+    let data = json!({"kind":"chunks","v":1,"chunks":[["a","xxxx"],["b","yyyy"],["c","zzzz"]],"head":1});
+    let n = s.put_big_with("k", &data, 100.0, 10.0, 16.0);
+    assert_eq!(n, 2);
+    assert_eq!(s.get_data("k").unwrap_or(json!(null)).get("__parts"), Some(&json!(2)));
+    assert!(s.get_data("k").unwrap_or(json!(null)).get("chunks").is_none());
+    assert_eq!(s.get_data("k~p0"), Some(json!([["a", "xxxx"], ["b", "yyyy"]])));
+    assert_eq!(s.get_data("k~p1"), Some(json!([["c", "zzzz"]])));
+    assert_eq!(s.get_big("k"), Some(data.clone()));
+    // a payload under the limit is written whole; getBig returns it as it is
+    assert_eq!(s.put_big("small", &json!({"x": 1}), 1.0), 0);
+    assert_eq!(s.get_big("small"), Some(json!({"x": 1})));
+    assert_eq!(s.get_big("missing"), None);
+    // a missing part means the copy is gone
+    s.put_data("k~p1", json!([]));
+    let mut s2 = MemoryStore::default();
+    s2.put_data("m", json!({"kind":"chunks","__parts":2,"__field":"chunks"}));
+    s2.put_data("m~p0", json!([["a", "x"]]));
+    assert_eq!(s2.get_big("m"), None);
+    // delBig removes the parts and the marker
+    s.del_big("k", 2);
+    assert_eq!(s.get_data("k"), None);
+    assert_eq!(s.get_data("k~p0"), None);
+    assert_eq!(s.get_data("k~p1"), None);
+}
+
+#[test]
+fn deleting_a_journal_record_removes_its_change_and_base_parts() {
+    let rec = json!({"key":"app:s:d","app":"app","session":"s","doc":"d","journal":true,"gen":2,"segs":1,"parts":1,"bigSegs":{"0":1}});
+    assert_eq!(data_key(&rec), "app:s:d@2");
+    assert_eq!(seg_key(&rec, 0), "app:s:d@2#0");
+    assert_eq!(part_key("k", 3), "k~p3");
+    let mut s = MemoryStore::default();
+    s.put_index(rec.clone());
+    let dk = data_key(&rec);
+    s.put_data(&dk, json!({"kind":"chunks","chunks":[]}));
+    s.put_data(&part_key(&dk, 0), json!([["a", "x"]]));
+    let sk = seg_key(&rec, 0);
+    s.put_data(&sk, json!({"kind":"chunks-delta","set":[],"del":[]}));
+    s.put_data(&part_key(&sk, 0), json!([["b", "y"]]));
+    // a plain record deletes only its index entry and data
+    let plain = json!({"key":"app:s:p","app":"app","session":"s","doc":"p"});
+    s.put_index(plain.clone());
+    s.put_data("app:s:p", json!({"x": 1}));
+    s.del_record(&plain);
+    assert_eq!(s.get_data("app:s:p"), None);
+    // the journal: index entry, seg 0 (parts 1) and the base (parts 1)
+    s.del_record(&rec);
+    assert!(s.index("app").is_empty());
+    assert_eq!(s.get_data(&dk), None);
+    assert_eq!(s.get_data(&part_key(&dk, 0)), None);
+    assert_eq!(s.get_data(&sk), None);
+    assert_eq!(s.get_data(&part_key(&sk, 0)), None);
+}
