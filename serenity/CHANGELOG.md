@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class tick helper
+
+- **Class tick helper (FP14.markupcraft.205).** `markupclass::class_tick` exposes the 1 s tick decisions from the class
+  UI state; lib check clean. Open: live-session timer wiring.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class sealed wire helpers
 
 - **Class sealed wire helpers (FP14.markupcraft.204).** `random_bytes`, `seal_json`/`open_json` (msgpack + XChaCha20-Poly1305),
