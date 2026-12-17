@@ -1091,6 +1091,51 @@ impl PdfView {
                 }
             }
         }
+        // the single-key tool shortcuts (keys-ui.js): v select, l linear, a area, o circle, x cut-out, c count,
+        // s auto count — no modifier, not typing, no open type-in
+        if !typing && self.mode == "takeoff" && self.takeoff.snap.typein.is_none() && !ui.input(|i| i.modifiers.command || i.modifiers.alt)
+        {
+            let key = ui.input(|i| {
+                for (k, n) in [
+                    (egui::Key::V, "v"),
+                    (egui::Key::L, "l"),
+                    (egui::Key::A, "a"),
+                    (egui::Key::O, "o"),
+                    (egui::Key::X, "x"),
+                    (egui::Key::C, "c"),
+                    (egui::Key::S, "s"),
+                ] {
+                    if i.key_pressed(k) {
+                        return Some(n);
+                    }
+                }
+                None
+            });
+            if let Some(tool) = key.and_then(cc_takeoff::keys_ui::tool_key) {
+                match tool {
+                    "select" => {
+                        self.takeoff.set_tool("select");
+                    }
+                    "linear" | "area" | "count" => {
+                        if self.takeoff.ensure_kind(tool) {
+                            self.takeoff.set_tool("draw");
+                        }
+                    }
+                    "circle" => {
+                        self.takeoff.set_tool("circle");
+                    }
+                    "cutout" => {
+                        self.takeoff.set_tool("cutout");
+                    }
+                    "autocount" => {
+                        if self.takeoff.ensure_kind("count") {
+                            self.takeoff.ac_tool = true;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
         if !typing && self.mode != "takeoff" {
             // Ctrl+C / X / V (egui hands them over as events), Ctrl+Shift+V pastes in place, Ctrl+D duplicates, Ctrl+A
             let (copy, cut, paste, shift, dup, all) = ui.input(|i| {

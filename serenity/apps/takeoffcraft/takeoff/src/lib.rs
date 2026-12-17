@@ -70,6 +70,7 @@ pub mod input_mouse;
 pub mod journal;
 pub mod junctions;
 pub mod jv;
+pub mod keys_ui;
 pub mod lasso_core;
 pub mod learn;
 pub mod learn_apply;
