@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: private-notes blob helpers
+
+- **Private-notes base64/cleanBlob (FP14.markupcraft.85).** `private_notes.rs` ports `toB64`, `fromB64` and `cleanBlob`
+  (format/version/it range, base64 alphabet, 16-byte salt, 12-byte iv); node-oracle test passes. Open: PBKDF2/AES-GCM
+  sealing and the keychain/IndexedDB store (host crypto).
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: classroom wire helpers
 
 - **Classroom protocol helpers (FP14.markupcraft.84).** `live_classroom.rs` ports the host-free constants, `room_of`,
