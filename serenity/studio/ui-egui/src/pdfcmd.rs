@@ -426,7 +426,38 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
                 "block" => p.takeoff.cad.count.block = Some(rest.to_string()),
                 "text" => p.takeoff.cad.count.text = rest.to_string(),
                 "target" => p.takeoff.cad.count.target = rest.to_string(),
-                other => return Err(format!("takeoff.cad: unknown action {other} (open, close, tab, scope, block, text, target)")),
+                "layer" => {
+                    let (layer, val) = rest.rsplit_once(':').ok_or("takeoff.cad: layer:<name>:on|off|reset")?;
+                    let on = match val {
+                        "on" | "true" | "1" => Some(true),
+                        "off" | "false" | "0" => Some(false),
+                        "reset" => None,
+                        _ => return Err("takeoff.cad: layer = <name>:on|off|reset".into()),
+                    };
+                    p.set_cad_layer(layer, on)?;
+                }
+                "layers" => {
+                    if rest != "reset" {
+                        return Err("takeoff.cad: layers = reset".into());
+                    }
+                    let names: Vec<String> = p
+                        .cur
+                        .cad
+                        .as_ref()
+                        .and_then(|s| s.get("cad"))
+                        .and_then(|c| c.get("layerOverride"))
+                        .and_then(|o| o.as_object())
+                        .map(|o| o.keys().cloned().collect())
+                        .unwrap_or_default();
+                    for n in names {
+                        p.set_cad_layer(&n, None)?;
+                    }
+                }
+                other => {
+                    return Err(format!(
+                        "takeoff.cad: unknown action {other} (open, close, tab, scope, block, text, target, layer, layers)"
+                    ));
+                }
             }
             Ok(())
         }

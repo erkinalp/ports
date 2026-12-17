@@ -119,3 +119,41 @@ fn add_counted_makes_the_item_and_its_marks_in_one_undo_step() {
     let out3 = t.add_counted(None, Some(&create), &[], "x").unwrap_or(Value::Null);
     assert_eq!(out3.get("item"), Some(&Value::Null));
 }
+
+#[test]
+fn shapes_inside_blocks_are_limited_to_the_sheet_and_layers_toggle() {
+    use cc_takeoff::cadset::layer_shown;
+    let s = set();
+    let mut d = CountDialog::new();
+    d.tab = "shape".into();
+    d.shape_layer = "E-LITE".into();
+    d.shape_type = "CIRCLE".into();
+    d.inside = true;
+    d.scope = "drawing".into();
+    let all = d.count(&s, 0).unwrap_or(Value::Null);
+    assert_eq!(jv::num(all.get("total")), Some(4.0), "the 3 circles on E-LITE plus the one inside the block");
+    d.scope = "sheet".into();
+    let sheet = d.count(&s, 0).unwrap_or(Value::Null);
+    assert!(jv::num(sheet.get("total")).unwrap_or(0.0) <= 4.0, "the sheet only counts what it shows");
+    // the layer panel
+    let names = layer_names(&s, 0);
+    assert!(names.iter().any(|n| n == "E-LITE") && names.iter().any(|n| n == "A-WALL"));
+    let counts = layer_counts(&s, 0);
+    assert!(counts.iter().any(|c| jv::str(c.get("name")) == Some("E-LITE") && jv::num(c.get("count")).unwrap_or(0.0) > 0.0));
+    assert!(file_hidden(&s, "A-HIDDEN"));
+    assert!(!file_hidden(&s, "A-WALL"));
+    let cad = |v: &Value| v.get("cad").cloned().unwrap_or(Value::Null);
+    assert!(!layer_shown(&cad(&s), "A-HIDDEN"));
+    let hid = set_layer_override(&s, "A-HIDDEN", Some(true));
+    assert!(layer_shown(&cad(&hid), "A-HIDDEN"));
+    let back = set_layer_override(&hid, "A-HIDDEN", None);
+    assert!(!layer_shown(&cad(&back), "A-HIDDEN"));
+    let off = set_layer_override(&s, "E-LITE", Some(false));
+    assert!(!layer_shown(&cad(&off), "E-LITE"));
+    assert!(layer_shown(&cad(&s), "E-LITE"), "the original set is not changed");
+    assert_eq!(file_state(&s, "A-HIDDEN"), "off");
+    assert_eq!(file_state(&s, "K-OLD"), "frozen");
+    assert_eq!(file_state(&s, "A-WALL"), "");
+    assert!(!has_override(&s, "E-LITE"));
+    assert!(has_override(&off, "E-LITE"));
+}

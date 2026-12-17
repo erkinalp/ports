@@ -1334,6 +1334,7 @@ impl PdfView {
         let key = self.takeoff.sheet(self.page);
         let uu = self.cur.pages.get(self.page).map_or(1.0, |p| p.user_unit);
         let size = self.cur.pages.get(self.page).map(page_size_of);
+        self.takeoff_cad_layers(ui, t);
         self.takeoff.panel(ui, t, &key, uu, size.as_ref());
         self.takeoff.bids_row(ui, t);
         self.signoff_row(ui, t);

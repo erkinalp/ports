@@ -131,7 +131,14 @@ impl CountDialog {
                         set.get("cad").and_then(|c| c.get("model")).map_or(Value::Null, |m| json!({ "model": m }))
                     } else { Value::Null },
                 });
-                Some(cadcount::count_shapes(&mut ix, &refs, &q))
+                if self.inside && self.scope != "drawing" {
+                    // inside blocks: only what this sheet shows (cadcount-ui's accept: placeRef visible on the sheet)
+                    let visible: Vec<String> = refs.iter().map(|r| jv::stringify(r)).collect();
+                    let accept = |r: &Value| visible.iter().any(|k| *k == jv::stringify(r));
+                    Some(cadcount::count_shapes_with(&mut ix, &refs, &q, Some(&accept)))
+                } else {
+                    Some(cadcount::count_shapes(&mut ix, &refs, &q))
+                }
             }
             "text" => {
                 let text = self.text.trim();
@@ -187,4 +194,106 @@ impl CountDialog {
     pub fn marks_of(tk: &Value, item: &str) -> Vec<Value> {
         jv::arr(tk.get("marks")).map(|m| m.iter().filter(|x| jv::str(x.get("item")) == Some(item)).cloned().collect()).unwrap_or_default()
     }
+}
+
+/// The layer panel's rows: the drawing's layers plus the layers the sheet's objects use, sorted naturally.
+pub fn layer_names(set: &Value, sheet_index: usize) -> Vec<String> {
+    let cad = set.get("cad").unwrap_or(&Value::Null);
+    let layers = cad
+        .get("drawing")
+        .and_then(|d| d.get("layers"))
+        .and_then(Value::as_array)
+        .or_else(|| cad.get("layers").and_then(Value::as_array))
+        .cloned()
+        .unwrap_or_default();
+    let mut names: Vec<String> = Vec::new();
+    for l in &layers {
+        let name = jv::str(l.get("name")).unwrap_or("").to_string();
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    for c in layer_counts(set, sheet_index) {
+        let name = jv::str(c.get("name")).unwrap_or("").to_string();
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names.sort_by(|a, b| crate::collate::locale_compare(a, b).partial_cmp(&0.0).unwrap_or(std::cmp::Ordering::Equal));
+    names
+}
+
+/// `counts`: how many of the sheet's visible objects sit on each layer.
+pub fn layer_counts(set: &Value, sheet_index: usize) -> Vec<Value> {
+    let ix = CountDialog::index(set);
+    let refs = CountDialog::refs(set, &ix, sheet_index, "sheet");
+    let mut counts: Vec<(String, usize)> = Vec::new();
+    for r in &refs {
+        let l = jv::str(r.get("layer")).unwrap_or("").to_string();
+        match counts.iter_mut().find(|(name, _)| *name == l) {
+            Some((_, n)) => *n = n.saturating_add(1),
+            None => counts.push((l, 1)),
+        }
+    }
+    counts.iter().map(|(name, n)| json!({ "name": name, "count": *n as f64 })).collect()
+}
+
+/// Is the layer hidden by the file itself (off or frozen), before the layer panel's override?
+pub fn file_hidden(set: &Value, name: &str) -> bool {
+    let cad = set.get("cad").unwrap_or(&Value::Null);
+    let layers =
+        cad.get("drawing").and_then(|d| d.get("layers")).and_then(Value::as_array).or_else(|| cad.get("layers").and_then(Value::as_array));
+    if let Some(layers) = layers
+        && let Some(l) = layers.iter().rev().find(|l| jv::str(l.get("name")) == Some(name))
+    {
+        let on = jv::truthy(l.get("on"));
+        let plot = !matches!(l.get("plot"), Some(Value::Bool(false)));
+        return !(on && plot);
+    }
+    false
+}
+
+/// What the file says about a layer for the panel's state line: `frozen`, `off`, or `""`.
+pub fn file_state(set: &Value, name: &str) -> &'static str {
+    let tb =
+        set.get("cad").and_then(|c| c.get("model")).and_then(|m| m.get("tables")).and_then(|t| t.get("layers")).and_then(Value::as_array);
+    if let Some(ls) = tb
+        && let Some(l) = ls.iter().rev().find(|l| jv::str(l.get("name")) == Some(name))
+    {
+        if jv::truthy(l.get("frozen")) {
+            return "frozen";
+        }
+        if jv::truthy(l.get("off")) {
+            return "off";
+        }
+    }
+    if file_hidden(set, name) { "off" } else { "" }
+}
+
+/// Does the set carry a layer override for `name` (`changed here`)?
+pub fn has_override(set: &Value, name: &str) -> bool {
+    set.get("cad").and_then(|c| c.get("layerOverride")).and_then(Value::as_object).is_some_and(|o| o.contains_key(name))
+}
+
+/// Set (Some(on)) or clear (None) a layer's panel override (`cad.layerOverride`), returning the new set. A layer
+/// whose panel choice equals the file's own state has no override.
+pub fn set_layer_override(set: &Value, name: &str, on: Option<bool>) -> Value {
+    let mut out = set.clone();
+    let Some(o) = out.as_object_mut() else { return out };
+    let Some(cad) = o.get_mut("cad").and_then(Value::as_object_mut) else { return out };
+    let ov = cad.entry("layerOverride".to_string()).or_insert_with(|| Value::Object(Map::new()));
+    if !ov.is_object() {
+        *ov = Value::Object(Map::new());
+    }
+    if let Some(m) = ov.as_object_mut() {
+        match on {
+            Some(b) => {
+                m.insert(name.to_string(), Value::Bool(b));
+            }
+            None => {
+                m.remove(name);
+            }
+        }
+    }
+    out
 }

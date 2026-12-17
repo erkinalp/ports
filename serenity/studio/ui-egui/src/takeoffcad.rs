@@ -47,6 +47,12 @@ impl Default for CadUi {
 }
 
 impl CadUi {
+    /// Forget the cached catalog/count/plan (the drawing's layers changed).
+    pub fn invalidate(&mut self) {
+        self.cat_key.clear();
+        self.sig.clear();
+    }
+
     /// Recompute the cached catalog, hidden layers, count, plan and default name when the dialog's state changed.
     fn refresh(&mut self, set: &Value, tk_state: &Value, page: usize) {
         let key = format!("{}:{page}", self.count.scope);
@@ -81,6 +87,103 @@ impl CadUi {
 }
 
 impl PdfView {
+    /// The layer panel's choice on the open drawing: set (`Some(on)`) or clear (`None`) the layer's override, redraw
+    /// its sheets with `cad_sheets_pdf` and keep the file's takeoff sheet keys (its hash).
+    pub fn set_cad_layer(&mut self, name: &str, on: Option<bool>) -> Result<(), String> {
+        let Some(set) = self.cur.cad.clone() else { return Err(t("cad.count.needs")) };
+        let set2 = cc_takeoff::cad_ui::set_layer_override(&set, name, on);
+        let n = set2.get("cad").and_then(|c| c.get("sheets")).and_then(Value::as_array).map_or(0, Vec::len);
+        let indexes: Vec<usize> = (0..n).collect();
+        let made = cc_io_takeoff::cadpdf::cad_sheets_pdf(&set2, &indexes);
+        let doc = cc_io_takeoff::pdfread::open(&made.bytes)?;
+        let pages = cc_io_takeoff::pdfread::pages(&doc);
+        if pages.len() != self.cur.pages.len() {
+            return Err("takeoff.cad: the drawing's sheets changed".into());
+        }
+        let keep = self.cur.doc.hash.clone();
+        self.cur.doc = doc;
+        self.cur.doc.hash = keep;
+        self.cur.pages = pages;
+        self.cur.bytes = std::sync::Arc::new(made.bytes);
+        self.cur.cad = Some(set2);
+        self.tex = None;
+        self.takeoff.cad.invalidate();
+        Ok(())
+    }
+
+    /// The drawing's layers panel (`layers-ui.js`): the layers of the open DWG / DXF, on and off, the file's own
+    /// choice respected; a layer whose panel choice equals the file's state carries no override.
+    pub fn takeoff_cad_layers(&mut self, ui: &mut egui::Ui, tok: &crate::theme::Tokens) {
+        let Some(set) = self.cur.cad.clone() else { return };
+        let page = self.page;
+        let names = cc_takeoff::cad_ui::layer_names(&set, page);
+        let counts = cc_takeoff::cad_ui::layer_counts(&set, page);
+        let mut changes: Vec<(String, Option<bool>)> = Vec::new();
+        egui::CollapsingHeader::new(RichText::new(t("cad.layers")).strong().family(crate::theme::bold_family()))
+            .id_salt("tk_cad_layers")
+            .default_open(false)
+            .show(ui, |ui| {
+                ui.label(RichText::new(t("cad.layers.title")).small().color(tok.text_dim));
+                ui.horizontal(|ui| {
+                    if ui.small_button(t("cad.layers.showall")).clicked() {
+                        for n in &names {
+                            if !cc_takeoff::cadset::layer_shown(&set, n) {
+                                changes.push((n.clone(), Some(true)));
+                            }
+                        }
+                    }
+                    let any = names.iter().any(|n| cc_takeoff::cad_ui::has_override(&set, n));
+                    if ui.add_enabled(any, egui::Button::new(t("cad.layers.reset"))).clicked() {
+                        for n in &names {
+                            if cc_takeoff::cad_ui::has_override(&set, n) {
+                                changes.push((n.clone(), None));
+                            }
+                        }
+                    }
+                });
+                ui.label(RichText::new(t("cad.layers.note")).small().color(tok.text_dim));
+                egui::ScrollArea::vertical().max_height(180.0).show(ui, |ui| {
+                    for n in &names {
+                        let shown = cc_takeoff::cadset::layer_shown(&set, n);
+                        let cnt = counts
+                            .iter()
+                            .find(|x| jv::str(x.get("name")) == Some(n.as_str()))
+                            .map(|x| jv::num(x.get("count")).unwrap_or(0.0))
+                            .unwrap_or(0.0);
+                        let state = cc_takeoff::cad_ui::file_state(&set, n);
+                        let mut words: Vec<String> = Vec::new();
+                        if state == "frozen" {
+                            words.push(t("cad.layers.frozen"));
+                        } else if state == "off" {
+                            words.push(t("cad.layers.off"));
+                        }
+                        if cc_takeoff::cad_ui::has_override(&set, n) {
+                            words.push(t("cad.layers.here"));
+                        }
+                        let mut label = n.clone();
+                        if cnt > 0.0 {
+                            label.push_str(&format!("  ·  {}", cc_takeoff::i18n::tn("cad.layers.n", cnt)));
+                        }
+                        if !words.is_empty() {
+                            label.push_str(&format!("  ({})", words.join(", ")));
+                        }
+                        let mut c = shown;
+                        if ui.checkbox(&mut c, label).changed() {
+                            let hidden = cc_takeoff::cad_ui::file_hidden(&set, n);
+                            let on = if c == !hidden { None } else { Some(c) };
+                            changes.push((n.clone(), on));
+                        }
+                    }
+                });
+            });
+        for (n, on) in changes {
+            if let Err(e) = self.set_cad_layer(&n, on) {
+                self.takeoff.message = e;
+                break;
+            }
+        }
+    }
+
     /// The dialog, called from the Takeoff panel each frame; closed at once when the open file is not a drawing.
     pub fn takeoff_cad_dialog(&mut self, ctx: &egui::Context, tok: &crate::theme::Tokens) {
         if !self.takeoff.cad.open {
