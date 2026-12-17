@@ -227,3 +227,55 @@ pub fn ease(shown: Option<&[f64]>, target: Option<&[f64]>, dt: f64, tau: f64) ->
 pub fn presence_fields(v: Value) -> Map<String, Value> {
     v.as_object().cloned().unwrap_or_default()
 }
+
+/// `live-presence.js` camera markers (MW.210): their `vw` is where they look from and at.
+pub const CAMERAS_KEY: &str = "cc-live-cameras";
+pub const CAM_LINE: f64 = 34.0;
+pub const CAM_HIT: f64 = 26.0;
+pub const CAM_SAME: f64 = 0.05;
+
+/// The "Show cameras" switch: on unless the stored value is "0".
+pub fn cameras_on(stored: Option<&str>) -> bool {
+    stored != Some("0")
+}
+
+/// Where someone's camera shows in this window: `{ at, dir, line }` or null (not a 3D view, another space, behind this
+/// camera, off the view, or so close to our own eye that it would sit in our face).
+pub fn camera_mark(p: &Value, here: &str, to_screen: &dyn Fn(&[f64]) -> Option<[f64; 2]>, w: f64, h: f64, own: Option<&Value>) -> Value {
+    let Some(v) = p.get("vw") else { return Value::Null };
+    if v.get("k").and_then(Value::as_str) != Some("3d") || p.get("sp").and_then(Value::as_str) != Some(here) {
+        return Value::Null;
+    }
+    let arr3 = |v: &Value, k: &str| -> Option<[f64; 3]> {
+        let a = v.get(k)?.as_array()?;
+        (a.len() == 3)
+            .then(|| [a[0].as_f64().unwrap_or(f64::NAN), a[1].as_f64().unwrap_or(f64::NAN), a[2].as_f64().unwrap_or(f64::NAN)])
+            .filter(|x| x.iter().all(|n| n.is_finite()))
+    };
+    let Some(e) = arr3(v, "e") else { return Value::Null };
+    let Some(t) = arr3(v, "t") else { return Value::Null };
+    if let Some(own) = own.filter(|o| o.get("k").and_then(Value::as_str) == Some("3d"))
+        && let (Some(oe), Some(ot)) = (arr3(own, "e"), arr3(own, "t"))
+    {
+        let d = ((oe[0] - ot[0]).powi(2) + (oe[1] - ot[1]).powi(2) + (oe[2] - ot[2]).powi(2)).sqrt();
+        let near = ((e[0] - oe[0]).powi(2) + (e[1] - oe[1]).powi(2) + (e[2] - oe[2]).powi(2)).sqrt();
+        if near <= d * CAM_SAME {
+            return Value::Null;
+        }
+    }
+    let Some(at) = to_screen(&e) else { return Value::Null };
+    if !(at[0].is_finite() && at[1].is_finite()) || at[0] < 0.0 || at[1] < 0.0 || at[0] > w || at[1] > h {
+        return Value::Null;
+    }
+    for k in [1.0, 0.5, 0.25, 0.1, 0.02] {
+        let q = [e[0] + (t[0] - e[0]) * k, e[1] + (t[1] - e[1]) * k, e[2] + (t[2] - e[2]) * k];
+        let Some(q) = to_screen(&q).filter(|q| q[0].is_finite() && q[1].is_finite()) else { continue };
+        let (dx, dy) = (q[0] - at[0], q[1] - at[1]);
+        let n = (dx * dx + dy * dy).sqrt();
+        if n < 2.0 {
+            break;
+        }
+        return json!({"at": at, "dir": [dx / n, dy / n], "line": if k == 1.0 { CAM_LINE.min(n) } else { CAM_LINE }});
+    }
+    json!({"at": at, "dir": Value::Null, "line": 0.0})
+}

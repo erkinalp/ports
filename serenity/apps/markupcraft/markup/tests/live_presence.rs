@@ -49,3 +49,19 @@ fn follow_view_helpers_follow_the_js() {
     assert_eq!(ago_key(120000.0), ("live.class.edited_min".to_string(), Some(2.0)));
     assert_eq!(ago_key(7200000.0), ("live.class.edited_h".to_string(), Some(2.0)));
 }
+
+#[test]
+fn camera_mark_shows_other_eyes() {
+    use cc_markup::live_presence::*;
+    let id = |p: &[f64]| Some([p[0], p[1]]);
+    let p = serde_json::json!({"sp":"s1","vw":{"k":"3d","e":[10.0,20.0,30.0],"t":[100.0,20.0,30.0]}});
+    let m = camera_mark(&p, "s1", &id, 800.0, 600.0, None);
+    assert_eq!(m.get("at"), Some(&serde_json::json!([10.0, 20.0])));
+    assert_eq!(m.get("line").and_then(|v| v.as_f64()), Some(34.0));
+    let d = m.get("dir").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+    assert!((d[0].as_f64().unwrap_or(0.0) - 1.0).abs() < 1e-9);
+    assert!(camera_mark(&p, "other", &id, 800.0, 600.0, None).is_null());
+    assert!(!cameras_on(Some("0")) && cameras_on(None));
+    let own = serde_json::json!({"k":"3d","e":[10.0,20.0,30.0],"t":[100.0,20.0,30.0]});
+    assert!(camera_mark(&p, "s1", &id, 800.0, 600.0, Some(&own)).is_null());
+}
