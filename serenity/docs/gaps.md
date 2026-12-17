@@ -62,6 +62,8 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Review bar unseen marks, done (FP14.takeoffcraft.86).** `next_flag`/`flag_count` include unseen marks (not under
+  handover) and `next_flag` calls `mark_seen`; lib check clean.
 - **Review-seen model, done (FP14.takeoffcraft.85).** `mark_seen`/`is_seen` and `takeoff.review seen/counts`; test
   passes. Open: the review bar in the comparison panel.
 - **Temperature field, done (FP14.takeoffcraft.84).** `units::parse_temp`/`format_temp` and `item_field("temp")`

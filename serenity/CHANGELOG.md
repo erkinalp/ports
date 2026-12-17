@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: review bar includes unseen marks
+
+- **Review bar / next flag (FP14.takeoffcraft.86).** `next_flag` and `flag_count` now include marks nobody has seen yet
+  (unless the takeoff is a read-only handover), and `next_flag` marks the shown mark seen via `Takeoff::mark_seen`,
+  matching compare-ui's `toCheck`/`nextFlag`. `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: review-seen model
 
 - **Review-seen model and commands (FP14.takeoffcraft.85).** `Takeoff::mark_seen`/`is_seen` store the FNV print of a
