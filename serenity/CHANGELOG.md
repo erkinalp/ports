@@ -4,6 +4,14 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: carbon panel
+
+- **Carbon dialog (FP14.takeoffcraft.78).** `takeoffcarbon.rs` renders the embodied-carbon total, counted lines with a
+  per-line factor picker, left-out lines with reasons, the A4/A5 module switches and CSV/price-table exports;
+  `takeoff.carbon` adds `open`/`close`/`module:<a4|a5>:on|off`/`pick:<item>:<rowId|none>` and the panel requests
+  exports through the PdfView outbox; the `eg14.*`/`eg17.*`/`eg51.*` EN/ES keys were added. `cargo check -p
+  cc-ui-egui --lib` clean. Open: factor-table import UI and item-selection links.
+
 ## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: carbon state and exports
 
 - **Carbon choices in the project and export commands (FP14.takeoffcraft.77).** `read_project`/`project_json` keep the

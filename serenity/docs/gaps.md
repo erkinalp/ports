@@ -62,6 +62,9 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Carbon panel, done (FP14.takeoffcraft.78).** `takeoffcarbon.rs` (total, lines, factor picker, left lines, module
+  switches, CSV/price-table exports) and `takeoff.carbon open/close/module/pick`; EN/ES keys; lib check clean. Open:
+  factor-table import UI and item-selection links.
 - **Carbon state and export commands, done (FP14.takeoffcraft.77).** `model::read_project`/`project_json` keep
   `carbon`, `Takeoff::set_carbon` and `takeoff.carbon` (`set`, `clear`, `csv`, `price-csv`); lib check clean. Open: the
   carbon panel UI and factor-table import UI.
