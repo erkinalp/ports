@@ -4363,6 +4363,123 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   is laid over the frozen 0.5 files. Masses and zoning save in `civilcraft.json`; `civil.mass` and `civil.zone` edit
   and check them (one undo step each), the left panel lists them, and `mass.*` / `zone.*` script ops let the parity
   harness drive them. 6 tests port the JS test's massing and zoning sections.
+## 2026-12-14 — DetailCraft 0.14.0 forward-port
+
+- `FP14.detailcraft.76`: frame plate/floor shell solve: prepareShell, runShellSet, combineShell, plateCentre, plateNodeResults, shell dispatch and second-order-plates warning.
+- `FP14.detailcraft.75`: frame plate shell element (plate.js): MITC4 bending/shear, incompatible-mode membrane, resultants.
+- `FP14.detailcraft.74`: app/fem hinge plasticOf/rectsMoment/gauge (0.9 SU.1056).
+- `FP14.detailcraft.73`: app/fem stories/masses/drifts (0.9 SU.1056).
+- `FP14.detailcraft.72`: frame-solve second-order analysis (P-Delta pieces, axial iteration, mapped results) (0.9 SU.1056).
+- `FP14.detailcraft.71`: frame-concrete driftRows (seismic drift check rows) (0.8 SU.1056).
+- `FP14.detailcraft.70`: plate-solve storyDrifts and frame-concrete rayleighPeriods (0.8 SU.1056); G_ACC fixed to 9.80665.
+- `FP14.detailcraft.69`: frame-concrete floorWeights from cases (0.8 SU.1056).
+- `FP14.detailcraft.68`: frame-solve solveFrame first order cases/combinations (0.9/0.10).
+- `FP14.detailcraft.67`: frame-solve runSet/totals/solve_case (one case, first order) (0.9/0.10).
+- `FP14.detailcraft.66`: frame-solve prepare (member matrices, dofs, banded Cholesky) (0.9/0.10).
+- `FP14.detailcraft.65`: frame-solve eigSym3 and banded Cholesky solveBand (0.9/0.10).
+- `FP14.detailcraft.64`: frame-solve loadSet (node forces + member load pieces) (0.9/0.10).
+- `FP14.detailcraft.63`: frame-solve static condensation, condensed loads and RCM ordering (0.9/0.10).
+- `FP14.detailcraft.62`: frame-solve localK and geometric stiffness addGeometric (0.9 SU.1056).
+- `FP14.detailcraft.61`: frame-solve equivalentLoads and local load pieces (0.9/0.10).
+- `FP14.detailcraft.60`: frame-concrete problemsOf (RC fail/partial and seismic drift problems) (0.8 SU.1056).
+- `FP14.detailcraft.59`: loads-sources catalogue (DATE_READ/SOURCES/UNCONFIRMED) (0.9 SU.1056b).
+- `FP14.detailcraft.58`: frame-concrete seismicCases from ELF on diaphragms (0.8 SU.1056).
+- `FP14.detailcraft.57`: frame-concrete rcOf (form bars/ties -> cleanRc) (0.8 SU.1056).
+- `FP14.detailcraft.56`: rc-design checkRcFrame (ACI 318-19 beam/column/shear checks) and section setup.
+- `FP14.detailcraft.55`: rc-design cleanRc and magnifyNonSway (0.8 SU.1056 step 3).
+- `FP14.detailcraft.54`: plate-model convexQuad/cleanPlates/cleanDiaphragms/cleanAreaLoad + cleanFrame wiring (0.8 SU.1056).
+- `FP14.detailcraft.53`: frame-concrete cleanConcrete/material/stiffness/diaphragms/suggestFloors (0.8 SU.1056).
+- `FP14.detailcraft.52`: frame-model axesOf/memberAxes and total-load shares/expansion (0.6 LC.4).
+- `FP14.detailcraft.51`: frame-model cleanFrame, cleanShape and cleanLoad (0.6 LC.4).
+- `FP14.detailcraft.50`: frame-model section properties + analysis analysedLength/sectionsOf (0.6 LC.4).
+- `FP14.detailcraft.49`: joint-check jointDesc/checkOne/checkAll (0.13 FX.745).
+- `FP14.detailcraft.48`: EN joint checkConnection and connection sub-checks (0.13 FX.745).
+- `FP14.detailcraft.47`: EN 1993-1-8 joint resistances (0.13 FX.745): bolts, plates, welds, concrete bases.
+- `FP14.detailcraft.46`: frame design checkFrame driver (0.7 SU.878): member setup and AISC/EN/hollow member checks.
+- `FP14.detailcraft.45`: frame-solve diagram helpers and member extremes (0.9/0.10).
+- `FP14.detailcraft.44`: joint-check adapter helpers (0.13 FX.745): design settings, typed forces, EN values.
+- `FP14.detailcraft.43`: hollow-section checks (0.10 SU.1811): RHS/SHS/CHS AISC and EN resistances.
+- `FP14.detailcraft.42`: EN 1993-1-1 I-shape member checks (0.7 SU.878): resistance, buckling, LTB, interaction.
+- `FP14.detailcraft.41`: AISC 360-16 I-shape member checks (0.7 SU.878): tension/compression/flexure/shear/interaction.
+- `FP14.detailcraft.40`: weld check driver over solved combos and all-round perimeter segments (0.10 SU.1811).
+- `FP14.detailcraft.39`: weld group foundation (0.10 SU.1811): group properties, elastic line forces, fillet/butt
+  segment checks.
+- `FP14.detailcraft.38`: frame design foundation (0.7 SU.878): grades, cleanDesign/NA, shapeOf, utilRamp.
+- `FP14.detailcraft.37`: foundation model key (`foundation`) and extra combined/edge footing tests.
+- `FP14.detailcraft.36`: foundation checkFooting (bearing, sliding, overturning, strength flexure/shear/development/depth/
+  punching).
+- `FP14.detailcraft.35`: foundation settlement, pile groups, retaining walls and cleanFoundation (0.8 EG.5).
+- `FP14.detailcraft.34`: foundation pressure plane and bar development helpers (0.8 EG.5).
+- `FP14.detailcraft.33`: erection crane setup and capacity rules (0.8 EG.72): `cc_detail::erection`.
+- `FP14.detailcraft.32`: RC loose-bar groups (0.9 RC.1): `rc::loose::loose_groups`.
+- `FP14.detailcraft.31`: framing panel SVG shop drawings and panel member placement (EG.6).
+- `FP14.detailcraft.30`: framing panels core (0.8 EG.6): wall/floor/roof panels, cut list, nesting, problems and
+  cleanFraming.
+- `FP14.detailcraft.29`: shaped plate marks by canonical outline shape (FX.852) and hole-shift edge test.
+- `FP14.detailcraft.28`: IFC shaped plate export (FX.852): arbitrary profile/voids, straight polylines or indexed
+  polycurves with arcs, extrusion at voff.
+- `FP14.detailcraft.27`: shaped plate shop drawings (FX.852): true outline, corner numbering, point table, hole
+  positions, tapered dims and area note.
+- `FP14.detailcraft.26`: supplier needs from the cut list/nest (`needsOf`) and the model `supply` file key.
+- `FP14.detailcraft.25`: supplier stock engine (0.8 EG.51): `cc_detail::supply` CSV, file part, matching, checks and
+  problems.
+- `FP14.detailcraft.24`: DSTV NC1 shaped plate contours (FX.852): `writeNc1` AK/IK true contour rows with arc radii.
+- `FP14.detailcraft.23`: RC mesh 3D wires (0.14 `MW.407`): `rc::mesh::mesh_wires`.
+- `FP14.detailcraft.22`: clipboard shape fields and `setAttach` (FX.852): paste remaps copied assembly links to the
+  copied web, shaped outlines copy; `Tx::set_attach`.
+- `FP14.detailcraft.21`: plate model integration and built-up beam edits (FX.852): member `outline`/`attach`/`weld`/
+  `asmAs`/`role`/`builtup` fields through the typed and JSON readers, version-3 files, `shapeMember`, build outline/
+  attach/asmAs and true-area weight, marks family, and `builtup::add_builtup`/`update_builtup`.
+- `FP14.detailcraft.20`: RC loose bars (0.9 `RC.1`): `cc_detail::rc::loose` geometry helpers and `cleanLoose`.
+- `FP14.detailcraft.19`: RC welded mesh (0.14 `MW.407`): `cc_detail::rc::mesh` (clean sheet/mesh/layers, laying,
+  marks and mesh list).
+- `FP14.detailcraft.18`: tapered built-up beam geometry (FX.852): `cc_detail::builtup` (`cleanBuiltup`, `checked`,
+  `builtupPlates`, `builtupOf`).
+- `FP14.detailcraft.17`: shaped plate world placement (FX.852): `plate_shape::rotation_for`, `world_loops`,
+  `world_corners` and `plate_from_world`.
+- `FP14.detailcraft.16`: ASCE 7 loads (`loads-asce7.js`): `cc_detail::loads_asce7` (periods, Cs, ELF storey forces,
+  rigid-floor load cases, drift check) and `wind_asce7::wind_case`.
+- `FP14.detailcraft.15`: RC anchorage (0.9 `RC.1`): `cc_detail::rc::anchorage` (ACI 318-19 and EN 1992-1-1
+  development, hooked development, lap splices, bond coefficients and `roundUp`).
+- `FP14.detailcraft.14`: the full DetailCraft 0.14.0 catalog overlay: every key the 0.14 catalogs add to or change
+  from 0.5 (en 3,019, es-MX 2,741).
+- `FP14.detailcraft.13`: column flange stiffeners (0.14 `MW.502`): `connections::column_stiffeners` plates/welds/
+  problems, `PlateDraft`/`Part` outline field and outline-aware plate weight in `build`.
+- `FP14.detailcraft.12`: project-level undo reporter protocol (EG.77, shared `undo-report.js`) in
+  `cc_detail::undo_report`, and My objects `size_text` (shared `keep-store.js`).
+- `FP14.detailcraft.11`: connection templates (0.14 `MW.502`): `cc_detail::conn_templates` (clean/replace, file and
+  local lists, end-plate fitting and `planUse`), model `connTemplates` add/remove/save/read, endplate `cst*` defaults,
+  and `stiffFull`/`maxStiffClip`.
+- `FP14.detailcraft.10`: RC section and ACI 318-19 checks (0.8 `SU.1056`): `cc_detail::rc::section` (bars, layers,
+  strain compatibility, neutral axis) and `rc::aci318` (beam flexure/shear, required As, interaction diagram,
+  pmRatio, torsion threshold).
+- `FP14.detailcraft.9`: shaped plates and cutting DXF (FX.852): `cc_detail::plate_shape` (arcs/bulges, loop and
+  outline geometry, outline cleaning and validation, fit/length axis, canonical plate signature) and
+  `cc_detail::cutfile` (`plateDxf`, `cutFiles`).
+- `FP14.detailcraft.8`: ASCE 7 wind, seismic and load combinations (0.9 `SU.1056b`): `cc_detail::wind_asce7`
+  (`kz`/`ke`/`kzt`/`velocityPressure`/`windStories`), `seismic_asce7` (site values, systems, USGS answer),
+  `spectrum_asce7` (design response spectrum), and `frame_combos` (`asce7Combos` LRFD/ASD).
+- `FP14.detailcraft.7`: reinforced-concrete helpers (0.9 `RC.1`, 0.14 `MW.501`/`MW.586`): `cc_detail::rc::bars`
+  (bends, hook tails, segments, cut lengths, tessellation, closed tie), `rc::setout` (fixed/max/nAt/clear bar setout),
+  `rc::schedule` (bar marks and bending schedule), and `rc::laps` (lap plans, stagger, free zones, marks).
+- `FP14.detailcraft.6`: lint closure of the landed DetailCraft slices (clippy `-D warnings` clean on `cc-detail`):
+  no indexing, truncating casts or collapsible `if`s in the new modules.
+- `FP14.detailcraft.5`: My objects folder tree (0.14 `MW.503`, shared `myobjects/folders.js`): `cc_detail::myobjects`
+  path rules, tree, move/rename/drop/remove plans, search and still-empty.
+- `FP14.detailcraft.4`: plant steel (0.13 `FX.745`): `cc_detail::plantsteel` (rules and citations, defaults, clean,
+  build for racks, platforms, guard rails and fixed ladders, cut lists and CSV, platform edges, member counts) and
+  the `detail.plantsteel` command.
+- `FP14.detailcraft.3`: rebar congestion (0.8 `EG.74`): `cc_detail::congestion` (clear spacing need, the footing
+  congestion map over mat bars, starters and hooks, `tight_share`, `heat`, `congestion_problems`) and the
+  `detail.congestion` command.
+- `FP14.detailcraft.2`: elevation depth (0.12 `DC.132`): `cc_detail::elevdepth` and the model's `elevDepth` /
+  `grid.depth` edits with undo, save/load validation, the elevation drawing's own band and sub-title, the 3D cut
+  planes, and the `detail.elevdepth` command.
+- `FP14.detailcraft.1`: DetailCraft's 0.12.1 and 0.14.0 language additions are shipped as overlay catalogs
+  (`assets/lang/detailcraft/0.12.1/{en,es-MX}.json`, `assets/lang/detailcraft/0.14.0/{en,es-MX}.json`), laid over the
+  frozen 0.5 catalogs by `cc_detail::i18n`; and the 33 English help topics the 0.12.1 and 0.14.0 releases added are in
+  the help panel (`studio/ui-egui/help/detailcraft/`, `help_files.rs`). Plan and open slices:
+  `docs/forward-port-detailcraft-0.14.md`.
 ## 2026-12-13 — 0.14.2 forward-port
 
 CadCraft 0.14.2 is a patch release; this brings over the parts of it a person using the SerenityOS programs sees. The

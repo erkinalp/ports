@@ -88,6 +88,10 @@ pub struct Part {
     pub attach_to: Option<String>,
     /// plates only (`!!p.loose`)
     pub loose: Option<bool>,
+    /// a shaped plate's outline (FX.852, 0.14 clipped stiffeners)
+    pub outline: Option<Value>,
+    /// a built-up main part's assembly mark family (`beam` / `column`, FX.852 `asmAs`)
+    pub asm_as: Option<String>,
     pub weight: f64,
 }
 
@@ -255,8 +259,10 @@ pub fn build(state: &crate::store::State) -> Res<Built> {
                     .collect(),
                 cuts: m.cuts.clone(),
                 setback: d.setback,
-                attach_to: None,
+                attach_to: m.attach.clone(),
                 loose: None,
+                outline: m.outline.clone(),
+                asm_as: m.asm_as.as_ref().map(|v| v.to_string()).filter(|s| !s.is_empty()),
                 weight: 0.0,
             },
         );
@@ -292,6 +298,8 @@ pub fn build(state: &crate::store::State) -> Res<Built> {
                 setback: [0.0, 0.0],
                 attach_to: p.attach_to.clone(),
                 loose: Some(p.loose),
+                outline: p.outline.clone(),
+                asm_as: None,
                 weight: 0.0,
             },
         );
@@ -349,6 +357,8 @@ pub fn build(state: &crate::store::State) -> Res<Built> {
                     setback: [0.0, 0.0],
                     attach_to: q.attach_to.as_ref().map(|a| format!("{}.{}", st.id, a)),
                     loose: None,
+                    outline: None,
+                    asm_as: None,
                     weight: 0.0,
                 },
             );
@@ -395,7 +405,10 @@ pub fn build(state: &crate::store::State) -> Res<Built> {
             let c = a.x - b.x;
             crate::js::ord(if c == 0.0 || c.is_nan() { a.y - b.y } else { c })
         });
-        p.weight = p.profile.mass * p.length / 1000.0;
+        p.weight = match &p.outline {
+            Some(o) => crate::plate_shape::outline_area(o) * p.profile.t() * crate::sections::STEEL_DENSITY * 1e-9,
+            None => p.profile.mass * p.length / 1000.0,
+        };
         for h in &p.holes {
             if h.x < -0.5 || h.x > p.length + 0.5 {
                 let label = format!("{} {}", p.role.as_deref().unwrap_or("undefined"), p.name.as_deref().unwrap_or(""));
@@ -452,6 +465,7 @@ pub fn part_json(p: &Part) -> Value {
         .set("cuts", Value::Array(p.cuts.iter().map(Cut::j).collect()))
         .set("setback", Obj::new().set("start", p.setback[0]).set("end", p.setback[1]).done())
         .set("attachTo", p.attach_to.clone())
+        .opt("outline", p.outline.clone())
         .set("weight", p.weight);
     if let Some(l) = p.loose {
         o.put("loose", l);

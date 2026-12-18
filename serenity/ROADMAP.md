@@ -720,6 +720,123 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.civilcraft.3: the shared unit table and unit preferences (`unit-table.js`, `unit-prefs.js`): 69 units with their exact fractions and marks, convert / parse / format (ft-in, dms, H:V, rise:run), $INSUNITS, the prefs model, `civil.units`, `unit.*` ops and 3 tests from node runs.
 - 2026-12-14 FP14.civilcraft.2: CivilCraft survey check and level reader (`survey.js`): plain text, levels from text and block attributes, the import check (units, CRS, far origin, flat contours, outliers, duplicates), Problem rows, `civil.survey`, `survey.*` script ops and 4 tests from node runs of the module.
 - 2026-12-14 FP14.civilcraft.1: CivilCraft's first catch-up slice from the 0.14.0 JavaScript (its baseline is 0.5): building masses and zoning limits in `cc-civil` (`massing.rs`, `zoning.rs` incl. the per-line mitre of `sitelines.js`), carried in `civilcraft.json`, `civil.mass` / `civil.zone` commands, `mass.*` / `zone.*` script ops, the 0.14.0 CivilCraft catalog layered over 0.5, a Building masses / Zoning block in the left panel, and 6 ported tests from `test-civilcraft-massing.mjs`. Plan: `docs/forward-port-civilcraft-0.14.md`.
+- 2026-12-17 FP14.detailcraft.76: DetailCraft plate/floor shell solve (prepareShell/runShellSet/plateNodeResults); 2 tests.
+- 2026-12-14 FP14.detailcraft.75: DetailCraft plate shell element (plateAxes/plateStiffness/resultants); 2 tests.
+- 2026-12-14 FP14.detailcraft.74: DetailCraft app/fem hinge plastic capacity/gauge; 1 test.
+- 2026-12-14 FP14.detailcraft.73: DetailCraft app/fem stories (masses/stories/drifts); 1 test.
+- 2026-12-14 FP14.detailcraft.72: DetailCraft frame-solve second-order (subdivide, axial iteration, mapped result); 1 test.
+- 2026-12-14 FP14.detailcraft.71: DetailCraft frame-concrete driftRows; 1 test.
+- 2026-12-14 FP14.detailcraft.70: DetailCraft story drifts and Rayleigh periods; 2 tests + G_ACC correction.
+- 2026-12-14 FP14.detailcraft.69: DetailCraft frame-concrete floorWeights; 1 test.
+- 2026-12-14 FP14.detailcraft.68: DetailCraft frame-solve solveFrame first order (cases + combos); 1 test.
+- 2026-12-14 FP14.detailcraft.67: DetailCraft frame-solve runSet/totals/solve_case; 1 test.
+- 2026-12-14 FP14.detailcraft.66: DetailCraft frame-solve prepare (frame-only); 1 test.
+- 2026-12-14 FP14.detailcraft.65: DetailCraft frame-solve eigSym3/solveBand; 1 test.
+- 2026-12-14 FP14.detailcraft.64: DetailCraft frame-solve loadSet; 1 test.
+- 2026-12-14 FP14.detailcraft.63: DetailCraft frame-solve condense/condenseLoads/rcm; 1 test.
+- 2026-12-14 FP14.detailcraft.62: DetailCraft frame-solve localK/addGeometric; 1 test.
+- 2026-12-14 FP14.detailcraft.61: DetailCraft frame-solve equivalentLoads/pieces; 1 test.
+- 2026-12-14 FP14.detailcraft.60: DetailCraft frame-concrete problemsOf (RC/drift shared problems); 1 test.
+- 2026-12-14 FP14.detailcraft.59: DetailCraft loads-sources catalogue (31 sources/16 unconfirmed); 1 test.
+- 2026-12-14 FP14.detailcraft.58: DetailCraft frame-concrete seismicCases (ELF load cases on diaphragms); 1 test.
+- 2026-12-14 FP14.detailcraft.57: DetailCraft concrete rcOf (forms to bars/ties -> cleanRc); 1 test.
+- 2026-12-14 FP14.detailcraft.56: DetailCraft RC frame checkRcFrame (section setup, P-M, Bresler, beam/column/shear checks); 1 test.
+- 2026-12-14 FP14.detailcraft.55: DetailCraft rc-design cleanRc and non-sway magnification; 1 test.
+- 2026-12-14 FP14.detailcraft.54: DetailCraft plate/diaphragm/area-load cleaning wired into cleanFrame; 2 tests.
+- 2026-12-14 FP14.detailcraft.53: DetailCraft concrete settings/material/stiffness/diaphragm/floor helpers; 1 test.
+- 2026-12-14 FP14.detailcraft.52: DetailCraft frame member axes and total-load expansion; 1 test.
+- 2026-12-14 FP14.detailcraft.51: DetailCraft frame model cleaning (cleanFrame/cleanShape/cleanLoad); 1 test.
+- 2026-12-14 FP14.detailcraft.50: DetailCraft frame section properties and analysis sections helpers; 2 tests.
+- 2026-12-14 FP14.detailcraft.49: DetailCraft joint-check jointDesc/checkOne/checkAll; 1 test.
+- 2026-12-14 FP14.detailcraft.48: DetailCraft EN checkConnection and sheartab/endplate/baseplate/gusset checks; 1 test.
+- 2026-12-14 FP14.detailcraft.47: DetailCraft EN 1993-1-8 joint resistance formulas; 1 test.
+- 2026-12-14 FP14.detailcraft.46: DetailCraft frame design checkFrame driver; 1 test.
+- 2026-12-14 FP14.detailcraft.45: DetailCraft frame-solve diagram and member extremes; 1 test.
+- 2026-12-14 FP14.detailcraft.44: DetailCraft joint-check adapter helpers (designOf, typedForces, enValues); 1 test.
+- 2026-12-14 FP14.detailcraft.43: DetailCraft hollow-section member checks (RHS/SHS/CHS); 1 test.
+- 2026-12-14 FP14.detailcraft.42: DetailCraft EN 1993-1-1 member checks (I-shapes); 1 test.
+- 2026-12-14 FP14.detailcraft.41: DetailCraft AISC 360-16 member checks (I-shapes); 1 test.
+- 2026-12-14 FP14.detailcraft.40: DetailCraft weld checks driver and perimeter segments; test against node.
+- 2026-12-14 FP14.detailcraft.39: DetailCraft weld group math (groupProps, line forces, segment checks, settings);
+  1 test.
+- 2026-12-14 FP14.detailcraft.38: DetailCraft frame design foundation (grades, cleanDesign, NA tables, shapeOf, utilRamp);
+  1 test.
+- 2026-12-14 FP14.detailcraft.37: DetailCraft model foundation key and extra footing checks/tests.
+- 2026-12-14 FP14.detailcraft.36: DetailCraft foundation checkFooting checks; test from test-foundation.
+- 2026-12-14 FP14.detailcraft.35: DetailCraft foundation settlement, pile groups, retaining walls and cleanFoundation;
+  test extended.
+- 2026-12-14 FP14.detailcraft.34: DetailCraft foundation pressure plane/development helpers; 1 test.
+- 2026-12-14 FP14.detailcraft.33: DetailCraft erection crane setup/capacity (cleanChart, capacityAt, cleanCrane,
+  cleanSetup); 1 test.
+- 2026-12-14 FP14.detailcraft.32: DetailCraft RC loose-bar groups (`looseGroups`); test against node.
+- 2026-12-14 FP14.detailcraft.31: DetailCraft framing panel SVG and placed members (`panelSvg`, `placePanel`); test
+  extended.
+- 2026-12-14 FP14.detailcraft.30: DetailCraft framing panels core (wall/floor/roof, cut list, nest, problems, clean
+  file part); 1 test.
+- 2026-12-14 FP14.detailcraft.29: DetailCraft shaped plate marks (canonical shape + holes) and outline-refit hole
+  invariance; 1 test.
+- 2026-12-14 FP14.detailcraft.28: DetailCraft IFC shaped plate export (arbitrary profile with voids, indexed
+  polycurve arcs, true extrusion); 1 test.
+- 2026-12-14 FP14.detailcraft.27: DetailCraft shaped plate shop drawing (true outline, point table, holes, dims,
+  area/title block); 1 test.
+- 2026-12-14 FP14.detailcraft.26: DetailCraft supplier needs from nest and `supply` file key persistence; extended
+  supply test.
+- 2026-12-14 FP14.detailcraft.25: DetailCraft supplier stock/lead-time engine (`lib-supply/supply.js`): CSV,
+  supply file part, addSource, check and problems; 1 test.
+- 2026-12-14 FP14.detailcraft.24: DetailCraft NC1 shaped plate contours (AK/IK with arc radii); 1 test.
+- 2026-12-14 FP14.detailcraft.23: DetailCraft RC mesh wires (`meshWires`); test against node.
+- 2026-12-14 FP14.detailcraft.22: DetailCraft clipboard shape fields + setAttach: copied attach remap, outline copy,
+  model set_attach; 1 test.
+- 2026-12-14 FP14.detailcraft.21: DetailCraft plate model integration and built-up beam edit path: member shape
+  fields, version-3 read/write, shapeMember, build outline/attach/asmAs and weights, marks family, Tx builtup
+  add/update; 2 tests.
+- 2026-12-14 FP14.detailcraft.20: DetailCraft RC loose bars (`rc/loose.js` geometry part): barFor, bends, classify,
+  tidy, arcVertex and cleanLoose; 1 test.
+- 2026-12-14 FP14.detailcraft.19: DetailCraft RC welded mesh (`rc/mesh.js`): clean sheet/layer, lay sheets at
+  cover with laps/openings/moves, marks and order list; 1 test.
+- 2026-12-14 FP14.detailcraft.18: DetailCraft tapered built-up beam geometry (`builtup.js`): clean/checked, plate
+  geometry and builtupOf; 1 test against node values (edit path/model fields open).
+- 2026-12-14 FP14.detailcraft.17: DetailCraft plate world placement (`plate.js`): rotationFor, worldLoops,
+  worldCorners, plateFromWorld; 1 test.
+- 2026-12-14 FP14.detailcraft.16: DetailCraft ASCE 7 loads (`loads-asce7.js`, `windCase`): periods, Cs, ELF,
+  floor/wind load cases, drift check; 2 tests from the shared frame test.
+- 2026-12-14 FP14.detailcraft.15: DetailCraft RC anchorage (`rc/anchorage.js`): ACI/EC2 development, hooks, laps and
+  bond helpers; 1 test against node values.
+- 2026-12-14 FP14.detailcraft.14: DetailCraft full 0.14.0 catalog overlay (all keys the 0.14 catalogs add to or
+  change from 0.5: 3,019 en, 2,741 es-MX).
+- 2026-12-14 FP14.detailcraft.13: DetailCraft 0.14 column flange stiffeners in build (`connections.js`,
+  `build.js`): clipped-outline stiffener plates at beam flange levels, welds and problems, outline-aware part weight;
+  1 test from the shared stiffener test.
+- 2026-12-14 FP14.detailcraft.12: DetailCraft shared undo reporter protocol (`undo-report.js`) and My objects
+  `sizeText` (`keep-store.js`); 1 test.
+- 2026-12-14 FP14.detailcraft.11: DetailCraft connection templates (`conn-templates.js`): template clean/replace,
+  file and local lists, project `connTemplates` add/remove/save/read, end-plate fitting (width, gauge, column
+  stiffener width/clip); endplate defaults gain the 0.14 `cst*` params and `stiffFull`/`maxStiffClip`; 2 tests.
+- 2026-12-14 FP14.detailcraft.10: DetailCraft RC section and ACI 318-19 checks (`rc-section.js`, `rc-aci318.js`):
+  strain-compatibility sections, beam flexure/shear, P–M interaction and pmRatio, torsion threshold; 2 tests from the
+  shared frame test.
+- 2026-12-14 FP14.detailcraft.9: DetailCraft shaped plates and cutting DXF (`plate.js`, `cutfile.js`): outline
+  geometry/cleaning/canonical signature, plateDxf/cutFiles; 2 tests from the FX.852 test.
+- 2026-12-14 FP14.detailcraft.8: DetailCraft ASCE 7 wind/seismic/combinations (`wind-asce7.js`, `seismic-asce7.js`,
+  `spectrum-asce7.js`, `combos-asce7.js`): wind pressures and storey forces, site values/systems/USGS parse,
+  design spectra, LRFD/ASD combinations; 4 tests from the shared JS test.
+- 2026-12-14 FP14.detailcraft.7: DetailCraft reinforced-concrete helpers (`rc/bars.js`, `rc/setout.js`,
+  `rc/schedule.js`, `rc/laps.js`): bar bends/hooks/segments/cut lengths, setout rules, bar marks and schedule, lap
+  plans/stagger/marks; 3 tests against node oracles.
+- 2026-12-14 FP14.detailcraft.6: DetailCraft slices' clippy closure (`cc-detail` clippy `-D warnings` clean).
+- 2026-12-14 FP14.detailcraft.5: DetailCraft's shared My objects folder tree (`myobjects/folders.js`): path rules,
+  tree, move/rename/drop/remove plans, search and still-empty; 1 test ported from the shared JS test.
+- 2026-12-14 FP14.detailcraft.4: DetailCraft plant steel (`plantsteel/plantsteel.js`): OSHA/ISO rules with citations,
+  defaults, clean, build for rack/platform/guard/ladder, cut list and CSV, platform edges and `detail.plantsteel`;
+  3 tests ported from the JS test.
+- 2026-12-14 FP14.detailcraft.3: DetailCraft rebar congestion (`congestion.js`): clear-spacing need, the footing
+  congestion map, tight share, heat ramp, Problems and the `detail.congestion` command; 3 tests.
+- 2026-12-14 FP14.detailcraft.2: DetailCraft elevation depth (`elevdepth.js`): project default and per-elevation depth
+  with the reference's validation, model edits/undo/file, elevation sheet band and sub-title, 3D cut planes and the
+  `detail.elevdepth` command; 3 tests.
+- 2026-12-14 FP14.detailcraft.1: DetailCraft's 0.12.1 and 0.14.0 language additions (en + es-MX overlays over the
+  frozen 0.5 catalogs, laid over at run time) and all 33 new English help topics are in; plan in
+  `docs/forward-port-detailcraft-0.14.md`.
 - 2026-12-14 REPO.13: the print job crate's folder is `lib/print` (was `lib/cc-print`), like every other folder under
 `lib/`; the package is still `cc-print`.
 - 2026-12-14 SER252: after the merge of the Print dialog (SER251, pull request 1), two things measured on it and fixed.

@@ -1815,6 +1815,387 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
 The plan is [forward-port-0.14.0.md](forward-port-0.14.0.md). Each item says what landed and what it leaves open. The
 commands ask on the command line: none of 0.14.0's new dialogs and panels is built.
 
+### DetailCraft (FP14.detailcraft)
+
+The plan is [forward-port-detailcraft-0.14.md](forward-port-detailcraft-0.14.md). DetailCraft's Rust tree was complete
+at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `detailcraft-v0.14.0`.
+
+- **D16, full 0.14.0 catalog overlay (FP14.detailcraft.14).** `assets/lang/detailcraft/0.14.0/{en,es-MX}.json` now holds
+  every key DetailCraft 0.14.0's catalogs add to or change from 0.5's (3,019 en, 2,741 es-MX; the 11 changed English
+  strings included), laid over the 0.5 and 0.12.1 catalogs at run time; the i18n test checks a changed string wins.
+- **D1, release catalogs and help (FP14.detailcraft.1).** The 0.12.1 and 0.14.0 language additions are in
+  `assets/lang/detailcraft/{0.12.1,0.14.0}/{en,es-MX}.json` (keys and texts unchanged: 2,254 + 754 English keys,
+  2,208 + 533 es-MX keys) and are laid over the frozen 0.5 catalogs in `cc_detail::i18n` (the later release wins for a
+  key 0.5 lacks; 0.5 texts stay where the 0.5 file has the key). All 33 new English help topics are in
+  `studio/ui-egui/help/detailcraft/` and in `help_files.rs`. Open: the existing 0.5 help topics' 0.14 wording and the
+  translated help catalogs; the UI panels that the new topics describe wait for their slices.
+- **D2, elevation depth (FP14.detailcraft.2).** `cc_detail::elevdepth` ports `elevdepth.js` (`ELEV_DEPTH_DEFAULT/MIN/MAX`,
+  `clean_elev_depth`, `elev_depth_of`); `Tx::set_elev_depth` / `set_grid_depth` edit the project default and one grid
+  line's depth in one undo step with the reference's refusals (`model.err.elevdepth`, `model.err.elevdepth-grid`),
+  `set_grids` keeps a line's depth by label, `read_model` keeps valid depths and drops bad ones, and the elevation sheet
+  uses the depth for its band, footing filter and sub-title. The 3D elevation cut planes and clipping in `detailview`
+  follow it, and the command `detail.elevdepth` edits `default=<mm>`, `x:<label>=<mm>`, `y:<label>=<mm>` (empty clears).
+  Tests: 3 (helper, model edits/undo/save/read, drawing band). Open: the view-bar depth input and the Settings elevation
+  depth rows; the 3D view's own `setDepth` live update (the cut is recomputed from state on view change).
+- **D3, rebar congestion (FP14.detailcraft.3).** `cc_detail::congestion` ports `congestion.js` function for function:
+  `clear_need` (ACI 318-19 25.2.1 and BS/EN 1992-1-1 8.2), the footing plan grid over mat bars, starters and hook legs
+  with the reference's cell sizing and bar rectangles, `tight_share`, the `heat` ramp and `congestion_problems` in the
+  shared Problems shape. The command `detail.congestion` runs the map for one footing or all and puts the worst
+  place's message and report lines in the window. Tests: 3 (clear spacing need; normal and tight mats plus Problems;
+  aggregate/vibrator/starters/hooks/heat and the 20 m footing's cell bound). Open: the Congestion panel and map drawing
+  and the aggregate/vibrator fields (the command uses the reference defaults; the model function takes `Opts`).
+- **D4, plant steel (FP14.detailcraft.4).** `cc_detail::plantsteel` ports `plantsteel/plantsteel.js`: the OSHA and ISO
+  rule sets with every citation and checked level, `defaults` for rack/platform/guard/ladder in EN and AISC sections,
+  `clean` with the reference's limits and defaults, `build` for all four kinds (stable member/part keys, deck panels
+  and openings, guard rails/posts/toe plates/gaps, ladder stiles/rungs/cages and problems/notes), `cut_list` and
+  `cut_list_csv`, `platform_edges` and `count_members`. The host passes its section table (`ProfileInfo`) and a
+  `Lookup` of other plant records; tests use the JS test's hand-worked section stand-in. `detail.plantsteel` builds a
+  default record of the chosen kind and reports member/part/kg counts and problem codes. Tests: 3, ported from
+  `tests/lib/plantsteel/test/plantsteel.test.mjs`. Open: the Plant panel and dialogs, placing plant records in the model
+  (`model.plant` records with `gen` tags), build.js integration into real members/parts, the edits and undo labels,
+  and model-file clean/save of `plant`.
+- **D5, My objects folder tree (FP14.detailcraft.5).** `cc_detail::myobjects` ports the shared `myobjects/folders.js`:
+  `clean_path`, `clean_name`, `base_name`, `parent_of`, `join`, `depth_of`, `within`, `folder_paths`, `build_tree`,
+  `objects_in`, `plan_move_object`, `plan_move_folder`, `plan_drop_folder`, `plan_remove_folder`, `apply_plan`, `search`
+  and `still_empty` as JSON plan values. One test ported from `tests/tools/modelcraft-test/test-myobjects-folders.mjs`.
+  Open: the My objects panel and `MyObjectsClient` network/sign-in, `keep-store.js` (IndexedDB is browser-only; the
+  sizes helper is portable), the app's own `uses` (Place as a picture needs reference pictures), and the shared
+  `my-objects.js` UI.
+- **D9, reinforced-concrete helpers (FP14.detailcraft.7).** `cc_detail::rc::bars` ports `rc/bars.js` (bends and hook
+  tails with the ACI/EC2 clauses, segments/centre length/legs/out dims/cut length/tessellate and the closed tie);
+  `rc::setout` ports `setout.js` (`cleanRule` and the fixed/max/nAt/clear rules with refusals); `rc::schedule` ports
+  `schedule.js` (marks by element kind, file marks, rows and `byElement`); `rc::laps` ports `laps.js` (`cleanLapPlan`,
+  `lapShare`, `lapShift`, `planRun` with equal/stagger/at modes and free zones, the equal-step pieces and `lapMarks`).
+  Tests: 3 (values from the JS module under node and the JS documents' hand values). Open: `rc/anchorage.js`,
+  `rc/elements.js`, `rc/loose.js`, `rc/mesh.js`, `rc/sheets.js`, `rc-detail.js` and the model/UI integration of RC
+  elements; `app/rc/setout.js` has no command/UI path yet.
+- **D10, ASCE 7 wind, seismic and combinations (FP14.detailcraft.8).** `cc_detail::wind_asce7` ports `kz`, `ke`, `kzt`,
+  `velocityPressure` and `windStories` (storey bands, minimum wall load, internal pressure, leeward/side pressures,
+  warnings); `seismic_asce7` ports `faOf`/`fvOf`, `designValues` (7-16 tables and 7-22 values, site-specific exception),
+  `SYSTEMS`/`systemById`, `IE`, `usgsUrl` and `parseUsgs`; `spectrum_asce7` ports the two-period and multi-period
+  `designSpectrum` and `spectrumPoints`; `frame_combos` ports LRFD/ASD `asce7Combos` with wind/seismic cases,
+  vertical effect, overstrength and dedup. Four tests ported from `tests/tools/frame/test-wind-seismic.mjs` (published
+  worked examples, closed forms, combos). Open: `windCase` / `loads-asce7.js` (`floorCase`, `approxPeriod`,
+  `seismicCs`, `elf`, `cleanLoads`), the loads panel/UI, the frame solver and design checks.
+- **D11, shaped plates and cutting DXF (FP14.detailcraft.9).** `cc_detail::plate_shape` ports the geometry of
+  `plate.js`: arc/bulge helpers (`arcOf`, `bulgeFromRadius`, `radiusOf`, `bulgeThrough`), exact loop area/length/box,
+  `outlineArea`/`outlinePerimeter`, tessellation, loop reversal and point-in-polygon, `cleanLoop`/`cleanOutline` (the
+  limits, arc/point/area/crossing/cutout checks), `fitOutline`, `rectOutline`, `isRectangle`, `lengthAxis`,
+  `outlineOf`, `centroid`, `mirrorOutline` and `canonicalPlate`'s signature. `cc_detail::cutfile` ports `plateDxf`
+  (DXF R12, OUTLINE / CUTOUTS / HOLES) and `cutFiles` (safe names). Two tests ported from `test-detailcraft-fx852.mjs`.
+  Open: `plateFromWorld`, `worldLoops`, `worldCorners`, `rotationFor` and the world placement path; the model's
+  `outline` field (add/update member, version 3 files, read/write, weights/marks/holes/drawings/NC/IFC/clipboard), the
+  builtup beam, and any plate UI/command.
+- **D12, RC section and ACI 318-19 checks (FP14.detailcraft.10).** `cc_detail::rc::section` ports `rectBars`,
+  `perimeterBars`, `layersFor`, `forcesAt` and `neutralAxisForP`; `rc::aci318` ports `beta1`,
+  `phiAxialFlexure`, `material`, `beamFlexure` (layers or bars, singly and doubly reinforced, As,min, ductility),
+  `requiredAs`, `beamShear` (Vc (a)/(b)/(c), Av,min, spacing, section size, caps), `interaction` (c sweep plus balanced
+  and tension-controlled points, Pn,max caps), `pmRatio` and `torsionThreshold`. Two tests ported from the hand-worked
+  assertions in `tests/tools/frame/test-rc.mjs`. Open: `rc-design.js` (member checks from the frame solution,
+  magnification, slenderness, Bresler biaxial), `frame-concrete.js`, `frame-model/solve` and the RC/concrete panel.
+- **D13, connection templates and column stiffener parameters (FP14.detailcraft.11).** `cc_detail::conn_templates`
+  ports `cleanTemplate`, `templateFromConn`, `withTemplate`, `templateFileText`, `readTemplateFile`, local storage
+  helpers, `fitEndPlate` and `planUse`; the endplate defaults gain the 0.14 `cstSides/cstT/cstWidth/cstClip/cstWeld`
+  fields and `connections.rs` gains `stiffFull`/`maxStiffClip`; the model gains `Tx::add_template`/`remove_template`
+  and reads `connTemplates` in files (ids `t<n>`, bad templates dropped, bad numbers to defaults). Two tests from the
+  templates section of `test-detailcraft-cstiff.mjs`. Open: the column flange stiffener plates and welds themselves
+  in `build`/`connections` (with the reference's clipped outline, widths/clips warnings and weld lengths), which
+  needs the shaped-plate build/model support; the Templates dialog/panel and commands.
+- **D14, undo reporter and My objects size text (FP14.detailcraft.12).** `cc_detail::undo_report` ports the pure
+  protocol of the shared `undo-report.js` (`stepDone`, `undone`, `redone`, probe and run replies, moved/failed
+  refusals); `cc_detail::myobjects::size_text` ports `keep-store.js`'s `sizeText`. One test. Open: the
+  `undo-hook.js` window mounting/probe transport, shell-mount, the My objects client/panel and IndexedDB keep-store.
+- **D15, column flange stiffeners in build (FP14.detailcraft.13).** `connections::column_stiffeners` ports the 0.14
+  `MW.502` generator: four (or two) plates at the beam flange levels, `cstT` thick and `cstWidth`/full wide, one or
+  both sides of the web, clipped corners as an outline (`plate.js` polygon), width/clip/weld/off/web problems and the
+  fillet welds with the reference length; `PlateDraft` and `Part` carry an optional `outline`, and a part's weight uses
+  `outlineArea × t × 7850` when outlined. One test ported from the stiffener assertions in
+  `test-detailcraft-cstiff.mjs` (none by default, four/two plates, positions, clipped area/weight, weld length, one
+  mark/assembly, width/clip fitting and notes, rectangular width/clip 0, web joint note). Open: outlines on model
+  members (version 3 file field, read/write, marks/holes/drawings/NC/IFC/shaped plate integration), the 0.14 plate UI.
+- **D17, RC anchorage (FP14.detailcraft.15).** `cc_detail::rc::anchorage` ports `rc/anchorage.js`: `psiG`, `psiE`,
+  `fctm`, `fbd`, `lbRqd`, `develop` (ACI 25.4.2.3/25.4.9.2, EC2 8.4.4 with α1/α2/min), `hookDevelop` (ACI 25.4.3.1),
+  `lap` (ACI 25.5.2.1/25.5.5.1 Class A/B and >36 mm no-lap; EC2 8.7.3 α6) and `roundUp`, with clauses/terms. One test
+  against node oracle values. Open: the RC panel/element sheets and the model's RC elements.
+- **D18, ASCE 7 loads and floor cases (FP14.detailcraft.16).** `cc_detail::loads_asce7` ports `approxPeriod`,
+  `cuFactor`, `periodUsed`, `seismicCs`, `exponentK`, `elf` (storey forces, Cvx, cumulative Vx), `floorCase` (rigid
+  diaphragm master/nodal force with accidental torsion; held supports leave the floor) and `driftCheck`;
+  `wind_asce7::wind_case` wraps `floorCase` for wind forces. Two tests from `tests/tools/frame/test-wind-seismic.mjs`
+  (FEMA worked examples and closed forms; floor/wind case loads). Open: `cleanLoads`/`loads-sources`, the frame solver
+  and the loads panel.
+- **D19, plate world placement (FP14.detailcraft.17).** `cc_detail::plate_shape` gains `rotation_for`, `world_loops`,
+  `world_corners` and `plate_from_world` (3-D loops, normal, thickness and holes; tidy/fit/length axis/turn-over and the
+  plate coordinates), with tidy/fit helpers. One test with node oracle values (square plate, world loops/corners).
+  Open: model member outline fields/version-3 files and the marks/holes/drawings/NC/IFC integration.
+- **D20, tapered built-up beam geometry (FP14.detailcraft.18).** `cc_detail::builtup` ports `cleanBuiltup`/`checked`
+  (ranges and named errors), `builtupPlates` (web with taper outline, bottom and top flange plates with rotations) and
+  `builtupOf` over a JSON state (spec, P/x/up). One test against node oracle values. Open: the model's `addBuiltup` /
+  `updateBuiltup` edit methods and member shape fields (`outline`/`attach`/`weld`/`builtup`/`role`/`asmAs`) with
+  version-3 files; the beam UI.
+- **D21, RC welded mesh (FP14.detailcraft.19).** `cc_detail::rc::mesh` ports `cleanSheetType`, `cleanMesh`,
+  `cleanMeshLayers`, `layMesh` (cover, start corner/flip, lap steps, stagger, shift, openings cut with `minus`, dropped
+  slivers, wire counts, laid area and steel kg), `assignMarks` (M1 full types, M1a cut sizes) and `meshList` rows/totals.
+  One test on a slab layer. Open: `meshWires` (3D wires) and the mesh UI/element integration.
+- **D22, RC loose-bar helpers (FP14.detailcraft.20).** `cc_detail::rc::loose` ports `barFor`, `bends`, `classify`
+  (S/L/U/T/K), `tidy`, `arcVertex` and `cleanLoose` (untrusted saved bars with host/fileLength/phase). One test against
+  node oracle values. Open: `readRebar` (IFC swept-disk/curve reader), `looseGroups` and the model's `rc.loose` store.
+- **D23, plate model integration and built-up edit path (FP14.detailcraft.21).** Members carry the 0.14 shape fields
+  (`outline`, `attach`, `weld`, `asmAs`, `role`, `builtup`) through the typed reader and `read_model`; `shapeFields`
+  and `shapeMember` clean/fit outlines, rewrite the profile/line/holes and drop rectangular outlines; file output
+  writes version 3 when a plate has an outline; `add_member`/`update_member`/`remove_members` handle the fields and
+  assembly detach; `build` carries outline/attach/asmAs and weights outlined parts by true area; marks use `asmAs` for
+  the assembly family; `builtup::add_builtup` and `update_builtup` make/reshape the three plates in the model. Two
+  tests (shaped plate add/save/undo/bad edit/rect version 2; builtup add/update/flat/version/assembly mark/bad size/
+  delete web). Open: drawings/NC/IFC/clipboard of shaped parts and member outlines, hole-order shift edge cases,
+  `setAttach` and copy-paste shape fields, and the plate/builtup UI.
+- **D24, clipboard shape fields and `setAttach` (FP14.detailcraft.22).** `paste_into` remaps a copied member's
+  `attach` to the copied main part (or drops `attach`/`weld`/`role` when its target is not in the clip) and keeps shape
+  fields/outline; `Tx::set_attach` ports the reference's one-assembly attach/detach with weld and builtup forgetting.
+  One test (copy/paste a built-up beam: own web, two same-mark assemblies/count 2; shaped outline copied).
+- **D25, RC mesh wires (FP14.detailcraft.23).** `cc_detail::rc::mesh::mesh_wires` ports the 3-D wire end points of a
+  laid piece (L/C wires, flip mapping, outer flag); test against node oracle values.
+- **D26, DSTV NC1 shaped-plate contours (FP14.detailcraft.24).** `writeNc1` writes a plate's true outline as AK rows
+  (arcs by radius, counter-clockwise, y from the −u edge) and inner cutouts as IK rows (reversed, clockwise), and
+  `readNc1` reads them back. One test. Open: shaped parts in drawings/IFC and clipboard previews.
+- **D27, supplier stock engine (FP14.detailcraft.25).** `cc_detail::supply` ports `parseCsv`, stock/lead parsing,
+  `readSupplyCsv` (headers, quoted money, separators, warnings), `emptySupply`/`readSupply`/`writeSupply`, `addSource`
+  (match-first ranking, source replace/caps), `check` (name/SKU/word matching, unit conversion via need units/tonnes,
+  ignore, short/late/unknown/critical) and `problemsOf` (supply.short/lead). One test against the JS test's cases.
+  FP14.detailcraft.26 adds `needs_of` (one need per nest group: bars, metres, kg from profile mass) and the model
+  `supply` key in `read_model` (only when present, cleaned through `read_supply`). Open: the Supply tab UI/panel and
+  its edit helpers.
+- **D29, shaped plate shop drawing (FP14.detailcraft.27).** `shop_drawing` uses a dedicated shaped-plate sheet for a
+  plate with an outline: tessellated loops, corner numbers, point table with radii, hole circles/marks and positions,
+  chained/overall dims with the tapered left depth, thickness section, holes/area/cut notes, origin note and title
+  block; 1 test against the FX.852 expectations. Open: drawing sets/plan views of shaped parts and IFC shaped geometry.
+- **D30, IFC shaped plate export (FP14.detailcraft.28).** `write_ifc` writes a plate with an outline as
+  IfcArbitraryClosedProfileDef (IfcArbitraryProfileDefWithVoids when cutouts exist): straight loops as IfcPolyline,
+  arcs as IfcIndexedPolyCurve points with IFCARCINDEX/IFCLINEINDEX, profile positioned at voff with the plate's true
+  thickness and extruded; 1 test. Open: clipboard previews/plan views of shaped parts and IFC import parity beyond
+  the existing reader.
+- **D31, shaped plate marks and hole-shift edge (FP14.detailcraft.29).** `part_sig` now uses `canonical_plate` over the
+  outline and holes for plates (tolerance, profile thickness and material in the signature), so the same shape drawn
+  turned/over shares a mark, a flipped copy matches, and another outline in the same box gets its own mark; a test also
+  re-checks that reshaping the outline refits line/profile while the hole stays at its world position. 1 test.
+- **D32, framing panels core (FP14.detailcraft.30).** `cc_detail::framing` ports the timber/LGS size tables and
+  `wallPanel`/`floorPanel`/`roofPanel`/`panelOf` (plates, studs, king/jack/headers/cripples/sills/openings, joists/rims/
+  blocking, rafters/ridge/counts/pitch), marks/finish/summary, `cutList`, `nestPanels` through `nest.js`,
+  `panelProblems`, `cleanPanelSpec` and `cleanFraming`. One test against the JS core expectations. Open: `panelSvg`/
+  `panelPage`/`panelsPdf`, `placePanel` (placed members/profiles), and model/UI integration.
+- **D34, RC loose-bar groups (FP14.detailcraft.32).** `cc_detail::rc::loose::loose_groups` ports `looseGroups` from
+  rc-detail.js: `barOf` (table bars plus ad-hoc Ø sizes), shape classification, `outDims`/`centerLength`, grouping by
+  bar/shape/mark/host/dims/length and the group's polys/ids/count/host. Test against node oracle values for straight
+  and L bars. Open: IFC `readRebar`, `rcBuild`/schedule and model/IFC wiring.
+- **D35, erection setup and capacity (FP14.detailcraft.33).** `cc_detail::erection` ports `SETUP_DEFAULTS`/`CRANE_DEFAULTS`,
+  `emptySetup`, `cleanChart` (number clean, radius caps, sorted, non-rising capacity, 200 rows), `capacityAt` (farther
+  chart row, zero past the end), `cleanCrane` and `cleanSetup` (crane list cap, laydown, rigging/limit). 1 test against
+  node oracle values. Open: `picks`/`sequence`/`plan` (crane assignment/times), `erectionProblems` and `movieData`.
+- **D38, foundation `checkFooting` (FP14.detailcraft.36).** `foundation::check_footing` ports the service bearing/liftoff/
+  settlement/sliding/overturning path, strength pressure, cut statics (`strip`, column cuts), flexure + minimum steel,
+  one-way shear, development (straight/hook/too short), depth above bars and punching at interior/edge/corner sections
+  with the critical perimeter helpers. Test runs the single-footing cases from test-foundation (bearing 214.4 fail,
+  257.6? pass, notes, Vx→ex 79.2, sliding FS, flexure Mu 80/min 1080 fail, shear, punching, depth, development 725).
+  FP14.detailcraft.37 adds the model file's `foundation` key through `clean_foundation` and extra checkFooting tests
+  (#6 flexure pass, thin punching fail, shallow depth fail, strength-loads note, edge punching note, settlement note,
+  combined footing pressure/hogging/two punching checks, reaction axes). Open: `flexibleMat` (plate on springs) and
+  remaining combined/edge details.
+- **D37, foundation settlement/piles/walls/clean (FP14.detailcraft.35).** Added `settlement` (Timogoodier corner/centre),
+  `punchSection` (critical perimeter segments/J/cx/cy), `pileGroup` (elastic reactions, compression/tension checks,
+  equilibrium), `retainingWall` (Rankine Ka/Pa/Ps/weights/Mr/Mo/e/base pressure; overturning/sliding/bearing checks),
+  `cleanLoad`, `cleanPileGroup`, `cleanWall` and `cleanFoundation` (soil ranges, loads map, mats/piles/walls). Test takes
+  the JS test-foundation pile-group, retaining-wall, settlement and clean assertions. Open: `checkFooting` checks and
+  flexible mats.
+- **D36, foundation pressure and development core (FP14.detailcraft.34).** `cc_detail::foundation` ports `SOIL_DEFAULTS`,
+  `fcOf` (psi/C30/MPa texts), `toFootingAxes`, `pressureField` (rigid rectangle, full-contact plane, Newton biaxial
+  lift-off with 80×80 integration and residual, outside/no-compression refusals, `pressure_at`), `developmentLength`
+  and `hookDevelopment`; test takes the JS test-foundation pressure and development expectations. Open: `checkFooting`
+  checks (bearing/sliding/overturning/shear/punching/flexure/depth/combined), pile groups, retaining walls,
+  settlement/flexible mats and cleanFoundation.
+- **D40, frame design foundation (FP14.detailcraft.38).** `cc_detail::frame_design` ports `GRADES`/`DEFAULT_GRADE`,
+  `gradeProps` (EN thickness >40 mm), `cleanNA` and `cleanSteelNA` (National Annex tables and ranges), `cleanDesign`
+  (code/grade defaults, overrides, eq/torsionFree, NA), `shapeOf` I-shape records and `utilRamp`. One test on defaults,
+  EN/ASCE grades, overrides, NA cleaning, shape records and ramp. Open: `checkFrame` (AISC/EN/hollow member checks),
+  weld checks, joint checks and the DesignChecks UI rows.
+- **D41, weld group foundation (FP14.detailcraft.39).** `cc_detail::frame_weld` ports `FEXX_E70`/`BETA_W`/`MIN_LEG`,
+  `cleanWeldSettings` (through `cleanDesign`), `groupProps` (line-section centroid/Iy/Iz/Iyz/Ip), `centroidActions`,
+  `lineForceAt` (elastic vector line forces), `segmentChecks` (AISC/EN fillet + base shear + CJP butt) and
+  `minLegAISC`. 1 test against node oracle values for a two-segment fillet group and both code families.
+  FP14.detailcraft.40 adds `checkWelds` over solved model/solution JSON (strength combos, segment materials, warnings,
+  per-set scanning at 21 points, governs/counts/clauses/sources) and `perimeterSegments` for I/RHS/CHS, with node
+  synthetic oracle and perimeter tests. Open: `weldTables` and the joint/DesignChecks UI.
+- **D43, AISC member checks (FP14.detailcraft.41).** `cc_detail::frame_design_aisc` ports the AISC 360-16 doubly symmetric
+  I-shape checks: `props`, `slender`, `tension`, `compression` (flexural/torsional), `cb`, `flexure_major` (plastic/
+  inelastic/elastic LTB + FLB), `flexure_minor`, `cv`, `shear_major`/`shear_minor`, `interaction`. 1 test against node
+  oracle values. Open: EN and hollow-section code modules, then `checkFrame` driver and DesignChecks UI.
+- **D44, EN member checks (FP14.detailcraft.42).** `cc_detail::frame_design_en` ports EN 1993-1-1 rolled I-shape checks:
+  `props`, `classify`, `tension`, compression/bending/shear resistances, `bending_with_shear`, `moment_axial`,
+  `chi_of`/`curves`, `buckling` (y/z/torsional), `ltb` and `ltbRolled`, `kc`/`cm`, `interaction` (Annex B method 2).
+  Test against node oracle values. Open: hollow-section code module, then `checkFrame` driver and DesignChecks UI.
+- **D45, hollow-section check module (FP14.detailcraft.43).** `cc_detail::frame_design_hollow` ports `hollowShape`,
+  hollow `props`, AISC `slender`/`tension`/`compression`/`flexure`/`shear` (RHS/CHS G4/G5, F7/F8 refusals), and EN
+  `classify`/`resist`/`buckling`/`momentAxial`. 1 test against node oracle values for RHS 200×100×6 and CHS 200×8.
+  Open: `checkFrame` driver, joint checks, and the DesignChecks UI.
+- **D46, joint-check adapter helpers (FP14.detailcraft.44).** `cc_detail::joint_check` ports `designOf` (through
+  `cleanDesign`), `typedForces` (forceV/forceN/forceNc/forceM), and `enValues` (EN 8.8 nodes and plate grade from the
+  project's EN design grade, else S355). 1 test from the joint-check helpers. Open: `jointDesc`, `checkOne`, `checkAll`,
+  the frame-joint-en resistance engine and the DesignChecks UI.
+- **D47, frame solve diagram helpers (FP14.detailcraft.45).** `cc_detail::frame_solve` ports `diagram` (end actions and
+  point/udl member loads, 4-point Gauss integration, section displacement integration, chord deflection, optional
+  second-order `subDisp`) and `memberExtremes` over the prep/result JSON. 1 test against node oracle. Open: the
+  direct-stiffness solver/prepare, then `checkFrame` driver.
+- **D48, frame design checkFrame driver (FP14.detailcraft.46).** `cc_detail::frame_design` now has member setup
+  (sections/hollow shapes/grades/overrides/bracing segments), the AISC/EN I and hollow check routines over a diagram,
+  and `check_frame(model, sol, design, n)` for strength and service combinations (sets, governing check, partial/skip,
+  deflection, torsion, counts, clauses, modulus). 1 test against node oracle for a synthetic AISC member. Open: joint
+  checks (frame-joint-en engine), constructability and the DesignChecks UI.
+- **D49, EN joint resistance formulas (FP14.detailcraft.47).** `cc_detail::frame_joint_en` ports the EN 1993-1-8
+  resistance functions and constants: boltClass/table/stress area/shear/bearing/tension/punching/combined, net section,
+  block tearing, plate shear/bending, fillet capacity (through frame-weld segment checks), weld length, fin plate weld,
+  concreteClass, baseKj/baseFjd/stripWidth/hShapeAeff/tStub helpers/baseMoment/columnMN/anchorShear. 1 test against
+  node oracle values. Open: checkConnection + sheartab/headerPlate/baseplate/gusset and jointDesc/checkOne/checkAll.
+- **D50, EN checkConnection driver (FP14.detailcraft.48).** `cc_detail::frame_joint_en::check_connection` ports the
+  EN connection check: sheartab (bolt shear, plate/web bearing, block tearing, plate shear/bending, fin-plate weld),
+  headerPlate (web shear, bolt shear, support/plate bearing, weld), baseplate (concrete class, base kj/fjd, strip, Aeff,
+  anchors, T-stub/base moment, anchor shear), gusset (bolts, bearing, gross/net section, weld, tube slot), with rows,
+  governing, needsEN/notChecked notes and the connection outputs. 1 test against node sheartab oracle. Open: joint-check
+  jointDesc/checkOne/checkAll and the DesignChecks UI.
+- **D51, joint-check jointDesc/checkOne/checkAll (FP14.detailcraft.49).** `cc_detail::joint_check` now ports
+  `joint_desc` (boltClass/plateGrade/member grade rules, sheartab/endplate/baseplate/gusset descriptors, built plate
+  length/weld lengths, findJoints support face, project defaults notes), `check_one` (typed forces, baseplate sign,
+  EN checkConnection, info notes), `end_of`, `end_forces` and `check_all` (strength combos, worst utilisation/status,
+  notInAnalysis). 1 test against node sheartab jointDesc/checkOne oracle. Open: DesignChecks UI rows.
+- **D52, frame section properties and analysis helpers (FP14.detailcraft.50).** `cc_detail::frame_model` ports
+  `polySection`, `torsionJ` (I with root fillets, C/L/RHS/CHS/PL/T) and `sectionOf` (principal axes for angles), and
+  `cc_detail::analysis` ports `analysedLength` and `sectionsOf`. 2 tests against node oracle values. Open: `frameOf`
+  (generic frame model, splitting, supports, loads, concrete/plates), `solveFrame`, `cleanFrame`, analysis panel.
+- **D53, frame model cleaning (FP14.detailcraft.51).** `cc_detail::frame_model` now has FORMAT/VERSION/release presets,
+  `clean_shape` (I/RHS/CHS), `clean_load` (node/total/udl/point), and `clean_frame` (untrusted frame JSON → clean
+  nodes/materials/sections/members/supports/cases/combos with finite/id/limit checks, zero-length removal and duplicate
+  warnings). 1 test against the node oracle. Open: plates/diaphragms, total-load expansion, `frameOf`, `solveFrame`.
+- **D54, frame axes and total-load expansion (FP14.detailcraft.52).** `cc_detail::frame_model` ports `axes_of` and
+  `member_axes` (roll included), `total_rows`/`total_lines` (length/equal shares), `expand_totals` (now applied at the
+  end of `clean_frame`), `totals_of` and `total_notes`. 1 test against node oracle for a two-member total load and
+  cleanFrame expansion. Open: plates/diaphragms, `frameOf`, `solveFrame`.
+- **D55, concrete settings helpers (FP14.detailcraft.53).** `cc_detail::frame_concrete` ports SYSTEMS/RISKS/ROLES, `clean_concrete`
+  (material/seismic defaults and limits, form rows/cage/tie/role, slab omitted until slab-design, wcases, floors dedupe),
+  `concrete_material` (4700√f'c), `stiffness_factor` (0.70 columns/0.35 beams), `diaphragms_of`, `suggest_floors`. 1 test
+  against node oracle. Open: rcOf (rc-design), seismicCases, rayleighPeriods, floorWeights, drift rows/tables/problems.
+- **D56, plate and diaphragm model cleaning (FP14.detailcraft.54).** `cc_detail::plate_model` ports `convex_quad`,
+  `clean_plates` (ids/nodes/material/t, convexity, duplicates, from refs), `clean_diaphragms` (explicit nodes or z/tol,
+  shared-node warnings, master point) and `clean_area_load`; `clean_frame` now passes plates through, emits
+  model.plates/diaphragms and accepts area loads against cleaned plate ids. 2 tests against node oracle. Open: plate
+  solve/mesh, cleanLoads/loads-sources/panel.
+- **D57, rc-design cleaning and non-sway magnification (FP14.detailcraft.55).** `cc_detail::rc_design` ports `clean_rc`
+  (code, fc/fy/fyt/lambda/sway/k/betaDns, sections up to 2000 with bars limited and validated, ties Av/s, role/spiral)
+  and `magnify_non_sway` (kLr limit 34+12 ratio ≤40, EI=0.4EcIg/(1+βdns), Pc, unstable at 0.75Pc, M2,min, Cm, delta/Mc).
+  1 test against node oracle values. Open: `checkRcFrame`, sectionSetup, PM diagrams, Bresler, beam/column checks.
+- **D58, RC checkRcFrame (FP14.detailcraft.56).** `cc_detail::rc_design` now ports `section_setup` (beamFlexure both axes/signs,
+  interaction D y/z), `momentAt`, `rayUncapped` and `check_rc_frame`: member/role setup, area/axes mismatch partials, non-sway
+  magnification, beam flexure/ductility/As,min, column P–M with Bresler at high axial and linear low axial, M2,min checks,
+  slender-buckling, shear/phiVn, size, Av,min, spacing, torsion partial, sway-slender partial, governing check and set
+  counts/clauses. 1 test against node oracle (beam role, max 0.4015002139620898, two checks). Open: rcOf/frame-concrete
+  wiring, RC panel/UI.
+- **D59, concrete forms to RC bars (FP14.detailcraft.57).** `cc_detail::frame_concrete::rc_of` maps model section names to
+  clean concrete forms, builds bars with rect_bars/perimeter_bars (cage), tie Av/s from legs and diameter, role/spiral,
+  and returns clean_rc settings keyed by section id. 1 test against node oracle (B1 9 bars, S1 8-bar cage, ties, roles).
+  Open: seismicCases, rayleighPeriods, floorWeights, drift rows/tables/problems.
+- **D60, seismic load cases (FP14.detailcraft.58).** `cc_detail::frame_concrete::seismic_cases` filters clean concrete floors to
+  model diaphragms, applies loads_asce7::elf per direction (useT/Tx/Ty aware), builds floor_case loads and maps them to node
+  `at` for E{X/Y}{1/2}, with gen 'elf', skipped floors, elfBy and the original refusals (no-floors/no-weights/no-base).
+  1 test against node oracle (V 20000, T 0.1623156923088172, EX1/EX2/EY1/EY2 forces and torsion). Open: rayleighPeriods,
+  floorWeights, drift rows/tables/problems.
+- **D61, loads-sources catalogue (FP14.detailcraft.59).** `cc_detail::loads_sources` keeps the JS data module verbatim as an
+  embedded JSON catalogue (generated with the JS loader): DATE_READ, 31 SOURCES entries with what/edition/urls and 16
+  UNCONFIRMED entries; `sources()` and `unconfirmed()` accessors. 1 test. Open: loads panel and cleanLoads UI.
+- **D62, concrete problemsOf (FP14.detailcraft.60).** `cc_detail::frame_concrete::problems_of` emits the shared Problem
+  shape for failed RC members (util/check/clause, req/found), partial members (first partial reason) and drifts over the
+  limit (floor/set/design/allowed ratio), with drawn/label/t callbacks and dedupe. 1 test against node oracle.
+- **D63, frame-solve equivalent loads and pieces (FP14.detailcraft.61).** `cc_detail::frame_solve` adds `equivalent_loads`
+  (point/dist pieces by 4-point Gauss to a local 12-vector, comp 0/1/2 Hermite) and `pieces` (direction components local
+  and global, point clipping, dist a/b and slope). 1 test against node oracle (axial point and vertical dist cases).
+- **D64, frame-solve local stiffness and geometric stiffness (FP14.detailcraft.62).** `cc_detail::frame_solve` adds `local_k`
+  (axial/torsion/flexural 12×12 matrix for y and z) and `add_geometric` (3-point Gauss P-delta flexural terms, tension
+  positive, v/w dof signs). 1 test against node oracle (first 40 localK entries, geometric 51000/25300000/768600/
+  -384100000.00000006). Open: condense/condenseLoads/rcm, prepare, loadSet, solveFrame.
+- **D65, frame-solve condensation and RCM (FP14.detailcraft.63).** `cc_detail::frame_solve` adds `inv_small` (partial pivoting),
+  `condense` (keep list, Gm, inv, kFull, zeroed rows/cols; None on instability), `condense_loads` and `rcm` (BFS sweep
+  far node, degree-sorted neighbours, reversed order). 1 test against the node prepare result for a pinned-end member
+  (keep/rel, condensed k 12600/192000, Gm 0.0015/-0.0015/0.5). Open: loadSet, prepare, solveFrame.
+- **D66, frame-solve loadSet (FP14.detailcraft.64).** `cc_detail::frame_solve::load_set(prep, entries)` accumulates nodeF (6 per
+  node) and local member load pieces: selfWeight rho·A·g as a downward Z udl, node loads F*f, and point/udl member loads
+  scaled by f and decomposed by `pieces`. 1 test with a node force, a Z udl, and selfWeight. Open: prepare/solveFrame.
+- **D67, frame-solve eigen and banded solve (FP14.detailcraft.65).** `cc_detail::frame_solve` adds `eig_sym3` (cyclic Jacobi,
+  ascending values/unit vectors) and `solve_band` (banded Cholesky forward/back substitution over prep n/band/B/L). 1 test
+  against node oracle for eigenvalues/vectors of [[4,1,2],[1,5,3],[2,3,6]] and a 2×2 banded solve. Open: prepare/solveFrame.
+- **D68, frame-solve prepare (FP14.detailcraft.66).** `cc_detail::frame_solve::prepare(model, axial)` for frame-only models:
+  axes/localK/geometric, release condensation, global kg blocks, held/spring dofs, idle translations and idle rotation
+  eigen-directions (warnings), RCM numbering, banded assembly with springs and rotation springs, Cholesky factor with
+  mechanism diagnostics, loose-node warnings; returns prep fields (mem, idx, P, nn, n, band, B, L, eq, held, idle, spring,
+  edofs, rotSprings). 1 test against node prepare oracle (nn 3, n 6, band 5, B 6, L first 30, held/eq/idle). Open:
+  prepareShell/plate solve and solveFrame.
+- **D69, frame-solve runSet and totals (FP14.detailcraft.67).** `cc_detail::frame_solve` adds `totals` (resultant of node and
+  member loads about the origin), `run_set(prep, entries)` (loadSet, equivalentLoads, condensed loads, global F from T,
+  idle-dof/rotation spring mechanism checks, banded solve, back-substitution to u/ends/reactions, one iterative
+  refinement, supported-reaction filter, applied/reacted) and a `solve_case` wrapper for one case. 1 test against node
+  solveFrame oracle for a cantilever: u 0.005208333333333333 / 0.0000078125, ends 1000/-1e6, reactions and totals.
+- **D70, frame-solve solveFrame first order (FP14.detailcraft.68).** `cc_detail::frame_solve::solve_frame(model, sets, secondOrder)`
+  prepares the frame, solves every case and combination (or only requested sets), maps combo factors to case entries, and
+  returns results keyed case:<id>/combo:<id> with prep/dofs/band/warnings. Second-order requests return
+  second-order-not-supported; plates remain prepareShell. 1 test against node oracle (u case -0.005208333333333333,
+  combo -0.010416666666666666, combo name/kind).
+- **D71, floor weights (FP14.detailcraft.69).** `cc_detail::frame_concrete::floor_weights` prepares the frame, solves scaled
+  cases through loadSet/equivalentLoads, sums vertical node forces and member load components at each node, sorts floors,
+  assigns each node's weight to the floor at/above it (ground share below base+1), and returns weights/total/ground.
+  Frame-only; plates' self-weight/area loads need prepareShell. 1 test against node oracle (F1 10000, total 10000,
+  ground 0).
+- **D72, story drifts and Rayleigh periods (FP14.detailcraft.70).** `cc_detail::plate_solve::story_drifts` ports floor drift
+  from prep.shell.floors and R.masters (per-floor h, below, U, master, dx/dy, max X/Y node and ratios).
+  `cc_detail::frame_concrete::rayleigh_periods` reads seismic cases EX1/EY1, floor forces, clean floor weights (kN→N),
+  computes 2π√(Σwδ²/(gΣfδ)) per direction with the floor list. 2 tests against node oracle (story drifts for two floors;
+  T 0.008512473699752485, F1 w 10000/f 1000/delta 1e-6). Also corrected `G_ACC` to 9.80665 m/s² (was 9806.65), which
+  fixes self-weight load pieces (frame-solve loadSet). Open: driftRows, prepareShell/plate solve.
+- **D73, drift rows (FP14.detailcraft.71).** `cc_detail::frame_concrete::drift_rows` scans sol.results for case:EX1/EY1/EX2/EY2,
+  computes story drifts and applies loads_asce7::drift_check with Cd/Ie/risk and the case direction, returning each row with
+  dir/set/setName. 1 test against node oracle (F1/F2 h 4000, elastic 0.001, design 0.0045, allowed 80, ratio 5.625e-5,
+  node n1/n2, set EX1, name EX+).
+- **D74, frame-solve second order (FP14.detailcraft.72).** `cc_detail::frame_solve` adds `subdivide` (collinear pieces, internal
+  nodes, load splitting, end releases kept), `second_order_set` (prepare with axial → runSet → update mean end tension,
+  convergence 1e-6, second-order-unstable), `second_order_mapped` (u/reactions/ends per original member, member-axis
+  stations in second.sub, amplification), and solveFrame's secondOrder path with segments/maxIter/tol and secondOrder
+  output. 1 test against node oracle (cantilever with 1000 N lateral + -100000 N axial: 2 iterations, converged,
+  amplification 1.007004640680049, u 0.3367007408969408 / -0.22222222222222224 / 0.00012631545630174183, ends 100000 /
+  4033670.074089704, sub length 5). Open: prepareShell/plate solve.
+- **D75, app/fem stories (FP14.detailcraft.73).** `cc_detail::fem_stories` ports `masses_from_cases` (node forces, plate area
+  loads via quad area/normal, member point/udl projected vertical share → lumped t at nodes), `stories_of` (held base,
+  diaphragms or free-node levels, probes at x/y/diagonal extremes, xc/yc, h), `floor_motion`, `drift_vector`, `probe_count`
+  and `drift_rows`. 1 test against node oracle. Open: app/fem model assemblies, dynamics, shell, pushover.
+- **D78, plate/floor hybrid solve (FP14.detailcraft.76).** `cc_detail::plate_solve` ports `prepareShell` (member and
+  plate elements, plate-material ν check and warp warning, support holds/springs, rigid-diaphragm master–slave map with
+  support/empty warnings, idle translational dofs and rotation springs, RCM numbering, floor master unknowns, skyline
+  assembly and in-place Cholesky with mechanism naming), `runShellSet` (area loads and plate self-weight, mechanism
+  checks, solve, member end forces/reactions, plate resultants and `plateU`, rigid-floor masters, applied/reacted),
+  `combineShell`, `plateCentre` and `plateNodeResults` (same-axes groups, Gauss extrapolation on interiors and a
+  least-squares patch plane on edges). `frame_solve::prepare`/`run_set` dispatch to the shell path, and `solveFrame`
+  warns `second-order-plates` and stays first order when plates/diaphragms are present. `PlateEl` now round-trips its
+  thickness in the JS-shaped JSON. 2 tests against node oracle values (frame+diaphragm+plate with area load and
+  self-weight; plate-only cantilever slab with real resultants, reactions and smoothed node values). Open: frame-solve
+  `combine`/`combineShell` wrapper, plate-mesh draw/preview and model/command/UI integration.
+- **D77, plate shell element (FP14.detailcraft.75).** `cc_detail::plate_fem` ports `plate.js`: `plate_axes` (mean plane,
+  normal, axes choice, corner order, warp and area), `plate_stiffness` (Mindlin–Reissner bending, MITC4 assumed shear
+  at the edge midpoints, Taylor incompatible-mode membrane condensed per element, 24×24 local and global matrices),
+  `to_local`, `plate_resultants` (Nx/Ny/Nxy/Mx/My/Mxy/Qx/Qy at a point), `plate_gauss_resultants`, `extrapolate`,
+  `gauss_points` and `corner_areas`. 2 tests against node oracle values (flat 1000×700 slab; distorted warped quad).
+  Open: `prepareShell`/`runShellSet`/`solveSky` and the plate/floors solve path, plate result fields and UI.
+- **D76, app/fem plastic hinge capacity (FP14.detailcraft.74).** `cc_detail::fem_hinge` ports `rects_area`, `rects_moment` (bisection on
+  the neutral axis), `plastic_of` (I strong/weak rectangles, rect; 257-point uniaxial M(N) tables, Np/Mpy0/Mpz0, strong axis
+  choice) and `gauge` (yield function μ and gradients). 1 test against node oracle (I: Np 3477600, Mpy0 540739200, Mpz0
+  113574000, at(100000) values; rect: Np 5040000, Mpy0 756000000, Mpz0 378000000; gauge μ 0.10412146603129821).
+  Open: rectBiaxial and the app/fem model/shell/dynamics/pushover.
+- **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
+  analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
+  erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
+  view, USD, workspace/shell, undo hook/report, shared live/classroom/presence).
+
 - **The PRO-cad1 style in every app (FP14.96).** Under PRO-cad1 (what the SerenityOS program starts with) a DWG or
   DXF opens for editing, with the layout's title bar, ribbon, options line and view bar, from every way in: a file
   on the command line, Open, a recent file, the Sample menu, the start screen's CadCraft tile. Before, those gave

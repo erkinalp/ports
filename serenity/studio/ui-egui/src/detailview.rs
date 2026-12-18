@@ -60,6 +60,24 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{name: \"paper=A4|A3|A2|A1|ANSI-B|ANSI-C|ANSI-D\" | \"kiss=auto|imperial|metric\" | \"barNames=…\" | \"shapeCodes=dc|aci|bs8666\" | \"stock=6000 12000\" | \"kerf=…\" | \"trim=…\" | \"keep=…\" | \"bolts=true|false\"}",
     ),
     (
+        "detail.elevdepth",
+        "Elevation depth",
+        "",
+        "{name: \"default=<mm>\" | \"x:<grid label>=<mm>\" | \"y:<grid label>=<mm>\" (an empty value clears it; → to 1000 mm)} → the project default or one elevation's depth, one undo step, then the elevation drawings and 3D cut follow",
+    ),
+    (
+        "detail.plantsteel",
+        "Plant steel",
+        "",
+        "{name: \"rack|platform|guard|ladder[@EN|@AISC]\"} → plantsteel/plantsteel.js on the defaults of that kind: members, parts, kg and any problems in the status line (the Plant panel and model records wait for the plant slice)",
+    ),
+    (
+        "detail.congestion",
+        "Rebar congestion",
+        "",
+        "{name?: \"<footing id>\" | \"*\" (all)} → congestion.js on the footing's mat, starters and hooks: the tightest opening against the clear-spacing need; a tight one is in the status line and the report lines",
+    ),
+    (
         "detail.clash",
         "Clash check",
         "",
@@ -697,6 +715,99 @@ impl DetailView {
     }
 
     /// detailcraft.js `runClashes()` on the shown phases.
+    /// `detail.congestion`: the rebar congestion map of a footing (or all), its worst place in the status line.
+    pub fn congestion_cmd(&mut self, spec: &str) -> Result<(), String> {
+        let feet: Vec<cc_detail::rebar::Footing> = self
+            .model
+            .state
+            .list("footings")
+            .iter()
+            .map(cc_detail::rebar::Footing::from_value)
+            .filter(|f| spec.is_empty() || spec == "*" || f.id == spec)
+            .collect();
+        if feet.is_empty() {
+            if spec.is_empty() || spec == "*" {
+                self.message = t0("cong.none");
+                return Ok(());
+            }
+            return Err(format!("detail.congestion: no footing {spec}"));
+        }
+        let mut lines: Vec<String> = Vec::new();
+        let mut problems: Vec<String> = Vec::new();
+        let mut worst_need = 0.0f64;
+        let mut worst_open = f64::INFINITY;
+        for f in &feet {
+            let map = cc_detail::congestion::congestion(f, cc_detail::congestion::Opts::default())?;
+            let label = if f.id.is_empty() { "footing".to_string() } else { f.id.clone() };
+            let ps = cc_detail::congestion::congestion_problems(&map, &label, &f.id);
+            if let Some(p) = ps.first() {
+                if let Some(text) = p.get("text").and_then(Value::as_str) {
+                    problems.push(text.to_string());
+                }
+            } else {
+                lines.push(t(
+                    "cong.ok",
+                    &[
+                        ("need", F::N(cc_detail::js::round(map.need * 10.0) / 10.0)),
+                        ("worst", F::N(cc_detail::js::round(map.worst.opening * 10.0) / 10.0)),
+                    ],
+                ));
+            }
+            if map.need > worst_need {
+                worst_need = map.need;
+            }
+            if map.worst.opening < worst_open {
+                worst_open = map.worst.opening;
+            }
+        }
+        self.report = lines;
+        if !problems.is_empty() {
+            self.message = problems.first().cloned().unwrap_or_default();
+            self.report.extend(problems);
+        } else {
+            self.message = t(
+                "cong.ok",
+                &[
+                    ("need", F::N(cc_detail::js::round(worst_need * 10.0) / 10.0)),
+                    ("worst", F::N(cc_detail::js::round(worst_open * 10.0) / 10.0)),
+                ],
+            );
+        }
+        Ok(())
+    }
+
+    /// `detail.plantsteel`: build a default plant steel record (rack, platform, guard or ladder) with the app's
+    /// section table and report the counts, kg and problems.
+    pub fn plant_steel_cmd(&mut self, spec: &str) -> Result<(), String> {
+        let (kind, code) = spec.split_once('@').unwrap_or((spec, "EN"));
+        let kind = if kind.is_empty() { "rack" } else { kind };
+        if !cc_detail::plantsteel::KINDS.contains(&kind) {
+            return Err(format!("detail.plantsteel: rack | platform | guard | ladder, not {kind}"));
+        }
+        let rec = cc_detail::plantsteel::defaults(kind, code);
+        let custom = cc_detail::js::arr(self.model.state.get("profiles")).to_vec();
+        let profile_of = |name: &str| -> Option<cc_detail::plantsteel::ProfileInfo> {
+            cc_detail::profiles::get_profile_str(name, &custom).map(|p| cc_detail::plantsteel::ProfileInfo {
+                mass: Some(p.mass),
+                width: Some(p.width),
+                depth: Some(p.depth),
+            })
+        };
+        let ctx = cc_detail::plantsteel::Ctx { profile_of: &profile_of, lookup: None };
+        let built = cc_detail::plantsteel::build(&rec, Some(&ctx));
+        let members = built.pointer("/stats/members").and_then(Value::as_f64).unwrap_or(0.0);
+        let parts = built.pointer("/stats/parts").and_then(Value::as_f64).unwrap_or(0.0);
+        let kg = built.pointer("/stats/kg").and_then(Value::as_f64).unwrap_or(0.0);
+        let problems: Vec<String> = cc_detail::js::arr(built.get("problems"))
+            .iter()
+            .filter_map(|p| p.get("code").and_then(Value::as_str).map(str::to_string))
+            .collect();
+        self.report = if problems.is_empty() { vec![t0("plant.ok")] } else { problems };
+        self.message = t("plant.placed", &[("kind", F::from(kind)), ("id", F::from("default")), ("n", F::N(members + parts))]);
+        self.report.push(format!("{members} members, {parts} parts, {kg} kg"));
+        Ok(())
+    }
+
     pub fn run_clashes(&mut self) {
         self.recompute();
         let t1 = web_time::Instant::now();
@@ -809,13 +920,65 @@ impl DetailView {
         let g = gy.iter().find(|g| g.get("label").and_then(Value::as_str) == Some(self.vgrid.as_str())).or(gy.first())?;
         Some((cc_detail::js::string_of(g.get("label")), cc_detail::js::num(g.get("at"))))
     }
+    /// DC.132: how far each side of the chosen elevation's grid line the view keeps (mm): the grid's own depth, else the
+    /// project's, else 1000 (elevdepth.js `elevDepthOf`).
+    pub fn elev_depth(&self) -> f64 {
+        let g = self.elev_grid().and_then(|(label, _)| {
+            cc_detail::js::arr(self.model.state.get("grids").and_then(|g| g.get("y")))
+                .iter()
+                .find(|g| cc_detail::js::string_of(g.get("label")) == label)
+                .cloned()
+        });
+        cc_detail::elevdepth::elev_depth_of(Some(&self.model.state), g.as_ref())
+    }
+    /// `detail.elevdepth`: change the project's default elevation depth or one elevation's own depth (`default=2500`,
+    /// `y:A=600`, `x:2=3000`, empty to clear), all in one undo step, then the drawings follow.
+    pub fn set_elevdepth(&mut self, spec: &str) -> Result<(), String> {
+        let mut edits: Vec<(String, String, String)> = Vec::new();
+        for part in spec.split(';').filter(|s| !s.is_empty()) {
+            let (k, v) =
+                part.split_once('=').ok_or("detail.elevdepth: name = \"default=<mm>\" | \"x:<label>=<mm>\" | \"y:<label>=<mm>\"")?;
+            if k == "default" {
+                edits.push(("default".into(), String::new(), v.trim().into()));
+            } else if let Some((axis, label)) = k.split_once(':')
+                && (axis == "x" || axis == "y")
+                && !label.is_empty()
+            {
+                edits.push((axis.into(), label.trim().into(), v.trim().into()));
+            } else {
+                return Err(format!("detail.elevdepth: default=<mm>, x:<label>=<mm> or y:<label>=<mm>, not {part}"));
+            }
+        }
+        if edits.is_empty() {
+            return Err("detail.elevdepth: name = \"default=<mm>\" | \"x:<label>=<mm>\" | \"y:<label>=<mm>\"".into());
+        }
+        let label = t0("app.undo.elevdepth");
+        let res = self.model.change(&label, |tx| {
+            for (k, lab, v) in &edits {
+                let val = Value::String(v.clone());
+                if k == "default" {
+                    tx.set_elev_depth(Some(&val))?;
+                } else {
+                    tx.set_grid_depth(k, lab, Some(&val))?;
+                }
+            }
+            Ok(())
+        });
+        res.map_err(|e| e.to_string())?;
+        self.recompute();
+        self.message = t0("app.elevdepth.done");
+        Ok(())
+    }
     /// What a plan or an elevation leaves out (metres): (axis, from, to) — a plan keeps up to 1.5 m above its level, an
     /// elevation 1 m either side of its grid line (view3d.js `applyClipping`).
     fn hide_band(&self) -> Option<(usize, f64, f64)> {
         match self.mode {
             ViewMode::D3 => None,
             ViewMode::Plan => self.plan_level().map(|(_, z)| (2, f64::NEG_INFINITY, (z + 1500.0) * 0.001)),
-            ViewMode::Elevation => self.elev_grid().map(|(_, y)| (1, (y - 1000.0) * 0.001, (y + 1000.0) * 0.001)),
+            ViewMode::Elevation => self.elev_grid().map(|(_, y)| {
+                let d = self.elev_depth();
+                (1, (y - d) * 0.001, (y + d) * 0.001)
+            }),
         }
     }
     /// The view's cut as winsel.js planes (view3d.js `cutPlanes()`).
@@ -828,9 +991,10 @@ impl DetailView {
             ViewMode::Elevation => self
                 .elev_grid()
                 .map(|(_, y)| {
+                    let d = self.elev_depth();
                     vec![
-                        cc_detail::winsel::Plane { n: [0.0, -1.0, 0.0], d: y + 1000.0 },
-                        cc_detail::winsel::Plane { n: [0.0, 1.0, 0.0], d: -(y - 1000.0) },
+                        cc_detail::winsel::Plane { n: [0.0, -1.0, 0.0], d: y + d },
+                        cc_detail::winsel::Plane { n: [0.0, 1.0, 0.0], d: -(y - d) },
                     ]
                 })
                 .unwrap_or_default(),
@@ -877,11 +1041,11 @@ impl DetailView {
         self.view.style.section = match self.mode {
             ViewMode::D3 => None,
             ViewMode::Plan => self.plan_level().map(|(_, z)| ([0.0, 0.0, 1.0], (z + 1500.0) * 0.001)),
-            ViewMode::Elevation => self.elev_grid().map(|(_, y)| ([0.0, -1.0, 0.0], -(y - 1000.0) * 0.001)),
+            ViewMode::Elevation => self.elev_grid().map(|(_, y)| ([0.0, -1.0, 0.0], -(y - self.elev_depth()) * 0.001)),
         };
-        // an elevation keeps a band 1 m either side of its line: the second cut (view3d.js applyClipping's two planes)
+        // an elevation keeps a band its depth either side of its line: the second cut (view3d.js applyClipping's two planes)
         self.view.style.section2 = match self.mode {
-            ViewMode::Elevation => self.elev_grid().map(|(_, y)| ([0.0, 1.0, 0.0], (y + 1000.0) * 0.001)),
+            ViewMode::Elevation => self.elev_grid().map(|(_, y)| ([0.0, 1.0, 0.0], (y + self.elev_depth()) * 0.001)),
             _ => None,
         };
         self.win = None;
@@ -1598,6 +1762,9 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
             dv.setting_changed(&before);
             app.dc_prefs = dv.settings.json();
         }
+        "detail.elevdepth" => dv.set_elevdepth(&name)?,
+        "detail.congestion" => dv.congestion_cmd(&name)?,
+        "detail.plantsteel" => dv.plant_steel_cmd(&name)?,
         "detail.clash" => {
             if let Some(f) = params.factor {
                 dv.clash_tol = f.clamp(0.0, 50.0);

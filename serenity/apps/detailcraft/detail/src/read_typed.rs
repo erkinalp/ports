@@ -316,13 +316,16 @@ impl<'de, T: Deserialize<'de>, const CAP: usize> Deserialize<'de> for List<T, CA
     }
 }
 
-const MEM_KEYS: [&str; 10] = ["id", "type", "profile", "material", "start", "end", "rotation", "position", "name", "phase"];
+const MEM_KEYS: [&str; 16] = [
+    "id", "type", "profile", "material", "start", "end", "rotation", "position", "name", "phase", "outline", "attach", "weld", "asmAs",
+    "role", "builtup",
+];
 
 /// A member as the reader asks for it.
 #[derive(Default, Debug)]
 pub struct MemberIn {
     kind: Kind,
-    v: [Option<JVal>; 10],
+    v: [Option<JVal>; 16],
     cuts: Option<List<Part, 50>>,
     holes: Option<List<Part, 2000>>,
 }
