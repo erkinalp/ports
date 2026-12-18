@@ -4,6 +4,16 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room sealed steps
+
+- **Class room sealed steps (FP14.takeoffcraft.210).** `takeoffclass::sealed_step` is `route(step)`'s outbound side of
+  `live-classroom.js`: only a shared edit (`route_mode == Share`: a student in the class or the teacher helping in a
+  room); its direction `shared_dir`, the student's room `shared_c` (this window's `me`, kept on `ClassUi`, or the
+  looked-in room's client); the forward ops and the inverse each get an x (`ClassUi.edits`: `SealedEdits`), their
+  `{k:"O", i|j, ops}` payloads sealed into wire ops by `seal_wire`, and the inverse's x kept beside the forward's.
+  `live_panel` keeps `ClassUi.me` from the session. The edits are not yet put into the live model stream.
+  `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room 1 s tick
 
 - **Class room 1 s tick (FP14.takeoffcraft.209).** `takeoffclass::tick_class` gates the upkeep to one second
