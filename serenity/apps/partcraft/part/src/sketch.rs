@@ -1041,6 +1041,11 @@ pub fn extent(sk: &Value) -> f64 {
             m = js::max(js::max(m, c[0].abs() + r), c[1].abs() + r);
         }
     }
+    for r in jv::arr(sk.get("texts")) {
+        if let Some(b) = crate::sketch_text::text_box(r) {
+            m = js::max_of([m, b[0].abs(), b[2].abs(), b[1].abs(), b[3].abs()]);
+        }
+    }
     m
 }
 
@@ -1076,6 +1081,12 @@ pub fn bounds(sk: &Value) -> Option<[f64; 4]> {
                 }
             }
             _ => {}
+        }
+    }
+    for r in jv::arr(sk.get("texts")) {
+        if let Some(b) = crate::sketch_text::text_box(r) {
+            inc(b[0], b[1]);
+            inc(b[2], b[3]);
         }
     }
     if x0 == f64::INFINITY { None } else { Some([x0, y0, x1, y1]) }
@@ -1222,6 +1233,11 @@ pub fn profile(sk: &Value, seg_full: f64) -> Result<Profile, ProfileError> {
             }
             _ => {}
         }
+    }
+    // MW.7: the letters of every text are closed loops of their own (holes in a, e, o … are loops inside loops)
+    for tl in crate::sketch_text::all_text_loops(sk) {
+        out.loops.push(tl.points);
+        out.curves.push((tl.id, out.loops.len().saturating_sub(1)));
     }
     // join ends by position
     let mut nodes: Vec<(P2, Vec<usize>)> = Vec::new();
@@ -1517,6 +1533,7 @@ pub fn read_sketch(raw: Option<&Value>) -> Result<Value, String> {
             v.push(k);
         }
     }
+    crate::sketch_text::read_texts(&mut sk, raw.get("texts"), &mut |id| take(&mut ids, id))?;
     for k in &out_cons {
         if jv::s(k, "type") == "offsetlink" {
             let of = jv::s(k, "of");

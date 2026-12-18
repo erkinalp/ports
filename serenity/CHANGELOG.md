@@ -4480,6 +4480,161 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   frozen 0.5 catalogs by `cc_detail::i18n`; and the 33 English help topics the 0.12.1 and 0.14.0 releases added are in
   the help panel (`studio/ui-egui/help/detailcraft/`, `help_files.rs`). Plan and open slices:
   `docs/forward-port-detailcraft-0.14.md`.
+## 2026-12-14 — 0.14.0 forward-port: PartCraft
+
+The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what each item leaves open is in
+`docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
+catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
+
+- **The voxel packing solver** (FP14.partcraft.64): `asm_pack` now carries the `Packer` of `asm-pack3d.js` — the 24
+  rotations and up-turns, z-up meshes, oriented volumes and surface cells; placement by sorted corners with the lowest-top
+  turning and the shaped-part cell slide; `packVolume` with its time / stop / progress hooks, `restorePacker`, `fillWith`,
+  cell-aware `violations` and hand `movePlaced`; compared with the JS under Node in 16 hashed cases.
+- **Pack summary, violations and hand moves** (FP14.partcraft.63): the post-processing of the packing solver.
+- **Assembly pack settings reader** (FP14.partcraft.62): the arrangement in a box and its placed copies, read by the
+  assembly reader.
+- **Assembly print block read** (FP14.partcraft.61): the assembly reader validates `print` and its per-part settings.
+- **Assembly print settings reader** (FP14.partcraft.60): the print block and the printer / material choices cleaned.
+- **Assembly Measure units** (FP14.partcraft.59): the assembly reader validates `measureUnits`.
+- **Assembly part numbering** (FP14.partcraft.58): the numbering scheme reader, formatting, used numbers and giving
+  numbers to parts.
+- **The bill of materials with sub-assemblies** (FP14.partcraft.57): `bomTree` (top / indented) and its CSV.
+- **Groups and couplings read from assembly files** (FP14.partcraft.56): the reader validates both and writes the driven
+  joint values.
+- **Rigid groups and joint couplings** (FP14.partcraft.55): the groups and couplings models, with group carriage and the
+  real lost-coupling count in the sub-assembly update.
+- **Sub-assembly insert, extract, copy and update** (FP14.partcraft.54): the merge with part de-duplication, rigid
+  ties, id maps, and an update that keeps the ids through the map and reports what changed.
+- **Sub-assembly editing** (FP14.partcraft.53): rename / unlink / tree rows / remove / dissolve and the sub-assembly
+  hashes.
+- **Sub-assembly cleanup after instances leave** (FP14.partcraft.52): empty groups, stale ties and map entries, and a
+  changed root with its ties measured from the new one.
+- **Sub-assembly reader** (FP14.partcraft.51): the sub-assembly records, their tree / members / path / ties and the
+  validated reader the assembly file uses.
+- **Assembly state behaviours** (FP14.partcraft.50): capture, update, rename, delete, keep colours, apply, match and
+  drop-instance for named assembly states.
+- **Assembly unload model and state reader** (FP14.partcraft.49): unloading / loading copies and their boxes, the validated
+  assembly states, and the assembly reader checking part boxes and states.
+- **Contact sets** (FP14.partcraft.48): the assembly contact-set model and its validated reader.
+- **The version 5–17 assembly reader** (FP14.partcraft.47): files to version 17 open, clearance pairs round-trip, the
+  newer instance / joint / part fields are read and unported blocks are preserved.
+- **Assembly data readers** (FP14.partcraft.46): Clearance settings, contact studies and part file links with their
+  readers, and the assembly file reader keeps them.
+- **The text layout checked against the JS** (FP14.partcraft.45): 7 layout cases hashed and compared byte for byte with
+  `text-font.js` under Node, with the oracle script beside the crate.
+- **Font layout and the sketch text editor** (FP14.partcraft.44): a TrueType reader with the vendored Liberation fonts,
+  `layoutText` / `bake` / `addText` / `changeText`, the Text tool, all text panel rows and text deletion.
+- **The sketch text editing UI pieces** (FP14.partcraft.43): texts drawn and picked on their letters, dragged, and an
+  anchor / angle editor (words, font and size wait on `text-font.js`).
+- **The rest of the parameter panel** (FP14.partcraft.42): parameter sources, sliders and Precise mode in
+  `cc_part::params` (clean/read/write, nozzle stops, snapping), with source and slider rows in the parameter list.
+- **Undo report and marking-menu UI pieces** (FP14.partcraft.41): `PartView` reports commit / undo / redo to the
+  `UndoHook`, answers `undo.probe` / `undo.run` (`undo_message`, `part.undoprobe` / `part.undorun`), and `marking_menu`
+  carries the `markmenu-pc.js` contexts, default rings, slots and ring cleaning.
+- **Sketch dimension labels in the part's units** (FP14.partcraft.40): `dim_geometry_units` / `label_boxes_units`
+  (`part_units::label`, driven dimensions bracketed) wired through the sketch editor, hit test, drag and edit box.
+- **The Settings › Units dialog model** (FP14.partcraft.39): `cc_part::unit_settings` — every kind with its rows, switches,
+  star, summary counts and `shell.units.*` keys.
+- **My objects network client** (FP14.partcraft.38): `MyObjectsClient` over a host `MyObjectsFetch` trait — the JS URLs,
+  headers, bodies and answer handling for list / listAll / file / keep / remove / itemJson / previewText.
+- **The mesh import feature** (FP14.partcraft.37): `mesh_import::mesh_of`, the mesh kernel's `import` feature builder
+  (units and axes, flat-face candidates, round surfaces, add / cut / intersect, reference bodies) and the part reader's
+  mesh import branch; the `part.useobject` UI command adds a My objects item as a body in one undo step.
+- **Use as a part preparation** (FP14.partcraft.36): `prepare_use_part` and `report_json` in `cc_part::my_objects` — the
+  object's body is repaired into an import feature's props with its report, with the panel's refusals.
+- **My objects panel helpers** (FP14.partcraft.35): `file_name`, `item_save_text` (item.json), `parse_list`, `api_result`,
+  `preview_is_svg`, `item_ref_ok`, `app_slug_ok` in `cc_part::my_objects`.
+- **My objects keep-store model** (FP14.partcraft.34): `cc_part::my_objects::KeepStore` (two stores, atomic
+  `replace_all`, bytes fill, error codes) and `is_uuid` / `token_ok` / `item_from_text`.
+- **Sketch texts in the file reader** (FP14.partcraft.33): `sketch_text::read_texts` in `sketch::read_sketch` — the
+  untrusted text records of a sketch are checked and cleaned, their ids taken from the sketch's id space.
+- **Sketch text loops and stencil bridges** (FP14.partcraft.32): `cc_part::sketch_text` (`textLoops`, `textBox`,
+  `textHit`, `allTextLoops`, `stencilLoops` / `stencilOf`, …); text loops join the sketch profile, extents and chains,
+  and stencil bars are cut in the mesh kernel.
+- **Extrude to the next face** (FP14.partcraft.31): `feat_extrude` builds `end: "next"` — the probe prism intersected with
+  the body, the nearest flat face inside it named through the body face table, and the taper / two-direction refusals.
+- **Taper outlines and thin walls** (FP14.partcraft.30): `cc_part::taper_mesh` (`taperLoops`, `levelOf`, `taperPoints`,
+  `taperSurfs`) and `feat_extrude` / `feat_revolve` building a Thin wall from the wall sketch; `taperSolid` stays
+  open until `cc-manifold` has `Manifold.warp`.
+- **Thin walls and sketch offsets** (FP14.partcraft.29): `cc_part::thin_region` is `thin-region.js` — chain walking,
+  mitred offsets with refusals, point / touch checks, the Thin wall sketch (`thinSketch`) and `thinFeature`.
+- **STEP styles and STEP mesh** (FP14.partcraft.28): `step_styles`, `step_colour_runs`, `read_import_styles` and
+  `mesh_from_step` in `cc_part::mesh_import` — the names, colours and face-colour runs an import feature keeps, and
+  the STEP reader's solids as one mesh in mm with their shared exact surfaces.
+- **3MF import** (FP14.partcraft.27): `read_zip` and `read_3mf` in `cc_part::mesh_import` — the 3MF model's built meshes,
+  components, transforms, units and support objects left out; `read_mesh_file` now reads 3MF instead of refusing it.
+- **meshimport.js's repair and flat faces** (FP14.partcraft.26): `repair_mesh` (weld, degenerate / doubled triangles, small
+  gap closing, small hole filling, shell orientation, the report, exact surfaces kept) and `planar_regions` (flat faces
+  merged into planes a sketch can sit on) in `cc_part::mesh_import`.
+- **keep-store's error codes** (FP14.partcraft.25): `keep_fail_code` in `cc_part::my_objects`.
+- **meshimport.js's kept mesh** (FP14.partcraft.24): `encode_mesh` and `decode_mesh` (base64 float32/uint32, round surfaces, `mesh.err.kept_bad`).
+- **meshimport.js's exact surfaces** (FP14.partcraft.23): `MAX_ROUND`, `read_surf`, `read_round` validation.
+- **meshimport.js's file entry** (FP14.partcraft.22): `read_mesh_file` with the size cap and STL/OBJ dispatch (3MF refused until its reader is ported).
+- **Small meshimport / keep-store helpers** (FP14.partcraft.21): `clean_solid_name` and `size_text`.
+- **meshimport.js's sealed mesh check** (FP14.partcraft.20): `sealed_mesh` in `cc_part::mesh_import`.
+- **meshimport.js's report helpers** (FP14.partcraft.19): `REPORT_KEYS`, `Report`, `read_report` and `report_lines` in
+  `cc_part::mesh_import`.
+- **meshimport.js's STL and OBJ readers** (FP14.partcraft.18): `cc_part::mesh_import` — `meshFormat`, `readStl` (binary /
+  ASCII with the size and count checks), `readObj` (`v` / `f`, polygons fanned, negative indices), limits, errors and
+  notes.
+- **Extrude up to a face, an offset or a vertex** (FP14.partcraft.17): `upto` / `offset` / `vertex` on the mesh kernel
+  — the parallel-plane height, the slanted-plane clip (`trim_by_plane`), the end candidate and end surface on the clip
+  plane, the `model.brep_design.*` refusals. `next`, taper, thin wall and stencil bars remain open.
+- **The parameter value box** (FP14.partcraft.16): the new `part.varvalue` command sets a parameter's value and solves
+  its equations backward (`params::drive_var`); lengths read in the part's unit through `length_names`; the parameter
+  list's value field is editable.
+- **The parameter list's length names** (FP14.partcraft.15): `cc_part::params_part::length_names` (`lengthNames` of
+  params-panel.js) and the parameter list's length values shown in the part's unit.
+- **The twist in the kernel** (FP14.partcraft.14): `cc_part::twist_mesh::twist_solid` (the 2K-level twisted mesh with
+  midpoint fans and triangulated caps) and the kernel's twist call — a twist now builds (only the two caps are
+  candidate faces; its sides are `surf_other`). Shared change: `cc_manifold::triangulate_polys`, a plain-loop wrapper
+  around the existing ear-clipper.
+- **The twist mesher's pure part** (FP14.partcraft.13): `cc_part::twist_mesh` — `twistSteps`, `polyGroups`, `centroid`,
+  `splits` of `twist-mesh.js`, 3 unit tests.
+- **The size reader in PartCraft's boxes** (FP14.partcraft.12): feature numeric fields, the sketch dimension box and the
+  generic feature rows show lengths in the part's unit and read typed sizes, sums and fractions through `typed_size` /
+  `part_units` (`is_formula`, `read`, `show`) in `typed_number`, `set_param` and `dim_typed`.
+- **The kernel side of the extrude extras** (FP14.partcraft.11): `feat_extrude` starts from the feature's start plane
+  (`startFrame` with the run sign; offset or a parallel face) and builds a direction along a line (`leanOf`, the shear
+  about the start plane, `depth * cos` unless Depth square to the sketch, leaned caps and no side candidates);
+  `feat_revolve` starts from its start plane too (`model.start.axis_plane`). The JS twist refusals are in place and a
+  twist is refused with `model.twist.oracle` until `twist-mesh.js` is ported. 3 kernel tests.
+- **The extrude feature in the file reader** (FP14.partcraft.10): `start` / `startOffset` / `startFace` (`readStart`),
+  `dir` / `depthSq` (Along a line) and `twist` are read and written back only when used; `usesDesign` sees a start
+  offset or face. The mesh kernel does not build from them yet.
+- **Wiring (first slice)** (FP14.partcraft.9): `part.units` (the part's size unit in one undo step; `show`) and
+  `part.rules` (`check` / `state` over `part.rules`) commands, the command table entries, the Part panel's Part units
+  combo, the units note and a Check rules button. `apps/cadcraft/gcons/src/swsketch.rs` got the two match arms for the
+  expression AST's new `Logic` / `Not` nodes.
+- **The 0.14.0 catalog overlay** (FP14.partcraft.8): `apps/partcraft/part/lang/0.14.0/en.json` (the 14 386 keys
+  PartCraft 0.14.0 adds to 0.5) and `es-MX.json` (the 12 609 translated ones), laid over the 0.5 catalog at run time by
+  `cc_part::i18n::PART_0140` (`t` and `has` look in 0.5 first, then the overlay).
+- **Undo report and marking menu** (FP14.partcraft.6): `undo-report.js` and the state of `undo-hook.js` in
+  `cc_part::undo_report` — the step reporter (step ids beside the depth, `stepDone`, `undone` / `redone`, the
+  `undo.probe` / `undo.run` answers with `moved` / `failed`) and the hook's `running` flag — and the pure part of
+  `marking-menu.js` in `cc_part::marking_menu` — `sectorOf`, `resolveRing`, `judgePress`. 6 unit tests.
+- **My objects** (FP14.partcraft.5): `myobjects/folders.js` in `cc_part::my_objects` — cleanPath, cleanName, paths,
+  buildTree, objectsIn, planMoveObject / planMoveFolder / planDropFolder / planRemoveFolder with their map, search,
+  stillEmpty — and PartCraft's `bodyMesh` (box or mesh, 200 000 triangles). 3 unit tests; `meshimport.js` and the panel
+  are not ported.
+- **Extrude along a line, the start offset** (FP14.partcraft.4): `extrude-dir.js` in `cc_part::extrude_dir` — `leanOf`
+  (the 1° minimum lean), `shearMatrix`, `leanedPoint` — and `start-offset.js` in `cc_part::start_offset` — `startMoves`,
+  `startFrame` (offset or face start, the face's own plane through a resolver). 4 unit tests; the kernels do not call
+  them yet.
+- **Part units** (FP14.partcraft.3): `typed-size.js` in `cc_part::typed_size` — the size box's reader (sums, terms,
+  mixed numbers, feet-inches, the part's bare unit, count wholeness) and `isFormula`; `display-units.js` in
+  `cc_part::display_units` — lengths, coordinates, areas and volumes, paper sizes, `fmtShop` and `onStep`;
+  `drawing-units.js` in `cc_part::drawing_units` — units objects, `figure`, tolerances and limits; `part-units.js` in
+  `cc_part::part_units` — show / read / label in the part's unit and the last unit; `part.sizeUnits` in the file. 12
+  unit tests.
+- **Configuration rules** (FP14.partcraft.2): `config-rules.js` in `cc_part::config_rules` — `readRules` / `toJSON`,
+  broken rules, `checkRules` (one pass: sets, off, conflicts, errors), `settle`, `followRules`, `ruleStates`,
+  `rangeExpr` / `oneOfExpr`; `expr.js`'s `and` / `or` / `not` in `expr.rs`; the part file's `rules` key; the 74 `rules.*`
+  strings of PartCraft 0.14.0's catalog.
+- **Units** (FP14.partcraft.1): `unit-table.js` in `cc_part::unit_table` — the 69 units with their exact fractions,
+  marks, `parse` / `parseTo` (feet and inches, degrees-minutes-seconds, percent, H:V, rise:run), `convert`, `format`
+  and `$INSUNITS` — and `unit-prefs.js` in `cc_part::unit_prefs` — the stored `cc-units` preference (`read` / `write`),
+  `unitsOn`, `starOf`, `setOn`, `setStar`, `resetUnits`, `choices`, `defaultUnit`, `optionText`. 12 unit tests.
 ## 2026-12-13 — 0.14.2 forward-port
 
 CadCraft 0.14.2 is a patch release; this brings over the parts of it a person using the SerenityOS programs sees. The

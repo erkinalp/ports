@@ -234,6 +234,148 @@ pub fn sketch_props(ui: &mut egui::Ui, pv: &mut PartView, t: &Tokens, act: &mut 
     let ents: Vec<String> = pv.sk.sel.iter().filter(|id| S::by_id(&sk, id).is_some()).cloned().collect();
     let cons: Vec<String> =
         pv.sk.sel.iter().filter(|id| S::constraints(&sk).iter().any(|c| jv::is_str(c.get("id"), id))).cloned().collect();
+    // 0.13 MW.7: the text record's fields (the panel's words/font rows need the font layout: open)
+    for id in pv.sk.sel.clone() {
+        let Some(r) = cc_part::sketch_text::text_by_id(&sk, &id) else { continue };
+        ui.label(
+            RichText::new(trv("app.sketch.text.title", &[("id", id.clone())]))
+                .strong()
+                .family(crate::theme::bold_family())
+                .color(t.text_strong),
+        );
+        let set = |act: &mut Cmd, changes: Value| {
+            *act = cmd("part.textchange", format!("{id}@{changes}"));
+        };
+        let words = jv::s(r, "text").to_string();
+        if let Some(text) =
+            crate::partpanel::field(ui, &mut pv.edits, &format!("text:words:{id}"), &words, 150.0, &tr("app.sketch.text.words"))
+        {
+            set(act, serde_json::json!({"text": text}));
+        }
+        let font_opts: Vec<(String, String)> =
+            cc_part::sketch_text::FAMILIES.iter().map(|f| ((*f).to_string(), tr(&format!("app.sketch.text.font.{f}")))).collect();
+        if let Some(f) = crate::partpanel::combo(ui, format!("text:font:{id}"), &tr("app.sketch.text.font"), jv::s(r, "font"), &font_opts) {
+            set(act, serde_json::json!({"font": f}));
+        }
+        if let Some(b) = crate::partpanel::check_row(ui, jv::truthy(r.get("bold")), &tr("app.sketch.text.bold")) {
+            set(act, serde_json::json!({"bold": b}));
+        }
+        if let Some(b) = crate::partpanel::check_row(ui, jv::truthy(r.get("italic")), &tr("app.sketch.text.italic")) {
+            set(act, serde_json::json!({"italic": b}));
+        }
+        if let Some(text) = crate::partpanel::field(
+            ui,
+            &mut pv.edits,
+            &format!("text:size:{id}"),
+            &cc_part::js::num_str(jv::n(r, "size")),
+            70.0,
+            &tr("app.sketch.text.size"),
+        ) && let Ok(v) = text.trim().parse::<f64>()
+        {
+            set(act, serde_json::json!({"size": v}));
+        }
+        let align_opts: Vec<(String, String)> =
+            cc_part::sketch_text::ALIGNS.iter().map(|a| ((*a).to_string(), tr(&format!("app.sketch.text.align.{a}")))).collect();
+        if let Some(a) =
+            crate::partpanel::combo(ui, format!("text:align:{id}"), &tr("app.sketch.text.align"), jv::s(r, "align"), &align_opts)
+        {
+            set(act, serde_json::json!({"align": a}));
+        }
+        if let Some(b) = crate::partpanel::check_row(ui, jv::truthy(r.get("kern")), &tr("app.sketch.text.kern")) {
+            set(act, serde_json::json!({"kern": b}));
+        }
+        if let Some(text) = crate::partpanel::field(
+            ui,
+            &mut pv.edits,
+            &format!("text:tracking:{id}"),
+            &cc_part::js::num_str(jv::n(r, "tracking")),
+            70.0,
+            &tr("app.sketch.text.tracking"),
+        ) && let Ok(v) = text.trim().parse::<f64>()
+        {
+            set(act, serde_json::json!({"tracking": v}));
+        }
+        crate::shell::note(ui, t, &tr("app.sketch.text.spacing_note"));
+        if let Some(b) = crate::partpanel::check_row(ui, jv::truthy(r.get("tabular")), &tr("app.sketch.text.tabular")) {
+            set(act, serde_json::json!({"tabular": b}));
+        }
+        let has_stencil = r.get("stencil").is_some_and(|s| !s.is_null());
+        if let Some(b) = crate::partpanel::check_row(ui, has_stencil, &tr("app.sketch.text.stencil")) {
+            let st =
+                if b { serde_json::json!({"width": (jv::n(r, "size") / 12.0).max(0.5), "count": 1, "angle": 0.0}) } else { Value::Null };
+            set(act, serde_json::json!({"stencil": st}));
+        }
+        if let Some(st) = r.get("stencil").filter(|s| !s.is_null()) {
+            if let Some(text) = crate::partpanel::field(
+                ui,
+                &mut pv.edits,
+                &format!("text:stwidth:{id}"),
+                &cc_part::js::num_str(jv::n(st, "width")),
+                70.0,
+                &tr("app.sketch.text.stencil.width"),
+            ) && let Ok(v) = text.trim().parse::<f64>()
+            {
+                let mut n = st.clone();
+                jv::set(&mut n, "width", jv::num(v));
+                set(act, serde_json::json!({"stencil": n}));
+            }
+            if let Some(text) = crate::partpanel::field(
+                ui,
+                &mut pv.edits,
+                &format!("text:stangle:{id}"),
+                &cc_part::js::num_str(jv::n(st, "angle")),
+                70.0,
+                &tr("app.sketch.text.stencil.angle"),
+            ) && let Ok(v) = text.trim().parse::<f64>()
+            {
+                let mut n = st.clone();
+                jv::set(&mut n, "angle", jv::num(v));
+                set(act, serde_json::json!({"stencil": n}));
+            }
+            if let Some(text) = crate::partpanel::field(
+                ui,
+                &mut pv.edits,
+                &format!("text:stheight:{id}"),
+                &cc_part::js::num_str(jv::n(st, "height")),
+                70.0,
+                &tr("app.sketch.text.stencil.height"),
+            ) && let Ok(v) = text.trim().parse::<f64>()
+            {
+                let mut n = st.clone();
+                if v > 0.0 {
+                    jv::set(&mut n, "height", jv::num(v));
+                } else {
+                    jv::del(&mut n, "height");
+                }
+                set(act, serde_json::json!({"stencil": n}));
+            }
+            let cnt = if jv::n(st, "count") == 2.0 { "2" } else { "1" };
+            let cnt_opts = vec![("1".to_string(), tr("app.sketch.text.stencil.one")), ("2".to_string(), tr("app.sketch.text.stencil.two"))];
+            if let Some(c) = crate::partpanel::combo(ui, format!("text:stcount:{id}"), &tr("app.sketch.text.stencil.count"), cnt, &cnt_opts)
+            {
+                let mut n = st.clone();
+                jv::set(&mut n, "count", if c == "2" { 2.into() } else { 1.into() });
+                set(act, serde_json::json!({"stencil": n}));
+            }
+        }
+        let (x, y, angle) = (jv::n(r, "x"), jv::n(r, "y"), jv::n(r, "angle"));
+        for (key, lab, val) in [("x", "app.sketch.text.x", x), ("y", "app.sketch.text.y", y), ("angle", "app.sketch.text.angle", angle)] {
+            let fid = format!("text:{key}:{id}");
+            let shown = cc_part::js::num_str(val);
+            if let Some(text) = crate::partpanel::field(ui, &mut pv.edits, &fid, &shown, 70.0, &tr(lab))
+                && let Ok(v) = text.trim().parse::<f64>()
+            {
+                let (nx, ny, na) = match key {
+                    "x" => (v, y, angle),
+                    "y" => (x, v, angle),
+                    _ => (x, y, v),
+                };
+                *act = cmd("part.textfields", format!("{id}@{nx}@{ny}@{na}"));
+            }
+        }
+        crate::shell::note(ui, t, &tr("app.sketch.text.note"));
+        ui.separator();
+    }
     if !ents.is_empty() {
         let names: Vec<String> = ents.iter().map(|id| entity_name(&sk, id)).collect();
         ui.label(
@@ -557,6 +699,29 @@ fn draw_sketch(painter: &egui::Painter, rect: Rect, pv: &mut PartView, p: &Pal) 
             painter.extend(egui::Shape::dashed_line(&q, Stroke::new(1.0, st.color.gamma_multiply(0.6)), 3.0, 3.0));
         }
     }
+    // texts: their outlines, a light fill, the anchor dot when selected (sketchview.js `drawTexts`)
+    for r in jv::arr(sk.get("texts")) {
+        let id = jv::s(r, "id");
+        let hot = ed.sel.iter().any(|s| s == id) || hover.as_deref() == Some(id);
+        let col = if ed.sel.iter().any(|s| s == id) {
+            p.sel
+        } else if hover.as_deref() == Some(id) {
+            p.hover
+        } else {
+            p.full
+        };
+        let st = Stroke::new(if hot { 2.25 } else { 1.5 }, col);
+        for loop_ in cc_part::sketch_text::text_loops(r) {
+            let pts: Vec<Pos2> = loop_.into_iter().map(to).collect();
+            if pts.len() >= 3 {
+                painter.add(egui::Shape::closed_line(pts, st));
+            }
+        }
+        if ed.sel.iter().any(|s| s == id) {
+            let at = to([jv::n(r, "x"), jv::n(r, "y")]);
+            painter.circle_filled(at, 3.5, p.sel);
+        }
+    }
     let loose: Vec<String> = S::loose_points(&sk).iter().map(|q| jv::s(q, "id").to_string()).collect();
     for e in S::entities(&sk) {
         if jv::s(e, "type") != "point" {
@@ -579,7 +744,8 @@ fn draw_sketch(painter: &egui::Painter, rect: Rect, pv: &mut PartView, p: &Pal) 
     painter.line_segment([o - egui::vec2(9.0, 0.0), o + egui::vec2(9.0, 0.0)], Stroke::new(1.5, oc));
     painter.line_segment([o - egui::vec2(0.0, 9.0), o + egui::vec2(0.0, 9.0)], Stroke::new(1.5, oc));
     // relations and dimensions
-    let (dims, glyphs) = ed.label_boxes(&sk, &bad);
+    let units = cc_part::drawing_units::read_units(pv.part.get("sizeUnits"));
+    let (dims, glyphs) = ed.label_boxes_units(&sk, &bad, units.as_ref());
     for c in S::constraints(&sk) {
         let id = jv::s(c, "id");
         let ty = jv::s(c, "type");
@@ -593,7 +759,7 @@ fn draw_sketch(painter: &egui::Painter, rect: Rect, pv: &mut PartView, p: &Pal) 
             None
         };
         if S::is_dim(ty) {
-            let Some(g) = SK::dim_geometry(&sk, c) else { continue };
+            let Some(g) = SK::dim_geometry_units(&sk, c, units.as_ref()) else { continue };
             let col = col.unwrap_or(p.dim);
             let st = Stroke::new(1.0, col);
             for [a, b] in &g.lines {

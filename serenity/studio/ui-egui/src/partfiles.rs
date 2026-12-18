@@ -29,6 +29,25 @@ fn file_safe(s: &str) -> String {
 }
 
 impl PartView {
+    /// The My objects panel's "Use as a part" (my-objects-pc.js `mountMyObjectsPc`): the item's 3D body becomes an
+    /// `import` feature (units mm, z up), one undo step; an empty part takes the object's name.
+    pub fn use_object(&mut self, card_name: &str, item: &Value) -> Result<Value, String> {
+        let prepared =
+            cc_part::my_objects::prepare_use_part(item, card_name, self.mode == crate::partview::Mode::Model).map_err(|r| r.message())?;
+        let label = trv("myobj.use.part.undo", &[("name", card_name.to_string())]);
+        let mut added: Option<Value> = None;
+        self.commit(&label, |part| {
+            if P::features(part).is_empty() {
+                cc_part::jv::set(part, "name", prepared.name.clone().into());
+            }
+            let f = P::add_feature(part, "import", &prepared.props)?;
+            added = Some(f);
+            Ok(())
+        })?;
+        self.note = trv("myobj.use.part.done", &[("name", card_name.to_string())]);
+        added.ok_or_else(|| "part.useobject: no feature added".to_string())
+    }
+
     /// partcraft.js `exportDxf(sf)`: (file, bytes, words), or None with the status line saying why not.
     pub fn export_dxf(&mut self, sketch: Option<&str>) -> Result<Option<(String, Vec<u8>, String)>, String> {
         let f = match sketch {

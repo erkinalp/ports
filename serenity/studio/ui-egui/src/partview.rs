@@ -41,6 +41,54 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "",
         "{name: \"width=150\" (a parameter, new or changed) | \"Body.depth=12\" (a number; solved backward when an equation drives it) | \"Body.depth==thick\" (link)} → one undo step, rebuilt",
     ),
+    (
+        "part.varvalue",
+        "Set a parameter's value",
+        "",
+        "{name: \"width=150\" | \"thick=0.5in\"} → a parameter's value solved back through its equations (params-panel.js driveVar, 0.14 MW.358: lengths read in the part's unit)",
+    ),
+    (
+        "part.units",
+        "Part units",
+        "",
+        "{name: \"mm\"|\"in\"|\"infrac\"|\"ftin\"[\";step:<2|4|8|16|32|64>\"] | \"show\"} → the unit the size boxes, sketch dimensions and parameters show and take (part-units.js; one undo step; \"show\" prints the current one)",
+    ),
+    (
+        "part.rules",
+        "Configuration rules: check",
+        "",
+        "{name: \"check\"|\"state\"} → part.rules judged on the current parameter values (config-rules.js): the note lists what refuses, sets, switches off, conflicts or errors, or each rule's state (ok, breached, conflict, broken, off)",
+    ),
+    (
+        "part.useobject",
+        "Use an object as a part",
+        "",
+        "{name: <item.json text>} → the My objects item\'s 3D body added as an import feature (my-objects-pc.js \"Use as a part\"); one undo step",
+    ),
+    (
+        "part.undoprobe",
+        "Undo report: probe",
+        "",
+        "{} → the part's undo report answer to Studio's undo.probe: {depth, step, label} (undo-report.js; none when the stack moved)",
+    ),
+    (
+        "part.undorun",
+        "Undo report: run",
+        "",
+        "{name: step id | \"\"} → answers Studio's undo.run: the part's own next undo when the stack is where the report left it; queues the edit.done event in PartView.undo_events",
+    ),
+    (
+        "part.textchange",
+        "Sketch text: change fields",
+        "",
+        "{name: \"<id>@<changes JSON>\"} → changes a text record's text, font, bold, italic, size, x, y, angle, align, kern, tracking, tabular or stencil, rebaking its outlines from the font in one undo step",
+    ),
+    (
+        "part.textfields",
+        "Sketch text: anchor and angle",
+        "",
+        "{name: \"<id>@<x>@<y>@<angle>\"} → sets a text record's x, y and angle (degrees) in one undo step; the letters are unchanged",
+    ),
     ("part.undo", "Undo", "", "{}"),
     ("part.redo", "Redo", "", "{}"),
     ("part.rollto", "Roll back to here", "", "{name: feature id or name | \"end\"} → the rollback bar above that feature (one undo step)"),
@@ -120,6 +168,11 @@ pub struct PartView {
     /// how long the last rebuild took (ms)
     pub regen_ms: f64,
     pub(crate) undo: Vec<(String, Value)>,
+    /// The undo report (undo-report.js / undo-hook.js): the step ids beside the stack, the running flag; every event it
+    /// would post is queued in `undo_events` for the host (the Studio window's event bridge is not in this crate).
+    pub undo_hook: cc_part::undo_report::UndoHook,
+    pub undo_events: Vec<Value>,
+    undo_hook_off: bool,
     /// in a Studio Live session (partlive.rs): Undo / Redo asked for (Some(undo)), what the session's can do, the part
     /// as last sent or received, the last step's label, a counter of what others' edits changed
     pub live_on: bool,
@@ -258,6 +311,9 @@ impl PartView {
             regen: kernel::regenerate(&Value::Null, None),
             regen_ms: 0.0,
             undo: Vec::new(),
+            undo_hook: cc_part::undo_report::UndoHook::new(0),
+            undo_events: Vec::new(),
+            undo_hook_off: false,
             live_on: false,
             live_req: None,
             live_can: (false, false),
@@ -742,6 +798,12 @@ impl PartView {
         }
         self.redo.clear();
         self.dirty = true;
+        if !self.undo_hook_off {
+            let depth = self.undo.len();
+            if let Some(done) = self.undo_hook.on_push(depth, label, label) {
+                self.undo_events.push(done.to_json());
+            }
+        }
         self.rebuild();
         Ok(())
     }
@@ -787,6 +849,39 @@ impl PartView {
         self.sk.sel.clear();
         self.rebuild();
         self.note = trv(if undo { "app.undo.undid" } else { "app.undo.redid" }, &[("what", label.to_lowercase())]);
+        if !self.undo_hook_off {
+            let depth = self.undo.len();
+            let done = if undo { self.undo_hook.on_undo(true, depth) } else { self.undo_hook.on_redo(true, depth) };
+            if let Some(done) = done {
+                self.undo_events.push(done.to_json());
+            }
+        }
+    }
+
+    /// Studio's `undo.probe` / `undo.run` message, answered by the undo report (undo-hook.js): `undo.probe` →
+    /// `{ depth, step, label }`; `undo.run` runs this part's own undo when the stack is where the report last left it
+    /// (data `{ step }` must name that step if given) → `{ ok, why? }` and queues the `edit.done` (kind undo).
+    pub fn undo_message(&mut self, kind: &str, data: Option<&Value>) -> Option<Value> {
+        let mut hook = std::mem::replace(&mut self.undo_hook, cc_part::undo_report::UndoHook::new(0));
+        self.undo_hook_off = true;
+        let depth_cell = std::cell::Cell::new(self.undo.len());
+        let label_cell = std::cell::RefCell::new(self.undo.last().map(|x| x.0.clone()).unwrap_or_default());
+        let depth = || depth_cell.get();
+        let label = || label_cell.borrow().clone();
+        let mut undo_one = |_h: &mut cc_part::undo_report::UndoHook| {
+            self.undo_redo(true);
+            depth_cell.set(self.undo.len());
+            *label_cell.borrow_mut() = self.undo.last().map(|x| x.0.clone()).unwrap_or_default();
+        };
+        let msg = hook.on_message(kind, data, &depth, &label, &mut undo_one);
+        self.undo_hook_off = false;
+        self.undo_hook = hook;
+        if let Some(m) = &msg
+            && let Some(posted) = &m.posted
+        {
+            self.undo_events.push(posted.to_json());
+        }
+        msg.map(|m| m.reply)
     }
 
     /// Others' edits landed in the part (partlive.rs; partcraft.js `liveApplied`): a feature being edited that is gone
@@ -836,6 +931,59 @@ impl PartView {
         if let Some(sk) = self.sketch_mut() {
             f(sk);
         }
+    }
+
+    /// The sketch Text tool's click (`placeText`): a new text at `at` with the last settings' defaults and the outline
+    /// baked from the font. One undo step; leaves the text selected.
+    pub fn sketch_text_add(&mut self, at: [f64; 2]) -> Result<String, String> {
+        let size = crate::partsketch::nice_number(36.0 / self.sk.view.2);
+        let font = cc_part::text_font::load_font("sans", false, false)?;
+        let label = tr("ui.sketch.op.text");
+        let mut made = String::new();
+        self.sketch_commit(&label, false, |sk| {
+            let rec = cc_part::text_font::add_text(
+                sk,
+                &serde_json::json!({"text": "Text", "font": "sans", "size": size, "x": at[0], "y": at[1], "align": "left", "kern": true}),
+                &font,
+            )?;
+            made = jv::s(&rec, "id").to_string();
+            Ok(())
+        })?;
+        Ok(made)
+    }
+
+    /// A text record's fields by `text-font.js` `changeText` (words, font, style, size, place, align, spacing, stencil).
+    /// Loads the font; one undo step; refuses a layout whose letters cross.
+    pub fn sketch_text_change(&mut self, id: &str, changes: &Value) -> Result<(), String> {
+        let Some(rec) = cc_part::sketch_text::text_by_id(self.sketch(), id).cloned() else {
+            return Err(cc_part::i18n::t("model.sketch.text.gone", &[]));
+        };
+        let family = changes.get("font").and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| jv::s(&rec, "font").to_string());
+        let bold = changes.get("bold").map(|v| jv::truthy(Some(v))).unwrap_or_else(|| jv::truthy(rec.get("bold")));
+        let italic = changes.get("italic").map(|v| jv::truthy(Some(v))).unwrap_or_else(|| jv::truthy(rec.get("italic")));
+        let font = cc_part::text_font::load_font(&family, bold, italic)?;
+        let label = tr("ui.sketch.op.text_edit");
+        self.sketch_commit(&label, false, |sk| cc_part::text_font::change_text(sk, id, changes, Some(&font)).map(|_| ()))
+    }
+
+    /// A text record's anchor and turn (sketchview.js `editText` for the fields that need no new letter outlines):
+    /// `x`, `y`, `angle` (degrees). One undo step; refuses a missing text.
+    pub fn sketch_text_fields(&mut self, id: &str, x: f64, y: f64, angle: f64) -> Result<(), String> {
+        if ![x, y, angle].iter().all(|v| v.is_finite()) {
+            return Err("part.textfields: the fields must be numbers".to_string());
+        }
+        let label = tr("ui.sketch.op.text_edit");
+        self.sketch_commit(&label, false, |sk| {
+            let Some(i) = jv::arr(sk.get("texts")).iter().position(|r| jv::is_str(r.get("id"), id)) else {
+                return Err(cc_part::i18n::t("model.sketch.text.gone", &[]));
+            };
+            if let Some(r) = sk.get_mut("texts").and_then(Value::as_array_mut).and_then(|a| a.get_mut(i)) {
+                jv::set(r, "x", jv::num(x));
+                jv::set(r, "y", jv::num(y));
+                jv::set(r, "angle", jv::num(angle));
+            }
+            Ok(())
+        })
     }
 
     /// partcraft.js `status(msg)`.
@@ -951,11 +1099,16 @@ impl PartView {
         let key = format!("{sid}.{cid}");
         let s = raw.trim();
         let linked = PP::params_of(&self.part).link(&key).is_some();
-        let lit = cc_part::expr::literal(s);
-        if !s.starts_with('=') && lit.is_some() && !linked {
-            return false;
-        }
-        if !s.starts_with('=') && lit.is_none() && !s.chars().any(|c| c.is_ascii_alphabetic() || c == '_') {
+        let p0 = PP::params_of(&self.part);
+        let names: Vec<String> = p0.vars.iter().map(|x| x.name.clone()).collect();
+        if !cc_part::typed_size::is_formula(s, &names) {
+            let tg = PP::targets(&self.part).get(&key).cloned();
+            let kind = tg.as_ref().map_or("length", |t| if t.integer { "count" } else { t.kind });
+            let units = cc_part::drawing_units::read_units(self.part.get("sizeUnits"));
+            if !linked || cc_part::part_units::read(s, kind, units.as_ref()).is_err() {
+                return false;
+            }
+        } else if !s.starts_with('=') && !linked && cc_part::expr::literal(s).is_none() {
             return false;
         }
         match self.set_param(&format!("{key}={s}")) {
@@ -1376,7 +1529,23 @@ impl PartView {
         let targets = PP::targets(&self.part);
         let tg = targets.get(&key).cloned().ok_or_else(|| format!("part.param: no number {key}"))?;
         let linked = p0.link(&key).is_some();
-        let lit = if v.starts_with('=') { None } else { cc_part::expr::literal(v) };
+        let mut lit = if v.starts_with('=') { None } else { cc_part::expr::literal(v) };
+        // params-panel.js typed(): a size, a sum or a fraction is read in the part's unit first
+        if !v.starts_with('=') {
+            let names: Vec<String> = p0.vars.iter().map(|x| x.name.clone()).collect();
+            if !cc_part::typed_size::is_formula(v, &names) {
+                let kind = if tg.integer { "count" } else { tg.kind };
+                let units = cc_part::drawing_units::read_units(self.part.get("sizeUnits"));
+                match cc_part::part_units::read(v, kind, units.as_ref()) {
+                    Ok(sz) => lit = Some(sz.value),
+                    Err(why) => {
+                        if kind != "number" || lit.is_none() {
+                            return Err(trv("ui.params.target_error", &[("label", tg.label.clone()), ("error", why)]));
+                        }
+                    }
+                }
+            }
+        }
         match lit {
             None => {
                 let expr = v.trim_start_matches('=').trim().to_string();
@@ -1429,6 +1598,42 @@ impl PartView {
                 Ok(String::new())
             }
         }
+    }
+
+    /// `part.varvalue`: "name=value" — a parameter's value (params-panel.js's value box): a length name reads in the
+    /// part's unit (`lengthNames`), then `driveVar` solves the equations backward. One undo step.
+    pub fn set_var_value(&mut self, spec: &str) -> Result<String, String> {
+        let (name, raw) = spec.split_once('=').ok_or_else(|| format!("part.varvalue: \"{spec}\" is not name=value"))?;
+        let (name, raw) = (name.trim(), raw.trim());
+        let p0 = PP::params_of(&self.part);
+        if p0.var(name).is_none() {
+            return Err(format!("part.varvalue: no parameter {name}"));
+        }
+        let n = if PP::length_names(&self.part).contains(&name.to_string()) {
+            let units = cc_part::drawing_units::read_units(self.part.get("sizeUnits"));
+            cc_part::part_units::read(raw, "length", units.as_ref())
+                .map(|s| s.value)
+                .map_err(|why| trv("ui.params.target_error", &[("label", name.to_string()), ("error", why)]))?
+        } else {
+            cc_part::expr::literal(raw).ok_or_else(|| tr("ui.params.need_number"))?
+        };
+        let label = trv("ui.params.undo.change", &[("name", name.to_string())]);
+        let mut outcome: Option<params::Drive> = None;
+        let nm = name.to_string();
+        self.param_edit(&label, |p, _| {
+            let r = params::drive_var(p, &nm, n, None);
+            let bad = if let params::Drive::Fail { error, .. } = &r { Err(error.clone()) } else { Ok(()) };
+            outcome = Some(r);
+            bad
+        })?;
+        Ok(match outcome {
+            Some(params::Drive::Var { var, from, to }) => trv(
+                "ui.params.solve.done",
+                &[("name", var), ("from", cc_part::expr::format_number(from)), ("to", cc_part::expr::format_number(to))],
+            ),
+            Some(params::Drive::Link { to, .. }) | Some(params::Drive::Set { to, .. }) => trv("ui.params.solve.gives", &[("value", to)]),
+            _ => String::new(),
+        })
     }
 
     /// params-panel.js `edit(label, op)`: `op` on a copy of the parameters; when it works, one undo step that puts
@@ -2413,6 +2618,39 @@ fn run_cmd(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
                 pv.note = words;
             }
         }
+        "part.varvalue" => {
+            let words = pv.set_var_value(&name)?;
+            if !words.is_empty() {
+                pv.note = words;
+            }
+        }
+        "part.undoprobe" => {
+            let pv = app.part.as_mut().ok_or("part.undoprobe: open a part first")?;
+            let r = pv.undo_message("undo.probe", None).unwrap_or(Value::Null);
+            pv.note = cc_part::jv::stringify(&r);
+        }
+        "part.undorun" => {
+            let data = if name.is_empty() { Value::Null } else { serde_json::json!({"step": name}) };
+            let pv = app.part.as_mut().ok_or("part.undorun: open a part first")?;
+            let r = pv.undo_message("undo.run", if data.is_null() { None } else { Some(&data) }).unwrap_or(Value::Null);
+            pv.note = cc_part::jv::stringify(&r);
+        }
+        "part.textchange" => {
+            let (id, raw) = name.split_once('@').ok_or("part.textchange: name is <id>@<changes JSON>")?;
+            let changes: Value = cc_part::jv::parse(raw).ok_or_else(|| "part.textchange: changes are not JSON".to_string())?;
+            pv.sketch_text_change(id, &changes)?;
+        }
+        "part.textfields" => {
+            let parts: Vec<&str> = name.split('@').collect();
+            if parts.len() != 4 {
+                return Err("part.textfields: name is <id>@<x>@<y>@<angle>".to_string());
+            }
+            let num = |s: &str| s.parse::<f64>().map_err(|_| format!("part.textfields: {s} is not a number"));
+            let x = num(parts[1])?;
+            let y = num(parts[2])?;
+            let angle = num(parts[3])?;
+            pv.sketch_text_fields(parts[0], x, y, angle)?;
+        }
         "part.undo" => pv.undo_redo(true),
         "part.redo" => pv.undo_redo(false),
         "part.rollto" => {
@@ -2610,6 +2848,101 @@ fn run_cmd(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         "part.drawing.set" => pv.drawing_set(&name)?,
         "part.analysis" => pv.analysis_cmd(&name)?,
         id if id.starts_with("part.sk.") => sketch_cmd(pv, id, &name)?,
+        "part.useobject" => {
+            let item: Value = cc_part::jv::parse(name.as_str()).ok_or_else(|| "part.useobject: name is not an item.json".to_string())?;
+            let card = match item.get("name").and_then(Value::as_str) {
+                Some(s) if !s.is_empty() => s.to_string(),
+                _ => "object".to_string(),
+            };
+            let pv = app.part.as_mut().ok_or("part.useobject: open a part first")?;
+            pv.use_object(&card, &item)?;
+        }
+        "part.units" => {
+            let (choice, step) = match name.split_once(';') {
+                Some((c, rest)) => {
+                    let st = rest.trim().strip_prefix("step:").and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(16);
+                    (c.trim(), st)
+                }
+                None => (name.trim(), 16),
+            };
+            if choice == "show" || choice.is_empty() {
+                let cur = cc_part::part_units::choice_of(cc_part::drawing_units::read_units(pv.part.get("sizeUnits")).as_ref());
+                pv.note = trv("pc.units.status", &[("unit", tr(&format!("pc.units.{cur}")))]);
+            } else {
+                let u = if choice == "mm" {
+                    None
+                } else {
+                    Some(
+                        cc_part::part_units::units_for(choice, step)
+                            .ok_or_else(|| format!("part.units: {choice} is not mm, in, infrac or ftin"))?,
+                    )
+                };
+                let cur = cc_part::part_units::choice_of(u.as_ref());
+                pv.commit("Change part units", |part| {
+                    if let Some(o) = part.as_object_mut() {
+                        match &u {
+                            Some(units) => {
+                                o.insert("sizeUnits".into(), units.to_json());
+                            }
+                            None => {
+                                o.remove("sizeUnits");
+                            }
+                        }
+                    }
+                    Ok(())
+                })?;
+                pv.note = trv("pc.units.status", &[("unit", tr(&format!("pc.units.{cur}")))]);
+            }
+        }
+        "part.rules" => {
+            let raw = pv.part.get("rules").cloned();
+            let rules = cc_part::config_rules::read_rules(raw.as_ref()).map_err(|e| format!("part.rules: {e}"))?.unwrap_or_default();
+            let params = pv.part.get("params").map(cc_part::params::Params::from_json);
+            let feats = cc_part::part::features(&pv.part).to_vec();
+            let mut lines: Vec<String> = Vec::new();
+            if name == "state" {
+                let st = cc_part::config_rules::rule_states(&rules, params.as_ref(), Some(&feats));
+                for (id, s) in st.iter() {
+                    let word = tr(&format!("rules.state.{}", s.state));
+                    let line = match &s.why {
+                        Some(w) => trv("rules.state.why", &[("state", word), ("why", w.clone())]),
+                        None => word,
+                    };
+                    lines.push(format!("{id}: {line}"));
+                }
+                if lines.is_empty() {
+                    lines.push(tr("rules.empty"));
+                }
+            } else {
+                let res = cc_part::config_rules::check_params(&rules, params.as_ref(), Some(&feats));
+                let who = tr("rules.check.current");
+                for b in &res.breaches {
+                    lines.push(trv("rules.check.breach", &[("who", who.clone()), ("why", b.message.clone())]));
+                }
+                for s in &res.set_by {
+                    let value = cc_part::js::num_str(s.value);
+                    let why = cc_part::config_rules::message_of(&s.rule);
+                    lines.push(trv("rules.check.set", &[("who", who.clone()), ("name", s.target.clone()), ("value", value), ("why", why)]));
+                }
+                for o in &res.off_by {
+                    let feat = cc_part::part::feature_by_id(&pv.part, &o.target)
+                        .map(|f| cc_part::jv::s(f, "name").to_string())
+                        .unwrap_or_else(|| o.target.clone());
+                    let why = cc_part::config_rules::message_of(&o.rule);
+                    lines.push(trv("rules.check.off", &[("who", who.clone()), ("feature", feat), ("why", why)]));
+                }
+                for c in &res.conflicts {
+                    lines.push(trv("rules.check.conflict", &[("who", who.clone()), ("name", c.target.clone())]));
+                }
+                for e in &res.errors {
+                    lines.push(format!("{}: {}", e.rule.id, e.message));
+                }
+                if lines.is_empty() {
+                    lines.push(tr("rules.check.none"));
+                }
+            }
+            pv.note = lines.join(" · ");
+        }
         other => return Err(format!("unknown command {other}")),
     }
     Ok(())

@@ -3355,8 +3355,444 @@ baseline is listed here.
   best-route window / command over this model remains open. The `cargo check -p cc-ui-egui --tests --locked` after
   `cargo clean -p cc-ui-egui` was attempted this round and hit the host's rustc 1.99 SIGSEGV in cc-civil (RUST_MIN_STACK
   16G), so the UI compile check and the earlier pending UI test runs stay recorded as pending.
+## PartCraft against 0.14.0
+
+- **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
+  `DEFAULT_GAP` 0.3 / `MAX_GAP` 1e4 / `MAX_CHOSEN` 200, `good_gap`, `clearance_of` (a copy, default gap),
+  `set_gap` / `set_pair` (add or change the same two parts) / `remove_pair` / `drop_instance` (apply / ask, keeping
+  `clearance` only when the gap is not 0.3 or a pair is chosen) and `read_clearance` (untrusted, instance ids, unique
+  unordered pairs). `cc_part::asm_contact` ports `asm-contact-read.js`: `new_contact`, `read_contact` (pairs capped at 40,
+  face refs at 200 with the name characters and 3 finite coordinates, ids `p\d{1,4}` unique else the JS numbering, type
+  bonded / frictionless, factor 1..1e4 else 20, `steps` rounded 1..100 else 10, `Et` null or 0..1e7, `tol` 1e-10..1e-2,
+  none without pairs), `add_pair` (next `p<n>`), `remove_pair`. `cc_part::asm_links` ports `asm-links-read.js`:
+  `read_link` (trimmed file ≤ 300, 16 lowercase hex hashes, optional `at` ≤ 40, whole `size`, `local`) and `state_of`
+  (current / changed / missing / noaccess / unchecked). `asm::read_assembly` now keeps each part's `link`, the
+  `contactStudy` and `clearance` (a gap without pairs, which needs no version change); 3 tests with a Node oracle plus a
+  read-back test; 124 cc-part tests. FP14.partcraft.47: the version 5–17 reader — `asm::VERSION` is 17 (files up to 17
+  open), each instance keeps `sub`, `color` (`#rrggbb`), `hidden`, `nopick`, `unloaded`; a joint end keeps `plane2`
+  (readPlane), `at` (three numbers when no axis) and a joint keeps `rest` / `restReturn` / `sub`; each part keeps `box`,
+  `cfg`, `handedOf`; the top-level blocks whose own readers are still open (`subs`, `groups`, `contactSets`, `grids`,
+  `couplings`, `measureUnits`, `savedViews`, `patterns`, `mirrors`, `holeSets`, `states`, `print`, `pack`, `numbering`,
+  `codeTemplates`, `stackups`, `stock`, `laser`, `motion`, `drawing`, `traces`, `pins`, `notes`) are kept verbatim
+  (not yet validated or acted on, so a save does not drop them); `file_version` follows the JS ladder (17 states colors,
+  16 pattern2 / skip / hole-set repeat / mirror set, 15 plane2, 14 traces, 13 cfg, 12 mirrors / hole sets / path pattern /
+  mirrored part, 11 chosen clearance pairs, 10 states / patterns, 9 drawing, 8 at / mate / stdPart, 7 subs / couplings,
+  5 stackups, 4 clashFilter); chosen clearance pairs now round-trip at version 11. Tests updated (pairs + patterns
+  round trip, a version-17 file opens); 124 cc-part tests. Open: the validation and behaviours of those preserved blocks
+  (sub-assemblies, couplings, groups, contact sets, grids, patterns, mirrors, hole sets, states, print / pack, numbering,
+  templates, stackups, stock / laser, motion, drawing, traces, notes), `fileHash` / `isEdited` / `listLinks` / insertion
+  and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` / `csvText`, contact pair faces and
+  the contact job, and every other `asm-*` module. FP14.partcraft.48: `cc_part::asm_contactset` ports
+  `asm-contactset.js`'s model and file reader — `set_by_id`, `set_members`, `sets_of`, `new_set` (`contactset.too_many`,
+  `contactset.need_two`, the next `c<n>`, parts null = all), `rename_set`, `set_set_on`, `delete_set`, `drop_from_sets`
+  (a set under two parts goes) and `read_contact_sets` (ids `c\d{1,6}` unique, parts null or two or more existing
+  instances, cleaned name ≤ 60 else "Contact set", `on !== false`); `read_assembly` validates `contactSets` with it
+  instead of keeping the block verbatim; 1 module test plus the read-back test; 125 cc-part tests. FP14.partcraft.49:
+  `cc_part::asm_unload` ports `asm-unload.js` — COPIES_OFFER 200, `unload` (freezing the place from the world matrix when
+  it is a valid 16 number frame) / `load` / `unload_all_but` / `load_all`, `is_unloaded` / `unloaded_count` /
+  `skips_part` (true only when every copy is unloaded) / `joint_waits` / `waiting_joints` / `offer_open`, `record_box` /
+  `read_box` (six finite numbers under 1e9, min ≤ max) / `world_box` / `box_of` / `unload_saving`; `cc_part::asm_states`
+  ports `readStates` (≤ 200, parts object required, `take` ids, cleaned name or `mw8.name_fallback`, a duplicate name gets
+  `(id)` after 50, instance places of 16 finite numbers, `hidden`, a copy's `color` when `colors: true`, joint values in
+  `VALUE_KEYS` only and finite, `mw8.err_file`); `asm::read_assembly` now validates each part's `box` and the `states`
+  through them; 2 tests; 127 cc-part tests. FP14.partcraft.50: the state behaviours of `asm-states.js` — `capture_state`
+  (`q<seq>` with `asm.seq` advanced, `freeName` with the used-name error and the default name loop, `err_too_many` /
+  `err_empty`, the snapshot of every copy's place / hidden / colour and every joint's `VALUE_KEYS`), `update_state`
+  (snapshots again and keeps the state's colours choice), `rename_state` (`err_name_empty` / `err_name_used`),
+  `delete_state` (the key goes when the list is empty), `keeps_colors` / `set_keep_colors` (on stores the copies' colours
+  as they are; off drops every colour), `apply_state` (`{parts,joints,shown,hidden,colored}`, places / hidden / colours
+  and joint values), `state_matches` (places within 1e-9, hidden, colours lowercased when kept, joint values) and
+  `drop_instance_from_states`; 1 test; 128 cc-part tests. FP14.partcraft.51: `cc_part::asm_sub` ports
+  `asm-sub-read.js` — `sub_by_id`, `sub_tree` (the group and its nested groups), `sub_members` (instances in assembly
+  order), `top_sub`, `sub_path`, `sub_ties` (`tie:<group>:<inst>` records) and `read_subs` (MAX_SUBS 2000, MAX_SUB_DEPTH
+  12, `g\d{1,9}` ids, a parent in the list and not itself, ties of 16 finite numbers under 1e9 on instances of the group,
+  map entries of `[ijg]\d{1,9}` ids, the map depth walk, instance / joint `sub` references, a root in the group and every
+  tie key in it, `asm.sub.err.file`; a null `subs` refuses any instance or joint `sub`); `read_assembly` reads `subs`
+  through it instead of preserving the block; 1 test; 129 cc-part tests. FP14.partcraft.52: `asm_sub::drop_from_subs` (the
+  `dropFromSubs` of `asm-sub-read.js`) — empty groups go and their children take the parent, ties of missing instances and
+  map entries whose `to` is gone go, a root that left becomes the first tied member (or the first member) and the ties are
+  recomputed from it (`rigid_inverse` × `mat_mul`), and the `subs` key goes when empty; 1 test; 130 cc-part tests. Open:
+  FP14.partcraft.53: the sub-assembly editing that does not need the merge / groups / couplings modules — `unlink_sub`,
+  `rename_sub` (instance names 80, joint / coupling names 60, inner groups 80), `tree_rows` (sub / inst rows and depths),
+  `remove_sub` (take_out of instances, their view steps, clash pairs and stackup links; joints touching the group;
+  `prune_couplings` by the joint's allowed values; `drop_from_subs`; unused parts; `app.asm.keep_one` for the whole
+  assembly), `dissolve_sub` (places from the world, the parent's new ties from its root, members and children re-parented,
+  couplings too, group removed), `hash_of` / `source_hash` / `edited_here` (FNV-1a over the stable sorted JSON, part keys
+  through `read_part` + `to_json`); 1 test; 131 cc-part tests. FP14.partcraft.54: `insert_sub` (merge part keys to
+  existing / new `p<n>` ids, instances / joints / couplings / inner groups with `memberName` names and maps, the rigid ties
+  by union-find over joints and subTies and `rigidInverse` × place, the `<n>` group name, linked source, `source.parts`),
+  `extract_sub` (root / tied / rest member order, tie places from the root, plain names, own joints / couplings / inner
+  groups, no groups carried — `carryGroups` / `groupsOfSub` still open), `copy_sub` (maps re-keyed from the original file
+  ids) and `update_sub` (the map keeps ids, old joints / couplings / inner groups replaced, lost joints removed and named,
+  joint order kept, grounded instance first, changed / added / removed; `dropFromGroups` and `applyCouplings` still open);
+  1 test; 132 cc-part tests. FP14.partcraft.55: `cc_part::asm_groups` (rigid groups: member / group lookup, group ties,
+  held ties / joints, make / add / remove / dissolve / rename, dropFromGroups, readGroups, carryGroups, groupsOfSub) and
+  `cc_part::asm_couple` (units, cam table / camAt, ratio / driven / driver values, order, coupledValues, applyCouplings,
+  sourceOf, readNumbers, checkCoupling, readCouplings, pruneCouplings returning the lost count); wired: insert_sub carries
+  the source's groups, extract_sub takes the groups of its members, update_sub drops groups and reports the real
+  lostCouplings and applies the couplings; 2 tests; 134 cc-part tests. FP14.partcraft.56: `read_assembly` now reads
+  `groups` and `couplings` through these readers (and applies the couplings at once; a driven joint takes the value, e.g.
+  −15° from 30° through a 20/40 gear), and `groups` / `couplings` — plus the already-read `subs`, `contactSets`, `states` —
+  are out of the verbatim list; 1 test (round trip, then a group on a missing instance, a gear in mixed units and a rack
+  in degree units refused); 135 cc-part tests. FP14.partcraft.57: `cc_part::asm_bom` ports `bomTree` / `bomTreeCsv` of
+  `asm-sub.js` — the BOM with sub-assemblies (`top` one level, `indented` with items 2.1 / 2.2 and one occurrence's
+  content under each sub line; lines grouped by part id / a sub-assembly signature over the source name and the sorted
+  lines; massEach / massTotal through `bomRows`; `BOM_TREE_HEADER`, numbers never formula-quoted, UTF-8 BOM + CRLF);
+  1 test; 136 cc-part tests. FP14.partcraft.58: `cc_part::asm_numbering` ports `part-numbering.js` — `read_numbering` (an
+  object with at least one scheme field, prefix / suffix ≤20, digits 1–8 else 4, next whole 0..1e15 else 1, auto true),
+  `format_number` (pad to `digits`, ends trimmed, more digits in full), `used_numbers` (typed or the part's own number,
+  lower case), `peek_number`, `next_number` (moves `next` on) and `give_numbers` (only parts without a number, in order);
+  `read_assembly` reads `numbering` and it left the verbatim list; 1 test; 137 cc-part tests. FP14.partcraft.59:
+  `read_assembly` reads `measureUnits` through the existing `drawing_units::read_units` (an invalid unit reads as none and
+  the key is left out; it left the verbatim list); the assembly test gains a round trip and an invalid-unit case; 137
+  cc-part tests. FP14.partcraft.60: `cc_part::asm_print` ports `readPrint` and the `print-lists.js` cleaning it uses
+  (`clean_printer`, `clean_material`, `clean_choice` with printer / nozzle / material / bodies; `read_print` with the
+  defaults, bed / gap / copies / choice and per-part `down` normalised, `turns` mod 4, `skip`, own `material`, part id
+  filter); 1 test; 138 cc-part tests. FP14.partcraft.61: `read_assembly` reads `print` through `asm_print::read_print` with
+  the file's part ids (a non-object `print` reads as none) and `print` left the verbatim list; the assembly test gains a
+  print round trip and the non-object case; 138 cc-part tests. FP14.partcraft.62: `cc_part::asm_pack` ports `readPack` of
+  `asm-pack3d.js` (PACK_DEFAULTS box 200³ / gap 2 / turn all / counts / fill / placed; TURN_MODES none / up / all; box 1–5000,
+  gap 0–500, part id filter, counts 0–10000 whole, fill id, placed id / copy ≥1 whole / rot 0–23 whole / pos finite
+  ±1e5, first 20000) and `read_assembly` reads `pack` with the file's part ids (it left the verbatim list; the test
+  round-trips a pack block); 1 test; 139 cc-part tests. FP14.partcraft.63: `asm_pack::summarize` (placed records with
+  pos / size / turn, notFitted, height, volume, filled, box, gap, cell, the packer), `violations` (wall gap and pairwise box
+  gap) and `move_placed` (lo / rot by hand, hi from the size); 1 test; 140 cc-part tests. FP14.partcraft.64:
+  `cc_part::asm_pack` ports the voxel `Packer` of `asm-pack3d.js` — the 24 rotations (identity first) / `UP` /
+  `rotations_for`, `z_up_mesh`, `orient` and `volume_of`; surface cells (`cell_key`, `unkey`, `shift_key`,
+  `surface_cells`), `Packer::new` (box / gap / wall / turn / tighten), `set_cell` (gap/3, part/48, box/60000, 1e-6;
+  reach), `orients_of` (block-size dedupe), `settle`, `boxes_ok`, `fits_empty`, `place` (corner points, lowest-top
+  turning, `failed`), the shaped-part `slide` (one-cell steps and swept jumps, dilated cells in a grid, `pair_ok`,
+  `cells_clear`, `swept_ok`), `rebuild_points`, `add_points` (dead / duplicate point removal), `mesh_of`, `summarize`,
+  `violations` (cell-aware pairs), `move_placed` (reorient from the stored mesh around the centre, lo / hi),
+  `pack_volume` / `pack_volume_with` (volume sort, `toobig` / `full` / `time`, `now` / `stop` / `on_progress`),
+  `restore_packer` (saved `placed` + cell override) and `fill_with`; checked against the JS under Node by
+  `tests/asm_pack_oracle.mjs` (16 FNV-1a hashes: block and shaped packs, too-big / full, time / stop / progress,
+  restore / fill / move / violations / explicit cell, rotations, z-up and orient); 2 tests; 142 cc-part tests. Open:
+  the pack worker op (`asm-pack-ops.js`) and the packing window, the other preserved
+  blocks, `fileHash` /
+  `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
+  `csvText`, contact pairs / job, other `asm-*` modules.
+
+- **P7.10, the mesh import feature: kernel builder, `meshOf` and the part reader (FP14.partcraft.37).** `mesh_import::mesh_of`
+  (decoded kept mesh + `planar_regions`, the JS four-entry cache not kept) and `kernel::feat_import` (`FEATURES.import` /
+  `meshImport`): units `um`/`mm`/`cm`/`m`/`in`/`ft` and `up` `z`/`y` applied to vertices, planes and directions; the
+  kept mesh built into a `Manifold` with its face ids (round surfaces after the flat faces, the flat-face plan of the
+  mesh, the file's own plane, then one per triangle), the flat faces offered to sketches as `flat` candidates and named
+  `<id>.flat:<k>`, the round surfaces named `<id>.surf:<j>` (plane, cylinder, cone, sphere, torus), `op` add / cut /
+  intersect, `reference: true` building nothing, damaged kept mesh → `kernel.mesh.import_bad`, a mesh that does not
+  enclose a solid → `kernel.mesh.import_not_solid`; the exact-only gate lets a mesh import through. The part file
+  reader's `import` case now reads a mesh feature: `!step`, `decode_mesh`, units in the six keys, op in add / cut /
+  intersect, the mesh's `nv`/`nt`/`v`/`i` with `s`/`f` only when the round surfaces check out, `file` / `units` /
+  `up` / `op` defaults, `reference`, `link` (`^[A-Za-z0-9_.:{}-]{1,200}$`), `report` through `read_report` (13 fields),
+  `userText` filtered and cut, `read_import_styles`'s `solids` / `fcol`, and `refSolids` (whole numbers in range, sorted,
+  unique; only on an add without reference), with `model.file.bad.its_mesh` / `.its_units` / `.the_operation`; the STEP
+  branch is kept when there is no `mesh`. UI: the `part.useobject` command (`{name: <item.json text>}`) calls
+  `PartView::use_object` (the My objects panel's "Use as a part": one undo step, the part takes the object's name when
+  empty). 2 tests (a box item's import feature builds a 1000 mm³ body with 6 flat faces and candidates; damaged mesh
+  and reference body; the reader's import fields, defaults, refusals, link, userText); 111 cc-part tests.
+  `cargo check -p cc-ui-egui --lib` clean. Shared file change: `studio/ui-egui/src/partfiles.rs` and `partview.rs`
+  (PartCraft's own UI modules in the shared crate). Open: the coloured import's run splitting and `solids` bodies
+  (`styleRuns`, `solidsOf`), `refSolids` / carved-solid removal, reference body display (refimport.js), the `meshOf`
+  cache, the panel UI / network transport and the IndexedDB backend.
+
+- **P10.1, sketch text loops and stencil bridges (FP14.partcraft.32).** `cc_part::sketch_text` ports `sketch-text.js`
+  and `sketch-text-stencil.js`: [`text_loops`] places a record's loops by its angle and position (the bridged set when a
+  `stencil` is on), `text_box`, `text_hit` (even-odd inside or within a tolerance of the outlines), `text_by_id`,
+  `remove_texts`, `all_text_loops` (id, loop number, points), `uses_text_spacing` (`kern` / `tracking` / `tabular`),
+  `stencil_of` and `stencil_loops` (the 41-sample candidate search on each side, the strip cuts through outer and
+  hole, the kept/reassembled arcs, the self-crossing and positive-area checks, the bars and the `free` / `island` /
+  `wide` / `nothing` skip reasons, and the `width` reason; the JS `WeakMap` cache is not kept because the loops are
+  pure). The sketch profile (`sketch::profile`), `extent` and `bounds` now include every text's loops (holes as loops
+  inside loops), `thin_region::chains_of(sk, true)` adds each text loop as a closed line chain (`<id>.<n>.<i>`), and
+  the mesh kernel's `feat_extrude` adds the stencil bars of a cut (`stencil.height` shorter than the plate) as a
+  prism cut from the sketch side to depth − height (`model.taper`-style guard not needed here). 3 tests with the JS
+  modules under node as the oracle (one and two stencil bars with their exact loops / bars, width refusal and
+  self-crossing; text placement / box / hit / allTextLoops / textById / removeTexts / usesTextSpacing; text loops in
+  profile, bounds, extent and chains); 103 cc-part tests. Shared files: none. SP7.33: `read_texts` (of `sketch-text.js` `readTexts` / `readOne`) is wired into `sketch::read_sketch` at the JS place (after the constraints): an absent `texts` key leaves the sketch alone; a non-array or over 200 records is `model.sketch.text.bad`; each record is checked in the JS order (object, words and 2000 UTF-16 units, family, positive size under 1e9, place with `angle ?? 0`, alignment, then `take` of the id in the sketch's id space; optional bold / italic; boolean `kern` / `tabular`; `tracking` in −20..200; optional stencil with width > 0, count 1|2, angle number and optional positive height; loops an array of at most 20000 flat even-length lists of 6..200000 finite numbers), the defaults are written as the JS writes them (`angle` 0, stencil count 1 / angle 0, only truthy kern / tracking / tabular), and more than 400000 points over all records is `model.sketch.text.too_big`; 1 test with `readSketch` under node as the oracle (a full record round trip, each refusal key, empty / missing texts, a text id equal to an entity id refused as `model.sketch.file.bad_id`); 104 cc-part tests. FP14.partcraft.43: the sketch text editing UI pieces that need no new outlines — `partsketchui.rs` draws every text's
+  loops (selected / hover colours, thin or thick, the anchor dot when selected), `partsketch.rs` `hit_at` picks a text on
+  its letters (`text_hit`, behind a nearer entity) and `select_down` / `select_move` drag it (undo label
+  `ui.sketch.op.text_move`), and the properties panel shows a selected text's title, words and x / y / angle fields
+  (numeric entry, one undo step via `part.textfields` → `PartView::sketch_text_fields`; the words are read-only).
+  `cargo check -p cc-ui-egui --lib` clean; 117 cc-part tests unchanged. FP14.partcraft.44: `cc_part::text_font` ports
+  `text-font.js` — the Liberation 2.1.5 fonts (copied under `apps/partcraft/part/assets/liberation-fonts/2.1.5` with their
+  OFL licence) and our TrueType reader (`cmap` 4/12, `hmtx`, `loca`, `glyf` simple and composite glyphs, `kern` format 0),
+  the glyph flattener (quadratics to a 0.12 % chord tolerance), `layout_text` / `layout_record` / `bake` / `add_text` /
+  `change_text` / `check_fields` with alignment, 1.2 em lines, kerning, tracking (crossing refusal), tabular figures and
+  the text defaults; `load_font` caches a parsed font. UI: the Text tool (`placeText`: `niceNumber(36/s)` size, then
+  selects the new text), the panel's words / font / bold / italic / size / align / kerning / tracking / tabular / stencil
+  rows (`part.textchange` → `PartView::sketch_text_change`, one undo step, rebakes the outlines) and Delete on selected
+  texts (`remove_texts`). 2 cc-part tests (font parse + layout properties, add / change / refusals); 119 cc-part tests;
+  `cargo check -p cc-ui-egui --lib` clean. FP14.partcraft.45: the layout is compared byte for byte with the JS under
+  Node: `layout_matches_the_js_under_node_byte_for_byte` checks the FNV-1a 64 hash of `JSON.stringify(layoutText(...))`
+  for 7 cases (sans / serif / mono, regular / bold italic, H / Hi, kerning on AV, center tabular 123, serif italic right
+  Hello with tracking 5, mono with a tab and a newline, negative tracking −5) against hashes from
+  `tests/text_font_oracle.mjs` (run it with the js-apps `text-font.js` path and a font directory); 1 test; 120 cc-part
+  tests. Open: the remembered text defaults (`textDefaults`), the `kern_none` note, the rest of P10.
+
+- **P9.2, taper-mesh.js and the thin-wall kernel callers (FP14.partcraft.30).** `cc_part::taper_mesh` ports `taperLoops`
+  (chains from `thin_region`, the same outer-with-holes grouping and regionsAt selection, outer turned counter-clockwise
+  and holes clockwise), `levelOf` (each loop offset by d with `offsetChain` and the spline's chord count, the same
+  sign / `offsetHolds` fold check and the hole-inside-outer / loops-not-inside-each-other checks), `taperPoints` (the
+  guard mapping a spline corner to `model.thin.spline_corner` and a fold to `model.taper.too_large`) and `taperSurfs`
+  (the named line planes with their span widening past the line's ends when the taper widens, the cone of an arc /
+  circle with `k = |tn|` and the arc's radius at height z, spline sides `other`). `feat_extrude` now applies
+  `thin_region::thin_feature` at its top (the wall sketch replaces the drawn sketch and picked contours are cleared) and
+  `feat_revolve` builds its profile from `thin_region::thin_sketch` of the sketch without the solid axis line, as
+  kernel.js does. 3 unit tests of the taper parts pinned against the JS module run under node (tight loops of a square
+  with a hole, levels in / out with the hole growing, zero offset, taper points, too-large refusal, line plane and cone
+  surfaces) and 1 kernel test (a 40×20×10 block as a thin wall: side in 1160 mm³, out 1240 mm³, mid 1200 mm³, and a
+  wall too thick refused with a message); 99 cc-part tests. Shared files: none. Open: `taperSolid` (it needs
+  `Manifold.warp`, the 32-bit round trip back to the exact 64-bit corners, which `cc-manifold` does not expose; the
+  kernel's `taper` / twist+taper and the slanted-end taper reach stay refused with `kernel.mesh.taper`),
+  `taperSurfs` is not called by the kernel yet, sketch text loops in `chains_of`, the rest of P9.
+
+- **P9.1, thin-region.js — offsetting a sketch's outlines (FP14.partcraft.29).** `cc_part::thin_region` ports `chains_of`
+  (the sketch's non-construction lines / arcs / circles / splines as open and closed chains walked end to end, end nodes
+  within 10× the sketch tolerance, loose ends first, branches, zero-length lines and circles without size refused with
+  their words), `reverse_chain`, `chords` / `chords_of` / `chain_points` (lines, arcs, circles, splines with
+  `sketch-spline`'s tessellation, fitted offset splines, `poly` pieces), `signed_area`, `point_in`, `straight_corners`,
+  `offset_chain` (left offset, mitered corners by `sketch_intersect` where lines and circles meet, fitted splines for
+  `splinePoints: 0`, polyline splines for `splinePoints` > 0, the inside-out line / arc checks; `Refuse::Fold` /
+  `Refuse::SplineCorner`), `polys_touch` (sorted edge sweep with the shared-corner exception), `offset_holds` (fine base
+  sampling with chord and spline slack), `thin_sketch` (side `in` / `out` / `mid` walls of closed loops and open chains
+  closed by their end lines `_c0` / `_c1`, kept curves, generated `tp<N>` points and their entities, the text, too-thick,
+  spline-corner and overlap refusals) and `thin_feature` (clears picked regions). 4 unit tests pinned against the JS
+  module run under node (triangle in / out / mid, open chain, circle, arc, chains of lines and circles, mitred offset,
+  signed area / point-in / touch, fold refusal, region clearing); 95 cc-part tests. Open: sketch text loops
+  (`sketch-text.js` `allTextLoops` is not ported — `chains_of` ignores `sk.texts`; `thin_sketch` refuses a sketch with
+  text as the JS does), the kernel's taper feature and `taperSolid` (see P9.2), the rest of P9.
+
+- **P7.9, meshimport.js's STL and OBJ readers (FP14.partcraft.18).** `cc_part::mesh_import` ports `meshFormat`
+  (extension then the zip magic), `readStl` (binary when 84 + 50 n equals the size; ASCII `solid`/`vertex`/`endloop`
+  scan with the number scanner; `mesh.err.too_big`, `.too_many`, `.empty`, `.stl_size`, `.stl_bad`, and the
+  `mesh.note.skipped_facets` note) and `readObj` (v/f only, polygons fanned from the first corner, negative indices,
+  `mesh.err.no_faces`, `.empty`, `.too_many`, notes `mesh.note.skipped_faces` / `.obj_curves`), with `MAX_TRIS`,
+  `MAX_BYTES`, `UNITS` and `MeshError::message()` through the catalog. 4 unit tests (format, ASCII + binary STL and
+  cut-off/junk, OBJ fan + errors/notes, error words). Open: `meshOf`; the My objects panel and
+  panel. SP7.19: `REPORT_KEYS` (12 keys), `Report`, `read_report` (numbers checked,
+  non-integers/out-of-range → 0, `closed` only on true, non-object → None) and `report_lines` (nonzero welded /
+  degenerate / duplicates / gaps / holes / flipped, shells > 1, the open/missing-hole/non-manifold lines when not
+  closed) with a test; 76 cc-part tests. SP7.20: `sealed_mesh` checks a mesh that arrives closed (directed-edge census, open edges, an edge used twice the same way, shells by shared points, the `mesh.err.empty` refusal) and returns its `Report`; 1 test; 77 cc-part tests. SP7.21: `clean_solid_name` (control characters out, trimmed, 60 UTF-16 units) in `mesh_import` and keep-store's `size_text` (B / KB / MB) in `my_objects`, 1 test each; 79 cc-part tests. SP7.22: `read_mesh_file` (MAX_BYTES cap, meshFormat, STL/OBJ dispatch; 3MF refused with `mesh.err.3mf_unbuilt`), 1 test; 80 cc-part tests. SP7.23: `MAX_ROUND`, `read_surf` (plane / cylinder / cone / sphere / torus field checks) and `read_round` (surface list + per-triangle numbers in range, else None), 1 test; 81 cc-part tests. SP7.24: `encode_mesh` (nv/nt, base64 float32 v, base64 uint32 i, optional checked s/f) and `decode_mesh` (kept_bad on any bad count/string length/byte length/index/non-finite value; round decoded through read_round), 1 test; 82 cc-part tests. SP7.25: keep-store's `keep_fail_code` (QuotaExceededError → full, unavailable → unavailable, else failed), 1 test; 83 cc-part tests. SP7.26: `repair_mesh` (untrusted points: non-finite points' triangles dropped and points zeroed; exact weld to 1e-7 of the size; degenerate/doubled triangles dropped, opposite-way pairs both dropped; boundary points within the gap tolerance (1e-3 of the size or the given gap) welded; flat-border loops filled whatever their size, warped holes only when small and at most 2000 edges, flat loops sharing a plane left open; shells oriented outward, flipped count and connected shells; per-triangle exact surfaces carried through, hole fills −1; compacted output, full report) and `planar_regions` (per-triangle normals/areas, unions across edges within 0.05° and the plane tolerance, sharp-border test at 20° or open, area-weighted normal/centre, 4× tolerance plane check, regions sorted by area and centre, same-plane regions sharing an index up to 2000 planes, `tri_plane` −1 for none), 4 tests pinning the JS module run under node (tetra closed/unwelded/oriented, tagged round, box with a missing face + duplicate/opposite/degenerate/NaN triangles, gap close vs explicit small gap, flat faces and shared planes); 87 cc-part tests. Open: `meshOf` cache, the STEP styles; nothing in the UI calls `repair_mesh` / `planar_regions` yet. SP7.27: `read_zip` (EOCD scanned back 64K, zip64 and encryption refused, the central directory checked against the bytes, every entry's local header, range and uncompressed cap checked, deflate inflated on demand with `miniz_oxide`, `mesh.err.zip_bad` / `.zip64` / `.zip_encrypted` / `.zip_cut` / `.zip_method` / `.too_big`) and `read_3mf` (the `_rels/.rels` root path, the model's unit from the six 3MF units, objects with meshes / components / build items, transforms multiplied in row-vector order, component paths and per-part unit scaling, support/surface/other left out with `mesh.note.3mf_skipped`, depth > 16 refused, triangle indices checked, `mesh.err.3mf_bad` / `.3mf_no_model` / `.3mf_unit` / `.3mf_no_items` / `.empty`), and `read_mesh_file` dispatches 3MF again; 2 tests (stored and deflated 3MF with components/support note/rels/units against the JS module under node; damaged zip, missing model, bad unit, no items, bad XML, cut archive, unsupported method, encryption, zip64 and too-big entry); 89 cc-part tests. SP7.28: `step_styles` (each solid's cleaned name, `#rrggbb` body colour and triangle count; a face colour equal to its body's is not kept apart; palettes up to 4096 colours and run-length `r` pairs; null when the file gives neither name nor colour), `step_colour_runs` (a STEP opened on its own as one unnamed body, per-triangle colour runs from face colours else solid colours, null without colour or over 4096 colours), `read_import_styles` (saved solids checked: integer counts at least 1, sum equal to the mesh's triangles, `#rrggbb` lowercased, the fcol palette / even-length runs within `4·nt+2` and the palette, counts summing to nt; bad data drops the fcol or gives `{}`), and `mesh_from_step` (the reader's solids joined into one mesh in mm with the triangle cap, base offsets, exact surfaces deduplicated by type + plane distance / other fields at 12 significant digits up to `MAX_ROUND`, triangle tags in range of the file's face surfaces and −1 otherwise, notes and the read result kept); 2 tests with the JS module under node as the oracle (styles, runs, import styles round trip and bad inputs, uppercase colour lowering, STEP mesh positions / indices / surfaces / tags / shared planes); 91 cc-part tests. Open: `meshOf` cache, the panel / keep-store; nothing in the UI calls these yet.
+- **P7.8, extrude up to a face, an offset from it, or a vertex (FP14.partcraft.17).** `feat_extrude` now handles
+  `end: "upto" | "offset" | "vertex"`: `resolve_plane` on `upto` (or the vertex through `MeshResolve::point`), the
+  parallel-plane height, a slanted target plane as a long prism clipped by `Manifold::trim_by_plane` (the plane pointing
+  away from the sketch), the `model.brep_design.upto_pick` / `.upto_parallel` / `.upto_behind` / `.vertex_pick` /
+  `.vertex_behind` / `model.brep.depth_positive` refusals, the end candidate on the clip plane and the named end
+  surface on that plane (`model.kernel.through_all_cuts` still refuses a through-all add). The side candidates and side
+  surfaces are kept as JS does. 1 kernel test (parallel plane 9600, offset −2 8000, vertex 5600, slanted plane volume,
+  behind refusal). `end: "next"` landed in FP14.partcraft.31; thin wall in FP14.partcraft.30; taper and stencil bars remain open.
+  71 cc-part tests; `cargo check -p cc-ui-egui --lib` clean (one SIGSEGV of rustc on cc-part retried after clean).
+  FP14.partcraft.31: `next` is ported — the probe prism (cross section extruded far past the body), its intersection with the current body, the nearest flat face inside it chosen triangle by triangle, named through `body_faces` (with `last_named` restored), and the shared parallel / behind / positive-height rules; the taper / two-direction refusals are in place. 1 kernel test (a cut+reverse `next` on a smaller sketch removes the 10×10×5 prism, volume 3500, end candidate on z = 5; `upto` with `two` gives `kernel.mesh.extrude_to_two`); 100 cc-part tests. Open: taper / twist+taper builds, stencil bars (sketch text P10).
+- **P7.7, the parameter list's length names (FP14.partcraft.15).** `cc_part::params_part::length_names` is
+  `params-panel.js`'s `lengthNames(part)` — empty without an active unit or parameters; a variable whose equation carries
+  a length unit or an inch/foot mark; the uses of a link whose target kind is `length`; then up to four passes over the
+  length variables' own uses. `partpanel.rs` shows those parameters' evaluated values with `part_units::show` in the
+  part's unit. 1 test; 70 cc-part tests. SP7.16: the value box is now editable: the new `part.varvalue` command
+  ("name=value", lengths read in the part's unit) drives `params::drive_var` through the shared `param_edit` (one undo
+  step) and the parameter list's value field calls it; `cargo check -p cc-ui-egui --lib` passes. FP14.partcraft.42: the
+  rest of `params.js` for the parameter panel — `Var` carries `from` / `slider` / `fav` and `Params` `precise`;
+  `read_params` / `from_json` / `to_json` keep them (`cleanFrom`, `cleanSlider`, `fav: true`); `clean_from`,
+  `clean_link` (http(s) or plain file name), `clean_slider` (range, sorted unique stops or `"nozzle"` or step, limits),
+  `nozzle_of` (0.1–2 mm, else 0.4), `plain_step` (1/2/5 × 10ⁿ), `slider_stops`, `nearest_stop`, `on_stop`,
+  `snap_to_nozzle` (returns `[{name,from,to}]`, writes the expressions), `unsourced`, `guesses`, `precise_refusal` and
+  `set_precise`; 2 tests (sliders, sources / precise). `partpanel.rs` shows a source line (kind, how, page, quote) and a
+  slider row whose stops set the parameter through `part.varvalue`. 117 cc-part tests; `cargo check -p cc-ui-egui --lib`
+  clean. Shared-file change: `apps/cadcraft/gcons/src/{gcons.rs,paramsdoc.rs}` (new `Var` fields, defaults only).
+  Open: editing the source in the panel (`part.paramsource`), the slider's drag preview and cancel, guess marks /
+  `guessesBehind` / "Guesses only" / favourites / the Precise checkbox, and the 0.14 Settings › Units dialog.
+- **P7.6, the twist in the kernel (FP14.partcraft.14).** `cc_part::twist_mesh::twist_solid` is `twist-mesh.js`'s
+  `twistSolid` without the taper: per group (outer with holes, turned about the outer's centroid), 2K levels with the
+  odd half-step midpoint fans, the caps from the manifold triangulator (`first` swapped, `lower` forward), the mesh in as
+  32-bit floats; `feat_extrude` calls it for `twist` and transforms it by the sketch frame, offers only the two cap
+  candidates, names every side `surf_other`, and keeps `model.twist.two` / `model.twist.end` (a stencil bar cannot be
+  reached: the sketch has no texts in this port). One test shapes a twisted square and a holed square and checks their
+  volumes; the kernel test checks the built twist (volume, 2 candidates) and the two refusals. **Shared change:**
+  `lib/manifold/src/polygon.rs` gained `triangulate_polys` (a plain-loop wrapper around the existing `triangulate_idx`,
+  re-exported from `lib.rs` as `cc_manifold::triangulate_polys`) so the caps use the same ear-clipper as the extrude.
+  Open: taper with a twist (`tn`), the stencil bars (`model.twist.stencil`).
+- **P7.5, the twist mesher's pure part (FP14.partcraft.13).** `cc_part::twist_mesh` ports `twist-mesh.js`'s
+  pure helpers: `twist_steps` (max(8, ceil(|twist| / min(5°, 360/segs))), never above 720), `poly_groups` (the
+  outline's polygons grouped outer-with-holes by nesting, outer counter-clockwise, holes clockwise), `signed_area`,
+  `centroid` (summed about the first point) and `splits` (each edge's pieces from the loop's own size, at most 48).
+  3 unit tests (the twist-step table, nesting and winding, centroid precision and splits). Open: `twistSolid` itself
+  (the 2K-level mesh with midpoints, the caps' triangulation and the f32 round trip) and `feat_extrude` continues to
+  refuse a twist with `model.twist.oracle`.
+- **P7.4, the size reader in the PartCraft boxes (FP14.partcraft.12).** The feature numeric fields (`partpanel.rs`
+  `num_row` and the generic feature rows), the sketch dimension box (`dims_block`) and the "other features" grid show a
+  length with `part_units::show` in the part's unit (`sizeUnits`) and read typed text through `part_units::read` after
+  `typed_size::is_formula` (0.14's size, sum, fraction and mixed-number forms), in `partfeat.rs` `typed_number` and
+  `partview.rs` `set_param` / `dim_typed` (the JS `typed` / `dimTyped` paths). Errors say `ui.params.target_error` with
+  the size reader's reason. `cargo check -p cc-ui-egui --lib` passes. FP14.partcraft.40: the sketch editor's live
+  dimension labels now go through `dim_geometry_units` / `label_boxes_units` (`partsketch.rs`, called with
+  `drawing_units::read_units(part.sizeUnits)` from `partsketchui.rs`, `hit_at`, label dragging and `edit_dimension`):
+  a length label is `part_units::label(value, units)` (inches carry ", fractions / ft-in as the unit shows, mm stays
+  the number), an angle stays `fmt(value, 3) + "°"`, a driven dimension is bracketed `(…)`, and the label box width is
+  the shown text's. 1 test in `partsketch.rs` (mm / in / fraction text, driven brackets, box width; not linked on this
+  host). Open: the parameter list's own value box (`lengthNames`) and the 0.14 Settings › Units dialog rendering; no UI
+  test binary on this host, so the wiring is type-checked only.
+- **P7.3, the kernel side of the extrude extras (FP14.partcraft.11).** `kernel.rs` `feat_extrude` now calls
+  `start_offset::start_frame` with the feature's own run sign (`(cut ? -1 : 1) * (reverse ? -1 : 1)`) and resolves a
+  `startFace` through `resolve_plane`, so every end condition, the body range, the candidates and the named caps are
+  measured from the start plane (an offset start moves the solid; a face start takes the parallel face's plane).
+  `feat_revolve` uses `start_frame` with run 1 and reports `model.start.axis_plane` when the axis lies off a moved start
+  plane. With `dir`, `extrude_dir::lean_of` gives the lean (the 1° in-plane rule, `model.extrude_dir.in_plane`), the
+  height is `depth * cos` (or the depth itself with `depthSq`), the tool is sheared about the start plane after the
+  frame transform, the named caps and candidates sit at the leaned positions, a leaning line's side plane uses the
+  direction and a leaning round side is `surf_other` — and no side candidate is offered for a leaning extrude, as JS.
+  The JS refusals are in place first: `model.twist.two`, `model.twist.end`, `model.extrude_dir.twist` /
+  `.taper` / `.end`. A twist is refused with `model.twist.oracle` rather than built straight, because `twist-mesh.js`
+  (`twistSteps`, `polyGroups`, `centroid`, `twistSolid` with its per-level triangulation) is not ported yet; the
+  taper / up-to / next / vertex / offset / thin-wall extrudes and the stencil bars stay the 0.5 refusals. 3 new kernel
+  tests (offset and face starts, the 45° lean's volume and bounds with and without `depthSq`, the twist refusals), 65
+  cc-part tests. Open: `twistSolid`, the stencil bars, `model.twist.stencil`.
+The plan is [forward-port-partcraft-0.14.md](forward-port-partcraft-0.14.md) (task ids `FP14.partcraft.<n>`). The Rust
+app is complete at 0.5; each item says what landed and what it leaves open.
+
+- **P2, configuration rules (FP14.partcraft.2).** `cc_part::config_rules` is `config-rules.js` function for function:
+  `read_rules` (the 200-rule list, ids, renumbering, the validation messages in words, `on: false`), `Rule::to_json`,
+  `rule_problem`, `usable_rules`, `message_of`, `check_rules` (one pass; a hold-on-set conflict; sets, `setBy`, off,
+  `offBy`, conflicts, errors), `check_params`, `check_row`, `settle` (refused, sets, off, release, strict),
+  `values_changed`, `follow_rules`, `rule_states`, `range_expr` / `one_of_expr`. `expr.rs` gains 0.14's `and` / `or` /
+  `not` (short-circuit, `and`/`or` after a complete value and `not` before a value or bracket only, so parameters named
+  `and`, `or`, `not` keep reading as before; `rename_in` changes only name positions). `part.rs` writes `rules` only when
+  non-empty (after `configs`, no version bump) and reads them back; the 74 `rules.*` strings of 0.14.0's catalog are in
+  `apps/partcraft/part/lang/en.json` and `es-MX.json`. 5 unit tests plus 1 expression test from `test-config-rules.mjs`.
+  Open: `allVars` also reads `params.shared` (a shared parameter file, 0.14 MW.227) which `Params` does not carry yet, so
+  a rule over a shared variable shows as broken; the Rules panel (`params-panel.js`), the variant pack and design-table
+  checks that call these (`variants.js`, `drawing-config-table.js`), the command line's `--table` / `--strict-rules`, and
+  the script's `rules json [...]` carriage.
+- **P3, part units (FP14.partcraft.3).** `cc_part::typed_size` is `typed-size.js`: `read_size` (the recursive-descent
+  reader over sums, terms, unary signs, bracketed sums, mixed numbers `1 1/2` vs the subtraction `1-1/2`, a unit on a
+  fraction's bottom, feet-inches `1' 6"` / `1ft 6in` / `1ft6in`, `⌀`/`R` prefixes, the `mm`/`°` a plain number may carry,
+  the part's bare unit, count wholeness, the 200-character and 20-deep limits, all the `size.err.*` messages) and
+  `is_formula`. `cc_part::display_units` is the formatters of `display-units.js`: `fmt_len`, `unit_mark`, `len_mark`,
+  `coord_number`, `fmt_coord`, `small_mark`, `small_number`, `point_text`, `fmt_fine`, the area and volume marks and
+  formatters, `fmt_m` / `fmt_m2` / `fmt_m3`, `fmt_paper`, `paper_mm`, `paper_label`, `crs_unit_note`, `FRACTION_STEPS`,
+  `on_step`, `fmt_shop` (decimal and fraction figures, feet-inches, the slack of a mesh-read size). `cc_part::drawing_units`
+  is `drawing-units.js`: `read_units`, `Units::to_json`, `choice_of`, `units_for`, `plain`, `drawing_uses_units`,
+  `units_of_dim`, `figure` (dec, sym, mark, exact, dual), `tol_words`, `limit_words`, `rounded_from`.
+  `cc_part::part_units` is `part-units.js`: `show`, `read`, `label`, `units_for`, `choice_of`, `PartUnits` (the active
+  unit), `last_units` / `remember_text` (the stored text of `partcraft.lastUnits`), `start_in`. `part.rs` reads
+  `sizeUnits` (only a unit other than millimetres is stored) and writes it back unchanged, with no file version bump. The
+  24 `size.err.*` and `pc.units.*` strings are in the catalog (en; the 14 pc.units strings have no es-MX in the JS
+  catalog). 12 unit tests. Open: the two sentence rewriters `localizeLengths` and `localizeQuantities`, the Settings
+  storage and the part-properties unit row (`props-ui.js`), and no command or UI calls these yet (the size boxes still
+  use the 0.5 reader).
+
+- **P4, extrude along a line and the start offset (FP14.partcraft.4).** `cc_part::extrude_dir` is `extrude-dir.js`:
+  `min_lean` (sin 1°), `lean_of` (the unit direction turned to the normal's side, its cosine and the sideways vector per
+  unit of height; a zero or in-plane direction refused), `shear_matrix` (the 4×4 shear about the start plane, column by
+  column) and `leaned_point`. `cc_part::start_offset` is `start-offset.js`: `start_moves` and `start_frame` (sketch /
+  offset / face; the face resolved through a `refgeom::PlaneRes` callback, refused when not parallel within 1−1e-9, and
+  the offset measured from the sketch plane along its normal). The 11 `model.start.*` / `model.extrude_dir.*` strings are
+  in the catalog (en; the three `model.start.*` also es-MX). 4 unit tests. Open: the kernel builders do not call these
+  yet (the mesh extrude still builds square to the sketch and from the sketch plane), and the feature readers do not
+  read `start`, `startOffset`, `startFace` or `dir` (the file keeps them only as unknown keys).
+
+- **P5, My objects (FP14.partcraft.5).** `cc_part::my_objects` is `myobjects/folders.js`: `clean_path` (4 levels of 40
+  characters each, whitespace collapsed), `clean_name`, `base_name`, `parent_of`, `join`, `depth_of`, `within`,
+  `folder_paths`, `build_tree` (path and name sorted, objects sorted, `FolderNode::to_json`), `objects_in`,
+  `plan_move_object`, `plan_move_folder` (the `inside`, `exists` and `deep` refusals, the empties that follow and the
+  `map`), `plan_drop_folder`, `plan_remove_folder`, `search` (name, maker, model, category, folder; every word),
+  `still_empty`. From `my-objects-pc.js`: `body_mesh` — a box (24 points, 36 outward indices, corners in the JS's order)
+  or a mesh (at most 200 000 triangles, a triangle with an out-of-range or non-integer index dropped, a non-finite
+  coordinate gives none; strings are numbers for a box's sizes only, as `Number()` is). 3 unit tests ported from
+  `test-myobjects-folders.mjs` and `test-myobjects-pc.mjs`. Open: `meshimport.js` (`repairMesh`, `encodeMesh` /
+  `decodeMesh`, `planarRegions`, the STL / OBJ / 3MF readers) so "Use as a part" is not reachable yet, the My objects
+  panel (`myobjects/my-objects.js`, `mountMyObjectsPc`) and the item.json save. SP5.1: `myobjects/keep-store.js` and the
+  pure helpers of `myobjects/my-objects.js` in `cc_part::my_objects` — `KeepStore` models the two IndexedDB stores
+  (`kept` records by `uuid`, `meta` key `folders`) with `all` (in key order), `folders`, `get`, `clear` and the
+  single all-or-nothing `replace_all` (records checked for a `uuid`, `bytes` filled from a truthy `bytes` or the
+  `text`'s UTF-16 length, later duplicates win, a bad record fails with `failed` and leaves the old copy untouched),
+  `is_uuid`, `token_ok` (`ccu_` + 20..80 alnum) and `item_from_text` (over 8 MB UTF-16 or not JSON); 2 tests; 106
+  cc-part tests. Open: the panel UI / its network client (`my-objects.js` `MyObjectsClient` and `mountMyObjects`), the
+  actual IndexedDB backend (absent on the desktop) and the "Use as a part" command wiring. SP5.2: the panel's pure client
+  and save pieces in `cc_part::my_objects`: `file_name` (mountMyObjectsPc's `fileName`: word characters, space, dot and
+  dash kept, trimmed, 60 UTF-16 units), `item_save_text` (`JSON.stringify(item, null, 1)`), `app_slug_ok`,
+  `preview_is_svg` (`<svg[\s>]`), `item_ref_ok` (uuid and a whole version > 0 as `+version`), `parse_list` (items with a
+  uuid kept; `+d.page || 1`, `+d.per || per`, `+d.total || 0`, `+d.limit || 0` with JS unary `+`), and `api_result`
+  (`MyObjectsClient.call`'s refusal rules: 401 sign-in ended, 404 on `my-items` closed, message / error sliced to 300
+  UTF-16 units or `myobj.answered`, `data ?? {}` on success); 2 tests; 108 cc-part tests. Open: the panel UI / network
+  transport (`MyObjectsClient`), the platform fetch implementation, the actual IndexedDB backend and the panel UI
+
+- **P6, undo report and marking menu (FP14.partcraft.6).** `cc_part::undo_report` is `undo-report.js` and the state of
+  `undo-hook.js`: `UndoReporter` (the step ids beside the stack depth, `step_done` with the app's fallback label,
+  `undone` / `redone` with the unknown-id gaps filled, `top` only when the depth is what the reporter last saw,
+  `on_message` answering `undo.probe` and `undo.run` with `moved` / `failed` / `ok` and the posted `edit.done`) and
+  `UndoHook` (the `running` flag: an undo the hook runs itself is not reported twice); `UndoDone::to_json` is the event
+  data. `cc_part::marking_menu` is the pure part of `marking-menu.js`: `sector_of` (0 = up, clockwise, -1 in the dead
+  zone, the border clockwise), `resolve_ring` (the person's edits over the defaults, `null` empties a slot, an unknown id
+  falls back), `judge_press` (`click` / `flick` / `pan` with the JS defaults) and `slot_json`. 6 unit tests. Open: the
+  DOM/window side (`mountUndoHook`'s `window.ccUndoReporter` and the `cc-undo-report` event, `openRing`, `flash`), the
+  history wiring in the part view, and Studio's `undo-journal.js` side.
+  FP14.partcraft.41: the UI side of the report and the menu model: `PartView` keeps `undo_hook: UndoHook` and an
+  `undo_events` queue — `commit` reports each step (`on_push`), `undo_redo` reports undo / redo, `undo_message` detaches
+  the hook and answers Studio's `undo.probe` (`{depth, step, label}`) / `undo.run` (runs the part's own undo with the hook
+  quiet, queues the `edit.done`) and the `part.undoprobe` / `part.undorun` commands expose them (the note holds the reply);
+  `cc_part::marking_menu` adds the `markmenu-pc.js` data: `CONTEXTS`, `DEFAULT_RINGS` / `default_rings`, `context_of`
+  (sketch / face / edge / view), `ring_slots` (resolveRing + label / icon / disabled) and `clean_rings` (four contexts,
+  eight slots, strings under 80); 1 test; 115 cc-part tests. `cargo check -p cc-ui-egui --lib` clean. Open: the ring
+  drawing and pointer gestures / Shift+M in egui, the Settings › PartCraft marking-menu rows and `markRings` storage, the
+  Studio window event bridge that would post `undo_events` (this crate has none).
+- **P7.0, the 0.14.0 catalog overlay (FP14.partcraft.8).** `apps/partcraft/part/lang/0.14.0/en.json` holds the
+  14 386 keys PartCraft 0.14.0's catalog adds to 0.5's (wording unchanged from that release; 108 keys it changed keep
+  their 0.5 text, as CadCraft's overlay does), and `es-MX.json` the 12 609 of them that release's es-MX draft translates.
+  `cc_part::i18n::PART_0140` lays them over the 0.5 catalog at run time: `t` / `has` look in 0.5 first, then the
+  overlay, so every key ported so far and every UI call through `partview::tr` / `i18n::t` resolves. The 121 keys added
+  to the 0.5 `en.json` / `es-MX.json` during P1–P6 stay there (the shared `lang_keys` test reads only the 0.5 catalog);
+  their wording is already 0.14.0's. No key was removed from the 0.5 file. 1 unit test.
+
+- **P7.1, wiring the landed models into the app (FP14.partcraft.9).** In PartCraft's UI modules
+  (`studio/ui-egui/src/partview.rs`, `partpanel.rs`): `part.units` (`{name: "mm"|"in"|"infrac"|"ftin"[";step:N"] | "show"}`)
+  sets `part.sizeUnits` through `part_units::units_for` / `drawing_units::Units::to_json` in one undo step (mm removes
+  the key), notes `pc.units.status`; `part.rules` (`{name: "check"|"state"}`) reads `part.rules`, evaluates the part's
+  parameters and features with `config_rules::check_params` / `rule_states` and writes the breaches, sets, off
+  switches, conflicts and errors (or each rule's state) into the status note with the `rules.check.*` / `rules.state.*`
+  words. The Part panel's part properties gained the `pc.units.label` combo (all four choices, through `part_units::
+  choice_of` / `drawing_units::read_units`), the `pc.units.note` and a `rules.check` button shown when the part has
+  rules. Both commands are added to `partview::COMMANDS` and to `run_cmd`. `cargo check -p cc-ui-egui --lib` passes. No
+  UI command test is committed: rustc SIGSEGV'd repeatedly on this host building `cc-ui-egui`'s test target (five
+  attempts, with the crate's artifacts cleared each time), so the commands' behaviour is verified only by the model
+  tests in `cc-part` and by the type check. The one cross-app change: `apps/cadcraft/gcons/src/swsketch.rs` gained the
+  two match arms for `cc_part::expr::Ast`'s `Logic` / `Not` variants (P2) — the SolidWorks-equation exporter matches
+  the AST exhaustively and reports `swsketch.unknown_expression` for them; without the arms the workspace does not
+  compile. Open: size boxes still use the 0.5 reader; no command/UI for extrude direction and start offset (the kernels
+  do not build from them), the undo reporter/marking menu (no window event, no ring UI), My objects (no panel, store or
+  `meshimport.js`), or the remaining P7 shared modules.
+
+- **P7.2, the extrude feature in the file reader (FP14.partcraft.10).** `readers.rs` `read_design`'s extrude case now
+  reads what 0.13/0.14 added: `read_start` (`start`: offset with `startOffset` ±1e6 / face with a `startFace` plane
+  through `read_plane`, the `model.file.bad.the_start`, `model.file.bad.the_start_offset`,
+  `model.file.in.its_start_face` messages; `"sketch"` or absent writes nothing, an offset of 0 is written), `twist`
+  ([-3600, 3600], default 0 not written), `dir` (a direction ref through `read_dir`; `model.file.in.its_direction`) and
+  `depthSq` (boolean, only written when `dir` is present and it is true; `model.file.bad.the_direction`). The extras are
+  written only when they differ from `EXTRUDE_EXTRA`, so an old file reads and writes back the same.
+  `readers::uses_design` now also sees `start: "offset" | "face"` (the file goes to version 3), as JS does. 2 unit tests.
+  Open: the mesh kernel still builds extrudes square to the sketch and from the sketch plane (`extrude_dir.rs` /
+  `start_offset.rs` gained no caller), the cut/other end conditions and `twist` are not used by the kernel, and 0.14's
+  other feature fields (thin walls, `mid-plane` etc. beyond the 0.5 reader) stay as the 0.5 reader has them.
+
+- **P1, units (FP14.partcraft.1).** `cc_part::unit_table` is `unit-table.js` function for function: the 69 rows of
+  `UNITS` (exact fractions, π, `$INSUNITS`, `on`, decimals, marks) and `unit`, `unitsOf`, `factor`, `exact`, `convert`,
+  `toBase` / `fromBase`, `angleToSlope` / `slopeToAngle`, `unitOfMark` (case-sensitivity, surface marks), `readNumber`,
+  `parse` / `parseTo` (feet and inches, `3 ft 6 in`, degrees-minutes-seconds, percent, H:V, rise:run, signs including
+  the offset scales), `format` (ft-in fractions, dms, H:V, rise:run, marks), `unitName`, `byInsunits` / `insunitsOf`.
+  `cc_part::unit_prefs` is the stored preference of `unit-prefs.js`: `read` / `write` (the `cc-units` text, insertion
+  order kept, broken and hostile entries read as the JS reads them), `units_on`, `is_on`, `star_of`, `set_on`,
+  `set_star`, `reset_units`, `choices`, `default_unit`, `option_text`. 12 unit tests; 700 generated parse / format cases
+  checked against the module under Node at zero differences while writing it. Open: the DOM part (`fillSelect`,
+  `limitSelect`) and the Settings › Units dialog (`unit-settings.js`), and no command or panel calls these yet (the
+  size boxes still use the 0.5 lengths reader).
 
 ## Against 0.12.1
+  FP14.partcraft.39: `cc_part::unit_settings` is the Settings › General › Units dialog model of `unit-settings.js`:
+  `dialog(prefs, tr)` lays out every kind of `Kind::ALL` with its `UnitRow`s (id, name through the translator / `unit_name`,
+  mark, `show_mark` when the name says more than the mark, on / star, `on:<id>` / `star:<id>` focus keys and the
+  `shell.units.star` / `.starred` key), the kind's `shell.units.kind.<kind>` title key, on count / total, the starred id
+  and name, `shell.units.count` and the `show_nostar` hint; `name_of` is `unitName`. State changes stay `unit_prefs::set_on`
+  / `set_star` / `reset_units`. 1 test (defaults, names / marks, star, switching off the star, count); 114 cc-part tests.
+  Open: the egui dialog rendering and the Settings storage (`cc-units` through the host store), the DOM `fillSelect` /
+  `limitSelect`.
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
   spec gap below): Welcome, The eight apps, Settings, Help and information, You're set, with the task picker's suggested

@@ -112,6 +112,7 @@ mod util;
 
 pub use cross_section::{ClipError, CrossSection, FillRule, MAX_CIRCLE_SEGMENTS, MAX_CS_POINTS, circular_segments};
 pub use csg::Manifold;
+pub use polygon::triangulate_polys;
 
 /// Largest accepted input: triangles per mesh.
 pub const MAX_TRIS: usize = 1 << 23;
