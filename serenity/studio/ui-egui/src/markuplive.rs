@@ -804,6 +804,18 @@ impl crate::live::LiveView for MkLive<'_> {
     }
 }
 
+/// Apply a list of MarkupCraft model ops to the store, bumping the version once.
+pub fn apply_ops(store: &mut Store, ops: &serde_json::Value) -> usize {
+    let list = ops.as_array().cloned().unwrap_or_default();
+    for op in &list {
+        apply_one(store, op);
+    }
+    if !list.is_empty() {
+        store.version = store.version.saturating_add(1);
+    }
+    list.len()
+}
+
 /// Apply a student's class copy to this window's MarkupCraft store (`lookIn(r)`'s model side): unpack the Markup
 /// snapshot bytes, replace the store's state (undo/redo cleared, version bumped), then apply the kept ops in order.
 pub fn apply_copy(p: &mut crate::pdfview::PdfView, snap: &[u8], ops: &[J], _c: f64) -> bool {

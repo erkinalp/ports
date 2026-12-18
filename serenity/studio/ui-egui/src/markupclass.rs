@@ -447,3 +447,47 @@ pub fn sealed_step(
     c.edits.set_inv(x, xi);
     Some((fwd, back))
 }
+
+/// A class op arriving from someone else: the teacher opens a student's sealed payload, ingests it and applies the
+/// ops when looking at that room; a student opens the teacher's payload (a help message sets `helper`).
+pub fn inbound_wire(
+    c: &mut ClassUi,
+    store: &mut cc_markup::model::Store,
+    o: &serde_json::Value,
+    sender_presence: Option<&serde_json::Value>,
+    sender_name: &str,
+    me: f64,
+    now: f64,
+) -> Option<usize> {
+    use cc_markup::live_classroom::{Foreign, Ingest, finish_snapshot, foreign_route, ingest, room_of};
+    match foreign_route(&c.mode, Some(o), me) {
+        Foreign::Ingest(student) => {
+            let plain = open_wire(c, student, "s", sender_presence, o)?;
+            let room = room_of(student);
+            match ingest(&mut c.store, &room, student, sender_name, &plain, &c.looking, now) {
+                Ingest::Ops { applied, .. } => {
+                    if applied {
+                        let ops = plain.get("ops")?;
+                        Some(crate::markuplive::apply_ops(store, ops))
+                    } else {
+                        None
+                    }
+                }
+                Ingest::SnapPiece(Some(done)) => {
+                    finish_snapshot(&mut c.store, &room, &done, now);
+                    Some(0)
+                }
+                Ingest::Thumb(_) | Ingest::TooBig => Some(0),
+                Ingest::SnapPiece(None) | Ingest::Ignored => None,
+            }
+        }
+        Foreign::Teacher => {
+            let plain = open_wire(c, me, "t", sender_presence, o)?;
+            if plain.get("k").and_then(serde_json::Value::as_str) == Some("H") {
+                c.helper = plain.get("on").and_then(serde_json::Value::as_f64) == Some(1.0);
+            }
+            Some(0)
+        }
+        Foreign::Ignore => None,
+    }
+}
