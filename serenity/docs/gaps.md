@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Class edits sealed in the model stream, done (FP14.takeoffcraft.212).** `TkLive::local_steps` sends sealed wrapped
+  edits (`sealed_step`) when the class route is Share, plain steps otherwise; `other_presence` picks the other side's
+  `cls.pk` presence. Open: inbound side in the live remote op stream, stash/thumb from the tick, `ld`.
+
 - **Class room inbound ops, done (FP14.takeoffcraft.211).** `apply_ops` + `inbound_wire` (foreign_route, open_wire,
   ingest, finish_snapshot, helper). Open: calling it from the live session's remote op stream and wiring the outbound
   sealed steps into the model stream.

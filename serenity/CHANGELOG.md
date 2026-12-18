@@ -4,6 +4,16 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class edits sealed in the model stream
+
+- **Class edits sealed in the model stream (FP14.takeoffcraft.212).** `TkLive::local_steps` now follows the class room:
+  it keeps `ClassUi.session`/`me` from the live session and, for each local step, takes the other side's presence
+  (`takeoffclass::other_presence`: the host peer's for a student, the looked-in room's student for the teacher), runs
+  `sealed_step` on the step's marked ops and inverse, and when the edit is shared (`route_mode == Share`) sends the
+  wrapped change — `ops: [sealed op]`, `inverse: [sealed inverse]`, empty label — instead of the plain ops; an ordinary
+  session, a teacher not helping or an unknown key keeps the plain step. `cargo check -p cc-ui-egui --lib` clean.
+  Open: the inbound side in the live remote op stream, stash/thumb from the tick, `ld`.
+
 ## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room inbound ops
 
 - **Class room inbound ops (FP14.takeoffcraft.211).** `takeofflive::apply_ops` applies one ops list to a takeoff
