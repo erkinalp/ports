@@ -1,0 +1,299 @@
+{
+ "set": {
+  "hash": "cadmarkhash",
+  "cad": {
+   "model": {
+    "version": "AC1032",
+    "tables": {
+     "layers": [
+      {
+       "name": "0",
+       "handle": "10"
+      },
+      {
+       "name": "A-WALL",
+       "handle": "20"
+      },
+      {
+       "name": "A-FROZ",
+       "handle": "30"
+      }
+     ]
+    },
+    "blocks": [],
+    "layouts": [],
+    "objects": [],
+    "report": {}
+   },
+   "sheets": [
+    {
+     "index": 0,
+     "key": "model",
+     "name": "Model",
+     "kind": "model",
+     "toPage": [
+      2,
+      0,
+      0,
+      2,
+      100,
+      50
+     ],
+     "viewports": []
+    },
+    {
+     "index": 1,
+     "key": "layout:L1",
+     "name": "K-101",
+     "kind": "paper",
+     "toPage": [
+      3,
+      0,
+      0,
+      3,
+      10,
+      20
+     ],
+     "viewports": [
+      {
+       "cx": 100,
+       "cy": 80,
+       "w": 160,
+       "h": 100,
+       "vx": 50,
+       "vy": 40,
+       "viewHeight": 100,
+       "twist": 0,
+       "rect": {
+        "x0": 20,
+        "y0": 30,
+        "x1": 180,
+        "y1": 130
+       },
+       "frozen": [
+        "30"
+       ]
+      },
+      {
+       "cx": 100,
+       "cy": 80,
+       "w": 160,
+       "h": 100,
+       "vx": 50,
+       "vy": 40,
+       "viewHeight": 100,
+       "twist": 0.5,
+       "rect": {
+        "x0": 20,
+        "y0": 30,
+        "x1": 180,
+        "y1": 130
+       },
+       "frozen": []
+      }
+     ]
+    }
+   ],
+   "layers": [
+    {
+     "name": "0",
+     "on": true,
+     "plot": true
+    },
+    {
+     "name": "A-WALL",
+     "on": true,
+     "plot": true
+    },
+    {
+     "name": "A-FROZ",
+     "on": true,
+     "plot": true
+    }
+   ],
+   "layerHandles": {
+    "0": "10",
+    "A-WALL": "20",
+    "A-FROZ": "30"
+   },
+   "layerOverride": {}
+  }
+ },
+ "found": [
+  {
+   "id": 1,
+   "kind": "insert",
+   "type": "INSERT",
+   "name": "DOOR",
+   "key": "door",
+   "layer": "A-WALL",
+   "x": 100,
+   "y": 50,
+   "space": "model",
+   "depth": 0,
+   "via": [],
+   "hidden": false,
+   "handle": "H1",
+   "rot": 0,
+   "attribs": {}
+  },
+  {
+   "id": 2,
+   "kind": "insert",
+   "type": "INSERT",
+   "name": "DOOR",
+   "key": "door",
+   "layer": "A-WALL",
+   "x": 100,
+   "y": 50,
+   "space": "model",
+   "depth": 0,
+   "via": [],
+   "hidden": false,
+   "handle": "H2",
+   "rot": 0,
+   "attribs": {}
+  },
+  {
+   "id": 3,
+   "kind": "insert",
+   "type": "INSERT",
+   "name": "DOOR",
+   "key": "door",
+   "layer": "A-WALL",
+   "x": 100,
+   "y": 50,
+   "space": "model",
+   "depth": 0,
+   "via": [],
+   "hidden": false,
+   "handle": "H3",
+   "rot": 0,
+   "attribs": {}
+  },
+  {
+   "id": 4,
+   "kind": "insert",
+   "type": "INSERT",
+   "name": "DOOR",
+   "key": "door",
+   "layer": "A-FROZ",
+   "x": 0,
+   "y": 0,
+   "space": "model",
+   "depth": 0,
+   "via": [],
+   "hidden": false,
+   "handle": "H4",
+   "rot": 0,
+   "attribs": {}
+  },
+  {
+   "id": 5,
+   "kind": "insert",
+   "type": "INSERT",
+   "name": "DOOR",
+   "key": "door",
+   "layer": "A-WALL",
+   "x": 200,
+   "y": 200,
+   "space": "model",
+   "depth": 0,
+   "via": [],
+   "hidden": false,
+   "handle": "H5",
+   "rot": 0,
+   "attribs": {}
+  },
+  {
+   "id": 6,
+   "kind": "insert",
+   "type": "INSERT",
+   "name": "DOOR",
+   "key": "door",
+   "layer": "A-WALL",
+   "x": 100,
+   "y": -20,
+   "space": "model",
+   "depth": 0,
+   "via": [],
+   "hidden": false,
+   "handle": "H6",
+   "rot": 0,
+   "attribs": {}
+  },
+  {
+   "id": 7,
+   "kind": "insert",
+   "type": "INSERT",
+   "name": "TITLE",
+   "key": "title",
+   "layer": "A-WALL",
+   "x": 10,
+   "y": 20,
+   "space": "layout:L1",
+   "depth": 0,
+   "via": [],
+   "hidden": false,
+   "handle": "H7",
+   "rot": 0,
+   "attribs": {}
+  },
+  {
+   "id": 8,
+   "kind": "insert",
+   "type": "INSERT",
+   "name": "TITLE",
+   "key": "title",
+   "layer": "0",
+   "x": 10,
+   "y": 20,
+   "space": "layout:L2",
+   "depth": 0,
+   "via": [],
+   "hidden": false,
+   "handle": "H8",
+   "rot": 0,
+   "attribs": {}
+  }
+ ],
+ "existing": [
+  {
+   "sheet": "cadmarkhash:1",
+   "pts": [
+    [
+     460,
+     290
+    ]
+   ]
+  },
+  {
+   "sheet": "cadmarkhash:1",
+   "pts": [
+    {
+     "x": 40,
+     "y": 80
+    }
+   ]
+  },
+  {
+   "sheet": "cadmarkhash:0",
+   "pts": [
+    [
+     300,
+     150
+    ]
+   ]
+  },
+  {
+   "sheet": "cadmarkhash:0",
+   "pts": [
+    [
+     300,
+     150
+    ]
+   ]
+  }
+ ],
+ "tol": 0.25
+}

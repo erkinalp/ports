@@ -45,6 +45,12 @@ pub static MARKUPCRAFT_0140: Catalog = Catalog::new(
     include_str!("../../../assets/lang/markupcraft/0.14.0/en.json"),
     include_str!("../../../assets/lang/markupcraft/0.14.0/es-MX.json"),
 );
+/// The words TakeoffCraft 0.14.0's catalogs add to the frozen 0.5 ones (`app/lang/en.json` and `es-MX.json` of
+/// `getcadcraft/takeoffcraft` at `takeoffcraft-v0.14.0`), laid over at run time.
+pub static TAKEOFFCRAFT_0140: Catalog = Catalog::new(
+    include_str!("../../../assets/lang/takeoffcraft/0.14.0/en.json"),
+    include_str!("../../../assets/lang/takeoffcraft/0.14.0/es-MX.json"),
+);
 
 /// Every app catalog by the 0.5 app slug (the key checks walk these).
 pub fn by_app(slug: &str) -> Option<&'static Catalog> {
@@ -74,6 +80,8 @@ pub fn t(cat: &Catalog, key: &str, vars: &[(&str, String)]) -> String {
             cadcraft_later(key)
         } else if std::ptr::eq(cat, &MARKUPCRAFT) {
             MARKUPCRAFT_0140.get(key)
+        } else if std::ptr::eq(cat, &cc_takeoff::i18n::CATALOG) {
+            TAKEOFFCRAFT_0140.get(key)
         } else {
             None
         }

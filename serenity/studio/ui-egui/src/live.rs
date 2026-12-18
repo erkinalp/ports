@@ -62,11 +62,11 @@ pub trait LiveView {
     fn presence(&mut self) -> Option<Mp> {
         None
     }
-    /// Follow a person's view (MarkupCraft's people list, live-follow.js `attachFollow`: the Follow button).
+    /// Follow a person's view (TakeoffCraft's people list, live-follow.js `attachFollow`: the Follow button).
     fn follow_person(&mut self, _c: u64) {}
-    /// Stop following.
+    /// Stop following (the chip's Stop button).
     fn follow_stop(&mut self) {}
-    /// Whom this window follows, 0 for none.
+    /// Whom this window follows (`FollowTracker::following`), 0 for none.
     fn following(&self) -> f64 {
         0.0
     }
@@ -1253,9 +1253,9 @@ pub fn window<V: LiveView>(v: &mut V, ctx: &egui::Context, tk: &crate::theme::To
                         .strong()
                         .family(crate::theme::bold_family()),
                 );
-                // MarkupCraft's people list carries the presence line (`personRows` in live-presence.js): what the
+                // TakeoffCraft's people list carries the presence line (`personRows` in live-presence.js): what the
                 // person is running, the sheet they are on, their last edit and how many edits this window saw
-                let presence_rows: Vec<serde_json::Value> = if V::PREFIX == "markup" {
+                let presence_rows: Vec<serde_json::Value> = if matches!(V::PREFIX, "markup" | "takeoff") {
                     let peers: Vec<(f64, serde_json::Value)> = s
                         .doc
                         .peers
@@ -1265,7 +1265,11 @@ pub fn window<V: LiveView>(v: &mut V, ctx: &egui::Context, tk: &crate::theme::To
                     let presence: Vec<(f64, serde_json::Value)> =
                         s.doc.presence.iter().map(|(c, v)| (*c as f64, crate::livestate::to_json(v))).collect();
                     let me = Some((s.doc.c as f64, s.doc.role.as_str(), s.me.as_str()));
-                    cc_markup::live_presence::person_rows(&peers, me, &presence, &[], cc_clock::now_ms())
+                    if V::PREFIX == "markup" {
+                        cc_markup::live_presence::person_rows(&peers, me, &presence, &[], cc_clock::now_ms())
+                    } else {
+                        cc_takeoff::live_presence::person_rows(&peers, me, &presence, &[], cc_clock::now_ms())
+                    }
                 } else {
                     Vec::new()
                 };
@@ -1315,9 +1319,13 @@ pub fn window<V: LiveView>(v: &mut V, ctx: &egui::Context, tk: &crate::theme::To
                                 ask = Some(pr.c);
                             }
                         }
-                        if V::PREFIX == "markup" {
+                        if matches!(V::PREFIX, "markup" | "takeoff") {
                             let is_following = (pr.c as f64 - following).abs() < 0.5;
-                            let label = cc_markup::live_presence::person_follow_label(is_following);
+                            let label = if V::PREFIX == "markup" {
+                                cc_markup::live_presence::person_follow_label(is_following)
+                            } else {
+                                cc_takeoff::live_presence::person_follow_label(is_following)
+                            };
                             if ui.add(crate::shell::Btn::new(label)).clicked() {
                                 if is_following {
                                     acts.push((cmd("follow-stop"), String::new()));
@@ -1330,7 +1338,11 @@ pub fn window<V: LiveView>(v: &mut V, ctx: &egui::Context, tk: &crate::theme::To
                     if !presence_rows.is_empty()
                         && let Some(row) = presence_rows.iter().find(|r| r.get("c").and_then(|v| v.as_f64()) == Some(pr.c as f64))
                     {
-                        let line = cc_markup::live_presence::person_line(row);
+                        let line = if V::PREFIX == "markup" {
+                            cc_markup::live_presence::person_line(row)
+                        } else {
+                            cc_takeoff::live_presence::person_line(row)
+                        };
                         if !line.is_empty() {
                             ui.label(RichText::new(line).color(tk.text_dim).small());
                         }

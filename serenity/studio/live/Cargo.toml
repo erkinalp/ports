@@ -17,6 +17,8 @@ workspace = true
 
 [dependencies]
 cc-cad.workspace = true
+# the bid API's client trait and records (bidsend.js): the desktop transport over cc_live::http lives here
+cc-takeoff.workspace = true
 serde_json.workspace = true
 # the handshake and frame encryption, as 0.5's crypto.rs and live-crypto.js (LIVE-CRYPTO.md; exact pins, THIRD_PARTY.md)
 spake2 = { version = "=0.4.0", default-features = false }

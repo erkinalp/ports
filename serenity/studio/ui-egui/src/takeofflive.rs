@@ -525,6 +525,56 @@ pub fn shared(s: &J) -> J {
     s
 }
 
+/// `inner.apply(ops, "remote")` of a class copy or a student's edit: each op of the list applied to the takeoff state
+/// (`apply_one`), the version bumped once when anything was applied; the ops applied.
+pub fn apply_ops(tk: &mut cc_takeoff::model::Takeoff, ops: &serde_json::Value) -> usize {
+    let list = ops.as_array().cloned().unwrap_or_default();
+    for op in &list {
+        apply_one(&mut tk.state, op);
+    }
+    if !list.is_empty() {
+        tk.version += 1.0;
+    }
+    list.len()
+}
+
+/// The live snapshot bytes of a takeoff (`Adapter::snapshot` in `takeofflive.rs`, live.js `inner.snapshot()`): the
+/// schema, the shared takeoff state and the open PDFs, MessagePack-packed.
+pub fn takeoff_snapshot(tk: &mut cc_takeoff::model::Takeoff, files: &[(String, std::sync::Arc<Vec<u8>>)], _c: u64) -> Vec<u8> {
+    let pdfs: Vec<Mp> = files.iter().map(|(n, b)| Mp::map(vec![("name", Mp::Str(n.clone())), ("bytes", Mp::Bin(b.to_vec()))])).collect();
+    let v = Mp::map(vec![("v", Mp::from(SCHEMA)), ("takeoff", to_mp(&shared(&tk.state))), ("pdfs", Mp::Arr(pdfs))]);
+    cc_live::msgpack::pack(&v).unwrap_or_default()
+}
+
+/// `lookIn(r)`'s model side (`live-classroom.js`: `inner.load(cp.snap, 0)` then `inner.apply(ops, "remote")` for each
+/// kept ops list): the student's snapshot bytes (the live snapshot format `{v, takeoff, pdfs}`) replace this window's
+/// takeoff state — ids claimed for the student `c`, the undo/redo stacks cleared — and then each ops list is applied
+/// in order. The snapshot's PDFs are not opened here (this window keeps its own files). False when the bytes are not
+/// a takeoff snapshot.
+pub fn apply_copy(tk: &mut cc_takeoff::model::Takeoff, snap: &[u8], ops: &[serde_json::Value], c: u64) -> bool {
+    let Ok(x) = cc_live::msgpack::unpack(snap) else { return false };
+    if x.get("v").and_then(Mp::as_u64) != Some(SCHEMA) {
+        return false;
+    }
+    let Some(mut st) = x.get("takeoff").map(to_json).filter(J::is_object) else { return false };
+    let seq = tk.state.get("seq").and_then(J::as_f64).filter(|q| *q != 0.0).unwrap_or(0.0);
+    if let (Some(o), Some(n)) = (st.as_object_mut(), serde_json::Number::from_f64(seq)) {
+        o.insert("seq".into(), J::Number(n));
+    }
+    claim_ids(&mut st, c);
+    tk.state = st;
+    tk.undo_stack.clear();
+    tk.redo_stack.clear();
+    tk.version += 1.0;
+    for list in ops {
+        for op in list.as_array().cloned().unwrap_or_default() {
+            apply_one(&mut tk.state, &op);
+        }
+    }
+    tk.version += 1.0;
+    true
+}
+
 /// The adapter over a takeoff (live.js `createLive`). `files` = the open PDFs (name, bytes) for the snapshot;
 /// `opened` gets the PDFs a snapshot brings, for the window to open.
 pub struct TkAdapter<'a> {
@@ -532,11 +582,76 @@ pub struct TkAdapter<'a> {
     pub c: u64,
     pub files: Vec<(String, std::sync::Arc<Vec<u8>>)>,
     pub opened: &'a mut Vec<(String, Vec<u8>)>,
+    /// the class room controller's state when this window is in one (`mode != "off"`), and the session's peers and
+    /// presence (JSON) for routing its sealed ops
+    pub class: Option<&'a mut crate::takeoffclass::ClassUi>,
+    pub peers: Vec<(f64, J)>,
+    pub presence: Vec<(f64, J)>,
 }
 
 impl Adapter for TkAdapter<'_> {
-    fn apply(&mut self, ops: &Mp, _origin: &str) -> Result<(), String> {
+    /// `wrapped.apply(ops, origin)` of `live-classroom.js`: in a class room the inner model takes only unwrapped ops —
+    /// a class op (`op == "cls"`) is handled here: one of this window's own is skipped on its own commit, rolled back
+    /// when not helping, or its kept plain ops applied (`helpActive`); a foreign class op goes by `foreign_route`
+    /// through `inbound_wire` (the student's edit kept and applied when the teacher is looking in, the teacher's
+    /// payload opened for a student). An ordinary session applies its plain ops and drops class ops (never into the
+    /// model).
+    fn apply(&mut self, ops: &Mp, origin: &str) -> Result<(), String> {
+        use cc_takeoff::live_classroom::{Foreign, foreign_route, help_active, is_cls_op, shared_dir};
         for op in ops_json(ops) {
+            let is_cls = is_cls_op(Some(&op));
+            let mode: String = self.class.as_deref().map(|c| c.mode.clone()).unwrap_or_else(|| "off".to_string());
+            if is_cls {
+                if mode == "off" {
+                    continue;
+                }
+                let me = self.class.as_deref().map(|c| c.me).unwrap_or(0.0);
+                let x = cc_takeoff::jv::num(op.get("x")).unwrap_or(0.0);
+                let own = x != 0.0
+                    && self.class.as_deref().is_some_and(|c| c.edits.has(x))
+                    && cc_takeoff::jv::str(op.get("d")) == Some(shared_dir(&mode));
+                if own {
+                    if origin == "own" {
+                        continue;
+                    }
+                    let (helping, helper, kept) = match self.class.as_deref() {
+                        Some(c) => (c.helping, c.helper, c.edits.ops(x).cloned()),
+                        None => (false, false, None),
+                    };
+                    if !help_active(&mode, helper, helping) {
+                        continue;
+                    }
+                    if let Some(k) = kept {
+                        apply_ops(self.tk, &k);
+                    }
+                    continue;
+                }
+                let route = foreign_route(&mode, Some(&op), me);
+                let sender = match route {
+                    Foreign::Ingest(sc) => Some(sc),
+                    Foreign::Teacher => self.peers.iter().find(|(_, p)| p.get("role").and_then(J::as_str) == Some("host")).map(|(c, _)| *c),
+                    Foreign::Ignore => None,
+                };
+                let Some(sender) = sender else { continue };
+                let sp = self.presence.iter().find(|(x, _)| *x == sender).map(|(_, v)| v.clone());
+                let raw = self
+                    .peers
+                    .iter()
+                    .find(|(x, _)| *x == sender)
+                    .and_then(|(_, p)| p.get("name"))
+                    .and_then(J::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                let name = cc_takeoff::live_presence::clean_name(Some(&J::String(raw)), 24);
+                let now = cc_clock::now_ms();
+                if let Some(c) = self.class.as_deref_mut() {
+                    let _ = crate::takeoffclass::inbound_wire(c, self.tk, &op, sp.as_ref(), &name, me, now);
+                }
+                continue;
+            }
+            if mode != "off" {
+                continue;
+            }
             apply_one(&mut self.tk.state, &op);
         }
         self.tk.version += 1.0;
@@ -549,10 +664,7 @@ impl Adapter for TkAdapter<'_> {
         touched(&ops_json(ops))
     }
     fn snapshot(&mut self) -> Vec<u8> {
-        let pdfs: Vec<Mp> =
-            self.files.iter().map(|(n, b)| Mp::map(vec![("name", Mp::Str(n.clone())), ("bytes", Mp::Bin(b.to_vec()))])).collect();
-        let v = Mp::map(vec![("v", Mp::from(SCHEMA)), ("takeoff", to_mp(&shared(&self.tk.state))), ("pdfs", Mp::Arr(pdfs))]);
-        cc_live::msgpack::pack(&v).unwrap_or_default()
+        takeoff_snapshot(self.tk, &self.files, self.c)
     }
     fn load(&mut self, bytes: &[u8], _q: u64) -> Result<(), String> {
         let x = cc_live::msgpack::unpack(bytes).map_err(|e| e.0.to_string())?;
@@ -652,6 +764,66 @@ impl TkLive<'_> {
 }
 
 impl crate::live::LiveView for TkLive<'_> {
+    fn follow_person(&mut self, c: u64) {
+        if let Some(p) = self.0.pdf.as_mut() {
+            p.follow.follow(c as f64, false);
+        }
+    }
+
+    fn follow_stop(&mut self) {
+        if let Some(p) = self.0.pdf.as_mut() {
+            p.follow.stop();
+        }
+    }
+
+    fn following(&self) -> f64 {
+        self.0.pdf.as_ref().map(|p| p.follow.following).unwrap_or(0.0)
+    }
+
+    /// This window's presence (`attachPresence` + `attachFollow` + the class room's `publish`): the sheet on screen,
+    /// the pointer and the selected mark's box (`presenceBody`), the view body and `ld` when the sheet view is there
+    /// (`vw`, `ld`), and the class room's `cls`/`cr` when `class_presence` says they change.
+    fn presence(&mut self) -> Option<Mp> {
+        use serde_json::Value;
+        let sp = self.0.pdf.as_ref().map(|p| p.takeoff.cur_sheet.clone()).unwrap_or_default();
+        let cur: Option<Value> = self.0.pdf.as_ref().and_then(|p| p.takeoff.cursor).map(|c| serde_json::json!([c[0], c[1]]));
+        let sel: Vec<Value> = self
+            .0
+            .pdf
+            .as_ref()
+            .and_then(|p| {
+                let id = p.takeoff.sel.as_deref()?;
+                let m = p.takeoff.tk.mark(id)?;
+                cc_takeoff::live_presence::points_box(m.get("pts"), 2, 0)
+            })
+            .into_iter()
+            .collect();
+        let body = cc_takeoff::live_presence::presence_body(
+            Some(&Value::String(sp)),
+            cur.as_ref(),
+            Some(&Value::Array(sel)),
+            Some(&Value::String(String::new())),
+        );
+        let mut obj = body.as_object().cloned().unwrap_or_default();
+        if let Some(p) = self.0.pdf.as_ref()
+            && let Some(size) = p.view_size
+            && let Some(vw) = p.follow_mine(egui::Rect::from_min_size(egui::Pos2::ZERO, size))
+        {
+            obj.insert("vw".into(), vw);
+            obj.insert("ld".into(), Value::from(0));
+        }
+        let have = self.0.class_ui.last_cls.clone();
+        if let Some(patch) = crate::takeoffclass::class_presence(&mut self.0.class_ui, false, have.as_ref()) {
+            if let Some(cls) = patch.get("cls") {
+                obj.insert("cls".into(), cls.clone());
+            }
+            if let Some(cr) = patch.get("cr") {
+                obj.insert("cr".into(), cr.clone());
+            }
+        }
+        Some(to_mp(&Value::Object(obj)))
+    }
+
     const APP: &'static str = "takeoffcraft";
     const PREFIX: &'static str = "takeoff";
     fn live_slot(&mut self) -> &mut Option<crate::live::LiveSession> {
@@ -663,10 +835,25 @@ impl crate::live::LiveView for TkLive<'_> {
     fn with_adapter(&mut self, c: u64, f: &mut dyn FnMut(&mut dyn Adapter)) {
         let files: Vec<(String, std::sync::Arc<Vec<u8>>)> =
             self.0.pdf.as_ref().map(|p| p.files().iter().map(|f| (f.name.clone(), f.bytes.clone())).collect()).unwrap_or_default();
+        let (peers, presence): (Vec<(f64, J)>, Vec<(f64, J)>) = match self.0.live.as_ref() {
+            Some(s) => (
+                s.doc
+                    .peers
+                    .values()
+                    .map(|p| (p.c as f64, serde_json::json!({"c": p.c, "name": p.name, "role": p.role, "state": p.state})))
+                    .collect(),
+                s.doc.presence.iter().map(|(c, v)| (*c as f64, crate::livestate::to_json(v))).collect(),
+            ),
+            None => (Vec::new(), Vec::new()),
+        };
         let mut opened = vec![];
         {
-            let tk = self.tk();
-            f(&mut TkAdapter { tk, c, files, opened: &mut opened });
+            let tk = match self.0.pdf.as_mut() {
+                Some(p) => &mut p.takeoff.tk,
+                None => self.0.live_hold_tk.get_or_insert_with(Default::default),
+            };
+            let class = if self.0.class_ui.mode != "off" { Some(&mut self.0.class_ui) } else { None };
+            f(&mut TkAdapter { tk, c, files, opened: &mut opened, class, peers, presence });
         }
         if !opened.is_empty() {
             self.open_pdfs(opened);
@@ -719,7 +906,27 @@ impl crate::live::LiveView for TkLive<'_> {
         Some(shared(&self.tk().state))
     }
     fn local_steps(&mut self, g: &mut dyn FnMut() -> String) -> Vec<(String, Mp, Mp)> {
-        let tk = self.tk();
+        // the class room's keys: the session id and this window's client follow the live session
+        if let Some(s) = self.0.live.as_ref() {
+            self.0.class_ui.session = s.doc.session.clone();
+            self.0.class_ui.me = s.doc.c as f64;
+        }
+        let (peers, presence): (Vec<(f64, J)>, Vec<(f64, J)>) = match self.0.live.as_ref() {
+            Some(s) => (
+                s.doc
+                    .peers
+                    .values()
+                    .map(|p| (p.c as f64, serde_json::json!({"c": p.c, "name": p.name, "role": p.role, "state": p.state})))
+                    .collect(),
+                s.doc.presence.iter().map(|(c, v)| (*c as f64, crate::livestate::to_json(v))).collect(),
+            ),
+            None => (Vec::new(), Vec::new()),
+        };
+        let other = crate::takeoffclass::other_presence(&self.0.class_ui, &peers, &presence);
+        let tk = match self.0.pdf.as_mut() {
+            Some(p) => &mut p.takeoff.tk,
+            None => self.0.live_hold_tk.get_or_insert_with(Default::default),
+        };
         if tk.undo_stack.is_empty() {
             return vec![];
         }
@@ -733,7 +940,17 @@ impl crate::live::LiveView for TkLive<'_> {
             }
             let inverse = diff(after, &st.before);
             let mark = g();
-            out.push((st.label.clone(), crate::livestate::with_mark(&mark, &ops), crate::livestate::with_mark(&mark, &inverse)));
+            let ops_m = crate::livestate::with_mark(&mark, &ops);
+            let inv_m = crate::livestate::with_mark(&mark, &inverse);
+            // a shared class room edit goes out sealed (`live-classroom.js` route(step)): the wrapped change carries
+            // the sealed forward op and its sealed inverse instead of the plain ops
+            let ops_j = crate::livestate::to_json(&ops_m);
+            let inv_j = crate::livestate::to_json(&inv_m);
+            if let Some((fwd, back)) = crate::takeoffclass::sealed_step(&mut self.0.class_ui, &ops_j, &inv_j, other.as_ref()) {
+                out.push((String::new(), Mp::Arr(vec![to_mp(&fwd)]), Mp::Arr(vec![to_mp(&back)])));
+                continue;
+            }
+            out.push((st.label.clone(), ops_m, inv_m));
         }
         out
     }

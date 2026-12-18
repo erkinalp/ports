@@ -338,6 +338,213 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.markupcraft.3: MarkupCraft 0.14.0's page sizes — `pagesize.rs` (ISO 216 A/B, ISO 269 C, ANSI and ARCH tables, `page_size`, `size_text`, `group_by_size`); 3 tests ported from the JS test pass. The interface parts are open.
 - 2026-12-14 FP14.markupcraft.2: MarkupCraft's Field tab (field-ui.js): filters, list, detail form, thread, attachments by name, pins on the sheet (drawn, hit-tested, placed), CSV export, Merge through the host picker, and `markup.record` commands; cc-ui-egui checks clean. Open: BCF export of records, the remove confirmation, the file picker and the author prompt.
 - 2026-12-14 FP14.markupcraft.1: MarkupCraft's field records, model and file (MarkupCraft 0.14.0's `records.js`): records.rs with cleaning, numbering, filters, merge and CSV/BCF helpers; Store `set_record` with undo; Info `/MarkupCraftRecords` pack/unpack in cc-io-markup; the 0.14.0 catalog overlays (1,247 English keys, 1,198 es-MX) in assets/lang/markupcraft/0.14.0; 9 tests pass. UI is M.2.
+- 2026-12-18 FP14.takeoffcraft.213: TakeoffCraft's class edits routed on arrival (TkAdapter::apply: own/foreign class ops, inbound_wire, plain ops only off-class); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.212: TakeoffCraft's class edits sealed in the model stream (TkLive::local_steps sealed_step, other_presence, ClassUi.session/me from the session); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.211: TakeoffCraft's class room inbound ops (takeofflive::apply_ops, takeoffclass::inbound_wire: foreign_route, open_wire, ingest, finish_snapshot, helper); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.210: TakeoffCraft's class room sealed steps (takeoffclass::sealed_step: route_mode, shared_dir/shared_c, SealedEdits add/payload/set_inv, seal_wire; ClassUi.me/edits); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.209: TakeoffCraft's class room 1 s tick (takeoffclass::tick_class: gate + tick_plan; enter_pending with new keys, host name); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.208: TakeoffCraft's Back restoring the teacher's own snapshot (ClassUi.own, takeoff_snapshot, apply_copy); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.207: TakeoffCraft's Look in loading the copy (takeoffclass::live_panel → apply_copy); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.206: TakeoffCraft's applying a class copy (`takeofflive::apply_copy`: snapshot load + kept ops applied); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.205: TakeoffCraft's presence body (sp, cur, sel via points_box, cmd, vw/ld from follow_mine + cls/cr); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.204: TakeoffCraft's presence with the class fields (TkLive::presence: sp, cur + cls/cr from class_presence); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.203: TakeoffCraft's class room keys and sealed wires (`start_class`, `class_presence`, `seal_wire`, `open_wire`); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.202: TakeoffCraft's class room panel thumbnails (Thumbs cache, 96x60 contained PNG/JPEG; WebP keeps the placeholder); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.201: TakeoffCraft's class room sealed JSON payloads (`cc_live::classroom::{seal_json, open_json}`); 3 classroom tests pass.
+- 2026-12-18 FP14.takeoffcraft.200: TakeoffCraft's class room controller state (`ClassCtl`: start/end/enter_pending/accept/leave/look_in/back_to_class/help_on/help_off/publish); 14 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.199: TakeoffCraft's class room sealed payloads (`snap_payloads`, `big_payload`, `thumb_payload`, `help_payload`); 13 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.198: TakeoffCraft's class room panel called from the live session (`takeoffclass::live_panel`, ClassUi on UiApp); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.197: TakeoffCraft's class room panel widget (`takeoffclass::panel`, `ClassUi`, `ClassAct`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.196: TakeoffCraft's class room panel view model (`toggle_text`, `banner_text`, `card_bits`, `card_actions`, `card_can_look`, `cr_word`); 12 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.195: TakeoffCraft's class room upkeep tick (`tick_plan`, `TICK_EVERY`, `peer_join_publish`, `welcome_snapshot`); 11 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.194: TakeoffCraft's class room presence and snapshot cadence (`presence_cls`, `publish_needed`, `maybe_snapshot`, `snapshot_plan`); 10 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.193: TakeoffCraft's class room snapshot inflate (`finish_snapshot`); 9 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.192: TakeoffCraft's class room sealed edits (`SealedEdits`: add/has/ops/set_inv/payload); 8 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.191: TakeoffCraft's class room route decisions (`route_mode`, `shared_c`, `shared_dir`, `help_active`); 7 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.190: TakeoffCraft's class room foreign-op routing (`foreign_route`, `MAX_KEEP`); 6 live_classroom tests pass. Web storage Kv unported (native app; maybe not relevant; decide with Richard).
+- 2026-12-17 FP14.takeoffcraft.189: TakeoffCraft's class room ingest (`live_classroom::{Ingest, ingest}`); 5 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.188: TakeoffCraft's class room wrapper helpers (`live_classroom::{is_own, validate_ops}`); 4 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.187: TakeoffCraft's class room room keys (`cc_live::classroom`: room_of/hex/unhex/room_key); 2 classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.186: TakeoffCraft's class room roster (`others_of`/`roster`/`counts`/`can_start`); 3 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.185: TakeoffCraft's follow chip (Following {name}/note + Stop, leader's ask + Follow); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.184: TakeoffCraft's follow tick (FollowView trait, follow_mine/step2d/go_space, follow_tick from the sheet view); 5 live_follow tests pass.
+- 2026-12-17 FP14.takeoffcraft.183: TakeoffCraft's people list Follow/Stop buttons and takeoff.live.follow/follow-stop commands; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.182: TakeoffCraft's follow tracker (`live_follow::FollowTracker`: follow/stop/leader_now/track); 5 live_follow tests pass.
+- 2026-12-17 FP14.takeoffcraft.181: TakeoffCraft's key modifier guards (f/w/+/-/3 need no command and no Alt); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.180: TakeoffCraft's people list presence line in the Live window (person_rows + person_line); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.179: TakeoffCraft's Path tool p key and per-segment Ctrl+Z (path_trim); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.178: TakeoffCraft's class room crypto (`cc_live::classroom`: new_key_pair, pair_key, seal, open); 1 classroom test passes.
+- 2026-12-17 FP14.takeoffcraft.177: TakeoffCraft's class room teacher store (`live_classroom::ClassStore`) and `msgpack_len::packed_len`; live_classroom 2 tests, msgpack_len 1 test pass.
+- 2026-12-17 FP14.takeoffcraft.176: TakeoffCraft's camera marks piping (`live_presence::camera_marks`); 14 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.175: TakeoffCraft's camera glyph drawing (`presenceoverlay::draw_cameras`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.174: TakeoffCraft's camera glyph geometry (`live_presence::camera_glyph`); 13 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.173: TakeoffCraft's eased presence pointers (OverlayState::frame driven each frame in the sheet view); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.172: TakeoffCraft's presence overlay wired into the sheet view (page_at + presence_overlay + draw_presence); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.171: TakeoffCraft's workspace view entries (`workspace_takeoff::view_entry`); 2 workspace_takeoff tests pass.
+- 2026-12-17 FP14.takeoffcraft.170: TakeoffCraft's presence overlay drawing (`presenceoverlay::draw_presence`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.169: TakeoffCraft's presence overlay geometry (`presence_arrow`, `label_place`, `camera_label_x`); 12 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.168: TakeoffCraft's people list words (`person_who`, `person_follow_label`); 11 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.167: TakeoffCraft's Path tool overlay (hover dashes, picked paths with vertices/gap rings, tolerance circles); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.166: TakeoffCraft's Path tool UI (path click/hover/keys + status report + Enter commit); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.165: TakeoffCraft's Path tool state (`pick_ui::PathTool`: click/hover/cycle/trim/step_gap); 1 pick_ui test passes.
+- 2026-12-17 FP14.takeoffcraft.164: TakeoffCraft's threeFollow camera snap/apply (`three_follow_snap`/`three_follow_apply`); 4 live_follow tests pass.
+- 2026-12-17 FP14.takeoffcraft.163: TakeoffCraft's autosave heartbeats + live-session checks (live_sessions/orphans in autosave_offer); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.162: TakeoffCraft's recovery dialog wired (autosave_offer + recovery_window, Recover/Discard/Discard all/Not now); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.161: TakeoffCraft's autosave wired into the takeoff (`autosave_tick` from `sync_takeoff`: journal follow, change wait, due writes); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.160: TakeoffCraft's autosave document state (`TakeoffDoc`: changed/save/rename/clean/close); 21 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.159: TakeoffCraft's journal write driver (`write_journal`, `put_big`/`get_big`/`del_record` over the Store); 20 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.158: TakeoffCraft's autosave journal records (`journal_base_record`/`journal_delta_record`/base-state helpers); 19 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.157: TakeoffCraft's typed-quantity new item form (type.fixed radio); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.156: TakeoffCraft's typed-quantity item fields (fixedFields: qty, bid area picker, origin line); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.155: TakeoffCraft's settings display choices (`settings_ui`: len/temp mode, field unit, len field/hint, ftIn, areaShow); 1 settings_ui test passes.
+- 2026-12-17 FP14.takeoffcraft.154: TakeoffCraft's bundle targets for models/drawings (BimCraft model+dwg+pdf, CadCraft dwg); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.153: TakeoffCraft's project bundle open path (`expand_bundles` in `open_file`, TakeoffCraft/MarkupCraft targets); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.152: TakeoffCraft's people list row lines (`live_presence::person_bits`/`person_line`); 10 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.151: TakeoffCraft's desktop folder driver (`autosave::folder_kv`); 18 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.150: TakeoffCraft's key-value autosave driver (`KvOp`/`Kv`/`KvStore`); 17 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.149: TakeoffCraft's autosave store driver trait (`autosave::Store`, implemented by MemoryStore); 16 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.148: TakeoffCraft's follow journal (`journal::FollowJournal` epoch/base/delta over the current ChunkJournal); 5 journal tests pass.
+- 2026-12-17 FP14.takeoffcraft.147: TakeoffCraft's autosave document close/rename (DocState.close/rename/name); 15 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.146: TakeoffCraft's journal base choice (`journal_full`/`journal_epoch_changed`, JOURNAL limits); 14 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.145: TakeoffCraft's autosave PDF hooks (`AUTOSAVE_PDF_MAX`, `takeoff_meta`, `takeoff_extras`); 13 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.144: TakeoffCraft's journal hook setters (`ChunkJournal`/`ObjectJournal` set_view/set_revive); 4 journal tests pass.
+- 2026-12-17 FP14.takeoffcraft.143: TakeoffCraft's ChunkHistory view/revive hooks (`ChunkHistory.view`/`revive` through reset/diff/swap); 3 history tests pass.
+- 2026-12-17 FP14.takeoffcraft.142: TakeoffCraft's chunks view/revive hooks (`chunks::Hooks`, `*_with` functions); 3 chunks tests pass.
+- 2026-12-17 FP14.takeoffcraft.141: TakeoffCraft's presence overlay state (`presence_others`, `OverlayState` easing pointers/cameras); 9 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.140: TakeoffCraft's presence overlay data (`live_presence::presence_overlay`); 8 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.139: TakeoffCraft's chunk journal holder (`ChunkJournal`: kind/epoch/base/delta/commits); 3 journal tests pass.
+- 2026-12-17 FP14.takeoffcraft.138: TakeoffCraft's class room helpers (`live_classroom`: limits, wire_op/is_cls_op, check_wire_ops, ago_parts); 1 live_classroom test passes.
+- 2026-12-17 FP14.takeoffcraft.137: TakeoffCraft's workspace adapter tables (`workspace_takeoff`: MAP/TOOLBOX/MORE_OF/TOOL_CMD, view_kind); 1 workspace_takeoff test passes.
+- 2026-12-17 FP14.takeoffcraft.136: TakeoffCraft's people list rows (`live_presence::person_rows`); 7 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.135: TakeoffCraft's people list order (`live_presence::people_order`); 6 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.134: TakeoffCraft's `w` fit-width (`PdfView::fit_width`, the `w` key); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.133: TakeoffCraft's fit/zoom/3D keys (f, +/=/- about the view centre, 3); 1 keys_ui test passes.
+- 2026-12-17 FP14.takeoffcraft.132: TakeoffCraft's tool key shortcuts (`keys_ui`, single-key tool keys in the sheet view); 1 keys_ui test passes.
+- 2026-12-17 FP14.takeoffcraft.131: TakeoffCraft's autosave recovery dialog state (`autosave::Recovery`); 12 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.130: TakeoffCraft's picked geometry highlight (hover and picked outlines/fills in the sheet view); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.129: TakeoffCraft's quantities file picker (`takeoff.quantities pick`, `takeoff_quantities_import`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.128: TakeoffCraft's Pick lines (`cad_ui::GeomTool`, `cadgeom` tool, geometry bar, Add/Clear); 5 cad_ui tests pass.
+- 2026-12-17 FP14.takeoffcraft.127: TakeoffCraft's live camera helpers (`camera_mark`, `three_to_screen`/`three_to_model`, `cameras_on`); 5 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.126: TakeoffCraft's drawing layers panel and inside counts (`cad_ui` layer helpers, `set_cad_layer`, `takeoff.cad layer`); 4 cad_ui tests pass.
+- 2026-12-17 FP14.takeoffcraft.125: TakeoffCraft's Count from the drawing (retained CAD set, `cad_ui::CountDialog`, `add_counted`, dialog); 3 cad_ui tests pass.
+- 2026-12-17 FP14.takeoffcraft.124: TakeoffCraft's Quantities table (By item / By sheet / By area modes in the panel); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.123: TakeoffCraft's journal adapters (`chunk_journal_base`/`chunk_journal_delta`, `ObjectJournal`); 2 journal tests pass.
+- 2026-12-17 FP14.takeoffcraft.122: TakeoffCraft's quantities file import on open (`import_message`, open_file); 3 fixedqty tests pass.
+- 2026-12-17 FP14.takeoffcraft.121: TakeoffCraft's drawings open as sheets (`PdfView::open_cad_file`, `cad_sheet_labels`); 2 cadpdf tests pass.
+- 2026-12-17 FP14.takeoffcraft.120: TakeoffCraft's Tags toolbar button (opens the Tag schedule dialog); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.119: TakeoffCraft's sheet bar size label (`pagesize::size_label`, panel wiring); 5 pagesize tests pass.
+- 2026-12-17 FP14.takeoffcraft.118: TakeoffCraft's live presence helpers (`person_colour`, `clean_name`, `presence_body`, `read_presence`, `cap_boxes`, `points_box`, `box_rect`, `ease`); 4 tests pass.
+- 2026-12-17 FP14.takeoffcraft.117: TakeoffCraft's autosave records/load/discard (`records`, `load_record`, `discard`); 11 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.116: TakeoffCraft's live follow view helpers (`view_body`, `fit_units`, `same_2d`, `same_3d`, `ago_key`); 3 tests pass.
+- 2026-12-17 FP14.takeoffcraft.115: TakeoffCraft's autosave big records (`put_big`/`get_big`/`del_big`/`del_record`); 10 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.114: TakeoffCraft's bid package sheets from a drawing (`package_sheets_pdf` CAD branch); 2 bidsheets tests pass.
+- 2026-12-17 FP14.takeoffcraft.113: TakeoffCraft's tag schedule dialog (`takeofftagqty.rs`, `tagqty::Picker`); 4 tagqty tests pass.
+- 2026-12-17 FP14.takeoffcraft.112: TakeoffCraft's CAD sheets PDF and state remap (`cc_io_takeoff::cadpdf`); 2 tests pass.
+- 2026-12-17 FP14.takeoffcraft.111: TakeoffCraft's autosave apply-interval helper; 8 tests pass.
+- 2026-12-17 FP14.takeoffcraft.110: TakeoffCraft's `takeoff.learn repeat` command; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.109: TakeoffCraft's learn commands (list/use/forget/clear); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.108: TakeoffCraft's autosave document timing state (`DocState`); 7 tests pass.
+- 2026-12-17 FP14.takeoffcraft.107: TakeoffCraft's autosave save-wait helper; 6 tests pass.
+- 2026-12-17 FP14.takeoffcraft.106: TakeoffCraft's page-size name labels (`size_name`, `size_name_orient`); 5 pagesize tests pass.
+- 2026-12-17 FP14.takeoffcraft.105: TakeoffCraft's Page sizes rows wired into XLSX export (`page_size_rows`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.104: TakeoffCraft's workbook Page sizes sheet (`page_sizes_sheet`, `estimate_sheets_with_page_sizes`); export test passes.
+- 2026-12-17 FP14.takeoffcraft.103: TakeoffCraft's page-size row builder (`page_size_rows`); 4 pagesize tests pass.
+- 2026-12-17 FP14.takeoffcraft.102: TakeoffCraft's journal meta now sits beside the copy (JS shape); journal test passes.
+- 2026-12-17 FP14.takeoffcraft.101: TakeoffCraft's autosave live-session helper; 5 tests pass.
+- 2026-12-17 FP14.takeoffcraft.100: TakeoffCraft's in-memory autosave store (`MemoryStore`); 4 tests pass.
+- 2026-12-17 FP14.takeoffcraft.99: TakeoffCraft's autosave orphan selection (`orphans` keep/drop); 3 tests pass.
+- 2026-12-17 FP14.takeoffcraft.98: TakeoffCraft's autosave split/publicRec helpers; 2 tests pass.
+- 2026-12-17 FP14.takeoffcraft.97: TakeoffCraft's autosave interval/size/key helpers (`autosave.rs`); test passes.
+- 2026-12-17 FP14.takeoffcraft.96: TakeoffCraft's split-view geometry (`viewports.rs`, pane boxes/seeds/Split); test passes.
+- 2026-12-17 FP14.takeoffcraft.95: TakeoffCraft's text imports for quantities/tag-schedule/supply/carbon; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.94: TakeoffCraft's carbon item selection links; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.93: TakeoffCraft's carbon factor file picker/export and dialog words; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.92: TakeoffCraft's Supply dialog file picker (`eg51.add`, `takeoff_supply_import`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.91: TakeoffCraft's supply order CSV export (`order_csv`, dialog button, `takeoff.supply order-csv`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.90: TakeoffCraft's Supply dialog (`takeoffsupply.rs`, source list/check summary); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.89: TakeoffCraft's supply state/import/check commands (`set_supply`, `takeoff.supply`); tests pass.
+- 2026-12-17 FP14.takeoffcraft.88: TakeoffCraft's follow-the-star temperature mode (`temp_bare`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.87: TakeoffCraft's temperature display mode (`takeoff.temp`, `takeoffcraft.tempShow`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.86: TakeoffCraft's review bar/next flag now includes unseen marks and marks shown marks seen; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.85: TakeoffCraft's review-seen model/commands (`mark_seen`/`is_seen`, `takeoff.review`); tests pass.
+- 2026-12-17 FP14.takeoffcraft.84: TakeoffCraft's temperature parse/format helpers and item temp field (`item_note` 3 tests); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.83: TakeoffCraft's item qty/given/area/note field editing; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.82: TakeoffCraft's unit preferences persisted in UI settings (`takeoffcraft.units`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.81: TakeoffCraft's shared length-unit marks in typed lengths (`unittable::parse_to` fallback); test passes.
+- 2026-12-17 FP14.takeoffcraft.80: TakeoffCraft carbon state/preset tests (`tests/carbon_state.rs`, 1 passed).
+- 2026-12-17 FP14.takeoffcraft.79: TakeoffCraft's carbon factor import (`takeoff.carbon import:PATH`) and table export; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.78: TakeoffCraft's carbon dialog (`takeoffcarbon.rs`, factor picks, module switches, CSV/price-table exports); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.77: TakeoffCraft's carbon state (`read_carbon`/`write_carbon`, `set_carbon`) and `takeoff.carbon` export commands; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.76: TakeoffCraft's Settings › Units dialog (`takeoffunits.rs`, `takeoff.units`), and 1:75/1:150 scale presets; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.75: TakeoffCraft's `takeoff.quantities` and `takeoff.tagqty` import commands (host read, tagqty build/guess, fixedqty import); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.74: TakeoffCraft's typed-length arithmetic (`units::parse_length` over `lencalc::calc`, calc.err keys; test `item_note` 2 passes).
+- 2026-12-17 FP14.takeoffcraft.70: TakeoffCraft's sign-off and hand-over UI/commands (`takeoffsignoff.rs`, `takeoff.signoff`, model methods, EN/ES keys); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.69: TakeoffCraft's estimate sign-off and hand-over engine (`signoff.rs`, `estimate_signoff.rs`, `flag_no_rate`/`noRate`); test `estimate_signoff` passes.
+- 2026-12-17 FP14.takeoffcraft.73: TakeoffCraft's arc ten-method UI and shared arcs library (`markuparc.rs` `tkarc`, `takeofftools/takeoffedit/takeoffsnap`, `takeoff.arc method:`, EN/ES keys); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.72: TakeoffCraft's item note and temperature fields in normal_item/estimate/update.
+- 2026-12-17 FP14.takeoffcraft.71: TakeoffCraft's count-everything plan-set run (`run_count_all`, `blank`).
+- 2026-12-17 FP14.takeoffcraft.65: TakeoffCraft's bids panel and send dialog (`takeoffbids.rs`, `takeoff.bids`).
+- 2026-12-17 FP14.takeoffcraft.64: TakeoffCraft's bids UI state and send/get-prices flow (`bids_ui.rs`).
+- 2026-12-17 FP14.takeoffcraft.63: TakeoffCraft's qchg record in project read/write and `carry_marks_qchg`.
+- 2026-12-17 FP14.takeoffcraft.62: TakeoffCraft's quantity-change PDF (`qchanges_pdf.rs`, 2 node-oracle tests).
+- 2026-12-17 FP14.takeoffcraft.61: TakeoffCraft's model takeoff panel and 3D view (`takeoffmodel.rs`, `takeoff.model.*`; 2 tests).
+- 2026-12-17 FP14.takeoffcraft.68: TakeoffCraft's legend image reader and symbol search — legend.rs strip_rules/read_legend/ink_bands/likeness_raster/distinct_turns/search_sheet; node-oracle test tests/legendimg.rs.
+- 2026-12-17 FP14.takeoffcraft.67: TakeoffCraft's symbol-match image helpers — matchbox.rs Raster/to_ink/crop/rot90/rotate/ANY_ANGLES/blur/trim/template_problem/integrals/ncc_peaks/find_symbol; node-oracle test tests/matchimg.rs.
+- 2026-12-17 FP14.takeoffcraft.66: TakeoffCraft's remaining 0.14.0 help topics — 29 missing English help files added and registered (70 topics).
+- 2026-12-17 FP14.takeoffcraft.59–.60: TakeoffCraft's xlsx reader (xlsx_read.rs, 4 tests) and apply-learned prices (learn_apply.rs, 3 tests).
+- 2026-12-17 FP14.takeoffcraft.53–.57: TakeoffCraft's shared shell models — chunks/history/journal/ids, ifc_journal/undo_report, myobj_folders/myobj_client, lasso_core/wheel_pad/input_mouse, bundle_plan/read/standards/zip (miniz_oxide); 26 tests.
+- 2026-12-17 FP14.takeoffcraft.52: TakeoffCraft's model 3D view math (`modeltakeoff/view3d.js`) — `model_view.rs` (vec/matrix, camera/home/eye, ray_at, pick_at, orbit/pan/zoom, fit/reset/focus, view_projection, summary); 4 node-oracle tests.
+- 2026-12-17 FP14.takeoffcraft.51: TakeoffCraft's model takeoff panel model (`modeltakeoff/panel.js`) — `model_panel.rs` (PanelState, regroup/shown, file/add_file, colors/paint, picked_part, selection, CSV texts, render_view); 6 tests; quantity_items count-note order matches JS.
+- 2026-12-17 FP14.takeoffcraft.50: TakeoffCraft's CAD set (`cadset.js` pure part) — `cadset.rs` (sniff, open_cad, build_set, xrefs, placeRef/sheetRefs/toDrawing, cad_linework); 2 node-oracle tests; cc-takeoff now depends on cc-io-dwg.
+- 2026-12-17 FP14.takeoffcraft.49: TakeoffCraft's CAD count (`cadcount.js`) — `cadcount.rs` (drawing units, read_text, Index/index_drawing, walk_inside, count_blocks/shapes/texts, catalog, hidden_layers, nearest_ref); 4 node-oracle tests.
+- 2026-12-17 FP14.takeoffcraft.48: TakeoffCraft's CAD count marks (`cadmarks.js`) — `cadmarks.rs` (vp_matrix, place_ref, plan_marks/plan_marks_with_key); 3 node-oracle tests.
+- 2026-12-17 FP14.takeoffcraft.47: TakeoffCraft's CAD takeoff geometry (`cadgeom.js`) — `cadgeom.rs` (collect_geometry/limits, hit_test, in_window, marks_for, totals); 3 node-oracle tests.
+- 2026-12-15 FP14.takeoffcraft.46: TakeoffCraft's model read (K.8, modeltakeoff/read.js) — `model_read.rs` over `cc_io_ifc`: project/storeys/unit scales/types/property+quantity sets/materials/geometry loop/Measure/f32 mesh chunks/budget/box fallbacks/spaces; 4 tests pinned against the JS module run under node (full model, meshes, 100-triangle budget, manifold openings); full cc-takeoff suite green (46 test binaries).
+- 2026-12-15 FP14.takeoffcraft.45: TakeoffCraft's model read helpers (K.8, modeltakeoff/read.js) — `model_read.rs` (MESH_BUDGET, box_mesh, linear_class); 1 test pinned against the JS module run under node; full cc-takeoff suite green (45 test binaries).
+- 2026-12-15 FP14.takeoffcraft.44: TakeoffCraft model takeoff — direction recorded: `modeltakeoff/read.js` is ported over the shared Rust IFC reader `lib/io-ifc` (cc_io_ifc) instead of WebIFC; K.8 plan row and gaps note (docs only).
+- 2026-12-15 FP14.takeoffcraft.43: TakeoffCraft's model rows (K.8, modeltakeoff/rows.js) — `model_rows.rs` (GROUPS/BY/KIND_UNITS/MAX_ITEMS, group_of, group_rows for type/class/level/material/layer/size, size_text, group_label/row_label, quantity_items, quantities_file, rows_csv, openings_schedule/openings_csv, compare); 1 test pinned against the JS module run under node; full cc-takeoff suite green (44 test binaries).
+- 2026-12-15 FP14.takeoffcraft.42: TakeoffCraft's model element measure (K.8, modeltakeoff/measure.js) — `model_measure.rs` (WELD, Measure add/done, measure_mesh: weld/closed test, surface/volume/open, plan/slope/side/sideExact, run/thick/height/long, Jacobi long axis); 1 test pinned against the JS module run under node; full cc-takeoff suite green (43 test binaries).
+- 2026-12-15 FP14.takeoffcraft.41: TakeoffCraft's model picking (K.8, modeltakeoff/pick.js) — `model_pick.rs` (ray_box, ray_triangle, pick_element); 1 test pinned against the JS module run under node; full cc-takeoff suite green (42 test binaries).
+- 2026-12-15 FP14.takeoffcraft.40: TakeoffCraft's learn store complete (K.3, learn.js) — `learn.rs` second half (learn_symbol, symbol_used, save_set, save_repeat, forget, forget_all, merge_learn, read_learn with the i18n warnings, write_learn, the id minting); 1 test pinned against the JS module run under node with Math.random stubbed; full cc-takeoff suite green (41 test binaries).
+- 2026-12-15 FP14.takeoffcraft.39: TakeoffCraft's learn store, deterministic half (K.3, learn.js) — `learn.rs` (LEARN_LIMITS/SAME_SYMBOL/KINDS, empty_learn/learned_count, to_base64/from_base64, pack_template/unpack_template, template_ncc, set_item, set_plan, job_key, used_assemblies, with_job, rank_assemblies, learned_rows, asm_id, search_scales, repeat_used); 1 test pinned against the JS module run under node; full cc-takeoff suite green (40 test binaries).
+- 2026-12-15 FP14.takeoffcraft.38: TakeoffCraft's finishes (K.9, quantities/finishes.js) — `finishes.rs` (cleanFinishes/cleanCoat with the error codes, fewestCans, offcutPool, tileCount with the clip areas, tilesToOrder, surfaceOf with the tile/coat materials and the set_out callback, roomFinishes producing rows and totals, sumMaterials/sumPaint); 1 test pinned against the JS module run under node; full cc-takeoff suite green (40 test binaries).
+- 2026-12-15 FP14.takeoffcraft.37: TakeoffCraft's measurement-methods engine (K.9, quantities/methods.js) — `methods.rs` (clean_method with the error codes, read_method_file, builtin/default/find/isDefault, method_rule with fallback/unheld, method_masonry, reveals_of, TEXT and the English text functions); 1 test pinned against the JS module run under node; full cc-takeoff suite green (39 test binaries).
+- 2026-12-15 FP14.takeoffcraft.36: TakeoffCraft's measurement-method packs (data) (K.9, quantities/method-packs.js) — `method_packs.rs` (the five packs verbatim, packs(), pack_ids()); 1 test pinned against the JS module run under node; full cc-takeoff suite green (38 test binaries).
+- 2026-12-15 FP14.takeoffcraft.35: TakeoffCraft's measuring rules (K.9, quantities/rules.js) — `rules.rs` (RULES texts, measure, wall_side with the minArea rules and cut, deducts, outline_area, finish_faces, add_measures); 1 test pinned against the JS module run under node; full cc-takeoff suite green (37 test binaries).
+- 2026-12-15 FP14.takeoffcraft.34: TakeoffCraft's curtains and blinds (K.9, quantities/curtains.js) — `curtains.rs` (clean settings/document with the errors, choice_for, group_rods, curtain_for with the rod/widths/cut/tape/hooks sums, blind_for, curtain_rows); 1 test pinned against the JS module run under node; full cc-takeoff suite green (36 test binaries).
+- 2026-12-15 FP14.takeoffcraft.33: TakeoffCraft's wallpaper rolls (K.9, quantities/rolls.js) — `rolls.rs` (clean_rolls, strips_for with the walk/zones/openings/half-drop phase, cut_plan with marks and short pieces); 1 test pinned against the JS module run under node; full cc-takeoff suite green (35 test binaries).
+- 2026-12-15 FP14.takeoffcraft.32: TakeoffCraft's wall junctions (K.9, quantities/junctions.js) — `junctions.rs` (junction_cuts: corners/tees/crossings, face+overlap length/area, ends; cut_for); 1 test pinned against the JS module run under node; full cc-takeoff suite green (34 test binaries).
+- 2026-12-15 FP14.takeoffcraft.31: TakeoffCraft's door and window casings (K.9, quantities/casings.js) — `casings.rs` (clean_casings, stock_pieces, casings_of with the sides, mitred cuts and jamb extensions); 1 test pinned against the JS module run under node; full cc-takeoff suite green (33 test binaries).
+- 2026-12-15 FP14.takeoffcraft.30: TakeoffCraft's typed data (K.9, quantities/typedata.js) — `typedata.rs` (basis lists/labels, clean_type_data with the error codes, rate_quantity, money, rate_amount, the text helpers); 1 test pinned against the JS module run under node; full cc-takeoff suite green (32 test binaries).
+- 2026-12-15 FP14.takeoffcraft.29: TakeoffCraft's masonry quantities (K.9, quantities/masonry.js) — `masonry.rs` (masonry_leaves, units_per_area, widths_across, masonry_of: per-leaf units and mortar, waste type/method/none, order rounding); 1 test pinned against the JS module run under node; full cc-takeoff suite green (31 test binaries).
+- 2026-12-15 FP14.takeoffcraft.28: TakeoffCraft's count-everything pure parts (K.5) — `matchbox.rs` (iou, suppress, work_scale), `legend.rs` (group_labels, likeness, keep_best, tally, render_scales, run_scale), `countall.rs` (decide, without, plan_items, sheet_links); 1 test pinned against the JS modules run under node; full cc-takeoff suite green. The image parts of match.js/legend.js and runCountAll are open.
+- 2026-12-15 FP14.takeoffcraft.27: TakeoffCraft's unit table and unit preferences (K.2, shared unit-table.js and unit-prefs.js) — `unittable.rs` (the 69 units, convert/parse/format, marks, InsUnits), `unitprefs.rs` (UnitPrefs: from_stored/stored, on/star, choices, default_unit); 5 tests (the shared oracles); full cc-takeoff suite green.
+- 2026-12-15 FP14.takeoffcraft.26: TakeoffCraft's formula columns (K.9, tables/formula.js) — `tables_formula.rs` (clean_formulas, names_of, check_formula, with_formulas, describe_error: the unit powers, round/min/max/if, bool words, chains, loops, the error words); 1 test pinned against the JS module run under node; full cc-takeoff suite green.
+- 2026-12-15 FP14.takeoffcraft.25: TakeoffCraft's worksheet engine (K.9, worksheet.js) — `worksheet.rs` (the formula language, clean_worksheet, run_worksheet, fields_of, to_csv, to_xlsx_sheet, table_layout; the JS toFixed rule); 1 test pinned against the JS module run under node; full cc-takeoff suite green.
+- 2026-12-15 FP14.takeoffcraft.24: TakeoffCraft's bid package sheets PDF (K.19) — `cc_io_takeoff::bidsheets` (package_sheets_pdf, merge_pages: picked pages of the marked files merged into one PDF, references remapped, streams kept); 1 test; full cc-takeoff and cc-io-takeoff suites green.
+- 2026-12-15 FP14.takeoffcraft.23: TakeoffCraft's bid request line (K.19) — `bidsend::request_text` with `locale_datetime`/`iso_ms` (en-US and es-MX medium date + short time on the app's zone, the catalog's plural words); 1 test pinned against the JS module run under node; full cc-takeoff suite green.
+- 2026-12-15 FP14.takeoffcraft.22: TakeoffCraft's desktop bid transport (K.19) — `cc_live::bids::BidsHttp` (BidsTransport over cc_live::http; cc_live depends on cc-takeoff); 1 test with a BidsClient over a loopback stub server.
+- 2026-12-15 FP14.takeoffcraft.21: TakeoffCraft's bid client and the desktop HTTP transport (K.19) — `bidsend::BidsClient` over a `BidsTransport` trait (8 methods, BidsError), `cc_live::http` (std::net HTTP/1.1 client: GET/POST, Bearer, JSON, chunked, bounded); 2 tests (JS oracle + loopback stub); full cc-takeoff suite green, cc-live http test green.
+- 2026-12-15 FP14.takeoffcraft.20: TakeoffCraft's office layout of the estimate (0.10 BK.149) — `tables.rs` (the one layout engine), `defaults.rs` (the Default Policies hook, schedule_standard), `estimate_layout.rs` (estimate_table, sheet_table, lay_out, estimate_layout, sheet_layout, layout_answer); 1 test pinned against the JS module run under node; full cc-takeoff suite green.
+- 2026-12-15 FP14.takeoffcraft.19: TakeoffCraft's bid-package send helpers — `bidsend.rs` (scope_lines, package_payload with ISO due/opens, parse_invitees); 2 tests pinned against the JS module run under node; full cc-takeoff suite green.
+- 2026-12-15 FP14.takeoffcraft.18: TakeoffCraft's bid packages on the website and the prices back — clean_requests/add_request and merge_review (sealed/waiting, added/updated by revision, declined, late, one undo step); 4 level tests and the full cc-takeoff suite pass.
+- 2026-12-15 FP14.takeoffcraft.17: TakeoffCraft's tag schedule — `tagqty.rs` (parse_num, read_schedule, guess, build into a cadcraft-quantities file) with 2 tests pinned against the JS module run under node; full cc-takeoff suite green.
+- 2026-12-15 FP14.takeoffcraft.16: TakeoffCraft's chosen bid in the estimate — `level::apply_awards` (awarded rows drop extensions with ownTotal/awarded, left-out items stay at our cost, one subcontract row per award, totals recomputed); 3 level tests and the full cc-takeoff suite pass.
+- 2026-12-15 FP14.takeoffcraft.15: TakeoffCraft's bid packages, leveling and awards, in part — `level.rs` (clean_bid(s), bid_packages, leveling with plugs/low, package_csv, add/update/remove bid, clean_awards, set_award); 2 level tests pass and the full cc-takeoff suite is green. apply_awards, merge_review and the panel are open.
+- 2026-12-15 FP14.takeoffcraft.14: TakeoffCraft's quantities from another app — `fixedqty.rs` (read_quantities, find_imported, import_quantities one undo step with typed quantities / count items and origins, origin_text); 2 tests pinned against the JS module run under node pass and the full cc-takeoff suite is green.
+- 2026-12-15 FP14.takeoffcraft.13: TakeoffCraft's given counts and the typed quantity in its bid area — `quantities` Q.fixed with the area/exclude filter, count `given` + origin in `normal_item`/estimate/update, item vars using the filtered qty; 4 fixed_items tests pass and the full cc-takeoff suite is green.
+- 2026-12-15 FP14.takeoffcraft.12: TakeoffCraft 0.6's typed quantities — the `fixed` item type in `model.rs` (qty, bid area, origin, no marks, no conditions, vars Q, units LS EA CY m³ …, estimate row at its quantity with origin; guards and area cleanup); 3 tests pass and the full cc-takeoff suite is green. `fixedqty`/tag-schedule imports and bid leveling build on it next.
+- 2026-12-14 FP14.takeoffcraft.11: TakeoffCraft's shared length arithmetic (0.6 DF.3) — `lencalc.rs` (calc over the tokenizer that keeps a length's own marks, the function table, unit powers, depth/length limits, the name lookup, names_in, has_arithmetic); 3 tests pinned against the JS module run under node pass. Using it in the typed-length entries is open.
+- 2026-12-14 FP14.takeoffcraft.10: TakeoffCraft 0.8's carbon calculation and 5D price table — `carbon.rs` (read/write the carbon part, basis_of/in_basis with wall area and density, calc_carbon lines/left/total/unchecked, carbon_csv, price_rows, price_table_json/csv); 3 tests pinned against the JS module run under node pass. The panel is open.
+- 2026-12-14 FP14.takeoffcraft.9: TakeoffCraft 0.8's carbon factor table — `carbon_factors.rs` (19 starter rows, clean_row codes, merge_table, JSON/CSV round trips with guarded cells, match_row with classes and word plurals, norm); 3 tests pinned against the JS module run under node pass. carbon.rs (the calculation) and the panel are open.
+- 2026-12-14 FP14.takeoffcraft.8: TakeoffCraft's quantity changes in a CSV and worksheet rows — qchanges `changes_csv`/`changes_rows` (word table with overrides, currency head, item rows, foot with net change/counts/totals, CSV cell guard, worksheet cell styles); 3 qchanges tests pass. changesPdf and the panel are open.
+- 2026-12-14 FP14.takeoffcraft.7: TakeoffCraft MW.354 quantity changes, the model — `qchanges.rs` (snapshot_of, diff with key/name matching, new/gone/changed/same, money and percents, totals and byUnit, clean_qchg); 2 tests pinned against the JS module run under node pass. The CSV/worksheet/PDF writers and the panel are open.
+- 2026-12-14 FP14.takeoffcraft.6: TakeoffCraft 0.14.0's supplier check — `supply.rs` check (statuses short/late/unknown/unit, unmatched, critical), problems_of (supply.short / supply.lead / backorder), library_prices (prices into the Library with skipped reasons); 2 more tests pinned against the JS module run under node pass. The Supply panel and order list are open.
+- 2026-12-14 FP14.takeoffcraft.5: TakeoffCraft 0.14.0's supplier stock files, in part — `supply.rs` (parse_stock/parse_lead, read_supply_csv/rows, the project-file store and add_source, needs_of); 3 tests pinned against the JS module run under node pass. check/problems/library_prices and the Supply panel are open.
+- 2026-12-14 FP14.takeoffcraft.4: TakeoffCraft 0.14.0's price memory — `prices.rs` (keyOf, store read/write, used_priced, record_job, stats, find, plan with skipped units, forget/clear/count); 3 tests pinned against the JS module run under node. The Prices panel and learn-from-a-past-takeoff are open.
+- 2026-12-14 FP14.takeoffcraft.3: TakeoffCraft 0.14.0's pick-linework path measure — `pickpath.rs` (candidate paths, chain_from with gaps/junctions, loops_around, trim_last, points/length/area, step_gap) on the existing SnapIndex; 2 tests ported from the JS section pass. The pick tool and the rest of CAD takeoff are open.
+- 2026-12-14 FP14.takeoffcraft.2: TakeoffCraft 0.14.0's ten arc methods — `arcs.rs` (the shared solver: eleven methods, pointer values, drag, sweep, three points, end tangent) and `arcmethods.rs` (asks/next_role, finish, preview, click_value, typed_value, handedness); 4 tests ported from the JS test pass. The tool and its Arc method box are open.
+- 2026-12-14 FP14.takeoffcraft.1: TakeoffCraft 0.14.0's page sizes — `pagesize.rs` (ISO 216 A/B, ISO 269 C, ANSI and ARCH tables, `page_size`, `size_text`, `group_by_size`) with 3 tests ported from the JS test; the Sheets list's size line and "By size" grouping in takeoff mode; the 0.14.0 catalog overlays (1,532 English, 1,441 es-MX keys). Open: Properties/Pages labels, workbook/report columns.
 - 2026-12-14 REPO.13: the print job crate's folder is `lib/print` (was `lib/cc-print`), like every other folder under
 `lib/`; the package is still `cc-print`.
 - 2026-12-14 SER252: after the merge of the Print dialog (SER251, pull request 1), two things measured on it and fixed.

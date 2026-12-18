@@ -124,10 +124,14 @@ what upstream uses, so the diff against it shrinks. `once_cell` and `spin` went 
 
 Measured while the engine crates were `core`-only (before SER243), so read it as the record of what a *no-std* build
 needed, not as a list of today's gaps. With `std` built for the target, `fs`, `io`, `path`, `env`, `process` and the
-`regex` row are met by `std`; three rows are still real: `std::thread` is avoided on the target (`cc-io-dwg` frees
-its records inline there rather than spawning, `read.rs`), the network row stands (`socket2` needs libc constants the
-fork does not carry, so the CLI's LAN live server is gated for the target and says so), and `catch_unwind` cannot
-work because the target binary is `panic = "abort"`.
+`regex` row are met by `std`. SerenityOS has a BSD-socket network stack and `std::net` works on the target: `cc-live`'s
+TCP server, WebSocket, joiner, HTTP and the bid client use `std::net` and are built for the target (softgl spike). Two
+rows are still real: `std::thread` is avoided on the target (`cc-io-dwg` frees its records inline there rather than
+spawning, `read.rs`), and `catch_unwind` cannot work because the target binary is `panic = "abort"`. One network piece
+is still host-only: **mDNS discovery** (`mdns.rs`), whose `socket2` multicast / `SO_REUSEADDR` / `SO_REUSEPORT` setup
+needs declarations the serenity libc module does not carry yet; on Serenity `mdns_serenity.rs` supplies the same names
+and reports that LAN discovery is unavailable. The CLI's `live-server` branch is still gated with that reason
+(`livecli.rs` itself only calls `cc_live::net`, so the gate is a candidate to drop after a Serenity build).
 
 | Gap | Crates | What it needs |
 |---|---|---|
@@ -135,7 +139,7 @@ work because the target binary is `panic = "abort"`.
 | `std::io` (`Read`/`Write` traits) | `io-cad`, `io-civil`, `io-ifc`, `io-markup`, `mcp`, `recovery` | an `io` trait pair in `cc-platform`, or `alloc`-shaped readers |
 | `regex` / `fancy-regex` | `bim`, `civil`, `mcp`, `io-civil`, `m3d-tools` | a no_std regex engine, or replacing the patterns with hand-written matchers |
 | `std::thread` | `io-dwg`, `io-ifc`, `io-skp`, `cv-lang`, `mcp`, apps | a thread layer over SerenityOS `pthread_*` (already bound in `serenity-sys`) |
-| `std::net` | `live`, `mcp`, `cadcraft-cli` | sockets (SerenityOS has BSD sockets; bindings not written yet) |
+| `socket2` (mDNS discovery only) | `live` (its `mdns` module) | the multicast / `SO_REUSEPORT` socket declarations the serenity libc module still lacks (`std::net` itself works on the target) |
 | `std::panic::catch_unwind` | `ui-egui`, `cadcraft` | `panic = "abort"` on this target; the crash guard needs a different strategy there |
 
 ### The GUI, honestly
@@ -185,9 +189,11 @@ Two deliberate scopes, both honest gaps rather than silent:
 
 - `cc-render`'s wgpu renderers sit behind the `gpu` feature, which only the host UI enables. The CPU half
   (`build_geometry`, `View2D`) — what the CLI uses — builds everywhere.
-- `cc-live`'s network half (mDNS, WebSocket, LAN server) is host-only for now: `socket2` needs `SOCK_RAW`, `msghdr`,
-  `ip_mreqn` and ~16 more declarations the serenity libc module does not have. Its crypto half (keys, envelopes,
-  assertions) builds on the target.
+- `cc-live`'s network half: the TCP LAN server, WebSocket, joiner, HTTP and the bid client use `std::net` and build for
+  the target. Only mDNS discovery is host-only for now: `socket2` needs `SOCK_RAW`, `msghdr`, `ip_mreqn`,
+  `IPV6_RECVHOPLIMIT` and ~16 more declarations the serenity libc module does not have; `mdns_serenity.rs` keeps the
+  same names and says LAN discovery is not available (joining by address goes through `net`). Its crypto half (keys,
+  envelopes, assertions) builds on the target.
 
 ## The headless engine as a target artifact
 

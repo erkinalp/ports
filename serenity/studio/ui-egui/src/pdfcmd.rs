@@ -32,6 +32,11 @@
 //! - `takeoff.mark` name = `select:<id>` | `field=text` (see `TakeoffMode::mark_field`).
 //! - `takeoff.area` name = see `TakeoffMode::area_edit`.
 //! - `takeoff.undo`, `takeoff.redo`.
+//! - `takeoff.bids` name = the bid packages and leveling actions (takeoffbids.rs): `level` | `close` (the windows) |
+//!   `open:<pkg key>` | `field:<name>=<text>` | `pick:<uuid>:<email>=on|off` | `connect` | `subs` | `send` (the send
+//!   dialog) | `get:<pkg key>` | `getall` | `review:<request uuid>|<review JSON>` | `csv:<pkg key>` |
+//!   `addbid:<pkg>|<bidder>|<amount>` | `bidder:<bid id>=<text>` | `amount:<bid id>=<text>` |
+//!   `left:<bid id>:<item id>=on|off` | `removebid:<bid id>` | `award:<pkg>|<bid id or ->`.
 //!
 //! MarkupCraft (points in PDF user space of the open sheet):
 //! - `pdf.zoom` factor = screen pixels per PDF point; `markup.clock` factor = ms (a fixed clock for ids and dates;
@@ -203,7 +208,136 @@ pub fn run(app: &mut UiApp, id: &str, params: &Params) -> Result<(), String> {
         p.pages_op("insert-pdf", "", Some((&f.name, &f.bytes)))?;
         return Ok(());
     }
-    let r = run_pdf(app, id, params, &name);
+    if id == "takeoff.carbon" && (name.starts_with("import:") || name.starts_with("text:")) {
+        // carbon factor rows from a JSON/CSV file (or text), read through the host and overlaid on the takeoff's carbon table
+        let (text, file_name) = if let Some(t) = name.strip_prefix("text:") {
+            (t.to_string(), "text".to_string())
+        } else {
+            let path = name.strip_prefix("import:").unwrap_or("");
+            let read = app.services.read_path.as_mut().ok_or("takeoff.carbon: reading files is not available here")?;
+            let f = read(path)?;
+            (String::from_utf8(f.bytes).map_err(|_| "takeoff.carbon: the file is not text")?, f.name)
+        };
+        let (rows, errors) = if file_name.to_ascii_lowercase().ends_with(".csv") {
+            cc_takeoff::carbon_factors::read_table_csv(&text)
+        } else {
+            cc_takeoff::carbon_factors::read_table_json(&text)
+        };
+        if rows.is_empty() {
+            return Err(format!(
+                "takeoff.carbon: {} has no factor rows ({})",
+                file_name,
+                errors.first().and_then(|e| e.get("code")).and_then(|v| v.as_str()).unwrap_or("empty")
+            ));
+        }
+        let p = app.pdf.as_mut().ok_or("takeoff.carbon: open a PDF first")?;
+        p.sync_takeoff();
+        let base = p.takeoff.tk.state.get("carbon").cloned().unwrap_or_else(cc_takeoff::carbon::empty_carbon);
+        let mut c = cc_takeoff::carbon::read_carbon(&base).unwrap_or_else(cc_takeoff::carbon::empty_carbon);
+        let mut existing: Vec<serde_json::Value> = c.get("rows").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        for r in rows.iter().take(cc_takeoff::carbon::LIMIT_ROWS) {
+            let id = r.get("id").and_then(|v| v.as_str()).unwrap_or("");
+            if existing.iter().any(|x| x.get("id").and_then(|v| v.as_str()) == Some(id)) {
+                if let Some(slot) = existing.iter_mut().find(|x| x.get("id").and_then(|v| v.as_str()) == Some(id)) {
+                    *slot = r.clone();
+                }
+            } else {
+                existing.push(r.clone());
+            }
+        }
+        existing.truncate(cc_takeoff::carbon::LIMIT_ROWS);
+        if let Some(o) = c.as_object_mut() {
+            o.insert("rows".into(), serde_json::Value::Array(existing));
+        }
+        p.takeoff.tk.set_carbon(&c, &cc_takeoff::i18n::t("eg14.undo.import"))?;
+        let n = rows.len();
+        let skipped = errors.len();
+        p.takeoff.message =
+            format!("Carbon factors: {n} rows imported{}", if skipped > 0 { format!(", {skipped} skipped") } else { String::new() });
+        return Ok(());
+    }
+    if id == "takeoff.supply" && (name.starts_with("import:") || name.starts_with("text:")) {
+        // a supplier's stock/lead CSV (or text), read through the host and joined to the project's supply sources
+        let (text, file_name) = if let Some(t) = name.strip_prefix("text:") {
+            (t.to_string(), "text".to_string())
+        } else {
+            let path = name.strip_prefix("import:").unwrap_or("");
+            let read = app.services.read_path.as_mut().ok_or("takeoff.supply: reading files is not available here")?;
+            let f = read(path)?;
+            (String::from_utf8(f.bytes).map_err(|_| "takeoff.supply: the file is not text")?, f.name)
+        };
+        let parsed = cc_takeoff::supply::read_supply_csv(&text);
+        let rows = parsed.get("rows").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+        if rows.is_empty() {
+            return Err(format!(
+                "takeoff.supply: {} has no stock rows ({})",
+                file_name,
+                parsed.get("error").and_then(|v| v.as_str()).unwrap_or("empty")
+            ));
+        }
+        let p = app.pdf.as_mut().ok_or("takeoff.supply: open a PDF first")?;
+        p.sync_takeoff();
+        let state = p.takeoff.tk.state.clone();
+        let est = cc_takeoff::model::base_estimate(&state).to_json();
+        let src = serde_json::json!({"name": file_name, "at": cc_takeoff::bids_ui::to_iso(cc_clock::now_ms()), "rows": rows});
+        let res = cc_takeoff::supply::add_source(state.get("supply"), &src, Some(&est));
+        p.takeoff.tk.set_supply(&res.supply, &cc_takeoff::i18n::t("eg51.undo.import"))?;
+        p.takeoff.message = format!("Supply: {} rows kept, {} dropped, {} matched.", res.kept, res.dropped, res.matched);
+        return Ok(());
+    }
+    if (id == "takeoff.quantities" || id == "takeoff.tagqty")
+        && (name.starts_with("text:") || name.starts_with("import:") || name.starts_with("open:"))
+    {
+        // a quantities file / a tag-schedule CSV, read through the host or given as text, imported into the open takeoff
+        let text = if let Some(t) = name.strip_prefix("text:") {
+            t.to_string()
+        } else {
+            let path = name
+                .strip_prefix("import:")
+                .or_else(|| name.strip_prefix("open:"))
+                .ok_or("takeoff.quantities: name = import:PATH | text:TEXT")?;
+            let read = app.services.read_path.as_mut().ok_or("takeoff.quantities: reading files is not available here")?;
+            let f = read(path)?;
+            String::from_utf8(f.bytes).map_err(|_| "takeoff.quantities: the file is not text")?
+        };
+        let now = cc_takeoff::bids_ui::to_iso(cc_clock::now_ms());
+        let p = app.pdf.as_mut().ok_or("takeoff.quantities: open a PDF first")?;
+        p.sync_takeoff();
+        let project = p.takeoff.tk.state.get("name").and_then(|v| v.as_str()).unwrap_or("Takeoff").to_string();
+        let qf = if id == "takeoff.tagqty" {
+            let sched = cc_takeoff::tagqty::read_schedule(&text);
+            let g = cc_takeoff::tagqty::guess(&sched);
+            let name_col = g.get("nameCol").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+            let qty_col = g.get("qtyCol").and_then(|v| v.as_u64()).map(|v| v as usize);
+            let unit = g.get("unit").and_then(|v| v.as_str()).unwrap_or("EA");
+            let mult = g.get("mult").and_then(|v| v.as_f64()).unwrap_or(1.0);
+            let b = cc_takeoff::tagqty::build(&sched, name_col, qty_col, unit, mult, &project, "Tag schedule", &now);
+            if b.get("ok") != Some(&serde_json::json!(true)) {
+                return Err(format!("takeoff.tagqty: {}", b.get("error").and_then(|v| v.as_str()).unwrap_or("error")));
+            }
+            cc_takeoff::fixedqty::read_quantities(b.get("file").unwrap_or(&serde_json::json!({})))
+        } else {
+            let v: serde_json::Value = serde_json::from_str(&text).map_err(|_| "takeoff.quantities: not JSON")?;
+            if !cc_takeoff::fixedqty::is_quantities(&v) {
+                return Err("takeoff.quantities: not a cadcraft-quantities file".into());
+            }
+            cc_takeoff::fixedqty::read_quantities(&v)
+        };
+        if qf.get("ok") != Some(&serde_json::json!(true)) {
+            return Err(format!("takeoff.quantities: {}", qf.get("error").and_then(|v| v.as_str()).unwrap_or("refused")));
+        }
+        let res = cc_takeoff::fixedqty::import_quantities(&mut p.takeoff.tk, &qf, &now)?;
+        let n = |k: &str| res.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0);
+        p.takeoff.message = format!("Added {:.0} quantities, updated {:.0}, unchanged {:.0}.", n("added"), n("updated"), n("same"));
+        return Ok(());
+    }
+    let r = if id == "takeoff.bids" {
+        let p = app.pdf.as_mut().ok_or("takeoff.bids: open a PDF first")?;
+        p.sync_takeoff();
+        p.bid_act(&name)
+    } else {
+        run_pdf(app, id, params, &name)
+    };
     host(app)?;
     if let Some(p) = app.pdf.as_mut() {
         p.sync_takeoff();
@@ -311,6 +445,290 @@ fn run_pdf(app: &mut UiApp, id: &str, params: &Params, name: &str) -> Result<(),
             tk.set_tool(tool);
             Ok(())
         }
+        "takeoff.tagqty" => {
+            match name.as_str() {
+                "open" => p.takeoff.tagqty.open = true,
+                "close" => p.takeoff.tagqty.open = false,
+                other => return Err(format!("takeoff.tagqty: unknown action {other} (open, close, import:PATH, text:TEXT)")),
+            }
+            Ok(())
+        }
+        "takeoff.quantities" => {
+            if name.as_str() == "pick" {
+                p.takeoff.want_quantities_pick = true;
+                Ok(())
+            } else {
+                Err("takeoff.quantities: pick | import:PATH | text:TEXT".into())
+            }
+        }
+        "takeoff.cad" => {
+            let (k, rest) = name.as_str().split_once(':').unwrap_or((name.as_str(), ""));
+            match k {
+                "open" => p.takeoff.cad.open = true,
+                "close" => p.takeoff.cad.open = false,
+                "tab" => {
+                    if !matches!(rest, "block" | "shape" | "text") {
+                        return Err("takeoff.cad: tab = block | shape | text".into());
+                    }
+                    p.takeoff.cad.count.tab = rest.to_string();
+                }
+                "scope" => {
+                    if !matches!(rest, "sheet" | "drawing") {
+                        return Err("takeoff.cad: scope = sheet | drawing".into());
+                    }
+                    p.takeoff.cad.count.scope = rest.to_string();
+                }
+                "block" => p.takeoff.cad.count.block = Some(rest.to_string()),
+                "text" => p.takeoff.cad.count.text = rest.to_string(),
+                "target" => p.takeoff.cad.count.target = rest.to_string(),
+                "layer" => {
+                    let (layer, val) = rest.rsplit_once(':').ok_or("takeoff.cad: layer:<name>:on|off|reset")?;
+                    let on = match val {
+                        "on" | "true" | "1" => Some(true),
+                        "off" | "false" | "0" => Some(false),
+                        "reset" => None,
+                        _ => return Err("takeoff.cad: layer = <name>:on|off|reset".into()),
+                    };
+                    p.set_cad_layer(layer, on)?;
+                }
+                "layers" => {
+                    if rest != "reset" {
+                        return Err("takeoff.cad: layers = reset".into());
+                    }
+                    let names: Vec<String> = p
+                        .cur
+                        .cad
+                        .as_ref()
+                        .and_then(|s| s.get("cad"))
+                        .and_then(|c| c.get("layerOverride"))
+                        .and_then(|o| o.as_object())
+                        .map(|o| o.keys().cloned().collect())
+                        .unwrap_or_default();
+                    for n in names {
+                        p.set_cad_layer(&n, None)?;
+                    }
+                }
+                other => {
+                    return Err(format!(
+                        "takeoff.cad: unknown action {other} (open, close, tab, scope, block, text, target, layer, layers)"
+                    ));
+                }
+            }
+            Ok(())
+        }
+        "takeoff.supply" => {
+            let (k, _rest) = name.as_str().split_once(':').unwrap_or((name.as_str(), ""));
+            match k {
+                "open" => p.takeoff.supply.open = true,
+                "close" => p.takeoff.supply.open = false,
+                "check" => {
+                    let state = p.takeoff.tk.state.clone();
+                    let est = cc_takeoff::model::base_estimate(&state).to_json();
+                    let supply = state.get("supply").cloned().unwrap_or_else(cc_takeoff::supply::empty_supply);
+                    let res = cc_takeoff::supply::check(&est, &supply);
+                    let n = |k: &str| res.get(k).and_then(|v| v.as_f64()).unwrap_or(0.0);
+                    p.takeoff.message = format!(
+                        "Supply check: {} short, {} late, {} unknown, {} unit, {} unmatched.",
+                        n("short"),
+                        n("late"),
+                        n("unknown"),
+                        n("unit"),
+                        n("unmatched")
+                    );
+                }
+                "clear" => {
+                    p.takeoff.tk.set_supply(&serde_json::Value::Null, &cc_takeoff::i18n::t("eg51.undo.clear"))?;
+                }
+                "order-csv" => {
+                    let state = p.takeoff.tk.state.clone();
+                    let text = crate::takeoffsupply::order_csv(&state);
+                    p.outbox.push(("supply-order.csv".into(), text.into_bytes()));
+                }
+                other => return Err(format!("takeoff.supply: unknown action {other} (check, clear, import:PATH)")),
+            }
+            Ok(())
+        }
+        "takeoff.carbon" => {
+            let (k, rest) = name.as_str().split_once(':').unwrap_or((name.as_str(), ""));
+            match k {
+                "open" => p.takeoff.carbon.open = true,
+                "close" => p.takeoff.carbon.open = false,
+                "module" => {
+                    let (m, val) = rest.split_once(':').ok_or("takeoff.carbon: module:<a4|a5>:on|off")?;
+                    if m != "a4" && m != "a5" {
+                        return Err("takeoff.carbon: only a4 and a5 can be switched".into());
+                    }
+                    let on = matches!(val, "on" | "true" | "1");
+                    let mut c = p
+                        .takeoff
+                        .tk
+                        .state
+                        .get("carbon")
+                        .cloned()
+                        .unwrap_or(serde_json::json!({"v":1,"rows":[],"pick":{},"modules":["a1a3"]}));
+                    let mut mods: Vec<serde_json::Value> =
+                        c.get("modules").and_then(|v| v.as_array()).cloned().unwrap_or_else(|| vec![serde_json::json!("a1a3")]);
+                    mods.retain(|x| x.as_str() != Some(m));
+                    if on {
+                        mods.push(serde_json::json!(m));
+                    }
+                    if !mods.iter().any(|x| x.as_str() == Some("a1a3")) {
+                        mods.push(serde_json::json!("a1a3"));
+                    }
+                    if let Some(o) = c.as_object_mut() {
+                        o.insert("modules".into(), serde_json::Value::Array(mods));
+                    }
+                    p.takeoff.tk.set_carbon(&c, &cc_takeoff::i18n::t("eg14.undo.modules"))?;
+                }
+                "pick" => {
+                    let (item, val) = rest.split_once(':').ok_or("takeoff.carbon: pick:<itemId>:<rowId|none>")?;
+                    let mut c = p
+                        .takeoff
+                        .tk
+                        .state
+                        .get("carbon")
+                        .cloned()
+                        .unwrap_or(serde_json::json!({"v":1,"rows":[],"pick":{},"modules":["a1a3"]}));
+                    if let Some(o) = c.as_object_mut() {
+                        if let Some(pk) = o.get_mut("pick").and_then(|v| v.as_object_mut()) {
+                            if val == "-" || val == "auto" {
+                                pk.remove(item);
+                            } else {
+                                pk.insert(item.to_string(), serde_json::json!(val));
+                            }
+                        }
+                    }
+                    p.takeoff.tk.set_carbon(&c, &cc_takeoff::i18n::t("eg14.undo.pick"))?;
+                }
+                "set" | "clear" => {
+                    let raw = if k == "set" {
+                        serde_json::from_str::<serde_json::Value>(rest).map_err(|_| "takeoff.carbon: set:<JSON>")?
+                    } else {
+                        serde_json::Value::Null
+                    };
+                    p.takeoff.tk.set_carbon(&raw, &cc_takeoff::i18n::t("undo.carbon"))?;
+                    p.takeoff.message = if k == "set" { "Carbon choices saved.".into() } else { "Carbon choices cleared.".into() };
+                }
+                "csv" => {
+                    let state = p.takeoff.tk.state.clone();
+                    let est = cc_takeoff::model::base_estimate(&state).to_json();
+                    let items = cc_takeoff::jv::arr(state.get("items")).cloned().unwrap_or_default();
+                    let res = cc_takeoff::carbon::calc_carbon(&est, &items, state.get("carbon"));
+                    let csv = cc_takeoff::carbon::carbon_csv(&res, None);
+                    p.outbox.push(("carbon.csv".into(), csv.into_bytes()));
+                    p.takeoff.message = format!("Carbon: {:.1} kgCO2e.", res.get("total").and_then(|v| v.as_f64()).unwrap_or(0.0));
+                }
+                "table" => {
+                    let state = p.takeoff.tk.state.clone();
+                    let rows = cc_takeoff::carbon::table_of(state.get("carbon"));
+                    let csv = cc_takeoff::carbon_factors::table_csv(&rows);
+                    p.outbox.push(("carbon-factors.csv".into(), csv.into_bytes()));
+                }
+                "price-csv" => {
+                    let state = p.takeoff.tk.state.clone();
+                    let est = cc_takeoff::model::base_estimate(&state).to_json();
+                    let items = cc_takeoff::jv::arr(state.get("items")).cloned().unwrap_or_default();
+                    let pr = cc_takeoff::carbon::price_rows(&est, &items);
+                    let rows = pr.get("rows").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+                    let csv = cc_takeoff::carbon::price_table_csv(&rows);
+                    p.outbox.push(("price-table.csv".into(), csv.into_bytes()));
+                }
+                other => return Err(format!("takeoff.carbon: unknown action {other} (set:<JSON>, clear, csv, price-csv)")),
+            }
+            Ok(())
+        }
+        "takeoff.learn" => {
+            let (k, rest) = name.as_str().split_once(':').unwrap_or((name.as_str(), ""));
+            match k {
+                "list" => {
+                    let learn = p.takeoff.tk.state.get("learn").cloned().unwrap_or_else(cc_takeoff::learn::empty_learn);
+                    p.takeoff.message = format!("Learned: {} items.", cc_takeoff::learn::learned_count(&learn));
+                }
+                "set" => {
+                    let set = cc_takeoff::jv::arr(p.takeoff.tk.state.get("learn").and_then(|l| l.get("sets")))
+                        .and_then(|a| a.iter().find(|s| s.get("id").and_then(|v| v.as_str()) == Some(rest)).cloned())
+                        .ok_or_else(|| "takeoff.learn: no such set".to_string())?;
+                    let r = cc_takeoff::learn_apply::apply_set(&mut p.takeoff.tk, &set, None)?;
+                    let n = r.get("ids").and_then(|v| v.as_array()).map_or(0, Vec::len);
+                    p.takeoff.message = format!("Set: {n} items added.");
+                }
+                "asm" => {
+                    let a = cc_takeoff::jv::arr(p.takeoff.tk.state.get("learn").and_then(|l| l.get("asm")))
+                        .and_then(|l| l.iter().find(|a| cc_takeoff::learn::asm_id(a) == rest).cloned())
+                        .ok_or_else(|| "takeoff.learn: no such assembly".to_string())?;
+                    let id = cc_takeoff::learn_apply::apply_assembly(&mut p.takeoff.tk, &a)?;
+                    p.takeoff.message = if id.is_some() { "Assembly added.".into() } else { "Assembly already present.".into() };
+                }
+                "forget" => {
+                    let (kind, id) = rest.split_once(':').ok_or_else(|| "takeoff.learn: forget:<kind>:<id>".to_string())?;
+                    let changed = cc_takeoff::learn_apply::change_learn(&mut p.takeoff.tk, "Learn: forget", |l| {
+                        cc_takeoff::learn::forget(l, kind, id)
+                    })?;
+                    p.takeoff.message = format!("Learned item forgotten: {changed}.");
+                }
+                "repeat" => {
+                    let (id, keys) = rest.split_once(':').ok_or_else(|| "takeoff.learn: repeat:<id>:<key,key,...>".to_string())?;
+                    let rep = cc_takeoff::jv::arr(p.takeoff.tk.state.get("learn").and_then(|l| l.get("repeats")))
+                        .and_then(|l| l.iter().find(|r| r.get("id").and_then(|v| v.as_str()) == Some(id)).cloned())
+                        .ok_or_else(|| "takeoff.learn: no such repeat".to_string())?;
+                    let clip = cc_takeoff::learn_apply::pattern_clip(&rep);
+                    let keys: Vec<String> = keys.split(',').filter(|k| !k.is_empty()).map(str::to_string).collect();
+                    if keys.is_empty() {
+                        return Err("takeoff.learn: repeat needs sheet keys".into());
+                    }
+                    let at = cc_takeoff::bids_ui::to_iso(cc_clock::now_ms());
+                    let mut seed = 0.317_f64;
+                    let mut rnd = move || {
+                        seed = (seed * 9301.0 + 49297.0) % 233280.0;
+                        seed / 233280.0
+                    };
+                    let o = cc_takeoff::learn_apply::RepeatOpts { learn: Some(serde_json::json!({"id": id})), ..Default::default() };
+                    let r = cc_takeoff::learn_apply::repeat_on_sheets(&mut p.takeoff.tk, &clip, &keys, &o, &at, &mut rnd)?;
+                    let n = r.as_ref().and_then(|r| r.get("marks")).and_then(|v| v.as_u64()).unwrap_or(0);
+                    p.takeoff.message = format!("Repeated on {n} marks.");
+                }
+                "clear" => {
+                    let gone = cc_takeoff::learn_apply::change_learn(&mut p.takeoff.tk, "Learn: clear", |l| {
+                        cc_takeoff::learn::forget_all(l);
+                        true
+                    })?;
+                    p.takeoff.message = format!("Learned cleared: {gone}.");
+                }
+                _ => return Err("takeoff.learn: list | set:<id> | asm:<id> | forget:<kind>:<id> | clear".into()),
+            }
+            Ok(())
+        }
+        "takeoff.temp" => {
+            let t = match name.as_str() {
+                "degc" | "degf" | "follow" => name.as_str(),
+                _ => return Err("takeoff.temp: name = degc | degf | follow".into()),
+            };
+            p.takeoff.temp_mode = t.to_string();
+            Ok(())
+        }
+        "takeoff.review" => {
+            let (k, rest) = name.as_str().split_once(':').unwrap_or((name.as_str(), ""));
+            match k {
+                "seen" => {
+                    p.takeoff.tk.mark_seen(rest);
+                }
+                "counts" => {
+                    let rc = cc_takeoff::estimate_signoff::review_counts(&p.takeoff.tk.state);
+                    p.takeoff.message = format!(
+                        "Reviewed {} of {} marks; {} no-rate lines; {}/{} pages empty.",
+                        rc.get("seen").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                        rc.get("marks").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                        rc.get("noRate").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                        rc.get("emptyPages").and_then(|v| v.as_f64()).unwrap_or(0.0),
+                        rc.get("pages").and_then(|v| v.as_f64()).unwrap_or(0.0)
+                    );
+                }
+                other => return Err(format!("takeoff.review: unknown action {other} (seen:<mark id>, counts)")),
+            }
+            Ok(())
+        }
+        "takeoff.signoff" => p.signoff_act(&name),
+        "takeoff.units" => p.takeoff.takeoff_units_act(&name),
         "takeoff.arc" => {
             if let Some(id) = name.strip_prefix("method:") {
                 if !tk.arc_set_method(id) {

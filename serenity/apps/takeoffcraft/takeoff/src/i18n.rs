@@ -51,6 +51,13 @@ impl F {
 
 /// TakeoffCraft 0.5's catalogs (en + the es-MX draft, unchanged): the language now ([`cc_lang::locale`]), then English.
 pub static CATALOG: cc_lang::Catalog = cc_lang::Catalog::new(EN_JSON, ES_JSON);
+/// The words TakeoffCraft 0.14.0's catalogs add to the frozen 0.5 ones (`app/lang/en.json` and `es-MX.json` at tag
+/// `takeoffcraft-v0.14.0`, only the keys the 0.5 files lack), looked up in the language now when the 0.5 catalog has
+/// no word for a key. A key the 0.5 catalog has keeps its 0.5 text.
+pub static LATER: cc_lang::Catalog = cc_lang::Catalog::new(
+    include_str!("../../../../assets/lang/takeoffcraft/0.14.0/en.json"),
+    include_str!("../../../../assets/lang/takeoffcraft/0.14.0/es-MX.json"),
+);
 
 /// The es-MX catalog (draft) alone.
 pub fn es_mx() -> &'static serde_json::Map<String, Value> {
@@ -59,7 +66,7 @@ pub fn es_mx() -> &'static serde_json::Map<String, Value> {
 
 /// Is there a string for this key?
 pub fn has(key: &str) -> bool {
-    CATALOG.has(key)
+    CATALOG.has(key) || LATER.has(key)
 }
 
 /// English CLDR plural category: "one" for exactly 1, else "other".
@@ -145,7 +152,7 @@ pub fn t(key: &str) -> String {
 }
 /// `t(key, vars)`.
 pub fn tf(key: &str, vars: &[(&str, F)]) -> String {
-    let text = match CATALOG.get(key) {
+    let text = match CATALOG.get(key).or_else(|| LATER.get(key)) {
         None => return key.to_string(),
         Some(Value::String(s)) => s.clone(),
         Some(Value::Object(forms)) => {

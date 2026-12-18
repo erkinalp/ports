@@ -233,9 +233,16 @@ impl UiApp {
             crate::mytoolsdlg::load_prefs(self, p);
         }
         if let Some(p) = v.get("takeoffcraft").filter(|p| p.is_object()) {
-            // takeoffcraft.js loadSettings: only booleans count
+            // takeoffcraft.js loadSettings: only booleans count; units are the cc-units JSON
             let b = |k: &str, d: bool| p.get(k).and_then(Value::as_bool).unwrap_or(d);
             self.tk_snap = (b("snap", true), b("snap45", false));
+            if let Some(u) = p.get("units") {
+                self.tk_units = cc_takeoff::unitprefs::UnitPrefs::from_stored(Some(&u.to_string()));
+            }
+            self.tk_temp = match p.get("tempShow").and_then(Value::as_str) {
+                Some(t) if t == "degf" || t == "degc" || t == "follow" => t.to_string(),
+                _ => "degc".into(),
+            };
             self.seed_tk_snap();
         }
         if let Some(p) = v.get("detailcraft").filter(|p| p.is_object()) {
@@ -251,7 +258,18 @@ impl UiApp {
     /// TakeoffCraft's kept settings (takeoffcraft.js's `snap`, `snap45`), from the open sheets when there are some.
     fn tk_prefs_json(&self) -> Value {
         let (snap, s45) = self.pdf.as_ref().map_or(self.tk_snap, |p| (!p.takeoff.snap.off, p.takeoff.snap.s45));
-        json!({"snap": snap, "snap45": s45})
+        let units = self.pdf.as_ref().map_or_else(|| self.tk_units.clone(), |p| p.takeoff.unit_prefs.clone());
+        let mut o = serde_json::Map::new();
+        o.insert("snap".into(), json!(snap));
+        o.insert("snap45".into(), json!(s45));
+        if let Some(stored) = units.stored() {
+            o.insert("units".into(), serde_json::from_str::<Value>(&stored).unwrap_or(Value::Null));
+        }
+        let temp = self.pdf.as_ref().map_or_else(|| self.tk_temp.clone(), |p| p.takeoff.temp_mode.clone());
+        if temp != "degc" {
+            o.insert("tempShow".into(), json!(temp));
+        }
+        Value::Object(o)
     }
 
     /// The kept Snap / Snap to 45° handed to the sheets just opened.
@@ -260,6 +278,8 @@ impl UiApp {
         if let Some(p) = self.pdf.as_mut() {
             p.takeoff.snap.off = !snap;
             p.takeoff.snap.s45 = s45;
+            p.takeoff.unit_prefs = self.tk_units.clone();
+            p.takeoff.temp_mode = self.tk_temp.clone();
         }
     }
 

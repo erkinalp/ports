@@ -104,7 +104,32 @@ pub(crate) fn num_lit_strict(b: &[u8]) -> Option<usize> {
     None
 }
 
-/// Parse a typed distance into feet (`parseLength(text, { defaultUnit })`).
+/// `parseTemp(text, bare)`: text with °C/°F/K/°R (a bare number in `bare`) → kelvin, refusing ≤ 0 or ≥ 1e4.
+pub fn parse_temp(text: &str, bare: &str) -> Result<f64, String> {
+    let b = if bare == "degf" { "degf" } else { "degc" };
+    let r = crate::unittable::parse_to(text.trim(), "temperature", "kelvin", Some(b));
+    if r.get("ok") != Some(&serde_json::Value::Bool(true)) {
+        let code = r.get("code").and_then(serde_json::Value::as_str).unwrap_or("");
+        return Err(t(if code == "empty" { "temp.err.empty" } else { "temp.err.bad" }));
+    }
+    let v = r.get("value").and_then(serde_json::Value::as_f64).unwrap_or(f64::NAN);
+    if !(v.is_finite() && v > 0.0 && v < 1e4) {
+        return Err(t("temp.err.range"));
+    }
+    Ok((v * 1e9).round() / 1e9)
+}
+
+/// `formatTemp(kelvin, unit)`: °C / °F with one decimal.
+pub fn format_temp(kelvin: f64, unit: &str) -> String {
+    if !kelvin.is_finite() {
+        return String::new();
+    }
+    let id = if unit == "degf" { "degf" } else { "degc" };
+    crate::unittable::format(kelvin, id, &crate::unittable::FormatOpts { dec: Some(1), ..Default::default() })
+}
+
+/// Parse a typed distance into feet (`parseLength(text, { defaultUnit })`), with arithmetic at 0.6 DF.3's
+/// `lencalc.calc` (`4+7/16`, `12'6" + 3/4"`, `(24'-0")/3`, `2*450mm`).
 pub fn parse_length(text: &str, default_unit: &str) -> LenResult {
     let s0 = jsm::lower(cc_m3d::js::trim(text));
     if s0.is_empty() {
@@ -123,6 +148,27 @@ pub fn parse_length(text: &str, default_unit: &str) -> LenResult {
     s = replace_words(&s, &["feet", "foot", "ft"], '\'');
     s = replace_words(&s, &["inches", "inch", "in"], '"');
     let s = collapse_ws(&s);
+    if crate::lencalc::has_arithmetic(&s) {
+        let atom = |x: &str| -> Option<crate::lencalc::Atom> {
+            let bare = !x.is_empty() && x.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | ' ' | '/' | '-'));
+            let one = parse_one_length(x, if bare { "ft" } else { default_unit }, x).ok()?;
+            Some(crate::lencalc::Atom { value: one, unit: !bare })
+        };
+        let plain = to_ft(1.0, default_unit).unwrap_or(1.0);
+        let opt = crate::lencalc::Opt { plain, ..Default::default() };
+        let r = crate::lencalc::calc(&s, &atom, &opt);
+        if r.get("ok").and_then(serde_json::Value::as_bool) == Some(true) {
+            return positive(r.get("value").and_then(serde_json::Value::as_f64).unwrap_or(f64::NAN));
+        }
+        let code = r.get("code").and_then(serde_json::Value::as_str).unwrap_or("char");
+        let pos = r.get("pos").and_then(serde_json::Value::as_f64).unwrap_or(0.0) + 1.0;
+        let text = r.get("text").and_then(serde_json::Value::as_str).unwrap_or("");
+        return Err(tf(&format!("calc.err.{code}"), &[("pos", crate::i18n::F::N(pos)), ("text", crate::i18n::F::S(text.to_string()))]));
+    }
+    parse_one_length(&s, default_unit, text)
+}
+
+fn parse_one_length(s: &str, default_unit: &str, raw: &str) -> LenResult {
     if s.starts_with('-') {
         return Err(t("len.err.positive"));
     }
@@ -147,9 +193,16 @@ pub fn parse_length(text: &str, default_unit: &str) -> LenResult {
         }
     }
     if s.chars().any(|c| c.is_ascii_lowercase()) {
+        // any other length mark of the shared unit table (0.7 UNITS): 3 yd, 2 ch, 10 US ft, 1.5 km
+        let r = crate::unittable::parse_to(raw.trim(), "length", "ft", None);
+        if r.get("ok") == Some(&serde_json::Value::Bool(true))
+            && let Some(v) = r.get("value").and_then(serde_json::Value::as_f64)
+        {
+            return positive(v);
+        }
         return Err(t("len.err.units"));
     }
-    let Some(tokens) = tokenize(&s) else { return Err(t("len.err.read")) };
+    let Some(tokens) = tokenize(s) else { return Err(t("len.err.read")) };
     let ft = imperial(&tokens, default_unit)?;
     positive(ft)
 }
@@ -456,6 +509,7 @@ pub fn units_for(ty: &str) -> &'static [&'static str] {
         "linear" => &["LF", "m"],
         "area" => &["SF", "SY", "m²"],
         "count" => &["EA"],
+        "fixed" => &["LS", "EA", "CY", "m³", "lb", "TON", "kg", "t", "LF", "m", "SF", "SY", "SQ", "ac", "m²", "ha"],
         _ => &[],
     }
 }
@@ -464,6 +518,7 @@ pub fn default_unit(ty: &str) -> &'static str {
     match ty {
         "area" => "SF",
         "count" => "EA",
+        "fixed" => "LS",
         _ => "LF",
     }
 }
@@ -493,7 +548,7 @@ pub struct Preset {
     pub ratio: f64,
     pub group: &'static str,
 }
-pub const PRESETS: [Preset; 30] = [
+pub const PRESETS: [Preset; 32] = [
     Preset { key: "a1/16", label: "1/16\" = 1'-0\"", ratio: 192.0, group: "Architectural" },
     Preset { key: "a3/32", label: "3/32\" = 1'-0\"", ratio: 128.0, group: "Architectural" },
     Preset { key: "a1/8", label: "1/8\" = 1'-0\"", ratio: 96.0, group: "Architectural" },
@@ -519,7 +574,9 @@ pub const PRESETS: [Preset; 30] = [
     Preset { key: "m20", label: "1:20", ratio: 20.0, group: "Metric" },
     Preset { key: "m25", label: "1:25", ratio: 25.0, group: "Metric" },
     Preset { key: "m50", label: "1:50", ratio: 50.0, group: "Metric" },
+    Preset { key: "m75", label: "1:75", ratio: 75.0, group: "Metric" },
     Preset { key: "m100", label: "1:100", ratio: 100.0, group: "Metric" },
+    Preset { key: "m150", label: "1:150", ratio: 150.0, group: "Metric" },
     Preset { key: "m200", label: "1:200", ratio: 200.0, group: "Metric" },
     Preset { key: "m250", label: "1:250", ratio: 250.0, group: "Metric" },
     Preset { key: "m500", label: "1:500", ratio: 500.0, group: "Metric" },

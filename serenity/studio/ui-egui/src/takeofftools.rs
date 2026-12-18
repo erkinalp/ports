@@ -5,7 +5,9 @@
 
 use cc_takeoff::geom::P;
 use cc_takeoff::i18n::{F, t, tf};
+use cc_takeoff::jv;
 use cc_takeoff::model::{QOpts, Takeoff, quantities, sheet_key};
+use cc_takeoff::snap::SnapIndex;
 use egui::{Color32, Pos2, RichText};
 use serde_json::{Map, Value, json};
 
@@ -13,6 +15,23 @@ use crate::theme::Tokens;
 
 /// Points a linear or area mark keeps at most while it is clicked (the model caps the file; this caps the gesture).
 const MAX_PTS: usize = 10_000;
+
+/// The autosave store: the desktop's folder under the user's data directory (a key-value driver per key file), or the
+/// in-memory store where there is no storage driver yet.
+fn autosave_store() -> Box<dyn cc_takeoff::autosave::Store> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let root = std::env::var_os("HOME")
+            .map(|h| std::path::PathBuf::from(h).join(".local/share/cadcraft/autosave-takeoffcraft"))
+            .unwrap_or_else(|| std::env::temp_dir().join("cadcraft-autosave-takeoffcraft"));
+        let _ = std::fs::create_dir_all(&root);
+        Box::new(cc_takeoff::autosave::KvStore::new(cc_takeoff::autosave::folder_kv(&root)))
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        Box::new(cc_takeoff::autosave::MemoryStore::default())
+    }
+}
 
 /// The takeoff of one open plan set.
 pub struct TakeoffMode {
@@ -25,6 +44,42 @@ pub struct TakeoffMode {
     /// the mark being clicked (linear / area / cut-out / circle centre), PDF user space; a point's `b` is the bulge of
     /// the arc that starts at it
     pub pts: Vec<P>,
+    /// the estimate sign-off row/dialog state (`takeoffsignoff.rs`)
+    pub signoff: crate::takeoffsignoff::SignoffUi,
+    /// Settings › Units (`unit-prefs.js`): the on/starred lists and whether the dialog is open
+    pub unit_prefs: cc_takeoff::unitprefs::UnitPrefs,
+    pub units_open: bool,
+    /// the Carbon dialog (`takeoffcarbon.rs`)
+    pub carbon: crate::takeoffcarbon::CarbonUi,
+    /// the temperature a bare item temperature is typed in (`tempMode`: degc | degf)
+    pub temp_mode: String,
+    /// the Supply dialog (`takeoffsupply.rs`)
+    pub supply: crate::takeoffsupply::SupplyUi,
+    /// the Tag schedule dialog (`takeofftagqty.rs`)
+    pub tagqty: crate::takeofftagqty::TagQtyUi,
+    /// the Quantities table's mode: "item" (the estimate) | "sheet" | "area" (`qty-ui.js`'s `app.qtyMode`)
+    pub qty_mode: String,
+    /// the CAD "Count from the drawing" dialog (`takeoffcad.rs`)
+    pub cad: crate::takeoffcad::CadUi,
+    /// "Pick lines" (`cad-geom-ui.js`): the sheet's measurable geometry and the picked ids
+    pub geom: cc_takeoff::cad_ui::GeomTool,
+    /// the open drawing's set and sheet index for the geometry pick tool (set by PdfView::sync_takeoff)
+    pub geom_cad: Option<(Value, usize)>,
+    /// the geometry window being dragged (primary press → release)
+    pub geom_box: Option<([f64; 2], [f64; 2])>,
+    /// the Path tool (`pick-ui.js`): the picked paths of the sheet's own linework (`pickpath`)
+    pub path: cc_takeoff::pick_ui::PathTool,
+    /// the open sheet's linework for drawing the Path tool's overlay (set by the view), and whether Shift is held
+    pub path_ix: Option<std::sync::Arc<SnapIndex>>,
+    pub path_shift: bool,
+    /// `takeoff.quantities pick`: the quantities-file button asked for the host file picker
+    pub want_quantities_pick: bool,
+    /// the takeoff's autosave document (`takeoffcraft.js`: `autosave.doc({ id, name, journal })`) and its store
+    pub autosave: Option<cc_takeoff::autosave::TakeoffDoc>,
+    pub autosave_store: Option<Box<dyn cc_takeoff::autosave::Store>>,
+    /// the "Recover your work?" dialog: the copies offered and whether the store was looked at
+    pub recovery: Option<cc_takeoff::autosave::Recovery>,
+    pub recovery_checked: bool,
     /// arc mode (R), the pending point on the curve of the 3-Point arc being clicked, the chosen method (the ten
     /// `cc_markup::arc_tool` methods for runs / areas / cut-outs), the inputs given to it so far (sheet points or
     /// numbers) and the handedness of the view's user space (+1 / -1)
@@ -102,6 +157,11 @@ pub struct TakeoffMode {
     pub snap: crate::takeoffsnap::SnapState,
     pub manage_areas: bool,
     pub new_area: String,
+    /// Bid packages, leveling and the send-for-bids dialog (takeoffbids.rs): the bids UI state, whether the leveling
+    /// window is open and its message line.
+    pub bids: cc_takeoff::bids_ui::BidsUi,
+    pub bids_level: bool,
+    pub bids_msg: String,
 }
 
 impl std::fmt::Debug for TakeoffMode {
@@ -168,6 +228,17 @@ fn iso_time(ms: f64) -> String {
 }
 
 impl TakeoffMode {
+    /// `tempMode()`: the bare temperature unit (`degc`/`degf`), with `follow` reading the temperature unit's star.
+    pub fn temp_bare(&self) -> String {
+        match self.temp_mode.as_str() {
+            "degc" | "degf" => self.temp_mode.clone(),
+            _ => match self.unit_prefs.star_of("temperature").as_deref() {
+                Some("degf") => "degf".into(),
+                _ => "degc".into(),
+            },
+        }
+    }
+
     /// A new takeoff of the file whose SHA-256 is `hash`.
     pub fn new(hash: &str) -> TakeoffMode {
         TakeoffMode {
@@ -178,6 +249,26 @@ impl TakeoffMode {
             pts: Vec::new(),
             arc: false,
             mid: None,
+            signoff: crate::takeoffsignoff::SignoffUi::default(),
+            unit_prefs: cc_takeoff::unitprefs::UnitPrefs::default(),
+            units_open: false,
+            carbon: crate::takeoffcarbon::CarbonUi::default(),
+            temp_mode: "degc".into(),
+            supply: crate::takeoffsupply::SupplyUi::default(),
+            tagqty: crate::takeofftagqty::TagQtyUi::default(),
+            qty_mode: "item".into(),
+            cad: crate::takeoffcad::CadUi::default(),
+            geom: cc_takeoff::cad_ui::GeomTool::default(),
+            geom_cad: None,
+            geom_box: None,
+            path: cc_takeoff::pick_ui::PathTool::new(),
+            path_ix: None,
+            path_shift: false,
+            want_quantities_pick: false,
+            autosave: None,
+            autosave_store: None,
+            recovery: None,
+            recovery_checked: false,
             arc_method: "3P".into(),
             arc_got: Vec::new(),
             arc_sign: 1.0,
@@ -222,6 +313,9 @@ impl TakeoffMode {
             snap: crate::takeoffsnap::SnapState::default(),
             manage_areas: false,
             new_area: String::new(),
+            bids: cc_takeoff::bids_ui::BidsUi::new(cc_clock::Zone::System, "en-US"),
+            bids_level: false,
+            bids_msg: String::new(),
         }
     }
 
@@ -268,6 +362,31 @@ impl TakeoffMode {
     /// One of the 0.5 exports, named as takeoffcraft.js names it: the estimate as XLSX or CSV (with a BOM), the PDF
     /// with the takeoff drawn in ("<pdf> (takeoff).pdf"), or the project ("<name>.takeoff.json", indent 1).
     /// `now_ms` dates the workbook (created in UTC, its zip entries on `zone`'s wall clock) and the project's savedAt.
+    /// `pageSizeRows()`: every open PDF page's size for the workbook's "Page sizes" sheet.
+    pub fn page_size_rows(&self) -> Vec<Value> {
+        let mut keys: Vec<&String> = self.page_info.keys().collect();
+        keys.sort();
+        let mut sheets = Vec::new();
+        for k in keys {
+            let Some((view, uu)) = self.page_info.get(k) else { continue };
+            let w = (view[2] - view[0]).abs();
+            let h = (view[3] - view[1]).abs();
+            let info = cc_takeoff::pagesize::page_size(w, h, if *uu > 0.0 { *uu } else { 1.0 }, cc_takeoff::pagesize::DEFAULT_TOL_MM);
+            let (hash, idx) = k.split_once(':').unwrap_or((k.as_str(), "0"));
+            let file = self
+                .tk
+                .state
+                .get("files")
+                .and_then(Value::as_array)
+                .and_then(|fs| fs.iter().find(|f| f.get("hash").and_then(Value::as_str) == Some(hash)))
+                .and_then(|f| f.get("name").and_then(Value::as_str))
+                .map_or_else(String::new, str::to_string);
+            let page = idx.parse::<f64>().map_or(1.0, |i| i + 1.0) as i64;
+            sheets.push(cc_takeoff::pagesize::SizeSheet { key: k.clone(), title: self.sheet_label(k), file, page, info });
+        }
+        cc_takeoff::pagesize::page_size_rows(&sheets)
+    }
+
     pub fn export_file(
         &self,
         kind: &str,
@@ -285,7 +404,17 @@ impl TakeoffMode {
                 let label = |k: &str| self.sheet_label(k);
                 let stamp = cc_io_takeoff::xlsx::Stamp::from_ms(now_ms);
                 let local = cc_io_takeoff::xlsx::Stamp::local(now_ms, zone);
-                Ok((format!("{name}.xlsx"), cc_io_takeoff::export::estimate_xlsx(&self.tk.state, &label, true, &stamp, &local)))
+                Ok((
+                    format!("{name}.xlsx"),
+                    cc_io_takeoff::export::estimate_xlsx_with_page_sizes(
+                        &self.tk.state,
+                        &label,
+                        true,
+                        &stamp,
+                        &local,
+                        &self.page_size_rows(),
+                    ),
+                ))
             }
             "csv" => {
                 // exportCsv: the estimate without bid alternates (baseEstimate), as the JS writes it
@@ -341,6 +470,224 @@ impl TakeoffMode {
         }
     }
 
+    /// The takeoff's autosave (`takeoffcraft.js`: `autosave.doc({ id: 'takeoff', name, journal })` over `objectJournal`,
+    /// with `model.on(() => adoc.changed())`): while the takeoff differs from the journal's last state the document is
+    /// dirty; the wait is two seconds after the edits stop, at most thirty between the first unsaved change and its
+    /// copy, and the copy is written when it is due. The desktop writes to the autosave folder under the user's data
+    /// directory; without a storage driver (the web until its crate exists) the copy is in memory. `files` are the open
+    /// PDFs (name, bytes) for `takeoff_meta`.
+    pub fn autosave_tick(&mut self, now: f64, files: &[(String, f64)]) {
+        let name = self.tk.state.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+        let meta = cc_takeoff::autosave::takeoff_meta(&name, files);
+        if self.autosave.is_none() {
+            let mut h = cc_takeoff::history::ChunkHistory::new(serde_json::json!({"autoArrays": "id"}), 200, 96e6, 20);
+            h.reset(&self.tk.state);
+            let j = cc_takeoff::journal::ChunkJournal::new(h, Some(meta.clone()));
+            self.autosave = Some(cc_takeoff::autosave::TakeoffDoc::new(
+                "takeoffcraft",
+                &format!("{:x}", now as u64),
+                "takeoff",
+                &name,
+                j,
+                Some(meta.clone()),
+            ));
+            self.autosave_store = Some(crate::takeofftools::autosave_store());
+        }
+        let Some(doc) = self.autosave.as_mut() else { return };
+        doc.meta = Some(meta);
+        doc.rename(&name);
+        // this session is alive: a heartbeat (another window's or the next start's offer skips it while it beats)
+        if let Some(store) = self.autosave_store.as_deref_mut() {
+            store.put_beat("takeoffcraft", &doc.session.clone(), now);
+        }
+        if doc.journal.h.sync(&self.tk.state, false, None) {
+            let _ = doc.changed(now, 2000.0, 30000.0);
+        }
+        if doc.state.dirty
+            && doc.state.wait(now, 2000.0, 30000.0) <= 0.0
+            && let Some(store) = self.autosave_store.as_deref_mut()
+        {
+            let generation = format!("{:x}", (now as u64) & 0xffff_ffff);
+            let _ = doc.save(store, now, &generation);
+        }
+        // the copies another session left are offered once, when the store first exists
+        if !self.recovery_checked && self.autosave_store.is_some() {
+            self.autosave_offer(now);
+        }
+    }
+
+    /// The gap tolerance for the status words: the sheet's units from the scale when it has one, else points.
+    fn gap_text(&self) -> String {
+        match self.ft_per_unit(&self.cur_sheet) {
+            Some(fpu) => cc_takeoff::units::format_ft_in(self.path.gap * fpu, 16.0),
+            None => format!("{} pt", cc_takeoff::units::fixed(self.path.gap, 2)),
+        }
+    }
+
+    /// `pickClick`: a click on the sheet's own linework — the whole connected path of a line, or the loops around a
+    /// point — with Shift adding; the pick report goes to the status line.
+    pub fn path_click(&mut self, ix: &SnapIndex, sheet: &str, p: P, tol: f64, shift: bool) {
+        use cc_takeoff::pick_ui::PickOutcome;
+        match self.path.click(ix, sheet, p, tol, shift) {
+            PickOutcome::Added | PickOutcome::Replaced => self.path_report(ix),
+            PickOutcome::None => self.message = tf("sx.su880.none", &[("gap", F::S(self.gap_text()))]),
+            PickOutcome::NoLoop => self.message = tf("sx.su880.noloop", &[("gap", F::S(self.gap_text()))]),
+        }
+    }
+
+    /// `pickReport`: the lengths and areas of what is picked, the tolerance and the gaps bridged.
+    pub fn path_report(&mut self, ix: &SnapIndex) {
+        let Some(fpu) = self.ft_per_unit(&self.cur_sheet) else { return };
+        let staged = self.path.staged.clone();
+        if staged.is_empty() {
+            return;
+        }
+        let tol = tf("sx.su880.tol", &[("gap", F::S(self.gap_text()))]);
+        let seg = |n: usize| tf("sx.su880.seg", &[("n", F::N(n as f64))]);
+        let bridged = |e: &cc_takeoff::pick_ui::Staged| -> String {
+            if e.path.gaps.is_empty() {
+                String::new()
+            } else {
+                format!(" {}", tf("sx.su880.bridged", &[("n", F::N(e.path.gaps.len() as f64))]))
+            }
+        };
+        if staged.len() == 1 {
+            let e = staged.first().cloned().unwrap_or_else(|| staged[0].clone());
+            let segs = seg(e.path.segs.len());
+            let len = cc_takeoff::units::format_ft_in(cc_takeoff::pickpath::path_length(&e.path, ix) * fpu, 16.0);
+            self.message = if e.kind == "loop" {
+                let area = format!("{} SF", cc_takeoff::units::fixed(cc_takeoff::pickpath::path_area(&e.path, ix) * fpu * fpu, 2));
+                tf(
+                    "sx.su880.measure.area.u",
+                    &[("area", F::S(area)), ("len", F::S(len)), ("segs", F::S(segs)), ("tol", F::S(tol)), ("bridged", F::S(bridged(&e)))],
+                )
+            } else {
+                tf(
+                    if e.path.closed { "sx.su880.measure.closed" } else { "sx.su880.measure.line" },
+                    &[("segs", F::S(segs)), ("len", F::S(len)), ("tol", F::S(tol)), ("bridged", F::S(bridged(&e)))],
+                )
+            };
+        } else {
+            let mut len = 0.0f64;
+            let mut area = 0.0f64;
+            for e in &staged {
+                if e.kind == "loop" {
+                    area += cc_takeoff::pickpath::path_area(&e.path, ix) * fpu * fpu;
+                } else {
+                    len += cc_takeoff::pickpath::path_length(&e.path, ix) * fpu;
+                }
+            }
+            self.message = tf(
+                "sx.su880.measure.many.u",
+                &[
+                    ("n", F::N(staged.len() as f64)),
+                    ("len", F::S(cc_takeoff::units::format_ft_in(len, 16.0))),
+                    ("area", F::S(format!("{} SF", cc_takeoff::units::fixed(area, 2)))),
+                    ("tol", F::S(tol)),
+                ],
+            );
+        }
+    }
+
+    /// `pickHover(p)`: the candidates under the pointer; with nothing staged the hover words go to the status line.
+    pub fn path_hover(&mut self, ix: &SnapIndex, p: P, tol: f64) {
+        self.path.hover_at(ix, p, tol);
+        if !self.path.staged.is_empty() || self.path.hover.is_empty() {
+            return;
+        }
+        let Some(fpu) = self.ft_per_unit(&self.cur_sheet) else { return };
+        let i = self.path.hi.min(self.path.hover.len().saturating_sub(1));
+        let Some(c) = self.path.hover.get(i).cloned() else { return };
+        self.message = tf(
+            "sx.su880.measure.hover",
+            &[
+                ("segs", F::S(tf("sx.su880.seg", &[("n", F::N(c.segs.len() as f64))]))),
+                ("len", F::S(cc_takeoff::units::format_ft_in(cc_takeoff::pickpath::path_length(&c, ix) * fpu, 16.0))),
+                ("i", F::N((i + 1) as f64)),
+                ("n", F::N(self.path.hover.len() as f64)),
+                ("tol", F::S(tf("sx.su880.tol", &[("gap", F::S(self.gap_text()))]))),
+            ],
+        );
+    }
+
+    /// `pickTrim` (Backspace / Ctrl+Z): the last segment off the last pick.
+    pub fn path_trim(&mut self, ix: &SnapIndex) {
+        if self.path.trim(ix) {
+            self.message = t("sx.su880.trim");
+            if !self.path.staged.is_empty() {
+                self.path_report(ix);
+            }
+        }
+    }
+
+    /// `pickCycle` (Tab): the candidates under the pointer, else the alternatives of the last pick.
+    pub fn path_cycle(&mut self) {
+        if let Some((i, n)) = self.path.cycle() {
+            let key = if self.path.hover.len() > 1 { "sx.su880.cycle" } else { "sx.su880.cycle.loop" };
+            self.message = tf(key, &[("i", F::N((i + 1) as f64)), ("n", F::N(n as f64))]);
+        }
+    }
+
+    /// `pickGapStep([ ])`: the tolerance steps and the staged picks re-join at it.
+    pub fn path_step_gap(&mut self, ix: &SnapIndex, dir: f64) {
+        let staged = !self.path.staged.is_empty();
+        self.path.step_gap(ix, dir);
+        if staged {
+            self.path_report(ix);
+        }
+        self.message = tf("sx.su880.tol.set", &[("gap", F::S(self.gap_text())), ("pt", F::S(cc_takeoff::units::fixed(self.path.gap, 2)))]);
+    }
+
+    /// `pickClearStaged` (Esc): the staged picks go (the selection is left alone).
+    pub fn path_clear(&mut self) {
+        self.path.clear_staged();
+        self.message = t("sx.su880.cleared");
+    }
+
+    /// `pickCommit` (Enter): the staged lines become marks of a linear item and the loops outlines of an area item
+    /// (`ensure_kind` picks the active or newest one), one undo step each; the staged picks go and the count is back.
+    pub fn path_commit(&mut self, sheet: &str, ix: &SnapIndex) -> Result<usize, String> {
+        let staged = self.path.staged.clone();
+        if staged.is_empty() {
+            return Ok(0);
+        }
+        if self.ft_per_unit(sheet).is_none() {
+            self.message = t("tool.err.noscale.measure");
+            return Err(self.message.clone());
+        }
+        let mut n = 0usize;
+        for (kind, item_type, label_key) in [("line", "linear", "sx.su880.undo.linear"), ("loop", "area", "sx.su880.undo.area")] {
+            let marks: Vec<Value> = staged
+                .iter()
+                .filter(|e| e.kind == kind)
+                .map(|e| {
+                    let pts = cc_takeoff::pickpath::path_points(&e.path, ix);
+                    let mut list: Vec<Value> = pts.iter().map(|p| json!({ "x": p.x, "y": p.y })).collect();
+                    if kind == "line"
+                        && e.path.closed
+                        && let Some(first) = list.first().cloned()
+                    {
+                        list.push(first);
+                    }
+                    json!({ "sheet": sheet, "pts": list })
+                })
+                .collect();
+            if marks.is_empty() {
+                continue;
+            }
+            if !self.ensure_kind(item_type) {
+                return Err(self.message.clone());
+            }
+            let Some(item) = self.item.clone() else { return Err(t("tool.err.item")) };
+            match self.tk.add_marks(&item, &marks, Some(&t(label_key)), Some(item_type)) {
+                Ok(ids) => n += ids.len(),
+                Err(e) => return Err(e),
+            }
+        }
+        self.path.clear_staged();
+        Ok(n)
+    }
+
     /// Add an item (count, linear or area) and make it the current one.
     pub fn add_item(&mut self, name: &str, ty: &str) -> Option<String> {
         let f = obj(json!({ "name": name, "type": ty }));
@@ -355,6 +702,145 @@ impl TakeoffMode {
                 self.message = e;
                 None
             }
+        }
+    }
+
+    /// `geomWindow(a, b, additive)`: the picked objects inside the window join the geometry pick.
+    pub fn geom_window(&mut self, sheet: &str, a: [f64; 2], b: [f64; 2], additive: bool) {
+        if self.tool != "cadgeom" {
+            return;
+        }
+        if let Some((set, idx)) = self.geom_cad.clone() {
+            self.geom.refresh(&set, idx, sheet);
+            self.geom.window(&json!({ "x": a[0], "y": a[1] }), &json!({ "x": b[0], "y": b[1] }), additive);
+        }
+    }
+
+    /// `addGeometry()`: the picked objects as marks of the active item (one undo step), with the measured total in the
+    /// status line; the first new mark is selected and the pick is cleared.
+    pub fn add_geometry(&mut self, sheet: &str) {
+        use cc_takeoff::cad_ui::GeomTool;
+        let Some(item_id) = self.item.clone() else {
+            self.message = t("cad.geom.item");
+            return;
+        };
+        let Some(it) = self.tk.item(&item_id).cloned() else {
+            self.message = t("cad.geom.item");
+            return;
+        };
+        let Some(kind) = GeomTool::kind_of(Some(&it)) else {
+            self.message = t("cad.geom.item");
+            return;
+        };
+        let Some(fpu) = self.ft_per_unit(sheet) else {
+            self.message = t("tool.err.noscale.measure");
+            return;
+        };
+        let r = self.geom.marks(kind);
+        let list_n = jv::arr(r.get("list")).map_or(0, Vec::len);
+        if list_n == 0 {
+            self.message = t(if kind == "area" { "cad.geom.none.area" } else { "cad.geom.none.linear" });
+            return;
+        }
+        let name = jv::str(it.get("name")).unwrap_or("").to_string();
+        let label = tf("cad.geom.undo", &[("n", F::N(list_n as f64)), ("item", F::S(name.clone()))]);
+        let area = self.cur_area.clone().filter(|a| self.tk.area(a).is_some());
+        match self.geom.add_marks(&mut self.tk, sheet, &item_id, kind, &label, area.as_deref()) {
+            Ok(ids) if !ids.is_empty() => {
+                let mut qty = 0.0f64;
+                for id in &ids {
+                    if let Some(m) = self.tk.mark(id).cloned()
+                        && let Some(ms) = cc_takeoff::model::measure_mark(&m, fpu, Some(&it))
+                    {
+                        match ms {
+                            cc_takeoff::model::Measure::Area { area_sqft, .. } if kind == "area" => qty += area_sqft,
+                            cc_takeoff::model::Measure::Linear { length_ft, .. } if kind == "linear" => qty += length_ft,
+                            _ => {}
+                        }
+                    }
+                }
+                let qty_text = if kind == "area" {
+                    format!("{} sq ft", cc_takeoff::units::fixed(qty, 2))
+                } else {
+                    cc_takeoff::units::format_ft_in(qty, 16.0)
+                };
+                let approx = jv::num(r.get("approx")).unwrap_or(0.0);
+                let mut msg = tf("cad.geom.done", &[("n", F::N(ids.len() as f64)), ("item", F::S(name)), ("qty", F::S(qty_text))]);
+                if approx > 0.0 {
+                    msg.push(' ');
+                    msg.push_str(&tf("cad.geom.approx", &[("n", F::N(approx))]));
+                }
+                self.message = msg;
+                self.geom.clear();
+                self.set_sel(ids.first().cloned());
+            }
+            Ok(_) => {}
+            Err(e) => self.message = e,
+        }
+    }
+
+    /// `renderGeomBar()` + `addGeometry`: the "Pick lines" bar in the Takeoff panel — what is picked, its total, the
+    /// skipped/approximate notes and Add / Clear.
+    pub fn geom_bar(&mut self, ui: &mut egui::Ui, t: &Tokens, sheet: &str) {
+        use cc_takeoff::cad_ui::GeomTool;
+        if self.tool != "cadgeom" {
+            return;
+        }
+        let Some(item) = self.item.as_deref().and_then(|i| self.tk.item(i)).cloned() else { return };
+        let name = jv::str(item.get("name")).unwrap_or("").to_string();
+        let kind = GeomTool::kind_of(Some(&item));
+        ui.separator();
+        if self.geom.sel.is_empty() {
+            let key = if kind == Some("area") { "cad.geom.hint.area" } else { "cad.geom.hint.linear" };
+            ui.label(RichText::new(tf(key, &[("item", F::S(name.clone()))])).small().color(t.text_dim));
+        } else if let Some(k) = kind {
+            let marks = self.geom.marks(k);
+            let n = jv::arr(marks.get("list")).map_or(0, Vec::len) as f64;
+            let mut line = String::new();
+            if let Some(fpu) = self.ft_per_unit(sheet) {
+                let tot = self.geom.totals(k);
+                if k == "area" {
+                    let area = jv::num(tot.get("area")).unwrap_or(0.0) * fpu * fpu;
+                    line =
+                        tf("cad.geom.sel.area", &[("n", F::N(n)), ("area", F::S(format!("{} sq ft", cc_takeoff::units::fixed(area, 2))))]);
+                } else {
+                    let len = jv::num(tot.get("len")).unwrap_or(0.0) * fpu;
+                    line = tf("cad.geom.sel.linear", &[("n", F::N(n)), ("len", F::S(cc_takeoff::units::format_ft_in(len, 16.0)))]);
+                }
+            }
+            let skipped = marks.get("skipped");
+            let open = jv::num(skipped.and_then(|s| s.get("open"))).unwrap_or(0.0);
+            let hatch = jv::num(skipped.and_then(|s| s.get("hatch"))).unwrap_or(0.0);
+            let approx = jv::num(marks.get("approx")).unwrap_or(0.0);
+            if open > 0.0 {
+                line.push(' ');
+                line.push_str(&tf("cad.geom.left.open", &[("n", F::N(open))]));
+            }
+            if hatch > 0.0 {
+                line.push(' ');
+                line.push_str(&tf("cad.geom.left.hatch", &[("n", F::N(hatch))]));
+            }
+            if approx > 0.0 {
+                line.push(' ');
+                line.push_str(&tf("cad.geom.approx", &[("n", F::N(approx))]));
+            }
+            if !line.is_empty() {
+                ui.label(RichText::new(line).small().color(t.text_dim));
+            }
+        }
+        let n_add = kind.map_or(0, |k| jv::arr(self.geom.marks(k).get("list")).map_or(0, Vec::len));
+        ui.horizontal(|ui| {
+            let label = tf("cad.geom.add", &[("n", F::N(n_add as f64)), ("item", F::S(name.clone()))]);
+            if ui.add_enabled(n_add > 0, crate::shell::Btn::new(label)).clicked() {
+                self.add_geometry(sheet);
+            }
+            let can_clear = !self.geom.sel.is_empty();
+            if ui.add_enabled(can_clear, crate::shell::Btn::new(cc_takeoff::i18n::t("cad.geom.clear"))).clicked() {
+                self.geom.clear();
+            }
+        });
+        if self.geom.truncated {
+            ui.label(RichText::new(cc_takeoff::i18n::t("cad.count.truncated")).small().color(t.text_dim));
         }
     }
 
@@ -385,6 +871,17 @@ impl TakeoffMode {
     /// `click` with Shift held (Select: add to or take out of the selection).
     pub fn click_mod(&mut self, sheet: &str, p: [f64; 2], shift: bool) {
         let p = P::new(p[0], p[1]);
+        if self.tool == "path" {
+            return;
+        }
+        if self.tool == "cadgeom" {
+            if let Some((set, idx)) = self.geom_cad.clone() {
+                self.geom.refresh(&set, idx, sheet);
+                let tol = self.upx(crate::takeoffedit::HIT);
+                self.geom.click(&json!({ "x": p.x, "y": p.y }), tol, shift);
+            }
+            return;
+        }
         if self.cmp.as_ref().is_some_and(|c| c.align.is_some()) {
             self.align_pick(p);
             return;
@@ -772,6 +1269,9 @@ impl TakeoffMode {
                         .tip(tr("note.menu.title"))
                         .on(matches!(self.tool, "note" | "cloud" | "highlight")),
                     Tool::new("3d", "box", tr("d3.button")).tip(tr("d3.button.title")),
+                    Tool::new("tagqty", "tag", tr("eg915.tool")).tip(tr("eg915.tool.title")),
+                    Tool::new("cadcount", "collection", tr("input.lbl.ribbon.cadcount")).tip(tr("cad.count.needs")),
+                    Tool::new("cadgeom", "bounding-box", tr("input.lbl.ribbon.cadgeom")).tip(tr("help.cadgeom")).on(self.tool == "cadgeom"),
                 ],
             },
             ToolGroup { label: tr("group.edit"), tools: edit },
@@ -822,6 +1322,11 @@ impl TakeoffMode {
                 self.toggle_deduct(!self.deduct);
             }
             "3d" => self.want_3d = true,
+            "tagqty" => self.tagqty.open = true,
+            "cadcount" => self.cad.open = true,
+            "cadgeom" => {
+                self.set_tool("cadgeom");
+            }
             "live" => self.want_live = true,
             _ => {}
         }
@@ -841,8 +1346,20 @@ impl TakeoffMode {
         }
     }
 
-    pub fn panel(&mut self, ui: &mut egui::Ui, t: &Tokens, sheet: &str, user_unit: f64) {
+    pub fn panel(&mut self, ui: &mut egui::Ui, t: &Tokens, sheet: &str, user_unit: f64, size: Option<&cc_takeoff::pagesize::PageSize>) {
         crate::shell::h(ui, t, &cc_takeoff::i18n::t("group.takeoff"));
+        // the sheet bar's size label (sheet-list-ui.js showSheet): "A4, portrait · 210 × 297 mm"
+        if let Some(z) = size {
+            let custom = cc_takeoff::i18n::t("psize.custom");
+            let orient = cc_takeoff::i18n::t(&format!("psize.orient.{}", z.orient));
+            let mut label = ui.label(RichText::new(cc_takeoff::pagesize::size_label(z, &custom, &orient)).small().color(t.text_dim));
+            if z.custom
+                && let Some(near) = z.near_name
+            {
+                label =
+                    label.on_hover_text(tf("psize.near", &[("name", F::S(near.to_string())), ("mm", F::N(z.near_delta.unwrap_or(0.0)))]));
+            }
+        }
         // scale
         let cur = self
             .tk
@@ -924,6 +1441,7 @@ impl TakeoffMode {
                 ("count", cc_takeoff::i18n::t("type.count")),
                 ("linear", cc_takeoff::i18n::t("type.linear")),
                 ("area", cc_takeoff::i18n::t("type.area")),
+                ("fixed", cc_takeoff::i18n::t("type.fixed")),
             ] {
                 ui.radio_value(&mut self.new_type, ty.to_string(), label);
             }
@@ -976,7 +1494,22 @@ impl TakeoffMode {
         if e.unscaled > 0.0 {
             ui.label(RichText::new(cc_takeoff::i18n::tn("qty.warn.unscaled", e.unscaled)).color(t.text_dim));
         }
-        self.by_area(ui, t);
+        ui.separator();
+        egui::CollapsingHeader::new(RichText::new(cc_takeoff::i18n::t("qty.h")).strong().family(crate::theme::bold_family()))
+            .id_salt("tk_qty")
+            .default_open(true)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    for (m, label) in [("item", "By item"), ("sheet", "By sheet"), ("area", "By area")] {
+                        ui.selectable_value(&mut self.qty_mode, m.to_string(), label);
+                    }
+                });
+                if self.qty_mode == "area" {
+                    self.by_area(ui, t);
+                } else {
+                    self.qty_table(ui, t, &q, "panel");
+                }
+            });
         self.autocount_panel(ui, t);
         self.area_windows(ui.ctx());
         // Export and Edit are in the toolbar over the sheet (0.7's groups: `toolbar_groups`)
@@ -1106,6 +1639,115 @@ impl TakeoffMode {
         let action = Color32::from_rgb(0x1e, 0x48, 0xc8);
         let ink = Color32::from_rgb(0x17, 0x20, 0x2b);
         self.draw_compare(painter, sheet, at);
+        // "Pick lines" (cad-geom-ui.js drawCadGeom): the object under the pointer (2 px, dim) and the picked ones
+        // (3 px, with a light fill on a closed convex outline, 18 %) in the active item's colour
+        if self.tool == "cadgeom" && !self.geom.items.is_empty() {
+            let color = self
+                .item
+                .as_deref()
+                .and_then(|i| self.tk.item(i))
+                .and_then(|it| it.get("color"))
+                .and_then(Value::as_str)
+                .and_then(|c| crate::pdfview::hex_color(c, 1.0))
+                .unwrap_or(action);
+            let hit_id = if self.geom_box.is_none() {
+                self.cursor.and_then(|c| {
+                    let hit = cc_takeoff::cadgeom::hit_test(
+                        &self.geom.items,
+                        &json!({ "x": c[0], "y": c[1] }),
+                        self.upx(crate::takeoffedit::HIT),
+                    );
+                    if hit.is_null() { None } else { Some(jv::to_string(hit.get("id"))) }
+                })
+            } else {
+                None
+            };
+            for it in &self.geom.items {
+                let id = jv::to_string(it.get("id"));
+                let selected = self.geom.sel.iter().any(|s| *s == id);
+                let hover = !selected && hit_id.as_deref() == Some(id.as_str());
+                if !selected && !hover {
+                    continue;
+                }
+                let pts = cc_takeoff::model::pts_of(it.get("pts"));
+                let holes = cc_takeoff::model::holes_of(it.get("holes"));
+                let closed = it.get("closed").is_some_and(|v| jv::truthy(Some(v)));
+                let col = if hover { color.gamma_multiply(0.55) } else { color };
+                let stroke = if hover { egui::Stroke::new(2.0, col) } else { egui::Stroke::new(3.0, col) };
+                if selected && closed && holes.is_empty() && cc_takeoff::geom::is_convex(&cc_takeoff::geom::flatten(&pts, true)) {
+                    let mut fill = path(&pts, true);
+                    fill.pop();
+                    if fill.len() >= 3 {
+                        painter.add(egui::Shape::convex_polygon(fill, color.gamma_multiply(0.18), egui::Stroke::NONE));
+                    }
+                }
+                painter.add(egui::Shape::line(path(&pts, closed), stroke));
+                for h in &holes {
+                    painter.add(egui::Shape::line(path(h, true), stroke));
+                }
+            }
+        }
+        // the Path tool's overlay (pick-ui.js drawPick): the hover candidates (dashed; the hot one wide), the picked
+        // paths (solid, 85 %, with their vertices and the bridged gaps ringed) and the tolerance at the pointer
+        if self.tool == "path"
+            && let Some(ix) = self.path_ix.clone()
+        {
+            let action = Color32::from_rgb(0x1e, 0x48, 0xc8);
+            let flag = Color32::from_rgb(0xff, 0x7f, 0x0e);
+            let layer = Color32::from_rgb(0x5b, 0x66, 0x73);
+            let tol_r = (self.path.gap / self.px.max(1e-9)).max(3.0) as f32;
+            let pts_of = |path: &cc_takeoff::pickpath::Path| -> Vec<P> { cc_takeoff::pickpath::path_points(path, &ix) };
+            if self.path.staged.is_empty() || self.path_shift {
+                let hot_i = self.path.hi.min(self.path.hover.len().saturating_sub(1));
+                for (i, c) in self.path.hover.iter().enumerate() {
+                    let hot = i == hot_i;
+                    let mut pts: Vec<Pos2> = pts_of(c).iter().map(|p| at(p.x, p.y)).collect();
+                    if c.closed
+                        && let Some(f) = pts.first().copied()
+                    {
+                        pts.push(f);
+                    }
+                    let stroke = egui::Stroke::new(
+                        if hot { 3.0 } else { 1.5 },
+                        if hot { action.gamma_multiply(0.8) } else { action.gamma_multiply(0.3) },
+                    );
+                    painter.extend(egui::Shape::dashed_line(&pts, stroke, if hot { 8.0 } else { 3.0 }, if hot { 5.0 } else { 4.0 }));
+                }
+                if let Some(hot) = self.path.hover.get(hot_i)
+                    && !hot.closed
+                {
+                    let pts = pts_of(hot);
+                    for p in [pts.first(), pts.last()].into_iter().flatten() {
+                        painter.circle_stroke(at(p.x, p.y), tol_r, egui::Stroke::new(1.0, action.gamma_multiply(0.9)));
+                    }
+                }
+            }
+            for e in &self.path.staged {
+                let p3 = pts_of(&e.path);
+                let mut marks: Vec<Pos2> = p3.iter().map(|p| at(p.x, p.y)).collect();
+                if e.kind == "loop" && cc_takeoff::geom::is_convex(&p3) && marks.len() >= 3 {
+                    painter.add(egui::Shape::convex_polygon(marks.clone(), action.gamma_multiply(0.16), egui::Stroke::NONE));
+                }
+                if e.path.closed
+                    && let Some(f) = marks.first().copied()
+                {
+                    marks.push(f);
+                }
+                painter.add(egui::Shape::line(marks, egui::Stroke::new(4.0, action.gamma_multiply(0.85))));
+                if p3.len() <= 300 {
+                    for p in &p3 {
+                        let s = at(p.x, p.y);
+                        painter.rect_filled(egui::Rect::from_min_size(s - egui::vec2(2.5, 2.5), egui::vec2(5.0, 5.0)), 0.0, action);
+                    }
+                }
+                for g in &e.path.gaps {
+                    painter.circle_stroke(at(g.x, g.y), tol_r, egui::Stroke::new(2.0, flag));
+                }
+            }
+            if let Some(c) = self.cursor {
+                painter.circle_stroke(at(c[0], c[1]), tol_r, egui::Stroke::new(1.0, layer.gamma_multiply(0.8)));
+            }
+        }
         let drag = self.drag.as_ref().filter(|d| d.moved);
         for m0 in self.tk.marks() {
             if m0.get("sheet").and_then(Value::as_str) != Some(sheet) {

@@ -43,6 +43,9 @@ pub struct PdfFile {
     pub bookmarks_edited: bool,
     /// the file's `/MarkupCraftShell` extras (read from the Info entry; preserved on save)
     pub shell: Option<serde_json::Value>,
+    /// a DWG / DXF opened as sheets: the drawing's set (the CAD count / geometry / layer tools read its `cad`), with
+    /// `hash` set to the vector PDF's hash so marks planned from the set key the same sheets as the takeoff
+    pub cad: Option<serde_json::Value>,
 }
 
 impl PdfFile {
@@ -106,6 +109,7 @@ impl PdfFile {
             bookmarks,
             bookmarks_edited: false,
             shell,
+            cad: None,
         })
     }
 
@@ -273,6 +277,8 @@ pub struct PdfView {
     pub mode: &'static str,
     /// TakeoffCraft's takeoff of this plan set
     pub takeoff: crate::takeofftools::TakeoffMode,
+    /// TakeoffCraft's following of someone's view (`live-follow.js` attachFollow: Follow/Stop in the people list)
+    pub follow: cc_takeoff::live_follow::FollowTracker,
     /// MarkupCraft in a Studio Live session (markuplive.rs): Undo / Redo asked for (Some(redo)), what the session's can
     /// do, the Live button pressed
     pub live_on: bool,
@@ -280,6 +286,7 @@ pub struct PdfView {
     pub live_can: (bool, bool),
     pub want_live: bool,
     /// the Sheets list grouped by paper size (`ST.bySize`, sheet-list-ui.js)
+    /// the Sheets list grouped by paper size (TakeoffCraft 0.11, sheet-list-ui.js)
     pub by_size: bool,
     /// draw the markups over the sheet
     pub show_markups: bool,
@@ -333,7 +340,7 @@ pub struct PdfView {
     /// MarkupCraft's Issues panel state (markupissues.rs)
     pub issues: crate::markupissues::IssueState,
     /// who this window follows in a Live session (`attachFollow`'s tracker)
-    pub follow: cc_markup::live_follow::FollowTracker,
+    pub markup_follow: cc_markup::live_follow::FollowTracker,
     /// the split-view pane state (`viewports.rs`; `markup.split`)
     pub split: cc_markup::viewports::Split,
     /// MarkupCraft's Field tab (field-ui.js): the open record, filters and placing mode
@@ -358,6 +365,14 @@ pub(crate) fn page_size_of(p: &cc_io_takeoff::pdfread::PageInfo) -> cc_markup::p
     let turned = (p.rotate % 180.0) != 0.0;
     let (w, h) = if turned { (p.height, p.width) } else { (p.width, p.height) };
     cc_markup::pagesize::page_size(w, h, if p.user_unit > 0.0 { p.user_unit } else { 1.0 }, cc_markup::pagesize::DEFAULT_TOL_MM)
+}
+
+/// A page's paper size as TakeoffCraft reads it (pagesize.js): the rotation applied, the user unit and the 2 mm
+/// tolerance.
+pub(crate) fn takeoff_page_size_of(p: &cc_io_takeoff::pdfread::PageInfo) -> cc_takeoff::pagesize::PageSize {
+    let turned = (p.rotate % 180.0) != 0.0;
+    let (w, h) = if turned { (p.height, p.width) } else { (p.width, p.height) };
+    cc_takeoff::pagesize::page_size(w, h, if p.user_unit > 0.0 { p.user_unit } else { 1.0 }, cc_takeoff::pagesize::DEFAULT_TOL_MM)
 }
 
 /// The render scale for a zoom: half-octave steps (so small zooms do not re-render), capped by `MAX_SIDE`.
@@ -389,6 +404,7 @@ impl PdfView {
             tools: crate::markuptools::MarkupTools::default(),
             mode: "markup",
             takeoff,
+            follow: cc_takeoff::live_follow::FollowTracker::default(),
             live_on: false,
             live_req: None,
             live_can: (false, false),
@@ -424,7 +440,7 @@ impl PdfView {
             fdlg: None,
             batch: crate::markupbatch::BatchState::default(),
             issues,
-            follow: Default::default(),
+            markup_follow: Default::default(),
             split: Default::default(),
             field: crate::markupfield::FieldState::default(),
             tasks: crate::markuptasks::TasksState::default(),
@@ -451,6 +467,41 @@ impl PdfView {
         page_infos(&mut self.takeoff, &f);
         self.others.push(f);
         self.switch(self.others.len() - 1);
+        self.go(0);
+        Ok(())
+    }
+
+    /// TakeoffCraft's open of a DWG / DXF (0.7 TD.1, TD.6): the drawing's sheets are drawn as a vector PDF
+    /// (`cad_sheets_pdf`) and join the plan set as a file of their own, named by the CAD file. Its sheet labels are the
+    /// drawing's ("Model", "K-101"); marks, the marked PDF and the sheet list then work as on any plan set.
+    pub fn open_cad_file(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
+        let hash = pdfread::sha256_hex(bytes);
+        let set = cc_takeoff::cadset::open_cad_default(bytes, name, &hash)?;
+        let n = set.get("cad").and_then(|c| c.get("sheets")).and_then(serde_json::Value::as_array).map_or(0, Vec::len);
+        if n == 0 {
+            return Err(cc_takeoff::i18n::t("cad.warn.empty"));
+        }
+        let indexes: Vec<usize> = (0..n).collect();
+        let made = cc_io_takeoff::cadpdf::cad_sheets_pdf(&set, &indexes);
+        let labels = cc_io_takeoff::cadpdf::cad_sheet_labels(&set, &indexes);
+        let id = format!("f{}", self.file_seq.saturating_add(1));
+        let mut f = PdfFile::read(&id, name, &made.bytes, &mut self.store)?;
+        let pdf_hash = f.hash().to_string();
+        let mut set = set;
+        if let Some(o) = set.as_object_mut() {
+            o.insert("hash".into(), serde_json::Value::String(pdf_hash));
+        }
+        f.cad = Some(set);
+        self.file_seq = self.file_seq.saturating_add(1);
+        self.takeoff.add_file(f.hash(), name, bytes.len(), f.pages.len());
+        page_infos(&mut self.takeoff, &f);
+        for (i, label) in labels.iter().enumerate() {
+            if let Some(key) = f.page_keys.get(i) {
+                self.store.sheet_names.insert(key.clone(), cc_markup::model::SheetName { number: label.clone(), title: String::new() });
+            }
+        }
+        self.others.push(f);
+        self.switch(self.others.len().saturating_sub(1));
         self.go(0);
         Ok(())
     }
@@ -504,6 +555,31 @@ impl PdfView {
         self.takeoff.px = 1.0 / self.zoom;
         let tr = self.cur.pages.get(self.page).map_or([1.0, 0.0, 0.0, -1.0, 0.0, 0.0], |p| p.transform);
         self.takeoff.arc_sign = crate::markuparc::tkarc::handedness(&[tr[0], tr[1], tr[2], tr[3]]);
+        // the drawing's set for "Pick lines" (cad-geom-ui.js), collected when the sheet or layer panel changed
+        self.takeoff.geom_cad = self.cur.cad.clone().map(|s| (s, self.page));
+        if self.takeoff.tool == "cadgeom"
+            && let Some((set, idx)) = self.takeoff.geom_cad.clone()
+        {
+            let key = self.takeoff.sheet(idx);
+            self.takeoff.geom.refresh(&set, idx, &key);
+        }
+        // the takeoff's autosave document (takeoffcraft.js `autosave.doc` + its model change hook): the copy is written
+        // when the takeoff differs from its journal and the wait is due
+        let files: Vec<(String, f64)> = self.files().iter().map(|f| (f.name.clone(), f.bytes.len() as f64)).collect();
+        self.takeoff.autosave_tick(cc_clock::now_ms(), &files);
+    }
+
+    /// The open page's transform into screen pixels for a view whose rect starts at `view_min`: PDF user (x, y) →
+    /// screen. App-level overlays (the live presence) read it with the view's own rect; None without a page.
+    pub fn page_at(&self, view_min: egui::Pos2) -> Option<Box<dyn Fn(f64, f64) -> egui::Pos2 + '_>> {
+        let info = self.cur.pages.get(self.page)?;
+        let tr = info.transform;
+        let z = self.zoom;
+        let o = view_min + self.pan;
+        Some(Box::new(move |x, y| {
+            let (vx, vy) = pdfread::to_viewport(&tr, x, y);
+            o + Vec2::new((vx * z) as f32, (vy * z) as f32)
+        }))
     }
 
     /// Make one of the other files the open one (its first sheet).
@@ -558,17 +634,6 @@ impl PdfView {
         let tr = self.cur.pages.get(self.page).map_or([1.0, 0.0, 0.0, -1.0, 0.0, 0.0], |i| i.transform);
         let (x, y) = pdfread::to_viewport(&tr, p[0], p[1]);
         [x * self.zoom, y * self.zoom]
-    }
-
-    /// PDF user (x, y) → screen position (`page_at(view_min)` of the Takeoff view: page transform + pan/zoom).
-    pub fn page_at(&self, view_min: egui::Pos2) -> Option<Box<dyn Fn(f64, f64) -> egui::Pos2 + '_>> {
-        self.cur.pages.get(self.page)?;
-        let z = self.zoom;
-        let o = view_min + self.pan;
-        Some(Box::new(move |x, y| {
-            let q = self.screen_of([x, y]);
-            o + egui::Vec2::new((q[0] * z) as f32, (q[1] * z) as f32)
-        }))
     }
 
     /// Screen pixels (from the page's top-left) → PDF user space.
@@ -655,6 +720,21 @@ impl PdfView {
         self.fitted = false;
     }
 
+    /// `view.fit('width')` (viewer.js): the page across the view with the 16 px padding at the sides and the top,
+    /// the height left to scroll.
+    pub fn fit_width(&mut self) {
+        let Some(view) = self.view_size else {
+            self.fit();
+            return;
+        };
+        let (w, _) = self.size();
+        let z = ((f64::from(view.x) - 32.0) / w).clamp(ZOOM_MIN, ZOOM_MAX);
+        self.zoom = z;
+        let sw = w * z;
+        self.pan = Vec2::new(((f64::from(view.x) - sw) / 2.0) as f32, 16.0);
+        self.fitted = true;
+    }
+
     fn fit_to(&mut self, view: Vec2) {
         let (w, h) = self.size();
         let z = (f64::from(view.x) / w).min(f64::from(view.y) / h) * 0.95;
@@ -692,6 +772,10 @@ impl PdfView {
 
     /// The sheet list (page labels), with each page's paper size and the "By size" grouping (pagesize.js, 0.11).
     pub fn sheets(&mut self, ui: &mut egui::Ui, t: &Tokens) {
+        if self.mode == "takeoff" {
+            self.sheets_takeoff(ui, t);
+            return;
+        }
         if !self.store.markups.is_empty() {
             let label = format!("{} ({} / {})", t0("tab.list"), self.page_markups(), self.store.markups.len());
             if ui.checkbox(&mut self.show_markups, egui::RichText::new(label).color(t.text)).changed() {
@@ -767,6 +851,104 @@ impl PdfView {
                         );
                         if g.odd {
                             ui.label(egui::RichText::new(t0("psize.odd")).small().color(t.accent));
+                        }
+                    });
+                    for key in &g.keys {
+                        for r in rows.iter().filter(|r| &r.1 == key) {
+                            render_row(ui, r, &mut go_to);
+                        }
+                    }
+                }
+            } else {
+                for f in &files_meta {
+                    if several {
+                        ui.label(egui::RichText::new(&f.1).small().strong().family(crate::theme::bold_family()).color(t.text_dim));
+                    }
+                    for r in rows.iter().filter(|r| &r.0 == &f.0) {
+                        render_row(ui, r, &mut go_to);
+                    }
+                }
+            }
+        });
+        if let Some((id, i)) = go_to {
+            self.go_file(&id, i);
+        }
+    }
+
+    /// TakeoffCraft's sheet list: every row has the page's paper size (pagesize.js), and "By size" groups the set.
+    fn sheets_takeoff(&mut self, ui: &mut egui::Ui, t: &Tokens) {
+        if !self.store.markups.is_empty() {
+            let label = format!("{} ({} / {})", t0("tab.list"), self.page_markups(), self.store.markups.len());
+            if ui.checkbox(&mut self.show_markups, egui::RichText::new(label).color(t.text)).changed() {
+                self.tex = None;
+            }
+            ui.separator();
+        }
+        let mut by = self.by_size;
+        ui.horizontal_wrapped(|ui| {
+            ui.checkbox(&mut by, egui::RichText::new(cc_takeoff::i18n::t("psize.by")).small())
+                .on_hover_text(cc_takeoff::i18n::t("psize.by.title"));
+        });
+        self.by_size = by;
+        let mut go_to: Option<(String, usize)> = None;
+        let several = !self.others.is_empty();
+        let cur_id = self.cur.id.clone();
+        let cur_page = self.page;
+        type Row = (String, String, usize, String, cc_takeoff::pagesize::PageSize);
+        let mut files_meta: Vec<(String, String)> = Vec::new();
+        let mut rows: Vec<Row> = Vec::new();
+        {
+            let files = self.files();
+            for f in &files {
+                files_meta.push((f.id.clone(), f.name.clone()));
+                for i in 0..f.pages.len() {
+                    let label = f.title(&self.store, i);
+                    let key = f.page_keys.get(i).cloned().unwrap_or_default();
+                    let z = takeoff_page_size_of(&f.pages[i]);
+                    rows.push((f.id.clone(), key, i, label, z));
+                }
+            }
+        }
+        let by = self.by_size;
+        let tr = |key: &str, vars: &[(&str, String)]| crate::lang::t(&cc_takeoff::i18n::CATALOG, key, vars);
+        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            let render_row = |ui: &mut egui::Ui, r: &Row, go_to: &mut Option<(String, usize)>| {
+                let on = r.0 == cur_id && r.2 == cur_page;
+                if ui.selectable_label(on, egui::RichText::new(&r.3).color(t.text)).clicked() {
+                    *go_to = Some((r.0.clone(), r.2));
+                }
+                let custom = tr("psize.custom", &[]);
+                let name = r.4.name.map_or(custom.as_str(), |n| n);
+                let txt = cc_takeoff::pagesize::size_text(&r.4);
+                let short = txt.split(" (").next().unwrap_or(&txt).to_string();
+                ui.label(egui::RichText::new(format!("{name} · {short}")).small().color(t.text_dim));
+            };
+            if by {
+                let items: Vec<(String, Option<cc_takeoff::pagesize::PageSize>)> =
+                    rows.iter().map(|r| (r.1.clone(), Some(r.4.clone()))).collect();
+                for g in cc_takeoff::pagesize::group_by_size(&items) {
+                    let n = g.keys.len();
+                    let gz = cc_takeoff::pagesize::PageSize {
+                        w_mm: g.w_mm,
+                        h_mm: g.h_mm,
+                        w_in: g.w_mm / cc_takeoff::pagesize::IN,
+                        h_in: g.h_mm / cc_takeoff::pagesize::IN,
+                        ..Default::default()
+                    };
+                    let txt = cc_takeoff::pagesize::size_text(&gz);
+                    let short = txt.split(" (").next().unwrap_or(&txt).to_string();
+                    ui.horizontal_wrapped(|ui| {
+                        let custom = tr("psize.custom", &[]);
+                        ui.label(
+                            egui::RichText::new(g.name.unwrap_or(custom.as_str()))
+                                .strong()
+                                .family(crate::theme::bold_family())
+                                .color(t.text),
+                        );
+                        ui.label(egui::RichText::new(short).small().color(t.text_dim));
+                        ui.label(egui::RichText::new(tr("psize.group.n", &[("n", n.to_string())])).small().color(t.text_dim));
+                        if g.odd {
+                            ui.label(egui::RichText::new(tr("psize.odd", &[])).small().color(t.accent));
                         }
                     });
                     for key in &g.keys {
@@ -892,55 +1074,142 @@ impl PdfView {
                 self.takeoff.snap.hit = None;
             }
             crate::takeoffsnap::keys(self, ui);
-            if resp.drag_started_by(egui::PointerButton::Primary) {
-                // a corner (or an arc's middle) of the selected mark is grabbed where the press began
-                let at = ui.input(|i| i.pointer.press_origin()).or_else(|| resp.interact_pointer_pos());
-                self.takeoff.drag = match at {
-                    Some(o) if self.takeoff.tool == "select" && self.takeoff.paste.is_none() => {
-                        self.takeoff.handle_at(&key, self.to_pdf(origin, o))
-                    }
-                    _ => None,
-                };
+            // the Path tool's hover (pick-ui.js pickHover): the paths of the sheet's own linework under the pointer
+            if self.takeoff.tool == "path"
+                && let Some(c) = self.takeoff.cursor
+                && let Some(ix) = self.tk_snap_idx()
+            {
+                let tol = 8.0 / self.zoom;
+                self.takeoff.path_ix = Some(ix.clone());
+                self.takeoff.path_shift = shift;
+                self.takeoff.path_hover(&ix, cc_takeoff::geom::P::new(c[0], c[1]), tol);
             }
-            if self.takeoff.drag.is_some() && resp.dragged_by(egui::PointerButton::Primary) {
-                if let Some(p) = resp.interact_pointer_pos() {
+            if self.takeoff.tool == "cadgeom" {
+                // 0.7 TD.4: a click picks / unpicks the object under it; a drag boxes a window of objects
+                if resp.drag_started_by(egui::PointerButton::Primary) {
+                    if let Some(o) = ui.input(|i| i.pointer.press_origin()).or_else(|| resp.interact_pointer_pos()) {
+                        let q = self.to_pdf(origin, o);
+                        self.takeoff.geom_box = Some((q, q));
+                    }
+                } else if resp.dragged_by(egui::PointerButton::Primary) {
+                    if let (Some(p), Some((a, _))) = (resp.interact_pointer_pos(), self.takeoff.geom_box) {
+                        self.takeoff.geom_box = Some((a, self.to_pdf(origin, p)));
+                    }
+                } else if resp.drag_stopped() {
+                    if let Some((a, b)) = self.takeoff.geom_box.take() {
+                        let dx = (a[0] - b[0]) * self.zoom;
+                        let dy = (a[1] - b[1]) * self.zoom;
+                        if dx.hypot(dy) > 6.0 {
+                            self.takeoff.geom_window(&key, a, b, shift);
+                        } else {
+                            self.takeoff.click_mod(&key, a, shift);
+                        }
+                    }
+                } else if resp.clicked()
+                    && let Some(p) = resp.interact_pointer_pos()
+                {
                     let raw = self.to_pdf(origin, p);
                     let q = self.tk_point_for(raw, shift);
-                    self.takeoff.drag_to(q);
+                    self.takeoff.click_mod(&key, q, shift);
+                } else if resp.secondary_clicked() {
+                    self.takeoff.set_tool("select");
                 }
-            } else if resp.dragged() {
-                self.pan += resp.drag_delta();
-            }
-            if resp.drag_stopped() && self.takeoff.drag.is_some() {
-                self.takeoff.commit_drag();
-            } else if resp.double_clicked() {
-                if self.takeoff.mid.is_none() {
+            } else {
+                if resp.drag_started_by(egui::PointerButton::Primary) {
+                    // a corner (or an arc's middle) of the selected mark is grabbed where the press began
+                    let at = ui.input(|i| i.pointer.press_origin()).or_else(|| resp.interact_pointer_pos());
+                    self.takeoff.drag = match at {
+                        Some(o) if self.takeoff.tool == "select" && self.takeoff.paste.is_none() => {
+                            self.takeoff.handle_at(&key, self.to_pdf(origin, o))
+                        }
+                        _ => None,
+                    };
+                }
+                if self.takeoff.drag.is_some() && resp.dragged_by(egui::PointerButton::Primary) {
+                    if let Some(p) = resp.interact_pointer_pos() {
+                        let raw = self.to_pdf(origin, p);
+                        let q = self.tk_point_for(raw, shift);
+                        self.takeoff.drag_to(q);
+                    }
+                } else if resp.dragged() {
+                    self.pan += resp.drag_delta();
+                }
+                if resp.drag_stopped() && self.takeoff.drag.is_some() {
+                    self.takeoff.commit_drag();
+                } else if resp.double_clicked() {
+                    if self.takeoff.mid.is_none() {
+                        self.takeoff.finish(&key);
+                    }
+                } else if resp.clicked()
+                    && let Some(p) = resp.interact_pointer_pos()
+                {
+                    let raw = self.to_pdf(origin, p);
+                    let q = self.tk_point_for(raw, shift);
+                    if self.takeoff.tool == "path" {
+                        match self.tk_snap_idx() {
+                            Some(ix) => {
+                                let tol = 8.0 / self.zoom;
+                                self.takeoff.path_ix = Some(ix.clone());
+                                self.takeoff.path_shift = shift;
+                                self.takeoff.path_click(&ix, &key, cc_takeoff::geom::P::new(q[0], q[1]), tol, shift);
+                            }
+                            None => self.takeoff.message = cc_takeoff::i18n::t("sx.su880.nolines"),
+                        }
+                    } else {
+                        self.takeoff.click_mod(&key, q, shift);
+                    }
+                } else if resp.secondary_clicked() {
                     self.takeoff.finish(&key);
                 }
-            } else if resp.clicked()
-                && let Some(p) = resp.interact_pointer_pos()
-            {
-                let raw = self.to_pdf(origin, p);
-                let q = self.tk_point_for(raw, shift);
-                self.takeoff.click_mod(&key, q, shift);
-            } else if resp.secondary_clicked() {
-                self.takeoff.finish(&key);
             }
             if !ui.ctx().egui_wants_keyboard_input() && self.takeoff.snap.typein.is_none() {
-                let (enter, esc, e, r) = ui.input(|i| {
+                let (enter, esc, tab, bracket_open, bracket_close, e, r) = ui.input(|i| {
                     let plain = !i.modifiers.command && !i.modifiers.alt;
                     (
                         i.key_pressed(egui::Key::Enter),
                         i.key_pressed(egui::Key::Escape),
+                        i.key_pressed(egui::Key::Tab),
+                        i.key_pressed(egui::Key::OpenBracket),
+                        i.key_pressed(egui::Key::CloseBracket),
                         plain && i.key_pressed(egui::Key::E),
                         plain && i.key_pressed(egui::Key::R),
                     )
                 });
+                // the Path tool's keys (pick-ui.js pickKey): Tab cycles, [ ] step the tolerance, Enter adds, Esc clears
+                if self.takeoff.tool == "path" {
+                    if tab {
+                        self.takeoff.path_cycle();
+                    }
+                    if (bracket_open || bracket_close)
+                        && let Some(ix) = self.tk_snap_idx()
+                    {
+                        self.takeoff.path_step_gap(&ix, if bracket_close { 1.0 } else { -1.0 });
+                    }
+                    if enter && !self.takeoff.path.staged.is_empty() {
+                        if let Some(ix) = self.tk_snap_idx() {
+                            match self.takeoff.path_commit(&key, &ix) {
+                                Ok(n) if n > 0 => {
+                                    self.takeoff.message =
+                                        cc_takeoff::i18n::tf("sx.su880.added", &[("n", cc_takeoff::i18n::F::N(n as f64))]);
+                                }
+                                Ok(_) => {}
+                                Err(e) => self.takeoff.message = e,
+                            }
+                        }
+                    }
+                }
                 if enter && !self.takeoff.pts.is_empty() {
                     self.takeoff.finish(&key);
                 }
+                if enter && self.takeoff.tool == "cadgeom" {
+                    self.takeoff.add_geometry(&key);
+                }
                 if esc {
-                    self.takeoff.escape();
+                    if self.takeoff.tool == "path" && !self.takeoff.path.staged.is_empty() {
+                        self.takeoff.path_clear();
+                    } else {
+                        self.takeoff.escape();
+                    }
                 }
                 if e {
                     let d = !self.takeoff.deduct;
@@ -1018,7 +1287,11 @@ impl PdfView {
         }
         if !typing && !arc_back && ui.input(|i| i.key_pressed(egui::Key::Delete) || i.key_pressed(egui::Key::Backspace)) {
             if self.mode == "takeoff" {
-                if self.takeoff.mid.is_some() || !self.takeoff.pts.is_empty() {
+                if self.takeoff.tool == "path" && !self.takeoff.path.staged.is_empty() {
+                    if let Some(ix) = self.tk_snap_idx() {
+                        self.takeoff.path_trim(&ix);
+                    }
+                } else if self.takeoff.mid.is_some() || !self.takeoff.pts.is_empty() {
                     self.takeoff.drop_last_point();
                 } else {
                     let _ = self.takeoff.edit(&self.takeoff.cur_sheet.clone(), "delete");
@@ -1029,7 +1302,12 @@ impl PdfView {
         }
         if !typing && ui.input(|i| i.modifiers.command && (i.key_pressed(egui::Key::Z) || i.key_pressed(egui::Key::Y))) {
             let redo = ui.input(|i| i.modifiers.shift || i.key_pressed(egui::Key::Y));
-            if self.mode == "takeoff" {
+            // the Path tool's undo per segment (keys-ui.js: Ctrl+Z with picked segments trims the last one)
+            if self.mode == "takeoff" && !redo && self.takeoff.tool == "path" && !self.takeoff.path.staged.is_empty() {
+                if let Some(ix) = self.tk_snap_idx() {
+                    self.takeoff.path_trim(&ix);
+                }
+            } else if self.mode == "takeoff" {
                 self.takeoff.history(redo);
             } else {
                 self.history(redo);
@@ -1060,6 +1338,87 @@ impl PdfView {
                 if on {
                     let _ = self.takeoff.edit(&key, what);
                 }
+            }
+        }
+        // the single-key tool shortcuts (keys-ui.js): v select, l linear, a area, o circle, x cut-out, c count,
+        // s auto count — no modifier, not typing, no open type-in
+        if !typing && self.mode == "takeoff" && self.takeoff.snap.typein.is_none() && !ui.input(|i| i.modifiers.command || i.modifiers.alt)
+        {
+            let key = ui.input(|i| {
+                for (k, n) in [
+                    (egui::Key::V, "v"),
+                    (egui::Key::L, "l"),
+                    (egui::Key::A, "a"),
+                    (egui::Key::O, "o"),
+                    (egui::Key::P, "p"),
+                    (egui::Key::X, "x"),
+                    (egui::Key::C, "c"),
+                    (egui::Key::S, "s"),
+                ] {
+                    if i.key_pressed(k) {
+                        return Some(n);
+                    }
+                }
+                None
+            });
+            if let Some(tool) = key.and_then(cc_takeoff::keys_ui::tool_key) {
+                match tool {
+                    "select" => {
+                        self.takeoff.set_tool("select");
+                    }
+                    "linear" | "area" | "count" => {
+                        if self.takeoff.ensure_kind(tool) {
+                            self.takeoff.set_tool("draw");
+                        }
+                    }
+                    "circle" => {
+                        self.takeoff.set_tool("circle");
+                    }
+                    "path" => {
+                        self.takeoff.set_tool("path");
+                    }
+                    "cutout" => {
+                        self.takeoff.set_tool("cutout");
+                    }
+                    "autocount" => {
+                        if self.takeoff.ensure_kind("count") {
+                            self.takeoff.ac_tool = true;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            // f fits the page, +/=/- zoom about the view's centre, 3 toggles the 3D check view (keys-ui.js)
+            let (f, w, plus, minus, three) = ui.input(|i| {
+                // keys-ui.js reaches these only when no command/meta and no Alt is held (Ctrl+F, Alt+3 do nothing)
+                let plain = !i.modifiers.command && !i.modifiers.alt;
+                (
+                    plain && i.key_pressed(egui::Key::F),
+                    plain && i.key_pressed(egui::Key::W),
+                    plain && (i.key_pressed(egui::Key::Plus) || i.key_pressed(egui::Key::Equals)),
+                    plain && i.key_pressed(egui::Key::Minus),
+                    plain && i.key_pressed(egui::Key::Num3),
+                )
+            });
+            if f {
+                self.fit();
+            }
+            if w {
+                self.fit_width();
+            }
+            if plus || minus {
+                let factor = if plus { 1.25 } else { 0.8 };
+                let nz = (self.zoom * factor).clamp(ZOOM_MIN, ZOOM_MAX);
+                let k = (nz / self.zoom) as f32;
+                if let Some(vs) = self.view_size {
+                    let at = vs / 2.0;
+                    self.pan = at - (at - self.pan) * k;
+                }
+                self.zoom = nz;
+            }
+            if three {
+                let on = self.d3.is_none();
+                self.toggle3d(on);
             }
         }
         if !typing && self.mode != "takeoff" {
@@ -1350,9 +1709,62 @@ impl PdfView {
     pub fn takeoff_panel(&mut self, ui: &mut egui::Ui, t: &Tokens) {
         let key = self.takeoff.sheet(self.page);
         let uu = self.cur.pages.get(self.page).map_or(1.0, |p| p.user_unit);
-        self.takeoff.panel(ui, t, &key, uu);
+        let size = self.cur.pages.get(self.page).map(takeoff_page_size_of);
+        self.takeoff_cad_layers(ui, t);
+        self.takeoff.panel(ui, t, &key, uu, size.as_ref());
+        self.takeoff.geom_bar(ui, t, &key);
+        self.takeoff.recovery_window(ui, t);
+        self.takeoff.bids_row(ui, t);
+        self.signoff_row(ui, t);
         ui.separator();
         self.takeoff_compare_panel(ui, t);
+        self.bids_windows(ui.ctx(), t);
+        self.signoff_windows(ui.ctx(), t);
+        self.takeoff.takeoff_units_dialog(ui.ctx());
+        self.takeoff.carbon_dialog(ui.ctx(), t);
+        self.takeoff.supply_dialog(ui.ctx(), t);
+        self.takeoff.tagqty_dialog(ui.ctx(), t);
+        self.takeoff_cad_dialog(ui.ctx(), t);
+        if self.takeoff.supply.want_import {
+            self.takeoff.supply.want_import = false;
+            self.want_pick = Some("supply-import");
+        }
+        if self.takeoff.tagqty.want_pick {
+            self.takeoff.tagqty.want_pick = false;
+            self.want_pick = Some("tagqty-import");
+        }
+        if self.takeoff.want_quantities_pick {
+            self.takeoff.want_quantities_pick = false;
+            self.want_pick = Some("quantities-import");
+        }
+        if self.takeoff.supply.export.take().is_some() {
+            let state = self.takeoff.tk.state.clone();
+            let text = crate::takeoffsupply::order_csv(&state);
+            self.outbox.push(("supply-order.csv".into(), text.into_bytes()));
+        }
+        if self.takeoff.carbon.want_import {
+            self.takeoff.carbon.want_import = false;
+            self.want_pick = Some("carbon-import");
+        }
+        if let Some(kind) = self.takeoff.carbon.export.take() {
+            let state = self.takeoff.tk.state.clone();
+            let est = cc_takeoff::model::base_estimate(&state).to_json();
+            let items = cc_takeoff::jv::arr(state.get("items")).cloned().unwrap_or_default();
+            if kind == "factors" {
+                let rows = cc_takeoff::carbon::table_of(state.get("carbon"));
+                let json = cc_takeoff::carbon_factors::table_json(&rows);
+                self.outbox.push(("carbon-factors.json".into(), json.into_bytes()));
+            } else if kind == "csv" {
+                let res = cc_takeoff::carbon::calc_carbon(&est, &items, state.get("carbon"));
+                let csv = cc_takeoff::carbon::carbon_csv(&res, None);
+                self.outbox.push(("carbon.csv".into(), csv.into_bytes()));
+            } else {
+                let pr = cc_takeoff::carbon::price_rows(&est, &items);
+                let rows = pr.get("rows").and_then(|v| v.as_array()).cloned().unwrap_or_default();
+                let csv = cc_takeoff::carbon::price_table_csv(&rows);
+                self.outbox.push(("price-table.csv".into(), csv.into_bytes()));
+            }
+        }
         if std::mem::take(&mut self.takeoff.want_3d) {
             let on = self.d3.is_none();
             self.toggle3d(on);

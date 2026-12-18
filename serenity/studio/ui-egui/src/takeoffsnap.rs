@@ -42,6 +42,11 @@ pub struct SnapState {
 }
 
 impl PdfView {
+    /// The open sheet's snap index (loadSnap), for the Path tool (`pick-ui.js`'s `pickIdx`).
+    pub(crate) fn tk_snap_idx(&mut self) -> Option<Arc<SnapIndex>> {
+        self.tk_load_snap()
+    }
+
     /// loadSnap: the open sheet's linework, read once (a sheet cut at the segment cap says so).
     fn tk_load_snap(&mut self) -> Option<Arc<SnapIndex>> {
         let key = self.takeoff.cur_sheet.clone();

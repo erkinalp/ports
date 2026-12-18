@@ -1,0 +1,390 @@
+{
+ "sheet0": {
+  "list": [
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      300,
+      150
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      300,
+      150
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      300,
+      150
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      100,
+      50
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      500,
+      450
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      300,
+      10
+     ]
+    ]
+   }
+  ],
+  "already": 0,
+  "stacked": 2,
+  "unplaced": 2
+ },
+ "sheet1": {
+  "list": [
+   {
+    "sheet": "cadmarkhash:1",
+    "pts": [
+     [
+      460,
+      290
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:1",
+    "pts": [
+     [
+      460,
+      290
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:1",
+    "pts": [
+     [
+      460,
+      290
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:1",
+    "pts": [
+     [
+      527.9339812323125,
+      173.94896965036335
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:1",
+    "pts": [
+     [
+      40,
+      80
+     ]
+    ]
+   }
+  ],
+  "already": 0,
+  "stacked": 2,
+  "unplaced": 3
+ },
+ "drawing": {
+  "list": [
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      300,
+      150
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      300,
+      150
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      300,
+      150
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      100,
+      50
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      500,
+      450
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      300,
+      10
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:1",
+    "pts": [
+     [
+      40,
+      80
+     ]
+    ]
+   }
+  ],
+  "already": 0,
+  "stacked": 2,
+  "unplaced": 1
+ },
+ "existingSheet0": {
+  "list": [
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      300,
+      150
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      100,
+      50
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      500,
+      450
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      300,
+      10
+     ]
+    ]
+   }
+  ],
+  "already": 3,
+  "stacked": 0,
+  "unplaced": 1
+ },
+ "existingSheet1": {
+  "list": [
+   {
+    "sheet": "cadmarkhash:1",
+    "pts": [
+     [
+      460,
+      290
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:1",
+    "pts": [
+     [
+      460,
+      290
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:1",
+    "pts": [
+     [
+      527.9339812323125,
+      173.94896965036335
+     ]
+    ]
+   }
+  ],
+  "already": 2,
+  "stacked": 1,
+  "unplaced": 3
+ },
+ "existingOne": {
+  "list": [
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      300,
+      150
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      300,
+      150
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      100,
+      50
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      500,
+      450
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:0",
+    "pts": [
+     [
+      300,
+      10
+     ]
+    ]
+   },
+   {
+    "sheet": "cadmarkhash:1",
+    "pts": [
+     [
+      40,
+      80
+     ]
+    ]
+   }
+  ],
+  "already": 1,
+  "stacked": 1,
+  "unplaced": 1
+ },
+ "keyed": {
+  "list": [
+   {
+    "sheet": "k0",
+    "pts": [
+     [
+      300,
+      150
+     ]
+    ]
+   },
+   {
+    "sheet": "k0",
+    "pts": [
+     [
+      300,
+      150
+     ]
+    ]
+   },
+   {
+    "sheet": "k0",
+    "pts": [
+     [
+      300,
+      150
+     ]
+    ]
+   },
+   {
+    "sheet": "k0",
+    "pts": [
+     [
+      100,
+      50
+     ]
+    ]
+   },
+   {
+    "sheet": "k0",
+    "pts": [
+     [
+      500,
+      450
+     ]
+    ]
+   },
+   {
+    "sheet": "k0",
+    "pts": [
+     [
+      300,
+      10
+     ]
+    ]
+   }
+  ],
+  "already": 0,
+  "stacked": 2,
+  "unplaced": 2
+ },
+ "noSheet": {
+  "list": [],
+  "already": 0,
+  "stacked": 0,
+  "unplaced": 8
+ }
+}

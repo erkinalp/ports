@@ -1,0 +1,2645 @@
+{
+ "defaults": {
+  "by": "type",
+  "units": "metric",
+  "name": "Tower 60 percent",
+  "filter": "",
+  "rows": [
+   "mt:wall:basic-wall:8dcd791dd875",
+   "mt:floor:floor:fc323229ccb8",
+   "mt:door:door:7b1456abc4ba",
+   "mt:window:window:80ba8f4bcd2d",
+   "mt:pipe:pipe:a55cf86fa60d",
+   "mt:room:office:18ca0c44f6e3",
+   "mt:furniture:chair:c0ab49b2ecb8"
+  ],
+  "pick": [
+   "mt:wall:basic-wall:8dcd791dd875",
+   "mt:floor:floor:fc323229ccb8",
+   "mt:door:door:7b1456abc4ba",
+   "mt:window:window:80ba8f4bcd2d",
+   "mt:pipe:pipe:a55cf86fa60d",
+   "mt:room:office:18ca0c44f6e3",
+   "mt:furniture:chair:c0ab49b2ecb8"
+  ],
+  "touched": false,
+  "sel": null,
+  "show3d": true
+ },
+ "body": [
+  {
+   "head": "mt.group.wall"
+  },
+  {
+   "id": "mt:wall:basic-wall:8dcd791dd875",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Basic Wallmt.row.file",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "2",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "15 m",
+     "kind": "length",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "42 m² *",
+     "kind": "side",
+     "title": null,
+     "part": "mt.note.rough|{\"n\":1}"
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "0.6 m³ *",
+     "kind": "volume",
+     "title": null,
+     "part": "mt.note.some|{\"n\":1,\"of\":2} mt.note.open|{\"n\":1}"
+    }
+   ]
+  },
+  {
+   "head": "mt.group.floor"
+  },
+  {
+   "id": "mt:floor:floor:fc323229ccb8",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Floor",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "1",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "20 m²",
+     "kind": "plan",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "4 m³",
+     "kind": "volume",
+     "title": null,
+     "part": null
+    }
+   ]
+  },
+  {
+   "head": "mt.group.door"
+  },
+  {
+   "id": "mt:door:door:7b1456abc4ba",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Door",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "1",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    }
+   ]
+  },
+  {
+   "head": "mt.group.window"
+  },
+  {
+   "id": "mt:window:window:80ba8f4bcd2d",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Window",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "1",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    }
+   ]
+  },
+  {
+   "head": "mt.group.pipe"
+  },
+  {
+   "id": "mt:pipe:pipe:a55cf86fa60d",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Pipe",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "1",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "3 m",
+     "kind": "length",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    }
+   ]
+  },
+  {
+   "head": "mt.group.room"
+  },
+  {
+   "id": "mt:room:office:18ca0c44f6e3",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Office",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "1",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "15 m²",
+     "kind": "plan",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "30 m³",
+     "kind": "volume",
+     "title": null,
+     "part": null
+    }
+   ]
+  },
+  {
+   "head": "Furniture"
+  },
+  {
+   "id": "mt:furniture:chair:c0ab49b2ecb8",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Chairmt.row.boxes|{\"n\":1,\"of\":1}",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "1",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    }
+   ]
+  }
+ ],
+ "bodySelected": [
+  {
+   "head": "mt.group.wall"
+  },
+  {
+   "id": "mt:wall:basic-wall:8dcd791dd875",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Basic Wallmt.row.file",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "2",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "15 m",
+     "kind": "length",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "42 m² *",
+     "kind": "side",
+     "title": null,
+     "part": "mt.note.rough|{\"n\":1}"
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "0.6 m³ *",
+     "kind": "volume",
+     "title": null,
+     "part": "mt.note.some|{\"n\":1,\"of\":2} mt.note.open|{\"n\":1}"
+    }
+   ]
+  },
+  {
+   "head": "mt.group.floor"
+  },
+  {
+   "id": "mt:floor:floor:fc323229ccb8",
+   "cls": "mt-sel",
+   "aria": "true",
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Floor",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "1",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "20 m²",
+     "kind": "plan",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "4 m³",
+     "kind": "volume",
+     "title": null,
+     "part": null
+    }
+   ]
+  },
+  {
+   "head": "mt.group.door"
+  },
+  {
+   "id": "mt:door:door:7b1456abc4ba",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Door",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "1",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    }
+   ]
+  },
+  {
+   "head": "mt.group.window"
+  },
+  {
+   "id": "mt:window:window:80ba8f4bcd2d",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Window",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "1",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    }
+   ]
+  },
+  {
+   "head": "mt.group.pipe"
+  },
+  {
+   "id": "mt:pipe:pipe:a55cf86fa60d",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Pipe",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "1",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "3 m",
+     "kind": "length",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    }
+   ]
+  },
+  {
+   "head": "mt.group.room"
+  },
+  {
+   "id": "mt:room:office:18ca0c44f6e3",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Office",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "1",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "15 m²",
+     "kind": "plan",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "30 m³",
+     "kind": "volume",
+     "title": null,
+     "part": null
+    }
+   ]
+  },
+  {
+   "head": "Furniture"
+  },
+  {
+   "id": "mt:furniture:chair:c0ab49b2ecb8",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Chairmt.row.boxes|{\"n\":1,\"of\":1}",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "1",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    }
+   ]
+  }
+ ],
+ "kindUnits": {
+  "metric": {
+   "count": [
+    "EA",
+    1
+   ],
+   "length": [
+    "m",
+    1
+   ],
+   "side": [
+    "m²",
+    1
+   ],
+   "plan": [
+    "m²",
+    1
+   ],
+   "slope": [
+    "m²",
+    1
+   ],
+   "volume": [
+    "m³",
+    1
+   ]
+  },
+  "imperial": {
+   "count": [
+    "EA",
+    1
+   ],
+   "length": [
+    "LF",
+    3.280839895013123
+   ],
+   "side": [
+    "SF",
+    10.763910416709722
+   ],
+   "plan": [
+    "SF",
+    10.763910416709722
+   ],
+   "slope": [
+    "SF",
+    10.763910416709722
+   ],
+   "volume": [
+    "CY",
+    1.3079506193143922
+   ]
+  }
+ },
+ "by": [
+  "class",
+  "type",
+  "level",
+  "material",
+  "layer",
+  "size"
+ ],
+ "maxItems": 500,
+ "file": {
+  "format": "cadcraft-quantities",
+  "version": 1,
+  "app": "Model",
+  "project": "Tower 60 percent",
+  "items": [
+   {
+    "key": "mt:wall:basic-wall:8dcd791dd875:count",
+    "name": "mt.group.wall: Basic Wall: mt.kind.count",
+    "unit": "EA",
+    "qty": 2,
+    "note": "mt.note.count|{\"n\":2}"
+   },
+   {
+    "key": "mt:wall:basic-wall:8dcd791dd875:length",
+    "name": "mt.group.wall: Basic Wall: mt.kind.length",
+    "unit": "m",
+    "qty": 15,
+    "note": "mt.note.all|{\"n\":2} mt.note.shape"
+   },
+   {
+    "key": "mt:wall:basic-wall:8dcd791dd875:side",
+    "name": "mt.group.wall: Basic Wall: mt.kind.side",
+    "unit": "m²",
+    "qty": 42,
+    "note": "mt.note.all|{\"n\":2} mt.note.shape mt.note.rough|{\"n\":1}"
+   },
+   {
+    "key": "mt:wall:basic-wall:8dcd791dd875:volume",
+    "name": "mt.group.wall: Basic Wall: mt.kind.volume",
+    "unit": "m³",
+    "qty": 0.6,
+    "note": "mt.note.some|{\"n\":1,\"of\":2} mt.note.file mt.note.open|{\"n\":1}"
+   },
+   {
+    "key": "mt:floor:floor:fc323229ccb8:count",
+    "name": "mt.group.floor: Floor: mt.kind.count",
+    "unit": "EA",
+    "qty": 1,
+    "note": "mt.note.count|{\"n\":1}"
+   },
+   {
+    "key": "mt:floor:floor:fc323229ccb8:plan",
+    "name": "mt.group.floor: Floor: mt.kind.plan",
+    "unit": "m²",
+    "qty": 20,
+    "note": "mt.note.all|{\"n\":1} mt.note.shape"
+   },
+   {
+    "key": "mt:floor:floor:fc323229ccb8:volume",
+    "name": "mt.group.floor: Floor: mt.kind.volume",
+    "unit": "m³",
+    "qty": 4,
+    "note": "mt.note.all|{\"n\":1} mt.note.shape"
+   },
+   {
+    "key": "mt:door:door:7b1456abc4ba:count",
+    "name": "mt.group.door: Door: mt.kind.count",
+    "unit": "EA",
+    "qty": 1,
+    "note": "mt.note.count|{\"n\":1}"
+   },
+   {
+    "key": "mt:window:window:80ba8f4bcd2d:count",
+    "name": "mt.group.window: Window: mt.kind.count",
+    "unit": "EA",
+    "qty": 1,
+    "note": "mt.note.count|{\"n\":1}"
+   },
+   {
+    "key": "mt:pipe:pipe:a55cf86fa60d:count",
+    "name": "mt.group.pipe: Pipe: mt.kind.count",
+    "unit": "EA",
+    "qty": 1,
+    "note": "mt.note.count|{\"n\":1}"
+   },
+   {
+    "key": "mt:pipe:pipe:a55cf86fa60d:length",
+    "name": "mt.group.pipe: Pipe: mt.kind.length",
+    "unit": "m",
+    "qty": 3,
+    "note": "mt.note.all|{\"n\":1} mt.note.shape"
+   },
+   {
+    "key": "mt:room:office:18ca0c44f6e3:count",
+    "name": "mt.group.room: Office: mt.kind.count",
+    "unit": "EA",
+    "qty": 1,
+    "note": "mt.note.count|{\"n\":1}"
+   },
+   {
+    "key": "mt:room:office:18ca0c44f6e3:plan",
+    "name": "mt.group.room: Office: mt.kind.plan",
+    "unit": "m²",
+    "qty": 15,
+    "note": "mt.note.all|{\"n\":1} mt.note.shape"
+   },
+   {
+    "key": "mt:room:office:18ca0c44f6e3:volume",
+    "name": "mt.group.room: Office: mt.kind.volume",
+    "unit": "m³",
+    "qty": 30,
+    "note": "mt.note.all|{\"n\":1} mt.note.shape"
+   },
+   {
+    "key": "mt:furniture:chair:c0ab49b2ecb8:count",
+    "name": "Furniture: Chair: mt.kind.count",
+    "unit": "EA",
+    "qty": 1,
+    "note": "mt.note.count|{\"n\":1} mt.note.boxes|{\"n\":1}"
+   }
+  ]
+ },
+ "saved": [
+  {
+   "name": "Tower-60-percent-takeoff.csv",
+   "text": "mt.col.category,mt.col.type,mt.col.size,mt.col.level,mt.col.count,mt.col.length (m),mt.col.side (m²),mt.col.plan (m²),mt.col.slope (m²),mt.col.volume (m³)\r\nmt.group.wall,Basic Wall,,,2,15,42,,,0.6\r\nmt.group.floor,Floor,,,1,,,20,,4\r\nmt.group.door,Door,,,1,,,,,\r\nmt.group.window,Window,,,1,,,,,\r\nmt.group.pipe,Pipe,,,1,3,,,,\r\nmt.group.room,Office,,,1,,,15,,30\r\nFurniture,Chair,,,1,,,,,\r\n",
+   "mime": "text/csv;charset=utf-8"
+  },
+  {
+   "name": "Tower-60-percent-openings.csv",
+   "text": "mt.col.category,mt.col.type,mt.col.level,mt.col.width (mm),mt.col.height (mm),mt.col.count\r\nmt.group.door,Door,L1,900,2100,1\r\nmt.group.window,Window,L2,1200,1500,1\r\n",
+   "mime": "text/csv;charset=utf-8"
+  }
+ ],
+ "paintOne": {
+  "colors": [
+   [
+    "e1",
+    [
+     0.793,
+     0.28700000000000003,
+     0.28700000000000003
+    ]
+   ],
+   [
+    "e2",
+    [
+     0.793,
+     0.28700000000000003,
+     0.28700000000000003
+    ]
+   ]
+  ],
+  "hidden": [
+   "e3",
+   "e4",
+   "e5",
+   "e6",
+   "e7"
+  ],
+  "lit": [
+   "e1",
+   "e2"
+  ]
+ },
+ "renderLog": [
+  [
+   "mt.group.wall",
+   null
+  ],
+  [
+   "mt.kind.count",
+   null
+  ],
+  [
+   "mt.note.count",
+   {
+    "n": 2
+   }
+  ],
+  [
+   "mt.note.all",
+   {
+    "n": 2
+   }
+  ],
+  [
+   "mt.note.shape",
+   null
+  ],
+  [
+   "mt.kind.length",
+   null
+  ],
+  [
+   "mt.note.all",
+   {
+    "n": 2
+   }
+  ],
+  [
+   "mt.note.shape",
+   null
+  ],
+  [
+   "mt.note.rough",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.kind.side",
+   null
+  ],
+  [
+   "mt.note.some",
+   {
+    "n": 1,
+    "of": 2
+   }
+  ],
+  [
+   "mt.note.file",
+   null
+  ],
+  [
+   "mt.note.open",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.kind.volume",
+   null
+  ],
+  [
+   "mt.group.wall",
+   null
+  ],
+  [
+   "mt.pick.row",
+   {
+    "name": "Basic Wall"
+   }
+  ],
+  [
+   "mt.row.file",
+   null
+  ],
+  [
+   "mt.note.rough",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.note.some",
+   {
+    "n": 1,
+    "of": 2
+   }
+  ],
+  [
+   "mt.note.open",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.group.floor",
+   null
+  ],
+  [
+   "mt.pick.row",
+   {
+    "name": "Floor"
+   }
+  ],
+  [
+   "mt.group.door",
+   null
+  ],
+  [
+   "mt.pick.row",
+   {
+    "name": "Door"
+   }
+  ],
+  [
+   "mt.group.window",
+   null
+  ],
+  [
+   "mt.pick.row",
+   {
+    "name": "Window"
+   }
+  ],
+  [
+   "mt.group.pipe",
+   null
+  ],
+  [
+   "mt.pick.row",
+   {
+    "name": "Pipe"
+   }
+  ],
+  [
+   "mt.group.room",
+   null
+  ],
+  [
+   "mt.pick.row",
+   {
+    "name": "Office"
+   }
+  ],
+  [
+   "mt.pick.row",
+   {
+    "name": "Chair"
+   }
+  ],
+  [
+   "mt.row.boxes",
+   {
+    "n": 1,
+    "of": 1
+   }
+  ],
+  [
+   "mt.pick.all",
+   null
+  ],
+  [
+   "mt.col.type",
+   null
+  ],
+  [
+   "mt.col.count",
+   null
+  ],
+  [
+   "mt.col.length",
+   null
+  ],
+  [
+   "mt.col.side",
+   null
+  ],
+  [
+   "mt.col.plan",
+   null
+  ],
+  [
+   "mt.col.slope",
+   null
+  ],
+  [
+   "mt.col.volume",
+   null
+  ],
+  [
+   "mt.summary",
+   {
+    "file": "Tower 60 percent.rvt",
+    "n": 7,
+    "rooms": 1,
+    "levels": 2,
+    "schema": "IFC4"
+   }
+  ],
+  [
+   "mt.rvt.note",
+   {
+    "release": "2024",
+    "n": 8,
+    "boxes": 3
+   }
+  ],
+  [
+   "mt.boxes.note",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.openings.note",
+   null
+  ],
+  [
+   "mt.name",
+   null
+  ],
+  [
+   "mt.by",
+   null
+  ],
+  [
+   "mt.by.class",
+   null
+  ],
+  [
+   "mt.by.type",
+   null
+  ],
+  [
+   "mt.by.level",
+   null
+  ],
+  [
+   "mt.by.material",
+   null
+  ],
+  [
+   "mt.by.layer",
+   null
+  ],
+  [
+   "mt.by.size",
+   null
+  ],
+  [
+   "mt.units",
+   null
+  ],
+  [
+   "mt.units.imperial",
+   null
+  ],
+  [
+   "mt.units.metric",
+   null
+  ],
+  [
+   "mt.filter",
+   null
+  ],
+  [
+   "mt.name.help",
+   null
+  ],
+  [
+   "mt.view.show",
+   null
+  ],
+  [
+   "mt.view.cap",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.group.wall",
+   null
+  ],
+  [
+   "mt.view.lit",
+   {
+    "name": "mt.group.wall: Basic Wall",
+    "n": 2
+   }
+  ],
+  [
+   "mt.how",
+   null
+  ],
+  [
+   "mt.compare",
+   {
+    "added": 0,
+    "updated": 3,
+    "same": 1
+   }
+  ],
+  [
+   "mt.compare.change",
+   {
+    "name": "mt.group.wall: Basic Wall: mt.kind.length",
+    "from": "16 m",
+    "to": "15 m"
+   }
+  ],
+  [
+   "mt.compare.change",
+   {
+    "name": "mt.group.wall: Basic Wall: mt.kind.side",
+    "from": "43 m²",
+    "to": "42 m²"
+   }
+  ],
+  [
+   "mt.compare.change",
+   {
+    "name": "mt.group.wall: Basic Wall: mt.kind.volume",
+    "from": "1.6 m³",
+    "to": "0.6 m³"
+   }
+  ],
+  [
+   "mt.compare.gone",
+   {
+    "n": 17
+   }
+  ],
+  [
+   "mt.more",
+   {
+    "n": 9
+   }
+  ],
+  [
+   "mt.count",
+   {
+    "n": 4,
+    "rows": 1
+   }
+  ],
+  [
+   "mt.csv",
+   null
+  ],
+  [
+   "mt.csv.openings",
+   null
+  ],
+  [
+   "mt.add",
+   null
+  ],
+  [
+   "mt.close",
+   null
+  ]
+ ],
+ "paintTwo": {
+  "colors": [
+   [
+    "e1",
+    [
+     0.793,
+     0.28700000000000003,
+     0.28700000000000003
+    ]
+   ],
+   [
+    "e2",
+    [
+     0.793,
+     0.28700000000000003,
+     0.28700000000000003
+    ]
+   ],
+   [
+    "e6",
+    [
+     0.4130952,
+     0.793,
+     0.28700000000000003
+    ]
+   ]
+  ],
+  "hidden": [
+   "e3",
+   "e4",
+   "e5",
+   "e7"
+  ],
+  "lit": null
+ },
+ "selRowDefault": null,
+ "selectClearsFilter": {
+  "filter": "",
+  "sel": "mt:wall:basic-wall:8dcd791dd875"
+ },
+ "selectNull": {
+  "sel": null
+ },
+ "pickPartType": [
+  "mt:wall:basic-wall:8dcd791dd875"
+ ],
+ "pickPartMissing": [
+  null
+ ],
+ "materialRows": [
+  "mt:wall:gypsum-board:e9bc702cc9aa",
+  "mt:wall:gypsum-board-studs:49322c825a84",
+  "mt:wall:insulation:9cc582bf41ca",
+  "mt:wall:studs:8d6aa3a0ec64",
+  "mt:floor:concrete:19fc366c9893",
+  "mt:door:all:2228c059ecff",
+  "mt:window:all:43915b653f96",
+  "mt:pipe:all:47d651e916de",
+  "mt:room:all:367ca9fa353e",
+  "mt:furniture:all:f64bd653f9bc"
+ ],
+ "pickPartMaterial": {
+  "seq": [
+   "mt:wall:gypsum-board:e9bc702cc9aa",
+   "mt:wall:insulation:9cc582bf41ca",
+   "mt:wall:studs:8d6aa3a0ec64",
+   "mt:wall:gypsum-board:e9bc702cc9aa"
+  ],
+  "sel": "mt:wall:gypsum-board:e9bc702cc9aa"
+ },
+ "emptyFile": null,
+ "emptyAdd": null,
+ "touchedAfterRender": false,
+ "imperial": {
+  "units": "imperial",
+  "name": "Tower",
+  "show3d": false
+ },
+ "imperialLog": [
+  [
+   "mt.group.wall",
+   null
+  ],
+  [
+   "mt.kind.count",
+   null
+  ],
+  [
+   "mt.note.count",
+   {
+    "n": 2
+   }
+  ],
+  [
+   "mt.note.all",
+   {
+    "n": 2
+   }
+  ],
+  [
+   "mt.note.shape",
+   null
+  ],
+  [
+   "mt.kind.length",
+   null
+  ],
+  [
+   "mt.note.all",
+   {
+    "n": 2
+   }
+  ],
+  [
+   "mt.note.shape",
+   null
+  ],
+  [
+   "mt.note.rough",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.kind.side",
+   null
+  ],
+  [
+   "mt.note.some",
+   {
+    "n": 1,
+    "of": 2
+   }
+  ],
+  [
+   "mt.note.file",
+   null
+  ],
+  [
+   "mt.note.open",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.kind.volume",
+   null
+  ],
+  [
+   "mt.group.floor",
+   null
+  ],
+  [
+   "mt.kind.count",
+   null
+  ],
+  [
+   "mt.note.count",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.note.all",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.note.shape",
+   null
+  ],
+  [
+   "mt.kind.plan",
+   null
+  ],
+  [
+   "mt.note.all",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.note.shape",
+   null
+  ],
+  [
+   "mt.kind.volume",
+   null
+  ],
+  [
+   "mt.group.door",
+   null
+  ],
+  [
+   "mt.kind.count",
+   null
+  ],
+  [
+   "mt.note.count",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.group.window",
+   null
+  ],
+  [
+   "mt.kind.count",
+   null
+  ],
+  [
+   "mt.note.count",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.group.pipe",
+   null
+  ],
+  [
+   "mt.kind.count",
+   null
+  ],
+  [
+   "mt.note.count",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.note.all",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.note.shape",
+   null
+  ],
+  [
+   "mt.kind.length",
+   null
+  ],
+  [
+   "mt.group.room",
+   null
+  ],
+  [
+   "mt.kind.count",
+   null
+  ],
+  [
+   "mt.note.count",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.note.all",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.note.shape",
+   null
+  ],
+  [
+   "mt.kind.plan",
+   null
+  ],
+  [
+   "mt.note.all",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.note.shape",
+   null
+  ],
+  [
+   "mt.kind.volume",
+   null
+  ],
+  [
+   "mt.kind.count",
+   null
+  ],
+  [
+   "mt.note.count",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.note.boxes",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.group.wall",
+   null
+  ],
+  [
+   "mt.pick.row",
+   {
+    "name": "Basic Wall"
+   }
+  ],
+  [
+   "mt.row.file",
+   null
+  ],
+  [
+   "mt.note.rough",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.note.some",
+   {
+    "n": 1,
+    "of": 2
+   }
+  ],
+  [
+   "mt.note.open",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.group.floor",
+   null
+  ],
+  [
+   "mt.pick.row",
+   {
+    "name": "Floor"
+   }
+  ],
+  [
+   "mt.group.door",
+   null
+  ],
+  [
+   "mt.pick.row",
+   {
+    "name": "Door"
+   }
+  ],
+  [
+   "mt.group.window",
+   null
+  ],
+  [
+   "mt.pick.row",
+   {
+    "name": "Window"
+   }
+  ],
+  [
+   "mt.group.pipe",
+   null
+  ],
+  [
+   "mt.pick.row",
+   {
+    "name": "Pipe"
+   }
+  ],
+  [
+   "mt.group.room",
+   null
+  ],
+  [
+   "mt.pick.row",
+   {
+    "name": "Office"
+   }
+  ],
+  [
+   "mt.pick.row",
+   {
+    "name": "Chair"
+   }
+  ],
+  [
+   "mt.row.boxes",
+   {
+    "n": 1,
+    "of": 1
+   }
+  ],
+  [
+   "mt.pick.all",
+   null
+  ],
+  [
+   "mt.col.type",
+   null
+  ],
+  [
+   "mt.col.count",
+   null
+  ],
+  [
+   "mt.col.length",
+   null
+  ],
+  [
+   "mt.col.side",
+   null
+  ],
+  [
+   "mt.col.plan",
+   null
+  ],
+  [
+   "mt.col.slope",
+   null
+  ],
+  [
+   "mt.col.volume",
+   null
+  ],
+  [
+   "mt.summary",
+   {
+    "file": "Tower.ifc",
+    "n": 7,
+    "rooms": 1,
+    "levels": 2,
+    "schema": "IFC4"
+   }
+  ],
+  [
+   "mt.boxes.note",
+   {
+    "n": 1
+   }
+  ],
+  [
+   "mt.name",
+   null
+  ],
+  [
+   "mt.by",
+   null
+  ],
+  [
+   "mt.by.class",
+   null
+  ],
+  [
+   "mt.by.type",
+   null
+  ],
+  [
+   "mt.by.level",
+   null
+  ],
+  [
+   "mt.by.material",
+   null
+  ],
+  [
+   "mt.by.layer",
+   null
+  ],
+  [
+   "mt.by.size",
+   null
+  ],
+  [
+   "mt.units",
+   null
+  ],
+  [
+   "mt.units.imperial",
+   null
+  ],
+  [
+   "mt.units.metric",
+   null
+  ],
+  [
+   "mt.filter",
+   null
+  ],
+  [
+   "mt.name.help",
+   null
+  ],
+  [
+   "mt.view.show",
+   null
+  ],
+  [
+   "mt.how",
+   null
+  ],
+  [
+   "mt.count",
+   {
+    "n": 15,
+    "rows": 7
+   }
+  ],
+  [
+   "mt.csv",
+   null
+  ],
+  [
+   "mt.csv.openings",
+   null
+  ],
+  [
+   "mt.add",
+   null
+  ],
+  [
+   "mt.close",
+   null
+  ]
+ ],
+ "imperialSaved": [
+  {
+   "name": "Tower-takeoff.csv",
+   "text": "mt.col.category,mt.col.type,mt.col.size,mt.col.level,mt.col.count,mt.col.length (LF),mt.col.side (SF),mt.col.plan (SF),mt.col.slope (SF),mt.col.volume (CY)\r\nmt.group.wall,Basic Wall,,,2,49.213,452.08,,,0.785\r\nmt.group.floor,Floor,,,1,,,215.28,,5.232\r\nmt.group.door,Door,,,1,,,,,\r\nmt.group.window,Window,,,1,,,,,\r\nmt.group.pipe,Pipe,,,1,9.843,,,,\r\nmt.group.room,Office,,,1,,,161.46,,39.239\r\nFurniture,Chair,,,1,,,,,\r\n",
+   "mime": "text/csv;charset=utf-8"
+  },
+  {
+   "name": "My-Model-v2-takeoff.csv",
+   "text": "mt.col.category,mt.col.type,mt.col.size,mt.col.level,mt.col.count,mt.col.length (LF),mt.col.side (SF),mt.col.plan (SF),mt.col.slope (SF),mt.col.volume (CY)\r\nmt.group.wall,Basic Wall,,,2,49.213,452.08,,,0.785\r\nmt.group.floor,Floor,,,1,,,215.28,,5.232\r\nmt.group.door,Door,,,1,,,,,\r\nmt.group.window,Window,,,1,,,,,\r\nmt.group.pipe,Pipe,,,1,9.843,,,,\r\nmt.group.room,Office,,,1,,,161.46,,39.239\r\nFurniture,Chair,,,1,,,,,\r\n",
+   "mime": "text/csv;charset=utf-8"
+  },
+  {
+   "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-takeoff.csv",
+   "text": "mt.col.category,mt.col.type,mt.col.size,mt.col.level,mt.col.count,mt.col.length (LF),mt.col.side (SF),mt.col.plan (SF),mt.col.slope (SF),mt.col.volume (CY)\r\nmt.group.wall,Basic Wall,,,2,49.213,452.08,,,0.785\r\nmt.group.floor,Floor,,,1,,,215.28,,5.232\r\nmt.group.door,Door,,,1,,,,,\r\nmt.group.window,Window,,,1,,,,,\r\nmt.group.pipe,Pipe,,,1,9.843,,,,\r\nmt.group.room,Office,,,1,,,161.46,,39.239\r\nFurniture,Chair,,,1,,,,,\r\n",
+   "mime": "text/csv;charset=utf-8"
+  },
+  {
+   "name": "Tower-takeoff.csv",
+   "text": "mt.col.category,mt.col.type,mt.col.size,mt.col.level,mt.col.count,mt.col.length (LF),mt.col.side (SF),mt.col.plan (SF),mt.col.slope (SF),mt.col.volume (CY)\r\nmt.group.wall,Basic Wall,,,2,49.213,452.08,,,0.785\r\nmt.group.floor,Floor,,,1,,,215.28,,5.232\r\nmt.group.door,Door,,,1,,,,,\r\nmt.group.window,Window,,,1,,,,,\r\nmt.group.pipe,Pipe,,,1,9.843,,,,\r\nmt.group.room,Office,,,1,,,161.46,,39.239\r\nFurniture,Chair,,,1,,,,,\r\n",
+   "mime": "text/csv;charset=utf-8"
+  },
+  {
+   "name": "Tower-takeoff.csv",
+   "text": "mt.col.category,mt.col.type,mt.col.size,mt.col.level,mt.col.count,mt.col.length (LF),mt.col.side (SF),mt.col.plan (SF),mt.col.slope (SF),mt.col.volume (CY)\r\nmt.group.wall,Basic Wall,,,2,49.213,452.08,,,0.785\r\nmt.group.floor,Floor,,,1,,,215.28,,5.232\r\nmt.group.door,Door,,,1,,,,,\r\nmt.group.window,Window,,,1,,,,,\r\nmt.group.pipe,Pipe,,,1,9.843,,,,\r\nmt.group.room,Office,,,1,,,161.46,,39.239\r\nFurniture,Chair,,,1,,,,,\r\n",
+   "mime": "text/csv;charset=utf-8"
+  }
+ ],
+ "imperialBody": [
+  {
+   "head": "mt.group.wall"
+  },
+  {
+   "id": "mt:wall:basic-wall:8dcd791dd875",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Basic Wallmt.row.file",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "2",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "49.21 LF",
+     "kind": "length",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "452.1 SF *",
+     "kind": "side",
+     "title": null,
+     "part": "mt.note.rough|{\"n\":1}"
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "0.78 CY *",
+     "kind": "volume",
+     "title": null,
+     "part": "mt.note.some|{\"n\":1,\"of\":2} mt.note.open|{\"n\":1}"
+    }
+   ]
+  },
+  {
+   "head": "mt.group.floor"
+  },
+  {
+   "id": "mt:floor:floor:fc323229ccb8",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Floor",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "1",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "215.3 SF",
+     "kind": "plan",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "5.23 CY",
+     "kind": "volume",
+     "title": null,
+     "part": null
+    }
+   ]
+  },
+  {
+   "head": "mt.group.door"
+  },
+  {
+   "id": "mt:door:door:7b1456abc4ba",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Door",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "1",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    }
+   ]
+  },
+  {
+   "head": "mt.group.window"
+  },
+  {
+   "id": "mt:window:window:80ba8f4bcd2d",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Window",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "1",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    }
+   ]
+  },
+  {
+   "head": "mt.group.pipe"
+  },
+  {
+   "id": "mt:pipe:pipe:a55cf86fa60d",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Pipe",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "1",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "9.84 LF",
+     "kind": "length",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    }
+   ]
+  },
+  {
+   "head": "mt.group.room"
+  },
+  {
+   "id": "mt:room:office:18ca0c44f6e3",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Office",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "1",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "161.5 SF",
+     "kind": "plan",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "39.24 CY",
+     "kind": "volume",
+     "title": null,
+     "part": null
+    }
+   ]
+  },
+  {
+   "head": "Furniture"
+  },
+  {
+   "id": "mt:furniture:chair:c0ab49b2ecb8",
+   "cls": null,
+   "aria": null,
+   "cells": [
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "Chairmt.row.boxes|{\"n\":1,\"of\":1}",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "1",
+     "kind": "count",
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    },
+    {
+     "text": "",
+     "kind": null,
+     "title": null,
+     "part": null
+    }
+   ]
+  }
+ ],
+ "stemSaved": [
+  "My-Model-v2-takeoff.csv",
+  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-takeoff.csv",
+  "Tower-takeoff.csv"
+ ],
+ "stemFallback": "Tower-takeoff.csv",
+ "rvtNoFabric": [
+  [
+   "mt.rvt.nofabric",
+   {
+    "release": "",
+    "n": 4,
+    "boxes": 1
+   }
+  ]
+ ],
+ "over": {
+  "n": 532,
+  "add": null,
+  "tail": [
+   [
+    "mt.over",
+    {
+     "n": 532,
+     "max": 500
+    }
+   ],
+   [
+    "mt.csv",
+    null
+   ],
+   [
+    "mt.csv.openings",
+    null
+   ],
+   [
+    "mt.add",
+    null
+   ],
+   [
+    "mt.close",
+    null
+   ]
+  ]
+ },
+ "noDrawable": {
+  "viewShow": false,
+  "stateShow3d": false,
+  "file": 15
+ },
+ "filter": {
+  "ids": [
+   "mt:door:door:7b1456abc4ba"
+  ],
+  "log": [
+   [
+    "mt.pick.row",
+    {
+     "name": "Door"
+    }
+   ]
+  ]
+ },
+ "fmt": [
+  [
+   "0",
+   "0"
+  ],
+  [
+   "1",
+   "1"
+  ],
+  [
+   "2",
+   "2"
+  ],
+  [
+   "2.5",
+   "2.5"
+  ],
+  [
+   "0.785",
+   "0.79"
+  ],
+  [
+   "12.3456",
+   "12.35"
+  ],
+  [
+   "42.123",
+   "42.12"
+  ],
+  [
+   "49.213",
+   "49.21"
+  ],
+  [
+   "99.95",
+   "99.95"
+  ],
+  [
+   "100",
+   "100"
+  ],
+  [
+   "100.05",
+   "100.1"
+  ],
+  [
+   "1234.567",
+   "1,234.6"
+  ],
+  [
+   "452.08",
+   "452.1"
+  ],
+  [
+   "1000000",
+   "1,000,000"
+  ],
+  [
+   "1234567.89",
+   "1,234,567.9"
+  ],
+  [
+   "0.004",
+   "0"
+  ],
+  [
+   "0.005",
+   "0.01"
+  ],
+  [
+   "-0.004",
+   "-0"
+  ],
+  [
+   "-0.005",
+   "-0.01"
+  ],
+  [
+   "-1234.56",
+   "-1,234.56"
+  ],
+  [
+   "-0",
+   "-0"
+  ],
+  [
+   "1e-7",
+   "0"
+  ],
+  [
+   "1e+21",
+   "1,000,000,000,000,000,000,000"
+  ],
+  [
+   "1.005",
+   "1.01"
+  ],
+  [
+   "1.025",
+   "1.03"
+  ],
+  [
+   "2.675",
+   "2.68"
+  ]
+ ],
+ "hues": [
+  {
+   "i": 0,
+   "rgb": [
+    0.793,
+    0.28700000000000003,
+    0.28700000000000003
+   ],
+   "css": "rgb(202,73,73)"
+  },
+  {
+   "i": 1,
+   "rgb": [
+    0.28700000000000003,
+    0.793,
+    0.43465080000000017
+   ],
+   "css": "rgb(73,202,111)"
+  },
+  {
+   "i": 2,
+   "rgb": [
+    0.5823016000000003,
+    0.28700000000000003,
+    0.793
+   ],
+   "css": "rgb(148,73,202)"
+  },
+  {
+   "i": 3,
+   "rgb": [
+    0.793,
+    0.7299524000000001,
+    0.28700000000000003
+   ],
+   "css": "rgb(202,186,73)"
+  },
+  {
+   "i": 4,
+   "rgb": [
+    0.28700000000000003,
+    0.7083967999999997,
+    0.793
+   ],
+   "css": "rgb(73,181,202)"
+  },
+  {
+   "i": 5,
+   "rgb": [
+    0.793,
+    0.28700000000000003,
+    0.5607459999999993
+   ],
+   "css": "rgb(202,73,143)"
+  },
+  {
+   "i": 6,
+   "rgb": [
+    0.4130952,
+    0.793,
+    0.28700000000000003
+   ],
+   "css": "rgb(105,202,73)"
+  },
+  {
+   "i": 7,
+   "rgb": [
+    0.3085556000000006,
+    0.28700000000000003,
+    0.793
+   ],
+   "css": "rgb(79,73,202)"
+  }
+ ]
+}

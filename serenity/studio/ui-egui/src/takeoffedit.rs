@@ -673,6 +673,10 @@ impl TakeoffMode {
     /// Esc, as takeoffcraft.js's keydown: Compare's alignment or Compare, a paste, Auto count, the pending arc point,
     /// the draft, the tool, the selection — the first that applies.
     pub fn escape(&mut self) {
+        if self.tool == "cadgeom" && !self.geom.sel.is_empty() {
+            self.geom.clear();
+            return;
+        }
         if let Some(c) = self.cmp.as_mut() {
             if c.align.take().is_some() {
                 self.message = String::new();

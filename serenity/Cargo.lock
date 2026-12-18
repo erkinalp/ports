@@ -799,6 +799,7 @@ name = "cc-live"
 version = "0.14.2"
 dependencies = [
  "cc-cad",
+ "cc-takeoff",
  "chacha20poly1305",
  "curve25519-dalek",
  "getrandom 0.3.4",
@@ -981,9 +982,13 @@ dependencies = [
 name = "cc-takeoff"
 version = "0.14.2"
 dependencies = [
+ "cc-clock",
+ "cc-io-dwg",
+ "cc-io-ifc",
  "cc-lang",
  "cc-m3d",
  "libm",
+ "miniz_oxide 0.8.9",
  "serde_json",
  "unicode-normalization",
 ]
