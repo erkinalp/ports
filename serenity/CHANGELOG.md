@@ -4,6 +4,16 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room inbound ops
+
+- **Class room inbound ops (FP14.takeoffcraft.211).** `takeofflive::apply_ops` applies one ops list to a takeoff
+  (`apply_one` each, version bumped once). `takeoffclass::inbound_wire` is `ingest(o, c)` / `fromTeacher(plain)` of
+  `live-classroom.js`: `foreign_route` then — for the teacher's window — the student's `s` op opened with their key
+  (`open_wire`), kept by `ingest`, and when the teacher looks in on that room the kept ops applied to the takeoff
+  (`apply_ops`, the count returned); a snapshot piece that completes is inflated and kept (`finish_snapshot`); a
+  student's window opens the teacher's `t` payload and a help message sets `helper`. The live session's remote op
+  stream does not call it yet. `cargo check -p cc-ui-egui --lib` clean.
+
 ## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room sealed steps
 
 - **Class room sealed steps (FP14.takeoffcraft.210).** `takeoffclass::sealed_step` is `route(step)`'s outbound side of

@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Class room inbound ops, done (FP14.takeoffcraft.211).** `apply_ops` + `inbound_wire` (foreign_route, open_wire,
+  ingest, finish_snapshot, helper). Open: calling it from the live session's remote op stream and wiring the outbound
+  sealed steps into the model stream.
+
 - **Class room sealed steps, done (FP14.takeoffcraft.210).** `sealed_step` (route_mode gate, shared_dir/shared_c,
   SealedEdits add/payload/set_inv, seal_wire) with `ClassUi.me`/`edits`. Open: putting the sealed ops in the live
   model stream and the inbound side.
