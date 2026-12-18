@@ -4,6 +4,15 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room 1 s tick
+
+- **Class room 1 s tick (FP14.takeoffcraft.209).** `takeoffclass::tick_class` gates the upkeep to one second
+  (`ClassUi.last_tick`) and applies `live_classroom::tick_plan`: an ordinary session's welcomed non-host window on the
+  host's `cls.on === 1` marker enters the pending student state with a fresh key pair (`new_key_pair`, its hex `pk`)
+  and the host's cleaned name; `live_panel` computes the session's welcomed state, the host's name and marker from the
+  session and calls it each frame. `cargo check -p cc-ui-egui --lib` clean. Open: the publish/stash/thumb flags the
+  live layer takes, class ops in the model stream, a lead flag for `ld`.
+
 ## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: Back restores the teacher's own file
 
 - **Back restores the teacher's own file (FP14.takeoffcraft.208).** `takeofflive::takeoff_snapshot` is the live snapshot

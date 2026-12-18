@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Class room 1 s tick, done (FP14.takeoffcraft.209).** `tick_class` one-second gate + `tick_plan`; a welcomed student
+  enters pending with fresh keys on the host's marker; `live_panel` feeds it the harness. Open: the publish/stash/
+  thumb flags, class ops in the model stream, `ld`.
+
 - **Back restores the teacher's own file, done (FP14.takeoffcraft.208).** `ClassUi.own` snapshot captured before the
   first Look in (`takeoff_snapshot`), restored by Back/End via `apply_copy`. Open: class ops in the model stream, the
   1 s tick, `ld`.

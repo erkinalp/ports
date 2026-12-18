@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-18 FP14.takeoffcraft.209: TakeoffCraft's class room 1 s tick (takeoffclass::tick_class: gate + tick_plan; enter_pending with new keys, host name); lib check clean.
 - 2026-12-18 FP14.takeoffcraft.208: TakeoffCraft's Back restoring the teacher's own snapshot (ClassUi.own, takeoff_snapshot, apply_copy); lib check clean.
 - 2026-12-18 FP14.takeoffcraft.207: TakeoffCraft's Look in loading the copy (takeoffclass::live_panel → apply_copy); lib check clean.
 - 2026-12-18 FP14.takeoffcraft.206: TakeoffCraft's applying a class copy (`takeofflive::apply_copy`: snapshot load + kept ops applied); lib check clean.
