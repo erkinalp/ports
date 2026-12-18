@@ -59,6 +59,8 @@ pub struct ClassUi {
     /// the teacher's own snapshot while looking in (`own = inner.snapshot()` on `lookIn`, loaded back by
     /// `backToClass`)
     pub own: Option<Vec<u8>>,
+    /// the last 1 s upkeep tick (ms), for the `tick_plan` gate
+    pub last_tick: f64,
 }
 
 impl Default for ClassUi {
@@ -78,6 +80,7 @@ impl Default for ClassUi {
             last_cls: None,
             session: String::new(),
             own: None,
+            last_tick: 0.0,
         }
     }
 }
@@ -222,6 +225,37 @@ pub fn panel(ctx: &egui::Context, c: &mut ClassUi, rows: &[StudentRow], role: &s
 /// toggle helping while looking in, Back returns to the class, Leave makes the window a left student, and Follow
 /// follows the student's view through the sheet view's tracker. The controller's keys, sealed wire ops and timers are
 /// not wired yet. Nothing is drawn when this window is not in a TakeoffCraft live session.
+/// The class room's 1 s upkeep (`tick()` of `live-classroom.js`): when a second has passed since `last_tick`, the
+/// `tick_plan` decides; an ordinary session on a welcomed non-host window that sees the host's marker enters the
+/// pending student state with a fresh key pair (`enterPending`), the host's name kept for the panel. Returns the
+/// plan (its other flags are the live layer's: presence publishing, the stash retry, the student's picture, the
+/// teacher's panel tick). Nothing fires before the first second.
+pub fn tick_class(
+    c: &mut ClassUi,
+    role: &str,
+    welcomed: bool,
+    host_on: bool,
+    host_name: &str,
+    now: f64,
+) -> cc_takeoff::live_classroom::TickPlan {
+    use cc_takeoff::live_classroom::{TICK_EVERY, TickPlan};
+    let none = TickPlan { enter_pending: false, publish: false, retry_stash: false, send_thumb: false, emit_tick: false };
+    if c.last_tick != 0.0 && now - c.last_tick < TICK_EVERY {
+        return none;
+    }
+    c.last_tick = now;
+    let plan = cc_takeoff::live_classroom::tick_plan(&c.mode, role, welcomed, host_on, 0);
+    if plan.enter_pending {
+        if let Some((sk, pk)) = cc_live::classroom::new_key_pair() {
+            c.pk = Some(cc_live::classroom::hex(&pk));
+            c.keys = Some((sk, pk));
+        }
+        c.mode = "pending".into();
+        c.host_name = host_name.to_string();
+    }
+    plan
+}
+
 /// `backToClass()`'s model restore: the teacher's own snapshot (kept by `lookIn`) is loaded back into the takeoff.
 fn restore_own(app: &mut crate::UiApp, me: u64) {
     if let Some(own) = app.class_ui.own.take()
@@ -246,6 +280,17 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
     let role = s.doc.role.clone();
     let rows = roster(&peers, &presence, &app.class_ui.store.rooms, me, &app.class_ui.looking, app.class_ui.helping);
     let now = cc_clock::now_ms();
+    // the 1 s upkeep tick: a welcomed student's window enters pending on the host's class marker (tick_plan)
+    let welcomed = s.doc.is_live();
+    let host = peers.iter().find(|(_, p)| p.get("role").and_then(serde_json::Value::as_str) == Some("host"));
+    let host_name = host.and_then(|(_, p)| p.get("name")).and_then(serde_json::Value::as_str).unwrap_or("").to_string();
+    let host_on = host
+        .and_then(|(c, _)| presence.iter().find(|(x, _)| x == c).map(|(_, v)| v))
+        .and_then(|v| v.get("cls"))
+        .and_then(|cl| cl.get("on"))
+        .and_then(serde_json::Value::as_f64)
+        == Some(1.0);
+    let _ = tick_class(&mut app.class_ui, &role, welcomed, host_on, &host_name, now);
     let act = panel(ctx, &mut app.class_ui, &rows, &role, now);
     match act {
         Some(ClassAct::Start) => {
