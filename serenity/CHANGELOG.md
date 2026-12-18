@@ -4,6 +4,16 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class edits routed on arrival
+
+- **Class edits routed on arrival (FP14.takeoffcraft.213).** `TkAdapter` now carries the class room state and the
+  session's peers/presence, and its `apply` is the `live-classroom.js` wrapper's: in a class room the inner model takes
+  only unwrapped ops; a class op (`op == "cls"`) is routed — one of this window's own is skipped on its own commit,
+  rolled back when not helping, or its kept plain ops applied (`help_active`); a foreign one goes by `foreign_route`
+  through `inbound_wire` (the student's edit kept and, when the teacher looks in, applied; the teacher's payload opened
+  for a student). An ordinary session applies plain ops and drops class ops (never into the model). `cargo check
+  -p cc-ui-egui --lib` clean. Open: stash/thumb from the tick, `ld`.
+
 ## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class edits sealed in the model stream
 
 - **Class edits sealed in the model stream (FP14.takeoffcraft.212).** `TkLive::local_steps` now follows the class room:

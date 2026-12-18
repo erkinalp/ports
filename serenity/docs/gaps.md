@@ -62,6 +62,10 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## TakeoffCraft 0.14.0 (forward-port)
 
+- **Class edits routed on arrival, done (FP14.takeoffcraft.213).** TkAdapter::apply handles class ops (own: skip/rollback/
+  kept ops when helping; foreign: foreign_route + inbound_wire) and keeps plain ops out of a class room's inner model.
+  Open: stash/thumb from the tick, `ld`.
+
 - **Class edits sealed in the model stream, done (FP14.takeoffcraft.212).** `TkLive::local_steps` sends sealed wrapped
   edits (`sealed_step`) when the class route is Share, plain steps otherwise; `other_presence` picks the other side's
   `cls.pk` presence. Open: inbound side in the live remote op stream, stash/thumb from the tick, `ld`.

@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-18 FP14.takeoffcraft.213: TakeoffCraft's class edits routed on arrival (TkAdapter::apply: own/foreign class ops, inbound_wire, plain ops only off-class); lib check clean.
 - 2026-12-18 FP14.takeoffcraft.212: TakeoffCraft's class edits sealed in the model stream (TkLive::local_steps sealed_step, other_presence, ClassUi.session/me from the session); lib check clean.
 - 2026-12-18 FP14.takeoffcraft.211: TakeoffCraft's class room inbound ops (takeofflive::apply_ops, takeoffclass::inbound_wire: foreign_route, open_wire, ingest, finish_snapshot, helper); lib check clean.
 - 2026-12-18 FP14.takeoffcraft.210: TakeoffCraft's class room sealed steps (takeoffclass::sealed_step: route_mode, shared_dir/shared_c, SealedEdits add/payload/set_inv, seal_wire; ClassUi.me/edits); lib check clean.
