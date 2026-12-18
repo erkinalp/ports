@@ -8,18 +8,19 @@ keywords: menu style, menus, menu bar, toolbar, keyboard shortcuts, hotkeys, key
 
 ModelCraft's tools are the same whichever way you reach them. A **menu style** decides where they sit on screen, what they are called there and which keys run them. Choose one in {{ui:Settings}} ({{key:Mod+,}}) › {{ui:ModelCraft}} › {{ui:Menus, keys and mouse}}; the change is immediate, and this browser remembers it.
 
-## The three styles
+## The styles
 
 | Style | What you get |
 |---|---|
-| {{ui:ModelCraft}} | ModelCraft's own toolbar (File, Draw, Modify, Organize, Edit, Camera) and its single-letter keys: {{key:L}} line, {{key:R}} rectangle, {{key:P}} push/pull, {{key:M}} move, {{key:Q}} rotate, {{key:S}} scale, {{key:E}} eraser, {{key:O}} orbit. The start. |
+| {{ui:ModelCraft}} | ModelCraft's own toolbar (File, Edit, Camera, the Workspace list, then Draw, Modify and Organize) and its single-letter keys: {{key:L}} line, {{key:R}} rectangle, {{key:P}} push/pull, {{key:M}} move, {{key:Q}} rotate, {{key:S}} scale, {{key:E}} eraser, {{key:O}} orbit. The start. |
 | {{ui:Push-pull}} | A menu bar (File, Edit, View, Camera, Draw, Tools, Window) over a row of the main tools, with the same single-letter keys. |
 | {{ui:Modeler}} | A header menu bar (File, Edit, View, Select, Add, Object, Mesh) and the keys of mesh modelers: {{key:W}} select, {{key:G}} grab, {{key:R}} rotate and {{key:S}} scale the selection at once ({{key:X}}, {{key:Y}} or {{key:Z}} locks an axis while it moves), {{key:E}} push/pull, {{key:B}} rectangle, {{key:X}} delete, {{key:A}} select all, {{key:Alt+A}} none, {{key:Shift+D}} duplicate, {{key:Mod+G}} group, {{key:H}} hide. The middle button orbits; {{key:Shift}} and the middle button pan, {{key:Mod}} and the middle button zoom; the right button cancels what a tool is doing. |
+| {{ui:Beginner}} | A ribbon whose {{ui:Make}} tab is a few big buttons: shapes to drop, holes, move, turn and size, align, {{ui:Group}} (holes cut into the shapes) and the check for 3D printing; every other tool on the {{ui:More tools}} tab. The right button orbits, the middle button pans. See [The Beginner style](topic:beginner). |
 
 The key style you may know from {{ui:Keys}} at the bottom right of the view and from {{ui:Edit}} › {{ui:More}} is the same choice: picking the modeler keys there picks the {{ui:Modeler}} style, and picking the push-pull keys leaves it for the {{ui:ModelCraft}} style. If you had chosen the modeler keys in an older version, ModelCraft opens in the {{ui:Modeler}} style once, by itself.
 
 :::tip
-A key that belongs to the push-pull keys but that your style gives another command does nothing, and the status line says where its command went ("In Modeler, Push/pull is E"). {{key:Delete}}, {{key:Esc}}, {{key:Enter}}, {{key:Tab}}, {{key:Space}} and the arrows always keep their meaning, numbers always go to the value box, and while a tool is moving something its own keys win.
+A key that belongs to the push-pull keys but that your style gives another command does nothing, and the status line says where its command went ("In Modeler, Push/pull is E"). {{key:Delete}}, {{key:Esc}}, {{key:Enter}}, {{key:Tab}}, {{key:Space}} and the arrows always keep their meaning, numbers go to the value box (in the {{ui:Modeler}} style, {{ui:Views on the number row}} in Settings gives 1, 3, 5, 7 and the period key to the views instead, but never while a tool is busy or a value is being typed, and a digit you bound yourself keeps your command), and while a tool is moving something its own keys win.
 :::
 
 ## Make it your own

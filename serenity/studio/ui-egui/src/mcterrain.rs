@@ -107,8 +107,7 @@ impl ModelView {
             serde_json::from_str(arg).map_err(|_| "model.edit: terrain-grid-place:{\"width\",\"depth\",\"spacing\"}".to_string())?;
         let s = |k: &str| j.get(k).and_then(Value::as_str).unwrap_or("").to_string();
         let (w, d, sp) = (s("width"), s("depth"), s("spacing"));
-        let u = self.tools.host.model.units.clone();
-        let p = |x: &str| cc_m3d_tools::units::parse_length(x, &u).filter(|v| *v > 0.0);
+        let p = |x: &str| self.parse_len(x).filter(|v| *v > 0.0);
         let (Some(wv), Some(dv), Some(sv)) = (p(&w), p(&d), p(&sp)) else {
             self.terrain_dlg = Some(TerrainDlg { w, d, s: sp, err: mt("app.terrain.grid.bad", &[]) });
             return Ok(());

@@ -129,20 +129,32 @@ pub mod markuptasks;
 pub mod markuptools;
 pub mod markupunits;
 pub mod mcact;
+mod mccutlist;
 pub mod mcedit;
+mod mcgridbin;
 mod mckeys;
 pub mod mclights;
 mod mcmarks;
 pub mod mcmats;
+mod mcmodelreport;
 pub mod mcpanels;
+mod mcpframe;
+mod mcpreview;
 pub mod mcprint;
 mod mcrecord;
 mod mcrender;
 pub mod mcset;
+pub mod mcshapes;
+mod mcsoften;
 pub mod mcsolids;
 mod mcstarter;
 mod mcstretch;
+mod mcswept;
 mod mcterrain;
+mod mcvars;
+mod mcvase;
+mod mcwoodjoint;
+mod mcwrap;
 pub mod model3d;
 pub mod modelcraft;
 pub mod modellive;
@@ -448,6 +460,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "Time zone of exports",
         "",
         "{factor?: number, minutes east of UTC (±1560)} → the zone the local-time fields of exports and lists are written in (zip dates, LandXML date / time, KISS header, XLSX / BCF zips, MarkupCraft's list dates), fixed; no factor = the machine's zone (the default)",
+    ),
+    (
+        "model.report",
+        "Model report",
+        "",
+        "{name?: \"tag\"|\"material\"|\"component\"|\"tag|count\", …} → counts the model's area, volume and parts by tag, material or component (0.14.0 model-report.js)",
     ),
     (
         "units.forget",
@@ -1345,9 +1363,23 @@ impl UiApp {
         let base = cc_m3d_files::import_name(&mc.name);
         let name = format!("{base}.{ext}");
         let size = bytes.len();
+        let ifc_line = if format == "ifc" {
+            let date = opts.date.as_deref().unwrap_or("2026-10-10T12:00:00.000Z");
+            Some(crate::mcact::ifc_export_message(&mc.tools.host.model, &name, date))
+        } else {
+            None
+        };
         let save = self.services.save.as_mut().ok_or("file.export: saving is not available here")?;
         if let Some(to) = save(&name, bytes)? {
-            self.message = format!("Exported {to} ({:.0} KB) in {ms:.0} ms", size as f64 / 1024.0);
+            match ifc_line {
+                Some(line) => {
+                    self.message = line.clone();
+                    if let Some(mc) = self.mc.as_mut() {
+                        mc.message = line;
+                    }
+                }
+                None => self.message = format!("Exported {to} ({:.0} KB) in {ms:.0} ms", size as f64 / 1024.0),
+            }
         }
         Ok(())
     }
@@ -1515,6 +1547,9 @@ impl UiApp {
                     tool("tape", "rulers"),
                     tool("protractor", "compass"),
                     tool("dim", "arrow-left-right"),
+                    tool("faceangle", "bounding-box"),
+                    tool("freehand", "bezier2"),
+                    tool("shapes", "grid-3x3-gap"),
                 ],
             },
             ToolGroup {
@@ -2109,6 +2144,11 @@ impl UiApp {
                 let mc = self.mc.as_mut().ok_or("model.edit: open a model first")?;
                 mc.act(&n)?;
                 self.flush_model_save()?;
+            }
+            "model.report" => {
+                let n = params.name.clone().unwrap_or_else(|| "tag".into());
+                let mc = self.mc.as_mut().ok_or("model.report: open a model first")?;
+                mc.act(&format!("report:{n}"))?;
             }
             "bim.find" => {
                 // BimCraft Find with one rule "field:op:value" (e.g. "cls:is:IfcWall"); shows only what it finds

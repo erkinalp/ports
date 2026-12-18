@@ -1942,6 +1942,135 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   font picker, the plot additions (several model windows in one PDF, JPG / BMP / TIFF), the Conceptual visual style,
   UCS on a face, LISP's new functions, and the other seven apps' own 0.13 and 0.14 changes.
 
+- **ModelCraft forward-port (FP14.modelcraft.1, 0.14.0).** Landed: building class and status on placements (`ifcClass`
+  / `ifcStatus` in the model file, cleaned on load, saved only when set), the IFC4 classed-element export with Status in
+  the common property set, measured BaseQuantities and folder flattening (`cc_io_m3d::ifc::export_ifc_report`), the
+  model report by tag/material/component with CSV (`cc_m3d::report`), and the commands `model.edit=class:…`,
+  `model.edit=report:<by>[|count]`, `model.report`; lang keys `bc.*` and `mrep.*` in en and es-MX. Entity info's Building class and Status pickers are in (FP14.modelcraft.7:
+  `bclass_picker` in `mcpanels.rs`, one undo step per choice, `bc.*` words, mixed/plain/none states). The Model report panel is in (FP14.modelcraft.9: `mcmodelreport.rs`, `model.edit=model-report` and report-* actions,
+  scope buttons, grouping, hidden toggle, table, click a line to select, Copy and Save as CSV, following the model
+  each frame; tests in the module). The IFC export now prints the class-counts line (`bc.export` with `bc.count.*` words and generic elements;
+  FP14.modelcraft.16, `mcact::ifc_export_message`). Open in this slice: the IFC export dialog itself; the headless
+  `model.edit=report:<by>` text form remains. The rest of the ModelCraft 0.14.0 delta (NURBS, meshes, nodes/flow, USD/ACIS/IFC/3DM link/EXR/raster, render
+  engines/rt, print tools and cut lists, live/XR/animation, hand-offs, variables, wrap, weld, freehand, set-face-angle,
+  shapes, swept solid, contours, match-photo, paint colors, model report panel, my-objects, split-view, unit prefs,
+  workspace/viewports) is planned in [forward-port-modelcraft-0.14.md](forward-port-modelcraft-0.14.md).
+- **ModelCraft variables and lencalc (FP14.modelcraft.12, 0.14.0).** `cc_m3d::lencalc` ports `lencalc.js` (tokenizer
+  with lengths' own dashes/slashes, Unicode names, functions abs/round/ceil/floor, refusal codes and positions,
+  `nameKey`), and `cc_m3d::variables` ports `variables.js` (clean/name rules, evalAll dependency order and loop chains
+  without recursion, lookup, closest spelling, usedIn, add/set/rename/remove/importRows, CSV); the Model carries the
+  optional `variables` key saved/cleaned/loaded/reset and undo snapshots include it; `cc_m3d_tools::units` `parseLength`
+  and `parseValue` take arithmetic and names (plus km/um/yd/mi/mil suffixes), the value box and ModelCraft length fields
+  read the open model's variables, and `mcvars.rs` is the Variables panel (`model.edit=variables`, `vars-add`,
+  `vars-rename`, `vars-set`, `vars-delete`, `vars-copy`, `vars-paste-*`, results and status, module test; JS
+  `test-variables.mjs` ported). FP14.modelcraft.15 adds value-box name completion (Tab and a clickable list; not after a unit) and the panel's Last used
+  column. Open: per-field name completion outside the value box, the computed-result preview before Enter, and the shared
+  unit table / unit preferences (later slice).
+- **ModelCraft wood joint seat (FP14.modelcraft.39, 0.13 MW.106).** `cc_m3d::woodjoint::find_seat` ports the seat half of
+  `wood-joint.js`: bounds/eps, flat sides (coplanar connected triangle groups, edge-companded components, loop boundary),
+  the candidate seat pairs (opposed normals, same plane, outline inside the host), the touching/ambiguous/swap rules,
+  the frame (v up; a turned rectangle takes its longest edge as u) and the refusal codes apart / not-flat / overlap /
+  open / no-swap; `SeatOps::overlap_volume` through `ManifoldBool`; the JS findSeat assertions ported in
+  `io-m3d/tests/wood_joint_seat.rs` (rail/leg, swap no-swap, equal boards tie, shelf/side, apart/overlap/open, turned
+  30° far from origin). FP14.modelcraft.40 adds `jointSolids` in `io-m3d/src/woodjoint_solid.rs`: seat inset by the shoulders (rect; non-rect
+  shoulders need a CrossSection offset that this kernel does not have yet), tongue prism, thickness probe, through/gap/
+  bottom-gap pocket, tongue added and pocket cut, split test by decompose_count, added/removed stats; JS assertions
+  ported in `io-m3d/tests/wood_joint_solid.rs`. FP14.modelcraft.41 adds the Wood joint dialog in `mcwoodjoint.rs` (`model.edit=woodjoint`, `wood-joint`,
+  woodjoint-swap, woodjoint-cancel, woodjoint-make): the pair check (two selected solids, seat found), start figures
+  from the seat and the thickness probe, kind/shoulders/length/depth/through/gap/bottom-gap fields, stats line,
+  refusals, Swap, and replacing both boards by new group definitions in one undo step. FP14.modelcraft.43 adds the side picture (host/tongue rectangles, tenon and pocket in the seat frame). Open:
+  non-rect shoulders.
+- **ModelCraft vase body and sections (FP14.modelcraft.33, 0.13 MW.101).** `cc_m3d::vase` ports the base of
+  `vase-solid.js`: BODIES/SECTIONS/PATTERNS, max_rows (triangle limit), the monotone cubic body profile with
+  Fritsch–Carlson controls, drawn profiles (3–12 points, clamped/held at wall + 1), the width/rows sampling, the
+  cross-sections round/polygon/star/wave/outline (with the twice-crossed outline refusal) and offset_ring mitres; the
+  JS body/section assertions are ported in `m3d/tests/vase.rs`. FP14.modelcraft.34 adds drain-hole planning (`normalize_holes` current and old forms, `plan_holes` middle hole,
+  ring from the start angle at the circle radius, left-out reasons edge/middle/neighbour, 25-hole limit; assertions in
+  `m3d/tests/vase.rs`). FP14.modelcraft.35 adds `vase_solid` (profile sampling, patterns ribs/rings/diamond, twist, foot bevel/recess, hollow inner rings with slope-corrected wall, thinnest measured against the outer skin, overhang, drain holes planned and cut through BoolOps, stats/rings; base mesh cases and refusals in `m3d/tests/vase.rs`). FP14.modelcraft.36 adds `saucer_solid` (gap wider than the foot, wall/floor/rim, inner/innerTop rings) and `lid_solid`
+  (lip inside the mouth, plate, cap, optional knob, solid-vase refusal); assertions in `m3d/tests/vase.rs`. FP14.modelcraft.37 adds the hole-cut CSG assertions with ManifoldBool (`io-m3d/tests/vase_csg.rs`): three holes
+  dropping the volume, middle + ring layouts and start angle, neighbour/middle/edge left-outs, old forms equal, plan-only
+  unchanged, no-ops cut refusal and the 25-hole/nothing-fits refusals. FP14.modelcraft.42 ports the remaining small vase mesh assertions (twist mouth ring, star mouth/thinnest/wall, ribs/rings/diamond closed, star and plain lids) into `m3d/tests/vase.rs`. FP14.modelcraft.48 adds the vase dialog drawn-profile text entry (points as fraction:radius pairs) and Pick outline (a
+  selected face outer loop in mm, setting the section to outline). FP14.modelcraft.55 adds the drawn-profile canvas editor (the profile polyline and its points; drag a point, endpoints
+  fixed at f=0/1, double-click removes a point above 3; the text field follows). FP14.modelcraft.56 adds a click on the profile line to insert a point between its two sorted neighbours (within
+  12 px, up to 12 points). Open: the turnable vase preview. Settings are kept in `modelcraft.extras` (FP14.modelcraft.57).
+- **ModelCraft picture frame base (FP14.modelcraft.28, 0.14 MW.463).** `cc_m3d::pictureframe` ports the base of
+  `picture-frame-solid.js`: the nine profiles, `section_of` (rabbet, edge treatments square/chamfer/round/bead/step,
+  overhang flattening at maxOverhang, self-crossing refusal, overhang angle/bridge), the outline family (rect, rounded,
+  arch, oval with ring offsets), `frame_solid` (skin, extent, volume, triangle cap, stats) and `paper_size` /
+  `simple_polygon`; the base part of the JS test ported (all 180 profile×outline×edge frames closed, flat volume and
+  opening, ogee/scoop flags, oval/arch sizes, refusals). FP14.modelcraft.29 adds the turn tabs and the keyhole hang through `frame_solid_ops` and `BoolOps` (spots, prism/cylinder
+  cutters, tab_spots; CSG test in `io-m3d/tests/pictureframe_csg.rs`). FP14.modelcraft.30 adds `split_frame` (four pieces with pegs and sockets, cut/join through `BoolOps`, the JS split
+  test ported in `io-m3d/tests/pictureframe_split.rs` for all four outlines). FP14.modelcraft.32 adds the Picture frame dialog in `mcpframe.rs` (`model.edit=picture-frame`, pframe,
+  pframe-cancel, pframe-make): fields, size/warning lines, refusals, frame or four split pieces placed in one undo step.
+  Open: the turnable preview canvas and localStorage settings.
+- **ModelCraft grid bin/baseplate layout (FP14.modelcraft.25, 0.13 MW.102).** `cc_m3d::gridbin` ports the pure layout
+  half of `grid-bin-solid.js`: GRID (42 mm pitch, foot/socket/lip profiles, margins, limits), cleanFit (clamped copies,
+  invalid values take defaults), ringPts/ring_rings, footHalf/footLevels/footRing, socketHalf/socketLevels/socketRing,
+  lipHalf, fitClearances, loft skins, volume and extent; the table/ring/clearance assertions of the JS test ported.
+  FP14.modelcraft.26 adds split_cells, margin_of, prism_yz, hole_skin, plate_hole, dove and cell_cut (the pure cutters and
+  split rules, closed-skin checks in the test). FP14.modelcraft.27 adds `bin_solid` and `baseplate_solids` (join/cut through the `BoolOps` trait; the app wrapper
+  `io_m3d::gridbin_bool::ManifoldBool` on the manifold kernel), with stats, the JS refusal codes as message prefixes, bins
+  (lip/scoop/shelf/compartments/holes), baseplates (floor, holes, margins, bed splitting, tabs/sockets) and the CSG half of
+  the JS test in `io-m3d/tests/gridbin_solid.rs`. FP14.modelcraft.31 adds the Grid bin and baseplate dialog in `mcgridbin.rs` (`model.edit=gridbin`, gridbin-cancel,
+  gridbin-make): kinds bin/open/plate, fields and Fit page, size/pieces lines and refusal text, ManifoldBool build,
+  each solid placed in one undo step (group defs via mesh_def, mesh over the group cap), selection of the placed parts.
+  Open: the turnable preview and plan canvases, saved settings in localStorage, per-piece bed option, and a few JS test
+  assertions (union overlap checks, 12×12 size-limit case).
+- **ModelCraft Shapes shelf recipes (FP14.modelcraft.22, 0.14.0 / MW.445).** `cc_m3d::shapeshelf` ports lane 1 of
+  `shapes-shelf.js`: 42 recipes in the basic/flat/building groups (extrude/revolve/frame/stepped forms with arcs and
+  rounded rectangles), each with its sizes, limits and defaults; `clamp_sizes`, `make_shape`, `solid_check` (opposite
+  shared edges, outward volume, finite corners, no collapsed faces); the JS lane-1 test ported in
+  `m3d/tests/shapeshelf.rs`. `cc_m3d::shapesplace` is in (FP14.modelcraft.23: shape_mesh, place_matrix, icon_faces, typed_sizes, lane-2 test).
+  `cc_m3d::shapesextra` is in (FP14.modelcraft.24: LETTERS/LETTER_SIZES, STARTERS start_parts/start_solid, hull2, My shapes
+  load/keep/rename/delete with clean names, clip checks, 1.5 MB cap and 60 kept; lane-3 test). FP14.modelcraft.44 adds the Shapes shelf panel in `mcshapes.rs` (`model.edit=shapes`, shapes-pick, shapes-cancel,
+  shapes-insert): groups and search, the recipe list, the sizes of the chosen recipe (typed lengths/ratios/counts),
+  Insert at the view middle via `make_shape`/`place_matrix` with a group definition in one undo step. FP14.modelcraft.45 adds the Shapes tool in `cc_m3d_tools` (click on the ground or a face, standing along the face
+  normal, snapping, overlay marker/tip, the chosen recipe and sizes from the panel, one undo step and selection; palette
+  and toolbar entry, `sh.*` catalog strings, click test). FP14.modelcraft.46 adds letters (A-Z, 0-9 with height/depth sizes) and the five starter models to the shelf panel;
+  Insert places a letter solid through text3d.text_def or a starter as a group of its mesh parts. FP14.modelcraft.47 adds tool placement of letters (text3d.text_def, bbox centred on the click) and starters (a group of
+  their parts) through Tools::shapes_kind/shapes_letter/shapes_start fed by the panel; the tool test covers box,
+  nameTag and letter A. FP14.modelcraft.49 adds the icon pictures: each recipe and starter tile draws its icon_faces in a 52 px clickable box with the
+  selected border, and the letters are larger buttons. FP14.modelcraft.50 adds My shapes in the shelf panel with a session store (SessionMine: the shapesextra My shapes
+  model): Keep selection copies the selected placements (copy_clip) under a name, the My shapes tab lists them, Insert
+  pastes the clip at the view middle with its box centred (paste_clip) in one undo step, delete removes one. FP14.modelcraft.51 adds rename (`shapes-mine-rename`, the name field with the ✎ button) and tool placement of kept shapes
+  (Tools::shapes_mine/set_shapes_mine; the Shapes tool pastes the clip at the click with its box centred, one undo step,
+  sh.placed; tool test covers box/starter/letter/kept shape). FP14.modelcraft.58 adds drag from the Shapes shelf for recipe and starter tiles (drag starts, tool state set, switch to the Shapes tool, drop in the view runs the Shapes tool at the drop point, then the previous tool returns). FP14.modelcraft.59 adds drag for letters (letter tiles) and kept shapes (⠿ handle) through the same drag/drop path. My shapes are kept in `modelcraft.extras` (FP14.modelcraft.57).
+- **ModelCraft set face angle (FP14.modelcraft.19, 0.14.0 / MW.505).** `cc_m3d::faceangle` ports `face-angle.js`:
+  `parseAngle` (degrees, rise:run, percent, signed change), `angleFromLevel`, `hingeOffer`, `faceAnglePlan` /
+  `setFaceAngle` (turned plane meets each corner's neighbor planes, coplanar-merge refusal, flat/curved/hinge checks,
+  vanish/inside-out/edge-lost/self/solid-crossing checks, no change on refusal) with the JS `face-angle-test.mjs`
+  ported in `m3d/tests/faceangle.rs` (house and box known answers, refusals). The `FaceAngleTool` is in (FP14.modelcraft.20: pick face/hinge, pointer turn preview, typed values via the new
+  ToolImpl::raw_value hook before the length parser, one undo step, refusal messages, palette row, tool test). FP14.modelcraft.21 adds the Set face angle (and Freehand) toolbar entries in the Modify group.
+- **ModelCraft cut list (FP14.modelcraft.17, 0.14.0).** `cc_m3d::cutlist` ports `cut-list.js` and `lumber-sizes.js`:
+  the 17 named softwood sizes and tolerance, `read_parts` (own-axis boxes with scale, folders, Look inside levels,
+  hidden placements/tags, flat/empty/loose counts, material by painted area, 100,000-part cut), `group_parts`,
+  `cut_report` (boards/sheets, nominal vs measured board feet, stock sticks first-fit and over-length, sheet buying by
+  area with too-big count, waste, prices, per-material totals), `cut_csv` (BOM/CRLF/formula quoting/tab) and the text
+  helpers; `test-variables`-style port in `m3d/tests/cutlist.rs` from `cut-list-test.mjs`. The Cut list panel is in (FP14.modelcraft.18: `mccutlist.rs`, `model.edit=cut-list`/cutl-* actions, scope,
+  settings form, tables/notes, row click selects parts, Copy TSV, Save CSV, Place in model as 3D text, module test). Open:
+  settings are kept for the session only (the JS stores them under the model file's `addons.cutlist`).
+- **ModelCraft convex hull (FP14.modelcraft.3, 0.13/0.14.0).** `cc_m3d::hull` ports `convex-hull.js` (`hullTris`, `boxTris`,
+  welding, tetrahedron start, horizon repair, coplanar normal merge and fan, `MAX_POINTS = 400000`, stats and the
+  `empty|point|line|flat|too-many|degenerate` refusals; test ported from `convex-hull.mjs`). Landed also in FP14.modelcraft.8: `cc_m3d::wrap` (`collect_points`, `placement_tris`, `place_wrapped`) and the
+  `mcwrap.rs` dialog (`model.edit=wrap`, `wrap-apply:{shape,margin,keep}`, `wrap-cancel`) with preview line; the result
+  is always a face group (the kernel has no mesh object; the JS mesh fallback above 100,000 triangles / 20,000 faces is
+  refused). Open: the Wrap toolbar/menu row and the JS mesh fallback.
+- **ModelCraft freehand fitting (FP14.modelcraft.4, 0.14.0).** `cc_m3d::freehand` ports `freehand.js` (`fitStroke`,
+  `smoothingTol`, `planeBasis`, `fitCircle`, `curvePolyline`, `strokeError`, `interiorPoint`, `cleanSettings`; test
+  ported from `test-modelcraft-freehand.mjs`). Landed also in FP14.modelcraft.11: `FreehandTool` in `cc_m3d_tools` (press/drag stroke fitted and placed, line/circle/closed or open curve, closed face selected, JS messages; palette row). The options panel (Smoothing / Pull up after drawing / Snap editing `Tools::freehand`) and the Pull up hand-off to
+  Push/Pull are in (FP14.modelcraft.14; test draws a closed stroke with Pull up and checks Push/Pull is busy). Open: the
+  options are not persisted to settings/localStorage yet.
+- **ModelCraft Weld edges / Explode curve (FP14.modelcraft.5, 0.14.0).** `cc_m3d::weld` ports `soften-weld.js`'s
+  `weldEdges` and `explodeCurves` (touching whole curves, end-to-end chains and rings, branch points left alone,
+  already/single counts, curve ids from the definition counter, spline pruning; tests from `soften-weld.mjs`). Open:
+  `softenTargets` / `softenPrep` / `softenPlan` / `shadowDefs` / `writeSoften` (the Soften edges panel) and their
+  commands.
+- **ModelCraft help and catalogs (FP14.modelcraft.2, 0.14.0).** `studio/ui-egui/help/modelcraft/` has ModelCraft
+  0.14.0's 110 English help topics (61 new, 49 brought to the 0.14.0 text; `help_files.rs` compiled in), and
+  `assets/lang/modelcraft/{en,es-MX}.json` carry the keys 0.14.0 adds over 0.5 (en 8,843 keys, es-MX 7,679) with 0.5
+  values kept and `bc.*` / `mrep.*` Spanish authored here. Open: translated help (the JS repo's language subfolders
+  were not in this checkout; the port's help is English only, as at 0.5).
+
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
@@ -2603,3 +2732,64 @@ the command line, LINE … TRIM, undo, selection, DWG writing, CadCraft's DWG im
     inner layout of the less used dialogs (CRS, GIS import, linework, render) is 0.5's order in 0.7's frame, not
     re-measured one by one. A dialog foot's buttons are at the right edge from the first frame (M17.20: the pass is laid
     out again once their width is known).
+
+
+## ModelCraft forward-port 0.14.0 — slices 60–112 (gap notes)
+Entries for every ModelCraft slice from .60 to .112 (the earlier entries above stop at .59); each slice landed on `feat/fp-modelcraft-0.14` with its tests and its CHANGELOG/ROADMAP entry.
+- 2026-12-14 FP14.modelcraft.60: ModelCraft grid bin One piece per plate (0.14 MW.474): per_plate checkbox under Split, baseplate pieces centred on bed-sized plates in a row, oversize beside; UI check.
+- 2026-12-14 FP14.modelcraft.61: ModelCraft grid bin preview/plan reflect per-plate offsets (0.14 MW.474): layout applied to cloned built parts for preview and plan; UI check.
+- 2026-12-14 FP14.modelcraft.62: ModelCraft grid bin used plates + placement units (0.14 MW.474): usedPlates count from placement boxes, per-plate layout starts after them; grid bin/frame/vase parts divided by 1000 when placed; UI check.
+- 2026-12-14 FP14.modelcraft.63: ModelCraft swept solid straight slide (0.14 MW.122): io-m3d swept::slide_solid with manifold union/hulls, guards, ported JS slide assertions.
+- 2026-12-14 FP14.modelcraft.64: ModelCraft swept solid turn (0.14 MW.122): turnSolid/turnSteps in io-m3d swept, forward parts, cutNarrow, hulls, binary union, apart nudging; ported JS turn assertions.
+- 2026-12-14 FP14.modelcraft.65: ModelCraft swept shell tidy helpers (0.14 MW.122): solid_shells/widen/tidy in io-m3d swept with a helper test; not yet wired into results.
+- 2026-12-14 FP14.modelcraft.66: ModelCraft sweep output shell tidy wiring (0.14 MW.122): clean_tris weld/tidy/solidShells/widen used by slide and turn; swept tests pass.
+- 2026-12-14 FP14.modelcraft.67: ModelCraft swept solid keepSolid (0.14 MW.122): cc_m3d::wrap::keep_solid (solidFromTris first, mesh fallback, closed/volume check) with test.
+- 2026-12-14 FP14.modelcraft.68: ModelCraft Swept solid dialog (0.14 MW.122): mcswept.rs with slide/turn fields, live volume/steps, preview, Make via keep_solid or mesh; UI check.
+- 2026-12-14 FP14.modelcraft.69: ModelCraft swept solid two-point picks (0.14 MW.122): sweptpts tool, dialog From two points/Pick two points buttons, axis pts; tool test.
+- 2026-12-14 FP14.modelcraft.70: ModelCraft swept multi-part group union (0.14 MW.122): wrap::placement_parts_tris, dialog unions parts via ManifoldBool::join; test.
+- 2026-12-14 FP14.modelcraft.71: ModelCraft model add-ons data + grid bin plate count/bed (0.14 MW.474): Model::addons in file, gb_stage_bed/gb_keep_plates, preview/plan plated offsets; model_addons test and UI check.
+- 2026-12-14 FP14.modelcraft.72: ModelCraft print-split bed grid (0.8 SU.929): print_split::grid_for_bed/grid_planes, JS grid assertions test.
+- 2026-12-14 FP14.modelcraft.73: ModelCraft NURBS basis (0.8 SU.747b, Priority 2 start): m3d::nurbs_basis findSpan/basisFuns/dersBasisFuns/knots/greville/binomial with test.
+- 2026-12-14 FP14.modelcraft.74: ModelCraft cc-nurbs vec + zebra/ranges (0.8 SU.747b): m3d::nurbs_vec, nurbs_analysis zebra_value/zebra/ranges with test.
+- 2026-12-14 FP14.modelcraft.75: ModelCraft cc-nurbs curve evaluation (0.8 SU.747b): nurbs_curve data/cleanCurve/point/derivs/tangent/curvature/curvatureVector/torsion/fromH/line with test.
+- 2026-12-14 FP14.modelcraft.76: ModelCraft cc-nurbs curve operations (0.8 SU.747b): insert/refine/split/segment/reverse/reparam/transform/bbox/arcLength/paramAtLength/tessellate with test.
+- 2026-12-14 FP14.modelcraft.77: ModelCraft cc-nurbs closestParam/arc/circle/polyline/sameCurve (0.8 SU.747b) with test.
+- 2026-12-14 FP14.modelcraft.78: ModelCraft cc-nurbs decompose/elevate/reduce (0.8 SU.747b) with degree test; knot removal after raise/lower open.
+- 2026-12-14 FP14.modelcraft.79: ModelCraft cc-nurbs removeKnot A5.8 + knot removal pass after elevate/reduce (0.8 SU.747b) with test.
+- 2026-12-14 FP14.modelcraft.80: ModelCraft cc-nurbs join (0.8 SU.747b): C0 chain with degree raise/reparam/weight matching, join test.
+- 2026-12-14 FP14.modelcraft.81: ModelCraft cc-nurbs surface core (0.8 SU.747b): nurbs_surface clean/point/derivs/normal/forms/curvature/isoCurve with bilinear test.
+- 2026-12-14 FP14.modelcraft.82: ModelCraft cc-nurbs surface operations and edges (0.8 SU.747b): insert/refine/elevate/reverse/swap/split/reparam/transform/area/edges with test.
+- 2026-12-14 FP14.modelcraft.83: ModelCraft cc-nurbs surface closestPoint/tessellate (0.8 SU.747b): sampling+seam wrap+Newton, span-bound grid, analytic normals/KH with test.
+- 2026-12-14 FP14.modelcraft.84: ModelCraft cc-nurbs analysis maps/comb/isoLines/deviation (0.8 SU.747b) with test.
+- 2026-12-14 FP14.modelcraft.85: ModelCraft cc-nurbs fit core (0.8 SU.747b): params/averagedKnots/interpolate/fitFixedKnots/approximate/deviation/rebuild with test.
+- 2026-12-14 FP14.modelcraft.86: ModelCraft cc-nurbs construct core (0.8 SU.747b): compatible/extrude/ruled/revolve/planarPatch with test.
+- 2026-12-14 FP14.modelcraft.87: ModelCraft cc-nurbs fit many/surface fits/fitTo (0.8 SU.747b): interpolateMany/lsqMany/fitSurfaceGrid/fitSurfaceTo/fitTo with test.
+- 2026-12-14 FP14.modelcraft.88: ModelCraft cc-nurbs construct loft (0.8 SU.747b): skinParams + column interpolation, sections order errors, test.
+- 2026-12-14 FP14.modelcraft.89: ModelCraft cc-nurbs construct frames/sweep1/sweep2 (0.8 SU.747b): RMF/fixed frames, placeProfile, sweepBy adaptive loft, sweep test.
+- 2026-12-14 FP14.modelcraft.90: ModelCraft cc-nurbs construct polynomial/coons (0.8 SU.747b): polynomial via fitTo, Coons blend of four boundary curves with corner checks; test.
+- 2026-12-14 FP14.modelcraft.91: ModelCraft cc-nurbs construct offset/rebuild (0.8 SU.747b): offset along normals, rebuild resample+fit, test.
+- 2026-12-14 FP14.modelcraft.92: ModelCraft cc-nurbs construct curveCurve (0.8 SU.747b): closest pair of parameters with test.
+- 2026-12-14 FP14.modelcraft.93: ModelCraft cc-nurbs surface closestPoint pole handling (0.8 SU.747b) with cone test.
+- 2026-12-14 FP14.modelcraft.94: ModelCraft cc-nurbs construct network (0.8 SU.747b): pchip family refit, ordered curves, Gordon blend, network test.
+- 2026-12-14 FP14.modelcraft.95: ModelCraft cc-nurbs construct extend (0.8 SU.747b): de Casteljau extension, length search, edge flip/swap, test.
+- 2026-12-14 FP14.modelcraft.96: ModelCraft cc-nurbs fit corners/straightness/curveFromPolyline (0.8 SU.747b) with L/square test; tolerance rebuild pass open.
+- 2026-12-14 FP14.modelcraft.97: ModelCraft cc-nurbs fit tolerance pass (0.8 SU.747b): farBetween/rebuildSmooth/rebuildToTolerance and curveFromPolyline thinning, JS-oracle test.
+- 2026-12-14 FP14.modelcraft.98: ModelCraft mesh-reduce (0.14 MW.149): m3d::mesh_reduce quadric edge-collapse reducer with JS-oracle cube test.
+- 2026-12-14 FP14.modelcraft.99: ModelCraft loopcut (0.12 DC.118): ringOf/fractionsFor/loopPlan/loopCut/ratioAtRay with cube test.
+- 2026-12-14 FP14.modelcraft.100: ModelCraft mesh lasso loop (0.14): thin/makeLoop/inLoop with JS-oracle test; lassoPick open.
+- 2026-12-14 FP14.modelcraft.101: ModelCraft mesh modifier geometry helpers (0.7 MD.3): noise3/latticeDisplace/curveFrames with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.102: ModelCraft Mesh workspace core (0.7 MD.1): mesh_ws half-edge mesh, attributes/flags, add/remove/replace faces, normals/info, delta undo; JS-oracle cube test.
+- 2026-12-14 FP14.modelcraft.103: ModelCraft Mesh files/append/clone/state + earcut (0.7 MD.1): JS-oracle tests.
+- 2026-12-14 FP14.modelcraft.104: ModelCraft Mesh helpers (0.7 MD.1): pathSteps/applySteps/slotCopy/slotHash with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.105: ModelCraft mesh sets (0.14): named selection sets with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.106: ModelCraft mesh primitives (0.7 MD.2): nine primitives with uv/sharp edges, JS-oracle test.
+- 2026-12-14 FP14.modelcraft.107: ModelCraft bvh (0.11 PERF): BoxTree/boxesOf with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.108: ModelCraft modifiers nearestOnTris (0.7 MD.3) with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.109: ModelCraft modifiers decimateTris (0.7 MD.3) with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.110: ModelCraft modifiers stack config + combine (0.7 MD.3) with JS-oracle test; applyMod/evaluate open on ops/subdiv/relief/pattern-skin.
+- 2026-12-14 FP14.modelcraft.111: ModelCraft mesh ops start (0.7 MD.2): newVert/vertexNormals/deleteElems/mergeVerts/mergeByDistance/smoothVerts with JS-oracle test.
+- 2026-12-15 FP14.modelcraft.112: ModelCraft mesh ops second group (0.7 MD.2): dissolveFaces/dissolveEdges/dissolveVerts, borderLoops, fill, flipFaces, slideRails/applySlide, shrinkFatten, setCrease/creaseOfEdges and falloffWeights with a JS-oracle test; bevel/extrude/inset/subdivide/loopCut/ringFrom/bridge/spin/bisect/knife/gridFill and the rest of ops.js still open.
+- 2026-12-15 FP14.modelcraft.113: ModelCraft mesh ops bevel (0.7 MD.2): bevel/BevelOut with edge + interior-vertex bevels, slide points, meet points, profile points, strips and caps with a JS-oracle cube test; extrude/inset/subdivide/loopCut/ringFrom/bridge/spin/bisect/knife/gridFill still open.
+- 2026-12-15 FP14.modelcraft.114: ModelCraft mesh ops extrude/inset (0.7 MD.2): extrudeRegion/extrudeIndividual/extrudeEdges, insetFaces (region and individual) with a JS-oracle cube/grid test; subdivide/loopCut/ringFrom/bridge/spin/bisect/knife/gridFill still open.
+- 2026-12-15 FP14.modelcraft.115: ModelCraft mesh ops finish (0.7 MD.2): subdivide, loopCut/ringFrom, bridgeLoops, spin, bisect, knife, gridFill with JS-oracle tests (mesh_ops_subdiv); every ops.js export is now ported. Open: subdiv.js, relief.js, pattern-skin.js, applyMod/evaluate; sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading, remesh.
+- 2026-12-15 FP14.modelcraft.116: ModelCraft Catmull-Clark subdivision (0.7 MD.4): cc_m3d::subdiv subdivide/flat/creaseOf/limitPositions with JS-oracle test subdiv; relief.js, pattern-skin.js, applyMod/evaluate, sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading, remesh still open.

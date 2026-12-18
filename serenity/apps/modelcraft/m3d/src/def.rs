@@ -107,11 +107,14 @@ pub struct Inst {
     pub color: Option<String>,
     pub hidden: bool,
     pub tag: Option<String>,
+    /// 0.14 MW.313: a building class and a status on a placement (building-class.js), cleaned on load.
+    pub ifc_class: Option<String>,
+    pub ifc_status: Option<String>,
     pub rule: Option<Rule>,
 }
 impl Inst {
     pub fn new(def: String, m: crate::vec::M4) -> Self {
-        Self { def, m, name: None, color: None, hidden: false, tag: None, rule: None }
+        Self { def, m, name: None, color: None, hidden: false, tag: None, ifc_class: None, ifc_status: None, rule: None }
     }
 }
 

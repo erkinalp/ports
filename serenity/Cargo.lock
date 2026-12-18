@@ -821,6 +821,8 @@ dependencies = [
  "cc-lang",
  "libm",
  "serde_json",
+ "unicode-general-category",
+ "unicode-normalization",
 ]
 
 [[package]]
@@ -839,6 +841,7 @@ name = "cc-m3d-tools"
 version = "0.14.2"
 dependencies = [
  "cc-geom",
+ "cc-io-m3d",
  "cc-lang",
  "cc-m3d",
  "libm",
@@ -1044,6 +1047,7 @@ dependencies = [
  "indexmap",
  "libm",
  "rayon",
+ "serde",
  "serde_json",
  "url",
  "web-time",

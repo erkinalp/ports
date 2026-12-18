@@ -120,8 +120,7 @@ impl ModelView {
             "light-len" => {
                 let Some((k, text)) = arg.split_once('=') else { return Some(Err("model.edit: light-len:<w|d|b|x|y|z>=<length>".into())) };
                 let Some(l) = self.sel_light.and_then(|id| self.tools.host.model.lights.get(id)).cloned() else { return Some(Ok(())) };
-                let u = self.tools.host.model.units.clone();
-                match cc_m3d_tools::units::parse_length(text, &u).filter(|v| v.is_finite()) {
+                match self.parse_len(text).filter(|v| v.is_finite()) {
                     None => self.print(mt("app.len.bad", &[])),
                     Some(v) => {
                         let patch = match k {

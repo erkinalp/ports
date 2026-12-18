@@ -313,6 +313,9 @@ impl ModelView {
             ui.label(RichText::new(mt("app.info.tag", &[])).color(t.text_dim));
             tag_picker(ui, model, &[inst.tag.clone().unwrap_or_default()], acts);
             ui.end_row();
+            let one_sel = [cc_m3d::ops::Sel::new("i", iid)];
+            bclass_picker(ui, t, &one_sel, def, "cls", &cc_m3d::bclass::CLASSES, acts);
+            bclass_picker(ui, t, &one_sel, def, "status", &cc_m3d::bclass::STATUSES, acts);
             ui.label(RichText::new(mt("app.info.name", &[])).color(t.text_dim));
             if let Some(v) = text_box(ui, boxes, &format!("defname:{}", d.id), &d.name, crate::shell::FILL) {
                 acts.push(format!("info-name:{v}"));
@@ -495,6 +498,8 @@ impl ModelView {
                     .collect();
                 tag_picker(ui, model, &tags, acts);
                 ui.end_row();
+                bclass_picker(ui, t, sel, def, "cls", &cc_m3d::bclass::CLASSES, acts);
+                bclass_picker(ui, t, sel, def, "status", &cc_m3d::bclass::STATUSES, acts);
             }
             if ng > 0 {
                 row(ui, t, &mt("app.info.guides", &[]), &ng.to_string());
@@ -1068,6 +1073,60 @@ fn tag_picker(ui: &mut egui::Ui, model: &cc_m3d::model::Model, tags: &[String], 
     );
 }
 
+/// building-class-ui.js classPicker: the Building class and Status boxes of Entity info, shown for one or several
+/// selected groups or components under their Tag; a choice is one undo step for all of them.
+fn bclass_picker(
+    ui: &mut egui::Ui,
+    t: &Tokens,
+    sel: &[cc_m3d::ops::Sel],
+    def: &cc_m3d::def::Def,
+    key: &str,
+    values: &[&str],
+    acts: &mut Vec<String>,
+) {
+    let ids: Vec<f64> = sel.iter().filter(|s| s.t == "i").filter(|s| def.insts.get(s.id).is_some()).map(|s| s.id).collect();
+    if ids.is_empty() {
+        return;
+    }
+    let insts: Vec<&cc_m3d::def::Inst> = ids.iter().filter_map(|id| def.insts.get(*id)).collect();
+    let mut same: Vec<String> = Vec::new();
+    for i in &insts {
+        let v = if key == "cls" { i.ifc_class.clone().unwrap_or_default() } else { i.ifc_status.clone().unwrap_or_default() };
+        if !same.contains(&v) {
+            same.push(v);
+        }
+    }
+    let word = if key == "cls" { "bc.class." } else { "bc.status." };
+    let none_word = if key == "cls" { "bc.plain" } else { "bc.status.none" };
+    let label = mt(if key == "cls" { "bc.class" } else { "bc.status" }, &[]);
+    let cur: Option<String> = if same.len() > 1 { None } else { same.first().cloned() };
+    let shown = match &cur {
+        None => mt("bc.mixed", &[]),
+        Some(v) if v.is_empty() => mt(none_word, &[]),
+        Some(v) => mt(&format!("{word}{v}"), &[]),
+    };
+    ui.label(RichText::new(label).color(t.text_dim));
+    egui::ComboBox::from_id_salt(format!("mc-bclass-{key}-{}", ids.first().copied().unwrap_or(0.0)))
+        .width(crate::shell::width_in(ui, crate::shell::FILL))
+        .truncate()
+        .selected_text(shown)
+        .show_ui(ui, |ui| {
+            let sel_s = ids.iter().map(|id| format!("i:{}", ns(*id))).collect::<Vec<_>>().join(",");
+            if ui.selectable_label(cur.as_deref() == Some(""), mt(none_word, &[])).clicked() {
+                let a = if key == "cls" { format!("class:{sel_s}|-|") } else { format!("class:{sel_s}||-") };
+                acts.push(a);
+            }
+            for v in values {
+                let label = mt(&format!("{word}{v}"), &[]);
+                if ui.selectable_label(cur.as_deref() == Some(*v), label).clicked() {
+                    let a = if key == "cls" { format!("class:{sel_s}|{v}|-") } else { format!("class:{sel_s}|-|{v}") };
+                    acts.push(a);
+                }
+            }
+        });
+    ui.end_row();
+}
+
 /// softenRow: the angle box with Soften and Harden all.
 fn soften_row(ui: &mut egui::Ui, t: &Tokens, boxes: &mut HashMap<String, String>, deg: f64, acts: &mut Vec<String>) {
     ui.label(RichText::new(mt("app.info.soften", &[])).color(t.text_dim));
@@ -1080,6 +1139,9 @@ fn soften_row(ui: &mut egui::Ui, t: &Tokens, boxes: &mut HashMap<String, String>
         }
         if ui.small_button(mt("app.info.harden", &[])).clicked() {
             acts.push("harden".into());
+        }
+        if ui.small_button(mt("app.info.soften.panel", &[])).clicked() {
+            acts.push("soften-edges".into());
         }
     });
     ui.end_row();

@@ -14,9 +14,13 @@
 #[allow(unused_imports)]
 mod draw;
 mod edit;
+mod faceangle;
+mod freehand;
 mod measure;
 mod misc;
 mod select;
+mod shapes;
+mod sweptpts;
 mod transform;
 
 use std::rc::Rc;
@@ -32,13 +36,17 @@ use crate::infer::{Axes3, InferOpts, SkipFn, Snap, infer, pick, pick_dim, pick_s
 use crate::js::{hypot2, jmax, jmin};
 use crate::overlay::Overlay;
 use crate::scene::{LocalCache, Scene};
-use crate::units::{Value, format_length, parse_value};
+use crate::units::{Value, format_length};
 
 pub use draw::{ArcCenterTool, ArcTool, CircleTool, LineTool, RectTool};
 pub use edit::{EraseTool, FollowTool, OffsetTool, PaintTool, PushTool};
+pub use faceangle::FaceAngleTool;
+pub use freehand::FreehandTool;
 pub use measure::{DimTool, ProtractorTool, TapeTool};
 pub use misc::{AxesTool, CamTool, CurveTool, LightTool, PasteTool, PickArg, PickTool, PlaceTool, SculptTool, SectionTool};
 pub use select::SelectTool;
+pub use shapes::ShapesTool;
+pub use sweptpts::SweptPointsTool;
 pub use transform::{MoveTool, RotateTool, ScaleTool};
 
 /// A kernel or model error, or a message the JS would throw.
@@ -48,7 +56,7 @@ pub type Res<T> = cc_m3d::Res<T>;
 pub const DRAG: f64 = 6.0;
 
 /// Tool names, in the order of `TOOL_NAMES`.
-pub const TOOL_LIST: [&str; 29] = [
+pub const TOOL_LIST: [&str; 33] = [
     "select",
     "line",
     "rect",
@@ -78,6 +86,10 @@ pub const TOOL_LIST: [&str; 29] = [
     "axes",
     "sculpt",
     "light",
+    "freehand",
+    "faceangle",
+    "shapes",
+    "sweptpts",
 ];
 /// `TOOL_NAMES[k]`: a tool's name in the page's language.
 pub fn tool_name(k: &str) -> String {
@@ -312,6 +324,7 @@ pub struct SnapOpts<'a> {
 #[derive(Clone, Debug)]
 enum Micro {
     FollowRun(f64, Vec<f64>),
+    PullUp(f64, P3),
 }
 
 /// The last copy (Ctrl+move, Shift+D): what was copied and how far, for `3x` / `/3`.
@@ -352,6 +365,10 @@ pub enum Tool {
     Axes(AxesTool),
     Sculpt(SculptTool),
     Light(LightTool),
+    FaceAngle(FaceAngleTool),
+    Shapes(ShapesTool),
+    SweptPoints(SweptPointsTool),
+    Freehand(FreehandTool),
 }
 
 /// The argument a tool may be started with.
@@ -401,6 +418,10 @@ macro_rules! each {
             Tool::Axes($t) => $body,
             Tool::Sculpt($t) => $body,
             Tool::Light($t) => $body,
+            Tool::Freehand($t) => $body,
+            Tool::FaceAngle($t) => $body,
+            Tool::Shapes($t) => $body,
+            Tool::SweptPoints($t) => $body,
         }
     };
 }
@@ -449,6 +470,10 @@ pub trait ToolImpl {
     }
     fn value(&mut self, _t: &mut Tools, _v: &Value, _text: &str) -> Res<Ret> {
         Ok(Ret::False)
+    }
+    /// A typed value the tool reads itself before the length/list parser (the face angle tool's 45, 6 in 12, +10).
+    fn raw_value(&mut self, _t: &mut Tools, _text: &str) -> Res<Option<bool>> {
+        Ok(None)
     }
     fn cancel(&mut self, _t: &mut Tools) -> Res<()> {
         self.base_mut().busy = false;
@@ -538,6 +563,25 @@ pub struct Tools {
     pub last_copy: Option<LastCopy>,
     /// the Offset tool's last distance (a double-click repeats it)
     pub last_offset: Option<f64>,
+    /// the Freehand tool's options (Smoothing 1..10, Pull up after drawing, Snap); the UI panel edits them
+    pub freehand: cc_m3d::freehand::Settings,
+    /// the Shapes tool's chosen recipe and sizes (the Shapes shelf panel edits them)
+    pub shapes_id: String,
+    pub shapes_sizes: std::collections::HashMap<String, f64>,
+    /// the Shapes tool's current kind ("shape" | "letter" | "starter") and its letter/starter choice
+    pub shapes_kind: String,
+    pub shapes_letter: String,
+    pub shapes_letter_h: f64,
+    pub shapes_letter_d: f64,
+    pub shapes_start: String,
+    /// the Shapes tool's kept shape (a modelcraft-clip) and its name for the "mine" kind
+    pub shapes_mine: Option<serde_json::Value>,
+    pub shapes_mine_name: String,
+    /// the swept solid dialog's two-point tool: its picked points, whether it is for the axis (else the slide) and
+    /// whether both have been picked
+    pub swept_pick_pts: Vec<[f64; 3]>,
+    pub swept_pick_axis: bool,
+    pub swept_pick_done: bool,
     /// set() ran while the tool was detached: the detached tool is cancelled when its method returns
     replaced: bool,
     micro: Vec<Micro>,
@@ -561,6 +605,19 @@ impl Tools {
             touch: false,
             last_copy: None,
             last_offset: None,
+            freehand: cc_m3d::freehand::Settings::default(),
+            shapes_id: "box".into(),
+            shapes_sizes: cc_m3d::shapeshelf::default_sizes("box").unwrap_or_default(),
+            shapes_kind: "shape".into(),
+            shapes_letter: "A".into(),
+            shapes_letter_h: 0.3,
+            shapes_letter_d: 0.05,
+            shapes_start: "nameTag".into(),
+            shapes_mine: None,
+            shapes_mine_name: String::new(),
+            swept_pick_pts: Vec::new(),
+            swept_pick_axis: false,
+            swept_pick_done: false,
             replaced: false,
             micro: Vec::new(),
             clock: 0.0,
@@ -659,8 +716,53 @@ impl Tools {
             "axes" => Tool::Axes(AxesTool::new(name)),
             "sculpt" => Tool::Sculpt(SculptTool::new(name)),
             "light" => Tool::Light(LightTool::new(name, arg)),
+            "freehand" => Tool::Freehand(FreehandTool::new(name)),
+            "sweptpts" => Tool::SweptPoints(SweptPointsTool::new(name)),
+            "shapes" => Tool::Shapes(ShapesTool::new(name)),
+            "faceangle" => {
+                let mut ft = FaceAngleTool::new(name);
+                ft.maybe_begin(self);
+                Tool::FaceAngle(ft)
+            }
             _ => Tool::Select(SelectTool::new(name)),
         })
+    }
+
+    /// Choose the Shapes tool's recipe (and its default sizes) from the shelf panel.
+    pub fn set_shapes(&mut self, id: &str) {
+        if let Some(d) = cc_m3d::shapeshelf::default_sizes(id) {
+            self.shapes_id = id.to_string();
+            self.shapes_sizes = d;
+            self.shapes_kind = "shape".into();
+        }
+    }
+
+    /// Choose a letter (with its height and depth, in the model's units) for the Shapes tool.
+    pub fn set_shape_letter(&mut self, ch: &str, h: f64, d: f64) {
+        self.shapes_kind = "letter".into();
+        self.shapes_letter = ch.to_string();
+        self.shapes_letter_h = h;
+        self.shapes_letter_d = d;
+    }
+
+    /// Choose a kept shape (a modelcraft-clip) for the Shapes tool's "mine" kind.
+    pub fn set_shapes_mine(&mut self, clip: serde_json::Value, name: &str) {
+        self.shapes_kind = "mine".into();
+        self.shapes_mine = Some(clip);
+        self.shapes_mine_name = name.to_string();
+    }
+
+    /// Choose a starter model for the Shapes tool.
+    pub fn set_shape_start(&mut self, id: &str) {
+        if cc_m3d::shapesextra::STARTERS.contains(&id) {
+            self.shapes_kind = "starter".into();
+            self.shapes_start = id.to_string();
+        }
+    }
+
+    /// Queue handing a finished closed face to Push/Pull (Freehand's Pull up after drawing): runs after the event.
+    pub fn queue_pull_up(&mut self, fid: f64, p0: P3) {
+        self.micro.push(Micro::PullUp(fid, p0));
     }
 
     /// Run the work queued during an event (the JS's microtasks).
@@ -669,6 +771,24 @@ impl Tools {
             let list = core::mem::take(&mut self.micro);
             for m in list {
                 match m {
+                    Micro::PullUp(fid, p0) => {
+                        let ok = (|| -> Res<bool> {
+                            self.set("push", ToolArg::None)?;
+                            let args = [
+                                cc_m3d::file::jn(fid),
+                                Json::Array(vec![cc_m3d::file::jn(p0[0]), cc_m3d::file::jn(p0[1]), cc_m3d::file::jn(p0[2])]),
+                            ];
+                            let got = self.call("begin_face", &args)?;
+                            Ok(got.and_then(|v| v.as_bool()).unwrap_or(false))
+                        })()
+                        .unwrap_or(false);
+                        if ok {
+                            self.host.print(t0("fh.pull"));
+                        } else {
+                            let _ = self.escape();
+                            self.host.print(t0("fh.pull.failed"));
+                        }
+                    }
                     Micro::FollowRun(fid, path) => {
                         self.with_tool(
                             |x, t| {
@@ -761,10 +881,19 @@ impl Tools {
     /// The value box: a typed length, list, point, offset, count or factor.
     pub fn value(&mut self, text: &str) -> Res<bool> {
         self.host.units_read.set(true);
-        let Some(v) = parse_value(text, &self.host.units.clone()) else {
+        if let Some(taken) = self.with_tool(|x, t| x.raw_value(t, text), None)? {
+            return Ok(taken);
+        }
+        let unit = self.host.units.clone();
+        let names = crate::units::variable_names(&self.host.model.variables, &unit);
+        let Some(v) = crate::units::parse_value_named(text, &unit, names.as_ref()) else {
             self.host.print(t0("m3d.tool.type_a_length"));
             return Ok(false);
         };
+        if let crate::units::Value::Error(msg) = &v {
+            self.host.print(msg.clone());
+            return Ok(true);
+        }
         let r = self.with_tool(|x, t| x.value(t, &v, text), Ret::False)?;
         Ok(r != Ret::False)
     }

@@ -809,6 +809,31 @@ impl PushTool {
         Ok(true)
     }
 }
+impl PushTool {
+    /// Start pushing a face directly (Freehand's Pull up): the pointer pressed inside it at p0.
+    pub fn begin_face(&mut self, t: &mut Tools, fid: f64, p0: P3) -> Res<bool> {
+        if self.fid.is_some() {
+            return Ok(false);
+        }
+        let sc = t.host.scene();
+        let Some(f) = sc.face(&t.host.path, fid) else { return Ok(false) };
+        self.fid = Some(fid);
+        self.n = f.n;
+        self.p0 = p0;
+        self.f0 = Some(f);
+        let ln = len(t.local_dir(self.n));
+        self.k = if 1.0 / jmax(ln, 1e-9) == 0.0 { 1.0 } else { ln };
+        self.sc0 = Some(sc.clone());
+        self.coll = if t.collide { Some(Rc::new(core::cell::RefCell::new(push_collider(t, sc, fid)))) } else { None };
+        t.host.model.begin();
+        self.b.busy = true;
+        self.d = 0.0;
+        let h = self.hint(t);
+        t.host.tip(h);
+        Ok(true)
+    }
+}
+
 impl ToolImpl for PushTool {
     fn base(&self) -> &Base {
         &self.b
@@ -880,6 +905,17 @@ impl ToolImpl for PushTool {
     }
     /// `finish()` (modelcraft.js finishTransform: Enter in the modeler keys ends a push under way).
     fn call(&mut self, t: &mut Tools, name: &str, _args: &[Json]) -> Res<Option<Json>> {
+        if name == "begin_face" {
+            let fid = _args.first().and_then(Json::as_f64).unwrap_or(f64::NAN);
+            let p0 = _args
+                .get(1)
+                .and_then(Json::as_array)
+                .filter(|a| a.len() >= 3)
+                .map(|a| [a[0].as_f64().unwrap_or(f64::NAN), a[1].as_f64().unwrap_or(f64::NAN), a[2].as_f64().unwrap_or(f64::NAN)])
+                .unwrap_or([f64::NAN; 3]);
+            let ok = self.begin_face(t, fid, p0)?;
+            return Ok(Some(Json::Bool(ok)));
+        }
         if name != "finish" {
             return Ok(None);
         }

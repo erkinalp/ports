@@ -13,6 +13,24 @@ use cc_m3d::vec::{add, dot, mul};
 
 use crate::modelcraft::{ModelView, mt};
 
+/// The IFC export's status line (export-ui.js): the classes written as their bc.count.* words, then the generic ones.
+pub fn ifc_export_message(model: &cc_m3d::Model, file: &str, date: &str) -> String {
+    let base = cc_m3d_files::import_name(file);
+    let ex = cc_io_m3d::ifc::export_ifc_report(model, &base, date);
+    let mut parts: Vec<String> = Vec::new();
+    for (c, n) in &ex.report.by_class {
+        let key = format!("bc.count.{c}");
+        let word = mt(&key, &[("n", &n.to_string())]);
+        parts.push(if word == key { format!("{n} {c}") } else { word });
+    }
+    if ex.report.plain > 0 {
+        let key = "bc.count.plain";
+        let word = mt(key, &[("n", &ex.report.plain.to_string())]);
+        parts.push(if word == key { format!("{} generic element(s)", ex.report.plain) } else { word });
+    }
+    mt("bc.export", &[("file", file), ("list", &parts.join(", "))])
+}
+
 /// A number as JS's `String(x)` writes it (status fills).
 pub fn ns(x: f64) -> String {
     cc_m3d::js::num_str(x)
@@ -404,6 +422,192 @@ impl ModelView {
                 let i = num(arg)?;
                 self.go_scene(i as usize);
             }
+            "swept-solid" | "swept-cancel" | "swept-make" | "swept-pick-slide" | "swept-pick-axis" => match self.swept_act(name) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
+            "shapes" | "shapes-cancel" | "shapes-drag" | "shapes-pick" | "shapes-letter" | "shapes-start" | "shapes-mine-pick"
+            | "shapes-mine-keep" | "shapes-mine-delete" | "shapes-mine-rename" | "shapes-insert" => match self.shapes_act(name, arg) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
+            "woodjoint" | "wood-joint" | "woodjoint-cancel" | "woodjoint-swap" | "woodjoint-make" => match self.woodjoint_act(name) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
+            "vase" | "vase-pick-outline" | "vase-cancel" | "vase-make" => match self.vase_act(name) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
+            "pframe" | "picture-frame" | "pframe-cancel" | "pframe-make" => match self.pframe_act(name) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
+            "gridbin" | "grid-bin" | "gridbin-cancel" | "gridbin-make" => match self.gridbin_act(name) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
+            "cut-list" | "cutl-close" | "cutl-all" | "cutl-selection" | "cutl-pick" | "cutl-copied" | "cutl-csv" | "cutl-place" => {
+                match self.cutlist_act(name, arg) {
+                    Some(r) => r?,
+                    None => return Err(format!("model.edit: unknown action {name}")),
+                }
+            }
+            "variables" | "vars-close" | "vars-add" | "vars-rename" | "vars-set" | "vars-delete" | "vars-copied" | "vars-paste-toggle"
+            | "vars-paste-go" => match self.vars_act(name, arg) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
+            "soften-edges" | "softp-apply" | "softp-cancel" => match self.soften_act(name, arg) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
+            "model-report" | "report-close" | "report-all" | "report-selection" | "report-by" | "report-hidden" | "report-pick"
+            | "report-copied" | "report-csv" => match self.report_act(name, arg) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
+            "wrap" | "wrap-apply" | "wrap-cancel" => match self.wrap_act(name, arg) {
+                Some(r) => r?,
+                None => return Err(format!("model.edit: unknown action {name}")),
+            },
+            "class" => {
+                // 0.14 MW.313: a building class and a status on placements: "<sel>|<cls>|<status>" ("-" leaves one, "" clears)
+                let mut it = arg.split('|');
+                let (sel_s, cls_s, status_s) = (
+                    it.next().ok_or("model.edit: class:<sel>|<cls>|<status>")?,
+                    it.next().ok_or("model.edit: class:<sel>|<cls>|<status>")?,
+                    it.next().ok_or("model.edit: class:<sel>|<cls>|<status>")?,
+                );
+                let sel = parse_sel(sel_s)?;
+                let ids: Vec<f64> = sel.iter().filter(|s| s.is("i")).map(|s| s.id).collect();
+                let opt = |s: &str| -> Option<Option<String>> {
+                    if s == "-" {
+                        None
+                    } else if s.is_empty() {
+                        Some(None)
+                    } else {
+                        Some(Some(s.to_string()))
+                    }
+                };
+                let cls_opt = opt(cls_s);
+                let status_opt = opt(status_s);
+                let ctx = self.ctx_def();
+                let n = self
+                    .tools
+                    .host
+                    .model
+                    .change(&mt("bc.undo", &[]), |m| {
+                        let n = match m.defs.get_mut(&ctx) {
+                            Some(d) => cc_m3d::bclass::set_building_class(
+                                d,
+                                &ids,
+                                cls_opt.as_ref().map(|c| c.as_deref()),
+                                status_opt.as_ref().map(|c| c.as_deref()),
+                            ),
+                            None => 0,
+                        };
+                        Ok(n as f64)
+                    })
+                    .map_err(|e| e.to_string())?;
+                self.after_history();
+                let cleared = cls_s.is_empty() || status_s.is_empty();
+                if cleared {
+                    self.print(mt("bc.cleared", &[("n", &ns(n))]));
+                } else {
+                    let value = if cls_s != "-" {
+                        let w = format!("bc.class.{cls_s}");
+                        let x = mt(&w, &[]);
+                        if x == w { cls_s.to_string() } else { x }
+                    } else if status_s != "-" {
+                        let w = format!("bc.status.{status_s}");
+                        let x = mt(&w, &[]);
+                        if x == w { status_s.to_string() } else { x }
+                    } else {
+                        String::new()
+                    };
+                    self.print(mt(if ids.len() == 1 { "bc.done.one" } else { "bc.done.many" }, &[("n", &ns(n)), ("value", &value)]));
+                }
+            }
+            "weld" | "weld-edges" => {
+                // soften-panel.js weld(ctx): selected edges that meet end to end into one curve
+                let ids: Vec<f64> = self.tools.host.sel.iter().filter(|s| s.t == "e").map(|s| s.id).collect();
+                if ids.is_empty() {
+                    self.print(mt("app.weld.none", &[]));
+                } else {
+                    let path = self.tools.host.path.clone();
+                    let r = self
+                        .tools
+                        .host
+                        .model
+                        .change(&mt("app.undo.weld", &[]), |m| {
+                            let def = m.context(&path).map(|c| c.def).unwrap_or_else(|| "root".into());
+                            let d = m.defs.get_mut(&def).ok_or_else(|| cc_m3d::Error::Type)?;
+                            Ok(cc_m3d::weld::weld_edges(d, &ids))
+                        })
+                        .map_err(|e| e.to_string())?;
+                    let mut parts: Vec<String> = Vec::new();
+                    if r.curves > 0 {
+                        parts.push(mt("app.weld.made", &[("n", &ns(r.curves as f64))]));
+                    }
+                    if r.branches > 0 {
+                        parts.push(mt("app.weld.branches", &[("n", &ns(r.branches as f64))]));
+                    }
+                    if parts.is_empty() {
+                        parts.push(mt(if r.already > 0 { "app.weld.already" } else { "app.weld.apart" }, &[]));
+                    }
+                    self.print(parts.join(" "));
+                    if !r.edges.is_empty() {
+                        self.tools.host.set_sel(r.edges.iter().map(|&id| Sel::new("e", id)).collect());
+                    }
+                    self.after_history();
+                }
+            }
+            "explode-curve" => {
+                // soften-panel.js explode(ctx): take the curve tag off every selected curve's edges
+                let ids: Vec<f64> = self.tools.host.sel.iter().filter(|s| s.t == "e").map(|s| s.id).collect();
+                let ctx = self.ctx_def();
+                let has_curve = self
+                    .tools
+                    .host
+                    .model
+                    .def(&ctx)
+                    .is_some_and(|d| ids.iter().any(|id| d.edges.get(*id).is_some_and(|e| e.curve.is_some())));
+                if !has_curve {
+                    self.print(mt("app.weld.explode.none", &[]));
+                } else {
+                    let path = self.tools.host.path.clone();
+                    let r = self
+                        .tools
+                        .host
+                        .model
+                        .change(&mt("app.undo.explode_curve", &[]), |m| {
+                            let def = m.context(&path).map(|c| c.def).unwrap_or_else(|| "root".into());
+                            let d = m.defs.get_mut(&def).ok_or_else(|| cc_m3d::Error::Type)?;
+                            Ok(cc_m3d::weld::explode_curves(d, &ids))
+                        })
+                        .map_err(|e| e.to_string())?;
+                    self.print(mt("app.weld.explode.done", &[("n", &ns(r.edges.len() as f64))]));
+                    self.tools.host.set_sel(r.edges.iter().map(|&id| Sel::new("e", id)).collect());
+                    self.after_history();
+                }
+            }
+            "report" => {
+                // 0.14 MW.283: Model report as text (by tag, material or component; "|count" counts hidden things)
+                let (by, hidden) = arg.split_once('|').map_or((arg, false), |(a, b)| (a, b == "count"));
+                let by = if cc_m3d::report::BY.contains(&by) { by } else { "tag" };
+                let model = &self.tools.host.model;
+                let sel: Vec<Sel> = self.tools.host.sel.iter().filter(|s| s.t == "i" || s.t == "f").cloned().collect();
+                let sel_opt = if sel.is_empty() { None } else { Some(sel.as_slice()) };
+                let opts = cc_m3d::report::Opts { by, hidden_count: hidden, sel: sel_opt, path: &self.tools.host.path };
+                let units = model.units.clone();
+                let mut label = |c: Option<&str>, _s: Option<&str>| color_label(model, c);
+                let rep = cc_m3d::report::build_report(model, &opts, &mut label);
+                let tr = |k: &str| mt(k, &[]);
+                let area = |v: f64| cc_m3d::units::format_area(v, &units);
+                let volume = |v: f64| cc_m3d::units::format_volume(v, &units);
+                self.print(cc_m3d::report::report_csv(&rep, &tr, &area, &volume, ',').trim_end().to_string());
+            }
             other => match self.edit_act(other, arg) {
                 Some(r) => r?,
                 None => return Err(format!("model.edit: unknown action {other}")),
@@ -594,11 +798,12 @@ impl ModelView {
             "size2" => mt("app.info.height", &[]),
             _ => return,
         };
-        let l = cc_m3d_tools::units::parse_length(text, &u);
+        let l = self.parse_len(text);
         let Some(l) = l.filter(|l| *l > 0.0) else {
             self.print(mt("app.len.bad", &[]));
             return;
         };
+        self.note_vars_used(text);
         let sel = self.tools.host.sel.clone();
         let path = self.tools.host.path.clone();
         let r: cc_m3d::Res<()> = match which {
@@ -707,7 +912,7 @@ impl ModelView {
         let u = self.tools.host.model.units.clone();
         let t = text.trim_start();
         let neg = t.starts_with('-');
-        let l0 = cc_m3d_tools::units::parse_length(if neg { t.get(1..).unwrap_or("") } else { text }, &u);
+        let l0 = self.parse_len(if neg { t.get(1..).unwrap_or("") } else { text });
         let l = l0.map(|x| if neg { -x } else { x });
         let Some(l) = l.filter(|x| x.is_finite()) else {
             self.print(mt("app.len.bad", &[]));
@@ -1188,5 +1393,41 @@ mod tests {
         let (f, b) = v.pending_save.take().unwrap();
         assert_eq!(f, "Boxes.stl");
         assert_eq!(b.len(), 84 + 50 * 24);
+    }
+
+    #[test]
+    fn ifc_export_line_counts_classes() {
+        let v = boxes();
+        let mut model = v.tools.host.model.clone();
+        let id = model.root().unwrap().insts.keys().next().unwrap();
+        let _ = model.change("class", |m| {
+            cc_m3d::bclass::set_building_class(m.root_mut().ok_or(cc_m3d::Error::Type)?, &[id], Some(Some("wall")), None);
+            Ok(())
+        });
+        let line = ifc_export_message(&model, "Boxes.ifc", "2026-12-14T00:00:00.000Z");
+        assert!(line.starts_with("Wrote Boxes.ifc: ") && line.contains("wall"), "{line}");
+    }
+
+    #[test]
+    fn weld_and_explode_actions() {
+        let m = cc_m3d::Model::new();
+        let mut v = crate::modelcraft::ModelView::new(m, "t", false).unwrap();
+        // three lines end to end at the root
+        for [a, b] in [[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], [[1.0, 0.0, 0.0], [2.0, 0.0, 0.0]], [[2.0, 0.0, 0.0], [3.0, 1.0, 0.0]]] {
+            let _ = v.tools.host.model.change("line", |mm| {
+                let d = mm.root_mut().ok_or(cc_m3d::Error::Type)?;
+                cc_m3d::edges::add_edge(d, a, b, cc_m3d::edges::EdgeOpts::default());
+                Ok(())
+            });
+        }
+        let ids: Vec<f64> = v.tools.host.model.root().unwrap().edges.keys().collect();
+        v.tools.host.set_sel(ids.iter().map(|&id| cc_m3d::ops::Sel::new("e", id)).collect());
+        v.act("weld").unwrap();
+        assert!(v.message.contains("curve"), "{}", v.message);
+        assert_eq!(v.tools.host.sel.len(), 3);
+        let curve = v.tools.host.model.root().unwrap().edges.values().next().and_then(|e| e.curve.clone());
+        assert!(curve.is_some());
+        v.act("explode-curve").unwrap();
+        assert!(v.tools.host.model.root().unwrap().edges.values().all(|e| e.curve.is_none()));
     }
 }
