@@ -61,6 +61,10 @@ pub struct ClassUi {
     pub own: Option<Vec<u8>>,
     /// the last 1 s upkeep tick (ms), for the `tick_plan` gate
     pub last_tick: f64,
+    /// this window's client (the student's room key / the id block own snapshots claim)
+    pub me: f64,
+    /// the controller's own sealed edits (`keep`, x numbers, counters)
+    pub edits: cc_takeoff::live_classroom::SealedEdits,
 }
 
 impl Default for ClassUi {
@@ -81,6 +85,8 @@ impl Default for ClassUi {
             session: String::new(),
             own: None,
             last_tick: 0.0,
+            me: 0.0,
+            edits: cc_takeoff::live_classroom::SealedEdits::default(),
         }
     }
 }
@@ -256,6 +262,38 @@ pub fn tick_class(
     plan
 }
 
+/// `route(step)`'s outbound side for a local edit of this window: `route_mode` says whether it is shared (a student in
+/// the class, or the teacher helping in a room) else None; the direction is `shared_dir(mode)`, the student whose room
+/// the edit belongs to `shared_c` (this window's client, or the looked-in room's), and both the forward ops and the
+/// inverse are sealed as `sealedEdit` does — each gets its x (`SealedEdits::add`), its `{k:"O", i|j, ops}` payload
+/// sealed into a wire op (`seal_wire`), with the inverse's x kept beside the forward's. None when the edit is not
+/// shared, there is no key or the other side's key is not known yet.
+pub fn sealed_step(
+    c: &mut ClassUi,
+    ops: &serde_json::Value,
+    inv: &serde_json::Value,
+    other_presence: Option<&serde_json::Value>,
+) -> Option<(serde_json::Value, serde_json::Value)> {
+    use cc_takeoff::live_classroom::{RouteDecision, route_mode};
+    if route_mode(&c.mode, !c.looking.is_empty(), c.helping) != RouteDecision::Share {
+        return None;
+    }
+    let dir = cc_takeoff::live_classroom::shared_dir(&c.mode);
+    let room_c = c.store.rooms.get(&c.looking).map(|x| x.c);
+    let student = cc_takeoff::live_classroom::shared_c(&c.mode, c.me, room_c);
+    if student == 0.0 {
+        return None;
+    }
+    let x = c.edits.add(ops.clone());
+    let fwd_payload = c.edits.payload(x as f64, dir)?;
+    let fwd = seal_wire(c, student, dir, "O", &fwd_payload, other_presence, Some(&x.to_string()))?;
+    let xi = c.edits.add(inv.clone());
+    let inv_payload = c.edits.payload(xi as f64, dir)?;
+    let back = seal_wire(c, student, dir, "O", &inv_payload, other_presence, Some(&xi.to_string()))?;
+    c.edits.set_inv(x, xi);
+    Some((fwd, back))
+}
+
 /// `backToClass()`'s model restore: the teacher's own snapshot (kept by `lookIn`) is loaded back into the takeoff.
 fn restore_own(app: &mut crate::UiApp, me: u64) {
     if let Some(own) = app.class_ui.own.take()
@@ -291,6 +329,7 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
         .and_then(serde_json::Value::as_f64)
         == Some(1.0);
     let _ = tick_class(&mut app.class_ui, &role, welcomed, host_on, &host_name, now);
+    app.class_ui.me = me_c as f64;
     let act = panel(ctx, &mut app.class_ui, &rows, &role, now);
     match act {
         Some(ClassAct::Start) => {
