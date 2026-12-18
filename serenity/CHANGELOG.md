@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class 1 s tick gate
+
+- **Class 1 s tick gate (FP14.markupcraft.206).** `markupclass::tick_class` gates to one second, runs `tick_plan` and
+  turns a welcomed non-host seeing the host's marker into pending with a fresh key pair; the live panel calls it each
+  frame; lib check clean. Open: class ops/stash/thumb sending.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class tick helper
 
 - **Class tick helper (FP14.markupcraft.205).** `markupclass::class_tick` exposes the 1 s tick decisions from the class

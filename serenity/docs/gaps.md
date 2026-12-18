@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Class 1 s tick gate, done (FP14.markupcraft.206).** tick_class + panel call; lib check clean.
 - **Class tick helper, done (FP14.markupcraft.205).** class_tick; lib check clean. Open: timer wiring.
 - **Class sealed wire helpers, done (FP14.markupcraft.204).** seal_json/open_json/seal_wire/open_wire; lib check clean. Open: live stream send.
 - **Back restores own file, done (FP14.markupcraft.203).** own snapshot saved/restored; lib check clean.
