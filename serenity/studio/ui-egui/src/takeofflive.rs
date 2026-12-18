@@ -826,7 +826,27 @@ impl crate::live::LiveView for TkLive<'_> {
         Some(shared(&self.tk().state))
     }
     fn local_steps(&mut self, g: &mut dyn FnMut() -> String) -> Vec<(String, Mp, Mp)> {
-        let tk = self.tk();
+        // the class room's keys: the session id and this window's client follow the live session
+        if let Some(s) = self.0.live.as_ref() {
+            self.0.class_ui.session = s.doc.session.clone();
+            self.0.class_ui.me = s.doc.c as f64;
+        }
+        let (peers, presence): (Vec<(f64, J)>, Vec<(f64, J)>) = match self.0.live.as_ref() {
+            Some(s) => (
+                s.doc
+                    .peers
+                    .values()
+                    .map(|p| (p.c as f64, serde_json::json!({"c": p.c, "name": p.name, "role": p.role, "state": p.state})))
+                    .collect(),
+                s.doc.presence.iter().map(|(c, v)| (*c as f64, crate::livestate::to_json(v))).collect(),
+            ),
+            None => (Vec::new(), Vec::new()),
+        };
+        let other = crate::takeoffclass::other_presence(&self.0.class_ui, &peers, &presence);
+        let tk = match self.0.pdf.as_mut() {
+            Some(p) => &mut p.takeoff.tk,
+            None => self.0.live_hold_tk.get_or_insert_with(Default::default),
+        };
         if tk.undo_stack.is_empty() {
             return vec![];
         }
@@ -840,7 +860,17 @@ impl crate::live::LiveView for TkLive<'_> {
             }
             let inverse = diff(after, &st.before);
             let mark = g();
-            out.push((st.label.clone(), crate::livestate::with_mark(&mark, &ops), crate::livestate::with_mark(&mark, &inverse)));
+            let ops_m = crate::livestate::with_mark(&mark, &ops);
+            let inv_m = crate::livestate::with_mark(&mark, &inverse);
+            // a shared class room edit goes out sealed (`live-classroom.js` route(step)): the wrapped change carries
+            // the sealed forward op and its sealed inverse instead of the plain ops
+            let ops_j = crate::livestate::to_json(&ops_m);
+            let inv_j = crate::livestate::to_json(&inv_m);
+            if let Some((fwd, back)) = crate::takeoffclass::sealed_step(&mut self.0.class_ui, &ops_j, &inv_j, other.as_ref()) {
+                out.push((String::new(), Mp::Arr(vec![to_mp(&fwd)]), Mp::Arr(vec![to_mp(&back)])));
+                continue;
+            }
+            out.push((st.label.clone(), ops_m, inv_m));
         }
         out
     }

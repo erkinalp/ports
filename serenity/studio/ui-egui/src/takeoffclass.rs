@@ -347,6 +347,18 @@ pub fn inbound_wire(
     }
 }
 
+/// The other side's presence for sealing a class edit: a student's window takes the host peer's presence (the
+/// teacher's `cls.pk`), the teacher's takes the looked-in room's student; None when unknown.
+pub fn other_presence(c: &ClassUi, peers: &[(f64, serde_json::Value)], presence: &[(f64, serde_json::Value)]) -> Option<serde_json::Value> {
+    if c.mode == "in" {
+        let host = peers.iter().find(|(_, p)| p.get("role").and_then(serde_json::Value::as_str) == Some("host")).map(|(c, _)| *c)?;
+        presence.iter().find(|(x, _)| *x == host).map(|(_, v)| v.clone())
+    } else {
+        let room_c = c.store.rooms.get(&c.looking)?.c;
+        presence.iter().find(|(x, _)| *x == room_c).map(|(_, v)| v.clone())
+    }
+}
+
 /// `backToClass()`'s model restore: the teacher's own snapshot (kept by `lookIn`) is loaded back into the takeoff.
 fn restore_own(app: &mut crate::UiApp, me: u64) {
     if let Some(own) = app.class_ui.own.take()
