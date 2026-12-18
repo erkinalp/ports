@@ -2070,6 +2070,58 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   `assets/lang/modelcraft/{en,es-MX}.json` carry the keys 0.14.0 adds over 0.5 (en 8,843 keys, es-MX 7,679) with 0.5
   values kept and `bc.*` / `mrep.*` Spanish authored here. Open: translated help (the JS repo's language subfolders
   were not in this checkout; the port's help is English only, as at 0.5).
+### BimCraft (forward-port-bimcraft-0.14.md)
+
+The app's own 0.12.1/0.14.0 forward-port is a separate plan: [forward-port-bimcraft-0.14.md](forward-port-bimcraft-0.14.md).
+Landed engine slices, each with ported/Node-oracle tests in `cc-bim`: **B1 shared units** (`unit_table`, `unit_prefs`;
+69-row table, convert/parse/format, preferences), **B2 number by rule** (`number_rules`; pattern pieces, ordering,
+planning, keepExisting/sameForLike/taken, cleanRule(s), nearestRooms, gridLabel) with 77 `nr.*` keys en + es-MX,
+**B3 snap core + undo reporter** (`snap_core`, `undo_report`; kinds/ranks, effective(app, studio), parseAngle,
+store helpers, probe/run protocol) with 77 `snap.*` keys en + es-MX, **B4 Studio Live pure helpers**
+(`live_shared`; presence/follow/class-room pure helpers, view bodies, boxes, envelopes) with 53 `live.*` keys en +
+es-MX, **B5** English help topics (`number-by-rule`, `snapping`, `units-on-import`, `curtains-and-blinds`,
+`daylight-factor`, `heating-and-cooling-loads`) registered in the help table, and **B6 curtains and blinds** (`curtains`; document cleaning, choices, rod groups, curtain/blind figures,
+rows) with 62 `cur.*` keys and the `curtains-and-blinds` help topic, and **B7 snap feature points** (`snap_feats`;
+column/opening/beam/floor/line/arc points with straight and curved wall geometry), and **B8 daylight factor core**
+(`daylight`; exact section sky angle, mean reflectance, average DF, bands, window facing) with 91 `day.*` keys and
+the `daylight-factor` help topic, and **B9 daylight sky and VSC** (`daylight_sky`; sky profiles, VSC, sky fraction,
+obstruction angle, clear-sky model, BRE table, IRC), and **B10 energy loads/envelope** (`energy`; `kindOf`, `facingOf`,
+`uFromR`, `degreeDaysCsv`, `loads`, `envelopeRows`/`envelopeTotals`) with 94 `energy.*` keys and the
+`heating-and-cooling-loads` help topic, **B11 full catalog overlay** (all 16,170 missing 0.14.0 keys in
+`assets/lang/bimcraft/{en,es-MX}.json`), **B12 all 231 English help topics** registered in the help table, and **B13
+MEP pipe specifications** (`pipe_specs`; spec cleaning, JSON/CSV, registry, 13 starter specs) and **B14 MEP duct
+sizing** (`mep_sizing`; Colebrook friction, equivalents, equal-friction section sizing and losses) and **B15 MEP
+fixtures/inline/network/carriers** (`mep_fixtures`, `mep_inline`, `mep_network`, `mep_carrier`; fixture table, inline
+component lengths, network graph/tree/loads/path, conduit/tray fill, cable routing/schedule and CSV parsing) and
+**B16 MEP spools** (`mep_spools`; part spans, spool planning/cuts/breaks, spool ids, duct cut list) and **B17 solar
+sun/PV strings** (`sun`, `pv_sun`, `pv_string`; NOAA sun position, irradiance day, POA, string window/design) and
+**B18 development appraisal** (`appraisal`; figures, sums, areas, rates CSV, report rows/CSV) and **B19 structure ASCE
+7** (`frame_asce7`; ELF seismic loads/storey forces, floor cases, drift check, LRFD/ASD combinations) and **B20 wiring
+helpers** (`display_units`, `number_rules_model`, `curtains_model`; display formatting/localizing, mark plans, saved
+rules JSON, curtains pset text) and **B21 electrical wire** (`elec_wire`; resistance, current, drop/chain, sizes,
+ampacity table, pickSize), **B22 MEP flow** (`mep_flow`; water/duct hydraulic network analysis) and **B23 climate/electrical loads** (`climate`,
+`elec_loads`; scenario parsing/future flood, room load allocation by circuit), **B24 carbon factors** (`carbon_factors`;
+starter factors, row cleaning/merge, JSON/CSV tables, keyword matching) and **B25 carbon engine** (`carbon`;
+calcCarbon aggregates, problems, CSV), **B26 carbon model core/daylight** (`carbon_model`; mesh/records/settings/
+floor-area/carbon model; `daylight_bim`; ADF results and CSV) and **B27 MEP port connections** (`mep_connections`; size
+mismatch, port systems, connected pairs), **B28 carbon IFC reader/writer** (`carbon_ifc`; readElements traversal, material
+layer shares, settings/floor-area reads, Carbon settings/element factor pset writes, calcCarbonModel/carbonTotal
+wrappers); **B30 energy U-values** (`energy_bim`; lambda table, U-values model read, uOp pset write/remove) and **B31 electrical devices** (`res_elec`;
+device table, Electrical pset read, readDevices, DeviceIn conversion); **B32 daylight geometry** (`daylight_bim`;
+bbox/area/closest/nearest/facing helpers for gatherRooms); **B33 daylight gatherRooms** (`daylight_ifc`; product triangles,
+room/window assignment, sky angle); daylight_ifc. Open: daylight setup panels/commands; **B34 energy gatherEnergy** (`energy_gather`; ray walk, part exposures,
+window/door sizing, room area/volume) and **B35 energy setup/command** (`energy_setup`; saved inputs/limits/lambdas,
+setEnergyInputs, R display, gatherEnergy→uValues→loads command); **B36 daylight/carbon panels** (`daylight_setup`,
+`carbon_panel`; daylight inputs/CSV/sky profiles, carbon state/check/import/export commands); **B37 MEP equipment** (`mep_equipment`; 15-kind catalog, typed values,
+build outlines/ports, portsAt) and **B38 OEM families** (`mep_oem`; family cleaning/registry, mesh box/hull, inline frame,
+size fits, family library item); **B39 OEM model read/write** (`mep_oem`; family index/F_ psets, revision, remove); **B40 equipmentItem** (`mep_equipment`; solids/mesh/plan/LibraryCraft JSON); **B41 equipment read/schedule** (`mep_equipment`; pset read, schedule rows); **B42 equipment ports** (`mep_equipment`; writePorts/portsOfElement, port psets/relations); **B43 equipment types/sets/remove** (`mep_equipment`; type sharing,
+drop-unused, pset write, removeEquipment); **B44 equipment placement** (`draw::place::Placer::place_equipment_item`); **B45 equipment change**; **B46 MEP systems** (`mep_systems`; systemFor/assignSystems); **B47 kind replacement**; **B48 wind/seismic values** (`wind_seismic_asce7`); **B49 steel stair shape** (`steel_stair`; rules/defaults/clean/solve); **B50 pipe/tube tables** (`pipe_tables`); **B51 BR/ACR tables and pipes wrapper** (`mep_pipes`); **B52 ports/pairs/port checks** (`mep_ports`; readPorts, connectedPairs, checkConnections port half); **B53 run following** (`mep_follow`); **B54 orthogonal router** (`mep_route`); **B55 network router** (`mep_route_network`; routeNetwork, tees, main pieces, branches); **B56 MEP reroute** (`mep_reroute`; networkOf/openEnds, planReroute with variants, kept sizes and old-run assignment, layout callback). Open: the UI dialogs/panels and storage/event wiring for these engines,
+`curtains-model.js` (IFC pset), `snapPoint`/`model-tools.js` integration, writing number-rule marks into the model,
+`gatherRooms`/`daylightCsv`/solar-day/grid and `gatherEnergy`/`uValues` model walks, class-room crypto/ClassStore, and
+every remaining measured feature of BimCraft's 0.12.1/0.14.0 releases listed in the plan (MEP, electrical, solar PV,
+energy/climate, structure, architecture, documentation, scans, links, georeferencing, USD/Collada/FBX,
+people/acoustics/furniture/planting, the 0.14 additions, shared `my-objects`/`split-view`/`shell-mount`/`workspace`/
+`viewports`/`usd`). The English help and language catalogs are in; the remaining engines/UI are not.
 
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this

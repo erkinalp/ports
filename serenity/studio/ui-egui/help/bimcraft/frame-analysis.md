@@ -1,0 +1,115 @@
+---
+title: Analyze the structural frame
+summary: Forces, reactions and deflections of the model's beams, columns and braces under load cases and combinations you set, kept in the IFC. An analysis aid, not a code check.
+section: tasks
+order: 60
+keywords: total force, share a load, tank, equipment weight, several beams, analysis, units, feet and inches, display unit, structural analysis, design checks, utilisation, rolled, welded, AISC 360, EN 1993-1-1, frame analysis, analytical model, stiffness method, loads, load case, combination, dead load, live load, self weight, own weight, reactions, bending moment, shear, axial force, deflection, deflected shape, supports, pinned, fixed, release, report, pdf, csv, craftscript, frame3d, beams, columns, members, utilization
+---
+
+The {{ui:Analysis}} tab on the right finds the forces in the open model's beams, columns and braces, the reactions at the column feet and how far the members bend, for the loads you give it.
+
+:::warning
+It is an **analysis aid, not a code check**. The analysis applies no design code: it does not size members or check capacities, and it does not pick load factors. An engineer checks the analytical model, its loads and supports, and decides what the numbers mean. The {{ui:Design checks}} block below it checks rolled steel I-shapes to AISC 360 or EN 1993-1-1, an aid until an engineer has reviewed it: see [Design checks](topic:frame-analysis#design-checks).
+:::
+
+## Run it
+
+1. Open an IFC model and the {{ui:Analysis}} tab.
+2. Pick one or more beams, columns or braces in the view, choose a {{ui:Case}}, a {{ui:Load}} and a {{ui:Direction}}, type the value and press {{ui:Add load}}: kN/m for a load spread along a member, kN for a point load.
+3. Press {{ui:Run analysis}}.
+
+The table lists each member's largest axial force, shears, bending moments, torsion and deflection; click a member's name to pick it in the view. Below are the reactions. {{ui:On the model}} draws the deflected shape, or one action as a diagram beside each member. The results go out of date when the model changes: run it again.
+
+Each load and setting is one change in the {{ui:Changes}} list: {{ui:Undo}} takes it back, and {{ui:Save as IFC}} keeps them in the file (the project's `CadCraft_Analysis` property set), so the next time the model opens here its loads are still there.
+
+## One total force over several members
+
+This is in the lab build.
+
+A tank, a unit or a stack of goods that stands on several members can be typed as one number. In the Loads block choose the {{ui:Load}} {{ui:Total force over members}}, pick the members in the view, type the {{ui:Total force (kN)}}, choose a {{ui:Direction}} (down, or along X, Y or Z of the model) and how it is {{ui:Shared}}:
+
+- {{ui:By length}}: one line load, the total divided by the lengths added together, on every member. A longer member gets more.
+- {{ui:Equally}}: every member gets the same force, spread over its own length.
+
+For example, 24 kN on beams of 3, 4 and 5 m: by length they get 6, 8 and 10 kN (2 kN/m each); equally they get 8 kN each (2.667, 2 and 1.6 kN/m). The table under the form shows each member's length, share and line load, and the sum (lengths in your unit, forces in kN); press {{ui:Add load}}.
+
+The load stays one line in the list, with {{ui:Edit}} and {{ui:Delete}}: change the number and the shares follow. While editing you can remove a member in the table, or select members and press {{ui:Add the selected members}}, then {{ui:Save load}}. The shares are worked from the members as they are each time: if a member's length changes they change, and if a member is deleted the others carry the whole total, which the list and the report say. {{ui:Undo}} brings it back. If none of the members is left, the load is not applied.
+
+This is statics by a simple rule, **not by stiffness**: a stiffer member does not take more, and where the thing actually rests is not looked at. Each share is spread evenly over the member's whole length, along the true length of a sloping member. If that does not describe your case, give each member its own load. The report lists the total, the rule, each member's share and a check that the shares add up to the total. An edition of the app from before this feature opens the file without the total load and gives no message: check the loads there before relying on its results. If you change a load or an analysis setting there and save, the total load is no longer in the file.
+
+## How the analytical model is made
+
+- Every IfcBeam, IfcColumn and IfcMember whose shape is one straight extrusion becomes a member on its section's centroid line. Its section properties come from the profile: I, U, L and T shapes, rectangles and tubes, circles and round tubes, or any closed outline (then the torsion constant is an estimate, said in the report). Anything else is left out and counted.
+- In a model, beams stop at a column's face and sit below the floor. Each member end is carried along its own line onto the axis of the member it frames into, when that axis is close (within about the size of the sections), and that member is split there. The report says how many ends moved.
+- **Column feet** nothing goes below are supports: fixed (the start) or pinned (held in place and against twisting, free to turn).
+- **Beam ends** are rigid or pinned by the {{ui:Beam ends with no connection}} rule; **braces** (IfcMember) are pinned at both ends. Pick one member, or several (a whole floor of beams), to give their ends, or the feet of columns, a rule of their own. A field reads **Mixed** when the picked members differ and changes nothing until you choose; a choice is written to every picked member in one undo step.
+- Materials by name: concrete (E = 30 GPa), timber (E = 11 GPa), otherwise steel (E = 200 GPa).
+
+If the frame can move without bending anything — a mechanism — the run stops and says where and which way.
+
+## Show the analytical model
+
+Switch on {{ui:Show the analytical model}} in the **Analytical model** block, before any run. The lines, nodes and supports the analysis would use are drawn over the building: blue lines are members, small crosses are nodes, a box is a fixed support, a triangle a pinned one, a small ring near an end is a released end. Each end that was carried onto the member it frames into has an orange line and a label with the distance moved. The block counts the nodes, members, supports, moved ends, locked nodes and members left out, and lists the moved ends; click a member to find it. The drawing is not a result: it follows the model when it changes.
+
+## Lock a node
+
+Pick a node, type the position you want (X, Y, Z in the display unit) and choose {{ui:Lock at this position}}. A locked node keeps that place whenever the model is made again, and is drawn with a red pin. A lock is matched by the spot where the model makes the node by itself (within 10 mm), so changing a beam elsewhere does not lose it; move the node along the axes it joins, because a node taken off every axis it joined leaves that member unconnected. {{ui:Free}} gives one node back, {{ui:Free all locked nodes}} all of them. Select members and choose {{ui:Leave out the selected members}} to take them out of the analysis; they are listed, can be found by a click and {{ui:Bring back}}. Locks and left-out members are kept with the analysis settings in the model file (one undo step each); a file without them opens as before. Dragging a node in the 3D view is not built: type its position.
+
+## Save it
+
+{{ui:Save analytical model (JSON)}} writes the model as a text file with the same nodes and members the block counts. Layout (format `cadcraft-analytical-model`, version 1):
+
+| Field | Holds |
+|---|---|
+| `format`, `version` | the layout name and its number |
+| `units` | length mm, force N, stress MPa, moment N*mm, density kg/m3, area mm2, inertia mm4, angle deg; global axes with Z up |
+| `releaseOrder` | the order of the six release flags: N, Vy, Vz, T, My, Mz |
+| `nodes` | `id`, `x`, `y`, `z` |
+| `members` | `id`, `ends` (two node ids), `section` (name, A, Iy, Iz, J), `material` (name, E, G, rho), `E`, `roll`, `releases` (`i`, `j`: six flags, true = free), `element` (the GlobalId of the beam, column or brace it came from) |
+| `supports` | `node`, `kind` (fixed, pinned, other), `fix` (six flags, true = held), optional `k` springs |
+| `cases`, `combinations` | the load cases (kind, own weight, loads) and the factors of each combination |
+| `notIncluded`, `counts` | slabs and walls (plates) and members left out are not in the file; the counts of nodes, members and supports |
+
+The assistant can read the same JSON (the analytical model tool) and lock or free a node.
+
+## In the IFC file
+
+{{ui:Include the analytical model in the IFC file}} writes the model into the open file as IFC structural analysis records: an analysis model, a point connection per node (with the held directions as a boundary condition), a curve member per member (its releases as boundary conditions on the member's connections, its section and material in the set CadCraft_Analytical) and the assignment of each member to the beam or column it came from. It is one undo step and is saved with the file; writing again replaces the earlier records. Springs, loads, slabs and walls are not written. When an IFC holds such records but has no beams, columns or braces of its own, the panel makes its model from them and says so; loads typed for drawn members are not carried onto such a model. When the file has both, the analysis uses the beams and columns and the panel says the file also holds the records. Records written by other programs beyond the sample files have not been tried, and curved members are still left out and counted. No solver is added.
+
+## Cases, combinations, signs and the report
+
+The analysis starts with **Dead** (own weight), **Live** and **Dead + live**; add cases and combinations with the factors your design code asks for. N > 0 is tension; My > 0 puts the member's local −z side in tension (a beam sagging under gravity has My > 0). {{ui:Report (PDF)}} and {{ui:Report (CSV)}} hold the assumptions, sections, cases, reactions with their sums, member forces, displacements and an envelope. {{ui:Export as CraftScript}} writes the frame for PartCraft's Script workspace, where the library function `frame3d` solves it in readable code.
+
+The method is the direct stiffness method, linear and first order unless you tick Second order (P-Delta), checked against textbook cases.
+
+**Second order (P-Delta).** Tick *Second order (P-Delta)* beside Run: each combination is solved again with the members' axial forces acting on the deflected frame (each member cut into 4 pieces, so the bending of a member between its ends counts too), until the axial forces settle. The result line gives the number of passes and how much the sway grew; the moments, deflections, design checks and report then use these results. Above the frame's elastic critical load the run stops and says so. It is elastic with small rotations, flexural only, with no stiffness reduction or notional loads (not the AISC direct analysis method by itself); slabs, walls and rigid floors stay first order.
+
+**Floor pressure on slabs.** For concrete slabs (the analysis reads a slab as plates when its material is concrete), the Loads block has {{ui:Pressure on every slab}}: type kN/m², pick the case above and press {{ui:Add to slabs}}. It is spread over every slab the analysis found, downward, and listed with a Remove link. It is one pressure for all slabs, not one per slab, and it is not a code load: type the value your engineer gives you.
+
+**Natural frequencies (finite elements).** The {{ui:Finite elements: natural frequencies}} block under the results finds the lowest modes of the same model with the finite element engine: beams with their end releases, slabs and walls as flat four-node shells, rigid floors, supports. Choose how many modes (3, 6, 10 or 20) and the slab element (the four-node shell for thick or thin slabs, or the thin-slab one) and press {{ui:Find the frequencies}}. The table gives each mode's frequency in Hz, its period in seconds and its effective modal mass along X, Y and Z as a share of the mass that can move; {{ui:Show on the model}} draws any mode the way the deflected shape is drawn. Mass is the material density times the volume: loads do not add mass, and a material with no density has none. The report (PDF, CSV) carries the table. It is elastic and small-movement only, and no seismic or wind load is made from a code here. Not a code check; your engineer reviews the results.
+
+**Response spectrum, time history and pushover.** Three more blocks sit below the frequencies, using the same finite element model. Mass for all of them is the material density plus the downward loads of the cases you tick, each times a factor you type (for example Dead at 1 and Live at the share you count as mass).
+
+{{ui:Response spectrum}} reads each mode off a spectrum you give (a table of period and acceleration, or the ASCE 7 shape from SDS, SD1 and TL; the {{ui:Use the Seismic block values}} button copies those from the Seismic block) and combines the modes by CQC, SRSS, the ten percent rule or an absolute sum, then puts the X, Y and Z directions together (100 % + 30 % or SRSS). It gives the base shear, storey drifts, member end forces and a mode table that warns when the modes used carry less than 90 % of the mass. You can scale the results by a factor or up to a base shear you type; the block never computes that base shear itself. Results have no sign.
+
+{{ui:Time history}} runs a ground acceleration by modal superposition (exact for the record's straight lines between points) or by direct integration (Newmark average acceleration with Rayleigh damping). The input is a made-up sine or pulse (always labeled synthetic), a record you paste, or a text file you open (time and acceleration, one acceleration per line with a step, or a PEER-style file with a DT= header; in g or m/s²). It gives the roof displacement and base shear against time, the drift of each level, and the envelope of the member end forces. Models with a very long record keep it for the session only.
+
+{{ui:Pushover}} pushes the roof sideways in small steps (pattern like the first mode, or uniform), with plastic hinges at the ends of members that have an I shape. A hinge yields at the plastic moment, which falls as the axial force grows (worked out from the drawn shape, fillets ignored); hardening is optional, P-delta is optional, and a gravity combination can be applied first. It gives the capacity curve (base shear against roof displacement), the first hinge, and the state and plastic rotation of each hinge. {{ui:Run the nonlinear time history}} runs the same hinges under the Time history block's record on small models. Hinges form at member ends only (put a node where one should form inside a span); a member released at both ends gets none, and yielding and buckling of braces are not modeled; slabs and walls stay elastic; no acceptance criteria are given. Not a code check; your engineer reviews the results. The settings are saved with the model, and the report carries the tables.
+
+Not built yet: buckling, a missing-mass correction for the response spectrum, record scaling, acceptance criteria for hinges (dynamic response is there, above), area loads other than the one pressure on every slab, member offsets, tension-only braces, walls and slabs in the frame, design code checks of welded shapes and of sections other than rolled I-shapes. See [Not built yet](topic:not-built-yet).
+
+## Units
+
+Lengths follow the unit you pick in the toolbar ({{ui:Units}}), like the rest of BimCraft: the load positions you type and see ({{ui:From}}, {{ui:To}}, {{ui:At}}), the points of node loads and reactions, the floor heights in {{ui:Seismic}}, and the deflection and drift columns (feet and inches show these small lengths in decimal inches). Change the unit at any time; the tab redraws. Forces stay in kN and kN·m, and the report (PDF, CSV) and the CraftScript file stay in millimeters with the unit written. Section sizes, bar diameters and covers in the {{ui:Concrete}} block stay in millimeters, as they are named.
+
+## Design checks
+
+The {{ui:Design checks}} block (the same as DetailCraft's) takes a {{ui:Design code}}, ASCE 7 + AISC 360 or EN 1990 + EN 1993-1-1, and a {{ui:Steel grade}}. Give each load case its kind (dead, live, wind …) and {{ui:Make combinations}} writes the code's load combinations of your cases; the analysis then runs them like any combination.
+
+{{ui:Check members}} then checks each **rolled steel I-shape** with DetailCraft's checks (tension, compression with buckling, bending with lateral-torsional buckling, shear, bending with axial force, deflection; the clauses are in the report) and shows how much of its capacity it uses, colored on the model. It is an **aid until an engineer has reviewed it**.
+
+**Which members are checked.** An IFC profile does not say whether a steel I-shape is rolled or welded, so BimCraft calls it rolled only when its profile name (else the element's type name) is a size from the AISC W or S tables or the EN 10365 IPE, HEA or HEB tables (`W12x26`, `IPE 300`, `HEA200`, `HE 200 A`) **and** the depth, width, web and flange in the file match that size within 1 %. Every other I-shape (a plate girder, a size under another name, an edited size) is taken as welded and comes back **not checked**, as are tubes, angles, channels and other sections, slender parts and torsion. Check those members with an engineer.
+
+## Next
+
+- [Mark load-bearing elements and show only the structure](topic:load-bearing-and-structure-view)
