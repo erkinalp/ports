@@ -764,11 +764,22 @@ impl crate::live::LiveView for MkLive<'_> {
         Some(state_json(self.store()))
     }
     fn local_steps(&mut self, g: &mut dyn FnMut() -> String) -> Vec<(String, Mp, Mp)> {
-        let s = self.store();
-        if s.undo_stack.is_empty() {
-            return vec![];
-        }
-        let steps = std::mem::take(&mut s.undo_stack);
+        let steps = {
+            let s = self.store();
+            if s.undo_stack.is_empty() {
+                return vec![];
+            }
+            std::mem::take(&mut s.undo_stack)
+        };
+        // Class room: on the Share route the other side's presence gives the room key; other routes stay local.
+        let other_presence = self.0.live.as_ref().and_then(|s| {
+            let other_c = if self.0.class_ui.mode == "in" {
+                s.doc.peers.values().find(|p| p.role == "host").map(|p| p.c)
+            } else {
+                self.0.class_ui.store.rooms.get(&self.0.class_ui.looking).map(|r| r.c as u64)
+            };
+            other_c.and_then(|c| s.doc.presence.get(&c)).map(crate::livestate::to_json)
+        });
         let mut out = vec![];
         for st in &steps {
             let ops = ops_of(&st.ops, false);
@@ -777,7 +788,17 @@ impl crate::live::LiveView for MkLive<'_> {
             }
             let inverse = ops_of(&st.ops, true);
             let mark = g();
-            out.push((st.label.clone(), crate::livestate::with_mark(&mark, &ops), crate::livestate::with_mark(&mark, &inverse)));
+            let class = crate::markupclass::sealed_step(
+                &mut self.0.class_ui,
+                &J::Array(ops.clone()),
+                &J::Array(inverse.clone()),
+                other_presence.as_ref(),
+            );
+            if let Some((fwd, back)) = class {
+                out.push((st.label.clone(), Mp::Arr(vec![to_mp(&fwd)]), Mp::Arr(vec![to_mp(&back)])));
+            } else {
+                out.push((st.label.clone(), crate::livestate::with_mark(&mark, &ops), crate::livestate::with_mark(&mark, &inverse)));
+            }
         }
         out
     }

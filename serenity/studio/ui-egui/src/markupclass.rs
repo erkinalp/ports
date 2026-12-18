@@ -263,6 +263,7 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
     let me = s.doc.c as f64;
     let role = s.doc.role.clone();
     app.class_ui.me = s.doc.c;
+    app.class_ui.session = s.doc.session.clone();
     let rows = roster(&peers, &presence, &app.class_ui.store.rooms, me, &app.class_ui.looking, app.class_ui.helping);
     let now = cc_clock::now_ms();
     let welcomed = s.doc.is_live();
