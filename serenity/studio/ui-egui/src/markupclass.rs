@@ -55,6 +55,8 @@ pub struct ClassUi {
     pub session: String,
     /// the teacher's own store snapshot while looking in (Back restores it)
     pub own: Option<Vec<u8>>,
+    /// the last class tick (ms)
+    pub last_tick: f64,
 }
 
 impl Default for ClassUi {
@@ -74,6 +76,7 @@ impl Default for ClassUi {
             last_cls: None,
             session: String::new(),
             own: None,
+            last_tick: 0.0,
         }
     }
 }
@@ -256,7 +259,17 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
     let role = s.doc.role.clone();
     let rows = roster(&peers, &presence, &app.class_ui.store.rooms, me, &app.class_ui.looking, app.class_ui.helping);
     let now = cc_clock::now_ms();
+    let welcomed = s.doc.is_live();
+    let host = s.doc.peers.values().find(|p| p.role == "host" && p.c != s.doc.c).map(|p| (p.c, p.name.clone()));
+    let host_name = host.as_ref().map(|(_, n)| n.clone()).unwrap_or_default();
+    let host_on = host
+        .as_ref()
+        .and_then(|(c, _)| s.doc.presence.get(c))
+        .map(|p| crate::livestate::to_json(p))
+        .and_then(|p| p.get("cls").and_then(|c| c.get("on")).and_then(serde_json::Value::as_f64))
+        == Some(1.0);
     let act = panel(ctx, &mut app.class_ui, &rows, &role, now);
+    let _plan = tick_class(&mut app.class_ui, &role, welcomed, host_on, &host_name, now);
     match act {
         Some(ClassAct::Start) => {
             let role = app.live.as_ref().map(|s| s.doc.role.clone()).unwrap_or_default();
@@ -380,4 +393,22 @@ pub fn open_wire(
 /// The 1 s upkeep tick's decisions for this window's class room state.
 pub fn class_tick(c: &ClassUi, role: &str, welcomed: bool, host_on: bool, stash: usize) -> cc_markup::live_classroom::TickPlan {
     cc_markup::live_classroom::tick_plan(&c.mode, role, welcomed, host_on, stash)
+}
+
+/// The gated 1 s class tick: nothing before the first second; a welcomed non-host seeing the host's marker becomes
+/// pending with a fresh key pair.
+pub fn tick_class(c: &mut ClassUi, role: &str, welcomed: bool, host_on: bool, host_name: &str, now: f64) -> cc_markup::live_classroom::TickPlan {
+    use cc_markup::live_classroom::{TICK_EVERY, TickPlan, hex, random_key_pair, tick_plan};
+    if now - c.last_tick < TICK_EVERY {
+        return TickPlan { enter_pending: false, publish: false, retry_stash: false, send_thumb: false, emit_tick: false };
+    }
+    c.last_tick = now;
+    let plan = tick_plan(&c.mode, role, welcomed, host_on, 0);
+    if plan.enter_pending && let Some((sk, pk)) = random_key_pair() {
+        c.keys = Some((sk, pk));
+        c.pk = hex(&pk);
+        c.mode = "pending".into();
+        c.host_name = host_name.to_string();
+    }
+    plan
 }
