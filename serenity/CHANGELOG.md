@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-18 — 0.14 suite integration
+
+- **Suite merge.** The seven 0.14 app branches now meet on `feat/fp-suite-0.14`; shared docs/catalogs were unioned, the
+  MarkupCraft-only shared UI state was renamed to keep it distinct from TakeoffCraft's, and the integration is recorded
+  in `docs/suite-0.14.md`. The MarkupCraft+TakeoffCraft UI check passed; the seven-app UI check currently hits rustc's
+  stack limit on this box.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class edits routed on arrival
 
 - **Class edits routed on arrival (FP14.markupcraft.211).** `MkAdapter::apply` drops plain ops in a class room, skips own
