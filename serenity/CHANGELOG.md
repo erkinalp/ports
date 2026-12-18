@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: live class-op dispatch
+
+- **Live class-op dispatch (FP14.markupcraft.210).** `MkAdapter::apply` detects `cls` ops in the incoming stream, finds
+  the sender's presence/name from the session (room client for `'s'`, host for `'t'`), and routes them through
+  `inbound_wire` instead of the ordinary op applier; lib check clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class inbound ops
 
 - **Class inbound ops (FP14.markupcraft.209).** `apply_ops` applies a shared ops list; `inbound_wire` opens the teacher's
