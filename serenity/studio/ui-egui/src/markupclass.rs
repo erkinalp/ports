@@ -57,6 +57,9 @@ pub struct ClassUi {
     pub own: Option<Vec<u8>>,
     /// the last class tick (ms)
     pub last_tick: f64,
+    /// this window's client and the sealed-edit keeper
+    pub me: u64,
+    pub edits: cc_markup::live_classroom::SealedEdits,
 }
 
 impl Default for ClassUi {
@@ -77,6 +80,8 @@ impl Default for ClassUi {
             session: String::new(),
             own: None,
             last_tick: 0.0,
+            me: 0,
+            edits: Default::default(),
         }
     }
 }
@@ -257,6 +262,7 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
     let presence: Vec<(f64, serde_json::Value)> = s.doc.presence.iter().map(|(c, v)| (*c as f64, crate::livestate::to_json(v))).collect();
     let me = s.doc.c as f64;
     let role = s.doc.role.clone();
+    app.class_ui.me = s.doc.c;
     let rows = roster(&peers, &presence, &app.class_ui.store.rooms, me, &app.class_ui.looking, app.class_ui.helping);
     let now = cc_clock::now_ms();
     let welcomed = s.doc.is_live();
@@ -411,4 +417,32 @@ pub fn tick_class(c: &mut ClassUi, role: &str, welcomed: bool, host_on: bool, ho
         c.host_name = host_name.to_string();
     }
     plan
+}
+
+
+/// Wrap one local change and its inverse as class room ops for the Share route; None when this window does not share.
+pub fn sealed_step(
+    c: &mut ClassUi,
+    ops: &serde_json::Value,
+    inv: &serde_json::Value,
+    other_presence: Option<&serde_json::Value>,
+) -> Option<(serde_json::Value, serde_json::Value)> {
+    use cc_markup::live_classroom::{route_mode, shared_c, shared_dir, RouteDecision};
+    if route_mode(&c.mode, !c.looking.is_empty(), c.helping) != RouteDecision::Share {
+        return None;
+    }
+    let dir = shared_dir(&c.mode);
+    let looked = c.store.rooms.get(&c.looking).map(|r| r.c as f64);
+    let student = shared_c(&c.mode, c.me as f64, looked);
+    if student == 0.0 {
+        return None;
+    }
+    let x = c.edits.add(ops.clone());
+    let payload = c.edits.payload(x as f64, dir)?;
+    let fwd = seal_wire(c, student, dir, "O", &payload, other_presence, Some(&serde_json::json!(x)))?;
+    let xi = c.edits.add(inv.clone());
+    let inv_payload = c.edits.payload(xi as f64, dir)?;
+    let back = seal_wire(c, student, dir, "O", &inv_payload, other_presence, Some(&serde_json::json!(xi)))?;
+    c.edits.set_inv(x, xi);
+    Some((fwd, back))
 }
