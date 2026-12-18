@@ -715,13 +715,13 @@ impl crate::live::LiveView for MkLive<'_> {
         ];
         if let Some(size) = self.0.pdf.as_ref().and_then(|p| p.view_size)
             && let Some(p) = self.0.pdf.as_ref()
-            && let Some(vw) = p.follow_mine(egui::Rect::from_min_size(egui::Pos2::ZERO, size))
+            && let Some(vw) = p.markup_follow_mine(egui::Rect::from_min_size(egui::Pos2::ZERO, size))
         {
             fields.push(("vw", to_mp(&vw)));
         }
         fields.push(("ld", Mp::Int(0)));
-        let have = self.0.class_ui.last_cls.clone();
-        if let Some(patch) = crate::markupclass::class_presence(&mut self.0.class_ui, false, have.as_ref()) {
+        let have = self.0.markup_class_ui.last_cls.clone();
+        if let Some(patch) = crate::markupclass::class_presence(&mut self.0.markup_class_ui, false, have.as_ref()) {
             let cls = patch.get("cls").cloned().unwrap_or(serde_json::Value::Null);
             let cr = patch.get("cr").and_then(serde_json::Value::as_f64).unwrap_or(0.0);
             fields.push(("cls", to_mp(&cls)));
@@ -731,16 +731,16 @@ impl crate::live::LiveView for MkLive<'_> {
     }
     fn follow_person(&mut self, c: u64) {
         if let Some(p) = self.0.pdf.as_mut() {
-            p.follow.follow(c as f64, false);
+            p.markup_follow.follow(c as f64, false);
         }
     }
     fn follow_stop(&mut self) {
         if let Some(p) = self.0.pdf.as_mut() {
-            p.follow.stop();
+            p.markup_follow.stop();
         }
     }
     fn following(&self) -> f64 {
-        self.0.pdf.as_ref().map(|p| p.follow.following).unwrap_or(0.0)
+        self.0.pdf.as_ref().map(|p| p.markup_follow.following).unwrap_or(0.0)
     }
 
     const APP: &'static str = "markupcraft";
@@ -778,7 +778,7 @@ impl crate::live::LiveView for MkLive<'_> {
                 Some(p) => &mut p.store,
                 None => ui.live_hold_mk.get_or_insert_with(Store::new),
             };
-            let class_ui = &mut ui.class_ui;
+            let class_ui = &mut ui.markup_class_ui;
             f(&mut MkAdapter { store, files, opened: &mut opened, class_ui, me, peers, presence });
         }
         if !opened.is_empty() {
@@ -837,10 +837,10 @@ impl crate::live::LiveView for MkLive<'_> {
         };
         // Class room: on the Share route the other side's presence gives the room key; other routes stay local.
         let other_presence = self.0.live.as_ref().and_then(|s| {
-            let other_c = if self.0.class_ui.mode == "in" {
+            let other_c = if self.0.markup_class_ui.mode == "in" {
                 s.doc.peers.values().find(|p| p.role == "host").map(|p| p.c)
             } else {
-                self.0.class_ui.store.rooms.get(&self.0.class_ui.looking).map(|r| r.c as u64)
+                self.0.markup_class_ui.store.rooms.get(&self.0.markup_class_ui.looking).map(|r| r.c as u64)
             };
             other_c.and_then(|c| s.doc.presence.get(&c)).map(crate::livestate::to_json)
         });
@@ -853,7 +853,7 @@ impl crate::live::LiveView for MkLive<'_> {
             let inverse = ops_of(&st.ops, true);
             let mark = g();
             let class = crate::markupclass::sealed_step(
-                &mut self.0.class_ui,
+                &mut self.0.markup_class_ui,
                 &J::Array(ops.clone()),
                 &J::Array(inverse.clone()),
                 other_presence.as_ref(),

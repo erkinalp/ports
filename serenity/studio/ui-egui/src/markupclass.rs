@@ -262,9 +262,9 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
     let presence: Vec<(f64, serde_json::Value)> = s.doc.presence.iter().map(|(c, v)| (*c as f64, crate::livestate::to_json(v))).collect();
     let me = s.doc.c as f64;
     let role = s.doc.role.clone();
-    app.class_ui.me = s.doc.c;
-    app.class_ui.session = s.doc.session.clone();
-    let rows = roster(&peers, &presence, &app.class_ui.store.rooms, me, &app.class_ui.looking, app.class_ui.helping);
+    app.markup_class_ui.me = s.doc.c;
+    app.markup_class_ui.session = s.doc.session.clone();
+    let rows = roster(&peers, &presence, &app.markup_class_ui.store.rooms, me, &app.markup_class_ui.looking, app.markup_class_ui.helping);
     let now = cc_clock::now_ms();
     let welcomed = s.doc.is_live();
     let host = s.doc.peers.values().find(|p| p.role == "host" && p.c != s.doc.c).map(|p| (p.c, p.name.clone()));
@@ -275,45 +275,45 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
         .map(|p| crate::livestate::to_json(p))
         .and_then(|p| p.get("cls").and_then(|c| c.get("on")).and_then(serde_json::Value::as_f64))
         == Some(1.0);
-    let act = panel(ctx, &mut app.class_ui, &rows, &role, now);
-    let _plan = tick_class(&mut app.class_ui, &role, welcomed, host_on, &host_name, now);
+    let act = panel(ctx, &mut app.markup_class_ui, &rows, &role, now);
+    let _plan = tick_class(&mut app.markup_class_ui, &role, welcomed, host_on, &host_name, now);
     match act {
         Some(ClassAct::Start) => {
             let role = app.live.as_ref().map(|s| s.doc.role.clone()).unwrap_or_default();
             let students = app.live.as_ref().map(|s| s.doc.peers.values().filter(|p| p.c != s.doc.c).count()).unwrap_or(0);
-            if start_class(&mut app.class_ui, &role, students).is_err() {
+            if start_class(&mut app.markup_class_ui, &role, students).is_err() {
                 app.message = "The class room could not start.".into();
             }
         }
         Some(ClassAct::End) => {
-            app.class_ui.mode = "off".into();
-            app.class_ui.looking.clear();
-            app.class_ui.helping = false;
-            app.class_ui.own = None;
-            app.class_ui.store.clear();
+            app.markup_class_ui.mode = "off".into();
+            app.markup_class_ui.looking.clear();
+            app.markup_class_ui.helping = false;
+            app.markup_class_ui.own = None;
+            app.markup_class_ui.store.clear();
         }
         Some(ClassAct::LookIn(r)) => {
-            let room = app.class_ui.store.rooms.get(&r);
+            let room = app.markup_class_ui.store.rooms.get(&r);
             if room.is_some_and(|x| x.big) {
                 app.message = "That student's file is too large to look in.".into();
-            } else if room.is_none() || app.class_ui.store.copy(&r).is_null() {
+            } else if room.is_none() || app.markup_class_ui.store.copy(&r).is_null() {
                 app.message = "That student's copy has not arrived yet.".into();
             } else {
-                let copy = app.class_ui.store.copy(&r);
+                let copy = app.markup_class_ui.store.copy(&r);
                 let snap: Vec<u8> = copy
                     .get("snap")
                     .and_then(serde_json::Value::as_array)
                     .map(|a| a.iter().filter_map(serde_json::Value::as_u64).map(|x| x as u8).collect())
                     .unwrap_or_default();
                 let ops: Vec<serde_json::Value> = copy.get("ops").and_then(serde_json::Value::as_array).cloned().unwrap_or_default();
-                let c = app.class_ui.store.rooms.get(&r).map(|x| x.c).unwrap_or(0) as f64;
+                let c = app.markup_class_ui.store.rooms.get(&r).map(|x| x.c).unwrap_or(0) as f64;
                 let own = app.pdf.as_ref().map(|p| {
                     cc_live::msgpack::pack(&crate::livestate::to_mp(&crate::markuplive::state_json(&p.store))).unwrap_or_default()
                 });
                 if app.pdf.as_mut().is_some_and(|p| crate::markuplive::apply_copy(p, &snap, &ops, c)) {
-                    app.class_ui.own = own;
-                    app.class_ui.looking = r;
-                    app.class_ui.helping = false;
+                    app.markup_class_ui.own = own;
+                    app.markup_class_ui.looking = r;
+                    app.markup_class_ui.helping = false;
                 } else {
                     app.message = "That student's copy could not be opened.".into();
                 }
@@ -321,25 +321,25 @@ pub fn live_panel(app: &mut crate::UiApp, ctx: &egui::Context) {
         }
         Some(ClassAct::Follow(c)) => {
             if let Some(p) = app.pdf.as_mut() {
-                p.follow.follow(c, false);
+                p.markup_follow.follow(c, false);
             }
         }
         Some(ClassAct::HelpOn) => {
-            if !app.class_ui.looking.is_empty() {
-                app.class_ui.helping = true;
+            if !app.markup_class_ui.looking.is_empty() {
+                app.markup_class_ui.helping = true;
             }
         }
-        Some(ClassAct::HelpOff) => app.class_ui.helping = false,
+        Some(ClassAct::HelpOff) => app.markup_class_ui.helping = false,
         Some(ClassAct::Back) => {
-            if let Some(own) = app.class_ui.own.take()
+            if let Some(own) = app.markup_class_ui.own.take()
                 && let Some(p) = app.pdf.as_mut()
             {
                 crate::markuplive::apply_copy(p, &own, &[], 0.0);
             }
-            app.class_ui.looking.clear();
-            app.class_ui.helping = false;
+            app.markup_class_ui.looking.clear();
+            app.markup_class_ui.helping = false;
         }
-        Some(ClassAct::Leave) => app.class_ui.mode = "left".into(),
+        Some(ClassAct::Leave) => app.markup_class_ui.mode = "left".into(),
         None => {}
     }
 }
