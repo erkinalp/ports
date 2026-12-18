@@ -511,29 +511,49 @@ pub struct MkAdapter<'a> {
 impl Adapter for MkAdapter<'_> {
     fn apply(&mut self, ops: &Mp, _origin: &str) -> Result<(), String> {
         for op in ops_json(ops) {
-            if op.get("op").and_then(J::as_str) == Some("cls") {
-                let d = op.get("d").and_then(J::as_str).unwrap_or("");
-                let sender = if d == "s" {
-                    op.get("r").and_then(J::as_str).unwrap_or("").trim_start_matches('s').parse::<u64>().ok()
-                } else {
-                    self.peers.iter().find(|(_, _, role)| role == "host").map(|(c, _, _)| *c)
-                };
-                let name = sender
-                    .and_then(|c| self.peers.iter().find(|(pc, _, _)| *pc == c).map(|(_, n, _)| n.clone()))
-                    .unwrap_or_default();
-                let pres = sender.and_then(|c| self.presence.iter().find(|(pc, _)| *pc == c).map(|(_, v)| v.clone()));
-                let _ = crate::markupclass::inbound_wire(
-                    self.class_ui,
-                    self.store,
-                    &op,
-                    pres.as_ref(),
-                    &name,
-                    self.me,
-                    cc_clock::now_ms(),
-                );
+            let kind = op.get("op").and_then(J::as_str);
+            if self.class_ui.mode == "off" {
+                if kind == Some("cls") {
+                    continue;
+                }
+                apply_one(self.store, &op);
                 continue;
             }
-            apply_one(self.store, &op);
+            if kind != Some("cls") {
+                continue;
+            }
+            let d = op.get("d").and_then(J::as_str).unwrap_or("");
+            let x = op.get("x").and_then(J::as_f64).filter(|x| *x != 0.0);
+            let own = x.is_some_and(|x| self.class_ui.edits.has(x))
+                && d == cc_markup::live_classroom::shared_dir(&self.class_ui.mode);
+            if own {
+                continue;
+            }
+            if !cc_markup::live_classroom::help_active(&self.class_ui.mode, self.class_ui.helper, self.class_ui.helping) {
+                continue;
+            }
+            if let Some(kept) = x.and_then(|x| self.class_ui.edits.ops(x).cloned()) {
+                crate::markuplive::apply_ops(self.store, &kept);
+                continue;
+            }
+            let sender = if d == "s" {
+                op.get("r").and_then(J::as_str).unwrap_or("").trim_start_matches('s').parse::<u64>().ok()
+            } else {
+                self.peers.iter().find(|(_, _, role)| role == "host").map(|(c, _, _)| *c)
+            };
+            let name = sender
+                .and_then(|c| self.peers.iter().find(|(pc, _, _)| *pc == c).map(|(_, n, _)| n.clone()))
+                .unwrap_or_default();
+            let pres = sender.and_then(|c| self.presence.iter().find(|(pc, _)| *pc == c).map(|(_, v)| v.clone()));
+            let _ = crate::markupclass::inbound_wire(
+                self.class_ui,
+                self.store,
+                &op,
+                pres.as_ref(),
+                &name,
+                self.me,
+                cc_clock::now_ms(),
+            );
         }
         self.store.version = self.store.version.saturating_add(1);
         Ok(())
