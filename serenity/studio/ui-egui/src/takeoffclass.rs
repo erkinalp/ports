@@ -294,6 +294,59 @@ pub fn sealed_step(
     Some((fwd, back))
 }
 
+/// The inbound side of the class model stream (`ingest(o, c)` / `fromTeacher(plain)` of `live-classroom.js`): a class
+/// op `o` from the session with the sender's presence (`cls.pk` of the other side):
+/// - the teacher's window (`foreign_route` → Ingest): the student's `s` op is opened with that student's key
+///   (`open_wire`), kept by `ingest` in the store — and when the teacher is looking in on that room and the edit was
+///   kept, its ops are applied to `tk` (`takeofflive::apply_ops`), the count returned; a snapshot piece that completes
+///   is inflated and kept (`finish_snapshot`);
+/// - a student's window (`Teacher`): the teacher's `t` payload is opened; a help message (`k: "H"`) sets `helper_on`;
+/// - anything else is ignored.
+///
+/// Returns the ops applied to `tk` (0 for a piece or a help message, None when nothing was accepted).
+#[allow(clippy::too_many_arguments)]
+pub fn inbound_wire(
+    c: &mut ClassUi,
+    tk: &mut cc_takeoff::model::Takeoff,
+    o: &serde_json::Value,
+    sender_presence: Option<&serde_json::Value>,
+    sender_name: &str,
+    me: f64,
+    now: f64,
+) -> Option<usize> {
+    use cc_takeoff::live_classroom::{Foreign, Ingest, foreign_route, ingest};
+    match foreign_route(&c.mode, Some(o), me) {
+        Foreign::Ingest(student) => {
+            let plain = open_wire(c, student, "s", sender_presence, o)?;
+            let room = cc_live::classroom::room_of(student);
+            match ingest(&mut c.store, &room, student, sender_name, &plain, &c.looking, now) {
+                Ingest::Ops { applied, .. } => {
+                    if applied {
+                        let ops = plain.get("ops")?;
+                        Some(crate::takeofflive::apply_ops(tk, ops))
+                    } else {
+                        None
+                    }
+                }
+                Ingest::SnapPiece(Some(done)) => {
+                    cc_takeoff::live_classroom::finish_snapshot(&mut c.store, &room, &done, now);
+                    Some(0)
+                }
+                Ingest::Thumb(_) | Ingest::TooBig => Some(0),
+                Ingest::SnapPiece(None) | Ingest::Ignored => None,
+            }
+        }
+        Foreign::Teacher => {
+            let plain = open_wire(c, me, "t", sender_presence, o)?;
+            if plain.get("k").and_then(serde_json::Value::as_str) == Some("H") {
+                c.helper = plain.get("on").and_then(serde_json::Value::as_f64) == Some(1.0);
+            }
+            Some(0)
+        }
+        Foreign::Ignore => None,
+    }
+}
+
 /// `backToClass()`'s model restore: the teacher's own snapshot (kept by `lookIn`) is loaded back into the takeoff.
 fn restore_own(app: &mut crate::UiApp, me: u64) {
     if let Some(own) = app.class_ui.own.take()

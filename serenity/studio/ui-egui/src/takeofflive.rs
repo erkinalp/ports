@@ -525,6 +525,19 @@ pub fn shared(s: &J) -> J {
     s
 }
 
+/// `inner.apply(ops, "remote")` of a class copy or a student's edit: each op of the list applied to the takeoff state
+/// (`apply_one`), the version bumped once when anything was applied; the ops applied.
+pub fn apply_ops(tk: &mut cc_takeoff::model::Takeoff, ops: &serde_json::Value) -> usize {
+    let list = ops.as_array().cloned().unwrap_or_default();
+    for op in &list {
+        apply_one(&mut tk.state, op);
+    }
+    if !list.is_empty() {
+        tk.version += 1.0;
+    }
+    list.len()
+}
+
 /// The live snapshot bytes of a takeoff (`Adapter::snapshot` in `takeofflive.rs`, live.js `inner.snapshot()`): the
 /// schema, the shared takeoff state and the open PDFs, MessagePack-packed.
 pub fn takeoff_snapshot(tk: &mut cc_takeoff::model::Takeoff, files: &[(String, std::sync::Arc<Vec<u8>>)], _c: u64) -> Vec<u8> {
