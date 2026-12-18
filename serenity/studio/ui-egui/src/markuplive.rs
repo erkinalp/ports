@@ -502,11 +502,37 @@ pub struct MkAdapter<'a> {
     pub store: &'a mut Store,
     pub files: Vec<(String, String, std::sync::Arc<Vec<u8>>)>,
     pub opened: &'a mut Vec<(String, String, Vec<u8>)>,
+    pub class_ui: &'a mut crate::markupclass::ClassUi,
+    pub me: f64,
+    pub peers: Vec<(u64, String, String)>,
+    pub presence: Vec<(u64, J)>,
 }
 
 impl Adapter for MkAdapter<'_> {
     fn apply(&mut self, ops: &Mp, _origin: &str) -> Result<(), String> {
         for op in ops_json(ops) {
+            if op.get("op").and_then(J::as_str) == Some("cls") {
+                let d = op.get("d").and_then(J::as_str).unwrap_or("");
+                let sender = if d == "s" {
+                    op.get("r").and_then(J::as_str).unwrap_or("").trim_start_matches('s').parse::<u64>().ok()
+                } else {
+                    self.peers.iter().find(|(_, _, role)| role == "host").map(|(c, _, _)| *c)
+                };
+                let name = sender
+                    .and_then(|c| self.peers.iter().find(|(pc, _, _)| *pc == c).map(|(_, n, _)| n.clone()))
+                    .unwrap_or_default();
+                let pres = sender.and_then(|c| self.presence.iter().find(|(pc, _)| *pc == c).map(|(_, v)| v.clone()));
+                let _ = crate::markupclass::inbound_wire(
+                    self.class_ui,
+                    self.store,
+                    &op,
+                    pres.as_ref(),
+                    &name,
+                    self.me,
+                    cc_clock::now_ms(),
+                );
+                continue;
+            }
             apply_one(self.store, &op);
         }
         self.store.version = self.store.version.saturating_add(1);
@@ -712,10 +738,28 @@ impl crate::live::LiveView for MkLive<'_> {
             .as_ref()
             .map(|p| p.files().iter().map(|f| (f.id.clone(), f.name.clone(), f.bytes.clone())).collect())
             .unwrap_or_default();
+        let peers: Vec<(u64, String, String)> = self
+            .0
+            .live
+            .as_ref()
+            .map(|s| s.doc.peers.values().map(|p| (p.c, p.name.clone(), p.role.clone())).collect())
+            .unwrap_or_default();
+        let presence: Vec<(u64, J)> = self
+            .0
+            .live
+            .as_ref()
+            .map(|s| s.doc.presence.iter().map(|(c, v)| (*c, to_json(v))).collect())
+            .unwrap_or_default();
+        let me = self.0.live.as_ref().map(|s| s.doc.c as f64).unwrap_or(0.0);
         let mut opened = vec![];
         {
-            let store = self.store();
-            f(&mut MkAdapter { store, files, opened: &mut opened });
+            let ui = &mut *self.0;
+            let store = match ui.pdf.as_mut() {
+                Some(p) => &mut p.store,
+                None => ui.live_hold_mk.get_or_insert_with(Store::new),
+            };
+            let class_ui = &mut ui.class_ui;
+            f(&mut MkAdapter { store, files, opened: &mut opened, class_ui, me, peers, presence });
         }
         if !opened.is_empty() {
             self.open_pdfs(opened);
