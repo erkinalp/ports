@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: sealed class steps in the stream
+
+- **Sealed class steps in the stream (FP14.markupcraft.208).** `MkLive::local_steps` routes local steps through
+  `sealed_step` on the Share path (other side's presence gives the room key) and emits the forward/inverse class ops;
+  other routes stay ordinary. The live panel keeps `me`/`session`; lib check clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: sealed class steps
 
 - **Sealed class steps (FP14.markupcraft.207).** The class UI keeps `me` and `SealedEdits`; `sealed_step` wraps one local

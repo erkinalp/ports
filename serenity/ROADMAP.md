@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.208: MarkupCraft puts sealed class steps in the model stream; lib check clean.
 - 2026-12-17 FP14.markupcraft.207: MarkupCraft sealed class steps; lib check clean.
 - 2026-12-17 FP14.markupcraft.206: MarkupCraft class 1 s tick gate; lib check clean.
 - 2026-12-17 FP14.markupcraft.205: MarkupCraft class tick helper; lib check clean.
