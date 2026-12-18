@@ -582,11 +582,76 @@ pub struct TkAdapter<'a> {
     pub c: u64,
     pub files: Vec<(String, std::sync::Arc<Vec<u8>>)>,
     pub opened: &'a mut Vec<(String, Vec<u8>)>,
+    /// the class room controller's state when this window is in one (`mode != "off"`), and the session's peers and
+    /// presence (JSON) for routing its sealed ops
+    pub class: Option<&'a mut crate::takeoffclass::ClassUi>,
+    pub peers: Vec<(f64, J)>,
+    pub presence: Vec<(f64, J)>,
 }
 
 impl Adapter for TkAdapter<'_> {
-    fn apply(&mut self, ops: &Mp, _origin: &str) -> Result<(), String> {
+    /// `wrapped.apply(ops, origin)` of `live-classroom.js`: in a class room the inner model takes only unwrapped ops —
+    /// a class op (`op == "cls"`) is handled here: one of this window's own is skipped on its own commit, rolled back
+    /// when not helping, or its kept plain ops applied (`helpActive`); a foreign class op goes by `foreign_route`
+    /// through `inbound_wire` (the student's edit kept and applied when the teacher is looking in, the teacher's
+    /// payload opened for a student). An ordinary session applies its plain ops and drops class ops (never into the
+    /// model).
+    fn apply(&mut self, ops: &Mp, origin: &str) -> Result<(), String> {
+        use cc_takeoff::live_classroom::{Foreign, foreign_route, help_active, is_cls_op, shared_dir};
         for op in ops_json(ops) {
+            let is_cls = is_cls_op(Some(&op));
+            let mode: String = self.class.as_deref().map(|c| c.mode.clone()).unwrap_or_else(|| "off".to_string());
+            if is_cls {
+                if mode == "off" {
+                    continue;
+                }
+                let me = self.class.as_deref().map(|c| c.me).unwrap_or(0.0);
+                let x = cc_takeoff::jv::num(op.get("x")).unwrap_or(0.0);
+                let own = x != 0.0
+                    && self.class.as_deref().is_some_and(|c| c.edits.has(x))
+                    && cc_takeoff::jv::str(op.get("d")) == Some(shared_dir(&mode));
+                if own {
+                    if origin == "own" {
+                        continue;
+                    }
+                    let (helping, helper, kept) = match self.class.as_deref() {
+                        Some(c) => (c.helping, c.helper, c.edits.ops(x).cloned()),
+                        None => (false, false, None),
+                    };
+                    if !help_active(&mode, helper, helping) {
+                        continue;
+                    }
+                    if let Some(k) = kept {
+                        apply_ops(self.tk, &k);
+                    }
+                    continue;
+                }
+                let route = foreign_route(&mode, Some(&op), me);
+                let sender = match route {
+                    Foreign::Ingest(sc) => Some(sc),
+                    Foreign::Teacher => self.peers.iter().find(|(_, p)| p.get("role").and_then(J::as_str) == Some("host")).map(|(c, _)| *c),
+                    Foreign::Ignore => None,
+                };
+                let Some(sender) = sender else { continue };
+                let sp = self.presence.iter().find(|(x, _)| *x == sender).map(|(_, v)| v.clone());
+                let raw = self
+                    .peers
+                    .iter()
+                    .find(|(x, _)| *x == sender)
+                    .and_then(|(_, p)| p.get("name"))
+                    .and_then(J::as_str)
+                    .unwrap_or("")
+                    .to_string();
+                let name = cc_takeoff::live_presence::clean_name(Some(&J::String(raw)), 24);
+                let now = cc_clock::now_ms();
+                if let Some(c) = self.class.as_deref_mut() {
+                    let _ = crate::takeoffclass::inbound_wire(c, self.tk, &op, sp.as_ref(), &name, me, now);
+                }
+                continue;
+            }
+            if mode != "off" {
+                continue;
+            }
             apply_one(&mut self.tk.state, &op);
         }
         self.tk.version += 1.0;
@@ -770,10 +835,25 @@ impl crate::live::LiveView for TkLive<'_> {
     fn with_adapter(&mut self, c: u64, f: &mut dyn FnMut(&mut dyn Adapter)) {
         let files: Vec<(String, std::sync::Arc<Vec<u8>>)> =
             self.0.pdf.as_ref().map(|p| p.files().iter().map(|f| (f.name.clone(), f.bytes.clone())).collect()).unwrap_or_default();
+        let (peers, presence): (Vec<(f64, J)>, Vec<(f64, J)>) = match self.0.live.as_ref() {
+            Some(s) => (
+                s.doc
+                    .peers
+                    .values()
+                    .map(|p| (p.c as f64, serde_json::json!({"c": p.c, "name": p.name, "role": p.role, "state": p.state})))
+                    .collect(),
+                s.doc.presence.iter().map(|(c, v)| (*c as f64, crate::livestate::to_json(v))).collect(),
+            ),
+            None => (Vec::new(), Vec::new()),
+        };
         let mut opened = vec![];
         {
-            let tk = self.tk();
-            f(&mut TkAdapter { tk, c, files, opened: &mut opened });
+            let tk = match self.0.pdf.as_mut() {
+                Some(p) => &mut p.takeoff.tk,
+                None => self.0.live_hold_tk.get_or_insert_with(Default::default),
+            };
+            let class = if self.0.class_ui.mode != "off" { Some(&mut self.0.class_ui) } else { None };
+            f(&mut TkAdapter { tk, c, files, opened: &mut opened, class, peers, presence });
         }
         if !opened.is_empty() {
             self.open_pdfs(opened);
