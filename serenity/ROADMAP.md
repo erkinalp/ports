@@ -130,6 +130,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
 
+- 2026-12-17 FP14.markupcraft.211: MarkupCraft class edits routed on arrival; lib check clean.
 - 2026-12-17 FP14.markupcraft.210: MarkupCraft routes live class ops through inbound_wire; lib check clean.
 - 2026-12-17 FP14.markupcraft.209: MarkupCraft class inbound ops; lib check clean.
 - 2026-12-17 FP14.markupcraft.208: MarkupCraft puts sealed class steps in the model stream; lib check clean.

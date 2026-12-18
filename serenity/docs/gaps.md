@@ -574,6 +574,7 @@ was not brought over at all. What landed, and what each item leaves open:
 
 ## MarkupCraft 0.14.0 (forward-port)
 
+- **Class edits routed on arrival, done (FP14.markupcraft.211).** MkAdapter apply class/own/help routing; lib check clean.
 - **Live class-op dispatch, done (FP14.markupcraft.210).** MkAdapter::apply routes cls ops to inbound_wire; lib check clean.
 - **Class inbound ops, done (FP14.markupcraft.209).** apply_ops + inbound_wire; lib check clean. Open: live remote stream call.
 - **Sealed class steps in the stream, done (FP14.markupcraft.208).** outbound Share wrap; lib check clean. Open: inbound ingest/apply.
