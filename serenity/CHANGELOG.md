@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class inbound ops
+
+- **Class inbound ops (FP14.markupcraft.209).** `apply_ops` applies a shared ops list; `inbound_wire` opens the teacher's
+  or student's sealed payload via `foreign_route`, ingests it into the class store, applies the ops when looking in and
+  handles the help message; lib check clean. Open: calling it from the live remote op stream.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: sealed class steps in the stream
 
 - **Sealed class steps in the stream (FP14.markupcraft.208).** `MkLive::local_steps` routes local steps through
