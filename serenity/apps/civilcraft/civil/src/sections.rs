@@ -504,6 +504,8 @@ pub struct Sec {
     pub marks: Vec<Mark>,
     /// the design is the ground itself (the JS's `design === ground`)
     pub same: bool,
+    /// extra section fields (terrain template `bands`, their `layers`, `fillTop`)
+    pub extra: serde_json::Map<String, Value>,
 }
 fn runs_j(r: &[Run]) -> Value {
     Value::Array(
@@ -518,7 +520,7 @@ fn runs_j(r: &[Run]) -> Value {
 }
 impl J for Sec {
     fn j(&self) -> Value {
-        Obj::new()
+        let v = Obj::new()
             .set("sta", self.sta)
             .set("a", self.a)
             .set("b", self.b)
@@ -531,7 +533,15 @@ impl J for Sec {
             .set("fill", self.fill)
             .set("parts", &self.parts)
             .set("marks", &self.marks)
-            .done()
+            .done();
+        let mut m = match v {
+            Value::Object(m) => m,
+            _ => serde_json::Map::new(),
+        };
+        for (k, x) in &self.extra {
+            m.insert(k.clone(), x.clone());
+        }
+        Value::Object(m)
     }
 }
 /// A volume row.
@@ -605,6 +615,7 @@ pub fn build_sections(
             parts,
             marks,
             same: !separate,
+            extra: serde_json::Map::new(),
         });
     }
     let mut rows = Vec::new();

@@ -194,6 +194,8 @@ pub struct InPad {
     pub pts: Vec<P2>,
     pub z: f64,
     pub daylight: Vec<P3>,
+    /// sides.js `wallSolids` of the pad's retaining walls (0.7.1 71.22)
+    pub walls: Vec<Value>,
 }
 pub struct InGis {
     pub id: String,
@@ -342,12 +344,19 @@ pub fn site_input(project: &mut Project) -> SiteInput {
                 .and_then(|x| x.info.get("daylight"))
                 .map(|v| arr(Some(v)).iter().map(crate::geo::read_p3).collect())
                 .unwrap_or_default();
+            let walls = g
+                .items
+                .iter()
+                .find(|x| id.is_some_and(|id| strict_eq(&x.id, id)))
+                .map(|x| crate::sides::wall_solids(arr(x.info.get("walls"))))
+                .unwrap_or_default();
             InPad {
                 id: opt_val(id),
                 name: opt_val(p.get("name")),
                 pts: crate::geo::read_p2s(p.get("pts")),
                 z: crate::js::number(p.get("z")),
                 daylight,
+                walls,
             }
         })
         .collect();
@@ -934,6 +943,105 @@ pub fn build_site3d(input: &SiteInput, opts: &Opts) -> Scene {
         }
         if !day.seg.is_empty() {
             scene.lines.push(day.done("daylight", tr!("scene.layer.dayl"), cc.c("daylight")));
+        }
+        // 0.7.1 71.22: the retaining walls as solids (sides.js wallSolids)
+        let mut wb =
+            MeshB { pos: Vec::new(), nor: Vec::new(), col: Vec::new(), idx: Vec::new(), tri_owner: Vec::new(), owners: Vec::new() };
+        let wcol = rgb("#8a8f96");
+        for p in &input.pads {
+            if p.walls.is_empty() {
+                continue;
+            }
+            wb.owners.push(Owner { kind: "pad", id: p.id.clone(), name: p.name.clone() });
+            for w in &p.walls {
+                let inner: Vec<(f64, f64)> = arr(w.get("inner"))
+                    .iter()
+                    .map(|q| {
+                        (q.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN), q.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN))
+                    })
+                    .collect();
+                let outer: Vec<(f64, f64)> = arr(w.get("outer"))
+                    .iter()
+                    .map(|q| {
+                        (q.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN), q.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN))
+                    })
+                    .collect();
+                let top: Vec<f64> = arr(w.get("top")).iter().map(|q| q.as_f64().unwrap_or(f64::NAN)).collect();
+                let bot: Vec<f64> = arr(w.get("bottom")).iter().map(|q| q.as_f64().unwrap_or(f64::NAN)).collect();
+                let n = inner.len().min(outer.len()).min(top.len()).min(bot.len());
+                if n < 2 {
+                    continue;
+                }
+                let closed = w.get("closed") == Some(&Value::Bool(true));
+                let corner = |i: usize, side: usize, high: bool| -> Option<[f64; 3]> {
+                    let (x, y) = match side {
+                        0 => *inner.get(i)?,
+                        _ => *outer.get(i)?,
+                    };
+                    let z = if high { top.get(i).copied()? } else { bot.get(i).copied()? };
+                    (x.is_finite() && y.is_finite() && z.is_finite()).then_some([x, y, z])
+                };
+                let mut quad = |p0: [f64; 3], p1: [f64; 3], p2: [f64; 3], p3: [f64; 3]| {
+                    let a = ll(p0[0], p0[1], p0[2]);
+                    let b = ll(p1[0], p1[1], p1[2]);
+                    let c = ll(p2[0], p2[1], p2[2]);
+                    let d = ll(p3[0], p3[1], p3[2]);
+                    let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+                    let v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+                    let nx = u[1] * v[2] - u[2] * v[1];
+                    let ny = u[2] * v[0] - u[0] * v[2];
+                    let nz = u[0] * v[1] - u[1] * v[0];
+                    let len = (nx * nx + ny * ny + nz * nz).sqrt();
+                    if !(len > 1e-12) {
+                        return;
+                    }
+                    let nor = [nx / len, ny / len, nz / len];
+                    let i0 = wb.vert(a, nor, wcol);
+                    let i1 = wb.vert(b, nor, wcol);
+                    let i2 = wb.vert(c, nor, wcol);
+                    let i3 = wb.vert(d, nor, wcol);
+                    wb.tri(i0, i1, i2);
+                    wb.tri(i0, i2, i3);
+                };
+                for i in 0..n {
+                    let j = if closed {
+                        (i + 1) % n
+                    } else if i + 1 < n {
+                        i + 1
+                    } else {
+                        continue;
+                    };
+                    let (Some(it0), Some(it1), Some(ot0), Some(ot1)) =
+                        (corner(i, 0, true), corner(j, 0, true), corner(i, 1, true), corner(j, 1, true))
+                    else {
+                        continue;
+                    };
+                    let (Some(ib0), Some(ib1), Some(ob0), Some(ob1)) =
+                        (corner(i, 0, false), corner(j, 0, false), corner(i, 1, false), corner(j, 1, false))
+                    else {
+                        continue;
+                    };
+                    quad(it0, ot0, ot1, it1);
+                    quad(ib0, ib1, ob1, ob0);
+                    quad(ib0, it0, it1, ib1);
+                    quad(ob0, ob1, ot1, ot0);
+                }
+                if !closed {
+                    if let (Some(ib), Some(ob), Some(ot), Some(it)) =
+                        (corner(0, 0, false), corner(0, 1, false), corner(0, 1, true), corner(0, 0, true))
+                    {
+                        quad(ib, ob, ot, it);
+                    }
+                    if let (Some(ib), Some(ob), Some(ot), Some(it)) =
+                        (corner(n - 1, 0, false), corner(n - 1, 1, false), corner(n - 1, 1, true), corner(n - 1, 0, true))
+                    {
+                        quad(ib, it, ot, ob);
+                    }
+                }
+            }
+        }
+        if !wb.owners.is_empty() {
+            scene.meshes.push(wb.done("walls", tr!("scene.layer.gradwall")));
         }
     }
     // pipe network

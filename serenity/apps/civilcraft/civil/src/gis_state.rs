@@ -101,6 +101,8 @@ pub struct Layer {
     pub source: Source,
     /// `label: {field}` (0.4 V7)
     pub label: Option<String>,
+    /// `symbology` by attribute (0.9 SU.1080 round 2)
+    pub symbology: Option<Value>,
 }
 impl J for Layer {
     fn j(&self) -> Value {
@@ -114,6 +116,7 @@ impl J for Layer {
             .set("color", &self.color)
             .set("source", &self.source)
             .opt("label", self.label.as_ref().map(|f| crate::jo! { "field" => f }))
+            .opt("symbology", self.symbology.as_ref())
             .done()
     }
 }
@@ -142,6 +145,56 @@ pub fn gis_features_json(map: &Features) -> Value {
         out.insert(id.clone(), Value::Array(fs.iter().map(|f| Value::Array(vec![f.g.j(), Value::Object(f.p.clone())])).collect()));
     }
     Value::Object(out)
+}
+
+/// A feature `{g, p}` from a value (for the run tools' new layers).
+pub fn feature_from_value(v: &Value) -> Option<Feature> {
+    let mut p = Map::new();
+    if let Some(o) = v.get("p").and_then(Value::as_object) {
+        for (k, x) in o {
+            p.insert(k.clone(), x.clone());
+        }
+    }
+    let g = v.get("g").filter(|g| !g.is_null());
+    let Some(g) = g else { return Some(Feature { g: None, p }) };
+    let t = g.get("t").and_then(Value::as_str)?;
+    let pos = |q: &Value| -> Option<Pos> {
+        let a = q.as_array()?;
+        if a.len() != 2 && a.len() != 3 {
+            return None;
+        }
+        let v: Pos = a.iter().filter_map(fin).collect();
+        (v.len() == a.len()).then_some(v)
+    };
+    let geom = match t {
+        "pt" => Geom::Pt(pos(g.get("c")?)?),
+        "ln" => Geom::Ln(
+            arr(g.get("c")).iter().map(|r| arr(Some(r)).iter().filter_map(pos).collect::<Vec<_>>()).filter(|r| r.len() >= 2).collect(),
+        ),
+        "pg" => Geom::Pg(
+            arr(g.get("c"))
+                .iter()
+                .map(|poly| {
+                    arr(Some(poly))
+                        .iter()
+                        .map(|r| arr(Some(r)).iter().filter_map(pos).collect::<Vec<_>>())
+                        .filter(|r| r.len() >= 4)
+                        .collect::<Vec<_>>()
+                })
+                .filter(|p| !p.is_empty())
+                .collect(),
+        ),
+        _ => return None,
+    };
+    Some(Feature { g: Some(geom), p })
+}
+
+/// A layer in the engine's JSON shape (`{name, geom, fields, features}`) for the attribute table / analysis tools.
+pub fn engine_layer(layer: &Layer, features: &[Feature]) -> Value {
+    crate::jo! {
+        "name" => &layer.name, "geom" => &layer.geom, "fields" => &layer.fields,
+        "features" => features.iter().map(|f| f.j()).collect::<Vec<_>>()
+    }
 }
 
 fn fin(v: &Value) -> Option<f64> {
@@ -275,6 +328,7 @@ pub fn read_gis_state(gis: Option<&Value>, gis_features: Option<&Value>, notes: 
             color,
             source,
             label: None,
+            symbology: None,
         };
         if let Some(lb) = l.get("label").filter(|v| v.is_object() || v.is_array()) {
             let f = clean(lb.get("field"), 64);
@@ -282,6 +336,8 @@ pub fn read_gis_state(gis: Option<&Value>, gis_features: Option<&Value>, notes: 
                 layer.label = Some(f);
             }
         }
+        let fields_v = Value::Array(layer.fields.iter().map(|f| serde_json::json!({ "name": f.name, "type": f.ty })).collect());
+        layer.symbology = crate::gis_symbology::clean_symbology(l.get("symbology"), &fields_v);
         let rows = src.get(&id_text).and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]);
         let mut fs = Vec::new();
         let mut bad = 0usize;

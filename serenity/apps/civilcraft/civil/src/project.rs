@@ -19,6 +19,7 @@ use crate::js::{J, Obj, arr, fin, num_to_string, slice16, strip_controls};
 use crate::pipes;
 use crate::points::{self, Pt};
 use crate::profile::{self, Profile, StaZ};
+use crate::re;
 use crate::sections::{self, SectionSet};
 use crate::tin::{self, Breakline, Built, Surface, ZPt};
 use crate::tr;
@@ -46,6 +47,7 @@ pub fn empty_state() -> Value {
         "surface": { "name": t("surface.eg", &[]), "groups": {}, "breaklines": [], "boundary": null, "maxEdge": 0, "tin": null, "descKeys": [], "lineCodes": desckeys::default_line_codes().j() },
         "display": Value::Object(display_defaults()),
         "alignments": [], "pads": [], "network": null, "seq": 1, "crs": null, "features": [], "parcels": [],
+        "masses": [], "zoning": [],
         "gis": { "layers": [], "maps": [] },
     })
 }
@@ -102,6 +104,8 @@ pub struct Step {
     pub gis: Option<Features>,
     pub tin_set: bool,
     pub tin: Value,
+    /// a step over the extra TIN surfaces: the Map that was there before
+    pub xtins: Option<HashMap<String, Value>>,
 }
 
 /// The graded surface and its items (`graded()`).
@@ -112,8 +116,24 @@ pub struct GradedResult {
     pub errors: Vec<String>,
     pub report_items: Vec<(String, Vec<String>)>,
     pub regions: Vec<Option<Vec<P3>>>,
+    /// the further pieces' regions with the index of the item they belong to (terrains of several objects)
+    pub extra_regions: Vec<(usize, Vec<P3>)>,
     /// per item: id, kind, name, problems, region, info (JSON spread into the item), corridor lines (typed)
     pub items: Vec<GradedItem>,
+}
+impl GradedResult {
+    /// Every region of the surface: the items' own first regions, then the extra pieces'.
+    pub fn all_regions(&self) -> Vec<Vec<P3>> {
+        let mut v: Vec<Vec<P3>> = self.regions.iter().flatten().cloned().collect();
+        v.extend(self.extra_regions.iter().map(|(_, r)| r.clone()));
+        v
+    }
+    /// The owners of every outline in `all_regions` (0.12 #2167): the item index of each first region, then the extra pieces'.
+    pub fn owners(&self) -> Vec<usize> {
+        let mut v: Vec<usize> = (0..self.regions.len()).collect();
+        v.extend(self.extra_regions.iter().map(|(o, _)| *o));
+        v
+    }
 }
 #[derive(Debug, Clone)]
 pub struct GradedItem {
@@ -124,6 +144,8 @@ pub struct GradedItem {
     pub region: Option<Vec<P3>>,
     pub info: Value,
     pub lines: Option<Vec<(String, Vec<P3>)>>,
+    /// what is still drawn once the items on top (and, clipped, outside its clipped outline) are taken away
+    pub shown: Option<Value>,
 }
 impl J for GradedItem {
     fn j(&self) -> Value {
@@ -138,6 +160,9 @@ impl J for GradedItem {
                 m.insert(k.clone(), v.clone());
             }
         }
+        if let Some(sh) = &self.shown {
+            m.insert("shown".into(), sh.clone());
+        }
         Value::Object(m)
     }
 }
@@ -148,6 +173,8 @@ impl J for GradedResult {
             "surface": self.surface.as_ref().map(|s| crate::script_ops::surface_view(s)),
             "report": { "notes": self.notes, "errors": self.errors, "items": items },
             "regions": self.regions.j(),
+            "owners": self.owners(),
+            "extraRegions": self.extra_regions.iter().map(|(_, r)| r).collect::<Vec<_>>().j(),
             "items": self.items.j(),
         })
     }
@@ -163,6 +190,8 @@ pub struct Project {
     pub gis_version: u64,
     pub crs_grids: Vec<(String, Vec<u8>)>,
     pub gis_images: Vec<(String, String)>,
+    /// the extra TIN surfaces' triangles by id (kept outside the history, like `surface.tin`)
+    pub xtins: HashMap<String, Value>,
     pub undo_stack: Vec<Step>,
     pub redo_stack: Vec<Step>,
     pub version: u64,
@@ -198,6 +227,7 @@ impl Project {
             gis_version: 0,
             crs_grids: Vec::new(),
             gis_images: Vec::new(),
+            xtins: HashMap::new(),
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
             version: 0,
@@ -244,8 +274,21 @@ impl Project {
         }
         self.state = s;
     }
-    /// `setDisplay(k, v)` (not an undo step).
+    /// `setDisplay(k, v)` (not an undo step). `smooth = "none"` removes the key (the file is as before).
     pub fn set_display(&mut self, k: &str, v: Value) {
+        if k == "smooth" {
+            let off = v.is_null() || v.as_str() == Some("none");
+            let has = self.state.get("display").and_then(|d| d.get(k)).is_some();
+            if off {
+                if has {
+                    if let Some(d) = obj_mut(&mut self.state, "display") {
+                        d.shift_remove(k);
+                    }
+                    self.touch();
+                }
+                return;
+            }
+        }
         let same = self.state.get("display").and_then(|d| d.get(k)).is_some_and(|x| js_eq(x, &v));
         if same {
             return;
@@ -269,7 +312,15 @@ impl Project {
         if self.snapshot() == before {
             return false;
         }
-        self.push_undo(Step { label: label.to_string(), json: before, pts: None, gis: None, tin_set: false, tin: Value::Null });
+        self.push_undo(Step {
+            label: label.to_string(),
+            json: before,
+            pts: None,
+            gis: None,
+            tin_set: false,
+            tin: Value::Null,
+            xtins: None,
+        });
         self.touch();
         true
     }
@@ -291,7 +342,15 @@ impl Project {
         }
         self.points = next;
         self.points_version = self.points_version.saturating_add(1);
-        self.push_undo(Step { label: label.to_string(), json: before, pts: Some(was), gis: None, tin_set: false, tin: Value::Null });
+        self.push_undo(Step {
+            label: label.to_string(),
+            json: before,
+            pts: Some(was),
+            gis: None,
+            tin_set: false,
+            tin: Value::Null,
+            xtins: None,
+        });
         self.touch();
         true
     }
@@ -314,6 +373,7 @@ impl Project {
                     gis: Some(was),
                     tin_set: false,
                     tin: Value::Null,
+                    xtins: None,
                 });
                 self.touch();
                 true
@@ -330,7 +390,7 @@ impl Project {
         if let Some(surf) = obj_mut(&mut self.state, "surface") {
             surf.insert("tin".into(), tin);
         }
-        self.push_undo(Step { label: label.to_string(), json: before, pts: None, gis: None, tin_set: true, tin: was });
+        self.push_undo(Step { label: label.to_string(), json: before, pts: None, gis: None, tin_set: true, tin: was, xtins: None });
         self.cache.clear();
         self.touch();
         true
@@ -344,6 +404,7 @@ impl Project {
             gis: u.gis.as_ref().map(|_| self.gis_features.clone()),
             tin_set: u.tin_set,
             tin: if u.tin_set { sget(&self.state, &["surface", "tin"]).cloned().unwrap_or(Value::Null) } else { Value::Null },
+            xtins: u.xtins.as_ref().map(|_| self.xtins.clone()),
         };
         if undo {
             self.redo_stack.push(back);
@@ -355,6 +416,10 @@ impl Project {
             if let Some(surf) = obj_mut(&mut self.state, "surface") {
                 surf.insert("tin".into(), u.tin.clone());
             }
+            self.cache.clear();
+        }
+        if let Some(x) = u.xtins {
+            self.xtins = x;
             self.cache.clear();
         }
         if let Some(p) = u.pts {
@@ -377,6 +442,22 @@ impl Project {
     pub fn touch(&mut self) {
         self.version = self.version.saturating_add(1);
     }
+    /// One undo step over the extra TIN surfaces: the state and the Map that was there before, with the tin as it was
+    /// (extra-surfaces.js's `step`).
+    pub fn push_extra_step(&mut self, label: &str, before: String, tin_was: Value, xt_was: HashMap<String, Value>) {
+        self.push_undo(Step {
+            label: label.to_string(),
+            json: before,
+            pts: None,
+            gis: None,
+            tin_set: true,
+            tin: tin_was,
+            xtins: Some(xt_was),
+        });
+        self.cache.clear();
+        self.touch();
+    }
+
     /// `nextId(prefix)`.
     pub fn next_id(&mut self, prefix: &str) -> String {
         let seq = self.state.get("seq").map_or(f64::NAN, crate::js::to_number);
@@ -501,7 +582,19 @@ impl Project {
         };
         let eg_f: Vec<Value> =
             arr(self.state.get("features")).iter().filter(|f| f.get("use").and_then(Value::as_str) == Some("eg")).cloned().collect();
-        format!("{}|{}|{}|{}", self.points_version, tin_part, js_stringify(&s), js_stringify(&Value::Array(eg_f)))
+        let ex = crate::terrains::existing_terrains(&self.state);
+        let ex_deps = if ex.is_empty() {
+            String::new()
+        } else {
+            let mut st = self.state.clone();
+            if let Some(o) = st.as_object_mut() {
+                o.insert("terrains".into(), Value::Array(ex));
+            }
+            format!("|ex:{}", crate::terrains::terrain_deps(&st, self.points_version))
+        };
+        let ga = self.ground_areas_values();
+        let ga_part = if ga.is_empty() { String::new() } else { format!("{}#", js_stringify(&Value::Array(ga))) };
+        format!("{}{}|{}|{}|{}{}", ga_part, self.points_version, tin_part, js_stringify(&s), js_stringify(&Value::Array(eg_f)), ex_deps)
     }
 
     /// `egBreaklines()`.
@@ -527,6 +620,32 @@ impl Project {
         }
         for (b, _) in featureline::feature_breaklines(&self.features(), "eg") {
             out.push(b);
+        }
+        out
+    }
+    /// 0.13 D9.6: the ground's points for cokriging, each with its second reading (`v` from its side record), then the
+    /// points that carry one and no height.
+    pub fn eg_points_with_second(&self) -> Vec<crate::gridding::GridPoint> {
+        let mut out: Vec<crate::gridding::GridPoint> = self
+            .eg_points()
+            .iter()
+            .map(|p| crate::gridding::GridPoint {
+                x: p.x,
+                y: p.y,
+                z: p.z.unwrap_or(f64::NAN),
+                v: p.blk.as_ref().and_then(|b| b.get("v")).and_then(Value::as_f64).filter(|v| v.is_finite()),
+            })
+            .collect();
+        for p in &self.points {
+            if p.z.is_none() {
+                let v = p.blk.as_ref().and_then(|b| b.get("v")).and_then(Value::as_f64).filter(|v| v.is_finite());
+                let design = p.blk.as_ref().and_then(|b| b.get("src")).and_then(Value::as_str) == Some("design");
+                if let Some(v) = v
+                    && !design
+                {
+                    out.push(crate::gridding::GridPoint { x: p.x, y: p.y, z: f64::NAN, v: Some(v) });
+                }
+            }
         }
         out
     }
@@ -566,22 +685,164 @@ impl Project {
     fn has_tin(&self) -> bool {
         crate::js::truthy(sget(&self.state, &["surface", "tin"]))
     }
+    /// for terrains.rs: whether the existing ground is a TIN (the TIN's triangles are the grading base points)
+    pub(crate) fn has_tin_for_terrains(&self) -> bool {
+        self.has_tin()
+    }
+    /// for terrains.rs: survey points as elevation points
+    pub(crate) fn zpts_for_terrains(p: &[Pt]) -> Vec<ZPt> {
+        Project::zpts(p)
+    }
+    /// for terrains.rs: the existing ground's boundary and max edge
+    pub(crate) fn boundary_for_terrains(&self) -> Option<Vec<P2>> {
+        self.boundary()
+    }
+    pub(crate) fn max_edge_for_terrains(&self) -> f64 {
+        self.max_edge()
+    }
+    /// `mergeShape(shape)`: the outline a clip boundary takes its shape from (a group, a closed feature line, a parcel or a pad).
+    pub fn merge_shape(&self, shape: &Value) -> Option<Vec<P2>> {
+        merge_shape_of(&self.state, &self.points, self.units(), shape)
+    }
+    /// `groundAreas()`: [{ id, name, poly, method, power?, q?, acc? }] — a clip's own gridding method where its shape is there.
+    pub fn ground_areas(&self) -> Vec<crate::gridding::GridArea> {
+        let s = &self.state;
+        if sget(s, &["surface", "tin"]).is_some_and(|v| crate::js::truthy(Some(v))) {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for c in arr(sget(s, &["merge", "clips"])) {
+            let Some(g) = c.get("grid").filter(|g| g.is_object()) else { continue };
+            let Some(shape) = c.get("shape") else { continue };
+            let Some(poly) = merge_shape_of(s, &self.points, self.units(), shape) else { continue };
+            if poly.len() < 3 {
+                continue;
+            }
+            let f = |k: &str| g.get(k).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(f64::NAN);
+            out.push(crate::gridding::GridArea {
+                name: crate::js::string_or_empty(c.get("name")),
+                poly,
+                method: crate::js::string_or_empty(g.get("method")),
+                power: f("power"),
+                q: f("q"),
+                acc: f("acc"),
+            });
+        }
+        out
+    }
+    fn ground_areas_values(&self) -> Vec<Value> {
+        let s = &self.state;
+        if sget(s, &["surface", "tin"]).is_some_and(|v| crate::js::truthy(Some(v))) {
+            return Vec::new();
+        }
+        let mut out: Vec<Value> = Vec::new();
+        for c in arr(sget(s, &["merge", "clips"])) {
+            let Some(g) = c.get("grid").filter(|g| g.is_object()) else { continue };
+            let Some(shape) = c.get("shape") else { continue };
+            let Some(poly) = merge_shape_of(s, &self.points, self.units(), shape) else { continue };
+            if poly.len() < 3 {
+                continue;
+            }
+            let mut m = Map::new();
+            m.insert("id".into(), c.get("id").cloned().unwrap_or(Value::Null));
+            m.insert("name".into(), c.get("name").cloned().unwrap_or(Value::Null));
+            m.insert("poly".into(), p2_ring_json(&poly));
+            for (k, v) in g.as_object().cloned().unwrap_or_default() {
+                m.insert(k, v);
+            }
+            out.push(Value::Object(m));
+        }
+        out
+    }
+    /// `mergeDeps()`: the merge record and the outlines its clips take.
+    fn merge_deps(&self) -> String {
+        let Some(m) = self.state.get("merge").filter(|m| crate::js::truthy(Some(m))) else { return String::new() };
+        let shapes: Vec<Value> = arr(m.get("clips"))
+            .iter()
+            .map(|c| c.get("shape").and_then(|sh| self.merge_shape(sh)).map(|p| p2_ring_json(&p)).unwrap_or(Value::Null))
+            .collect();
+        js_stringify(&json!([m, shapes]))
+    }
+    /// `gridEg(...)` over the project's ground with the merge areas (and an optional TIN base for a triangulated whole).
+    fn grid_ground(p: &mut Project, areas: &[crate::gridding::GridArea], base: Option<&Surface>) -> tin::Built {
+        let method = sget(&p.state, &["surface", "method"]).and_then(Value::as_str).unwrap_or("tin").to_string();
+        let second = method == "cokriging";
+        let grid_pts: Vec<crate::gridding::GridPoint> = if second {
+            p.eg_points_with_second()
+        } else {
+            p.eg_points().iter().map(|q| crate::gridding::GridPoint { x: q.x, y: q.y, z: q.z.unwrap_or(f64::NAN), v: None }).collect()
+        };
+        let lines: Vec<Vec<P3>> = p.eg_breaklines().iter().map(|b| b.pts.clone()).collect();
+        let bnd = p.boundary();
+        let mut r =
+            crate::gridding::grid_eg(sget(&p.state, &["surface"]).unwrap_or(&Value::Null), &grid_pts, &lines, bnd.as_deref(), areas, base);
+        let edits = arr(sget(&p.state, &["surface", "edits"])).to_vec();
+        if !edits.is_empty() {
+            r.report.notes.push(t("se.note.method", &[]));
+        }
+        r
+    }
     /// `eg()`.
     pub fn eg(&mut self) -> Arc<Built> {
         let deps = self.surface_deps();
         self.memo("eg", deps, |p| {
             if let Some(tin) = sget(&p.state, &["surface", "tin"]).filter(|v| crate::js::truthy(Some(v))) {
                 let (pts, faces) = Project::tin_of(tin);
-                return tin::surface_from_faces(&pts, &faces);
+                let built = tin::surface_from_faces(&pts, &faces);
+                let edits = arr(sget(&p.state, &["surface", "edits"])).to_vec();
+                let base = if !edits.is_empty() { crate::surface_edit::edit_tin(built, &edits) } else { built };
+                return p.lay_existing_terrains(base);
             }
             let no_bl = arr(sget(&p.state, &["surface", "breaklines"])).is_empty();
             if p.points.is_empty() && no_bl && !p.features().iter().any(|f| f.use_ == "eg") {
                 return Built { surface: None, report: tin::Report::default() };
             }
+            let raw_method = sget(&p.state, &["surface", "method"]).and_then(Value::as_str).unwrap_or("");
+            let default_tin = raw_method.is_empty() || raw_method == "tin";
+            let method_key = (!raw_method.is_empty() && raw_method != "tin").then(|| raw_method.to_string());
+            let areas = p.ground_areas();
+            let flat_fix = crate::js::number_or0(sget(&p.state, &["surface", "flatFix"]));
+            if !areas.is_empty() && !(default_tin && flat_fix > 0.0) && default_tin {
+                let pts = Project::zpts(&p.eg_points());
+                let bl = p.eg_breaklines();
+                let bnd = p.boundary();
+                let me = p.max_edge();
+                let base = tin::build_surface(&pts, &bl, bnd.as_deref(), me);
+                if let Some(s) = base.surface.as_ref() {
+                    let r = Project::grid_ground(p, &areas, Some(s));
+                    return p.lay_existing_terrains(r);
+                }
+            }
+            if method_key.is_some() {
+                let r = Project::grid_ground(p, &areas, None);
+                return p.lay_existing_terrains(r);
+            }
             let pts = Project::zpts(&p.eg_points());
             let bl = p.eg_breaklines();
             let bnd = p.boundary();
-            tin::build_surface(&pts, &bl, bnd.as_deref(), p.max_edge())
+            if flat_fix > 0.0
+                && let Ok(g) = crate::ground_surface::build_ground(
+                    &pts,
+                    &bl,
+                    bnd.as_deref(),
+                    p.max_edge(),
+                    0.0,
+                    "nearest",
+                    true,
+                    flat_fix,
+                    3,
+                    f64::INFINITY,
+                )
+            {
+                return p.lay_existing_terrains(g.built);
+            }
+            let edits = arr(sget(&p.state, &["surface", "edits"])).to_vec();
+            let base = if !edits.is_empty() {
+                crate::surface_edit::build_edited(&pts, &bl, bnd.as_deref(), p.max_edge(), &edits)
+            } else {
+                tin::build_surface(&pts, &bl, bnd.as_deref(), p.max_edge())
+            };
+            p.lay_existing_terrains(base)
         })
     }
     /// `contours()` of the existing ground.
@@ -599,10 +860,19 @@ impl Project {
     fn contours_memo(&mut self, s: &Surface, tag: &str) -> Arc<Vec<tin::Contour>> {
         let interval = crate::js::number_or0(sget(&self.state, &["display", "interval"]));
         let pads = if tag == "eg" { String::new() } else { self.grade_deps() };
-        let deps =
-            format!("{}|{}|{}", self.surface_deps(), pads, num_to_string(crate::js::number(sget(&self.state, &["display", "interval"]))));
+        let deps = format!(
+            "{}|{}|{}|{}",
+            self.surface_deps(),
+            pads,
+            num_to_string(crate::js::number(sget(&self.state, &["display", "interval"]))),
+            crate::js::string_of(sget(&self.state, &["display", "smooth"]))
+        );
         let iv = if interval != 0.0 { interval } else { 1.0 };
-        self.memo(&format!("contours:{tag}"), deps, |_| s.contours(iv, 0.0, 2000.0).unwrap_or_default())
+        // 0.9.1: the display's contour smoothing (contour-smooth.js); absent / none / unknown = the traced lines
+        let smooth = sget(&self.state, &["display", "smooth"]).and_then(Value::as_str).unwrap_or("none").to_string();
+        self.memo(&format!("contours:{tag}"), deps, |_| {
+            crate::contour_smooth::smooth_contours(s, iv, &smooth, 0.0, 2000.0).unwrap_or_default()
+        })
     }
     /// `alignment(a)`.
     pub fn alignment(&mut self, a: &Value) -> Arc<Alignment> {
@@ -641,7 +911,113 @@ impl Project {
             .collect();
         let fs: Vec<Value> =
             arr(self.state.get("features")).iter().filter(|f| f.get("use").and_then(Value::as_str) == Some("design")).cloned().collect();
-        js_stringify(&Value::Array(vec![pads, Value::Array(als), Value::Array(fs)]))
+        let td = crate::terrains::terrain_deps(&self.state, self.points_version);
+        format!(
+            "{}|{}|{}",
+            js_stringify(&Value::Array(vec![pads, Value::Array(als), Value::Array(fs)])),
+            td,
+            js_stringify(self.state.get("proposedFrom").unwrap_or(&Value::Null))
+        ) + &crate::feature_groups::group_deps(&self.state, self.points_version)
+            + &self.merge_deps()
+            + &crate::feature_templates::feature_template_deps(&self.state)
+    }
+
+    /// feature-templates.js `featureTemplateRig(ft)`.
+    pub fn feature_template_rig(&mut self, ft: &Value) -> crate::feature_templates::Rig {
+        crate::feature_templates::rig(&self.state, self.units(), ft)
+    }
+    /// feature-templates.js `featureTemplateLines(ft)`: the design lines against the existing ground.
+    pub fn feature_template_lines(&mut self, ft: &Value) -> Vec<Value> {
+        let units = self.units().to_string();
+        let eg = self.eg();
+        crate::feature_templates::feature_template_lines(&self.state, &units, eg.surface.as_ref(), ft)
+    }
+    /// materials(): corridor components summed by name / material / kind, then the terrain templates' layers.
+    pub fn materials(&mut self) -> Vec<Value> {
+        let mut out = Vec::new();
+        let g = self.graded();
+        for it in &g.items {
+            if it.kind != "corridor" && it.kind != "ftemplate" {
+                continue;
+            }
+            let mut by: Vec<(String, Value)> = Vec::new();
+            for c in arr(it.info.get("components")) {
+                let key = format!(
+                    "{}|{}|{}",
+                    crate::js::string_of(c.get("name")),
+                    crate::js::string_of(c.get("material")),
+                    crate::js::string_of(c.get("kind"))
+                );
+                match by.iter_mut().find(|(k, _)| *k == key) {
+                    Some((_, r)) => {
+                        if let Some(m) = r.as_object_mut() {
+                            let vol = m.get("volume").and_then(Value::as_f64).unwrap_or(0.0)
+                                + c.get("volume").and_then(Value::as_f64).unwrap_or(0.0);
+                            m.insert("volume".into(), crate::js::jnum(vol));
+                            if m.contains_key("maxH") {
+                                let mh = m
+                                    .get("maxH")
+                                    .and_then(Value::as_f64)
+                                    .unwrap_or(0.0)
+                                    .max(c.get("maxH").and_then(Value::as_f64).unwrap_or(0.0));
+                                m.insert("maxH".into(), crate::js::jnum(mh));
+                            }
+                        }
+                    }
+                    None => {
+                        let mut m = Map::new();
+                        m.insert("source".into(), Value::String("corridor".into()));
+                        m.insert("id".into(), it.id.clone());
+                        m.insert("item".into(), Value::String(it.name.clone()));
+                        m.insert("name".into(), c.get("name").cloned().unwrap_or(Value::Null));
+                        m.insert("material".into(), c.get("material").cloned().unwrap_or(Value::Null));
+                        m.insert("kind".into(), c.get("kind").cloned().unwrap_or(Value::Null));
+                        m.insert("volume".into(), c.get("volume").cloned().unwrap_or(json!(0)));
+                        if c.get("wall").is_some() {
+                            m.insert("wall".into(), Value::Bool(true));
+                            m.insert("maxH".into(), c.get("maxH").cloned().unwrap_or(json!(0)));
+                        }
+                        by.push((key, Value::Object(m)));
+                    }
+                }
+            }
+            out.extend(by.into_iter().map(|(_, v)| v));
+        }
+        for r in self.terrain_results() {
+            if r.get("q").and_then(|q| q.get("ok")).and_then(Value::as_bool) != Some(true) {
+                continue;
+            }
+            for l in arr(r.get("q").and_then(|q| q.get("layers"))) {
+                out.push(json!({
+                    "source": "terrain", "id": r.get("id"), "item": r.get("name"),
+                    "name": l.get("name"), "material": l.get("material"), "kind": l.get("kind"),
+                    "volume": l.get("volume"), "area": l.get("planArea"), "where": l.get("where"), "t": l.get("t")
+                }));
+            }
+        }
+        out
+    }
+    /// A pad from the project's (or a script's) JSON, with its sides cleaned.
+    pub(crate) fn pad_from_value(p: &Value, units: &str) -> Option<Pad> {
+        let pts = crate::geo::read_pzs(p.get("pts"));
+        if pts.len() < 3 {
+            return None;
+        }
+        let opts = p.get("options");
+        let o = |k: &str| opts.and_then(|o| o.get(k)).map_or(f64::NAN, |v| crate::js::numf(Some(v)));
+        Some(Pad {
+            pts,
+            z: crate::js::number(p.get("z")),
+            cut: crate::js::number(p.get("cut")),
+            fill: crate::js::number(p.get("fill")),
+            name: crate::js::string_or_empty(p.get("name")),
+            spacing: o("spacing"),
+            fan_step: o("fanStep"),
+            max_dist: o("maxDist"),
+            sides: crate::sides::clean_sides(p.get("sides"), units, 10000).unwrap_or(Value::Null),
+            id: p.get("id").cloned().unwrap_or(Value::Null),
+            about: json!({ "kind": "pad", "id": p.get("id").cloned().unwrap_or(Value::Null) }),
+        })
     }
 
     /// `graded()`.
@@ -670,24 +1046,103 @@ impl Project {
         }
         enum SpecItem {
             Corridor(Arc<Alignment>, Arc<Profile>, Assembly),
+            FTemplate(Arc<Alignment>, Arc<Profile>, Assembly, String),
+            FTError(Vec<String>),
             Pad(Pad),
             Outline(Vec<P3>),
+            Terrain(Value, Box<crate::terrains::TerrainBuild>),
         }
         let mut specs: Vec<Spec> = Vec::new();
         let als: Vec<Value> = arr(self.state.get("alignments")).to_vec();
+        // 0.13 WB.10: the point-control sources — every alignment with its design profile, and the built offset alignments
+        let mut ctl_alignments: Vec<(String, String, crate::alignment::Alignment, Option<crate::profile::Profile>)> = Vec::new();
         for a in &als {
-            if !a.get("corridor").and_then(|c| c.get("on")).is_some_and(|v| crate::js::truthy(Some(v))) {
+            let id = crate::js::string_of(a.get("id"));
+            let name = crate::js::string_of(a.get("name"));
+            let al = self.alignment(a);
+            let prof = self.design_profile(a);
+            ctl_alignments.push((id, name, al.as_ref().clone(), Some(prof.as_ref().clone())));
+        }
+        let raw_offsets: Vec<Value> = arr(self.state.get("offsetAlignments")).to_vec();
+        let mut ctl_offsets: Vec<(String, String, String, crate::offset_alignment::OffsetAlignment)> = Vec::new();
+        for rec in &raw_offsets {
+            let Some(c) = crate::offset_alignment::clean_offset_alignment(Some(rec)) else { continue };
+            let parent = c.get("parent").and_then(Value::as_str).unwrap_or("").to_string();
+            let Some((_, _, al, prof)) = ctl_alignments.iter().find(|(id, _, _, _)| *id == parent) else { continue };
+            let oa = crate::offset_alignment::build_offset_alignment(&c, Some(al), prof.as_ref());
+            let id = c.get("id").and_then(Value::as_str).map(str::to_string).unwrap_or_default();
+            let name = c.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+            ctl_offsets.push((id, name, parent, oa));
+        }
+        for a in &als {
+            // 0.9 SU.1110: every corridor on, alignment order — the alignment's own (id = its id) then its others (cr<n>)
+            let aid = crate::js::string_of(a.get("id"));
+            let aname = crate::js::string_of(a.get("name"));
+            let mut entries: Vec<(String, Value)> = Vec::new();
+            if a.get("corridor").is_some_and(|c| crate::js::truthy(Some(c.get("on").unwrap_or(&Value::Null)))) {
+                entries.push((aid.clone(), a.get("corridor").cloned().unwrap_or(Value::Null)));
+            }
+            for c in arr(a.get("corridors")) {
+                if !crate::js::truthy(c.get("on")) {
+                    continue;
+                }
+                let Some(cid) = c.get("id").and_then(Value::as_str) else { continue };
+                entries.push((cid.to_string(), c.clone()));
+            }
+            if entries.is_empty() {
                 continue;
             }
             let al = self.alignment(a);
             let prof = self.design_profile(a);
-            let asm = corridor::read_assembly(a.get("corridor").unwrap_or(&Value::Null), &units);
-            let name = tr!("project.corridor", name = crate::js::string_of(a.get("name")));
+            for (cid, cobj) in entries {
+                // the project's corridor templates (0.9 SU.1110): the corridor object names them by id
+                let mut cj = cobj.clone();
+                if !arr(self.state.get("templates")).is_empty()
+                    && let Some(o) = cj.as_object_mut()
+                {
+                    o.insert("templates".into(), Value::Array(arr(self.state.get("templates")).to_vec()));
+                }
+                let mut asm = corridor::read_assembly(&cj, &units);
+                asm.ctl_env = Some(std::sync::Arc::new(corridor::CtlEnv {
+                    alignment_id: cid.clone(),
+                    alignments: ctl_alignments.clone(),
+                    offsets: ctl_offsets.clone(),
+                }));
+                let name = if cid == aid {
+                    tr!("project.corridor", name = aname.as_str())
+                } else {
+                    let n = crate::js::string_of(cobj.get("name"));
+                    if n.is_empty() { tr!("project.corridor", name = aname.as_str()) } else { n }
+                };
+                specs.push(Spec { id: json!(cid), kind: "corridor", name, item: SpecItem::Corridor(al.clone(), prof.clone(), asm) });
+            }
+        }
+        let ft_list: Vec<Value> = arr(self.state.get("featureTemplates")).to_vec();
+        for ft in &ft_list {
+            if ft.get("on") == Some(&Value::Bool(false)) {
+                continue;
+            }
+            let r = crate::feature_templates::rig(&self.state, &units, ft);
+            if !r.ok {
+                specs.push(Spec {
+                    id: ft.get("id").cloned().unwrap_or(Value::Null),
+                    kind: "ftemplate",
+                    name: crate::js::string_or_empty(ft.get("name")),
+                    item: SpecItem::FTError(r.problems),
+                });
+                continue;
+            }
+            let (Some(al), Some(prof), Some(mut asm)) = (r.al, r.prof, r.asm) else { continue };
+            asm.ctl_env = Some(std::sync::Arc::new(corridor::CtlEnv {
+                alignment_id: String::new(),
+                alignments: ctl_alignments.clone(),
+                offsets: ctl_offsets.clone(),
+            }));
             specs.push(Spec {
-                id: a.get("id").cloned().unwrap_or(Value::Null),
-                kind: "corridor",
-                name,
-                item: SpecItem::Corridor(al, prof, asm),
+                id: ft.get("id").cloned().unwrap_or(Value::Null),
+                kind: "ftemplate",
+                name: crate::js::string_or_empty(ft.get("name")),
+                item: SpecItem::FTemplate(al, prof, asm, crate::js::string_or_empty(ft.get("line"))),
             });
         }
         for (fv, f) in arr(self.state.get("features")).iter().zip(self.features()) {
@@ -696,7 +1151,7 @@ impl Project {
                     id: fv.get("id").cloned().unwrap_or(Value::Null),
                     kind: "feature",
                     name: f.name.clone(),
-                    item: SpecItem::Pad(p),
+                    item: SpecItem::Pad(*p),
                 }),
                 Some(FeatureItem::Outline(pts)) => specs.push(Spec {
                     id: fv.get("id").cloned().unwrap_or(Value::Null),
@@ -708,22 +1163,7 @@ impl Project {
             }
         }
         for p in arr(self.state.get("pads")) {
-            let pts = crate::geo::read_pzs(p.get("pts"));
-            if pts.len() < 3 {
-                continue;
-            }
-            let opts = p.get("options");
-            let o = |k: &str| opts.and_then(|o| o.get(k)).map_or(f64::NAN, |v| crate::js::numf(Some(v)));
-            let pad = Pad {
-                pts,
-                z: crate::js::number(p.get("z")),
-                cut: crate::js::number(p.get("cut")),
-                fill: crate::js::number(p.get("fill")),
-                name: crate::js::string_or_empty(p.get("name")),
-                spacing: o("spacing"),
-                fan_step: o("fanStep"),
-                max_dist: o("maxDist"),
-            };
+            let Some(pad) = Project::pad_from_value(p, &units) else { continue };
             specs.push(Spec {
                 id: p.get("id").cloned().unwrap_or(Value::Null),
                 kind: "pad",
@@ -731,10 +1171,74 @@ impl Project {
                 item: SpecItem::Pad(pad),
             });
         }
+        let terrains_only = self.state.get("proposedFrom").and_then(Value::as_str) == Some("terrains");
+        let glist: Vec<Value> = arr(self.state.get("featureGroups")).to_vec();
+        for g in &glist {
+            if g.get("on") == Some(&Value::Bool(false)) {
+                continue;
+            }
+            let (g2, st2) = crate::feature_templates::group_with_template_lines(&self.state, &units, eg.surface.as_ref(), g);
+            let built = crate::feature_groups::group_built(&st2, &self.points, &units, &g2);
+            specs.push(Spec {
+                id: g.get("id").cloned().unwrap_or(Value::Null),
+                kind: "group",
+                name: crate::js::string_or_empty(g.get("name")),
+                item: SpecItem::Terrain(crate::feature_groups::group_as_terrain(&g2), Box::new(built)),
+            });
+        }
+        let tlist: Vec<Value> = arr(self.state.get("terrains")).to_vec();
+        for tn in &tlist {
+            if tn.get("on") == Some(&Value::Bool(false)) || crate::terrains::use_of(tn) != "design" {
+                continue;
+            }
+            let own = !arr(tn.get("features")).is_empty()
+                || !arr(tn.get("points")).is_empty()
+                || crate::js::truthy(tn.get("boundary"))
+                || !arr(tn.get("holes")).is_empty();
+            let objs = !arr(tn.get("objects")).is_empty();
+            if !terrains_only && objs && !own {
+                continue; // a terrain of objects only is not laid in a second time in the design-objects mode
+            }
+            let built = self.terrain_built(tn);
+            specs.push(Spec {
+                id: tn.get("id").cloned().unwrap_or(Value::Null),
+                kind: "terrain",
+                name: crate::js::string_or_empty(tn.get("name")),
+                item: SpecItem::Terrain(tn.clone(), Box::new(built)),
+            });
+        }
         let Some(eg_s) = eg.surface.as_ref() else { return GradedResult::default() };
         if specs.is_empty() {
             return GradedResult::default();
         }
+        let merge = self.state.get("merge").filter(|m| crate::js::truthy(Some(m))).cloned().unwrap_or(Value::Null);
+        if merge.as_object().is_some_and(|m| !m.is_empty()) {
+            specs.sort_by(|a, b| {
+                let ida = crate::js::string_of(Some(&a.id));
+                let idb = crate::js::string_of(Some(&b.id));
+                crate::js::ord(crate::surface_merge::order_of(&merge, &ida) - crate::surface_merge::order_of(&merge, &idb))
+            });
+        }
+        let mut in_groups: HashMap<String, Vec<String>> = HashMap::new();
+        for g in arr(self.state.get("featureGroups")) {
+            if g.get("on") == Some(&Value::Bool(false)) {
+                continue;
+            }
+            let gid = crate::js::string_of(g.get("id"));
+            for mb in arr(g.get("members")) {
+                if mb.get("kind").and_then(Value::as_str) == Some("line") {
+                    in_groups.entry(crate::js::string_of(mb.get("id"))).or_default().push(gid.clone());
+                }
+            }
+        }
+        let spec_clips: Vec<Option<crate::surface_merge::Clips>> = specs
+            .iter()
+            .map(|s| {
+                let id = crate::js::string_of(Some(&s.id));
+                let also = in_groups.get(&id).cloned().unwrap_or_default();
+                crate::surface_merge::clips_for(&merge, &id, &|sh: &Value| merge_shape_of(&self.state, &self.points, &units, sh), &also)
+            })
+            .collect();
         let has_tin = self.has_tin();
         let (base_pts, base_bl): (Vec<ZPt>, Vec<Breakline>) = if has_tin {
             (eg_s.to_faces().0.iter().map(|p| ZPt { x: p.x, y: p.y, z: Some(p.z) }).collect(), Vec::new())
@@ -751,11 +1255,16 @@ impl Project {
             .enumerate()
             .map(|(k, s)| {
                 let item = match &s.item {
-                    SpecItem::Pad(p) => Item::Pad(p.clone()),
+                    SpecItem::Pad(p) => Item::Pad(Box::new(p.clone())),
                     SpecItem::Outline(pts) => {
                         let name = s.name.clone();
                         let pts = pts.clone();
                         Item::Patch(Box::new(move |_s: &Surface| featureline::outline_patch(&name, &pts)))
+                    }
+                    SpecItem::Terrain(t, b) => {
+                        let t = t.clone();
+                        let b = b.clone();
+                        Item::Patch(Box::new(move |surf: &Surface| crate::terrains::terrain_patch(&t, &b, surf)))
                     }
                     SpecItem::Corridor(al, prof, asm) => {
                         let lo = &lines_out;
@@ -777,6 +1286,51 @@ impl Project {
                             cp.patch
                         }))
                     }
+                    SpecItem::FTError(problems) => {
+                        let problems = problems.clone();
+                        Item::Patch(Box::new(move |_surf: &Surface| crate::grading::Patch {
+                            problems: problems.clone(),
+                            region: None,
+                            points: Vec::new(),
+                            breaklines: Vec::new(),
+                            info: json!({ "sections": [], "lines": {} }),
+                            ..crate::grading::Patch::default()
+                        }))
+                    }
+                    SpecItem::FTemplate(al, prof, asm, line) => {
+                        let lo = &lines_out;
+                        let line = line.clone();
+                        Item::Patch(Box::new(move |surf: &Surface| {
+                            let mut cp = corridor::corridor_patch(surf, Some(al), Some(prof), asm);
+                            if let Some(o) = cp.patch.info.as_object_mut() {
+                                o.insert("featureLine".into(), Value::String(line.clone()));
+                                if let Some(fi) = o.get("info").and_then(Value::as_object).cloned() {
+                                    let mut m = fi;
+                                    m.insert("featureLine".into(), Value::String(line.clone()));
+                                    o.insert("info".into(), Value::Object(m));
+                                }
+                            }
+                            let lines: Vec<(String, Vec<P3>)> = cp
+                                .info
+                                .lines
+                                .iter()
+                                .map(|(n, v)| (n.clone(), v.iter().map(|q| P3 { x: q.x, y: q.y, z: q.z }).collect()))
+                                .collect();
+                            let mut l = lo.borrow_mut();
+                            while l.len() <= k {
+                                l.push(None);
+                            }
+                            if let Some(slot) = l.get_mut(k) {
+                                *slot = Some(lines);
+                            }
+                            cp.patch
+                        }))
+                    }
+                };
+                let item = if terrains_only && s.kind != "terrain" { Item::InfoOnly(Box::new(item)) } else { item };
+                let item = match spec_clips.get(k).cloned().flatten() {
+                    Some(c) if !matches!(item, Item::InfoOnly(_)) => Item::Clipped(Box::new(item), c),
+                    _ => item,
                 };
                 (s.name.clone(), item)
             })
@@ -790,6 +1344,7 @@ impl Project {
             errors: g.errors,
             report_items: g.items_report.clone(),
             regions: g.regions.clone(),
+            extra_regions: g.extra.clone(),
             items: Vec::new(),
         };
         for (i, info) in g.infos.into_iter().enumerate() {
@@ -802,8 +1357,10 @@ impl Project {
                 region: g.regions.get(i).cloned().flatten(),
                 info,
                 lines: lines.get(i).cloned().flatten(),
+                shown: None,
             });
         }
+        mark_shown(&mut out);
         out
     }
 
@@ -816,9 +1373,10 @@ impl Project {
         }
         let id = crate::js::string_of(a.get("id"));
         let deps = format!(
-            "{}|{}|{}",
+            "{}|{}|{}|{}",
             self.surface_deps(),
             self.grade_deps(),
+            self.terrain_tpl_deps(),
             js_stringify(&Value::Array(vec![
                 a.get("pis").cloned().unwrap_or(Value::Null),
                 a.get("start").cloned().unwrap_or(Value::Null),
@@ -835,10 +1393,10 @@ impl Project {
         let eg = self.eg();
         let g = self.graded();
         let cor = g.items.iter().find(|x| x.kind == "corridor" && x.id.as_str() == Some(id.as_str()));
-        let regions: Vec<Vec<P3>> = g.regions.iter().flatten().cloned().collect();
+        let regions: Vec<Vec<P3>> = g.all_regions();
         let design = g.surface.as_deref().or(eg.surface.as_ref());
         let is_ground = g.surface.is_none();
-        let set = sections::build_sections(
+        let mut set = sections::build_sections(
             &al,
             eg.surface.as_ref(),
             design,
@@ -849,6 +1407,89 @@ impl Project {
             f64::NAN,
             f64::NAN,
         );
+        // 0.9 WB.6 / 0.12 #2116: the terrain templates' layers across every section and the bottom surface they make
+        if !arr(self.state.get("terrainTemplates")).is_empty() {
+            let sec_jsons: Vec<Value> = set.sections.iter().map(crate::js::J::j).collect();
+            let bands_all: Vec<Vec<Value>> = sec_jsons.iter().map(|sj| crate::model_cut::section_bands(self, sj)).collect();
+            for (i, sec) in set.sections.iter_mut().enumerate() {
+                let Some(bands) = bands_all.get(i).filter(|b| !b.is_empty()) else { continue };
+                let mut spans: Vec<(f64, f64, f64)> = Vec::new();
+                for tm in bands {
+                    for b in arr(tm.get("bands")) {
+                        let bottom = b.get("bottom").and_then(Value::as_f64).unwrap_or(0.0);
+                        let top = b.get("top").and_then(Value::as_f64).unwrap_or(0.0);
+                        if bottom >= 0.0 {
+                            continue;
+                        }
+                        for poly in arr(b.get("polys")) {
+                            let os: Vec<f64> = arr(Some(poly)).iter().filter_map(|p| p.get("o").and_then(Value::as_f64)).collect();
+                            if let (Some(lo), Some(hi)) = (os.iter().copied().reduce(f64::min), os.iter().copied().reduce(f64::max)) {
+                                spans.push((lo, hi, bottom.min(top)));
+                            }
+                        }
+                    }
+                }
+                if spans.is_empty() {
+                    continue;
+                }
+                // the layer's cross-section area: the design lowered to the layer's bottom loses that much fill (and
+                // what passes the ground becomes cut)
+                let mut reduction = 0.0f64;
+                for tm in bands {
+                    for b in arr(tm.get("bands")) {
+                        for poly in arr(b.get("polys")) {
+                            let pts = arr(Some(poly));
+                            let n = pts.len();
+                            let mut area = 0.0;
+                            for k in 0..n {
+                                let p = pts.get(k).unwrap_or(&Value::Null);
+                                let q = pts.get((k + 1) % n.max(1)).unwrap_or(&Value::Null);
+                                area += p.get("o").and_then(Value::as_f64).unwrap_or(0.0)
+                                    * q.get("z").and_then(Value::as_f64).unwrap_or(0.0)
+                                    - q.get("o").and_then(Value::as_f64).unwrap_or(0.0) * p.get("z").and_then(Value::as_f64).unwrap_or(0.0);
+                            }
+                            reduction += (area / 2.0).abs();
+                        }
+                    }
+                }
+                let old_fill = sec.fill;
+                let old_cut = sec.cut;
+                let _ = (old_cut, old_fill);
+                sec.extra.insert("fillTop".into(), crate::js::jnum(old_fill));
+                sec.extra.insert("cutTop".into(), crate::js::jnum(old_cut));
+                sec.fill = (old_fill - reduction).max(0.0);
+                sec.cut = old_cut + (reduction - old_fill).max(0.0);
+                let _ = (&mut sec.parts, &mut sec.design);
+                sec.extra.insert("bands".into(), Value::Array(bands.clone()));
+                let mut layer_items: Vec<Value> = Vec::new();
+                for tm in bands {
+                    let tag = crate::js::string_of(tm.get("id"));
+                    for b in arr(tm.get("bands")) {
+                        layer_items.extend(crate::model_cut::band_segments(std::slice::from_ref(b), &tag));
+                    }
+                }
+                sec.extra.insert("layers".into(), Value::Array(layer_items));
+            }
+            // the rows and totals follow the adjusted areas
+            let mut cum_cut = 0.0;
+            let mut cum_fill = 0.0;
+            set.rows.clear();
+            for (i, s) in set.sections.iter().enumerate() {
+                let (mut cut_vol, mut fill_vol) = (0.0, 0.0);
+                if i > 0
+                    && let Some(p) = set.sections.get(i - 1)
+                {
+                    let l = s.sta - p.sta;
+                    cut_vol = ((p.cut + s.cut) / 2.0) * l;
+                    fill_vol = ((p.fill + s.fill) / 2.0) * l;
+                }
+                cum_cut += cut_vol;
+                cum_fill += fill_vol;
+                set.rows.push(sections::Row { sta: s.sta, cut: s.cut, fill: s.fill, cut_vol, fill_vol, cum_cut, cum_fill });
+            }
+            set.total_cut = cum_cut;
+            set.total_fill = cum_fill;
+        }
         let set = Arc::new(set);
         self.cache.insert(format!("sec:{id}"), (deps, set.clone() as Arc<dyn std::any::Any + Send + Sync>));
         Some(set)
@@ -859,20 +1500,39 @@ impl Project {
         let g = self.graded();
         let eg = self.eg();
         let (Some(gs), Some(es)) = (g.surface.as_ref(), eg.surface.as_ref()) else { return None };
-        let regions: Vec<Vec<P3>> = g.regions.iter().flatten().cloned().collect();
+        let regions: Vec<Vec<P3>> = g.all_regions();
         if regions.is_empty() {
             return None;
         }
         let total = grading::grid_volume(es, gs, cell, Some(&regions), None, 4e6);
+        // 0.12 #2167: a cell belongs to the LAST item whose outline holds it (the one on top), so the rows add up
+        let owners = g.owners();
+        let mut listed: Vec<bool> = g.items.iter().map(|it| it.region.is_some() && it.kind != "breakline").collect();
+        listed.resize(g.regions.len(), false);
+        let regions_flat: Vec<Option<Vec<P3>>> =
+            g.regions.iter().cloned().chain(g.extra_regions.iter().map(|(_, r)| Some(r.clone()))).collect();
+        let regions_p2: Vec<Option<Vec<P2>>> =
+            regions_flat.iter().map(|r| r.as_ref().map(|pts| pts.iter().map(|p| P2 { x: p.x, y: p.y }).collect())).collect();
         let mut items = Vec::new();
-        for it in &g.items {
-            let Some(r) = it.region.as_ref() else { continue };
-            let v = grading::grid_volume(es, gs, total.cell, Some(std::slice::from_ref(r)), None, 4e6);
+        for (idx, it) in g.items.iter().enumerate() {
+            if !(it.region.is_some() && it.kind != "breakline") {
+                continue;
+            }
+            let o = crate::surface_merge::owned(&regions_p2, &owners, idx, &|k| listed.get(k).copied().unwrap_or(false));
+            let mine_p3: Vec<Vec<P3>> = o.mine.iter().map(|r| r.iter().map(|p| P3 { x: p.x, y: p.y, z: 0.0 }).collect()).collect();
+            let later_p3: Vec<Vec<P3>> = o.later.iter().map(|r| r.iter().map(|p| P3 { x: p.x, y: p.y, z: 0.0 }).collect()).collect();
+            let v = grading::grid_volume_not(es, gs, total.cell, Some(&mine_p3), Some(&later_p3), None, 4e6);
             let mut m = Map::new();
             m.insert("id".into(), it.id.clone());
             m.insert("name".into(), Value::String(it.name.clone()));
             if let Value::Object(vm) = v.j() {
                 m.extend(vm);
+            }
+            if !later_p3.is_empty() {
+                m.insert("under".into(), Value::Bool(true));
+            }
+            if let Some(clip) = it.info.get("clip").filter(|c| crate::js::truthy(Some(c))) {
+                m.insert("clip".into(), clip.clone());
             }
             items.push(Value::Object(m));
         }
@@ -985,7 +1645,7 @@ impl Project {
                 images.insert(k.clone(), Value::String(v.clone()));
             }
         }
-        json!({
+        let mut out = json!({
             "format": "civilcraft-project", "version": 1,
             "name": g("name"), "units": g("units"), "pointsFile": self.points_file,
             "points": pts,
@@ -997,7 +1657,46 @@ impl Project {
             "gis": g("gis"), "gisFeatures": gis_state::gis_features_json(&self.gis_features),
             "crsGrids": Value::Object(grids),
             "gisImages": Value::Object(images),
-        })
+        });
+        if let Some(o) = out.as_object_mut() {
+            if !arr(self.state.get("masses")).is_empty() {
+                o.insert("masses".into(), g("masses"));
+            }
+            if !arr(self.state.get("zoning")).is_empty() {
+                o.insert("zoning".into(), g("zoning"));
+            }
+            if !arr(self.state.get("terrainFilters")).is_empty() {
+                o.insert("terrainFilters".into(), g("terrainFilters"));
+            }
+            if !arr(self.state.get("surfaces")).is_empty() {
+                o.insert("surfaces".into(), crate::extra_surfaces::extra_json_values(&self.state, &self.xtins));
+            }
+            if !arr(self.state.get("terrains")).is_empty() {
+                o.insert("terrains".into(), g("terrains"));
+            }
+            if self.state.get("proposedFrom").and_then(Value::as_str) == Some("terrains") {
+                o.insert("proposedFrom".into(), Value::String("terrains".into()));
+            }
+            if !arr(self.state.get("featureGroups")).is_empty() {
+                o.insert("featureGroups".into(), g("featureGroups"));
+            }
+            if !arr(self.state.get("templates")).is_empty() {
+                o.insert("templates".into(), g("templates"));
+            }
+            if !arr(self.state.get("featureTemplates")).is_empty() {
+                o.insert("featureTemplates".into(), g("featureTemplates"));
+            }
+            if !arr(self.state.get("terrainTemplates")).is_empty() {
+                o.insert("terrainTemplates".into(), g("terrainTemplates"));
+            }
+            if !arr(self.state.get("volSurfaces")).is_empty() {
+                o.insert("volSurfaces".into(), g("volSurfaces"));
+            }
+            if self.state.get("merge").is_some_and(|m| crate::js::truthy(Some(m))) {
+                o.insert("merge".into(), g("merge"));
+            }
+        }
+        out
     }
 
     /// `Project.fromJSON(obj)` → (project, notes) or the error message the JS throws.
@@ -1062,6 +1761,28 @@ impl Project {
         let bnd: Vec<P2> = arr(sf.get("boundary")).iter().take(1_000_000).filter_map(clean_xy).collect();
         surf.insert("boundary".into(), if bnd.len() >= 3 { bnd.j() } else { Value::Null });
         surf.insert("maxEdge".into(), crate::js::jnum(fin(sf.get("maxEdge")).filter(|m| *m >= 0.0).unwrap_or(0.0)));
+        if let Some(m) = sf.get("method").and_then(Value::as_str).filter(|m| crate::gridding::METHODS.iter().any(|g| g.key == *m)) {
+            surf.insert("method".into(), Value::String(m.to_string()));
+            if let Some(v) = fin(sf.get("gridStep")).filter(|v| *v > 0.0) {
+                surf.insert("gridStep".into(), crate::js::jnum(v));
+            }
+            if let Some(v) = fin(sf.get("gridPower")).filter(|v| *v > 0.0) {
+                surf.insert("gridPower".into(), crate::js::jnum(v.min(10.0)));
+            }
+            if let Some(v) = fin(sf.get("gridQ")).filter(|v| *v > 0.0) {
+                surf.insert("gridQ".into(), crate::js::jnum(v.min(100.0)));
+            }
+            if let Some(v) = fin(sf.get("gridAcc")).filter(|v| *v >= 0.0) {
+                surf.insert("gridAcc".into(), crate::js::jnum(v.min(100.0)));
+            }
+        }
+        if let Some(ff) = fin(sf.get("flatFix")).filter(|v| *v > 0.0) {
+            surf.insert("flatFix".into(), crate::js::jnum(ff));
+        }
+        let edits = crate::surface_edit::clean_edits(sf.get("edits"));
+        if !edits.is_empty() {
+            surf.insert("edits".into(), Value::Array(edits));
+        }
         let mut tin_v = Value::Null;
         if let Some(tn) = sf.get("tin")
             && let (Some(tp), Some(tf)) = (tn.get("pts").and_then(Value::as_array), tn.get("faces").and_then(Value::as_array))
@@ -1114,6 +1835,15 @@ impl Project {
                         continue;
                     }
                     disp.insert(k.clone(), v.clone());
+                }
+                // 0.9.1: contour smoothing is kept only as light / strong (absent = none)
+                match d.get("smooth").and_then(Value::as_str) {
+                    Some(x) if x == "light" || x == "strong" => {
+                        disp.insert("smooth".into(), Value::String(x.to_string()));
+                    }
+                    _ => {
+                        disp.shift_remove("smooth");
+                    }
                 }
             }
         }
@@ -1194,10 +1924,16 @@ impl Project {
             }
             let id = idf(d.get("id"), "p", &mut p);
             let name = st(d.get("name"), 120);
-            pads.push(json!({
+            let mut padv = json!({
                 "id": id, "name": if name.is_empty() { t("scene.pad.default", &[]) } else { name }, "pts": q.j(), "z": z,
                 "cut": fin(d.get("cut")).filter(|c| *c > 0.0).unwrap_or(2.0), "fill": fin(d.get("fill")).filter(|c| *c > 0.0).unwrap_or(2.0),
-            }));
+            });
+            if let Some(sd) = crate::sides::clean_sides(d.get("sides"), units, 10000)
+                && let Some(o) = padv.as_object_mut()
+            {
+                o.insert("sides".into(), sd);
+            }
+            pads.push(padv);
         }
         // features, parcels
         let mut feats = Vec::new();
@@ -1212,6 +1948,218 @@ impl Project {
             if let Some(mut c) = crate::parcels::clean_parcel(f) {
                 c.id = Some(idf(f.get("id"), "r", &mut p));
                 parcels.push(c.j());
+            }
+        }
+        // masses and the zoning limits (0.7 LC.1)
+        let mut masses = Vec::new();
+        for f in arr(obj.get("masses")).iter().take(crate::massing::MAX_MASSES) {
+            if let Some(mut c) = crate::massing::clean_mass(f, units) {
+                c.id = Some(idf(f.get("id"), "m", &mut p));
+                masses.push(c.j());
+            }
+        }
+        let mut terrains: Vec<Value> = Vec::new();
+        {
+            let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+            for x in arr(obj.get("terrains")).iter().take(crate::terrains::MAX_TERRAINS) {
+                let Some(mut c) = crate::terrains::clean_terrain(Some(x)) else { continue };
+                let id_raw = c.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+                let mut id = if crate::js::test(re!(r"^tn\d{1,16}$"), &id_raw) { id_raw } else { String::new() };
+                if id.is_empty() || seen.contains(&id) {
+                    loop {
+                        id = p.next_id("tn");
+                        if !seen.contains(&id) {
+                            break;
+                        }
+                    }
+                }
+                if seen.contains(&id) {
+                    continue;
+                }
+                seen.insert(id.clone());
+                if let Some(o) = c.as_object_mut() {
+                    o.insert("id".into(), Value::String(id));
+                }
+                terrains.push(c);
+            }
+        }
+        if obj.get("proposedFrom").and_then(Value::as_str) == Some("terrains")
+            && let Some(st) = p.state.as_object_mut()
+        {
+            st.insert("proposedFrom".into(), Value::String("terrains".into()));
+        }
+        let mut feature_groups: Vec<Value> = Vec::new();
+        {
+            let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+            for x in arr(obj.get("featureGroups")).iter().take(crate::feature_groups::MAX_GROUPS * 2) {
+                let Some(mut c) = crate::feature_groups::clean_group(Some(x)) else { continue };
+                let id_raw = c.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+                let mut id = if crate::js::test(re!(r"^fg\d{1,16}$"), &id_raw) { id_raw } else { String::new() };
+                if id.is_empty() || seen.contains(&id) {
+                    if !id.is_empty() {
+                        continue; // a repeated id is dropped (the JS test's file rule)
+                    }
+                    loop {
+                        id = p.next_id("fg");
+                        if !seen.contains(&id) {
+                            break;
+                        }
+                    }
+                }
+                if seen.contains(&id) {
+                    continue;
+                }
+                seen.insert(id.clone());
+                if let Some(o) = c.as_object_mut() {
+                    o.insert("id".into(), Value::String(id));
+                }
+                feature_groups.push(c);
+                if feature_groups.len() >= crate::feature_groups::MAX_GROUPS {
+                    break;
+                }
+            }
+        }
+        let mut templates: Vec<Value> = Vec::new();
+        for x in arr(obj.get("templates")).iter().take(crate::templates::MAX_REGIONS * 4) {
+            if let Some(c) = crate::templates::clean_template(Some(x), units)
+                && templates.len() < 200
+            {
+                templates.push(c);
+            }
+        }
+        let mut feature_templates: Vec<Value> = Vec::new();
+        {
+            let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+            for x in arr(obj.get("featureTemplates")).iter().take(crate::feature_templates::MAX_FT * 2) {
+                let Some(mut c) = crate::feature_templates::clean_feature_template(Some(x)) else { continue };
+                let id_raw = c.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+                let mut id = if crate::js::test(re!(r"^ft\d{1,16}$"), &id_raw) { id_raw } else { String::new() };
+                if id.is_empty() || seen.contains(&id) {
+                    if !id.is_empty() {
+                        continue;
+                    }
+                    loop {
+                        id = p.next_id("ft");
+                        if !seen.contains(&id) {
+                            break;
+                        }
+                    }
+                }
+                if seen.contains(&id) {
+                    continue;
+                }
+                seen.insert(id.clone());
+                if let Some(o) = c.as_object_mut() {
+                    o.insert("id".into(), Value::String(id));
+                }
+                feature_templates.push(c);
+                if feature_templates.len() >= crate::feature_templates::MAX_FT {
+                    break;
+                }
+            }
+        }
+        let mut terrain_templates: Vec<Value> = Vec::new();
+        {
+            let ids: Vec<String> = templates.iter().filter_map(|t| t.get("id").and_then(Value::as_str).map(str::to_string)).collect();
+            let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+            for x in arr(obj.get("terrainTemplates")).iter().take(400) {
+                let Some(mut c) = crate::terrain_templates::clean_terrain_tpl(x, &ids) else { continue };
+                let id_raw = c.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+                let mut id = if crate::js::test(re!(r"^tt\d{1,16}$"), &id_raw) { id_raw } else { String::new() };
+                if id.is_empty() || seen.contains(&id) {
+                    if !id.is_empty() {
+                        continue;
+                    }
+                    loop {
+                        id = p.next_id("tt");
+                        if !seen.contains(&id) {
+                            break;
+                        }
+                    }
+                }
+                if seen.contains(&id) {
+                    continue;
+                }
+                seen.insert(id.clone());
+                if let Some(o) = c.as_object_mut() {
+                    o.insert("id".into(), Value::String(id));
+                }
+                terrain_templates.push(c);
+                if terrain_templates.len() >= 200 {
+                    break;
+                }
+            }
+        }
+        let mut terrain_filters: Vec<Value> = Vec::new();
+        for z in arr(obj.get("terrainFilters")).iter().take(crate::terrain_filters::MAX_FILTERS) {
+            if let Some(mut c) = crate::terrain_filters::clean_filter(Some(z)) {
+                let id_ok = c.get("id").and_then(Value::as_str).is_some_and(|s| !s.is_empty());
+                let dup = c
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .is_some_and(|id| terrain_filters.iter().any(|x: &Value| x.get("id").and_then(Value::as_str) == Some(id)));
+                if !id_ok || dup {
+                    let nid = p.next_id("tf");
+                    if let Some(o) = c.as_object_mut() {
+                        o.insert("id".into(), Value::String(nid));
+                    }
+                }
+                terrain_filters.push(c);
+            }
+        }
+        let mut extra_surfaces = Vec::new();
+        let mut extra_tins: std::collections::HashMap<String, Value> = std::collections::HashMap::new();
+        // surfaces: parse with p.next_id borrowing the project
+        let mut dropped_surfaces = 0usize;
+        {
+            let raw = arr(obj.get("surfaces")).to_vec();
+            let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+            let mut total = 0usize;
+            for x in raw {
+                if !x.is_object() {
+                    continue;
+                }
+                if extra_surfaces.len() >= crate::extra_surfaces::MAX_EXTRA {
+                    dropped_surfaces += 1;
+                    continue;
+                }
+                let tin = match crate::extra_surfaces::clean_tin(x.get("tin"), crate::extra_surfaces::MAX_EXTRA_POINTS) {
+                    Some(t) => t,
+                    None => {
+                        dropped_surfaces += 1;
+                        continue;
+                    }
+                };
+                let np = arr(tin.get("pts")).len();
+                if total + np > crate::extra_surfaces::MAX_TOTAL_POINTS {
+                    dropped_surfaces += 1;
+                    continue;
+                }
+                total += np;
+                let id_s = crate::js::string_of(x.get("id"));
+                let mut id = if crate::js::test(re!("^sf\\d{1,16}$"), &id_s) { id_s } else { String::new() };
+                if id.is_empty() || seen.contains(&id) {
+                    loop {
+                        id = p.next_id("sf");
+                        if !seen.contains(&id) {
+                            break;
+                        }
+                    }
+                }
+                seen.insert(id.clone());
+                extra_surfaces.push(crate::extra_surfaces::meta_of(&x, &id, &tin));
+                extra_tins.insert(id, tin);
+            }
+        }
+        if dropped_surfaces > 0 {
+            notes.push(crate::i18n::t("xs.open.dropped", &[("n", dropped_surfaces.into())]));
+        }
+        let mut zoning: Vec<Value> = Vec::new();
+        for z in arr(obj.get("zoning")).iter().take(2000) {
+            if let Some(c) = crate::zoning::clean_zone(z, units)
+                && !zoning.iter().any(|x: &Value| x.get("parcel").and_then(Value::as_str) == Some(c.parcel.as_str()))
+            {
+                zoning.push(c.j());
             }
         }
         // network
@@ -1279,6 +2227,8 @@ impl Project {
             }
             network = Value::Object(net);
         }
+        let vol_surfaces = crate::surface_volume::clean_vol_list(obj.get("volSurfaces"));
+        let merge = crate::surface_merge::clean_merge(obj.get("merge"));
         let crs = read_crs(obj.get("crs"), &mut notes);
         let (gis, gis_features) = gis_state::read_gis_state(obj.get("gis"), obj.get("gisFeatures"), &mut notes);
         let grids = read_crs_grids(obj.get("crsGrids"), &crs, &mut notes);
@@ -1288,10 +2238,40 @@ impl Project {
             s.insert("pads".into(), Value::Array(pads));
             s.insert("features".into(), Value::Array(feats));
             s.insert("parcels".into(), Value::Array(parcels));
+            s.insert("masses".into(), Value::Array(masses));
+            s.insert("zoning".into(), Value::Array(zoning));
+            if !terrain_filters.is_empty() {
+                s.insert("terrainFilters".into(), Value::Array(terrain_filters));
+            }
+            if !extra_surfaces.is_empty() {
+                s.insert("surfaces".into(), Value::Array(extra_surfaces));
+            }
+            if !terrains.is_empty() {
+                s.insert("terrains".into(), Value::Array(terrains));
+            }
+            if !feature_groups.is_empty() {
+                s.insert("featureGroups".into(), Value::Array(feature_groups));
+            }
+            if !templates.is_empty() {
+                s.insert("templates".into(), Value::Array(templates));
+            }
+            if !feature_templates.is_empty() {
+                s.insert("featureTemplates".into(), Value::Array(feature_templates));
+            }
+            if !terrain_templates.is_empty() {
+                s.insert("terrainTemplates".into(), Value::Array(terrain_templates));
+            }
+            if !vol_surfaces.is_empty() {
+                s.insert("volSurfaces".into(), Value::Array(vol_surfaces));
+            }
+            if let Some(m) = merge.clone() {
+                s.insert("merge".into(), m);
+            }
             s.insert("network".into(), network);
             s.insert("crs".into(), crs);
             s.insert("gis".into(), gis.j());
         }
+        p.xtins = extra_tins;
         p.gis_features = gis_features;
         p.gis_version = p.gis_version.saturating_add(1);
         p.crs_grids = grids;
@@ -1311,9 +2291,17 @@ impl Project {
             }
         }
         all_ids.extend(arr(sget(state, &["gis", "layers"])).iter().map(|a| crate::js::string_of(a.get("id"))));
-        for k in ["features", "parcels"] {
+        for k in ["features", "parcels", "masses"] {
             all_ids.extend(arr(state.get(k)).iter().map(|a| crate::js::string_of(a.get("id"))));
         }
+        all_ids.extend(arr(state.get("terrainFilters")).iter().map(|a| crate::js::string_of(a.get("id"))));
+        all_ids.extend(arr(state.get("surfaces")).iter().map(|a| crate::js::string_of(a.get("id"))));
+        all_ids.extend(arr(state.get("terrains")).iter().map(|a| crate::js::string_of(a.get("id"))));
+        all_ids.extend(arr(state.get("featureGroups")).iter().map(|a| crate::js::string_of(a.get("id"))));
+        all_ids.extend(arr(state.get("featureTemplates")).iter().map(|a| crate::js::string_of(a.get("id"))));
+        all_ids.extend(arr(state.get("terrainTemplates")).iter().map(|a| crate::js::string_of(a.get("id"))));
+        all_ids.extend(arr(state.get("volSurfaces")).iter().map(|a| crate::js::string_of(a.get("id"))));
+        all_ids.extend(arr(sget(state, &["merge", "clips"])).iter().map(|a| crate::js::string_of(a.get("id"))));
         let mut seq = state.get("seq").and_then(Value::as_f64).unwrap_or(1.0);
         for id in all_ids {
             let digits = id.trim_start_matches(|c: char| !c.is_ascii_digit());
@@ -1511,4 +2499,166 @@ pub fn view(p: &Project) -> Value {
 /// A `blk` field kept on a point (for read_pt callers).
 pub fn obj_of(o: Obj) -> Value {
     o.done()
+}
+
+/// The outline a clip shape takes from the project (project.js `mergeShape`).
+fn merge_shape_of(state: &Value, points: &[Pt], units: &str, shape: &Value) -> Option<Vec<P2>> {
+    let kind = shape.get("kind").and_then(Value::as_str)?;
+    let id = shape.get("id").and_then(Value::as_str)?;
+    if kind == "group" {
+        let o = crate::feature_groups::group_outline(state, points, units, id)?;
+        return Some(o.iter().filter_map(|p| Some(P2 { x: p.get("x")?.as_f64()?, y: p.get("y")?.as_f64()? })).collect());
+    }
+    if kind == "feature" {
+        let fv = arr(state.get("features"))
+            .iter()
+            .find(|x| x.get("id").and_then(Value::as_str) == Some(id) && crate::js::truthy(x.get("closed")))?;
+        let f = featureline::read_feature(fv);
+        return Some(featureline::flatten_feature(&f).iter().map(|q| P2 { x: q.x, y: q.y }).collect());
+    }
+    let list = if kind == "parcel" { arr(state.get("parcels")) } else { arr(state.get("pads")) };
+    let src = list.iter().find(|x| x.get("id").and_then(Value::as_str) == Some(id))?;
+    let pts = arr(src.get("pts"));
+    if pts.len() < 3 {
+        return None;
+    }
+    Some(pts.iter().filter_map(|p| Some(P2 { x: p.get("x")?.as_f64()?, y: p.get("y")?.as_f64()? })).collect())
+}
+
+/// A ring of `{x, y}` objects.
+fn p2_ring_json(r: &[P2]) -> Value {
+    Value::Array(r.iter().map(|p| json!({ "x": p.x, "y": p.y })).collect())
+}
+
+fn pz_of_value(v: &Value) -> crate::geo::PZ {
+    crate::geo::PZ {
+        x: v.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN),
+        y: v.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN),
+        z: v.get("z").and_then(Value::as_f64).filter(|z| z.is_finite()),
+    }
+}
+fn pz_run_json(r: &[crate::geo::PZ]) -> Value {
+    Value::Array(r.iter().map(crate::js::J::j).collect())
+}
+
+/// `markShown(g)`: what is still drawn once the items on top (and, clipped, outside the clipped outline) are taken away.
+fn mark_shown(out: &mut GradedResult) {
+    let owners = out.owners();
+    let regions_p2: Vec<Option<Vec<P2>>> = out
+        .regions
+        .iter()
+        .cloned()
+        .chain(out.extra_regions.iter().map(|(_, r)| Some(r.clone())))
+        .map(|r| r.map(|pts| pts.iter().map(|p| P2 { x: p.x, y: p.y }).collect()))
+        .collect();
+    let listed: Vec<bool> = out.items.iter().map(|it| it.region.is_some() && it.kind != "breakline").collect();
+    for i in 0..out.items.len() {
+        let Some(it) = out.items.get(i) else { continue };
+        if it.region.is_none() || it.kind == "breakline" {
+            continue;
+        }
+        let info = it.info.clone();
+        let Some(info_obj) = info.as_object() else { continue };
+        let daylight_arr = arr(info_obj.get("daylight")).to_vec();
+        let rays_arr = arr(info_obj.get("rays")).to_vec();
+        let has_clip = info_obj.get("clip").is_some_and(|c| crate::js::truthy(Some(c)));
+        let lines_obj = info_obj.get("lines").and_then(Value::as_object).cloned();
+        let poly_arr = arr(info_obj.get("poly")).to_vec();
+        if daylight_arr.is_empty() && rays_arr.is_empty() && !(has_clip && (lines_obj.is_some() || poly_arr.len() >= 3)) {
+            continue;
+        }
+        let o = crate::surface_merge::owned(&regions_p2, &owners, i, &|k| listed.get(k).copied().unwrap_or(false));
+        let own_opt: Option<&[Vec<P2>]> = if has_clip { Some(o.mine.as_slice()) } else { None };
+        if own_opt.is_none() && o.later.is_empty() {
+            continue;
+        }
+        let mut sh = Map::new();
+        sh.insert("later".into(), Value::Array(o.later.iter().map(|r| p2_ring_json(r)).collect()));
+        if !daylight_arr.is_empty() {
+            let pts: Vec<crate::geo::PZ> = daylight_arr.iter().map(pz_of_value).collect();
+            let runs = crate::surface_merge::visible_runs(&pts, true, own_opt, &o.later);
+            sh.insert("daylight".into(), Value::Array(runs.iter().map(|r| pz_run_json(r)).collect()));
+        }
+        if !rays_arr.is_empty() {
+            let mut out_rays: Vec<Value> = Vec::new();
+            for ry in &rays_arr {
+                let d = ry.get("d").and_then(Value::as_f64).unwrap_or(f64::NAN);
+                if d > 1e-6 {
+                    let line = vec![
+                        crate::geo::PZ {
+                            x: ry.get("x0").and_then(Value::as_f64).unwrap_or(f64::NAN),
+                            y: ry.get("y0").and_then(Value::as_f64).unwrap_or(f64::NAN),
+                            z: None,
+                        },
+                        crate::geo::PZ {
+                            x: ry.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN),
+                            y: ry.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN),
+                            z: None,
+                        },
+                    ];
+                    for run in crate::surface_merge::visible_runs(&line, false, own_opt, &o.later) {
+                        if let (Some(a), Some(b)) = (run.first(), run.last()) {
+                            let mut obj = ry.as_object().cloned().unwrap_or_default();
+                            obj.insert("x0".into(), crate::js::jnum(a.x));
+                            obj.insert("y0".into(), crate::js::jnum(a.y));
+                            obj.insert("x".into(), crate::js::jnum(b.x));
+                            obj.insert("y".into(), crate::js::jnum(b.y));
+                            obj.insert("d".into(), crate::js::jnum(crate::js::hypot(b.x - a.x, b.y - a.y)));
+                            out_rays.push(Value::Object(obj));
+                        }
+                    }
+                } else {
+                    out_rays.push(ry.clone());
+                }
+            }
+            sh.insert("rays".into(), Value::Array(out_rays));
+        }
+        if has_clip {
+            if let Some(lines) = lines_obj {
+                let mut sh_lines = Map::new();
+                let mut sh_line1 = Map::new();
+                for (k, v) in &lines {
+                    let pts: Vec<crate::geo::PZ> =
+                        if arr(Some(v)).len() >= 2 { arr(Some(v)).iter().map(pz_of_value).collect() } else { Vec::new() };
+                    let runs =
+                        if pts.len() >= 2 { crate::surface_merge::visible_runs(&pts, false, Some(&o.mine), &[]) } else { Vec::new() };
+                    sh_lines.insert(k.clone(), Value::Array(runs.iter().map(|r| pz_run_json(r)).collect()));
+                    if let Some(longest) = runs.iter().max_by_key(|r| r.len())
+                        && longest.len() >= 2
+                    {
+                        sh_line1.insert(k.clone(), pz_run_json(longest));
+                    }
+                }
+                sh.insert("lines".into(), Value::Object(sh_lines));
+                sh.insert("line1".into(), Value::Object(sh_line1));
+                if let Some(sections) = info_obj.get("sections").and_then(Value::as_array) {
+                    let kept: Vec<Value> = sections
+                        .iter()
+                        .filter(|sec| {
+                            let q = sec
+                                .get("L")
+                                .and_then(Value::as_array)
+                                .and_then(|a| a.first())
+                                .or_else(|| sec.get("R").and_then(Value::as_array).and_then(|a| a.first()));
+                            q.is_some_and(|q| {
+                                let x = q.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN);
+                                let y = q.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN);
+                                o.mine.iter().any(|r| tin::point_in_poly(x, y, r))
+                            })
+                        })
+                        .cloned()
+                        .collect();
+                    sh.insert("sections".into(), Value::Array(kept));
+                }
+            }
+            if poly_arr.len() >= 3 {
+                let pts: Vec<crate::geo::PZ> = poly_arr.iter().map(pz_of_value).collect();
+                let runs = crate::surface_merge::visible_runs(&pts, true, Some(&o.mine), &[]);
+                sh.insert("outline".into(), Value::Array(runs.iter().map(|r| pz_run_json(r)).collect()));
+            }
+        }
+        if let Some(item) = out.items.get_mut(i) {
+            item.shown = Some(Value::Object(sh));
+        }
+    }
 }

@@ -64,6 +64,8 @@ pub struct Report {
     pub z_conflicts: usize,
     pub constraint_failures: usize,
     pub breakline_segments: Option<usize>,
+    /// buildEdited / editTin: the edits' states `[{ state: 'applied' | 'dormant', n }]`
+    pub edits: Option<Vec<Value>>,
 }
 impl Report {
     fn new() -> Report {
@@ -84,6 +86,9 @@ impl J for Report {
                 .set("zConflicts", self.z_conflicts)
                 .set("constraintFailures", self.constraint_failures)
                 .opt("breaklineSegments", self.breakline_segments);
+        }
+        if let Some(edits) = &self.edits {
+            o = o.set("edits", edits);
         }
         o.done()
     }

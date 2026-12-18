@@ -2122,6 +2122,858 @@ every remaining measured feature of BimCraft's 0.12.1/0.14.0 releases listed in 
 energy/climate, structure, architecture, documentation, scans, links, georeferencing, USD/Collada/FBX,
 people/acoustics/furniture/planting, the 0.14 additions, shared `my-objects`/`split-view`/`shell-mount`/`workspace`/
 `viewports`/`usd`). The English help and language catalogs are in; the remaining engines/UI are not.
+## CivilCraft against 0.12.1 and 0.14.0
+
+The plan is [forward-port-civilcraft-0.14.md](forward-port-civilcraft-0.14.md). CivilCraft's catch-up from its 0.5
+baseline is listed here.
+
+- **Building masses and zoning limits (FP14.civilcraft.1).** `cc_civil::massing` (massing.js function for function:
+  cleanMass, massArea/Gfa/Height, centroid, groundUnder with the grid samples and cell area, baseLevel/baseVolumes,
+  levels, setHeight, ear-clipping triangulate, massMesh, planItems) and `cc_civil::zoning` (zoning.js: cleanZone,
+  lotRing with arcs as chords, courseSetbacks with the opposite-rear rule, envelope through offsetFeature or the
+  per-edge `mitreInset` of `sitelines/sitelines.js`, allowedHeight with the sky plane and cap, insideArea by
+  Sutherland–Hodgman, checkMasses), with the 0.14.0 catalog `assets/lang/civilcraft/0.14.0/{en,es-MX}.json` laid over
+  the frozen 0.5 catalog in `cc_civil::i18n`. Masses and zoning travel in `civilcraft.json` (`masses`, `zoning`,
+  written only when non-empty; ids from seq). Commands `civil.mass` / `civil.zone` (JSON params: add / remove / set,
+  set / remove / check), script ops `mass.*` / `zone.*` for the parity harness, and a Building masses / Zoning block in
+  the left panel. Ported tests: `apps/civilcraft/civil/tests/massing.rs`, 6 tests from the JS test's massing and
+  zoning sections (ground on a plane, the three bases, mesh areas, project file, envelopes, concave L, round lot,
+  sky plane, FAR / coverage, untrusted input). Open: the massing and zoning dialogs, drawing masses / envelopes on
+  the plan, selecting a mass on the plan, the 3D scene panels (`site3d` masses mesh, roof, floor lines and picking),
+  push/pull by grip, shaped faces, IFC out and the massing-options editor.
+
+- **Survey check and levels (FP14.civilcraft.2).** `cc_civil::survey` (survey.js, CivilCraft's copy of `lib/survey`:
+  plainText, levelFromText, surveyLevels over the drawing model's TEXT/MTEXT and block attributes with the layer/tag
+  rules, checkSurvey with its units / CRS / far-origin / flat-contour / level-outlier / duplicate issues and stats,
+  toProblems rows with the English source texts, fileKey and the remembered tag over a plain map) with tests from node
+  runs of the 0.14.0 module (`apps/civilcraft/civil/tests/survey.rs`). Script ops `survey.*`, command `civil.survey`
+  (level, text, levels, check), tested through the command. Open: the survey check is not yet run automatically when
+  a DWG/DXF is read in the window (`civil.cad`): the levels a drawing carries are not added to the project there, the
+  remembered attribute tag is not stored in the UI's prefs, and the text-input part of `textin.js` (4 MB parts read as
+  chunks, `decodePartsAsync`, `linesOf`, `readJsonFile`) is not ported (the Rust readers already stream bytes).
+
+- **Units: the shared table and preferences (FP14.civilcraft.3).** `cc_civil::unit_table` is CivilCraft 0.14.0's copy of
+  `lib/units/unit-table.js` (its 69 rows of kinds, exact fractions, marks, $INSUNITS codes, sources; convert, toBase /
+  fromBase, unitOfMark, readNumber, parse / parseTo with feet-inches, degrees-minutes-seconds and slope forms, format
+  with ft-in / dms / H:V / rise:run, byInsunits / insunitsOf, unitName through the catalog or the mark) and
+  `cc_civil::unit_prefs` is `unit-prefs.js`'s pure model over the host's prefs JSON (cleanPrefs, unitsOn, isOn, starOf,
+  setOn, setStar, resetUnits, choices, defaultUnit, optionText). `civil.units` answers conversions, parsing, formatting
+  and facts from the command line; `unit.*` script ops cover both modules; 3 tests use node runs of the 0.14.0 modules
+  (`apps/civilcraft/civil/tests/units.rs`). Open: Settings › General › Units (`unit-settings.js` and the `<select>`
+  helpers `fillSelect` / `limitSelect`, the `cc-units` storage and `cc-units-change` event) is not built, no unit
+  dropdown in CivilCraft reads the preferences yet, and `formatted as a display unit` (`display-units.js`) is not ported.
+
+- **Terrain from contours (FP14.civilcraft.7).** `cc_civil::ground_surface` is `ground-surface.js` (0.8 SU.911): levels of
+  contour lines (`levelOf`, `assignPick`, `assignTyped`), the contour checks with the exact crossing, duplicate,
+  off-grid and same-level rules (`checkContours`), Douglas–Peucker simplification (`simplifyLine`), two-point placement
+  (`placeByTwoPoints`), flat-triangle fixing with the neighbour slope (`fixFlatTriangles`), the builder with thinning and
+  the flat fix (`buildGround`, a minimal `Thinner` with its three modes — the io-civil `thin.rs` Thinner is not reachable
+  from L2) and `groundFromContours` with drop-crossing. `surface.flatFix` is read from the project file and `eg()` builds
+  the ground through `buildGround` when it is set; `ground.*` script ops and `civil.ground` (level, check, contours and
+  build as the project's TIN, simplify, place) with 3 tests from the JS test's levels / checks / simplify / placement /
+  contours→surface / ridge-hill flat-fix sections (`apps/civilcraft/civil/tests/ground.rs`). Open: the ground dialog
+  (`ground-ui.js`: picking levels interactively, the two-point placement UI), `ground-classify.js` (ground from a point
+  cloud) and `thin.js`'s class/region coverage and grid-step helpers, the drone-cloud LAS test section, and the
+  contour smoothing (`contour-smooth.js`) / `contoursFromObjects` additions.
+
+- **Terrain filters and template regions (FP14.civilcraft.8).** `cc_civil::terrain_filters` is `terrain-filters.js` (0.12
+  CV.6, 0.13 FX.778): cleaned match / filter records, tag and name contains / exact, elevation bounds, box and closed-line
+  areas, design-object selection by kind / name / id / ticked ids, `matchLine` (construction lines excluded),
+  `matchingIds`, `matchingObjects`, `newMembers`, `describeMatch`, `addByFilters` / `updateTerrain` over the state JSON
+  (held boundary and holes, `use: 'eg'` lines turned `'off'`, remembered filters, per-filter counts), `exportFilters` /
+  `importFilters` (name dedupe, dropped line areas, 200 cap). `cc_civil::terrain_regions` is `terrain-regions.js` (0.13
+  FX.779): `ttShapes`, `cleanShapes`, `makeRegion`, `regionHas`, `regionBounds`, `regionOutlines`, `regionSpans` with
+  span merge / minus. Feature lines now carry `tag` and `construction` (`featureline.rs`, cleaned and saved), the project
+  file holds and reads `terrainFilters` (ids `tf<n>`, duplicates and missing ids made new), `tf.*` / `treg.*` script ops,
+  `civil.terrainfilter` (set, remove, match against the project's feature lines, list) and 3 tests from the JS test's
+  CV.6 section plus hand-worked region cases (`apps/civilcraft/civil/tests/terrain_filters.rs`). Open: the terrain itself
+  (`terrains.js`, `cleanTerrain` / `p.terrainBuilt`, state `terrains` in a file), the filters' UI list and editor, the
+  design-object list (`designObjects`, terrain-objects.js) and `terrain-regions`' use by templates and sections.
+
+- **Editing the existing ground (FP14.civilcraft.9).** `cc_civil::surface_edit` is `surface-edit.js` (0.13.1 s-2582):
+  the boundary (`isSimple`, `nearestSide`, `insertVertex`, `moveVertex`, `removeVertex`), the edit records of a TIN
+  (`cleanEdits`: added / removed point, deleted triangle by its corners, deleted triangles by a line, flipped edge),
+  `triangleAt`, `nearestVertex`, `flipAt` (border / fixed / concave refusals), `crossedBy`, `buildEdited` (removed and
+  added points, triangulated, flips in order, deletions last, dormant edits reported) and `editTin`. The report carries
+  `edits: [{ state, n }]`, `surface.edits` is read from and saved in the project file, `eg()` applies the edits to a
+  point-built ground and to a TIN read from a file. `se.*` script ops, `civil.surfaceedit` (boundary insert / move /
+  remove, append one edit, clear, facts) and 3 tests from the JS test's boundary, edits, TIN and untrusted sections
+  (`apps/civilcraft/civil/tests/surface_edit.rs`). Open: the Edit surface tools in the window (the pick / drag UI and
+  `surface-edit-ui`), the station-offset input of the same JS test (`station-offset.js`, C9), and
+  `se.note.dormant` / `se.note.none-left` words in the 0.14.0 catalog are already there.
+
+- **Extra TIN surfaces (FP14.civilcraft.10).** `cc_civil::extra_surfaces` is `extra-surfaces.js` (civilcraft#6):
+  `cleanTin`, `compactTin`, `cleanSurfaceRef`, `cleanExtraList` (24 surfaces / 5 M points each / 10 M in all, ids `sf<n>`,
+  names cleaned, dropped count), the project API (`extraList`, `addExtraSurfaces` as ONE undo step, `removeExtraSurface`,
+  `renameExtraSurface`, `showExtraSurface`, `useExtraAsGround` — the old ground kept as an extra, from a TIN or from
+  survey points — `extraBuilt`, `extraViews3d`, `extraForExport`, `extraJSON`), `Project.xtins` kept out of the history like
+  `surface.tin` and restored by the undo step, the file's `surfaces` array read (notes `xs.open.dropped`) and written only
+  when there are some. `civil.extrasurface` (add / remove / rename / show / ground / list) and 3 tests from the JS test
+  (project API and file, switching the ground, limits / untrusted files / cleaning). Open: the left-panel list and its
+  buttons, the 3D scene's extra-surface contours and pick, and the LandXML / IFC import and export of extra surfaces (the
+  formats are not ported at 0.14 yet).
+
+- **House platforms and free sections (FP14.civilcraft.11).** `cc_civil::terrain_section` is `terrain-section.js` (0.8
+  SU.957): lineLength, pointAt, locateOn (offset positive to the right), crossing, squareAcross, the exact `cutSection`
+  along a polyline (triangle-edge crossings from the surface grid, line vertices and ends, runs split where the line
+  leaves the surface, breaks), zAt, lowest and flatten. `cc_civil::platform` is `platform.js` (0.8 SU.914):
+  depthMap (same grid cells as the grid method, region polygons and bounds, auto cell and maxCells), depthClasses
+  (nice step, cut / level / fill classes and legend, classOf), spotLevels (extremes marked), planePad, rampPad,
+  cleanSectionLines (untrusted), polylineSpans, freeSection with regions clipped by cut_fill, freeSectionCsv and
+  freeSectionSvg (the 0.14.0 catalog words). `ts.*` / `plat.*` script ops, `civil.platform` (depth with classes, free
+  section with CSV / SVG in the report, plane, ramp) and 4 tests from the JS tests' terrain-section / platform sections
+  (`apps/civilcraft/civil/tests/platform.rs`). Open: the platform dialog and the pad's side walls (`sides.js`, 0.7.1 —
+  the test's walled pad is reproduced as a flat pad TIN), the saved free-section lines in the project file and the
+  platform panel, and the SVG's `also` / `extra` additions from `model-cut.js`.
+
+- **Terrains built from feature lines (FP14.civilcraft.12).** `cc_civil::terrains` is `terrains.js` (0.12 SU.2115):
+  `cleanTerrain` (untrusted: features, points, boundary, holes, filters, objects, use `design`/`existing`/`independent`,
+  on, contours, view3d), `terrainData` (breaklines from stroked feature lines — construction lines left out, missing
+  features and points noted, open lines named), `buildTerrain` (triangulation, exterior boundary, interior holes by
+  triangle centroid, hull outline when no boundary, stats/counts/data), `clipRuns` (exact cuts at the rings with the
+  `back` pull), `terrainDeps`, `terrainBuilt`, `terrainViews3d`. Feature lines gained `stroke` and the flatten / stroking
+  helpers (`featureline::flatten_pts` / `stroked_pts` / `stroke_of`; arc bulges are still not on `Feature`). The project
+  file reads and writes `terrains` (ids `tn<n>` from seq, duplicates/missing made new) and `proposedFrom`; `terrain_objects`
+  has `cleanObjects` and `joinParts`. `tn.*` script ops and `civil.terrains` (set / remove / build / list) with 3 tests
+  from test-civilcraft-terrains.mjs. Open: `terrain-objects.js`'s object parts (`objectPart`, `joinedBuild`, `designObjects` — pads / corridors /
+  feature groups are not ported yet), the filters' Update for terrains, and the UI panel. **Updated by FP14.civilcraft.14:**
+  a design terrain is now a grading item of kind `terrain` in the proposed surface (`terrain_patch` = `piecePatch`:
+  outer region, clipped breaklines, points, hole insets `insetRing`), `terrainContours` / `terrainViews3d` (contours by
+  the display interval) and `terrainTriangleItems` (C-TOPO-TINN plan edges) are in, `grade_deps` includes the terrain
+  deps. **Updated by FP14.civilcraft.26:** feature groups — `cc_civil::feature_groups` is `feature-groups.js` (0.13 FX.777):
+  `cleanGroup` (untrusted: line / point / template members, ids, boundary, name), `membersOf`, `groupAsTerrain`,
+  `groupDeps`, `groupBuilt` (a group is a terrain made of its lines and points — `buildTerrain`), `groupOutline`; the
+  project file reads and writes `featureGroups` (ids `fg<n>` from seq, a repeated id dropped, a missing one made new),
+  `groupDeps` joins `grade_deps`, groups are grading items of kind `group` (one merge item each; `InfoOnly` with
+  proposedFrom terrains), `designObjects` lists groups and `objectPart("group", id)` returns the group's own build, so a
+  terrain can hold a group and the joined/multi-piece grading lays it in; `civil.featuregroup` (`set` / `remove` /
+  `build` / `list`) with a UI command test. Tests from test-civilcraft-groups-1203.mjs: one closed-line group (area 1,600,
+  16 edge points, 14 triangles, flat 102, grading item kind group, fill 3,200 within 25, outline 4 corners, off/undo),
+  a group with a survey point (17 points, 16 triangles, 100 at the middle / 105 half way / 110 on the edge), cleanGroup
+  untrusted rules, no `featureGroups` key when empty, save/reopen, duplicate/missing ids. Open: group merge order / clip
+  (merge modules not ported), feature-template members (`featureTemplates` / `featureTemplateLines` not ported), and
+  merging/clip shapes. **Updated by FP14.civilcraft.25:** corridor alignments are terrain objects:
+  `designObjects` lists corridor alignments (kind `corridor`, id = the alignment id, name = the alignment name) and
+  `objectPart("corridor", id)` builds the alignment / design profile / assembly and calls `corridor_patch` on the
+  existing ground, then builds the object's own surface from the patch (region, points, breaklines) — the same
+  shape/counts/stats path as a pad; `joinedBuild` and the multi-piece terrain grading lay it in. Test from
+  terrains-1203 (straight alignment at 103 with lane 3.5, shoulder 1, cut 2, fill 3, step 5): centreline 103 as the
+  proposed surface, shoulder within 0.03, area in the road + side slopes, terrains-only proposed surface 103 with ground
+  100 away, corridor item kept, terrain off returns the ground. Feature groups remain unported (no feature-groups
+  module / state.featureGroups yet). **Updated by FP14.civilcraft.23:** grading
+  `Patch` now carries `more` pieces and `graded_surface` lays each in (a terrain of two pads is one item with two pieces:
+  the joined build's `parts` are kept on `TerrainBuild`, `terrain_patch` returns the first piece plus the rest in `more`).
+  The terrain filters now work over design objects in the project command: `civil.terrainfilter` `match` reports feature
+  lines and design objects (`matchingObjects`), `add` puts a filter's matches (feature lines and design objects, e.g.
+  pads) into a terrain and remembers the filter, `update` picks up newly matching objects, all in one undo step; 1 test
+  from terrains-1203 (two pads in one terrain: 110 and 108, two parts; terrains-only lays both in with ground between)
+  and a UI command test. **Updated by FP14.civilcraft.24:** the extra pieces' regions are kept — grading `Graded.extra`
+  holds `(item index, region)`, `GradedResult.extra_regions` carries them (JSON `extraRegions`), and `GradedResult::all_regions`
+  returns the items' regions plus the extra pieces' for `volumes`, `sections`, `civil.platform`'s depth map, and the per-item
+  volume now unions the item's own region with its extra regions. Test: the two-pad terrain has one extra region covering
+  the second pad, two regions overall, and its volume item has fill. **Updated by FP14.civilcraft.22:** terrain objects — a terrain
+  made of design objects now has object parts: `designObjects` (pads), `objectPart("pad", id)` (the pad's own `padPatch`
+  surface, built with its boundary; counts/stats/data/object), `joinedBuild` (its own lines + each object as parts joined
+  through `joinParts`), `terrainsOfObject`, `proposedFromTerrains`, `objectsOutsideTerrains`; `terrainBuilt` joins them; a
+  terrain of objects only is not laid in twice in the design-objects mode; with `proposedFrom = 'terrains'` the design
+  objects are grading items worked out but not laid in (`Item::InfoOnly`; `grade_deps` includes `proposedFrom`) and the
+  terrains lay them in (test of `test-civilcraft-terrains-1203.mjs`: a pad 40 × 40 at 110, fill 3:1 → terrain 110 top /
+  105 at (25, 60) / 100 at (10, 60), area 1,600 + 4,800 + corners; lift → 112; terrains-only mode; terrain off → ground;
+  save/reopen; bad data cleaned). Corridors and feature groups as objects and `objectPart` for them are still open.
+  **Updated by FP14.civilcraft.21:** grading `Patch` now carries `holes` and `base_gap`; a terrain
+  patch passes its openings and the old ground's points inside them are kept, its lines are cut at the rings stopping
+  the gap short of the edge (`clip_runs`), and the hole inset ring comes from the base surface. Test: a square terrain at
+  105 with a 20 × 20 opening keeps the old ground 100 inside the opening and 105 around it. **Updated by FP14.civilcraft.19:** `existing`-use terrains are now
+  laid into the existing ground — `existing_terrains` (on, use existing, something of its own), `terrain_own_built`
+  (never design objects), `Project::lay_existing_terrains` grades them as patches on the eg base (TIN triangles or the
+  survey points/breaklines, boundary/maxEdge rules), `eg()` calls it on every build path, and `surface_deps` includes
+  their deps. Test: an existing square terrain at 105 lifts eg inside / on edge to 105 with outside 100, graded has no
+  item; switching to design returns eg to 100 and puts it in graded; an off terrain changes nothing.
+
+- **Ground from a point cloud (FP14.civilcraft.15).** `cc_civil::ground_classify` is `ground-classify.js` (0.8 SU.935):
+  the progressive morphological filter of Zhang et al. (2003) on the lowest point in each grid cell — defaults (slope 0.3,
+  max object 20 cells, initial height 0.3 cell, max height 6 cells, low noise), stray low points from the 8 neighbours'
+  median, empty/stray cells filled breadth-first from the nearest real cell, the min/max opening windows with the
+  growing height difference, objects / low noise / filled counts, the windows tried and the settings. Refusals carry the
+  JS codes (`cell`, `cells`). `gc.classifyGround` script op and `civil.groundclassify` (the project's points, counts and
+  windows, first ground points in the report); 2 tests (`tests/ground_classify.rs`): a node-oracle run of an 8 × 6 cloud
+  with a raised block and a stray point, and the JS test's maxObject 4 / 20 block, empty cloud, refused cell count and
+  defaults. Open: the real drone-cloud acceptance run of the JS test (the `site-topo.csv` scene fixture is not in the
+  checkout — the test is the oracle and the small-cloud cases), and the dialog / panel that takes the thinned cloud.
+
+- **Pad sides and retaining walls (FP14.civilcraft.16).** `cc_civil::sides` is `sides.js` (0.7.1 71.22): sideDefaults,
+  cleanSides (untrusted; per-side wall / cut / fill, wallT, wallLimit, maxSlope, trailing plain sides dropped),
+  setSide (one side or all), parseSlope (`3`, `3:1`, `33%`, `18.4°`, `vertical`), slopeLabel, wallRuns (consecutive wall
+  rays, a run round the first corner joined, walls all round closed), wallQuantities (length along the pad edge, face
+  area, tallest / average), sideWarnings (`grade.wall.tall`, `grade.slope.steep`, the shared problem shape),
+  wallSceneItems (outer face, ends, ticks every 3 mm of paper, heights at ends / tallest), wallSolids for 3D. `sd.*`
+  script ops and `civil.sides` (parse / label / clean / set / wall quantities / warnings); 4 tests from a node run of
+  the frozen module (`tests/sides.rs`). Open: the pad dialog's side controls / wall plan layers / 3D wall solids in
+  the scene and showing the warnings in the Problems panel. **Updated by FP14.civilcraft.18:** the sides are now laid
+  into the pad's grading — `Pad` carries `sides` / `id` / `about`, `daylightPad` uses each side's cut / fill or a wall
+  ray (thickness out to the ground, a mitre where two walls meet, wall ends and edge rays), rays carry their side `k`,
+  `Daylight` gains `walls` (wallRuns) and `warnings` (sideWarnings) when the pad has side settings, and the pad's
+  `sides` is cleaned and kept through the project file (read and wrote). The platform test's walled pad now grades
+  through the project (walls all round, wallT 0.05; cut / fill 225 within 14, extremes 1.5 within 0.12). **Updated by
+  FP14.civilcraft.20:** `civil.sides` now drives a project pad too — `setPad` writes its sides (cleaned, one undo step;
+  a plain pad has no sides key), `padWalls` reports the graded pad's wall runs, quantities and their warnings (texts in
+  the report). Still open: the pad dialog's own controls, the wall plan layer / 3D solids and showing the warnings in
+  the Problems panel.
+
+- **Contour smoothing (FP14.civilcraft.17).** `cc_civil::contour_smooth` is `contour-smooth.js` (0.9.1, /suggest #1500):
+  LEVELS none / light (handle 1/6, band 0.10) / strong (handle 1/3, band 0.25); `smoothContours` returns the traced
+  lines for none / unknown; for light and strong each piece between contour corners becomes a cubic Bézier with the
+  Catmull–Rom tangent of uneven spacing, its handles shrunk (halved up to four times) until inside the piece's triangle
+  and within band × interval of the contour elevation; corners on a constrained edge keep their kink; a closed loop
+  drops the repeated first point; segments split by the curve's turning (at most 8). `cs.smoothContours` / `cs.levels`
+  script ops, `civil.contoursmooth` (eg / fg surface, level, interval; lines and points reported); 2 tests on a synthetic
+  curved TIN: none exact, every triangle-edge corner kept in order, added points, every smoothed point on the surface
+  within the band, a smoother mean turn, and straight contours staying straight. Open: the JS test's `site-topo.csv`
+  fixture and its node run are not available (tin.js needs the uninstalled `delaunator` package; the guarantees are
+  checked on the synthetic TIN instead), the breakline-kink case is implemented (`constrained_edges`) but not test-covered,
+  and the project display's smoothing setting / DXF–DWG index contour export are still to port.
+
+- **Model cut helpers (FP14.civilcraft.27).** `cc_civil::model_cut` is the pure part of `model-cut.js` (0.12, suggestion
+  #2116): `templateBands` (a template's layers across a stretch of a surface, clipped by `clipRuns`; top and bottom
+  polys), `bandSegments` (the same as section layer lines `TT` / `TT:<tag>`), `lineCrossings` (where a section line
+  crosses a polyline; distance `o`, segment `i`, `u` in [0, 1), closed polylines include the closing segment),
+  `elementDetail` (pipe / structure / alignment / mass words, catalog keys), `modelCutCsv` (the free section's table then
+  the layers and elements with the JS cell quoting — names starting `=`, `+`, `-`, `@`, tab or CR get a leading quote;
+  `modelCutCsv` words in the 0.14.0 catalog), `BAND_COLORS`. `mc.*` script ops (`lineCrossings`, `templateBands`,
+  `bandSegments`, `elementDetail`, `modelCutCsv`, `bandColors`). Tests from test-civilcraft-modelcut.mjs § A layer
+  across a stretch of a surface (the 0.5 layer below a 0.1/unit climb between 2 and 6: top 100.2 → 100.6, bottom 100.1 →
+  99.7, area 2; four `TT:tt1` segments; the crossing at o 5 / u 0.25), plus the two-crossing closed square, the element
+  words and the CSV with a leading-quote name. Open: `modelCut` itself (the project's pads, pipes, structures, features,
+  alignments, daylight lines, parcels and masses at the cut — the JS test's terrain templates and network need their
+  modules), `modelCutSvg` (the SVG's extra elements / also points), `sectionBands`, and the command/panel that shows a
+  model cut.
+
+- **Volumes between surfaces (FP14.civilcraft.28).** `cc_civil::surface_volume` is `surface-volume.js` (MW.284):
+  `meshOf`, `triangulateOutline` (ear clipping), and `compareSurfaces` by the exact triangle-prism method (a plane per
+  triangle, Sutherland–Hodgman overlap, split on d = 0, prism volume area × mean d; outlines triangulated and clipped;
+  400,000 kept pieces) and by the grid method (cells anchored at whole multiples of the cell size, both surfaces read at
+  the centers, auto cell and the 4,000,000-cell cap with `raised`), with cut / fill / net, cut and fill areas, largest
+  depths, shrink and swell (`usable`, `netAfterShrink`, `loose`), `bands` / `bandOf`, `volumeCsv` / `parseCsv` (the
+  0.14.0 `sv.csv.*` words, the formula-cell quoting) and `cleanVolSurface` / `cleanVolList` (untrusted file data). The
+  project API: `volSurfaces`, `volChoices` (eg / fg when something grades / every extra), `volSurfaceOf`, `volOutlines`
+  (surface boundary, parcels, closed feature lines; the `pc` + id and `ft` + id keys as the JS builds them), `volCompare`
+  (nosurface / nooutline), `volResult`, `addVolSurface` (one undo step with `seq`, at most 40), `removeVolSurface`,
+  `setVolSurface` (false, null or empty deletes a key; `show: false` stays false). `volSurfaces` is read and written only
+  when non-empty and its ids count in `seq`. `vs.*` script ops (compare, bands, bandOf, CSV, parseCsv, clean, csvWords,
+  triangulateOutline), `project.vol*` ops, `civil.volsurface` (choices, outlines, compare, add, set, remove, result, list)
+  with a UI command test, and 11 tests from the JS test's sections (two planes, pyramid, outlines, grid cells compared with
+  `grading::grid_volume`, shrink and swell, far from the origin, an irregular TIN, depth bands, CSV, the project's
+  save / undo / reopen / change / remove and junk cleaning). Open: the `surface-volume-ui.js` panel (the form, Keep /
+  Update, CSV save, the plan's depth colors, legend and spot depths, the volumes row in the extra surfaces list) and the
+  JS WeakMap result cache — the Rust works a volume surface out on demand every time.
+
+- **Merge order, clip shapes and what is drawn (FP14.civilcraft.29).** The pure part of `surface-merge.js` (0.12 #2167)
+  is `cc_civil::surface_merge`: `cleanMerge` (untrusted `state.merge` — order ids with rounded values, clips with `cl<id>`,
+  shape kind feature / parcel / pad / group, mode out / in / ground, cleaned targets and the optional `cleanAreaGrid`),
+  `orderOf` and `sortItems` (lowest order first, stable, open breaklines last), `clipsFor` (the keep / out shapes that
+  apply to an item and its group's lines; never its own outline; zero-area or missing shapes skipped), `cleanAreaGrid` and
+  `AREA_METHODS` (the twelve height methods of `gridding.js`), the geometry (`dedupe`, `crossings`, `splitRuns` with
+  trim and the edge-hit listener, `keyhole`), `edgesNoWalls` (step triangles' edges dropped), `owned` (the outlines of an
+  item and of the items graded after it), `visibleRuns`, `clipBreaklines`, `STEP` and `GAP`. `sm.*` script ops (cleanMerge,
+  cleanAreaGrid, areaMethods, orderOf, sortItems, keyhole, edgesNoWalls, visibleRuns, clipBreaklines, owned) and 7 tests
+  from the JS test's cleaning, order, clips, keyhole and line-run sections plus hand-worked edges / ownership cases
+  (`apps/civilcraft/civil/tests/surface_merge.rs`). Open: `clipPatch` (it needs the polygon booleans of `gis-poly.js` and
+  `sections.js`'s `surfaceSection`), `edgesNoWalls` on the drawn surface, and the grading / project integration: the
+  `merge` key in the project file, `mergeItems` putting a clip boundary on an item's patch, the merge order in
+  `gradeItems`, `owned` in `volumes` and `markShown` for the daylight lines / rays / lines / outline that are still drawn.
+
+- **Choosing how points become the ground (FP14.civilcraft.30).** `cc_civil::gridding` is `gridding.js` (0.9 D9.6, 0.9.1
+  ABOS, 0.13 areas and cokriging): `METHODS` (19 entries: twelve height methods, the kriging error and six data metrics),
+  `makeIndex` with its `nearest` ring search, Gaussian elimination with partial pivoting, and every estimator — inverse
+  distance, nearest, moving average, modified Shepard, natural neighbours (Delaunay circumcircles, the cavity's boundary
+  cycle and Laplace weights), polynomial regression, local polynomial, multiquadric RBF, minimum curvature (Briggs),
+  ordinary kriging with a spherical variogram and its sigma, cokriging (one spherical structure, the cross-correlation
+  clamped to ±0.95, second readings with or without a height, a fixed `model` for the hand-worked case), the kriging
+  error surface, the six metrics, and ABOS from Dressler's description (filtering, tensioning, linear tensioning,
+  smoothing with the LES option, the linear fit, the cycle loop). `gridSurface` averages duplicate points, adds breakline
+  points, leaves nodes outside the convex hull and the boundary out, sizes the grid under the node caps, splits each cell
+  along the flatter diagonal, and returns residuals and the notes. Areas take their own method over a band of two cells
+  (smoothstep), over a triangulated whole (`method: 'tin'` with `baseSurface`) or the own method, with their own power /
+  q / acc. The project reads `surface.method` (only a known key) and `gridStep` / `gridPower` / `gridQ` / `gridAcc`, writes
+  them back in the file, and `eg()` builds the ground by the chosen method through `gridEg` with the catalog's report
+  lines (`cv.grid.n.*`, `cv.grid.m.*`, `cv.grid.err.*`), keeping the `se.note.method` line when edits exist. `grid.*`
+  script ops (`methods`, `gridSurface`, `estCokriging`) and 10 tests from test-civilcraft-gridding.mjs,
+  test-civilcraft-abos.mjs and test-civilcraft-cokriging.mjs (the plane for every method, the data points and smooth
+  hill, kriging sigma / minimum curvature convergence, breaklines / boundary / metrics / kriging error, the TIN surface and
+  its contours, ABOS on a plane, an area of its own method, the hand-worked cokriging system with the shift and
+  few-readings rules, the project's saved / reloaded / undone method). Open: the contouring-method dialog and its
+  report panel, `groundAreas()` from merge clips in the project (the pure areas and second-reading opts are in; the
+  project passes its points' `blk.v` where present, but the clip areas await the merge integration), and the JS test's
+  residual-count threshold: on its 120-point scatter `residuals.n` is 99 here against its `> 100` (the hull / boundary ray
+  casting leaves one more cell with a corner off the grid); the other values agree.
+
+- **Polygon sets for GIS and the merge clips (FP14.civilcraft.31).** `cc_civil::gis_poly` is `gis-poly.js` (0.9
+  SU.1080): the ring / polygon set (multi) helpers (`ringArea`, `area`, `ringLen`, `perimeter`, `bbox`, `pointIn` by
+  ray casting over every ring, `onBoundary`, `ptSegDist`, `segsCross`, `segDist`), the shapes (`circle` as 4 × quarter
+  inscribed pieces, `capsule` with round ends), the edge-split and edge-classification boolean (`union`, `intersect`,
+  `difference`, `unionAll` balanced pairwise; vertices canonicalised in cells, edges split at crossings / T-junctions /
+  collinear overlaps, shared edges resolved by direction, kept sub-edges stitched by the sharpest turn, holes attached
+  to the smallest outer, a stray hole becoming an outer), `clipLine` (parts cut at the edges, inside / outside by the
+  midpoint), and the buffers (`bufferPoint`, `bufferLine` with round joins, `bufferMulti` grown or shrunk by the edge
+  capsules, a square shrunk past its half width leaving nothing). `gp.*` script ops for all of them. 4 tests from the
+  `gisanalysis` JS test (squares / rectangles worked by hand, the inclusion–exclusion identities and probe grid on 60
+  random polygon pairs, the buffers by the n-gon formula, the line clip and the small helpers) and the `sections.js`
+  `surfaceSection` exactness section against the already-ported `sections::surface_section` (`zAt` samples within 1e-9
+  of the surface, off-surface lines empty, a line starting off the surface starts at its edge). Open: `gis-analysis.js`
+  (overlay, dissolve, spatial join, queries, statistics), `gis-symbology.js` and `gis-table.js` (C5), and `clipPatch`
+  in `surface-merge.js` (it needs this module and `sections::surface_section`; both are now here).
+
+- **Merge order, clip boundaries and the ownership of ground (FP14.civilcraft.32).** `surface-merge.js`'s `clipPatch`
+  is in `cc_civil::surface_merge`: the item's outline is intersected with the clip `keep` shapes and cut by the `out`
+  shapes with `gis_poly`; each piece comes back with its rings (the outer and holes, `keyhole` joined into one outline),
+  its points, its breaklines cut at the rings with the clipped ends remembered, the clip edge's design and ground
+  breaklines at the `STEP` offset with the mitred normal at a shared corner, the clipped end and ground vertices from
+  `sections::surface_section` on the item's own surface and the current ground, and `info.clip = { before, after,
+  parts, holes, by }`. `grading::Patch` carries `clip_rings`; `graded_surface` uses them for `inside(p)` (GAP) and cuts
+  the old ground's breaklines with `baseRuns` (runs outside the rings, trimmed GAP). The project integrates the merge:
+  `cleanMerge` reads and writes the `merge` key (only when present), clip ids count in `seq`, the merge record and the
+  outlines its clips take are in `gradeDeps` and the areas in `groundAreas` are part of the ground (passed to `gridEg`,
+  so a clip's own gridding method builds the ground inside its shape, with a TIN base when the whole surface is the
+  triangulation); `mergeItems` sorts the grading items by merge order (stable, open breaklines last — the Rust grading
+  items are the closed design objects) and wraps each non-`InfoOnly` item in `Item::Clipped` where `clipsFor` applies
+  (with the feature group's line members as `alsoIds`); `volumes` counts a grid cell for the LAST item whose outline
+  holds it (`grid_volume_not` with `not = later`, `under: true` and the item's `clip` on its row, the rows adding up to
+  the total); `GradedResult::owners` and `markShown` compute the item's `shown` (the outlines of the items on top, the
+  daylight cut closed, the rays clipped and re-pointed, the clipped corridor's lines / longest runs / sections inside
+  what is left, and the clipped outline); the graded item JSON carries `shown` and the result `owners`. 5 tests ported
+  from the merge JS test: one pad by hand, two overlapping pads with order / shown / row ownership, a clip cut out
+  (before / after, the step, volumes, the daylight drawn only round what is left, moving and deleting the shape), a hole
+  and a skew `in` shape with named targets and a clip that leaves nothing, one pad clipping another, a skew corridor
+  end, the project file's merge round trip and cleaning, and clip areas with their own method (the report line, the
+  mode-ground clip not cutting an object). Open: `shown`'s junction curb `returns` (the junction module has no Rust
+  port yet), the 3D scene hiding a pad's outline under the items on top (`markShown.later` is in the data), and
+  `clipBreaklines` on open design feature line items (the Rust grading has no open-breakline item yet).
+
+- **Sides and retaining walls in the window (FP14.civilcraft.33).** The pure part of `sides-ui.js` is
+  `cc_civil::sides_ui`: `slope_input` (3, 3:1, 33 %, 18.4°; blank allowed only for the steepest slope; 0 < H ≤ 100),
+  `edge_mode` / `block` (per-side modes wall / own / pad, the all-sides mode, the envelope numbers, the wall quantities
+  and warning texts), `mode_patch` (a wall, the pad's slopes, or the side's own slopes from its old cut / fill else the
+  pad's), `all_patch`, `clean_copy` and `quantities_text`; `sides::set_prop` changes `wallT` / `wallLimit` / `maxSlope`
+  as `setPad` leaves the edges, cleaned as stored (a plain pad becomes null). The pad's Properties panel now has the
+  Sides and retaining walls block: the all-sides select, one row per side with its mode select and slope boxes (typed
+  H:1 slopes, blank steepest slope), wall thickness / warn-above height / steepest slope, the wall quantities and the
+  warnings; every change is one `civil.sides` (`setPad` / the new `padProp`) undo step, and `civil.sides` has its
+  command doc in `COMMANDS` now. The plan draws the walls on `C-GRAD-WALL` (`sides::wall_scene_items`: outer face, end
+  ticks, height labels), the 3D site scene builds the wall solids (`sides::wall_solids` → a `walls` mesh owned by the
+  pad, top / bottom / inner / outer faces and open end caps), and the pad `grade.*` warnings are rows in the Problems
+  list (`cv.ew.problem`). 3 tests (`apps/civilcraft/civil/tests/sides_ui.rs`: the slope box, the mode patches and block
+  state, `set_prop`, and a walled pad's walls mesh in `site3d`), plus a UI command test of `padProp` (wall thickness,
+  steepest slope, refusal of zero, one undo step) and a `cc-ui-egui` check. Open: the same sides block in a platform
+  dialog (there is no platform dialog yet) and the panel's `sides.mode.*` select showing the mixed option as text only.
+
+- **Feature templates and corridor templates (FP14.civilcraft.34).** `cc_civil::templates` is `templates.js`'s core:
+  `cleanTemplate` (untrusted: params with their kinds and limits, the ordered point kinds slope / delta / vertical /
+  daylight / ground / wall with number-or-param fields and defaults, the top points and targets, components through codes
+  and wall `_I` points), `paramValue` (the use's override first), `evalTemplate` (the template worked out from an origin:
+  offsets and heights, walls in cut / fill with their ground faces, components' polygons and areas, daylight through the
+  cast, `problems`), `endKind`, `templateProblems`, the examples (lanes, curb, walk, daylight, ditch, wall, topsoil,
+  gravel, parking), `cleanUse` / `cleanRegions` / `regionAt`, `polyArea2` and `terrainLayers`. Feature lines carry
+  their point bulges (`Feature.bulges`, `okBulge` / `arcOf` / `arcPieces`): `flatten_feature` draws arcs within 0.01 ft
+  and 5°, `stations` measures arc length, and the project file keeps the `b` values. `cc_civil::feature_templates` is
+  `feature-templates.js`: `cleanFeatureTemplate`, `rig` (the line as an alignment — flattened arcs — and its elevations
+  as the profile, the template as one assembly region on both / one side with the 0.001 sliver stub, the line's own
+  `stroke` as `stationStep` and its corners / arc ends as `extraStations`, the 4000-section cap, `from` / `to`, the
+  template's own cut / fill or the project's), `featureTemplateDeps` and `featureTemplateLines`. The corridor sweep
+  supports templates: `Assembly.templates` / `regions` / `stationStep` / `extraStations` / `from` / `to`; each section
+  walks its side's uses, evaluates its template against the surface (`castSlope` for the daylight, the ground for walls
+  and ground points), nudges top points outward at the sliver eps, ends at a daylight / wall / the corridor's own
+  slope, records component areas and computes `componentQuantities` (average end areas). The stations are the grid
+  (feature lines' own stroke or the default), the curve ends, `extraStations` replacing a grid station within the
+  0.01 ft / 0.003 m tolerance, and a section before each region change. The project reads and writes `templates`
+  (cleaned) and `featureTemplates` (cleaned, ids `ft<n>` from seq, absent when old), has `featureTemplateRig`,
+  `featureTemplateLines`, `materials` (corridor / template component volumes) and grading items of kind `ftemplate`
+  (a deleted line gives the item its problem, nothing crashes); feature group template members add their template's
+  design lines to the group's own surface; the corridor's section JSON carries its full top points and components. 4
+  tests ported from the feature templates section of `test-civilcraft-templates-1203.mjs` and
+  `test-civilcraft-ftstations-1209.mjs`: the engine and its examples, the curb on the line (flow line / curb top / fill
+  / ground untouched, both sides, left only, right only, follows the line, the arc length, the missing line, save /
+  reopen / cleaning, the group's own surface and its design lines, the concrete volume), and the station placement (grid,
+  stroke 4 / 0 / 25, corners, a corner 0.004 ft from a grid station, a vertex on the grid, the 12 ft stroke, the arc's
+  PC / PT and no duplicates, the 4000-section cap). Open: the templates UI and `.cctemplates.json` file (file
+  read/write, the template table), terrain templates on the project (`terrainTemplates` / `terrainResults` /
+  `terrainQuantities`), point controls and target lines in the sweep (`u.ctlRes`, `u.targets`, `hit`), named values,
+  `noEnd`, the other corridor parts / presets / openings / widen / ties, the feature templates' own UI, and C9's offsets,
+  corridor objects, intersections and junctions.
+
+- **The model cut and the terrain templates (FP14.civilcraft.35).** `cc_civil::model_cut` is `model-cut.js`'s rest:
+  `section_bands` (every terrain template's layers across a sample-line section, cut by `regionSpans`), `model_cut` (a
+  free section through the model — the terrain template layers on the design / on the existing ground / on a whole
+  terrain, the pipes with their invert and crown, the structures on the line with rim and sump, the feature lines (arcs
+  included), the alignments with station and profile elevation, the pad edges, the daylight lines (the shown ones when
+  there are items on top), the parcel lines, the masses with their ground floor and height — numbered in order along the
+  line, with `zd` on the ground when they have no elevation of their own), `model_cut_svg` (the layer fills, the pipe
+  ellipses, the structure rectangles, the mass blocks, the marks, the numbers and the titles, with the layer and element
+  points kept in view; `elements: false` is the plain free section) and the CSV (the layers' spans and thicknesses, the
+  elements and the formula-injection quote). `cc_civil::templates::terrain_quantities` is `terrainQuantities` (the grid
+  of default ~20,000 cells, the layer heights and the `on` / `below` / `both` where, the region clipping). The project
+  carries `terrainTemplates` (cleaned: the template id, the surface, the shape(s) and their hole flag, the params; ids
+  `tt<n>` from seq, written only when present), `terrain_results` (`terrainResults` with the `q` layers / plan and
+  sloped areas and the problem), `tt_region` / `clip_region` / `clip_shape` (parcel, pad, closed feature, feature
+  group outline, a pad's top / slopes, a terrain's exterior boundary), `tt_strips`, `terrain_tpl_deps` in the sample
+  sections' deps, and `materials` now sums corridor components by name / material / kind and adds the terrain template
+  layers. The sample line sections carry `bands` (the terrain templates across the section) and `layers` (their
+  `TT:<id>` lines) and the bottom-surface basis: `fill` is reduced by the layer's cross-section area with the top fill
+  kept as `fillTop` and what passes the ground as cut (the default `secBasis`). 2 tests ported from
+  `test-civilcraft-modelcut.mjs`: the terrain template on a pad (the default layer, station 60's band from −20 to 20 at
+  102 / 101.5 with area 20, its layer lines, station 20 missing it, the bottom-surface fill 20 less with `fillTop`
+  unchanged, on the existing ground 100 / 99.5, the whole-terrain shape, the material row), and the model cut through
+  everything (length 140, design 16..64, the topsoil band 20..60, pad edges, daylight at 16 / 64, pipe at 80 invert 95.5
+  crown 96.5, structure MH-3 at 100 rim 100.5 w 4, feature line at 90 z 102, crossing alignment at 70 station 60
+  z 105, parcels at 105 / 115 on the ground, mass 120..128 top 120 ground floor 100, numbering and order, the SVG's
+  `data-cut` marks and numbers, the CSV rows and the formula quote). Open: the platform panel's model-cut dialog and
+  its SVG / CSV download buttons; the terrain templates' 3D mesh (`site3d-templates.js` drape and strips); the
+  volume-basis switch (`display.secBasis`) and the strip layers in the volumes; the exact bottom-surface run splitting
+  (the section fill adjustment uses the layer's cross-section area rather than resampling the lowered surface); the
+  mass ground sampling cells.
+
+- **Contour smoothing in the display (FP14.civilcraft.36).** `project.contours()` and `contours_fg()` now follow
+  `display.smooth` (`contour-smooth.js` already ported): the memo key includes the setting, `light` / `strong` return the
+  smoothed lines through `smooth_contours`, `none` / absent / an unknown value the traced lines. `Project.set_display`
+  removes the key for `smooth = none` (so the file and lines are as before), the project file keeps only `light` /
+  `strong` and drops an unknown or non-string value, and the display's `smooth` is written like the other display
+  settings. The Display panel has the Contour smoothing select (None / Light / Strong, with the catalog's note) and
+  `civil.display smooth=none|light|strong` sets it; every screen, plot and export that reads `contours()` / `contours_fg()`
+  (the plan scene's `C-TOPO-MAJR` / `C-TOPO-MINR` at their elevations and the index labels, DXF / DWG) carries the
+  smoothed lines. 1 test (`apps/civilcraft/civil/tests/contour_display.rs`: the setting absent, strong adds points with
+  the same lines and elevations, saved and read back, an unknown string ignored, none removes the key and restores the
+  traced lines and the file, light between none and strong, a non-string ignored). Open: the ground dialog and the
+  contouring-method / grid dialog, contour smoothing's own UI note panel beyond the select.
+
+- **GIS analysis, symbology and tables (FP14.civilcraft.37).** `cc_civil::gis_analysis` is `gis-analysis.js`:
+  geometry distance / intersects / within (points, lines, polygons with holes), `measureFeature` (length, length3d,
+  area, perimeter), `addMeasure` (fresh AREA / PERIMETER / LENGTH / X / Y names), `statistics` (count / n / sum / mean /
+  min / max, grouped, field errors), the attribute query language (`parseQuery`: numbers / strings / quoted ids / `$area`
+  `$perimeter` `$length` `$x` `$y` `$vertices` / arithmetic / comparisons / and / or / not / is [not] null / [not] in /
+  between / contains / startswith / endswith / like / ilike / the fixed function table with nulls, dates, text and
+  numbers; errors with code, pos, field / geometry names; `selectWhere`, `subset`), `bufferGeometry` (`point`, `line`,
+  polygon), `bufferLayer` (distance field, skip / vanished / dissolve, BUFF_DIST fresh name), `overlay` (intersect / union /
+  erase with merged fields and `_2` clashing names, a-only / b-only pieces, MINAREA drop), `dissolve` (count, area,
+  first field) and `spatialJoin` (intersects / within / contains / nearest / within-distance; first / summary modes;
+  COUNT / JOIN_COUNT / DISTANCE and SUM / MEAN / MIN / MAX fields; unmatched / dropped notes). `cc_civil::gis_symbology`
+  is `gis-symbology.js`: `equal_interval`, `quantile`, `natural_breaks` (Jenks dynamic programming, 1,500 value sample with
+  `approx`), `classify`, `class_index` (a value on a break goes down), the five ramps with interpolated colours,
+  `luminance`, the three colour-blindness simulations, `compile` (single, categorized with `other` / no-value classes,
+  graduated range labels, point size min / max / half, fill, legend) and `clean_symbology` (bad method / classes / ramp /
+  size cleaned, unknown keys dropped, gone or wrong-type field -> single). `cc_civil::gis_table` is `gis-table.js`:
+  `coerce` (text cap and control cleaning, numbers with a comma, real dates with leap years and the time cut, booleans),
+  `compare_values`, stable `sort_indices` with nulls last, `filter_indices` (expression or an all-words value search),
+  `field_problem`, `set_cell`, `add_field` / `rename_field` / `remove_field`, `calculate` through the query language with
+  null counting, `to_csv` with CRLF and the formula quote. 4 tests (`apps/civilcraft/civil/tests/gis_tools.rs`) from
+  the frozen test-civilcraft-gisanalysis / test-civilcraft-gistable values: class breaks / ramps / compile / cleaning,
+  the attribute table, geometry / measure / statistics / query language, buffers / overlay / dissolve / join. Open: the
+  GIS dialogs, commands and the UI panels; `gis-analysis-run.js` / `gis-table-run.js` (one undo step, the new layer);
+  `gis-layers.js` and the project file cleaning / saving of GIS fields and symbology; the `gp.*`-style script ops for
+  the three modules (`ga.*`, `gs.*`, `gt.*`).
+
+- **GIS tools on the project and their script ops (FP14.civilcraft.38).** `cc_civil::gis_run` is `gis-analysis-run.js`
+  and `gis-table-run.js`: `engine_layer` (the project layer in the engine shape), a new layer in ONE undo step through
+  `Project::edit_gis` with a unique `g<n>` id, the default colour from the layer tokens and the `gisa.source` format;
+  `buffer` / `overlay` / `dissolve` / `join` / `from_selection` (an empty result is `{ok:false, error:{code:'nothing'}}`),
+  `select`, `stats`, `measure_selection`, `calc_geometry` (AREA / PERIMETER / LENGTH / X, Y fields written into the
+  layer, one undo step); the table `edit_cell` (coerce and the unchanged no-op), `table_add_field`,
+  `table_rename_field` (the label and the symbology's field / size field follow the rename), `table_remove_field` (the
+  label goes, the symbology is re-cleaned or dropped), `table_calc` (an optional new `create` field, then the calculator,
+  one undo step), `table_csv`, and `describe_analysis` / `describe_table`. `gis_state` layers carry `symbology` (cleaned by
+  `cleanSymbology` on load, written with the layer), `feature_from_value` and `engine_layer`; the layer id regex in the
+  reader is unchanged (`g<digits>`) and field / type / label / feature cleaning was already there. `script_gis` exposes
+  `ga.*` (the project tools + `ga.engineLayer`, `ga.select`, `ga.buffer`, …, plus the pure `ga.selectWhere`,
+  `ga.statistics`, `ga.measureFeature`, `ga.geomDistance`, `ga.geomWithin`, `ga.geomIntersects`, `ga.addMeasure`,
+  `ga.subset`, `ga.bufferGeometry`, `ga.bufferLayer`, `ga.overlayLayers`, `ga.dissolveLayer`, `ga.spatialJoin`,
+  `ga.describe`), `gs.*` (ramp colors, classify, luminance, lerpHex, cvdSimulate, compile, cleanSymbology) and `gt.*`
+  (coerce, sortIndices, filterIndices, fieldProblem, addField / renameField / removeField, calculate, toCsv, describe,
+  plus the project layer tools `gt.editCell`, `gt.layerAddField`, `gt.layerRenameField`, `gt.layerRemoveField`,
+  `gt.layerCalc`, `gt.layerCsv`). `civil.gis.analysis` and `civil.gis.table` run those tools from the command bar (the
+  result summary / statistics on the status line and report; the CSV rows in the report); their commands are in
+  `COMMANDS` with their JSON shapes. 3 tests (`apps/civilcraft/civil/tests/gis_run.rs`: the layer file's fields and
+  cleaned symbology round trip; buffer / select / stats / measure / fromSelection / calcGeometry / dissolve / overlay and
+  their undo; editCell, addField, renameField following the label and symbology, removeField cleaning the symbology,
+  calculate with create, CSV, and the `ga.select` / `gt.coerce` / `gs.classify` script ops). Open: the GIS dialogs and
+  their UI panels (the analysis / table / symbology widgets of `gis-*-ui.js`), the vector-ui add / move / use-for-surface
+  flows, `gis-layers.js` `transformLayers` / `moveLayers` / `useForSurface` project wrappers, the map layers
+  (`gis-map-ui.js`), and the CSV / SVG file save from the dialogs (the command puts the rows in the report).
+
+- **GIS layer wrappers, tool buttons and CSV save (FP14.civilcraft.39).** `gis_run` now has the `gis-layers.js` project
+  wrappers: `add_layers` (one undo step, unique `g<n>` ids avoiding the existing ones, colours from the layer count,
+  `crs` written when given, features in the GIS map), `remove_layer` (the layer and its features, one undo step),
+  `set_layer` (name / visible / colour / label with the field checked / symbology cleaned, refusing a graduated
+  symbology on a text field and a label on a gone field; one undo step), and `transform_layers` (every coordinate of every
+  layer through a function, z kept, one undo step). `civil.gis.move` is `moveLayers(project, before, after)`: the CRS
+  frames from `cc_io_civil::crs`, `transform` into the after CRS and `from_grid` into its project frame, through
+  `transform_layers`. The picked GIS feature's Properties panel now has the tool buttons: buffer 10 (`civil.gis.analysis`),
+  calculate geometry, table CSV (rows in the report) and save CSV (`civil.gis.csvsave`, through the save service to
+  `gis-<id>.csv`; the command is in `COMMANDS`). 1 more test (`apps/civilcraft/civil/tests/gis_run.rs`): setLayer's colour /
+  name / label / symbology and refusals, transformLayers and its undo, addLayers and its undo, removeLayer and its undo.
+  Open: the full analysis / symbology / table dialogs (tabs, layer and field pickers, the class-break editor, the table
+  grid) and the vector-ui add / move dialogs; map layers (`gis-map-ui.js`).
+
+- **The GIS tools dialog (FP14.civilcraft.40).** `civil.gis.tools` opens the GIS tools window (`civilgisops::tools_window`,
+  `GisToolsDlg` on `CivilView`, closed by `civil.gis.tools off`): the tab strip Analysis / Table / Symbology / Layers,
+  the layer picker and a second layer picker. Analysis: buffer (distance typed, quarter 8), calculate geometry, dissolve
+  by the picked field, intersect and join with the second layer, select by a typed expression (rows parsed from the
+  expression's `indices`), from selection by typed row indices, statistics by the picked field. Table: the layer's grid
+  (first 100 features, values with `—` for null), set a cell by row / field / value, add a field with its type, remove
+  the picked field, rename it, calculate an expression into the picked field, CSV in the report and Save CSV (through
+  `civil.gis.csvsave` and the save service). Symbology: single / categorized / graduated, the field, the ramp, classes
+  (2–9) and reverse, apply / clear. Layers: add an empty point / line / polygon layer, move the picked layer by a typed
+  dx / dy (one undo step), remove the layer. The window shows the report lines; every edit is one undo step through the
+  run tools. Open: the map layers (`gis-map-ui.js`: WMS / ArcGIS / XYZ basemaps, the map layer dialog, the underlay and
+  the picture cache), the separate `gis-vector-ui.js` add-layer / move-layer import dialogs (the vector import dialog is
+  already ported), and the full class-break editor / colour-blindness preview the symbology tab does not show.
+
+- **The full symbology editor (FP14.civilcraft.41).** The GIS tools Symbology tab now has the method (equal / quantile /
+  natural breaks), the class count, reverse, and for point layers the size field (numeric fields) with min / max; fill
+  polygons for polygon layers and the legend checkbox; the ramp colour strip drawn from `ramp_colors`; the compiled-class
+  preview (each class's swatch, label or no-value / other / blank wording and count, the approx / other note, the
+  too-many-features word) through `cleanSymbology` + `compile`; and the colour-blindness preview: the protan / deutan /
+  tritan choice draws the ramp's simulated strip and a simulated swatch beside each class through `cvd_simulate`. The
+  Apply writes the full spec via the layer's symbology (one undo step). Map layers are already ported in
+  `civilmaps.rs` (the Map dialog, `maps_cmd`, XYZ / WMTS / WMS / ArcGIS tiles, pictures with world files, underlay and
+  the picture cache); the vector layer add / move flows live in the GIS tools Layers tab and `civil.gis.move`, and the
+  vector import dialog in `civilgis.rs`. Open: the analysis selection overlay on the plan and the full analysis-tab
+  layouts (the tools dialog gives one compact form), the virtualised attribute table beyond the first 100 rows, and
+  manual class-break editing (the JS derives breaks only from the method and class count).
+
+- **GIS selection overlay, virtualised grid and SVG export (FP14.civilcraft.42).** The Select tool and the table's selection
+  now set `CivilView::gis_selection` and the plan draws every selected feature wide in the action colour (up to 5,000
+  features; points circled, lines and polygon rings stroked, only the layer visible). The attribute table draws its
+  rows through `ScrollArea::show_rows` (virtualised: only the visible row range is rendered), so all features are
+  reachable beyond the first 100. `civil.gis.svgsave` (`layer_svg`) writes a GIS layer as an SVG plan: the features'
+  bounds fitted to 900 × 600, the layer colour token, points as circles, lines and polygon rings as paths (polygons with a
+  light fill), grouped in `<g data-layer>`, through the save service (`gis-<id>.svg`); the Table tab has a Save SVG
+  button. Manual class-break editing is not in the JS (`gis-symbology-ui.js` derives the breaks only from the method
+  and class count), so there was none to port. The GIS export dialog (shp / gpkg / geojson / kml / kmz) was already in
+  `civilgisx.rs`. Open: the full analysis-tab layouts (compact forms in the tools dialog) and the table's cell keyboard
+  focus / selection range.
+
+- **The full analysis tabs and the table's sort / filter / selection / cell keyboard (FP14.civilcraft.43).** The GIS tools
+  Analysis tab is the five sub-tabs of `gis-analysis-ui.js`: Buffer (distance, numeric field, quarter 4 / 8 / 16,
+  dissolve), Overlay (intersect / union / erase / dissolve, second layer, the dissolve field), Join (source layer, the
+  five relations, the distance for nearest / within-distance, first / summary, keep all target rows), Select (the
+  expression / words text area; Select sets `gis_selection` and the first-100 rows table with the selected count and
+  measure total; From selection, Zoom to selection, Clear) and Measure (the layer's count / area / perimeter / length,
+  Calculate geometry, the statistics field and by pickers and the statistics table with the group keys and
+  count / n / sum / mean / min / max). The attribute table now follows `gis-table-ui.js`: the filter (an expression, else
+  all-words value search, marked "value search"), column headers that sort ascending / descending and clear on the third
+  click, row selection by click, Ctrl / Command toggle and Shift range (in the filtered / sorted row order), Space on a
+  cell, Select shown / Invert / Clear / Zoom to selection / From selection, the selection's area / perimeter / length
+  total, cell keyboard focus (arrow keys move the cell, Tab / Shift+Tab the field, Enter / F2 opens the value editor,
+  Space toggles the row), double-click opens the value editor with the cell's value, Enter applies, and the selection is
+  the same `gis_selection` the plan draws. The virtual rows still render through `ScrollArea::show_rows`.
+
+- **Corridor route across the terrain (FP14.civilcraft.44).** `cc_civil::route` is `route.js`: `directions(k)` (the primitive
+  headings within k, sorted by angle), `find_route(ground, from, to, opts)` with the closure ground `elevationAt(x, y)`,
+  the options `cell`, `maxGrade`, `minRadius`, `width`, `sideSlope`, `unitCost`, `earthCost`, `gradeWeight`, `maxStates`,
+  `bounds`, `forbid` / `avoid` / `prefer` (each a polygon of `{x, y}` or `[x, y]` points, or `{poly, factor}`; rings are
+  closed for the point test), the A* over (cell, heading) state indexed by cell × heading, the cell from the distance or the
+  option, K from the min radius (clamped 1..6), the turns allowed by `(l1 + l2) / (2R)`, the grade limit, the cost with the
+  polygon factor and the grade weight, the width / earthwork cut and fill across the slope at the step's middle, the cap on
+  states shrinking the cell, the end tolerance and the goal test, the snapped distance, the path reconstructed from the
+  previous states and tidied of straight-line middles, and the result fields `found`, `path`, `length`, `cost`, `maxGrade`,
+  `minRadius`, `earthwork`, `cut`, `fill`, `steps`, `snapped`, `cell`, `K`, `expanded`; the reasons `same` / `off-ground` /
+  `forbidden-end` / `unreachable` / `unreachable-curve`. `route_stats` (length, max grade, cut / fill along the line sampled
+  every ~width, the min radius), `route_curves`, `min_radius_of`, `route_profile` and `read_path`; the script / UI entry of
+  `route.js` (eg-agent.js / eg-ui.js) and the wizard around it are open. 7 tests (`apps/civilcraft/civil/tests/route.rs`)
+  from test-civilcraft-route: the primitive headings, the straight line, the ridge pass and its 1 % refusal, the curve
+  limit, the forbidden wall gap / closed wall, the bog, the earthwork by hand. The other C9 modules (`point-controls.js`,
+  `offset-alignment.js`, `corridor-objects.js`, `intersection.js`, `junction.js`, `junction-corner.js`) and the template
+  editor remain open.
+
+- **Road intersections, striping and signs (FP14.civilcraft.45).** `cc_civil::intersection` is `intersection.js`:
+  `corner_fillet` (the radius between two edge lines, the tangent `r / tan(ψ/2)`, the bisector centre at `r / sin(ψ/2)`,
+  the arc from `π − ψ`, null on a straight or a 0° corner); `corner_compound3` (the three-centre return walked in a local
+  frame and moved so its end line meets the corner, radii `R1 / R2 / R1`, `share` of the turn per outer arc);
+  `intersection(centre, legs, radius, radii, curb)` (legs normalised and sorted by bearing, the leg's left edge meeting
+  the next leg's right edge, the far-right and far-left pavement points, the corner, the simple or 3-centre fillet, a
+  leg's own radius or the radii list, the parallel-leg case with `int.parallel`, the `int.legs` refusal and the
+  `int.radius.long` flag, the closed pavement outline, its area and the curb length); `isd` (`0.278·V·(gap + 0.5·max(0,
+  lanes))`); `sight_triangle` and `triangle_blocked` (point in polygon and edge crossing); `offset_line` (mitred, limited
+  to 4× the offset), `slice_line`, `dash_segments`; the marking defaults and `strip` (the double / dashed centre, the
+  lane dashes, the edge lines with `edgeIn`, the breaks, the dash pieces and the quantity map / painted area / total);
+  `crosswalk` (continental bars and the ladder's two long bars); `crossings_for` (the crosswalk and stop bar per leg when
+  it fits); `signs_for` (`stop` / `yield` / `speed` / `street` / `no-parking` / `crossing` with the code, size, station,
+  side, offset and facing, the repeating signs and the counts); `road_quantities`. 5 tests
+  (`apps/civilcraft/civil/tests/intersection.rs`) from test-civilcraft-intersection: the 90° / 60° fillets and the 3-centre
+  return, the 4-leg crossing / T / one leg / long radius, ISD and the sight triangle, the striping and its quantities, the
+  crosswalks and signs. Open: the route.js UI entry, the intersection plan / dialog UI, and the rest of C9.
+
+- **Corridor objects and referenced alignments (FP14.civilcraft.46).** `cc_civil::corridor_objects` is `corridor-objects.js`:
+  `corridor_objects` (the main corridor first, the name from the alignment when it has none, then the others with their
+  range / switch / key / Merge clip), `add_corridor` (the range from the last corridor's end or the assembly's last
+  region, the assembly inherited, a main corridor that ended open closed at the new start, `cr<n>` ids through the
+  callback), `remove_corridor` (the alignment stays; its Merge order entry and clip target go), `rename_corridor` (the
+  main's empty name goes back to the alignment's, a sub-corridor's empty name is `Corridor`), `set_corridor_on`,
+  `set_corridor_range` (a backwards / empty range refused; a missing end removes the key), `move_corridor` (a
+  sub-corridor to another alignment keeps its id; the main gets a new id and its Merge order and clip targets move with
+  it; the 20-corridor limit), `keys_of` / `ordered_geometry` (the geometry keys, and the corridors when the reference
+  brought them), `ref_snapshot` / `ref_restore` (the source geometry of a referenced alignment put back after an edit, the
+  name and this file's own keys kept, the names returned), `alignments_of`, `bundle_notes` (the source targets and clips
+  that stay behind), `source_of` (same id and name, else the same name, else the same id), `reference_alignment` (the
+  geometry keys, `ref`, the corridor and templates brought along: the template copied into this file or remapped when the
+  id clashes with a different content), `reload_reference` (the copy replaced by the other file's alignment, the corridors
+  kept or replaced with their old ids, `changed`, the `notref` / `missing` answers) and `clean_ref` (the untrusted
+  reference: control characters to spaces, the file / id / name / at lengths, the corridor / ground flags). 4 tests
+  (`apps/civilcraft/civil/tests/corridor_objects.rs`): the one-corridor project and its split, the Merge order / clips on
+  relink and remove, the reference copy / read-only restore / reload / clean, and the bundle notes. Open: `groundOfProject`
+  (the source's existing ground and extra surfaces, needs the Project's `eg()` / `extraList()`), the project model's
+  grading / undo integration of the corridor objects, and the corridor UI.
+
+- **Junctions on the plan (FP14.civilcraft.47).** `cc_civil::junction` is `junction.js`: `nominal_widths` (the lane row and
+  the gutter / curb after it as the paved width, everything before the daylight the body; the simple lane / shoulder
+  fallback; a template assembly falls back to it); `seg_crossings`; `tangent_cross`; `find_junctions(roads, units)` with the
+  `Road` key / alignment id / `Alignment` / range / `nominalWidths` object — the later road's ends on the earlier one's
+  body as T junctions (tolerance = own pavement half width, at least 2 m / 6 ft, the side the minor comes from, the body
+  edge where the centreline meets it by bisection, the `openings`, the mouth `before` / `after`, the `cl` tangent
+  crossing), the centrelines that cross (the earlier road is major, the mouth on each side), the 20° minimum angle
+  (`MIN_SIN` / `MIN_ANGLE`), the stable ids (major|minor|end, #2 on repeats), the same-alignment skip; `pad_ends`; `body_of`
+  (the outline between the last points before the daylight, and the centreline / EOP / body-edge lines); `road_z_at` (the
+  built body's elevation by station and offset); `pad_z_at` (the flat z, and the mean-value corner interpolation inside /
+  on an edge / outside); `junction_angle_problem`. 4 tests (`apps/civilcraft/civil/tests/junction.rs`): the widths from
+  the parts, the segment and tangent crossings, the T junction and the crossing with the mouths, the pad ends and the
+  body / pad / road elevations. Open: `junction-corner.js` (the curb returns, corner pieces, turn widenings), the corridor
+  tie / opening use in corridor.js, the junction UI.
+
+- **Junction corners and turn lanes (FP14.civilcraft.48).** `cc_civil::junction_corner` is `junction-corner.js`:
+  `default_radius` (the plan intersection within the tolerance, else 9 m / 30 ft), `turn_defaults`, `clean_returns` /
+  `clean_turns` (a junction id major|minor|end[#n], the per-corner radii bb / bf / fb / ff within 500, one turn lane per
+  junction + approach, the lane width 0.5..100 and the taper / storage 0..2000 with the unit defaults), `corner_area`,
+  `junction_corners(j, major, minor, radius, radii, extra)` (the legs of the minor and the forward / backward legs of the
+  major, the side of each edge from the normals, the corner C from the two edges at the pavement offsets, the per-corner
+  radius or the radii map and the turn-lane extra width, acute / right / obtuse, the radius clamped to 95 % of the
+  available leg with the `radius.long` / `radius.none` problems and the `angle` problem under 45°, the fillet from
+  intersection.js, the corner area, the arc length, the bearing and the bf / bb keys), `lane_z` (the built corridor's lane
+  plane by station and offset, extended outward at the lane slope), `corner_piece` (the patch polygon C → T1 → the arc → T2
+  → C with the inset, the z along both edges and the eased arc, the mean-value grid inside clear of the outline, the three
+  breaklines and the fan), `width_at`, `turn_widenings` (the knots around the mouth, the side from the approach and turn,
+  the `turn.short` problem), `MAX_RADIUS`. 4 tests (`apps/civilcraft/civil/tests/junction_corner.rs`): the defaults / the
+  returns / the turns, the corner area and the junction corners with the clamp and the skew, the lane plane and the corner
+  patch, the width and the turn widenings. Open: the corridor tie / opening and turn-widening use in corridor.js, the
+  junction UI, the template editor / file and the corridor UI.
+
+- **The source project's ground (FP14.civilcraft.49).** `corridor_objects::ground_of_project(project)`: the existing ground
+  of the source as its TIN (`to_faces`: points and triangular faces), named from `state.surface.name` or `Existing
+  ground`, role `ground`; then every extra surface in `project.extra_list()` whose `xtins` TIN is there, with its points
+  and faces and role `extra`. An empty project brings no rows. 1 test (`apps/civilcraft/civil/tests/corridor_objects.rs`):
+  an empty project and a four-point ground TIN. Open: the project-model wiring of the corridor objects (the grading /
+  undo paths), the reference-alignment ground replace (`project.replaceRefSurfaces`), and the offset alignments /
+  point controls.
+
+- **Offset alignments (FP14.civilcraft.50).** `cc_civil::offset_alignment` is `offset-alignment.js` (the DOM-free model):
+  `clean_hz` / `clean_vt` / `clean_offset_alignment` (the plan and profile tables sorted, the bad rows and unknown keys
+  dropped, the transition names, the positive widen, the parent id, the from / to / start, an `on: false`); the offset
+  alignment built from a parent `Alignment` and parent `Profile`: the entries expanded (a widening becomes a flat run and
+  the change), the offset line's pieces cut at the parent's element boundaries, the straight (chord) run, the curvature
+  of a line / arc, the constant-speed cases and the exact length by 8-point Gauss–Legendre, the refusal of an offset
+  past the centre of a curve, the own start / end / length, `offset_at` / `at_parent_station` / `point_at` /
+  `elevation_at` / `elevation_at_parent` / `slope_at_parent` (the cross-slope table, the own elevation profile built
+  with `build_profile`, the parent's profile plus slope × offset), `station_of_parent` / `parent_station_of` (Newton on
+  the Gauss length), `key_stations`, `profile_samples`, `to_profile`, `facts`. 4 tests
+  (`apps/civilcraft/civil/tests/offset_alignment.rs`) selected from test-civilcraft-offset-alignment-1204: the straight
+  offset / taper / S curve / widening, the concentric arc offsets and the own stationing / range, the vertical cross
+  slopes and the elevation table, and the cleaner / bad tables. Open: `stationOffsetAt`, `polyline`, `toAlignment` and
+  the project install (`offsetAlignments()` / `offsetDeps()`), the spiral parent kinds, and the remaining JS test
+  assertions; point controls (`point-controls.js`) build on this.
+
+- **Template point controls (FP14.civilcraft.51).** `cc_civil::point_controls` is `point-controls.js`'s model: `clean_ctl`
+  (the CODE-keyed controls, the alignment control's `src` / `hz` / `vt` / `ho` / `vo`, the super control's `rate` /
+  `ref` with `CL` dropped and `0` / a CODE kept), `clean_rates` / `clean_pc` (the rate table sorted, one row per
+  station, `|v| ≤ 1`, `|sta| ≤ 1e9`, the `curve` / `hold` transitions, the bad keys / duplicates / empty tables
+  dropped), `rate_value_at` (linear, the S curve 3u²−2u³, the hold), `rate_stations`; `Source` (self, an offset alignment
+  at the parent station with the range / gone reasons, and any other alignment cut by the section line with the
+  polyline crossing found by bisection and the elevation from its profile), `resolve_ctl` (the `src` id to a source; the
+  corridor's own id or absent is self; a missing source is `gone`); `Control` (the evaluator behind `makeControl`): the
+  alignment control's `hz` / `vt` / `ho` / `vo`, the centreline-side refusal, the `noz` / `gone` / `side` fallbacks, the
+  super control's rate at the station × the signed offset from `CL` / an earlier point / `0`, the super elevation winning
+  over the alignment's, the `mark` a / s / as; the log per side / region / use / code / type with n, used, nfb, why, fb
+  and the rate range; `log_rows`. 2 tests (`apps/civilcraft/civil/tests/point_controls.rs`): the cleaners / rate table
+  from the JS test's worked values, and the super elevation / own-alignment control / centreline fallback / log. Open: the
+  corridor / template sweep hook (`templates.js` / `corridor.js` `info.controls`), the template editor's marked points and
+  the use controls, and the remaining offset-alignment parts (`stationOffsetAt`, `polyline`, `toAlignment`, the project
+  install, the spiral kinds).
+
+- **The template control hook (FP14.civilcraft.52).** `templates::eval_template` takes an optional `ControlHook`
+  `(q, o, z, pts) → (o?, z?, mark)`: after a slope / delta / vertical point's own position, the hook may place it and the
+  point carries its `ctl` mark (a / s / as) in the template's points map; `ControlHook` is the type point-controls.js's
+  `makeControl` fits (the corridor's control is built per use and passed there). `templates::clean_use` now keeps the use's
+  `ctl` (cleaned by `point_controls::clean_ctl`) in the project file. 2 tests
+  (`apps/civilcraft/civil/tests/point_control_hook.rs`): the hook places the lanes template's EOP and marks it, no control
+  leaves it at the template's own position, and a use keeps its cleaned controls. Open: the corridor sweep itself (it
+  calls `eval_template` with no control yet: the assembly does not carry the project's `pc` / offset alignments) and the
+  corridor item's `info.controls` report; the template editor's marked points UI (the `sup` flag is cleaned already).
+
+- **The corridor control hook and `info.controls` (FP14.civilcraft.53).** `corridor::Assembly` now carries the corridor's
+  cleaned `pc` (the super-elevation rates) and a `CtlEnv` (the corridor's alignment id, every project alignment with its
+  design profile, and the built offset alignments: id, name, parent id). `project::compute_graded` builds that env for each
+  corridor (the offset alignments from `state.offsetAlignments` through `clean_offset_alignment` /
+  `build_offset_alignment`) and attaches it to the assembly. `corridor::walk_templates_side` resolves each use's `ctl`
+  (via `point_controls::clean_ctl` / `resolve_ctl`), builds the side / region / use / section `Sec`, and hands
+  `eval_template` a real `ControlHook` that calls `point_controls::Control::eval` (the alignment and super-elevation
+  controls, with side as self, offset alignments as offset sources and the other alignments as line sources). The log is
+  shared across the whole corridor sweep (a `RefCell<Vec<LogEntry>>` in `corridor_patch`), and the corridor item's
+  `info.controls` is `log_rows` of it (sorted; n, used, nfb, why, fb, minRate / maxRate) when any control ran. The
+  feature-template sweep and the script corridor ops still pass no env; the offset source of another parent is treated as
+  its own parent station. No new test: the shared hook tests and the full suite pass (164). Open: the offset-alignment
+  remainder (`stationOffsetAt`, `polyline`, `toAlignment`, `offsetAlignments()` / `offsetDeps()`), the spiral kinds, the
+  template editor / corridor UI.
+
+- **The project-level point-control test (FP14.civilcraft.54).** `compute_graded` now gives the corridor assembly the
+  project's `state.templates` (JS `project.js` passes `{...asm, regions, templates: templateMap()}`); without it a project
+  corridor's template regions named their templates by id but the sweep had no template map. `tests/project_point_controls.rs`
+  grades three roads: (1) the own-alignment control hz / vt / ho / vo: the left EOP at station 500 is o 10 / z 99.5 and the
+  right side keeps the template's -2 %; (2) an offset alignment of the road as source: hz / vt / ho / vo at 0 and 500
+  (o 13 / z 99.68 and o 16 / z 99.59), the row's src oa1 and srcName; (3) the super-elevation table: the left EOP at 300
+  is at the template's o 12 with z 100.24, at 900 z 100.72, the right side untouched, the row's minRate -0.06 / maxRate
+  0.02. Each checks the section's EOP y / z and the `info.controls` rows (type, n, used, nfb). Open: the feature-template
+  sweep's assembly and the script corridor ops still carry no CtlEnv; the offset source of another parent is treated as its
+  own parent station.
+
+- **The offset-alignment remainder (FP14.civilcraft.55).** `offset_alignment::polyline(max_seg, max_turn)` (the plan points with
+  their own stations: the straight piece's endpoints, chords by the turn and the length on the curved / tapered pieces);
+  `to_alignment()` (a constant offset on a line is an exact line; on an arc the exact concentric arc with radius `r ± o`
+  and the parent's centre; anything else chords of at most 1/2880 radian of turn with the exact piece lengths);
+  `station_offset_at(x, y)` (`to_alignment().station_offset` refined by bisection on `(P(s) − q)·tangent` inside
+  `±0.001·length`, then off / parentOff / z / dir / dist / outside); the project install `project_offset_alignment(rec)`
+  (built against the parent alignment and design profile; ok, errors, id, name, parent, start, end, length, S0, S1, facts),
+  `project_offset_alignments()` (`{rec, oa, parent}` per `state.offsetAlignments` record, oa null when the parent is gone)
+  and `project_offset_deps()` (the state list as the memo string). 2 more tests (`tests/offset_alignment.rs`): the polyline,
+  the Alignment form (the straight's two points, the exact concentric arc), `pointAt(500)` → `stationOffsetAt` back to
+  station 500 / off 0, the point 5 right → off 5 / parentOff 17, the station inverse; the project install's build, list
+  and deps. Open: the spiral parent kinds (the Rust `Alignment` has no spiral element), the offset source of another
+  parent, the feature-template / script control env.
+
+- **The control env beyond the project corridors (FP14.civilcraft.56).** The feature-template sweep's Assembly carries the
+  project's CtlEnv (the corridor's project-level `ctl_alignments` / `ctl_offsets`; empty alignment id so an absent src is
+  the feature line's own alignment). The script corridor ops build one too: `grading.gradedSurface`'s corridor items (the
+  registry alignment they name with its profile, plus no offsets) and `corridor.patch` (the registry alignment and
+  profile). Hence a control with no `src` (self) and a named-alignment source apply in those sweeps as well; offset
+  alignments are only in the project sweep. No new tests (the three project-level tests and the full suite pass, 169).
+
+- **The feature-template / script control tests (FP14.civilcraft.57).** `feature_templates::rig` now reads an optional
+  `ctl` of the feature template (cleaned with `point_controls::clean_ctl` and put on the template use / end), so a point
+  control can apply on a feature line. 2 more tests (`tests/project_point_controls.rs`): a feature line (y 80) whose
+  template's EOP is controlled 10 left — the section at 40 has the left EOP at y 90, the L row follows with nfb 0, the
+  right side falls back (nfb ≥ 1, the control asks right of the line from a right-side template); and the `corridor.patch`
+  script op with a registry surface / alignment / profile and a controlled use — the section at 50 has the left EOP at
+  y 10 and `info.controls` has the L row with nfb 0. Open: offset sources only in the project sweep, the spiral parent
+  kinds, and the offset source of another parent.
+
+- **The corridor objects in the project model (FP14.civilcraft.58).** `project::compute_graded` grades every corridor that is
+  on, in alignment order: the alignment's own (`corridor.on`, id the alignment's id, name `project.corridor`) and then its
+  others (`corridors[]` with `on`, id `cr<n>`, name the corridor's or the alignment's), each from its own JSON with the
+  project's templates, `pc` and `CtlEnv` (alignment id = the corridor's id). `extra_surfaces::replace_ref_surfaces(label,
+  file, items, fn)`: the surfaces whose `ref.file` is the file are dropped (and their `xtins` entries), the callback's
+  state changes apply, the items are staged (`stage_extras`) and the whole is one undo step (`push_extra_step`); returns
+  the ids added. No new tests (the suite, 171, passes). Open: `ref-bundle.js`'s `refBundle` / `reloadRefBundle` (the
+  `referenceAlignment` / `reloadReference` + `replaceRefSurfaces` flow), `corridorEntries()` / `corridorOrder()` target
+  ordering, the corridor-object undo commands in the UI, and the corridor UI itself.
+
+- **The reference bundle (FP14.civilcraft.59).** `cc_civil::ref_bundle` is `ref-bundle.js`: `empty_file` (no points, no
+  surface TIN, no extra surfaces, no alignments / pads / features / parcels / network / breaklines); `reference_with_bundle`
+  (the source's ground / extra surfaces as `ref`-tagged items through `replace_ref_surfaces` in one undo step with the
+  alignment copy — `reference_alignment` with the corridor and template bring-along; an empty file takes the source's
+  units; returns id / ground / notes / unitsAdopted, or null when the source has no such alignment); `reload_with_bundle`
+  (the referenced surfaces replaced by the source's current ground, `reload_reference` in the same step, the ref's file
+  updated, the ground flag removed when the source has none now, `changed` / `groundChanged` / `ground`, `notref` /
+  `missing`); `ground_sig` (the FNV-style fingerprint of the referenced surfaces' points and faces); `describe_ref` (file /
+  at / name / corridor / ground, the corridors on the alignment, the surfaces with role / nPts / nTris, the notes). No new
+  tests (suite 171 passes). Open: `corridorEntries()` / `corridorOrder()` (the junction and target ordering of the graded
+  corridors), the corridor-object undo UI commands, and the corridor / template editor UI.
+
+- **ref-bundle tests (FP14.civilcraft.60).** `tests/ref_bundle.rs`: `reference_with_bundle` brings the alignment copy and the
+  source's ground as a referenced surface (ground_sig non-empty, describe_ref's file / ground / role / notes); after the
+  source's ground and profile changed, `reload_with_bundle` replaces the surface, `groundChanged` and `changed` are true,
+  the ref's at is updated, and a second reload changes nothing; the refusals (`missing` when the source has no alignment,
+  `notref` for an alignment that is not a reference, a null bundle for a missing source); an empty file adopts the
+  source's units (`unitsAdopted`); a source that has no ground now drops the ref's ground flag and the referenced
+  surfaces on reload. The ref-bundle core and its tests now stand; open remains the corridorEntries / corridorOrder
+  ordering and the corridor-object undo UI commands.
+
+- **Corridor entries and their graded order (FP14.civilcraft.61).** `corridor_objects::corridor_entries(state)`: every
+  corridor on in alignment order (main then `corridors[]`, with id / key / alignment id / main). `corridor_order(state,
+  junctions)`: the depth-first order where a corridor comes after the major road of a junction it is the minor of and after
+  the corridors it targets (`targets` entries and every use's `targets` map of kind corridor); a target on the visit stack
+  (or itself) is recorded in `loops` with its index. 1 test in `tests/corridor_objects.rs` (a junction + target dependency,
+  a two-corridor loop). The corridor-object undo commands in the UI remain open.
+
+- **The corridor-object command (FP14.civilcraft.62).** `studio/ui-egui/src/civilcorridor.rs` (`civil.corridor`): JSON
+  `{add:{alignment,name,from,to,end} | remove:{key} | rename:{key,name} | on:{key,on} | range:{key,from,to} |
+  move:{key,alignment}}` runs the corridor-objects.js state functions inside `Project::change` (one undo step; the add /
+  move ids come from a sequence counter written back to the state's `seq`); a no-change answers an error. Command registered
+  in `civilview.rs`'s COMMANDS. No new tests; the UI check compiled this round. Open: the corridor-objects panel (the
+  buttons / lists over the command), the corridor / template editor UI.
+
+- **The corridor-object command tests (FP14.civilcraft.63).** Two tests in
+  `studio/ui-egui/src/civilcorridor.rs`: `civil.corridor` add (id cr30 from seq, the new corridor starting where the main one
+  ends, seq advanced) / rename / on / range (backwards refused) / move (a sub-corridor keeping its id, one undo; the main
+  corridor getting a new id with its merge order) / remove; and a no-op rename, `{}` and bad JSON answering errors with the
+  seq unchanged. The tests could not be RUN this round: `cargo test -p cc-ui-egui --lib` hit rustc 1.99 SIGSEGV at 8G
+  (asking 16G) and then an ICE in cc-io-dwg; they compile in the earlier `cargo check -p cc-ui-egui --tests` (the test
+  module is cfg(test)).
+
+- **Pending host verification (FP14.civilcraft.64).** The two `civil.corridor` tests added in FP14.civilcraft.63
+  (`studio/ui-egui/src/civilcorridor.rs`) compile in `cargo check -p cc-ui-egui --tests` but have not been RUN, and the fmt /
+  UI checks have not passed, on this host: `cargo test -p cc-ui-egui --lib civilcorridor` hits rustc 1.99 SIGSEGV in
+  cc-manifold / cc-io-dwg then an ICE in cc-io-markup (`mir_borrowck`), with other builds holding the package cache. Retry on
+  a quieter host after `cargo clean -p cc-ui-egui`. No source change this round.
+
+- **The corridor panel data model (FP14.civilcraft.65).** `corridor_objects::corridor_panel(state, junctions)` returns the
+  rows the panel lists: every on-corridor from `corridor_objects` (key, name, alignment, main, on, from / to, ref) plus its
+  `order` index from `corridor_order` and its `loops` target indices, with the order and loops themselves;
+  `corridor_target_options(state, key)` lists the other on-corridors (key / name / alignment / alignmentName) a corridor may
+  target. 1 test (`tests/corridor_objects.rs`: rows, the major-before-minor order, the name fallbacks, the target options).
+  No new UI panel yet (the model is there for it); the pending cc-ui-egui test run stays recorded as pending.
+
+- **The corridor-objects panel (FP14.civilcraft.66).** `civil.corridor.panel` opens (or `off` closes) the Corridors window in
+  `studio/ui-egui/src/civilcorridor.rs` (`corridor_window`, `CivilView::corridor_panel_open`): the rows from
+  `corridor_objects::corridor_panel` (main / other, name, key, range, graded order, loop marks) and the target options over
+  `corridor_target_options`, with On/Off, Move to another alignment, Remove and Add corridor buttons through
+  `civil.corridor`, and the last message on the panel; registered in COMMANDS. `cargo check -p cc-ui-egui --tests` compiled
+  cleanly this round; the two `civil.corridor` tests and the UI test run / fmt checks remain pending on this host.
+
+- **The template file model (FP14.civilcraft.67).** `templates::templates_file(list)` writes `{format:
+  "cadcraft-corridor-templates", version: 1, templates}` with each template's `source` left out;
+  `read_templates_file(obj, units)` reads an untrusted file: a bad format → `notfile`, a newer version → `newer` with the
+  version's first 10 characters, the first 200 templates cleaned by `clean_template` and given `source: "file"`, and a
+  `dropped` note with the count of templates that did not clean. Constants `TPL_FORMAT`, `TPL_VERSION`, `MAX_TEMPLATES`.
+  2 tests (`tests/templates_file.rs`): the round trip, a bad template dropped and counted, the bad format / newer version.
+  The template editor / manager UI over it, and the pending cc-ui-egui test run, remain open.
+
+- **The template file applied to the project (FP14.civilcraft.68).** `templates::project_templates_file(state)` writes the
+  project's templates through `templates_file`; `apply_templates_file(project, obj, units, label)` reads the file and
+  updates the project's templates in one undo step: an id already in the project replaces its template, the others append
+  up to MAX_TEMPLATES, the file's `source: "file"` is kept; `{ok, added, replaced, notes}`, and a bad / newer file changes
+  nothing (`ok: false` with the notes). 1 more test (`tests/templates_file.rs`). The template editor / manager window over
+  this model, the corridor UI's richer editing and the route.js UI entry remain open; the pending cc-ui-egui test run is
+  still recorded as pending.
+
+- **The template manager window (FP14.civilcraft.69).** `civil.templates` (open / off / `{apply: file}`) applies a template
+  file to the project in one undo step through `apply_templates_file`; `civil.templates.save` writes the project's
+  templates as `templates.cctemplates.json` through the save service; `civiltemplates::templates_window` lists the
+  project's templates (id, name, kind, source) with a Save file button, over `project_templates_file`. PENDING HOST
+  VERIFICATION: the `cargo check -p cc-ui-egui --tests` for this round failed on rustc 1.99 SIGSEGV in cc-engine (retried),
+  so the window's compilation and the earlier pending civil.corridor tests/fmt checks still need a quiet host.
+
+- **The best-route dialog model (FP14.civilcraft.70).** `cc_civil::route` gains the model half of `eg-ui.js`'s best-route
+  window (0.8 EG.71): `ui_state(saved)` (the `saved('eg71', ...)` defaults overlaid with a saved object), `ui_points(ui)`
+  (the `go` precheck: all four finite and the start x / end x not the empty string), `ui_options(ui, vol_per)` (`grade`
+  percent → `maxGrade`, `radius` → `minRadius`, `width`, `side` → `sideSlope`, `earth` divided by the unit's volume
+  factor → `earthCost`, a positive `cell` else the distance rule, the other engine options at their defaults; the values
+  are passed through without clamping as the JS does), `ui_run(ground, ui, unit)` (the `go` result: the status word
+  (`eg.rt.needpts` / `eg.rt.fail.<reason>` / `eg.rt.done` with the searched places, cell and unit), the summary rows
+  (length with the end-gap note over half a cell, steepest grade in percent, tightest curve or straight, cut / fill
+  volumes only when the width is positive), the point table rows, the profile and the point CSV),
+  `ui_failure_key`, `ui_profile`, `ui_csv`, `ui_alignment_pis(path, radius)` (the `makeAlignment` PIs: the bend radius
+  clamped to what the two legs allow, rounded to 2 decimals; the ends and straight bends 0) and
+  `ui_ends_from_tool(pts)` (the `eg-route` tool's finish: the first and last point become the ends rounded to 3
+  decimals; fewer than two points refused). 3 tests (`tests/route.rs`: the defaults / overlay, the options and the
+  precheck; the run's status, summary, profile, points, CSV and failures; the alignment PIs and the tool ends). The
+  best-route window / command over this model remains open. The `cargo check -p cc-ui-egui --tests --locked` after
+  `cargo clean -p cc-ui-egui` was attempted this round and hit the host's rustc 1.99 SIGSEGV in cc-civil (RUST_MIN_STACK
+  16G), so the UI compile check and the earlier pending UI test runs stay recorded as pending.
 
 ## Against 0.12.1
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this

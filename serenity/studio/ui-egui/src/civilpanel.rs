@@ -252,6 +252,25 @@ pub fn left(cv: &mut CivilView, ui: &mut egui::Ui, tk: &Tokens, acts: &mut Vec<A
             acts.push(Act::Display(format!("major={sel}")));
         }
     });
+    // 0.9.1: contour smoothing (contour-smooth.js), absent = none
+    ui.horizontal(|ui| {
+        let cur = d.get("smooth").and_then(Value::as_str).unwrap_or("none");
+        let mut sel = cur;
+        egui::ComboBox::new("cv_smooth", t0("ui.display.smooth"))
+            .selected_text(t0(&format!("ui.display.smooth.{cur}")))
+            .width(crate::shell::width_before_label(ui, &t0("ui.display.smooth")))
+            .truncate()
+            .show_ui(ui, |ui| {
+                for v in ["none", "light", "strong"] {
+                    ui.selectable_value(&mut sel, v, t0(&format!("ui.display.smooth.{v}")));
+                }
+            })
+            .response
+            .on_hover_text(t0("ui.display.smooth.note"));
+        if sel != cur {
+            acts.push(Act::Display(format!("smooth={sel}")));
+        }
+    });
     for (k, label) in [
         ("contours", "ui.show.contours"),
         ("labels", "ui.show.labels"),
@@ -272,6 +291,68 @@ pub fn left(cv: &mut CivilView, ui: &mut egui::Ui, tk: &Tokens, acts: &mut Vec<A
     // objects
     objects(cv, ui, tk, acts);
     parcel_blocks(ui, tk, acts);
+    masses_section(cv, ui, tk, acts);
+}
+
+/// Building masses and the zoning limits of the selected parcel (massing-ui.js block, zoning-ui.js block).
+fn masses_section(cv: &mut CivilView, ui: &mut egui::Ui, tk: &Tokens, acts: &mut Vec<Act>) {
+    let st = cv.project.state.clone();
+    let units = cv.project.units().to_string();
+    let masses = arr(st.get("masses")).to_vec();
+    head(ui, tk, &t0("ms.head"));
+    if masses.is_empty() {
+        note(ui, tk, &t0("ms.none"));
+    } else {
+        for m in masses.iter().take(200) {
+            let id = string_of(m.get("id"));
+            let name = string_or_empty(m.get("name"));
+            let floors = m.get("floors").and_then(Value::as_f64).unwrap_or(0.0);
+            let gfa = cc_civil::massing::clean_mass(m, &units).map_or(0.0, |c| cc_civil::massing::mass_gfa(&c));
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(&name).color(tk.text));
+                ui.label(
+                    RichText::new(cc_civil::i18n::t(
+                        "ms.row",
+                        &[
+                            ("floors", cc_civil::i18n::F::from(floors)),
+                            ("gfa", cc_civil::i18n::F::from(format!("{} {}", grouped(gfa, 0), cc_civil::units::unit_of(&units).area))),
+                        ],
+                    ))
+                    .small()
+                    .color(tk.text_dim),
+                );
+                if ui.add(crate::shell::Btn::new(t0("ms.undo.delete"))).clicked() {
+                    acts.push(Act::Run("civil.mass", serde_json::json!({ "remove": id }).to_string()));
+                }
+            });
+        }
+    }
+    if let Some(Sel::Parcel(pid)) = cv.sel.clone() {
+        let pts = arr(st.get("parcels"))
+            .iter()
+            .find(|p| p.get("id").and_then(Value::as_str) == Some(pid.as_str()))
+            .and_then(|p| p.get("pts").cloned());
+        if let Some(pts) = pts {
+            if ui.add(crate::shell::Btn::new(t0("ms.draw"))).on_hover_text(t0("ms.hint")).clicked() {
+                acts.push(Act::Run("civil.mass", crate::civilmass::add_json(&pts, &t0("ms.default"), 3.0)));
+            }
+        }
+        let has_zone = arr(st.get("zoning")).iter().any(|z| z.get("parcel").and_then(Value::as_str) == Some(pid.as_str()));
+        if has_zone {
+            let ztitle = cc_civil::i18n::t("zn.head", &[("parcel", cc_civil::i18n::F::from(pid.clone()))]);
+            if ui.add(crate::shell::Btn::new(&ztitle)).clicked() {
+                acts.push(Act::Run("civil.zone", serde_json::json!({ "check": pid }).to_string()));
+            }
+        } else {
+            let (front, side, rear) = if units == "m" { (6.0, 3.0, 6.0) } else { (20.0, 10.0, 20.0) };
+            if ui.add(crate::shell::Btn::new(t0("zn.undo.set"))).clicked() {
+                acts.push(Act::Run(
+                    "civil.zone",
+                    serde_json::json!({ "set": { "parcel": pid, "front": front, "side": side, "rear": rear } }).to_string(),
+                ));
+            }
+        }
+    }
 }
 
 /// Every object of the project, as links that select it on the plan.
@@ -1145,18 +1226,175 @@ fn pad(cv: &mut CivilView, ui: &mut egui::Ui, tk: &Tokens, d: &Value, acts: &mut
         prop_fact(ui, tk, &t0("cv.pad.area"), &area_text(cc_civil::tin::poly_area(&pts).abs(), &units, 2));
         prop_fact(ui, tk, &t0("dr.c.corners"), &pts.len().to_string());
     });
-    let g = cv.project.graded();
-    if let Some(it) = g.items.iter().find(|x| x.kind == "pad" && x.id == d.get("id").cloned().unwrap_or(Value::Null)) {
-        if it.problems.is_empty() {
-            let rays = arr(it.info.get("rays"));
-            let cut = rays.iter().filter(|r| r.get("kind").and_then(Value::as_str) == Some("cut")).count();
+    let cut = numf(d.get("cut"));
+    let fill = numf(d.get("fill"));
+    let info = {
+        let g = cv.project.graded();
+        g.items
+            .iter()
+            .find(|x| x.kind == "pad" && x.id == d.get("id").cloned().unwrap_or(Value::Null))
+            .map(|it| (it.problems.clone(), it.info.clone()))
+    };
+    if let Some((problems, info)) = &info {
+        if problems.is_empty() {
+            let rays = arr(info.get("rays"));
+            let cutn = rays.iter().filter(|r| r.get("kind").and_then(Value::as_str) == Some("cut")).count();
             let far = rays.iter().map(|r| numf(r.get("d"))).fold(0.0f64, f64::max);
-            note(ui, tk, &tr!("cv.pad.daylight", n = rays.len(), cut = cut, fill = rays.len() - cut, d = fixed(far, 2), u = u.as_str()));
+            note(ui, tk, &tr!("cv.pad.daylight", n = rays.len(), cut = cutn, fill = rays.len() - cutn, d = fixed(far, 2), u = u.as_str()));
         } else {
-            report(ui, tk, &it.problems, true);
+            report(ui, tk, problems, true);
         }
     }
+    // 0.7.1 71.22 (sides-ui.js): the Sides and retaining walls block
+    sides_block(cv, ui, tk, d, info.as_ref().map(|x| &x.1), cut, fill, acts);
     volumes(cv, ui, tk);
+}
+
+/// sides-ui.js `sidesBlock`: the mode of each side, its slopes, the wall envelope, the wall quantities and the warnings.
+#[allow(clippy::too_many_arguments)]
+fn sides_block(
+    cv: &mut CivilView,
+    ui: &mut egui::Ui,
+    tk: &Tokens,
+    d: &Value,
+    info: Option<&Value>,
+    cut: f64,
+    fill: f64,
+    acts: &mut Vec<Act>,
+) {
+    use cc_civil::sides_ui::SlopeInput;
+    let units = cv.project.units().to_string();
+    let unit = cc_civil::units::unit_of(&units).short.to_string();
+    let id = string_of(d.get("id"));
+    let n = cc_civil::geo::read_p2s(d.get("pts")).len();
+    if n == 0 {
+        return;
+    }
+    let sides = d.get("sides").filter(|s| s.is_object()).cloned();
+    let b = cc_civil::sides_ui::block(sides.as_ref(), &units, n, cut, fill, info);
+    sub(ui, tk, &t0("sides.head"));
+    // all sides at once
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(t0("sides.all")).color(tk.text_dim));
+        let shown = match b.all_mode {
+            "wall" => t0("sides.all.wall"),
+            "slope" => t0("sides.all.slope"),
+            _ => t0("sides.all.mixed"),
+        };
+        egui::ComboBox::from_id_salt(format!("cv_sd_all_{id}")).selected_text(shown).show_ui(ui, |ui| {
+            for (m, key) in [("slope", "sides.all.slope"), ("wall", "sides.all.wall")] {
+                if ui.selectable_label(b.all_mode == m, t0(key)).clicked() && b.all_mode != m {
+                    acts.push(Act::Run(
+                        "civil.sides",
+                        serde_json::json!({ "setPad": { "id": id, "k": "all", "patch": cc_civil::sides_ui::all_patch(m), "n": n } })
+                            .to_string(),
+                    ));
+                }
+            }
+        });
+    });
+    // one row per side
+    let edges = sides.as_ref().and_then(|s| s.get("edges")).and_then(Value::as_array).cloned().unwrap_or_default();
+    for k in 0..n {
+        let e = edges.get(k);
+        let mode = b.modes.get(k).copied().unwrap_or("pad");
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(tr!("sides.side.n", n = k + 1)).color(tk.text_dim));
+            egui::ComboBox::from_id_salt(format!("cv_sd_m{k}_{id}")).selected_text(match mode {
+                "wall" => t0("sides.mode.wall"),
+                "own" => t0("sides.mode.own"),
+                _ => t0("sides.mode.pad"),
+            }).show_ui(ui, |ui| {
+                for (m, key) in [("pad", "sides.mode.pad"), ("own", "sides.mode.own"), ("wall", "sides.mode.wall")] {
+                    if ui.selectable_label(mode == m, t0(key)).clicked() && mode != m {
+                        acts.push(Act::Run(
+                            "civil.sides",
+                            serde_json::json!({ "setPad": { "id": id, "k": k, "patch": cc_civil::sides_ui::mode_patch(m, e, cut, fill), "n": n } }).to_string(),
+                        ));
+                    }
+                }
+            });
+            if mode == "own" {
+                for (key, pad_v) in [("cut", cut), ("fill", fill)] {
+                    let v = e.and_then(|e| e.get(key)).and_then(Value::as_f64).filter(|x| *x > 0.0).unwrap_or(pad_v);
+                    let box_lbl = if key == "cut" { tr!("sides.cut.n", n = k + 1) } else { tr!("sides.fill.n", n = k + 1) };
+                    let l = ui.label(RichText::new(box_lbl).color(tk.text_dim));
+                    if let Some(text) = cell_l(cv, ui, &format!("pad:{id}:sd:{key}{k}"), &fixed(v, 2), 58.0, Some(l.id))
+                        && let SlopeInput::H(h) = cc_civil::sides_ui::slope_input(&text, false)
+                    {
+                        let patch = if key == "cut" { serde_json::json!({ "cut": h }) } else { serde_json::json!({ "fill": h }) };
+                        acts.push(Act::Run(
+                            "civil.sides",
+                            serde_json::json!({ "setPad": { "id": id, "k": k, "patch": patch, "n": n } }).to_string(),
+                        ));
+                    }
+                }
+            } else if mode == "wall" {
+                ui.label(RichText::new("—").color(tk.text_dim));
+            } else {
+                ui.label(RichText::new(format!("{} / {}", fixed(cut, 2), fixed(fill, 2))).color(tk.text_dim));
+            }
+        });
+    }
+    note(ui, tk, &t0("sides.slope.note"));
+    // wall thickness, the height that warns, the steepest slope the soil stands
+    let num_row = |cv: &mut CivilView, ui: &mut egui::Ui, key: &str, label: &str, shown: String, unit_txt: &str, acts: &mut Vec<Act>| {
+        ui.horizontal(|ui| {
+            let l = ui.label(RichText::new(label).color(tk.text_dim));
+            if let Some(text) = cell_l(cv, ui, &format!("pad:{id}:sd:{key}"), &shown, 72.0, Some(l.id)) {
+                let val = cc_civil::js::str_to_number(&text);
+                let ok = match key {
+                    "wallT" => val.is_finite() && val > 0.0 && val <= 100.0,
+                    _ => val.is_finite() && val > 0.0 && val <= 1000.0,
+                };
+                if ok {
+                    acts.push(Act::Run(
+                        "civil.sides",
+                        serde_json::json!({ "padProp": { "id": id, "key": key, "value": val } }).to_string(),
+                    ));
+                }
+            }
+            if !unit_txt.is_empty() {
+                ui.label(RichText::new(unit_txt).color(tk.text_dim));
+            }
+        });
+    };
+    num_row(cv, ui, "wallT", &t0("sides.thick"), fixed(b.wall_t, 2), &unit, acts);
+    num_row(cv, ui, "wallLimit", &t0("sides.limit"), fixed(b.wall_limit, 2), &unit, acts);
+    ui.horizontal(|ui| {
+        let l = ui.label(RichText::new(t0("sides.max")).color(tk.text_dim));
+        let shown = b.max_slope.map_or_else(String::new, |h| fixed(h, 2));
+        if let Some(text) = cell_l(cv, ui, &format!("pad:{id}:sd:maxSlope"), &shown, 72.0, Some(l.id)) {
+            match cc_civil::sides_ui::slope_input(&text, true) {
+                SlopeInput::H(h) => acts.push(Act::Run(
+                    "civil.sides",
+                    serde_json::json!({ "padProp": { "id": id, "key": "maxSlope", "value": h } }).to_string(),
+                )),
+                SlopeInput::Blank => acts.push(Act::Run(
+                    "civil.sides",
+                    serde_json::json!({ "padProp": { "id": id, "key": "maxSlope", "value": Value::Null } }).to_string(),
+                )),
+                SlopeInput::Invalid => {}
+            }
+        }
+        ui.label(RichText::new(": 1").color(tk.text_dim));
+    });
+    // the walls' quantities and the warnings
+    for (key, val) in cc_civil::sides_ui::quantities_text(&b.q, &unit) {
+        let k = match key.as_str() {
+            "sides.q.length" => t0("sides.q.length"),
+            "sides.q.face" => t0("sides.q.face"),
+            "sides.q.maxh" => t0("sides.q.maxh"),
+            _ => t0("sides.q.avgh"),
+        };
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(k).color(tk.text_dim));
+            ui.label(RichText::new(val).color(tk.text));
+        });
+    }
+    if !b.warnings.is_empty() {
+        report(ui, tk, &b.warnings, false);
+    }
 }
 
 fn structure(cv: &mut CivilView, ui: &mut egui::Ui, tk: &Tokens, x: &Value, acts: &mut Vec<Act>) {
