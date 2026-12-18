@@ -4,6 +4,11 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: sealed class steps
+
+- **Sealed class steps (FP14.markupcraft.207).** The class UI keeps `me` and `SealedEdits`; `sealed_step` wraps one local
+  change and its inverse as sealed `'O'` ops under the Share route; the live panel sets `me` each frame; lib check clean.
+
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class 1 s tick gate
 
 - **Class 1 s tick gate (FP14.markupcraft.206).** `markupclass::tick_class` gates to one second, runs `tick_plan` and
