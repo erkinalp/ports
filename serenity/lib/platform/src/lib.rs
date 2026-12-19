@@ -308,12 +308,15 @@ mod tests {
     #[test]
     fn a_link_to_a_folder_counts_as_a_folder() {
         // macOS: "/tmp" is a link to "/private/tmp"; create_dir_all under it must work.
-        let real = std::format!("/tmp/cc-platform-real-{}", monotonic_ms());
-        let link = std::format!("/tmp/cc-platform-link-{}", monotonic_ms());
+        let stamp = unix_ms();
+        let real = std::format!("/tmp/cc-platform-real-{stamp}");
+        let link = std::format!("/tmp/cc-platform-link-{stamp}");
         create_dir_all(&real).expect("mkdir");
         std::os::unix::fs::symlink(&real, &link).expect("link");
         create_dir_all(&std::format!("{link}/sub/deeper")).expect("mkdir under a link");
         assert!(metadata(&std::format!("{real}/sub/deeper")).expect("stat").is_dir);
+        let _ = std::fs::remove_dir_all(&real);
+        let _ = std::fs::remove_file(&link);
     }
 
     #[test]
