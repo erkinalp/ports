@@ -19,7 +19,7 @@ use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
 pub const FORMAT: &str = "partcraft-assembly";
-pub const VERSION: f64 = 4.0;
+pub const VERSION: f64 = 17.0;
 pub const JOINT_TYPES: [(&str, &str); 7] = [
     ("rigid", "Rigid"),
     ("revolute", "Revolute"),
@@ -833,6 +833,56 @@ pub fn read_limits(l: &Value, ty: &str) -> Result<Option<Value>, String> {
 
 /// `fileVersion(asm)`.
 pub fn file_version(asm: &Value) -> f64 {
+    let parts_any = |f: &dyn Fn(&Value) -> bool| -> bool { asm.get("parts").and_then(Value::as_object).is_some_and(|o| o.values().any(f)) };
+    // the JS `fileVersion` ladder, as far as the fields this reader carries
+    if jv::arr(asm.get("states")).iter().any(|s| matches!(s.get("colors"), Some(Value::Bool(true)))) {
+        return 17.0;
+    }
+    if jv::arr(asm.get("patterns")).iter().any(|p| jv::n(p, "count2") > 1.0 || !jv::arr(p.get("skip")).is_empty())
+        || jv::arr(asm.get("holeSets")).iter().any(|s| jv::truthy(s.get("repeat")))
+        || jv::arr(asm.get("mirrors")).iter().any(|m| jv::truthy(m.get("set")))
+    {
+        return 16.0;
+    }
+    if joints(asm)
+        .iter()
+        .any(|j| j.get("a").is_some_and(|a| a.get("plane2").is_some()) || j.get("b").is_some_and(|b| b.get("plane2").is_some()))
+    {
+        return 15.0;
+    }
+    if !jv::arr(asm.get("traces")).is_empty() {
+        return 14.0;
+    }
+    if parts_any(&|p| jv::truthy(p.get("cfg").and_then(|c| c.get("name")))) {
+        return 13.0;
+    }
+    if !jv::arr(asm.get("mirrors")).is_empty()
+        || !jv::arr(asm.get("holeSets")).is_empty()
+        || jv::arr(asm.get("patterns")).iter().any(|p| jv::s(p, "kind") == "path")
+        || parts_any(&|p| jv::truthy(p.get("part").and_then(|q| q.get("mirrored"))))
+    {
+        return 12.0;
+    }
+    if asm.get("clearance").and_then(|c| c.get("pairs")).is_some_and(|p| !jv::arr(Some(p)).is_empty()) {
+        return 11.0;
+    }
+    if !jv::arr(asm.get("states")).is_empty() || !jv::arr(asm.get("patterns")).is_empty() {
+        return 10.0;
+    }
+    if asm.get("drawing").is_some_and(|d| jv::truthy(Some(d))) {
+        return 9.0;
+    }
+    if joints(asm).iter().any(|j| j.get("a").is_some_and(|a| a.get("at").is_some()) || j.get("b").is_some_and(|b| b.get("at").is_some()))
+        || parts_any(&|p| jv::truthy(p.get("part").and_then(|q| q.get("mate"))) || jv::truthy(p.get("part").and_then(|q| q.get("stdPart"))))
+    {
+        return 8.0;
+    }
+    if !jv::arr(asm.get("subs")).is_empty() || !jv::arr(asm.get("couplings")).is_empty() {
+        return 7.0;
+    }
+    if !jv::arr(asm.get("stackups")).is_empty() {
+        return 5.0;
+    }
     if asm.get("clashFilter").is_some_and(|c| jv::truthy(Some(c))) {
         return 4.0;
     }
@@ -909,6 +959,18 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
                 jv::set(&mut entry, k, x.clone());
             }
         }
+        if let Some(link) = crate::asm_links::read_link(p.get("link")) {
+            jv::set(&mut entry, "link", link);
+        }
+        // v5–17 part blocks whose own readers are not ported yet: kept verbatim so a save does not drop them
+        if let Some(b) = crate::asm_unload::read_box(p.get("box")) {
+            jv::set(&mut entry, "box", jv::nums(&b));
+        }
+        for k in ["cfg", "handedOf"] {
+            if let Some(v) = p.get(k).filter(|v| !v.is_null()) {
+                jv::set(&mut entry, k, v.clone());
+            }
+        }
         if let Some(ps) = asm.get_mut("parts") {
             jv::set(ps, pid, entry);
         }
@@ -928,12 +990,27 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
         }
         let id = take(i.get("id"), 'i')?;
         let nm = text(i.get("name"), 80);
-        let inst = jv::obj(vec![
+        let mut inst = jv::obj(vec![
             ("id", id.as_str().into()),
             ("part", pid.into()),
             ("name", (if nm.is_empty() { id.clone() } else { nm }).into()),
             ("place", Value::Array(jv::arr(i.get("place")).to_vec())),
         ]);
+        if let Some(sub) = i.get("sub").filter(|_| i.get("sub").is_some()) {
+            jv::set(&mut inst, "sub", sub.clone());
+        }
+        if let Some(color) = i
+            .get("color")
+            .and_then(Value::as_str)
+            .filter(|c| c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|ch| ch.is_ascii_hexdigit()))
+        {
+            jv::set(&mut inst, "color", color.into());
+        }
+        for k in ["hidden", "nopick", "unloaded"] {
+            if matches!(i.get(k), Some(Value::Bool(true))) {
+                jv::set(&mut inst, k, true.into());
+            }
+        }
         if let Some(a) = asm.get_mut("instances").and_then(Value::as_array_mut) {
             a.push(inst);
         }
@@ -953,6 +1030,12 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
         let Some(pl) = pl else { return Err(t("model.assembly.file.joint_no_face", &[])) };
         let plane = readers::read_plane(Some(pl), &ctx, false).map_err(|_| t("model.assembly.file.joint_bad_face", &[]))?;
         let mut out = jv::obj(vec![("inst", e.get("inst").cloned().unwrap_or(Value::Null)), ("plane", plane)]);
+        if let Some(p2) = e.get("plane2").filter(|_| e.get("plane2").is_some()) {
+            let pl2 = p2.get("plane").filter(|p| jv::truthy(Some(p)) && jv::is_obj_like(Some(p)));
+            let Some(pl2) = pl2 else { return Err(t("model.assembly.file.joint_bad_face", &[])) };
+            let plane2 = readers::read_plane(Some(pl2), &ctx, false).map_err(|_| t("model.assembly.file.joint_bad_face", &[]))?;
+            jv::set(&mut out, "plane2", plane2);
+        }
         if let Some(ax) = e.get("axis").filter(|a| jv::truthy(Some(a))) {
             let feat_ok = ax.get("feature").map(|f| crate::re::feature_id(&js::string_of(Some(f)))).unwrap_or(false);
             let idx = ax.get("index");
@@ -965,6 +1048,15 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
                 jv::set(&mut a2, "index", ix.clone());
             }
             jv::set(&mut out, "axis", a2);
+        }
+        if let Some(at) = e.get("at").filter(|_| e.get("at").is_some())
+            && out.get("axis").is_none()
+        {
+            let ok = at.as_array().is_some_and(|a| a.len() == 3 && a.iter().all(|x| jv::as_num(Some(x)).is_some()));
+            if !ok {
+                return Err(t("model.assembly.file.joint_bad_axis", &[]));
+            }
+            jv::set(&mut out, "at", at.clone());
         }
         Ok(out)
     };
@@ -1010,6 +1102,15 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
         {
             jv::set(&mut jj, "limits", lim);
         }
+        if let Some(rest) = jt.get("rest").filter(|r| !r.is_null()) {
+            jv::set(&mut jj, "rest", rest.clone());
+            if matches!(jt.get("restReturn"), Some(Value::Bool(true))) {
+                jv::set(&mut jj, "restReturn", true.into());
+            }
+        }
+        if let Some(sub) = jt.get("sub").filter(|_| jt.get("sub").is_some()) {
+            jv::set(&mut jj, "sub", sub.clone());
+        }
         if let Some(a) = asm.get_mut("joints").and_then(Value::as_array_mut) {
             a.push(jj);
         }
@@ -1018,6 +1119,76 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
     jv::set(&mut asm, "views", views);
     if let Some(cf) = read_clash_filter(j.get("clashFilter"), &inst_ids)? {
         jv::set(&mut asm, "clashFilter", cf);
+    }
+    let ids: Vec<String> = inst_ids.iter().cloned().collect();
+    if let Some(cs) = crate::asm_contact::read_contact(j.get("contactStudy"), &ids) {
+        jv::set(&mut asm, "contactStudy", cs);
+    }
+    if let Some(cg) = crate::asm_clearance::read_clearance(j.get("clearance"), &ids) {
+        jv::set(&mut asm, "clearance", cg);
+    }
+    let sets = crate::asm_contactset::read_contact_sets(j.get("contactSets"), &inst_ids);
+    if !sets.is_empty() {
+        jv::set(&mut asm, "contactSets", Value::Array(sets));
+    }
+    let joint_ids: HashSet<String> = joints(&asm).iter().map(|j| jv::s(j, "id").to_string()).collect();
+    let groups = crate::asm_groups::read_groups(j.get("groups"), &asm, &mut take)?;
+    if !groups.is_empty() {
+        jv::set(&mut asm, "groups", Value::Array(groups));
+    }
+    let couplings = crate::asm_couple::read_couplings(j.get("couplings"), &asm, &mut take)?;
+    if !couplings.is_empty() {
+        jv::set(&mut asm, "couplings", Value::Array(couplings));
+        crate::asm_couple::apply_couplings(&mut asm);
+    }
+    let subs = crate::asm_sub::read_subs(j.get("subs"), &asm, &mut take)?;
+    if !subs.is_empty() {
+        jv::set(&mut asm, "subs", Value::Array(subs));
+    }
+    let states = crate::asm_states::read_states(j.get("states"), &inst_ids, &joint_ids, &mut take)?;
+    if !states.is_empty() {
+        jv::set(&mut asm, "states", Value::Array(states));
+    }
+    if let Some(nm) = crate::asm_numbering::read_numbering(j.get("numbering")) {
+        jv::set(&mut asm, "numbering", nm);
+    }
+    if let Some(u) = crate::drawing_units::read_units(j.get("measureUnits")) {
+        jv::set(&mut asm, "measureUnits", u.to_json());
+    }
+    if let Some(prt) = {
+        let ids: HashSet<String> = asm.get("parts").and_then(Value::as_object).map(|o| o.keys().cloned().collect()).unwrap_or_default();
+        crate::asm_print::read_print(j.get("print"), Some(&ids))
+    } {
+        jv::set(&mut asm, "print", prt);
+    }
+    if let Some(pck) = {
+        let ids: HashSet<String> = asm.get("parts").and_then(Value::as_object).map(|o| o.keys().cloned().collect()).unwrap_or_default();
+        crate::asm_pack::read_pack(j.get("pack"), Some(&ids))
+    } {
+        jv::set(&mut asm, "pack", pck);
+    }
+    // The 0.12–0.14 blocks whose own readers are not ported yet (grids, patterns, mirrors, hole sets, print / pack,
+    // numbering, templates, stackups, stock / laser, motion, drawing, traces, pins, notes, saved views, measure units):
+    // kept verbatim so a save keeps them; their checking and the behaviours that use them stay open.
+    for k in [
+        "grids",
+        "savedViews",
+        "patterns",
+        "mirrors",
+        "holeSets",
+        "codeTemplates",
+        "stackups",
+        "stock",
+        "laser",
+        "motion",
+        "drawing",
+        "traces",
+        "pins",
+        "notes",
+    ] {
+        if let Some(v) = j.get(k).filter(|v| !v.is_null() && jv::truthy(Some(v))) {
+            jv::set(&mut asm, k, v.clone());
+        }
     }
     jv::set(&mut asm, "seq", jv::num(max_n + 1.0));
     let fv = file_version(&asm);
@@ -1057,6 +1228,108 @@ mod tests {
         assert!(problems.is_empty());
         let back = read_assembly(&Value::String(to_json(&a))).expect("reads back");
         assert_eq!(jv::arr(back.get("joints")).len(), 1);
+        // a file written by 0.14 (version 17) is accepted
+        let mut raw17 = a.clone();
+        jv::set(&mut raw17, "version", 17.into());
+        assert!(read_assembly(&raw17).is_ok());
         assert!(read_assembly(&Value::String("{\"format\":\"partcraft-assembly\",\"version\":2,\"parts\":[1]}".into())).is_err());
+    }
+
+    #[test]
+    fn clearance_contact_study_and_links_survive_a_read() {
+        let pt = part::new_part("Plate");
+        let mut a = new_assembly("A");
+        let i1 = insert_part(&mut a, Some(&pt), None, None).expect("inserted");
+        let pid = js::str_of(i1.get("part"));
+        let i2 = insert_part(&mut a, None, None, Some(&pid)).expect("second");
+        let iid = |i: &Value| js::str_of(i.get("id"));
+        jv::set(&mut a, "clearance", serde_json::json!({"gap": 0.5, "pairs": [{"a": iid(&i1), "b": iid(&i2), "gap": 0.2}]}));
+        jv::set(&mut a, "patterns", serde_json::json!([{"kind": "linear", "count": 2, "ids": [iid(&i2)]}]));
+        jv::set(&mut a, "contactSets", serde_json::json!([{"id": "c1", "name": "Set", "parts": [iid(&i1), iid(&i2)], "on": true}]));
+        jv::set(
+            &mut a,
+            "contactStudy",
+            serde_json::json!({"steps": 12, "Et": null, "tol": 1e-6,
+            "pairs": [{"id": "p1", "type": "bonded", "a": {"inst": iid(&i1), "faces": []}, "b": {"inst": iid(&i2), "faces": []}, "factor": 5}]}),
+        );
+        if let Some(pe) = a.get_mut("parts").and_then(|p| p.get_mut(&pid)) {
+            jv::set(pe, "link", serde_json::json!({"file": "plate.partcraft", "hash": "0123456789abcdef", "size": 12}));
+        }
+        let raw = Value::String(to_json(&a));
+        let back = read_assembly(&raw).expect("reads back");
+        assert_eq!(back.get("clearance"), Some(&serde_json::json!({"gap": 0.5, "pairs": [{"a": iid(&i1), "b": iid(&i2), "gap": 0.2}]})));
+        // the version ladder sees the chosen pairs (11) and the unported pattern block stays verbatim
+        assert_eq!(file_version(&back), 11.0);
+        assert_eq!(back.get("patterns"), Some(&serde_json::json!([{"kind": "linear", "count": 2, "ids": [iid(&i2)]}])));
+        assert_eq!(back.get("contactSets").and_then(|c| c.get(0)).and_then(|c| c.get("name")).and_then(Value::as_str), Some("Set"));
+        assert_eq!(back.get("version").and_then(Value::as_f64), Some(11.0));
+        assert_eq!(back.get("contactStudy").and_then(|c| c.get("steps")).and_then(Value::as_f64), Some(12.0));
+        assert_eq!(
+            back.get("parts").and_then(|p| p.get(&pid)).and_then(|p| p.get("link")).and_then(|l| l.get("file")).and_then(Value::as_str),
+            Some("plate.partcraft")
+        );
+    }
+
+    #[test]
+    fn groups_and_couplings_read_through_their_readers_with_refusals() {
+        let ident = jv::nums(&v::translation([0.0, 0.0, 0.0]));
+        let part = part::new_part("A");
+        let plane = serde_json::json!({"kind": "base", "name": "top"});
+        let raw = serde_json::json!({
+            "format": "partcraft-assembly", "version": 11, "name": "Top",
+            "parts": {"p1": {"name": "A", "part": part}},
+            "instances": [
+                {"id":"i1","part":"p1","name":"A","place": ident},
+                {"id":"i2","part":"p1","name":"B","place": ident}
+            ],
+            "joints": [
+                {"id":"j1","type":"revolute","name":"J1","a":{"inst":"i1","plane": plane},"b":{"inst":"i2","plane": plane},"angle":30},
+                {"id":"j2","type":"revolute","name":"J2","a":{"inst":"i1","plane": plane},"b":{"inst":"i2","plane": plane},"angle":0}
+            ],
+            "groups": [{"id":"k1","name":"Body","parts":["i1","i2"],"rel":{"i2": ident}}],
+            "couplings": [{"id":"c1","name":"Gear","type":"gear","za":20,"zb":40,"driver":{"joint":"j1","key":"angle"},"driven":{"joint":"j2","key":"angle"},"phase":0}],
+            "measureUnits": {"unit":"in","style":"fraction","step":16},
+            "print": {"bed":[200,200],"gap":3,"copies":"one","parts":{"p1":{"down":[0,0,0.8],"turns":6,"skip":true}}},
+            "pack": {"box":[180,180,120],"gap":1.5,"turn":"up","counts":{"p1":2}}
+        });
+        let back = read_assembly(&Value::String(jv::stringify(&raw))).expect("reads back");
+        assert_eq!(jv::arr(back.get("groups")).len(), 1);
+        assert_eq!(jv::arr(back.get("groups")).get(0).and_then(|g| g.get("name")).and_then(Value::as_str), Some("Body"));
+        assert_eq!(jv::arr(back.get("couplings")).len(), 1);
+        assert_eq!(back.get("measureUnits"), Some(&serde_json::json!({"unit":"in","style":"fraction","step":16})));
+        let pck = back.get("pack").cloned().unwrap_or(Value::Null);
+        assert_eq!(jv::s(&pck, "turn"), "up");
+        assert_eq!(pck.get("counts").and_then(|c| c.get("p1")).and_then(Value::as_f64), Some(2.0));
+        let prt = back.get("print").cloned().unwrap_or(Value::Null);
+        assert_eq!(jv::arr(prt.get("bed")).len(), 2);
+        assert_eq!(jv::s(&prt, "copies"), "one");
+        assert!(jv::truthy(prt.get("parts").and_then(|p| p.get("p1")).and_then(|p| p.get("skip"))));
+        let mut bad_p = raw.clone();
+        jv::set(&mut bad_p, "print", serde_json::json!("x"));
+        let bp = read_assembly(&Value::String(jv::stringify(&bad_p))).expect("print string ignored");
+        assert!(bp.get("print").is_none());
+        let mut bad_u = raw.clone();
+        jv::set(&mut bad_u, "measureUnits", serde_json::json!({"unit":"furlong"}));
+        assert!(read_assembly(&Value::String(jv::stringify(&bad_u))).is_ok());
+        // the driven joint is written at once: 30 deg × (−20/40) = −15
+        assert_eq!(jv::arr(back.get("joints")).get(1).and_then(|j| j.get("angle")).and_then(Value::as_f64), Some(-15.0));
+        // a group on a missing instance and a coupling whose units do not fit are refused
+        let mut bad_g = raw.clone();
+        jv::set(&mut bad_g, "groups", serde_json::json!([{"id":"k1","name":"B","parts":["i1","i9"],"rel":{"i9": ident}}]));
+        assert!(read_assembly(&Value::String(jv::stringify(&bad_g))).is_err());
+        let mut bad_c = raw.clone();
+        jv::set(
+            &mut bad_c,
+            "couplings",
+            serde_json::json!([{"id":"c1","type":"gear","za":20,"zb":40,"driver":{"joint":"j1","key":"angle"},"driven":{"joint":"j2","key":"offset"},"phase":0}]),
+        );
+        assert!(read_assembly(&Value::String(jv::stringify(&bad_c))).is_err());
+        let mut sub_c = raw.clone();
+        jv::set(
+            &mut sub_c,
+            "couplings",
+            serde_json::json!([{"id":"c1","type":"rack","diameter":100,"driver":{"joint":"j1","key":"angle"},"driven":{"joint":"j2","key":"angle"},"phase":0}]),
+        );
+        assert!(read_assembly(&Value::String(jv::stringify(&sub_c))).is_err());
     }
 }

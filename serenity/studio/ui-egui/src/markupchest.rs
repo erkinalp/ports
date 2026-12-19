@@ -38,6 +38,16 @@ impl MarkupTools {
         }
         o.insert("stamp".into(), json!(self.stamp));
         o.insert("countLabel".into(), json!(self.count_label));
+        o.insert("arcMethod".into(), json!(self.arc_method));
+        o.insert("markColor".into(), json!(self.mark_color));
+        o.insert("weight".into(), json!(self.weight));
+        o.insert("pasteAt".into(), json!(self.paste_at));
+        o.insert("selDrag".into(), json!(self.sel_drag));
+        o.insert("contrast".into(), json!(self.contrast));
+        o.insert("pageMode".into(), json!(self.page_mode));
+        if let Some(stored) = self.unit_prefs.stored() {
+            o.insert("units".into(), serde_json::from_str::<Value>(&stored).unwrap_or(Value::Null));
+        }
         let styles: Map<String, Value> = self.styles.iter().map(|(k, v)| (k.clone(), Value::Object(v.clone()))).collect();
         o.insert("styles".into(), Value::Object(styles));
         Value::Object(o)
@@ -67,6 +77,39 @@ impl MarkupTools {
         }
         if let Some(s) = v.get("countLabel").and_then(Value::as_str) {
             self.count_label = s.chars().take(60).collect();
+        }
+        if let Some(m) = v.get("arcMethod").and_then(Value::as_str)
+            && cc_markup::arc_tool::ARC_METHODS.contains(&m)
+        {
+            self.arc_method = m.to_string();
+        }
+        if let Some(c) = v.get("markColor").and_then(Value::as_str) {
+            if c.is_empty() {
+                self.mark_color.clear();
+            } else if cc_markup::js::is_hex_color(c) && c.to_ascii_lowercase() != "#d0021b" {
+                self.mark_color = c.to_ascii_lowercase();
+            }
+        }
+        if let Some(w) = v.get("weight").and_then(Value::as_str).filter(|w| cc_markup::markupsettings::WEIGHTS.iter().any(|(k, _)| k == w))
+        {
+            self.weight = w.to_string();
+        }
+        if matches!(v.get("pasteAt").and_then(Value::as_str), Some("pointer" | "offset")) {
+            self.paste_at = v.get("pasteAt").and_then(Value::as_str).unwrap_or("pointer").to_string();
+        }
+        if let Some(d) = v.get("selDrag").and_then(Value::as_str).filter(|d| cc_markup::markupsettings::SEL_DRAG.contains(d)) {
+            self.sel_drag = d.to_string();
+        }
+        if let Some(c) =
+            v.get("contrast").and_then(Value::as_str).filter(|c| cc_markup::markupsettings::CONTRAST.iter().any(|(k, _)| k == c))
+        {
+            self.contrast = c.to_string();
+        }
+        if matches!(v.get("pageMode").and_then(Value::as_str), Some("tabs" | "scroll")) {
+            self.page_mode = v.get("pageMode").and_then(Value::as_str).unwrap_or("tabs").to_string();
+        }
+        if let Some(u) = v.get("units") {
+            self.unit_prefs = cc_markup::unitprefs::UnitPrefs::from_stored(Some(&u.to_string()));
         }
         if let Some(st) = v.get("styles").and_then(Value::as_object) {
             for (k, s) in st {

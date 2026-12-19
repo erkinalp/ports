@@ -102,6 +102,8 @@ fn inst_eq(a: &Inst, b: &Inst) -> bool {
         && opt_text(&a.color) == opt_text(&b.color)
         && a.hidden == b.hidden
         && opt_text(&a.tag) == opt_text(&b.tag)
+        && opt_text(&a.ifc_class) == opt_text(&b.ifc_class)
+        && opt_text(&a.ifc_status) == opt_text(&b.ifc_status)
         && match (&a.rule, &b.rule) {
             (None, None) => true,
             (Some(x), Some(y)) => rule_eq(x, y),

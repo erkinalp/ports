@@ -303,7 +303,7 @@ pub fn add_constraint(doc: &mut Doc, tr: &Tr, typ: &str, refs: &[Ref], o: &AddOp
             return Ok(fail(err.message));
         }
         let name = c.name().unwrap_or_default().to_string();
-        prm.vars.push(params::Var { name: name.clone(), expr: e, note: None });
+        prm.vars.push(params::Var { name: name.clone(), expr: e, note: None, ..params::Var::default() });
         prm.links.push(params::Link { target: target_key(&c), expr: name });
     }
     let mut cs = cons(doc).to_vec();

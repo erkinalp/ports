@@ -24,11 +24,22 @@ pub struct McSet {
     pub collide: bool,
     /// "cube" | "axes" | "none"
     pub corner: String,
+    /// ModelCraft's dialog settings and My shapes kept with the settings (the JS localStorage keys): an object of
+    /// optional values, carried through settings.json as `modelcraft.extras`.
+    pub extras: Value,
 }
 
 impl Default for McSet {
     fn default() -> Self {
-        McSet { keys: "sketchup".into(), scroll: "auto".into(), touch2: "pan".into(), snap: true, collide: true, corner: "cube".into() }
+        McSet {
+            keys: "sketchup".into(),
+            scroll: "auto".into(),
+            touch2: "pan".into(),
+            snap: true,
+            collide: true,
+            corner: "cube".into(),
+            extras: Value::Null,
+        }
     }
 }
 
@@ -39,14 +50,18 @@ const CORNERS: [&str; 3] = ["cube", "axes", "none"];
 impl McSet {
     /// As modelcraft.js stores them.
     pub fn json(&self) -> Value {
-        json!({
+        let mut j = json!({
             "keys": self.keys,
             "scroll": self.scroll,
             "touch2": self.touch2,
             "snap": self.snap,
             "collide": self.collide,
             "corner": self.corner,
-        })
+        });
+        if !self.extras.is_null() {
+            j["extras"] = self.extras.clone();
+        }
+        j
     }
 
     /// Read back with modelcraft.js's checks (anything else keeps the default).
@@ -71,6 +86,7 @@ impl McSet {
         if CORNERS.contains(&s("corner")) {
             self.corner = s("corner").to_string();
         }
+        self.extras = v.get("extras").cloned().unwrap_or(Value::Null);
     }
 
     /// One setting by its stored name (`keys=blender`, `snap=false` …).
@@ -108,6 +124,7 @@ impl UiApp {
             s.keys = mc.keys.clone();
             s.snap = mc.tools.snapping;
             s.collide = mc.tools.collide;
+            s.extras = mc.ui_prefs.clone();
         }
         s
     }
@@ -136,6 +153,7 @@ impl crate::modelcraft::ModelView {
         self.corner = s.corner.clone();
         self.scroll = s.scroll.clone();
         self.touch2 = s.touch2.clone();
+        self.ui_prefs = s.extras.clone();
     }
 }
 

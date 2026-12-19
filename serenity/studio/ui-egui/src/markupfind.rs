@@ -70,6 +70,10 @@ pub enum FDialog {
     Print { which: &'static str, pages: String, error: String },
     /// closeSet with unsaved markups
     Unsaved,
+    /// field-ui `removeSelected`'s question before removing a record
+    RecordRemove { title: String },
+    /// field-ui `askAuthor` before a new record: the dialog's words, the name typed and the check's message
+    AuthorPrompt { title: String, text: String, label: String, value: String, error: String },
 }
 
 /// The Find panel's state, the text read from each sheet, and the panels' open / closed state.
@@ -866,6 +870,60 @@ impl PdfView {
                 }
                 if !close {
                     self.fdlg = Some(FDialog::Columns { cols, choices, error });
+                }
+            }
+            FDialog::RecordRemove { title } => {
+                let mut yes = false;
+                crate::shell::Dialog::new(title.clone()).collapsible(false).resizable(false).show(ctx, |ui| {
+                    ui.label(t0("rec.remove.text"));
+                    crate::shell::foot(ui, |ui| {
+                        close = ui.add(crate::shell::Btn::new(t0("dlg.cancel"))).clicked();
+                        yes = ui.add(crate::shell::Btn::new(t0("rec.remove"))).clicked();
+                    });
+                });
+                if yes {
+                    self.field_remove();
+                    close = true;
+                }
+                if !close {
+                    self.fdlg = Some(FDialog::RecordRemove { title });
+                }
+            }
+            FDialog::AuthorPrompt { title, text, label, mut value, mut error } => {
+                let mut ok = false;
+                let mut later = false;
+                crate::shell::Dialog::new(title.clone()).collapsible(false).resizable(false).show(ctx, |ui| {
+                    ui.label(&text);
+                    ui.label(RichText::new(&label).small());
+                    ui.add(egui::TextEdit::singleline(&mut value).desired_width(260.0));
+                    if !error.is_empty() {
+                        ui.label(RichText::new(&error).small().color(tok.text_dim));
+                    }
+                    crate::shell::foot(ui, |ui| {
+                        later = ui.add(crate::shell::Btn::new(t0("dlg.author.later"))).clicked();
+                        ok = ui.add(crate::shell::Btn::primary(t0("dlg.save"))).clicked();
+                    });
+                });
+                if ok {
+                    let name: String = value.trim().chars().take(80).collect();
+                    if name.is_empty() {
+                        error = t0("dlg.author.need");
+                    } else {
+                        self.tools.author = name;
+                        close = true;
+                    }
+                }
+                if later {
+                    close = true;
+                }
+                if close {
+                    if let Some(typ) = self.field.pending_author.take() {
+                        self.field_new(&typ);
+                    } else if let Some(text) = self.field.pending_reply.take() {
+                        self.field_reply(&text);
+                    }
+                } else {
+                    self.fdlg = Some(FDialog::AuthorPrompt { title, text, label, value, error });
                 }
             }
         }

@@ -3,6 +3,14 @@
 //! their bars (swept disks along indexed poly curves), grids, materials and a "DetailCraft" property set. GlobalIds
 //! come from the model name + ids (cyrb128), so the same model gives the same file.
 
+#![allow(
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap
+)]
+
 use cc_detail::build::Built;
 use cc_detail::geom::{V3, add, cross, mul, norm, sub};
 use cc_detail::i18n::{F, t};
@@ -245,6 +253,64 @@ pub fn write_ifc(
         w.add(format!("IFCEXTRUDEDAREASOLID({profile},{ax},{dz},{})", r(depth)))
     };
     let rs = |v: &[f64]| v.iter().map(|x| r(*x)).collect::<Vec<_>>().join(",");
+    fn loop_pts_of(lp: &serde_json::Value) -> Vec<[f64; 3]> {
+        lp.as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|p| {
+                let a = p.as_array()?;
+                Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2).and_then(serde_json::Value::as_f64).unwrap_or(0.0)])
+            })
+            .collect()
+    }
+    fn loop_steps(loop_pts: &[[f64; 3]]) -> (Vec<[f64; 2]>, Vec<(usize, usize, bool)>) {
+        let mut pts: Vec<[f64; 2]> = Vec::new();
+        let mut idx: Vec<(usize, usize, bool)> = Vec::new();
+        let n = loop_pts.len();
+        for i in 0..n {
+            let a = loop_pts[i];
+            let b = loop_pts[(i + 1) % n];
+            let g = cc_detail::plate_shape::arc_of([a[0], a[1]], [b[0], b[1]], a[2]);
+            let i0 = pts.len() + 1;
+            pts.push([a[0], a[1]]);
+            match g {
+                None => idx.push((i0, 1, false)),
+                Some(g) => {
+                    let m = g.a0 + g.sweep / 2.0;
+                    pts.push([g.c[0] + g.r * cc_detail::js::cos(m), g.c[1] + g.r * cc_detail::js::sin(m)]);
+                    idx.push((i0, 2, true));
+                }
+            }
+        }
+        (pts, idx)
+    }
+    let loop_curve = |w: &mut Step, loop_pts: &[[f64; 3]]| -> String {
+        if !loop_pts.iter().any(|q| q[2] != 0.0) {
+            let pts: Vec<String> = loop_pts.iter().map(|q| w.pt(&[q[0], q[1]])).collect();
+            let mut all = pts.clone();
+            if let Some(first) = pts.first() {
+                all.push(first.clone());
+            }
+            return w.add(format!("IFCPOLYLINE(({}))", all.join(",")));
+        }
+        let (pts, idx) = loop_steps(loop_pts);
+        let n = pts.len();
+        let segs: Vec<String> = idx
+            .iter()
+            .map(|(i0, len, arc)| {
+                let ids: Vec<String> = (0..=*len)
+                    .map(|j| {
+                        let v = (i0.saturating_sub(1) + j) % n + 1;
+                        v.to_string()
+                    })
+                    .collect();
+                format!("{}(({}))", if *arc { "IFCARCINDEX" } else { "IFCLINEINDEX" }, ids.join(","))
+            })
+            .collect();
+        let list_pts: Vec<String> = pts.iter().map(|p| format!("({},{})", r(p[0]), r(p[1]))).collect();
+        let list = w.add(format!("IFCCARTESIANPOINTLIST2D(({}),$)", list_pts.join(",")));
+        w.add(format!("IFCINDEXEDPOLYCURVE({},({}),.F.)", list, segs.join(",")))
+    };
 
     let mut voids: Vec<(String, String, String)> = Vec::new();
     let mut materials: Vec<(String, Vec<String>)> = Vec::new();
@@ -266,23 +332,40 @@ pub fn write_ifc(
         let p = &part.profile;
         let pos = pos2(&mut w, 0.0, part.voff);
         let nm = s(&p.name);
-        let pd = match p.kind.as_str() {
-            "I" => w.add(format!(
-                "IFCISHAPEPROFILEDEF(.AREA.,{nm},{pos},{},{},$,$)",
-                rs(&[p.bf(), p.d(), p.tw(), p.tf()]),
-                if p.r() > 0.0 { r(p.r()) } else { "$".into() }
-            )),
-            "C" => w.add(format!("IFCUSHAPEPROFILEDEF(.AREA.,{nm},{pos},{},$,$,$)", rs(&[p.d(), p.bf(), p.tw(), p.tf()]))),
-            "L" => w.add(format!("IFCLSHAPEPROFILEDEF(.AREA.,{nm},{pos},{},$,$,$)", rs(&[p.b(), p.b(), p.t()]))),
-            "RHS" => w.add(format!(
-                "IFCRECTANGLEHOLLOWPROFILEDEF(.AREA.,{nm},{pos},{})",
-                rs(&[p.b(), p.h.unwrap_or(f64::NAN), p.t(), p.ri(), p.ro()])
-            )),
-            "CHS" => w.add(format!("IFCCIRCLEHOLLOWPROFILEDEF(.AREA.,{nm},{pos},{},{})", r(p.big_d() / 2.0), r(p.t()))),
-            "PL" => w.add(format!("IFCRECTANGLEPROFILEDEF(.AREA.,{nm},{pos},{},{})", r(p.b()), r(p.t()))),
-            k => return Err(t("ifcout.err.profile", &[("kind", F::from(k))])),
+        let solid = if let Some(o) = part.outline.clone() {
+            let outer = loop_pts_of(o.get("pts").unwrap_or(&serde_json::Value::Null));
+            let inner: Vec<&serde_json::Value> = o.get("inner").and_then(serde_json::Value::as_array).into_iter().flatten().collect();
+            let curve = loop_curve(&mut w, &outer);
+            let profile = if inner.is_empty() {
+                w.add(format!("IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,{nm},{curve})"))
+            } else {
+                let curves: Vec<String> = inner.iter().map(|lp| loop_curve(&mut w, &loop_pts_of(lp))).collect();
+                w.add(format!("IFCARBITRARYPROFILEDEFWITHVOIDS(.AREA.,{nm},{curve},({}))", curves.join(",")))
+            };
+            let p0 = w.pt(&[0.0, part.voff - p.t() / 2.0, 0.0]);
+            let a = w.dir(&[0.0, 1.0, 0.0]);
+            let b = w.dir(&[0.0, 0.0, 1.0]);
+            let ax = w.add(format!("IFCAXIS2PLACEMENT3D({p0},{a},{b})"));
+            w.add(format!("IFCEXTRUDEDAREASOLID({profile},{ax},{dz},{})", r(p.t())))
+        } else {
+            let pd = match p.kind.as_str() {
+                "I" => w.add(format!(
+                    "IFCISHAPEPROFILEDEF(.AREA.,{nm},{pos},{},{},$,$)",
+                    rs(&[p.bf(), p.d(), p.tw(), p.tf()]),
+                    if p.r() > 0.0 { r(p.r()) } else { "$".into() }
+                )),
+                "C" => w.add(format!("IFCUSHAPEPROFILEDEF(.AREA.,{nm},{pos},{},$,$,$)", rs(&[p.d(), p.bf(), p.tw(), p.tf()]))),
+                "L" => w.add(format!("IFCLSHAPEPROFILEDEF(.AREA.,{nm},{pos},{},$,$,$)", rs(&[p.b(), p.b(), p.t()]))),
+                "RHS" => w.add(format!(
+                    "IFCRECTANGLEHOLLOWPROFILEDEF(.AREA.,{nm},{pos},{})",
+                    rs(&[p.b(), p.h.unwrap_or(f64::NAN), p.t(), p.ri(), p.ro()])
+                )),
+                "CHS" => w.add(format!("IFCCIRCLEHOLLOWPROFILEDEF(.AREA.,{nm},{pos},{},{})", r(p.big_d() / 2.0), r(p.t()))),
+                "PL" => w.add(format!("IFCRECTANGLEPROFILEDEF(.AREA.,{nm},{pos},{},{})", r(p.b()), r(p.t()))),
+                k => return Err(t("ifcout.err.profile", &[("kind", F::from(k))])),
+            };
+            extrude(&mut w, &pd, part.length)
         };
-        let solid = extrude(&mut w, &pd, part.length);
         let mark = marks.part_mark(&part.id).unwrap_or("").to_string();
         let nm = match &part.name {
             Some(n) if !n.is_empty() => n.to_string(),
@@ -605,5 +688,29 @@ mod tests {
         assert_eq!(s("it's ★"), "'it''s \\X2\\2605\\X0\\'");
         assert_eq!(iso19(0.0), "1970-01-01T00:00:00");
         assert_eq!(iso19(1_791_633_600_000.0), "2026-10-10T12:00:00");
+    }
+    #[test]
+    fn shaped_plate_outline_export() {
+        use cc_detail::build::build;
+        use cc_detail::marks::mark_parts;
+        use cc_detail::model::{Model, starter_state};
+        let mut m = Model::new(starter_state("S"));
+        m.change("add", |tx| {
+            tx.add_member(Some(&serde_json::json!({
+                "type": "plate", "profile": "PL15x300", "material": "S275", "start": [100, 200, 300], "end": [700, 200, 300],
+                "outline": {
+                    "pts": [[0, -150], [600, -150], [600, 50, 0.41421356], [500, 150], [0, 150, -1], [0, -50]],
+                    "inner": [[[100, -50], [200, -50], [200, 40]], [[300, 0, 1], [420, 0, 1]]]
+                }
+            })))
+        })
+        .expect("add");
+        let b = build(&m.state).expect("build");
+        let marks = mark_parts(&b, 1.0, true);
+        let text = write_ifc(&m.state, &b, &marks, None, None, Some("S"), 0.0).expect("ifc");
+        assert!(text.contains("IFCARBITRARYPROFILEDEFWITHVOIDS"), "voids profile");
+        assert!(text.contains("IFCINDEXEDPOLYCURVE"), "arcs use indexed polycurve");
+        assert!(text.contains("IFCARCINDEX"), "arc segment");
+        assert!(text.contains("IFCLINEINDEX"), "line segment");
     }
 }

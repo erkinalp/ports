@@ -104,6 +104,7 @@ impl CadDlg {
             color: String::new(),
             source: Source::default(),
             label: None,
+            symbology: None,
         };
         cc_io_civil::gis_layers::use_choices(&layer, &l.features)
     }
@@ -423,6 +424,7 @@ impl CivilView {
                     color: LAYER_TOKENS.get(k % LAYER_TOKENS.len()).copied().unwrap_or("blue").to_string(),
                     source: Source { file: clean_str(&l.file, 200), format: "CAD".into(), crs: None },
                     label: None,
+                    symbology: None,
                 };
                 lsv.push(layer.j());
                 let feats: Vec<Feature> = l.features.clone();

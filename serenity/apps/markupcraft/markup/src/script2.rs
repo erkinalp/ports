@@ -111,6 +111,7 @@ fn sheet_ref(v: &Value) -> SheetRef {
             Value::Number(n) => Cell::N(n.as_f64().unwrap_or(f64::NAN)),
             v => Cell::S(s(Some(v))),
         }),
+        ..Default::default()
     }
 }
 

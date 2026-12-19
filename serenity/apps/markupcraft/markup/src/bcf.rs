@@ -5,7 +5,9 @@
 use crate::i18n::{Fill, t};
 use crate::js::{civil, ns, parse_date_in, str_to_number, to_fixed, to_iso_s};
 use crate::model::{Markup, STATUSES, TYPE_IDS, is_type, type_name};
+use crate::records::{Record, record_topic};
 use cc_clock::Zone;
+use serde_json::Value;
 
 // a const block: evaluated by the compiler (an overflow or bad index there fails the build, never a run)
 #[allow(clippy::indexing_slicing, clippy::arithmetic_side_effects)]
@@ -287,12 +289,28 @@ fn topic_type(k: &str) -> Option<&'static str> {
     })
 }
 
+/// A field record's BCF TopicType (`RECORD_TOPIC_TYPE`).
+fn record_topic_type(kind: &str) -> &'static str {
+    match kind {
+        "rfi" => "RFI",
+        "submittal" => "Submittal",
+        "log" => "Daily log",
+        _ => "Other",
+    }
+}
+
 /// `extensionsXsd()`.
 pub fn extensions_xsd() -> String {
     let enum_of =
         |vals: Vec<String>| vals.iter().map(|v| format!("\t\t\t\t<xs:enumeration value=\"{}\"/>", xml(v))).collect::<Vec<_>>().join("\n");
-    let types: Vec<String> = TYPE_IDS.iter().map(|k| topic_type(k).unwrap_or("").to_string()).collect();
-    let stats: Vec<String> = STATUSES.iter().map(|s| (*s).to_string()).collect();
+    let mut types: Vec<String> = TYPE_IDS.iter().map(|k| topic_type(k).unwrap_or("").to_string()).collect();
+    types.extend(["rfi", "submittal", "log"].iter().map(|k| record_topic_type(k).to_string()));
+    let mut stats: Vec<String> = STATUSES.iter().map(|s| (*s).to_string()).collect();
+    for s in crate::records::all_record_statuses() {
+        if !stats.iter().any(|x| x == s) {
+            stats.push(s.to_string());
+        }
+    }
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<xs:schema xmlns:xs=\"http://www.w3.org/2001/XMLSchema\">\n\t<xs:redefine schemaLocation=\"markup.xsd\">\n\t\t<xs:simpleType name=\"TopicType\">\n\t\t\t<xs:restriction base=\"TopicType\">\n{}\n\t\t\t</xs:restriction>\n\t\t</xs:simpleType>\n\t\t<xs:simpleType name=\"TopicStatus\">\n\t\t\t<xs:restriction base=\"TopicStatus\">\n{}\n\t\t\t</xs:restriction>\n\t\t</xs:simpleType>\n\t</xs:redefine>\n</xs:schema>\n",
         enum_of(types),
@@ -455,6 +473,136 @@ pub fn build_bcf(topics: &[Topic<'_>], project: &str, exported_ms: f64, now_ms: 
         }
     }
     (zip(&files, exported_ms, zone), topics.len())
+}
+
+/// One field record of an export (the data `bcf.js` gets in `t.record`, plus its sheet facts).
+#[derive(Debug, Clone)]
+pub struct RecordTopic<'a> {
+    pub record: &'a Record,
+    pub sheet_title: String,
+    pub file_name: String,
+    pub bbox: Option<[f64; 4]>,
+    pub png: Option<Vec<u8>>,
+}
+
+fn record_date_line(lines: &mut Vec<String>, tag: &str, value: &str, now_ms: f64, zone: Zone) {
+    lines.push(format!("\t\t<{tag}>{}</{tag}>", iso_date(value, now_ms, zone)));
+}
+
+/// `buildBcf` over field records (`field-ui.js` exportBcf, `bcf.js` recordTopicFiles). The files are the same
+/// bcf.version / project.bcfp / extensions.xsd preamble and one topic per record with its snapshot.
+pub fn build_record_bcf(records: &[RecordTopic<'_>], project: &str, exported_ms: f64, now_ms: f64, zone: Zone) -> (Vec<u8>, usize) {
+    let mut files: Vec<ZipFile> = Vec::new();
+    let f = |name: &str, s: String| ZipFile { name: name.to_string(), data: s.into_bytes() };
+    files.push(f(
+        "bcf.version",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Version VersionId=\"2.1\">\n\t<DetailedVersion>2.1</DetailedVersion>\n</Version>\n"
+            .into(),
+    ));
+    let pid = guid_for(&format!("project:{project}"));
+    files.push(f(
+        "project.bcfp",
+        format!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ProjectExtension>\n\t<Project ProjectId=\"{pid}\">\n\t\t<Name>{}</Name>\n\t</Project>\n\t<ExtensionSchema>extensions.xsd</ExtensionSchema>\n</ProjectExtension>\n",
+            xml(project)
+        ),
+    ));
+    files.push(f("extensions.xsd", extensions_xsd()));
+    let exported_iso = to_iso_s(exported_ms).or_else(|| to_iso_s(now_ms)).unwrap_or_default();
+    for (index, rt) in records.iter().enumerate() {
+        let r = rt.record;
+        let topic = record_topic(r, &rt.sheet_title, &rt.file_name);
+        let get = |k: &str| topic.get(k).and_then(Value::as_str).unwrap_or("");
+        let g = guid_for(&format!("topic:{}", r.id));
+        let vg = guid_for(&format!("viewpoint:{}", r.id));
+        let what = get("what");
+        let title_full = if rt.sheet_title.is_empty() {
+            what.to_string()
+        } else {
+            t("bcf.title.on", &[("what", Fill::S(what.to_string())), ("sheet", Fill::from(&rt.sheet_title))])
+        };
+        let title = crate::js::slice16(&title_full, 250);
+        let mut lines: Vec<String> = vec!["<?xml version=\"1.0\" encoding=\"UTF-8\"?>".into(), "<Markup>".into()];
+        if !rt.file_name.is_empty() {
+            lines.push("\t<Header>".into());
+            lines.push("\t\t<File isExternal=\"true\">".into());
+            lines.push(format!("\t\t\t<Filename>{}</Filename>", xml(&rt.file_name)));
+            lines.push(format!("\t\t\t<Date>{exported_iso}</Date>"));
+            lines.push("\t\t</File>".into());
+            lines.push("\t</Header>".into());
+        }
+        lines.push(format!("\t<Topic Guid=\"{g}\" TopicType=\"{}\" TopicStatus=\"{}\">", xml(record_topic_type(&r.typ)), xml(&r.status)));
+        lines.push(format!("\t\t<Title>{}</Title>", xml(&title)));
+        lines.push(format!("\t\t<Index>{}</Index>", index.saturating_add(1)));
+        if let Some(labels) = topic.get("labels").and_then(Value::as_array) {
+            for l in labels.iter().filter_map(Value::as_str) {
+                lines.push(format!("\t\t<Labels>{}</Labels>", xml(l)));
+            }
+        }
+        record_date_line(&mut lines, "CreationDate", &r.created, now_ms, zone);
+        let author = if r.author.is_empty() { "Unknown" } else { r.author.as_str() };
+        lines.push(format!("\t\t<CreationAuthor>{}</CreationAuthor>", xml(author)));
+        if !r.modified.is_empty() && r.modified != r.created {
+            record_date_line(&mut lines, "ModifiedDate", &r.modified, now_ms, zone);
+            lines.push(format!("\t\t<ModifiedAuthor>{}</ModifiedAuthor>", xml(author)));
+        }
+        let due = r.due.as_bytes();
+        if due.len() == 10 && due.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() }) {
+            lines.push(format!("\t\t<DueDate>{}T00:00:00Z</DueDate>", r.due));
+        }
+        if !r.assignee.is_empty() {
+            lines.push(format!("\t\t<AssignedTo>{}</AssignedTo>", xml(&r.assignee)));
+        }
+        let desc = get("description");
+        if !desc.is_empty() {
+            lines.push(format!("\t\t<Description>{}</Description>", xml(desc)));
+        }
+        lines.push("\t</Topic>".into());
+        if let Some(replies) = topic.get("replies").and_then(Value::as_array) {
+            for reply in replies {
+                let rid = reply.get("id").and_then(Value::as_str).unwrap_or("");
+                let cg = guid_for(&format!("comment:{}:{rid}", r.id));
+                let date = reply.get("date").and_then(Value::as_str).unwrap_or("");
+                let rauthor = reply.get("author").and_then(Value::as_str).unwrap_or("");
+                let text = reply.get("text").and_then(Value::as_str).unwrap_or("");
+                lines.push(format!("\t<Comment Guid=\"{cg}\">"));
+                record_date_line(&mut lines, "Date", date, now_ms, zone);
+                lines.push(format!("\t\t<Author>{}</Author>", xml(if rauthor.is_empty() { "Unknown" } else { rauthor })));
+                lines.push(format!("\t\t<Comment>{}</Comment>", xml(text)));
+                lines.push(format!("\t\t<Viewpoint Guid=\"{vg}\"/>"));
+                lines.push("\t</Comment>".into());
+            }
+        }
+        lines.push(format!("\t<Viewpoints Guid=\"{vg}\">"));
+        lines.push("\t\t<Viewpoint>viewpoint.bcfv</Viewpoint>".into());
+        if rt.png.is_some() {
+            lines.push("\t\t<Snapshot>snapshot.png</Snapshot>".into());
+        }
+        lines.push("\t\t<Index>0</Index>".into());
+        lines.push("\t</Viewpoints>".into());
+        lines.push("</Markup>".into());
+        files.push(f(&format!("{g}/markup.bcf"), format!("{}\n", lines.join("\n"))));
+        let b = rt.bbox.unwrap_or([0.0; 4]);
+        let k = 0.0254 / 72.0;
+        let cx = ((b[0] + b[2]) / 2.0) * k;
+        let cy = ((b[1] + b[3]) / 2.0) * k;
+        let span = crate::js::max(crate::js::max(b[2] - b[0], b[3] - b[1]), 36.0) * k;
+        let pt = |x: f64, y: f64, z: f64| format!("<X>{}</X><Y>{}</Y><Z>{}</Z>", fx6(x), fx6(y), fx6(z));
+        files.push(f(
+            &format!("{g}/viewpoint.bcfv"),
+            format!(
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<VisualizationInfo Guid=\"{vg}\">\n\t<OrthogonalCamera>\n\t\t<CameraViewPoint>{}</CameraViewPoint>\n\t\t<CameraDirection>{}</CameraDirection>\n\t\t<CameraUpVector>{}</CameraUpVector>\n\t\t<ViewToWorldScale>{}</ViewToWorldScale>\n\t</OrthogonalCamera>\n</VisualizationInfo>\n",
+                pt(cx, cy, 10.0),
+                pt(0.0, 0.0, -1.0),
+                pt(0.0, 1.0, 0.0),
+                fx6(span * 1.4)
+            ),
+        ));
+        if let Some(png) = &rt.png {
+            files.push(ZipFile { name: format!("{g}/snapshot.png"), data: png.clone() });
+        }
+    }
+    (zip(&files, exported_ms, zone), records.len())
 }
 
 #[cfg(test)]

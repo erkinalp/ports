@@ -19,18 +19,48 @@ pub struct Feature {
     pub id: Option<String>,
     pub name: String,
     pub pts: Vec<P3>,
+    /// the bulge of each point's segment to the next (0 = straight), featureline.js `pts[i].b`
+    pub bulges: Vec<f64>,
     pub closed: bool,
     pub use_: String,
     pub daylight: bool,
     pub cut: f64,
     pub fill: f64,
+    /// 0.12 CV.6: a free-text tag ("Pond 1"); absent when empty.
+    pub tag: Option<String>,
+    /// 0.13 FX.800: a construction element (never a breakline of a terrain or filter result).
+    pub construction: bool,
+    /// 0.12 CV.5: stroking interval; absent = the default, Some(0) = off.
+    pub stroke: Option<f64>,
 }
 impl J for Feature {
     fn j(&self) -> Value {
-        crate::jo! {
-            "id" => self.id, "name" => self.name, "pts" => self.pts, "closed" => self.closed, "use" => self.use_,
-            "daylight" => self.daylight, "cut" => self.cut, "fill" => self.fill,
+        let pts_v: Vec<Value> = self
+            .pts
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let b = self.bulges.get(i).copied().unwrap_or(0.0);
+                let mut o = Obj::new().set("x", p.x).set("y", p.y).set("z", p.z);
+                if b != 0.0 {
+                    o = o.set("b", b);
+                }
+                o.done()
+            })
+            .collect();
+        let mut o =
+            Obj::new().set("id", &self.id).set("name", &self.name).set("pts", pts_v).set("closed", self.closed).set("use", &self.use_);
+        if self.construction {
+            o = o.set("construction", true);
         }
+        o = o.set("daylight", self.daylight);
+        if let Some(sk) = self.stroke {
+            o = o.set("stroke", sk);
+        }
+        if let Some(t) = &self.tag {
+            o = o.set("tag", t);
+        }
+        o.set("cut", self.cut).set("fill", self.fill).done()
     }
 }
 /// A feature as given (trusted).
@@ -39,11 +69,15 @@ pub fn read_feature(o: &Value) -> Feature {
         id: o.get("id").and_then(Value::as_str).map(str::to_string),
         name: crate::js::string_or_empty(o.get("name")),
         pts: crate::geo::read_p3s(o.get("pts")),
+        bulges: o.get("pts").and_then(Value::as_array).map(|a| a.iter().map(|p| ok_bulge(fin(p.get("b")))).collect()).unwrap_or_default(),
         closed: o.get("closed") == Some(&Value::Bool(true)),
         use_: crate::js::string_or_empty(o.get("use")),
         daylight: o.get("daylight") == Some(&Value::Bool(true)),
         cut: crate::js::numf(o.get("cut")),
         fill: crate::js::numf(o.get("fill")),
+        tag: o.get("tag").and_then(Value::as_str).map(str::to_string),
+        construction: o.get("construction") == Some(&Value::Bool(true)),
+        stroke: o.get("stroke").and_then(Value::as_f64).filter(|v| v.is_finite() && *v >= 0.0 && *v < 1e6),
     }
 }
 
@@ -62,18 +96,22 @@ pub fn clean_feature(o: &Value, units: &str) -> Option<Feature> {
         return None;
     }
     let pts_v = o.get("pts")?.as_array()?;
-    let pts: Vec<P3> = pts_v
-        .iter()
-        .take(MAX_VERTICES)
-        .filter_map(|p| {
-            let x = fin(p.get("x"))?;
-            let y = fin(p.get("y"))?;
-            if !(x.abs() < 1e9 && y.abs() < 1e9) {
-                return None;
-            }
-            Some(P3 { x, y, z: fin(p.get("z")).filter(|z| z.abs() < 1e6).unwrap_or(0.0) })
-        })
-        .collect();
+    let mut pts: Vec<P3> = Vec::new();
+    let mut bulges: Vec<f64> = Vec::new();
+    for p in pts_v.iter().take(MAX_VERTICES) {
+        let (Some(x), Some(y)) = (fin(p.get("x")), fin(p.get("y"))) else { continue };
+        if !(x.abs() < 1e9 && y.abs() < 1e9) {
+            continue;
+        }
+        pts.push(P3 { x, y, z: fin(p.get("z")).filter(|z| z.abs() < 1e6).unwrap_or(0.0) });
+        bulges.push(ok_bulge(fin(p.get("b"))));
+    }
+    // the last vertex of an open line has no segment: no bulge (featureline.js clean)
+    if o.get("closed") != Some(&Value::Bool(true))
+        && let Some(l) = bulges.last_mut()
+    {
+        *l = 0.0;
+    }
     if pts.len() < 2 {
         return None;
     }
@@ -89,11 +127,19 @@ pub fn clean_feature(o: &Value, units: &str) -> Option<Feature> {
         id: id_ok.then_some(id_s),
         name: if name.is_empty() { tr!("toolbar.feature") } else { name },
         pts,
+        bulges,
         closed,
-        use_: o.get("use").and_then(Value::as_str).filter(|u| USES.contains(u)).unwrap_or(d.0).to_string(),
+        use_: if o.get("construction") == Some(&Value::Bool(true)) {
+            "off".to_string()
+        } else {
+            o.get("use").and_then(Value::as_str).filter(|u| USES.contains(u)).unwrap_or(d.0).to_string()
+        },
         daylight: o.get("daylight") == Some(&Value::Bool(true)),
         cut: fin(o.get("cut")).filter(|&c| c > 0.0 && c < 1000.0).unwrap_or(d.2),
         fill: fin(o.get("fill")).filter(|&c| c > 0.0 && c < 1000.0).unwrap_or(d.3),
+        tag: o.get("tag").and_then(Value::as_str).map(|t| slice16(trim(&strip_controls(t, " ")), 120)).filter(|t| !t.is_empty()),
+        construction: o.get("construction") == Some(&Value::Bool(true)),
+        stroke: o.get("stroke").and_then(Value::as_f64).filter(|v| v.is_finite() && *v >= 0.0 && *v < 1e6),
     })
 }
 
@@ -111,7 +157,9 @@ pub fn stations(f: &Feature) -> Vec<f64> {
     let m = if f.closed { n } else { n.saturating_sub(1) };
     for i in 0..m {
         let prev = out.get(i).copied().unwrap_or(f64::NAN);
-        out.push(prev + seg_len(&pt(f, i), &pt(f, (i + 1) % n)));
+        let (a, b) = (pt(f, i), pt(f, (i + 1) % n));
+        let len = arc_of(a, b, f.bulges.get(i).copied().unwrap_or(0.0)).map_or_else(|| seg_len(&a, &b), |a| a.l);
+        out.push(prev + len);
     }
     out
 }
@@ -291,7 +339,7 @@ pub fn feature_breaklines(features: &[Feature], use_: &str) -> Vec<(Breakline, O
 /// A closed design feature line as a grading item.
 pub enum FeatureItem {
     /// with daylight: a sloped pad (z = the vertices' mean)
-    Pad(Pad),
+    Pad(Box<Pad>),
     /// without: the outline itself is the region and its edge the breakline
     Outline(Vec<P3>),
 }
@@ -303,14 +351,14 @@ pub fn feature_item(f: &Feature) -> Option<FeatureItem> {
     let pts = f.pts.clone();
     let z = pts.iter().fold(0.0, |s, p| s + p.z) / pts.len() as f64;
     if f.daylight {
-        return Some(FeatureItem::Pad(Pad {
+        return Some(FeatureItem::Pad(Box::new(Pad {
             pts: pts.iter().map(|p| PZ { x: p.x, y: p.y, z: Some(p.z) }).collect(),
             z,
             cut: f.cut,
             fill: f.fill,
             name: f.name.clone(),
             ..Pad::default()
-        }));
+        })));
     }
     Some(FeatureItem::Outline(pts))
 }
@@ -326,6 +374,7 @@ pub fn outline_patch(name: &str, pts: &[P3]) -> Patch {
         points: Vec::new(),
         breaklines: vec![Breakline { name: name.to_string(), pts: bl, from_group: false }],
         info: crate::jo! { "poly" => pts.to_vec() },
+        ..Patch::default()
     }
 }
 
@@ -558,6 +607,131 @@ pub fn grade_overlay(
             placed.push(q);
             out.push(crate::jo! { "kind" => "elev", "x" => q.0, "y" => q.1, "text" => to_fixed(round(p.z * 100.0) / 100.0, 2) });
         }
+    }
+    out
+}
+
+// ---- flattening and stroking (0.6 WL.24 / 0.12 CV.5). Arc bulges are not ported on Feature (the 0.5 Rust port has
+// straight vertices only); a straight segment is what these see.
+/// A flattened point: `v` is the vertex index at a real vertex, −1 at a hidden stroking point.
+#[derive(Clone, Copy, Debug)]
+pub struct FlatPt {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub v: i64,
+}
+
+/// `okBulge(b)`: a usable bulge, else 0 (finite, not zero, under 100).
+pub fn ok_bulge(b: Option<f64>) -> f64 {
+    b.filter(|v| v.is_finite() && *v != 0.0 && v.abs() < 100.0).unwrap_or(0.0)
+}
+
+/// `arcOf(a, b, bulge)`: the plan arc, + = curving left.
+#[derive(Clone, Copy, Debug)]
+pub struct Arc {
+    pub cx: f64,
+    pub cy: f64,
+    pub r: f64,
+    pub a0: f64,
+    pub sweep: f64,
+    pub l: f64,
+}
+
+pub fn arc_of(a: P3, b: P3, bulge: f64) -> Option<Arc> {
+    let bb = ok_bulge(Some(bulge));
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let c = hypot(dx, dy);
+    if bb == 0.0 || !(c > 1e-12) {
+        return None;
+    }
+    let k = (1.0 - bb * bb) / (4.0 * bb);
+    let cx = (a.x + b.x) / 2.0 - k * dy;
+    let cy = (a.y + b.y) / 2.0 + k * dx;
+    let r = c * (1.0 + bb * bb) / (4.0 * bb.abs());
+    let sweep = 4.0 * bb.atan();
+    Some(Arc { cx, cy, r, a0: (a.y - cy).atan2(a.x - cx), sweep, l: r * sweep.abs() })
+}
+
+fn arc_pieces(a: &Arc, tol: f64, max_deg: f64) -> usize {
+    let by_tol = if a.r > tol { 2.0 * (1.0 - tol / a.r).acos() } else { std::f64::consts::PI };
+    let step = by_tol.min(max_deg * std::f64::consts::PI / 180.0);
+    let n = (a.sweep.abs() / step - 1e-9).ceil();
+    if n.is_finite() { crate::js::usize_of(n.clamp(1.0, 720.0).ceil()).unwrap_or(1) } else { 1 }
+}
+
+/// `flatten(f)`: the line as straight pieces (a closed line ends back at its start).
+pub fn flatten_pts(pts: &[P3], closed: bool) -> Vec<FlatPt> {
+    flatten_pts_b(pts, &vec![0.0; pts.len()], closed)
+}
+
+fn flatten_pts_b(pts: &[P3], bulges: &[f64], closed: bool) -> Vec<FlatPt> {
+    let n = pts.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    let Some(&first) = pts.first() else { return Vec::new() };
+    let mut out = vec![FlatPt { x: first.x, y: first.y, z: first.z, v: 0 }];
+    let m = if closed { n } else { n - 1 };
+    for i in 0..m {
+        let j = (i + 1) % n;
+        let Some(&b) = pts.get(j) else { continue };
+        let a = *pts.get(i).unwrap_or(&first);
+        let bg = bulges.get(i).copied().unwrap_or(0.0);
+        if let Some(arc) = arc_of(a, b, bg) {
+            let k = arc_pieces(&arc, 0.01, 5.0);
+            for sidx in 1..k {
+                let th = arc.a0 + (arc.sweep * (sidx as f64)) / (k as f64);
+                let f = (sidx as f64) / (k as f64);
+                out.push(FlatPt { x: arc.cx + arc.r * th.cos(), y: arc.cy + arc.r * th.sin(), z: a.z + (b.z - a.z) * f, v: -1 });
+            }
+        }
+        out.push(FlatPt { x: b.x, y: b.y, z: b.z, v: i64::try_from(j).unwrap_or(0) });
+    }
+    out
+}
+
+/// `flatten(f)` of a Feature.
+pub fn flatten_feature(f: &Feature) -> Vec<FlatPt> {
+    flatten_pts_b(&f.pts, &f.bulges, f.closed)
+}
+
+/// `strokeDefault(units)`: 10 ft, or 3 m.
+pub fn stroke_default(units: &str) -> f64 {
+    if units == "m" { 3.0 } else { 10.0 }
+}
+
+/// `strokeOf(f, units, fallback)`.
+pub fn stroke_of(stroke: Option<f64>, units: &str, fallback: Option<f64>) -> f64 {
+    match stroke.filter(|s| *s >= 0.0) {
+        Some(s) => s,
+        None => fallback.filter(|s| *s >= 0.0).unwrap_or_else(|| stroke_default(units)),
+    }
+}
+
+const MAX_STROKE_PER_SEG: f64 = 20000.0;
+
+/// `stroked(f, interval)`: hidden vertices added along every straight segment longer than `interval`.
+pub fn stroked_pts(pts: &[P3], closed: bool, interval: f64) -> Vec<P3> {
+    let flat = flatten_pts(pts, closed);
+    if !(interval > 0.0) || flat.is_empty() {
+        return flat.iter().map(|p| P3 { x: p.x, y: p.y, z: p.z }).collect();
+    }
+    let n = pts.len();
+    let Some(&f0) = flat.first() else { return Vec::new() };
+    let mut out: Vec<P3> = vec![P3 { x: f0.x, y: f0.y, z: f0.z }];
+    for i in 1..flat.len() {
+        let (Some(&a), Some(&b)) = (flat.get(i - 1), flat.get(i)) else { continue };
+        if a.v >= 0 && b.v >= 0 && b.v == (a.v + 1).rem_euclid(i64::try_from(n.max(1)).unwrap_or(1)) {
+            let l = hypot(b.x - a.x, b.y - a.y);
+            let k = (l / interval - 1e-9).ceil().clamp(0.0, MAX_STROKE_PER_SEG);
+            let ku = crate::js::usize_of(k.max(0.0)).unwrap_or(0);
+            for s in 1..ku {
+                let u = s as f64 / k;
+                out.push(P3 { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u });
+            }
+        }
+        out.push(P3 { x: b.x, y: b.y, z: b.z });
     }
     out
 }

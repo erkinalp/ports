@@ -9,7 +9,7 @@ use crate::i18n::{F, t, t0};
 use crate::js::{Obj, acos, asin, atan2, fixed_num, max, max_of, min, min_of, num_to_string, round, sign};
 use crate::profiles::P;
 use crate::state::{Conn, Mem};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
@@ -21,7 +21,7 @@ const MAX_N: f64 = 10_001.0;
 pub fn defaults_of(kind: &str) -> Option<Value> {
     Some(match kind {
         "endplate" => {
-            serde_json::json!({ "tp": 20, "width": 180, "extTop": 0, "extBottom": 0, "boltD": 20, "hole": 22, "grade": "A325", "rows": 4, "pitch": 75, "gauge": 100, "allowance": 30, "weld": 8, "plateGrade": "A36" })
+            serde_json::json!({ "tp": 20, "width": 180, "extTop": 0, "extBottom": 0, "boltD": 20, "hole": 22, "grade": "A325", "rows": 4, "pitch": 75, "gauge": 100, "allowance": 30, "weld": 8, "plateGrade": "A36", "cstSides": 0, "cstT": 12, "cstWidth": 0, "cstClip": 20, "cstWeld": 6 })
         }
         "sheartab" => {
             serde_json::json!({ "tp": 10, "width": 115, "boltD": 20, "hole": 22, "grade": "A325", "rows": 3, "pitch": 75, "edge": 38, "ev": 0, "gap": 13, "eh": 65, "allowance": 30, "weld": 6, "plateGrade": "A36" })
@@ -46,6 +46,15 @@ pub fn defaults_ref(kind: &str) -> Option<&'static Value> {
         ["endplate", "sheartab", "baseplate", "splice", "gusset"].into_iter().filter_map(|k| defaults_of(k).map(|v| (k, v))).collect()
     });
     all.iter().find(|(k, _)| *k == kind).map(|(_, v)| v)
+}
+
+/// `stiffFull(cp)`: the full width of a column stiffener, from the web face to the flange tip, to 0.1 mm down.
+pub fn stiff_full(p: &P) -> f64 {
+    ((p.bf() - p.tw()) * 5.0 + 1e-9).floor() / 10.0
+}
+/// `maxStiffClip(w, L)`: largest clip of a column stiffener's corners at the web (half its width, a quarter of its length).
+pub fn max_stiff_clip(w: f64, l: f64) -> f64 {
+    min(w / 2.0, l / 4.0)
 }
 
 /// AISC Design Guide 1, 2nd ed., Table 2.3: [rod, hole, min. washer, min. washer thickness] (in).
@@ -104,6 +113,8 @@ pub struct PlateDraft {
     pub rotation: f64,
     pub attach_to: Option<String>,
     pub loose: bool,
+    /// a shaped plate's outline (`plate.js`): clipped column stiffeners carry one
+    pub outline: Option<Value>,
 }
 /// A hole in world space, for a member or a plate.
 #[derive(Clone, Debug)]
@@ -448,6 +459,101 @@ fn deg(a: f64) -> f64 {
 // builders
 
 /// `buildEndPlate(conn, ctx)`.
+fn column_stiffeners(
+    conn: &Conn,
+    p: &dyn Fn(&str) -> f64,
+    bb: &Draft,
+    cc: &Draft,
+    beam_top: f64,
+    problems: &mut Vec<String>,
+) -> (Vec<PlateDraft>, Vec<Weld>) {
+    let mut plates = Vec::new();
+    let mut welds = Vec::new();
+    let cp = &cc.profile;
+    let bp = &bb.profile;
+    let fc = &cc.frame;
+    let l = cp.d() - 2.0 * cp.tf();
+    let full = stiff_full(cp);
+    if !(l > 1.0) || !(full > 1.0) {
+        problems.push(t0("conn.warn.cst-small"));
+        return (plates, welds);
+    }
+    let mut w = if p("cstWidth") > 0.0 { (p("cstWidth") * 10.0 + 1e-9).floor() / 10.0 } else { full };
+    if w > full + 1e-6 {
+        problems.push(t("conn.warn.cst-width", &[("from", fs(w)), ("to", fs(full))]));
+        w = full;
+    }
+    let mut c = p("cstClip");
+    let c_max = max_stiff_clip(w, l);
+    if c > c_max + 1e-6 {
+        problems.push(t("conn.warn.cst-clip-max", &[("from", fs(c)), ("to", fs(c_max))]));
+        c = c_max;
+    } else if c > 0.0 && c < cp.r() - 1e-6 {
+        let to = min(cp.r(), c_max);
+        problems.push(t("conn.warn.cst-clip-min", &[("from", fs(c)), ("to", fs(to)), ("r", fs(cp.r()))]));
+        c = to;
+    }
+    if p("cstWeld") > p("cstT") + 1e-6 {
+        problems.push(t("conn.warn.cst-weld", &[("weld", fs(p("cstWeld"))), ("t", fs(p("cstT")))]));
+    }
+    let cv = norm([fc.v[0], fc.v[1], 0.0]);
+    let cu = norm([fc.u[0], fc.u[1], 0.0]);
+    let z0 = min(cc.m.start[2], cc.m.end[2]);
+    let z1 = max(cc.m.start[2], cc.m.end[2]);
+    let levels = [(beam_top - bp.tf() / 2.0, "t"), (beam_top - bp.d() + bp.tf() / 2.0, "b")];
+    let ax = [cc.m.start[0], cc.m.start[1]];
+    let sides: Vec<f64> = if p("cstSides") >= 2.0 { vec![1.0, -1.0] } else { vec![1.0] };
+    let tag = |lv: &str| t0(if lv == "t" { "conn.cst.top" } else { "conn.cst.bottom" });
+    for (li, (z, lv)) in levels.iter().enumerate() {
+        if z - p("cstT") / 2.0 < z0 - 1e-6 || z + p("cstT") / 2.0 > z1 + 1e-6 {
+            problems.push(t("conn.warn.cst-off", &[("at", F::S(tag(lv)))]));
+            continue;
+        }
+        for (si, sg) in sides.iter().enumerate() {
+            let mid = [ax[0] + cu[0] * sg * (cp.tw() / 2.0 + w / 2.0), ax[1] + cu[1] * sg * (cp.tw() / 2.0 + w / 2.0), *z];
+            let st = [mid[0] - cv[0] * l / 2.0, mid[1] - cv[1] * l / 2.0, *z];
+            let en = [mid[0] + cv[0] * l / 2.0, mid[1] + cv[1] * l / 2.0, *z];
+            let f0 = frame(st, en, 0.0);
+            let web_at_minus = dot(f0.u, cu) * sg > 0.0;
+            let hw = w / 2.0;
+            let outline = if c > 1e-6 {
+                let pts = if web_at_minus {
+                    json!([[0.0, -hw + c], [c, -hw], [l - c, -hw], [l, -hw + c], [l, hw], [0.0, hw]])
+                } else {
+                    json!([[0.0, -hw], [l, -hw], [l, hw - c], [l - c, hw], [c, hw], [0.0, hw - c]])
+                };
+                Some(json!({ "pts": pts }))
+            } else {
+                None
+            };
+            let key = format!("{}.cs{}", conn.id, li * 2 + si + 1);
+            plates.push(PlateDraft {
+                key: key.clone(),
+                role: t0("conn.role.col-stiffener"),
+                profile_name: format!("PL{}x{}", num1(p("cstT")), num1(w)),
+                material: conn.ps("plateGrade", "A36"),
+                start: st,
+                end: en,
+                rotation: 0.0,
+                attach_to: conn.column.clone(),
+                loose: false,
+                outline,
+            });
+            welds.push(Weld {
+                conn: Some(conn.id.clone()),
+                stair: None,
+                kind: "fillet",
+                size: p("cstWeld"),
+                between: [conn.column.clone().unwrap_or_default(), key],
+                length: 2.0 * (l - 2.0 * c) + 4.0 * (w - c),
+                r#where: t0("conn.weld.col-stiffener"),
+                all_round: false,
+            });
+        }
+    }
+    (plates, welds)
+}
+
 pub fn build_end_plate(conn: &Conn, parts: &Drafts) -> Made {
     let (Some(bb), Some(cc)) = (parts.get(conn.beam.as_deref()), parts.get(conn.column.as_deref())) else {
         return fail(vec![t0("conn.err.part-missing")]);
@@ -502,6 +608,7 @@ pub fn build_end_plate(conn: &Conn, parts: &Drafts) -> Made {
         rotation: rot,
         attach_to: conn.beam.clone(),
         loose: false,
+        outline: None,
     };
     let w = norm([away[1], -away[0], 0.0]);
     let zc = (z_bot + z_top) / 2.0;
@@ -587,20 +694,32 @@ pub fn build_end_plate(conn: &Conn, parts: &Drafts) -> Made {
         i += 1.0;
     }
     let beam = conn.beam.clone().unwrap_or_default();
+    let mut plates = vec![plate.clone()];
+    let mut welds = vec![Weld {
+        conn: Some(conn.id.clone()),
+        stair: None,
+        kind: "fillet",
+        size: p("weld"),
+        between: [beam.clone(), plate.key.clone()],
+        length: bp.perimeter,
+        r#where: t0("conn.weld.beam-end"),
+        all_round: true,
+    }];
+    let cst_sides = p("cstSides");
+    if cst_sides.is_finite() && cst_sides != 0.0 {
+        if on_web {
+            problems.push(t0("conn.warn.cst-web"));
+        } else {
+            let (cs_p, cs_w) = column_stiffeners(conn, &p, bb, cc, beam_top, &mut problems);
+            plates.extend(cs_p);
+            welds.extend(cs_w);
+        }
+    }
     Made {
         built: true,
         setbacks: vec![Setback { member: beam.clone(), end: conn.end.clone(), by: face_off + p("tp") }],
-        welds: vec![Weld {
-            conn: Some(conn.id.clone()),
-            stair: None,
-            kind: "fillet",
-            size: p("weld"),
-            between: [beam, plate.key.clone()],
-            length: bp.perimeter,
-            r#where: t0("conn.weld.beam-end"),
-            all_round: true,
-        }],
-        plates: vec![plate],
+        welds,
+        plates,
         holes,
         bolts,
         problems: uniq(problems),
@@ -680,6 +799,7 @@ pub fn build_shear_tab(conn: &Conn, parts: &Drafts) -> Made {
         rotation: rot,
         attach_to: conn.column.clone(),
         loose: false,
+        outline: None,
     };
     let (mut holes, mut bolts) = (Vec::new(), Vec::new());
     let grip = p("tp") + bp.tw();
@@ -778,6 +898,7 @@ pub fn build_base_plate(conn: &Conn, parts: &Drafts) -> Made {
         rotation: 0.0,
         attach_to: conn.column.clone(),
         loose: false,
+        outline: None,
     };
     let (mut holes, mut bolts) = (Vec::new(), Vec::new());
     let grout = crate::js::or(p("grout"), 0.0);
@@ -842,6 +963,7 @@ pub fn build_base_plate(conn: &Conn, parts: &Drafts) -> Made {
                 rotation: 90.0,
                 attach_to: conn.column.clone(),
                 loose: false,
+                outline: None,
             };
             welds.push(Weld {
                 conn: Some(conn.id.clone()),
@@ -872,6 +994,7 @@ pub fn build_base_plate(conn: &Conn, parts: &Drafts) -> Made {
             rotation: 90.0,
             attach_to: conn.column.clone(),
             loose: false,
+            outline: None,
         };
         welds.push(Weld {
             conn: Some(conn.id.clone()),
@@ -913,6 +1036,7 @@ pub fn build_base_plate(conn: &Conn, parts: &Drafts) -> Made {
                     rotation: 0.0,
                     attach_to: conn.column.clone(),
                     loose: true,
+                    outline: None,
                 };
                 holes.push(WHole { target: w.key.clone(), world: [c0[0], c0[1], z], face: "plate", d: p("rodD") + 25.4 / 16.0 });
                 plates.push(w);
@@ -1006,6 +1130,7 @@ pub fn build_splice(conn: &Conn, parts: &Drafts) -> Made {
                 rotation: rot,
                 attach_to: conn.a.clone(),
                 loose: false,
+                outline: None,
             });
             k
         };
@@ -1404,6 +1529,7 @@ pub fn build_gusset(conn: &Conn, parts: &Drafts, conns: &[Conn]) -> Made {
         rotation: rot,
         attach_to: conn.support.clone(),
         loose: false,
+        outline: None,
     }];
     welds.insert(
         0,
@@ -1427,5 +1553,133 @@ pub fn build_gusset(conn: &Conn, parts: &Drafts, conns: &[Conn]) -> Made {
         welds,
         problems: uniq(problems),
         info: Some(Obj::new().set("mode", if bolt_mode { "bolt" } else { "knife" }).set("setback", setback).done()),
+    }
+}
+
+#[cfg(test)]
+mod cst_tests {
+    use super::*;
+    use crate::build::build;
+    use crate::model::{Model, starter_state};
+    use crate::profiles::get_profile_str;
+    use serde_json::json;
+
+    fn joint(col: &str, beam: &str, extra: Value) -> (Model, String, String) {
+        let mut m = Model::new(starter_state("S"));
+        let c = m
+            .change("C", |tx| {
+                tx.add_member(Some(&json!({ "type": "column", "profile": col, "start": [0, 0, 0], "end": [0, 0, 6000], "rotation": 0 })))
+            })
+            .map(|v| v.as_str().unwrap_or("").to_string())
+            .expect("column");
+        let b = m
+            .change("B", |tx| {
+                tx.add_member(Some(&json!({ "type": "beam", "profile": beam, "start": [0, 0, 4000], "end": [6000, 0, 4000] })))
+            })
+            .map(|v| v.as_str().unwrap_or("").to_string())
+            .expect("beam");
+        let mut params = serde_json::Map::new();
+        if let Some(o) = extra.as_object() {
+            for (k, v) in o {
+                params.insert(k.clone(), v.clone());
+            }
+        }
+        let j = m
+            .change("EP", |tx| {
+                tx.add_connection(Some(
+                    &json!({ "type": "endplate", "beam": b.clone(), "end": "start", "column": c.clone(), "params": Value::Object(params) }),
+                ))
+            })
+            .map(|v| v.as_str().unwrap_or("").to_string())
+            .expect("conn");
+        (m, c, j)
+    }
+    fn near(a: f64, b: f64, tol: f64) -> bool {
+        (a - b).abs() <= tol
+    }
+
+    #[test]
+    fn column_flange_stiffeners() {
+        let cp = get_profile_str("W12x50", &[]).expect("W12x50");
+        let bp = get_profile_str("W16x26", &[]).expect("W16x26");
+        let l = cp.d() - 2.0 * cp.tf();
+        let full = stiff_full(&cp);
+        let (m, c, j) = joint("W12x50", "W16x26", json!({}));
+        let r = build(&m.state).expect("build");
+        assert_eq!(r.parts.iter().filter(|p| p.id.starts_with(&format!("{j}.cs"))).count(), 0);
+        let s = r.parts.iter().filter(|p| p.id.starts_with(&format!("{j}.cs"))).count();
+        assert_eq!(s, 0);
+        let _ = c;
+        let (m, c, j) = joint("W12x50", "W16x26", json!({ "cstSides": 2, "cstT": 12, "cstWidth": 0, "cstClip": 20, "cstWeld": 6 }));
+        let r = build(&m.state).expect("build");
+        let sp: Vec<_> = r.parts.iter().filter(|p| p.id.starts_with(&format!("{j}.cs"))).collect();
+        assert_eq!(sp.len(), 4);
+        assert!(sp.iter().all(|p| p.attach_to.as_deref() == Some(c.as_str())));
+        assert!(near(sp[0].length, l, 1e-6));
+        assert!(near(sp[0].profile.b(), full, 1e-9));
+        assert!(full <= (cp.bf() - cp.tw()) / 2.0 && (cp.bf() - cp.tw()) / 2.0 - full < 0.1);
+        let mut zs: Vec<f64> = sp.iter().map(|p| p.start[2]).collect();
+        zs.sort_by(|a, b| a.total_cmp(b));
+        assert!(near(zs[0], 4000.0 - bp.d() + bp.tf() / 2.0, 1e-6));
+        assert!(near(zs[3], 4000.0 - bp.tf() / 2.0, 1e-6));
+        let o = sp[0].outline.clone().expect("outline");
+        let area = crate::plate_shape::outline_area(&o);
+        assert!(near(area, full * l - 2.0 * (20.0 * 20.0 / 2.0), 1e-6));
+        assert!(near(sp[0].weight, area * 12.0 * 7850.0 * 1e-9, 1e-9));
+        let w = r.welds.iter().find(|x| x.between[1] == format!("{j}.cs1")).cloned().expect("weld");
+        assert!(near(w.length, 2.0 * (l - 40.0) + 4.0 * (full - 20.0), 1e-6));
+        let marks = crate::marks::mark_parts(&r, 1.0, true);
+        let uniq: std::collections::HashSet<Option<String>> = sp.iter().map(|p| marks.part_mark(&p.id).map(str::to_string)).collect();
+        assert_eq!(uniq.len(), 1);
+        let bom = crate::marks::bom_tables(&marks, &r.bolts);
+        let cm = marks.part_mark(&c).unwrap_or("").to_string();
+        assert!(bom.assemblies.iter().any(|a| a.get(1) == Some(&cm) && a.get(2).is_some_and(|s| s.matches("p1").count() == 4)));
+        // one side: two plates
+        let (m, _c, j) = joint("W12x50", "W16x26", json!({ "cstSides": 1 }));
+        let r = build(&m.state).expect("build");
+        assert_eq!(r.parts.iter().filter(|p| p.id.starts_with(&format!("{j}.cs"))).count(), 2);
+        // a width and clip that do not fit are changed and listed; no clip keeps a rectangle
+        let (m, _c, j) = joint("W12x50", "W16x26", json!({ "cstSides": 2, "cstWidth": 500, "cstClip": 200 }));
+        let r = build(&m.state).expect("build");
+        let sp: Vec<_> = r.parts.iter().filter(|p| p.id.starts_with(&format!("{j}.cs"))).collect();
+        assert!(near(sp[0].profile.b(), full, 1e-6));
+        let pr = r.problems.iter().filter(|p| p.r#ref.as_deref() == Some(j.as_str())).map(|p| p.text.clone()).collect::<Vec<_>>().join("|");
+        assert!(pr.contains("changed to") && pr.to_lowercase().contains("width"), "{pr}");
+        let c_max = max_stiff_clip(full, l);
+        let area2 = crate::plate_shape::outline_area(&sp[0].outline.clone().unwrap_or(Value::Null));
+        assert!(near(area2, full * l - 2.0 * (c_max * c_max / 2.0), 1e-6));
+        let (m, _c, _j) = joint("W12x50", "W16x26", json!({ "cstSides": 1, "cstClip": 2 }));
+        let r = build(&m.state).expect("build");
+        assert!(r.problems.iter().any(|p| p.text.to_lowercase().contains("fillet")));
+        let (m, _c, _j) = joint("W12x50", "W16x26", json!({ "cstSides": 1, "cstWidth": 60, "cstClip": 0 }));
+        let r = build(&m.state).expect("build");
+        let sp = r.parts.iter().find(|p| p.id.contains(".cs")).cloned().expect("stiff");
+        assert!(near(sp.profile.b(), 60.0, 1e-9));
+        assert!(sp.outline.is_none());
+        // to a column web: refused with a note, nothing added
+        let mut m = Model::new(starter_state("W"));
+        let c = m
+            .change("C", |tx| {
+                tx.add_member(Some(
+                    &json!({ "type": "column", "profile": "W12x50", "start": [0, 0, 0], "end": [0, 0, 6000], "rotation": 90 }),
+                ))
+            })
+            .map(|v| v.as_str().unwrap_or("").to_string())
+            .expect("col");
+        let b = m
+            .change("B", |tx| {
+                tx.add_member(Some(&json!({ "type": "beam", "profile": "W16x26", "start": [0, 0, 4000], "end": [6000, 0, 4000] })))
+            })
+            .map(|v| v.as_str().unwrap_or("").to_string())
+            .expect("beam");
+        let j = m
+            .change("EP", |tx| {
+                tx.add_connection(Some(&json!({ "type": "endplate", "beam": b, "end": "start", "column": c, "params": { "cstSides": 2 } })))
+            })
+            .map(|v| v.as_str().unwrap_or("").to_string())
+            .expect("conn");
+        let r = build(&m.state).expect("build");
+        assert_eq!(r.parts.iter().filter(|p| p.id.starts_with(&format!("{j}.cs"))).count(), 0);
+        assert!(r.problems.iter().any(|p| p.r#ref.as_deref() == Some(j.as_str()) && p.text.contains("flange only")));
     }
 }

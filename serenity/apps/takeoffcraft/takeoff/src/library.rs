@@ -207,7 +207,7 @@ fn read_unit(v: &str, ty: &str) -> Option<&'static str> {
     units_for(ty).iter().find(|u| sq2(&key(u)) == k || sq2(&key(&units::unit_label(u))) == k).copied()
 }
 fn type_of_unit(v: &str) -> Option<&'static str> {
-    TYPES.iter().find(|ty| read_unit(v, ty).is_some()).copied()
+    TYPES.iter().filter(|ty| **ty != "fixed").find(|ty| read_unit(v, ty).is_some()).copied()
 }
 
 /// `readLibraryCsv(text)` → entries and warnings.

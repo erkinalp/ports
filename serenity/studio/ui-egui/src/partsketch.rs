@@ -50,6 +50,7 @@ pub const TOOLS: &[(&str, &str)] = &[
     ("mirror", "ui.tb.sketchmenu.tool_mirror"),
     ("polygon", "ui.tb.sketchmenu.tool_polygon"),
     ("slot", "ui.tb.sketchmenu.tool_slot"),
+    ("text", "ui.tb.sketchmenu.tool_text"),
     ("lpattern", "ui.tb.sketchmenu.tool_lpattern"),
     ("cpattern", "ui.tb.sketchmenu.tool_cpattern"),
     ("project", "ui.tb.sketchmenu.tool_project"),
@@ -125,6 +126,7 @@ enum DragKind {
     Label,
     Radius,
     Geom,
+    Text,
 }
 #[derive(Clone, Debug)]
 struct Drag {
@@ -395,6 +397,16 @@ impl SketchEd {
     // ------------------------------------------------------------------ hit testing (screen px)
     /// The dimension label boxes and relation glyph boxes as `draw` puts them (`drawConstraints`).
     pub fn label_boxes(&self, sk: &Value, bad: &[String]) -> (Vec<LabelBox>, Vec<LabelBox>) {
+        self.label_boxes_units(sk, bad, None)
+    }
+
+    /// `labelBoxes` with the part's units for the dimension labels.
+    pub fn label_boxes_units(
+        &self,
+        sk: &Value,
+        bad: &[String],
+        units: Option<&cc_part::drawing_units::Units>,
+    ) -> (Vec<LabelBox>, Vec<LabelBox>) {
         let mut dims = Vec::new();
         let mut glyphs = Vec::new();
         if !self.active {
@@ -408,7 +420,7 @@ impl SketchEd {
                 continue;
             }
             if S::is_dim(ty) {
-                if let Some(g) = dim_geometry(sk, c)
+                if let Some(g) = dim_geometry_units(sk, c, units)
                     && let Some(at) = g.at
                 {
                     let [tx, ty2] = self.to_screen(at);
@@ -444,7 +456,8 @@ impl SketchEd {
     pub fn hit_at(&self, host: &PartView, x: f64, y: f64, points: bool, curves: bool, labels: bool) -> Option<Hit> {
         let sk = host.sketch();
         if labels {
-            let (dims, glyphs) = self.label_boxes(sk, &host.bad_ids());
+            let units = cc_part::drawing_units::read_units(host.part.get("sizeUnits"));
+            let (dims, glyphs) = self.label_boxes_units(sk, &host.bad_ids(), units.as_ref());
             for b in &dims {
                 if x >= b.x - 2.0 && x <= b.x + b.w + 2.0 && y >= b.y - 2.0 && y <= b.y + b.h + 2.0 {
                     return Some(Hit { constraint: true, id: b.id.clone(), d: 0.0 });
@@ -480,6 +493,16 @@ impl SketchEd {
                 let d = curve_dist(sk, &Ent::E(e), p) * self.view.2;
                 if d <= PICK && best.as_ref().is_none_or(|b| d < b.d) {
                     best = Some(Hit { constraint: false, id: jv::s(e, "id").to_string(), d });
+                }
+            }
+            // a text is picked on its letters (inside an outline, or near it), behind a nearer line or circle
+            for r in jv::arr(sk.get("texts")) {
+                if !cc_part::sketch_text::text_hit(r, p, PICK / self.view.2) {
+                    continue;
+                }
+                let d = PICK * 0.9;
+                if best.as_ref().is_none_or(|b| d < b.d) {
+                    best = Some(Hit { constraint: false, id: jv::s(r, "id").to_string(), d });
                 }
             }
         }
@@ -713,7 +736,8 @@ impl SketchEd {
         if let Some(hh) = h.as_ref().filter(|h| h.constraint) {
             let sk = host.sketch();
             let is_dim = S::constraints(sk).iter().find(|c| jv::is_str(c.get("id"), &hh.id)).is_some_and(|c| S::is_dim(jv::s(c, "type")));
-            if is_dim && self.label_boxes(sk, &host.bad_ids()).0.iter().any(|b| b.id == hh.id) {
+            let units = cc_part::drawing_units::read_units(host.part.get("sizeUnits"));
+            if is_dim && self.label_boxes_units(sk, &host.bad_ids(), units.as_ref()).0.iter().any(|b| b.id == hh.id) {
                 self.drag =
                     Some(Drag { kind: DragKind::Label, id: hh.id.clone(), pins: Vec::new(), from: [0.0; 2], start: [x, y], moved: false });
             }
@@ -724,6 +748,15 @@ impl SketchEd {
         match h {
             Some(hh) if hh.id != S::ORIGIN => {
                 let sk = host.sketch();
+                if S::by_id(sk, &hh.id).is_none() {
+                    let at = self.to_sketch(x, y);
+                    if cc_part::sketch_text::text_by_id(sk, &hh.id).is_some() {
+                        self.drag =
+                            Some(Drag { kind: DragKind::Text, id: hh.id.clone(), pins: Vec::new(), from: at, start: [x, y], moved: false });
+                        return;
+                    }
+                    return;
+                }
                 let Some(e0) = S::by_id(sk, &hh.id) else { return };
                 let at = self.to_sketch(x, y);
                 let mut pins: Vec<(String, P2)> = Vec::new();
@@ -766,7 +799,11 @@ impl SketchEd {
             }
             if !d.moved {
                 d.moved = true;
-                host.drag_start(&tr(if matches!(d.kind, DragKind::Label) { "ui.sketch.op.move_dimension" } else { "ui.sketch.op.drag" }));
+                host.drag_start(&tr(match d.kind {
+                    DragKind::Label => "ui.sketch.op.move_dimension",
+                    DragKind::Text => "ui.sketch.op.text_move",
+                    _ => "ui.sketch.op.drag",
+                }));
             }
             let p = self.to_sketch(x, y);
             match d.kind {
@@ -791,6 +828,17 @@ impl SketchEd {
                     }
                     host.drag_solve(Some(&pins), None);
                 }
+                DragKind::Text => host.with_sketch(|sk| {
+                    let at = jv::arr(sk.get("texts")).iter().position(|r| jv::is_str(r.get("id"), &d.id));
+                    if let Some(i) = at
+                        && let Some(r) = sk.get_mut("texts").and_then(Value::as_array_mut).and_then(|a| a.get_mut(i))
+                    {
+                        let x0 = if d.from[0].is_finite() { jv::n(r, "x") + p[0] - d.from[0] } else { jv::n(r, "x") };
+                        let y0 = if d.from[1].is_finite() { jv::n(r, "y") + p[1] - d.from[1] } else { jv::n(r, "y") };
+                        jv::set(r, "x", jv::num(x0));
+                        jv::set(r, "y", jv::num(y0));
+                    }
+                }),
             }
             self.drag = Some(d);
             return;
@@ -870,6 +918,14 @@ impl SketchEd {
             return;
         }
         match tl.as_str() {
+            "text" => match host.sketch_text_add(sn.xy) {
+                Ok(id) => {
+                    self.set_tool(host, "select");
+                    self.sel = vec![id.clone()];
+                    host.set_note(&crate::partview::trv("ui.sketch.text.added", &[("id", id)]));
+                }
+                Err(e) => host.set_note(&e),
+            },
             "point" => {
                 let auto = self.auto_relations;
                 let _ = host.sketch_commit(&tr("ui.sketch.op.point"), false, |sk| {
@@ -1362,10 +1418,11 @@ impl SketchEd {
         let Some(c) = S::constraints(sk).iter().find(|k| jv::is_str(k.get("id"), id)) else { return };
         let label = S::label_of(jv::s(c, "type")).unwrap_or_default();
         let value = jv::n(c, "value");
-        let boxes = self.label_boxes(sk, &host.bad_ids()).0;
+        let units = cc_part::drawing_units::read_units(host.part.get("sizeUnits"));
+        let boxes = self.label_boxes_units(sk, &host.bad_ids(), units.as_ref()).0;
         let at = match boxes.iter().find(|b| b.id == id) {
             Some(b) => [b.x + b.w / 2.0, b.y + b.h / 2.0],
-            None => self.to_screen(dim_geometry(sk, c).and_then(|g| g.at).unwrap_or([0.0, 0.0])),
+            None => self.to_screen(dim_geometry_units(sk, c, units.as_ref()).and_then(|g| g.at).unwrap_or([0.0, 0.0])),
         };
         self.ask_value(at, value, &label, AskJob::Dimension { id: id.to_string(), fresh });
     }
@@ -1494,13 +1551,16 @@ impl SketchEd {
         let sk = host.sketch();
         let cons: Vec<String> =
             self.sel.iter().filter(|id| S::constraints(sk).iter().any(|c| jv::is_str(c.get("id"), id))).cloned().collect();
-        let ents: Vec<String> = self.sel.iter().filter(|id| !has(&cons, id) && id.as_str() != S::ORIGIN).cloned().collect();
-        if cons.is_empty() && ents.is_empty() {
+        let texts: Vec<String> = self.sel.iter().filter(|id| cc_part::sketch_text::text_by_id(sk, id).is_some()).cloned().collect();
+        let ents: Vec<String> =
+            self.sel.iter().filter(|id| !has(&cons, id) && !has(&texts, id) && id.as_str() != S::ORIGIN).cloned().collect();
+        if cons.is_empty() && ents.is_empty() && texts.is_empty() {
             return;
         }
         let _ = host.sketch_commit(&tr("ui.sketch.op.delete"), false, |sk| {
             S::remove_constraints(sk, &cons);
             S::remove_entities(sk, &ents);
+            cc_part::sketch_text::remove_texts(sk, &texts);
             Ok(())
         });
         self.sel.clear();
@@ -2138,8 +2198,22 @@ pub struct DimGeo {
     pub at: Option<P2>,
 }
 
-/// `dimGeometry(sk, c)`.
+/// `dimGeometry(sk, c)` with the part's units: a length label in `units` (`part-units.js` `label`), an angle in degrees,
+/// a driven (reference) dimension bracketed.
+pub fn dim_geometry_units(sk: &Value, c: &Value, units: Option<&cc_part::drawing_units::Units>) -> Option<DimGeo> {
+    let mut g = dim_shape(sk, c, units)?;
+    if jv::truthy(c.get("driven")) {
+        g.text = format!("({})", g.text);
+    }
+    Some(g)
+}
+
+/// `dimGeometry(sk, c)` with millimetre labels.
 pub fn dim_geometry(sk: &Value, c: &Value) -> Option<DimGeo> {
+    dim_geometry_units(sk, c, None)
+}
+
+fn dim_shape(sk: &Value, c: &Value, units: Option<&cc_part::drawing_units::Units>) -> Option<DimGeo> {
     let ty = jv::s(c, "type");
     let mut at: Option<P2> = jv::as_arr(c.get("at"))
         .map(|a| [a.first().and_then(Value::as_f64).unwrap_or(f64::NAN), a.get(1).and_then(Value::as_f64).unwrap_or(f64::NAN)]);
@@ -2157,7 +2231,12 @@ pub fn dim_geometry(sk: &Value, c: &Value) -> Option<DimGeo> {
     let scale = js::max(1.0, S::extent(sk));
     let off = scale * 0.08;
     let mut out = DimGeo::default();
-    let v = fmt(jv::n(c, "value"), 3);
+    // 0.14 MW.358: inches in an inch part; an angle stays in degrees
+    let v = if ty == "angle" {
+        fmt(jv::n(c, "value"), 3)
+    } else {
+        cc_part::part_units::label(jv::n(c, "value"), units).unwrap_or_else(|| fmt(jv::n(c, "value"), 3))
+    };
     let unit = |d: P2| {
         let l = js::hypot2(d[0], d[1]);
         let l = if l == 0.0 || l.is_nan() { 1.0 } else { l };
@@ -2368,5 +2447,31 @@ mod tests {
         assert_eq!(pick_dim_type(&sk, &[lid], Some([5.0, 2.5])), Some("distance"));
         assert_eq!(pick_dim_type(&sk, &[jv::s(&c, "id").to_string()], None), Some("diameter"));
         assert_eq!(pick_dim_type(&sk, &["nope".into()], None), None);
+    }
+
+    #[test]
+    fn dimension_labels_follow_the_part_unit_and_mark_reference_dimensions() {
+        let mut sk = S::new_sketch();
+        let l = S::add_line(&mut sk, &At::Xy([0.0, 0.0]), &At::Xy([25.4, 0.0]), false).unwrap_or(Value::Null);
+        let lid = jv::s(&l, "id").to_string();
+        let c =
+            S::add_constraint(&mut sk, "distance", std::slice::from_ref(&lid), Some(&serde_json::json!(25.4)), None).unwrap_or(Value::Null);
+        let mm = dim_geometry_units(&sk, &c, None).map(|g| g.text).unwrap_or_default();
+        assert_eq!(mm, "25.4");
+        let inch = cc_part::part_units::units_for("in", 16);
+        let inch_text = dim_geometry_units(&sk, &c, inch.as_ref()).map(|g| g.text).unwrap_or_default();
+        assert_eq!(inch_text, "1\"");
+        let frac = cc_part::part_units::units_for("infrac", 16);
+        let frac_text = dim_geometry_units(&sk, &c, frac.as_ref()).map(|g| g.text).unwrap_or_default();
+        assert!(frac_text.contains("1"), "{frac_text}");
+        assert!(!frac_text.ends_with("\"") || frac_text.contains(' '), "{frac_text}");
+        let mut refc = c.clone();
+        jv::set(&mut refc, "driven", true.into());
+        assert_eq!(dim_geometry_units(&sk, &refc, None).map(|g| g.text).unwrap_or_default(), "(25.4)");
+        // labels are measured in the unit: the label box fits the inch text, not the millimetre one
+        let ed = SketchEd { view: (0.0, 0.0, 4.0), size: (800.0, 600.0), active: true, ..Default::default() };
+        let (mm_boxes, _) = ed.label_boxes_units(&sk, &[], None);
+        let (in_boxes, _) = ed.label_boxes_units(&sk, &[], inch.as_ref());
+        assert!(in_boxes.first().map(|b| b.w) < mm_boxes.first().map(|b| b.w));
     }
 }

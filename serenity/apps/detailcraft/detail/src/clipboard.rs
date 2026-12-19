@@ -185,6 +185,19 @@ pub fn paste_into(tx: &mut Tx, clip: &Value, offset: Option<&Value>) -> Res<Valu
         let mut mm = crate::js::spread(Some(m), None);
         mm.insert("start".into(), add(m.get("start"), off));
         mm.insert("end".into(), add(m.get("end"), off));
+        mm.shift_remove("id");
+        if let Some(att) = m.get("attach").and_then(Value::as_str) {
+            match by_str.get(att).cloned() {
+                Some(new_id) => {
+                    mm.insert("attach".into(), new_id);
+                }
+                None => {
+                    for k in ["attach", "weld", "role"] {
+                        mm.shift_remove(k);
+                    }
+                }
+            }
+        }
         let id = tx.add_member(Some(&Value::Object(mm)))?;
         for h in arr(m.get("holes")) {
             tx.add_hole(Some(&id), Some(h))?;
@@ -301,4 +314,67 @@ pub fn overlaps(state: &crate::store::State, clip: &Value, offset: Option<&Value
     }
     let have: Vec<String> = state.list("members").iter().map(|m| key(m, [0.0; 3])).collect();
     arr(clip.get("members")).iter().filter(|m| have.contains(&key(m, o))).count()
+}
+
+#[cfg(test)]
+mod shape_copy_tests {
+    use super::*;
+    use crate::build::build;
+    use crate::marks::mark_parts;
+    use crate::model::{Model, starter_state};
+    use serde_json::json;
+    #[test]
+    fn copied_builtup_keeps_its_own_web_and_assemblies() {
+        let mut m = Model::new(starter_state("S"));
+        let spec = json!({ "P": [0, 0, 0], "x": [1, 0, 0], "material": "S355", "phase": 1, "d0": 100, "d1": 200, "bf": 120, "tf": 12, "tw": 12, "L": 1000, "weld": 6 });
+        let ids = m.change("builtup", |tx| crate::builtup::add_builtup(tx, &spec)).expect("builtup");
+        let web = ids["web"].as_str().unwrap_or("").to_string();
+        let bottom = ids["bottom"].as_str().unwrap_or("").to_string();
+        let top = ids["top"].as_str().unwrap_or("").to_string();
+        let refs: Vec<Value> = [&web, &bottom, &top].iter().map(|id| json!({ "kind": "member", "id": id })).collect();
+        let clip = copy_clip(&m.state, &refs, true, "t").expect("clip").get("clip").cloned().unwrap_or(Value::Null);
+        let read = read_clip(&clip).expect("read clip");
+        m.change("paste", |tx| paste_into(tx, &read, Some(&json!([0, 5000, 0])))).expect("paste");
+        let members = m.state.to_value();
+        let arr = members["members"].as_array().cloned().unwrap_or_default();
+        assert_eq!(arr.len(), 6);
+        let old_ids = [&web, &bottom, &top];
+        let copies: Vec<Value> =
+            arr.iter().filter(|x| !x["id"].as_str().is_some_and(|s| old_ids.iter().any(|o| o.as_str() == s))).cloned().collect();
+        assert_eq!(copies.len(), 3);
+        let new_web = copies.iter().find(|x| x["role"] == json!("web")).cloned().unwrap_or(Value::Null);
+        let new_web_id = new_web["id"].as_str().unwrap_or("");
+        assert!((new_web["start"][1].as_f64().unwrap_or(0.0) - 5000.0).abs() < 1e-9);
+        assert!(copies.iter().filter(|x| x.get("attach").is_some()).all(|x| x["attach"] == json!(new_web_id)));
+        let b = build(&m.state).expect("build");
+        let marks = mark_parts(&b, 1.0, true);
+        assert_eq!(marks.assemblies.len(), 1);
+        assert_eq!(marks.assemblies[0].count, 2);
+        // a shaped plate's outline comes along through copy and paste
+        m.change("shape", |tx| {
+            tx.add_member(Some(&json!({
+                "type": "plate", "profile": "PL12x200", "material": "S355", "start": [0, 0, 9000], "end": [1000, 0, 9000],
+                "outline": { "pts": [[0, -100], [1000, -100], [1000, 100], [0, 0]] }
+            })))
+        })
+        .expect("shape");
+        let mv = m.state.to_value();
+        let sid = mv["members"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|x| (x["start"][2].as_f64().unwrap_or(0.0) - 9000.0).abs() < 1e-6)
+            .and_then(|x| x["id"].as_str())
+            .unwrap_or("")
+            .to_string();
+        let clip2 = copy_clip(&m.state, &[json!({ "kind": "member", "id": sid })], true, "t")
+            .expect("clip2")
+            .get("clip")
+            .cloned()
+            .unwrap_or(Value::Null);
+        let read2 = read_clip(&clip2).expect("read2");
+        m.change("paste shape", |tx| paste_into(tx, &read2, Some(&json!([0, 0, 0])))).expect("paste shape");
+        let mv = m.state.to_value();
+        assert_eq!(mv["members"].as_array().map_or(0, |a| a.iter().filter(|x| x.get("outline").is_some()).count()), 4);
+    }
 }

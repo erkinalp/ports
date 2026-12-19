@@ -129,7 +129,778 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-19 FP suite integration: the seven 0.14 app branches are merged on `feat/fp-suite-0.14` at `aba0479a` (merge commits `2550774d`, `f030e5cf`, `da532fd6`, `d78f5900`, `21cfc33d`, `a16ad582`); MarkupCraft/TakeoffCraft shared state was separated in `2ac9b164`; the merged UI check passes through MarkupCraft+TakeoffCraft and currently hits rustc's stack limit with all seven apps — see `docs/suite-0.14.md`.
+- 2026-12-15 FP14.modelcraft.116: ModelCraft Catmull-Clark subdivision (0.7 MD.4): cc_m3d::subdiv subdivide/flat/creaseOf/limitPositions with JS-oracle test.
+- 2026-12-15 FP14.modelcraft.115: ModelCraft mesh ops finish (0.7 MD.2): subdivide, loopCut/ringFrom, bridgeLoops, spin, bisect, knife, gridFill with JS-oracle tests; all ops.js exports ported.
+- 2026-12-14 FP14.modelcraft.111: ModelCraft mesh ops start (0.7 MD.2): newVert/vertexNormals/deleteElems/mergeVerts/mergeByDistance/smoothVerts with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.110: ModelCraft modifiers stack config + combine (0.7 MD.3) with JS-oracle test; applyMod/evaluate open on ops/subdiv/relief/pattern-skin.
+- 2026-12-14 FP14.modelcraft.109: ModelCraft modifiers decimateTris (0.7 MD.3) with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.108: ModelCraft modifiers nearestOnTris (0.7 MD.3) with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.107: ModelCraft bvh (0.11 PERF): BoxTree/boxesOf with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.106: ModelCraft mesh primitives (0.7 MD.2): nine primitives with uv/sharp edges, JS-oracle test.
+- 2026-12-14 FP14.modelcraft.105: ModelCraft mesh sets (0.14): named selection sets with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.104: ModelCraft Mesh helpers (0.7 MD.1): pathSteps/applySteps/slotCopy/slotHash with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.103: ModelCraft Mesh files/append/clone/state + earcut (0.7 MD.1): JS-oracle tests.
+- 2026-12-14 FP14.modelcraft.102: ModelCraft Mesh workspace core (0.7 MD.1): mesh_ws half-edge mesh, attributes/flags, add/remove/replace faces, normals/info, delta undo; JS-oracle cube test.
+- 2026-12-14 FP14.modelcraft.101: ModelCraft mesh modifier geometry helpers (0.7 MD.3): noise3/latticeDisplace/curveFrames with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.100: ModelCraft mesh lasso loop (0.14): thin/makeLoop/inLoop with JS-oracle test; lassoPick open.
+- 2026-12-14 FP14.modelcraft.99: ModelCraft loopcut (0.12 DC.118): ringOf/fractionsFor/loopPlan/loopCut/ratioAtRay with cube test.
+- 2026-12-14 FP14.modelcraft.98: ModelCraft mesh-reduce (0.14 MW.149): m3d::mesh_reduce quadric edge-collapse reducer with JS-oracle cube test.
+- 2026-12-14 FP14.modelcraft.97: ModelCraft cc-nurbs fit tolerance pass (0.8 SU.747b): farBetween/rebuildSmooth/rebuildToTolerance and curveFromPolyline thinning, JS-oracle test.
+- 2026-12-14 FP14.modelcraft.96: ModelCraft cc-nurbs fit corners/straightness/curveFromPolyline (0.8 SU.747b) with L/square test; tolerance rebuild pass open.
+- 2026-12-14 FP14.modelcraft.95: ModelCraft cc-nurbs construct extend (0.8 SU.747b): de Casteljau extension, length search, edge flip/swap, test.
+- 2026-12-14 FP14.modelcraft.94: ModelCraft cc-nurbs construct network (0.8 SU.747b): pchip family refit, ordered curves, Gordon blend, network test.
+- 2026-12-14 FP14.modelcraft.93: ModelCraft cc-nurbs surface closestPoint pole handling (0.8 SU.747b) with cone test.
+- 2026-12-14 FP14.modelcraft.92: ModelCraft cc-nurbs construct curveCurve (0.8 SU.747b): closest pair of parameters with test.
+- 2026-12-14 FP14.modelcraft.91: ModelCraft cc-nurbs construct offset/rebuild (0.8 SU.747b): offset along normals, rebuild resample+fit, test.
+- 2026-12-14 FP14.modelcraft.90: ModelCraft cc-nurbs construct polynomial/coons (0.8 SU.747b): polynomial via fitTo, Coons blend of four boundary curves with corner checks; test.
+- 2026-12-14 FP14.modelcraft.89: ModelCraft cc-nurbs construct frames/sweep1/sweep2 (0.8 SU.747b): RMF/fixed frames, placeProfile, sweepBy adaptive loft, sweep test.
+- 2026-12-14 FP14.modelcraft.88: ModelCraft cc-nurbs construct loft (0.8 SU.747b): skinParams + column interpolation, sections order errors, test.
+- 2026-12-14 FP14.modelcraft.87: ModelCraft cc-nurbs fit many/surface fits/fitTo (0.8 SU.747b): interpolateMany/lsqMany/fitSurfaceGrid/fitSurfaceTo/fitTo with test.
+- 2026-12-14 FP14.modelcraft.86: ModelCraft cc-nurbs construct core (0.8 SU.747b): compatible/extrude/ruled/revolve/planarPatch with test.
+- 2026-12-14 FP14.modelcraft.85: ModelCraft cc-nurbs fit core (0.8 SU.747b): params/averagedKnots/interpolate/fitFixedKnots/approximate/deviation/rebuild with test.
+- 2026-12-14 FP14.modelcraft.84: ModelCraft cc-nurbs analysis maps/comb/isoLines/deviation (0.8 SU.747b) with test.
+- 2026-12-14 FP14.modelcraft.83: ModelCraft cc-nurbs surface closestPoint/tessellate (0.8 SU.747b): sampling+seam wrap+Newton, span-bound grid, analytic normals/KH with test.
+- 2026-12-14 FP14.modelcraft.82: ModelCraft cc-nurbs surface operations and edges (0.8 SU.747b): insert/refine/elevate/reverse/swap/split/reparam/transform/area/edges with test.
+- 2026-12-14 FP14.modelcraft.81: ModelCraft cc-nurbs surface core (0.8 SU.747b): nurbs_surface clean/point/derivs/normal/forms/curvature/isoCurve with bilinear test.
+- 2026-12-14 FP14.modelcraft.80: ModelCraft cc-nurbs join (0.8 SU.747b): C0 chain with degree raise/reparam/weight matching, join test.
+- 2026-12-14 FP14.modelcraft.79: ModelCraft cc-nurbs removeKnot A5.8 + knot removal pass after elevate/reduce (0.8 SU.747b) with test.
+- 2026-12-14 FP14.modelcraft.78: ModelCraft cc-nurbs decompose/elevate/reduce (0.8 SU.747b) with degree test; knot removal after raise/lower open.
+- 2026-12-14 FP14.modelcraft.77: ModelCraft cc-nurbs closestParam/arc/circle/polyline/sameCurve (0.8 SU.747b) with test.
+- 2026-12-14 FP14.modelcraft.76: ModelCraft cc-nurbs curve operations (0.8 SU.747b): insert/refine/split/segment/reverse/reparam/transform/bbox/arcLength/paramAtLength/tessellate with test.
+- 2026-12-14 FP14.modelcraft.75: ModelCraft cc-nurbs curve evaluation (0.8 SU.747b): nurbs_curve data/cleanCurve/point/derivs/tangent/curvature/curvatureVector/torsion/fromH/line with test.
+- 2026-12-14 FP14.modelcraft.74: ModelCraft cc-nurbs vec + zebra/ranges (0.8 SU.747b): m3d::nurbs_vec, nurbs_analysis zebra_value/zebra/ranges with test.
+- 2026-12-14 FP14.modelcraft.73: ModelCraft NURBS basis (0.8 SU.747b, Priority 2 start): m3d::nurbs_basis findSpan/basisFuns/dersBasisFuns/knots/greville/binomial with test.
+- 2026-12-14 FP14.modelcraft.72: ModelCraft print-split bed grid (0.8 SU.929): print_split::grid_for_bed/grid_planes, JS grid assertions test.
+- 2026-12-14 FP14.modelcraft.71: ModelCraft model add-ons data + grid bin plate count/bed (0.14 MW.474): Model::addons in file, gb_stage_bed/gb_keep_plates, preview/plan plated offsets; model_addons test and UI check.
+- 2026-12-14 FP14.modelcraft.70: ModelCraft swept multi-part group union (0.14 MW.122): wrap::placement_parts_tris, dialog unions parts via ManifoldBool::join; test.
+- 2026-12-14 FP14.modelcraft.69: ModelCraft swept solid two-point picks (0.14 MW.122): sweptpts tool, dialog From two points/Pick two points buttons, axis pts; tool test.
+- 2026-12-14 FP14.modelcraft.68: ModelCraft Swept solid dialog (0.14 MW.122): mcswept.rs with slide/turn fields, live volume/steps, preview, Make via keep_solid or mesh; UI check.
+- 2026-12-14 FP14.modelcraft.67: ModelCraft swept solid keepSolid (0.14 MW.122): cc_m3d::wrap::keep_solid (solidFromTris first, mesh fallback, closed/volume check) with test.
+- 2026-12-14 FP14.modelcraft.66: ModelCraft sweep output shell tidy wiring (0.14 MW.122): clean_tris weld/tidy/solidShells/widen used by slide and turn; swept tests pass.
+- 2026-12-14 FP14.modelcraft.65: ModelCraft swept shell tidy helpers (0.14 MW.122): solid_shells/widen/tidy in io-m3d swept with a helper test; not yet wired into results.
+- 2026-12-14 FP14.modelcraft.64: ModelCraft swept solid turn (0.14 MW.122): turnSolid/turnSteps in io-m3d swept, forward parts, cutNarrow, hulls, binary union, apart nudging; ported JS turn assertions.
+- 2026-12-14 FP14.modelcraft.63: ModelCraft swept solid straight slide (0.14 MW.122): io-m3d swept::slide_solid with manifold union/hulls, guards, ported JS slide assertions.
+- 2026-12-14 FP14.modelcraft.62: ModelCraft grid bin used plates + placement units (0.14 MW.474): usedPlates count from placement boxes, per-plate layout starts after them; grid bin/frame/vase parts divided by 1000 when placed; UI check.
+- 2026-12-14 FP14.modelcraft.61: ModelCraft grid bin preview/plan reflect per-plate offsets (0.14 MW.474): layout applied to cloned built parts for preview and plan; UI check.
+- 2026-12-14 FP14.modelcraft.60: ModelCraft grid bin One piece per plate (0.14 MW.474): per_plate checkbox under Split, baseplate pieces centred on bed-sized plates in a row, oversize beside; UI check.
+- 2026-12-14 FP14.modelcraft.59: ModelCraft Shapes drag letters and kept shapes (0.14 MW.445): letter tiles, kept-shape drag handle, shapes-drag letter/mine state, drop via Shapes tool; UI check.
+- 2026-12-14 FP14.modelcraft.58: ModelCraft Shapes drag from the panel (0.14 MW.445): recipe/starter tiles drag, tool state + Shapes tool, drop places at the pointer, previous tool restored; UI check.
+- 2026-12-14 FP14.modelcraft.57: ModelCraft dialog settings and My shapes persistence (0.14): McSet.extras carried in settings.json as modelcraft.extras, restored on dialog/shelf open, saved per frame; serde derive on the dialogs.
+- 2026-12-14 FP14.modelcraft.56: ModelCraft vase profile canvas add-point-on-line (0.13 MW.101): click the profile inserts a point between neighbours; UI check.
+- 2026-12-14 FP14.modelcraft.55: ModelCraft vase drawn-profile canvas editor (0.13 MW.101): profile polyline with draggable points and double-click removal, synced with the points text; UI check.
+- 2026-12-14 FP14.modelcraft.54: ModelCraft pointer-turn dialog previews (grid bin, picture frame, vase): drag yaws/pitches the orthographic preview, shaded depth-sorted triangles; UI check.
+- 2026-12-14 FP14.modelcraft.53: ModelCraft grid bin baseplate plan canvas (0.13 MW.102): numbered piece boxes in plan beside the preview; UI check.
+- 2026-12-14 FP14.modelcraft.52: ModelCraft dialog preview pictures (grid bin, picture frame, vase): mcpreview draws icon_faces of the built triangles in a 300×150 box; UI check.
+- 2026-12-14 FP14.modelcraft.51: ModelCraft Shapes My shapes rename and tool placement (0.14 MW.445): shapes-mine-rename, Tools shapes_mine, ShapesTool pastes kept clip at click; shapes_tool test extended.
+- 2026-12-14 FP14.modelcraft.50: ModelCraft Shapes My shapes in the shelf panel (0.14 MW.445): SessionMine store, Keep selection via copy_clip, My shapes tab, Insert via paste_clip centred, delete; UI check.
+- 2026-12-14 FP14.modelcraft.49: ModelCraft Shapes shelf icon pictures (0.14 MW.445): recipe and starter tiles draw icon_faces in clickable 52 px boxes, larger letter buttons; UI check.
+- 2026-12-14 FP14.modelcraft.48: ModelCraft Vase dialog drawn-profile entry and Pick outline (0.13 MW.101): points text, selected face loop -> outline section, actions; UI check.
+- 2026-12-14 FP14.modelcraft.47: ModelCraft Shapes tool letters/starters (0.14 MW.445): ShapesTool places a text3d letter or a starter group on click, Tools shapes_kind/letter/start state fed by the panel; shapes_tool test extended.
+- 2026-12-14 FP14.modelcraft.46: ModelCraft Shapes shelf letters and starters (0.14 MW.445): panel tabs, letters/starters list, letter sizes, Insert letter via text3d or starter as a group of parts; UI check.
+- 2026-12-14 FP14.modelcraft.45: ModelCraft Shapes tool (0.14 MW.445 shapes-shelf-tool.js ShapesTool): click ground/face places the recipe along the normal, panel pick/sizes, palette/toolbar entry, sh.* catalog strings and click test.
+- 2026-12-14 FP14.modelcraft.44: ModelCraft Shapes shelf panel (0.14 MW.445): mcshapes.rs, model.edit=shapes with pick/cancel/insert, groups/search, sizes and Insert in the view middle in one undo step; UI check.
+- 2026-12-14 FP14.modelcraft.43: ModelCraft wood joint side picture (0.13 MW.106): host/tongue rectangles, tenon and pocket drawn along the seat frame in the dialog; UI check.
+- 2026-12-14 FP14.modelcraft.42: ModelCraft vase remaining assertions (0.13 MW.101): twist mouth ring, star mouth/thinnest, ribs/rings/diamond, star/plain lids; tests extended and passing.
+- 2026-12-14 FP14.modelcraft.41: ModelCraft Wood joint dialog (0.13 MW.106 wood-joint-dialog.js): mcwoodjoint.rs, model.edit=woodjoint/wood-joint with swap/cancel/make, pair check, start figures, fields, stats/refusals, replacement of both boards in one undo step; UI check.
+- 2026-12-14 FP14.modelcraft.40: ModelCraft wood joint jointSolids (0.13 MW.106): io_m3d::woodjoint_solid with tenon/housing/rebate, shoulders/gap/through, probe, split, stats; JS jointSolids assertions ported and passing.
+- 2026-12-14 FP14.modelcraft.39: ModelCraft wood joint findSeat (0.13 MW.106): cc_m3d::woodjoint flat sides/candidates/frames/refusals, SeatOps overlap via ManifoldBool; JS findSeat assertions ported and passing.
+- 2026-12-14 FP14.modelcraft.38: ModelCraft Vase and pot dialog (0.13 MW.101 vase-dialog.js): mcvase.rs, model.edit=vase/cancel/make, body/section/top/twist/pattern/wall/holes/foot/saucer/lid fields, size and warning lines, placement with saucer lift and lid beside; UI check.
+- 2026-12-14 FP14.modelcraft.37: ModelCraft vase hole-cut CSG test (0.13 MW.101): vase_solid holes with ManifoldBool; three holes, layouts, old forms, plan-only and refusals ported and passing.
+- 2026-12-14 FP14.modelcraft.36: ModelCraft vase saucer and lid (0.13 MW.101): saucer_solid and lid_solid with gap/wall/floor/rim, lip/cap/knob and refusals; tests extended.
+- 2026-12-14 FP14.modelcraft.35: ModelCraft vaseSolid mesh base (0.13 MW.101): vase_solid with outer/inner rings, foot, patterns/twist, thinnest wall, overhang, hole plan + BoolOps cut, stats/rings; base mesh JS cases and refusals ported and passing.
+- 2026-12-14 FP14.modelcraft.34: ModelCraft vase drain-hole planning (0.13 MW.101): normalize_holes + plan_holes (middle/ring/start/circle, edge/middle/neighbour left-outs, 25 limit); tests extended.
+- 2026-12-14 FP14.modelcraft.33: ModelCraft vase body and sections (0.13 MW.101 vase-solid.js base): cc_m3d::vase body_profile/controls/monotone, section round/polygon/star/wave/outline, offset_ring, max_rows; JS body/section tests ported and passing.
+- 2026-12-14 FP14.modelcraft.32: ModelCraft Picture frame dialog (0.14 MW.463 picture-frame-dialog.js): mcpframe.rs with picture-frame/pframe actions, fields, size/warning lines, refusals, placement of the frame or four split pieces in one undo step; UI check.
+- 2026-12-14 FP14.modelcraft.31: ModelCraft Grid bin and baseplate dialog (0.13 MW.102 grid-bin-dialog.js): mcgridbin.rs, model.edit=gridbin/cancel/make, kinds/fields/Fit, size and pieces lines, placement in one undo step; UI check.
+- 2026-12-14 FP14.modelcraft.30: ModelCraft picture frame splitFrame (0.14 MW.463): split_frame/clip_half/ray_hit/cuts, four pieces with pegs and sockets, gap 15; JS split test ported and passing.
+- 2026-12-14 FP14.modelcraft.29: ModelCraft picture frame tabs and keyhole hang (0.14 MW.463): frame_solid_ops + BoolOps, FrameSpots, prism/cylinder cutters, tab_spots; CSG test ported and passing.
+- 2026-12-14 FP14.modelcraft.28: ModelCraft picture frame base (0.14 MW.463 picture-frame-solid.js): profiles, section (rabbet/edges/overhang), outlines, frame_solid + stats, paper sizes; base JS test ported and passing.
+- 2026-12-14 FP14.modelcraft.27: ModelCraft grid bin/baseplate solids (0.13 MW.102): bin_solid/baseplate_solids with BoolOps, io_m3d::gridbin_bool ManifoldBool, stats/refusals, CSG half of the JS test ported and passing.
+- 2026-12-14 FP14.modelcraft.26: ModelCraft grid bin/baseplate cutters and split (0.13 MW.102): split_cells, margin_of, prism_yz, hole_skin, plate_hole, dove, cell_cut in cc_m3d::gridbin; tests extended.
+- 2026-12-14 FP14.modelcraft.25: ModelCraft grid bin/baseplate layout (0.13 MW.102 grid-bin-solid.js pure half) in cc_m3d::gridbin: GRID/cleanFit/rings/levels/clearances/loft/volume/extent; table/fit/ring test ported and passing.
+- 2026-12-14 FP14.modelcraft.24: ModelCraft Shapes shelf extras (0.14 MW.445 shapes-shelf-extra.js lane 3): letters/digits, five starters (parts + one solid), hull2, My shapes storage; lane-3 test ported and passing.
+- 2026-12-14 FP14.modelcraft.23: ModelCraft Shapes shelf placing (0.14 MW.445 shapes-shelf-place.js lane 2): shape_mesh, place_matrix, icon_faces, typed_sizes; lane-2 test ported and passing.
+- 2026-12-14 FP14.modelcraft.22: ModelCraft Shapes shelf recipes (0.14 MW.445 shapes-shelf.js lane 1) in cc_m3d::shapeshelf: 42 recipes with sizes/limits/clamp/makeShape/solidCheck; shapes-shelf-test lane 1 ported and passing.
+- 2026-12-14 FP14.modelcraft.21: ModelCraft toolbar entries for Set face angle and Freehand (Modify group), beyond the palette rows.
+- 2026-12-14 FP14.modelcraft.20: ModelCraft Set face angle tool (0.14 MW.505 face-angle-tool.js) in cc_m3d_tools: pick face/hinge, pointer turn preview, typed angle/pitch/change (ToolImpl::raw_value hook), undo, refusal messages, palette row + tool test.
+- 2026-12-14 FP14.modelcraft.19: ModelCraft set face angle geometry (0.14 MW.505 face-angle.js) in cc_m3d::faceangle: parseAngle, angleFromLevel, hingeOffer, faceAnglePlan/setFaceAngle with corner planes and all refusals; face-angle-test.mjs ported and passing.
+- 2026-12-14 FP14.modelcraft.18: ModelCraft Cut list panel (0.14 MW.247 cut-list-panel.js): mccutlist.rs with model.edit=cut-list/cutl-* actions, scope, settings, tables/notes, pick, Copy TSV, Save CSV, Place 3D text; module test.
+- 2026-12-14 FP14.modelcraft.17: ModelCraft cut list and lumber sizes (0.14 MW.247 cut-list.js/lumber-sizes.js) in cc_m3d::cutlist: readParts/groupParts/cutReport/cutCsv, 17 lumber sizes; cut-list-test.mjs ported and passing.
+- 2026-12-14 FP14.modelcraft.16: ModelCraft IFC export status line (0.14 export-ui.js bc.export/bc.count.*): class counts of the written elements and generic elements after an IFC export (mcact::ifc_export_message + UI test).
+- 2026-12-14 FP14.modelcraft.15: ModelCraft variables completion (value-box Tab + clickable popup, word after unit skipped) and Variables panel Last used column (vars_last from value box and length fields).
+- 2026-12-14 FP14.modelcraft.14: ModelCraft Freehand options panel (Smoothing/Pull up/Snap in Tools::freehand, shown while the tool is on) and Pull up after drawing hand-off to Push/Pull (PushTool::begin_face via queued microtask); test updated.
+- 2026-12-14 FP14.modelcraft.13: ModelCraft Soften preview painting (0.14 soften-panel.js view.softShadow): model3d::scene_of_with overrides the definitions with shadow_defs while the panel is open, rebuilt on model/deg/smooth/coplanar changes.
+- 2026-12-14 FP14.modelcraft.12: ModelCraft variables and lencalc (0.14 MW.274): cc_m3d::lencalc + variables, Model variables key saved/loaded/cleaned/undo, units parseLength/parseValue arithmetic & names (+ km/um/yd/mi/mil), value box & length fields use names, mcvars panel (variables/vars-* actions, Copy/Paste CSV); test-variables.mjs ported.
+- 2026-12-14 FP14.modelcraft.11: ModelCraft Freehand tool (0.14 MW.347 freehand-tool.js) in cc_m3d_tools: press/drag on ground/axes/face, plane from first point, fitStroke line/circle/curve, add edge/polygon+circle/spline, face selection, JS messages; palette row; test freehand_stroke_draws.
+- 2026-12-14 FP14.modelcraft.10: ModelCraft Soften edges plan/preview/write (0.14 MW.237 soften-weld.js) in cc_m3d::soften (targets/prep/plan/shadowDefs/writeSoften) with JS panel tests; mcsoften.rs panel (soften-edges/softp-apply/softp-cancel, slider/count/checks) and Entity info Slider link.
+- 2026-12-14 FP14.modelcraft.9: ModelCraft Model report panel (0.14 model-report-panel.js): mcmodelreport.rs with model-report/report-* actions, scope all/selection, grouping, hidden, table, click-to-select, Copy TSV, Save as CSV (BOM), notes; module tests.
+- 2026-12-14 FP14.modelcraft.8: ModelCraft Wrap dialog and placement (0.13 MW.105 wrap-dialog.js, print-solid.js solidFromTris): cc_m3d::wrap collect_points/placement_tris/place_wrapped (face-group solid, keep or replace originals, dead edges), mcwrap dialog with hull/box/margin/keep preview; tests ported.
+- 2026-12-14 FP14.modelcraft.7: ModelCraft Entity info Building class and Status pickers (0.14 building-class-ui.js classPicker: mixed/plain/none states, bc.* words, one undo step per choice); explode-curve action name matches JS, weld-edges alias.
+- 2026-12-14 FP14.modelcraft.6: ModelCraft model.edit=weld and model.edit=explode (0.14 soften-panel.js weld/explode actions on the selected edges, undo step, selection update, JS status words) with a UI test.
+- 2026-12-14 FP14.modelcraft.5: ModelCraft Weld edges and Explode curve (0.14 MW.237 soften-weld.js weldEdges/explodeCurves) in cc_m3d::weld with ported checks; Soften panel plan/preview/write open.
+- 2026-12-14 FP14.modelcraft.4: ModelCraft freehand stroke fitting (0.14 MW.347 freehand.js) in cc_m3d::freehand (fitStroke/smoothingTol/planeBasis/fitCircle/curvePolyline/strokeError/interiorPoint/cleanSettings); JS test ported; Freehand tool open.
+- 2026-12-14 FP14.modelcraft.3: ModelCraft convex hull (0.13 MW.105 convex-hull.js) in cc_m3d::hull (hullTris/boxTris, weld, coplanar merge, stats, refusals); test ported from convex-hull.mjs; Wrap dialog/placement open.
+- 2026-12-14 FP14.modelcraft.2: ModelCraft 0.14.0 help (110 English topics compiled in, 61 new / 49 updated) and the 0.14.0 en + es-MX catalogs merged into assets/lang/modelcraft (6,979 en / 5,814 es-MX keys added; 0.5 keys kept).
+- 2026-12-14 FP14.modelcraft.1: ModelCraft building class/status on placements (saved, cleaned, copied), IFC4 classed elements with Status property sets and BaseQuantities, folder flattening; Model report by tag/material/component with CSV (cc_m3d::report + bclass); commands model.edit=class/report and model.report; mrep/bc lang keys en + es-MX; 4 ported tests.
 
+- 2026-12-17 FP14.markupcraft.211: MarkupCraft class edits routed on arrival; lib check clean.
+- 2026-12-17 FP14.markupcraft.210: MarkupCraft routes live class ops through inbound_wire; lib check clean.
+- 2026-12-17 FP14.markupcraft.209: MarkupCraft class inbound ops; lib check clean.
+- 2026-12-17 FP14.markupcraft.208: MarkupCraft puts sealed class steps in the model stream; lib check clean.
+- 2026-12-17 FP14.markupcraft.207: MarkupCraft sealed class steps; lib check clean.
+- 2026-12-17 FP14.markupcraft.206: MarkupCraft class 1 s tick gate; lib check clean.
+- 2026-12-17 FP14.markupcraft.205: MarkupCraft class tick helper; lib check clean.
+- 2026-12-17 FP14.markupcraft.204: MarkupCraft class sealed JSON and wire helpers; lib check clean.
+- 2026-12-17 FP14.markupcraft.203: MarkupCraft Back restores the teacher own file; lib check clean.
+- 2026-12-17 FP14.markupcraft.202: MarkupCraft class Look-in applies the student copy; lib check clean.
+- 2026-12-17 FP14.markupcraft.201: MarkupCraft class Look-in checks the student copy; lib check clean.
+- 2026-12-17 FP14.markupcraft.200: MarkupCraft presence body with view fields; lib check clean.
+- 2026-12-17 FP14.markupcraft.199: MarkupCraft presence carries the class fields; lib check clean.
+- 2026-12-17 FP14.markupcraft.198: MarkupCraft generates class-room keys and presence; lib check clean.
+- 2026-12-17 FP14.markupcraft.197: MarkupCraft class-room panel thumbnails; lib check clean.
+- 2026-12-17 FP14.markupcraft.196: MarkupCraft class controller test; 8 live_classroom tests pass.
+- 2026-12-17 FP14.markupcraft.195: MarkupCraft's class-room controller state; lib check clean.
+- 2026-12-17 FP14.markupcraft.194: MarkupCraft adopts private notes from the host; lib check clean.
+- 2026-12-17 FP14.markupcraft.193: MarkupCraft files private notes with the host; lib check clean.
+- 2026-12-17 FP14.markupcraft.192: MarkupCraft seals private notes from the Notes panel; lib check clean.
+- 2026-12-17 FP14.markupcraft.191: MarkupCraft class-room panel model test; 7 live_classroom tests pass.
+- 2026-12-17 FP14.markupcraft.190: MarkupCraft's private-notes passphrase UI; lib check clean.
+- 2026-12-17 FP14.markupcraft.189: MarkupCraft's split-view state command; lib check clean.
+- 2026-12-17 FP14.markupcraft.188: MarkupCraft's class-room payload builders; lib check clean.
+- 2026-12-17 FP14.markupcraft.187: MarkupCraft's class-room panel called from the live session; lib check clean.
+- 2026-12-17 FP14.markupcraft.186: MarkupCraft's class-room panel widget; lib check clean.
+- 2026-12-17 FP14.markupcraft.185: MarkupCraft's class-room panel view model; lib check clean.
+- 2026-12-17 FP14.markupcraft.184: MarkupCraft follow tracker test; 1 test passes.
+- 2026-12-17 FP14.markupcraft.183: MarkupCraft issues history rides the PDF shell; lib check clean.
+- 2026-12-17 FP14.markupcraft.182: MarkupCraft's class-room upkeep tick; lib check clean.
+- 2026-12-17 FP14.markupcraft.181: MarkupCraft's class-room presence/snapshot cadence; lib check clean.
+- 2026-12-17 FP14.markupcraft.180: MarkupCraft's class-room snapshot inflate; lib check clean.
+- 2026-12-17 FP14.markupcraft.179: MarkupCraft's class-room sealed edits; lib check clean.
+- 2026-12-17 FP14.markupcraft.178: MarkupCraft's class-room route decisions; lib check clean.
+- 2026-12-17 FP14.markupcraft.177: MarkupCraft's class-room foreign routing; lib check clean.
+- 2026-12-17 FP14.markupcraft.176: MarkupCraft's class-room ingest; lib check clean.
+- 2026-12-17 FP14.markupcraft.175: MarkupCraft's class-room wrapper helpers; lib check clean.
+- 2026-12-17 FP14.markupcraft.174: MarkupCraft's class-room room-key helpers; lib check clean.
+- 2026-12-17 FP14.markupcraft.173: MarkupCraft's follow chip; lib check clean.
+- 2026-12-17 FP14.markupcraft.172: MarkupCraft's class-room roster helpers; 6 live_classroom tests pass.
+- 2026-12-17 FP14.markupcraft.171: MarkupCraft's live follow/stop buttons; lib check clean.
+- 2026-12-17 FP14.markupcraft.170: MarkupCraft's follow view and tracker tick; lib check clean.
+- 2026-12-17 FP14.markupcraft.169: MarkupCraft's follow tracker engine; lib check clean.
+- 2026-12-17 FP14.markupcraft.168: MarkupCraft preserves MarkupCraftShell on save; lib check clean.
+- 2026-12-17 FP14.markupcraft.167: MarkupCraft's MarkupCraftShell PDF persistence; test passes.
+- 2026-12-17 FP14.markupcraft.166: MarkupCraft onUnitsChange keeps the calibration unit valid; lib check clean.
+- 2026-12-17 FP14.markupcraft.165: MarkupCraft's live people presence line; lib check clean.
+- 2026-12-17 FP14.markupcraft.164: MarkupCraft's content-clip clean and paste helpers; test passes.
+- 2026-12-17 FP14.markupcraft.163: MarkupCraft's adopt-from-host notes; 9 notes tests pass.
+- 2026-12-17 FP14.markupcraft.162: MarkupCraft's OCR offline extra files; 3 OCR tests pass.
+- 2026-12-17 FP14.markupcraft.161: MarkupCraft's OCR language memory; 2 OCR tests pass.
+- 2026-12-17 FP14.markupcraft.160: MarkupCraft's shell lesson probes; test passes.
+- 2026-12-17 FP14.markupcraft.159: MarkupCraft's camera marks piping; lib check clean.
+- 2026-12-17 FP14.markupcraft.158: MarkupCraft's camera glyph drawing; lib check clean.
+- 2026-12-17 FP14.markupcraft.157: MarkupCraft's camera glyph geometry; 14 live_presence tests pass.
+- 2026-12-17 FP14.markupcraft.156: MarkupCraft's live presence overlay; lib check clean.
+- 2026-12-17 FP14.markupcraft.155: MarkupCraft's settings Select drag shape; lib check clean.
+- 2026-12-17 FP14.markupcraft.154: MarkupCraft applies page contrast to the rendered sheet; lib check clean.
+- 2026-12-17 FP14.markupcraft.153: MarkupCraft's people-list who/follow words; 13 live_presence tests pass.
+- 2026-12-17 FP14.markupcraft.152: MarkupCraft obeys the paste-at setting for Ctrl+V; lib check clean.
+- 2026-12-17 FP14.markupcraft.151: MarkupCraft's form appearance refresh flag; 2 form tests pass.
+- 2026-12-17 FP14.markupcraft.150: MarkupCraft's notes host store packing; 8 notes tests pass.
+- 2026-12-17 FP14.markupcraft.149: MarkupCraft's Forms panel editing; lib check clean.
+- 2026-12-17 FP14.markupcraft.148: MarkupCraft's clean-pen command; lib check clean.
+- 2026-12-17 FP14.markupcraft.147: MarkupCraft's PDF outline/page-link writer; test passes.
+- 2026-12-17 FP14.markupcraft.146: MarkupCraft's presence overlay drawing; lib check clean.
+- 2026-12-17 FP14.markupcraft.145: MarkupCraft's presence overlay geometry; 12 live_presence tests pass.
+- 2026-12-17 FP14.markupcraft.144: MarkupCraft's clean-pen model loop; 2 pen_clean tests pass.
+- 2026-12-17 FP14.markupcraft.143: MarkupCraft's addon job progress/error rules; test passes.
+- 2026-12-17 FP14.markupcraft.142: MarkupCraft's form fill command; lib check clean.
+- 2026-12-17 FP14.markupcraft.141: MarkupCraft's form value writer; 2 form tests pass.
+- 2026-12-17 FP14.markupcraft.140: MarkupCraft's Forms panel; lib check clean.
+- 2026-12-17 FP14.markupcraft.139: MarkupCraft's PDF AcroForm reader; test passes.
+- 2026-12-17 FP14.markupcraft.138: MarkupCraft's threeFollow camera snap/apply; 11 live_presence tests pass.
+- 2026-12-17 FP14.markupcraft.137: MarkupCraft's applySketch model loop; 2 sketch tests pass.
+- 2026-12-17 FP14.markupcraft.136: MarkupCraft's Pages dialog with size labels; lib check clean.
+- 2026-12-17 FP14.markupcraft.135: MarkupCraft applies Settings mark color/line weight to new styles; lib check clean.
+- 2026-12-17 FP14.markupcraft.134: MarkupCraft's Settings dialog + prefs persistence; lib check clean.
+- 2026-12-17 FP14.markupcraft.133: MarkupCraft's Notes panel; lib check clean.
+- 2026-12-17 FP14.markupcraft.132: MarkupCraft's autosave document state; 21 autosave tests pass.
+- 2026-12-17 FP14.markupcraft.131: MarkupCraft's writeJournal driver; 20 autosave tests pass.
+- 2026-12-17 FP14.markupcraft.130: MarkupCraft's autosave journal record bookkeeping; 19 autosave tests pass.
+- 2026-12-17 FP14.markupcraft.129: MarkupCraft's author name cleaner; 2 markupsettings tests pass.
+- 2026-12-17 FP14.markupcraft.128: MarkupCraft's sealed note adoption with remainders; 7 notes tests pass.
+- 2026-12-17 FP14.markupcraft.127: MarkupCraft's settings clean/default model; test passes.
+- 2026-12-17 FP14.markupcraft.126: MarkupCraft's project bundle open path; lib check clean.
+- 2026-12-17 FP14.markupcraft.125: MarkupCraft's people-list row line; 10 live_presence tests pass.
+- 2026-12-17 FP14.markupcraft.124: MarkupCraft's folder autosave storage driver; 18 autosave tests pass.
+- 2026-12-17 FP14.markupcraft.123: MarkupCraft's KvStore autosave adapter; 17 autosave tests pass.
+- 2026-12-17 FP14.markupcraft.122: MarkupCraft's autosave Store adapter trait; 16 autosave tests pass.
+- 2026-12-17 FP14.markupcraft.121: MarkupCraft's follow journal wrapper; 5 journal tests pass.
+- 2026-12-17 FP14.markupcraft.120: MarkupCraft's autosave doc rename/close; 15 autosave tests pass.
+- 2026-12-17 FP14.markupcraft.119: MarkupCraft's journal base-or-delta choice; 14 autosave tests pass.
+- 2026-12-17 FP14.markupcraft.118: MarkupCraft's autosave engine + PDF hooks; 13 tests pass.
+- 2026-12-17 FP14.markupcraft.117: MarkupCraft's journal documents/hooks; 4 journal tests pass.
+- 2026-12-17 FP14.markupcraft.116: MarkupCraft's history view/revive hooks; 3 history tests pass.
+- 2026-12-17 FP14.markupcraft.115: MarkupCraft's chunks view/revive hooks; 3 chunks tests pass.
+- 2026-12-17 FP14.markupcraft.114: MarkupCraft's presence overlay easing state; 9 live_presence tests pass.
+- 2026-12-17 FP14.markupcraft.113: MarkupCraft's presence overlay rows; 8 live_presence tests pass.
+- 2026-12-17 FP14.markupcraft.112: MarkupCraft's classroom msgpack length measurement; 5 live_classroom tests pass.
+- 2026-12-17 FP14.markupcraft.111: MarkupCraft's clean-copy note stripping; 6 notes tests pass.
+- 2026-12-17 FP14.markupcraft.110: MarkupCraft's workspace tables; test passes.
+- 2026-12-17 FP14.markupcraft.109: MarkupCraft's people-list row data; 7 live_presence tests pass.
+- 2026-12-17 FP14.markupcraft.108: MarkupCraft's people-list ordering; 6 live_presence tests pass.
+- 2026-12-17 FP14.markupcraft.107: MarkupCraft's notes visibility value; 5 notes tests pass.
+- 2026-12-17 FP14.markupcraft.106: MarkupCraft's camera switch storage value; 5 live_presence tests pass.
+- 2026-12-17 FP14.markupcraft.105: MarkupCraft's three.js camera view helpers; 4 live_presence tests pass.
+- 2026-12-17 FP14.markupcraft.104: MarkupCraft's live camera marker helper; 3 live_presence tests pass.
+- 2026-12-17 FP14.markupcraft.103: MarkupCraft's tool shortcut map (`toolkeys.rs`); test passes.
+- 2026-12-17 FP14.markupcraft.102: MarkupCraft's scope select values; 4 notes tests pass.
+- 2026-12-17 FP14.markupcraft.101: MarkupCraft's `dl_rows` helper; lib check clean (test unrun: rustc LLVM crash).
+- 2026-12-17 FP14.markupcraft.100: MarkupCraft's `pack_for` sealed-list helper; 3 notes tests pass.
+- 2026-12-17 FP14.markupcraft.99: MarkupCraft's notes list/adopt helpers; 2 notes tests pass.
+- 2026-12-17 FP14.markupcraft.98: MarkupCraft's notes pack/adopt engine (`pack_notes`/`adopt_blob`); test passes.
+- 2026-12-17 FP14.markupcraft.97: MarkupCraft's note/private scope on Markup (`scope`, is_note/is_private/is_shared); test passes.
+- 2026-12-17 FP14.markupcraft.96: MarkupCraft's classroom X25519/HKDF/XChaCha helpers; 4 live_classroom tests pass.
+- 2026-12-17 FP14.markupcraft.95: MarkupCraft's classroom marker bytes (`marker_bytes`/`is_marker`); 3 live_classroom tests pass.
+- 2026-12-17 FP14.markupcraft.94: MarkupCraft's `assertion_audience` helper; 3 live_crypto tests pass.
+- 2026-12-17 FP14.markupcraft.93: MarkupCraft's `uid_from` join/clock helper; test passes.
+- 2026-12-17 FP14.markupcraft.92: MarkupCraft's split-view state machine (`Split`, activate/save); 2 tests pass.
+- 2026-12-17 FP14.markupcraft.91: MarkupCraft's signed-in assertion verification (`verify_assertion`); 2 tests pass.
+- 2026-12-17 FP14.markupcraft.90: MarkupCraft's split-view pane seeds (`viewports.rs`, `seed`/`reseed`); test passes.
+- 2026-12-17 FP14.markupcraft.89: MarkupCraft's live crypto code/link helpers (`live_crypto.rs`); test passes.
+- 2026-12-17 FP14.markupcraft.88: MarkupCraft's classroom `ClassStore` (rooms/ops/snapshots/thumbs); 2 tests pass.
+- 2026-12-17 FP14.markupcraft.87: MarkupCraft's private-notes keychain (`Keychain` state machine, storage/RNG traits); 3 tests pass.
+- 2026-12-17 FP14.markupcraft.86: MarkupCraft's private-notes PBKDF2/AES-GCM sealing (`derive_key`/`seal_with_iv`/`open_blob`, browser vector test); 2 tests pass.
+- 2026-12-17 FP14.markupcraft.85: MarkupCraft's private-notes blob helpers (`private_notes.rs`); test passes.
+- 2026-12-17 FP14.markupcraft.84: MarkupCraft's classroom wire/ago helpers (`live_classroom.rs`); test passes.
+- 2026-12-17 FP14.markupcraft.83: MarkupCraft's live presence/follow pure helpers (`live_presence.rs`, `live_follow.rs`); 2 tests pass.
+- 2026-12-17 FP14.markupcraft.82: MarkupCraft's `uiutil::download_name` (download.js file-name rule); test passes.
+- 2026-12-17 FP14.markupcraft.81: MarkupCraft's reply author prompt (`field_reply_offering_author`, `pending_reply`); lib check clean.
+- 2026-12-17 FP14.markupcraft.80: MarkupCraft's `uiutil::short_date`/`date_time` (ui-util.js date words); test passes.
+- 2026-12-17 FP14.markupcraft.79: MarkupCraft's Settings › General › Units dialog (`markupunits.rs`, `UnitPrefs` prefs, `markup.units`); lib check clean.
+- 2026-12-17 FP14.markupcraft.78: MarkupCraft's record author prompt (`FDialog::AuthorPrompt`, `field_new_offering_author`, `pending_author`); lib check clean.
+- 2026-12-17 FP14.markupcraft.76: MarkupCraft's My objects panel and client — `markupmyobj.rs` state/panel/transport and `markup.myobjects` commands.
+- 2026-12-17 FP14.markupcraft.72–.74: MarkupCraft batch links, Arc tool and Issues UI — `markupbatch.rs`, `markuparc.rs` (plus `tkarc` for Takeoff), `markupissues.rs`, commands and panel glue.
+- 2026-12-17 FP14.markupcraft.64: MarkupCraft's tasks tab and task commands — `markuptasks.rs`, Tasks tab, Check now, task dialog/sidecar/CSV, `tasks_*` commands.
+- 2026-12-17 FP14.markupcraft.77: MarkupCraft record remove confirmation and attachment file picker.
+- 2026-12-17 FP14.markupcraft.70: MarkupCraft's document PDF (`report/doc-pdf.js`, `report/outline.js` pure plan) — `doc_pdf.rs` (text_width, font_kinds, FONT_FILES, layout, handwritten PDF 1.4 assembly, doc_pdf_fonts), `report_outline.rs` (write_outline_plan, add_page_link); 5 node-oracle tests; open: pdf-lib outline/page-link object graph and app wiring.
+- 2026-12-17 FP14.markupcraft.69: MarkupCraft's TrueType PDF font embedding (`report/pdf-font.js`) — `pdf_font.rs` (read_ttf, FontUse, missing_glyphs, subset_ttf, font_objects); 6 tests with byte-exact node-oracle subsets/font objects; open: Thai font fixture, async pack.
+- 2026-12-17 FP14.markupcraft.71: MarkupCraft summary page sizes (0.10 SU.1805) — `SummaryPage`/`summary_sheets_with_pages` (By-sheet Paper size column, Page sizes worksheet), `SheetRef.size/size_mm`, `summary_pdf_with_pages` page-sizes line, UI builds page rows for every open sheet with the odd-size grouping; 3 tests; lib check clean.
+- 2026-12-17 FP14.markupcraft.68: MarkupCraft's field record BCF export — `bcf.rs` `RecordTopic`/`build_record_bcf` (RFI/Submittal/Daily-log topics, comments, viewpoint, snapshot), extensions.xsd record types/statuses, `field_export_bcf` + `markup.record export:bcf`; 1 test pinned by the JS formulas, UI check pending on the host.
+- 2026-12-17 FP14.markupcraft.67: MarkupCraft's My objects client model (`myobjects/my-objects.js`, `keep-store.js` DOM-free parts) — `myobj_client.rs` (uuid/token/read_token, clean_card/clean_list, query/request builders, list_all_more, size_text, kept_record, keep_error_code, 76 EN keys); 7 tests pinned to the JS module under node.
+- 2026-12-17 FP14.markupcraft.66: MarkupCraft's lasso selection core (`lasso-core.js`) — `lasso_core.rs` (LASSO_MODES/next_mode/lasso_mode, thin, point_in_poly, segs_cross, lasso_select with the grid index and runs_inside); 5 tests pinned to the JS module under node.
+- 2026-12-17 FP14.markupcraft.65: MarkupCraft's area clip helpers (`areaclip.js`) — `areaclip.rs` (constants, png_size, make_area_clip, clean_area_clip, same_image, size_mm, ellipse_points, shape_box, overlay_pixels, pixels_for, fit_two_points, turned_size); 9 tests pinned to the JS module under node.
+- 2026-12-17 FP14.markupcraft.75: MarkupCraft remaining help topics — the 23 missing English help files (0.12.1 + 0.14.0) added under studio/ui-egui/help/markupcraft and registered in help_files.rs (61 topics); lib check clean.
+- 2026-12-15 FP14.markupcraft.63: MarkupCraft's mouse input profile (input-mouse.js, 0.5 part 4) — `input_mouse.rs` (InputMouse: mouse/set_mouse/on_mouse/off_mouse, wheel_factor, pan_button, drag_select, action_3d); 1 test pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.62: MarkupCraft's trackpad wheel pad (wheel-pad.js, 0.7 D7.56) — `wheel_pad.rs` (PadDetector is_swipe/until); 1 test pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.61: MarkupCraft's PDF font faces (M.14, font-faces.js) — `font_faces.rs` (FACES/clean_face/base_font/font_key/da_name/CSS_FAMILY, the four Times width tables, byte_advance); 1 test pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.60: MarkupCraft's issue panel host (M.8, issuelog/host.js + the model half of issues-markup.js) — `issuelog_host.rs` (sheet_id, FileHost get/set/changes/issue with the app's own issues merged, markup_sheets, mark_records); 1 test pinned against the JS modules under node; full cc-markup suite green (57 test files).
+- 2026-12-15 FP14.markupcraft.59: MarkupCraft's one issue history (M.8, issuelog/history.js) — `issuelog.rs` (next_rev, sheet_print/element_print, clean_history/clean_record, plan_issue/add/remove, changes_since, pack/unpack/compare prints, records, changelog table/csv/markdown, history_json/read_history_json, merge_history, from_sheet_issues); 1 test pinned against the JS module run under node; full cc-markup suite green (58 test binaries).
+- 2026-12-15 FP14.markupcraft.58: MarkupCraft's right-to-left text (M.14, report/bidi.js) — `bidi.rs` (shape_arabic with the forms table, first_strong/bidi_levels/visual_line via the unicode-bidi crate, reorder_by_level, bidi_line); unicode-bidi added to cc-markup (Cargo.lock); 1 test pinned against the JS module run under node; full cc-markup suite green (57 test binaries).
+- 2026-12-15 FP14.markupcraft.57: MarkupCraft's Library credits (M.14, report/credits.js) — `credits.rs` (step_string, from_ifc_text, dxf_string, from_dxf_text, from_file, merge, line, split, gather, wrap_text, credit_rows, credits_table); 1 test pinned against the JS module run under node; full cc-markup suite green (56 test binaries).
+- 2026-12-15 FP14.markupcraft.56: MarkupCraft's FreeText look (M.14, freetext.js) — `freetext.rs` (comps_hex, face_of_name, parse_da/parse_css/parse_rc, ap_text_look over the content stream, free_text_look); 1 test pinned against the JS module run under node; full cc-markup suite green (55 test binaries).
+- 2026-12-15 FP14.markupcraft.55: MarkupCraft's table sign-off (M.14, tables/signoff.js) — `tables_signoff.rs` (fingerprint, make_signoff, clean_signoff, holds); 1 test pinned against the JS module run under node; full cc-markup suite green (54 test binaries).
+- 2026-12-15 FP14.markupcraft.54: MarkupCraft's My objects folders (M.11, myobjects/folders.js) — `myobj_folders.rs` (clean_path/clean_name, folder_paths, build_tree, objects_in, the move/drop/remove plans, search, still_empty); 1 test pinned against the JS module run under node; full cc-markup suite green (53 test binaries).
+- 2026-12-15 FP14.markupcraft.53: MarkupCraft's OCR words and page state (M.14, ocr.js) — `ocr.rs` (languages, ocr_scale, media_box, ocr_matrix, ocr_items, ocr_summary, ocr_state, clean_ocr_state); 1 test pinned against the JS module run under node; full cc-markup suite green (52 test binaries).
+- 2026-12-15 FP14.markupcraft.52: MarkupCraft's clause-traced report kit (M.14, report/calc.js) — `calc_report.rs` (meets, validate, problems_of, to_markdown, to_html with the exact report words); 1 test pinned against the JS module run under node; full cc-markup suite green (51 test binaries).
+- 2026-12-15 FP14.markupcraft.51: MarkupCraft's batch links engine (M.6, batchlink.js) — `batchlink.rs` (shape_of, find_callouts with the SLASH/WORDS regexes and bubbles, sheet_views, resolve_callout with fixes, view_key, link_view_for, plan_links); regex added to cc-markup (Cargo.lock); 1 test pinned against the JS module run under node; full cc-markup suite green (50 test binaries).
+- 2026-12-15 FP14.markupcraft.50: MarkupCraft's PDF form helpers (M.10, forms.js pure) — `forms.rs` (ref_id, storage_value, drawn_by_us, clean_value with the maxLen/multiline/options rules); 1 test pinned against the JS module run under node; full cc-markup suite green (49 test binaries).
+- 2026-12-15 FP14.markupcraft.49: MarkupCraft's page and task problems (problems-markupcraft.js, pure) — `problems.rs` (page_problems with the render.image_failed/render.failed/ocr.done.* keys, task_problems for overdue tasks); 1 test pinned against the JS module run under node; full cc-markup suite green (48 test binaries).
+- 2026-12-15 FP14.markupcraft.48: MarkupCraft's bookmark model (bookmarks.js, pure) — `bookmarks.rs` (from_sheets, clean_bookmarks with the 2000/level limit, depth 3, titles ≤200, bad page → -1, count); 1 test pinned against the JS module run under node; full cc-markup suite green (47 test binaries).
+- 2026-12-15 FP14.markupcraft.46: MarkupCraft's arc geometry (the shared arcs/arcs.js, cc-arcs, M.7) — `arcs_lib.rs` (METHODS/ROLES, circle3, arcThrough, solve: all eleven methods + error codes, pointerValue, drag, sweep/start/end/mid/threePoints/endTangent); 1 test pinned against the JS module run under node; and FP14.markupcraft.47: `arc_tool.rs` (arc-tool.js: ARC_METHODS, arc_session step machine, typed_value) with its test; full cc-markup suite green (46 test binaries).
+- 2026-12-15 FP14.markupcraft.45: MarkupCraft's pen markup cleaning (pen-clean.js, 0.8 EG.55) — `pen_clean.rs` (fields_for: line/ellipse/arc/rect/polygon/polyline; clean_pens: pens by sheet through sketch::clean_sketch); 1 test pinned against the JS module run under node; full cc-markup suite green (44 test binaries).
+- 2026-12-15 FP14.markupcraft.44: MarkupCraft's pen sketch cleaning (stroke-clean.js, 0.8 EG.55) — `sketch.rs` (fit_circle, clean_stroke with the line/circle/arc/rect/poly rules and the ortho/right-angle squaring, clean_sketch joining ends); 1 test pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.43: MarkupCraft's length arithmetic (the canonical lencalc.js, 0.6 DF.3) — `lencalc.rs` (calc with atom/name/opt, names_in, has_arithmetic, the error codes); 3 tests against the JS oracle; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.42: MarkupCraft's formula columns (M.14, tables/formula.js) — `tables_formula.rs` (clean_formulas, names_of, check_formula, with_formulas, describe_error: the unit powers, round/abs/min/max/if, bool words, chains, loops, the error words); 1 test pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.41: MarkupCraft's worksheet engine finished (M.14, worksheet.js) — `worksheet.rs` gains clean_worksheet, run_worksheet, fields_of, to_csv, to_xlsx_sheet, table_layout (the JS toFixed rule); 1 test pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.40: MarkupCraft's worksheet formula language (worksheet.js, part) — `worksheet.rs` (parse_expr, eval_expr, ast_to_value); 1 test pinned against the JS module run under node; full cc-markup suite green. clean_worksheet/run_worksheet/to_csv/to_xlsx_sheet/table_layout are open.
+- 2026-12-15 FP14.markupcraft.39: MarkupCraft's shared workbook writer (tables/xlsx.js) — `xlsx.rs` upgraded (12 styles, typed/typedHead, currency, quotePrefix, filter, defined names, creator/created/stamp, conditional calcPr); 1 test pinned to the JS bytes; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.38: MarkupCraft's one table layout engine (tables/table.js) — `tables.rs` (clean_layout, clean_standard, with_standard, apply_layout, figure_ids, to_matrix, to_csv, to_tsv, to_sheet, elements_sheet); 1 test pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.37: MarkupCraft's session-tag ids (history/ids.js) — `ids.rs` (id_number, tag_of, random_tag, open_block, next_number, take_number, saved_counter, id_numbers, narrow_ids); 1 test pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.36: MarkupCraft's chunk journal (history/journal.js, pure side) — `journal.rs` (base, delta, commit, fold_chunks, recover_extras, recover_state); 1 test pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.35: MarkupCraft's history amend, open steps and capture (history/history.js) — amend, begin/sync, capture/restore; 2 history tests pinned against the JS module run under node; full cc-markup suite green. ChunkHistory is complete.
+- 2026-12-15 FP14.markupcraft.34: MarkupCraft's chunked undo history (history/history.js, core) — `history.rs` (ChunkHistory: reset, diff, commit with verify, undo/redo, rollback, extras, take_all/take_dirty); 1 test pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.33: MarkupCraft's chunk apply (history/chunks.js apply) — the changed chunks merged in place (set/del/all, the `o:`/`e:` rebuild, the `#keys` order); 2 chunks tests pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.32: MarkupCraft's chunked history document (history/chunks.js, part) — `chunks.rs` (each_chunk, split, serialize_keys, join, chunk_bytes); 1 test pinned against the JS module run under node; full cc-markup suite green. `apply` and ChunkHistory are open.
+- 2026-12-15 FP14.markupcraft.31: MarkupCraft's bundle expansion (bundle/plan.js expandBundles) — `expand_bundles` (the files the app takes, the failed/empty/bundle notes, the limit); 1 test pinned against the JS module run under node; full cc-markup suite green. The bundle stack is complete.
+- 2026-12-15 FP14.markupcraft.30: MarkupCraft's bundle opening (bundle/read.js openBundle) — `open_bundle` (index, manifest, notes, missing, skipped; the nomanifest/format/nomodel codes); 1 test pinned against zips the JS module opened under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.29: MarkupCraft's bundle zip index (bundle/read.js ZipIndex) — `bundle_zip.rs` (ZipIndex: open, has, names, size, read); 1 test pinned against zips the JS module read under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.28: MarkupCraft's bundle manifest cleaner (bundle/read.js readManifest) — `read_manifest`/`read_manifest_text` (the checker, the notes, the cross references, the refusals); 2 tests pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.27: MarkupCraft's bundle reader helpers (bundle/read.js) — `bundle_read.rs` (archicad_signature, archicad_verdict, safe_entry_name, is_bundle); 1 test pinned against the JS module run under node; full cc-markup suite green. ZipIndex, read_manifest and open_bundle are open.
+- 2026-12-15 FP14.markupcraft.26: MarkupCraft's bundle plan (0.8 BIM-BUNDLE-OPEN) — `bundle_plan.rs` (takes, files_in, takes_for); 1 test pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.25: MarkupCraft's bundle standards (0.8 DF.12b) — `bundle_standards.rs` (standards_summary, layers_for, line_types_for, pen_sets_for); 1 test pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.24: MarkupCraft's table sign-off (0.10 BK.62) — `signoff.rs` (fingerprint, make_signoff, clean_signoff, holds); 1 test pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.23: MarkupCraft's report markdown blocks (report/md-blocks.js) — `md_blocks.rs` (inline, plain_text, parse_markdown); 2 tests pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.22: MarkupCraft's shared ui-util text helpers (0.11 PERF.74) — `uiutil.rs` (bytes, locale_number, fmt); 1 test pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.21: MarkupCraft's unit preferences (0.7 UNITS) — `unitprefs.rs` (UnitPrefs: stored text, units_on, set_on/set_star/reset, choices, default_unit); 1 test pinned against the JS module run under node; full cc-markup suite green. The dialog and the event/select wiring are open.
+- 2026-12-15 FP14.markupcraft.20: MarkupCraft's unit table parse and format (0.7 UNITS) — `read_number`, `parse`, `parse_to` (feet-and-inches, dms, percent/H:V/rise:run, marks), `format`; 2 tests pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.19: MarkupCraft's shared unit table (0.7 UNITS, core) — `unittable.rs` (69 units, convert, to_base/from_base, unit_of_mark, unit_name, by_insunits); 2 tests pinned against the JS module run under node; full cc-markup suite green. parse/parse_to/format are open.
+- 2026-12-15 FP14.markupcraft.18: MarkupCraft's picture arithmetic and selectable page text — `picture.rs` (picture_options, picture_region, region_fractions) and `textselect.rs` (words_of, word_at, between, in_box, selection_text); 2 tests pinned against the JS modules run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.17: MarkupCraft's project-level undo reporter (0.8 EG.77) — `undo_report.rs` (UndoReporter: step_done/undone/redone/on_message); 2 tests; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.16: MarkupCraft's shared geometry helpers (PERF.74) — `geomvec.rs` (vector one-liners, affine_mul) and `geom2d.rs` (point_in_polygon/ring, signed/ring area); 2 tests pinned against the JS modules run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.15: MarkupCraft's shared text helpers (0.11 PERF.74) — `util.rs` (esc, esc_xml, esc_xml_clean, csv_cell); 1 test pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.14: MarkupCraft's HAZOP marks (0.8 CH.14) — `hazop.rs` (markers_from_json, hazop_markers); 1 test pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.13: MarkupCraft's redline to revision (0.8 EG.19) — `redline.rs` (build_redline, redline_file_name, clean_answers, apply_answers); 2 tests pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.12: MarkupCraft's drawing changes list (0.8 EG.65) — `changes.rs` (where_on, size_words, diff_text, describe_changes, changes_lines, changes_text, changes_csv_rows); 2 tests pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.11: MarkupCraft's review links (0.10 BK.177) — `review_link.rs` (build_pack, plan_sheets, comment_notes); 2 tests pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.10: MarkupCraft's voice notes and decisions (0.8 EG.66) — `voice.rs` (base_mime, clean_voice, clean_decision, recording_budget, voice_from_bytes, pinned, pin_row, add_decision); 2 tests pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.9: MarkupCraft's permit review comments as notes (0.8 round 3) — `permit.rs` (parse_csv, comments_from_csv, permit_notes); 2 tests pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.8: MarkupCraft's site progress marks (0.8 EG.39) — `progress.rs` (progress_from_json, progress_line, progress_notes); 2 tests pinned against the JS module run under node; full cc-markup suite green.
+- 2026-12-15 FP14.markupcraft.7: MarkupCraft's markups sidecar — `sidecar.rs` (build_sidecar, sidecar_text, read_sidecar, apply_sidecar, last_activity); 2 sidecar tests pinned against the JS module run under node; full cc-markup suite green (52 tests). M.3's engine complete; the Tasks tab and commands are open.
+- 2026-12-15 FP14.markupcraft.6: MarkupCraft's tasks in the store — set_task/clear_task/adopt_baselines/close_changed/check_tasks and the task rows (task_row, filter_tasks, task_csv_row); 4 tasks tests pass and the full cc-markup suite is green. sidecar.js and the tasks UI/commands are open.
+- 2026-12-15 FP14.markupcraft.5: MarkupCraft's task model (0.8 EG.64) — `tasks.rs` (clean_assignee/element_state/link/task, clip_segments, region_snapshot, compare_region, compare_element, is_task, is_overdue); 2 tests pinned against the JS module run under node, full cc-markup suite green. The store operations, the rows and the sidecar are open.
+- 2026-12-14 FP14.markupcraft.4: MarkupCraft's page sizes in the sheet view — Properties Paper/Size (named size, orientation, nearest named size) and the Sheets list's size line and "By size" grouping; the full 0.14.0 catalog overlays (1,247 English, 1,198 es-MX keys); cc-ui-egui checks clean.
+- 2026-12-14 FP14.markupcraft.3: MarkupCraft 0.14.0's page sizes — `pagesize.rs` (ISO 216 A/B, ISO 269 C, ANSI and ARCH tables, `page_size`, `size_text`, `group_by_size`); 3 tests ported from the JS test pass. The interface parts are open.
+- 2026-12-14 FP14.markupcraft.2: MarkupCraft's Field tab (field-ui.js): filters, list, detail form, thread, attachments by name, pins on the sheet (drawn, hit-tested, placed), CSV export, Merge through the host picker, and `markup.record` commands; cc-ui-egui checks clean. Open: BCF export of records, the remove confirmation, the file picker and the author prompt.
+- 2026-12-14 FP14.markupcraft.1: MarkupCraft's field records, model and file (MarkupCraft 0.14.0's `records.js`): records.rs with cleaning, numbering, filters, merge and CSV/BCF helpers; Store `set_record` with undo; Info `/MarkupCraftRecords` pack/unpack in cc-io-markup; the 0.14.0 catalog overlays (1,247 English keys, 1,198 es-MX) in assets/lang/markupcraft/0.14.0; 9 tests pass. UI is M.2.
+- 2026-12-18 FP14.takeoffcraft.213: TakeoffCraft's class edits routed on arrival (TkAdapter::apply: own/foreign class ops, inbound_wire, plain ops only off-class); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.212: TakeoffCraft's class edits sealed in the model stream (TkLive::local_steps sealed_step, other_presence, ClassUi.session/me from the session); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.211: TakeoffCraft's class room inbound ops (takeofflive::apply_ops, takeoffclass::inbound_wire: foreign_route, open_wire, ingest, finish_snapshot, helper); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.210: TakeoffCraft's class room sealed steps (takeoffclass::sealed_step: route_mode, shared_dir/shared_c, SealedEdits add/payload/set_inv, seal_wire; ClassUi.me/edits); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.209: TakeoffCraft's class room 1 s tick (takeoffclass::tick_class: gate + tick_plan; enter_pending with new keys, host name); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.208: TakeoffCraft's Back restoring the teacher's own snapshot (ClassUi.own, takeoff_snapshot, apply_copy); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.207: TakeoffCraft's Look in loading the copy (takeoffclass::live_panel → apply_copy); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.206: TakeoffCraft's applying a class copy (`takeofflive::apply_copy`: snapshot load + kept ops applied); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.205: TakeoffCraft's presence body (sp, cur, sel via points_box, cmd, vw/ld from follow_mine + cls/cr); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.204: TakeoffCraft's presence with the class fields (TkLive::presence: sp, cur + cls/cr from class_presence); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.203: TakeoffCraft's class room keys and sealed wires (`start_class`, `class_presence`, `seal_wire`, `open_wire`); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.202: TakeoffCraft's class room panel thumbnails (Thumbs cache, 96x60 contained PNG/JPEG; WebP keeps the placeholder); lib check clean.
+- 2026-12-18 FP14.takeoffcraft.201: TakeoffCraft's class room sealed JSON payloads (`cc_live::classroom::{seal_json, open_json}`); 3 classroom tests pass.
+- 2026-12-18 FP14.takeoffcraft.200: TakeoffCraft's class room controller state (`ClassCtl`: start/end/enter_pending/accept/leave/look_in/back_to_class/help_on/help_off/publish); 14 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.199: TakeoffCraft's class room sealed payloads (`snap_payloads`, `big_payload`, `thumb_payload`, `help_payload`); 13 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.198: TakeoffCraft's class room panel called from the live session (`takeoffclass::live_panel`, ClassUi on UiApp); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.197: TakeoffCraft's class room panel widget (`takeoffclass::panel`, `ClassUi`, `ClassAct`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.196: TakeoffCraft's class room panel view model (`toggle_text`, `banner_text`, `card_bits`, `card_actions`, `card_can_look`, `cr_word`); 12 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.195: TakeoffCraft's class room upkeep tick (`tick_plan`, `TICK_EVERY`, `peer_join_publish`, `welcome_snapshot`); 11 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.194: TakeoffCraft's class room presence and snapshot cadence (`presence_cls`, `publish_needed`, `maybe_snapshot`, `snapshot_plan`); 10 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.193: TakeoffCraft's class room snapshot inflate (`finish_snapshot`); 9 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.192: TakeoffCraft's class room sealed edits (`SealedEdits`: add/has/ops/set_inv/payload); 8 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.191: TakeoffCraft's class room route decisions (`route_mode`, `shared_c`, `shared_dir`, `help_active`); 7 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.190: TakeoffCraft's class room foreign-op routing (`foreign_route`, `MAX_KEEP`); 6 live_classroom tests pass. Web storage Kv unported (native app; maybe not relevant; decide with Richard).
+- 2026-12-17 FP14.takeoffcraft.189: TakeoffCraft's class room ingest (`live_classroom::{Ingest, ingest}`); 5 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.188: TakeoffCraft's class room wrapper helpers (`live_classroom::{is_own, validate_ops}`); 4 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.187: TakeoffCraft's class room room keys (`cc_live::classroom`: room_of/hex/unhex/room_key); 2 classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.186: TakeoffCraft's class room roster (`others_of`/`roster`/`counts`/`can_start`); 3 live_classroom tests pass.
+- 2026-12-17 FP14.takeoffcraft.185: TakeoffCraft's follow chip (Following {name}/note + Stop, leader's ask + Follow); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.184: TakeoffCraft's follow tick (FollowView trait, follow_mine/step2d/go_space, follow_tick from the sheet view); 5 live_follow tests pass.
+- 2026-12-17 FP14.takeoffcraft.183: TakeoffCraft's people list Follow/Stop buttons and takeoff.live.follow/follow-stop commands; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.182: TakeoffCraft's follow tracker (`live_follow::FollowTracker`: follow/stop/leader_now/track); 5 live_follow tests pass.
+- 2026-12-17 FP14.takeoffcraft.181: TakeoffCraft's key modifier guards (f/w/+/-/3 need no command and no Alt); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.180: TakeoffCraft's people list presence line in the Live window (person_rows + person_line); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.179: TakeoffCraft's Path tool p key and per-segment Ctrl+Z (path_trim); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.178: TakeoffCraft's class room crypto (`cc_live::classroom`: new_key_pair, pair_key, seal, open); 1 classroom test passes.
+- 2026-12-17 FP14.takeoffcraft.177: TakeoffCraft's class room teacher store (`live_classroom::ClassStore`) and `msgpack_len::packed_len`; live_classroom 2 tests, msgpack_len 1 test pass.
+- 2026-12-17 FP14.takeoffcraft.176: TakeoffCraft's camera marks piping (`live_presence::camera_marks`); 14 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.175: TakeoffCraft's camera glyph drawing (`presenceoverlay::draw_cameras`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.174: TakeoffCraft's camera glyph geometry (`live_presence::camera_glyph`); 13 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.173: TakeoffCraft's eased presence pointers (OverlayState::frame driven each frame in the sheet view); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.172: TakeoffCraft's presence overlay wired into the sheet view (page_at + presence_overlay + draw_presence); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.171: TakeoffCraft's workspace view entries (`workspace_takeoff::view_entry`); 2 workspace_takeoff tests pass.
+- 2026-12-17 FP14.takeoffcraft.170: TakeoffCraft's presence overlay drawing (`presenceoverlay::draw_presence`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.169: TakeoffCraft's presence overlay geometry (`presence_arrow`, `label_place`, `camera_label_x`); 12 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.168: TakeoffCraft's people list words (`person_who`, `person_follow_label`); 11 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.167: TakeoffCraft's Path tool overlay (hover dashes, picked paths with vertices/gap rings, tolerance circles); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.166: TakeoffCraft's Path tool UI (path click/hover/keys + status report + Enter commit); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.165: TakeoffCraft's Path tool state (`pick_ui::PathTool`: click/hover/cycle/trim/step_gap); 1 pick_ui test passes.
+- 2026-12-17 FP14.takeoffcraft.164: TakeoffCraft's threeFollow camera snap/apply (`three_follow_snap`/`three_follow_apply`); 4 live_follow tests pass.
+- 2026-12-17 FP14.takeoffcraft.163: TakeoffCraft's autosave heartbeats + live-session checks (live_sessions/orphans in autosave_offer); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.162: TakeoffCraft's recovery dialog wired (autosave_offer + recovery_window, Recover/Discard/Discard all/Not now); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.161: TakeoffCraft's autosave wired into the takeoff (`autosave_tick` from `sync_takeoff`: journal follow, change wait, due writes); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.160: TakeoffCraft's autosave document state (`TakeoffDoc`: changed/save/rename/clean/close); 21 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.159: TakeoffCraft's journal write driver (`write_journal`, `put_big`/`get_big`/`del_record` over the Store); 20 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.158: TakeoffCraft's autosave journal records (`journal_base_record`/`journal_delta_record`/base-state helpers); 19 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.157: TakeoffCraft's typed-quantity new item form (type.fixed radio); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.156: TakeoffCraft's typed-quantity item fields (fixedFields: qty, bid area picker, origin line); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.155: TakeoffCraft's settings display choices (`settings_ui`: len/temp mode, field unit, len field/hint, ftIn, areaShow); 1 settings_ui test passes.
+- 2026-12-17 FP14.takeoffcraft.154: TakeoffCraft's bundle targets for models/drawings (BimCraft model+dwg+pdf, CadCraft dwg); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.153: TakeoffCraft's project bundle open path (`expand_bundles` in `open_file`, TakeoffCraft/MarkupCraft targets); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.152: TakeoffCraft's people list row lines (`live_presence::person_bits`/`person_line`); 10 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.151: TakeoffCraft's desktop folder driver (`autosave::folder_kv`); 18 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.150: TakeoffCraft's key-value autosave driver (`KvOp`/`Kv`/`KvStore`); 17 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.149: TakeoffCraft's autosave store driver trait (`autosave::Store`, implemented by MemoryStore); 16 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.148: TakeoffCraft's follow journal (`journal::FollowJournal` epoch/base/delta over the current ChunkJournal); 5 journal tests pass.
+- 2026-12-17 FP14.takeoffcraft.147: TakeoffCraft's autosave document close/rename (DocState.close/rename/name); 15 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.146: TakeoffCraft's journal base choice (`journal_full`/`journal_epoch_changed`, JOURNAL limits); 14 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.145: TakeoffCraft's autosave PDF hooks (`AUTOSAVE_PDF_MAX`, `takeoff_meta`, `takeoff_extras`); 13 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.144: TakeoffCraft's journal hook setters (`ChunkJournal`/`ObjectJournal` set_view/set_revive); 4 journal tests pass.
+- 2026-12-17 FP14.takeoffcraft.143: TakeoffCraft's ChunkHistory view/revive hooks (`ChunkHistory.view`/`revive` through reset/diff/swap); 3 history tests pass.
+- 2026-12-17 FP14.takeoffcraft.142: TakeoffCraft's chunks view/revive hooks (`chunks::Hooks`, `*_with` functions); 3 chunks tests pass.
+- 2026-12-17 FP14.takeoffcraft.141: TakeoffCraft's presence overlay state (`presence_others`, `OverlayState` easing pointers/cameras); 9 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.140: TakeoffCraft's presence overlay data (`live_presence::presence_overlay`); 8 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.139: TakeoffCraft's chunk journal holder (`ChunkJournal`: kind/epoch/base/delta/commits); 3 journal tests pass.
+- 2026-12-17 FP14.takeoffcraft.138: TakeoffCraft's class room helpers (`live_classroom`: limits, wire_op/is_cls_op, check_wire_ops, ago_parts); 1 live_classroom test passes.
+- 2026-12-17 FP14.takeoffcraft.137: TakeoffCraft's workspace adapter tables (`workspace_takeoff`: MAP/TOOLBOX/MORE_OF/TOOL_CMD, view_kind); 1 workspace_takeoff test passes.
+- 2026-12-17 FP14.takeoffcraft.136: TakeoffCraft's people list rows (`live_presence::person_rows`); 7 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.135: TakeoffCraft's people list order (`live_presence::people_order`); 6 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.134: TakeoffCraft's `w` fit-width (`PdfView::fit_width`, the `w` key); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.133: TakeoffCraft's fit/zoom/3D keys (f, +/=/- about the view centre, 3); 1 keys_ui test passes.
+- 2026-12-17 FP14.takeoffcraft.132: TakeoffCraft's tool key shortcuts (`keys_ui`, single-key tool keys in the sheet view); 1 keys_ui test passes.
+- 2026-12-17 FP14.takeoffcraft.131: TakeoffCraft's autosave recovery dialog state (`autosave::Recovery`); 12 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.130: TakeoffCraft's picked geometry highlight (hover and picked outlines/fills in the sheet view); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.129: TakeoffCraft's quantities file picker (`takeoff.quantities pick`, `takeoff_quantities_import`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.128: TakeoffCraft's Pick lines (`cad_ui::GeomTool`, `cadgeom` tool, geometry bar, Add/Clear); 5 cad_ui tests pass.
+- 2026-12-17 FP14.takeoffcraft.127: TakeoffCraft's live camera helpers (`camera_mark`, `three_to_screen`/`three_to_model`, `cameras_on`); 5 live_presence tests pass.
+- 2026-12-17 FP14.takeoffcraft.126: TakeoffCraft's drawing layers panel and inside counts (`cad_ui` layer helpers, `set_cad_layer`, `takeoff.cad layer`); 4 cad_ui tests pass.
+- 2026-12-17 FP14.takeoffcraft.125: TakeoffCraft's Count from the drawing (retained CAD set, `cad_ui::CountDialog`, `add_counted`, dialog); 3 cad_ui tests pass.
+- 2026-12-17 FP14.takeoffcraft.124: TakeoffCraft's Quantities table (By item / By sheet / By area modes in the panel); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.123: TakeoffCraft's journal adapters (`chunk_journal_base`/`chunk_journal_delta`, `ObjectJournal`); 2 journal tests pass.
+- 2026-12-17 FP14.takeoffcraft.122: TakeoffCraft's quantities file import on open (`import_message`, open_file); 3 fixedqty tests pass.
+- 2026-12-17 FP14.takeoffcraft.121: TakeoffCraft's drawings open as sheets (`PdfView::open_cad_file`, `cad_sheet_labels`); 2 cadpdf tests pass.
+- 2026-12-17 FP14.takeoffcraft.120: TakeoffCraft's Tags toolbar button (opens the Tag schedule dialog); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.119: TakeoffCraft's sheet bar size label (`pagesize::size_label`, panel wiring); 5 pagesize tests pass.
+- 2026-12-17 FP14.takeoffcraft.118: TakeoffCraft's live presence helpers (`person_colour`, `clean_name`, `presence_body`, `read_presence`, `cap_boxes`, `points_box`, `box_rect`, `ease`); 4 tests pass.
+- 2026-12-17 FP14.takeoffcraft.117: TakeoffCraft's autosave records/load/discard (`records`, `load_record`, `discard`); 11 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.116: TakeoffCraft's live follow view helpers (`view_body`, `fit_units`, `same_2d`, `same_3d`, `ago_key`); 3 tests pass.
+- 2026-12-17 FP14.takeoffcraft.115: TakeoffCraft's autosave big records (`put_big`/`get_big`/`del_big`/`del_record`); 10 autosave tests pass.
+- 2026-12-17 FP14.takeoffcraft.114: TakeoffCraft's bid package sheets from a drawing (`package_sheets_pdf` CAD branch); 2 bidsheets tests pass.
+- 2026-12-17 FP14.takeoffcraft.113: TakeoffCraft's tag schedule dialog (`takeofftagqty.rs`, `tagqty::Picker`); 4 tagqty tests pass.
+- 2026-12-17 FP14.takeoffcraft.112: TakeoffCraft's CAD sheets PDF and state remap (`cc_io_takeoff::cadpdf`); 2 tests pass.
+- 2026-12-17 FP14.takeoffcraft.111: TakeoffCraft's autosave apply-interval helper; 8 tests pass.
+- 2026-12-17 FP14.takeoffcraft.110: TakeoffCraft's `takeoff.learn repeat` command; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.109: TakeoffCraft's learn commands (list/use/forget/clear); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.108: TakeoffCraft's autosave document timing state (`DocState`); 7 tests pass.
+- 2026-12-17 FP14.takeoffcraft.107: TakeoffCraft's autosave save-wait helper; 6 tests pass.
+- 2026-12-17 FP14.takeoffcraft.106: TakeoffCraft's page-size name labels (`size_name`, `size_name_orient`); 5 pagesize tests pass.
+- 2026-12-17 FP14.takeoffcraft.105: TakeoffCraft's Page sizes rows wired into XLSX export (`page_size_rows`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.104: TakeoffCraft's workbook Page sizes sheet (`page_sizes_sheet`, `estimate_sheets_with_page_sizes`); export test passes.
+- 2026-12-17 FP14.takeoffcraft.103: TakeoffCraft's page-size row builder (`page_size_rows`); 4 pagesize tests pass.
+- 2026-12-17 FP14.takeoffcraft.102: TakeoffCraft's journal meta now sits beside the copy (JS shape); journal test passes.
+- 2026-12-17 FP14.takeoffcraft.101: TakeoffCraft's autosave live-session helper; 5 tests pass.
+- 2026-12-17 FP14.takeoffcraft.100: TakeoffCraft's in-memory autosave store (`MemoryStore`); 4 tests pass.
+- 2026-12-17 FP14.takeoffcraft.99: TakeoffCraft's autosave orphan selection (`orphans` keep/drop); 3 tests pass.
+- 2026-12-17 FP14.takeoffcraft.98: TakeoffCraft's autosave split/publicRec helpers; 2 tests pass.
+- 2026-12-17 FP14.takeoffcraft.97: TakeoffCraft's autosave interval/size/key helpers (`autosave.rs`); test passes.
+- 2026-12-17 FP14.takeoffcraft.96: TakeoffCraft's split-view geometry (`viewports.rs`, pane boxes/seeds/Split); test passes.
+- 2026-12-17 FP14.takeoffcraft.95: TakeoffCraft's text imports for quantities/tag-schedule/supply/carbon; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.94: TakeoffCraft's carbon item selection links; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.93: TakeoffCraft's carbon factor file picker/export and dialog words; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.92: TakeoffCraft's Supply dialog file picker (`eg51.add`, `takeoff_supply_import`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.91: TakeoffCraft's supply order CSV export (`order_csv`, dialog button, `takeoff.supply order-csv`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.90: TakeoffCraft's Supply dialog (`takeoffsupply.rs`, source list/check summary); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.89: TakeoffCraft's supply state/import/check commands (`set_supply`, `takeoff.supply`); tests pass.
+- 2026-12-17 FP14.takeoffcraft.88: TakeoffCraft's follow-the-star temperature mode (`temp_bare`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.87: TakeoffCraft's temperature display mode (`takeoff.temp`, `takeoffcraft.tempShow`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.86: TakeoffCraft's review bar/next flag now includes unseen marks and marks shown marks seen; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.85: TakeoffCraft's review-seen model/commands (`mark_seen`/`is_seen`, `takeoff.review`); tests pass.
+- 2026-12-17 FP14.takeoffcraft.84: TakeoffCraft's temperature parse/format helpers and item temp field (`item_note` 3 tests); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.83: TakeoffCraft's item qty/given/area/note field editing; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.82: TakeoffCraft's unit preferences persisted in UI settings (`takeoffcraft.units`); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.81: TakeoffCraft's shared length-unit marks in typed lengths (`unittable::parse_to` fallback); test passes.
+- 2026-12-17 FP14.takeoffcraft.80: TakeoffCraft carbon state/preset tests (`tests/carbon_state.rs`, 1 passed).
+- 2026-12-17 FP14.takeoffcraft.79: TakeoffCraft's carbon factor import (`takeoff.carbon import:PATH`) and table export; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.78: TakeoffCraft's carbon dialog (`takeoffcarbon.rs`, factor picks, module switches, CSV/price-table exports); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.77: TakeoffCraft's carbon state (`read_carbon`/`write_carbon`, `set_carbon`) and `takeoff.carbon` export commands; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.76: TakeoffCraft's Settings › Units dialog (`takeoffunits.rs`, `takeoff.units`), and 1:75/1:150 scale presets; lib check clean.
+- 2026-12-17 FP14.takeoffcraft.75: TakeoffCraft's `takeoff.quantities` and `takeoff.tagqty` import commands (host read, tagqty build/guess, fixedqty import); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.74: TakeoffCraft's typed-length arithmetic (`units::parse_length` over `lencalc::calc`, calc.err keys; test `item_note` 2 passes).
+- 2026-12-17 FP14.takeoffcraft.70: TakeoffCraft's sign-off and hand-over UI/commands (`takeoffsignoff.rs`, `takeoff.signoff`, model methods, EN/ES keys); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.69: TakeoffCraft's estimate sign-off and hand-over engine (`signoff.rs`, `estimate_signoff.rs`, `flag_no_rate`/`noRate`); test `estimate_signoff` passes.
+- 2026-12-17 FP14.takeoffcraft.73: TakeoffCraft's arc ten-method UI and shared arcs library (`markuparc.rs` `tkarc`, `takeofftools/takeoffedit/takeoffsnap`, `takeoff.arc method:`, EN/ES keys); lib check clean.
+- 2026-12-17 FP14.takeoffcraft.72: TakeoffCraft's item note and temperature fields in normal_item/estimate/update.
+- 2026-12-17 FP14.takeoffcraft.71: TakeoffCraft's count-everything plan-set run (`run_count_all`, `blank`).
+- 2026-12-17 FP14.takeoffcraft.65: TakeoffCraft's bids panel and send dialog (`takeoffbids.rs`, `takeoff.bids`).
+- 2026-12-17 FP14.takeoffcraft.64: TakeoffCraft's bids UI state and send/get-prices flow (`bids_ui.rs`).
+- 2026-12-17 FP14.takeoffcraft.63: TakeoffCraft's qchg record in project read/write and `carry_marks_qchg`.
+- 2026-12-17 FP14.takeoffcraft.62: TakeoffCraft's quantity-change PDF (`qchanges_pdf.rs`, 2 node-oracle tests).
+- 2026-12-17 FP14.takeoffcraft.61: TakeoffCraft's model takeoff panel and 3D view (`takeoffmodel.rs`, `takeoff.model.*`; 2 tests).
+- 2026-12-17 FP14.takeoffcraft.68: TakeoffCraft's legend image reader and symbol search — legend.rs strip_rules/read_legend/ink_bands/likeness_raster/distinct_turns/search_sheet; node-oracle test tests/legendimg.rs.
+- 2026-12-17 FP14.takeoffcraft.67: TakeoffCraft's symbol-match image helpers — matchbox.rs Raster/to_ink/crop/rot90/rotate/ANY_ANGLES/blur/trim/template_problem/integrals/ncc_peaks/find_symbol; node-oracle test tests/matchimg.rs.
+- 2026-12-17 FP14.takeoffcraft.66: TakeoffCraft's remaining 0.14.0 help topics — 29 missing English help files added and registered (70 topics).
+- 2026-12-17 FP14.takeoffcraft.59–.60: TakeoffCraft's xlsx reader (xlsx_read.rs, 4 tests) and apply-learned prices (learn_apply.rs, 3 tests).
+- 2026-12-17 FP14.takeoffcraft.53–.57: TakeoffCraft's shared shell models — chunks/history/journal/ids, ifc_journal/undo_report, myobj_folders/myobj_client, lasso_core/wheel_pad/input_mouse, bundle_plan/read/standards/zip (miniz_oxide); 26 tests.
+- 2026-12-17 FP14.takeoffcraft.52: TakeoffCraft's model 3D view math (`modeltakeoff/view3d.js`) — `model_view.rs` (vec/matrix, camera/home/eye, ray_at, pick_at, orbit/pan/zoom, fit/reset/focus, view_projection, summary); 4 node-oracle tests.
+- 2026-12-17 FP14.takeoffcraft.51: TakeoffCraft's model takeoff panel model (`modeltakeoff/panel.js`) — `model_panel.rs` (PanelState, regroup/shown, file/add_file, colors/paint, picked_part, selection, CSV texts, render_view); 6 tests; quantity_items count-note order matches JS.
+- 2026-12-17 FP14.takeoffcraft.50: TakeoffCraft's CAD set (`cadset.js` pure part) — `cadset.rs` (sniff, open_cad, build_set, xrefs, placeRef/sheetRefs/toDrawing, cad_linework); 2 node-oracle tests; cc-takeoff now depends on cc-io-dwg.
+- 2026-12-17 FP14.takeoffcraft.49: TakeoffCraft's CAD count (`cadcount.js`) — `cadcount.rs` (drawing units, read_text, Index/index_drawing, walk_inside, count_blocks/shapes/texts, catalog, hidden_layers, nearest_ref); 4 node-oracle tests.
+- 2026-12-17 FP14.takeoffcraft.48: TakeoffCraft's CAD count marks (`cadmarks.js`) — `cadmarks.rs` (vp_matrix, place_ref, plan_marks/plan_marks_with_key); 3 node-oracle tests.
+- 2026-12-17 FP14.takeoffcraft.47: TakeoffCraft's CAD takeoff geometry (`cadgeom.js`) — `cadgeom.rs` (collect_geometry/limits, hit_test, in_window, marks_for, totals); 3 node-oracle tests.
+- 2026-12-15 FP14.takeoffcraft.46: TakeoffCraft's model read (K.8, modeltakeoff/read.js) — `model_read.rs` over `cc_io_ifc`: project/storeys/unit scales/types/property+quantity sets/materials/geometry loop/Measure/f32 mesh chunks/budget/box fallbacks/spaces; 4 tests pinned against the JS module run under node (full model, meshes, 100-triangle budget, manifold openings); full cc-takeoff suite green (46 test binaries).
+- 2026-12-15 FP14.takeoffcraft.45: TakeoffCraft's model read helpers (K.8, modeltakeoff/read.js) — `model_read.rs` (MESH_BUDGET, box_mesh, linear_class); 1 test pinned against the JS module run under node; full cc-takeoff suite green (45 test binaries).
+- 2026-12-15 FP14.takeoffcraft.44: TakeoffCraft model takeoff — direction recorded: `modeltakeoff/read.js` is ported over the shared Rust IFC reader `lib/io-ifc` (cc_io_ifc) instead of WebIFC; K.8 plan row and gaps note (docs only).
+- 2026-12-15 FP14.takeoffcraft.43: TakeoffCraft's model rows (K.8, modeltakeoff/rows.js) — `model_rows.rs` (GROUPS/BY/KIND_UNITS/MAX_ITEMS, group_of, group_rows for type/class/level/material/layer/size, size_text, group_label/row_label, quantity_items, quantities_file, rows_csv, openings_schedule/openings_csv, compare); 1 test pinned against the JS module run under node; full cc-takeoff suite green (44 test binaries).
+- 2026-12-15 FP14.takeoffcraft.42: TakeoffCraft's model element measure (K.8, modeltakeoff/measure.js) — `model_measure.rs` (WELD, Measure add/done, measure_mesh: weld/closed test, surface/volume/open, plan/slope/side/sideExact, run/thick/height/long, Jacobi long axis); 1 test pinned against the JS module run under node; full cc-takeoff suite green (43 test binaries).
+- 2026-12-15 FP14.takeoffcraft.41: TakeoffCraft's model picking (K.8, modeltakeoff/pick.js) — `model_pick.rs` (ray_box, ray_triangle, pick_element); 1 test pinned against the JS module run under node; full cc-takeoff suite green (42 test binaries).
+- 2026-12-15 FP14.takeoffcraft.40: TakeoffCraft's learn store complete (K.3, learn.js) — `learn.rs` second half (learn_symbol, symbol_used, save_set, save_repeat, forget, forget_all, merge_learn, read_learn with the i18n warnings, write_learn, the id minting); 1 test pinned against the JS module run under node with Math.random stubbed; full cc-takeoff suite green (41 test binaries).
+- 2026-12-15 FP14.takeoffcraft.39: TakeoffCraft's learn store, deterministic half (K.3, learn.js) — `learn.rs` (LEARN_LIMITS/SAME_SYMBOL/KINDS, empty_learn/learned_count, to_base64/from_base64, pack_template/unpack_template, template_ncc, set_item, set_plan, job_key, used_assemblies, with_job, rank_assemblies, learned_rows, asm_id, search_scales, repeat_used); 1 test pinned against the JS module run under node; full cc-takeoff suite green (40 test binaries).
+- 2026-12-15 FP14.takeoffcraft.38: TakeoffCraft's finishes (K.9, quantities/finishes.js) — `finishes.rs` (cleanFinishes/cleanCoat with the error codes, fewestCans, offcutPool, tileCount with the clip areas, tilesToOrder, surfaceOf with the tile/coat materials and the set_out callback, roomFinishes producing rows and totals, sumMaterials/sumPaint); 1 test pinned against the JS module run under node; full cc-takeoff suite green (40 test binaries).
+- 2026-12-15 FP14.takeoffcraft.37: TakeoffCraft's measurement-methods engine (K.9, quantities/methods.js) — `methods.rs` (clean_method with the error codes, read_method_file, builtin/default/find/isDefault, method_rule with fallback/unheld, method_masonry, reveals_of, TEXT and the English text functions); 1 test pinned against the JS module run under node; full cc-takeoff suite green (39 test binaries).
+- 2026-12-15 FP14.takeoffcraft.36: TakeoffCraft's measurement-method packs (data) (K.9, quantities/method-packs.js) — `method_packs.rs` (the five packs verbatim, packs(), pack_ids()); 1 test pinned against the JS module run under node; full cc-takeoff suite green (38 test binaries).
+- 2026-12-15 FP14.takeoffcraft.35: TakeoffCraft's measuring rules (K.9, quantities/rules.js) — `rules.rs` (RULES texts, measure, wall_side with the minArea rules and cut, deducts, outline_area, finish_faces, add_measures); 1 test pinned against the JS module run under node; full cc-takeoff suite green (37 test binaries).
+- 2026-12-15 FP14.takeoffcraft.34: TakeoffCraft's curtains and blinds (K.9, quantities/curtains.js) — `curtains.rs` (clean settings/document with the errors, choice_for, group_rods, curtain_for with the rod/widths/cut/tape/hooks sums, blind_for, curtain_rows); 1 test pinned against the JS module run under node; full cc-takeoff suite green (36 test binaries).
+- 2026-12-15 FP14.takeoffcraft.33: TakeoffCraft's wallpaper rolls (K.9, quantities/rolls.js) — `rolls.rs` (clean_rolls, strips_for with the walk/zones/openings/half-drop phase, cut_plan with marks and short pieces); 1 test pinned against the JS module run under node; full cc-takeoff suite green (35 test binaries).
+- 2026-12-15 FP14.takeoffcraft.32: TakeoffCraft's wall junctions (K.9, quantities/junctions.js) — `junctions.rs` (junction_cuts: corners/tees/crossings, face+overlap length/area, ends; cut_for); 1 test pinned against the JS module run under node; full cc-takeoff suite green (34 test binaries).
+- 2026-12-15 FP14.takeoffcraft.31: TakeoffCraft's door and window casings (K.9, quantities/casings.js) — `casings.rs` (clean_casings, stock_pieces, casings_of with the sides, mitred cuts and jamb extensions); 1 test pinned against the JS module run under node; full cc-takeoff suite green (33 test binaries).
+- 2026-12-15 FP14.takeoffcraft.30: TakeoffCraft's typed data (K.9, quantities/typedata.js) — `typedata.rs` (basis lists/labels, clean_type_data with the error codes, rate_quantity, money, rate_amount, the text helpers); 1 test pinned against the JS module run under node; full cc-takeoff suite green (32 test binaries).
+- 2026-12-15 FP14.takeoffcraft.29: TakeoffCraft's masonry quantities (K.9, quantities/masonry.js) — `masonry.rs` (masonry_leaves, units_per_area, widths_across, masonry_of: per-leaf units and mortar, waste type/method/none, order rounding); 1 test pinned against the JS module run under node; full cc-takeoff suite green (31 test binaries).
+- 2026-12-15 FP14.takeoffcraft.28: TakeoffCraft's count-everything pure parts (K.5) — `matchbox.rs` (iou, suppress, work_scale), `legend.rs` (group_labels, likeness, keep_best, tally, render_scales, run_scale), `countall.rs` (decide, without, plan_items, sheet_links); 1 test pinned against the JS modules run under node; full cc-takeoff suite green. The image parts of match.js/legend.js and runCountAll are open.
+- 2026-12-15 FP14.takeoffcraft.27: TakeoffCraft's unit table and unit preferences (K.2, shared unit-table.js and unit-prefs.js) — `unittable.rs` (the 69 units, convert/parse/format, marks, InsUnits), `unitprefs.rs` (UnitPrefs: from_stored/stored, on/star, choices, default_unit); 5 tests (the shared oracles); full cc-takeoff suite green.
+- 2026-12-15 FP14.takeoffcraft.26: TakeoffCraft's formula columns (K.9, tables/formula.js) — `tables_formula.rs` (clean_formulas, names_of, check_formula, with_formulas, describe_error: the unit powers, round/min/max/if, bool words, chains, loops, the error words); 1 test pinned against the JS module run under node; full cc-takeoff suite green.
+- 2026-12-15 FP14.takeoffcraft.25: TakeoffCraft's worksheet engine (K.9, worksheet.js) — `worksheet.rs` (the formula language, clean_worksheet, run_worksheet, fields_of, to_csv, to_xlsx_sheet, table_layout; the JS toFixed rule); 1 test pinned against the JS module run under node; full cc-takeoff suite green.
+- 2026-12-15 FP14.takeoffcraft.24: TakeoffCraft's bid package sheets PDF (K.19) — `cc_io_takeoff::bidsheets` (package_sheets_pdf, merge_pages: picked pages of the marked files merged into one PDF, references remapped, streams kept); 1 test; full cc-takeoff and cc-io-takeoff suites green.
+- 2026-12-15 FP14.takeoffcraft.23: TakeoffCraft's bid request line (K.19) — `bidsend::request_text` with `locale_datetime`/`iso_ms` (en-US and es-MX medium date + short time on the app's zone, the catalog's plural words); 1 test pinned against the JS module run under node; full cc-takeoff suite green.
+- 2026-12-15 FP14.takeoffcraft.22: TakeoffCraft's desktop bid transport (K.19) — `cc_live::bids::BidsHttp` (BidsTransport over cc_live::http; cc_live depends on cc-takeoff); 1 test with a BidsClient over a loopback stub server.
+- 2026-12-15 FP14.takeoffcraft.21: TakeoffCraft's bid client and the desktop HTTP transport (K.19) — `bidsend::BidsClient` over a `BidsTransport` trait (8 methods, BidsError), `cc_live::http` (std::net HTTP/1.1 client: GET/POST, Bearer, JSON, chunked, bounded); 2 tests (JS oracle + loopback stub); full cc-takeoff suite green, cc-live http test green.
+- 2026-12-15 FP14.takeoffcraft.20: TakeoffCraft's office layout of the estimate (0.10 BK.149) — `tables.rs` (the one layout engine), `defaults.rs` (the Default Policies hook, schedule_standard), `estimate_layout.rs` (estimate_table, sheet_table, lay_out, estimate_layout, sheet_layout, layout_answer); 1 test pinned against the JS module run under node; full cc-takeoff suite green.
+- 2026-12-15 FP14.takeoffcraft.19: TakeoffCraft's bid-package send helpers — `bidsend.rs` (scope_lines, package_payload with ISO due/opens, parse_invitees); 2 tests pinned against the JS module run under node; full cc-takeoff suite green.
+- 2026-12-15 FP14.takeoffcraft.18: TakeoffCraft's bid packages on the website and the prices back — clean_requests/add_request and merge_review (sealed/waiting, added/updated by revision, declined, late, one undo step); 4 level tests and the full cc-takeoff suite pass.
+- 2026-12-15 FP14.takeoffcraft.17: TakeoffCraft's tag schedule — `tagqty.rs` (parse_num, read_schedule, guess, build into a cadcraft-quantities file) with 2 tests pinned against the JS module run under node; full cc-takeoff suite green.
+- 2026-12-15 FP14.takeoffcraft.16: TakeoffCraft's chosen bid in the estimate — `level::apply_awards` (awarded rows drop extensions with ownTotal/awarded, left-out items stay at our cost, one subcontract row per award, totals recomputed); 3 level tests and the full cc-takeoff suite pass.
+- 2026-12-15 FP14.takeoffcraft.15: TakeoffCraft's bid packages, leveling and awards, in part — `level.rs` (clean_bid(s), bid_packages, leveling with plugs/low, package_csv, add/update/remove bid, clean_awards, set_award); 2 level tests pass and the full cc-takeoff suite is green. apply_awards, merge_review and the panel are open.
+- 2026-12-15 FP14.takeoffcraft.14: TakeoffCraft's quantities from another app — `fixedqty.rs` (read_quantities, find_imported, import_quantities one undo step with typed quantities / count items and origins, origin_text); 2 tests pinned against the JS module run under node pass and the full cc-takeoff suite is green.
+- 2026-12-15 FP14.takeoffcraft.13: TakeoffCraft's given counts and the typed quantity in its bid area — `quantities` Q.fixed with the area/exclude filter, count `given` + origin in `normal_item`/estimate/update, item vars using the filtered qty; 4 fixed_items tests pass and the full cc-takeoff suite is green.
+- 2026-12-15 FP14.takeoffcraft.12: TakeoffCraft 0.6's typed quantities — the `fixed` item type in `model.rs` (qty, bid area, origin, no marks, no conditions, vars Q, units LS EA CY m³ …, estimate row at its quantity with origin; guards and area cleanup); 3 tests pass and the full cc-takeoff suite is green. `fixedqty`/tag-schedule imports and bid leveling build on it next.
+- 2026-12-14 FP14.takeoffcraft.11: TakeoffCraft's shared length arithmetic (0.6 DF.3) — `lencalc.rs` (calc over the tokenizer that keeps a length's own marks, the function table, unit powers, depth/length limits, the name lookup, names_in, has_arithmetic); 3 tests pinned against the JS module run under node pass. Using it in the typed-length entries is open.
+- 2026-12-14 FP14.takeoffcraft.10: TakeoffCraft 0.8's carbon calculation and 5D price table — `carbon.rs` (read/write the carbon part, basis_of/in_basis with wall area and density, calc_carbon lines/left/total/unchecked, carbon_csv, price_rows, price_table_json/csv); 3 tests pinned against the JS module run under node pass. The panel is open.
+- 2026-12-14 FP14.takeoffcraft.9: TakeoffCraft 0.8's carbon factor table — `carbon_factors.rs` (19 starter rows, clean_row codes, merge_table, JSON/CSV round trips with guarded cells, match_row with classes and word plurals, norm); 3 tests pinned against the JS module run under node pass. carbon.rs (the calculation) and the panel are open.
+- 2026-12-14 FP14.takeoffcraft.8: TakeoffCraft's quantity changes in a CSV and worksheet rows — qchanges `changes_csv`/`changes_rows` (word table with overrides, currency head, item rows, foot with net change/counts/totals, CSV cell guard, worksheet cell styles); 3 qchanges tests pass. changesPdf and the panel are open.
+- 2026-12-14 FP14.takeoffcraft.7: TakeoffCraft MW.354 quantity changes, the model — `qchanges.rs` (snapshot_of, diff with key/name matching, new/gone/changed/same, money and percents, totals and byUnit, clean_qchg); 2 tests pinned against the JS module run under node pass. The CSV/worksheet/PDF writers and the panel are open.
+- 2026-12-14 FP14.takeoffcraft.6: TakeoffCraft 0.14.0's supplier check — `supply.rs` check (statuses short/late/unknown/unit, unmatched, critical), problems_of (supply.short / supply.lead / backorder), library_prices (prices into the Library with skipped reasons); 2 more tests pinned against the JS module run under node pass. The Supply panel and order list are open.
+- 2026-12-14 FP14.takeoffcraft.5: TakeoffCraft 0.14.0's supplier stock files, in part — `supply.rs` (parse_stock/parse_lead, read_supply_csv/rows, the project-file store and add_source, needs_of); 3 tests pinned against the JS module run under node pass. check/problems/library_prices and the Supply panel are open.
+- 2026-12-14 FP14.takeoffcraft.4: TakeoffCraft 0.14.0's price memory — `prices.rs` (keyOf, store read/write, used_priced, record_job, stats, find, plan with skipped units, forget/clear/count); 3 tests pinned against the JS module run under node. The Prices panel and learn-from-a-past-takeoff are open.
+- 2026-12-14 FP14.takeoffcraft.3: TakeoffCraft 0.14.0's pick-linework path measure — `pickpath.rs` (candidate paths, chain_from with gaps/junctions, loops_around, trim_last, points/length/area, step_gap) on the existing SnapIndex; 2 tests ported from the JS section pass. The pick tool and the rest of CAD takeoff are open.
+- 2026-12-14 FP14.takeoffcraft.2: TakeoffCraft 0.14.0's ten arc methods — `arcs.rs` (the shared solver: eleven methods, pointer values, drag, sweep, three points, end tangent) and `arcmethods.rs` (asks/next_role, finish, preview, click_value, typed_value, handedness); 4 tests ported from the JS test pass. The tool and its Arc method box are open.
+- 2026-12-14 FP14.takeoffcraft.1: TakeoffCraft 0.14.0's page sizes — `pagesize.rs` (ISO 216 A/B, ISO 269 C, ANSI and ARCH tables, `page_size`, `size_text`, `group_by_size`) with 3 tests ported from the JS test; the Sheets list's size line and "By size" grouping in takeoff mode; the 0.14.0 catalog overlays (1,532 English, 1,441 es-MX keys). Open: Properties/Pages labels, workbook/report columns.
+- 2026-12-14 FP14.bimcraft.1–57: BimCraft's 0.14.0 JavaScript forward-port began (`docs/forward-port-bimcraft-0.14.md`):
+  the shared units table and preferences, the number-by-rule engine, snap core and the project-level undo reporter, the
+  Studio Live presence/follow/class-room pure helpers, the curtains-and-blinds model, the snap feature points, the
+  daylight-factor core, the daylight sky/VSC maths and the energy loads/envelope helpers are ported to `cc-bim` with 90
+  new test functions (131 `cc-bim --lib` tests green) and their `nr.*`/`snap.*`/`live.*`/`cur.*`/`day.*`/`energy.*` catalog
+  keys (en + es-MX); the full 0.14.0 catalog overlay (all 16,170 missing keys, en + es-MX), all 231 English help
+  topics, the MEP pipe-specs engine/data and the MEP duct-sizing math, fixtures/inline components, network graph, cable carriers steel spools and the solar sun/PV string maths the development appraisal engine and ASCE 7 loads/combos plus display-unit/number-rule/curtains wiring helpers and electrical wire sizing and MEP flow analysis plus climate scenarios, electrical room loads and carbon factor table/engine plus carbon model core, daylight results/CSV and MEP connection helpers and the carbon IFC reader/writer and carbon model wrapper and energy U-values read/write and electrical device reads and daylight geometry primitives and gatherRooms and gatherEnergy walks and the energy setup/command half plus daylight/carbon panel commands and the MEP equipment catalog/build OEM families and their model read/write added. The rest of the 17.3 MB / 157-topic delta (MEP, energy/climate,
+  structure, architecture, documentation, scans, USD, UI) stays open and listed in the plan and `docs/gaps.md`.
+- 2026-12-14 FP14.bimcraft.56: MEP network router (`cc_bim::mep_route_network`; routeNetwork, tee placement, main pieces/flows, branches, sliceLine/selfOverlaps); cc-bim --lib 133 tests green.
+- 2026-12-17 FP14.bimcraft.57: MEP reroute planner (`cc_bim::mep_reroute`; networkOf/openEnds, planReroute variants, fixed ends/sizes/items/drop, layout callback); cc-bim --lib 136 tests green.
+- 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open; UI check crashed (rustc SIGSEGV), pending.
+- 2026-12-15 FP14.civilcraft.69: the template manager window (civil.templates / civil.templates.save / Templates window over the file model; load/save/apply); UI check blocked by rustc SIGSEGV (pending).
+- 2026-12-15 FP14.civilcraft.68: the template file applied to the project (project_templates_file, apply_templates_file: replace / append by id, one undo step, notes); 1 more test.
+- 2026-12-15 FP14.civilcraft.67: the template file model — templatesFile / readTemplatesFile (format/version, clean + source file, notfile/newer/dropped notes); 2 tests.
+- 2026-12-15 FP14.civilcraft.66: the corridor-objects panel (civil.corridor.panel + Corridors window over corridor_panel / corridor_target_options, On/Off, Move, Remove, Add); UI check compiled.
+- 2026-12-15 FP14.civilcraft.65: the corridor panel data model (corridor_panel rows with order / loops, corridor_target_options); 1 test.
+- 2026-12-15 FP14.civilcraft.64: recorded the pending host verification of the civil.corridor UI tests and fmt/UI checks (rustc 1.99 crashes); no source change.
+- 2026-12-15 FP14.civilcraft.63: the civil.corridor command tests (each action, seq ids, nothing-changed errors); the UI test run blocked by rustc ICE/SIGSEGV.
+- 2026-12-15 FP14.civilcraft.62: the corridor-object command (civil.corridor: add / remove / rename / on / range / move, one undo step) in the UI; UI check compiled.
+- 2026-12-15 FP14.civilcraft.61: corridorEntries / corridorOrder — the on-corridor entries and the junction / target graded order with loop marks; 1 test.
+- 2026-12-15 FP14.civilcraft.60: ref-bundle tests (the bundle, ground_sig, describe_ref, the reloaded geometry / ground, the missing / notref refusals, unitsAdopted, a lost ground); 2 tests.
+- 2026-12-15 FP14.civilcraft.59: ref-bundle.js — empty_file, referenceWithBundle, reloadWithBundle, groundSig, describeRef; no new tests.
+- 2026-12-15 FP14.civilcraft.58: the project-model wiring of the corridor objects — every on-corridor graded (main + cr<n>), replaceRefSurfaces; no new tests.
+- 2026-12-15 FP14.civilcraft.57: the feature-template ctl (control on a feature line) and the script corridor.patch control env tests; 2 tests.
+- 2026-12-15 FP14.civilcraft.56: the control env for the feature-template sweep and the script corridor ops (self and named-alignment sources).
+- 2026-12-15 FP14.civilcraft.55: the offset-alignment remainder — polyline, toAlignment (exact line / concentric arc / chords), stationOffsetAt and the project install (offsetAlignment / offsetAlignments / offsetDeps); 2 tests.
+- 2026-12-15 FP14.civilcraft.54: the project-level point-control test (own alignment, offset alignment source, super-elevation table; info.controls rows) and the project template injection into the corridor assembly; 3 tests.
+- 2026-12-15 FP14.civilcraft.53: the corridor control wiring — Assembly pc + CtlEnv, compute_graded builds the env, walk_templates_side resolves ctl and calls eval_template with the real ControlHook, shared log and info.controls.
+- 2026-12-15 FP14.civilcraft.52: the templates control hook (eval_template control parameter, the point ctl mark) and the use ctl in clean_use; 2 tests.
+- 2026-12-15 FP14.civilcraft.51: C9 point-controls.js — the control / rate cleaners, the rate table, the sources (self / offset alignment / other alignment cut), resolveCtl, the evaluator for the alignment and super controls with its log and rows; 2 tests.
+- 2026-12-15 FP14.civilcraft.50: C9 offset-alignment.js — the clean tables, the offset alignment built from a parent alignment / profile (pieces, exact Gauss lengths, chords, own stationing, elevations / slopes, key stations, profile samples / profile, facts); 4 tests.
+- 2026-12-15 FP14.civilcraft.49: C9 groundOfProject — the source's existing ground and extra surfaces as TIN points / faces; 1 test.
+- 2026-12-15 FP14.civilcraft.48: C9 junction-corner.js — the return defaults and untrusted returns / turns, the corner area, junctionCorners (fillet, kinds, clamping, angle), laneZ, the corner patch, widthAt and turnWidenings; 4 tests.
+- 2026-12-15 FP14.civilcraft.47: C9 junction.js — nominal widths, seg crossing, tangent crossing, T / crossing junction search with mouths and ids, pad ends, body outline / lines, body and pad elevations; 4 tests.
+- 2026-12-15 FP14.civilcraft.46: C9 corridor-objects.js — the corridor object view / add / remove / rename / range / relink, Merge and clip bookkeeping, referenced alignments (copy, read-only restore, reload, template bring-along, clean ref), bundle notes; 4 tests.
+- 2026-12-15 FP14.civilcraft.45: C9 intersection.js — curb fillets and the 3-centre return, the intersection outline / area / curb, ISD, sight triangle, offset / slice / dash, striping, crosswalks, signs and road quantities; 5 tests from test-civilcraft-intersection.
+- 2026-12-15 FP14.civilcraft.44: C9 route.js — the A* route across the terrain (grade / curve limits, forbid / avoid / prefer polygons, earthwork, stats / curves / profile), 7 tests from test-civilcraft-route.
+- 2026-12-15 FP14.civilcraft.43: full GIS analysis sub-tabs (Buffer / Overlay / Join / Select / Measure) and the attribute table sort / filter / selection / cell keyboard focus and editor; UI check.
+- 2026-12-15 FP14.civilcraft.42: GIS analysis selection overlay on the plan, virtualised attribute table grid (show_rows), layer SVG export (civil.gis.svgsave + Save SVG); map layers / GIS export dialog confirmed already ported; UI check.
+- 2026-12-15 FP14.civilcraft.41: the full GIS symbology editor tab (method, classes, size, fill, legend, ramp strip, compiled-class preview, CVD simulation strip/swatches); map layers confirmed already ported in civilmaps.rs; UI check.
+- 2026-12-15 FP14.civilcraft.40: GIS tools dialog (Analysis / Table / Symbology / Layers tabs) on the run tools; civil.gis.tools; UI check.
+- 2026-12-15 FP14.civilcraft.39: GIS layer wrappers (add / remove / set / transform in gis_run, moveLayers via CRS frames), feature-panel tool buttons, civil.gis.move and civil.gis.csvsave; 1 test.
+- 2026-12-15 FP14.civilcraft.38: C5 GIS on the project — gis-analysis-run / gis-table-run (new layer or table edit per undo step), layer symbology in gis_state + project file, ga.* / gs.* / gt.* script ops, civil.gis.analysis / civil.gis.table commands; 3 tests.
+- 2026-12-15 FP14.civilcraft.37: C5 GIS — gis-analysis.js, gis-symbology.js and gis-table.js: geometry / measure / statistics / query language / buffers / overlay / dissolve / spatial join; class breaks, ramps and colour-blind simulation, compile and clean symbology; table coerce, sort, filter, fields, calculator and CSV; 4 tests from the GIS analysis / table tests.
+- 2026-12-15 FP14.civilcraft.36: contour smoothing in the display (`contour-smooth.js`): `display.smooth` light / strong applied by project.contours / contours_fg, saved only when on and cleaned from files, `civil.display smooth=`, Display panel select; 1 test.
+- 2026-12-15 FP14.civilcraft.35: the model cut and terrain templates (`model-cut.js` rest): `sectionBands`, `modelCut` (pads, daylights, pipes, structures, features, alignments, parcels, masses), `modelCutSvg`, `terrainQuantities`, project `terrainTemplates` / `terrainResults` / region clips / `materials` terrain rows, sample-line section bands / layer lines / bottom-surface fill; 2 tests from test-civilcraft-modelcut.
+- 2026-12-15 FP14.civilcraft.34: feature templates and corridor templates (`templates.js`, `feature-templates.js`): the template model / evaluation / examples / regions, feature line arcs (`bulges`), the corridor sweep (`walkTemplates` with regions, the end condition, slivers, components), the station grid (line stroke, corners, arc ends, 4000 cap), `featureTemplates` in the project file and as grading items `ftemplate`, `materials`, group template lines; 4 tests from the templates / ftstations JS tests.
+- 2026-12-15 FP14.civilcraft.33: the sides and retaining walls in the window (`sides-ui.js`): the pad Properties block (modes, slope boxes, envelope, quantities, warnings), `sides::set_prop` and `civil.sides` `padProp`, the `C-GRAD-WALL` plan layer, the walls mesh in the 3D site scene, pad side warnings in Problems; 3 tests + a UI command test.
+- 2026-12-15 FP14.civilcraft.32: merge order and clip boundaries on the graded surface (`surface-merge.js` `clipPatch` and the project integration): clipped patches with holes and the clip-edge step, the `merge` key in the project file (cleaned, ids in `seq`, deps), merge order and clips on the grading items, ownership in `volumes` (`not` / `under` / `clip`), `markShown` daylight / rays / lines / outline, `groundAreas` into `gridEg`; 5 tests from the merge test.
+- 2026-12-15 FP14.civilcraft.31: GIS polygon sets (`gis-poly.js`): area / perimeter / bbox / point in / boundary, the edge-split boolean union / intersect / difference / unionAll, circle and capsule, clipLine, point / line / polygon buffers; `gp.*` ops; 4 tests from the gisanalysis test plus the `sections.js` surfaceSection exactness test.
+- 2026-12-15 FP14.civilcraft.30: choosing how points become the ground (`gridding.js`): all 19 methods (IDW, nearest, moving average, Shepard, natural neighbours, regression, local polynomial, RBF, minimum curvature, kriging and its error, cokriging, ABOS, six data metrics), areas with their own method, breaklines and boundary, project `surface.method` and the report words; `grid.*` ops, 10 tests.
+- 2026-12-15 FP14.civilcraft.29: the pure part of surface merge (`surface-merge.js`): merge record cleaning, order and sort, clips that apply to an item, splitRuns / keyhole / crossings, edgesNoWalls, owned / visibleRuns / clipBreaklines, cleanAreaGrid; `sm.*` ops, 7 tests.
+- 2026-12-15 FP14.civilcraft.28: volumes between two surfaces (`surface-volume.js`): exact triangle-prism and grid-cell cut / fill / net, outlines, shrink / swell, depth bands, CSV, project `volSurfaces` read / written, `civil.volsurface`, `vs.*` ops, 11 tests.
+- 2026-12-14 FP14.civilcraft.12: terrains from feature lines (`terrains.js`): cleanTerrain, terrainData (stroked features, missing/open notes), buildTerrain (boundary, holes, hull, stats), clipRuns, terrainDeps, project file terrains/proposedFrom; feature stroke + flatten/stroking; `terrain_objects` cleanObjects/joinParts; `civil.terrains`, `tn.*` ops, 3 tests.
+- 2026-12-14 FP14.civilcraft.11: house platforms and free sections (`terrain-section.js`, `platform.js`): exact section cut along a polyline, depth map / classes / spot levels, plane and ramp pads, free sections with CSV and SVG; `ts.*`/`plat.*` ops, `civil.platform`, 4 tests from the JS tests.
+- 2026-12-14 FP14.civilcraft.10: extra TIN surfaces (`extra-surfaces.js`): clean / compact TINs, the project API over `state.surfaces` and `xtins` (add one undo step, remove, rename, show, use as ground, export / 3D views), file `surfaces` read and written, `civil.extrasurface`, 3 tests from the JS test.
+- 2026-12-14 FP14.civilcraft.9: editing the existing ground (`surface-edit.js`): simple-boundary edits, clean edits (add/rm/tri/line/flip), `triangleAt` / `nearestVertex` / `flipAt` / `crossedBy`, `buildEdited` / `editTin`, report `edits`, project file `surface.edits`, `eg()` applies them; `se.*` ops, `civil.surfaceedit`, 3 tests from the JS test.
+- 2026-12-14 FP14.civilcraft.8: terrain filters and template regions (`terrain-filters.js`, `terrain-regions.js`): match records and matching features / objects, add-by-filter and update over state, export / import, region has / bounds / outlines / spans; feature `tag` and `construction` saved; project `terrainFilters`; `tf.*`/`treg.*` ops, `civil.terrainfilter`, 3 tests from the JS CV.6 section.
+- 2026-12-14 FP14.civilcraft.7: terrain from contours (`ground-surface.js`): contour levels and checks, simplify / two-point placement, flat-triangle fixing, the ground builder with thinning and `groundFromContours`; `surface.flatFix` in `eg()`, `ground.*` ops, `civil.ground` (build keeps the TIN in the project), 3 tests from the JS test.
+- 2026-12-14 FP14.civilcraft.3: the shared unit table and unit preferences (`unit-table.js`, `unit-prefs.js`): 69 units with their exact fractions and marks, convert / parse / format (ft-in, dms, H:V, rise:run), $INSUNITS, the prefs model, `civil.units`, `unit.*` ops and 3 tests from node runs.
+- 2026-12-14 FP14.civilcraft.2: CivilCraft survey check and level reader (`survey.js`): plain text, levels from text and block attributes, the import check (units, CRS, far origin, flat contours, outliers, duplicates), Problem rows, `civil.survey`, `survey.*` script ops and 4 tests from node runs of the module.
+- 2026-12-14 FP14.civilcraft.1: CivilCraft's first catch-up slice from the 0.14.0 JavaScript (its baseline is 0.5): building masses and zoning limits in `cc-civil` (`massing.rs`, `zoning.rs` incl. the per-line mitre of `sitelines.js`), carried in `civilcraft.json`, `civil.mass` / `civil.zone` commands, `mass.*` / `zone.*` script ops, the 0.14.0 CivilCraft catalog layered over 0.5, a Building masses / Zoning block in the left panel, and 6 ported tests from `test-civilcraft-massing.mjs`. Plan: `docs/forward-port-civilcraft-0.14.md`.
+- 2026-12-17 FP14.detailcraft.76: DetailCraft plate/floor shell solve (prepareShell/runShellSet/plateNodeResults); 2 tests.
+- 2026-12-14 FP14.detailcraft.75: DetailCraft plate shell element (plateAxes/plateStiffness/resultants); 2 tests.
+- 2026-12-14 FP14.detailcraft.74: DetailCraft app/fem hinge plastic capacity/gauge; 1 test.
+- 2026-12-14 FP14.detailcraft.73: DetailCraft app/fem stories (masses/stories/drifts); 1 test.
+- 2026-12-14 FP14.detailcraft.72: DetailCraft frame-solve second-order (subdivide, axial iteration, mapped result); 1 test.
+- 2026-12-14 FP14.detailcraft.71: DetailCraft frame-concrete driftRows; 1 test.
+- 2026-12-14 FP14.detailcraft.70: DetailCraft story drifts and Rayleigh periods; 2 tests + G_ACC correction.
+- 2026-12-14 FP14.detailcraft.69: DetailCraft frame-concrete floorWeights; 1 test.
+- 2026-12-14 FP14.detailcraft.68: DetailCraft frame-solve solveFrame first order (cases + combos); 1 test.
+- 2026-12-14 FP14.detailcraft.67: DetailCraft frame-solve runSet/totals/solve_case; 1 test.
+- 2026-12-14 FP14.detailcraft.66: DetailCraft frame-solve prepare (frame-only); 1 test.
+- 2026-12-14 FP14.detailcraft.65: DetailCraft frame-solve eigSym3/solveBand; 1 test.
+- 2026-12-14 FP14.detailcraft.64: DetailCraft frame-solve loadSet; 1 test.
+- 2026-12-14 FP14.detailcraft.63: DetailCraft frame-solve condense/condenseLoads/rcm; 1 test.
+- 2026-12-14 FP14.detailcraft.62: DetailCraft frame-solve localK/addGeometric; 1 test.
+- 2026-12-14 FP14.detailcraft.61: DetailCraft frame-solve equivalentLoads/pieces; 1 test.
+- 2026-12-14 FP14.detailcraft.60: DetailCraft frame-concrete problemsOf (RC/drift shared problems); 1 test.
+- 2026-12-14 FP14.detailcraft.59: DetailCraft loads-sources catalogue (31 sources/16 unconfirmed); 1 test.
+- 2026-12-14 FP14.detailcraft.58: DetailCraft frame-concrete seismicCases (ELF load cases on diaphragms); 1 test.
+- 2026-12-14 FP14.detailcraft.57: DetailCraft concrete rcOf (forms to bars/ties -> cleanRc); 1 test.
+- 2026-12-14 FP14.detailcraft.56: DetailCraft RC frame checkRcFrame (section setup, P-M, Bresler, beam/column/shear checks); 1 test.
+- 2026-12-14 FP14.detailcraft.55: DetailCraft rc-design cleanRc and non-sway magnification; 1 test.
+- 2026-12-14 FP14.detailcraft.54: DetailCraft plate/diaphragm/area-load cleaning wired into cleanFrame; 2 tests.
+- 2026-12-14 FP14.detailcraft.53: DetailCraft concrete settings/material/stiffness/diaphragm/floor helpers; 1 test.
+- 2026-12-14 FP14.detailcraft.52: DetailCraft frame member axes and total-load expansion; 1 test.
+- 2026-12-14 FP14.detailcraft.51: DetailCraft frame model cleaning (cleanFrame/cleanShape/cleanLoad); 1 test.
+- 2026-12-14 FP14.detailcraft.50: DetailCraft frame section properties and analysis sections helpers; 2 tests.
+- 2026-12-14 FP14.detailcraft.49: DetailCraft joint-check jointDesc/checkOne/checkAll; 1 test.
+- 2026-12-14 FP14.detailcraft.48: DetailCraft EN checkConnection and sheartab/endplate/baseplate/gusset checks; 1 test.
+- 2026-12-14 FP14.detailcraft.47: DetailCraft EN 1993-1-8 joint resistance formulas; 1 test.
+- 2026-12-14 FP14.detailcraft.46: DetailCraft frame design checkFrame driver; 1 test.
+- 2026-12-14 FP14.detailcraft.45: DetailCraft frame-solve diagram and member extremes; 1 test.
+- 2026-12-14 FP14.detailcraft.44: DetailCraft joint-check adapter helpers (designOf, typedForces, enValues); 1 test.
+- 2026-12-14 FP14.detailcraft.43: DetailCraft hollow-section member checks (RHS/SHS/CHS); 1 test.
+- 2026-12-14 FP14.detailcraft.42: DetailCraft EN 1993-1-1 member checks (I-shapes); 1 test.
+- 2026-12-14 FP14.detailcraft.41: DetailCraft AISC 360-16 member checks (I-shapes); 1 test.
+- 2026-12-14 FP14.detailcraft.40: DetailCraft weld checks driver and perimeter segments; test against node.
+- 2026-12-14 FP14.detailcraft.39: DetailCraft weld group math (groupProps, line forces, segment checks, settings);
+  1 test.
+- 2026-12-14 FP14.detailcraft.38: DetailCraft frame design foundation (grades, cleanDesign, NA tables, shapeOf, utilRamp);
+  1 test.
+- 2026-12-14 FP14.detailcraft.37: DetailCraft model foundation key and extra footing checks/tests.
+- 2026-12-14 FP14.detailcraft.36: DetailCraft foundation checkFooting checks; test from test-foundation.
+- 2026-12-14 FP14.detailcraft.35: DetailCraft foundation settlement, pile groups, retaining walls and cleanFoundation;
+  test extended.
+- 2026-12-14 FP14.detailcraft.34: DetailCraft foundation pressure plane/development helpers; 1 test.
+- 2026-12-14 FP14.detailcraft.33: DetailCraft erection crane setup/capacity (cleanChart, capacityAt, cleanCrane,
+  cleanSetup); 1 test.
+- 2026-12-14 FP14.detailcraft.32: DetailCraft RC loose-bar groups (`looseGroups`); test against node.
+- 2026-12-14 FP14.detailcraft.31: DetailCraft framing panel SVG and placed members (`panelSvg`, `placePanel`); test
+  extended.
+- 2026-12-14 FP14.detailcraft.30: DetailCraft framing panels core (wall/floor/roof, cut list, nest, problems, clean
+  file part); 1 test.
+- 2026-12-14 FP14.detailcraft.29: DetailCraft shaped plate marks (canonical shape + holes) and outline-refit hole
+  invariance; 1 test.
+- 2026-12-14 FP14.detailcraft.28: DetailCraft IFC shaped plate export (arbitrary profile with voids, indexed
+  polycurve arcs, true extrusion); 1 test.
+- 2026-12-14 FP14.detailcraft.27: DetailCraft shaped plate shop drawing (true outline, point table, holes, dims,
+  area/title block); 1 test.
+- 2026-12-14 FP14.detailcraft.26: DetailCraft supplier needs from nest and `supply` file key persistence; extended
+  supply test.
+- 2026-12-14 FP14.detailcraft.25: DetailCraft supplier stock/lead-time engine (`lib-supply/supply.js`): CSV,
+  supply file part, addSource, check and problems; 1 test.
+- 2026-12-14 FP14.detailcraft.24: DetailCraft NC1 shaped plate contours (AK/IK with arc radii); 1 test.
+- 2026-12-14 FP14.detailcraft.23: DetailCraft RC mesh wires (`meshWires`); test against node.
+- 2026-12-14 FP14.detailcraft.22: DetailCraft clipboard shape fields + setAttach: copied attach remap, outline copy,
+  model set_attach; 1 test.
+- 2026-12-14 FP14.detailcraft.21: DetailCraft plate model integration and built-up beam edit path: member shape
+  fields, version-3 read/write, shapeMember, build outline/attach/asmAs and weights, marks family, Tx builtup
+  add/update; 2 tests.
+- 2026-12-14 FP14.detailcraft.20: DetailCraft RC loose bars (`rc/loose.js` geometry part): barFor, bends, classify,
+  tidy, arcVertex and cleanLoose; 1 test.
+- 2026-12-14 FP14.detailcraft.19: DetailCraft RC welded mesh (`rc/mesh.js`): clean sheet/layer, lay sheets at
+  cover with laps/openings/moves, marks and order list; 1 test.
+- 2026-12-14 FP14.detailcraft.18: DetailCraft tapered built-up beam geometry (`builtup.js`): clean/checked, plate
+  geometry and builtupOf; 1 test against node values (edit path/model fields open).
+- 2026-12-14 FP14.detailcraft.17: DetailCraft plate world placement (`plate.js`): rotationFor, worldLoops,
+  worldCorners, plateFromWorld; 1 test.
+- 2026-12-14 FP14.detailcraft.16: DetailCraft ASCE 7 loads (`loads-asce7.js`, `windCase`): periods, Cs, ELF,
+  floor/wind load cases, drift check; 2 tests from the shared frame test.
+- 2026-12-14 FP14.detailcraft.15: DetailCraft RC anchorage (`rc/anchorage.js`): ACI/EC2 development, hooks, laps and
+  bond helpers; 1 test against node values.
+- 2026-12-14 FP14.detailcraft.14: DetailCraft full 0.14.0 catalog overlay (all keys the 0.14 catalogs add to or
+  change from 0.5: 3,019 en, 2,741 es-MX).
+- 2026-12-14 FP14.detailcraft.13: DetailCraft 0.14 column flange stiffeners in build (`connections.js`,
+  `build.js`): clipped-outline stiffener plates at beam flange levels, welds and problems, outline-aware part weight;
+  1 test from the shared stiffener test.
+- 2026-12-14 FP14.detailcraft.12: DetailCraft shared undo reporter protocol (`undo-report.js`) and My objects
+  `sizeText` (`keep-store.js`); 1 test.
+- 2026-12-14 FP14.detailcraft.11: DetailCraft connection templates (`conn-templates.js`): template clean/replace,
+  file and local lists, project `connTemplates` add/remove/save/read, end-plate fitting (width, gauge, column
+  stiffener width/clip); endplate defaults gain the 0.14 `cst*` params and `stiffFull`/`maxStiffClip`; 2 tests.
+- 2026-12-14 FP14.detailcraft.10: DetailCraft RC section and ACI 318-19 checks (`rc-section.js`, `rc-aci318.js`):
+  strain-compatibility sections, beam flexure/shear, P–M interaction and pmRatio, torsion threshold; 2 tests from the
+  shared frame test.
+- 2026-12-14 FP14.detailcraft.9: DetailCraft shaped plates and cutting DXF (`plate.js`, `cutfile.js`): outline
+  geometry/cleaning/canonical signature, plateDxf/cutFiles; 2 tests from the FX.852 test.
+- 2026-12-14 FP14.detailcraft.8: DetailCraft ASCE 7 wind/seismic/combinations (`wind-asce7.js`, `seismic-asce7.js`,
+  `spectrum-asce7.js`, `combos-asce7.js`): wind pressures and storey forces, site values/systems/USGS parse,
+  design spectra, LRFD/ASD combinations; 4 tests from the shared JS test.
+- 2026-12-14 FP14.detailcraft.7: DetailCraft reinforced-concrete helpers (`rc/bars.js`, `rc/setout.js`,
+  `rc/schedule.js`, `rc/laps.js`): bar bends/hooks/segments/cut lengths, setout rules, bar marks and schedule, lap
+  plans/stagger/marks; 3 tests against node oracles.
+- 2026-12-14 FP14.detailcraft.6: DetailCraft slices' clippy closure (`cc-detail` clippy `-D warnings` clean).
+- 2026-12-14 FP14.detailcraft.5: DetailCraft's shared My objects folder tree (`myobjects/folders.js`): path rules,
+  tree, move/rename/drop/remove plans, search and still-empty; 1 test ported from the shared JS test.
+- 2026-12-14 FP14.detailcraft.4: DetailCraft plant steel (`plantsteel/plantsteel.js`): OSHA/ISO rules with citations,
+  defaults, clean, build for rack/platform/guard/ladder, cut list and CSV, platform edges and `detail.plantsteel`;
+  3 tests ported from the JS test.
+- 2026-12-14 FP14.detailcraft.3: DetailCraft rebar congestion (`congestion.js`): clear-spacing need, the footing
+  congestion map, tight share, heat ramp, Problems and the `detail.congestion` command; 3 tests.
+- 2026-12-14 FP14.detailcraft.2: DetailCraft elevation depth (`elevdepth.js`): project default and per-elevation depth
+  with the reference's validation, model edits/undo/file, elevation sheet band and sub-title, 3D cut planes and the
+  `detail.elevdepth` command; 3 tests.
+- 2026-12-14 FP14.detailcraft.1: DetailCraft's 0.12.1 and 0.14.0 language additions (en + es-MX overlays over the
+  frozen 0.5 catalogs, laid over at run time) and all 33 new English help topics are in; plan in
+  `docs/forward-port-detailcraft-0.14.md`.
+- 2026-12-17 FP14.partcraft.64: the voxel `Packer` of `asm-pack3d.js` — rotations / orient / surface cells, `place` with corner points and the shaped-part cell slide, `packVolume` / `restorePacker` / `fillWith`, cell-aware violations and hand moves; 2 tests (142 cc-part tests) and 16 Node-oracle hashes (`tests/asm_pack_oracle.mjs`).
+- 2026-12-15 FP14.partcraft.63: pack summary / violations / move helpers (the voxel packer still open); 1 test (140 cc-part tests).
+- 2026-12-15 FP14.partcraft.62: pack settings reader (`asm_pack`) wired into read_assembly; 1 test (139 cc-part tests).
+- 2026-12-15 FP14.partcraft.61: read_assembly reads print through asm_print; 138 cc-part tests.
+- 2026-12-15 FP14.partcraft.60: print settings reader (`asm_print` with print-lists cleaning); 1 test (138 cc-part tests).
+- 2026-12-15 FP14.partcraft.59: read_assembly reads measureUnits through drawing_units::read_units; 137 cc-part tests.
+- 2026-12-15 FP14.partcraft.58: part numbering reader / next numbers (`asm_numbering`), wired into read_assembly; 1 test (137 cc-part tests).
+- 2026-12-15 FP14.partcraft.57: bomTree / bomTreeCsv (`asm_bom`); 1 test (136 cc-part tests).
+- 2026-12-15 FP14.partcraft.56: `read_assembly` reads groups and couplings through asm_groups / asm_couple; 1 test (135 cc-part tests).
+- 2026-12-15 FP14.partcraft.55: rigid groups and couplings modules, wired into insert/extract/update; 2 tests (134 cc-part tests).
+- 2026-12-15 FP14.partcraft.54: sub-assembly insert / extract / copy / update; 1 test (132 cc-part tests).
+- 2026-12-15 FP14.partcraft.53: sub-assembly editing — unlink/rename/treeRows/remove/dissolve and hashOf/sourceHash/editedHere; 1 test (131 cc-part tests).
+- 2026-12-15 FP14.partcraft.52: `asm_sub::drop_from_subs` (empty groups, gone ties / roots / map entries, ties recomputed); 1 test (130 cc-part tests).
+- 2026-12-15 FP14.partcraft.51: sub-assembly reader (`asm_sub`) and `read_assembly` reading `subs`; 1 test (129 cc-part tests).
+- 2026-12-15 FP14.partcraft.50: assembly state behaviours — capture/update/rename/delete/keep-colors/apply/match/drop; 1 test (128 cc-part tests).
+- 2026-12-15 FP14.partcraft.49: assembly unload model (`asm_unload`) and the states reader (`asm_states`); `read_assembly` validates part boxes and states; 2 tests (127 cc-part tests).
+- 2026-12-15 FP14.partcraft.48: contact sets (asm_contactset) validated and read by read_assembly; 1 test + read-back (125 cc-part tests).
+- 2026-12-15 FP14.partcraft.47: version 5–17 assembly reader — VERSION 17, instance/joint/part extras, version ladder, clearance pairs round-trip, unported blocks kept verbatim; 124 cc-part tests.
+- 2026-12-15 FP14.partcraft.46: P8 assembly data readers — clearance settings (`asm_clearance`), contact studies (`asm_contact`), file links (`asm_links`), kept by `read_assembly` (link, contactStudy, clearance gap); 4 tests (124 cc-part tests). Open: the rest of P8 and the version 5–17 reader.
+- 2026-12-15 FP14.partcraft.45: `text_font` layout compared byte for byte with the JS under Node (7 cases, FNV-1a hash of `JSON.stringify(layoutText(...))`; oracle script `apps/partcraft/part/tests/text_font_oracle.mjs`); 1 test (120 cc-part tests).
+- 2026-12-15 FP14.partcraft.44: font layout (`text-font.js`) and the sketch text editor — TrueType reader + Liberation fonts, layout/bake/add/change, Text tool, full panel rows, text delete; 2 tests (119 cc-part tests), UI check clean.
+- 2026-12-15 FP14.partcraft.43: sketch text editing UI — texts drawn and picked on their letters, dragged, and a properties block with x / y / angle (`part.textfields`); UI check clean. Open: text-font.js and the words/font/size/style/stencil rows.
+- 2026-12-15 FP14.partcraft.42: parameter panel — parameter sources and sliders in `cc_part::params` (from/slider/fav/precise fields, cleanFrom/cleanLink/cleanSlider, nozzle/plain steps, sliderStops/nearestStop/onStop/snapToNozzle, unsourced/guesses/preciseRefusal) plus the panel's source line and slider row; 2 tests (117 cc-part tests), UI check clean.
+- 2026-12-15 FP14.partcraft.41: undo report hook in `PartView` (commit/undo/redo queue edit.done, `undo_message`, part.undoprobe/part.undorun commands) and the markmenu-pc model in `cc_part::marking_menu` (CONTEXTS, DEFAULT_RINGS, context_of, ring_slots, clean_rings); 1 test (115 cc-part tests), UI check clean. Open: ring drawing/gestures, settings rows, window event bridge.
+- 2026-12-15 FP14.partcraft.40: sketch dimension labels in the part's units — `dim_geometry_units` / `label_boxes_units` (`part_units::label`, driven brackets, box width), wired through the sketch editor, hit test, label drag and edit box; UI check clean.
+- 2026-12-15 FP14.partcraft.39: Settings › General › Units dialog model in `cc_part::unit_settings` (`dialog`, `UnitRow` / `KindView`, `name_of`); 1 test (114 cc-part tests). Open: the egui dialog rendering and storage wiring.
+- 2026-12-15 FP14.partcraft.38: My objects network client in `cc_part::my_objects` — `MyObjectsClient` over a host `MyObjectsFetch` trait (call, list, listAll, file, keep, remove, itemJson, previewText, listQuery); 2 tests with a fake transport (113 cc-part tests). Open: the panel UI, platform fetch, IndexedDB backend.
+- 2026-12-15 FP14.partcraft.37: the mesh import feature — `mesh_import::mesh_of` (decoded mesh + flat faces), `kernel::feat_import` (units/up, flat-face candidates, round surfaces, ops, reference bodies, import errors), the part reader's import mesh branch and the `part.useobject` UI command (`PartView::use_object`); 2 tests (111 cc-part tests), UI check clean.
+- 2026-12-15 FP14.partcraft.36: "Use as a part" preparation in `cc_part::my_objects` — `prepare_use_part`, `report_json`, `UsePartPrepared` / `UsePartRefusal` (body mesh, repair, closed check, import props with the report); 1 test (109 cc-part tests). Open: the UI command and the kernel import feature builder.
+- 2026-12-15 FP14.partcraft.35: My objects panel pure client/save pieces in `cc_part::my_objects` — `file_name`, `item_save_text`, `app_slug_ok`, `preview_is_svg`, `item_ref_ok`, `parse_list`, `api_result`; 2 tests (108 cc-part tests).
+- 2026-12-15 FP14.partcraft.34: My objects keep-store model in `cc_part::my_objects` — `KeepStore` (two stores, atomic replace_all, bytes fill, get/all/folders/clear, fail codes), `is_uuid`, `token_ok`, `item_from_text`; 2 tests (106 cc-part tests).
+- 2026-12-15 FP14.partcraft.33: sketch text file reader — `sketch_text::read_texts` wired into `sketch::read_sketch` (untrusted text records checked and cleaned in JS order, ids in the sketch id space, `text.bad*` / `text.too_big` refusals); 1 test (104 cc-part tests).
+- 2026-12-15 FP14.partcraft.32: sketch-text.js and sketch-text-stencil.js in `cc_part::sketch_text` — textLoops / textBox / textHit / textById / removeTexts / allTextLoops / usesTextSpacing and stencilOf / stencilLoops; text loops in sketch::profile, extent, bounds and thin_region::chains_of, and stencil bars in the kernel's cut extrude; 3 tests (103 cc-part tests). Open: readTexts, font layout, text UI.
+- 2026-12-15 FP14.partcraft.31: next extrude — `feat_extrude` builds an end: "next" extrude (probe prism, body intersect, nearest flat face inside it, named face match, the shared plane rules, taper/two refusals); 1 kernel test (100 cc-part tests). Open: taper/twist+taper build, stencil bars.
+- 2026-12-15 FP14.partcraft.30: taper-mesh.js pure parts (`taper_loops`, `level_of`, `taper_points`, `taper_surfs`) in `cc_part::taper_mesh`, and thin walls in the kernel's extrude and revolve (`thin_region::thin_feature` / `thin_sketch`); 4 tests (99 cc-part tests). Open: `taperSolid` (Manifold.warp), the taper feature, sketch text loops.
+- 2026-12-15 FP14.partcraft.29: thin-region.js in `cc_part::thin_region` — chainsOf, offsetChain (mitred, fold / spline-corner refusals), chainPoints, signedArea, pointIn, polysTouch, offsetHolds, thinSketch (thin-wall sketches in / out / mid), thinFeature; 4 tests against the JS module run under node (95 cc-part tests). Open: sketch text loops, taper-mesh.js, kernel callers.
+- 2026-12-15 FP14.partcraft.28: meshimport's STEP styles and STEP mesh — `step_styles`, `step_colour_runs`, `read_import_styles` and `mesh_from_step` (names, colours and per-face colour runs checked as saved; solids joined in mm with shared exact surfaces and per-triangle tags) in `cc_part::mesh_import`; 2 tests (91 cc-part tests).
+- 2026-12-15 FP14.partcraft.27: meshimport's `read_zip` and `read_3mf` (zip central directory + stored/deflated entries, 3MF models, components, transforms, build items, units, support objects skipped, rels root path, all zip/3MF refusals) in `cc_part::mesh_import`, and `read_mesh_file` dispatches 3MF again; 2 tests (89 cc-part tests).
+- 2026-12-15 FP14.partcraft.26: meshimport's `repair_mesh` and `planar_regions` in `cc_part::mesh_import` — weld, degenerate/duplicate drop, gap close, hole fill, shell orientation and the full report; flat faces merged and grouped by plane, with the JS module run under node as the oracle; 4 tests (87 cc-part tests).
+- 2026-12-15 FP14.partcraft.25: keep-store's `keep_fail_code` error mapping in `cc_part::my_objects`, 1 test (83 cc-part tests). (Docs were missed in its commit; recorded here.)
+- 2026-12-15 FP14.partcraft.24: meshimport's `encode_mesh` / `decode_mesh` (kept mesh round trip, round surfaces via read_round, kept_bad checks), 1 test (82 cc-part tests).
+- 2026-12-15 FP14.partcraft.23: meshimport's exact-surface validation (`MAX_ROUND`, `read_surf`, `read_round`), 1 test (81 cc-part tests).
+- 2026-12-15 FP14.partcraft.22: meshimport's `read_mesh_file` (size cap + STL/OBJ dispatch, 3MF refused), 1 test (80 cc-part tests).
+- 2026-12-15 FP14.partcraft.21: meshimport's `clean_solid_name` and keep-store's `size_text`, 2 tests (79 cc-part tests), UI check clean.
+- 2026-12-15 FP14.partcraft.20: meshimport's `sealedMesh` (directed-edge census, open/non-manifold counts, shells, report) in `cc_part::mesh_import`, 1 test (77 cc-part tests), UI check clean.
+- 2026-12-15 FP14.partcraft.19: meshimport's report helpers in `cc_part::mesh_import` — `REPORT_KEYS`, `Report`, `read_report`, `report_lines`, 1 test (76 cc-part tests), UI check clean (after a host rustc SIGTRAP retry).
+- 2026-12-15 FP14.partcraft.18: meshimport.js's `meshFormat`, `readStl` and `readObj` in `cc_part::mesh_import` (limits, errors, notes), 4 tests (75 cc-part tests), UI check clean.
+- 2026-12-15 FP14.partcraft.17: extrude up to a face / an offset from it / a vertex — parallel height, slanted clip via `trim_by_plane`, clip-plane end candidate and end surface, the `model.brep_design.*` refusals; 1 kernel test (71 cc-part tests), UI check clean.
+- 2026-12-15 FP14.partcraft.16: the parameter value box is editable — new `part.varvalue` command using `params::drive_var` solve-back and `length_names` for the part's unit; `cargo check -p cc-ui-egui --lib` clean.
+- 2026-12-14 FP14.partcraft.15: `lengthNames` in `cc_part::params_part` (length variables and their uses) and the parameter list's length values shown in the part's unit; 70 cc-part tests; UI check clean.
+- 2026-12-14 FP14.partcraft.14: the twist in the mesh kernel — `twist_solid` (2K levels, midpoint fans, triangulated caps, f32 mesh), `feat_extrude` builds a twist with one direction and blind/mid-plane, only cap candidates, sides `surf_other`; shared `cc_manifold::triangulate_polys` wrapper; 69 cc-part tests; UI check clean.
+- 2026-12-14 FP14.partcraft.13: the twist mesher's pure part in `cc_part::twist_mesh` — `twistSteps`, `polyGroups`, `centroid`, `splits` with 3 tests (68 cc-part tests); `twistSolid` remains.
+- 2026-12-14 FP14.partcraft.12: the size reader wired into PartCraft's boxes — feature fields, the sketch dimension box and generic feature rows show/read lengths in the part's unit (`part_units::show` / `read`, `is_formula`); `cargo check -p cc-ui-egui --lib` clean.
+- 2026-12-14 FP14.partcraft.11: kernel extrude starts from its start plane and follows a direction along a line — `start_frame` in extrude and revolve, `lean_of` with the shear, `depth * cos` / `depthSq`, leaned caps and candidates; twist refused with its message until `twist-mesh.js` is ported; 3 kernel tests (65 cc-part tests).
+- 2026-12-14 FP14.partcraft.10: the extrude feature in the file reader (`readers.rs`) — start / startOffset / startFace (`readStart`), dir / depthSq and twist, written only when used; `usesDesign` sees a start; 2 tests (62 cc-part tests).
+- 2026-12-14 FP14.partcraft.9: first wiring of the landed models in PartCraft's UI modules — `part.units` and `part.rules` commands (dispatch + command table), the Part panel's Part units combo and Check rules button; `cargo check -p cc-ui-egui --lib` passes. One 5-line arm in gcons's `swsketch.rs` for the new expr logic nodes.
+- 2026-12-14 FP14.partcraft.8: the full PartCraft 0.14.0 catalog overlay — the 14 386 keys 0.14 adds to 0.5 (en; 12 609 es-MX) in `apps/partcraft/part/lang/0.14.0/`, laid over the 0.5 catalog at run time (`cc_part::i18n::PART_0140`).
+- 2026-12-14 FP14.partcraft.6: the pure parts of the project undo (`undo-report.js`, the state of `undo-hook.js`: UndoReporter and UndoHook, probe and run answers) and the marking menu (`marking-menu.js`: sectorOf, resolveRing, judgePress) in `cc-part`, with 6 tests.
+- 2026-12-14 FP14.partcraft.5: My objects in `cc-part` — the folder tree of `myobjects/folders.js` (cleanPath, folder trees, the move / drop / remove plans, search) and PartCraft's `bodyMesh` from `my-objects-pc.js`; 3 tests ported from the JS suites. `meshimport.js` repair / encode, the panel and the keep-store remain.
+- 2026-12-14 FP14.partcraft.4: Extrude along a line (`extrude-dir.js`: the lean, the shear matrix, a leaned point) and the start offset / start face (`start-offset.js`: `startMoves`, `startFrame`) in `cc-part`, with 4 tests. The kernel builders do not call them yet.
+- 2026-12-14 FP14.partcraft.3: PartCraft's size boxes and part units — `typed-size.js` (the recursive-descent size reader and `isFormula`), `display-units.js`'s formatters and shop figures, `drawing-units.js` (units objects, figures, tolerances) and `part-units.js` (show / read / label, the last unit) in `cc-part`; `part.sizeUnits` in the file, no version bump. 12 tests.
+- 2026-12-14 FP14.partcraft.2: PartCraft configuration rules (`config-rules.js`) in `cc_part::config_rules` — read/write, broken rules, one-pass checkRules with sets, off and conflicts, settle, followRules, ruleStates, range/oneOf expressions — with `expr.js` 0.14's `and` / `or` / `not` and the part file's `rules` key; 5 rules tests and the expression test from `test-config-rules.mjs`; the 74 `rules.*` catalog strings.
+- 2026-12-14 FP14.partcraft.1: PartCraft's 0.14.0 forward-port begins (plan doc `docs/forward-port-partcraft-0.14.md`). The one table of units every app uses (`unit-table.js`: 69 units, exact fractions, marks, parse / format / convert, $INSUNITS) and the unit preference (`unit-prefs.js`: on / star, choices, default) are in `cc-part` with 12 ported tests; 700 generated parse and format cases match the JS module run under Node.
 - 2026-12-16 FP15.93: versions and tags are the plain number (0.15.0), with no `-rust` suffix.
 - 2026-12-16 FP15.92: the READMEs give the version (0.15.0) and carry release notes.
 - 2026-12-16 FP15: the 0.15.0 forward-port, chosen slices of a minor release (`docs/forward-port-0.15.0.md`). The new

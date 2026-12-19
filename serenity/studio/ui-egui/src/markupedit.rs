@@ -785,11 +785,49 @@ impl PdfView {
 
     /// `sheetOf(m)` for the exports.
     fn sheet_ref(&self, m: &Markup) -> Option<SheetRef> {
-        self.locate(m.sheet()).map(|(f, i)| SheetRef {
-            title: f.title(&self.store, i),
-            file: f.name.clone(),
-            page: Some(Cell::N((i + 1) as f64)),
+        self.locate(m.sheet()).map(|(f, i)| {
+            let z = crate::pdfview::page_size_of(&f.pages[i]);
+            SheetRef {
+                title: f.title(&self.store, i),
+                file: f.name.clone(),
+                page: Some(Cell::N((i + 1) as f64)),
+                size: z.name.unwrap_or(&t0("psize.custom")).to_string(),
+                size_mm: cc_markup::pagesize::size_text(&z),
+            }
         })
+    }
+
+    /// Every page of the open set with its size and group (`pageSizeRows`, 0.10 SU.1805).
+    fn summary_pages(&self) -> Vec<cc_markup::summary::SummaryPage> {
+        let sheets = self.sheet_list();
+        let info: Vec<(String, cc_markup::pagesize::PageSize)> =
+            sheets.iter().map(|s| (s.key.clone(), crate::pdfview::page_size_of(&s.file.pages[s.index]))).collect();
+        let items: Vec<(String, Option<cc_markup::pagesize::PageSize>)> = info.iter().map(|(k, z)| (k.clone(), Some(z.clone()))).collect();
+        let groups = cc_markup::pagesize::group_by_size(&items);
+        let mut group_of: std::collections::HashMap<String, (bool, usize)> = std::collections::HashMap::new();
+        for (i, g) in groups.iter().enumerate() {
+            for k in &g.keys {
+                group_of.insert(k.clone(), (i > 0, g.keys.len()));
+            }
+        }
+        sheets
+            .iter()
+            .zip(info.iter())
+            .map(|(s, (key, z))| {
+                let (odd, _) = group_of.get(key).copied().unwrap_or((false, 0));
+                cc_markup::summary::SummaryPage {
+                    title: s.info.title.clone(),
+                    file: s.file.name.clone(),
+                    page: Some(Cell::N((s.index + 1) as f64)),
+                    size: z.name.unwrap_or(&t0("psize.custom")).to_string(),
+                    mm: cc_markup::pagesize::size_text(z),
+                    orient: t(&format!("psize.orient.{}", z.orient), &[]),
+                    w_mm: cc_markup::js::round(z.w_mm * 10.0) / 10.0,
+                    h_mm: cc_markup::js::round(z.h_mm * 10.0) / 10.0,
+                    odd,
+                }
+            })
+            .collect()
     }
 
     /// The exports of the Markups list as filtered (by sheet): `csv` (exportListCsv), `xlsx` / `pdf` (exportSummary).
@@ -818,7 +856,8 @@ impl PdfView {
             }
             "xlsx" => {
                 let name = t("sum.file", &[("set", Fill::S(set))]);
-                let sheets = cc_markup::summary::summary_sheets(&list, &sheet_of, &measure_of, space_of, &cols);
+                let pages = self.summary_pages();
+                let sheets = cc_markup::summary::summary_sheets_with_pages(&list, &sheet_of, &measure_of, space_of, &cols, Some(&pages));
                 let bytes = cc_markup::xlsx::write_xlsx(&sheets, &name, true, now, self.zone);
                 let file = format!("{name}.xlsx");
                 let msg = t("sum.saved.xlsx", &[("n", Fill::N(n)), ("file", Fill::S(file.clone()))]);
@@ -827,7 +866,8 @@ impl PdfView {
             "pdf" => {
                 let name = t("sum.file", &[("set", Fill::S(set.clone()))]);
                 let title = format!("{}: {set}", t0("sum.title"));
-                let r = cc_io_markup::summary::summary_pdf(&list, &sheet_of, &measure_of, &title, now, now);
+                let pages = self.summary_pages();
+                let r = cc_io_markup::summary::summary_pdf_with_pages(&list, &sheet_of, &measure_of, &title, now, now, Some(&pages));
                 let file = format!("{name}.pdf");
                 let mut msg = t("sum.saved.pdf", &[("n", Fill::N(n)), ("file", Fill::S(file.clone())), ("pages", Fill::N(r.pages as f64))]);
                 if r.missing > 0 {
@@ -856,7 +896,7 @@ impl PdfView {
     pub fn right_panel(&mut self, ui: &mut egui::Ui, tok: &Tokens) {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
-            for k in ["props", "list", "punch", "chest", "compare"] {
+            for k in ["props", "list", "punch", "tasks", "chest", "compare", "field"] {
                 if crate::shell::tab(ui, tok, &t0(&format!("tab.{k}")), self.tab == k).clicked() {
                     self.tab = k;
                 }
@@ -868,6 +908,8 @@ impl PdfView {
             "chest" => self.chest_panel(ui, tok),
             "punch" => self.punch_panel(ui, tok),
             "compare" => self.compare_panel(ui, tok),
+            "field" => self.field_panel(ui, tok),
+            "tasks" => self.tasks_panel(ui, tok),
             _ => self.props_panel(ui, tok),
         });
     }

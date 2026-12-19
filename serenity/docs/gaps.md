@@ -1,5 +1,16 @@
 # Gaps against CadCraft 0.5, 0.12.1, 0.14.0, 0.14.2 and 0.15.0
 
+> **Suite integration (2026-12-19).** `feat/fp-suite-0.14` merges all seven 0.14 forward-port branches; the merge stack
+> and resolution are in [suite-0.14.md](suite-0.14.md), and the per-app plans and status are linked from
+> [apps/README.md](../apps/README.md). The MarkupCraft+TakeoffCraft merge passed `cargo check -p cc-ui-egui --lib`; the
+> seven-app UI check is not build-verified yet (rustc aborts at the box's stack limit, with no type errors reported).
+> The app-specific open items are below: MarkupCraft and TakeoffCraft (their own sections), then DetailCraft, BimCraft,
+> CivilCraft, PartCraft and ModelCraft under the 0.14.0 and later sections.
+> **Cross-app test note (from BimCraft, 2026-12-15):** the shell's locale is `tr_TR.UTF-8` after the host restart, and
+> four translation-dependent BimCraft tests fail under it (`draw::tr`, `draw::place`, `draw::job`, `libitem`); with
+> `LANG=C LC_ALL=C` all pass. Run the suites (and the integration runner) with `LANG=C LC_ALL=C`, or make the catalog
+> expectations locale-independent.
+
 > The 0.5 comparison below is unchanged. The 0.12.1 forward-port has its own plan in
 > [forward-port-0.12.1.md](forward-port-0.12.1.md); what has landed is listed here. The 0.14.0 forward-port has its plan in
 > [forward-port-0.14.0.md](forward-port-0.14.0.md). The 0.14.2 forward-port (a patch release, a small plan) is in
@@ -71,10 +82,2144 @@ was not brought over at all. What landed, and what each item leaves open:
   (these three read in the code, not run). About in the SerenityOS all-apps window gives the edition as "Web (in the
   browser)" (seen in a guest).
 
+- **M.14 (in part), site progress marks (0.8 EG.39).** `cc_markup::progress` is `progress-marks.js`: `progress_from_json`
+  (the array itself, `{ progress }` or CivilCraft's `state.progress`; of the first 400 entries a row needs a YYYY-MM-DD
+  date and a finite pct, else it counts in `bad`; the volumes clamp to 0 unless finite and >= 0, pct to 0..100, within
+  < 2; newest first), `progress_line` (the words: pct to 1 decimal under 10 else whole, the cut/fill/over-dug/
+  over-filled/stockpile/dig/within parts, volumes rounded with thousands separators and " m³"; `words` overrides the
+  English labels), `progress_notes` (one `note` field per survey down the left margin: x = view x0 + 24, y = y1 − 24 −
+  i·step; subject `words.subject` or "Site progress"; status Open when over-cut, over-filled or stockpile > 0.5 else
+  Accepted). Two tests (`tests/progress.rs`) pinned against the JS module run under node (FP14.markupcraft.8).
+- **M.14 (in part), permit review comments (0.8 round 3).** `cc_markup::permit` is `permit.js`: `parse_csv` (RFC 4180 with
+  quotes, doubled quotes and line breaks inside quotes; a leading `'` before `=`, `+`, `-` or `@` dropped as the formula
+  guard), `comments_from_csv` (the header names kind, where, rule, clause, required, found, source, comment and "what to
+  do" as columns; kind must be fail/heads-up/question/problem and the comment non-empty, else the row counts in `bad`;
+  at most 2000 rows; the sizes each field keeps) and `permit_notes` (one note per comment down the left margin: head
+  "Kind: rule or where", the comment, and the citation "(clause, needs X, found Y, where)" in the text; the fix goes in
+  the note's comment; the page's words override the English labels; Open). Two tests (`tests/permit.rs`) pinned against
+  the JS module run under node (FP14.markupcraft.9).
+- **M.14 (in part), voice notes and decisions (0.8 EG.66).** `cc_markup::voice` is `voice.js`: `base_mime` (the MIME
+  without its codec, only the four kept types), `clean_voice` (mime/data/dur bounded: base64 only, at most 700,000
+  chars, dur > 0 rounded to 0.1 up to 120 s; by and the `at` ISO fallback), `clean_decision` (words required, state
+  Decided/Superseded, a valid supersededBy or empty), `recording_budget` (120 s for the 24 kbit/s default),
+  `voice_from_bytes` (the bytes to base64, the same cleaning, the refusal sentence), `pinned` (voice or decision
+  markups, newest modified first), `pin_row` (never the audio, transcript null, the decision in full) and
+  `add_decision` (a note with subject Decision, author, the decision extra, the green colour overridable, an earlier
+  decision superseded, one undo step). Two tests (`tests/voice.rs`) pinned against the JS module run under node
+  (FP14.markupcraft.10).
+- **M.14 (in part), review links (0.10 BK.177).** `cc_markup::review_link` is the pure part of `review-link.js`:
+  `build_pack` (the issue code/date/name/purpose/signed_by clipped, the note kept as typed up to 2000, the sheets kept
+  only with a name and a 64-character lowercase SHA-256; size as the JS int32), `plan_sheets` (keep / skipped with why
+  type, size (> 3 MB) or count (> 20)) and `comment_notes` (comments → note fields: id `rv-` plus the lower-cased
+  alnum/dash id, unknown or already-seen ids skipped — seen only against `have` as the JS does, so a repeated id
+  within one batch is kept; the sheet matched by name without the file extension else the first sheet; notes stacked
+  down the left edge from page height − 36 − (n mod 20)·30; the body clipped 4000, the author clipped 120 else
+  "Client", the created from the comment's ms `at` else the clock, ISO without milliseconds). Two tests
+  (`tests/review_link.rs`) pinned against the JS module run under node (FP14.markupcraft.11). Open: `ReviewClient`
+  with its transports, `sha256Hex`, `b64`, the review UI.
+- **M.8/M.14 (in part), the drawing changes list (0.8 EG.65).** `cc_markup::changes` is `changes.js`: `where_on` (the 3 × 3
+  grid words), `size_words` (inches on paper and the calibrated millimetres/metres), `diff_text` (word multisets by
+  normalized text), `describe_changes` (per sheet: the cluster boxes of the removed/added lines via `vecdiff::clusters`,
+  each area's kind by the minChange rule, its box to 0.1, size, removed/added lengths, the markups and tasks near it,
+  the words with their where, the summary; added/removed/unchanged sheets; totals; the lines) and `changes_lines`,
+  `changes_text`, `changes_csv_rows`. Two tests (`tests/changes.rs`) pinned against the JS module run under node
+  (FP14.markupcraft.12). Open: the comparison UI that feeds it, the shared issuelog (M.8).
+- **M.8/M.14 (in part), redline to revision (0.8 EG.19).** `cc_markup::redline` is `redline.js`: `build_redline` (a
+  package item per markup that asks for something — skipping `foreign`/`legend`/`image`/`space`, locked and flat ones,
+  with the `only: open` and `ids` filters; the sheet must be one of the given ones and the markup needs a rect or
+  points; the box/points in `frac` (0–1 across the sheet view) and `pt` (0.001) bounds; the kind from the type table;
+  text/comment/label/author/date, the status, the non-status replies, the task's title/assignee/due/state/link); the
+  sheets used and their size/mmPerPt; `redline_file_name` (the `[^\w.-]` runs to '-', trimmed, 60 each, "markup" when
+  the project is empty, "-<revision>" only when given); `clean_answers` (format `cc-redline-answers`, ids, accepted/
+  rejected/done only, the clipped note/by/date; 20,000 cap) and `apply_answers` (one undo step: status Accepted/Rejected/
+  Completed, the drafter's status reply when it changed, the note as a comment, an open task closed Done with how
+  person unless the decision was rejected; applied/unknown/skipped). Two tests (`tests/redline.rs`) pinned against the
+  JS module run under node (FP14.markupcraft.13). Open: the redline export/import commands and panel, the shared
+  issuelog (M.8).
+- **M.14 (in part), HAZOP marks (0.8 CH.14).** `cc_markup::hazop` is `hazop-marks.js`: `markers_from_json` (the CadCraft
+  P&ID add-on's `cadcraft-hazop-markers` version 1 file: format/version/nodes checked, up to 500 nodes, each box four
+  finite numbers with x1 > x0 and y1 > y0 and a name; equipment/lines up to 60 strings of 40 characters; the sheet name
+  and the bad count; a wrong file gives no nodes) and `hazop_markers` (a rectangle field per node: mm × 72/25.4 (× scale
+  when the sheet was printed at another scale) from the lower left of the view, clamped to the view; nodes whose box
+  falls outside are counted; the text "HAZOP node <id>: <name>. equipment … lines …", subject HAZOP, Open; the page's
+  words override). One test (`tests/hazop.rs`) pinned against the JS module run under node (FP14.markupcraft.14).
+- **M.13 (in part), the shared text helpers (0.11 PERF.74).** `cc_markup::util` is the pure part of `util.js`: `esc`
+  (HTML text/attributes: & < > " and ' as &#39;, null and missing as ""), `esc_xml` (XML/SVG: & < > ", no apostrophe,
+  String(v) semantics), `esc_xml_clean` (the C0 controls XML 1.0 refuses dropped, tab/LF/CR kept) and `csv_cell` (one
+  RFC 4180 cell; a leading = + - @ tab or CR gets a ' prefix; quoted when it holds " , CR or LF, quotes doubled). One
+  test (`tests/util.rs`) pinned against the JS module run under node (FP14.markupcraft.15). Open: `uid`, `download`
+  (DOM/clock) and the rest of the M.13 shell pieces.
+- **M.13 (in part), the shared geometry helpers (0.10–0.11 PERF.74).** `cc_markup::geomvec` is `geom-vec.js` (dot3,
+  sub3, add3, cross3, len3, dist3, scale3, lerp3, unit3 with its zero vector staying zero; dot2, sub2, add2, cross2,
+  len2, dist2, scale2, mid2, unit2 with a zero vector giving [1, 0]; affine_mul of [a b c d e f] matrices) and
+  `cc_markup::geom2d` is `geom2d.js` (point_in_polygon and point_in_ring — the even-odd ray cast with the half-open
+  edge answers the copies had — and the shoelace signed_area/ring_area taken from point 0). Two tests
+  (`tests/geom_helpers.rs`) pinned against the JS modules run under node (FP14.markupcraft.16).
+- **M.13 (in part), the undo reporter (0.8 round 4, EG.77).** `cc_markup::undo_report::UndoReporter` is `undo-report.js`:
+  `step_done` (the next s-id, keeping the ids beside the depth, posting `edit.done { step, label, depth, kind: "do" }`),
+  `undone`/`redone` (sync the ids to the depth, post the top id with kind undo/redo), and `on_message`: `undo.probe` →
+  `{ depth, step, label }` (an empty step when the depth moved under the reporter), `undo.run` → `{ ok: true }` after the
+  one undo (steps on the stack, id matches, depth fell by one), `{ ok: false, why: "moved" | "failed" }` otherwise, and
+  None for other messages. The callbacks (depth, post, undo_one, label) are injected. Two tests
+  (`tests/undo_report.rs`). Open: the window/DOM mounting (`undo-hook.js`) and its Studio side.
+- **M.14 (in part), the assistant's picture arithmetic and selectable text (MW.526, 0.7.1 71.10).** `cc_markup::picture` is
+  `picture.js`: the limits (size 200–2000 default 900, margin ≤ 1000, 20 pictures, 12 MB, max scale 6), `picture_options`
+  (the size/margin checks and the redline flag) and the region arithmetic (`picture_region`: the box grown by the margin
+  (a quarter of the long side, at least 36), clamped to the page, at least 1 pt, the scale to maxPx and maxScale, the
+  pixel size; `region_fractions`: the region as 0–1 from the lower-left). `cc_markup::textselect` is `textselect.js`:
+  `words_of` (every run of non-space characters of a textsearch index, its box), `word_at` (the word under a point
+  within a tolerance), `between` (the words between the nearest to two points), `in_box` (words a box touches) and
+  `selection_text` (the picked words in reading order with a newline where the page had one). Two tests
+  (`tests/picture_select.rs`) pinned against the JS modules run under node (FP14.markupcraft.18).
+- **M.13 (in part), the shared unit table (0.7 UNITS).** `cc_markup::unittable` is the data and core of `unit-table.js`:
+  the 69 units in list order (id, kind, mark, exact fraction n/d, × π, the factor, on, dec, $INSUNITS, sys, pre, bare,
+  source, cs, the marks list with the sq/cu variants; the data embedded from the JS table's own JSON), `unit`,
+  `units_of`, `factor`, `exact`, `convert` (same kind only; slopes through the grade; temperature with the °C/°F
+  shortcut and the kelvin detour otherwise; one rounding through the fraction when pi agrees), `to_base`/`from_base`
+  (H:V as the reciprocal, the pre-offset for °C/°F), `angle_to_slope`/`slope_to_angle`, `unit_of_mark` (exact mark
+  first, then a case-folded lookup only when it finds one unit, a cs unit only by its exact mark: "nm" → nm, "NM" →
+  nmi, "Nm" refused), `unit_name` (the page's shell.units.<id> word else the mark), `by_insunits`/`insunits_of`. Two
+  tests (`tests/unittable.rs`) pinned against the JS module run under node (FP14.markupcraft.19). The parse/format half
+  is in too (FP14.markupcraft.20): `read_number` ("6", "6.5", "6 1/2", "6-1/2", "1/2"), `parse` (the sign, clean text,
+  the bare-number rule, feet-and-inches `12'6"`/`6"`/`12'-6 1/2"`/`3 ft 6 in`, dms, percent/H:V/V:H/rise:run/in, the
+  marks via `unit_of_mark`, the negative °C/°F rule; `{ok, value, unit, amount, per}` or `{ok:false, code}`),
+  `parse_to` (the value in a target unit, one rounding) and `format` (ft-in to 1/den, dms, H:V/rise:run, the unit's
+  decimals, trim, mark); two tests (`tests/unittable_parse.rs`). The preferences are in too (`cc_markup::unitprefs`,
+  FP14.markupcraft.21): `UnitPrefs::from_stored`/`stored` (the `cc-units` text: {v:1, on, star}; unknown ids and
+  wrong-kind entries dropped; a broken entry reads as none; None when nothing is kept), `units_on` (the kind's list or
+  the table's `on` units, the star always added, table order), `is_on`, `star_of`, `set_on` (the ordered list; turning
+  the starred unit off un-stars it), `set_star` (a valid unit of the kind, turned on if it had been off), `reset`
+  (one kind or all), `choices` (table order, on, the app's offer when given, plus kept ids; the offer's first when
+  nothing fits) and `default_unit` (the star when offered, else the fallback). One test (`tests/unitprefs.rs`) pinned
+  against the JS module run under node. Open: the DOM dialog (`unit-settings.js`), `onUnitsChange` and fillSelect/
+  limitSelect.
+- **M.13 (in part), the shared ui-util text helpers (0.11 PERF.74).** `cc_markup::uiutil` is the pure part of
+  `ui-util-core.js`: `bytes` ("0 B", "1023 B", "1 KB" (n / 1024 to 0 decimals), "1.0 MB" (n / 1048576 to 1 decimal)),
+  `locale_number` (Number(n).toLocaleString('en-US'): thousands separators, at most 3 decimals, trailing zeros dropped,
+  "NaN") and `fmt` (a coordinate or length: |n| < 1e-10 to 0, 4 decimals, no trailing zeros, '' when not finite). One
+  test (`tests/uiutil.rs`) pinned against the JS module run under node (FP14.markupcraft.22). Open: `makeEl`,
+  `fillDlWith`, `frame` (DOM).
+- **M.14 (in part), the report's markdown blocks (`report/md-blocks.js`).** `cc_markup::md_blocks`: `inline` (**bold**,
+  *italic* / _italic_ with the `_` word rule, `code`, \ escapes), `plain_text`, and `parse_markdown` (p, h 1–4 with the
+  trailing hashes stripped, hr, the pipe table with its separator row and column alignment l/c/r, ul/ol items with
+  `open` continuation lines, quotes; CRLF normalised). Two tests (`tests/md_blocks.rs`) pinned against the JS module run
+  under node (FP14.markupcraft.23).
+- **M.14 (in part), the table sign-off (`tables/signoff.js`, 0.10 BK.62).** `cc_markup::signoff`: `fingerprint` (two
+  FNV-1a 32-bit hashes of the lines as JS text: each line's key, qty, unit, waste, mat, lab, total with numbers at 12
+  significant digits, plus the total; 16 hex characters), `make_signoff` (the record {format, version, by, role, at
+  (ISO), total, currency, lines count, missing count, print}; "name"/"when"/"total" refusals; the words tidied),
+  `clean_signoff` (an untrusted file: the format/version/16-hex print checks, the record rebuilt through make_signoff,
+  the lines count kept) and `holds` (the print still matches). One test (`tests/signoff.rs`) pinned against the JS
+  module run under node (FP14.markupcraft.24). Open: the sign-off UI and the tables it signs.
+- **M.14 (in part), the bundle standards (`bundle/standards.js`, 0.8 DF.12b).** `cc_markup::bundle_standards`:
+  `standards_summary` (the eight standard rows counted, non-empty only), `layers_for` (a layer combination's
+  hidden/locked flags over the plain ones; an unknown combination noted; duplicate/blank/non-string names dropped),
+  `line_types_for` (dash patterns in mm with alternating signs, 2–64 finite non-negative entries; solid skipped,
+  symbol/other noted) and `pen_sets_for` (pens with integer index 1–255, #rrggbb colours lower-cased, weight 0–5). One
+  test (`tests/bundle_standards.rs`) pinned against the JS module run under node (FP14.markupcraft.25).
+- **M.14 (in part), what each app takes from a bundle (`bundle/plan.js`, 0.8 BIM-BUNDLE-OPEN).** `cc_markup::bundle_plan`:
+  `takes` (the app → kinds table: bimcraft/supercadcraft model+dwg+pdf+standards, cadcraft dwg+standards, markupcraft
+  pdf, takeoffcraft pdf+dwg, civilcraft/detailcraft model, modelcraft dwg, partcraft nothing), `files_in` (the model file
+  always first (project.name or the model file's name), then each layout's pdf and dwg that the index has (number when
+  truthy), then each view by extension (pdf or dwg); duplicate paths once) and `takes_for` (the files of the kinds the
+  app takes, plus whether it takes standards and the manifest has any). One test (`tests/bundle_plan.rs`) pinned against
+  the JS module run under node (FP14.markupcraft.26). Open: `expandBundles` (async: reads the bundle, makes Files) and
+  the bundle reader itself (`bundle/read.js`).
+- **M.14 (in part), the bundle reader helpers (`bundle/read.js`).** `cc_markup::bundle_read`: the Archicad project
+  signature (the eight bytes "ROF FDB "), `archicad_verdict` ("project" on the signature, "renamed" on an Archicad
+  extension without it, else none), `safe_entry_name` (relative, '/'-separated, at most 255 UTF-16 units, no '..' or
+  '.' segment, no backslash, no NUL, no leading '/', no drive letter) and `is_bundle` (holds manifest.json); the
+  bundle format/version constants. One test (`tests/bundle_read.rs`) pinned against the JS module run under node
+  (FP14.markupcraft.27). The manifest cleaner is in too (FP14.markupcraft.28): `read_manifest` / `read_manifest_text` —
+  the format/version/depth/model refusals (a wrong format/version, too deep, or a missing/invalid model file; the
+  text size cap and the JSON parse), the checker with its notes (str with the control characters out and the number
+  stringified, num ranges, bool, oneOf, colour, path via safe_entry_name, arrays with the toolong/list notes, object
+  notes, strings, size) and the cleaned manifest: generator (with host), project, model, stories (integer index), views
+  (required name; id fallback view-N; path strings; kind; integer story; scale; the style names; zoom; file),
+  layouts (name; number; path; master; size; pdf; pdf_page; dwg; drawings with view/scale/x/y/w/h), masters, numbering,
+  properties (groups, definitions with type/unit/values/default/description/classifications/ifc), classifications (nested
+  items to depth 12), the standards (layers, layer_combinations as maps of layer state, pen_sets, line_types with the
+  pattern, fills, surfaces, composites with skins, materials), the notes list, and the cross references (unknown story,
+  layer combination, drawing view) with the `_i` markers dropped. Two tests (`tests/manifest.rs`) pinned against the JS
+  module run under node on a rich manifest (the cleaned result, 18 notes, the six refusals). The zip index is in too
+  (FP14.markupcraft.29): `cc_markup::bundle_zip::ZipIndex` — `open` (the end of central directory found from the end
+  within the last 64 KiB, the entry count/offset/size checked: notzip, zip64, toomany over 20,000, broken; the
+  directory entries parsed: flags/method/csize/usize/lho, directory names skipped, unsafe names to the skipped list
+  (80 characters), zip64 markers again, a repeated name replacing its entry), `has`, `names`, `size` and `read`
+  (missing, encrypted, toolarge over max, the local header signature, the stored and deflate-raw methods via
+  miniz_oxide, the wrong method, data length != usize → broken). One test (`tests/bundle_zip.rs`) pinned against zips
+  the JS module read under node (stored + deflate, the skipped unsafe name, notzip, an encrypted entry, an unknown
+  method, missing/toolarge). `open_bundle` is in too (FP14.markupcraft.30): the zip index, the manifest.json text read
+  (max 32 MB), `is_bundle` (nomanifest), the manifest cleaned (a refusal code when it gives one: json, format, version,
+  depth, model), the model file required in the zip (nomodel with the entry), the missing list (each view's file, each
+  layout's pdf and dwg that the zip lacks, once) and the skipped entries; the opened bundle carries its index for the
+  later reads. One test (`tests/open_bundle.rs`) pinned against zips the JS module opened under node (the manifest,
+  notes, missing, skipped; nomanifest, format, nomodel with its entry, notzip). `expand_bundles` is in too
+  (FP14.markupcraft.31): a list of files { name, bytes (base64), type } in which each `.ccbundle` / `ccbundle.zip` is
+  replaced by the files the app takes (kinds filtered to `prefer`, deduped by role+name keeping the earlier prefer
+  kind, capped by `limit`), each with its bytes (200 MB read cap), the sanitized name and extension whose case the
+  path gives, the mime by extension; plain files pass through; notes: failed (with the code), empty, bundle (n). One
+  test (`tests/expand_bundles.rs`) pinned against the JS module run under node (markupcraft/bimcraft/partcraft, a
+  broken bundle, the limit). Open: the UI that calls it.
+- **M.14 (in part), the chunked history document (`history/chunks.js`, 0.10 PERF.21 / PERF.24).** `cc_markup::chunks`:
+  `each_chunk` / `split` (the `#keys` order chunk, `k:<name>` whole values, and for a top-level array of objects with
+  unique ids `o:<name>` (the id order) plus `e:<name>:<id>` per element; the `arrays` / `autoArrays` spec), the byte
+  count (a string as UTF-16 × 2, `chunk_bytes`), `serialize_keys` (only the named chunks, `None` when a chunk is not in
+  the state now, `k:` on a by-id array is None, unknown element ids None) and `join` (the keys in `#keys` order, whole
+  chunks first, else the array rebuilt from o:/e:). One test (`tests/chunks.rs`) pinned against the JS module run under
+  node. `apply` is in too (FP14.markupcraft.33): the changed chunks merged in place — the `k:` values replaced, `o:`/`e:`
+  edits collected per array, a deleted `k:` removed only when no `o:` chunk remains for it, each edited array rebuilt
+  from its `o:` order with the unchanged elements kept from the state and new ones from `all`, the `#keys` order
+  restored at the end; it takes set/del/all and the spec. `ChunkHistory` is in (FP14.markupcraft.34): `new` (spec,
+  limit, maxBytes, minSteps), `reset` (the baseline), `epoch`, `bytes`, `can_undo`/`can_redo`/`chunk_count`, `diff`
+  (the changed chunks, with the keys hint), `commit` (a step of before/after chunk strings shared with the table, bytes
+  counted; the keys hint and `verify` the missed keys; trims the oldest past limit/maxBytes), `undo`/`redo` (only the
+  changed chunks put back), `rollback` (a half-made edit back to the table), `set_extra`/`extra_keys` (the `x:` chunks
+  outside undo), and the journal side: `take_all`/`commit_all`, `take_dirty`/`commit_dirty` (rev-guarded so a failed
+  write loses nothing). `amend` (a typed value on top of a drag: still one step), `begin`/`sync` (an open step filled
+  by what changed, closed by `close`; the counted-bytes bookkeeping), `capture`/`restore` (the record for an app with
+  its own stacks) are in too (FP14.markupcraft.35). Two tests (`tests/history.rs`) pinned against the JS module run
+  under node. The journal's pure side is in (FP14.markupcraft.36): `cc_markup::journal` — `base(h, meta)` (kind "chunks",
+  v 1, the chunk pairs, the bytes, the rev to commit), `delta(h, meta)` (kind "chunks-delta", v 1, set pairs, del keys,
+  the bytes, None when nothing changed), `commit_base`/`commit_delta`, `fold_chunks(base, deltas)` (a base and its
+  deltas folded, "Not a chunk copy." / "Not a chunk change."), `recover_extras(rec)` (the x: chunks) and
+  `recover_state(rec, spec)` (the joined state). One test (`tests/journal.rs`) pinned against the JS module run under
+  node. The session-tag ids are in (FP14.markupcraft.37): `cc_markup::ids` — `id_number`/`max_of`/`tag_of`, `random_tag`
+  (a tag not in use, up to 1000 draws, "no free id tag"), `open_block` (a session's tag from the file's counter and
+  numbers, a block kept per holder/key), `next_number` (past the end of a tag's numbers or past 2^53 → a new tag),
+  `take_number` (the state's `seq`), `saved_counter` (the file's own counter while nothing was handed out),
+  `drop_blocks`/`block_of_key`, `id_numbers` (string ids like m42, plus numeric ids when asked, skipping `points`), and
+  `narrow_ids` (the old-version save: the big ids renumbered from the lowest free number above the limit in order, every
+  10–16-digit run in strings rewritten, numeric ids when asked, the map and floor, the "do not fit below N" error). One
+  test (`tests/ids.rs`) pinned against the JS module run under node. Open: `objectJournal` / `followJournal` (async
+  get/identity closures and the app's hooks), `ifc-journal` and the shared history index.
+- **M.14 (in part), the one table layout engine (`tables/table.js`, 0.10 BK.149/BK.142/BK.39/BK.61).**
+  `cc_markup::tables`: the constants (kinds, sums, totals, cases, groups, limits), `clean_layout` / `clean_standard`
+  (unknown fields dropped, tidy labels, titles, headings, groupBy null/''), `with_standard` (groupBy from a column's
+  role, totals, title, headings case; `from`), `heading_case` (asis/upper/title), `fill_title` ({name} vars, unknown
+  kept, spaces collapsed), `apply_layout` (columns/grouping with the order rank and natural sort, group lines, rows
+  with cells/vals/ids/cellIds, the subtotal/grand/source total lines with the summed kinds and the `sum:false` opt-out,
+  the Total/Subtotal/no-group labels, the title vars), `figure_ids`, `to_matrix` / `to_csv` / `to_tsv` (tabs and line
+  breaks inside a cell to spaces), `to_sheet` (head/rows with the bold/head/int/qty styles, the converted numbers, the
+  widths, the note rows, freeze 1) and `elements_sheet`. One test (`tests/tables.rs`) pinned against the JS module run
+  under node on a 4-row grouped table with subtotals and a grand total (the laid result, the figure ids, the matrix,
+  the TSV, the sheet, the elements sheet, the plain layout and the clean-up edge cases).
+- **M.14 (in part), the shared workbook writer (`tables/xlsx.js`, 0.10 BK.39).** `cc_markup::xlsx` is now the 0.10 shared
+  writer (it replaced the 0.4 K6 copy): the 12 STYLE keys (typed 10, typedHead 11), `styles_xml(currency)` (the money
+  formats carry the currency), `looks_like_formula` and the quotePrefix rule for text that would be taken for a formula
+  when it has no style of its own (or `typedHead` when head), `filter_range` + the `<autoFilter>` and the
+  `_xlnm._FilterDatabase` defined names, the creator/currency/created/stamp options (`write_xlsx_shared`), `calcPr` only
+  when a sheet has a formula, and the zip dated 1980-01-01 when no stamp is given. The app's door
+  `write_xlsx(sheets, title, compress, now_ms, zone)` keeps its signature and uses creator 'CadCraft', currency '$',
+  the workbook and zip dated now. One test (`tests/xlsx_shared.rs`) pinned to the JS module's exact bytes (compress
+  off, TZ=UTC), the STYLE table, the formula-looking text cases, the sheet names, the refs and the filter range.
+- **Pen markup cleaning (`pen-clean.js`, 0.8 EG.55), done.** `cc_markup::pen_clean`: `fields_for(entity)` — line →
+  `{type:"line", pts:[[x1,y1],[x2,y2]]}`, circle → `{type:"ellipse", rect:[cx-r,cy-r,cx+r,cy+r]}`, arc → three points
+  at a0, a0+sweep/2, a1 across its (positive) sweep, a level closed 4-gon → `{type:"rect", rect:[x0,y0,x1,y1]}`, else
+  polygon (closed) / polyline (open) when enough points — and `clean_pens(markups, opts)` → `{changes:[{id, add, kind,
+  joined}], skipped}`: pens only (not locked, ≥2 points), grouped by sheet (the `Map` order) and run through
+  `sketch::clean_sketch` with no drawing corners; a stroke the cleaner dropped, or an entity with no markup form, is
+  counted in `skipped`. 1 test (`tests/pen_clean.rs`) pinned against the JS module run under node (a mixed list across
+  two sheets: line, circle, polyline with a join, rectangle, arc, locked pen, non-pen, one-point scribble; eight
+  fields_for cases; the empty list).
+
+- **Pen sketch cleaning (`stroke-clean.js`, sketch.js, 0.8 round 2 EG.55), in part.** `cc_markup::sketch`:
+  `fit_circle` (Kåsa least squares → {cx, cy, r, rms}), `clean_stroke(points, opts)` → { kind, entity, score } | null
+  (the DEFAULTS orthoDeg 8/rightDeg 12/tolFrac 0.03/closeFrac 0.18; thin, the length/gap guards; the nearly-straight line
+  with level/plumb squaring inside orthoDeg; the circle check (rms/r < 0.07) with the sweep (closed and > 0.85 TAU →
+  circle, open 0.45..0.85 TAU → arc with the normalised a0/a1 order); the Douglas–Peucker sides with square_angle, the
+  rectangle rule and right angles against the first side; rect/poly/line scores) and `clean_sketch(strokes, targets,
+  opts)` → { adds, report: [{kind, score, joined}], tol } (ends pulled to the nearest other corner within tol, the
+  drawing's own corners passed as `targets` — the host gathers the newest visible, editable objects). 1 test
+  (`tests/sketch.rs`) pinned against the JS module run under node (line, tilted line squared and with orthoDeg 0,
+  vertical line, circle, arc, rect, polyline, degenerate strokes, fitCircle, cleanSketch joining two strokes / to targets / with a
+  wider tol). Open: `apply_sketch` (the app's one-undo-step add loop).
+
+- **lencalc (0.6 DF.3, shared `lib/lencalc`), done.** `cc_markup::lencalc` is the canonical `lencalc.js`: `calc(src, atom,
+  opt)` → { ok, value, unit, plain } | { ok: false, code, pos, text } (the expression grammar, unary signs, mixed
+  lengths via the host's atom reader, optional name lookup with the name/broken codes and a leading "=", plain
+  numbers scaled by `plain`, the maxLength/maxDepth/plain limits), `names_in`, `has_arithmetic` and the codes
+  (char, end, paren, extra, length, divide, deep, long, area, ratio, function, number). 3 tests (`tests/lencalc.rs`)
+  pinned against the JS module run under node (mixed lengths, units/operators, error codes and positions, name
+  lookup, namesIn, hasArithmetic).
+
+- **M.11, My objects folders (`myobjects/folders.js`), in part.** `cc_markup::myobj_folders`: DEPTH 4 / PART 40;
+  `clean_path` ("Kitchen / Sinks/" → "Kitchen/Sinks", null when > 4 levels or a part > 40 code points, "" top);
+  base_name/parent_of/join/depth_of/within; `clean_name` (no "/", ≤ 40); `folder_paths(cards, empties)` (each path with
+  its ancestors, sorted by name — base case-folded order in place of localeCompare); `build_tree` → the root node
+  {path, name, children, objects} with children and objects sorted by name, cards in their folder or at the root when
+  the folder is not a node; `objects_in` (the folder and inside); `plan_move_object` ({changes} or {error folder}, a
+  same-folder move empty); `plan_move_folder` (both paths cleaned else folder, equal → changes [] with the empties, into
+  itself → inside, target exists → exists, too deep → deep, the changes and the re-rooted empties; the JS map function is
+  not JSON and is not carried); `plan_drop_folder` (into + the folder's base name, null path → top); `plan_remove_folder`
+  (objects go up to the parent, nested folders move up a level, the removed empty filtered out, errors folder);
+  `search` (every word in name/maker/model/category/folder, "" → empty); `still_empty`. 1 test
+  (`tests/myobj_folders.rs`) pinned against the JS module run under node (10 cleanPath, base/parent/join/depth/within,
+  7 cleanName, folderPaths, buildTree, objectsIn, 7 move-object plans, 8 move-folder plans, 3 drop-folder, 4
+  remove-folder, 7 searches, 2 stillEmpty).
+
+- **M.14/input, the mouse profile (`input-mouse.js`), done.** `cc_markup::input_mouse::InputMouse` (the JS module state as a
+  value): mouse() defaults {wheel 1, zoomSpeed 1, pan2d ['middle','right'], orbit3d null}; set_mouse replaces and notifies
+  the listeners; on_mouse calls now and returns a handle, off_mouse removes it; wheel_factor = wheel·zoomSpeed;
+  pan_button(b) checks NAME[b] in pan2d (out-of-range false); set_drag_select/drag_select; action_3d(b) = null when
+  orbit3d is null, else orbit3d[NAME[b]] or 'none'. 1 test (`tests/input_mouse.rs`) pinned against the JS module run under
+  node (defaults, subscriber called now and on setMouse, not after unsubscribe, dragSelect, action3d ×4).
+
+- **M.14/input, the trackpad wheel pad (`wheel-pad.js`), done.** `cc_markup::wheel_pad::PadDetector` (until; is_swipe):
+  ctrlKey or a deltaMode that is not 0 (a missing one too) → false; a mouse-wheel step (dx 0 and either a finite non-zero
+  wheelDeltaY multiple of 120, or an integer |dy| ≥ 50) → false; anything else with a sideways part, a fractional dy or
+  |dy| < 50 → a swipe (until = timeStamp + 400); an integer |dy| ≥ 50 without the step conditions → false, until
+  unchanged. 1 test (`tests/wheel_pad.rs`) pinned against the JS module run under node (14 wheel-event cases + until).
+
+- **M.14, the PDF font faces (`font-faces.js`), done.** `cc_markup::font_faces`: FACES (helv/times/courier), `clean_face`
+  ('times'/'courier' else 'helv'), `base_font` (Helvetica/Times/Courier × regular/bold/italic/bold-italic PostScript
+  names), `font_key` (F<face>b/i), `da_name` (Helv/TiRo/Cour forms), CSS_FAMILY (3), the four Times WinAnsi width tables
+  (225 entries each as in the JS) and `byte_advance` (Courier 600; Times by style, 0 → 500; out of range → 500). 1 test
+  (`tests/font_faces.rs`) pinned against the JS module run under node (FACES, cleanFace ×7, the 3 CSS families,
+  baseFont/fontKey/daName ×16 each, byteAdvance ×10).
+
+- **M.8, the issue panel host (`issuelog/host.js`) + the model half of `issues-markup.js`, done.** `cc_markup::issuelog_host`:
+  `sheet_id` (the history's id alphabet, others '_', 80); `FileHost { t, app, read, write, sheets, can_issue, own, stage }`:
+  `get` (cleanHistory(read()), and with an `own` history the merge union without `added`), `set` (cleans, drops the app's own
+  issue ids, calls write with the label), `changes` (changesSince the issue on the app's sheets, null when unknown), `issue`
+  (sheets filtered by spec.sheetIds, planIssue with the app + stage, addIssue, set with the `issues.undo.issue` label);
+  `markup_sheets` (id from the key via sheet_id, number/title, hash = sheet_print({sheet: sheetNo||title}, markup ids +
+  ':' + modified||created)); `mark_records` (a cloud/cloudrect as 'cloud' else 'markup', existing record by target keeps
+  id/ref/status, title = text||label||typeName(type) sliced to 200, sheets = [sheetLabel(sheet)] when non-empty, rev = the
+  issue's code, app 'markupcraft', target, at). 1 test (`tests/issuelog_host.rs`) pinned against the JS modules run under
+  node with Date stubbed (sheetId ×5, host1 get/sheets/changes ×2/issue/get2/written, host2 with own get/set/written/get/
+  issue/written, markupSheets ×3 sheets, markRecords ×3). Open: `issuelog/panel.js` (the DOM panel), `mountMarkupIssues`,
+  and the rest of the UI glue.
+
+- **M.8, the one issue history (`issuelog/history.js`), done.** `cc_markup::issuelog`: FORMAT/VERSION/PURPOSES/RECORD_KINDS/
+  RECORD_STATES/REF_PREFIX/LIMITS (500/2000/5000/60000/2000/500); `next_rev` (letters without I,O, AA after Z, numbered
+  revisions count up with the same digit width), `text_print` (FNV-1a 32 over UTF-16 units, base 36), `sheet_print`
+  (`text_print(stable(sheet) + "|" + sorted parts)`, stable = JSON with sorted keys), `element_print` (p from stable props,
+  g from the shape with numbers to 6 significant digits); `clean_record`, `clean_history` (dedup by id, limits, the field
+  cleaning: control chars out, dates YYYY-MM-DD, ids, lists, scope, file with the 64-hex sha); `last_issue_of` (with a
+  `before` issue), `sheet_rev`, `next_code`; `plan_issue` (first/revised/unchanged against each sheet's last issue,
+  the generated id from textPrint); `add_issue` (replaces the same id, keeps the last 500), `remove_issue` (records stay,
+  unattached); `pack_prints`/`unpack_prints` (classes|storeys|guid p g c s;…), `compare_prints` (added/removed/changed/
+  same); `changes_since` (per sheet: removed/same/changed with why sheet|elements — the def pair when both have one,
+  the scope-filtered element adds/removes/changes, the added sheets, counts); `next_ref` (kind prefix, next number at
+  three digits), `put_record` (replace or append, keeps the last 5000), `drop_record`, `records_for` (issue/sheet/kind +
+  extra); `changelog` (issue rows with first/revised/unchanged counts and the records count, the sheet × issue revs
+  table sorted naturally by number then id, records with their issueCode); `changelog_table` (words' defaults, "B"/"(A)"/""
+  cells), `changelog_csv` (issue rows, blank, table, blank, records; the formula-quote guard), `changelog_markdown`;
+  `history_json` (indent 1, prints when non-empty), `read_history_json` (size 64 MB, json, format, newer, prints kept
+  when valid ids and strings); `merge_history` (issues by id + date sort of the fresh ones, records by id with the newer
+  `at`, added counts); `from_sheet_issues` (groups by date|note, the highest rev as the code, P1/03 numbering kept,
+  first/revised per sheet id, titles map). 1 test (`tests/issuelog.rs`) pinned against the JS module run under node
+  (constants, 15 nextRev, 5 textPrint, 4 sheetPrint, 3 elementPrint, cleanHistory, hist, lastIssueOf ×4, sheetRev,
+  nextCode, planIssue, addIssue, removeIssue, packPrints/unpackPrints/comparePrints, changesSince ×2, nextRef ×4,
+  putRecord ×2, dropRecord, recordsFor ×5, changelog, changelogTable, changelogCsv ×2, changelogMarkdown ×2,
+  historyJson ×2, readHistoryJson ×6, mergeHistory, fromSheetIssues ×2). Deviation noted: the "numeric" localeCompare
+  of sheet numbers is a natural compare (digit runs by value, case-folded letters).
+
+- **M.14, right-to-left text (`report/bidi.js`), done.** `cc_markup::bidi` (with the `unicode-bidi` crate added to
+  cc-markup): `is_rtl_code`, `joins_across`, `shape_arabic(s, o, has)` (the presentation-forms data: the sequential
+  0xFE80 block for 0x621..0x64A, the special firsts, the ORS.17 additions; NEAREST fallback letters; joiner = tatweel
+  and ZWJ; lam-alef ligatures 0xFEF5/7/9/B with the isolated/final choice; marks kept; before/after context; the has()
+  callback keeping a plain letter or taking the nearest letter's forms and the two-form/four-form rule); `bidi_class_of`
+  and `first_strong` through `unicode-bidi`'s `bidi_class`; `bidi_levels(s, dir)` and `visual_line(s, o, has)` — the
+  UAX#9 levels come from `BidiInfo` (explicit controls stripped first, the base level from dir or the first strong),
+  BN code points take the previous level, levels per UTF-16 unit, NSM joining the previous unit, mirroring of the odd
+  levels (MIRROR2), pieces by level, the trivial early return; `reorder_by_level`; `bidi_line(pieces, measure)` — the
+  file's own simplified line algorithm (chunks by class Nd/L/R/N, neutrals, level reversal, reversed clusters with
+  mirroring, measure callback). 1 test (`tests/bidi.rs`) pinned against the JS module run under node (isRtlCode,
+  joinsAcross, 11 shapeArabic, 24 bidiClass, 6 firstStrong, 15 bidiLevels, 4 reorderByLevel, 10 visualLine, 5 bidiLine).
+  The UAX#9 levels are the crate's, not the JS file's own tables (its own `bidiClass` ranges are replaced by the
+  crate's character data too).
+
+- **M.14, Library credits (`report/credits.js`), done.** `cc_markup::credits`: LIBRARY_PSET, DXF_TAGS, MAX_SCAN_BYTES (256
+  MB); `step_string` ('' → ', \X2\hhhh\X0\ UTF-16, \X\hh, \S\c + 128); `from_ifc_text` (the CadCraft_LibraryItem
+  IFCPROPERTYSET lines, their IFCPROPERTYSINGLEVALUE items, the ItemUuid/ItemVersion/License/Attribution fields, the
+  entries through entry()); `dxf_string` (\U+hhhh); `from_dxf_text` (each INSERT's ATTRIB tags, 2/1/3 codes, dxfString on
+  the values); `from_file(name, bytes, dxf_text)` → { entries, checked } (dwg not checked; other extensions nothing and
+  checked; empty/over 256 MB not checked; a binary DXF through dxf_text or not checked; IFC/DXF text decoded UTF-8);
+  `merge(lists)` (by uuid@version or text:attribution, fills the empty name/license/attribution/url, sources unioned,
+  sorted by line); `line`, `split` (CC0 or none = welcome); `gather({members, live, dxf_text})` (live entries take their
+  app's source, binary members through dxf_text, a member's unchecked file listed unless its app has live entries);
+  `wrap_text` (long words cut at the width), `credit_rows(items, wrap)` (required first, a continuation row's license
+  ''), `credits_table(head, rows, h)` (the widths with 0.62·h per char + 2·pad, row height 1.9·h, header/row/vertical
+  rules, the continuation rows kept in their credit's box, the text boxes centred in the row). 1 test
+  (`tests/credits.rs`) pinned against the JS module run under node (stepString, fromIfcText, dxfString, fromDxfText,
+  fromFile per extension incl. binary DXF through the callback, merge, line, split, wrapText, creditRows, creditsTable,
+  gather). Deviation noted: merge sorts by a binary line order in place of localeCompare.
+
+- **M.14, FreeText look (`freetext.js`, 0.7.1 71.4), done.** `cc_markup::freetext`: `comps_hex` (1/3/4 finite components →
+  #rrggbb, gray/RGB/CMYK), `face_of_name` (cour|mono|consolas → courier; times|georgia|garamond|palatino|serif → times;
+  helv|arial|sans|calibri|verdana|tahoma → helv, the resource names he*/ti*/co* included); `parse_da` (the first
+  /Font size Tf, bold/italic from the resource name, the tokens rg/g/k after the name stripping with the numbers reset per
+  operator), `parse_css` (color incl. #rgb/#rrggbb/rgb()/names, font-size pt/px/em, font-weight bold|[6-9]00, font-style,
+  font-family, the font shorthand: face, italic, bold words, size), `parse_rc` (span/p/body style attributes read in the
+  inner-first order, &quot;/&amp; decoded, the first source per property), `ap_text_look` (the content-stream tokenizer
+  over bytes: literal/hex strings, names, arrays, dicts, ops, inline images skipped; the PDF text state: q/Q, cm/Tm
+  scale via hypot, Tf size, Tr mode, rg/g/k and cs/sc/scn with the colour space count, Do into a form XObject through
+  the callback; invisible text (mode 3 or 7) skipped; the first visible text returns {color, size rounded 2 dp when
+  2..300}); `free_text_look({ap, rc, ds, da})` — the AP > RC > DS > DA order, defaults #000000 / 12 / bold false /
+  italic false / helv. 1 test (`tests/freetext.rs`) pinned against the JS module run under node (6 compsHex, 12
+  faceOfName, 8 parseDA, 8 parseCss, 5 parseRC, 14 apTextLook cases incl. forms and invisible text, 6 freeTextLook).
+
+- **M.14, table sign-off (`tables/signoff.js`, 0.10 BK.62), done.** `cc_markup::tables_signoff`: FORMAT cc-signoff, VERSION 1;
+  `fingerprint(lines, total)` — two FNV-1a 32-bit hashes (seeds 0x811c9dc5 and 0x01234567, over UTF-16 code units) of
+  `JSON.stringify([[String(key ?? ''), num(qty), String(unit ?? ''), num(waste), num(mat), num(lab), num(total)] …],
+  num(total)])` where num is the finite number to 12 significant digits else 0; `make_signoff({by, role, at, total,
+  currency, lines, missing})` → {ok, signoff} or {ok:false, error: name|when|total}: the fields tidied (control chars →
+  space, whitespace collapsed, trimmed, sliced: by 120, role 80, currency 8 UTF-16), at parsed as JS Date.parse (ISO with Z,
+  an offset, or a date-only form; a zone-less date-time read as host-local through cc-clock's UTC offset) and written
+  as the ISO string, total to 12 significant digits, lines = the array length, missing = max(0, round(Number(missing) ||
+  0)), print = the fingerprint; `clean_signoff(raw)` (object, format, version, a 16-lowercase-hex print, make_signoff
+  over the record's own fields, lines an integer in [0, 1e7) else 0, the record's print kept); `holds(signoff, lines,
+  total)` (print equal to the fresh fingerprint). 1 test (`tests/tables_signoff.rs`) pinned against the JS module run
+  under node (constants, 4 fingerprints, 6 makeSignoff cases incl. refusals and a -0 total, 8 cleanSignoff cases, 4
+  holds). Deviation noted: a zone-less date-time depends on the host zone (the JS oracle case was dropped).
+
+- **M.14, OCR words and page state (`ocr.js`), done.** `cc_markup::ocr`: OCR_LANGS (21 interface languages, zh-Hans/zh-Hant
+  included) and OCR_CODES, OCR_DPI 300; `lang_for(locale)` (exact key, zh-TW/HK/MO → chi_tra case-insensitively, else the
+  base language, else eng), `default_langs(locale)` ([lang] or [lang, "eng"]), `clean_langs` (known codes, no repeats, at
+  most 3, else ["eng"]), `has_text` (some item whose str has a non-whitespace char); `ocr_scale(w, h, dpi, maxSide,
+  maxPixels)` (dpi/72, min with maxSide/max(w,h,1), min with sqrt(maxPixels/max(1,w·h)), at least 0.05; defaults 300/6000/
+  36e6), `media_box(bytes)` (the first /MediaBox [0 0 w h] in latin1 with the regex's whitespace and number classes),
+  `ocr_matrix(vpt, picW, picH, mediaW, mediaH)` (mul(inv(vpt), [kx,0,0,-ky,0,picH])), `ocr_items(blocks, vpt, min_conf)`
+  (each line's words with a non-blank text and confidence (nullish → 100) ≥ min_conf; the baseline line by its x0..x1
+  when not upright else the box top+1 clamped to y1; p0/p1 through the inverse viewport; the up direction kept square to
+  the baseline with the side sign; size = max(0.5, 10-pixel rise / 0.9); items {str, transform [ux·size, uy·size,
+  vx·size, vy·size, p0], width = len, height = size, hasEOL on the last word, ocr true, conf nullish null}),
+  `ocr_summary(items)` (words, mean of finite confs rounded or null), `ocr_state(entries)` (index, items, pdf || null,
+  matrix || null, langs, words, conf), `clean_ocr_state(list, n_pages)` (first 10000 entries; integer index in range;
+  items a list sliced to 50000, each with a string str ≤ 1000 UTF-16, a 6-number transform, a finite width; height a
+  finite number else 0, hasEOL boolean, conf finite or null; a pdf only with a 6-number matrix and a "%PDF-" first five
+  bytes and ≤ 32 MB; langs cleaned; the summary spread in; the map pairs with a later index replacing an earlier one).
+  1 test (`tests/ocr.rs`) pinned against the JS module run under node (constants, 12 langFor cases, defaultLangs,
+  cleanLangs, hasText, 6 ocrScale cases, 4 mediaBox byte strings, the matrix, ocrItems at minConf 0 and 85, ocrSummary,
+  ocrState, cleanOcrState with bad entries and a replaced index).
+
+- **M.14, the clause-traced report kit (`report/calc.js`), done.** `cc_markup::calc_report`: FORMAT
+  'cadcraft-calc-report', VERSION 1, ENGINEER_LINE and DISCLAIMER verbatim; `meets(value, limit)` (op in <=, >=, <, > and a
+  finite value, else null); `validate(r)` → { ok, errors }: format then version (a non-object gives ['no report']; arrays
+  count as objects), title ≤160, engine.id ≤80 / engine.version ≤40, inputs a list with name ≤120, unit ≤20, value a
+  finite number or text ≤80, equations a list with id ≤60 (duplicates named "is used twice"), text ≤400, clause ≤200,
+  results a non-empty list with name ≤120, value a finite number, unit ≤20, equation naming an equation in the report,
+  a present `limit` that meets val gridded (op value) and a present `pass` that agrees with its limit, revisions non-empty
+  with rev ≤20, date YYYY-MM-DD, by ≤120, change ≤300; `problems_of(r)` — the results failing their limit (or pass ===
+  false without a limit) as {id "report:<id or engine.id>:<equation>:<symbol>", code report.limit, severity error, msg
+  {key, vars {}}, text "<name> (<symbol>) = <value> <unit> does not meet <op value> (<clause>)", about
+  [{kind report, id, label}], source {kind engine, name engine.id}, req {op, value, unit} or null, found {value, unit},
+  acceptable true}; `to_markdown(r)` / `to_html(r)` → the exact report text (pipes escaped in Markdown table cells, values
+  to 6 significant digits, the inputs/equations/results/checks/revisions sections, the signature line and disclaimer,
+  HTML-escaped), and Err "report is not valid: <errors joined by '; '>" otherwise. 1 test (`tests/calc_report.rs`) pinned
+  against the JS module run under node (constants, 8 meets cases, 4 validate cases + a bad report, problems, the full
+  Markdown and HTML strings, both refusal messages).
+
+- **M.6, batch links (`batchlink.js`), in part — the engine.** `cc_markup::batchlink` (uses the `regex` crate now in
+  cc-markup's deps): `shape_of` ("A-501" → {prefix "A", pattern "-ddd"}); `find_callouts(index, sheet_nos, own_no)` —
+  WORDS first then SLASH (case-insensitive, ASCII word boundaries; matches converted to UTF-16 spans), the push rules
+  (bad/own number skipped, an unknown number only when shaped like the set's own patterns/prefixes with a detail, no
+  overlap with a taken span, `range_box`), a bubble's detail number stacked above a bare sheet-number piece (cy within
+  3× the larger size, cx within 1.5×, nearest above) → detail + ref "7/A-501" + the union box; sorted by start;
+  `sheet_views(index, sheet_no, view)` — horizontal text only, the detail numbers (DET_ALONE, cx ≤ 85% of the width), a
+  score 3 for the sheet's own number below it (cy within 3× and cx within 2×), +1 for a wording title beside it when
+  the number is large (≥ 1.3× the median), the top<3 filter, one per id (higher score/size), the clamped box (left
+  x0 − 2·size, right the next view's left or 85% of the width, bottom cy − 3·size, top the view above or 2% below the
+  top; at least 4·size each way), rounded to 0.01, sorted y desc then x asc; `resolve_callout(c, sheets, views_of,
+  fixes)` → target/view/status (fixes as {sheetNoKey: key}; the newest matching sheet number wins); `view_key`
+  ("id@x,y,..." from the rounded box); `link_view_for` ({id, box, ref collapsed ≤40}); `plan_links(rows, existing)` —
+  existing by the callout centre in a link's box, then new/miss; hand (no linkView.ref) untouched; pickedView
+  remembered when the status is not ok and the link's view id differs; keep/broken/keep/update by sheetNoKey and
+  viewKey; `existing`/`pickedView`/`action` inserted in the JS order. Test `tests/batchlink.rs` pinned against the JS
+  module run under node (shape cases; one index with 9 callouts incl. a bubble and misses; sheet_views with a score-3
+  bubble and a size+title view, empty cases; 5 resolve cases incl. fixes; viewKey/linkViewFor; planLinks covering
+  miss/keep/hand/update/pickedView). Open: the one-pass batch-links UI/commands and the cleanLinkView wiring.
+
+- **M.10, PDF form fields (`forms.js`), in part — the pure helpers.** `cc_markup::forms`: `ref_id` ('12R', '12R3' — pdf.js's
+  id for an object reference), `storage_value(field, widget, value)` (text → String(value ?? ''), check → !!value, radio →
+  value != null && value === widget.on, dropdown/list → (value || []).slice(), button/signature → null),
+  `drawn_by_us` (a check box or radio button without an appearance: the page paints it) and `clean_value(field, raw)` →
+  the field's value or None (text: cut to 100000 UTF-16 units, a single line unless multiline (/[\r\n]+/ → ' '), then the
+  maxLen by code point; check: truthiness; radio: null for null/'' else the option when it exists, None otherwise;
+  dropdown/list: an array or [raw], the options filter unless a dropdown is editable, all when multi else the first;
+  other types None). 1 test (`tests/forms.rs`) pinned against the JS module run under node. Open: `read_form`,
+  `fill_form` (the appearances), `form-ui.js` and the field editing UI.
+
+- **Problems (`problems-markupcraft.js`, the pure part), done.** `cc_markup::problems`: `page_problems(render, ocr, title_of,
+  t)` — per render entry: `kind === "image"` → page.image warning with the render.image_failed message {sheet, n},
+  otherwise page.draw error with render.failed {sheet, reason cut to 200}; per OCR entry: "failed" → page.ocr.failed
+  warning, "empty" → page.ocr.empty note (text "<sheet>: " + the t() word); each a shared problem with code, severity,
+  text, about [{kind:"sheet"}], where {space:"sheet", sheet}, source markupcraft.pages and the msg — and
+  `task_problems(markups, title_of, day, t)` — one task.overdue warning per open task whose due day is before `day`,
+  title = the task title / markup text / comment / id cut to 120, who = the assignee's name, "assistant", or ""; about
+  the markup, source markupcraft.tasks. 1 test (`tests/problems.rs`) pinned against the JS module run under node. Open:
+  `page_anchor`/`page_markers` (the on-page ⚠ adapter; needs the view bounds).
+
+- **Bookmarks (`bookmarks.js`, the pure model), done.** `cc_markup::bookmarks`: `from_sheets(pages)` (one bookmark per
+  page, plain title), `clean_bookmarks(v)` (untrusted: ≤ 2000 items per level, titles with control characters to spaces
+  trimmed and cut to 200, a non-object or empty title dropped, `page` only when an integer ≥ -1 else -1, children read
+  only at depth < 2 so at most 3 levels) and `count(items)` (children included). 1 test (`tests/bookmarks.rs`) pinned
+  against the JS module run under node. Open: `read_outline`/`write_outline` (pdf.js / pdf-lib halves) and the
+  Bookmarks panel.
+
+- **M.7, the arc tool (0.9 FX.137), in part.** The shared `arcs/arcs.js` (cc-arcs) is `cc_markup::arcs_lib`:
+  `METHODS`/`METHOD_IDS`/`roles_of` (the eleven methods incl. Continue: names, steps, prompt roles), `circle3`,
+  `arc_through` (CCW from its three points), `solve(id, v, from)` for every method (SCE/CSE, SCA/CSA, SCL/CSL with the
+  chord rule, SEA, SER minor/major by the sign of the radius, SED/CON from the start tangent, the error codes same/
+  line/chord/angle/direction/radius/method), `pointer_value` (angle round the centre or through start/pointer/end,
+  length/radius distance, direction, or the point itself), `drag`, and the point helpers (`sweep`, `start_point`,
+  `end_point`, `mid_point`, `three_points`, `end_tangent`). The step machine `arc-tool.js` is `cc_markup::arc_tool`:
+  `ARC_METHODS` (ten), `arc_session(method)` (role/numeric/started, point, value, pointer, back, preview → {pts} or
+  {guide}, finish → {pts} or {error}; 3P stores the clicked points as they are; a full-circle sweep is "full") and
+  `typed_value(role, text, cal, rot)` (degrees, direction turned by the page rotation, lengths/radii through
+  `units::parse_length`, the lang-key errors). Tests: `tests/arcs_lib.rs`, `tests/arc_tool.rs` pinned against the JS
+  modules run under node. Open: the arc-method box and Arc tool UI (`arc-draw-ui.js`), and the runs/areas/cut-outs
+  using it.
+
+- **M.14 (in part), the worksheet formula language (`worksheet.js`, 0.8 LA.8).** `cc_markup::worksheet` — the tokenizer
+  (`tokenize`), the precedence parser `parse_expr` (operators + - * / % ^ & = <> < <= > >=, unary minus, fields by
+  name or in brackets, the 16 functions; the token/expression/depth limits; the parse error messages "<code> at <pos>":
+  too-long, number, unclosed-text, unclosed-field, character, expected X, too-deep, missing, function, unexpected),
+  the AST (`Ast`, `ast_to_value`) and `eval_expr` (number coercion, string rendering, comparisons, `&` join, `if`, and,
+  or, not, round, ceil, floor, abs, sqrt, min, max, concat, upper, lower, len, text; a cell error and a non-finite
+  number as their code strings "#ERR"/"#DIV/0"; a missing field as null). One test (`tests/worksheet.rs`) pinned against
+  the JS module run under node (11 ASTs, 24 evaluations and 6 parse errors). The engine is finished (FP14.markupcraft.41):
+  `clean_worksheet` (the w<N> id, source against the host list, the 40 columns with label/expr/total/dec, group/filter
+  only when they parse, sort inside the columns, onSheet), `run_worksheet` (filter, group lines with sorted groups and a
+  subtotal per group when a total column exists, numeric-then-text sort, sum/count/avg/min/max totals, `#ERR` cells
+  with listed errors, `Number(v.toFixed(dec))`), `fields_of`, `to_csv` (formula-guarded cells, \r\n rows, total label),
+  `to_xlsx_sheet` (head/total styles, column widths, name rules) and `table_layout` (the ruled grid in paper mm). Test
+  `tests/worksheet_engine.rs` pinned against the JS module run under node (a grouped/filtered/sorted sheet with every
+  total kind, a formula error, CSV/XLSX/layout, a second sheet, the clean-up edge cases). `tables/formula.js` is in too
+  (FP14.markupcraft.42): `cc_markup::tables_formula` — `clean_formulas` (untrusted: label/expr tidy, ≤12 formulas,
+  unique labels (case-folded), the id or the slug with -2/-3, unit only when known, decimals 0–6, the loop check over
+  the label graph with a self-naming formula kept), `names_of`, `check_formula` ({kind} from the result's power,
+  {error}), `with_formulas` (the power arithmetic, a literal taking its neighbour's power, units errors, lengths raised
+  to a written whole power only, round in the formula's unit, min/max pick rule, if with iftest/ifmix, chained
+  formulas, bool columns as 1/0 with the yes/no words, a failing formula's word in every cell plus an error entry, the
+  appended totals/totalVals) and `describe_error`. Test `tests/tables_formula.rs` pinned against the JS module run
+  under node (two 12-formula runs, 25 cleaned formulas, 8 checks, 31 error descriptions). Open: the tasks/UI wiring;
+  the rest of M.13 (unit-settings DOM dialog, onUnitsChange/select wiring, uid/download, makeEl/fillDlWith, undo hook
+  window mounting), M.11 my-objects, M.10 PDF forms, M.12 live, M.15.
+
+## MarkupCraft 0.14.0 (forward-port)
+
+- **Class edits routed on arrival, done (FP14.markupcraft.211).** MkAdapter apply class/own/help routing; lib check clean.
+- **Live class-op dispatch, done (FP14.markupcraft.210).** MkAdapter::apply routes cls ops to inbound_wire; lib check clean.
+- **Class inbound ops, done (FP14.markupcraft.209).** apply_ops + inbound_wire; lib check clean. Open: live remote stream call.
+- **Sealed class steps in the stream, done (FP14.markupcraft.208).** outbound Share wrap; lib check clean. Open: inbound ingest/apply.
+- **Sealed class steps, done (FP14.markupcraft.207).** sealed_step + me/edits; lib check clean. Open: live stream/inbound.
+- **Class 1 s tick gate, done (FP14.markupcraft.206).** tick_class + panel call; lib check clean.
+- **Class tick helper, done (FP14.markupcraft.205).** class_tick; lib check clean. Open: timer wiring.
+- **Class sealed wire helpers, done (FP14.markupcraft.204).** seal_json/open_json/seal_wire/open_wire; lib check clean. Open: live stream send.
+- **Back restores own file, done (FP14.markupcraft.203).** own snapshot saved/restored; lib check clean.
+- **Class Look-in applies the copy, done (FP14.markupcraft.202).** apply_copy + panel call; lib check clean. Open: Back restore.
+- **Class Look-in checks the copy, done (FP14.markupcraft.201).** too-big/no-copy guards; lib check clean. Open: applying copies.
+- **Presence body fields, done (FP14.markupcraft.200).** vw/cmd/sel/ld; lib check clean. Open: selection boxes/lead flag.
+- **Presence with class fields, done (FP14.markupcraft.199).** sp/cur + cls/cr; lib check clean. Open: class ops/sealing.
+- **Class-room keys and presence, done (FP14.markupcraft.198).** random key pair, pk/cr/presence; lib check clean. Open: sealing/send.
+- **Class-room panel thumbnails, done (FP14.markupcraft.197).** PNG/JPEG thumbnails; lib check clean. Open: WebP feature.
+- **Class controller test, done (FP14.markupcraft.196).** mode transitions test; 8 tests pass.
+- **Class-room controller state, done (FP14.markupcraft.195).** ClassCtl transitions; lib check clean. Open: live wiring.
+- **Adopt private notes UI, done (FP14.markupcraft.194).** adopt_from_host button; lib check clean.
+- **File private notes, done (FP14.markupcraft.193).** in-memory host filing; lib check clean. Open: IndexedDB/browser binding.
+- **Seal private notes UI, done (FP14.markupcraft.192).** pack_notes button; lib check clean. Open: filing/persistence.
+- **Class-room panel model test, done (FP14.markupcraft.191).** toggle/card test; 7 tests pass.
+- **Private-notes passphrase UI, done (FP14.markupcraft.190).** passphrase/remember/unlock/lock; lib check clean. Open: sealing/persistence.
+- **Split-view state, done (FP14.markupcraft.189).** Split state/command; lib check clean. Open: stage painting.
+- **Class-room payload builders, done (FP14.markupcraft.188).** S/B/T/H payloads; lib check clean. Open: controller.
+- **Class-room panel wired, done (FP14.markupcraft.187).** live session calls panel; lib check clean.
+- **Class-room panel widget, done (FP14.markupcraft.186).** egui panel/ClassAct; lib check clean. Open: live session call/controller.
+- **Class-room panel view model, done (FP14.markupcraft.185).** panel words/cards; lib check clean. Open: egui panel.
+- **Follow tracker test, done (FP14.markupcraft.184).** leader/follow/stop/missing-peer test; 1 test passes.
+- **Issues history shell, done (FP14.markupcraft.183).** load/save shell issues; lib check clean. Open: calc/reasons shell wiring.
+- **Class-room upkeep tick, done (FP14.markupcraft.182).** tick_plan/peer/welcome helpers; lib check clean. Open: timer wiring/panel.
+- **Class-room presence/snapshot cadence, done (FP14.markupcraft.181).** cadence helpers; lib check clean. Open: timer wiring/panel.
+- **Class-room snapshot inflate, done (FP14.markupcraft.180).** finish_snapshot; lib check clean. Open: controller/panel.
+- **Class-room sealed edits, done (FP14.markupcraft.179).** SealedEdits; lib check clean. Open: controller/panel.
+- **Class-room route decisions, done (FP14.markupcraft.178).** route_mode/shared helpers; lib check clean.
+- **Class-room foreign routing, done (FP14.markupcraft.177).** foreign_route; lib check clean. Open: controller/panel.
+- **Class-room ingest, done (FP14.markupcraft.176).** Ingest decisions; lib check clean. Open: controller/panel.
+- **Class-room wrapper helpers, done (FP14.markupcraft.175).** is_own/validate_ops; lib check clean. Open: controller/panel.
+- **Class-room room-key helpers, done (FP14.markupcraft.174).** hex/unhex/room_key; lib check clean.
+- **Follow chip, done (FP14.markupcraft.173).** Follow/Stop chip; lib check clean.
+- **Class-room roster helpers, done (FP14.markupcraft.172).** roster/counts/can_start; 6 tests pass. Open: panel/controller.
+- **Live follow/stop buttons, done (FP14.markupcraft.171).** Live window buttons + LiveView follow methods; lib check clean. Open: chip.
+- **Follow view/tick, done (FP14.markupcraft.170).** Markup FollowView + tick; lib check clean. Open: buttons/chip.
+- **Follow tracker engine, done (FP14.markupcraft.169).** `FollowView`/`FollowTracker`; lib check clean. Open: UI view/buttons/timers.
+- **Shell preserved on save, done (FP14.markupcraft.168).** `PdfFile.shell` read/passed; lib check clean. Open: shell UI wiring.
+- **MarkupCraftShell persistence, done (FP14.markupcraft.167).** Info read/write; test passes. Open: UI wiring.
+- **onUnitsChange propagation, done (FP14.markupcraft.166).** calibration unit fallback after Units changes; lib check clean.
+- **Live people presence line, done (FP14.markupcraft.165).** people section shows person_line; lib check clean.
+- **Content-clip helpers, done (FP14.markupcraft.164).** clean/paste helpers; test passes. Open: copyContent/isolateState.
+- **Adopt-from-host notes, done (FP14.markupcraft.163).** `adopt_from_host`; 9 notes tests pass.
+- **OCR offline extra files, done (FP14.markupcraft.162).** `offline_extra`; 3 OCR tests pass.
+- **OCR language memory, done (FP14.markupcraft.161).** remembered/remember language JSON; 2 OCR tests pass.
+- **Shell lesson probes, done (FP14.markupcraft.160).** first-review probes; test passes. Open: shell module mount/UI.
+- **Camera marks piping, done (FP14.markupcraft.159).** `camera_marks`; lib check clean. Open: 3D view call site.
+- **Camera glyph drawing, done (FP14.markupcraft.158).** `draw_cameras`; lib check clean. Open: 3D view piping.
+- **Camera glyph geometry, done (FP14.markupcraft.157).** `camera_glyph`; 14 tests pass. Open: drawing glyphs in the 3D overlay.
+- **Live presence overlay, done (FP14.markupcraft.156).** eased pointers + presence rows over the sheet; lib check clean.
+- **Select drag shape, done (FP14.markupcraft.155).** ellipse/lasso selection; lib check clean. Open: exact geometry/fence modes.
+- **Page contrast rendering, done (FP14.markupcraft.154).** CSS contrast/brightness on the page texture; lib check clean.
+- **People-list who/follow words, done (FP14.markupcraft.153).** `person_who`/`person_follow_label`; 13 tests pass.
+- **Paste-at setting behavior, done (FP14.markupcraft.152).** Ctrl+V respects Settings › Paste; lib check clean.
+- **Form appearance refresh flag, done (FP14.markupcraft.151).** stale AP cleanup + NeedAppearances; 2 tests pass. Open: flatten.
+- **Notes host store packing, done (FP14.markupcraft.150).** `pack_for_host`/`NotesHost`; 8 tests pass. Open: IndexedDB host binding/UI.
+- **Forms panel editing, done (FP14.markupcraft.149).** editable field boxes + Fill; lib check clean. Open: appearance refresh/flatten.
+- **Clean-pen command, done (FP14.markupcraft.148).** `markup.penclean`; lib check clean. Open: Edit menu/button wiring.
+- **PDF outline/page-link writer, done (FP14.markupcraft.147).** `outline_pdf` object graph; test passes. Open: app command/page wiring.
+- **Presence overlay drawing, done (FP14.markupcraft.146).** `draw_presence`; lib check clean. Open: live view call site.
+- **Presence overlay geometry, done (FP14.markupcraft.145).** arrow/label/camera helpers; 12 tests pass.
+- **Clean-pen model loop, done (FP14.markupcraft.144).** `Store::clean_pen_markups`; 2 tests pass. Open: Edit command/UI wiring.
+- **Addon job rules, done (FP14.markupcraft.143).** progress/error/stop helpers; test passes. Open: the host worker.
+- **Form fill command, done (FP14.markupcraft.142).** `markup.forms fill:NAME=VALUE`; lib check clean. Open: in-panel edit fields/appearances/flatten.
+- **Form value writer, done (FP14.markupcraft.141).** fill_form writes /V by name; 2 tests pass. Open: appearances/flatten/UI edit.
+- **Forms panel, done (FP14.markupcraft.140).** Read-only field list from read_form; lib check clean. Open: fill_form/editing.
+- **PDF AcroForm reader, done (FP14.markupcraft.139).** `io-markup::forms_read::read_form`; test passes. Open: fill_form/form-ui.
+- **threeFollow camera helpers, done (FP14.markupcraft.138).** snap/apply 3D view bodies; 11 tests pass.
+- **applySketch model loop, done (FP14.markupcraft.137).** `Store::apply_sketch` one-step add; 2 sketch tests pass.
+- **Pages dialog size labels, done (FP14.markupcraft.136).** `markup.pagesizes` dialog lists sizes/grouping; lib check clean.
+- **Settings applied to new styles, done (FP14.markupcraft.135).** style_for mark color/weight; lib check clean. Open: contrast/page-mode wiring.
+- **Settings dialog, done (FP14.markupcraft.134).** settings fields + prefs persistence; lib check clean. Open: applying those preferences to tool behavior/contrast rendering.
+- **Notes panel, done (FP14.markupcraft.133).** Read-only list/Show notes/commands; lib check clean. Open: passphrase/keychain dialogs, lock/unlock, pasteboard.
+- **Autosave document state, done (FP14.markupcraft.132).** `MarkupDoc`; 21 tests pass. Open: timers/model hook/page wiring.
+- **writeJournal driver, done (FP14.markupcraft.131).** big-record helpers + `write_journal`; 20 tests pass.
+- **Journal record bookkeeping, done (FP14.markupcraft.130).** journal records/base state helpers; 19 tests pass.
+- **Author name cleaner, done (FP14.markupcraft.129).** `clean_author_name`; 2 markupsettings tests pass. Open: Settings dialog DOM.
+- **Note adoption remainders, done (FP14.markupcraft.128).** `adopt_lists`; 7 tests pass. Open: Notes UI/file store.
+- **Settings clean/defaults, done (FP14.markupcraft.127).** `clean_settings` + CONTRAST/WEIGHTS; test passes. Open: Settings dialog DOM.
+- **Project bundle open, done (FP14.markupcraft.126).** `.ccbundle` expansion + PDF plan-set opening; lib check clean.
+- **People-list row line, done (FP14.markupcraft.125).** `person_bits`/`person_line`; 10 tests pass. Open: people-list widgets.
+- **Folder storage driver, done (FP14.markupcraft.124).** `folder_kv`; 18 tests pass. Open: web storage Kv/page wiring.
+- **KvStore adapter, done (FP14.markupcraft.123).** `KvOp`/`Kv`/`KvStore`; 17 tests pass. Open: host Kv adapter/page wiring.
+- **Autosave Store adapter, done (FP14.markupcraft.122).** `Store` trait + MemoryStore impl; 16 tests pass.
+- **Follow journal, done (FP14.markupcraft.121).** `FollowJournal`; 5 journal tests pass.
+- **Autosave doc rename/close, done (FP14.markupcraft.120).** `DocState::rename`/`close`; 15 tests pass.
+- **Journal base-or-delta choice, done (FP14.markupcraft.119).** `journal_full`/`journal_epoch_changed`; 14 tests pass.
+- **Autosave engine, done (FP14.markupcraft.118).** `autosave.rs` shared engine + PDF hooks; 13 tests pass. Open: page wiring/IndexedDB/timers.
+- **Journal documents/hooks, done (FP14.markupcraft.117).** ChunkJournal/ObjectJournal + view/revive hooks; 4 tests pass.
+- **History view/revive hooks, done (FP14.markupcraft.116).** `ChunkHistory` hooks threaded through chunks; 3 tests pass.
+- **Chunks view/revive hooks, done (FP14.markupcraft.115).** `Hooks`/`*_with`; 3 chunks tests pass.
+- **Presence overlay easing state, done (FP14.markupcraft.114).** `presence_others`/`OverlayState`; 9 tests pass. Open: overlay drawing/UI.
+- **Presence overlay rows, done (FP14.markupcraft.113).** `presence_overlay`; 8 tests pass. Open: overlay drawing/UI.
+- **Classroom msgpack lengths, done (FP14.markupcraft.112).** `msgpack_len` used by `ClassStore`; 5 tests pass. Spec gap closed.
+- **Clean-copy note stripping, done (FP14.markupcraft.111).** `clean_copy`; 6 notes tests pass. Open: Notes UI/file store.
+- **Workspace tables, done (FP14.markupcraft.110).** `workspace.rs` map/views; test passes. Open: engine/DOM mount.
+- **People-list row data, done (FP14.markupcraft.109).** `person_rows`; 7 tests pass. Open: people-list widgets/presence overlay.
+- **People-list ordering, done (FP14.markupcraft.108).** `live_follow::people_order`; 6 tests pass. Open: people-list/presence UI.
+- **Notes visibility value, done (FP14.markupcraft.107).** `notes_shown`/`notes_shown_setting`; 5 notes tests pass. Open: Notes UI/file store.
+- **Camera switch value, done (FP14.markupcraft.106).** `cameras_setting`; 5 live_presence tests pass. Open: overlay/UI.
+- **Three.js camera view helpers, done (FP14.markupcraft.105).** `mat4_mul`/`three_to_screen`/`three_to_model`; 4 tests pass. Open: canvas attachment/UI.
+- **Live camera marker helper, done (FP14.markupcraft.104).** `camera_mark`/`cameras_on`; 3 tests pass. Open: canvas overlay/UI.
+- **Tool shortcut map, done (FP14.markupcraft.103).** `TOOL_KEYS`/`tool_for_key`; test passes. Open: keyboard handler/shell UI.
+- **Scope select values, done (FP14.markupcraft.102).** `scope_value`/`set_scope`; 4 notes tests pass. Open: Notes UI/file store.
+- **dl_rows helper, done (FP14.markupcraft.101).** `uiutil::dl_rows`; lib check clean (test unrun: host rustc crash).
+- **Notes pack_for, done (FP14.markupcraft.100).** sealed-list helper; 3 notes tests pass. Open: Notes UI/file store.
+- **Notes list/adoption helpers, done (FP14.markupcraft.99).** `notes_on_sheet`/`adopt_all`; 2 tests pass. Open: Notes UI/file store.
+- **Notes packing/adoption, done (FP14.markupcraft.98).** `pack_notes`/`adopt_blob` through the keychain; test passes.
+  Open: Notes tab/pasteboard UI and host file store.
+- **Note/private scope, done (FP14.markupcraft.97).** `Markup::scope` with clean/parse/write and is_* helpers; test
+  passes. Open: Notes tab/pasteboard UI, packing/sealing and keychain wiring.
+- **Classroom crypto, done (FP14.markupcraft.96).** X25519 key pairs, HKDF pair keys and XChaCha20-Poly1305
+  seal/open with PyNaCl vectors; 4 tests pass. Open: page controller/classroom UI.
+- **Classroom marker bytes, done (FP14.markupcraft.95).** `marker_bytes`/`is_marker` msgpack marker; 3 tests pass.
+  Open: controller/crypto wiring.
+- **Assertion audience helper, done (FP14.markupcraft.94).** `assertion_audience`; 3 live_crypto tests pass. Open: live
+  session and UI tick wiring.
+- **uid helper, done (FP14.markupcraft.93).** `util::uid_from` UUID/base-36 join; test passes. Open: host UUID/random
+  source and DOM download action.
+- **Split-view state, done (FP14.markupcraft.92).** `Split` layout/active/saved with `set`/`activate`; 2 tests pass.
+  Open: the stage DOM and crisp painting.
+- **Assertion verification, done (FP14.markupcraft.91).** `verify_assertion` + `ASSERTION_KEYS` with Ed25519
+  verification; 2 tests pass. Open: `assertion_audience`/session exporter and UI tick wiring.
+- **Split-view pane seeds, done (FP14.markupcraft.90).** `viewports.rs` PRESET/seed/reseed; test passes. Open: the 2×2
+  stage layout, active-pane switching and crisp painting in the view.
+- **Live code/link helpers, done (FP14.markupcraft.89).** `live_crypto.rs` (`parse_code`, `new_code_from`, `room_tag`,
+  base64url, link secret, `picture_matches`); test passes. Open: Ed25519 assertion checks and the SPAKE2/session layer.
+- **Class-room store, done (FP14.markupcraft.88).** `ClassStore` state machine over rooms/ops/snapshots/thumbs; 2
+  tests pass. Spec gap: op-size measured as JSON rather than msgpack. Open: crypto/controller/page wiring.
+- **Private-notes keychain, done (FP14.markupcraft.87).** `Keychain` lifecycle over `KeyStore`/`Random` traits; 3 tests
+  pass. Open: browser IndexedDB binding and notes UI.
+- **Private-notes crypto, done (FP14.markupcraft.86).** PBKDF2-HMAC-SHA-256 + AES-256-GCM sealing/opening matching a
+  browser-generated vector (2 tests pass). Open: keychain/IndexedDB store and UI wiring.
+- **Private-notes blob helpers, done (FP14.markupcraft.85).** `private_notes.rs` base64 + `clean_blob`; test passes.
+  Open: PBKDF2/AES-GCM sealing and keychain/IndexedDB.
+- **Classroom wire helpers, done (FP14.markupcraft.84).** `live_classroom.rs` (constants, `room_of`, `wire_op`,
+  `is_cls_op`, `check_wire_ops`, `ago_parts`); test passes. Open: crypto sealing, ClassStore and the page controller.
+- **Live presence/follow pure helpers, done (FP14.markupcraft.83).** `live_presence.rs` and `live_follow.rs` with
+  node-oracle tests (2 pass). Open: the DOM/canvas attach and classroom/crypto wiring.
+- **Download file name, done (FP14.markupcraft.82).** `uiutil::download_name` matches the JS replacement rule; test
+  passes. `download` itself remains the browser/desktop host action.
+- **Reply author prompt, done (FP14.markupcraft.81).** `field_reply_offering_author`/`pending_reply` reuse the
+  author dialog for record replies; lib check clean.
+- **ui-util date words, done (FP14.markupcraft.80).** `uiutil::short_date`/`date_time` match the JS formatting in the
+  computer's zone; `uiutil` unit test passes. Open: `download` (browser/DOM) remains host-side.
+- **Settings › General › Units, done (FP14.markupcraft.79).** `markupunits.rs` (per-kind lists, switches, stars, Reset),
+  `UnitPrefs` prefs persistence and `markup.units`; lib check clean. Open: the `onUnitsChange` live propagation to
+  already-open unit dropdowns and the remaining shell pieces.
+- **M.2 author prompt, done (FP14.markupcraft.78).** `FDialog::AuthorPrompt` / `field_new_offering_author` ask for the
+  author before a new RFI, submittal or log when none is set; empty names are refused and "Not now" continues with an
+  empty author.
+- **Tasks UI/commands, done (FP14.markupcraft.64).** `markuptasks.rs` (Tasks tab, Check now, task dialog, sidecar
+  `markup.sidecar`, CSV, `tasks_set`/`tasks_check`/`tasks_list`, auto-close on newer revision). Open: any browser-only
+  worker paths.
+- **Batch links, Arc tool and Issues UI, done (FP14.markupcraft.72–.74).** `markupbatch.rs`, `markuparc.rs` (the ten
+  methods + typed input; its `tkarc` half is shared with TakeoffCraft's arc tool), `markupissues.rs` (panel, changes,
+  records, export/import and commands). Open: the PDF shell writing for issue history; browser-only DOM pieces.
+- **My objects panel/network client, done (FP14.markupcraft.76).** `markupmyobj.rs` (panel state/widgets, folders, keep,
+  remove, use, token/base, desktop `HttpTransport`, `markup.myobjects` commands). Open: browser IndexedDB store and
+  drag-drop.
+- **Record remove confirmation and attachment picker, done (FP14.markupcraft.77).** `FDialog::RecordRemove`,
+  `field_remove_ask`, `field_attach_file`, `record-attach`; open: the author prompt (`askAuthor`) and remaining M.2 UI.
+
+- **PDF font embedding (`report/pdf-font.js`), done (FP14.markupcraft.69).** `cc_markup::pdf_font`: read_ttf (table
+  checks, head/hhea/maxp/hmtx/loca/glyf, cmap 4/12, OS/2, post), FontUse, missing_glyphs, subset_ttf and font_objects;
+  6 node-oracle tests, byte-exact subsets/font objects. Open: Thai font fixture for non-missing Thai mark paths; pack is a
+  sync callback.
+- **Document PDF (`report/doc-pdf.js`) and outline plan (`report/outline.js`), done (FP14.markupcraft.70).**
+  `cc_markup::doc_pdf` (text_width, font_kinds, FONT_FILES, layout, handwritten PDF 1.4 assembly, doc_pdf_fonts with
+  pdf_font/bidi) and `cc_markup::report_outline` (write_outline_plan, add_page_link); 5 node-oracle tests, byte-exact
+  docPdf/docPdfFonts. Open: the pdf-lib object graph assigning outlines/link annotations into a PDF, app commands/pages
+  wiring, Arabic doc_pdf_fonts fixture.
+
+- **M.9, page sizes in the summary workbook and report, done (FP14.markupcraft.71).** `cc_markup::summary::SummaryPage` and
+  `summary_sheets_with_pages` add the By-sheet Paper size column and the Page sizes worksheet; `SheetRef` carries `size`
+  and `size_mm`; `cc_io_markup::summary::summary_pdf_with_pages` adds the "Page sizes: A4 × n, ..." line under the title
+  block; the export builds the page rows for every open sheet with `pagesize::group_by_size` and marks odd sizes. 3 tests
+  (`summary_pages.rs`, `frozen.rs`, `frozen_pdf.rs`), `cargo check -p cc-ui-egui --lib` clean. Open: the Pages dialog's
+  size label.
+
+- **Area clip helpers (`areaclip.js`), done (FP14.markupcraft.65).** `cc_markup::areaclip`: AREA_FORMAT/AREA_KEY/
+  AREA_MAX_BYTES/AREA_MAX_PX/AREA_DPI/MM_PER_PT/TINTS, png_size, make_area_clip, clean_area_clip, same_image, size_mm,
+  ellipse_points, shape_box, overlay_pixels, pixels_for, fit_two_points, turned_size; 9 node-oracle tests. Open:
+  areacopy-ui.js and clipboard-ui.js wiring.
+- **Lasso selection core (`lasso-core.js`), done (FP14.markupcraft.66).** `cc_markup::lasso_core`: LASSO_MODES,
+  next_mode, lasso_mode, thin, point_in_poly, segs_cross, lasso_select (grid index, runs_inside); 5 node-oracle tests.
+  Open: draw-ui.js lasso drag/selection wiring.
+- **My objects client model (`myobjects/my-objects.js`, `keep-store.js` DOM-free parts), done
+  (FP14.markupcraft.67).** `cc_markup::myobj_client`: constants, is_uuid/valid_token/read_token, clean_card/clean_list,
+  my_items_query, file_body/remove_path/keep_body/item_json_path, list_all_more, size_text, kept_record,
+  keep_error_code, the 76 EN keys and fmt; 7 node-oracle tests. Open: IndexedDB KeepStore, the mountMyObjects panel
+  and network fetch calls.
+- **Field record BCF export (`bcf.js` record topics, `field-ui.js` exportBcf), done (FP14.markupcraft.68).**
+  `cc_markup::bcf::RecordTopic`/`build_record_bcf` write RFI/Submittal/Daily-log topics with their facts, comments,
+  viewpoint and snapshot; extensions.xsd carries the record TopicTypes and statuses; `field_export_bcf` and the
+  `markup.record export:bcf` action are wired (Field tab button `rec.bcf`). 1 test (`tests/bcf_records.rs`). UI check
+  pending on the host (rustc SIGSEGV/ICE).
+- **Help topics (0.12.1 + 0.14.0), done (FP14.markupcraft.75).** All 61 English help topics of MarkupCraft 0.14.0 are in
+  `studio/ui-egui/help/markupcraft/` and registered in `help_files.rs`; the 23 missing topics were copied unchanged
+  from the 0.14.0 reference. Open: the translated help catalogs.
+
+- **M.3, tasks: the pure model (0.8).** `cc_markup::tasks` is MarkupCraft 0.14.0's `tasks.js` so far: `clean_assignee`,
+  `clean_element_state` (flat keys, short strings, numbers, booleans, null, a short list of numbers), `clean_link` (a
+  region: normalised rectangle, segments to 0.1, the `at` fallback; an element: app/file/element/label/state/tol), and
+  `clean_task` (every field present, the state fallback from `closed`, the closing block, a task with no title,
+  assignee or link refused); `clip_segments` (Liang–Barsky), `region_snapshot` (the lines inside the rectangle grown by
+  the margin, the longest kept at the 300 cap), `compare_region` (diffed with the vecdiff segments; 2 % and the
+  minChange guard; the words) and `compare_element` (numbers within the tolerance, volatile keys ignored, the first
+  report is a baseline when the link has no state yet, a missing element is gone, the four diffs shown); `is_task`,
+  `is_overdue`, `today`. Two tests (`tests/tasks.rs`) pinned against the JS module run under node
+  (FP14.markupcraft.5). The store side is in: `set_task` (a patch of title/assignee/due/state/link in one undo step;
+  Done adds the closing block and a Completed status reply, going back reopens; a task with nothing in it is refused),
+  `clear_task`, `adopt_baselines` (an element link's first state becomes its baseline), `close_changed` (the changed
+  tasks closed with a Completed reply and the "Closed because the linked … changed." comment in one undo step) and
+  `check_tasks` (the current-state callback; region links compare their segs, element links their state, a null state
+  is gone, a missing thing stays open and is listed); `task_row`, `filter_tasks` (state, open, assignee kind or name,
+  overdue, sheet, linked) and `task_csv_row`. The `task` field rides in the markup's extra map (JSON round trip).
+  Four tests (`tests/tasks.rs`). The sidecar is in too (`cc_markup::sidecar`, FP14.markupcraft.7): `build_sidecar` (each
+  task markup as an entry: id, sheet, kind, text, task, rule from the link, the last 200 replies as history; sorted by
+  id), `sidecar_text` (1-space JSON, number lists on one line, saved last), `read_sidecar` (size 16 MB, json, format,
+  another app's file, the version: no version/0/1.5/`'1'` refused, newer refused; tasks clean; the rule recomputed;
+  history through cleanReply; at most 20,000 tasks), `apply_sidecar` (matched by markup id: added or the newer side wins
+  by last_activity, the thread gains entries by reply id and is sorted by date, a Done task marks its markup
+  Completed, orphans listed and untouched, one undo step, no markup created or moved) and `last_activity`. Two tests
+  (`tests/sidecar.rs`) pinned against the JS module run under node. Open: the Tasks tab UI, the task tools/commands
+  (`tasks_set`, `tasks_check`, `tasks_list`) and the sidecar save/open commands.
+
+
+The plan is [forward-port-markupcraft-0.14.md](forward-port-markupcraft-0.14.md). Each slice says what landed and what
+it leaves open.
+
+- **M.9, page sizes: the model and the sheet view (0.10–0.11).** The model (`cc_markup::pagesize`, FP14.markupcraft.3) and its
+  uses in the interface (FP14.markupcraft.4): Properties with nothing selected now shows Paper (the name and orientation,
+  e.g. "A4, portrait") and Size ("210 × 297 mm (8.27 × 11.69 in)"), and the nearest named size with its distance for a
+  custom page; every row of the Sheets list has its size line; the Sheets header has "By size", which gathers the sheets
+  under one heading per size (biggest group first) and marks the other groups as odd. The list is shared with
+  TakeoffCraft (its `sheets()` is the same), so that app gets the rows too. Open: the Pages dialog's size label, the
+  summary workbook's Paper size column and Page sizes worksheet, the report's line.
+
+- **M.9, page sizes: the model (0.10–0.11).** `cc_markup::pagesize` is MarkupCraft 0.14.0's `pagesize.js`: the ISO 216
+  A and B, ISO 269 C, ANSI and ARCH tables, `page_size` (mm and inches, orientation, the nearest named size within 2 mm,
+  custom), `size_text` ("210 × 297 mm (8.27 × 11.69 in)") and `group_by_size` (the biggest group first, odd groups
+  marked). Three tests (`tests/pagesize.rs`, the JS `tests/lib/pagesize/test/pagesize.test.mjs`). Open: the Properties
+  Paper and Size rows, the Sheets list's size line and the "By size" grouping, the Pages dialog's label and the summary
+  workbook/report columns.
+
+- **M.2, field records: the Field tab (0.7).** `studio/ui-egui/src/markupfield.rs` is `field-ui.js`: the Field tab in
+  the right panel (filters by type, status, due, sheet and text, "Assigned to me", the count line, the list, the detail
+  form with title, text, status, assignee, due and the log fields, attachments by name, the thread and its reply box),
+  the teardown (removed records are kept as marks), pins drawn on the sheet (a teardrop with the type's letter, overdue
+  red, done green) and hit-tested with the Select tool, the placing mode for a new pin or a moved one (the next click
+  places it; Esc cancels), CSV export, Merge of another copy through the host's file picker, and the `markup.record`
+  command (add, select, title, text, assignee, due, date, weather, crew, status, reply, pin, remove, export:csv,
+  merge:PATH, close) calling the same methods. `cargo check -p cc-ui-egui` is clean. Open: BCF export of records (the
+  Rust `bcf::build_bcf` builds markup topics only; records need their own topic shape), the remove confirmation (the
+  panel removes without the JS's question; it is one undo step), a file picker for attachment names (names are typed),
+  and the author prompt (a record is made with the current author, even when it is empty).
+
+- **M.1, field records: model and file (0.7).** `cc_markup::records` is MarkupCraft 0.14.0's `records.js` function for
+  function (records with their types, statuses, numbering, cleaning of untrusted input, overdue, filters, CSV rows,
+  the BCF topic, `pack_records` / `unpack_records` and `merge_records`); `Store` keeps them with undo (`op: 'rec'`),
+  the PDF side reads and writes Info `/MarkupCraftRecords`, and the PDF view loads a file's records on open and saves
+  the open set's on save. 9 tests (6 model, 3 PDF). Open: the Field tab and the editing UI (M.2) — records cannot be
+  seen or edited in the window yet; the labels and dialogs are not built.
+## TakeoffCraft 0.14.0 (forward-port)
+
+- **Class edits routed on arrival, done (FP14.takeoffcraft.213).** TkAdapter::apply handles class ops (own: skip/rollback/
+  kept ops when helping; foreign: foreign_route + inbound_wire) and keeps plain ops out of a class room's inner model.
+  Open: stash/thumb from the tick, `ld`.
+
+- **Class edits sealed in the model stream, done (FP14.takeoffcraft.212).** `TkLive::local_steps` sends sealed wrapped
+  edits (`sealed_step`) when the class route is Share, plain steps otherwise; `other_presence` picks the other side's
+  `cls.pk` presence. Open: inbound side in the live remote op stream, stash/thumb from the tick, `ld`.
+
+- **Class room inbound ops, done (FP14.takeoffcraft.211).** `apply_ops` + `inbound_wire` (foreign_route, open_wire,
+  ingest, finish_snapshot, helper). Open: calling it from the live session's remote op stream and wiring the outbound
+  sealed steps into the model stream.
+
+- **Class room sealed steps, done (FP14.takeoffcraft.210).** `sealed_step` (route_mode gate, shared_dir/shared_c,
+  SealedEdits add/payload/set_inv, seal_wire) with `ClassUi.me`/`edits`. Open: putting the sealed ops in the live
+  model stream and the inbound side.
+
+- **Class room 1 s tick, done (FP14.takeoffcraft.209).** `tick_class` one-second gate + `tick_plan`; a welcomed student
+  enters pending with fresh keys on the host's marker; `live_panel` feeds it the harness. Open: the publish/stash/
+  thumb flags, class ops in the model stream, `ld`.
+
+- **Back restores the teacher's own file, done (FP14.takeoffcraft.208).** `ClassUi.own` snapshot captured before the
+  first Look in (`takeoff_snapshot`), restored by Back/End via `apply_copy`. Open: class ops in the model stream, the
+  1 s tick, `ld`.
+
+- **Look in loads the copy, done (FP14.takeoffcraft.207).** The panel's Look in applies the room's copy (snapshot
+  bytes + kept ops) via `takeofflive::apply_copy` and shows the room looked in on success. Open: class ops in the
+  model stream, the 1 s tick, Back's restore.
+
+- **Applying a class copy, done (FP14.takeoffcraft.206).** `takeofflive::apply_copy` (snapshot bytes loaded, ids
+  claimed for the student, stacks cleared, kept ops applied; PDFs kept). Open: Look in calling it, class ops in the
+  model stream, the 1 s tick.
+
+- **TakeoffCraft presence body, done (FP14.takeoffcraft.205).** `sp`, `cur`, `sel` (the selected mark's box), `cmd`,
+  `vw`/`ld` (follow view body, no lead yet) and the class room's `cls`/`cr`. Open: class ops in the model stream, the
+  1 s tick, applying copies.
+
+- **TakeoffCraft presence with the class fields, done (FP14.takeoffcraft.204).** `TkLive::presence` sends `{sp, cur}`
+  plus the class room's `{cls, cr}` when `class_presence` says it changed; the live poll sends it. Open: class ops in
+  the model stream, the 1 s tick, applying copies, and the rest of the presence (sel, cmd, vw).
+
+- **Class room keys and sealed wires, done (FP14.takeoffcraft.203).** `ClassUi.keys/pk/cr/last_cls/session`;
+  `start_class` (new_key_pair, store cleared), `class_presence` ({cls, cr} when needed), `seal_wire`/`open_wire`
+  (seal_json + wire_op and back). Open: sending through the live session and the panel's own presence.
+
+- **Class room panel thumbnails, done (FP14.takeoffcraft.202).** `Thumbs` cache + 96×60 contained PNG/JPEG thumbnails
+  (WebP not decodable with the image crate build → placeholder). Open: the live-session controller wiring and a WebP
+  decoder.
+
+- **Class room sealed JSON payloads, done (FP14.takeoffcraft.201).** `seal_json`/`open_json` (JSON ↔ MessagePack,
+  sealed with the room key); 3 classroom tests pass. Open: the live-session wiring that seals and sends them.
+
+- **Class room controller state, done (FP14.takeoffcraft.200).** `ClassCtl` (start/end/enter_pending/accept/leave/
+  look_in/back_to_class/help_on/help_off/publish); 14 live_classroom tests pass. Open: the live-session wiring of the
+  controller (keys, sealed wire ops, presence, timers) and panel thumbnails.
+
+- **Class room sealed payloads, done (FP14.takeoffcraft.199).** `snap_payloads`, `big_payload`, `thumb_payload`,
+  `help_payload` (the S/T/H/B bodies); 13 live_classroom tests pass. Open: the controller that seals and sends them.
+
+- **Class room panel in the live session, done (FP14.takeoffcraft.198).** `takeoffclass::live_panel` from `liveapps`:
+  roster rows from the session, `ClassAct` moves `ClassUi` (Start/End/Look in/Help/Back/Leave/Follow); nothing is sent
+  yet. Open: the controller's keys, sealed wire ops and timers; panel thumbnails.
+
+- **Class room panel widget, done (FP14.takeoffcraft.197).** `takeoffclass::panel` (toggle/bar/Start/roster cards/End in
+  egui, `ClassAct` for the controller); lib check clean. Open: calling it from the live session; the controller and
+  panel thumbnails.
+
+- **Class room panel view model, done (FP14.takeoffcraft.196).** Toggle text/visibility, banner lines, card bits,
+  actions (Look in/Follow, Help/Stop helping + Back), Look-in enablement; the three catalog-missing words use the JS
+  English defaults. 12 live_classroom tests pass. Open: the egui panel widget and timer registration.
+
+- **Class room upkeep tick, done (FP14.takeoffcraft.195).** `tick_plan`/`TICK_EVERY` (1 s), `peer_join_publish`,
+  `welcome_snapshot`; 11 live_classroom tests pass. Open: the actual timer registration and panel widget.
+
+- **Class room presence and snapshot cadence, done (FP14.takeoffcraft.194).** `presence_cls`, `publish_needed`,
+  `maybe_snapshot`, `SnapshotPlan`/`snapshot_plan` (deflate over 4096 B, CHUNK pieces, too big over MAX_COPY);
+  10 live_classroom tests pass. Open: the timers wiring and the panel widget.
+
+- **Class room snapshot inflate, done (FP14.takeoffcraft.193).** `finish_snapshot` (deflate zlib inflate ≤512 MB,
+  `set_snapshot` with the covered edits dropped); 9 live_classroom tests pass. Open: the timers and panel widget.
+
+- **Class room sealed edits, done (FP14.takeoffcraft.192).** `SealedEdits` (x numbers, kept plain ops up to MAX_KEEP,
+  inverse x, sealed payloads i/j, sinceSnap/thumbDirty); 8 live_classroom tests pass. Open: snapshot deflate/timers and
+  the panel widget.
+
+- **Class room route decisions, done (FP14.takeoffcraft.191).** `RouteDecision`/`route_mode`, `shared_c`, `shared_dir`,
+  `help_active`; 7 live_classroom tests pass. Open: the remaining controller glue (sealed edits, timers) and the
+  panel widget.
+
+- **Class room foreign-op routing, done (FP14.takeoffcraft.190).** `foreign_route` (teacher ingests s<c>, student
+  opens t for its room) + `MAX_KEEP` = 4000; 6 live_classroom tests pass. **Web storage `Kv` unported**: the Serenity
+  port is a native app, so browser storage may not be relevant at all (to be decided with Richard).
+
+- **Class room ingest, done (FP14.takeoffcraft.189).** `Ingest`/`ingest` (student payloads: O/S/T/B); 5 live_classroom
+  tests pass. Open: the controller's routes/sealed edits and the panel widget. **Web storage `Kv` deferred** until a
+  replacement is decided with Richard.
+
+- **Class room wrapper helpers, done (FP14.takeoffcraft.188).** `is_own` and `validate_ops` (class ops judged by
+  check_wire_ops alone; ordinary lists to the app's validate); 4 live_classroom tests pass. Open: the controller.
+
+- **Class room room keys, done (FP14.takeoffcraft.187).** `cc_live::classroom::{room_of, hex, unhex, room_key}`
+  (`keyFor`'s per-student/per-direction key from the presence's `cls.pk`); 2 classroom tests pass. Open: the controller.
+
+- **Class room roster, done (FP14.takeoffcraft.186).** `live_classroom::{others_of, roster, counts, can_start}`;
+  3 live_classroom tests pass. Open: the panel widget and the controller.
+
+- **Follow chip, done (FP14.takeoffcraft.185).** Top-left chip while following (Following/note + Stop) or when a leader
+  asks (asks + Follow); the button changes the tracker. Open: the class room's own list.
+
+- **Follow tick wired, done (FP14.takeoffcraft.184).** `FollowView` trait; `follow_mine`/`follow_step2d`/
+  `follow_go_space`; `follow_tick` each frame from the sheet view. Open: the follow chip (Stop) and the class room's
+  list.
+
+- **Follow / Stop following buttons, done (FP14.takeoffcraft.183).** Live window people list (TakeoffCraft) + the
+  takeoff.live.follow / follow-stop commands + TkLive driving PdfView::follow. Open: the tracker's tick.
+
+- **Follow tracker, done (FP14.takeoffcraft.182).** `live_follow::FollowTracker` (`follow`/`stop`/`leader_now`/`track`:
+  leader follow, space change + elsewhere note, 2D/3D comparisons, six tries, expected-view stop); 5 live_follow tests
+  pass. Open: the people list's follow/stop buttons and the timers.
+
+- **Key modifier guards, done (FP14.takeoffcraft.181).** `f`/`w`/`+`/`=`/`-`/`3` ignore command and Alt modifiers (Ctrl+F,
+  Alt+3 do nothing, as keys-ui.js).
+
+- **People list presence line, done (FP14.takeoffcraft.180).** The Live window's TakeoffCraft people rows show
+  `person_line` (running, sheet, edited, edits). Open: the follow list itself and the class room's list.
+
+- **Path tool `p` key and per-segment Ctrl+Z, done (FP14.takeoffcraft.179).** `p` added to the single-key tool list;
+  Ctrl+Z with staged path segments trims the last segment. Open: room/calibrate/check tool keys (not ported).
+
+- **Class room crypto, done (FP14.takeoffcraft.178).** `cc_live::classroom`: `new_key_pair`/`public_of`/`shared`/
+  `pair_key` (HKDF-SHA-256, salt "cadcraft-class-room/1", info "session|room|dir")/`seal`/`open` (XChaCha20-Poly1305,
+  24-byte nonce); 1 classroom test passes. Open: the controller and UI.
+
+- **Class room teacher store, done (FP14.takeoffcraft.177).** `live_classroom::ClassStore` (rooms, edits, snapshot pieces,
+  pictures, copy/forget/clear) with `msgpack_len::packed_len` (`pack(value).length`); live_classroom 2 tests, msgpack_len
+  1 test pass. Open: the class room's crypto and UI.
+
+- **Camera marks piping, done (FP14.takeoffcraft.176).** `live_presence::camera_marks` (per person camera_mark → marks
+  for draw_cameras); 14 live_presence tests pass. Open: calling it and draw_cameras from a 3D view.
+
+- **Camera glyph drawing, done (FP14.takeoffcraft.175).** `presenceoverlay::draw_cameras` (box/lens filled + white
+  outline, lens line, clamped name); lib check clean. Open: the cameraMark → glyph piping from a 3D view.
+
+- **Camera glyph geometry, done (FP14.takeoffcraft.174).** `camera_glyph` (rotated body/lens/line at `at`); 13
+  live_presence tests pass. Open: drawing the glyphs in a 3D view.
+
+- **Eased presence pointers, done (FP14.takeoffcraft.173).** `OverlayState::frame` (τ 70 ms, 2D) driven each frame from
+  the other people's presence, eased points drawn by `draw_presence`. Open: the camera glyphs (3D views).
+
+- **Presence overlay wired into the sheet view, done (FP14.takeoffcraft.172).** `PdfView::page_at`, presence/peers rows
+  from the live session, `draw_presence` with the view origin and the row's projected point fallback. Open: the eased
+  `OverlayState` driver and the camera glyphs.
+
+- **Workspace view entries, done (FP14.takeoffcraft.171).** `workspace_takeoff::view_entry` (`listViews()`: id/kind/name/
+  icon per open sheet); 2 workspace_takeoff tests pass. Open: the adapter engine/registry mount and widgets.
+
+- **Presence overlay drawing, done (FP14.takeoffcraft.170).** `presenceoverlay::draw_presence`: dashed selection boxes,
+  arrow pointers with clamped labels, the away list at the top right. Open: calling it from a view with live presence,
+  and the camera glyphs.
+
+- **Presence overlay geometry, done (FP14.takeoffcraft.169).** `presence_arrow`, `label_place`, `camera_label_x`; 12
+  live_presence tests pass. Open: the egui overlay drawing that uses them.
+
+- **People list words, done (FP14.takeoffcraft.168).** `person_who` ("You"/name/"someone", " · host") and
+  `person_follow_label` (Follow/Stop following); 11 live_presence tests pass. Open: the people-list widgets.
+
+- **Path tool overlay, done (FP14.takeoffcraft.167).** Hover candidates dashed, picked paths solid with vertices and
+  bridged-gap rings, loop fill when convex, tolerance circles at the pointer/ends; lib check clean.
+
+- **Path tool UI, done (FP14.takeoffcraft.166).** Clicks/hover/`[` `]`/Tab/Backspace/Esc/Enter in the sheet view with the
+  status pick report and the Enter commit (lines → linear marks, loops → area marks); lib check clean. Open: the
+  overlay drawing of the picked paths.
+
+- **Path tool state, done (FP14.takeoffcraft.165).** `pick_ui::PathTool` (click/hover_at/cycle/trim/step_gap/
+  clear_staged over `pickpath`); 1 pick_ui test passes. Open: the Path tool UI (overlay drawing and status words).
+
+- **threeFollow camera snap/apply, done (FP14.takeoffcraft.164).** `live_follow::three_follow_snap` and
+  `three_follow_apply` (the 3D view body ↔ camera eye/target, up, ortho zoom or fov); 4 live_follow tests pass. Open:
+  the three.js camera/controls callbacks in the app.
+
+- **Autosave heartbeats and live-session checks, done (FP14.takeoffcraft.163).** A heartbeat per tick; the offer keeps
+  the running sessions' copies out (45 s), prunes past 30 days / 20 per app and stopped heartbeats. Open: the web store.
+
+- **Recovery dialog wired, done (FP14.takeoffcraft.162).** `takeoffrecover.rs`: `autosave_offer` (orphan journal copies,
+  newest first) and `recovery_window` (Recover/Discard/Discard all/Not now; Recover folds the journal, loads the
+  project unsaved, removes the copy). Open: live-session checks and the web store.
+
+- **Takeoff autosave wired, done (FP14.takeoffcraft.161).** `TakeoffMode::autosave_tick` from `PdfView::sync_takeoff`:
+  journal follows the state, changes schedule the wait, due writes go to the desktop autosave folder (memory without a
+  driver). Open: the recovery dialog and the web store.
+
+- **Autosave document state, done (FP14.takeoffcraft.160).** `TakeoffDoc` (changed/save/rename/clean/close over a
+  Store); 21 autosave tests pass. Open: the host's timers, model change hook and recovery dialog.
+
+- **Autosave journal write driver, done (FP14.takeoffcraft.159).** `write_journal` over a `Store` (base or delta, big
+  payload parts, old data cleanup, commit last), `put_big`/`get_big`/`del_big`/`del_record`; 20 autosave tests pass.
+  Open: the document's timers and model change hooks.
+
+- **Autosave journal records, done (FP14.takeoffcraft.158).** Base/delta index records and the base state
+  (epoch/segs/baseBytes/segBytes) after a base or a delta; 19 autosave tests pass. Open: the writeJournal driver and
+  timers.
+
+- **Typed-quantity new item, done (FP14.takeoffcraft.157).** The new-item form's type choices include "Typed quantity
+  (no drawing)" (type.fixed), giving LS and the fixed fields.
+
+- **Typed-quantity item fields, done (FP14.takeoffcraft.156).** `fixedFields` (quantity field committed as
+  undo.item.qty, bid area picker, origin line) in the item properties; lib check clean. Open: the dedicated
+  typed-quantity dialogs.
+
+- **Settings display choices, done (FP14.takeoffcraft.155).** `settings_ui` (len_mode, temp_mode, field_unit, len_field,
+  len_hint, ft_in, area_show); 1 settings_ui test passes. Open: the typed-quantity dialogs.
+
+- **Bundle targets for models and drawings, done (FP14.takeoffcraft.154).** `.ccbundle` with a BIM model open takes
+  BimCraft's model/drawings/sheets; with a drawing being edited, CadCraft's drawings; nothing open says what to open
+  first. lib check clean.
+
+- **Project bundle open path, done (FP14.takeoffcraft.153).** `.ccbundle` opens in a plan set: `expand_bundles` into
+  the app's files (TakeoffCraft pdf/dwg, MarkupCraft pdf) and each opened normally, notes in the message; lib check
+  clean. Open: the BimCraft/CadCraft bundle targets.
+
+- **People list row lines, done (FP14.takeoffcraft.152).** `person_bits`/`person_line` (running, space, edited ago,
+  edits, in the language now); 10 live_presence tests pass. Open: the people-list widgets.
+
+- **Folder autosave driver, done (FP14.takeoffcraft.151).** `autosave::folder_kv` (desktop folder as a `Kv`: one file
+  per key named by its hex); 18 autosave tests pass. Open: the web storage `Kv` and the document wired into
+  TakeoffCraft.
+
+- **Key-value autosave driver, done (FP14.takeoffcraft.150).** `KvOp`/`Kv`/`KvStore` (index/data/beat over a
+  key-value driver); 17 autosave tests pass. Open: the host's Kv adapter (desktop folder / web) and the document wired
+  into TakeoffCraft.
+
+- **Autosave store driver trait, done (FP14.takeoffcraft.149).** `autosave::Store` (put_index/put_data/get_data/del/
+  index/put_beat/beats/del_beat), implemented by `MemoryStore`; 16 autosave tests pass. Open: a concrete desktop/web
+  driver and the document wired into TakeoffCraft.
+
+- **Follow journal, done (FP14.takeoffcraft.148).** `journal::FollowJournal` (epoch/base/delta over the current
+  ChunkJournal); 5 journal tests pass. Open: the async storage drivers.
+
+- **Autosave document close and rename, done (FP14.takeoffcraft.147).** `DocState.name`/`rename`/`close`; 15 autosave
+  tests pass. Open: the autosave document wired into TakeoffCraft.
+
+- **Journal base-or-delta choice, done (FP14.takeoffcraft.146).** `journal_full`/`journal_epoch_changed` with the
+  JOURNAL_RATIO/MIN/MAX_SEGS limits; 14 autosave tests pass. Open: the autosave document wired into TakeoffCraft.
+
+- **TakeoffCraft autosave PDF hooks, done (FP14.takeoffcraft.145).** `AUTOSAVE_PDF_MAX`, `takeoff_meta`,
+  `takeoff_extras`; 13 autosave tests pass. Open: wiring the autosave document into TakeoffCraft.
+
+- **Journal documents set their view/revive hooks, done (FP14.takeoffcraft.144).** `ChunkJournal`/`ObjectJournal`
+  `set_view`/`set_revive`; 4 journal tests pass.
+
+- **ChunkHistory view/revive hooks, done (FP14.takeoffcraft.143).** `ChunkHistory.view`/`revive` threaded through reset,
+  diff and swap; 3 history tests pass. Open: the journal documents setting their hooks.
+
+- **Chunks view/revive hooks, done (FP14.takeoffcraft.142).** `chunks::Hooks` + `each_chunk_with`/`split_with`/
+  `serialize_keys_with`/`apply_with`; 3 chunks tests pass. Open: threading the hooks through `ChunkHistory` and the
+  journal.
+
+- **Presence overlay state, done (FP14.takeoffcraft.141).** `presence_others` (`others()`) and `OverlayState` (`shown`/
+  `camShown` easing of pointers and 3D cameras); 9 live_presence tests pass. Open: the overlay's arrow/label/camera draw.
+
+- **Presence overlay data, done (FP14.takeoffcraft.140).** `live_presence::presence_overlay` (here rows with name/
+  colour/label/boxes/point; away rows); 8 live_presence tests pass. Open: the overlay's easing/arrow/label/camera draw.
+
+- **Chunk journal holder, done (FP14.takeoffcraft.139).** `journal::ChunkJournal` (kind/epoch/base/delta, prepare hook,
+  commit_base/commit_delta); 3 journal tests pass. Open: `followJournal` and the async storage drivers.
+
+- **Class room helpers, done (FP14.takeoffcraft.138).** `live_classroom` (limits, `wire_op`/`is_cls_op`,
+  `check_wire_ops`, `ago_parts`); 1 live_classroom test passes. Open: the crypto, the teacher's store and the UI.
+
+- **Workspace adapter tables, done (FP14.takeoffcraft.137).** `workspace_takeoff` (MAP/map_action, TOOLBOX/toolbox_group,
+  MORE_OF/more_of, TOOL_CMD/tool_command, view_kind); 1 workspace_takeoff test passes. Open: the adapter's engine/registry
+  mount and widgets.
+
+- **People list rows, done (FP14.takeoffcraft.136).** `live_presence::person_rows` (cleaned name, colour, me/host, cmd,
+  sp, edits, `ago_key`); 7 live_presence tests pass. Open: the people-list widgets and the presence overlay draw.
+
+- **People list order, done (FP14.takeoffcraft.135).** `live_presence::people_order` (me first, host next, then colour;
+  gone/removed/left peers out; me added when unlisted); 6 live_presence tests pass. Open: the people-list and presence
+  overlay UI.
+
+- **`w` fit-width, done (FP14.takeoffcraft.134).** `PdfView::fit_width` (page across the view, 16 px padding, top
+  aligned) and the `w` key in Takeoff mode; lib check clean. Open: the room/path/calibrate/check tool keys.
+
+- **Fit, zoom and 3D keys, done (FP14.takeoffcraft.133).** `plain_key` maps `3`; the sheet view takes f, +/=/- (about
+  the view's centre) and 3 in Takeoff mode; 1 keys_ui test passes. Open: `w` fit-width and the room/path/calibrate/check
+  tool keys.
+
+- **Tool key shortcuts, done (FP14.takeoffcraft.132).** `cc_takeoff::keys_ui` (`tool_key`, `starts_type_in`, `plain_key`)
+  and the sheet view's single-key tool shortcuts (v/l/a/o/x/c/s); 1 keys_ui test passes. Open: room/path/calibrate/check
+  keys and f/w/+/-/3.
+
+- **Autosave recovery dialog state, done (FP14.takeoffcraft.131).** `autosave::Recovery` (rows, recover/discard/discard_all/
+  later, close when empty, `{ recovered, discarded, kept }`); 12 autosave tests pass. Open: the dialog widgets and the
+  IndexedDB/Web Locks page driver.
+
+- **Picked geometry highlight, done (FP14.takeoffcraft.130).** The sheet view draws the hovered geometry and the picked
+  objects (stroke, convex fill, holes) in the active item's colour; lib check clean.
+
+- **Quantities file picker, done (FP14.takeoffcraft.129).** `takeoff.quantities pick` and
+  `PdfView::takeoff_quantities_import`; lib check clean. Open: the worksheet schedules UI.
+- **Pick lines, done (FP14.takeoffcraft.128).** `cad_ui::GeomTool`, the `cadgeom` tool with toolbar button, click and
+  window picks, Enter adds / Esc clears, the geometry bar and `add_geometry`; 5 cad_ui tests pass. Open: the canvas
+  highlight of picked geometry.
+- **Live camera helpers, done (FP14.takeoffcraft.127).** `live_presence::{camera_mark, mat4_mul, three_to_screen,
+  three_to_model, cameras_on, cameras_setting}`; 5 live_presence tests pass. Open: the presence overlay/people-list UI.
+- **Drawing layers panel and inside counts, done (FP14.takeoffcraft.126).** Count shape "inside blocks" limited to the
+  sheet's visible refs; layer panel helpers and UI section; `takeoff.cad layer:<name>:on|off|reset`, `layers:reset`,
+  `PdfView::set_cad_layer` redraws keeping the file hash; 4 cad_ui tests pass. Open: the CAD geometry pick tool.
+- **Count from the drawing, done (FP14.takeoffcraft.125).** `PdfFile::cad` retains the drawing set; `cad_ui::CountDialog`
+  (block/shape/text counts, catalog, hidden layers, name, plan); `Takeoff::add_counted` (one undo step); `takeoffcad.rs`
+  dialog with `takeoff.cad` commands and the "Count blocks" toolbar button; 3 cad_ui tests pass. Open: the CAD geometry
+  pick tool and the layers panel.
+- **Quantities table, done (FP14.takeoffcraft.124).** The Takeoff panel's Quantities section has By item (the estimate
+  layout), By sheet (`sheet_breakdown` layout) and By area; lib check clean. Open: the custom schedules (worksheets)
+  UI.
+- **Journal adapters, done (FP14.takeoffcraft.123).** `chunk_journal_base`/`chunk_journal_delta` (the `prepare` hook) and
+  `ObjectJournal` (`sync` with identity reset and extras); 2 journal tests pass. Open: `followJournal` and the async
+  storage drivers.
+- **Quantities file import on open, done (FP14.takeoffcraft.122).** Opening a `cadcraft-quantities` JSON in TakeoffCraft
+  imports it in one undo step and `fixedqty::import_message` gives the status words; 3 fixedqty tests pass. Open: a
+  dedicated picker button/modal (the app's Open is the picker).
+- **Drawings open as sheets, done (FP14.takeoffcraft.121).** `PdfView::open_cad_file` (DWG/DXF → `cad_sheets_pdf` vector
+  PDF in the plan set, labels via `cad_sheet_labels`); export and package sheets work on it as on any plan set; 2 cadpdf
+  tests pass. Open: the CAD count/geom/layers panels and the pick tool UI.
+- **Tags toolbar button, done (FP14.takeoffcraft.120).** The Takeoff toolbar's Tags button opens the Tag schedule dialog;
+  lib check clean.
+- **Sheet bar size label, done (FP14.takeoffcraft.119).** `pagesize::size_label` and the Takeoff panel's sheet size
+  (name/orientation · size, the nearest named size in a custom size's tooltip); 5 pagesize tests pass. Open: report
+  page-size columns.
+- **Live presence helpers, done (FP14.takeoffcraft.118).** `cc_takeoff::live_presence` (`person_colour`, `clean_name`,
+  `presence_body`, `read_presence`, `cap_boxes`, `points_box`, `box_rect`, `ease`); 4 tests pass. Open:
+  `cameraMark`/`threeView`, the camera switch and the overlay/follow UI.
+- **Autosave records, load and discard, done (FP14.takeoffcraft.117).** `MemoryStore::{records,load_record,discard}`;
+  11 autosave tests pass. Open: IndexedDB/Web Locks/timers and the recovery dialog.
+- **Live follow view helpers, done (FP14.takeoffcraft.116).** `cc_takeoff::live_follow` (`view_body`, `fit_units`,
+  `same_2d`, `same_3d`, `ago_key`); 3 tests pass. Open: the people list/follow UI and live-presence/live-classroom.
+- **Autosave big records, done (FP14.takeoffcraft.115).** `put_big`/`get_big`/`del_big`/`del_record` and the data/segment/
+  part keys; 10 autosave tests pass. Open: IndexedDB/Web Locks/timers and the recovery dialog.
+- **Bid package sheets from a drawing, done (FP14.takeoffcraft.114).** `SheetsFile::cad` and the `package_sheets_pdf` CAD
+  branch (draw, remap, mark, merge); 2 bidsheets tests pass. Open: the bid panel passing CAD files.
+- **Tag schedule dialog, done (FP14.takeoffcraft.113).** `takeofftagqty.rs` (`takeoff.tagqty open|close`, column/unit/
+  multiplier pickers, preview, Add) and `cc_takeoff::tagqty::Picker`; 4 tagqty tests pass. The Tags toolbar button
+  landed in FP14.takeoffcraft.120.
+- **CAD sheets PDF, done (FP14.takeoffcraft.112).** `cc_io_takeoff::cadpdf` (`cad_sheets_pdf`, `remap_state`); 2 tests
+  pass (`tests/cadpdf.rs`). Open: the CAD export/UI caller and `packageSheetsPdf`'s CAD branch.
+- **Autosave apply interval, done (FP14.takeoffcraft.111).** `apply_interval`; 8 tests pass. Open: timers/stores/dialog.
+- **Learn repeat command, done (FP14.takeoffcraft.110).** `takeoff.learn repeat:<id>:<keys>` via `repeat_on_sheets`; lib
+  check clean. Open: Learn dialog/editor and repeat picker.
+- **Learn commands, done (FP14.takeoffcraft.109).** `takeoff.learn` list/set/asm/forget/clear over `learn_apply`; lib
+  check clean. Open: the Learn dialog/editor and repeat/pattern commands.
+- **Autosave document state, done (FP14.takeoffcraft.108).** `DocState` changed/wait/saved/clean; 7 tests pass. Open:
+  store/timer/journal writes.
+- **Autosave save wait, done (FP14.takeoffcraft.107).** `save_wait` delay/max-wait formula; 6 tests pass. Open:
+  timers/stores/dialog.
+- **Page-size name labels, done (FP14.takeoffcraft.106).** `size_name`/`size_name_orient`; 5 pagesize tests pass.
+- **Page sizes rows wired, done (FP14.takeoffcraft.105).** `page_size_rows` feeds `estimate_xlsx_with_page_sizes`; lib
+  check clean. Open: Properties/Pages labels.
+- **Workbook Page sizes sheet, done (FP14.takeoffcraft.104).** `page_sizes_sheet`/`estimate_sheets_with_page_sizes`
+  with the `x.sheet.sizes` sheet; export test passes. Open: the UI caller passing rows and Properties/Pages labels.
+- **Page-size rows, done (FP14.takeoffcraft.103).** `page_size_rows` builds the workbook "Page sizes" rows; 4 pagesize
+  tests pass. Open: export sheet wiring and Properties/Pages labels.
+- **Journal meta shape, done (FP14.takeoffcraft.102).** `BaseOut`/`DeltaOut` carry `meta` beside `data`, matching the JS
+  journal; `journal` test passes.
+- **Autosave live sessions, done (FP14.takeoffcraft.101).** heartbeat branch of `liveSessions`; 5 tests pass. Open: Web
+  Locks, IndexedDB adapter, timers and recovery dialog.
+- **In-memory autosave store, done (FP14.takeoffcraft.100).** `MemoryStore` index/data/heartbeat adapter; 4 tests pass.
+  Open: IndexedDB adapter, timers and recovery dialog.
+- **Autosave orphan selection, done (FP14.takeoffcraft.99).** keep/drop by dead sessions, age and count; 3 tests pass.
+  Open: IndexedDB access and recovery dialog.
+- **Autosave split/public record, done (FP14.takeoffcraft.98).** `split_data`, `public_rec`; 2 tests pass. Open:
+  IndexedDB/locks/timer and the recovery dialog.
+- **Autosave helpers, done (FP14.takeoffcraft.97).** interval/size/key helpers from `app-autosave.js`; test passes.
+  Open: IndexedDB stores, Web Locks and the page timer.
+- **Split-view geometry, done (FP14.takeoffcraft.96).** `viewports.rs` pane size/boxes/seeds and `Split`; test passes.
+  Open: the stage canvases/active-pane painting.
+- **Text imports, done (FP14.takeoffcraft.95).** `text:` input for quantities, tag schedule, supply and carbon joins
+  the host-file import paths; lib check clean.
+- **Carbon item links, done (FP14.takeoffcraft.94).** Select buttons on counted lines set the current item and close the
+  dialog; lib check clean.
+- **Carbon factor picker/export, done (FP14.takeoffcraft.93).** Import via the host picker, JSON/CSV overlay and
+  `carbon-factors.json` export; dialog uses the existing summary/lead words; lib check clean.
+- **Supply file picker, done (FP14.takeoffcraft.92).** The Supply dialog's Add button opens the host picker and imports a
+  supplier CSV; lib check clean.
+- **Supply order CSV, done (FP14.takeoffcraft.91).** `order_csv` and the dialog's order button/`takeoff.supply order-csv`;
+  lib check clean. Open: supplier file-picker button (the import command exists).
+- **Supply dialog, done (FP14.takeoffcraft.90).** `takeoffsupply.rs` (sources, lead limit, check summary) with
+  `takeoff.supply open|close`; lib check clean. Open: file-picker button and order-list CSV UI.
+- **Supply state/import/check, done (FP14.takeoffcraft.89).** `model::set_supply`, project `supply` round-trip and
+  `takeoff.supply import:PATH`/`check`/`clear`; test passes. Open: the Supply panel and order-list CSV UI.
+- **Follow-the-star temp mode, done (FP14.takeoffcraft.88).** `temp_bare`/`takeoff.temp follow`; lib check clean.
+- **Temperature display mode, done (FP14.takeoffcraft.87).** `temp_mode` affects bare item temperature input,
+  `takeoff.temp` sets it and `takeoffcraft.tempShow` persists it; lib check clean. Open: the full follow-the-unit-star
+  `tempMode` rule.
+- **Review bar unseen marks, done (FP14.takeoffcraft.86).** `next_flag`/`flag_count` include unseen marks (not under
+  handover) and `next_flag` calls `mark_seen`; lib check clean.
+- **Review-seen model, done (FP14.takeoffcraft.85).** `mark_seen`/`is_seen` and `takeoff.review seen/counts`; test
+  passes. Open: the review bar in the comparison panel.
+- **Temperature field, done (FP14.takeoffcraft.84).** `units::parse_temp`/`format_temp` and `item_field("temp")`
+  (tempK); `item_note` 3 tests pass; lib check clean. Open: temperature-mode UI preference (the JS `tempMode`).
+- **Typed item fields, done (FP14.takeoffcraft.83).** `item_field` handles `qty`/`given`/`area`/`note` with the JS
+  validations and messages; lib check clean. Open: temp field and remaining typed-quantity dialogs.
+- **Unit preferences persistence, done (FP14.takeoffcraft.82).** `UiApp.tk_units` round-trips through
+  `takeoffcraft.units` and seeds open takeoffs; lib check clean. Open: live `onUnitsChange` propagation to open
+  dropdowns.
+- **Shared length-unit marks, done (FP14.takeoffcraft.81).** `parse_one_length` falls back to
+  `unittable::parse_to` for alphabetic length units (yd/ch/km/US ft/…); `item_note` 2 tests pass.
+- **Carbon state/preset tests, done (FP14.takeoffcraft.80).** `tests/carbon_state.rs` passes.
+- **Carbon factor import/export, done (FP14.takeoffcraft.79).** `takeoff.carbon import:PATH` (JSON/CSV overlay, LIMIT_ROWS,
+  imported/skipped messages) and `takeoff.carbon table`; lib check clean. Open: a file-picker button in the dialog and
+  item-selection links.
+- **Carbon panel, done (FP14.takeoffcraft.78).** `takeoffcarbon.rs` (total, lines, factor picker, left lines, module
+  switches, CSV/price-table exports) and `takeoff.carbon open/close/module/pick`; EN/ES keys; lib check clean. Open:
+  factor-table import UI and item-selection links.
+- **Carbon state and export commands, done (FP14.takeoffcraft.77).** `model::read_project`/`project_json` keep
+  `carbon`, `Takeoff::set_carbon` and `takeoff.carbon` (`set`, `clear`, `csv`, `price-csv`); lib check clean. Open: the
+  carbon panel UI and factor-table import UI.
+- **Settings › Units and scale presets, done (FP14.takeoffcraft.76).** `takeoffunits.rs` (per-kind switches/stars/Reset,
+  `takeoff.units`), `TakeoffMode.unit_prefs`/`units_open`, and Metric 1:75/1:150 presets; lib check clean. Open: live
+  `onUnitsChange` propagation to unit dropdowns and persistence of the prefs in the Takeoff settings file.
+- **Quantities/tag-schedule import commands, done (FP14.takeoffcraft.75).** `takeoff.quantities import:PATH` and
+  `takeoff.tagqty import:PATH` read through the host, build the quantities file and import via
+  `fixedqty::import_quantities` (one undo step); lib check clean. Open: the picker/modal UI and schedule panel.
+- **Typed-length arithmetic, done (FP14.takeoffcraft.74).** `units::parse_length` uses `lencalc::calc` when
+  `has_arithmetic` holds (operator/function expressions), with the JS atom/plain rules and `calc.err.*`/`len.err.*`
+  catalogs; single lengths keep the fast path; test `item_note` (2) passes. Open: the remaining non-imperial length
+  marks (yd/ch/km/US ft, the shared unit table path) in `parse_one_length`.
+- **Sign-off/hand-over UI and commands, done (FP14.takeoffcraft.70).** `takeoffsignoff.rs` (no-rate count, signed line,
+  dialog, Clear/Hand over/Copy for Sheets) and `takeoff.signoff` commands; model sign-off/handover/working-copy methods;
+  EN/ES keys; lib check clean. Open: clipboard vs outbox delivery details and any browser-only sign-in behavior.
+- **Sign-off/hand-over engine, done (FP14.takeoffcraft.69).** `signoff.rs` (shared table port) and
+  `estimate_signoff.rs` (`estimate_lines`, `missing_rates`, `sign_off`, `signoff_holds`, `mark_sig`, `review_counts`,
+  `handover_json`, `clean_handover`), plus `model::flag_no_rate`/`Estimate::no_rate`; 1 test passes. Open: sign-off
+  panel/commands and working-copy action.
+- **Arc ten-method UI, done (FP14.takeoffcraft.73).** `cc_markup::arcs_lib` + `tkarc` state machine, typed inputs,
+  previews and `takeoff.arc method:M`; lib check clean. Open: wiring into every other tool path if any remains.
+- **Model takeoff panel/3D view UI, done (FP14.takeoffcraft.61).** `takeoffmodel.rs` + `takeoff.model.*` commands
+  (open/sample/close, units/By/filter/pick/select/part, 3D preview, Fit/Reset, CSV/Openings, Add); 2 tests passed
+  (sample house, path service) after fixing the view argument. Open: web-host file dialog specifics.
+- **Quantity-change PDF and project record, done (FP14.takeoffcraft.62–.63).** `qchanges_pdf::changes_pdf` (2 tests) and
+  the `qchg` record in `read_project`/`project_json`/`carry_marks_qchg` (3 qchanges tests). Open: compare panel UI.
+- **Bids UI, done (FP14.takeoffcraft.64–.65).** `bids_ui.rs` state/send/get-prices with stub transport and
+  `takeoffbids.rs` windows/commands; UI check clean. Open: real sign-in/token/session storage and browser transports.
+- **Count-everything run and item note/tempK, done (FP14.takeoffcraft.71–.72).** `run_count_all`/`blank` (sequential
+  callback driver) and `normal_item` note/tempK, estimate note, update cleanup; tests `countall` (2) and `item_note` (1).
+  Open: async/parallel search driver, review/learn UI.
+- **Still open:** TakeoffCraft arc ten-method UI; sign-off/missing-rates; workspace/viewports/shell UI; cadpdf;
+  USD/live; schedule/tag/fixedqty UI wiring; estimate/missing-rate UI.
+
+- **Shared shell host-free models, done (FP14.takeoffcraft.53–.57).** `cc_takeoff` now has chunks/history/journal/ids,
+  ifc_journal and undo_report, myobj_folders/myobj_client, lasso_core, wheel_pad, input_mouse and bundle_plan/read/
+  standards/zip (miniz_oxide); 26 tests ported from MarkupCraft and pinned to the reference JS. Open: workspace,
+  viewports, shell mount, pointer/keys/tools/settings UI, objectJournal/followJournal and async journal hooks,
+  `spec.view`/`spec.revive` in chunks, the bundle open path, USD, live follow/presence/classroom, path tool, autosave,
+  RVT reader; `journal.rs` nests `meta` inside `data` unlike the JS sibling field (shared port fix pending).
+- **XLSX reader and learned-price application, done (FP14.takeoffcraft.59–.60).** `xlsx_read.rs` (zip entries,
+  workbook/sheet rels, shared/inline strings, boolean/numeric cached values, entity decoding, row/col/cell caps, error
+  shapes; 4 node-oracle tests) and `learn_apply.rs` (SAME_SPOT, repeat_plan, repeat_on_sheets, pattern_clip,
+  apply_set/apply_assembly, change_learn; 3 node-oracle tests). Open: supplier XLSX import and learn-ui wiring.
+- **Count-everything image engines, done (FP14.takeoffcraft.67–.68).** `matchbox.rs` holds the full `match.js` image
+  parts (to_ink, crop, rot90, rotate, blur, trim, template_problem, integrals, ncc_peaks, find_symbol; node-oracle
+  tests) and `legend.rs` holds strip_rules/read_legend/distinct_turns/search_sheet (node-oracle tests). Open:
+  `runCountAll` async driver, review/learn UI.
+- **Help topics, done (FP14.takeoffcraft.66).** All 70 English help topics of TakeoffCraft 0.14.0 are registered; the
+  29 missing topics were copied unchanged. Open: translated help catalogs.
+
+- **K.7, CAD takeoff engines, done (FP14.takeoffcraft.47–.50).** `cc_takeoff::cadgeom` (collect_geometry,
+  hit_test, in_window, marks_for, totals), `cadmarks` (vp_matrix, place_ref, plan_marks), `cadcount` (Index, walk_inside,
+  count_blocks/shapes/texts, catalog, hidden_layers, nearest_ref) and `cadset` (sniff, open_cad with the refusals,
+  build_set sheets/scales/notes, xrefs, place_ref/sheet_refs/to_drawing, cad_linework → snap::Linework); 12 node-oracle
+  tests; `cc-takeoff` now depends on `cc-io-dwg` and `cc_io_dwg::compile::spline_points` is public. Open: cadpdf.js
+  (`cadSheetsPdf`/`remapState`), the CAD count/geom/layers panels and app file-open wiring, the pick tool UI.
+- **K.8, model panel and 3D view math, done (FP14.takeoffcraft.51–.52).** `cc_takeoff::model_panel` (PanelState,
+  regroup/shown, file/add_file, colors/paint, picked_part, selection, CSV names/texts, render_view) and `model_view`
+  (vec/matrix, camera/eye, ray_at, pick_at via model_pick, orbit/pan/zoom, fit/reset/focus, view_projection, summary);
+  10 node-oracle tests; quantity_items calls the count note in the JS object-literal order. Open: the egui wiring/host
+  command for the panel and 3D view.
+
+The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.md).
+
+- **K.1, page sizes and paper names (0.11).** `cc_takeoff::pagesize` is TakeoffCraft 0.14.0's `pagesize.js` (the same
+  canonical module MarkupCraft carries): the ISO 216 A and B, ISO 269 C, ANSI and ARCH tables, `page_size` (mm and
+  inches, orientation, the nearest named size within 2 mm, custom), `size_text` and `group_by_size`; 3 tests ported
+  from the JS test. TakeoffCraft's Sheets list now gives every row its size line and has "By size" (the biggest group
+  first, the odd groups marked). The 0.14.0 catalog overlays (`assets/lang/takeoffcraft/0.14.0/`, 1,532 English and
+  1,441 es-MX keys) are laid over the frozen 0.5 catalogs. Open: the Properties/Pages labels and the summary
+  workbook/report columns. `cargo check -p cc-ui-egui` clean.
+
+- **K.20, the tag schedule (0.8 SU.915).** `cc_takeoff::tagqty` is `tagqty.js`: `parse_num` (commas, a leading or
+  trailing sign, a unit suffix), `read_schedule` (a CSV's header and rows, 100,000-row cap; empty/header errors),
+  `guess` (the first-choice columns: a tag/mark/type/group/assembly/class/name column names the line unless numeric, a
+  mostly-numeric column whose header says area/length/volume/qty/... is the number; the unit m³/m²/m/EA and the mm
+  multiplier), and `build` (distinct names grouped by their slug — `tags:<slug>`, sums, row counts, sorted by qty, 500
+  cap, the `cadcraft-quantities` file with app "Tag schedule", the label prefix and the "N rows" note, skips for a
+  non-numeric or negative quantity). Two tests (`tests/tagqty.rs`) pinned against the JS module run under node, incl. a
+  round trip through `read_quantities` (FP14.takeoffcraft.17). Open: the schedule panel/commands and the import wiring.
+
+- **K.19, bid packages and leveling (0.6 LC.13), in part.** `cc_takeoff::level` is `level.js`: `pkg_of` (the CSI
+  division), `clean_bid` (pkg `''` or two digits, bidder, amount 0..1e13 whole cents, `excl` only the package's own
+  items, note, the `src` UUID pair and revision) and `clean_bids` (id, cap 500, duplicate ids); `bid_packages` (one
+  package per CSI division, its items with qty/unit/cost from the estimate and the sheets its marks are on, sorted with
+  no-CSI last); `leveling` (each bid's plugs at our own cost of the left-out items, leveled = amount + plug, diff to our
+  cost, the first low); `package_csv` (the scope for a subcontractor: title, Item/CSI/Quantity/Unit/Sheets, the sheets,
+  no prices, formula-guarded cells); `add_bid` / `update_bid` / `remove_bid` (one undo step each, the package cannot
+  change, a removed bid's award goes), `clean_awards` and `set_award`. Two tests (`tests/level.rs`) cover the packages,
+  the scope CSV, the bids, the leveling figures, the undos, the tampered list and the awards (FP14.takeoffcraft.15).
+  `apply_awards` is the chosen bid in the estimate: the awarded packages' own rows drop their extensions (keeping
+  `ownTotal` and marking `awarded`), the items a bid leaves out stay at our own cost, one `subcontract` row per award
+  (pkg, bidId, bidder, subExt, total = the bid's amount) is appended, and matTotal/labTotal/subTotal/total/errors/
+  incomplete/hours/workerHours/days are recomputed. The site side is in: `clean_requests` (uuid/pkg/title/at/due/opens/n, the ISO date check, a repeat and bad
+  entries dropped), `add_request` (one undo step; a repeat updates the same uuid and `n` only grows) and
+  `merge_review` (a review's package pkg/uuid, `waiting` = unanswered invitations, sealed stops the merge; each
+  non-declined bid matched by its `src.r` is added, or replaced when its revision grew; the estimator's own edit stays
+  until a new revision; `late` kept; one undo step, none when nothing changed). The pure send helpers are in
+  `cc_takeoff::bidsend`: `scope_lines` (the site's lines with qty to 4 decimals and sheet names, no prices),
+  `package_payload` (trimmed title/project/message, pkg/trade/takeoff/sender_name, ISO due/opens with an empty opening
+  time and the UTC default, the lines) and `parse_invitees` (angle-bracket names, quoted names with commas, separators,
+  lower-cased dedupe, invalid entries back). `BidsClient` is in too (FP14.takeoffcraft.21): the `BidsTransport` trait
+  (`call(&BidRequest) → BidResponse {status, json, headers}`, `TransportError::NotAllowed`/`Failed`), `BidRequest` (the
+  body as `CallBody::Text`/`Bytes`), `OutBody` (None/Json/Text/Bytes — `call` stringifies a JSON body), `BidsClient`
+  (call: data on a 2xx success, else a `BidsError` with the code from `code`/`error` or 429 → throttled / ≥500 → server
+  / else error, the message, `errors`, `retryAfter` from the headers; a transport failure is not_allowed or offline)
+  with status, subcontractors, createPackage, invite, uploadSheets (the PDF bytes, application/pdf), review, setStatus
+  and remind; `CONNECT_AGAIN`. One test (`tests/bidsend_client.rs`) pinned against the JS module run under node over the
+  same scripted transport (the 17 calls' requests and results). The desktop HTTP client is in `cc_live::http`
+  (FP14.takeoffcraft.21): a small HTTP/1.1 client on std::net — GET/POST, Bearer, Host, Connection: close, JSON body,
+  Content-Length and chunked responses, a bounded head (16 KB, 64 headers) and body (the caller's cap, 32 MB default),
+  timeouts; plain http (the relay's https is the web edition's). Test `studio/live/tests/http.rs` against a loopback
+  stub server. The glue is in too (FP14.takeoffcraft.22): `cc_live::bids::BidsHttp` (`cc_live` now depends on
+  cc-takeoff for the `BidsTransport` trait) — a transport to host:port with the shell's token (`new`, `with_timeout`);
+  a call sends the method/path with `Content-Type` and the body (text or bytes), maps the response's status and JSON
+  back (headers lower-cased), and turns any I/O or protocol error into `Failed` (→ `offline`). One test
+  (`studio/live/tests/bids_http.rs`) drives a `BidsClient` over it against a loopback stub server (the status, a JSON
+  invite, the 401 + retry-after, the 429 throttled, the closed port). `request_text` is in too (FP14.takeoffcraft.23):
+  the request line under a package — "Sent to 3 people. Due Oct 30, 2026, 2:15 PM, sealed until Nov 5, 2026, 9:00 AM."
+  from the catalog's plural words, the due/opens ISO times formatted as the locale's medium date and short time
+  (`locale_datetime`: en-US "Oct 30, 2026, 2:15 PM", es-MX "30 oct 2026, 2:15 p.m.", on the app's zone; an ISO offset
+  moves the instant; an unreadable date prints empty), `iso_ms` (ISO to epoch ms; a datetime with no zone is UTC — JS
+  reads it as local; the site sends Z) and the one test (`tests/bidsend_request.rs`) pinned against the JS module run
+  under node (en and es-MX lines, singular/plural, no dates, the app zone, an offset, a bad date). Open:
+  `packageSheetsPdf`, the bid panel and commands. `packageSheetsPdf` is in too (FP14.takeoffcraft.24): `bidsheets.rs` —
+  `package_sheets_pdf(files, state, item_ids, legend)` (the package's marks on each PDF file, the file redrawn with
+  them via pdf_with_marks and the marked pages picking the file's pages; None when no mark of the package is on any
+  sheet; CAD files skipped until `cadSheetsPdf`) and `merge_pages` (pdf-lib's copyPages: every object a picked page
+  reaches copied under a fresh number with its references remapped, streams kept with their filters, the page's
+  /Parent pointing at the new Pages node; a page that inherits MediaBox/Resources from its old Pages node keeps
+  nothing of that). One test (`tests/bidsheets.rs`): a 3-page PDF, the 09 package's one marked page → 1 page, the 05
+  package's two marked pages → 2 pages in order, a package with no marks → None, a CAD file skipped. Open:
+  `cadSheetsPdf` (DWG/DXF as sheets), the bid panel and commands.
+
+- **K.8, model read helpers (`modeltakeoff/read.js`), done.** `cc_takeoff::model_read`: MESH_BUDGET 1500000, `box_mesh(b)`
+  (24 vertices × x y z nx ny nz + 36 indices, numbers rounded to f32 as the JS Float32Arrays), `linear_class` (the
+  IfcBeam/Column/Member/Pile/Railing/PipeSegment/DuctSegment/CableSegment/CableCarrierSegment/FlowSegment/ReinforcingBar/
+  Tendon prefixes). 1 test (`tests/model_read.rs`) pinned against the JS module run under node.
+
+- **K.8, model read (`modeltakeoff/read.js`), done (FP14.takeoffcraft.46).** `cc_takeoff::model_read::read_model(bytes,
+  keep_mesh, mesh_budget)` (the workspace `ManifoldOps` solid engine) and `read_model_with_ops(bytes, &dyn SolidOps,
+  keep_mesh, mesh_budget)` (e.g. `NoSolidOps`, as a page without manifold-3d): the project name and header application,
+  the spatial structure's storeys and element → storey names (a failed structure adds `{code: "storeys"}`), the project
+  unit scales (`unitScales` for area and volume, the geometry's length unit), type lookup and `typeFromNames` (bare
+  names, the `:1234` instance number stripped, count-only or shared names), direct property and quantity sets (stated
+  Length/Height/Side/Plan/Volume quantities with Net before Gross, BodySource/ProfileSource box flag, Width/Height for
+  door and window sizes), `materialsOf` (single material, layer set and usage, list, constituents, profile sets and
+  usage), the geometry shape loop with the coordinate-to-origin matrix, Y-up metre transforms and f32 mesh vertices,
+  one `Measure` per element, placed mesh chunks under the triangle budget, box fallbacks and `capped`, door/window
+  sizes, spaces, and the element/mesh JSON in the JS shape. Tests (`tests/model_read_model.rs`, 4) pinned against the
+  JS module run under node on `assets/samples/bimcraft-house.ifc`: the full model with `NoSolidOps` (53 elements, 5
+  spaces, 18,254 triangles), the mesh/chunk summary, the 100-triangle budget (49 elements boxed) and the workspace
+  manifold engine cutting openings (18,026 triangles, booleans true). `cc-takeoff` now declares `cc-io-ifc`.
+  Open: panel.js, view3d.js.
+
+- **K.8, model read direction (recorded, FP14.takeoffcraft.44).** `modeltakeoff/read.js` in JS is handed a WebIFC object and
+  the bytes; the Rust port will not port WebIFC. The workspace's shared Rust IFC reader `lib/io-ifc` (`cc_io_ifc`,
+  engine_step / engine_geom / geo/*), already used by BimCraft (`libitem/ifc.rs`) and DetailCraft (`io-detail/ifc_import.rs`),
+  is the read path: walk the step model for elements (classes, types, storeys, layers, materials, opening sizes, meshes,
+  boxes) into the model shape `model_measure` and `model_rows` consume (`model.elements[]`). `model_read` followed in
+  FP14.takeoffcraft.46; open: panel.js, view3d.js.
+
+- **K.8, model rows (`modeltakeoff/rows.js`), done.** `cc_takeoff::model_rows`: GROUPS (the 12 IFC categories with
+  their class-prefix patterns and kinds), BY, KIND_UNITS, MAX_ITEMS; `group_of`; `group_rows(model, by)` for
+  class/type/level/material/layer/size (each row: id from `mt:` + slug of the head + slug of type/level/size + the two
+  fnv hashes of the ident; ids/cls/count/boxes/open; size {w,h} in m for doors and windows under `size`; layer thickness;
+  q per kind {sum, counted, file, shape, rough, layered}; layered rows for wall/floor/roof take the element's face (side,
+  plan or slope/plan) × the layer thickness for the volume; the sort: group order, other, type and storey natural, size
+  w, size h — natural compare stands in for the JS numeric localeCompare); `size_text` (metric with thousands, imperial
+  to the quarter inch); `group_label`/`row_label` through the caller's t; `quantity_items` (count row + each counted
+  kind: unit/scale by KIND_UNITS, note parts through t, qty rounded 2/3); `quantities_file` ('cadcraft-quantities', app,
+  project ≤ 200, made, items); `rows_csv` (formula guard, CRLF); `openings_schedule`/`openings_csv`; `compare` (same
+  app+project by lowercase origin key; added/updated/same/gone/changes; qty compared numerically as JS === does).
+  1 test (`tests/model_rows.rs`) pinned against the JS module run under node with a t-stub (constants, 15 groupOf,
+  groupRows in all six modes, sizeText ×4, labels ×5, quantityItems + pick, quantitiesFile, rowsCsv, openings ×2,
+  compare). Open: read.js, panel.js, view3d.js.
+
+- **K.8, model element measure (`modeltakeoff/measure.js`), done.** `cc_takeoff::model_measure`: WELD 1e-5; `Measure` (add per
+  placed geometry with a column-major 4×4 or none, stride; triangles of no area skipped; surface; signed volume per piece,
+  |vol| added only when the piece is closed — the closed test welds within WELD on the round(p/WELD) grid and needs every
+  edge once each direction (d sum 0, count even); open count; plan/slope for uy > 0.5; upright faces |uy| < 0.5 with their
+  horizontal unit normals area-weighted cxx/cxz/czz; area-weighted centroid and exact second moments; transformed
+  vertices kept once per piece for the extents; done() → tris/bbox/surface/volume (null when open)/open/plan/slope/side/
+  sideExact (the oblique share 0.1)/run/thick/height/long (Jacobi eigenvector of the largest covariance eigenvalue; 1,0,0
+  without area)); `measure_mesh(verts, indices, stride, matrix)`. `hypot` is the V8 form (scale by max, sqrt of the
+  normalized squares). 1 test (`tests/model_measure.rs`) pinned against the JS module run under node (cube, wall, open
+  triangle, matrix, stride 6, tilted roof, two pieces, empty; floats compared within 1e-9 relative). Open: read.js,
+  rows.js, panel.js, view3d.js.
+
+- **K.8, model takeoff picking (`modeltakeoff/pick.js`), done.** `cc_takeoff::model_pick`: `ray_box` (slab test: miss,
+  behind, ray inside, t=0), `ray_triangle` (Möller–Trumbore both faces, t > 1e-9, the barycentric bounds), `pick_element`
+  (iterate the read.js elements: no mesh or no bbox skipped, the optional skip() filter, the bbox reject, then the
+  triangles with the vertex stride 6; nearest `t` wins, ties keep the earlier element; the point computed from the best
+  `t`; null when nothing is hit). 1 test (`tests/model_pick.rs`) pinned against the JS module run under node (rayBox ×5,
+  rayTriangle ×6, pickElement ×5). Open: read.js, measure.js, rows.js, panel.js, view3d.js.
+
+- **K.3, the learn store (`learn.js`), complete.** With FP14.takeoffcraft.40 the rest of `learn.js` is in `learn.rs`:
+  the id minting (a process-wide counter, base 36, plus floor(rand × 1296) base 36, retried while taken), `learn_symbol`
+  (merge on the same name, |Δtpl.w/h| ≤ 2 and template_ncc ≥ SAME_SYMBOL → found += n, runs + 1, th, last; else a new
+  symbol with the colour uppercased or #1F77B4, unit 20 chars or EA, px default 1, ft null when out of range, th 0.75;
+  over 100 symbols the first with the least found goes), `symbol_used` (found += n, runs + 1, last, th rounded to 2
+  places), `save_set`/`save_repeat` (a name already there is replaced in place — sets keep the item list, repeats count
+  uses; otherwise a new id; the 50 limit; the 500-item / 2000-mark / 512 KiB string limits), `forget` (by id; asm by
+  type:name), `forget_all` (the off switch stays), `merge_learn` (symbols/sets/repeats not had by id, symbols also by
+  same name+ink, sets/repeats by name; assemblies by type+same name: jobs joined and trimmed to 200, uses = max(uses,
+  jobs.length), `last` newer → last and item replaced; counts added), `read_learn` (v 1..1e6, newer refused, off true
+  kept; symbols with unpackTemplate + id + unique + name + px, item colour/unit normalised, at/last ISO-checked or '';
+  sets with the items through normalItem (via `model::normal_item`, components ids c1…) then setItem, empty dropped;
+  asm items, components required, `j[0-9a-f]{16}` jobs, uses ≥ jobs.length; repeats with marks 1..2000 and items
+  arrays, JSON string ≤ 512 KiB; the dropped count → `sx.su811.file.dropped` through the catalogue, bad/newer through
+  `sx.su811.file.bad`/`newer`), `write_learn` (v, off, symbols with item/tpl copied, sets, asm through withJob unless off
+  or no state, repeats); 1 test (`tests/learn2.rs`) pinned against the JS module run under node with Math.random stubbed
+  to a fixed sequence (15 calls, the ids s13y/s28a/k3db/k4er/r5j2/r6o4 state compared after each group, symbolUsed ×3,
+  withJob then mergeLearn/afterMerge/mergeLearn(null), forget ×4, writeLearn ×3, readLearn ×5 incl. the i18n warnings and
+  11 dropped, forgetAll). Note: the JS ternary in mergeLearn's id (newId only when the id is taken) is unreachable —
+  taken ids were skipped by the test just above it — so ids are kept.
+
+- **K.3, the learn store (`learn.js`), deterministic half done.** `cc_takeoff::learn`: LEARN_VERSION, LEARN_LIMITS
+  (100/50/500/500/200/50/2000/512 KiB/160/4/200), SAME_SYMBOL 0.9, KINDS; `empty_learn`, `learned_count`;
+  `to_base64`/`from_base64` (the JS padding rule: base length % 4 = 0, at most two trailing '=' — a '=' in the middle is
+  refused); `pack_template` (data 0…1 → bytes round(×255) clamped → base64, `{w,h,ink}`), `unpack_template` (w/h
+  integers 4..160, ink length = w·h, data = bytes/255; null when damaged); `template_ncc` (over the common top-left
+  overlap, means subtracted, 0 when either is blank); `set_item` (name/type/color/unit only when present, heightFt/
+  waste/mat/lab `|| 0`, the optional keys conds/crew/csi/pitch/slope/thickFt/baseFt/headFt/backout copied, components
+  with regenerated ids c1…); `set_plan` (add/have by type + name trim-lower-case); `job_key` (FNV-1a 64 over the sorted
+  plan hashes joined by '|', two 32-bit lanes with the 0x5bd1e995 second multiplier, 'j' + 8 + 8 hex, '' without
+  files); `used_assemblies` (parts + marked/given/fixed qty); `with_job` (a new list with jobs copied, the key appended
+  once, uses/last/at bumped, item refreshed, a new assembly up to 500, jobs trimmed to the last 200); `rank_assemblies`
+  (with_job when a state is given and not off, type/q filters, leaves out the state's own names, uses desc, last desc,
+  name cmp, limit 50); `learned_rows` (symbols/sets/asm/repeats with their detail numbers, asm id type:name); `asm_id`;
+  `search_scales`; `repeat_used` (uses + 1, at). 1 test (`tests/learn.rs`) pinned against the JS module run under node
+  (constants, empty/learnedCount, base64 ×5 and fromBase64 ×6, packTemplate, unpackTemplate refusals + a 4×4 round
+  trip, templateNcc ×4, setItem ×2, setPlan ×3, jobKey ×4, usedAssemblies, withJob ×3, rankAssemblies ×4 + null,
+  learnedRows + null, asmId ×2, searchScales ×4, repeatUsed). Open: learn_symbol / save_set / save_repeat (newId with
+  Math.random, now()), symbol_used, forget, merge_learn, clean_learn / read_learn / write_learn and the i18n warnings
+  (`sx.su811.file.*`).
+
+- **K.9, finishes (`quantities/finishes.js`, 0.10 BK.29/BK.39/BK.47), done.** `cc_takeoff::finishes`: FINISH_FORMAT/VERSION,
+  FINISH_KINDS, SURFACES, LIMITS (500/2000/20000/80/64/200), CELL_LIMIT 250000, FLOOR_PATTERNS, TILE_DEFAULTS (density
+  1.6, adhesive 4, pack 100), COAT_DEFAULTS (coats 2, cover 10, primerCover 8, cans [2.5, 10], waste 0), CAN_SIZES 6,
+  FINISH_RULES; `empty_finishes`, `finish_by_id`; `clean_coat` (coats 1..20 integer, cover/primerCover >0 ≤1000, waste
+  0..100, cans ≤ 6 unique positive ≥0.05 sorted; defaults for nullish); `clean_finishes(raw)` → {doc, errors}: format
+  gate, each finish (id /^[A-Za-z0-9_$.:-]{1,64}$/ unique, name ≤ 80, kind, thickness 0..1e4, code, tile length/width >0
+  ≤1e5, joint 0..1e3, waste 0..100, offcuts/directed only when true, density 0..20, adhesive 0..100, pack integer
+  1..100000, coat via clean_coat, rolls via clean_rolls only for sheet, substrate name+thickness), the rooms (floor/
+  walls/ceiling ids that exist, skirting {name,height}, start integer 1..9999, pattern brick|diagonal), the zones (id
+  unique, name, room, surface, finish exist; wall band from/to with to > from and 0..1e6, walls filtered to 200;
+  floor/ceiling area >0 ≤1e13), casings via clean_casings; the errors {code, at} in order, a wrong entry left out;
+  `fewest_cans(litres, sizes)` (the fewest cans, of those least over; sizes desc; the last 12 free); `offcut_pool(tile)`
+  → `take(pieces)`: the leftover splitting rule (cut across the way that keeps the larger piece, one joint lost each
+  way), largest cuts first, fit straight or turned (turned only when not directed), smallest leftover that fits;
+  `tile_count({outer, holes, tile})` (grid from the box's lowest corner, pitch = tile + joint, the cell limit →
+  cut = ceil(net/pitch), whole/cut by the clipped area vs the tile area − 1e-6, clip areas by Sutherland–Hodgman);
+  `tiles_to_order`; `surface_of(finish, m, {outer, holes, estimate, pattern, set_out})` → gross/deductions/net/tiles/
+  substrate/volume + materials (jointLength, grout, groutKg, adhesive, spacers, pack, estimated, pieces) for tile and
+  paint (area, litres, primer) for coat; the set_out callback `{shape:{outer,holes}, tile, setout:{pattern, list:false}}`
+  → {whole, cut, cells, estimated, jointLength, crossings, pieces}; `room_finishes(doc, rooms, {rules, set_out})` →
+  rows (floor/ceiling zones then the own finish, wall bands by the zones then the own finish on what is left, skirting
+  minus the doors adjusted for the casings width, the openings list) and totals by finish (tile totals with the
+  waste-based order, saved offcuts, materials/paint sums via sum_materials/sum_paint, gross/deductions/net, sorted by
+  name); `sum_materials` (null when any row's field is null — grout without thickness; packs = ceil(spacers/pack));
+  `sum_paint` (cans from fewest_cans). 1 test (`tests/finishes.rs`) pinned against the JS module run under node
+  (constants, cleanFinishes of a full document with all refusal codes, cleanCoat ×6, fewestCans ×7, offcutPool ×5,
+  tileCount ×6, tilesToOrder ×4, surfaceOf ×6 + 2 with a set_out, roomFinishes ×4 (no options, without casings, with
+  rules, with a set_out), sumMaterials ×2, sumPaint ×3).
+
+- **K.9, measurement methods (`quantities/methods.js`, BK.42), done.** `cc_takeoff::methods`: METHOD_FORMAT/VERSION,
+  DEFAULT_METHOD, QUANTITIES, JUNCTION_MODES, FIELD_STATES, MASONRY_UNITS, `area_units`, the limits; `clean_method(input)`
+  → { method | null, errors } (format/version gates; id /^[a-z0-9][a-z0-9._-]{0,79}$/, name ≤ 120, region ≤ 120, source
+  (title required ≤ 300, publisher/edition ≤ 300, url https and ≤ 500, read YYYY-MM-DD, note ≤ 1000), review
+  unchecked/checked with by/date rules and the unchecked clearing, each quantity's fields opened by the field-state rule
+  (stated needs a clause ≤ 300; not stated is left; openings: minArea 0..1000 finite, unit m2|ft2, inclusive boolean with
+  the default true; junctions on wall* only with mode centre|overlap|face; reveals on finish.wall only with measured
+  boolean, linearUpTo 0..5000 and 0 unless measured), unknown quantity/field errors, masonry measure/waste/mortar fields
+  with the unit/pct/allowancePct ranges, the errors deduped in order; `read_method_file(text)` (≤ 60000 UTF-16, JSON
+  parse else "json", builtin id taken); `builtin_methods()` (the five packs validated, default first),
+  `default_method()`, `find_method(id, own)`, `is_default`; `method_rule(method, quantity, m2, mm)` → { minArea (stated
+  openings' minArea × AREA_UNITS[unit] × m2), inclusive, junction, reveals {measured, linearUpTo × mm}, fallback,
+  unheld } named field lists; `method_masonry` → { unit, wastePct, allowancePct, fallback, unheld }; `reveals_of(...)` →
+  { area, length, n } (deducted openings only, girth 2h + (window ? 2 : 1)w, length when the depth ≤ linearUpTo else
+  area); TEXT (43 English strings) and method_line / method_rule_text / method_masonry_text in English (the JS tr
+  callback is not carried). 1 test (`tests/methods.rs`) pinned against the JS module run under node (constants, TEXT,
+  8 cleanMethod cases, 9 methodRule cases with m2/mm factors, 4 methodMasonry, 6 revealsOf, 6 readMethodFile,
+  findMethod/isDefault, 4 method_line, 15 rule texts, 4 masonry texts).
+
+- **K.9, measurement-method packs (`quantities/method-packs.js`), data done.** `cc_takeoff::method_packs`: the five packs
+  verbatim in `method_packs.json` (embedded), `packs()` → the array in JS order, `pack_ids()` → cadcraft-default,
+  rics-nrm2-2021, aaqs-africa-2015, is-1200-1976, us-bia-tn10-2009; each pack {format cadcraft-measurement-method,
+  version 1, id, name, region, source {title, publisher, edition, url, read, note}, review {state}, quantities
+  {wall.side/floor/finish.wall/finish.ceiling}, masonry {measure?, waste?, mortar?}} with the unconfirmed entries kept as
+  authored. 1 test (`tests/method_packs.rs`) pinned against the JS module run under node (the whole data, the ids, spot
+  fields). The engine that resolves a pack into the rule `rules.rs` takes (`methods.js`) is open.
+
+- **K.9, measuring rules (`quantities/rules.js`, BK.11/BK.84), done.** `cc_takeoff::rules`: RULE_VERSION 1; `rules()` →
+  the four stated rules (wall.side, floor, finish.wall, finish.ceiling) each {id, gross, deductions, net, text "Gross: …
+  Deductions: … Net: …"}; `rule_text(id)` ('' unknown); `measure(gross, deductions)` → {gross, deductions, net} (only
+  positive finite numbers; a list or a single value; deductions never exceed gross); `deducts(area, rule)` (minArea > 0
+  else true; within min·2e-4 → inclusive === false; else area > min); `wall_side({length, height, gross, openings, rule,
+  cut})` (openings with a non-null id once by id; area or width×height; with a rule an opening not above the minimum stays
+  in (kept / keptArea); gross wins over length×height; cut taken off the gross; when a rule or a cut is present the
+  junctions / deducted / notDeducted / notDeductedArea fields are added); `outline_area(outer, holes, rule)` (holes as
+  one or a list, filtered by deducts with a rule); `finish_faces(layers)` (finish layers with t > 0 that are not a
+  cavity, outside the cores: {index, mat, materialId, side exterior|interior}); `add_measures(list)` (sums, truthy
+  measures only). 1 test (`tests/rules.rs`) pinned against the JS module run under node (RULES text, 7 measure cases, 8
+  wallSide cases, 6 deducts, 4 outlineArea, 5 finishFaces, 3 addMeasures).
+
+- **K.9, curtains and blinds (`quantities/curtains.js`, 0.13 MW.54), done.** `cc_takeoff::curtains`: CURTAIN_FORMAT,
+  CHOICES, ENDS, FITS, CURTAIN_DEFAULTS (past 150, above 100, end floor, below 150, floorGap 10, fullness 2, fabricWidth
+  1400, hem 150, heading 100, sideHem 50, hookSpacing 100, shareGap 300, pair false, blind inside/50/75/5);
+  `choice_for(doc, win)` (doc.windows key in CHOICES else door ? none : curtain); `clean_curtain_settings` (each field a
+  number in its range — lengths 0..1e5 with fabricWidth/hookSpacing above 0, fullness above 0 up to 10 — else the default;
+  end/fit words; pair only when `=== true`); `empty_curtains`; `clean_curtains` → { doc, errors: [{code, at}] } (format
+  error stops; a key empty or > 64 UTF-16 gives 'window' with the key sliced to 40; a non-choice gives 'choice');
+  `group_rods` (windows of one wall sorted by offset then width, sharing when the gap < shareGap, rod rounded from
+  right − left + 2·past, top the highest sill+height, sill the lowest); `curtain_for` (group or single window; rodHeight
+  capped at the room's height when present; hangsTo floor/sill/below; drop; widths = max(n, ceil((rod·fullness +
+  2·sideHem·n)/fabricWidth)) rounded up to a multiple of n when n > 1; cut, fabric, tape, hooks = ceil(tape/hookSpacing)
+  + n; panels); `blind_for` (over: width+2·side/height+top, else width−2·inset clamped at 0/height); `curtain_rows`
+  (rooms → edges → openings with a key, wall order, curtain groups then blinds, each with its sums). 1 test
+  (`tests/curtains.rs`) pinned against the JS module run under node (constants, 4 settings cases, empty, 4 clean cases
+  with errors, choiceFor, 2 groups, 6 curtainFor cases, 3 blindFor, curtainRows with a door and a keyless opening, empty
+  rooms).
+
+- **K.9, wallpaper rolls (`quantities/rolls.js`, 0.13 MW.53), done.** `cc_takeoff::rolls`: MATCHES (none/straight/half),
+  `clean_rolls` ({width, length, repeat, match, trim}; width (0, 1e5], length (0, 1e8], repeat/trim [0, 1e5], match absent →
+  none); `strips_for(room, finish, start_edge, zones)` — the walk from the start edge (integer > 0 < n else 0) in strips
+  one roll wide, a wall's height min(room, edge) or the room's, free height after the zones' bands (sort/merge, clip to
+  [0, H]), zones with wall lists; walks of free walls, the last strip of a walk whole; per strip {col, room, wall, phase
+  (half-drop: odd col = 1), kind, length}: full = free + trim; partial-height walls and strips crossing a corner full;
+  a strip wholly within an opening: above (H − sill − height) and/or below (sill unless a door), each + trim; columns and
+  short counts; `cut_plan(strips, rolls)` — the roll_short error {need, have}, the mark (open when repeat 0 or match
+  none; else the next multiple of the repeat plus the half-drop phase for odd strips), full strips in order from the roll
+  in use (first roll opened), then the short pieces into the earlier rolls from the first, labels "n", "n ↑", "n ↓",
+  pieces {strip, label, room, wall, kind, length, at}, rolls {n, pieces, left}, count/used/waste/wastePct. 1 test
+  (`tests/rolls.rs`) pinned against the JS module run under node (10 clean cases, 7 strips_for cases — a door, two
+  windows, a partial-height wall, zones by wall and by band, start edge 2, no rolls — 4 cut_plan cases).
+
+- **K.9, wall junctions (`quantities/junctions.js`, BK.42), done.** `cc_takeoff::junctions`: `junction_cuts(walls, tol)` →
+  a JSON object id → { face: {length, area}, overlap: {length, area}, ends: [{with, kind, length}] } in the walls order
+  (a duplicate id resets its entry): each wall end against the other walls (not parallel within MIN_SIN 0.2, the end in
+  or on the other's body by t/2 + tol, along within the run ± W/2 + tol; near an end → corner else tee, the largest
+  single cut; two collinear walls through → tee), corner cuts count toward face only, tee cuts toward both; walls that
+  cross (both crossing points inside each run by the other's t/2 + tol) lose the other's thickness / |sin| on face, the
+  thinner (same thickness: later) also on overlap; height = the lower of the two; area = length × height. `cut_for(cuts,
+  id, mode)` → the face or overlap object, zeros for centre/unknown. 1 test (`tests/junctions.rs`) pinned against the JS
+  module run under node (a corner + T + crossing set, tol 2, empty/null walls, cutFor).
+
+- **K.9, casings (`quantities/casings.js`, 0.14 MW.220), done.** `cc_takeoff::casings`: CASING_DEFAULTS (60/2400/115,
+  windows false), `clean_casings` (null unless an object; width 1–1000, stock 100–30000, frame 1–2000; nullish → default;
+  windows only when `=== true`), `stock_pieces(cuts, stock)` (cut pieces ≤ 1e-6·stock ignored, a piece longer than the
+  stock joined from whole lengths, the rest longest-first into the first room that fits), and
+  `casings_of(openings, settings)` → { rows, cuts, length, pieces, jambLength } (doors, and windows only when counted;
+  sides 1 for an outside wall else 2; a face = 2 legs (height + casing width) and a head (width + 2×casing width); one
+  face's length 2h + w + 2·width; jamb extension { length: 2h + w, width: wall − frame depth } only when above 0.5; the
+  opening's own frame depth wins over the setting; the null-settings shape keeps the JS key order). 1 test
+  (`tests/casings.rs`) pinned against the JS module run under node (defaults, 9 clean cases, 8 stock pieces, four
+  casings_of cases).
+
+- **K.9, typed data (`quantities/typedata.js`), done.** `cc_takeoff::typedata`: the basis lists (RATE_BASES 5,
+  MASONRY_BASES 3, ALL_BASES 8) and BASIS_LABEL, LIMITS (name 100, size 5000, joint 100, amount 1e9, waste 100, extra 300);
+  `clean_type_data(input)` → { data, errors } — null for null, ['format'] for a non-object, and per section: unit (any of
+  name/size/waste present → name required ≤ 100, sizes finite in (0, 5000], waste in [0, 100] with 0 kept), mortar (name
+  required, joint in [0, 100] kept only above 0, extra in [0, 300] kept only above 0), rate (amount in [0, 1e9], currency
+  /^[A-Z]{3}$/ after upper-casing, basis in ALL_BASES), the duplicate errors removed in first-seen order, data null when
+  any error or nothing present; `rate_quantity(basis, net_area, length, count, units, mortar)` (unit/k/m3/m2/ft2/m/ft/each,
+  304.8 mm per foot, mm³ → m³); `money` (the EPSILON nudge + JS round to the cent); `rate_amount(rate, measured)` (null
+  without a finite amount or known basis); `unit_text`/`mortar_text` (with a caller fmt_len or the default "<n> mm"),
+  `rate_text` and `amount_text` (JS toFixed(2)). 1 test (`tests/typedata.rs`) pinned against the JS module run under node
+  (18 clean_type_data cases, every basis, the money values, rate_amount, the texts).
+
+- **K.9, quantities (`quantities/masonry.js`), in part.** `cc_takeoff::masonry`: `masonry_leaves(layers)` (the layers
+  flagged `masonry` that are not cavities and have a thickness; none flagged → the core's material layers each marked
+  `assumed`), `units_per_area(unit, joint)` (1 / ((L+j)(H+j)), 0 without L and H), `widths_across(leaf_t, unit, joint)`
+  (rounded half up to a whole ≥ 1; 1 without a unit width) and `masonry_of(data, layers, net_area, waste, allowance)` →
+  null without a unit size, else { perArea, perM2, perFt2, leaves (index, t, mat, across, units, mortar with the extra
+  and allowance, assumed), unitsNet, wastePct, wasteFrom (type | method | none), units, unitsOrder (ceil − 1e-9), mortar
+  (null without a unit width or leaves), extraPct, allowancePct, assumedLeaves }. 1 test (`tests/masonry.rs`) pinned
+  against the JS module run under node. Open: the other quantities modules (methods, typedata, finishes, casings,
+  junctions, rolls, curtains, rules, method-packs) and the schedules UI.
+
+- **K.5, count everything (0.8 EG.67), in part.** `cc_takeoff::matchbox` (`match.js` pure): `iou`, `suppress`
+  (finds at a threshold, best score first, same-sheet overlap > maxOverlap dropped), `work_scale`.
+  `cc_takeoff::legend` (`legend.js` pure): `group_labels` (text pieces → one label per legend row: pieces on a line
+  joined by height/gap, a wrapped line joined under its start up to 4 lines, cleaned text cut to 80), `likeness` (the
+  best normalized correlation over ±1 px shifts), `keep_best` (overlapping finds of one symbol collapsed with
+  `matchbox::suppress` at the first hit's entry threshold; a spot two symbols match goes to the higher score with the
+  mix-up counted `a|b`), `tally` (total/bySheet/sheets/all, rejected hits skipped), `render_scales`, `run_scale`.
+  `cc_takeoff::countall` (`countall.js` pure): `decide` (score filter by a per-entry threshold, keep_best, tally),
+  `without` (indices turned off), `plan_items` (entry → its existing COUNT item by name or a new "Symbol <id>"; marks
+  around each find, a hand mark within `near` of a find on the same sheet counted as already there), `sheet_links`.
+  One test (`tests/countall.rs`) pinned against the JS modules run under node (labels, likeness, scales, keepBest,
+  tally, decide at three thresholds, without, planItems with and without `near`, sheetLinks, suppress, workScale).
+  Open: the image parts of `match.js` (`to_ink`, `crop`, `rotate`, `blur`, `trim`, `template_problem`, `integrals`,
+  `find_symbol`), `legend.js`'s `strip_rules`/`read_legend`/`search_sheet` and `distinct_turns`, `run_count_all` (the
+  async run), the review panel, `learn*.js`.
+
+- **K.2, unit lists and preferences (0.7/0.9, shared `lib/units`), in part.** `cc_takeoff::unittable` is
+  `unit-table.js`: the 69 units (KINDS, base, units_of, unit, factor, exact), `convert`/`to_base`/`from_base`,
+  `angle_to_slope`/`slope_to_angle`, `unit_of_mark`, `unit_name`, `by_insunits`/`insunits_of`, `num_text`,
+  `read_number`, `parse`/`parse_to` (compound feet-inches, mixed numbers, the error codes) and `format` (FormatOpts);
+  `cc_takeoff::unitprefs` is `unit-prefs.js` (`UnitPrefs` from_stored/stored, units_on, is_on, star_of, set_on,
+  set_star, reset, choices, default_unit; the `cc-units` JSON). Both are the shared canonical modules (the same as
+  MarkupCraft carries — hoist at integration). Tests: `tests/unittable.rs` (2), `tests/unittable_parse.rs` (2),
+  `tests/unitprefs.rs` (1), ported from the markups' JS oracles. Open: the unit-settings dialog UI, scales-ui (the
+  1:75 / 1:150 presets), areas-ui, Show lengths as wiring; lencalc is already in.
+
+- **K.9, the worksheet engine (0.10, shared `lib/worksheet`), in part.** `cc_takeoff::worksheet` is `worksheet.js`: the
+  formula language (tokenizer, `parse_expr` with the precedence and the 16 functions, `eval_expr`, the AST — the same
+  module MarkupCraft carries), `clean_worksheet` (untrusted: the `w<N>` id, the source against the host's list, the 40
+  columns with label/expr/total/dec, the group/filter only when they parse, the sort inside the columns, onSheet),
+  `run_worksheet` (the filter, the group lines with the sorted groups and a subtotal per group with a total column, the
+  sort with numbers first and localeCompare text, the per-column totals sum/count/avg/min/max, a parse error as an
+  `#ERR` cell and a listed error, the `fit` rounding as `Number(v.toFixed(dec))`), `fields_of`, `to_csv` (formula-guarded
+  cells, `\r\n` rows, the total label), `to_xlsx_sheet` (the head/total styles, the column widths, the name rules) and
+  `table_layout` (the ruled grid in paper mm: the strokes, the texts with their fit ellipsis, the right alignment of
+  numbers, the bold head/total, the height). One test (`tests/worksheet.rs`) pinned against the JS module run under
+  node (a grouped/filtered/sorted sheet with all the total kinds, a formula error, CSV/XLSX/layout, a second sheet, the
+  clean-up edge cases). Open: `tables/formula.js` (formulas as worked-out columns), the quantities engines, the
+  schedules UI. `tables/formula.js` is in too (FP14.takeoffcraft.26): `cc_takeoff::tables_formula` — `clean_formulas`
+  (untrusted: the label/expr tidy, ≤12 formulas, unique labels (case-folded), the `^[a-z0-9][a-z0-9-]{0,39}$` id or the
+  slug with -2, -3 for repeats, the unit only when known, decimals 0–6; unique ids; the loop check over the label
+  graph, a formula naming itself kept), `names_of` (id, bare heading, heading, a property's name, an earlier formula's
+  label), `check_formula` ({kind} from the result's power — a bool or text is 'text'; {error}), `with_formulas` (a column
+  per formula: the power arithmetic, a literal taking its neighbour's power, units errors, lengths raised to a written
+  whole power only, round in the formula's unit, min/max with the pick rule, if with the iftest/ifmix rules, chained
+  formulas; bool columns as vals 1/0 with the yes/no words; a failing formula gets its word (units?/÷0/not a number/
+  error) in every cell plus an error entry with the code; the appended totals and totalVals for the summed kinds) and
+  `describe_error` (the English words for the code, the units verbs, the `{name}`/`{at}` fills). Test
+  `tests/tables_formula.rs` pinned against the JS module run under node (two formula runs of 12 formulas each, 25
+  formulas cleaned, 8 check_formula cases, names_of, 31 describe_error cases).
+
+- **K.10, the office layout of the estimate (0.10 BK.149), in part.** `cc_takeoff::tables` is the one layout engine
+  (`tables/table.js`, the shared canonical module: clean_layout, clean_standard, with_standard, apply_layout,
+  figure_ids, to_matrix, to_csv, to_tsv, to_sheet, elements_sheet — the same engine MarkupCraft carries);
+  `cc_takeoff::defaults` is the Default Policies hook (a provider trait, `set_defaults`, `has_defaults`, `policy`,
+  `policy_source`, `schedule_standard` from the four all.schedule.* policies); `cc_takeoff::estimate_layout` is
+  `estimate-layout.js`: `estimate_table` (the type column from the item or the row, the subcontract group, the money
+  cells and the blanks of an error row, the type order), `sheet_table` (by sheet, first-seen order), `lay_out` (the
+  standard applied through `with_standard`, the money/count formats, the total/subtotal/no-value words, the plan of
+  group/row/subtotal lines with their summed columns, the heading mode and `case_of`), `estimate_layout`,
+  `sheet_layout` and `layout_answer` (the assistant answer or null when no standard is set). One test
+  (`tests/estimate_layout.rs`) pinned against the JS module run under node (the tables, the standard, the full laid
+  result, the plan, the assistant answer and the no-standard case). Open: missing rates (`estimate-*.js`), sign-off,
+  the estimate layout UI/commands, the layout in the CSV/XLSX exports.
+
+- **K.18, quantities from another app (0.6 TK.5+, 0.12 CL).** `cc_takeoff::fixedqty` is `fixedqty.js`: `read_quantities`
+  (the `cadcraft-quantities` format/version/app checks, item keys, the fixed unit list, qty 0..1e12 and whole numbers for
+  `as: count`, the skipped count, the 500-item cap, duplicate keys, the `made` ISO check), `find_imported` (same app,
+  project and key, case-insensitive), `import_quantities` (one undo step: new keys become typed quantities or 0.12 count
+  items with `given` and the origin, a known key updates its qty and unit in place keeping the estimator's name, a count
+  follows the file's name/count, `same`/`unitChanged`/`ids`, nothing new → no undo step) and `origin_text` (the
+  "From CivilCraft, …" words from the catalog). Two tests (`tests/fixedqty.rs`) — the read cases and the import/update/
+  re-run/count cases pinned against the JS module run under node (FP14.takeoffcraft.14). Open: the commands/UI, the
+  `note` field on items, the other import paths and the tag-schedule CSV (`tagqty`).
+
+- **K.17, typed quantities (0.6 TK.5+): the `fixed` item type.** `fixed` is now a fourth item type in `cc_takeoff::model`:
+  `kinds_of` returns none for it (so a mark on it is refused, and an item with marks cannot become one via `update_item`'s
+  `err.item.type` guard); `vars_of("fixed")` is `Q`; `normal_item` keeps its own `qty` (0..1e12, else 0), a valid bid
+  `area` id (40 chars, letters/digits/_/-) and a cleaned `origin` (`clean_origin`: `{app, project, key, at}` with the key
+  and ISO-time rules), and drops its second conditions; the estimate emits the item's row at that quantity with waste
+  (`qtyW`, `matExt`, `labExt`, `total`) and carries the `origin`; `update_item` validates the area against the areas list
+  and removes `qty`/`area`/`origin` when a type change leaves them behind; `remove_area` also clears typed quantities'
+  area; `units_for("fixed")` is `LS EA CY m³ LF m SF SY SQ m²`, default `LS`; the library's `type_of_unit` skips
+  `fixed` as the JS does. Four tests (`tests/fixed_items.rs`). The quantities now follow the JS: `Q.fixed` holds a
+  typed quantity's qty after the bid area / exclude filter (like a mark: out of another area, or an add alternate's
+  area, is 0) and the estimate and item variables use it; a 0.12 count item's `given` (whole number 0..1e12, with its
+  origin) is kept in `normal_item`, shown on the estimate row (`given`, `origin`), added to the count before any marks
+  (dropped when an area filter is on), and removed by `update_item` when absent. Open: `note`, the typed-quantity
+  commands/UI, and the `fixedqty`/tag-schedule imports and bid leveling that build on it.
+
+- **K.16, length arithmetic (0.6 DF.3, the shared `lencalc.js`).** `cc_takeoff::lencalc`: `calc` (a recursive-descent
+  parser over a tokenizer that keeps a length's own marks — mixed numbers `4-7/16`, feet-inches `12'-6"`, fractions
+  `3/4"`, exponents `1.5e-3`, spaces inside a length — with × ÷ − – read as * / - -; a table of abs/round/ceil/floor
+  keeping the unit; plain numbers as a factor or a length by `plain`; unit powers 0/1 with an area and a ratio refused;
+  a depth and a length limit; the optional name lookup with `=`, `broken`/`name`, the `number` on a plain result; the
+  error codes with their position and text), `names_in` and `has_arithmetic`. Three tests (`tests/lencalc.rs`) pinned
+  against the JS module run under node with the same atom and name lookup (FP14.takeoffcraft.11). Open: using it in the
+  typed-length entries (the app's own fast path and atom).
+
+- **K.13, the carbon factor table (0.8 EG.14).** `cc_takeoff::carbon_factors` is TakeoffCraft 0.14.0's
+  `carbon-factors.js`: the 19 starter rows (`carbon_starter.json`, every one `checked: false`, `STARTER_LABEL` beside
+  them), `clean_row` (ids, keywords, IFC classes, basis, density, a1a3/a4/a5 with the error codes and range checks,
+  text lengths), `merge_table` (the starter rows with the person's rows laid over the same id; `origin` starter /
+  edited / yours), `table_json` / `read_table_json` and `table_csv` / `read_table_csv` (formula-looking cells guarded,
+  the reader's own CSV with line numbers, duplicates and the header check), `match_row` (the longest keyword found at a
+  word, a plural s/es allowed; a row with classes must fit the class, the standard-case suffix stripped), `norm` and
+  `guard`/`unguard`. Three tests (`tests/carbon_factors.rs`) pinned against the JS module run under node
+  `carbon.rs` is the rest of `carbon.js`: `empty_carbon` / `read_carbon` (untrusted, 200 rows / 2,000 picks, modules
+  filtered) / `write_carbon`, `table_of`, `basis_of` (LF, m, SF, SY, SQ, ac, m², ha, EA, CY, m³), `in_basis` (the wall
+  area and the density cases), `calc_carbon` (lines sorted by kg; left with nofactor/unit/noqty and need/row; total,
+  unchecked; the A4/A5 modules), `carbon_csv`, and the 5D price table (`price_rows` with unit/norate skips, slugs and
+  waste; `price_table_json` / `price_table_csv`). Six tests (`tests/carbon_factors.rs`, `tests/carbon.rs`) pinned against
+  the JS module run under node (FP14.takeoffcraft.9, .10). Open: the carbon/5D UI panel and the commands.
+
+- **K.11, quantity changes: the engine (MW.354).** `cc_takeoff::qchanges` is TakeoffCraft 0.14.0's `qchanges.js` so
+  far: `snapshot_of` (one line per estimate row with a quantity: key by item and condition/component, qty to 6 decimals,
+  money in whole cents, rated, the owner of a component and the condition); `diff` (lines matched by key and, between
+  two different files, by name and unit; `new` / `gone` / `changed` / `same`; diff, percent, money; the totals with the
+  sum of money, counts and the net change per unit; `hide_unchanged`); and `clean_qchg` (the record kept in the project
+  file: the before snapshot sliced to 8,000 lines, the kind fallback, long strings cut, the two revisions cleaned).
+  `changes_csv` (the table as a CSV file: the title/From/To/Worked-out head, the item table, the foot with the net
+  change, the counts and the two estimate totals; CRLF; cells quoted for commas, quotes and a leading formula sign) and
+  `changes_rows` (the same table as worksheet rows: bold head cells, qty/money cell styles, blank rows) with the word
+  table and its overrides. Three tests (`tests/qchanges.rs`) pinned against the JS module run under node on the same
+  estimates (FP14.takeoffcraft.7, .8). Open: `changesPdf` (the PDF writer), the compare panel, the project storage (the
+  record in the same undo step as the move) and the commands.
+
+- **K.4, supplier stock: the engine, in part (0.8).** `cc_takeoff::supply` is TakeoffCraft 0.14.0's `supply.js` so far:
+  `parse_stock` and `parse_lead` (the stock and lead-time words incl. ranges, weeks/months/business days, backorder),
+  `read_supply_csv` / `read_supply_rows` (the header columns, quoted money in 1/10000 $, the refusals and warnings),
+  the project-file part (`empty_supply`, `read_supply` validating untrusted data, `write_supply`, `add_source` with the
+  matching rows first and the 5-file / 2,000-row limits), `needs_of` (the estimate's rows with waste; fixed items,
+  errors and zero quantities left out), `check` (the best row per need by same name / SKU in the name / one name inside
+  the other, most stock on a tie; status ok / short / late / unknown / unit; unmatched; critical = the longest short or
+  late wait; leadDays), `problems_of` (the shared problems shape: supply.short warning, supply.lead note, the backorder
+  key) and `library_prices` (same-name/SKU/similar matches with the unit; a new material rate and where it came from;
+  skipped: noprice / unit / similar). Five tests (`tests/supply.rs`) pinned against the JS module run under node on the
+  same cases (FP14.takeoffcraft.5, .6). Open: the Supply panel, the order list CSV, the project storage and the commands.
+
+- **K.3, price memory: the engine (0.8).** `cc_takeoff::prices` is TakeoffCraft 0.14.0's `prices.js`: `key_of` (lower
+  case, NFKD without combining marks, letters and digits), `empty_store` / `read_store` (untrusted storage validated) /
+  `write_store`, `used_priced`, `record_job` (a saved takeoff's priced, used items become the job's observations; saving
+  it again replaces its own; up to 12 jobs a name), `stats_of` (last, median, min, max), `find` (exact and similar names),
+  `plan` (what the memory would set; items of another unit are skipped and reported), `forget`, `clear` and `count`. The
+  three tests (`tests/prices.rs`) were pinned against the JS module run under node on the same cases (FP14.takeoffcraft.4).
+  Open: the Prices panel, Use last / Use typical / Price unpriced from memory, Learn from a past takeoff (`learn.js`),
+  the project-file storage and the commands.
+
+- **K.7, pick linework to measure: the engine (0.8).** `cc_takeoff::pickpath` is TakeoffCraft 0.14.0's
+  `pickpath.js`: `candidates_at` (the paths near the pointer, nearest first), `chain_from` (the seed and everything
+  joined to it end to end within the gap; at a junction the way that bends least is followed), `loops_around` (closed
+  paths with the point inside, smallest first), `trim_last`, `path_points`, `path_length`, `path_area`, `inside` and
+  `step_gap`. It reads the Rust `SnapIndex` (a `seg_at` accessor was added). Two tests ported from the JS "Pick
+  linework to measure" section (FP14.takeoffcraft.3). Open: the pick tool in the sheet view, DWG/DXF opening as
+  sheets, the CAD count and set tools (the rest of K.7).
+
+- **K.12, arc methods: the engine (0.9).** `cc_takeoff::arcs` is TakeoffCraft 0.14.0's `arcs/arcs.js` (lib/arcs, also
+  the shared solver): `circle3`, `arc_through`, `solve` for the eleven methods (Continue included), `pointer_value`,
+  `drag`, `sweep`, the three points and the end tangent. `cc_takeoff::arcmethods` is `arcmethods.js`: the ten methods in
+  menu order, `asks`/`next_role`, `finish` (the new end and bulge through the three points), `preview`, `click_value`,
+  `typed_value` (degrees, lengths in the sheet's calibrated units, directions as seen, the mirrored sheet handled) and
+  `handedness`. Four tests ported from the JS "Ten arc methods" section (FP14.takeoffcraft.2). Open: the sheet bar's
+  Arc method box and the ten-method tool (`arc-mode-ui.js`), the prompt words in the tool, and the run/area/cut-out
+  drawing using it.
+
 ## Against 0.14.0
 
 The plan is [forward-port-0.14.0.md](forward-port-0.14.0.md). Each item says what landed and what it leaves open. The
 commands ask on the command line: none of 0.14.0's new dialogs and panels is built.
+
+The seven app forward-port branches are merged on `feat/fp-suite-0.14`; their own gap sections below/above carry the
+app-specific open items. See [suite-0.14.md](suite-0.14.md) for the merge stack and current verification boundary.
+
+### DetailCraft (FP14.detailcraft)
+
+The plan is [forward-port-detailcraft-0.14.md](forward-port-detailcraft-0.14.md). DetailCraft's Rust tree was complete
+at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `detailcraft-v0.14.0`.
+
+- **D16, full 0.14.0 catalog overlay (FP14.detailcraft.14).** `assets/lang/detailcraft/0.14.0/{en,es-MX}.json` now holds
+  every key DetailCraft 0.14.0's catalogs add to or change from 0.5's (3,019 en, 2,741 es-MX; the 11 changed English
+  strings included), laid over the 0.5 and 0.12.1 catalogs at run time; the i18n test checks a changed string wins.
+- **D1, release catalogs and help (FP14.detailcraft.1).** The 0.12.1 and 0.14.0 language additions are in
+  `assets/lang/detailcraft/{0.12.1,0.14.0}/{en,es-MX}.json` (keys and texts unchanged: 2,254 + 754 English keys,
+  2,208 + 533 es-MX keys) and are laid over the frozen 0.5 catalogs in `cc_detail::i18n` (the later release wins for a
+  key 0.5 lacks; 0.5 texts stay where the 0.5 file has the key). All 33 new English help topics are in
+  `studio/ui-egui/help/detailcraft/` and in `help_files.rs`. Open: the existing 0.5 help topics' 0.14 wording and the
+  translated help catalogs; the UI panels that the new topics describe wait for their slices.
+- **D2, elevation depth (FP14.detailcraft.2).** `cc_detail::elevdepth` ports `elevdepth.js` (`ELEV_DEPTH_DEFAULT/MIN/MAX`,
+  `clean_elev_depth`, `elev_depth_of`); `Tx::set_elev_depth` / `set_grid_depth` edit the project default and one grid
+  line's depth in one undo step with the reference's refusals (`model.err.elevdepth`, `model.err.elevdepth-grid`),
+  `set_grids` keeps a line's depth by label, `read_model` keeps valid depths and drops bad ones, and the elevation sheet
+  uses the depth for its band, footing filter and sub-title. The 3D elevation cut planes and clipping in `detailview`
+  follow it, and the command `detail.elevdepth` edits `default=<mm>`, `x:<label>=<mm>`, `y:<label>=<mm>` (empty clears).
+  Tests: 3 (helper, model edits/undo/save/read, drawing band). Open: the view-bar depth input and the Settings elevation
+  depth rows; the 3D view's own `setDepth` live update (the cut is recomputed from state on view change).
+- **D3, rebar congestion (FP14.detailcraft.3).** `cc_detail::congestion` ports `congestion.js` function for function:
+  `clear_need` (ACI 318-19 25.2.1 and BS/EN 1992-1-1 8.2), the footing plan grid over mat bars, starters and hook legs
+  with the reference's cell sizing and bar rectangles, `tight_share`, the `heat` ramp and `congestion_problems` in the
+  shared Problems shape. The command `detail.congestion` runs the map for one footing or all and puts the worst
+  place's message and report lines in the window. Tests: 3 (clear spacing need; normal and tight mats plus Problems;
+  aggregate/vibrator/starters/hooks/heat and the 20 m footing's cell bound). Open: the Congestion panel and map drawing
+  and the aggregate/vibrator fields (the command uses the reference defaults; the model function takes `Opts`).
+- **D4, plant steel (FP14.detailcraft.4).** `cc_detail::plantsteel` ports `plantsteel/plantsteel.js`: the OSHA and ISO
+  rule sets with every citation and checked level, `defaults` for rack/platform/guard/ladder in EN and AISC sections,
+  `clean` with the reference's limits and defaults, `build` for all four kinds (stable member/part keys, deck panels
+  and openings, guard rails/posts/toe plates/gaps, ladder stiles/rungs/cages and problems/notes), `cut_list` and
+  `cut_list_csv`, `platform_edges` and `count_members`. The host passes its section table (`ProfileInfo`) and a
+  `Lookup` of other plant records; tests use the JS test's hand-worked section stand-in. `detail.plantsteel` builds a
+  default record of the chosen kind and reports member/part/kg counts and problem codes. Tests: 3, ported from
+  `tests/lib/plantsteel/test/plantsteel.test.mjs`. Open: the Plant panel and dialogs, placing plant records in the model
+  (`model.plant` records with `gen` tags), build.js integration into real members/parts, the edits and undo labels,
+  and model-file clean/save of `plant`.
+- **D5, My objects folder tree (FP14.detailcraft.5).** `cc_detail::myobjects` ports the shared `myobjects/folders.js`:
+  `clean_path`, `clean_name`, `base_name`, `parent_of`, `join`, `depth_of`, `within`, `folder_paths`, `build_tree`,
+  `objects_in`, `plan_move_object`, `plan_move_folder`, `plan_drop_folder`, `plan_remove_folder`, `apply_plan`, `search`
+  and `still_empty` as JSON plan values. One test ported from `tests/tools/modelcraft-test/test-myobjects-folders.mjs`.
+  Open: the My objects panel and `MyObjectsClient` network/sign-in, `keep-store.js` (IndexedDB is browser-only; the
+  sizes helper is portable), the app's own `uses` (Place as a picture needs reference pictures), and the shared
+  `my-objects.js` UI.
+- **D9, reinforced-concrete helpers (FP14.detailcraft.7).** `cc_detail::rc::bars` ports `rc/bars.js` (bends and hook
+  tails with the ACI/EC2 clauses, segments/centre length/legs/out dims/cut length/tessellate and the closed tie);
+  `rc::setout` ports `setout.js` (`cleanRule` and the fixed/max/nAt/clear rules with refusals); `rc::schedule` ports
+  `schedule.js` (marks by element kind, file marks, rows and `byElement`); `rc::laps` ports `laps.js` (`cleanLapPlan`,
+  `lapShare`, `lapShift`, `planRun` with equal/stagger/at modes and free zones, the equal-step pieces and `lapMarks`).
+  Tests: 3 (values from the JS module under node and the JS documents' hand values). Open: `rc/anchorage.js`,
+  `rc/elements.js`, `rc/loose.js`, `rc/mesh.js`, `rc/sheets.js`, `rc-detail.js` and the model/UI integration of RC
+  elements; `app/rc/setout.js` has no command/UI path yet.
+- **D10, ASCE 7 wind, seismic and combinations (FP14.detailcraft.8).** `cc_detail::wind_asce7` ports `kz`, `ke`, `kzt`,
+  `velocityPressure` and `windStories` (storey bands, minimum wall load, internal pressure, leeward/side pressures,
+  warnings); `seismic_asce7` ports `faOf`/`fvOf`, `designValues` (7-16 tables and 7-22 values, site-specific exception),
+  `SYSTEMS`/`systemById`, `IE`, `usgsUrl` and `parseUsgs`; `spectrum_asce7` ports the two-period and multi-period
+  `designSpectrum` and `spectrumPoints`; `frame_combos` ports LRFD/ASD `asce7Combos` with wind/seismic cases,
+  vertical effect, overstrength and dedup. Four tests ported from `tests/tools/frame/test-wind-seismic.mjs` (published
+  worked examples, closed forms, combos). Open: `windCase` / `loads-asce7.js` (`floorCase`, `approxPeriod`,
+  `seismicCs`, `elf`, `cleanLoads`), the loads panel/UI, the frame solver and design checks.
+- **D11, shaped plates and cutting DXF (FP14.detailcraft.9).** `cc_detail::plate_shape` ports the geometry of
+  `plate.js`: arc/bulge helpers (`arcOf`, `bulgeFromRadius`, `radiusOf`, `bulgeThrough`), exact loop area/length/box,
+  `outlineArea`/`outlinePerimeter`, tessellation, loop reversal and point-in-polygon, `cleanLoop`/`cleanOutline` (the
+  limits, arc/point/area/crossing/cutout checks), `fitOutline`, `rectOutline`, `isRectangle`, `lengthAxis`,
+  `outlineOf`, `centroid`, `mirrorOutline` and `canonicalPlate`'s signature. `cc_detail::cutfile` ports `plateDxf`
+  (DXF R12, OUTLINE / CUTOUTS / HOLES) and `cutFiles` (safe names). Two tests ported from `test-detailcraft-fx852.mjs`.
+  Open: `plateFromWorld`, `worldLoops`, `worldCorners`, `rotationFor` and the world placement path; the model's
+  `outline` field (add/update member, version 3 files, read/write, weights/marks/holes/drawings/NC/IFC/clipboard), the
+  builtup beam, and any plate UI/command.
+- **D12, RC section and ACI 318-19 checks (FP14.detailcraft.10).** `cc_detail::rc::section` ports `rectBars`,
+  `perimeterBars`, `layersFor`, `forcesAt` and `neutralAxisForP`; `rc::aci318` ports `beta1`,
+  `phiAxialFlexure`, `material`, `beamFlexure` (layers or bars, singly and doubly reinforced, As,min, ductility),
+  `requiredAs`, `beamShear` (Vc (a)/(b)/(c), Av,min, spacing, section size, caps), `interaction` (c sweep plus balanced
+  and tension-controlled points, Pn,max caps), `pmRatio` and `torsionThreshold`. Two tests ported from the hand-worked
+  assertions in `tests/tools/frame/test-rc.mjs`. Open: `rc-design.js` (member checks from the frame solution,
+  magnification, slenderness, Bresler biaxial), `frame-concrete.js`, `frame-model/solve` and the RC/concrete panel.
+- **D13, connection templates and column stiffener parameters (FP14.detailcraft.11).** `cc_detail::conn_templates`
+  ports `cleanTemplate`, `templateFromConn`, `withTemplate`, `templateFileText`, `readTemplateFile`, local storage
+  helpers, `fitEndPlate` and `planUse`; the endplate defaults gain the 0.14 `cstSides/cstT/cstWidth/cstClip/cstWeld`
+  fields and `connections.rs` gains `stiffFull`/`maxStiffClip`; the model gains `Tx::add_template`/`remove_template`
+  and reads `connTemplates` in files (ids `t<n>`, bad templates dropped, bad numbers to defaults). Two tests from the
+  templates section of `test-detailcraft-cstiff.mjs`. Open: the column flange stiffener plates and welds themselves
+  in `build`/`connections` (with the reference's clipped outline, widths/clips warnings and weld lengths), which
+  needs the shaped-plate build/model support; the Templates dialog/panel and commands.
+- **D14, undo reporter and My objects size text (FP14.detailcraft.12).** `cc_detail::undo_report` ports the pure
+  protocol of the shared `undo-report.js` (`stepDone`, `undone`, `redone`, probe and run replies, moved/failed
+  refusals); `cc_detail::myobjects::size_text` ports `keep-store.js`'s `sizeText`. One test. Open: the
+  `undo-hook.js` window mounting/probe transport, shell-mount, the My objects client/panel and IndexedDB keep-store.
+- **D15, column flange stiffeners in build (FP14.detailcraft.13).** `connections::column_stiffeners` ports the 0.14
+  `MW.502` generator: four (or two) plates at the beam flange levels, `cstT` thick and `cstWidth`/full wide, one or
+  both sides of the web, clipped corners as an outline (`plate.js` polygon), width/clip/weld/off/web problems and the
+  fillet welds with the reference length; `PlateDraft` and `Part` carry an optional `outline`, and a part's weight uses
+  `outlineArea × t × 7850` when outlined. One test ported from the stiffener assertions in
+  `test-detailcraft-cstiff.mjs` (none by default, four/two plates, positions, clipped area/weight, weld length, one
+  mark/assembly, width/clip fitting and notes, rectangular width/clip 0, web joint note). Open: outlines on model
+  members (version 3 file field, read/write, marks/holes/drawings/NC/IFC/shaped plate integration), the 0.14 plate UI.
+- **D17, RC anchorage (FP14.detailcraft.15).** `cc_detail::rc::anchorage` ports `rc/anchorage.js`: `psiG`, `psiE`,
+  `fctm`, `fbd`, `lbRqd`, `develop` (ACI 25.4.2.3/25.4.9.2, EC2 8.4.4 with α1/α2/min), `hookDevelop` (ACI 25.4.3.1),
+  `lap` (ACI 25.5.2.1/25.5.5.1 Class A/B and >36 mm no-lap; EC2 8.7.3 α6) and `roundUp`, with clauses/terms. One test
+  against node oracle values. Open: the RC panel/element sheets and the model's RC elements.
+- **D18, ASCE 7 loads and floor cases (FP14.detailcraft.16).** `cc_detail::loads_asce7` ports `approxPeriod`,
+  `cuFactor`, `periodUsed`, `seismicCs`, `exponentK`, `elf` (storey forces, Cvx, cumulative Vx), `floorCase` (rigid
+  diaphragm master/nodal force with accidental torsion; held supports leave the floor) and `driftCheck`;
+  `wind_asce7::wind_case` wraps `floorCase` for wind forces. Two tests from `tests/tools/frame/test-wind-seismic.mjs`
+  (FEMA worked examples and closed forms; floor/wind case loads). Open: `cleanLoads`/`loads-sources`, the frame solver
+  and the loads panel.
+- **D19, plate world placement (FP14.detailcraft.17).** `cc_detail::plate_shape` gains `rotation_for`, `world_loops`,
+  `world_corners` and `plate_from_world` (3-D loops, normal, thickness and holes; tidy/fit/length axis/turn-over and the
+  plate coordinates), with tidy/fit helpers. One test with node oracle values (square plate, world loops/corners).
+  Open: model member outline fields/version-3 files and the marks/holes/drawings/NC/IFC integration.
+- **D20, tapered built-up beam geometry (FP14.detailcraft.18).** `cc_detail::builtup` ports `cleanBuiltup`/`checked`
+  (ranges and named errors), `builtupPlates` (web with taper outline, bottom and top flange plates with rotations) and
+  `builtupOf` over a JSON state (spec, P/x/up). One test against node oracle values. Open: the model's `addBuiltup` /
+  `updateBuiltup` edit methods and member shape fields (`outline`/`attach`/`weld`/`builtup`/`role`/`asmAs`) with
+  version-3 files; the beam UI.
+- **D21, RC welded mesh (FP14.detailcraft.19).** `cc_detail::rc::mesh` ports `cleanSheetType`, `cleanMesh`,
+  `cleanMeshLayers`, `layMesh` (cover, start corner/flip, lap steps, stagger, shift, openings cut with `minus`, dropped
+  slivers, wire counts, laid area and steel kg), `assignMarks` (M1 full types, M1a cut sizes) and `meshList` rows/totals.
+  One test on a slab layer. Open: `meshWires` (3D wires) and the mesh UI/element integration.
+- **D22, RC loose-bar helpers (FP14.detailcraft.20).** `cc_detail::rc::loose` ports `barFor`, `bends`, `classify`
+  (S/L/U/T/K), `tidy`, `arcVertex` and `cleanLoose` (untrusted saved bars with host/fileLength/phase). One test against
+  node oracle values. Open: `readRebar` (IFC swept-disk/curve reader), `looseGroups` and the model's `rc.loose` store.
+- **D23, plate model integration and built-up edit path (FP14.detailcraft.21).** Members carry the 0.14 shape fields
+  (`outline`, `attach`, `weld`, `asmAs`, `role`, `builtup`) through the typed reader and `read_model`; `shapeFields`
+  and `shapeMember` clean/fit outlines, rewrite the profile/line/holes and drop rectangular outlines; file output
+  writes version 3 when a plate has an outline; `add_member`/`update_member`/`remove_members` handle the fields and
+  assembly detach; `build` carries outline/attach/asmAs and weights outlined parts by true area; marks use `asmAs` for
+  the assembly family; `builtup::add_builtup` and `update_builtup` make/reshape the three plates in the model. Two
+  tests (shaped plate add/save/undo/bad edit/rect version 2; builtup add/update/flat/version/assembly mark/bad size/
+  delete web). Open: drawings/NC/IFC/clipboard of shaped parts and member outlines, hole-order shift edge cases,
+  `setAttach` and copy-paste shape fields, and the plate/builtup UI.
+- **D24, clipboard shape fields and `setAttach` (FP14.detailcraft.22).** `paste_into` remaps a copied member's
+  `attach` to the copied main part (or drops `attach`/`weld`/`role` when its target is not in the clip) and keeps shape
+  fields/outline; `Tx::set_attach` ports the reference's one-assembly attach/detach with weld and builtup forgetting.
+  One test (copy/paste a built-up beam: own web, two same-mark assemblies/count 2; shaped outline copied).
+- **D25, RC mesh wires (FP14.detailcraft.23).** `cc_detail::rc::mesh::mesh_wires` ports the 3-D wire end points of a
+  laid piece (L/C wires, flip mapping, outer flag); test against node oracle values.
+- **D26, DSTV NC1 shaped-plate contours (FP14.detailcraft.24).** `writeNc1` writes a plate's true outline as AK rows
+  (arcs by radius, counter-clockwise, y from the −u edge) and inner cutouts as IK rows (reversed, clockwise), and
+  `readNc1` reads them back. One test. Open: shaped parts in drawings/IFC and clipboard previews.
+- **D27, supplier stock engine (FP14.detailcraft.25).** `cc_detail::supply` ports `parseCsv`, stock/lead parsing,
+  `readSupplyCsv` (headers, quoted money, separators, warnings), `emptySupply`/`readSupply`/`writeSupply`, `addSource`
+  (match-first ranking, source replace/caps), `check` (name/SKU/word matching, unit conversion via need units/tonnes,
+  ignore, short/late/unknown/critical) and `problemsOf` (supply.short/lead). One test against the JS test's cases.
+  FP14.detailcraft.26 adds `needs_of` (one need per nest group: bars, metres, kg from profile mass) and the model
+  `supply` key in `read_model` (only when present, cleaned through `read_supply`). Open: the Supply tab UI/panel and
+  its edit helpers.
+- **D29, shaped plate shop drawing (FP14.detailcraft.27).** `shop_drawing` uses a dedicated shaped-plate sheet for a
+  plate with an outline: tessellated loops, corner numbers, point table with radii, hole circles/marks and positions,
+  chained/overall dims with the tapered left depth, thickness section, holes/area/cut notes, origin note and title
+  block; 1 test against the FX.852 expectations. Open: drawing sets/plan views of shaped parts and IFC shaped geometry.
+- **D30, IFC shaped plate export (FP14.detailcraft.28).** `write_ifc` writes a plate with an outline as
+  IfcArbitraryClosedProfileDef (IfcArbitraryProfileDefWithVoids when cutouts exist): straight loops as IfcPolyline,
+  arcs as IfcIndexedPolyCurve points with IFCARCINDEX/IFCLINEINDEX, profile positioned at voff with the plate's true
+  thickness and extruded; 1 test. Open: clipboard previews/plan views of shaped parts and IFC import parity beyond
+  the existing reader.
+- **D31, shaped plate marks and hole-shift edge (FP14.detailcraft.29).** `part_sig` now uses `canonical_plate` over the
+  outline and holes for plates (tolerance, profile thickness and material in the signature), so the same shape drawn
+  turned/over shares a mark, a flipped copy matches, and another outline in the same box gets its own mark; a test also
+  re-checks that reshaping the outline refits line/profile while the hole stays at its world position. 1 test.
+- **D32, framing panels core (FP14.detailcraft.30).** `cc_detail::framing` ports the timber/LGS size tables and
+  `wallPanel`/`floorPanel`/`roofPanel`/`panelOf` (plates, studs, king/jack/headers/cripples/sills/openings, joists/rims/
+  blocking, rafters/ridge/counts/pitch), marks/finish/summary, `cutList`, `nestPanels` through `nest.js`,
+  `panelProblems`, `cleanPanelSpec` and `cleanFraming`. One test against the JS core expectations. Open: `panelSvg`/
+  `panelPage`/`panelsPdf`, `placePanel` (placed members/profiles), and model/UI integration.
+- **D34, RC loose-bar groups (FP14.detailcraft.32).** `cc_detail::rc::loose::loose_groups` ports `looseGroups` from
+  rc-detail.js: `barOf` (table bars plus ad-hoc Ø sizes), shape classification, `outDims`/`centerLength`, grouping by
+  bar/shape/mark/host/dims/length and the group's polys/ids/count/host. Test against node oracle values for straight
+  and L bars. Open: IFC `readRebar`, `rcBuild`/schedule and model/IFC wiring.
+- **D35, erection setup and capacity (FP14.detailcraft.33).** `cc_detail::erection` ports `SETUP_DEFAULTS`/`CRANE_DEFAULTS`,
+  `emptySetup`, `cleanChart` (number clean, radius caps, sorted, non-rising capacity, 200 rows), `capacityAt` (farther
+  chart row, zero past the end), `cleanCrane` and `cleanSetup` (crane list cap, laydown, rigging/limit). 1 test against
+  node oracle values. Open: `picks`/`sequence`/`plan` (crane assignment/times), `erectionProblems` and `movieData`.
+- **D38, foundation `checkFooting` (FP14.detailcraft.36).** `foundation::check_footing` ports the service bearing/liftoff/
+  settlement/sliding/overturning path, strength pressure, cut statics (`strip`, column cuts), flexure + minimum steel,
+  one-way shear, development (straight/hook/too short), depth above bars and punching at interior/edge/corner sections
+  with the critical perimeter helpers. Test runs the single-footing cases from test-foundation (bearing 214.4 fail,
+  257.6? pass, notes, Vx→ex 79.2, sliding FS, flexure Mu 80/min 1080 fail, shear, punching, depth, development 725).
+  FP14.detailcraft.37 adds the model file's `foundation` key through `clean_foundation` and extra checkFooting tests
+  (#6 flexure pass, thin punching fail, shallow depth fail, strength-loads note, edge punching note, settlement note,
+  combined footing pressure/hogging/two punching checks, reaction axes). Open: `flexibleMat` (plate on springs) and
+  remaining combined/edge details.
+- **D37, foundation settlement/piles/walls/clean (FP14.detailcraft.35).** Added `settlement` (Timogoodier corner/centre),
+  `punchSection` (critical perimeter segments/J/cx/cy), `pileGroup` (elastic reactions, compression/tension checks,
+  equilibrium), `retainingWall` (Rankine Ka/Pa/Ps/weights/Mr/Mo/e/base pressure; overturning/sliding/bearing checks),
+  `cleanLoad`, `cleanPileGroup`, `cleanWall` and `cleanFoundation` (soil ranges, loads map, mats/piles/walls). Test takes
+  the JS test-foundation pile-group, retaining-wall, settlement and clean assertions. Open: `checkFooting` checks and
+  flexible mats.
+- **D36, foundation pressure and development core (FP14.detailcraft.34).** `cc_detail::foundation` ports `SOIL_DEFAULTS`,
+  `fcOf` (psi/C30/MPa texts), `toFootingAxes`, `pressureField` (rigid rectangle, full-contact plane, Newton biaxial
+  lift-off with 80×80 integration and residual, outside/no-compression refusals, `pressure_at`), `developmentLength`
+  and `hookDevelopment`; test takes the JS test-foundation pressure and development expectations. Open: `checkFooting`
+  checks (bearing/sliding/overturning/shear/punching/flexure/depth/combined), pile groups, retaining walls,
+  settlement/flexible mats and cleanFoundation.
+- **D40, frame design foundation (FP14.detailcraft.38).** `cc_detail::frame_design` ports `GRADES`/`DEFAULT_GRADE`,
+  `gradeProps` (EN thickness >40 mm), `cleanNA` and `cleanSteelNA` (National Annex tables and ranges), `cleanDesign`
+  (code/grade defaults, overrides, eq/torsionFree, NA), `shapeOf` I-shape records and `utilRamp`. One test on defaults,
+  EN/ASCE grades, overrides, NA cleaning, shape records and ramp. Open: `checkFrame` (AISC/EN/hollow member checks),
+  weld checks, joint checks and the DesignChecks UI rows.
+- **D41, weld group foundation (FP14.detailcraft.39).** `cc_detail::frame_weld` ports `FEXX_E70`/`BETA_W`/`MIN_LEG`,
+  `cleanWeldSettings` (through `cleanDesign`), `groupProps` (line-section centroid/Iy/Iz/Iyz/Ip), `centroidActions`,
+  `lineForceAt` (elastic vector line forces), `segmentChecks` (AISC/EN fillet + base shear + CJP butt) and
+  `minLegAISC`. 1 test against node oracle values for a two-segment fillet group and both code families.
+  FP14.detailcraft.40 adds `checkWelds` over solved model/solution JSON (strength combos, segment materials, warnings,
+  per-set scanning at 21 points, governs/counts/clauses/sources) and `perimeterSegments` for I/RHS/CHS, with node
+  synthetic oracle and perimeter tests. Open: `weldTables` and the joint/DesignChecks UI.
+- **D43, AISC member checks (FP14.detailcraft.41).** `cc_detail::frame_design_aisc` ports the AISC 360-16 doubly symmetric
+  I-shape checks: `props`, `slender`, `tension`, `compression` (flexural/torsional), `cb`, `flexure_major` (plastic/
+  inelastic/elastic LTB + FLB), `flexure_minor`, `cv`, `shear_major`/`shear_minor`, `interaction`. 1 test against node
+  oracle values. Open: EN and hollow-section code modules, then `checkFrame` driver and DesignChecks UI.
+- **D44, EN member checks (FP14.detailcraft.42).** `cc_detail::frame_design_en` ports EN 1993-1-1 rolled I-shape checks:
+  `props`, `classify`, `tension`, compression/bending/shear resistances, `bending_with_shear`, `moment_axial`,
+  `chi_of`/`curves`, `buckling` (y/z/torsional), `ltb` and `ltbRolled`, `kc`/`cm`, `interaction` (Annex B method 2).
+  Test against node oracle values. Open: hollow-section code module, then `checkFrame` driver and DesignChecks UI.
+- **D45, hollow-section check module (FP14.detailcraft.43).** `cc_detail::frame_design_hollow` ports `hollowShape`,
+  hollow `props`, AISC `slender`/`tension`/`compression`/`flexure`/`shear` (RHS/CHS G4/G5, F7/F8 refusals), and EN
+  `classify`/`resist`/`buckling`/`momentAxial`. 1 test against node oracle values for RHS 200×100×6 and CHS 200×8.
+  Open: `checkFrame` driver, joint checks, and the DesignChecks UI.
+- **D46, joint-check adapter helpers (FP14.detailcraft.44).** `cc_detail::joint_check` ports `designOf` (through
+  `cleanDesign`), `typedForces` (forceV/forceN/forceNc/forceM), and `enValues` (EN 8.8 nodes and plate grade from the
+  project's EN design grade, else S355). 1 test from the joint-check helpers. Open: `jointDesc`, `checkOne`, `checkAll`,
+  the frame-joint-en resistance engine and the DesignChecks UI.
+- **D47, frame solve diagram helpers (FP14.detailcraft.45).** `cc_detail::frame_solve` ports `diagram` (end actions and
+  point/udl member loads, 4-point Gauss integration, section displacement integration, chord deflection, optional
+  second-order `subDisp`) and `memberExtremes` over the prep/result JSON. 1 test against node oracle. Open: the
+  direct-stiffness solver/prepare, then `checkFrame` driver.
+- **D48, frame design checkFrame driver (FP14.detailcraft.46).** `cc_detail::frame_design` now has member setup
+  (sections/hollow shapes/grades/overrides/bracing segments), the AISC/EN I and hollow check routines over a diagram,
+  and `check_frame(model, sol, design, n)` for strength and service combinations (sets, governing check, partial/skip,
+  deflection, torsion, counts, clauses, modulus). 1 test against node oracle for a synthetic AISC member. Open: joint
+  checks (frame-joint-en engine), constructability and the DesignChecks UI.
+- **D49, EN joint resistance formulas (FP14.detailcraft.47).** `cc_detail::frame_joint_en` ports the EN 1993-1-8
+  resistance functions and constants: boltClass/table/stress area/shear/bearing/tension/punching/combined, net section,
+  block tearing, plate shear/bending, fillet capacity (through frame-weld segment checks), weld length, fin plate weld,
+  concreteClass, baseKj/baseFjd/stripWidth/hShapeAeff/tStub helpers/baseMoment/columnMN/anchorShear. 1 test against
+  node oracle values. Open: checkConnection + sheartab/headerPlate/baseplate/gusset and jointDesc/checkOne/checkAll.
+- **D50, EN checkConnection driver (FP14.detailcraft.48).** `cc_detail::frame_joint_en::check_connection` ports the
+  EN connection check: sheartab (bolt shear, plate/web bearing, block tearing, plate shear/bending, fin-plate weld),
+  headerPlate (web shear, bolt shear, support/plate bearing, weld), baseplate (concrete class, base kj/fjd, strip, Aeff,
+  anchors, T-stub/base moment, anchor shear), gusset (bolts, bearing, gross/net section, weld, tube slot), with rows,
+  governing, needsEN/notChecked notes and the connection outputs. 1 test against node sheartab oracle. Open: joint-check
+  jointDesc/checkOne/checkAll and the DesignChecks UI.
+- **D51, joint-check jointDesc/checkOne/checkAll (FP14.detailcraft.49).** `cc_detail::joint_check` now ports
+  `joint_desc` (boltClass/plateGrade/member grade rules, sheartab/endplate/baseplate/gusset descriptors, built plate
+  length/weld lengths, findJoints support face, project defaults notes), `check_one` (typed forces, baseplate sign,
+  EN checkConnection, info notes), `end_of`, `end_forces` and `check_all` (strength combos, worst utilisation/status,
+  notInAnalysis). 1 test against node sheartab jointDesc/checkOne oracle. Open: DesignChecks UI rows.
+- **D52, frame section properties and analysis helpers (FP14.detailcraft.50).** `cc_detail::frame_model` ports
+  `polySection`, `torsionJ` (I with root fillets, C/L/RHS/CHS/PL/T) and `sectionOf` (principal axes for angles), and
+  `cc_detail::analysis` ports `analysedLength` and `sectionsOf`. 2 tests against node oracle values. Open: `frameOf`
+  (generic frame model, splitting, supports, loads, concrete/plates), `solveFrame`, `cleanFrame`, analysis panel.
+- **D53, frame model cleaning (FP14.detailcraft.51).** `cc_detail::frame_model` now has FORMAT/VERSION/release presets,
+  `clean_shape` (I/RHS/CHS), `clean_load` (node/total/udl/point), and `clean_frame` (untrusted frame JSON → clean
+  nodes/materials/sections/members/supports/cases/combos with finite/id/limit checks, zero-length removal and duplicate
+  warnings). 1 test against the node oracle. Open: plates/diaphragms, total-load expansion, `frameOf`, `solveFrame`.
+- **D54, frame axes and total-load expansion (FP14.detailcraft.52).** `cc_detail::frame_model` ports `axes_of` and
+  `member_axes` (roll included), `total_rows`/`total_lines` (length/equal shares), `expand_totals` (now applied at the
+  end of `clean_frame`), `totals_of` and `total_notes`. 1 test against node oracle for a two-member total load and
+  cleanFrame expansion. Open: plates/diaphragms, `frameOf`, `solveFrame`.
+- **D55, concrete settings helpers (FP14.detailcraft.53).** `cc_detail::frame_concrete` ports SYSTEMS/RISKS/ROLES, `clean_concrete`
+  (material/seismic defaults and limits, form rows/cage/tie/role, slab omitted until slab-design, wcases, floors dedupe),
+  `concrete_material` (4700√f'c), `stiffness_factor` (0.70 columns/0.35 beams), `diaphragms_of`, `suggest_floors`. 1 test
+  against node oracle. Open: rcOf (rc-design), seismicCases, rayleighPeriods, floorWeights, drift rows/tables/problems.
+- **D56, plate and diaphragm model cleaning (FP14.detailcraft.54).** `cc_detail::plate_model` ports `convex_quad`,
+  `clean_plates` (ids/nodes/material/t, convexity, duplicates, from refs), `clean_diaphragms` (explicit nodes or z/tol,
+  shared-node warnings, master point) and `clean_area_load`; `clean_frame` now passes plates through, emits
+  model.plates/diaphragms and accepts area loads against cleaned plate ids. 2 tests against node oracle. Open: plate
+  solve/mesh, cleanLoads/loads-sources/panel.
+- **D57, rc-design cleaning and non-sway magnification (FP14.detailcraft.55).** `cc_detail::rc_design` ports `clean_rc`
+  (code, fc/fy/fyt/lambda/sway/k/betaDns, sections up to 2000 with bars limited and validated, ties Av/s, role/spiral)
+  and `magnify_non_sway` (kLr limit 34+12 ratio ≤40, EI=0.4EcIg/(1+βdns), Pc, unstable at 0.75Pc, M2,min, Cm, delta/Mc).
+  1 test against node oracle values. Open: `checkRcFrame`, sectionSetup, PM diagrams, Bresler, beam/column checks.
+- **D58, RC checkRcFrame (FP14.detailcraft.56).** `cc_detail::rc_design` now ports `section_setup` (beamFlexure both axes/signs,
+  interaction D y/z), `momentAt`, `rayUncapped` and `check_rc_frame`: member/role setup, area/axes mismatch partials, non-sway
+  magnification, beam flexure/ductility/As,min, column P–M with Bresler at high axial and linear low axial, M2,min checks,
+  slender-buckling, shear/phiVn, size, Av,min, spacing, torsion partial, sway-slender partial, governing check and set
+  counts/clauses. 1 test against node oracle (beam role, max 0.4015002139620898, two checks). Open: rcOf/frame-concrete
+  wiring, RC panel/UI.
+- **D59, concrete forms to RC bars (FP14.detailcraft.57).** `cc_detail::frame_concrete::rc_of` maps model section names to
+  clean concrete forms, builds bars with rect_bars/perimeter_bars (cage), tie Av/s from legs and diameter, role/spiral,
+  and returns clean_rc settings keyed by section id. 1 test against node oracle (B1 9 bars, S1 8-bar cage, ties, roles).
+  Open: seismicCases, rayleighPeriods, floorWeights, drift rows/tables/problems.
+- **D60, seismic load cases (FP14.detailcraft.58).** `cc_detail::frame_concrete::seismic_cases` filters clean concrete floors to
+  model diaphragms, applies loads_asce7::elf per direction (useT/Tx/Ty aware), builds floor_case loads and maps them to node
+  `at` for E{X/Y}{1/2}, with gen 'elf', skipped floors, elfBy and the original refusals (no-floors/no-weights/no-base).
+  1 test against node oracle (V 20000, T 0.1623156923088172, EX1/EX2/EY1/EY2 forces and torsion). Open: rayleighPeriods,
+  floorWeights, drift rows/tables/problems.
+- **D61, loads-sources catalogue (FP14.detailcraft.59).** `cc_detail::loads_sources` keeps the JS data module verbatim as an
+  embedded JSON catalogue (generated with the JS loader): DATE_READ, 31 SOURCES entries with what/edition/urls and 16
+  UNCONFIRMED entries; `sources()` and `unconfirmed()` accessors. 1 test. Open: loads panel and cleanLoads UI.
+- **D62, concrete problemsOf (FP14.detailcraft.60).** `cc_detail::frame_concrete::problems_of` emits the shared Problem
+  shape for failed RC members (util/check/clause, req/found), partial members (first partial reason) and drifts over the
+  limit (floor/set/design/allowed ratio), with drawn/label/t callbacks and dedupe. 1 test against node oracle.
+- **D63, frame-solve equivalent loads and pieces (FP14.detailcraft.61).** `cc_detail::frame_solve` adds `equivalent_loads`
+  (point/dist pieces by 4-point Gauss to a local 12-vector, comp 0/1/2 Hermite) and `pieces` (direction components local
+  and global, point clipping, dist a/b and slope). 1 test against node oracle (axial point and vertical dist cases).
+- **D64, frame-solve local stiffness and geometric stiffness (FP14.detailcraft.62).** `cc_detail::frame_solve` adds `local_k`
+  (axial/torsion/flexural 12×12 matrix for y and z) and `add_geometric` (3-point Gauss P-delta flexural terms, tension
+  positive, v/w dof signs). 1 test against node oracle (first 40 localK entries, geometric 51000/25300000/768600/
+  -384100000.00000006). Open: condense/condenseLoads/rcm, prepare, loadSet, solveFrame.
+- **D65, frame-solve condensation and RCM (FP14.detailcraft.63).** `cc_detail::frame_solve` adds `inv_small` (partial pivoting),
+  `condense` (keep list, Gm, inv, kFull, zeroed rows/cols; None on instability), `condense_loads` and `rcm` (BFS sweep
+  far node, degree-sorted neighbours, reversed order). 1 test against the node prepare result for a pinned-end member
+  (keep/rel, condensed k 12600/192000, Gm 0.0015/-0.0015/0.5). Open: loadSet, prepare, solveFrame.
+- **D66, frame-solve loadSet (FP14.detailcraft.64).** `cc_detail::frame_solve::load_set(prep, entries)` accumulates nodeF (6 per
+  node) and local member load pieces: selfWeight rho·A·g as a downward Z udl, node loads F*f, and point/udl member loads
+  scaled by f and decomposed by `pieces`. 1 test with a node force, a Z udl, and selfWeight. Open: prepare/solveFrame.
+- **D67, frame-solve eigen and banded solve (FP14.detailcraft.65).** `cc_detail::frame_solve` adds `eig_sym3` (cyclic Jacobi,
+  ascending values/unit vectors) and `solve_band` (banded Cholesky forward/back substitution over prep n/band/B/L). 1 test
+  against node oracle for eigenvalues/vectors of [[4,1,2],[1,5,3],[2,3,6]] and a 2×2 banded solve. Open: prepare/solveFrame.
+- **D68, frame-solve prepare (FP14.detailcraft.66).** `cc_detail::frame_solve::prepare(model, axial)` for frame-only models:
+  axes/localK/geometric, release condensation, global kg blocks, held/spring dofs, idle translations and idle rotation
+  eigen-directions (warnings), RCM numbering, banded assembly with springs and rotation springs, Cholesky factor with
+  mechanism diagnostics, loose-node warnings; returns prep fields (mem, idx, P, nn, n, band, B, L, eq, held, idle, spring,
+  edofs, rotSprings). 1 test against node prepare oracle (nn 3, n 6, band 5, B 6, L first 30, held/eq/idle). Open:
+  prepareShell/plate solve and solveFrame.
+- **D69, frame-solve runSet and totals (FP14.detailcraft.67).** `cc_detail::frame_solve` adds `totals` (resultant of node and
+  member loads about the origin), `run_set(prep, entries)` (loadSet, equivalentLoads, condensed loads, global F from T,
+  idle-dof/rotation spring mechanism checks, banded solve, back-substitution to u/ends/reactions, one iterative
+  refinement, supported-reaction filter, applied/reacted) and a `solve_case` wrapper for one case. 1 test against node
+  solveFrame oracle for a cantilever: u 0.005208333333333333 / 0.0000078125, ends 1000/-1e6, reactions and totals.
+- **D70, frame-solve solveFrame first order (FP14.detailcraft.68).** `cc_detail::frame_solve::solve_frame(model, sets, secondOrder)`
+  prepares the frame, solves every case and combination (or only requested sets), maps combo factors to case entries, and
+  returns results keyed case:<id>/combo:<id> with prep/dofs/band/warnings. Second-order requests return
+  second-order-not-supported; plates remain prepareShell. 1 test against node oracle (u case -0.005208333333333333,
+  combo -0.010416666666666666, combo name/kind).
+- **D71, floor weights (FP14.detailcraft.69).** `cc_detail::frame_concrete::floor_weights` prepares the frame, solves scaled
+  cases through loadSet/equivalentLoads, sums vertical node forces and member load components at each node, sorts floors,
+  assigns each node's weight to the floor at/above it (ground share below base+1), and returns weights/total/ground.
+  Frame-only; plates' self-weight/area loads need prepareShell. 1 test against node oracle (F1 10000, total 10000,
+  ground 0).
+- **D72, story drifts and Rayleigh periods (FP14.detailcraft.70).** `cc_detail::plate_solve::story_drifts` ports floor drift
+  from prep.shell.floors and R.masters (per-floor h, below, U, master, dx/dy, max X/Y node and ratios).
+  `cc_detail::frame_concrete::rayleigh_periods` reads seismic cases EX1/EY1, floor forces, clean floor weights (kN→N),
+  computes 2π√(Σwδ²/(gΣfδ)) per direction with the floor list. 2 tests against node oracle (story drifts for two floors;
+  T 0.008512473699752485, F1 w 10000/f 1000/delta 1e-6). Also corrected `G_ACC` to 9.80665 m/s² (was 9806.65), which
+  fixes self-weight load pieces (frame-solve loadSet). Open: driftRows, prepareShell/plate solve.
+- **D73, drift rows (FP14.detailcraft.71).** `cc_detail::frame_concrete::drift_rows` scans sol.results for case:EX1/EY1/EX2/EY2,
+  computes story drifts and applies loads_asce7::drift_check with Cd/Ie/risk and the case direction, returning each row with
+  dir/set/setName. 1 test against node oracle (F1/F2 h 4000, elastic 0.001, design 0.0045, allowed 80, ratio 5.625e-5,
+  node n1/n2, set EX1, name EX+).
+- **D74, frame-solve second order (FP14.detailcraft.72).** `cc_detail::frame_solve` adds `subdivide` (collinear pieces, internal
+  nodes, load splitting, end releases kept), `second_order_set` (prepare with axial → runSet → update mean end tension,
+  convergence 1e-6, second-order-unstable), `second_order_mapped` (u/reactions/ends per original member, member-axis
+  stations in second.sub, amplification), and solveFrame's secondOrder path with segments/maxIter/tol and secondOrder
+  output. 1 test against node oracle (cantilever with 1000 N lateral + -100000 N axial: 2 iterations, converged,
+  amplification 1.007004640680049, u 0.3367007408969408 / -0.22222222222222224 / 0.00012631545630174183, ends 100000 /
+  4033670.074089704, sub length 5). Open: prepareShell/plate solve.
+- **D75, app/fem stories (FP14.detailcraft.73).** `cc_detail::fem_stories` ports `masses_from_cases` (node forces, plate area
+  loads via quad area/normal, member point/udl projected vertical share → lumped t at nodes), `stories_of` (held base,
+  diaphragms or free-node levels, probes at x/y/diagonal extremes, xc/yc, h), `floor_motion`, `drift_vector`, `probe_count`
+  and `drift_rows`. 1 test against node oracle. Open: app/fem model assemblies, dynamics, shell, pushover.
+- **D78, plate/floor hybrid solve (FP14.detailcraft.76).** `cc_detail::plate_solve` ports `prepareShell` (member and
+  plate elements, plate-material ν check and warp warning, support holds/springs, rigid-diaphragm master–slave map with
+  support/empty warnings, idle translational dofs and rotation springs, RCM numbering, floor master unknowns, skyline
+  assembly and in-place Cholesky with mechanism naming), `runShellSet` (area loads and plate self-weight, mechanism
+  checks, solve, member end forces/reactions, plate resultants and `plateU`, rigid-floor masters, applied/reacted),
+  `combineShell`, `plateCentre` and `plateNodeResults` (same-axes groups, Gauss extrapolation on interiors and a
+  least-squares patch plane on edges). `frame_solve::prepare`/`run_set` dispatch to the shell path, and `solveFrame`
+  warns `second-order-plates` and stays first order when plates/diaphragms are present. `PlateEl` now round-trips its
+  thickness in the JS-shaped JSON. 2 tests against node oracle values (frame+diaphragm+plate with area load and
+  self-weight; plate-only cantilever slab with real resultants, reactions and smoothed node values). Open: frame-solve
+  `combine`/`combineShell` wrapper, plate-mesh draw/preview and model/command/UI integration.
+- **D77, plate shell element (FP14.detailcraft.75).** `cc_detail::plate_fem` ports `plate.js`: `plate_axes` (mean plane,
+  normal, axes choice, corner order, warp and area), `plate_stiffness` (Mindlin–Reissner bending, MITC4 assumed shear
+  at the edge midpoints, Taylor incompatible-mode membrane condensed per element, 24×24 local and global matrices),
+  `to_local`, `plate_resultants` (Nx/Ny/Nxy/Mx/My/Mxy/Qx/Qy at a point), `plate_gauss_resultants`, `extrapolate`,
+  `gauss_points` and `corner_areas`. 2 tests against node oracle values (flat 1000×700 slab; distorted warped quad).
+  Open: `prepareShell`/`runShellSet`/`solveSky` and the plate/floors solve path, plate result fields and UI.
+- **D76, app/fem plastic hinge capacity (FP14.detailcraft.74).** `cc_detail::fem_hinge` ports `rects_area`, `rects_moment` (bisection on
+  the neutral axis), `plastic_of` (I strong/weak rectangles, rect; 257-point uniaxial M(N) tables, Np/Mpy0/Mpz0, strong axis
+  choice) and `gauge` (yield function μ and gradients). 1 test against node oracle (I: Np 3477600, Mpy0 540739200, Mpz0
+  113574000, at(100000) values; rect: Np 5040000, Mpy0 756000000, Mpz0 378000000; gauge μ 0.10412146603129821).
+  Open: rectBiaxial and the app/fem model/shell/dynamics/pushover.
+- **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
+  analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
+  erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
+  view, USD, workspace/shell, undo hook/report, shared live/classroom/presence).
 
 - **The PRO-cad1 style in every app (FP14.96).** Under PRO-cad1 (what the SerenityOS program starts with) a DWG or
   DXF opens for editing, with the layout's title bar, ribbon, options line and view bar, from every way in: a file
@@ -203,7 +2348,1476 @@ commands ask on the command line: none of 0.14.0's new dialogs and panels is bui
   font picker, the plot additions (several model windows in one PDF, JPG / BMP / TIFF), the Conceptual visual style,
   UCS on a face, LISP's new functions, and the other seven apps' own 0.13 and 0.14 changes.
 
+- **ModelCraft forward-port (FP14.modelcraft.1, 0.14.0).** Landed: building class and status on placements (`ifcClass`
+  / `ifcStatus` in the model file, cleaned on load, saved only when set), the IFC4 classed-element export with Status in
+  the common property set, measured BaseQuantities and folder flattening (`cc_io_m3d::ifc::export_ifc_report`), the
+  model report by tag/material/component with CSV (`cc_m3d::report`), and the commands `model.edit=class:…`,
+  `model.edit=report:<by>[|count]`, `model.report`; lang keys `bc.*` and `mrep.*` in en and es-MX. Entity info's Building class and Status pickers are in (FP14.modelcraft.7:
+  `bclass_picker` in `mcpanels.rs`, one undo step per choice, `bc.*` words, mixed/plain/none states). The Model report panel is in (FP14.modelcraft.9: `mcmodelreport.rs`, `model.edit=model-report` and report-* actions,
+  scope buttons, grouping, hidden toggle, table, click a line to select, Copy and Save as CSV, following the model
+  each frame; tests in the module). The IFC export now prints the class-counts line (`bc.export` with `bc.count.*` words and generic elements;
+  FP14.modelcraft.16, `mcact::ifc_export_message`). Open in this slice: the IFC export dialog itself; the headless
+  `model.edit=report:<by>` text form remains. The rest of the ModelCraft 0.14.0 delta (NURBS, meshes, nodes/flow, USD/ACIS/IFC/3DM link/EXR/raster, render
+  engines/rt, print tools and cut lists, live/XR/animation, hand-offs, variables, wrap, weld, freehand, set-face-angle,
+  shapes, swept solid, contours, match-photo, paint colors, model report panel, my-objects, split-view, unit prefs,
+  workspace/viewports) is planned in [forward-port-modelcraft-0.14.md](forward-port-modelcraft-0.14.md).
+- **ModelCraft variables and lencalc (FP14.modelcraft.12, 0.14.0).** `cc_m3d::lencalc` ports `lencalc.js` (tokenizer
+  with lengths' own dashes/slashes, Unicode names, functions abs/round/ceil/floor, refusal codes and positions,
+  `nameKey`), and `cc_m3d::variables` ports `variables.js` (clean/name rules, evalAll dependency order and loop chains
+  without recursion, lookup, closest spelling, usedIn, add/set/rename/remove/importRows, CSV); the Model carries the
+  optional `variables` key saved/cleaned/loaded/reset and undo snapshots include it; `cc_m3d_tools::units` `parseLength`
+  and `parseValue` take arithmetic and names (plus km/um/yd/mi/mil suffixes), the value box and ModelCraft length fields
+  read the open model's variables, and `mcvars.rs` is the Variables panel (`model.edit=variables`, `vars-add`,
+  `vars-rename`, `vars-set`, `vars-delete`, `vars-copy`, `vars-paste-*`, results and status, module test; JS
+  `test-variables.mjs` ported). FP14.modelcraft.15 adds value-box name completion (Tab and a clickable list; not after a unit) and the panel's Last used
+  column. Open: per-field name completion outside the value box, the computed-result preview before Enter, and the shared
+  unit table / unit preferences (later slice).
+- **ModelCraft wood joint seat (FP14.modelcraft.39, 0.13 MW.106).** `cc_m3d::woodjoint::find_seat` ports the seat half of
+  `wood-joint.js`: bounds/eps, flat sides (coplanar connected triangle groups, edge-companded components, loop boundary),
+  the candidate seat pairs (opposed normals, same plane, outline inside the host), the touching/ambiguous/swap rules,
+  the frame (v up; a turned rectangle takes its longest edge as u) and the refusal codes apart / not-flat / overlap /
+  open / no-swap; `SeatOps::overlap_volume` through `ManifoldBool`; the JS findSeat assertions ported in
+  `io-m3d/tests/wood_joint_seat.rs` (rail/leg, swap no-swap, equal boards tie, shelf/side, apart/overlap/open, turned
+  30° far from origin). FP14.modelcraft.40 adds `jointSolids` in `io-m3d/src/woodjoint_solid.rs`: seat inset by the shoulders (rect; non-rect
+  shoulders need a CrossSection offset that this kernel does not have yet), tongue prism, thickness probe, through/gap/
+  bottom-gap pocket, tongue added and pocket cut, split test by decompose_count, added/removed stats; JS assertions
+  ported in `io-m3d/tests/wood_joint_solid.rs`. FP14.modelcraft.41 adds the Wood joint dialog in `mcwoodjoint.rs` (`model.edit=woodjoint`, `wood-joint`,
+  woodjoint-swap, woodjoint-cancel, woodjoint-make): the pair check (two selected solids, seat found), start figures
+  from the seat and the thickness probe, kind/shoulders/length/depth/through/gap/bottom-gap fields, stats line,
+  refusals, Swap, and replacing both boards by new group definitions in one undo step. FP14.modelcraft.43 adds the side picture (host/tongue rectangles, tenon and pocket in the seat frame). Open:
+  non-rect shoulders.
+- **ModelCraft vase body and sections (FP14.modelcraft.33, 0.13 MW.101).** `cc_m3d::vase` ports the base of
+  `vase-solid.js`: BODIES/SECTIONS/PATTERNS, max_rows (triangle limit), the monotone cubic body profile with
+  Fritsch–Carlson controls, drawn profiles (3–12 points, clamped/held at wall + 1), the width/rows sampling, the
+  cross-sections round/polygon/star/wave/outline (with the twice-crossed outline refusal) and offset_ring mitres; the
+  JS body/section assertions are ported in `m3d/tests/vase.rs`. FP14.modelcraft.34 adds drain-hole planning (`normalize_holes` current and old forms, `plan_holes` middle hole,
+  ring from the start angle at the circle radius, left-out reasons edge/middle/neighbour, 25-hole limit; assertions in
+  `m3d/tests/vase.rs`). FP14.modelcraft.35 adds `vase_solid` (profile sampling, patterns ribs/rings/diamond, twist, foot bevel/recess, hollow inner rings with slope-corrected wall, thinnest measured against the outer skin, overhang, drain holes planned and cut through BoolOps, stats/rings; base mesh cases and refusals in `m3d/tests/vase.rs`). FP14.modelcraft.36 adds `saucer_solid` (gap wider than the foot, wall/floor/rim, inner/innerTop rings) and `lid_solid`
+  (lip inside the mouth, plate, cap, optional knob, solid-vase refusal); assertions in `m3d/tests/vase.rs`. FP14.modelcraft.37 adds the hole-cut CSG assertions with ManifoldBool (`io-m3d/tests/vase_csg.rs`): three holes
+  dropping the volume, middle + ring layouts and start angle, neighbour/middle/edge left-outs, old forms equal, plan-only
+  unchanged, no-ops cut refusal and the 25-hole/nothing-fits refusals. FP14.modelcraft.42 ports the remaining small vase mesh assertions (twist mouth ring, star mouth/thinnest/wall, ribs/rings/diamond closed, star and plain lids) into `m3d/tests/vase.rs`. FP14.modelcraft.48 adds the vase dialog drawn-profile text entry (points as fraction:radius pairs) and Pick outline (a
+  selected face outer loop in mm, setting the section to outline). FP14.modelcraft.55 adds the drawn-profile canvas editor (the profile polyline and its points; drag a point, endpoints
+  fixed at f=0/1, double-click removes a point above 3; the text field follows). FP14.modelcraft.56 adds a click on the profile line to insert a point between its two sorted neighbours (within
+  12 px, up to 12 points). Open: the turnable vase preview. Settings are kept in `modelcraft.extras` (FP14.modelcraft.57).
+- **ModelCraft picture frame base (FP14.modelcraft.28, 0.14 MW.463).** `cc_m3d::pictureframe` ports the base of
+  `picture-frame-solid.js`: the nine profiles, `section_of` (rabbet, edge treatments square/chamfer/round/bead/step,
+  overhang flattening at maxOverhang, self-crossing refusal, overhang angle/bridge), the outline family (rect, rounded,
+  arch, oval with ring offsets), `frame_solid` (skin, extent, volume, triangle cap, stats) and `paper_size` /
+  `simple_polygon`; the base part of the JS test ported (all 180 profile×outline×edge frames closed, flat volume and
+  opening, ogee/scoop flags, oval/arch sizes, refusals). FP14.modelcraft.29 adds the turn tabs and the keyhole hang through `frame_solid_ops` and `BoolOps` (spots, prism/cylinder
+  cutters, tab_spots; CSG test in `io-m3d/tests/pictureframe_csg.rs`). FP14.modelcraft.30 adds `split_frame` (four pieces with pegs and sockets, cut/join through `BoolOps`, the JS split
+  test ported in `io-m3d/tests/pictureframe_split.rs` for all four outlines). FP14.modelcraft.32 adds the Picture frame dialog in `mcpframe.rs` (`model.edit=picture-frame`, pframe,
+  pframe-cancel, pframe-make): fields, size/warning lines, refusals, frame or four split pieces placed in one undo step.
+  Open: the turnable preview canvas and localStorage settings.
+- **ModelCraft grid bin/baseplate layout (FP14.modelcraft.25, 0.13 MW.102).** `cc_m3d::gridbin` ports the pure layout
+  half of `grid-bin-solid.js`: GRID (42 mm pitch, foot/socket/lip profiles, margins, limits), cleanFit (clamped copies,
+  invalid values take defaults), ringPts/ring_rings, footHalf/footLevels/footRing, socketHalf/socketLevels/socketRing,
+  lipHalf, fitClearances, loft skins, volume and extent; the table/ring/clearance assertions of the JS test ported.
+  FP14.modelcraft.26 adds split_cells, margin_of, prism_yz, hole_skin, plate_hole, dove and cell_cut (the pure cutters and
+  split rules, closed-skin checks in the test). FP14.modelcraft.27 adds `bin_solid` and `baseplate_solids` (join/cut through the `BoolOps` trait; the app wrapper
+  `io_m3d::gridbin_bool::ManifoldBool` on the manifold kernel), with stats, the JS refusal codes as message prefixes, bins
+  (lip/scoop/shelf/compartments/holes), baseplates (floor, holes, margins, bed splitting, tabs/sockets) and the CSG half of
+  the JS test in `io-m3d/tests/gridbin_solid.rs`. FP14.modelcraft.31 adds the Grid bin and baseplate dialog in `mcgridbin.rs` (`model.edit=gridbin`, gridbin-cancel,
+  gridbin-make): kinds bin/open/plate, fields and Fit page, size/pieces lines and refusal text, ManifoldBool build,
+  each solid placed in one undo step (group defs via mesh_def, mesh over the group cap), selection of the placed parts.
+  Open: the turnable preview and plan canvases, saved settings in localStorage, per-piece bed option, and a few JS test
+  assertions (union overlap checks, 12×12 size-limit case).
+- **ModelCraft Shapes shelf recipes (FP14.modelcraft.22, 0.14.0 / MW.445).** `cc_m3d::shapeshelf` ports lane 1 of
+  `shapes-shelf.js`: 42 recipes in the basic/flat/building groups (extrude/revolve/frame/stepped forms with arcs and
+  rounded rectangles), each with its sizes, limits and defaults; `clamp_sizes`, `make_shape`, `solid_check` (opposite
+  shared edges, outward volume, finite corners, no collapsed faces); the JS lane-1 test ported in
+  `m3d/tests/shapeshelf.rs`. `cc_m3d::shapesplace` is in (FP14.modelcraft.23: shape_mesh, place_matrix, icon_faces, typed_sizes, lane-2 test).
+  `cc_m3d::shapesextra` is in (FP14.modelcraft.24: LETTERS/LETTER_SIZES, STARTERS start_parts/start_solid, hull2, My shapes
+  load/keep/rename/delete with clean names, clip checks, 1.5 MB cap and 60 kept; lane-3 test). FP14.modelcraft.44 adds the Shapes shelf panel in `mcshapes.rs` (`model.edit=shapes`, shapes-pick, shapes-cancel,
+  shapes-insert): groups and search, the recipe list, the sizes of the chosen recipe (typed lengths/ratios/counts),
+  Insert at the view middle via `make_shape`/`place_matrix` with a group definition in one undo step. FP14.modelcraft.45 adds the Shapes tool in `cc_m3d_tools` (click on the ground or a face, standing along the face
+  normal, snapping, overlay marker/tip, the chosen recipe and sizes from the panel, one undo step and selection; palette
+  and toolbar entry, `sh.*` catalog strings, click test). FP14.modelcraft.46 adds letters (A-Z, 0-9 with height/depth sizes) and the five starter models to the shelf panel;
+  Insert places a letter solid through text3d.text_def or a starter as a group of its mesh parts. FP14.modelcraft.47 adds tool placement of letters (text3d.text_def, bbox centred on the click) and starters (a group of
+  their parts) through Tools::shapes_kind/shapes_letter/shapes_start fed by the panel; the tool test covers box,
+  nameTag and letter A. FP14.modelcraft.49 adds the icon pictures: each recipe and starter tile draws its icon_faces in a 52 px clickable box with the
+  selected border, and the letters are larger buttons. FP14.modelcraft.50 adds My shapes in the shelf panel with a session store (SessionMine: the shapesextra My shapes
+  model): Keep selection copies the selected placements (copy_clip) under a name, the My shapes tab lists them, Insert
+  pastes the clip at the view middle with its box centred (paste_clip) in one undo step, delete removes one. FP14.modelcraft.51 adds rename (`shapes-mine-rename`, the name field with the ✎ button) and tool placement of kept shapes
+  (Tools::shapes_mine/set_shapes_mine; the Shapes tool pastes the clip at the click with its box centred, one undo step,
+  sh.placed; tool test covers box/starter/letter/kept shape). FP14.modelcraft.58 adds drag from the Shapes shelf for recipe and starter tiles (drag starts, tool state set, switch to the Shapes tool, drop in the view runs the Shapes tool at the drop point, then the previous tool returns). FP14.modelcraft.59 adds drag for letters (letter tiles) and kept shapes (⠿ handle) through the same drag/drop path. My shapes are kept in `modelcraft.extras` (FP14.modelcraft.57).
+- **ModelCraft set face angle (FP14.modelcraft.19, 0.14.0 / MW.505).** `cc_m3d::faceangle` ports `face-angle.js`:
+  `parseAngle` (degrees, rise:run, percent, signed change), `angleFromLevel`, `hingeOffer`, `faceAnglePlan` /
+  `setFaceAngle` (turned plane meets each corner's neighbor planes, coplanar-merge refusal, flat/curved/hinge checks,
+  vanish/inside-out/edge-lost/self/solid-crossing checks, no change on refusal) with the JS `face-angle-test.mjs`
+  ported in `m3d/tests/faceangle.rs` (house and box known answers, refusals). The `FaceAngleTool` is in (FP14.modelcraft.20: pick face/hinge, pointer turn preview, typed values via the new
+  ToolImpl::raw_value hook before the length parser, one undo step, refusal messages, palette row, tool test). FP14.modelcraft.21 adds the Set face angle (and Freehand) toolbar entries in the Modify group.
+- **ModelCraft cut list (FP14.modelcraft.17, 0.14.0).** `cc_m3d::cutlist` ports `cut-list.js` and `lumber-sizes.js`:
+  the 17 named softwood sizes and tolerance, `read_parts` (own-axis boxes with scale, folders, Look inside levels,
+  hidden placements/tags, flat/empty/loose counts, material by painted area, 100,000-part cut), `group_parts`,
+  `cut_report` (boards/sheets, nominal vs measured board feet, stock sticks first-fit and over-length, sheet buying by
+  area with too-big count, waste, prices, per-material totals), `cut_csv` (BOM/CRLF/formula quoting/tab) and the text
+  helpers; `test-variables`-style port in `m3d/tests/cutlist.rs` from `cut-list-test.mjs`. The Cut list panel is in (FP14.modelcraft.18: `mccutlist.rs`, `model.edit=cut-list`/cutl-* actions, scope,
+  settings form, tables/notes, row click selects parts, Copy TSV, Save CSV, Place in model as 3D text, module test). Open:
+  settings are kept for the session only (the JS stores them under the model file's `addons.cutlist`).
+- **ModelCraft convex hull (FP14.modelcraft.3, 0.13/0.14.0).** `cc_m3d::hull` ports `convex-hull.js` (`hullTris`, `boxTris`,
+  welding, tetrahedron start, horizon repair, coplanar normal merge and fan, `MAX_POINTS = 400000`, stats and the
+  `empty|point|line|flat|too-many|degenerate` refusals; test ported from `convex-hull.mjs`). Landed also in FP14.modelcraft.8: `cc_m3d::wrap` (`collect_points`, `placement_tris`, `place_wrapped`) and the
+  `mcwrap.rs` dialog (`model.edit=wrap`, `wrap-apply:{shape,margin,keep}`, `wrap-cancel`) with preview line; the result
+  is always a face group (the kernel has no mesh object; the JS mesh fallback above 100,000 triangles / 20,000 faces is
+  refused). Open: the Wrap toolbar/menu row and the JS mesh fallback.
+- **ModelCraft freehand fitting (FP14.modelcraft.4, 0.14.0).** `cc_m3d::freehand` ports `freehand.js` (`fitStroke`,
+  `smoothingTol`, `planeBasis`, `fitCircle`, `curvePolyline`, `strokeError`, `interiorPoint`, `cleanSettings`; test
+  ported from `test-modelcraft-freehand.mjs`). Landed also in FP14.modelcraft.11: `FreehandTool` in `cc_m3d_tools` (press/drag stroke fitted and placed, line/circle/closed or open curve, closed face selected, JS messages; palette row). The options panel (Smoothing / Pull up after drawing / Snap editing `Tools::freehand`) and the Pull up hand-off to
+  Push/Pull are in (FP14.modelcraft.14; test draws a closed stroke with Pull up and checks Push/Pull is busy). Open: the
+  options are not persisted to settings/localStorage yet.
+- **ModelCraft Weld edges / Explode curve (FP14.modelcraft.5, 0.14.0).** `cc_m3d::weld` ports `soften-weld.js`'s
+  `weldEdges` and `explodeCurves` (touching whole curves, end-to-end chains and rings, branch points left alone,
+  already/single counts, curve ids from the definition counter, spline pruning; tests from `soften-weld.mjs`). Open:
+  `softenTargets` / `softenPrep` / `softenPlan` / `shadowDefs` / `writeSoften` (the Soften edges panel) and their
+  commands.
+- **ModelCraft help and catalogs (FP14.modelcraft.2, 0.14.0).** `studio/ui-egui/help/modelcraft/` has ModelCraft
+  0.14.0's 110 English help topics (61 new, 49 brought to the 0.14.0 text; `help_files.rs` compiled in), and
+  `assets/lang/modelcraft/{en,es-MX}.json` carry the keys 0.14.0 adds over 0.5 (en 8,843 keys, es-MX 7,679) with 0.5
+  values kept and `bc.*` / `mrep.*` Spanish authored here. Open: translated help (the JS repo's language subfolders
+  were not in this checkout; the port's help is English only, as at 0.5).
+### BimCraft (forward-port-bimcraft-0.14.md)
+
+The app's own 0.12.1/0.14.0 forward-port is a separate plan: [forward-port-bimcraft-0.14.md](forward-port-bimcraft-0.14.md).
+Landed engine slices, each with ported/Node-oracle tests in `cc-bim`: **B1 shared units** (`unit_table`, `unit_prefs`;
+69-row table, convert/parse/format, preferences), **B2 number by rule** (`number_rules`; pattern pieces, ordering,
+planning, keepExisting/sameForLike/taken, cleanRule(s), nearestRooms, gridLabel) with 77 `nr.*` keys en + es-MX,
+**B3 snap core + undo reporter** (`snap_core`, `undo_report`; kinds/ranks, effective(app, studio), parseAngle,
+store helpers, probe/run protocol) with 77 `snap.*` keys en + es-MX, **B4 Studio Live pure helpers**
+(`live_shared`; presence/follow/class-room pure helpers, view bodies, boxes, envelopes) with 53 `live.*` keys en +
+es-MX, **B5** English help topics (`number-by-rule`, `snapping`, `units-on-import`, `curtains-and-blinds`,
+`daylight-factor`, `heating-and-cooling-loads`) registered in the help table, and **B6 curtains and blinds** (`curtains`; document cleaning, choices, rod groups, curtain/blind figures,
+rows) with 62 `cur.*` keys and the `curtains-and-blinds` help topic, and **B7 snap feature points** (`snap_feats`;
+column/opening/beam/floor/line/arc points with straight and curved wall geometry), and **B8 daylight factor core**
+(`daylight`; exact section sky angle, mean reflectance, average DF, bands, window facing) with 91 `day.*` keys and
+the `daylight-factor` help topic, and **B9 daylight sky and VSC** (`daylight_sky`; sky profiles, VSC, sky fraction,
+obstruction angle, clear-sky model, BRE table, IRC), and **B10 energy loads/envelope** (`energy`; `kindOf`, `facingOf`,
+`uFromR`, `degreeDaysCsv`, `loads`, `envelopeRows`/`envelopeTotals`) with 94 `energy.*` keys and the
+`heating-and-cooling-loads` help topic, **B11 full catalog overlay** (all 16,170 missing 0.14.0 keys in
+`assets/lang/bimcraft/{en,es-MX}.json`), **B12 all 231 English help topics** registered in the help table, and **B13
+MEP pipe specifications** (`pipe_specs`; spec cleaning, JSON/CSV, registry, 13 starter specs) and **B14 MEP duct
+sizing** (`mep_sizing`; Colebrook friction, equivalents, equal-friction section sizing and losses) and **B15 MEP
+fixtures/inline/network/carriers** (`mep_fixtures`, `mep_inline`, `mep_network`, `mep_carrier`; fixture table, inline
+component lengths, network graph/tree/loads/path, conduit/tray fill, cable routing/schedule and CSV parsing) and
+**B16 MEP spools** (`mep_spools`; part spans, spool planning/cuts/breaks, spool ids, duct cut list) and **B17 solar
+sun/PV strings** (`sun`, `pv_sun`, `pv_string`; NOAA sun position, irradiance day, POA, string window/design) and
+**B18 development appraisal** (`appraisal`; figures, sums, areas, rates CSV, report rows/CSV) and **B19 structure ASCE
+7** (`frame_asce7`; ELF seismic loads/storey forces, floor cases, drift check, LRFD/ASD combinations) and **B20 wiring
+helpers** (`display_units`, `number_rules_model`, `curtains_model`; display formatting/localizing, mark plans, saved
+rules JSON, curtains pset text) and **B21 electrical wire** (`elec_wire`; resistance, current, drop/chain, sizes,
+ampacity table, pickSize), **B22 MEP flow** (`mep_flow`; water/duct hydraulic network analysis) and **B23 climate/electrical loads** (`climate`,
+`elec_loads`; scenario parsing/future flood, room load allocation by circuit), **B24 carbon factors** (`carbon_factors`;
+starter factors, row cleaning/merge, JSON/CSV tables, keyword matching) and **B25 carbon engine** (`carbon`;
+calcCarbon aggregates, problems, CSV), **B26 carbon model core/daylight** (`carbon_model`; mesh/records/settings/
+floor-area/carbon model; `daylight_bim`; ADF results and CSV) and **B27 MEP port connections** (`mep_connections`; size
+mismatch, port systems, connected pairs), **B28 carbon IFC reader/writer** (`carbon_ifc`; readElements traversal, material
+layer shares, settings/floor-area reads, Carbon settings/element factor pset writes, calcCarbonModel/carbonTotal
+wrappers); **B30 energy U-values** (`energy_bim`; lambda table, U-values model read, uOp pset write/remove) and **B31 electrical devices** (`res_elec`;
+device table, Electrical pset read, readDevices, DeviceIn conversion); **B32 daylight geometry** (`daylight_bim`;
+bbox/area/closest/nearest/facing helpers for gatherRooms); **B33 daylight gatherRooms** (`daylight_ifc`; product triangles,
+room/window assignment, sky angle); daylight_ifc. Open: daylight setup panels/commands; **B34 energy gatherEnergy** (`energy_gather`; ray walk, part exposures,
+window/door sizing, room area/volume) and **B35 energy setup/command** (`energy_setup`; saved inputs/limits/lambdas,
+setEnergyInputs, R display, gatherEnergy→uValues→loads command); **B36 daylight/carbon panels** (`daylight_setup`,
+`carbon_panel`; daylight inputs/CSV/sky profiles, carbon state/check/import/export commands); **B37 MEP equipment** (`mep_equipment`; 15-kind catalog, typed values,
+build outlines/ports, portsAt) and **B38 OEM families** (`mep_oem`; family cleaning/registry, mesh box/hull, inline frame,
+size fits, family library item); **B39 OEM model read/write** (`mep_oem`; family index/F_ psets, revision, remove); **B40 equipmentItem** (`mep_equipment`; solids/mesh/plan/LibraryCraft JSON); **B41 equipment read/schedule** (`mep_equipment`; pset read, schedule rows); **B42 equipment ports** (`mep_equipment`; writePorts/portsOfElement, port psets/relations); **B43 equipment types/sets/remove** (`mep_equipment`; type sharing,
+drop-unused, pset write, removeEquipment); **B44 equipment placement** (`draw::place::Placer::place_equipment_item`); **B45 equipment change**; **B46 MEP systems** (`mep_systems`; systemFor/assignSystems); **B47 kind replacement**; **B48 wind/seismic values** (`wind_seismic_asce7`); **B49 steel stair shape** (`steel_stair`; rules/defaults/clean/solve); **B50 pipe/tube tables** (`pipe_tables`); **B51 BR/ACR tables and pipes wrapper** (`mep_pipes`); **B52 ports/pairs/port checks** (`mep_ports`; readPorts, connectedPairs, checkConnections port half); **B53 run following** (`mep_follow`); **B54 orthogonal router** (`mep_route`); **B55 network router** (`mep_route_network`; routeNetwork, tees, main pieces, branches); **B56 MEP reroute** (`mep_reroute`; networkOf/openEnds, planReroute with variants, kept sizes and old-run assignment, layout callback). Open: the UI dialogs/panels and storage/event wiring for these engines,
+`curtains-model.js` (IFC pset), `snapPoint`/`model-tools.js` integration, writing number-rule marks into the model,
+`gatherRooms`/`daylightCsv`/solar-day/grid and `gatherEnergy`/`uValues` model walks, class-room crypto/ClassStore, and
+every remaining measured feature of BimCraft's 0.12.1/0.14.0 releases listed in the plan (MEP, electrical, solar PV,
+energy/climate, structure, architecture, documentation, scans, links, georeferencing, USD/Collada/FBX,
+people/acoustics/furniture/planting, the 0.14 additions, shared `my-objects`/`split-view`/`shell-mount`/`workspace`/
+`viewports`/`usd`). The English help and language catalogs are in; the remaining engines/UI are not.
+## CivilCraft against 0.12.1 and 0.14.0
+
+The plan is [forward-port-civilcraft-0.14.md](forward-port-civilcraft-0.14.md). CivilCraft's catch-up from its 0.5
+baseline is listed here.
+
+- **Building masses and zoning limits (FP14.civilcraft.1).** `cc_civil::massing` (massing.js function for function:
+  cleanMass, massArea/Gfa/Height, centroid, groundUnder with the grid samples and cell area, baseLevel/baseVolumes,
+  levels, setHeight, ear-clipping triangulate, massMesh, planItems) and `cc_civil::zoning` (zoning.js: cleanZone,
+  lotRing with arcs as chords, courseSetbacks with the opposite-rear rule, envelope through offsetFeature or the
+  per-edge `mitreInset` of `sitelines/sitelines.js`, allowedHeight with the sky plane and cap, insideArea by
+  Sutherland–Hodgman, checkMasses), with the 0.14.0 catalog `assets/lang/civilcraft/0.14.0/{en,es-MX}.json` laid over
+  the frozen 0.5 catalog in `cc_civil::i18n`. Masses and zoning travel in `civilcraft.json` (`masses`, `zoning`,
+  written only when non-empty; ids from seq). Commands `civil.mass` / `civil.zone` (JSON params: add / remove / set,
+  set / remove / check), script ops `mass.*` / `zone.*` for the parity harness, and a Building masses / Zoning block in
+  the left panel. Ported tests: `apps/civilcraft/civil/tests/massing.rs`, 6 tests from the JS test's massing and
+  zoning sections (ground on a plane, the three bases, mesh areas, project file, envelopes, concave L, round lot,
+  sky plane, FAR / coverage, untrusted input). Open: the massing and zoning dialogs, drawing masses / envelopes on
+  the plan, selecting a mass on the plan, the 3D scene panels (`site3d` masses mesh, roof, floor lines and picking),
+  push/pull by grip, shaped faces, IFC out and the massing-options editor.
+
+- **Survey check and levels (FP14.civilcraft.2).** `cc_civil::survey` (survey.js, CivilCraft's copy of `lib/survey`:
+  plainText, levelFromText, surveyLevels over the drawing model's TEXT/MTEXT and block attributes with the layer/tag
+  rules, checkSurvey with its units / CRS / far-origin / flat-contour / level-outlier / duplicate issues and stats,
+  toProblems rows with the English source texts, fileKey and the remembered tag over a plain map) with tests from node
+  runs of the 0.14.0 module (`apps/civilcraft/civil/tests/survey.rs`). Script ops `survey.*`, command `civil.survey`
+  (level, text, levels, check), tested through the command. Open: the survey check is not yet run automatically when
+  a DWG/DXF is read in the window (`civil.cad`): the levels a drawing carries are not added to the project there, the
+  remembered attribute tag is not stored in the UI's prefs, and the text-input part of `textin.js` (4 MB parts read as
+  chunks, `decodePartsAsync`, `linesOf`, `readJsonFile`) is not ported (the Rust readers already stream bytes).
+
+- **Units: the shared table and preferences (FP14.civilcraft.3).** `cc_civil::unit_table` is CivilCraft 0.14.0's copy of
+  `lib/units/unit-table.js` (its 69 rows of kinds, exact fractions, marks, $INSUNITS codes, sources; convert, toBase /
+  fromBase, unitOfMark, readNumber, parse / parseTo with feet-inches, degrees-minutes-seconds and slope forms, format
+  with ft-in / dms / H:V / rise:run, byInsunits / insunitsOf, unitName through the catalog or the mark) and
+  `cc_civil::unit_prefs` is `unit-prefs.js`'s pure model over the host's prefs JSON (cleanPrefs, unitsOn, isOn, starOf,
+  setOn, setStar, resetUnits, choices, defaultUnit, optionText). `civil.units` answers conversions, parsing, formatting
+  and facts from the command line; `unit.*` script ops cover both modules; 3 tests use node runs of the 0.14.0 modules
+  (`apps/civilcraft/civil/tests/units.rs`). Open: Settings › General › Units (`unit-settings.js` and the `<select>`
+  helpers `fillSelect` / `limitSelect`, the `cc-units` storage and `cc-units-change` event) is not built, no unit
+  dropdown in CivilCraft reads the preferences yet, and `formatted as a display unit` (`display-units.js`) is not ported.
+
+- **Terrain from contours (FP14.civilcraft.7).** `cc_civil::ground_surface` is `ground-surface.js` (0.8 SU.911): levels of
+  contour lines (`levelOf`, `assignPick`, `assignTyped`), the contour checks with the exact crossing, duplicate,
+  off-grid and same-level rules (`checkContours`), Douglas–Peucker simplification (`simplifyLine`), two-point placement
+  (`placeByTwoPoints`), flat-triangle fixing with the neighbour slope (`fixFlatTriangles`), the builder with thinning and
+  the flat fix (`buildGround`, a minimal `Thinner` with its three modes — the io-civil `thin.rs` Thinner is not reachable
+  from L2) and `groundFromContours` with drop-crossing. `surface.flatFix` is read from the project file and `eg()` builds
+  the ground through `buildGround` when it is set; `ground.*` script ops and `civil.ground` (level, check, contours and
+  build as the project's TIN, simplify, place) with 3 tests from the JS test's levels / checks / simplify / placement /
+  contours→surface / ridge-hill flat-fix sections (`apps/civilcraft/civil/tests/ground.rs`). Open: the ground dialog
+  (`ground-ui.js`: picking levels interactively, the two-point placement UI), `ground-classify.js` (ground from a point
+  cloud) and `thin.js`'s class/region coverage and grid-step helpers, the drone-cloud LAS test section, and the
+  contour smoothing (`contour-smooth.js`) / `contoursFromObjects` additions.
+
+- **Terrain filters and template regions (FP14.civilcraft.8).** `cc_civil::terrain_filters` is `terrain-filters.js` (0.12
+  CV.6, 0.13 FX.778): cleaned match / filter records, tag and name contains / exact, elevation bounds, box and closed-line
+  areas, design-object selection by kind / name / id / ticked ids, `matchLine` (construction lines excluded),
+  `matchingIds`, `matchingObjects`, `newMembers`, `describeMatch`, `addByFilters` / `updateTerrain` over the state JSON
+  (held boundary and holes, `use: 'eg'` lines turned `'off'`, remembered filters, per-filter counts), `exportFilters` /
+  `importFilters` (name dedupe, dropped line areas, 200 cap). `cc_civil::terrain_regions` is `terrain-regions.js` (0.13
+  FX.779): `ttShapes`, `cleanShapes`, `makeRegion`, `regionHas`, `regionBounds`, `regionOutlines`, `regionSpans` with
+  span merge / minus. Feature lines now carry `tag` and `construction` (`featureline.rs`, cleaned and saved), the project
+  file holds and reads `terrainFilters` (ids `tf<n>`, duplicates and missing ids made new), `tf.*` / `treg.*` script ops,
+  `civil.terrainfilter` (set, remove, match against the project's feature lines, list) and 3 tests from the JS test's
+  CV.6 section plus hand-worked region cases (`apps/civilcraft/civil/tests/terrain_filters.rs`). Open: the terrain itself
+  (`terrains.js`, `cleanTerrain` / `p.terrainBuilt`, state `terrains` in a file), the filters' UI list and editor, the
+  design-object list (`designObjects`, terrain-objects.js) and `terrain-regions`' use by templates and sections.
+
+- **Editing the existing ground (FP14.civilcraft.9).** `cc_civil::surface_edit` is `surface-edit.js` (0.13.1 s-2582):
+  the boundary (`isSimple`, `nearestSide`, `insertVertex`, `moveVertex`, `removeVertex`), the edit records of a TIN
+  (`cleanEdits`: added / removed point, deleted triangle by its corners, deleted triangles by a line, flipped edge),
+  `triangleAt`, `nearestVertex`, `flipAt` (border / fixed / concave refusals), `crossedBy`, `buildEdited` (removed and
+  added points, triangulated, flips in order, deletions last, dormant edits reported) and `editTin`. The report carries
+  `edits: [{ state, n }]`, `surface.edits` is read from and saved in the project file, `eg()` applies the edits to a
+  point-built ground and to a TIN read from a file. `se.*` script ops, `civil.surfaceedit` (boundary insert / move /
+  remove, append one edit, clear, facts) and 3 tests from the JS test's boundary, edits, TIN and untrusted sections
+  (`apps/civilcraft/civil/tests/surface_edit.rs`). Open: the Edit surface tools in the window (the pick / drag UI and
+  `surface-edit-ui`), the station-offset input of the same JS test (`station-offset.js`, C9), and
+  `se.note.dormant` / `se.note.none-left` words in the 0.14.0 catalog are already there.
+
+- **Extra TIN surfaces (FP14.civilcraft.10).** `cc_civil::extra_surfaces` is `extra-surfaces.js` (civilcraft#6):
+  `cleanTin`, `compactTin`, `cleanSurfaceRef`, `cleanExtraList` (24 surfaces / 5 M points each / 10 M in all, ids `sf<n>`,
+  names cleaned, dropped count), the project API (`extraList`, `addExtraSurfaces` as ONE undo step, `removeExtraSurface`,
+  `renameExtraSurface`, `showExtraSurface`, `useExtraAsGround` — the old ground kept as an extra, from a TIN or from
+  survey points — `extraBuilt`, `extraViews3d`, `extraForExport`, `extraJSON`), `Project.xtins` kept out of the history like
+  `surface.tin` and restored by the undo step, the file's `surfaces` array read (notes `xs.open.dropped`) and written only
+  when there are some. `civil.extrasurface` (add / remove / rename / show / ground / list) and 3 tests from the JS test
+  (project API and file, switching the ground, limits / untrusted files / cleaning). Open: the left-panel list and its
+  buttons, the 3D scene's extra-surface contours and pick, and the LandXML / IFC import and export of extra surfaces (the
+  formats are not ported at 0.14 yet).
+
+- **House platforms and free sections (FP14.civilcraft.11).** `cc_civil::terrain_section` is `terrain-section.js` (0.8
+  SU.957): lineLength, pointAt, locateOn (offset positive to the right), crossing, squareAcross, the exact `cutSection`
+  along a polyline (triangle-edge crossings from the surface grid, line vertices and ends, runs split where the line
+  leaves the surface, breaks), zAt, lowest and flatten. `cc_civil::platform` is `platform.js` (0.8 SU.914):
+  depthMap (same grid cells as the grid method, region polygons and bounds, auto cell and maxCells), depthClasses
+  (nice step, cut / level / fill classes and legend, classOf), spotLevels (extremes marked), planePad, rampPad,
+  cleanSectionLines (untrusted), polylineSpans, freeSection with regions clipped by cut_fill, freeSectionCsv and
+  freeSectionSvg (the 0.14.0 catalog words). `ts.*` / `plat.*` script ops, `civil.platform` (depth with classes, free
+  section with CSV / SVG in the report, plane, ramp) and 4 tests from the JS tests' terrain-section / platform sections
+  (`apps/civilcraft/civil/tests/platform.rs`). Open: the platform dialog and the pad's side walls (`sides.js`, 0.7.1 —
+  the test's walled pad is reproduced as a flat pad TIN), the saved free-section lines in the project file and the
+  platform panel, and the SVG's `also` / `extra` additions from `model-cut.js`.
+
+- **Terrains built from feature lines (FP14.civilcraft.12).** `cc_civil::terrains` is `terrains.js` (0.12 SU.2115):
+  `cleanTerrain` (untrusted: features, points, boundary, holes, filters, objects, use `design`/`existing`/`independent`,
+  on, contours, view3d), `terrainData` (breaklines from stroked feature lines — construction lines left out, missing
+  features and points noted, open lines named), `buildTerrain` (triangulation, exterior boundary, interior holes by
+  triangle centroid, hull outline when no boundary, stats/counts/data), `clipRuns` (exact cuts at the rings with the
+  `back` pull), `terrainDeps`, `terrainBuilt`, `terrainViews3d`. Feature lines gained `stroke` and the flatten / stroking
+  helpers (`featureline::flatten_pts` / `stroked_pts` / `stroke_of`; arc bulges are still not on `Feature`). The project
+  file reads and writes `terrains` (ids `tn<n>` from seq, duplicates/missing made new) and `proposedFrom`; `terrain_objects`
+  has `cleanObjects` and `joinParts`. `tn.*` script ops and `civil.terrains` (set / remove / build / list) with 3 tests
+  from test-civilcraft-terrains.mjs. Open: `terrain-objects.js`'s object parts (`objectPart`, `joinedBuild`, `designObjects` — pads / corridors /
+  feature groups are not ported yet), the filters' Update for terrains, and the UI panel. **Updated by FP14.civilcraft.14:**
+  a design terrain is now a grading item of kind `terrain` in the proposed surface (`terrain_patch` = `piecePatch`:
+  outer region, clipped breaklines, points, hole insets `insetRing`), `terrainContours` / `terrainViews3d` (contours by
+  the display interval) and `terrainTriangleItems` (C-TOPO-TINN plan edges) are in, `grade_deps` includes the terrain
+  deps. **Updated by FP14.civilcraft.26:** feature groups — `cc_civil::feature_groups` is `feature-groups.js` (0.13 FX.777):
+  `cleanGroup` (untrusted: line / point / template members, ids, boundary, name), `membersOf`, `groupAsTerrain`,
+  `groupDeps`, `groupBuilt` (a group is a terrain made of its lines and points — `buildTerrain`), `groupOutline`; the
+  project file reads and writes `featureGroups` (ids `fg<n>` from seq, a repeated id dropped, a missing one made new),
+  `groupDeps` joins `grade_deps`, groups are grading items of kind `group` (one merge item each; `InfoOnly` with
+  proposedFrom terrains), `designObjects` lists groups and `objectPart("group", id)` returns the group's own build, so a
+  terrain can hold a group and the joined/multi-piece grading lays it in; `civil.featuregroup` (`set` / `remove` /
+  `build` / `list`) with a UI command test. Tests from test-civilcraft-groups-1203.mjs: one closed-line group (area 1,600,
+  16 edge points, 14 triangles, flat 102, grading item kind group, fill 3,200 within 25, outline 4 corners, off/undo),
+  a group with a survey point (17 points, 16 triangles, 100 at the middle / 105 half way / 110 on the edge), cleanGroup
+  untrusted rules, no `featureGroups` key when empty, save/reopen, duplicate/missing ids. Open: group merge order / clip
+  (merge modules not ported), feature-template members (`featureTemplates` / `featureTemplateLines` not ported), and
+  merging/clip shapes. **Updated by FP14.civilcraft.25:** corridor alignments are terrain objects:
+  `designObjects` lists corridor alignments (kind `corridor`, id = the alignment id, name = the alignment name) and
+  `objectPart("corridor", id)` builds the alignment / design profile / assembly and calls `corridor_patch` on the
+  existing ground, then builds the object's own surface from the patch (region, points, breaklines) — the same
+  shape/counts/stats path as a pad; `joinedBuild` and the multi-piece terrain grading lay it in. Test from
+  terrains-1203 (straight alignment at 103 with lane 3.5, shoulder 1, cut 2, fill 3, step 5): centreline 103 as the
+  proposed surface, shoulder within 0.03, area in the road + side slopes, terrains-only proposed surface 103 with ground
+  100 away, corridor item kept, terrain off returns the ground. Feature groups remain unported (no feature-groups
+  module / state.featureGroups yet). **Updated by FP14.civilcraft.23:** grading
+  `Patch` now carries `more` pieces and `graded_surface` lays each in (a terrain of two pads is one item with two pieces:
+  the joined build's `parts` are kept on `TerrainBuild`, `terrain_patch` returns the first piece plus the rest in `more`).
+  The terrain filters now work over design objects in the project command: `civil.terrainfilter` `match` reports feature
+  lines and design objects (`matchingObjects`), `add` puts a filter's matches (feature lines and design objects, e.g.
+  pads) into a terrain and remembers the filter, `update` picks up newly matching objects, all in one undo step; 1 test
+  from terrains-1203 (two pads in one terrain: 110 and 108, two parts; terrains-only lays both in with ground between)
+  and a UI command test. **Updated by FP14.civilcraft.24:** the extra pieces' regions are kept — grading `Graded.extra`
+  holds `(item index, region)`, `GradedResult.extra_regions` carries them (JSON `extraRegions`), and `GradedResult::all_regions`
+  returns the items' regions plus the extra pieces' for `volumes`, `sections`, `civil.platform`'s depth map, and the per-item
+  volume now unions the item's own region with its extra regions. Test: the two-pad terrain has one extra region covering
+  the second pad, two regions overall, and its volume item has fill. **Updated by FP14.civilcraft.22:** terrain objects — a terrain
+  made of design objects now has object parts: `designObjects` (pads), `objectPart("pad", id)` (the pad's own `padPatch`
+  surface, built with its boundary; counts/stats/data/object), `joinedBuild` (its own lines + each object as parts joined
+  through `joinParts`), `terrainsOfObject`, `proposedFromTerrains`, `objectsOutsideTerrains`; `terrainBuilt` joins them; a
+  terrain of objects only is not laid in twice in the design-objects mode; with `proposedFrom = 'terrains'` the design
+  objects are grading items worked out but not laid in (`Item::InfoOnly`; `grade_deps` includes `proposedFrom`) and the
+  terrains lay them in (test of `test-civilcraft-terrains-1203.mjs`: a pad 40 × 40 at 110, fill 3:1 → terrain 110 top /
+  105 at (25, 60) / 100 at (10, 60), area 1,600 + 4,800 + corners; lift → 112; terrains-only mode; terrain off → ground;
+  save/reopen; bad data cleaned). Corridors and feature groups as objects and `objectPart` for them are still open.
+  **Updated by FP14.civilcraft.21:** grading `Patch` now carries `holes` and `base_gap`; a terrain
+  patch passes its openings and the old ground's points inside them are kept, its lines are cut at the rings stopping
+  the gap short of the edge (`clip_runs`), and the hole inset ring comes from the base surface. Test: a square terrain at
+  105 with a 20 × 20 opening keeps the old ground 100 inside the opening and 105 around it. **Updated by FP14.civilcraft.19:** `existing`-use terrains are now
+  laid into the existing ground — `existing_terrains` (on, use existing, something of its own), `terrain_own_built`
+  (never design objects), `Project::lay_existing_terrains` grades them as patches on the eg base (TIN triangles or the
+  survey points/breaklines, boundary/maxEdge rules), `eg()` calls it on every build path, and `surface_deps` includes
+  their deps. Test: an existing square terrain at 105 lifts eg inside / on edge to 105 with outside 100, graded has no
+  item; switching to design returns eg to 100 and puts it in graded; an off terrain changes nothing.
+
+- **Ground from a point cloud (FP14.civilcraft.15).** `cc_civil::ground_classify` is `ground-classify.js` (0.8 SU.935):
+  the progressive morphological filter of Zhang et al. (2003) on the lowest point in each grid cell — defaults (slope 0.3,
+  max object 20 cells, initial height 0.3 cell, max height 6 cells, low noise), stray low points from the 8 neighbours'
+  median, empty/stray cells filled breadth-first from the nearest real cell, the min/max opening windows with the
+  growing height difference, objects / low noise / filled counts, the windows tried and the settings. Refusals carry the
+  JS codes (`cell`, `cells`). `gc.classifyGround` script op and `civil.groundclassify` (the project's points, counts and
+  windows, first ground points in the report); 2 tests (`tests/ground_classify.rs`): a node-oracle run of an 8 × 6 cloud
+  with a raised block and a stray point, and the JS test's maxObject 4 / 20 block, empty cloud, refused cell count and
+  defaults. Open: the real drone-cloud acceptance run of the JS test (the `site-topo.csv` scene fixture is not in the
+  checkout — the test is the oracle and the small-cloud cases), and the dialog / panel that takes the thinned cloud.
+
+- **Pad sides and retaining walls (FP14.civilcraft.16).** `cc_civil::sides` is `sides.js` (0.7.1 71.22): sideDefaults,
+  cleanSides (untrusted; per-side wall / cut / fill, wallT, wallLimit, maxSlope, trailing plain sides dropped),
+  setSide (one side or all), parseSlope (`3`, `3:1`, `33%`, `18.4°`, `vertical`), slopeLabel, wallRuns (consecutive wall
+  rays, a run round the first corner joined, walls all round closed), wallQuantities (length along the pad edge, face
+  area, tallest / average), sideWarnings (`grade.wall.tall`, `grade.slope.steep`, the shared problem shape),
+  wallSceneItems (outer face, ends, ticks every 3 mm of paper, heights at ends / tallest), wallSolids for 3D. `sd.*`
+  script ops and `civil.sides` (parse / label / clean / set / wall quantities / warnings); 4 tests from a node run of
+  the frozen module (`tests/sides.rs`). Open: the pad dialog's side controls / wall plan layers / 3D wall solids in
+  the scene and showing the warnings in the Problems panel. **Updated by FP14.civilcraft.18:** the sides are now laid
+  into the pad's grading — `Pad` carries `sides` / `id` / `about`, `daylightPad` uses each side's cut / fill or a wall
+  ray (thickness out to the ground, a mitre where two walls meet, wall ends and edge rays), rays carry their side `k`,
+  `Daylight` gains `walls` (wallRuns) and `warnings` (sideWarnings) when the pad has side settings, and the pad's
+  `sides` is cleaned and kept through the project file (read and wrote). The platform test's walled pad now grades
+  through the project (walls all round, wallT 0.05; cut / fill 225 within 14, extremes 1.5 within 0.12). **Updated by
+  FP14.civilcraft.20:** `civil.sides` now drives a project pad too — `setPad` writes its sides (cleaned, one undo step;
+  a plain pad has no sides key), `padWalls` reports the graded pad's wall runs, quantities and their warnings (texts in
+  the report). Still open: the pad dialog's own controls, the wall plan layer / 3D solids and showing the warnings in
+  the Problems panel.
+
+- **Contour smoothing (FP14.civilcraft.17).** `cc_civil::contour_smooth` is `contour-smooth.js` (0.9.1, /suggest #1500):
+  LEVELS none / light (handle 1/6, band 0.10) / strong (handle 1/3, band 0.25); `smoothContours` returns the traced
+  lines for none / unknown; for light and strong each piece between contour corners becomes a cubic Bézier with the
+  Catmull–Rom tangent of uneven spacing, its handles shrunk (halved up to four times) until inside the piece's triangle
+  and within band × interval of the contour elevation; corners on a constrained edge keep their kink; a closed loop
+  drops the repeated first point; segments split by the curve's turning (at most 8). `cs.smoothContours` / `cs.levels`
+  script ops, `civil.contoursmooth` (eg / fg surface, level, interval; lines and points reported); 2 tests on a synthetic
+  curved TIN: none exact, every triangle-edge corner kept in order, added points, every smoothed point on the surface
+  within the band, a smoother mean turn, and straight contours staying straight. Open: the JS test's `site-topo.csv`
+  fixture and its node run are not available (tin.js needs the uninstalled `delaunator` package; the guarantees are
+  checked on the synthetic TIN instead), the breakline-kink case is implemented (`constrained_edges`) but not test-covered,
+  and the project display's smoothing setting / DXF–DWG index contour export are still to port.
+
+- **Model cut helpers (FP14.civilcraft.27).** `cc_civil::model_cut` is the pure part of `model-cut.js` (0.12, suggestion
+  #2116): `templateBands` (a template's layers across a stretch of a surface, clipped by `clipRuns`; top and bottom
+  polys), `bandSegments` (the same as section layer lines `TT` / `TT:<tag>`), `lineCrossings` (where a section line
+  crosses a polyline; distance `o`, segment `i`, `u` in [0, 1), closed polylines include the closing segment),
+  `elementDetail` (pipe / structure / alignment / mass words, catalog keys), `modelCutCsv` (the free section's table then
+  the layers and elements with the JS cell quoting — names starting `=`, `+`, `-`, `@`, tab or CR get a leading quote;
+  `modelCutCsv` words in the 0.14.0 catalog), `BAND_COLORS`. `mc.*` script ops (`lineCrossings`, `templateBands`,
+  `bandSegments`, `elementDetail`, `modelCutCsv`, `bandColors`). Tests from test-civilcraft-modelcut.mjs § A layer
+  across a stretch of a surface (the 0.5 layer below a 0.1/unit climb between 2 and 6: top 100.2 → 100.6, bottom 100.1 →
+  99.7, area 2; four `TT:tt1` segments; the crossing at o 5 / u 0.25), plus the two-crossing closed square, the element
+  words and the CSV with a leading-quote name. Open: `modelCut` itself (the project's pads, pipes, structures, features,
+  alignments, daylight lines, parcels and masses at the cut — the JS test's terrain templates and network need their
+  modules), `modelCutSvg` (the SVG's extra elements / also points), `sectionBands`, and the command/panel that shows a
+  model cut.
+
+- **Volumes between surfaces (FP14.civilcraft.28).** `cc_civil::surface_volume` is `surface-volume.js` (MW.284):
+  `meshOf`, `triangulateOutline` (ear clipping), and `compareSurfaces` by the exact triangle-prism method (a plane per
+  triangle, Sutherland–Hodgman overlap, split on d = 0, prism volume area × mean d; outlines triangulated and clipped;
+  400,000 kept pieces) and by the grid method (cells anchored at whole multiples of the cell size, both surfaces read at
+  the centers, auto cell and the 4,000,000-cell cap with `raised`), with cut / fill / net, cut and fill areas, largest
+  depths, shrink and swell (`usable`, `netAfterShrink`, `loose`), `bands` / `bandOf`, `volumeCsv` / `parseCsv` (the
+  0.14.0 `sv.csv.*` words, the formula-cell quoting) and `cleanVolSurface` / `cleanVolList` (untrusted file data). The
+  project API: `volSurfaces`, `volChoices` (eg / fg when something grades / every extra), `volSurfaceOf`, `volOutlines`
+  (surface boundary, parcels, closed feature lines; the `pc` + id and `ft` + id keys as the JS builds them), `volCompare`
+  (nosurface / nooutline), `volResult`, `addVolSurface` (one undo step with `seq`, at most 40), `removeVolSurface`,
+  `setVolSurface` (false, null or empty deletes a key; `show: false` stays false). `volSurfaces` is read and written only
+  when non-empty and its ids count in `seq`. `vs.*` script ops (compare, bands, bandOf, CSV, parseCsv, clean, csvWords,
+  triangulateOutline), `project.vol*` ops, `civil.volsurface` (choices, outlines, compare, add, set, remove, result, list)
+  with a UI command test, and 11 tests from the JS test's sections (two planes, pyramid, outlines, grid cells compared with
+  `grading::grid_volume`, shrink and swell, far from the origin, an irregular TIN, depth bands, CSV, the project's
+  save / undo / reopen / change / remove and junk cleaning). Open: the `surface-volume-ui.js` panel (the form, Keep /
+  Update, CSV save, the plan's depth colors, legend and spot depths, the volumes row in the extra surfaces list) and the
+  JS WeakMap result cache — the Rust works a volume surface out on demand every time.
+
+- **Merge order, clip shapes and what is drawn (FP14.civilcraft.29).** The pure part of `surface-merge.js` (0.12 #2167)
+  is `cc_civil::surface_merge`: `cleanMerge` (untrusted `state.merge` — order ids with rounded values, clips with `cl<id>`,
+  shape kind feature / parcel / pad / group, mode out / in / ground, cleaned targets and the optional `cleanAreaGrid`),
+  `orderOf` and `sortItems` (lowest order first, stable, open breaklines last), `clipsFor` (the keep / out shapes that
+  apply to an item and its group's lines; never its own outline; zero-area or missing shapes skipped), `cleanAreaGrid` and
+  `AREA_METHODS` (the twelve height methods of `gridding.js`), the geometry (`dedupe`, `crossings`, `splitRuns` with
+  trim and the edge-hit listener, `keyhole`), `edgesNoWalls` (step triangles' edges dropped), `owned` (the outlines of an
+  item and of the items graded after it), `visibleRuns`, `clipBreaklines`, `STEP` and `GAP`. `sm.*` script ops (cleanMerge,
+  cleanAreaGrid, areaMethods, orderOf, sortItems, keyhole, edgesNoWalls, visibleRuns, clipBreaklines, owned) and 7 tests
+  from the JS test's cleaning, order, clips, keyhole and line-run sections plus hand-worked edges / ownership cases
+  (`apps/civilcraft/civil/tests/surface_merge.rs`). Open: `clipPatch` (it needs the polygon booleans of `gis-poly.js` and
+  `sections.js`'s `surfaceSection`), `edgesNoWalls` on the drawn surface, and the grading / project integration: the
+  `merge` key in the project file, `mergeItems` putting a clip boundary on an item's patch, the merge order in
+  `gradeItems`, `owned` in `volumes` and `markShown` for the daylight lines / rays / lines / outline that are still drawn.
+
+- **Choosing how points become the ground (FP14.civilcraft.30).** `cc_civil::gridding` is `gridding.js` (0.9 D9.6, 0.9.1
+  ABOS, 0.13 areas and cokriging): `METHODS` (19 entries: twelve height methods, the kriging error and six data metrics),
+  `makeIndex` with its `nearest` ring search, Gaussian elimination with partial pivoting, and every estimator — inverse
+  distance, nearest, moving average, modified Shepard, natural neighbours (Delaunay circumcircles, the cavity's boundary
+  cycle and Laplace weights), polynomial regression, local polynomial, multiquadric RBF, minimum curvature (Briggs),
+  ordinary kriging with a spherical variogram and its sigma, cokriging (one spherical structure, the cross-correlation
+  clamped to ±0.95, second readings with or without a height, a fixed `model` for the hand-worked case), the kriging
+  error surface, the six metrics, and ABOS from Dressler's description (filtering, tensioning, linear tensioning,
+  smoothing with the LES option, the linear fit, the cycle loop). `gridSurface` averages duplicate points, adds breakline
+  points, leaves nodes outside the convex hull and the boundary out, sizes the grid under the node caps, splits each cell
+  along the flatter diagonal, and returns residuals and the notes. Areas take their own method over a band of two cells
+  (smoothstep), over a triangulated whole (`method: 'tin'` with `baseSurface`) or the own method, with their own power /
+  q / acc. The project reads `surface.method` (only a known key) and `gridStep` / `gridPower` / `gridQ` / `gridAcc`, writes
+  them back in the file, and `eg()` builds the ground by the chosen method through `gridEg` with the catalog's report
+  lines (`cv.grid.n.*`, `cv.grid.m.*`, `cv.grid.err.*`), keeping the `se.note.method` line when edits exist. `grid.*`
+  script ops (`methods`, `gridSurface`, `estCokriging`) and 10 tests from test-civilcraft-gridding.mjs,
+  test-civilcraft-abos.mjs and test-civilcraft-cokriging.mjs (the plane for every method, the data points and smooth
+  hill, kriging sigma / minimum curvature convergence, breaklines / boundary / metrics / kriging error, the TIN surface and
+  its contours, ABOS on a plane, an area of its own method, the hand-worked cokriging system with the shift and
+  few-readings rules, the project's saved / reloaded / undone method). Open: the contouring-method dialog and its
+  report panel, `groundAreas()` from merge clips in the project (the pure areas and second-reading opts are in; the
+  project passes its points' `blk.v` where present, but the clip areas await the merge integration), and the JS test's
+  residual-count threshold: on its 120-point scatter `residuals.n` is 99 here against its `> 100` (the hull / boundary ray
+  casting leaves one more cell with a corner off the grid); the other values agree.
+
+- **Polygon sets for GIS and the merge clips (FP14.civilcraft.31).** `cc_civil::gis_poly` is `gis-poly.js` (0.9
+  SU.1080): the ring / polygon set (multi) helpers (`ringArea`, `area`, `ringLen`, `perimeter`, `bbox`, `pointIn` by
+  ray casting over every ring, `onBoundary`, `ptSegDist`, `segsCross`, `segDist`), the shapes (`circle` as 4 × quarter
+  inscribed pieces, `capsule` with round ends), the edge-split and edge-classification boolean (`union`, `intersect`,
+  `difference`, `unionAll` balanced pairwise; vertices canonicalised in cells, edges split at crossings / T-junctions /
+  collinear overlaps, shared edges resolved by direction, kept sub-edges stitched by the sharpest turn, holes attached
+  to the smallest outer, a stray hole becoming an outer), `clipLine` (parts cut at the edges, inside / outside by the
+  midpoint), and the buffers (`bufferPoint`, `bufferLine` with round joins, `bufferMulti` grown or shrunk by the edge
+  capsules, a square shrunk past its half width leaving nothing). `gp.*` script ops for all of them. 4 tests from the
+  `gisanalysis` JS test (squares / rectangles worked by hand, the inclusion–exclusion identities and probe grid on 60
+  random polygon pairs, the buffers by the n-gon formula, the line clip and the small helpers) and the `sections.js`
+  `surfaceSection` exactness section against the already-ported `sections::surface_section` (`zAt` samples within 1e-9
+  of the surface, off-surface lines empty, a line starting off the surface starts at its edge). Open: `gis-analysis.js`
+  (overlay, dissolve, spatial join, queries, statistics), `gis-symbology.js` and `gis-table.js` (C5), and `clipPatch`
+  in `surface-merge.js` (it needs this module and `sections::surface_section`; both are now here).
+
+- **Merge order, clip boundaries and the ownership of ground (FP14.civilcraft.32).** `surface-merge.js`'s `clipPatch`
+  is in `cc_civil::surface_merge`: the item's outline is intersected with the clip `keep` shapes and cut by the `out`
+  shapes with `gis_poly`; each piece comes back with its rings (the outer and holes, `keyhole` joined into one outline),
+  its points, its breaklines cut at the rings with the clipped ends remembered, the clip edge's design and ground
+  breaklines at the `STEP` offset with the mitred normal at a shared corner, the clipped end and ground vertices from
+  `sections::surface_section` on the item's own surface and the current ground, and `info.clip = { before, after,
+  parts, holes, by }`. `grading::Patch` carries `clip_rings`; `graded_surface` uses them for `inside(p)` (GAP) and cuts
+  the old ground's breaklines with `baseRuns` (runs outside the rings, trimmed GAP). The project integrates the merge:
+  `cleanMerge` reads and writes the `merge` key (only when present), clip ids count in `seq`, the merge record and the
+  outlines its clips take are in `gradeDeps` and the areas in `groundAreas` are part of the ground (passed to `gridEg`,
+  so a clip's own gridding method builds the ground inside its shape, with a TIN base when the whole surface is the
+  triangulation); `mergeItems` sorts the grading items by merge order (stable, open breaklines last — the Rust grading
+  items are the closed design objects) and wraps each non-`InfoOnly` item in `Item::Clipped` where `clipsFor` applies
+  (with the feature group's line members as `alsoIds`); `volumes` counts a grid cell for the LAST item whose outline
+  holds it (`grid_volume_not` with `not = later`, `under: true` and the item's `clip` on its row, the rows adding up to
+  the total); `GradedResult::owners` and `markShown` compute the item's `shown` (the outlines of the items on top, the
+  daylight cut closed, the rays clipped and re-pointed, the clipped corridor's lines / longest runs / sections inside
+  what is left, and the clipped outline); the graded item JSON carries `shown` and the result `owners`. 5 tests ported
+  from the merge JS test: one pad by hand, two overlapping pads with order / shown / row ownership, a clip cut out
+  (before / after, the step, volumes, the daylight drawn only round what is left, moving and deleting the shape), a hole
+  and a skew `in` shape with named targets and a clip that leaves nothing, one pad clipping another, a skew corridor
+  end, the project file's merge round trip and cleaning, and clip areas with their own method (the report line, the
+  mode-ground clip not cutting an object). Open: `shown`'s junction curb `returns` (the junction module has no Rust
+  port yet), the 3D scene hiding a pad's outline under the items on top (`markShown.later` is in the data), and
+  `clipBreaklines` on open design feature line items (the Rust grading has no open-breakline item yet).
+
+- **Sides and retaining walls in the window (FP14.civilcraft.33).** The pure part of `sides-ui.js` is
+  `cc_civil::sides_ui`: `slope_input` (3, 3:1, 33 %, 18.4°; blank allowed only for the steepest slope; 0 < H ≤ 100),
+  `edge_mode` / `block` (per-side modes wall / own / pad, the all-sides mode, the envelope numbers, the wall quantities
+  and warning texts), `mode_patch` (a wall, the pad's slopes, or the side's own slopes from its old cut / fill else the
+  pad's), `all_patch`, `clean_copy` and `quantities_text`; `sides::set_prop` changes `wallT` / `wallLimit` / `maxSlope`
+  as `setPad` leaves the edges, cleaned as stored (a plain pad becomes null). The pad's Properties panel now has the
+  Sides and retaining walls block: the all-sides select, one row per side with its mode select and slope boxes (typed
+  H:1 slopes, blank steepest slope), wall thickness / warn-above height / steepest slope, the wall quantities and the
+  warnings; every change is one `civil.sides` (`setPad` / the new `padProp`) undo step, and `civil.sides` has its
+  command doc in `COMMANDS` now. The plan draws the walls on `C-GRAD-WALL` (`sides::wall_scene_items`: outer face, end
+  ticks, height labels), the 3D site scene builds the wall solids (`sides::wall_solids` → a `walls` mesh owned by the
+  pad, top / bottom / inner / outer faces and open end caps), and the pad `grade.*` warnings are rows in the Problems
+  list (`cv.ew.problem`). 3 tests (`apps/civilcraft/civil/tests/sides_ui.rs`: the slope box, the mode patches and block
+  state, `set_prop`, and a walled pad's walls mesh in `site3d`), plus a UI command test of `padProp` (wall thickness,
+  steepest slope, refusal of zero, one undo step) and a `cc-ui-egui` check. Open: the same sides block in a platform
+  dialog (there is no platform dialog yet) and the panel's `sides.mode.*` select showing the mixed option as text only.
+
+- **Feature templates and corridor templates (FP14.civilcraft.34).** `cc_civil::templates` is `templates.js`'s core:
+  `cleanTemplate` (untrusted: params with their kinds and limits, the ordered point kinds slope / delta / vertical /
+  daylight / ground / wall with number-or-param fields and defaults, the top points and targets, components through codes
+  and wall `_I` points), `paramValue` (the use's override first), `evalTemplate` (the template worked out from an origin:
+  offsets and heights, walls in cut / fill with their ground faces, components' polygons and areas, daylight through the
+  cast, `problems`), `endKind`, `templateProblems`, the examples (lanes, curb, walk, daylight, ditch, wall, topsoil,
+  gravel, parking), `cleanUse` / `cleanRegions` / `regionAt`, `polyArea2` and `terrainLayers`. Feature lines carry
+  their point bulges (`Feature.bulges`, `okBulge` / `arcOf` / `arcPieces`): `flatten_feature` draws arcs within 0.01 ft
+  and 5°, `stations` measures arc length, and the project file keeps the `b` values. `cc_civil::feature_templates` is
+  `feature-templates.js`: `cleanFeatureTemplate`, `rig` (the line as an alignment — flattened arcs — and its elevations
+  as the profile, the template as one assembly region on both / one side with the 0.001 sliver stub, the line's own
+  `stroke` as `stationStep` and its corners / arc ends as `extraStations`, the 4000-section cap, `from` / `to`, the
+  template's own cut / fill or the project's), `featureTemplateDeps` and `featureTemplateLines`. The corridor sweep
+  supports templates: `Assembly.templates` / `regions` / `stationStep` / `extraStations` / `from` / `to`; each section
+  walks its side's uses, evaluates its template against the surface (`castSlope` for the daylight, the ground for walls
+  and ground points), nudges top points outward at the sliver eps, ends at a daylight / wall / the corridor's own
+  slope, records component areas and computes `componentQuantities` (average end areas). The stations are the grid
+  (feature lines' own stroke or the default), the curve ends, `extraStations` replacing a grid station within the
+  0.01 ft / 0.003 m tolerance, and a section before each region change. The project reads and writes `templates`
+  (cleaned) and `featureTemplates` (cleaned, ids `ft<n>` from seq, absent when old), has `featureTemplateRig`,
+  `featureTemplateLines`, `materials` (corridor / template component volumes) and grading items of kind `ftemplate`
+  (a deleted line gives the item its problem, nothing crashes); feature group template members add their template's
+  design lines to the group's own surface; the corridor's section JSON carries its full top points and components. 4
+  tests ported from the feature templates section of `test-civilcraft-templates-1203.mjs` and
+  `test-civilcraft-ftstations-1209.mjs`: the engine and its examples, the curb on the line (flow line / curb top / fill
+  / ground untouched, both sides, left only, right only, follows the line, the arc length, the missing line, save /
+  reopen / cleaning, the group's own surface and its design lines, the concrete volume), and the station placement (grid,
+  stroke 4 / 0 / 25, corners, a corner 0.004 ft from a grid station, a vertex on the grid, the 12 ft stroke, the arc's
+  PC / PT and no duplicates, the 4000-section cap). Open: the templates UI and `.cctemplates.json` file (file
+  read/write, the template table), terrain templates on the project (`terrainTemplates` / `terrainResults` /
+  `terrainQuantities`), point controls and target lines in the sweep (`u.ctlRes`, `u.targets`, `hit`), named values,
+  `noEnd`, the other corridor parts / presets / openings / widen / ties, the feature templates' own UI, and C9's offsets,
+  corridor objects, intersections and junctions.
+
+- **The model cut and the terrain templates (FP14.civilcraft.35).** `cc_civil::model_cut` is `model-cut.js`'s rest:
+  `section_bands` (every terrain template's layers across a sample-line section, cut by `regionSpans`), `model_cut` (a
+  free section through the model — the terrain template layers on the design / on the existing ground / on a whole
+  terrain, the pipes with their invert and crown, the structures on the line with rim and sump, the feature lines (arcs
+  included), the alignments with station and profile elevation, the pad edges, the daylight lines (the shown ones when
+  there are items on top), the parcel lines, the masses with their ground floor and height — numbered in order along the
+  line, with `zd` on the ground when they have no elevation of their own), `model_cut_svg` (the layer fills, the pipe
+  ellipses, the structure rectangles, the mass blocks, the marks, the numbers and the titles, with the layer and element
+  points kept in view; `elements: false` is the plain free section) and the CSV (the layers' spans and thicknesses, the
+  elements and the formula-injection quote). `cc_civil::templates::terrain_quantities` is `terrainQuantities` (the grid
+  of default ~20,000 cells, the layer heights and the `on` / `below` / `both` where, the region clipping). The project
+  carries `terrainTemplates` (cleaned: the template id, the surface, the shape(s) and their hole flag, the params; ids
+  `tt<n>` from seq, written only when present), `terrain_results` (`terrainResults` with the `q` layers / plan and
+  sloped areas and the problem), `tt_region` / `clip_region` / `clip_shape` (parcel, pad, closed feature, feature
+  group outline, a pad's top / slopes, a terrain's exterior boundary), `tt_strips`, `terrain_tpl_deps` in the sample
+  sections' deps, and `materials` now sums corridor components by name / material / kind and adds the terrain template
+  layers. The sample line sections carry `bands` (the terrain templates across the section) and `layers` (their
+  `TT:<id>` lines) and the bottom-surface basis: `fill` is reduced by the layer's cross-section area with the top fill
+  kept as `fillTop` and what passes the ground as cut (the default `secBasis`). 2 tests ported from
+  `test-civilcraft-modelcut.mjs`: the terrain template on a pad (the default layer, station 60's band from −20 to 20 at
+  102 / 101.5 with area 20, its layer lines, station 20 missing it, the bottom-surface fill 20 less with `fillTop`
+  unchanged, on the existing ground 100 / 99.5, the whole-terrain shape, the material row), and the model cut through
+  everything (length 140, design 16..64, the topsoil band 20..60, pad edges, daylight at 16 / 64, pipe at 80 invert 95.5
+  crown 96.5, structure MH-3 at 100 rim 100.5 w 4, feature line at 90 z 102, crossing alignment at 70 station 60
+  z 105, parcels at 105 / 115 on the ground, mass 120..128 top 120 ground floor 100, numbering and order, the SVG's
+  `data-cut` marks and numbers, the CSV rows and the formula quote). Open: the platform panel's model-cut dialog and
+  its SVG / CSV download buttons; the terrain templates' 3D mesh (`site3d-templates.js` drape and strips); the
+  volume-basis switch (`display.secBasis`) and the strip layers in the volumes; the exact bottom-surface run splitting
+  (the section fill adjustment uses the layer's cross-section area rather than resampling the lowered surface); the
+  mass ground sampling cells.
+
+- **Contour smoothing in the display (FP14.civilcraft.36).** `project.contours()` and `contours_fg()` now follow
+  `display.smooth` (`contour-smooth.js` already ported): the memo key includes the setting, `light` / `strong` return the
+  smoothed lines through `smooth_contours`, `none` / absent / an unknown value the traced lines. `Project.set_display`
+  removes the key for `smooth = none` (so the file and lines are as before), the project file keeps only `light` /
+  `strong` and drops an unknown or non-string value, and the display's `smooth` is written like the other display
+  settings. The Display panel has the Contour smoothing select (None / Light / Strong, with the catalog's note) and
+  `civil.display smooth=none|light|strong` sets it; every screen, plot and export that reads `contours()` / `contours_fg()`
+  (the plan scene's `C-TOPO-MAJR` / `C-TOPO-MINR` at their elevations and the index labels, DXF / DWG) carries the
+  smoothed lines. 1 test (`apps/civilcraft/civil/tests/contour_display.rs`: the setting absent, strong adds points with
+  the same lines and elevations, saved and read back, an unknown string ignored, none removes the key and restores the
+  traced lines and the file, light between none and strong, a non-string ignored). Open: the ground dialog and the
+  contouring-method / grid dialog, contour smoothing's own UI note panel beyond the select.
+
+- **GIS analysis, symbology and tables (FP14.civilcraft.37).** `cc_civil::gis_analysis` is `gis-analysis.js`:
+  geometry distance / intersects / within (points, lines, polygons with holes), `measureFeature` (length, length3d,
+  area, perimeter), `addMeasure` (fresh AREA / PERIMETER / LENGTH / X / Y names), `statistics` (count / n / sum / mean /
+  min / max, grouped, field errors), the attribute query language (`parseQuery`: numbers / strings / quoted ids / `$area`
+  `$perimeter` `$length` `$x` `$y` `$vertices` / arithmetic / comparisons / and / or / not / is [not] null / [not] in /
+  between / contains / startswith / endswith / like / ilike / the fixed function table with nulls, dates, text and
+  numbers; errors with code, pos, field / geometry names; `selectWhere`, `subset`), `bufferGeometry` (`point`, `line`,
+  polygon), `bufferLayer` (distance field, skip / vanished / dissolve, BUFF_DIST fresh name), `overlay` (intersect / union /
+  erase with merged fields and `_2` clashing names, a-only / b-only pieces, MINAREA drop), `dissolve` (count, area,
+  first field) and `spatialJoin` (intersects / within / contains / nearest / within-distance; first / summary modes;
+  COUNT / JOIN_COUNT / DISTANCE and SUM / MEAN / MIN / MAX fields; unmatched / dropped notes). `cc_civil::gis_symbology`
+  is `gis-symbology.js`: `equal_interval`, `quantile`, `natural_breaks` (Jenks dynamic programming, 1,500 value sample with
+  `approx`), `classify`, `class_index` (a value on a break goes down), the five ramps with interpolated colours,
+  `luminance`, the three colour-blindness simulations, `compile` (single, categorized with `other` / no-value classes,
+  graduated range labels, point size min / max / half, fill, legend) and `clean_symbology` (bad method / classes / ramp /
+  size cleaned, unknown keys dropped, gone or wrong-type field -> single). `cc_civil::gis_table` is `gis-table.js`:
+  `coerce` (text cap and control cleaning, numbers with a comma, real dates with leap years and the time cut, booleans),
+  `compare_values`, stable `sort_indices` with nulls last, `filter_indices` (expression or an all-words value search),
+  `field_problem`, `set_cell`, `add_field` / `rename_field` / `remove_field`, `calculate` through the query language with
+  null counting, `to_csv` with CRLF and the formula quote. 4 tests (`apps/civilcraft/civil/tests/gis_tools.rs`) from
+  the frozen test-civilcraft-gisanalysis / test-civilcraft-gistable values: class breaks / ramps / compile / cleaning,
+  the attribute table, geometry / measure / statistics / query language, buffers / overlay / dissolve / join. Open: the
+  GIS dialogs, commands and the UI panels; `gis-analysis-run.js` / `gis-table-run.js` (one undo step, the new layer);
+  `gis-layers.js` and the project file cleaning / saving of GIS fields and symbology; the `gp.*`-style script ops for
+  the three modules (`ga.*`, `gs.*`, `gt.*`).
+
+- **GIS tools on the project and their script ops (FP14.civilcraft.38).** `cc_civil::gis_run` is `gis-analysis-run.js`
+  and `gis-table-run.js`: `engine_layer` (the project layer in the engine shape), a new layer in ONE undo step through
+  `Project::edit_gis` with a unique `g<n>` id, the default colour from the layer tokens and the `gisa.source` format;
+  `buffer` / `overlay` / `dissolve` / `join` / `from_selection` (an empty result is `{ok:false, error:{code:'nothing'}}`),
+  `select`, `stats`, `measure_selection`, `calc_geometry` (AREA / PERIMETER / LENGTH / X, Y fields written into the
+  layer, one undo step); the table `edit_cell` (coerce and the unchanged no-op), `table_add_field`,
+  `table_rename_field` (the label and the symbology's field / size field follow the rename), `table_remove_field` (the
+  label goes, the symbology is re-cleaned or dropped), `table_calc` (an optional new `create` field, then the calculator,
+  one undo step), `table_csv`, and `describe_analysis` / `describe_table`. `gis_state` layers carry `symbology` (cleaned by
+  `cleanSymbology` on load, written with the layer), `feature_from_value` and `engine_layer`; the layer id regex in the
+  reader is unchanged (`g<digits>`) and field / type / label / feature cleaning was already there. `script_gis` exposes
+  `ga.*` (the project tools + `ga.engineLayer`, `ga.select`, `ga.buffer`, …, plus the pure `ga.selectWhere`,
+  `ga.statistics`, `ga.measureFeature`, `ga.geomDistance`, `ga.geomWithin`, `ga.geomIntersects`, `ga.addMeasure`,
+  `ga.subset`, `ga.bufferGeometry`, `ga.bufferLayer`, `ga.overlayLayers`, `ga.dissolveLayer`, `ga.spatialJoin`,
+  `ga.describe`), `gs.*` (ramp colors, classify, luminance, lerpHex, cvdSimulate, compile, cleanSymbology) and `gt.*`
+  (coerce, sortIndices, filterIndices, fieldProblem, addField / renameField / removeField, calculate, toCsv, describe,
+  plus the project layer tools `gt.editCell`, `gt.layerAddField`, `gt.layerRenameField`, `gt.layerRemoveField`,
+  `gt.layerCalc`, `gt.layerCsv`). `civil.gis.analysis` and `civil.gis.table` run those tools from the command bar (the
+  result summary / statistics on the status line and report; the CSV rows in the report); their commands are in
+  `COMMANDS` with their JSON shapes. 3 tests (`apps/civilcraft/civil/tests/gis_run.rs`: the layer file's fields and
+  cleaned symbology round trip; buffer / select / stats / measure / fromSelection / calcGeometry / dissolve / overlay and
+  their undo; editCell, addField, renameField following the label and symbology, removeField cleaning the symbology,
+  calculate with create, CSV, and the `ga.select` / `gt.coerce` / `gs.classify` script ops). Open: the GIS dialogs and
+  their UI panels (the analysis / table / symbology widgets of `gis-*-ui.js`), the vector-ui add / move / use-for-surface
+  flows, `gis-layers.js` `transformLayers` / `moveLayers` / `useForSurface` project wrappers, the map layers
+  (`gis-map-ui.js`), and the CSV / SVG file save from the dialogs (the command puts the rows in the report).
+
+- **GIS layer wrappers, tool buttons and CSV save (FP14.civilcraft.39).** `gis_run` now has the `gis-layers.js` project
+  wrappers: `add_layers` (one undo step, unique `g<n>` ids avoiding the existing ones, colours from the layer count,
+  `crs` written when given, features in the GIS map), `remove_layer` (the layer and its features, one undo step),
+  `set_layer` (name / visible / colour / label with the field checked / symbology cleaned, refusing a graduated
+  symbology on a text field and a label on a gone field; one undo step), and `transform_layers` (every coordinate of every
+  layer through a function, z kept, one undo step). `civil.gis.move` is `moveLayers(project, before, after)`: the CRS
+  frames from `cc_io_civil::crs`, `transform` into the after CRS and `from_grid` into its project frame, through
+  `transform_layers`. The picked GIS feature's Properties panel now has the tool buttons: buffer 10 (`civil.gis.analysis`),
+  calculate geometry, table CSV (rows in the report) and save CSV (`civil.gis.csvsave`, through the save service to
+  `gis-<id>.csv`; the command is in `COMMANDS`). 1 more test (`apps/civilcraft/civil/tests/gis_run.rs`): setLayer's colour /
+  name / label / symbology and refusals, transformLayers and its undo, addLayers and its undo, removeLayer and its undo.
+  Open: the full analysis / symbology / table dialogs (tabs, layer and field pickers, the class-break editor, the table
+  grid) and the vector-ui add / move dialogs; map layers (`gis-map-ui.js`).
+
+- **The GIS tools dialog (FP14.civilcraft.40).** `civil.gis.tools` opens the GIS tools window (`civilgisops::tools_window`,
+  `GisToolsDlg` on `CivilView`, closed by `civil.gis.tools off`): the tab strip Analysis / Table / Symbology / Layers,
+  the layer picker and a second layer picker. Analysis: buffer (distance typed, quarter 8), calculate geometry, dissolve
+  by the picked field, intersect and join with the second layer, select by a typed expression (rows parsed from the
+  expression's `indices`), from selection by typed row indices, statistics by the picked field. Table: the layer's grid
+  (first 100 features, values with `—` for null), set a cell by row / field / value, add a field with its type, remove
+  the picked field, rename it, calculate an expression into the picked field, CSV in the report and Save CSV (through
+  `civil.gis.csvsave` and the save service). Symbology: single / categorized / graduated, the field, the ramp, classes
+  (2–9) and reverse, apply / clear. Layers: add an empty point / line / polygon layer, move the picked layer by a typed
+  dx / dy (one undo step), remove the layer. The window shows the report lines; every edit is one undo step through the
+  run tools. Open: the map layers (`gis-map-ui.js`: WMS / ArcGIS / XYZ basemaps, the map layer dialog, the underlay and
+  the picture cache), the separate `gis-vector-ui.js` add-layer / move-layer import dialogs (the vector import dialog is
+  already ported), and the full class-break editor / colour-blindness preview the symbology tab does not show.
+
+- **The full symbology editor (FP14.civilcraft.41).** The GIS tools Symbology tab now has the method (equal / quantile /
+  natural breaks), the class count, reverse, and for point layers the size field (numeric fields) with min / max; fill
+  polygons for polygon layers and the legend checkbox; the ramp colour strip drawn from `ramp_colors`; the compiled-class
+  preview (each class's swatch, label or no-value / other / blank wording and count, the approx / other note, the
+  too-many-features word) through `cleanSymbology` + `compile`; and the colour-blindness preview: the protan / deutan /
+  tritan choice draws the ramp's simulated strip and a simulated swatch beside each class through `cvd_simulate`. The
+  Apply writes the full spec via the layer's symbology (one undo step). Map layers are already ported in
+  `civilmaps.rs` (the Map dialog, `maps_cmd`, XYZ / WMTS / WMS / ArcGIS tiles, pictures with world files, underlay and
+  the picture cache); the vector layer add / move flows live in the GIS tools Layers tab and `civil.gis.move`, and the
+  vector import dialog in `civilgis.rs`. Open: the analysis selection overlay on the plan and the full analysis-tab
+  layouts (the tools dialog gives one compact form), the virtualised attribute table beyond the first 100 rows, and
+  manual class-break editing (the JS derives breaks only from the method and class count).
+
+- **GIS selection overlay, virtualised grid and SVG export (FP14.civilcraft.42).** The Select tool and the table's selection
+  now set `CivilView::gis_selection` and the plan draws every selected feature wide in the action colour (up to 5,000
+  features; points circled, lines and polygon rings stroked, only the layer visible). The attribute table draws its
+  rows through `ScrollArea::show_rows` (virtualised: only the visible row range is rendered), so all features are
+  reachable beyond the first 100. `civil.gis.svgsave` (`layer_svg`) writes a GIS layer as an SVG plan: the features'
+  bounds fitted to 900 × 600, the layer colour token, points as circles, lines and polygon rings as paths (polygons with a
+  light fill), grouped in `<g data-layer>`, through the save service (`gis-<id>.svg`); the Table tab has a Save SVG
+  button. Manual class-break editing is not in the JS (`gis-symbology-ui.js` derives the breaks only from the method
+  and class count), so there was none to port. The GIS export dialog (shp / gpkg / geojson / kml / kmz) was already in
+  `civilgisx.rs`. Open: the full analysis-tab layouts (compact forms in the tools dialog) and the table's cell keyboard
+  focus / selection range.
+
+- **The full analysis tabs and the table's sort / filter / selection / cell keyboard (FP14.civilcraft.43).** The GIS tools
+  Analysis tab is the five sub-tabs of `gis-analysis-ui.js`: Buffer (distance, numeric field, quarter 4 / 8 / 16,
+  dissolve), Overlay (intersect / union / erase / dissolve, second layer, the dissolve field), Join (source layer, the
+  five relations, the distance for nearest / within-distance, first / summary, keep all target rows), Select (the
+  expression / words text area; Select sets `gis_selection` and the first-100 rows table with the selected count and
+  measure total; From selection, Zoom to selection, Clear) and Measure (the layer's count / area / perimeter / length,
+  Calculate geometry, the statistics field and by pickers and the statistics table with the group keys and
+  count / n / sum / mean / min / max). The attribute table now follows `gis-table-ui.js`: the filter (an expression, else
+  all-words value search, marked "value search"), column headers that sort ascending / descending and clear on the third
+  click, row selection by click, Ctrl / Command toggle and Shift range (in the filtered / sorted row order), Space on a
+  cell, Select shown / Invert / Clear / Zoom to selection / From selection, the selection's area / perimeter / length
+  total, cell keyboard focus (arrow keys move the cell, Tab / Shift+Tab the field, Enter / F2 opens the value editor,
+  Space toggles the row), double-click opens the value editor with the cell's value, Enter applies, and the selection is
+  the same `gis_selection` the plan draws. The virtual rows still render through `ScrollArea::show_rows`.
+
+- **Corridor route across the terrain (FP14.civilcraft.44).** `cc_civil::route` is `route.js`: `directions(k)` (the primitive
+  headings within k, sorted by angle), `find_route(ground, from, to, opts)` with the closure ground `elevationAt(x, y)`,
+  the options `cell`, `maxGrade`, `minRadius`, `width`, `sideSlope`, `unitCost`, `earthCost`, `gradeWeight`, `maxStates`,
+  `bounds`, `forbid` / `avoid` / `prefer` (each a polygon of `{x, y}` or `[x, y]` points, or `{poly, factor}`; rings are
+  closed for the point test), the A* over (cell, heading) state indexed by cell × heading, the cell from the distance or the
+  option, K from the min radius (clamped 1..6), the turns allowed by `(l1 + l2) / (2R)`, the grade limit, the cost with the
+  polygon factor and the grade weight, the width / earthwork cut and fill across the slope at the step's middle, the cap on
+  states shrinking the cell, the end tolerance and the goal test, the snapped distance, the path reconstructed from the
+  previous states and tidied of straight-line middles, and the result fields `found`, `path`, `length`, `cost`, `maxGrade`,
+  `minRadius`, `earthwork`, `cut`, `fill`, `steps`, `snapped`, `cell`, `K`, `expanded`; the reasons `same` / `off-ground` /
+  `forbidden-end` / `unreachable` / `unreachable-curve`. `route_stats` (length, max grade, cut / fill along the line sampled
+  every ~width, the min radius), `route_curves`, `min_radius_of`, `route_profile` and `read_path`; the script / UI entry of
+  `route.js` (eg-agent.js / eg-ui.js) and the wizard around it are open. 7 tests (`apps/civilcraft/civil/tests/route.rs`)
+  from test-civilcraft-route: the primitive headings, the straight line, the ridge pass and its 1 % refusal, the curve
+  limit, the forbidden wall gap / closed wall, the bog, the earthwork by hand. The other C9 modules (`point-controls.js`,
+  `offset-alignment.js`, `corridor-objects.js`, `intersection.js`, `junction.js`, `junction-corner.js`) and the template
+  editor remain open.
+
+- **Road intersections, striping and signs (FP14.civilcraft.45).** `cc_civil::intersection` is `intersection.js`:
+  `corner_fillet` (the radius between two edge lines, the tangent `r / tan(ψ/2)`, the bisector centre at `r / sin(ψ/2)`,
+  the arc from `π − ψ`, null on a straight or a 0° corner); `corner_compound3` (the three-centre return walked in a local
+  frame and moved so its end line meets the corner, radii `R1 / R2 / R1`, `share` of the turn per outer arc);
+  `intersection(centre, legs, radius, radii, curb)` (legs normalised and sorted by bearing, the leg's left edge meeting
+  the next leg's right edge, the far-right and far-left pavement points, the corner, the simple or 3-centre fillet, a
+  leg's own radius or the radii list, the parallel-leg case with `int.parallel`, the `int.legs` refusal and the
+  `int.radius.long` flag, the closed pavement outline, its area and the curb length); `isd` (`0.278·V·(gap + 0.5·max(0,
+  lanes))`); `sight_triangle` and `triangle_blocked` (point in polygon and edge crossing); `offset_line` (mitred, limited
+  to 4× the offset), `slice_line`, `dash_segments`; the marking defaults and `strip` (the double / dashed centre, the
+  lane dashes, the edge lines with `edgeIn`, the breaks, the dash pieces and the quantity map / painted area / total);
+  `crosswalk` (continental bars and the ladder's two long bars); `crossings_for` (the crosswalk and stop bar per leg when
+  it fits); `signs_for` (`stop` / `yield` / `speed` / `street` / `no-parking` / `crossing` with the code, size, station,
+  side, offset and facing, the repeating signs and the counts); `road_quantities`. 5 tests
+  (`apps/civilcraft/civil/tests/intersection.rs`) from test-civilcraft-intersection: the 90° / 60° fillets and the 3-centre
+  return, the 4-leg crossing / T / one leg / long radius, ISD and the sight triangle, the striping and its quantities, the
+  crosswalks and signs. Open: the route.js UI entry, the intersection plan / dialog UI, and the rest of C9.
+
+- **Corridor objects and referenced alignments (FP14.civilcraft.46).** `cc_civil::corridor_objects` is `corridor-objects.js`:
+  `corridor_objects` (the main corridor first, the name from the alignment when it has none, then the others with their
+  range / switch / key / Merge clip), `add_corridor` (the range from the last corridor's end or the assembly's last
+  region, the assembly inherited, a main corridor that ended open closed at the new start, `cr<n>` ids through the
+  callback), `remove_corridor` (the alignment stays; its Merge order entry and clip target go), `rename_corridor` (the
+  main's empty name goes back to the alignment's, a sub-corridor's empty name is `Corridor`), `set_corridor_on`,
+  `set_corridor_range` (a backwards / empty range refused; a missing end removes the key), `move_corridor` (a
+  sub-corridor to another alignment keeps its id; the main gets a new id and its Merge order and clip targets move with
+  it; the 20-corridor limit), `keys_of` / `ordered_geometry` (the geometry keys, and the corridors when the reference
+  brought them), `ref_snapshot` / `ref_restore` (the source geometry of a referenced alignment put back after an edit, the
+  name and this file's own keys kept, the names returned), `alignments_of`, `bundle_notes` (the source targets and clips
+  that stay behind), `source_of` (same id and name, else the same name, else the same id), `reference_alignment` (the
+  geometry keys, `ref`, the corridor and templates brought along: the template copied into this file or remapped when the
+  id clashes with a different content), `reload_reference` (the copy replaced by the other file's alignment, the corridors
+  kept or replaced with their old ids, `changed`, the `notref` / `missing` answers) and `clean_ref` (the untrusted
+  reference: control characters to spaces, the file / id / name / at lengths, the corridor / ground flags). 4 tests
+  (`apps/civilcraft/civil/tests/corridor_objects.rs`): the one-corridor project and its split, the Merge order / clips on
+  relink and remove, the reference copy / read-only restore / reload / clean, and the bundle notes. Open: `groundOfProject`
+  (the source's existing ground and extra surfaces, needs the Project's `eg()` / `extraList()`), the project model's
+  grading / undo integration of the corridor objects, and the corridor UI.
+
+- **Junctions on the plan (FP14.civilcraft.47).** `cc_civil::junction` is `junction.js`: `nominal_widths` (the lane row and
+  the gutter / curb after it as the paved width, everything before the daylight the body; the simple lane / shoulder
+  fallback; a template assembly falls back to it); `seg_crossings`; `tangent_cross`; `find_junctions(roads, units)` with the
+  `Road` key / alignment id / `Alignment` / range / `nominalWidths` object — the later road's ends on the earlier one's
+  body as T junctions (tolerance = own pavement half width, at least 2 m / 6 ft, the side the minor comes from, the body
+  edge where the centreline meets it by bisection, the `openings`, the mouth `before` / `after`, the `cl` tangent
+  crossing), the centrelines that cross (the earlier road is major, the mouth on each side), the 20° minimum angle
+  (`MIN_SIN` / `MIN_ANGLE`), the stable ids (major|minor|end, #2 on repeats), the same-alignment skip; `pad_ends`; `body_of`
+  (the outline between the last points before the daylight, and the centreline / EOP / body-edge lines); `road_z_at` (the
+  built body's elevation by station and offset); `pad_z_at` (the flat z, and the mean-value corner interpolation inside /
+  on an edge / outside); `junction_angle_problem`. 4 tests (`apps/civilcraft/civil/tests/junction.rs`): the widths from
+  the parts, the segment and tangent crossings, the T junction and the crossing with the mouths, the pad ends and the
+  body / pad / road elevations. Open: `junction-corner.js` (the curb returns, corner pieces, turn widenings), the corridor
+  tie / opening use in corridor.js, the junction UI.
+
+- **Junction corners and turn lanes (FP14.civilcraft.48).** `cc_civil::junction_corner` is `junction-corner.js`:
+  `default_radius` (the plan intersection within the tolerance, else 9 m / 30 ft), `turn_defaults`, `clean_returns` /
+  `clean_turns` (a junction id major|minor|end[#n], the per-corner radii bb / bf / fb / ff within 500, one turn lane per
+  junction + approach, the lane width 0.5..100 and the taper / storage 0..2000 with the unit defaults), `corner_area`,
+  `junction_corners(j, major, minor, radius, radii, extra)` (the legs of the minor and the forward / backward legs of the
+  major, the side of each edge from the normals, the corner C from the two edges at the pavement offsets, the per-corner
+  radius or the radii map and the turn-lane extra width, acute / right / obtuse, the radius clamped to 95 % of the
+  available leg with the `radius.long` / `radius.none` problems and the `angle` problem under 45°, the fillet from
+  intersection.js, the corner area, the arc length, the bearing and the bf / bb keys), `lane_z` (the built corridor's lane
+  plane by station and offset, extended outward at the lane slope), `corner_piece` (the patch polygon C → T1 → the arc → T2
+  → C with the inset, the z along both edges and the eased arc, the mean-value grid inside clear of the outline, the three
+  breaklines and the fan), `width_at`, `turn_widenings` (the knots around the mouth, the side from the approach and turn,
+  the `turn.short` problem), `MAX_RADIUS`. 4 tests (`apps/civilcraft/civil/tests/junction_corner.rs`): the defaults / the
+  returns / the turns, the corner area and the junction corners with the clamp and the skew, the lane plane and the corner
+  patch, the width and the turn widenings. Open: the corridor tie / opening and turn-widening use in corridor.js, the
+  junction UI, the template editor / file and the corridor UI.
+
+- **The source project's ground (FP14.civilcraft.49).** `corridor_objects::ground_of_project(project)`: the existing ground
+  of the source as its TIN (`to_faces`: points and triangular faces), named from `state.surface.name` or `Existing
+  ground`, role `ground`; then every extra surface in `project.extra_list()` whose `xtins` TIN is there, with its points
+  and faces and role `extra`. An empty project brings no rows. 1 test (`apps/civilcraft/civil/tests/corridor_objects.rs`):
+  an empty project and a four-point ground TIN. Open: the project-model wiring of the corridor objects (the grading /
+  undo paths), the reference-alignment ground replace (`project.replaceRefSurfaces`), and the offset alignments /
+  point controls.
+
+- **Offset alignments (FP14.civilcraft.50).** `cc_civil::offset_alignment` is `offset-alignment.js` (the DOM-free model):
+  `clean_hz` / `clean_vt` / `clean_offset_alignment` (the plan and profile tables sorted, the bad rows and unknown keys
+  dropped, the transition names, the positive widen, the parent id, the from / to / start, an `on: false`); the offset
+  alignment built from a parent `Alignment` and parent `Profile`: the entries expanded (a widening becomes a flat run and
+  the change), the offset line's pieces cut at the parent's element boundaries, the straight (chord) run, the curvature
+  of a line / arc, the constant-speed cases and the exact length by 8-point Gauss–Legendre, the refusal of an offset
+  past the centre of a curve, the own start / end / length, `offset_at` / `at_parent_station` / `point_at` /
+  `elevation_at` / `elevation_at_parent` / `slope_at_parent` (the cross-slope table, the own elevation profile built
+  with `build_profile`, the parent's profile plus slope × offset), `station_of_parent` / `parent_station_of` (Newton on
+  the Gauss length), `key_stations`, `profile_samples`, `to_profile`, `facts`. 4 tests
+  (`apps/civilcraft/civil/tests/offset_alignment.rs`) selected from test-civilcraft-offset-alignment-1204: the straight
+  offset / taper / S curve / widening, the concentric arc offsets and the own stationing / range, the vertical cross
+  slopes and the elevation table, and the cleaner / bad tables. Open: `stationOffsetAt`, `polyline`, `toAlignment` and
+  the project install (`offsetAlignments()` / `offsetDeps()`), the spiral parent kinds, and the remaining JS test
+  assertions; point controls (`point-controls.js`) build on this.
+
+- **Template point controls (FP14.civilcraft.51).** `cc_civil::point_controls` is `point-controls.js`'s model: `clean_ctl`
+  (the CODE-keyed controls, the alignment control's `src` / `hz` / `vt` / `ho` / `vo`, the super control's `rate` /
+  `ref` with `CL` dropped and `0` / a CODE kept), `clean_rates` / `clean_pc` (the rate table sorted, one row per
+  station, `|v| ≤ 1`, `|sta| ≤ 1e9`, the `curve` / `hold` transitions, the bad keys / duplicates / empty tables
+  dropped), `rate_value_at` (linear, the S curve 3u²−2u³, the hold), `rate_stations`; `Source` (self, an offset alignment
+  at the parent station with the range / gone reasons, and any other alignment cut by the section line with the
+  polyline crossing found by bisection and the elevation from its profile), `resolve_ctl` (the `src` id to a source; the
+  corridor's own id or absent is self; a missing source is `gone`); `Control` (the evaluator behind `makeControl`): the
+  alignment control's `hz` / `vt` / `ho` / `vo`, the centreline-side refusal, the `noz` / `gone` / `side` fallbacks, the
+  super control's rate at the station × the signed offset from `CL` / an earlier point / `0`, the super elevation winning
+  over the alignment's, the `mark` a / s / as; the log per side / region / use / code / type with n, used, nfb, why, fb
+  and the rate range; `log_rows`. 2 tests (`apps/civilcraft/civil/tests/point_controls.rs`): the cleaners / rate table
+  from the JS test's worked values, and the super elevation / own-alignment control / centreline fallback / log. Open: the
+  corridor / template sweep hook (`templates.js` / `corridor.js` `info.controls`), the template editor's marked points and
+  the use controls, and the remaining offset-alignment parts (`stationOffsetAt`, `polyline`, `toAlignment`, the project
+  install, the spiral kinds).
+
+- **The template control hook (FP14.civilcraft.52).** `templates::eval_template` takes an optional `ControlHook`
+  `(q, o, z, pts) → (o?, z?, mark)`: after a slope / delta / vertical point's own position, the hook may place it and the
+  point carries its `ctl` mark (a / s / as) in the template's points map; `ControlHook` is the type point-controls.js's
+  `makeControl` fits (the corridor's control is built per use and passed there). `templates::clean_use` now keeps the use's
+  `ctl` (cleaned by `point_controls::clean_ctl`) in the project file. 2 tests
+  (`apps/civilcraft/civil/tests/point_control_hook.rs`): the hook places the lanes template's EOP and marks it, no control
+  leaves it at the template's own position, and a use keeps its cleaned controls. Open: the corridor sweep itself (it
+  calls `eval_template` with no control yet: the assembly does not carry the project's `pc` / offset alignments) and the
+  corridor item's `info.controls` report; the template editor's marked points UI (the `sup` flag is cleaned already).
+
+- **The corridor control hook and `info.controls` (FP14.civilcraft.53).** `corridor::Assembly` now carries the corridor's
+  cleaned `pc` (the super-elevation rates) and a `CtlEnv` (the corridor's alignment id, every project alignment with its
+  design profile, and the built offset alignments: id, name, parent id). `project::compute_graded` builds that env for each
+  corridor (the offset alignments from `state.offsetAlignments` through `clean_offset_alignment` /
+  `build_offset_alignment`) and attaches it to the assembly. `corridor::walk_templates_side` resolves each use's `ctl`
+  (via `point_controls::clean_ctl` / `resolve_ctl`), builds the side / region / use / section `Sec`, and hands
+  `eval_template` a real `ControlHook` that calls `point_controls::Control::eval` (the alignment and super-elevation
+  controls, with side as self, offset alignments as offset sources and the other alignments as line sources). The log is
+  shared across the whole corridor sweep (a `RefCell<Vec<LogEntry>>` in `corridor_patch`), and the corridor item's
+  `info.controls` is `log_rows` of it (sorted; n, used, nfb, why, fb, minRate / maxRate) when any control ran. The
+  feature-template sweep and the script corridor ops still pass no env; the offset source of another parent is treated as
+  its own parent station. No new test: the shared hook tests and the full suite pass (164). Open: the offset-alignment
+  remainder (`stationOffsetAt`, `polyline`, `toAlignment`, `offsetAlignments()` / `offsetDeps()`), the spiral kinds, the
+  template editor / corridor UI.
+
+- **The project-level point-control test (FP14.civilcraft.54).** `compute_graded` now gives the corridor assembly the
+  project's `state.templates` (JS `project.js` passes `{...asm, regions, templates: templateMap()}`); without it a project
+  corridor's template regions named their templates by id but the sweep had no template map. `tests/project_point_controls.rs`
+  grades three roads: (1) the own-alignment control hz / vt / ho / vo: the left EOP at station 500 is o 10 / z 99.5 and the
+  right side keeps the template's -2 %; (2) an offset alignment of the road as source: hz / vt / ho / vo at 0 and 500
+  (o 13 / z 99.68 and o 16 / z 99.59), the row's src oa1 and srcName; (3) the super-elevation table: the left EOP at 300
+  is at the template's o 12 with z 100.24, at 900 z 100.72, the right side untouched, the row's minRate -0.06 / maxRate
+  0.02. Each checks the section's EOP y / z and the `info.controls` rows (type, n, used, nfb). Open: the feature-template
+  sweep's assembly and the script corridor ops still carry no CtlEnv; the offset source of another parent is treated as its
+  own parent station.
+
+- **The offset-alignment remainder (FP14.civilcraft.55).** `offset_alignment::polyline(max_seg, max_turn)` (the plan points with
+  their own stations: the straight piece's endpoints, chords by the turn and the length on the curved / tapered pieces);
+  `to_alignment()` (a constant offset on a line is an exact line; on an arc the exact concentric arc with radius `r ± o`
+  and the parent's centre; anything else chords of at most 1/2880 radian of turn with the exact piece lengths);
+  `station_offset_at(x, y)` (`to_alignment().station_offset` refined by bisection on `(P(s) − q)·tangent` inside
+  `±0.001·length`, then off / parentOff / z / dir / dist / outside); the project install `project_offset_alignment(rec)`
+  (built against the parent alignment and design profile; ok, errors, id, name, parent, start, end, length, S0, S1, facts),
+  `project_offset_alignments()` (`{rec, oa, parent}` per `state.offsetAlignments` record, oa null when the parent is gone)
+  and `project_offset_deps()` (the state list as the memo string). 2 more tests (`tests/offset_alignment.rs`): the polyline,
+  the Alignment form (the straight's two points, the exact concentric arc), `pointAt(500)` → `stationOffsetAt` back to
+  station 500 / off 0, the point 5 right → off 5 / parentOff 17, the station inverse; the project install's build, list
+  and deps. Open: the spiral parent kinds (the Rust `Alignment` has no spiral element), the offset source of another
+  parent, the feature-template / script control env.
+
+- **The control env beyond the project corridors (FP14.civilcraft.56).** The feature-template sweep's Assembly carries the
+  project's CtlEnv (the corridor's project-level `ctl_alignments` / `ctl_offsets`; empty alignment id so an absent src is
+  the feature line's own alignment). The script corridor ops build one too: `grading.gradedSurface`'s corridor items (the
+  registry alignment they name with its profile, plus no offsets) and `corridor.patch` (the registry alignment and
+  profile). Hence a control with no `src` (self) and a named-alignment source apply in those sweeps as well; offset
+  alignments are only in the project sweep. No new tests (the three project-level tests and the full suite pass, 169).
+
+- **The feature-template / script control tests (FP14.civilcraft.57).** `feature_templates::rig` now reads an optional
+  `ctl` of the feature template (cleaned with `point_controls::clean_ctl` and put on the template use / end), so a point
+  control can apply on a feature line. 2 more tests (`tests/project_point_controls.rs`): a feature line (y 80) whose
+  template's EOP is controlled 10 left — the section at 40 has the left EOP at y 90, the L row follows with nfb 0, the
+  right side falls back (nfb ≥ 1, the control asks right of the line from a right-side template); and the `corridor.patch`
+  script op with a registry surface / alignment / profile and a controlled use — the section at 50 has the left EOP at
+  y 10 and `info.controls` has the L row with nfb 0. Open: offset sources only in the project sweep, the spiral parent
+  kinds, and the offset source of another parent.
+
+- **The corridor objects in the project model (FP14.civilcraft.58).** `project::compute_graded` grades every corridor that is
+  on, in alignment order: the alignment's own (`corridor.on`, id the alignment's id, name `project.corridor`) and then its
+  others (`corridors[]` with `on`, id `cr<n>`, name the corridor's or the alignment's), each from its own JSON with the
+  project's templates, `pc` and `CtlEnv` (alignment id = the corridor's id). `extra_surfaces::replace_ref_surfaces(label,
+  file, items, fn)`: the surfaces whose `ref.file` is the file are dropped (and their `xtins` entries), the callback's
+  state changes apply, the items are staged (`stage_extras`) and the whole is one undo step (`push_extra_step`); returns
+  the ids added. No new tests (the suite, 171, passes). Open: `ref-bundle.js`'s `refBundle` / `reloadRefBundle` (the
+  `referenceAlignment` / `reloadReference` + `replaceRefSurfaces` flow), `corridorEntries()` / `corridorOrder()` target
+  ordering, the corridor-object undo commands in the UI, and the corridor UI itself.
+
+- **The reference bundle (FP14.civilcraft.59).** `cc_civil::ref_bundle` is `ref-bundle.js`: `empty_file` (no points, no
+  surface TIN, no extra surfaces, no alignments / pads / features / parcels / network / breaklines); `reference_with_bundle`
+  (the source's ground / extra surfaces as `ref`-tagged items through `replace_ref_surfaces` in one undo step with the
+  alignment copy — `reference_alignment` with the corridor and template bring-along; an empty file takes the source's
+  units; returns id / ground / notes / unitsAdopted, or null when the source has no such alignment); `reload_with_bundle`
+  (the referenced surfaces replaced by the source's current ground, `reload_reference` in the same step, the ref's file
+  updated, the ground flag removed when the source has none now, `changed` / `groundChanged` / `ground`, `notref` /
+  `missing`); `ground_sig` (the FNV-style fingerprint of the referenced surfaces' points and faces); `describe_ref` (file /
+  at / name / corridor / ground, the corridors on the alignment, the surfaces with role / nPts / nTris, the notes). No new
+  tests (suite 171 passes). Open: `corridorEntries()` / `corridorOrder()` (the junction and target ordering of the graded
+  corridors), the corridor-object undo UI commands, and the corridor / template editor UI.
+
+- **ref-bundle tests (FP14.civilcraft.60).** `tests/ref_bundle.rs`: `reference_with_bundle` brings the alignment copy and the
+  source's ground as a referenced surface (ground_sig non-empty, describe_ref's file / ground / role / notes); after the
+  source's ground and profile changed, `reload_with_bundle` replaces the surface, `groundChanged` and `changed` are true,
+  the ref's at is updated, and a second reload changes nothing; the refusals (`missing` when the source has no alignment,
+  `notref` for an alignment that is not a reference, a null bundle for a missing source); an empty file adopts the
+  source's units (`unitsAdopted`); a source that has no ground now drops the ref's ground flag and the referenced
+  surfaces on reload. The ref-bundle core and its tests now stand; open remains the corridorEntries / corridorOrder
+  ordering and the corridor-object undo UI commands.
+
+- **Corridor entries and their graded order (FP14.civilcraft.61).** `corridor_objects::corridor_entries(state)`: every
+  corridor on in alignment order (main then `corridors[]`, with id / key / alignment id / main). `corridor_order(state,
+  junctions)`: the depth-first order where a corridor comes after the major road of a junction it is the minor of and after
+  the corridors it targets (`targets` entries and every use's `targets` map of kind corridor); a target on the visit stack
+  (or itself) is recorded in `loops` with its index. 1 test in `tests/corridor_objects.rs` (a junction + target dependency,
+  a two-corridor loop). The corridor-object undo commands in the UI remain open.
+
+- **The corridor-object command (FP14.civilcraft.62).** `studio/ui-egui/src/civilcorridor.rs` (`civil.corridor`): JSON
+  `{add:{alignment,name,from,to,end} | remove:{key} | rename:{key,name} | on:{key,on} | range:{key,from,to} |
+  move:{key,alignment}}` runs the corridor-objects.js state functions inside `Project::change` (one undo step; the add /
+  move ids come from a sequence counter written back to the state's `seq`); a no-change answers an error. Command registered
+  in `civilview.rs`'s COMMANDS. No new tests; the UI check compiled this round. Open: the corridor-objects panel (the
+  buttons / lists over the command), the corridor / template editor UI.
+
+- **The corridor-object command tests (FP14.civilcraft.63).** Two tests in
+  `studio/ui-egui/src/civilcorridor.rs`: `civil.corridor` add (id cr30 from seq, the new corridor starting where the main one
+  ends, seq advanced) / rename / on / range (backwards refused) / move (a sub-corridor keeping its id, one undo; the main
+  corridor getting a new id with its merge order) / remove; and a no-op rename, `{}` and bad JSON answering errors with the
+  seq unchanged. The tests could not be RUN this round: `cargo test -p cc-ui-egui --lib` hit rustc 1.99 SIGSEGV at 8G
+  (asking 16G) and then an ICE in cc-io-dwg; they compile in the earlier `cargo check -p cc-ui-egui --tests` (the test
+  module is cfg(test)).
+
+- **Pending host verification (FP14.civilcraft.64).** The two `civil.corridor` tests added in FP14.civilcraft.63
+  (`studio/ui-egui/src/civilcorridor.rs`) compile in `cargo check -p cc-ui-egui --tests` but have not been RUN, and the fmt /
+  UI checks have not passed, on this host: `cargo test -p cc-ui-egui --lib civilcorridor` hits rustc 1.99 SIGSEGV in
+  cc-manifold / cc-io-dwg then an ICE in cc-io-markup (`mir_borrowck`), with other builds holding the package cache. Retry on
+  a quieter host after `cargo clean -p cc-ui-egui`. No source change this round.
+
+- **The corridor panel data model (FP14.civilcraft.65).** `corridor_objects::corridor_panel(state, junctions)` returns the
+  rows the panel lists: every on-corridor from `corridor_objects` (key, name, alignment, main, on, from / to, ref) plus its
+  `order` index from `corridor_order` and its `loops` target indices, with the order and loops themselves;
+  `corridor_target_options(state, key)` lists the other on-corridors (key / name / alignment / alignmentName) a corridor may
+  target. 1 test (`tests/corridor_objects.rs`: rows, the major-before-minor order, the name fallbacks, the target options).
+  No new UI panel yet (the model is there for it); the pending cc-ui-egui test run stays recorded as pending.
+
+- **The corridor-objects panel (FP14.civilcraft.66).** `civil.corridor.panel` opens (or `off` closes) the Corridors window in
+  `studio/ui-egui/src/civilcorridor.rs` (`corridor_window`, `CivilView::corridor_panel_open`): the rows from
+  `corridor_objects::corridor_panel` (main / other, name, key, range, graded order, loop marks) and the target options over
+  `corridor_target_options`, with On/Off, Move to another alignment, Remove and Add corridor buttons through
+  `civil.corridor`, and the last message on the panel; registered in COMMANDS. `cargo check -p cc-ui-egui --tests` compiled
+  cleanly this round; the two `civil.corridor` tests and the UI test run / fmt checks remain pending on this host.
+
+- **The template file model (FP14.civilcraft.67).** `templates::templates_file(list)` writes `{format:
+  "cadcraft-corridor-templates", version: 1, templates}` with each template's `source` left out;
+  `read_templates_file(obj, units)` reads an untrusted file: a bad format → `notfile`, a newer version → `newer` with the
+  version's first 10 characters, the first 200 templates cleaned by `clean_template` and given `source: "file"`, and a
+  `dropped` note with the count of templates that did not clean. Constants `TPL_FORMAT`, `TPL_VERSION`, `MAX_TEMPLATES`.
+  2 tests (`tests/templates_file.rs`): the round trip, a bad template dropped and counted, the bad format / newer version.
+  The template editor / manager UI over it, and the pending cc-ui-egui test run, remain open.
+
+- **The template file applied to the project (FP14.civilcraft.68).** `templates::project_templates_file(state)` writes the
+  project's templates through `templates_file`; `apply_templates_file(project, obj, units, label)` reads the file and
+  updates the project's templates in one undo step: an id already in the project replaces its template, the others append
+  up to MAX_TEMPLATES, the file's `source: "file"` is kept; `{ok, added, replaced, notes}`, and a bad / newer file changes
+  nothing (`ok: false` with the notes). 1 more test (`tests/templates_file.rs`). The template editor / manager window over
+  this model, the corridor UI's richer editing and the route.js UI entry remain open; the pending cc-ui-egui test run is
+  still recorded as pending.
+
+- **The template manager window (FP14.civilcraft.69).** `civil.templates` (open / off / `{apply: file}`) applies a template
+  file to the project in one undo step through `apply_templates_file`; `civil.templates.save` writes the project's
+  templates as `templates.cctemplates.json` through the save service; `civiltemplates::templates_window` lists the
+  project's templates (id, name, kind, source) with a Save file button, over `project_templates_file`. PENDING HOST
+  VERIFICATION: the `cargo check -p cc-ui-egui --tests` for this round failed on rustc 1.99 SIGSEGV in cc-engine (retried),
+  so the window's compilation and the earlier pending civil.corridor tests/fmt checks still need a quiet host.
+
+- **The best-route dialog model (FP14.civilcraft.70).** `cc_civil::route` gains the model half of `eg-ui.js`'s best-route
+  window (0.8 EG.71): `ui_state(saved)` (the `saved('eg71', ...)` defaults overlaid with a saved object), `ui_points(ui)`
+  (the `go` precheck: all four finite and the start x / end x not the empty string), `ui_options(ui, vol_per)` (`grade`
+  percent → `maxGrade`, `radius` → `minRadius`, `width`, `side` → `sideSlope`, `earth` divided by the unit's volume
+  factor → `earthCost`, a positive `cell` else the distance rule, the other engine options at their defaults; the values
+  are passed through without clamping as the JS does), `ui_run(ground, ui, unit)` (the `go` result: the status word
+  (`eg.rt.needpts` / `eg.rt.fail.<reason>` / `eg.rt.done` with the searched places, cell and unit), the summary rows
+  (length with the end-gap note over half a cell, steepest grade in percent, tightest curve or straight, cut / fill
+  volumes only when the width is positive), the point table rows, the profile and the point CSV),
+  `ui_failure_key`, `ui_profile`, `ui_csv`, `ui_alignment_pis(path, radius)` (the `makeAlignment` PIs: the bend radius
+  clamped to what the two legs allow, rounded to 2 decimals; the ends and straight bends 0) and
+  `ui_ends_from_tool(pts)` (the `eg-route` tool's finish: the first and last point become the ends rounded to 3
+  decimals; fewer than two points refused). 3 tests (`tests/route.rs`: the defaults / overlay, the options and the
+  precheck; the run's status, summary, profile, points, CSV and failures; the alignment PIs and the tool ends). The
+  best-route window / command over this model remains open. The `cargo check -p cc-ui-egui --tests --locked` after
+  `cargo clean -p cc-ui-egui` was attempted this round and hit the host's rustc 1.99 SIGSEGV in cc-civil (RUST_MIN_STACK
+  16G), so the UI compile check and the earlier pending UI test runs stay recorded as pending.
+## PartCraft against 0.14.0
+
+- **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
+  `DEFAULT_GAP` 0.3 / `MAX_GAP` 1e4 / `MAX_CHOSEN` 200, `good_gap`, `clearance_of` (a copy, default gap),
+  `set_gap` / `set_pair` (add or change the same two parts) / `remove_pair` / `drop_instance` (apply / ask, keeping
+  `clearance` only when the gap is not 0.3 or a pair is chosen) and `read_clearance` (untrusted, instance ids, unique
+  unordered pairs). `cc_part::asm_contact` ports `asm-contact-read.js`: `new_contact`, `read_contact` (pairs capped at 40,
+  face refs at 200 with the name characters and 3 finite coordinates, ids `p\d{1,4}` unique else the JS numbering, type
+  bonded / frictionless, factor 1..1e4 else 20, `steps` rounded 1..100 else 10, `Et` null or 0..1e7, `tol` 1e-10..1e-2,
+  none without pairs), `add_pair` (next `p<n>`), `remove_pair`. `cc_part::asm_links` ports `asm-links-read.js`:
+  `read_link` (trimmed file ≤ 300, 16 lowercase hex hashes, optional `at` ≤ 40, whole `size`, `local`) and `state_of`
+  (current / changed / missing / noaccess / unchecked). `asm::read_assembly` now keeps each part's `link`, the
+  `contactStudy` and `clearance` (a gap without pairs, which needs no version change); 3 tests with a Node oracle plus a
+  read-back test; 124 cc-part tests. FP14.partcraft.47: the version 5–17 reader — `asm::VERSION` is 17 (files up to 17
+  open), each instance keeps `sub`, `color` (`#rrggbb`), `hidden`, `nopick`, `unloaded`; a joint end keeps `plane2`
+  (readPlane), `at` (three numbers when no axis) and a joint keeps `rest` / `restReturn` / `sub`; each part keeps `box`,
+  `cfg`, `handedOf`; the top-level blocks whose own readers are still open (`subs`, `groups`, `contactSets`, `grids`,
+  `couplings`, `measureUnits`, `savedViews`, `patterns`, `mirrors`, `holeSets`, `states`, `print`, `pack`, `numbering`,
+  `codeTemplates`, `stackups`, `stock`, `laser`, `motion`, `drawing`, `traces`, `pins`, `notes`) are kept verbatim
+  (not yet validated or acted on, so a save does not drop them); `file_version` follows the JS ladder (17 states colors,
+  16 pattern2 / skip / hole-set repeat / mirror set, 15 plane2, 14 traces, 13 cfg, 12 mirrors / hole sets / path pattern /
+  mirrored part, 11 chosen clearance pairs, 10 states / patterns, 9 drawing, 8 at / mate / stdPart, 7 subs / couplings,
+  5 stackups, 4 clashFilter); chosen clearance pairs now round-trip at version 11. Tests updated (pairs + patterns
+  round trip, a version-17 file opens); 124 cc-part tests. Open: the validation and behaviours of those preserved blocks
+  (sub-assemblies, couplings, groups, contact sets, grids, patterns, mirrors, hole sets, states, print / pack, numbering,
+  templates, stackups, stock / laser, motion, drawing, traces, notes), `fileHash` / `isEdited` / `listLinks` / insertion
+  and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` / `csvText`, contact pair faces and
+  the contact job, and every other `asm-*` module. FP14.partcraft.48: `cc_part::asm_contactset` ports
+  `asm-contactset.js`'s model and file reader — `set_by_id`, `set_members`, `sets_of`, `new_set` (`contactset.too_many`,
+  `contactset.need_two`, the next `c<n>`, parts null = all), `rename_set`, `set_set_on`, `delete_set`, `drop_from_sets`
+  (a set under two parts goes) and `read_contact_sets` (ids `c\d{1,6}` unique, parts null or two or more existing
+  instances, cleaned name ≤ 60 else "Contact set", `on !== false`); `read_assembly` validates `contactSets` with it
+  instead of keeping the block verbatim; 1 module test plus the read-back test; 125 cc-part tests. FP14.partcraft.49:
+  `cc_part::asm_unload` ports `asm-unload.js` — COPIES_OFFER 200, `unload` (freezing the place from the world matrix when
+  it is a valid 16 number frame) / `load` / `unload_all_but` / `load_all`, `is_unloaded` / `unloaded_count` /
+  `skips_part` (true only when every copy is unloaded) / `joint_waits` / `waiting_joints` / `offer_open`, `record_box` /
+  `read_box` (six finite numbers under 1e9, min ≤ max) / `world_box` / `box_of` / `unload_saving`; `cc_part::asm_states`
+  ports `readStates` (≤ 200, parts object required, `take` ids, cleaned name or `mw8.name_fallback`, a duplicate name gets
+  `(id)` after 50, instance places of 16 finite numbers, `hidden`, a copy's `color` when `colors: true`, joint values in
+  `VALUE_KEYS` only and finite, `mw8.err_file`); `asm::read_assembly` now validates each part's `box` and the `states`
+  through them; 2 tests; 127 cc-part tests. FP14.partcraft.50: the state behaviours of `asm-states.js` — `capture_state`
+  (`q<seq>` with `asm.seq` advanced, `freeName` with the used-name error and the default name loop, `err_too_many` /
+  `err_empty`, the snapshot of every copy's place / hidden / colour and every joint's `VALUE_KEYS`), `update_state`
+  (snapshots again and keeps the state's colours choice), `rename_state` (`err_name_empty` / `err_name_used`),
+  `delete_state` (the key goes when the list is empty), `keeps_colors` / `set_keep_colors` (on stores the copies' colours
+  as they are; off drops every colour), `apply_state` (`{parts,joints,shown,hidden,colored}`, places / hidden / colours
+  and joint values), `state_matches` (places within 1e-9, hidden, colours lowercased when kept, joint values) and
+  `drop_instance_from_states`; 1 test; 128 cc-part tests. FP14.partcraft.51: `cc_part::asm_sub` ports
+  `asm-sub-read.js` — `sub_by_id`, `sub_tree` (the group and its nested groups), `sub_members` (instances in assembly
+  order), `top_sub`, `sub_path`, `sub_ties` (`tie:<group>:<inst>` records) and `read_subs` (MAX_SUBS 2000, MAX_SUB_DEPTH
+  12, `g\d{1,9}` ids, a parent in the list and not itself, ties of 16 finite numbers under 1e9 on instances of the group,
+  map entries of `[ijg]\d{1,9}` ids, the map depth walk, instance / joint `sub` references, a root in the group and every
+  tie key in it, `asm.sub.err.file`; a null `subs` refuses any instance or joint `sub`); `read_assembly` reads `subs`
+  through it instead of preserving the block; 1 test; 129 cc-part tests. FP14.partcraft.52: `asm_sub::drop_from_subs` (the
+  `dropFromSubs` of `asm-sub-read.js`) — empty groups go and their children take the parent, ties of missing instances and
+  map entries whose `to` is gone go, a root that left becomes the first tied member (or the first member) and the ties are
+  recomputed from it (`rigid_inverse` × `mat_mul`), and the `subs` key goes when empty; 1 test; 130 cc-part tests. Open:
+  FP14.partcraft.53: the sub-assembly editing that does not need the merge / groups / couplings modules — `unlink_sub`,
+  `rename_sub` (instance names 80, joint / coupling names 60, inner groups 80), `tree_rows` (sub / inst rows and depths),
+  `remove_sub` (take_out of instances, their view steps, clash pairs and stackup links; joints touching the group;
+  `prune_couplings` by the joint's allowed values; `drop_from_subs`; unused parts; `app.asm.keep_one` for the whole
+  assembly), `dissolve_sub` (places from the world, the parent's new ties from its root, members and children re-parented,
+  couplings too, group removed), `hash_of` / `source_hash` / `edited_here` (FNV-1a over the stable sorted JSON, part keys
+  through `read_part` + `to_json`); 1 test; 131 cc-part tests. FP14.partcraft.54: `insert_sub` (merge part keys to
+  existing / new `p<n>` ids, instances / joints / couplings / inner groups with `memberName` names and maps, the rigid ties
+  by union-find over joints and subTies and `rigidInverse` × place, the `<n>` group name, linked source, `source.parts`),
+  `extract_sub` (root / tied / rest member order, tie places from the root, plain names, own joints / couplings / inner
+  groups, no groups carried — `carryGroups` / `groupsOfSub` still open), `copy_sub` (maps re-keyed from the original file
+  ids) and `update_sub` (the map keeps ids, old joints / couplings / inner groups replaced, lost joints removed and named,
+  joint order kept, grounded instance first, changed / added / removed; `dropFromGroups` and `applyCouplings` still open);
+  1 test; 132 cc-part tests. FP14.partcraft.55: `cc_part::asm_groups` (rigid groups: member / group lookup, group ties,
+  held ties / joints, make / add / remove / dissolve / rename, dropFromGroups, readGroups, carryGroups, groupsOfSub) and
+  `cc_part::asm_couple` (units, cam table / camAt, ratio / driven / driver values, order, coupledValues, applyCouplings,
+  sourceOf, readNumbers, checkCoupling, readCouplings, pruneCouplings returning the lost count); wired: insert_sub carries
+  the source's groups, extract_sub takes the groups of its members, update_sub drops groups and reports the real
+  lostCouplings and applies the couplings; 2 tests; 134 cc-part tests. FP14.partcraft.56: `read_assembly` now reads
+  `groups` and `couplings` through these readers (and applies the couplings at once; a driven joint takes the value, e.g.
+  −15° from 30° through a 20/40 gear), and `groups` / `couplings` — plus the already-read `subs`, `contactSets`, `states` —
+  are out of the verbatim list; 1 test (round trip, then a group on a missing instance, a gear in mixed units and a rack
+  in degree units refused); 135 cc-part tests. FP14.partcraft.57: `cc_part::asm_bom` ports `bomTree` / `bomTreeCsv` of
+  `asm-sub.js` — the BOM with sub-assemblies (`top` one level, `indented` with items 2.1 / 2.2 and one occurrence's
+  content under each sub line; lines grouped by part id / a sub-assembly signature over the source name and the sorted
+  lines; massEach / massTotal through `bomRows`; `BOM_TREE_HEADER`, numbers never formula-quoted, UTF-8 BOM + CRLF);
+  1 test; 136 cc-part tests. FP14.partcraft.58: `cc_part::asm_numbering` ports `part-numbering.js` — `read_numbering` (an
+  object with at least one scheme field, prefix / suffix ≤20, digits 1–8 else 4, next whole 0..1e15 else 1, auto true),
+  `format_number` (pad to `digits`, ends trimmed, more digits in full), `used_numbers` (typed or the part's own number,
+  lower case), `peek_number`, `next_number` (moves `next` on) and `give_numbers` (only parts without a number, in order);
+  `read_assembly` reads `numbering` and it left the verbatim list; 1 test; 137 cc-part tests. FP14.partcraft.59:
+  `read_assembly` reads `measureUnits` through the existing `drawing_units::read_units` (an invalid unit reads as none and
+  the key is left out; it left the verbatim list); the assembly test gains a round trip and an invalid-unit case; 137
+  cc-part tests. FP14.partcraft.60: `cc_part::asm_print` ports `readPrint` and the `print-lists.js` cleaning it uses
+  (`clean_printer`, `clean_material`, `clean_choice` with printer / nozzle / material / bodies; `read_print` with the
+  defaults, bed / gap / copies / choice and per-part `down` normalised, `turns` mod 4, `skip`, own `material`, part id
+  filter); 1 test; 138 cc-part tests. FP14.partcraft.61: `read_assembly` reads `print` through `asm_print::read_print` with
+  the file's part ids (a non-object `print` reads as none) and `print` left the verbatim list; the assembly test gains a
+  print round trip and the non-object case; 138 cc-part tests. FP14.partcraft.62: `cc_part::asm_pack` ports `readPack` of
+  `asm-pack3d.js` (PACK_DEFAULTS box 200³ / gap 2 / turn all / counts / fill / placed; TURN_MODES none / up / all; box 1–5000,
+  gap 0–500, part id filter, counts 0–10000 whole, fill id, placed id / copy ≥1 whole / rot 0–23 whole / pos finite
+  ±1e5, first 20000) and `read_assembly` reads `pack` with the file's part ids (it left the verbatim list; the test
+  round-trips a pack block); 1 test; 139 cc-part tests. FP14.partcraft.63: `asm_pack::summarize` (placed records with
+  pos / size / turn, notFitted, height, volume, filled, box, gap, cell, the packer), `violations` (wall gap and pairwise box
+  gap) and `move_placed` (lo / rot by hand, hi from the size); 1 test; 140 cc-part tests. FP14.partcraft.64:
+  `cc_part::asm_pack` ports the voxel `Packer` of `asm-pack3d.js` — the 24 rotations (identity first) / `UP` /
+  `rotations_for`, `z_up_mesh`, `orient` and `volume_of`; surface cells (`cell_key`, `unkey`, `shift_key`,
+  `surface_cells`), `Packer::new` (box / gap / wall / turn / tighten), `set_cell` (gap/3, part/48, box/60000, 1e-6;
+  reach), `orients_of` (block-size dedupe), `settle`, `boxes_ok`, `fits_empty`, `place` (corner points, lowest-top
+  turning, `failed`), the shaped-part `slide` (one-cell steps and swept jumps, dilated cells in a grid, `pair_ok`,
+  `cells_clear`, `swept_ok`), `rebuild_points`, `add_points` (dead / duplicate point removal), `mesh_of`, `summarize`,
+  `violations` (cell-aware pairs), `move_placed` (reorient from the stored mesh around the centre, lo / hi),
+  `pack_volume` / `pack_volume_with` (volume sort, `toobig` / `full` / `time`, `now` / `stop` / `on_progress`),
+  `restore_packer` (saved `placed` + cell override) and `fill_with`; checked against the JS under Node by
+  `tests/asm_pack_oracle.mjs` (16 FNV-1a hashes: block and shaped packs, too-big / full, time / stop / progress,
+  restore / fill / move / violations / explicit cell, rotations, z-up and orient); 2 tests; 142 cc-part tests. Open:
+  the pack worker op (`asm-pack-ops.js`) and the packing window, the other preserved
+  blocks, `fileHash` /
+  `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
+  `csvText`, contact pairs / job, other `asm-*` modules.
+
+- **P7.10, the mesh import feature: kernel builder, `meshOf` and the part reader (FP14.partcraft.37).** `mesh_import::mesh_of`
+  (decoded kept mesh + `planar_regions`, the JS four-entry cache not kept) and `kernel::feat_import` (`FEATURES.import` /
+  `meshImport`): units `um`/`mm`/`cm`/`m`/`in`/`ft` and `up` `z`/`y` applied to vertices, planes and directions; the
+  kept mesh built into a `Manifold` with its face ids (round surfaces after the flat faces, the flat-face plan of the
+  mesh, the file's own plane, then one per triangle), the flat faces offered to sketches as `flat` candidates and named
+  `<id>.flat:<k>`, the round surfaces named `<id>.surf:<j>` (plane, cylinder, cone, sphere, torus), `op` add / cut /
+  intersect, `reference: true` building nothing, damaged kept mesh → `kernel.mesh.import_bad`, a mesh that does not
+  enclose a solid → `kernel.mesh.import_not_solid`; the exact-only gate lets a mesh import through. The part file
+  reader's `import` case now reads a mesh feature: `!step`, `decode_mesh`, units in the six keys, op in add / cut /
+  intersect, the mesh's `nv`/`nt`/`v`/`i` with `s`/`f` only when the round surfaces check out, `file` / `units` /
+  `up` / `op` defaults, `reference`, `link` (`^[A-Za-z0-9_.:{}-]{1,200}$`), `report` through `read_report` (13 fields),
+  `userText` filtered and cut, `read_import_styles`'s `solids` / `fcol`, and `refSolids` (whole numbers in range, sorted,
+  unique; only on an add without reference), with `model.file.bad.its_mesh` / `.its_units` / `.the_operation`; the STEP
+  branch is kept when there is no `mesh`. UI: the `part.useobject` command (`{name: <item.json text>}`) calls
+  `PartView::use_object` (the My objects panel's "Use as a part": one undo step, the part takes the object's name when
+  empty). 2 tests (a box item's import feature builds a 1000 mm³ body with 6 flat faces and candidates; damaged mesh
+  and reference body; the reader's import fields, defaults, refusals, link, userText); 111 cc-part tests.
+  `cargo check -p cc-ui-egui --lib` clean. Shared file change: `studio/ui-egui/src/partfiles.rs` and `partview.rs`
+  (PartCraft's own UI modules in the shared crate). Open: the coloured import's run splitting and `solids` bodies
+  (`styleRuns`, `solidsOf`), `refSolids` / carved-solid removal, reference body display (refimport.js), the `meshOf`
+  cache, the panel UI / network transport and the IndexedDB backend.
+
+- **P10.1, sketch text loops and stencil bridges (FP14.partcraft.32).** `cc_part::sketch_text` ports `sketch-text.js`
+  and `sketch-text-stencil.js`: [`text_loops`] places a record's loops by its angle and position (the bridged set when a
+  `stencil` is on), `text_box`, `text_hit` (even-odd inside or within a tolerance of the outlines), `text_by_id`,
+  `remove_texts`, `all_text_loops` (id, loop number, points), `uses_text_spacing` (`kern` / `tracking` / `tabular`),
+  `stencil_of` and `stencil_loops` (the 41-sample candidate search on each side, the strip cuts through outer and
+  hole, the kept/reassembled arcs, the self-crossing and positive-area checks, the bars and the `free` / `island` /
+  `wide` / `nothing` skip reasons, and the `width` reason; the JS `WeakMap` cache is not kept because the loops are
+  pure). The sketch profile (`sketch::profile`), `extent` and `bounds` now include every text's loops (holes as loops
+  inside loops), `thin_region::chains_of(sk, true)` adds each text loop as a closed line chain (`<id>.<n>.<i>`), and
+  the mesh kernel's `feat_extrude` adds the stencil bars of a cut (`stencil.height` shorter than the plate) as a
+  prism cut from the sketch side to depth − height (`model.taper`-style guard not needed here). 3 tests with the JS
+  modules under node as the oracle (one and two stencil bars with their exact loops / bars, width refusal and
+  self-crossing; text placement / box / hit / allTextLoops / textById / removeTexts / usesTextSpacing; text loops in
+  profile, bounds, extent and chains); 103 cc-part tests. Shared files: none. SP7.33: `read_texts` (of `sketch-text.js` `readTexts` / `readOne`) is wired into `sketch::read_sketch` at the JS place (after the constraints): an absent `texts` key leaves the sketch alone; a non-array or over 200 records is `model.sketch.text.bad`; each record is checked in the JS order (object, words and 2000 UTF-16 units, family, positive size under 1e9, place with `angle ?? 0`, alignment, then `take` of the id in the sketch's id space; optional bold / italic; boolean `kern` / `tabular`; `tracking` in −20..200; optional stencil with width > 0, count 1|2, angle number and optional positive height; loops an array of at most 20000 flat even-length lists of 6..200000 finite numbers), the defaults are written as the JS writes them (`angle` 0, stencil count 1 / angle 0, only truthy kern / tracking / tabular), and more than 400000 points over all records is `model.sketch.text.too_big`; 1 test with `readSketch` under node as the oracle (a full record round trip, each refusal key, empty / missing texts, a text id equal to an entity id refused as `model.sketch.file.bad_id`); 104 cc-part tests. FP14.partcraft.43: the sketch text editing UI pieces that need no new outlines — `partsketchui.rs` draws every text's
+  loops (selected / hover colours, thin or thick, the anchor dot when selected), `partsketch.rs` `hit_at` picks a text on
+  its letters (`text_hit`, behind a nearer entity) and `select_down` / `select_move` drag it (undo label
+  `ui.sketch.op.text_move`), and the properties panel shows a selected text's title, words and x / y / angle fields
+  (numeric entry, one undo step via `part.textfields` → `PartView::sketch_text_fields`; the words are read-only).
+  `cargo check -p cc-ui-egui --lib` clean; 117 cc-part tests unchanged. FP14.partcraft.44: `cc_part::text_font` ports
+  `text-font.js` — the Liberation 2.1.5 fonts (copied under `apps/partcraft/part/assets/liberation-fonts/2.1.5` with their
+  OFL licence) and our TrueType reader (`cmap` 4/12, `hmtx`, `loca`, `glyf` simple and composite glyphs, `kern` format 0),
+  the glyph flattener (quadratics to a 0.12 % chord tolerance), `layout_text` / `layout_record` / `bake` / `add_text` /
+  `change_text` / `check_fields` with alignment, 1.2 em lines, kerning, tracking (crossing refusal), tabular figures and
+  the text defaults; `load_font` caches a parsed font. UI: the Text tool (`placeText`: `niceNumber(36/s)` size, then
+  selects the new text), the panel's words / font / bold / italic / size / align / kerning / tracking / tabular / stencil
+  rows (`part.textchange` → `PartView::sketch_text_change`, one undo step, rebakes the outlines) and Delete on selected
+  texts (`remove_texts`). 2 cc-part tests (font parse + layout properties, add / change / refusals); 119 cc-part tests;
+  `cargo check -p cc-ui-egui --lib` clean. FP14.partcraft.45: the layout is compared byte for byte with the JS under
+  Node: `layout_matches_the_js_under_node_byte_for_byte` checks the FNV-1a 64 hash of `JSON.stringify(layoutText(...))`
+  for 7 cases (sans / serif / mono, regular / bold italic, H / Hi, kerning on AV, center tabular 123, serif italic right
+  Hello with tracking 5, mono with a tab and a newline, negative tracking −5) against hashes from
+  `tests/text_font_oracle.mjs` (run it with the js-apps `text-font.js` path and a font directory); 1 test; 120 cc-part
+  tests. Open: the remembered text defaults (`textDefaults`), the `kern_none` note, the rest of P10.
+
+- **P9.2, taper-mesh.js and the thin-wall kernel callers (FP14.partcraft.30).** `cc_part::taper_mesh` ports `taperLoops`
+  (chains from `thin_region`, the same outer-with-holes grouping and regionsAt selection, outer turned counter-clockwise
+  and holes clockwise), `levelOf` (each loop offset by d with `offsetChain` and the spline's chord count, the same
+  sign / `offsetHolds` fold check and the hole-inside-outer / loops-not-inside-each-other checks), `taperPoints` (the
+  guard mapping a spline corner to `model.thin.spline_corner` and a fold to `model.taper.too_large`) and `taperSurfs`
+  (the named line planes with their span widening past the line's ends when the taper widens, the cone of an arc /
+  circle with `k = |tn|` and the arc's radius at height z, spline sides `other`). `feat_extrude` now applies
+  `thin_region::thin_feature` at its top (the wall sketch replaces the drawn sketch and picked contours are cleared) and
+  `feat_revolve` builds its profile from `thin_region::thin_sketch` of the sketch without the solid axis line, as
+  kernel.js does. 3 unit tests of the taper parts pinned against the JS module run under node (tight loops of a square
+  with a hole, levels in / out with the hole growing, zero offset, taper points, too-large refusal, line plane and cone
+  surfaces) and 1 kernel test (a 40×20×10 block as a thin wall: side in 1160 mm³, out 1240 mm³, mid 1200 mm³, and a
+  wall too thick refused with a message); 99 cc-part tests. Shared files: none. Open: `taperSolid` (it needs
+  `Manifold.warp`, the 32-bit round trip back to the exact 64-bit corners, which `cc-manifold` does not expose; the
+  kernel's `taper` / twist+taper and the slanted-end taper reach stay refused with `kernel.mesh.taper`),
+  `taperSurfs` is not called by the kernel yet, sketch text loops in `chains_of`, the rest of P9.
+
+- **P9.1, thin-region.js — offsetting a sketch's outlines (FP14.partcraft.29).** `cc_part::thin_region` ports `chains_of`
+  (the sketch's non-construction lines / arcs / circles / splines as open and closed chains walked end to end, end nodes
+  within 10× the sketch tolerance, loose ends first, branches, zero-length lines and circles without size refused with
+  their words), `reverse_chain`, `chords` / `chords_of` / `chain_points` (lines, arcs, circles, splines with
+  `sketch-spline`'s tessellation, fitted offset splines, `poly` pieces), `signed_area`, `point_in`, `straight_corners`,
+  `offset_chain` (left offset, mitered corners by `sketch_intersect` where lines and circles meet, fitted splines for
+  `splinePoints: 0`, polyline splines for `splinePoints` > 0, the inside-out line / arc checks; `Refuse::Fold` /
+  `Refuse::SplineCorner`), `polys_touch` (sorted edge sweep with the shared-corner exception), `offset_holds` (fine base
+  sampling with chord and spline slack), `thin_sketch` (side `in` / `out` / `mid` walls of closed loops and open chains
+  closed by their end lines `_c0` / `_c1`, kept curves, generated `tp<N>` points and their entities, the text, too-thick,
+  spline-corner and overlap refusals) and `thin_feature` (clears picked regions). 4 unit tests pinned against the JS
+  module run under node (triangle in / out / mid, open chain, circle, arc, chains of lines and circles, mitred offset,
+  signed area / point-in / touch, fold refusal, region clearing); 95 cc-part tests. Open: sketch text loops
+  (`sketch-text.js` `allTextLoops` is not ported — `chains_of` ignores `sk.texts`; `thin_sketch` refuses a sketch with
+  text as the JS does), the kernel's taper feature and `taperSolid` (see P9.2), the rest of P9.
+
+- **P7.9, meshimport.js's STL and OBJ readers (FP14.partcraft.18).** `cc_part::mesh_import` ports `meshFormat`
+  (extension then the zip magic), `readStl` (binary when 84 + 50 n equals the size; ASCII `solid`/`vertex`/`endloop`
+  scan with the number scanner; `mesh.err.too_big`, `.too_many`, `.empty`, `.stl_size`, `.stl_bad`, and the
+  `mesh.note.skipped_facets` note) and `readObj` (v/f only, polygons fanned from the first corner, negative indices,
+  `mesh.err.no_faces`, `.empty`, `.too_many`, notes `mesh.note.skipped_faces` / `.obj_curves`), with `MAX_TRIS`,
+  `MAX_BYTES`, `UNITS` and `MeshError::message()` through the catalog. 4 unit tests (format, ASCII + binary STL and
+  cut-off/junk, OBJ fan + errors/notes, error words). Open: `meshOf`; the My objects panel and
+  panel. SP7.19: `REPORT_KEYS` (12 keys), `Report`, `read_report` (numbers checked,
+  non-integers/out-of-range → 0, `closed` only on true, non-object → None) and `report_lines` (nonzero welded /
+  degenerate / duplicates / gaps / holes / flipped, shells > 1, the open/missing-hole/non-manifold lines when not
+  closed) with a test; 76 cc-part tests. SP7.20: `sealed_mesh` checks a mesh that arrives closed (directed-edge census, open edges, an edge used twice the same way, shells by shared points, the `mesh.err.empty` refusal) and returns its `Report`; 1 test; 77 cc-part tests. SP7.21: `clean_solid_name` (control characters out, trimmed, 60 UTF-16 units) in `mesh_import` and keep-store's `size_text` (B / KB / MB) in `my_objects`, 1 test each; 79 cc-part tests. SP7.22: `read_mesh_file` (MAX_BYTES cap, meshFormat, STL/OBJ dispatch; 3MF refused with `mesh.err.3mf_unbuilt`), 1 test; 80 cc-part tests. SP7.23: `MAX_ROUND`, `read_surf` (plane / cylinder / cone / sphere / torus field checks) and `read_round` (surface list + per-triangle numbers in range, else None), 1 test; 81 cc-part tests. SP7.24: `encode_mesh` (nv/nt, base64 float32 v, base64 uint32 i, optional checked s/f) and `decode_mesh` (kept_bad on any bad count/string length/byte length/index/non-finite value; round decoded through read_round), 1 test; 82 cc-part tests. SP7.25: keep-store's `keep_fail_code` (QuotaExceededError → full, unavailable → unavailable, else failed), 1 test; 83 cc-part tests. SP7.26: `repair_mesh` (untrusted points: non-finite points' triangles dropped and points zeroed; exact weld to 1e-7 of the size; degenerate/doubled triangles dropped, opposite-way pairs both dropped; boundary points within the gap tolerance (1e-3 of the size or the given gap) welded; flat-border loops filled whatever their size, warped holes only when small and at most 2000 edges, flat loops sharing a plane left open; shells oriented outward, flipped count and connected shells; per-triangle exact surfaces carried through, hole fills −1; compacted output, full report) and `planar_regions` (per-triangle normals/areas, unions across edges within 0.05° and the plane tolerance, sharp-border test at 20° or open, area-weighted normal/centre, 4× tolerance plane check, regions sorted by area and centre, same-plane regions sharing an index up to 2000 planes, `tri_plane` −1 for none), 4 tests pinning the JS module run under node (tetra closed/unwelded/oriented, tagged round, box with a missing face + duplicate/opposite/degenerate/NaN triangles, gap close vs explicit small gap, flat faces and shared planes); 87 cc-part tests. Open: `meshOf` cache, the STEP styles; nothing in the UI calls `repair_mesh` / `planar_regions` yet. SP7.27: `read_zip` (EOCD scanned back 64K, zip64 and encryption refused, the central directory checked against the bytes, every entry's local header, range and uncompressed cap checked, deflate inflated on demand with `miniz_oxide`, `mesh.err.zip_bad` / `.zip64` / `.zip_encrypted` / `.zip_cut` / `.zip_method` / `.too_big`) and `read_3mf` (the `_rels/.rels` root path, the model's unit from the six 3MF units, objects with meshes / components / build items, transforms multiplied in row-vector order, component paths and per-part unit scaling, support/surface/other left out with `mesh.note.3mf_skipped`, depth > 16 refused, triangle indices checked, `mesh.err.3mf_bad` / `.3mf_no_model` / `.3mf_unit` / `.3mf_no_items` / `.empty`), and `read_mesh_file` dispatches 3MF again; 2 tests (stored and deflated 3MF with components/support note/rels/units against the JS module under node; damaged zip, missing model, bad unit, no items, bad XML, cut archive, unsupported method, encryption, zip64 and too-big entry); 89 cc-part tests. SP7.28: `step_styles` (each solid's cleaned name, `#rrggbb` body colour and triangle count; a face colour equal to its body's is not kept apart; palettes up to 4096 colours and run-length `r` pairs; null when the file gives neither name nor colour), `step_colour_runs` (a STEP opened on its own as one unnamed body, per-triangle colour runs from face colours else solid colours, null without colour or over 4096 colours), `read_import_styles` (saved solids checked: integer counts at least 1, sum equal to the mesh's triangles, `#rrggbb` lowercased, the fcol palette / even-length runs within `4·nt+2` and the palette, counts summing to nt; bad data drops the fcol or gives `{}`), and `mesh_from_step` (the reader's solids joined into one mesh in mm with the triangle cap, base offsets, exact surfaces deduplicated by type + plane distance / other fields at 12 significant digits up to `MAX_ROUND`, triangle tags in range of the file's face surfaces and −1 otherwise, notes and the read result kept); 2 tests with the JS module under node as the oracle (styles, runs, import styles round trip and bad inputs, uppercase colour lowering, STEP mesh positions / indices / surfaces / tags / shared planes); 91 cc-part tests. Open: `meshOf` cache, the panel / keep-store; nothing in the UI calls these yet.
+- **P7.8, extrude up to a face, an offset from it, or a vertex (FP14.partcraft.17).** `feat_extrude` now handles
+  `end: "upto" | "offset" | "vertex"`: `resolve_plane` on `upto` (or the vertex through `MeshResolve::point`), the
+  parallel-plane height, a slanted target plane as a long prism clipped by `Manifold::trim_by_plane` (the plane pointing
+  away from the sketch), the `model.brep_design.upto_pick` / `.upto_parallel` / `.upto_behind` / `.vertex_pick` /
+  `.vertex_behind` / `model.brep.depth_positive` refusals, the end candidate on the clip plane and the named end
+  surface on that plane (`model.kernel.through_all_cuts` still refuses a through-all add). The side candidates and side
+  surfaces are kept as JS does. 1 kernel test (parallel plane 9600, offset −2 8000, vertex 5600, slanted plane volume,
+  behind refusal). `end: "next"` landed in FP14.partcraft.31; thin wall in FP14.partcraft.30; taper and stencil bars remain open.
+  71 cc-part tests; `cargo check -p cc-ui-egui --lib` clean (one SIGSEGV of rustc on cc-part retried after clean).
+  FP14.partcraft.31: `next` is ported — the probe prism (cross section extruded far past the body), its intersection with the current body, the nearest flat face inside it chosen triangle by triangle, named through `body_faces` (with `last_named` restored), and the shared parallel / behind / positive-height rules; the taper / two-direction refusals are in place. 1 kernel test (a cut+reverse `next` on a smaller sketch removes the 10×10×5 prism, volume 3500, end candidate on z = 5; `upto` with `two` gives `kernel.mesh.extrude_to_two`); 100 cc-part tests. Open: taper / twist+taper builds, stencil bars (sketch text P10).
+- **P7.7, the parameter list's length names (FP14.partcraft.15).** `cc_part::params_part::length_names` is
+  `params-panel.js`'s `lengthNames(part)` — empty without an active unit or parameters; a variable whose equation carries
+  a length unit or an inch/foot mark; the uses of a link whose target kind is `length`; then up to four passes over the
+  length variables' own uses. `partpanel.rs` shows those parameters' evaluated values with `part_units::show` in the
+  part's unit. 1 test; 70 cc-part tests. SP7.16: the value box is now editable: the new `part.varvalue` command
+  ("name=value", lengths read in the part's unit) drives `params::drive_var` through the shared `param_edit` (one undo
+  step) and the parameter list's value field calls it; `cargo check -p cc-ui-egui --lib` passes. FP14.partcraft.42: the
+  rest of `params.js` for the parameter panel — `Var` carries `from` / `slider` / `fav` and `Params` `precise`;
+  `read_params` / `from_json` / `to_json` keep them (`cleanFrom`, `cleanSlider`, `fav: true`); `clean_from`,
+  `clean_link` (http(s) or plain file name), `clean_slider` (range, sorted unique stops or `"nozzle"` or step, limits),
+  `nozzle_of` (0.1–2 mm, else 0.4), `plain_step` (1/2/5 × 10ⁿ), `slider_stops`, `nearest_stop`, `on_stop`,
+  `snap_to_nozzle` (returns `[{name,from,to}]`, writes the expressions), `unsourced`, `guesses`, `precise_refusal` and
+  `set_precise`; 2 tests (sliders, sources / precise). `partpanel.rs` shows a source line (kind, how, page, quote) and a
+  slider row whose stops set the parameter through `part.varvalue`. 117 cc-part tests; `cargo check -p cc-ui-egui --lib`
+  clean. Shared-file change: `apps/cadcraft/gcons/src/{gcons.rs,paramsdoc.rs}` (new `Var` fields, defaults only).
+  Open: editing the source in the panel (`part.paramsource`), the slider's drag preview and cancel, guess marks /
+  `guessesBehind` / "Guesses only" / favourites / the Precise checkbox, and the 0.14 Settings › Units dialog.
+- **P7.6, the twist in the kernel (FP14.partcraft.14).** `cc_part::twist_mesh::twist_solid` is `twist-mesh.js`'s
+  `twistSolid` without the taper: per group (outer with holes, turned about the outer's centroid), 2K levels with the
+  odd half-step midpoint fans, the caps from the manifold triangulator (`first` swapped, `lower` forward), the mesh in as
+  32-bit floats; `feat_extrude` calls it for `twist` and transforms it by the sketch frame, offers only the two cap
+  candidates, names every side `surf_other`, and keeps `model.twist.two` / `model.twist.end` (a stencil bar cannot be
+  reached: the sketch has no texts in this port). One test shapes a twisted square and a holed square and checks their
+  volumes; the kernel test checks the built twist (volume, 2 candidates) and the two refusals. **Shared change:**
+  `lib/manifold/src/polygon.rs` gained `triangulate_polys` (a plain-loop wrapper around the existing `triangulate_idx`,
+  re-exported from `lib.rs` as `cc_manifold::triangulate_polys`) so the caps use the same ear-clipper as the extrude.
+  Open: taper with a twist (`tn`), the stencil bars (`model.twist.stencil`).
+- **P7.5, the twist mesher's pure part (FP14.partcraft.13).** `cc_part::twist_mesh` ports `twist-mesh.js`'s
+  pure helpers: `twist_steps` (max(8, ceil(|twist| / min(5°, 360/segs))), never above 720), `poly_groups` (the
+  outline's polygons grouped outer-with-holes by nesting, outer counter-clockwise, holes clockwise), `signed_area`,
+  `centroid` (summed about the first point) and `splits` (each edge's pieces from the loop's own size, at most 48).
+  3 unit tests (the twist-step table, nesting and winding, centroid precision and splits). Open: `twistSolid` itself
+  (the 2K-level mesh with midpoints, the caps' triangulation and the f32 round trip) and `feat_extrude` continues to
+  refuse a twist with `model.twist.oracle`.
+- **P7.4, the size reader in the PartCraft boxes (FP14.partcraft.12).** The feature numeric fields (`partpanel.rs`
+  `num_row` and the generic feature rows), the sketch dimension box (`dims_block`) and the "other features" grid show a
+  length with `part_units::show` in the part's unit (`sizeUnits`) and read typed text through `part_units::read` after
+  `typed_size::is_formula` (0.14's size, sum, fraction and mixed-number forms), in `partfeat.rs` `typed_number` and
+  `partview.rs` `set_param` / `dim_typed` (the JS `typed` / `dimTyped` paths). Errors say `ui.params.target_error` with
+  the size reader's reason. `cargo check -p cc-ui-egui --lib` passes. FP14.partcraft.40: the sketch editor's live
+  dimension labels now go through `dim_geometry_units` / `label_boxes_units` (`partsketch.rs`, called with
+  `drawing_units::read_units(part.sizeUnits)` from `partsketchui.rs`, `hit_at`, label dragging and `edit_dimension`):
+  a length label is `part_units::label(value, units)` (inches carry ", fractions / ft-in as the unit shows, mm stays
+  the number), an angle stays `fmt(value, 3) + "°"`, a driven dimension is bracketed `(…)`, and the label box width is
+  the shown text's. 1 test in `partsketch.rs` (mm / in / fraction text, driven brackets, box width; not linked on this
+  host). Open: the parameter list's own value box (`lengthNames`) and the 0.14 Settings › Units dialog rendering; no UI
+  test binary on this host, so the wiring is type-checked only.
+- **P7.3, the kernel side of the extrude extras (FP14.partcraft.11).** `kernel.rs` `feat_extrude` now calls
+  `start_offset::start_frame` with the feature's own run sign (`(cut ? -1 : 1) * (reverse ? -1 : 1)`) and resolves a
+  `startFace` through `resolve_plane`, so every end condition, the body range, the candidates and the named caps are
+  measured from the start plane (an offset start moves the solid; a face start takes the parallel face's plane).
+  `feat_revolve` uses `start_frame` with run 1 and reports `model.start.axis_plane` when the axis lies off a moved start
+  plane. With `dir`, `extrude_dir::lean_of` gives the lean (the 1° in-plane rule, `model.extrude_dir.in_plane`), the
+  height is `depth * cos` (or the depth itself with `depthSq`), the tool is sheared about the start plane after the
+  frame transform, the named caps and candidates sit at the leaned positions, a leaning line's side plane uses the
+  direction and a leaning round side is `surf_other` — and no side candidate is offered for a leaning extrude, as JS.
+  The JS refusals are in place first: `model.twist.two`, `model.twist.end`, `model.extrude_dir.twist` /
+  `.taper` / `.end`. A twist is refused with `model.twist.oracle` rather than built straight, because `twist-mesh.js`
+  (`twistSteps`, `polyGroups`, `centroid`, `twistSolid` with its per-level triangulation) is not ported yet; the
+  taper / up-to / next / vertex / offset / thin-wall extrudes and the stencil bars stay the 0.5 refusals. 3 new kernel
+  tests (offset and face starts, the 45° lean's volume and bounds with and without `depthSq`, the twist refusals), 65
+  cc-part tests. Open: `twistSolid`, the stencil bars, `model.twist.stencil`.
+The plan is [forward-port-partcraft-0.14.md](forward-port-partcraft-0.14.md) (task ids `FP14.partcraft.<n>`). The Rust
+app is complete at 0.5; each item says what landed and what it leaves open.
+
+- **P2, configuration rules (FP14.partcraft.2).** `cc_part::config_rules` is `config-rules.js` function for function:
+  `read_rules` (the 200-rule list, ids, renumbering, the validation messages in words, `on: false`), `Rule::to_json`,
+  `rule_problem`, `usable_rules`, `message_of`, `check_rules` (one pass; a hold-on-set conflict; sets, `setBy`, off,
+  `offBy`, conflicts, errors), `check_params`, `check_row`, `settle` (refused, sets, off, release, strict),
+  `values_changed`, `follow_rules`, `rule_states`, `range_expr` / `one_of_expr`. `expr.rs` gains 0.14's `and` / `or` /
+  `not` (short-circuit, `and`/`or` after a complete value and `not` before a value or bracket only, so parameters named
+  `and`, `or`, `not` keep reading as before; `rename_in` changes only name positions). `part.rs` writes `rules` only when
+  non-empty (after `configs`, no version bump) and reads them back; the 74 `rules.*` strings of 0.14.0's catalog are in
+  `apps/partcraft/part/lang/en.json` and `es-MX.json`. 5 unit tests plus 1 expression test from `test-config-rules.mjs`.
+  Open: `allVars` also reads `params.shared` (a shared parameter file, 0.14 MW.227) which `Params` does not carry yet, so
+  a rule over a shared variable shows as broken; the Rules panel (`params-panel.js`), the variant pack and design-table
+  checks that call these (`variants.js`, `drawing-config-table.js`), the command line's `--table` / `--strict-rules`, and
+  the script's `rules json [...]` carriage.
+- **P3, part units (FP14.partcraft.3).** `cc_part::typed_size` is `typed-size.js`: `read_size` (the recursive-descent
+  reader over sums, terms, unary signs, bracketed sums, mixed numbers `1 1/2` vs the subtraction `1-1/2`, a unit on a
+  fraction's bottom, feet-inches `1' 6"` / `1ft 6in` / `1ft6in`, `⌀`/`R` prefixes, the `mm`/`°` a plain number may carry,
+  the part's bare unit, count wholeness, the 200-character and 20-deep limits, all the `size.err.*` messages) and
+  `is_formula`. `cc_part::display_units` is the formatters of `display-units.js`: `fmt_len`, `unit_mark`, `len_mark`,
+  `coord_number`, `fmt_coord`, `small_mark`, `small_number`, `point_text`, `fmt_fine`, the area and volume marks and
+  formatters, `fmt_m` / `fmt_m2` / `fmt_m3`, `fmt_paper`, `paper_mm`, `paper_label`, `crs_unit_note`, `FRACTION_STEPS`,
+  `on_step`, `fmt_shop` (decimal and fraction figures, feet-inches, the slack of a mesh-read size). `cc_part::drawing_units`
+  is `drawing-units.js`: `read_units`, `Units::to_json`, `choice_of`, `units_for`, `plain`, `drawing_uses_units`,
+  `units_of_dim`, `figure` (dec, sym, mark, exact, dual), `tol_words`, `limit_words`, `rounded_from`.
+  `cc_part::part_units` is `part-units.js`: `show`, `read`, `label`, `units_for`, `choice_of`, `PartUnits` (the active
+  unit), `last_units` / `remember_text` (the stored text of `partcraft.lastUnits`), `start_in`. `part.rs` reads
+  `sizeUnits` (only a unit other than millimetres is stored) and writes it back unchanged, with no file version bump. The
+  24 `size.err.*` and `pc.units.*` strings are in the catalog (en; the 14 pc.units strings have no es-MX in the JS
+  catalog). 12 unit tests. Open: the two sentence rewriters `localizeLengths` and `localizeQuantities`, the Settings
+  storage and the part-properties unit row (`props-ui.js`), and no command or UI calls these yet (the size boxes still
+  use the 0.5 reader).
+
+- **P4, extrude along a line and the start offset (FP14.partcraft.4).** `cc_part::extrude_dir` is `extrude-dir.js`:
+  `min_lean` (sin 1°), `lean_of` (the unit direction turned to the normal's side, its cosine and the sideways vector per
+  unit of height; a zero or in-plane direction refused), `shear_matrix` (the 4×4 shear about the start plane, column by
+  column) and `leaned_point`. `cc_part::start_offset` is `start-offset.js`: `start_moves` and `start_frame` (sketch /
+  offset / face; the face resolved through a `refgeom::PlaneRes` callback, refused when not parallel within 1−1e-9, and
+  the offset measured from the sketch plane along its normal). The 11 `model.start.*` / `model.extrude_dir.*` strings are
+  in the catalog (en; the three `model.start.*` also es-MX). 4 unit tests. Open: the kernel builders do not call these
+  yet (the mesh extrude still builds square to the sketch and from the sketch plane), and the feature readers do not
+  read `start`, `startOffset`, `startFace` or `dir` (the file keeps them only as unknown keys).
+
+- **P5, My objects (FP14.partcraft.5).** `cc_part::my_objects` is `myobjects/folders.js`: `clean_path` (4 levels of 40
+  characters each, whitespace collapsed), `clean_name`, `base_name`, `parent_of`, `join`, `depth_of`, `within`,
+  `folder_paths`, `build_tree` (path and name sorted, objects sorted, `FolderNode::to_json`), `objects_in`,
+  `plan_move_object`, `plan_move_folder` (the `inside`, `exists` and `deep` refusals, the empties that follow and the
+  `map`), `plan_drop_folder`, `plan_remove_folder`, `search` (name, maker, model, category, folder; every word),
+  `still_empty`. From `my-objects-pc.js`: `body_mesh` — a box (24 points, 36 outward indices, corners in the JS's order)
+  or a mesh (at most 200 000 triangles, a triangle with an out-of-range or non-integer index dropped, a non-finite
+  coordinate gives none; strings are numbers for a box's sizes only, as `Number()` is). 3 unit tests ported from
+  `test-myobjects-folders.mjs` and `test-myobjects-pc.mjs`. Open: `meshimport.js` (`repairMesh`, `encodeMesh` /
+  `decodeMesh`, `planarRegions`, the STL / OBJ / 3MF readers) so "Use as a part" is not reachable yet, the My objects
+  panel (`myobjects/my-objects.js`, `mountMyObjectsPc`) and the item.json save. SP5.1: `myobjects/keep-store.js` and the
+  pure helpers of `myobjects/my-objects.js` in `cc_part::my_objects` — `KeepStore` models the two IndexedDB stores
+  (`kept` records by `uuid`, `meta` key `folders`) with `all` (in key order), `folders`, `get`, `clear` and the
+  single all-or-nothing `replace_all` (records checked for a `uuid`, `bytes` filled from a truthy `bytes` or the
+  `text`'s UTF-16 length, later duplicates win, a bad record fails with `failed` and leaves the old copy untouched),
+  `is_uuid`, `token_ok` (`ccu_` + 20..80 alnum) and `item_from_text` (over 8 MB UTF-16 or not JSON); 2 tests; 106
+  cc-part tests. Open: the panel UI / its network client (`my-objects.js` `MyObjectsClient` and `mountMyObjects`), the
+  actual IndexedDB backend (absent on the desktop) and the "Use as a part" command wiring. SP5.2: the panel's pure client
+  and save pieces in `cc_part::my_objects`: `file_name` (mountMyObjectsPc's `fileName`: word characters, space, dot and
+  dash kept, trimmed, 60 UTF-16 units), `item_save_text` (`JSON.stringify(item, null, 1)`), `app_slug_ok`,
+  `preview_is_svg` (`<svg[\s>]`), `item_ref_ok` (uuid and a whole version > 0 as `+version`), `parse_list` (items with a
+  uuid kept; `+d.page || 1`, `+d.per || per`, `+d.total || 0`, `+d.limit || 0` with JS unary `+`), and `api_result`
+  (`MyObjectsClient.call`'s refusal rules: 401 sign-in ended, 404 on `my-items` closed, message / error sliced to 300
+  UTF-16 units or `myobj.answered`, `data ?? {}` on success); 2 tests; 108 cc-part tests. Open: the panel UI / network
+  transport (`MyObjectsClient`), the platform fetch implementation, the actual IndexedDB backend and the panel UI
+
+- **P6, undo report and marking menu (FP14.partcraft.6).** `cc_part::undo_report` is `undo-report.js` and the state of
+  `undo-hook.js`: `UndoReporter` (the step ids beside the stack depth, `step_done` with the app's fallback label,
+  `undone` / `redone` with the unknown-id gaps filled, `top` only when the depth is what the reporter last saw,
+  `on_message` answering `undo.probe` and `undo.run` with `moved` / `failed` / `ok` and the posted `edit.done`) and
+  `UndoHook` (the `running` flag: an undo the hook runs itself is not reported twice); `UndoDone::to_json` is the event
+  data. `cc_part::marking_menu` is the pure part of `marking-menu.js`: `sector_of` (0 = up, clockwise, -1 in the dead
+  zone, the border clockwise), `resolve_ring` (the person's edits over the defaults, `null` empties a slot, an unknown id
+  falls back), `judge_press` (`click` / `flick` / `pan` with the JS defaults) and `slot_json`. 6 unit tests. Open: the
+  DOM/window side (`mountUndoHook`'s `window.ccUndoReporter` and the `cc-undo-report` event, `openRing`, `flash`), the
+  history wiring in the part view, and Studio's `undo-journal.js` side.
+  FP14.partcraft.41: the UI side of the report and the menu model: `PartView` keeps `undo_hook: UndoHook` and an
+  `undo_events` queue — `commit` reports each step (`on_push`), `undo_redo` reports undo / redo, `undo_message` detaches
+  the hook and answers Studio's `undo.probe` (`{depth, step, label}`) / `undo.run` (runs the part's own undo with the hook
+  quiet, queues the `edit.done`) and the `part.undoprobe` / `part.undorun` commands expose them (the note holds the reply);
+  `cc_part::marking_menu` adds the `markmenu-pc.js` data: `CONTEXTS`, `DEFAULT_RINGS` / `default_rings`, `context_of`
+  (sketch / face / edge / view), `ring_slots` (resolveRing + label / icon / disabled) and `clean_rings` (four contexts,
+  eight slots, strings under 80); 1 test; 115 cc-part tests. `cargo check -p cc-ui-egui --lib` clean. Open: the ring
+  drawing and pointer gestures / Shift+M in egui, the Settings › PartCraft marking-menu rows and `markRings` storage, the
+  Studio window event bridge that would post `undo_events` (this crate has none).
+- **P7.0, the 0.14.0 catalog overlay (FP14.partcraft.8).** `apps/partcraft/part/lang/0.14.0/en.json` holds the
+  14 386 keys PartCraft 0.14.0's catalog adds to 0.5's (wording unchanged from that release; 108 keys it changed keep
+  their 0.5 text, as CadCraft's overlay does), and `es-MX.json` the 12 609 of them that release's es-MX draft translates.
+  `cc_part::i18n::PART_0140` lays them over the 0.5 catalog at run time: `t` / `has` look in 0.5 first, then the
+  overlay, so every key ported so far and every UI call through `partview::tr` / `i18n::t` resolves. The 121 keys added
+  to the 0.5 `en.json` / `es-MX.json` during P1–P6 stay there (the shared `lang_keys` test reads only the 0.5 catalog);
+  their wording is already 0.14.0's. No key was removed from the 0.5 file. 1 unit test.
+
+- **P7.1, wiring the landed models into the app (FP14.partcraft.9).** In PartCraft's UI modules
+  (`studio/ui-egui/src/partview.rs`, `partpanel.rs`): `part.units` (`{name: "mm"|"in"|"infrac"|"ftin"[";step:N"] | "show"}`)
+  sets `part.sizeUnits` through `part_units::units_for` / `drawing_units::Units::to_json` in one undo step (mm removes
+  the key), notes `pc.units.status`; `part.rules` (`{name: "check"|"state"}`) reads `part.rules`, evaluates the part's
+  parameters and features with `config_rules::check_params` / `rule_states` and writes the breaches, sets, off
+  switches, conflicts and errors (or each rule's state) into the status note with the `rules.check.*` / `rules.state.*`
+  words. The Part panel's part properties gained the `pc.units.label` combo (all four choices, through `part_units::
+  choice_of` / `drawing_units::read_units`), the `pc.units.note` and a `rules.check` button shown when the part has
+  rules. Both commands are added to `partview::COMMANDS` and to `run_cmd`. `cargo check -p cc-ui-egui --lib` passes. No
+  UI command test is committed: rustc SIGSEGV'd repeatedly on this host building `cc-ui-egui`'s test target (five
+  attempts, with the crate's artifacts cleared each time), so the commands' behaviour is verified only by the model
+  tests in `cc-part` and by the type check. The one cross-app change: `apps/cadcraft/gcons/src/swsketch.rs` gained the
+  two match arms for `cc_part::expr::Ast`'s `Logic` / `Not` variants (P2) — the SolidWorks-equation exporter matches
+  the AST exhaustively and reports `swsketch.unknown_expression` for them; without the arms the workspace does not
+  compile. Open: size boxes still use the 0.5 reader; no command/UI for extrude direction and start offset (the kernels
+  do not build from them), the undo reporter/marking menu (no window event, no ring UI), My objects (no panel, store or
+  `meshimport.js`), or the remaining P7 shared modules.
+
+- **P7.2, the extrude feature in the file reader (FP14.partcraft.10).** `readers.rs` `read_design`'s extrude case now
+  reads what 0.13/0.14 added: `read_start` (`start`: offset with `startOffset` ±1e6 / face with a `startFace` plane
+  through `read_plane`, the `model.file.bad.the_start`, `model.file.bad.the_start_offset`,
+  `model.file.in.its_start_face` messages; `"sketch"` or absent writes nothing, an offset of 0 is written), `twist`
+  ([-3600, 3600], default 0 not written), `dir` (a direction ref through `read_dir`; `model.file.in.its_direction`) and
+  `depthSq` (boolean, only written when `dir` is present and it is true; `model.file.bad.the_direction`). The extras are
+  written only when they differ from `EXTRUDE_EXTRA`, so an old file reads and writes back the same.
+  `readers::uses_design` now also sees `start: "offset" | "face"` (the file goes to version 3), as JS does. 2 unit tests.
+  Open: the mesh kernel still builds extrudes square to the sketch and from the sketch plane (`extrude_dir.rs` /
+  `start_offset.rs` gained no caller), the cut/other end conditions and `twist` are not used by the kernel, and 0.14's
+  other feature fields (thin walls, `mid-plane` etc. beyond the 0.5 reader) stay as the 0.5 reader has them.
+
+- **P1, units (FP14.partcraft.1).** `cc_part::unit_table` is `unit-table.js` function for function: the 69 rows of
+  `UNITS` (exact fractions, π, `$INSUNITS`, `on`, decimals, marks) and `unit`, `unitsOf`, `factor`, `exact`, `convert`,
+  `toBase` / `fromBase`, `angleToSlope` / `slopeToAngle`, `unitOfMark` (case-sensitivity, surface marks), `readNumber`,
+  `parse` / `parseTo` (feet and inches, `3 ft 6 in`, degrees-minutes-seconds, percent, H:V, rise:run, signs including
+  the offset scales), `format` (ft-in fractions, dms, H:V, rise:run, marks), `unitName`, `byInsunits` / `insunitsOf`.
+  `cc_part::unit_prefs` is the stored preference of `unit-prefs.js`: `read` / `write` (the `cc-units` text, insertion
+  order kept, broken and hostile entries read as the JS reads them), `units_on`, `is_on`, `star_of`, `set_on`,
+  `set_star`, `reset_units`, `choices`, `default_unit`, `option_text`. 12 unit tests; 700 generated parse / format cases
+  checked against the module under Node at zero differences while writing it. Open: the DOM part (`fillSelect`,
+  `limitSelect`) and the Settings › Units dialog (`unit-settings.js`), and no command or panel calls these yet (the
+  size boxes still use the 0.5 lengths reader).
+
 ## Against 0.12.1
+  FP14.partcraft.39: `cc_part::unit_settings` is the Settings › General › Units dialog model of `unit-settings.js`:
+  `dialog(prefs, tr)` lays out every kind of `Kind::ALL` with its `UnitRow`s (id, name through the translator / `unit_name`,
+  mark, `show_mark` when the name says more than the mark, on / star, `on:<id>` / `star:<id>` focus keys and the
+  `shell.units.star` / `.starred` key), the kind's `shell.units.kind.<kind>` title key, on count / total, the starred id
+  and name, `shell.units.count` and the `show_nostar` hint; `name_of` is `unitName`. State changes stay `unit_prefs::set_on`
+  / `set_star` / `reset_units`. 1 test (defaults, names / marks, star, switching off the star, count); 114 cc-part tests.
+  Open: the egui dialog rendering and the Settings storage (`cc-units` through the host store), the DOM `fillSelect` /
+  `limitSelect`.
 - **S8c the "I'm new…" guided tour: the five-step card, its ring, the first-run offer and the shared "Don't show this
   again" memory are in `studio/ui-egui`.** `tour.rs` is the devshell's `app-newhere.js` (0.12.1's shell tour; see the
   spec gap below): Welcome, The eight apps, Settings, Help and information, You're set, with the task picker's suggested
@@ -864,3 +4478,64 @@ the command line, LINE … TRIM, undo, selection, DWG writing, CadCraft's DWG im
     inner layout of the less used dialogs (CRS, GIS import, linework, render) is 0.5's order in 0.7's frame, not
     re-measured one by one. A dialog foot's buttons are at the right edge from the first frame (M17.20: the pass is laid
     out again once their width is known).
+
+
+## ModelCraft forward-port 0.14.0 — slices 60–112 (gap notes)
+Entries for every ModelCraft slice from .60 to .112 (the earlier entries above stop at .59); each slice landed on `feat/fp-modelcraft-0.14` with its tests and its CHANGELOG/ROADMAP entry.
+- 2026-12-14 FP14.modelcraft.60: ModelCraft grid bin One piece per plate (0.14 MW.474): per_plate checkbox under Split, baseplate pieces centred on bed-sized plates in a row, oversize beside; UI check.
+- 2026-12-14 FP14.modelcraft.61: ModelCraft grid bin preview/plan reflect per-plate offsets (0.14 MW.474): layout applied to cloned built parts for preview and plan; UI check.
+- 2026-12-14 FP14.modelcraft.62: ModelCraft grid bin used plates + placement units (0.14 MW.474): usedPlates count from placement boxes, per-plate layout starts after them; grid bin/frame/vase parts divided by 1000 when placed; UI check.
+- 2026-12-14 FP14.modelcraft.63: ModelCraft swept solid straight slide (0.14 MW.122): io-m3d swept::slide_solid with manifold union/hulls, guards, ported JS slide assertions.
+- 2026-12-14 FP14.modelcraft.64: ModelCraft swept solid turn (0.14 MW.122): turnSolid/turnSteps in io-m3d swept, forward parts, cutNarrow, hulls, binary union, apart nudging; ported JS turn assertions.
+- 2026-12-14 FP14.modelcraft.65: ModelCraft swept shell tidy helpers (0.14 MW.122): solid_shells/widen/tidy in io-m3d swept with a helper test; not yet wired into results.
+- 2026-12-14 FP14.modelcraft.66: ModelCraft sweep output shell tidy wiring (0.14 MW.122): clean_tris weld/tidy/solidShells/widen used by slide and turn; swept tests pass.
+- 2026-12-14 FP14.modelcraft.67: ModelCraft swept solid keepSolid (0.14 MW.122): cc_m3d::wrap::keep_solid (solidFromTris first, mesh fallback, closed/volume check) with test.
+- 2026-12-14 FP14.modelcraft.68: ModelCraft Swept solid dialog (0.14 MW.122): mcswept.rs with slide/turn fields, live volume/steps, preview, Make via keep_solid or mesh; UI check.
+- 2026-12-14 FP14.modelcraft.69: ModelCraft swept solid two-point picks (0.14 MW.122): sweptpts tool, dialog From two points/Pick two points buttons, axis pts; tool test.
+- 2026-12-14 FP14.modelcraft.70: ModelCraft swept multi-part group union (0.14 MW.122): wrap::placement_parts_tris, dialog unions parts via ManifoldBool::join; test.
+- 2026-12-14 FP14.modelcraft.71: ModelCraft model add-ons data + grid bin plate count/bed (0.14 MW.474): Model::addons in file, gb_stage_bed/gb_keep_plates, preview/plan plated offsets; model_addons test and UI check.
+- 2026-12-14 FP14.modelcraft.72: ModelCraft print-split bed grid (0.8 SU.929): print_split::grid_for_bed/grid_planes, JS grid assertions test.
+- 2026-12-14 FP14.modelcraft.73: ModelCraft NURBS basis (0.8 SU.747b, Priority 2 start): m3d::nurbs_basis findSpan/basisFuns/dersBasisFuns/knots/greville/binomial with test.
+- 2026-12-14 FP14.modelcraft.74: ModelCraft cc-nurbs vec + zebra/ranges (0.8 SU.747b): m3d::nurbs_vec, nurbs_analysis zebra_value/zebra/ranges with test.
+- 2026-12-14 FP14.modelcraft.75: ModelCraft cc-nurbs curve evaluation (0.8 SU.747b): nurbs_curve data/cleanCurve/point/derivs/tangent/curvature/curvatureVector/torsion/fromH/line with test.
+- 2026-12-14 FP14.modelcraft.76: ModelCraft cc-nurbs curve operations (0.8 SU.747b): insert/refine/split/segment/reverse/reparam/transform/bbox/arcLength/paramAtLength/tessellate with test.
+- 2026-12-14 FP14.modelcraft.77: ModelCraft cc-nurbs closestParam/arc/circle/polyline/sameCurve (0.8 SU.747b) with test.
+- 2026-12-14 FP14.modelcraft.78: ModelCraft cc-nurbs decompose/elevate/reduce (0.8 SU.747b) with degree test; knot removal after raise/lower open.
+- 2026-12-14 FP14.modelcraft.79: ModelCraft cc-nurbs removeKnot A5.8 + knot removal pass after elevate/reduce (0.8 SU.747b) with test.
+- 2026-12-14 FP14.modelcraft.80: ModelCraft cc-nurbs join (0.8 SU.747b): C0 chain with degree raise/reparam/weight matching, join test.
+- 2026-12-14 FP14.modelcraft.81: ModelCraft cc-nurbs surface core (0.8 SU.747b): nurbs_surface clean/point/derivs/normal/forms/curvature/isoCurve with bilinear test.
+- 2026-12-14 FP14.modelcraft.82: ModelCraft cc-nurbs surface operations and edges (0.8 SU.747b): insert/refine/elevate/reverse/swap/split/reparam/transform/area/edges with test.
+- 2026-12-14 FP14.modelcraft.83: ModelCraft cc-nurbs surface closestPoint/tessellate (0.8 SU.747b): sampling+seam wrap+Newton, span-bound grid, analytic normals/KH with test.
+- 2026-12-14 FP14.modelcraft.84: ModelCraft cc-nurbs analysis maps/comb/isoLines/deviation (0.8 SU.747b) with test.
+- 2026-12-14 FP14.modelcraft.85: ModelCraft cc-nurbs fit core (0.8 SU.747b): params/averagedKnots/interpolate/fitFixedKnots/approximate/deviation/rebuild with test.
+- 2026-12-14 FP14.modelcraft.86: ModelCraft cc-nurbs construct core (0.8 SU.747b): compatible/extrude/ruled/revolve/planarPatch with test.
+- 2026-12-14 FP14.modelcraft.87: ModelCraft cc-nurbs fit many/surface fits/fitTo (0.8 SU.747b): interpolateMany/lsqMany/fitSurfaceGrid/fitSurfaceTo/fitTo with test.
+- 2026-12-14 FP14.modelcraft.88: ModelCraft cc-nurbs construct loft (0.8 SU.747b): skinParams + column interpolation, sections order errors, test.
+- 2026-12-14 FP14.modelcraft.89: ModelCraft cc-nurbs construct frames/sweep1/sweep2 (0.8 SU.747b): RMF/fixed frames, placeProfile, sweepBy adaptive loft, sweep test.
+- 2026-12-14 FP14.modelcraft.90: ModelCraft cc-nurbs construct polynomial/coons (0.8 SU.747b): polynomial via fitTo, Coons blend of four boundary curves with corner checks; test.
+- 2026-12-14 FP14.modelcraft.91: ModelCraft cc-nurbs construct offset/rebuild (0.8 SU.747b): offset along normals, rebuild resample+fit, test.
+- 2026-12-14 FP14.modelcraft.92: ModelCraft cc-nurbs construct curveCurve (0.8 SU.747b): closest pair of parameters with test.
+- 2026-12-14 FP14.modelcraft.93: ModelCraft cc-nurbs surface closestPoint pole handling (0.8 SU.747b) with cone test.
+- 2026-12-14 FP14.modelcraft.94: ModelCraft cc-nurbs construct network (0.8 SU.747b): pchip family refit, ordered curves, Gordon blend, network test.
+- 2026-12-14 FP14.modelcraft.95: ModelCraft cc-nurbs construct extend (0.8 SU.747b): de Casteljau extension, length search, edge flip/swap, test.
+- 2026-12-14 FP14.modelcraft.96: ModelCraft cc-nurbs fit corners/straightness/curveFromPolyline (0.8 SU.747b) with L/square test; tolerance rebuild pass open.
+- 2026-12-14 FP14.modelcraft.97: ModelCraft cc-nurbs fit tolerance pass (0.8 SU.747b): farBetween/rebuildSmooth/rebuildToTolerance and curveFromPolyline thinning, JS-oracle test.
+- 2026-12-14 FP14.modelcraft.98: ModelCraft mesh-reduce (0.14 MW.149): m3d::mesh_reduce quadric edge-collapse reducer with JS-oracle cube test.
+- 2026-12-14 FP14.modelcraft.99: ModelCraft loopcut (0.12 DC.118): ringOf/fractionsFor/loopPlan/loopCut/ratioAtRay with cube test.
+- 2026-12-14 FP14.modelcraft.100: ModelCraft mesh lasso loop (0.14): thin/makeLoop/inLoop with JS-oracle test; lassoPick open.
+- 2026-12-14 FP14.modelcraft.101: ModelCraft mesh modifier geometry helpers (0.7 MD.3): noise3/latticeDisplace/curveFrames with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.102: ModelCraft Mesh workspace core (0.7 MD.1): mesh_ws half-edge mesh, attributes/flags, add/remove/replace faces, normals/info, delta undo; JS-oracle cube test.
+- 2026-12-14 FP14.modelcraft.103: ModelCraft Mesh files/append/clone/state + earcut (0.7 MD.1): JS-oracle tests.
+- 2026-12-14 FP14.modelcraft.104: ModelCraft Mesh helpers (0.7 MD.1): pathSteps/applySteps/slotCopy/slotHash with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.105: ModelCraft mesh sets (0.14): named selection sets with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.106: ModelCraft mesh primitives (0.7 MD.2): nine primitives with uv/sharp edges, JS-oracle test.
+- 2026-12-14 FP14.modelcraft.107: ModelCraft bvh (0.11 PERF): BoxTree/boxesOf with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.108: ModelCraft modifiers nearestOnTris (0.7 MD.3) with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.109: ModelCraft modifiers decimateTris (0.7 MD.3) with JS-oracle test.
+- 2026-12-14 FP14.modelcraft.110: ModelCraft modifiers stack config + combine (0.7 MD.3) with JS-oracle test; applyMod/evaluate open on ops/subdiv/relief/pattern-skin.
+- 2026-12-14 FP14.modelcraft.111: ModelCraft mesh ops start (0.7 MD.2): newVert/vertexNormals/deleteElems/mergeVerts/mergeByDistance/smoothVerts with JS-oracle test.
+- 2026-12-15 FP14.modelcraft.112: ModelCraft mesh ops second group (0.7 MD.2): dissolveFaces/dissolveEdges/dissolveVerts, borderLoops, fill, flipFaces, slideRails/applySlide, shrinkFatten, setCrease/creaseOfEdges and falloffWeights with a JS-oracle test; bevel/extrude/inset/subdivide/loopCut/ringFrom/bridge/spin/bisect/knife/gridFill and the rest of ops.js still open.
+- 2026-12-15 FP14.modelcraft.113: ModelCraft mesh ops bevel (0.7 MD.2): bevel/BevelOut with edge + interior-vertex bevels, slide points, meet points, profile points, strips and caps with a JS-oracle cube test; extrude/inset/subdivide/loopCut/ringFrom/bridge/spin/bisect/knife/gridFill still open.
+- 2026-12-15 FP14.modelcraft.114: ModelCraft mesh ops extrude/inset (0.7 MD.2): extrudeRegion/extrudeIndividual/extrudeEdges, insetFaces (region and individual) with a JS-oracle cube/grid test; subdivide/loopCut/ringFrom/bridge/spin/bisect/knife/gridFill still open.
+- 2026-12-15 FP14.modelcraft.115: ModelCraft mesh ops finish (0.7 MD.2): subdivide, loopCut/ringFrom, bridgeLoops, spin, bisect, knife, gridFill with JS-oracle tests (mesh_ops_subdiv); every ops.js export is now ported. Open: subdiv.js, relief.js, pattern-skin.js, applyMod/evaluate; sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading, remesh.
+- 2026-12-15 FP14.modelcraft.116: ModelCraft Catmull-Clark subdivision (0.7 MD.4): cc_m3d::subdiv subdivide/flat/creaseOf/limitPositions with JS-oracle test subdiv; relief.js, pattern-skin.js, applyMod/evaluate, sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading, remesh still open.

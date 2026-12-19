@@ -378,6 +378,34 @@ fn in_list(v: Option<&Value>, l: &[&str]) -> bool {
     v.and_then(Value::as_str).is_some_and(|s| l.contains(&s))
 }
 
+/// `readStart(f, g, c)` (0.13 MW.6): where an extrude starts. Written back only when used, so an old part reads back
+/// the same. A start from a face is refused for a revolve (not read here: no revolve caller in 0.14.0).
+fn read_start(f: &Value, g: &mut Value, c: &Ctx, name: &str) -> Result<(), String> {
+    let start = f.get("start");
+    if start.is_none() || matches!(start, Some(Value::Null)) || jv::is_str(start, "sketch") {
+        return Ok(());
+    }
+    let bad = |key: &str| t(key, &[("name", F::from(name))]);
+    let Some(s) = start.and_then(Value::as_str) else { return Err(bad("model.file.bad.the_start")) };
+    if s != "offset" && s != "face" {
+        return Err(bad("model.file.bad.the_start"));
+    }
+    if let Some(off) = f.get("startOffset")
+        && !(off.is_number() && off.as_f64().is_some_and(|x| x.is_finite() && x.abs() <= 1e6))
+    {
+        return Err(bad("model.file.bad.the_start_offset"));
+    }
+    jv::set(g, "start", s.into());
+    if s == "offset" {
+        let off = f.get("startOffset").and_then(Value::as_f64).unwrap_or(0.0);
+        jv::set(g, "startOffset", jv::num(off));
+    } else {
+        let sf = wrap(read_plane(f.get("startFace"), c, true), "model.file.in.its_start_face", name)?;
+        jv::set(g, "startFace", sf);
+    }
+    Ok(())
+}
+
 /// `readDesign(f, g, c)` → handled the type.
 pub fn read_design(f: &Value, g: &mut Value, c: &Ctx) -> Result<bool, String> {
     let name = js::str_of(g.get("name"));
@@ -550,6 +578,8 @@ pub fn read_design(f: &Value, g: &mut Value, c: &Ctx) -> Result<bool, String> {
             need(f.get("offset").is_none() || num(f.get("offset"), -1e6, 1e6), "model.file.bad.the_offset")?;
             need(f.get("depth2").is_none() || num(f.get("depth2"), 1e-6, 1e6), "model.file.bad.the_second_depth")?;
             need(f.get("taper").is_none() || num(f.get("taper"), -89.0, 89.0), "model.file.bad.the_taper_angle")?;
+            need(f.get("twist").is_none() || num(f.get("twist"), -3600.0, 3600.0), "model.file.bad.the_twist")?;
+            need(f.get("depthSq").is_none() || f.get("depthSq").is_some_and(Value::is_boolean), "model.file.bad.the_direction")?;
             let regions_ok = match f.get("regions") {
                 None | Some(Value::Null) => true,
                 Some(Value::Array(a)) => {
@@ -565,6 +595,8 @@ pub fn read_design(f: &Value, g: &mut Value, c: &Ctx) -> Result<bool, String> {
                 Some(Value::Array(a)) => Value::Array(a.iter().map(|p| arr_copy(Some(p))).collect()),
                 _ => Value::Null,
             };
+            let dir = opt(f.get("dir"), &|a| read_dir(a, c, true), "model.file.in.its_direction", name)?;
+            let depth_sq = if jv::truthy(f.get("dir")) { jv::is_true(f.get("depthSq")) } else { false };
             let extra = [
                 ("upto", upto, Value::Null),
                 ("vertex", vertex, Value::Null),
@@ -573,12 +605,16 @@ pub fn read_design(f: &Value, g: &mut Value, c: &Ctx) -> Result<bool, String> {
                 ("depth2", or0(f.get("depth2"), 10.0), jv::num(10.0)),
                 ("taper", or0(f.get("taper"), 0.0), jv::num(0.0)),
                 ("regions", regions, Value::Null),
+                ("twist", or0(f.get("twist"), 0.0), jv::num(0.0)),
+                ("dir", dir, Value::Null),
+                ("depthSq", depth_sq.into(), false.into()),
             ];
             for (k, v, d) in extra {
                 if jv::stringify(&v) != jv::stringify(&d) {
                     jv::set(g, k, v);
                 }
             }
+            read_start(f, g, c, name)?;
             Ok(true)
         }
         "hole" => {
@@ -661,6 +697,8 @@ pub fn uses_design(part: &Value) -> bool {
             || (jv::truthy(f.get("mode")) && ty == "chamfer" && !jv::is_str(f.get("mode"), "equal"))
             || jv::as_num(f.get("r2")).is_some()
             || (ty == "revolve" && f.get("axis").is_some_and(|a| jv::truthy(Some(a)) && jv::is_obj_like(Some(a))))
+            || jv::is_str(f.get("start"), "offset")
+            || jv::is_str(f.get("start"), "face")
             || f.get("plane").is_some_and(|p| jv::truthy(Some(p)) && jv::is_str(p.get("kind"), "ref"))
             || obj_ref(f.get("dir"))
             || obj_ref(f.get("axis"))
@@ -1316,4 +1354,86 @@ pub fn read_hole_thread(f: &Value, g: &mut Value) -> Result<(), String> {
         );
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn ctx() -> (HashSet<String>, HashMap<String, String>) {
+        let mut ids = HashSet::new();
+        ids.insert("f1".to_string());
+        let mut types = HashMap::new();
+        types.insert("f1".to_string(), "extrude".to_string());
+        (ids, types)
+    }
+
+    #[test]
+    fn the_extrude_reader_keeps_twist_dir_and_start() {
+        let (ids, types) = ctx();
+        let c = Ctx { ids: &ids, types: &types, any_id: false };
+        let f = json!({
+            "id": "f1", "type": "extrude", "name": "Extrude1",
+            "start": "offset", "startOffset": 12.5,
+            "twist": 45, "dir": {"kind": "world", "axis": "x"}, "depthSq": true
+        });
+        let mut g = json!({"id":"f1","type":"extrude","name":"Extrude1"});
+        assert!(read_design(&f, &mut g, &c).unwrap_or(false));
+        assert_eq!(g.get("start").and_then(Value::as_str), Some("offset"));
+        assert_eq!(g.get("startOffset").and_then(Value::as_f64), Some(12.5));
+        assert_eq!(g.get("twist").and_then(Value::as_f64), Some(45.0));
+        assert_eq!(g.get("depthSq").and_then(Value::as_bool), Some(true));
+        assert_eq!(g.get("dir").and_then(|d| d.get("axis")).and_then(Value::as_str), Some("x"));
+        // the defaults are not written (an old part reads back byte for byte the same)
+        let f2 = json!({"id":"f1","type":"extrude","name":"E","twist":0,"depthSq":true,"startOffset":3});
+        let mut g2 = json!({"id":"f1","type":"extrude","name":"E"});
+        assert!(read_design(&f2, &mut g2, &c).unwrap_or(false));
+        assert!(g2.get("twist").is_none());
+        assert!(g2.get("depthSq").is_none());
+        assert!(g2.get("dir").is_none());
+        assert!(g2.get("start").is_none());
+        // a start 'sketch' is the same as none
+        let f3 = json!({"id":"f1","type":"extrude","start":"sketch"});
+        let mut g3 = json!({"id":"f1","type":"extrude"});
+        assert!(read_design(&f3, &mut g3, &c).unwrap_or(false));
+        assert!(g3.get("start").is_none());
+        // a start from a plane is kept
+        let f4 = json!({"id":"f1","type":"extrude","start":"face","startFace":{"kind":"base","name":"front"}});
+        let mut g4 = json!({"id":"f1","type":"extrude"});
+        assert!(read_design(&f4, &mut g4, &c).unwrap_or(false));
+        assert_eq!(g4.get("start").and_then(Value::as_str), Some("face"));
+        assert_eq!(g4.get("startFace").and_then(|p| p.get("kind")).and_then(Value::as_str), Some("base"));
+        assert_eq!(g4.get("startFace").and_then(|p| p.get("name")).and_then(Value::as_str), Some("front"));
+    }
+
+    #[test]
+    fn bad_start_twist_and_dir_are_refused() {
+        let (ids, types) = ctx();
+        let c = Ctx { ids: &ids, types: &types, any_id: false };
+        let mut g = json!({"id":"f1","type":"extrude"});
+        for (f, what) in [
+            (json!({"id":"f1","type":"extrude","start":"side"}), "start"),
+            (json!({"id":"f1","type":"extrude","start":"offset","startOffset":"x"}), "offset text"),
+            (json!({"id":"f1","type":"extrude","start":"offset","startOffset":2000000}), "offset too big"),
+            (json!({"id":"f1","type":"extrude","start":"offset","startOffset":null}), "offset null"),
+            (json!({"id":"f1","type":"extrude","twist":4000}), "twist"),
+            (json!({"id":"f1","type":"extrude","depthSq":"yes"}), "depthSq text"),
+            (json!({"id":"f1","type":"extrude","depthSq":null}), "depthSq null"),
+            (json!({"id":"f1","type":"extrude","dir":{"kind":"world","axis":"q"}}), "dir"),
+            (json!({"id":"f1","type":"extrude","start":"face","startFace":{"kind":"nope"}}), "start face"),
+        ] {
+            assert!(read_design(&f, &mut g, &c).is_err(), "{what} was accepted");
+        }
+        // the start face error names the feature and the problem without its full stop
+        let f = json!({"id":"f1","type":"extrude","start":"face","startFace":{"kind":"nope"}});
+        let err = read_design(&f, &mut g, &c).err().unwrap_or_default();
+        assert!(err.ends_with('.') && !err.contains(".."), "{err}");
+        // a start offset of 0 is still written (only "sketch"/absent is left out)
+        let f = json!({"id":"f1","type":"extrude","start":"offset"});
+        let mut g5 = json!({"id":"f1","type":"extrude"});
+        assert!(read_design(&f, &mut g5, &c).unwrap_or(false));
+        assert_eq!(g5.get("start").and_then(Value::as_str), Some("offset"));
+        assert_eq!(g5.get("startOffset").and_then(Value::as_f64), Some(0.0));
+    }
 }

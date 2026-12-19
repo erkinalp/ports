@@ -162,10 +162,17 @@ impl TakeoffMode {
         Some((old_text, crate::takeoffedit::scale_text(new, user_unit)))
     }
 
-    /// nextFlag: the flagged mark after the selected one (or the first), selected and shown.
+    /// nextFlag: the mark after the selected one (or the first) that is flagged for review or has not been seen yet
+    /// (a handed-over file is only looked at, so its unseen marks are not check targets); selected, shown and marked seen.
     pub fn next_flag(&mut self) {
-        let list: Vec<Value> =
-            self.tk.marks().iter().filter(|m| m.get("flag").is_some_and(|f| !f.is_null() && f.as_bool() != Some(false))).cloned().collect();
+        let read_only = self.tk.state.get("handover").is_some_and(|v| cc_takeoff::jv::truthy(Some(v)));
+        let list: Vec<Value> = self
+            .tk
+            .marks()
+            .iter()
+            .filter(|m| m.get("flag").is_some_and(|f| !f.is_null() && f.as_bool() != Some(false)) || (!read_only && !self.tk.is_seen(m)))
+            .cloned()
+            .collect();
         if list.is_empty() {
             self.message = t("flag.none");
             return;
@@ -180,8 +187,10 @@ impl TakeoffMode {
         if self.tool != "select" {
             self.set_tool("select");
         }
-        self.set_sel(Some(s(m.get("id"))));
+        let id = s(m.get("id"));
+        self.set_sel(Some(id.clone()));
         self.item = Some(s(m.get("item")));
+        self.tk.mark_seen(&id);
         #[allow(clippy::cast_precision_loss)]
         let fills = [("i", F::N((i + 1) as f64)), ("n", F::N(list.len() as f64))];
         self.message = tf("flag.at", &fills);
@@ -215,7 +224,12 @@ impl TakeoffMode {
 
     /// The flagged marks (the sheet bar's "N to check").
     pub fn flag_count(&self) -> usize {
-        self.tk.marks().iter().filter(|m| m.get("flag").is_some_and(|f| !f.is_null() && f.as_bool() != Some(false))).count()
+        let read_only = self.tk.state.get("handover").is_some_and(|v| cc_takeoff::jv::truthy(Some(v)));
+        self.tk
+            .marks()
+            .iter()
+            .filter(|m| m.get("flag").is_some_and(|f| !f.is_null() && f.as_bool() != Some(false)) || (!read_only && !self.tk.is_seen(m)))
+            .count()
     }
 }
 

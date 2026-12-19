@@ -57,6 +57,9 @@ pub struct SheetRef {
     pub title: String,
     pub file: String,
     pub page: Option<Cell>,
+    /// The sheet's named paper size and its size text (0.10 SU.1805: the summary's By sheet Size column).
+    pub size: String,
+    pub size_mm: String,
 }
 
 fn last_reply(m: &Markup) -> String {

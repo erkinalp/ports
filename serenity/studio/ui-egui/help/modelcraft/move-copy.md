@@ -3,7 +3,7 @@ title: Move, copy and make arrays
 summary: Move things by clicking or by an exact distance, copy them with a modifier key, and make a row of evenly spaced copies.
 section: tasks
 order: 50
-keywords: move, copy, duplicate, array, row, spacing, divide, offset, stretch, columns, repeat, multiple copy
+keywords: move, copy, duplicate, array, row, spacing, divide, offset, stretch, columns, repeat, multiple copy, scatter, random, seed, sunflower, spiral, distribute
 ---
 
 {{ui:Move}} ({{key:M}}) moves whatever is selected from one point to another. Holding a modifier key makes it a copy, and after a copy you can type how many more you want.
@@ -43,11 +43,11 @@ To move a whole object without stretching it, select all of it first (triple-cli
 ## Copy, cut, paste and duplicate
 
 - {{key:Mod+C}} copies the selection, {{key:Mod+X}} cuts it (copies, then erases), {{ui:Copy}} and {{ui:Paste}} are also buttons in the toolbar's {{ui:Edit}} group, and {{ui:More}} beside them has cut, paste in place and duplicate.
-- {{key:Mod+V}} pastes: an outline of the copy follows the pointer, snapping like any tool, and a click puts it down with its lowest corner there. {{key:Esc}} cancels.
+- {{key:Mod+V}} pastes: the copy itself follows the pointer, see-through with its edges drawn, snapping to the model like any tool, and a click puts it down where you see it, with its lowest corner at the point. {{key:Esc}} cancels. A copy of more than 20,000 triangles shows its edges only, and one of more than 60,000 edges a dashed box around it; the tip at the bottom of the window says which. This preview is in the lab.
 - {{key:Mod+Shift+V}} pastes in place, exactly where the copy came from — useful for moving something into a group you have opened.
 - {{key:Mod+D}} ({{key:Shift+D}} in the Modeler style) duplicates: a copy is made and moves with the pointer at once; click to put it down, type a distance, or press {{key:Esc}} to drop it. Right after, type `3x` for more copies in a row.
 
-A pasted group becomes a new group. A pasted component is another placement of the same component, so editing one still changes them all. Copies also paste into another ModelCraft tab in this browser (they come in as new definitions there).
+A pasted group becomes a new group. A pasted component is another placement of the same component, so editing one still changes them all. Copies also paste into another ModelCraft tab in this browser (they come in as new definitions there). Pasted into another model, an object with modifiers previews as its plain mesh, without them. You cannot turn the copy before the click: put it down, then rotate it (see [Rotate and scale](topic:rotate-scale)).
 
 ## A row of copies
 
@@ -58,6 +58,8 @@ Right after a copy, while {{ui:Move}} is still the tool:
 
 You can type a different number right after: `5x` replaces the `3x` row. The tip reminds you: "Copied. Type 3x for more copies in a row, or /3 to divide the distance."
 
+To keep a row editable, turn on {{ui:Arrays made with Rotate and Move stay live}} in {{ui:Settings}} › ModelCraft (off at the start). Then, after copying **one group or component**, `3x` or `/3` gives that group an [Array modifier](topic:modifiers#on-a-group-or-a-component) instead of making separate copies: change the count or the spacing later in {{ui:Entity info}}, or {{ui:Bake modifiers}} for plain geometry. Anything else (loose geometry, several things at once, a group that already has modifiers) is copied as before.
+
 ### Example: columns every 6 meters
 
 1. Make a column and make it a component ({{key:G}}), so all copies change together later.
@@ -65,9 +67,35 @@ You can type a different number right after: `5x` replaces the `3x` row. The tip
 3. Move along the red axis and type `6m`, then {{key:Enter}}.
 4. Type `4x` and {{key:Enter}}. You have five columns, 6 m apart.
 
+An array of identical copies can be made to differ: select them all and use {{ui:Scale each…}} (see Rotate and scale) to resize each one about its own middle, at random or as a gradient.
+
+## Scatter copies
+
+One pebble, one stud or one small plant, and you want two hundred of them over a surface, not in rows. Make the thing a group or component, select the faces it should stand on (or select nothing), and choose {{ui:Scatter copies…}} (Edit and Object menus). The window lists the groups and components of the group you are editing: tick what to copy, and give each a weight (weights 3 and 1 give about three copies of the first for each of the second). Things you had selected are ticked already. The faces you had selected are the area; with none selected, the copies stand on the ground, on a circle or a rectangle about the group's own origin.
+
+Three layouts:
+
+- **Random**: places chosen at random over the area, more of them where the faces are larger. Give a number of copies, or copies per square meter, and a least distance if no two may stand closer. If the area has no room, the window says how many could not be placed.
+- **Sunflower**: the seed-head pattern. Copy number k stands at k × 137.5° and a distance of spacing × √k from the middle of the area; copies that would fall outside the faces are left out, and the window says how many.
+- **Spiral**: copies along a spiral with a number of turns, from one radius to another, a step apart (the straight distance between neighbors). With a rise per turn the spiral climbs in the air; with rise 0 the copies are dropped onto the faces.
+
+**Try it.** Draw a 2 m square face and a small cone, and make the cone a group. Select the square face and choose {{ui:Scatter copies…}}. Tick the cone, choose Random, set count 50, least distance 100 mm, seed 7, and press OK: fifty cones stand on the face, none closer than 100 mm, and one {{ui:Undo}} removes them all. Do it again with seed 7 for the same places, or seed 8 for others. Then choose Sunflower with count 200 and spacing 60 mm for the seed-head pattern about the middle of the face. On a smaller face the window tells you how many fall outside before you press OK.
+
+**Seed.** The places and the differences come from a number, the seed. The same seed and settings give the same result, so you can come back to it; {{ui:New seed}} picks another. The places and the variation have separate streams, so changing the size range or the turn does not move any copy.
+
+**How each copy differs.** A size factor between two numbers, a turn about its own upright axis (up to the angle you give either way), a tilt up to an angle, and "bigger outwards" to make copies larger (or smaller) away from the middle. Copies stand square to the face; tick Upright to stand them along the vertical even on a sloping face.
+
+The window works out "n copies" on every change without building anything. Above 5000 it warns you; above 20000 it refuses and tells you the number. OK builds one new group that holds the copies, as one undo step, and selects it. {{ui:Scatter again}} takes a new seed and replaces the group it has just made (again one undo step each). A group you copy is turned into a component first, so the copies are instances of one definition and the file stays small; the original stays where it is.
+
+This is different from the live view's Scatter, which only draws library plants, rocks and people in the live view: see [Scatter plants, rocks and people](topic:live-view#scatter-plants-rocks-and-people). Scatter copies makes real copies in the model.
+
+Not built: branching forms such as trees and corals, tufts, scattering along a drawn curve, copies that keep away from other objects, a noise field from a picture. Faces are taken in the group you are editing; faces of a group you have not opened are not used.
+
 ## Things to know
 
 - Press {{key:Esc}} before the second click to cancel; everything goes back where it was.
 - Move works inside the group you are editing. To move a whole group, close it first and select it from outside.
 - With **Collide** on (bottom right, and in [ModelCraft settings](topic:settings#solids-stop-where-they-touch)), a move stops where the selection touches another solid instead of passing through it. Click {{ui:Collide}} to turn it off for a move that should go through.
 - To put a copy inside another group: copy it, open the other group, and paste ({{key:Mod+Shift+V}} keeps it in the same place).
+
+- To lean or tilt a face without stretching and folding the faces next to it, use [Set a face's angle](topic:set-face-angle): the neighbors keep their planes and stay joined.

@@ -162,6 +162,13 @@ impl State {
             self.footings.clear();
         }
     }
+    /// `delete s[k]`: a field that is not one of [`LISTS`] is removed (its place closes up as JavaScript's object order does).
+    pub fn remove(&mut self, k: &str) {
+        if list_index(k).is_some_and(|i| self.held.get(i).copied().unwrap_or(false)) {
+            return;
+        }
+        self.rest.remove(k);
+    }
     /// `s[k] = v`: a field given before keeps its place; a list given as an array is held as records.
     pub fn insert(&mut self, k: &str, v: Value) {
         self.obj();

@@ -476,3 +476,22 @@ fn xlsx_zip_dates_are_local_time() {
     );
     assert_eq!(dos(&x), (0xbf7d, 0xff9f));
 }
+
+#[test]
+fn page_sizes_sheet_is_added_when_rows_are_given() {
+    use cc_io_takeoff::export as e;
+    let t = kitchen_style();
+    let label = |k: &str| k.to_string();
+    let est = cc_takeoff::model::base_estimate(&t.state);
+    let rows = vec![
+        serde_json::json!({"title":"One","file":"f.pdf","page":1,"size":"A4","mm":"210 × 297 mm (8.27 × 11.69 in)","orient":"Portrait","wMm":210,"hMm":297,"odd":true}),
+    ];
+    let sh = e::estimate_sheets_with_page_sizes(&t.state, &label, &est, &rows);
+    let ps = sh.iter().find(|s| s.name == cc_takeoff::i18n::t("x.sheet.sizes")).cloned();
+    let Some(ps) = ps else {
+        panic!("page sizes sheet");
+    };
+    assert_eq!(ps.rows.len(), 2);
+    assert_eq!(ps.rows[1].len(), 9);
+    assert!(sh.iter().all(|s| s.name != cc_takeoff::i18n::t("x.sheet.sizes") || s.freeze == 1));
+}

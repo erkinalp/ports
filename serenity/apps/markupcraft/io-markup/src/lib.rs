@@ -28,11 +28,14 @@
 #![allow(clippy::cast_precision_loss)]
 
 pub mod annots;
+pub mod forms_read;
+pub mod forms_write;
 pub mod image;
 pub mod jsdoc;
 pub mod libdoc;
 pub mod obj;
 pub mod ops;
+pub mod outline_pdf;
 pub mod pages;
 pub mod picture;
 pub mod read;
@@ -47,7 +50,9 @@ pub const PRIVATE_PHOTO_KEY: &str = "MarkupCraftPhoto";
 pub const PRIVATE_COLUMNS_KEY: &str = "MarkupCraftColumns";
 pub const PRIVATE_LINK_KEY: &str = "MarkupCraftLink";
 pub const PRIVATE_LAYERS_KEY: &str = "MarkupCraftLayers";
+pub const PRIVATE_SHELL_KEY: &str = "MarkupCraftShell";
 pub const BLANK_KEY: &str = "MarkupCraftBlank";
+pub const PRIVATE_RECORDS_KEY: &str = "MarkupCraftRecords";
 
 /// `refKey(objectNumber, generation)`: "12R" / "12R3" (pdf.js annotation ids).
 pub fn refkey(n: u32, g: u16) -> String {

@@ -10,7 +10,8 @@ use crate::jsdoc::{CustomValue, JsDoc, OpenError, string_to_pdf_string};
 use crate::libdoc::LibDoc;
 use crate::obj::{Dict, Obj};
 use crate::{
-    BLANK_KEY, PRIVATE_CAL_KEY, PRIVATE_COLUMNS_KEY, PRIVATE_KEY, PRIVATE_LAYERS_KEY, PRIVATE_PHOTO_KEY, PRIVATE_SHEET_KEY, refkey,
+    BLANK_KEY, PRIVATE_CAL_KEY, PRIVATE_COLUMNS_KEY, PRIVATE_KEY, PRIVATE_LAYERS_KEY, PRIVATE_PHOTO_KEY, PRIVATE_RECORDS_KEY,
+    PRIVATE_SHEET_KEY, PRIVATE_SHELL_KEY, refkey,
 };
 use cc_markup::i18n::{Fill, t, t0};
 use cc_markup::js::{date_utc, len16, slice16, str_or_empty, to_iso_s, to_number, trim, truthy};
@@ -760,8 +761,12 @@ pub struct Record {
     pub remove_refs: IndexSet<String>,
     pub layers: Value,
     pub columns: Value,
+    /// Info `/MarkupCraftShell` (`{calcs, reasons, docinfo, issues}`), when present and an object
+    pub shell: Option<Value>,
     pub blank: Option<Value>,
     pub bookmarks: Vec<Bookmark>,
+    /// field records of the set (records.js `unpackRecords`): the record and its page index
+    pub records: Vec<(cc_markup::records::Record, f64)>,
     pub notes: Vec<String>,
     pub foreign_count: usize,
     pub cleaned: bool,
@@ -976,11 +981,21 @@ pub fn open_pdf(env: &mut Env, bytes: &[u8], opts: &OpenOpts) -> Result<Record, 
     let labels = doc.page_labels();
     let custom = doc.info_custom();
     let ours = custom_truthy(custom_get(&custom, PRIVATE_KEY));
+    let records_text = match custom_get(&custom, PRIVATE_RECORDS_KEY) {
+        Some(CustomValue::Str(s)) if !s.is_empty() => s.clone(),
+        Some(CustomValue::Num(n)) if *n != 0.0 && !n.is_nan() => cc_markup::js::ns(*n),
+        Some(CustomValue::Bool(true)) => "true".to_string(),
+        Some(CustomValue::Name(s)) => s.clone(),
+        _ => String::new(),
+    };
+    let records =
+        if records_text.is_empty() { Vec::new() } else { cc_markup::records::unpack_records(&records_text, doc.pages.len(), env) };
     let columns = custom_json(custom_get(&custom, PRIVATE_COLUMNS_KEY)).unwrap_or_else(|| Value::Array(Vec::new()));
     let layers = match custom_json(custom_get(&custom, PRIVATE_LAYERS_KEY)) {
         Some(Value::Array(a)) => Value::Array(a.into_iter().take(500).filter(|l| l.is_object() || l.is_array()).collect()),
         _ => Value::Array(Vec::new()),
     };
+    let shell = custom_json(custom_get(&custom, PRIVATE_SHELL_KEY)).filter(|v| v.is_object());
     let blank = blank_info(custom_get(&custom, BLANK_KEY));
     let mut pages: Vec<PageRec> = Vec::new();
     let mut raw: Vec<Vec<AnnotData>> = Vec::new();
@@ -1018,8 +1033,10 @@ pub fn open_pdf(env: &mut Env, bytes: &[u8], opts: &OpenOpts) -> Result<Record, 
         remove_refs: IndexSet::new(),
         layers,
         columns,
+        shell,
         blank,
         bookmarks: read_outline(&doc),
+        records,
         notes: Vec::new(),
         foreign_count: 0,
         cleaned: false,

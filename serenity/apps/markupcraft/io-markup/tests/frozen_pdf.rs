@@ -359,7 +359,9 @@ fn markup_summary_pdf() {
     let one = all(&mut e, "S:0");
     let ms: Vec<Markup> = (0..5).flat_map(|_| one.clone()).collect();
     let refs: Vec<&Markup> = ms.iter().collect();
-    let sheet_of = |_: &Markup| Some(SheetRef { title: "A-101 — Plan".into(), file: "set.pdf".into(), page: Some(Cell::N(1.0)) });
+    let sheet_of = |_: &Markup| {
+        Some(SheetRef { title: "A-101 — Plan".into(), file: "set.pdf".into(), page: Some(Cell::N(1.0)), ..Default::default() })
+    };
     let r = cc_io_markup::summary::summary_pdf(
         &refs,
         &sheet_of,
@@ -410,4 +412,64 @@ fn compare_by_vector_paths_in_pdfs() {
     assert!(sa.len() == 72 && sb.is_empty(), "a square grid is 72 segments, a plain page none");
     let d = cc_markup::vecdiff::diff_segments(&sa, &sb, 1.5, None, 2.0);
     assert!(!d.removed.is_empty() && d.added.is_empty(), "the grid shows as removed");
+}
+
+#[test]
+fn markup_summary_pdf_page_sizes_line() {
+    use cc_markup::csv::{Cell, SheetRef};
+    use cc_markup::summary::SummaryPage;
+    let mut e = env();
+    let ms = all(&mut e, "S:0");
+    let refs: Vec<&Markup> = ms.iter().collect();
+    let sheet_of = |_: &Markup| {
+        Some(SheetRef { title: "A-101 — Plan".into(), file: "set.pdf".into(), page: Some(Cell::N(1.0)), ..Default::default() })
+    };
+    let pages = [
+        SummaryPage {
+            title: "A-101 — Plan".into(),
+            file: "set.pdf".into(),
+            page: Some(Cell::N(1.0)),
+            size: "A4".into(),
+            mm: String::new(),
+            orient: String::new(),
+            w_mm: 210.0,
+            h_mm: 297.0,
+            odd: false,
+        },
+        SummaryPage {
+            title: "A-102".into(),
+            file: "set.pdf".into(),
+            page: Some(Cell::N(2.0)),
+            size: "A4".into(),
+            mm: String::new(),
+            orient: String::new(),
+            w_mm: 210.0,
+            h_mm: 297.0,
+            odd: false,
+        },
+        SummaryPage {
+            title: "B-201".into(),
+            file: "set.pdf".into(),
+            page: Some(Cell::N(3.0)),
+            size: "Letter".into(),
+            mm: String::new(),
+            orient: String::new(),
+            w_mm: 215.9,
+            h_mm: 279.4,
+            odd: true,
+        },
+    ];
+    let r = cc_io_markup::summary::summary_pdf_with_pages(
+        &refs,
+        &sheet_of,
+        &|_| String::new(),
+        "Example kitchen",
+        cc_markup::js::parse_date("2026-10-13T00:00:00Z"),
+        NOW,
+        Some(&pages),
+    );
+    let doc = cc_io_markup::jsdoc::JsDoc::open(&r.bytes).unwrap();
+    let first = cc_io_markup::text::text_content(&doc, 0).into_iter().map(|t| t.str).collect::<Vec<_>>().join(" ");
+    assert!(first.contains("Page sizes: A4 × 2, Letter × 1"), "got: {first}");
+    assert!(first.contains("Example kitchen") && first.contains("Text or comment"));
 }

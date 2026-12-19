@@ -51,6 +51,9 @@ pub const PALETTE: &[(&str, &str)] = &[
     ("push", "Push/Pull"),
     ("offset", "Offset"),
     ("follow", "Follow me"),
+    ("freehand", "Freehand"),
+    ("faceangle", "Set face angle"),
+    ("shapes", "Shapes"),
     ("move", "Move"),
     ("rotate", "Rotate"),
     ("scale", "Scale"),
@@ -83,6 +86,8 @@ pub struct ModelView {
     scene: Scene3D,
     /// (model version, model generation) the scene was built from
     built: (f64, u64),
+    /// the Soften preview signature the scene was built with (None: no preview copies)
+    soft_built: Option<String>,
     seq: u64,
     dark: bool,
     pub style: Style3,
@@ -134,6 +139,41 @@ pub struct ModelView {
     pub(crate) pinned_size: Option<(f64, f64)>,
     /// the IFC storeys dialog; Subtract's cutter while its two clicks are under way (Some(None): none yet) (mcsolids.rs)
     pub storeys_dlg: Option<crate::mcsolids::StoreysDlg>,
+    /// the Wrap dialog (mcwrap.rs)
+    pub wrap_dlg: Option<crate::mcwrap::WrapDlg>,
+    /// the Model report panel (mcmodelreport.rs) and its choices between visits
+    pub report_dlg: Option<crate::mcmodelreport::ReportDlg>,
+    pub report_by: String,
+    pub report_hidden: bool,
+    /// the Soften edges panel (mcsoften.rs)
+    pub soften_panel: Option<crate::mcsoften::SoftenPanel>,
+    /// the Variables panel (mcvars.rs)
+    pub vars_dlg: Option<crate::mcvars::VarsDlg>,
+    /// what was typed in this visit that used a variable (name key -> the typed text): the panel's Last used column
+    pub vars_last: std::collections::HashMap<String, String>,
+    /// the Cut list panel (mccutlist.rs)
+    pub cut_list_dlg: Option<crate::mccutlist::CutListDlg>,
+    /// the Grid bin and baseplate dialog (mcgridbin.rs)
+    pub grid_bin_dlg: Option<crate::mcgridbin::GridBinDlg>,
+    /// the Picture frame dialog (mcpframe.rs)
+    pub pframe_dlg: Option<crate::mcpframe::PFrameDlg>,
+    /// the Vase and pot dialog (mcvase.rs)
+    pub vase_dlg: Option<crate::mcvase::VaseDlg>,
+    /// the Wood joint dialog (mcwoodjoint.rs)
+    pub woodjoint_dlg: Option<crate::mcwoodjoint::WoodJointDlg>,
+    /// the Shapes shelf panel (mcshapes.rs)
+    pub shapes_dlg: Option<crate::mcshapes::ShapesDlg>,
+    /// My shapes kept for this visit (the session store)
+    pub mine: crate::mcshapes::SessionMine,
+    /// the dialog settings and My shapes kept with the app's settings (`modelcraft.extras`; the JS localStorage keys)
+    pub ui_prefs: serde_json::Value,
+    /// a Shapes shelf tile being dragged into the view (the kind:id payload) and the tool to go back to after the drop
+    pub shape_drag: Option<String>,
+    pub shape_drag_tool: String,
+    /// the Swept solid dialog, the selected instance it sweeps and its triangles in the open context
+    pub swept_dlg: Option<crate::mcswept::SweptDlg>,
+    pub swept_iid: f64,
+    pub swept_tris: Vec<[[f64; 3]; 3]>,
     pub(crate) sub_cutter: Option<Option<f64>>,
     /// the Stretch this copy dialog (mcstretch.rs)
     pub stretch_dlg: Option<crate::mcstretch::StretchDlg>,
@@ -224,6 +264,7 @@ impl ModelView {
             name: name.to_string(),
             scene,
             built,
+            soft_built: None,
             seq: 1,
             dark,
             style: Style3::default(),
@@ -255,6 +296,26 @@ impl ModelView {
             click_clock: 0.0,
             pinned_size: None,
             storeys_dlg: None,
+            wrap_dlg: None,
+            report_dlg: None,
+            report_by: "tag".into(),
+            report_hidden: false,
+            soften_panel: None,
+            vars_dlg: None,
+            vars_last: std::collections::HashMap::new(),
+            cut_list_dlg: None,
+            grid_bin_dlg: None,
+            pframe_dlg: None,
+            vase_dlg: None,
+            woodjoint_dlg: None,
+            shapes_dlg: None,
+            mine: crate::mcshapes::SessionMine::default(),
+            ui_prefs: serde_json::Value::Null,
+            shape_drag: None,
+            shape_drag_tool: String::new(),
+            swept_dlg: None,
+            swept_iid: f64::NAN,
+            swept_tris: Vec::new(),
             sub_cutter: None,
             stretch_dlg: None,
             sel_light: None,
@@ -314,12 +375,26 @@ impl ModelView {
         let key = (self.tools.host.model.version(), self.tools.host.model_gen());
         // pictures decoded in the background since: the scene again, with them
         let pictures = self.img_cache.collect();
-        if key.0 == self.built.0 && key.1 == self.built.1 && !pictures {
+        let soft_sig: Option<String> =
+            self.soften_panel.as_ref().map(|p| format!("{}|{}|{}|{}", p.deg, p.smooth, p.coplanar, p.prep.edges));
+        if key.0 == self.built.0 && key.1 == self.built.1 && !pictures && soft_sig == self.soft_built {
             return;
         }
         self.seq = self.seq.wrapping_add(1);
-        self.scene = model3d::scene_of(&self.tools.host.model, self.seq, self.dark, &mut self.img_cache);
+        let mut overrides: std::collections::HashMap<String, cc_m3d::Def> = std::collections::HashMap::new();
+        if let Some(p) = &self.soften_panel
+            && let Ok(deg) = p.deg.trim().parse::<f64>()
+            && deg.is_finite()
+            && (0.0..=180.0).contains(&deg)
+        {
+            let plan = cc_m3d::soften::soften_plan(&self.tools.host.model, &p.prep, deg, p.smooth, p.coplanar);
+            for (id, d) in cc_m3d::soften::shadow_defs(&self.tools.host.model, &plan) {
+                overrides.insert(id, d);
+            }
+        }
+        self.scene = model3d::scene_of_with(&self.tools.host.model, self.seq, self.dark, &mut self.img_cache, &overrides);
         self.built = key;
+        self.soft_built = soft_sig;
     }
 
     pub(crate) fn now(&self) -> f64 {
@@ -489,6 +564,21 @@ impl ModelView {
         let resp = ui.allocate_rect(rect, Sense::click_and_drag());
         let (w, h) = self.pinned_size.unwrap_or((f64::from(rect.width()), f64::from(rect.height())));
         self.tools.host.cam.set_size(w, h);
+        // a Shapes shelf tile dropped in the view places itself through the Shapes tool at the drop point
+        if self.shape_drag.is_some() && ui.input(|i| i.pointer.any_released()) {
+            if let Some(p) = ui.input(|i| i.pointer.interact_pos())
+                && rect.contains(p)
+            {
+                let x = f64::from(p.x - rect.min.x);
+                let y = f64::from(p.y - rect.min.y);
+                let _ = self.tools.down(&cc_m3d_tools::tools::Ev::at(x, y));
+            }
+            self.shape_drag = None;
+            let prev = self.shape_drag_tool.clone();
+            if !prev.is_empty() {
+                self.set_tool(&prev);
+            }
+        }
         self.input(ui, &resp, rect);
         self.sync_ctx();
         self.after_pointer();
@@ -543,6 +633,7 @@ impl ModelView {
             self.loupe(ui, rect, f, style.background, (first, last), t);
         }
         self.take_tool_message();
+        self.vars_completion_ui(ui, rect);
         self.dialogs(ui.ctx());
     }
 
@@ -948,7 +1039,15 @@ impl ModelView {
             match key {
                 Key::Enter => {
                     let text = std::mem::take(&mut self.vcb);
+                    self.note_vars_used(&text);
                     let _ = self.tools.value(&text);
+                }
+                Key::Tab => {
+                    if let Some((prefix, partial)) = self.vars_word()
+                        && let Some(name) = self.vars_completions(&partial).into_iter().next()
+                    {
+                        self.vcb = format!("{prefix}{name}");
+                    }
                 }
                 Key::Backspace => {
                     self.vcb.pop();
@@ -1493,6 +1592,83 @@ impl ModelView {
         self.message = mt(if on { "app.tag.shown" } else { "app.tag.hidden" }, &[("name", name)]);
     }
 
+    /// Remember what was typed in this visit that named a variable (the Variables panel's Last used column).
+    pub fn note_vars_used(&mut self, text: &str) {
+        let cleaned = text.replace('=', " ");
+        let vars = self.tools.host.model.variables.clone();
+        let keys = cc_m3d::variables::used_in(&cleaned, &vars);
+        for k in keys {
+            if vars.iter().any(|v| cc_m3d::variables::name_key(&v.name) == k) {
+                self.vars_last.insert(k, text.trim().to_string());
+            }
+        }
+    }
+
+    /// The partial name at the end of the value box and the text before it; None when the word reads as a unit.
+    fn vars_word(&self) -> Option<(String, String)> {
+        if self.vcb.is_empty() {
+            return None;
+        }
+        let chars: Vec<char> = self.vcb.chars().collect();
+        let is_part = |c: char| c.is_alphanumeric() || c == '_' || unicode_mark(c);
+        let mut i = chars.len();
+        while i > 0 && chars.get(i - 1).copied().is_some_and(is_part) {
+            i -= 1;
+        }
+        if i == chars.len() {
+            return None;
+        }
+        let prefix: String = chars.get(..i).map(|s| s.iter().collect()).unwrap_or_default();
+        let partial: String = chars.get(i..).map(|s| s.iter().collect()).unwrap_or_default();
+        let pc: Vec<char> = prefix.chars().collect();
+        let n = pc.len();
+        if n > 0 {
+            let last = pc.get(n - 1).copied().unwrap_or(' ');
+            if last.is_whitespace() {
+                let before = pc.get(n.saturating_sub(2)).copied().unwrap_or(' ');
+                if before.is_ascii_digit() || matches!(before, '.' | '\'' | '"') {
+                    return None;
+                }
+            }
+        }
+        Some((prefix, partial))
+    }
+
+    fn vars_completions(&self, partial: &str) -> Vec<String> {
+        let key = cc_m3d::variables::name_key(partial);
+        self.tools
+            .host
+            .model
+            .variables
+            .iter()
+            .map(|v| v.name.clone())
+            .filter(|n| cc_m3d::variables::name_key(n).starts_with(&key))
+            .collect()
+    }
+
+    /// The completion list over the view while a variable name is being typed in the value box.
+    pub fn vars_completion_ui(&mut self, ui: &mut egui::Ui, rect: Rect) {
+        let Some((prefix, partial)) = self.vars_word() else { return };
+        let list = self.vars_completions(&partial);
+        if list.is_empty() {
+            return;
+        }
+        let mut pick: Option<String> = None;
+        egui::Area::new(egui::Id::unique("mc-vars-pop")).fixed_pos(rect.left_bottom() + egui::vec2(300.0, -42.0)).show(ui.ctx(), |ui| {
+            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                ui.label(egui::RichText::new(mt("vars.complete", &[])).small());
+                for n in &list {
+                    if ui.selectable_label(false, n).clicked() {
+                        pick = Some(n.clone());
+                    }
+                }
+            });
+        });
+        if let Some(n) = pick {
+            self.vcb = format!("{prefix}{n}");
+        }
+    }
+
     /// What the status bar shows: the tool's tip, the value box (label + what is typed), the last message.
     pub fn status(&self) -> String {
         let (label, text) = &self.tools.host.vcb;
@@ -1510,6 +1686,11 @@ impl ModelView {
 
 /// A mesh cut at a disc (the loupe's edge): each triangle clipped to a 256-sided polygon round the circle (under
 /// 0.01 px from it at 64 px), texture coordinates and colours carried along.
+/// Combining marks in a word (a light check: the common combining ranges; errors only affect completion).
+fn unicode_mark(c: char) -> bool {
+    matches!(c as u32, 0x0300..=0x036F | 0x1AB0..=0x1AFF | 0x1DC0..=0x1DFF | 0x20D0..=0x20FF | 0xFE20..=0xFE2F)
+}
+
 fn mesh_in_disc(m: &egui::Mesh, c: Pos2, r: f32) -> egui::Mesh {
     use egui::epaint::Vertex;
     const N: usize = 256;

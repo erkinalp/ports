@@ -79,7 +79,7 @@ pub fn number_to_string(num0: f64) -> String {
     s
 }
 
-fn name_bytes(out: &mut Vec<u8>, n: &[u8]) {
+pub(crate) fn name_bytes(out: &mut Vec<u8>, n: &[u8]) {
     out.push(b'/');
     for &c in n {
         let regular =
@@ -91,7 +91,7 @@ fn name_bytes(out: &mut Vec<u8>, n: &[u8]) {
         }
     }
 }
-fn hex_string(out: &mut Vec<u8>, b: &[u8]) {
+pub(crate) fn hex_string(out: &mut Vec<u8>, b: &[u8]) {
     out.push(b'<');
     for c in b {
         out.extend_from_slice(format!("{c:02X}").as_bytes());

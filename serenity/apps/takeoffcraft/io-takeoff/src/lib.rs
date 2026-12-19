@@ -19,6 +19,8 @@
 #![deny(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_possible_wrap)]
 #![allow(clippy::neg_cmp_op_on_partial_ord, clippy::cast_precision_loss)]
 
+pub mod bidsheets;
+pub mod cadpdf;
 pub mod embed;
 pub mod export;
 pub mod glb;
@@ -27,6 +29,7 @@ pub mod pdfmarks;
 pub mod pdfread;
 pub mod pdfw;
 pub mod proposal;
+pub mod qchanges_pdf;
 pub mod script;
 pub mod stdfont;
 pub mod xlsx;

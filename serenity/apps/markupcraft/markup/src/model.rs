@@ -13,6 +13,7 @@ use crate::columns::{Column, clean_columns, clean_fields};
 use crate::i18n::{Fill, t};
 use crate::imagestamp::clean_image_value;
 use crate::js::{as_str, is_c0, is_id, max, min, radix36, slice16, str_or_empty, to_iso_s, to_js_string, to_number, trim, truthy};
+use crate::records::Record as FieldRecord;
 use crate::units::{Cal, PROTO_NAMES};
 use indexmap::{IndexMap, IndexSet};
 use serde_json::{Map, Value};
@@ -248,6 +249,8 @@ pub struct Markup {
     pub img: String,
     /// `legend.scope` (legend markups only)
     pub legend: Option<String>,
+    /// 0.9 NOTES.1: "note" (shows/hides, never prints) | "private" (sealed, writer only) | None (a regular markup)
+    pub scope: Option<String>,
     pub holes: Option<Vec<Vec<P>>>,
     pub layer: String,
     pub fields: IndexMap<String, String>,
@@ -271,6 +274,18 @@ impl Markup {
     /// The sheet key ('' when unset).
     pub fn sheet(&self) -> &str {
         self.sheet.as_deref().unwrap_or("")
+    }
+    /// A note: shows and hides, never prints (`scope: 'note'`).
+    pub fn is_note(&self) -> bool {
+        self.scope.as_deref() == Some("note")
+    }
+    /// A private note (`scope: 'private'`).
+    pub fn is_private(&self) -> bool {
+        self.scope.as_deref() == Some("private")
+    }
+    /// `store.isShared(m)`: a regular markup (not a note/private, not wholly on the pasteboard) is the only kind that may leave.
+    pub fn is_shared(&self, off_page: bool) -> bool {
+        self.scope.is_none() && !off_page
     }
     /// `m.pts || []`.
     pub fn pts(&self) -> &[P] {
@@ -483,6 +498,11 @@ pub fn make_markup(env: &mut Env, f: &Map<String, Value>) -> Markup {
         label: nn("label"),
         img,
         legend,
+        scope: match f.get("scope").and_then(Value::as_str) {
+            Some("note") => Some("note".to_string()),
+            Some("private") => Some("private".to_string()),
+            _ => None,
+        },
         holes,
         layer: clean_layer_name(f.get("layer")),
         fields: clean_fields(f.get("fields")),
@@ -563,12 +583,45 @@ pub struct LayerState {
 /// One recorded edit of an undo step.
 #[derive(Debug, Clone)]
 pub enum Op {
-    Add { id: String, after: Box<Markup>, sheet: String },
-    Update { id: String, before: Box<Markup>, after: Box<Markup>, sheet: String },
-    Remove { id: String, before: Box<Markup>, order: usize, sheet: String },
-    Cal { sheet: String, before: Option<Cal>, after: Option<Cal> },
-    Punch { before: f64, after: f64 },
-    Name { sheet: String, before: Option<SheetName>, after: Option<SheetName> },
+    Add {
+        id: String,
+        after: Box<Markup>,
+        sheet: String,
+    },
+    Update {
+        id: String,
+        before: Box<Markup>,
+        after: Box<Markup>,
+        sheet: String,
+    },
+    Remove {
+        id: String,
+        before: Box<Markup>,
+        order: usize,
+        sheet: String,
+    },
+    Cal {
+        sheet: String,
+        before: Option<Cal>,
+        after: Option<Cal>,
+    },
+    Punch {
+        before: f64,
+        after: f64,
+    },
+    Name {
+        sheet: String,
+        before: Option<SheetName>,
+        after: Option<SheetName>,
+    },
+    /// `op: 'rec'` (records.js): a field record added, changed or removed (the removal keeps the record with
+    /// `removed` set).
+    Rec {
+        id: String,
+        before: Option<Box<FieldRecord>>,
+        after: Option<Box<FieldRecord>>,
+        sheet: String,
+    },
 }
 
 impl Op {
@@ -580,6 +633,7 @@ impl Op {
             Op::Cal { .. } => "cal",
             Op::Punch { .. } => "punch",
             Op::Name { .. } => "name",
+            Op::Rec { .. } => "rec",
         }
     }
     /// `o.sheet` (the sheet it marks changed; '' = none)
@@ -589,7 +643,8 @@ impl Op {
             | Op::Update { sheet, .. }
             | Op::Remove { sheet, .. }
             | Op::Cal { sheet, .. }
-            | Op::Name { sheet, .. } => sheet,
+            | Op::Name { sheet, .. }
+            | Op::Rec { sheet, .. } => sheet,
             Op::Punch { .. } => "",
         }
     }
@@ -625,6 +680,8 @@ impl std::fmt::Display for StoreError {
 pub struct Store {
     /// id → markup (insertion order = drawing order)
     pub markups: IndexMap<String, Markup>,
+    /// id → field record (records.js; removed ones stay as marks)
+    pub records: IndexMap<String, FieldRecord>,
     /// sheet key → calibration
     pub calibrations: IndexMap<String, Cal>,
     pub punch_next: f64,
@@ -743,6 +800,15 @@ impl Tx<'_> {
         }
         self.ops.push(Op::Name { sheet: sheet.to_string(), before, after: name });
     }
+    /// `tx.setRecord(rec)`: a field record added, changed or removed (a removal keeps the record with `removed` set,
+    /// so a merge cannot bring it back).
+    pub fn set_record(&mut self, rec: FieldRecord) -> FieldRecord {
+        let before = self.store.records.get(&rec.id).cloned();
+        let after = rec.clone();
+        self.store.records.insert(rec.id.clone(), rec.clone());
+        self.ops.push(Op::Rec { id: rec.id.clone(), before: before.map(Box::new), after: Some(Box::new(after)), sheet: rec.sheet.clone() });
+        rec
+    }
     /// `tx.get(id)`.
     pub fn get(&self, id: &str) -> Option<&Markup> {
         self.store.markups.get(id)
@@ -832,6 +898,54 @@ impl Store {
 
     /// `change(label, fn)`: run one edit; one undo step when anything changed. An error (the JS throws) leaves what
     /// was already done in place and records no step, as the JS does.
+    /// `applySketch(doc, adds, label, base)`: add each processed entity in one undo step, the base fields under the
+    /// entity's own. Returns the new markup ids.
+    pub fn apply_sketch(&mut self, adds: &[Value], label: &str, base: &Map<String, Value>) -> Result<Vec<String>, StoreError> {
+        let mut ids = Vec::new();
+        self.change(label, |tx| {
+            for e in adds {
+                let mut f = base.clone();
+                if let Some(o) = e.as_object() {
+                    for (k, v) in o {
+                        f.insert(k.clone(), v.clone());
+                    }
+                }
+                let mk = tx.add_fields(&f)?;
+                ids.push(mk.id);
+            }
+            Ok(())
+        })?;
+        Ok(ids)
+    }
+
+    /// `cleanPenMarkups`: turn the given pen markups into precise ones in one undo step; returns the new ids.
+    pub fn clean_pen_markups(&mut self, pool: &[Markup], opts: &crate::sketch::Opt, label: &str) -> Result<Vec<String>, StoreError> {
+        let vals: Vec<Value> = pool.iter().map(crate::json::markup_value).collect();
+        let r = crate::pen_clean::clean_pens(&Value::Array(vals), opts);
+        let changes = r.get("changes").and_then(Value::as_array).cloned().unwrap_or_default();
+        let mut made = Vec::new();
+        self.change(label, |tx| {
+            for c in &changes {
+                let Some(id) = c.get("id").and_then(Value::as_str) else { continue };
+                let Some(old) = pool.iter().find(|m| m.id == id) else { continue };
+                let mut base = crate::json::markup_value(old).as_object().cloned().unwrap_or_default();
+                for k in ["id", "pts", "rect", "type", "created", "modified"] {
+                    base.remove(k);
+                }
+                if let Some(add) = c.get("add").and_then(Value::as_object) {
+                    for (k, v) in add {
+                        base.insert(k.clone(), v.clone());
+                    }
+                }
+                tx.remove(id);
+                let mk = tx.add_fields(&base)?;
+                made.push(mk.id);
+            }
+            Ok(())
+        })?;
+        Ok(made)
+    }
+
     pub fn change<R>(&mut self, label: &str, f: impl FnOnce(&mut Tx<'_>) -> Result<R, StoreError>) -> Result<R, StoreError> {
         let mut tx = Tx { store: self, ops: Vec::new() };
         let res = f(&mut tx);
@@ -927,6 +1041,14 @@ impl Store {
                 }
             },
             Op::Punch { before, after } => self.punch_next = if back { *before } else { *after },
+            Op::Rec { id, before, after, .. } => {
+                let v = if back { before } else { after };
+                if let Some(r) = v {
+                    self.records.insert(id.clone(), (**r).clone());
+                } else {
+                    self.records.shift_remove(id);
+                }
+            }
         }
     }
 
@@ -981,6 +1103,7 @@ impl Store {
     /// `dropSheets(prefix)`: forget one file's sheets (not undoable; clears the history).
     pub fn drop_sheets(&mut self, prefix: &str) {
         self.markups.retain(|_, m| !m.sheet().starts_with(prefix));
+        self.records.retain(|_, r| !r.sheet.starts_with(prefix));
         self.calibrations.retain(|k, _| !k.starts_with(prefix));
         self.sheet_names.retain(|k, _| !k.starts_with(prefix));
         if prefix.is_empty() {
@@ -990,6 +1113,26 @@ impl Store {
         self.undo_stack.clear();
         self.redo_stack.clear();
         self.emit();
+    }
+
+    /// `loadRecords(list)`: records read from a file (cleaned by records.js), not undoable.
+    pub fn load_records(&mut self, list: Vec<FieldRecord>) {
+        for r in list {
+            if !self.records.contains_key(&r.id) {
+                self.records.insert(r.id.clone(), r);
+            }
+        }
+        self.emit();
+    }
+
+    /// `liveRecords()`: the records people see (not removed).
+    pub fn live_records(&self) -> Vec<&FieldRecord> {
+        self.records.values().filter(|r| r.removed.is_empty()).collect()
+    }
+
+    /// `onSheetRecords(sheet)`.
+    pub fn on_sheet_records(&self, sheet: &str) -> Vec<&FieldRecord> {
+        self.live_records().into_iter().filter(|r| r.sheet == sheet).collect()
     }
 
     /// `punchItems()`: markups on the punch list, by number.

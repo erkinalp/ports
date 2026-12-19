@@ -423,6 +423,11 @@ pub fn def_mesh_with(
 
 /// The whole model as a scene: one mesh per (definition, placement colour), one instance per placement shown.
 pub fn scene_of(model: &Model, id: u64, dark: bool, cache: &mut ImgCache) -> Scene3D {
+    scene_of_with(model, id, dark, cache, &HashMap::new())
+}
+
+/// [`scene_of`] with definitions replaced for drawing (the Soften panel's preview copies: same ids, flags changed).
+pub fn scene_of_with(model: &Model, id: u64, dark: bool, cache: &mut ImgCache, overrides: &HashMap<String, Def>) -> Scene3D {
     let front = if dark { FRONT_MODEL } else { FRONT_PAPER };
     let imgs = img_layers(model, cache);
     // (definition id, placement colour) of each mesh, first seen first; the meshes made after the walk
@@ -452,7 +457,8 @@ pub fn scene_of(model: &Model, id: u64, dark: bool, cache: &mut ImgCache) -> Sce
         true
     });
     // made side by side on the desktop (S.11: one definition's mesh does not depend on another's)
-    let jobs: Vec<(Option<&Def>, Option<&str>)> = keys.iter().map(|(d, c)| (model.defs.get(d), c.as_deref())).collect();
+    let jobs: Vec<(Option<&Def>, Option<&str>)> =
+        keys.iter().map(|(d, c)| (overrides.get(d).or_else(|| model.defs.get(d)), c.as_deref())).collect();
     // the triangulation mode of this thread goes with the work (cc-m3d's with_plain_face_tris)
     let plain = cc_m3d::def::plain_face_tris();
     let mesh_of = |(def, color): &(Option<&Def>, Option<&str>)| match def {

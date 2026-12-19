@@ -10,6 +10,18 @@ pub static CATALOG: cc_lang::Catalog = cc_lang::Catalog::new(
     include_str!("../../../../assets/lang/civilcraft/es-MX.json"),
 );
 
+/// The keys CivilCraft 0.12.1 and 0.14.0 add to 0.5's catalogs (`assets/lang/civilcraft/0.14.0/`), laid over the 0.5
+/// files when a key is looked up. The 0.5 file keeps its own text where both have a key.
+pub static CATALOG_0140: cc_lang::Catalog = cc_lang::Catalog::new(
+    include_str!("../../../../assets/lang/civilcraft/0.14.0/en.json"),
+    include_str!("../../../../assets/lang/civilcraft/0.14.0/es-MX.json"),
+);
+
+/// The value behind a key: the 0.14.0 additions first (a key 0.5 lacked), then the 0.5 catalog.
+fn entry(key: &str) -> Option<&'static Value> {
+    CATALOG_0140.get(key).or_else(|| CATALOG.get(key))
+}
+
 /// A fill value: a JS number or a string (`String(v)` is what lands in the text).
 #[derive(Clone, Debug)]
 pub enum F {
@@ -128,7 +140,7 @@ pub fn fill(text: &str, vars: &[(&str, F)]) -> String {
 
 /// `t(key, vars)`.
 pub fn t(key: &str, vars: &[(&str, F)]) -> String {
-    match CATALOG.get(key) {
+    match entry(key) {
         None => key.to_string(),
         Some(Value::String(s)) => fill(s, vars),
         Some(Value::Object(forms)) => {
@@ -149,7 +161,7 @@ pub fn t0(key: &str) -> String {
 
 /// `has(key)`.
 pub fn has(key: &str) -> bool {
-    CATALOG.has(key)
+    CATALOG_0140.has(key) || CATALOG.has(key)
 }
 
 /// `tr!("key", n = 3, name = s)` → `t("key", &[("n", F::from(3)), ("name", F::from(s))])`.

@@ -93,8 +93,7 @@ impl ModelView {
     /// A repeated part's spacing along one axis (partRules' Every box).
     pub fn set_rule_spacing(&mut self, iid: f64, ax: &str, text: &str) {
         let comp = self.ctx_def();
-        let u = self.tools.host.model.units.clone();
-        let Some(v) = cc_m3d_tools::units::parse_length(text, &u).filter(|v| *v > 0.0) else {
+        let Some(v) = self.parse_len(text).filter(|v| *v > 0.0) else {
             self.print(mt("app.len.bad", &[]));
             return;
         };
@@ -134,7 +133,7 @@ impl ModelView {
         let src = cur.dyn_.as_ref().and_then(|d| model.def(&d.src)).unwrap_or(cur);
         let (src_id, src_name) = (src.id.clone(), src.name.clone());
         let u = model.units.clone();
-        let s: Vec<Option<f64>> = size.iter().map(|x| cc_m3d_tools::units::parse_length(x, &u)).collect();
+        let s: Vec<Option<f64>> = size.iter().map(|x| self.parse_len(x)).collect();
         let (Some(Some(w)), Some(Some(d)), Some(Some(h))) = (s.first(), s.get(1), s.get(2)) else {
             let name = src_name.clone();
             self.stretch_dlg = Some(StretchDlg { iid, name, size, err: mt("app.dyn.bad", &[]) });

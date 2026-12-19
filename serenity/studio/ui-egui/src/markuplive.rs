@@ -159,6 +159,8 @@ pub fn ops_of(records: &[Op], reverse: bool) -> Vec<J> {
             Op::Punch { before, after } => {
                 out.push(json!({"o": "punch", "v": cc_detail::js::n(if reverse { *before } else { *after })}));
             }
+            // live.js opsOf: a field-record change is not a markup op and does not go on the wire
+            Op::Rec { .. } => {}
         }
     }
     out
@@ -500,12 +502,47 @@ pub struct MkAdapter<'a> {
     pub store: &'a mut Store,
     pub files: Vec<(String, String, std::sync::Arc<Vec<u8>>)>,
     pub opened: &'a mut Vec<(String, String, Vec<u8>)>,
+    pub class_ui: &'a mut crate::markupclass::ClassUi,
+    pub me: f64,
+    pub peers: Vec<(u64, String, String)>,
+    pub presence: Vec<(u64, J)>,
 }
 
 impl Adapter for MkAdapter<'_> {
     fn apply(&mut self, ops: &Mp, _origin: &str) -> Result<(), String> {
         for op in ops_json(ops) {
-            apply_one(self.store, &op);
+            let kind = op.get("op").and_then(J::as_str);
+            if self.class_ui.mode == "off" {
+                if kind == Some("cls") {
+                    continue;
+                }
+                apply_one(self.store, &op);
+                continue;
+            }
+            if kind != Some("cls") {
+                continue;
+            }
+            let d = op.get("d").and_then(J::as_str).unwrap_or("");
+            let x = op.get("x").and_then(J::as_f64).filter(|x| *x != 0.0);
+            let own = x.is_some_and(|x| self.class_ui.edits.has(x)) && d == cc_markup::live_classroom::shared_dir(&self.class_ui.mode);
+            if own {
+                continue;
+            }
+            if !cc_markup::live_classroom::help_active(&self.class_ui.mode, self.class_ui.helper, self.class_ui.helping) {
+                continue;
+            }
+            if let Some(kept) = x.and_then(|x| self.class_ui.edits.ops(x).cloned()) {
+                crate::markuplive::apply_ops(self.store, &kept);
+                continue;
+            }
+            let sender = if d == "s" {
+                op.get("r").and_then(J::as_str).unwrap_or("").trim_start_matches('s').parse::<u64>().ok()
+            } else {
+                self.peers.iter().find(|(_, _, role)| role == "host").map(|(c, _, _)| *c)
+            };
+            let name = sender.and_then(|c| self.peers.iter().find(|(pc, _, _)| *pc == c).map(|(_, n, _)| n.clone())).unwrap_or_default();
+            let pres = sender.and_then(|c| self.presence.iter().find(|(pc, _)| *pc == c).map(|(_, v)| v.clone()));
+            let _ = crate::markupclass::inbound_wire(self.class_ui, self.store, &op, pres.as_ref(), &name, self.me, cc_clock::now_ms());
         }
         self.store.version = self.store.version.saturating_add(1);
         Ok(())
@@ -648,6 +685,48 @@ impl MkLive<'_> {
 }
 
 impl crate::live::LiveView for MkLive<'_> {
+    fn presence(&mut self) -> Option<Mp> {
+        let (sp, cur) = match self.0.pdf.as_ref() {
+            Some(p) => {
+                let cur = p.takeoff.cursor.map_or(Mp::Nil, |c| {
+                    let num = |v: f64| if v.fract() == 0.0 && v.abs() < 9.0e15 { Mp::Int(v as i128) } else { Mp::F64(v) };
+                    Mp::Arr(vec![num(c[0]), num(c[1])])
+                });
+                (p.takeoff.cur_sheet.clone(), cur)
+            }
+            None => (String::new(), Mp::Nil),
+        };
+        let mut fields: Vec<(&str, Mp)> = vec![("sp", Mp::from(sp.as_str())), ("cur", cur), ("sel", Mp::Nil), ("cmd", Mp::from(""))];
+        if let Some(size) = self.0.pdf.as_ref().and_then(|p| p.view_size)
+            && let Some(p) = self.0.pdf.as_ref()
+            && let Some(vw) = p.markup_follow_mine(egui::Rect::from_min_size(egui::Pos2::ZERO, size))
+        {
+            fields.push(("vw", to_mp(&vw)));
+        }
+        fields.push(("ld", Mp::Int(0)));
+        let have = self.0.markup_class_ui.last_cls.clone();
+        if let Some(patch) = crate::markupclass::class_presence(&mut self.0.markup_class_ui, false, have.as_ref()) {
+            let cls = patch.get("cls").cloned().unwrap_or(serde_json::Value::Null);
+            let cr = patch.get("cr").and_then(serde_json::Value::as_f64).unwrap_or(0.0);
+            fields.push(("cls", to_mp(&cls)));
+            fields.push(("cr", if cr.fract() == 0.0 && cr.abs() < 9.0e15 { Mp::Int(cr as i128) } else { Mp::F64(cr) }));
+        }
+        Some(Mp::map(fields))
+    }
+    fn follow_person(&mut self, c: u64) {
+        if let Some(p) = self.0.pdf.as_mut() {
+            p.markup_follow.follow(c as f64, false);
+        }
+    }
+    fn follow_stop(&mut self) {
+        if let Some(p) = self.0.pdf.as_mut() {
+            p.markup_follow.stop();
+        }
+    }
+    fn following(&self) -> f64 {
+        self.0.pdf.as_ref().map(|p| p.markup_follow.following).unwrap_or(0.0)
+    }
+
     const APP: &'static str = "markupcraft";
     const PREFIX: &'static str = "markup";
     fn live_slot(&mut self) -> &mut Option<crate::live::LiveSession> {
@@ -663,10 +742,20 @@ impl crate::live::LiveView for MkLive<'_> {
             .as_ref()
             .map(|p| p.files().iter().map(|f| (f.id.clone(), f.name.clone(), f.bytes.clone())).collect())
             .unwrap_or_default();
+        let peers: Vec<(u64, String, String)> =
+            self.0.live.as_ref().map(|s| s.doc.peers.values().map(|p| (p.c, p.name.clone(), p.role.clone())).collect()).unwrap_or_default();
+        let presence: Vec<(u64, J)> =
+            self.0.live.as_ref().map(|s| s.doc.presence.iter().map(|(c, v)| (*c, to_json(v))).collect()).unwrap_or_default();
+        let me = self.0.live.as_ref().map(|s| s.doc.c as f64).unwrap_or(0.0);
         let mut opened = vec![];
         {
-            let store = self.store();
-            f(&mut MkAdapter { store, files, opened: &mut opened });
+            let ui = &mut *self.0;
+            let store = match ui.pdf.as_mut() {
+                Some(p) => &mut p.store,
+                None => ui.live_hold_mk.get_or_insert_with(Store::new),
+            };
+            let class_ui = &mut ui.markup_class_ui;
+            f(&mut MkAdapter { store, files, opened: &mut opened, class_ui, me, peers, presence });
         }
         if !opened.is_empty() {
             self.open_pdfs(opened);
@@ -715,11 +804,22 @@ impl crate::live::LiveView for MkLive<'_> {
         Some(state_json(self.store()))
     }
     fn local_steps(&mut self, g: &mut dyn FnMut() -> String) -> Vec<(String, Mp, Mp)> {
-        let s = self.store();
-        if s.undo_stack.is_empty() {
-            return vec![];
-        }
-        let steps = std::mem::take(&mut s.undo_stack);
+        let steps = {
+            let s = self.store();
+            if s.undo_stack.is_empty() {
+                return vec![];
+            }
+            std::mem::take(&mut s.undo_stack)
+        };
+        // Class room: on the Share route the other side's presence gives the room key; other routes stay local.
+        let other_presence = self.0.live.as_ref().and_then(|s| {
+            let other_c = if self.0.markup_class_ui.mode == "in" {
+                s.doc.peers.values().find(|p| p.role == "host").map(|p| p.c)
+            } else {
+                self.0.markup_class_ui.store.rooms.get(&self.0.markup_class_ui.looking).map(|r| r.c as u64)
+            };
+            other_c.and_then(|c| s.doc.presence.get(&c)).map(crate::livestate::to_json)
+        });
         let mut out = vec![];
         for st in &steps {
             let ops = ops_of(&st.ops, false);
@@ -728,8 +828,72 @@ impl crate::live::LiveView for MkLive<'_> {
             }
             let inverse = ops_of(&st.ops, true);
             let mark = g();
-            out.push((st.label.clone(), crate::livestate::with_mark(&mark, &ops), crate::livestate::with_mark(&mark, &inverse)));
+            let class = crate::markupclass::sealed_step(
+                &mut self.0.markup_class_ui,
+                &J::Array(ops.clone()),
+                &J::Array(inverse.clone()),
+                other_presence.as_ref(),
+            );
+            if let Some((fwd, back)) = class {
+                out.push((st.label.clone(), Mp::Arr(vec![to_mp(&fwd)]), Mp::Arr(vec![to_mp(&back)])));
+            } else {
+                out.push((st.label.clone(), crate::livestate::with_mark(&mark, &ops), crate::livestate::with_mark(&mark, &inverse)));
+            }
         }
         out
     }
+}
+
+/// Apply a list of MarkupCraft model ops to the store, bumping the version once.
+pub fn apply_ops(store: &mut Store, ops: &serde_json::Value) -> usize {
+    let list = ops.as_array().cloned().unwrap_or_default();
+    for op in &list {
+        apply_one(store, op);
+    }
+    if !list.is_empty() {
+        store.version = store.version.saturating_add(1);
+    }
+    list.len()
+}
+
+/// Apply a student's class copy to this window's MarkupCraft store (`lookIn(r)`'s model side): unpack the Markup
+/// snapshot bytes, replace the store's state (undo/redo cleared, version bumped), then apply the kept ops in order.
+pub fn apply_copy(p: &mut crate::pdfview::PdfView, snap: &[u8], ops: &[J], _c: f64) -> bool {
+    let Ok(x) = cc_live::msgpack::unpack(snap) else { return false };
+    if x.get("v").and_then(Mp::as_u64) != Some(SCHEMA) {
+        return false;
+    }
+    let s = &mut p.store;
+    s.markups.clear();
+    for m in x.get("markups").map(Mp::as_arr).unwrap_or(&[]) {
+        let mk = markup_from_value(&to_json(m));
+        s.markups.insert(mk.id.clone(), mk);
+    }
+    s.calibrations.clear();
+    for p in x.get("calibrations").map(Mp::as_arr).unwrap_or(&[]) {
+        let p = to_json(p);
+        if let (Some(k), Some(c)) = (p.get(0).map(crate::livestate::id_text), p.get(1).and_then(cc_markup::json::cal_of)) {
+            s.calibrations.insert(k, c);
+        }
+    }
+    s.sheet_names.clear();
+    for p in x.get("sheetNames").map(Mp::as_arr).unwrap_or(&[]) {
+        let p = to_json(p);
+        if let (Some(k), Some(n)) = (p.get(0).map(crate::livestate::id_text), p.get(1).and_then(name_of)) {
+            s.sheet_names.insert(k, n);
+        }
+    }
+    let pn = x.get("punchNext").map(to_json).and_then(|v| v.as_f64()).filter(|v| *v != 0.0 && !v.is_nan()).unwrap_or(1.0);
+    s.punch_next = pn;
+    s.undo_stack.clear();
+    s.redo_stack.clear();
+    s.version = s.version.saturating_add(1);
+    for list in ops {
+        if let Some(a) = list.as_array() {
+            for op in a {
+                apply_one(s, op);
+            }
+        }
+    }
+    true
 }

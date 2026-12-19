@@ -50,7 +50,8 @@ pub fn kind(tool: &str) -> &'static str {
         "pen" | "highlight" => "free",
         "line" | "arrow" | "measure" | "calibrate" => "two",
         "rect" | "ellipse" | "cloudrect" | "text" | "stamp" => "box",
-        "arc" | "angle" => "three",
+        "angle" => "three",
+        "arc" => "arcm",
         "polyline" | "polygon" | "cloud" | "area" => "poly",
         "callout" => "callout",
         "note" => "note",
@@ -91,13 +92,52 @@ const MAX_POLY: usize = 5_000;
 
 #[derive(Debug, Clone)]
 enum Drag {
-    Free { pts: Vec<P> },
-    Two { a: P, b: P, s0: P },
-    Box { a: P, b: P, s0: P },
-    Callout { tip: P, b: P, s0: P },
-    Move { ids: Vec<String>, m0s: Vec<Markup>, a: P, d: P, s0: P, moved: bool },
-    Grip { id: String, grip: Grip, m0: Box<Markup>, p: P, shift: bool, s0: P, moved: bool },
-    Window { a: P, b: P, s0: P, moved: bool },
+    Free {
+        pts: Vec<P>,
+    },
+    Two {
+        a: P,
+        b: P,
+        s0: P,
+    },
+    Box {
+        a: P,
+        b: P,
+        s0: P,
+    },
+    Callout {
+        tip: P,
+        b: P,
+        s0: P,
+    },
+    Move {
+        ids: Vec<String>,
+        m0s: Vec<Markup>,
+        a: P,
+        d: P,
+        s0: P,
+        moved: bool,
+    },
+    Grip {
+        id: String,
+        grip: Grip,
+        m0: Box<Markup>,
+        p: P,
+        shift: bool,
+        s0: P,
+        moved: bool,
+    },
+    Window {
+        a: P,
+        b: P,
+        s0: P,
+        moved: bool,
+    },
+    /// Select by an ellipse (first/current corners) or freehand lasso (screen points).
+    Lasso {
+        pts: Vec<P>,
+        s0: P,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -158,6 +198,48 @@ pub struct MarkupTools {
     pub cut_for: Option<String>,
     pub space_draw: bool,
     pub space_pts: Option<Vec<P>>,
+    /// the Arc tool's method (`settings.arcMethod`; the ten `ARC_METHODS`), the arc being drawn, and its typed value box
+    pub arc_method: String,
+    arc_pending: Option<ArcPending>,
+    pub arc_typed: Option<String>,
+    /// Settings › General › Units (`unit-prefs.js`): the on/starred unit lists and whether the dialog is open
+    pub unit_prefs: cc_markup::unitprefs::UnitPrefs,
+    pub units_open: bool,
+    /// the Notes panel (`markupnotes.rs`) and whether notes are shown
+    pub notes_open: bool,
+    pub notes_shown: bool,
+    /// the private-notes keychain (passphrase, remember switch, stored key record, status)
+    pub notes_pass: String,
+    pub notes_remember: bool,
+    pub notes_key: Option<serde_json::Value>,
+    pub notes_status: String,
+    /// the last sealed private-notes blob made in the Notes panel
+    pub notes_blob: Option<serde_json::Value>,
+    pub notes_host: std::collections::BTreeMap<String, Vec<serde_json::Value>>,
+    pub notes_uid: Option<String>,
+    pub notes_host_seq: u64,
+    /// Settings › MarkupCraft (`markup.settings`)
+    pub settings_open: bool,
+    pub mark_color: String,
+    pub weight: String,
+    pub paste_at: String,
+    pub sel_drag: String,
+    pub contrast: String,
+    pub page_mode: String,
+    /// the Pages dialog (`markup.pages`)
+    pub pages_open: bool,
+    /// the Forms panel (`markup.forms`) and the values being edited there
+    pub forms_open: bool,
+    pub form_edit: std::collections::BTreeMap<String, String>,
+}
+
+/// An arc being drawn with the Arc tool's method machine (`cc_markup::arc_tool`): its method, the inputs so far (points
+/// as {x, y}, numbers for angle/length/radius/direction) and the pointer's last place (for the preview).
+#[derive(Debug, Clone)]
+struct ArcPending {
+    method: String,
+    v: Vec<Value>,
+    cur: P,
 }
 
 impl Default for MarkupTools {
@@ -188,6 +270,31 @@ impl Default for MarkupTools {
             cut_for: None,
             space_draw: false,
             space_pts: None,
+            arc_method: "3P".into(),
+            arc_pending: None,
+            arc_typed: None,
+            unit_prefs: cc_markup::unitprefs::UnitPrefs::default(),
+            units_open: false,
+            notes_open: false,
+            notes_shown: true,
+            notes_pass: String::new(),
+            notes_remember: false,
+            notes_key: None,
+            notes_status: String::new(),
+            notes_blob: None,
+            notes_host: Default::default(),
+            notes_uid: None,
+            notes_host_seq: 0,
+            settings_open: false,
+            mark_color: String::new(),
+            weight: "normal".into(),
+            paste_at: "pointer".into(),
+            sel_drag: "box".into(),
+            contrast: "normal".into(),
+            page_mode: "tabs".into(),
+            pages_open: false,
+            forms_open: false,
+            form_edit: Default::default(),
         }
     }
 }
@@ -215,8 +322,13 @@ impl MarkupTools {
     /// `styleFor(type)`: the default (Settings › New markups at their defaults) with the tool's own choices.
     pub fn style_for(&self, kind: &str) -> cc_markup::model::Style {
         let mut st = cc_markup::model::default_style(kind);
-        if color_type(kind) && st.width != 0.0 {
-            st.width = (st.width * 4.0).round() / 4.0;
+        if color_type(kind) {
+            if !self.mark_color.is_empty() && cc_markup::js::is_hex_color(&self.mark_color) {
+                st.color = self.mark_color.clone();
+            }
+            if st.width != 0.0 {
+                st.width = (st.width * cc_markup::markupsettings::weight_scale(&self.weight) * 4.0).round() / 4.0;
+            }
         }
         if let Some(own) = self.styles.get(kind) {
             st.merge(own);
@@ -315,6 +427,9 @@ impl MarkupTools {
             self.sel.clear();
         }
         self.tool = name;
+        if self.tool == "arc" {
+            self.message = self.arc_hint();
+        }
     }
 
     /// `cancelOps()` (Esc).
@@ -323,6 +438,8 @@ impl MarkupTools {
         self.pending = None;
         self.cut_for = None;
         self.space_draw = false;
+        self.arc_pending = None;
+        self.arc_typed = None;
     }
 
     /// `constrain(from, p, e)`.
@@ -368,6 +485,7 @@ impl MarkupTools {
                     self.pending = Some(Pending::Poly { pts: vec![p, p] });
                 }
             }
+            "arcm" => self.arc_press(store, sheet, p),
             "three" => {
                 if let Some(Pending::Three { pts }) = self.pending.as_mut() {
                     if let Some(l) = pts.last_mut() {
@@ -450,8 +568,16 @@ impl MarkupTools {
                         *b = s;
                         *mvd = *mvd || moved(s0);
                     }
+                    Drag::Lasso { pts, .. } => {
+                        if pts.len() < MAX_POLY && pts.last().is_none_or(|l| dist(*l, s) > 0.75 / z) {
+                            pts.push(s);
+                        }
+                    }
                 }
             }
+        }
+        if let Some(a) = self.arc_pending.as_mut() {
+            a.cur = p;
         }
         let _ = store;
     }
@@ -496,6 +622,57 @@ impl MarkupTools {
                     tx.update(&id, &patch, true);
                     Ok(())
                 });
+            }
+            Drag::Lasso { pts, s0 } => {
+                if pts.len() < 2 || dist(s0, s) <= 4.0 {
+                    return;
+                }
+                let user: Vec<P> = pts.iter().map(|q| to_user(*q)).collect();
+                let poly: Vec<cc_markup::lasso_core::Pt> = user.iter().map(|p| cc_markup::lasso_core::Pt { x: p[0], y: p[1] }).collect();
+                let env = Self::env_of(store, badge);
+                let list: Vec<&Markup> = store.on_sheet(sheet).into_iter().filter(|m| store.open(m)).collect();
+                let hits: Vec<String> = if self.sel_drag == "lasso" {
+                    list.into_iter()
+                        .filter(|m| {
+                            let e = env(m);
+                            cc_markup::geom::bounds_of(m, &e).is_some_and(|b| {
+                                cc_markup::lasso_core::point_in_poly(
+                                    cc_markup::lasso_core::Pt { x: (b[0] + b[2]) / 2.0, y: (b[1] + b[3]) / 2.0 },
+                                    &poly,
+                                )
+                            })
+                        })
+                        .map(|m| m.id.clone())
+                        .collect()
+                } else {
+                    let (mut x0, mut y0, mut x1, mut y1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+                    for p in &user {
+                        x0 = x0.min(p[0]);
+                        y0 = y0.min(p[1]);
+                        x1 = x1.max(p[0]);
+                        y1 = y1.max(p[1]);
+                    }
+                    let (cx, cy, rx, ry) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0, ((x1 - x0) / 2.0).max(1e-9), ((y1 - y0) / 2.0).max(1e-9));
+                    list.into_iter()
+                        .filter(|m| {
+                            let e = env(m);
+                            cc_markup::geom::bounds_of(m, &e).is_some_and(|b| {
+                                let (px, py) = ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
+                                ((px - cx) / rx).powi(2) + ((py - cy) / ry).powi(2) <= 1.0
+                            })
+                        })
+                        .map(|m| m.id.clone())
+                        .collect()
+                };
+                if shift {
+                    for h in hits {
+                        if !self.sel.contains(&h) {
+                            self.sel.push(h.clone());
+                        }
+                    }
+                } else {
+                    self.sel = hits;
+                }
             }
             Drag::Window { a, b, moved: mvd, .. } => {
                 if !mvd {
@@ -577,7 +754,11 @@ impl MarkupTools {
         if !shift {
             self.sel.clear();
         }
-        self.drag = Some(Drag::Window { a: s, b: s, s0: s, moved: false });
+        self.drag = Some(if matches!(self.sel_drag.as_str(), "lasso" | "ellipse") {
+            Drag::Lasso { pts: vec![s], s0: s }
+        } else {
+            Drag::Window { a: s, b: s, s0: s, moved: false }
+        });
     }
 
     /// `finishFree(pts)`.
@@ -1048,6 +1229,17 @@ impl MarkupTools {
             }
             _ => {}
         }
+        if tool == "arc"
+            && let Some(p) = &self.arc_pending
+        {
+            let s = Self::arc_build(p);
+            let r = s.preview(&json!([p.cur[0], p.cur[1]]));
+            if let Some(pts) = r.get("pts").and_then(Value::as_array).filter(|a| a.len() >= 3) {
+                out.extend(mk("arc", json!({ "pts": pts })));
+            } else if let Some(g) = r.get("guide").and_then(Value::as_array).filter(|a| a.len() >= 2) {
+                out.extend(mk("line", json!({ "pts": g })));
+            }
+        }
         if let Some(ed) = &self.editing {
             out.push(ed.m.clone());
         }
@@ -1064,6 +1256,15 @@ impl MarkupTools {
         }
     }
 
+    /// `onUnitsChange`: if the current calibration unit is no longer offered for lengths, fall back to the starred
+    /// default length unit.
+    pub fn on_units_change(&mut self) {
+        let choices = self.unit_prefs.choices("length", None, &[]);
+        if !choices.iter().any(|c| c == &self.cal_unit) {
+            self.cal_unit = self.unit_prefs.default_unit("length", None, Some("ft-in")).unwrap_or_else(|| "ft-in".to_string());
+        }
+    }
+
     /// The window being dragged (screen corners).
     pub fn window(&self) -> Option<(P, P)> {
         match &self.drag {
@@ -1074,7 +1275,188 @@ impl MarkupTools {
 
     /// Whether a gesture is under way (the view then does not pan with the primary button).
     pub fn busy(&self) -> bool {
-        self.drag.is_some() || self.pending.is_some()
+        self.drag.is_some() || self.pending.is_some() || self.arc_pending.is_some()
+    }
+
+    // ---- Arc tool: the ten methods (arc-tool.js / arc-draw-ui.js) ----
+
+    /// Rebuild the method machine with the inputs given so far.
+    fn arc_build(p: &ArcPending) -> cc_markup::arc_tool::ArcSession {
+        let mut s = cc_markup::arc_tool::arc_session(&p.method);
+        let roles = s.roles();
+        for (i, val) in p.v.iter().enumerate() {
+            let role = roles.get(i).and_then(Value::as_str).unwrap_or("");
+            if matches!(role, "angle" | "length" | "radius" | "direction") {
+                let _ = s.value(val.as_f64().unwrap_or(f64::NAN));
+            } else {
+                let x = val.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN);
+                let y = val.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN);
+                let _ = s.point(&json!([x, y]));
+            }
+        }
+        s
+    }
+
+    /// Whether the next input of the arc under way is a typed/clicked number (angle, length, radius or direction).
+    pub fn arc_numeric(&self) -> bool {
+        if let Some(p) = &self.arc_pending {
+            Self::arc_build(p).numeric()
+        } else {
+            cc_markup::arc_tool::arc_session(&self.arc_method).numeric()
+        }
+    }
+
+    /// The role the arc waits for (`start`, `center`, `angle`, …), or None when it is complete.
+    pub fn arc_role(&self) -> Option<&'static str> {
+        if let Some(p) = &self.arc_pending { Self::arc_build(p).role() } else { cc_markup::arc_tool::arc_session(&self.arc_method).role() }
+    }
+
+    /// The hint line: the method's name, what the next step asks and the key help (`arcHint`).
+    pub fn arc_hint(&self) -> String {
+        let method = self.arc_pending.as_ref().map_or(self.arc_method.as_str(), |p| p.method.as_str());
+        let role = self.arc_role().unwrap_or("start");
+        format!("{}: {} {}", t0(&format!("arc.method.{}", method.to_lowercase())), t0(&format!("arc.role.{role}")), t0("arc.esc"))
+    }
+
+    /// `setArcMethod(id)`: one of the ten methods; an arc under way ends.
+    pub fn arc_method_set(&mut self, id: &str) -> bool {
+        if !cc_markup::arc_tool::ARC_METHODS.contains(&id) {
+            return false;
+        }
+        if self.arc_pending.is_some() {
+            self.arc_pending = None;
+            self.arc_typed = None;
+        }
+        self.arc_method = id.to_string();
+        self.prefs_dirty = true;
+        self.message = self.arc_hint();
+        true
+    }
+
+    /// `arcPress(p)`: a click for the arc under way (a point, or the pointer's value for a numeric step).
+    pub fn arc_press(&mut self, store: &mut Store, sheet: &str, p: P) {
+        if self.arc_pending.is_none() {
+            let method =
+                if cc_markup::arc_tool::ARC_METHODS.contains(&self.arc_method.as_str()) { self.arc_method.clone() } else { "3P".into() };
+            self.arc_pending = Some(ArcPending { method, v: Vec::new(), cur: p });
+        }
+        {
+            let Some(pending) = self.arc_pending.as_mut() else { return };
+            pending.cur = p;
+            let mut s = Self::arc_build(pending);
+            if s.numeric() {
+                let pv = cc_markup::arcs_lib::pointer_value(&pending.method, &Value::Array(s.v()), &json!({ "x": p[0], "y": p[1] }), None);
+                let x = pv.as_f64().unwrap_or(f64::NAN);
+                if s.value(x) {
+                    pending.v = s.v();
+                }
+            } else if s.point(&json!([p[0], p[1]])) {
+                pending.v = s.v();
+            }
+        }
+        self.arc_advance(store, sheet);
+    }
+
+    /// After an input: ask the next step, or finish the arc (an error takes the last input back).
+    fn arc_advance(&mut self, store: &mut Store, sheet: &str) {
+        let Some(pending) = self.arc_pending.clone() else { return };
+        let s = Self::arc_build(&pending);
+        if s.role().is_some() {
+            self.message = self.arc_hint();
+            return;
+        }
+        let r = s.finish();
+        if let Some(err) = r.get("error").and_then(Value::as_str) {
+            if let Some(p) = self.arc_pending.as_mut() {
+                p.v.pop();
+            }
+            self.message = t0(&format!("arc.err.{err}"));
+            return;
+        }
+        let pts: Vec<P> = r
+            .get("pts")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|q| {
+                        let q = q.as_array()?;
+                        Some([q.first()?.as_f64()?, q.get(1)?.as_f64()?])
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        if pts.len() < 3 {
+            self.message = t0("arc.err.incomplete");
+            return;
+        }
+        let span = dist(pts[0], pts[2]);
+        if pending.method == "3P" && span < 2.0 / self.z() {
+            if let Some(p) = self.arc_pending.as_mut() {
+                p.v.pop();
+            }
+            self.message = t("poly.need", &[("type", Fill::S(tlow("arc"))), ("n", Fill::N(3.0))]);
+            return;
+        }
+        self.arc_pending = None;
+        self.arc_typed = None;
+        let mut g = Map::new();
+        g.insert("pts".into(), json!(pts));
+        let m = self.new_markup(store, sheet, "arc", g);
+        self.commit_new(store, m, None);
+        self.message = self.arc_hint();
+    }
+
+    /// The typed value box's Enter (`typedValue(role, text, cal, rot)`): a number appended to the arc under way.
+    pub fn arc_type(&mut self, store: &mut Store, sheet: &str, text: &str, cal: Option<&Cal>, rot: f64) -> Result<(), String> {
+        let Some(pending) = self.arc_pending.clone() else {
+            return Err("markup.arc: no arc is being drawn (click its first point first)".into());
+        };
+        let role = Self::arc_build(&pending).role().ok_or("markup.arc: the arc needs no more input")?;
+        if !matches!(role, "angle" | "length" | "radius" | "direction") {
+            return Err("markup.arc: the arc waits for a point, not a value".into());
+        }
+        let r =
+            cc_markup::arc_tool::typed_value(role, text, cal.map(|c| c.mm_per_pt), cal.map(|c| c.unit.as_str()).unwrap_or("ft-in"), rot);
+        if let Some(err) = r.get("error").and_then(Value::as_str) {
+            self.message = t0(err);
+            return Ok(());
+        }
+        let Some(val) = r.get("value").and_then(Value::as_f64) else { return Ok(()) };
+        let mut s = Self::arc_build(&pending);
+        if !s.value(val) {
+            return Ok(());
+        }
+        if let Some(p) = self.arc_pending.as_mut() {
+            p.v = s.v();
+        }
+        self.arc_typed = None;
+        self.arc_advance(store, sheet);
+        Ok(())
+    }
+
+    /// Backspace: take back the last input of the arc under way (an empty arc ends).
+    pub fn arc_back(&mut self) {
+        let Some(pending) = self.arc_pending.clone() else { return };
+        let mut s = Self::arc_build(&pending);
+        s.back();
+        let v = s.v();
+        if v.is_empty() {
+            self.arc_pending = None;
+        } else if let Some(p) = self.arc_pending.as_mut() {
+            p.v = v;
+        }
+        self.arc_typed = None;
+        self.message = self.arc_hint();
+    }
+
+    /// The inputs of the arc under way (for tests and traces).
+    pub fn arc_pending_v(&self) -> Vec<Value> {
+        self.arc_pending.as_ref().map(|p| p.v.clone()).unwrap_or_default()
+    }
+
+    /// Whether an arc is under way (and not yet finished).
+    pub fn arc_started(&self) -> bool {
+        self.arc_pending.is_some()
     }
 
     /// Set the sheet's scale from the calibrate line and the typed distance (cal.set, one undo step); then the
@@ -1257,5 +1639,17 @@ mod tests {
         assert!(m.sel.is_empty());
         drag(&mut m, &mut s, [50.0, 50.0], [400.0, 400.0]);
         assert_eq!(m.sel, vec![id]);
+    }
+
+    #[test]
+    fn settings_mark_color_and_weight_shape_new_styles() {
+        let mut m = MarkupTools::default();
+        m.mark_color = "#123456".into();
+        m.weight = "heavy".into();
+        let st = m.style_for("rect");
+        assert_eq!(st.color, "#123456");
+        assert_eq!(st.width, 1.5);
+        m.weight = "thin".into();
+        assert_eq!(m.style_for("rect").width, 0.5);
     }
 }

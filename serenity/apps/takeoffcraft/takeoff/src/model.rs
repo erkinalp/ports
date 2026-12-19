@@ -15,7 +15,7 @@ use crate::units::{self, area_unit_of, default_unit, ft_to, length_unit_of, sqft
 
 pub const FORMAT: &str = "takeoffcraft-project";
 pub const FORMAT_VERSION: f64 = 1.0;
-pub const TYPES: [&str; 3] = ["linear", "area", "count"];
+pub const TYPES: [&str; 4] = ["linear", "area", "count", "fixed"];
 pub const PALETTE: [&str; 10] =
     ["#D62728", "#1F77B4", "#2CA02C", "#FF7F0E", "#9467BD", "#8C564B", "#E377C2", "#17BECF", "#BCBD22", "#5A5A5A"];
 
@@ -40,6 +40,7 @@ pub fn vars_of(ty: &str) -> &'static [&'static str] {
     match ty {
         "area" => &["A", "P", "H", "N"],
         "count" => &["N"],
+        "fixed" => &["Q"],
         _ => &["L", "H", "A", "N"],
     }
 }
@@ -103,6 +104,9 @@ pub fn unit_of(it: &Value, kind: &str) -> String {
 /// `kindsOf(it)`: its main condition, then the others.
 pub fn kinds_of(it: Option<&Value>) -> Vec<String> {
     let Some(it) = it else { return Vec::new() };
+    if jv::str(it.get("type")) == Some("fixed") {
+        return Vec::new();
+    }
     let mut out = vec![jv::to_string(it.get("type"))];
     if let Some(l) = jv::arr(it.get("conds")) {
         for c in l {
@@ -114,7 +118,7 @@ pub fn kinds_of(it: Option<&Value>) -> Vec<String> {
 
 /// A second condition of an item, clean, or None.
 pub fn normal_cond(f: Option<&Value>, ty: &str) -> Option<Value> {
-    let kind = is_type(f.and_then(|f| f.get("kind"))).filter(|k| *k != ty)?;
+    let kind = is_type(f.and_then(|f| f.get("kind"))).filter(|k| *k != ty && *k != "fixed")?;
     let f = f?;
     let unit = match jv::str(f.get("unit")) {
         Some(u) if units_for(kind).contains(&u) => u.to_string(),
@@ -484,7 +488,9 @@ pub fn normal_item(f: &Obj) -> Obj {
     o.insert("components".into(), Value::Array(comps));
     // conds
     let mut cl: Vec<Value> = Vec::new();
-    if let Some(l) = jv::arr(f.get("conds")) {
+    if ty != "fixed"
+        && let Some(l) = jv::arr(f.get("conds"))
+    {
         for c in l {
             if let Some(nc) = normal_cond(Some(c), ty)
                 && !cl.iter().any(|x| x.get("kind") == nc.get("kind"))
@@ -499,6 +505,9 @@ pub fn normal_item(f: &Obj) -> Obj {
     }
     if let Some(c) = crew_of(f.get("crew")) {
         o.insert("crew".into(), c);
+    }
+    if let Some(v) = jv::finite(f.get("tempK")).filter(|v| *v > 0.0 && *v < 1e4) {
+        o.insert("tempK".into(), n(v));
     }
     if ty != "count"
         && let Some(p) = pitch_ok(f.get("pitch")).filter(|p| *p > 0.0)
@@ -546,7 +555,86 @@ pub fn normal_item(f: &Obj) -> Obj {
         o.insert("backout".into(), Value::Bool(true));
         o.insert("backoutOf".into(), Value::Array(list));
     }
+    if ty == "fixed" {
+        for (k, v) in fixed_fields(f) {
+            o.insert(k, v);
+        }
+    }
+    let note = clean_str(f.get("note"), 400);
+    if !note.is_empty() {
+        o.insert("note".into(), s(note));
+    }
+    if ty == "count"
+        && let Some(g) = jv::int(f.get("given")).filter(|g| *g >= 0.0 && *g <= 1e12)
+    {
+        o.insert("given".into(), n(g));
+        if let Some(og) = clean_origin(f.get("origin")) {
+            o.insert("origin".into(), og);
+        }
+    }
     o
+}
+
+/// `cleanOrigin(g)`: where an imported quantity came from `{ app, project, key, at }`, or None.
+pub fn clean_origin(g: Option<&Value>) -> Option<Value> {
+    let o = g.and_then(Value::as_object)?;
+    let key = jv::str(o.get("key"))?;
+    if !origin_key_ok(key) {
+        return None;
+    }
+    let app = clean_str(o.get("app"), 40);
+    let project = clean_str(o.get("project"), limits::NAME);
+    let at = jv::str(o.get("at")).filter(|x| iso_at_ok(x)).map(str::to_string);
+    let at_v = match at {
+        Some(a) => Value::String(a),
+        None => Value::Null,
+    };
+    let mut m = Obj::new();
+    m.insert("app".into(), s(if app.is_empty() { "?" } else { app.as_str() }));
+    m.insert("project".into(), s(project));
+    m.insert("key".into(), s(key));
+    if !at_v.is_null() {
+        m.insert("at".into(), at_v);
+    }
+    Some(Value::Object(m))
+}
+fn origin_key_ok(k: &str) -> bool {
+    let b = k.as_bytes();
+    !b.is_empty()
+        && b.len() <= 80
+        && b.first().is_some_and(|c| c.is_ascii_alphanumeric())
+        && b.iter().all(|c| c.is_ascii_alphanumeric() || matches!(c, b':' | b'.' | b'_' | b'-'))
+}
+fn iso_at_ok(x: &str) -> bool {
+    // /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/ and at most 40 characters
+    let b = x.as_bytes();
+    b.len() <= 40
+        && b.len() >= 18
+        && b.get(0..4).is_some_and(|d| d.iter().all(u8::is_ascii_digit))
+        && b.get(4) == Some(&b'-')
+        && b.get(5..7).is_some_and(|d| d.iter().all(u8::is_ascii_digit))
+        && b.get(7) == Some(&b'-')
+        && b.get(8..10).is_some_and(|d| d.iter().all(u8::is_ascii_digit))
+        && b.get(10) == Some(&b'T')
+        && b.last() == Some(&b'Z')
+        && b.get(11..b.len() - 1).is_some_and(|mid| !mid.is_empty() && mid.iter().all(|c| c.is_ascii_digit() || matches!(c, b':' | b'.')))
+}
+/// `fixedFields(f)`: a typed quantity's own fields — quantity, bid area, where it came from.
+fn fixed_fields(f: &Obj) -> Vec<(String, Value)> {
+    let mut out: Vec<(String, Value)> = Vec::new();
+    let qty = jv::finite(f.get("qty")).filter(|q| *q >= 0.0 && *q <= 1e12).unwrap_or(0.0);
+    out.push(("qty".into(), n(qty)));
+    if let Some(a) = jv::str(f.get("area")).filter(|a| area_ok(a)) {
+        out.push(("area".into(), s(a)));
+    }
+    if let Some(g) = clean_origin(f.get("origin")) {
+        out.push(("origin".into(), g));
+    }
+    out
+}
+fn area_ok(a: &str) -> bool {
+    let b = a.as_bytes();
+    !b.is_empty() && b.len() <= 40 && b.iter().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
 }
 
 /// `normalComponent(f)`.
@@ -880,6 +968,10 @@ pub fn read_project(json: &Value) -> Result<Read, String> {
         }
     }
     let seq = int_in(j.get("seq"), 0.0, 1e9, 0.0);
+    // MW.354: the quantities before the last revision move (optional key; untrusted)
+    let qchg = crate::qchanges::clean_qchg(j.get("qchg").unwrap_or(&Value::Null));
+    let carbon = crate::carbon::read_carbon(j.get("carbon").unwrap_or(&Value::Null));
+    let supply = crate::supply::read_supply(j.get("supply").unwrap_or(&Value::Null));
     if let Value::Object(st) = &mut state {
         st.insert("name".into(), s(if name.is_empty() { "Takeoff".to_string() } else { name }));
         st.insert("files".into(), Value::Array(files));
@@ -896,6 +988,15 @@ pub fn read_project(json: &Value) -> Result<Read, String> {
         }
         if let Some(gl) = groups {
             st.insert("groups".into(), Value::Array(gl));
+        }
+        if let Some(qc) = qchg {
+            st.insert("qchg".into(), qc);
+        }
+        if let Some(c) = carbon {
+            st.insert("carbon".into(), c);
+        }
+        if let Some(sup) = supply {
+            st.insert("supply".into(), sup);
         }
     }
     Ok(Read { state, warnings })
@@ -1105,6 +1206,8 @@ pub struct Q {
     pub tot: Tot,
     pub unscaled: f64,
     pub backout_sqft: f64,
+    /// a typed quantity's quantity after the bid area / exclude filter (`fixed`; None when not typed)
+    pub fixed: Option<f64>,
     /// per sheet, in the order the sheets were first met
     pub by_sheet: Vec<(String, Tot)>,
 }
@@ -1182,6 +1285,23 @@ pub fn quantities(state: &Value, opts: &QOpts) -> Quantities {
         {
             // a later item with the same id replaces the earlier in a JS Map (its place stays)
             slot.1 = Q::default();
+        }
+    }
+    // a typed quantity in its bid area like a mark would be; a count from a file (given), marks add on top
+    for it in items {
+        let id = jv::to_string(it.get("id"));
+        let Some(&qi) = out.index.get(&id) else { continue };
+        let Some((_, q)) = out.list.get_mut(qi) else { continue };
+        let ty = jv::str(it.get("type"));
+        if ty == Some("fixed") {
+            let a = jv::str(it.get("area")).filter(|a| !a.is_empty()).map(str::to_string);
+            let want = opts.area.as_ref().and_then(|x| x.clone());
+            let blocked =
+                (opts.area.is_some() && a != want) || opts.exclude.as_ref().is_some_and(|ex| a.as_ref().is_some_and(|x| ex.contains(x)));
+            q.fixed = Some(if blocked { 0.0 } else { jv::num(it.get("qty")).unwrap_or(0.0) });
+        }
+        if ty == Some("count") && it.get("given").is_some() && opts.area.is_none() {
+            q.tot.count += jv::num(it.get("given")).unwrap_or(0.0);
         }
     }
     let item_by_id: HashMap<String, &Value> = items.iter().map(|i| (jv::to_string(i.get("id")), i)).collect();
@@ -1353,10 +1473,15 @@ impl Backouts {
 
 /// Formula variables for an item's totals, in the item's own units, in the JS key order.
 pub fn item_vars(it: &Value, t: &Tot) -> Vec<(String, f64)> {
+    item_vars_q(it, t, None)
+}
+/// The same with a typed quantity's filtered quantity (the Q of `quantities`).
+pub fn item_vars_q(it: &Value, t: &Tot, fixed: Option<f64>) -> Vec<(String, f64)> {
     let unit = jv::to_string(it.get("unit"));
     let lu = length_unit_of(&unit);
     let h = jv::num(it.get("heightFt")).unwrap_or(f64::NAN);
     match jv::str(it.get("type")) {
+        Some("fixed") => vec![("Q".into(), fixed.unwrap_or_else(|| jv::num(it.get("qty")).unwrap_or(f64::NAN)))],
         Some("linear") => vec![
             ("L".into(), ft_to(t.length_ft, lu)),
             ("H".into(), ft_to(h, lu)),
@@ -1391,6 +1516,7 @@ pub fn item_qty(it: &Value, t: &Tot) -> f64 {
     match jv::str(it.get("type")) {
         Some("linear") => var(&v, "L"),
         Some("area") => var(&v, "A"),
+        Some("fixed") => var(&v, "Q"),
         _ => var(&v, "N"),
     }
 }
@@ -1408,6 +1534,7 @@ pub struct Estimate {
     pub hours: f64,
     pub worker_hours: f64,
     pub days: f64,
+    pub no_rate: usize,
 }
 impl Estimate {
     pub fn to_json(&self) -> Value {
@@ -1415,6 +1542,7 @@ impl Estimate {
             "rows": self.rows, "matTotal": n(self.mat_total), "labTotal": n(self.lab_total), "total": n(self.total),
             "errors": n(self.errors), "unscaled": n(self.unscaled), "incomplete": self.incomplete,
             "hours": n(self.hours), "workerHours": n(self.worker_hours), "days": n(self.days),
+            "noRate": n(self.no_rate as f64),
         })
     }
 }
@@ -1470,10 +1598,10 @@ pub fn estimate(state: &Value, q: &Quantities) -> Estimate {
         let id = jv::to_string(it.get("id"));
         let qq = q.get(&id).unwrap_or(&empty);
         let t = &qq.tot;
-        let vars = item_vars(it, t);
-        let qty = item_qty(it, t);
-        let unit = jv::to_string(it.get("unit"));
+        let vars = item_vars_q(it, t, qq.fixed);
         let ty = jv::to_string(it.get("type"));
+        let qty = if ty == "fixed" { qq.fixed.unwrap_or_else(|| jv::num(it.get("qty")).unwrap_or(f64::NAN)) } else { item_qty(it, t) };
+        let unit = jv::to_string(it.get("unit"));
         let crew = it.get("crew").filter(|c| jv::truthy(Some(c)));
         let mut base = obj_of(vec![
             ("kind", s("item")),
@@ -1490,6 +1618,17 @@ pub fn estimate(state: &Value, q: &Quantities) -> Estimate {
             base.insert("crew".into(), c.clone());
         }
         let mut row = priced(base, crew);
+        if ty == "fixed"
+            && let Some(o) = it.get("origin")
+        {
+            row.insert("origin".into(), o.clone());
+        }
+        if ty == "count" && it.get("given").is_some() {
+            row.insert("given".into(), it.get("given").cloned().unwrap_or(Value::Null));
+            if let Some(o) = it.get("origin") {
+                row.insert("origin".into(), o.clone());
+            }
+        }
         if let Some(w) = row.get("work") {
             hours += jv::num(w.get("hours")).unwrap_or(f64::NAN);
             worker_hours += jv::num(w.get("workerHours")).unwrap_or(f64::NAN);
@@ -1508,6 +1647,9 @@ pub fn estimate(state: &Value, q: &Quantities) -> Estimate {
                 "perimeter".into(),
                 json!({ "value": n(var(&vars, "P")), "unit": if length_unit_of(&unit) == "m" { "m" } else { "LF" } }),
             );
+        }
+        if let Some(note) = it.get("note").filter(|v| jv::truthy(Some(v))) {
+            row.insert("note".into(), note.clone());
         }
         unscaled += qq.unscaled;
         mat += jv::num(row.get("matExt")).unwrap_or(f64::NAN);
@@ -1581,6 +1723,7 @@ pub fn estimate(state: &Value, q: &Quantities) -> Estimate {
             rows.push(Value::Object(cr));
         }
     }
+    let no_rate = flag_no_rate(&mut rows);
     Estimate {
         rows,
         mat_total: mat,
@@ -1592,7 +1735,47 @@ pub fn estimate(state: &Value, q: &Quantities) -> Estimate {
         hours,
         worker_hours,
         days: hours / CREW_DAY,
+        no_rate,
     }
+}
+
+/// 0.10 BK.62: the lines that have a quantity and no rate (a priced component/condition prices its item). A formula
+/// error or a subcontract line is not a missing rate; sets `noRate` on those rows and returns how many.
+pub fn flag_no_rate(rows: &mut [Value]) -> usize {
+    let has = |r: &Value| {
+        r.get("mat").and_then(Value::as_f64).unwrap_or(0.0) != 0.0
+            || r.get("lab").and_then(Value::as_f64).unwrap_or(0.0) != 0.0
+            || r.get("crew").is_some_and(|c| jv::truthy(Some(c)))
+    };
+    let priced_parts: HashSet<String> = rows
+        .iter()
+        .filter(|r| {
+            let kind = jv::str(r.get("kind")).unwrap_or("");
+            (kind == "component" || kind == "condition") && !r.get("error").is_some_and(|v| jv::truthy(Some(v))) && has(r)
+        })
+        .map(|r| jv::to_string(r.get("itemId")))
+        .collect();
+    let mut n = 0usize;
+    for r in rows.iter_mut() {
+        if let Some(o) = r.as_object_mut() {
+            o.remove("noRate");
+        }
+        let kind = jv::str(r.get("kind")).unwrap_or("");
+        let err = r.get("error").is_some_and(|v| jv::truthy(Some(v)));
+        let awarded = jv::truthy(r.get("awarded"));
+        let qty = r.get("qty").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        if err || kind == "subcontract" || awarded || !(qty > 0.0) || has(r) {
+            continue;
+        }
+        if kind == "item" && priced_parts.contains(&jv::to_string(r.get("itemId"))) {
+            continue;
+        }
+        if let Some(o) = r.as_object_mut() {
+            o.insert("noRate".into(), Value::Bool(true));
+        }
+        n += 1;
+    }
+    n
 }
 
 /// `estimate(state)` with its own quantities.
@@ -2045,9 +2228,17 @@ impl Takeoff {
             let marks: Vec<(String, String)> = jv::arr(s.get("marks"))
                 .map(|l| l.iter().map(|m| (jv::to_string(m.get("item")), jv::to_string(m.get("kind")))).collect())
                 .unwrap_or_default();
+            let area_ids: Vec<String> =
+                jv::arr(s.get("areas")).map(|l| l.iter().map(|a| jv::to_string(a.get("id"))).collect()).unwrap_or_default();
             let items = list_mut(s, "items");
             let Some(it) = find_mut(items, id) else { return Ok(Ch::Cancel) };
-            let next = normal_item(&jv::spread(it, patch));
+            let mut next = normal_item(&jv::spread(it, patch));
+            if jv::str(next.get("type")) == Some("fixed")
+                && let Some(a) = next.get("area").and_then(Value::as_str)
+                && !area_ids.iter().any(|x| x == a)
+            {
+                next.remove("area");
+            }
             let kinds = kinds_of(Some(&Value::Object(next.clone())));
             let it_type = jv::to_string(it.get("type"));
             if jv::to_string(next.get("type")) != it_type && marks.iter().any(|(mi, mk)| mi == id && *mk == it_type) {
@@ -2056,7 +2247,25 @@ impl Takeoff {
             if marks.iter().any(|(mi, mk)| mi == id && !kinds.contains(mk)) {
                 return Err(t("err.item.cond"));
             }
-            for k in ["backout", "backoutOf", "pitch", "slope", "thickFt", "baseFt", "headFt", "conds", "crew", "xd", "csi"] {
+            for k in [
+                "backout",
+                "backoutOf",
+                "pitch",
+                "slope",
+                "thickFt",
+                "baseFt",
+                "headFt",
+                "conds",
+                "crew",
+                "tempK",
+                "xd",
+                "csi",
+                "qty",
+                "area",
+                "origin",
+                "given",
+                "note",
+            ] {
                 if !next.contains_key(k) {
                     jv::del(it, k);
                 }
@@ -2272,6 +2481,63 @@ impl Takeoff {
             Ok(Ch::Commit(ids))
         })?;
         Ok(r.unwrap_or_default())
+    }
+    /// `addCounted({ item, create, list, label })`: count marks join an existing count item, or a new count item made
+    /// from `create` (`{ name, ... }`) takes them — both in one undo step. → `{ item, ids }` (`item` null when no list).
+    pub fn add_counted(&mut self, item: Option<&str>, create: Option<&Obj>, list: &[Value], label: &str) -> Res<Value> {
+        let ids: Vec<Value> = Vec::new();
+        if list.is_empty() {
+            return Ok(json!({ "item": item.map_or(Value::Null, |i| Value::String(i.to_string())), "ids": ids }));
+        }
+        if let Some(id) = item
+            && !kinds_of(self.item(id)).iter().any(|k| k == "count")
+        {
+            return Err(t("err.mark.kind"));
+        }
+        let label = if label.is_empty() { t("undo.marks.count") } else { label.to_string() };
+        let r = self.change(&label, |s| {
+            let item_id = match item {
+                Some(i) => i.to_string(),
+                None => {
+                    if list_mut(s, "items").len() >= limits::ITEMS {
+                        return Err(t("err.items.many"));
+                    }
+                    let id = next_id(s, "i");
+                    let items = list_mut(s, "items");
+                    let mut f = create.cloned().unwrap_or_default();
+                    f.insert("id".into(), Value::String(id.clone()));
+                    f.insert("type".into(), Value::String("count".into()));
+                    if !f.get("color").is_some_and(|c| jv::truthy(Some(c))) {
+                        let color = PALETTE.get(items.len().checked_rem(PALETTE.len()).unwrap_or(0)).copied().unwrap_or("#2f6fde");
+                        f.insert("color".into(), Value::String(color.to_string()));
+                    }
+                    items.push(Value::Object(normal_item(&f)));
+                    id
+                }
+            };
+            if list_mut(s, "marks").len().saturating_add(list.len()) > limits::MARKS {
+                return Err(t("err.marks.many"));
+            }
+            let ctx = extras_ctx(s);
+            let mut ids: Vec<String> = Vec::new();
+            for m in list {
+                let id = next_id(s, "m");
+                ids.push(id.clone());
+                let mut nm = Self::new_mark(
+                    &id,
+                    &item_id,
+                    m.get("sheet").unwrap_or(&Value::Null),
+                    "count",
+                    m.get("pts").unwrap_or(&Value::Array(Vec::new())),
+                    Some(&Value::Array(Vec::new())),
+                );
+                let ex = read_extras(Some(m), &nm, &ctx);
+                jv::assign(&mut nm, &ex);
+                list_mut(s, "marks").push(Value::Object(nm));
+            }
+            Ok(Ch::Commit(json!({ "item": item_id, "ids": ids })))
+        })?;
+        Ok(r.unwrap_or(Value::Null))
     }
     pub fn update_mark(&mut self, id: &str, patch: &Obj, label: Option<&str>) -> Res<bool> {
         let label = label.map_or_else(|| t("undo.mark.edit"), str::to_string);
@@ -2577,6 +2843,13 @@ impl Takeoff {
                     jv::del(mo, "area");
                 }
             }
+            for it in list_mut(s, "items").iter_mut() {
+                if jv::str(it.get("area")) == Some(id)
+                    && let Value::Object(io) = it
+                {
+                    jv::del(io, "area");
+                }
+            }
             Ok(Ch::Commit(()))
         })?;
         Ok(r.is_some())
@@ -2601,6 +2874,21 @@ impl Takeoff {
         flagged: &HashSet<String>,
         scale: Option<&Value>,
         label: Option<&str>,
+    ) -> Res<f64> {
+        self.carry_marks_qchg(ids, to, mv, flagged, scale, label, None)
+    }
+    /// `carryMarks(…, { extra })` with the revision record: the marks are moved and `qchg` is written in the same
+    /// undo step (the quantities before the revision, its two sheets and the date).
+    #[allow(clippy::too_many_arguments)]
+    pub fn carry_marks_qchg(
+        &mut self,
+        ids: &[String],
+        to: &str,
+        mv: &dyn Fn(&[Value]) -> Vec<Value>,
+        flagged: &HashSet<String>,
+        scale: Option<&Value>,
+        label: Option<&str>,
+        qchg: Option<&Value>,
     ) -> Res<f64> {
         let set: HashSet<&String> = ids.iter().collect();
         let label = label.map_or_else(|| t("undo.rev.carry"), str::to_string);
@@ -2637,6 +2925,9 @@ impl Takeoff {
                 if !has {
                     Self::put_scale(s, to, sc);
                 }
+            }
+            if let Some(qc) = qchg.filter(|q| jv::truthy(Some(q))) {
+                st_obj(s).insert("qchg".into(), qc.clone());
             }
             Ok(Ch::Commit(()))
         })?;
@@ -2748,6 +3039,15 @@ pub fn project_json(st: &Value, saved_at: &str) -> Value {
         let l: Vec<Value> = groups.iter().map(|g| json!({ "id": g.get("id"), "name": g.get("name"), "repeat": g.get("repeat") })).collect();
         o.insert("groups".into(), Value::Array(l));
     }
+    if let Some(qc) = st.get("qchg").filter(|v| jv::truthy(Some(v))) {
+        o.insert("qchg".into(), qc.clone());
+    }
+    if let Some(c) = st.get("carbon").filter(|v| jv::truthy(Some(v))) {
+        o.insert("carbon".into(), crate::carbon::write_carbon(c));
+    }
+    if let Some(sup) = st.get("supply").filter(|v| jv::truthy(Some(v))) {
+        o.insert("supply".into(), crate::supply::write_supply(sup));
+    }
     if let Some(v) = st.get("items") {
         o.insert("items".into(), v.clone());
     }
@@ -2783,4 +3083,129 @@ pub fn project_json(st: &Value, saved_at: &str) -> Value {
         .unwrap_or_default();
     o.insert("marks".into(), Value::Array(marks));
     Value::Object(o)
+}
+
+impl Takeoff {
+    /// `signOff({ by, role, at })` (0.10 BK.62): a person signs the base estimate as it stands; one undo step.
+    pub fn sign_off(&mut self, by: &str, role: &str, at: &str) -> Res<Value> {
+        let r = crate::estimate_signoff::sign_off(&self.state, by, role, at);
+        if r.get("ok") != Some(&Value::Bool(true)) {
+            return Ok(r);
+        }
+        let so = r.get("signoff").cloned().unwrap_or(Value::Null);
+        let label = t("undo.signoff");
+        self.change(&label, |s| {
+            st_obj(s).insert("signoff".into(), so);
+            Ok(Ch::Commit(()))
+        })?;
+        Ok(r)
+    }
+
+    /// `clearSignoff()`: drop the record; false when there was none.
+    pub fn clear_signoff(&mut self) -> Res<bool> {
+        let label = t("undo.signoff.clear");
+        let r = self.change(&label, |s| {
+            let Some(o) = s.as_object_mut() else { return Ok(Ch::Cancel) };
+            if !o.contains_key("signoff") {
+                return Ok(Ch::Cancel);
+            }
+            o.remove("signoff");
+            Ok(Ch::Commit(true))
+        })?;
+        Ok(r.unwrap_or(false))
+    }
+
+    /// `handoverJSON({ at })`: the file plus the sealed handover member; this takeoff stays editable.
+    pub fn handover_json(&self, at: &str) -> Value {
+        crate::estimate_signoff::handover_json(&self.state, at)
+    }
+
+    /// `makeWorkingCopy()`: a handed-over takeoff becomes an editable one naming its origin.
+    pub fn make_working_copy(&mut self) -> bool {
+        let Some(h) = self.state.get("handover").filter(|v| jv::truthy(Some(v))).cloned() else { return false };
+        let by = h.get("by").cloned().unwrap_or(Value::Null);
+        let at = h.get("at").cloned().unwrap_or(Value::Null);
+        if let Some(o) = self.state.as_object_mut() {
+            o.remove("handover");
+            o.remove("signoff");
+            o.insert("copyOf".into(), json!({ "by": by, "at": at }));
+        }
+        self.undo_stack.clear();
+        self.redo_stack.clear();
+        self.version += 1.0;
+        self.saved_version = -1.0;
+        true
+    }
+}
+
+impl Takeoff {
+    /// `carbon-ui.js`'s `edit`: replace the carbon choices (or clear them) in one undo step.
+    pub fn set_carbon(&mut self, raw: &Value, label: &str) -> Res<bool> {
+        let clean = if jv::truthy(Some(raw)) { crate::carbon::read_carbon(raw) } else { None };
+        self.change(label, |s| {
+            if let Some(c) = clean {
+                st_obj(s).insert("carbon".into(), c);
+            } else if let Some(o) = s.as_object_mut() {
+                o.remove("carbon");
+            }
+            Ok(Ch::Commit(true))
+        })?;
+        Ok(true)
+    }
+}
+
+impl Takeoff {
+    /// `markSeen(id)` (MW.446): a person saw this mark's figures while stepping through the review; not an undo step,
+    /// the sign-off stays. A changed mark is unseen again because its print differs.
+    pub fn mark_seen(&mut self, id: &str) -> bool {
+        if self.state.get("handover").is_some_and(|v| jv::truthy(Some(v))) {
+            return false;
+        }
+        let Some(m) = self.mark(id).cloned() else { return false };
+        let sig = crate::estimate_signoff::mark_sig(&m);
+        let same = self.state.get("reviewed").and_then(|r| r.get(id)).and_then(|v| v.as_str()).is_some_and(|s| s == sig);
+        if same {
+            return false;
+        }
+        if let Some(o) = self.state.as_object_mut() {
+            match o.get_mut("reviewed") {
+                Some(Value::Object(r)) => {
+                    r.insert(id.to_string(), Value::String(sig));
+                }
+                _ => {
+                    let mut r = Obj::new();
+                    r.insert(id.to_string(), Value::String(sig));
+                    o.insert("reviewed".into(), Value::Object(r));
+                }
+            }
+        }
+        self.version += 1.0;
+        true
+    }
+
+    /// `isSeen(m)`: the mark's current figures match the print a person saw.
+    pub fn is_seen(&self, m: &Value) -> bool {
+        let id = jv::to_string(m.get("id"));
+        self.state
+            .get("reviewed")
+            .and_then(|r| r.get(&id))
+            .and_then(|v| v.as_str())
+            .is_some_and(|s| s == crate::estimate_signoff::mark_sig(m))
+    }
+}
+
+impl Takeoff {
+    /// Replace/clear the supplier stock record (optional project key `supply`) in one undo step.
+    pub fn set_supply(&mut self, raw: &Value, label: &str) -> Res<bool> {
+        let clean = if jv::truthy(Some(raw)) { crate::supply::read_supply(raw) } else { None };
+        self.change(label, |s| {
+            if let Some(sup) = clean {
+                st_obj(s).insert("supply".into(), sup);
+            } else if let Some(o) = s.as_object_mut() {
+                o.remove("supply");
+            }
+            Ok(Ch::Commit(true))
+        })?;
+        Ok(true)
+    }
 }

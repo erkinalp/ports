@@ -48,6 +48,9 @@ fn pad_of(v: &Value, opts: Option<&Value>) -> grading::Pad {
         spacing: o_f(opts, "spacing", f64::NAN),
         fan_step: o_f(opts, "fanStep", f64::NAN),
         max_dist: o_f(opts, "maxDist", f64::NAN),
+        sides: crate::sides::clean_sides(v.get("sides"), "ft", 10000).unwrap_or(Value::Null),
+        id: v.get("id").cloned().unwrap_or(Value::Null),
+        about: json!({ "kind": "pad", "id": v.get("id").cloned().unwrap_or(Value::Null) }),
     }
 }
 fn patch_json(p: &grading::Patch) -> Value {
@@ -76,6 +79,22 @@ pub fn handle(reg: &mut Registry, c: &Call) -> R {
         "project" => project_ops(reg, c),
         "s3" => s3_ops(reg, c),
         "agent" => agent_ops(reg, c),
+        "mass" | "zone" => crate::script_mass::handle(reg, c),
+        "survey" => crate::script_survey::handle(reg, c),
+        "ground" => crate::script_ground::handle(reg, c),
+        "tf" | "treg" => crate::script_terrain::handle(reg, c),
+        "cs" => crate::script_contour::handle(reg, c),
+        "mc" => crate::script_modelcut::handle(reg, c),
+        "sd" => crate::script_sides::handle(reg, c),
+        "se" => crate::script_se::handle(reg, c),
+        "ts" | "plat" => crate::script_platform::handle(reg, c),
+        "tn" => crate::script_terrains::handle(reg, c),
+        "unit" => crate::script_unit::handle(reg, c),
+        "vs" => crate::script_volume::handle(reg, c),
+        "sm" => crate::script_merge::handle(reg, c),
+        "grid" => crate::script_grid::handle(reg, c),
+        "gp" => crate::script_poly::handle(reg, c),
+        "ga" | "gs" | "gt" => crate::script_gis::handle(reg, c),
         _ => None,
     }
 }
@@ -124,11 +143,22 @@ fn grading_ops(reg: &mut Registry, c: &Call) -> R {
                 if let Some(co) = it.get("corridor").filter(|v| v.is_object()) {
                     let al = co.get("alignment").and_then(Value::as_str).and_then(|n| reg.get::<Alignment>(n));
                     let pr = co.get("profile").and_then(Value::as_str).and_then(|n| reg.get::<Profile>(n));
-                    let asm = corridor::read_assembly(co.get("asm").unwrap_or(&Value::Null), "ft");
-                    items
-                        .push((name, grading::Item::Patch(Box::new(move |sf: &Surface| corridor::corridor_patch(sf, al, pr, &asm).patch))));
+                    let mut asm = corridor::read_assembly(co.get("asm").unwrap_or(&Value::Null), "ft");
+                    let al_name = co.get("alignment").and_then(Value::as_str).unwrap_or("").to_string();
+                    let (al_c, pr_c) = (al.cloned(), pr.cloned());
+                    asm.ctl_env = Some(std::sync::Arc::new(corridor::CtlEnv {
+                        alignment_id: String::new(),
+                        alignments: al_c.iter().map(|a| (al_name.clone(), al_name.clone(), a.clone(), pr_c.clone())).collect(),
+                        offsets: Vec::new(),
+                    }));
+                    items.push((
+                        name,
+                        grading::Item::Patch(Box::new(move |sf: &Surface| {
+                            corridor::corridor_patch(sf, al_c.as_ref(), pr_c.as_ref(), &asm).patch
+                        })),
+                    ));
                 } else {
-                    items.push((name, grading::Item::Pad(pad_of(it, it.get("options")))));
+                    items.push((name, grading::Item::Pad(Box::new(pad_of(it, it.get("options"))))));
                 }
             }
             let build = |p: &[crate::tin::ZPt], b: &[crate::tin::Breakline]| crate::tin::build_surface(p, b, None, 0.0);
@@ -169,7 +199,13 @@ fn corridor_ops(reg: &mut Registry, c: &Call) -> R {
             let s = need!(reg, c.arg(0).and_then(Value::as_str), Surface, "surface");
             let al = c.arg(1).and_then(Value::as_str).and_then(|n| reg.get::<Alignment>(n));
             let pr = c.arg(2).and_then(Value::as_str).and_then(|n| reg.get::<Profile>(n));
-            let asm = corridor::read_assembly(c.arg(3).unwrap_or(&Value::Null), "ft");
+            let mut asm = corridor::read_assembly(c.arg(3).unwrap_or(&Value::Null), "ft");
+            let al_name = c.arg(1).and_then(Value::as_str).unwrap_or("").to_string();
+            asm.ctl_env = Some(std::sync::Arc::new(corridor::CtlEnv {
+                alignment_id: String::new(),
+                alignments: al.map(|a| (al_name.clone(), al_name.clone(), a.clone(), pr.cloned())).into_iter().collect(),
+                offsets: Vec::new(),
+            }));
             let cp = corridor::corridor_patch(s, al, pr, &asm);
             Some(Ok(patch_json(&cp.patch)))
         }
@@ -988,6 +1024,17 @@ fn project_ops(reg: &mut Registry, c: &Call) -> R {
             None => Value::Null,
         },
         "project.volumes" => p.volumes(opt_f(c.arg(0), f64::NAN)).unwrap_or(Value::Null),
+        "project.volSurfaces" => Value::Array(p.vol_surfaces()),
+        "project.volChoices" => Value::Array(p.vol_choices()),
+        "project.volOutlines" => Value::Array(p.vol_outlines()),
+        "project.volSurfaceOf" => p.vol_surface_of(c.str(0)).map_or(Value::Null, |s| crate::script_ops::surface_view(&s)),
+        "project.volCompare" => {
+            p.vol_compare(c.raw(0).unwrap_or(&Value::Null), c.arg(1).and_then(|o| o.get("keep")).and_then(Value::as_bool).unwrap_or(true))
+        }
+        "project.volResult" => p.vol_result(c.str(0)).unwrap_or(Value::Null),
+        "project.addVolSurface" => p.add_vol_surface(c.str(0), c.raw(1).unwrap_or(&Value::Null)).map_or(Value::Null, Value::String),
+        "project.removeVolSurface" => Value::Bool(p.remove_vol_surface(c.str(0), c.str(1))),
+        "project.setVolSurface" => Value::Bool(p.set_vol_surface(c.str(0), c.str(1), c.raw(2).unwrap_or(&Value::Null))),
         "project.networkCheck" => p.network_check().map_or(Value::Null, |a| a.j()),
         "project.toJSON" => p.to_json(),
         "project.editPoint" => {

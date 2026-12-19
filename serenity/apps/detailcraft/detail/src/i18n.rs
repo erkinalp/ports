@@ -11,6 +11,26 @@ pub static ES_MX: &str = include_str!("../lang/es-MX.json");
 
 /// DetailCraft 0.5's catalogs (en + the es-MX draft, unchanged): the language now ([`cc_lang::locale`]), then English.
 pub static CATALOG: cc_lang::Catalog = cc_lang::Catalog::new(include_str!("../lang/en.json"), ES_MX);
+/// The strings DetailCraft 0.12.1's catalogs add to 0.5's (keys and texts unchanged, see ASSETS.md), laid over the
+/// frozen 0.5 catalogs at run time.
+pub static DC_0121: cc_lang::Catalog = cc_lang::Catalog::new(
+    include_str!("../../../../assets/lang/detailcraft/0.12.1/en.json"),
+    include_str!("../../../../assets/lang/detailcraft/0.12.1/es-MX.json"),
+);
+/// The strings DetailCraft 0.14.0's catalogs add to 0.12.1's; laid over in the same way.
+pub static DC_0140: cc_lang::Catalog = cc_lang::Catalog::new(
+    include_str!("../../../../assets/lang/detailcraft/0.14.0/en.json"),
+    include_str!("../../../../assets/lang/detailcraft/0.14.0/es-MX.json"),
+);
+
+/// A key the 0.5 catalog lacks: 0.14.0's additions first, then 0.12.1's, each in the language now (es-MX, then English).
+fn later(key: &str) -> Option<&'static serde_json::Value> {
+    let es = cc_lang::locale() == cc_lang::Locale::EsMx;
+    let pick = |c: &'static cc_lang::Catalog| -> Option<&'static serde_json::Value> {
+        if es { c.es().get(key).or_else(|| c.en().get(key)) } else { c.en().get(key) }
+    };
+    pick(&DC_0140).or_else(|| pick(&DC_0121))
+}
 
 fn text_of(v: &F) -> String {
     match v {
@@ -47,7 +67,7 @@ fn choose_plural<'a>(forms: &'a serde_json::Map<String, Value>, n: Option<&F>) -
 
 /// `t(key, vars)`.
 pub fn t(key: &str, vars: &[(&str, F)]) -> String {
-    match CATALOG.get(key) {
+    match later(key).or_else(|| CATALOG.get(key)) {
         None => key.to_string(),
         Some(Value::String(s)) => fill(s, vars),
         Some(Value::Object(forms)) => {
@@ -69,7 +89,7 @@ pub fn t0(key: &str) -> String {
 
 /// `has(key)`.
 pub fn has(key: &str) -> bool {
-    CATALOG.has(key)
+    CATALOG.has(key) || later(key).is_some()
 }
 
 /// `tr!("key", n = 3, name = s)` → `t("key", &[("n", F::from(3)), ("name", F::from(s))])`.
@@ -89,5 +109,14 @@ mod tests {
         assert_eq!(t0("no.such.key"), "no.such.key");
         assert!(has("model.err.not-json"));
         assert!(!ES_MX.is_empty());
+        // the release catalogs' additions are laid over the frozen 0.5 words, in en and es-MX
+        assert!(has("builtup.err.field"));
+        assert!(has("app.export.cutdxf.done"));
+        // the 0.14.0 overlay carries every key the 0.14 catalog adds to 0.5, and changed older keys win
+        assert_eq!(t0("xf.move.cancel"), "Move canceled.");
+        assert_eq!(t0("app.export.cutdxf.none"), "There are no plates to cut.");
+        cc_lang::with(cc_lang::Locale::EsMx, || {
+            assert_eq!(t0("app.export.cutdxf.none"), "No hay placas para cortar.");
+        });
     }
 }

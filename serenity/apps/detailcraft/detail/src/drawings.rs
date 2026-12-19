@@ -31,7 +31,7 @@ fn fmt(v: f64) -> String {
     num_to_string(round(v))
 }
 const PLAN_BAND: f64 = 1000.0;
-const ELEV_BAND: f64 = 1000.0;
+// an elevation's depth is a setting now (elevdepth.rs, DC.132)
 
 /// The drawing area above the title block band.
 #[derive(Clone, Copy, Debug)]
@@ -729,7 +729,7 @@ fn ga_content(built: &Built, marks: &Marks, fm: Option<&FootingMarks>, view: &Vi
             if f.top < view.lo || f.top - f.h > view.hi {
                 continue;
             }
-        } else if (dot([f.x, f.y, 0.0], view.a) - (view.lo + view.hi) / 2.0).abs() > ELEV_BAND + max(f.l, f.b) / 2.0 {
+        } else if (dot([f.x, f.y, 0.0], view.a) - (view.lo + view.hi) / 2.0).abs() > (view.hi - view.lo) / 2.0 + max(f.l, f.b) / 2.0 {
             continue;
         }
         let mut corners = Vec::new();
@@ -1035,7 +1035,9 @@ fn elevation_sheet(
     let (r, u, n) =
         if is_y { ([1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]) } else { ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]) };
     let a = if is_y { [0.0, 1.0, 0.0] } else { [1.0, 0.0, 0.0] };
-    let view = View { elevation: true, r, u, n, a, lo: grid.1 - ELEV_BAND, hi: grid.1 + ELEV_BAND, scale_hint: 1e-9 };
+    let gv = crate::js::arr(state.get("grids").and_then(|g| g.get(axis))).iter().find(|g| crate::js::string_of(g.get("label")) == grid.0);
+    let depth = crate::elevdepth::elev_depth_of(Some(state), gv); // DC.132: this elevation's own depth, else the project's, else 1000 mm
+    let view = View { elevation: true, r, u, n, a, lo: grid.1 - depth, hi: grid.1 + depth, scale_hint: 1e-9 };
     let (prims, bbox) = ga_content(built, marks, fm, &view);
     if !prims.iter().any(|p| p.part.is_some()) {
         return None;
@@ -1086,7 +1088,7 @@ fn elevation_sheet(
     let title = t("sheet.elev.title", &[("grid", F::from(grid.0.as_str()))]);
     s.t(&format!("{title}  {}", ratio(sc)), ctx.area.x0 + 2.0, ctx.area.y1 + 8.0, 3.5, To::left().bold());
     s.t(
-        &t("sheet.elev.sub", &[("grid", F::from(grid.0.as_str())), ("from", F::S(from)), ("band", F::S(fmt(ELEV_BAND)))]),
+        &t("sheet.elev.sub", &[("grid", F::from(grid.0.as_str())), ("from", F::S(from)), ("band", F::S(fmt(depth)))]),
         ctx.area.x0 + 2.0,
         ctx.area.y1 + 3.5,
         2.0,

@@ -2,12 +2,15 @@
 //! (elevation at the web, top-flange plan when flanges have holes, section) and plates (face and edge); hole and cope
 //! dimensions, hole schedule, title block. Other profiles are refused with a reason.
 
+#![allow(clippy::indexing_slicing, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::arithmetic_side_effects)]
+
 use crate::build::Part;
 use crate::display::{Item, Pen, To};
 use crate::i18n::{F, t, t0};
 use crate::js::{Obj, max, min, num_to_string, round, sign, to_fixed};
 use crate::paper::paper_of;
 use crate::pdf::text_width;
+use crate::plate_shape::tessellate;
 use serde_json::Value;
 use std::f64::consts::PI;
 
@@ -149,6 +152,9 @@ pub fn shop_drawing(part: &Part, info: &Info) -> Result<Shop, String> {
     let flange_holes: Vec<&crate::build::Hole> =
         if is_plate { vec![] } else { part.holes.iter().filter(|h| h.face == "top" || h.face == "bottom").collect() };
 
+    if part.outline.is_some() && is_plate {
+        return Ok(shaped_drawing(part, info, &sheet, k, &thin, &center));
+    }
     let x0 = 30.0;
     let y0 = sheet.h - 122.0 * k;
     let room_h = sheet.h - 52.0 - y0;
@@ -422,6 +428,272 @@ pub fn shop_drawing(part: &Part, info: &Info) -> Result<Shop, String> {
     Ok(Shop { w: sheet.w, h: sheet.h, paper: sheet.key, items: b.items, dims: b.dims, scale: (nx, ny) })
 }
 
+fn fmt1(v: f64) -> String {
+    num_to_string(round(v * 10.0) / 10.0 + 0.0)
+}
+fn spaced(vals: &[f64], s: f64) -> Vec<f64> {
+    let mut out = Vec::new();
+    if let Some(first) = vals.first() {
+        out.push(*first);
+    }
+    if let Some(end) = vals.last().copied() {
+        for v in vals.iter().skip(1).take(vals.len().saturating_sub(2)) {
+            if let Some(last) = out.last()
+                && (v - last) * s >= 4.0
+                && (end - v) * s >= 4.0
+            {
+                out.push(*v);
+            }
+        }
+        out.push(end);
+    }
+    out
+}
+fn thin_out(all: Vec<f64>, room: usize, s: f64) -> Vec<f64> {
+    let vals = spaced(&all, s);
+    if vals.len() > 2 && vals.len() <= room {
+        vals
+    } else if let (Some(a), Some(b)) = (vals.first(), vals.last()) {
+        vec![*a, *b]
+    } else {
+        vals
+    }
+}
+fn loop_pts(lp: &Value) -> Vec<[f64; 3]> {
+    lp.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| {
+            let a = p.as_array()?;
+            Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2).and_then(Value::as_f64).unwrap_or(0.0)])
+        })
+        .collect()
+}
+fn shaped_drawing(part: &Part, info: &Info, sheet: &crate::paper::Paper, k: f64, thin: &Pen, center: &Pen) -> Shop {
+    let mut b = B { items: vec![], dims: vec![] };
+    b.p(vec![[10.0, 10.0], [sheet.w - 10.0, 10.0], [sheet.w - 10.0, sheet.h - 10.0], [10.0, sheet.h - 10.0]], &Pen::new(0.5), true);
+    let p = &part.profile;
+    let o = part.outline.clone().unwrap_or(Value::Null);
+    let l = part.length;
+    let w = p.b();
+    let tk = p.t();
+    let top = sheet.h - 52.0;
+    let room_h = sheet.h - 52.0 - (sheet.h - 122.0 * k);
+    let n = max(pick_scale(l, max(120.0, sheet.w - 150.0 - 55.0 * k)), pick_scale(w, room_h));
+    let s = 1.0 / n;
+    let x0 = 30.0;
+    let y0 = top - max(w * s, 20.0) - 4.0;
+    let ex = |x: f64| x0 + x * s;
+    let ey = |y: f64| y0 + (y + w / 2.0) * s;
+    b.t(&format!("{} {}", t0("shopdwg.view.plate"), ratio(n)), x0, top + 6.0, 3.0, To::left().bold());
+    let outer_pts = loop_pts(o.get("pts").unwrap_or(&Value::Null));
+    let mut loops: Vec<Vec<[f64; 3]>> = vec![outer_pts.clone()];
+    for lp in o.get("inner").and_then(Value::as_array).into_iter().flatten() {
+        loops.push(loop_pts(lp));
+    }
+    let mut all_pts: Vec<[f64; 3]> = Vec::new();
+    for (li, lp) in loops.iter().enumerate() {
+        let tess = tessellate(lp, 3.0);
+        b.p(tess.iter().map(|q| [ex(q[0]), ey(q[1])]).collect(), &Pen::new(0.5), true);
+        all_pts.extend(lp.iter().copied());
+        let nlen = lp.len();
+        for (i, pnt) in lp.iter().enumerate() {
+            let no = (li.saturating_mul(1000)).saturating_add(i).saturating_add(1);
+            let prev = lp.get(i.checked_add(nlen).and_then(|x| x.checked_sub(1)).unwrap_or(0)).copied().unwrap_or([0.0; 3]);
+            let next = lp.get((i + 1) % nlen.max(1)).copied().unwrap_or([0.0; 3]);
+            let a = [pnt[0] - prev[0], pnt[1] - prev[1]];
+            let bq = [pnt[0] - next[0], pnt[1] - next[1]];
+            let al = (a[0] * a[0] + a[1] * a[1]).sqrt().max(f64::MIN_POSITIVE);
+            let bl = (bq[0] * bq[0] + bq[1] * bq[1]).sqrt().max(f64::MIN_POSITIVE);
+            let mut d = [a[0] / al + bq[0] / bl, a[1] / al + bq[1] / bl];
+            let dl = (d[0] * d[0] + d[1] * d[1]).sqrt();
+            d = if dl > 1e-6 { [d[0] / dl, d[1] / dl] } else { [0.0, 1.0] };
+            let convex = (pnt[0] - prev[0]) * (next[1] - pnt[1]) - (pnt[1] - prev[1]) * (next[0] - pnt[0]) > 0.0;
+            let sg = if convex { 1.0 } else { -1.0 } * if li > 0 { -1.0 } else { 1.0 };
+            if no <= 60 {
+                b.t(&no.to_string(), ex(pnt[0]) + sg * d[0] * 3.0, ey(pnt[1]) + sg * d[1] * 3.0 - 0.8, 2.0, To::center().bold());
+            }
+            let rad = crate::plate_shape::radius_of([pnt[0], pnt[1]], [next[0], next[1]], pnt[2]);
+            let rows = [no.to_string(), fmt1(pnt[0]), fmt1(pnt[1] + w / 2.0), if rad != 0.0 { fmt1(rad) } else { String::new() }];
+            let _ = rows;
+        }
+    }
+    // point table rows
+    let mut rows: Vec<[String; 4]> = Vec::new();
+    let mut no = 0usize;
+    for lp in &loops {
+        for (i, pnt) in lp.iter().enumerate() {
+            no += 1;
+            let next = lp.get((i + 1) % lp.len().max(1)).copied().unwrap_or([0.0; 3]);
+            let rad = crate::plate_shape::radius_of([pnt[0], pnt[1]], [next[0], next[1]], pnt[2]);
+            rows.push([no.to_string(), fmt1(pnt[0]), fmt1(pnt[1] + w / 2.0), if rad != 0.0 { fmt1(rad) } else { String::new() }]);
+        }
+    }
+    for h in &part.holes {
+        let r = max(0.6, h.d / 2.0 * s);
+        b.c([ex(h.x), ey(h.y)], r, &Pen::new(0.3));
+        b.p(vec![[ex(h.x) - r - 1.0, ey(h.y)], [ex(h.x) + r + 1.0, ey(h.y)]], center, false);
+        b.p(vec![[ex(h.x), ey(h.y) - r - 1.0], [ex(h.x), ey(h.y) + r + 1.0]], center, false);
+    }
+    let mut xs_all = vec![0.0, l];
+    xs_all.extend(all_pts.iter().map(|q| q[0]));
+    xs_all.extend(part.holes.iter().map(|h| h.x));
+    xs_all.sort_by(|a, b| crate::js::ord(a - b));
+    let xs = thin_out(uniq(xs_all), 24, s);
+    let mut ys_all = vec![-w / 2.0, w / 2.0];
+    ys_all.extend(all_pts.iter().map(|q| q[1]));
+    ys_all.extend(part.holes.iter().map(|h| h.y));
+    ys_all.sort_by(|a, b| crate::js::ord(a - b));
+    let ys = thin_out(uniq(ys_all), 16, s);
+    let y_chain = ey(-w / 2.0) - 9.0;
+    if xs.len() > 2 {
+        for i in 1..xs.len() {
+            let (a, c) = (xs[i - 1], xs[i]);
+            b.dim_h(ex(a), ex(c), y_chain, ey(-w / 2.0) - 1.0, c - a);
+        }
+    }
+    b.dim_h(ex(0.0), ex(l), y_chain - 8.0, ey(-w / 2.0) - 1.0, l);
+    if ys.len() > 2 {
+        for i in 1..ys.len() {
+            let (a, c) = (ys[i - 1], ys[i]);
+            b.dim_v(ey(a), ey(c), ex(l) + 10.0, ex(l) + 1.0, c - a);
+        }
+    }
+    b.dim_v(ey(-w / 2.0), ey(w / 2.0), ex(l) + if ys.len() > 2 { 19.0 } else { 10.0 }, ex(l) + 1.0, w);
+    let mut left: Vec<f64> = all_pts.iter().filter(|q| q[0] < 0.5).map(|q| q[1]).collect();
+    left.sort_by(|a, b| crate::js::ord(a - b));
+    let lu = uniq(left);
+    if lu.len() >= 2 {
+        let (a, c) = (lu[0], lu[lu.len() - 1]);
+        if (c - a - w).abs() > 0.5 {
+            b.dim_v(ey(a), ey(c), x0 - 8.0, ex(0.0) - 1.0, c - a);
+        }
+    }
+    let mut ly = y_chain - 20.0;
+    b.t(&t0("shopdwg.points"), 30.0, ly, 2.8, To::left().bold());
+    ly -= 5.0;
+    let per_col = max(3.0, ((ly - 24.0) / 3.8).floor() - 1.0) as usize;
+    let max_cols = (((sheet.w - 225.0) / 56.0).floor() as usize).max(1);
+    let cols = max_cols.min(rows.len().div_ceil(per_col.max(1))).max(1);
+    for c in 0..cols {
+        let x = 30.0 + c as f64 * 56.0;
+        let mut y = ly;
+        for (i, h) in [t0("shopdwg.points.no"), "X".into(), "Y".into(), t0("shopdwg.points.r")].iter().enumerate() {
+            let cx = x + [0.0, 10.0, 28.0, 46.0][i];
+            b.t(h, cx, y, 2.2, To::left().bold());
+        }
+        b.p(vec![[x, y - 1.2], [x + 50.0, y - 1.2]], thin, false);
+        for r in rows.iter().skip(c.saturating_mul(per_col)).take(per_col) {
+            y -= 3.8;
+            for (i, v) in r.iter().enumerate() {
+                b.t(v, x + [0.0, 10.0, 28.0, 46.0][i], y, 2.2, To::left());
+            }
+        }
+    }
+    if rows.len() > cols.saturating_mul(per_col) {
+        let more = t("shopdwg.points.more", &[("n", F::N((rows.len() - cols.saturating_mul(per_col)) as f64))]);
+        b.t(&more, 30.0, 18.0, 2.2, To::left());
+    }
+    let cx = sheet.w - 48.0 * max(k, 1.0);
+    let cy = sheet.h - 62.0;
+    let ns = pick_scale(max(w, tk), 40.0 * k);
+    let ss = 1.0 / ns;
+    b.t(&t("shopdwg.view.section", &[("scale", F::S(ratio(ns)))]), cx, cy + max(tk * ss, 8.0) / 2.0 + 8.0, 3.0, To::center().bold());
+    b.p(
+        vec![
+            [cx - w / 2.0 * ss, cy - tk / 2.0 * ss],
+            [cx + w / 2.0 * ss, cy - tk / 2.0 * ss],
+            [cx + w / 2.0 * ss, cy + tk / 2.0 * ss],
+            [cx - w / 2.0 * ss, cy + tk / 2.0 * ss],
+        ],
+        &Pen::new(0.5),
+        true,
+    );
+    b.dim_h(cx - w / 2.0 * ss, cx + w / 2.0 * ss, cy - tk / 2.0 * ss - 8.0, cy - tk / 2.0 * ss - 1.0, w);
+    b.t(&format!("t = {}", fmt1(tk)), cx, cy - tk / 2.0 * ss - 15.0, 2.4, To::center());
+    let mut ny = y_chain - 20.0;
+    let nx0 = max(30.0 + cols as f64 * 56.0 + 8.0, sheet.w - 185.0);
+    b.t(&t0("shopdwg.holes"), nx0, ny, 2.8, To::left().bold());
+    let mut groups: Vec<(f64, usize)> = Vec::new();
+    for h in &part.holes {
+        match groups.iter_mut().find(|(d, _)| *d == h.d) {
+            Some(g) => g.1 = g.1.saturating_add(1),
+            None => groups.push((h.d, 1)),
+        }
+    }
+    if groups.is_empty() {
+        ny -= 4.5;
+        b.t(&t0("shopdwg.holes.none"), nx0, ny, 2.5, To::left());
+    }
+    for (d, count) in &groups {
+        ny -= 4.5;
+        b.t(&t("shopdwg.holes.plate", &[("n", F::N(*count as f64)), ("d", F::S(fmt1(*d)))]), nx0, ny, 2.5, To::left());
+    }
+    for h in part.holes.iter().take(8) {
+        ny -= 3.8;
+        b.t(
+            &t("shopdwg.hole.at", &[("d", F::S(fmt1(h.d))), ("x", F::S(fmt1(h.x))), ("y", F::S(fmt1(h.y + w / 2.0)))]),
+            nx0,
+            ny,
+            2.2,
+            To::left(),
+        );
+    }
+    if !info.weld.is_empty() {
+        ny -= 6.0;
+        b.t(&t("shopdwg.weld", &[("weld", F::from(info.weld.as_str()))]), nx0, ny, 2.5, To::left());
+    }
+    ny -= 6.0;
+    let area = crate::plate_shape::outline_area(&o);
+    let cut = round(crate::plate_shape::outline_perimeter(&o));
+    b.t(&t("shopdwg.area", &[("area", F::S(format!("{:.4}", area / 1e6))), ("cut", F::S(fmt_len(cut)))]), nx0, ny, 2.4, To::left());
+    ny -= 4.5;
+    b.t(&t0("shopdwg.origin"), nx0, ny, 2.2, To::left());
+    title_block(&mut b, part, info, l, sheet, thin);
+    Shop { w: sheet.w, h: sheet.h, paper: sheet.key, items: b.items, dims: b.dims, scale: (n, n) }
+}
+fn title_block(b: &mut B, part: &Part, info: &Info, l: f64, sheet: &crate::paper::Paper, thin: &Pen) {
+    let tb = [sheet.w - 190.0, 10.0, sheet.w - 10.0, 64.0];
+    b.p(vec![[tb[0], tb[1]], [tb[2], tb[1]], [tb[2], tb[3]], [tb[0], tb[3]]], &Pen::new(0.5), true);
+    let count = info.count.filter(|c| *c != 0.0 && !c.is_nan()).unwrap_or(1.0);
+    let rows = [
+        [t0("shopdwg.tb.part-mark"), info.mark.clone(), t0("shopdwg.tb.assembly"), info.asm_mark.clone()],
+        [t0("shopdwg.tb.profile"), part.profile_name.clone(), t0("shopdwg.tb.material"), part.material.to_string()],
+        [t0("shopdwg.tb.length"), format!("{} mm", fmt_len(l)), t0("shopdwg.tb.quantity"), num_to_string(count)],
+        [
+            t0("shopdwg.tb.weight-each"),
+            format!("{} kg", to_fixed(part.weight, 1)),
+            t0("shopdwg.tb.total"),
+            format!("{} kg", to_fixed(part.weight * count, 1)),
+        ],
+        [t0("shopdwg.tb.model"), info.model.clone(), t0("shopdwg.tb.date"), info.date.clone()],
+    ];
+    for (i, r) in rows.iter().enumerate() {
+        let y = tb[3] - 9.0 - i as f64 * 9.0;
+        b.p(vec![[tb[0], y - 2.2], [tb[2], y - 2.2]], thin, false);
+        let bo = if i == 0 { To::left().bold() } else { To::left() };
+        b.t(&r[0], tb[0] + 2.0, y + 2.6, 1.9, To::left());
+        b.t(&r[1], tb[0] + 2.0, y - 0.6, 3.0, bo);
+        b.t(&r[2], tb[0] + 92.0, y + 2.6, 1.9, To::left());
+        b.t(&r[3], tb[0] + 92.0, y - 0.6, 3.0, bo);
+    }
+    b.p(vec![[tb[0] + 90.0, tb[1]], [tb[0] + 90.0, tb[3]]], thin, false);
+    b.t(&t0("shopdwg.tb.footer"), tb[0] + 2.0, tb[1] + 2.5, 1.9, To::left());
+    b.t(&t("shopdwg.title", &[("mark", F::from(info.mark.as_str()))]), 30.0, sheet.h - 22.0, 5.0, To::left().bold());
+    let key = if info.count.is_some_and(|c| c > 1.0) { "shopdwg.sub.off" } else { "shopdwg.sub" };
+    let mut vars = Vec::new();
+    if let Some(r) = &part.role {
+        vars.push(("role", F::from(r.as_str())));
+    }
+    vars.push(("profile", F::from(part.profile_name.as_str())));
+    vars.push(("length", F::S(fmt_len(l))));
+    if let Some(c) = info.count {
+        vars.push(("count", F::N(c)));
+    }
+    b.t(&t(key, &vars), 30.0, sheet.h - 29.0, 3.0, To::left());
+    b.t(&crate::paper::key_label(sheet.key), tb[2] - 2.0, tb[1] + 2.5, 1.9, To::right());
+}
+
 /// The JSON of a shop drawing (or `{ refused }`).
 pub fn shop_json(r: &Result<Shop, String>) -> Value {
     match r {
@@ -442,5 +714,47 @@ pub fn shop_json(r: &Result<Shop, String>) -> Value {
             )
             .set("scale", Obj::new().set("length", s.scale.0).set("depth", s.scale.1).done())
             .done(),
+    }
+}
+
+#[cfg(test)]
+mod shaped_tests {
+    use super::*;
+    use crate::model::{Model, starter_state};
+    use serde_json::json;
+    #[test]
+    fn shaped_plate_shop_drawing() {
+        let mut m = Model::new(starter_state("S"));
+        let id = m
+            .change("add", |tx| {
+                tx.add_member(Some(&json!({
+                    "type": "plate", "profile": "PL12x200", "material": "S355", "start": [0, 0, 0], "end": [1000, 0, 0],
+                    "outline": { "pts": [[0, -100], [1000, -100], [1000, 100], [0, 0]] }
+                })))
+            })
+            .map(|v| v.as_str().unwrap_or("").to_string())
+            .expect("add");
+        m.change("hole", |tx| tx.add_hole(Some(&json!(id)), Some(&json!({ "face": "plate", "x": 200, "y": 0, "d": 18 })))).expect("hole");
+        let built = crate::build::build(&m.state).expect("build");
+        let part = built.parts.iter().find(|p| p.id == id).cloned().expect("part");
+        assert!(part.outline.is_some());
+        let info = Info { mark: "p1".into(), count: Some(1.0), ..Info::default() };
+        let shop = shop_drawing(&part, &info).expect("shop");
+        let dims: Vec<(&str, f64)> = shop.dims.iter().map(|d| (d.dir, d.value)).collect();
+        assert!(dims.contains(&("h", 1000.0)), "{dims:?}");
+        assert!(dims.contains(&("v", 200.0)), "{dims:?}");
+        assert!(dims.contains(&("v", 100.0)), "{dims:?}");
+        let texts: Vec<&str> = shop
+            .items
+            .iter()
+            .filter_map(|it| match it {
+                Item::Text { s, .. } => Some(s.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert!(texts.contains(&"Outline points"), "{texts:?}");
+        assert!(texts.iter().any(|s| s.contains("14.1 kg")), "{texts:?}");
+        assert!(texts.iter().any(|s| s.starts_with("Ø18 at X")), "{texts:?}");
+        assert!(shop.items.iter().filter(|it| matches!(it, Item::Circle { .. })).count() >= 1);
     }
 }

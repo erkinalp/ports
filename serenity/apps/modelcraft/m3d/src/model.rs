@@ -300,6 +300,11 @@ pub struct Model {
     pub scenes: Vec<Scene>,
     pub tags: Vec<Tag>,
     pub units: String,
+    /// 0.14 MW.274: the model's variables [{name, text}] (variables.js); replaced, never edited in place.
+    pub variables: Vec<crate::variables::Variable>,
+    /// the add-ons' data kept in the model file (the JS `docData` of 0.14 add-ons, e.g. print3d › plates); null until
+    /// something writes one
+    pub addons: serde_json::Value,
     pub next_id: f64,
     v: f64,
     unsafe_version: f64,
@@ -375,6 +380,8 @@ impl Model {
             scenes: Vec::new(),
             tags: Vec::new(),
             units: "ft-in".into(),
+            variables: Vec::new(),
+            addons: serde_json::Value::Null,
             next_id: 1.0,
             v: 0.0,
             unsafe_version: 0.0,
@@ -407,6 +414,7 @@ impl Model {
         self.scenes = Vec::new();
         self.tags = Vec::new();
         self.units = "ft-in".into();
+        self.variables = Vec::new();
         self.next_id = 1.0;
         self.set_version(0.0);
         self.undo_stack = Vec::new();
@@ -556,6 +564,8 @@ impl Model {
             ni.color = inst.color.clone();
             ni.hidden = inst.hidden;
             ni.tag = inst.tag.clone();
+            ni.ifc_class = inst.ifc_class.clone();
+            ni.ifc_status = inst.ifc_status.clone();
             ni.rule = inst.rule.clone();
         }
         Ok(nidd)

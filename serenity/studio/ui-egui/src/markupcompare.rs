@@ -136,7 +136,7 @@ impl PdfView {
         key.to_string()
     }
 
-    fn segs_of(&mut self, key: &str) -> Result<Vec<Seg>, String> {
+    pub(crate) fn segs_of(&mut self, key: &str) -> Result<Vec<Seg>, String> {
         if let Some(s) = self.cmp.segs.get(key) {
             return Ok(s.clone());
         }

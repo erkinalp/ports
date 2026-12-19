@@ -1312,7 +1312,7 @@ pub fn resolve_parametric(tr: &Tr, raw: &Value, ref_map: &RefMap) -> (Vec<Con>, 
                 nm = next_name(&prm, dim_prefix(&c.typ), &[]);
                 c.set("name", json!(nm));
             }
-            prm.vars.push(params::Var { name: nm, expr: expr::format_number(round6(c.value_num())), note: None });
+            prm.vars.push(params::Var { name: nm, expr: expr::format_number(round6(c.value_num())), note: None, ..params::Var::default() });
         }
         let tk = target_key(c);
         if !prm.links.iter().any(|l| l.target == tk) {
@@ -1462,6 +1462,7 @@ pub fn paste_constraints(doc: &mut Doc, list: &[Value], ids: &[Option<u64>], dx:
                 name: nm.clone(),
                 expr: if keep_expr { cexpr.clone() } else { expr::format_number(round6(k.value_num())) },
                 note: None,
+                ..params::Var::default()
             });
             prm.links.push(params::Link { target: target_key(&k), expr: nm });
         }

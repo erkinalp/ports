@@ -27,7 +27,7 @@ const MAX_TRIS: usize = 8_000_000;
 const MAX_VISITS: u64 = 4_000_000;
 
 /// `placementTris(model, def, iid)`: every triangle of placement iid of `def`, in def's coordinates.
-fn placement_tris(model: &Model, def: &str, iid: f64) -> Res<Vec<[P3; 3]>> {
+pub fn placement_tris(model: &Model, def: &str, iid: f64) -> Res<Vec<[P3; 3]>> {
     let mut out = Vec::new();
     let Some(inst) = model.def(def).and_then(|d| d.insts.get(iid)) else { return Ok(out) };
     let mut stack: Vec<(String, M4, u32)> = vec![(inst.def.clone(), inst.m, 0)];

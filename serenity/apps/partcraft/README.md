@@ -9,4 +9,7 @@ Parametric parts and assemblies. This directory is PartCraft's own code: its eng
 PartCraft's interface (panels, tools, ribbon) is in [`studio/ui-egui`](../../studio/ui-egui/), with the interface of the
 other apps; the code it shares with them is in [`lib/`](../../lib/). State on SerenityOS: [`../README.md`](../README.md).
 
-PartCraft here is at the level it was ported at, from the 0.5 app: see [`docs/roadmap.md`](../../docs/roadmap.md).
+PartCraft's engine is complete at the 0.5 level; the 0.14.0 forward-port is under way in
+[`docs/forward-port-partcraft-0.14.md`](../../docs/forward-port-partcraft-0.14.md) (the pure models landed so far
+are in `cc-part`: the unit table and preference, configuration rules, the size reader and part units, the lean and
+start offset, the My objects folder tree, and the undo reporter with the marking menu's pure part).

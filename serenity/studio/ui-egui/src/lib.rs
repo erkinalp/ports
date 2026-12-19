@@ -42,33 +42,50 @@ pub use cc_engine::inputprof;
 pub mod canvas;
 pub mod civil3d;
 pub mod civilcad;
+pub mod civilcontour;
+pub mod civilcorridor;
 pub mod civilcrs;
 pub mod civildialogs;
 pub mod civildrain;
 pub mod civildrape;
 pub mod civildrive;
 pub mod civilexport;
+pub mod civilextra;
+pub mod civilfilter;
 pub mod civilgis;
 pub mod civilgis3;
+pub mod civilgisops;
 pub mod civilgisx;
+pub mod civilground;
+pub mod civilgroundclassify;
+pub mod civilgroup;
 pub mod civilimport;
 pub mod civillasso;
 pub mod civillive;
 pub mod civilmaps;
+pub mod civilmass;
 pub mod civilmore;
 pub mod civilpanel;
 pub mod civilpics;
 pub mod civilplan;
+pub mod civilplatform;
 pub mod civilpoints;
 pub mod civilprofile;
 pub mod civilpropedit;
 pub mod civilprops;
 pub mod civilsections;
 pub mod civilsheets;
+pub mod civilsides;
 pub mod civilsuper;
+pub mod civilsurfaceedit;
+pub mod civilsurvey;
+pub mod civiltemplates;
 pub mod civilterrain;
+pub mod civilterrains;
 pub mod civiltools;
+pub mod civilunits;
 pub mod civilview;
+pub mod civilvolume;
 pub mod cloudview;
 pub mod cycle;
 pub mod detail3d;
@@ -103,31 +120,58 @@ pub mod lispdlg;
 pub mod live;
 pub mod liveapps;
 pub mod livestate;
+pub mod markuparc;
+pub mod markupbatch;
 pub mod markupbcf;
 pub mod markupchest;
+pub mod markupclass;
 pub mod markupcompare;
 pub mod markupedit;
+pub mod markupfield;
 pub mod markupfind;
+pub mod markupfollow;
+pub mod markupforms;
+pub mod markupissues;
 pub mod markuplive;
+pub mod markupmyobj;
+pub mod markupnotes;
+pub mod markupoptions;
+pub mod markuppages;
+pub mod markuppen;
 pub mod markupplus;
 pub mod markupprops;
 pub mod markupslip;
+pub mod markupsplit;
+pub mod markuptasks;
 pub mod markuptools;
+pub mod markupunits;
 pub mod mcact;
+mod mccutlist;
 pub mod mcedit;
+mod mcgridbin;
 mod mckeys;
 pub mod mclights;
 mod mcmarks;
 pub mod mcmats;
+mod mcmodelreport;
 pub mod mcpanels;
+mod mcpframe;
+mod mcpreview;
 pub mod mcprint;
 mod mcrecord;
 mod mcrender;
 pub mod mcset;
+pub mod mcshapes;
+mod mcsoften;
 pub mod mcsolids;
 mod mcstarter;
 mod mcstretch;
+mod mcswept;
 mod mcterrain;
+mod mcvars;
+mod mcvase;
+mod mcwoodjoint;
+mod mcwrap;
 pub mod model3d;
 pub mod modelcraft;
 pub mod modellive;
@@ -154,6 +198,7 @@ pub mod pdfview;
 pub mod picmesh;
 pub mod plotdlg;
 pub mod popfit;
+pub mod presenceoverlay;
 pub mod printdlg;
 pub mod problems;
 pub mod qr;
@@ -165,13 +210,24 @@ pub mod settings;
 pub mod sheetsetdlg;
 pub mod shell;
 pub mod takeoff3d;
+pub mod takeoffbids;
+pub mod takeoffcad;
+pub mod takeoffcarbon;
+pub mod takeoffclass;
 pub mod takeoffedit;
+pub mod takeofffollow;
 pub mod takeofflive;
+pub mod takeoffmodel;
 pub mod takeoffnotes;
 pub mod takeoffprops;
+pub mod takeoffrecover;
 pub mod takeoffrev;
+pub mod takeoffsignoff;
 pub mod takeoffsnap;
+pub mod takeoffsupply;
+pub mod takeofftagqty;
 pub mod takeofftools;
+pub mod takeoffunits;
 pub mod theme;
 pub mod tips;
 pub mod tkbench;
@@ -306,6 +362,10 @@ pub struct Services {
     /// `fetched`. None = this host cannot fetch.
     pub fetch: Option<Fetch>,
     pub fetched: Option<Arc<Mutex<Vec<Fetched>>>>,
+    /// My objects' HTTP transport (desktop / web); None = the library cannot be reached unless the panel's base URL is set.
+    pub myobjects: Option<Box<dyn crate::markupmyobj::Transport>>,
+    /// My objects' Use hook (MarkupCraft's "Stamp it"): the open PDF, the card, the preview text → status line.
+    pub myobjects_use: Option<crate::markupmyobj::UseFn>,
     /// values shared with this user's other windows (see [`SharedStore`]); None = this window keeps them to itself
     pub store: Option<SharedStore>,
 }
@@ -417,6 +477,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "Time zone of exports",
         "",
         "{factor?: number, minutes east of UTC (±1560)} → the zone the local-time fields of exports and lists are written in (zip dates, LandXML date / time, KISS header, XLSX / BCF zips, MarkupCraft's list dates), fixed; no factor = the machine's zone (the default)",
+    ),
+    (
+        "model.report",
+        "Model report",
+        "",
+        "{name?: \"tag\"|\"material\"|\"component\"|\"tag|count\", …} → counts the model's area, volume and parts by tag, material or component (0.14.0 model-report.js)",
     ),
     (
         "units.forget",
@@ -587,6 +653,16 @@ pub struct UiApp {
     pub pdf: Option<pdfview::PdfView>,
     /// the Studio Live session of this window (every app but DetailCraft, which keeps its own: liveapps.rs) and its window
     pub live: Option<live::LiveSession>,
+    /// MarkupCraft's class room panel state (`markupclass.rs`)
+    pub markup_class_ui: crate::markupclass::ClassUi,
+    /// the eased presence pointers over the sheet (live-presence.js)
+    pub markup_presence_state: cc_markup::live_presence::OverlayState,
+    pub markup_presence_t: f64,
+    /// the presence overlay's eased pointers (cc_takeoff::live_presence::OverlayState) and the last frame time (ms)
+    pub presence_state: cc_takeoff::live_presence::OverlayState,
+    pub presence_t: f64,
+    /// TakeoffCraft's class room panel state (`takeoffclass::ClassUi`)
+    pub class_ui: crate::takeoffclass::ClassUi,
     pub live_window: bool,
     /// a joiner's takeoff while the snapshot's PDFs are not open yet (takeofflive.rs)
     pub live_hold_tk: Option<cc_takeoff::model::Takeoff>,
@@ -604,6 +680,8 @@ pub struct UiApp {
     /// what MarkupCraft keeps between runs (the tool chest, the picture and signature, tool settings): the desktop
     /// app reads and writes it as `markupcraft.json`
     pub mc_prefs: serde_json::Value,
+    /// MarkupCraft's My objects panel (my-objects.js mountMyObjects)
+    pub myobj: markupmyobj::MyObjPanel,
     /// what CivilCraft keeps between runs (Settings › CivilCraft, the mass haul factor; 0.5: localStorage)
     pub cv_prefs: serde_json::Value,
     /// Settings › DetailCraft kept between runs (detailcraft.js `detailcraft.settings`; in the app's settings file)
@@ -611,6 +689,13 @@ pub struct UiApp {
     /// TakeoffCraft's Snap and Snap to 45° (takeoffcraft.js `takeoffcraft.settings` snap / snap45: per viewer, kept
     /// between runs): (snap on, 45° without Shift)
     pub tk_snap: (bool, bool),
+    /// TakeoffCraft's Settings › Units lists (`cc-units`), kept between runs
+    pub tk_units: cc_takeoff::unitprefs::UnitPrefs,
+    /// TakeoffCraft's temperature display for bare item temperatures (degc | degf)
+    pub tk_temp: String,
+    /// TakeoffCraft's model takeoff window (takeoffmodel.rs: an IFC read through cc-io-ifc, the panel model, the 3D
+    /// preview and the Add import behind `takeoff.model.*`)
+    pub model_takeoff: takeoffmodel::ModelTakeoff,
     /// the horizontal section cut of the 3D view: on, and its height as a fraction of the model's height
     pub cut3: (bool, f64),
     /// the instance clicked in the 3D view, and what the Properties panel shows for it
@@ -773,6 +858,12 @@ impl Default for UiApp {
             ifc_name: String::new(),
             pdf: None,
             live: None,
+            markup_class_ui: Default::default(),
+            markup_presence_state: Default::default(),
+            markup_presence_t: 0.0,
+            presence_state: cc_takeoff::live_presence::OverlayState::default(),
+            presence_t: 0.0,
+            class_ui: crate::takeoffclass::ClassUi::default(),
             live_window: false,
             live_hold_tk: None,
             live_hold_mk: None,
@@ -781,9 +872,13 @@ impl Default for UiApp {
             live_cad_lids: cadlive::Lids::default(),
             zone: cc_clock::Zone::System,
             mc_prefs: serde_json::Value::Null,
+            myobj: markupmyobj::MyObjPanel::default(),
             cv_prefs: serde_json::Value::Null,
             dc_prefs: serde_json::Value::Null,
             tk_snap: (true, false),
+            tk_units: cc_takeoff::unitprefs::UnitPrefs::default(),
+            tk_temp: "degc".into(),
+            model_takeoff: takeoffmodel::ModelTakeoff::default(),
             cut3: (false, 0.5),
             sel3: None,
             sel_props: Vec::new(),
@@ -899,6 +994,75 @@ impl UiApp {
 
     /// Open a file; linked drawings are looked for in its folder (desktop) through `Services::read_xref`.
     pub fn open_file(&mut self, f: &ImportedFile) {
+        self.open_file_inner(f, true);
+    }
+
+    /// `open_file`, with `expand` false for the PDFs and drawings a project bundle gave: those are ordinary files the
+    /// open path below knows, never bundles again (`expandBundles` in bundle/plan.js).
+    fn open_file_inner(&mut self, f: &ImportedFile, expand: bool) {
+        // a project bundle (`.ccbundle` / `ccbundle.zip`): replaced by the files this app takes from it — for a plan
+        // set the layout sheets and the drawings (bundle/plan.js expandBundles, TakeoffCraft's `takes`)
+        if expand && {
+            let lower = f.name.to_ascii_lowercase();
+            lower.ends_with(".ccbundle") || lower.ends_with("ccbundle.zip")
+        } {
+            // the app whose open path this is: the plan set (TakeoffCraft layouts and drawings, MarkupCraft sheets), a
+            // BIM model (BimCraft: the model and the drawings), a drawing being edited (CadCraft: drawings)
+            let (app, prefer): (&str, Vec<String>) =
+                match (self.pdf.as_ref().map(|p| p.mode), self.model3.is_some() || self.ifc3.is_some(), self.editor.is_some()) {
+                    (Some("takeoff"), _, _) => ("takeoffcraft", vec!["pdf".to_string(), "dwg".to_string()]),
+                    (Some(_), _, _) => ("markupcraft", vec!["pdf".to_string()]),
+                    (None, true, _) => ("bimcraft", vec!["model".to_string(), "dwg".to_string(), "pdf".to_string()]),
+                    (None, false, true) => ("cadcraft", vec!["dwg".to_string()]),
+                    (None, false, false) => {
+                        self.error = Some(format!("{}: open a plan set, a model or a drawing before a project bundle", f.name));
+                        return;
+                    }
+                };
+            let list = vec![serde_json::json!({
+                "name": f.name,
+                "bytes": cc_takeoff::learn::to_base64(&f.bytes),
+                "type": "",
+            })];
+            match cc_takeoff::bundle_plan::expand_bundles(&list, app, &prefer, 40) {
+                Ok(r) => {
+                    let files = r.get("files").and_then(serde_json::Value::as_array).cloned().unwrap_or_default();
+                    let notes = r.get("notes").and_then(serde_json::Value::as_array).cloned().unwrap_or_default();
+                    for x in &files {
+                        let name = x.get("name").and_then(serde_json::Value::as_str).unwrap_or("").to_string();
+                        let Some(bytes) = x.get("bytes").and_then(serde_json::Value::as_str).and_then(cc_takeoff::learn::from_base64)
+                        else {
+                            continue;
+                        };
+                        self.open_file_inner(&ImportedFile { name, bytes, dir: f.dir.clone() }, false);
+                    }
+                    let lines: Vec<String> = notes
+                        .iter()
+                        .map(|n| {
+                            let code = n.get("code").and_then(serde_json::Value::as_str).unwrap_or("");
+                            let file = n.get("file").and_then(serde_json::Value::as_str).unwrap_or(&f.name);
+                            match code {
+                                "bundle" => {
+                                    format!("{file}: {} files", n.get("n").and_then(serde_json::Value::as_f64).unwrap_or(0.0) as i64)
+                                }
+                                "empty" => format!("{file}: nothing to open from the bundle"),
+                                _ => format!("{file}: {}", n.get("why").and_then(serde_json::Value::as_str).unwrap_or("not a bundle")),
+                            }
+                        })
+                        .collect();
+                    if !lines.is_empty() {
+                        let text = lines.join("; ");
+                        if let Some(p) = self.pdf.as_mut() {
+                            p.takeoff.message = text;
+                        } else {
+                            self.error = Some(text);
+                        }
+                    }
+                }
+                Err(e) => self.error = Some(format!("{}: {e}", f.name)),
+            }
+            return;
+        }
         // a library item onto the model being edited: placing starts (the model stays)
         if self.bimh.ed.is_some() && bimplace::open_item(self, f) {
             return;
@@ -961,6 +1125,9 @@ impl UiApp {
             // a plan set is open: the PDF joins it, as 0.5's Open does
             if let Err(e) = p.add_file(&f.name, &f.bytes) {
                 self.error = Some(format!("{}: {e}", f.name));
+            } else {
+                // EG.64: with auto-close on, a newer revision closes the tasks it answers
+                p.maybe_auto_close();
             }
             return;
         }
@@ -968,6 +1135,8 @@ impl UiApp {
             match pdfview::PdfView::open(&f.name, &f.bytes) {
                 Ok(mut v) => {
                     v.tools.load_prefs(&self.mc_prefs);
+                    v.tasks.store = self.services.store.clone();
+                    v.tasks_load_auto();
                     v.zone = self.zone;
                     self.doc = None;
                     self.editor = None;
@@ -983,6 +1152,46 @@ impl UiApp {
                     self.seed_tk_snap();
                 }
                 Err(e) => self.error = Some(format!("{}: {e}", f.name)),
+            }
+            return;
+        }
+        // a drawing opened in TakeoffCraft: its sheets (Model and every layout) are drawn as a vector PDF and join the
+        // plan set (0.7 TD.1, TD.6; TakeoffCraft opens DWG / DXF as sheets)
+        if (lower.ends_with(".dwg") || lower.ends_with(".dxf"))
+            && let Some(p) = self.pdf.as_mut()
+            && p.mode == "takeoff"
+        {
+            if let Err(e) = p.open_cad_file(&f.name, &f.bytes) {
+                self.error = Some(format!("{}: {e}", f.name));
+            }
+            return;
+        }
+        // a quantities file from another app (cadcraft-quantities JSON) opened in TakeoffCraft joins the takeoff as
+        // typed quantities, one undo step, and says what it added (0.6 TK.5+, `project-ui.js` importQuantityFile)
+        if lower.ends_with(".json")
+            && let Some(p) = self.pdf.as_mut()
+            && p.mode == "takeoff"
+            && let Ok(v) = serde_json::from_slice::<serde_json::Value>(&f.bytes)
+            && cc_takeoff::fixedqty::is_quantities(&v)
+        {
+            let r = cc_takeoff::fixedqty::read_quantities(&v);
+            let now = cc_takeoff::bids_ui::to_iso(cc_clock::now_ms());
+            if r.get("ok") == Some(&serde_json::Value::Bool(true)) {
+                match cc_takeoff::fixedqty::import_quantities(&mut p.takeoff.tk, &r, &now) {
+                    Ok(res) => p.takeoff.message = cc_takeoff::fixedqty::import_message(&f.name, &r, &res),
+                    Err(e) => {
+                        p.takeoff.message = cc_takeoff::i18n::tf(
+                            "qty.in.failed",
+                            &[("file", cc_takeoff::i18n::F::S(f.name.clone())), ("error", cc_takeoff::i18n::F::S(e))],
+                        );
+                    }
+                }
+            } else {
+                let err = r.get("error").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                p.takeoff.message = cc_takeoff::i18n::tf(
+                    "qty.in.failed",
+                    &[("file", cc_takeoff::i18n::F::S(f.name.clone())), ("error", cc_takeoff::i18n::F::S(err))],
+                );
             }
             return;
         }
@@ -1171,9 +1380,23 @@ impl UiApp {
         let base = cc_m3d_files::import_name(&mc.name);
         let name = format!("{base}.{ext}");
         let size = bytes.len();
+        let ifc_line = if format == "ifc" {
+            let date = opts.date.as_deref().unwrap_or("2026-10-10T12:00:00.000Z");
+            Some(crate::mcact::ifc_export_message(&mc.tools.host.model, &name, date))
+        } else {
+            None
+        };
         let save = self.services.save.as_mut().ok_or("file.export: saving is not available here")?;
         if let Some(to) = save(&name, bytes)? {
-            self.message = format!("Exported {to} ({:.0} KB) in {ms:.0} ms", size as f64 / 1024.0);
+            match ifc_line {
+                Some(line) => {
+                    self.message = line.clone();
+                    if let Some(mc) = self.mc.as_mut() {
+                        mc.message = line;
+                    }
+                }
+                None => self.message = format!("Exported {to} ({:.0} KB) in {ms:.0} ms", size as f64 / 1024.0),
+            }
         }
         Ok(())
     }
@@ -1341,6 +1564,9 @@ impl UiApp {
                     tool("tape", "rulers"),
                     tool("protractor", "compass"),
                     tool("dim", "arrow-left-right"),
+                    tool("faceangle", "bounding-box"),
+                    tool("freehand", "bezier2"),
+                    tool("shapes", "grid-3x3-gap"),
                 ],
             },
             ToolGroup {
@@ -1936,6 +2162,11 @@ impl UiApp {
                 mc.act(&n)?;
                 self.flush_model_save()?;
             }
+            "model.report" => {
+                let n = params.name.clone().unwrap_or_else(|| "tag".into());
+                let mc = self.mc.as_mut().ok_or("model.report: open a model first")?;
+                mc.act(&format!("report:{n}"))?;
+            }
             "bim.find" => {
                 // BimCraft Find with one rule "field:op:value" (e.g. "cls:is:IfcWall"); shows only what it finds
                 let spec = params.name.clone().ok_or("bim.find: name is required (field:op:value)")?;
@@ -2295,7 +2526,12 @@ impl UiApp {
                 self.set_preset(p);
             }
             id if id.starts_with("civil.") => return civilview::run(self, id, params),
-            id if id.starts_with("takeoff.") || id.starts_with("markup.") || matches!(id, "pdf.zoom" | "pdf.file") => {
+            id if id.starts_with("takeoff.model.") => return takeoffmodel::run(self, id, params),
+            id if id.starts_with("takeoff.")
+                || id.starts_with("markup.")
+                || id.starts_with("tasks_")
+                || matches!(id, "pdf.zoom" | "pdf.file") =>
+            {
                 return pdfcmd::run(self, id, params);
             }
             id if id.starts_with("detail.") => return detailview::run(self, id, params),
@@ -2667,6 +2903,8 @@ impl UiApp {
         // what the open sheets' Snap / Snap to 45° are now is what is kept
         if let Some(p) = self.pdf.as_ref() {
             self.tk_snap = (!p.takeoff.snap.off, p.takeoff.snap.s45);
+            self.tk_units = p.takeoff.unit_prefs.clone();
+            self.tk_temp = p.takeoff.temp_mode.clone();
         }
         if !self.held.is_empty() {
             ctx.request_repaint();
@@ -2778,6 +3016,7 @@ impl UiApp {
         about::window(self, &ctx);
         tour::window(self, &ctx);
         blockparams_ui::window(self, &ctx);
+        takeoffmodel::window(self, &ctx);
         if let Some(id) = cycle::window(self, &ctx)
             && let Some(ed) = self.editor.as_mut()
         {
@@ -2804,6 +3043,8 @@ impl UiApp {
         bimlib::sync(self);
         bimres::sync(self);
         bimlib::window(self, &ctx);
+        markupmyobj::sync(self);
+        markupmyobj::window(self, &ctx);
         bimsheets::dialog(self, &ctx);
         bimequip::windows(self, &ctx);
         parpanel::window(self, &ctx);
@@ -2862,10 +3103,90 @@ impl UiApp {
             egui::CentralPanel::no_frame().show(ui, |ui| {
                 let rect = ui.max_rect();
                 pdf.show(ui, rect, &t);
+                if let Some(live) = self.live.as_ref() {
+                    let peers: Vec<(f64, serde_json::Value)> = live
+                        .doc
+                        .peers
+                        .values()
+                        .map(|p| (p.c as f64, serde_json::json!({"c": p.c, "name": p.name, "role": p.role, "state": p.state})))
+                        .collect();
+                    let presence: Vec<(f64, serde_json::Value)> =
+                        live.doc.presence.iter().map(|(c, v)| (*c as f64, crate::livestate::to_json(v))).collect();
+                    if pdf.mode == "markup" {
+                        pdf.markup_follow_tick(rect, &peers, &presence, live.doc.c as f64);
+                        pdf.markup_follow_chip(ui, rect, &peers, &presence, live.doc.c as f64);
+                        if let Some(at) = pdf.page_at(rect.min) {
+                            let here = pdf.sheet_key();
+                            let (w, h) = (f64::from(rect.width()), f64::from(rect.height()));
+                            let now = cc_clock::now_ms();
+                            let dt = if self.markup_presence_t > 0.0 { (now - self.markup_presence_t).max(0.0) } else { 0.0 };
+                            self.markup_presence_t = now;
+                            let others: Vec<(f64, serde_json::Value)> =
+                                presence.iter().filter(|(c, _)| *c != live.doc.c as f64).cloned().collect();
+                            let points = self.markup_presence_state.frame(&others, false, dt);
+                            let mut to_screen = |p: &[f64]| -> Option<[f64; 2]> {
+                                if p.len() < 2 {
+                                    return None;
+                                }
+                                let q = at(p[0], p[1]);
+                                Some([f64::from(q.x - rect.min.x), f64::from(q.y - rect.min.y)])
+                            };
+                            let data = cc_markup::live_presence::presence_overlay(
+                                Some(live.doc.c as f64),
+                                &presence,
+                                &peers,
+                                &here,
+                                &mut to_screen,
+                                w,
+                                h,
+                            );
+                            let painter = ui.painter_at(rect);
+                            crate::presenceoverlay::draw_presence(&painter, &data, &points, rect.min, w, h);
+                        }
+                    } else if pdf.mode == "takeoff" {
+                        let here = pdf.takeoff.cur_sheet.clone();
+                        let (w, h) = (f64::from(rect.width()), f64::from(rect.height()));
+                        let now = cc_clock::now_ms();
+                        let dt = if self.presence_t > 0.0 { (now - self.presence_t).max(0.0) } else { 0.0 };
+                        self.presence_t = now;
+                        let others: Vec<(f64, serde_json::Value)> =
+                            presence.iter().filter(|(c, _)| *c != live.doc.c as f64).cloned().collect();
+                        let points = self.presence_state.frame(&others, false, dt);
+                        if let Some(at) = pdf.page_at(rect.min) {
+                            let mut to_screen = |p: &[f64]| -> Option<[f64; 2]> {
+                                if p.len() < 2 {
+                                    return None;
+                                }
+                                let q = at(p[0], p[1]);
+                                Some([f64::from(q.x - rect.min.x), f64::from(q.y - rect.min.y)])
+                            };
+                            let data = cc_takeoff::live_presence::presence_overlay(
+                                Some(live.doc.c as f64),
+                                &presence,
+                                &peers,
+                                &here,
+                                &mut to_screen,
+                                w,
+                                h,
+                            );
+                            let painter = ui.painter_at(rect);
+                            crate::presenceoverlay::draw_presence(&painter, &data, &points, rect.min, w, h);
+                        }
+                        pdf.follow_tick(rect, &peers, &presence, live.doc.c as f64);
+                        pdf.follow_chip(ui, rect, &peers, &presence, live.doc.c as f64);
+                    }
+                }
             });
             pdf.take_space();
             pdf.dialogs(ui.ctx(), &t);
             pdf.find_dialogs(ui.ctx(), &t);
+            pdf.tasks_dialog(ui.ctx());
+            pdf.batch_dialogs(ui.ctx(), &t);
+            pdf.units_dialog(ui.ctx());
+            pdf.notes_dialog(ui.ctx());
+            pdf.settings_dialog(ui.ctx());
+            pdf.pages_dialog(ui.ctx());
+            pdf.forms_dialog(ui.ctx());
             if let Some(what) = pdf.want_pick.take() {
                 // a file for an action: Insert pages from a PDF, a picture for the stamp, a photo, a tool chest
                 match self.services.pick_open.as_mut().and_then(|f| f()) {
@@ -2888,10 +3209,35 @@ impl UiApp {
                                 pdf.import_bcf(&f.name, &f.bytes);
                                 Ok(())
                             }
+                            "record-merge" => {
+                                pdf.field_merge_bytes(&f.name, &f.bytes);
+                                Ok(())
+                            }
+                            "record-attach" => {
+                                pdf.field_attach_file(&f.name);
+                                Ok(())
+                            }
+                            "sidecar-open" => pdf.sidecar_open(&f.name, &f.bytes),
+                            "issues-import" => {
+                                if let Ok(text) = String::from_utf8(f.bytes.clone()) {
+                                    pdf.issue_import_json(&text);
+                                } else {
+                                    pdf.issues.msg = cc_markup::i18n::t0("issues.err.import.format");
+                                    pdf.issues.err = true;
+                                }
+                                Ok(())
+                            }
                             "slip" => {
                                 pdf.slip_open(&[(f.name.clone(), f.bytes.clone())]);
                                 Ok(())
                             }
+                            "supply-import" => pdf.takeoff_supply_import(&f.name, &f.bytes),
+                            "carbon-import" => pdf.takeoff_carbon_import(&f.name, &f.bytes),
+                            "tagqty-import" => {
+                                pdf.takeoff_tagqty_import(&f.name, &f.bytes);
+                                Ok(())
+                            }
+                            "quantities-import" => pdf.takeoff_quantities_import(&f.name, &f.bytes),
                             _ => Ok(()),
                         };
                         if let Err(e) = r {

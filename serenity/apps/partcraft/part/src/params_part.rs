@@ -583,3 +583,106 @@ pub fn rollback_words(part: &Value) -> String {
     }
     t("model.params_part.rollback.after", &[("name", F::S(name(b - 1.0))), ("b", F::N(b)), ("n", F::N(n))])
 }
+
+/// `lengthNames(part)` (params-panel.js, 0.14 MW.358): the parameters that are lengths — a length unit in the
+/// equation, a length box they drive, or a length parameter they use. Empty when the part has no active unit (mm) or
+/// no parameters. The names keep the parameter list's order.
+pub fn length_names(part: &Value) -> Vec<String> {
+    let units = crate::drawing_units::read_units(part.get("sizeUnits"));
+    if crate::drawing_units::plain(units.as_ref()).is_none() || part.get("params").is_none() {
+        return Vec::new();
+    }
+    let p = params_of(part);
+    let targets = targets(part);
+    let uses_of = |e: &str| -> Vec<String> { crate::expr::parse(e, None).map(|p| p.uses).unwrap_or_default() };
+    let mut out: Vec<String> = Vec::new();
+    let add = |out: &mut Vec<String>, n: String| {
+        if !out.contains(&n) {
+            out.push(n);
+        }
+    };
+    for v in &p.vars {
+        if has_length_unit(&v.expr) {
+            add(&mut out, v.name.clone());
+        }
+    }
+    for l in &p.links {
+        if targets.get(&l.target).is_some_and(|t| t.kind == "length") {
+            for n in uses_of(&l.expr) {
+                add(&mut out, n);
+            }
+        }
+    }
+    for _ in 0..4 {
+        let names: Vec<String> = p.vars.iter().map(|v| v.name.clone()).collect();
+        for v in &p.vars {
+            if out.contains(&v.name) {
+                for n in uses_of(&v.expr) {
+                    if names.contains(&n) {
+                        add(&mut out, n);
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// `/\d\s*(?:mm|cm|m|in|ft)\b|\d\s*["']/`: an equation with a length unit (or an inch/foot mark) in it.
+fn has_length_unit(expr: &str) -> bool {
+    let c: Vec<char> = expr.chars().collect();
+    for (i, ch) in c.iter().enumerate() {
+        if !ch.is_ascii_digit() {
+            continue;
+        }
+        let mut j = i + 1;
+        while c.get(j).is_some_and(|x| x.is_whitespace()) {
+            j += 1;
+        }
+        let Some(&next) = c.get(j) else { continue };
+        if next == '"' || next == '\'' {
+            return true;
+        }
+        let unit: String = c.iter().skip(j).take(2).collect();
+        let long_ok = |len: usize| c.get(j + len).is_none_or(|x| !(x.is_ascii_alphanumeric() || *x == '_'));
+        if (unit == "mm" || unit == "cm" || unit == "in" || unit == "ft") && long_ok(2) {
+            return true;
+        }
+        if next == 'm' && long_ok(1) {
+            return true;
+        }
+    }
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_length_parameters_follow_units_links_and_uses() {
+        let part = serde_json::json!({
+            "format": "partcraft", "version": 2, "sizeUnits": {"unit": "in"},
+            "params": { "vars": [
+                {"name": "w", "expr": "10mm"}, {"name": "h", "expr": "w * 2"}, {"name": "n", "expr": "5"}
+            ], "links": [ {"target": "f1.angle", "expr": "n"}, {"target": "f1.depth", "expr": "h"} ] },
+            "features": [ { "id": "f1", "type": "extrude", "sketch": "s1", "depth": 10, "angle": 30 } ]
+        });
+        let names = length_names(&part);
+        assert!(names.contains(&"w".to_string()));
+        assert!(names.contains(&"h".to_string()));
+        assert!(!names.contains(&"n".to_string()));
+        // no active unit (millimetres) or no params: none
+        let mut p2 = part.clone();
+        if let Some(o) = p2.as_object_mut() {
+            o.remove("sizeUnits");
+        }
+        assert!(length_names(&p2).is_empty());
+        let p3 = serde_json::json!({"format": "partcraft", "version": 2, "sizeUnits": {"unit": "in"}});
+        assert!(length_names(&p3).is_empty());
+        // a bare inch mark counts too
+        let p4 = serde_json::json!({"format": "partcraft", "version": 2, "sizeUnits": {"unit": "in"},
+            "params": {"vars": [{"name": "d", "expr": "3\""}, {"name": "k", "expr": "2"}]}});
+        assert_eq!(length_names(&p4), vec!["d".to_string()]);
+    }
+}

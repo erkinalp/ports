@@ -10,6 +10,7 @@ use cc_markup::csv::SheetRef;
 use cc_markup::font::{cp1252, text_width, wrap_text};
 use cc_markup::i18n::{Fill, t, t0};
 use cc_markup::model::{Markup, STATUSES, is_type, status_name, type_name};
+use cc_markup::summary::SummaryPage;
 use std::fmt::Write as _;
 
 /// What pdf-lib's standard Helvetica can encode (WinAnsi): the byte, or None (drawText would throw).
@@ -163,6 +164,20 @@ pub fn summary_pdf(
     date_ms: f64,
     now: f64,
 ) -> SummaryPdf {
+    summary_pdf_with_pages(markups, sheet_of, measure_of, title, date_ms, now, None)
+}
+
+/// `summaryPdf(lib, markups, {sheetOf, measureOf, title, date, pages})`: `pages` adds the "Page sizes: ..." line
+/// under the title block (0.10 SU.1805).
+pub fn summary_pdf_with_pages(
+    markups: &[&Markup],
+    sheet_of: &dyn Fn(&Markup) -> Option<SheetRef>,
+    measure_of: &dyn Fn(&Markup) -> String,
+    title: &str,
+    date_ms: f64,
+    now: f64,
+    pages: Option<&[SummaryPage]>,
+) -> SummaryPdf {
     let mut lib = create(now);
     let helv = lib.next_ref();
     let bold = lib.next_ref();
@@ -227,6 +242,21 @@ pub fn summary_pdf(
             let s = safe(&meta, count);
             d.text(*page, &s, M, *y - 10.0, 9.0, false, soft);
             *y -= 22.0;
+            if let Some(pages) = pages.filter(|p| !p.is_empty()) {
+                let mut by: Vec<(String, usize)> = Vec::new();
+                for p in pages {
+                    match by.iter_mut().find(|(k, _)| *k == p.size) {
+                        Some((_, n)) => *n = n.saturating_add(1),
+                        None => by.push((p.size.clone(), 1)),
+                    }
+                }
+                by.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+                let list = by.iter().map(|(k, n)| format!("{k} × {n}")).collect::<Vec<_>>().join(", ");
+                let line = safe(&t("sum.sizes", &[("list", Fill::S(list))]), count);
+                let line = if line.chars().count() > 150 { format!("{}…", line.chars().take(149).collect::<String>()) } else { line };
+                d.text(*page, &line, M, *y - 10.0, 9.0, false, soft);
+                *y -= 16.0;
+            }
         }
         let mut x = M;
         for (h, w) in &cols {

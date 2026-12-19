@@ -861,3 +861,28 @@ pub(crate) fn triangulate_idx(polys: &[Vec<PolyVert>], epsilon: f64, allow_conve
 pub(crate) fn triangulate_idx_halfedges(polys: &[Vec<PolyVert>], epsilon: f64) -> R<HalfedgeTriangulation> {
     EarClip::new(polys, epsilon)?.triangulate()
 }
+
+/// The ear-clipping triangulator on plain x/y loops (holes included, as even-odd nesting): the triangles as
+/// indices into the flattened loops. The same `TriangulateIdx` the extrude uses for its caps; exposed for callers
+/// that build their own mesh (PartCraft's twist-mesh.js `M.triangulate`).
+pub fn triangulate_polys(polys: &[Vec<[f64; 2]>]) -> Option<Vec<[u32; 3]>> {
+    let mut idx = 0i32;
+    let mut input: Vec<Vec<PolyVert>> = Vec::with_capacity(polys.len());
+    for poly in polys {
+        let mut v = Vec::with_capacity(poly.len());
+        for p in poly {
+            v.push(PolyVert { pos: v2(*p.first()?, *p.get(1)?), idx });
+            idx = idx.checked_add(1)?;
+        }
+        input.push(v);
+    }
+    let tris = triangulate_idx(&input, -1.0, true).ok()?;
+    let mut out = Vec::with_capacity(tris.len());
+    for t in tris {
+        let a = u32::try_from(*t.first()?).ok()?;
+        let b = u32::try_from(*t.get(1)?).ok()?;
+        let c = u32::try_from(*t.get(2)?).ok()?;
+        out.push([a, b, c]);
+    }
+    Some(out)
+}

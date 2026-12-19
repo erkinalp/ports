@@ -281,6 +281,66 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{name: \"show=<id>:on|off\" | \"color=<id>:blue|orange|magenta|cyan|ochre|green|red\" | \"rename=<id>:<name>\" | \"label=<id>:<field>|\" | \"remove=<id>\" | \"zoom=<id>\"} → a GIS layer of the project (one undo step each, zoom aside)",
     ),
     (
+        "civil.gis.analysis",
+        "GIS analysis",
+        "",
+        "{name: JSON `{buffer:{id,dist,field,dissolve,quarter,name} | overlay:{a,b,op,name} | dissolve:{id,field,name} | join:{target,source,relation,distance,mode,fields,keep,name} | select:{id,text} | fromSelection:{id,indices,name} | stats:{id,field,by} | measureSelection:{id,indices} | calcGeometry:{id}}`} → the GIS analysis tools on the project's layers; one new layer and one undo step each",
+    ),
+    (
+        "civil.gis.table",
+        "GIS attribute table",
+        "",
+        "{name: JSON `{editCell:{id,i,field,raw} | addField:{id,name,type} | renameField:{id,from,to} | removeField:{id,name} | calc:{id,target,expression,indices,create} | csv:{id,indices} | symbology:{id,symbology}}`} → the attribute table and symbology edits of a GIS layer (one undo step each)",
+    ),
+    (
+        "civil.gis.tools",
+        "GIS tools dialog",
+        "",
+        "{} | \"off\" → opens (or closes) the GIS tools dialog: the Analysis, Table, Symbology and Layers tabs (one undo step each)",
+    ),
+    (
+        "civil.gis.move",
+        "Move GIS layers to another CRS",
+        "",
+        "{name: JSON `{before: crs, after: crs}`} → every GIS layer moved from the before CRS's frame into the after CRS's project frame (one undo step)",
+    ),
+    (
+        "civil.gis.csvsave",
+        "Save a GIS layer's table as CSV",
+        "",
+        "{name: \"<layer id>\"} → the layer's attribute table written as a CSV file through the save service",
+    ),
+    (
+        "civil.gis.svgsave",
+        "Save a GIS layer as SVG",
+        "",
+        "{name: \"<layer id>\"} → the layer's features drawn as an SVG plan through the save service",
+    ),
+    (
+        "civil.templates",
+        "Template manager",
+        "",
+        "{} | \"off\" | {apply: <templates file>} → opens / closes the template manager, or applies a .cctemplates.json file to the project (one undo step)",
+    ),
+    (
+        "civil.templates.save",
+        "Save the project's templates",
+        "",
+        "{} → the project's corridor templates written as a .cctemplates.json file through the save service",
+    ),
+    (
+        "civil.corridor.panel",
+        "Corridors panel",
+        "",
+        "{} | \"off\" → opens (or closes) the corridor-objects panel (the on-corridors, their order, on / off, remove, move and add, over corridor_panel)",
+    ),
+    (
+        "civil.corridor",
+        "Corridor object",
+        "",
+        "{name: JSON `{add:{alignment,name,from,to,end} | remove:{key} | rename:{key,name} | on:{key,on} | range:{key,from,to} | move:{key,alignment}}`} → the corridor-object action (one undo step)",
+    ),
+    (
         "civil.gis.import",
         "Import GIS layers",
         "",
@@ -319,6 +379,24 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{} → the drawing dialog's layers, units, blocks and what Add does, on the status line",
     ),
     ("civil.cad.pick", "Open a DWG / DXF as linework", "", "{} → the platform's picker (the drawing opens into the linework dialog)"),
+    (
+        "civil.volsurface",
+        "Volume between surfaces",
+        "",
+        "{name: JSON {choices?: true} | {outlines?: true} | {compare?: {base, comp, outline?, method?, cell?, shrink?, swell?}} | {add?: {name, base, comp, method?, cell?, shrink?, swell?, outline?, spots?}} | {set?: {id, patch}} | {remove?: id} | {result?: id} | {}} → works out cut / fill / net between any two surfaces (triangle prisms or grid cells), keeps or changes a volume surface (one undo step each, saved in the project), or lists them",
+    ),
+    (
+        "civil.sides",
+        "Pad sides and retaining walls",
+        "",
+        "{name: JSON `{parse?: text}` | `{label?: H}` | `{clean?: sides, units?}` | `{set?: {sides, k, patch, n}, units?}` | `{walls?: {rays}}` | `{warnings?: {dl, pad}}` | `{setPad?: {id, k, patch, n?}}` | `{padProp?: {id, key: wallT|wallLimit|maxSlope, value}}` | `{padWalls?: id}`} → parses a slope, labels one, cleans or sets the sides of a pad, writes the sides of a project pad (one undo step), sets its wall thickness / limit / steepest slope, or reports a wall run's quantities / warnings; `padWalls` reports the project pad's walls, quantities and warnings as graded",
+    ),
+    (
+        "civil.featuregroup",
+        "Feature groups",
+        "",
+        "{name: JSON {set?: group {name, members: [{kind, id}], boundary?}, remove?: id, build?: id}} → saves or removes a feature group of lines / survey points (one undo step each), builds its own surface and reports its figures, or lists them",
+    ),
     (
         "civil.terrain",
         "Terrain import dialog",
@@ -576,6 +654,14 @@ pub struct CivilView {
     pub gis_pending: Vec<(String, Vec<u8>)>,
     /// GIS › Export (civilgisx.rs): the dialog and the format last used
     pub gis_export_dlg: Option<crate::civilgisx::GisExportDlg>,
+    /// the GIS tools dialog (analysis / table / symbology / layers), civilgisops.rs
+    pub gis_tools_dlg: Option<crate::civilgisops::GisToolsDlg>,
+    /// the analysis selection on the plan: (layer id, feature indices)
+    pub gis_selection: Option<(String, Vec<usize>)>,
+    /// the corridor-objects panel is open (civilcorridor.rs)
+    pub corridor_panel_open: bool,
+    /// the template manager is open (civiltemplates.rs)
+    pub templates_open: bool,
     pub gis_export_format: String,
     /// the Coordinates window
     pub crs_dlg: Option<crate::civilcrs::CrsDlg>,
@@ -660,6 +746,10 @@ impl CivilView {
             gis_import: None,
             gis_pending: Vec::new(),
             gis_export_dlg: None,
+            gis_tools_dlg: None,
+            gis_selection: None,
+            corridor_panel_open: false,
+            templates_open: false,
             gis_export_format: "shp".into(),
             crs_dlg: None,
             gis3: crate::civilcrs::Gis3::default(),
@@ -1072,6 +1162,20 @@ impl CivilView {
             for x in list {
                 let n = if name.is_empty() { t("cv.pad", &[]) } else { name.clone() };
                 probs.push(tr!("cv.ew.problem", name = n, problem = x.as_str()));
+            }
+        }
+        // 0.7.1 71.22 (problems-civilcraft.js): the retaining walls and side slopes of the graded pads, their own warnings
+        for it in &g.items {
+            for w in arr(it.info.get("warnings")) {
+                let code = w.get("code").and_then(Value::as_str).unwrap_or("");
+                if !code.starts_with("grade.") {
+                    continue;
+                }
+                if let Some(text) = w.get("text").and_then(Value::as_str)
+                    && !text.is_empty()
+                {
+                    probs.push(tr!("cv.ew.problem", name = it.name.as_str(), problem = text));
+                }
             }
         }
         self.facts = Facts {
@@ -1681,6 +1785,38 @@ impl CivilView {
             }
             Some(Sel::Catchment(_)) | None => {}
         }
+        // the analysis selection (gis-analysis-ui.js): every selected feature drawn wide, the table / Select tab sets it
+        if let Some((lid, indices)) = self.gis_selection.clone()
+            && self.gis_layers().iter().any(|l| l.id == lid && l.visible)
+        {
+            let feats = cc_io_civil::gis_layers::features_of(&self.project.gis_features, &lid);
+            let sel: Vec<&cc_civil::gis_state::Feature> = indices.iter().filter_map(|i| feats.get(*i)).collect();
+            if sel.len() <= 5000 {
+                for f in sel {
+                    match &f.g {
+                        Some(cc_civil::gis_state::Geom::Pt(c)) => {
+                            let q = s(c.first().copied().unwrap_or(0.0), c.get(1).copied().unwrap_or(0.0));
+                            painter.circle_stroke(q, 9.0, egui::Stroke::new(2.5, act));
+                        }
+                        Some(cc_civil::gis_state::Geom::Ln(parts)) => {
+                            for part in parts {
+                                let pts: Vec<Pos2> =
+                                    part.iter().map(|p| s(p.first().copied().unwrap_or(0.0), p.get(1).copied().unwrap_or(0.0))).collect();
+                                painter.add(egui::Shape::line(pts, egui::Stroke::new(3.0, act)));
+                            }
+                        }
+                        Some(cc_civil::gis_state::Geom::Pg(polys)) => {
+                            for r in polys.iter().flatten() {
+                                let pts: Vec<Pos2> =
+                                    r.iter().map(|p| s(p.first().copied().unwrap_or(0.0), p.get(1).copied().unwrap_or(0.0))).collect();
+                                painter.add(egui::Shape::line(pts, egui::Stroke::new(3.0, act)));
+                            }
+                        }
+                        None => {}
+                    }
+                }
+            }
+        }
         if let Some(p) = self.hover_pt.and_then(|i| self.project.points.get(i)) {
             painter.circle_stroke(s(p.x, p.y), 7.0, egui::Stroke::new(1.5, act));
         }
@@ -2071,6 +2207,7 @@ impl CivilView {
                     self.project.set_display(k, json!(x));
                 }
                 "surface" if v == "eg" || v == "fg" => self.project.set_display("surface", json!(v)),
+                "smooth" if ["none", "light", "strong"].contains(&v) => self.project.set_display("smooth", json!(v)),
                 _ if SWITCHES.contains(&k) && (v == "true" || v == "false") => self.project.set_display(k, Value::Bool(v == "true")),
                 _ => return Err(format!("civil.display: unknown setting {spec}")),
             },
@@ -2617,6 +2754,56 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         },
         "civil.import.info" => cv.message = cv.import_info()?,
         "civil.gis.layer" => cv.gis_layer_cmd(&name)?,
+        "civil.corridor" => crate::civilcorridor::corridor_command(cv, &name)?,
+        "civil.templates" => crate::civiltemplates::templates_command(cv, &name)?,
+        "civil.templates.save" => {
+            let file = cc_civil::templates::project_templates_file(&cv.project.state);
+            let bytes = serde_json::to_vec_pretty(&file).map_err(|e| format!("civil.templates.save: {e}"))?;
+            let save = app.services.save.as_mut().ok_or("civil.templates.save: saving is not available here")?;
+            let fname = "templates.cctemplates.json";
+            if save(fname, bytes)?.is_some()
+                && let Some(cv) = app.civil.as_mut()
+            {
+                cv.message = format!("templates: {} saved", fname);
+            }
+        }
+        "civil.corridor.panel" => {
+            cv.corridor_panel_open = name.trim() != "off";
+        }
+        "civil.gis.tools" => {
+            cv.gis_tools_dlg = if name.trim() == "off" { None } else { Some(crate::civilgisops::GisToolsDlg::default()) };
+        }
+        "civil.gis.analysis" => crate::civilgisops::analysis_command(cv, &name)?,
+        "civil.gis.table" => crate::civilgisops::table_command(cv, &name)?,
+        "civil.gis.move" => crate::civilgisops::move_command(cv, &name)?,
+        "civil.gis.svgsave" => {
+            let id = name.trim();
+            let svg = crate::civilgisops::layer_svg(&cv.project, id);
+            if svg.is_empty() {
+                return Err(format!("civil.gis.svgsave: no GIS layer {id}"));
+            }
+            let save = app.services.save.as_mut().ok_or("civil.gis.svgsave: saving is not available here")?;
+            let fname = format!("gis-{id}.svg");
+            if save(&fname, svg.into_bytes())?.is_some()
+                && let Some(cv) = app.civil.as_mut()
+            {
+                cv.message = format!("GIS layer {id}: SVG saved");
+            }
+        }
+        "civil.gis.csvsave" => {
+            let id = name.trim();
+            let csv = cc_civil::gis_run::table_csv(&cv.project, id, None);
+            if csv.is_empty() {
+                return Err(format!("civil.gis.csvsave: no GIS layer {id}"));
+            }
+            let save = app.services.save.as_mut().ok_or("civil.gis.csvsave: saving is not available here")?;
+            let fname = format!("gis-{id}.csv");
+            if save(&fname, csv.into_bytes())?.is_some()
+                && let Some(cv) = app.civil.as_mut()
+            {
+                cv.message = format!("GIS layer {id}: CSV saved");
+            }
+        }
         "civil.gis.import" => cv.gis_import_cmd(&name)?,
         "civil.gis.import.info" => cv.message = cv.gis_import_info()?,
         "civil.gis.feature.info" => cv.message = cv.gis_feature_info()?,
@@ -2643,6 +2830,21 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         }
         "civil.crs.info" => cv.message = cv.crs_info()?,
         "civil.ask" => cv.ask_answer(&name)?,
+        "civil.mass" => crate::civilmass::mass_command(cv, &name)?,
+        "civil.zone" => crate::civilmass::zone_command(cv, &name)?,
+        "civil.survey" => crate::civilsurvey::survey_command(cv, &name)?,
+        "civil.ground" => crate::civilground::ground_command(cv, &name)?,
+        "civil.terrainfilter" => crate::civilfilter::terrainfilter_command(cv, &name)?,
+        "civil.surfaceedit" => crate::civilsurfaceedit::surfaceedit_command(cv, &name)?,
+        "civil.extrasurface" => crate::civilextra::extrasurface_command(cv, &name)?,
+        "civil.platform" => crate::civilplatform::platform_command(cv, &name)?,
+        "civil.sides" => crate::civilsides::sides_command(cv, &name)?,
+        "civil.contoursmooth" => crate::civilcontour::contoursmooth_command(cv, &name)?,
+        "civil.groundclassify" => crate::civilgroundclassify::groundclassify_command(cv, &name)?,
+        "civil.terrains" => crate::civilterrains::terrain_command(cv, &name)?,
+        "civil.featuregroup" => crate::civilgroup::featuregroup_command(cv, &name)?,
+        "civil.volsurface" => crate::civilvolume::volsurface_command(cv, &name)?,
+        "civil.units" => crate::civilunits::units_command(cv, &name)?,
         "civil.gis.use" => cv.use_open(&name)?,
         "civil.gis.use.dlg" => cv.use_cmd(&name)?,
         "civil.gis.use.info" => cv.message = cv.use_info()?,
@@ -3125,6 +3327,9 @@ pub fn ui(app: &mut UiApp, ui: &mut egui::Ui) {
         crate::civilgisx::export_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilcrs::crs_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilgis3::use_window(cv, ui.ctx(), &t, &mut iacts);
+        crate::civilgisops::tools_window(cv, ui.ctx(), &t, &mut iacts);
+        crate::civilcorridor::corridor_window(cv, ui.ctx(), &t);
+        crate::civiltemplates::templates_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilterrain::terrain_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilcad::cad_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilterrain::geotiff_window(cv, ui.ctx(), &t, &mut iacts);
@@ -3264,6 +3469,11 @@ mod tests {
         let mut cv = CivilView::sample();
         assert!(cv.display("nope").is_err());
         assert!(cv.display("interval=-1").is_err());
+        assert!(cv.display("smooth=bogus").is_err());
+        cv.display("smooth=strong").unwrap();
+        assert_eq!(cv.project.state["display"]["smooth"], json!("strong"));
+        cv.display("smooth=none").unwrap();
+        assert!(cv.project.state["display"].get("smooth").is_none(), "none removes the key");
         cv.display("triangles").unwrap();
         assert_eq!(cv.project.state["display"]["triangles"], Value::Bool(true));
         cv.display("interval=2").unwrap();
@@ -3299,5 +3509,324 @@ mod tests {
         assert!(CivilView::open("x.civilcraft.json", b"{\"format\":\"other\"}").is_err());
         let cv = CivilView::open("junk.csv", &[0xff, 0xfe, 0x00, b',', b'\n']).unwrap();
         assert!(cv.project.points.is_empty());
+    }
+
+    #[test]
+    fn mass_zone_and_survey_commands_work() {
+        let mut cv = CivilView::sample();
+        let spec = json!({ "add": { "pts": [{"x": 0, "y": 0}, {"x": 20, "y": 0}, {"x": 20, "y": 10}, {"x": 0, "y": 10}], "floors": 2, "name": "Block" } }).to_string();
+        crate::civilmass::mass_command(&mut cv, &spec).unwrap();
+        assert_eq!(arr(cv.project.state.get("masses")).len(), 1);
+        assert!(cv.message.contains("Block"), "{}", cv.message);
+        let id = arr(cv.project.state.get("masses"))[0]["id"].as_str().unwrap_or("").to_string();
+        crate::civilmass::mass_command(&mut cv, &json!({ "set": { "id": id, "floors": 4 } }).to_string()).unwrap();
+        assert_eq!(arr(cv.project.state.get("masses"))[0]["floors"], json!(4.0));
+        assert_eq!(cv.project.undo_stack.len(), 2);
+        cv.project.change("Parcel", &mut |s: &mut Value| {
+            if let Some(a) = s.get_mut("parcels").and_then(Value::as_array_mut) {
+                a.push(json!({ "id": "r1", "name": "Lot", "pts": [{ "x": 0, "y": 0 }, { "x": 100, "y": 0 }, { "x": 100, "y": 100 }, { "x": 0, "y": 100 }] }));
+            }
+        });
+        crate::civilmass::zone_command(&mut cv, &json!({ "set": { "parcel": "r1", "front": 10, "side": 5, "rear": 10 } }).to_string())
+            .unwrap();
+        assert_eq!(arr(cv.project.state.get("zoning")).len(), 1);
+        crate::civilmass::mass_command(&mut cv, &json!({ "set": { "id": id, "parcel": "r1" } }).to_string()).unwrap();
+        crate::civilmass::zone_command(&mut cv, &json!({ "check": "r1" }).to_string()).unwrap();
+        assert!(!cv.message.is_empty(), "the zone check says its result");
+        crate::civilsurvey::survey_command(&mut cv, &json!({ "level": "104.37" }).to_string()).unwrap();
+        assert!(cv.message.contains("104.37"), "{}", cv.message);
+        crate::civilsurvey::survey_command(&mut cv, &json!({ "text": "\\P104.37" }).to_string()).unwrap();
+        assert_eq!(cv.message, "104.37");
+        let chk = json!({ "header": { "INSUNITS": 2 }, "points": [{ "x": 0, "y": 0, "z": 10 }, { "x": 10, "y": 0, "z": 11 }], "layers": [], "projectUnit": "ft", "scale": 1, "crs": { "id": "x" } });
+        crate::civilsurvey::survey_command(&mut cv, &json!({ "check": chk, "file": "a.dwg" }).to_string()).unwrap();
+        assert!(!cv.message.is_empty(), "the survey check says its result");
+        assert!(crate::civilmass::mass_command(&mut cv, "{not json").is_err());
+        assert!(crate::civilsurvey::survey_command(&mut cv, "{not json").is_err());
+    }
+
+    #[test]
+    fn ground_command_builds_a_terrain_from_contours() {
+        let mut cv = CivilView::sample();
+        let lines = json!([
+            { "z": 100, "pts": [{ "x": 0, "y": 0 }, { "x": 0, "y": 100 }] },
+            { "z": 101, "pts": [{ "x": 50, "y": 0 }, { "x": 50, "y": 100 }] },
+            { "z": 102, "pts": [{ "x": 100, "y": 0 }, { "x": 100, "y": 100 }] }
+        ]);
+        let chk = json!({ "check": lines, "interval": 1 }).to_string();
+        crate::civilground::ground_command(&mut cv, &chk).unwrap();
+        assert_eq!(cv.message, "contours: no problems");
+        let before = cv.project.undo_stack.len();
+        let spec = json!({ "contours": lines, "interval": 1, "build": true }).to_string();
+        crate::civilground::ground_command(&mut cv, &spec).unwrap();
+        assert!(cv.project.state["surface"]["tin"]["faces"].as_array().is_some_and(|a| !a.is_empty()), "the TIN is kept in the project");
+        assert_eq!(cv.project.undo_stack.len(), before + 1, "one undo step");
+        assert!(cv.message.contains("terrain from contours"), "{}", cv.message);
+        crate::civilground::ground_command(&mut cv, &json!({ "level": { "z": 104.37 } }).to_string()).unwrap();
+        assert_eq!(cv.message, "level 104.37");
+        assert!(crate::civilground::ground_command(&mut cv, "{not json").is_err());
+    }
+
+    #[test]
+    fn terrainfilter_command_matches_features_and_saves_in_the_project() {
+        let mut cv = CivilView::sample();
+        cv.project.change("Feature", &mut |s: &mut Value| {
+            if let Some(a) = s.get_mut("features").and_then(Value::as_array_mut) {
+                a.push(json!({ "id": "f1", "name": "Edge N", "tag": "Pond 1", "pts": [{ "x": 0, "y": 0, "z": 100 }, { "x": 10, "y": 0, "z": 101 }],
+                    "closed": false, "use": "off", "daylight": false, "cut": 2, "fill": 3 }));
+                a.push(json!({ "id": "f2", "name": "Toe", "tag": "Pond 10", "pts": [{ "x": 0, "y": 20, "z": 98 }, { "x": 10, "y": 20, "z": 99 }],
+                    "closed": false, "use": "off", "daylight": false, "cut": 2, "fill": 3 }));
+            }
+        });
+        crate::civilfilter::terrainfilter_command(
+            &mut cv,
+            &json!({ "set": { "name": "Pond 1", "match": { "tag": "Pond 1", "tagExact": true } } }).to_string(),
+        )
+        .unwrap();
+        assert_eq!(arr(cv.project.state.get("terrainFilters")).len(), 1);
+        crate::civilfilter::terrainfilter_command(&mut cv, &json!({ "match": "tf1" }).to_string()).unwrap();
+        assert_eq!(cv.message, "1 feature line(s): f1");
+        let json = cv.project.to_json();
+        assert_eq!(json["terrainFilters"].as_array().map(Vec::len), Some(1));
+        let (back, _) = cc_civil::project::Project::from_json(&json).expect("reload");
+        assert_eq!(back.state["terrainFilters"][0]["match"]["tag"], json!("Pond 1"));
+        assert_eq!(back.state["features"].as_array().map(Vec::len), Some(2), "feature tags survive the project file");
+        assert_eq!(back.state["features"][0]["tag"], json!("Pond 1"));
+        crate::civilfilter::terrainfilter_command(&mut cv, &json!({ "remove": "tf1" }).to_string()).unwrap();
+        assert!(arr(cv.project.state.get("terrainFilters")).is_empty());
+        assert!(crate::civilfilter::terrainfilter_command(&mut cv, "{not json").is_err());
+    }
+
+    #[test]
+    fn surfaceedit_command_edits_boundary_and_tin() {
+        let mut cv = CivilView::sample();
+        cv.project.change("Boundary", &mut |s: &mut Value| {
+            s["surface"]["boundary"] = json!([{ "x": 0, "y": 0 }, { "x": 100, "y": 0 }, { "x": 100, "y": 100 }, { "x": 0, "y": 100 }]);
+        });
+        let before = cv.project.undo_stack.len();
+        crate::civilsurfaceedit::surfaceedit_command(&mut cv, &json!({ "boundary": { "insert": { "k": 0, "u": 0.5 } } }).to_string())
+            .unwrap();
+        assert_eq!(cv.project.state["surface"]["boundary"].as_array().map(Vec::len), Some(5));
+        assert_eq!(cv.project.undo_stack.len(), before + 1);
+        assert!(
+            crate::civilsurfaceedit::surfaceedit_command(
+                &mut cv,
+                &json!({ "boundary": { "move": { "i": 1, "x": 50, "y": 500 } } }).to_string()
+            )
+            .is_err(),
+            "a crossing move is refused"
+        );
+        crate::civilsurfaceedit::surfaceedit_command(&mut cv, &json!({ "edit": { "k": "add", "x": 25, "y": 25, "z": 300 } }).to_string())
+            .unwrap();
+        assert_eq!(cc_civil::js::arr(cv.project.state["surface"].get("edits")).len(), 1);
+        crate::civilsurfaceedit::surfaceedit_command(&mut cv, &json!({ "clear": "edits" }).to_string()).unwrap();
+        assert!(cv.project.state["surface"].get("edits").is_none());
+        assert!(crate::civilsurfaceedit::surfaceedit_command(&mut cv, "{not json").is_err());
+    }
+
+    #[test]
+    fn extrasurface_command_adds_and_switches_the_ground() {
+        let mut cv = CivilView::sample();
+        let pts = json!([{ "x": 0, "y": 0, "z": 10 }, { "x": 10, "y": 0, "z": 10 }, { "x": 0, "y": 10, "z": 10 }]);
+        let faces = json!([[0, 1, 2]]);
+        let before = cv.project.undo_stack.len();
+        crate::civilextra::extrasurface_command(&mut cv, &json!({ "add": [{ "name": "Flat", "pts": pts, "faces": faces }] }).to_string())
+            .unwrap();
+        assert_eq!(cv.project.extra_list().len(), 1);
+        assert_eq!(cv.project.undo_stack.len(), before + 1);
+        let id = cv.project.extra_list()[0]["id"].as_str().unwrap_or("").to_string();
+        crate::civilextra::extrasurface_command(&mut cv, &json!({ "rename": { "id": id, "name": "Flat top" } }).to_string()).unwrap();
+        assert_eq!(cv.project.extra_list()[0]["name"], json!("Flat top"));
+        crate::civilextra::extrasurface_command(&mut cv, &json!({ "ground": id }).to_string()).unwrap();
+        assert_eq!(cv.project.state["surface"]["name"], json!("Flat top"));
+        crate::civilextra::extrasurface_command(&mut cv, &json!({ "remove": id }).to_string()).unwrap();
+        assert!(!cv.project.xtins.contains_key(&id));
+        assert!(crate::civilextra::extrasurface_command(&mut cv, "{bad").is_err());
+    }
+
+    #[test]
+    fn platform_command_reports_depth_and_sections() {
+        let mut cv = CivilView::demo().unwrap();
+        crate::civilplatform::platform_command(&mut cv, &json!({ "depth": { "cell": 5, "classes": 1 } }).to_string()).unwrap();
+        assert!(cv.message.contains("cut") && cv.message.contains("fill") && cv.message.contains("classes"), "{}", cv.message);
+        let b = cv.project.eg().surface.as_ref().expect("surface").stats().bounds;
+        let line = json!([{ "x": b.min_x + (b.max_x - b.min_x) * 0.2, "y": (b.min_y + b.max_y) / 2.0 },
+            { "x": b.min_x + (b.max_x - b.min_x) * 0.8, "y": (b.min_y + b.max_y) / 2.0 }]);
+        crate::civilplatform::platform_command(&mut cv, &json!({ "free": { "line": line, "csv": true, "svg": true } }).to_string())
+            .unwrap();
+        assert!(cv.message.starts_with("free section:"), "{}", cv.message);
+        assert!(cv.report.iter().any(|r| r.contains("Distance")), "{}", cv.report.join("|"));
+        assert!(cv.report.iter().any(|r| r.starts_with("<svg")), "an SVG in the report");
+        crate::civilplatform::platform_command(&mut cv, &json!({ "plane": { "pts": [{ "x": 0, "y": 0 }, { "x": 10, "y": 0 }], "at": { "x": 0, "y": 0 }, "z": 100, "dir": 0, "grade": 0.05 } }).to_string()).unwrap();
+        assert!(cv.message.contains("100") && cv.message.contains("100.5"), "{}", cv.message);
+        crate::civilplatform::platform_command(
+            &mut cv,
+            &json!({ "ramp": { "a": { "x": 0, "y": 0 }, "b": { "x": 20, "y": 0 }, "za": 100, "zb": 101, "width": 3 } }).to_string(),
+        )
+        .unwrap();
+        assert!(cv.message.contains("0.05") && cv.message.contains("20"), "{}", cv.message);
+        assert!(crate::civilplatform::platform_command(&mut cv, "{bad").is_err());
+    }
+
+    #[test]
+    fn terrain_command_saves_and_builds() {
+        let mut cv = CivilView::sample();
+        cv.project.change("Features", &mut |s: &mut Value| {
+            if let Some(a) = s.get_mut("features").and_then(Value::as_array_mut) {
+                a.push(json!({ "id": "f1", "name": "Edge", "pts": [{ "x": 0, "y": 0, "z": 100 }, { "x": 100, "y": 0, "z": 101 }], "closed": false, "use": "off" }));
+                a.push(json!({ "id": "f2", "name": "Edge 2", "pts": [{ "x": 100, "y": 0, "z": 101 }, { "x": 100, "y": 100, "z": 102 }], "closed": false, "use": "off" }));
+                a.push(json!({ "id": "f3", "name": "Edge 3", "pts": [{ "x": 100, "y": 100, "z": 102 }, { "x": 0, "y": 100, "z": 101 }], "closed": false, "use": "off" }));
+                a.push(json!({ "id": "f4", "name": "Edge 4", "pts": [{ "x": 0, "y": 100, "z": 101 }, { "x": 0, "y": 0, "z": 100 }], "closed": false, "use": "off" }));
+            }
+        });
+        crate::civilterrains::terrain_command(
+            &mut cv,
+            &json!({ "set": { "name": "Top", "features": ["f1", "f2", "f3", "f4"] } }).to_string(),
+        )
+        .unwrap();
+        assert_eq!(arr(cv.project.state.get("terrains")).len(), 1);
+        let id = arr(cv.project.state.get("terrains"))[0]["id"].as_str().unwrap_or("").to_string();
+        crate::civilterrains::terrain_command(&mut cv, &json!({ "build": id }).to_string()).unwrap();
+        assert!(cv.message.contains("triangles"), "{}", cv.message);
+        assert!(cv.report.is_empty(), "{}", cv.report.join(";"));
+        crate::civilterrains::terrain_command(&mut cv, &json!({ "remove": id }).to_string()).unwrap();
+        assert!(arr(cv.project.state.get("terrains")).is_empty());
+        assert!(crate::civilterrains::terrain_command(&mut cv, "{bad").is_err());
+    }
+
+    #[test]
+    fn sides_command_parses_and_cleans() {
+        let mut cv = CivilView::sample();
+        crate::civilsides::sides_command(&mut cv, r#"{ "parse": "3:1" }"#).unwrap();
+        assert!(cv.message.contains("3.0000 H"), "{}", cv.message);
+        crate::civilsides::sides_command(&mut cv, r#"{ "label": 3 }"#).unwrap();
+        assert_eq!(cv.message, "3.00:1 (33.3 %, 18.4°)");
+        crate::civilsides::sides_command(&mut cv, &json!({ "clean": { "edges": [{ "wall": true }] } }).to_string()).unwrap();
+        assert!(cv.message.contains("sides:") && cv.message.contains("edge(s)"), "{}", cv.message);
+        crate::civilsides::sides_command(&mut cv, &json!({ "clean": { "edges": [] } }).to_string()).unwrap();
+        assert!(cv.message.contains("plain pad"), "{}", cv.message);
+        crate::civilsides::sides_command(&mut cv, &json!({ "walls": { "rays": [{ "kind": "wall", "k": 0, "x0": 0, "y0": 0, "x": 1, "y": -1, "z": 100, "z0": 105 }, { "kind": "wall", "k": 0, "x0": 10, "y0": 0, "x": 10, "y": -1, "z": 101, "z0": 105 }] } }).to_string()).unwrap();
+        assert!(cv.message.contains("length 10") && cv.message.contains("face area 45"), "{}", cv.message);
+        // the project's pad: write the sides (one undo step), then report its graded walls and warnings
+        let mut demo = CivilView::demo().unwrap();
+        let pad_id = arr(demo.project.state.get("pads"))[0]["id"].as_str().unwrap_or("").to_string();
+        crate::civilsides::sides_command(
+            &mut demo,
+            &json!({ "setPad": { "id": pad_id, "k": "all", "patch": { "wall": true } } }).to_string(),
+        )
+        .unwrap();
+        assert!(
+            arr(demo.project.state.get("pads"))[0]["sides"]["edges"].as_array().is_some_and(|e| !e.is_empty()),
+            "the pad has its sides"
+        );
+        crate::civilsides::sides_command(&mut demo, &json!({ "padWalls": pad_id }).to_string()).unwrap();
+        assert!(demo.message.contains("wall run(s)"), "{}", demo.message);
+        demo.project.undo();
+        assert!(arr(demo.project.state.get("pads"))[0].get("sides").is_none(), "one undo step takes the sides back out");
+        assert!(crate::civilsides::sides_command(&mut cv, "{bad").is_err());
+    }
+
+    #[test]
+    fn sides_pad_prop_sets_the_wall_envelope() {
+        let mut demo = CivilView::demo().expect("the demo");
+        let pad_id =
+            arr(demo.project.state.get("pads")).first().and_then(|p| p.get("id")).and_then(Value::as_str).unwrap_or("p1").to_string();
+        crate::civilsides::sides_command(
+            &mut demo,
+            &json!({ "setPad": { "id": pad_id, "k": "all", "patch": { "wall": true } } }).to_string(),
+        )
+        .unwrap();
+        crate::civilsides::sides_command(&mut demo, &json!({ "padProp": { "id": pad_id, "key": "wallT", "value": 2.5 } }).to_string())
+            .unwrap();
+        assert_eq!(arr(demo.project.state.get("pads"))[0]["sides"]["wallT"], json!(2.5), "the wall thickness is written");
+        crate::civilsides::sides_command(&mut demo, &json!({ "padProp": { "id": pad_id, "key": "maxSlope", "value": 0.5 } }).to_string())
+            .unwrap();
+        assert_eq!(arr(demo.project.state.get("pads"))[0]["sides"]["maxSlope"], json!(0.5), "the steepest slope is written");
+        assert!(
+            crate::civilsides::sides_command(&mut demo, &json!({ "padProp": { "id": pad_id, "key": "wallT", "value": 0 } }).to_string())
+                .is_err(),
+            "a zero thickness is refused"
+        );
+        assert!(
+            crate::civilsides::sides_command(&mut demo, &json!({ "padProp": { "id": "nope", "key": "wallT", "value": 2 } }).to_string())
+                .is_err(),
+            "no such pad"
+        );
+        demo.project.undo();
+        assert_eq!(arr(demo.project.state.get("pads"))[0]["sides"]["wallT"], json!(2.5), "one undo step takes the steepest slope back out");
+    }
+
+    #[test]
+    fn terrainfilter_command_match_and_add_design_objects() {
+        let mut cv = CivilView::demo().unwrap();
+        let pad = arr(cv.project.state.get("pads")).first().cloned().unwrap_or(Value::Null);
+        let name = pad.get("name").and_then(Value::as_str).unwrap_or("Pad").to_string();
+        let id = pad.get("id").and_then(Value::as_str).unwrap_or("p1").to_string();
+        cv.project.change("Terrain and object filter", &mut |s: &mut Value| {
+            s["terrains"] = json!([{ "id": "tn1", "name": "T", "on": true, "features": [], "points": [], "boundary": null, "holes": [], "filters": [] }]);
+            s["terrainFilters"] = json!([{ "id": "tf1", "name": "That pad", "match": { "object": { "kind": "pad", "name": name, "exact": true } } }]);
+        });
+        crate::civilfilter::terrainfilter_command(&mut cv, &json!({ "match": "tf1" }).to_string()).unwrap();
+        assert!(cv.message.contains("design object(s)") && cv.message.contains(&id), "{}", cv.message);
+        crate::civilfilter::terrainfilter_command(&mut cv, &json!({ "add": { "terrain": "tn1", "filters": ["tf1"] } }).to_string())
+            .unwrap();
+        let objs = arr(arr(cv.project.state.get("terrains"))[0].get("objects")).to_vec();
+        assert_eq!(objs.len(), 1, "{}", cv.message);
+        assert_eq!(objs[0]["kind"], json!("pad"));
+        assert_eq!(objs[0]["id"], json!(id));
+        assert!(cv.message.contains("1 design object(s) added"), "{}", cv.message);
+    }
+
+    #[test]
+    fn featuregroup_command_saves_and_builds() {
+        let mut cv = CivilView::sample();
+        cv.project.change("Features", &mut |s: &mut Value| {
+            if let Some(a) = s.get_mut("features").and_then(Value::as_array_mut) {
+                a.push(json!({ "id": "f1", "name": "Edge", "pts": [{ "x": 0, "y": 0, "z": 100 }, { "x": 100, "y": 0, "z": 101 }], "closed": false, "use": "off" }));
+            }
+        });
+        crate::civilgroup::featuregroup_command(
+            &mut cv,
+            &json!({ "set": { "name": "Group", "members": [{ "kind": "line", "id": "f1" }] } }).to_string(),
+        )
+        .unwrap();
+        assert_eq!(arr(cv.project.state.get("featureGroups")).len(), 1);
+        let id = arr(cv.project.state.get("featureGroups"))[0]["id"].as_str().unwrap_or("").to_string();
+        crate::civilgroup::featuregroup_command(&mut cv, &json!({ "build": id }).to_string()).unwrap();
+        assert!(cv.message.contains("no surface"), "a single line has no surface: {}", cv.message);
+        crate::civilgroup::featuregroup_command(&mut cv, &json!({ "remove": id }).to_string()).unwrap();
+        assert!(arr(cv.project.state.get("featureGroups")).is_empty());
+        assert!(crate::civilgroup::featuregroup_command(&mut cv, "{bad").is_err());
+    }
+
+    #[test]
+    fn volsurface_command_compares_and_keeps() {
+        let mut cv = CivilView::demo().expect("the demo");
+        crate::civilvolume::volsurface_command(&mut cv, r#"{ "choices": true }"#).unwrap();
+        assert!(cv.message.contains("eg = ") && cv.message.contains("fg = "), "{}", cv.message);
+        crate::civilvolume::volsurface_command(
+            &mut cv,
+            &json!({ "compare": { "base": "eg", "comp": "fg", "method": "grid", "cell": 5 } }).to_string(),
+        )
+        .unwrap();
+        assert!(cv.message.contains("cut ") && cv.message.contains("fill "), "{}", cv.message);
+        assert!(crate::civilvolume::volsurface_command(&mut cv, r#"{ "compare": { "base": "eg", "comp": "eg" } }"#).is_err());
+        crate::civilvolume::volsurface_command(
+            &mut cv,
+            &json!({ "add": { "name": "EG to FG", "base": "eg", "comp": "fg", "method": "prism", "shrink": 5 } }).to_string(),
+        )
+        .unwrap();
+        assert_eq!(arr(cv.project.state.get("volSurfaces")).len(), 1);
+        let id = arr(cv.project.state.get("volSurfaces"))[0]["id"].as_str().unwrap_or("").to_string();
+        assert!(cv.message.contains("EG to FG"), "{}", cv.message);
+        crate::civilvolume::volsurface_command(&mut cv, &json!({ "result": id }).to_string()).unwrap();
+        assert!(cv.message.contains(&id) && cv.message.contains("cut "), "{}", cv.message);
+        crate::civilvolume::volsurface_command(&mut cv, &json!({ "set": { "id": id, "patch": { "show": false } } }).to_string()).unwrap();
+        assert_eq!(arr(cv.project.state.get("volSurfaces"))[0]["show"], json!(false));
+        crate::civilvolume::volsurface_command(&mut cv, "{ }").unwrap();
+        assert!(cv.message.contains("volume surface") && cv.message.contains("1 hidden"), "{}", cv.message);
+        crate::civilvolume::volsurface_command(&mut cv, &json!({ "remove": id }).to_string()).unwrap();
+        assert!(arr(cv.project.state.get("volSurfaces")).is_empty());
+        assert!(crate::civilvolume::volsurface_command(&mut cv, "{bad").is_err());
+        assert!(crate::civilvolume::volsurface_command(&mut cv, &json!({ "result": "vs999" }).to_string()).is_err());
     }
 }

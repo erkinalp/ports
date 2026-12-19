@@ -76,6 +76,13 @@ pub struct Mem {
     pub holes: Vec<HoleS>,
     /// `m.phase` as stored (`|| 1` where the JS says so).
     pub phase: f64,
+    /// FX.852/0.14 optional shape and assembly fields (stored only when present)
+    pub outline: Option<Value>,
+    pub attach: Option<String>,
+    pub weld: Option<f64>,
+    pub asm_as: Option<JStr>,
+    pub role: Option<JStr>,
+    pub builtup: Option<Value>,
 }
 impl Mem {
     pub fn from_value<T: Jsv>(v: &T) -> Mem {
@@ -101,6 +108,12 @@ impl Mem {
                 })
                 .collect(),
             phase: f(v.js_get("phase")),
+            outline: v.js_get("outline").filter(|x| x.js_composite()).map(|x| x.js_value().into_owned()),
+            attach: v.js_get("attach").and_then(Jsv::js_str).map(str::to_string),
+            weld: v.js_get("weld").and_then(Jsv::js_f64),
+            asm_as: v.js_get("asmAs").and_then(Jsv::js_str).map(JStr::new),
+            role: v.js_get("role").and_then(Jsv::js_str).map(JStr::new),
+            builtup: v.js_get("builtup").filter(|x| x.js_composite()).map(|x| x.js_value().into_owned()),
         }
     }
     /// `m[end]` ('start' | anything else = 'end').

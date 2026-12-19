@@ -13,6 +13,8 @@ Everything in ModelCraft starts as a flat **face**: a surface closed by edges. Y
 1. Press {{key:R}}.
 2. Click the first corner: on the ground, or on any face of the model.
 3. Move the pointer. The rectangle stays on the ground (or on the face you started on), and the value box ({{ui:Dimensions}}) shows its width and depth. The tip says "Square" when the sides are equal.
+
+   To draw on another plane, point at it: a face that runs through the first corner puts the rectangle on that face, and snapping to a point off the plane (an endpoint, an edge, the blue axis) stands the rectangle up through both corners. Snap back to a point on the first plane and it lies down again. To keep one plane, press an arrow key: {{key:Up}} keeps the rectangle level (the blue plane), {{key:Right}} on the red plane, {{key:Left}} on the green plane. Press the same key again to unlock.
 4. Click the opposite corner, or type the two sizes separated by a comma and press {{key:Enter}}: `4m,3m`, `4000,3000` in a millimeter model, or `12',10'6"` in feet and inches.
 
    A face appears with four edges around it.
@@ -27,7 +29,7 @@ The comma separates the two sizes, so it cannot be a decimal mark. Type `2.5m,3m
 
 1. Press {{key:C}} for a circle or {{key:N}} for a polygon.
 2. To change the number of sides, type it before you click: `12s` (or just `12`) and {{key:Enter}}. A circle starts with 24 sides and a polygon with 6. The tip shows the current number, and ModelCraft keeps it for the next circle until you change it or switch tools.
-3. Click the center, on the ground or on a face.
+3. Click the center, on the ground or on a face. To center it on a face, point at the face's middle ("Center of face") or at the middle of one of its edges ("Midpoint") with the pointer just inside that face: the circle is drawn on that face, even on the narrow end of a long box.
 4. Click to set the radius, or type it ({{ui:Radius}} in the value box) and press {{key:Enter}}.
 
 A circle is a polygon with many sides. When you pull a circle up with Push/pull, its sides are softened so the cylinder reads as one smooth surface.
@@ -63,7 +65,7 @@ A curve selects as one piece. To change it, select it and click {{ui:Edit points
 The face splits in two: the inner face and a frame around it (or a new ring outside). Push/pull either one straight away: for a screen, draw the box, push it to its thickness, offset the front face 30 mm inward and push the inner face in a little for the glass. Holes in the face are offset too, and an arc or a circle stays one (smaller or larger) curve.
 
 - **Double-click** a face with {{ui:Offset}} to offset it by the last distance again.
-- **Edges:** select a chain of connected edges in one plane (for example the two lines of an L), press {{key:F}}, move to the side you want and type the distance: a parallel copy is drawn, with mitred corners.
+- **Edges:** select a chain of connected edges in one plane (for example the two lines of an L), press {{key:F}}, move to the side you want and type the distance: a parallel copy is drawn, with mitered corners.
 - When the distance is more than the face allows, ModelCraft says so and draws nothing.
 
 ## Arcs, circles and polygons are curves
@@ -94,7 +96,7 @@ This is how you lay out rooms on a floor slab, a window on a wall, or a step on 
 
 ## Faces facing the wrong way
 
-Every face has a front and a back. The back shows blue-grey. Faces drawn on the ground face up; faces drawn on another face face the same way it does.
+Every face has a front and a back. The back shows blue-gray. Faces drawn on the ground face up; faces drawn on another face face the same way it does.
 
 If a face shows its back where you expect the front, select it and click {{ui:Reverse face}} in {{ui:Entity info}}.
 

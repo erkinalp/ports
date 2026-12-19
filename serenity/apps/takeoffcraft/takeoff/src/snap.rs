@@ -400,6 +400,10 @@ impl SnapIndex {
     pub fn len(&self) -> usize {
         self.n
     }
+    /// Segment `s` as (x1, y1, x2, y2) (pickpath.js reads `idx.segs` directly).
+    pub fn seg_at(&self, s: usize) -> (f64, f64, f64, f64) {
+        seg(&self.segs, s)
+    }
     pub fn is_empty(&self) -> bool {
         self.n == 0
     }

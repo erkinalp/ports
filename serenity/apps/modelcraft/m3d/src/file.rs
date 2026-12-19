@@ -171,6 +171,14 @@ fn inst_json(id: f64, i: &Inst, o: &mut Out) {
         o.raw(",\"tag\":");
         o.str(t);
     }
+    if let Some(c) = i.ifc_class.as_deref().and_then(|c| crate::bclass::clean_class(Some(c))) {
+        o.raw(",\"ifcClass\":");
+        o.str(c);
+    }
+    if let Some(s) = i.ifc_status.as_deref().and_then(|s| crate::bclass::clean_status(Some(s))) {
+        o.raw(",\"ifcStatus\":");
+        o.str(s);
+    }
     if let Some(r) = &i.rule {
         o.raw(",\"rule\":{");
         for (n, k) in r.keys().into_iter().enumerate() {
@@ -328,6 +336,12 @@ fn inst_value_with(id: f64, i: &Inst, jn: impl Fn(f64) -> Value) -> Value {
     if let Some(t) = i.tag.as_deref().filter(|t| !t.is_empty()) {
         o.insert("tag".into(), Value::String(t.to_string()));
     }
+    if let Some(c) = i.ifc_class.as_deref().and_then(|c| crate::bclass::clean_class(Some(c))) {
+        o.insert("ifcClass".into(), Value::String(c.to_string()));
+    }
+    if let Some(s) = i.ifc_status.as_deref().and_then(|s| crate::bclass::clean_status(Some(s))) {
+        o.insert("ifcStatus".into(), Value::String(s.to_string()));
+    }
     if let Some(r) = &i.rule {
         let mut ro = Map::new();
         for k in r.keys() {
@@ -475,6 +489,12 @@ pub fn def_from_json(d: &mut Def, j: &Value, fail: Fail) -> Res<()> {
             if !c.is_empty() {
                 ins.tag = Some(c);
             }
+        }
+        if let Some(c) = crate::bclass::clean_class(json::str(i.get("ifcClass"))) {
+            ins.ifc_class = Some(c.to_string());
+        }
+        if let Some(s) = crate::bclass::clean_status(json::str(i.get("ifcStatus"))) {
+            ins.ifc_status = Some(s.to_string());
         }
         if let Some(r) = i.get("rule").filter(|r| r.is_object() || r.is_array()) {
             let word = |k: &str| json::str(r.get(k)).filter(|w| RULE_WORDS.contains(w)).map(str::to_string);
@@ -635,6 +655,12 @@ pub fn def_of_view<D: DefView>(src: &D, fail: Fail) -> Res<Def> {
             if !c.is_empty() {
                 ins.tag = Some(c);
             }
+        }
+        if let Some(c) = i.ifc_class.as_deref().and_then(|c| crate::bclass::clean_class(Some(c))) {
+            ins.ifc_class = Some(c.to_string());
+        }
+        if let Some(s) = i.ifc_status.as_deref().and_then(|s| crate::bclass::clean_status(Some(s))) {
+            ins.ifc_status = Some(s.to_string());
         }
         if let Some(r) = &i.rule {
             let word = |w: &Option<String>| w.as_deref().filter(|w| RULE_WORDS.contains(w)).map(str::to_string);
@@ -976,6 +1002,27 @@ impl Model {
         o.str(&self.units);
         o.raw(",\"nextId\":");
         o.num(self.next_id);
+        if !self.addons.is_null() {
+            o.raw(",\"addons\":");
+            match serde_json::to_string(&self.addons) {
+                Ok(t) => o.raw(&t),
+                Err(_) => o.raw("null"),
+            }
+        }
+        if !self.variables.is_empty() {
+            o.raw(",\"variables\":[");
+            for (i, v) in self.variables.iter().enumerate() {
+                if i > 0 {
+                    o.ch(',');
+                }
+                o.raw("{\"name\":");
+                o.str(&v.name);
+                o.raw(",\"text\":");
+                o.str(&v.text);
+                o.ch('}');
+            }
+            o.ch(']');
+        }
         o.raw(",\"defs\":");
         if no_defs {
             o.ch('0');
@@ -1450,6 +1497,8 @@ impl Model {
         }
         self.ensure_tags();
         self.units = json::str(j.get("units")).filter(|u| UNIT_KEYS.contains(u)).unwrap_or("ft-in").to_string();
+        self.variables = crate::variables::clean_variables(j.get("variables"));
+        self.addons = j.get("addons").cloned().unwrap_or(serde_json::Value::Null);
         self.next_id = js::max(json::int(j.get("nextId")).unwrap_or(1.0), max_id + 1.0);
         if !keep_history {
             self.undo_stack.clear();

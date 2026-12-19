@@ -45,6 +45,32 @@ pub fn summary_sheets(
     space_of: Option<&dyn Fn(&Markup) -> String>,
     columns: &[CsvColumn],
 ) -> Vec<Value> {
+    summary_sheets_with_pages(markups, sheet_of, measure_of, space_of, columns, None)
+}
+
+/// One page of the open set for the summary's "Page sizes" sheet (list-export-ui.js `pageSizeRows`).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SummaryPage {
+    pub title: String,
+    pub file: String,
+    pub page: Option<Cell>,
+    pub size: String,
+    pub mm: String,
+    pub orient: String,
+    pub w_mm: f64,
+    pub h_mm: f64,
+    pub odd: bool,
+}
+
+/// `summarySheets(markups, {sheetOf, measureOf, spaceOf, columns, pages})`.
+pub fn summary_sheets_with_pages(
+    markups: &[&Markup],
+    sheet_of: &dyn Fn(&Markup) -> Option<SheetRef>,
+    measure_of: &dyn Fn(&Markup) -> String,
+    space_of: Option<&dyn Fn(&Markup) -> String>,
+    columns: &[CsvColumn],
+    pages: Option<&[SummaryPage]>,
+) -> Vec<Value> {
     let rows = markup_rows(markups, sheet_of, measure_of, space_of, columns);
     let mut out_rows: Vec<Value> = Vec::new();
     if let Some(h) = rows.first() {
@@ -111,6 +137,7 @@ pub fn summary_sheets(
         .map(|k| styled(Value::String(t0(k)), "head"))
         .collect();
     h2.extend(types.iter().map(|ty| styled(Value::String(type_label(ty)), "head")));
+    h2.push(styled(Value::String(t0("sum.col.size")), "head"));
     // the numbers of each row (for the totals) beside its cells
     let mut r2: Vec<(Vec<Value>, Vec<f64>)> = Vec::new();
     for (_, e) in &per {
@@ -128,6 +155,7 @@ pub fn summary_sheets(
             cells.push(if c != 0.0 { styled(num_value(c), "int") } else { Value::Null });
             nums.push(c);
         }
+        cells.push(Value::String(e.s.size.clone()));
         r2.push((cells, nums));
     }
     let n = r2.len();
@@ -150,7 +178,44 @@ pub fn summary_sheets(
     }
     let mut cols2 = vec![24.0, 24.0, 6.0, 9.0, 9.0, 9.0];
     cols2.extend(types.iter().map(|_| 12.0));
+    cols2.push(11.0);
     sheets.push(sheet(t0("sum.sheet.by_sheet"), cols2, rows2));
+    // every page of the set with its size, the odd sizes marked (0.10 SU.1805)
+    if let Some(pages) = pages.filter(|p| !p.is_empty()) {
+        let ph: Vec<Value> = [
+            "csv.sheet",
+            "csv.file",
+            "csv.page",
+            "sum.col.size",
+            "sum.col.width_mm",
+            "sum.col.height_mm",
+            "sum.col.size_mm",
+            "sum.col.orient",
+            "sum.col.odd",
+        ]
+        .iter()
+        .map(|k| styled(Value::String(t0(k)), "head"))
+        .collect();
+        let pb: Vec<Value> = pages
+            .iter()
+            .map(|p| {
+                Value::Array(vec![
+                    Value::String(p.title.clone()),
+                    Value::String(p.file.clone()),
+                    p.page.as_ref().map_or(Value::Null, cell_value),
+                    Value::String(p.size.clone()),
+                    num_value(p.w_mm),
+                    num_value(p.h_mm),
+                    Value::String(p.mm.clone()),
+                    Value::String(p.orient.clone()),
+                    Value::String(if p.odd { t0("sum.odd.yes") } else { String::new() }),
+                ])
+            })
+            .collect();
+        let mut rows4 = vec![Value::Array(ph)];
+        rows4.extend(pb);
+        sheets.push(sheet(t0("sum.sheet.sizes"), vec![24.0, 24.0, 6.0, 10.0, 10.0, 10.0, 30.0, 11.0, 14.0], rows4));
+    }
     let pr = punch_rows(markups, sheet_of);
     if pr.len() > 1 {
         let mut rows3: Vec<Value> = Vec::new();

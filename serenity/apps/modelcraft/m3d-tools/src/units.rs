@@ -9,7 +9,9 @@ use std::sync::OnceLock;
 
 use cc_m3d::file::str_to_number;
 use cc_m3d::js;
+use cc_m3d::lencalc::{AtomValue, CalcResult, NameValue, calc, has_arithmetic, names_in};
 pub use cc_m3d::units::{FT, IN, format_area, format_length, format_volume, unit_scale};
+use cc_m3d::variables::{Lookup, Variable, lookup_of};
 
 use crate::jsre::Re;
 
@@ -32,6 +34,8 @@ pub enum Value {
     Divide(f64),
     /// a plain number (angles, factors)
     Num(f64),
+    /// the text could not be read (a variables error says why)
+    Error(String),
 }
 
 impl Value {
@@ -45,6 +49,7 @@ impl Value {
             Value::Array(_) => "array",
             Value::Divide(_) => "divide",
             Value::Num(_) => "num",
+            Value::Error(_) => "error",
         }
     }
     /// `v.n` (sides, array, divide).
@@ -74,6 +79,7 @@ impl Value {
             Value::Array(n) => json!({"kind": "array", "n": f(*n)}),
             Value::Divide(n) => json!({"kind": "divide", "n": f(*n)}),
             Value::Num(v) => json!({"kind": "num", "v": f(*v)}),
+            Value::Error(m) => json!({"kind": "error", "message": m}),
         }
     }
 }
@@ -86,9 +92,14 @@ fn re(cell: &'static OnceLock<Re>, make: impl FnOnce() -> Re) -> &'static Re {
 
 fn suffix(s: &str) -> f64 {
     match s {
+        "um" | "µm" | "μm" => 1e-6,
         "mm" => 0.001,
         "cm" => 0.01,
         "m" => 1.0,
+        "km" => 1000.0,
+        "mil" | "mils" | "thou" => IN / 1000.0,
+        "yd" | "yard" | "yards" => 0.9144,
+        "mi" | "mile" | "miles" => 1609.344,
         "in" | "inch" | "inches" | "\"" => IN,
         "ft" | "feet" | "foot" | "'" => FT,
         _ => f64::NAN,
@@ -106,8 +117,8 @@ fn truthy(x: f64) -> bool {
     x != 0.0 && !x.is_nan()
 }
 
-/// `parseLength(text, unit)` → metres, or None.
-pub fn parse_length(text: &str, unit: &str) -> Option<f64> {
+/// `parseOneLength(text, unit)` → metres, or None.
+fn parse_one_length(text: &str, unit: &str) -> Option<f64> {
     let s: String = js::trim(text)
         .chars()
         .map(|c| match c {
@@ -158,7 +169,12 @@ pub fn parse_length(text: &str, unit: &str) -> Option<f64> {
         return Some(sign * v * if has(&m, 3) { IN } else { unit_scale(unit) });
     }
     // number + suffix
-    let r4 = re(&R4, || Re::new(&format!(r#"^{N}\s*(mm|cm|m|inches|inch|in|feet|foot|ft|"|')?$"#), false));
+    let r4 = re(&R4, || {
+        Re::new(
+            &format!(r#"^{N}\s*(mm|cm|km|um|µm|μm|inches|inch|in|feet|foot|ft|yards|yard|yd|miles|mile|mi|mils|mil|thou|m|"|')?$"#),
+            false,
+        )
+    });
     if let Some(m) = r4.exec(s) {
         let v = num_of(&m, 1);
         if !v.is_finite() {
@@ -173,13 +189,122 @@ pub fn parse_length(text: &str, unit: &str) -> Option<f64> {
     None
 }
 
+fn replace_quotes(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            '\u{2018}' | '\u{2019}' | '\u{2032}' => '\'',
+            '\u{201C}' | '\u{201D}' | '\u{2033}' => '"',
+            c => c,
+        })
+        .collect()
+}
+
+/// How one length inside a calculation is read: a bare number stays a number.
+pub fn length_atom_value(x: &str, unit: &str) -> Option<AtomValue> {
+    let bare = x.trim().chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | ' ' | '/' | '-')) && !x.trim().is_empty();
+    let v = if bare { parse_one_length(&x.to_lowercase(), "m") } else { parse_one_length(&x.to_lowercase(), unit) };
+    v.map(|v| AtomValue { value: v, unit: !bare })
+}
+
+/// The lookup for a list of variables in a model of this unit, or None when there are none.
+pub fn variable_names(vars: &[Variable], unit: &str) -> Option<Lookup> {
+    if vars.is_empty() {
+        return None;
+    }
+    let mut atom = |x: &str| length_atom_value(x, unit);
+    Some(lookup_of(vars, &mut atom, unit_scale(unit)))
+}
+
+/// A name that would be read as something else: a unit, a number, a function, "x3" copies.
+pub fn taken_name(name: &str) -> bool {
+    let n = name.to_lowercase();
+    let rest = |prefix: char| -> bool { n.starts_with(prefix) && n.chars().skip(1).all(|c| c.is_ascii_digit()) };
+    if (rest('e') && n.len() > 1) || (rest('x')) || matches!(n.as_str(), "abs" | "round" | "ceil" | "floor" | "nan" | "infinity") {
+        return true;
+    }
+    for k in [name, n.as_str()] {
+        if parse_one_length(k, "m").is_some()
+            || parse_one_length(&format!("1{k}"), "m").is_some()
+            || parse_one_length(&format!("1 {k}"), "m").is_some()
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// What a length calculation came to, or why it was refused.
+#[derive(Clone, Debug, PartialEq)]
+pub enum CalcOutcome {
+    Ok { value: f64, plain: bool, number: Option<f64> },
+    Err { code: String, message: String },
+}
+
+fn calc_message(code: &str, pos: usize, text: &str, names: Option<&Lookup>) -> String {
+    use crate::i18n::t;
+    let p = (pos.saturating_add(1)).to_string();
+    if code == "name" {
+        let all: Vec<String> = names.map(|l| l.names.clone()).unwrap_or_default();
+        return match cc_m3d::variables::closest(text, &all) {
+            Some(near) => t("m3d.vars.err.name_near", &[("pos", &p), ("text", text), ("near", &near)]),
+            None => t("m3d.vars.err.name", &[("pos", &p), ("text", text)]),
+        };
+    }
+    if code == "broken" {
+        return t("m3d.vars.err.broken", &[("pos", &p), ("text", text)]);
+    }
+    t(&format!("calc.err.{code}"), &[("pos", &p), ("text", text)])
+}
+
+/// `calcLength(text, unit, names)` — None when the text holds no arithmetic and no variable name.
+pub fn calc_length(text: &str, unit: &str, names: Option<&Lookup>) -> Option<CalcOutcome> {
+    let s = replace_quotes(js::trim(text));
+    let eq = s.starts_with('=');
+    let use_names = names.is_some() || eq;
+    let has_name = names.is_some_and(|_| !names_in(&s).is_empty());
+    if !(eq || has_arithmetic(&s.to_lowercase()) || has_name) {
+        return None;
+    }
+    let plain_scale = unit_scale(unit);
+    let mut atom = |x: &str| length_atom_value(x, unit);
+    let mut name_fn = |id: &str| -> Option<NameValue> { names.and_then(|l| l.get(id)) };
+    let r = match use_names {
+        true => calc(&s, &mut atom, 500, 50, plain_scale, Some(&mut name_fn)),
+        false => calc(&s, &mut atom, 500, 50, plain_scale, None),
+    };
+    Some(match r {
+        CalcResult::Ok { value, unit: u, plain: _, number } => CalcOutcome::Ok { value, plain: !u, number },
+        CalcResult::Err { code, pos, text: t } => CalcOutcome::Err { message: calc_message(code, pos, &t, names), code: code.to_string() },
+    })
+}
+
+/// `parseLength(text, unit)` → metres, or None (with the open model's variables when given).
+pub fn parse_length_named(text: &str, unit: &str, names: Option<&Lookup>) -> Option<f64> {
+    if let Some(one) = parse_one_length(text, unit) {
+        return Some(one);
+    }
+    match calc_length(text, unit, names) {
+        Some(CalcOutcome::Ok { value, .. }) => Some(value),
+        _ => None,
+    }
+}
+
+/// `parseLength(text, unit)` → metres, or None.
+pub fn parse_length(text: &str, unit: &str) -> Option<f64> {
+    parse_length_named(text, unit, None)
+}
+
 fn split_list(s: &str) -> Vec<&str> {
     s.split([',', ';']).collect()
 }
 
-/// `parseValue(text, unit)`.
-pub fn parse_value(text: &str, unit: &str) -> Option<Value> {
-    let s = js::trim(text);
+/// `parseValue(text, unit)` with optional variable lookup.
+pub fn parse_value_named(text: &str, unit: &str, names: Option<&Lookup>) -> Option<Value> {
+    let mut s = js::trim(text).to_string();
+    let eq = s.starts_with('=');
+    if eq {
+        s = js::trim(s.get(1..).unwrap_or("")).to_string();
+    }
     if s.is_empty() {
         return None;
     }
@@ -188,38 +313,73 @@ pub fn parse_value(text: &str, unit: &str) -> Option<Value> {
     static A: OnceLock<Re> = OnceLock::new();
     static D: OnceLock<Re> = OnceLock::new();
     static NUM: OnceLock<Re> = OnceLock::new();
+    let refused = |parts: Vec<&str>| -> Option<Value> {
+        for x in parts {
+            if let Some(CalcOutcome::Err { code, message }) = calc_length(x, unit, names)
+                && (code == "name" || code == "broken")
+            {
+                return Some(Value::Error(message));
+            }
+        }
+        None
+    };
     let rp = re(&P, || Re::new(r"^([[<])\s*(.+?)\s*([\]>])$", false));
-    if let Some(m) = rp.exec(s) {
+    if let Some(m) = rp.exec(&s) {
         let inner = m.get(2).and_then(|x| x.clone()).unwrap_or_default();
-        let parts: Vec<Option<f64>> = split_list(&inner).into_iter().map(|x| parse_length(x, unit)).collect();
-        let [Some(a), Some(b), Some(c)] = parts.as_slice() else { return None };
+        let raw_parts = split_list(&inner);
+        let parts: Vec<Option<f64>> = raw_parts.iter().map(|x| parse_length_named(x, unit, names)).collect();
+        let [Some(a), Some(b), Some(c)] = parts.as_slice() else {
+            return refused(raw_parts);
+        };
         let p = [*a, *b, *c];
         return Some(if m.get(1).and_then(|x| x.as_deref()) == Some("[") { Value::Abs(p) } else { Value::Rel(p) });
     }
-    if let Some(m) = re(&S, || Re::new(r"^(\d{1,4})\s*s$", true)).exec(s) {
+    if let Some(m) = re(&S, || Re::new(r"^(\d{1,4})\s*s$", true)).exec(&s) {
         return Some(Value::Sides(num_of(&m, 1)));
     }
-    if let Some(m) = re(&A, || Re::new(r"^(?:(\d{1,4})\s*x|[*x]\s*(\d{1,4}))$", true)).exec(s) {
+    if let Some(m) = re(&A, || Re::new(r"^(?:(\d{1,4})\s*x|[*x]\s*(\d{1,4}))$", true)).exec(&s) {
         let n = if has(&m, 1) { num_of(&m, 1) } else { num_of(&m, 2) };
         return Some(Value::Array(n));
     }
-    if let Some(m) = re(&D, || Re::new(r"^/\s*(\d{1,4})$", false)).exec(s) {
+    if let Some(m) = re(&D, || Re::new(r"^/\s*(\d{1,4})$", false)).exec(&s) {
         return Some(Value::Divide(num_of(&m, 1)));
     }
     if s.contains([',', ';']) {
+        let raw_parts = split_list(&s);
         let vs: Vec<Option<f64>> =
-            split_list(s).into_iter().map(|x| if js::trim(x).is_empty() { None } else { parse_length(x, unit) }).collect();
+            raw_parts.iter().map(|x| if js::trim(x).is_empty() { None } else { parse_length_named(x, unit, names) }).collect();
         if vs.iter().any(Option::is_none) {
-            return None;
+            return refused(raw_parts);
         }
         return Some(Value::List(vs.into_iter().map(|x| x.unwrap_or(0.0)).collect()));
     }
-    let v = parse_length(s, unit);
-    let num = if re(&NUM, || Re::new(r"^[-+]?(\d+(\.\d*)?|\.\d+)$", false)).test(s) { Some(str_to_number(s)) } else { None };
+    let calc_text = if eq { format!("={s}") } else { s.clone() };
+    if let Some(c) = calc_length(&calc_text, unit, names) {
+        match c {
+            CalcOutcome::Err { message, .. } => return Some(Value::Error(message)),
+            CalcOutcome::Ok { value, plain, number } => {
+                let num = if plain { Some(number.unwrap_or(value / unit_scale(unit))) } else { None };
+                return Some(Value::Len { v: value, num });
+            }
+        }
+    }
+    let v = parse_length_named(&s, unit, names);
+    let num = if re(&NUM, || Re::new(r"^[-+]?(\d+(\.\d*)?|\.\d+)$", false)).test(&s) {
+        Some(str_to_number(&s))
+    } else if v.is_some() && s.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | ' ' | '/' | '-' | '+')) {
+        Some(v.unwrap_or(0.0) / unit_scale(unit))
+    } else {
+        None
+    };
     if let Some(v) = v {
         return Some(Value::Len { v, num });
     }
     num.map(Value::Num)
+}
+
+/// `parseValue(text, unit)`.
+pub fn parse_value(text: &str, unit: &str) -> Option<Value> {
+    parse_value_named(text, unit, None)
 }
 
 /// JS `parseFloat(text)`: the longest prefix (after leading white space) that reads as a decimal number, else NaN.

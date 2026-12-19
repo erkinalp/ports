@@ -106,6 +106,31 @@ impl TakeoffMode {
                 Ok(r) => self.commit_item(&id, o(vec![(field, json!(r))]), if field == "mat" { "undo.item.mat" } else { "undo.item.lab" }),
                 Err(e) => self.fail(e),
             },
+            "qty" | "given" => {
+                let x = text.replace(',', "");
+                let Ok(v) = x.trim().parse::<f64>() else { return self.fail(t("item.qty.err")) };
+                if !v.is_finite() || !(0.0..=1e12).contains(&v) {
+                    return self.fail(t("item.qty.err"));
+                }
+                let key = if field == "given" { "given" } else { "qty" };
+                self.commit_item(&id, o(vec![(key, json!(v))]), if field == "given" { "undo.item.qty" } else { "undo.item.qty" })
+            }
+            "area" => {
+                let x = text.trim();
+                let ok = x.is_empty() || (x.len() <= 40 && x.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-')));
+                if !ok {
+                    return self.fail(t("err.area.none"));
+                }
+                self.commit_item(&id, o(vec![("area", if x.is_empty() { Value::Null } else { json!(x) })]), "undo.item.area")
+            }
+            "note" => {
+                let x: String = text.trim().chars().take(400).collect();
+                self.commit_item(&id, o(vec![("note", if x.is_empty() { Value::Null } else { json!(x) })]), "undo.item.edit")
+            }
+            "temp" => match U::parse_temp(text, &self.temp_bare()) {
+                Ok(k) => self.commit_item(&id, o(vec![("tempK", json!(k))]), "undo.item.temp"),
+                Err(e) => self.fail(e),
+            },
             "csi" => {
                 let x = text.split_whitespace().collect::<Vec<_>>().join(" ");
                 if !x.is_empty() && !cc_takeoff::model::csi_ok(Some(&json!(x))) {
@@ -727,6 +752,42 @@ impl TakeoffMode {
             })
             .response
             .labelled_by(l.id);
+        // TK.5+: a typed quantity's own fields — the quantity, its bid area and where it came from (`fixedFields`)
+        if ty == "fixed" {
+            let qty = f(it.get("qty"));
+            let qty_text = if qty != 0.0 { cc_takeoff::jv::num_str((qty * 1e6).round() / 1e6) } else { "0".to_string() };
+            if let Some(v) = self.text_field(ui, "qty", &qty_text, &tf("item.f.qty", &[("unit", F::S(U::unit_label(&unit)))]), "") {
+                let _ = self.item_field("qty", &v);
+            }
+            let areas: Vec<Value> = self.tk.state.get("areas").and_then(Value::as_array).cloned().unwrap_or_default();
+            if !areas.is_empty() {
+                let cur = s(it.get("area"));
+                let cur_name = areas.iter().find(|a| s(a.get("id")) == cur).map_or_else(|| t("area.none"), |a| s(a.get("name")));
+                let l = ui.label(RichText::new(t("item.f.area")).small());
+                let mut pick = cur.clone();
+                egui::ComboBox::from_id_salt("tk_i_fixed_area")
+                    .selected_text(cur_name)
+                    .show_ui(ui, |ui| {
+                        if ui.selectable_label(cur.is_empty(), t("area.none")).clicked() {
+                            pick.clear();
+                        }
+                        for a in &areas {
+                            let id = s(a.get("id"));
+                            if ui.selectable_label(cur == id, s(a.get("name"))).clicked() {
+                                pick = id;
+                            }
+                        }
+                    })
+                    .response
+                    .labelled_by(l.id);
+                if pick != cur {
+                    let _ = self.item_field("area", &pick);
+                }
+            }
+            let origin = cc_takeoff::fixedqty::origin_text(it.get("origin"));
+            let note = if origin.is_empty() { t("item.typed.note") } else { origin };
+            ui.label(RichText::new(note).small().color(tok.text_dim));
+        }
         // second conditions
         ui.label(RichText::new(t("item.f.also")).small());
         let conds: Vec<Value> = it.get("conds").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -1207,6 +1268,51 @@ impl TakeoffMode {
     pub fn set_tool(&mut self, tool: &'static str) -> bool {
         self.end_paste(true);
         let sheet = self.cur_sheet.clone();
+        if tool == "path" {
+            // 0.8 SU.880: the sheet's own linework needs a sheet and a scale
+            if self.ft_per_unit(&sheet).is_none() {
+                self.message = t("tool.err.noscale");
+                return false;
+            }
+            self.cancel_draft();
+            self.path.clear_staged();
+            self.tool = "path";
+            self.message = t("help.path");
+            return true;
+        }
+        if self.tool == "path" {
+            self.path.clear_staged();
+        }
+        if tool == "cadgeom" {
+            // 0.7 TD.4: needs a drawing's sheet, a scale and a linear or area item
+            if self.geom_cad.is_none() {
+                self.message = t("cad.count.needs");
+                return false;
+            }
+            if self.ft_per_unit(&sheet).is_none() {
+                self.message = t("tool.err.noscale.measure");
+                return false;
+            }
+            let ok = self
+                .item
+                .as_deref()
+                .and_then(|i| self.tk.item(i))
+                .is_some_and(|it| cc_takeoff::cad_ui::GeomTool::kind_of(Some(it)).is_some());
+            if !ok {
+                self.message = t("cad.geom.item");
+                return false;
+            }
+            self.cancel_draft();
+            self.geom.clear();
+            self.geom_box = None;
+            self.tool = "cadgeom";
+            self.message = t("help.cadgeom");
+            return true;
+        }
+        if self.tool == "cadgeom" {
+            self.geom.clear();
+            self.geom_box = None;
+        }
         let kind = if tool == "draw" { self.item_type() } else { Some(tool.to_string()) };
         let Some(kind) = kind else {
             self.message = t("tool.err.item");
@@ -1259,6 +1365,53 @@ impl TakeoffMode {
                 self.message = t(&format!("tool.make.{ty}"));
                 false
             }
+        }
+    }
+
+    /// The Quantities table (`qty-ui.js` + `estimate-layout-ui.js`): By item is the office layout of the estimate and
+    /// By sheet the sheets' breakdown (each through the one table layout, `estimate_layout`/`sheet_layout`); the laid
+    /// lines are drawn with the headings, group/subtotal/total lines in bold.
+    pub fn qty_table(&self, ui: &mut egui::Ui, tok: &Tokens, q: &cc_takeoff::model::Quantities, id: &str) {
+        let state = &self.tk.state;
+        let laid = if self.qty_mode == "sheet" {
+            let rows = Value::Array(cc_takeoff::model::sheet_breakdown(state, q));
+            cc_takeoff::estimate_layout::sheet_layout(&rows, &|k| self.sheet_label(k), None).laid().clone()
+        } else {
+            let est = cc_takeoff::model::base_estimate(state).to_json();
+            cc_takeoff::estimate_layout::estimate_layout(state, &est, None).laid().clone()
+        };
+        let head = cc_takeoff::jv::arr(laid.get("head")).map(Vec::as_slice).unwrap_or(&[]);
+        let lines = cc_takeoff::jv::arr(laid.get("lines")).map(Vec::as_slice).unwrap_or(&[]);
+        if lines.is_empty() {
+            return;
+        }
+        egui::ScrollArea::horizontal().id_salt(format!("tk_qty_scroll_{id}")).show(ui, |ui| {
+            egui::Grid::new(format!("tk_qty_grid_{id}")).striped(true).show(ui, |ui| {
+                for h in head {
+                    ui.label(RichText::new(cc_takeoff::jv::to_string(Some(h))).strong().family(crate::theme::bold_family()));
+                }
+                ui.end_row();
+                for l in lines {
+                    let kind = cc_takeoff::jv::str(l.get("kind")).unwrap_or("");
+                    let cells = cc_takeoff::jv::arr(l.get("cells")).map(Vec::as_slice).unwrap_or(&[]);
+                    let bold = matches!(kind, "group" | "subtotal" | "total");
+                    for c in cells.iter().take(head.len()) {
+                        let txt = cc_takeoff::jv::to_string(Some(c));
+                        if bold {
+                            ui.label(RichText::new(txt).strong().family(crate::theme::bold_family()));
+                        } else {
+                            ui.label(txt);
+                        }
+                    }
+                    for _ in cells.len().min(head.len())..head.len() {
+                        ui.label("");
+                    }
+                    ui.end_row();
+                }
+            });
+        });
+        if let Some(note) = laid.get("note").and_then(Value::as_str).filter(|n| !n.is_empty()) {
+            ui.label(RichText::new(note).small().color(tok.text_dim));
         }
     }
 

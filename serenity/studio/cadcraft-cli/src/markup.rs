@@ -178,6 +178,7 @@ pub fn write_opts(v: &Value) -> WriteOpts {
             .unwrap_or_default(),
         labels: v.get("labels").and_then(Value::as_array).cloned(),
         flatten,
+        records: v.get("records").and_then(Value::as_str).map(str::to_string),
         layers: v
             .get("layers")
             .and_then(Value::as_array)

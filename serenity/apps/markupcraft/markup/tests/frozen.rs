@@ -447,7 +447,7 @@ fn clipboard() {
 }
 
 fn sheet_ref() -> SheetRef {
-    SheetRef { title: "K-101".into(), file: "kitchen-plan-sheet.pdf".into(), page: Some(Cell::N(1.0)) }
+    SheetRef { title: "K-101".into(), file: "kitchen-plan-sheet.pdf".into(), page: Some(Cell::N(1.0)), ..Default::default() }
 }
 
 #[test]
@@ -722,9 +722,9 @@ fn summary_workbook() {
     let refs: Vec<&Markup> = ms.iter().collect();
     let sheet_of = |m: &Markup| {
         Some(if m.sheet.as_deref() == Some("S:0") {
-            SheetRef { title: "A-101 — Plan".into(), file: "set.pdf".into(), page: Some(Cell::N(1.0)) }
+            SheetRef { title: "A-101 — Plan".into(), file: "set.pdf".into(), page: Some(Cell::N(1.0)), ..Default::default() }
         } else {
-            SheetRef { title: "A-102 — Details".into(), file: "set.pdf".into(), page: Some(Cell::N(2.0)) }
+            SheetRef { title: "A-102 — Details".into(), file: "set.pdf".into(), page: Some(Cell::N(2.0)), ..Default::default() }
         })
     };
     let measure_of = |m: &Markup| if m.kind == "measure" { "12'-0\"".to_string() } else { String::new() };

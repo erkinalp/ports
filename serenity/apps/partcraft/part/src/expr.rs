@@ -67,6 +67,8 @@ pub enum Ast {
     Var { name: String, pos: usize },
     Neg(Box<Ast>),
     Cmp { op: &'static str, a: Box<Ast>, b: Box<Ast> },
+    Logic { op: &'static str, a: Box<Ast>, b: Box<Ast> },
+    Not(Box<Ast>),
     Bin { op: &'static str, a: Box<Ast>, b: Box<Ast>, pos: Option<usize> },
     Call { name: String, args: Vec<Ast>, pos: usize },
 }
@@ -85,6 +87,8 @@ impl Ast {
             Ast::Var { name, pos } => jv::obj(vec![("k", "var".into()), ("name", name.as_str().into()), ("pos", jv::unum(*pos))]),
             Ast::Neg(a) => jv::obj(vec![("k", "neg".into()), ("a", a.to_json())]),
             Ast::Cmp { op, a, b } => jv::obj(vec![("k", "cmp".into()), ("op", (*op).into()), ("a", a.to_json()), ("b", b.to_json())]),
+            Ast::Logic { op, a, b } => jv::obj(vec![("k", "logic".into()), ("op", (*op).into()), ("a", a.to_json()), ("b", b.to_json())]),
+            Ast::Not(a) => jv::obj(vec![("k", "not".into()), ("a", a.to_json())]),
             Ast::Bin { op, a, b, pos } => {
                 let mut o = jv::obj(vec![("k", "bin".into()), ("op", (*op).into()), ("a", a.to_json()), ("b", b.to_json())]);
                 if let Some(p) = pos {
@@ -336,7 +340,47 @@ impl Parser<'_> {
         }
         Ok(())
     }
+    /// A name in operator position: `and`, `or`, `not` are read as words of the language only where a name could
+    /// not stand (0.14 MW.145), so a parameter may still be called `or`.
+    fn word(&self, w: &str) -> bool {
+        matches!(&self.peek().t, TokT::Id(s) if s == w)
+    }
     fn cond(&mut self) -> Result<Ast, ExprError> {
+        let mut n = self.both()?;
+        while self.word("or") {
+            self.i = self.i.saturating_add(1);
+            let b = self.both()?;
+            n = Ast::Logic { op: "or", a: Box::new(n), b: Box::new(b) };
+        }
+        Ok(n)
+    }
+    fn both(&mut self) -> Result<Ast, ExprError> {
+        let mut n = self.negate()?;
+        while self.word("and") {
+            self.i = self.i.saturating_add(1);
+            let b = self.negate()?;
+            n = Ast::Logic { op: "and", a: Box::new(n), b: Box::new(b) };
+        }
+        Ok(n)
+    }
+    fn negate(&mut self) -> Result<Ast, ExprError> {
+        let next = self.tk.get(self.i.saturating_add(1));
+        let next_ok = next.is_some_and(|t| match &t.t {
+            TokT::Num(_) => true,
+            TokT::Op("(") => true,
+            TokT::Id(v) => v != "and" && v != "or",
+            _ => false,
+        });
+        if !self.word("not") || !next_ok {
+            return self.compare();
+        }
+        self.i = self.i.saturating_add(1);
+        self.deeper()?;
+        let r = self.negate();
+        self.depth = self.depth.saturating_sub(1);
+        Ok(Ast::Not(Box::new(r?)))
+    }
+    fn compare(&mut self) -> Result<Ast, ExprError> {
         let a = self.sum()?;
         if let TokT::Op(op @ ("<" | "<=" | ">" | ">=" | "==" | "!=")) = self.peek().t {
             self.i = self.i.saturating_add(1);
@@ -612,6 +656,29 @@ fn ev(n: &Ast, values: &dyn Values) -> Result<f64, ExprError> {
             _ => return Err(ExprError::at(t("expr.has_no_value", &[("name", F::S(name.clone()))]), *pos)),
         },
         Ast::Neg(a) => -ev(a, values)?,
+        Ast::Not(a) => {
+            if ev(a, values)? == 0.0 {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        Ast::Logic { op, a, b } => {
+            // the side that cannot change the answer is not worked out
+            let av = ev(a, values)?;
+            if *op == "or" {
+                if av != 0.0 {
+                    return Ok(1.0);
+                }
+                if ev(b, values)? != 0.0 { 1.0 } else { 0.0 }
+            } else if av == 0.0 {
+                0.0
+            } else if ev(b, values)? != 0.0 {
+                1.0
+            } else {
+                0.0
+            }
+        }
         Ast::Cmp { op, a, b } => {
             let a = ev(a, values)?;
             let b = ev(b, values)?;
@@ -780,8 +847,49 @@ pub fn solve_for(ast: &Ast, values: &[(String, f64)], name: &str, target: f64, t
     Err(t("expr.no_value_gives", &[("name", F::from(name)), ("target", F::S(format_number(target)))]))
 }
 
+/// The positions of every variable named `name` in an ast (the `walk` of `renameIn`).
+fn collect_var_pos(n: &Ast, name: &str, at: &mut Vec<usize>) {
+    match n {
+        Ast::Var { name: v, pos } if v == name => at.push(*pos),
+        Ast::Neg(a) | Ast::Not(a) => collect_var_pos(a, name, at),
+        Ast::Cmp { a, b, .. } | Ast::Logic { a, b, .. } | Ast::Bin { a, b, .. } => {
+            collect_var_pos(a, name, at);
+            collect_var_pos(b, name, at);
+        }
+        Ast::Call { args, .. } => {
+            for a in args {
+                collect_var_pos(a, name, at);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// `renameIn(src, from, to)`: whole names only, never a unit right after a number.
 pub fn rename_in(src: &str, from: &str, to: &str) -> String {
+    // a parameter called and / or / not: only the places that read it as a name change, never the words of the language
+    if matches!(from, "and" | "or" | "not")
+        && let Ok(p) = parse(src, None)
+    {
+        let mut at: Vec<usize> = Vec::new();
+        collect_var_pos(&p.ast, from, &mut at);
+        let mut units: Vec<u16> = src.encode_utf16().collect();
+        let from_len = from.encode_utf16().count();
+        let to_units: Vec<u16> = to.encode_utf16().collect();
+        at.sort_unstable();
+        at.dedup();
+        for i in at.into_iter().rev() {
+            let end = i.saturating_add(from_len);
+            if end <= units.len() {
+                let mut next: Vec<u16> = Vec::with_capacity(units.len().saturating_add(to_units.len()));
+                next.extend_from_slice(units.get(..i).unwrap_or(&[]));
+                next.extend_from_slice(&to_units);
+                next.extend_from_slice(units.get(end..).unwrap_or(&[]));
+                units = next;
+            }
+        }
+        return String::from_utf16_lossy(&units);
+    }
     let chars: Vec<char> = src.chars().collect();
     let mut out = String::with_capacity(src.len());
     let mut i = 0usize;
@@ -832,6 +940,47 @@ mod tests {
         assert_eq!(rename_in("w*2 + 25mm + width", "w", "x"), "x*2 + 25mm + width");
         assert_eq!(rename_in("2m + m", "m", "q"), "2m + q");
     }
+    #[test]
+    fn logic_words_join_conditions() {
+        let v: Vec<(String, f64)> =
+            vec![("len".into(), 1200.0), ("finish".into(), 2.0), ("or".into(), 10.0), ("and".into(), 2.0), ("not".into(), 1.0)];
+        let val = |src: &str| compute(src, &v).map(|r| r.0);
+        assert_eq!(val("len < 100 or len > 2000"), Ok(0.0));
+        assert_eq!(val("len < 100 or len > 1000"), Ok(1.0));
+        assert_eq!(val("finish == 2 and len > 1000"), Ok(1.0));
+        assert_eq!(val("finish == 1 and len > 1000"), Ok(0.0));
+        assert_eq!(val("not (finish == 1 or finish == 3)"), Ok(1.0));
+        assert_eq!(val("not finish"), Ok(0.0));
+        assert_eq!(val("not not finish"), Ok(1.0));
+        assert_eq!(val("0 or 1 and 0"), Ok(0.0));
+        assert_eq!(val("1 or 1 and 0"), Ok(1.0));
+        assert_eq!(val("not 0 and 0"), Ok(0.0));
+        assert_eq!(val("len >= 1200 and len <= 1200 and len != 5"), Ok(1.0));
+        // the side that cannot change the answer is not worked out
+        assert_eq!(val("0 and 1/0"), Ok(0.0));
+        assert_eq!(val("1 or 1/0"), Ok(1.0));
+        assert_eq!(val("if(finish == 2 and len > 1, 5, 7)"), Ok(5.0));
+        // parameters called and / or / not keep working
+        let nv = |src: &str, xs: &[(&str, f64)]| {
+            let vs: Vec<(String, f64)> = xs.iter().map(|(k, x)| ((*k).to_string(), *x)).collect();
+            compute(src, &vs).map(|r| r.0)
+        };
+        assert_eq!(nv("or - 2", &[("or", 10.0)]), Ok(8.0));
+        assert_eq!(nv("and*or + not", &[("and", 2.0), ("or", 3.0), ("not", 1.0)]), Ok(7.0));
+        assert_eq!(nv("not - 1", &[("not", 5.0)]), Ok(4.0));
+        assert_eq!(nv("or > 5 and and < 5", &[("or", 10.0), ("and", 2.0)]), Ok(1.0));
+        assert_eq!(nv("not and or", &[("not", 1.0), ("and", 2.0), ("or", 1.0)]), Ok(1.0));
+        assert!(val("a or").is_err());
+        assert!(val("and 1").is_err());
+        assert!(val("1 < 2 < 3").is_err());
+        assert_eq!(
+            parse("a and not b or c", None).map(|p| p.uses).unwrap_or_default(),
+            vec!["a".to_string(), "b".to_string(), "c".to_string()]
+        );
+        assert_eq!(rename_in("or > 5 or or < 1", "or", "outer"), "outer > 5 or outer < 1");
+        assert_eq!(rename_in("len > 5 or wid < 1", "len", "length"), "length > 5 or wid < 1");
+    }
+
     #[test]
     fn deep_nesting_is_refused_without_overflow() {
         let s = format!("{}1{}", "(".repeat(150), ")".repeat(150));

@@ -4,6 +4,2362 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-18 — 0.14 suite integration
+
+- **Suite merge.** The seven 0.14 app branches now meet on `feat/fp-suite-0.14`; shared docs/catalogs were unioned, the
+  MarkupCraft-only shared UI state was renamed to keep it distinct from TakeoffCraft's, and the integration is recorded
+  in `docs/suite-0.14.md`. Merge commits: TakeoffCraft `2550774d`; ModelCraft `f030e5cf`; BimCraft `da532fd6`;
+  CivilCraft `d78f5900`; DetailCraft `21cfc33d`; PartCraft `a16ad582`. The shared-state tidy is `2ac9b164`.
+  The MarkupCraft+TakeoffCraft UI check passed; the seven-app UI check currently hits rustc's stack limit on this box
+  (32/40/60 GiB attempts aborted with no type errors reported).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class edits routed on arrival
+
+- **Class edits routed on arrival (FP14.markupcraft.211).** `MkAdapter::apply` drops plain ops in a class room, skips own
+  kept edits/inverses, applies kept class ops, and sends foreign class ops through `inbound_wire`; the ordinary session
+  drops class ops and applies plain ops; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: live class-op dispatch
+
+- **Live class-op dispatch (FP14.markupcraft.210).** `MkAdapter::apply` detects `cls` ops in the incoming stream, finds
+  the sender's presence/name from the session (room client for `'s'`, host for `'t'`), and routes them through
+  `inbound_wire` instead of the ordinary op applier; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class inbound ops
+
+- **Class inbound ops (FP14.markupcraft.209).** `apply_ops` applies a shared ops list; `inbound_wire` opens the teacher's
+  or student's sealed payload via `foreign_route`, ingests it into the class store, applies the ops when looking in and
+  handles the help message; lib check clean. Open: calling it from the live remote op stream.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: sealed class steps in the stream
+
+- **Sealed class steps in the stream (FP14.markupcraft.208).** `MkLive::local_steps` routes local steps through
+  `sealed_step` on the Share path (other side's presence gives the room key) and emits the forward/inverse class ops;
+  other routes stay ordinary. The live panel keeps `me`/`session`; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: sealed class steps
+
+- **Sealed class steps (FP14.markupcraft.207).** The class UI keeps `me` and `SealedEdits`; `sealed_step` wraps one local
+  change and its inverse as sealed `'O'` ops under the Share route; the live panel sets `me` each frame; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class 1 s tick gate
+
+- **Class 1 s tick gate (FP14.markupcraft.206).** `markupclass::tick_class` gates to one second, runs `tick_plan` and
+  turns a welcomed non-host seeing the host's marker into pending with a fresh key pair; the live panel calls it each
+  frame; lib check clean. Open: class ops/stash/thumb sending.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class tick helper
+
+- **Class tick helper (FP14.markupcraft.205).** `markupclass::class_tick` exposes the 1 s tick decisions from the class
+  UI state; lib check clean. Open: live-session timer wiring.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class sealed wire helpers
+
+- **Class sealed wire helpers (FP14.markupcraft.204).** `random_bytes`, `seal_json`/`open_json` (msgpack + XChaCha20-Poly1305),
+  `seal_wire` and `open_wire` build/open a class op with the room key; lib check clean. Open: sending in the live stream.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Back restores own file
+
+- **Back restores own file (FP14.markupcraft.203).** Look in saves the teacher's own store snapshot; Back re-applies it
+  through `apply_copy` before leaving the room; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class Look-in applies the copy
+
+- **Class Look-in applies the copy (FP14.markupcraft.202).** `markuplive::apply_copy` unpacks the student's Markup
+  snapshot (format check, undo/redo cleared, version bumped) and replays the kept ops; the panel's Look in calls it and
+  only then marks the room looked in; lib check clean. Open: Back restoring the teacher's own file.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class Look-in checks the copy
+
+- **Class Look-in checks the copy (FP14.markupcraft.201).** The panel's Look in now refuses a too-big or not-yet-arrived
+  copy with the message and only then sets the looked-in room; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: presence body fields
+
+- **Presence body fields (FP14.markupcraft.200).** `MkLive::presence` adds `sel` (empty for now), `cmd`, the `vw` view
+  body from `follow_mine` when the view size is known, and `ld = 0`; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: presence carries class fields
+
+- **Presence with class fields (FP14.markupcraft.199).** `MkLive::presence` now returns `{sp, cur}` and, when the class
+  controller says it changed, `{cls, cr}`; lib check clean. Open: class ops/sealing in the live stream.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room keys and presence
+
+- **Class-room keys and presence (FP14.markupcraft.198).** `live_classroom::random_key_pair`; the class panel generates
+  the key pair on Start, keeps `pk`/`cr`/`last_cls`, and `class_presence` builds `{cls, cr}` when the presence must be
+  sent; lib check clean. Open: sealing wire ops/live-session send.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room panel thumbnails
+
+- **Class-room panel thumbnails (FP14.markupcraft.197).** The class panel decodes the student thumbnails (PNG/JPEG)
+  into a per-room texture cache and draws them in the 96×60 card box, with a grey placeholder when absent; lib check
+  clean. WebP still needs the image crate's webp feature.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class controller test
+
+- **Class controller test (FP14.markupcraft.196).** A live_classroom test covers start/end/pending/accept/leave and a
+  look-in without a copy (8 live_classroom tests pass).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room controller state
+
+- **Class-room controller state (FP14.markupcraft.195).** `ClassCtl` implements the controller's mode transitions
+  (start/end/pending/accept/leave/look-in/back/help on-off/publish); lib check clean. Open: live-session wiring.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: adopt private notes UI
+
+- **Adopt private notes UI (FP14.markupcraft.194).** The Notes panel can adopt the filed blobs under its uid through
+  `notes::adopt_from_host` and add the opened private markups in one undo step; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: file private notes
+
+- **File private notes (FP14.markupcraft.193).** The Notes panel can file the sealed private-note blobs with the host
+  store under a uid through `notes::pack_for_host`; lib check clean. Open: IndexedDB host binding/persistence.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: seal private notes UI
+
+- **Seal private notes UI (FP14.markupcraft.192).** When the notes keychain is open the Notes panel can seal the
+  private notes through `notes::pack_notes`, keeping the blob/status; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room panel model test
+
+- **Class-room panel model test (FP14.markupcraft.191).** A live_classroom test covers toggle visibility/text, card bits
+  and Look-in enablement (7 live_classroom tests pass).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: private-notes passphrase UI
+
+- **Private-notes passphrase UI (FP14.markupcraft.190).** The Notes panel gains a keychain passphrase field, remember
+  switch, Unlock/Lock and status; lib check clean. Open: sealing notes through the UI and persistence.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: split-view state
+
+- **Split-view state (FP14.markupcraft.189).** `PdfView` keeps the `viewports::Split` state and `markup.split
+  single|four|pane:<i>` drives it; lib check clean. Open: stage painting of the extra panes.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room payload builders
+
+- **Class-room payload builders (FP14.markupcraft.188).** `snap_payloads`, `big_payload`, `thumb_payload`, `help_payload`
+  port the sealed S/B/T/H shapes; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room panel wired
+
+- **Class-room panel wired (FP14.markupcraft.187).** `UiApp` gains `class_ui`; `markupclass::live_panel` builds the
+  roster from the live session, draws the panel and applies Start/End/LookIn/Follow/Help/Back/Leave; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room panel widget
+
+- **Class-room panel widget (FP14.markupcraft.186).** `markupclass.rs` draws the toggle, bar, Start screen and teacher
+  roster cards, returning a `ClassAct`; lib check clean. Open: calling it from the live session/controller.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room panel model
+
+- **Class-room panel model (FP14.markupcraft.185).** `cr_word`, `toggle_shown`, `toggle_text`, `banner_text`, `card_bits`,
+  `card_actions`, `card_can_look` port the panel's words/visibility/card state; lib check clean. Open: egui panel.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: follow tracker test
+
+- **Follow tracker test (FP14.markupcraft.184).** A live_follow test covers leader detection, follow/stop and a missing
+  followed peer stopping the tracker (1 test).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: issues history shell
+
+- **Issues history shell (FP14.markupcraft.183).** The Issues history is loaded from the open PDF's
+  `/MarkupCraftShell.issues` and written back into the shell before `save_marked`/`save_files`; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room upkeep tick
+
+- **Class-room upkeep tick (FP14.markupcraft.182).** `TICK_EVERY`, `TickPlan`, `tick_plan`, `peer_join_publish`,
+  `welcome_snapshot` port the 1 s tick's decisions; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room presence/snapshot cadence
+
+- **Class-room presence/snapshot cadence (FP14.markupcraft.181).** `presence_cls`, `publish_needed`, `maybe_snapshot`,
+  `SnapshotPlan`/`snapshot_plan` port the timer-facing decisions; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room snapshot inflate
+
+- **Class-room snapshot inflate (FP14.markupcraft.180).** `live_classroom::finish_snapshot` inflates a deflate snapshot
+  (512 MB cap) and takes it as the copy; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room sealed edits
+
+- **Class-room sealed edits (FP14.markupcraft.179).** `live_classroom::SealedEdits` keeps x/ops/inv, drops the oldest
+  beyond `MAX_KEEP`, and numbers the student/teacher payloads; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room route decisions
+
+- **Class-room route decisions (FP14.markupcraft.178).** `live_classroom::{RouteDecision, route_mode, shared_c,
+  shared_dir, help_active}` port the controller's routing helpers; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room foreign routing
+
+- **Class-room foreign routing (FP14.markupcraft.177).** `live_classroom::{MAX_KEEP, Foreign, foreign_route}` route
+  `'s'`/`'t'` class ops by mode and direction; lib check clean. Open: controller/panel.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room ingest
+
+- **Class-room ingest (FP14.markupcraft.176).** `live_classroom::Ingest`/`ingest` make the teacher's O/S/T/B decisions
+  after a student's payload opens; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room wrapper helpers
+
+- **Class-room wrapper helpers (FP14.markupcraft.175).** `live_classroom::{is_own, validate_ops}` port the wrapper's
+  own-edit check and class-op validation; lib check clean. Open: controller/panel.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room room-key helpers
+
+- **Class-room room-key helpers (FP14.markupcraft.174).** `live_classroom::{hex, unhex, room_key}` port the room-key
+  selection from the other side's `cls.pk`; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: follow chip
+
+- **Follow chip (FP14.markupcraft.173).** `markupfollow::PdfView::follow_chip` draws the Follow/Stop chip at the sheet
+  view's top-left in the person's colour; `UiApp` calls it after the follow tick; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room roster helpers
+
+- **Class-room roster helpers (FP14.markupcraft.172).** `live_classroom::{others_of, roster, StudentRow, counts,
+  can_start}` port the teacher's roster/count/start preconditions; a live_classroom test passes (6 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: live follow/stop buttons
+
+- **Live follow/stop buttons (FP14.markupcraft.171).** `LiveView` gains follow methods; the Live window's MarkupCraft
+  people rows carry Follow/Stop; `MkLive` drives `PdfView.follow`; lib check clean. Open: the follow chip.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: follow view/tick
+
+- **Follow view/tick (FP14.markupcraft.170).** `markupfollow.rs` implements `FollowView` for the Markup sheet view
+  (`follow_mine`, `follow_step2d`, `follow_go_space`, space label) and `PdfView::follow_tick`; `UiApp` ticks it from the
+  live peers/presence after drawing the sheet; lib check clean. Open: follow/stop buttons and chip.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: follow tracker engine
+
+- **Follow tracker engine (FP14.markupcraft.169).** `live_follow::{FollowView, FollowNote, FollowTracker}` port
+  `attachFollow`'s track tick (leader, exit, space, same-view, expect stop, up to six moves); lib check clean. Open: the
+  app's FollowView and follow buttons/timers.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: shell preserved on save
+
+- **Shell preserved on save (FP14.markupcraft.168).** `PdfFile` keeps the `/MarkupCraftShell` Info extras read on open
+  and passes them to `WriteOpts.shell` when saving; lib check clean. Open: wiring calc/reasons/issues UI to the shell.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: MarkupCraftShell persistence
+
+- **MarkupCraftShell persistence (FP14.markupcraft.167).** `/MarkupCraftShell` is read from the PDF Info dictionary into
+  `Record::shell` and written back from `WriteOpts::shell` (removed when None); a shell_pdf test passes. Open: app UI
+  wiring of calc/reasons/issues to the shell.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: onUnitsChange propagation
+
+- **onUnitsChange propagation (FP14.markupcraft.166).** After a Units change, the calibration unit falls back to the
+  starred default length unit when the current one is no longer offered; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: live people presence line
+
+- **Live people presence line (FP14.markupcraft.165).** The Live window's people section for MarkupCraft now builds
+  `person_rows` from peers/presence and shows each person's `person_line` under their name; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: content-clip helpers
+
+- **Content-clip helpers (FP14.markupcraft.164).** `content_clip::clean_content_clip` and `paste_content` port the
+  untrusted clip check and the pasted `add` item's affine placement; a content_clip test passes. Open: `copyContent` /
+  `isolateState` over base-edit.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: adopt-from-host notes
+
+- **Adopt-from-host notes (FP14.markupcraft.163).** `notes::adopt_from_host` reads the filed blobs under a uid and opens
+  what this keychain can; a ninth notes test passes.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: OCR offline extra files
+
+- **OCR offline extra files (FP14.markupcraft.162).** `ocr::offline_extra` returns the English + interface-language
+  tessdata files to keep offline; a third OCR test passes.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: OCR language memory
+
+- **OCR language memory (FP14.markupcraft.161).** `ocr::remembered_langs`/`remember_langs`/`OCR_LS_KEY` port the
+  `markupcraft.ocr` localStorage language memory; a second OCR test passes.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: shell lesson probes
+
+- **Shell lesson probes (FP14.markupcraft.160).** `shell_mount::probe` answers the first-review lesson's four probes
+  (note/cloud/reply/saved) from the markups; a shell_mount test passes. Open: mounting the seven shell modules.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: camera marks piping
+
+- **Camera marks piping (FP14.markupcraft.159).** `live_presence::camera_marks` turns the other people's presence into the
+  `{c,name,colour,at,dir,line}` rows `draw_cameras` draws, via `camera_mark`; lib check clean. Open: call it from a 3D
+  view.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: camera glyph drawing
+
+- **Camera glyph drawing (FP14.markupcraft.158).** `presenceoverlay::draw_cameras` draws each mark's lens line, rotated
+  box/lens and clamped name label for a 3D view; lib check clean. Open: cameraMark→glyph piping from a 3D view.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: camera glyph geometry
+
+- **Camera glyph geometry (FP14.markupcraft.157).** `live_presence::camera_glyph` builds the rotated box/lens/line glyph
+  used by the 3D presence overlay; a fourteenth live_presence test passes.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: live presence overlay
+
+- **Live presence overlay (FP14.markupcraft.156).** `UiApp` gains the eased `OverlayState`; the Markup sheet view builds
+  presence rows/peers from the live session, projects them through `PdfView::page_at`, eases pointers and draws them with
+  `presenceoverlay::draw_presence` (which now takes the view origin and falls back to already-projected points); lib
+  check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Select drag shape
+
+- **Select drag shape (FP14.markupcraft.155).** `selDrag` now selects by ellipse or freehand lasso (as well as the
+  default rectangle), checking each markup's bounds centre against the dragged shape; lib check clean. Open: exact
+  painted geometry/fence modes.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: page contrast rendering
+
+- **Page contrast rendering (FP14.markupcraft.154).** The Settings page contrast (stronger/strongest) now filters the
+  rendered page texture with the CSS contrast/brightness values; changing a setting invalidates the texture; lib check
+  clean (view only, saved files untouched).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: people-list who/follow words
+
+- **People-list who/follow words (FP14.markupcraft.153).** `live_presence::person_who` (You/cleaned name/someone, host
+  suffix) and `person_follow_label` (Follow/Stop following); a thirteenth live_presence test passes.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: paste-at setting behavior
+
+- **Paste-at setting behavior (FP14.markupcraft.152).** Ctrl+V now uses the pointer only when Settings › Paste is "At the
+  pointer", pasting beside the copy when "Beside the copy"; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: form appearance refresh flag
+
+- **Form appearance refresh flag (FP14.markupcraft.151).** `fill_form` clears stale `/AP` entries on text/choice widgets,
+  sets check/radio appearance states and sets the AcroForm `/NeedAppearances` flag so readers draw filled values; the
+  form tests pass (2 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: notes host store packing
+
+- **Notes host store packing (FP14.markupcraft.150).** `notes::NotesHost`/`HostPacked` and `pack_for_host` file the
+  private-note blobs under a uid and return note markups/sealed blobs, matching `notes-ui.js` `packFor`; an eighth notes
+  test passes.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Forms panel editing
+
+- **Forms panel editing (FP14.markupcraft.149).** Each field in the Forms panel has an editable value box and a Fill button
+  that writes the value through `forms_write::fill_form_bytes`; lib check clean. Open: appearance refresh/flatten.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: clean-pen command
+
+- **Clean-pen command (FP14.markupcraft.148).** `markup.penclean` cleans the selected pens (or the open sheet's pens) through
+  `Store::clean_pen_markups` in one undo step and selects the new precise markups; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: PDF outline/page-link writer
+
+- **PDF outline/page-link writer (FP14.markupcraft.147).** `cc_io_markup::outline_pdf` writes the `/Outlines` object graph
+  from `report_outline::write_outline_plan` and registers Link annotations from `add_page_link` into a `LibDoc`; a test
+  passes. Open: app command/page wiring.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: presence overlay drawing
+
+- **Presence overlay drawing (FP14.markupcraft.146).** `presenceoverlay.rs` draws the dashed selection boxes, arrow and
+  clamped name labels at eased points, and the away rows at the top right; lib check clean. Open: calling it from the
+  view that holds live presence/cameras.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: presence overlay geometry
+
+- **Presence overlay geometry (FP14.markupcraft.145).** `live_presence::{presence_arrow, label_place, camera_label_x}`
+  port the arrow polygon, clamped label placement and camera name side; a twelfth live_presence test passes.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: clean-pen model loop
+
+- **Clean-pen model loop (FP14.markupcraft.144).** `Store::clean_pen_markups` replaces the cleanable pen markups with
+  their precise `add` fields in one undo step, as `clipboard-ui.js`'s cleanPenMarkups does; a pen_clean test passes (2 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: addon job rules
+
+- **Addon job rules (FP14.markupcraft.143).** `addon_job.rs` ports the worker's progress clamp/50 ms throttle, error
+  code (`job_failed`/`cancelled`), 500-character message cut and Stop flag; an addon_job test passes.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: form fill command
+
+- **Form fill command (FP14.markupcraft.142).** `markup.forms fill:NAME=VALUE` fills the current file's field through
+  `forms_write::fill_form_bytes` and keeps the new bytes; lib check clean. Open: the in-panel edit fields and appearance
+  refresh/flatten.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: form value writer
+
+- **Form value writer (FP14.markupcraft.141).** `cc_io_markup::forms_write::fill_form`/`fill_form_bytes` set text,
+  check, radio and drop-down/list `/V` values by fully qualified field name (returning filled/failed); two form-reader
+  tests pass. Open: appearance refresh/flatten and wiring the Forms panel's edit action.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Forms panel
+
+- **Forms panel (FP14.markupcraft.140).** `markupforms.rs` lists the current file's AcroForm fields (name, type, value,
+  widget count) read through `cc_io_markup::forms_read`; `markup.forms open|close|toggle`; lib check clean. Open: field
+  editing (fill_form).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: PDF AcroForm reader
+
+- **PDF AcroForm reader (FP14.markupcraft.139).** `cc_io_markup::forms_read` reads the AcroForm field tree (names, types,
+  flags, values, options, widgets with page/rect/appearance/on-state, byWidget) as `forms.js` `readForm` does; a test
+  passes. Open: `fill_form` and form-ui.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: threeFollow camera helpers
+
+- **threeFollow camera helpers (FP14.markupcraft.138).** `live_follow::three_follow_snap`/`three_follow_apply` port the 3D
+  view body's snap/apply (eye/target, up, orthographic zoom or perspective fov); an eleventh live_presence test passes.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: applySketch model loop
+
+- **applySketch model loop (FP14.markupcraft.137).** `Store::apply_sketch` adds the processed sketch entities under a base
+  in one undo step, as `stroke-clean.js`'s `applySketch` does; a sketch test passes (2 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Pages dialog
+
+- **Pages dialog (FP14.markupcraft.136).** `markuppages.rs` lists every open page with its paper size name, dimensions and
+  orientation, grouped by size with odd groups marked; `markup.pagesizes open|close|toggle`. The existing
+  `markup.pages` selection command is unchanged; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Settings applied to new styles
+
+- **Settings applied to new styles (FP14.markupcraft.135).** `MarkupTools::style_for` now applies the Settings mark color
+  and line-weight scale to color-bearing tools (rounding to 0.25) like `baseStyle`; a tool test is added, lib check
+  clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Settings dialog
+
+- **Settings dialog (FP14.markupcraft.134).** `markupoptions.rs` shows the Settings › MarkupCraft fields (mark colour,
+  line weight, paste place, Select drag shape, contrast, page mode) with `markup.settings open|close|toggle`, and the
+  tool prefs persist/read them; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Notes panel
+
+- **Notes panel (FP14.markupcraft.133).** `markupnotes.rs` lists the open set's note/private markups with their sheet and
+  scope, a Show notes switch and close; `markup.notes open|close|toggle|shown:on|off`; lib check clean. Open: the
+  passphrase/keychain dialogs, private-note lock/unlock and pasteboard.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: autosave document state
+
+- **Autosave document state (FP14.markupcraft.132).** `autosave::MarkupDoc` holds the doc state, journal, meta, base/rec
+  with `changed`/`save`/`rename`/`clean`/`close`; a twenty-first autosave test passes (21 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: writeJournal driver
+
+- **writeJournal driver (FP14.markupcraft.131).** `put_big`/`put_big_with`/`get_big`/`del_big`/`del_record_data`/`del_record`
+  and `write_journal` over `Store`: base or delta choice, split payloads, index moved before old data is removed, chunks
+  committed last; a twentieth autosave test passes (20 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: journal record bookkeeping
+
+- **Journal record bookkeeping (FP14.markupcraft.130).** `JOURNAL_SUFFIX`/`JOURNAL_FORMAT`, `journal_base_record`,
+  `journal_delta_record`, `journal_base_written` and `journal_delta_written` port writeJournal's index records and base
+  state; a nineteenth autosave test passes (19 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: author name cleaner
+
+- **Author name cleaner (FP14.markupcraft.129).** `markupsettings::clean_author_name` port `useAccount`/the name box's
+  control-strip, trim and 80-character limit; a second markupsettings test passes (2 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: note adoption remainders
+
+- **Note adoption remainders (FP14.markupcraft.128).** `notes::adopt_lists` opens the file's sealed/store blobs that this
+  keychain can, returns the private markups and keeps the unopened blobs untouched; a seventh notes test passes
+  (7 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: Settings model
+
+- **Settings clean/defaults (FP14.markupcraft.127).** `markupsettings.rs` ports `SET_DEFAULTS`/`cleanSettings` plus the
+  CONTRAST/WEIGHTS maps and `contrast_css`/`weight_scale`; a test passes. Open: the Settings dialog DOM/fields.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: project bundle open
+
+- **Project bundle open (FP14.markupcraft.126).** Opening a `.ccbundle`/`.ccbundle.zip` in MarkupCraft expands it through
+  `bundle_plan::expand_bundles` (MarkupCraft takes PDF plan sets) and opens the extracted files; a bundle with no plan
+  set or a failed bundle reports a message; lib check clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: people-list row line
+
+- **People-list row line (FP14.markupcraft.125).** `live_presence::person_bits`/`person_line` build the row's second line
+  (Running/On/Edited…/Edits/No edits yet) in the current language; a tenth live_presence test passes (10 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: folder storage driver
+
+- **Folder storage driver (FP14.markupcraft.124).** `autosave::folder_kv(root)` gives the desktop a concrete `Kv` over a
+  folder (one hex-named file per key); an eighteenth autosave test passes (18 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: KvStore adapter
+
+- **KvStore adapter (FP14.markupcraft.123).** `autosave::{KvOp, Kv, KvStore}` implement `Store` over a key-value driver
+  (index/data/beat keys); a seventeenth autosave test passes (17 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: autosave Store adapter
+
+- **Autosave Store adapter (FP14.markupcraft.122).** `autosave::Store` covers app-autosave.js's adapter surface and
+  `MemoryStore` implements it for pluggable drivers; a sixteenth autosave test passes (16 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: follow journal
+
+- **Follow journal (FP14.markupcraft.121).** `journal::FollowJournal` delegates epoch/base/delta to the journal of the
+  document open now; a fifth journal test passes (5 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: autosave doc rename/close
+
+- **Autosave doc rename/close (FP14.markupcraft.120).** `DocState` gains `name`/`rename` and `close` (clean then closed,
+  generation bumped so a write in flight cannot revive it); a fifteenth autosave test passes (15 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: journal base-or-delta choice
+
+- **Journal base-or-delta choice (FP14.markupcraft.119).** `autosave::{JOURNAL_RATIO, JOURNAL_MIN, JOURNAL_MAX_SEGS,
+  journal_full, journal_epoch_changed}` port writeJournal's new-base decision and second epoch look; a fourteenth
+  autosave test passes (14 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: autosave engine
+
+- **Autosave engine (FP14.markupcraft.118).** Added `autosave.rs` (intervals, big records, memory store, doc timing,
+  orphan/recovery state, PDF metadata/extras hooks) ported from the shared JS, with 13 autosave tests passing.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: journal documents
+
+- **Journal documents/hooks (FP14.markupcraft.117).** `journal.rs` catches up with `chunk_journal_base`/`delta`,
+  `ChunkJournal` and `ObjectJournal`, `set_view`/`set_revive` and `meta` beside the copy; the journal tests now cover
+  the doc adapters and hooks (4 tests pass).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: history view/revive hooks
+
+- **History view/revive hooks (FP14.markupcraft.116).** `ChunkHistory` carries optional `view`/`revive` closures, and
+  `reset`/`diff`/undo/redo/rollback use the `chunks` `*_with` paths; a third history test passes (3 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: chunks view/revive hooks
+
+- **Chunks view/revive hooks (FP14.markupcraft.115).** `chunks::Hooks` plus `each_chunk_with`/`split_with`/
+  `serialize_keys_with`/`apply_with` port `chunks.js`'s caller `view`/`revive` hooks (a cache or display-only state
+  stays out of the chunks; revived values see the state); a third chunks test passes (3 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: presence overlay easing state
+
+- **Presence overlay easing state (FP14.markupcraft.114).** `live_presence::presence_others` (checked presence + view body)
+  and `OverlayState::frame` (tau-70 pointer/camera easing, dropping people who left or have no pointer); a ninth
+  live_presence test passes (9 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: presence overlay rows
+
+- **Presence overlay rows (FP14.markupcraft.113).** `live_presence::presence_overlay` ports `others()`/`frame()`'s data:
+  here-space rows (name/colour/command/label, projected selection boxes, pointer) and away rows; an eighth live_presence
+  test passes (8 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: classroom msgpack lengths
+
+- **Classroom msgpack lengths (FP14.markupcraft.112).** `live_classroom::msgpack_len` measures an ops value as the JS
+  `pack()` writes it, and `ClassStore` now uses it instead of JSON bytes (closing the earlier spec gap); a fifth
+  live_classroom test passes (5 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: clean-copy note stripping
+
+- **Clean-copy note stripping (FP14.markupcraft.111).** `notes::clean_copy` removes note/private markups for "Save a clean
+  copy"; a sixth notes test passes (6 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: workspace tables
+
+- **Workspace tables (FP14.markupcraft.110).** `workspace.rs` ports `MAP`/`map_action`, `sheet_view`, `file_view` and
+  `current_view_id` (Scroll mode); a test passes. Open: the workspace engine/registry mount and DOM moving.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: people-list row data
+
+- **People-list row data (FP14.markupcraft.109).** `live_presence::person_rows` builds `row()`'s data over
+  `people_order`: cleaned name, colour, me/host flags, presence cmd/space, edit count and `ago_key`; a seventh
+  live_presence test passes (7 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: people-list ordering
+
+- **People-list ordering (FP14.markupcraft.108).** `live_follow::people_order` ports `people()`: gone/removed/left peers
+  dropped, this window first (added if absent), then host, then colour number; a sixth live_presence test passes
+  (6 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: notes visibility value
+
+- **Notes visibility value (FP14.markupcraft.107).** `notes::notes_shown`/`notes_shown_setting` port the
+  `markupcraft.notesShown` switch (shown unless the stored value is "0"); a fifth notes test passes (5 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: camera switch value
+
+- **Camera switch value (FP14.markupcraft.106).** `live_presence::cameras_setting(on)` returns the value to keep under
+  `CAMERAS_KEY` (None clears, "0" turns the switch off); a fifth live_presence test passes (5 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: three.js camera view helpers
+
+- **Three.js camera view helpers (FP14.markupcraft.105).** `live_presence::{mat4_mul, three_to_screen, three_to_model}`
+  port `live-presence.js`'s `threeView` projection/unprojection (column-major matrices, depth clip, hit-or-target
+  plane); a fourth live_presence test passes (4 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: live camera markers
+
+- **Live camera marker helper (FP14.markupcraft.104).** `live_presence::camera_mark`/`cameras_on` add the MW.210
+  other-people's-camera marker (3D view, own-eye suppression, direction and line length) with the CAM_* constants; a
+  third live_presence test passes (3 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: tool shortcut map
+
+- **Tool shortcut map (FP14.markupcraft.103).** `toolkeys::TOOL_KEYS`/`tool_for_key` port markupcraft.js's 22
+  single-letter shortcuts (`f` fill, `b` content, `o` arc, … `u` count); a test passes. Open: the keyboard handler and
+  the rest of the shell UI.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: scope select values
+
+- **Scope select values (FP14.markupcraft.102).** `notes::scope_value` and `set_scope` port the Properties scope select's
+  regular/note/private values (unknown refused); a fourth notes test passes (4 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: dl-rows helper
+
+- **dl-rows helper (FP14.markupcraft.101).** `uiutil::dl_rows` keeps the non-empty `[key, value]` rows of `fillDlWith`;
+  the unit test is added (`tests/uiutil.rs`). `cargo check -p cc-markup --lib` clean; the test run hit the host rustc
+  LLVM SIGSEGV, so it is recorded as unrun here.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: notes pack_for
+
+- **Notes pack_for (FP14.markupcraft.100).** `notes::pack_for` returns the note JSON plus `sealed` (old blobs + the new
+  private blob); a third notes test passes (3 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: notes list helpers
+
+- **Notes list/adoption helpers (FP14.markupcraft.99).** `notes::is_note_markup`, `notes_on_sheet` and `adopt_all` join the
+  pack/adopt engine (the Notes tab's per-sheet list and all sealed blobs); a second notes test passes (2 tests).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: notes packing/adoption
+
+- **Notes packing/adoption (FP14.markupcraft.98).** `notes::pack_notes` splits note/private markups and seals the
+  private ones through the keychain (`{writer, markups}`); `adopt_blob` opens one and returns its private markups; a
+  test passes. Open: the Notes tab/pasteboard UI and host file store.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: note/private markup scope
+
+- **Note/private scope (FP14.markupcraft.97).** `Markup` now carries `scope` (`note`/`private`, cleaned as
+  `cleanScope`), with `is_note`/`is_private`/`is_shared(off_page)` and the JSON reader/writer preserving it; a test
+  passes. Open: the Notes tab/pasteboard UI, packing/sealing notes and the private-notes keychain wiring.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: classroom crypto
+
+- **Classroom X25519/HKDF/XChaCha (FP14.markupcraft.96).** `live_classroom` adds `new_key_pair`, `pair_key`
+  (X25519 + HKDF-SHA-256, salt `cadcraft-class-room/1`, info `session|room|dir`), `seal_with_nonce` and `open_with_key`
+  (XChaCha20-Poly1305, 24-byte nonce prefix); PyNaCl-generated vectors pass (4 live_classroom tests). Dependencies
+  `x25519-dalek`/`chacha20poly1305` added to Cargo.toml/lock. Open: the page controller/classroom UI.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: classroom marker bytes
+
+- **Classroom marker bytes (FP14.markupcraft.95).** `live_classroom::marker_bytes`/`is_marker` port the msgpack
+  `{ cls: 1 }` snapshot marker (≤ 64 bytes, one map key); a third live_classroom test passes (3 tests). Open: the
+  controller/crypto wiring.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: assertion audience helper
+
+- **Assertion audience helper (FP14.markupcraft.94).** `live_crypto::assertion_audience(exporter)` base64url-encodes the
+  session's `exporter('assertion')` bytes (passed from cc-live's Session); a test passes (3 tests in `live_crypto`).
+  Open: wiring the live session and the UI tick.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: uid helper
+
+- **uid join/clock helper (FP14.markupcraft.93).** `util::uid_from(prefix, uuid, now_ms, random36)` joins a host UUID or
+  the `id` + `Date.now().toString(36)` + base-36 fraction fallback; a test passes. Open: the host's UUID / random
+  source and the DOM download action.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: split-view state
+
+- **Split-view state machine (FP14.markupcraft.92).** `viewports::Split` holds layout (single|four), the active pane and
+  saved views; `set` seeds/resets, `activate` saves the current view and returns the chosen pane's. A test passes
+  (2 tests in `viewports`). Open: the stage DOM and crisp painting.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: signed-in assertion verification
+
+- **Assertion verification (FP14.markupcraft.91).** `live_crypto.rs` adds `ASSERTION_KEYS` and `verify_assertion`
+  (v1 token format, base64url claims/signature, Ed25519 over `cadcraft-live-assertion/1.` + body, key lookup,
+  exp/iat/skew, aud and the `{ok:true,name,sub,verified,pic}` / `{ok:false,reason}` shapes) with `ed25519-dalek` in
+  Cargo.toml/lock; a generated-key test passes (2 tests in `live_crypto`). Open: `assertion_audience`/session exporter
+  and UI tick wiring.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: split-view seeds
+
+- **Split-view pane seeds (FP14.markupcraft.90).** `viewports.rs` ports the 2×2 preset and `seed`/`reseed` start views
+  from `viewports-markupcraft.js` (fit pane 0, close-ups 1–3); a test passes. Open: the pane stage/layout and crisp
+  painting in the view.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: live join-code/link helpers
+
+- **Live code/link helpers (FP14.markupcraft.89).** `live_crypto.rs` ports `parse_code`, `new_code_from`, `room_tag`,
+  `from_b64url`/`to_b64url`, `parse_link_secret`, `new_link_secret_from` and `picture_matches`; a test passes
+  (`tests/live_crypto.rs`). Open: assertion Ed25519 verification and the SPAKE2/session layer (cc-live).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class-room store
+
+- **Class room store (FP14.markupcraft.88).** `live_classroom::ClassStore` ports the teacher's in-memory store:
+  `room`, `on_ops`, `on_teacher_ops`, `on_snap_piece`, `set_snapshot`, `on_thumb`, `copy`, `forget`, `clear`; a state
+  test passes (2 tests total in `live_classroom`). Spec gap: `size_of_ops` measures JSON instead of msgpack (caps
+  still apply). Open: the crypto controller/page wiring.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: private-notes keychain
+
+- **Private-notes keychain (FP14.markupcraft.87).** `Keychain` with `KeyStore`/`Random` host traits: `state`, `load`,
+  `unlock` (short/correct/wrong codes, first-use creation, extra-salt blobs), `add_passphrase`, `lock`, `forget`,
+  `seal_payload`, `open_payload`, with the storage record persisted as JSON; lifecycle test passes (3 tests total).
+  Open: binding the browser IndexedDB store and the notes UI.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: private-notes crypto
+
+- **Private-notes PBKDF2/AES-GCM (FP14.markupcraft.86).** `private_notes.rs` adds `derive_key` (PBKDF2-HMAC-SHA-256 with
+  NFKC-normalized passphrase), `seal_with_iv` and `open_blob` (AES-256-GCM, AAD `cc-private-notes/1`, 12-byte IV) using
+  `aes-gcm`, `hmac`, `sha2` (Cargo.toml/lock updated); a browser-produced vector test passes (2 tests total). Open: the
+  keychain/IndexedDB store and UI wiring.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: private-notes blob helpers
+
+- **Private-notes base64/cleanBlob (FP14.markupcraft.85).** `private_notes.rs` ports `toB64`, `fromB64` and `cleanBlob`
+  (format/version/it range, base64 alphabet, 16-byte salt, 12-byte iv); node-oracle test passes. Open: PBKDF2/AES-GCM
+  sealing and the keychain/IndexedDB store (host crypto).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: classroom wire helpers
+
+- **Classroom protocol helpers (FP14.markupcraft.84).** `live_classroom.rs` ports the host-free constants, `room_of`,
+  `wire_op`, `is_cls_op`, `check_wire_ops` and `ago_parts`; a node-oracle test passes. Open: crypto sealing, the
+  teacher's ClassStore and the page controller.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: live presence/follow pure helpers
+
+- **Live presence and follow models (FP14.markupcraft.83).** `live_presence.rs` ports `live-presence.js`'s pure parts
+  (`PEOPLE`, `person_colour`, `clean_name`, `cap_boxes`, `presence_body`, `read_presence`, `points_box`, `box_rect`,
+  `ease`) and `live_follow.rs` ports `view_body`, `fit_units`, `same2d`, `same3d`, `ago_key`; node-oracle tests in
+  `tests/live_presence.rs` pass. Open: the DOM/canvas attach and classroom/crypto wiring.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: download file-name helper
+
+- **`download`'s file name (FP14.markupcraft.82).** `uiutil::download_name` replaces runs of `\ / : * ? " < > |`
+  with `_` like `ui-util.js`; the `uiutil` unit test covers it (1 test passes).
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: reply author prompt
+
+- **Reply author prompt (FP14.markupcraft.81).** `FieldState.pending_reply` + `field_reply_offering_author` ask for the
+  author before posting a record reply when none is set; the shared `ask_author_prompt` is used by both the new-record
+  and reply paths, and "Not now" continues with an empty author. `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: date display helpers
+
+- **ui-util date words (FP14.markupcraft.80).** `uiutil::short_date` ("Oct 10, 2026") and `date_time`
+  ("Oct 10, 2026, 5:05 PM") format in the computer's zone from `js::parse_date`/`civil` + `cc_clock::local_ms`, with
+  empty strings for invalid input; unit test added. `cargo test -p cc-markup --lib uiutil` passes.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: unit settings dialog
+
+- **Settings › General › Units (FP14.markupcraft.79).** `markupunits.rs` renders the per-kind unit lists with switches,
+  stars and Reset over `UnitPrefs`; `MarkupTools.unit_prefs`/`units_open` keep the lists and dialog state and persist
+  them in the tool prefs (`units`); `markup.units` adds open/close/toggle/star/reset; the `shell.units.*` EN/ES keys
+  were added. `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: record author prompt
+
+- **M.2 author prompt (FP14.markupcraft.78).** `FDialog::AuthorPrompt` + `field_new_offering_author`: starting an RFI,
+  submittal or daily log with no author asks for the name (max 80 chars, empty refused, Not now continues with an empty
+  author) and then starts the record; `FieldState.pending_author` carries the type. `cargo check -p cc-ui-egui --lib`
+  clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: tasks, batch links, Arc tool, Issues, My objects, record UI
+
+- **M.4 tasks UI (FP14.markupcraft.64).** `markuptasks.rs`: the Tasks tab (rows with title/assignee/state/due/link,
+  overdue and filters), Check now, the task dialog, task sidecar save/open (`markup.sidecar`), CSV export and the
+  `tasks_set`/`tasks_check`/`tasks_list` commands with the auto-close-on-newer-revision hook; `markup.tab=tasks`.
+- **M.6/M.7/M.8 UI (FP14.markupcraft.72–.74).** `markupbatch.rs` (batch links review over `cc_markup::batchlink`),
+  `markuparc.rs` (Arc tool ten methods, typed angle/length/radius/direction and `markup.arc`), `markupissues.rs`
+  (Issues panel, issue history/changes, record forms, exports/imports and `markup.issues`), plus the shared TakeoffCraft
+  arc-method state in `tkarc` (used by `takeofftools.rs`).
+- **M.11 panel (FP14.markupcraft.76).** `markupmyobj.rs`: My objects panel state/widgets and desktop `HttpTransport`
+  (`list`, keep, remove, folders, use, token/base) over `cc_takeoff`/`cc_markup` and the `markup.myobjects` commands;
+  `HttpTransport` tests cover request building/response parsing. Browser IndexedDB/drag-drop remain browser-only.
+- **M.2 record UI (FP14.markupcraft.77).** Record remove now asks first (`FDialog::RecordRemove`), and the Field tab has
+  a file picker for attachments (`record-attach` → `field_attach_file`). Author prompt still open.
+- **Tests/checks:** `cargo check -p cc-ui-egui --lib` clean for the merged branch; the new unit tests are in
+  `markuptasks.rs`, `markupbatch.rs`, `markuparc.rs`, `markupissues.rs` and `markupmyobj.rs`.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: PDF font embedding and the document PDF
+
+- **`cc_markup::pdf_font`** (`report/pdf-font.js`): read_ttf (table checks, head/hhea/maxp/hmtx/loca/glyf, cmap formats 4
+  and 12, OS/2 metrics, post italic), FontUse (cid/box/encode with NFC + stand-ins + Thai ops), missing_glyphs,
+  subset_ttf (renumbered glyphs, composite components, head/hhea/maxp/post/cmap 4, cvt/fpgm/prep/gasp/OS2/name, sfnt
+  checksums) and font_objects (Type0/CIDFontType2/FontDescriptor/FontFile2/ToUnicode, optional pack). 6 tests, byte-exact
+  subsets and font objects against the JS module under node.
+- **`cc_markup::doc_pdf`** (`report/doc-pdf.js`): text_width, font_kinds, FONT_FILES, document layout (wrapping, lists,
+  quotes, rules, tables with column sizing, repeated header, footers), handwritten PDF 1.4 assembly and doc_pdf_fonts
+  with pdf_font subsets/bidi shaping; 5 tests, byte-exact docPdf/docPdfFonts against node. **`cc_markup::report_outline`**
+  (`report/outline.js` pure plan): write_outline_plan (ref order and node/root dictionaries) and add_page_link plan; the
+  pdf-lib object graph is not ported.
+- **Tests**: `tests/pdf_font.rs` 6, `tests/doc_pdf.rs` 5, lib report_outline 1.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: summary page sizes
+
+- **Summary workbook and report page sizes** (`summary.js`, `list-export-ui.js` `pageSizeRows`, 0.10 SU.1805):
+  `cc_markup::summary::SummaryPage` and `summary_sheets_with_pages` add the By-sheet Paper size column and the "Page sizes"
+  worksheet (title, file, page, Paper size, Width/Height mm, size text, Orientation, Not the main size); `SheetRef`
+  carries `size`/`size_mm`; `cc_io_markup::summary::summary_pdf_with_pages` prints the "Page sizes: ..." line under
+  the title block. The export builds the page rows from every open sheet with `pagesize::group_by_size` and the odd-size
+  marking. 3 tests (`summary_pages.rs`, `frozen.rs`, `frozen_pdf.rs`), `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: area clip, lasso, My objects model, record BCF
+
+- **`cc_markup::areaclip`** (`areaclip.js`): the AREA_FORMAT/KEY/MAX_BYTES/MAX_PX/DPI/MM_PER_PT/TINTS constants, png_size,
+  make_area_clip, clean_area_clip, same_image, size_mm, ellipse_points, shape_box, overlay_pixels, pixels_for,
+  fit_two_points and turned_size. 9 tests pinned to the JS module under node.
+- **`cc_markup::lasso_core`** (`lasso-core.js`): LASSO_MODES/next_mode/lasso_mode/thin/point_in_poly/segs_cross and
+  lasso_select with the JS grid index and runs_inside. 5 tests pinned to the JS module under node.
+- **`cc_markup::myobj_client`** (`myobjects/keep-store.js`, `myobjects/my-objects.js` DOM-free model): constants,
+  uuid/token/read_token, clean_card/clean_list, query and request builders, list_all_more, size_text, kept_record,
+  keep_error_code and the 76 English fallback keys. 7 tests pinned to the JS module under node.
+- **`cc_markup::bcf` record export** (`bcf.js` recordTopicFiles, `field-ui.js` exportBcf): `RecordTopic` and
+  `build_record_bcf` write RFI/Submittal/Daily-log topics with facts, comments, viewpoint and snapshot; extensions.xsd
+  gains the record TopicTypes/statuses; the Field tab has the `rec.bcf` export and `markup.record` learns `export:bcf`.
+  1 test (`tests/bcf_records.rs`). UI check pending on this host (rustc ICE/SIGSEGV).
+## 2026-12-17 — MarkupCraft 0.14.0 forward-port: the remaining help topics
+
+- **Help topics** (`app/help/*.md`, 0.12.1 + 0.14.0): the 23 English topics missing from `studio/ui-egui/help/markupcraft/`
+  (clean up and bring in, copy an area, draw an arc, field records, fill a form, follow in live, issues and revisions,
+  markups that act, merge markups, my objects, notes and pasteboard, page content, page sizes and paper names, redline
+  to revision, scroll pages, split view, voice notes and decisions, what changed in words, and the five what's-new
+  notes) are copied unchanged and registered in `studio/ui-egui/src/help_files.rs` (61 topics for the app). `cargo check
+  -p cc-ui-egui --lib` clean.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the mouse input profile
+
+- **`cc_markup::input_mouse::InputMouse`** (`input-mouse.js`, 0.5 part 4): mouse/set_mouse/on_mouse/off_mouse,
+  wheel_factor, pan_button, set_drag_select/drag_select, action_3d.
+- **Tests**: `apps/markupcraft/markup/tests/input_mouse.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the trackpad wheel pad
+
+- **`cc_markup::wheel_pad`** (`wheel-pad.js`, 0.7 D7.56): PadDetector (is_swipe, until).
+- **Tests**: `apps/markupcraft/markup/tests/wheel_pad.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes (60 test result lines).
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the PDF font faces
+
+- **`cc_markup::font_faces`** (`font-faces.js`, FX.960): FACES, clean_face, base_font, font_key, da_name, CSS_FAMILY,
+  the four Times WinAnsi width tables, byte_advance.
+- **Tests**: `apps/markupcraft/markup/tests/font_faces.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the issue panel host
+
+- **`cc_markup::issuelog_host`** (`issuelog/host.js` + the model half of `issues-markup.js`): sheet_id, FileHost
+  (get/set/changes/issue), markup_sheets, mark_records.
+- **Tests**: `apps/markupcraft/markup/tests/issuelog_host.rs` — 1 test pinned against the JS modules run under node. The
+  full cc-markup suite passes (57 test files).
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the one issue history
+
+- **`cc_markup::issuelog`** (`issuelog/history.js`, 0.10 BK.46/BK.48): next_rev, text_print, sheet_print, element_print,
+  clean_record/clean_history, last_issue_of/sheet_rev/next_code, plan_issue, add_issue/remove_issue, pack_prints/
+  unpack_prints/compare_prints, changes_since, next_ref/put_record/drop_record/records_for, changelog with table/csv/
+  markdown, history_json/read_history_json, merge_history, from_sheet_issues.
+- **Tests**: `apps/markupcraft/markup/tests/issuelog.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes (58 test binaries).
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: right-to-left text
+
+- **`cc_markup::bidi`** (`report/bidi.js`): `is_rtl_code`, `joins_across`, `shape_arabic`, `bidi_class_of`,
+  `first_strong`, `bidi_levels`, `visual_line`, `reorder_by_level`, `bidi_line`. The UAX #9 levels come from the
+  `unicode-bidi` crate (added to cc-markup's deps); the Arabic forms table and the simplified line algorithm are ports.
+- **Tests**: `apps/markupcraft/markup/tests/bidi.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes (57 test binaries).
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: Library credits
+
+- **`cc_markup::credits`** (`report/credits.js`): stepString, fromIfcText, dxfString, fromDxfText, fromFile, merge, line,
+  split, gather, wrapText, creditRows, creditsTable.
+- **Tests**: `apps/markupcraft/markup/tests/credits.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes (56 test binaries).
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the FreeText look
+
+- **`cc_markup::freetext`** (`freetext.js`, 0.7.1 71.4): `comps_hex`, `face_of_name`, `parse_da`, `parse_css`, `parse_rc`,
+  `ap_text_look` (the appearance stream) and `free_text_look` (the AP > RC > DS > DA order).
+- **Tests**: `apps/markupcraft/markup/tests/freetext.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes (55 test binaries).
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: table sign-off
+
+- **`cc_markup::tables_signoff`** (`tables/signoff.js`, 0.10 BK.62): `fingerprint`, `make_signoff`, `clean_signoff`,
+  `holds`.
+- **Tests**: `apps/markupcraft/markup/tests/tables_signoff.rs` — 1 test pinned against the JS module run under node. The
+  full cc-markup suite passes (54 test binaries).
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: My objects folders
+
+- **`cc_markup::myobj_folders`** (`myobjects/folders.js`, 0.14 MW.503): the folder paths and tree of "My objects",
+  `plan_move_object`/`plan_move_folder`/`plan_drop_folder`/`plan_remove_folder`, `search`, `still_empty`.
+- **Tests**: `apps/markupcraft/markup/tests/myobj_folders.rs` — 1 test pinned against the JS module run under node. The
+  full cc-markup suite passes (53 test binaries).
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: OCR words on the sheet
+
+- **`cc_markup::ocr`** (`ocr.js`, 0.7.1 71.10): the language table and codes, `lang_for`, `default_langs`, `clean_langs`,
+  `has_text`, `ocr_scale`, `media_box`, `ocr_matrix`, `ocr_items`, `ocr_summary`, `ocr_state`, `clean_ocr_state`.
+- **Tests**: `apps/markupcraft/markup/tests/ocr.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the clause-traced report kit
+
+- **`cc_markup::calc_report`** (`report/calc.js`, IND.5): the constants, `meets`, `validate`, `problems_of`, `to_markdown`
+  and `to_html` (the exact report words and the refusal messages).
+- **Tests**: `apps/markupcraft/markup/tests/calc_report.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes (51 test binaries).
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: batch links engine
+
+- **`cc_markup::batchlink`** (`batchlink.js`, 0.9 SU.1085; `regex` added to cc-markup): `shape_of`, `find_callouts`,
+  `sheet_views`, `resolve_callout`, `view_key`, `link_view_for`, `plan_links`.
+- **Tests**: `apps/markupcraft/markup/tests/batchlink.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes (50 test binaries).
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the PDF form helpers
+
+- **`cc_markup::forms`** (`forms.js`, pure helpers): `ref_id`, `storage_value`, `drawn_by_us`, `clean_value`.
+- **Tests**: `apps/markupcraft/markup/tests/forms.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the page and task problems
+
+- **`cc_markup::problems`** (`problems-markupcraft.js`, pure part): `page_problems` (pages that failed to draw, pictures
+  lost, OCR failed/empty) and `task_problems` (overdue tasks), the shared-problem objects with their message keys.
+- **Tests**: `apps/markupcraft/markup/tests/problems.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes (48 test binaries).
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the bookmark model
+
+- **`cc_markup::bookmarks`** (`bookmarks.js`, pure part): `from_sheets`, `clean_bookmarks` (limits, levels, titles, pages)
+  and `count`.
+- **Tests**: `apps/markupcraft/markup/tests/bookmarks.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes (47 test binaries).
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the arc geometry and the arc tool
+
+- **`cc_markup::arcs_lib`** (the shared `arcs/arcs.js`, cc-arcs 0.9 FX.137): the eleven methods and roles, circle3,
+  arcThrough, solve with the error codes, pointerValue, drag, the point helpers.
+- **`cc_markup::arc_tool`** (`arc-tool.js`): ARC_METHODS, arc_session (the step machine: role/numeric/started, point,
+  value, pointer, back, preview, finish) and typed_value (degrees, direction with rotation, lengths/radii).
+- **Tests**: `apps/markupcraft/markup/tests/arcs_lib.rs`, `tests/arc_tool.rs` — pinned against the JS modules run under
+  node. The full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: pen markup cleaning
+
+- **`cc_markup::pen_clean`** (`pen-clean.js`, 0.8 EG.55): `fields_for` (the markup form of a cleaned entity) and
+  `clean_pens` (pens by sheet through `sketch::clean_sketch`, changes and skipped).
+- **Tests**: `apps/markupcraft/markup/tests/pen_clean.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: pen sketch cleaning
+
+- **`cc_markup::sketch`** (`stroke-clean.js`, 0.8 EG.55): `fit_circle`, `clean_stroke` (line/circle/arc/rect/poly with the
+  ortho and right-angle squaring, Douglas–Peucker sides) and `clean_sketch` (ends joined to each other and to the
+  drawing's own corners within tol).
+- **Tests**: `apps/markupcraft/markup/tests/sketch.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: length arithmetic
+
+- **`cc_markup::lencalc`** (the canonical `lencalc.js`, 0.6 DF.3): `calc`, `names_in`, `has_arithmetic`, the error codes.
+- **Tests**: `apps/markupcraft/markup/tests/lencalc.rs` — 3 tests against the JS oracle. The full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: formula columns for the table engine
+
+- **`cc_markup::tables_formula`** (`tables/formula.js`, the shared canonical module): `clean_formulas`, `names_of`,
+  `check_formula`, `with_formulas` (the unit powers, the formula functions, bool words, bad-formula words and errors,
+  the appended totals) and `describe_error`.
+- **Tests**: `apps/markupcraft/markup/tests/tables_formula.rs` — 1 test pinned against the JS module run under node.
+  The full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the worksheet engine
+
+- **`cc_markup::worksheet`** (`worksheet.js`, the shared canonical module, whole): the formula language (in .40) plus
+  `clean_worksheet`, `run_worksheet` (filter, group, sort, totals, subtotals, error cells), `fields_of`, `to_csv`,
+  `to_xlsx_sheet`, `table_layout` (paper mm), and the JS toFixed rule.
+- **Tests**: `apps/markupcraft/markup/tests/worksheet_engine.rs` — 1 test pinned against the JS module run under node.
+  The full cc-markup suite passes.
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class edits routed on arrival
+
+- **Class edits routed on arrival (FP14.takeoffcraft.213).** `TkAdapter` now carries the class room state and the
+  session's peers/presence, and its `apply` is the `live-classroom.js` wrapper's: in a class room the inner model takes
+  only unwrapped ops; a class op (`op == "cls"`) is routed — one of this window's own is skipped on its own commit,
+  rolled back when not helping, or its kept plain ops applied (`help_active`); a foreign one goes by `foreign_route`
+  through `inbound_wire` (the student's edit kept and, when the teacher looks in, applied; the teacher's payload opened
+  for a student). An ordinary session applies plain ops and drops class ops (never into the model). `cargo check
+  -p cc-ui-egui --lib` clean. Open: stash/thumb from the tick, `ld`.
+
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class edits sealed in the model stream
+
+- **Class edits sealed in the model stream (FP14.takeoffcraft.212).** `TkLive::local_steps` now follows the class room:
+  it keeps `ClassUi.session`/`me` from the live session and, for each local step, takes the other side's presence
+  (`takeoffclass::other_presence`: the host peer's for a student, the looked-in room's student for the teacher), runs
+  `sealed_step` on the step's marked ops and inverse, and when the edit is shared (`route_mode == Share`) sends the
+  wrapped change — `ops: [sealed op]`, `inverse: [sealed inverse]`, empty label — instead of the plain ops; an ordinary
+  session, a teacher not helping or an unknown key keeps the plain step. `cargo check -p cc-ui-egui --lib` clean.
+  Open: the inbound side in the live remote op stream, stash/thumb from the tick, `ld`.
+
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room inbound ops
+
+- **Class room inbound ops (FP14.takeoffcraft.211).** `takeofflive::apply_ops` applies one ops list to a takeoff
+  (`apply_one` each, version bumped once). `takeoffclass::inbound_wire` is `ingest(o, c)` / `fromTeacher(plain)` of
+  `live-classroom.js`: `foreign_route` then — for the teacher's window — the student's `s` op opened with their key
+  (`open_wire`), kept by `ingest`, and when the teacher looks in on that room the kept ops applied to the takeoff
+  (`apply_ops`, the count returned); a snapshot piece that completes is inflated and kept (`finish_snapshot`); a
+  student's window opens the teacher's `t` payload and a help message sets `helper`. The live session's remote op
+  stream does not call it yet. `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room sealed steps
+
+- **Class room sealed steps (FP14.takeoffcraft.210).** `takeoffclass::sealed_step` is `route(step)`'s outbound side of
+  `live-classroom.js`: only a shared edit (`route_mode == Share`: a student in the class or the teacher helping in a
+  room); its direction `shared_dir`, the student's room `shared_c` (this window's `me`, kept on `ClassUi`, or the
+  looked-in room's client); the forward ops and the inverse each get an x (`ClassUi.edits`: `SealedEdits`), their
+  `{k:"O", i|j, ops}` payloads sealed into wire ops by `seal_wire`, and the inverse's x kept beside the forward's.
+  `live_panel` keeps `ClassUi.me` from the session. The edits are not yet put into the live model stream.
+  `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room 1 s tick
+
+- **Class room 1 s tick (FP14.takeoffcraft.209).** `takeoffclass::tick_class` gates the upkeep to one second
+  (`ClassUi.last_tick`) and applies `live_classroom::tick_plan`: an ordinary session's welcomed non-host window on the
+  host's `cls.on === 1` marker enters the pending student state with a fresh key pair (`new_key_pair`, its hex `pk`)
+  and the host's cleaned name; `live_panel` computes the session's welcomed state, the host's name and marker from the
+  session and calls it each frame. `cargo check -p cc-ui-egui --lib` clean. Open: the publish/stash/thumb flags the
+  live layer takes, class ops in the model stream, a lead flag for `ld`.
+
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: Back restores the teacher's own file
+
+- **Back restores the teacher's own file (FP14.takeoffcraft.208).** `takeofflive::takeoff_snapshot` is the live snapshot
+  bytes (the adapter's `snapshot` now calls it); `ClassUi.own` keeps the teacher's own snapshot taken before the first
+  Look in (`own = inner.snapshot()`), and Back (and End) load it back into the takeoff with `apply_copy` before
+  clearing the looking/helping state. `cargo check -p cc-ui-egui --lib` clean. Open: class ops in the model stream, the
+  1 s tick, a lead flag for `ld`.
+
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: Look in loads the copy
+
+- **Look in loads the copy (FP14.takeoffcraft.207).** The panel's Look in now does `lookIn(r)`'s model work: when the
+  room is not big and has a copy, the copy's snapshot bytes and kept ops are applied to this window's takeoff with
+  `takeofflive::apply_copy` (the student's client claims the ids), and only when that load succeeds does the panel
+  show the room as looked in (`looking`, helping off). `cargo check -p cc-ui-egui --lib` clean. Open: class ops in
+  the model stream, the 1 s tick and Back's restore of the teacher's own file.
+
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: applying a class copy
+
+- **Applying a class copy (FP14.takeoffcraft.206).** `takeofflive::apply_copy` is `lookIn(r)`'s model side of
+  `live-classroom.js`: the student's snapshot bytes (the live snapshot format `{v, takeoff, pdfs}`) replace this
+  window's takeoff state — ids claimed for the student, undo/redo stacks cleared — and then each kept ops list is
+  applied in order; the snapshot's PDFs are not opened (this window keeps its own files); false for bytes that are not
+  a takeoff snapshot. `cargo check -p cc-ui-egui --lib` clean. Open: the panel's Look in calling it, the class ops in
+  the model stream and the 1 s tick.
+
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: takeoff presence body
+
+- **TakeoffCraft presence body (FP14.takeoffcraft.205).** `TkLive::presence` now builds the JS `presenceBody` — `sp`,
+  `cur`, `sel` (the selected mark's box through `points_box`, capped by `cap_boxes`), `cmd` (empty: the takeoff
+  adapter sends no command word) — and adds the follow view body `vw` and `ld` (0: no lead toggle yet) when the sheet
+  view's size is known, plus the class room's `cls`/`cr` when `class_presence` says they change.
+  `cargo check -p cc-ui-egui --lib` clean. Open: the model stream's class ops, the 1 s tick and applying copies.
+
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: takeoff presence with class fields
+
+- **TakeoffCraft presence with the class fields (FP14.takeoffcraft.204).** `TkLive::presence` (TakeoffCraft's
+  `LiveView` presence) now sends `sp` (the sheet on screen) and `cur` (the pointer in PDF user units, or null) each
+  frame, and — when `takeoffclass::class_presence` says the class presence changes — the class room's `cls` and `cr`
+  fields (`live-classroom.js` `publish`); the live session's own poll sends it when it changes. `cargo check
+  -p cc-ui-egui --lib` clean. Open: the class ops in the model stream, the 1 s tick and applying copies.
+
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room keys and sealed wires
+
+- **Class room keys and sealed wires (FP14.takeoffcraft.203).** `takeoffclass::ClassUi` now carries this window's class
+  key pair (`keys`), its public key hex (`pk`), the `cr` count, the last `cls` and the session id; `start_class`
+  generates the pair with `cc_live::classroom::new_key_pair` (Start in the panel now calls it), `class_presence` gives
+  the `{cls, cr}` fields to set when `publish_needed` says so (the `cr` count up on a forced send), and `seal_wire` /
+  `open_wire` seal a payload (`seal_json` with the room key from the other side's `cls.pk`) and wrap it with
+  `wire_op`, or open a class op's `b` back to JSON. `cargo check -p cc-ui-egui --lib` clean. Open: sending these
+  through the live session (privacy presence, ops, ticks) and the panel's own presence.
+
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room panel thumbnails
+
+- **Class room panel thumbnails (FP14.takeoffcraft.202).** `takeoffclass`'s cards now draw the student's picture: a
+  `Thumbs` cache on `ClassUi` keys each room's bytes to a GPU texture (decoded with the image crate — PNG and JPEG;
+  a WebP picture the crate build cannot decode, and any absent picture, keeps the 96×60 grey placeholder), the image is
+  drawn contained in a 96×60 box. `cargo check -p cc-ui-egui --lib` clean. Open: the live-session controller wiring
+  (keys, sealed ops, presence, ticks) and a WebP decoder (the image crate's `webp` feature is not in the lockfile).
+
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room sealed JSON payloads
+
+- **Class room sealed JSON payloads (FP14.takeoffcraft.201).** `cc_live::classroom::{seal_json, open_json}` are
+  `sealPayload`/`openPayload`'s sealing of a payload: JSON → MessagePack (`pack` of live-client.js, via cc-live's own
+  msgpack), sealed with the room key (24-byte nonce + XChaCha20-Poly1305); opening unseals, unpacks and turns the
+  MessagePack value back to JSON (integers stay integers, bytes arrays stay arrays). A new classroom test (3 pass).
+  `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-18 — TakeoffCraft 0.14.0 forward-port: class room controller state
+
+- **Class room controller state (FP14.takeoffcraft.200).** `live_classroom::ClassCtl` is the controller's state and mode
+  transitions of `live-classroom.js`: `start` (host only, no student yet; clears the store), `end`,
+  `enter_pending`, `accept` (counters restart, picture due), `leave`, `look_in` (host only, copy present and not big;
+  another room goes back first), `back_to_class`, `help_on`/`help_off` (the plain `{k:"H",on}` payload), and
+  `publish(force, have_cls)` (the `cls` to set, `null` to clear, None when unchanged). A new live_classroom test
+  (14 pass). `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room sealed payloads
+
+- **Class room sealed payloads (FP14.takeoffcraft.199).** `live_classroom::{snap_payloads, big_payload, thumb_payload,
+  help_payload}` build the bodies the controller seals for its control messages of `live-classroom.js`: one
+  `{k:"S", id, i, of, enc, upto, tj, data}` per snapshot piece (None for a too-big plan, which sends `{k:"B"}`),
+  `{k:"T", img, w, h}` for a picture and `{k:"H", on: 1|0}` for starting or stopping help. A new live_classroom test
+  (13 pass). `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room panel in the live session
+
+- **Class room panel in the live session (FP14.takeoffcraft.198).** `takeoffclass::live_panel` draws the panel each frame
+  of a TakeoffCraft live session (called from `liveapps` after the Live window's commands): the roster rows come from
+  `live_classroom::roster` over the session's peers and presence, and the pressed `ClassAct` moves this window's
+  `ClassUi` state — Start ("host"), End (clears the store and looking/helping), Look in (that room), Help/Stop helping,
+  Back, Leave ("left"), Follow (the sheet view's follow tracker). The controller's keys, sealed wire ops and timers are
+  not wired yet, so nothing is sent. `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room panel widget
+
+- **Class room panel widget (FP14.takeoffcraft.197).** `takeoffclass::{ClassUi, ClassAct, panel}` draw
+  `live-classroom.js`'s `mountUi` in egui: the fixed top-right toggle with the count (`toggle_text`), the bar
+  (`banner_text`, with Leave for a student and the no-save hint while the teacher looks in), the Start screen for a
+  host's ordinary session (`can_start`, the busy note), and the teacher's panel — privacy note, the roster cards
+  (name, `card_bits`, Look in / Follow or Help / Stop helping and Back to class via `card_actions`/`card_can_look`),
+  the "How the class room works" note and End; `panel` returns the button pressed (`ClassAct`) for the controller.
+  `cargo check -p cc-ui-egui --lib` clean. Open: calling it from the live session and the class room controller.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room panel view model
+
+- **Class room panel view model (FP14.takeoffcraft.196).** `live_classroom::{cr_word, toggle_shown, toggle_text,
+  banner_text, card_bits, card_actions, card_can_look}` are the panel's words and state from `live-classroom.js`:
+  the toggle's visibility and "Class room · n of m working" text, the bar's reminder / looking / helping lines, a
+  student's card bits (joined/away, last edit age or no edits, edits, big/no copy), the card's buttons
+  (Look in / Follow, or Help / Stop helping + Back to class) and whether Look in is enabled; the three words the
+  catalogs lack (`live.cr.student.away`, `live.cr.follow`, `live.cr.help`) use the JS's English defaults. A new
+  live_classroom test (12 pass). `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room upkeep tick
+
+- **Class room upkeep tick (FP14.takeoffcraft.195).** `live_classroom::{TICK_EVERY, TickPlan, tick_plan, peer_join_publish,
+  welcome_snapshot}` are `tick()`'s decisions of `live-classroom.js` (the 1 s upkeep): an ordinary session joins only
+  on the host's `cls.on === 1` marker once welcomed and not from the host's own window; otherwise the presence is
+  published, the stash retried when non-empty, a student sends a picture and the teacher's panel ticks; a peer arriving
+  (`state == "in"`) makes the host publish again, and a welcomed student sends a fresh snapshot. A new live_classroom
+  test (11 pass). `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room presence and snapshot cadence
+
+- **Class room presence and snapshot cadence (FP14.takeoffcraft.194).** `live_classroom::{presence_cls, publish_needed,
+  maybe_snapshot, SnapshotPlan, snapshot_plan}` are the controller's cadence helpers of `live-classroom.js`: the `cls`
+  presence (host `{pk, on: 1}`, student `{pk, ok, big}`), whether `publish(force)` must send (forced, or the cls differs
+  from the last sent / the session's presence), whether `maybeSnapshot` fires at `SNAP_EVERY` edits (resetting the
+  count), and `sendSnapshot`'s plan — a raw snapshot over `MAX_COPY` is too big (no pieces, id not spent), else
+  deflated (zlib) over 4096 bytes, split into at most `CHUNK`-byte pieces with the next id, `of`, `upto` and `tj`. A new
+  live_classroom test (10 pass). `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room snapshot inflate
+
+- **Class room snapshot inflate (FP14.takeoffcraft.193).** `live_classroom::finish_snapshot` is `finishSnapshot` of
+  `live-classroom.js`: the assembled snapshot's bytes, inflated when `enc` is "deflate" (zlib, at most 512 MB out, as
+  live's own snapshots), become the room's copy (`set_snapshot` at `now`, dropping the edits it covers); false when the
+  bytes are missing or do not inflate. A new live_classroom test (9 pass; deflate bytes from node's zlib).
+  `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room sealed edits
+
+- **Class room sealed edits (FP14.takeoffcraft.192).** `live_classroom::SealedEdits` is the controller's `keep`/`xid`/
+  `opsSent`/`tcount`/`sinceSnap`/`thumbDirty` of `live-classroom.js`: `add` numbers an own edit's x and keeps its
+  plain ops (the newest `MAX_KEEP`), `has`/`ops` look them up, `set_inv`/`inv_of` hold the inverse's x, and
+  `payload(x, dir)` is the sealed body — `{k:"O", i, ops}` for a student's edit (counting opsSent and marking a
+  snapshot due) or `{k:"O", j, ops}` for the teacher's. A new live_classroom test (8 pass).
+  `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room route decisions
+
+- **Class room route decisions (FP14.takeoffcraft.191).** `live_classroom::{RouteDecision, route_mode, shared_c,
+  shared_dir, help_active}` are the controller's `route(step)` and adapter decisions of `live-classroom.js`: an
+  ordinary session shares locally, the teacher with no room looked in stays local, looking in without helping rolls
+  the step back (read-only), a student in the class or the teacher helping shares, pending/left keeps it out; whose
+  room the shared edits belong to (`sharedC`), this window's direction (`sharedDir`) and whether its edits go into the
+  shared model (`helpActive`). A new live_classroom test (7 pass). `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room foreign ops
+
+- **Class room foreign-op routing (FP14.takeoffcraft.190).** `live_classroom::{MAX_KEEP, Foreign, foreign_route}` are
+  `foreign(o)`'s decisions of `live-classroom.js`: the teacher's window ingests only `'s'`-direction ops whose room
+  `s<c>` names a positive client other than itself, a student's window opens only the teacher's `'t'` op for its own
+  room, and an ordinary session (off / pending / left) ignores class ops; `MAX_KEEP` = 4000 plain copies. A new
+  live_classroom test (6 pass). `cargo check -p cc-ui-egui --lib` clean. Web storage `Kv` stays unported: the Serenity
+  port is a native app and browser storage may not be relevant at all (to be decided with Richard).
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room ingest
+
+- **Class room ingest (FP14.takeoffcraft.189).** `live_classroom::{Ingest, ingest}` are the teacher's `ingest(o, c)`
+  decisions after a student's payload opens: `'O'` keeps the edit in the store (and says whether the teacher looking
+  in applies its ops and whether a fresh snapshot is asked for), `'S'` adds a snapshot piece (the assembled snapshot
+  when the last comes in), `'T'` takes a picture, `'B'` marks the room big and drops its stale copy; a new
+  live_classroom test (5 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the controller's routes, sealed edits
+  and the panel widget. Note: the web storage `Kv` is deferred until a replacement is decided with Richard.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room wrapper
+
+- **Class room wrapper helpers (FP14.takeoffcraft.188).** `live_classroom::{is_own, validate_ops}` are the wrapper's
+  checks from `live-classroom.js`: a class op is this window's own when its `x` is kept and its direction is the one
+  this window sends; `validate` sends a list with class ops to `check_wire_ops` alone (so a class op never reaches the
+  app's model), keeps an ordinary session's class ops out, and otherwise gives the app's own verdict. A new
+  live_classroom test (4 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the controller and the panel widget.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: room keys
+
+- **Class room room keys (FP14.takeoffcraft.187).** `cc_live::classroom::{room_of, hex, unhex, room_key}` are
+  `live-classroom.js`'s key routing: a client's room `s<c>`, the lower-case hex (and `unhex` for 64 lower-case hex
+  characters only) and `keyFor`'s derivation — the other side's `cls.pk` hex in their presence (the student's when
+  hosting, the host's when a student, chosen by the caller) with HKDF-SHA-256 over the shared secret, salt
+  "cadcraft-class-room/1", info "session|s<student>|dir"; a new classroom test pinned to Python's HKDF values
+  (2 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the class room's controller.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room roster
+
+- **Class room roster (FP14.takeoffcraft.186).** `live_classroom::{others_of, roster, counts, can_start}` are the class
+  room panel's data from `live-classroom.js`: the students (peers other than this window, the host and assistants
+  that are not gone), their row (room `s<c>`, cleaned name or `?`, state in / away / joined from the peer state and
+  presence `cls.ok === 1`, last edit, edits, picture, big flag, has-copy, looking/helping), sorted by name; the
+  working/total counts; and `start()`'s role/busy checks. A new live_classroom test (3 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: the panel widget and the controller.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: follow chip
+
+- **Follow chip (FP14.takeoffcraft.185).** `PdfView::follow_chip` draws `attachFollow`'s chip at the top left of the
+  sheet view in the person's colour: "Following {name}" (or the tracker's note: on another sheet / cannot follow) with
+  Stop, or, when a leader asks everyone to follow, "{name} asks everyone to follow" with Follow; the button stops
+  following or follows the leader (`follow(leader, true)`). `UiApp` calls it after the follow tick.
+  `cargo check -p cc-ui-egui --lib` clean. Open: the class room's own list/panel.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: follow tick
+
+- **Follow tick wired (FP14.takeoffcraft.184).** `live_follow` gains the `FollowView` trait (`has_apply`, `mine`,
+  `move_view`, `go_space`, `space_name`) and `track` drives it instead of closures; a new `takeofffollow.rs` gives
+  TakeoffCraft's view: `follow_mine` (the 2D body: centre in user units, units per pixel, size; none in 3D),
+  `follow_step2d` (zoom to their units per pixel about the centre when off by >0.2 %, pan their centre to the middle
+  when off by >0.5 px), `follow_go_space` (another sheet of the open set, switching files) and `follow_tick` (the
+  tracker's tick each frame from the live session's peers/presence, the note on the takeoff's message); `UiApp` calls
+  it after drawing the sheet. live_follow 5 tests pass. `cargo check -p cc-ui-egui --lib` clean. Open: the follow chip
+  (the Stop button while following) and the class room's list.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: follow buttons
+
+- **Follow / Stop following buttons (FP14.takeoffcraft.183).** The Live window's TakeoffCraft people list has a Follow
+  button per person, reading Stop following for the person this window follows (`person_follow_label`), which pushes
+  `takeoff.live.follow <c>` or `takeoff.live.follow-stop`; `LiveView` gains `follow_person`/`follow_stop`/`following`
+  and `live::run` handles the two commands; `TkLive` drives `PdfView::follow` (`FollowTracker::follow`/`stop`). The
+  tracker is not ticked yet. `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: follow tracker
+
+- **Follow tracker (FP14.takeoffcraft.182).** `live_follow::FollowTracker` is `attachFollow`'s following state of
+  `live-follow.js`: `follow`/`stop`, `leader_now` (the host peer with `ld === 1`), and `track` — one tick that follows
+  the leader, stops when the followed person leaves or when our view moved and theirs did not (the expected view),
+  goes to their space once and notes "elsewhere" with the space name, compares view bodies (`same2d` with the fitted
+  unit / `same3d`), and asks the view to move at most six times per target; a new live_follow test (5 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: the people list's follow/stop buttons and the timers that call it.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: key modifier guards
+
+- **Modifier guards on the view keys (FP14.takeoffcraft.181).** `f` (fit page), `w` (fit width), `+`/`=`/`-` (zoom) and
+  `3` (3D view) are handled only without a command modifier and without Alt, as `keys-ui.js` reaches them only after its
+  command block and its Alt return (so Ctrl+F and Alt+3 do nothing). `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: people list presence line
+
+- **People list presence line (FP14.takeoffcraft.180).** TakeoffCraft's Live window now builds its people rows with
+  `person_rows` (peers, presence, this window's `c`/role/name) and shows each person's
+  `person_line` under their name — what they are running, the sheet they are on, when they last edited and how many
+  edits this window saw. `cargo check -p cc-ui-egui --lib` clean. Open: the follow list itself (follow/stop buttons)
+  and the class room's own list.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: path key and undo
+
+- **Path tool's `p` key and Ctrl+Z (FP14.takeoffcraft.179).** The sheet view's single-key tool list now carries `p`
+  (it was missing from the list while `path` was already mapped), and Ctrl+Z with the Path tool's staged segments takes
+  the last segment off (`path_trim`, as `keys-ui.js` undoes per segment) instead of undoing the project. `cargo check
+  -p cc-ui-egui --lib` clean. Open: the room, calibrate and check tool keys (those tools are not ported).
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room crypto
+
+- **Class room crypto (FP14.takeoffcraft.178).** `cc_live::classroom` is `live-classroom.js`'s sealing: `new_key_pair`
+  (X25519), `public_of`, `shared`, `pair_key` (HKDF-SHA-256 over the shared secret, salt "cadcraft-class-room/1", info
+  "session|room|dir", 32 bytes), `seal` (24-byte random nonce then XChaCha20-Poly1305 ciphertext and tag) and `open`
+  (None for a wrong key, altered or short copy); a cc-live test pinned to the RFC 7748 keys/shared secret and an
+  HKDF-SHA-256 value from Python. `cargo check -p cc-ui-egui --lib` clean. Open: the class room's controller and UI.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room teacher store
+
+- **Class room teacher store (FP14.takeoffcraft.177).** `cc_takeoff::live_classroom::ClassStore` is the teacher's store of
+  `live-classroom.js`: `room`, `on_ops` (counted, timed, kept, sized, repeats refused, a gap asks for a fresh snapshot,
+  `OPS_KEEP` asks too), `on_teacher_ops`, `on_snap_piece` (assembles a snapshot in pieces), `set_snapshot` (drops the
+  edits it covers, keeps later ones), `on_thumb` (JPEG/PNG/WebP, 8..=32768 bytes, 2500 ms apart, w/h capped at 512),
+  `copy`, `forget` and `clear`; `msgpack_len::packed_len` is `pack(value).length` as `sizeOfOps` measures edits (node
+  oracle test). live_classroom 2 tests and msgpack_len 1 test pass. `cargo check -p cc-ui-egui --lib` clean. Open: the
+  class room's crypto (`seal`/`open`, pair keys) and the UI.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: camera marks piping
+
+- **Camera marks piping (FP14.takeoffcraft.176).** `live_presence::camera_marks` is `drawPresence`'s camera pass of
+  `live-presence.js`: for each other person (`{ name, colour, presence }`) it runs `camera_mark` on their view body on
+  this space with this window's 3D view (the same camera as ours skipped; no line of sight → no mark) and returns the
+  `{ c, name, colour, at, dir, line }` marks `presenceoverlay::draw_cameras` takes; a new live_presence test (14 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: calling it and `draw_cameras` from a 3D view.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: camera glyph drawing
+
+- **Camera glyph drawing (FP14.takeoffcraft.175).** `presenceoverlay::draw_cameras` draws the other people's 3D cameras
+  as `live-presence.js`'s `camera()` does: the rotated box and lens filled in the person's colour with a white outline
+  (`camera_glyph`), the lens' line when it is longer than 13, and the name clamped beside the glyph on the side away
+  from where the lens points (`camera_label_x` + `label_place`); `cargo check -p cc-ui-egui --lib` clean. Open: the
+  `cameraMark` → glyph piping from a 3D view.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: camera glyph geometry
+
+- **Camera glyph geometry (FP14.takeoffcraft.174).** `live_presence::camera_glyph` is `camera()`'s glyph from
+  `live-presence.js`: the box (-9,-6)–(4,6) and the lens (4,-2)–(12,-6)–(12,6)–(4,2) rotated by the mark's direction
+  around `at` (upright without one), and the lens line (12,0)–(line,0) when the direction is known and `line > 13`;
+  a new live_presence test (13 pass). `cargo check -p cc-ui-egui --lib` clean. Open: drawing the glyphs in a 3D view.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: eased presence pointers
+
+- **Eased presence pointers (FP14.takeoffcraft.173).** The sheet view now drives
+  `cc_takeoff::live_presence::OverlayState::frame` (τ 70 ms, this view 2D so no cameras) over the other people's
+  presence each frame (`UiApp` keeps the state and the last frame's time), so their pointers glide as in
+  `live-presence.js`; the eased points go to `presenceoverlay::draw_presence`. `cargo check -p cc-ui-egui --lib`
+  clean. Open: the camera glyphs (3D views).
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: presence over the sheet
+
+- **Presence overlay wired into the sheet view (FP14.takeoffcraft.172).** The central view now draws the live presence
+  over the TakeoffCraft sheet: `PdfView::page_at` gives the open page's PDF→screen transform, and the view builds
+  `presence_overlay`'s rows from the session's presence map and peers on the current sheet (the session's `c` as me),
+  then calls `presenceoverlay::draw_presence` (which now takes the view's origin and falls back to the row's own
+  projected point when no eased point is given). `cargo check -p cc-ui-egui --lib` clean. Open: the eased
+  `OverlayState` driver and the camera glyphs.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: workspace views
+
+- **Workspace view entries (FP14.takeoffcraft.171).** `workspace_takeoff::view_entry` is `listViews()` of
+  `workspace-takeoffcraft.js`: an open sheet as the workspace's view list entry — `id` its sheet key, `kind` a drawing
+  for a CAD sheet or a sheet for a PDF page, `name` its title and the toolbox icon; a new workspace_takeoff test
+  (2 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the workspace adapter engine/registry mount and widgets.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: presence overlay drawing
+
+- **Presence overlay drawing (FP14.takeoffcraft.170).** `presenceoverlay::draw_presence` (egui) draws `live-presence.js`'s
+  overlay from `presence_overlay`'s rows and `OverlayState::frame`'s eased points: each selection as a dashed box in
+  the person's colour (+4 px each side), each pointer as the arrow polygon with its name/command label clamped in the
+  view (`label_place`, measured width), and the people on another space listed at the top right in
+  `live.presence.elsewhere`'s words; `cargo check -p cc-ui-egui --lib` clean. Open: calling it from a view that holds
+  the live presence, and the camera glyphs.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: presence overlay geometry
+
+- **Presence overlay geometry (FP14.takeoffcraft.169).** `live_presence::{presence_arrow, label_place,
+  camera_label_x}` are `live-presence.js`'s overlay geometry: the pointer arrow's four polygon corners, a label's
+  clamped box position (`tw = text_w + 8`, x in [2, w - tw - 2], y in [15, h - 4]) and a camera name's side (left of
+  the glyph when the lens looks right, else right); a new live_presence test (12 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: the egui overlay drawing that uses them.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: people list words
+
+- **People list words (FP14.takeoffcraft.168).** `live_presence::{person_who, person_follow_label}` are `row()`'s first
+  line of `live-follow.js` — "You" for this window, else the cleaned name or "someone", with " · host" after a host's
+  name — and the row's Follow / Stop following button words; a new live_presence test (11 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: the people-list widgets that show the rows.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: path overlay
+
+- **Path tool overlay (FP14.takeoffcraft.167).** The sheet view draws the Path tool's overlay as `pick-ui.js`'s
+  `drawPick`: the hover candidates dashed (the hot one 3 px at 80 %, the others 1.5 px at 30 %) with the tolerance
+  rings at an open hot path's ends, the picked paths solid at 85 % with their vertices (up to 300) and the bridged
+  gaps ringed in the flag colour, a closed loop's light fill when convex, and the tolerance circle at the pointer;
+  `TakeoffMode` keeps the sheet's snap index and Shift for the drawing (set by the view each hover/click).
+  `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: path tool UI
+
+- **Path tool UI (FP14.takeoffcraft.166).** The Path tool (`p`, `takeoff.set_tool` path with the scale check) is wired
+  into the sheet view: clicks pick the sheet's own linework through `tk_snap_idx` (`path_click`), the pointer updates
+  the hover candidates (`path_hover`), `[` `]` step the tolerance (`path_step_gap`), Tab cycles (`path_cycle`),
+  Backspace takes a segment off (`path_trim`), Esc clears (`path_clear`) and Enter commits the staged lines/loops as
+  marks of a linear/area item (`path_commit`, one undo step each); the status line carries the pick report
+  (`path_report`: lengths, areas, tolerance, bridged gaps). `cargo check -p cc-ui-egui --lib` clean. Open: the overlay
+  drawing of the picked paths.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: path tool state
+
+- **Path tool state (FP14.takeoffcraft.165).** `cc_takeoff::pick_ui::PathTool` is `pick-ui.js`'s Path tool state over
+  the sheet's linework (`pickpath`): `click` (a line near the point, or the loops around it as alternatives; Shift
+  adds unless the seed is staged; another sheet clears the picks), `hover_at`, `cycle` (Tab over candidates or a
+  pick's loops), `trim` (Backspace per segment), `step_gap` (the tolerance steps and the staged picks re-join at it)
+  and `clear_staged`; a new pick_ui test passes. `cargo check -p cc-ui-egui --lib` clean. Open: the Path tool UI
+  (the overlay drawing and the status words) in the app.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: three follow camera
+
+- **`threeFollow` camera snap/apply (FP14.takeoffcraft.164).** `live_follow::{three_follow_snap, three_follow_apply}` are
+  `threeFollow({camera, controls, scale})`'s pure side in `live-follow.js`: the camera state as a 3D view body (eye
+  and target divided by the three units per model unit; up; orthographic `o`/`z` or a finite `f`) and a view body back
+  to the camera's eye and target (times the scale; up; an orthographic zoom or a perspective fov when the body carries
+  them); a new live_follow test pinned to the JS module under node (4 pass). `cargo check -p cc-ui-egui --lib` clean.
+  Open: the three.js camera/controls callbacks in the app.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave heartbeats
+
+- **Autosave heartbeats and live-session checks (FP14.takeoffcraft.163).** The takeoff's autosave writes a heartbeat
+  for this session each tick; the recovery offer now uses `live_sessions` (a session that beat within 45 s is alive)
+  and `orphans` (the newest 20 copies within 30 days kept, the rest removed), clears the heartbeats of stopped
+  sessions, and offers only the copies whose sessions are not running. `cargo check -p cc-ui-egui --lib` clean. Open:
+  the web store.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: recovery dialog
+
+- **Recovery dialog wired (FP14.takeoffcraft.162).** `takeoffrecover.rs` is TakeoffCraft's "Recover your work?" dialog:
+  on the first frame the store exists, `autosave_offer` lists the journal copies another session left (newest first,
+  this session's own records skipped); `recovery_window` shows them with Recover / Discard / Discard all / Not now in
+  the shell's words; Recover folds a copy's journal (`recover_state`), loads it as an unsaved project (`project_json`
+  + `Takeoff::load`), removes the copy and starts a fresh journal; Discard removes one. `cargo check -p cc-ui-egui --lib`
+  clean. Open: live-session checks for the copies and the web store.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: takeoff autosave wired
+
+- **Takeoff autosave wired (FP14.takeoffcraft.161).** `TakeoffMode::autosave_tick` (`takeoffcraft.js`'s
+  `autosave.doc` and its `model.on(() => adoc.changed())`, called from `PdfView::sync_takeoff` each frame) follows the
+  takeoff through the journal (`ChunkHistory::sync`), gives the document a change when it differs (2 s after the edits
+  stop, at most 30 s between the first unsaved change and the copy), writes when due (`writeJournal`: base or delta)
+  with the meta from `takeoff_meta(name, files)`; the desktop store is the autosave folder under the user's data
+  directory, memory without a driver yet. `cargo check -p cc-ui-egui --lib` clean. Open: the recovery dialog and the
+  web store.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave document state
+
+- **Autosave document state (FP14.takeoffcraft.160).** `autosave::TakeoffDoc` is the takeoff's autosave document over a
+  [`Store`]: the timing state, the journal, the meta and the recovery record/base state; `changed` gives the wait,
+  `save` writes now (the journal write, then the revision marked saved), `rename`, `clean` (the copy goes) and `close`
+  (clean, then closed). A new autosave test (21 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the host's
+  timers, model change hook and recovery dialog.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: journal write driver
+
+- **Autosave journal write driver (FP14.takeoffcraft.159).** `autosave::{put_big, put_big_with, get_big, del_big,
+  del_record_data, del_record, write_journal}` is `writeJournal` over a [`Store`]: the whole payload or its parts then
+  the marker, the journal record's data cleaned segment by segment, and one write — a new base (first write, another
+  epoch, many/large deltas) or a delta — with the data split when big, the index moved, the old base's data removed and
+  the chunks committed last; a new autosave test (20 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the document
+  timers and the model change hooks.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: journal records
+
+- **Autosave journal records (FP14.takeoffcraft.158).** `autosave::{JOURNAL_SUFFIX, JOURNAL_FORMAT,
+  journal_base_record, journal_delta_record, journal_base_written, journal_delta_written}` are `writeJournal`'s
+  bookkeeping: the base index record (format 2, app `<app>~j`, journal true, generation, segs 0), the delta record
+  (savedAt, total size, meta, name, one more segment, bigSegs at the old count) and the base state journal_full reads
+  (epoch, segs, baseBytes, segBytes) after a base or a delta; a new autosave test (19 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: the writeJournal driver (putBig/clean/close hooks) and the timers.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: typed-quantity new item
+
+- **Typed quantity in the new-item form (FP14.takeoffcraft.157).** The item form's type choices now include
+  `type.fixed` (Typed quantity (no drawing)), as the JS item form does; a fixed item made there gets the LS unit and
+  the typed-quantity fields (quantity, bid area, origin). `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: typed-quantity item fields
+
+- **Typed-quantity item fields (FP14.takeoffcraft.156).** A fixed item's properties now show `fixedFields`
+  (`item-fields-ui.js`): its quantity (typed, up to six decimals, committed as `undo.item.qty` through the existing
+  `item_field` handler), its bid area picker when the takeoff has areas (None or an area, `undo.item.area`) and its
+  origin line (`origin_text`, else "Typed by hand…"). `cargo check -p cc-ui-egui --lib` clean. Open: the dedicated
+  typed-quantity dialogs.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: settings display choices
+
+- **Settings display choices (FP14.takeoffcraft.155).** `cc_takeoff::settings_ui` is `settings-ui.js`'s pure display
+  choices: `len_mode` (TakeoffCraft's length choice or Follow Global's starred metric, else feet-inches), `temp_mode`
+  (Follow Global's temperature, else °C for metric lengths and °F otherwise), `field_unit` (display unit when metric,
+  else the item's own), `len_field`, `len_hint`, `ft_in` and `area_show` (m² for metric lengths or a metric item, else
+  SF); a new settings_ui test passes. `cargo check -p cc-ui-egui --lib` clean. Open: the typed-quantity dialogs.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: bundle targets
+
+- **Bundle targets for models and drawings (FP14.takeoffcraft.154).** A project bundle opened with a BIM model
+  (BimCraft: the model and the drawings) or a drawing being edited (CadCraft: the drawings) takes that app's files
+  through `expand_bundles` as a plan set does; with nothing open the message names what to open first.
+  `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: bundle open path
+
+- **Project bundle open path (FP14.takeoffcraft.153).** Opening a `.ccbundle` / `ccbundle.zip` in a plan set expands it
+  through `bundle_plan::expand_bundles` into the files this app takes (TakeoffCraft: layout PDFs then drawings;
+  MarkupCraft: sheets) and opens each ordinary file through the open path, with the bundle's notes (count, empty,
+  failed) in the takeoff message; a bundle opened with no plan set says so. `cargo check -p cc-ui-egui --lib` clean.
+  Open: the BimCraft/CadCraft bundle targets (their apps' open paths).
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: people list lines
+
+- **People list row lines (FP14.takeoffcraft.152).** `live_presence::{person_bits, person_line}` are `row()`'s second
+  line of `live-follow.js`: what the person is running, the space they are on (cleaned to 40 chars) and the edits this
+  window saw ("Edited …", "Edits: n", or "No edits yet") in the language now, joined with " · "; a new live_presence
+  test (10 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the people-list widgets that show the rows.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: folder autosave driver
+
+- **Folder autosave driver (FP14.takeoffcraft.151).** `autosave::folder_kv(root)` (desktop; not wasm) is a
+  [`Kv`](autosave::Kv) over a folder: one file per key, its name the key's hex, `Put`/`Get`/`Delete`/`List` (a file
+  that is not a key's hex is ignored); with `KvStore` it gives the desktop a concrete autosave store. A new autosave
+  test (18 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the web storage `Kv` and wiring the document into
+  TakeoffCraft.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: key-value autosave driver
+
+- **Key-value autosave driver (FP14.takeoffcraft.150).** `autosave::{KvOp, Kv, KvStore}` is an autosave [`Store`] over a
+  small key-value driver (`Put`/`Get`/`Delete`/`List`) — index records under `index/<key>`, data under `data/<key>`,
+  heartbeats under `beat/<app>:<session>` as JSON — so the host adapts its existing store (the desktop's locked folder,
+  browser storage on the web) to `KvOp`; a new autosave test (17 pass). `cargo check -p cc-ui-egui --lib` clean. Open:
+  the host's Kv adapter (desktop folder / web) and wiring the document into TakeoffCraft.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave store driver
+
+- **Autosave store driver trait (FP14.takeoffcraft.149).** `autosave::Store` is `app-autosave.js`'s storage-adapter
+  surface — `put_index`, `put_data`, `get_data`, `del`, `index`, `put_beat`, `beats`, `del_beat` — implemented by
+  `MemoryStore` so a desktop folder or web IndexedDB driver can plug in; a new autosave test (16 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: a concrete desktop/web driver and the document wired into
+  TakeoffCraft.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: follow journal
+
+- **Follow journal (FP14.takeoffcraft.148).** `journal::FollowJournal` is `followJournal(get)`: it carries the three
+  calls Autosave makes (epoch/base/delta) on to the journal of the document open now (the app holds that journal and
+  hands it in; the app replaces it when another file opens). A new journal test (5 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: the async storage drivers.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: document close and rename
+
+- **Autosave document close and rename (FP14.takeoffcraft.147).** `autosave::DocState` gains `name`/`rename` and
+  `close` (clean, then closed: the generation moves so a write in flight cannot bring the copy back, and a closed doc
+  takes no more changes); a new autosave test (15 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the autosave
+  document (timers/store, model change hooks) wired into TakeoffCraft.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: journal base choice
+
+- **Journal base-or-delta choice (FP14.takeoffcraft.146).** `autosave::{JOURNAL_RATIO, JOURNAL_MIN, JOURNAL_MAX_SEGS,
+  journal_full, journal_epoch_changed}` are `writeJournal`'s decision: a new base on the first write, another epoch
+  (another document or a new baseline), 400 deltas, or deltas over max(256 KB, half the base); and the second look
+  after a delta. A new autosave test (14 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the autosave document
+  (timers/store) wired into TakeoffCraft.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave PDF hooks
+
+- **TakeoffCraft autosave PDF hooks (FP14.takeoffcraft.145).** `autosave::{AUTOSAVE_PDF_MAX, takeoff_meta,
+  takeoff_extras}` are `takeoffcraft.js`'s `objectJournal` `meta`/`extras` closures: the meta lists the document name,
+  every PDF's file name and how many PDFs the copy keeps (all while their total is within 64 MiB, else none); the
+  extras set `x:pdf:<i>` (the bytes, or None over the cap) and `x:name:<i>` per file and clear existing extra keys
+  whose index is past the file count. A new autosave test (13 pass). `cargo check -p cc-ui-egui --lib` clean. Open:
+  wiring the autosave document (model change hooks, IndexedDB/Web Locks driver) into TakeoffCraft.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: journal hooks
+
+- **Journal documents set their hooks (FP14.takeoffcraft.144).** `ChunkJournal` and `ObjectJournal` gain
+  `set_view`/`set_revive`: the document's `spec.view`/`spec.revive` hooks reach the history a journal holds (a cache
+  the view leaves out is not a chunk and its edits make no delta; a revive hook runs when undo puts a value back); a
+  new journal test (4 pass). `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: history view/revive hooks
+
+- **ChunkHistory view/revive hooks (FP14.takeoffcraft.143).** `ChunkHistory` holds the caller's `view`/`revive` hooks
+  (None by default) and passes them to `chunks` in `reset` (split), `diff` (serialize_keys/each_chunk) and `swap`
+  (apply, so undo/redo/rollback put values back through `revive`); a new history test (3 pass) shows the view keeping
+  a cache out of the chunks and undo reviving the elements. `cargo check -p cc-ui-egui --lib` clean. Open: the journal
+  documents setting their hooks.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: chunks view/revive hooks
+
+- **Chunks `view`/`revive` hooks (FP14.takeoffcraft.142).** `cc_takeoff::chunks::Hooks` carries `chunks.js`'s caller
+  hooks: `view` decides what of the state is cut (`each_chunk_with`, `split_with`, `serialize_keys_with`) and `revive`
+  is a value after a chunk is parsed back into the state (`apply_with`: a `k:` chunk and every element of an array, the
+  ones the state already held too); without hooks the state is cut as it is. A new chunks test (3 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: threading the hooks through `ChunkHistory` and the journal.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: presence overlay state
+
+- **Presence overlay state (FP14.takeoffcraft.141).** `live_presence::presence_others` is `others()` (the read,
+  checked presence of the other people with their view body, this window and gone/removed/left peers left out), and
+  `OverlayState` is the overlay's `shown`/`camShown` frame state: per person the pointer eased toward the newest point
+  (tau 70) and, when both views are 3D, the eased camera eye/target; a person with no pointer or another space drops
+  out of the state. A new live_presence test (9 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the overlay's
+  arrow/label/camera drawing in the app.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: presence overlay data
+
+- **Presence overlay data (FP14.takeoffcraft.140).** `live_presence::presence_overlay` is `others()` plus the `frame()`
+  math of `live-presence.js`: for each other person on this space the cleaned name, colour, command, label
+  (`name — cmd`), the projected selection boxes that fit the view (under 4× the view each way) and the projected
+  pointer (None when off the view by more than 20 px); the people on another space in `away`; this window and
+  gone/removed/left peers left out. A new live_presence test (8 pass). `cargo check -p cc-ui-egui --lib` clean. Open:
+  the overlays' easing/arrow/label/camera drawing in the app.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: chunk journal
+
+- **Chunk journal holder (FP14.takeoffcraft.139).** `cc_takeoff::journal::ChunkJournal` holds `chunkJournal`'s history,
+  meta and `prepare` hook: `kind`, `epoch`, `base` (prepare then every chunk), `delta` (prepare then what changed) and
+  `commit_base`/`commit_delta` for a write that reached storage; a new journal test (3 pass).
+  `cargo check -p cc-ui-egui --lib` clean. Open: `followJournal` and the async storage drivers.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: class room helpers
+
+- **Class room pure helpers (FP14.takeoffcraft.138).** `cc_takeoff::live_classroom` holds `live-classroom.js`'s limits
+  (`CLASS_VERSION`, the thumbnail/snapshot/edit limits), the wire envelope (`wire_op`, `is_cls_op`), the host's check
+  (`check_wire_ops`: malformed room/direction/kind/`b`, more than 8 ops, or a piece over 900 KiB), and `ago_parts`;
+  a new live_classroom test pinned to the JS module under node. `cargo check -p cc-ui-egui --lib` clean. Open: the
+  crypto (pair keys, seal/open), the teacher's store and the class room UI.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: workspace adapter tables
+
+- **Workspace adapter tables (FP14.takeoffcraft.137).** `cc_takeoff::workspace_takeoff` holds
+  `workspace-takeoffcraft.js`'s pure tables — `MAP` (well-known actions → commands, `map_action`), `TOOLBOX` (the ORS4
+  groups, `toolbox_group`), `MORE_OF` (`more_of`), `TOOL_CMD` (`tool_command`) — and `view_kind` (a CAD sheet's view is
+  a drawing with its bounding-box icon, a PDF sheet a sheet); a new workspace_takeoff test passes.
+  `cargo check -p cc-ui-egui --lib` clean. Open: the adapter's engine/registry mount and widgets.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: people list rows
+
+- **People list rows (FP14.takeoffcraft.136).** `live_presence::person_rows` is `live-follow.js`'s `row()` data: the
+  ordered people with their cleaned name (empty when none was given), colour, me/host flags, the cleaned command and
+  space key from presence, and the edits this window saw from them (count, and the `ago_key` of the last one when
+  `at` is there); a new live_presence test (7 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the people-list
+  widgets and the presence overlay draw.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: people list order
+
+- **People list order (FP14.takeoffcraft.135).** `live_presence::people_order` is `live-follow.js`'s `people()`: this
+  window first, the host next, then by colour number, with gone/removed/left peers left out and this window added when
+  the client has not listed it; a new live_presence test (6 pass). `cargo check -p cc-ui-egui --lib` clean. Open: the
+  people-list and presence overlay UI.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: fit-width key
+
+- **`w` fit-width (FP14.takeoffcraft.134).** `PdfView::fit_width` is `view.fit('width')` (viewer.js): the page across
+  the view with 16 px padding at the sides and the top, the height left to scroll, and the `w` key in Takeoff mode
+  calls it; `cargo check -p cc-ui-egui --lib` clean. Open: the room/path/calibrate/check tool keys.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: fit, zoom and 3D keys
+
+- **Fit, zoom and 3D keys (FP14.takeoffcraft.133).** `keys_ui::plain_key` now also maps `3` to the 3D check view, and
+  the sheet view takes `f` (fit the page), `+`/`=` (zoom in), `-` (zoom out about the view's centre) and `3` (toggle
+  the 3D view) in Takeoff mode, as `keys-ui.js` does; the keys_ui test passes. `cargo check -p cc-ui-egui --lib`
+  clean. Open: `w` fit-width and the room/path/calibrate/check tool keys.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: tool key shortcuts
+
+- **Tool key shortcuts (FP14.takeoffcraft.132).** `cc_takeoff::keys_ui` is `keys-ui.js`'s pure key maps (`tool_key`
+  v/l/a/o/b/p/x/c/s/k/d, `starts_type_in`, `plain_key` r/e/f/w/+/-), and the sheet view now takes the single-key tool
+  shortcuts in Takeoff mode: v select, l linear, a area, o circle, x cut-out, c count, s auto count (no modifier, not
+  typing, no open type-in); a new keys_ui test passes. `cargo check -p cc-ui-egui --lib` clean. Open: the remaining
+  keys (room/path/calibrate/check tools, f/w/+/-/3, Alt guards) as those tools land.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: recovery dialog state
+
+- **Autosave recovery dialog state (FP14.takeoffcraft.131).** `autosave::Recovery` is `offer`/`recoverDialog`'s state:
+  the orphan copies offered, `recover`/`discard`/`discard_all`/`later`, the closing rule when no rows are left and the
+  `{ recovered, discarded, kept }` result; a new autosave test (12 pass). `cargo check -p cc-ui-egui --lib` clean. Open:
+  the recovery dialog's widgets and the IndexedDB/Web Locks page driver.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: picked geometry highlight
+
+- **Picked geometry highlight (FP14.takeoffcraft.130).** The sheet view draws the geometry under the "Pick lines"
+  pointer (2 px, dimmed) and the picked objects (3 px, a light 18 % fill on a closed convex outline, the active item's
+  colour) as `cad-geom-ui.js`'s `drawCadGeom` does, with the holes stroked too; `cargo check -p cc-ui-egui --lib`
+  clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: quantities picker
+
+- **Quantities file picker (FP14.takeoffcraft.129).** `takeoff.quantities pick` opens the host file picker for a
+  `cadcraft-quantities` JSON; the chosen file goes through `PdfView::takeoff_quantities_import`
+  (`read_quantities` → `import_quantities`, one undo step, `fixedqty::import_message`'s status line). Also records that
+  the bid panel's CAD sheets work implicitly: its `send` maps every open file to `SheetsFile::pdf` and an opened
+  drawing's bytes are its vector PDF. `cargo check -p cc-ui-egui --lib` clean. Open: the worksheet schedules UI.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: Pick lines
+
+- **Pick lines (FP14.takeoffcraft.128).** `cc_takeoff::cad_ui::GeomTool` is the `cad-geom-ui.js` state (the sheet's
+  geometry via `cadgeom::collect_geometry`, cached by sheet and layer panel; `click` picks/unpicks by `hit_test`, a
+  window by `in_window`; `kind_of` the active item; `marks`/`totals`; `add_marks` one undo step on the sheet's key);
+  the "Pick lines" toolbar button sets the `cadgeom` tool (needs a drawing, a scale and a linear/area item), clicks and
+  drag windows pick objects, Enter adds, Esc clears, and the Takeoff panel shows the geometry bar (hint, selected
+  total, skipped/approximate notes, Add/Clear). A fifth cad_ui test passes with the cadgeom fixture.
+  `cargo check -p cc-ui-egui --lib` clean. Open: the canvas highlight of picked geometry.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: live camera helpers
+
+- **Live camera helpers (FP14.takeoffcraft.127).** `cc_takeoff::live_presence` gains `camera_mark` (where someone's
+  camera shows: `at`/`dir`/`line`, left out in another space, behind the camera, off the view or on this window's own
+  eye), the `threeView` math (`mat4_mul`, `three_to_screen`, `three_to_model` over column-major 4×4 matrices) and
+  the "Show cameras" switch (`cameras_on`/`cameras_setting`); a camera test pinned to the JS module under node (5
+  live_presence tests pass). `cargo check -p cc-ui-egui --lib` clean. Open: the presence overlay/people-list UI.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: drawing layers and inside counts
+
+- **Drawing layers panel and inside counts (FP14.takeoffcraft.126).** The Count dialog's shape "inside blocks" now
+  filters to what the sheet shows (`count_shapes_with` with the sheet's visible refs, as `cadcount-ui.js`'s accept);
+  `cad_ui` gains the layer panel helpers (`layer_names`, `layer_counts`, `file_hidden`, `file_state`, `has_override`,
+  `set_layer_override`), the Takeoff panel shows the drawing's Layers section (`layers-ui.js`: Show all, back to the
+  file's layers, per-layer states and counts), and `takeoff.cad layer:<name>:on|off|reset` / `layers:reset` /
+  `PdfView::set_cad_layer` redraw the vector PDF with the new overrides while keeping the file's hash (so marks keep
+  their sheets); four cad_ui tests pass. `cargo check -p cc-ui-egui --lib` clean. Open: the CAD geometry pick tool.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: Count from the drawing
+
+- **Count from the drawing (FP14.takeoffcraft.125).** `PdfFile::cad` keeps the DWG / DXF set of a drawing opened as
+  sheets (its `hash` set to the vector PDF's hash so planned marks key the takeoff's sheets);
+  `cc_takeoff::cad_ui::CountDialog` is `cadcount-ui.js`'s state (block / layer+type / text counts over the sheet or
+  the drawing, the catalog, hidden layers, the new item's name, the mark plan); `Takeoff::add_counted` adds a count
+  item and its marks in one undo step; `takeoffcad.rs` is the dialog (`takeoff.cad open|close|tab|scope|block|text|
+  target`, the "Count blocks" toolbar button). Three cad_ui tests pass; `cargo check -p cc-ui-egui --lib` clean. Open:
+  the CAD geometry pick tool and the layers panel.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: Quantities table
+
+- **Quantities table (FP14.takeoffcraft.124).** The Takeoff panel's Quantities section now has the `qty-ui.js` modes
+  By item / By sheet / By area: By item lays out the estimate through `estimate_layout`, By sheet lays out
+  `sheet_breakdown` through `sheet_layout` (headings, group/subtotal/total lines in bold, the note under the table),
+  By area is the existing `by_area` table; `qty_mode` holds the chosen mode; `cargo check -p cc-ui-egui --lib` clean.
+  Open: the custom schedules (worksheets) UI.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: journal adapters
+
+- **Journal adapters (FP14.takeoffcraft.123).** `journal::chunk_journal_base` / `chunk_journal_delta` add
+  `chunkJournal`'s `prepare` hook before the write, and `journal::ObjectJournal` is `objectJournal`: an object built on
+  demand, synced against its identity (a new identity resets the baseline and its epoch) and its extras hook before
+  each base/delta; a new journal test (2 journal tests pass). Open: `followJournal` and the async storage drivers.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: quantities file import
+
+- **Quantities file opened in TakeoffCraft (FP14.takeoffcraft.122).** A `cadcraft-quantities` JSON opened with a Takeoff
+  plan set joins it through `read_quantities` → `import_quantities` (one undo step), and
+  `fixedqty::import_message` is `importQuantityFile`'s status line (added/updated/unchanged, the changed units with
+  quoted names, the skipped entries); three fixedqty tests pass. `cargo check -p cc-ui-egui --lib` clean. Open: a
+  dedicated picker button/modal (the app's Open is the picker).
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: drawings open as sheets
+
+- **Drawings open as sheets in TakeoffCraft (FP14.takeoffcraft.121).** `PdfView::open_cad_file` opens a DWG / DXF with
+  a Takeoff plan set (`open_file` in takeoff mode): `cadset::open_cad_default` reads the model, `cad_sheets_pdf` draws
+  its Model and layout sheets as a vector PDF that joins the plan set as a file named by the drawing, the takeoff
+  records the CAD file's size and the sheets' labels (`cadpdf::cad_sheet_labels`) become their titles. Marks, the
+  marked PDF export and `packageSheetsPdf` then run on that vector PDF like any plan set; two cadpdf tests pass.
+  `cargo check -p cc-ui-egui --lib` clean. Open: the CAD count/geom/layers panels and the pick tool UI.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: Tags toolbar button
+
+- **Tags toolbar button (FP14.takeoffcraft.120).** The Takeoff toolbar has the `eg915.tool` Tags button (icon `tag`,
+  the tooltip from `eg915.tool.title`) and clicking it opens the Tag schedule dialog; `cargo check -p cc-ui-egui --lib`
+  clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: sheet bar size label
+
+- **Sheet bar size label (FP14.takeoffcraft.119).** `pagesize::size_label` is the JS sheet bar's
+  `sizeNameOrient(z) + ' · ' + sizeText(z)` and the Takeoff panel now shows it for the open sheet (with the nearest
+  named size in the tooltip of a custom size), using `size_name`/`size_name_orient`; a fifth pagesize test passes.
+  `cargo check -p cc-ui-egui --lib` clean. Open: report page-size columns (the workbook Page sizes sheet is in).
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: live presence helpers
+
+- **Live presence helpers (FP14.takeoffcraft.118).** `cc_takeoff::live_presence` is `live-presence.js`'s pure part:
+  `person_colour`, `clean_name`, `presence_body`/`read_presence` (the `{sp, cur, sel, cmd}` body checked and rounded),
+  `cap_boxes`, `points_box`, `box_rect` and `ease`, with the people colours and size limits; 4 tests pinned to the JS
+  module run under node. `cargo check -p cc-ui-egui --lib` clean. Open: `cameraMark`/`threeView`, the camera switch
+  and the overlay/follow UI.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave records
+
+- **Autosave records, load and discard (FP14.takeoffcraft.117).** The memory store gains `records`, `load_record` and
+  `discard` (the JS `records()`, `load(rec)`, `discard(rec)`): an app's plain copies and its journals (`<app>~j`), a
+  copy's public record with its data and a journal's segments (stopping at a missing change), and removing a copy's
+  index, changes and base/parts; a new test (11 autosave tests pass). `cargo check -p cc-ui-egui --lib` clean. Open:
+  IndexedDB/Web Locks/timers and the recovery dialog.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: live follow view helpers
+
+- **Live follow view helpers (FP14.takeoffcraft.116).** `cc_takeoff::live_follow` is `live-follow.js`'s pure part:
+  `view_body` (a checked, rounded 2D/3D view), `fit_units` (someone's 2D view fitted to a window), `same_2d`/`same_3d`
+  (the checks that stop following when the person moves their own view) and `ago_key` (the "Edited …" words), with
+  `VIEW_EVERY`/`LIST_EVERY`; 3 tests pinned to the JS module run under node. `cargo check -p cc-ui-egui --lib` clean.
+  Open: the people list/follow UI and live-presence/live-classroom.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave big records
+
+- **Autosave big-record storage (FP14.takeoffcraft.115).** `data_key`/`seg_key`/`part_key` and the memory store's
+  `put_big`/`get_big`/`del_big`/`del_record` port `putBig`, `getBig`, `delBig`, `delRecord` and `delRecordData` of
+  `app-autosave.js`: a big journal base/change is split at 64 MiB into ~48 MiB parts under `<key>~p<i>` with a marker
+  at the key, read back and reassembled (a missing part means gone), and a deleted journal record removes its index
+  entry, its changes (with the two spare segments) and its base; two new tests (10 pass). `cargo check -p cc-ui-egui
+  --lib` clean. Open: IndexedDB/Web Locks/timers and the recovery dialog.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: bids on drawings
+
+- **Bid package sheets from a drawing (FP14.takeoffcraft.114).** `packageSheetsPdf`'s CAD branch: `SheetsFile::cad` carries
+  the open drawing set, `package_sheets_pdf` draws the marked sheets with `cad_sheets_pdf`, remaps the state onto those
+  pages and marks them with `pdf_with_marks` before merging; a new test draws a package's one K-101 page and both Model
+  and K-101 pages and checks the page counts and sizes (`tests/bidsheets.rs`, 2 pass). `cargo check -p cc-ui-egui --lib`
+  clean. Open: the bid panel passing CAD files.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: tag schedule dialog
+
+- **Tag schedule dialog (FP14.takeoffcraft.113).** `takeofftagqty.rs` is `tagqty-ui.js`: pick a BimCraft tag-schedule
+  CSV, choose the name and quantity columns, unit and multiplier (starting from `tagqty::guess`), preview the
+  quantities and add them as typed quantities through `fixedqty::import_quantities` (one undo step);
+  `takeoff.tagqty open|close` opens it and the host file picker feeds it. `cc_takeoff::tagqty::Picker` holds the read
+  file and the pick (`load`/`preview`/`clear`); two new tests in `tests/tagqty.rs` (4 pass). `cargo check -p cc-ui-egui
+  --lib` clean. Open: the Tags toolbar button.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: CAD sheets PDF
+
+- **CAD sheets PDF and state remap (FP14.takeoffcraft.112).** `cc_io_takeoff::cadpdf::cad_sheets_pdf` draws a drawing's
+  sheets as a vector PDF from the compiled batches (paths, fills with the pattern alpha, paper/model line weights,
+  layer-panel overrides, viewport clips and frozen layers, Helvetica text with the JS's WinAnsi fallback), and
+  `remap_state` moves the takeoff's sheets, marks and notes onto the drawn pages; two tests (`tests/cadpdf.rs`) pin the
+  page sizes, the searchable text and the layer override, and the remapped state. `cargo check -p cc-ui-egui --lib`
+  clean. Open: the CAD export/UI caller and `packageSheetsPdf`'s CAD branch.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave apply interval
+
+- **Autosave apply interval (FP14.takeoffcraft.111).** `autosave::apply_interval` implements `applySetting()`'s pure part
+  (valid setting replaces delay/maxWait, otherwise the defaults; changed flag); an eighth test passes (8 tests).
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: learn repeat command
+
+- **Learn repeat command (FP14.takeoffcraft.110).** `takeoff.learn repeat:<id>:<key,key,...>` reads the learned pattern's
+  wire clip and calls `learn_apply::repeat_on_sheets` (one undo step, counts the repeat used); `cargo check -p
+  cc-ui-egui --lib` clean. Open: the Learn dialog/editor and the repeat picker.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: learn commands
+
+- **Learn commands (FP14.takeoffcraft.109).** `takeoff.learn list|set:<id>|asm:<id>|forget:<kind>:<id>|clear` exposes the
+  learned sets/assemblies through `learn_apply` and `change_learn` (one undo step each); `cargo check -p cc-ui-egui
+  --lib` clean. Open: the Learn dialog/editor and repeat/pattern commands.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave document state
+
+- **Autosave document timing state (FP14.takeoffcraft.108).** `autosave::DocState` ports an `AutosaveDoc`'s pure timing
+  fields (`changed`, `wait`, `saved`, `clean` with generations/closed); a seventh test passes (7 tests). Open: the
+  store/timer/journal writes.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave save wait
+
+- **Autosave save wait (FP14.takeoffcraft.107).** `autosave::save_wait` implements the `changed()`/`retime()` wait
+  (`max(0, min(delay, firstDirty + maxWait - now))`); a sixth test passes (6 tests). Open: timers/stores/dialog.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: page-size name labels
+
+- **Page-size name labels (FP14.takeoffcraft.106).** `pagesize::size_name` and `size_name_orient` port `sizeName` /
+  `sizeNameOrient` (`psize.named`) for the Properties/Pages labels; a fifth pagesize test passes (5 tests).
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: Page sizes rows wired into the workbook
+
+- **Page sizes workbook rows (FP14.takeoffcraft.105).** `TakeoffMode::page_size_rows` builds the rows from the open
+  pages' `page_info` (view box, user unit, sheet title/file/page) and the XLSX export now calls
+  `export::estimate_xlsx_with_page_sizes`; `cargo check -p cc-ui-egui --lib` clean. Open: Properties/Pages labels.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: workbook Page sizes sheet
+
+- **Workbook Page sizes sheet (FP14.takeoffcraft.104).** `export::page_sizes_sheet` and
+  `estimate_sheets_with_page_sizes` add the `x.sheet.sizes` sheet (headers `x.size.*`, odd rows marked with
+  `x.size.odd.yes`, freeze 1) when page-size rows are passed, like `pageSizesSheet`; an export test passes. Open:
+  the UI/export caller passing the rows and the Properties/Pages labels.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: page-size rows
+
+- **Page-size rows (FP14.takeoffcraft.103).** `pagesize::SizeSheet` / `page_size_rows` build the workbook's "Page sizes"
+  rows (title, file, page, size name, mm/in text, orientation, rounded mm and the odd-group flag, linked by key); a
+  fourth pagesize test passes (4 tests). Open: the export sheet wiring and the Properties/Pages labels.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: journal meta beside the copy
+
+- **Journal meta shape (FP14.takeoffcraft.102).** `journal::base`/`delta` now return `meta` beside `data` (as
+  `journal.js`'s base()/delta() do) instead of nesting it inside the chunk copy; `tests/journal.rs` asserts the new
+  shape and still passes.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave live sessions
+
+- **Autosave live sessions (FP14.takeoffcraft.101).** `autosave::live_sessions` implements the heartbeat branch of
+  `liveSessions` (this session plus beats fresher than `stale`); a fifth test passes (5 tests). Open: the Web Locks
+  branch, IndexedDB adapter, timers and recovery dialog.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: in-memory autosave store
+
+- **In-memory autosave store (FP14.takeoffcraft.100).** `autosave::MemoryStore` ports `memoryStore()`'s index/data/heartbeat
+  maps (`put_index`/`put_data`/`get_data`/`del`/`index`/`put_beat`/`beats`/`del_beat`); a fourth test passes (4 tests).
+  Open: the IndexedDB adapter, timers and recovery dialog.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave orphan selection
+
+- **Autosave orphan selection (FP14.takeoffcraft.99).** `autosave::orphans` filters records of dead sessions, sorts
+  newest first and splits them into keep/drop by `keepDays` and `keepPerApp` (the pure part of `orphans()`); a third
+  test passes (3 tests). Open: the IndexedDB access and recovery dialog.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave split/public record
+
+- **Autosave splitData/publicRec (FP14.takeoffcraft.98).** `autosave.rs` ports `split_data` (journal `chunks`/`set`
+  shapes split at PART_BYTES with the `__parts`/`__field` marker) and `public_rec` (journal `~j` app suffix stripped,
+  meta present/absent); a second test passes (2 tests). Open: IndexedDB/locks/timer and the dialog.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: autosave helpers
+
+- **Autosave interval/size helpers (FP14.takeoffcraft.97).** `autosave.rs` ports `clamp_seconds`, `read_interval`
+  (settings `asDelay`/`asMax`), `rec_key`, `new_id_from` and `size_of` from `app-autosave.js`; a test passes. Open:
+  IndexedDB stores, Web Locks and the page timer.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: split-view geometry
+
+- **Split-view geometry (FP14.takeoffcraft.96).** `viewports.rs` ports the 2×2 pane size/boxes with the 4 px gap,
+  `PRESET` seed views (fit + three close-ups) and `Split` layout/active/saved state from
+  `viewports-takeoffcraft.js`; a geometry test passes. Open: the stage canvases, active-pane moving and painting.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: text imports
+
+- **Text imports (FP14.takeoffcraft.95).** `takeoff.quantities`, `takeoff.tagqty`, `takeoff.supply` and `takeoff.carbon`
+  accept `text:...` as well as `import:PATH`, so modal/pasted input reaches the same read/import paths (the command names
+  the source as "text"; supply/carbon use the JSON reader for text). `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: carbon item links
+
+- **Carbon item selection links (FP14.takeoffcraft.94).** Each counted carbon line has a Select button; choosing it sets the
+  current takeoff item and closes the dialog, like carbon-ui's `setActive(itemId)`. `cargo check -p cc-ui-egui --lib`
+  clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: carbon factor picker and export
+
+- **Carbon factor picker/export (FP14.takeoffcraft.93).** The Carbon dialog has Import factor file (host picker →
+  `takeoff_carbon_import`, JSON/CSV overlay) and Export factors (`carbon-factors.json` via `table_of`/`table_json`);
+  the summary uses the existing `eg14.summary` words and the lead text uses `eg14.lead.text`. `cargo check -p
+  cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: supply file picker
+
+- **Supply file picker (FP14.takeoffcraft.92).** The Supply dialog's "Add supplier file" button asks the host picker; the
+  chosen CSV is parsed with `read_supply_csv`, joined with `add_source`, stored through `set_supply` and reported
+  (kept/dropped/matched). `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: supply order CSV
+
+- **Supply order list CSV (FP14.takeoffcraft.91).** `takeoffsupply::order_csv` builds the BOM/CRLF CSV of the short rows
+  (item, need, stock, short, unit, supplier, lead, price) with the `eg51.col.*` headers; the dialog's "Order list"
+  button and `takeoff.supply order-csv` write `supply-order.csv` to the outbox. `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: supply panel
+
+- **Supply dialog (FP14.takeoffcraft.90).** `takeoffsupply.rs` shows the supplier sources (rows/date), the lead-day limit
+  and the short/late/fine/unmatched summary from `supply::check`; `takeoff.supply open|close` opens/closes it;
+  `TakeoffMode.supply` holds the dialog state. `cargo check -p cc-ui-egui --lib` clean. Open: supplier file picker
+  button and order-list CSV UI.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: supply state and commands
+
+- **Supply state, import and check commands (FP14.takeoffcraft.89).** `read_project`/`project_json` keep the optional
+  `supply` member through `supply::read_supply`/`write_supply`; `Takeoff::set_supply` replaces/clears it in one undo
+  step. `takeoff.supply import:PATH` reads a supplier CSV through the host, joins it with `add_source` and reports
+  kept/dropped/matched; `check` reports short/late/unknown/unit/unmatched; `clear` drops the record. Test
+  `carbon_state` gained the supply round-trip (3 tests pass); `cargo check -p cc-ui-egui --lib` clean. Open: the Supply
+  panel and order-list CSV UI.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: follow-the-star temperature mode
+
+- **Follow-the-star temp mode (FP14.takeoffcraft.88).** `takeoff.temp follow` makes bare item temperatures use the
+  temperature unit's star (`degf` if starred, else `degc`); `tempShow` accepts `follow`; `TakeoffMode::temp_bare`
+  implements the rule. `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: temperature display mode
+
+- **Temperature display mode (FP14.takeoffcraft.87).** `TakeoffMode.temp_mode` (degc | degf) drives the bare value used
+  by `item_field("temp")`; `takeoff.temp degc|degf` sets it; `UiApp.tk_temp` persists it as `takeoffcraft.tempShow`
+  (only when non-default) and seeds open takeoffs. `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: review bar includes unseen marks
+
+- **Review bar / next flag (FP14.takeoffcraft.86).** `next_flag` and `flag_count` now include marks nobody has seen yet
+  (unless the takeoff is a read-only handover), and `next_flag` marks the shown mark seen via `Takeoff::mark_seen`,
+  matching compare-ui's `toCheck`/`nextFlag`. `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: review-seen model
+
+- **Review-seen model and commands (FP14.takeoffcraft.85).** `Takeoff::mark_seen`/`is_seen` store the FNV print of a
+  mark's figures under `reviewed` (no undo step; read-only under a handover; a changed mark is unseen again);
+  `takeoff.review` adds `seen:<mark id>` and `counts` (marks/seen/no-rate/empty pages). Test `carbon_state` gained the
+  review case (2 tests pass); UI check clean. Open: wiring the review bar into the comparison panel.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: temperature field
+
+- **Temperature helpers and item field (FP14.takeoffcraft.84).** `units::parse_temp`/`format_temp` use
+  `unittable::parse_to`/`format` for °C/°F/K/°R (bare °C, `temp.err.*`, one-decimal formats); `item_field("temp")`
+  stores `tempK`; `temp.*`/`item.f.temp`/`undo.item.temp` EN/ES keys added. `item_note` tests 3 pass; UI check clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: item quantity/area/note fields
+
+- **Typed item fields (FP14.takeoffcraft.83).** `TakeoffMode::item_field` now handles `qty`/`given` (0..=1e12, comma
+  removal, `item.qty.err`), `area` (bid-area id checked with `err.area.none`) and `note` (trimmed to 400 chars); the
+  `item.*`/`undo.item.*`/`area.none` EN/ES keys were added. `cargo check -p cc-ui-egui --lib` clean. Open: the temp
+  field UI and remaining typed-quantity dialogs.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: unit preferences persistence
+
+- **Unit preferences between runs (FP14.takeoffcraft.82).** `UiApp.tk_units` keeps `cc_takeoff::unitprefs::UnitPrefs`
+  in `takeoffcraft.units` of the settings JSON (`tk_prefs_json`/`load_settings`) and seeds open takeoffs in
+  `seed_tk_snap`, syncing the open takeoff back each frame; existing settings tests still pass shape-wise (the key is
+  only present when non-default). `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: shared length-unit marks
+
+- **Shared length marks in typed lengths (FP14.takeoffcraft.81).** `parse_one_length` now falls back to
+  `unittable::parse_to(raw, "length", "ft")` for alphabetic units, so `3 yd`, `1.5 km`, `2 ch`, `10 US ft` and the
+  table's other length marks parse like the JS `parseOne`; the `item_note` test covers yd and km (2 tests pass).
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: carbon state tests
+
+- **Carbon state and preset tests (FP14.takeoffcraft.80).** `tests/carbon_state.rs` checks `set_carbon`/project
+  round-trip/clearing and the presence of the Metric 1:75/1:150 presets (32 total); 1 test passes.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: carbon factor import/export
+
+- **Carbon factor table import/export (FP14.takeoffcraft.79).** `takeoff.carbon import:PATH` reads a JSON or CSV factor
+  file through the host (`carbon_factors::read_table_json`/`read_table_csv`), overlays the rows by id up to
+  `LIMIT_ROWS`, reports imported/skipped counts and stores them via `set_carbon`; `takeoff.carbon table` writes
+  `carbon-factors.csv` to the outbox. `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: carbon panel
+
+- **Carbon dialog (FP14.takeoffcraft.78).** `takeoffcarbon.rs` renders the embodied-carbon total, counted lines with a
+  per-line factor picker, left-out lines with reasons, the A4/A5 module switches and CSV/price-table exports;
+  `takeoff.carbon` adds `open`/`close`/`module:<a4|a5>:on|off`/`pick:<item>:<rowId|none>` and the panel requests
+  exports through the PdfView outbox; the `eg14.*`/`eg17.*`/`eg51.*` EN/ES keys were added. `cargo check -p
+  cc-ui-egui --lib` clean. Open: factor-table import UI and item-selection links.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: carbon state and exports
+
+- **Carbon choices in the project and export commands (FP14.takeoffcraft.77).** `read_project`/`project_json` keep the
+  optional `carbon` member through `carbon::read_carbon`/`write_carbon`; `Takeoff::set_carbon` replaces/clears it in one
+  undo step. `takeoff.carbon` adds `set:<JSON>`, `clear`, `csv` (carbonCsv to outbox) and `price-csv`
+  (priceRows/priceTableCsv); `cargo check -p cc-ui-egui --lib` clean. Open: the carbon panel UI.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: unit settings dialog and 1:75/1:150 presets
+
+- **Settings › Units and scale presets (FP14.takeoffcraft.76).** `takeoffunits.rs` adds the per-kind unit lists,
+  switches, stars and Reset over `cc_takeoff::unitprefs`/`unittable` with `takeoff.units` commands; `TakeoffMode` keeps
+  `unit_prefs`/`units_open`. `units::PRESETS` gains the Metric 1:75 and 1:150 presets (32 total). `shell.units.*`
+  EN/ES keys added. `cargo check -p cc-ui-egui --lib` clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: quantities and tag-schedule imports
+
+- **Quantities and tag-schedule import commands (FP14.takeoffcraft.75).** `takeoff.quantities import:PATH` reads a
+  `cadcraft-quantities` JSON file through the host and `takeoff.tagqty import:PATH` reads a tag-schedule CSV through
+  `tagqty::read_schedule/guess/build` + `fixedqty::read_quantities`; both import into the open takeoff in one undo step
+  and report added/updated/unchanged. `cargo check -p cc-ui-egui --lib` clean. Open: the picker/modal UI and
+  fixed-qty schedule panel.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: typed-length arithmetic
+
+- **Length arithmetic in the typed boxes (FP14.takeoffcraft.74).** `units::parse_length` now calls `lencalc::calc`
+  when `has_arithmetic` sees operators/functions (`4+7/16`, `12'6" + 3/4"`, `(24'-0")/3`, `2*450mm`), with the first
+  length as atom, the default unit as the plain factor, and the `calc.err.*` messages; single lengths keep the fast
+  path. `calc.err.*`/`len.err.*` EN/ES keys added; test `tests/item_note.rs` now covers the formulas, division and
+  area refusals.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: sign-off and hand-over UI
+
+- **Sign-off UI and commands (FP14.takeoffcraft.70).** `takeoffsignoff.rs`: the no-rate count, signed line, Clear / Hand
+  over / Copy for Sheets buttons, the Sign off dialog (name, role), `takeoff.signoff` (`open`, `close`,
+  `sign:<by>|<role>`, `clear`, `handover`, `workingcopy`, `tsv`); `model::Takeoff::sign_off/clear_signoff/
+  handover_json/make_working_copy`; EN/ES sign-off, hand-over and sheets keys added. `cargo check -p cc-ui-egui --lib`
+  clean.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: estimate sign-off engine
+
+- **Sign-off and hand-over engine (FP14.takeoffcraft.69).** `signoff.rs` is the shared `tables/signoff.js` port
+  (fingerprint, make/clean sign-off, holds) with ISO date parsing/normalising; `estimate_signoff.rs` adds
+  `estimate_lines`, `missing_rates`, `sign_off`, `signoff_holds`, `mark_sig`, `review_counts`, `handover_json`,
+  `clean_handover`; `model::estimate` now sets `noRate` through `flag_no_rate` (a priced component/condition prices its
+  item) and carries the count in `noRate`. Test `tests/estimate_signoff.rs` passes. Open: the sign-off panel/commands.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: arc methods UI
+
+- **Arc ten-method UI (FP14.takeoffcraft.73).** The shared `cc_markup::arcs_lib` (copied from MarkupCraft) and
+  `studio/ui-egui/src/markuparc.rs`'s `tkarc` support `takeofftools.rs`'s arc methods (3P/SCE/SCA/SCL/SEA/SED/SER/CSE/
+  CSA/CSL), typed angle/length/radius/direction, prompts, preview and `takeoff.arc method:M`; the EN/ES arc keys came
+  with it. `cargo check -p cc-ui-egui --lib` clean. Open: using the methods in every tool's click path beyond the
+  shared state machine and the UI box.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: model panel UI, quantity-change PDF, bids UI, count-all run
+
+- **Model takeoff panel and 3D view (FP14.takeoffcraft.61).** `studio/ui-egui/src/takeoffmodel.rs` and `takeoff.model.*`
+  commands: open/sample/close, units/By/filter/pick/select/part, 3D preview, Fit/Reset, CSV/Openings, Add to the takeoff;
+  tests cover the sample house and the path service.
+- **Quantity-change PDF and project record (FP14.takeoffcraft.62–.63).** `cc_io_takeoff::qchanges_pdf::changes_pdf`
+  (Letter landscape revision report with repeated header, truncation and footers; 2 tests) and the `qchg` record in
+  project read/write plus `carry_marks_qchg` (K.11); 3 qchanges tests.
+- **Bids UI (FP14.takeoffcraft.64–.65).** `cc_takeoff::bids_ui` state/send/get-prices flow with a stub transport and
+  `studio/ui-egui/src/takeoffbids.rs` (Bid packages/leveling window, Send for bids dialog, `takeoff.bids` commands);
+  UI check clean (fixing the `t` shadowing and dialog borrow).
+- **Count-everything run (FP14.takeoffcraft.71) and item note/temperature (FP14.takeoffcraft.72).** `countall::run_count_all`
+  + `blank` with callback bundle and a driver test; `normal_item` keeps `tempK` (0 < K < 1e4) and `note` (400 chars),
+  the estimate row carries `note`, and item update clears them; test `tests/item_note.rs`.
+- **Open:** TakeoffCraft arc ten-method UI wiring, sign-off/missing-rates, workspace/viewports/shell UI, USD/live, cadpdf,
+  and the remaining UI/command wiring listed in docs/gaps.md.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: shared shell, bundles, xlsx, learned prices, help, match/legend
+
+- FP14.takeoffcraft.53–.57: the shared shell's host-free models in `cc-takeoff` — chunked undo history and journals
+  (`chunks.rs`, `history.rs`, `journal.rs`, `ids.rs`), the IFC journal (`ifc_journal.rs`, `cc_io_ifc` recovery) and the
+  project undo reporter (`undo_report.rs`), My objects folders/keep-store/panel model (`myobj_folders.rs`,
+  `myobj_client.rs`), lasso selection (`lasso_core.rs`), wheel/trackpad detection (`wheel_pad.rs`), input mouse profile
+  (`input_mouse.rs`), and project bundles (`bundle_plan.rs`, `bundle_read.rs`, `bundle_standards.rs`, `bundle_zip.rs`;
+  `miniz_oxide`).
+- FP14.takeoffcraft.58–.60 (bundle port folded into .57): `xlsx_read.rs` (the XLSX reader over zips, shared strings,
+  inline/numeric/boolean values and the caps; 4 node-oracle tests) and `learn_apply.rs` (repeat_plan, repeat_on_sheets,
+  pattern_clip, apply_set/apply_assembly; clock/random injected; 3 node-oracle tests).
+- FP14.takeoffcraft.66: the 29 missing English 0.14.0 help topics are in `studio/ui-egui/help/takeoffcraft/` and
+  `help_files.rs` (70 topics). FP14.takeoffcraft.67–.68: the remaining `match.js` image parts (`matchbox.rs`: Raster,
+  to_ink, crop, rot90, rotate, ANY_ANGLES, blur, trim, template_problem, integrals, ncc_peaks, find_symbol, Hit,
+  refine-angle logic) and `legend.js` image parts (`legend.rs`: strip_rules, read_legend, ink_bands, likeness_raster,
+  distinct_turns, search_sheet); node-oracle tests in `tests/matchimg.rs` and `tests/legendimg.rs`.
+- Open: the UI/command wiring for the shell modules (workspace/viewports/mount/pointer/settings), runCountAll's async
+  driver, the review/learn UI and estimate sign-off.
+
+## 2026-12-17 — TakeoffCraft 0.14.0 forward-port: CAD takeoff and model panel/view math
+
+- **`cc_takeoff::cadgeom`** (`cadgeom.js`): collect_geometry / collect_geometry_limits, hit_test, in_window,
+  marks_for, totals — lines/arcs/circles/bulged polylines with exact areas, ellipse/spline/edge-hatch approximations,
+  -Z extrusion mirror, layout viewports with frozen layers/clipping and each model object once. 3 node-oracle tests.
+- **`cc_takeoff::cadmarks`** (`cadmarks.js`): vp_matrix, place_ref, plan_marks/plan_marks_with_key (sheet vs drawing
+  scope, model through viewports, paper on its layout, used-once marks, stacked/unplaced). 3 tests.
+- **`cc_takeoff::cadcount`** (`cadcount.js`): drawing_units, shape_point, read_text, Index/index_drawing (INSERT/MINSERT,
+  dynamic blocks, xrefs, spaces, caps), walk_inside, count_blocks/count_shapes/count_texts, catalog, hidden_layers,
+  nearest_ref. 4 tests (72 refs, 25 block/10 shape/17 text queries, hostile models).
+- **`cc_takeoff::cadset`** (`cadset.js` pure part): sniff/Readers/DefaultReaders, open_cad with refusals, build_set
+  sheets/scales/notes/warnings/layers, with_xrefs/match_xrefs, place_ref/sheet_refs/to_drawing, cad_linework.
+  2 tests. `cc-takeoff` now depends on `cc-io-dwg`; `cc_io_dwg::compile::spline_points` is public.
+- **`cc_takeoff::model_panel`** (`modeltakeoff/panel.js`): PanelState defaults/regroup/shown, file/add_file over
+  MAX_ITEMS, hue/color_of/css, paint colors/hidden/lit, picked_part cycling, selection/focus ids, CSV names/texts,
+  render_view in the JS t-call order. 6 tests. `cc_takeoff::model_view` (`modeltakeoff/view3d.js`): vec/matrix
+  look_at/perspective/mul, camera/home/eye, ray_at, pick_at via model_pick, orbit/pan/zoom, fit/reset/focus,
+  view_projection, drawn/summary. 4 tests.
+- Open: cadpdf.js (cadSheetsPdf/remapState), the CAD/geom/layers panels and app file-open wiring, the pick tool UI, the
+  egui wiring for the model panel/3D view.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: model read
+
+- **`cc_takeoff::model_read`** (`modeltakeoff/read.js`): `read_model` and `read_model_with_ops` over the shared
+  `cc-io-ifc` reader — project/application, storeys and the element → storey map, project unit scales, types and
+  `typeFromNames`, property/quantity sets (stated quantities, BodySource/ProfileSource box flag, door/window Width and
+  Height), `materialsOf`, the shape loop with the origin matrix and Y-up metre transform, `Measure` per element, f32
+  mesh chunks with the triangle budget, box fallbacks/capped, spaces and the JS-shaped model JSON; the workspace
+  manifold engine cuts openings (`booleans: true`), `NoSolidOps` runs the JS without-boolean path. `cc-takeoff` now
+  depends on `cc-io-ifc`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/model_read_model.rs` — 4 tests pinned against the JS module run under
+  node on `assets/samples/bimcraft-house.ifc` (full model, meshes, the 100-triangle budget, manifold openings). The
+  full cc-takeoff suite passes (46 test binaries, 0 failed).
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: model read helpers
+
+- **`cc_takeoff::model_read`** (pure helpers of `modeltakeoff/read.js`): MESH_BUDGET, box_mesh, linear_class.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/model_read.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes (45 test binaries).
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: model read direction
+
+- Docs only: the model takeoff read path (`modeltakeoff/read.js`) will use the shared Rust IFC reader `lib/io-ifc`
+  (cc_io_ifc) rather than porting WebIFC (plan row K.8, gaps note).
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: model rows
+
+- **`cc_takeoff::model_rows`** (`modeltakeoff/rows.js`, 0.11 MT.1/MT.4): groupRows (six grouping modes, layered rows),
+  sizeText, groupLabel/rowLabel, quantityItems, quantitiesFile, rowsCsv, openingsSchedule, openingsCsv, compare.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/model_rows.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes (44 test binaries).
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: model measure
+
+- **`cc_takeoff::model_measure`** (`modeltakeoff/measure.js`, 0.11 MT.1): WELD, Measure add/done, measure_mesh (weld/closed
+  test, surface/volume/open, plan/slope/side/sideExact, run/thick/height/long, Jacobi long axis).
+- **Tests**: `apps/takeoffcraft/takeoff/tests/model_measure.rs` — 1 test pinned against the JS module run under node. The
+  full cc-takeoff suite passes (43 test binaries).
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: model picking
+
+- **`cc_takeoff::model_pick`** (`modeltakeoff/pick.js`, 0.11 MT.3): ray_box, ray_triangle, pick_element.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/model_pick.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes (42 test binaries).
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the learn store completed
+
+- **`cc_takeoff::learn`** (second half of `learn.js`, K.3): learn_symbol, symbol_used, save_set, save_repeat, forget,
+  forget_all, merge_learn, read_learn, write_learn and the id minting.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/learn2.rs` — 1 test pinned against the JS module run under node
+  (Math.random stubbed). The full cc-takeoff suite passes (41 test binaries).
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the learn store (first half)
+
+- **`cc_takeoff::learn`** (`learn.js`, K.3), the deterministic half: to_base64/from_base64, pack_template/unpack_template,
+  template_ncc, set_item, set_plan, job_key, used_assemblies, with_job, rank_assemblies, learned_rows, asm_id,
+  search_scales, repeat_used, empty_learn, learned_count.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/learn.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes (40 test binaries; the doc-test step hit a host rustdoc SIGSEGV, not a failure).
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: finishes
+
+- **`cc_takeoff::finishes`** (`quantities/finishes.js`, 0.10 BK.29/BK.39/BK.47): cleanFinishes/cleanCoat, fewestCans,
+  offcutPool, tileCount, tilesToOrder, surfaceOf, roomFinishes, sumMaterials, sumPaint.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/finishes.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes (40 test binaries).
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: measurement methods engine
+
+- **`cc_takeoff::methods`** (`quantities/methods.js`, BK.42): `clean_method`, `read_method_file`, `builtin_methods`,
+  `default_method`, `find_method`, `is_default`, `method_rule`, `method_masonry`, `reveals_of`, `TEXT`,
+  `method_line`/`method_rule_text`/`method_masonry_text`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/methods.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: measurement-method packs (data)
+
+- **`cc_takeoff::method_packs`** (`quantities/method-packs.js`): the five method packs verbatim (`method_packs.json`),
+  `packs()` and `pack_ids()`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/method_packs.rs` — 1 test pinned against the JS module run under node. The
+  full cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the measuring rules
+
+- **`cc_takeoff::rules`** (`quantities/rules.js`, BK.11/BK.84): the stated rules, `rule_text`, `measure`, `wall_side`,
+  `deducts`, `outline_area`, `finish_faces`, `add_measures`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/rules.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: curtains and blinds
+
+- **`cc_takeoff::curtains`** (`quantities/curtains.js`, 0.13 MW.54): `clean_curtain_settings`, `clean_curtains`, `choice_for`,
+  `group_rods`, `curtain_for`, `blind_for`, `curtain_rows`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/curtains.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: wallpaper rolls
+
+- **`cc_takeoff::rolls`** (`quantities/rolls.js`, 0.13 MW.53): `clean_rolls`, `strips_for` (the wall walk, zones, doors and
+  windows, the straight/half-drop phase) and `cut_plan` (full strips, short pieces, marks, roll_short).
+- **Tests**: `apps/takeoffcraft/takeoff/tests/rolls.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: wall junctions
+
+- **`cc_takeoff::junctions`** (`quantities/junctions.js`, BK.42): `junction_cuts` (corners/tees/crossings, face and
+  overlap lengths and areas, the ends list) and `cut_for`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/junctions.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: door and window casings
+
+- **`cc_takeoff::casings`** (`quantities/casings.js`, 0.14 MW.220): `clean_casings`, `stock_pieces`, `casings_of` (sides by
+  outside wall, mitred cuts, jamb extensions, stock pieces).
+- **Tests**: `apps/takeoffcraft/takeoff/tests/casings.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the typed data of a takeoff type
+
+- **`cc_takeoff::typedata`** (`quantities/typedata.js`): the basis lists and labels, `clean_type_data` (unit, mortar,
+  rate with the error codes), `rate_quantity` for every basis, `money`, `rate_amount`, `unit_text`/`mortar_text`/
+  `rate_text`/`amount_text`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/typedata.rs` — 1 test pinned against the JS module run under node. The
+  full cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: masonry quantities
+
+- **`cc_takeoff::masonry`** (`quantities/masonry.js`): `masonry_leaves`, `units_per_area`, `widths_across`,
+  `masonry_of` (bricks/blocks and mortar from the unit size and joint: per-leaf units and mortar, waste from the type
+  or the method, the extra and allowance, the order rounding), PER_M2/PER_FT2.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/masonry.rs` — 1 test pinned against the JS module run under node. The full
+  cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: counting everything (the pure parts)
+
+- **`cc_takeoff::matchbox`** (`match.js` pure): `iou`, `suppress`, `work_scale`.
+- **`cc_takeoff::legend`** (`legend.js` pure): `group_labels`, `likeness`, `keep_best`, `tally`, `render_scales`,
+  `run_scale`.
+- **`cc_takeoff::countall`** (`countall.js` pure): `decide`, `without`, `plan_items`, `sheet_links`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/countall.rs` — 1 test pinned against the JS modules run under node. The
+  full cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: unit table and unit preferences
+
+- **`cc_takeoff::unittable`** (the shared `unit-table.js`, 0.7 UNITS): the 69 units, the conversions, the unit
+  parsing and formatting, the unit of a mark, the InsUnits codes.
+- **`cc_takeoff::unitprefs`** (the shared `unit-prefs.js`): UnitPrefs from_stored/stored, units_on, is_on, star_of,
+  set_on, set_star, reset, choices, default_unit.
+- **Tests**: `tests/unittable.rs` (2), `tests/unittable_parse.rs` (2), `tests/unitprefs.rs` (1). The full cc-takeoff
+  suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: formula columns for the table engine
+
+- **`cc_takeoff::tables_formula`** (`tables/formula.js`, 0.10): `clean_formulas`, `names_of`, `check_formula`,
+  `with_formulas` (the unit powers, the formula functions, bool words, bad-formula words and errors, the appended
+  totals) and `describe_error`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/tables_formula.rs` — 1 test pinned against the JS module run under node.
+  The full cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the worksheet engine
+
+- **`cc_takeoff::worksheet`** (`worksheet.js`, the whole engine): the formula language (parse_expr, eval_expr, the
+  AST), clean_worksheet, run_worksheet (filter, group, sort, totals, subtotals, error cells), fields_of, to_csv,
+  to_xlsx_sheet and table_layout (paper mm), with the JS toFixed rule for a column's decimals.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/worksheet.rs` — 1 test pinned against the JS module run under node.
+  The full cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the sheets PDF of a bid package
+
+- **`cc_io_takeoff::bidsheets`** (`bidsend.js` `packageSheetsPdf`): `package_sheets_pdf` (the sheets holding the
+  package's marks, redrawn with them via pdfmarks, merged into one PDF; None without marks), `merge_pages` (the picked
+  pages of each source copied into a new PDF — references remapped, streams kept, a new Pages node) and `SheetsFile`.
+- **Tests**: `apps/takeoffcraft/io-takeoff/tests/bidsheets.rs` — 1 test (1/2 pages, None, CAD skipped). The full
+  cc-takeoff and cc-io-takeoff suites pass.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the request line under a bid package
+
+- **`cc_takeoff::bidsend::request_text`** (`bidsend.js` `requestText`): the request line with the due/opens times
+  formatted in the locale's medium date and short time (en-US, es-MX) on the app's zone, the plural words from the
+  catalog, and `locale_datetime` / `iso_ms`; `cc-takeoff` now depends on `cc-clock` for the zone.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/bidsend_request.rs` — 1 test pinned against the JS module run under node.
+  The full cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the desktop bid transport
+
+- **`cc_live::bids::BidsHttp`**: `BidsClient`'s `BidsTransport` over `cc_live::http` — the host/port and the shell's
+  token, Content-Type and body per call, the status and JSON back, I/O failures as `Failed` (→ `offline`). `cc_live`
+  now depends on `cc-takeoff` for the trait.
+- **Tests**: `studio/live/tests/bids_http.rs` — a `BidsClient` over the transport against a loopback stub server.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the bid client and the desktop HTTP transport
+
+- **`cc_takeoff::bidsend`** (`bidsend.js` `BidsClient`): the `BidsTransport` trait, BidRequest/BidResponse/CallBody,
+  OutBody, BidsError (code, status, message, errors, retryAfter; CONNECT_AGAIN) and the eight client methods over it.
+- **`cc_live::http`** (serenity's desktop network stack): a small HTTP/1.1 client on std::net — GET/POST, Bearer, JSON,
+  Content-Length and chunked bodies, a bounded head and body, timeouts.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/bidsend_client.rs` (pinned to the JS module under node) and
+  `studio/live/tests/http.rs` (a loopback stub server). Full cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the office layout of the estimate
+
+- **`cc_takeoff::tables`** (the one layout engine, `tables/table.js`): the clean layout/standard, with_standard,
+  apply_layout (grouping, subtotals, totals, title vars), figure_ids, the matrix/CSV/TSV, the sheet and the elements
+  sheet.
+- **`cc_takeoff::defaults`** (`defaults-hook.js`, the Default Policies hook): the provider trait, set_defaults,
+  has_defaults, policy, policy_source and schedule_standard (the four all.schedule.* policies).
+- **`cc_takeoff::estimate_layout`** (`estimate-layout.js`): estimate_table, sheet_table, lay_out (the plan, the sums,
+  the heading mode), estimate_layout, sheet_layout and layout_answer.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/estimate_layout.rs` — 1 test pinned against the JS module run under node.
+  The full cc-takeoff suite passes.
+
 ## Attribution
 
 The features under "0.12.1 forward-port" are ported from **CadCraft 0.12.1** — `github.com/getcadcraft/cadcraft`, tag
@@ -22,6 +2378,2272 @@ The features under "0.14.2 forward-port" are ported in the same way from **CadCr
 `cadcraft-v0.14.2` (published 2026-12-13), Apache-2.0 — and its shared shell (`devshell/site/` at the same tag). The
 strings that release added are in `assets/lang/cadcraft/0.14.2/en.json` (see `ASSETS.md`).
 
+The rest of the port follows CadCraft 0.5 (the build this fork started from), and the applications, names and marks are
+CadCraft's own. Third-party code and assets are listed in `THIRD_PARTY.md` and `ASSETS.md` respectively.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the worksheet formula language
+
+- **`cc_markup::worksheet`** (`worksheet.js`, the formula language — 0.8 LA.8): the tokenizer, `parse_expr`, the AST
+  (`ast_to_value`) and `eval_expr` — the operators, fields by name or in brackets, the 16 functions, the #ERR/#DIV/0
+  code strings and the parse error messages.
+- **Tests**: `apps/markupcraft/markup/tests/worksheet.rs` — 1 test pinned against the JS module run under node (11
+  ASTs, 24 evaluations, 6 parse errors). The full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the shared workbook writer
+
+- **`cc_markup::xlsx`** (`tables/xlsx.js`, 0.10 BK.39): the workbook writer is now the shared one — 12 styles
+  (typed/typedHead), the currency money formats, quotePrefix for formula-looking text, filter autoFilter + defined
+  names, calcPr only with formulas, creator/currency/created/stamp options (`write_xlsx_shared`), the 1980-01-01 zip
+  date when no stamp is given.
+- **Tests**: `apps/markupcraft/markup/tests/xlsx_shared.rs` — 1 test pinned to the JS module's exact bytes (compress
+  off, TZ=UTC). The full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the one table layout engine
+
+- **`cc_markup::tables`** (`tables/table.js`, 0.10 BK.149/BK.142/BK.39/BK.61): `clean_layout`, `clean_standard`,
+  `with_standard`, `heading_case`, `fill_title`, `apply_layout` (columns, grouping with the order rank and natural sort,
+  group/subtotal/total lines, the summed kinds, the title vars), `figure_ids`, `to_matrix`, `to_csv`, `to_tsv`,
+  `to_sheet` and `elements_sheet`.
+- **Tests**: `apps/markupcraft/markup/tests/tables.rs` — 1 test pinned against the JS module run under node on a grouped
+  table with subtotals and a grand total. The full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: session-tag ids
+
+- **`cc_markup::ids`** (`history/ids.js`, 0.11 DC.27): `id_number`, `max_of`, `tag_of`, `random_tag`, `open_block`,
+  `next_number`, `take_number`, `saved_counter`, `drop_blocks`/`block_of_key`, `id_numbers` and `narrow_ids` (the old
+  version save: renumbered big ids, references rewritten, the floor and the limit error).
+- **Tests**: `apps/markupcraft/markup/tests/ids.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the chunk journal
+
+- **`cc_markup::journal`** (`history/journal.js`, the pure side — 0.10 PERF.24): `base` (the base copy: kind "chunks",
+  v 1, chunk pairs, bytes, rev), `delta` (kind "chunks-delta", set/del, bytes, None when clean), `commit_base` /
+  `commit_delta`, `fold_chunks`, `recover_extras` and `recover_state`.
+- **Tests**: `apps/markupcraft/markup/tests/journal.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: amend, open steps and capture
+
+- **`cc_markup::history`** further (`history/history.js`): `amend` (an edit on top of the newest step: one step still),
+  `begin`/`sync` (an open step for a drag, filled by what changed, closed by `close`), `capture`/`restore` (the change
+  record for an app that keeps its own stacks).
+- **Tests**: `apps/markupcraft/markup/tests/history.rs` — now 2 tests (the second: amend, begin/sync, capture/restore).
+  The full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the chunked undo history
+
+- **`cc_markup::history::ChunkHistory`** (`history/history.js`, 0.10 PERF.21/24): reset, epoch/bytes/can_undo/can_redo/
+  chunk_count, diff (with the keys hint), commit (a step of before/after chunk strings, the missed-hint verify, the
+  trims), undo/redo (only the changed chunks put back), rollback, set_extra/extra_keys, take_all/commit_all and
+  take_dirty/commit_dirty.
+- **Tests**: `apps/markupcraft/markup/tests/history.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: applying changed chunks to the state
+
+- **`cc_markup::chunks::apply`** (`history/chunks.js` `apply`): the changed chunks merged into the state in place — `k:`
+  values replaced, `o:`/`e:` edits collected per array, a deleted `k:` removed unless an `o:` chunk remains, each
+  edited array rebuilt from its `o:` order keeping unchanged elements and taking new ones from `all`, and the `#keys`
+  order restored at the end.
+- **Tests**: `apps/markupcraft/markup/tests/chunks.rs` — now 2 tests (the second: the set/del of a real change and the
+  applied state). The full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the chunked history document
+
+- **`cc_markup::chunks`** (`history/chunks.js`, 0.10 PERF.21/24): `each_chunk` / `split` (the `#keys` order, the `k:`
+  whole values, and the `o:` + `e:` chunks of a by-id array), `serialize_keys` (the named chunks only, None when not in
+  the state now), `join` (back to the state in `#keys` order) and `chunk_bytes`.
+- **Tests**: `apps/markupcraft/markup/tests/chunks.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: expanding bundles into the files an app takes
+
+- **`cc_markup::bundle_plan::expand_bundles`** (`bundle/plan.js` `expandBundles`): a list of files in which each
+  `.ccbundle` / `ccbundle.zip` is replaced by the files the app takes (the taken kinds filtered to `prefer`, deduped
+  by role+name keeping the earlier preferred kind, capped by `limit`), each with its bytes, sanitized name and mime;
+  plain files pass through; notes `failed` (with the code), `empty`, `bundle` (n).
+- **Tests**: `apps/markupcraft/markup/tests/expand_bundles.rs` — 1 test pinned against the JS module run under node.
+  The full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: opening a bundle
+
+- **`cc_takeoff`-free `cc_markup::bundle_read::open_bundle`** (`bundle/read.js` `openBundle`): the zip index, the manifest
+  read and cleaned (refusals: nomanifest, json, format, version, depth, model), the model file required in the zip
+  (`nomodel` with the entry), the `missing` list (view files, layout pdf/dwg) and the skipped entries; returns the
+  opened bundle with its index.
+- **Tests**: `apps/markupcraft/markup/tests/open_bundle.rs` — 1 test pinned against zips the JS module opened under
+  node. The full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the bundle zip index
+
+- **`cc_markup::bundle_zip::ZipIndex`** (`bundle/read.js` `ZipIndex`, 0.6 DF.12 / 0.8 BIM-BUNDLE-OPEN): the central
+  directory read from the end (notzip/zip64/toomany/broken checks, entries with flags/method/csize/usize/lho, directory
+  names skipped, unsafe names to the skipped list), `has`, `names`, `size` and `read` (missing, encrypted, toolarge,
+  the local header check, stored and deflate-raw entries, the wrong method, a length mismatch).
+- **Tests**: `apps/markupcraft/markup/tests/bundle_zip.rs` — 1 test pinned against zips the JS module read under node
+  (stored + deflate, the skipped unsafe name, notzip, encrypted, unknown method, missing/toolarge). The full cc-markup
+  suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the bundle manifest cleaner
+
+- **`cc_markup::bundle_read`** further (`bundle/read.js` `readManifest`, 0.6 DF.12 / 0.8 BIM-BUNDLE-OPEN): the checker with
+  its notes (str/num/bool/oneOf/color/path/arr/strs/size/obj), `read_manifest` and `read_manifest_text` — the refusals
+  (json, format, version, depth, model), the cleaned manifest (generator, project, model, stories, views, layouts with
+  their drawings, masters, numbering, properties, classifications, the standards and their lists, notes) and the cross
+  references (unknown story, layer combination, drawing view) with the `_i` markers dropped.
+- **Tests**: `apps/markupcraft/markup/tests/manifest.rs` — 2 tests pinned against the JS module run under node on a rich
+  manifest (the exact cleaned result with 18 notes; the six refusals). The full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the bundle reader helpers
+
+- **`cc_markup::bundle_read`** (`bundle/read.js`, the pure helpers — 0.6 DF.12 / 0.8 BIM-BUNDLE-OPEN):
+  `archicad_signature` (the eight signature bytes), `archicad_verdict` ("project" / "renamed" / none), `safe_entry_name`
+  (the zip entry name rules) and `is_bundle`; the bundle format and version constants.
+- **Tests**: `apps/markupcraft/markup/tests/bundle_read.rs` — 1 test pinned against the JS module run under node. The
+  full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: what each app takes from a project bundle
+
+- **`cc_markup::bundle_plan`** (`bundle/plan.js`, 0.8 BIM-BUNDLE-OPEN): `takes` (the app → kinds table), `files_in`
+  (the model file first, each layout's pdf/dwg the index has, each view by extension, duplicates once) and `takes_for`
+  (the files of the taken kinds plus the standards flag).
+- **Tests**: `apps/markupcraft/markup/tests/bundle_plan.rs` — 1 test pinned against the JS module run under node. The
+  full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the bundle standards
+
+- **`cc_markup::bundle_standards`** (`bundle/standards.js`, 0.8 DF.12b): `standards_summary`, `layers_for` (with a layer
+  combination applied, an unknown one noted), `line_types_for` (dash patterns with alternating signs, the symbol and
+  wrong-pattern notes) and `pen_sets_for` (index 1–255, #rrggbb, 0–5 mm).
+- **Tests**: `apps/markupcraft/markup/tests/bundle_standards.rs` — 1 test pinned against the JS module run under node.
+  The full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the table sign-off
+
+- **`cc_markup::signoff`** (`tables/signoff.js`, 0.10 BK.62): `fingerprint` (two FNV-1a hashes of the signed lines as
+  text), `make_signoff` (the `cc-signoff` record with the who/when/total, currency, lines, missing and print; the
+  name/when/total refusals), `clean_signoff` (an untrusted file checked and rebuilt) and `holds` (the print still
+  matches the figures).
+- **Tests**: `apps/markupcraft/markup/tests/signoff.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the report's markdown blocks
+
+- **`cc_markup::md_blocks`** (`report/md-blocks.js`): `inline` (bold, italic with the underscore word rule, code, the `\`
+  escapes), `plain_text` and `parse_markdown` (paragraphs, headings 1–4 with the trailing hashes stripped, horizontal
+  rules, pipe tables with separator row and l/c/r alignment, ul/ol lists with continuation lines, quotes).
+- **Tests**: `apps/markupcraft/markup/tests/md_blocks.rs` — 2 tests pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the shared ui-util text helpers
+
+- **`cc_markup::uiutil`** (`ui-util-core.js`, 0.11 PERF.74, the pure part): `bytes`, `locale_number` (en-US grouping,
+  at most 3 decimals) and `fmt` (a coordinate or length: 4 decimals, no trailing zeros; empty when not finite).
+- **Tests**: `apps/markupcraft/markup/tests/uiutil.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the unit preferences
+
+- **`cc_markup::unitprefs`** (`unit-prefs.js`, 0.7 UNITS): `UnitPrefs` with the `cc-units` stored text (`from_stored` /
+  `stored`), `units_on` / `is_on` / `star_of`, `set_on` (turning the starred unit off un-stars it), `set_star`,
+  `reset` (one kind or all), `choices` (on + offer + keep, table order; the offer's first when nothing fits) and
+  `default_unit` (the star when offered else the fallback).
+- **Tests**: `apps/markupcraft/markup/tests/unitprefs.rs` — 1 test pinned against the JS module run under node (the
+  default list, on/off, the star rules, the choices, the reset, the stored text and the damaged-stored case). The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the unit table's parse and format
+
+- **`cc_markup::unittable`** (0.7 UNITS, the parse/format half): `read_number`, `parse` (the sign, the cleaned text, the
+  bare-number rule, feet-and-inches, dms, percent, H:V, V:H, rise:run and ratio forms, the marks, the negative °C/°F
+  handling; `{ok, value, unit, amount, per}` or `{ok:false, code}`), `parse_to` and `format` (ft-in to 1/den, dms, hv,
+  rise:run, decimals, trim, mark).
+- **Tests**: `apps/markupcraft/markup/tests/unittable_parse.rs` — 2 tests pinned against the JS module run under node
+  (39 parse cases, parseTo, readNumber, 19 formats). The full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the shared unit table (the data, the conversions, the marks)
+
+- **`cc_markup::unittable`** (`unit-table.js`, 0.7 UNITS, the core): the 69 units in list order (embedded from the JS
+  table's data), `unit`, `units_of`, `factor`, `exact`, `convert` (slopes through the grade, temperature shortcuts),
+  `to_base`/`from_base`, `angle_to_slope`/`slope_to_angle`, `unit_of_mark` (exact first, then a single case-folded
+  match, case-sensitive units exact only), `unit_name`, `by_insunits`/`insunits_of`.
+- **Tests**: `apps/markupcraft/markup/tests/unittable.rs` — 2 tests pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the picture arithmetic and selectable page text
+
+- **`cc_markup::picture`** (`picture.js`, MW.526): `picture_options` (the picture size/margin checks and the redline
+  flag), `picture_region` (the markup's box grown by the margin, clamped to the page, the scale and pixel size) and
+  `region_fractions` (the region as 0–1 from the lower-left corner).
+- **`cc_markup::textselect`** (`textselect.js`, 0.7.1 71.10): `words_of` (the non-space runs of a textsearch index with
+  their boxes), `word_at`, `between`, `in_box` and `selection_text` (reading order, a newline where the page had one).
+- **Tests**: `apps/markupcraft/markup/tests/picture_select.rs` — 2 tests pinned against the JS modules run under node.
+  The full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the project-level undo reporter
+
+- **`cc_markup::undo_report`** (`apps/markupcraft/markup/src/undo_report.rs`, MarkupCraft 0.14.0's `undo-report.js`, 0.8
+  round 4, EG.77): `UndoReporter` with `step_done` (s-id per step, `edit.done` post with step/label/depth/kind "do"),
+  `undone`/`redone` (ids synced to the depth, the top id posted with kind undo/redo) and `on_message` (undo.probe →
+  depth/step/label; undo.run → ok after the one undo when the stack is exactly as the step left it, else "moved" /
+  "failed"; other messages None). The depth, post, undo and label callbacks are injected.
+- **Tests**: `apps/markupcraft/markup/tests/undo_report.rs` — 2 tests of the id sequence, the posts, the probe, the run,
+  the app's own undo/redo and the moved/failed cases. The full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the shared vector and plane-geometry helpers
+
+- **`cc_markup::geomvec` + `cc_markup::geom2d`** (`geom-vec.js` 0.11 and `geom2d.js` 0.10, PERF.74): the 3D/2D vector
+  one-liners (dot/sub/add/cross/len/dist/scale/lerp/unit, the zero-vector rules), the affine matrix product, and the
+  plane helpers (even-odd point-in-polygon / point-in-ring with the half-open edge answers, shoelace signed/ring area).
+- **Tests**: `apps/markupcraft/markup/tests/geom_helpers.rs` — 2 tests pinned against the JS modules run under node. The
+  full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the shared text helpers
+
+- **`cc_markup::util`** (`apps/markupcraft/markup/src/util.rs`, MarkupCraft 0.14.0's `util.js`, the pure part — 0.11
+  PERF.74): `esc` (HTML text/attributes, apostrophe as `&#39;`, null/missing empty), `esc_xml` (XML/SVG, no apostrophe,
+  String(v) semantics), `esc_xml_clean` (C0 controls XML refuses dropped, tab/LF/CR kept) and `csv_cell` (RFC 4180, the
+  `=`/`+`/`-`/`@`/tab/CR formula guard, quotes doubled).
+- **Tests**: `apps/markupcraft/markup/tests/util.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: HAZOP marks
+
+- **`cc_markup::hazop`** (`apps/markupcraft/markup/src/hazop.rs`, MarkupCraft 0.14.0's `hazop-marks.js`, 0.8 CH.14):
+  `markers_from_json` (the CadCraft P&ID add-on's `cadcraft-hazop-markers` v1 file: nodes with a valid box and a name,
+  their equipment and line lists, the sheet, the bad count) and `hazop_markers` (one Open rectangle field per node on
+  the printed sheet: mm × 72/25.4 × scale from the view's lower left, clamped; outside nodes counted; the text with the
+  node, equipment and lines, the HAZOP subject, the page's words overridable).
+- **Tests**: `apps/markupcraft/markup/tests/hazop.rs` — 1 test pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: redline to revision
+
+- **`cc_markup::redline`** (`apps/markupcraft/markup/src/redline.rs`, MarkupCraft 0.14.0's `redline.js`, 0.8 EG.19):
+  `build_redline` (the `*.redline.json` package: one item per markup with its sheet, frac and pt boxes/points, kind,
+  text/comment/label/author/date, non-status replies and the task summary; the sheets used with size and mmPerPt),
+  `redline_file_name`, `clean_answers` (the `*.redline-answers.json` file as stored) and `apply_answers` (status
+  Accepted/Rejected/Completed, the drafter's reply and note, an open task closed by the person unless rejected; one undo
+  step; applied/unknown/skipped).
+- **Tests**: `apps/markupcraft/markup/tests/redline.rs` — 2 tests pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the drawing changes list
+
+- **`cc_markup::changes`** (`apps/markupcraft/markup/src/changes.rs`, MarkupCraft 0.14.0's `changes.js`, 0.8 EG.65):
+  `where_on`, `size_words` (paper inches and calibrated mm/m), `diff_text` (words on one revision and not the other),
+  `describe_changes` (per sheet: the clustered areas of removed/added lines with their kind, where, box, size, removed/
+  added lengths and the markups and tasks near them; words added/removed with their where; the added/removed/unchanged
+  sheets; totals; the plain lines), plus `changes_lines`, `changes_text` and `changes_csv_rows`.
+- **Tests**: `apps/markupcraft/markup/tests/changes.rs` — 2 tests pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: review links (the pack, the plan, the client's comments)
+
+- **`cc_markup::review_link`** (`apps/markupcraft/markup/src/review_link.rs`, MarkupCraft 0.14.0's `review-link.js`, 0.10
+  BK.177 — the pure part): `build_pack` (the issue words and the sheet list: a sheet needs a name and a 64-hex
+  lowercase SHA-256), `plan_sheets` (keep / skipped by type, size over 3 MB or count over 20) and `comment_notes`
+  (the client's comments as Open note fields down the left margin, the sheet by name without extension else the first,
+  `rv-` ids, existing ids skipped, the created time from the comment's ms or the clock).
+- **Tests**: `apps/markupcraft/markup/tests/review_link.rs` — 2 tests pinned against the JS module run under node. The
+  full cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: voice notes and decisions
+
+- **`cc_markup::voice`** (`apps/markupcraft/markup/src/voice.rs`, MarkupCraft 0.14.0's `voice.js`, 0.8 EG.66):
+  `base_mime`, `clean_voice` (base64-only recording, 700,000 chars, dur up to 120 s, by/at), `clean_decision`
+  (Decided/Superseded, supersededBy), `recording_budget` (120 s), `voice_from_bytes`, `pinned`, `pin_row` (never the
+  audio, transcript null) and `add_decision` (a note with subject Decision and the green colour, one undo step, an
+  earlier decision superseded).
+- **Tests**: `apps/markupcraft/markup/tests/voice.rs` — 2 tests pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: permit review comments as notes
+
+- **`cc_markup::permit`** (`apps/markupcraft/markup/src/permit.rs`, MarkupCraft 0.14.0's `permit.js`, 0.8 round 3):
+  `parse_csv` (RFC 4180, doubled quotes and line breaks inside quotes, the leading-apostrophe formula guard),
+  `comments_from_csv` (the permit package's 01-review-comments.csv columns, kind checked, comment required, field
+  lengths, `bad` counted) and `permit_notes` (one Open note per comment down the left margin: "Fails: Egress width.
+  <comment> (1018.1, needs 36 in, found 30 in, Level 1, Hall)", the fix in the note's comment, the page's words
+  overridable).
+- **Tests**: `apps/markupcraft/markup/tests/permit.rs` — 2 tests pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: site progress marks
+
+- **`cc_markup::progress`** (`apps/markupcraft/markup/src/progress.rs`, MarkupCraft 0.14.0's `progress-marks.js`, 0.8
+  EG.39): `progress_from_json` (the survey rows of CivilCraft's progress file — the array, `{progress}`, or
+  `{state:{progress}}` — cleaned field by field, bad rows counted, newest first), `progress_line` (the words of one
+  survey with the unit and the translated labels), `progress_notes` (one note field per survey down the left margin,
+  subject and Open/Accepted status).
+- **Tests**: `apps/markupcraft/markup/tests/progress.rs` — 2 tests pinned against the JS module run under node. The full
+  cc-markup suite passes.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the markups sidecar (.markups.json)
+
+- **`cc_markup::sidecar`** (`apps/markupcraft/markup/src/sidecar.rs`, MarkupCraft 0.14.0's `sidecar.js`, 0.8 EG.64):
+  `build_sidecar` (each task markup as an entry: id, sheet, kind, text, the task, the rule from the link, the last 200
+  replies as history; sorted by id; saved last), `sidecar_text` (1-space JSON, number lists on one line, a nested list
+  keeps its outer lines), `read_sidecar` (the refusals: size/json/format/other/version/newer; the rule worked out
+  again, bad ids dropped, history through cleanReply, the task through cleanTask), `apply_sidecar` (by markup id:
+  added when the markup has no task, the newer side wins by `last_activity`, the thread gains entries by reply id in
+  date order, a Done task marks its markup Completed, orphans listed and untouched; one undo step; no markup made or
+  moved) and `last_activity`.
+- **Tests**: `apps/markupcraft/markup/tests/sidecar.rs` — 2 tests pinned against the JS module run under node. The full
+  cc-markup suite passes (52 tests). M.3's engine is complete; the Tasks tab and the task/sidecar commands are open.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: tasks in the store (set, baseline, check, close)
+
+- **`cc_markup::tasks`** further (0.8 EG.64): `set_task` (make a markup a task or patch its title/assignee/due/state/link
+  in one undo step; Done writes the closing block and a Completed status reply, going back reopens; nothing in it is
+  refused), `clear_task`, `adopt_baselines` (an element link's first state becomes the baseline), `close_changed` (the
+  changed tasks closed with a Completed reply and the "Closed because the linked … changed." comment, one undo step),
+  `check_tasks` (the current-state callback: region segs, element state, gone, missing), and the rows: `task_row`,
+  `filter_tasks`, `task_csv_row`.
+- **Tests**: `tests/tasks.rs` — now 4 tests (the store operations and the undo/replies; baselines, the change check and
+  closing). The full cc-markup suite passes (50 tests).
+- **Open**: `sidecar.js`, the task tools/commands and the Tasks tab.
+
+## 2026-12-15 — MarkupCraft 0.14.0 forward-port: the task model (clean, snapshot, compare)
+
+- **`cc_markup::tasks`** (`apps/markupcraft/markup/src/tasks.rs`, MarkupCraft 0.14.0's `tasks.js`, 0.8 EG.64 — the pure
+  part): `clean_assignee`, `clean_element_state`, `clean_link` (region / element), `clean_task`; `clip_segments`,
+  `region_snapshot`, `compare_region` (the sheet's lines inside the region diffed with vecdiff, the 2 % / minChange
+  guard, the words) and `compare_element` (numbers within the tolerance, volatile keys ignored, the baseline on a first
+  report, gone when missing, up to four diffs shown); `is_task`, `is_overdue`, `today`.
+- **Tests**: `apps/markupcraft/markup/tests/tasks.rs` — 2 tests pinned against the JS module run under node. The full
+  cc-markup suite passes.
+- **Open**: the store operations (`setTask`/`clearTask`/`adoptBaselines`/`closeChanged`/`checkTasks`), the task rows
+  and filters, the `task` field on the Markup model, and `sidecar.js`.
+
+## 2026-12-14 — MarkupCraft 0.14.0 forward-port: page sizes in the sheet view
+
+- **Properties** (`markupprops.rs`): with nothing selected the sheet's Paper now reads its named size and orientation
+  ("A4, portrait", "custom, landscape") and Size reads millimetres and inches; a custom page also says its nearest
+  named size and how far off it is. The old inches-only Paper row is gone.
+- **Sheets** (`pdfview.rs`): every row of the Sheets list has a size line ("A4 · 210 × 297 mm · portrait"), and the
+  header has "By size": the list gathers the sheets under one heading per size, the biggest group first, with the odd
+  groups marked. Shared with TakeoffCraft's sheet view (the same `sheets()` draws both).
+- **Catalogs**: the 0.14.0 overlays now carry every key MarkupCraft 0.14.0's catalogs add to 0.5's (1,247 English,
+  1,198 es-MX), so the page-size words and the later slices' words come from the same files.
+- `cargo check -p cc-ui-egui` clean, `cargo xtask assets` clean. Open: the Pages dialog label and the workbook/report
+  columns.
+
+## 2026-12-14 — MarkupCraft 0.14.0 forward-port: page sizes and paper names, the model
+
+- **`cc_markup::pagesize`** (`apps/markupcraft/markup/src/pagesize.rs`, MarkupCraft 0.14.0's `pagesize.js`): the named
+  paper sizes (ISO 216 A and B, ISO 269 C, ANSI A–E, ARCH A–E; millimetres as the standards print them, inch sheets ×
+  25.4 at one decimal), `pt_to_mm`, `page_size` (millimetres and inches, orientation, the nearest named size and its
+  distance, `custom`), `size_text` and `group_by_size` (the biggest group first, odd groups marked). The copy is the
+  same one TakeoffCraft carries (`lib/pagesize/`); a shared crate can come when TakeoffCraft's copy is ported too.
+- **Tests**: `apps/markupcraft/markup/tests/pagesize.rs` — 3 tests (the ISO tables against their definitions, no two
+  names within the tolerance, real pages in points, user units, the size text and the groups). Pass.
+- **Open**: the interface's parts (Properties › Paper and Size, the Sheets list's size line and By size grouping, the
+  Pages dialog label, the workbook's Paper size column and Page sizes worksheet, the report's line).
+
+## 2026-12-14 — MarkupCraft 0.14.0 forward-port: the Field tab
+
+- **The Field tab** (`studio/ui-egui/src/markupfield.rs`, `field-ui.js`): filters (type, status, due date, the open sheet,
+  text, Assigned to me), the count line, the list, the detail form (title, text, status, assignee, due, the daily
+  log's date, weather and crew), attachments by name, the thread and its reply box, status notes on the thread, teardown
+  and remove (one undo step each). Pins are drawn on the sheet as a teardrop with the type's letter (overdue red, done
+  green), hit-tested with the Select tool, and placed or moved by the next click (Esc cancels). CSV export of the listed
+  records, and Merge of another copy of the set through the host's file picker (the merge's own undo step).
+- **`markup.record`** in `pdfcmd.rs`: `add:rfi|submittal|log`, `select:ID`, `title:…`, `text:…`, `assignee:…`,
+  `due:…`, `date:…`, `weather:…`, `crew:…`, `status:…`, `reply:…`, `pin:x,y`, `remove`, `export:csv`, `merge:PATH`,
+  `close` — the same methods the panel calls. `markup.tab` accepts `field`.
+- **Records throughout the PDF view** (`pdfview.rs`): the file's records are loaded into the store on open, saved in
+  Info `/MarkupCraftRecords` on save, and not sent over Studio Live (`markuplive.rs` ignores the record op, as live.js's
+  `opsOf` does).
+- `cargo check -p cc-ui-egui` clean. Open (see `docs/gaps.md`): BCF export of records, the remove confirmation, the
+  attachment file picker and the author prompt.
+
+## 2026-12-14 — MarkupCraft 0.14.0 forward-port: field records (model and file)
+
+- **Field records, the model** (`apps/markupcraft/markup/src/records.rs`): ported from MarkupCraft 0.14.0's
+  `app/records.js` (0.7 LC.7) — RFIs, submittals and daily logs with their own numbers, status lists, assignees, due
+  dates, threads and attachment names; cleaning of untrusted input with the JS's caps and coercions, numbering by
+  type, overdue and the log filters, CSV rows and the BCF topic. `model.rs`'s `Store` keeps the records with
+  `tx.set_record` as one undo step (`op: 'rec'`), `load_records`, `live_records`, `on_sheet_records`, and
+  `drop_sheets` forgets a closed file's records.
+- **In the file** (`apps/markupcraft/io-markup`): `/MarkupCraftRecords` in the Info entry — `pack_records` by page
+  index on save, `unpack_records` (untrusted, cleaned, capped) on open, and the key removed when a set has none. The
+  PDF view loads a file's records into the store on open and writes the open set's records on save.
+- **Words** (`assets/lang/markupcraft/0.14.0/en.json` and `es-MX.json`): the 1,247 English and 1,198 Spanish (draft)
+  keys MarkupCraft 0.14.0's catalogs (`getcadcraft/markupcraft`, tag `markupcraft-v0.14.0`, Apache-2.0) add to the
+  frozen 0.5 ones, keys and texts unchanged, laid over the 0.5 catalogs at run time (`cc_markup::i18n::LATER`,
+  `ui_egui::lang::MARKUPCRAFT_0140`). The record slice was the first user; later slices take their words from here.
+- **Tests**: `apps/markupcraft/markup/tests/field_records.rs` (6 tests, the non-PDF sections of the JS
+  `tests/bin/test-markupcraft-field.mjs`) and `apps/markupcraft/io-markup/tests/field_records.rs` (3 tests, the PDF
+  round trip, the cleaned hand-made entry and a merge through two saved files). Both pass.
+- **Open** (the plan is [`docs/forward-port-markupcraft-0.14.md`](docs/forward-port-markupcraft-0.14.md)): the Field
+  tab and the editing UI (M.2), and the rest of the 0.14.0 delta.
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the scope, the package body and the invitees
+
+- **`cc_takeoff::bidsend`** (`apps/takeoffcraft/takeoff/src/bidsend.rs`, TakeoffCraft 0.14.0's `bidsend.js`, the pure
+  part): `scope_lines` (the package's lines as the site wants them: item id, name, csi, qty to 4 decimals, unit, the
+  sheet names — no prices), `package_payload` (the POST body: trimmed title/project/message, pkg, trade fallback,
+  takeoff, sender_name, ISO due/opens with an empty opening time and the UTC zone default, the lines) and
+  `parse_invitees` (names in angle brackets, quoted names with commas, lines/semicolons/commas as separators, the
+  address check, lower-cased dedupe, the bad entries back).
+- **Tests**: `tests/bidsend.rs` — 2 tests pinned against the JS module run under node. The full cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: packages sent to the site and the prices that come back
+
+- **`cc_takeoff::level`** further (0.7 LC.13 B4 + B6): `clean_requests` (the packages sent to the site, untrusted: uuid,
+  pkg, title, ISO at/due/opens, n), `add_request` (one undo step; a repeat by uuid updates it and n only grows) and
+  `merge_review` (the review: `waiting` unanswered invitations, sealed stops the merge, declined counted, each bid
+  matched by `src.r` added or replaced when its revision grew, the estimator's own edit kept until a new revision,
+  `late` kept; one undo step, none when nothing changed).
+- **Tests**: `tests/level.rs` — now 4 tests (the fourth: requests, the tampered list, the sealed review, the opened
+  merge, the unchanged re-merge, an own edit kept, a new revision, the award moving the estimate, a bad package, a forged
+  src). The full cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the tag schedule as quantities
+
+- **`cc_takeoff::tagqty`** (`apps/takeoffcraft/takeoff/src/tagqty.rs`, TakeoffCraft 0.14.0's `tagqty.js`, 0.8 SU.915):
+  `parse_num` (commas, signs, unit suffixes), `read_schedule` (the CSV header/rows, 100,000-row cap), `guess` (a
+  tag/mark/type column for the line, a mostly numeric area/length/volume/qty column for the number, the unit and mm
+  multiplier), `build` (distinct names grouped by slug `tags:<slug>`, summed and counted, sorted by qty, 500 cap, the
+  `cadcraft-quantities` file with the label prefix and the "N rows" note, skips, errors).
+- **Tests**: `tests/tagqty.rs` — 2 tests pinned against the JS module run under node (the numbers/read/guess and the
+  built file, round-tripped through `read_quantities`). The full cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: the chosen bid in the estimate
+
+- **`cc_takeoff::level::apply_awards`** (`level.js`, 0.7 LC.13 B3): the base bid with the chosen bids — the awarded
+  packages' item rows drop their extensions (opening `ownTotal` and `awarded` in their place), the items a bid leaves out
+  stay at our own cost, one `subcontract` row per award carries the bid's amount (`subExt`, `total`), and the totals
+  (matTotal, labTotal, subTotal, total, errors, incomplete, hours, workerHours, days) are recomputed. Without awards the
+  estimate is returned as it is.
+- **Tests**: `tests/level.rs` — now 3 tests (the third: the estimate with an awarded bid, a bid leaving paint out, the
+  totals). The full cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: bid packages, leveling and awards
+
+- **`cc_takeoff::level`** (`apps/takeoffcraft/takeoff/src/level.rs`, TakeoffCraft 0.14.0's `level.js`, 0.6 LC.13):
+  `pkg_of`, `clean_bid`/`clean_bids`, `bid_packages` (by CSI division, items with qty/unit/cost and their sheets, sorted
+  with the no-CSI package last), `leveling` (plugs for the left-out items at our cost, leveled amount, diff, the low
+  bid), `package_csv` (a subcontractor's scope with no prices, guarded cells), `add_bid` / `update_bid` / `remove_bid`
+  (one undo step each; the package cannot change; an award on a removed bid goes), `clean_awards` and `set_award`.
+- **Tests**: `tests/level.rs` — 2 tests (packages and the scope CSV; bids, leveling, undo, tampered list, awards). The
+  full cc-takeoff suite passes.
+- **Open**: `apply_awards` (the chosen bid in the estimate), `merge_review`/the requests, the bid panel and commands.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: quantities from another app
+
+- **`cc_takeoff::fixedqty`** (`apps/takeoffcraft/takeoff/src/fixedqty.rs`, TakeoffCraft 0.14.0's `fixedqty.js`, 0.6 TK.5+ /
+  0.12 CL): `read_quantities` (the `cadcraft-quantities` file validated: format, version, app, made time, item keys, the
+  fixed unit list, qty bounds, whole numbers for `as: count`, duplicates, the skipped count, the 500-item cap),
+  `find_imported`, `import_quantities` (ONE undo step: a new key becomes a typed quantity or a count item with `given`,
+  each carrying the origin; a known key updates its qty and unit in place and keeps the estimator's name; a count item
+  follows the file's name/count; `added`/`updated`/`same`/`unitChanged`/`ids`; nothing new → no undo step) and
+  `origin_text` ("From CivilCraft, Flat site (earthwork:cut), 2026-10-18"). `units_for("fixed")` takes the full 0.14
+  list (incl. lb, TON, kg, t, ac, ha).
+- **Tests**: `tests/fixedqty.rs` — 2 tests pinned against the JS module run under node (the read cases and the import/
+  update/re-run/count cases). The full cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: given counts and the typed quantity in its bid area
+
+- **`cc_takeoff::model`** further: `quantities` sets `Q.fixed` for a typed quantity — its qty unless the bid area /
+  exclude filter leaves it out (the same rule marks follow), and `estimate` / `item_vars_q` use it; a 0.12 count item's
+  `given` (whole number 0..1e12, with its cleaned origin) is kept by `normal_item`, added to the count before the marks
+  (dropped while an area filter is on), carried on the estimate row as `given`/`origin`, and removed when a type change
+  drops it.
+- **Tests**: `tests/fixed_items.rs` — now 4 tests (a count with given, the area / exclude filter on typed quantities and
+  on given counts, the filtered estimate). The full cc-takeoff suite passes.
+
+## 2026-12-15 — TakeoffCraft 0.14.0 forward-port: typed quantities (the fixed item type)
+
+- **`cc_takeoff::model`** gains the typed-quantity item (0.6 TK.5+): `fixed` is a fourth type; it has no kinds of mark
+  (a mark on it is refused, an item with marks cannot become one), `vars_of` gives `Q`, `normal_item` keeps its `qty`
+  (0..1e12), a valid bid `area`, and a cleaned `origin` (`clean_origin`, exported), and takes no second conditions; the
+  estimate emits the row at that quantity with waste and the origin on it; `update_item` validates the area and clears
+  `qty`/`area`/`origin` on a type change; `remove_area` clears the typed quantities' area; `units_for("fixed")` is
+  `LS EA CY m³ LF m SF SY SQ m²` with default `LS`; the library's `type_of_unit` skips `fixed`.
+- **Tests**: `tests/fixed_items.rs` — 3 tests (the item, the estimate at its quantity with waste, guards, areas, origin,
+  save/read round trip). The full cc-takeoff suite passes.
+
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: length arithmetic (the shared lencalc)
+
+- **`cc_takeoff::lencalc`** (`apps/takeoffcraft/takeoff/src/lencalc.rs`, the shared `lencalc.js`, 0.6 DF.3): arithmetic
+  over typed lengths — `calc` with the tokenizer that keeps a length's own marks (mixed numbers, feet-inches, fractions,
+  exponents, spaces), the × ÷ − – aliases, the abs/round/ceil/floor table keeping the unit, plain numbers as a factor or
+  a length by `plain`, the unit powers (an area and a plain/length ratio refused), the depth and length limits, the
+  optional name lookup with `=`, `broken`/`name` and `number`; `names_in`, `has_arithmetic` and the error codes with
+  their position and text. Three tests (`tests/lencalc.rs`) pinned against the JS module run under node.
+- **Open**: using it in the typed-length entries (the app's own atom and fast path).
+
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: the carbon calculation and the 5D price table
+
+- **`cc_takeoff::carbon`** (`apps/takeoffcraft/takeoff/src/carbon.rs`, TakeoffCraft 0.14.0's `carbon.js`, 0.8 EG.14 and
+  EG.17): `empty_carbon` / `read_carbon` / `write_carbon` (the `carbon` file part, untrusted data cleansed),
+  `table_of`, `basis_of` (the TakeoffCraft units → the factor basis and multiplier), `in_basis` (linear/area/volume to
+  the basis; a wall line's wall area; a density for kg), `calc_carbon` (one line per counted item or condition: the
+  matched row, a1a3/a4/a5 by the modules, kg, auto/checked; left with nofactor/unit/noqty; the total and the unchecked
+  count; lines sorted by kg), `carbon_csv`; and the 5D price table — `price_rows` (the takeoff's rates per item,
+  unit/norate skips, slugs, waste bounded 0–5), `price_table_json` and `price_table_csv`.
+- **Tests**: `tests/carbon.rs` — 3 tests (calculation, the price table, reading the file part) pinned against the JS
+  module run under node. Pass.
+- **Open**: the carbon/5D UI panel and the commands.
+
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: the carbon factor table
+The CivilCraft catch-up features are ported from **CivilCraft 0.14.0** — `github.com/getcadcraft/civilcraft`, tag
+`civilcraft-v0.14.0`, Apache-2.0 — its `app/*.js` modules, its own `tests/bin/test-civilcraft-*.mjs` tests and its
+`app/lang/{en,es-MX}.json` catalogs. The strings it adds to 0.5 are in `assets/lang/civilcraft/0.14.0/` (see
+`ASSETS.md`).
+
+The features under "0.14.0 forward-port" are ported in the same way from **CadCraft 0.14.0** — the same repository, tag
+`cadcraft-v0.14.0` (published 2026-12-11), Apache-2.0. The strings that release added are in
+`assets/lang/cadcraft/0.14.0/en.json` (see `ASSETS.md`); where that release's own tests had no case for a command, the
+expected values in this repository's tests come from running the release's modules under `node` on the same input.
+
+- **`cc_takeoff::carbon_factors`** (`apps/takeoffcraft/takeoff/src/carbon_factors.rs`, TakeoffCraft 0.14.0's
+  `carbon-factors.js`, 0.8 EG.14): the 19 starter rows (generic, unchecked, `STARTER_LABEL`), `clean_row` with its
+  error codes (row, bad-id, match, classes, basis, density, a1a3, a4, a5 and the ranges), `merge_table` laying the
+  person's rows over the starter ones (origin starter/edited/yours), the JSON and CSV table writers and readers (the
+  guarded formula-looking cells, the reader's own CSV with line numbers, duplicates, the header check), `match_row`
+  (longest keyword at a word boundary with plural s/es; classes must fit, the standard-case suffix stripped), `norm`,
+  `guard`/`unguard`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/carbon_factors.rs` — 3 tests pinned against the JS module run under node.
+  Pass.
+- **Open**: `carbon.rs` (the calculation, the `carbon` file part, the CSV of results, the 5D price table) and the panel.
+
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: quantity changes in a CSV and worksheet rows
+
+- **`cc_takeoff::qchanges`** further: `table` (the word table with the caller's overrides, the head, the item rows —
+  component names as "owner: name", new/gone/changed/unchanged words, before/now/difference/percent/money, money to two
+  decimals), `changes_csv` (the CSV with the title, the two revisions and the worked-out date, the table, the foot with
+  the net change, the net change per unit, the counts and the two totals; CRLF; quotes around commas/quotes/formula
+  signs) and `changes_rows` (the worksheet rows with bold/head/qty/money/boldMoney cell styles), with the word overrides
+  (`words`) and the currency suffix. One more test (`tests/qchanges.rs`).
+- **Open**: `changesPdf`, the compare panel, the project storage and the commands.
+
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: quantity changes, the model
+
+- **`cc_takeoff::qchanges`** (`apps/takeoffcraft/takeoff/src/qchanges.rs`, TakeoffCraft 0.14.0's `qchanges.js`, MW.354):
+  `snapshot_of` (the estimate's lines: key per item/condition/component, qty to 6 decimals, total in cents, rated, the
+  owner of a component, the condition); `diff` (matched by key and, between two different files, by name and unit;
+  `new` / `gone` / `changed` / `same`; difference, percent, money null when no rate; totals: net money, before/after,
+  counts, net change per unit; `hide_unchanged`); `clean_qchg` (the record the project file keeps: before lines sliced
+  to 8,000, kind fallback, strings cut, revisions cleaned, untrusted input refused).
+- **Tests**: `apps/takeoffcraft/takeoff/tests/qchanges.rs` — 2 tests pinned against the JS module run under node on the
+  same estimates. Pass.
+- **Open**: the CSV / worksheet / PDF writers, the compare panel, the project storage and the commands.
+
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: the supplier check, its problems and prices into the Library
+
+- **`cc_takeoff::supply`** continues (`check`, `problems_of`, `library_prices`, `same_unit`): each need against the
+  supplier rows — the best row by same name (3), SKU in the name (2) or one name inside the other (1), the most stock on
+  a tie; status ok / short / late / unknown / unit; the unmatched needs; the critical wait (the longest short or late
+  one); the problems in the shared shape (supply.short warning, supply.lead note, the backorder key); and supplier
+  prices into the price Library — the entry's material rate from the matching row, the note saying where it came from,
+  untouched labour/waste, and the skipped reasons (noprice, unit, similar). 2 more tests.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/supply.rs` — 5 tests now, all pinned against the JS module run under
+  node. Pass.
+- **Open**: the Supply panel, the order list CSV and the project storage.
+
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: supplier stock files, in part
+
+- **`cc_takeoff::supply`** (`apps/takeoffcraft/takeoff/src/supply.rs`, TakeoffCraft 0.14.0's `supply.js`, 0.8 EG.51), so
+  far: `parse_stock` (`1,200`, `OOS`, `In stock`, `> 5`, `2.5 kg`) and `parse_lead` (`2-3 wks`, `3 months`,
+  `3 business days`, `same day`, `backorder`, the bare unit); `read_supply_csv` / `read_supply_rows` (the header
+  columns by their words, quoted money in 1/10000 $, the semicolon file, the refusals and the warnings);
+  `empty_supply` / `read_supply` (untrusted data validated) / `write_supply` / `add_source` (the file's rows join the
+  project's list, matching rows first, 5 files and 2,000 rows); `needs_of` (the estimate's rows with waste, fixed items,
+  errors and zero quantities left out). The JSON string of a missing value is empty, not "undefined".
+- **Tests**: `apps/takeoffcraft/takeoff/tests/supply.rs` — 3 tests pinned against the JS module run under node on the
+  same cases. Pass.
+- **Open**: `check` (short/late/unknown/unit, unmatched, critical), `problems_of`, `library_prices` (prices into the
+  Library), the Supply panel, the order list CSV and the project storage.
+
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: price memory from past jobs
+
+- **`cc_takeoff::prices`** (`apps/takeoffcraft/takeoff/src/prices.rs`, TakeoffCraft 0.14.0's `prices.js`, 0.8 EG.68): the
+  price memory as plain data — `key_of` (lower case, NFKD, no combining marks), the project's store (`empty_store`,
+  `read_store` validating untrusted storage, `write_store`), `used_priced` (priced and used: a mark, a typed quantity, a
+  fixed quantity), `record_job` (a saved takeoff's items become this job's observations; saving it again replaces its
+  own; up to 12 jobs per name), `stats_of` (last, median, min, max, jobs, at), `find` (the same name and type, and
+  similar names), `plan` (what applying the memory would set, mode last/median, only unpriced or all, similar names;
+  items of another unit are skipped and reported), `forget`, `clear` and `count`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/prices.rs` — 3 tests pinned against the JS module run under node on the
+  same cases (recording, replacing, stats, find, plan, skipped units, readStore on hostile data, forget, clear). Pass.
+- **Open**: the Prices panel, Use last / Use typical / Price unpriced from memory, Learn from a past takeoff
+  (`learn.js`), the project-file storage and the commands.
+
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: pick linework and measure the path
+
+- **`cc_takeoff::pickpath`** (`apps/takeoffcraft/takeoff/src/pickpath.rs`, TakeoffCraft 0.14.0's `pickpath.js`, 0.8
+  SU.880): pick a drawing's own vector linework and measure the whole connected path — `candidates_at` (paths near the
+  pointer), `chain_from` (the seed and everything joined end to end within the gap; a clean junction beats a gap and
+  the smaller bend wins), `loops_around` (closed paths with a point inside, smallest first), `trim_last`,
+  `path_points`, `path_length` (bridged gaps included), `path_area` (shoelace) and `step_gap`. It reads the existing
+  `SnapIndex` (`seg_at` added).
+- **Tests**: `apps/takeoffcraft/takeoff/tests/pickpath.rs` — 2 tests ported from the JS "Pick linework to measure"
+  section (the connected path, gaps, the T junction, undo per segment, candidates, nested loops, tolerance steps, a
+  2,000-segment run). Pass.
+- **Open**: the pick tool in the sheet view, DWG/DXF opening as sheets, the CAD count and set tools (the rest of K.7).
+
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: the ten arc methods, the engine
+
+- **`cc_takeoff::arcs`** (`apps/takeoffcraft/takeoff/src/arcs.rs`, the shared `arcs/arcs.js`): the eleven ways to draw an
+  arc — `circle3`, `arc_through`, `solve` (3P, SCE, SCA, SCL, SEA, SED, SER, CSE, CSA, CSL and Continue), `pointer_value`,
+  `drag`, `sweep`, `start_point`/`mid_point`/`end_point`/`three_points`, `end_tangent`. Every arc CCW from start to end;
+  negative angle or chord is the clockwise arc, a negative radius the major arc.
+- **`cc_takeoff::arcmethods`** (`arcmethods.js`): the ten methods the run's last point starts from, `asks` and
+  `next_role`, `finish` (other end, mid and bulge via `geom::bulge_through` — the saved format is unchanged), `preview`
+  and `click_value` (the pointer's meaning for the step), `typed_value` (typed angles in degrees, lengths and radii
+  in the sheet's calibrated units, directions as the sheet looks; a mirrored sheet reflected before solving),
+  `handedness`.
+- **Tests**: `apps/takeoffcraft/takeoff/tests/arcmethods.rs` — 4 tests ported from the JS "Ten arc methods" section
+  (every method draws the quarter circle, the negative cases and refusals, the mirrored sheet, preview/click, typed
+  values on a calibrated sheet, the arc words). Pass.
+- **Open**: the sheet bar's Arc method box and the ten-method tool (`arc-mode-ui.js`), the prompt words in the
+  drawing tool, and the run/area/cut-out drawing using it.
+
+## 2026-12-14 — TakeoffCraft 0.14.0 forward-port: page sizes and paper names
+
+- **`cc_takeoff::pagesize`** (`apps/takeoffcraft/takeoff/src/pagesize.rs`, TakeoffCraft 0.14.0's `pagesize.js`): the
+  named paper sizes (ISO 216 A and B, ISO 269 C, ANSI A–E, ARCH A–E), `pt_to_mm`, `page_size` (millimetres and inches,
+  orientation, the nearest named size and its distance, `custom`), `size_text` and `group_by_size`. The same canonical
+  module MarkupCraft carries. Three tests (`tests/pagesize.rs`).
+- **The Sheets list** (TakeoffCraft mode, `pdfview.rs`): every row has its size line ("A4 · 210 × 297 mm"), and the
+  header has "By size": the list gathers the sheets under one heading per size, the biggest group first, with the odd
+  groups marked.
+- **Catalogs**: `assets/lang/takeoffcraft/0.14.0/{en,es-MX}.json` — the 1,532 English and 1,441 es-MX keys
+  TakeoffCraft 0.14.0's catalogs (`getcadcraft/takeoffcraft`, tag `takeoffcraft-v0.14.0`, Apache-2.0) add to the 0.5
+  ones, laid over at run time (`cc_takeoff::i18n::LATER`, `ui_egui::lang::TAKEOFFCRAFT_0140`; the language-key check
+  knows the overlay).
+- `cargo test -p cc-takeoff --test pagesize` 3/3, `cargo check -p cc-ui-egui` clean. Open: the Properties/Pages labels
+  and the workbook/report columns.
+## 2026-12-15 — ModelCraft forward-port to 0.14.0: slice 116
+
+- `FP14.modelcraft.116`: **Catmull-Clark subdivision** (0.7 MD.4): new `cc_m3d::subdiv` ports `mesh/subdiv.js` —
+  `SHARP_SCALE`, `crease_of` (open edge infinite, else the `crease` layer × 4), the one-level `step` (face points
+  averaged, edge points midpoint on open/sharp/flat else the smooth blend by sharpness, vertex points with the
+  (F + 2R + (n−3)V)/n rule, crease/border (6V+a+b)/8, corners staying, semi-sharp creases by the average sharpness,
+  each n-gon to n quads, corner/vertex/face layers interpolated, paint/hidden/face material copied, sharp flags and
+  the residual crease layer carried), `subdivide(levels, flat)` and `limit_positions` (interior (n²V+4ΣE+ΣF)/(n(n+5)),
+  crease (4V+a+b)/6, corners stay, non-quad neighbourhoods stay). JS-oracle test `subdiv` (node against
+  app/mesh/subdiv.js at the tag): cube 1 level 26/24/96 area 2.881936078 volume 0.416666667, 2 levels 98/96/384
+  area 2.431929488 volume 0.350117206, flat 26/24/96 area 6 volume 1, limit v0 0.25 and v8 0.195216049; open quad
+  9/4/16 area 1; crease edge sharpness 4 gives the 0.75 layer at indices 3/12/32/39, crease1 2 levels area 2.54736332
+  volume 0.369161179; uv/vertex/face layers, face material and sharp flags carried. Passing. Open: mesh/relief.js,
+  pattern-skin.js, applyMod/evaluate; sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading, remesh.
+
+## 2026-12-15 — ModelCraft forward-port to 0.14.0: slice 115
+
+- `FP14.modelcraft.115`: **mesh ops: subdivide, loop cut, bridge, spin, bisect, knife, grid fill** (0.7 MD.2): `cc_m3d::mesh_ops`
+  completes `mesh/ops.js` with `subdivide` (cut edges; quads become a Coons grid when all four edges are cut, triangles a
+  four-triangle grid at one cut, other faces gain the points), `loop_cut`/`ring_from` (edge ring through quads, strips,
+  `slide`, new loop edges), `bridge_loops` (two open border loops paired by rotation/direction for the shortest quads,
+  `need_two_loops`/`loops_differ`/`bridge_dir`), `spin` (extrude region or open edges round an axis, caps, full-turn
+  weld), `bisect` (plane cut, shared points, split at two points), `knife` (points on edges or vertices, walk across
+  faces in the plane through the points and the eye) and `grid_fill` (open border loop to a quad grid via a Coons
+  patch, `span`/`offset`, `need_even_loop`). JS-oracle test `mesh_ops_subdiv` (node against app/mesh/ops.js at the
+  tag): subdivide cube face 5/4/8 and 2 cuts 12/9/13, quad 2 cuts 12/9, triangle 1 cut 3/4, triangle 2 cuts 6/0,
+  ring 4/4, loopCut 4/4 and cuts2 8/12, slide 0.3 x 0.35/0.65, bridge 4 faces 8/6/6/12 area 6 volume -1, spin full
+  4/24/21/42 area 13, half 4/20/15/30 area 8.267766953, edge spins, bisect all 4/4 and one 2/1, knife edge midpoints
+  3/2 and vertices 0/1, gridFill hole default 4 faces 25/16/32 and span1 off1 3 faces 24/15/30. Passing. Open:
+  mesh/subdiv.js, relief.js, pattern-skin.js, applyMod/evaluate; then sculpt, lassoPick/picker/camera, UV, mesh curves,
+  divide, shading, remesh.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 111
+
+- `FP14.modelcraft.111`: **mesh ops, first part** (0.7 MD.2): new `cc_m3d::mesh_ops` ports the ops.js helpers the modifier
+  stack needs now — `new_vert` (vertex layers copied), `vertex_normals` (area-weighted face normals summed per vertex,
+  optional face subset, unit), `delete_elems` (faces/edges/vertices, removeFaces, dead loose vertices), `merge_verts`
+  (centre/first/last/point with remap), `merge_by_distance` (grid hashing, 27-cell neighbourhood, remap) and
+  `smooth_verts` (Laplacian, border vertices using the two border neighbours, repeat), plus `remap` (replaceFaces with the
+  surviving corners, drop repeated corners/small faces) and Mesh accessors half_edge_vertex/next/prev/next_v/vertex_half_edge/
+  face_mat_index. JS-oracle test (node against app/mesh/ops.js at the tag): tetra vertex normals (-0.57735… for v0, unit
+  axes for v1–v3), newVert id 4/nv 5, smooth v0 → (0.166667,0.166667,0.166667), mergeByDistance of an extra (1e-4,0,0)
+  vertex → 1 merged, 4 verts/4 faces. Passing. Open from ops.js: extrude/inset/dissolve/fill/subdivide/loopCut/ringFrom/
+  bridgeLoops/bevel/flipFaces/spin/bisect/knife/gridFill/slideRails/shrinkFatten/creases/falloffWeights; then subdiv.js,
+  relief.js, pattern-skin.js and applyMod/evaluate; sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading,
+  remesh; print-split and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 110
+
+- `FP14.modelcraft.110`: **modifier stack configuration and combine** (0.7 MD.3): `mesh_modifiers` gains MOD_TYPES,
+  `clean_params` for all 17 modifier types (scale/mirror/array/subsurf/bevel/solidify/boolean/displace/weld/decimate/
+  smooth/lattice/curve/deform/shrinkwrap/relief/pattern with the JS num/int/bool/one/vec3/facs/ref clamps, deform lo/hi
+  swap, relief image regex), `clean_mods` (<=32, bad type dropped, on/view/render, control-stripped name <=60),
+  `new_mod`, `refs_of` (boolean/shrinkwrap object, lattice, relief picture, curve/array-mode-curve) and `combine`
+  (copies of meshes with optional point maps and flip — mirrored faces reverse corners and shift edge flags — paints
+  merged by table, flags and the layers every part shares carried). JS-oracle test (node against app/mesh/modifiers.js
+  at the tag): cleanMods on a 6-entry sample (scale off/name "a b"/factors, array count 1000 mode curve ref, boolean
+  union d2, deform stretch factor -0.95 lo 0.2 hi 0.8, nope dropped, smooth factor 2), refsOf two refs, MOD_TYPES, and
+  combine square + mapped flipped triangle (7 verts, 2 faces, area 1.5, 3 tris, uv [0,0.5] and [0,0.2], fm [-1,-1]).
+  Passing. Open: applyMod/evaluate (need mesh/ops.js, subdiv.js, relief.js, pattern-skin.js), sculpt, lassoPick/
+  picker/camera, UV, mesh curves, divide, shading, remesh; print-split and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 109
+
+- `FP14.modelcraft.109`: **modifiers decimateTris** (0.7 MD.3): `mesh_modifiers::decimate_tris(pos, tri, target,
+  DecimateOpts{lock, manifold})` ports app/mesh/modifiers.js — per-vertex quadrics from face normals, open-border square
+  planes (×10, ×4), a lazy min-heap of edges by the cost of the merged quadric at the midpoint (a locked end stays), stale
+  entries re-pushed at today's cost, the optional link condition and the flip guard, collapse with parent union, dead
+  degenerate triangles, neighbour re-push, and the compact output {pos, tri, keep, vsrc}. JS-ORACLE TEST (node against
+  the module): pos/tri of 5 points/5 triangles, target 3 → keep [0,3,4], vsrc [0,1,2,4], tri [0,1,2,1,2,0,1,2,3] and
+  positions; target 2 → keep [4], vsrc [1,2,4], tri [0,1,2] and positions; locked first vertex target 2 → keep [0,3],
+  vsrc [0,1,2], tri [0,1,2,1,2,0], positions. All 3 mesh_modifiers tests pass. Open: applyMod/evaluate, sculpt,
+  lassoPick/picker/camera, UV, mesh curves, divide, shading, remesh; print-split and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 108
+
+- `FP14.modelcraft.108`: **modifiers nearestOnTris** (0.7 MD.3): `mesh_modifiers::NearestOnTris::new(pos, tri)` builds the
+  triangle boxes and BoxTree (size = diagonal or 1) and `nearest(p)` searches with a radius growing from size/64 in up
+  to 30 steps (accepting a hit only when d ≤ r), using Ericson's closest-on-triangle point; returns NearHit {q, d, t}.
+  JS-oracle test (node against app/mesh/modifiers.js at the tag): for the two triangles of the modular test, p
+  (0.2,0.2,0.1) → q (0.2,0.2,0) d 0.1 t 0; p (2,2,2) → q (0.5,0.5,0) d 2.915476 t 0; p (0,0,0.5) → d 0 t 1. Passing.
+  Open: decimateTris and applyMod/evaluate, then sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading,
+  remesh; print-split and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 107
+
+- `FP14.modelcraft.107`: **bvh** (0.11 PERF foundation): new `cc_m3d::bvh` ports app/bvh.js — `BoxTree::new` with the
+  median split on the longest centre axis (LEAF 6, select), `walk`, `box_query`, `ray` (slab test with the side
+  handling and fixed tmax) and `boxes_of` (6 numbers per item with pad); min/max of the whole tree. JS-oracle test (node
+  against app/bvh.js at the tag): boxesOf pad 0.1 for three unit cubes (values [-0.1,-0.1,-0.1,1.1,1.1,1.1] etc),
+  min/max, box query [0,1,2], ray query [0,1,2], walk [] for lo.x>1.5, a point query hitting only cube 2. Passing.
+  Open: dynamic tmax in ray (the {t} object form), then the mesh modules (lassoPick/picker/camera, sculpt, UV,
+  modifiers applyMod/evaluate + decimateTris/nearestOnTris, mesh curves, divide, shading, remesh); print-split and the
+  live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 106
+
+- `FP14.modelcraft.106`: **mesh primitives** (0.7 MD.2): new `cc_m3d::mesh_primitives` ports app/mesh/primitives.js —
+  `make_primitive(name, PrimOpts)` for PRIMITIVES plane, grid, cube, circle (ring or fan), cylinder, cone, uvsphere,
+  icosphere (midpoint subdivision) and torus, with the JS clamps, the uv corner layer, sharp edges where faces bend
+  past 30° (cube) and the cylinder/cone rims (cap vs side), and the new Mesh accessors half_edge_twin/half_edge_face/
+  half_edge_flag/or_half_edge_flag. JS-oracle test (node against app/mesh/primitives.js at the tag) checks each
+  primitive's verts/faces/edges/tris, area, volume, bounds, first uv and sharp-edge count (e.g. cube area 24 volume 8
+  sharp 24; cylinder area 17.1962 volume 5.1962 sharp 24; uvsphere 26/32/56; icosphere 42/80/120; torus area 7.9373).
+  Passing. Open: lassoPick/picker/camera, sculpt, UV, modifiers applyMod/evaluate + decimateTris/nearestOnTris, mesh
+  curves, divide, shading, remesh; print-split and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 105
+
+- `FP14.modelcraft.105`: **mesh sets** (0.14): new `cc_m3d::mesh_sets` ports app/mesh/sets.js — `clean_name` (lowercase,
+  spaces to -, allowed a–z0–9/-_.:, leading non-alnum dropped, 48 max), set layers `set.<v|e|f>.<name>` on the Mesh
+  attribute API, `list_sets` (sorted, live member counts), `members`, `create_set`/`assign_set`/`add_to_set`/
+  `take_from_set`/`delete_set`/`rename_set`/`drop_empty` with the JS codes (set_name, set_exists, set_missing, bad).
+  JS-oracle test (node against app/mesh/sets.js at the tag): cleanName ["my-set","a-bc","123abc",""], sets list with
+  attr/count, members, add/take/assign, rename/dropEmpty names, delete, duplicate set_exists. Passing. Open: lassoPick/
+  picker/camera, sculpt, UV, modifiers applyMod/evaluate + decimateTris/nearestOnTris, mesh curves, divide, shading,
+  remesh, primitives; print-split and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 104
+
+- `FP14.modelcraft.104`: **Mesh helpers** (0.7 MD.1): `slot_copy` (toState cut to slots in use, dead included),
+  `slot_hash` (FNV-1a over counts/corners/faces/flags with base36, "17mirr3.8.24.6"), `path_steps` (the journal steps
+  from a state to the current one: base columns plus named attribute columns, paint ops, None for open edits/lost
+  states/layer ops) and `apply_steps` (replay those steps on a fresh mesh, no journal). JS-ORACLE TEST: slotCopy shape
+  and hash, two edits (move v1, remove face 0 + paint a) give two dir=1 steps (first c [0,0,0], i [3,4,5], val [2,3,4];
+  second 18 writes and paint op at 17 "a"), pathSteps(current) [], apply on a fresh cube gives pos [2,3,4], 5 faces,
+  paint a and hash "1eabsic.8.24.6". All 3 mesh_ws tests pass. Open: the mesh modules on top (lassoPick/picker/camera,
+  sculpt, UV, sets, modifiers applyMod/evaluate/decimateTris/nearestOnTris, mesh curves, divide, shading, remesh,
+  primitives); print-split and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 103
+
+- `FP14.modelcraft.103`: **Mesh file side and earcut** (0.7 MD.1): in `mesh_ws`, `bulk` (_bulk: fill an empty mesh from
+  arrays, dropping repeated-vertex faces, pairing twins, splitting extra fans with vertFrom), `from_lists`, `to_arrays`
+  (compact, renumbered; fm/ff/vf/hf and attrs in file order), `from_arrays`, `to_json` (format 1, base64 little-endian
+  f64/i32/f32/u8, optional fm/paints/ff/vf/hf, attrs) / `from_json` (validated counts, bounds, corners, paints via
+  isPaint, flags kept on both halves, attrs checked and mapped), `append_mesh` (vertices, paints, missing layers, faces via
+  replaceFaces, flags and layer values copied), `clone_mesh`, `to_state`/`from_state` (slot-exact columns, no history),
+  and a new `earcut` module porting app/earcut.js (holes, ear clipping, local-intersection cure, split polygon) wired
+  into triangulate for n-gons and unsplittable quads. JS-ORACLE TESTS: JSON keys/roundtrip (8 verts, 6 faces, uv [0.25,
+  0.5], paint a, hidden face), arrays (fc 4s, fi first face 0,3,2,1, fm/ff, 48 uv numbers), append to empty (6 faces, area
+  6, volume 1, 12 tris), state (8/24/6) and fromState info; earcut concave pentagon area 3 and square-with-hole area 12
+  (8 triangles). All pass. Open: pathSteps/applySteps/slotCopy/slotHash, the mesh modules on top (lassoPick/picker/camera,
+  sculpt, UV, sets, modifiers applyMod/evaluate/decimateTris/nearestOnTris, mesh curves, divide, shading, remesh,
+  primitives); print-split and live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 102
+
+- `FP14.modelcraft.102`: **Mesh workspace core** (0.7 MD.1): new `cc_m3d::mesh_ws` ports app/mesh.js — the column-based
+  half-edge storage (P/vHe/vFl, hV/hNx/hPv/hTw/hF/hFl, fHe/fFl/fMat), reserve growth, journaled writes, dead/flag and
+  count queries, faceCorners/faceVerts/outgoing/findHe/isBoundaryVert/fixV, addVertex/addFace (validation: bad,
+  nonmanifold; twin pairing, sharp/seam and edge attributes carried), removeFaces + splitFans (fans split with copied
+  vertex layers), replaceFaces (remove then add, opening pairs, edge/face/corner/edge layers and flags, vertex fan
+  splitting), setEdgeFlag/setFaceFlag/setVertFlag/setFaceMat, paints, the attribute API (add/remove/has/info/names/array/
+  get/set, uv/setUv), Newell normals/area/center/planar, triangulate (triangles and quads directly, larger faces fan —
+  earcut open), cornerNormals (custom normal layer, flat, sharp-split fans), bounds, info, and the delta undo journal
+  (begin/end/cancel/goto/hasState/stateCount/journalBytes/gc with paint and attribute ops). JS-ORACLE TEST (node against
+  app/mesh.js at the tag): cube counts 8/12/24/6, findHe(0,1)=8, twin sharp, uv [0.25,0.5], normal (0,0,-1), center
+  (0.5,0.5,0), info area 6 volume 1 tris 12; removeFaces([0]) gives 8 verts/5 faces/4 boundary/open; undo state 1
+  (8,5,4) -> state 0 (8,6,0) -> state 1 (8,5,4), moved pos (2,3,4); replaceFaces splitting a quad into four triangles
+  creates faces 6..9, no split vertices, 9 verts/9 faces/closed. Open: toJSON/fromJSON/_bulk, appendMesh, clone,
+  toArrays/toState, earcut n-gons; then lassoPick/picker/camera, sculpt, UV, sets, modifiers applyMod/evaluate,
+  decimateTris/nearestOnTris, mesh curves, divide, shading, remesh, primitives.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 101
+
+- `FP14.modelcraft.101`: **mesh modifier geometry helpers** (0.7 MD.3): `cc_m3d::mesh_modifiers` ports the parts of
+  app/mesh/modifiers.js that do not need the mesh workspace — `noise3` (the int32/imul hash lattice value noise, with JS
+  ToInt32), `lattice_displace` (the cage's bilinear face, linear edge and corner blend over the displacement map) and
+  `curve_frames` (polyline frames by arc length with the up-vector choice). JS-oracle test (node against the module):
+  noise −0.233469494569 / −0.353120029644, lattice (0.025, 0.1, 0.225), curve length 2 and frames at 0.5/1.5. Open: the
+  Mesh workspace class (lassoPick, sculpt, UV, sets, applyMod/evaluate, nearestOnTris and mesh edit ops depend on it),
+  the rest of the mesh modules; print-split and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 100
+
+- `FP14.modelcraft.100`: **mesh lasso loop** (0.14): `cc_m3d::mesh_lasso` ports thin, makeLoop and inLoop from
+  app/mesh/lasso-select.js (the loop with points closer than step px dropped, the bounds and the scanline even-odd
+  point test); the JS-oracle test (node against the module) pins the thinned loop, bounds and inside [true,false,true]
+  for (5,5), (15,5), (0,0). Open: lassoPick (needs mesh/picker/camera), the remaining mesh modules (sculpt, mesh
+  curves, divide, modifiers, UV, shading, sets, remesh); print-split splitForPrint/connectors/numbers/sheet/zip and the
+  live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 99
+
+- `FP14.modelcraft.99`: **loop cut** (0.12 DC.118): `cc_m3d::loopcut` ports loopcut.js — `ring_of` (faces by edge,
+  quad-and-convex test, across to the opposite edge, forward/back walks closing on the picked edge or ending at a cap,
+  ring edges/steps/faces), `fractions_for` (one t or equal parts, LOOP_MAX), the checks (mesh object, no ring, bad
+  ratios, too close to the corners), `loop_plan` (the cross lines without changing the def), `loop_cut` (splits each
+  ring edge at the ratios, chains the corners, rewrites each ring face as strips with the original winding and creates
+  the other strips through fresh_face, adds the cross edges in ring order, returns verts/edges/faces) and `ratio_at_ray`.
+  Test builds a cube Def, checks the closed 4-face ring, the 4-line plan at 0.5, the cut (4 new corners at edge
+  midpoints, 4 new faces, 4 cross edges), the invalid ratio and the ray ratio. Open: the remaining mesh modules (sculpt,
+  mesh curves, divide, modifiers, UV, shading, sets/remesh); print-split splitForPrint/connectors/numbers/sheet/zip and
+  the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 98
+
+- `FP14.modelcraft.98`: **mesh-reduce** (0.14 MW.149, first of the mesh modules): `cc_m3d::mesh_reduce` ports
+  app/mesh-reduce.js — read/weld on a 1e-9 box grid and normalise to a unit box, per-vertex quadrics (area-weighted
+  face planes), border/UV-seam/paint planes (BORDER_WEIGHT), the binary heap of edge candidates by quadric error
+  (ties by vertex numbers), the candidate order end/end/mid/least-error, joinable (2 shared faces, border guards,
+  no doubled faces), keepsFaces (no flip > 90°, no flattening, no degenerate), collapse with UV transfer and version
+  bumps, and the SAMPLES=2000 grid nearest-triangle deviation report; `reduce(input, share | triangles, keepBorders)`
+  returns positions/indices/paints/uvs/stats or the codes bad/too-small. JS-oracle test on the Cube: triangles 8 →
+  after 8, deviation 0.40090381368774364 (1e-9), pos 18/idx 24; triangles 4 and 3 → after 4, deviation
+  0.655369644267239, pos 12/idx 12; share 0.5 → 6; bad share / target ≥ before refused. Open: the remaining mesh
+  modules (sculpt, loop cut, mesh curves, divide, modifiers, UV, shading, sets/remesh).
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 97
+
+- `FP14.modelcraft.97`: **cc-nurbs fit: the tolerance rebuild pass** (0.8 SU.747b): `far_between` (samples both ways plus
+  golden-section refinement of the three worst places), `rebuild_smooth` (straight-line shortcut with end-tangent check,
+  bend-measured bentKnots alternative, handle-aware least-squares fitWith with end tangents at degree > 1, spare-knot
+  thinning, early found curve, the JS control-count search 2..40 then ×1.12) and `rebuild_to_tolerance` (corners split
+  and join, error bounds, None when no fewer points fit); `curve_from_polyline` now uses the JS tolerance thinning
+  (rebuildToTolerance at 0.9·tol) in place of the earlier direct interpolation. The new test fit_tolerance_oracle pins
+  the JS module's outputs (16-point sine cubic at tol 0.01 → 14 points, maxDeviation 0.007406493764375389; the
+  q polyline → degree 2, 5 control points, maxDeviation 0, knot ~0.5041). All 4 nurbs_fit tests pass. Open: the mesh
+  modules; print-split splitForPrint/connectors/numbers/sheet/zip and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 96
+
+- `FP14.modelcraft.96`: **cc-nurbs fit: corners, straightness and curveFromPolyline** (0.8 SU.747b): `corners` (split at
+  interior knots of multiplicity ≥ degree and compare end tangents), `straightness` (furthest offset along the chord if
+  the run never turns back), and `curve_from_polyline` (dedup points, detect a closed run and rotate it to a corner, split
+  at turns > corner, straight runs as lines, degree-3 interpolation per smooth run with a smooth seam for a closed run,
+  join the pieces); test covers an L polyline (two joined lines, corner kept), a collinear run (one line) and a closed
+  square (starts and ends together). The JS's rebuild-to-tolerance pass (rebuildSmooth/rebuildToTolerance) inside
+  curveFromPolyline and rebuild_to_tolerance itself remain open, as documented. All 3 nurbs_fit tests pass.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 95
+
+- `FP14.modelcraft.95`: **cc-nurbs construct extend** (0.8 SU.747b): `extend(s, edge, length)` — validate the edge, swap to u
+  and flip for the u0 edge, reparam to [0,1], split at the last interior knot to get the last span, extend its polynomial
+  with de Casteljau past u=1 (both directions of the extension piece), add the new knot row and reparam, find the
+  parameter du by secant steps on the mid iso-curve's arc length, then restore the flip/direction; returns (surface,
+  length reached, joint). Test extends the unit square past u1, u0 and v1 by 1 (2×1 / 1×2 rectangles, area 2, far end
+  points), and refuses length 0 and a bad edge. All 7 nurbs_construct tests pass. Open: fit rebuildToTolerance/
+  curveFromPolyline, the mesh modules; print-split splitForPrint/connectors/numbers/sheet/zip and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 94
+
+- `FP14.modelcraft.94`: **cc-nurbs construct network** (0.8 SU.747b): `network(profiles, guides, tol, fitTol)` — order
+  guides along the first profile and profiles along the first guide by curveCurve, check the gap (nurbs.err.network_gap),
+  turn curves running backwards, measure own parameters at the crossings, average/normalise them, trim the curves, refit
+  each family onto shared parameters with pchip (fitTo), blend with lofts along u and v plus the tensor-interpolated
+  crossing points (make_same + sum_nets), measure the deviation; test builds the unit square from two profiles and two
+  guides (midpoint, area 1, small gap/deviation), refuses too few curves and a gap. All 6 nurbs_construct tests pass.
+  Open: construct extend, fit rebuildToTolerance/curveFromPolyline, the mesh modules; print-split splitForPrint/
+  connectors/numbers/sheet/zip and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 93
+
+- `FP14.modelcraft.93`: cc-nurbs **closestPoint pole handling** (0.8 SU.747b): in `nurbs_surface::closest_point`, sampling
+  detects an iso-curve that is a single point at a domain boundary (three points within 1e-12 of the surface size) and
+  skips that sample unless it is the target point itself (the JS pole rule); test checks a revolved cone: the axis point
+  at z=0.5 gives the expected closest point (radius 0.25, z 0.25, d=sqrt(0.125)) and an on-surface point gives 0. All 4
+  nurbs_surface tests pass. Open: construct network/extend, fit rebuildToTolerance/curveFromPolyline, the mesh modules;
+  print-split splitForPrint/connectors/numbers/sheet/zip and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 92
+
+- `FP14.modelcraft.92`: **cc-nurbs curveCurve** (0.8 SU.747b): `nurbs_curve::curve_curve` (closest pair of parameters:
+  97 samples along A, each with closest_param on B, then up to 40 Newton steps on |A(s) − B(t)|² with partial
+  derivatives, clamped; keeps the better) returning CurvePair {s, t, d}; test checks parallel lines 1 apart, crossing
+  lines (distance 0 at s=0.5) and a separated segment (endpoint gap 1). All 7 nurbs_curve tests pass. Open: construct
+  network/extend, fit rebuildToTolerance/curveFromPolyline, closestPoint pole handling, the mesh modules; print-split
+  splitForPrint/connectors/numbers/sheet/zip and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 91
+
+- `FP14.modelcraft.91`: **cc-nurbs construct offset and rebuild** (0.8 SU.747b): `offset(s, d, tol, maxCvs)` (reparametrise
+  to [0,1], evaluate point + normal·d, fitSurfaceTo at degree max(3, deg), starting from the surface's control counts) and
+  `rebuild_surface(s, nu, nv, du, dv)` (resample nu*4/nv*4 at least 16 each way, fitSurfaceGrid on clamped uniform
+  knots, midpoint deviation); test offsets the flat unit square by 1 along +Z (midpoint z=1, area 1, deviation < 1e-7),
+  offsets by 0 and rebuilds the square with 2×2 degree-1 controls exactly. All 5 nurbs_construct tests pass. Open:
+  construct network/extend/curveCurve, fit rebuildToTolerance/curveFromPolyline, closestPoint pole handling, the mesh
+  modules; print-split splitForPrint/connectors/numbers/sheet/zip and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 90
+
+- `FP14.modelcraft.90`: **cc-nurbs construct polynomial and Coons** (0.8 SU.747b): `polynomial` (a rational curve fitted
+  as polynomial within tol by fitTo of its [0,1] reparameterisation, 0 deviation for a polynomial) and `coons` (orient
+  the four boundary curves a/b/l/r to meet, corner-gap check nurbs.err.corners, convert each to polynomial, blend with
+  ruled(a,b) + swap(ruled(l,r)) − planarPatch for the bilinear term, with make_same net elevation/knot union and
+  sum_nets); test checks the unit-square Coons patch (midpoint, area 1), an off-corner boundary refused and polynomial of
+  a line. All 4 nurbs_construct tests pass. Open: construct network/offset/extend/curveCurve/rebuild, fit
+  rebuildToTolerance/curveFromPolyline, closestPoint pole handling, the mesh modules; print-split splitForPrint/
+  connectors/numbers/sheet/zip and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 89
+
+- `FP14.modelcraft.89`: **cc-nurbs construct frames and sweeps** (0.8 SU.747b): `nurbs_construct` gains `frames`
+  (rotation-minimising double reflection or 'fixed', start normal from `up`, curvature vector or perp), `place_profile`
+  (profile coordinates in the start frame turned/scaled into a frame), `sweep_by` (sections doubled until the mid-section
+  deviation ≤ tol, lofted degree 3), `sweep1` (rmf/fixed, optional scale/twist closures, up, maxSections) and `sweep2`
+  (rails 1/2 frame with X along the rail gap and Z from both tangents, profile-on-rails check, keepHeight); test sweeps a
+  vertical unit profile along the X rail and between two parallel rails (unit squares, deviation < 1e-9) and refuses an
+  off-rail profile. All 3 nurbs_construct tests pass. Open: construct network/coons/offset/extend/curveCurve/polynomial/
+  rebuild, fit rebuildToTolerance/curveFromPolyline, closestPoint pole handling, the mesh modules; print-split
+  splitForPrint/connectors/numbers/sheet/zip and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 88
+
+- `FP14.modelcraft.88`: **cc-nurbs loft** (0.8 SU.747b): `nurbs_construct::loft` with skinParams (v parameters averaged over
+  the control-point columns by chord or centripetal), compatible sections, one interpolate_many over the columns (shared
+  homogeneous values so rational sections stay exact), sections/sections_order errors; test lofts two parallel unit lines
+  into the unit square (area 1, midpoint) and a three-section loft with degree 2 passing the middle section at t=0.5,
+  plus the errors. Both nurbs_construct tests pass. Open: construct frames/sweep1/sweep2/network/coons/offset/extend/
+  curveCurve/polynomial/rebuild and the MW.408 function end tangents, fit rebuildToTolerance/curveFromPolyline,
+  closestPoint pole handling, the meshes; print-split splitForPrint/connectors/numbers/sheet/zip and the live print
+  stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 87
+
+- `FP14.modelcraft.87`: **cc-nurbs fit: many lists and surface fits** (0.8 SU.747b): `interpolate_many` (one interpolation
+  matrix for many homogeneous lists, optional end derivatives, InterpMany rows), `lsq_many` (shared least-squares with
+  ends fixed, the two-control case returning the ends), `fit_surface_grid` (rows along v then columns along u, tensor
+  least squares), `fit_surface_to` (refine control counts until the sampled deviation within tol), and `fit_to` (fit a
+  parametric function on [0,1]); test checks two homogeneous lists' quadratic interpolation control (1,2) passing (1,1)
+  at t=0.5, an exact bilinear surface fit, fitSurfaceTo on u·v with deviation < 1e-9, and fitTo on a quadratic. Both
+  nurbs_fit tests pass. Open: rebuildToTolerance, curveFromPolyline, closestPoint pole handling, construct
+  loft/frames/sweep1/sweep2/network/coons/offset/extend/curveCurve/polynomial/rebuild, the meshes; print-split
+  splitForPrint/connectors/numbers/sheet/zip and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 86
+
+- `FP14.modelcraft.86`: **cc-nurbs construct core** (0.8 SU.747b): `cc_m3d::nurbs_construct` with compatible (degree raise to
+  max, [0,1] reparam, union knots, insert missing multiplicities, snap to one vector), extrude, ruled, revolve (A8.1:
+  profile in u, rotation in v, rational quadratic arcs, axis/on-axis errors) and planarPatch; test checks the extruded
+  unit square (area 1), ruled interpolation, compatible lifting a quadratic and a line to one knot vector with the
+  endpoints kept, a quarter cylinder from a vertical profile (endpoints, 45° midpoint, area π/2) and the axis errors,
+  and planarPatch (area 2). Open: loft, frames, sweep1/sweep2, network, coons, offset, extend, curveCurve, polynomial,
+  rebuild, interpolateMany/fitSurface*/fitTo/rebuildToTolerance/curveFromPolyline, closestPoint pole handling, the
+  meshes; print-split splitForPrint/connectors/numbers/sheet/zip and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 85
+
+- `FP14.modelcraft.85`: **cc-nurbs fit core** (0.8 SU.747b): `cc_m3d::nurbs_fit` with `params` (chord/centripetal/uniform),
+  `averaged_knots` (eq. 9.8/A9.1), `interpolate` (A9.1 with optional end derivatives, each adding one control point and
+  one parameter copy), `fit_fixed_knots` (least squares with ends fixed, § 9.4.1), `approximate`, `deviation` and
+  `rebuild`; test checks chords, averaged knots [0,0,0,0.25,0.75,1,1,1], interpolation through a quadratic's three
+  points, end tangents honoured with d0/d1, the exact least-squares line through 5 collinear points, rebuild deviation
+  and the count error. Open: interpolateMany, fitSurfaceGrid/fitSurfaceTo, fitTo, rebuildToTolerance, curveFromPolyline,
+  construct.js, closestPoint pole handling, the meshes; print-split splitForPrint/connectors/numbers/sheet/zip and the
+  live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 84
+
+- `FP14.modelcraft.84`: **cc-nurbs analysis** (0.8 SU.747b): `nurbs_analysis` gains `maps` (tessellation with K, H, kmax from
+  |H ± sqrt(H²−K)| and ranges), `comb` (curvature comb teeth q = p − scale·κN and max curvature), `iso_lines` (exact
+  iso-curves evenly spaced in u and v) and `deviation` (closest-point distances: max, mean, rms, at, per-point d); test
+  checks the flat patch's zero K/H/kmax, the quadratic Bézier's comb (max curvature 1 at u=0.5, tooth pointing away from
+  the centre), 3×2 iso-lines and the deviation of two points (max 2, mean 1, rms sqrt 2). All 2 nurbs_vec tests pass.
+  Open: construct/fit, closestPoint pole handling, the mesh modules; print-split splitForPrint/connectors/numbers/sheet/
+  zip and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 83
+
+- `FP14.modelcraft.83`: **cc-nurbs surface closestPoint and tessellation** (0.8 SU.747b): `closest_point` (sample every
+  span at deg+2 in each direction, seam-wrap detection by comparing the direction's ends, up to 40 damped Newton steps
+  with clamping and half-step fallback) and `tessellate` (parameter lines per span from the second-derivative bound
+  n ≥ h·sqrt(M/(4·tol)), clamp 2..maxPerSpan, analytic normals/uVs, triangle indices, optional K/H); test checks closest
+  point on a flat patch (u 0.3, v 0.4, height 5), clamping outside, and the 2×2 tessellation with indices, normals, uvs
+  and zero K/H. All 3 nurbs_surface tests pass. Open: closestPoint's pole handling, construct/fit,
+  maps/comb/isoLines/deviation, the mesh modules; print-split splitForPrint/connectors/numbers/sheet/zip and the live
+  print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 82
+
+- `FP14.modelcraft.82`: **cc-nurbs surface operations and edges** (0.8 SU.747b): `nurbs_surface` gains rowsOf/fromRows helpers,
+  insert_knot/refine/elevate/reverse (row-wise through the curve operations), swap, split, reparam, transform, bbox, size,
+  area (5 × 5 Gauss–Legendre over 2 × 2 pieces per knot-span cell), and edge_params/edge_uv/edge_curve for u0/u1/v0/v1;
+  test checks knot insertion/refinement/elevation shape, reverse, swap, split, reparam, transform, bbox/size, area 1 for
+  the unit square, edge params/UV/curve and the edge error. Both nurbs_surface tests pass. Open: closestPoint/tessellate,
+  construct/fit, maps/comb/isoLines/deviation, the mesh modules; print-split splitForPrint/connectors/numbers/sheet/zip
+  and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 81
+
+- `FP14.modelcraft.81`: **cc-nurbs surface core** (0.8 SU.747b): `cc_m3d::nurbs_surface` ports cleanSurface (nurbs.err.*
+  codes), domainU/domainV, hgrid, fromHGrid, point (A4.3), derivs (A3.6/A4.4 with the homogeneous quotient), normal (Su×Sv
+  with the collapsed-edge limits and interior fallback), forms (E,F,G,L,M,N), curvature (K,H,k1,k2 and principal
+  directions), normalCurvature and isoCurve; test checks a flat bilinear patch (point, derivatives, normal, forms,
+  curvature 0, normal curvature 0, iso-curves along u/v, hgrid roundtrip, degree/cv-count codes). Open: surface
+  insertKnot/refine/elevate/split/area/closestPoint/tessellate, edges/construct/fit, maps/comb/isoLines/deviation and the
+  meshes.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 80
+
+- `FP14.modelcraft.80`: **cc-nurbs join** (0.8 SU.747b): `join(curves, tol)` joins curves end to start (turning each next
+  one round when its far end is the near one, or reversing the first when that makes the meet), raises each piece to
+  the highest degree, reparameterises by arc length, scales homogeneous weights so the shared weight matches and
+  averages the shared control point, with `nurbs.err.cv_count`/`join_gap`; test joins two lines end to end (length 2,
+  endpoints), joins a reversed piece to the first, and refuses a gap / empty list. All 6 nurbs_curve tests pass. Open:
+  surface.js, construct/fit, maps/comb/isoLines/deviation, the meshes; print-split splitForPrint/connectors/numbers/
+  sheet/zip and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 79
+
+- `FP14.modelcraft.79`: **cc-nurbs removeKnot and the knot-removal pass** (0.8 SU.747b): `remove_knot` (A5.8: homogeneous
+  tolerance § 5.4, copies removed while the curve stays within tol, `Removed { curve, removed }`) and the post-pass in
+  `elevate` and `reduce` that removes `p − m` copies of each original interior knot (elevate tol 1e-10 × curve size,
+  reduce the remaining tol); test checks removing an inserted knot from a line keeps the line, no-knot removal returns
+  0, and a split quadratic raised to degree 3 has one copy removed (multiplicity 2, C1) with matching points. All 5
+  nurbs_curve tests pass. Open: join, surface.js, construct/fit, maps/comb/isoLines/deviation, the meshes; print-split
+  splitForPrint/connectors/numbers/sheet/zip and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 78
+
+- `FP14.modelcraft.78`: **cc-nurbs decompose, elevate and reduce** (0.8 SU.747b): `decompose` (Bézier pieces of each span),
+  `elevate` (eq. 5.36 degree raise per piece, assembled) and `reduce` (eq. 5.41/5.42 piece reduction with the
+  re-elevation error bound, None over tol); test checks one-piece decomposition, an elevated quadratic's points, the
+  reduced cubic recovering the quadratic (error < 1e-12), a real quadratic refusing to reduce, and MAX_DEG. Open:
+  removeKnot (A5.8) and the knot-removal pass after elevate/reduce, join, surface.js, maps/comb/isoLines/deviation and
+  the meshes.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 77
+
+- `FP14.modelcraft.77`: **cc-nurbs closestParam and curve constructors** (0.8 SU.747b): `closest_param` (samples every
+  span then up to 30 Newton steps, keeping the better), `polyline`, `arc` (A7.1 rational quadratic with 1–4 pieces),
+  `circle` and `same_curve`; test checks the closest point on a line, starting guess improved, polyline knots/points,
+  quarter arc endpoints/midpoint/length, circle radius/rational knots, and sameCurve on a line and its reverse. Open:
+  removeKnot/elevate/reduce, join, surface.js, maps/comb/isoLines/deviation and the meshes.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 76
+
+- `FP14.modelcraft.76`: **cc-nurbs curve operations** (0.8 SU.747b): `insert_knot` (A5.1), `refine`, `split`, `segment`,
+  `reverse`, `reparam`, `transform`, `ends_of`, `bbox`, `arc_length` (Gauss–Legendre 8 points on 4 pieces per span),
+  `param_at_length` (bracketed Newton) and `tessellate` (quarter-point chord check); test checks knot insertion on a
+  line, split/segment/reverse/reparam/transform/ends/bbox, length 2, half-length parameter, and tessellation. Open:
+  removeKnot/elevate/reduce, closestParam, arc/circle/join, surface.js, maps/comb/isoLines/deviation and the meshes.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 75
+
+- `FP14.modelcraft.75`: **cc-nurbs curve data and evaluation** (0.8 SU.747b): `cc_m3d::nurbs_curve` with `Curve`,
+  `clean_curve` (the nurbs.err.* codes), `domain`, `is_rational`, `hcvs`, `from_h`, `point` (A4.1), `derivs`
+  (A3.2/A4.2), `tangent`, `curvature`, `curvature_vector`, `torsion` and `line`; test checks a line, a quadratic Bézier
+  at its apex (point, tangent, curvature 1, curvature vector down, torsion 0), the homogeneous roundtrip and the
+  cleanCurve codes. Open: surface.js, knot insertion/elevation/reduction, closestParam/arcLength/bbox/tessellate,
+  arc/circle/join, maps/comb/isoLines/deviation and the meshes.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 74
+
+- `FP14.modelcraft.74`: **cc-nurbs vec and zebra** (0.8 SU.747b): `cc_m3d::nurbs_vec` ports vec.js (add, sub, mul, dot,
+  len, dist, cross, norm, lerp, comb, angle via atan2 of |a×b| and a·b, perp, xform, Gaussian solve with partial
+  pivoting); `cc_m3d::nurbs_analysis` begins analysis.js with `zebra_value`, `zebra` and `ranges`; test checks the
+  vector helpers, tiny angle accuracy, perp, xform point/direction, solve and singular, a zebra phase in [0,1), the
+  band choice and finite ranges. Open: curve/surface evaluation, maps/comb/isoLines/deviation and the meshes.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 73
+
+- `FP14.modelcraft.73`: **cc-nurbs basis (Priority 2 start)** (0.8 SU.747b): `cc_m3d::nurbs_basis` ports nurbs/basis.js —
+  `find_span` (A2.1), `basis_funs` (A2.2), `ders_basis_funs` (A2.3), `multiplicity`, `distinct_knots`,
+  `clamped_uniform`, `knot_problem` codes, `greville`, `binomial` and `KTOL`; test checks the clamped uniform knots,
+  span ends, partition of unity, derivatives summing to 1/0, multiplicity/distinct knots, Greville values, the knot
+  problem codes and binomial. Open: the rest of cc-nurbs and the mesh modules.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 72
+
+- `FP14.modelcraft.72`: **split for printing: the bed grid** (0.8 SU.929): `cc_io_m3d::print_split` with `grid_for_bed`
+  (fewest pieces, the six orientations, extra on cut axes, slack, no-turning preference) and `grid_planes` (the cut
+  planes of a grid); the split08 grid assertions are ported (300 cube → 2×2×2 of 150, 300 bed whole, 500 rod → 3,
+  240 plank turned perm 2,0,1, bad bed None, three planes at 150). Open: `splitForPrint` (manifold cuts, connectors,
+  numbers), the assembly sheet and zip, and the live print stage UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 71
+
+- `FP14.modelcraft.71`: **model add-on data and the grid bin's stage/plates** (0.14 MW.474): `Model::addons` (JSON carried by
+  the model file as `"addons"`, written only when not null; load reads it) and a roundtrip test; the grid bin per-plate
+  layout reads `print3d › plates › bed` when the model has one within 10–5000 mm (stageBed) else the dialog's bed, counts
+  the plates already in use, and on Make stores `{count (never lowered), current, bed}` in `print3d › plates` like
+  plate-pieces-mc.js keep; the preview and plan apply the same plated offsets. Open: the live print stage and
+  print-split.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 70
+
+- `FP14.modelcraft.70`: **sweeping a multi-part group as the union of its solids** (0.14 MW.122): `wrap::placement_parts_tris`
+  lists one triangle list per face definition in the placement; the swept dialog takes the flat list for a single part,
+  refuses over 60000 triangles, and otherwise unions the parts through `ManifoldBool::join` before sweeping; test covers
+  the two-part group listing (24 triangles). Open: print-split/stage and grid bin stage pieces.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 69
+
+- `FP14.modelcraft.69`: the swept dialog's **two-point picks** (0.14 MW.122): the `sweptpts` tool (33 in the tool list)
+  takes two snapped clicks with the dialog's first/second hints and hands back to Select keeping
+  `Tools::swept_pick_pts/_done`; the dialog's From two points button sets the slide X/Y/Z from the two points and Pick two
+  points sets the turn axis to the line through them (axis "pts" with a second point pair); tool test added. Open:
+  sweeping a multi-part group as the union of its solids.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 68
+
+- `FP14.modelcraft.68`: the **Swept solid dialog** (0.14 MW.122): `mcswept.rs` and `model.edit=swept-solid`,
+  `swept-cancel`, `swept-make`; one selected closed solid, Move Slide (X/Y/Z) or Turn (axis Z/X/Y, through X/Y/Z, angle,
+  largest gap), the live volume/steps/gap line and a turnable preview of the result, and Make keeping the triangles
+  through `wrap::keep_solid` (else a mesh) in one undo step, selecting the new placement. Open: two-point slide/axis
+  picking and sweeping a multi-part group as the union of its solids.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 67
+
+- `FP14.modelcraft.67`: swept solid's **keepSolid** (0.14 MW.122): `cc_m3d::wrap::keep_solid` builds the group of faces
+  with `solid_from_tris` first, reads the result back as closed with the triangles' volume (0.1 %), falls back to the
+  triangles kept as a mesh group, softens at 30°; None when neither is closed. Test: a cube's swept triangles are kept
+  as a closed group with the cube's volume and an open shell is refused. Open: the swept-solid dialog/UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 66
+
+- `FP14.modelcraft.66`: the sweep **output shell tidy** (0.14 MW.122): `clean_tris` welds the result triangles by corner
+  position, runs `tidy`, `solid_shells` and `widen`, and both `slide_solid` and `turn_solid` use it before their closed
+  and volume checks (the turn still does its `apart` nudging first). The slide, turn and helper tests pass.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 65
+
+- `FP14.modelcraft.65`: the swept solid's **shell tidy helpers** (0.14 MW.122): `swept::solid_shells` (drops shells thinner
+  than a micrometre), `swept::widen` (steps the middle corner of a flat triangle aside) and `swept::tidy` (collapses
+  edges under 4 µm and flips flat triangles only where the surface stays closed), ported from swept-solid.js; a helper
+  test checks the thin duplicate shell drop, the flat triangle opened and a clean box kept. Not yet wired into the
+  slide/turn output (the turn uses its own `apart` nudging). Open: `keepSolid` and the swept-solid UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 64
+
+- `FP14.modelcraft.64`: **swept solid: the turn** (0.14 MW.122): `swept::turn_steps` (the sagitta rule, 45° cap and
+  360-step cap) and `swept::turn_solid` (axis frame, forward face parts, `cut_narrow` halving, hulls per piece, one step
+  solid/end/hulls, binary-exponent union of turned copies, `apart` corner nudging, closed and volume checks; Turn has
+  steps, gap, outside and widest); the JS turn assertions are ported (90° and finer gap with the 10-step sagitta rule,
+  -90°, X/Y, full 360° ring, step-rule assertions, zero-turn/axis/not-solid guards). Open: `keepSolid`, `solidShells`/
+  `tidy`/`widen`, and the swept-solid UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 63
+
+- `FP14.modelcraft.63`: **swept solid: the straight slide** (0.14 MW.122): `cc_io_m3d::swept` (`slide_solid`,
+  `is_closed`, `signed_volume`, ready guards and the hulls/union through the manifold kernel, corners on the binary
+  grid, output snapped to 1 µm, closed and volume checks); the JS slide assertions are ported (30, diagonal, negative,
+  slanted, short, L with the notch kept, zero-slide/not-solid/too-fine, inside-out copy) with 1 mm³ volume tolerances
+  for the Rust kernel's output precision. Open: `turnSolid`, `keepSolid`, `turnSteps`, the shell tidy/apart/widen and
+  the swept-solid UI.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 62
+
+- `FP14.modelcraft.62`: **grid bin used plates and placement units** (0.14 MW.474): `gb_used_plates` counts the plates
+  already holding something from the open context's placement boxes (model metres → bed mm, plate step and centre test
+  like ps-plates.js usedPlates) and the per-plate layout starts after them; the grid bin, picture frame and vase dialogs
+  now divide their mm geometry by 1000 when placing (the JS placeParts) instead of creating raw-mm parts. Open: the
+  print stage's live bed and storing the plate count with the model.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 61
+
+- `FP14.modelcraft.61`: the grid bin dialog's **preview and plan show the per-plate offsets** (0.14 MW.474): when One piece
+  per plate is on with Split, the built parts are cloned and shifted by the same layout before the preview and plan are
+  drawn. Open: the print stage's live bed, counting plates already in use, storing the plate count with the model.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 60
+
+- `FP14.modelcraft.60`: the grid bin's **One piece per plate** option (0.14 MW.474): a `per_plate` checkbox under Split
+  (serde default so older saved settings still load); on Make the split pieces are laid out one in the middle of a
+  bed-sized plate each (plates in a row to the right, plateStep = bedW + max(30, 20 %)), an oversize piece beside the
+  plates, using the dialog's Bed width/depth; preview/plan keep their own offsets. Open: the print stage's live bed and
+  the count of plates already in use (the layout starts at plate 0).
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 59
+
+- `FP14.modelcraft.59`: **drag for letters and kept shapes** from the Shapes shelf (0.14 MW.445): letters are now 36 px
+  clickable/draggable tiles, and each kept shape has a ⠿ drag handle; dragging starts `shapes-drag:letter:<ch>` (typed
+  letter sizes when chosen) or `shapes-drag:mine:<id>` (the kept clip), which sets the Shapes tool state and uses the
+  same drop path through the Shapes tool at the pointer, restoring the previous tool.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 58
+
+- `FP14.modelcraft.58`: **drag from the Shapes shelf** (0.14 MW.445): dragging a recipe or starter tile starts a placement
+  (the tile sets the Shapes tool state, switches to the Shapes tool, remembers the previous tool); releasing over the
+  view runs the Shapes tool at the drop point (snap and place through its `down`), then returns to the previous tool;
+  dragging outside cancels. Open: dragging letters and kept shapes.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 57
+
+- `FP14.modelcraft.57`: **dialog settings and My shapes persistence** (0.14): `McSet` gains `extras` (carried in settings.json
+  as `modelcraft.extras`, the counterpart of the JS localStorage keys, merged from the open ModelView's `ui_prefs`);
+  the grid bin, picture frame, vase and Shapes panel state (serde derive) and the My shapes store are saved there each
+  frame and restored when a dialog or the shelf opens; `cc-ui-egui` depends on serde (Cargo.lock updated). Open: the
+  grid bin per-piece bed option.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 56
+
+- `FP14.modelcraft.56`: the vase profile canvas gains **add a point on the line** (0.13 MW.101): a click on the polyline
+  (within 12 px of the interpolated radius, up to 12 points) inserts a point between its two sorted neighbours; the
+  points text field follows. Open: the turnable vase preview and localStorage settings.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 55
+
+- `FP14.modelcraft.55`: the vase dialog's **drawn-profile canvas editor** (0.13 MW.101): the fraction/radius profile is
+  drawn in a 220×200 box with axes and a polyline; dragging a point changes its radius (endpoints keep f = 0/1),
+  double-clicking a point removes it while more than 3 remain; the points text field follows every change. Open: adding
+  a point on the line, the turnable preview and localStorage settings.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 54
+
+- `FP14.modelcraft.54`: the dialogs' **pointer-turn previews** (grid bin, picture frame, vase): `mcpreview::draw` now
+  takes the dialogs' ids, tracks yaw/pitch in memory, turns on drag, projects orthographically and draws the triangles
+  depth-sorted with flat shading (no backface cull). Open: localStorage settings and the grid bin per-piece bed option.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 53
+
+- `FP14.modelcraft.53`: the grid bin **baseplate plan canvas** (0.13 MW.102): the built baseplate pieces are drawn in
+  plan (their xy boxes, scaled to the extents, numbered like the JS plan) beside the preview picture. Open: the
+  pointer-turn preview, localStorage settings, the per-piece bed option.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 52
+
+- `FP14.modelcraft.52`: **dialog preview pictures** (0.13/0.14): `mcpreview` draws the built triangles' icon faces (same
+  flat-shaded look as the Shapes shelf) in a 300 × 150 box inside the grid bin, picture frame and vase dialogs. Open: the
+  pointer-turn and plan canvases, localStorage settings, the grid bin per-piece bed option.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 51
+
+- `FP14.modelcraft.51`: **My shapes rename and tool placement** (0.14 MW.445): `shapes-mine-rename:<id>` renames a kept
+  shape from the panel's name field (with a ✎ button beside ×); `Tools` carries `shapes_mine`/`shapes_mine_name` and the
+  Shapes tool pastes the kept clip at the click with its box centred in one undo step; the tool test covers the kept
+  shape as well as box, starter and letter. Open: browser localStorage persistence and drag from the panel.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 50
+
+- `FP14.modelcraft.50`: **My shapes** in the Shapes shelf (0.14 MW.445): a session store (`SessionMine` implementing
+  shapesextra's MineStorage); Keep selection copies the selected placements with `copy_clip` under the typed name; the
+  My shapes tab lists them (pick/delete); Insert pastes the kept clip at the view middle with its box centred through
+  `paste_clip` in one undo step; the JS localStorage store, rename and tool placement of kept shapes are open.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 49
+
+- `FP14.modelcraft.49`: the Shapes shelf's **icon pictures** (0.14 MW.445): each recipe and starter is drawn as a 52 px
+  clickable tile from `shapesplace::icon_faces` (flat-shaded faces, a selection border), the label underneath, and the
+  letters are larger buttons. Open: drag from the panel and My shapes.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 48
+
+- `FP14.modelcraft.48`: the Vase dialog's **drawn profile entry and outline picker** (0.13 MW.101): a text field of
+  fraction:radius pairs used when the body is drawn (refused as profile when unreadable), and `vase-pick-outline` takes a
+  selected face's outer loop (mm) as the outline and sets the cross-section to outline; errors for a missing outline.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 47
+
+- `FP14.modelcraft.47`: the **Shapes tool places letters and starter models** (0.14 MW.445): ShapesTool reads the panel's
+  chosen kind (recipe / letter / starter), places a letter through `text3d::text_def` (centred by its bounding box, the
+  typed height/depth) or a starter as a group of its parts on the clicked ground/face, snapping and along the face
+  normal, one undo step and selection; Tools carries shapes_kind/shapes_letter/shapes_start and the panel picks feed
+  them; `cc-m3d-tools` now depends on `cc-io-m3d` (Cargo.lock updated). Tool test extended with a starter and letter.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 46
+
+- `FP14.modelcraft.46`: the Shapes shelf's **letters and starter models** (0.14 MW.445): the panel gains the Letters and
+  Starters tabs, the A–Z/0–9 list with Height/Depth sizes, the five starters, and Insert places a letter as a text3d solid
+  (`text_def`, one undo step) or a starter as a group of its mesh parts; panel actions shapes-letter and shapes-start.
+  Open: drag from the panel, tool placement of letters/starters, My shapes and icon pictures.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 45
+
+- `FP14.modelcraft.45`: the **Shapes tool** (0.14 MW.445): `cc_m3d_tools::ShapesTool` in the tool list (32) — a click on
+  the ground or a face snaps there, stands the chosen recipe along the face normal (toward the viewer), places it as a
+  group in one undo step and selects it; the shelf panel's pick and sizes feed `Tools::shapes_id`/`shapes_sizes`; a
+  palette and toolbar entry, the `sh.*`/`ui.tool.shapes` catalog strings, and a click test. Open: letters, starter
+  models, My shapes, icon pictures, drag from the panel and text3d letter solids.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 44
+
+- `FP14.modelcraft.44`: the **Shapes shelf panel** (0.14 MW.445): `mcshapes.rs`, `model.edit=shapes`, `shapes-pick`,
+  `shapes-cancel` and `shapes-insert`; the basic/flat/building groups, search over names and ids, the recipe list, the
+  sizes of the chosen recipe (typed lengths, ratios as percent, integer counts) and Insert at the view middle with
+  `make_shape` and the placing matrix, as a group definition in one undo step. Open: the click-on-view/drag tool, the
+  letters and starter models, My shapes, the icon pictures and text3d letter solids.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 43
+
+- `FP14.modelcraft.43`: the wood joint dialog's **side picture** (0.13 MW.106): the host and tongue rectangles seen along
+  the seat's v axis, the tenon and the pocket drawn from the current figures and joint, fitted into the dialog.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 42
+
+- `FP14.modelcraft.42`: the remaining **vase assertions** (0.13 MW.101): the polygon-8-to-round twist-90 case (mouth ring
+  of 96 at radius ~35, turned a quarter), the star case (closed, thinnest under the wall at the tips, a star mouth for
+  the lip), ribs/rings/diamond patterns closed with the ribs wall check, and the star and plain lids; extended in
+  `m3d/tests/vase.rs`.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 41
+
+- `FP14.modelcraft.41`: the **Wood joint dialog** (0.13 MW.106): `mcwoodjoint.rs`, `model.edit=woodjoint` (and
+  `wood-joint`), `woodjoint-swap`, `woodjoint-cancel` and `woodjoint-make`; exactly two selected solids and the seat
+  found through `findSeat`, start figures from the seat and the thickness probe, Kind (tenon/housing/rebate), shoulders
+  (one or four), length/depth, Through, gap and bottom gap; the stats line and refusal codes; Swap re-runs the seat
+  search with the other tongue; Make replaces both boards by new group definitions from the joint triangles in one undo
+  step and prints `wj.done.*`. Open: the SVG side picture.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 40
+
+- `FP14.modelcraft.40`: the wood joint **solids** (0.13 MW.106 `jointSolids`): `io_m3d::woodjoint_solid` builds the tongue
+  from the seat and shoulders, probes the other board's thickness, adds the tongue and cuts the pocket (gap, bottomGap,
+  through), tests whether the pocket splits the board, and reports the added/removed volumes and stats; the JS
+  jointSolids assertions are ported in `io-m3d/tests/wood_joint_solid.rs` (rail/leg tenon, gap, bottomGap, through,
+  too-big/too-long/bad, housing, not-edge, splits, turned and far, shelf/side). Open: non-rectangular shoulders (the
+  CrossSection offset is not in the kernel), the wood joint dialog.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 39
+
+- `FP14.modelcraft.39`: the wood joint **seat** (0.13 MW.106): `cc_m3d::woodjoint::find_seat` with flat sides (connected
+  coplanar triangles and boundary loops), candidate seats, the frame and outlines, the turned-rectangle frame, the
+  ambiguous/swapped tongue choice and the refusal codes apart/not-flat/overlap/open/no-swap; `SeatOps` reports the
+  overlap through `ManifoldBool`; the JS findSeat assertions ported. Open: `jointSolids` and the wood joint dialog.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 38
+
+- `FP14.modelcraft.38`: the **Vase and pot dialog** (0.13 MW.101): `mcvase.rs`, `model.edit=vase`, `vase-cancel` and
+  `vase-make`; body, height/width, foot/mouth widths, cross-section and top section (sides, rounding, star/wave),
+  twist, pattern, wall/floor, drain holes (middle/ring/circle/start), foot height/inset, saucer and lid options; the
+  size, thinnest/overhang/held lines; Make builds through `vase_solid` + `saucer_solid` + `lid_solid` with
+  `ManifoldBool`, lifts the vase by the saucer floor and places the lid beside it, one undo step. Open: the
+  drawn-profile editor, outline picking, the turnable preview canvas and localStorage settings.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 37
+
+- `FP14.modelcraft.37`: the vase **drain-hole cuts** (0.13 MW.101) through `ManifoldBool`: three 8 mm holes drop the
+  volume, the middle + 6-hole ring at 35 mm, start angle 30, 25×10 on a 40 circle left out for neighbours, a big middle
+  hole leaving the ring out, a circle beyond the floor, >25 refused, nothing-fits refused, the old forms equal to the
+  new ones, plan-only unchanged, and the no-ops cut refusal; ported in `io-m3d/tests/vase_csg.rs`. Open: the vase dialog.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 36
+
+- `FP14.modelcraft.36`: the vase's **saucer and lid** (0.13 MW.101): `saucer_solid` (the floor `gap` wider than the foot,
+  wall/floor/rim/flare, inner and innerTop rings) and `lid_solid` (the lip inside the mouth, plate, cap, optional knob,
+  solid-vase and lip-depth refusals); the JS saucer/lid assertions extended in `m3d/tests/vase.rs`. Open: the hole-cut
+  CSG assertions and the vase dialog.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 35
+
+- `FP14.modelcraft.35`: the **vaseSolid mesh** (0.13 MW.101): `vase_solid` with the outer rings, foot bevel/recess,
+  hollow inner rings (wall offset corrected by the profile slope), patterns ribs/rings/diamond and twist, the measured
+  thinnest wall against the outer skin, overhang, the drain holes planned and cut through `BoolOps`, stats and rings;
+  the base mesh cases (belly/straight/ribs/diamond/foot/solid) and refusals from the JS test ported. Open: the hole-cut
+  CSG assertions, saucerSolid and lidSolid, the vase dialog.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 34
+
+- `FP14.modelcraft.34`: the vase's **drain-hole layout** (0.13 MW.101): `normalize_holes` (current {mid, midDia, count,
+  dia, circle, start} and the older {count, dia} form; count 1 is the middle hole; more than 25 refused) and
+  `plan_holes` (the middle hole first, the ring every 360/count degrees from the start angle at the typed or automatic
+  circle, leaving holes out with reason edge/middle/neighbour, returning the asked count, made holes, left-outs, min
+  radius and circle); the JS hole-layout assertions extended in `m3d/tests/vase.rs`. Open: vaseSolid's mesh, the cut of
+  the holes, saucerSolid and lidSolid.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 33
+
+- `FP14.modelcraft.33`: the vase and pot **body profile and sections** (0.13 MW.101): `cc_m3d::vase` with BODIES,
+  SECTIONS, PATTERNS, `max_rows`, the Fritsch–Carlson monotone body profile (straight/cone/barrel/belly/tulip/bottle/
+  drawn with 3–12 points, points held at wall + 1 and said so), sampling at the rows and the widest control point, the
+  cross-sections (round, polygon, star, wave, outline turned round its middle, twice-crossed outline refused) and
+  `offset_ring` mitres; the JS body/section assertions ported. Open: vaseSolid's rings/patterns mesh, drain holes,
+  saucerSolid and lidSolid.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 32
+
+- `FP14.modelcraft.32`: the **Picture frame dialog** (0.14 MW.463): `mcpframe.rs`, `model.edit=picture-frame` (and
+  `pframe`), `pframe-cancel` and `pframe-make`; the paper size choice, picture, outline, corner radius, moulding
+  profile/size/edge, rabbet, overhang limit, tabs/hang/split fields; the size line and the flattened/bridge warnings;
+  refusals in words; Make builds through `ManifoldBool` (tabs, hang, split) and places the frame or the four pieces laid
+  apart in one undo step. Also adds the JS action aliases `picture-frame` and `grid-bin`. Open: the turnable preview
+  canvas and localStorage settings.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 31
+
+- `FP14.modelcraft.31`: the **Grid bin and baseplate dialog** (0.13 MW.102): `mcgridbin.rs`, `model.edit=gridbin`,
+  `gridbin-cancel` and `gridbin-make`; kinds Bin/Open box/Baseplate with their fields, the Fit page (clearance and hole
+  sizes, Reset), the size line and baseplate pieces line, refusals in words; Make builds through `ManifoldBool` and
+  places each solid in one undo step (group definitions from `mesh_def`, mesh over the group triangle cap), selecting
+  the placed parts and printing the JS done line. Open: the turnable preview and plan canvases, saved settings,
+  per-piece bed option.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 30
+
+- `FP14.modelcraft.30`: the picture frame's **split** (0.14 MW.463 `splitFrame`): the four mitred pieces (rect/rounded,
+  arch and oval cut families with their half-planes), pegs on one piece and sockets in the next cut and joined through
+  `BoolOps`, the key places and radius, the pieces laid apart by the gap, split stats; the JS split test ported for all
+  four outlines in `io-m3d/tests/pictureframe_split.rs`. Open: the picture frame dialog.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 29
+
+- `FP14.modelcraft.29`: the picture frame's **turn tabs and keyhole hanging slot** (0.14 MW.463): `frame_solid_ops` takes
+  the `BoolOps` pair, `FrameSpots` reports where the recesses are, `prism`/`cylinder` cutters and `tab_spots` follow the
+  JS; the CSG assertions are ported in `io-m3d/tests/pictureframe_csg.rs`. Open: `split_frame` and the dialog.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 28
+
+- `FP14.modelcraft.28`: the picture frame **base** (0.14 MW.463): `cc_m3d::pictureframe` with the nine moulding
+  profiles, the section (rabbet, edge treatments, overhang flattening, self-crossing check), the four outlines with
+  offsets, `frame_solid` (skin, extent, volume, stats, triangle cap), `paper_size` and `simple_polygon`; the base part
+  of the JS test ported (all 180 profile × outline × edge frames, known volumes and sizes, flags, refusals). Open: turn
+  tabs, the hanging keyhole and `split_frame` (the cut/join booleans), and the dialog.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 27
+
+- `FP14.modelcraft.27`: the grid bin/baseplate **solids** (0.13 MW.102): `cc_m3d::gridbin::bin_solid` and
+  `baseplate_solids` behind a `BoolOps` join/cut trait (bins with lip, scoop, shelf, compartments and holes; baseplates
+  with floors, holes, margins, bed splitting and tabs/sockets), stats and the JS refusal codes; the manifold wrapper
+  `cc_io_m3d::gridbin_bool::ManifoldBool`; the CSG half of the JS test ported in `io-m3d/tests/gridbin_solid.rs`. Open:
+  the dialog and a few remaining JS test assertions (union overlap checks, the 12×12 size-limit case).
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 26
+
+- `FP14.modelcraft.26`: the grid bin/baseplate **cutters and split** (0.13 MW.102): `split_cells` (fewest pieces to fit the
+  bed, margins and tabs), `margin_of` (0–30, number or sides), `prism_yz`, `hole_skin` (magnet/screw/both holes),
+  `plate_hole`, `dove` (tab and socket trapezoids) and `cell_cut` (a baseplate socket cutter); the split/margin tests
+  and closed-skin checks extended in `m3d/tests/gridbin.rs`. Open: binSolid/baseplateSolids with the join/cut booleans.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 25
+
+- `FP14.modelcraft.25`: the grid bin/baseplate **layout** (0.13 MW.102): `cc_m3d::gridbin` with the 42 mm GRID table,
+  cleanFit's clamped fit values, rounded-rectangle and circle rings, the foot/socket/lip heights, half widths and levels,
+  fitClearances, loft skins, volume and extent; the table/fit/ring/clearance assertions of the JS test ported. Open:
+  binSolid and baseplateSolids (the join/cut booleans), plate holes/tabs and the dialog.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 24
+
+- `FP14.modelcraft.24`: the Shapes shelf's **extras** (0.14 MW.445, lane 3): `cc_m3d::shapesextra` with the 36 letters
+  and digits and their sizes, five starter models (name tag, key ring, phone stand, small house, pot) as parts with
+  their placing matrices and as one picture solid, the convex picture outline (`hull2`), and My shapes in the browser
+  store (clean names, clip checks, 1.5 MB cap, 60 kept, damaged entries dropped, load/keep/rename/delete); the JS
+  lane-3 test ported. Open: the text3d letter solids and the shelf panel/tool.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 23
+
+- `FP14.modelcraft.23`: the Shapes shelf **placing maths** (0.14 MW.445, lane 2): `cc_m3d::shapesplace` with the mesh
+  from a recipe, the column-major placing matrix (a shape standing on a point along a normal, x following a hint,
+  never mirrored), the small picture's faces (Newell normals, front faces only, shade, box fitted to 0..1) and typed
+  sizes (unreadable ones named, values clamped); the JS lane-2 test ported.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 22
+
+- `FP14.modelcraft.22`: the **Shapes shelf recipes** (0.14 MW.445, lane 1): `cc_m3d::shapeshelf` with the 42 basic,
+  flat and building recipes (boxes, turned forms, frames, stars, gears, letters' flats, stairs, arches, columns,
+  ziggurats, I-beams), each with its named sizes, limits and defaults; `clamp_sizes`, `make_shape` and `solid_check`
+  (closed, outward, finite, no collapsed face); the JS lane-1 test ported. Open: placement math, shelf panel and the
+  letters/starters/My shapes lane.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 21
+
+- `FP14.modelcraft.21`: the ModelCraft toolbar's Modify group gains **Set face angle** and **Freehand** entries (the
+  palette rows were the only way to pick them); titles come from the merged `ui.tool.*` strings.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 20
+
+- `FP14.modelcraft.20`: the **Set face angle tool** (0.14 `face-angle-tool.js`): pick a face (a single selected face starts
+  picked), the offered lowest edge or the nearest edge as hinge, pointer turn preview, click to set, or type an angle,
+  pitch or change at once (a new `ToolImpl::raw_value` hook reads it before the length parser), one undo step, the
+  refusal words on the message and tip lines; palette row, JS message strings in the catalog and a tool test.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 19
+
+- `FP14.modelcraft.19`: **Set face angle** geometry (0.14 MW.505): `cc_m3d::faceangle` with angle/pitch parsing, angle
+  from level, offered hinge, the plan that moves the face's corners to where the turned plane meets the neighbor planes
+  at each corner, flatness/curved/coplanar/hinge checks, vanish, inside-out, edge-lost, self-crossing and solid-crossing
+  refusals, and no change when refused; the JS `face-angle-test.mjs` ported. Open: the FaceAngle tool itself.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 18
+
+- `FP14.modelcraft.18`: the **Cut list panel** (0.14 `cut-list-panel.js`) in `mccutlist.rs`: whole model or selection
+  scope, settings (Look inside levels, Lumber names, sheet thickness, sheet size, stock lengths, waste, prices), the
+  boards/sheets/to-buy/totals tables with notes and click-a-line-to-select, Copy (TSV), Save as CSV
+  (`pending_save`), Close and Place in the model as 3D text; `model.edit=cut-list` plus `cutl-*` actions and a module
+  test. Open: settings persistence under the model file's `addons.cutlist`.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 17
+
+- `FP14.modelcraft.17`: the **cut list** engine (0.14 MW.247): `cc_m3d::cutlist` with `lumber-sizes.js`'s 17 named
+  sizes, `read_parts` (boxes in each part's own axes, folders, Look inside groups, hidden placements/tags, material by
+  painted area), `group_parts`, `cut_report` (boards, sheet goods, board feet nominal/measured, sticks and over-length
+  pieces, sheets to buy, waste, prices, totals and materials), `cut_csv` and text helpers; `cut-list-test.mjs` ported.
+  Open: the Cut list panel and its settings/commands, Place text.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 16
+
+- `FP14.modelcraft.16`: the IFC export's status line (0.14 `export-ui.js`): after an IFC export, `bc.export` lists the
+  written elements as their `bc.count.*` class words and the generic elements (`mcact::ifc_export_message`, unit test).
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 15
+
+- `FP14.modelcraft.15`: variable names **complete in the value box** while typing (Tab takes the first match; a clickable
+  list shows over the view; a word that reads as a unit is left alone) and the Variables panel's **Last used** column
+  fills from the value box and the length fields.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 14
+
+- `FP14.modelcraft.14`: the Freehand tool's **options panel** (Smoothing 1–10, Pull up after drawing, Snap; shown over
+  the view while the tool is on, editing `Tools::freehand`) and the **Pull up hand-off**: a closed stroke with Pull up
+  on hands its new face to Push/Pull (`PushTool::begin_face`, queued after the event), which then follows the pointer
+  or takes a typed height.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 13
+
+- `FP14.modelcraft.13`: the **Soften edges preview** is drawn: `model3d::scene_of_with` takes definition overrides and
+  the ModelCraft view rebuilds its scene from `shadow_defs` while the panel is open, whenever the model or the angle,
+  Smooth shading or Edges in one plane changes; closing the panel restores the model's own definitions.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 12
+
+- `FP14.modelcraft.12`: **Variables and lencalc** (0.14 MW.274; also the 0.7 arithmetic `lencalc.js`): `cc_m3d::lencalc`
+  (typed-length arithmetic tokenizer/parser, functions, refusal codes, Unicode nameKey), `cc_m3d::variables` (name rules,
+  evalAll order and loops, lookup, closest, usedIn, add/set/rename/remove/importRows, CSV), the model's optional
+  `variables` key (saved, cleaned on load, reset, undo), arithmetic and variable names in `cc_m3d_tools::units`
+  `parseLength`/`parseValue` (and the km/um/yd/mi/mil suffixes), the value box and ModelCraft length fields reading the
+  model's names, and the Variables panel (`mcvars.rs`; `model.edit=variables` plus `vars-*` actions; module test). The JS
+  `test-variables.mjs` is ported in `m3d-tools/tests/variables.rs`. Open: the completion list/preview while typing and
+  the last-used column.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 11
+
+- `FP14.modelcraft.11`: the **Freehand tool** (0.14 `freehand-tool.js`) in `cc_m3d_tools`: press and drag on the ground,
+  the moved axes or a flat face, the plane fixed by the first point, the stroke fitted (line, circle, closed or open
+  smooth curve) and placed with the JS undo label and done messages, a closed curve's face selected; palette row and
+  catalog strings; test `freehand_stroke_draws`. Open: the Smoothing / Pull up / Snap options panel (defaults used) and
+  the Pull up hand-off to Push/Pull.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 10
+
+- `FP14.modelcraft.10`: **Soften edges** complete in the model and panel — `cc_m3d::soften` (`soften_targets`,
+  `soften_prep`, `soften_plan`, `shadow_defs`, `write_soften`) with the JS panel counts/preview/write/undo/coplanar
+  tests, and `mcsoften.rs` (`model.edit=soften-edges`, `softp-apply:{deg,smooth,coplanar}`, `softp-cancel`, angle
+  slider, Smooth shading, Edges in one plane, count and notes, Apply one undo step; Entity info's Slider… link; the
+  selection is cleared and restored). Open: the view does not paint the preview copies yet; no mesh-object branch (the
+  kernel has no mesh object).
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 9
+
+- `FP14.modelcraft.9`: the **Model report panel** (0.14 `model-report-panel.js`) in `mcmodelreport.rs`: whole model or
+  captured selection scope, grouping by tag/material/component, Count hidden things, the live table with units, click a
+  line to select its refs, Copy (tab-separated) and Save as CSV (`pending_save`, UTF-8 BOM), the note lines and close;
+  `model.edit=model-report` plus `report-*` actions and module tests.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 8
+
+- `FP14.modelcraft.8`: **Wrap** finished — `cc_m3d::wrap` collects the selected objects' triangles in the open group's
+  coordinates and places the hull/box as one new solid face group (mesh-def, coplanar merge, closed and volume check,
+  30° soften; keep or replace the originals and their dead edges), and `mcwrap.rs` is the dialog (`model.edit=wrap`,
+  `wrap-apply:{shape,margin,keep}`, `wrap-cancel`) with the hull/box stats line and length margin; tests from the JS
+  placement checks. Open: Wrap's toolbar/menu row and the JS mesh fallback for very large hulls.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 7
+
+- `FP14.modelcraft.7`: Entity info's **Building class** and **Status** pickers (0.14 `building-class-ui.js`): shown for one
+  or several selected groups/components under Tag, mixed/plain/none choices, `bc.*` words, one undo step per choice
+  through `model.edit=class`; the `bc.cleared` status uses the plural entry; `explode-curve` matches the JS action id and
+  `weld-edges` is accepted beside `weld`.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 6
+
+- `FP14.modelcraft.6`: `model.edit=weld` and `model.edit=explode` (0.14 `soften-panel.js`'s Weld edges / Explode curve on
+  the selected edges: one undo step, the selection becomes the resulting edges, the reference's status words), with
+  `weld_and_explode_actions` in `mcact`'s tests.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 5
+
+- `FP14.modelcraft.5`: `cc_m3d::weld` — Weld edges and Explode curve (0.14 MW.237 `soften-weld.js`): join end-to-end
+  edges into one curve per chain (rings too), leave branches, take curve tags off whole touched curves; the JS checks
+  ported; the Soften panel's planning and preview are open.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 4
+
+- `FP14.modelcraft.4`: `cc_m3d::freehand` — turning a hand-drawn stroke into a line, circle or smooth curve with few
+  points (0.14 MW.347 `freehand.js`), with the JS fitting test ported; the Freehand tool is open.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 3
+
+- `FP14.modelcraft.3`: `cc_m3d::hull` — the convex hull and axis-aligned box of a point cloud (0.13 MW.105
+  `convex-hull.js`), ported function for function with its known-answer test; Wrap's dialog and placement are open.
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 2
+
+- `FP14.modelcraft.2`: ModelCraft 0.14.0's English help topics (110: the 61 the 0.5 tree lacked, including the 0.12.1 and
+  0.14.0 additions, and the 49 existing ones brought to the 0.14.0 text) compiled into `help_files.rs`; ModelCraft
+  0.14.0's en and es-MX language catalogs merged into `assets/lang/modelcraft/` (all missing keys added: 6,979 en,
+  5,814 es-MX; 0.5 keys keep their 0.5 text).
+
+## 2026-12-14 — ModelCraft forward-port to 0.14.0: slice 1
+
+- `FP14.modelcraft.1`: ModelCraft's **building class and status** on groups and components (0.14.0
+  `building-class.js`): the 13 classes and 3 statuses, cleaned on load, saved with the placement only when set, copied
+  and undone with it; IFC4 export writes the matching element (`IFCWALL` …), its `Status` in the common property set,
+  its measured `BaseQuantities` (area, volume, and length/thickness/height only for upright square blocks), and a folder
+  of classed groups as its groups; `export_ifc_report` returns the text and the counts.
+- **Model report** (0.14.0 `model-report.js`): `cc_m3d::report` counts area, volume, groups, components, meshes, open
+  shapes and loose faces by tag, material or component, with hidden handling, selection scope, inherited tags, refs and
+  CSV/tab output; `model.edit=report:<by>[|count]` and `model.report` print it.
+- Commands `model.edit=class:<sel>|<cls>|<status>`, lang keys `bc.*` and `mrep.*` in en and es-MX (Spanish written for
+  this port), tests ported from `test-modelcraft-report.mjs` and `test-modelcraft-bclass.mjs` plus the IFC export
+  checks. Plan and the remaining slices: `docs/forward-port-modelcraft-0.14.md`.
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow, climate, electrical loads, carbon factors/engine and carbon model core, MEP connection helpers and carbon IFC reader/writer model wrapper and energy U-values and electrical device reads daylight geometry gatherRooms, gatherEnergy energy setup command and daylight/carbon panel commands and MEP equipment, OEM families and OEM model read/write and equipmentItem and equipment read/schedule and port writing, types/sets/removal and placement and changeEquipment and MEP systems and equipment kind replacement and wind/seismic values and steel stair shape and pipe tables and BR/ACR pipes wrapper and ports and run following the router the network router and the reroute planner (FP14.bimcraft.1–57)
+
+The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
+Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
+read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
+
+- **Shared units** (FP14.bimcraft.1): `cc_bim::unit_table` (`unit-table.js`: 69-row exact table, marks, factor/exact,
+  convert, toBase/fromBase, unitOfMark, readNumber, parse/parseTo including feet-inches, DMS and slopes, format, DXF
+  `$INSUNITS`) and `cc_bim::unit_prefs` (`unit-prefs.js`: the saved `on`/star shape, unitsOn/isOn/starOf/setOn/setStar/
+  resetUnits/choices/defaultUnit).
+- **Number by rule** (FP14.bimcraft.2): `cc_bim::number_rules` (`number-rules.js`: parsePattern, render with the stem
+  marker, letterOf/counterOf, orderElements reading/across/prop, planNumbers with keepExisting, sameForLike and taken,
+  cleanRule/cleanRules, nearestRooms, gridLabel); 77 `nr.*` keys from the 0.14.0 catalog (en + es-MX).
+- **Snap core and undo reporter** (FP14.bimcraft.3): `cc_bim::snap_core` (`snap-core.js`: SNAP_KINDS/ranks,
+  ANGLE_STEPS, effective(app, studio), current/setCurrent/kindOn, parseAngle, store helpers) and `cc_bim::undo_report`
+  (`undo-report.js`: stepDone/undone/redone/probe/run state machine with "moved"/"failed"); 77 `snap.*` keys.
+- **Studio Live pure helpers** (FP14.bimcraft.4): `cc_bim::live_shared` (`live-presence.js`, `live-follow.js`,
+  `live-classroom.js` pure halves: personColour/cleanName/capBoxes/presenceBody/readPresence/pointsBox/boxRect/ease/
+  cameraMark, viewBody/fitUnits/same2d/same3d/agoKey, class-room constants/wireOp/checkWireOps/agoParts); 53 `live.*`
+  keys.
+- **Help and records** (FP14.bimcraft.5): the English `number-by-rule`, `snapping` and `units-on-import` topics are in
+  the help table; plan, gaps, ROADMAP and this section record the landings. Tests: `cc_bim --lib` 62 passed (21 new).
+- **Curtains and blinds** (FP14.bimcraft.6): `cc_bim::curtains` (`quantities/curtains.js`: the `CadCraft_Curtains`
+  document cleaning and errors, choice defaults, rod groups by share gap, curtain figures (rod, drop, widths, cut,
+  fabric, tape, hooks, panels), blind inside/over, rows per room and wall); 62 `cur.*` keys from the 0.14.0 catalog
+  (en + es-MX) and the `curtains-and-blinds` English help topic. Tests: `cc_bim --lib` 65 passed (24 new).
+- **Snap feature points** (FP14.bimcraft.7): `cc_bim::snap_feats` (`snap-feats.js` and the straight/curved `wallGeom`
+  of `model-arcs.js`: column centres/corners, opening edges/centres on straight and curved walls, beam ends/middles,
+  floor corners/edge middles, drafting-line and arc/circle points). Tests: `cc_bim --lib` 67 passed (26 new).
+- **Daylight factor core** (FP14.bimcraft.8): `cc_bim::daylight` (`daylight-bim.js` pure half: exact section sky angle
+  through triangles with merged blocked intervals, mean reflectance, average daylight factor, bands, window
+  facing); 91 `day.*` keys and the `daylight-factor` English help topic. Tests: `cc_bim --lib` 69 passed (28 new).
+- **Daylight sky and VSC** (FP14.bimcraft.9): `cc_bim::daylight_sky` (`daylight-bim-sky.js` pure half: `cut`/`profile`,
+  `vsc` with the 39.62 % free-facade result, `skyFraction`, `obstructionAngle`, `blockedAt`, `clearSky`, `climateFor`,
+  BRE `cOf`, `irc`, `frontTris`). Tests: `cc_bim --lib` 71 passed (30 new).
+- **Energy loads and envelope** (FP14.bimcraft.10): `cc_bim::energy` (`energy-bim.js` pure half: `kindOf`, `facingOf`,
+  `uFromR`, `degreeDaysCsv`, `loads`, `envelopeRows`/`envelopeTotals`, CSV cell escaping); 94 `energy.*` keys and the
+  `heating-and-cooling-loads` help topic. Tests: `cc_bim --lib` 73 passed (32 new).
+- **Full 0.14.0 catalog overlay** (FP14.bimcraft.12): every key the 0.14.0 catalog adds to the 0.5 catalog is now in
+  `assets/lang/bimcraft/en.json` and `es-MX.json` (16,170 added keys; es-MX uses the release draft where it has the
+  key and English where it does not); existing 0.5 keys unchanged.
+- **All English help topics** (FP14.bimcraft.13): the remaining 151 top-level 0.14.0 help topics are copied into
+  `studio/ui-egui/help/bimcraft` and the shared help table registers all 231 BimCraft topics; frontmatter sections and
+  `topic:`/`common:` links resolve.
+- **MEP pipe specifications** (FP14.bimcraft.14): `cc_bim::pipe_specs` (`mep/pipe-specs.js` + `pipe-specs-data.js`: spec
+  clean/validate, JSON + CSV in/out with typed lengths, duplicate/new, error keys, in-force registry and 13 starter specs
+  embedded from the release data). Tests: `cc_bim --lib` 75 passed (34 new).
+- **MEP duct sizing** (FP14.bimcraft.15): `cc_bim::mep_sizing` (`mep/sizing.js`: Reynolds, Colebrook, Altshul–Tsal,
+  round-duct friction loss, diameter bisection, rectangular/oval circular equivalents, stocked round sizes,
+  equal-friction `sizeSection` and `sectionLoss`). Tests: `cc_bim --lib` 77 passed (36 new).
+- **MEP fixtures, inline components, network and carriers** (FP14.bimcraft.16): `cc_bim::mep_fixtures`,
+  `mep_inline`, `mep_network`, `mep_carrier` (`mep/fixtures.js`, `inline.js`, `network.js`, `carrier.js`: fixture table,
+  in-line valve/strainer/damper lengths, network graph/tree/accumulation/path, conduit/tray fill, cable routing and
+  schedule/CSV parsing). Tests: `cc_bim --lib` 81 passed (40 new).
+- **MEP steel spools** (FP14.bimcraft.17): `cc_bim::mep_spools` (`mep/spools.js` planning half: `spooled`/prefix,
+  part spans along the run, field-weld and spool-max cuts/breaks, spool assignment/ids, duct cut list and CSV cells).
+  Tests: `cc_bim --lib` 82 passed (41 new).
+- **Solar sun and PV strings** (FP14.bimcraft.18): `cc_bim::sun`, `pv_sun`, `pv_string` (`render/sun.js`, `pv-sun.js`,
+  `pv-string.js`: NOAA sun position, solar-day irradiance (clear/monthly), POA/IAM, string window and design with
+  checks/problems and DC/AC). Tests: `cc_bim --lib` 85 passed (44 new).
+- **Development appraisal** (FP14.bimcraft.19): `cc_bim::appraisal` (`appraisal.js`: figures, area merge, appraisal sums
+  and break-even, option/model areas, rates CSV, report rows/CSV). Tests: `cc_bim --lib` 87 passed (46 new).
+- **Structure ASCE 7 loads and combinations** (FP14.bimcraft.20): `cc_bim::frame_asce7` (`frame/loads-asce7.js`,
+  `combos-asce7.js`: period/cu/Cs, ELF storey forces, floor cases, drift check, LRFD/ASD combinations with overstrength
+  and warnings). Tests: `cc_bim --lib` 89 passed (48 new).
+- **Wiring helpers** (FP14.bimcraft.21): `cc_bim::display_units` (`display-units.js`: lengths/areas/volumes, localization,
+  paper/CRS/shop figures), `number_rules_model` (mark plan, saved-rules JSON), `curtains_model` (pset text read/save).
+  Tests: `cc_bim --lib` 93 passed (52 new).
+- **Electrical wire** (FP14.bimcraft.22): `cc_bim::elec_wire` (`elec-wire.js`: resistance/current/drop/chain, metric/AWG/
+  kcmil sizes, ampacity CSV, pickSize). Tests: `cc_bim --lib` 95 passed (54 new).
+- **MEP hydraulic/duct flow** (FP14.bimcraft.23): `cc_bim::mep_flow` (`mep/flow.js`: Hazen–Williams/Darcy water,
+  fixture-unit curves/demand, fittings/junctions, analyzePipes and analyzeDucts). Tests: `cc_bim --lib` 97 passed (56 new).
+- **Climate futures and electrical loads** (FP14.bimcraft.24): `cc_bim::climate` (`climate.js`: scenario JSON/CSV,
+  scenarioAt, futureFlood), `elec_loads` (`elec-loads.js`: room polygons, loads by circuit/outside/total). Tests: `cc_bim --lib` 99 passed (58 new).
+- **Embodied-carbon factor table** (FP14.bimcraft.25): `cc_bim::carbon_factors` (`carbon-factors.js`: starter rows,
+  cleanRow, mergeTable, JSON/CSV round trips, guard/unguard, matchRow). Tests: `cc_bim --lib` 100 passed (59 new).
+- **Embodied-carbon engine** (FP14.bimcraft.26): `cc_bim::carbon` (`carbon.js`: itemsFromLines, calcCarbon,
+  carbonProblems, carbonCsv). Tests: `cc_bim --lib` 101 passed (60 new).
+- **Carbon model core and daylight results** (FP14.bimcraft.27): `cc_bim::carbon_model` (`carbon-calc.js` record/
+  settings/floor-area/calc half) and `daylight_bim` (`daylight-bim.js` daylight results and CSV). Tests: `cc_bim --lib`
+  103 passed (62 new).
+- **MEP port connection helpers** (FP14.bimcraft.28): `cc_bim::mep_connections` (`mep/connections.js`, `mep/ports.js`:
+  size mismatch, port kinds/systems, connected pairs). Tests: `cc_bim --lib` 104 passed (63 new).
+- **Carbon IFC reader and write ops** (FP14.bimcraft.29): `cc_bim::carbon_ifc` (`carbon-calc.js` IFC half: readElements
+  traversal/material layer sets/Qto/floor area, setCarbonSettings and setElementFactor psets). Tests: `cc_bim --lib` 105 passed (64 new).
+- **Carbon model wrapper and total** (FP14.bimcraft.30): `carbon_ifc::calc_carbon_model_ifc` and `carbon_total_ifc`
+  (`carbon-calc.js` model wrapper). Tests: `cc_bim --lib` 106 passed (65 new).
+- **Energy U-values and uOp** (FP14.bimcraft.31): `cc_bim::energy_bim` (`energy-bim.js` U-value half: lambda table,
+  uValues model read, uOp pset write/remove). Tests: `cc_bim --lib` 107 passed (66 new).
+- **Electrical devices read** (FP14.bimcraft.32): `cc_bim::res_elec` (`res-elec.js`: device table, Electrical pset read,
+  readDevices, DeviceIn). Tests: `cc_bim --lib` 108 passed (67 new).
+- **Daylight geometry primitives** (FP14.bimcraft.33): `cc_bim::daylight_bim` (bbox, tri area/normal, closest on triangle,
+  nearest on shell, facing). Tests: `cc_bim --lib` 109 passed (68 new).
+- **Daylight gatherRooms IFC walk** (FP14.bimcraft.34): `cc_bim::daylight_ifc` (product triangles, room shell areas,
+  window facing/room assignment, sky angle, roof/unassigned, daylight conversion). Tests: `cc_bim --lib` 110 passed (69 new).
+- **Energy gatherEnergy ray walk** (FP14.bimcraft.35): `cc_bim::energy_gather` (shell pieces, rays, exposures, window/door
+  sizing, room area/volume, EnergyRoom conversion). Tests: `cc_bim --lib` 111 passed (70 new).
+- **Energy setup/command half** (FP14.bimcraft.36): `cc_bim::energy_setup` (input limits/saved state, setEnergyInputs,
+  R display, gatherEnergy→uValues→loads command). Tests: `cc_bim --lib` 112 passed (71 new).
+- **Daylight and carbon panel commands** (FP14.bimcraft.37): `cc_bim::daylight_setup` (`daylight-bim-ui.js` pure half),
+  `carbon_panel` (`carbon-ui.js` pure half). Tests: `cc_bim --lib` 114 passed (73 new).
+- **MEP equipment catalogue and ports** (FP14.bimcraft.38): `cc_bim::mep_equipment` (`mep/equipment.js`, `equip-more.js`:
+  15-kind catalog, typed values, build outlines and ports). Tests: `cc_bim --lib` 115 passed (74 new).
+- **OEM MEP families** (FP14.bimcraft.39): `cc_bim::mep_oem` (`mep/oem-families.js`: family cleaning/registry, mesh box/hull,
+  inline frame/placement, size fits, library item). Tests: `cc_bim --lib` 116 passed (75 new).
+- **OEM family model read/write** (FP14.bimcraft.40): `mep_oem` family index/F_ psets, revision bump, remove; tests on the
+  house sample. Tests: `cc_bim --lib` 117 passed (76 new).
+- **EquipmentItem builder** (FP14.bimcraft.41): `cc_bim::mep_equipment` solids, mesh, plan entities, LibraryCraft item JSON.
+  Tests: `cc_bim --lib` 118 passed (77 new).
+- **Equipment read and schedule** (FP14.bimcraft.42): `mep_equipment` pset read, class traversal, schedule grouping/sorting.
+  Tests: `cc_bim --lib` 119 passed (78 new).
+- **Equipment ports write/read** (FP14.bimcraft.43): `mep_equipment` writePorts/portsOfElement, port psets and relations.
+  Tests: `cc_bim --lib` 120 passed (79 new).
+- **Equipment types, pset and removal** (FP14.bimcraft.44): `mep_equipment` type sharing/drop-unused, pset write, remove.
+  Tests: `cc_bim --lib` 121 passed (80 new).
+- **Equipment placement** (FP14.bimcraft.45): `Placer::place_equipment_item` (occurrence, body/footprint reps, type/containment,
+  psets, ports). Tests: `cc_bim --lib` 122 passed (81 new).
+- **Equipment change** (FP14.bimcraft.46): `Placer::change_equipment_item` (move/turn/tag/name/values, body/type/psets/ports).
+  Tests: `cc_bim --lib` 123 passed (82 new).
+- **MEP systems assignment** (FP14.bimcraft.47): `cc_bim::mep_systems` (systemFor/assignToSystem/assignSystems, drop empty;
+  place/change equipment hook). Tests: `cc_bim --lib` 124 passed (83 new).
+- **Equipment kind replacement** (FP14.bimcraft.48): `Placer::change_equipment_item` kind path (class swap, body/type/ports).
+  Tests: `cc_bim --lib` 124 passed (83 new; existing change test extended).
+- **Wind and seismic design values** (FP14.bimcraft.49): `cc_bim::wind_seismic_asce7` (ASCE 7 wind storey forces, seismic
+  Fa/Fv/design values, systems, USGS URL/parse). Tests: `cc_bim --lib` 125 passed (84 new).
+- **Steel stair shape** (FP14.bimcraft.50): `cc_bim::steel_stair` (rule sets, defaults, clean, solve).
+  Tests: `cc_bim --lib` 126 passed (85 new).
+- **Pipe and tube tables** (FP14.bimcraft.51): `cc_bim::pipe_tables` (steel/copper/PVC/PEX sizes, weights, elbows, slopes).
+  Tests: `cc_bim --lib` 127 passed (86 new).
+- **BR/ACR tables and pipes wrapper** (FP14.bimcraft.52): `cc_bim::mep_pipes` (PVC soldável/esgoto, ACR tube, materials/classes,
+  project standard, spec materials, sizes/pipe size/bend/drain slope). Tests: `cc_bim --lib` 128 passed (87 new).
+- **Ports read, connected pairs and port checks** (FP14.bimcraft.53): `cc_bim::mep_ports` (readPorts/portSets, connectedPairs,
+  sizeMismatch, port-level checkConnections). Tests: `cc_bim --lib` 129 passed (88 new).
+- **Run following** (FP14.bimcraft.54): `cc_bim::mep_follow` (stretch/jog/branch/main carry).
+  Tests: `cc_bim --lib` 130 passed (89 new).
+- **Orthogonal router** (FP14.bimcraft.55): `cc_bim::mep_route` (A* grid route, legs/length/hits).
+- **Duct/pipe network router** (FP14.bimcraft.56): `cc_bim::mep_route_network` (`mep-route/network.js`:
+  source-to-terminals network, tee placement, main pieces/reducers/flows, branches, clash check; sliceLine/selfOverlaps).
+- **MEP reroute** (FP14.bimcraft.57): `cc_bim::mep_reroute` (`mep/reroute.js`: networkOf/openEnds over run
+  ends, planReroute with the 13 router variants, fixed port ends (source/terminals/unsupported), kept sizes and old-run
+  chain/items/drop, valve filtering, layout callback with new-run guids).
+  Tests: `cc_bim --lib` 131 passed (90 new).
+## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
+
+- **Best-route dialog model** (`FP14.civilcraft.70`): ui_state / ui_points / ui_options / ui_run (status, summary, points,
+  profile, CSV) / failure keys / ui_alignment_pis / ui_ends_from_tool for eg-ui's best route window; 3 tests; the UI
+  compile check still hits the host's rustc SIGSEGV (pending).
+- **Template manager window** (`FP14.civilcraft.69`): civil.templates (open / off / apply a file, one undo step),
+  civil.templates.save and the Templates window; UI check pending (rustc SIGSEGV).
+- **Template file applied to the project** (`FP14.civilcraft.68`): projectTemplatesFile and applyTemplatesFile (replace /
+  append by id, one undo step, the notes); 1 test.
+- **Template file model** (`FP14.civilcraft.67`): templatesFile and readTemplatesFile (the format / version, the cleaned
+  templates with source "file", the notfile / newer / dropped notes); 2 tests.
+- **Corridor-objects panel** (`FP14.civilcraft.66`): civil.corridor.panel opens the Corridors window over corridor_panel /
+  corridor_target_options with On/Off, Move, Remove and Add buttons; UI check compiled.
+- **Corridor panel data model** (`FP14.civilcraft.65`): corridor_panel (rows with order / loops) and corridor_target_options;
+  1 test.
+- **Pending host verification** (`FP14.civilcraft.64`): the civil.corridor UI tests and the fmt/UI checks are recorded as
+  pending on a quieter host (rustc 1.99 crashes); no source change.
+- **civil.corridor tests** (`FP14.civilcraft.63`): add / rename / on / range / move / remove, the seq ids and the no-op errors;
+  the UI test run hit a rustc ICE this round.
+- **Corridor-object command** (`FP14.civilcraft.62`): `civil.corridor` (add / remove / rename / on / range / move) through the
+  corridor-object model in one undo step; UI check compiled.
+- **Corridor entries and order** (`FP14.civilcraft.61`): corridorEntries and corridorOrder (the major / minor junction order,
+  corridor targets, loop marks); 1 test.
+- **ref-bundle tests** (`FP14.civilcraft.60`): the bundle + ground fingerprint + describeRef, the reload after a source
+  geometry / ground change, the missing / notref refusals, units adoption and a lost ground; 2 tests.
+- **ref-bundle.js** (`FP14.civilcraft.59`): emptyFile, referenceWithBundle / reloadWithBundle (the alignment with its
+  corridors and the source's ground in one undo step), groundSig and describeRef; no new tests.
+- **Corridor objects in the project model** (`FP14.civilcraft.58`): every on-corridor is graded (the alignment's own and its
+  cr<n> others, each with its own assembly / pc / CtlEnv), and `replaceRefSurfaces` replaces a referenced file's surfaces
+  in one undo step.
+- **Feature-template and script control tests** (`FP14.civilcraft.57`): a feature template's `ctl` now reaches its uses, and
+  the project-level test grades a controlled feature line and a controlled `corridor.patch` script op; 2 tests.
+- **Control env beyond the project corridor** (`FP14.civilcraft.56`): the feature-template sweep and the script corridor ops
+  (`grading.gradedSurface`, `corridor.patch`) now pass a CtlEnv, so template point controls apply there too.
+- **Offset-alignment remainder** (`FP14.civilcraft.55`): polyline, toAlignment (the exact line / concentric arc / chords),
+  stationOffsetAt and the project install (offsetAlignment, offsetAlignments, offsetDeps); 2 tests.
+- **Project-level point controls** (`FP14.civilcraft.54`): the project's templates now reach the corridor assembly, and the
+  three-road test grades the own-alignment, offset-alignment and super-elevation controls with their info.controls rows;
+  3 tests.
+- **Corridor point controls wired** (`FP14.civilcraft.53`): the Assembly carries `pc` and a CtlEnv (alignments / profiles /
+  built offset alignments) set by compute_graded; the template sweep resolves each use's ctl and calls eval_template with the
+  real control hook; the shared log becomes the corridor item's `info.controls`.
+- **Template control hook** (`FP14.civilcraft.52`): `eval_template`'s `control` hook places a slope / delta / vertical point
+  and marks it, and `clean_use` keeps the use's cleaned `ctl`; 2 tests. The corridor sweep hook + `info.controls` remain.
+- **C9 point-controls.js** (`FP14.civilcraft.51`): the untrusted control / rate cleaners, the rate table (linear / S / hold),
+  the self / offset-alignment / other-alignment sources, `resolveCtl`, the control evaluator (alignment + super
+  elevation, fallbacks and marks) and its log rows; 2 tests from the point-controls test's worked values.
+- **C9 offset-alignment.js** (`FP14.civilcraft.50`): the untrusted plan / profile tables, the offset alignment built from a
+  parent alignment and profile (widening, taper, S curve, chord, Gauss lengths, own stationing, elevations and cross
+  slopes, key stations, profile samples / profile, facts); 4 tests from the offset-alignment test.
+- **C9 groundOfProject** (`FP14.civilcraft.49`): the source's existing ground and extra surfaces as TIN points / faces, with
+  their roles and names; 1 test.
+- **C9 junction-corner.js** (`FP14.civilcraft.48`): the return radius and turn defaults, the untrusted returns / turns, the
+  corner area, the junction corners with their fillets, kinds, clamping and skew, laneZ, the corner patch (the inset, the
+  eased arc, the mean-value grid, the breaklines and the fan), widthAt and the turn widenings; 4 tests.
+- **C9 junction.js** (`FP14.civilcraft.47`): nominal widths, segment and tangent crossings, the T / crossing junction search
+  with openings, mouths, tangent crossing and ids, pad ends, the built body outline / lines, the body and pad elevations and
+  the angle problem; 4 tests.
+- **C9 corridor-objects.js** (`FP14.civilcraft.46`): the corridor object view and edits (add / remove / rename / range / relink),
+  Merge and clip bookkeeping, referenced alignments (copy with corridors and templates, read-only restore, reload from the
+  source, clean reference) and the bundle notes; 4 tests.
+- **C9 intersection.js** (`FP14.civilcraft.45`): curb fillets and the three-centre return, the intersection outline / area /
+  curb length, ISD and the sight triangle, offset / slice / dash, striping and quantities, crosswalks, signs and road
+  quantities; 5 tests from test-civilcraft-intersection.
+- **C9 route.js** (`FP14.civilcraft.44`): the best route across the terrain — A* over (cell, heading), grade and curve
+  limits, forbid / avoid / prefer polygons, earthwork across the road width, route stats / curves / profile; 7 tests from
+  test-civilcraft-route.
+- **Full GIS analysis tabs and attribute table** (`FP14.civilcraft.43`): the five analysis sub-tabs; the table filter, sort,
+  selection (click / ctrl / shift / Space, shown / invert / clear / zoom / make), selection measure total and cell
+  keyboard focus / editor (arrows, Tab, Enter / F2, double-click).
+- **GIS selection overlay, virtual grid and SVG** (`FP14.civilcraft.42`): selected features drawn on the plan, virtualised
+  attribute table rows, `civil.gis.svgsave` and the Save SVG button; GIS export dialog / map layers confirmed already ported.
+- **Full GIS symbology editor** (`FP14.civilcraft.41`): method, classes, point size, polygon fill, legend, ramp strip, the
+  compiled-class preview with swatches / labels / counts and the colour-blindness simulation strip and swatches; map
+  layers confirmed in `civilmaps.rs`.
+- **GIS tools dialog** (`FP14.civilcraft.40`): `civil.gis.tools` opens the Analysis / Table / Symbology / Layers tabs (buffer,
+  calculate geometry, dissolve, intersect / join, select, from selection, statistics; the table grid, cell edit, field
+  add / remove / rename, calculate, CSV report and save; symbology mode / field / ramp / classes; add empty layers, move
+  a layer by dx / dy, remove).
+- **GIS layer wrappers and tool buttons** (`FP14.civilcraft.39`): add / remove / set / transform layers, `moveLayers` through the
+  CRS frames, feature-panel buffer / calculate geometry / table CSV / save CSV buttons and the `civil.gis.move` /
+  `civil.gis.csvsave` commands; test.
+- **GIS tools on the project** (`FP14.civilcraft.38`): `gis-analysis-run.js` / `gis-table-run.js` (one new layer or table edit
+  per undo step, label / symbology following field renames and removals), layer `symbology` in the project file,
+  `ga.*` / `gs.*` / `gt.*` script ops, `civil.gis.analysis` / `civil.gis.table` commands; tests.
+- **C5 GIS analysis, symbology and tables** (`FP14.civilcraft.37`): `gis-analysis.js` (geometry distance / within, measure,
+  statistics, the query language, buffers, overlay, dissolve, spatial join), `gis-symbology.js` (class breaks, ramps, CVD,
+  compile, clean), `gis-table.js` (coerce, sort, filter, fields, calculator, CSV); tests from the frozen GIS tests.
+- **Contour smoothing in the display** (`FP14.civilcraft.36`): `display.smooth` (light / strong) drives `project.contours()`
+  and the graded contours, saved only when on and unknown values dropped; `civil.display smooth=` and the Display panel
+  select; test.
+- **The model cut and terrain templates** (`FP14.civilcraft.35`): `model-cut.js`'s `sectionBands` / `modelCut` / `modelCutSvg`
+  through every project element, `templates.js`'s `terrainQuantities`, the project's `terrainTemplates` / `terrainResults` /
+  region clips / material rows, the proposal sections' terrain template `bands`, `TT:` layer lines and bottom-surface fill;
+  tests from test-civilcraft-modelcut.
+- **Feature templates and corridor templates** (`FP14.civilcraft.34`): `templates.js` core (clean, paramValue, evalTemplate,
+  endKind, templateProblems, examples, regions, terrainLayers), `feature-templates.js` (cleanFeatureTemplate, rig, deps,
+  lines), feature line arcs, the corridor template sweep and station grid (stroke, corners, arc ends, 4000 cap), project
+  `featureTemplates` / `templates`, grading items `ftemplate`, material component volumes, group template members; tests
+  from the templates and ftstations JS tests.
+- **Sides and retaining walls in the window** (`FP14.civilcraft.33`): `sides-ui.js` — the Sides and retaining walls block in
+  the pad Properties panel (all / per-side modes, typed slopes, wall thickness, limit and steepest slope, quantities and
+  warnings), `sides::set_prop` with `civil.sides` `padProp`, the `C-GRAD-WALL` plan layer, the wall solids mesh in the 3D
+  site scene and the pad side warnings in Problems; tests of the pure block and the 3D walls.
+- **Merge order and clip boundaries** (`FP14.civilcraft.32`): `surface-merge.js`'s `clipPatch` (clip shapes from parcels,
+  pads, feature lines or groups, holes, the step at the clip edge) and the project integration — the `merge` record in the
+  file, merge order and clips on the grading items, ownership in the volumes (`not`, `under`, the clip), what is still
+  drawn (`shown`), and clip areas with their own gridding method; tests from the merge test.
+- **GIS polygon sets** (`FP14.civilcraft.31`): `gis-poly.js` — the multi-polygon helpers, the edge-split boolean union /
+  intersect / difference / unionAll, circles and capsules, `clipLine` and the point / line / polygon buffers (`gp.*` ops),
+  with tests from the gisanalysis test; the `sections.js` surfaceSection exactness test added for the ported section
+  code. `gis-analysis.js` and the merge `clipPatch` are the next users.
+- **Gridding** (`FP14.civilcraft.30`): `gridding.js` — every contouring method (IDW, nearest, moving average, Shepard,
+  natural neighbours, polynomial and local regression, RBF, minimum curvature, kriging + error, cokriging, ABOS, six data
+  metrics), areas with a method of their own, breaklines, boundary, the project's `surface.method` and grid settings, and
+  the catalog's report lines; `grid.*` ops; tests from gridding, ABOS and cokriging. The dialog and project clip areas are
+  still open.
+- **Merge order and clip shapes** (`FP14.civilcraft.29`): the pure part of `surface-merge.js` — cleaned merge records,
+  order and sorting, the clips that apply to an item, line runs, keyhole rings, edges without step slivers, ownership and
+  visible lines, `sm.*` ops; tests from merge. `clipPatch` and the grading / project integration are still open.
+- **Volumes between surfaces** (`FP14.civilcraft.28`): `surface-volume.js` — cut, fill and net between any two surfaces by
+  exact triangle prisms or grid cells, outlines, shrink and swell, depth bands, the CSV, project volume surfaces
+  (`volSurfaces`, worked out again when either surface changes), the `civil.volsurface` command and `vs.*` ops; tests
+  from volume-1209. The panel is still open.
+- **Model-cut helpers** (`FP14.civilcraft.27`): template bands, band segments, line crossings, element words and the
+  model-cut CSV of `model-cut.js` (`mc.*` ops). The full model cut (project objects, SVG) is still open.
+- **Feature groups** (`FP14.civilcraft.26`): `feature-groups.js` — groups of feature lines and survey points as one design
+  object (cleaned records, members, group-as-terrain, dependencies, group surface and outline), kept in the project file,
+  graded as kind `group`, usable as terrain objects (`designObjects` / `objectPart("group")`), and the `civil.featuregroup`
+  command; tests from groups-1203.
+- **Terrains made of corridors** (`FP14.civilcraft.25`): corridor alignments are design objects a terrain can hold
+  (`designObjects`, `objectPart("corridor")` through `corridor_patch`, joined/multi-piece grading); test of a straight
+  alignment at 103 (road, shoulder, daylight, terrains-only, terrain off). Feature groups remain unported.
+- **Extra piece regions of a grading item** (`FP14.civilcraft.24`): a multi-piece terrain item's further regions are kept
+  in the grading result (`extra_regions`, with their owner) and used by volumes, sections, the platform depth map and the
+  per-item volumes.
+- **Several pieces in one terrain and object filters** (`FP14.civilcraft.23`): a terrain of several pads is one grading item
+  with `more` pieces (joined parts kept on `TerrainBuild`, both laid into the proposed surface); terrain filters work
+  over design objects: `civil.terrainfilter` match reports objects, `add` / `update` put pads and feature lines into a
+  terrain and remember the filter.
+- **Terrains made of design objects (pads)** (`FP14.civilcraft.22`): a terrain can hold pad objects as parts — `designObjects`,
+  `objectPart("pad")`, `joinedBuild`, `terrainsOfObject`, `objectsOutsideTerrains`; a terrain of objects only is not laid
+  in twice in the design-objects mode; with `proposedFrom = 'terrains'` the design objects are worked out as info-only
+  grading items and their terrains lay them in. Test from the JS terrain-objects test (pad at 110 with 3:1 fill slopes,
+  lift, terrains-only, save/reopen, untrusted data). Corridors / groups as objects remain open.
+- **Terrain openings in the grading** (`FP14.civilcraft.21`): a terrain's interior boundaries are now cut out of the
+  proposed surface while the old ground inside them stays (grading `Patch` `holes` / `base_gap`; base breaklines cut at
+  the rings, points inside the openings kept); test of a square terrain with a 20 × 20 opening.
+- **Pad sides on the project pad** (`FP14.civilcraft.20`): `civil.sides` `setPad` writes the pad's cleaned side settings
+  as one undo step and `padWalls` reports the graded pad's walls, quantities and warnings; still open are the dialog,
+  wall layers / 3D solids and Problems panel.
+- **Existing-use terrains in the existing ground** (`FP14.civilcraft.19`): terrains with use `existing` are laid into the
+  existing ground (own lines and points, no design objects), inside their outer edge, on every `eg()` build path; their
+  dependencies join the existing-ground memo key. Test of an existing square terrain at 105, switched to design and off.
+- **Pad sides in the grading** (`FP14.civilcraft.18`): `daylightPad` honours each side's own cut / fill slopes and
+  vertical walls (wall thickness, mitre at two walls, ends and edge rays, the pad side carried on every ray), the pad's
+  walls and warnings come out of the grading, and the pad's `sides` survive the project file. The platform test's
+  walled pad now grades through the project.
+- **Contour smoothing** (`FP14.civilcraft.17`): `contour-smooth.js` — light and strong smoothing of the traced contours by
+  cubic Bézier pieces with Catmull–Rom tangents, handles shortened until inside the triangle and elevation band,
+  kinks kept on breaklines. `civil.contoursmooth` and `cs.*` ops; 2 tests of the JS test's guarantees on a curved TIN.
+- **Pad sides and retaining walls** (`FP14.civilcraft.16`): `sides.js` — per-side cut / fill slopes or a vertical wall, the
+  cleaned side settings and their setters, slope parsing and labels, wall runs, quantities, warnings, plan items and
+  solids. `civil.sides` and `sd.*` script ops; 4 tests from a node run. The pad's grading with walls is still open.
+- **Ground from a point cloud** (`FP14.civilcraft.15`): `ground-classify.js` — the progressive morphological filter over
+  the lowest point in each cell (stray low points, nearest-cell fill, growing windows, object / noise / filled counts,
+  refusals by code). `civil.groundclassify` classifies the project's points; 2 tests (node oracle and the JS test's
+  small-cloud cases).
+- **Terrains in the proposed surface** (`FP14.civilcraft.14`): a design terrain is laid into the proposed surface as a
+  grading item (`piecePatch` through `terrain_patch`: its outer region, clipped and hole breaklines, boundary points,
+  hole insets), `grade_deps` follows the terrain dependencies, a terrain's own contours (`terrainContours`), its 3D
+  view with contours and its triangle edges as C-TOPO-TINN plan items. Test of the JS test's graded pad-top terrain.
+- **Terrains from feature lines** (`FP14.civilcraft.12`): `terrains.js` (cleaned terrain records, data from stroked feature
+  lines and survey points, triangulation with exterior and interior boundaries, exact line cuts with a setback,
+  dependency keys), the project file's `terrains` and `proposedFrom`, feature-line `stroke` and the flatten / stroking
+  helpers, `cleanObjects` / `joinParts` in `terrain_objects`. `civil.terrains` and `tn.*` script ops; 3 tests.
+- **House platforms and free sections** (`FP14.civilcraft.11`): `terrain-section.js` (exact cut along a polyline, locate /
+  crossing / square across, lowest, flatten) and `platform.js` (cut and fill depth map and classes, spot levels with
+  extremes, plane and ramp pads, saved free-section line cleaning, free section along a line with cut / fill areas, CSV
+  and SVG). `civil.platform` drives them; `ts.*` / `plat.*` script ops; 4 tests from the JS tests.
+- **Extra TIN surfaces** (`FP14.civilcraft.10`): `extra-surfaces.js`: a project keeps named extra TINs beside the existing
+  ground (metadata in `state.surfaces`, triangles in `xtins` outside the history, restored by the undo step), adds,
+  removes, renames, shows them, makes one the existing ground (the old ground kept as an extra), saves them as `surfaces`
+  in the project file, reads them back with untrusted-data cleaning and limits. `civil.extrasurface` drives it; 3 tests
+  from the JS test.
+- **Editing the existing ground** (`FP14.civilcraft.9`): `surface-edit.js` (boundary corners added, moved and removed while
+  the outline stays simple; TIN edits kept in the file: added and removed points, deleted triangles and lines, flipped
+  edges; dormant edits reported; a TIN read from a file takes the edits). `eg()` applies them, `civil.surfaceedit` edits
+  the boundary or appends an edit (one undo step each), `se.*` script ops and 3 tests from the JS test.
+- **Terrain filters and template regions** (`FP14.civilcraft.8`): `terrain-filters.js` (6: match records cleaned,
+  feature lines picked by tag / name / elevations / box or closed-line area, design objects by kind / name / id / ticked
+  ids, add-by-filter and update with held members and remembered filters, export / import) and `terrain-regions.js`
+  (template shapes old and new, region membership / bounds / outlines / spans). Feature lines keep `tag` and
+  `construction`; the project file holds `terrainFilters`; `civil.terrainfilter` and `tf.*` / `treg.*` script ops; 3
+  tests port the JS CV.6 filter section and hand-worked region cases.
+- **Terrain from contours** (`FP14.civilcraft.7`): `cc_civil::ground_surface` is CivilCraft 0.14.0's `ground-surface.js`:
+  contour levels from typed values or shared vertex elevations, pick order and typed indices, the contour checks
+  (short / no level / off-grid / duplicate / crossing / same-level with a hashed segment grid), Douglas–Peucker
+  simplification, two-point similarity placement, flat-triangle fixing from the neighbour across a constrained edge,
+  the ground builder (thinning in lowest / nearest / average modes, breaklines and boundary, the flat fix over passes)
+  and `groundFromContours` with drop-crossing. `surface.flatFix` in the project file makes `eg()` use the builder;
+  `civil.ground` checks contours, builds a ground and can keep it as the project's TIN in one undo step; `ground.*` script
+  ops; 3 tests from the JS test's sections.
+- **Units** (`FP14.civilcraft.3`): CivilCraft 0.14.0's copies of the shared unit table and unit preferences
+  (`unit-table.js`, `unit-prefs.js`): 69 units with exact fractions, marks, $INSUNITS codes and definitions; convert,
+  toBase / fromBase, unitOfMark, readNumber, parse / parseTo (feet-inches, degrees-minutes-seconds, percent, H:V,
+  rise:run), format, and the preferences model (on lists, stars, choices, default unit). `civil.units` and `unit.*`
+  script ops; 3 tests from node runs.
+- **Survey check and levels** (`FP14.civilcraft.2`): `cc_civil::survey` is CivilCraft 0.14.0's `survey.js` (its copy of
+  the shared `lib/survey`): MTEXT/TEXT to plain text, levels from text and block attributes (with the layer and tag
+  rules), levels read from a drawing model, the survey check's issues and stats (units, CRS, far origin, flattened
+  contours, level outliers, duplicates) and the Problems rows, `fileKey` and the remembered tag. `civil.survey` drives
+  it from the command line; `survey.*` script ops exist for the harness; 4 tests from node runs of the module.
+- **Building masses and zoning limits** (`FP14.civilcraft.1`): `cc_civil::massing` (a mass's footprint area, GFA and
+  height, the ground under it with the grid samples and cell area, the three base settings' cut and fill, levels,
+  push/pull floors, ear-clipping triangulation, the mesh and the plan items) and `cc_civil::zoning` (setbacks per lot
+  line with the opposite-rear rule, the uniform offset through `featureline` or the per-edge mitre of `sitelines.js`,
+  the sky-exposure plane and height cap, floor area ratio and coverage, `insideArea`, `checkMasses`) are ported from
+  CivilCraft 0.14.0's `massing.js` and `zoning.js`. The 0.14.0 CivilCraft catalog (`assets/lang/civilcraft/0.14.0/`)
+  is laid over the frozen 0.5 files. Masses and zoning save in `civilcraft.json`; `civil.mass` and `civil.zone` edit
+  and check them (one undo step each), the left panel lists them, and `mass.*` / `zone.*` script ops let the parity
+  harness drive them. 6 tests port the JS test's massing and zoning sections.
+## 2026-12-14 — DetailCraft 0.14.0 forward-port
+
+- `FP14.detailcraft.76`: frame plate/floor shell solve: prepareShell, runShellSet, combineShell, plateCentre, plateNodeResults, shell dispatch and second-order-plates warning.
+- `FP14.detailcraft.75`: frame plate shell element (plate.js): MITC4 bending/shear, incompatible-mode membrane, resultants.
+- `FP14.detailcraft.74`: app/fem hinge plasticOf/rectsMoment/gauge (0.9 SU.1056).
+- `FP14.detailcraft.73`: app/fem stories/masses/drifts (0.9 SU.1056).
+- `FP14.detailcraft.72`: frame-solve second-order analysis (P-Delta pieces, axial iteration, mapped results) (0.9 SU.1056).
+- `FP14.detailcraft.71`: frame-concrete driftRows (seismic drift check rows) (0.8 SU.1056).
+- `FP14.detailcraft.70`: plate-solve storyDrifts and frame-concrete rayleighPeriods (0.8 SU.1056); G_ACC fixed to 9.80665.
+- `FP14.detailcraft.69`: frame-concrete floorWeights from cases (0.8 SU.1056).
+- `FP14.detailcraft.68`: frame-solve solveFrame first order cases/combinations (0.9/0.10).
+- `FP14.detailcraft.67`: frame-solve runSet/totals/solve_case (one case, first order) (0.9/0.10).
+- `FP14.detailcraft.66`: frame-solve prepare (member matrices, dofs, banded Cholesky) (0.9/0.10).
+- `FP14.detailcraft.65`: frame-solve eigSym3 and banded Cholesky solveBand (0.9/0.10).
+- `FP14.detailcraft.64`: frame-solve loadSet (node forces + member load pieces) (0.9/0.10).
+- `FP14.detailcraft.63`: frame-solve static condensation, condensed loads and RCM ordering (0.9/0.10).
+- `FP14.detailcraft.62`: frame-solve localK and geometric stiffness addGeometric (0.9 SU.1056).
+- `FP14.detailcraft.61`: frame-solve equivalentLoads and local load pieces (0.9/0.10).
+- `FP14.detailcraft.60`: frame-concrete problemsOf (RC fail/partial and seismic drift problems) (0.8 SU.1056).
+- `FP14.detailcraft.59`: loads-sources catalogue (DATE_READ/SOURCES/UNCONFIRMED) (0.9 SU.1056b).
+- `FP14.detailcraft.58`: frame-concrete seismicCases from ELF on diaphragms (0.8 SU.1056).
+- `FP14.detailcraft.57`: frame-concrete rcOf (form bars/ties -> cleanRc) (0.8 SU.1056).
+- `FP14.detailcraft.56`: rc-design checkRcFrame (ACI 318-19 beam/column/shear checks) and section setup.
+- `FP14.detailcraft.55`: rc-design cleanRc and magnifyNonSway (0.8 SU.1056 step 3).
+- `FP14.detailcraft.54`: plate-model convexQuad/cleanPlates/cleanDiaphragms/cleanAreaLoad + cleanFrame wiring (0.8 SU.1056).
+- `FP14.detailcraft.53`: frame-concrete cleanConcrete/material/stiffness/diaphragms/suggestFloors (0.8 SU.1056).
+- `FP14.detailcraft.52`: frame-model axesOf/memberAxes and total-load shares/expansion (0.6 LC.4).
+- `FP14.detailcraft.51`: frame-model cleanFrame, cleanShape and cleanLoad (0.6 LC.4).
+- `FP14.detailcraft.50`: frame-model section properties + analysis analysedLength/sectionsOf (0.6 LC.4).
+- `FP14.detailcraft.49`: joint-check jointDesc/checkOne/checkAll (0.13 FX.745).
+- `FP14.detailcraft.48`: EN joint checkConnection and connection sub-checks (0.13 FX.745).
+- `FP14.detailcraft.47`: EN 1993-1-8 joint resistances (0.13 FX.745): bolts, plates, welds, concrete bases.
+- `FP14.detailcraft.46`: frame design checkFrame driver (0.7 SU.878): member setup and AISC/EN/hollow member checks.
+- `FP14.detailcraft.45`: frame-solve diagram helpers and member extremes (0.9/0.10).
+- `FP14.detailcraft.44`: joint-check adapter helpers (0.13 FX.745): design settings, typed forces, EN values.
+- `FP14.detailcraft.43`: hollow-section checks (0.10 SU.1811): RHS/SHS/CHS AISC and EN resistances.
+- `FP14.detailcraft.42`: EN 1993-1-1 I-shape member checks (0.7 SU.878): resistance, buckling, LTB, interaction.
+- `FP14.detailcraft.41`: AISC 360-16 I-shape member checks (0.7 SU.878): tension/compression/flexure/shear/interaction.
+- `FP14.detailcraft.40`: weld check driver over solved combos and all-round perimeter segments (0.10 SU.1811).
+- `FP14.detailcraft.39`: weld group foundation (0.10 SU.1811): group properties, elastic line forces, fillet/butt
+  segment checks.
+- `FP14.detailcraft.38`: frame design foundation (0.7 SU.878): grades, cleanDesign/NA, shapeOf, utilRamp.
+- `FP14.detailcraft.37`: foundation model key (`foundation`) and extra combined/edge footing tests.
+- `FP14.detailcraft.36`: foundation checkFooting (bearing, sliding, overturning, strength flexure/shear/development/depth/
+  punching).
+- `FP14.detailcraft.35`: foundation settlement, pile groups, retaining walls and cleanFoundation (0.8 EG.5).
+- `FP14.detailcraft.34`: foundation pressure plane and bar development helpers (0.8 EG.5).
+- `FP14.detailcraft.33`: erection crane setup and capacity rules (0.8 EG.72): `cc_detail::erection`.
+- `FP14.detailcraft.32`: RC loose-bar groups (0.9 RC.1): `rc::loose::loose_groups`.
+- `FP14.detailcraft.31`: framing panel SVG shop drawings and panel member placement (EG.6).
+- `FP14.detailcraft.30`: framing panels core (0.8 EG.6): wall/floor/roof panels, cut list, nesting, problems and
+  cleanFraming.
+- `FP14.detailcraft.29`: shaped plate marks by canonical outline shape (FX.852) and hole-shift edge test.
+- `FP14.detailcraft.28`: IFC shaped plate export (FX.852): arbitrary profile/voids, straight polylines or indexed
+  polycurves with arcs, extrusion at voff.
+- `FP14.detailcraft.27`: shaped plate shop drawings (FX.852): true outline, corner numbering, point table, hole
+  positions, tapered dims and area note.
+- `FP14.detailcraft.26`: supplier needs from the cut list/nest (`needsOf`) and the model `supply` file key.
+- `FP14.detailcraft.25`: supplier stock engine (0.8 EG.51): `cc_detail::supply` CSV, file part, matching, checks and
+  problems.
+- `FP14.detailcraft.24`: DSTV NC1 shaped plate contours (FX.852): `writeNc1` AK/IK true contour rows with arc radii.
+- `FP14.detailcraft.23`: RC mesh 3D wires (0.14 `MW.407`): `rc::mesh::mesh_wires`.
+- `FP14.detailcraft.22`: clipboard shape fields and `setAttach` (FX.852): paste remaps copied assembly links to the
+  copied web, shaped outlines copy; `Tx::set_attach`.
+- `FP14.detailcraft.21`: plate model integration and built-up beam edits (FX.852): member `outline`/`attach`/`weld`/
+  `asmAs`/`role`/`builtup` fields through the typed and JSON readers, version-3 files, `shapeMember`, build outline/
+  attach/asmAs and true-area weight, marks family, and `builtup::add_builtup`/`update_builtup`.
+- `FP14.detailcraft.20`: RC loose bars (0.9 `RC.1`): `cc_detail::rc::loose` geometry helpers and `cleanLoose`.
+- `FP14.detailcraft.19`: RC welded mesh (0.14 `MW.407`): `cc_detail::rc::mesh` (clean sheet/mesh/layers, laying,
+  marks and mesh list).
+- `FP14.detailcraft.18`: tapered built-up beam geometry (FX.852): `cc_detail::builtup` (`cleanBuiltup`, `checked`,
+  `builtupPlates`, `builtupOf`).
+- `FP14.detailcraft.17`: shaped plate world placement (FX.852): `plate_shape::rotation_for`, `world_loops`,
+  `world_corners` and `plate_from_world`.
+- `FP14.detailcraft.16`: ASCE 7 loads (`loads-asce7.js`): `cc_detail::loads_asce7` (periods, Cs, ELF storey forces,
+  rigid-floor load cases, drift check) and `wind_asce7::wind_case`.
+- `FP14.detailcraft.15`: RC anchorage (0.9 `RC.1`): `cc_detail::rc::anchorage` (ACI 318-19 and EN 1992-1-1
+  development, hooked development, lap splices, bond coefficients and `roundUp`).
+- `FP14.detailcraft.14`: the full DetailCraft 0.14.0 catalog overlay: every key the 0.14 catalogs add to or change
+  from 0.5 (en 3,019, es-MX 2,741).
+- `FP14.detailcraft.13`: column flange stiffeners (0.14 `MW.502`): `connections::column_stiffeners` plates/welds/
+  problems, `PlateDraft`/`Part` outline field and outline-aware plate weight in `build`.
+- `FP14.detailcraft.12`: project-level undo reporter protocol (EG.77, shared `undo-report.js`) in
+  `cc_detail::undo_report`, and My objects `size_text` (shared `keep-store.js`).
+- `FP14.detailcraft.11`: connection templates (0.14 `MW.502`): `cc_detail::conn_templates` (clean/replace, file and
+  local lists, end-plate fitting and `planUse`), model `connTemplates` add/remove/save/read, endplate `cst*` defaults,
+  and `stiffFull`/`maxStiffClip`.
+- `FP14.detailcraft.10`: RC section and ACI 318-19 checks (0.8 `SU.1056`): `cc_detail::rc::section` (bars, layers,
+  strain compatibility, neutral axis) and `rc::aci318` (beam flexure/shear, required As, interaction diagram,
+  pmRatio, torsion threshold).
+- `FP14.detailcraft.9`: shaped plates and cutting DXF (FX.852): `cc_detail::plate_shape` (arcs/bulges, loop and
+  outline geometry, outline cleaning and validation, fit/length axis, canonical plate signature) and
+  `cc_detail::cutfile` (`plateDxf`, `cutFiles`).
+- `FP14.detailcraft.8`: ASCE 7 wind, seismic and load combinations (0.9 `SU.1056b`): `cc_detail::wind_asce7`
+  (`kz`/`ke`/`kzt`/`velocityPressure`/`windStories`), `seismic_asce7` (site values, systems, USGS answer),
+  `spectrum_asce7` (design response spectrum), and `frame_combos` (`asce7Combos` LRFD/ASD).
+- `FP14.detailcraft.7`: reinforced-concrete helpers (0.9 `RC.1`, 0.14 `MW.501`/`MW.586`): `cc_detail::rc::bars`
+  (bends, hook tails, segments, cut lengths, tessellation, closed tie), `rc::setout` (fixed/max/nAt/clear bar setout),
+  `rc::schedule` (bar marks and bending schedule), and `rc::laps` (lap plans, stagger, free zones, marks).
+- `FP14.detailcraft.6`: lint closure of the landed DetailCraft slices (clippy `-D warnings` clean on `cc-detail`):
+  no indexing, truncating casts or collapsible `if`s in the new modules.
+- `FP14.detailcraft.5`: My objects folder tree (0.14 `MW.503`, shared `myobjects/folders.js`): `cc_detail::myobjects`
+  path rules, tree, move/rename/drop/remove plans, search and still-empty.
+- `FP14.detailcraft.4`: plant steel (0.13 `FX.745`): `cc_detail::plantsteel` (rules and citations, defaults, clean,
+  build for racks, platforms, guard rails and fixed ladders, cut lists and CSV, platform edges, member counts) and
+  the `detail.plantsteel` command.
+- `FP14.detailcraft.3`: rebar congestion (0.8 `EG.74`): `cc_detail::congestion` (clear spacing need, the footing
+  congestion map over mat bars, starters and hooks, `tight_share`, `heat`, `congestion_problems`) and the
+  `detail.congestion` command.
+- `FP14.detailcraft.2`: elevation depth (0.12 `DC.132`): `cc_detail::elevdepth` and the model's `elevDepth` /
+  `grid.depth` edits with undo, save/load validation, the elevation drawing's own band and sub-title, the 3D cut
+  planes, and the `detail.elevdepth` command.
+- `FP14.detailcraft.1`: DetailCraft's 0.12.1 and 0.14.0 language additions are shipped as overlay catalogs
+  (`assets/lang/detailcraft/0.12.1/{en,es-MX}.json`, `assets/lang/detailcraft/0.14.0/{en,es-MX}.json`), laid over the
+  frozen 0.5 catalogs by `cc_detail::i18n`; and the 33 English help topics the 0.12.1 and 0.14.0 releases added are in
+  the help panel (`studio/ui-egui/help/detailcraft/`, `help_files.rs`). Plan and open slices:
+  `docs/forward-port-detailcraft-0.14.md`.
+## 2026-12-14 — 0.14.0 forward-port: PartCraft
+
+The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what each item leaves open is in
+`docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
+catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
+
+- **The voxel packing solver** (FP14.partcraft.64): `asm_pack` now carries the `Packer` of `asm-pack3d.js` — the 24
+  rotations and up-turns, z-up meshes, oriented volumes and surface cells; placement by sorted corners with the lowest-top
+  turning and the shaped-part cell slide; `packVolume` with its time / stop / progress hooks, `restorePacker`, `fillWith`,
+  cell-aware `violations` and hand `movePlaced`; compared with the JS under Node in 16 hashed cases.
+- **Pack summary, violations and hand moves** (FP14.partcraft.63): the post-processing of the packing solver.
+- **Assembly pack settings reader** (FP14.partcraft.62): the arrangement in a box and its placed copies, read by the
+  assembly reader.
+- **Assembly print block read** (FP14.partcraft.61): the assembly reader validates `print` and its per-part settings.
+- **Assembly print settings reader** (FP14.partcraft.60): the print block and the printer / material choices cleaned.
+- **Assembly Measure units** (FP14.partcraft.59): the assembly reader validates `measureUnits`.
+- **Assembly part numbering** (FP14.partcraft.58): the numbering scheme reader, formatting, used numbers and giving
+  numbers to parts.
+- **The bill of materials with sub-assemblies** (FP14.partcraft.57): `bomTree` (top / indented) and its CSV.
+- **Groups and couplings read from assembly files** (FP14.partcraft.56): the reader validates both and writes the driven
+  joint values.
+- **Rigid groups and joint couplings** (FP14.partcraft.55): the groups and couplings models, with group carriage and the
+  real lost-coupling count in the sub-assembly update.
+- **Sub-assembly insert, extract, copy and update** (FP14.partcraft.54): the merge with part de-duplication, rigid
+  ties, id maps, and an update that keeps the ids through the map and reports what changed.
+- **Sub-assembly editing** (FP14.partcraft.53): rename / unlink / tree rows / remove / dissolve and the sub-assembly
+  hashes.
+- **Sub-assembly cleanup after instances leave** (FP14.partcraft.52): empty groups, stale ties and map entries, and a
+  changed root with its ties measured from the new one.
+- **Sub-assembly reader** (FP14.partcraft.51): the sub-assembly records, their tree / members / path / ties and the
+  validated reader the assembly file uses.
+- **Assembly state behaviours** (FP14.partcraft.50): capture, update, rename, delete, keep colours, apply, match and
+  drop-instance for named assembly states.
+- **Assembly unload model and state reader** (FP14.partcraft.49): unloading / loading copies and their boxes, the validated
+  assembly states, and the assembly reader checking part boxes and states.
+- **Contact sets** (FP14.partcraft.48): the assembly contact-set model and its validated reader.
+- **The version 5–17 assembly reader** (FP14.partcraft.47): files to version 17 open, clearance pairs round-trip, the
+  newer instance / joint / part fields are read and unported blocks are preserved.
+- **Assembly data readers** (FP14.partcraft.46): Clearance settings, contact studies and part file links with their
+  readers, and the assembly file reader keeps them.
+- **The text layout checked against the JS** (FP14.partcraft.45): 7 layout cases hashed and compared byte for byte with
+  `text-font.js` under Node, with the oracle script beside the crate.
+- **Font layout and the sketch text editor** (FP14.partcraft.44): a TrueType reader with the vendored Liberation fonts,
+  `layoutText` / `bake` / `addText` / `changeText`, the Text tool, all text panel rows and text deletion.
+- **The sketch text editing UI pieces** (FP14.partcraft.43): texts drawn and picked on their letters, dragged, and an
+  anchor / angle editor (words, font and size wait on `text-font.js`).
+- **The rest of the parameter panel** (FP14.partcraft.42): parameter sources, sliders and Precise mode in
+  `cc_part::params` (clean/read/write, nozzle stops, snapping), with source and slider rows in the parameter list.
+- **Undo report and marking-menu UI pieces** (FP14.partcraft.41): `PartView` reports commit / undo / redo to the
+  `UndoHook`, answers `undo.probe` / `undo.run` (`undo_message`, `part.undoprobe` / `part.undorun`), and `marking_menu`
+  carries the `markmenu-pc.js` contexts, default rings, slots and ring cleaning.
+- **Sketch dimension labels in the part's units** (FP14.partcraft.40): `dim_geometry_units` / `label_boxes_units`
+  (`part_units::label`, driven dimensions bracketed) wired through the sketch editor, hit test, drag and edit box.
+- **The Settings › Units dialog model** (FP14.partcraft.39): `cc_part::unit_settings` — every kind with its rows, switches,
+  star, summary counts and `shell.units.*` keys.
+- **My objects network client** (FP14.partcraft.38): `MyObjectsClient` over a host `MyObjectsFetch` trait — the JS URLs,
+  headers, bodies and answer handling for list / listAll / file / keep / remove / itemJson / previewText.
+- **The mesh import feature** (FP14.partcraft.37): `mesh_import::mesh_of`, the mesh kernel's `import` feature builder
+  (units and axes, flat-face candidates, round surfaces, add / cut / intersect, reference bodies) and the part reader's
+  mesh import branch; the `part.useobject` UI command adds a My objects item as a body in one undo step.
+- **Use as a part preparation** (FP14.partcraft.36): `prepare_use_part` and `report_json` in `cc_part::my_objects` — the
+  object's body is repaired into an import feature's props with its report, with the panel's refusals.
+- **My objects panel helpers** (FP14.partcraft.35): `file_name`, `item_save_text` (item.json), `parse_list`, `api_result`,
+  `preview_is_svg`, `item_ref_ok`, `app_slug_ok` in `cc_part::my_objects`.
+- **My objects keep-store model** (FP14.partcraft.34): `cc_part::my_objects::KeepStore` (two stores, atomic
+  `replace_all`, bytes fill, error codes) and `is_uuid` / `token_ok` / `item_from_text`.
+- **Sketch texts in the file reader** (FP14.partcraft.33): `sketch_text::read_texts` in `sketch::read_sketch` — the
+  untrusted text records of a sketch are checked and cleaned, their ids taken from the sketch's id space.
+- **Sketch text loops and stencil bridges** (FP14.partcraft.32): `cc_part::sketch_text` (`textLoops`, `textBox`,
+  `textHit`, `allTextLoops`, `stencilLoops` / `stencilOf`, …); text loops join the sketch profile, extents and chains,
+  and stencil bars are cut in the mesh kernel.
+- **Extrude to the next face** (FP14.partcraft.31): `feat_extrude` builds `end: "next"` — the probe prism intersected with
+  the body, the nearest flat face inside it named through the body face table, and the taper / two-direction refusals.
+- **Taper outlines and thin walls** (FP14.partcraft.30): `cc_part::taper_mesh` (`taperLoops`, `levelOf`, `taperPoints`,
+  `taperSurfs`) and `feat_extrude` / `feat_revolve` building a Thin wall from the wall sketch; `taperSolid` stays
+  open until `cc-manifold` has `Manifold.warp`.
+- **Thin walls and sketch offsets** (FP14.partcraft.29): `cc_part::thin_region` is `thin-region.js` — chain walking,
+  mitred offsets with refusals, point / touch checks, the Thin wall sketch (`thinSketch`) and `thinFeature`.
+- **STEP styles and STEP mesh** (FP14.partcraft.28): `step_styles`, `step_colour_runs`, `read_import_styles` and
+  `mesh_from_step` in `cc_part::mesh_import` — the names, colours and face-colour runs an import feature keeps, and
+  the STEP reader's solids as one mesh in mm with their shared exact surfaces.
+- **3MF import** (FP14.partcraft.27): `read_zip` and `read_3mf` in `cc_part::mesh_import` — the 3MF model's built meshes,
+  components, transforms, units and support objects left out; `read_mesh_file` now reads 3MF instead of refusing it.
+- **meshimport.js's repair and flat faces** (FP14.partcraft.26): `repair_mesh` (weld, degenerate / doubled triangles, small
+  gap closing, small hole filling, shell orientation, the report, exact surfaces kept) and `planar_regions` (flat faces
+  merged into planes a sketch can sit on) in `cc_part::mesh_import`.
+- **keep-store's error codes** (FP14.partcraft.25): `keep_fail_code` in `cc_part::my_objects`.
+- **meshimport.js's kept mesh** (FP14.partcraft.24): `encode_mesh` and `decode_mesh` (base64 float32/uint32, round surfaces, `mesh.err.kept_bad`).
+- **meshimport.js's exact surfaces** (FP14.partcraft.23): `MAX_ROUND`, `read_surf`, `read_round` validation.
+- **meshimport.js's file entry** (FP14.partcraft.22): `read_mesh_file` with the size cap and STL/OBJ dispatch (3MF refused until its reader is ported).
+- **Small meshimport / keep-store helpers** (FP14.partcraft.21): `clean_solid_name` and `size_text`.
+- **meshimport.js's sealed mesh check** (FP14.partcraft.20): `sealed_mesh` in `cc_part::mesh_import`.
+- **meshimport.js's report helpers** (FP14.partcraft.19): `REPORT_KEYS`, `Report`, `read_report` and `report_lines` in
+  `cc_part::mesh_import`.
+- **meshimport.js's STL and OBJ readers** (FP14.partcraft.18): `cc_part::mesh_import` — `meshFormat`, `readStl` (binary /
+  ASCII with the size and count checks), `readObj` (`v` / `f`, polygons fanned, negative indices), limits, errors and
+  notes.
+- **Extrude up to a face, an offset or a vertex** (FP14.partcraft.17): `upto` / `offset` / `vertex` on the mesh kernel
+  — the parallel-plane height, the slanted-plane clip (`trim_by_plane`), the end candidate and end surface on the clip
+  plane, the `model.brep_design.*` refusals. `next`, taper, thin wall and stencil bars remain open.
+- **The parameter value box** (FP14.partcraft.16): the new `part.varvalue` command sets a parameter's value and solves
+  its equations backward (`params::drive_var`); lengths read in the part's unit through `length_names`; the parameter
+  list's value field is editable.
+- **The parameter list's length names** (FP14.partcraft.15): `cc_part::params_part::length_names` (`lengthNames` of
+  params-panel.js) and the parameter list's length values shown in the part's unit.
+- **The twist in the kernel** (FP14.partcraft.14): `cc_part::twist_mesh::twist_solid` (the 2K-level twisted mesh with
+  midpoint fans and triangulated caps) and the kernel's twist call — a twist now builds (only the two caps are
+  candidate faces; its sides are `surf_other`). Shared change: `cc_manifold::triangulate_polys`, a plain-loop wrapper
+  around the existing ear-clipper.
+- **The twist mesher's pure part** (FP14.partcraft.13): `cc_part::twist_mesh` — `twistSteps`, `polyGroups`, `centroid`,
+  `splits` of `twist-mesh.js`, 3 unit tests.
+- **The size reader in PartCraft's boxes** (FP14.partcraft.12): feature numeric fields, the sketch dimension box and the
+  generic feature rows show lengths in the part's unit and read typed sizes, sums and fractions through `typed_size` /
+  `part_units` (`is_formula`, `read`, `show`) in `typed_number`, `set_param` and `dim_typed`.
+- **The kernel side of the extrude extras** (FP14.partcraft.11): `feat_extrude` starts from the feature's start plane
+  (`startFrame` with the run sign; offset or a parallel face) and builds a direction along a line (`leanOf`, the shear
+  about the start plane, `depth * cos` unless Depth square to the sketch, leaned caps and no side candidates);
+  `feat_revolve` starts from its start plane too (`model.start.axis_plane`). The JS twist refusals are in place and a
+  twist is refused with `model.twist.oracle` until `twist-mesh.js` is ported. 3 kernel tests.
+- **The extrude feature in the file reader** (FP14.partcraft.10): `start` / `startOffset` / `startFace` (`readStart`),
+  `dir` / `depthSq` (Along a line) and `twist` are read and written back only when used; `usesDesign` sees a start
+  offset or face. The mesh kernel does not build from them yet.
+- **Wiring (first slice)** (FP14.partcraft.9): `part.units` (the part's size unit in one undo step; `show`) and
+  `part.rules` (`check` / `state` over `part.rules`) commands, the command table entries, the Part panel's Part units
+  combo, the units note and a Check rules button. `apps/cadcraft/gcons/src/swsketch.rs` got the two match arms for the
+  expression AST's new `Logic` / `Not` nodes.
+- **The 0.14.0 catalog overlay** (FP14.partcraft.8): `apps/partcraft/part/lang/0.14.0/en.json` (the 14 386 keys
+  PartCraft 0.14.0 adds to 0.5) and `es-MX.json` (the 12 609 translated ones), laid over the 0.5 catalog at run time by
+  `cc_part::i18n::PART_0140` (`t` and `has` look in 0.5 first, then the overlay).
+- **Undo report and marking menu** (FP14.partcraft.6): `undo-report.js` and the state of `undo-hook.js` in
+  `cc_part::undo_report` — the step reporter (step ids beside the depth, `stepDone`, `undone` / `redone`, the
+  `undo.probe` / `undo.run` answers with `moved` / `failed`) and the hook's `running` flag — and the pure part of
+  `marking-menu.js` in `cc_part::marking_menu` — `sectorOf`, `resolveRing`, `judgePress`. 6 unit tests.
+- **My objects** (FP14.partcraft.5): `myobjects/folders.js` in `cc_part::my_objects` — cleanPath, cleanName, paths,
+  buildTree, objectsIn, planMoveObject / planMoveFolder / planDropFolder / planRemoveFolder with their map, search,
+  stillEmpty — and PartCraft's `bodyMesh` (box or mesh, 200 000 triangles). 3 unit tests; `meshimport.js` and the panel
+  are not ported.
+- **Extrude along a line, the start offset** (FP14.partcraft.4): `extrude-dir.js` in `cc_part::extrude_dir` — `leanOf`
+  (the 1° minimum lean), `shearMatrix`, `leanedPoint` — and `start-offset.js` in `cc_part::start_offset` — `startMoves`,
+  `startFrame` (offset or face start, the face's own plane through a resolver). 4 unit tests; the kernels do not call
+  them yet.
+- **Part units** (FP14.partcraft.3): `typed-size.js` in `cc_part::typed_size` — the size box's reader (sums, terms,
+  mixed numbers, feet-inches, the part's bare unit, count wholeness) and `isFormula`; `display-units.js` in
+  `cc_part::display_units` — lengths, coordinates, areas and volumes, paper sizes, `fmtShop` and `onStep`;
+  `drawing-units.js` in `cc_part::drawing_units` — units objects, `figure`, tolerances and limits; `part-units.js` in
+  `cc_part::part_units` — show / read / label in the part's unit and the last unit; `part.sizeUnits` in the file. 12
+  unit tests.
+- **Configuration rules** (FP14.partcraft.2): `config-rules.js` in `cc_part::config_rules` — `readRules` / `toJSON`,
+  broken rules, `checkRules` (one pass: sets, off, conflicts, errors), `settle`, `followRules`, `ruleStates`,
+  `rangeExpr` / `oneOfExpr`; `expr.js`'s `and` / `or` / `not` in `expr.rs`; the part file's `rules` key; the 74 `rules.*`
+  strings of PartCraft 0.14.0's catalog.
+- **Units** (FP14.partcraft.1): `unit-table.js` in `cc_part::unit_table` — the 69 units with their exact fractions,
+  marks, `parse` / `parseTo` (feet and inches, degrees-minutes-seconds, percent, H:V, rise:run), `convert`, `format`
+  and `$INSUNITS` — and `unit-prefs.js` in `cc_part::unit_prefs` — the stored `cc-units` preference (`read` / `write`),
+  `unitsOn`, `starOf`, `setOn`, `setStar`, `resetUnits`, `choices`, `defaultUnit`, `optionText`. 12 unit tests.
 The features under "0.15.0 forward-port" are ported in the same way from **CadCraft 0.15.0** — the same repository, tag
 `cadcraft-v0.15.0` (published 2026-12-16), Apache-2.0. The strings that release added are in
 `assets/lang/cadcraft/0.15.0/en.json` (see `ASSETS.md`).

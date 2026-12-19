@@ -38,6 +38,7 @@
 pub mod cad;
 pub mod collada;
 pub mod gltf;
+pub mod gridbin_bool;
 pub mod i18n;
 pub mod ifc;
 pub mod jsx;
@@ -45,14 +46,17 @@ pub mod native;
 pub mod num;
 pub mod obj;
 pub mod print3d;
+pub mod print_split;
 pub mod printmc;
 pub mod site;
 pub mod skp;
 pub mod solids;
 pub mod stl;
 pub mod strokefont;
+pub mod swept;
 pub mod text3d;
 pub mod util;
+pub mod woodjoint_solid;
 pub mod xml;
 
 pub use cc_m3d::{Error, Res};
