@@ -1,5 +1,8 @@
 # Forward-porting MarkupCraft to 0.14.0
 
+> **Suite integration (2026-12-19):** this app branch is merged into `feat/fp-suite-0.14`; see
+> [suite-0.14.md](suite-0.14.md) for the merge stack and the current integration verification state.
+
 Status: started 2026-12-14. The Rust app is complete at 0.5 (`docs/gaps.md` item 7); this plan brings it
 to the JavaScript MarkupCraft 0.14.0 (tag `markupcraft-v0.14.0` in `getcadcraft/markupcraft`).
 The measured delta is in [`other-apps-vs-js.md`](other-apps-vs-js.md): 46 → 172 code files

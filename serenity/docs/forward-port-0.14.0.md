@@ -64,3 +64,10 @@ LISP's new functions, R10/R12 DWG reading, and the other seven apps' own 0.13 an
 The rules of `docs/forward-port-0.12.1.md` hold unchanged (reference module read as source, behaviour pinned by ported
 tests before the Rust lands, a command has `params` documentation, an `enabled` reason and a test, the SerenityOS
 programs keep building). One commit per task id, `FP14.<n>`, no trailers.
+
+## Suite integration (2026-12-19)
+
+The seven app 0.14 forward-port branches (MarkupCraft, TakeoffCraft, ModelCraft, BimCraft, CivilCraft, DetailCraft and
+PartCraft) are merged on `feat/fp-suite-0.14`; the CadCraft engine slice status above is unchanged. See
+[suite-0.14.md](suite-0.14.md) for the merge stack, shared-state resolution, and the current seven-app UI verification
+limit.

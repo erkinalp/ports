@@ -1,5 +1,8 @@
 # Forward-porting BimCraft to its 0.14.0 JavaScript
 
+> **Suite integration (2026-12-19):** this app branch is merged into `feat/fp-suite-0.14`; see
+> [suite-0.14.md](suite-0.14.md) for the merge stack and the current integration verification state.
+
 Status: **partial forward-port (started 2026-12-14).** The measured delta is in
 [other-apps-vs-js.md](other-apps-vs-js.md) (BimCraft section); the plan below is one app's forward-port from the 0.5
 Rust level to the JavaScript `bimcraft-v0.14.0` tag of `getcadcraft/bimcraft`, Apache-2.0. The workspace version is

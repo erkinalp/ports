@@ -2,7 +2,9 @@
 
 > **Suite integration (2026-12-18).** `feat/fp-suite-0.14` merges all seven 0.14 forward-port branches; see
 > [suite-0.14.md](suite-0.14.md) for the merge resolution, renamed MarkupCraft/TakeoffCraft state, and the current
-> compiler-stack limit on the seven-app UI check.
+> compiler-stack limit on the seven-app UI check. The MarkupCraft+TakeoffCraft merge passed
+> `cargo check -p cc-ui-egui --lib`; the seven-app UI check is not build-verified yet (rustc aborts at the box's stack
+> limit, with no type errors reported).
 > **Cross-app test note (from BimCraft, 2026-12-15):** the shell's locale is `tr_TR.UTF-8` after the host restart, and
 > four translation-dependent BimCraft tests fail under it (`draw::tr`, `draw::place`, `draw::job`, `libitem`); with
 > `LANG=C LC_ALL=C` all pass. Run the suites (and the integration runner) with `LANG=C LC_ALL=C`, or make the catalog

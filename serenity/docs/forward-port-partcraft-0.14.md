@@ -1,5 +1,8 @@
 # Forward-porting PartCraft to 0.14.0
 
+> **Suite integration (2026-12-19):** this app branch is merged into `feat/fp-suite-0.14`; see
+> [suite-0.14.md](suite-0.14.md) for the merge stack and the current integration verification state.
+
 Status: started 2026-12-14; P1–P6, the 0.14.0 catalog overlay (P7.0) and a first wiring slice (P7.1: `part.units` and
 `part.rules` commands, Part panel units combo and Check rules button) landed: 60 cc-part unit tests, plus the PartCraft
 UI modules `partview.rs` / `partpanel.rs` (studio) and one 5-line arm in `apps/cadcraft/gcons/src/swsketch.rs` for the

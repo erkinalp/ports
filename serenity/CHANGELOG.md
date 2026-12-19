@@ -8,8 +8,10 @@ behaviour is the CadCraft JavaScript application this port derives from.
 
 - **Suite merge.** The seven 0.14 app branches now meet on `feat/fp-suite-0.14`; shared docs/catalogs were unioned, the
   MarkupCraft-only shared UI state was renamed to keep it distinct from TakeoffCraft's, and the integration is recorded
-  in `docs/suite-0.14.md`. The MarkupCraft+TakeoffCraft UI check passed; the seven-app UI check currently hits rustc's
-  stack limit on this box.
+  in `docs/suite-0.14.md`. Merge commits: TakeoffCraft `2550774d`; ModelCraft `f030e5cf`; BimCraft `da532fd6`;
+  CivilCraft `d78f5900`; DetailCraft `21cfc33d`; PartCraft `a16ad582`. The shared-state tidy is `2ac9b164`.
+  The MarkupCraft+TakeoffCraft UI check passed; the seven-app UI check currently hits rustc's stack limit on this box
+  (32/40/60 GiB attempts aborted with no type errors reported).
 
 ## 2026-12-17 — MarkupCraft 0.14.0 forward-port: class edits routed on arrival
 

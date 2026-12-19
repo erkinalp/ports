@@ -1,5 +1,8 @@
 # Forward-porting CivilCraft to 0.12.1 and 0.14.0
 
+> **Suite integration (2026-12-19):** this app branch is merged into `feat/fp-suite-0.14`; see
+> [suite-0.14.md](suite-0.14.md) for the merge stack and the current integration verification state.
+
 Last updated 2026-12-14 · Change: plan written from the measured delta in `docs/other-apps-vs-js.md`.
 
 Status: **in progress.** CivilCraft in this tree is complete at the 0.5 JavaScript level (`docs/gaps.md` item 4). The

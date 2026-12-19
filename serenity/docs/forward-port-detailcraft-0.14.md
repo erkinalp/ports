@@ -1,5 +1,8 @@
 # Forward-porting DetailCraft to 0.14.0
 
+> **Suite integration (2026-12-19):** this app branch is merged into `feat/fp-suite-0.14`; see
+> [suite-0.14.md](suite-0.14.md) for the merge stack and the current integration verification state.
+
 Status: **in progress.** DetailCraft's Rust tree (`apps/detailcraft/detail`, `apps/detailcraft/io-detail`) was complete at
 0.5 when this work started. This plan brings the app's own modules and its copies of the shared 0.12.1/0.14.0 modules
 forward to the JavaScript releases, targeting the `detailcraft-v0.12.1` and `detailcraft-v0.14.0` tags of

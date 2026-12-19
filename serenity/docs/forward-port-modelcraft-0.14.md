@@ -1,5 +1,8 @@
 # Forward-porting ModelCraft to 0.14.0
 
+> **Suite integration (2026-12-19):** this app branch is merged into `feat/fp-suite-0.14`; see
+> [suite-0.14.md](suite-0.14.md) for the merge stack and the current integration verification state.
+
 Status: **in progress.** The branch is `feat/fp-modelcraft-0.14` (from `63ccb5c`); each slice has its own commit,
 task id `FP14.modelcraft.<n>`, ported tests and a `docs/gaps.md` entry. The Rust app was complete at 0.5 (gaps item 5);
 this plan brings it forward to `modelcraft-v0.14.0` (`github.com/getcadcraft/modelcraft`, tag `modelcraft-v0.14.0`),
