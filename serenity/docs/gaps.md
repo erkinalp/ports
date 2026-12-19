@@ -1,10 +1,11 @@
 # Gaps against CadCraft 0.5, 0.12.1, 0.14.0, 0.14.2 and 0.15.0
 
-> **Suite integration (2026-12-18).** `feat/fp-suite-0.14` merges all seven 0.14 forward-port branches; see
-> [suite-0.14.md](suite-0.14.md) for the merge resolution, renamed MarkupCraft/TakeoffCraft state, and the current
-> compiler-stack limit on the seven-app UI check. The MarkupCraft+TakeoffCraft merge passed
-> `cargo check -p cc-ui-egui --lib`; the seven-app UI check is not build-verified yet (rustc aborts at the box's stack
-> limit, with no type errors reported).
+> **Suite integration (2026-12-19).** `feat/fp-suite-0.14` merges all seven 0.14 forward-port branches; the merge stack
+> and resolution are in [suite-0.14.md](suite-0.14.md), and the per-app plans and status are linked from
+> [apps/README.md](../apps/README.md). The MarkupCraft+TakeoffCraft merge passed `cargo check -p cc-ui-egui --lib`; the
+> seven-app UI check is not build-verified yet (rustc aborts at the box's stack limit, with no type errors reported).
+> The app-specific open items are below: MarkupCraft and TakeoffCraft (their own sections), then DetailCraft, BimCraft,
+> CivilCraft, PartCraft and ModelCraft under the 0.14.0 and later sections.
 > **Cross-app test note (from BimCraft, 2026-12-15):** the shell's locale is `tr_TR.UTF-8` after the host restart, and
 > four translation-dependent BimCraft tests fail under it (`draw::tr`, `draw::place`, `draw::job`, `libitem`); with
 > `LANG=C LC_ALL=C` all pass. Run the suites (and the integration runner) with `LANG=C LC_ALL=C`, or make the catalog
@@ -1835,6 +1836,9 @@ The plan is [forward-port-takeoffcraft-0.14.md](forward-port-takeoffcraft-0.14.m
 
 The plan is [forward-port-0.14.0.md](forward-port-0.14.0.md). Each item says what landed and what it leaves open. The
 commands ask on the command line: none of 0.14.0's new dialogs and panels is built.
+
+The seven app forward-port branches are merged on `feat/fp-suite-0.14`; their own gap sections below/above carry the
+app-specific open items. See [suite-0.14.md](suite-0.14.md) for the merge stack and current verification boundary.
 
 ### DetailCraft (FP14.detailcraft)
 
