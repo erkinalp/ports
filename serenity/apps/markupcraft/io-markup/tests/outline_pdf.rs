@@ -13,9 +13,14 @@ fn doc() -> LibDoc {
     let mut doc = LibDoc::default();
     doc.header = (1, 7);
     doc.objects.insert((1, 0), d(&[("Type", Obj::name("Catalog")), ("Pages", Obj::Ref(2, 0))]));
-    doc.objects.insert((2, 0), d(&[("Type", Obj::name("Pages")), ("Kids", Obj::Arr(vec![Obj::Ref(3, 0), Obj::Ref(4, 0)])), ("Count", Obj::num(2.0))]));
-    doc.objects.insert((3, 0), d(&[("Type", Obj::name("Page")), ("Parent", Obj::Ref(2, 0)), ("MediaBox", Obj::nums(&[0.0, 0.0, 100.0, 100.0]))]));
-    doc.objects.insert((4, 0), d(&[("Type", Obj::name("Page")), ("Parent", Obj::Ref(2, 0)), ("MediaBox", Obj::nums(&[0.0, 0.0, 100.0, 100.0]))]));
+    doc.objects.insert(
+        (2, 0),
+        d(&[("Type", Obj::name("Pages")), ("Kids", Obj::Arr(vec![Obj::Ref(3, 0), Obj::Ref(4, 0)])), ("Count", Obj::num(2.0))]),
+    );
+    doc.objects
+        .insert((3, 0), d(&[("Type", Obj::name("Page")), ("Parent", Obj::Ref(2, 0)), ("MediaBox", Obj::nums(&[0.0, 0.0, 100.0, 100.0]))]));
+    doc.objects
+        .insert((4, 0), d(&[("Type", Obj::name("Page")), ("Parent", Obj::Ref(2, 0)), ("MediaBox", Obj::nums(&[0.0, 0.0, 100.0, 100.0]))]));
     doc.largest = 4;
     doc.root = Some(Obj::Ref(1, 0));
     doc

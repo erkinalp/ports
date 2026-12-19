@@ -49,9 +49,21 @@ fn the_index_and_counts_match_the_js_oracle() {
     }
     assert_eq!(count_blocks(&ix, &all, &bq[0]).get("total").and_then(Value::as_f64), Some(3.0), "3 shelves, the frozen one left out");
     assert_eq!(count_blocks(&ix, &all, &bq[0]).get("hiddenSkipped").and_then(Value::as_f64), Some(1.0));
-    assert_eq!(count_blocks(&ix, &all, &bq[15]).get("byVariant").and_then(Value::as_array).map(Vec::len), Some(3), "three dynamic states apart");
-    assert_eq!(count_blocks(&ix, &all, &bq[9]).get("total").and_then(Value::as_f64), Some(8.0), "4x? no: 3x2 + 1 + the layout's one = 8 POST");
-    assert_eq!(count_blocks(&ix, &all, &bq[24]).get("total").and_then(Value::as_f64), Some(20.0), "the self-inserting block stops at the depth cap");
+    assert_eq!(
+        count_blocks(&ix, &all, &bq[15]).get("byVariant").and_then(Value::as_array).map(Vec::len),
+        Some(3),
+        "three dynamic states apart"
+    );
+    assert_eq!(
+        count_blocks(&ix, &all, &bq[9]).get("total").and_then(Value::as_f64),
+        Some(8.0),
+        "4x? no: 3x2 + 1 + the layout's one = 8 POST"
+    );
+    assert_eq!(
+        count_blocks(&ix, &all, &bq[24]).get("total").and_then(Value::as_f64),
+        Some(20.0),
+        "the self-inserting block stops at the depth cap"
+    );
 
     let tq = array(at(&c, "text_queries"));
     let te = array(at(&e, "countTexts"));
@@ -171,10 +183,17 @@ fn overrides_xrefs_and_hostile_models_match_the_js_oracle() {
     assert!(same(&ix.summary(), at(at(&e, "xref"), "summary")), "xref index differs");
     let all = ix.all().to_vec();
     assert!(same(&count_blocks(&ix, &all, &json!({ "names": ["DOOR"] })), at(at(&e, "xref"), "doors")));
-    assert_eq!(count_blocks(&ix, &all, &json!({ "names": ["DOOR"] })).get("hiddenSkipped").and_then(Value::as_f64), Some(1.0), "the off layer of the linked drawing");
+    assert_eq!(
+        count_blocks(&ix, &all, &json!({ "names": ["DOOR"] })).get("hiddenSkipped").and_then(Value::as_f64),
+        Some(1.0),
+        "the off layer of the linked drawing"
+    );
     assert!(same(&count_blocks(&ix, &all, &json!({ "names": ["DOOR"], "nested": "top" })), at(at(&e, "xref"), "doorsTop")));
     assert!(same(&count_blocks(&ix, &all, &json!({ "names": ["DOOR"], "layers": ["base|A-DOOR"] })), at(at(&e, "xref"), "doorsLayer")));
-    assert!(same(&count_blocks(&ix, &all, &json!({ "names": ["DOOR"], "layers": ["base|A-DOOR"], "hidden": "include" })), at(at(&e, "xref"), "doorsLayerInclude")));
+    assert!(same(
+        &count_blocks(&ix, &all, &json!({ "names": ["DOOR"], "layers": ["base|A-DOOR"], "hidden": "include" })),
+        at(at(&e, "xref"), "doorsLayerInclude")
+    ));
 
     // hostile models: caps, missing blocks, NaN-like nulls, unknown classes
     for (k, limit) in [("bigMINSERT", None), ("medMINSERT", Some(json!({ "refs": 1000 }))), ("odd", None), ("unknowns", None)] {
@@ -193,11 +212,15 @@ fn overrides_xrefs_and_hostile_models_match_the_js_oracle() {
     }
     let big = index_drawing(at(at(&c, "hostile"), "bigMINSERT"), None);
     assert_eq!(big.skipped.get("array too large").and_then(Value::as_f64), Some(1.0));
-    let med = index_drawing(at(at(&c, "hostile"), "medMINSERT"), Some(&IndexOpts { xrefs: Vec::new(), limits: Some(&json!({ "refs": 1000 })), override_map: None }));
+    let med = index_drawing(
+        at(at(&c, "hostile"), "medMINSERT"),
+        Some(&IndexOpts { xrefs: Vec::new(), limits: Some(&json!({ "refs": 1000 })), override_map: None }),
+    );
     assert!(med.truncated, "a big array stops at the object cap and says so");
     assert_eq!(med.all().len(), 1000);
     let odd = index_drawing(at(at(&c, "hostile"), "odd"), None);
-    assert!(odd.all().iter().all(|r| r.get("x").and_then(Value::as_f64).is_some_and(f64::is_finite) && r.get("y").and_then(Value::as_f64).is_some_and(f64::is_finite)));
+    assert!(odd.all().iter().all(|r| r.get("x").and_then(Value::as_f64).is_some_and(f64::is_finite)
+        && r.get("y").and_then(Value::as_f64).is_some_and(f64::is_finite)));
     assert_eq!(odd.skipped.get("missing block GONE").and_then(Value::as_f64), Some(1.0));
     let unk = index_drawing(at(at(&c, "hostile"), "unknowns"), None);
     assert_eq!(unk.unknown.get("AcDbProxyThing").and_then(Value::as_f64), Some(2.0));

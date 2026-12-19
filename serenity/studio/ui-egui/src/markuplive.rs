@@ -524,8 +524,7 @@ impl Adapter for MkAdapter<'_> {
             }
             let d = op.get("d").and_then(J::as_str).unwrap_or("");
             let x = op.get("x").and_then(J::as_f64).filter(|x| *x != 0.0);
-            let own = x.is_some_and(|x| self.class_ui.edits.has(x))
-                && d == cc_markup::live_classroom::shared_dir(&self.class_ui.mode);
+            let own = x.is_some_and(|x| self.class_ui.edits.has(x)) && d == cc_markup::live_classroom::shared_dir(&self.class_ui.mode);
             if own {
                 continue;
             }
@@ -541,19 +540,9 @@ impl Adapter for MkAdapter<'_> {
             } else {
                 self.peers.iter().find(|(_, _, role)| role == "host").map(|(c, _, _)| *c)
             };
-            let name = sender
-                .and_then(|c| self.peers.iter().find(|(pc, _, _)| *pc == c).map(|(_, n, _)| n.clone()))
-                .unwrap_or_default();
+            let name = sender.and_then(|c| self.peers.iter().find(|(pc, _, _)| *pc == c).map(|(_, n, _)| n.clone())).unwrap_or_default();
             let pres = sender.and_then(|c| self.presence.iter().find(|(pc, _)| *pc == c).map(|(_, v)| v.clone()));
-            let _ = crate::markupclass::inbound_wire(
-                self.class_ui,
-                self.store,
-                &op,
-                pres.as_ref(),
-                &name,
-                self.me,
-                cc_clock::now_ms(),
-            );
+            let _ = crate::markupclass::inbound_wire(self.class_ui, self.store, &op, pres.as_ref(), &name, self.me, cc_clock::now_ms());
         }
         self.store.version = self.store.version.saturating_add(1);
         Ok(())
@@ -707,12 +696,7 @@ impl crate::live::LiveView for MkLive<'_> {
             }
             None => (String::new(), Mp::Nil),
         };
-        let mut fields: Vec<(&str, Mp)> = vec![
-            ("sp", Mp::from(sp.as_str())),
-            ("cur", cur),
-            ("sel", Mp::Nil),
-            ("cmd", Mp::from("")),
-        ];
+        let mut fields: Vec<(&str, Mp)> = vec![("sp", Mp::from(sp.as_str())), ("cur", cur), ("sel", Mp::Nil), ("cmd", Mp::from(""))];
         if let Some(size) = self.0.pdf.as_ref().and_then(|p| p.view_size)
             && let Some(p) = self.0.pdf.as_ref()
             && let Some(vw) = p.markup_follow_mine(egui::Rect::from_min_size(egui::Pos2::ZERO, size))
@@ -758,18 +742,10 @@ impl crate::live::LiveView for MkLive<'_> {
             .as_ref()
             .map(|p| p.files().iter().map(|f| (f.id.clone(), f.name.clone(), f.bytes.clone())).collect())
             .unwrap_or_default();
-        let peers: Vec<(u64, String, String)> = self
-            .0
-            .live
-            .as_ref()
-            .map(|s| s.doc.peers.values().map(|p| (p.c, p.name.clone(), p.role.clone())).collect())
-            .unwrap_or_default();
-        let presence: Vec<(u64, J)> = self
-            .0
-            .live
-            .as_ref()
-            .map(|s| s.doc.presence.iter().map(|(c, v)| (*c, to_json(v))).collect())
-            .unwrap_or_default();
+        let peers: Vec<(u64, String, String)> =
+            self.0.live.as_ref().map(|s| s.doc.peers.values().map(|p| (p.c, p.name.clone(), p.role.clone())).collect()).unwrap_or_default();
+        let presence: Vec<(u64, J)> =
+            self.0.live.as_ref().map(|s| s.doc.presence.iter().map(|(c, v)| (*c, to_json(v))).collect()).unwrap_or_default();
         let me = self.0.live.as_ref().map(|s| s.doc.c as f64).unwrap_or(0.0);
         let mut opened = vec![];
         {

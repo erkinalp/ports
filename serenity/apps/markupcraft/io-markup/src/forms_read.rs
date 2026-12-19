@@ -75,9 +75,7 @@ fn widget_of(doc: &LibDoc, w: &Obj, page: usize, ty: &str, k: usize, opts: &[Str
     }
     let ap = wd.get("AP").map(|x| doc.lookup(x)).and_then(Obj::as_dict);
     let normal = ap.and_then(|a| a.get("N")).map(|x| doc.lookup(x));
-    let on_name = normal.and_then(|n| n.as_dict()).and_then(|d| {
-        d.0.iter().map(|(k, _)| k.clone()).find(|k| k != "Off")
-    });
+    let on_name = normal.and_then(|n| n.as_dict()).and_then(|d| d.0.iter().map(|(k, _)| k.clone()).find(|k| k != "Off"));
     let has_ap = match ty {
         "check" | "radio" => normal.is_some() && on_name.is_some(),
         _ => normal.is_some(),
@@ -96,7 +94,14 @@ fn widget_of(doc: &LibDoc, w: &Obj, page: usize, ty: &str, k: usize, opts: &[Str
     ))
 }
 
-fn widgets_of(doc: &LibDoc, d: &Dict, field_ref: Option<&Obj>, page_of: &HashMap<String, usize>, ty: &str, opts: &[String]) -> Vec<(String, Value)> {
+fn widgets_of(
+    doc: &LibDoc,
+    d: &Dict,
+    field_ref: Option<&Obj>,
+    page_of: &HashMap<String, usize>,
+    ty: &str,
+    opts: &[String],
+) -> Vec<(String, Value)> {
     let mut out = Vec::new();
     let mut add = |o: &Obj| {
         let Some(id) = ref_id(o) else { return };
@@ -106,7 +111,11 @@ fn widgets_of(doc: &LibDoc, d: &Dict, field_ref: Option<&Obj>, page_of: &HashMap
         }
     };
     if let Some(r) = field_ref {
-        if doc.get(match r { Obj::Ref(n, g) => (*n, *g), _ => return out })
+        if doc
+            .get(match r {
+                Obj::Ref(n, g) => (*n, *g),
+                _ => return out,
+            })
             .and_then(Obj::as_dict)
             .and_then(|x| x.get("Subtype"))
             .and_then(|x| doc.lookup(x).as_name())
@@ -207,7 +216,10 @@ fn walk(
     field.insert("readOnly".into(), Value::Bool(flag(ff, 1.0)));
     field.insert("required".into(), Value::Bool(flag(ff, 2.0)));
     field.insert("multiline".into(), Value::Bool(ty == "text" && flag(ff, 4096.0)));
-    field.insert("maxLen".into(), json!(inherited(doc, d, "MaxLen").and_then(Obj::as_num).map(|x| if x.is_finite() && x >= 0.0 { x } else { 0.0 }).unwrap_or(0.0)));
+    field.insert(
+        "maxLen".into(),
+        json!(inherited(doc, d, "MaxLen").and_then(Obj::as_num).map(|x| if x.is_finite() && x >= 0.0 { x } else { 0.0 }).unwrap_or(0.0)),
+    );
     field.insert("comb".into(), Value::Bool(ty == "text" && flag(ff, 16777216.0)));
     field.insert("password".into(), Value::Bool(ty == "text" && flag(ff, 8192.0)));
     field.insert("editable".into(), Value::Bool(ty == "dropdown" && flag(ff, 262144.0)));

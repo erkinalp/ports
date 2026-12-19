@@ -43,18 +43,36 @@ fn planning_matches_the_js_oracle() {
     assert_eq!(sheet0.get("list").and_then(Value::as_array).map(Vec::len), Some(6));
     assert_eq!(n(&sheet0, "stacked"), 2.0, "the three objects at one point: two sit on another");
     assert_eq!(n(&sheet0, "unplaced"), 2.0, "the two paper-space refs are not on the model sheet");
-    assert!(sheet0.get("list").and_then(Value::as_array).is_some_and(|a| a.iter().all(|m| m.get("sheet").and_then(Value::as_str) == Some("cadmarkhash:0"))));
+    assert!(
+        sheet0
+            .get("list")
+            .and_then(Value::as_array)
+            .is_some_and(|a| a.iter().all(|m| m.get("sheet").and_then(Value::as_str) == Some("cadmarkhash:0")))
+    );
 
     let sheet1 = plan_marks(&s, 1, "sheet", &f, &[], tol);
     assert!(same(&sheet1, e.get("sheet1").unwrap_or(&Value::Null)), "layout sheet differs: {}", jv::stringify(&sheet1));
     let li = sheet1.get("list").and_then(Value::as_array).cloned().unwrap_or_default();
     // a model object through the untwisted viewport: (100,50) → (150,90) → page (460,290)
-    let first = li.first().and_then(|m| m.get("pts")).and_then(Value::as_array).and_then(|a| a.first()).and_then(Value::as_array).cloned().unwrap_or_default();
+    let first = li
+        .first()
+        .and_then(|m| m.get("pts"))
+        .and_then(Value::as_array)
+        .and_then(|a| a.first())
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     assert_eq!(first.first().and_then(Value::as_f64), Some(460.0));
     assert_eq!(first.get(1).and_then(Value::as_f64), Some(290.0));
     // the ref that only the twisted viewport shows
     let twisted = li.iter().find(|m| {
-        m.get("pts").and_then(Value::as_array).and_then(|a| a.first()).and_then(Value::as_array).and_then(|p| p.first()).and_then(Value::as_f64).is_some_and(|x| close(x, 527.933_981_232_312_5))
+        m.get("pts")
+            .and_then(Value::as_array)
+            .and_then(|a| a.first())
+            .and_then(Value::as_array)
+            .and_then(|p| p.first())
+            .and_then(Value::as_f64)
+            .is_some_and(|x| close(x, 527.933_981_232_312_5))
     });
     assert!(twisted.is_some(), "a twisted viewport places the block where the sheet shows it: {}", jv::stringify(&sheet1));
     // the paper-space object sits directly on the sheet's toPage: (10,20) → (40,80)
@@ -68,8 +86,16 @@ fn planning_matches_the_js_oracle() {
     let drawing = plan_marks(&s, 1, "drawing", &f, &[], tol);
     assert!(same(&drawing, e.get("drawing").unwrap_or(&Value::Null)), "whole-drawing scope differs: {}", jv::stringify(&drawing));
     let dl = drawing.get("list").and_then(Value::as_array).cloned().unwrap_or_default();
-    assert_eq!(dl.iter().filter(|m| m.get("sheet").and_then(Value::as_str) == Some("cadmarkhash:0")).count(), 6, "model objects land on Model");
-    assert_eq!(dl.iter().filter(|m| m.get("sheet").and_then(Value::as_str) == Some("cadmarkhash:1")).count(), 1, "the layout's own object lands on its layout");
+    assert_eq!(
+        dl.iter().filter(|m| m.get("sheet").and_then(Value::as_str) == Some("cadmarkhash:0")).count(),
+        6,
+        "model objects land on Model"
+    );
+    assert_eq!(
+        dl.iter().filter(|m| m.get("sheet").and_then(Value::as_str) == Some("cadmarkhash:1")).count(),
+        1,
+        "the layout's own object lands on its layout"
+    );
     assert_eq!(n(&drawing, "unplaced"), 1.0, "the ref whose layout is not open");
 }
 
@@ -94,7 +120,9 @@ fn existing_marks_are_matched_once_and_stacking_is_reported() {
 
     let keyed = plan_marks_with_key(&s, 0, "sheet", &f, &[], tol, &|i| format!("k{}", jv::to_string(Some(i))));
     assert!(same(&keyed, e.get("keyed").unwrap_or(&Value::Null)), "the key callback differs");
-    assert!(keyed.get("list").and_then(Value::as_array).is_some_and(|a| a.iter().all(|m| m.get("sheet").and_then(Value::as_str) == Some("k0"))));
+    assert!(
+        keyed.get("list").and_then(Value::as_array).is_some_and(|a| a.iter().all(|m| m.get("sheet").and_then(Value::as_str) == Some("k0")))
+    );
 
     let none = plan_marks(&s, 9, "sheet", &f, &[], tol);
     assert!(same(&none, e.get("noSheet").unwrap_or(&Value::Null)), "no such sheet leaves every ref unplaced");

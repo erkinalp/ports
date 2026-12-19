@@ -527,7 +527,12 @@ fn gone_peer(p: &Value) -> bool {
 pub fn others_of(peers: &[(f64, Value)], me: f64) -> Vec<(f64, Value)> {
     peers
         .iter()
-        .filter(|(c, p)| *c != me && !gone_peer(p) && !p.get("of").is_some_and(|v| crate::js::truthy(Some(v))) && p.get("role").and_then(Value::as_str) != Some("host"))
+        .filter(|(c, p)| {
+            *c != me
+                && !gone_peer(p)
+                && !p.get("of").is_some_and(|v| crate::js::truthy(Some(v)))
+                && p.get("role").and_then(Value::as_str) != Some("host")
+        })
         .cloned()
         .collect()
 }
@@ -704,7 +709,10 @@ pub fn foreign_route(mode: &str, o: Option<&Value>, me: f64) -> Foreign {
             return Foreign::Ignore;
         }
         Foreign::Ingest(c)
-    } else if mode == "in" && o.get("d").and_then(Value::as_str) == Some("t") && o.get("r").and_then(Value::as_str) == Some(room_of(me).as_str()) {
+    } else if mode == "in"
+        && o.get("d").and_then(Value::as_str) == Some("t")
+        && o.get("r").and_then(Value::as_str) == Some(room_of(me).as_str())
+    {
         Foreign::Teacher
     } else {
         Foreign::Ignore
@@ -1085,9 +1093,18 @@ pub struct ClassCtl {
 impl Default for ClassCtl {
     fn default() -> Self {
         ClassCtl {
-            mode: "off", pk: None, looking: String::new(), helping: false, helper_on: false, big: false,
-            store: ClassStore::default(), sealed: SealedEdits::default(), t_applied: 0.0, snap_id: 0.0,
-            last_cls: None, host_name: String::new(),
+            mode: "off",
+            pk: None,
+            looking: String::new(),
+            helping: false,
+            helper_on: false,
+            big: false,
+            store: ClassStore::default(),
+            sealed: SealedEdits::default(),
+            t_applied: 0.0,
+            snap_id: 0.0,
+            last_cls: None,
+            host_name: String::new(),
         }
     }
 }

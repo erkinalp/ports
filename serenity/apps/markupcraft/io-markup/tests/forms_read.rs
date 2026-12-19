@@ -13,10 +13,7 @@ fn d(keys: &[(&str, Obj)]) -> Obj {
 fn read_form_reads_a_text_field_and_its_widget() {
     let mut doc = LibDoc::default();
     doc.header = (1, 7);
-    doc.objects.insert(
-        (1, 0),
-        d(&[("Type", Obj::name("Catalog")), ("Pages", Obj::Ref(2, 0)), ("AcroForm", Obj::Ref(6, 0))]),
-    );
+    doc.objects.insert((1, 0), d(&[("Type", Obj::name("Catalog")), ("Pages", Obj::Ref(2, 0)), ("AcroForm", Obj::Ref(6, 0))]));
     doc.objects.insert((2, 0), d(&[("Type", Obj::name("Pages")), ("Kids", Obj::Arr(vec![Obj::Ref(3, 0)])), ("Count", Obj::num(1.0))]));
     doc.objects.insert(
         (3, 0),
@@ -60,14 +57,26 @@ fn fill_form_sets_a_text_value() {
     doc.header = (1, 7);
     doc.objects.insert((1, 0), d(&[("Type", Obj::name("Catalog")), ("Pages", Obj::Ref(2, 0)), ("AcroForm", Obj::Ref(6, 0))]));
     doc.objects.insert((2, 0), d(&[("Type", Obj::name("Pages")), ("Kids", Obj::Arr(vec![Obj::Ref(3, 0)])), ("Count", Obj::num(1.0))]));
-    doc.objects.insert((3, 0), d(&[
-        ("Type", Obj::name("Page")), ("Parent", Obj::Ref(2, 0)), ("MediaBox", Obj::nums(&[0.0, 0.0, 200.0, 100.0])),
-        ("Annots", Obj::Arr(vec![Obj::Ref(4, 0)])),
-    ]));
-    doc.objects.insert((4, 0), d(&[
-        ("Type", Obj::name("Annot")), ("Subtype", Obj::name("Widget")), ("Rect", Obj::nums(&[10.0, 10.0, 100.0, 30.0])),
-        ("FT", Obj::name("Tx")), ("T", Obj::lit("name")), ("V", Obj::lit("Ada")),
-    ]));
+    doc.objects.insert(
+        (3, 0),
+        d(&[
+            ("Type", Obj::name("Page")),
+            ("Parent", Obj::Ref(2, 0)),
+            ("MediaBox", Obj::nums(&[0.0, 0.0, 200.0, 100.0])),
+            ("Annots", Obj::Arr(vec![Obj::Ref(4, 0)])),
+        ]),
+    );
+    doc.objects.insert(
+        (4, 0),
+        d(&[
+            ("Type", Obj::name("Annot")),
+            ("Subtype", Obj::name("Widget")),
+            ("Rect", Obj::nums(&[10.0, 10.0, 100.0, 30.0])),
+            ("FT", Obj::name("Tx")),
+            ("T", Obj::lit("name")),
+            ("V", Obj::lit("Ada")),
+        ]),
+    );
     doc.objects.insert((6, 0), d(&[("Fields", Obj::Arr(vec![Obj::Ref(4, 0)]))]));
     doc.largest = 6;
     doc.root = Some(Obj::Ref(1, 0));

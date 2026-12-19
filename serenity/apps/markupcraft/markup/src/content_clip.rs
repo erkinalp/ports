@@ -1,8 +1,8 @@
 //! `content-clip.js`'s DOM-free clip handling: an untrusted clip (JSON text or object) cleaned, and the `add` item a
 //! paste makes. Building the clip from selected page content (`copyContent`) is the base-edit/PDF side's job.
 
-use crate::js::slice16;
 use crate::geom::{Affine, mul};
+use crate::js::slice16;
 use serde_json::{Map, Value, json};
 
 pub const CONTENT_FORMAT: &str = "markupcraft-content-clip";
@@ -18,8 +18,7 @@ fn str_of(v: Option<&Value>, max: usize) -> String {
 }
 
 fn base64_ok(s: &str) -> bool {
-    !s.is_empty()
-        && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/' || b == b'=' || b == b'-' || b == b'_')
+    !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/' || b == b'=' || b == b'-' || b == b'_')
 }
 
 /// `cleanContentClip(raw)`: a clean clip or None (format, base64 PDF, a non-empty box, valid rotate/n/kinds).

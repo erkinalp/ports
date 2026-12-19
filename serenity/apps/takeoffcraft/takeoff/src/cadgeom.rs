@@ -23,8 +23,8 @@
 //! (cadset.js's `buildSet` fills these; the later `cadset.rs` will build the same shape.)
 
 use crate::geom::{self, P};
-use crate::jv;
 use crate::jsmath::{atan2, cos, sin, tan};
+use crate::jv;
 use cc_io_dwg::compile;
 use cc_io_dwg::value::V as DwgV;
 use cc_m3d::js::hypot2;
@@ -38,7 +38,20 @@ const MAX_ELLIPSE_PTS: f64 = 1_000_000.0;
 
 // The JS `SKIP_NAMES` set holds exactly these fourteen; POINT_CLOUD is not in cadgeom.js (it is in cadcount.js).
 const SKIP: [&str; 14] = [
-    "INSERT", "MINSERT", "VIEWPORT", "ATTDEF", "ATTRIB", "SEQEND", "TEXT", "MTEXT", "POINT", "MULTILEADER", "LEADER", "IMAGE", "XLINE", "RAY",
+    "INSERT",
+    "MINSERT",
+    "VIEWPORT",
+    "ATTDEF",
+    "ATTRIB",
+    "SEQEND",
+    "TEXT",
+    "MTEXT",
+    "POINT",
+    "MULTILEADER",
+    "LEADER",
+    "IMAGE",
+    "XLINE",
+    "RAY",
 ];
 
 fn get<'a>(v: Option<&'a Value>, k: &str) -> Option<&'a Value> {
@@ -146,7 +159,8 @@ fn shape_of(e: &Value) -> Option<Shape> {
             (s.pts.len() >= 2).then_some(s)
         }
         "POLYLINE_2D" => {
-            let verts: Vec<Value> = arr(Some(e), "vertices").iter().filter(|v| !(js_i32(get(Some(v), "flags")) & 16 != 0)).cloned().collect();
+            let verts: Vec<Value> =
+                arr(Some(e), "vertices").iter().filter(|v| !(js_i32(get(Some(v), "flags")) & 16 != 0)).cloned().collect();
             let s = bulge_vs(&verts, truthy(eo.get("closed")));
             if s.pts.len() < 2 {
                 return None;
@@ -197,7 +211,9 @@ fn shape_of(e: &Value) -> Option<Shape> {
             let mut pts = Vec::new();
             let mut i = 0usize;
             while i + 1 < flat.len() {
-                if let (Some(x), Some(y)) = (flat.get(i).copied().filter(|x| x.is_finite()), flat.get(i + 1).copied().filter(|y| y.is_finite())) {
+                if let (Some(x), Some(y)) =
+                    (flat.get(i).copied().filter(|x| x.is_finite()), flat.get(i + 1).copied().filter(|y| y.is_finite()))
+                {
                     pts.push(P::new(x, y));
                 }
                 i += 2;
@@ -269,19 +285,14 @@ fn hatch_shapes(e: &Value) -> Vec<Shape> {
     }
     // JS Array.prototype.sort is stable: the larger area first, earlier loop first on a tie.
     loops.sort_by(|a, b| b.area.partial_cmp(&a.area).unwrap_or(core::cmp::Ordering::Equal));
-    let first_pt = |l: &Loop| -> P {
-        geom::flatten(&l.pts, true).first().copied().unwrap_or_else(|| l.pts.first().copied().unwrap_or_default())
-    };
+    let first_pt =
+        |l: &Loop| -> P { geom::flatten(&l.pts, true).first().copied().unwrap_or_else(|| l.pts.first().copied().unwrap_or_default()) };
     let n = loops.len();
     let mut depth: Vec<usize> = Vec::with_capacity(n);
     for i in 0..n {
         let Some(l) = loops.get(i) else { continue };
         let p = first_pt(l);
-        let d = loops
-            .iter()
-            .take(i)
-            .filter(|o| l.area < o.area && geom::point_in_polygon(&p, &o.pts))
-            .count();
+        let d = loops.iter().take(i).filter(|o| l.area < o.area && geom::point_in_polygon(&p, &o.pts)).count();
         depth.push(d);
     }
     let mut out = Vec::new();
@@ -392,11 +403,7 @@ impl<'a> Collector<'a> {
                 Some(z) if z < -0.5 => -1.0,
                 _ => 1.0,
             };
-            let shapes: Vec<Shape> = if ty == "HATCH" {
-                hatch_shapes(e)
-            } else {
-                shape_of(e).into_iter().collect()
-            };
+            let shapes: Vec<Shape> = if ty == "HATCH" { hatch_shapes(e) } else { shape_of(e).into_iter().collect() };
             if shapes.is_empty() {
                 let excluded = ty.starts_with("DIMENSION")
                     || ty.starts_with("ACAD_TABLE")

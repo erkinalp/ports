@@ -184,7 +184,9 @@ pub fn fill_form(doc: &mut LibDoc, edits: &[(String, Value)]) -> (usize, Vec<Str
             _ => failed.push(name.clone()),
         }
     }
-    if filled > 0 && let Some(root) = doc.root_ref() {
+    if filled > 0
+        && let Some(root) = doc.root_ref()
+    {
         let acro_ref = doc.get(root).and_then(Obj::as_dict).and_then(|c| c.get("AcroForm")).and_then(Obj::as_ref);
         if let Some((n, g)) = acro_ref {
             if let Some(ad) = doc.get_mut((n, g)).and_then(Obj::as_dict_mut) {

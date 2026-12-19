@@ -66,20 +66,15 @@ fn the_clip_and_its_cleaning() {
         r##"{{"source":"tab-1","sheet":"f1:0","label":"Copied area","src":"{SRC}","ptPerPx":0.48,"real":{{"mmPerPx":8.466666666666665,"unit":"mm"}},"overlay":{{"opacity":0.4,"tint":"#D0312D"}},"shape":"ellipse","at":"2026-01-02T03:04:05.000Z"}}"##
     ));
     assert_eq!(stringify(&make_area_clip(&fields, "2026-12-17T00:00:00.000Z")), stringify(&clip));
-    let made_default = make_area_clip(
-        &want(&format!(r##"{{"src":"{SRC}","ptPerPx":1,"at":"2026-01-02T03:04:05.000Z"}}"##)),
-        "2026-12-17T00:00:00.000Z",
-    );
+    let made_default =
+        make_area_clip(&want(&format!(r##"{{"src":"{SRC}","ptPerPx":1,"at":"2026-01-02T03:04:05.000Z"}}"##)), "2026-12-17T00:00:00.000Z");
     assert_eq!(
         stringify(&made_default),
         stringify(&want(&format!(
             r##"{{"format":"cadcraft-area-clip","v":1,"app":"markupcraft","source":"","sheet":"","at":"2026-01-02T03:04:05.000Z","label":"","src":"{SRC}","px":[40,20],"ptPerPx":1,"real":null,"overlay":null,"shape":"rect"}}"##
         )))
     );
-    let made_at_empty = make_area_clip(
-        &want(&format!(r##"{{"src":"{SRC}","ptPerPx":1,"at":""}}"##)),
-        "2026-12-17T00:00:00.000Z",
-    );
+    let made_at_empty = make_area_clip(&want(&format!(r##"{{"src":"{SRC}","ptPerPx":1,"at":""}}"##)), "2026-12-17T00:00:00.000Z");
     assert_eq!(made_at_empty["at"], Value::from("2026-12-17T00:00:00.000Z"));
     let made_nulls = make_area_clip(
         &want(&format!(
@@ -96,12 +91,13 @@ fn the_clip_and_its_cleaning() {
     // cleanAreaClip: the JSON round trip, a bare JSON text, v and the refusals
     assert_eq!(stringify(&clean_area_clip(&Value::from(clip_json()))), stringify(&clip));
     assert_eq!(stringify(&clean_area_clip(&clip)), stringify(&clip));
-    let bare = format!(
-        r##"{{"format":"cadcraft-area-clip","v":1,"app":"a","src":"{SRC}","ptPerPx":2}}"##
+    let bare = format!(r##"{{"format":"cadcraft-area-clip","v":1,"app":"a","src":"{SRC}","ptPerPx":2}}"##);
+    assert_eq!(
+        stringify(&clean_area_clip(&Value::from(bare))),
+        stringify(&want(&format!(
+            r##"{{"format":"cadcraft-area-clip","v":1,"app":"a","source":"","sheet":"","at":"","label":"","src":"{SRC}","px":[40,20],"ptPerPx":2,"real":null,"overlay":null,"shape":"rect"}}"##
+        )))
     );
-    assert_eq!(stringify(&clean_area_clip(&Value::from(bare))), stringify(&want(&format!(
-        r##"{{"format":"cadcraft-area-clip","v":1,"app":"a","source":"","sheet":"","at":"","label":"","src":"{SRC}","px":[40,20],"ptPerPx":2,"real":null,"overlay":null,"shape":"rect"}}"##
-    ))));
     assert_eq!(clean_area_clip(&set(&clip, "v", Value::from("1"))), Value::Null);
     assert_eq!(stringify(&clean_area_clip(&set(&clip, "v", want("1.0")))), stringify(&clip));
     for bad in [
@@ -124,7 +120,11 @@ fn the_clip_and_its_cleaning() {
             &set(
                 &set(
                     &set(
-                        &set(&set(&set(&clip, "shape", want("\"star\"")), "real", want(r##"{"mmPerPx":"big"}"##)), "overlay", want(r##"{"opacity":9,"tint":"red"}"##)),
+                        &set(
+                            &set(&set(&clip, "shape", want("\"star\"")), "real", want(r##"{"mmPerPx":"big"}"##)),
+                            "overlay",
+                            want(r##"{"opacity":9,"tint":"red"}"##),
+                        ),
                         "label",
                         Value::from("a\u{0}b"),
                     ),
@@ -172,8 +172,14 @@ fn the_sizes_in_mm() {
     let clip = want(&clip_json());
     assert_eq!(size_mm(&clip, "real"), Some([40.0 * 0.48 * 25.4 / 72.0 * 50.0, 20.0 * 0.48 * 25.4 / 72.0 * 50.0]));
     assert_eq!(size_mm(&clip, "paper"), Some([40.0 * (0.48 * MM_PER_PT), 20.0 * (0.48 * MM_PER_PT)]));
-    assert_eq!(size_mm(&clip, "real").map(|v| stringify(&Value::from(v))), Some(stringify(&want("[338.66666666666663,169.33333333333331]"))));
-    assert_eq!(size_mm(&clip, "paper").map(|v| stringify(&Value::from(v))), Some(stringify(&want("[6.7733333333333325,3.3866666666666663]"))));
+    assert_eq!(
+        size_mm(&clip, "real").map(|v| stringify(&Value::from(v))),
+        Some(stringify(&want("[338.66666666666663,169.33333333333331]")))
+    );
+    assert_eq!(
+        size_mm(&clip, "paper").map(|v| stringify(&Value::from(v))),
+        Some(stringify(&want("[6.7733333333333325,3.3866666666666663]")))
+    );
     let odd = set(&clip, "real", Value::Null);
     assert_eq!(size_mm(&odd, "real"), None);
     assert_eq!(size_mm(&Value::Null, "paper"), None);
@@ -221,13 +227,16 @@ fn the_ellipse_and_its_box() {
 #[test]
 fn the_overlay_pixels() {
     let mut px = vec![
-        255, 255, 255, 255, 0, 0, 0, 255, 120, 120, 120, 255, 200, 0, 0, 255, 235, 235, 235, 255, 234, 234, 234, 255, 36, 36, 36, 255,
-        10, 20, 30, 128,
+        255, 255, 255, 255, 0, 0, 0, 255, 120, 120, 120, 255, 200, 0, 0, 255, 235, 235, 235, 255, 234, 234, 234, 255, 36, 36, 36, 255, 10,
+        20, 30, 128,
     ];
     overlay_pixels(&mut px, 235.0, "#1e48c8");
     assert_eq!(
         px,
-        vec![30, 72, 200, 0, 30, 72, 200, 255, 30, 72, 200, 150, 30, 72, 200, 229, 30, 72, 200, 0, 30, 72, 200, 1, 30, 72, 200, 255, 30, 72, 200, 128]
+        vec![
+            30, 72, 200, 0, 30, 72, 200, 255, 30, 72, 200, 150, 30, 72, 200, 229, 30, 72, 200, 0, 30, 72, 200, 1, 30, 72, 200, 255, 30, 72,
+            200, 128
+        ]
     );
     let mut own = vec![200, 0, 0, 255, 120, 120, 120, 255, 255, 255, 255, 0, 0, 0, 0, 128, 50, 100, 150, 200];
     overlay_pixels(&mut own, 235.0, "");
@@ -267,10 +276,7 @@ fn the_two_points_and_turned_size() {
     assert_eq!(fit2.map([7.0, -3.0]), [-11.692307692307692, 11.538461538461538]);
     assert!(fit_two_points([1.0, 1.0], [1.0, 1.0], [0.0, 0.0], [1.0, 0.0]).is_none());
     assert!(fit_two_points([0.0, 0.0], [1.0, 0.0], [0.0, 0.0], [0.0, 0.0]).is_none());
-    assert_eq!(
-        turned_size(10.0, 4.0, std::f64::consts::FRAC_PI_2).iter().map(|v| *v).collect::<Vec<_>>(),
-        vec![4.000000000000001, 10.0]
-    );
+    assert_eq!(turned_size(10.0, 4.0, std::f64::consts::FRAC_PI_2).iter().map(|v| *v).collect::<Vec<_>>(), vec![4.000000000000001, 10.0]);
     let ts = turned_size(10.0, 4.0, 0.3);
     assert_eq!(ts, [10.735445717901417, 6.7765480231158195]);
     let tc = turned_size(5.0, 5.0, -std::f64::consts::FRAC_PI_4);

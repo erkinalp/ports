@@ -23,10 +23,8 @@ impl PdfView {
             return;
         }
         let sheets = self.sheet_list();
-        let items: Vec<(String, Option<cc_markup::pagesize::PageSize>)> = sheets
-            .iter()
-            .map(|s| (s.key.clone(), Some(crate::pdfview::page_size_of(&s.file.pages[s.index]))))
-            .collect();
+        let items: Vec<(String, Option<cc_markup::pagesize::PageSize>)> =
+            sheets.iter().map(|s| (s.key.clone(), Some(crate::pdfview::page_size_of(&s.file.pages[s.index])))).collect();
         let groups = cc_markup::pagesize::group_by_size(&items);
         let mut open = true;
         crate::shell::Dialog::new("Page sizes").collapsible(false).show(ctx, |ui| {

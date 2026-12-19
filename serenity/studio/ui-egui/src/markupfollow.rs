@@ -150,16 +150,21 @@ impl PdfView {
             return;
         }
         let name_of = |c: f64| {
-            let name = peers.iter().find(|(x, _)| *x == c).map(|(_, p)| p.get("name").and_then(Value::as_str).unwrap_or("").to_string()).unwrap_or_default();
+            let name = peers
+                .iter()
+                .find(|(x, _)| *x == c)
+                .map(|(_, p)| p.get("name").and_then(Value::as_str).unwrap_or("").to_string())
+                .unwrap_or_default();
             let n = cc_markup::live_presence::clean_name(&name, 24);
             if n.is_empty() { cc_markup::i18n::t("live.someone", &[]) } else { n }
         };
         let (text, btn, following) = if self.markup_follow.following != 0.0 {
             let c = self.markup_follow.following;
             let text = match &self.markup_follow.note {
-                Some(n) if n.key == "live.follow.elsewhere" => {
-                    cc_markup::i18n::t("live.follow.elsewhere", &[("name", cc_markup::i18n::Fill::S(n.name.clone())), ("where", cc_markup::i18n::Fill::S(n.where_.clone()))])
-                }
+                Some(n) if n.key == "live.follow.elsewhere" => cc_markup::i18n::t(
+                    "live.follow.elsewhere",
+                    &[("name", cc_markup::i18n::Fill::S(n.name.clone())), ("where", cc_markup::i18n::Fill::S(n.where_.clone()))],
+                ),
                 Some(n) if n.key == "live.follow.cant" => {
                     cc_markup::i18n::t("live.follow.cant", &[("name", cc_markup::i18n::Fill::S(n.name.clone()))])
                 }
@@ -167,7 +172,11 @@ impl PdfView {
             };
             (text, cc_markup::i18n::t("live.follow.stop", &[]), true)
         } else {
-            (cc_markup::i18n::t("live.follow.asks", &[("name", cc_markup::i18n::Fill::S(name_of(leader)))]), cc_markup::i18n::t("live.follow.rejoin", &[]), false)
+            (
+                cc_markup::i18n::t("live.follow.asks", &[("name", cc_markup::i18n::Fill::S(name_of(leader)))]),
+                cc_markup::i18n::t("live.follow.rejoin", &[]),
+                false,
+            )
         };
         let hex = cc_markup::live_presence::person_colour(if following { self.markup_follow.following } else { leader });
         let colour = crate::pdfview::hex_color(&hex, 1.0).unwrap_or(egui::Color32::from_rgb(0x1f, 0x6f, 0xd1));

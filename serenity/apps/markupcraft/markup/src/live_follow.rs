@@ -383,7 +383,11 @@ impl FollowTracker {
     }
 
     fn name_of(&self, peers: &[(f64, Value)], c: f64) -> String {
-        let name = peers.iter().find(|(x, _)| *x == c).map(|(_, p)| p.get("name").and_then(Value::as_str).unwrap_or("").to_string()).unwrap_or_default();
+        let name = peers
+            .iter()
+            .find(|(x, _)| *x == c)
+            .map(|(_, p)| p.get("name").and_then(Value::as_str).unwrap_or("").to_string())
+            .unwrap_or_default();
         let n = crate::live_presence::clean_name(&name, 24);
         if n.is_empty() { crate::i18n::t("live.someone", &[]) } else { n }
     }

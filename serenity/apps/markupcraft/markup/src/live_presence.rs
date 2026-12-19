@@ -650,12 +650,7 @@ pub fn camera_glyph(m: &Value) -> Option<Value> {
     let rot = |px: f64, py: f64| [at[0] + px * c - py * s, at[1] + px * s + py * c];
     let body = [rot(-9.0, -6.0), rot(4.0, -6.0), rot(4.0, 6.0), rot(-9.0, 6.0)];
     let lens = [rot(4.0, -2.0), rot(12.0, -6.0), rot(12.0, 6.0), rot(4.0, 2.0)];
-    let line = m
-        .get("line")
-        .and_then(Value::as_f64)
-        .filter(|l| *l > 13.0)
-        .filter(|_| dir.is_some())
-        .map(|l| [rot(12.0, 0.0), rot(l, 0.0)]);
+    let line = m.get("line").and_then(Value::as_f64).filter(|l| *l > 13.0).filter(|_| dir.is_some()).map(|l| [rot(12.0, 0.0), rot(l, 0.0)]);
     Some(json!({ "body": body, "lens": lens, "line": line }))
 }
 

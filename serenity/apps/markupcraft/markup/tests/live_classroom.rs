@@ -140,8 +140,17 @@ fn class_room_panel_model_states_and_cards() {
     assert!(!toggle_shown("off", "editor"));
     assert!(toggle_text("host", 2, 3).contains("2"));
     let row = StudentRow {
-        r: "s2".into(), c: 2.0, name: "Ada".into(), state: "in".into(), last_edit: 0.0,
-        edits: 0.0, thumb: None, big: false, has_copy: true, looking: false, helping: false,
+        r: "s2".into(),
+        c: 2.0,
+        name: "Ada".into(),
+        state: "in".into(),
+        last_edit: 0.0,
+        edits: 0.0,
+        thumb: None,
+        big: false,
+        has_copy: true,
+        looking: false,
+        helping: false,
     };
     assert!(!card_bits(&row, 1000.0).is_empty());
     assert_eq!(card_actions(&row), vec!["live.cr.lookin", "live.cr.follow"]);

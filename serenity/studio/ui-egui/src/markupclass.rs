@@ -355,12 +355,7 @@ pub fn seal_json(key: &[u8; 32], payload: &serde_json::Value) -> Option<serde_js
 
 /// Open a class payload's JSON-byte-array `b` back to its JSON value.
 pub fn open_json(key: &[u8; 32], data: &serde_json::Value) -> Option<serde_json::Value> {
-    let bytes: Vec<u8> = data
-        .as_array()?
-        .iter()
-        .filter_map(serde_json::Value::as_u64)
-        .map(|x| x as u8)
-        .collect();
+    let bytes: Vec<u8> = data.as_array()?.iter().filter_map(serde_json::Value::as_u64).map(|x| x as u8).collect();
     let plain = cc_markup::live_classroom::open_with_key(key, &bytes)?;
     let mp = cc_live::msgpack::unpack(&plain).ok()?;
     Some(crate::livestate::to_json(&mp))
@@ -404,14 +399,23 @@ pub fn class_tick(c: &ClassUi, role: &str, welcomed: bool, host_on: bool, stash:
 
 /// The gated 1 s class tick: nothing before the first second; a welcomed non-host seeing the host's marker becomes
 /// pending with a fresh key pair.
-pub fn tick_class(c: &mut ClassUi, role: &str, welcomed: bool, host_on: bool, host_name: &str, now: f64) -> cc_markup::live_classroom::TickPlan {
+pub fn tick_class(
+    c: &mut ClassUi,
+    role: &str,
+    welcomed: bool,
+    host_on: bool,
+    host_name: &str,
+    now: f64,
+) -> cc_markup::live_classroom::TickPlan {
     use cc_markup::live_classroom::{TICK_EVERY, TickPlan, hex, random_key_pair, tick_plan};
     if now - c.last_tick < TICK_EVERY {
         return TickPlan { enter_pending: false, publish: false, retry_stash: false, send_thumb: false, emit_tick: false };
     }
     c.last_tick = now;
     let plan = tick_plan(&c.mode, role, welcomed, host_on, 0);
-    if plan.enter_pending && let Some((sk, pk)) = random_key_pair() {
+    if plan.enter_pending
+        && let Some((sk, pk)) = random_key_pair()
+    {
         c.keys = Some((sk, pk));
         c.pk = hex(&pk);
         c.mode = "pending".into();
@@ -420,7 +424,6 @@ pub fn tick_class(c: &mut ClassUi, role: &str, welcomed: bool, host_on: bool, ho
     plan
 }
 
-
 /// Wrap one local change and its inverse as class room ops for the Share route; None when this window does not share.
 pub fn sealed_step(
     c: &mut ClassUi,
@@ -428,7 +431,7 @@ pub fn sealed_step(
     inv: &serde_json::Value,
     other_presence: Option<&serde_json::Value>,
 ) -> Option<(serde_json::Value, serde_json::Value)> {
-    use cc_markup::live_classroom::{route_mode, shared_c, shared_dir, RouteDecision};
+    use cc_markup::live_classroom::{RouteDecision, route_mode, shared_c, shared_dir};
     if route_mode(&c.mode, !c.looking.is_empty(), c.helping) != RouteDecision::Share {
         return None;
     }

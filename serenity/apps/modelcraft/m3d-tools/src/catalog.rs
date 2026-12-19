@@ -418,10 +418,18 @@ pub const EN: &[(&str, Entry)] = &[
     ("m3d.vcb.scale", Entry::S("Scale")),
     ("m3d.vcb.segments", Entry::S("Segments")),
     ("m3d.vcb.sides", Entry::S("Sides")),
-    ("m3d.model.fa_coplanar", Entry::S("The {face} next to it lies in the same plane and would have to turn with it. Erase the edge between them to merge them first.")),
+    (
+        "m3d.model.fa_coplanar",
+        Entry::S(
+            "The {face} next to it lies in the same plane and would have to turn with it. Erase the edge between them to merge them first.",
+        ),
+    ),
     ("m3d.model.fa_crosses_self", Entry::S("At this angle the {face} would cross itself.")),
     ("m3d.model.fa_crosses_solid", Entry::S("At this angle the solid would pass through the {face}.")),
-    ("m3d.model.fa_curved", Entry::S("A curved (soft) edge lies round this face or at one of its corners. Turning it would bend the curve, so it is refused.")),
+    (
+        "m3d.model.fa_curved",
+        Entry::S("A curved (soft) edge lies round this face or at one of its corners. Turning it would bend the curve, so it is refused."),
+    ),
     ("m3d.model.fa_edge_lost", Entry::S("At this angle an edge of the {face} would shrink to nothing.")),
     ("m3d.model.fa_face_bottom", Entry::S("bottom face")),
     ("m3d.model.fa_face_side", Entry::S("upright face")),
@@ -430,22 +438,46 @@ pub const EN: &[(&str, Entry)] = &[
     ("m3d.model.fa_flat", Entry::S("This face is not flat, so it cannot be turned.")),
     ("m3d.model.fa_gone", Entry::S("The face is gone.")),
     ("m3d.model.fa_hinge", Entry::S("Pick one of the face's own edges as the hinge.")),
-    ("m3d.model.fa_hinge_slope", Entry::S("The hinge slopes, so an angle from level means nothing across it. Pick a level edge as the hinge, or type a change with a sign, such as +10 or -10.")),
+    (
+        "m3d.model.fa_hinge_slope",
+        Entry::S(
+            "The hinge slopes, so an angle from level means nothing across it. Pick a level edge as the hinge, or type a change with a sign, such as +10 or -10.",
+        ),
+    ),
     ("m3d.model.fa_inside_out", Entry::S("At this angle the {face} would turn inside out.")),
     ("m3d.model.fa_mesh", Entry::S("This is a mesh object: Set face angle works on the faces of solids and surfaces drawn here.")),
     ("m3d.model.fa_neighbor_flat", Entry::S("The {face} next to it is not flat, so it cannot stay in its own plane.")),
-    ("m3d.model.fa_no_meet", Entry::S("The planes at one corner do not meet in a single point, so the faces next to it cannot stay joined.")),
-    ("m3d.model.fa_parallel", Entry::S("A face next to it runs parallel to the turned face at this angle, so they never meet. Choose another angle.")),
-    ("m3d.model.fa_range", Entry::S("An angle from level is from 0° to 90°. To lean a face past upright, type a change with a sign, such as +10.")),
+    (
+        "m3d.model.fa_no_meet",
+        Entry::S("The planes at one corner do not meet in a single point, so the faces next to it cannot stay joined."),
+    ),
+    (
+        "m3d.model.fa_parallel",
+        Entry::S("A face next to it runs parallel to the turned face at this angle, so they never meet. Choose another angle."),
+    ),
+    (
+        "m3d.model.fa_range",
+        Entry::S("An angle from level is from 0° to 90°. To lean a face past upright, type a change with a sign, such as +10."),
+    ),
     ("m3d.model.fa_vanish", Entry::S("At this angle the {face} would shrink to nothing.")),
     ("m3d.tool.fa_at", Entry::S("{a} from level")),
     ("m3d.tool.fa_done", Entry::S("The face is now {a} from level; the faces next to it stay joined.")),
-    ("m3d.tool.fa_hinge", Entry::S("The bold edge is the hinge (the lowest edge). Point at another edge of the face to change it, click to start turning, or type an angle (45), a pitch (6 in 12, 25%) or a change (+10).")),
+    (
+        "m3d.tool.fa_hinge",
+        Entry::S(
+            "The bold edge is the hinge (the lowest edge). Point at another edge of the face to change it, click to start turning, or type an angle (45), a pitch (6 in 12, 25%) or a change (+10).",
+        ),
+    ),
     ("m3d.tool.fa_need", Entry::S("Click a flat face first.")),
     ("m3d.tool.fa_pick", Entry::S("Click a flat face to turn it about one of its edges.")),
     ("m3d.tool.fa_same", Entry::S("The angle did not change.")),
     ("m3d.tool.fa_this_face", Entry::S("Turn this face")),
-    ("m3d.tool.fa_turn", Entry::S("Move to turn the face about the hinge; click to set it, or type an angle (45), a pitch (6 in 12, 25%) or a change (+10, -10). Esc cancels.")),
+    (
+        "m3d.tool.fa_turn",
+        Entry::S(
+            "Move to turn the face about the hinge; click to set it, or type an angle (45), a pitch (6 in 12, 25%) or a change (+10, -10). Esc cancels.",
+        ),
+    ),
     ("m3d.tool.fa_value", Entry::S("Type an angle such as 45, a pitch such as 6 in 12 or 25%, or a change such as +10.")),
     ("m3d.toolname.faceangle", Entry::S("Set face angle")),
     ("m3d.undo.faceangle", Entry::S("Set face angle")),
@@ -462,7 +494,12 @@ pub const EN: &[(&str, Entry)] = &[
     ("sh.insert", Entry::S("Insert in the middle of the view")),
     ("sh.letter.loading", Entry::S("Loading the solid library for the letter...")),
     ("sh.letter.noload", Entry::S("The letter could not be made: the solid library did not load.")),
-    ("sh.letter.note", Entry::S("A letter lies on the ground or on the face you click, as a solid piece. Height is the letter's height, depth is how far it stands up.")),
+    (
+        "sh.letter.note",
+        Entry::S(
+            "A letter lies on the ground or on the face you click, as a solid piece. Height is the letter's height, depth is how far it stands up.",
+        ),
+    ),
     ("sh.mine.delete", Entry::S("Delete")),
     ("sh.mine.deleted", Entry::S("Removed {name} from My shapes. Copies already in the model stay.")),
     ("sh.mine.empty", Entry::S("Nothing kept yet. Select things in the model, give them a name and press Keep selection.")),
@@ -477,11 +514,19 @@ pub const EN: &[(&str, Entry)] = &[
     ("sh.mine.kept", Entry::S("Kept {name} in My shapes (in this browser only).")),
     ("sh.mine.name", Entry::S("Name")),
     ("sh.mine.nosel", Entry::S("Select something first, then keep it here.")),
-    ("sh.mine.note", Entry::S("Kept shapes are stored in this browser on this computer, and a copy you place becomes part of the model file.")),
+    (
+        "sh.mine.note",
+        Entry::S("Kept shapes are stored in this browser on this computer, and a copy you place becomes part of the model file."),
+    ),
     ("sh.mine.rename", Entry::S("Rename")),
     ("sh.mine.renamed", Entry::S("Renamed.")),
     ("sh.none", Entry::S("No shape has that name.")),
-    ("sh.note", Entry::S("Click a picture to choose it, then click on the ground or on a face, or drag the picture into the view. Sizes apply to the shape just placed, and to the next ones.")),
+    (
+        "sh.note",
+        Entry::S(
+            "Click a picture to choose it, then click on the ground or on a face, or drag the picture into the view. Sizes apply to the shape just placed, and to the next ones.",
+        ),
+    ),
     ("sh.placed", Entry::S("Placed {name}. Change its sizes in the panel, or use another tool.")),
     ("sh.resized", Entry::S("Changed the sizes of {name}.")),
     ("sh.search", Entry::S("Search shapes")),
@@ -557,7 +602,10 @@ pub const EN: &[(&str, Entry)] = &[
     ("sh.sizes", Entry::S("Sizes of {name}")),
     ("sh.start.key-ring", Entry::S("Key ring")),
     ("sh.start.name-tag", Entry::S("Name tag")),
-    ("sh.start.note", Entry::S("A starter model comes in as a copy: a group of ready shapes you can ungroup, resize and change like anything else.")),
+    (
+        "sh.start.note",
+        Entry::S("A starter model comes in as a copy: a group of ready shapes you can ungroup, resize and change like anything else."),
+    ),
     ("sh.start.phone-stand", Entry::S("Phone stand")),
     ("sh.start.pot", Entry::S("Pot")),
     ("sh.start.small-house", Entry::S("Small house")),
@@ -567,5 +615,4 @@ pub const EN: &[(&str, Entry)] = &[
     ("ui.tool.shapes.title", Entry::S("Shapes: a shelf of ready shapes; click or drag one into the view, then change its sizes")),
     ("sw.pick.first", Entry::S("Click the first point (Esc stops).")),
     ("sw.pick.second", Entry::S("Click the second point (Esc stops).")),
-
 ];

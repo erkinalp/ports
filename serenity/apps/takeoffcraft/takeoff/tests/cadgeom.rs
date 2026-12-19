@@ -48,14 +48,8 @@ fn geometry_matches_the_js_oracle() {
     assert_eq!(lim.get("truncated"), Some(&Value::Bool(true)));
 
     // the skipped objects are listed by type, never dropped without a word
-    assert!(same(
-        model.get("skipped").unwrap_or(&Value::Null),
-        &json!({ "AcDbProxyThing": 1, "WIPEOUT": 1, "POLYLINE_3D": 1 })
-    ));
-    assert!(same(
-        layout.get("skipped").unwrap_or(&Value::Null),
-        &json!({ "AcDbProxyThing": 2, "WIPEOUT": 2, "POLYLINE_3D": 2 })
-    ));
+    assert!(same(model.get("skipped").unwrap_or(&Value::Null), &json!({ "AcDbProxyThing": 1, "WIPEOUT": 1, "POLYLINE_3D": 1 })));
+    assert!(same(layout.get("skipped").unwrap_or(&Value::Null), &json!({ "AcDbProxyThing": 2, "WIPEOUT": 2, "POLYLINE_3D": 2 })));
     assert_eq!(layout.get("clipped").and_then(Value::as_f64), Some(6.0), "two viewports clip the three off-window shapes each");
 
     // only the layout's own border and the two layer-0 model lines (A-WALL frozen in the viewport) are taken once
@@ -119,7 +113,10 @@ fn picking_windows_marks_and_totals_match_the_js_oracle() {
     assert!(same(&line, e.get("hitLine").unwrap_or(&Value::Null)));
     let slot = at(110.0, 410.0, 1.0);
     assert_eq!(slot.get("type").and_then(Value::as_str), Some("LWPOLYLINE"));
-    assert_eq!(slot.get("pts").and_then(Value::as_array).and_then(|a| a.get(1)).and_then(|p| p.get("b")).and_then(Value::as_f64), Some(1.0));
+    assert_eq!(
+        slot.get("pts").and_then(Value::as_array).and_then(|a| a.get(1)).and_then(|p| p.get("b")).and_then(Value::as_f64),
+        Some(1.0)
+    );
     assert!(same(&slot, e.get("hitSlot").unwrap_or(&Value::Null)));
     let hatch = at(850.0, 650.0, 0.0001);
     assert_eq!(hatch.get("type").and_then(Value::as_str), Some("HATCH"));

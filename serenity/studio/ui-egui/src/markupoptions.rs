@@ -33,15 +33,13 @@ impl PdfView {
                 }
             });
             let mut weight = self.tools.weight.clone();
-            egui::ComboBox::from_id_salt("mc-settings-weight")
-                .selected_text(format!("{}", weight_label(&weight)))
-                .show_ui(ui, |ui| {
-                    for w in ["thin", "normal", "heavy"] {
-                        if ui.selectable_label(weight == w, weight_label(w)).clicked() {
-                            weight = w.to_string();
-                        }
+            egui::ComboBox::from_id_salt("mc-settings-weight").selected_text(format!("{}", weight_label(&weight))).show_ui(ui, |ui| {
+                for w in ["thin", "normal", "heavy"] {
+                    if ui.selectable_label(weight == w, weight_label(w)).clicked() {
+                        weight = w.to_string();
                     }
-                });
+                }
+            });
             if weight != self.tools.weight {
                 self.tools.weight = weight;
                 dirty = true;

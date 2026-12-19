@@ -10,11 +10,8 @@ impl PdfView {
     pub fn pen_clean_act(&mut self) -> Result<(), String> {
         let key = self.sheet_key();
         let selected: Vec<cc_markup::model::Markup> = self.tools.sel.iter().filter_map(|id| self.store.get(id).cloned()).collect();
-        let pool: Vec<cc_markup::model::Markup> = if selected.iter().any(|m| m.kind == "pen") {
-            selected
-        } else {
-            self.store.on_sheet(&key).into_iter().cloned().collect()
-        };
+        let pool: Vec<cc_markup::model::Markup> =
+            if selected.iter().any(|m| m.kind == "pen") { selected } else { self.store.on_sheet(&key).into_iter().cloned().collect() };
         let made = self
             .store
             .clean_pen_markups(&pool, &cc_markup::sketch::Opt::default(), "Clean up pen")

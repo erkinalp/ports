@@ -48,9 +48,7 @@ pub fn poly_groups(loops: &[Vec<P2>]) -> Vec<PolyGroup> {
     let holders: Vec<Vec<usize>> = (0..n)
         .map(|i| {
             let first = loops[i].first().copied();
-            (0..n)
-                .filter(|&j| j != i && first.is_some_and(|p| sketch::inside_loops(std::slice::from_ref(&loops[j]), p)))
-                .collect()
+            (0..n).filter(|&j| j != i && first.is_some_and(|p| sketch::inside_loops(std::slice::from_ref(&loops[j]), p))).collect()
         })
         .collect();
     let turn = |i: usize, ccw: bool| -> Vec<P2> {
@@ -106,9 +104,7 @@ pub fn splits(loops: &[Vec<P2>]) -> Vec<Vec<i64>> {
         .collect();
     let total_max = lens.iter().map(|l| l.iter().sum::<f64>()).fold(f64::NEG_INFINITY, crate::js::max);
     let piece = total_max / 96.0;
-    lens.iter()
-        .map(|l| l.iter().map(|d| crate::js::min(48.0, crate::js::max(1.0, (d / piece - 1e-9).ceil())) as i64).collect())
-        .collect()
+    lens.iter().map(|l| l.iter().map(|d| crate::js::min(48.0, crate::js::max(1.0, (d / piece - 1e-9).ceil())) as i64).collect()).collect()
 }
 
 /// `twistSolid(M, T, groups, { twist, tn, z0, h, segs })` without a taper: the level mesh of a twisted outline in

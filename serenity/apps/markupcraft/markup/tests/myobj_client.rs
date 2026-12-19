@@ -81,9 +81,7 @@ fn the_stored_sign_in() {
 #[test]
 fn the_keep_store_sizes_and_records() {
     let bs = [0.0, 1.0, 1023.0, 1023.5, 1024.0, 10239.0, 10240.0, 1048575.0, 1048576.0, 1572864.0, 10485760.0, 5e6];
-    let want_sizes = [
-        "0 B", "1 B", "1023 B", "1023.5 B", "1.0 KB", "10.0 KB", "10 KB", "1024 KB", "1.0 MB", "1.5 MB", "10.0 MB", "4.8 MB",
-    ];
+    let want_sizes = ["0 B", "1 B", "1023 B", "1023.5 B", "1.0 KB", "10.0 KB", "10 KB", "1024 KB", "1.0 MB", "1.5 MB", "10.0 MB", "4.8 MB"];
     for (i, b) in bs.iter().enumerate() {
         assert_eq!(size_text(*b), want_sizes[i], "size {i}");
     }
@@ -115,21 +113,24 @@ fn the_query_paths_and_bodies() {
     assert_eq!(my_items_query("?", 1.0, 48.0), "/my-items?q=%3F&page=1&per=48");
     assert_eq!(my_items_query("+'%!", 12.0, 3.0), "/my-items?q=%2B%27%25%21&page=12&per=3");
     let fb = file_body(U, "Kitchen/Sinks", &[Value::from("a")]);
-    assert_eq!(stringify(&fb.unwrap_or(Value::Null)), stringify(&want(&format!(
-        r##"{{"action":"file","uuid":"{U}","folder":"Kitchen/Sinks","tags":["a"]}}"##
-    ))));
+    assert_eq!(
+        stringify(&fb.unwrap_or(Value::Null)),
+        stringify(&want(&format!(r##"{{"action":"file","uuid":"{U}","folder":"Kitchen/Sinks","tags":["a"]}}"##)))
+    );
     let fb0 = file_body(U, "", &[]);
-    assert_eq!(stringify(&fb0.unwrap_or(Value::Null)), stringify(&want(&format!(
-        r##"{{"action":"file","uuid":"{U}","folder":"","tags":[]}}"##
-    ))));
+    assert_eq!(
+        stringify(&fb0.unwrap_or(Value::Null)),
+        stringify(&want(&format!(r##"{{"action":"file","uuid":"{U}","folder":"","tags":[]}}"##)))
+    );
     assert_eq!(file_body("bad", "", &[]), Err("not an object id"));
     assert_eq!(remove_path(U).as_deref(), Ok(format!("/my-items?uuid={U}").as_str()));
     assert_eq!(remove_path("bad"), Err("not an object id"));
     let item = want(r##"{"format":"cadcraft-library-item","name":"Sink"}"##);
     let kb = keep_body(&item, "sink.json");
-    assert_eq!(stringify(&kb), stringify(&want(
-        r##"{"item":{"format":"cadcraft-library-item","name":"Sink"},"source_name":"sink.json"}"##
-    )));
+    assert_eq!(
+        stringify(&kb),
+        stringify(&want(r##"{"item":{"format":"cadcraft-library-item","name":"Sink"},"source_name":"sink.json"}"##))
+    );
     let kb160 = keep_body(&item, &"x".repeat(200));
     assert_eq!(kb160.get("source_name").and_then(Value::as_str).map(len16), Some(160));
     let kb_uni = keep_body(&item, &"😀".repeat(100));
@@ -203,7 +204,10 @@ fn the_cards() {
 fn the_english_words_and_their_placeholders() {
     assert_eq!(EN.len(), 76);
     assert_eq!(en("myobj.title"), Some("My objects"));
-    assert_eq!(en("myobj.keep.unavailable"), Some("This browser does not allow storing files here (private window or storage turned off). Nothing was stored."));
+    assert_eq!(
+        en("myobj.keep.unavailable"),
+        Some("This browser does not allow storing files here (private window or storage turned off). Nothing was stored.")
+    );
     assert_eq!(en("myobj.folder.bad"), Some("A folder name is 1 to {part} characters, with no \"/\"."));
     assert_eq!(en("no.such.key"), None);
     assert_eq!(fmt(en("myobj.count").unwrap_or(""), &want(r##"{"n":3,"limit":100}"##)), "3 of 100 objects");

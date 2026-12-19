@@ -66,7 +66,8 @@ fn norm_sheet(s: &Value) -> Value {
 fn extract(set: &Value) -> (Value, Value) {
     let cad = at(set, "cad");
     let sheets: Vec<Value> = at(cad, "sheets").as_array().cloned().unwrap_or_default().iter().map(norm_sheet).collect();
-    let top = json!({ "hash": at(set, "hash"), "name": at(set, "name"), "size": at(set, "size"), "pages": at(set, "pages"), "sheets": sheets });
+    let top =
+        json!({ "hash": at(set, "hash"), "name": at(set, "name"), "size": at(set, "size"), "pages": at(set, "pages"), "sheets": sheets });
     let c = json!({
         "format": at(cad, "format"),
         "version": at(cad, "version"),
@@ -129,15 +130,22 @@ fn sheets_scales_warnings_and_refs_match_the_js_oracle() {
     assert!(at(at(&set, "cad"), "warnings").as_array().is_some_and(Vec::is_empty));
 
     // what a sheet shows, through the layout's viewport (frozen layer hidden, the layout's own border placed)
-    let ix = index_drawing(&m, Some(&IndexOpts { xrefs: Vec::new(), limits: None, override_map: Some(at(at(&set, "cad"), "layerOverride")) }));
+    let ix =
+        index_drawing(&m, Some(&IndexOpts { xrefs: Vec::new(), limits: None, override_map: Some(at(at(&set, "cad"), "layerOverride")) }));
     for (i, key) in [(0usize, "refs0"), (1, "refs1"), (2, "refs2")] {
         let sh = sheets.get(i).cloned().unwrap_or(Value::Null);
         let refs = norm_refs(&sheet_refs(&sh, &ix));
         assert!(same(&refs, at(&e, key)), "sheetRefs {key} differs:\n got {}\nwant {}", jv::stringify(&refs), jv::stringify(at(&e, key)));
     }
     let refs1 = sheet_refs(&sheets[1], &ix);
-    assert!(refs1.iter().all(|e| at(e, "ref").get("layer").and_then(Value::as_str) != Some("A-FROZ")), "the frozen layer is not placed on K-101");
-    assert!(refs1.iter().any(|e| at(e, "ref").get("layer").and_then(Value::as_str) == Some("P-BORDER")), "the layout's own border is placed");
+    assert!(
+        refs1.iter().all(|e| at(e, "ref").get("layer").and_then(Value::as_str) != Some("A-FROZ")),
+        "the frozen layer is not placed on K-101"
+    );
+    assert!(
+        refs1.iter().any(|e| at(e, "ref").get("layer").and_then(Value::as_str) == Some("P-BORDER")),
+        "the layout's own border is placed"
+    );
     // a layer turned off by the panel stops being drawn (cadLinework) as the file's off layers do
     assert!(!layer_shown(at(&set, "cad"), "A-HIDDEN"));
     assert!(!layer_shown(at(&set, "cad"), "DEFPOINTS"));
@@ -205,7 +213,10 @@ fn linework_sniff_xrefs_and_open_cad_match_the_js_oracle() {
     assert_eq!(other.len(), 0);
     let found = match_xrefs(host, &[("host.dwg", host), ("base.dwg", base)]);
     let keys: Vec<Value> = found.iter().map(|(k, _)| Value::String(k.clone())).collect();
-    assert!(same(&Value::Array(keys), at(ex, "matchFound")), "the xref is found by its path's file name, without the extension and the case");
+    assert!(
+        same(&Value::Array(keys), at(ex, "matchFound")),
+        "the xref is found by its path's file name, without the extension and the case"
+    );
     let with_x = with_xrefs(&host_set, &found);
     let ix1 = index_drawing(host, Some(&IndexOpts { xrefs: found.clone(), limits: None, override_map: None }));
     let r1 = count_blocks(&ix1, ix1.all(), &json!({ "names": ["DOOR"] }));
@@ -260,13 +271,13 @@ fn linework_sniff_xrefs_and_open_cad_match_the_js_oracle() {
     let good = open_cad(&fake, "x.dwg", &hash, &Good(m.clone()), &[], None).unwrap_or(Value::Null);
     assert_eq!(good.get("hash").and_then(Value::as_str), Some(hash.as_str()));
     assert_eq!(good.get("pages").and_then(Value::as_array).map(Vec::len), Some(3));
-    assert!(same(&json!({ "ok": true, "hash": good.get("hash").cloned().unwrap_or(Value::Null), "pages": good.get("pages").and_then(Value::as_array).map(Vec::len) }), at(open, "ok")));
+    assert!(same(
+        &json!({ "ok": true, "hash": good.get("hash").cloned().unwrap_or(Value::Null), "pages": good.get("pages").and_then(Value::as_array).map(Vec::len) }),
+        at(open, "ok")
+    ));
     assert_eq!(open_cad(&fake, "x.dwg", &hash, &Boom, &[], None).err(), msg("boom"));
     assert_eq!(open_cad(&fake, "x.dwg", &hash, &Nope, &[], None).err(), msg("nope"));
-    assert_eq!(
-        open_cad(&fake, "x.dwg", &hash, &Good(m.clone()), &[], Some(&json!({ "dwgBytes": 10 }))).err(),
-        msg("big")
-    );
+    assert_eq!(open_cad(&fake, "x.dwg", &hash, &Good(m.clone()), &[], Some(&json!({ "dwgBytes": 10 }))).err(), msg("big"));
     let binary = [b"AutoCAD Binary DXF\r\n\x1a\0".as_slice(), &[b'x'; 100]].concat();
     assert_eq!(open_cad(&binary, "x.dwg", &hash, &Good(m.clone()), &[], None).err(), msg("binary"));
     let notdrawing = vec![7u8; 500];

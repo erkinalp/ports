@@ -28,8 +28,8 @@
 
 #![allow(clippy::arithmetic_side_effects)]
 
-use crate::jv;
 use crate::jsmath::{atan2, cos, sin};
+use crate::jv;
 use cc_io_dwg::compile::{collate, collate_plain, mtext_lines, plain_text};
 use cc_io_dwg::util::to_i32;
 use cc_m3d::js::{hypot3, to_fixed};
@@ -153,11 +153,7 @@ fn rot_m(r: f64) -> M6 {
 /// `ocs(m, ext)`: a -Z extrusion mirrors X (as dwg-compile.js).
 fn ocs(m: &M6, ext: Option<&Value>) -> M6 {
     let z = get(ext, "z");
-    if matches!(z, Some(Value::Number(n)) if n.as_f64().is_some_and(|z| z < -0.5)) {
-        mul(m, &scale_m(-1.0, 1.0))
-    } else {
-        *m
-    }
+    if matches!(z, Some(Value::Number(n)) if n.as_f64().is_some_and(|z| z < -0.5)) { mul(m, &scale_m(-1.0, 1.0)) } else { *m }
 }
 fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
@@ -180,11 +176,8 @@ fn plan_ocs(ext: Option<&Value>, z: f64) -> Option<M6> {
     if n[0].abs() < 1e-9 && n[1].abs() < 1e-9 {
         return None;
     }
-    let ax = unit3(if n[0].abs() < 1.0 / 64.0 && n[1].abs() < 1.0 / 64.0 {
-        cross3([0.0, 1.0, 0.0], n)
-    } else {
-        cross3([0.0, 0.0, 1.0], n)
-    });
+    let ax =
+        unit3(if n[0].abs() < 1.0 / 64.0 && n[1].abs() < 1.0 / 64.0 { cross3([0.0, 1.0, 0.0], n) } else { cross3([0.0, 0.0, 1.0], n) });
     let ay = unit3(cross3(n, ax));
     Some([ax[0], ax[1], ay[0], ay[1], n[0] * z, n[1] * z])
 }
@@ -298,10 +291,18 @@ fn box_center<'a>(mut pts: impl Iterator<Item = &'a Value>) -> Option<(f64, f64)
     let (mut x0, mut y0, mut x1, mut y1) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
     for v in pts.by_ref() {
         if let Some((x, y)) = is_pt(Some(v)) {
-            if x < x0 { x0 = x; }
-            if x > x1 { x1 = x; }
-            if y < y0 { y0 = y; }
-            if y > y1 { y1 = y; }
+            if x < x0 {
+                x0 = x;
+            }
+            if x > x1 {
+                x1 = x;
+            }
+            if y < y0 {
+                y0 = y;
+            }
+            if y > y1 {
+                y1 = y;
+            }
         }
     }
     if x0 <= x1 { Some(((x0 + x1) / 2.0, (y0 + y1) / 2.0)) } else { None }
@@ -328,11 +329,7 @@ pub fn shape_point_xy(e: &Value) -> Option<(f64, f64)> {
                 Some(Value::String(s)) => !s.is_empty(),
                 _ => false,
             };
-            if use_fit {
-                box_center(arr(Some(e), "fit").iter())
-            } else {
-                box_center(arr(Some(e), "control").iter())
-            }
+            if use_fit { box_center(arr(Some(e), "fit").iter()) } else { box_center(arr(Some(e), "control").iter()) }
         }
         "HATCH" => {
             let Some(l) = arr(Some(e), "loops").first() else { return None };
@@ -355,9 +352,10 @@ pub fn shape_point_xy(e: &Value) -> Option<(f64, f64)> {
         "LEADER" => box_center(arr(Some(e), "vertices").iter()),
         "MULTILEADER" => {
             let ctx = get(Some(e), "context");
-            let t = get(ctx, "text").and_then(|t| get(Some(t), "location")).filter(|v| truthy(Some(v))).or_else(|| {
-                get(ctx, "block").and_then(|b| get(Some(b), "location")).filter(|v| truthy(Some(v)))
-            });
+            let t = get(ctx, "text")
+                .and_then(|t| get(Some(t), "location"))
+                .filter(|v| truthy(Some(v)))
+                .or_else(|| get(ctx, "block").and_then(|b| get(Some(b), "location")).filter(|v| truthy(Some(v))));
             is_pt(t)
         }
         _ => {
@@ -424,11 +422,7 @@ fn build_defs(model: &Value) -> Defs<'_> {
             continue;
         }
         let tn = get(Some(b), "trueName");
-        let name = if truthy(tn) && !jv::to_string(tn).starts_with('*') {
-            jv::to_string(tn)
-        } else {
-            jv::to_string(get(Some(b), "name"))
-        };
+        let name = if truthy(tn) && !jv::to_string(tn).starts_with('*') { jv::to_string(tn) } else { jv::to_string(get(Some(b), "name")) };
         let key = jv::to_string(get(Some(b), "record"));
         map.insert(key, DynDef { name, block: b, vis: visibility_of(b) });
     }
@@ -532,11 +526,7 @@ fn entities_of<'a>(b: Option<&'a Value>) -> &'a [Value] {
 
 fn base_of_block(blk: &Value) -> (f64, f64) {
     let base = get(Some(blk), "base");
-    if truthy(base) {
-        (jv::num(get(base, "x")).unwrap_or(f64::NAN), jv::num(get(base, "y")).unwrap_or(f64::NAN))
-    } else {
-        (0.0, 0.0)
-    }
+    if truthy(base) { (jv::num(get(base, "x")).unwrap_or(f64::NAN), jv::num(get(base, "y")).unwrap_or(f64::NAN)) } else { (0.0, 0.0) }
 }
 
 struct XData<'a> {
@@ -554,11 +544,8 @@ impl<'a> XData<'a> {
         let entities = entities_of(blocks.model_space);
         let defs = build_defs(xm);
         let ins = get(Some(xm), "header").and_then(|h| get(Some(h), "INSBASE"));
-        let base = if truthy(ins) {
-            (jv::num(get(ins, "x")).unwrap_or(f64::NAN), jv::num(get(ins, "y")).unwrap_or(f64::NAN))
-        } else {
-            (0.0, 0.0)
-        };
+        let base =
+            if truthy(ins) { (jv::num(get(ins, "x")).unwrap_or(f64::NAN), jv::num(get(ins, "y")).unwrap_or(f64::NAN)) } else { (0.0, 0.0) };
         let mut layers = HashMap::new();
         for l in arr(get(Some(xm), "tables"), "layers") {
             if let Some(name) = get(Some(l), "name").and_then(Value::as_str) {
@@ -815,7 +802,8 @@ impl Walker {
             return;
         };
         let mut dyn_info = dynamic_of(ctx.model, e, ctx.defs);
-        if dyn_info.is_none() && truthy(get(Some(blk), "dynamicOf"))
+        if dyn_info.is_none()
+            && truthy(get(Some(blk), "dynamicOf"))
             && let Some(def) = ctx.blocks.by_record.get(&jv::to_string(get(Some(blk), "dynamicOf")))
             && !core::ptr::eq(*def, blk)
         {
@@ -833,11 +821,7 @@ impl Walker {
             block_name.clone()
         } else {
             let tn = get(Some(blk), "trueName");
-            if truthy(tn) && !jv::to_string(tn).starts_with('*') {
-                jv::to_string(tn)
-            } else {
-                block_name.clone()
-            }
+            if truthy(tn) && !jv::to_string(tn).starts_with('*') { jv::to_string(tn) } else { block_name.clone() }
         };
         let mut attribs = Map::new();
         for a in arr(Some(e), "attribs") {
@@ -909,15 +893,10 @@ impl Walker {
                 );
                 o.insert("rot".into(), ff(rot_out));
                 o.insert("attribs".into(), Value::Object(attribs.clone()));
-                o.insert(
-                    "cell".into(),
-                    if cell_multi { json!([ff(r), ff(c)]) } else { Value::Null },
-                );
+                o.insert("cell".into(), if cell_multi { json!([ff(r), ff(c)]) } else { Value::Null });
                 self.refs.push(Value::Object(o));
-                let local = mul(
-                    &mul(&translate(ix, iy), &rot_m(rot)),
-                    &mul(&scale_m(sx, sy), &translate(-bp.0 + dx / sx, -bp.1 + dy / sy)),
-                );
+                let local =
+                    mul(&mul(&translate(ix, iy), &rot_m(rot)), &mul(&scale_m(sx, sy), &translate(-bp.0 + dx / sx, -bp.1 + dy / sy)));
                 let mut via = ctx.via.clone();
                 via.push(name.clone());
                 let sub = Ctx {
@@ -1017,10 +996,7 @@ pub fn index_drawing(model: &Value, opts: Option<&IndexOpts<'_>>) -> Index {
             Some(v) if truthy(Some(v)) => jv::to_string(Some(v)),
             _ => String::new(),
         };
-        layers.insert(
-            name.to_string(),
-            json!({ "name": name, "handle": handle, "on": !off, "frozen": frozen, "off": off }),
-        );
+        layers.insert(name.to_string(), json!({ "name": name, "handle": handle, "on": !off, "frozen": frozen, "off": off }));
     }
     let override_map = match override_opt.and_then(Value::as_object) {
         Some(m) => m.clone(),
@@ -1079,7 +1055,15 @@ pub fn index_drawing(model: &Value, opts: Option<&IndexOpts<'_>>) -> Index {
     };
     layouts.sort_by(|a, b| {
         let d = tab(a) - tab(b);
-        if d.is_nan() { core::cmp::Ordering::Equal } else if d < 0.0 { core::cmp::Ordering::Less } else if d > 0.0 { core::cmp::Ordering::Greater } else { core::cmp::Ordering::Equal }
+        if d.is_nan() {
+            core::cmp::Ordering::Equal
+        } else if d < 0.0 {
+            core::cmp::Ordering::Less
+        } else if d > 0.0 {
+            core::cmp::Ordering::Greater
+        } else {
+            core::cmp::Ordering::Equal
+        }
     });
     for l in layouts {
         let lb = jv::to_string(get(Some(l), "block"));
@@ -1183,11 +1167,8 @@ fn walk_inner<'a>(
                 return;
             }
             let src = layer_str(Some(e));
-            let layer = if src == "0" && ctx.layer.as_deref().is_some_and(|s| !s.is_empty()) {
-                ctx.layer.clone().unwrap_or_default()
-            } else {
-                src
-            };
+            let layer =
+                if src == "0" && ctx.layer.as_deref().is_some_and(|s| !s.is_empty()) { ctx.layer.clone().unwrap_or_default() } else { src };
             let bp = base_of_block(blk);
             let mut r = 0.0f64;
             while r < rows {
@@ -1270,7 +1251,12 @@ pub fn walk_inside(model: &Value, ix: &mut Index, visit: &mut dyn FnMut(&str, &V
 
 // ---- counting
 
-fn hidden_in_parts(name: &str, layers: &Map<String, Value>, xref_layers: &HashMap<String, HashMap<String, (bool, bool)>>, override_map: &Map<String, Value>) -> bool {
+fn hidden_in_parts(
+    name: &str,
+    layers: &Map<String, Value>,
+    xref_layers: &HashMap<String, HashMap<String, (bool, bool)>>,
+    override_map: &Map<String, Value>,
+) -> bool {
     if let Some(v) = override_map.get(name) {
         return !truthy(Some(v));
     }
@@ -1357,11 +1343,8 @@ pub fn count_blocks(ix: &Index, refs: &[Value], query: &Value) -> Value {
         names.insert(fold(Some(v)));
     }
     let nested = get(Some(query), "nested").filter(|v| truthy(Some(v))).cloned().unwrap_or_else(|| Value::String("all".into()));
-    let layers: Option<&[Value]> = if truthy(get(Some(query), "layers")) {
-        get(Some(query), "layers").and_then(Value::as_array).map(Vec::as_slice)
-    } else {
-        None
-    };
+    let layers: Option<&[Value]> =
+        if truthy(get(Some(query), "layers")) { get(Some(query), "layers").and_then(Value::as_array).map(Vec::as_slice) } else { None };
     let variant = get(Some(query), "variant");
     let variant_given = variant.is_some_and(|v| !v.is_null());
     let test = |r: &Value| -> bool {
@@ -1463,11 +1446,8 @@ pub fn count_shapes_with(ix: &mut Index, refs: &[Value], query: &Value, accept: 
             let m = ocs(&ctx.m, get(Some(e), "extrusion"));
             let (px, py) = at(&m, p0x, p0y);
             let src = layer_str(Some(e));
-            let layer = if src == "0" && ctx.layer.as_deref().is_some_and(|s| !s.is_empty()) {
-                ctx.layer.clone().unwrap_or_default()
-            } else {
-                src
-            };
+            let layer =
+                if src == "0" && ctx.layer.as_deref().is_some_and(|s| !s.is_empty()) { ctx.layer.clone().unwrap_or_default() } else { src };
             let hidden = hidden_in_parts(&layer, &layers, &xref_layers, &override_map);
             let handle: Value = get(Some(e), "handle").filter(|h| truthy(Some(h))).cloned().unwrap_or_else(|| Value::String(String::new()));
             let mut o = Map::new();
@@ -1530,15 +1510,7 @@ fn text_matches(s0: &str, want: &str, cs: bool, mode: &str) -> bool {
     }
 }
 
-fn take_text(
-    ix: &Index,
-    r: &Value,
-    text: &str,
-    layers: Option<&[Value]>,
-    query: &Value,
-    out: &mut Vec<Value>,
-    hidden_skipped: &mut f64,
-) {
+fn take_text(ix: &Index, r: &Value, text: &str, layers: Option<&[Value]>, query: &Value, out: &mut Vec<Value>, hidden_skipped: &mut f64) {
     if !layer_ok(r, layers) {
         return;
     }
@@ -1561,11 +1533,8 @@ pub fn count_texts(ix: &Index, refs: &[Value], query: &Value) -> Value {
     let mode = get(Some(query), "mode").filter(|v| truthy(Some(v))).and_then(Value::as_str).unwrap_or("exact").to_string();
     let want = if cs { want0 } else { want0.to_lowercase() };
     let tag = get(Some(query), "attribute").filter(|v| truthy(Some(v))).map(|v| jv::to_string(Some(v)).to_uppercase());
-    let layers: Option<&[Value]> = if truthy(get(Some(query), "layers")) {
-        get(Some(query), "layers").and_then(Value::as_array).map(Vec::as_slice)
-    } else {
-        None
-    };
+    let layers: Option<&[Value]> =
+        if truthy(get(Some(query), "layers")) { get(Some(query), "layers").and_then(Value::as_array).map(Vec::as_slice) } else { None };
     let mut out: Vec<Value> = Vec::new();
     let mut hidden_skipped = 0.0f64;
     for r in refs {

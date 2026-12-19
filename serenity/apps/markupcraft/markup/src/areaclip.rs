@@ -22,7 +22,7 @@
 //!   turned_size(w, h, angle)      → [w, h] of the box round a w × h picture turned by angle
 
 use crate::imagestamp::b64_decode;
-use crate::js::{hypot, is_hex_color, or_str, slice16, to_js_string, to_number, to_number_opt, truthy, JsMath};
+use crate::js::{JsMath, hypot, is_hex_color, or_str, slice16, to_js_string, to_number, to_number_opt, truthy};
 use serde_json::{Value, json};
 
 pub const AREA_FORMAT: &str = "cadcraft-area-clip";
@@ -315,11 +315,7 @@ pub fn pixels_for(w_pt: f64, h_pt: f64, dpi: f64, max_px: Option<f64>) -> [f64; 
     if big > max_px {
         d *= max_px / big;
     }
-    [
-        crate::js::max(1.0, crate::js::round(w_pt * d / 72.0)),
-        crate::js::max(1.0, crate::js::round(h_pt * d / 72.0)),
-        d,
-    ]
+    [crate::js::max(1.0, crate::js::round(w_pt * d / 72.0)), crate::js::max(1.0, crate::js::round(h_pt * d / 72.0)), d]
 }
 
 /// Two points on the picture (a1, a2) and where they belong (b1, b2) → the scale and turn that carry one pair onto

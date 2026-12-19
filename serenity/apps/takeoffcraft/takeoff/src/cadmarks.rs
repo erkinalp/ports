@@ -212,11 +212,7 @@ pub fn plan_marks_with_key(
                 continue;
             }
         }
-        let base = if truthy(get(Some(r), "key")) {
-            jv::to_string(get(Some(r), "key"))
-        } else {
-            jv::to_string(get(Some(r), "type"))
-        };
+        let base = if truthy(get(Some(r), "key")) { jv::to_string(get(Some(r), "key")) } else { jv::to_string(get(Some(r), "type")) };
         let k = format!("{base}|{skey}|{}|{}", to_fixed(x, 3), to_fixed(y, 3));
         if seen.contains(&k) {
             stacked += 1.0;

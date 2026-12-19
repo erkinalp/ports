@@ -12,7 +12,11 @@ impl PdfView {
                 self.split.set("four", w, h, w / 2.0, h / 2.0);
             }
             other => {
-                let i: usize = other.strip_prefix("pane:").ok_or("markup.split: single | four | pane:<0..3>")?.parse().map_err(|_| "markup.split: pane:<0..3>")?;
+                let i: usize = other
+                    .strip_prefix("pane:")
+                    .ok_or("markup.split: single | four | pane:<0..3>")?
+                    .parse()
+                    .map_err(|_| "markup.split: pane:<0..3>")?;
                 if i >= 4 {
                     return Err("markup.split: pane:<0..3>".into());
                 }

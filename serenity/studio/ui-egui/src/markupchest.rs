@@ -90,7 +90,8 @@ impl MarkupTools {
                 self.mark_color = c.to_ascii_lowercase();
             }
         }
-        if let Some(w) = v.get("weight").and_then(Value::as_str).filter(|w| cc_markup::markupsettings::WEIGHTS.iter().any(|(k, _)| k == w)) {
+        if let Some(w) = v.get("weight").and_then(Value::as_str).filter(|w| cc_markup::markupsettings::WEIGHTS.iter().any(|(k, _)| k == w))
+        {
             self.weight = w.to_string();
         }
         if matches!(v.get("pasteAt").and_then(Value::as_str), Some("pointer" | "offset")) {
@@ -99,7 +100,9 @@ impl MarkupTools {
         if let Some(d) = v.get("selDrag").and_then(Value::as_str).filter(|d| cc_markup::markupsettings::SEL_DRAG.contains(d)) {
             self.sel_drag = d.to_string();
         }
-        if let Some(c) = v.get("contrast").and_then(Value::as_str).filter(|c| cc_markup::markupsettings::CONTRAST.iter().any(|(k, _)| k == c)) {
+        if let Some(c) =
+            v.get("contrast").and_then(Value::as_str).filter(|c| cc_markup::markupsettings::CONTRAST.iter().any(|(k, _)| k == c))
+        {
             self.contrast = c.to_string();
         }
         if matches!(v.get("pageMode").and_then(Value::as_str), Some("tabs" | "scroll")) {

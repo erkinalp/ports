@@ -309,8 +309,7 @@ pub fn lasso_select<T>(
         }
         if ss.iter().any(|s| idx.hit(s[0], s[1], s[2], s[3]))
             || runs_inside(&ss, pts, false)
-            || (filled(it)
-                && pts.iter().any(|q| q.x >= b.min_x && q.x <= b.max_x && q.y >= b.min_y && q.y <= b.max_y))
+            || (filled(it) && pts.iter().any(|q| q.x >= b.min_x && q.x <= b.max_x && q.y >= b.min_y && q.y <= b.max_y))
         {
             out.push(k);
         }

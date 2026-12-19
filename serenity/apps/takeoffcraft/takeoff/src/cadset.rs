@@ -22,8 +22,8 @@
 
 #![allow(clippy::arithmetic_side_effects)]
 
-use crate::cadcount::{drawing_units, Index};
-use crate::cadmarks::{place_ref as place_ref_handles, vp_matrix, Place};
+use crate::cadcount::{Index, drawing_units};
+use crate::cadmarks::{Place, place_ref as place_ref_handles, vp_matrix};
 use crate::i18n::{self, F};
 use crate::jv;
 use crate::snap::Linework;
@@ -299,7 +299,10 @@ fn make_sheet(sp: &Value, units: &Value, index: usize) -> (Value, Value) {
     if kind == "paper" {
         let pt_u = if paper_units_mm(sp) { PT_MM } else { PT_IN };
         let b = get(Some(sp), "bounds");
-        let ok_b = b.is_some_and(|b| fin(get(Some(b), "minX")).is_some() && fin(get(Some(b), "maxX")).is_some_and(|mx| fin(get(Some(b), "minX")).is_some_and(|mn| mx > mn)));
+        let ok_b = b.is_some_and(|b| {
+            fin(get(Some(b), "minX")).is_some()
+                && fin(get(Some(b), "maxX")).is_some_and(|mx| fin(get(Some(b), "minX")).is_some_and(|mn| mx > mn))
+        });
         let paper = get(Some(sp), "paper").filter(|p| truthy(Some(p))).cloned();
         let r = match paper {
             Some(p) => p,
@@ -380,12 +383,14 @@ fn make_sheet(sp: &Value, units: &Value, index: usize) -> (Value, Value) {
     let (scale, note, mixed) = sheet_scale(&sv, units);
     sheet.insert("scale".into(), scale);
     sheet.insert("note".into(), Value::String(note.unwrap_or_default()));
-    sheet.insert("mixed".into(), match mixed { Some(b) => Value::Bool(b), None => Value::Null });
-    let label = if kind == "model" {
-        if name.is_empty() { "Model".to_string() } else { name.clone() }
-    } else {
-        name.clone()
-    };
+    sheet.insert(
+        "mixed".into(),
+        match mixed {
+            Some(b) => Value::Bool(b),
+            None => Value::Null,
+        },
+    );
+    let label = if kind == "model" { if name.is_empty() { "Model".to_string() } else { name.clone() } } else { name.clone() };
     let info = json!({
         "index": index,
         "label": label.clone(),
@@ -580,9 +585,7 @@ pub fn cad_linework(cad: &Value, index: usize, max: Option<f64>) -> Linework {
     let drawing = get(Some(cad), "drawing").cloned().unwrap_or(Value::Null);
     let spaces = arr(Some(&drawing), "spaces");
     let model_space = spaces.iter().find(|s| get(Some(s), "kind").and_then(Value::as_str) == Some("model"));
-    let own_space = spaces
-        .iter()
-        .find(|s| get(Some(s), "key").and_then(Value::as_str) == get(Some(&sheet), "key").and_then(Value::as_str));
+    let own_space = spaces.iter().find(|s| get(Some(s), "key").and_then(Value::as_str) == get(Some(&sheet), "key").and_then(Value::as_str));
     let handles: HashMap<String, String> = get(Some(cad), "layerHandles")
         .and_then(Value::as_object)
         .map(|m| m.iter().map(|(k, v)| (k.clone(), jv::to_string(Some(v)))).collect())
@@ -649,7 +652,12 @@ pub fn cad_linework(cad: &Value, index: usize, max: Option<f64>) -> Linework {
             let ry0 = num(get(rect, "y0"));
             let rx1 = num(get(rect, "x1"));
             let ry1 = num(get(rect, "y1"));
-            let page_rect = [to_page[0] * rx0 + to_page[4], to_page[3] * ry0 + to_page[5], to_page[0] * rx1 + to_page[4], to_page[3] * ry1 + to_page[5]];
+            let page_rect = [
+                to_page[0] * rx0 + to_page[4],
+                to_page[3] * ry0 + to_page[5],
+                to_page[0] * rx1 + to_page[4],
+                to_page[3] * ry1 + to_page[5],
+            ];
             let vm = mat6(get(Some(v), "m"));
             take(ms, &vm, Some((v, page_rect)));
         }
@@ -698,10 +706,7 @@ pub fn open_cad(
         }
     };
     if !model.is_object() || !model.get("blocks").is_some_and(Value::is_array) {
-        return Err(i18n::tf(
-            "cad.err.read",
-            &[("file", F::S(name.to_string())), ("reason", F::S(i18n::t("pdf.err.unknown")))],
-        ));
+        return Err(i18n::tf("cad.err.read", &[("file", F::S(name.to_string())), ("reason", F::S(i18n::t("pdf.err.unknown")))]));
     }
     let opts = BuildOpts { name, hash, size: bytes.len() as f64, format: kind, xrefs };
     Ok(build_set(&model, &opts))

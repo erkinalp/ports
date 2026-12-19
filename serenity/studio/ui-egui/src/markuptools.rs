@@ -92,15 +92,52 @@ const MAX_POLY: usize = 5_000;
 
 #[derive(Debug, Clone)]
 enum Drag {
-    Free { pts: Vec<P> },
-    Two { a: P, b: P, s0: P },
-    Box { a: P, b: P, s0: P },
-    Callout { tip: P, b: P, s0: P },
-    Move { ids: Vec<String>, m0s: Vec<Markup>, a: P, d: P, s0: P, moved: bool },
-    Grip { id: String, grip: Grip, m0: Box<Markup>, p: P, shift: bool, s0: P, moved: bool },
-    Window { a: P, b: P, s0: P, moved: bool },
+    Free {
+        pts: Vec<P>,
+    },
+    Two {
+        a: P,
+        b: P,
+        s0: P,
+    },
+    Box {
+        a: P,
+        b: P,
+        s0: P,
+    },
+    Callout {
+        tip: P,
+        b: P,
+        s0: P,
+    },
+    Move {
+        ids: Vec<String>,
+        m0s: Vec<Markup>,
+        a: P,
+        d: P,
+        s0: P,
+        moved: bool,
+    },
+    Grip {
+        id: String,
+        grip: Grip,
+        m0: Box<Markup>,
+        p: P,
+        shift: bool,
+        s0: P,
+        moved: bool,
+    },
+    Window {
+        a: P,
+        b: P,
+        s0: P,
+        moved: bool,
+    },
     /// Select by an ellipse (first/current corners) or freehand lasso (screen points).
-    Lasso { pts: Vec<P>, s0: P },
+    Lasso {
+        pts: Vec<P>,
+        s0: P,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -599,7 +636,10 @@ impl MarkupTools {
                         .filter(|m| {
                             let e = env(m);
                             cc_markup::geom::bounds_of(m, &e).is_some_and(|b| {
-                                cc_markup::lasso_core::point_in_poly(cc_markup::lasso_core::Pt { x: (b[0] + b[2]) / 2.0, y: (b[1] + b[3]) / 2.0 }, &poly)
+                                cc_markup::lasso_core::point_in_poly(
+                                    cc_markup::lasso_core::Pt { x: (b[0] + b[2]) / 2.0, y: (b[1] + b[3]) / 2.0 },
+                                    &poly,
+                                )
                             })
                         })
                         .map(|m| m.id.clone())

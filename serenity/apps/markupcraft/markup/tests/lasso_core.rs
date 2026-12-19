@@ -2,8 +2,8 @@
 //! segsCross (touching, collinear, tolerance), and lassoSelect over a fixed item set in window, crossing, fence and the
 //! unknown-mode fallthrough.
 
-use cc_markup::lasso_core::*;
 use cc_markup::json::stringify;
+use cc_markup::lasso_core::*;
 use serde_json::Value;
 
 fn pt(x: f64, y: f64) -> Pt {
@@ -25,39 +25,44 @@ struct Item {
 fn items() -> Vec<Item> {
     let b = |min_x: f64, min_y: f64, max_x: f64, max_y: f64| Box2 { min_x, min_y, max_x, max_y };
     vec![
-        Item { name: "A", b: b(2.0, 2.0, 4.0, 4.0), segs: vec![[2.0, 2.0, 4.0, 2.0], [4.0, 2.0, 4.0, 4.0], [4.0, 4.0, 2.0, 4.0], [2.0, 4.0, 2.0, 2.0]], filled: false },
+        Item {
+            name: "A",
+            b: b(2.0, 2.0, 4.0, 4.0),
+            segs: vec![[2.0, 2.0, 4.0, 2.0], [4.0, 2.0, 4.0, 4.0], [4.0, 4.0, 2.0, 4.0], [2.0, 4.0, 2.0, 2.0]],
+            filled: false,
+        },
         Item { name: "B", b: b(8.0, 8.0, 12.0, 8.0), segs: vec![[8.0, 8.0, 12.0, 8.0]], filled: false },
         Item { name: "C", b: b(20.0, 20.0, 25.0, 25.0), segs: vec![[20.0, 20.0, 25.0, 25.0]], filled: false },
         Item { name: "G", b: b(2.0, 2.0, 8.0, 8.0), segs: vec![], filled: false },
         Item { name: "H", b: b(2.0, 2.0, 8.0, 8.0), segs: vec![[5.0, 5.0, 15.0, 15.0]], filled: false },
         Item { name: "I", b: b(2.0, 2.0, 8.0, 8.0), segs: vec![[20.0, 20.0, 25.0, 25.0]], filled: false },
         Item { name: "J", b: b(0.0, 0.0, 5.0, 5.0), segs: vec![], filled: true },
-        Item { name: "K", b: b(1.0, 1.0, 9.0, 9.0), segs: vec![[1.0, 1.0, 9.0, 1.0], [9.0, 1.0, 9.0, 9.0], [9.0, 9.0, 1.0, 9.0], [1.0, 9.0, 1.0, 1.0]], filled: true },
+        Item {
+            name: "K",
+            b: b(1.0, 1.0, 9.0, 9.0),
+            segs: vec![[1.0, 1.0, 9.0, 1.0], [9.0, 1.0, 9.0, 9.0], [9.0, 9.0, 1.0, 9.0], [1.0, 9.0, 1.0, 1.0]],
+            filled: true,
+        },
         Item { name: "L", b: b(5.0, -5.0, 5.0, -1.0), segs: vec![[5.0, -5.0, 5.0, -1.0]], filled: false },
-        Item { name: "M", b: b(0.0, 0.0, 10.0, 10.0), segs: vec![[0.0, 0.0, 10.0, 0.0], [10.0, 0.0, 10.0, 10.0], [10.0, 10.0, 0.0, 10.0], [0.0, 10.0, 0.0, 0.0]], filled: false },
+        Item {
+            name: "M",
+            b: b(0.0, 0.0, 10.0, 10.0),
+            segs: vec![[0.0, 0.0, 10.0, 0.0], [10.0, 0.0, 10.0, 10.0], [10.0, 10.0, 0.0, 10.0], [0.0, 10.0, 0.0, 0.0]],
+            filled: false,
+        },
     ]
 }
 
 fn selected(list: &[Item], path: &[(f64, f64)], mode: &str, fill: bool) -> Vec<&'static str> {
     let p = pts(path);
-    let idx = lasso_select(
-        list,
-        &p,
-        mode,
-        &|it: &Item| Some(it.b),
-        &|it: &Item| it.segs.clone(),
-        &|it: &Item| fill && it.filled,
-    );
+    let idx = lasso_select(list, &p, mode, &|it: &Item| Some(it.b), &|it: &Item| it.segs.clone(), &|it: &Item| fill && it.filled);
     idx.into_iter().filter_map(|i| list.get(i).map(|it| it.name)).collect()
 }
 
 #[test]
 fn the_modes_and_the_first_sideways_move() {
     assert_eq!(LASSO_MODES, ["window", "crossing", "fence"]);
-    assert_eq!(
-        ["window", "crossing", "fence", "nope", ""].map(next_mode),
-        ["crossing", "fence", "window", "window", "window"]
-    );
+    assert_eq!(["window", "crossing", "fence", "nope", ""].map(next_mode), ["crossing", "fence", "window", "window", "window"]);
     assert_eq!(lasso_mode(pt(0.0, 0.0), pt(5.0, 0.0), 6.0), None);
     assert_eq!(lasso_mode(pt(0.0, 0.0), pt(6.0, 0.0), 6.0), Some("window"));
     assert_eq!(lasso_mode(pt(0.0, 0.0), pt(-5.9, 3.0), 6.0), None);
@@ -88,17 +93,7 @@ fn the_thinned_path_keeps_the_ends() {
 fn the_point_in_the_lasso() {
     let sq = pts(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]);
     let concave = pts(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (5.0, 5.0), (0.0, 10.0)]);
-    let probes = [
-        (5.0, 5.0),
-        (0.0, 5.0),
-        (10.0, 10.0),
-        (11.0, 5.0),
-        (-1.0, 1.0),
-        (5.0, 5.0000001),
-        (2.0, 8.0),
-        (5.0, 2.0),
-        (15.0, 15.0),
-    ];
+    let probes = [(5.0, 5.0), (0.0, 5.0), (10.0, 10.0), (11.0, 5.0), (-1.0, 1.0), (5.0, 5.0000001), (2.0, 8.0), (5.0, 2.0), (15.0, 15.0)];
     let sq_expected = [true, true, false, false, false, true, true, true, false];
     let concave_expected = [true, true, false, false, false, false, false, true, false];
     for (i, &(x, y)) in probes.iter().enumerate() {

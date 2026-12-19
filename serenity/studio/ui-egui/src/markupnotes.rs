@@ -113,7 +113,11 @@ impl PdfView {
                     match cc_markup::notes::pack_notes(&all, &self.tools.author, &mut kc) {
                         Ok(p) if p.blob.is_some() => {
                             self.tools.notes_blob = p.blob;
-                            status = format!("Sealed {} private note{}.", all.iter().filter(|m| m.is_private()).count(), if all.iter().filter(|m| m.is_private()).count() == 1 { "" } else { "s" });
+                            status = format!(
+                                "Sealed {} private note{}.",
+                                all.iter().filter(|m| m.is_private()).count(),
+                                if all.iter().filter(|m| m.is_private()).count() == 1 { "" } else { "s" }
+                            );
                         }
                         Ok(_) => status = "No private notes to seal.".to_string(),
                         Err(e) => status = e,
@@ -132,7 +136,13 @@ impl PdfView {
                                 Ok(())
                             });
                         }
-                        status = if n > 0 { format!("Private notes opened: {n}.") } else if left.is_empty() { "No private notes to open.".to_string() } else { format!("{} blobs could not be opened.", left.len()) };
+                        status = if n > 0 {
+                            format!("Private notes opened: {n}.")
+                        } else if left.is_empty() {
+                            "No private notes to open.".to_string()
+                        } else {
+                            format!("{} blobs could not be opened.", left.len())
+                        };
                     }
                 }
                 if ui.add(crate::shell::Btn::new("File private notes")).clicked() {
@@ -144,11 +154,24 @@ impl PdfView {
                         format!("{seq:032x}")
                     };
                     let mut host = UiHost(&mut self.tools.notes_host);
-                    match cc_markup::notes::pack_for_host(&all, &self.tools.author, &mut kc, &[], &stored, &mut host, self.tools.notes_uid.clone(), &mut new_uid) {
+                    match cc_markup::notes::pack_for_host(
+                        &all,
+                        &self.tools.author,
+                        &mut kc,
+                        &[],
+                        &stored,
+                        &mut host,
+                        self.tools.notes_uid.clone(),
+                        &mut new_uid,
+                    ) {
                         Ok(p) => {
                             self.tools.notes_uid = p.uid;
                             self.tools.notes_host_seq = seq;
-                            status = if p.filed { "Private notes filed with the host.".to_string() } else { "No private notes to file.".to_string() };
+                            status = if p.filed {
+                                "Private notes filed with the host.".to_string()
+                            } else {
+                                "No private notes to file.".to_string()
+                            };
                         }
                         Err(e) => status = e,
                     }

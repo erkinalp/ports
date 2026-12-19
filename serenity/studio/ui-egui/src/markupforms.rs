@@ -55,7 +55,9 @@ impl PdfView {
                     let value = match f.get("value") {
                         Some(serde_json::Value::String(s)) => s.clone(),
                         Some(serde_json::Value::Bool(b)) => b.to_string(),
-                        Some(serde_json::Value::Array(a)) => a.iter().map(|v| v.as_str().unwrap_or("").to_string()).collect::<Vec<_>>().join(", "),
+                        Some(serde_json::Value::Array(a)) => {
+                            a.iter().map(|v| v.as_str().unwrap_or("").to_string()).collect::<Vec<_>>().join(", ")
+                        }
                         Some(serde_json::Value::Null) | None => String::new(),
                         Some(v) => v.to_string(),
                     };
