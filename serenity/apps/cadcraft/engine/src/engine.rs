@@ -640,6 +640,8 @@ pub struct State {
     pub lisp_pending: Option<crate::lisp::LispJob>,
     /// a routine paused for the window (every few thousand steps): poll it again
     pub wants_poll: bool,
+    /// SCRIPT (cmd/script.rs)
+    pub(crate) script: cmd::script::ScriptState,
     /// the time and zone DATE / CDATE read (the host's clock; None = the system's)
     pub clock: Option<(f64, cc_clock::Zone)>,
     /// the zone CDATE reads the system's clock in when no clock is set (`app.tz`; None = the machine's)
@@ -669,6 +671,9 @@ impl Shared {
         self.lang.t(key, vars)
     }
     pub fn print(&self, s: &str) {
+        if let Ok(mut st) = self.st.try_borrow_mut() {
+            st.script.note(s);
+        }
         self.host.borrow_mut().print(s);
     }
     /// Print and clear the drawing's constraint notes (`doc.onNote` → print('  ' + m)).
@@ -1130,7 +1135,11 @@ impl Engine {
         if self.busy() {
             self.escape();
         }
-        let mark = self.sh.doc.borrow().mark();
+        // one that was not waiting is dropped with its hold
+        if self.busy() {
+            self.sh.doc.borrow_mut().release();
+        }
+        let mark = self.sh.doc.borrow_mut().hold();
         {
             let mut st = self.sh.st.borrow_mut();
             if !c.no_repeat {
@@ -1170,7 +1179,11 @@ impl Engine {
             let st = self.sh.st.borrow();
             (st.cmd_mark, st.keep_selection)
         };
-        self.sh.doc.borrow_mut().squash(mark, name);
+        {
+            let mut d = self.sh.doc.borrow_mut();
+            d.squash(mark, name);
+            d.release();
+        }
         {
             let mut st = self.sh.st.borrow_mut();
             st.running = None;
@@ -1187,6 +1200,9 @@ impl Engine {
         h.preview(Vec::new());
         h.prompt("");
         h.on_command(None);
+        drop(h);
+        // SCRIPT's file runs now that SCRIPT has ended
+        self.run_pending_script();
     }
 
     pub(crate) fn resolve(&mut self, v: Reply) {

@@ -115,7 +115,22 @@ pub fn open_app_file(app: &mut UiApp, f: &ImportedFile) -> bool {
     }
     let ext = f.name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
     if ext == "pgp" {
-        app.lisp.alias = Some(cc_lisp::reader::decode_source(&f.bytes));
+        // the drop is this window's Import: a plain "short command" list becomes alias lines first (appload.js)
+        let (text, converted, comments) =
+            cc_engine::lisp::aliases::list_to_pgp(&cc_lisp::reader::decode_source(&f.bytes), &t("aliases.list.macro"));
+        app.lisp.alias = Some(text);
+        if converted {
+            say(app, &tv("aliases.list.done", &[("n", comments.to_string())]));
+        }
+        return true;
+    }
+    // a dropped command script runs on the drawing (appload.js openAppFile)
+    if ext == "scr" {
+        if let Some(ed) = app.editor.as_mut() {
+            ed.eng.run_script_file(&f.name, &f.bytes);
+            ed.refresh_prompt();
+        }
+        app.sync_editor();
         return true;
     }
     if app_kind(&f.name, f.bytes.len()).is_none() {
@@ -846,5 +861,37 @@ mod tests {
         assert!(!app.lisp.msg.is_empty());
         assert!(!open_app_file(&mut app, &ImportedFile { name: "x.dwg".into(), bytes: vec![], dir: None }));
         app.run("lisp.unload", &Params { name: Some("none.lsp".into()), ..Params::default() }).unwrap();
+    }
+
+    /// SCRIPT asks the window's picker and runs what it gets; a dropped .scr runs too.
+    #[test]
+    fn scripts_run_from_the_command_and_from_a_dropped_file() {
+        let mut app = UiApp::default();
+        app.services.pick_files = Some(Box::new(|kind, _| {
+            let text = if kind == "script" { "CIRCLE 0,0 5" } else { "" };
+            Some(vec![ImportedFile { name: "a.scr".into(), bytes: text.as_bytes().to_vec(), dir: None }])
+        }));
+        app.run("file.new", &Params::default()).unwrap();
+        app.sync_editor();
+        let count = |app: &UiApp| app.editor.as_ref().map_or(0, |ed| ed.eng.doc().entities().count());
+        app.run("lisp.line", &Params { name: Some("SCRIPT".into()), ..Params::default() }).unwrap();
+        app.sync_editor();
+        assert_eq!(count(&app), 1, "SCRIPT did not run the picked file");
+        app.open_file(&ImportedFile { name: "b.scr".into(), bytes: b"CIRCLE 9,9 1".to_vec(), dir: None });
+        assert_eq!(count(&app), 2, "a dropped .scr did not run");
+    }
+
+    /// A dropped .pgp that is a plain list opens in the editor as alias lines; a real .pgp opens as it is.
+    #[test]
+    fn a_dropped_plain_list_opens_as_alias_lines() {
+        let mut app = UiApp::default();
+        app.run("file.new", &Params::default()).unwrap();
+        let drop = |app: &mut UiApp, text: &str| {
+            assert!(open_app_file(app, &ImportedFile { name: "a.pgp".into(), bytes: text.as_bytes().to_vec(), dir: None }));
+            app.lisp.alias.clone().unwrap_or_default()
+        };
+        assert_eq!(drop(&mut app, "C _Circle\nL !_Line"), "C, *Circle\nL, *Line");
+        assert!(app.lisp.msg.starts_with("Read as a plain list"), "{}", app.lisp.msg);
+        assert_eq!(drop(&mut app, "LL,  *LINE\n"), "LL,  *LINE\n");
     }
 }

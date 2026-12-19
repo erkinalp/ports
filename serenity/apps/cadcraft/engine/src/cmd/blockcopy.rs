@@ -10,7 +10,7 @@ use cc_cad::entity::{Entity, Geo};
 use cc_cad::js;
 use serde_json::{Value, json};
 
-use crate::cmd::xref::{XSource, block_name_from_file, mm_per_unit};
+use crate::cmd::xref::{XSource, block_name_from_file, mm_per_unit, unit_word};
 use crate::lang::Lang;
 
 /// What `planCopy` returns.
@@ -118,8 +118,8 @@ pub fn plan_copy(doc: &Doc, src: &XSource, which: Which<'_>, lang: &Lang) -> Res
         (Some(a), Some(b)) if a != b => lang.t(
             "blockcopy.units",
             &[
-                ("from", su.map(js::to_js_string).unwrap_or_default()),
-                ("to", du.as_ref().map(js::to_js_string).unwrap_or_default()),
+                ("from", unit_word(lang, &su.map(js::to_js_string).unwrap_or_default())),
+                ("to", unit_word(lang, &du.as_ref().map(js::to_js_string).unwrap_or_default())),
                 ("scale", js::num_to_string(js::str_to_number(&js::to_exponential(scale, 5)))),
             ],
         ),

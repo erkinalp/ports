@@ -318,6 +318,76 @@ pub fn balanced(text: &str) -> bool {
     }
 }
 
+/// What [`balanced`] looks at, kept while a form is typed line after line, so that a long one is not read again at
+/// every line.
+#[derive(Debug, Default)]
+pub struct Balance {
+    depth: usize,
+    /// a ")" with nothing open: an error the reader gives at once, so the text is complete
+    stray: bool,
+    /// a "'" still waiting for its form
+    quote: bool,
+    lex: Lex,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+enum Lex {
+    #[default]
+    Code,
+    /// after ";", which "|" turns into a block comment
+    Semi,
+    Line,
+    Block {
+        bar: bool,
+    },
+    Str {
+        escaped: bool,
+    },
+}
+
+impl Balance {
+    /// Take in more text.
+    pub fn feed(&mut self, text: &str) {
+        for c in text.encode_utf16() {
+            self.lex = match self.lex {
+                Lex::Str { escaped: false } if c == 0x22 => Lex::Code,
+                Lex::Str { escaped } => Lex::Str { escaped: !escaped && c == 0x5C },
+                Lex::Block { bar: true } if c == 0x3B => Lex::Code,
+                Lex::Block { .. } => Lex::Block { bar: c == 0x7C },
+                Lex::Semi if c == 0x7C => Lex::Block { bar: false },
+                Lex::Semi | Lex::Line if c != 0x0A => Lex::Line,
+                Lex::Semi | Lex::Line => Lex::Code,
+                Lex::Code => self.code(c),
+            };
+        }
+    }
+
+    fn code(&mut self, c: u16) -> Lex {
+        if c == 0x3B {
+            return Lex::Semi;
+        }
+        if !is_ws(c) {
+            self.quote = c == 0x27;
+        }
+        match c {
+            0x22 => return Lex::Str { escaped: false },
+            0x28 => self.depth = self.depth.saturating_add(1),
+            0x29 => match self.depth.checked_sub(1) {
+                Some(d) => self.depth = d,
+                None => self.stray = true,
+            },
+            _ => {}
+        }
+        Lex::Code
+    }
+
+    /// Whether nothing is left open. [`balanced`] can still say no (a ")" in the wrong place), and then no further text
+    /// will make it say yes.
+    pub fn closed(&self) -> bool {
+        self.stray || (self.depth == 0 && !self.quote && !matches!(self.lex, Lex::Str { .. }))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -325,6 +395,36 @@ mod tests {
     fn read(s: &str) -> R<Vec<V>> {
         let mut syms = Syms::new();
         read_all(&lstr(s), &mut syms)
+    }
+
+    /// Fed piece by piece, [`Balance`] is closed wherever [`balanced`] says the text is complete, and where it is
+    /// closed but the reader still wants more, more text does not help.
+    #[test]
+    fn a_line_at_a_time_as_balanced_reads() {
+        let atoms = ["(", ")", "'", "\"", "\\", ";", "|", " ", "\n", "a", ".", "1"];
+        let mut seed = 7_u32;
+        let mut stuck = 0;
+        for _ in 0..20_000 {
+            let (mut text, mut b, mut dead) = (String::new(), Balance::default(), false);
+            for _ in 0..24 {
+                seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                let a = atoms[(seed >> 16) as usize % atoms.len()];
+                text.push_str(a);
+                b.feed(a);
+                let whole = balanced(&text);
+                if dead {
+                    assert!(!whole, "stuck, then complete: {text:?}");
+                } else if b.closed() && !whole {
+                    dead = true;
+                    stuck += 1;
+                } else if !b.closed() && whole {
+                    // only an error inside an open form reads as complete
+                    assert!(read(&text).is_err(), "{text:?}");
+                    break;
+                }
+            }
+        }
+        assert!(stuck > 0, "the odd case is in the sample");
     }
 
     #[test]

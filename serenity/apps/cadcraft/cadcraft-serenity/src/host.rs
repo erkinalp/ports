@@ -15,10 +15,10 @@ use std::rc::Rc;
 
 use cc_cad::Doc;
 
-/// The words the engine prints: 0.5's English catalog (the frozen file) with the 0.12.1, 0.14.0 and 0.14.2 additions this port grew
+/// The words the engine prints: 0.5's English catalog (the frozen file) with the 0.12.1, 0.14.0, 0.14.2 and 0.15.0 additions this port grew
 /// laid over it. The window is English-only (no language switch), and an empty catalog would print the key names.
 /// The catalogue the engine resolves labels against, assembled the way the app does it (0.5's `en.json` plus the
-/// 0.12.1, 0.14.0 and 0.14.2 overlays). Only the host's tests build an engine by hand; the window asks `catalog()` in the session, so a
+/// 0.12.1, 0.14.0, 0.14.2 and 0.15.0 overlays). Only the host's tests build an engine by hand; the window asks `catalog()` in the session, so a
 /// non-test build has no reader.
 #[cfg_attr(not(test), allow(dead_code))]
 fn serenity_lang() -> serde_json::Value {
@@ -28,6 +28,7 @@ fn serenity_lang() -> serde_json::Value {
         include_str!("../../../../assets/lang/cadcraft/0.12.1/en.json"),
         include_str!("../../../../assets/lang/cadcraft/0.14.0/en.json"),
         include_str!("../../../../assets/lang/cadcraft/0.14.2/en.json"),
+        include_str!("../../../../assets/lang/cadcraft/0.15.0/en.json"),
     ] {
         if let Ok(extra) = serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(later) {
             for (k, v) in extra {
@@ -115,6 +116,8 @@ pub struct Shared {
     /// `Some(multiple)` records what the command asked for, for the log line when the platform's picker is single-file
     /// (`SER146`).
     pub want_pick_pictures: Option<bool>,
+    /// the engine asked for SCRIPT's file (`Host::pick_text_file`): the window owns the picker
+    pub want_pick_script: bool,
     /// the clipboard every drawing in this window shares (`Host::clip_put` / `clip_get`, SER147): a copy in one tab is
     /// what another tab pastes. The engine keeps one of its own per drawing; this is the window's cross-drawing half.
     pub clip: Option<cc_engine::clip::Shared>,
@@ -182,6 +185,7 @@ impl Shared {
             want_sheet_set: false,
             want_pick_drawing: false,
             want_pick_pictures: None,
+            want_pick_script: false,
             clip: None,
             want_props: None,
             want_quick_props: false,
@@ -285,6 +289,15 @@ impl Host for WindowHost {
     /// session answers through `Engine::deliver_files` (`SER146`).
     fn pick_pictures(&mut self, multiple: bool) -> cc_engine::Pick<Vec<cc_engine::PickedFile>> {
         self.shared.borrow_mut().want_pick_pictures = Some(multiple);
+        cc_engine::Pick::Later
+    }
+
+    /// SCRIPT's file, queued like a drawing (the other askers of a text file have no picker here yet).
+    fn pick_text_file(&mut self, _title: &str, accept: &str) -> cc_engine::Pick<Option<cc_engine::PickedFile>> {
+        if accept != cc_engine::cmd::script::SCRIPT_ACCEPT {
+            return cc_engine::Pick::Unsupported;
+        }
+        self.shared.borrow_mut().want_pick_script = true;
         cc_engine::Pick::Later
     }
 

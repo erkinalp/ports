@@ -4,7 +4,7 @@
 #
 #   packaging/serenity/package.sh                     # build the target binary if needed, then package it
 #   NO_BUILD=1 packaging/serenity/package.sh          # package the binary already at BIN
-#   VERSION=0.8.2-rust.1 packaging/serenity/package.sh # name the artifact for a release (the tag is v0.8.2-rust.1)
+#   VERSION=0.8.2 packaging/serenity/package.sh # name the artifact for a release (the tag is v0.8.2)
 #   BIN=/path/to/cadcraft-serenity packaging/serenity/package.sh
 #
 # What lands in dist/:

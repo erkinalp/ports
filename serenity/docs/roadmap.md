@@ -1,6 +1,6 @@
 # Roadmap: CadCraft in Rust
 
-Last updated 2026-12-13 · Change: the 0.14.2 forward-port (FP142, a patch release). Before that, 2026-12-11: the 0.14.0 forward-port (FP14) and the PRO-cad1 layout in every app (FP14.96); the tree moved to `getcadcraft/ports` (REPO.1–REPO.11). Before that, 2026-10-27: web speed profiled and fixed (M15.3: the web allocator); DXF 2000 save speed measured again (S.5); all eight engines at parity; PartCraft and DetailCraft views; wasm threads measured and not shipped (M15.1).
+Last updated 2026-12-16 · Change: the 0.15.0 forward-port (FP15, chosen slices). Before that, 2026-12-13: the 0.14.2 forward-port (FP142). Before that, 2026-12-11: the 0.14.0 forward-port (FP14) and the PRO-cad1 layout in every app (FP14.96); the tree moved to `getcadcraft/ports` (REPO.1–REPO.11). Before that, 2026-10-27: web speed profiled and fixed (M15.3: the web allocator); DXF 2000 save speed measured again (S.5); all eight engines at parity; PartCraft and DetailCraft views; wasm threads measured and not shipped (M15.1).
 
 | Date | Change |
 |---|---|
@@ -14,6 +14,7 @@ Last updated 2026-12-13 · Change: the 0.14.2 forward-port (FP142, a patch relea
 | 2026-10-17 | M9+ engines at parity (TakeoffCraft, MarkupCraft, BimCraft, CivilCraft, DetailCraft, PartCraft without its rebuild kernel); app views for ModelCraft, BimCraft, PDF sheets with MarkupCraft and TakeoffCraft, CivilCraft. |
 | 2026-12-11 | FP14: the 0.14.0 forward-port (chosen slices; `docs/forward-port-0.14.0.md`). The tree moved to `getcadcraft/ports` (REPO.1–REPO.11). FP14.96: the PRO-cad1 layout in every app. |
 | 2026-12-13 | FP142: the 0.14.2 forward-port (hole notes, UNITS, Report a problem, the new strings; `docs/forward-port-0.14.2.md`). |
+| 2026-12-16 | FP15: the 0.15.0 forward-port (chosen slices; `docs/forward-port-0.15.0.md`). |
 
 Speed decides. Every milestone is measured against the CadCraft 0.5 JavaScript build (reference:
 `getcadcraft.com/public_html/assets/apps/<app>/dev/`, `lib/{dwg,ifc,skp,shapes}`, `docs/apps/*.md`) with

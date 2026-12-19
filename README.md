@@ -2,9 +2,9 @@
 
 [CadCraft](https://getcadcraft.com) on platforms the main apps do not reach. One directory per platform.
 
-| Platform | Directory | State (2026-12-11) |
+| Platform | Directory | Version and state (2026-12-16) |
 |---|---|---|
-| [SerenityOS](https://serenityos.org) | [`serenity/`](serenity/) | CadCraft Studio's start screen and all eight apps run as one native program. CadCraft carries chosen parts of 0.14.0 and 0.14.2; the other seven apps are at the level they were ported at. Test builds only: no release has been published. |
+| [SerenityOS](https://serenityos.org) | [`serenity/`](serenity/) | CadCraft Studio's start screen and all eight apps run as one native program. **0.15.0** ([release notes](serenity/README.md#release-notes)). CadCraft carries chosen parts of 0.14.0, 0.14.2 and 0.15.0; the other seven apps are at the level they were ported at. Test builds only: no package has been published. |
 
 Inside a platform's directory is the code people clone to build and run:
 

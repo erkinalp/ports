@@ -283,6 +283,7 @@ mod host {
             "cuix" => ("CUIx", ".cuix"),
             "icon" => ("Icons", ".png,.svg"),
             "lisp" => ("LISP", ".lsp,.dcl,.fas,.vlx,.arx,.crx,.dbx,.dvb,.craft,.lua"),
+            "script" => ("Scripts", ".scr,.txt"),
             "ground" => ("Survey files", ".csv,.txt,.xyz,.pnezd,.dxf,.dwg,.las,.laz,.tif,.tiff,.asc"),
             "cloud" => ("Point clouds", ".las,.laz,.xyz,.pts"),
             "gis" => (
@@ -348,11 +349,19 @@ mod host {
         }
     }
 
+    /// The window size asked for when `--size` is not given; the shim clamps it to the desktop (tools/port/gui-shim/ccgui.cpp).
+    const DEFAULT_WINDOW: (usize, usize) = (4096, 2304);
+
     pub fn run() -> i32 {
         let args: Vec<String> = std::env::args().skip(1).collect();
         let (w, h) = arg(&args, "--size")
             .and_then(|s| s.split_once('x').and_then(|(a, b)| Some((a.parse::<usize>().ok()?, b.parse::<usize>().ok()?))))
             .unwrap_or((1024, 640));
+        // The window asks for more than any desktop has when `--size` is not given: the shim never gives more than the
+        // desktop (less room for the taskbar and a margin), so the window starts as large as the screen allows and the
+        // "Limited drawing area" question is not asked of a window that could have been bigger (SP.15). The interface
+        // itself starts at the size above and follows the window's real size on its first paint.
+        let (win_w, win_h) = if arg(&args, "--size").is_some() { (w, h) } else { DEFAULT_WINDOW };
         // without multisampling when the driver has none (softpipe); the lighter face shader is a choice (CC_3D_LITE=0..3)
         cc_render::mesh3d::set_lite(std::env::var("CC_3D_LITE").ok().and_then(|v| v.parse().ok()).unwrap_or(0));
 
@@ -442,6 +451,6 @@ mod host {
             mods_sent: egui::Modifiers::NONE,
         };
         ffi::set_extended_keys(true);
-        ffi::run_app(host, "CadCraft", w as i32, h as i32)
+        ffi::run_app(host, "CadCraft", win_w as i32, win_h as i32)
     }
 }

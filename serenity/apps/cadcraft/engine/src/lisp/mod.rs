@@ -88,6 +88,8 @@ pub struct LispSession {
     sh: Weak<Shared>,
     /// the "(…" being typed over several lines (appload.js `pending`)
     pub pending: RefCell<String>,
+    /// what of `pending` is still open, and whether the reader has said no more text will close it
+    typed: RefCell<(cc_lisp::reader::Balance, bool)>,
 }
 
 impl std::fmt::Debug for LispSession {
@@ -117,6 +119,7 @@ impl LispSession {
                 stopped: Rc::new(Cell::new(false)),
                 sh,
                 pending: RefCell::new(String::new()),
+                typed: RefCell::default(),
             }
         });
         c.st().lisp = Some(Rc::clone(&s));
@@ -545,12 +548,25 @@ impl crate::engine::Engine {
         }
         let job = {
             let mut p = session.pending.borrow_mut();
-            if !p.is_empty() {
+            let mut typed = session.typed.borrow_mut();
+            let (open, stuck) = &mut *typed;
+            if p.is_empty() {
+                (*open, *stuck) = Default::default();
+            } else {
                 p.push('\n');
+                open.feed("\n");
             }
-            p.push_str(text);
+            // without the first line's leading space, so that looking for its "!" costs nothing on later lines
+            let more = if p.is_empty() { t } else { text };
+            p.push_str(more);
+            open.feed(more);
             let bang = cc_cad::js::trim_start(&p).starts_with('!');
-            if !cc_lisp::reader::balanced(&p) && !bang {
+            // A short text is read whole, as the reference does (its errors show at once). A long one only when it
+            // closes: reading it at every line of a script takes hours.
+            let whole = p.len() <= 1024 || (open.closed() && !*stuck);
+            let complete = whole && cc_lisp::reader::balanced(&p);
+            *stuck |= open.closed() && !complete;
+            if !complete && !bang {
                 drop(p);
                 self.sh.host.borrow_mut().prompt("(_>");
                 return true;

@@ -365,12 +365,14 @@ pub fn set_field(app: &mut UiApp, key: &str, raw: &str) -> Result<(), String> {
 }
 
 /// The units the panel offers (props.js unitsSelect).
-const UNITS: [&str; 6] = ["", "millimeters", "centimeters", "meters", "inches", "feet"];
+const UNITS: [&str; 7] = ["", "millimeters", "centimeters", "meters", "inches", "feet", "ussurveyfeet"];
 
 /// props.js unitsSelect's change: model3d.js setUnits, the status line, and the note about the scaled 3D model.
 pub fn set_units(app: &mut UiApp, units: &str) -> Result<(), String> {
     if !UNITS.contains(&units) {
-        return Err(format!("props.units: {units} is not one of the drawing units (\"\", millimeters, centimeters, meters, inches, feet)"));
+        return Err(format!(
+            "props.units: {units} is not one of the drawing units (\"\", millimeters, centimeters, meters, inches, feet, ussurveyfeet)"
+        ));
     }
     let l = lang();
     let ed = app.editor.as_mut().ok_or("props.units: no drawing is open for editing")?;
@@ -1303,9 +1305,7 @@ fn body(app: &mut UiApp, ui: &mut egui::Ui, asks: &mut Asks) {
             }
         }
         if gkey == "all" {
-            let parts: Vec<String> =
-                groups.iter().filter(|g| g.key != "all").map(|g| format!("{} {}", g.ids.len(), g.label.to_lowercase())).collect();
-            ui.label(RichText::new(parts.join(", ")).small().color(t.text_dim));
+            ui.label(RichText::new(cc_engine::props::type_counts(&groups, &l)).small().color(t.text_dim));
         }
     });
 }

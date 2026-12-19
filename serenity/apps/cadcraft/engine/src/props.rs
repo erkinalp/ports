@@ -1637,6 +1637,16 @@ pub fn group_label(g: &Group, lang: &Lang) -> String {
     }
 }
 
+/// props.js `totalsSection`: the objects of a mixed selection by type, "2 lines, 1 circle" (the "all" group is not one).
+/// The type's own plural forms (`type.<key>.n`) where the catalog has them, else "{n} name".
+pub fn type_counts(groups: &[Group], lang: &Lang) -> String {
+    let one = |g: &Group| {
+        let key = format!("type.{}.n", g.key);
+        if lang.has(&key) { lang.t(&key, &[("n", g.ids.len().to_string())]) } else { format!("{} {}", g.ids.len(), g.label.to_lowercase()) }
+    };
+    groups.iter().filter(|g| g.key != "all").map(one).collect::<Vec<_>>().join(", ")
+}
+
 /// propdefs.js `defsFor(key, ents, ctx)`: the descriptors a group shows, in section order.
 pub fn defs_for(key: &str, c: &PCtx) -> Vec<Def> {
     let types: Vec<&str> = {
@@ -1802,6 +1812,7 @@ pub fn mm_per_unit(c: &ReadCtx) -> Option<f64> {
         "miles" => Some(1_609_344.0),
         "yards" => Some(914.4),
         "microns" => Some(0.001),
+        "ussurveyfeet" => Some(1_200_000.0 / 3937.0),
         _ => None,
     };
     if v.is_some() {

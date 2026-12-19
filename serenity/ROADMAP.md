@@ -901,6 +901,14 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.partcraft.3: PartCraft's size boxes and part units — `typed-size.js` (the recursive-descent size reader and `isFormula`), `display-units.js`'s formatters and shop figures, `drawing-units.js` (units objects, figures, tolerances) and `part-units.js` (show / read / label, the last unit) in `cc-part`; `part.sizeUnits` in the file, no version bump. 12 tests.
 - 2026-12-14 FP14.partcraft.2: PartCraft configuration rules (`config-rules.js`) in `cc_part::config_rules` — read/write, broken rules, one-pass checkRules with sets, off and conflicts, settle, followRules, ruleStates, range/oneOf expressions — with `expr.js` 0.14's `and` / `or` / `not` and the part file's `rules` key; 5 rules tests and the expression test from `test-config-rules.mjs`; the 74 `rules.*` catalog strings.
 - 2026-12-14 FP14.partcraft.1: PartCraft's 0.14.0 forward-port begins (plan doc `docs/forward-port-partcraft-0.14.md`). The one table of units every app uses (`unit-table.js`: 69 units, exact fractions, marks, parse / format / convert, $INSUNITS) and the unit preference (`unit-prefs.js`: on / star, choices, default) are in `cc-part` with 12 ported tests; 700 generated parse and format cases match the JS module run under Node.
+- 2026-12-16 FP15.93: versions and tags are the plain number (0.15.0), with no `-rust` suffix.
+- 2026-12-16 FP15.92: the READMEs give the version (0.15.0) and carry release notes.
+- 2026-12-16 FP15: the 0.15.0 forward-port, chosen slices of a minor release (`docs/forward-port-0.15.0.md`). The new
+strings (FP15.1); LAYMCH and COPYTOLAYER (FP15.10), LAYDUP (FP15.11), CHPROP and CHANGE (FP15.12), MOCORO (FP15.13);
+US survey feet (FP15.20, in Studio FP15.23), SCRIPT (FP15.21), BESTFIT (FP15.22); QR timing squares (FP15.30),
+"2 lines" (FP15.31), plain alias lists (FP15.32). Version 0.15.0 (FP15.90). The three slices were merged as REPO.14. After an independent read: SCRIPT wired into the
+app windows (FP15.40), undo past 500 steps (FP15.41), long scripts read in one pass (FP15.42), UNDO inside a script
+stops at its start (FP15.43). Docs: FP15.91.
 - 2026-12-14 REPO.13: the print job crate's folder is `lib/print` (was `lib/cc-print`), like every other folder under
 `lib/`; the package is still `cc-print`.
 - 2026-12-14 SER252: after the merge of the Print dialog (SER251, pull request 1), two things measured on it and fixed.

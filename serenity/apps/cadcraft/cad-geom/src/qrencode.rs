@@ -265,7 +265,8 @@ pub fn frame(v: usize) -> Frame {
             }
         }
     }
-    for i in 0..9 {
+    // (8, 6) and (6, 8) belong to the timing patterns and stay as drawn there
+    for i in (0..9).filter(|i| *i != 6) {
         f.set(8, i, false);
         f.set(i, 8, false);
     }
@@ -571,7 +572,7 @@ pub fn encode_qr(text: &str, ecc: Ecc, version: usize) -> Result<Code, usize> {
 
 #[cfg(test)]
 mod tests {
-    //! Expected values: the reference's `qr-encode.js` run under Node (CadCraft 0.14.0); the grids are its `modules`
+    //! Expected values: the reference's `qr-encode.js` run under Node (CadCraft 0.15.0); the grids are its `modules`
     //! packed four squares to a hex digit, row by row. The reference's `bin/test-qr-encode.mjs` is not in the release.
     use super::*;
 
@@ -641,7 +642,7 @@ mod tests {
         let f = frame(7);
         assert_eq!(
             (f.n, f.m.iter().map(|c| usize::from(*c)).sum::<usize>(), f.func.iter().map(|c| usize::from(*c)).sum::<usize>()),
-            (45, 224, 457)
+            (45, 226, 457)
         );
         let cells = data_order(f.n, &f.func);
         assert_eq!(cells.len(), 1568, "196 codewords of 8 bits");
@@ -649,7 +650,7 @@ mod tests {
         let f1 = frame(1);
         assert_eq!(
             (f1.n, f1.m.iter().map(|c| usize::from(*c)).sum::<usize>(), f1.func.iter().map(|c| usize::from(*c)).sum::<usize>()),
-            (21, 104, 233)
+            (21, 106, 233)
         );
         assert_eq!(data_order(f1.n, &f1.func).len(), 208);
         assert_eq!(frame(0).n, 0);
@@ -672,54 +673,54 @@ mod tests {
         check(
             "HELLO",
             Ecc::M,
-            (1, 21, 4, 5, 328, 113),
-            "fed3fc13506e9ebb7525dba8aec15907f8afe01f0089f7c8e5cbecace5c88d02e4e300772ffb31504322ba93add0c2ee9cf1048c0fe8fa8",
+            (1, 21, 4, 5, 332, 114),
+            "fed3fc13506e9ebb7525dba8aec15907faafe01f008bf7c8e5cbecace5c88d02e4e300772ffb31504322ba93add0c2ee9cf1048c0fe8fa8",
         );
         check(
             "https://getcadcraft.com",
             Ecc::M,
-            (2, 25, 2, 23, 443, 163),
-            "fe10bfc117d06eae4bb75ee5dbab2aec179907f8aafe010000bc0dbe6e5a48afc9ff7c880e14eef6bc8b06aaad75f763a7718b57fa0056c63f91aaf05d51abacffbdd6237eeaec1b046779feb85f8",
+            (2, 25, 2, 23, 453, 164),
+            "fe10bfc117d06eae4bb75ee5dbab2aec179907faaafe010000be0dbe6e5a48afc9ff7c880e14eef6bc8b06aaad75f763a7718b57fa0056c63f91aaf05d51abacffbdd6237eeaec1b046779feb85f8",
         );
         check(
             "https://getcadcraft.com",
             Ecc::H,
-            (3, 29, 6, 23, 526, 219),
-            "fe7cfbfc12dc906eb2aebb7526a5dba5032ec12d0507f8aaafe00f4e00190990612583af8fa739c84833b19bfb66e50c2351569eebed2a862a5f63344d55a575c436f07423f8b01d7c652dfa804b2473fb9f6a904b5f1aba951f9dd7260bae8ad37f047989dfe0fff80",
+            (3, 29, 6, 23, 514, 220),
+            "fe7cfbfc12dc906eb2aebb7526a5dba5032ec12d0507faaaafe00f4e001b0990612583af8fa739c84833b19bfb66e50c2351569eebed2a862a5f63344d55a575c436f07423f8b01d7c652dfa804b2473fb9f6a904b5f1aba951f9dd7260bae8ad37f047989dfe0fff80",
         );
         // text that is not ASCII goes in as UTF-8 (22 bytes here)
         check(
             "ünïcödé ✓ 日本",
             Ecc::H,
-            (3, 29, 3, 22, 590, 206),
-            "fe2febfc13ced06e8d2abb74efe5dbacd5aec10d8507f8aaafe0193f0031ce968720a033429ada2b80c07aeaba7d257a7ff02ab8521f08b8112b13e88e034c830667fb0d1a72eecc57f00eff8060f47ffa8b6a70491d15ba4d0f95d69f1daebc8133046022efe7ce310",
+            (3, 29, 3, 22, 581, 207),
+            "fe2febfc13ced06e8d2abb74efe5dbacd5aec10d8507faaaafe0193f0033ce968720a033429ada2b80c07aeaba7d257a7ff02ab8521f08b8112b13e88e034c830667fb0d1a72eecc57f00eff8060f47ffa8b6a70491d15ba4d0f95d69f1daebc8133046022efe7ce310",
         );
         check(
             "",
             Ecc::M,
-            (1, 21, 3, 0, 322, 116),
-            "feebfc17d06e88bb7515dba22ec10107f8afe01800b5625d0249369be5d91838e14f806297fb9ad05bc8ba324dd724aebd3904359fe9940",
+            (1, 21, 3, 0, 316, 116),
+            "feebfc17d06e88bb7515dba22ec10107faafe01800b7625d0249369be5d91838e14f806297fb9ad05bc8ba324dd724aebd3904359fe9940",
         );
         // two block sizes and interleaving (version 6, level L)
         check(
             &"0123456789".repeat(12),
             Ecc::L,
-            (6, 41, 2, 120, 903, 435),
-            "fe4217a13fc168c71c506e9aa7ca6bb7502d0bd5dba57d3e52ec16c1249107f8aaaaaafe0001583500f9ece85ed55a1b0bd09470c5d0bd06d59897a17407f73e85ed7ccf6a9f2946f806b06b0468962f42b09605e85ed7644d0bd0946198729f3bcf0871c71824309685ed7eef1cbd0944ff6092497418216b06323e34e85ed70a1f29f29647fbc9249c5d34b5835312e83e85ed644a48bd0946ed06b06b2d72160d60f28385e85eff807d29f2c67fa06b06eb504b42f4113ba89285efe5d41dbd0e86ea718358b90521492782feb4e85e5e0",
+            (6, 41, 2, 120, 897, 436),
+            "fe4217a13fc168c71c506e9aa7ca6bb7502d0bd5dba57d3e52ec16c1249107faaaaaaafe0001583500fbece85ed55a1b0bd09470c5d0bd06d59897a17407f73e85ed7ccf6a9f2946f806b06b0468962f42b09605e85ed7644d0bd0946198729f3bcf0871c71824309685ed7eef1cbd0944ff6092497418216b06323e34e85ed70a1f29f29647fbc9249c5d34b5835312e83e85ed644a48bd0946ed06b06b2d72160d60f28385e85eff807d29f2c67fa06b06eb504b42f4113ba89285efe5d41dbd0e86ea718358b90521492782feb4e85e5e0",
         );
         // version bits (from version 7) and mixed blocks: 100 bytes at level Q is version 8
         check(
             &"x".repeat(100),
             Ecc::Q,
-            (8, 49, 0, 100, 1250, 634),
-            "fe92c1b6e8bfc176a061dfd06eb0bb08446bb757ad688825dba92c3f6ec2ec104b11ddd107f8aaaaaaaafe01b6647cef006917f7faab2fca70bc88080b7f8d70d13130edb5e1f7ddfd2bafc809bbb3c605a0898880b7587d2511130f0bef4f755fd232fa8e999b3c62766c99980b46856a508930f0a56af7ddfd2b2fd8e13bb3c06ded8d4880b47e529fd113ef11549c4ddf128afd8eabbaad845edb1088474fe528fb117ef2254975ddd728e7d8b7bba94185ed88888a35584b1a9115af7bd09b2edd722ea5c3f33a9468f636bcc8a34d9485ad515af98d6c09ddd728e9f5a3bba94103cdeb888a351cdf391115aee1a64d999d72e2e1ebfffafc0048911aa8c77fb287a9992af0478a45ddf12bafb0ffbbbfc5d28d6d88877eeb2a4a1116ef056ba79dde22fe7b0d1bba458",
+            (8, 49, 0, 100, 1241, 635),
+            "fe92c1b6e8bfc176a061dfd06eb0bb08446bb757ad688825dba92c3f6ec2ec104b11ddd107faaaaaaaaafe01b6647cef006b17f7faab2fca70bc88080b7f8d70d13130edb5e1f7ddfd2bafc809bbb3c605a0898880b7587d2511130f0bef4f755fd232fa8e999b3c62766c99980b46856a508930f0a56af7ddfd2b2fd8e13bb3c06ded8d4880b47e529fd113ef11549c4ddf128afd8eabbaad845edb1088474fe528fb117ef2254975ddd728e7d8b7bba94185ed88888a35584b1a9115af7bd09b2edd722ea5c3f33a9468f636bcc8a34d9485ad515af98d6c09ddd728e9f5a3bba94103cdeb888a351cdf391115aee1a64d999d72e2e1ebfffafc0048911aa8c77fb287a9992af0478a45ddf12bafb0ffbbbfc5d28d6d88877eeb2a4a1116ef056ba79dde22fe7b0d1bba458",
         );
         // the most this encoder holds: 271 bytes at level L, version 10 (a 16-bit count)
         check(
             &"a".repeat(271),
             Ecc::L,
-            (10, 57, 1, 271, 1312, 976),
-            "fe8cccaaaaaf3fc17888911112906e8eeefdddddcbb741999aaaaaa5dbac4ccfeaaa92ec15488b11111107f8aaaaaaaaaafe01e888c5111000e4c3337eaaab79bacd998aaaaaa86ecfbbaf777736b1368889111101aaaab334aaaab2dc835998aaaaaa87399bbaf777736aea28889111101a269b334aaaab2dd891998aaaaaa841f5bbaf777736ae948889111101a1e27334aaaab2db8dc998aaaaaa865c1bbaf777736b4100889111101b9bfb334aaaab2c7c94998aaaaaa857ffbbbff7773ebb13088c511111a7ab1336aaaabade47499b1aaaa444fff3baff7777eb3bc8880511134a0e2f3376aaab75f071999aaaaa2868803ba2f7776aac0c0880511134ac3053376aaab75f079999aaaaa2835d13ba2f7776ae1280880511134abbcd3376aaab758667999aaaaa2852b3bba2f7776aa2104880511134af6e13376aaab75e83c999aaaaa2869a13ba2f7776abf214880511134a03b1337eaaabfd80479991aaaac47f853baaf7776ab0580884511111aba19333eaaabfddd1b9994aaaa442eb6bbbaf7772af053488a91112a8febd333caaabdc8",
+            (10, 57, 1, 271, 1313, 977),
+            "fe8cccaaaaaf3fc17888911112906e8eeefdddddcbb741999aaaaaa5dbac4ccfeaaa92ec15488b11111107faaaaaaaaaaafe01e888c5111000e6c3337eaaab79bacd998aaaaaa86ecfbbaf777736b1368889111101aaaab334aaaab2dc835998aaaaaa87399bbaf777736aea28889111101a269b334aaaab2dd891998aaaaaa841f5bbaf777736ae948889111101a1e27334aaaab2db8dc998aaaaaa865c1bbaf777736b4100889111101b9bfb334aaaab2c7c94998aaaaaa857ffbbbff7773ebb13088c511111a7ab1336aaaabade47499b1aaaa444fff3baff7777eb3bc8880511134a0e2f3376aaab75f071999aaaaa2868803ba2f7776aac0c0880511134ac3053376aaab75f079999aaaaa2835d13ba2f7776ae1280880511134abbcd3376aaab758667999aaaaa2852b3bba2f7776aa2104880511134af6e13376aaab75e83c999aaaaa2869a13ba2f7776abf214880511134a03b1337eaaabfd80479991aaaac47f853baaf7776ab0580884511111aba19333eaaabfddd1b9994aaaa442eb6bbbaf7772af053488a91112a8febd333caaabdc8",
         );
     }
 
@@ -736,7 +737,7 @@ mod tests {
         assert_eq!((c.version, c.size, c.mask), (3, 29, 6));
         assert_eq!(
             hex(&c.modules),
-            "fea773fc15f9506eb382bb746665dbac50aec1170507f8aaafe0004f009d8f94bf84911a73a49f45b956bce87de66fca142e75782d663494dd1436f94bf462c35337dbbbd3f2cb0a2c2bc2fd807a6c53fb362b90539512baa5dfbdd4554c2e8c2cbf04d21b9fedef7a0"
+            "fea773fc15f9506eb382bb746665dbac50aec1170507faaaafe0004f009f8f94bf84911a73a49f45b956bce87de66fca142e75782d663494dd1436f94bf462c35337dbbbd3f2cb0a2c2bc2fd807a6c53fb362b90539512baa5dfbdd4554c2e8c2cbf04d21b9fedef7a0"
         );
     }
 

@@ -1976,6 +1976,7 @@ fn unit_code(u: Ov) -> i64 {
         "microinches" => 8,
         "mils" => 9,
         "yards" => 10,
+        "ussurveyfeet" => 21,
         _ => 0,
     }
 }

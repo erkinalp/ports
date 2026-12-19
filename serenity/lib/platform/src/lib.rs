@@ -211,9 +211,14 @@ pub fn create_dir(path: &str) -> Result<()> {
     imp::create_dir(path)
 }
 
+/// True when `path` is a folder, or a link that leads to one (`metadata` itself never follows a link).
+fn is_dir_following_links(path: &str) -> bool {
+    metadata(path).is_ok_and(|m| m.is_dir) || (metadata(path).is_ok_and(|m| m.is_symlink) && read_dir(path).is_ok())
+}
+
 /// `create_dir` for every missing component of `path`.
 pub fn create_dir_all(path: &str) -> Result<()> {
-    if metadata(path).is_ok_and(|m| m.is_dir) {
+    if is_dir_following_links(path) {
         return Ok(());
     }
     // Keep the path absolute: without this the first component of "/tmp/x" would build "tmp/x"
@@ -232,6 +237,8 @@ pub fn create_dir_all(path: &str) -> Result<()> {
         prefix.push_str(part);
         match metadata(&prefix) {
             Ok(m) if m.is_dir => {}
+            // A link to a folder is a folder (macOS: "/tmp" is a link to "/private/tmp"); `metadata` does not follow links.
+            Ok(m) if m.is_symlink && is_dir_following_links(&prefix) => {}
             Ok(_) => return Err(Error::new(None, "not a directory")),
             Err(_) => create_dir(&prefix)?,
         }
@@ -295,6 +302,21 @@ mod tests {
         assert_eq!(read_dir(&dir).expect("readdir").len(), 1);
         remove_file(&std::format!("{dir}/b.txt")).expect("unlink");
         assert!(read(&path).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_to_a_folder_counts_as_a_folder() {
+        // macOS: "/tmp" is a link to "/private/tmp"; create_dir_all under it must work.
+        let stamp = unix_ms();
+        let real = std::format!("/tmp/cc-platform-real-{stamp}");
+        let link = std::format!("/tmp/cc-platform-link-{stamp}");
+        create_dir_all(&real).expect("mkdir");
+        std::os::unix::fs::symlink(&real, &link).expect("link");
+        create_dir_all(&std::format!("{link}/sub/deeper")).expect("mkdir under a link");
+        assert!(metadata(&std::format!("{real}/sub/deeper")).expect("stat").is_dir);
+        let _ = std::fs::remove_dir_all(&real);
+        let _ = std::fs::remove_file(&link);
     }
 
     #[test]

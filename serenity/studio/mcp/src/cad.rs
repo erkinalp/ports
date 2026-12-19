@@ -86,6 +86,7 @@ fn unit_mm(u: &str) -> Option<f64> {
         "kilometers" => 1e6,
         "inches" | "in" => 25.4,
         "feet" => 304.8,
+        "ussurveyfeet" => 1_200_000.0 / 3937.0,
         "yards" => 914.4,
         "miles" => 1_609_344.0,
         "microinches" => 25.4e-6,
@@ -97,7 +98,7 @@ fn meta_units(doc: &Doc) -> &str {
     doc.meta.get("units").and_then(Value::as_str).unwrap_or("")
 }
 fn is_imperial(doc: &Doc) -> bool {
-    matches!(meta_units(doc), "inches" | "feet" | "yards" | "miles" | "microinches" | "mils")
+    matches!(meta_units(doc), "inches" | "feet" | "ussurveyfeet" | "yards" | "miles" | "microinches" | "mils")
 }
 /// `Number(n.toPrecision(6)).toString()`.
 fn fmt_n(n: f64) -> String {
@@ -325,6 +326,7 @@ pub fn loose_faces_note(doc: &Doc, model3d: Option<&str>) -> Option<Vec<String>>
         "kilometers" => 1000.0,
         "inches" => 0.0254,
         "feet" => 0.3048,
+        "ussurveyfeet" => 1200.0 / 3937.0,
         "yards" => 0.9144,
         "miles" => 1609.344,
         "microinches" => 2.54e-8,
@@ -1015,7 +1017,7 @@ pub fn run_input(eng: &mut Engine, input: &Value, select: Option<&[u64]>, label:
         eng.host_mut().set_selection(&ok);
     }
     let before = snapshot(&eng.doc());
-    let mark = eng.doc().mark();
+    let mark = eng.doc_mut().hold();
     let mut error: Option<String> = None;
     for raw in &lines {
         if let Some(e) = feed(eng, &st, raw) {
@@ -1042,7 +1044,11 @@ pub fn run_input(eng: &mut Engine, input: &Value, select: Option<&[u64]>, label:
     }
     let joined = crate::json::slice16(&uniq.join(", "), 60);
     let what = label.map(str::to_string).unwrap_or(if joined.is_empty() { "command".into() } else { joined });
-    eng.doc_mut().squash(mark, &format!("{prefix}{what}"));
+    {
+        let mut d = eng.doc_mut();
+        d.squash(mark, &format!("{prefix}{what}"));
+        d.release();
+    }
     let after = snapshot(&eng.doc());
     let before_map: HashMap<u64, &Entity> = before.iter().map(|(k, v)| (*k, v)).collect();
     let after_ids: std::collections::HashSet<u64> = after.iter().map(|(k, _)| *k).collect();
@@ -1061,7 +1067,7 @@ pub fn run_input(eng: &mut Engine, input: &Value, select: Option<&[u64]>, label:
     }
     let undo = {
         let d = eng.doc();
-        if d.undo_stack.len() > mark { d.undo_stack.last().map(|s| Value::String(s.label.clone())) } else { None }
+        if d.mark() > mark { d.undo_stack.last().map(|s| Value::String(s.label.clone())) } else { None }
     };
     // give the window its host back
     if let Some(h) = inner.borrow_mut().take() {
@@ -1084,7 +1090,7 @@ pub fn run_lisp(eng: &mut Engine, text: &str, prefix: &str) -> Value {
     let st = std::rc::Rc::new(std::cell::RefCell::new(RecState::default()));
     *eng.host_mut() = Box::new(Rec { inner: inner.clone(), st: st.clone() });
     let before = snapshot(&eng.doc());
-    let mark = eng.doc().mark();
+    let mark = eng.doc_mut().hold();
     eng.lisp_load(vec![cc_engine::lisp::AppFile { name: "script.lsp".into(), text: text.to_string(), kind: "lsp".into() }], label);
     let mut waiting = Value::Null;
     if eng.busy() {
@@ -1093,7 +1099,11 @@ pub fn run_lisp(eng: &mut Engine, text: &str, prefix: &str) -> Value {
         waiting = json!({"command": eng.running(), "kind": kind.as_ref().map(kind_name), "prompt": prompt});
         eng.escape();
     }
-    eng.doc_mut().squash(mark, &format!("{prefix}{label}"));
+    {
+        let mut d = eng.doc_mut();
+        d.squash(mark, &format!("{prefix}{label}"));
+        d.release();
+    }
     let after = snapshot(&eng.doc());
     let before_map: HashMap<u64, &Entity> = before.iter().map(|(k, v)| (*k, v)).collect();
     let after_ids: std::collections::HashSet<u64> = after.iter().map(|(k, _)| *k).collect();
@@ -1112,7 +1122,7 @@ pub fn run_lisp(eng: &mut Engine, text: &str, prefix: &str) -> Value {
     }
     let undo = {
         let d = eng.doc();
-        if d.undo_stack.len() > mark { d.undo_stack.last().map(|s| Value::String(s.label.clone())) } else { None }
+        if d.mark() > mark { d.undo_stack.last().map(|s| Value::String(s.label.clone())) } else { None }
     };
     if let Some(h) = inner.borrow_mut().take() {
         *eng.host_mut() = h;

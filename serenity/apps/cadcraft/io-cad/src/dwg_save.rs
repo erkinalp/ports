@@ -30,7 +30,7 @@ pub fn dwg_version_key(v: &str) -> Option<&'static str> {
     DWG_VERSIONS.iter().find(|(k, c)| *k == s || *c == s).map(|(k, _)| *k)
 }
 
-const IMPERIAL: [&str; 6] = ["inches", "feet", "miles", "microinches", "mils", "yards"];
+const IMPERIAL: [&str; 7] = ["inches", "feet", "ussurveyfeet", "miles", "microinches", "mils", "yards"];
 
 /// The standard hatch patterns (hatch.js PATTERNS, metric): (name, [(angle°, x, y, dx, dy, dashes)]).
 #[rustfmt::skip]
@@ -1864,6 +1864,7 @@ fn unit_code(u: &str) -> i64 {
         "microinches" => 8,
         "mils" => 9,
         "yards" => 10,
+        "ussurveyfeet" => 21,
         _ => 0,
     }
 }

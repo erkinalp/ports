@@ -411,7 +411,7 @@ fn qrcode_places_a_code_as_a_block_of_hatches_with_its_recipe() {
             "Command: QRCODE",
             "The code needs some text.",
             "Level M, whole square 30, margin Yes, outline No, invert No; version 2, 25 × 25 squares, whole square 30",
-            "QR code placed: version 2, 25 × 25 squares, 163 rows of squares.",
+            "QR code placed: version 2, 25 × 25 squares, 164 rows of squares.",
         ]
     );
     let all = h.all();
@@ -426,7 +426,7 @@ fn qrcode_places_a_code_as_a_block_of_hatches_with_its_recipe() {
         )
     );
     let (base, ents) = block_of(&h, "*U1");
-    assert_eq!((base.x, base.y, ents.len()), (0.0, 0.0, 163));
+    assert_eq!((base.x, base.y, ents.len()), (0.0, 0.0, 164));
     // the block's first and last hatch, from the reference
     let loops = |e: &Entity| match &e.geo {
         Geo::Hatch(x) => (x.loops.clone(), x.solid),
@@ -459,7 +459,7 @@ fn qrcode_places_a_code_as_a_block_of_hatches_with_its_recipe() {
         20.90909090909091,
         3.636363636363636,
     ];
-    let (last, _) = loops(&ents[162]);
+    let (last, _) = loops(&ents[163]);
     for (got, want) in [(&first[0], &want_first), (&last[0], &want_last)] {
         assert_eq!(got.len(), want.len());
         for (g, w) in got.iter().zip(want.iter()) {
@@ -600,10 +600,10 @@ fn qrcode_gives_a_shared_code_its_own_block_and_refuses_a_locked_one() {
     }
     h.set_sel(&[1]);
     h.ty(&["QRCODE", "two", ""]);
-    assert_eq!(h.last(), "QR code changed: version 1, 21 × 21 squares, 118 rows of squares.");
+    assert_eq!(h.last(), "QR code changed: version 1, 21 × 21 squares, 119 rows of squares.");
     let got: Vec<(u64, String, f64)> = h.all().iter().map(|e| (e.id.unwrap_or(0), insert_of(e).0, insert_of(e).1)).collect();
     assert_eq!(got, [(1, "*U2".to_string(), 0.0), (2, "*U1".to_string(), 50.0)]);
-    assert_eq!(block_of(&h, "*U2").1.len(), 118);
+    assert_eq!(block_of(&h, "*U2").1.len(), 119);
     {
         let mut d = h.eng.doc_mut();
         let patch = json!({ "locked": true });

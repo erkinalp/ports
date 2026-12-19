@@ -1,4 +1,4 @@
-# Gaps against CadCraft 0.5, 0.12.1, 0.14.0 and 0.14.2
+# Gaps against CadCraft 0.5, 0.12.1, 0.14.0, 0.14.2 and 0.15.0
 
 > **Suite integration (2026-12-18).** `feat/fp-suite-0.14` merges all seven 0.14 forward-port branches; see
 > [suite-0.14.md](suite-0.14.md) for the merge resolution, renamed MarkupCraft/TakeoffCraft state, and the current
@@ -14,6 +14,22 @@
 > [forward-port-0.12.1.md](forward-port-0.12.1.md); what has landed is listed here. The 0.14.0 forward-port has its plan in
 > [forward-port-0.14.0.md](forward-port-0.14.0.md). The 0.14.2 forward-port (a patch release, a small plan) is in
 > [forward-port-0.14.2.md](forward-port-0.14.2.md), and its section comes first.
+
+## Against 0.15.0
+
+The plan is [forward-port-0.15.0.md](forward-port-0.15.0.md); its "Left for later" lists what was not brought over.
+What landed, and what each item leaves open:
+
+- **Layers and properties (FP15.10-13).** LAYMCH, COPYTOLAYER, LAYDUP, CHPROP, CHANGE and MOCORO are in the engine.
+  Not there: the Layers list's Move to layer dialog and object rows, the whole-group move used by add-ons, arithmetic
+  and unit suffixes in CHPROP's typed lengths, and MOCORO's constraint and alignment previews.
+- **US survey feet (FP15.20, FP15.23).** Kept in DXF and DWG; insert, attach and paste convert. Not there: the
+  reference's location data, typed marks such as "10 US ft" and a unit setting for new drawings.
+- **SCRIPT (FP15.21)** runs a `.scr` as one undo step. The SerenityOS window takes no dropped files, so a dropped `.scr` does not
+  run there; use SCRIPT. As in the reference,
+  a line that starts with `;` is not skipped as a comment.
+- **BESTFIT (FP15.22)** fits at the command line, without the reference's table of pairs.
+- **Aliases (FP15.32).** A dropped plain list is read; the alias editor has no Import or Export button.
 
 ## Against 0.14.2
 

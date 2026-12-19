@@ -804,9 +804,8 @@ pub fn close_block_edit(c: &Ctx, save: bool) -> Option<BlockEdit> {
         }
         d.squash(be.mark, "BEDIT");
     } else {
-        while d.undo_stack.len() > be.mark {
-            d.undo();
-        }
+        // no further than the steps still kept
+        while d.mark() > be.mark && d.undo().is_some() {}
         d.redo_stack.clear();
     }
     d.drop_space(be.space);

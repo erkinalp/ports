@@ -29,6 +29,7 @@
 #![allow(clippy::chunks_exact_to_as_chunks)]
 
 #[allow(unused_imports)]
+pub mod bestfit;
 pub mod blockmatch;
 pub mod blockparams;
 pub mod boxjoint;
@@ -49,6 +50,7 @@ pub mod geomclean;
 pub mod hatch;
 pub mod holenote;
 pub mod jsmath;
+pub mod layermove;
 pub mod leader;
 pub mod linetypes;
 pub mod linfile;

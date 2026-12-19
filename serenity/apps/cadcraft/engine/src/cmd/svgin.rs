@@ -40,6 +40,7 @@ pub fn mm_of(meta: &cc_cad::Obj) -> f64 {
         "miles" => Some(1_609_344.0),
         "yards" => Some(914.4),
         "microns" => Some(0.001),
+        "ussurveyfeet" => Some(1_200_000.0 / 3937.0),
         _ => None,
     };
     let lunits = cc_cad_geom::units::lunit_code(meta.get("lunits").map_or(2.0, cc_cad::js::to_number));

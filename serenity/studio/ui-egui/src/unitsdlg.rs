@@ -91,7 +91,8 @@ pub fn unit_id(name: &str) -> Option<&'static str> {
         "centimeters" | "centimetres" => Some("cm"),
         "meters" | "metres" => Some("m"),
         "inches" => Some("in"),
-        "feet" | "us survey feet" => Some("ft"),
+        "feet" => Some("ft"),
+        "ussurveyfeet" | "us survey feet" => Some("usft"),
         _ => None,
     }
 }
@@ -103,7 +104,8 @@ pub fn drawing_unit_name(id: &str) -> &'static str {
         "cm" => "centimeters",
         "m" => "meters",
         "in" => "inches",
-        "ft" | "usft" => "feet",
+        "ft" => "feet",
+        "usft" => "ussurveyfeet",
         _ => "",
     }
 }
@@ -237,6 +239,9 @@ mod tests {
         assert_eq!(unit_id("feet"), Some("ft"));
         assert_eq!(unit_id("millimeters"), Some("mm"));
         assert_eq!(unit_id("furlongs"), None);
+        // the survey foot is its own unit, both ways
+        assert_eq!(drawing_unit_name("usft"), "ussurveyfeet");
+        assert_eq!(unit_id("ussurveyfeet"), Some("usft"));
     }
 
     #[test]

@@ -1,11 +1,13 @@
 //! The drafting commands (commands.js `def(...)`): the registry, lookup by name or alias.
 
 pub mod arrange;
+pub mod bestfit;
 pub mod block;
 pub mod blockcopy;
 pub mod blockparams;
 pub mod boxjoint;
 pub mod chamfernote;
+pub mod chprop;
 pub mod clipcmd;
 pub mod cloud;
 pub mod corner;
@@ -23,6 +25,7 @@ pub mod holenote;
 pub mod inquiry;
 mod kindlayers;
 mod layerfilters;
+pub mod layermove;
 pub mod layers;
 mod layerstates;
 pub mod layout;
@@ -30,6 +33,7 @@ mod laytrans;
 mod laywalk;
 pub mod libplace;
 pub mod livecmd;
+pub mod mocoro;
 pub mod modify;
 pub mod outlines;
 pub mod pack;
@@ -40,6 +44,7 @@ pub mod plotstyles;
 pub mod publish;
 pub mod qr;
 pub mod qselect;
+pub mod script;
 pub mod selsets;
 pub mod solid3d;
 pub mod svgin;
@@ -72,6 +77,9 @@ pub struct Memo {
     pub hatch: Option<HatchMemo>,
     /// the last dimension made (DIMCONTINUE / DIMBASELINE start from it)
     pub last_dim: Option<u64>,
+    /// BESTFIT's method and whether it holds the scale (`E.fitMethod`, `E.fitUnit`)
+    pub fit_affine: bool,
+    pub fit_unit: bool,
     /// FILLET's radius (`E.filletR`)
     pub fillet_r: Option<f64>,
     /// FILLET / CHAMFER trim mode (`E.cornerTrim`; None = trim)
@@ -160,6 +168,7 @@ pub static COMMANDS: &[CmdDef] = &[
     def("COPY", &["CO", "CP"], |c| Box::pin(modify::move_like(c, true))),
     def("ROTATE", &["RO"], |c| Box::pin(modify::rotate(c))),
     def("SCALE", &["SC"], |c| Box::pin(modify::scale(c))),
+    def("BESTFIT", &["BFIT"], |c| Box::pin(bestfit::bestfit(c))),
     def("MIRROR", &["MI"], |c| Box::pin(modify::mirror(c))),
     def("OFFSET", &["O"], |c| Box::pin(modify::offset(c))),
     def("TRIM", &["TR"], |c| Box::pin(trim::trim_or_extend(c, true))),
@@ -172,6 +181,12 @@ pub static COMMANDS: &[CmdDef] = &[
     def("BREAKATPOINT", &[], |c| Box::pin(arrange::break_cmd(c, true))),
     def("LENGTHEN", &["LEN"], |c| Box::pin(arrange::lengthen(c))),
     def("JOIN", &["J"], |c| Box::pin(arrange::join(c))),
+    CmdDef { keep_selection: true, ..def("LAYMCH", &["MOVETOLAYER"], |c| Box::pin(layermove::move_cmd(c, false))) },
+    CmdDef { keep_selection: true, ..def("COPYTOLAYER", &[], |c| Box::pin(layermove::move_cmd(c, true))) },
+    CmdDef { keep_selection: true, ..def("LAYDUP", &["DUPLICATELAYER"], |c| Box::pin(layermove::laydup(c))) },
+    def("CHPROP", &[], |c| Box::pin(chprop::chprop(c))),
+    def("CHANGE", &["-CHANGE"], |c| Box::pin(chprop::change(c))),
+    def("MOCORO", &[], |c| Box::pin(mocoro::mocoro(c))),
     def("MATCHPROP", &["MA", "PAINTER"], |c| Box::pin(arrange::matchprop(c))),
     def("FILLET", &["F"], |c| Box::pin(corner::fillet(c))),
     def("CHAMFER", &["CHA"], |c| Box::pin(corner::chamfer(c))),
@@ -216,6 +231,7 @@ pub static COMMANDS: &[CmdDef] = &[
     quiet(def("-SELECTIONSET", &["-NAMEDSEL"], |c| Box::pin(selsets::selectionset_line(c)))),
     // geomclean-cmd.js (0.14.0): ends that almost meet, lines almost level, plumb, parallel or square
     quiet(def("CLEANUP", &[], |c| Box::pin(geomclean::cleanup(c)))),
+    CmdDef { no_repeat: true, ..def("SCRIPT", &[], |c| Box::pin(script::script(c))) },
     quiet(def("UNITS", &["UN", "DDUNITS"], |c| Box::pin(units::units(c)))),
     def("DIST", &["DI"], |c| Box::pin(inquiry::dist_cmd(c))),
     def("AREA", &["AA"], |c| Box::pin(inquiry::area(c))),

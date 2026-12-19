@@ -116,7 +116,7 @@ pub async fn by_pick(c: Ctx, name: &'static str, freeze: bool, label: &'static s
         let id = match pick {
             Reply::Opt(k) if k == "U" => {
                 if let Some((layer, step)) = done.pop()
-                    && c.doc().undo_stack.len() == step
+                    && c.doc().mark() == step
                 {
                     c.sh().doc.borrow_mut().undo();
                     c.print(&c.tv("cmd.layer.undone", &[("layer", layer)]));
@@ -144,7 +144,7 @@ pub async fn by_pick(c: Ctx, name: &'static str, freeze: bool, label: &'static s
             c.print(&c.tv(&format!("cmd.{label}.already"), &[("layer", layer)]));
             continue;
         }
-        done.push((layer.clone(), c.doc().undo_stack.len()));
+        done.push((layer.clone(), c.doc().mark()));
         c.set_selection(&[]);
         c.print(&c.tv(&format!("cmd.{label}.done"), &[("layer", layer)]));
     }

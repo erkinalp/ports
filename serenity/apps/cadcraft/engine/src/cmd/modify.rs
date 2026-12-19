@@ -30,7 +30,7 @@ pub async fn erase(c: Ctx) -> R {
 }
 
 /// `apply(c, src, m, copy)`: one change moving (or copying) the objects through m.
-fn apply(c: &Ctx, src: &[u64], m: &M, copy: bool) -> R {
+pub(crate) fn apply(c: &Ctx, src: &[u64], m: &M, copy: bool) -> R {
     apply_then(c, src, m, copy, |_, _| Ok(()))
 }
 
@@ -63,14 +63,19 @@ fn apply_then(
     })
 }
 
+/// Take back the newest undo step, leaving nothing to redo.
+pub(crate) fn undo_last(c: &Ctx) {
+    let mut d = c.sh().doc.borrow_mut();
+    d.undo();
+    d.redo_stack.clear();
+}
+
 /// Undo the last step the running command made (its own U option).
 pub fn undo_inside(c: &Ctx) {
     let mark = c.st().cmd_mark;
-    let n = c.doc().undo_stack.len();
+    let n = c.doc().mark();
     if n > mark {
-        let mut d = c.sh().doc.borrow_mut();
-        d.undo();
-        d.redo_stack.clear();
+        undo_last(c);
     } else {
         c.print(&c.t("cmd.extend.nothing_undo_command"));
     }
@@ -83,7 +88,7 @@ pub(crate) fn sources(c: &Ctx, ids: &[u64]) -> Vec<u64> {
     ids.iter().copied().filter(|id| d.get(*id).is_some()).collect()
 }
 
-fn tx_all(sh: &crate::engine::Shared, src: &[u64], m: &M) -> Vec<Entity> {
+pub(crate) fn tx_all(sh: &crate::engine::Shared, src: &[u64], m: &M) -> Vec<Entity> {
     let Ok(d) = sh.doc.try_borrow() else { return Vec::new() };
     let sim = tx_sim(m);
     src.iter().filter_map(|id| d.get(*id)).map(|e| tx_entity_sim(e, m, &sim)).collect()

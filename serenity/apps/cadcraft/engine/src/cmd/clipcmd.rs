@@ -3,10 +3,9 @@
 use std::rc::Rc;
 
 use cc_cad::entity::Geo;
-use cc_cad_geom::geom::m_translate;
 use cc_cad_geom::tx::tx_entity;
 
-use crate::clip::{Clip, base_point, make_clip, paste_clip, paste_preview};
+use crate::clip::{Clip, base_point, make_clip, paste_clip, paste_matrix, paste_preview, paste_scale};
 use crate::engine::{Ctx, IdSet, Opts, R};
 
 /// `toClipboard`: put the objects on the clipboard → true when something was copied.
@@ -134,10 +133,13 @@ pub async fn pasteclip(c: Ctx) -> R {
     let base = base_point(&clip, mode.as_deref());
     let look = Rc::new(paste_preview(&clip, 20_000));
     c.st().last_point = Some(base);
-    c.preview(Some(Rc::new(move |_, cur| look.iter().map(|e| tx_entity(e, &m_translate(cur.x - base.x, cur.y - base.y))).collect())));
+    let s = paste_scale(&c.doc(), &clip);
+    c.preview(Some(Rc::new(move |_, cur| {
+        look.iter().map(|e| tx_entity(e, &paste_matrix(cur.x - s * base.x, cur.y - s * base.y, s))).collect()
+    })));
     let p = c.must_point(c.t("cmd.pasteclip.specify_insertion_point"), Opts::default()).await?;
     c.preview(None);
-    finish_paste(&c, &clip, p.x - base.x, p.y - base.y, "PASTECLIP")
+    finish_paste(&c, &clip, p.x - s * base.x, p.y - s * base.y, "PASTECLIP")
 }
 
 pub async fn pasteorig(c: Ctx) -> R {

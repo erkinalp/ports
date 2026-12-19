@@ -25,6 +25,42 @@ fn name_ok(a: &str) -> bool {
     (1..=64).contains(&n) && a.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || "_.-+?$#@~".contains(c))
 }
 
+/// `listToPgp(text)`: a plain list of short names as alias lines → (text, converted, lines kept as comments).
+///
+/// A list line is a short name, spaces and a command (`C _Circle`); leading `! ' _ -` on the command are dropped, and
+/// a line with more words stays as a ";" comment saying why (`macro_note`). Text with `, *` anywhere is an alias file
+/// already and is returned as it is. Run on import only.
+pub fn list_to_pgp(text: &str, macro_note: &str) -> (String, bool, usize) {
+    let lines: Vec<&str> = text.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).collect();
+    let is_pgp = |l: &&str| l.split(',').skip(1).any(|after| cc_cad::js::trim_start(after).starts_with('*'));
+    if lines.iter().any(is_pgp) {
+        return (text.to_string(), false, 0);
+    }
+    let mut comments: usize = 0;
+    let out: Vec<String> = lines
+        .iter()
+        .map(|raw| {
+            let s = cc_cad::js::trim(raw);
+            if s.is_empty() || s.starts_with(';') {
+                return (*raw).to_string();
+            }
+            let mut words = s.split(cc_cad::js::is_ws).filter(|w| !w.is_empty());
+            match (words.next(), words.next(), words.next()) {
+                (Some(short), Some(command), None) if !short.contains(',') => {
+                    let command = command.trim_start_matches(['!', '\'', '_', '-']);
+                    if command.is_empty() { (*raw).to_string() } else { format!("{short}, *{command}") }
+                }
+                (Some(short), Some(_), Some(_)) if !short.contains(',') => {
+                    comments = comments.saturating_add(1);
+                    format!("; {s}  {macro_note}")
+                }
+                _ => (*raw).to_string(),
+            }
+        })
+        .collect();
+    (out.join("\n"), true, comments)
+}
+
 /// Read an aliases file (lookup: the command table as it is, the person's old aliases taken off).
 pub fn parse(sh: &Shared, text: &str) -> Parsed {
     let mut out = Parsed::default();

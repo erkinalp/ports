@@ -3,7 +3,7 @@
 # installer. Runs on the machine that publishes the release (or in CI); end users never compile.
 #
 #   packaging/linux/package.sh
-#   VERSION=0.8.2-rust.1 packaging/linux/package.sh
+#   VERSION=0.8.2 packaging/linux/package.sh
 #
 # dist/cadcraft-<version>-linux-<arch>.tar.gz holds:
 #   bin/cadcraft
