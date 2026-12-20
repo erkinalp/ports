@@ -84,3 +84,90 @@ pub fn target_ids(c: Option<&Value>) -> Vec<String> {
     }
     ids
 }
+
+/// target-lines.js `segDist(pts, p)`: the smallest distance from the point `(px, py)` to the plan polyline `pts`.
+pub fn seg_dist(pts: &[(f64, f64)], px: f64, py: f64) -> f64 {
+    let mut d = f64::INFINITY;
+    for i in 1..pts.len() {
+        let (Some(a), Some(b)) = (pts.get(i - 1), pts.get(i)) else { continue };
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let l = dx * dx + dy * dy;
+        let u = if l != 0.0 { crate::js::max(0.0, crate::js::min(1.0, ((px - a.0) * dx + (py - a.1) * dy) / l)) } else { 0.0 };
+        let dd = (px - a.0 - dx * u).hypot(py - a.1 - dy * u);
+        d = crate::js::min(d, dd);
+    }
+    d
+}
+
+/// `take(d, rec)`: the nearer record within `tol` (`{ ...rec, d }`).
+fn take(d: f64, rec: Value, tol: f64, best: &mut Option<(f64, Value)>) {
+    if d <= tol && best.as_ref().is_none_or(|(bd, _)| d < *bd) {
+        let mut o = rec.as_object().cloned().unwrap_or_default();
+        o.insert("d".into(), crate::js::jnum(d));
+        *best = Some((d, Value::Object(o)));
+    }
+}
+
+/// `targetNear(project, w, tol, { kinds })`: the nearest feature line, alignment or offset alignment within `tol` of the
+/// world point `(wx, wy)` (the one a click meant) → `{ from, name, what, d } | null`.
+pub fn target_near(project: &mut crate::project::Project, wx: f64, wy: f64, tol: f64, kinds: Option<&[&str]>) -> Option<Value> {
+    if !wx.is_finite() || !wy.is_finite() || !(tol > 0.0) {
+        return None;
+    }
+    let kinds = kinds.unwrap_or(&["feature", "alignment", "offset"]);
+    let mut best: Option<(f64, Value)> = None;
+    if kinds.contains(&"feature") {
+        let fvals = crate::js::arr(project.state.get("features")).to_vec();
+        let feats = project.features();
+        for (fv, f) in fvals.iter().zip(feats.iter()) {
+            if f.pts.is_empty() {
+                continue;
+            }
+            let pts: Vec<(f64, f64)> = if f.pts.len() > 1 {
+                crate::featureline::flatten_feature(f).into_iter().map(|q| (q.x, q.y)).collect()
+            } else {
+                vec![(f.pts[0].x, f.pts[0].y), (f.pts[0].x, f.pts[0].y)]
+            };
+            let d = seg_dist(&pts, wx, wy);
+            let rec = json!({ "from": { "kind": "feature", "id": crate::js::string_or_empty(fv.get("id")) },
+                "name": crate::js::string_or_empty(fv.get("name")), "what": "feature" });
+            take(d, rec, tol, &mut best);
+        }
+    }
+    if kinds.contains(&"alignment") {
+        let vals = crate::js::arr(project.state.get("alignments")).to_vec();
+        for a in &vals {
+            let al = project.alignment(a);
+            if !al.ok() {
+                continue;
+            }
+            let pl = al.polyline(f64::INFINITY, std::f64::consts::PI / 90.0);
+            let pts: Vec<(f64, f64)> = pl.iter().map(|(x, y, _)| (*x, *y)).collect();
+            let d = seg_dist(&pts, wx, wy);
+            let rec = json!({ "from": { "kind": "alignment", "id": crate::js::string_or_empty(a.get("id")) },
+                "name": crate::js::string_or_empty(a.get("name")), "what": "alignment" });
+            take(d, rec, tol, &mut best);
+        }
+    }
+    if kinds.contains(&"offset") {
+        let recs = crate::js::arr(project.state.get("offsetAlignments")).to_vec();
+        let als = crate::js::arr(project.state.get("alignments")).to_vec();
+        let parents: Vec<(String, std::sync::Arc<Alignment>, std::sync::Arc<Profile>)> =
+            als.iter().map(|a| (crate::js::string_of(a.get("id")), project.alignment(a), project.design_profile(a))).collect();
+        for o in &recs {
+            let parent_id = o.get("parent").and_then(Value::as_str).unwrap_or("");
+            let Some((_, al, pr)) = parents.iter().find(|(id, _, _)| id == parent_id) else { continue };
+            let oa = crate::offset_alignment::build_offset_alignment(o, Some(al), Some(pr.as_ref()));
+            if !oa.ok() {
+                continue;
+            }
+            let pl = oa.polyline(f64::INFINITY, std::f64::consts::PI / 90.0);
+            let pts: Vec<(f64, f64)> = pl.iter().filter_map(|p| Some((p.get("x")?.as_f64()?, p.get("y")?.as_f64()?))).collect();
+            let d = seg_dist(&pts, wx, wy);
+            let rec = json!({ "from": { "kind": "offset", "id": crate::js::string_or_empty(o.get("id")) },
+                "name": crate::js::string_or_empty(o.get("name")), "what": "offset" });
+            take(d, rec, tol, &mut best);
+        }
+    }
+    best.map(|(_, v)| v)
+}

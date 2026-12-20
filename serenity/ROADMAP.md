@@ -669,6 +669,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
   structure, architecture, documentation, scans, USD, UI) stays open and listed in the plan and `docs/gaps.md`.
 - 2026-12-14 FP14.bimcraft.56: MEP network router (`cc_bim::mep_route_network`; routeNetwork, tee placement, main pieces/flows, branches, sliceLine/selfOverlaps); cc-bim --lib 133 tests green.
 - 2026-12-17 FP14.bimcraft.57: MEP reroute planner (`cc_bim::mep_reroute`; networkOf/openEnds, planReroute variants, fixed ends/sizes/items/drop, layout callback); cc-bim --lib 136 tests green.
+- 2026-12-20 FP14.civilcraft.78: target picking — target_lines::seg_dist and target_near (nearest feature / alignment / offset line within the tolerance, kinds filter); 2 tests.
 - 2026-12-20 FP14.civilcraft.77: the corridor pavement courses — CP part / layers, info.courses (inner / outer edges per section), course_quantities (area / volume / length); 1 test.
 - 2026-12-20 FP14.civilcraft.76: the corridor WL.25 targets and target lines — target_lines (seg_of / alignment_line / offset_line / target_ids), Assembly.targets, project line resolution (feature / alignment / offset, use u.lines), corridor_patch target counts, simple / parts / template target hooks, info.targets; 4 tests.
 - 2026-12-20 FP14.civilcraft.75: the corridor parts path — Assembly parts (clean_sides), nc_of / lane_run_width in the super plan and section slopes, walk_side (parts, curb, codes, daylight, noEnd), per-code lines; 3 tests.

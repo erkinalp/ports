@@ -4152,6 +4152,9 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Target picking** (`FP14.civilcraft.78`): `cc_civil::target_lines::seg_dist` (the distance to a plan polyline) and
+  `target_near(project, wx, wy, tol, kinds)` (the nearest feature line, alignment or offset alignment within the
+  tolerance, the kinds limit, a tie in feature / alignment / offset order); 2 tests (`target_near.rs`).
 - **Corridor pavement courses** (`FP14.civilcraft.77`): `CP` carries `part` / `layers` (the point of a part with
   courses); `corridor_patch` builds `info.courses` (each part with courses, its inner / outer edges at every section);
   `corridor_parts::course_quantities` (plan area, volume, length per course); `Info.courses`; 1 test

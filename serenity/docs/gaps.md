@@ -3484,6 +3484,15 @@ baseline is listed here.
   Open: the courses' IFC output (`ifc-civil.js`), the section sample's course drawing (sections.js), the courses on the
   superelevated corridor's held plan width (not separately tested), target lines from another graded corridor,
   `targetNear`, openings / ties recast.
+- **Target picking (FP14.civilcraft.78).** `cc_civil::target_lines` gains `seg_dist(pts, px, py)` (the smallest
+  distance from a point to a plan polyline; a zero-length segment is its point) and
+  `target_near(project, wx, wy, tol, kinds)` (target-lines.js `targetNear`: the nearest feature line — flattened when
+  it has more than one point, else a zero-length segment at its point —, alignment (its polyline at π/90) or offset
+  alignment (the built line) within `tol`, limited by kinds when given, the first in feature / alignment / offset order
+  on a tie, `{ from: { kind, id }, name, what, d }`, none for a non-finite point or a tolerance that is not > 0); 2
+  tests (`apps/civilcraft/civil/tests/target_near.rs` — the segment distances and the nearest feature / alignment /
+  offset with the kinds filter and the refusals). Open: the click gesture in the UI that calls it (the target picker),
+  target lines from another graded corridor, the openings / ties recast.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
