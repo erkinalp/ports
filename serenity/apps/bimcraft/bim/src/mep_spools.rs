@@ -672,6 +672,51 @@ pub fn sheets_for(
     Ok(out)
 }
 
+/// `ductCutListOf(w, pieceMm)`: the duct cut list of the whole model — each storey that has duct runs is laid out
+/// (`plan_layout`, all its runs), each run's layout parts kept by its GlobalId, then `duct_cut_list` over the ducts.
+pub fn duct_cut_list_of(
+    w: &mut crate::draw::writer::W,
+    piece_mm: Option<f64>,
+    reg: Option<&crate::pipe_specs::SpecRegistry>,
+    _oems: Option<&crate::mep_oem::OemRegistry>,
+) -> crate::api::R<Vec<DuctPieceRow>> {
+    let all = crate::mep_model::read_runs(w)?;
+    let mut layouts: BTreeMap<String, Vec<LayoutPart>> = BTreeMap::new();
+    let mut storeys: Vec<Option<cc_io_ifc::model::Id>> = Vec::new();
+    for r in &all {
+        if r.kind == "duct" && !storeys.contains(&r.storey) {
+            storeys.push(r.storey);
+        }
+    }
+    for st in storeys {
+        let list: Vec<&crate::mep_model::Run> = all.iter().filter(|r| r.storey == st).collect();
+        let mut prs: Vec<crate::mep_write::PlannedRun> = list.iter().map(|r| crate::mep_write::plan_run(r, reg)).collect();
+        let l = match crate::mep_write::plan_layout(&mut prs) {
+            Ok(l) => l,
+            Err(e) => return Err(crate::api::JsErr(e.key.to_string())),
+        };
+        for r in &list {
+            let parts: Vec<crate::mep_layout::LayoutPart> =
+                l.runs.iter().find(|(g, _)| *g == r.guid).map(|(_, ps)| ps.clone()).unwrap_or_default();
+            layouts.insert(r.guid.clone(), crate::mep_write::spool_parts(&parts));
+        }
+    }
+    let druns: Vec<DuctRun> = all
+        .iter()
+        .filter(|r| r.kind == "duct")
+        .map(|r| DuctRun {
+            guid: r.guid.clone(),
+            kind: r.kind.clone(),
+            system: r.system.clone(),
+            shape: r.shape.clone(),
+            w: r.w,
+            h: r.h,
+            flex: r.flex,
+        })
+        .collect();
+    Ok(duct_cut_list(&druns, &layouts, piece_mm.unwrap_or(DUCT_PIECE_DEFAULT)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -825,5 +870,53 @@ mod tests {
         assert_eq!(pdf.missing, 0);
         let rows = crate::mep_spool_sheet::spool_csv_rows(&sheets, &|mm: f64| crate::js::num_str(round(mm)), &words);
         assert!(rows.len() > 1);
+    }
+    #[test]
+    fn duct_cut_list_of_reads_the_models_ducts() {
+        use crate::draw::editor::Editor;
+        use crate::draw::writer::W;
+        use crate::mep_write::{WriteCtx, place_run_in};
+        use serde_json::json;
+        use std::sync::Arc;
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
+        let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
+        let mut w = W::new(&mut ed.api).unwrap();
+        w.begin();
+        let mut ctx = WriteCtx::default();
+        let storey = w.ids("IFCBUILDINGSTOREY")[0];
+        let storey_guid = w.line(storey).unwrap().unwrap().a("GlobalId").val().string();
+        // a 3 m rect supply duct 400×200: two 1500 mm pieces at the default stock length
+        place_run_in(
+            &mut w,
+            &mut ctx,
+            &json!({"kind": "duct", "system": "supply", "shape": "rect", "w": 400, "h": 200,
+                "points": [[0, 0, 0], [3000, 0, 0]], "storey": storey_guid, "valves": [], "ends": [null, null]}),
+            None,
+            None,
+        )
+        .unwrap();
+        // a 3 m flexible round duct 250: not cut into rigid pieces (one length of 3000)
+        place_run_in(
+            &mut w,
+            &mut ctx,
+            &json!({"kind": "duct", "system": "supply", "shape": "round", "w": 250, "h": 250, "flex": true,
+                "points": [[0, 3000, 0], [3000, 3000, 0]], "storey": storey_guid, "valves": [], "ends": [null, null]}),
+            None,
+            None,
+        )
+        .unwrap();
+        let rows = duct_cut_list_of(&mut w, None, None, None).unwrap();
+        let rig = rows.iter().find(|r| !r.flex).unwrap();
+        assert_eq!(
+            (rig.system.as_str(), rig.shape.as_str(), rig.w, rig.h, rig.length, rig.qty),
+            ("supply", "rect", 400.0, 200.0, 1500.0, 2.0)
+        );
+        let flex = rows.iter().find(|r| r.flex).unwrap();
+        assert_eq!((flex.shape.as_str(), flex.w, flex.h, flex.length, flex.qty), ("round", 250.0, 250.0, 3000.0, 1.0));
+        // a shorter stock length recuts the rigid duct; the flexible one stays one length
+        let rows = duct_cut_list_of(&mut w, Some(1000.0), None, None).unwrap();
+        let rig = rows.iter().find(|r| !r.flex).unwrap();
+        assert_eq!((rig.length, rig.qty), (1000.0, 3.0));
+        assert_eq!(rows.iter().find(|r| r.flex).unwrap().qty, 1.0);
     }
 }
