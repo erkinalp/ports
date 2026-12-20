@@ -82,6 +82,7 @@ pub mod mep_route;
 pub mod mep_route_network;
 pub mod mep_sizing;
 pub mod mep_spools;
+pub mod mep_structure;
 pub mod mep_systems;
 pub mod model;
 pub mod number_rules;
