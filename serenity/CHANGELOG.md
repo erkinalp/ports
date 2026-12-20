@@ -4374,6 +4374,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   harness drive them. 6 tests port the JS test's massing and zoning sections.
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.90`: app/frame plate-draw: plateGeometry, plateEdgesDeflected and plateTables for plate result views and reports.
 - `FP14.detailcraft.89`: app/frame plate-bim addPlates/floorLoadCases and fem slabsAndWalls (slabs/walls meshed into plates, cleaned and converted to a FEM model).
 - `FP14.detailcraft.88`: app/fem frame-dyn: response spectrum (modal combinations, base shear, scale modes) and time history (modal superposition and direct Newmark).
 - `FP14.detailcraft.87`: app/fem frame-push drivers: pushoverOfFrame (bordered Newton, load pattern, curve/events/hinges) and nlTimeHistoryOfFrame (Newmark + Newton, Rayleigh damping, series/drifts/residual).
