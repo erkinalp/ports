@@ -245,3 +245,138 @@ pub fn thread_notes(threads: &[(String, Value)]) -> Vec<Value> {
     }
     out
 }
+
+// ---------------------------------------------------------------- print clearance and the follow fields
+
+pub const PRINT_CLEARANCE_MAX: f64 = 2.0;
+
+/// `goodPrintClearance(v)`: a number from 0 to `PRINT_CLEARANCE_MAX`.
+pub fn good_print_clearance(v: Option<&Value>) -> bool {
+    v.and_then(Value::as_f64).is_some_and(|x| x.is_finite() && (0.0..=PRINT_CLEARANCE_MAX).contains(&x))
+}
+
+/// `followers(part)`: features that follow the part's Print clearance (a thread has no link on its clearance).
+pub fn followers(part: &Value) -> Vec<usize> {
+    let links = jv::arr(part.get("params").and_then(|p| p.get("links")));
+    let mut out: Vec<usize> = Vec::new();
+    for (i, f) in jv::arr(part.get("features")).iter().enumerate() {
+        if !jv::truthy(f.get("followClearance")) {
+            continue;
+        }
+        let target = format!("{}.clearance", js::str_of(f.get("id")));
+        if links.iter().any(|l| l.get("target").and_then(Value::as_str) == Some(target.as_str())) {
+            continue;
+        }
+        out.push(i);
+    }
+    out
+}
+
+/// `holeFollowers(part)`: plain holes (any kind but tapped) that follow the part's Print clearance as `holeGap`.
+pub fn hole_followers(part: &Value) -> Vec<usize> {
+    let mut out: Vec<usize> = Vec::new();
+    for (i, f) in jv::arr(part.get("features")).iter().enumerate() {
+        if f.get("type").and_then(Value::as_str) == Some("hole")
+            && jv::is_true(f.get("followHole"))
+            && f.get("kind").and_then(Value::as_str) != Some("tapped")
+        {
+            out.push(i);
+        }
+    }
+    out
+}
+
+fn hole_gap_of(f: &Value) -> f64 {
+    if jv::is_true(f.get("followHole")) && f.get("kind").and_then(Value::as_str) != Some("tapped") {
+        let g = f.get("holeGap").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        if g > 0.0 { 2.0 * g } else { 0.0 }
+    } else {
+        0.0
+    }
+}
+
+/// `holeMade(f)`: the sizes of a hole as built (every diameter and the nut's width across flats larger by twice holeGap).
+pub fn hole_made(f: &Value) -> Value {
+    let g = hole_gap_of(f);
+    if g == 0.0 {
+        return f.clone();
+    }
+    let mut m = f.clone();
+    let d = f.get("d").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    jv::set(&mut m, "d", jv::num(d + g));
+    for k in ["cboreD", "csinkD", "farD", "nutAF"] {
+        if let Some(v) = f.get(k).and_then(Value::as_f64) {
+            jv::set(&mut m, k, jv::num(v + g));
+        }
+    }
+    m
+}
+
+/// `madeSize(f, drawn)`: the size made for one drawn diameter of hole f.
+pub fn made_size(f: &Value, drawn: f64) -> f64 {
+    let g = hole_gap_of(f);
+    if g > 0.0 { drawn + g } else { drawn }
+}
+
+/// `readHoleGap(f, g)`: `followHole` and `holeGap` are kept only together and in range.
+pub fn read_hole_gap(f: &Value, g: &mut Value) -> Result<(), String> {
+    if !jv::is_true(f.get("followHole")) {
+        return Ok(());
+    }
+    let ok = f.get("holeGap").and_then(Value::as_f64).is_some_and(|x| x.is_finite() && (0.0..=PRINT_CLEARANCE_MAX).contains(&x));
+    if !ok {
+        return Err(t("thread.file.bad.clearance", &[("name", F::S(js::str_of(g.get("name"))))]));
+    }
+    jv::set(g, "followHole", true.into());
+    jv::set(g, "holeGap", f.get("holeGap").cloned().unwrap_or(Value::Null));
+    Ok(())
+}
+
+fn strict_num_eq(v: Option<&Value>, x: f64) -> bool {
+    matches!(v, Some(Value::Number(n)) if n.as_f64() == Some(x))
+}
+
+/// `syncClearance(part, value = part.printClearance, holeValue = value)`: followers take the value; returns how many changed.
+pub fn sync_clearance(part: &mut Value, value: Option<f64>, hole_value: Option<f64>) -> usize {
+    let value = value.or_else(|| part.get("printClearance").and_then(Value::as_f64));
+    let Some(value) = value else { return 0 };
+    let hole_value = hole_value.unwrap_or(value);
+    let mut n = 0usize;
+    for i in followers(part) {
+        if let Some(f) = part.get_mut("features").and_then(|fs| fs.get_mut(i)) {
+            if !strict_num_eq(f.get("clearance"), value) {
+                jv::set(f, "clearance", jv::num(value));
+                n += 1;
+            }
+        }
+    }
+    for i in hole_followers(part) {
+        if let Some(f) = part.get_mut("features").and_then(|fs| fs.get_mut(i)) {
+            if !strict_num_eq(f.get("holeGap"), hole_value) {
+                jv::set(f, "holeGap", jv::num(hole_value));
+                n += 1;
+            }
+        }
+    }
+    n
+}
+
+/// `setPrintClearance(part, value)`: set a number or remove it (None); followers take it, or the default when removed.
+pub fn set_print_clearance(part: &mut Value, value: Option<f64>) -> Result<usize, String> {
+    match value {
+        None => {
+            if part.get("printClearance").is_none() {
+                return Ok(0);
+            }
+            jv::del(part, "printClearance");
+            Ok(sync_clearance(part, Some(DEFAULT_CLEARANCE), Some(0.0)))
+        }
+        Some(v) => {
+            if !(v.is_finite() && (0.0..=PRINT_CLEARANCE_MAX).contains(&v)) {
+                return Err(format!("Bad print clearance {}", js::string_of(Some(&jv::num(v)))));
+            }
+            jv::set(part, "printClearance", jv::num(v));
+            Ok(sync_clearance(part, Some(v), None))
+        }
+    }
+}

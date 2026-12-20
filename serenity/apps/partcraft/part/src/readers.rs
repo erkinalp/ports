@@ -1334,6 +1334,9 @@ pub fn read_thread(f: &Value, g: &mut Value, c: &Ctx) -> Result<bool, String> {
     ] {
         jv::set(g, k, v);
     }
+    if f.get("followClearance") == Some(&Value::Bool(true)) {
+        jv::set(g, "followClearance", true.into());
+    }
     Ok(true)
 }
 
@@ -1352,6 +1355,9 @@ pub fn read_hole_thread(f: &Value, g: &mut Value) -> Result<(), String> {
             "clearance",
             f.get("clearance").filter(|v| !v.is_null()).cloned().unwrap_or_else(|| jv::num(crate::threads::DEFAULT_CLEARANCE)),
         );
+        if f.get("followClearance") == Some(&Value::Bool(true)) {
+            jv::set(g, "followClearance", true.into());
+        }
     }
     Ok(())
 }

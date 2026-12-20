@@ -4495,6 +4495,10 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Print clearance and follow fields** (FP14.partcraft.104): `cc_part::threads` gains `good_print_clearance`, `followers`,
+  `hole_followers`, `hole_made`, `made_size`, `read_hole_gap`, `sync_clearance` and `set_print_clearance`; the thread and
+  hole readers keep `followClearance` and `holeGap`; `part::read_part` reads `printClearance`; compared with the JS under
+  Node in 13 hashed cases (`tests/asm_part_clearance_oracle.mjs`); 1 test.
 - **Sheet limits and make rules** (FP14.partcraft.103): new `cc_part::sheet_limits` and `cc_part::make_rules` complete
   sheet-limits.js and make-rules.js, read as `sheetCheck` and `makeRules` by `part::read_part`; compared with the JS under
   Node in 10 hashed cases (`tests/asm_part_sheet_rules_oracle.mjs`); 1 test.

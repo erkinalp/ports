@@ -1146,6 +1146,7 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
                 );
                 rd::read_design(f, &mut g, &c)?;
                 rd::read_hole_thread(f, &mut g)?;
+                crate::threads::read_hole_gap(f, &mut g)?;
             }
             "lpattern" | "cpattern" => {
                 let seeds_ok = jv::as_arr(f.get("seeds")).is_some_and(|a| a.iter().all(|s| s.as_str().is_some_and(|s| ids.contains(s))));
@@ -1529,6 +1530,12 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
     if let Some(n) = j.get("nozzle").and_then(Value::as_f64).filter(|x| x.is_finite() && *x >= 0.1 && *x <= 2.0) {
         jv::set(&mut part, "nozzle", jv::num(n));
     }
+    // 0.14 MW.176 (after params: an equation keeps its thread; no file version: an older reader ignores the key)
+    if crate::threads::good_print_clearance(j.get("printClearance")) {
+        let pc = j.get("printClearance").and_then(Value::as_f64).unwrap_or(0.0);
+        jv::set(&mut part, "printClearance", jv::num(pc));
+        crate::threads::sync_clearance(&mut part, Some(pc), None);
+    }
     match j.get("rollback") {
         None | Some(Value::Null) => jv::set(&mut part, "rollback", Value::Null),
         Some(v) => {
@@ -1756,6 +1763,16 @@ mod tests {
         assert!(part2.get("laser").is_none());
         assert!(part2.get("notes").is_none());
     }
+    fn merge(base: Value, extra: Value) -> Value {
+        let mut m = base.as_object().unwrap().clone();
+        if let Some(e) = extra.as_object() {
+            for (k, v) in e {
+                m.insert(k.clone(), v.clone());
+            }
+        }
+        Value::Object(m)
+    }
+
     #[test]
     fn part_extra_keys_match_the_js_under_node() {
         // the hashes of `node tests/asm_part_extra_oracle.mjs <js-apps>/partcraft/app`
@@ -2211,6 +2228,204 @@ mod tests {
             "printFindings": {"height": 2.5, "items": [bridge, tip]}, "nozzle": 0.4
         }));
         check("all", &all, "be5857b12a9c4699");
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+    #[test]
+    fn part_print_clearance_matches_the_js_under_node() {
+        // the hashes of `node tests/asm_part_clearance_oracle.mjs <js-apps>/partcraft/app`
+        use crate::threads as th;
+        use serde_json::json;
+        let fnv = |s: &str| -> String {
+            let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+            for b in s.as_bytes() {
+                h ^= u64::from(*b);
+                h = h.wrapping_mul(0x100_0000_01b3);
+            }
+            format!("{h:016x}")
+        };
+        let mut bad: Vec<String> = Vec::new();
+        let mut check = |name: &str, v: &Value, want: &str| {
+            let got = fnv(&jv::stringify(v));
+            if got != want {
+                bad.push(format!("{name}: {got} != {want}"));
+            }
+        };
+        check(
+            "consts",
+            &jv::obj(vec![
+                ("PRINT_CLEARANCE_MAX", jv::num(th::PRINT_CLEARANCE_MAX)),
+                ("DEFAULT_CLEARANCE", jv::num(th::DEFAULT_CLEARANCE)),
+            ]),
+            "610bcc01b17cd8af",
+        );
+        let good_vals = vec![
+            json!(0),
+            json!(0.1),
+            json!(2),
+            json!(2.000001),
+            json!(-0.1),
+            json!("0.1"),
+            json!(null),
+            json!(true),
+            json!(1.5),
+            jv::num(f64::NAN),
+            jv::num(f64::INFINITY),
+        ];
+        check("good", &Value::Array(good_vals.iter().map(|v| th::good_print_clearance(Some(v)).into()).collect()), "5433834f100f873a");
+        let f_hole = |extra: Value| -> Value {
+            merge(json!({"id": "f2", "type": "hole", "kind": "simple", "d": 5, "depth": 10, "holeGap": 0.2, "followHole": true}), extra)
+        };
+        let hm_cases = vec![
+            f_hole(json!({})),
+            f_hole(json!({"cboreD": 8, "csinkD": 9, "farD": 6, "nutAF": 7})),
+            f_hole(json!({"holeGap": 0})),
+            f_hole(json!({"kind": "tapped"})),
+            f_hole(json!({"followHole": false})),
+            f_hole(json!({"followHole": "yes"})),
+            f_hole(json!({"holeGap": -0.1})),
+            f_hole(json!({"holeGap": 0.0000001})),
+            f_hole(json!({"cboreD": "8", "nutAF": null})),
+        ];
+        check("holeMade", &Value::Array(hm_cases.iter().map(th::hole_made).collect()), "c3bd4db61efb8994");
+        let ms_cases = vec![
+            f_hole(json!({})),
+            f_hole(json!({"holeGap": 0})),
+            f_hole(json!({"kind": "tapped"})),
+            f_hole(json!({"followHole": 1})),
+            f_hole(json!({"followHole": true, "holeGap": 0.333})),
+        ];
+        check("madeSize", &Value::Array(ms_cases.iter().map(|f| jv::num(th::made_size(f, 5.0))).collect()), "e72ca36469fc0fe6");
+        let part_f = |params: Value| -> Value {
+            json!({"features": [
+                {"id": "f1", "type": "block"},
+                {"id": "f2", "type": "thread", "followClearance": true, "clearance": 0.3},
+                {"id": "f3", "type": "thread", "followClearance": false},
+                {"id": "f4", "type": "thread", "followClearance": 1},
+                {"id": "f5", "type": "thread"},
+                {"id": "f6", "type": "hole", "kind": "simple", "followHole": true, "holeGap": 0.1},
+                {"id": "f7", "type": "hole", "kind": "tapped", "followHole": true, "holeGap": 0.1},
+                {"id": "f8", "type": "hole", "kind": "simple", "followHole": 1, "holeGap": 0.1},
+                {"id": "f9", "type": "hole", "kind": "simple", "followHole": true}
+            ], "params": params})
+        };
+        let ids_at = |p: &Value, idx: Vec<usize>| -> Value {
+            Value::Array(idx.into_iter().filter_map(|i| jv::arr(p.get("features")).get(i).and_then(|f| f.get("id")).cloned()).collect())
+        };
+        let p = part_f(Value::Null);
+        check("followers", &Value::Array(vec![ids_at(&p, th::followers(&p)), ids_at(&p, th::hole_followers(&p))]), "5e86a4637193f97c");
+        let pl = part_f(json!({"links": [{"target": "f2.clearance", "expr": "x"}, {"target": "f4.clearance", "expr": "y"}]}));
+        let empty_p = json!({"features": []});
+        check(
+            "followersLink",
+            &Value::Array(vec![ids_at(&pl, th::followers(&pl)), ids_at(&empty_p, th::followers(&empty_p)), {
+                let v = json!({"features": [], "params": {}});
+                ids_at(&v, th::followers(&v))
+            }]),
+            "ac331af5ddcf98c5",
+        );
+        let rg = |f: Value| -> Value {
+            let mut g = json!({"name": "H"});
+            match th::read_hole_gap(&f, &mut g) {
+                Ok(()) => g,
+                Err(e) => json!({"error": e}),
+            }
+        };
+        check(
+            "readHoleGap",
+            &Value::Array(vec![
+                rg(json!({"followHole": true, "holeGap": 0.2})),
+                rg(json!({"followHole": true, "holeGap": 0})),
+                rg(json!({"followHole": true, "holeGap": 2})),
+                rg(json!({"followHole": true, "holeGap": 2.01})),
+                rg(json!({"followHole": true, "holeGap": "0.2"})),
+                rg(json!({"followHole": true})),
+                rg(json!({"followHole": false, "holeGap": 5})),
+                rg(json!({"holeGap": 0.2})),
+            ]),
+            "ff8dc491eaaf9bef",
+        );
+        let feats_f = part_f(Value::Null).get("features").cloned().unwrap_or(Value::Null);
+        let sync_case = |mut p: Value, v: Option<f64>, hv: Option<f64>| -> Value {
+            let n = th::sync_clearance(&mut p, v, hv);
+            jv::obj(vec![("n", jv::unum(n)), ("p", p)])
+        };
+        check(
+            "sync",
+            &Value::Array(vec![
+                sync_case(json!({"printClearance": 0.4, "features": feats_f}), None, None),
+                sync_case(json!({"printClearance": 0.4, "features": feats_f}), Some(0.2), None),
+                sync_case(json!({"printClearance": 0.4, "features": feats_f}), Some(0.2), Some(0.0)),
+                sync_case(json!({"features": feats_f}), None, None),
+                sync_case(
+                    json!({"printClearance": 0.4, "features": feats_f, "params": {"links": [{"target": "f2.clearance", "expr": "x"}]}}),
+                    None,
+                    None,
+                ),
+                sync_case(
+                    json!({"printClearance": 0.4, "features": [{"id": "f2", "type": "thread", "followClearance": true, "clearance": 0.4}, {"id": "f6", "type": "hole", "kind": "simple", "followHole": true, "holeGap": 0.4}]}),
+                    None,
+                    None,
+                ),
+            ]),
+            "880c957e0ba045d4",
+        );
+        let set_case = |mut p: Value, v: Option<f64>| -> Value {
+            match th::set_print_clearance(&mut p, v) {
+                Ok(n) => json!({"n": n, "p": p}),
+                Err(e) => json!({"error": e}),
+            }
+        };
+        check(
+            "set",
+            &Value::Array(vec![
+                set_case(json!({"features": feats_f}), Some(0.5)),
+                set_case(json!({"printClearance": 0.4, "features": feats_f}), Some(0.0)),
+                set_case(json!({"printClearance": 0.4, "features": feats_f}), Some(2.0)),
+                set_case(json!({"features": feats_f}), Some(3.0)),
+                set_case(json!({"features": feats_f}), Some(-0.1)),
+                set_case(json!({"features": feats_f}), None),
+                set_case(json!({"printClearance": 0.4, "features": feats_f}), None),
+                set_case(json!({"printClearance": 0.4, "features": feats_f}), None),
+            ]),
+            "94481d0a4dd30b64",
+        );
+        let sk = json!({"id": "f1", "type": "sketch", "name": "S", "plane": {"kind": "base", "name": "top"}, "sketch": {"entities": [], "constraints": []}});
+        let hole = |extra: Value| -> Value {
+            merge(
+                json!({"id": "f2", "type": "hole", "name": "H", "sketch": "f1", "kind": "simple", "d": 5, "depth": 10, "cboreD": 8, "cboreDepth": 2, "through": true, "reverse": false}),
+                extra,
+            )
+        };
+        let thread = |extra: Value| -> Value {
+            merge(json!({"id": "f3", "type": "thread", "name": "T", "form": "iso", "size": "M6", "faces": [], "clearance": 0.15}), extra)
+        };
+        let pcs = vec![json!(null), json!(0), json!(2), json!(2.1), json!(-0.1), json!("0.5"), json!(0.5), json!(0.5), json!(0.5)];
+        let mut pc_out: Vec<Value> = Vec::new();
+        let feats_pc = vec![
+            sk.clone(),
+            hole(json!({"followHole": true, "holeGap": 0.2, "modelled": true, "clearance": 0.1, "followClearance": true})),
+            thread(json!({"followClearance": true})),
+            hole(json!({"id": "f4", "followHole": true, "holeGap": 0.1, "kind": "tapped"})),
+        ];
+        for pc in &pcs {
+            let raw = json!({"format": "partcraft", "version": 2, "name": "P", "features": feats_pc, "printClearance": pc});
+            pc_out.push(read_part(&raw).expect("reads"));
+        }
+        check("partClear", &Value::Array(pc_out), "5e6aa8f5a42aed2d");
+        let raw_link = json!({"format": "partcraft", "version": 2, "name": "P",
+            "features": [sk.clone(), hole(json!({"followHole": true, "holeGap": 0.2})), thread(json!({"followClearance": true}))], "printClearance": 0.5});
+        check("partLink", &read_part(&raw_link).expect("reads"), "03bb8e8b4dbdb30c");
+        let raw_bad = json!({"format": "partcraft", "version": 2, "name": "P", "features": [sk.clone(), hole(json!({"followHole": true, "holeGap": 3}))]});
+        check(
+            "partHoleGapBad",
+            &match read_part(&raw_bad) {
+                Ok(_) => json!("ok"),
+                Err(e) => json!({"error": e}),
+            },
+            "f5697e22d6c36587",
+        );
+        let raw_t = json!({"format": "partcraft", "version": 2, "name": "P", "features": [sk.clone(), hole(json!({})), thread(json!({}))], "printClearance": 0.3});
+        check("partThread", &read_part(&raw_t).expect("reads"), "80c285005788fe7a");
         assert!(bad.is_empty(), "{bad:?}");
     }
 }

@@ -3889,7 +3889,21 @@ baseline is listed here.
   `set_by_name`). `part::read_part` reads `sheetCheck` and `makeRules` after `expects` (before `notes`). Checked against
   the JS under Node by `tests/asm_part_sheet_rules_oracle.mjs` (10 FNV-1a hashes: sheetConsts, sheetClean 19 raw files,
   sheetHelpers 6, rulesConsts, limits 15, sets 6, allSets 6, partSheet 6, partRules 7, partAll with `codePart` +
-  `expects`); 1 test; 184 cc-part tests. Open:
+  `expects`); 1 test; 184 cc-part tests. FP14.partcraft.104: print clearance and the follow fields of `threads.js` —
+  `cc_part::threads` gains `PRINT_CLEARANCE_MAX` (2), `good_print_clearance` (strict number 0…2), `followers` (features
+  with a truthy `followClearance`, less those with a params link on `<id>.clearance`), `hole_followers` (type `hole`,
+  `followHole === true`, kind not `tapped`), `hole_made` (`d` and each numeric `cboreD` / `csinkD` / `farD` / `nutAF`
+  larger by twice `holeGap` when it follows with a positive gap; the same feature otherwise), `made_size`,
+  `read_hole_gap` (`followHole` not true ignored; else `holeGap` strict 0…2 or `thread.file.bad.clearance`; sets
+  `followHole` and `holeGap`), `sync_clearance` (`value` falls back to `part.printClearance`, `hole_value` to `value`;
+  strict number compares; sets `clearance` and `holeGap`; counts changes) and `set_print_clearance` (None removes, 0 when
+  absent, else deletes and syncs `DEFAULT_CLEARANCE` with holeGap 0; a number must be finite 0…2 or `Bad print clearance
+  <n>`). The readers now keep `followClearance === true` on threads and modelled holes and `read_hole_gap` runs after
+  `read_hole_thread` in the hole branch. `part::read_part` reads `printClearance` (good, 0…2) after `nozzle` and syncs
+  the features. Checked against the JS under Node by `tests/asm_part_clearance_oracle.mjs` (13 FNV-1a hashes: consts,
+  goodPrintClearance 11, holeMade 9, madeSize 5, followers / holeFollowers lists, followersLink 3, readHoleGap 8, sync 6,
+  setPrintClearance 8, partClear 9 raw files, partLink, partHoleGapBad error, partThread); 1 test; 185 cc-part tests.
+  Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.
