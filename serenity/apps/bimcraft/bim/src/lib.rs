@@ -75,6 +75,7 @@ pub mod mep_flex;
 pub mod mep_flow;
 pub mod mep_follow;
 pub mod mep_gas;
+pub mod mep_hvac;
 pub mod mep_inline;
 pub mod mep_layout;
 pub mod mep_loose;
