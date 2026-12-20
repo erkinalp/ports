@@ -3953,6 +3953,24 @@ baseline is listed here.
   mutable again (its token shares them and is no longer a snapshot); here a token is a copy and stays as it was. 1 more
   test (the second in `apps/civilcraft/civil/tests/point_table.rs`). Open: the page-side Worker and web-e57 fallback of
   `readE57`; the point UIs.
+- **Railway settings, standards and clearance envelope (FP14.civilcraft.124, C10 start).** Three new modules:
+  `cc_civil::rail_standard` (rail-standard.js: `standards` — the `STANDARDS` document names for none / eu, EN 13803,
+  13232, 15273, 13848 with their limit keys, no numbers from any standard; `CITE_KEYS`, `clean_std`, `clean_cites` —
+  the string clauses trimmed and cut to 120 — and `cite_of`); `cc_civil::rail_clearance` (rail-clearance.js's pure
+  half: `outlines` — the placeholder box and shaped sections in metres; `clean_clearance`, `outline_of`,
+  `envelope_on` — the section tilted with the cant (hR − hL over the base, about the low rail) and widened on a
+  curve by the published throw (b² / 8R inward, (L² − b²) / 8R outward, the side by the sign of the curvature) — and
+  `envelope_edges`, the two plan edges); `cc_civil::rail` (rail.js's settings: `gauges`, `rail_profiles`,
+  `sleepers`, `pivots`, `MAX_TRACKS`, `more_limits`, `rail_defaults` for ft and m, `clean_rail` with every range bound
+  and the optional clearance, `base_of`, `kmh`, `to_m`, `mm_to`, `equilibrium_cant` E = G·v² / (g·R), `ramp_shape`
+  (bloss / helmert / sinehalf / sine, else linear), `ramp_peak`, `shape_of`, `cant_type`). 1 more test
+  (`apps/civilcraft/civil/tests/rail_settings.rs`: the two default objects, three cleanRail cases, baseOf / kmh / toM /
+  mmTo, five equilibriumCant values, the ramp shapes, the constants, the standards and clause cleaning, the outlines
+  and cleanClearance cases, four envelopeOn cases (box, 80 mm cant, the shaped outline on a 500 m curve, a negative
+  cant with kappa −0.002) and envelopeEdges — against the reference JS imported directly in Node). Open: rail.js's
+  `cantPlan` / `cantAt` (the alignment's railway transitions `pi.tr` and applied cant), `trackShape` /
+  `trackQuantities` / `railSceneItems`, rail-clearance's `sweep` / `check` / `clearanceSceneItems` /
+  `otherTrackObstacles`, rail-checks.js, rail-turnouts.js, rail-ui.js.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
