@@ -2212,6 +2212,15 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   thickness in the JS-shaped JSON. 2 tests against node oracle values (frame+diaphragm+plate with area load and
   self-weight; plate-only cantilever slab with real resultants, reactions and smoothed node values). Open: plate-mesh
   draw/preview and model/command/UI integration.
+- **D80, plate mesher (FP14.detailcraft.78).** `cc_detail::plate_mesh` ports `plate-mesh.js`: `clean_loop` (finite
+  points, duplicate/collinear cleanup, CCW), `square_turn` (detect axis-aligned grid, smallest quarter-turn), `inside`
+  even–odd, `mesh_outline` (grid mesh with lines through corners/holes/`points`, equal gap splitting to `size`, hole
+  cells excluded; transfinite four-corner mesh; ear-clipping `ear_clip` and split mesh with triangle edge midpoints,
+  centroid, k×k quads and `mesh-irregular` warning; `mesh-outline`/`mesh-holes`/`mesh-size`/`mesh-too-many` errors,
+  `MESH_LIMIT` 40000), `quality` (`maxAspect`/`minAngle`), and `slab_plates`/`wall_plates` (node finder within `tol`,
+  ID generation, plates appended to the frame JSON). 2 tests against node oracle values (rectangle, L-shape with a
+  column point, 30°-rotated rectangle, trapezoid, holed grid, split triangle, slab and wall plates). Open: `plate-draw`
+  preview and model/command/UI integration.
 - **D77, plate shell element (FP14.detailcraft.75).** `cc_detail::plate_fem` ports `plate.js`: `plate_axes` (mean plane,
   normal, axes choice, corner order, warp and area), `plate_stiffness` (Mindlin–Reissner bending, MITC4 assumed shear
   at the edge midpoints, Taylor incompatible-mode membrane condensed per element, 24×24 local and global matrices),
