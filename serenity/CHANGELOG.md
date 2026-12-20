@@ -4374,6 +4374,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   harness drive them. 6 tests port the JS test's massing and zoning sections.
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.92`: frame-design designTables report tables (assumptions, summary, clauses, service, governing member checks).
 - `FP14.detailcraft.91`: frame-concrete concreteTables report tables; cleanConcrete defaults for missing/null numeric fields.
 - `FP14.detailcraft.90`: app/frame plate-draw: plateGeometry, plateEdgesDeflected and plateTables for plate result views and reports.
 - `FP14.detailcraft.89`: app/frame plate-bim addPlates/floorLoadCases and fem slabsAndWalls (slabs/walls meshed into plates, cleaned and converted to a FEM model).

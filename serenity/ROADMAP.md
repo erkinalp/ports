@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-20 FP14.detailcraft.92: DetailCraft frame-design designTables; 1 test.
 - 2026-12-20 FP14.detailcraft.91: DetailCraft frame-concrete concreteTables + cleanConcrete defaults fix; 1 test.
 - 2026-12-20 FP14.detailcraft.90: DetailCraft plate-draw (geometry/colours/labels, deflected edges, report tables); 1 test.
 - 2026-12-20 FP14.detailcraft.89: DetailCraft plate-bim addPlates/floorLoadCases + bim slabsAndWalls; 1 test (app/fem complete).
