@@ -120,7 +120,7 @@ fn the_point_create_geometry_and_numbers() {
     let only_a = vec![json!({ "n": "A" })];
     assert_eq!(names(number_for(&only_a, None, 3)), vec!["1", "2", "3"], "a table with no whole numbers");
     // ---- the alignment helpers
-    let al = build_alignment(&[Pi { x: 0.0, y: 0.0, r: 0.0 }, Pi { x: 100.0, y: 0.0, r: 0.0 }], 0.0);
+    let al = build_alignment(&[Pi { x: 0.0, y: 0.0, r: 0.0, ..Default::default() }, Pi { x: 100.0, y: 0.0, r: 0.0, ..Default::default() }], 0.0);
     assert!(al.errors.is_empty());
     let so = station_offset_point(Some(&al), 10.0, 5.0);
     assert_eq!(so["ok"], json!(true));

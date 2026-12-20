@@ -135,7 +135,7 @@ pub fn rig(state: &Value, units: &str, ft: &Value) -> Rig {
         .iter()
         .enumerate()
         .filter(|(i, _)| *i == 0 || sta.get(*i).copied().unwrap_or(0.0) - sta.get(i.saturating_sub(1)).copied().unwrap_or(0.0) > 1e-9)
-        .map(|(_, q)| Pi { x: q.x, y: q.y, r: 0.0 })
+        .map(|(_, q)| Pi { x: q.x, y: q.y, r: 0.0, ..Default::default() })
         .collect();
     let mut pvis: Vec<Pvi> = Vec::new();
     for (i, q) in p.iter().enumerate() {

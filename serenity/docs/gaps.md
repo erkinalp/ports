@@ -3987,6 +3987,26 @@ baseline is listed here.
   alignment's railway transitions `pi.tr` and applied cant `pi.cant`, which the Rust alignment model does not carry
   yet), the rail-clearance `sweep` / `check` / `clearanceSceneItems` / `otherTrackObstacles`, `rail-checks.js`,
   `rail-turnouts.js`, `rail-ui.js`.
+- **Railway cant plan (FP14.civilcraft.126).** The alignment model keeps a PI's railway transition (`tr`: one of
+  `TRANSITIONS`, through `trOf`, default `clothoid`) and its applied cant (`cant`, mm; `Pi::j` writes each only when
+  non-default, `read_pi` reads them), and `Alignment::curves()` returns the circular arcs' curve records (`CurveRec`:
+  `pi_index`, `r`, `ccw`, `d`, `ls1` / `ls2` 0 — the 0.5 Rust alignment builds no spirals — `tr` `clothoid` as the JS
+  records omit it without transitions, `ts = sc` = the arc's station, `cs = st` = its end). `cc_civil::rail` gains
+  `cant_plan(al, rail, speed, min_speed, units, id, name)` (`cantPlan`: the curve records — the outer rail's side,
+  equilibrium cant at the line speed, deficiency and excess at the line / minimum speed, the transition kind; the
+  ramps over the transition or on the straight where a curve has none, as long as `|E| / gradient` needs, with their
+  gradient and rate at line speed; the warnings in the Problems shape — `rail.cant.notransition` at each end,
+  `rail.cant.gradient`, `rail.cant.rate`, `rail.cant.max`, `rail.cant.deficiency`, `rail.cant.excess`,
+  `rail.speed.none`, `rail.cant.overlap` — with limit / value / unit and the rounded vars; the IFC cant segments
+  `CONSTANTCANT` / `LINEARTRANSITION` / `BLOSSCURVE` / `HELMERTCURVE` / `COSINECURVE` / `SINECURVE` with the start /
+  end cant and rail heights for the low / inner / centre pivot, contiguous over the alignment; the stations; `pivot`,
+  `start`, `end`; the empty four-array plan when the alignment is broken or the rail is off) and `cant_at(plan, sta)`
+  (`cantAt`: `{E, L, R}` at a station, a constant segment's start values, a ramp's shaped cant mapped back through its
+  curve record, zeros outside). 4 tests (`apps/civilcraft/civil/tests/rail_cant.rs`, against the reference JS imported
+  in Node: the cant plan on a R 600 curve with 90 mm of cant and no transitions — ramps, segments, stations, warnings,
+  texts and limits; `cantAt` on the ramps, curve and the centre / inner pivots; the limits and refusals; the Pi
+  round trip and the curve record). Open: rail-clearance `sweep` / `check` / `clearanceSceneItems` /
+  `otherTrackObstacles`, `rail-checks.js`, `rail-turnouts.js`, `rail-ui.js`.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

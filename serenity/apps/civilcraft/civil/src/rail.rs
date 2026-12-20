@@ -3,6 +3,7 @@
 //! user sets from the railway's own standard (no national table ships). The cant plan, the track shape and the
 //! quantities follow with the alignment.
 
+use crate::alignment::Alignment;
 use crate::js::{is_integer, jnum};
 use crate::rail_clearance::clean_clearance;
 use crate::rail_standard::{clean_cites, clean_std};
@@ -229,11 +230,7 @@ pub fn base_of(rail: Option<&Value>) -> f64 {
     if let Some(b) = rail.and_then(|r| r.get("base")).and_then(Value::as_f64).filter(|x| x.is_finite()) {
         return b;
     }
-    let gauge = rail
-        .and_then(|r| r.get("gauge"))
-        .and_then(Value::as_f64)
-        .filter(|x| *x != 0.0 && !x.is_nan())
-        .unwrap_or(1435.0);
+    let gauge = rail.and_then(|r| r.get("gauge")).and_then(Value::as_f64).filter(|x| *x != 0.0 && !x.is_nan()).unwrap_or(1435.0);
     let head = rail.and_then(|r| r.get("rail")).and_then(Value::as_str).map(head_of).filter(|h| *h != 0.0).unwrap_or(72.0);
     gauge + head
 }
@@ -317,7 +314,6 @@ pub fn cant_type(key: &str) -> Option<&'static str> {
         _ => return None,
     })
 }
-
 
 // --------------------------------------------------------------------- the track's section, its quantities and its plan items
 fn profile_h(rail: &Value) -> f64 {
@@ -480,14 +476,8 @@ pub fn track_shape(rail: &Value, h_l: f64, h_r: f64, units: &str) -> Value {
     ballast.push((0.0, z0));
     let c_l = top_l.iter().find(|q| q.2 == "CESS").map(|q| (q.0, q.1)).unwrap_or((0.0, tz));
     let c_r = top_r.iter().find(|q| q.2 == "CESS").map(|q| (q.0, q.1)).unwrap_or((0.0, tz));
-    let sub: Vec<(f64, f64)> = vec![
-        (c_l.0, c_l.1),
-        (0.0, z0),
-        (c_r.0, c_r.1),
-        (c_r.0, c_r.1 - sb_depth),
-        (0.0, z0 - sb_depth),
-        (c_l.0, c_l.1 - sb_depth),
-    ];
+    let sub: Vec<(f64, f64)> =
+        vec![(c_l.0, c_l.1), (0.0, z0), (c_r.0, c_r.1), (c_r.0, c_r.1 - sb_depth), (0.0, z0 - sb_depth), (c_l.0, c_l.1 - sb_depth)];
     let areas = json!({ "ballast": jnum(shoelace(&ballast).abs()), "sub": jnum(shoelace(&sub).abs()) });
     json!({
         "tracks": tracks.iter().map(|t| json!({
@@ -635,15 +625,473 @@ pub fn rail_scene_items(items: Option<&Value>) -> Value {
             for j in 0..2usize {
                 let pts: Vec<Value> = secs
                     .iter()
-                    .map(|s| at(s, num_of(s["track"]["shape"]["tracks"].get(k).and_then(|t| t.get("rails")).and_then(|r| r.get(j)).and_then(|x| x.get("o")), f64::NAN)))
+                    .map(|s| {
+                        at(
+                            s,
+                            num_of(
+                                s["track"]["shape"]["tracks"]
+                                    .get(k)
+                                    .and_then(|t| t.get("rails"))
+                                    .and_then(|r| r.get(j))
+                                    .and_then(|x| x.get("o")),
+                                f64::NAN,
+                            ),
+                        )
+                    })
                     .collect();
                 out.push(json!({ "layer": "C-RAIL-TRAK", "kind": "poly", "pts": pts }));
             }
             if n_t > 1 {
-                let pts: Vec<Value> = secs.iter().map(|s| at(s, num_of(s["track"]["shape"]["tracks"].get(k).and_then(|t| t.get("c")), f64::NAN))).collect();
+                let pts: Vec<Value> =
+                    secs.iter().map(|s| at(s, num_of(s["track"]["shape"]["tracks"].get(k).and_then(|t| t.get("c")), f64::NAN))).collect();
                 out.push(json!({ "layer": "C-RAIL-CNTR", "kind": "poly", "dashed": true, "pts": pts }));
             }
         }
     }
     Value::Array(out)
+}
+
+// ------------------------------------------------------------------ the cant plan and the cant at a station
+/// JS `String(Math.round(x * n) / n)` for n = 10 (1), 100 (2) or 1 (0): a mixed number as a string.
+fn round_n(x: f64, n: f64) -> f64 {
+    (x * n + 0.5).floor() / n
+}
+fn ns(x: f64, n: f64) -> String {
+    crate::js::num_to_string(round_n(x, n))
+}
+pub(crate) fn n0s(x: f64) -> String {
+    ns(x, 1.0)
+}
+pub(crate) fn n1s(x: f64) -> String {
+    ns(x, 10.0)
+}
+pub(crate) fn n2s(x: f64) -> String {
+    ns(x, 100.0)
+}
+/// `toProj(m, units)`: a length in metres to project units.
+pub fn to_proj(m: f64, units: &str) -> f64 {
+    if units == "m" { m } else { m / M_PER_FT }
+}
+/// A warning value as `String(v)` for the catalog fill.
+fn js_text(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Number(x) => x.as_f64().map(crate::js::num_to_string).unwrap_or_default(),
+        Value::Bool(b) => if *b { "true" } else { "false" }.to_string(),
+        Value::Null => "null".to_string(),
+        _ => "[object Object]".to_string(),
+    }
+}
+/// The Problems shape of rail.js's `warn(code, severity, part, vars, extra)` (`name` the alignment's name, `ref` its id).
+pub(crate) fn rail_warn(
+    warnings: &mut Vec<Value>,
+    code: &str,
+    severity: &str,
+    part: &str,
+    id: &str,
+    name: &str,
+    vars: Vec<(&str, Value)>,
+    extra: Option<Value>,
+) {
+    let mut mv = Map::new();
+    mv.insert("name".into(), json!(name));
+    for (k, v) in &vars {
+        mv.insert((*k).into(), v.clone());
+    }
+    let fills: Vec<(&str, crate::i18n::F)> = std::iter::once(("name", crate::i18n::F::S(name.to_string())))
+        .chain(vars.iter().map(|(k, v)| (*k, crate::i18n::F::S(js_text(v)))))
+        .collect();
+    let text = crate::i18n::t(code, &fills);
+    let mut o = json!({
+        "code": code, "severity": severity, "text": text, "hard": false,
+        "msg": { "key": code, "vars": Value::Object(mv) },
+        "ref": id, "about": { "kind": "alignment", "id": id }, "part": part
+    });
+    if let (Some(Value::Object(xm)), Some(om)) = (extra, o.as_object_mut()) {
+        for (k, v) in xm {
+            om.insert(k.clone(), v.clone());
+        }
+    }
+    warnings.push(o);
+}
+/// Each rail's height (mm) over the profile for a signed cant c (+ = the right rail higher) on a curve whose outer side
+/// is `high` (rail.js `heights`).
+fn heights(e: f64, high: &str, pivot: &str) -> (f64, f64) {
+    let c = if high == "R" { e } else { -e };
+    match pivot {
+        "centre" => (-c / 2.0, c / 2.0),
+        "inner" => {
+            if high == "R" {
+                (0.0, e)
+            } else {
+                (e, 0.0)
+            }
+        }
+        _ => ((0.0f64).max(-c), (0.0f64).max(c)),
+    }
+}
+fn lim_num(l: &Value, k: &str, d: f64) -> f64 {
+    l.get(k).and_then(Value::as_f64).filter(|x| x.is_finite()).unwrap_or(d)
+}
+/// The ramp of one cant end: `{ end, from, to, len, shape, onTransition, gradient, rate }`.
+fn ramp_of(end: &str, on: bool, from: f64, to: f64, e: f64, kind: &str, units: &str, v: Option<f64>) -> Value {
+    let len = to - from;
+    let shape = if on { shape_of(kind).unwrap_or("linear") } else { "linear" };
+    let peak = ramp_peak(shape).unwrap_or(1.0);
+    let gradient = if len > 1e-9 { (e.abs() / to_m(len, units)) * peak } else { f64::INFINITY };
+    let rate = v.map(|x| gradient * x);
+    json!({
+        "end": end, "from": from, "to": to, "len": len, "shape": shape, "onTransition": on,
+        "gradient": gradient, "rate": rate.map_or(Value::Null, |r| json!(r))
+    })
+}
+/// `cantPlan(al, rail, { speed, minSpeed, units, id, name })`: the curve records, the cant ramps (on the transition, or
+/// on the straight where the curve has none — the 0.5 Rust alignment builds circular curves only), the IFC cant segments,
+/// the stations, the warnings and the pivot.
+pub fn cant_plan(al: &Alignment, rail: &Value, speed: Option<f64>, min_speed: Option<f64>, units: &str, id: &str, name: &str) -> Value {
+    let empty = || json!({ "curves": [], "segments": [], "warnings": [], "stations": [] });
+    if !al.ok() || rail.get("on") != Some(&Value::Bool(true)) {
+        return empty();
+    }
+    let limits = rail.get("limits").filter(|l| l.is_object()).cloned().unwrap_or_else(|| rail_defaults(units)["limits"].clone());
+    let base = base_of(Some(rail));
+    let u = if units == "m" { "m" } else { "ft" };
+    let v = speed.filter(|x| *x > 0.0).map(|x| x / 3.6);
+    let v_min = min_speed.filter(|x| *x > 0.0);
+    let mut curves: Vec<Value> = Vec::new();
+    let mut warnings: Vec<Value> = Vec::new();
+    let mut stations: Vec<f64> = Vec::new();
+    let recs = al.curves();
+    for (k, c) in recs.iter().enumerate() {
+        let pi = al.pis.get(c.pi_index);
+        let e = pi.map_or(0.0, |p| p.cant);
+        let kind = c.tr;
+        let dir = if c.ccw { "left" } else { "right" };
+        let high = if c.ccw { "R" } else { "L" };
+        let rm = to_m(c.r, units);
+        let eq = speed.filter(|x| *x > 0.0).map(|sp| equilibrium_cant(sp, rm, base));
+        let eq_min = v_min.map(|sp| equilibrium_cant(sp, rm, base));
+        let deficiency = eq.map(|x| x - e);
+        let excess = eq_min.map(|x| e - x);
+        let part = format!("pi{}", c.pi_index + 1);
+        let mut ramp_in = Value::Null;
+        let mut ramp_out = Value::Null;
+        if e != 0.0 {
+            // the ramps: over the transition (shaped like its curvature), or, with none at that end, on the straight before / after
+            let grad = lim_num(&limits, "gradient", 2.25);
+            let rin = if c.ls1 > 0.0 {
+                ramp_of("in", true, c.ts, c.sc, e, kind, units, v)
+            } else {
+                ramp_of("in", false, c.ts - to_proj(e.abs() / grad, units), c.ts, e, kind, units, v)
+            };
+            let rout = if c.ls2 > 0.0 {
+                ramp_of("out", true, c.cs, c.st, e, kind, units, v)
+            } else {
+                ramp_of("out", false, c.st, c.st + to_proj(e.abs() / grad, units), e, kind, units, v)
+            };
+            let (rin, rout) = (rin, rout);
+            ramp_in = rin;
+            ramp_out = rout;
+            for r in [&ramp_in, &ramp_out] {
+                let from = r["from"].as_f64().unwrap_or(0.0);
+                let to = r["to"].as_f64().unwrap_or(0.0);
+                stations.push(from);
+                stations.push(to);
+                let end = r["end"].as_str().unwrap_or("in");
+                let end_word = if end == "in" { "TS" } else { "ST" };
+                let rpart = format!("{part}-{end}");
+                if r.get("onTransition") != Some(&Value::Bool(true)) {
+                    rail_warn(
+                        &mut warnings,
+                        "rail.cant.notransition",
+                        "warning",
+                        &rpart,
+                        id,
+                        name,
+                        vec![
+                            ("pi", json!(c.pi_index + 1)),
+                            ("cant", json!(n1s(e))),
+                            ("len", json!(n2s(r["len"].as_f64().unwrap_or(0.0)))),
+                            ("u", json!(u)),
+                            ("end", json!(end_word)),
+                        ],
+                        None,
+                    );
+                }
+                let grad = r["gradient"].as_f64().unwrap_or(f64::INFINITY);
+                let max_g = lim_num(&limits, "gradient", 2.25);
+                if grad > max_g + 1e-9 {
+                    rail_warn(
+                        &mut warnings,
+                        "rail.cant.gradient",
+                        "warning",
+                        &rpart,
+                        id,
+                        name,
+                        vec![("pi", json!(c.pi_index + 1)), ("end", json!(end_word)), ("g", json!(n2s(grad))), ("max", json!(n2s(max_g)))],
+                        Some(json!({ "limit": max_g, "value": grad, "unit": "mm/m" })),
+                    );
+                }
+                if let Some(rate) = r["rate"].as_f64().filter(|x| x.is_finite()) {
+                    let max_r = lim_num(&limits, "rate", 55.0);
+                    if rate > max_r + 1e-9 {
+                        rail_warn(
+                            &mut warnings,
+                            "rail.cant.rate",
+                            "warning",
+                            &rpart,
+                            id,
+                            name,
+                            vec![
+                                ("pi", json!(c.pi_index + 1)),
+                                ("end", json!(end_word)),
+                                ("r", json!(n1s(rate))),
+                                ("max", json!(n1s(max_r))),
+                            ],
+                            Some(json!({ "limit": max_r, "value": rate, "unit": "mm/s" })),
+                        );
+                    }
+                }
+            }
+        }
+        let max_cant = lim_num(&limits, "cant", 160.0);
+        if e.abs() > max_cant + 1e-9 {
+            rail_warn(
+                &mut warnings,
+                "rail.cant.max",
+                "warning",
+                &part,
+                id,
+                name,
+                vec![("pi", json!(c.pi_index + 1)), ("cant", json!(n1s(e))), ("max", json!(n1s(max_cant)))],
+                Some(json!({ "limit": max_cant, "value": e.abs(), "unit": "mm" })),
+            );
+        }
+        if let Some(d) = deficiency {
+            let max_d = lim_num(&limits, "deficiency", 130.0);
+            if d > max_d + 1e-9 {
+                rail_warn(
+                    &mut warnings,
+                    "rail.cant.deficiency",
+                    "warning",
+                    &part,
+                    id,
+                    name,
+                    vec![
+                        ("pi", json!(c.pi_index + 1)),
+                        ("d", json!(n1s(d))),
+                        ("max", json!(n1s(max_d))),
+                        ("eq", json!(n1s(eq.unwrap_or(f64::NAN)))),
+                        ("cant", json!(n1s(e))),
+                    ],
+                    Some(json!({ "limit": max_d, "value": d, "unit": "mm" })),
+                );
+            }
+        }
+        if let Some(x) = excess {
+            let max_x = lim_num(&limits, "excess", 110.0);
+            if x > max_x + 1e-9 {
+                rail_warn(
+                    &mut warnings,
+                    "rail.cant.excess",
+                    "warning",
+                    &part,
+                    id,
+                    name,
+                    vec![
+                        ("pi", json!(c.pi_index + 1)),
+                        ("x", json!(n1s(x))),
+                        ("max", json!(n1s(max_x))),
+                        ("eq", json!(n1s(eq_min.unwrap_or(f64::NAN)))),
+                        ("cant", json!(n1s(e))),
+                    ],
+                    Some(json!({ "limit": max_x, "value": x, "unit": "mm" })),
+                );
+            }
+        }
+        curves.push(json!({
+            "i": k + 1, "piIndex": c.pi_index, "R": c.r, "dir": dir, "high": high, "cant": e,
+            "eq": eq.map_or(Value::Null, |x| json!(x)),
+            "deficiency": deficiency.map_or(Value::Null, |x| json!(x)),
+            "excess": excess.map_or(Value::Null, |x| json!(x)),
+            "tr": kind, "ts": c.ts, "sc": c.sc, "cs": c.cs, "st": c.st, "rampIn": ramp_in, "rampOut": ramp_out
+        }));
+    }
+    if v.is_none() && !curves.is_empty() {
+        rail_warn(&mut warnings, "rail.speed.none", "note", "", id, name, Vec::new(), None);
+    }
+    // neighbouring curves whose ramps overlap
+    for k in 1..curves.len() {
+        let a = &curves[k - 1];
+        let b = &curves[k];
+        let a_end = a
+            .get("rampOut")
+            .filter(|r| r.is_object())
+            .and_then(|r| r.get("to"))
+            .and_then(Value::as_f64)
+            .unwrap_or_else(|| a["st"].as_f64().unwrap_or(0.0));
+        let b_start = b
+            .get("rampIn")
+            .filter(|r| r.is_object())
+            .and_then(|r| r.get("from"))
+            .and_then(Value::as_f64)
+            .unwrap_or_else(|| b["ts"].as_f64().unwrap_or(0.0));
+        let a_cant = a["cant"].as_f64().unwrap_or(0.0);
+        let b_cant = b["cant"].as_f64().unwrap_or(0.0);
+        if (a_cant != 0.0 || b_cant != 0.0) && b_start < a_end - 1e-9 {
+            let ap = a["piIndex"].as_f64().unwrap_or(0.0) as i64 + 1;
+            let bp = b["piIndex"].as_f64().unwrap_or(0.0) as i64 + 1;
+            rail_warn(
+                &mut warnings,
+                "rail.cant.overlap",
+                "warning",
+                &format!("pi{ap}-{bp}"),
+                id,
+                name,
+                vec![("a", json!(ap)), ("b", json!(bp))],
+                None,
+            );
+        }
+    }
+    let pivot = rail.get("pivot").and_then(Value::as_str).unwrap_or("low");
+    // the segments, in order; where ramps overlap the later piece starts where the earlier ends
+    let mut segments: Vec<Value> = Vec::new();
+    let mut pieces: Vec<Value> = Vec::new();
+    for c in &curves {
+        if c["cant"].as_f64().unwrap_or(0.0) == 0.0 {
+            continue;
+        }
+        let ri = &c["rampIn"];
+        let ro = &c["rampOut"];
+        let e = c["cant"].as_f64().unwrap_or(0.0);
+        pieces.push(json!({ "from": ri["from"], "to": ri["to"], "shape": ri["shape"], "e0": 0.0, "e1": e, "c": c }));
+        pieces.push(json!({ "from": ri["to"], "to": ro["from"], "shape": Value::Null, "e0": e, "e1": e, "c": c }));
+        pieces.push(json!({ "from": ro["from"], "to": ro["to"], "shape": ro["shape"], "e0": e, "e1": 0.0, "c": c }));
+    }
+    let mut at = al.start;
+    let seg = |from: f64, to: f64, ty: &str, e0: f64, e1: f64, high: &str, segments: &mut Vec<Value>| {
+        let a = from.max(al.start);
+        let b = to.min(al.end);
+        if !(b - a > 1e-9) {
+            return;
+        }
+        let h0 = heights(e0, high, pivot);
+        let h1 = heights(e1, high, pivot);
+        segments.push(json!({
+            "start": a, "length": b - a, "type": ty, "startCant": e0, "endCant": e1,
+            "startLeft": h0.0, "startRight": h0.1, "endLeft": h1.0, "endRight": h1.1, "high": high
+        }));
+    };
+    for p in &pieces {
+        let p_from = p["from"].as_f64().unwrap_or(0.0);
+        let p_to = p["to"].as_f64().unwrap_or(0.0);
+        let c = &p["c"];
+        let high = c["high"].as_str().unwrap_or("L");
+        let from = p_from.max(at);
+        if from > at + 1e-9 {
+            seg(at, from, "CONSTANTCANT", 0.0, 0.0, high, &mut segments);
+        }
+        if p_to - from > 1e-9 {
+            let shape = p["shape"].as_str().filter(|s| !s.is_empty());
+            let e0 = p["e0"].as_f64().unwrap_or(0.0);
+            let e1 = p["e1"].as_f64().unwrap_or(0.0);
+            let val = |s: f64| -> f64 {
+                if let Some(sh) = shape {
+                    let uu = ((s - p_from) / (p_to - p_from)).clamp(0.0, 1.0);
+                    e0 + (e1 - e0) * ramp_shape(sh, uu)
+                } else {
+                    e0
+                }
+            };
+            let ty = shape.and_then(cant_type).unwrap_or("CONSTANTCANT");
+            seg(from, p_to, ty, val(from), val(p_to), high, &mut segments);
+        }
+        at = at.max(p_to);
+    }
+    if al.end > at + 1e-9 {
+        let high = curves.last().map_or("L", |c| c["high"].as_str().unwrap_or("L"));
+        seg(at, al.end, "CONSTANTCANT", 0.0, 0.0, high, &mut segments);
+    }
+    json!({
+        "curves": curves, "segments": segments, "warnings": warnings, "stations": stations,
+        "pivot": pivot, "start": al.start, "end": al.end
+    })
+}
+
+/// The ramp shape key behind an IFC cant segment type (`CANT_TYPES`'s reverse lookup).
+fn shape_for_cant_type(ty: &str) -> Option<&'static str> {
+    match ty {
+        "LINEARTRANSITION" => Some("linear"),
+        "BLOSSCURVE" => Some("bloss"),
+        "HELMERTCURVE" => Some("helmert"),
+        "COSINECURVE" => Some("sinehalf"),
+        "SINECURVE" => Some("sine"),
+        _ => None,
+    }
+}
+/// `cantAt(plan, sta)`: the applied cant and each rail's height at a station (`{E, L, R}`; 0 outside the segments).
+pub fn cant_at(plan: &Value, sta: f64) -> Value {
+    let zero = || json!({ "E": 0.0, "L": 0.0, "R": 0.0 });
+    let pivot = plan.get("pivot").and_then(Value::as_str).unwrap_or("low");
+    let curves = plan.get("curves").and_then(Value::as_array).cloned().unwrap_or_default();
+    for s in plan.get("segments").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[]) {
+        let start = s.get("start").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        let len = s.get("length").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        if sta < start - 1e-9 || sta > start + len + 1e-9 {
+            continue;
+        }
+        let ty = s.get("type").and_then(Value::as_str).unwrap_or("");
+        if ty == "CONSTANTCANT" {
+            return json!({
+                "E": s.get("startCant").cloned().unwrap_or(json!(0.0)),
+                "L": s.get("startLeft").cloned().unwrap_or(json!(0.0)),
+                "R": s.get("startRight").cloned().unwrap_or(json!(0.0))
+            });
+        }
+        let found = if let Some(sh) = shape_for_cant_type(ty) {
+            curves
+                .iter()
+                .find(|x| {
+                    x.get("rampIn").filter(|r| r.is_object()).is_some_and(|r| {
+                        let f = r["from"].as_f64().unwrap_or(f64::NAN);
+                        let t = r["to"].as_f64().unwrap_or(f64::NAN);
+                        sta >= f - 1e-9 && sta <= t + 1e-9 && r["shape"].as_str().and_then(cant_type) == Some(ty)
+                    })
+                })
+                .or_else(|| {
+                    curves.iter().find(|x| {
+                        x.get("rampOut").filter(|r| r.is_object()).is_some_and(|r| {
+                            let f = r["from"].as_f64().unwrap_or(f64::NAN);
+                            let t = r["to"].as_f64().unwrap_or(f64::NAN);
+                            sta >= f - 1e-9 && sta <= t + 1e-9 && r["shape"].as_str().and_then(cant_type) == Some(ty)
+                        })
+                    })
+                })
+                .map(|c| (c.clone(), sh))
+        } else {
+            None
+        };
+        let e = if let Some((c, sh)) = found {
+            let r_in = c.get("rampIn").filter(|r| r.is_object()).cloned();
+            let inn = r_in.as_ref().is_some_and(|r| {
+                let f = r["from"].as_f64().unwrap_or(f64::NAN);
+                let t = r["to"].as_f64().unwrap_or(f64::NAN);
+                sta >= f - 1e-9 && sta <= t + 1e-9
+            });
+            let r = if inn { r_in.unwrap_or(Value::Null) } else { c.get("rampOut").cloned().unwrap_or(Value::Null) };
+            let from = r["from"].as_f64().unwrap_or(0.0);
+            let len = r["len"].as_f64().unwrap_or(0.0).max(1e-12);
+            let uu = (sta - from) / len;
+            let g = ramp_shape(sh, uu);
+            let cant = c["cant"].as_f64().unwrap_or(0.0);
+            cant * if inn { g } else { 1.0 - g }
+        } else {
+            let sc = s["startCant"].as_f64().unwrap_or(0.0);
+            let ec = s["endCant"].as_f64().unwrap_or(0.0);
+            sc + ((ec - sc) * (sta - start)) / len.max(1e-12)
+        };
+        let h = heights(e, s.get("high").and_then(Value::as_str).unwrap_or("L"), pivot);
+        return json!({ "E": e, "L": h.0, "R": h.1 });
+    }
+    zero()
 }
