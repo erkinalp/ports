@@ -99,6 +99,7 @@ pub mod shading_images;
 pub mod shading_lib;
 pub mod shading_nodes;
 pub mod shading_texset;
+pub mod shading_wgsl;
 pub mod shapesextra;
 pub mod shapeshelf;
 pub mod shapesplace;

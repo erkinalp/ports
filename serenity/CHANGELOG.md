@@ -4,6 +4,25 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 132
+
+- `FP14.modelcraft.132`: **Shading WGSL codegen** (0.7 MT.1; RENDER-SPEC § 6.6): `cc_m3d::shading_wgsl` ports
+  `shading/compile-wgsl.js` with the `wgsl()` of every node type in `shading/nodes.js` — `f` (WGSL f32 literals) and
+  `js_num_str`, `convert`, `literal`; `GraphFns`/`graph_functions` (functions emitted lazily in the JS order as the
+  output's inputs are asked for, `input(id, uv)` with link conversion or uv/constant fall-through, `code()`), the
+  `wgsl()` of all 28 node types (output, texcoord, value, rgb, image, library, checker, noise, voronoi, wave, brick
+  and tiles through the shared grid generator, wood, marble, gradient, wear, mix, ramp, hsv, brightcontrast, invert,
+  gamma, separate, combine, math, maprange, bump with ±e inputs, normalmap); and `compile_wgsl` — binding declarations
+  `IMGS`/`OUT_BASE`/`OUT_DATA`/`OUT_EMIT`/`OUT_HEIGHT`, the layer bodies calling the output's inputs in the JS
+  order, the `avg3`/`avg2`/`q8`/`qn`/`pack4` helpers, the `img` texture_2d_array lookup (with 512, the IMG_SIZE), the
+  8 × 8 compute `main`, and the code joined as bindings, `WGSL_LIB`, helpers, img (when images), the graph functions
+  and main. Canonical-JSON JS-oracle test `shading_wgsl` comparing exact shader strings: the all-28-node graph at
+  size 64 with imageKeys, `graphFunctions` inputs and code, a small no-image graph at size 32, an empty graph at
+  size 16, with plan and bindings. Passing. Open: `bake-gpu.js`, `doc.js`, `decal.js`, `editor.js`, `library.js`,
+  remaining shading UI. Note: the 0.14 list's `divide` has no DOM-free engine module in modelcraft-v0.14.0 (no
+  divide*.js anywhere under app/, no command or feature named divide; only the Math `divide` op and `subdivide`
+  wording) — recorded in gaps.md as UI/deferred.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 131
 
 - `FP14.modelcraft.131`: **Texture sets to material graphs** (0.7 MT.3): `cc_m3d::shading_texset` ports
