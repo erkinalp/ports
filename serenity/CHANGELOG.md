@@ -4495,6 +4495,9 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Mutable placement entry point** (FP14.partcraft.76): `asm::place_all_mut` walks the joints and then runs
+  `asm_pattern::place_patterns`, `asm_mirror::place_mirrors` and `asm_holeset::place_hole_sets` so pattern, mirror and
+  hole-set copies get their world matrices and stored places written as in the JS `placeAll`; 1 test.
 - **Mirrored components** (FP14.partcraft.75): `cc_part::asm_mirror` ports `asm-mirror.js` — the symmetry plane from
   surface moments and the BVH sample test, opposite-hand and same-part mirrors, sub-assembly mirror sets, break /
   delete / drop, `world_plane`, `mirror_place`, `place_mirrors`, `sync_mirrors` and `read_mirrors`; wired into

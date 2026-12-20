@@ -475,7 +475,7 @@ pub fn joint_motion(j: &Value) -> M4 {
 pub type Builds = HashMap<String, Build>;
 
 /// `placeAll(asm, builds)` → (world in instance order of setting, problems).
-pub fn place_all(asm: &Value, builds: &Builds) -> (Vec<(String, M4)>, Vec<Value>) {
+fn place_walk(asm: &Value, builds: &Builds) -> (Vec<(String, M4)>, Vec<Value>) {
     let mut world: Vec<(String, M4)> = Vec::new();
     let mut problems = Vec::new();
     let is = insts(asm);
@@ -573,7 +573,23 @@ pub fn place_all(asm: &Value, builds: &Builds) -> (Vec<(String, M4)>, Vec<Value>
             }
         }
     }
+    (world, problems)
+}
+
+/// `placeAll(asm, builds)`: the walk and the world; the copied parts are placed in the world (the hole-set world only).
+pub fn place_all(asm: &Value, builds: &Builds) -> (Vec<(String, M4)>, Vec<Value>) {
+    let (mut world, problems) = place_walk(asm, builds);
     crate::asm_holeset::place_hole_sets_world(asm, &mut world);
+    (world, problems)
+}
+
+/// `placeAll` on a mutable assembly: the walk, then `placePatterns`, `placeMirrors` and `placeHoleSets`, which write
+/// the copies' places; `builds_json` is the part id → build object the pattern and mirror placement read.
+pub fn place_all_mut(asm: &mut Value, builds: &Builds, builds_json: &Value) -> (Vec<(String, M4)>, Vec<Value>) {
+    let (mut world, mut problems) = place_walk(asm, builds);
+    crate::asm_pattern::place_patterns(asm, &mut world, Some(builds_json));
+    crate::asm_mirror::place_mirrors(asm, &mut world, builds_json, Some(&mut problems));
+    crate::asm_holeset::place_hole_sets(asm, &mut world);
     (world, problems)
 }
 
@@ -1397,5 +1413,47 @@ mod tests {
             serde_json::json!([{"id":"c1","type":"rack","diameter":100,"driver":{"joint":"j1","key":"angle"},"driven":{"joint":"j2","key":"angle"},"phase":0}]),
         );
         assert!(read_assembly(&Value::String(jv::stringify(&sub_c))).is_err());
+    }
+    #[test]
+    fn place_all_mut_places_patterns_and_mirrors() {
+        let pt = part::new_part("Plate");
+        let mut a = new_assembly("A");
+        let i1 = insert_part(&mut a, Some(&pt), None, None).expect("inserted");
+        let pid = js::str_of(i1.get("part"));
+        let i2 = insert_part(&mut a, None, None, Some(&pid)).expect("second");
+        let iid1 = js::str_of(i1.get("id"));
+        let iid2 = js::str_of(i2.get("id"));
+        crate::asm_pattern::add_pattern(
+            &mut a,
+            &iid1,
+            Some(&serde_json::json!({"kind": "linear", "count": 3, "spacing": 4, "dir": [0, 0, 1]})),
+        )
+        .expect("pattern");
+        crate::asm_mirror::add_mirror(
+            &mut a,
+            &iid1,
+            Some(&serde_json::json!({"plane": {"kind": "base", "axis": "x", "offset": 0}, "mode": "hand"})),
+        )
+        .expect("mirror");
+        let (world, problems) = place_all_mut(&mut a, &Builds::new(), &serde_json::json!({}));
+        let wget = |id: &str| world.iter().find(|(k, _)| k == id).map(|(_, m)| *m);
+        let w1 = wget(&iid1).expect("source placed");
+        assert!(wget(&iid2).is_some());
+        assert!(problems.iter().any(|p| jv::is_str(p.get("inst"), &iid2)));
+        let pat_copies: Vec<String> =
+            jv::arr(jv::arr(a.get("patterns")).get(0).and_then(|p| p.get("copies"))).iter().map(|c| js::str_of(Some(c))).collect();
+        assert_eq!(pat_copies.len(), 2);
+        for c in &pat_copies {
+            assert!(wget(c).is_some(), "pattern copy placed: {c}");
+            assert_ne!(wget(c), Some(w1));
+        }
+        let mir_copy = js::str_of(Some(a.get("mirrors").and_then(|m| m.get(0)).and_then(|m| m.get("copy")).unwrap()));
+        assert!(wget(&mir_copy).is_some(), "mirror copy placed");
+        let mut ids = pat_copies.clone();
+        ids.push(mir_copy);
+        for id in &ids {
+            let inst = jv::arr(a.get("instances")).iter().find(|i| jv::is_str(i.get("id"), id)).cloned().unwrap_or(Value::Null);
+            assert_eq!(inst.get("place"), Some(&jv::nums(&wget(id).unwrap())), "place written for {id}");
+        }
     }
 }

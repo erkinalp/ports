@@ -3619,7 +3619,12 @@ baseline is listed here.
   `BoxTree` in `asm_clash` is `pub(crate)` for reuse; checked against the JS under Node by
   `tests/asm_mirror_oracle.mjs` (13 FNV-1a hashes: helpers det / mirrorPlace, symmetryPlane 5 builds, addHand, addSame,
   addErrors 12 cases, breakDelete, sets with auto / hand / break / delete / errors, place, placeSame, placeFace,
-  placeGone, sync, read with 11 records and the mirrorOf / set queries); 1 test; 154 cc-part tests. Open:
+  placeGone, sync, read with 11 records and the mirrorOf / set queries); 1 test; 154 cc-part tests. FP14.partcraft.76:
+  `asm::place_all_mut(asm, builds, builds_json)` is the mutable placement entry point: the joint walk (`place_walk`, the
+  old `place_all` keeps its world-only hole-set sign) followed by `asm_pattern::place_patterns`,
+  `asm_mirror::place_mirrors` (problems collected) and `asm_holeset::place_hole_sets`, which write the copies' places
+  into the assembly as the JS `placeAll` does; tested in `asm::tests::place_all_mut_places_patterns_and_mirrors`
+  (pattern copies, mirror copy, world and instance places, the free-instance problem); 155 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.
