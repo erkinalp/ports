@@ -4,6 +4,24 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 145
+
+- `FP14.modelcraft.145`: **Post and colour** (0.7 RN.8; RENDER-SPEC § 2, § 7): `cc_m3d::pt_post` ports
+  `render/pt-post.js` — `VIEWS`, `STREAKS`, `PostSettings` (the `POST_DEFAULTS`), `clean_post` (finite-number
+  clamps and rounding: contrast ±0.5, highlights/bloom/glare/vignette 0…1, bloomSize 0.005…0.1, lutStrength 0…1,
+  streaks in {4, 6, 8}, lutName with control characters stripped and 120 characters, view in `VIEWS` else aces),
+  `is_plain_post`, `view_transform` (aces = `aces_filmic`; agx = Rec.2020 inset, log2 encoding over
+  [−12.47393, 4.026069] stops, the polynomial sigmoid, outset, 2.2 power, back to Rec.709; filmic = Hable's curve
+  divided by hable(11.2); standard = clamp; unknown → aces), `blur` (three box passes per axis, edges clamp),
+  `bloom_pass` (three dyadic blurs, energy preserving), `glare_pass` (streaks from values above 1 with exponential
+  fall-off; out-of-range typed-array reads/writes follow JS semantics) and `post` (AP1 × white balance → Rec.709 ×
+  2^exposure → bloom/glare → vignette → highlight knee → contrast power → view transform → sRGB → LUT → RGBA bytes
+  or float). Canonical-JSON JS-oracle test `pt_post` (cleanPost on ten inputs, isPlainPost on eleven, viewTransform
+  for five kinds × nine colours, bloomPass ×4, glarePass ×4 on the JS image literal, post ×11 covering default,
+  agx+wb+exposure, filmic, standard, contrast+highlights+vignette+bloom+glare, float output, LUT strength 0 / 0.7 /
+  1, raw null settings and an agx float case). Passing. Open: `pt-mix`, `pt-volume`, `pt-caustic`, `pt-lights`,
+  `pt-denoise`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 144
 
 - `FP14.modelcraft.144`: **Adaptive sampling and .cube LUTs** (0.7 RN.7 / RN.8; RENDER-SPEC § 3.2). `cc_m3d::pt_adapt`
