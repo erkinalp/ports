@@ -3791,6 +3791,20 @@ baseline is listed here.
   es-MX catalog: the authored translations of `cp.err.none`, `cp.undo.one` and `cp.undo.many` (the 0.14.0 es-MX draft
   has no `cp.*` keys at all). 1 more test (`apps/civilcraft/civil/tests/point_create.rs`). Open: `visible_table` (needs
   PointTable), `point-table.js`, `pointcloud.js`'s parsers and loaders, `e57.js`, `point-create-ui.js`, their UI.
+- **Point table and visible point groups (FP14.civilcraft.113).** New `cc_civil::point_table` ports point-table.js's
+  observable API over the project's points: `BLOCK` (4096) / `MAX_BLOCK` (8192), `PointTable::from_points`, `get`, `at`
+  (`Math.trunc(i) || 0`, negative from the end), `x` / `y` / `z` / `name` / `desc`, `count_with_z`, `names` /
+  `name_set` (first-seen order), `index_of_name`, `where_name` / `indexes_where_name`, `to_array`, `rows` (the project
+  file's `[n, x, y, z, d(, blk)]`), `block_count` / `block_range` / `block_rows_json` (compact JSON text, JS number
+  text, non-finite z null, a truthy blk appended) / `block_rows_pretty` (the file's one-space pretty rows, a blk row
+  shifted two spaces with `fix`), `append`, `set_row`, `remove_at` (the removed rows as a table of their own, version
+  1), `insert_at` (the inverse; past-the-end appends), `truncate`, `set_xy` and `get_xy`, each edit one version step.
+  `point_groups::visible_table` with the new table type: while a group is hidden its matches leave the table (no
+  hidden group → every point). 1 more test (`apps/civilcraft/civil/tests/point_table.rs`: the views, rows, block JSON
+  and pretty rows against the Node oracle, the edit sequence, the two-block table and `visible_table`). Open:
+  point-table.js's typed-array blocks, `BlockWriter` / `pointBlocks` / `transferList` Worker transfer and the
+  `freeze` / `thaw` autosave hooks are page-Worker storage mechanics (the blocks here are BLOCK-row slices);
+  `pointcloud.js`'s parsers and loaders, `e57.js`, the point UIs.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

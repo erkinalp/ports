@@ -79,6 +79,7 @@ pub mod pointcloud;
 pub mod point_create;
 pub mod point_edit;
 pub mod point_groups;
+pub mod point_table;
 pub mod points;
 pub mod predicates;
 pub mod profile;

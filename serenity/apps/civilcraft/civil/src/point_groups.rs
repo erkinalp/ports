@@ -618,3 +618,25 @@ pub fn pnezd_csv(points: &[Value], dec: Option<usize>) -> String {
     let pts: Vec<Pt> = sorted.iter().map(|p| crate::points::read_pt(p)).collect();
     write_points(&pts, dec)
 }
+
+/// `visibleTable(project)` (point-groups.js): the points to draw — while any group is hidden (`show === false`), a
+/// table without the points those groups match.
+pub fn visible_table(project: &Project) -> crate::point_table::PointTable {
+    use crate::js::J;
+    let hidden: Vec<Value> =
+        crate::js::arr(project.state.get("pointGroups")).iter().filter(|g| matches!(g.get("show"), Some(Value::Bool(false)))).cloned().collect();
+    if hidden.is_empty() {
+        return crate::point_table::PointTable::from_points(project.points.clone());
+    }
+    let ms: Vec<_> = hidden.iter().map(matcher).collect();
+    let keep: Vec<Pt> = project
+        .points
+        .iter()
+        .filter(|p| {
+            let pv = p.j();
+            !ms.iter().any(|m| m(&pv))
+        })
+        .cloned()
+        .collect();
+    crate::point_table::PointTable::from_points(keep)
+}

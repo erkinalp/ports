@@ -669,6 +669,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
   structure, architecture, documentation, scans, USD, UI) stays open and listed in the plan and `docs/gaps.md`.
 - 2026-12-14 FP14.bimcraft.56: MEP network router (`cc_bim::mep_route_network`; routeNetwork, tee placement, main pieces/flows, branches, sliceLine/selfOverlaps); cc-bim --lib 133 tests green.
 - 2026-12-17 FP14.bimcraft.57: MEP reroute planner (`cc_bim::mep_reroute`; networkOf/openEnds, planReroute variants, fixed ends/sizes/items/drop, layout callback); cc-bim --lib 136 tests green.
+- 2026-12-20 FP14.civilcraft.113: C7 point table and visible groups — point_table::PointTable (views / rows / block JSON and pretty / edits), point_groups::visible_table; 1 more test.
 - 2026-12-20 FP14.civilcraft.112: C7 create points from survey arithmetic — point_create::polar / turned / bearing_bearing / distance_distance / bearing_distance / slope_z / station_offset_point / at_interval / between / number_for / add_points; es-MX cp keys; 1 more test.
 - 2026-12-20 FP14.civilcraft.111: C7 point cloud model and colouring — pointcloud::sniff_cloud / native_card / text_columns / Cloud / colorize / color_modes / slice_of / point_at / nearest_on_screen / cloud_summary; 1 more test.
 - 2026-12-20 FP14.civilcraft.110: C7 design points — design_points::design_blk / is_design / source_of / clean_range / next_number / check_design_point / add_design_point / design_points / set_source; 1 more test.
