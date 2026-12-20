@@ -1,7 +1,7 @@
 //! pv/pv.js (0.8 EG.15): the PV module table — `STARTER_MODULE` (labelled generic values, not a maker's datasheet) and
 //! `cleanModule` (a module row made safe: positive numbers, Vmp < Voc, Imp < Isc, coefficients in a sane range).
 
-use crate::js::{jnum, string_or_empty, to_number, truthy};
+use crate::js::{int32, jnum, max, round, string_or_empty, to_number, truthy};
 use serde_json::{Map, Value, json};
 
 pub const POS: [&str; 8] = ["wp", "voc", "vmp", "isc", "imp", "noct", "lengthMm", "widthMm"];
@@ -583,5 +583,207 @@ pub fn fit_face(face: &Value, module: &Value, orient: Option<&str>, setback: Opt
         "modules": modules, "count": count, "kwp": jnum(r2((count as f64) * wp / 1000.0)),
         "u": [jnum(bu[0]), jnum(bu[1]), jnum(bu[2])], "v": [jnum(bv[0]), jnum(bv[1]), jnum(bv[2])], "n": [jnum(bn[0]), jnum(bn[1]), jnum(bn[2])],
         "setbackMm": jnum(setback), "across": jnum(across), "along": jnum(along)
+    })
+}
+
+// ------------------------------------------------------------------------------------------------ the sun and the ground rows
+// pv/render/sun.js's NOAA / Spencer sun position (the sun `pv-sun.js` uses) and pv.js's `winterPitch` / `groundLayout`.
+const RAD: f64 = std::f64::consts::PI / 180.0;
+
+/// `dayOfYear(month, day, year)` (pv/render/sun.js): the day of the year, 1..366.
+pub fn day_of_year(month: i32, day: i32, year: i32) -> i32 {
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let cum = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+    let idx = (month.clamp(1, 12) - 1) as usize;
+    cum[idx] + day + i32::from(leap && month > 2)
+}
+
+/// The sun from `render/sun.js`: altitude / azimuth (degrees, azimuth clockwise from north), declination, equation of time
+/// (minutes), the unit direction (east, north, up) and whether it is above the horizon. Refraction is ignored.
+#[derive(Clone, Copy, Debug)]
+pub struct PvSun {
+    pub altitude: f64,
+    pub azimuth: f64,
+    pub declination: f64,
+    pub eqtime: f64,
+    pub dir: [f64; 3],
+    pub up: bool,
+}
+
+/// `sunPosition({ month, day, hour, lat, lon, tz, year })` (pv/render/sun.js): Spencer's Fourier series (NOAA), true solar
+/// time from longitude and the time zone.
+pub fn pv_sun_position(month: i32, day: i32, hour: f64, lat: f64, lon: f64, tz: f64, year: i32) -> PvSun {
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let n = f64::from(day_of_year(month, day, year));
+    let two_pi = 2.0 * std::f64::consts::PI;
+    let g = (two_pi / if leap { 366.0 } else { 365.0 }) * (n - 1.0 + (hour - 12.0) / 24.0);
+    let eqtime = 229.18 * (0.000075 + 0.001868 * g.cos() - 0.032077 * g.sin() - 0.014615 * (2.0 * g).cos() - 0.040849 * (2.0 * g).sin());
+    let decl = 0.006918 - 0.399912 * g.cos() + 0.070257 * g.sin() - 0.006758 * (2.0 * g).cos() + 0.000907 * (2.0 * g).sin()
+        - 0.002697 * (3.0 * g).cos() + 0.00148 * (3.0 * g).sin();
+    let offset = eqtime + 4.0 * lon - 60.0 * tz; // minutes
+    let tst = hour * 60.0 + offset; // true solar time, minutes
+    let ha = (tst / 4.0 - 180.0) * RAD; // hour angle
+    let phi = lat * RAD;
+    let cos_z = phi.sin() * decl.sin() + phi.cos() * decl.cos() * ha.cos();
+    let zen = max(-1.0, crate::js::min(1.0, cos_z)).acos();
+    let altitude = 90.0 - zen / RAD;
+    // azimuth measured from north, clockwise
+    let az = (ha.sin().atan2(ha.cos() * phi.sin() - decl.tan() * phi.cos()) / RAD + 180.0);
+    let azimuth = ((az % 360.0) + 360.0) % 360.0;
+    let alt = altitude * RAD;
+    let a = azimuth * RAD;
+    PvSun { altitude, azimuth, declination: decl / RAD, eqtime, dir: [a.sin() * alt.cos(), a.cos() * alt.cos(), alt.sin()], up: altitude > 0.0 }
+}
+
+/// `solarToClock(site, month, day, solarHour, tz)`: the clock hour at which solar time is `solar_hour` (two fixed-point
+/// steps: clock = solar − (equation of time + 4 lon − 60 tz) / 60). `tz` defaults to `Math.round(lon / 15)`.
+pub fn solar_to_clock(lat: f64, lon: f64, month: i32, day: i32, solar_hour: f64, tz: Option<f64>) -> f64 {
+    let tz = tz.unwrap_or_else(|| round(lon / 15.0));
+    let mut clock = solar_hour;
+    for _ in 0..2 {
+        let s = pv_sun_position(month, day, clock, lat, lon, tz, 2026);
+        clock = solar_hour - (s.eqtime + 4.0 * lon - 60.0 * tz) / 60.0;
+    }
+    clock
+}
+
+/// `winterPitch({ slantMm, tilt, azimuth, site, hours })` (pv.js): the row spacing that leaves no shade at the
+/// winter-solstice sun `hours` from solar noon → `{ shadowMm, heightMm, elevation, sunAzimuth, pitchMm }` or
+/// `{ error: "pv.err.polar" }` when that sun is at or under 1°.
+pub fn winter_pitch(slant_mm: f64, tilt: f64, azimuth: f64, site: Option<&Value>, hours: f64) -> Value {
+    let fld = |k: &str| site.and_then(|s| s.get(k)).and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let (lat, lon) = (fld("lat"), fld("lon"));
+    let tz = site.and_then(|s| s.get("tz")).and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or_else(|| round(lon / 15.0));
+    let (month, day) = (if lat >= 0.0 { 12 } else { 6 }, 21);
+    let dts: Vec<f64> = if hours != 0.0 { vec![-hours.abs(), hours.abs()] } else { vec![0.0] };
+    let mut worst: Option<(f64, f64, f64, f64)> = None; // shadow mm, table height mm, elevation, sun azimuth
+    for dt in dts {
+        let clock = solar_to_clock(lat, lon, month, day, 12.0 + dt, Some(tz));
+        let s = pv_sun_position(month, day, clock, lat, lon, tz, 2026);
+        if s.altitude <= 1.0 {
+            return json!({ "error": "pv.err.polar" });
+        }
+        let d_az = (s.azimuth - azimuth) * RAD;
+        let h = slant_mm * (tilt * RAD).sin();
+        let shadow = h / (s.altitude * RAD).tan() * max(0.0, d_az.cos());
+        if worst.is_none_or(|w| shadow > w.0) {
+            worst = Some((shadow, h, s.altitude, s.azimuth));
+        }
+    }
+    let (shadow, height, elevation, sun_azimuth) = match worst {
+        Some(w) => w,
+        None => (f64::NAN, f64::NAN, f64::NAN, f64::NAN),
+    };
+    json!({
+        "shadowMm": jnum(shadow), "heightMm": jnum(height), "elevation": jnum(elevation), "sunAzimuth": jnum(sun_azimuth),
+        "pitchMm": jnum(slant_mm * (tilt * RAD).cos() + shadow)
+    })
+}
+
+/// `groundLayout(o)` (pv.js): rows of tables on the ground (or a flat roof) → `{ modules, tables, pitchMm, shadowMm, gcr,
+/// count, kwp, rule, u, v, n, across, along, tilt, azimuth }` or `{ error }`. `o` carries `site`, `module`, `orient`,
+/// `perRow`, `stack`, `rows`, `tilt`, `azimuth`, `origin` (mm), `clearance`, `gap`, `pitchMm`, `hours`; `contains(x, y)`
+/// is the optional callback (a table is kept only when its two lower corners and the row's lower-edge origin are inside).
+pub fn ground_layout(o: &Value, contains: Option<&dyn Fn(f64, f64) -> bool>) -> Value {
+    let site = o.get("site");
+    let module = o.get("module");
+    let num = |k: &str, def: f64| match o.get(k) {
+        None | Some(Value::Null) => def,
+        Some(v) => to_number(v),
+    };
+    let lat = site.and_then(|s| s.get("lat")).and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let tilt = num("tilt", 30.0);
+    let azimuth = match o.get("azimuth") {
+        None | Some(Value::Null) => {
+            if lat >= 0.0 {
+                180.0
+            } else {
+                0.0
+            }
+        }
+        Some(v) => to_number(v),
+    };
+    let orient_landscape = o.get("orient").and_then(Value::as_str) == Some("landscape");
+    let per_row = max(1.0, int32(to_number(o.get("perRow").unwrap_or(&Value::Null))));
+    let st0 = int32(to_number(o.get("stack").unwrap_or(&Value::Null)));
+    let stack = max(1.0, if st0 != 0.0 { st0 } else { 1.0 });
+    let rows = max(1.0, int32(to_number(o.get("rows").unwrap_or(&Value::Null))));
+    let gap = num("gap", 20.0);
+    let clearance = num("clearance", 500.0);
+    let ml = module.and_then(|m| m.get("lengthMm")).and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let mw = module.and_then(|m| m.get("widthMm")).and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let wp = module.and_then(|m| m.get("wp")).and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let (across, along) = if orient_landscape { (ml, mw) } else { (mw, ml) };
+    let table_across = per_row * across + (per_row - 1.0) * gap;
+    let slant = stack * along + (stack - 1.0) * gap;
+    let b = basis_of(tilt, azimuth, site);
+    let nh = bearing(azimuth, site);
+    let pitch_o = to_number(o.get("pitchMm").unwrap_or(&Value::Null));
+    let rule = if pitch_o > 0.0 {
+        json!({ "pitchMm": jnum(pitch_o), "shadowMm": jnum(pitch_o - slant * (tilt * RAD).cos()), "manual": true })
+    } else {
+        winter_pitch(slant, tilt, azimuth, site, num("hours", 0.0))
+    };
+    if let Some(e) = rule.get("error") {
+        return json!({ "error": e.clone() });
+    }
+    let pitch = rule.get("pitchMm").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let org = match o.get("origin").and_then(Value::as_array) {
+        Some(a) => [0, 1, 2].map(|k| a.get(k).and_then(Value::as_f64).unwrap_or(f64::NAN)),
+        None => [0.0, 0.0, 0.0],
+    };
+    let vec_of = |key: &str| [0, 1, 2].map(|k| b.get(key).and_then(|x| x.get(k)).and_then(Value::as_f64).unwrap_or(f64::NAN));
+    let (bu, bv, bn) = (vec_of("u"), vec_of("v"), vec_of("n"));
+    let mut modules: Vec<Value> = Vec::new();
+    let mut tables: Vec<Value> = Vec::new();
+    let mut r = 0usize;
+    while (r as f64) < rows {
+        let rf = r as f64;
+        let o0 = [org[0] - nh[0] * pitch * rf, org[1] - nh[1] * pitch * rf, org[2] + clearance];
+        let p = |s: f64, t: f64| add3(add3(o0, bu, s), bv, t);
+        let corners = [
+            p(-table_across / 2.0, 0.0),
+            p(table_across / 2.0, 0.0),
+            p(table_across / 2.0, slant),
+            p(-table_across / 2.0, slant),
+        ];
+        let kept = match contains {
+            Some(f) => [corners[0], corners[1], [o0[0], o0[1], 0.0]].iter().all(|q| f(q[0], q[1])),
+            None => true,
+        };
+        if !kept {
+            r += 1;
+            continue;
+        }
+        let corner_json = |c: [f64; 3]| json!([jnum(c[0]), jnum(c[1]), jnum(c[2])]);
+        tables.push(json!({ "row": jnum(rf), "corners": [corner_json(corners[0]), corner_json(corners[1]), corner_json(corners[2]), corner_json(corners[3])] }));
+        let mut k = 0usize;
+        while (k as f64) < stack {
+            let kf = k as f64;
+            let mut c = 0usize;
+            while (c as f64) < per_row {
+                let cf = c as f64;
+                let s0 = -table_across / 2.0 + cf * (across + gap);
+                let t0 = kf * (along + gap);
+                let cm = p(s0 + across / 2.0, t0 + along / 2.0);
+                modules.push(json!({
+                    "row": jnum(rf * stack + kf), "col": jnum(cf), "table": jnum(rf),
+                    "c": [jnum(cm[0]), jnum(cm[1]), jnum(cm[2])],
+                    "corners": [corner_json(p(s0, t0)), corner_json(p(s0 + across, t0)), corner_json(p(s0 + across, t0 + along)), corner_json(p(s0, t0 + along))]
+                }));
+                c += 1;
+            }
+            k += 1;
+        }
+        r += 1;
+    }
+    let count = modules.len();
+    json!({
+        "modules": modules, "tables": tables, "pitchMm": jnum(r2(pitch)),
+        "shadowMm": jnum(r2(rule.get("shadowMm").and_then(Value::as_f64).unwrap_or(f64::NAN))),
+        "gcr": jnum(r2(slant * 1.0 / pitch)), "count": count, "kwp": jnum(r2((count as f64) * wp / 1000.0)),
+        "rule": rule,
+        "u": [jnum(bu[0]), jnum(bu[1]), jnum(bu[2])], "v": [jnum(bv[0]), jnum(bv[1]), jnum(bv[2])], "n": [jnum(bn[0]), jnum(bn[1]), jnum(bn[2])],
+        "across": jnum(across), "along": jnum(along), "tilt": jnum(tilt), "azimuth": jnum(azimuth)
     })
 }

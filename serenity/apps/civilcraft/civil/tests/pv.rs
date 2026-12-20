@@ -2,8 +2,8 @@
 //! the temperature coefficients in range with their defaults, a missing id / name fallbacks).
 
 use cc_civil::pv::{
-    array_kwp, basis_of, basis_of_normal, clean_module, clean_modules, fit_face, frame_of, modules_csv, parse_modules_csv, plane_normal,
-    roof_faces, starter_inverter, starter_module, tilt_azimuth_of,
+    array_kwp, basis_of, basis_of_normal, clean_module, clean_modules, fit_face, frame_of, ground_layout, modules_csv, parse_modules_csv,
+    plane_normal, pv_sun_position, roof_faces, solar_to_clock, starter_inverter, starter_module, tilt_azimuth_of, winter_pitch,
 };
 use serde_json::{Value, json};
 
@@ -221,4 +221,156 @@ fn fit_face_packs_modules_inside_a_roof() {
     let none = fit_face(&small, &module, None, None, None, None);
     assert_eq!(none["count"].as_u64(), Some(0));
     assert!(none["modules"].as_array().unwrap().is_empty());
+}
+
+fn near(a: f64, b: f64, tol: f64, m: &str) {
+    assert!((a - b).abs() <= tol, "{m}: {a} vs {b}");
+}
+
+fn v3j(v: &Value) -> [f64; 3] {
+    [v[0].as_f64().unwrap(), v[1].as_f64().unwrap(), v[2].as_f64().unwrap()]
+}
+
+#[test]
+fn the_pv_sun_and_winter_pitch() {
+    // render/sun.js's sunPosition (the one pv-sun.js uses) at 40 N, -105, tz -7 on 21 December
+    let s = pv_sun_position(12, 21, 12.0, 40.0, -105.0, -7.0, 2026);
+    near(s.altitude, 26.578_089_936_564_645, 1e-9, "altitude");
+    near(s.azimuth, 180.556_763_913_172_63, 1e-9, "azimuth");
+    near(s.declination, -23.419_890_406_297_714, 1e-9, "declination");
+    near(s.eqtime, 2.170_525_948_864_805, 1e-9, "eqtime");
+    near(s.dir[0], -0.008_690_348_136_302_994, 1e-9, "dir east");
+    near(s.dir[1], -0.894_283_171_795_239_9, 1e-9, "dir north");
+    near(s.dir[2], 0.447_417_128_073_026_97, 1e-9, "dir up");
+    assert!(s.up);
+    let s2 = pv_sun_position(6, 21, 12.0, -33.0, 151.0, 10.0, 2026);
+    near(s2.altitude, 33.544_359_821_519_71, 1e-9, "southern winter altitude");
+    near(s2.azimuth, 359.264_789_235_179_93, 1e-9, "southern winter azimuth");
+    near(solar_to_clock(40.0, -105.0, 12, 21, 12.0, Some(-7.0)), 11.963_812_885_699_289, 1e-9, "solarToClock");
+    near(solar_to_clock(-33.0, 151.0, 6, 21, 12.0, Some(10.0)), 11.955_463_834_274_484, 1e-9, "solarToClock south");
+    let site = json!({ "lat": 40, "lon": -105, "tz": -7 });
+    // slant 3444 mm = 2 x 1722 portrait stack of 2, tilt 25, facing south, solar noon
+    let w = winter_pitch(3444.0, 25.0, 180.0, Some(&site), 0.0);
+    near(w["shadowMm"].as_f64().unwrap(), 2909.081_005_466_407, 1e-6, "shadow");
+    near(w["heightMm"].as_f64().unwrap(), 1455.497_293_434_969, 1e-6, "height");
+    near(w["elevation"].as_f64().unwrap(), 26.580_124_763_983_783, 1e-9, "elevation");
+    near(w["sunAzimuth"].as_f64().unwrap(), 180.000_000_058_059_2, 1e-6, "sun azimuth");
+    near(w["pitchMm"].as_f64().unwrap(), 6030.405_024_020_629, 1e-6, "pitch");
+    // two hours either side of noon: the lower sun is the worst
+    let w2 = winter_pitch(3444.0, 25.0, 180.0, Some(&site), 2.0);
+    near(w2["shadowMm"].as_f64().unwrap(), 3359.150_115_176_764, 1e-6, "shadow at 2h");
+    near(w2["elevation"].as_f64().unwrap(), 20.686_922_583_168_695, 1e-9, "elevation at 2h");
+    near(w2["sunAzimuth"].as_f64().unwrap(), 209.368_582_153_832, 1e-6, "sun azimuth at 2h");
+    near(w2["pitchMm"].as_f64().unwrap(), 6480.474_133_730_986, 1e-6, "pitch at 2h");
+    // the southern hemisphere uses 21 June; a sun behind the rows casts no shadow ahead of them
+    let south = json!({ "lat": -33, "lon": 151, "tz": 10 });
+    let ws = winter_pitch(2000.0, 30.0, 180.0, Some(&south), 1.0);
+    near(ws["shadowMm"].as_f64().unwrap(), 0.0, 1e-9, "behind the rows: no shadow");
+    near(ws["pitchMm"].as_f64().unwrap(), 1732.050_807_568_877_4, 1e-6, "the slant's projection");
+    let ws0 = winter_pitch(2000.0, 30.0, 0.0, Some(&south), 2.0);
+    near(ws0["shadowMm"].as_f64().unwrap(), 1705.019_980_090_712_8, 1e-6, "southern shadow");
+    near(ws0["sunAzimuth"].as_f64().unwrap(), 329.102_164_208_813_63, 1e-6, "southern sun azimuth");
+    near(ws0["pitchMm"].as_f64().unwrap(), 3437.070_787_659_59, 1e-6, "southern pitch");
+    // polar night at the winter solstice: no answer
+    let polar = winter_pitch(2000.0, 30.0, 180.0, Some(&json!({ "lat": 85, "lon": 0, "tz": 0 })), 0.0);
+    assert_eq!(polar["error"], json!("pv.err.polar"));
+}
+
+#[test]
+fn ground_layout_rows_manual_contains_and_errors() {
+    let site = json!({ "lat": 40, "lon": -105, "tz": -7 });
+    let module = starter_module();
+    // the defaults: one portrait table, one module, winter-solstice pitch
+    let g = ground_layout(&json!({ "site": site, "module": module }), None);
+    assert_eq!(g["count"].as_u64(), Some(1));
+    assert_eq!(g["tables"].as_array().unwrap().len(), 1);
+    assert_eq!(g["pitchMm"].as_f64(), Some(3212.16));
+    assert_eq!(g["shadowMm"].as_f64(), Some(1720.87));
+    assert_eq!(g["gcr"].as_f64(), Some(0.54));
+    assert_eq!(g["kwp"].as_f64(), Some(0.4));
+    assert_eq!(g["tilt"].as_f64(), Some(30.0));
+    assert_eq!(g["azimuth"].as_f64(), Some(180.0));
+    assert_eq!(g["across"].as_f64(), Some(1134.0));
+    assert_eq!(g["along"].as_f64(), Some(1722.0));
+    near(g["rule"]["pitchMm"].as_f64().unwrap(), 3212.163_765_480_171_6, 1e-6, "rule pitch");
+    near(g["rule"]["shadowMm"].as_f64().unwrap(), 1720.868_020_163_368_3, 1e-6, "rule shadow");
+    let c0 = g["modules"][0]["corners"].as_array().unwrap();
+    near3(v3j(&c0[0]), [-567.0, 0.0, 500.0], 1e-6, "lower left");
+    near3(v3j(&c0[2]), [567.0, 1491.295_745_316_803_5, 1361.0], 1e-6, "upper right");
+    // 3 across, 2 up the slope, 2 rows: the second row steps back along -north by the pitch
+    let o = json!({
+        "site": site, "module": module, "orient": "portrait", "perRow": 3, "stack": 2, "rows": 2, "tilt": 25, "azimuth": 180,
+        "origin": [1000, 2000, 500], "clearance": 600, "gap": 20, "hours": 0
+    });
+    let g2 = ground_layout(&o, None);
+    assert_eq!(g2["count"].as_u64(), Some(12));
+    assert_eq!(g2["modules"].as_array().unwrap().len(), 12);
+    assert_eq!(g2["tables"].as_array().unwrap().len(), 2);
+    assert_eq!(g2["kwp"].as_f64(), Some(4.8));
+    assert_eq!(g2["pitchMm"].as_f64(), Some(6065.42));
+    assert_eq!(g2["shadowMm"].as_f64(), Some(2925.97));
+    assert_eq!(g2["gcr"].as_f64(), Some(0.57));
+    near(g2["rule"]["pitchMm"].as_f64().unwrap(), 6065.424_797_679_286, 1e-6, "pitch");
+    let c = g2["modules"][0]["corners"].as_array().unwrap();
+    near3(v3j(&c[0]), [-721.0, 2000.0, 1100.0], 1e-6, "first lower left");
+    near3(v3j(&c[2]), [413.0, 3560.662_009_277_111, 1827.748_646_717_484_5], 1e-6, "first upper right");
+    assert_eq!(g2["modules"][1]["col"].as_f64(), Some(1.0));
+    near3(v3j(&g2["modules"][1]["c"]), [1000.0, 2780.331_004_638_555_4, 1463.874_323_358_742_2], 1e-6, "module 1 centre");
+    assert_eq!(g2["modules"][3]["row"].as_f64(), Some(1.0), "the second stack row");
+    near3(v3j(&g2["modules"][3]["c"]), [-154.000_000_000_000_28, 4359.119_169_656_399, 2200.075_335_311_040_4], 1e-6, "second stack row centre");
+    assert_eq!(g2["modules"][6]["table"].as_f64(), Some(1.0), "the next table row");
+    assert_eq!(g2["modules"][6]["row"].as_f64(), Some(2.0));
+    near3(v3j(&g2["modules"][6]["c"]), [-154.000_000_000_000_88, 8845.755_802_317_84, 1463.874_323_358_742_2], 1e-6, "second table row centre");
+    // landscape swaps across and along; a manual pitch skips the winter rule
+    let gl = ground_layout(
+        &json!({
+            "site": site, "module": module, "orient": "landscape", "perRow": 2, "stack": 1, "rows": 1, "tilt": 30, "azimuth": 150,
+            "origin": [0, 0, 0], "clearance": 500, "gap": 20, "pitchMm": 5000
+        }),
+        None,
+    );
+    assert_eq!(gl["count"].as_u64(), Some(2));
+    assert_eq!(gl["across"].as_f64(), Some(1722.0));
+    assert_eq!(gl["along"].as_f64(), Some(1134.0));
+    assert_eq!(gl["pitchMm"].as_f64(), Some(5000.0));
+    assert_eq!(gl["shadowMm"].as_f64(), Some(4017.93));
+    assert_eq!(gl["gcr"].as_f64(), Some(0.23));
+    assert_eq!(gl["rule"]["manual"], json!(true));
+    near(gl["rule"]["shadowMm"].as_f64().unwrap(), 4017.927_192_108_446_4, 1e-6, "manual shadow");
+    let lc = gl["modules"][0]["corners"].as_array().unwrap();
+    near3(v3j(&lc[0]), [-1499.955_999_354_648, -866.0, 500.0], 1e-6, "rotated lower left");
+    near3(v3j(&lc[2]), [-499.696_657_983_621_04, 845.5, 1067.0], 1e-6, "rotated upper right");
+    // the contains callback keeps only the rows inside
+    let keep = |x: f64, y: f64| y > -100.0 && y < 1000.0;
+    let gk = ground_layout(
+        &json!({ "site": site, "module": module, "perRow": 2, "stack": 1, "rows": 3, "tilt": 20, "azimuth": 180, "origin": [0, 0, 0], "clearance": 500, "gap": 20, "pitchMm": 4000 }),
+        Some(&keep),
+    );
+    assert_eq!(gk["count"].as_u64(), Some(2), "one table kept");
+    assert_eq!(gk["tables"].as_array().unwrap().len(), 1);
+    near3(v3j(&gk["modules"][0]["c"]), [-577.000_000_000_000_1, 809.075_346_496_667_1, 794.479_343_403_400_8], 1e-6, "kept table centre");
+    let all_out = |x: f64, y: f64| x > -100.0 && x < 100.0 && y > -50.0;
+    let gn = ground_layout(
+        &json!({ "site": site, "module": module, "perRow": 2, "stack": 1, "rows": 3, "tilt": 20, "azimuth": 180, "origin": [0, 0, 0], "clearance": 500, "gap": 20, "pitchMm": 4000 }),
+        Some(&all_out),
+    );
+    assert_eq!(gn["count"].as_u64(), Some(0), "the tables are wider than the kept band");
+    assert_eq!(gn["pitchMm"].as_f64(), Some(4000.0));
+    assert_eq!(gn["shadowMm"].as_f64(), Some(2381.85));
+    assert_eq!(gn["gcr"].as_f64(), Some(0.43));
+    // no azimuth: south in the northern hemisphere, north in the southern
+    let gs = ground_layout(
+        &json!({
+            "site": { "lat": -33, "lon": 151, "tz": 10 }, "module": module, "perRow": 1, "stack": 1, "rows": 1, "tilt": 20,
+            "origin": [0, 0, 0], "clearance": 500, "gap": 20, "pitchMm": 4000
+        }),
+        None,
+    );
+    assert_eq!(gs["azimuth"].as_f64(), Some(0.0));
+    let sc = gs["modules"][0]["corners"].as_array().unwrap();
+    near3(v3j(&sc[0]), [567.0, 0.0, 500.0], 1e-6, "southern lower left");
+    near3(v3j(&sc[2]), [-567.0, -1618.150_692_993_334_4, 1088.958_686_806_801_6], 1e-6, "southern upper right");
+    // polar night: the error passes through
+    let pol = ground_layout(&json!({ "site": { "lat": 85, "lon": 0, "tz": 0 }, "module": module }), None);
+    assert_eq!(pol["error"], json!("pv.err.polar"));
 }

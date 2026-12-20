@@ -3574,6 +3574,16 @@ baseline is listed here.
 - **Solar-run helpers (FP14.civilcraft.88).** `cc_civil::solar` gains `region_of(state, a)` (a poly's own points, or a parcel's / pad's corners with 3+ points, else null), `keep_outs_of(state, a)` (the kept pads / parcels' polygons with 3+ points, in order) and `summary_of(plan, y)` (null when the plan is not ok; count / modules / kwp and the rounded `kwh` from a yield result's `res.total.acKwh`); 1 more test (`apps/civilcraft/civil/tests/solar.rs`). Open: `crsSite` and `groundOf` / `planArray` (need the surfaces and the CRS frame), `solar.js`'s planner / geometry / horizon / yield / tables, `pv.js`'s roof-face maths, `winterPitch`, `groundLayout`, the named-zone lookup.
 - **PV roof faces (FP14.civilcraft.89).** `cc_civil::pv::roof_faces(tris, site, min_area_m2, max_tilt, angle_tol, offset_tol)` ports `roofFaces`: triangles (9 mm values each) whose upward normal passes the max-tilt cosine are clustered when their normals agree within `angle_tol` and their planes are within `offset_tol` mm; faces under `min_area_m2` (0.5) are dropped, the rest sorted by area and returned as `{ id: F<n>, normal, basis, tilt, azimuth, flat, areaM2, centroid, tris }`; 1 more test (`apps/civilcraft/civil/tests/pv.rs`). Open: `fitFace` / `inUnion`, `winterPitch`, `groundLayout`, `solar.js` planner / geometry / horizon / yield / tables, the named-zone lookup.
 - **PV roof module packing (FP14.civilcraft.90).** `cc_civil::pv` gains `in_union` (a point inside any of the 2-D triangles with eps slack) and `fit_face(face, module, orient, setback, gap, max)` (the modules of a size inside a face's triangles at least `setback` mm from every edge: a 3 x 3 sample grid on each module's grown rectangle, the grid tried at 4 x 4 offsets and the most kept; returns modules `{ row, col, c, corners }`, count, rounded kwp, u / v / n, setbackMm, across, along); 1 more test (`apps/civilcraft/civil/tests/pv.rs`). Open: `winterPitch`, `groundLayout`, `solar.js` planner / geometry / horizon / yield / tables, the named-zone lookup.
+- **PV winter pitch and ground rows (FP14.civilcraft.91).** `cc_civil::pv` gains `day_of_year`, `pv_sun_position`
+  (pv/render/sun.js's NOAA / Spencer sun position: altitude, azimuth, declination, equation of time, unit direction and
+  `up`), `solar_to_clock` (the two-step clock hour of a solar time), `winter_pitch(slant_mm, tilt, azimuth, site, hours)`
+  (pv.js: the winter-solstice row spacing — the worst of solar noon ± `hours`, the 1° polar `pv.err.polar` refusal,
+  `shadowMm` / `heightMm` / `elevation` / `sunAzimuth` / `pitchMm`) and `ground_layout(o, contains)` (rows of tables on
+  the ground: a manual `pitchMm` or the winter rule, the module rows with their corners, the optional `contains(x, y)`
+  callback, count / kwp / gcr / rule / u / v / n / tilt / azimuth, and the error pass-through); 1 more test
+  (`apps/civilcraft/civil/tests/pv.rs`). Open: `solar.js`'s planner (`planGround`, `moduleGeometry`, `horizonProfile`,
+  `yieldGround`, `tableRows`, needing `pv-yield` / `pv-shade`), `crsSite` and `groundOf` / `planArray`, the named-zone
+  lookup.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
