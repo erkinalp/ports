@@ -151,6 +151,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-20 FP14.modelcraft.137: ModelCraft render/pt-spec.js: constants, matrices, AP1/ACES colour, sRGB, hex/ap1, acesFilmic, displayPixel, pcg/hash4, alphaFor, u32ToUnit; JS-oracle test pt_spec.
 - 2026-12-20 FP14.modelcraft.138: ModelCraft render pt-ggx/pt-sampler/pt-tables: cc_m3d::pt_ggx, pt_sampler, pt_tables; JS-oracle test pt_ggx_sampler_tables.
 - 2026-12-20 FP14.modelcraft.139: ModelCraft render/pt-ies.js: cc_m3d::pt_ies (IES LM-63 reader, candela_at, profile_grid, grid_lookup); JS-oracle test pt_ies.
+- 2026-12-20 FP14.modelcraft.140: ModelCraft render/pt-sky.js: cc_m3d::pt_sky (Preetham sky, equirectangular maps, CDF tables, sampling/pdf/lookup); JS-oracle test pt_sky.
 - 2026-12-20 FP14.modelcraft.117: ModelCraft relief modifier maths (0.14 MW.130): cc_m3d::mesh_relief patterns/height/edgeLengths/coarseLimit/levelsFor/ballFace/ballPlan/relief with JS-oracle test.
 - 2026-12-19 FP suite integration: the seven 0.14 app branches are merged on `feat/fp-suite-0.14` at `aba0479a` (merge commits `2550774d`, `f030e5cf`, `da532fd6`, `d78f5900`, `21cfc33d`, `a16ad582`); MarkupCraft/TakeoffCraft shared state was separated in `2ac9b164`; the merged UI check passes through MarkupCraft+TakeoffCraft and currently hits rustc's stack limit with all seven apps — see `docs/suite-0.14.md`.
 - 2026-12-15 FP14.modelcraft.116: ModelCraft Catmull-Clark subdivision (0.7 MD.4): cc_m3d::subdiv subdivide/flat/creaseOf/limitPositions with JS-oracle test.

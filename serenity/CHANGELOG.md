@@ -4,6 +4,23 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 140
+
+- `FP14.modelcraft.140`: **Physical sky and environment maps** (0.7 RN.3; RENDER-SPEC § 5.3): `cc_m3d::pt_sky` ports
+  `render/pt-sky.js` — `optical_mass` (Kasten), `sun_transmittance` (Rayleigh × Ångström at 650/550/450 nm),
+  `preetham` (Perez distribution from the Appendix A.2 coefficients, turbidity clamped to 1.7…10, zenith luminance
+  and chromaticity matrices, xyY → XYZ → linear Rec.709, sun-at-or-above-horizon clamp, below-horizon colour), the
+  equirectangular map convention (`frame` with rotation, `env_dir`, `env_pixel`), `bake_env_map`, `env_from_image`
+  (box-filter down to ≤ max_w, non-finite texels skipped, negative values floored, Rec.709 → AP1), `env_tables`
+  (marginal and conditional CDFs ∝ luminance · sin θ, total), `find_cdf`, `sample_env` (direction and solid-angle
+  pdf), `env_pdf` and `lookup_env` (nearest pixel, the one the tables describe). Canonical-JSON JS-oracle test
+  `pt_sky` (opticalMass, sunTransmittance, six Preetham skies including turbidity clamps and other up vectors,
+  envDir/envPixel, two baked maps with checksums, envFromImage on synthetic images including a NaN texel and
+  negatives, tables checksums, sampleEnv, envPdf, lookupEnv). Passing. Open: `pt-bsdf` (the first .140 attempt —
+  the module and its test — was lost when a hardware reset zero-filled the recovery copy; the oracle survives as
+  `oracle140_bsdf.json` and the port must be redone), `pt-camera`, `pt-mix`, `pt-volume`, `pt-caustic`, `pt-lights`,
+  `pt-lighttree`, `pt-adapt`/`pt-post`/`pt-denoise`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 139
 
 - `FP14.modelcraft.139`: **IES photometric files** (0.7 RN.3; RENDER-SPEC § 5.2): `cc_m3d::pt_ies` ports
