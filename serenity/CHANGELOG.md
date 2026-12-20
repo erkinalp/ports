@@ -4152,6 +4152,8 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **PV inverter and module list** (`FP14.civilcraft.84`): `cc_civil::pv` gains `starter_inverter()` and `clean_modules`
+  (`{ modules, errors }`, duplicates and bad rows listed); 1 more test (`pv.rs`).
 - **PV module table** (`FP14.civilcraft.83`): new `cc_civil::pv` — `starter_module()` and `clean_module` (`{ ok, module,
   errors }`); 1 test (`pv.rs`).
 - **Solar array options model** (`FP14.civilcraft.82`): new `cc_civil::solar` — `defaults()` and `clean_options` (the 15

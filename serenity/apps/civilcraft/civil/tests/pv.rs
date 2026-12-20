@@ -1,11 +1,36 @@
 //! pv/pv.js's module table (0.8 EG.15): `STARTER_MODULE` and `cleanModule` (positive numbers, Vmp < Voc, Imp < Isc,
 //! the temperature coefficients in range with their defaults, a missing id / name fallbacks).
 
-use cc_civil::pv::{clean_module, starter_module};
+use cc_civil::pv::{clean_module, clean_modules, starter_inverter, starter_module};
 use serde_json::{Value, json};
 
 fn errs(v: &Value) -> Vec<String> {
     v["errors"].as_array().unwrap().iter().filter_map(|e| e.as_str().map(str::to_string)).collect()
+}
+
+#[test]
+fn the_module_list_and_the_starter_inverter() {
+    let inv = starter_inverter();
+    assert_eq!(inv["id"], json!("starter-5k"));
+    assert_eq!(inv["pacKw"].as_f64(), Some(5.0));
+    assert_eq!(inv["mppts"].as_f64(), Some(2.0));
+    let list = clean_modules(Some(&json!([
+        starter_module(),
+        { "id": "m1", "wp": 300, "voc": 40, "vmp": 33, "isc": 9, "imp": 8, "noct": 45, "lengthMm": 1600, "widthMm": 1000 },
+        { "id": "starter-400", "wp": 400, "voc": 49.5, "vmp": 41, "isc": 10.3, "imp": 9.76, "noct": 45, "lengthMm": 1722, "widthMm": 1134 },
+        { "id": "bad", "wp": -1 }
+    ])));
+    assert_eq!(list["modules"].as_array().unwrap().len(), 2, "the good rows kept");
+    let errs = list["errors"].as_array().unwrap();
+    assert_eq!(errs.len(), 2, "a duplicate and a bad row");
+    assert_eq!(errs[0]["index"], json!(2));
+    assert_eq!(errs[0]["id"], json!("starter-400"));
+    assert_eq!(errs[0]["keys"], json!(["duplicate"]));
+    assert_eq!(errs[1]["index"], json!(3));
+    assert_eq!(errs[1]["id"], json!("bad"));
+    assert!(errs[1]["keys"].as_array().unwrap().contains(&json!("wp")));
+    assert!(clean_modules(None)["modules"].as_array().unwrap().is_empty());
+    assert!(clean_modules(Some(&json!("x")))["errors"].as_array().unwrap().is_empty());
 }
 
 #[test]

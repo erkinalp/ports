@@ -3544,6 +3544,11 @@ baseline is listed here.
   betaVmp / iamB0 in range with their defaults — betaVmp falling back to betaVoc — and the `id` / `vmp` / `imp` errors);
   1 test (`apps/civilcraft/civil/tests/pv.rs`). Open: `cleanModules`, the inverter table, the frame / normal / basis /
   roof-face maths, `winterPitch`, `groundLayout`, `modulesCsv` / `parseModulesCsv`.
+- **PV inverter and module list (FP14.civilcraft.84).** `cc_civil::pv` gains `starter_inverter()` (`STARTER_INVERTER`,
+  the generic 5 kW string inverter values; pv.js has no inverter cleaner) and `clean_modules(list)` (`{ modules, errors }`
+  — a row that fails is left out with its error keys, a duplicate id is a `duplicate` error with the row index and id);
+  1 more test (`apps/civilcraft/civil/tests/pv.rs`). Open: the frame / normal / basis / roof-face maths, `winterPitch`,
+  `groundLayout`, `modulesCsv` / `parseModulesCsv`, `solar.js`, `solar-state.js`, `solar-run.js`.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

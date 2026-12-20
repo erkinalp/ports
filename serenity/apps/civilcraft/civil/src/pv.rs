@@ -18,6 +18,16 @@ pub fn starter_module() -> Value {
     })
 }
 
+/// `STARTER_INVERTER`: a generic 5 kW string inverter (starter values, not a maker's datasheet).
+pub fn starter_inverter() -> Value {
+    json!({
+        "id": "starter-5k",
+        "name": "Generic 5 kW inverter (starter values, not a maker's datasheet)",
+        "starter": true,
+        "pacKw": 5, "vdcMax": 600, "mpptMin": 120, "mpptMax": 500, "mppts": 2, "idcMax": 13, "iscMax": 18, "eta": 0.97, "vac": 240, "phases": 1
+    })
+}
+
 fn clip(s: &str, n: usize) -> String {
     s.trim().chars().take(n).collect()
 }
@@ -83,4 +93,27 @@ pub fn clean_module(m: Option<&Value>) -> Value {
         errors.push("imp".into());
     }
     json!({ "ok": errors.is_empty(), "module": Value::Object(o), "errors": errors })
+}
+
+/// `cleanModules(list)` → `{ modules, errors: [{ index, id, keys }] }`: rows that fail are left out and listed, and a
+/// duplicate id is a `duplicate` error.
+pub fn clean_modules(list: Option<&Value>) -> Value {
+    let mut modules: Vec<Value> = Vec::new();
+    let mut errors: Vec<Value> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for (index, m) in crate::js::arr(list).iter().enumerate() {
+        let c = clean_module(Some(m));
+        let id = c["module"]["id"].as_str().unwrap_or("").to_string();
+        if c["ok"] == json!(true) {
+            if seen.iter().any(|x| x == &id) {
+                errors.push(json!({ "index": index, "id": id, "keys": ["duplicate"] }));
+                continue;
+            }
+            seen.push(id);
+            modules.push(c["module"].clone());
+        } else {
+            errors.push(json!({ "index": index, "id": id, "keys": c["errors"] }));
+        }
+    }
+    json!({ "modules": modules, "errors": errors })
 }
