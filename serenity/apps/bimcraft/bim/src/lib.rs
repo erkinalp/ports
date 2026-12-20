@@ -72,6 +72,7 @@ pub mod energy_gather;
 pub mod energy_setup;
 pub mod find;
 pub mod frame_asce7;
+pub mod guides_model;
 pub mod job;
 pub mod js;
 pub mod libitem;

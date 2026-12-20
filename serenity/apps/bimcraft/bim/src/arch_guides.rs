@@ -670,19 +670,24 @@ pub fn turned_to(g: &Guide, toward: [f64; 2], snap_deg: f64) -> Guide {
     out
 }
 
+/// A JSON number as `JSON.stringify` writes it: integral values without a `.0`.
+fn jnum(x: f64) -> J {
+    if x.is_finite() && x == x.trunc() && x.abs() < 9e15 { J::from(x as i64) } else { crate::js::jn(x) }
+}
+
 /// `guideToJson(g)`: the stored shape of a guide.
 pub fn guide_to_json(g: &Guide) -> J {
     let mut o = serde_json::Map::new();
     o.insert("id".into(), J::String(g.id.clone()));
     o.insert("scope".into(), J::String(g.scope.clone()));
     o.insert("level".into(), J::String(g.level.clone()));
-    o.insert("p".into(), J::Array(vec![crate::js::jn(g.p[0]), crate::js::jn(g.p[1])]));
-    o.insert("d".into(), J::Array(vec![crate::js::jn(g.d[0]), crate::js::jn(g.d[1])]));
+    o.insert("p".into(), J::Array(vec![jnum(g.p[0]), jnum(g.p[1])]));
+    o.insert("d".into(), J::Array(vec![jnum(g.d[0]), jnum(g.d[1])]));
     if let Some(v) = &g.view {
         o.insert("view".into(), J::String(v.clone()));
     }
     if let Some(f) = &g.plane {
-        let arr = |a: [f64; 3]| J::Array(a.iter().map(|v| crate::js::jn(*v)).collect());
+        let arr = |a: [f64; 3]| J::Array(a.iter().map(|v| jnum(*v)).collect());
         let mut p = serde_json::Map::new();
         p.insert("o".into(), arr(f.o));
         p.insert("x".into(), arr(f.x));
