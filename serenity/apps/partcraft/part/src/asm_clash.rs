@@ -23,7 +23,7 @@ fn pair_key(a: &str, b: &str) -> String {
 
 const LEAF: usize = 6;
 
-struct BTree {
+pub(crate) struct BTree {
     n: usize,
     boxes: Vec<f64>,
     idx: Vec<usize>,
@@ -130,7 +130,7 @@ fn bvh_build(bt: &mut BTree, lo: usize, hi: usize, cen: &[f64]) -> usize {
 }
 
 impl BTree {
-    fn new(boxes: Vec<f64>) -> BTree {
+    pub(crate) fn new(boxes: Vec<f64>) -> BTree {
         let n = boxes.len() / 6;
         let idx: Vec<usize> = (0..n).collect();
         let mut cen = vec![0.0; n * 3];
@@ -190,7 +190,7 @@ impl BTree {
         }
         false
     }
-    fn find_box(&self, min: [f64; 3], max: [f64; 3], cb: impl FnMut(usize) -> bool) -> bool {
+    pub(crate) fn find_box(&self, min: [f64; 3], max: [f64; 3], cb: impl FnMut(usize) -> bool) -> bool {
         self.walk(
             |lo, hi| lo[0] <= max[0] && hi[0] >= min[0] && lo[1] <= max[1] && hi[1] >= min[1] && lo[2] <= max[2] && hi[2] >= min[2],
             cb,

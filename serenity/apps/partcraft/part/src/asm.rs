@@ -167,9 +167,10 @@ pub fn remove_instance(asm: &mut Value, id: &str) {
             remove_instance(asm, &c);
         }
     }
-    // 0.14 MW.232: a part with hole sets takes its screws with it
-    let drop_ids = crate::asm_holeset::hole_set_drop(asm, id);
-    for c in drop_ids {
+    // 0.14 MW.232: the mirror drop and the hole sets
+    let mut drops = crate::asm_mirror::mirror_drop(asm, id);
+    drops.extend(crate::asm_holeset::hole_set_drop(asm, id));
+    for c in drops {
         if c != id {
             remove_instance(asm, &c);
         }
@@ -180,6 +181,12 @@ pub fn remove_instance(asm: &mut Value, id: &str) {
     if let Some(a) = asm.get_mut("joints").and_then(Value::as_array_mut) {
         a.retain(|j| !jv::is_str(j.get("a").and_then(|e| e.get("inst")), id) && !jv::is_str(j.get("b").and_then(|e| e.get("inst")), id));
     }
+    crate::asm_couple::prune_couplings(asm);
+    crate::asm_sub::drop_from_subs(asm);
+    crate::asm_groups::drop_from_groups(asm);
+    crate::asm_contactset::drop_from_sets(asm);
+    crate::asm_states::drop_instance_from_states(asm, id);
+    crate::asm_clearance::drop_instance(asm, id);
     if let Some(vs) = asm.get_mut("views").and_then(Value::as_array_mut) {
         for view in vs.iter_mut() {
             let steps: Vec<Value> = jv::arr(view.get("steps"))
@@ -200,6 +207,17 @@ pub fn remove_instance(asm: &mut Value, id: &str) {
             jv::arr(cf.get("pairs")).iter().filter(|p| !jv::arr(Some(p)).iter().any(|x| jv::is_str(Some(x), id))).cloned().collect();
         jv::set(cf, "pairs", Value::Array(pairs));
         tidy_filter(asm);
+    }
+    if let Some(sus) = asm.get_mut("stackups").and_then(Value::as_array_mut) {
+        for s in sus.iter_mut() {
+            if let Some(links) = s.get_mut("links").and_then(Value::as_array_mut) {
+                for l in links.iter_mut() {
+                    if l.get("inst").and_then(Value::as_str) == Some(id) {
+                        jv::set(l, "inst", Value::Null);
+                    }
+                }
+            }
+        }
     }
     let used: HashSet<String> = insts(asm).iter().map(|i| js::string_of(i.get("part"))).collect();
     if let Some(ps) = asm.get_mut("parts").and_then(Value::as_object_mut) {
@@ -1205,6 +1223,11 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
     let pts = crate::asm_pattern::read_patterns(j.get("patterns"), &mut asm, &mut take, Some(&mut pat_notes))?;
     if !pts.is_empty() {
         jv::set(&mut asm, "patterns", Value::Array(pts));
+    }
+    let mut mir_notes = 0usize;
+    let mrs = crate::asm_mirror::read_mirrors(j.get("mirrors"), &mut asm, &mut take, Some(&mut mir_notes));
+    if !mrs.is_empty() {
+        jv::set(&mut asm, "mirrors", Value::Array(mrs));
     }
     let (hss, _hs_dropped) = crate::asm_holeset::read_hole_sets(j.get("holeSets"), &mut asm, &mut take);
     if !hss.is_empty() {

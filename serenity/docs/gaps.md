@@ -3404,7 +3404,7 @@ baseline is listed here.
   mirrored part, 11 chosen clearance pairs, 10 states / patterns, 9 drawing, 8 at / mate / stdPart, 7 subs / couplings,
   5 stackups, 4 clashFilter); chosen clearance pairs now round-trip at version 11. Tests updated (pairs + patterns
   round trip, a version-17 file opens); 124 cc-part tests. Open: the validation and behaviours of those preserved blocks
-  (sub-assemblies, couplings, groups, contact sets, grids, mirrors, hole sets, states, print / pack, numbering,
+  (sub-assemblies, couplings, groups, contact sets, grids, hole sets, states, print / pack, numbering,
   templates, stackups, stock / laser, motion, drawing, traces, notes), `fileHash` / `isEdited` / `listLinks` / insertion
   and update, contact pair faces and the contact job, and every other `asm-*` module. FP14.partcraft.48: `cc_part::asm_contactset` ports
   `asm-contactset.js`'s model and file reader — `set_by_id`, `set_members`, `sets_of`, `new_set` (`contactset.too_many`,
@@ -3600,7 +3600,26 @@ baseline is listed here.
   `patterns`, removed from the verbatim list; `asm_path::world_path_lookup` added for placement); checked against the
   JS under Node by `tests/asm_pattern_oracle.mjs` (19 FNV-1a hashes: helpers, addLinear, addGrid, addCircular,
   addPath, addErrors, editLinear, editGrid, editDropCount2, editErrors, breakDelete, drops, place, placePath,
-  placePathPlain, placePathGone, syncPath, read, readErrors); 1 test; 153 cc-part tests. Open:
+  placePathPlain, placePathGone, syncPath, read, readErrors); 1 test; 153 cc-part tests. FP14.partcraft.75: `cc_part::asm_mirror` ports
+  `asm-mirror.js` — `MAX_MIRRORS` 500, `SYM_TOL` 1e-3, `FLIP_X`, `mirror_of`, `det3`, `symmetry_plane` (surface area
+  moments about the area centre, Jacobi eigenvectors, candidate normals from the three axes / eigenvectors / face plane
+  normals and axes, the local `bvh.js` `BoxTree` sampling with `dist_tri` and the normal-direction test, tolerance
+  `max(1e-3, SYM_TOL · diagonal)`, near-zero cleaning), `sync_mirrors` (opposite-hand part remade or re-pointed, unused
+  hand part dropped, material copied, `bare` part comparison, `handedOf` cleared when no mirror copies the hand part),
+  `add_mirror` (source rules, plane check, hand part or same part, `insertPart` copy with `mir` / colour, `m<n>` id,
+  `sym` / `set`), `mirror_set_of`, `add_mirror_sub` (members, `left` names, `auto` symmetry per part, `ms<n>` set),
+  `break_mirror_set`, `delete_mirror_set`, `break_mirror` (mir removed, `handedOf` cleared when unused), `delete_mirror`,
+  `mirror_drop`, `world_plane` (base axis / offset; face through `asm::plane_frame` and the world matrix), `mirror_place`
+  (R·W·S), `place_mirrors` (world and copy places, `sym` refreshed from the build, `lost_symmetry` and `plane_gone`
+  problems), `read_mirrors` (first 500, every rule, plane through `readers::read_plane` with feature ids, `sym` and set
+  / sub kept, copies marked `mir`, bad records dropped and counted); wired into `asm::remove_instance` (`mirror_drop`
+  with the hole-set drop; also the JS drop hooks `prune_couplings`, `drop_from_subs`, `drop_from_groups`,
+  `drop_from_sets`, `drop_instance_from_states`, `asm_clearance::drop_instance` and `stackups[].links[].inst = null` now
+  run there as in the JS) and `read_assembly` (reads `mirrors`, removed from the verbatim list); the local `bvh.js`
+  `BoxTree` in `asm_clash` is `pub(crate)` for reuse; checked against the JS under Node by
+  `tests/asm_mirror_oracle.mjs` (13 FNV-1a hashes: helpers det / mirrorPlace, symmetryPlane 5 builds, addHand, addSame,
+  addErrors 12 cases, breakDelete, sets with auto / hand / break / delete / errors, place, placeSame, placeFace,
+  placeGone, sync, read with 11 records and the mirrorOf / set queries); 1 test; 154 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

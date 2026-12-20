@@ -50,6 +50,7 @@ pub mod asm_drawing;
 pub mod asm_groups;
 pub mod asm_holeset;
 pub mod asm_links;
+pub mod asm_mirror;
 pub mod asm_numbering;
 pub mod asm_pack;
 pub mod asm_pack_ops;

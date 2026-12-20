@@ -4495,6 +4495,11 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Mirrored components** (FP14.partcraft.75): `cc_part::asm_mirror` ports `asm-mirror.js` — the symmetry plane from
+  surface moments and the BVH sample test, opposite-hand and same-part mirrors, sub-assembly mirror sets, break /
+  delete / drop, `world_plane`, `mirror_place`, `place_mirrors`, `sync_mirrors` and `read_mirrors`; wired into
+  `asm::remove_instance` (with the remaining JS drop hooks) and `read_assembly` (mirrors read); compared with the JS under
+  Node in 13 hashed cases (`tests/asm_mirror_oracle.mjs`); 1 test.
 - **Component patterns** (FP14.partcraft.74): `cc_part::asm_pattern` ports `asm-pattern.js` — the linear (rows / skip),
   circular and path `pattern_matrix`, `add_pattern`, `edit_pattern`, `sync_path_patterns`, `break_pattern`,
   `delete_pattern`, `pattern_drop`, `place_patterns`, `read_patterns` and `is_copy`, plus the helper queries; wired into
