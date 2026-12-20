@@ -8,9 +8,9 @@
 //! (a run whose connected network has no equipment port that supplies it, warn; drains, storm and vents are not checked —
 //! their water comes from fixtures), `spec-fitting` (a tee or reducer on a run whose pipe spec says it has none, warn),
 //! `family-size` (a manufacturer's family on a run of another size: drawn at its own size, never stretched, warn),
-//! `family-gone` (a run names a family no longer in the model, error), `flex-long` (a flexible duct longer than the
-//! model's limit, warn) and `loose` (elbows, tees and reducers joined to nothing: one line, warn). The underfloor loops
-//! (`ufh-loose`) wait on their module (`ufh-model`).
+//! `family-gone` (a run names a family no longer in the model, error), `ufh-loose` (an underfloor heating loop not
+//! connected to its manifold at both ends, warn), `flex-long` (a flexible duct longer than the
+//! model's limit, warn) and `loose` (elbows, tees and reducers joined to nothing: one line, warn).
 
 use std::collections::{HashMap, HashSet};
 
@@ -196,6 +196,28 @@ pub fn check_connections(w: &mut W, reg: Option<&SpecRegistry>, oems: Option<&Oe
                     r.storey,
                 );
             }
+        }
+    }
+    // an underfloor loop whose ends are no longer on its manifold (the manifold was moved, changed or deleted)
+    for l in crate::mep_ufh_model::read_loops(w)? {
+        let mut on = 0usize;
+        for p in &ports {
+            if p.owner != Some(l.id) {
+                continue;
+            }
+            let Some(pn) = p.port_name.clone() else { continue };
+            let Some(q) = p.connected_to.and_then(|c| by_id.get(&(c as u64)).copied()) else { continue };
+            if q.port_name.as_deref() == Some(format!("{pn}-{}", crate::js::num_str(l.outlet)).as_str())
+                && q.owner_guid.as_deref() == Some(l.manifold.as_str())
+            {
+                on += 1;
+            }
+        }
+        if on < 2 {
+            let mut fill = HashMap::new();
+            fill.insert("n".into(), crate::js::num_str(l.number));
+            fill.insert("room".into(), l.room_name.clone());
+            push_issue(&mut issues, "ufh-loose", "warn", fill, vec![l.id], l.points.first().copied(), l.storey);
         }
     }
     // a flexible duct longer than the model's limit (flex.js)
@@ -577,5 +599,106 @@ mod tests {
         let m = w.api.world(plp).unwrap();
         let k = w.unit_mm;
         assert_eq!(lo.at, Some([m[12] * k, m[13] * k, m[14] * k]));
+    }
+    #[test]
+    fn ufh_loose_loop_check_as_the_js() {
+        use crate::wapi::JV;
+        use crate::draw::editor::Editor;
+        use crate::draw::place::Placer;
+        use crate::mep_equipment::{PORT_PSET, PortWrite, ports_of_element, write_ports};
+        use crate::wapi::Api;
+        use std::sync::Arc;
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
+        let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
+        let storey = ed.api.ids("IFCBUILDINGSTOREY", false)[0];
+        let storey_guid = ed.api.line(storey).unwrap().unwrap().a("GlobalId").val().string();
+        // a manifold with its four outlet pairs
+        let mf = {
+            let mut pl = Placer::new(&mut ed.api).unwrap();
+            pl.place_equipment_item(&serde_json::json!({
+                "kind": "manifold", "storey": storey_guid, "x": 1000, "y": 2000, "z": 0, "rot": 0, "tag": "MF-1",
+                "values": {"outlets": "4", "pitch": 50, "main": "1", "size": "1/2", "system": "hhw"}
+            }))
+            .unwrap()
+        };
+        let mut w = W::new(&mut ed.api).unwrap();
+        w.begin();
+        let mf_guid = w.line(mf.id).unwrap().unwrap().a("GlobalId").val().string();
+        // the manifold's flow-1 and return-1 ports
+        let mut man_ports: Vec<(u64, String)> = Vec::new();
+        for pid in ports_of_element(&mut w, mf.id).unwrap() {
+            let pn = w.read_pset(pid, PORT_PSET).unwrap().and_then(|ps| ps.get("PortName").map(|p| p.string())).unwrap_or_default();
+            man_ports.push((pid as u64, pn));
+        }
+        let port_of = |name: &str| man_ports.iter().find(|(_, n)| n == name).map(|(id, _)| *id).unwrap_or_else(|| panic!("no port {name}"));
+        let mf_flow1 = port_of("flow-1");
+        let mf_ret1 = port_of("return-1");
+        // a loop on outlet 1 with its two ports
+        let st_lp = w.line(storey).unwrap().unwrap().a("ObjectPlacement").href();
+        let lp = w.place_at(st_lp, 1000.0, 2000.0, 0.0, 0.0).unwrap();
+        let g = w.guid();
+        let oh = w.owner_history();
+        let nm = w.l("UFH loop");
+        let loop_id = w
+            .make("IFCPIPESEGMENT", vec![g, oh, nm, JV::Null, JV::Null, JV::H(lp), JV::Null, JV::Null, JV::e("FLEXIBLESEGMENT")])
+            .unwrap();
+        let rows: Vec<(String, String, P)> = vec![
+            ("PointsMm".into(), "IFCTEXT".into(), P::s("[[1000,2000,40],[2000,2000,40]]")),
+            ("Manifold".into(), "IFCLABEL".into(), P::s(&mf_guid)),
+            ("Outlet".into(), "IFCINTEGER".into(), P::Num(1.0)),
+            ("Number".into(), "IFCINTEGER".into(), P::Num(1.0)),
+            ("Room".into(), "IFCLABEL".into(), P::s("r1")),
+            ("RoomName".into(), "IFCLABEL".into(), P::s("Kitchen")),
+        ];
+        w.upsert_pset(loop_id, "CadCraft_UfhLoop", &rows).unwrap();
+        let od = crate::mep_equipment::nps_od("1/2").unwrap();
+        let port_w = |name: &str, dir: &str| PortWrite {
+            name: name.into(),
+            kind: Some("pipe".into()),
+            system: "hhw".into(),
+            direction: dir.into(),
+            shape: "round".into(),
+            size: od,
+            h: None,
+            nominal: Some("1/2".into()),
+            at: Some([1000.0, 2000.0, 40.0]),
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+            axis: Some([1.0, 0.0, 0.0]),
+            label: None,
+        };
+        let made = write_ports(&mut w, loop_id, &[port_w("flow", "in"), port_w("return", "out")], "Port").unwrap();
+        w.contain(loop_id, storey).unwrap();
+        let lp_flow = made[0].0 as u64;
+        let lp_ret = made[1].0 as u64;
+        // nothing connected yet: the loop is loose on both ends
+        let rep = check_connections(&mut w, None, None).unwrap();
+        let ul: Vec<_> = rep.issues.iter().filter(|i| i.code == "ufh-loose").collect();
+        assert_eq!(ul.len(), 1, "{:?}", rep.issues.iter().map(|i| i.code.clone()).collect::<Vec<_>>());
+        assert_eq!(ul[0].level, "warn");
+        assert_eq!(ul[0].fill.get("n").map(String::as_str), Some("1"));
+        assert_eq!(ul[0].fill.get("room").map(String::as_str), Some("Kitchen"));
+        assert_eq!(ul[0].ids, vec![loop_id]);
+        assert_eq!(ul[0].at, Some([1000.0, 2000.0, 40.0]));
+        assert_eq!(ul[0].storey, Some(storey));
+        // one end on the manifold's flow-1: still loose
+        let g = w.guid();
+        let oh = w.owner_history();
+        w.make("IFCRELCONNECTSPORTS", vec![g, oh, JV::Null, JV::Null, JV::H(lp_flow as f64), JV::H(mf_flow1 as f64), JV::Null]).unwrap();
+        let rep = check_connections(&mut w, None, None).unwrap();
+        assert_eq!(rep.issues.iter().filter(|i| i.code == "ufh-loose").count(), 1);
+        // both ends on flow-1 and return-1: no ufh-loose
+        let g = w.guid();
+        let oh = w.owner_history();
+        w.make("IFCRELCONNECTSPORTS", vec![g, oh, JV::Null, JV::Null, JV::H(lp_ret as f64), JV::H(mf_ret1 as f64), JV::Null]).unwrap();
+        let rep = check_connections(&mut w, None, None).unwrap();
+        assert_eq!(
+            rep.issues.iter().filter(|i| i.code == "ufh-loose").count(),
+            0,
+            "{:?}",
+            rep.issues.iter().map(|i| (i.code.clone(), i.fill.clone())).collect::<Vec<_>>()
+        );
+        let _ = Api::open(Arc::from(vec![].into_boxed_slice()), 1);
     }
 }

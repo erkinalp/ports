@@ -325,11 +325,6 @@ pub fn plan_line_set(a: &PlanEq, b: &PlanEq, free: Option<&std::collections::BTr
     if ra == rb && ra != "refnet" {
         return Err(if ra == "indoor" { "sx.su888.ls.err.indoor" } else { "sx.su888.ls.err.outdoor" });
     }
-    let placed = |e: &PlanEq, err: &'static str| -> Result<Vec<crate::mep_equipment::PlacedPort>, &'static str> {
-        let ports = crate::mep_equipment::ports_at(&e.kind, &e.values, e.x, e.y, e.z, e.rot).map_err(|_| err)?;
-        Ok(ports.into_iter().filter(|p| p.port.name != "ref-hpgas").collect())
-    };
-    let _ = placed;
     let pa: Vec<crate::mep_equipment::PlacedPort> = crate::mep_equipment::ports_at(&a.kind, &a.values, a.x, a.y, a.z, a.rot)
         .map_err(|e| e.key)?
         .into_iter()
