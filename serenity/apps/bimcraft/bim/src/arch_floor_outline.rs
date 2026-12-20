@@ -10,11 +10,7 @@
 //! A floor made from picked walls is an ordinary floor by outline: it does not follow the walls afterwards.
 //! The wall's joined outline (model-walls.js wallOutlines) rides on the wall record: the model walk fills it.
 
-#![allow(
-    clippy::arithmetic_side_effects,
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss
-)]
+#![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 
 use serde_json::Value as J;
 
@@ -96,10 +92,7 @@ pub fn face_from_outline(wall: &Wall, outline: Option<&[[f64; 2]]>, face: &str) 
     if !(hi - lo > 1.0) {
         return line_on_face(wall, face);
     }
-    [
-        [a[0] + u[0] * lo + n[0] * want, a[1] + u[1] * lo + n[1] * want],
-        [a[0] + u[0] * hi + n[0] * want, a[1] + u[1] * hi + n[1] * want],
-    ]
+    [[a[0] + u[0] * lo + n[0] * want, a[1] + u[1] * lo + n[1] * want], [a[0] + u[0] * hi + n[0] * want, a[1] + u[1] * hi + n[1] * want]]
 }
 
 /// `resolveFace(choice, wall, mid)`: `inner` is the face toward `mid`, `outer` away; anything else is `centre`.
@@ -182,11 +175,7 @@ enum Joint {
 
 fn joint(e: &Edge, f: &Edge, i: usize, j: usize) -> Joint {
     let Some(x) = line_cross(e, f) else {
-        return Joint::Err(JoinError {
-            kind: "parallel",
-            edges: [i, j],
-            at: [(e.b[0] + f.a[0]) / 2.0, (e.b[1] + f.a[1]) / 2.0],
-        });
+        return Joint::Err(JoinError { kind: "parallel", edges: [i, j], at: [(e.b[0] + f.a[0]) / 2.0, (e.b[1] + f.a[1]) / 2.0] });
     };
     let far = e.t.max(f.t).max(1.0);
     if past_end(e, x) > far + EPS || past_end(f, x) > far + EPS {
@@ -366,10 +355,7 @@ pub fn outline_of(items: &[Item], walls: &[Wall], mid: Option<[f64; 2]>) -> Outl
             return [0.0, 0.0];
         }
         let n = picked.len() as f64;
-        [
-            picked.iter().map(|x| (x.a[0] + x.b[0]) / 2.0).sum::<f64>() / n,
-            picked.iter().map(|x| (x.a[1] + x.b[1]) / 2.0).sum::<f64>() / n,
-        ]
+        [picked.iter().map(|x| (x.a[0] + x.b[0]) / 2.0).sum::<f64>() / n, picked.iter().map(|x| (x.a[1] + x.b[1]) / 2.0).sum::<f64>() / n]
     });
     let mut pts: Vec<[f64; 2]> = Vec::new();
     let mut run: Vec<Edge> = Vec::new();
@@ -391,11 +377,7 @@ pub fn outline_of(items: &[Item], walls: &[Wall], mid: Option<[f64; 2]>) -> Outl
         }
     }
     if !has_points {
-        let r = if run.is_empty() {
-            Joined::default()
-        } else {
-            join_edges(&run, true)
-        };
+        let r = if run.is_empty() { Joined::default() } else { join_edges(&run, true) };
         errors.extend(r.errors.into_iter().map(OutlineError::Join));
         let closed = r.open.is_none() && errors.is_empty();
         return OutlineResult { points: r.points, errors, open: r.open, closed };
@@ -423,13 +405,7 @@ impl CheckProblem {
             o.insert("edges".into(), J::Array(e.iter().map(|v| J::from(*v)).collect()));
         }
         if let Some(s) = self.seg {
-            o.insert(
-                "seg".into(),
-                J::Array(vec![
-                    J::Array(vec![jn(s[0][0]), jn(s[0][1])]),
-                    J::Array(vec![jn(s[1][0]), jn(s[1][1])]),
-                ]),
-            );
+            o.insert("seg".into(), J::Array(vec![J::Array(vec![jn(s[0][0]), jn(s[0][1])]), J::Array(vec![jn(s[1][0]), jn(s[1][1])])]));
         }
         J::Object(o)
     }
@@ -486,10 +462,7 @@ fn overlap_of(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> Option<[[f6
     if hi - lo <= EPS {
         return None;
     }
-    Some([
-        [a[0] + u[0] / l * lo, a[1] + u[1] / l * lo],
-        [a[0] + u[0] / l * hi, a[1] + u[1] / l * hi],
-    ])
+    Some([[a[0] + u[0] / l * lo, a[1] + u[1] / l * lo], [a[0] + u[0] / l * hi, a[1] + u[1] / l * hi]])
 }
 
 /// `checkOutline(points, { closed })`: the problems on a finished outline (open ends, crossing or overlapping
@@ -523,12 +496,8 @@ pub fn check_outline(points: &[[f64; 2]], closed: bool) -> Vec<CheckProblem> {
     for i in 0..n {
         for j in (i + 1)..n {
             let adj = j == i + 1 || (i == 0 && j == n - 1);
-            let (Some(a), Some(b), Some(c), Some(d)) = (
-                points.get(i),
-                points.get((i + 1) % n),
-                points.get(j),
-                points.get((j + 1) % n),
-            ) else {
+            let (Some(a), Some(b), Some(c), Some(d)) = (points.get(i), points.get((i + 1) % n), points.get(j), points.get((j + 1) % n))
+            else {
                 continue;
             };
             if dist(*a, *b) < 1.0 || dist(*c, *d) < 1.0 {
@@ -547,21 +516,11 @@ pub fn check_outline(points: &[[f64; 2]], closed: bool) -> Vec<CheckProblem> {
                 continue;
             }
             if proper_cross(*a, *b, *c, *d) {
-                out.push(CheckProblem {
-                    kind: "crosses",
-                    edges: Some(vec![i + 1, j + 1]),
-                    at: cross_point(*a, *b, *c, *d),
-                    seg: None,
-                });
+                out.push(CheckProblem { kind: "crosses", edges: Some(vec![i + 1, j + 1]), at: cross_point(*a, *b, *c, *d), seg: None });
             } else {
                 for p in [*c, *d] {
                     if on_seg(p, *a, *b) {
-                        out.push(CheckProblem {
-                            kind: "crosses",
-                            edges: Some(vec![i + 1, j + 1]),
-                            at: p,
-                            seg: None,
-                        });
+                        out.push(CheckProblem { kind: "crosses", edges: Some(vec![i + 1, j + 1]), at: p, seg: None });
                         break;
                     }
                 }
@@ -587,7 +546,13 @@ mod tests {
         // at (100,100)…(900,700), outer corners at (-100,-100)…(1100,900)).
         vec![
             wall("w1", [0.0, 0.0], [1000.0, 0.0], 200.0, Some(vec![[100.0, 100.0], [900.0, 100.0], [1100.0, -100.0], [-100.0, -100.0]])),
-            wall("w2", [1000.0, 0.0], [1000.0, 800.0], 200.0, Some(vec![[900.0, 100.0], [900.0, 700.0], [1100.0, 900.0], [1100.0, -100.0]])),
+            wall(
+                "w2",
+                [1000.0, 0.0],
+                [1000.0, 800.0],
+                200.0,
+                Some(vec![[900.0, 100.0], [900.0, 700.0], [1100.0, 900.0], [1100.0, -100.0]]),
+            ),
             wall("w3", [1000.0, 800.0], [0.0, 800.0], 200.0, Some(vec![[900.0, 700.0], [100.0, 700.0], [-100.0, 900.0], [1100.0, 900.0]])),
             wall("w4", [0.0, 800.0], [0.0, 0.0], 200.0, Some(vec![[100.0, 700.0], [100.0, 100.0], [-100.0, -100.0], [-100.0, 900.0]])),
         ]
@@ -645,10 +610,7 @@ mod tests {
             Item::Wall { wall: "w4".into(), face: Some("inner".into()) },
         ];
         let oo = outline_of(&items, &walls, None);
-        assert_eq!(
-            oo.points,
-            vec![[100.0, 100.0], [100.0, 100.0], [900.0, 100.0], [900.0, 700.0], [100.0, 700.0], [100.0, 100.0]]
-        );
+        assert_eq!(oo.points, vec![[100.0, 100.0], [100.0, 100.0], [900.0, 100.0], [900.0, 700.0], [100.0, 700.0], [100.0, 100.0]]);
         assert!(oo.errors.is_empty() && oo.open.is_none() && oo.closed);
         let items2 = items[1..].to_vec();
         let oo2 = outline_of(&items2, &walls, None);

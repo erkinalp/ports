@@ -89,10 +89,7 @@ fn is_word_char(c: char) -> bool {
 }
 
 fn escape_char(c: char) -> bool {
-    matches!(
-        c,
-        '\\' | '*' | '_' | '`' | '|' | '#' | '[' | ']' | '{' | '}' | '(' | ')' | '+' | '-' | '.' | '!' | '>' | '~'
-    )
+    matches!(c, '\\' | '*' | '_' | '`' | '|' | '#' | '[' | ']' | '{' | '}' | '(' | ')' | '+' | '-' | '.' | '!' | '>' | '~')
 }
 
 /// `inline(s)`: inline Markdown — **bold**, *italic* / _italic_, `code`, backslash escapes.
@@ -314,10 +311,7 @@ pub fn parse_markdown(md: &str) -> Vec<Block> {
             continue;
         }
         // table
-        if t.starts_with('|')
-            && k + 1 < lines.len()
-            && is_sep_line(lines[k + 1])
-        {
+        if t.starts_with('|') && k + 1 < lines.len() && is_sep_line(lines[k + 1]) {
             flush(&mut blocks, &mut para);
             let head = cells(t);
             let align: Vec<char> = cells(lines[k + 1])
@@ -342,10 +336,8 @@ pub fn parse_markdown(md: &str) -> Vec<Block> {
             let n = head.len();
             let head_runs: Vec<Vec<Run>> = head.iter().map(|h| inline(h)).collect();
             let al: Vec<char> = (0..n).map(|j| align.get(j).copied().unwrap_or('l')).collect();
-            let row_runs: Vec<Vec<Vec<Run>>> = rows
-                .iter()
-                .map(|r| (0..n).map(|j| inline(r.get(j).map(String::as_str).unwrap_or(""))).collect())
-                .collect();
+            let row_runs: Vec<Vec<Vec<Run>>> =
+                rows.iter().map(|r| (0..n).map(|j| inline(r.get(j).map(String::as_str).unwrap_or(""))).collect()).collect();
             blocks.push(Block::Table { head: head_runs, align: al, rows: row_runs });
             k += 1;
             continue;
@@ -403,11 +395,7 @@ fn x(s: &str) -> String {
                 || ('\u{10000}'..='\u{10ffff}').contains(c)
         })
         .collect();
-    cleaned
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
+    cleaned.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
 const NS: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"";
@@ -465,10 +453,8 @@ fn body_xml(blocks: &[Block]) -> String {
             Block::List { ordered, items } => {
                 for (i, it) in items.iter().enumerate() {
                     let bullet = if *ordered { format!("{}.", i + 1) } else { "•".to_string() };
-                    let inner = format!(
-                        "<w:r><w:t xml:space=\"preserve\">{bullet}</w:t></w:r><w:r><w:tab/></w:r>{}",
-                        runs_xml(it, false, false)
-                    );
+                    let inner =
+                        format!("<w:r><w:t xml:space=\"preserve\">{bullet}</w:t></w:r><w:r><w:tab/></w:r>{}", runs_xml(it, false, false));
                     out.push(para(
                         &inner,
                         "<w:pStyle w:val=\"ListParagraph\"/><w:tabs><w:tab w:val=\"left\" w:pos=\"567\"/></w:tabs><w:ind w:left=\"567\" w:hanging=\"425\"/>",
@@ -485,10 +471,7 @@ fn body_xml(blocks: &[Block]) -> String {
                             _ => {}
                         }
                     }
-                    format!(
-                        "<w:tc><w:tcPr><w:tcW w:w=\"0\" w:type=\"auto\"/></w:tcPr>{}</w:tc>",
-                        para(&runs_xml(rs, is_head, false), &ppr)
-                    )
+                    format!("<w:tc><w:tcPr><w:tcW w:w=\"0\" w:type=\"auto\"/></w:tcPr>{}</w:tc>", para(&runs_xml(rs, is_head, false), &ppr))
                 };
                 let border: String = ["top", "left", "bottom", "right", "insideH", "insideV"]
                     .iter()
@@ -615,7 +598,8 @@ mod tests {
     #[test]
     fn docx_writer_parts_match_oracle() {
         // Node oracle values from app/doc-docx.js (2026-12-20).
-        let blocks = parse_markdown("# Hello\n\nA **bold** para with `code`.\n\n- a\n- b\n\n| H1 | H2 |\n|---|---:|\n| 1 | 2 |\n\n> quote\n");
+        let blocks =
+            parse_markdown("# Hello\n\nA **bold** para with `code`.\n\n- a\n- b\n\n| H1 | H2 |\n|---|---:|\n| 1 | 2 |\n\n> quote\n");
         let doc = doc_docx(&blocks, "Doc & <Test>", "BimCraft", "2026-12-20T12:34:56.789Z");
         assert_eq!(doc.len(), 7586);
         assert_eq!(&doc[..8], &[80, 75, 3, 4, 20, 0, 0, 8]);

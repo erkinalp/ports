@@ -17,12 +17,7 @@
 //! going anticlockwise is a room; clockwise, the outside round a building (its outline, turned round) or round an
 //! island inside a room (a hole).
 
-#![allow(
-    clippy::arithmetic_side_effects,
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    clippy::cast_precision_loss
-)]
+#![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss)]
 
 use std::collections::{HashMap, HashSet};
 
@@ -110,11 +105,7 @@ pub fn centroid(p: &[[f64; 2]]) -> [f64; 2] {
         x += (pa[0] + pb[0]) * c;
         y += (pa[1] + pb[1]) * c;
     }
-    if a.abs() < 1e-9 {
-        p.first().copied().unwrap_or([0.0, 0.0])
-    } else {
-        [x / (3.0 * a), y / (3.0 * a)]
-    }
+    if a.abs() < 1e-9 { p.first().copied().unwrap_or([0.0, 0.0]) } else { [x / (3.0 * a), y / (3.0 * a)] }
 }
 
 /// `inPoly(x, y, p)`: is the point inside the polygon (even-odd)?
@@ -180,12 +171,7 @@ fn edge_pairs(edges: &[([f64; 2], [f64; 2])]) -> Vec<(usize, usize)> {
     for (a, b) in edges {
         let l = (b[0] - a[0]).hypot(b[1] - a[1]);
         let m = 1e-5 * l + 1e-6;
-        bx.push([
-            a[0].min(b[0]) - m,
-            a[1].min(b[1]) - m,
-            a[0].max(b[0]) + m,
-            a[1].max(b[1]) + m,
-        ]);
+        bx.push([a[0].min(b[0]) - m, a[1].min(b[1]) - m, a[0].max(b[0]) + m, a[1].max(b[1]) + m]);
         sum += l;
     }
     let mut out = Vec::new();
@@ -220,9 +206,8 @@ fn edge_pairs(edges: &[([f64; 2], [f64; 2])]) -> Vec<(usize, usize)> {
         }
     }
     let mut seen: Vec<i64> = vec![-1; n];
-    let meet = |i: usize, j: usize| -> bool {
-        bx[i][0] <= bx[j][2] && bx[j][0] <= bx[i][2] && bx[i][1] <= bx[j][3] && bx[j][1] <= bx[i][3]
-    };
+    let meet =
+        |i: usize, j: usize| -> bool { bx[i][0] <= bx[j][2] && bx[j][0] <= bx[i][2] && bx[i][1] <= bx[j][3] && bx[j][1] <= bx[i][3] };
     for i in 0..n {
         let mut js: Vec<usize> = Vec::new();
         let b = bx[i];
@@ -436,10 +421,7 @@ pub fn plan_loops(polys: &[Vec<[f64; 2]>], snap: f64, lines: &[[[f64; 2]; 2]]) -
     let mut seen_pieces: HashSet<(usize, usize)> = HashSet::new();
     let nk = |k: usize| format!("n{k}");
     for (i, &(a, b)) in edges.iter().enumerate() {
-        let mut ts: Vec<f64> = cuts
-            .get(i)
-            .map(|c| c.iter().map(|x| (x * 1e9).round() / 1e9).collect())
-            .unwrap_or_default();
+        let mut ts: Vec<f64> = cuts.get(i).map(|c| c.iter().map(|x| (x * 1e9).round() / 1e9).collect()).unwrap_or_default();
         ts.sort_by(|x, y| x.partial_cmp(y).unwrap_or(std::cmp::Ordering::Equal));
         ts.dedup();
         for k in 0..ts.len().saturating_sub(1) {
@@ -577,13 +559,7 @@ pub fn plan_loops(polys: &[Vec<[f64; 2]>], snap: f64, lines: &[[[f64; 2]; 2]]) -
         }
         let a = area(&l);
         if a > 1.0 {
-            rooms.push(Room {
-                centroid: centroid(&l),
-                perimeter: perim(&l),
-                poly: l,
-                holes: Vec::new(),
-                area: a,
-            });
+            rooms.push(Room { centroid: centroid(&l), perimeter: perim(&l), poly: l, holes: Vec::new(), area: a });
         } else if a < -1.0 {
             islands.push(l);
         }
@@ -599,11 +575,7 @@ pub fn plan_loops(polys: &[Vec<[f64; 2]>], snap: f64, lines: &[[[f64; 2]; 2]]) -
             }
         }
         hosts.sort_by(|a, b| {
-            rooms
-                .get(*a)
-                .map_or(0.0, |r| r.area)
-                .partial_cmp(&rooms.get(*b).map_or(0.0, |r| r.area))
-                .unwrap_or(std::cmp::Ordering::Equal)
+            rooms.get(*a).map_or(0.0, |r| r.area).partial_cmp(&rooms.get(*b).map_or(0.0, |r| r.area)).unwrap_or(std::cmp::Ordering::Equal)
         });
         let host = hosts.first().copied();
         let mut rev = l.clone();
@@ -616,11 +588,7 @@ pub fn plan_loops(polys: &[Vec<[f64; 2]>], snap: f64, lines: &[[[f64; 2]; 2]]) -
                 continue;
             }
         }
-        outlines.push(Outline {
-            area: area(&rev),
-            perimeter: perim(&rev),
-            poly: rev,
-        });
+        outlines.push(Outline { area: area(&rev), perimeter: perim(&rev), poly: rev });
     }
     for r in &mut rooms {
         if r.holes.is_empty() {
@@ -633,21 +601,15 @@ pub fn plan_loops(polys: &[Vec<[f64; 2]>], snap: f64, lines: &[[[f64; 2]; 2]]) -
     }
     rooms.sort_by(|a, b| {
         let dy = a.centroid[1].partial_cmp(&b.centroid[1]).unwrap_or(std::cmp::Ordering::Equal);
-        if dy == std::cmp::Ordering::Equal {
-            a.centroid[0].partial_cmp(&b.centroid[0]).unwrap_or(std::cmp::Ordering::Equal)
-        } else {
-            dy
-        }
+        if dy == std::cmp::Ordering::Equal { a.centroid[0].partial_cmp(&b.centroid[0]).unwrap_or(std::cmp::Ordering::Equal) } else { dy }
     });
     PlanLoops { rooms, outlines }
 }
 
 /// `loopAt(loops, p)`: the smallest room containing `p` (not inside one of its holes).
 pub fn loop_at(loops: &[Room], p: [f64; 2]) -> Option<&Room> {
-    let mut cands: Vec<&Room> = loops
-        .iter()
-        .filter(|l| in_poly(p[0], p[1], &l.poly) && !l.holes.iter().any(|h| in_poly(p[0], p[1], h)))
-        .collect();
+    let mut cands: Vec<&Room> =
+        loops.iter().filter(|l| in_poly(p[0], p[1], &l.poly) && !l.holes.iter().any(|h| in_poly(p[0], p[1], h))).collect();
     cands.sort_by(|a, b| a.area.abs().partial_cmp(&b.area.abs()).unwrap_or(std::cmp::Ordering::Equal));
     cands.first().copied()
 }

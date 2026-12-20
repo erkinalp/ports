@@ -42,7 +42,12 @@ pub const MATERIALS: [Material; 13] = [
     Material { key: "wood-floor", name: "Wood floor on joists", kind: "floor", alpha: [0.15, 0.11, 0.10, 0.07, 0.06, 0.07] },
     Material { key: "vinyl-floor", name: "Vinyl or tile floor on concrete", kind: "floor", alpha: [0.02, 0.03, 0.03, 0.03, 0.03, 0.02] },
     Material { key: "carpet", name: "Carpet, heavy, on concrete", kind: "floor", alpha: [0.02, 0.06, 0.14, 0.37, 0.60, 0.65] },
-    Material { key: "ceiling-tile", name: "Suspended mineral-fibre ceiling tile", kind: "ceiling", alpha: [0.50, 0.60, 0.70, 0.75, 0.75, 0.70] },
+    Material {
+        key: "ceiling-tile",
+        name: "Suspended mineral-fibre ceiling tile",
+        kind: "ceiling",
+        alpha: [0.50, 0.60, 0.70, 0.75, 0.75, 0.70],
+    },
     Material { key: "ceiling-board", name: "Plasterboard ceiling", kind: "ceiling", alpha: [0.29, 0.10, 0.05, 0.04, 0.07, 0.09] },
     Material { key: "glass", name: "Window glass", kind: "opening", alpha: [0.35, 0.25, 0.18, 0.12, 0.07, 0.04] },
     Material { key: "door", name: "Wood door", kind: "opening", alpha: [0.14, 0.10, 0.06, 0.08, 0.10, 0.10] },
@@ -65,7 +70,11 @@ pub const FURNISHINGS: [Furnishing; 5] = [
     Furnishing { key: "bed", pattern: "(?i)bed\\b|mattress", a: [0.4, 0.6, 0.8, 0.9, 0.9, 0.8] },
     Furnishing { key: "wardrobe", pattern: "(?i)wardrobe|closet", a: [0.1, 0.15, 0.2, 0.25, 0.3, 0.3] },
     Furnishing { key: "chair", pattern: "(?i)chair|stool", a: [0.03, 0.04, 0.06, 0.08, 0.09, 0.09] },
-    Furnishing { key: "hard", pattern: "(?i)table|desk|cabinet|shelf|sink|lavatory|wc\\b|toilet|bath|shower", a: [0.02, 0.03, 0.04, 0.05, 0.06, 0.06] },
+    Furnishing {
+        key: "hard",
+        pattern: "(?i)table|desk|cabinet|shelf|sink|lavatory|wc\\b|toilet|bath|shower",
+        a: [0.02, 0.03, 0.04, 0.05, 0.06, 0.06],
+    },
 ];
 
 /// The typical material with this key.
@@ -75,11 +84,7 @@ pub fn material(key: &str) -> Option<&'static Material> {
 
 /// `materialKeys(kind)`: the materials usable at `kind`, in table order (the `any` kind always applies).
 pub fn material_keys(kind: &str) -> Vec<&'static str> {
-    MATERIALS
-        .iter()
-        .filter(|m| m.kind == kind || m.kind == "any")
-        .map(|m| m.key)
-        .collect()
+    MATERIALS.iter().filter(|m| m.kind == kind || m.kind == "any").map(|m| m.key).collect()
 }
 
 /// `furnishingFor(name)`: the first furnishing rule matching the name, or `None`.
@@ -119,16 +124,13 @@ pub fn air_absorption(f: f64, e: &Env) -> f64 {
     let psat = pr * 10f64.powf(csat);
     let h = e.rh * (psat / e.p);
     let fro = (e.p / pr) * (24.0 + 4.04e4 * h * (0.02 + h) / (0.391 + h));
-    let frn = (e.p / pr)
-        * (tk / t0).powf(-0.5)
-        * (9.0 + 280.0 * h * (-4.170 * ((tk / t0).powf(-1.0 / 3.0) - 1.0)).exp());
+    let frn = (e.p / pr) * (tk / t0).powf(-0.5) * (9.0 + 280.0 * h * (-4.170 * ((tk / t0).powf(-1.0 / 3.0) - 1.0)).exp());
     8.686
         * f
         * f
         * (1.84e-11 * (pr / e.p) * (tk / t0).sqrt()
             + (tk / t0).powf(-2.5)
-                * (0.01275 * (-2239.1 / tk).exp() / (fro + f * f / fro)
-                    + 0.1068 * (-3352.0 / tk).exp() / (frn + f * f / frn)))
+                * (0.01275 * (-2239.1 / tk).exp() / (fro + f * f / fro) + 0.1068 * (-3352.0 / tk).exp() / (frn + f * f / frn)))
 }
 
 /// Energy absorption of the air in 1/m: the dB figure over 10 log10(e).
@@ -249,10 +251,7 @@ pub fn reverb(room: &Room, env: &Env) -> Reverb {
     let s_total: f64 = surfaces.iter().map(|(a, _, _)| *a).sum();
     let mut bands = Vec::new();
     for (i, f) in BANDS.iter().enumerate() {
-        let mut sa: f64 = surfaces
-            .iter()
-            .filter_map(|(a, alpha, _)| alpha.map(|al| a * al.get(i).copied().unwrap_or(0.0)))
-            .sum();
+        let mut sa: f64 = surfaces.iter().filter_map(|(a, alpha, _)| alpha.map(|al| a * al.get(i).copied().unwrap_or(0.0))).sum();
         sa += room.extra.iter().map(|x| x.a.get(i).copied().unwrap_or(0.0)).sum::<f64>();
         let alpha = (sa / s_total).min(0.999);
         let air = if env.air { 4.0 * air_m(*f, env) * v } else { 0.0 };
@@ -265,11 +264,7 @@ pub fn reverb(room: &Room, env: &Env) -> Reverb {
     }
     let mean = bands.iter().map(|b| b.alpha).sum::<f64>() / bands.len() as f64;
     let (b2, b3) = (bands.get(2).cloned().unwrap_or_default(), bands.get(3).cloned().unwrap_or_default());
-    let mid = Mid {
-        sabine: (b2.sabine + b3.sabine) / 2.0,
-        eyring: (b2.eyring + b3.eyring) / 2.0,
-        t: (b2.t + b3.t) / 2.0,
-    };
+    let mid = Mid { sabine: (b2.sabine + b3.sabine) / 2.0, eyring: (b2.eyring + b3.eyring) / 2.0, t: (b2.t + b3.t) / 2.0 };
     let dims = v.cbrt();
     if v < 30.0 {
         notes.push(Note { key: "ac.note.small", var: Some(("V", round(v))) });
@@ -283,19 +278,7 @@ pub fn reverb(room: &Room, env: &Env) -> Reverb {
     if room.uneven {
         notes.push(Note { key: "ac.note.uneven", var: None });
     }
-    Reverb {
-        ok: true,
-        reason: None,
-        key: None,
-        notes,
-        volume: v,
-        area: s_total,
-        bands,
-        mean,
-        mid,
-        mean_free_path: 4.0 * v / s_total,
-        dims,
-    }
+    Reverb { ok: true, reason: None, key: None, notes, volume: v, area: s_total, bands, mean, mid, mean_free_path: 4.0 * v / s_total, dims }
 }
 
 /// Placeholder to keep `Band::default()` available through `#[derive(Default)]`-free struct: see `unwrap_or_default`.
@@ -336,10 +319,7 @@ impl RtProblem {
         o.insert("severity".into(), J::String(self.severity.into()));
         o.insert("msg".into(), J::Object(msg));
         o.insert("text".into(), J::String(self.text.clone()));
-        o.insert(
-            "req".into(),
-            serde_json::json!({"op": "<=", "value": jn(self.target), "unit": "s"}),
-        );
+        o.insert("req".into(), serde_json::json!({"op": "<=", "value": jn(self.target), "unit": "s"}));
         o.insert("found".into(), serde_json::json!({"value": jn(self.found), "unit": "s"}));
         o.insert("source".into(), serde_json::json!({"kind": "engine", "name": "bimcraft.acoustics"}));
         if let Some(at) = self.at {
@@ -532,7 +512,10 @@ mod tests {
         assert_eq!((p.code, p.severity, p.msg_key), ("acoustics.rt", "warning", "ac.p.rt"));
         assert_eq!(p.found, 0.81);
         assert_eq!(p.target, 0.6);
-        assert_eq!(p.text, "Living: reverberation 0.81 s at mid frequencies, over your 0.6 s target. About 4 m² more absorption would bring it down.");
+        assert_eq!(
+            p.text,
+            "Living: reverberation 0.81 s at mid frequencies, over your 0.6 s target. About 4 m² more absorption would bring it down."
+        );
         let js = p.to_json();
         assert_eq!(js["msg"]["key"], "ac.p.rt");
         assert_eq!(js["msg"]["vars"], serde_json::json!({"a": 4.0, "room": "Living", "t": 0.81, "target": 0.6}));
@@ -541,7 +524,9 @@ mod tests {
         assert_eq!(js["source"], serde_json::json!({"kind": "engine", "name": "bimcraft.acoustics"}));
         assert_eq!(js["where"], serde_json::json!({"space": "2d", "at": [1.0, 2.0]}));
         // the translation callback sees the key and its variables.
-        let say = |key: &str, vars: &BTreeMap<String, String>| format!("{key}|{}|{}", vars.get("room").map(String::as_str).unwrap_or(""), vars.get("a").map(String::as_str).unwrap_or(""));
+        let say = |key: &str, vars: &BTreeMap<String, String>| {
+            format!("{key}|{}|{}", vars.get("room").map(String::as_str).unwrap_or(""), vars.get("a").map(String::as_str).unwrap_or(""))
+        };
         let tr = rt_problems(&[RtRoom { name: "Living", res: &live, at: None }], Some(0.6), Some(&say));
         assert_eq!(tr[0].text, "ac.p.rt|Living|4");
         assert!(rt_problems(&[RtRoom { name: "Living", res: &live, at: None }], None, None).is_empty());

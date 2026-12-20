@@ -17,12 +17,7 @@
 //! differs along an edge, the point where the two distances are equal is found by halving, and the points of each
 //! triangle are joined.
 
-#![allow(
-    clippy::arithmetic_side_effects,
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    clippy::too_many_arguments
-)]
+#![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::too_many_arguments)]
 
 use std::collections::{HashMap, HashSet};
 
@@ -49,11 +44,7 @@ fn seg_point(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
     let dx = b[0] - a[0];
     let dy = b[1] - a[1];
     let l2 = dx * dx + dy * dy;
-    let t = if l2 != 0.0 {
-        max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2))
-    } else {
-        0.0
-    };
+    let t = if l2 != 0.0 { max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) } else { 0.0 };
     [a[0] + dx * t, a[1] + dy * t]
 }
 
@@ -135,10 +126,7 @@ pub fn drain_on_floor(d: &Drain, outline: &[[f64; 2]], openings: &[Vec<[f64; 2]>
     let n = max(2.0, (l / 25.0).ceil());
     let n = if n.is_finite() && n >= 1.0 { n as usize } else { 2 };
     for k in 0..=n {
-        let p = [
-            d.a[0] + (d.b[0] - d.a[0]) * k as f64 / n as f64,
-            d.a[1] + (d.b[1] - d.a[1]) * k as f64 / n as f64,
-        ];
+        let p = [d.a[0] + (d.b[0] - d.a[0]) * k as f64 / n as f64, d.a[1] + (d.b[1] - d.a[1]) * k as f64 / n as f64];
         if !on_floor(p, outline, openings) {
             return false;
         }
@@ -302,9 +290,7 @@ fn seg_cross(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> bool {
     let o2 = cross(a, b, d);
     let o3 = cross(c, d, a);
     let o4 = cross(c, d, b);
-    if ((o1 > 1e-7 && o2 < -1e-7) || (o1 < -1e-7 && o2 > 1e-7))
-        && ((o3 > 1e-7 && o4 < -1e-7) || (o3 < -1e-7 && o4 > 1e-7))
-    {
+    if ((o1 > 1e-7 && o2 < -1e-7) || (o1 < -1e-7 && o2 > 1e-7)) && ((o3 > 1e-7 && o4 < -1e-7) || (o3 < -1e-7 && o4 > 1e-7)) {
         return true;
     }
     let on = |p: [f64; 2], q: [f64; 2], r: [f64; 2]| dist(r, seg_point(r, p, q)) < 0.01 && dist(r, p) > 0.01 && dist(r, q) > 0.01;
@@ -396,9 +382,7 @@ fn bridge(p: &mut Vec<[f64; 2]>, outer: &[usize], holes: &[Ring]) -> Ring {
 
 fn edges_of_idx(r: &[usize]) -> Vec<(usize, usize)> {
     let n = r.len();
-    (0..n)
-        .filter_map(|i| Some((*r.get(i)?, *r.get((i + 1) % n)?)))
-        .collect()
+    (0..n).filter_map(|i| Some((*r.get(i)?, *r.get((i + 1) % n)?))).collect()
 }
 
 fn ear_clip(p: &[[f64; 2]], ring: &[usize]) -> Vec<[usize; 3]> {
@@ -715,11 +699,8 @@ fn plan_mesh(outline: &[[f64; 2]], openings: &[Vec<[f64; 2]>], falls: &Falls) ->
             m.insert(p, [a[0] + (b[0] - a[0]) * k as f64 / n as f64, a[1] + (b[1] - a[1]) * k as f64 / n as f64]);
         }
     };
-    let drains: Vec<Drain> = falls
-        .drains
-        .iter()
-        .map(|d| if d.point { Drain::point(loc(d.at)) } else { Drain::channel(loc(d.a), loc(d.b)) })
-        .collect();
+    let drains: Vec<Drain> =
+        falls.drains.iter().map(|d| if d.point { Drain::point(loc(d.at)) } else { Drain::channel(loc(d.a), loc(d.b)) }).collect();
     for d in &drains {
         if d.point {
             m.insert(&mut p, d.at);
@@ -745,9 +726,7 @@ fn plan_mesh(outline: &[[f64; 2]], openings: &[Vec<[f64; 2]>], falls: &Falls) ->
         while (i as f64) * grid < x1 {
             let pt = [i as f64 * grid, j as f64 * grid];
             if in_ring(pt, &out) && !hole0.iter().any(|h| in_ring(pt, h)) {
-                let near_edge = std::iter::once(&out)
-                    .chain(hole0.iter())
-                    .any(|r| to_ring(pt, r) < grid * 0.3);
+                let near_edge = std::iter::once(&out).chain(hole0.iter()).any(|r| to_ring(pt, r) < grid * 0.3);
                 if !near_edge && nearest(&drains, pt).d >= grid * 0.3 {
                     m.insert(&mut p, pt);
                 }
@@ -761,9 +740,7 @@ fn plan_mesh(outline: &[[f64; 2]], openings: &[Vec<[f64; 2]>], falls: &Falls) ->
 
 fn ridges_of(p: &[[f64; 2]], tris: &[[usize; 3]], drains: &[Drain]) -> Vec<[[f64; 2]; 2]> {
     let at: Vec<usize> = p.iter().map(|q| nearest(drains, *q).i).collect();
-    let d_to = |i: usize, pt: [f64; 2]| -> f64 {
-        drains.get(i).map_or(f64::INFINITY, |d| dist(pt, d.foot(pt)))
-    };
+    let d_to = |i: usize, pt: [f64; 2]| -> f64 { drains.get(i).map_or(f64::INFINITY, |d| dist(pt, d.foot(pt))) };
     let mut cache: HashMap<(usize, usize), [f64; 2]> = HashMap::new();
     let mut crossing = |a: usize, b: usize| -> [f64; 2] {
         let (i, j) = if a < b { (a, b) } else { (b, a) };
@@ -788,11 +765,7 @@ fn ridges_of(p: &[[f64; 2]], tris: &[[usize; 3]], drains: &[Drain]) -> Vec<[[f64
     let mut segs: Vec<[[f64; 2]; 2]> = Vec::new();
     for v in tris {
         let edges = [(v[0], v[1]), (v[1], v[2]), (v[2], v[0])];
-        let q: Vec<[f64; 2]> = edges
-            .iter()
-            .filter(|(a, b)| at.get(*a) != at.get(*b))
-            .map(|(a, b)| crossing(*a, *b))
-            .collect();
+        let q: Vec<[f64; 2]> = edges.iter().filter(|(a, b)| at.get(*a) != at.get(*b)).map(|(a, b)| crossing(*a, *b)).collect();
         if q.len() == 2 {
             if let (Some(&a), Some(&b)) = (q.first(), q.get(1)) {
                 segs.push([a, b]);
@@ -827,11 +800,7 @@ fn join_straight(segs: Vec<[[f64; 2]; 2]>) -> Vec<[[f64; 2]; 2]> {
         let mut tip = tip;
         loop {
             let here = ends.get(&join_key(tip)).cloned().unwrap_or_default();
-            let next = if here.len() == 2 {
-                here.iter().find(|i| !used.contains(i)).copied()
-            } else {
-                None
-            };
+            let next = if here.len() == 2 { here.iter().find(|i| !used.contains(i)).copied() } else { None };
             let Some(next) = next else { return tip };
             let Some(s) = segs.get(next) else { return tip };
             let far = if join_key(s[0]) == join_key(tip) { s[1] } else { s[0] };
@@ -904,18 +873,11 @@ fn arrows_of(points: &[[f64; 2]], drains: &[Drain], fall: f64) -> Vec<Arrow> {
             groups.push(("all".to_string(), all));
         }
         for (_, ks) in groups {
-            let far = ks
-                .iter()
-                .filter_map(|k| near.get(*k).map(|n| n.d))
-                .fold(0.0f64, f64::max);
+            let far = ks.iter().filter_map(|k| near.get(*k).map(|n| n.d)).fold(0.0f64, f64::max);
             if far < 250.0 {
                 continue;
             }
-            let mut cand: Vec<usize> = ks
-                .iter()
-                .copied()
-                .filter(|j| near.get(*j).is_some_and(|n| n.d >= far - 1.0))
-                .collect();
+            let mut cand: Vec<usize> = ks.iter().copied().filter(|j| near.get(*j).is_some_and(|n| n.d >= far - 1.0)).collect();
             cand.sort_by(|a, b| {
                 let da = points.get(*a).map_or(f64::INFINITY, |p| dist(*p, mid));
                 let db = points.get(*b).map_or(f64::INFINITY, |p| dist(*p, mid));
@@ -955,10 +917,8 @@ fn farthest(candidates: &[[f64; 2]], drains: &[Drain], out: &[[f64; 2]], holes: 
             n += 1;
             let mut moved = false;
             for a in 0..16 {
-                let q = [
-                    p[0] + (a as f64 * std::f64::consts::PI / 8.0).cos() * s,
-                    p[1] + (a as f64 * std::f64::consts::PI / 8.0).sin() * s,
-                ];
+                let q =
+                    [p[0] + (a as f64 * std::f64::consts::PI / 8.0).cos() * s, p[1] + (a as f64 * std::f64::consts::PI / 8.0).sin() * s];
                 if d(q) <= v + 1e-9
                     || (!in_ring(q, out) && to_ring(q, out) > 0.001)
                     || holes.iter().any(|h| in_ring(q, h) && to_ring(q, h) > 0.001)
@@ -1076,13 +1036,7 @@ pub fn falls_mesh(outline: &[[f64; 2]], openings: &[Vec<[f64; 2]>], falls: &Fall
     FallsMesh {
         top: Mesh { points: top_pts, tris },
         closed: Mesh { points: closed_pts, tris: closed },
-        stats: Stats {
-            at_drain: falls.least,
-            thickest: falls.least + falls.fall * high.0,
-            highest_at,
-            volume,
-            area,
-        },
+        stats: Stats { at_drain: falls.least, thickest: falls.least + falls.fall * high.0, highest_at, volume, area },
         ridges: ridges_out,
         arrows: arrows_out,
     }
@@ -1167,13 +1121,7 @@ mod tests {
     }
 
     fn falls(drains: Vec<DrainInput>) -> FallsInput {
-        FallsInput {
-            fall: Some(1.0 / 80.0),
-            least: Some(20.0),
-            limit: Some(100.0),
-            grid: Some(400.0),
-            drains: Some(drains),
-        }
+        FallsInput { fall: Some(1.0 / 80.0), least: Some(20.0), limit: Some(100.0), grid: Some(400.0), drains: Some(drains) }
     }
 
     #[test]
@@ -1186,14 +1134,28 @@ mod tests {
         assert!(drain_on_floor(&Drain::point([1000.0, 750.0]), &outline, &[]));
         assert!(drain_on_floor(&Drain::channel([500.0, 500.0], [1500.0, 500.0]), &outline, &[]));
 
-        let f = clean_falls(&falls(vec![DrainInput { kind: Some("point".into()), at: Some([1000.0, 750.0]), ..Default::default() }]), Some(&outline), &[]).unwrap();
+        let f = clean_falls(
+            &falls(vec![DrainInput { kind: Some("point".into()), at: Some([1000.0, 750.0]), ..Default::default() }]),
+            Some(&outline),
+            &[],
+        )
+        .unwrap();
         assert_eq!((f.fall, f.least, f.limit, f.grid), (0.0125, 20.0, 100.0, 400.0));
         assert_eq!(f.drains, vec![Drain::point([1000.0, 750.0])]);
-        assert!(clean_falls(&falls(vec![DrainInput { kind: Some("point".into()), at: Some([3000.0, 750.0]), ..Default::default() }]), Some(&outline), &[]).is_none());
+        assert!(
+            clean_falls(
+                &falls(vec![DrainInput { kind: Some("point".into()), at: Some([3000.0, 750.0]), ..Default::default() }]),
+                Some(&outline),
+                &[]
+            )
+            .is_none()
+        );
         let mut bad = falls(vec![DrainInput { kind: Some("point".into()), at: Some([1000.0, 750.0]), ..Default::default() }]);
         bad.fall = Some(0.2);
         assert!(clean_falls(&bad, Some(&outline), &[]).is_none());
-        let many: Vec<DrainInput> = (0..13).map(|i| DrainInput { kind: Some("point".into()), at: Some([100.0 + i as f64 * 50.0, 750.0]), ..Default::default() }).collect();
+        let many: Vec<DrainInput> = (0..13)
+            .map(|i| DrainInput { kind: Some("point".into()), at: Some([100.0 + i as f64 * 50.0, 750.0]), ..Default::default() })
+            .collect();
         assert!(clean_falls(&falls(many), Some(&outline), &[]).is_none());
 
         let nr = nearest(&f.drains, [300.0, 200.0]);
@@ -1222,7 +1184,12 @@ mod tests {
     fn falls_mesh_one_two_channel_drains_and_opening() {
         // Node oracle values from app/floor-falls.js (2026-12-20).
         let outline = rect(0.0, 0.0, 2000.0, 1500.0);
-        let f1 = clean_falls(&falls(vec![DrainInput { kind: Some("point".into()), at: Some([1000.0, 750.0]), ..Default::default() }]), Some(&outline), &[]).unwrap();
+        let f1 = clean_falls(
+            &falls(vec![DrainInput { kind: Some("point".into()), at: Some([1000.0, 750.0]), ..Default::default() }]),
+            Some(&outline),
+            &[],
+        )
+        .unwrap();
         let m = falls_mesh(&outline, &[], &f1);
         assert_eq!(m.stats.at_drain, 20.0);
         assert!(approx(m.stats.thickest, 35.625004039685685));
@@ -1259,7 +1226,17 @@ mod tests {
         assert!(approx(m2.arrows[0].reach, 807.7747210701757));
         assert_eq!(m2.top.points.len(), 30);
 
-        let f3 = clean_falls(&falls(vec![DrainInput { kind: Some("channel".into()), a: Some([300.0, 750.0]), b: Some([1700.0, 750.0]), ..Default::default() }]), Some(&outline), &[]).unwrap();
+        let f3 = clean_falls(
+            &falls(vec![DrainInput {
+                kind: Some("channel".into()),
+                a: Some([300.0, 750.0]),
+                b: Some([1700.0, 750.0]),
+                ..Default::default()
+            }]),
+            Some(&outline),
+            &[],
+        )
+        .unwrap();
         let m3 = falls_mesh(&outline, &[], &f3);
         assert!(approx(m3.stats.thickest, 30.097184013377195));
         assert_eq!(m3.stats.highest_at, [2000.0, 1500.0]);

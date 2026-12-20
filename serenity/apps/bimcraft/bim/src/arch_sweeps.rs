@@ -14,12 +14,7 @@
 //!   sweep_mesh(profile, pieces, up, out, flip) → { points, tris, length, volume, boxes } closed, outward triangles
 //!   run_length(pieces) → mm · plan_outlines(profile, pieces, opts) → plan outlines of the swept width
 
-#![allow(
-    clippy::arithmetic_side_effects,
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    clippy::too_many_arguments
-)]
+#![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::too_many_arguments)]
 
 use std::collections::HashSet;
 
@@ -120,10 +115,7 @@ pub fn wall_face(wall: &SweepWall, side: &str) -> Vec<Segment> {
     let n = left(d);
     let h = r * (theta / 2.0).cos();
     let sgb = if wall.bulge > 0.0 { 1.0 } else { -1.0 };
-    let o = [
-        (wall.a[0] + wall.b[0]) / 2.0 + n[0] * h * sgb,
-        (wall.a[1] + wall.b[1]) / 2.0 + n[1] * h * sgb,
-    ];
+    let o = [(wall.a[0] + wall.b[0]) / 2.0 + n[0] * h * sgb, (wall.a[1] + wall.b[1]) / 2.0 + n[1] * h * sgb];
     let k = (theta.abs() * 180.0 / std::f64::consts::PI / 10.0).ceil().max(2.0);
     let k = if k.is_finite() && k >= 2.0 { k as usize } else { 2 };
     let a0 = (wall.a[1] - o[1]).atan2(wall.a[0] - o[0]);
@@ -295,12 +287,7 @@ pub fn gaps_for(
         let e = unit(sub(w.b, w.a));
         let n = left(e);
         let sg = if side == "R" { -1.0 } else { 1.0 };
-        let at = |s: f64| {
-            [
-                w.a[0] + e[0] * s + n[0] * sg * w.t / 2.0,
-                w.a[1] + e[1] * s + n[1] * sg * w.t / 2.0,
-            ]
-        };
+        let at = |s: f64| [w.a[0] + e[0] * s + n[0] * sg * w.t / 2.0, w.a[1] + e[1] * s + n[1] * sg * w.t / 2.0];
         out.push([at(o.offset), at(o.offset + o.width)]);
     }
     out
@@ -360,10 +347,7 @@ fn point_at(run: &Run, s: f64) -> ([f64; 3], usize) {
                 return ([0.0, 0.0, 0.0], 0);
             };
             let t = if li > 0.0 { ((s - acc) / li).clamp(0.0, 1.0) } else { 0.0 };
-            return (
-                [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t],
-                i,
-            );
+            return ([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], i);
         }
         acc += li;
     }
@@ -538,10 +522,7 @@ pub fn sweep_mesh(profile: &Profile, pieces: &[Run], up: f64, out: f64, flip: bo
     let ins = profile.insert;
     let mut uv: Vec<Vec<[f64; 2]>> = Vec::new();
     for (i, l) in profile.loops.iter().enumerate() {
-        let mut r: Vec<[f64; 2]> = flatten_loop(l, 10.0)
-            .into_iter()
-            .map(|q| [sg * (q[0] - ins[0]) + out, q[1] - ins[1] + up])
-            .collect();
+        let mut r: Vec<[f64; 2]> = flatten_loop(l, 10.0).into_iter().map(|q| [sg * (q[0] - ins[0]) + out, q[1] - ins[1] + up]).collect();
         let a = loop_area(&r);
         if (i == 0 && a < 0.0) || (i > 0 && a > 0.0) {
             r.reverse();
@@ -553,11 +534,7 @@ pub fn sweep_mesh(profile: &Profile, pieces: &[Run], up: f64, out: f64, flip: bo
     let map: Vec<isize> = cap
         .points
         .iter()
-        .map(|q| {
-            flat.iter()
-                .position(|f| (f[0] - q[0]).abs() < 1e-9 && (f[1] - q[1]).abs() < 1e-9)
-                .map_or(-1, |i| i as isize)
-        })
+        .map(|q| flat.iter().position(|f| (f[0] - q[0]).abs() < 1e-9 && (f[1] - q[1]).abs() < 1e-9).map_or(-1, |i| i as isize))
         .collect();
     let per = flat.len();
     let mut points: Vec<[f64; 3]> = Vec::new();
@@ -691,10 +668,14 @@ mod tests {
         let wall = w("w1", [0.0, 0.0], [1000.0, 0.0], 200.0);
         let l = wall_face(&wall, "L");
         assert_eq!(l.len(), 1);
-        assert_eq!((l[0].a, l[0].b, l[0].wall.as_deref(), l[0].from, l[0].dir, l[0].z0, l[0].top), ([0.0, 100.0], [1000.0, 100.0], Some("w1"), 0.0, 1.0, 0.0, 3000.0));
+        assert_eq!(
+            (l[0].a, l[0].b, l[0].wall.as_deref(), l[0].from, l[0].dir, l[0].z0, l[0].top),
+            ([0.0, 100.0], [1000.0, 100.0], Some("w1"), 0.0, 1.0, 0.0, 3000.0)
+        );
         let r = wall_face(&wall, "R");
         assert_eq!((r[0].a, r[0].b, r[0].from, r[0].dir), ([1000.0, -100.0], [0.0, -100.0], 1000.0, -1.0));
-        let curved = SweepWall { guid: "cw".into(), a: [0.0, 0.0], b: [1000.0, 0.0], t: 200.0, bulge: 0.2, base_offset: 100.0, height: 2000.0 };
+        let curved =
+            SweepWall { guid: "cw".into(), a: [0.0, 0.0], b: [1000.0, 0.0], t: 200.0, bulge: 0.2, base_offset: 100.0, height: 2000.0 };
         let cw = wall_face(&curved, "L");
         assert_eq!(cw.len(), 5);
         assert_eq!((cw[0].z0, cw[0].top), (100.0, 2100.0));
@@ -715,10 +696,7 @@ mod tests {
         assert_eq!(runs.len(), 1);
         assert!(runs[0].closed);
         assert_eq!(runs[0].segs, vec![0, 1, 2, 3]);
-        assert_eq!(
-            runs[0].pts,
-            vec![[100.0, 100.0, 0.0], [1900.0, 100.0, 0.0], [1900.0, 900.0, 0.0], [100.0, 900.0, 0.0]]
-        );
+        assert_eq!(runs[0].pts, vec![[100.0, 100.0, 0.0], [1900.0, 100.0, 0.0], [1900.0, 900.0, 0.0], [100.0, 900.0, 0.0]]);
         // an open chain of two segments and a square chain.
         let segs_a = vec![
             Segment { a: [0.0, 0.0], b: [1000.0, 0.0], t: 200.0, wall: Some("a".into()), from: 0.0, dir: 1.0, z0: 0.0, top: 100.0 },
@@ -759,11 +737,16 @@ mod tests {
         assert_eq!(c1.len(), 2);
         assert_eq!(c1[0].pts, vec![[0.0, 0.0, 0.0], [200.0, 0.0, 0.0]]);
         assert_eq!(c1[1].pts, vec![[1100.0, 0.0, 0.0], [2000.0, 0.0, 0.0]]);
-        let cm = cut_run(&open, &[[[200.0, 0.0], [400.0, 0.0]], [[1500.0, 0.0], [1800.0, 0.0]], [[1990.0, 0.0], [2100.0, 0.0]]], 20.0, 40.0);
+        let cm =
+            cut_run(&open, &[[[200.0, 0.0], [400.0, 0.0]], [[1500.0, 0.0], [1800.0, 0.0]], [[1990.0, 0.0], [2100.0, 0.0]]], 20.0, 40.0);
         assert_eq!(cm.len(), 3);
         assert_eq!(cm[1].pts, vec![[400.0, 0.0, 0.0], [1000.0, 0.0, 0.0], [1500.0, 0.0, 0.0]]);
         assert_eq!(cm[2].pts, vec![[1800.0, 0.0, 0.0], [2000.0, 0.0, 0.0]]);
-        let lp = Run { pts: vec![[0.0, 0.0, 0.0], [2000.0, 0.0, 0.0], [2000.0, 1000.0, 0.0], [0.0, 1000.0, 0.0]], closed: true, segs: Vec::new() };
+        let lp = Run {
+            pts: vec![[0.0, 0.0, 0.0], [2000.0, 0.0, 0.0], [2000.0, 1000.0, 0.0], [0.0, 1000.0, 0.0]],
+            closed: true,
+            segs: Vec::new(),
+        };
         let cc = cut_run(&lp, &[[[200.0, 0.0], [1100.0, 0.0]]], 20.0, 40.0);
         assert_eq!(cc.len(), 1);
         assert!(!cc[0].closed);
@@ -790,7 +773,8 @@ mod tests {
         assert_eq!(m.points[0], [0.0, 0.0, 0.0]);
         assert_eq!(m.points[3], [0.0, 0.0, 100.0]);
 
-        let closed = Run { pts: vec![[0.0, 0.0, 0.0], [1000.0, 0.0, 0.0], [1000.0, 500.0, 0.0], [0.0, 500.0, 0.0]], closed: true, segs: Vec::new() };
+        let closed =
+            Run { pts: vec![[0.0, 0.0, 0.0], [1000.0, 0.0, 0.0], [1000.0, 500.0, 0.0], [0.0, 500.0, 0.0]], closed: true, segs: Vec::new() };
         let m2 = sweep_mesh(prof, std::slice::from_ref(&closed), 10.0, 5.0, true);
         assert_eq!((m2.points.len(), m2.tris.len(), m2.boxes), (16, 32, 1));
         assert_eq!(m2.length, 3000.0);

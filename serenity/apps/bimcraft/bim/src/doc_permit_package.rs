@@ -14,11 +14,7 @@
 //!   comments_csv(comments) → CSV (formula cells neutralised)
 //!   package_entries(list) · package_files({ cover, comments, ifc, reportPdf, extra }) · NAMES
 
-#![allow(
-    clippy::arithmetic_side_effects,
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss
-)]
+#![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -35,7 +31,10 @@ pub const MESSAGES: [(&str, &str); 35] = [
     ("permit.fix.change_drawing", "Change the drawing to meet the rule, or show why a relaxation applies."),
     ("permit.comment.unchecked", "{head}: this could not be checked from the model{clause}. A reviewer will ask for it."),
     ("permit.fix.add_information", "Add the missing information to the model or the drawing set (a note, a schedule or a detail)."),
-    ("permit.comment.borderline", "{head}: meets the rule by {pct}% of the limit ({found} against {required}){clause}. A reviewer measuring on the sheet may call it a miss."),
+    (
+        "permit.comment.borderline",
+        "{head}: meets the rule by {pct}% of the limit ({found} against {required}){clause}. A reviewer measuring on the sheet may call it a miss.",
+    ),
     ("permit.fix.dimension", "Dimension it on the sheet, or leave more margin."),
     ("permit.md.title_default", "Permit package"),
     ("permit.md.address", "Address: {value}"),
@@ -45,14 +44,20 @@ pub const MESSAGES: [(&str, &str); 35] = [
     ("permit.md.heading_regulation", "## Regulation check"),
     ("permit.md.rules_summary", "Rules met: {met}. Rules failed: {failed}. Rules not checked: {none}."),
     ("permit.md.heading_comments", "## Comments a reviewer is likely to make"),
-    ("permit.md.written_from_checks", "Written from the checks above: {fail} the drawing fails, {borderline} it meets by a hair, {unchecked} it could not be checked."),
+    (
+        "permit.md.written_from_checks",
+        "Written from the checks above: {fail} the drawing fails, {borderline} it meets by a hair, {unchecked} it could not be checked.",
+    ),
     ("permit.md.none_found", "None found by the checks run."),
     ("permit.md.table_head", "| Kind | Where | Comment | What to do |"),
     ("permit.md.heading_problems", "## Other problems in the model"),
     ("permit.md.heading_sheets", "## Sheets"),
     ("permit.md.none_listed", "None listed."),
     ("permit.md.heading_forms", "## Forms"),
-    ("permit.md.disclaimer", "This package is a guide made from the model. The registered professional and the local authority decide what is required and what is accepted. No representation is made that any requirement is met."),
+    (
+        "permit.md.disclaimer",
+        "This package is a guide made from the model. The registered professional and the local authority decide what is required and what is accepted. No representation is made that any requirement is met.",
+    ),
     ("permit.problem.elements", "{text} ({n} elements)"),
     ("permit.csv.kind", "kind"),
     ("permit.csv.where", "where"),
@@ -287,17 +292,7 @@ pub fn review_comments(rows: &[ReviewRow], margin: f64, t: Option<Say<'_>>) -> V
         if ok == Some(false) {
             let text = sayv(t, "permit.comment.fail", &[("head", &head), ("required", &required), ("found", &found), ("clause", &cl)]);
             let fix = fail_fix(raw.op.as_deref(), t);
-            out.push(ReviewComment {
-                kind: "fail",
-                place,
-                rule,
-                clause,
-                required,
-                found,
-                source,
-                text,
-                fix,
-            });
+            out.push(ReviewComment { kind: "fail", place, rule, clause, required, found, source, text, fix });
         } else if ok.is_none() {
             let text = sayv(t, "permit.comment.unchecked", &[("head", &head), ("clause", &cl)]);
             out.push(ReviewComment {
@@ -380,12 +375,7 @@ impl ProblemComment {
 pub fn problem_comments(problems: &[ProblemInput], skip: &[&str], t: Option<Say<'_>>) -> Vec<ProblemComment> {
     let mut by: Vec<(String, ProblemComment)> = Vec::new();
     for p in problems {
-        let sk = p
-            .source_kind
-            .as_deref()
-            .filter(|s| !s.is_empty())
-            .or(p.kind.as_deref())
-            .unwrap_or("");
+        let sk = p.source_kind.as_deref().filter(|s| !s.is_empty()).or(p.kind.as_deref()).unwrap_or("");
         if skip.contains(&sk) {
             continue;
         }
@@ -393,12 +383,8 @@ pub fn problem_comments(problems: &[ProblemInput], skip: &[&str], t: Option<Say<
             continue;
         }
         let said = p.text.as_deref().or(p.message.as_deref()).unwrap_or("");
-        let src_name = p
-            .source_name
-            .as_deref()
-            .filter(|s| !s.is_empty())
-            .or(p.source_kind.as_deref().filter(|s| !s.is_empty()))
-            .unwrap_or("");
+        let src_name =
+            p.source_name.as_deref().filter(|s| !s.is_empty()).or(p.source_kind.as_deref().filter(|s| !s.is_empty())).unwrap_or("");
         let key = format!("{}|{}|{}", src_name, p.code.as_deref().unwrap_or(""), clip(Some(said), 120));
         if let Some(entry) = by.iter_mut().find(|(k, _)| *k == key) {
             entry.1.n += 1;
@@ -543,11 +529,7 @@ pub fn permit_markdown(spec: &PermitInput, t: Option<Say<'_>>) -> String {
     let sf = n_fail.to_string();
     let sb = n_border.to_string();
     let su = n_unchecked.to_string();
-    l.push(sayv(
-        t,
-        "permit.md.written_from_checks",
-        &[("fail", &sf), ("borderline", &sb), ("unchecked", &su)],
-    ));
+    l.push(sayv(t, "permit.md.written_from_checks", &[("fail", &sf), ("borderline", &sb), ("unchecked", &su)]));
     l.push(String::new());
     if spec.comments.is_empty() {
         l.push(say0(t, "permit.md.none_found"));
@@ -558,9 +540,7 @@ pub fn permit_markdown(spec: &PermitInput, t: Option<Say<'_>>) -> String {
         for c in &spec.comments {
             l.push(format!(
                 "| {} |",
-                [Some(c.kind), Some(c.place.as_str()), Some(c.text.as_str()), Some(c.fix.as_str())]
-                    .map(esc)
-                    .join(" | ")
+                [Some(c.kind), Some(c.place.as_str()), Some(c.text.as_str()), Some(c.fix.as_str())].map(esc).join(" | ")
             ));
         }
         l.push(String::new());
@@ -623,11 +603,7 @@ pub fn csv_cell(s: &str) -> String {
             v = format!("'{v}");
         }
     }
-    if v.contains('"') || v.contains(',') || v.contains('\r') || v.contains('\n') {
-        format!("\"{}\"", v.replace('"', "\"\""))
-    } else {
-        v
-    }
+    if v.contains('"') || v.contains(',') || v.contains('\r') || v.contains('\n') { format!("\"{}\"", v.replace('"', "\"\"")) } else { v }
 }
 
 fn csv_cell_opt(s: Option<&str>) -> String {
@@ -714,11 +690,7 @@ fn clean_package_name(raw: Option<&str>) -> String {
     let s = raw.unwrap_or("");
     let s: String = s.chars().filter(|c| !(*c <= '\u{1f}' || *c == '\u{7f}')).collect();
     let s = s.replace('\\', "/");
-    let parts: Vec<&str> = s
-        .split('/')
-        .map(str::trim)
-        .filter(|p| !p.is_empty() && *p != "." && *p != "..")
-        .collect();
+    let parts: Vec<&str> = s.split('/').map(str::trim).filter(|p| !p.is_empty() && *p != "." && *p != "..").collect();
     slice16(&parts.join("/"), 200)
 }
 
@@ -792,14 +764,9 @@ pub fn package_files(
         if !truthy {
             continue;
         }
-        let clean: String = name
-            .chars()
-            .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ' ' | '-') { c } else { '_' })
-            .collect();
-        list.push(PackageInput {
-            name: Some(slice16(&clean, 80)),
-            data: Some(data.clone()),
-        });
+        let clean: String =
+            name.chars().map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ' ' | '-') { c } else { '_' }).collect();
+        list.push(PackageInput { name: Some(slice16(&clean, 80)), data: Some(data.clone()) });
     }
     package_entries(&list)
 }
@@ -823,11 +790,38 @@ mod tests {
 
     fn sample_rows() -> Vec<ReviewRow> {
         vec![
-            row("Kitchen", "Egress width", "R311.6", "36 in", "35 in", "IBC 2021", "Meets", Some(Raw { ok: Some(true), found: Some(35.0), op: Some(">=".into()), req: Some(36.0) })),
-            row("Stair A", "Riser height", "R311.7", "7.75 in", "8 in", "IBC 2021", "Fails", Some(Raw { ok: Some(false), found: Some(8.0), op: Some("<=".into()), req: Some(7.75) })),
+            row(
+                "Kitchen",
+                "Egress width",
+                "R311.6",
+                "36 in",
+                "35 in",
+                "IBC 2021",
+                "Meets",
+                Some(Raw { ok: Some(true), found: Some(35.0), op: Some(">=".into()), req: Some(36.0) }),
+            ),
+            row(
+                "Stair A",
+                "Riser height",
+                "R311.7",
+                "7.75 in",
+                "8 in",
+                "IBC 2021",
+                "Fails",
+                Some(Raw { ok: Some(false), found: Some(8.0), op: Some("<=".into()), req: Some(7.75) }),
+            ),
             row("Bath", "Ventilation", "R303.3", "3 sf", "", "IBC", "?", None),
             row("Hall", "Width", "R311.6", "36 in", "40 in", "IBC", "meets", None),
-            row("Closet", "Head height", "", "80 in", "79 in", "IBC", "pass", Some(Raw { ok: Some(true), found: Some(79.0), op: Some("between".into()), req: Some(80.0) })),
+            row(
+                "Closet",
+                "Head height",
+                "",
+                "80 in",
+                "79 in",
+                "IBC",
+                "pass",
+                Some(Raw { ok: Some(true), found: Some(79.0), op: Some("between".into()), req: Some(80.0) }),
+            ),
         ]
     }
 
@@ -845,13 +839,25 @@ mod tests {
         );
         // borderline: meets <= within 5 % of the limit.
         let b = review_comments(
-            &[row("Deck", "Guard height", "R312", "36 in", "35 in", "IBC", "pass", Some(Raw { ok: Some(true), found: Some(35.0), op: Some("<=".into()), req: Some(36.0) }))],
+            &[row(
+                "Deck",
+                "Guard height",
+                "R312",
+                "36 in",
+                "35 in",
+                "IBC",
+                "pass",
+                Some(Raw { ok: Some(true), found: Some(35.0), op: Some("<=".into()), req: Some(36.0) }),
+            )],
             0.05,
             None,
         );
         assert_eq!(b.len(), 1);
         assert_eq!(b[0].kind, "borderline");
-        assert_eq!(b[0].text, "Guard height (Deck): meets the rule by 2.8% of the limit (35 in against 36 in) [R312]. A reviewer measuring on the sheet may call it a miss.");
+        assert_eq!(
+            b[0].text,
+            "Guard height (Deck): meets the rule by 2.8% of the limit (35 in against 36 in) [R312]. A reviewer measuring on the sheet may call it a miss."
+        );
         assert_eq!(b[0].fix, "Dimension it on the sheet, or leave more margin.");
         // a missing clause and place fold away; the caller's translation is used when it answers.
         let say = |k: &str, f: &BTreeMap<String, String>| Some(format!("{k}:{}", f.get("head").cloned().unwrap_or_default()));
@@ -860,16 +866,52 @@ mod tests {
         assert_eq!(t[0].fix, "permit.fix.change_drawing:");
 
         let probs = vec![
-            ProblemInput { severity: Some("error".into()), source_kind: Some("ids".into()), code: Some("E1".into()), text: Some("Door too narrow".into()), source_name: Some("IDS".into()), ..Default::default() },
-            ProblemInput { severity: Some("error".into()), source_kind: Some("ids".into()), code: Some("E1".into()), text: Some("Door too narrow".into()), source_name: Some("IDS".into()), ..Default::default() },
-            ProblemInput { severity: Some("warning".into()), source_kind: Some("regulation".into()), text: Some("ignored".into()), ..Default::default() },
-            ProblemInput { severity: Some("note".into()), source_kind: Some("ids".into()), text: Some("note ignored".into()), ..Default::default() },
-            ProblemInput { severity: Some("warning".into()), kind: Some("clash".into()), message: Some("Wall clashes with duct".into()), source_kind: Some("clash".into()), ..Default::default() },
+            ProblemInput {
+                severity: Some("error".into()),
+                source_kind: Some("ids".into()),
+                code: Some("E1".into()),
+                text: Some("Door too narrow".into()),
+                source_name: Some("IDS".into()),
+                ..Default::default()
+            },
+            ProblemInput {
+                severity: Some("error".into()),
+                source_kind: Some("ids".into()),
+                code: Some("E1".into()),
+                text: Some("Door too narrow".into()),
+                source_name: Some("IDS".into()),
+                ..Default::default()
+            },
+            ProblemInput {
+                severity: Some("warning".into()),
+                source_kind: Some("regulation".into()),
+                text: Some("ignored".into()),
+                ..Default::default()
+            },
+            ProblemInput {
+                severity: Some("note".into()),
+                source_kind: Some("ids".into()),
+                text: Some("note ignored".into()),
+                ..Default::default()
+            },
+            ProblemInput {
+                severity: Some("warning".into()),
+                kind: Some("clash".into()),
+                message: Some("Wall clashes with duct".into()),
+                source_kind: Some("clash".into()),
+                ..Default::default()
+            },
         ];
         let pc = problem_comments(&probs, &["regulation"], None);
         assert_eq!(pc.len(), 2);
-        assert_eq!(pc[0].to_json(), serde_json::json!({"kind":"problem","where":"","text":"Door too narrow (2 elements)","source":"IDS","n":2}));
-        assert_eq!(pc[1].to_json(), serde_json::json!({"kind":"problem","where":"","text":"Wall clashes with duct","source":"clash","n":1}));
+        assert_eq!(
+            pc[0].to_json(),
+            serde_json::json!({"kind":"problem","where":"","text":"Door too narrow (2 elements)","source":"IDS","n":2})
+        );
+        assert_eq!(
+            pc[1].to_json(),
+            serde_json::json!({"kind":"problem","where":"","text":"Wall clashes with duct","source":"clash","n":1})
+        );
     }
 
     #[test]
@@ -877,9 +919,29 @@ mod tests {
         // Node oracle values from app/permit-package.js (2026-12-20).
         let rc = review_comments(&sample_rows(), 0.05, None);
         let probs = vec![
-            ProblemInput { severity: Some("error".into()), source_kind: Some("ids".into()), code: Some("E1".into()), text: Some("Door too narrow".into()), source_name: Some("IDS".into()), ..Default::default() },
-            ProblemInput { severity: Some("error".into()), source_kind: Some("ids".into()), code: Some("E1".into()), text: Some("Door too narrow".into()), source_name: Some("IDS".into()), ..Default::default() },
-            ProblemInput { severity: Some("warning".into()), kind: Some("clash".into()), message: Some("Wall clashes with duct".into()), source_kind: Some("clash".into()), ..Default::default() },
+            ProblemInput {
+                severity: Some("error".into()),
+                source_kind: Some("ids".into()),
+                code: Some("E1".into()),
+                text: Some("Door too narrow".into()),
+                source_name: Some("IDS".into()),
+                ..Default::default()
+            },
+            ProblemInput {
+                severity: Some("error".into()),
+                source_kind: Some("ids".into()),
+                code: Some("E1".into()),
+                text: Some("Door too narrow".into()),
+                source_name: Some("IDS".into()),
+                ..Default::default()
+            },
+            ProblemInput {
+                severity: Some("warning".into()),
+                kind: Some("clash".into()),
+                message: Some("Wall clashes with duct".into()),
+                source_kind: Some("clash".into()),
+                ..Default::default()
+            },
         ];
         let pc = problem_comments(&probs, &["regulation"], None);
         let input = PermitInput {
@@ -905,12 +967,18 @@ mod tests {
         };
         // the key-only callback (as the JS default t) gives the key fills; None gives the English words.
         let md = permit_markdown(&input, None);
-        assert!(md.starts_with("# House/One\n\nAddress: 1 Main St  \nApplicant: A. Person  \nDate: 2026-12-20\n\n## What is in this package\n\n"));
-        assert!(md.contains("- 03-model.ifc — the model\n- 00-cover.md\n\n## Regulation check\n\nRules met: 3. Rules failed: 1. Rules not checked: 2.\n"));
+        assert!(md.starts_with(
+            "# House/One\n\nAddress: 1 Main St  \nApplicant: A. Person  \nDate: 2026-12-20\n\n## What is in this package\n\n"
+        ));
+        assert!(md.contains(
+            "- 03-model.ifc — the model\n- 00-cover.md\n\n## Regulation check\n\nRules met: 3. Rules failed: 1. Rules not checked: 2.\n"
+        ));
         assert!(md.contains("Written from the checks above: 1 the drawing fails, 0 it meets by a hair, 1 it could not be checked.\n"));
         assert!(md.contains("| fail | Stair A | Riser height (Stair A): required 7.75 in, the drawing has 8 in [R311.7]. | Reduce it to the limit or below, or show the authority why a relaxation applies. |\n"));
         assert!(md.contains("## Other problems in the model\n\n- Door too narrow (2 elements) (IDS)\n- Wall clashes with duct (clash)\n"));
-        assert!(md.contains("## Supporting documents\n- [x] Survey\n\n## Sheets\n\n- [x] A-101 — plan\n- [ ] A-102\n\n## Forms\n\n- [x] Application\n"));
+        assert!(md.contains(
+            "## Supporting documents\n- [x] Survey\n\n## Sheets\n\n- [x] A-101 — plan\n- [ ] A-102\n\n## Forms\n\n- [x] Application\n"
+        ));
         assert!(md.ends_with("---\n\nThis package is a guide made from the model. The registered professional and the local authority decide what is required and what is accepted. No representation is made that any requirement is met."));
         // the translated callback answers for the two comment messages.
         let say = |k: &str, _f: &BTreeMap<String, String>| if k.starts_with("permit.comment.") { Some(k.to_string()) } else { None };
@@ -945,10 +1013,7 @@ mod tests {
             PackageInput { name: Some("name".into()), data: Some(EntryData::Text("c".into())) },
             PackageInput { name: Some("name".into()), data: Some(EntryData::Text("d".into())) },
         ]);
-        assert_eq!(
-            dup.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(),
-            vec!["x.txt", "X (2).TXT", "name", "name (2)"]
-        );
+        assert_eq!(dup.iter().map(|e| e.name.as_str()).collect::<Vec<_>>(), vec!["x.txt", "X (2).TXT", "name", "name (2)"]);
 
         let pf = package_files(
             "# C",
@@ -967,6 +1032,9 @@ mod tests {
         assert_eq!(pf[2].data, vec![4u8]);
         assert_eq!(pf[3].data, vec![3u8]);
         assert_eq!(pf[4].data, vec![5u8]);
-        assert_eq!((NAME_COVER, NAME_COMMENTS, NAME_REPORT, NAME_IFC, NAME_DOCUMENTS), ("00-cover.md", "01-review-comments.csv", "02-regulation-report.pdf", "03-model.ifc", "04-supporting-documents.csv"));
+        assert_eq!(
+            (NAME_COVER, NAME_COMMENTS, NAME_REPORT, NAME_IFC, NAME_DOCUMENTS),
+            ("00-cover.md", "01-review-comments.csv", "02-regulation-report.pdf", "03-model.ifc", "04-supporting-documents.csv")
+        );
     }
 }

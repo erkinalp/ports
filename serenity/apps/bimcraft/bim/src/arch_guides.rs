@@ -4,11 +4,7 @@
 //! `d` a unit vector. The model side (reading/writing `CadCraft_GuideLines` and the view/plane lists) waits on the
 //! writer; this module is everything the plan, the view and the work plane compute from a guide list.
 
-#![allow(
-    clippy::arithmetic_side_effects,
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss
-)]
+#![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -19,12 +15,7 @@ use crate::js::{num_str, round, str_num};
 pub const MAX: usize = 500;
 /// Millimetres each way for the snap list: an endless line as far as any plan reaches.
 pub const SPAN: f64 = 1e5;
-pub const DASH: [(&str, &[f64]); 4] = [
-    ("dash", &[5.0, 4.0]),
-    ("dot", &[1.5, 3.5]),
-    ("dashdot", &[9.0, 3.0, 1.5, 3.0]),
-    ("solid", &[]),
-];
+pub const DASH: [(&str, &[f64]); 4] = [("dash", &[5.0, 4.0]), ("dot", &[1.5, 3.5]), ("dashdot", &[9.0, 3.0, 1.5, 3.0]), ("solid", &[])];
 pub const COLORS: [&str; 5] = ["#1f8fc4", "#2a9d6f", "#c2410c", "#a21caf", "#6b7280"];
 pub const DEFAULT_COLOR: &str = COLORS[0];
 pub const DEFAULT_DASH: &str = "dash";
@@ -235,10 +226,7 @@ fn base36(mut n: u64) -> String {
 
 fn fresh_id(next: &mut dyn FnMut() -> String) -> String {
     let id = next();
-    id.chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
-        .take(24)
-        .collect()
+    id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-').take(24).collect()
 }
 
 /// `newId()`: a fresh id `g` + base-36 counter. The JS stamps `Date.now()`; the port keeps the same shape and
@@ -250,13 +238,10 @@ pub fn new_id() -> String {
 }
 
 fn view_re_ok(v: &str) -> bool {
-    let rest = v
-        .strip_prefix("elevation:")
-        .or_else(|| v.strip_prefix("section:"));
+    let rest = v.strip_prefix("elevation:").or_else(|| v.strip_prefix("section:"));
     let Some(r) = rest else { return false };
     let n = r.chars().count();
-    (1..=60).contains(&n)
-        && r.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '$' | '.' | '-'))
+    (1..=60).contains(&n) && r.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '$' | '.' | '-'))
 }
 
 /// `cleanGuides(raw)`: untrusted data (a saved list, a JSON string, or `{ guides: [...] }`) → guides; bad rows are
@@ -295,11 +280,8 @@ pub fn clean_guides_with(raw: &J, next_id: &mut dyn FnMut() -> String) -> Vec<Gu
         if p[0].abs() > 1e9 || p[1].abs() > 1e9 {
             continue;
         }
-        let raw_id: String = text_of(o.get("id"))
-            .chars()
-            .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
-            .take(24)
-            .collect();
+        let raw_id: String =
+            text_of(o.get("id")).chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-').take(24).collect();
         let mut id = raw_id;
         if id.is_empty() || seen.contains(&id) {
             id = fresh_id(next_id);
@@ -318,15 +300,7 @@ pub fn clean_guides_with(raw: &J, next_id: &mut dyn FnMut() -> String) -> Vec<Gu
         if scope == "level" && level.is_empty() {
             continue;
         }
-        let mut one = Guide {
-            id,
-            scope: scope.clone(),
-            level,
-            p,
-            d,
-            view: None,
-            plane: None,
-        };
+        let mut one = Guide { id, scope: scope.clone(), level, p, d, view: None, plane: None };
         if scope == "view" {
             let v = text_of(o.get("view"));
             if !view_re_ok(&v) {
@@ -356,11 +330,7 @@ pub fn through(p: [f64; 2], d: [f64; 2]) -> Option<PD> {
 
 /// `twoPoints(a, b)`.
 pub fn two_points(a: [f64; 2], b: [f64; 2]) -> Option<PD> {
-    if fin(a[0]) && fin(a[1]) && fin(b[0]) && fin(b[1]) {
-        through(a, [b[0] - a[0], b[1] - a[1]])
-    } else {
-        None
-    }
+    if fin(a[0]) && fin(a[1]) && fin(b[0]) && fin(b[1]) { through(a, [b[0] - a[0], b[1] - a[1]]) } else { None }
 }
 
 /// `level(p)`: a level guide through `p`.
@@ -388,11 +358,7 @@ pub fn line_of_guide(g: &Guide) -> Option<LineSpec> {
 
 /// `lineOf({a, b, t})`.
 pub fn line_of_wall(a: [f64; 2], b: [f64; 2], t: f64) -> Option<LineSpec> {
-    Some(LineSpec {
-        p: a,
-        d: norm([b[0] - a[0], b[1] - a[1]])?,
-        t: if t > 0.0 { t } else { 0.0 },
-    })
+    Some(LineSpec { p: a, d: norm([b[0] - a[0], b[1] - a[1]])?, t: if t > 0.0 { t } else { 0.0 } })
 }
 
 /// `parallel(line, distance, side)`: a line `distance` away on one side (+1 left of its direction, −1 right); from a
@@ -433,12 +399,7 @@ pub fn clip(g: &PD, rect: [f64; 4]) -> Option<[[f64; 2]; 2]> {
     let y1 = rect[1].max(rect[3]);
     let mut t0 = f64::NEG_INFINITY;
     let mut t1 = f64::INFINITY;
-    for (p, q) in [
-        (-g.d[0], g.p[0] - x0),
-        (g.d[0], x1 - g.p[0]),
-        (-g.d[1], g.p[1] - y0),
-        (g.d[1], y1 - g.p[1]),
-    ] {
+    for (p, q) in [(-g.d[0], g.p[0] - x0), (g.d[0], x1 - g.p[0]), (-g.d[1], g.p[1] - y0), (g.d[1], y1 - g.p[1])] {
         if p.abs() < 1e-12 {
             if q < 0.0 {
                 return None;
@@ -457,10 +418,7 @@ pub fn clip(g: &PD, rect: [f64; 4]) -> Option<[[f64; 2]; 2]> {
     if !(t0 <= t1) || !fin(t0) || !fin(t1) {
         return None;
     }
-    Some([
-        [g.p[0] + g.d[0] * t0, g.p[1] + g.d[1] * t0],
-        [g.p[0] + g.d[0] * t1, g.p[1] + g.d[1] * t1],
-    ])
+    Some([[g.p[0] + g.d[0] * t0, g.p[1] + g.d[1] * t0], [g.p[0] + g.d[0] * t1, g.p[1] + g.d[1] * t1]])
 }
 
 /// `shown(g, levelGuid)`: a model guide shows on every level, a level guide on its own.
@@ -556,11 +514,7 @@ pub fn clean_style(raw: &J) -> Style {
         }
     }
     let color = match s.get("color").and_then(J::as_str) {
-        Some(c)
-            if c.len() == 7
-                && c.starts_with('#')
-                && c.get(1..).is_some_and(|r| r.chars().all(|ch| ch.is_ascii_hexdigit())) =>
-        {
+        Some(c) if c.len() == 7 && c.starts_with('#') && c.get(1..).is_some_and(|r| r.chars().all(|ch| ch.is_ascii_hexdigit())) => {
             c.to_ascii_lowercase()
         }
         _ => DEFAULT_COLOR.to_string(),
@@ -582,10 +536,7 @@ pub fn model_in_view(g: &Guide, f: &ViewFrame) -> Option<PD> {
         return None;
     }
     let q = cross(&g.pd(), &PD { p: [f.o[0], f.o[1]], d: [f.right[0], f.right[1]] })?;
-    Some(PD {
-        p: [q[0] * f.right[0] + q[1] * f.right[1], 0.0],
-        d: [0.0, 1.0],
-    })
+    Some(PD { p: [q[0] * f.right[0] + q[1] * f.right[1], 0.0], d: [0.0, 1.0] })
 }
 
 /// `viewGuides(list, key, F)`: what the view `key` (frame `F`) shows, in the view's axes.
@@ -593,23 +544,11 @@ pub fn view_guides(list: &[Guide], key: &str, f: Option<&ViewFrame>) -> Vec<View
     let mut out = Vec::new();
     for g in list {
         if g.scope == "view" && g.view.as_deref() == Some(key) {
-            out.push(ViewGuide {
-                id: g.id.clone(),
-                p: g.p,
-                d: g.d,
-                own: true,
-                guide: g.clone(),
-            });
+            out.push(ViewGuide { id: g.id.clone(), p: g.p, d: g.d, own: true, guide: g.clone() });
         } else if g.scope == "model" {
             if let Some(fr) = f {
                 if let Some(m) = model_in_view(g, fr) {
-                    out.push(ViewGuide {
-                        id: g.id.clone(),
-                        p: m.p,
-                        d: m.d,
-                        own: false,
-                        guide: g.clone(),
-                    });
+                    out.push(ViewGuide { id: g.id.clone(), p: m.p, d: m.d, own: false, guide: g.clone() });
                 }
             }
         }
@@ -619,17 +558,12 @@ pub fn view_guides(list: &[Guide], key: &str, f: Option<&ViewFrame>) -> Vec<View
 
 /// `planeWorld(F, p)`: a plane point as a model point.
 pub fn plane_world(f: &Frame3, p: [f64; 2]) -> [f64; 3] {
-    [
-        f.o[0] + f.x[0] * p[0] + f.y[0] * p[1],
-        f.o[1] + f.x[1] * p[0] + f.y[1] * p[1],
-        f.o[2] + f.x[2] * p[0] + f.y[2] * p[1],
-    ]
+    [f.o[0] + f.x[0] * p[0] + f.y[0] * p[1], f.o[1] + f.x[1] * p[0] + f.y[1] * p[1], f.o[2] + f.x[2] * p[0] + f.y[2] * p[1]]
 }
 
 /// `samePlane(a, b)`: the same plane, either side.
 pub fn same_plane(a: &Frame3, b: &Frame3) -> bool {
-    (dot3(a.n, b.n).abs() - 1.0).abs() < 1e-6
-        && dot3([b.o[0] - a.o[0], b.o[1] - a.o[1], b.o[2] - a.o[2]], a.n).abs() < 0.5
+    (dot3(a.n, b.n).abs() - 1.0).abs() < 1e-6 && dot3([b.o[0] - a.o[0], b.o[1] - a.o[1], b.o[2] - a.o[2]], a.n).abs() < 0.5
 }
 
 /// `planeGuides(list, F)`: the plane guides that lie on plane `F`, in `F`'s own axes.
@@ -673,10 +607,7 @@ pub fn on_plane(f: &Frame3, g: &PD) -> Guide {
 
 /// `snap2d(p, lines, tol)`: guide × guide first, then the nearest point on a guide.
 pub fn snap2d(p: [f64; 2], lines: &[Guide], tol: f64) -> Option<Snap2d> {
-    let near: Vec<&Guide> = lines
-        .iter()
-        .filter(|l| (l.d[0] * (p[1] - l.p[1]) - l.d[1] * (p[0] - l.p[0])).abs() <= tol * 4.0)
-        .collect();
+    let near: Vec<&Guide> = lines.iter().filter(|l| (l.d[0] * (p[1] - l.p[1]) - l.d[1] * (p[0] - l.p[0])).abs() <= tol * 4.0).collect();
     let mut best: Option<(Snap2d, f64)> = None;
     for i in 0..near.len() {
         for j in (i + 1)..near.len() {
@@ -684,10 +615,7 @@ pub fn snap2d(p: [f64; 2], lines: &[Guide], tol: f64) -> Option<Snap2d> {
             let Some(q) = cross(&a.pd(), &b.pd()) else { continue };
             let d = (q[0] - p[0]).hypot(q[1] - p[1]);
             if d <= tol && (best.is_none() || d < best.as_ref().map_or(f64::INFINITY, |x| x.1)) {
-                best = Some((
-                    Snap2d { p: q, kind: "int", ids: vec![a.id.clone(), b.id.clone()] },
-                    d,
-                ));
+                best = Some((Snap2d { p: q, kind: "int", ids: vec![a.id.clone(), b.id.clone()] }, d));
             }
         }
     }
@@ -698,10 +626,7 @@ pub fn snap2d(p: [f64; 2], lines: &[Guide], tol: f64) -> Option<Snap2d> {
         let d = (l.d[0] * (p[1] - l.p[1]) - l.d[1] * (p[0] - l.p[0])).abs();
         if d <= tol && (best.is_none() || d < best.as_ref().map_or(f64::INFINITY, |x| x.1)) {
             let lpd = l.pd();
-            best = Some((
-                Snap2d { p: foot(&lpd, p), kind: "on", ids: vec![l.id.clone()] },
-                d,
-            ));
+            best = Some((Snap2d { p: foot(&lpd, p), kind: "on", ids: vec![l.id.clone()] }, d));
         }
     }
     best.map(|(s, _)| s)
@@ -722,10 +647,7 @@ pub fn targets_of(lines: &[Guide]) -> Targets {
 
 /// `gripsOf(g, reach)`: the two grips (move and turn).
 pub fn grips_of(g: &Guide, reach: f64) -> Grips {
-    Grips {
-        at: g.p,
-        turn: [g.p[0] + g.d[0] * reach, g.p[1] + g.d[1] * reach],
-    }
+    Grips { at: g.p, turn: [g.p[0] + g.d[0] * reach, g.p[1] + g.d[1] * reach] }
 }
 
 /// `turnedTo(g, toward, snapDeg)`: the guide turned about its point to point at `toward`, snapped to a multiple of
@@ -744,10 +666,7 @@ pub fn turned_to(g: &Guide, toward: [f64; 2], snap_deg: f64) -> Guide {
         }
     }
     let mut out = g.clone();
-    out.d = [
-        (a * std::f64::consts::PI / 180.0).cos(),
-        (a * std::f64::consts::PI / 180.0).sin(),
-    ];
+    out.d = [(a * std::f64::consts::PI / 180.0).cos(), (a * std::f64::consts::PI / 180.0).sin()];
     out
 }
 
@@ -828,7 +747,15 @@ mod tests {
         assert!(two_points([0.0, 0.0], [0.0, 0.0]).is_none());
 
         // parallel (guide, wall face, side, bad distance, upright).
-        let lg = line_of_guide(&Guide { id: "a".into(), scope: "level".into(), level: "L".into(), p: [0.0, 0.0], d: [1.0, 0.0], ..Default::default() }).unwrap();
+        let lg = line_of_guide(&Guide {
+            id: "a".into(),
+            scope: "level".into(),
+            level: "L".into(),
+            p: [0.0, 0.0],
+            d: [1.0, 0.0],
+            ..Default::default()
+        })
+        .unwrap();
         let p1 = parallel(&lg, 100.0, 1.0).unwrap();
         assert_eq!((p1.p, p1.d), ([0.0, 100.0], [1.0, 0.0]));
         let p2 = parallel(&lg, 100.0, -1.0).unwrap();
@@ -837,7 +764,15 @@ mod tests {
         assert_eq!(parallel(&w, 50.0, 1.0).unwrap().p, [0.0, 150.0]);
         assert_eq!(parallel(&w, 50.0, -1.0).unwrap().p, [0.0, -150.0]);
         assert!(parallel(&lg, -1.0, 1.0).is_none());
-        let up = line_of_guide(&Guide { id: "u".into(), scope: "level".into(), level: "L".into(), p: [5.0, 5.0], d: [0.0, 1.0], ..Default::default() }).unwrap();
+        let up = line_of_guide(&Guide {
+            id: "u".into(),
+            scope: "level".into(),
+            level: "L".into(),
+            p: [5.0, 5.0],
+            d: [0.0, 1.0],
+            ..Default::default()
+        })
+        .unwrap();
         let pc = parallel(&up, 10.0, 1.0).unwrap();
         assert_eq!((pc.p, pc.d), ([-5.0, 5.0], [0.0, 1.0]));
 
@@ -887,7 +822,10 @@ mod tests {
         // style.
         assert_eq!(clean_style(&J::Null), Style { color: "#1f8fc4".into(), dash: "dash".into() });
         assert_eq!(clean_style(&json!({"color":"#AABBCC","dash":"dot"})), Style { color: "#aabbcc".into(), dash: "dot".into() });
-        assert_eq!(clean_style(&J::String("{\"color\":\"#123456\",\"dash\":\"solid\"}".into())), Style { color: "#123456".into(), dash: "solid".into() });
+        assert_eq!(
+            clean_style(&J::String("{\"color\":\"#123456\",\"dash\":\"solid\"}".into())),
+            Style { color: "#123456".into(), dash: "solid".into() }
+        );
         assert_eq!(clean_style(&json!({"color":"red","dash":"nope"})), Style { color: "#1f8fc4".into(), dash: "dash".into() });
 
         // modelInView / viewGuides.
@@ -898,7 +836,15 @@ mod tests {
         assert!(model_in_view(&lg, &f).is_none());
         let vg = view_guides(
             &[
-                Guide { id: "v".into(), scope: "view".into(), level: String::new(), p: [1.0, 2.0], d: [0.0, 1.0], view: Some("elevation:N".into()), plane: None },
+                Guide {
+                    id: "v".into(),
+                    scope: "view".into(),
+                    level: String::new(),
+                    p: [1.0, 2.0],
+                    d: [0.0, 1.0],
+                    view: Some("elevation:N".into()),
+                    plane: None,
+                },
                 mg.clone(),
             ],
             "elevation:N",
@@ -933,7 +879,13 @@ mod tests {
         let lines: Vec<Guide> = vec![
             Guide { id: "l0".into(), p: [0.0, 0.0], d: [1.0, 0.0], scope: "plane".into(), ..Default::default() },
             Guide { id: "l1".into(), p: [10.0, 0.0], d: [0.0, 1.0], scope: "plane".into(), ..Default::default() },
-            Guide { id: "l2".into(), p: [5.0, 0.0], d: [0.7071067811865476, 0.7071067811865475], scope: "plane".into(), ..Default::default() },
+            Guide {
+                id: "l2".into(),
+                p: [5.0, 0.0],
+                d: [0.7071067811865476, 0.7071067811865475],
+                scope: "plane".into(),
+                ..Default::default()
+            },
         ];
         let s = snap2d([4.8, 0.1], &lines, 0.5).unwrap();
         assert_eq!((s.kind, s.ids), ("int", vec!["l0".to_string(), "l2".to_string()]));

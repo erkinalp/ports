@@ -702,6 +702,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-20 FP14.bimcraft.209: Sweeps along paths (`cc_bim::arch_sweeps`: wallFace, chainSegments, loopRun, gapsFor, cutRun, sweepMesh, planOutlines); cc-bim --lib 186 tests green.
 - 2026-12-20 FP14.bimcraft.210: Computed room impulse response and listening (`cc_bim::ctx_acoustics_ir`: fft, bandFilter, synthIR, measureRT, drySample, convolve/listen, wavBytes); cc-bim --lib 188 tests green.
 - 2026-12-20 FP14.bimcraft.211: Markdown blocks and Word documents (`cc_bim::doc_docx`: inline/parseMarkdown, docDocx parts and zip); cc-bim --lib 190 tests green.
+- 2026-12-20 FP14.bimcraft.212: Trade document templates and field registry (`cc_bim::doc_templates`: template tags, seven templates, missingTags, DocFields registry/figures, mdEscape/mdTable); cc-bim --lib 192 tests green.
 - 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open; UI check crashed (rustc SIGSEGV), pending.
 - 2026-12-15 FP14.civilcraft.69: the template manager window (civil.templates / civil.templates.save / Templates window over the file model; load/save/apply); UI check blocked by rustc SIGSEGV (pending).
 - 2026-12-15 FP14.civilcraft.68: the template file applied to the project (project_templates_file, apply_templates_file: replace / append by id, one undo step, notes); 1 more test.

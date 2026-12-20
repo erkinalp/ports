@@ -130,11 +130,7 @@ fn band_weight(f: f64, i: usize) -> f64 {
     if i == BANDS.len() - 1 && p > 0.0 {
         return 1.0;
     }
-    if p.abs() >= 1.0 {
-        0.0
-    } else {
-        (std::f64::consts::PI / 2.0 * p.abs()).cos()
-    }
+    if p.abs() >= 1.0 { 0.0 } else { (std::f64::consts::PI / 2.0 * p.abs()).cos() }
 }
 
 /// A zero-phase band-pass by FFT. `pad` doubles the buffer so the filter's ringing before time zero is cut off, not
@@ -184,14 +180,7 @@ pub struct SynthOpts {
 
 impl Default for SynthOpts {
     fn default() -> Self {
-        SynthOpts {
-            sr: 44100.0,
-            distance: 3.0,
-            seed: 1.0,
-            box_dims: None,
-            source: None,
-            listener: None,
-        }
+        SynthOpts { sr: 44100.0, distance: 3.0, seed: 1.0, box_dims: None, source: None, listener: None }
     }
 }
 
@@ -252,19 +241,10 @@ pub fn synth_ir(res: &Reverb, o: &SynthOpts) -> Result<SynthIr, &'static str> {
     let v = res.volume;
     let h = o.box_dims.as_ref().and_then(|b| b.h).unwrap_or_else(|| min(4.0, v.cbrt()));
     let base = v / h;
-    let lx = o
-        .box_dims
-        .as_ref()
-        .and_then(|b| b.lx)
-        .unwrap_or_else(|| (base * 1.4).sqrt());
+    let lx = o.box_dims.as_ref().and_then(|b| b.lx).unwrap_or_else(|| (base * 1.4).sqrt());
     let ly = o.box_dims.as_ref().and_then(|b| b.ly).unwrap_or(base / lx);
-    let in_box = |p: [f64; 3]| -> [f64; 3] {
-        [
-            min(lx - 0.05, max(0.05, p[0])),
-            min(ly - 0.05, max(0.05, p[1])),
-            min(h - 0.05, max(0.05, p[2])),
-        ]
-    };
+    let in_box =
+        |p: [f64; 3]| -> [f64; 3] { [min(lx - 0.05, max(0.05, p[0])), min(ly - 0.05, max(0.05, p[1])), min(h - 0.05, max(0.05, p[2]))] };
     let src = o.source.map(in_box).unwrap_or([0.3 * lx, 0.45 * ly, min(1.5, h * 0.5)]);
     let mut lis = o.listener.map(in_box);
     if lis.is_none() {
@@ -394,9 +374,7 @@ pub fn dry_sample(kind: &str, sr: f64) -> Vec<f32> {
                 let t = i as f64 / sr;
                 let env = (-t / 0.28).exp() * min(1.0, t / 0.004);
                 let s = 2.0 * std::f64::consts::PI * f * t;
-                let val = 0.28
-                    * env
-                    * (s.sin() + 0.5 * (2.0 * s).sin() + 0.25 * (3.0 * s).sin());
+                let val = 0.28 * env * (s.sin() + 0.5 * (2.0 * s).sin() + 0.25 * (3.0 * s).sin());
                 x[t0 + i] = (f64::from(x[t0 + i]) + val) as f32;
                 i += 1;
             }
@@ -497,10 +475,7 @@ fn rms(x: &[f32]) -> f64 {
 /// sound's own length).
 pub fn listen(dry: &[f32], ir: &[f32], tail: f64) -> Vec<f32> {
     let y = convolve(dry, ir);
-    let keep = min(
-        y.len() as f64,
-        (dry.len() as f64 + round(tail * 44100.0 * 4.0)).max(0.0),
-    ) as usize;
+    let keep = min(y.len() as f64, (dry.len() as f64 + round(tail * 44100.0 * 4.0)).max(0.0)) as usize;
     let mut out = y.get(..keep.min(y.len())).unwrap_or(&[]).to_vec();
     let a = rms(dry);
     let b = rms(out.get(..dry.len().min(out.len())).unwrap_or(&[]));
@@ -602,21 +577,13 @@ mod tests {
         fft(&mut re, &mut im, true);
         assert_eq!((re[0] / 8.0, re[1] / 8.0, re[2] / 8.0, re[3] / 8.0), (1.0, 2.0, 3.0, 4.0));
 
-        let sig: Vec<f64> = (0..16)
-            .map(|n| (2.0 * std::f64::consts::PI * 500.0 * n as f64 / 8000.0).cos())
-            .collect();
+        let sig: Vec<f64> = (0..16).map(|n| (2.0 * std::f64::consts::PI * 500.0 * n as f64 / 8000.0).cos()).collect();
         let bf = band_filter(&sig, 8000.0, 2, false);
-        for (k, exp) in [1.0, 0.92388, 0.707107, 0.382683, 0.0, -0.382683, -0.707107, -0.92388, -1.0]
-            .iter()
-            .enumerate()
-        {
+        for (k, exp) in [1.0, 0.92388, 0.707107, 0.382683, 0.0, -0.382683, -0.707107, -0.92388, -1.0].iter().enumerate() {
             assert!(approx(bf[k], *exp, 1e-6), "bf[{k}]={}", bf[k]);
         }
         let bfp = band_filter(&sig[..8], 8000.0, 2, true);
-        for (k, exp) in [0.5, 0.46194, 0.353553, 0.191342, 0.0, -0.191342, -0.353553, -0.46194]
-            .iter()
-            .enumerate()
-        {
+        for (k, exp) in [0.5, 0.46194, 0.353553, 0.191342, 0.0, -0.191342, -0.353553, -0.46194].iter().enumerate() {
             assert!(approx(bfp[k], *exp, 1e-6), "bfp[{k}]={}", bfp[k]);
         }
 

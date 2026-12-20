@@ -8,12 +8,7 @@
 //! anywhere. Same seed → same layout. Pinned plants are kept as they are, count towards the clearances, and are
 //! never re-rolled.
 
-#![allow(
-    clippy::arithmetic_side_effects,
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    clippy::cast_precision_loss
-)]
+#![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss)]
 
 use serde_json::Value as J;
 
@@ -227,11 +222,7 @@ pub fn dist_seg(x: f64, y: f64, a: [f64; 2], b: [f64; 2]) -> f64 {
     let dx = b[0] - a[0];
     let dy = b[1] - a[1];
     let l = dx * dx + dy * dy;
-    let t = if l != 0.0 {
-        max(0.0, min(1.0, ((x - a[0]) * dx + (y - a[1]) * dy) / l))
-    } else {
-        0.0
-    };
+    let t = if l != 0.0 { max(0.0, min(1.0, ((x - a[0]) * dx + (y - a[1]) * dy) / l)) } else { 0.0 };
     (x - (a[0] + t * dx)).hypot(y - (a[1] + t * dy))
 }
 
@@ -437,10 +428,7 @@ pub fn plant_area(o: &AreaOpts<'_>) -> Layout {
         let Some(m) = pick_mix(&mix, &mut rnd) else { continue };
         let m = m.clone();
         let mut pl = make(&m, &mut rnd, sv);
-        if placed
-            .iter()
-            .any(|p| (x - p.x).hypot(y - p.y) < max(min_gap, pl.width / 2.0 + p.width / 2.0) - 1e-9)
-        {
+        if placed.iter().any(|p| (x - p.x).hypot(y - p.y) < max(min_gap, pl.width / 2.0 + p.width / 2.0) - 1e-9) {
             skipped += 1;
             continue;
         }
@@ -569,8 +557,23 @@ mod tests {
         let area = AreaOpts {
             area: vec![[0.0, 0.0], [12.0, 0.0], [12.0, 8.0], [0.0, 8.0]],
             mix: vec![
-                Mix { key: "oak".into(), kind: Some("tree".into()), share: Some(2.0), min_width: Some(3.0), max_width: Some(5.0), height: Some(6.0), ..Default::default() },
-                Mix { key: "box".into(), kind: Some("shrub".into()), share: Some(1.0), min_width: Some(1.0), max_width: Some(2.0), ..Default::default() },
+                Mix {
+                    key: "oak".into(),
+                    kind: Some("tree".into()),
+                    share: Some(2.0),
+                    min_width: Some(3.0),
+                    max_width: Some(5.0),
+                    height: Some(6.0),
+                    ..Default::default()
+                },
+                Mix {
+                    key: "box".into(),
+                    kind: Some("shrub".into()),
+                    share: Some(1.0),
+                    min_width: Some(1.0),
+                    max_width: Some(2.0),
+                    ..Default::default()
+                },
             ],
             spacing: Some(3.0),
             regularity: Some(0.3),
@@ -602,12 +605,27 @@ mod tests {
 
         let area2 = AreaOpts {
             area: sq.to_vec(),
-            mix: vec![Mix { key: "pine".into(), kind: Some("tree".into()), share: Some(1.0), min_width: Some(2.0), max_width: Some(3.0), ..Default::default() }],
+            mix: vec![Mix {
+                key: "pine".into(),
+                kind: Some("tree".into()),
+                share: Some(1.0),
+                min_width: Some(2.0),
+                max_width: Some(3.0),
+                ..Default::default()
+            }],
             count: Some(4.0),
             seed: Some(3.0),
             regularity: Some(1.0),
             size_var: Some(0.0),
-            pinned: vec![Pinned { x: 5.0, y: 5.0, z: None, key: "old".into(), width: Some(4.0), height: Some(7.0), kind: Some("tree".into()) }],
+            pinned: vec![Pinned {
+                x: 5.0,
+                y: 5.0,
+                z: None,
+                key: "old".into(),
+                width: Some(4.0),
+                height: Some(7.0),
+                kind: Some("tree".into()),
+            }],
             ..Default::default()
         };
         let a2 = plant_area(&area2);
@@ -623,7 +641,14 @@ mod tests {
         let ground = |_: f64, _: f64| 2.0;
         let line = LineOpts {
             line: vec![[0.0, 0.0], [10.0, 0.0], [10.0, 5.0]],
-            mix: vec![Mix { key: "maple".into(), kind: Some("tree".into()), share: Some(1.0), min_width: Some(2.0), max_width: Some(3.0), ..Default::default() }],
+            mix: vec![Mix {
+                key: "maple".into(),
+                kind: Some("tree".into()),
+                share: Some(1.0),
+                min_width: Some(2.0),
+                max_width: Some(3.0),
+                ..Default::default()
+            }],
             spacing: Some(4.0),
             seed: Some(5.0),
             offset: Some(1.0),
@@ -643,7 +668,14 @@ mod tests {
 
         let line2 = LineOpts {
             line: vec![[0.0, 0.0], [8.0, 0.0]],
-            mix: vec![Mix { key: "maple".into(), kind: Some("tree".into()), share: Some(1.0), min_width: Some(2.0), max_width: Some(2.0), ..Default::default() }],
+            mix: vec![Mix {
+                key: "maple".into(),
+                kind: Some("tree".into()),
+                share: Some(1.0),
+                min_width: Some(2.0),
+                max_width: Some(2.0),
+                ..Default::default()
+            }],
             count: Some(3.0),
             seed: Some(1.0),
             regularity: Some(1.0),

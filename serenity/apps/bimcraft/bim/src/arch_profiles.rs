@@ -14,11 +14,7 @@
 //!   triangulate(rings) → { points, tris } (outline + holes, counter-clockwise tris)
 //!   profile_text(p) / profile_from_text(text) → our own small file for one profile or a list
 
-#![allow(
-    clippy::arithmetic_side_effects,
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss
-)]
+#![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 
 use serde_json::Value as J;
 
@@ -174,9 +170,7 @@ pub fn in_ring(pt: [f64; 2], ring: &[[f64; 2]]) -> bool {
             j = i;
             continue;
         };
-        if (a[1] > pt[1]) != (b[1] > pt[1])
-            && pt[0] < ((b[0] - a[0]) * (pt[1] - a[1])) / (b[1] - a[1]) + a[0]
-        {
+        if (a[1] > pt[1]) != (b[1] > pt[1]) && pt[0] < ((b[0] - a[0]) * (pt[1] - a[1])) / (b[1] - a[1]) + a[0] {
             c = !c;
         }
         j = i;
@@ -192,12 +186,7 @@ pub fn self_crossing(ring: &[[f64; 2]]) -> bool {
             if j == i + 1 || (i == 0 && j == n - 1) {
                 continue;
             }
-            let (Some(a), Some(b), Some(c), Some(d)) = (
-                ring.get(i),
-                ring.get((i + 1) % n),
-                ring.get(j),
-                ring.get((j + 1) % n),
-            ) else {
+            let (Some(a), Some(b), Some(c), Some(d)) = (ring.get(i), ring.get((i + 1) % n), ring.get(j), ring.get((j + 1) % n)) else {
                 continue;
             };
             if segs_cross(*a, *b, *c, *d) {
@@ -212,12 +201,7 @@ fn rings_cross(a: &[[f64; 2]], b: &[[f64; 2]]) -> bool {
     let (na, nb) = (a.len(), b.len());
     for i in 0..na {
         for j in 0..nb {
-            let (Some(p), Some(q), Some(r), Some(s)) = (
-                a.get(i),
-                a.get((i + 1) % na),
-                b.get(j),
-                b.get((j + 1) % nb),
-            ) else {
+            let (Some(p), Some(q), Some(r), Some(s)) = (a.get(i), a.get((i + 1) % na), b.get(j), b.get((j + 1) % nb)) else {
                 continue;
             };
             if segs_cross(*p, *q, *r, *s) {
@@ -242,15 +226,9 @@ pub fn validate_profile(p: &Profile) -> Validation {
         if all.len() > MAX_POINTS {
             errors.push("few");
         }
-        if all
-            .iter()
-            .any(|q| !q.x.is_finite() || !q.y.is_finite() || q.x.abs() > MAX_SIZE || q.y.abs() > MAX_SIZE)
-        {
+        if all.iter().any(|q| !q.x.is_finite() || !q.y.is_finite() || q.x.abs() > MAX_SIZE || q.y.abs() > MAX_SIZE) {
             errors.push("size");
-        } else if all
-            .iter()
-            .any(|q| q.bulge.is_some_and(|b| !b.is_finite() || b.abs() > BULGE_MAX))
-        {
+        } else if all.iter().any(|q| q.bulge.is_some_and(|b| !b.is_finite() || b.abs() > BULGE_MAX)) {
             errors.push("bulge");
         } else {
             let rings: Vec<Vec<[f64; 2]>> = loops.iter().map(|l| flatten_loop(l, 10.0)).collect();
@@ -378,11 +356,7 @@ pub fn clean_profile(raw: &J) -> Option<Profile> {
                     let x = num_of(field(q, "x", 0));
                     let y = num_of(field(q, "y", 1));
                     let b = num_of(field(q, "bulge", 2));
-                    LoopPoint {
-                        x: r3(x),
-                        y: r3(y),
-                        bulge: if b.is_finite() && b != 0.0 { Some(r9(b)) } else { None },
-                    }
+                    LoopPoint { x: r3(x), y: r3(y), bulge: if b.is_finite() && b != 0.0 { Some(r9(b)) } else { None } }
                 })
                 .collect()
         })
@@ -402,19 +376,8 @@ pub fn clean_profile(raw: &J) -> Option<Profile> {
         Some(f) if FACES.contains(&f) => f.to_string(),
         _ => "left".to_string(),
     };
-    let note = if truthy(obj.get("note")) {
-        Some(slice16(&text_of(obj.get("note")), 200))
-    } else {
-        None
-    };
-    Some(Profile {
-        id,
-        name,
-        loops,
-        insert: [r3(ins(ins0)), r3(ins(ins1))],
-        face,
-        note,
-    })
+    let note = if truthy(obj.get("note")) { Some(slice16(&text_of(obj.get("note")), 200)) } else { None };
+    Some(Profile { id, name, loops, insert: [r3(ins(ins0)), r3(ins(ins1))], face, note })
 }
 
 /// `emptyProfiles()`.
@@ -487,13 +450,7 @@ pub fn starting_profiles() -> Vec<Profile> {
         mk(
             "start-skirting-round",
             "Rounded skirting",
-            vec![vec![
-                lp(0.0, 0.0, None),
-                lp(15.0, 0.0, None),
-                lp(15.0, 92.0, Some(b)),
-                lp(7.0, 100.0, None),
-                lp(0.0, 100.0, None),
-            ]],
+            vec![vec![lp(0.0, 0.0, None), lp(15.0, 0.0, None), lp(15.0, 92.0, Some(b)), lp(7.0, 100.0, None), lp(0.0, 100.0, None)]],
             [0.0, 0.0],
             "left",
         ),
@@ -514,12 +471,7 @@ pub fn starting_profiles() -> Vec<Profile> {
         mk(
             "start-gutter-half",
             "Half-round gutter",
-            vec![vec![
-                lp(0.0, 0.0, Some(1.0)),
-                lp(120.0, 0.0, None),
-                lp(114.0, 0.0, Some(-1.0)),
-                lp(6.0, 0.0, None),
-            ]],
+            vec![vec![lp(0.0, 0.0, Some(1.0)), lp(120.0, 0.0, None), lp(114.0, 0.0, Some(-1.0)), lp(6.0, 0.0, None)]],
             [0.0, 0.0],
             "left",
         ),
@@ -529,11 +481,7 @@ pub fn starting_profiles() -> Vec<Profile> {
 /// `profileFromLine(points, name)`: a profile from a closed model line (plan or section plane, mm), moved so its
 /// lowest-left point sits at the origin. Bulges are not carried (the JS maps to `[x, y]` before reading `q[2]`).
 pub fn profile_from_line(points: &[[f64; 2]], name: &str) -> Option<Profile> {
-    let mut pts: Vec<[f64; 2]> = points
-        .iter()
-        .filter(|q| q[0].is_finite() && q[1].is_finite())
-        .map(|q| [q[0], q[1]])
-        .collect();
+    let mut pts: Vec<[f64; 2]> = points.iter().filter(|q| q[0].is_finite() && q[1].is_finite()).map(|q| [q[0], q[1]]).collect();
     if pts.len() > 2 {
         if let (Some(first), Some(last)) = (pts.first(), pts.last()) {
             if (first[0] - last[0]).hypot(first[1] - last[1]) < 1e-6 {
@@ -547,10 +495,7 @@ pub fn profile_from_line(points: &[[f64; 2]], name: &str) -> Option<Profile> {
         x0 = min(x0, q[0]);
         y0 = min(y0, q[1]);
     }
-    let loop_pts: Vec<LoopPoint> = pts
-        .iter()
-        .map(|q| LoopPoint { x: r3(q[0] - x0), y: r3(q[1] - y0), bulge: None })
-        .collect();
+    let loop_pts: Vec<LoopPoint> = pts.iter().map(|q| LoopPoint { x: r3(q[0] - x0), y: r3(q[1] - y0), bulge: None }).collect();
     Some(Profile {
         id: String::new(),
         name: trim(name).to_string(),
@@ -588,11 +533,7 @@ pub fn profile_bounds(p: &Profile) -> Bounds {
 
 /// `profileArea(p)`: outline area less the holes (flattened).
 pub fn profile_area(p: &Profile) -> f64 {
-    p.loops
-        .iter()
-        .enumerate()
-        .map(|(i, l)| if i > 0 { -1.0 } else { 1.0 } * loop_area(&flatten_loop(l, 10.0)).abs())
-        .sum()
+    p.loops.iter().enumerate().map(|(i, l)| if i > 0 { -1.0 } else { 1.0 } * loop_area(&flatten_loop(l, 10.0)).abs()).sum()
 }
 
 /// A triangulated profile: the joined ring's points and counter-clockwise triangles (indices into `points`).
@@ -641,11 +582,7 @@ pub fn triangulate(rings: &[Vec<[f64; 2]>]) -> Triangulated {
             }
         }
         let Some(m_pt) = hole.get(mi).copied() else { continue };
-        let mut order: Vec<(f64, usize)> = ring
-            .iter()
-            .enumerate()
-            .map(|(i, q)| ((q[0] - m_pt[0]).hypot(q[1] - m_pt[1]), i))
-            .collect();
+        let mut order: Vec<(f64, usize)> = ring.iter().enumerate().map(|(i, q)| ((q[0] - m_pt[0]).hypot(q[1] - m_pt[1]), i)).collect();
         order.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
         let mut vi: Option<usize> = None;
         for &(_, i) in &order {
@@ -698,8 +635,7 @@ pub fn triangulate(rings: &[Vec<[f64; 2]>]) -> Triangulated {
         let mut cut = false;
         for k in 0..idx.len() {
             let n = idx.len();
-            let (Some(&ia), Some(&ib), Some(&ic)) = (idx.get((k + n - 1) % n), idx.get(k), idx.get((k + 1) % n))
-            else {
+            let (Some(&ia), Some(&ib), Some(&ic)) = (idx.get((k + n - 1) % n), idx.get(k), idx.get((k + 1) % n)) else {
                 continue;
             };
             let (Some(&a), Some(&b), Some(&c)) = (pts.get(ia), pts.get(ib), pts.get(ic)) else { continue };
@@ -745,11 +681,7 @@ pub fn triangulate(rings: &[Vec<[f64; 2]>]) -> Triangulated {
 }
 
 fn jnum(x: f64) -> J {
-    if x.is_finite() && x == x.trunc() && x.abs() < 9e15 {
-        J::from(x as i64)
-    } else {
-        jn(x)
-    }
+    if x.is_finite() && x == x.trunc() && x.abs() < 9e15 { J::from(x as i64) } else { jn(x) }
 }
 
 fn point_json(q: &LoopPoint) -> J {
@@ -769,19 +701,8 @@ pub fn profile_to_json(p: &Profile) -> J {
     let mut o = serde_json::Map::new();
     o.insert("id".into(), J::String(p.id.clone()));
     o.insert("name".into(), J::String(p.name.clone()));
-    o.insert(
-        "loops".into(),
-        J::Array(
-            p.loops
-                .iter()
-                .map(|l| J::Array(l.iter().map(point_json).collect()))
-                .collect(),
-        ),
-    );
-    o.insert(
-        "insert".into(),
-        J::Array(vec![jnum(p.insert[0]), jnum(p.insert[1])]),
-    );
+    o.insert("loops".into(), J::Array(p.loops.iter().map(|l| J::Array(l.iter().map(point_json).collect())).collect()));
+    o.insert("insert".into(), J::Array(vec![jnum(p.insert[0]), jnum(p.insert[1])]));
     o.insert("face".into(), J::String(p.face.clone()));
     if let Some(n) = &p.note {
         o.insert("note".into(), J::String(n.clone()));
@@ -849,15 +770,7 @@ mod tests {
     #[test]
     fn profiles_flatten_validate_and_clean() {
         // Node oracle values from app/profiles.js (2026-12-20).
-        let flat = flatten_loop(
-            &[
-                lp(0.0, 0.0, Some(0.2)),
-                lp(100.0, 0.0, None),
-                lp(100.0, 50.0, None),
-                lp(0.0, 50.0, None),
-            ],
-            30.0,
-        );
+        let flat = flatten_loop(&[lp(0.0, 0.0, Some(0.2)), lp(100.0, 0.0, None), lp(100.0, 50.0, None), lp(0.0, 50.0, None)], 30.0);
         assert_eq!(flat.len(), 5);
         assert!(approx(flat[1][0], 50.00000000000001) && approx(flat[1][1], -10.000000000000014));
         assert_eq!((flat[2], flat[3], flat[4]), ([100.0, 0.0], [100.0, 50.0], [0.0, 50.0]));
@@ -881,18 +794,8 @@ mod tests {
             face: "left".into(),
             note: None,
         };
-        let sq = |b: Option<f64>| {
-            vec![
-                lp(0.0, 0.0, b),
-                lp(10.0, 0.0, None),
-                lp(10.0, 10.0, None),
-                lp(0.0, 10.0, None),
-            ]
-        };
-        assert_eq!(
-            validate_profile(&tri3("", sq(None), [0.0, 0.0])),
-            Validation { ok: false, errors: vec!["name"] }
-        );
+        let sq = |b: Option<f64>| vec![lp(0.0, 0.0, b), lp(10.0, 0.0, None), lp(10.0, 10.0, None), lp(0.0, 10.0, None)];
+        assert_eq!(validate_profile(&tri3("", sq(None), [0.0, 0.0])), Validation { ok: false, errors: vec!["name"] });
         assert_eq!(
             validate_profile(&tri3("a", vec![lp(0.0, 0.0, None), lp(10.0, 0.0, None)], [0.0, 0.0])),
             Validation { ok: false, errors: vec!["few"] }
@@ -921,10 +824,7 @@ mod tests {
         let mut inside = tri3("a", sq(None), [0.0, 0.0]);
         inside.loops.push(vec![lp(2.0, 2.0, None), lp(4.0, 2.0, None), lp(4.0, 4.0, None)]);
         assert_eq!(validate_profile(&inside), Validation { ok: true, errors: vec![] });
-        assert_eq!(
-            validate_profile(&tri3("a", sq(None), [f64::NAN, 2.0])),
-            Validation { ok: false, errors: vec!["insert"] }
-        );
+        assert_eq!(validate_profile(&tri3("a", sq(None), [f64::NAN, 2.0])), Validation { ok: false, errors: vec!["insert"] });
 
         let cleaned = clean_profiles(&json!({"format": "cadcraft-profiles", "version": 1, "profiles": [
             {"id":"a","name":" A ","loops":[[{"x":0,"y":0},{"x":10,"y":0,"bulge":0.5},{"x":10,"y":10},{"x":0,"y":10}]],"insert":[1,2],"face":"top","note":"hello world"},
@@ -942,10 +842,7 @@ mod tests {
         assert_eq!(doc.profiles[1].id, "p1");
         assert_eq!(
             errors.iter().map(|e| e.to_json()).collect::<Vec<_>>(),
-            vec![
-                json!({"code": "few", "at": 2, "name": "bad"}),
-                json!({"code": "few", "at": 3})
-            ]
+            vec![json!({"code": "few", "at": 2, "name": "bad"}), json!({"code": "few", "at": 3})]
         );
         // an array document and a missing id both work.
         let (g, ge) = clean_profiles(&json!([{"name":"C","loops":[[{"x":0,"y":0},{"x":10,"y":0},{"x":10,"y":10}]],"insert":[0,0]}]));
@@ -970,19 +867,12 @@ mod tests {
         let a1 = profile_area(&starts[1]);
         assert!(approx(a1, 1486.0106751508752));
         let mut with_hole = starts[0].clone();
-        with_hole.loops[0] = vec![
-            lp(0.0, 0.0, None),
-            lp(10.0, 0.0, None),
-            lp(10.0, 10.0, None),
-            lp(0.0, 10.0, None),
-        ];
+        with_hole.loops[0] = vec![lp(0.0, 0.0, None), lp(10.0, 0.0, None), lp(10.0, 10.0, None), lp(0.0, 10.0, None)];
         with_hole.loops.push(vec![lp(2.0, 2.0, None), lp(4.0, 2.0, None), lp(4.0, 4.0, None), lp(2.0, 4.0, None)]);
         assert_eq!(profile_area(&with_hole), 96.0);
 
-        let tri = triangulate(&[
-            vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]],
-            vec![[2.0, 2.0], [4.0, 2.0], [4.0, 4.0], [2.0, 4.0]],
-        ]);
+        let tri =
+            triangulate(&[vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]], vec![[2.0, 2.0], [4.0, 2.0], [4.0, 4.0], [2.0, 4.0]]]);
         assert_eq!(
             tri.points,
             vec![
@@ -998,19 +888,7 @@ mod tests {
                 [0.0, 10.0]
             ]
         );
-        assert_eq!(
-            tri.tris,
-            vec![
-                [1, 2, 3],
-                [0, 1, 3],
-                [0, 3, 4],
-                [9, 0, 4],
-                [9, 4, 5],
-                [9, 5, 6],
-                [9, 6, 7],
-                [7, 8, 9]
-            ]
-        );
+        assert_eq!(tri.tris, vec![[1, 2, 3], [0, 1, 3], [0, 3, 4], [9, 0, 4], [9, 4, 5], [9, 5, 6], [9, 6, 7], [7, 8, 9]]);
         let tri_sq = triangulate(&[vec![[0.0, 0.0], [0.0, 10.0], [10.0, 10.0], [10.0, 0.0]]]);
         assert_eq!(tri_sq.points, vec![[10.0, 0.0], [10.0, 10.0], [0.0, 10.0], [0.0, 0.0]]);
         assert_eq!(tri_sq.tris, vec![[3, 0, 1], [1, 2, 3]]);
@@ -1025,10 +903,7 @@ mod tests {
         assert!(errs.is_empty());
         assert_eq!(ps, vec![starts[0].clone()]);
         assert!(profile_from_text("not json").0.is_empty());
-        assert_eq!(
-            profile_from_text("not json").1.first().map(|e| e.code),
-            Some("file")
-        );
+        assert_eq!(profile_from_text("not json").1.first().map(|e| e.code), Some("file"));
         let (_, wrong) = profile_from_text("{\"format\":\"x\"}");
         assert_eq!(wrong.first().map(|e| e.code), Some("file"));
         // round trip of all five.
