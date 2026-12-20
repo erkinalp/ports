@@ -110,6 +110,7 @@ pub mod pt_lighttree;
 pub mod pt_mix;
 pub mod pt_output;
 pub mod pt_post;
+pub mod pt_ref;
 pub mod pt_sampler;
 pub mod pt_sky;
 pub mod pt_spec;

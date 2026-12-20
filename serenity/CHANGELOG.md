@@ -4,6 +4,28 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 153
+
+- `FP14.modelcraft.153`: **Reference path tracer** (0.7 RN.1; RENDER-SPEC § 3): `cc_m3d::pt_ref` ports
+  `render/pt-ref.js` — `PackedRef`, `Tracer::new(pk, mask, caustics, measure)` (header counts, per-material params,
+  SMOOTH via `anisoAlphas`, `Lights`, the sun cone, `Media` from a `VolBlock` over `ldat`, `Caustic` from
+  `read_caustic`, `sceneFromV2`, light groups/elements/stride/lit/glow, `upAx`), `trace`, `transmit` (the wide tree
+  walk with `sheetLeaf`/`instLeaf`, smooth thin-sheet Fresnel attenuation and opacity), `surface` (positions,
+  geometric/shading normals through Rᵀ, uv, material, light index), `tex_surface` (BOX/TRIPLANAR choice with
+  `hash4`, tangent frame, normal-map blend) + `tex_lookup`, `mat_at` (base/rough/metal/opacity/emission texture
+  layers), `radiance` (camera via `camera_ray`, `lamp_hit`, environment, sun, NEE with MIS and the first bounce's
+  category splits for elements, BSDF sampling, thin straight-through, opacity cut-out, Beer–Lambert, dispersion
+  channel ×3, guides albedo/normal/depth/ids, light-group and emission/direct/indirect element accumulation, Russian
+  roulette, media event/transmit and HG phase sampling), `light_path`/`light_trace` (RN.7 particles, specular
+  chains, caustic connection, cut-out, dispersion, RR), `render` (spp, s0, x0..y1) and `to_bytes`. Canonical-JSON
+  JS-oracle test `pt_ref` (the oracle builds a packed scene: ground quad + cube with seven PBR materials including
+  thin glass, dispersive glass and a textured BOX material driven by a 512² RGBA layer; gradient sky, sun,
+  point/spot/area lamps and two emissive triangle lights; physical camera with inverse projection; 4 × 3, 2 spp:
+  six radiance samples, accum, aux for guides-only and all 10 elements with 3 light groups, `toBytes`, five
+  trace/transmit rays and lightTrace with no caustic block). Passing. Open: `pt-pack`, `pt-wgsl`. Note: the media
+  and caustic light-trace code paths are ported, but the oracle's header has `VOL_OFF` 0, so a packed
+  volume/caustic-block integration test is still pending.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 152
 
 - `FP14.modelcraft.152`: **Compute BVH (core, wide, scene)** (0.7 CU.4; RENDER-SPEC § 6.3): three modules port
