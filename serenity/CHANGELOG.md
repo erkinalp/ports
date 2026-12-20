@@ -4152,6 +4152,9 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Sun hours analysis** (`FP14.civilcraft.80`): `cc_civil::sunhours` `sun_hours` (the ground grid, masked cells,
+  wall points per edge / floor, the day loop, means), `merge_results`, `facade_summary`, `facade_csv`, `ground_csv`,
+  the `Ground` / `Facade` / `FacadePoint` / `SunResult` structures; 1 more test (`sunhours.rs` — the site a day oracle).
 - **Sun hours core** (`FP14.civilcraft.79`): new `cc_civil::sunhours` — `utc_offset_for` (typed offsets; named zones
   open), `sun_samples` (the day's above-horizon sun directions, altitudes and hours from drive.js's sun), the
   `Raster` / `terrain_raster` / `sample_raster` terrain grid, `make_world` (building prisms + shifted terrain), `is_lit`

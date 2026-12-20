@@ -3508,6 +3508,20 @@ baseline is listed here.
   masked cells under a mass, wall points per edge / floor, the day loop and the means), `mergeResults`,
   `facadeSummary`, `facadeCsv`, `groundCsv`, the named-zone lookup, `sunhours-run` workers and the solar arrays
   (`solar.js`, `solar-state.js`, `solar-run.js`), the UI panel and 3D mesh.
+- **Sun hours analysis (FP14.civilcraft.80).** `cc_civil::sunhours` gains `sun_hours` (the masses' bounds, origin,
+  margin / cell / wallStep defaults, the ground grid with cells under a footprint or off the surface masked and the
+  rest at ground + 0.01, the wall points every `wallStep` at the middle of each floor, the day loop over `sun_samples`
+  adding `sun.hours` to every lit ground cell and to the wall points whose normal faces the sun, the means per day
+  with masked cells −1 and the ground max), the `Ground` / `Facade` / `FacadePoint` / `SunResult` types,
+  `merge_results` (means weighted by days), `facade_summary` (min / mean / max per mass), `facade_csv` (the
+  `facing_deg` from the normal and the `csvCell` quoting / leading-`'` escaping), `ground_csv` (one row per unmasked
+  cell, 3 / 2 decimals) and the `no_masses` / `bad_cell` / `too_large` errors; 1 more test in
+  `apps/civilcraft/civil/tests/sunhours.rs` (test-civilcraft-massing.mjs's site a day: daylight 9.16, the south wall
+  all day, the north 0, the east / west halves, `facadeSummary`, the masked cell under the mass, the shadow to the
+  north and the open ground to the south, the max, the two-day season equal to the mean of the single days,
+  `merge_results`, the equator equinox, the hill shading the south wall, the CSV headers / row counts and the `=`
+  cell escaping, `no_masses`). Open: the named-zone lookup (not ported: `utc_offset_for` takes typed offsets only),
+  `sunhours-run` workers, the solar arrays (`solar.js`, `solar-state.js`, `solar-run.js`), the UI panel and 3D mesh.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

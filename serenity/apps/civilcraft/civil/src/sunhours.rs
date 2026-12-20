@@ -5,7 +5,7 @@
 
 use crate::drive;
 use crate::js::{arr, fin, max, min};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// A terrain raster: the elevation grid at `x0 + i·cell`, `y0 + j·cell`, NaN off the surface.
 #[derive(Clone, Debug, Default)]
@@ -359,4 +359,369 @@ fn lit_local(world: &World, px: f64, py: f64, pz: f64, sx: f64, sy: f64, sz: f64
 /// `isLit(world, x, y, z, dir)`: one ray toward the sun from a point in project coordinates.
 pub fn is_lit(world: &World, x: f64, y: f64, z: f64, dir: [f64; 3]) -> bool {
     lit_local(world, x - world.origin_x, y - world.origin_y, z, dir[0], dir[1], dir[2])
+}
+
+/// The ground grid of a sun-hours result: mean hours a day per cell (`-1` where masked), the cell size and the most
+/// any cell got.
+#[derive(Clone, Debug, Default)]
+pub struct Ground {
+    pub x0: f64,
+    pub y0: f64,
+    pub cell: f64,
+    pub nx: usize,
+    pub ny: usize,
+    pub hours: Vec<f64>,
+    pub masked: Vec<bool>,
+    pub max: f64,
+}
+
+/// One wall point: its position (project coordinates), floor and mean hours a day.
+#[derive(Clone, Debug)]
+pub struct FacadePoint {
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub floor: usize,
+    pub hours: f64,
+}
+
+/// One wall of a mass: its normal, length, per-floor mean hours, the wall's mean and its points.
+#[derive(Clone, Debug)]
+pub struct Facade {
+    pub mass: String,
+    pub name: String,
+    pub edge: usize,
+    pub normal: f64,
+    pub nx: f64,
+    pub ny: f64,
+    pub length: f64,
+    pub floors: Vec<f64>,
+    pub mean: f64,
+    pub points: Vec<FacadePoint>,
+}
+
+/// `sunHours(input)`: the site's hours of direct sun — the ground grid and the walls.
+#[derive(Clone, Debug, Default)]
+pub struct SunResult {
+    pub origin_x: f64,
+    pub origin_y: f64,
+    pub days: usize,
+    pub daylight: f64,
+    pub step_min: f64,
+    pub ground: Ground,
+    pub facades: Vec<Facade>,
+}
+
+/// `sunHours(input)` (0.7 LC.1 M4): the ground cells and the wall points lit over the days, mean hours a day.
+#[allow(clippy::too_many_arguments)]
+pub fn sun_hours(
+    masses: &[Value],
+    terrain: Option<&Raster>,
+    lat: f64,
+    lon: f64,
+    days: &[(String, f64)],
+    step_min: f64,
+    cell: Option<f64>,
+    margin: Option<f64>,
+    wall_step: Option<f64>,
+) -> Result<SunResult, String> {
+    if masses.is_empty() {
+        return Err("no_masses".into());
+    }
+    let (mut x0, mut y0, mut x1, mut y1, mut hmax) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY, 0.0f64);
+    for m in masses {
+        for p in arr(m.get("pts")) {
+            let px = p.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN);
+            let py = p.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN);
+            x0 = min(x0, px);
+            y0 = min(y0, py);
+            x1 = max(x1, px);
+            y1 = max(y1, py);
+        }
+        let f = |k: &str| m.get(k).and_then(Value::as_f64).unwrap_or(f64::NAN);
+        hmax = max(hmax, f("z0") + f("floors") * f("floorHeight") - f("zBottom"));
+    }
+    let origin_x = (x0 + x1) / 2.0;
+    let origin_y = (y0 + y1) / 2.0;
+    let world = make_world(masses, terrain, origin_x, origin_y);
+    let margin = margin.unwrap_or_else(|| max(hmax * 1.5, 10.0));
+    let cell = cell.unwrap_or_else(|| max((x1 - x0 + y1 - y0 + 4.0 * margin) / 120.0, 1.0));
+    if !(cell > 0.0) || !cell.is_finite() {
+        return Err("bad_cell".into());
+    }
+    let gx0 = x0 - margin;
+    let gy0 = y0 - margin;
+    let nxf = ((x1 - x0 + 2.0 * margin) / cell).ceil();
+    let nyf = ((y1 - y0 + 2.0 * margin) / cell).ceil();
+    if !(nxf >= 0.0) || !(nyf >= 0.0) || nxf > 1e6 || nyf > 1e6 || nxf * nyf > 50_000_000.0 {
+        return Err("too_large".into());
+    }
+    let (nx, ny) = (nxf as usize, nyf as usize);
+    let count = nx.checked_mul(ny).ok_or_else(|| "too_large".to_string())?;
+    let mut hours = vec![0.0f64; count];
+    let mut masked = vec![false; count];
+    let mut gz = vec![0.0f64; count];
+    for j in 0..ny {
+        for i in 0..nx {
+            let x = gx0 + (i as f64 + 0.5) * cell;
+            let y = gy0 + (j as f64 + 0.5) * cell;
+            let k = j * nx + i;
+            let (lx, ly) = (x - origin_x, y - origin_y);
+            let mut under = false;
+            for p in &world.prisms {
+                if lx >= p.x0 && lx <= p.x1 && ly >= p.y0 && ly <= p.y1 && in_poly(lx, ly, p) {
+                    under = true;
+                    break;
+                }
+            }
+            let g = world.terrain.as_ref().map_or(0.0, |t| sample_raster(t, lx, ly));
+            if under || !g.is_finite() {
+                masked[k] = true;
+                continue;
+            }
+            gz[k] = g + 0.01;
+        }
+    }
+    let wall_step = wall_step.unwrap_or_else(|| max(cell, 3.0));
+    let mut facades: Vec<Facade> = Vec::new();
+    for p in &world.prisms {
+        let name = masses
+            .iter()
+            .find(|m| crate::js::string_or_empty(m.get("id")) == p.id)
+            .map(|m| crate::js::string_or_empty(m.get("name")))
+            .unwrap_or_default();
+        for e in 0..p.n {
+            let a = e;
+            let b = (e + 1) % p.n;
+            let (xa, ya) = (p.xs.get(a).copied().unwrap_or(0.0), p.ys.get(a).copied().unwrap_or(0.0));
+            let (xb, yb) = (p.xs.get(b).copied().unwrap_or(0.0), p.ys.get(b).copied().unwrap_or(0.0));
+            let (dx, dy) = (xb - xa, yb - ya);
+            let len = dx.hypot(dy);
+            if len < 1e-9 {
+                continue;
+            }
+            let (nxv, nyv) = (dy / len, -dx / len);
+            let cnt = max(1.0, (len / wall_step).ceil()) as usize;
+            let mut pts: Vec<FacadePoint> = Vec::new();
+            let nf = p.floors.ceil().max(0.0) as usize;
+            for f in 0..nf {
+                for c in 0..cnt {
+                    let u = (c as f64 + 0.5) / (cnt as f64);
+                    pts.push(FacadePoint {
+                        x: xa + dx * u,
+                        y: ya + dy * u,
+                        z: p.z0 + (f as f64 + 0.5) * p.floor_height,
+                        floor: f,
+                        hours: 0.0,
+                    });
+                }
+            }
+            facades.push(Facade {
+                mass: p.id.clone(),
+                name: name.clone(),
+                edge: e,
+                normal: nyv.atan2(nxv),
+                nx: nxv,
+                ny: nyv,
+                length: len,
+                floors: Vec::new(),
+                mean: 0.0,
+                points: pts,
+            });
+        }
+    }
+    let mut daylight = 0.0;
+    for (date, utc_offset) in days {
+        let sun = sun_samples(date, *utc_offset, lat, lon, step_min)?;
+        daylight += sun.day;
+        for dir in &sun.dirs {
+            let (sx, sy, sz) = (dir[0], dir[1], dir[2]);
+            for k in 0..count {
+                if masked[k] {
+                    continue;
+                }
+                let i = k % nx;
+                let j = k / nx;
+                let x = gx0 + (i as f64 + 0.5) * cell;
+                let y = gy0 + (j as f64 + 0.5) * cell;
+                if lit_local(&world, x - origin_x, y - origin_y, gz[k], sx, sy, sz) {
+                    hours[k] += sun.hours;
+                }
+            }
+            for f in &mut facades {
+                if f.nx * sx + f.ny * sy <= 1e-9 {
+                    continue;
+                }
+                let eps = 0.02 * max(1.0, f.length / 50.0);
+                for p in &mut f.points {
+                    if lit_local(&world, p.x + f.nx * eps, p.y + f.ny * eps, p.z, sx, sy, sz) {
+                        p.hours += sun.hours;
+                    }
+                }
+            }
+        }
+    }
+    let nd = days.len() as f64;
+    let mut gmax = 0.0f64;
+    for k in 0..count {
+        if masked[k] {
+            hours[k] = -1.0;
+        } else {
+            hours[k] /= nd;
+            if hours[k] > gmax {
+                gmax = hours[k];
+            }
+        }
+    }
+    let mut facade_out: Vec<Facade> = Vec::new();
+    for mut f in facades {
+        let nf = world.prisms.iter().find(|p| p.id == f.mass).map_or(0, |p| p.floors.ceil().max(0.0) as usize);
+        let mut sums = vec![0.0f64; nf];
+        let mut nums = vec![0u64; nf];
+        for p in &mut f.points {
+            p.hours /= nd;
+            if let Some(s) = sums.get_mut(p.floor) {
+                *s += p.hours;
+                if let Some(n) = nums.get_mut(p.floor) {
+                    *n += 1;
+                }
+            }
+        }
+        f.floors = sums.iter().zip(nums.iter()).map(|(s, n)| if *n > 0 { s / (*n as f64) } else { 0.0 }).collect();
+        f.mean = if f.floors.is_empty() { 0.0 } else { f.floors.iter().sum::<f64>() / (f.floors.len() as f64) };
+        for p in &mut f.points {
+            p.x += origin_x;
+            p.y += origin_y;
+        }
+        facade_out.push(f);
+    }
+    Ok(SunResult {
+        origin_x,
+        origin_y,
+        days: days.len(),
+        daylight: daylight / nd,
+        step_min,
+        ground: Ground { x0: gx0, y0: gy0, cell, nx, ny, hours, masked, max: gmax },
+        facades: facade_out,
+    })
+}
+
+/// `mergeResults(parts)`: the same site over different days as one, the means weighted by the days.
+pub fn merge_results(parts: &[SunResult]) -> Option<SunResult> {
+    let first = parts.first()?.clone();
+    if parts.len() == 1 {
+        return Some(first);
+    }
+    let total: f64 = parts.iter().map(|p| p.days as f64).sum();
+    if !(total > 0.0) {
+        return Some(first);
+    }
+    let mut hours = vec![0.0f64; first.ground.hours.len()];
+    let mut gmax = 0.0f64;
+    for k in 0..hours.len() {
+        if first.ground.masked.get(k).copied().unwrap_or(true) {
+            hours[k] = -1.0;
+            continue;
+        }
+        let mut v = 0.0;
+        for p in parts {
+            v += p.ground.hours.get(k).copied().unwrap_or(0.0) * (p.days as f64);
+        }
+        hours[k] = v / total;
+        if hours[k] > gmax {
+            gmax = hours[k];
+        }
+    }
+    let mut facades = first.facades.clone();
+    for (i, f) in facades.iter_mut().enumerate() {
+        let nf = f.floors.len();
+        let mut floors = vec![0.0f64; nf];
+        for k in 0..nf {
+            let mut v = 0.0;
+            for p in parts {
+                v += p.facades.get(i).and_then(|g| g.floors.get(k)).copied().unwrap_or(0.0) * (p.days as f64);
+            }
+            floors[k] = v / total;
+        }
+        f.mean = if floors.is_empty() { 0.0 } else { floors.iter().sum::<f64>() / (floors.len() as f64) };
+        for (n, q) in f.points.iter_mut().enumerate() {
+            let mut v = 0.0;
+            for p in parts {
+                v += p.facades.get(i).and_then(|g| g.points.get(n)).map_or(0.0, |x| x.hours) * (p.days as f64);
+            }
+            q.hours = v / total;
+        }
+        f.floors = floors;
+    }
+    let daylight = parts.iter().map(|p| p.daylight * (p.days as f64)).sum::<f64>() / total;
+    Some(SunResult {
+        origin_x: first.origin_x,
+        origin_y: first.origin_y,
+        days: parts.iter().map(|p| p.days).sum(),
+        daylight,
+        step_min: first.step_min,
+        ground: Ground { hours, max: gmax, ..first.ground },
+        facades,
+    })
+}
+
+/// `facadeSummary(result)`: the worst, average and best wall of each mass.
+pub fn facade_summary(r: &SunResult) -> Vec<Value> {
+    // (mass, name, min, max, sum, n)
+    let mut by: Vec<(String, String, f64, f64, f64, u64)> = Vec::new();
+    for f in &r.facades {
+        match by.iter_mut().find(|s| s.0 == f.mass) {
+            Some(s) => {
+                s.2 = min(s.2, f.mean);
+                s.3 = max(s.3, f.mean);
+                s.4 += f.mean;
+                s.5 += 1;
+            }
+            None => by.push((f.mass.clone(), f.name.clone(), f.mean, f.mean, f.mean, 1)),
+        }
+    }
+    by.into_iter()
+        .map(|(mass, name, lo, hi, sum, n)| {
+            json!({ "mass": mass, "name": name, "min": crate::js::jnum(lo), "mean": crate::js::jnum(sum / (n as f64)), "max": crate::js::jnum(hi) })
+        })
+        .collect()
+}
+
+/// `csvCell(v)`: one RFC 4180 cell; a cell starting with `=` `+` `-` `@` tab or CR gets a leading `'`.
+fn csv_cell(v: &str) -> String {
+    let mut s = v.to_string();
+    if s.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        s = format!("'{s}");
+    }
+    if s.contains(['"', ',', '\r', '\n']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s }
+}
+
+/// `facadeCsv(result)`: one row per wall and floor.
+pub fn facade_csv(r: &SunResult) -> String {
+    let mut rows: Vec<Vec<String>> =
+        vec![vec!["mass".into(), "wall".into(), "facing_deg".into(), "floor".into(), "sun_hours_per_day".into()]];
+    for f in &r.facades {
+        let facing = ((90.0 - (f.normal * 180.0) / std::f64::consts::PI) % 360.0 + 360.0) % 360.0;
+        for (k, h) in f.floors.iter().enumerate() {
+            rows.push(vec![csv_cell(&f.name), (f.edge + 1).to_string(), format!("{facing:.0}"), (k + 1).to_string(), format!("{h:.2}")]);
+        }
+    }
+    let mut out: String = rows.iter().map(|r| r.join(",")).collect::<Vec<_>>().join("\n");
+    out.push('\n');
+    out
+}
+
+/// `groundCsv(result)`: one row per unmasked ground cell.
+pub fn ground_csv(r: &SunResult) -> String {
+    let g = &r.ground;
+    let mut out = String::from("x,y,sun_hours_per_day\n");
+    for j in 0..g.ny {
+        for i in 0..g.nx {
+            let Some(&h) = g.hours.get(j * g.nx + i) else { continue };
+            if h >= 0.0 {
+                out.push_str(&format!("{:.3},{:.3},{:.2}\n", g.x0 + (i as f64 + 0.5) * g.cell, g.y0 + (j as f64 + 0.5) * g.cell, h));
+            }
+        }
+    }
+    out
 }

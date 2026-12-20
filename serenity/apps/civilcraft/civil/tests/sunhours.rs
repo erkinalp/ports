@@ -2,7 +2,10 @@
 //! and its bilinear sample, and `isLit` — the closed-form wall shadow, the concave footprint and the shading terrain.
 
 use cc_civil::drive;
-use cc_civil::sunhours::{Raster, SunSamples, is_lit, make_world, sample_raster, sun_samples, terrain_raster, utc_offset_for};
+use cc_civil::sunhours::{
+    Facade, Raster, SunResult, SunSamples, facade_csv, facade_summary, ground_csv, is_lit, make_world, merge_results, sample_raster,
+    sun_hours, sun_samples, terrain_raster, utc_offset_for,
+};
 use serde_json::{Value, json};
 
 fn near(a: f64, b: f64, tol: f64, m: &str) {
@@ -101,4 +104,105 @@ fn concave_footprints_and_terrain_shading() {
     let d20 = drive::sun_vector(180.0, 20.0);
     assert!(!is_lit(&wt, 0.0, 0.0, 0.01, d20), "the plateau shades y = 0");
     assert!(is_lit(&wt, 0.0, 10.0, 0.01, d20), "and not y = 10");
+}
+
+fn block() -> Value {
+    json!({ "id": "m1", "name": "Block", "pts": [{ "x": 1000, "y": 2000 }, { "x": 1030, "y": 2000 }, { "x": 1030, "y": 2020 }, { "x": 1000, "y": 2020 }],
+        "z0": 0, "zBottom": 0, "floors": 3, "floorHeight": 12 })
+}
+fn facing(f: &cc_civil::sunhours::Facade) -> f64 {
+    (((90.0 - (f.normal * 180.0) / std::f64::consts::PI) % 360.0) + 360.0) % 360.0
+}
+
+#[test]
+fn a_site_and_a_day() {
+    let m = block();
+    let day = vec![("2026-12-21".to_string(), -7.0)];
+    let winter = sun_hours(&[m.clone()], None, 40.0, -105.0, &day, 15.0, Some(4.0), Some(90.0), None).expect("the site");
+    near(winter.daylight, 9.16, 0.4, "December 21 at 40 N: about 9.16 h above the horizon");
+    let sums = facade_summary(&winter);
+    assert_eq!(sums.len(), 1, "one mass");
+    assert_eq!(sums[0]["min"].as_f64(), Some(0.0), "the worst wall 0 h");
+    assert!(sums[0]["max"].as_f64().unwrap() > 8.0, "the best wall over 8 h");
+    let by = |deg: f64| winter.facades.iter().find(|f| (facing(f) - deg).abs() < 1.0).expect("a wall at that facing");
+    let south = by(180.0);
+    let north = by(0.0);
+    let east = by(90.0);
+    let west = by(270.0);
+    near(south.mean, winter.daylight, 0.35, "the south wall faces the sun all day");
+    near(north.mean, 0.0, 1e-9, "the north wall gets no sun in December at 40 N");
+    assert!(
+        east.mean > 3.5 && east.mean < 5.5 && west.mean > 3.5 && west.mean < 5.5,
+        "east / west: about half a day each: {} {}",
+        east.mean,
+        west.mean
+    );
+    assert!((east.mean - west.mean).abs() < 0.6, "east and west differ a little");
+    let g = &winter.ground;
+    let at = |x: f64, y: f64| -> f64 {
+        let i = ((x - g.x0) / g.cell).floor() as usize;
+        let j = ((y - g.y0) / g.cell).floor() as usize;
+        g.hours[j * g.nx + i]
+    };
+    assert_eq!(at(1015.0, 2010.0), -1.0, "a cell under the mass is masked");
+    assert!(at(1015.0, 2060.0) < winter.daylight - 1.0, "north of the block 40 ft off: in its shadow");
+    near(at(1015.0, 1950.0), winter.daylight, 0.01, "south of it, in the open: the whole day");
+    near(g.max, winter.daylight, 0.01, "no cell has more than the day");
+    // a season: the mean of two days is the mean of their results
+    let day2 = vec![("2026-03-20".to_string(), -7.0)];
+    let d2 = sun_hours(&[m.clone()], None, 40.0, -105.0, &day2, 15.0, Some(4.0), Some(90.0), None).expect("the second day");
+    let both_days = vec![("2026-12-21".to_string(), -7.0), ("2026-03-20".to_string(), -7.0)];
+    let both = sun_hours(&[m.clone()], None, 40.0, -105.0, &both_days, 15.0, Some(4.0), Some(90.0), None).expect("the season");
+    let mut worst = 0.0f64;
+    for k in 0..both.ground.hours.len() {
+        let mean = (winter.ground.hours[k] + d2.ground.hours[k]) / 2.0;
+        worst = worst.max((both.ground.hours[k] - mean).abs());
+    }
+    assert!(worst < 1e-5, "a two-day season is the mean of the two single days: {worst}");
+    near(both.daylight, (winter.daylight + d2.daylight) / 2.0, 1e-9, "the mean day length");
+    // mergeResults: the same weighting
+    let merged = merge_results(&[winter.clone(), d2.clone()]).expect("merged");
+    assert_eq!(merged.days, 2);
+    let mut worst = 0.0f64;
+    for k in 0..merged.ground.hours.len() {
+        worst = worst.max((merged.ground.hours[k] - both.ground.hours[k]).abs());
+    }
+    assert!(worst < 1e-9, "merge equals the two-day run: {worst}");
+    near(merged.daylight, both.daylight, 1e-9, "and its day length");
+    // the equator at an equinox: twelve hours and a little
+    let mut eq_mass = m.clone();
+    eq_mass["floors"] = json!(1);
+    let eq_days = vec![("2026-03-20".to_string(), -5.0)];
+    let eq = sun_hours(&[eq_mass], None, 0.0, -78.0, &eq_days, 15.0, Some(8.0), Some(60.0), None).expect("the equator");
+    near(eq.daylight, 12.1, 0.3, "the equator at the March equinox: 12 and a little");
+    // sloping ground: a south-facing rise shades the south wall
+    let t = terrain_raster(|_x, y| if y < 1990.0 { (1990.0 - y) * 0.6 } else { 0.0 }, 900.0, 1800.0, 1150.0, 2200.0, 4.0);
+    let hill = sun_hours(&[m.clone()], Some(&t), 40.0, -105.0, &day, 15.0, Some(4.0), Some(60.0), None).expect("the hill");
+    let south_h = hill.facades.iter().find(|f| (facing(f) - 180.0).abs() < 1.0).expect("the south wall");
+    assert!(south_h.mean < south.mean - 1.0, "the hill takes hours off the south wall: {} vs {}", south_h.mean, south.mean);
+    // the CSVs
+    let csv = facade_csv(&winter);
+    assert_eq!(csv.split('\n').next().unwrap(), "mass,wall,facing_deg,floor,sun_hours_per_day");
+    assert_eq!(csv.trim().split('\n').count(), 1 + 4 * 3, "header + 4 walls x 3 floors");
+    let gcsv = ground_csv(&winter);
+    assert_eq!(gcsv.split('\n').next().unwrap(), "x,y,sun_hours_per_day");
+    assert!(gcsv.trim().split('\n').count() > 100, "header and a row per cell outside the mass");
+    let fake = SunResult {
+        facades: vec![Facade {
+            mass: "m".into(),
+            name: "=cmd()".into(),
+            edge: 0,
+            normal: 0.0,
+            nx: 0.0,
+            ny: 0.0,
+            length: 1.0,
+            floors: vec![1.0],
+            mean: 1.0,
+            points: vec![],
+        }],
+        ..SunResult::default()
+    };
+    assert!(facade_csv(&fake).contains("'=cmd()"), "a CSV cell starting with = is escaped");
+    // no masses is the no_masses error
+    assert_eq!(sun_hours(&[], None, 0.0, 0.0, &day, 15.0, None, None, None).unwrap_err(), "no_masses");
 }
