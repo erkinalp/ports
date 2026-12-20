@@ -3885,6 +3885,24 @@ baseline is listed here.
   points with the first and last positions; the `pc.empty` error and the unported LAS / E57 errors — against the Node
   oracle). Open: `scanLas` and the LAS / LAZ reader (las.js), the E57 loader (loadE57), the point-table Worker
   mechanics, the point UIs.
+- **LAS / LAZ cloud info and load (FP14.civilcraft.119).** New `cc_io_civil::cloud_las` (the bridge lives in io-civil so the
+  tree keeps one LAS reader, `io_civil::las`, and the dependency stays io-civil → cc-civil): `color_at` (the point
+  formats carrying RGB and their record offsets: 2→20, 3/5→28, 7/8/10→30); `las_info` (`lasInfo`: the 2000 MB limit
+  with `pc.too_big`, the 1024 MB LAZ limit with `pc.laz_too_big`, the header read leniently, kind `las` / `laz`, the
+  count (compressed: point count; raw: available), the bounds, the format and version, `color` from the format,
+  intensity and classes always true, `crs`, `code`, `crsNote`, `unit` (a degree system leaves it null and adds the
+  `pc.degrees` note), `zUnit` (the header's, else the unit), the notes, the header JSON as `las` and `columns` null);
+  `scan_las` (`scanLas` on `las::scan_records`: pointcloud.js's `recordDecoder` — scaled int32 x y z, class at byte 16
+  for formats 6+ or byte 15 & 31, intensity uint16 at 12, RGB uint16 at the format's offset when the record is long
+  enough, the class counts and the bounds for every point, the keeper's keep rate) and `load_cloud_any` (`loadCloud`
+  for every kind: the budget clamp 1000..20,000,000, the keeper flags, the class counts, `pc.empty`, `finish` for
+  LAS / LAZ; the other kinds delegate to `cc_civil::pointcloud::load_cloud`). 1 more test
+  (`apps/civilcraft/io-civil/tests/cloud_las.rs`: a LAS 1.2 point-format-3 file built in the test with scale / offset,
+  three points (one class 2 / intensity 100 / 16-bit colours 1000 2000 3000, one class 6, one class 9), the info
+  object compared with the Node oracle field by field, the whole load (origin [99, 200, 0], the float32 offsets, the
+  colours shifted by 8, the intensities, the classes, the class counts), and the unported E57 refusal). Open: a LAZ
+  (compressed) fixture test — the decoder is `io_civil::las`'s (the laz crate), unchanged here; `loadE57`; the
+  point-table Worker mechanics; the point UIs.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
