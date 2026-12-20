@@ -2355,6 +2355,9 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   problem ids, found hashes, more notes, summary) and `cc_detail::ids_session` ports `ids/session.js` (`IdsSession`:
   use/load/clear, run with an IfcSource provider and ifcError, summary, view). 1 node-oracle test. Open: the
   `IfcFile` → `IfcSource` adapter and the IDS dialog/Problems-source wiring.
+- **D105, IFC file → IDS source adapter (FP14.detailcraft.104).** `cc_io_detail::ids_source::IfcSourceFile` views
+  `cc-io-ifc::IfcFile` through `cc_detail::ids_access::IfcSource` (no lock change: io-detail already depends on both).
+  Tested on a real STEP file through the access model and `checkIds`. Open: IDS dialog / Problems-source UI wiring.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

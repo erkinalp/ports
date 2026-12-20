@@ -22,6 +22,7 @@
 #![allow(clippy::cast_precision_loss, clippy::type_complexity, clippy::too_many_arguments, clippy::too_many_lines)]
 
 pub mod dwgout;
+pub mod ids_source;
 pub mod ifc_import;
 pub mod ifc_out;
 pub mod nc1;
