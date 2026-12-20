@@ -4374,6 +4374,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   harness drive them. 6 tests port the JS test's massing and zoning sections.
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.116`: erection picks (weight, centre of gravity, boxes per assembly), the supports/sequence (phases, tiers, type rank, cycle fallback) and the crane plan (radius, capacity, util, hook, travel/time, statuses, issues, summary).
 - `FP14.detailcraft.115`: framing constants (MATERIALS, TIMBER_DENSITY).
 - `FP14.detailcraft.114`: erection problems list and movie data.
 - `FP14.detailcraft.113`: RC adapter tail: roleText, looseGroups, checkText, rcProblems.

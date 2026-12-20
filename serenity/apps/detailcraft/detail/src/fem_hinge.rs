@@ -8,7 +8,7 @@
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss
 )]
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 #[derive(Clone, Debug)]
 pub struct Rects {

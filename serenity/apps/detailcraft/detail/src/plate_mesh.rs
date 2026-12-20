@@ -18,7 +18,7 @@
 )]
 
 use crate::js::{atan2, cos, hypot, max, min, num_to_string, round, sin, to_number};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
@@ -40,11 +40,7 @@ fn num(v: &Value, k: &str, d: f64) -> f64 {
         None => d,
         Some(x) => {
             let n = to_number(x);
-            if n.is_nan() {
-                d
-            } else {
-                n
-            }
+            if n.is_nan() { d } else { n }
         }
     }
 }
@@ -137,11 +133,7 @@ fn clean_loop(loop_in: &Value) -> Option<Vec<[f64; 2]>> {
             s.push(p);
         }
     }
-    if s.len() >= 3 && area2(&s).abs() > 1e-6 {
-        Some(ccw(s))
-    } else {
-        None
-    }
+    if s.len() >= 3 && area2(&s).abs() > 1e-6 { Some(ccw(s)) } else { None }
 }
 
 /// The turn (radians) that makes every edge run along u or v, or None.

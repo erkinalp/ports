@@ -2392,6 +2392,15 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `movie_data`. 1 node-oracle test. Open: `picks`/`sequence`/`plan` and the erection UI panels.
 - **D116, framing constants (FP14.detailcraft.115).** `framing::materials`/`timber_density`. 1 test. Open: `panelPage`
   (A3 portrait/landscape shop-sheet page items, oracle captured), `panelsPdf`, framing UI.
+- **D117, erection picks/sequence/plan (FP14.detailcraft.116).** `cc_detail::erection` gains `picks` (assemblies by
+  `asmOf` with their part boxes, weight and weight-weighted cg), the dependency sets (`supports`: endplate/sheartab wait
+  for the column, gusset for its support, splice/mitre for the lower or first named end), `sequence` (phases, storey
+  tier, type rank, cg, id ordering; a pick waits for its supports, a support loop falls back to the lowest) and `plan`
+  (only cranes with a chart, the farther chart row, `deductKg`, hook height, straight lift and carry time, free/finish
+  with ready times, statuses out/over/high/hook/ok, `erect.loose` and `erect.*` issues, the phase/order `early` flag,
+  summary with heaviest/tightest and the assumptions). 1 node-oracle test (whole plans equal against the JS module for
+  a 6-member model: default two-crane, stressed small-crane, low-hook and no-crane setups; fixture
+  `apps/detailcraft/detail/tests/data/erection_plan_oracle.json`). Open: the erection UI panels and the command wiring.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
