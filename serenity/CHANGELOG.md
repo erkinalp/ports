@@ -4,6 +4,31 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 150
+
+- `FP14.modelcraft.150`: **Lights** (0.7 RN.3; RENDER-SPEC § 5.2, § 5.3, § 6.5, § 6.8): `cc_m3d::pt_lights` ports
+  `render/pt-lights.js` — `Lights::new(header, ldat, materials)` reads the header words and `ldat` records, meta,
+  the light-tree nodes (as `pt_lighttree::Node`), the frames about each light's axis (SUN: direction; others: rec
+  8..10, pole fallback) and the map frame turned by `ENV_ROT`; `env_pixel` (θ from up, φ from e1 toward e2),
+  `env` (kind 1: map texel × `ENV_SCALE`; else the gradient (hor + (zen − hor)·z^0.6) / (hor + (gnd − hor)·(−z)^0.4)
+  × envI), `env_global_pdf` (1/(4π) or marginal × conditional × MW·MH / (2π² sin θ)), `env_global_sample` (uniform
+  sphere or CDF binary search + fractional cell), `portal_pdf` (ray through each portal rectangle → t²/(A|dn|),
+  averaged over portals), `env_pdf` (half global + half portal when portals exist), `env_sample` (portal half when
+  `uRest < 0.5`), `pick` (sky share, sun share, then the tree by `importance` walking with u rescaled and clamped at
+  0.99999994; the shared pick object keeps u on an early return as JS does), `pick_prob` (image bits/depth walk),
+  `spot_fall` (smoothstep between `c0` and `cos(acos(c0)(1 − rec15))`), `ies_mul` (`grid_lookup` over the 64 × 32
+  profile in the F1/F2 frame), `sample` (SUN cone with radiance E/Ω, AREA/DISC/TRI/TRI2 by area with the emission
+  of `pt_bsdf::emitted` for emissive triangles, POINT/SPOT by the cone the sphere subtends with the disc distance and
+  spot × IES factor), `pdf` per kind, `lamp_hit` (the tree as a ray BVH: slab test, sphere lamps, one-sided
+  area/disc rectangles, stack of 64), `factor`, `emit` (RN.7 caustic particles: sun disc around the scene centre ×
+  1.05 R, sphere lamp cone/IES with α = Le π r² f ω, surface cosine-weighted about the emitting side with the TRI2
+  side pick, α = em π A (×2 for TRI2)) and `group_of` (meta word 3). Canonical-JSON JS-oracle test `pt_lights`
+  (two packed light sets built by `pt-pack.js` `buildLights` — a map sky with rotation and scale, one portal, an
+  IES profile, SUN/POINT/SPOT/AREA/DISC/TRI/TRI2/ENV, and a gradient sky with one point lamp and no sun — with the
+  material params and emitted radiance from `pt-bsdf.js`; all light records, groups, factor, pick on 10 u values at
+  2 points, pickProb for every light, env, envPdf, sample over 5 u triples, pdf over 5 directions × 3 distances,
+  lampHit on 12 rays, emit on 4 u tuples per light). Passing. Open: `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 149
 
 - `FP14.modelcraft.149`: **Denoiser** (0.7 RN.5): `cc_m3d::pt_denoise` ports `render/pt-denoise.js` (the CPU path and

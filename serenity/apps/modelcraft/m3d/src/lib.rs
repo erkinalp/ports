@@ -102,6 +102,7 @@ pub mod pt_caustic;
 pub mod pt_denoise;
 pub mod pt_ggx;
 pub mod pt_ies;
+pub mod pt_lights;
 pub mod pt_lighttree;
 pub mod pt_mix;
 pub mod pt_post;
