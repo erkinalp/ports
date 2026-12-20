@@ -106,6 +106,7 @@ pub mod pt_sampler;
 pub mod pt_sky;
 pub mod pt_spec;
 pub mod pt_tables;
+pub mod pt_volume;
 pub mod report;
 pub mod scale_factors;
 pub mod script;

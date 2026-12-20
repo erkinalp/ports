@@ -4,6 +4,24 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 147
+
+- `FP14.modelcraft.147`: **Participating media** (0.7 RN.7; RENDER-SPEC § 3.1, § 6.9): `cc_m3d::pt_volume` ports
+  `render/pt-volume.js` — `VOL` (MAX_GRIDS 4, HEAD 16, REC 32, MAX_VOXELS, DIM0, SHADOW_DIM0, STRIDE, MAX_DRAWS
+  2048, FOG/MEDIA/CAUSTIC flags), `fog_sigma` / `visibility_of` (3.912 / V), `hg_phase`, `hg_sample_cos`, `place_box`
+  (the frame about `up`, yaw, world → object rows, size), `FogSpec`/`GridSpec`, `VolBlock` (32-bit words carrying f32
+  floats and raw u32 ints as § 6.9 lays them out), `pack_volumes` (grid filter and 4 cap, voxels cap →
+  volume_too_big, flags, fog words, up, caustic offset and data, per-grid rows/counts/offset/albedo/g and data floored
+  at 0 with its max, scale, max), `Media` (`Media::new`, `grids`, `fog`, trilinear cell-centred `rho`, `to_obj`,
+  `sig_grid`, `gather` for the fog plane and each box with insertion-sorted breakpoints, `event` delta tracking with
+  component pick among fog and grids under MAX_DRAWS, `transmit` = fog exact + ratio tracking, `sigma_at`),
+  `CcvolError`/`Ccvol`, `write_ccvol`, `read_ccvol` (CCVL magic, version, dtype 0/1, nx/ny/nz, ρmax, voxel cap →
+  too_big, length mismatch → damaged, non-finite floats → 0), `cloud_grid` and `plume_grid` (h3 hash, vnoise, fbm,
+  normalise). Canonical-JSON JS-oracle test `pt_volume` (VOL, fogSigma, hg and hgSmall, five placeBox boxes, eleven
+  packVolumes cases including caustic, filtering and volume_too_big, six media cases with sigmaAt, eight rays × seeds
+  for event and transmit, ccvol write/read plus twelve refused files, cloud and plume grids at 8/5/12). Passing.
+  Open: `pt-caustic`, `pt-lights`, `pt-denoise`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 146
 
 - `FP14.modelcraft.146`: **Light mixing and render elements** (0.7 RN.6; RENDER-SPEC § 7): `cc_m3d::pt_mix` ports
