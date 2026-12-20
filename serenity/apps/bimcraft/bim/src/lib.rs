@@ -118,6 +118,7 @@ pub mod pipe_tables;
 pub mod props;
 pub mod pv_string;
 pub mod pv_sun;
+pub mod pv_yield;
 pub mod qto;
 pub mod res_elec;
 pub mod snap_core;
