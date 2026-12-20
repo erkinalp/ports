@@ -59,6 +59,7 @@ pub mod mesh;
 pub mod mesh_lasso;
 pub mod mesh_modifiers;
 pub mod mesh_ops;
+pub mod mesh_pattern;
 pub mod mesh_primitives;
 pub mod mesh_reduce;
 pub mod mesh_relief;

@@ -4,6 +4,21 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 118
+
+- `FP14.modelcraft.118`: **Pattern modifier** (0.14 MW.300): new `cc_m3d::mesh_pattern` ports `mesh/pattern-skin.js` —
+  `PATTERN_KINDS`, `FACE_LIMIT`/`JOIN_LIMIT`, `faces_of`, `merge_flat` (coplanar neighbours merged when the border is
+  one simple loop), `dual_of` (a point per face, a cell per interior vertex), `estimate` and `pattern` (wireframe
+  round/square struts with joints, outline and coplanar merge; perforated and honeycomb skins with the hole cut and
+  thickness inward, optional dual; balls with optional struts; the piece join through `gridbin::BoolOps`, the
+  `pattern_pieces`/`pattern_join_failed` notes, face-limit and sliver handling). JS-oracle test `mesh_pattern`
+  (wire_round 256/432/648 area 1.904301988 volume 0.019979490, wire_square 160/240/360 area 2.73 volume 0.033375,
+  wire_outline, balls 112/192/288 area 0.126462732 volume 0.001330215, balls+struts, perforated, perforated dual,
+  honeycomb 64/144/216 area 3.476361036 volume 0.023381306, honeycomb dual, perforated/honeycomb grid open edges,
+  pieces note over JOIN_LIMIT). Also fixes `cc_m3d::earcut` to queue each hole from its leftmost node
+  (`queue.push(getLeftmost(list))`), matching `app/earcut.js` so holes are bridged in the right order. Passing. Open:
+  applyMod/evaluate; then sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading, remesh.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 117
 
 - `FP14.modelcraft.117`: **Relief modifier maths** (0.14 MW.130): new `cc_m3d::mesh_relief` ports `mesh/relief.js` —
