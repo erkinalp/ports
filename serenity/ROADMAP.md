@@ -669,6 +669,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
   structure, architecture, documentation, scans, USD, UI) stays open and listed in the plan and `docs/gaps.md`.
 - 2026-12-14 FP14.bimcraft.56: MEP network router (`cc_bim::mep_route_network`; routeNetwork, tee placement, main pieces/flows, branches, sliceLine/selfOverlaps); cc-bim --lib 133 tests green.
 - 2026-12-17 FP14.bimcraft.57: MEP reroute planner (`cc_bim::mep_reroute`; networkOf/openEnds, planReroute variants, fixed ends/sizes/items/drop, layout callback); cc-bim --lib 136 tests green.
+- 2026-12-20 FP14.civilcraft.107: C7 point cloud file types — cloud_types::CLOUD_READ / cloud_native / cloud_accept / cloud_signature / native_cloud / is_cloud_file; 1 more test.
 - 2026-12-20 FP14.civilcraft.106: C6 parking record cleaners — parking_apply::MAX_LOTS / clean_opts / clean_parking; 1 more test.
 - 2026-12-20 FP14.civilcraft.105: C6 parking scene items and schedule — parking::layer_defs / scene_items / schedule_rows / schedule_csv; 1 more test.
 - 2026-12-20 FP14.civilcraft.104: C6 parking drains and dish grading — parking::pick_drains / dish_grade; 1 more test.

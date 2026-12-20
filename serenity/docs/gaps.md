@@ -3726,6 +3726,14 @@ baseline is listed here.
   (`apps/civilcraft/civil/tests/parking_apply.rs`). Open: `compute_lot`, `build_lot` and `remove_lot` (they need the
   landscape writers — `clean_grading`, `clean_hardscape` / `hard_defaults`, `species_index` / `search`,
   `street_access`, `empty_landscape` — and the project id counter), the parking UI.
+- **Point cloud file types (FP14.civilcraft.107).** New `cc_civil::cloud_types` ports cloud-types.js: `CLOUD_READ` (las,
+  laz, xyz, pts, ply, pcd, ptx, e57), `cloud_native()` (the scanner formats rcp / rcs / fls / lgs / tzf / zfs with their
+  names), `cloud_accept()` (the `.las,.laz,…` list), `cloud_signature(head)` (LASF → las, ASTM-E57 → e57, ADOCT →
+  rcs), `native_cloud(name, head)` (the scanner format by extension else rcs by signature) and `is_cloud_file(name,
+  head)` (a readable extension, a scanner format or any signature); 1 more test
+  (`apps/civilcraft/civil/tests/cloud_types.rs`). Open: `pointcloud.js` (sniffing, info cards, text columns, loading,
+  colouring, plan grid, screen picking, summary), `e57.js`, `point-table.js`, `point-groups.js`, `point-create.js`,
+  `design-points.js`.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

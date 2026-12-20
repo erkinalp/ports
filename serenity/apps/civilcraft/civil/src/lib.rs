@@ -34,6 +34,7 @@
 pub mod alignment;
 pub mod civil_agent;
 pub mod clip;
+pub mod cloud_types;
 pub mod contour_smooth;
 pub mod corridor;
 pub mod corridor_objects;
