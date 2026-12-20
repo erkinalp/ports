@@ -59,6 +59,7 @@ pub mod daylight_setup;
 pub mod daylight_sky;
 pub mod digest;
 pub mod display_units;
+pub mod doc_docx;
 pub mod doc_permit_package;
 pub mod draw;
 pub mod elec_loads;
