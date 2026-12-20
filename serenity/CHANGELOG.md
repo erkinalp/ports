@@ -4495,6 +4495,11 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **What makes an assembly slow** (FP14.partcraft.66): `cc_part::asm_slow` ports `asm-slow.js` — the build-time and
+  triangle report over an assembly (`tris_of`, `slow_report`: per-part rows with shares, heavy rows, totals, and the
+  advice rules many-tris-many-copies / slow-build / detail-in-copies / loose-copies / joints-open / lightweight-off /
+  nothing), the plain text `table` and `csv` with the dash and percent formatting; compared with the JS under Node in
+  10 hashed cases (`tests/asm_slow_oracle.mjs`); 1 test.
 - **Hole sets: the light half** (FP14.partcraft.65): `cc_part::asm_holeset` ports `asm-holeset-read.js` — `hole_set_of`,
   `forget_hole_set`, `hole_set_drop` (the host takes its screws, a screw removed alone leaves the set, a repeated part's
   source takes its copies), `place_hole_sets`, `read_opts` and `read_hole_sets` (ids, seed, holes / face, off, opts,

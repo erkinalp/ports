@@ -3502,7 +3502,16 @@ baseline is listed here.
   it left the verbatim list; `remove_instance` removes the dropped ids recursively and `place_all` skips pattern / mirror /
   hole-set copies and calls `place_hole_sets_world`; checked against the JS under Node by `tests/asm_holeset_oracle.mjs`
   (10 FNV-1a hashes: sets, dropped count, marks, opts, `hole_set_of`, placed world, item / host / repeat-source drops and
-  forget); 2 tests; 144 cc-part tests. Open:
+  forget); 2 tests; 144 cc-part tests. FP14.partcraft.66: `cc_part::asm_slow` ports `asm-slow.js` — `tris_of` (the
+  kernel's recorded triangle count, else the mesh indices / 3, else null), `slow_report` (per-part rows: name, feature
+  count, build ms, triangles each and for every copy, imported, shares of the build time and of all triangles, the
+  first `HEAVY_ROWS` marked heavy, sorted by the larger share then `localeCompare` on the name; totals parts / copies /
+  triangles / buildMs / placeMs; the fixed advice rules `many-tris-many-copies`, `slow-build`, `detail-in-copies`
+  (the six `DETAIL_TYPES`), `loose-copies` (not held by a pattern), `joints-open` (problems without `free`),
+  `lightweight-off`, else `nothing`), `pct` and the plain `table` / `csv` (dash, one-place percent, quoted cells,
+  trailing newline; `MAX_TABLE_ROWS` 300); checked against the JS under Node by `tests/asm_slow_oracle.mjs`
+  (10 FNV-1a hashes: report, table, csv, custom dash, light, no builds, empty, trisOf, pct, constants); 1 test;
+  145 cc-part tests. Open:
   the pack worker op (`asm-pack-ops.js`) and the packing window, the other preserved
   blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
