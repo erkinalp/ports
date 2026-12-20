@@ -3,8 +3,8 @@
 
 use cc_civil::drive;
 use cc_civil::sunhours::{
-    Facade, Raster, SunResult, SunSamples, facade_csv, facade_summary, ground_csv, is_lit, make_world, merge_results, sample_raster,
-    sun_hours, sun_samples, terrain_raster, utc_offset_for,
+    Facade, Raster, SunResult, SunSamples, facade_csv, facade_summary, ground_csv, is_lit, make_world, merge_results, run_sun_hours,
+    sample_raster, sun_hours, sun_samples, terrain_raster, utc_offset_for,
 };
 use serde_json::{Value, json};
 
@@ -205,4 +205,33 @@ fn a_site_and_a_day() {
     assert!(facade_csv(&fake).contains("'=cmd()"), "a CSV cell starting with = is escaped");
     // no masses is the no_masses error
     assert_eq!(sun_hours(&[], None, 0.0, 0.0, &day, 15.0, None, None, None).unwrap_err(), "no_masses");
+}
+
+#[test]
+fn the_worker_split_matches_the_whole_run() {
+    let m = block();
+    let both_days = vec![("2026-12-21".to_string(), -7.0), ("2026-03-20".to_string(), -7.0), ("2026-06-21".to_string(), -7.0)];
+    let whole = sun_hours(&[m.clone()], None, 40.0, -105.0, &both_days, 15.0, Some(8.0), Some(60.0), None).expect("the whole run");
+    let split =
+        run_sun_hours(&[m.clone()], None, 40.0, -105.0, &both_days, 15.0, Some(8.0), Some(60.0), None, Some(2)).expect("the split run");
+    assert_eq!(split.days, whole.days, "all days counted");
+    near(split.daylight, whole.daylight, 1e-9, "the same mean day length");
+    let mut worst = 0.0f64;
+    for k in 0..whole.ground.hours.len() {
+        worst = worst.max((split.ground.hours[k] - whole.ground.hours[k]).abs());
+    }
+    assert_eq!(worst, 0.0, "every cell equal (the means are exact)");
+    for (a, b) in split.facades.iter().zip(whole.facades.iter()) {
+        assert!((a.mean - b.mean).abs() < 1e-9, "the same wall means");
+        for (p, q) in a.points.iter().zip(b.points.iter()) {
+            assert!((p.hours - q.hours).abs() < 1e-9, "the same wall points");
+        }
+    }
+    // one day or no workers runs whole; an error is the same error
+    let one = vec![("2026-12-21".to_string(), -7.0)];
+    let a = sun_hours(&[m.clone()], None, 40.0, -105.0, &one, 15.0, Some(8.0), Some(60.0), None).expect("one day");
+    let b = run_sun_hours(&[m.clone()], None, 40.0, -105.0, &one, 15.0, Some(8.0), Some(60.0), None, Some(4)).expect("one day split");
+    near(a.daylight, b.daylight, 1e-12, "one day is one job");
+    let bad = vec![("nope".to_string(), -7.0), ("2026-03-20".to_string(), -7.0)];
+    assert_eq!(run_sun_hours(&[m], None, 40.0, -105.0, &bad, 15.0, Some(8.0), Some(60.0), None, Some(2)).unwrap_err(), "bad_date");
 }

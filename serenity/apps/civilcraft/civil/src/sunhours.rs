@@ -725,3 +725,41 @@ pub fn ground_csv(r: &SunResult) -> String {
     }
     out
 }
+
+/// `runSunHours(input, { workers })` (sunhours-run.js): the days are dealt round-robin to up to `workers` jobs (default
+/// one less than the cores, at most 4, at least 1; one day is one job), each runs `sun_hours` over its days and
+/// `merge_results` puts the means together. Without a split (one day or no worker) it runs whole.
+#[allow(clippy::too_many_arguments)]
+pub fn run_sun_hours(
+    masses: &[Value],
+    terrain: Option<&Raster>,
+    lat: f64,
+    lon: f64,
+    days: &[(String, f64)],
+    step_min: f64,
+    cell: Option<f64>,
+    margin: Option<f64>,
+    wall_step: Option<f64>,
+    workers: Option<usize>,
+) -> Result<SunResult, String> {
+    let hw = std::thread::available_parallelism().map_or(2, |n| n.get());
+    let want = workers.unwrap_or(hw.saturating_sub(1).max(1));
+    let n = want.min(4).min(days.len());
+    if n == 0 || days.len() < 2 {
+        return sun_hours(masses, terrain, lat, lon, days, step_min, cell, margin, wall_step);
+    }
+    let mut chunks: Vec<Vec<(String, f64)>> = vec![Vec::new(); n];
+    for (i, d) in days.iter().enumerate() {
+        if let Some(c) = chunks.get_mut(i % n) {
+            c.push(d.clone());
+        }
+    }
+    let mut parts: Vec<SunResult> = Vec::new();
+    for c in &chunks {
+        if c.is_empty() {
+            continue;
+        }
+        parts.push(sun_hours(masses, terrain, lat, lon, c, step_min, cell, margin, wall_step)?);
+    }
+    merge_results(&parts).ok_or_else(|| "no_masses".to_string())
+}

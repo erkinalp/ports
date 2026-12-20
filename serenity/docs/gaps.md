@@ -3522,6 +3522,13 @@ baseline is listed here.
   `merge_results`, the equator equinox, the hill shading the south wall, the CSV headers / row counts and the `=`
   cell escaping, `no_masses`). Open: the named-zone lookup (not ported: `utc_offset_for` takes typed offsets only),
   `sunhours-run` workers, the solar arrays (`solar.js`, `solar-state.js`, `solar-run.js`), the UI panel and 3D mesh.
+- **Sun hours worker split (FP14.civilcraft.81).** `cc_civil::sunhours::run_sun_hours` ports `sunhours-run.js`'s pure
+  split: the days dealt round-robin to `n = min(workers ?? cores − 1, 4, days.len())` jobs (one day is one job), each
+  chunk run through `sun_hours` and the parts combined with `merge_results`; one day or no split runs whole; an error in
+  any chunk propagates. The Rust port runs the chunks sequentially (no browser Worker / thread pool here); a test in
+  `apps/civilcraft/civil/tests/sunhours.rs` checks a two-way split over three days equals the whole run (every cell, the
+  daylight, every wall mean and point), one day as one job, and the `bad_date` error. Open: the named-zone lookup,
+  the solar arrays (`solar.js`, `solar-state.js`, `solar-run.js`), the UI panel and 3D mesh.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
