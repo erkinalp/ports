@@ -1040,3 +1040,175 @@ pub fn layout(boundary: Option<&Value>, opts: Option<&Value>) -> Value {
     }
     make(&stalls_out, &aisles_out, &access_out, &islands_out, &counts, &area, &orientation, &problems, &notes)
 }
+
+// ------------------------------------------------------------------ drains and the graded dish (parking.js)
+/// `pickDrains(layout, boundary, spacing)`: drains on the aisle centre lines, one per `spacing` of flow path (the
+/// aisle's two ends and evenly spaced points between, then thinned so none is closer than `spacing`); the boundary's
+/// centroid when there are no aisles.
+pub fn pick_drains(lay: &Value, boundary: &Value, spacing: f64) -> Vec<Value> {
+    let mut pts: Vec<P> = Vec::new();
+    for a in crate::js::arr(lay.get("aisles")) {
+        let getp = |k: &str| -> P {
+            let p = a.get(k);
+            (p.and_then(|x| x.get("x")).and_then(Value::as_f64).unwrap_or(f64::NAN), p.and_then(|x| x.get("y")).and_then(Value::as_f64).unwrap_or(f64::NAN))
+        };
+        let fa = getp("from");
+        let tb = getp("to");
+        let l = crate::js::hypot(tb.0 - fa.0, tb.1 - fa.1);
+        let n_raw = max(1.0, (l / (spacing / 2.0)).ceil());
+        let n = if n_raw.is_finite() { n_raw } else { 1.0 };
+        let mut k = 0i64;
+        while (k as f64) <= n {
+            let kf = k as f64;
+            pts.push((fa.0 + ((tb.0 - fa.0) * kf) / n, fa.1 + ((tb.1 - fa.1) * kf) / n));
+            k += 1;
+        }
+    }
+    if pts.is_empty() {
+        let b = parse_pts(Some(boundary));
+        let c = centroid(&b);
+        return vec![json!({ "x": jnum(c.0), "y": jnum(c.1) })];
+    }
+    let mut out: Vec<Value> = Vec::new();
+    let mut kept: Vec<P> = Vec::new();
+    for p in pts {
+        if !kept.iter().any(|q| crate::js::hypot(q.0 - p.0, q.1 - p.1) < spacing) {
+            kept.push(p);
+            out.push(json!({ "x": jnum(p.0), "y": jnum(p.1) }));
+        }
+    }
+    out
+}
+
+/// `dishGrade(boundary, drains, { zAt, fallPct, step, units, edgeTol, maxSpots, maxFallPct })`: the surface rises from
+/// each drain at `fallPct` so every point falls to its nearest drain; `z0` balances the mean new surface against the
+/// ground (`zAt(x, y)`, None when there is no ground), `cut` and `fill` are grid estimates, `edgeStep` the worst step
+/// at the outline; `fallPct` is echoed.
+pub fn dish_grade(
+    boundary: &Value,
+    drains: &Value,
+    z_at: Option<&dyn Fn(f64, f64) -> f64>,
+    opts: Option<&Value>,
+) -> Value {
+    let o = opts.filter(|v| v.is_object());
+    let units = if o.and_then(|x| x.get("units")).and_then(Value::as_str) == Some("m") { "m" } else { "ft" };
+    let fall_pct = o.and_then(|x| x.get("fallPct")).and_then(Value::as_f64).unwrap_or(1.5);
+    let max_spots = o.and_then(|x| x.get("maxSpots")).and_then(Value::as_f64).unwrap_or(2500.0);
+    let b: Vec<P> = parse_pts(Some(boundary)).into_iter().filter(|p| p.0.is_finite() && p.1.is_finite()).collect();
+    let dr: Vec<P> = parse_pts(Some(drains));
+    let make = |spots: &[Value], z0: Value, cut: f64, fill: f64, edge: f64, problems: &[Value]| {
+        json!({ "spots": spots, "z0": z0, "fallPct": jnum(fall_pct), "cut": jnum(cut), "fill": jnum(fill), "edgeStep": jnum(edge), "problems": problems })
+    };
+    if dr.is_empty() || b.len() < 3 {
+        return make(&[], Value::Null, 0.0, 0.0, 0.0, &[json!({ "code": "nodrain" })]);
+    }
+    let s = fall_pct / 100.0;
+    let area = poly_area(&b);
+    let step_in = match o.and_then(|x| x.get("step")) {
+        Some(v) if truthy(Some(v)) => to_number(v),
+        _ => {
+            if units == "m" {
+                3.0
+            } else {
+                10.0
+            }
+        }
+    };
+    let st = max(step_in, (area / max_spots).sqrt());
+    let dmin = |x: f64, y: f64| -> f64 {
+        let mut m = f64::INFINITY;
+        for d in &dr {
+            m = min(m, crate::js::hypot(x - d.0, y - d.1));
+        }
+        m
+    };
+    let zg = |x: f64, y: f64| -> Option<f64> { z_at.map(|f| f(x, y)).filter(|z| z.is_finite()) };
+    let (mut min_x, mut max_x, mut min_y, mut max_y) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+    for p in &b {
+        min_x = min(min_x, p.0);
+        max_x = max(max_x, p.0);
+        min_y = min(min_y, p.1);
+        max_y = max(max_y, p.1);
+    }
+    let mut pts: Vec<P> = Vec::new();
+    let mut x = min_x + st / 2.0;
+    let mut guard = 0usize;
+    while x <= max_x && guard < 4_000_000 {
+        let mut y = min_y + st / 2.0;
+        while y <= max_y && guard < 4_000_000 {
+            guard += 1;
+            if in_poly(x, y, &b) {
+                pts.push((x, y));
+            }
+            y += st;
+        }
+        x += st;
+    }
+    for d in &dr {
+        pts.push((d.0, d.1));
+    }
+    let cells: Vec<(f64, f64, Option<f64>, f64)> = pts.iter().map(|&(px, py)| (px, py, zg(px, py), dmin(px, py))).collect();
+    let known: Vec<&(f64, f64, Option<f64>, f64)> = cells.iter().filter(|c| c.2.is_some()).collect();
+    let mut problems: Vec<Value> = Vec::new();
+    if z_at.is_none() || known.is_empty() {
+        problems.push(json!({ "code": "noground" }));
+    }
+    let mean_d = cells.iter().map(|c| c.3).sum::<f64>() / cells.len() as f64;
+    let mean_g = if known.is_empty() { 0.0 } else { known.iter().map(|c| c.2.unwrap_or(f64::NAN)).sum::<f64>() / known.len() as f64 };
+    let known_mean_d = if known.is_empty() { mean_d } else { known.iter().map(|c| c.3).sum::<f64>() / known.len() as f64 };
+    let z0v = mean_g - s * known_mean_d;
+    let cell_a = st * st;
+    let (mut cut, mut fill) = (0.0, 0.0);
+    let mut spots: Vec<Value> = Vec::with_capacity(cells.len());
+    for c in &cells {
+        let z = z0v + s * c.3;
+        if let Some(g) = c.2
+            && !dr.iter().any(|d| d.0 == c.0 && d.1 == c.1)
+        {
+            if g > z {
+                cut += (g - z) * cell_a;
+            } else {
+                fill += (z - g) * cell_a;
+            }
+        }
+        spots.push(json!({ "x": jnum(c.0), "y": jnum(c.1), "z": jnum(z) }));
+    }
+    let mut worst = 0.0f64;
+    for i in 0..b.len() {
+        let a = b[i];
+        let bb = b[(i + 1) % b.len()];
+        let n = max(1.0, (crate::js::hypot(bb.0 - a.0, bb.1 - a.1) / st).ceil());
+        let mut k = 0i64;
+        while (k as f64) < n {
+            let kf = k as f64;
+            let px = a.0 + ((bb.0 - a.0) * kf) / n;
+            let py = a.1 + ((bb.1 - a.1) * kf) / n;
+            if let Some(g) = zg(px, py) {
+                worst = max(worst, (z0v + s * dmin(px, py) - g).abs());
+            }
+            k += 1;
+        }
+    }
+    let tol = match o.and_then(|x| x.get("edgeTol")).filter(|v| !v.is_null()).and_then(Value::as_f64) {
+        Some(v) => v,
+        None => {
+            if units == "m" {
+                0.3
+            } else {
+                1.0
+            }
+        }
+    };
+    if z_at.is_some() && worst > tol {
+        problems.push(json!({ "code": "edgestep", "step": jnum(worst), "tol": jnum(tol) }));
+    }
+    if let Some(mf) = o.and_then(|x| x.get("maxFallPct")).filter(|v| !v.is_null()).and_then(Value::as_f64)
+        && fall_pct > mf + 1e-9
+    {
+        problems.push(json!({ "code": "fall.steep", "have": jnum(fall_pct), "limit": jnum(mf) }));
+    }
+    if fall_pct < 0.5 {
+        problems.push(json!({ "code": "fall.flat", "have": jnum(fall_pct) }));
+    }
+    make(&spots, jnum(z0v), cut, fill, worst, &problems)
+}

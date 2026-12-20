@@ -1,7 +1,7 @@
 //! parking.js (0.10 SU.1815): the default stall / aisle sizes by region and angle, the US / custom and converted
 //! regional tables, the accessible-space count, the van count and the polygon area.
 
-use cc_civil::parking::{accessible_count, defaults, layout, poly_area, region_ids, region_of, tables, van_count, ANGLES, FT};
+use cc_civil::parking::{accessible_count, defaults, dish_grade, layout, pick_drains, poly_area, region_ids, region_of, tables, van_count, ANGLES, FT};
 use serde_json::{Value, json};
 
 fn near(a: f64, b: f64, tol: f64, m: &str) {
@@ -306,4 +306,120 @@ fn the_layout_places_the_stalls_aisles_and_islands() {
     assert_eq!(r10["problems"], json!([]));
     near(r10["area"]["stalls"].as_f64().unwrap(), 2479.995_039_999_999, 1e-6, "uk stall area");
     near(r10["area"]["perStall"].as_f64().unwrap(), 300.0, 1e-9, "uk per stall");
+}
+
+#[test]
+fn the_drains_and_the_dish_grade() {
+    let b = rect(100.0, 60.0);
+    let lay = layout(Some(&b), None);
+    // one drain at the aisle's start when the flow path is shorter than the spacing
+    let d1 = pick_drains(&lay, &b, 100.0);
+    assert_eq!(d1.len(), 1);
+    assert_eq!(d1[0]["x"].as_f64(), Some(0.0));
+    assert_eq!(d1[0]["y"].as_f64(), Some(30.0));
+    // a 30 ft spacing: both aisle ends and the middle, thinned to 3 (0, 42.43, 84.86)
+    let d2 = pick_drains(&lay, &b, 30.0);
+    assert_eq!(d2.len(), 3);
+    assert_eq!(d2[0]["x"].as_f64(), Some(0.0));
+    near(d2[1]["x"].as_f64().unwrap(), 42.428_571_428_571_43, 1e-9, "second drain");
+    near(d2[1]["y"].as_f64().unwrap(), 30.0, 1e-9, "on the centre line");
+    near(d2[2]["x"].as_f64().unwrap(), 84.857_142_857_142_86, 1e-9, "third drain");
+    // an angled lot: the aisle endpoints in world coordinates
+    let b3 = rect(120.0, 80.0);
+    let lay3 = layout(Some(&b3), Some(&json!({ "angle": 45, "traffic": "one" })));
+    let d3 = pick_drains(&lay3, &b3, 50.0);
+    assert_eq!(d3.len(), 4);
+    near(d3[0]["x"].as_f64().unwrap(), 94.408_116_907_963_22, 1e-6, "d3[0].x");
+    near(d3[0]["y"].as_f64().unwrap(), 0.0, 1e-9, "d3[0].y");
+    near(d3[1]["y"].as_f64().unwrap(), 50.911_688_245_431_42, 1e-6, "d3[1].y");
+    near(d3[2]["x"].as_f64().unwrap(), 43.224_350_723_889_66, 1e-6, "d3[2].x");
+    // no aisles: the boundary's centroid
+    let de = pick_drains(&json!({ "aisles": [] }), &b, 100.0);
+    assert_eq!(de.len(), 1);
+    assert_eq!(de[0]["x"].as_f64(), Some(50.0));
+    assert_eq!(de[0]["y"].as_f64(), Some(30.0));
+    // flat ground: the dish is centred on the ground's mean, cut and fill balance
+    let flat = |_x: f64, _y: f64| 100.0;
+    let g1 = dish_grade(&b, &Value::Array(d1.clone()), Some(&flat), None);
+    near(g1["z0"].as_f64().unwrap(), 99.203_425_077_146_28, 1e-9, "flat z0");
+    assert_eq!(g1["fallPct"].as_f64(), Some(1.5));
+    near(g1["cut"].as_f64().unwrap(), 994.133_248_916_577_4, 1e-6, "flat cut");
+    near(g1["fill"].as_f64().unwrap(), 1073.790_741_201_986_7, 1e-6, "flat fill");
+    near(g1["edgeStep"].as_f64().unwrap(), 0.796_574_922_853_722, 1e-9, "flat edge step");
+    assert_eq!(g1["problems"], json!([]));
+    let spots = g1["spots"].as_array().unwrap();
+    assert_eq!(spots.len(), 61);
+    near(spots[0]["x"].as_f64().unwrap(), 5.0, 1e-9, "first spot x");
+    near(spots[0]["y"].as_f64().unwrap(), 5.0, 1e-9, "first spot y");
+    near(spots[0]["z"].as_f64().unwrap(), 99.585_851_540_665_74, 1e-9, "first spot z");
+    let last = spots.last().unwrap();
+    assert_eq!(last["x"].as_f64(), Some(0.0));
+    assert_eq!(last["y"].as_f64(), Some(30.0));
+    near(last["z"].as_f64().unwrap(), 99.203_425_077_146_28, 1e-9, "the drain spot sits at z0");
+    // a sloped lot at 2 %: the edge step is above the 1 ft tolerance
+    let slope = |_x: f64, y: f64| 100.0 + y * 0.05;
+    let g2 = dish_grade(&b, &Value::Array(d1.clone()), Some(&slope), Some(&json!({ "fallPct": 2 })));
+    near(g2["z0"].as_f64().unwrap(), 100.437_900_102_861_69, 1e-9, "slope z0");
+    near(g2["cut"].as_f64().unwrap(), 2482.672_863_627_216, 1e-6, "slope cut");
+    near(g2["fill"].as_f64().unwrap(), 2588.882_853_341_009_6, 1e-6, "slope fill");
+    near(g2["edgeStep"].as_f64().unwrap(), 2.525_961_404_643_794_6, 1e-9, "slope edge step");
+    assert_eq!(g2["problems"].as_array().unwrap().len(), 1);
+    assert_eq!(g2["problems"][0]["code"], json!("edgestep"));
+    near(g2["problems"][0]["step"].as_f64().unwrap(), 2.525_961_404_643_794_6, 1e-9, "edgestep step");
+    assert_eq!(g2["problems"][0]["tol"].as_f64(), Some(1.0));
+    // a flat fall, a max fall and a 20 ft step: the grid is 5 x 3 + the drain, and both the steep and the flat fall complain
+    let g3 = dish_grade(&b, &Value::Array(d1.clone()), Some(&slope), Some(&json!({ "fallPct": 0.2, "maxFallPct": 1.0, "step": 20 })));
+    near(g3["z0"].as_f64().unwrap(), 101.399_433_903_983_32, 1e-9, "g3 z0");
+    near(g3["cut"].as_f64().unwrap(), 2027.999_999_999_997_3, 1e-6, "g3 cut");
+    near(g3["fill"].as_f64().unwrap(), 2068.226_438_406_68, 1e-6, "g3 fill");
+    near(g3["edgeStep"].as_f64().unwrap(), 1.608_240_034_161_539_7, 1e-9, "g3 edge step");
+    let c3: Vec<String> = g3["problems"].as_array().unwrap().iter().map(|p| p["code"].as_str().unwrap().to_string()).collect();
+    assert_eq!(c3, vec!["edgestep", "fall.flat"]);
+    let sp3 = g3["spots"].as_array().unwrap();
+    assert_eq!(sp3.len(), 16, "5 x 3 grid cells inside the lot plus the drain");
+    near(sp3[0]["x"].as_f64().unwrap(), 10.0, 1e-9, "g3 first spot x");
+    near(sp3[0]["y"].as_f64().unwrap(), 10.0, 1e-9, "g3 first spot y");
+    near(sp3[0]["z"].as_f64().unwrap(), 101.444_155_263_533_32, 1e-9, "g3 first spot z");
+    // no ground function: noground, z0 of the empty mean
+    let g4 = dish_grade(&b, &Value::Array(d1.clone()), None, None);
+    near(g4["z0"].as_f64().unwrap(), -0.796_574_922_853_727_9, 1e-9, "g4 z0");
+    assert_eq!(g4["cut"].as_f64(), Some(0.0));
+    assert_eq!(g4["fill"].as_f64(), Some(0.0));
+    assert_eq!(g4["edgeStep"].as_f64(), Some(0.0));
+    assert_eq!(g4["problems"], json!([{ "code": "noground" }]));
+    assert_eq!(g4["spots"].as_array().unwrap().len(), 61);
+    near(g4["spots"][0]["z"].as_f64().unwrap(), -0.414_148_459_334_269, 1e-9, "g4 first spot z");
+    // no drains / a boundary too short: nodrain with the default fall echoed
+    let g5 = dish_grade(&b, &json!([]), Some(&flat), None);
+    assert_eq!(g5["spots"], json!([]));
+    assert_eq!(g5["z0"], Value::Null);
+    assert_eq!(g5["fallPct"].as_f64(), Some(1.5));
+    assert_eq!(g5["problems"], json!([{ "code": "nodrain" }]));
+    let g6 = dish_grade(&json!([{ "x": 0, "y": 0 }]), &Value::Array(d1.clone()), Some(&flat), None);
+    assert_eq!(g6["problems"], json!([{ "code": "nodrain" }]));
+    // metric: the default step is 3 m and the edge tolerance 0.3 m
+    let bm = rect(30.0, 20.0);
+    let dm = json!([{ "x": 15, "y": 10 }]);
+    let g7 = dish_grade(&bm, &dm, Some(&flat), Some(&json!({ "units": "m" })));
+    near(g7["z0"].as_f64().unwrap(), 99.854_961_380_565_37, 1e-9, "metric z0");
+    near(g7["cut"].as_f64().unwrap(), 14.160_528_667_190_448, 1e-6, "metric cut");
+    near(g7["fill"].as_f64().unwrap(), 15.465_876_242_097_636, 1e-6, "metric fill");
+    near(g7["edgeStep"].as_f64().unwrap(), 0.125_377_726_225_167_4, 1e-9, "metric edge step");
+    assert_eq!(g7["problems"], json!([]));
+    let sp7 = g7["spots"].as_array().unwrap();
+    assert_eq!(sp7.len(), 71);
+    near(sp7[0]["x"].as_f64().unwrap(), 1.5, 1e-9, "metric first x");
+    near(sp7[0]["y"].as_f64().unwrap(), 1.5, 1e-9, "metric first y");
+    near(sp7[0]["z"].as_f64().unwrap(), 100.094_257_222_568_53, 1e-9, "metric first z");
+    near(sp7.last().unwrap()["z"].as_f64().unwrap(), 99.854_961_380_565_37, 1e-9, "metric drain z");
+    // a 4 m step in the ground across the lot: the metric tolerance 0.3 is broken
+    let step_g = |x: f64, _y: f64| 100.0 + if x > 15.0 { 2.0 } else { -2.0 };
+    let g8 = dish_grade(&bm, &dm, Some(&step_g), Some(&json!({ "units": "m" })));
+    near(g8["z0"].as_f64().unwrap(), 99.826_792_366_480_86, 1e-9, "g8 z0");
+    near(g8["cut"].as_f64().unwrap(), 638.220_565_649_167_5, 1e-6, "g8 cut");
+    near(g8["fill"].as_f64().unwrap(), 621.779_434_350_832_4, 1e-6, "g8 fill");
+    near(g8["edgeStep"].as_f64().unwrap(), 2.097_208_712_140_656, 1e-9, "g8 edge step");
+    assert_eq!(g8["problems"].as_array().unwrap().len(), 1);
+    assert_eq!(g8["problems"][0]["code"], json!("edgestep"));
+    assert_eq!(g8["problems"][0]["tol"].as_f64(), Some(0.3));
 }

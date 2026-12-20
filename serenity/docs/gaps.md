@@ -3699,6 +3699,16 @@ baseline is listed here.
   test (`apps/civilcraft/civil/tests/parking.rs`: a 100 x 60 ft lot, the metric lot, a 45° lot, an entrance with a
   maxRun cap, nofit / dims / boundary, a fixed orientation, a hole, the two-way note and the uk region). Open:
   `pick_drains`, `dish_grade`, `scene_items`, `schedule_rows` / `schedule_csv`, `parking-apply.js`, the parking UI.
+- **Parking drains and dish grading (FP14.civilcraft.104).** `cc_civil::parking` gains `pick_drains(lay, boundary, spacing)`
+  (points at both ends and every `spacing / 2` along each aisle centre line, thinned to nothing within `spacing`; the
+  boundary's centroid when there are no aisles) and `dish_grade(boundary, drains, zAt, opts)` (the grid at the typed
+  step or 3 m / 10 ft, never finer than sqrt(area / maxSpots), clipped to the outline plus the drains; the surface
+  `z0 + fallPct/100 · d` with `z0` so its mean over the cells equals the ground's mean, cut / fill on the grid cells,
+  the worst edge step with the tolerance 0.3 m / 1 ft, and the nodrain / noground / edgestep / fall.steep / fall.flat
+  problems); 1 more test (`apps/civilcraft/civil/tests/parking.rs`: the drain positions on a straight and an angled
+  aisle, the centroid fallback, flat and sloped dishes, cut / fill / edge step, the step and tolerance checks, the
+  metric default, and the refusals). Open: `scene_items`, `schedule_rows` / `schedule_csv`, `parking-apply.js`, the
+  parking UI.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
