@@ -40,6 +40,7 @@ pub mod carbon_panel;
 pub mod checks;
 pub mod clash;
 pub mod climate;
+pub mod climate_fwi;
 pub mod compare;
 pub mod curtains;
 pub mod curtains_model;
