@@ -3903,6 +3903,24 @@ baseline is listed here.
   colours shifted by 8, the intensities, the classes, the class counts), and the unported E57 refusal). Open: a LAZ
   (compressed) fixture test — the decoder is `io_civil::las`'s (the laz crate), unchanged here; `loadE57`; the
   point-table Worker mechanics; the point UIs.
+- **E57 cloud load (FP14.civilcraft.120).** New `cc_io_civil::cloud_e57` ports pointcloud.js `loadE57` in-process: `e57_note_key`
+  (`E57_NOTES`: scans → `pc.e57.scans`, invalid → `pc.e57.invalid`, images → `pc.e57.images`, intensity →
+  `pc.e57.intensity`), `load_e57` (`decode_e57_native` over the file bytes; the keeper filled with the kept points at
+  rate 1 and its colour / intensity flags; the bounds taken from the reader's own min / max; the info object updated
+  — count = points read, estimate false, color / intensity flags, `e57: { scans, images }`; the reader's notes mapped
+  to the catalog words with the n / count fills; a `coordinateMetadata` WKT named through `crate::crs::crs_from_prj`
+  — crs, code, crsNote after the catalog load — or the `pc.e57.crs` note when it is not recognized; `finish` with the
+  reader's count as read, so a short read or an invalid point shows the `pc.read_short` style notes from the reader)
+  and the failure messages: `too_many`, `empty` (`pc.empty`, the name filled), `load` (`pc.e57.load`; an unsupported
+  field type is reported as `load` with the detail `web-e57 is not mapped`, the fallback this build does not carry —
+  inferred from the JS's no-mapping path) and anything else `pc.e57.bad`, each with name, detail, count and the
+  6,000,000-point cap. `cloud_las::load_cloud_any` now sends the e57 kind here (the budget clamped first). 1 more test
+  (`apps/civilcraft/io-civil/tests/cloud_e57.rs`: a .e57 with Cartesian doubles, rgb, an invalid point, a float
+  intensity, a pose and a picture; a spherical .e57 with a 7-bit integer intensity; a bad file, an empty file and an
+  unknown field type; a coordinateMetadata PROJCS WKT naming EPSG:2277 (code / CRS / name, no note) and an
+  unrecognized LOCAL_CS WKT (`pc.e57.crs`) — the first two against the Node oracle via `loadCloud` with the `e57` lib
+  option). Open: the browser Worker and the web-e57 fallback of `readE57` (page-side), a compressed LAZ fixture
+  test, the point-table Worker mechanics, the point UIs.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

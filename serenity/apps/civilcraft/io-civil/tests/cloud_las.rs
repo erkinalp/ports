@@ -111,7 +111,8 @@ fn the_las_info_and_the_las_cloud_load() {
         &json!({ "2": 1, "6": 1, "9": 1 }),
         "the class counts",
     );
-    // the unported E57 kind is refused with its message
-    let e57 = json!({ "kind": "e57", "count": 10 });
-    assert!(load_cloud_any(&file, &e57, 100.0).expect_err("e57").contains("loadE57"));
+    // a LAS file handed to the E57 kind is refused with the E57 message
+    let e57 = json!({ "kind": "e57", "count": 10, "notes": [] });
+    let err = load_cloud_any(&file, &e57, 100.0).expect_err("not an E57 file");
+    assert!(err.contains("e57") || err.contains("E57"), "the refusal names E57: {err}");
 }

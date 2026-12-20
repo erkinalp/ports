@@ -1,7 +1,7 @@
 //! pointcloud.js `lasInfo` and `scanLas` for the CivilCraft viewer: the LAS / LAZ info object and the point records
 //! decoded into the viewer's `Keeper` / `Bounds` (intensity, class and colour included) over `crate::las` — the one
-//! LAS reader in the tree. `load_cloud_any` is `loadCloud` for every kind: LAS / LAZ here, text / PLY / PCD / PTX
-//! through `cc_civil::pointcloud::load_cloud`.
+//! LAS reader in the tree. `load_cloud_any` is `loadCloud` for every kind: LAS / LAZ here, E57 through
+//! `crate::cloud_e57`, text / PLY / PCD / PTX through `cc_civil::pointcloud::load_cloud`.
 
 use std::collections::BTreeMap;
 
@@ -138,9 +138,15 @@ pub fn scan_las(
 
 /// `loadCloud(file, info, { budget })` for every kind: the LAS / LAZ kinds here (the budget clamped to 1000..20,000,000,
 /// the keep rate, the keeper with the info's flags, the bounds, the class counts, the notes, the `pc.empty` error,
-/// `finish`); the others through `cc_civil::pointcloud::load_cloud` (text / PLY / PCD / PTX; E57 is not ported yet).
+/// `finish`); E57 through `crate::cloud_e57::load_e57`; the others through `cc_civil::pointcloud::load_cloud`
+/// (text / PLY / PCD / PTX).
 pub fn load_cloud_any(file: &InFile, info: &Value, budget: f64) -> R<CloudRead> {
     let kind = info.get("kind").and_then(Value::as_str).unwrap_or("");
+    if kind == "e57" {
+        let cap = limits().get("budget").and_then(Value::as_f64).unwrap_or(0.0);
+        let budget = max(1000.0, min(cap, budget.floor()));
+        return crate::cloud_e57::load_e57(file, info, budget);
+    }
     if kind != "las" && kind != "laz" {
         return load_cloud(&file.name, &file.bytes, info, budget);
     }
