@@ -715,6 +715,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-20 FP14.bimcraft.222: Plan symbol sets (`cc_bim::arch_symbol_sets`: readSet, registry/search, problems, bounds/plan/svg, favourites); cc-bim --lib 212 tests green.
 - 2026-12-20 FP14.bimcraft.223: Collada 1.4.1 writer (`cc_bim::export_collada`: escaping, geometry/node/effects/materials, geo extra, document parts/text, KML); cc-bim --lib 213 tests green.
 - 2026-12-20 FP14.bimcraft.224: Sheet sets, publish receipts and file names (`cc_bim::doc_sheet_sets`: sets/naming/receipts/advice, CadCraft_SheetSets pset read/save); cc-bim --lib 214 tests green.
+- 2026-12-21 FP14.bimcraft.225: Issue fields, views and made issues (`cc_bim::doc_issue_fields`: lists/filters/edits, view add/remove/move, IDS and clash items, mergeMade); cc-bim --lib 216 tests green.
 - 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open; UI check crashed (rustc SIGSEGV), pending.
 - 2026-12-15 FP14.civilcraft.69: the template manager window (civil.templates / civil.templates.save / Templates window over the file model; load/save/apply); UI check blocked by rustc SIGSEGV (pending).
 - 2026-12-15 FP14.civilcraft.68: the template file applied to the project (project_templates_file, apply_templates_file: replace / append by id, one undo step, notes); 1 more test.
