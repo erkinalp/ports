@@ -4152,6 +4152,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **PV roof module packing** (`FP14.civilcraft.90`): `cc_civil::pv::fit_face` / `in_union` (modules inside a roof face); 1 more test (`pv.rs`).
 - **PV roof faces** (`FP14.civilcraft.89`): `cc_civil::pv::roof_faces` (upward triangles clustered into roof faces); 1 more test (`pv.rs`).
 - **Solar-run helpers** (`FP14.civilcraft.88`): `cc_civil::solar` gains `region_of`, `keep_outs_of`, `summary_of`; 1 more test (`solar.rs`).
 - **Solar array project state** (`FP14.civilcraft.87`): `cc_civil::solar` gains `clean_solar_array` and `clean_solar`

@@ -468,3 +468,120 @@ pub fn roof_faces(
         })
         .collect()
 }
+
+/// `inUnion(T2, s, t, eps)`: is (s, t) inside any of the 2-D triangles (flat `[s0,t0,s1,t1,s2,t2, …]`) with `eps` mm
+/// of slack?
+fn in_union(t2: &[f64], s: f64, t: f64, eps: f64) -> bool {
+    let mut i = 0usize;
+    while i + 5 < t2.len() {
+        let (ax, ay, bx, by, cx, cy) = (t2[i], t2[i + 1], t2[i + 2], t2[i + 3], t2[i + 4], t2[i + 5]);
+        i += 6;
+        let d = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+        if d.abs() < 1e-9 {
+            continue;
+        }
+        let l1 = ((s - ax) * (cy - ay) - (cx - ax) * (t - ay)) / d;
+        let l2 = ((bx - ax) * (t - ay) - (s - ax) * (by - ay)) / d;
+        let l3 = 1.0 - l1 - l2;
+        let e = eps / d.abs().sqrt();
+        if l1 >= -e && l2 >= -e && l3 >= -e {
+            return true;
+        }
+    }
+    false
+}
+
+/// `fitFace(face, module, opts)` (pv.js): the modules that fit inside a roof face's triangles at least `setback` mm
+/// from every edge (a 3 x 3 sample grid, tried at 4 x 4 offsets, the most kept).
+pub fn fit_face(face: &Value, module: &Value, orient: Option<&str>, setback: Option<f64>, gap: Option<f64>, max: Option<usize>) -> Value {
+    let setback = setback.unwrap_or(300.0);
+    let gap = gap.unwrap_or(20.0);
+    let max = max.unwrap_or(100_000);
+    let orient = orient.unwrap_or("portrait");
+    let b = face.get("basis");
+    let gv = |q: Option<&Value>, k: usize| q.and_then(|a| a.get(k)).and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let p0v = face.get("centroid").and_then(Value::as_array);
+    let gp = |k: usize| p0v.and_then(|a| a.get(k)).and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let p0 = [gp(0), gp(1), gp(2)];
+    let bu = [gv(b.and_then(|x| x.get("u")), 0), gv(b.and_then(|x| x.get("u")), 1), gv(b.and_then(|x| x.get("u")), 2)];
+    let bv = [gv(b.and_then(|x| x.get("v")), 0), gv(b.and_then(|x| x.get("v")), 1), gv(b.and_then(|x| x.get("v")), 2)];
+    let bn = [gv(b.and_then(|x| x.get("n")), 0), gv(b.and_then(|x| x.get("n")), 1), gv(b.and_then(|x| x.get("n")), 2)];
+    let tris: Vec<f64> = crate::js::arr(face.get("tris")).iter().filter_map(Value::as_f64).collect();
+    let mut t2: Vec<f64> = Vec::with_capacity(tris.len() / 3 * 2);
+    let (mut smin, mut smax, mut tmin, mut tmax) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+    let mut i = 0usize;
+    while i + 2 < tris.len() {
+        let q = [tris[i] - p0[0], tris[i + 1] - p0[1], tris[i + 2] - p0[2]];
+        i += 3;
+        let s = dot3(q, bu);
+        let t = dot3(q, bv);
+        t2.push(s);
+        t2.push(t);
+        smin = crate::js::min(smin, s);
+        smax = crate::js::max(smax, s);
+        tmin = crate::js::min(tmin, t);
+        tmax = crate::js::max(tmax, t);
+    }
+    let lm = module.get("lengthMm").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let wm = module.get("widthMm").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let across = if orient == "landscape" { lm } else { wm };
+    let along = if orient == "landscape" { wm } else { lm };
+    let du = across + gap;
+    let dv = along + gap;
+    let sample = [0.0, 0.5, 1.0];
+    let mut best: Vec<(f64, f64, f64, f64)> = Vec::new();
+    for a in 0..4 {
+        for bb in 0..4 {
+            let s0 = smin + ((a as f64) * du) / 4.0;
+            let t0 = tmin + ((bb as f64) * dv) / 4.0;
+            let mut list: Vec<(f64, f64, f64, f64)> = Vec::new();
+            let mut row = 0usize;
+            while t0 + (row as f64) * dv + along <= tmax + 1.0 && row < 10_000 {
+                let mut col = 0usize;
+                while s0 + (col as f64) * du + across <= smax + 1.0 && col < 10_000 {
+                    let sa = s0 + (col as f64) * du;
+                    let ta = t0 + (row as f64) * dv;
+                    let mut ok = true;
+                    'sample: for fx in sample {
+                        for fy in sample {
+                            let ss = sa - setback + fx * (across + 2.0 * setback);
+                            let tt = ta - setback + fy * (along + 2.0 * setback);
+                            if !in_union(&t2, ss, tt, 1.0) {
+                                ok = false;
+                                break 'sample;
+                            }
+                        }
+                    }
+                    if ok {
+                        list.push((row as f64, col as f64, sa, ta));
+                    }
+                    col += 1;
+                }
+                row += 1;
+            }
+            if list.len() > best.len() {
+                best = list;
+            }
+        }
+    }
+    let corner = |s: f64, t: f64| -> Value {
+        let p = add3(add3(p0, bu, s), bv, t);
+        json!([jnum(p[0]), jnum(p[1]), jnum(p[2])])
+    };
+    let modules: Vec<Value> = best
+        .iter()
+        .take(max)
+        .map(|&(row, col, sa, ta)| {
+            let c = add3(add3(p0, bu, sa + across / 2.0), bv, ta + along / 2.0);
+            json!({ "row": jnum(row), "col": jnum(col), "c": [jnum(c[0]), jnum(c[1]), jnum(c[2])],
+            "corners": [corner(sa, ta), corner(sa + across, ta), corner(sa + across, ta + along), corner(sa, ta + along)] })
+        })
+        .collect();
+    let count = modules.len();
+    let wp = module.get("wp").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    json!({
+        "modules": modules, "count": count, "kwp": jnum(r2((count as f64) * wp / 1000.0)),
+        "u": [jnum(bu[0]), jnum(bu[1]), jnum(bu[2])], "v": [jnum(bv[0]), jnum(bv[1]), jnum(bv[2])], "n": [jnum(bn[0]), jnum(bn[1]), jnum(bn[2])],
+        "setbackMm": jnum(setback), "across": jnum(across), "along": jnum(along)
+    })
+}

@@ -2,8 +2,8 @@
 //! the temperature coefficients in range with their defaults, a missing id / name fallbacks).
 
 use cc_civil::pv::{
-    array_kwp, basis_of, basis_of_normal, clean_module, clean_modules, frame_of, modules_csv, parse_modules_csv, plane_normal, roof_faces,
-    starter_inverter, starter_module, tilt_azimuth_of,
+    array_kwp, basis_of, basis_of_normal, clean_module, clean_modules, fit_face, frame_of, modules_csv, parse_modules_csv, plane_normal,
+    roof_faces, starter_inverter, starter_module, tilt_azimuth_of,
 };
 use serde_json::{Value, json};
 
@@ -181,4 +181,44 @@ fn roof_faces_cluster_upward_triangles() {
     assert!((ft[0]["tilt"].as_f64().unwrap() - 30.0).abs() < 0.01, "tilt 30: {}", ft[0]["tilt"]);
     assert!((ft[0]["azimuth"].as_f64().unwrap() - 180.0).abs() < 0.01, "azimuth 180: {}", ft[0]["azimuth"]);
     assert_eq!(ft[0]["flat"], json!(false));
+}
+
+#[test]
+fn fit_face_packs_modules_inside_a_roof() {
+    let face = json!({
+        "basis": { "n": [0, 0, 1], "u": [1, 0, 0], "v": [0, 1, 0] },
+        "centroid": [0, 0, 0],
+        "tris": [0, 0, 0, 10000, 0, 0, 10000, 10000, 0, 0, 0, 0, 10000, 10000, 0, 0, 10000, 0]
+    });
+    let module = clean_module(Some(&starter_module()))["module"].clone();
+    let r = fit_face(&face, &module, None, Some(300.0), Some(20.0), None);
+    let n = r["count"].as_u64().unwrap();
+    assert!((30..=40).contains(&n), "modules in a 10 x 10 m flat face at 300 mm setback: {n}");
+    assert_eq!(r["modules"].as_array().unwrap().len() as u64, n);
+    assert_eq!(r["across"].as_f64(), Some(1134.0), "portrait across = module width");
+    assert_eq!(r["along"].as_f64(), Some(1722.0), "portrait along = module length");
+    assert_eq!(r["setbackMm"].as_f64(), Some(300.0));
+    let kwp = r["kwp"].as_f64().unwrap();
+    let exp = ((n as f64) * 400.0 / 1000.0 * 100.0).round() / 100.0;
+    assert!((kwp - exp).abs() < 1e-9, "kwp = count x wp / 1000: {kwp} vs {exp}");
+    for m in r["modules"].as_array().unwrap() {
+        let c = m["corners"].as_array().unwrap();
+        assert_eq!(c.len(), 4);
+        for k in 0..3 {
+            let v = c[0][k].as_f64().unwrap();
+            assert!((-1.0..=10001.0).contains(&v), "a module corner inside the face: {v}");
+        }
+    }
+    // max caps the modules; landscape swaps across and along
+    let capped = fit_face(&face, &module, Some("landscape"), Some(300.0), Some(20.0), Some(5));
+    assert_eq!(capped["count"].as_u64(), Some(5));
+    assert_eq!(capped["across"].as_f64(), Some(1722.0), "landscape across = module length");
+    assert_eq!(capped["along"].as_f64(), Some(1134.0));
+    assert_eq!(capped["modules"].as_array().unwrap().len(), 5);
+    // a face smaller than the module with setback fits none
+    let small = json!({ "basis": { "n": [0, 0, 1], "u": [1, 0, 0], "v": [0, 1, 0] }, "centroid": [0, 0, 0],
+        "tris": [0, 0, 0, 1000, 0, 0, 0, 1000, 0] });
+    let none = fit_face(&small, &module, None, None, None, None);
+    assert_eq!(none["count"].as_u64(), Some(0));
+    assert!(none["modules"].as_array().unwrap().is_empty());
 }
