@@ -45,6 +45,7 @@ pub mod drawings;
 pub mod elevdepth;
 pub mod erection;
 pub mod fem_bim;
+pub mod fem_dyn;
 pub mod fem_frame;
 pub mod fem_hinge;
 pub mod fem_linalg;

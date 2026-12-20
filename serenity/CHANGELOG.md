@@ -4374,6 +4374,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   harness drive them. 6 tests port the JS test's massing and zoning sections.
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.85`: app/fem dyn-core: spectrumFn, ccqc/combine/directional, influence/csrComb, parseGroundMotion/resample/syntheticMotion, sdofStep/modalDamping/modalHistory and Newmark integration.
 - `FP14.detailcraft.84`: app/fem bim (fromFrame, frameLoads, resolveAreaLoads) and frame-fem (modalOfFrame with effective modal masses and warnings, modeSolution mode result set).
 - `FP14.detailcraft.83`: app/fem mixed model: beam/shell/solid build with rigid links, diaphragms, springs and releases, solveStatic/reactions, subspace modal, shellResult/solidStress/beamEnds.
 - `FP14.detailcraft.82`: app/fem tet10: shapes/dMatrix, tetVolume, tetK (Stroud rule), tetM, tetStress/vonMises and faceLoad pressure.

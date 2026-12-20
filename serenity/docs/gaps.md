@@ -2272,6 +2272,12 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   few-modes) and `modeSolution` (mode k as result set `mode:k+1` with u, end forces, empty loads, zero reactions).
   1 node-oracle test. `fem_model::modal` now reproduces the JS LCG's double arithmetic before `>>>0`. Open:
   `slabsAndWalls` (needs plate-bim `addPlates`), dyn-core/frame-dyn/frame-push.
+- **D86, app/fem dyn-core (FP14.detailcraft.85).** `cc_detail::fem_dyn` ports `app/fem/dyn-core.js`: `spectrum_fn`,
+  `ccqc`, `combine` (cqc/srss/abs/tenpct), `directional`, `influence`, `reduce_vec`, `mul_csr`, `dot`, `csr_comb`,
+  `parse_ground_motion` (two/one column, PEER NPTS/DT header, header lines, all error codes, uniformity), `resample`
+  (linear with/without t, tail), `synthetic_motion`, `sdof_step`, `rayleigh_coeffs`, `modal_damping`, `modal_history`
+  and `newmark`/`newmark_with` (average acceleration, C = a0 M + a1 K, IC(0)-PCG with reused factor, per-step callback).
+  1 node-oracle test. Open: frame-dyn responseSpectrum/timeHistory (needs frame-push), frame-push, bim slabsAndWalls.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
