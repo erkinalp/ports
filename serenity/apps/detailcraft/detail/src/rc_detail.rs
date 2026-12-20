@@ -516,6 +516,31 @@ pub fn rc_problems(rb: &Value, label_of: Option<&dyn Fn(&str) -> String>, t: &dy
     out
 }
 
+/// `rcAnchor(state, ref)`: [x, y, z] where a ⚠ marker sits — a loose bar's middle point, or the middle of an element
+/// body's top face; null when the reference names nothing (or the model has no `rc`).
+pub fn rc_anchor(state: &Value, r: Option<&Value>) -> Value {
+    let Some(r) = r else { return Value::Null };
+    let Some(rc) = state.get("rc").filter(|v| crate::js::truthy(Some(v))) else { return Value::Null };
+    let kind = r.get("kind").and_then(Value::as_str).unwrap_or("");
+    let id = r.get("id").and_then(Value::as_str).unwrap_or("");
+    if kind == "rcbar" {
+        let b = rc.get("loose").and_then(Value::as_array).and_then(|a| a.iter().find(|x| x.get("id").and_then(Value::as_str) == Some(id)));
+        let Some(b) = b else { return Value::Null };
+        let pts = b.get("pts").and_then(Value::as_array).cloned().unwrap_or_default();
+        return pts.get(pts.len() / 2).cloned().unwrap_or(Value::Null);
+    }
+    if kind != "rc" {
+        return Value::Null;
+    }
+    let el = rc.get("elements").and_then(Value::as_array).and_then(|a| a.iter().find(|x| x.get("id").and_then(Value::as_str) == Some(id)));
+    let Some(el) = el else { return Value::Null };
+    let bd = crate::rc::elements::body_of(el);
+    let g3 = |k: &str, i: usize| bd.get(k).and_then(|v| v.get(i)).and_then(Value::as_f64).unwrap_or(0.0);
+    let (a, b, c) = (g3("size", 0), g3("size", 1), g3("size", 2));
+    let pts: Vec<Value> = (0..3).map(|i| json!(g3("o", i) + g3("ex", i) * a / 2.0 + g3("ey", i) * b / 2.0 + g3("ez", i) * c)).collect();
+    Value::Array(pts)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -756,5 +781,70 @@ mod clean_tests {
 
         assert_eq!(norm(&clean_rc(&json!({}))), norm(&o["empty"]));
         assert_eq!(norm(&clean_rc(&json!({ "settings": {} }))), norm(&o["onlySettings"]));
+    }
+}
+
+#[cfg(test)]
+mod body_tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn norm(v: &Value) -> Value {
+        match v {
+            Value::Number(n) => match n.as_f64() {
+                Some(f) if f.is_finite() && f.fract() == 0.0 && f.abs() < 1e15 => json!(f as i64),
+                _ => v.clone(),
+            },
+            Value::Array(a) => Value::Array(a.iter().map(norm).collect()),
+            Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), norm(x))).collect()),
+            _ => v.clone(),
+        }
+    }
+
+    #[test]
+    fn body_of_and_rc_anchor_oracle() {
+        // oracle: node on app/rc/elements.js bodyOf + app/rc-detail.js rcAnchor with this rc state
+        let o: Value = serde_json::from_str(include_str!("../tests/data/body_anchor_oracle.json")).unwrap_or(Value::Null);
+        let j = json!({
+            "settings": {},
+            "elements": [
+                { "id": "e1", "kind": "beam", "name": "B1", "a": [0, 0, 3000], "b": [6000, 0, 3000], "w": 300, "h": 600 },
+                { "id": "c1", "kind": "column", "x": 100, "y": 200, "z0": 0, "z1": 3000, "w": 400, "d": 450, "rot": 30 },
+                { "id": "s1", "kind": "slab", "x": 1000, "y": 2000, "z": 3200, "L": 6000, "B": 4500, "t": 200, "rot": 15, "open": [{ "x": 500, "y": -300, "w": 900, "h": 900 }] },
+                { "id": "w1", "kind": "wall", "a": [0, 0], "b": [8000, 0], "z0": 0, "z1": 3000, "t": 250, "open": [{ "at": 1000, "sill": 900, "w": 1200, "h": 1500 }] },
+                { "id": "w2", "kind": "wall", "a": [500, 500], "b": [500, 6500], "z0": 100, "z1": 3100, "t": 200 }
+            ],
+            "loose": [
+                { "id": "x1", "pts": [[0, 0, 0], [1000, 0, 0], [2000, 100, 0]], "db": 12.7, "rc": 50 },
+                { "id": "x2", "pts": [[5, 5, 5], [100, 5, 5], [200, 5, 5], [300, 5, 5]], "db": 19, "rc": 40 }
+            ]
+        });
+        let state = json!({ "rc": clean_rc(&j) });
+        let mut bodies = serde_json::Map::new();
+        for el in state["rc"]["elements"].as_array().into_iter().flatten() {
+            let id = el["id"].as_str().unwrap_or("").to_string();
+            bodies.insert(id, crate::rc::elements::body_of(el));
+        }
+        assert_eq!(norm(&Value::Object(bodies)), norm(&o["bodies"]));
+        let refs = [
+            Some(json!({ "kind": "rcbar", "id": "x1" })),
+            Some(json!({ "kind": "rcbar", "id": "x2" })),
+            Some(json!({ "kind": "rcbar", "id": "nope" })),
+            Some(json!({ "kind": "rc", "id": "e1" })),
+            Some(json!({ "kind": "rc", "id": "c1" })),
+            Some(json!({ "kind": "rc", "id": "s1" })),
+            Some(json!({ "kind": "rc", "id": "w1" })),
+            Some(json!({ "kind": "rc", "id": "w2" })),
+            Some(json!({ "kind": "rc", "id": "nope" })),
+            Some(json!({ "kind": "member", "id": "e1" })),
+            Some(Value::Null),
+        ];
+        let anchors: Vec<Value> = refs.iter().map(|r| rc_anchor(&state, r.as_ref())).collect();
+        // the last oracle entries: a null ref, a state without rc, and no ref at all
+        let no_rc = json!({});
+        let mut got = anchors;
+        got.push(rc_anchor(&no_rc, Some(&json!({ "kind": "rc", "id": "e1" }))));
+        got.push(rc_anchor(&state, None));
+        assert_eq!(norm(&Value::Array(got)), norm(&o["anchors"]));
     }
 }

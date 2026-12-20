@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-20 FP14.detailcraft.120: DetailCraft RC element bodies (bodyOf) and rcAnchor markers; 1 oracle test.
 - 2026-12-20 FP14.detailcraft.119: DetailCraft cleanRc (rc file settings, elements with ids/phases, loose bars, mesh types, warnings); 1 oracle test.
 - 2026-12-20 FP14.detailcraft.118: DetailCraft RC element clean + placing helpers (rc/elements.js part 1: cleanSettings, cleanElement, layout/stations/pieces/frames/aciCover); mesh clean guards accept arrays as JS objects; 1 oracle test.
 - 2026-12-20 FP14.detailcraft.117: DetailCraft framing panel shop sheet (panelPage) and panelsPdf; panels now nest their spec as the JS does; 1 oracle test.

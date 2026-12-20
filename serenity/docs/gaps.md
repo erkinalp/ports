@@ -2442,6 +2442,13 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   (two refusals, five elements with phases 2/0/1000, loose bars with a custom diameter and a duplicate default id, four
   mesh types; the warnings equal the catalog's words; null, empty and only-settings files). Open: `rcBuild`/`rcAnchor`
   (need `elementBars`/`checkElement`), readRebar IFC, schedule/IFC wiring.
+- **D121, RC bodies and anchors (FP14.detailcraft.120).** `cc_detail::rc::elements::body_of` ports `bodyOf` (the beam
+  box from its frame, the column box from its rotated frame, the slab/wall panel box with the openings in panel
+  coordinates) and `cc_detail::rc_detail::rc_anchor` ports `rcAnchor` (a loose bar's middle point; the centre of an
+  element body's top face; null for an unknown id, another reference kind, a null reference or a model without `rc`).
+  1 node-oracle test on `apps/detailcraft/detail/tests/data/body_anchor_oracle.json` (beam, 30° column, 15° slab
+  with an opening, two walls, two loose bars; 13 references). Open: `elementBars`/`panelBars`/`checkElement`/
+  `startersBelow`, `rcBuild`, readRebar IFC, schedule/IFC wiring.
 
 - **The PRO-cad1 style in every app (FP14.96).** Under PRO-cad1 (what the SerenityOS program starts with) a DWG or
   DXF opens for editing, with the layout's title bar, ribbon, options line and view bar, from every way in: a file

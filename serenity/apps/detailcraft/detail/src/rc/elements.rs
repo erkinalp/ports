@@ -1,8 +1,8 @@
 //! rc/elements.js — reinforced concrete beams, columns, slabs and walls and the bars in them (cc-rc, 0.9 RC.1,
 //! 0.14 MW.501/MW.586). This first slice ports the untrusted-input cleaning (`cleanSettings`, `cleanElement` with the
 //! 0.14 set-out rules, lap plans and mesh layers) and the placing helpers (`layout`, `stations`, `stationsByRule`,
-//! `trueSpacing`, `pieces`, `codeOpts`, `beamFrame`, `columnFrame`, `panelFrame`, `aciCover`); `elementBars`,
-//! `panelBars`, `bodyOf`, `checkElement` and `startersBelow` follow.
+//! `trueSpacing`, `pieces`, `codeOpts`, `beamFrame`, `columnFrame`, `panelFrame`, `aciCover`, `bodyOf`); `elementBars`,
+//! `panelBars`, `checkElement` and `startersBelow` follow.
 
 #![allow(
     clippy::indexing_slicing,
@@ -792,6 +792,34 @@ pub fn aci_cover(kind: &str, exposure: &str, db: f64) -> f64 {
         return if db > 36.0 { 40.0 } else { 20.0 };
     }
     40.0
+}
+
+fn arr3(v: &Value) -> [f64; 3] {
+    let g = |i: usize| v.get(i).and_then(Value::as_f64).unwrap_or(0.0);
+    [g(0), g(1), g(2)]
+}
+
+/// `bodyOf(el)`: the concrete body — a box (o = a corner, ex, ey, ez, size) and, for slabs and walls, the openings in
+/// panel coordinates.
+pub fn body_of(el: &Value) -> Value {
+    let kind = el.get("kind").and_then(Value::as_str).unwrap_or("");
+    let f = |k: &str| el.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+    if kind == "beam" {
+        let fr = beam_frame(el);
+        let ey = arr3(&fr["ey"]);
+        let ez = arr3(&fr["ez"]);
+        let o = add3(add3(arr3(&el["a"]), mul3(ey, -f("w") / 2.0)), mul3(ez, -f("h")));
+        return json!({ "o": j3(o), "ex": fr["ex"], "ey": fr["ey"], "ez": fr["ez"], "size": [fr["L"], f("w"), f("h")] });
+    }
+    if kind == "column" {
+        let fr = column_frame(el);
+        let ex = arr3(&fr["ex"]);
+        let ey = arr3(&fr["ey"]);
+        let o = add3(add3(arr3(&fr["o"]), mul3(ex, -f("w") / 2.0)), mul3(ey, -f("d") / 2.0));
+        return json!({ "o": j3(o), "ex": fr["ex"], "ey": fr["ey"], "ez": fr["ez"], "size": [f("w"), f("d"), fr["H"]] });
+    }
+    let fr = panel_frame(el);
+    json!({ "o": fr["O"], "ex": fr["eu"], "ey": fr["ev"], "ez": fr["en"], "size": [fr["U"], fr["V"], fr["t"]], "openings": fr["openings"] })
 }
 
 #[cfg(test)]
