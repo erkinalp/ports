@@ -3404,7 +3404,7 @@ baseline is listed here.
   mirrored part, 11 chosen clearance pairs, 10 states / patterns, 9 drawing, 8 at / mate / stdPart, 7 subs / couplings,
   5 stackups, 4 clashFilter); chosen clearance pairs now round-trip at version 11. Tests updated (pairs + patterns
   round trip, a version-17 file opens); 124 cc-part tests. Open: the validation and behaviours of those preserved blocks
-  (sub-assemblies, couplings, groups, contact sets, grids, patterns, mirrors, hole sets, states, print / pack, numbering,
+  (sub-assemblies, couplings, groups, contact sets, grids, mirrors, hole sets, states, print / pack, numbering,
   templates, stackups, stock / laser, motion, drawing, traces, notes), `fileHash` / `isEdited` / `listLinks` / insertion
   and update, contact pair faces and the contact job, and every other `asm-*` module. FP14.partcraft.48: `cc_part::asm_contactset` ports
   `asm-contactset.js`'s model and file reader — `set_by_id`, `set_members`, `sets_of`, `new_set` (`contactset.too_many`,
@@ -3583,7 +3583,24 @@ baseline is listed here.
   first and stable), `fit_count` (closed and open formulas) and `turn_between`; checked against the JS under Node by
   `tests/asm_path_oracle.mjs` (9 FNV-1a hashes: curves line / polyline / closed square / circle / arc / arc + line /
   control spline, the three errors, worldPath 7 cases, worldPath nulls, pathChoices / skip / null builds, fitCount,
-  turnBetween); 1 test; 152 cc-part tests. Open:
+  turnBetween); 1 test; 152 cc-part tests. FP14.partcraft.74: `cc_part::asm_pattern` ports `asm-pattern.js` — the
+  limits `MAX_COUNT` 500 / `MAX_PATTERNS` 200, `axes`, `pattern_of`, `pattern_qty`, `step_of`, `other_axis`, `rows_of`,
+  `grid_total`, `cells_of` (grid places after the source minus `skip`), `path_fit`, `path_at` (the `pathStations` equal /
+  distance stations the path layout needs), `pattern_matrix` (linear with the second direction, circular rotation,
+  path move + turning / reverse from `worldPath` and `pathAt`) and `check` with every refusal (`mw9.err_count`,
+  `err_dir`, `err_spacing`, `err_axis`, `err_angle`, `err_on_axis`, `err_kind`, `mw557.err_parallel`, `err_skip`,
+  `err_skip_all`, `mw232.path.err_none` / `err_own`); `add_pattern` (validations, defaults, default names, copies with
+  `hidden` / `color`), `edit_pattern` (spread merge, second-direction keys dropped when unused, skip dedupe / sort /
+  filter, name empty refusal, copies added / removed, copy names and places refreshed), `sync_path_patterns`,
+  `break_pattern`, `delete_pattern`, `pattern_drop` (a source takes its copies; a grid copy leaves its place in `skip`;
+  linear / circular count follows copies; a spaced path copy leaves the count asked for), `place_patterns` (world map
+  and instance places; copies of a gone path stay where they were), `read_patterns` (unknown kinds dropped and counted,
+  ids through `take`, every rule checked, copies marked `pat`, stale marks cleared, a source that is a copy refused) and
+  `is_copy`; wired into `asm::remove_instance` (pattern drop first, as the JS does) and `read_assembly` (reads
+  `patterns`, removed from the verbatim list; `asm_path::world_path_lookup` added for placement); checked against the
+  JS under Node by `tests/asm_pattern_oracle.mjs` (19 FNV-1a hashes: helpers, addLinear, addGrid, addCircular,
+  addPath, addErrors, editLinear, editGrid, editDropCount2, editErrors, breakDelete, drops, place, placePath,
+  placePathPlain, placePathGone, syncPath, read, readErrors); 1 test; 153 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

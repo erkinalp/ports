@@ -240,8 +240,8 @@ fn frame_of(builds: &Value, pid: &str, fid: &str) -> Option<Frame> {
     Some(Frame::from_json(f))
 }
 
-/// `worldPath(asm, builds, world, ref)`: null when the sketch, its frame or its curve is missing.
-pub fn world_path(asm: &Value, builds: &Value, world: Option<&HashMap<String, M4>>, r: Option<&Value>) -> Option<WorldPath> {
+/// `worldPath` with the world matrix supplied by the caller (the `world` map of `placeAll`).
+pub fn world_path_lookup(asm: &Value, builds: &Value, get_world: &dyn Fn(&str) -> Option<M4>, r: Option<&Value>) -> Option<WorldPath> {
     let r = r?;
     let inst_id = r.get("inst").and_then(Value::as_str)?;
     let inst = jv::arr(asm.get("instances")).iter().find(|i| i.get("id").and_then(Value::as_str) == Some(inst_id))?;
@@ -253,13 +253,15 @@ pub fn world_path(asm: &Value, builds: &Value, world: Option<&HashMap<String, M4
         .iter()
         .find(|x| x.get("id").and_then(Value::as_str) == Some(sketch_id) && jv::is_str(x.get("type"), "sketch"))?;
     let frame = frame_of(builds, pid_str, f.get("id").and_then(Value::as_str)?)?;
-    let w = match world.and_then(|m| m.get(inst_id).copied()) {
-        Some(m) => m,
-        None => m4_of(inst.get("place")),
-    };
+    let w = get_world(inst_id).unwrap_or_else(|| m4_of(inst.get("place")));
     let curve = curve_of(f.get("sketch").unwrap_or(&Value::Null)).ok()?;
     let n = v::norm(v::apply_dir(&w, v::cross(frame.x, frame.y)));
     Some(WorldPath { l: curve.l, closed: curve.closed, n, w, frame, curve })
+}
+
+/// `worldPath(asm, builds, world, ref)`: null when the sketch, its frame or its curve is missing.
+pub fn world_path(asm: &Value, builds: &Value, world: Option<&HashMap<String, M4>>, r: Option<&Value>) -> Option<WorldPath> {
+    world_path_lookup(asm, builds, &|id| world.and_then(|m| m.get(id).copied()), r)
 }
 
 /// `pathChoices(asm, builds, skip)`: the sketches a path can be, unused ones first.

@@ -838,6 +838,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.detailcraft.1: DetailCraft's 0.12.1 and 0.14.0 language additions (en + es-MX overlays over the
   frozen 0.5 catalogs, laid over at run time) and all 33 new English help topics are in; plan in
   `docs/forward-port-detailcraft-0.14.md`.
+- 2026-12-20 FP14.partcraft.74: component patterns (`asm_pattern`, asm-pattern.js) — linear / circular / path matrices, add / edit / break / delete / drop, placePatterns, readPatterns wired into remove_instance and read_assembly; 1 test (153 cc-part tests) and 19 Node-oracle hashes (`tests/asm_pattern_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.73: component-pattern paths (`asm_path`, asm-path.js) — curveOf (lines / arcs / circles / splines by Gauss quadrature), worldPath, pathChoices, fitCount, turnBetween; 1 test (152 cc-part tests) and 9 Node-oracle hashes (`tests/asm_path_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.72: clearance distance, closest points and clash (`asm_clash`, asm-clearance.js) — local bvh.js BoxTree, closestPoints, checkClearance with interference touch and minGap, viewClearance, clashPoints, csvText; 1 test (151 cc-part tests), 5 Node-oracle hashes (`tests/asm_clash_oracle.mjs`) and Rust manifold checks.
 - 2026-12-20 FP14.partcraft.71: simplified assembly copy (`asm_simplify`, asm-simplify.js) — 26-direction look / seenFrom, weld / cancel flaps, inner shells, simplify / simplifySteps, boxOf, joined on cc-manifold; 1 test (150 cc-part tests) and 12 Node-oracle hashes (`tests/asm_simplify_oracle.mjs`).

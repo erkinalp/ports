@@ -160,6 +160,13 @@ pub fn add_joint(asm: &mut Value, ty: &str, a: &Value, b: &Value, more: &Value) 
 
 /// `removeInstance(asm, id)`.
 pub fn remove_instance(asm: &mut Value, id: &str) {
+    // 0.13 MW.9: a pattern's source takes its copies with it; a copy leaves its pattern
+    let drop_ids = crate::asm_pattern::pattern_drop(asm, id);
+    for c in drop_ids {
+        if c != id {
+            remove_instance(asm, &c);
+        }
+    }
     // 0.14 MW.232: a part with hole sets takes its screws with it
     let drop_ids = crate::asm_holeset::hole_set_drop(asm, id);
     for c in drop_ids {
@@ -1194,6 +1201,11 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
     } {
         jv::set(&mut asm, "pack", pck);
     }
+    let mut pat_notes = 0usize;
+    let pts = crate::asm_pattern::read_patterns(j.get("patterns"), &mut asm, &mut take, Some(&mut pat_notes))?;
+    if !pts.is_empty() {
+        jv::set(&mut asm, "patterns", Value::Array(pts));
+    }
     let (hss, _hs_dropped) = crate::asm_holeset::read_hole_sets(j.get("holeSets"), &mut asm, &mut take);
     if !hss.is_empty() {
         jv::set(&mut asm, "holeSets", Value::Array(hss));
@@ -1201,21 +1213,9 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
     // The 0.12–0.14 blocks whose own readers are not ported yet (grids, patterns, mirrors, hole sets, print / pack,
     // numbering, templates, stackups, stock / laser, motion, drawing, traces, pins, notes, saved views, measure units):
     // kept verbatim so a save keeps them; their checking and the behaviours that use them stay open.
-    for k in [
-        "grids",
-        "savedViews",
-        "patterns",
-        "mirrors",
-        "codeTemplates",
-        "stackups",
-        "stock",
-        "laser",
-        "motion",
-        "drawing",
-        "traces",
-        "pins",
-        "notes",
-    ] {
+    for k in
+        ["grids", "savedViews", "mirrors", "codeTemplates", "stackups", "stock", "laser", "motion", "drawing", "traces", "pins", "notes"]
+    {
         if let Some(v) = j.get(k).filter(|v| !v.is_null() && jv::truthy(Some(v))) {
             jv::set(&mut asm, k, v.clone());
         }
@@ -1274,7 +1274,11 @@ mod tests {
         let i2 = insert_part(&mut a, None, None, Some(&pid)).expect("second");
         let iid = |i: &Value| js::str_of(i.get("id"));
         jv::set(&mut a, "clearance", serde_json::json!({"gap": 0.5, "pairs": [{"a": iid(&i1), "b": iid(&i2), "gap": 0.2}]}));
-        jv::set(&mut a, "patterns", serde_json::json!([{"kind": "linear", "count": 2, "ids": [iid(&i2)]}]));
+        jv::set(
+            &mut a,
+            "patterns",
+            serde_json::json!([{"id": "a1", "name": "Line", "source": iid(&i1), "kind": "linear", "count": 2, "dir": [1, 0, 0], "spacing": 5, "copies": [iid(&i2)]}]),
+        );
         jv::set(&mut a, "contactSets", serde_json::json!([{"id": "c1", "name": "Set", "parts": [iid(&i1), iid(&i2)], "on": true}]));
         jv::set(
             &mut a,
@@ -1288,9 +1292,18 @@ mod tests {
         let raw = Value::String(to_json(&a));
         let back = read_assembly(&raw).expect("reads back");
         assert_eq!(back.get("clearance"), Some(&serde_json::json!({"gap": 0.5, "pairs": [{"a": iid(&i1), "b": iid(&i2), "gap": 0.2}]})));
-        // the version ladder sees the chosen pairs (11) and the unported pattern block stays verbatim
+        // the version ladder sees the chosen pairs (11); the pattern is read, taken as a1 and marks its copy
         assert_eq!(file_version(&back), 11.0);
-        assert_eq!(back.get("patterns"), Some(&serde_json::json!([{"kind": "linear", "count": 2, "ids": [iid(&i2)]}])));
+        let pat = back.get("patterns").and_then(|p| p.get(0)).cloned().unwrap_or(Value::Null);
+        assert_eq!(pat.get("id"), Some(&serde_json::json!("a1")));
+        assert_eq!(pat.get("source"), Some(&serde_json::json!(iid(&i1))));
+        assert_eq!(pat.get("copies"), Some(&serde_json::json!([iid(&i2)])));
+        let inst2 = jv::arr(back.get("instances"))
+            .iter()
+            .find(|i| jv::as_str(i.get("id")) == Some(iid(&i2).as_str()))
+            .cloned()
+            .unwrap_or(Value::Null);
+        assert_eq!(inst2.get("pat"), Some(&serde_json::json!("a1")));
         assert_eq!(back.get("contactSets").and_then(|c| c.get(0)).and_then(|c| c.get("name")).and_then(Value::as_str), Some("Set"));
         assert_eq!(back.get("version").and_then(Value::as_f64), Some(11.0));
         assert_eq!(back.get("contactStudy").and_then(|c| c.get("steps")).and_then(Value::as_f64), Some(12.0));

@@ -54,6 +54,7 @@ pub mod asm_numbering;
 pub mod asm_pack;
 pub mod asm_pack_ops;
 pub mod asm_path;
+pub mod asm_pattern;
 pub mod asm_print;
 pub mod asm_rest;
 pub mod asm_simplify;

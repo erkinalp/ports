@@ -4495,6 +4495,11 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Component patterns** (FP14.partcraft.74): `cc_part::asm_pattern` ports `asm-pattern.js` — the linear (rows / skip),
+  circular and path `pattern_matrix`, `add_pattern`, `edit_pattern`, `sync_path_patterns`, `break_pattern`,
+  `delete_pattern`, `pattern_drop`, `place_patterns`, `read_patterns` and `is_copy`, plus the helper queries; wired into
+  `asm::remove_instance` and `read_assembly` (patterns are read and leave the verbatim list); compared with the JS under
+  Node in 19 hashed cases (`tests/asm_pattern_oracle.mjs`); 1 test.
 - **Component-pattern paths** (FP14.partcraft.73): `cc_part::asm_path` ports `asm-path.js` — `curve_of` over the
   sketch's one run (lines / arcs / circles closed form, splines and conics by 64-piece Gauss quadrature with Newton,
   clamped or wrapped `at`), `world_path` (frame, world matrix, normal and world tangent), `path_choices` (sketches that
