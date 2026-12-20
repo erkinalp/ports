@@ -4,6 +4,30 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 152
+
+- `FP14.modelcraft.152`: **Compute BVH (core, wide, scene)** (0.7 CU.4; RENDER-SPEC § 6.3): three modules port
+  `compute/bvh-core.js`, `bvh-wide.js` and `bvh-scene.js` — `cc_m3d::bvh_core`: `DEFERRED`, `f32down`/`f32up`
+  (outward f32 rounding), `tri_boxes`, `BuildOpts` + `build_tree` (binned SAH over primitive boxes, iterative stack,
+  longest or all axes, deferAbove, leafMax, bins clamp 2..64, deterministic ties, centroid-equal slot split),
+  `canonical` (depth-first child pairs), `refit`, `pack_v1`, `intersect_tri` (Möller–Trumbore double-sided; an
+  out-of-range triangle index returns false as JS undefined reads do), `closest_hit`/`any_hit` (slab with f32 boxes
+  × 1+4e-7, nearest-child stack) and `sah_cost`. `cc_m3d::bvh_wide`: `WORDS` 16, `Wide` (raw u32 words shared with
+  f32 bits), `to_wide` (4-wide collapse of the largest inner children, quantized child boxes with 8-bit offsets and a
+  per-axis power-of-two scale, f32-conservative ql/qh loops, nodeOffset/primOffset), `child_info`, `decode_child`,
+  `refit_wide` (bottom-up re-quantize; short primBoxes read as NaN), `Ray`/`Stack`/`new_stack` and `traverse_wide`
+  (near/far sort, leaf callback, any early out). `cc_m3d::bvh_scene`: `inv_affine_rows`, `world_box`,
+  `Instance`/`MoveInstance`/`Blas`/`Scene`, `build_scene` (one or two levels, canonical BLASes, TLAS maxLeaf 2,
+  slot-ordered triangles, instance rows and words 12..15 with material override), `scene_hit` (tri leaf,
+  instance-local rays, mesh/tri/inst/instSlot), `scene_occluded`, `move_instances` (mesh check, world boxes, TLAS
+  refit, inverse rows), `refit_mesh`, `header_words`, `scene_buffers`, `scene_view`, `pack_v2`, `scene_from_v2` and
+  the JS error messages. Canonical-JSON JS-oracle test `bvh_compute` (f32down/up 18 values, triBoxes, intersectTri
+  8 rays × 4 triangles, 42 tree builds across 7 box sets × 8 option sets with canonical/refit/packV1/sah,
+  closestHit/anyHit 9 rays, wide cases tri0/many/empty/one with childInfo/decodeChild/traverseWide/refitWide,
+  one-level and two-level scenes with summary, 9-ray hits, occlusion, packV2, sceneFromV2, buffers/view,
+  moveInstances, refitMesh and 7 error messages; a singular instance and invAffineRows). Passing. Open: `pt-ref`,
+  `pt-pack`, `pt-wgsl`.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 151
 
 - `FP14.modelcraft.151`: **Render output** (0.7 RN.9; RENDER-SPEC § 7): `cc_m3d::pt_output` ports the DOM-free parts

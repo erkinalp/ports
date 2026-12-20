@@ -37,6 +37,9 @@
 #[allow(unused_imports)]
 pub mod bclass;
 pub mod bvh;
+pub mod bvh_scene;
+pub mod bvh_wide;
+pub mod bvh_core;
 pub mod cutlist;
 pub mod def;
 pub mod dense;
