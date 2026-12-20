@@ -3916,7 +3916,24 @@ baseline is listed here.
   keepChoice / choiceState / updateChoice, bed fit, masses and costs, weights, list edits) is still open. Checked against
   the JS under Node by `tests/asm_part_print_choice_oracle.mjs` (7 FNV-1a hashes: consts, cleanPrinter 29 raw entries,
   cleanMaterial 19, cleanChoice 17, choiceNozzle 8, partChoice 7 raw files, partAll with a following thread + `nozzle` +
-  `printChoice` + `printClearance`); 1 test; 186 cc-part tests. Open:
+  `printChoice` + `printClearance`); 1 test; 186 cc-part tests. FP14.partcraft.106: `cc_part::print_lists` is complete
+  for `print-lists.js` — `LISTS_KEY`, `MY_PRINTER`, `clean_lists` (input first 1000 entries, names unique by lowercase
+  name, at most `MAX` 200 each), `lists_file_text` (the pack with format `partcraft-printers`, version 1, one-space
+  pretty JSON and a final newline), `read_lists_file` (a string of at most 400000 UTF-16 units, parsed and format
+  checked, cleaned, `"bad"` / `"empty"` errors, the file's entries first then existing ones not the same, `n`), `load_lists`
+  / `save_lists` (through storage callbacks: a missing storage, a missing getter or a refusing setter stands for the JS
+  thrown error → empty lists / false), `keep_choice` (printer by lowercase name without its nozzle, `nozzles` copied,
+  `nozzle` = the asked value when it is in the list else the printer's default, material copied; `{}` when nothing
+  found), `choice_state` (none / missing / same / differs comparing the stored and listed entries without the nozzle
+  through sorted-key JSON), `update_choice`, `effective_bed`, `body_material`, `body_own_material`, `group_by_material`
+  (first-met material groups), `mass_and_cost` (`r6` grams and cost, null when no material or bad volume; unknown
+  density / price give NaN written as null), `fits_bed` (rect either way round, round by the footprint diagonal, 1e-6
+  slack), `weights` (rows `{ material, volume, grams, cost }`; bodies all with finite volume else the total fallback;
+  body own material else the part's else null), `migrate_bed`, `add_entry` / `change_entry` / `remove_entry` (put: one
+  entry per lowercase name, unchanged when a repeated name is added, capped at 200; removal case-insensitive). Checked
+  against the JS under Node by `tests/asm_print_lists_oracle.mjs` (16 FNV-1a hashes: consts, cleanLists 10 raw lists,
+  fileText 3, readFile 11, keep 8, choiceState 7, updateChoice 3, beds 3, bodies 8, groups 3, mass 8, fits 11, weights
+  10, migrate 6, edits 12, storage loads 5 + saved 6); 1 test; 187 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.
