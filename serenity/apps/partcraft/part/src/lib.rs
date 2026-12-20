@@ -75,6 +75,7 @@ pub mod configs;
 pub mod display_units;
 pub mod drawing;
 pub mod drawing_units;
+pub mod expect;
 pub mod explode;
 pub mod export;
 pub mod expr;

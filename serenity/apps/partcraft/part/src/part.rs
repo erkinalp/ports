@@ -1487,6 +1487,13 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
     {
         jv::set(&mut part, "printFindings", pf);
     }
+    // 0.13 MW.52: what the part must stay true to
+    if let Some(raw) = j.get("expects").filter(|v| !v.is_null()) {
+        let ex = crate::expect::clean_expects(Some(raw));
+        if !ex.is_empty() {
+            jv::set(&mut part, "expects", Value::Array(ex));
+        }
+    }
     if !jv::nullish(j.get("notes")) {
         let nl = crate::part_notes::clean_notes(j.get("notes"));
         if !nl.is_empty() {

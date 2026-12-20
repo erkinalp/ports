@@ -4495,6 +4495,9 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Clean expectations** (FP14.partcraft.101): new `cc_part::expect` starts expect.js with `clean_expects` (kinds, ops,
+  expression parse, tolerance, note and id rules), read as `expects` by `part::read_part`; compared with the JS under Node in
+  9 hashed cases (`tests/asm_part_expects_oracle.mjs`); 1 test.
 - **Code part, build when and print findings** (FP14.partcraft.100): `part::read_part` gains `codePart`, feature `buildWhen`
   and `printFindings` (with the JS height coercion and KEPT_FIELDS order); compared with the JS under Node in 4 hashed
   cases (`tests/asm_part_more_oracle.mjs`); 1 test.

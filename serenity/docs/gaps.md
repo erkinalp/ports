@@ -3854,7 +3854,17 @@ baseline is listed here.
   their fields all strict numbers 0…1e12; a tip's reason tall or outside; each item `{ kind, z, reason?, fields… }` in
   KEPT_FIELDS order; placed after `exportOnSave` and before `notes`). Checked against the JS under Node by
   `tests/asm_part_more_oracle.mjs` (4 FNV-1a hashes: codePart 9 raw files, buildWhen 8 features, printFindings 13 raw
-  files, all combined with `nozzle`); 1 test; 181 cc-part tests. Open:
+  files, all combined with `nozzle`); 1 test; 181 cc-part tests. FP14.partcraft.101: new `cc_part::expect` starts
+  `expect.js` with the constants (`EXPECT_KINDS` eight, `EXPECT_OPS` six, `MAX_EXPECTS` 100, `MAX_NOTE` 200,
+  `DEFAULT_TOL` 1e-6) and `clean_expects` (the clean list; the warnings are UI words and are not kept on the part): an
+  array only, at most 100 kept, kind and op whitelists, `side` = a trimmed non-empty `expr` (≤ 1000 UTF-16 units,
+  `expr::parse` with no names) else a strict finite number with |x| ≤ 1e12, `between` needs both sides, keys in order
+  `id, kind, op, value | expr, [value2 | expr2], [tol], [note]`, `tol` only on `=` when present and not null (strict
+  finite 0…1e12, else the entry is dropped), `note` cleaned with controls as spaces, trimmed, 200, explicit ids matching
+  `/^[A-Za-z0-9_-]{1,24}$/` and unique, unnamed ones `e1`, `e2`, … skipping taken ids. `part::read_part` reads `expects`
+  before `notes` and stores a non-empty list. Measuring / checking / `shown` / `describe` in expect.js are still open.
+  Checked against the JS under Node by `tests/asm_part_expects_oracle.mjs` (9 FNV-1a hashes: basic 6 raw files, valid 11
+  expectations, dropped 20, exprs 11, notes 5, many 105 → 100, ids 9, partial 3, none); 1 test; 182 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

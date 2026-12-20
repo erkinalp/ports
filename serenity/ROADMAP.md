@@ -838,6 +838,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.detailcraft.1: DetailCraft's 0.12.1 and 0.14.0 language additions (en + es-MX overlays over the
   frozen 0.5 catalogs, laid over at run time) and all 33 new English help topics are in; plan in
   `docs/forward-port-detailcraft-0.14.md`.
+- 2026-12-20 FP14.partcraft.101: `expect.js` clean expectations (`expect::clean_expects`) read as `expects` by the part reader; 1 test (182 cc-part tests) and 9 Node-oracle hashes (`tests/asm_part_expects_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.100: `codePart`, feature `buildWhen` and `printFindings` in the part reader; 1 test (181 cc-part tests) and 4 Node-oracle hashes (`tests/asm_part_more_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.99: saved views in the part reader (`named_views::read_views` + `clean_views` against feature and body ids); 1 test (180 cc-part tests) and 6 Node-oracle hashes (`tests/asm_part_views_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.98: six more kept part-file settings (`combView`, `mirrored`, `webPage`, `paramSweep`, `deleted`, `exportOnSave` with the JS date parsing and toISOString); 1 test (179 cc-part tests) and 7 Node-oracle hashes (`tests/asm_part_keep_oracle.mjs`).
