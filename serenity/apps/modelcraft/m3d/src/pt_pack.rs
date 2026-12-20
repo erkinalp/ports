@@ -2119,3 +2119,132 @@ pub fn material_record(
         tex,
     )
 }
+
+// ---- app light parts (looks.js skies/sun, pt-sky physical/HDRI, pt-ies profiles) ----
+
+/// What `appLightParts` returns: the env/sun/lamps/IES parts for `buildLights`, the scene's up and radius, the night
+/// flag, the sky that was chosen, its environment intensity and the notes (no_hdri, ies:<code>:<name>).
+#[derive(Debug, Clone)]
+pub struct AppLightParts {
+    pub env: EnvLight,
+    pub sun: Option<SunLight>,
+    pub lamps: Vec<Lamp>,
+    pub ies: Vec<Vec<f32>>,
+    pub up: [f64; 3],
+    pub r: f64,
+    pub night: bool,
+    pub sky: crate::looks::Sky,
+    pub env_i: f64,
+    pub notes: Vec<String>,
+}
+
+fn setting_num(s: Option<&Value>, k: &str) -> Option<f64> {
+    s.and_then(|v| v.get(k)).and_then(|x| x.as_f64())
+}
+
+/// `appLightParts(scene, settings, R, {hdri})`: parts the app's sky (gradient, physical, HDRI), sun, lamps (+ IES by
+/// name). `scene_up`/`scene_sun` are the scene's up vector and sun direction (toward the sun); `scene_lights` are the
+/// app's lamps.
+pub fn app_light_parts(
+    scene_up: Option<[f64; 3]>,
+    scene_sun: Option<[f64; 3]>,
+    scene_lights: &[Lamp],
+    settings: Option<&Value>,
+    r: f64,
+    hdri: Option<&crate::pt_sky::Image>,
+) -> AppLightParts {
+    let s = settings.filter(|v| v.is_object());
+    let sky_key = s.and_then(|v| v.get("sky")).and_then(|x| x.as_str()).filter(|k| crate::looks::sky(k).is_some()).unwrap_or("clear");
+    let sky0 = *crate::looks::sky(sky_key).unwrap_or_else(|| crate::looks::sky("clear").unwrap());
+    let up = crate::pt_pack::basis(scene_up.unwrap_or([0.0, 0.0, 1.0])).0;
+    let night = !sky0.plain && !sky0.hdri && scene_sun.is_none();
+    let (sky, env_i) = if night { (crate::looks::NIGHT, 1.0) } else { (sky0, if sky0.plain { 1.2 } else { 1.0 }) };
+    let env_rotation = setting_num(s, "envRotation").filter(|x| *x != 0.0 && !x.is_nan()).unwrap_or(0.0);
+    let env_exposure = setting_num(s, "envExposure").filter(|x| *x != 0.0 && !x.is_nan()).unwrap_or(0.0);
+    let mut env = EnvLight {
+        zen: hex_to_ap1(sky.zenith),
+        hor: hex_to_ap1(sky.horizon),
+        gnd: hex_to_ap1(sky.ground),
+        i: env_i,
+        map: None,
+        rotation: Some((env_rotation * PI) / 180.0),
+        scale: Some(2.0f64.jpow(env_exposure)),
+    };
+    let sun_up = match scene_sun {
+        Some(sd) => !night && sky.sun > 0.0 && (sd[0] * up[0] + sd[1] * up[1] + sd[2] * up[2]) > 0.02,
+        None => false,
+    };
+    let mut sun: Option<SunLight> = if sun_up {
+        let sd = scene_sun.unwrap();
+        let t = hex_to_ap1(sky.tint);
+        Some(SunLight { dir: sd, e: [t[0] * sky.sun, t[1] * sky.sun, t[2] * sky.sun] })
+    } else {
+        None
+    };
+    let mut notes: Vec<String> = Vec::new();
+    if !night && sky0.physical {
+        // Preetham's sky in the scene's daylight scale (sun 3.2 ⇔ ~100 klux: 1 kcd/m² → 0.032), the sun through the atmosphere
+        let t = setting_num(s, "turbidity").filter(|x| *x != 0.0 && !x.is_nan()).unwrap_or(3.0);
+        let sd = scene_sun.unwrap_or([0.0, 0.0, 1.0]);
+        let p = crate::pt_sky::preetham(sd, up, t);
+        env.map = Some(crate::pt_sky::bake_env_map(
+            |d| {
+                let c = p.radiance(d);
+                let a = crate::pt_spec::rgb_to_ap1(c);
+                [a[0] * 0.032, a[1] * 0.032, a[2] * 0.032]
+            },
+            256,
+            128,
+            up,
+            0.0,
+        ));
+        env.rotation = Some(0.0);
+        if sun.is_some() {
+            let cos_sun = (sd[0] * up[0] + sd[1] * up[1] + sd[2] * up[2]) / or(hypot3(sd[0], sd[1], sd[2]), 1.0);
+            let tau = crate::pt_sky::sun_transmittance(cos_sun, t);
+            let ref_v = crate::pt_sky::sun_transmittance(1.0, 3.0)[1];
+            let clear_sun = crate::looks::sky("clear").unwrap().sun;
+            let lin = [tau[0] / ref_v * clear_sun, tau[1] / ref_v * clear_sun, tau[2] / ref_v * clear_sun];
+            sun = Some(SunLight { dir: sd, e: crate::pt_spec::rgb_to_ap1(lin) });
+        }
+    } else if sky0.hdri {
+        if let Some(img) = hdri {
+            env.map = Some(crate::pt_sky::env_from_image(img, 2048));
+            sun = None;
+        } else {
+            notes.push("no_hdri".to_string());
+        }
+    }
+    // IES profiles by lamp name (settings.ies: {name: {file, text}})
+    let mut ies: Vec<Vec<f32>> = Vec::new();
+    let mut by_name: Vec<(String, f64)> = Vec::new();
+    if let Some(map) = s.and_then(|v| v.get("ies")).and_then(|v| v.as_object()) {
+        for (name, v) in map {
+            let text = v.get("text").and_then(|x| x.as_str());
+            match text {
+                Some(t) => match crate::pt_ies::read_ies(t) {
+                    Ok(prof) => {
+                        by_name.push((name.clone(), ies.len() as f64));
+                        ies.push(crate::pt_ies::profile_grid(&prof, IES_THETA as usize, IES_PHI as usize));
+                    }
+                    Err(e) => notes.push(format!("ies:{}:{}", e.code, name)),
+                },
+                None => {
+                    let code = if v.is_null() { "bad" } else { "not_ies" };
+                    notes.push(format!("ies:{code}:{name}"));
+                }
+            }
+        }
+    }
+    let lamps: Vec<Lamp> = scene_lights
+        .iter()
+        .map(|l| {
+            let mut l2 = l.clone();
+            if let Some((_, idx)) = by_name.iter().find(|(n, _)| *n == l.name) {
+                l2.ies = Some(*idx);
+            }
+            l2
+        })
+        .collect();
+    AppLightParts { env, sun, lamps, ies, up, r, night, sky, env_i, notes }
+}

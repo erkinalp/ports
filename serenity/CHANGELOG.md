@@ -4,6 +4,17 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 161
+
+- `FP14.modelcraft.161`: **Packing app light parts** (`render/pt-pack.js` `appLightParts`): `cc_m3d::pt_pack` adds
+  `AppLightParts` and `app_light_parts` — sky choice (unknown → clear), the night fallback when no sun and the sky is
+  neither plain nor HDRI, the env gradient (`I` 1.2 on plain, rotation degrees→radians, scale `2^envExposure`), the
+  sun-up test and tinted sun, the physical Preetham sky (turbidity `|| 3`, 256×128 env map at 0.032, rotation 0, sun
+  through `sun_transmittance` against clear 3.2), HDRI `env_from_image` 2048 or the `no_hdri` note, and IES profiles
+  by lamp name (grids at 64×32; failures noted `ies:<code>:<name>`; lamps get their `ies` index). JS-oracle test
+  `pt_pack_lights` compares thirteen cases including the env-map rgb hash, HDRI and IES grid hashes, sun vectors,
+  lamp ies indices, night/sky/envI and notes. Passing (1/1). Open: `packScene`.
+
 ## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 160
 
 - `FP14.modelcraft.160`: **Packing material front doors** (`render/pt-pack.js`): `cc_m3d::pt_pack` adds `LibLayer` +
