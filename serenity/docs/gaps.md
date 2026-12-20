@@ -4101,6 +4101,21 @@ baseline is listed here.
   outer paths with the 700-point path thinned to 351 and the one-point path dropped, the name; without a name; two
   paths repeated; one path twice; no simulation; a frame without units; the name alone). Open: swept.js `envelope` /
   `envelopeGrid`, `swept-envelope.js`, the swept UI.
+- **Swept envelope and dense grid (FP14.civilcraft.133, C11).** `cc_civil::swept` gains the swept area: `swept_envelope(polys, opts)`
+  (swept-envelope.js, FX.351): the cells the bodies touch kept as runs per row of a fine cell (default: the tolerance 0.04
+  of the narrowest body, at most 0.1, over 2.2), coarsened by 1.5 only while the rows touched sum past `maxRuns` (6
+  million); each row merged into disjoint runs; the boundary (vertical edges at run ends, horizontal edges where the
+  neighbour row has no cell) joined into loops with the swept side on the left (a pinch takes the left turn), collinear
+  points dropped and Douglas–Peucker at 1.5 cells; `{ loops, area, cell, cells, error }` (error half a cell diagonal
+  plus the simplify tolerance); `envelope(sim, v, opts)` — the frames' body rectangles (1 + trailers a frame) to the
+  sparse envelope unless `grid` is set (a four-key empty without frames), else `envelope_grid`; `envelope_grid(sim,
+  v, opts)` (the 0.6 dense grid over the whole bounding box, the cell the narrowest width / 40 unless given, coarsened
+  by 1.5 until the grid fits `maxCells` (4 million), each row's crossings filled between the extremes, the boundary
+  traced (`trace_loops`), thinned at half a cell, `{ loops, area, cell, cells }`). 1 more test
+  (`apps/civilcraft/civil/tests/swept_envelope.rs`: the su vehicle on a 60 m straight run, seven frames at 10 m — the
+  sparse envelope 7 loops / 79420 cells / cell 0.04436 / error 0.09792; cell 0.5: 7 loops / 630 cells / 157.5 / error
+  1.10355; the dense grid 7 loops / 42000 cells / 0.061; the 2 m grid with maxCells 1000: 1 loop / 35 cells / 140; the
+  four-key and five-key empties; a square at a 1 m cell). Open: the swept UI.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

@@ -1,12 +1,12 @@
 //! swept.js — vehicle swept paths (0.6 WL.28): the placeholder design vehicles, the untrusted vehicle cleaner, the
 //! steady-state radii of a tractor on a circle, the project's swept-path record, an alignment's lines and arcs as a
-//! path, the drive forward and in reverse (the tractor and up to three trailers), a body's outline in a frame and the
-//! plan items of a swept path (`sweptItems`). The envelope and its grid follow (swept-envelope.js, swept.js `envelope`
-//! / `envelopeGrid`).
+//! path, the drive forward and in reverse (the tractor and up to three trailers), a body's outline in a frame, the
+//! swept area's outline loops — the sparse envelope (swept-envelope.js) and the dense grid — and the plan items of a
+//! swept path (`sweptItems`).
 
 use crate::alignment::{Alignment, Element};
 use crate::i18n::t0;
-use crate::js::{arr, is_object, slice16_range, string_of, string_or_empty, strip_controls, trim};
+use crate::js::{arr, hypot, is_object, jnum, max, min, slice16_range, string_of, string_or_empty, strip_controls, trim, truthy};
 use serde_json::{Value, json};
 
 /// `MAX_TRAILERS`: at most three trailers behind the tractor.
@@ -566,4 +566,528 @@ pub fn swept_items(name: Option<&str>, sim: Option<&Value>, env: Option<&Value>,
         }));
     }
     Value::Array(items)
+}
+
+// --------------------------------------------------------------------- the swept envelope (swept-envelope.js) and the dense grid
+use std::collections::{BTreeMap, HashMap};
+
+fn uncovered(a: i64, b: i64, other: Option<&Vec<(i64, i64)>>) -> Vec<(i64, i64)> {
+    let mut res = Vec::new();
+    let mut c = a;
+    if let Some(o) = other {
+        for (s, e) in o {
+            if *e <= c {
+                continue;
+            }
+            if *s >= b {
+                break;
+            }
+            if *s > c {
+                res.push((c, *s));
+            }
+            c = c.max(*e);
+            if c >= b {
+                break;
+            }
+        }
+    }
+    if c < b {
+        res.push((c, b));
+    }
+    res
+}
+
+fn drop_collinear(l: &[(i64, i64)]) -> Vec<(i64, i64)> {
+    let n = l.len();
+    let mut o = Vec::new();
+    for i in 0..n {
+        let a = l[(i + n - 1) % n];
+        let b = l[i];
+        let c = l[(i + 1) % n];
+        if (b.0 - a.0) * (c.1 - b.1) - (b.1 - a.1) * (c.0 - b.0) != 0 {
+            o.push(b);
+        }
+    }
+    if o.len() >= 3 { o } else { l.to_vec() }
+}
+
+/// Douglas–Peucker on a closed loop, split at the point furthest from the first (both envelopes' `simplify`).
+fn simplify(p: &[(f64, f64)], tol: f64) -> Vec<(f64, f64)> {
+    if p.len() < 8 {
+        return p.to_vec();
+    }
+    let n = p.len();
+    let mut keep = vec![false; n];
+    let (mut b, mut best) = (0usize, -1.0f64);
+    for (i, q) in p.iter().enumerate() {
+        let d = (q.0 - p[0].0).powi(2) + (q.1 - p[0].1).powi(2);
+        if d > best {
+            best = d;
+            b = i;
+        }
+    }
+    keep[0] = true;
+    keep[b] = true;
+    let mut stack: Vec<(usize, usize)> = vec![(0, b), (b, n)];
+    while let Some((i, j)) = stack.pop() {
+        let pp = p[i];
+        let qq = p[j % n];
+        let (dx, dy) = (qq.0 - pp.0, qq.1 - pp.1);
+        let l0 = hypot(dx, dy);
+        let l = if l0 != 0.0 && l0.is_finite() { l0 } else { 1.0 };
+        let mut far: Option<usize> = None;
+        let mut fd = tol;
+        for k in (i + 1)..j {
+            let d = ((p[k].0 - pp.0) * dy - (p[k].1 - pp.1) * dx).abs() / l;
+            if d > fd {
+                fd = d;
+                far = Some(k);
+            }
+        }
+        if let Some(f) = far {
+            keep[f] = true;
+            stack.push((i, f));
+            stack.push((f, j));
+        }
+    }
+    p.iter().enumerate().filter(|(i, _)| keep[*i]).map(|(_, q)| *q).collect()
+}
+
+/// `sweptEnvelope(polys, { cell, tol, maxRuns })` (swept-envelope.js, FX.351): the ground a run sweeps as outline
+/// loops. Only the cells the bodies touch are stored, as runs per row of a fine cell (default: the tol — 0.04 of the
+/// narrowest body, at most 0.1 — over 2.2), coarsened only when the rows touched would not fit `maxRuns` (6 million).
+/// The boundary edges are joined into loops with the swept side on the left (a pinch takes the left turn), collinear
+/// points dropped and thinned by Douglas–Peucker at 1.5 cells; `{ loops, area, cell, cells, error }`.
+pub fn swept_envelope(polys: &Value, opts: &Value) -> Value {
+    let empty = || json!({ "loops": [], "area": 0, "cell": 0, "cells": 0, "error": 0 });
+    let ps: Vec<Vec<(f64, f64)>> = polys
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|p| {
+                    p.as_array()
+                        .filter(|x| x.len() >= 3)
+                        .map(|x| x.iter().map(|q| (q["x"].as_f64().unwrap_or(f64::NAN), q["y"].as_f64().unwrap_or(f64::NAN))).collect())
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    if ps.is_empty() {
+        return empty();
+    }
+    let (mut min_x, mut min_y, mut max_x, mut max_y, mut narrow) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY, f64::INFINITY);
+    for p in &ps {
+        let (mut a, mut b, mut c, mut d) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+        for q in p {
+            if q.0 < a {
+                a = q.0;
+            }
+            if q.0 > b {
+                b = q.0;
+            }
+            if q.1 < c {
+                c = q.1;
+            }
+            if q.1 > d {
+                d = q.1;
+            }
+        }
+        min_x = min(min_x, a);
+        max_x = max(max_x, b);
+        min_y = min(min_y, c);
+        max_y = max(max_y, d);
+        narrow = min(narrow, min(hypot(p[1].0 - p[0].0, p[1].1 - p[0].1), hypot(p[2].0 - p[1].0, p[2].1 - p[1].1)));
+    }
+    let opt = |k: &str| opts.get(k).and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let max_runs = if opt("maxRuns") > 0.0 { opt("maxRuns") } else { 6e6 };
+    let mut h = if opt("cell") > 0.0 {
+        opt("cell")
+    } else {
+        (if opt("tol") > 0.0 { opt("tol") } else { min(0.1, max(narrow, 1e-6) * 0.04) }) / 2.2
+    };
+    let rows_of = |hh: f64| -> f64 {
+        let mut n = 0.0;
+        for p in &ps {
+            let (mut a, mut b) = (f64::INFINITY, f64::NEG_INFINITY);
+            for q in p {
+                if q.1 < a {
+                    a = q.1;
+                }
+                if q.1 > b {
+                    b = q.1;
+                }
+            }
+            n += ((b - a) / hh).ceil() + 1.0;
+        }
+        n
+    };
+    while rows_of(h) > max_runs {
+        h *= 1.5;
+    }
+    let x0 = min_x - h;
+    let y0 = min_y - h;
+    let mut row_order: Vec<i64> = Vec::new();
+    let mut rows: BTreeMap<i64, Vec<(i64, i64)>> = BTreeMap::new();
+    for p in &ps {
+        let (mut a, mut b) = (f64::INFINITY, f64::NEG_INFINITY);
+        for q in p {
+            if q.1 < a {
+                a = q.1;
+            }
+            if q.1 > b {
+                b = q.1;
+            }
+        }
+        let j0 = ((a - y0) / h - 0.5).ceil();
+        let j1 = ((b - y0) / h - 0.5).floor();
+        if !(j0.is_finite() && j1.is_finite()) {
+            continue;
+        }
+        let (j0, j1) = (j0 as i64, j1 as i64);
+        for j in j0..=j1 {
+            let yc = y0 + (j as f64 + 0.5) * h;
+            let mut xs: Vec<f64> = Vec::new();
+            let np = p.len();
+            for k in 0..np {
+                let (u, w) = (p[k], p[(k + 1) % np]);
+                if (u.1 <= yc) != (w.1 <= yc) {
+                    xs.push(u.0 + ((yc - u.1) * (w.0 - u.0)) / (w.1 - u.1));
+                }
+            }
+            if xs.len() < 2 {
+                continue;
+            }
+            xs.sort_by(|m, o| m.partial_cmp(o).unwrap_or(std::cmp::Ordering::Equal));
+            let mut k = 0usize;
+            while k + 1 < xs.len() {
+                let i0 = ((xs[k] - x0) / h - 0.5).ceil();
+                let i1 = ((xs[k + 1] - x0) / h - 0.5).floor();
+                if i0.is_finite() && i1.is_finite() && i1 >= i0 {
+                    if !rows.contains_key(&j) {
+                        row_order.push(j);
+                        rows.insert(j, Vec::new());
+                    }
+                    if let Some(r) = rows.get_mut(&j) {
+                        r.push((i0 as i64, i1 as i64 + 1));
+                    }
+                }
+                k += 2;
+            }
+        }
+    }
+    // merge each row into disjoint runs that do not touch
+    let mut cells = 0.0f64;
+    for j in &row_order {
+        if let Some(r) = rows.get_mut(j) {
+            r.sort_by(|p, q| p.0.cmp(&q.0));
+            if r.is_empty() {
+                continue;
+            }
+            let mut m: Vec<(i64, i64)> = vec![r[0]];
+            for x in r.iter().skip(1) {
+                if let Some(l) = m.last_mut() {
+                    if x.0 <= l.1 {
+                        if x.1 > l.1 {
+                            l.1 = x.1;
+                        }
+                    } else {
+                        m.push(*x);
+                    }
+                }
+            }
+            *r = m;
+            for x in r.iter() {
+                cells += (x.1 - x.0) as f64;
+            }
+        }
+    }
+    // the boundary: vertical edges at run ends, horizontal edges where the neighbouring row has no cell
+    let key = |i: i64, j: i64| -> i64 { i * 4294967296 + (j + 2147483648) };
+    let mut out_order: Vec<i64> = Vec::new();
+    let mut out: BTreeMap<i64, Vec<(i64, i64)>> = BTreeMap::new();
+    let mut add = |order: &mut Vec<i64>, out: &mut BTreeMap<i64, Vec<(i64, i64)>>, ai: i64, aj: i64, bi: i64, bj: i64| {
+        let k = key(ai, aj);
+        if !out.contains_key(&k) {
+            order.push(k);
+            out.insert(k, Vec::new());
+        }
+        if let Some(l) = out.get_mut(&k) {
+            l.push((bi, bj));
+        }
+    };
+    for j in &row_order {
+        let r = match rows.get(j) {
+            Some(r) => r.clone(),
+            None => continue,
+        };
+        for (a, b) in &r {
+            let (a, b) = (*a, *b);
+            add(&mut out_order, &mut out, a, j + 1, a, *j); // left edge, downward
+            add(&mut out_order, &mut out, b, *j, b, j + 1); // right edge, upward
+            for (s, e) in uncovered(a, b, rows.get(&(j - 1))) {
+                add(&mut out_order, &mut out, s, *j, e, *j); // bottom edge, left to right
+            }
+            for (s, e) in uncovered(a, b, rows.get(&(j + 1))) {
+                add(&mut out_order, &mut out, e, j + 1, s, j + 1); // top edge, right to left
+            }
+        }
+    }
+    let mut loops: Vec<Vec<(i64, i64)>> = Vec::new();
+    for k0 in out_order {
+        loop {
+            if out.get(&k0).map(|l| l.len()).unwrap_or(0) == 0 {
+                break;
+            }
+            let si = k0.div_euclid(4294967296);
+            let sj = (k0 - si * 4294967296) - 2147483648;
+            let mut lp: Vec<(i64, i64)> = vec![(si, sj)];
+            let mut cur = out.get_mut(&k0).and_then(|l| l.pop()).unwrap_or((si, sj));
+            let mut prev = (si, sj);
+            while cur != (si, sj) {
+                lp.push(cur);
+                let kc = key(cur.0, cur.1);
+                let l2 = match out.get_mut(&kc) {
+                    Some(l2) => l2,
+                    None => break,
+                };
+                if l2.is_empty() {
+                    break;
+                }
+                let mut pick = 0usize;
+                if l2.len() > 1 {
+                    let dx = cur.0 - prev.0;
+                    let dy = cur.1 - prev.1;
+                    if let Some(ix) = l2.iter().position(|q| (q.0 - cur.0) * -dy + (q.1 - cur.1) * dx > 0) {
+                        pick = ix;
+                    }
+                }
+                prev = cur;
+                cur = l2.remove(pick);
+            }
+            if lp.len() >= 4 {
+                loops.push(lp);
+            }
+        }
+    }
+    let tol_s = h * 1.5;
+    let result: Vec<Value> = loops
+        .iter()
+        .map(|l| {
+            let dc = drop_collinear(l);
+            let pts: Vec<(f64, f64)> = dc.iter().map(|(i, j)| (x0 + (*i as f64) * h, y0 + (*j as f64) * h)).collect();
+            let sp = simplify(&pts, tol_s);
+            Value::Array(sp.iter().map(|q| json!({ "x": jnum(q.0), "y": jnum(q.1) })).collect())
+        })
+        .collect();
+    json!({
+        "loops": result, "area": jnum(cells * h * h), "cell": jnum(h), "cells": jnum(cells),
+        "error": jnum(h * std::f64::consts::FRAC_1_SQRT_2 + tol_s)
+    })
+}
+
+/// The boundary loops of the filled cells (cell (i, j) spans [i, i+1] × [j, j+1]); each loop keeps the filled side on
+/// its left, a pinch taking the left turn so loops never cross (`traceLoops` in swept.js).
+fn trace_loops(g: &[u8], w: i64, hh: i64) -> Vec<Vec<(i64, i64)>> {
+    let at = |i: i64, j: i64| -> u8 {
+        if i >= 0 && j >= 0 && i < w && j < hh { g[(j * w + i) as usize] } else { 0 }
+    };
+    let mut order: Vec<i64> = Vec::new();
+    let mut out: HashMap<i64, Vec<(i64, i64)>> = HashMap::new();
+    let mut add = |order: &mut Vec<i64>, out: &mut HashMap<i64, Vec<(i64, i64)>>, a: (i64, i64), b: (i64, i64)| {
+        let k = a.0 * (hh + 1) + a.1;
+        if !out.contains_key(&k) {
+            order.push(k);
+            out.insert(k, Vec::new());
+        }
+        if let Some(l) = out.get_mut(&k) {
+            l.push(b);
+        }
+    };
+    for j in 0..hh {
+        for i in 0..w {
+            if at(i, j) == 0 {
+                continue;
+            }
+            if at(i, j - 1) == 0 {
+                add(&mut order, &mut out, (i, j), (i + 1, j));
+            }
+            if at(i + 1, j) == 0 {
+                add(&mut order, &mut out, (i + 1, j), (i + 1, j + 1));
+            }
+            if at(i, j + 1) == 0 {
+                add(&mut order, &mut out, (i + 1, j + 1), (i, j + 1));
+            }
+            if at(i - 1, j) == 0 {
+                add(&mut order, &mut out, (i, j + 1), (i, j));
+            }
+        }
+    }
+    let mut loops: Vec<Vec<(i64, i64)>> = Vec::new();
+    for k0 in order {
+        loop {
+            if out.get(&k0).map(|l| l.len()).unwrap_or(0) == 0 {
+                break;
+            }
+            let si = k0.div_euclid(hh + 1);
+            let sj = k0.rem_euclid(hh + 1);
+            let mut lp: Vec<(i64, i64)> = vec![(si, sj)];
+            let mut cur = out.get_mut(&k0).and_then(|l| l.pop()).unwrap_or((si, sj));
+            let mut prev = (si, sj);
+            while cur != (si, sj) {
+                lp.push(cur);
+                let kc = cur.0 * (hh + 1) + cur.1;
+                let l2 = match out.get_mut(&kc) {
+                    Some(l2) => l2,
+                    None => break,
+                };
+                if l2.is_empty() {
+                    break;
+                }
+                let mut pick = 0usize;
+                if l2.len() > 1 {
+                    let dx = cur.0 - prev.0;
+                    let dy = cur.1 - prev.1;
+                    if let Some(ix) = l2.iter().position(|q| (q.0 - cur.0) * -dy + (q.1 - cur.1) * dx > 0) {
+                        pick = ix;
+                    }
+                }
+                prev = cur;
+                cur = l2.remove(pick);
+            }
+            if lp.len() >= 4 {
+                loops.push(lp);
+            }
+        }
+    }
+    loops
+}
+
+/// `envelopeGrid(sim, v, { cell, maxCells })`: the dense-grid envelope (the 0.6 method, kept for a comparison and short
+/// runs) — every frame's body rectangles filled into one grid over the whole bounding box of the path, the cell the
+/// vehicle's narrowest width / 40 unless given, coarsened by 1.5 until the grid fits `maxCells` (4 million); the
+/// filled cells' outline loops thinned at half a cell, the area, the cell and the cells.
+pub fn envelope_grid(sim: &Value, v: &Value, opts: &Value) -> Value {
+    let empty = || json!({ "loops": [], "area": 0, "cell": 0, "cells": 0 });
+    let frames: &[Value] = sim.get("frames").and_then(Value::as_array).map(|a| a.as_slice()).unwrap_or(&[]);
+    if frames.is_empty() {
+        return empty();
+    }
+    let n = 1 + v.get("trailers").and_then(Value::as_array).map(|a| a.len()).unwrap_or(0);
+    let mut hulls: Vec<Vec<(f64, f64)>> = Vec::new();
+    for f in frames {
+        for i in 0..n {
+            let bo = body_outline(v, f, i);
+            let p: Vec<(f64, f64)> = bo
+                .as_array()
+                .map(|a| a.iter().map(|q| (q["x"].as_f64().unwrap_or(f64::NAN), q["y"].as_f64().unwrap_or(f64::NAN))).collect())
+                .unwrap_or_default();
+            hulls.push(p);
+        }
+    }
+    let (mut min_x, mut min_y, mut max_x, mut max_y) = (f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+    for p in &hulls {
+        for q in p {
+            min_x = min(min_x, q.0);
+            min_y = min(min_y, q.1);
+            max_x = max(max_x, q.0);
+            max_y = max(max_y, q.1);
+        }
+    }
+    let cell = opts.get("cell").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let max_cells = opts.get("maxCells").and_then(Value::as_f64).unwrap_or(4e6);
+    let mut w_min = v.get("width").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    if let Some(trs) = v.get("trailers").and_then(Value::as_array) {
+        for t in trs {
+            w_min = min(w_min, t.get("width").and_then(Value::as_f64).unwrap_or(f64::NAN));
+        }
+    }
+    let mut h = if cell > 0.0 { cell } else { w_min / 40.0 };
+    while ((max_x - min_x) / h + 3.0) * ((max_y - min_y) / h + 3.0) > max_cells {
+        h *= 1.5;
+    }
+    let wf = ((max_x - min_x) / h).ceil() + 3.0;
+    let hf = ((max_y - min_y) / h).ceil() + 3.0;
+    if !(wf.is_finite() && hf.is_finite()) || wf <= 0.0 || hf <= 0.0 {
+        return empty();
+    }
+    let (w, hh) = (wf as i64, hf as i64);
+    let x0 = min_x - h;
+    let y0 = min_y - h;
+    let mut g = vec![0u8; (w as usize).saturating_mul(hh as usize)];
+    for p in &hulls {
+        let (mut a, mut b) = (f64::INFINITY, f64::NEG_INFINITY);
+        for q in p {
+            if q.1 < a {
+                a = q.1;
+            }
+            if q.1 > b {
+                b = q.1;
+            }
+        }
+        let j0 = max(0.0, ((a - y0) / h - 0.5).ceil());
+        let j1 = min((hh - 1) as f64, ((b - y0) / h - 0.5).floor());
+        if !(j0.is_finite() && j1.is_finite()) {
+            continue;
+        }
+        let (j0, j1) = (j0 as i64, j1 as i64);
+        for j in j0..=j1 {
+            let yc = y0 + (j as f64 + 0.5) * h;
+            let mut xs: Vec<f64> = Vec::new();
+            for k in 0..4usize {
+                if p.len() < 4 {
+                    break;
+                }
+                let (pp, qq) = (p[k], p[(k + 1) % 4]);
+                if (pp.1 <= yc) != (qq.1 <= yc) {
+                    xs.push(pp.0 + ((yc - pp.1) * (qq.0 - pp.0)) / (qq.1 - pp.1));
+                }
+            }
+            if xs.len() < 2 {
+                continue;
+            }
+            xs.sort_by(|m, o| m.partial_cmp(o).unwrap_or(std::cmp::Ordering::Equal));
+            let i0 = max(0.0, ((xs[0] - x0) / h - 0.5).ceil());
+            let i1 = min((w - 1) as f64, ((xs[xs.len() - 1] - x0) / h - 0.5).floor());
+            if !(i0.is_finite() && i1.is_finite()) {
+                continue;
+            }
+            let (i0, i1) = (i0 as i64, i1 as i64);
+            for i in i0..=i1 {
+                g[(j * w + i) as usize] = 1;
+            }
+        }
+    }
+    let cells = g.iter().filter(|&&b| b == 1).count() as f64;
+    let lps = trace_loops(&g, w, hh);
+    let tol = h * 0.5;
+    let loops: Vec<Value> = lps
+        .iter()
+        .map(|lp| {
+            let pts: Vec<(f64, f64)> = lp.iter().map(|(i, j)| (x0 + (*i as f64) * h, y0 + (*j as f64) * h)).collect();
+            let sp = simplify(&pts, tol);
+            Value::Array(sp.iter().map(|q| json!({ "x": jnum(q.0), "y": jnum(q.1) })).collect())
+        })
+        .collect();
+    json!({ "loops": loops, "area": jnum(cells * h * h), "cell": jnum(h), "cells": jnum(cells) })
+}
+
+/// `envelope(sim, v, { grid, cell, tol, maxCells })`: the area the bodies sweep — the sparse envelope (swept-envelope.js)
+/// unless `grid` is set, then the dense one (`envelope_grid`). The frames' body rectangles, `1 + trailers` a frame.
+pub fn envelope(sim: &Value, v: &Value, opts: &Value) -> Value {
+    if !truthy(opts.get("grid")) {
+        let frames: &[Value] = sim.get("frames").and_then(Value::as_array).map(|a| a.as_slice()).unwrap_or(&[]);
+        if frames.is_empty() {
+            return json!({ "loops": [], "area": 0, "cell": 0, "cells": 0 });
+        }
+        let n = 1 + v.get("trailers").and_then(Value::as_array).map(|a| a.len()).unwrap_or(0);
+        let mut polys: Vec<Value> = Vec::new();
+        for f in frames {
+            for i in 0..n {
+                polys.push(body_outline(v, f, i));
+            }
+        }
+        let nn = |k: &str| opts.get(k).and_then(Value::as_f64).filter(|x| x.is_finite() && *x != 0.0).map_or(Value::Null, jnum);
+        return swept_envelope(&Value::Array(polys), &json!({ "cell": nn("cell"), "tol": nn("tol") }));
+    }
+    envelope_grid(sim, v, opts)
 }
