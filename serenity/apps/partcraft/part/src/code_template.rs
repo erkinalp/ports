@@ -1,12 +1,12 @@
 //! code-template.js — the template form behind "Part from a code" (0.14 MW.454; DOM-free; errors are codes).
-//! Ported so far: `KIND`, `TARGETS`, the limits, `checkTemplate(raw)` → `{ ok, template }` / `{ ok: false, error }`, and
-//! `readTemplates(raw)` (up to `MAX_TEMPLATES` 40, names unique). `readCode` / `writeCode` / `readCodePart` wait on the
-//! code reader; `flatFields` is still open.
+//! Ported: `KIND`, `TARGETS`, the limits, `checkTemplate(raw)` → `{ ok, template }` / `{ ok: false, error }`,
+//! `readTemplates(raw)` (up to `MAX_TEMPLATES` 40, names unique), `flatFields`, `readCode(template, code)`,
+//! `writeCode(template, values)`, `matchCode(templates, code)` and `readCodePart(raw)`.
 
 use crate::js;
 use crate::jv;
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 pub const KIND: &str = "part-code-template";
 pub const TARGETS: [&str; 3] = ["standard", "generator", "partfile"];
@@ -301,6 +301,603 @@ pub fn read_templates(raw: Option<&Value>) -> Vec<Value> {
     out
 }
 
+// ---------------------------------------------------------------- reading and writing a code
+
+/// `/^[\\s\\u{feff}]/`-style whitespace for the template's fixed text and the WS rule.
+fn is_ws(c: char) -> bool {
+    c.is_whitespace() || c == '\u{feff}'
+}
+
+fn split_ws_pieces(s: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut cur_ws: Option<bool> = None;
+    for c in s.chars() {
+        let w = is_ws(c);
+        match cur_ws {
+            Some(w0) if w0 == w => cur.push(c),
+            Some(_) => {
+                out.push(std::mem::take(&mut cur));
+                cur.push(c);
+                cur_ws = Some(w);
+            }
+            None => {
+                cur.push(c);
+                cur_ws = Some(w);
+            }
+        }
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
+fn same_text(a: &str, b: &str, cs: bool) -> bool {
+    if cs { a == b } else { js::lower(a) == js::lower(b) }
+}
+
+fn fix(v: f64) -> f64 {
+    if v == 0.0 {
+        return v;
+    }
+    format!("{v:.11e}").parse::<f64>().unwrap_or(v)
+}
+
+/// `flatFields(tpl)`: every field in reading order (a group, then its fields).
+pub fn flat_fields(tpl: &Value) -> Vec<Value> {
+    fn walk(list: &[Value], out: &mut Vec<Value>) {
+        for f in list {
+            out.push(f.clone());
+            if f.get("kind").and_then(Value::as_str) == Some("group")
+                && let Some(sub) = f.get("fields").and_then(Value::as_array)
+            {
+                walk(sub, out);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    if let Some(list) = tpl.get("fields").and_then(Value::as_array) {
+        walk(list, &mut out);
+    }
+    out
+}
+
+fn flat_index(tpl: &Value) -> HashMap<Vec<usize>, usize> {
+    fn walk(list: &[Value], prefix: &mut Vec<usize>, m: &mut HashMap<Vec<usize>, usize>, n: &mut usize) {
+        for (i, f) in list.iter().enumerate() {
+            prefix.push(i);
+            m.insert(prefix.clone(), *n);
+            *n += 1;
+            if f.get("kind").and_then(Value::as_str) == Some("group")
+                && let Some(sub) = f.get("fields").and_then(Value::as_array)
+            {
+                walk(sub, prefix, m, n);
+            }
+            prefix.pop();
+        }
+    }
+    let mut m = HashMap::new();
+    if let Some(list) = tpl.get("fields").and_then(Value::as_array) {
+        let mut n = 0;
+        walk(list, &mut Vec::new(), &mut m, &mut n);
+    }
+    m
+}
+
+fn select_tpl(template: &Value) -> Value {
+    if template.get("cadcraft").and_then(Value::as_str) == Some(KIND) {
+        return template.clone();
+    }
+    let c = check_template(template);
+    if matches!(c.get("ok"), Some(Value::Bool(true))) {
+        c.get("template").cloned().unwrap_or_else(|| template.clone())
+    } else {
+        template.clone()
+    }
+}
+
+struct RCtx {
+    chars: Vec<char>,
+    u16_at: Vec<usize>,
+    idx: HashMap<Vec<usize>, usize>,
+    cs: bool,
+    flex: bool,
+    fail_at: i64,
+    fail_err: Option<Value>,
+}
+
+impl RCtx {
+    fn u16(&self, pos: usize) -> usize {
+        let p = pos.min(self.u16_at.len().saturating_sub(1));
+        self.u16_at.get(p).copied().unwrap_or(0)
+    }
+    fn slice(&self, a: usize, b: usize) -> String {
+        let a = a.min(self.chars.len());
+        let b = b.min(self.chars.len());
+        if b <= a { String::new() } else { self.chars[a..b].iter().collect() }
+    }
+    fn note(&mut self, pos: usize, mut err: Value) {
+        let at = self.u16(pos);
+        if at as i64 >= self.fail_at {
+            jv::set(&mut err, "at", jv::unum(at));
+            self.fail_at = at as i64;
+            self.fail_err = Some(err);
+        }
+    }
+}
+
+#[derive(Clone)]
+struct Frame<'a> {
+    fields: &'a [Value],
+    i: usize,
+    path: Vec<usize>,
+}
+
+type SeqRes = (usize, Value, Vec<Value>);
+
+fn num_prefix(chars: &[char]) -> Option<(String, usize)> {
+    let mut i = 0usize;
+    if i < chars.len() && (chars[i] == '+' || chars[i] == '-') {
+        i += 1;
+    }
+    let db = {
+        let mut n = 0usize;
+        while i + n < chars.len() && chars[i + n].is_ascii_digit() {
+            n += 1;
+        }
+        n
+    };
+    if db > 0 {
+        let mut j = i + db;
+        let mut end = j;
+        if j < chars.len() && chars[j] == '.' {
+            let mut da = 0usize;
+            while j + 1 + da < chars.len() && chars[j + 1 + da].is_ascii_digit() {
+                da += 1;
+            }
+            if da > 0 {
+                end = j + 1 + da;
+            }
+        }
+        j = end;
+        let s: String = chars[..j].iter().collect();
+        Some((s, j))
+    } else if i < chars.len() && chars[i] == '.' {
+        let mut da = 0usize;
+        while i + 1 + da < chars.len() && chars[i + 1 + da].is_ascii_digit() {
+            da += 1;
+        }
+        if da > 0 {
+            let j = i + 1 + da;
+            let s: String = chars[..j].iter().collect();
+            Some((s, j))
+        } else {
+            None
+        }
+    } else {
+        None
+    }
+}
+
+fn seq<'a>(ctx: &mut RCtx, frames: &mut Vec<Frame<'a>>, pos: usize, vals: Value, parts: Vec<Value>) -> Option<SeqRes> {
+    loop {
+        let (fields_slice, fi, path) = {
+            let Some(top) = frames.last_mut() else {
+                if pos != ctx.chars.len() {
+                    ctx.note(pos, err_obj("extra_text", vec![("field", jv::num(-1.0))]));
+                    return None;
+                }
+                return Some((pos, vals, parts));
+            };
+            if top.i >= top.fields.len() {
+                frames.pop();
+                continue;
+            }
+            let fi = top.i;
+            top.i += 1;
+            let mut p = top.path.clone();
+            p.push(fi);
+            (top.fields, fi, p)
+        };
+        let f: &'a Value = &fields_slice[fi];
+        let index = *ctx.idx.get(&path)?;
+        let kind = f.get("kind").and_then(Value::as_str).unwrap_or("");
+        match kind {
+            "text" => {
+                let expected = f.get("text").cloned().unwrap_or(Value::Null);
+                let expected_s = expected.as_str().unwrap_or("").to_string();
+                let mut p = pos;
+                for piece in split_ws_pieces(&expected_s) {
+                    if piece.chars().all(is_ws) && ctx.flex {
+                        let n = ctx.chars[p.min(ctx.chars.len())..].iter().take_while(|c| is_ws(**c)).count();
+                        if n == 0 {
+                            ctx.note(p, err_obj("expect_text", vec![("field", jv::unum(index)), ("expected", expected.clone())]));
+                            return None;
+                        }
+                        p += n;
+                    } else {
+                        let plen = piece.chars().count();
+                        let got = ctx.slice(p, p + plen);
+                        if got.chars().count() != plen || !same_text(&got, &piece, ctx.cs) {
+                            ctx.note(p, err_obj("expect_text", vec![("field", jv::unum(index)), ("expected", expected.clone())]));
+                            return None;
+                        }
+                        p += plen;
+                    }
+                }
+                let text_slice = ctx.slice(pos, p);
+                let mut parts2 = parts;
+                parts2.push(jv::obj(vec![("index", jv::unum(index)), ("kind", "text".into()), ("text", text_slice.into())]));
+                return seq(ctx, frames, p, vals, parts2);
+            }
+            "number" => {
+                let slice: Vec<char> = ctx.chars[pos.min(ctx.chars.len())..].to_vec();
+                let Some((m, mlen)) = num_prefix(&slice) else {
+                    ctx.note(
+                        pos,
+                        err_obj("bad_number", vec![("field", jv::unum(index)), ("sets", f.get("sets").cloned().unwrap_or(Value::Null))]),
+                    );
+                    return None;
+                };
+                let scale = jv::as_num(f.get("scale")).unwrap_or(1.0);
+                let parsed: f64 = m.parse::<f64>().unwrap_or(f64::NAN);
+                let value = fix(parsed * scale);
+                let min = f.get("min").and_then(Value::as_f64);
+                let max = f.get("max").and_then(Value::as_f64);
+                if (min.is_some_and(|mn| value < mn)) || (max.is_some_and(|mx| value > mx)) {
+                    ctx.note(
+                        pos,
+                        err_obj(
+                            "out_of_range",
+                            vec![
+                                ("field", jv::unum(index)),
+                                ("sets", f.get("sets").cloned().unwrap_or(Value::Null)),
+                                ("min", f.get("min").cloned().unwrap_or(Value::Null)),
+                                ("max", f.get("max").cloned().unwrap_or(Value::Null)),
+                                ("value", jv::num(value)),
+                            ],
+                        ),
+                    );
+                    return None;
+                }
+                if let Some(step) = f.get("step").and_then(Value::as_f64) {
+                    let mn = min.unwrap_or(0.0);
+                    let q = (value - mn) / step;
+                    if (q - js::round(q)).abs() > 1e-9 {
+                        ctx.note(
+                            pos,
+                            err_obj(
+                                "bad_step",
+                                vec![
+                                    ("field", jv::unum(index)),
+                                    ("sets", f.get("sets").cloned().unwrap_or(Value::Null)),
+                                    ("min", min.map_or(jv::num(0.0), jv::num)),
+                                    ("step", jv::num(step)),
+                                    ("value", jv::num(value)),
+                                ],
+                            ),
+                        );
+                        return None;
+                    }
+                }
+                let sets = f.get("sets").and_then(Value::as_str).unwrap_or("").to_string();
+                let mut vals2 = vals;
+                jv::set(&mut vals2, &sets, jv::num(value));
+                let mut parts2 = parts;
+                parts2.push(jv::obj(vec![
+                    ("index", jv::unum(index)),
+                    ("kind", "number".into()),
+                    ("sets", f.get("sets").cloned().unwrap_or(Value::Null)),
+                    ("text", m.into()),
+                    ("value", jv::num(value)),
+                ]));
+                return seq(ctx, frames, pos + mlen, vals2, parts2);
+            }
+            "choice" => {
+                let options = jv::arr(f.get("options"));
+                let mut fits: Vec<&Value> = options
+                    .iter()
+                    .filter(|o| {
+                        let code = o.get("code").and_then(Value::as_str).unwrap_or("");
+                        let clen = code.chars().count();
+                        let got = ctx.slice(pos, pos + clen);
+                        got.chars().count() == clen && same_text(&got, code, ctx.cs)
+                    })
+                    .collect();
+                fits.sort_by(|a, b| {
+                    let la = js::len16(a.get("code").and_then(Value::as_str).unwrap_or(""));
+                    let lb = js::len16(b.get("code").and_then(Value::as_str).unwrap_or(""));
+                    lb.cmp(&la)
+                });
+                if fits.is_empty() {
+                    let allowed: Vec<Value> = options.iter().map(|o| o.get("code").cloned().unwrap_or(Value::Null)).collect();
+                    ctx.note(
+                        pos,
+                        err_obj(
+                            "bad_choice",
+                            vec![
+                                ("field", jv::unum(index)),
+                                ("sets", f.get("sets").cloned().unwrap_or(Value::Null)),
+                                ("allowed", Value::Array(allowed)),
+                            ],
+                        ),
+                    );
+                    return None;
+                }
+                for o in fits {
+                    let code = o.get("code").and_then(Value::as_str).unwrap_or("").to_string();
+                    let clen = code.chars().count();
+                    let sets = f.get("sets").and_then(Value::as_str).unwrap_or("").to_string();
+                    let mut vals2 = vals.clone();
+                    jv::set(&mut vals2, &sets, o.get("value").cloned().unwrap_or(Value::Null));
+                    let mut parts2 = parts.clone();
+                    let text_slice = ctx.slice(pos, pos + clen);
+                    parts2.push(jv::obj(vec![
+                        ("index", jv::unum(index)),
+                        ("kind", "choice".into()),
+                        ("sets", f.get("sets").cloned().unwrap_or(Value::Null)),
+                        ("text", text_slice.into()),
+                        ("value", o.get("value").cloned().unwrap_or(Value::Null)),
+                    ]));
+                    let mut trial = frames.clone();
+                    if let Some(r) = seq(ctx, &mut trial, pos + clen, vals2, parts2) {
+                        return Some(r);
+                    }
+                }
+                return None;
+            }
+            "group" => {
+                let child: &'a [Value] = f.get("fields").and_then(Value::as_array).map(|a| a.as_slice()).unwrap_or(&[]);
+                let mut trial = frames.clone();
+                trial.push(Frame { fields: child, i: 0, path: path.clone() });
+                let mut parts_w = parts.clone();
+                parts_w.push(jv::obj(vec![("index", jv::unum(index)), ("kind", "group".into()), ("present", true.into())]));
+                if let Some(r) = seq(ctx, &mut trial, pos, vals.clone(), parts_w) {
+                    return Some(r);
+                }
+                if jv::truthy(f.get("optional")) {
+                    let mut parts_wo = parts;
+                    parts_wo.push(jv::obj(vec![("index", jv::unum(index)), ("kind", "group".into()), ("present", false.into())]));
+                    return seq(ctx, frames, pos, vals, parts_wo);
+                }
+                return None;
+            }
+            _ => return None,
+        }
+    }
+}
+
+fn bad_extra(field: f64, at: usize) -> Value {
+    jv::obj(vec![
+        ("ok", false.into()),
+        ("error", jv::obj(vec![("code", "extra_text".into()), ("field", jv::num(field)), ("at", jv::unum(at))])),
+    ])
+}
+
+/// `readCode(template, code)` → `{ ok: true, values, fields }` or `{ ok: false, error }`.
+pub fn read_code(template: &Value, code: &Value) -> Value {
+    let tpl = select_tpl(template);
+    let text0 = js::str_of(Some(code));
+    if js::len16(&text0) > MAX_CODE * 4 {
+        return bad_extra(-1.0, MAX_CODE);
+    }
+    let text = if tpl.get("spaces").and_then(Value::as_str) == Some("strict") { text0 } else { js::trim(&text0).to_string() };
+    if text.is_empty() {
+        return jv::obj(vec![
+            ("ok", false.into()),
+            ("error", jv::obj(vec![("code", "empty".into()), ("field", jv::unum(0)), ("at", jv::unum(0))])),
+        ]);
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let mut u16_at: Vec<usize> = Vec::with_capacity(chars.len() + 1);
+    let mut acc = 0usize;
+    u16_at.push(0);
+    for c in &chars {
+        acc += c.len_utf16();
+        u16_at.push(acc);
+    }
+    let flex = tpl.get("spaces").and_then(Value::as_str) != Some("strict");
+    let cs = matches!(tpl.get("caseSensitive"), Some(Value::Bool(true)));
+    let idx = flat_index(&tpl);
+    let mut ctx = RCtx { chars, u16_at, idx, cs, flex, fail_at: -1, fail_err: None };
+    let mut frames =
+        vec![Frame { fields: tpl.get("fields").and_then(Value::as_array).map(|a| a.as_slice()).unwrap_or(&[]), i: 0, path: Vec::new() }];
+    let vals = Value::Object(jv::Obj::new());
+    match seq(&mut ctx, &mut frames, 0, vals, Vec::new()) {
+        Some((_, v, p)) => jv::obj(vec![("ok", true.into()), ("values", v), ("fields", Value::Array(p))]),
+        None => {
+            let err = ctx.fail_err.unwrap_or_else(|| jv::obj(vec![("code", "empty".into()), ("field", jv::unum(0)), ("at", jv::unum(0))]));
+            jv::obj(vec![("ok", false.into()), ("error", err)])
+        }
+    }
+}
+
+fn js_strict_eq(a: Option<&Value>, b: Option<&Value>) -> bool {
+    match (a, b) {
+        (Some(Value::Number(x)), Some(Value::Number(y))) => x.as_f64() == y.as_f64(),
+        (Some(Value::String(x)), Some(Value::String(y))) => x == y,
+        (Some(Value::Bool(x)), Some(Value::Bool(y))) => x == y,
+        (Some(Value::Null), Some(Value::Null)) => true,
+        _ => false,
+    }
+}
+
+fn number_text(f: &Value, value: f64) -> String {
+    let scale = jv::as_num(f.get("scale")).unwrap_or(1.0);
+    let raw = fix(value / scale);
+    let mut s = match f.get("decimals").and_then(Value::as_f64) {
+        Some(d) => format!("{:.*}", d.max(0.0) as usize, raw),
+        None => js::string_of(Some(&jv::num(raw))),
+    };
+    if let Some(digits) = f.get("digits").and_then(Value::as_f64).filter(|d| *d != 0.0) {
+        let digits = digits.max(0.0) as usize;
+        let neg = s.starts_with('-');
+        let body = if neg { &s[1..] } else { s.as_str() };
+        let (ip, dp) = match body.split_once('.') {
+            Some((i, d)) => (i, Some(d)),
+            None => (body, None),
+        };
+        let padded = format!("{}{}", "0".repeat(digits.saturating_sub(ip.len())), ip);
+        s = format!("{}{}{}", if neg { "-" } else { "" }, padded, dp.map(|d| format!(".{d}")).unwrap_or_default());
+    }
+    s
+}
+
+fn has_value(v: Option<&Value>) -> bool {
+    match v {
+        None | Some(Value::Null) => false,
+        Some(Value::String(s)) => !s.is_empty(),
+        _ => true,
+    }
+}
+
+fn collect_sets(fields: &[Value], out: &mut Vec<String>) {
+    for f in fields {
+        if f.get("kind").and_then(Value::as_str) == Some("group") {
+            if let Some(sub) = f.get("fields").and_then(Value::as_array) {
+                collect_sets(sub, out);
+            }
+        } else if let Some(s) = f.get("sets").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+            out.push(s.to_string());
+        }
+    }
+}
+
+struct WCtx<'a> {
+    idx: &'a HashMap<Vec<usize>, usize>,
+    values: &'a Value,
+    err: Option<Value>,
+}
+
+fn emit(w: &mut WCtx, fields: &[Value], prefix: &mut Vec<usize>) -> String {
+    let mut out = String::new();
+    for (fi, f) in fields.iter().enumerate() {
+        if w.err.is_some() {
+            return String::new();
+        }
+        prefix.push(fi);
+        let path = prefix.clone();
+        let index = w.idx.get(&path).copied().unwrap_or(0);
+        let kind = f.get("kind").and_then(Value::as_str).unwrap_or("");
+        if kind == "text" {
+            out.push_str(f.get("text").and_then(Value::as_str).unwrap_or(""));
+        } else if kind == "group" {
+            let mut need: Vec<String> = Vec::new();
+            collect_sets(f.get("fields").and_then(Value::as_array).map(|a| a.as_slice()).unwrap_or(&[]), &mut need);
+            let present = need.iter().all(|s| has_value(w.values.get(s)));
+            if !present && jv::truthy(f.get("optional")) {
+                prefix.pop();
+                continue;
+            }
+            let sub = emit(w, f.get("fields").and_then(Value::as_array).map(|a| a.as_slice()).unwrap_or(&[]), prefix);
+            out.push_str(&sub);
+        } else {
+            let sets = f.get("sets").and_then(Value::as_str).unwrap_or("").to_string();
+            let sets_v = f.get("sets").cloned().unwrap_or(Value::Null);
+            let val = w.values.get(&sets);
+            if !has_value(val) {
+                w.err = Some(err_obj("missing_value", vec![("field", jv::unum(index)), ("sets", sets_v)]));
+                prefix.pop();
+                return String::new();
+            }
+            if kind == "number" {
+                let v = val.and_then(Value::as_f64).filter(|x| x.is_finite());
+                let Some(v) = v else {
+                    w.err = Some(err_obj("missing_value", vec![("field", jv::unum(index)), ("sets", sets_v)]));
+                    prefix.pop();
+                    return String::new();
+                };
+                let min = f.get("min").and_then(Value::as_f64);
+                let max = f.get("max").and_then(Value::as_f64);
+                if (min.is_some_and(|mn| v < mn)) || (max.is_some_and(|mx| v > mx)) {
+                    w.err = Some(err_obj(
+                        "out_of_range",
+                        vec![
+                            ("field", jv::unum(index)),
+                            ("sets", sets_v),
+                            ("min", f.get("min").cloned().unwrap_or(Value::Null)),
+                            ("max", f.get("max").cloned().unwrap_or(Value::Null)),
+                        ],
+                    ));
+                    prefix.pop();
+                    return String::new();
+                }
+                if let Some(step) = f.get("step").and_then(Value::as_f64) {
+                    let q = (v - min.unwrap_or(0.0)) / step;
+                    if (q - js::round(q)).abs() > 1e-9 {
+                        w.err = Some(err_obj("bad_step", vec![("field", jv::unum(index)), ("sets", sets_v)]));
+                        prefix.pop();
+                        return String::new();
+                    }
+                }
+                out.push_str(&number_text(f, v));
+            } else {
+                let options = jv::arr(f.get("options"));
+                let found = options.iter().find(|x| js_strict_eq(x.get("value"), val));
+                match found.and_then(|x| x.get("code").and_then(Value::as_str)) {
+                    Some(code) => out.push_str(code),
+                    None => {
+                        w.err = Some(err_obj("no_code", vec![("field", jv::unum(index)), ("sets", sets_v)]));
+                        prefix.pop();
+                        return String::new();
+                    }
+                }
+            }
+        }
+        prefix.pop();
+    }
+    out
+}
+
+/// `writeCode(template, values)` → `{ ok: true, code }` or `{ ok: false, error }`.
+pub fn write_code(template: &Value, values: &Value) -> Value {
+    let tpl = select_tpl(template);
+    let idx = flat_index(&tpl);
+    let mut w = WCtx { idx: &idx, values, err: None };
+    let mut prefix = Vec::new();
+    let code = emit(&mut w, tpl.get("fields").and_then(Value::as_array).map(|a| a.as_slice()).unwrap_or(&[]), &mut prefix);
+    match w.err {
+        Some(e) => jv::obj(vec![("ok", false.into()), ("error", e)]),
+        None => jv::obj(vec![("ok", true.into()), ("code", code.into())]),
+    }
+}
+
+/// `matchCode(templates, code)`: which of several templates read a code, in the given order.
+pub fn match_code(templates: &[Value], code: &Value) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    for t in templates {
+        let r = read_code(t, code);
+        if matches!(r.get("ok"), Some(Value::Bool(true))) {
+            out.push(jv::obj(vec![
+                ("template", t.clone()),
+                ("values", r.get("values").cloned().unwrap_or(Value::Null)),
+                ("fields", r.get("fields").cloned().unwrap_or(Value::Null)),
+            ]));
+        }
+    }
+    out
+}
+
+/// `readCodePart(raw)`: `part.codePart` from a file (`{ template, code, values }`) or null.
+pub fn read_code_part(raw: Option<&Value>) -> Value {
+    let Some(raw) = raw.filter(|r| r.is_object()) else { return Value::Null };
+    let Some(code) = raw.get("code").and_then(Value::as_str).filter(|s| js::len16(s) <= MAX_CODE) else { return Value::Null };
+    let c = check_template(raw.get("template").unwrap_or(&Value::Null));
+    if !matches!(c.get("ok"), Some(Value::Bool(true))) {
+        return Value::Null;
+    }
+    let mut values = jv::Obj::new();
+    if let Some(o) = raw.get("values").filter(|v| v.is_object() || v.is_array()).and_then(Value::as_object) {
+        for (k, v) in o {
+            if sets_ok(k) && (v.as_str().is_some_and(|s| js::len16(s) <= 200) || jv::finite(Some(v)).is_some()) {
+                values.insert(k.clone(), v.clone());
+            }
+        }
+    }
+    jv::obj(vec![("template", c.get("template").cloned().unwrap_or(Value::Null)), ("code", code.into()), ("values", Value::Object(values))])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -518,6 +1115,175 @@ mod tests {
             ])))),
         ]);
         check("readTemplates", &read, "20b7d43df33d95d3");
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+    fn t_base(fields: Value, extra: Value) -> Value {
+        let mut m = json!({"name": "T", "target": {"kind": "standard", "family": "bolt"}, "fields": fields}).as_object().unwrap().clone();
+        if let Some(e) = extra.as_object() {
+            for (k, v) in e {
+                m.insert(k.clone(), v.clone());
+            }
+        }
+        Value::Object(m)
+    }
+    fn t1() -> Value {
+        t_base(
+            json!([
+                {"kind": "text", "text": "M"},
+                {"kind": "number", "sets": "d", "min": 1, "max": 20, "scale": 0.1, "decimals": 2, "digits": 2},
+                {"kind": "text", "text": " "},
+                {"kind": "choice", "sets": "len", "options": [{"code": "L", "value": 10}, {"code": "LL", "value": 20}, {"code": "s", "value": "short"}]},
+                {"kind": "group", "optional": true, "fields": [{"kind": "text", "text": "-"}, {"kind": "number", "sets": "w", "min": 0, "max": 100, "step": 0.5}]}
+            ]),
+            json!({}),
+        )
+    }
+    fn t2() -> Value {
+        t_base(
+            json!([
+                {"kind": "text", "text": "H"},
+                {"kind": "choice", "sets": "x", "options": [{"code": "A", "value": 1}, {"code": "AB", "value": 2}]},
+                {"kind": "text", "text": "B"}
+            ]),
+            json!({}),
+        )
+    }
+    fn t3() -> Value {
+        t_base(
+            json!([{"kind": "number", "sets": "n", "scale": 0.5}, {"kind": "text", "text": "!"}]),
+            json!({"spaces": "strict", "caseSensitive": true}),
+        )
+    }
+    fn t4() -> Value {
+        t_base(
+            json!([
+                {"kind": "group", "optional": false, "fields": [{"kind": "text", "text": "+"}, {"kind": "number", "sets": "k"}]},
+                {"kind": "choice", "sets": "c", "options": [{"code": "on", "value": true}]}
+            ]),
+            json!({}),
+        )
+    }
+
+    #[test]
+    fn code_template_code_matches_the_js_under_node() {
+        // the hashes of `node tests/asm_code_template_code_oracle.mjs <js-apps>/partcraft/app`
+        let mut bad: Vec<String> = Vec::new();
+        let mut check = |name: &str, v: &Value, want: &str| {
+            let got = fnv(&jv::stringify(v));
+            if got != want {
+                bad.push(format!("{name}: {got} != {want}"));
+            }
+        };
+        let flat = Value::Array(vec![
+            Value::Array(
+                flat_fields(&t1())
+                    .iter()
+                    .map(|f| {
+                        Value::Array(vec![
+                            f.get("kind").cloned().unwrap_or(Value::Null),
+                            f.get("sets").or_else(|| f.get("text")).cloned().unwrap_or(Value::Null),
+                        ])
+                    })
+                    .collect(),
+            ),
+            Value::Array(
+                flat_fields(&t2())
+                    .iter()
+                    .map(|f| {
+                        Value::Array(vec![
+                            f.get("kind").cloned().unwrap_or(Value::Null),
+                            f.get("sets").or_else(|| f.get("text")).cloned().unwrap_or(Value::Null),
+                        ])
+                    })
+                    .collect(),
+            ),
+        ]);
+        check("flat", &flat, "f9af3a7b61265464");
+
+        let rc = |tpl: &Value, code: &Value| read_code(tpl, code);
+        let t1j = t1();
+        let read = Value::Array(vec![
+            rc(&t1j, &json!("M10 LL")),
+            rc(&t1j, &json!("M10 LL-25.5")),
+            rc(&t1j, &json!("M10 LL-w")),
+            rc(&t1j, &json!("M10 s")),
+            rc(&t1j, &json!("M10 L")),
+            rc(&t1j, &json!("M10 L-0")),
+            rc(&t1j, &json!("m10 ll-0")),
+            rc(&t1j, &json!("M10  LL")),
+            rc(&t1j, &json!("M10LL")),
+            rc(&t1j, &json!(" M10 LL ")),
+            rc(&t1j, &json!("M10 LL-x")),
+            rc(&t1j, &json!("M10 LL-101")),
+            rc(&t1j, &json!("M10 LL-1.2")),
+            rc(&t2(), &json!("HAB")),
+            rc(&t2(), &json!("HAB")),
+            rc(&t2(), &json!("HAA")),
+            rc(&t2(), &json!("HX")),
+            rc(&t3(), &json!("6!")),
+            rc(&t3(), &json!(" 6!")),
+            rc(&t3(), &json!("6!")),
+            rc(&t3(), &json!("x!")),
+            rc(&t4(), &json!("+4on")),
+            rc(&t4(), &json!("+4off")),
+            rc(&t4(), &json!("on")),
+            rc(&t1j, &json!("")),
+            rc(&t1j, &Value::Null),
+            rc(&t1j, &json!("x".repeat(801))),
+            rc(&Value::String(jv::stringify(&t1j)), &json!("M10 LL")),
+            rc(&t1j, &json!("M10 LL ")),
+            rc(&t1j, &json!("M1.5 s")),
+            rc(&t1j, &json!("M0 s")),
+            rc(&t1j, &json!("M20.1 s")),
+        ]);
+        check("read", &read, "1136465fff1a5a9f");
+
+        let wc = |tpl: &Value, values: Value| write_code(tpl, &values);
+        let write = Value::Array(vec![
+            wc(&t1j, json!({"d": 12, "len": 10})),
+            wc(&t1j, json!({"d": 12.34, "len": "short", "w": 25.5})),
+            wc(&t1j, json!({"d": 5, "len": 20, "w": 0})),
+            wc(&t1j, json!({"d": 99, "len": 10})),
+            wc(&t1j, json!({"d": 0.5, "len": 10})),
+            wc(&t1j, json!({"d": 12.3, "len": 10})),
+            wc(&t1j, json!({"d": 12, "len": 15})),
+            wc(&t1j, json!({"len": 10})),
+            wc(&t1j, json!({"d": 12, "len": 10, "w": "x"})),
+            wc(&t1j, json!({"d": 7, "len": 20, "w": 5.5})),
+            wc(&t2(), json!({"x": 1})),
+            wc(&t2(), json!({"x": 3})),
+            wc(&t3(), json!({"n": 6})),
+            wc(&t3(), json!({"n": "6"})),
+            wc(&t4(), json!({"k": 5, "c": true})),
+            wc(&t4(), json!({"c": true})),
+            wc(&t4(), json!({"k": 5, "c": "no"})),
+            wc(&Value::String(jv::stringify(&t1j)), json!({"d": 12, "len": 10})),
+            wc(&t1j, json!({"d": -3, "len": 10})),
+            wc(&t1j, json!({"d": 12.3456, "len": 20})),
+        ]);
+        check("write", &write, "226a1a8ff9c7fe97");
+
+        let match_out = Value::Array(vec![
+            Value::Array(match_code(&[t1j.clone(), t2(), t3(), t4()], &json!("M10 LL"))),
+            Value::Array(match_code(&[t1j.clone(), t2(), t3()], &json!("HAB"))),
+            Value::Array(match_code(&[t1j.clone(), t2()], &json!("zz"))),
+            Value::Array(match_code(&[t3(), t1j.clone()], &json!("6!"))),
+            Value::Array(match_code(&[t1j.clone(), t4()], &json!("+4on"))),
+        ]);
+        check("match", &match_out, "ced625042670f8ba");
+        let part = Value::Array(vec![
+            read_code_part(None),
+            read_code_part(Some(&json!([]))),
+            read_code_part(Some(&json!({}))),
+            read_code_part(Some(&json!({"code": "M10 LL"}))),
+            read_code_part(Some(&json!({"code": "x".repeat(201), "template": t1j.clone()}))),
+            read_code_part(Some(&json!({"code": "M10 LL", "template": {"name": "bad"}}))),
+            read_code_part(Some(&json!({"code": "M10 LL", "template": t1j.clone()}))),
+            read_code_part(Some(
+                &json!({"code": "M10 LL", "template": t1j.clone(), "values": {"d": 1, "len": "10", "bad": 1, "1x": 2, "x": true, "y": null, "z": "x".repeat(201), "ok": "yes"}}),
+            )),
+        ]);
+        check("part", &part, "4e953573364743dd");
         assert!(bad.is_empty(), "{bad:?}");
     }
 }

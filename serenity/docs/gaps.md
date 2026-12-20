@@ -3707,7 +3707,17 @@ baseline is listed here.
   is in it; else cut layers unless `keepOff`) and `only_this` (the earlier layers remembered; an off target restored or
   made a cut layer). Checked against the JS under Node by `tests/asm_laser_rest_oracle.mjs` (10 FNV-1a hashes: jobFor,
   sValue 9, rotary 10, ops 3, order 10, settings 4, paste 8, sent 4, allOff 9, onlyThis 11); 1 test; 164 cc-part tests.
-  Open:
+  FP14.partcraft.85: `cc_part::code_template` is complete for `code-template.js` — `flat_fields`, `read_code` (the
+  template cleaned or raw when it does not check; text pieces with the flex whitespace rule and case folding; the NUM
+  prefix with `fix` to 12 significant digits × scale; min / max / step; choice alternatives longest code first with
+  backtracking; optional groups present then absent; the deepest-or-latest failure `at` as a UTF-16 offset;
+  `expect_text` / `bad_number` / `out_of_range` / `bad_step` / `bad_choice` / `extra_text` / `empty`; text longer than
+  `MAX_CODE · 4` refused), `write_code` (missing values undefined / null / empty; optional groups left out when a value
+  is missing; `number_text` with scale, `decimals` and zero-padded `digits`; strict value match for a choice;
+  `missing_value` / `out_of_range` / `bad_step` / `no_code`), `match_code` and `read_code_part` (code ≤ 200, template
+  checked, values kept only for SETS keys and finite numbers or strings ≤ 200). Checked against the JS under Node by
+  `tests/asm_code_template_code_oracle.mjs` (5 FNV-1a hashes: flat, read 32 cases, write 20, match 5, part 8); 1 test;
+  165 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.
