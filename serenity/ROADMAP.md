@@ -669,6 +669,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
   structure, architecture, documentation, scans, USD, UI) stays open and listed in the plan and `docs/gaps.md`.
 - 2026-12-14 FP14.bimcraft.56: MEP network router (`cc_bim::mep_route_network`; routeNetwork, tee placement, main pieces/flows, branches, sliceLine/selfOverlaps); cc-bim --lib 133 tests green.
 - 2026-12-17 FP14.bimcraft.57: MEP reroute planner (`cc_bim::mep_reroute`; networkOf/openEnds, planReroute variants, fixed ends/sizes/items/drop, layout callback); cc-bim --lib 136 tests green.
+- 2026-12-20 FP14.civilcraft.117: C7 PLY and PCD scan loaders — pointcloud_scan::scan_ply / scan_pcd; pointcloud.rs split into core / info / load / scan with re-exports; 1 more test.
 - 2026-12-20 FP14.civilcraft.116: C7 point cloud loading core — pointcloud::Keeper / Bounds / clamp16 / intensities / ptx_info / scan_text / CloudRead / finish; 1 more test.
 - 2026-12-20 FP14.civilcraft.115: C7 point cloud header parsers — pointcloud::text_info / ply_info / pcd_info (textInfo / plyInfo / pcdInfo), plain_info, us_num; 1 more test.
 - 2026-12-20 FP14.civilcraft.114: C7 E57 scans — e57::parse_xml / e57_contents / e57_detail / decode_e57_native (paged file, data packets, bit-packed codecs, poses, pictures); 1 more test.

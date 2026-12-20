@@ -3851,6 +3851,25 @@ baseline is listed here.
   Note: compiling `cc-civil` now needs `RUST_MIN_STACK=1073741824` (the 512 MB rustc stack crashed in LLVM's dwarf
   emission). Open: the PLY / PCD / PTX scan loaders, the LAS / LAZ reader, `loadCloud`'s budget clamp, the web-e57
   fallback, the point UIs.
+- **Point cloud PLY and PCD scan loaders (FP14.civilcraft.117).** `cc_civil::pointcloud_scan` ports `scanPly` and `scanPcd`
+  with a byte cursor over the file bytes: `scan_ply` (ascii: the elements before the vertices stepped over by line
+  count, each row parsed by column with list properties stepped over, stopping past the vertex count; binary: elements
+  before the vertices stepped over (fixed stride skip or record reader), the fixed-stride vertex fast path or the
+  general record reader, little / big endian numeric reads of the PLY types, the float colours ×255 or integer
+  colours, the intensity column; `pc.nan` for points without a position, `pc.read_short` for a short ascii list or
+  a binary file ending mid-record — the binary path returns at once with the note and no `pc.nan`) and `scan_pcd`
+  (ascii: rows split on whitespace / comma / semicolon, a short non-blank row is a bad point, the packed colour as
+  a float's bits (TYPE F) or a whole number's ToUint32, or the r g b columns, the intensity column; binary: the
+  stride, the per-field offsets and views, the packed colour read as a uint32 whatever TYPE says, the cut-off
+  `pc.read_short` note; `pc.nan`). Shared change: `pointcloud.rs` was split into four modules — `pointcloud` (the
+  core, re-exporting everything so `cc_civil::pointcloud::*` paths are unchanged), `pointcloud_info` (textInfo /
+  plyInfo / pcdInfo), `pointcloud_load` (Keeper / Bounds / ptxInfo / scanText / finish) and `pointcloud_scan` —
+  because rustc's codegen stack overflowed on the single growing module; with the split `RUST_MIN_STACK=1073741824`
+  compiles again. 1 more test (`apps/civilcraft/civil/tests/pointcloud_scan.rs`: nine PLY and PCD fixtures — ascii,
+  binary little / big endian, elements before the vertices, a cut-off PLY, bad coordinates, short rows, the packed
+  colour, a truncated binary PCD and r g b — against the Node oracle, plus the four pointcloud test targets re-run).
+  Open: `scanPtx` / `scanLas` and the LAS / LAZ reader, `loadCloud`'s budget clamp and CloudRead assembly, the
+  point-table Worker mechanics, the web-e57 fallback, the point UIs.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
