@@ -49,6 +49,7 @@ pub mod clash;
 pub mod climate;
 pub mod compare;
 pub mod ctx_acoustics;
+pub mod ctx_acoustics_ir;
 pub mod curtains;
 pub mod curtains_model;
 pub mod daylight;
