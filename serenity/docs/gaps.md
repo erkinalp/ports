@@ -2388,6 +2388,8 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   readRebar IFC, schedule/IFC wiring.
 - **D114, RC adapter tail (FP14.detailcraft.113).** `rc_detail` now also carries `role_text`, `loose_groups`, `check_text`,
   `rc_problems`. 1 node-oracle test. Open: `rc/elements.js`, `cleanRc`/`rcBuild`/`rcAnchor`, readRebar IFC, schedule/IFC.
+- **D115, erection problems/movie data (FP14.detailcraft.114).** `cc_detail::erection` now has `erection_problems` and
+  `movie_data`. 1 node-oracle test. Open: `picks`/`sequence`/`plan` and the erection UI panels.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

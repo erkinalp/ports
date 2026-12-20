@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-20 FP14.detailcraft.114: DetailCraft erection problems + movie data; 1 test.
 - 2026-12-20 FP14.detailcraft.113: DetailCraft RC adapter tail (roleText, looseGroups, checkText, rcProblems); 1 test.
 - 2026-12-20 FP14.detailcraft.112: DetailCraft RC adapter helpers (barOf, mergeInto, cleanMeshTypes, rcLabels, mergeSchedule, meshTable); 1 test.
 - 2026-12-20 FP14.detailcraft.111: DetailCraft constructability engine (access/bolts/weld/weldaccess/water) over clash solids; 1 test.

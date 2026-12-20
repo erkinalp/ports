@@ -157,3 +157,313 @@ mod tests {
         assert_eq!(empty_setup()["cranes"], json!([]));
     }
 }
+
+// ---- erectionProblems / movieData (the problems list and the movie player's data) ----
+fn er_round(v: f64) -> f64 {
+    crate::js::round(v)
+}
+fn er_r1(v: f64) -> f64 {
+    er_round(v * 10.0) / 10.0
+}
+fn er_r2(v: f64) -> f64 {
+    er_round(v * 100.0) / 100.0
+}
+fn er_jn(v: f64) -> Value {
+    if v.fract() == 0.0 && v.abs() < 1e15 { serde_json::json!(v as i64) } else { serde_json::json!(v) }
+}
+fn er_num(v: f64) -> String {
+    if v.fract() == 0.0 && v.abs() < 1e15 { format!("{}", v as i64) } else { format!("{v}") }
+}
+fn er_round_map(v: Option<&Value>) -> Value {
+    Value::Array(v.and_then(Value::as_array).into_iter().flatten().map(|x| er_jn(er_round(x.as_f64().unwrap_or(0.0)))).collect())
+}
+
+/// `erectionProblems(pl, { labelOf, t })`: the plan's problems (out/over/high/hook/order/loose/nocrane).
+pub fn erection_problems(
+    pl: &Value,
+    label_of: Option<&dyn Fn(&str) -> String>,
+    t: Option<&dyn Fn(&str, Option<&Value>) -> String>,
+) -> Vec<Value> {
+    use serde_json::{Map, Value, json};
+    let mut out: Vec<Value> = Vec::new();
+    let source = json!({ "kind": "engine", "name": "detailcraft.erection" });
+    let say = |key: &str, vars: &Value, fallback: String| -> String {
+        match t {
+            Some(f) => f(key, Some(vars)),
+            None => fallback,
+        }
+    };
+    let picks = pl.get("picks").and_then(Value::as_array).cloned().unwrap_or_default();
+    let issues = pl.get("issues").and_then(Value::as_array).cloned().unwrap_or_default();
+    if issues.iter().any(|i| i.get("code").and_then(Value::as_str) == Some("erect.nocrane")) {
+        out.push(json!({
+            "id": "erect:nocrane", "code": "erect.nocrane", "severity": "note",
+            "msg": { "key": "erect.prob.nocrane", "vars": {} },
+            "text": say("erect.prob.nocrane", &json!({}), "No crane with a load chart is entered.".to_string()),
+            "about": [], "source": source
+        }));
+        return out;
+    }
+    let label = |id: &str| -> String {
+        match label_of {
+            Some(f) => f(id),
+            None => picks
+                .iter()
+                .find(|p| p.get("id").and_then(Value::as_str) == Some(id))
+                .and_then(|p| p.get("mark"))
+                .and_then(Value::as_str)
+                .map(|s| if s.is_empty() { id.to_string() } else { s.to_string() })
+                .unwrap_or_else(|| id.to_string()),
+        }
+    };
+    let cranes = pl.get("cranes").and_then(Value::as_array).cloned().unwrap_or_default();
+    let crane_of = |p: &Value| -> Option<Value> {
+        let cid = p.get("crane").and_then(Value::as_str)?;
+        cranes.iter().find(|c| c.get("id").and_then(Value::as_str) == Some(cid)).cloned()
+    };
+    let limit = pl.pointer("/setup/limit").and_then(Value::as_f64).unwrap_or(0.0);
+    for p in &picks {
+        let id = p.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+        let mark = label(&id);
+        let about = json!([{ "kind": "member", "id": id, "label": mark }]);
+        let vars = json!({
+            "mark": mark,
+            "kg": er_jn(er_round(p.get("weight").and_then(Value::as_f64).unwrap_or(f64::NAN))),
+            "load": er_round(p.get("load").and_then(Value::as_f64).unwrap_or(f64::NAN)) as i64,
+            "r": er_r1(p.get("radius").and_then(Value::as_f64).unwrap_or(0.0)),
+            "cap": er_round(p.get("capacity").and_then(Value::as_f64).unwrap_or(0.0)) as i64,
+            "pct": er_round(p.get("util").and_then(Value::as_f64).unwrap_or(0.0) * 100.0) as i64,
+            "limit": er_round(limit * 100.0) as i64,
+            "hook": er_round(p.get("hookNeed").and_then(Value::as_f64).unwrap_or(0.0) / 10.0) / 100.0
+        });
+        let mk = |code: &str, severity: &str, key: &str, text: String, req: Option<Value>, found: Option<Value>| -> Value {
+            let mut o = Map::new();
+            o.insert("id".into(), json!(format!("erect:{code}:{id}")));
+            o.insert("code".into(), json!(format!("erect.{code}")));
+            o.insert("severity".into(), json!(severity));
+            o.insert("msg".into(), json!({ "key": key, "vars": vars }));
+            o.insert("text".into(), json!(text));
+            o.insert("about".into(), about.clone());
+            o.insert("source".into(), source.clone());
+            if let Some(r) = req {
+                o.insert("req".into(), r);
+            }
+            if let Some(f) = found {
+                o.insert("found".into(), f);
+            }
+            Value::Object(o)
+        };
+        let status = p.get("status").and_then(Value::as_str).unwrap_or("");
+        match status {
+            "out" => {
+                let end_radius = crane_of(p)
+                    .and_then(|c| {
+                        c.get("chart")
+                            .and_then(Value::as_array)
+                            .and_then(|a| a.last())
+                            .and_then(|r| r.get("radius"))
+                            .and_then(Value::as_f64)
+                    })
+                    .unwrap_or(0.0);
+                let fallback = format!(
+                    "{} is at {} m: past the end of the crane's chart.",
+                    mark,
+                    er_num(er_r1(p.get("radius").and_then(Value::as_f64).unwrap_or(0.0)))
+                );
+                out.push(mk(
+                    "out",
+                    "error",
+                    "erect.prob.out",
+                    say("erect.prob.out", &vars, fallback),
+                    Some(json!({ "op": "<=", "value": er_jn(end_radius), "unit": "m" })),
+                    Some(json!({ "value": er_r1(p.get("radius").and_then(Value::as_f64).unwrap_or(0.0)), "unit": "m" })),
+                ));
+            }
+            "over" => {
+                let load = er_round(p.get("load").and_then(Value::as_f64).unwrap_or(0.0));
+                let cap = er_round(p.get("capacity").and_then(Value::as_f64).unwrap_or(0.0));
+                let fallback = format!(
+                    "{}: {} kg at {} m is over the chart's {} kg.",
+                    mark,
+                    er_num(load),
+                    er_num(er_r1(p.get("radius").and_then(Value::as_f64).unwrap_or(0.0))),
+                    er_num(cap)
+                );
+                out.push(mk(
+                    "over",
+                    "error",
+                    "erect.prob.over",
+                    say("erect.prob.over", &vars, fallback),
+                    Some(json!({ "op": "<=", "value": er_round(cap) as i64, "unit": "kg" })),
+                    Some(json!({ "value": load as i64, "unit": "kg" })),
+                ));
+            }
+            "high" => {
+                let pct = er_round(p.get("util").and_then(Value::as_f64).unwrap_or(0.0) * 100.0);
+                let lim = er_round(limit * 100.0);
+                let fallback = format!("{} uses {}% of the chart (limit {}%).", mark, er_num(pct), er_num(lim));
+                out.push(mk(
+                    "high",
+                    "warning",
+                    "erect.prob.high",
+                    say("erect.prob.high", &vars, fallback),
+                    Some(json!({ "op": "<=", "value": lim as i64, "unit": "pct" })),
+                    Some(json!({ "value": pct as i64, "unit": "pct" })),
+                ));
+            }
+            "hook" => {
+                let hook = er_round(p.get("hookNeed").and_then(Value::as_f64).unwrap_or(0.0) / 10.0) / 100.0;
+                let hh = crane_of(p).and_then(|c| c.get("hookHeight").and_then(Value::as_f64)).map(|h| h / 1000.0).unwrap_or(f64::NAN);
+                let fallback = format!("{} needs the hook {} m up: higher than the crane's.", mark, er_num(hook));
+                out.push(mk(
+                    "hook",
+                    "error",
+                    "erect.prob.hook",
+                    say("erect.prob.hook", &vars, fallback),
+                    Some(json!({ "op": "<=", "value": er_jn(hh), "unit": "m" })),
+                    Some(json!({ "value": hook, "unit": "m" })),
+                ));
+            }
+            _ => {}
+        }
+        if p.get("early").and_then(Value::as_bool).unwrap_or(false) {
+            let fallback = format!("{mark} is set before what carries it.");
+            out.push(mk("order", "warning", "erect.prob.order", say("erect.prob.order", &vars, fallback), None, None));
+        }
+    }
+    for i in &issues {
+        if i.get("code").and_then(Value::as_str) == Some("erect.loose") {
+            let pick = i.get("pick").and_then(Value::as_str).unwrap_or("").to_string();
+            let mark = label(&pick);
+            let vars = json!({ "mark": mark });
+            let fallback = format!("{mark} has no connection to carry it: it needs temporary support.");
+            out.push(json!({
+                "id": format!("erect:loose:{pick}"), "code": "erect.loose", "severity": "note",
+                "msg": { "key": "erect.prob.loose", "vars": vars },
+                "text": say("erect.prob.loose", &vars, fallback),
+                "about": [{ "kind": "member", "id": pick, "label": mark }], "source": source
+            }));
+        }
+    }
+    out
+}
+
+/// `movieData(pl, { title })`: the movie player's data (phases' picks with routes and boxes, cranes, minutes).
+pub fn movie_data(pl: &Value, title: &str) -> Value {
+    use serde_json::{Map, Value, json};
+    let picks = pl.get("picks").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut members: Vec<Value> = Vec::new();
+    for p in &picks {
+        for b in p.get("boxes").and_then(Value::as_array).into_iter().flatten() {
+            let g = |k: &str| b.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+            members.push(json!({
+                "pick": p.get("n"), "type": b.get("type"), "a": er_round_map(b.get("a")), "b": er_round_map(b.get("b")),
+                "u": b.get("u"), "v": b.get("v"), "w": er_round(g("w")) as i64, "d": er_round(g("d")) as i64, "voff": er_round(g("voff")) as i64
+            }));
+        }
+    }
+    let cranes: Vec<Value> = pl
+        .get("cranes")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|c| json!({ "id": c.get("id"), "name": c.get("name"), "at": c.get("at"), "hookHeight": c.get("hookHeight"), "chart": c.get("chart") }))
+        .collect();
+    let mp: Vec<Value> = picks
+        .iter()
+        .map(|p| {
+            let g = |k: &str| p.get(k).and_then(Value::as_f64).unwrap_or(f64::NAN);
+            let mut o = Map::new();
+            o.insert("n".into(), p.get("n").cloned().unwrap_or(Value::Null));
+            o.insert("mark".into(), p.get("mark").cloned().unwrap_or(Value::Null));
+            o.insert("type".into(), p.get("type").cloned().unwrap_or(Value::Null));
+            o.insert("profile".into(), p.get("profile").cloned().unwrap_or(Value::Null));
+            o.insert("phase".into(), p.get("phase").cloned().unwrap_or(Value::Null));
+            o.insert("kg".into(), json!(er_round(g("weight")) as i64));
+            o.insert("crane".into(), p.get("crane").cloned().unwrap_or(Value::Null));
+            o.insert("from".into(), er_round_map(p.get("pickAt")));
+            o.insert("to".into(), er_round_map(p.get("setAt")));
+            o.insert("top".into(), json!(er_round(g("top")) as i64));
+            o.insert("radius".into(), json!(er_r1(g("radius"))));
+            o.insert("cap".into(), json!(er_round(g("capacity")) as i64));
+            let util = g("util");
+            o.insert("pct".into(), if util.is_finite() { json!(er_round(util * 100.0) as i64) } else { Value::Null });
+            o.insert("status".into(), p.get("status").cloned().unwrap_or(Value::Null));
+            o.insert("t0".into(), json!(er_round(g("start") * 100.0) / 100.0));
+            o.insert("t1".into(), json!(er_round(g("end") * 100.0) / 100.0));
+            o.insert("h".into(), json!(er_r2(g("hookMin"))));
+            o.insert("tr".into(), json!(er_r2(g("travelMin"))));
+            o.insert("cg".into(), er_round_map(p.get("cg")));
+            Value::Object(o)
+        })
+        .collect();
+    json!({
+        "format": "cadcraft-erection", "version": 1, "title": title,
+        "cranes": cranes, "picks": mp, "members": members,
+        "minutes": pl.pointer("/summary/minutes").cloned().unwrap_or(Value::Null)
+    })
+}
+
+#[cfg(test)]
+mod more_tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    #[test]
+    fn erection_problems_movie_oracle() {
+        // oracle: node on app/erection.js erectionProblems/movieData
+        let pick = |id: &str, n: i64, mark: &str, status: &str, early: bool| -> Value {
+            json!({ "id": id, "n": n, "mark": mark, "type": "beam", "profile": "W16x26", "phase": 1, "weight": 1200.4, "load": 1260.4, "radius": 12.34, "capacity": 2000, "util": 0.63, "hookNeed": 1234, "status": status, "crane": "k1", "early": early, "pickAt": [1.4, 2.6, 0.0], "setAt": [1000.4, 2000.6, 3000.0], "top": 3000.4, "start": 1.234, "end": 5.678, "hookMin": 2.345, "travelMin": 4.567, "cg": [10.5, 20.5, 30.5], "boxes": [{ "type": "member", "a": [1.4, 2.6, 3.6], "b": [10.6, 20.4, 30.5], "u": "u", "v": "v", "w": 4.6, "d": 5.4, "voff": -2.5 }] })
+        };
+        let pl = json!({
+            "setup": { "limit": 0.85 },
+            "cranes": [{ "id": "k1", "name": "C1", "at": [0, 0, 0], "hookHeight": 20000, "chart": [{ "radius": 10, "capacity": 3000 }, { "radius": 20, "capacity": 1500 }] }],
+            "issues": [{ "code": "erect.loose", "pick": "p7" }], "summary": { "minutes": 42.5 },
+            "picks": [pick("p1", 1, "B1", "out", false), pick("p2", 2, "B2", "over", false), pick("p3", 3, "B3", "high", false), pick("p4", 4, "B4", "hook", false), pick("p5", 5, "B5", "ok", true), pick("p7", 7, "B7", "ok", false)]
+        });
+        let probs = erection_problems(&pl, None, None);
+        assert_eq!(probs.len(), 6);
+        let ids: Vec<&str> = probs.iter().filter_map(|p| p["id"].as_str()).collect();
+        assert_eq!(ids, vec!["erect:out:p1", "erect:over:p2", "erect:high:p3", "erect:hook:p4", "erect:order:p5", "erect:loose:p7"]);
+        assert_eq!(
+            probs[0],
+            json!({
+                "id": "erect:out:p1", "code": "erect.out", "severity": "error",
+                "msg": { "key": "erect.prob.out", "vars": { "mark": "B1", "kg": 1200, "load": 1260, "r": 12.3, "cap": 2000, "pct": 63, "limit": 85, "hook": 1.23 } },
+                "text": "B1 is at 12.3 m: past the end of the crane's chart.",
+                "about": [{ "kind": "member", "id": "p1", "label": "B1" }],
+                "source": { "kind": "engine", "name": "detailcraft.erection" },
+                "req": { "op": "<=", "value": 20, "unit": "m" }, "found": { "value": 12.3, "unit": "m" }
+            })
+        );
+        assert_eq!(probs[1]["text"], json!("B2: 1260 kg at 12.3 m is over the chart's 2000 kg."));
+        assert_eq!(probs[1]["req"], json!({ "op": "<=", "value": 2000, "unit": "kg" }));
+        assert_eq!(probs[2]["text"], json!("B3 uses 63% of the chart (limit 85%)."));
+        assert_eq!(probs[2]["req"], json!({ "op": "<=", "value": 85, "unit": "pct" }));
+        assert_eq!(probs[3]["text"], json!("B4 needs the hook 1.23 m up: higher than the crane's."));
+        assert_eq!(probs[3]["req"], json!({ "op": "<=", "value": 20, "unit": "m" }));
+        assert_eq!(probs[4]["text"], json!("B5 is set before what carries it."));
+        assert_eq!(probs[5]["text"], json!("B7 has no connection to carry it: it needs temporary support."));
+        assert_eq!(probs[5]["msg"], json!({ "key": "erect.prob.loose", "vars": { "mark": "B7" } }));
+        let noc = erection_problems(&json!({ "issues": [{ "code": "erect.nocrane" }], "picks": [] }), None, None);
+        assert_eq!(
+            Value::Array(noc),
+            json!([{ "id": "erect:nocrane", "code": "erect.nocrane", "severity": "note", "msg": { "key": "erect.prob.nocrane", "vars": {} }, "text": "No crane with a load chart is entered.", "about": [], "source": { "kind": "engine", "name": "detailcraft.erection" } }])
+        );
+        let mv = movie_data(&pl, "T");
+        assert_eq!(mv["format"], json!("cadcraft-erection"));
+        assert_eq!(mv["version"], json!(1));
+        assert_eq!(mv["title"], json!("T"));
+        assert_eq!(mv["minutes"], json!(42.5));
+        assert_eq!(mv["cranes"][0]["name"], json!("C1"));
+        assert_eq!(
+            mv["picks"][0],
+            json!({ "n": 1, "mark": "B1", "type": "beam", "profile": "W16x26", "phase": 1, "kg": 1200, "crane": "k1", "from": [1, 3, 0], "to": [1000, 2001, 3000], "top": 3000, "radius": 12.3, "cap": 2000, "pct": 63, "status": "out", "t0": 1.23, "t1": 5.68, "h": 2.35, "tr": 4.57, "cg": [11, 21, 31] })
+        );
+        assert_eq!(mv["members"].as_array().map_or(0, Vec::len), 6);
+        assert_eq!(
+            mv["members"][0],
+            json!({ "pick": 1, "type": "member", "a": [1, 3, 4], "b": [11, 20, 31], "u": "u", "v": "v", "w": 5, "d": 5, "voff": -2 })
+        );
+    }
+}

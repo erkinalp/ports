@@ -4374,6 +4374,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   harness drive them. 6 tests port the JS test's massing and zoning sections.
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.114`: erection problems list and movie data.
 - `FP14.detailcraft.113`: RC adapter tail: roleText, looseGroups, checkText, rcProblems.
 - `FP14.detailcraft.112`: RC adapter helpers: barOf custom sizes, mergeInto, cleanMeshTypes, rcLabels, mergeSchedule, meshTable.
 - `FP14.detailcraft.111`: constructability engine: bolt wrench access, bolt spacing, fillet weld limits, torch access to all-round welds and hollow-section water/galvanising rules.
