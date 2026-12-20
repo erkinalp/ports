@@ -2242,6 +2242,13 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   non-positive `p·Ap`), `jacobi_eig` (cyclic Jacobi, ascending values and vectors) and `solve_dense` (partial pivoting,
   null when singular). 1 node-oracle test: CSR ptr/col/val and bytes 140, IC(0) factors and shift 1.6384, PCG x/iter
   (16/26/200) and bytes 244/140, eigenpairs of a 3×3, dense solve and singular. Open: fem shell/tet10/model/dynamics/pushover.
+- **D82, app/fem shell element (FP14.detailcraft.81).** `cc_detail::fem_shell` ports `app/fem/shell.js`: `shell_axes`
+  (local axes, corners in plane, warp, area), `shell_k` (MITC4 bending with assumed covariant shear, DKQ bending with
+  serendipity midside slopes, Taylor incompatible-mode membrane condensed per element, drilling penalty, global TᵀkT),
+  `to_local`, `shell_mass` (3×3 consistent mass), `rotary_lump`, `shell_resultants` (N/M/Q at xi,eta) and `area_load`.
+  1 node-oracle test: flat 1000×700 slab axes, MITC4/DKQ stiffness terms, condensation matrix, local dofs, resultants at
+  (0,0) and (0.2,-0.3), mass, rotary inertia, area load; warped quad axes, stiffness and mass. Open: fem
+  tet10/model/build/solve/modal/dynamics/pushover.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

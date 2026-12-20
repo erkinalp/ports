@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-20 FP14.detailcraft.81: DetailCraft app/fem shell element (axes, MITC4/DKQ bending, incompatible membrane, drilling, mass, resultants, area load); 1 test.
 - 2026-12-20 FP14.detailcraft.80: DetailCraft app/fem linalg (Coo/Csr, IC(0) PCG, Jacobi eig, dense solve); 1 test.
 - 2026-12-20 FP14.detailcraft.79: DetailCraft app/fem rectBiaxial exact plastic N/My/Mz; 1 test (5 oracle cases).
 - 2026-12-20 FP14.detailcraft.78: DetailCraft plate mesher (meshOutline grid/transfinite/split, slabPlates/wallPlates); 2 tests.
