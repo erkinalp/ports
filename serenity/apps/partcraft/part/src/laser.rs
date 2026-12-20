@@ -568,11 +568,164 @@ pub fn clean_job(obj: Option<&Value>) -> Value {
 
 // ---------------------------------------------------------------- the rest of laser-model.js
 
-fn s_range(machine: &Value) -> f64 {
-    let ctrl = machine.get("controller").and_then(Value::as_str).filter(|c| ["grbl", "marlin", "smoothie", "plain"].contains(c));
-    match ctrl.unwrap_or("grbl") {
+/// `sRange(machine)`: the integer the plan's power is made in.
+pub fn s_range(machine: &Value) -> f64 {
+    match form_id(machine) {
         "smoothie" => 1000.0,
         _ => machine.get("sMax").and_then(Value::as_f64).unwrap_or(f64::NAN),
+    }
+}
+
+// ---------------------------------------------------------------- laser-controllers.js
+
+pub const CONTROLLERS: [&str; 4] = ["grbl", "marlin", "smoothie", "plain"];
+
+fn form_id(machine: &Value) -> &'static str {
+    let c = machine.get("controller").and_then(Value::as_str);
+    match c {
+        Some(s) if CONTROLLERS.contains(&s) => match s {
+            "marlin" => "marlin",
+            "smoothie" => "smoothie",
+            "plain" => "plain",
+            _ => "grbl",
+        },
+        _ => "grbl",
+    }
+}
+
+fn form_json(id: &str) -> Value {
+    match id {
+        "marlin" => jv::obj(vec![
+            ("id", "marlin".into()),
+            ("sMax", jv::num(255.0)),
+            ("editable", true.into()),
+            ("fraction", false.into()),
+            ("power", "move".into()),
+            ("dynamic", "M4 I".into()),
+            ("constant", "M3 I".into()),
+            ("laserMode", false.into()),
+            ("frame", false.into()),
+            ("pierceMs", true.into()),
+        ]),
+        "smoothie" => jv::obj(vec![
+            ("id", "smoothie".into()),
+            ("sMax", jv::num(1000.0)),
+            ("editable", false.into()),
+            ("fraction", true.into()),
+            ("power", "move".into()),
+            ("dynamic", Value::Null),
+            ("constant", "M3 S0".into()),
+            ("laserMode", false.into()),
+            ("frame", false.into()),
+            ("pierceMs", true.into()),
+        ]),
+        "plain" => jv::obj(vec![
+            ("id", "plain".into()),
+            ("sMax", jv::num(255.0)),
+            ("editable", true.into()),
+            ("fraction", false.into()),
+            ("power", "line".into()),
+            ("dynamic", Value::Null),
+            ("constant", Value::Null),
+            ("laserMode", false.into()),
+            ("frame", false.into()),
+            ("pierceMs", true.into()),
+        ]),
+        _ => jv::obj(vec![
+            ("id", "grbl".into()),
+            ("sMax", jv::num(1000.0)),
+            ("editable", true.into()),
+            ("fraction", false.into()),
+            ("power", "move".into()),
+            ("dynamic", "M4 S0".into()),
+            ("constant", "M3 S0".into()),
+            ("laserMode", true.into()),
+            ("frame", true.into()),
+            ("pierceMs", false.into()),
+        ]),
+    }
+}
+
+/// `FORMS` as one object.
+pub fn forms_json() -> Value {
+    let mut o = jv::Obj::new();
+    for id in ["grbl", "marlin", "smoothie", "plain"] {
+        o.insert(id.into(), form_json(id));
+    }
+    Value::Object(o)
+}
+
+/// `formOf(machine)`: the controller form of a machine.
+pub fn form_of(machine: &Value) -> Value {
+    form_json(form_id(machine))
+}
+
+/// `isGrbl(machine)`.
+pub fn is_grbl(machine: &Value) -> bool {
+    form_id(machine) == "grbl"
+}
+
+fn trim_ctl(v: f64) -> String {
+    let x = if v.abs() < 5e-4 { 0.0 } else { v };
+    let mut s = format!("{x:.3}");
+    while s.ends_with('0') {
+        s.pop();
+    }
+    if s.ends_with('.') {
+        s.pop();
+    }
+    if s.is_empty() { "0".into() } else { s }
+}
+
+/// `powerWord(machine, s)`: the power text as the file writes it.
+pub fn power_word(machine: &Value, s: f64) -> String {
+    if form_id(machine) == "smoothie" { trim_ctl(s / 1000.0) } else { js::string_of(Some(&jv::num(s))) }
+}
+
+fn js_string_ctl(v: Option<&Value>) -> String {
+    match v {
+        None => "undefined".into(),
+        Some(Value::Null) => "null".into(),
+        Some(x) => js::str_of(Some(x)),
+    }
+}
+
+/// `topPower(machine)`: `{ word, range }` — the highest value the file can hold.
+pub fn top_power(machine: &Value) -> Value {
+    if form_id(machine) == "smoothie" {
+        jv::obj(vec![("word", "1".into()), ("range", "0 to 1".into())])
+    } else {
+        let smax = js_string_ctl(machine.get("sMax"));
+        jv::obj(vec![("word", smax.clone().into()), ("range", format!("0 to {smax}").into())])
+    }
+}
+
+/// `canDo(machine, feature)`: null when the form can do it, else the reason code the panel words.
+pub fn can_do(machine: &Value, feature: &str) -> Value {
+    let f = form_id(machine);
+    match feature {
+        "dynamic" => {
+            if matches!(f, "smoothie" | "plain") {
+                "ctl-no-dynamic".into()
+            } else {
+                Value::Null
+            }
+        }
+        "lasermode" => {
+            if f == "grbl" {
+                Value::Null
+            } else {
+                "ctl-no-lasermode".into()
+            }
+        }
+        "frame" => {
+            if f == "grbl" {
+                Value::Null
+            } else {
+                "ctl-no-frame".into()
+            }
+        }
+        _ => Value::Null,
     }
 }
 
@@ -1271,6 +1424,110 @@ mod tests {
             ("mem6", mem6),
         ]);
         check("onlyThis", &only, "521e55beb86c36c7");
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+    #[test]
+    fn laser_controllers_match_the_js_under_node() {
+        // the hashes of `node tests/asm_laser_controllers_oracle.mjs <js-apps>/partcraft/app`
+        let mut bad: Vec<String> = Vec::new();
+        let mut check = |name: &str, v: &Value, want: &str| {
+            let got = fnv(&jv::stringify(v));
+            if got != want {
+                bad.push(format!("{name}: {got} != {want}"));
+            }
+        };
+        check(
+            "consts",
+            &jv::obj(vec![("CONTROLLERS", Value::Array(CONTROLLERS.iter().map(|s| (*s).into()).collect())), ("FORMS", forms_json())]),
+            "609e10cc7b9927f3",
+        );
+        let form_of_cases = Value::Array(vec![
+            form_of(&Value::Null),
+            form_of(&json!({})),
+            form_of(&json!({})),
+            form_of(&json!({"controller": "grbl"})),
+            form_of(&json!({"controller": "marlin"})),
+            form_of(&json!({"controller": "smoothie"})),
+            form_of(&json!({"controller": "plain"})),
+            form_of(&json!({"controller": "bad"})),
+        ]);
+        check("formOf", &form_of_cases, "4d404923bcee0005");
+        let is_grbl_cases = Value::Array(vec![
+            is_grbl(&Value::Null).into(),
+            is_grbl(&json!({})).into(),
+            is_grbl(&json!({"controller": "grbl"})).into(),
+            is_grbl(&json!({"controller": "marlin"})).into(),
+            is_grbl(&json!({"controller": "smoothie"})).into(),
+            is_grbl(&json!({"controller": "plain"})).into(),
+        ]);
+        check("isGrbl", &is_grbl_cases, "5ae65627e180cadc");
+        check(
+            "sRange",
+            &Value::Array(vec![
+                jv::num(s_range(&json!({"sMax": 1000}))),
+                jv::num(s_range(&json!({"controller": "marlin", "sMax": 255}))),
+                jv::num(s_range(&json!({"controller": "smoothie", "sMax": 300}))),
+                jv::num(s_range(&json!({"controller": "plain", "sMax": 255}))),
+                jv::num(s_range(&json!({"controller": "bad", "sMax": 500}))),
+            ]),
+            "3f27e2054a56bc4a",
+        );
+        let m = |c: &str, smax: i64| json!({"controller": c, "sMax": smax});
+        let pw = Value::Array(vec![
+            power_word(&m("grbl", 1000), 1000.0).into(),
+            power_word(&m("grbl", 1000), 250.0).into(),
+            power_word(&m("grbl", 1000), 0.0).into(),
+            power_word(&m("grbl", 1000), 5.0).into(),
+            power_word(&m("grbl", 1000), 1234.0).into(),
+            power_word(&m("marlin", 255), 128.0).into(),
+            power_word(&m("smoothie", 300), 1000.0).into(),
+            power_word(&m("smoothie", 300), 500.0).into(),
+            power_word(&m("smoothie", 300), 0.0).into(),
+            power_word(&m("smoothie", 300), 1.0).into(),
+            power_word(&m("smoothie", 300), 999.0).into(),
+            power_word(&m("smoothie", 300), 3.0).into(),
+            power_word(&m("smoothie", 300), 5.0).into(),
+            power_word(&m("smoothie", 300), 4.0).into(),
+            power_word(&m("smoothie", 300), 1234.0).into(),
+            power_word(&m("smoothie", 300), 1250.0).into(),
+            power_word(&m("smoothie", 300), -500.0).into(),
+            power_word(&m("smoothie", 300), -0.4).into(),
+            power_word(&m("smoothie", 300), 0.4).into(),
+            power_word(&m("plain", 250), 7.0).into(),
+        ]);
+        check("powerWord", &pw, "06fce79b418c7ee4");
+        check(
+            "topPower",
+            &Value::Array(vec![
+                top_power(&m("grbl", 1000)),
+                top_power(&m("marlin", 255)),
+                top_power(&m("smoothie", 300)),
+                top_power(&m("plain", 250)),
+                top_power(&m("grbl", 0)),
+            ]),
+            "48af80d698267bc1",
+        );
+        let mut cd: Vec<Value> = Vec::new();
+        for ctl in ["grbl", "marlin", "smoothie", "plain"] {
+            for f in ["dynamic", "lasermode", "frame", "other"] {
+                cd.push(can_do(&json!({"controller": ctl}), f));
+            }
+        }
+        check("canDo", &Value::Array(cd), "756f510911b027f0");
+        let long = format!("{}\n{}", (0..12).map(|i| format!("L{i}")).collect::<Vec<_>>().join("\n"), "");
+        let cl = Value::Array(vec![
+            clean_lines(Some(&json!("G21\nG90"))).into(),
+            clean_lines(Some(&json!("G21\r\nG90\r\n"))).into(),
+            clean_lines(Some(&json!("  G0 X0\tY0  "))).into(),
+            clean_lines(Some(&json!("a\u{1}b\u{7f}c\u{e9}d"))).into(),
+            clean_lines(Some(&json!("x".repeat(80)))).into(),
+            clean_lines(Some(&Value::String(long))).into(),
+            clean_lines(Some(&json!("  \n \n"))).into(),
+            clean_lines(Some(&Value::Null)).into(),
+            clean_lines(Some(&json!(5))).into(),
+            clean_lines(Some(&json!(""))).into(),
+        ]);
+        check("cleanLines", &cl, "66c91bc5c6b1f465");
         assert!(bad.is_empty(), "{bad:?}");
     }
 }

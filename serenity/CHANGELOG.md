@@ -4495,6 +4495,9 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Laser controller forms** (FP14.partcraft.94): `cc_part::laser` gains the whole of laser-controllers.js (`FORMS`,
+  `CONTROLLERS`, `form_of`, `is_grbl`, `s_range`, `power_word`, `top_power`, `can_do`, with `clean_lines` shared); compared
+  with the JS under Node in 8 hashed cases (`tests/asm_laser_controllers_oracle.mjs`); 1 test.
 - **Assembly link core** (FP14.partcraft.93): `cc_part::asm_links` gains `file_hash`, `link_of`, `is_edited`, `list_links`,
   `touch_link`, `break_link` and `seen_of` (with the link stamp); compared with the JS under Node in 10 hashed cases
   (`tests/asm_links_oracle.mjs`); 1 test.

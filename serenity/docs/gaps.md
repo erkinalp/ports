@@ -3689,7 +3689,7 @@ baseline is listed here.
   touchOff, controllers marlin / smoothie / plain sMax fallback, startLines / endLines, rotary roller / chuck); layers
   (500, named unique), origin, starts, tabAt, order, place and register. Wired into `read_assembly` (`laser` read when its
   layers are non-empty, out of the verbatim list; the part reader's `laser` is not wired yet). Open in that module:
-  the rest of laser-controllers / laser-plan / laser-gcode / laser-image. Checked
+  laser-plan / laser-gcode / laser-image (its DITHER/SCREEN constants are embedded in `laser`). Checked
   against the JS under Node by `tests/asm_laser_oracle.mjs` (7 FNV-1a hashes: consts, newLayer, defaultMachine, basic,
   machine 15 cases, layers 22 cases, extras 12 cases); `read_assembly` test extended; 1 test; 162 cc-part tests. FP14.partcraft.83:
   the part reader (`part::read_part`) now reads `codeTemplates` through `code_template::read_templates` (after material,
@@ -3795,7 +3795,12 @@ baseline is listed here.
   `applyLinkUpdate`, `relink`, `planLinkInstance`, `applyLinkInstance`, `linkAsIs`, `insertLinkedPart`) which wait on
   `asm-replace.js`. Checked against the JS under Node by `tests/asm_links_oracle.mjs` (10 FNV-1a hashes: hashes, links,
   edited, listNoSeen, listSeen, listEmpty, listOther, touch 7 values, break, seen 6 cases); 1 test; 174 cc-part tests.
-  Open:
+  FP14.partcraft.94: `cc_part::laser` also covers the whole of `laser/laser-controllers.js` — `CONTROLLERS`, `FORMS` (with
+  `forms_json`), `form_of` (the controller form or grbl), `is_grbl`, `s_range` public (smoothie in thousandths, else the
+  machine's `sMax`), `power_word` (smoothie `toFixed(3)` trimmed, else `String(s)`), `top_power` (`word` / `range`), `can_do`
+  (`ctl-no-dynamic` / `ctl-no-lasermode` / `ctl-no-frame`) and `clean_lines` (already shared with `cleanJob`). Checked
+  against the JS under Node by `tests/asm_laser_controllers_oracle.mjs` (8 FNV-1a hashes: consts, formOf 8 cases, isGrbl
+  6, sRange 5, powerWord 20, topPower 5, canDo 16, cleanLines 10); 1 test; 175 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.
