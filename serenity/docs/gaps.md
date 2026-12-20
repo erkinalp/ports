@@ -3758,6 +3758,17 @@ baseline is listed here.
   test (`apps/civilcraft/civil/tests/point_groups.rs`: the report oracle, add / update / rename / delete, the bulk edit
   with its undo step, errors and the no-op). Open: `visible_table` (needs PointTable), `pointcloud.js`, `e57.js`,
   `point-table.js`, `point-create.js`, `design-points.js`, their UI.
+- **Design points (FP14.civilcraft.110).** New `cc_civil::design_points` ports design-points.js: `design_blk`, `is_design`,
+  `source_of`, `number_of` (the JS decimal literal after trimming and dropping commas), `clean_range` (whole numbers
+  1 <= from <= to < 1e12, an empty `to` open), `next_number` (after the highest number used inside the range, else the
+  range start; skipping names in use; past the end the lowest free number inside the range; otherwise the survey
+  rule from the highest whole number outside the range), `check_design_point` (coordinates finite and under 1e9, z
+  under 1e6 or none, the 200-char description with controls blanked and trimmed, the 40-char number / `pt.edit.n.taken`,
+  the errors and the first message in the JS order, the `{ src: 'design' }` blk), `add_design_point` (the project's
+  design range, one undo step, `dp.undo.add`), `design_points` (in table order) and `set_source` (design / survey in
+  one undo step; a block point's blk with a name or second reading is kept when unmaking, any other blk dropped); 1
+  more test (`apps/civilcraft/civil/tests/design_points.rs`). Open: `visible_table` (needs PointTable), `pointcloud.js`,
+  `e57.js`, `point-table.js`, `point-create.js`, their UI.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
