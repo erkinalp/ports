@@ -4,6 +4,22 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 127
+
+- `FP14.modelcraft.127`: **Shading maths and node tables** (0.7 MT.1; MT.2): `cc_m3d::shading_lib` ports
+  `shading/lib.js` — the RENDER-SPEC § 4 pcg (copied from render/pt-spec.js until that module is ported), `hash01`,
+  `smooth`, `vnoise` (wrapping value noise), `fbm`, `voronoi` (3 × 3 wrapping search), `wave_profile`,
+  `srgb_decode`/`srgb_encode`, `hex_linear`/`linear_hex`, `luminance`, `rgb_to_hsv`/`hsv_to_rgb`, and the `WGSL_LIB`
+  source extracted verbatim. `cc_m3d::shading_nodes` ports the node tables of `shading/nodes.js` — `KINDS`,
+  `CATEGORIES`, `PBR_INPUTS` (the 30 OpenPBR sockets with ranges and `more`), `MIX_MODES`, `MATH_OPS`/`MATH_ARITY`,
+  and all 28 node types (output, texcoord, value, rgb, image, library, checker, noise, voronoi, wave, brick, tiles,
+  wood, marble, gradient, wear, mix, ramp, hsv, brightcontrast, invert, gamma, separate, combine, math, maprange,
+  bump, normalmap) with their inputs, outputs and settings; plus `node_type`, `default_values`, `default_params`,
+  `clean_stops`, `image_at` and `Img`. Canonical-JSON JS-oracle test `shading_nodes` (lib values, `WGSL_LIB` length
+  and head, the whole node table with defaults and limits, `clean_stops` cases, `image_at` taps). Passing. Open:
+  shading `graph.js` (cleanNode/cleanGraph/order), the node JS evaluators of `compile-js.js`, `compile-wgsl.js`,
+  `bake.js`.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 126
 
 - `FP14.modelcraft.126`: **UV tools** (0.7 MD.5; 0.14 MW.141): `cc_m3d::mesh_uv` ports `mesh/uv.js` — seams

@@ -92,6 +92,8 @@ pub mod part;
 pub mod pictureframe;
 pub mod report;
 pub mod script;
+pub mod shading_lib;
+pub mod shading_nodes;
 pub mod shapesextra;
 pub mod shapeshelf;
 pub mod shapesplace;
