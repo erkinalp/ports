@@ -34,6 +34,7 @@ pub mod appraisal;
 pub mod arch_floor_outline;
 pub mod arch_guides;
 pub mod arch_planting;
+pub mod arch_profiles;
 pub mod arch_rooms;
 pub mod bcf;
 pub mod carbon;
