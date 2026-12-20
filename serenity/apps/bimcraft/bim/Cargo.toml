@@ -23,6 +23,7 @@ sha2 = "0.10"
 regex = "1"
 fancy-regex = "0.14"
 cc-io-skp.workspace = true
+cc-interop.workspace = true
 cc-io-dwg.workspace = true
 cc-cad.workspace = true
 cc-m3d.workspace = true

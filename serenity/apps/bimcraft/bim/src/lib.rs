@@ -80,6 +80,7 @@ pub mod mep_loose;
 pub mod mep_model;
 pub mod mep_network;
 pub mod mep_oem;
+pub mod mep_pcf;
 pub mod mep_photometry;
 pub mod mep_pipes;
 pub mod mep_ports;
