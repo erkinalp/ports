@@ -3529,7 +3529,17 @@ baseline is listed here.
   saved part when its configuration name is gone, keeps `handedOf` only for a mirrored part with a `p\d{1,9}` reference
   and orders `box` / `cfg` / `link` / `handedOf` as the JS does; checked against the JS under Node by
   `tests/asm_config_oracle.mjs` (8 FNV-1a hashes: readEntryCfg, big vars, slice-before-filter, labelOf, restoreSaved,
-  baseOf, hasName, missingConfigs); 1 test; 147 cc-part tests. Open:
+  baseOf, hasName, missingConfigs); 1 test; 147 cc-part tests. FP14.partcraft.69: `cc_part::asm_tree` ports
+  `asm-tree.js` — `family_name` (the copy number `(\d{1,6})` / `<\d{1,6}>` with JS whitespace stripped and the
+  `|| String(name)` fallback), `asm_rows` (the flat sub-assembly rows nested, patterns gathered under one `pattern`
+  row, rigid groups under one `rigid` row when all parts are on the level, copies folded into `family` rows unless the
+  whole level is one family, recursive `find` with the search text trimmed and lowercased keeping the groups above and
+  their `all` members, open / closed from the flipped set — family closed by default, sub / pattern / rigid open — and
+  every group open while searching, rows `{ kind, id, name, depth, path, insts, open? }`) and `reveal_flips` (the flips
+  that open every group above an instance: delete sub / pattern / rigid, add family); checked against the JS under Node
+  by `tests/asm_tree_oracle.mjs` (21 FNV-1a hashes: familyName, rows1 / sub closed / family open / both flips / query
+  injector / bolt / none / nut, rows2 / closed / query washer / bolt / missing copy, rows3 / closed / query bolt / one /
+  both, empty, reveal); 1 test; 148 cc-part tests. Open:
   the pack worker op (`asm-pack-ops.js`) and the packing window, the other preserved
   blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /

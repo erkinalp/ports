@@ -56,6 +56,7 @@ pub mod asm_rest;
 pub mod asm_slow;
 pub mod asm_states;
 pub mod asm_sub;
+pub mod asm_tree;
 pub mod asm_unload;
 pub mod bom;
 pub mod clipboard;
