@@ -7,9 +7,10 @@
 //! different systems, error), `fixed-gone` (a run end fixed to a port that is no longer in the model, error), `no-source`
 //! (a run whose connected network has no equipment port that supplies it, warn; drains, storm and vents are not checked —
 //! their water comes from fixtures), `spec-fitting` (a tee or reducer on a run whose pipe spec says it has none, warn),
-//! `family-size` (a manufacturer's family on a run of another size: drawn at its own size, never stretched, warn) and
-//! `family-gone` (a run names a family no longer in the model, error). The underfloor loops (`ufh-loose`), the flexible
-//! duct limit (`flex-long`) and loose fittings (`loose`) wait on their modules (`ufh-model`, `flex`, `loose-fittings`).
+//! `family-size` (a manufacturer's family on a run of another size: drawn at its own size, never stretched, warn),
+//! `family-gone` (a run names a family no longer in the model, error), `flex-long` (a flexible duct longer than the
+//! model's limit, warn) and `loose` (elbows, tees and reducers joined to nothing: one line, warn). The underfloor loops
+//! (`ufh-loose`) wait on their module (`ufh-model`).
 
 use std::collections::{HashMap, HashSet};
 
@@ -197,6 +198,22 @@ pub fn check_connections(w: &mut W, reg: Option<&SpecRegistry>, oems: Option<&Oe
             }
         }
     }
+    // a flexible duct longer than the model's limit (flex.js)
+    let longest = crate::mep_flex::flex_max(w)?;
+    if longest > 0.0 {
+        for r in &runs {
+            if r.kind != "duct" || !r.flex {
+                continue;
+            }
+            let len = crate::mep_write::run_length(r);
+            if len > longest + 0.5 {
+                let mut fill = HashMap::new();
+                fill.insert("len".into(), crate::js::num_str(len));
+                fill.insert("max".into(), crate::js::num_str(longest));
+                push_issue(&mut issues, "flex-long", "warn", fill, r.parts.clone(), r.points.first().copied(), r.storey);
+            }
+        }
+    }
     // what a run's pipe spec does not make, and families that are not the run's size
     for r in &runs {
         let sp = if r.kind == "pipe" { reg.and_then(|g| g.spec_of_material(&r.mat)).cloned() } else { None };
@@ -300,6 +317,26 @@ pub fn check_connections(w: &mut W, reg: Option<&SpecRegistry>, oems: Option<&Oe
         if !supplied.contains(&root) {
             push_issue(&mut issues, "no-source", "warn", run_fill(r), r.parts.clone(), r.points.first().copied(), r.storey);
         }
+    }
+    // MW.533: elbows, tees and reducers left behind (a line only when there are some)
+    let loose = crate::mep_loose::read_loose(w, reg)?;
+    if !loose.is_empty() {
+        let mut kinds: Vec<(String, usize)> = Vec::new();
+        for f in &loose {
+            match kinds.iter_mut().find(|(k, _)| *k == f.kind) {
+                Some((_, c)) => *c += 1,
+                None => kinds.push((f.kind.clone(), 1)),
+            }
+        }
+        let kinds_text = kinds
+            .iter()
+            .map(|(n, c)| format!("{} ×{}", crate::draw::tr::t(&format!("mep.loose.kind.{}", n.to_lowercase()), &[]), c))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut fill = HashMap::new();
+        fill.insert("n".into(), loose.len().to_string());
+        fill.insert("kinds".into(), kinds_text);
+        push_issue(&mut issues, "loose", "warn", fill, loose.iter().map(|f| f.id).collect(), loose[0].at, loose[0].storey);
     }
     let errors = issues.iter().filter(|i| i.level == "error").count();
     let warns = issues.iter().filter(|i| i.level == "warn").count();
@@ -487,5 +524,58 @@ mod tests {
         let ns =
             rep.issues.iter().find(|i| i.code == "no-source" && i.fill.get("guid").map(String::as_str) == Some(p1.guid.as_str())).unwrap();
         assert_eq!((ns.level, ns.ids.len(), ns.at), ("warn", 1, Some([0.0, 5000.0, 0.0])));
+    }
+    #[test]
+    fn check_connections_reports_flex_long_and_loose_as_the_js() {
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
+        let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
+        let mut w = W::new(&mut ed.api).unwrap();
+        w.begin();
+        let mut ctx = WriteCtx::default();
+        let storey = w.ids("IFCBUILDINGSTOREY")[0];
+        let storey_guid = w.line(storey).unwrap().unwrap().a("GlobalId").val().string();
+        let lp = w.line(storey).unwrap().unwrap().a("ObjectPlacement").href().unwrap();
+        // a flexible round duct 3 m long; the model's limit is the 1500 mm default for a mm file
+        let pr = place_run_in(
+            &mut w,
+            &mut ctx,
+            &json!({"kind": "duct", "system": "supply", "shape": "round", "w": 250, "h": 250, "flex": true,
+                "points": [[0, -12000, 0], [3000, -12000, 0]], "storey": storey_guid, "valves": [], "ends": [null, null]}),
+            None,
+            None,
+        )
+        .unwrap();
+        let r = read_runs(&mut w).unwrap().into_iter().find(|r| r.guid == pr.guid).unwrap();
+        assert!(r.flex && r.kind == "duct");
+        // a loose elbow standing alone (no ports, nothing near it)
+        let fr = w.axis_frame([20000.0, 20000.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]).unwrap();
+        let plp = w.make("IFCLOCALPLACEMENT", vec![JV::H(lp), JV::H(fr)]).unwrap();
+        let g = w.guid();
+        let oh = w.owner_history();
+        let n = w.l("Fitting");
+        let ot = w.l("Elbow");
+        let fit = w.make("IFCPIPEFITTING", vec![g, oh, n, JV::Null, ot, JV::H(plp), JV::Null, JV::Null, JV::e("BEND")]).unwrap();
+        w.contain(fit, storey).unwrap();
+        let rep = check_connections(&mut w, None, None).unwrap();
+        assert_eq!(rep.errors, 0, "{:?}", rep.issues.iter().map(|i| (i.code, i.level)).collect::<Vec<_>>());
+        // flex-long: the length and the limit in mm
+        let fl = rep.issues.iter().find(|i| i.code == "flex-long").unwrap();
+        assert_eq!(
+            (fl.level, fl.fill.get("len").map(String::as_str), fl.fill.get("max").map(String::as_str)),
+            ("warn", Some("3000"), Some("1500"))
+        );
+        assert_eq!(fl.ids, r.parts);
+        assert_eq!((fl.at, fl.storey), (Some([0.0, -12000.0, 0.0]), Some(storey)));
+        // loose: one line for the fittings left behind, its kinds counted and named
+        let lo = rep.issues.iter().find(|i| i.code == "loose").unwrap();
+        assert_eq!(
+            (lo.level, lo.fill.get("n").map(String::as_str), lo.fill.get("kinds").map(String::as_str)),
+            ("warn", Some("1"), Some("bend ×1"))
+        );
+        assert_eq!(lo.ids, vec![fit]);
+        assert_eq!(lo.storey, Some(storey));
+        let m = w.api.world(plp).unwrap();
+        let k = w.unit_mm;
+        assert_eq!(lo.at, Some([m[12] * k, m[13] * k, m[14] * k]));
     }
 }
