@@ -4,6 +4,25 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 138
+
+- `FP14.modelcraft.138`: **Path-tracing scattering, blue noise and albedo tables** (0.7 RN.2): three modules join
+  the render layer in `cc_m3d`. `pt_ggx` ports `render/pt-ggx.js`: `LAMBDA_NM`, `fr_dielectric`, `schlick`, `f82`,
+  `f82_avg` (μ̄ = 1/7, F82_K), `modulated_eta`, `thin_film` (Airy sum; a metal base with phase π when metal_r ≥ 0),
+  `aniso_alphas`, `ggxd`, `ggx_lambda`, `ggx_g1`, `ggx_g2`, `ggx_dv`, `sample_vndf` (Heitz 2018), `refract` (Snell,
+  writing out only on success), `charlie_d`, `charlie_v`, `eon_albedo`, `eon_avg` and `eon_eval`. `pt_sampler`
+  ports `render/pt-sampler.js`: `BN_SIZE` 64, the 32-bit RNG, `void_and_cluster` over a toroidal Gaussian kernel,
+  `blue_noise` (cached 64 × 64 × 4 mask, seeds 1 + c·7919, `libm::exp` so the mask matches V8) and `sample`
+  (d < 45: additive recurrence rotated by blue noise in 32-bit fixed point; else the PCG hash). `pt_tables` ports
+  `render/pt-tables.js`: `N_SPEC` 16, `N_COND` 32, `N_FUZZ` 32, `Q` 256, the `TABLE_LAYOUT` offsets/sizes,
+  `TABLE_FLOATS` 6176, `tables()` (Hammersley/VNDF quadrature into cached f32 words), `lookup_spec` (trilinear),
+  `lookup_cond` / `lookup_fuzz` (bilinear) and `lookup_cond_avg`. Canonical-JSON JS-oracle test
+  `pt_ggx_sampler_tables` (every ggx function on sample inputs including negative cosines and total internal
+  reflection; the mask's checksum, first/last bytes and `sample()` cases; the tables' length, checksum, first
+  entries and lookups; negative zero canonicalised as JSON does). Passing. Open: `pt-volume`, `pt-caustic`,
+  `pt-ies`, `pt-bsdf`, `pt-lights`, `pt-sky`, `pt-camera`, `pt-mix`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`
+  and the rest of the render layer.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 137
 
 - `FP14.modelcraft.137`: **Path-tracing spec constants** (0.7 RN.1; RENDER-SPEC): `cc_m3d::pt_spec` ports
