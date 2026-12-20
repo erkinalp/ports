@@ -17,7 +17,7 @@ use std::collections::{HashMap, HashSet};
 pub struct Ctx<'a> {
     pub ids: &'a HashSet<String>,
     pub types: &'a HashMap<String, String>,
-    /// assembly.js: `{ has: (id) => /^f\d{1,9}$/.test(id) }` — any feature id is let through
+    /// assembly.js: `{ has: (id) => /^f\d{1,16}$/.test(id) }` — any feature id is let through
     pub any_id: bool,
 }
 impl Ctx<'_> {

@@ -135,3 +135,4 @@ pub mod unit_settings;
 pub mod unit_table;
 pub mod v8json;
 pub mod vec;
+pub mod viewcube;

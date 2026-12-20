@@ -3658,7 +3658,15 @@ baseline is listed here.
   in the verbatim list after `.78` and is now removed too, so a wholly invalid block leaves no key behind); checked
   against the JS under Node by `tests/asm_stackups_oracle.mjs` (4 FNV-1a hashes: consts, unit, isVector, read with 5
   cases); the `read_assembly` test now covers a good and a bad stack-up and the all-invalid blocks; 1 test; 159 cc-part
-  tests. Open:
+  tests. FP14.partcraft.80: `cc_part::viewcube` starts `viewcube.js` with `basis`, `slerp_view` and `view_angle` (the
+  frame quaternion from the basis, the eased shortest-arc slerp, `qrot`, the degenerate up fallback) and
+  `named_views::blend_frame` (`blendFrame`) is ported on top of it (the turn from `slerpView`, the target slid with the
+  same eased `s`, the half height scaled by `pow(b.half / a.half, s)`; `t ≥ 1` copies b whole); the part-level
+  feature-id width gap is closed: `re::feature_id`, `face_name` and `body_id` now allow 1–16 digits as `part.js` `ID` /
+  `NAME_RE` and `brep.js` / `bodies.js` do (`feature_id16` delegates to `feature_id`, the re test updated; the assembly
+  readers' `has` and the joint axis check were already 16). Checked against the JS under Node by
+  `tests/asm_viewcube_oracle.mjs` (5 FNV-1a hashes: basis on 7 frames incl. the up-along-sight fallback, slerp 11 turns
+  incl. opposite and identical, viewAngle 4, blendFrame 8, camFrame 3); 1 test; 160 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

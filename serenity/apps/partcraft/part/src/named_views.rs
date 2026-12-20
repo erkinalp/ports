@@ -307,6 +307,34 @@ pub fn read_views(raw: Option<&Value>) -> Value {
     jv::obj(vec![("views", views), ("bad", false.into())])
 }
 
+/// `blendFrame(a, b, t)`: the frame part-way (eased) from frame a to frame b: the view turns along the shortest
+/// rotation, the middle of the view slides, and the zoom changes by the same factor each step.
+pub fn blend_frame(a: &Value, b: &Value, t: f64) -> Value {
+    let arr = |src: &Value, k: &str| Value::Array(jv::arr(src.get(k)).to_vec());
+    if t >= 1.0 {
+        return jv::obj(vec![
+            ("dir", arr(b, "dir")),
+            ("up", arr(b, "up")),
+            ("target", arr(b, "target")),
+            ("half", b.get("half").cloned().unwrap_or(Value::Null)),
+        ]);
+    }
+    let s = if t <= 0.0 { 0.0 } else { t * t * (3.0 - 2.0 * t) };
+    let turn = crate::viewcube::slerp_view(a, b, t);
+    let at = as_vec3(a.get("target"));
+    let bt = as_vec3(b.get("target"));
+    let target: Vec<f64> = (0..3).map(|i| at[i] + (bt[i] - at[i]) * s).collect();
+    let ah = jv::as_num(a.get("half")).unwrap_or(f64::NAN);
+    let bh = jv::as_num(b.get("half")).unwrap_or(f64::NAN);
+    let half = ah * (bh / ah).powf(s);
+    jv::obj(vec![
+        ("dir", turn.get("dir").cloned().unwrap_or(Value::Null)),
+        ("up", turn.get("up").cloned().unwrap_or(Value::Null)),
+        ("target", jv::nums(&target)),
+        ("half", jv::num(half)),
+    ])
+}
+
 /// `camFrame(c)`: `{ dir (eye → target), up, target, half }`.
 pub fn cam_frame(c: &Value) -> Value {
     let eye = as_vec3(c.get("eye"));

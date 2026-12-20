@@ -4495,6 +4495,10 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **View turns and part ids** (FP14.partcraft.80): `cc_part::viewcube` ports viewcube.js `basis`, `slerpView` and
+  `viewAngle`, `named_views::blend_frame` ports named-views.js `blendFrame`, and the part-level feature-id, face-name and
+  body-id regexes accept 16 digits as the JS does; compared with the JS under Node in 5 hashed cases
+  (`tests/asm_viewcube_oracle.mjs`); 1 test.
 - **Stack-ups** (FP14.partcraft.79): `cc_part::stackup` starts `stackup.js` with `read_stackups` (links, directions,
   sources, tolerances, specs, ids and defaults), `unit`, `is_vector`, `LIMITS` and `SOURCES`; `read_assembly` reads
   `stackups` and `grids` / `stackups` are no longer copied verbatim; compared with the JS under Node in 4 hashed cases
