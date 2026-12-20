@@ -102,6 +102,7 @@ pub mod sides_ui;
 pub mod site3d;
 pub mod solve_why;
 pub mod staking;
+pub mod sunhours;
 pub mod superelev;
 pub mod surface_edit;
 pub mod surface_merge;

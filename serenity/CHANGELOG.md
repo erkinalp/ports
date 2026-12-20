@@ -4152,6 +4152,10 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Sun hours core** (`FP14.civilcraft.79`): new `cc_civil::sunhours` — `utc_offset_for` (typed offsets; named zones
+  open), `sun_samples` (the day's above-horizon sun directions, altitudes and hours from drive.js's sun), the
+  `Raster` / `terrain_raster` / `sample_raster` terrain grid, `make_world` (building prisms + shifted terrain), `is_lit`
+  (exact footprint crossings and the terrain marched a cell at a time); 4 tests (`sunhours.rs`).
 - **Target picking** (`FP14.civilcraft.78`): `cc_civil::target_lines::seg_dist` (the distance to a plan polyline) and
   `target_near(project, wx, wy, tol, kinds)` (the nearest feature line, alignment or offset alignment within the
   tolerance, the kinds limit, a tie in feature / alignment / offset order); 2 tests (`target_near.rs`).

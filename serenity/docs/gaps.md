@@ -3493,6 +3493,21 @@ baseline is listed here.
   tests (`apps/civilcraft/civil/tests/target_near.rs` — the segment distances and the nearest feature / alignment /
   offset with the kinds filter and the refusals). Open: the click gesture in the UI that calls it (the target picker),
   target lines from another graded corridor, the openings / ties recast.
+- **Sun hours core (FP14.civilcraft.79).** New `cc_civil::sunhours` ports `sunhours.js`'s pure core: `Raster`,
+  `utc_offset_for` (a numeric / numeric-string offset within ±14 as typed; a named zone is not resolved — no Intl
+  lookup here), `sun_samples` (the local day's `stepMin` steps via `drive::sun_position` / `sun_vector`, the
+  above-horizon directions with their altitude / azimuth, `hours` and `day`; a bad date is the `bad_date` error),
+  `terrain_raster` (the elevation grid from a callback, NaN off the surface), `sample_raster` (bilinear, NaN outside),
+  `Prism` / `World` and `make_world` (the masses as counter-clockwise prisms with their bounds and heights, the terrain
+  shifted to the local frame, `zmax`), `in_poly`, `hits_prism` (the slab test on the footprint box, the overhead
+  vertical ray, the exact footprint-edge crossings with the concave even-odd pairs, clipped to the prism's height) and
+  `is_lit` (the prisms, then the terrain marched a cell at a time until above the highest ground); 4 tests
+  (`apps/civilcraft/civil/tests/sunhours.rs` — the sun samples oracle for 2026-12-21 at 40 N / −105 / −7 with the typed
+  offset refusals, the raster and bilinear sample, the closed-form wall shadow 36 / tan 47° by bisection with the lit
+  and shaded wall points, the concave L footprint and the plateau terrain). Open: `sunHours` (the analysis: ground cells,
+  masked cells under a mass, wall points per edge / floor, the day loop and the means), `mergeResults`,
+  `facadeSummary`, `facadeCsv`, `groundCsv`, the named-zone lookup, `sunhours-run` workers and the solar arrays
+  (`solar.js`, `solar-state.js`, `solar-run.js`), the UI panel and 3D mesh.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
