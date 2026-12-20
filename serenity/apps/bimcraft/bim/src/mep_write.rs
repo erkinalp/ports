@@ -13,9 +13,10 @@
     clippy::collapsible_if
 )]
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use cc_io_ifc::model::Id;
+use serde_json::Value as J;
 
 use crate::api::R;
 use crate::draw::tr::{t, t0};
@@ -23,7 +24,7 @@ use crate::draw::writer::{W, round_d, round6};
 use crate::mep_equipment::{DUCT_SYSTEMS, PIPE_SYSTEMS, system_type};
 use crate::mep_inline::inline_of;
 use crate::mep_layout::{LayoutPart, PortPoint};
-use crate::mep_model::{OEM_KIND, Run, RunValve, Section, carrier_of, read_runs, system_label};
+use crate::mep_model::{OEM_KIND, RUN_PSET, Run, RunValve, Section, carrier_of, read_runs, section_of, system_label};
 use crate::mep_oem::{Family, OemRegistry, place_inline};
 use crate::pipe_specs::{PipeSpec, SpecRegistry};
 use crate::wapi::{JV, P};
@@ -1386,6 +1387,331 @@ pub fn connect_ports(
     Ok(())
 }
 
+fn jnum(x: f64) -> J {
+    if !x.is_finite() {
+        return J::Null;
+    }
+    let r = if x == 0.0 { 0.0 } else { x };
+    if r.fract() == 0.0 && r.abs() < 9e15 { J::from(r as i64) } else { serde_json::Number::from_f64(r).map(J::Number).unwrap_or(J::Null) }
+}
+
+/// The spool planner's view of a run (`SpoolRun`): its definition and corners with slope applied.
+pub fn spool_run(r: &Run) -> crate::mep_spools::SpoolRun {
+    crate::mep_spools::SpoolRun {
+        guid: r.guid.clone(),
+        kind: r.kind.clone(),
+        mat: r.mat.clone(),
+        cls: r.cls.clone(),
+        size: r.size.clone(),
+        system: r.system.clone(),
+        line: r.line.clone(),
+        spool_max: r.spool_max,
+        field_welds: r.field_welds.clone(),
+        verts: crate::mep_layout::run_vertices(r),
+    }
+}
+
+/// The spool planner's view of a layout's parts.
+pub fn spool_parts(parts: &[LayoutPart]) -> Vec<crate::mep_spools::LayoutPart> {
+    parts
+        .iter()
+        .map(|p| match p {
+            LayoutPart::Segment { a, b, .. } => crate::mep_spools::LayoutPart::segment(*a, *b),
+            LayoutPart::Bend { b, .. } => crate::mep_spools::LayoutPart::bend(b.p0, b.p1, b.r, b.th),
+            LayoutPart::Tee { at, d, m, .. } => crate::mep_spools::LayoutPart::tee(*at, *d, *m),
+            LayoutPart::Reducer { a, b, .. } => {
+                crate::mep_spools::LayoutPart { kind: "reducer".into(), a: *a, b: *b, ..Default::default() }
+            }
+            LayoutPart::Valve { a, b, .. } => crate::mep_spools::LayoutPart { kind: "valve".into(), a: *a, b: *b, ..Default::default() },
+        })
+        .collect()
+}
+
+/// A run prepared for planning: its definition, its layout input (section + vertices, with the spool weld cuts the
+/// plan sets) and the spool breaks `planLayout` found.
+#[derive(Debug, Clone)]
+pub struct PlannedRun {
+    pub run: Run,
+    pub lay: crate::mep_layout::LayRun,
+    pub breaks: Vec<crate::mep_spools::SpoolBreak>,
+}
+
+/// `planLayout`'s preparation of one run: `{ ...r, sec: sectionOf(r), verts: runVertices(r) }` (weld cuts and breaks start empty).
+pub fn plan_run(r: &Run, reg: Option<&SpecRegistry>) -> PlannedRun {
+    PlannedRun { run: r.clone(), lay: crate::mep_layout::LayRun::from_run(r, reg), breaks: Vec::new() }
+}
+
+fn layout_of(prs: &[PlannedRun]) -> crate::mep_layout::LayoutResult {
+    let ls: Vec<crate::mep_layout::LayRun> = prs.iter().map(|p| p.lay.clone()).collect();
+    crate::mep_layout::mep_layout(&ls, None)
+}
+
+/// `refuseLayout(L)`'s error: a catalog key and its fills (`mep.err.short.at` names the leg, the fittings, the room
+/// they need and the leg's length; any other error keeps its key), with the layout's `detail` when it was a short leg.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LayoutRefusal {
+    pub key: &'static str,
+    pub fill: BTreeMap<String, String>,
+    pub detail: Option<crate::mep_layout::ShortDetail>,
+}
+
+/// `refuseLayout(L)`: the refusal of a layout error, or None when the layout is fine.
+pub fn refuse_layout(l: &crate::mep_layout::LayoutResult) -> Option<LayoutRefusal> {
+    let key = l.error?;
+    let Some(d) = &l.detail else {
+        return Some(LayoutRefusal { key, fill: BTreeMap::new(), detail: None });
+    };
+    if key != "mep.err.short" {
+        return Some(LayoutRefusal { key, fill: BTreeMap::new(), detail: None });
+    }
+    // the fittings counted by kind ('valve' when it is a valve, 'weld' for a weld cut)
+    let mut counts: Vec<(&'static str, usize)> = Vec::new();
+    for f in &d.fits {
+        let k = if f.kind == "valve" && f.valve.is_some() { "valve" } else { f.kind };
+        match counts.iter_mut().find(|(kk, _)| *kk == k) {
+            Some((_, n)) => *n += 1,
+            None => counts.push((k, 1)),
+        }
+    }
+    let fits: Vec<String> = counts
+        .iter()
+        .map(|(k, n)| {
+            let ns = n.to_string();
+            crate::draw::tr::t(&format!("mep.fit.n.{k}"), &[("n", &ns)])
+        })
+        .collect();
+    let mm = |x: f64| format!("{} mm", crate::js::num_str(crate::js::max(0.0, crate::js::round(x))));
+    let fill = BTreeMap::from([
+        ("leg".to_string(), (d.leg + 1).to_string()),
+        ("fits".to_string(), fits.join(", ")),
+        ("have".to_string(), mm(d.have)),
+        ("need".to_string(), mm(d.need)),
+        ("length".to_string(), mm(d.length)),
+    ]);
+    Some(LayoutRefusal { key: "mep.err.short.at", fill, detail: Some(d.clone()) })
+}
+
+/// `planLayout(runs)`: the layout of the runs; a spooled steel run's straight pipe is first cut where its spools break
+/// and its welds fall (its layout input's `weld_cuts` and the run's `breaks` are set), then laid out again with the
+/// cuts. Refuses on a layout error.
+pub fn plan_layout(prs: &mut [PlannedRun]) -> Result<crate::mep_layout::LayoutResult, LayoutRefusal> {
+    let mut l = layout_of(prs);
+    if let Some(r) = refuse_layout(&l) {
+        return Err(r);
+    }
+    if prs.iter().any(|p| crate::mep_spools::spooled(&spool_run(&p.run))) {
+        for p in prs.iter_mut() {
+            if !crate::mep_spools::spooled(&spool_run(&p.run)) {
+                continue;
+            }
+            let Some(parts) = l.runs.iter().find(|(g, _)| *g == p.lay.guid).map(|(_, ps)| ps.clone()) else { continue };
+            let plan = crate::mep_spools::plan_spools(&spool_run(&p.run), &spool_parts(&parts));
+            p.lay.weld_cuts = plan.cuts;
+            p.breaks = plan.breaks;
+        }
+        l = layout_of(prs);
+        if let Some(r) = refuse_layout(&l) {
+            return Err(r);
+        }
+    }
+    Ok(l)
+}
+
+/// `fingerprint(r, lay)`: what a run's parts come out as (and what they are made of), as a short hash — unchanged =
+/// nothing to write. The JS JSON string is rebuilt exactly (numbers as JSON.stringify prints them, valves as readRuns
+/// shapes them) and hashed with FNV-1a over its UTF-16 units: `v1:<8 hex>:<UTF-16 length>`.
+pub fn fingerprint(
+    r: &Run,
+    parts: &[LayoutPart],
+    breaks: &[crate::mep_spools::SpoolBreak],
+    reg: Option<&SpecRegistry>,
+    oems: Option<&OemRegistry>,
+) -> String {
+    let r3 = |q: [f64; 3]| -> Vec<J> { q.iter().map(|x| jnum(crate::js::round(x * 10.0) / 10.0)).collect() };
+    let sp: Option<PipeSpec> = if r.kind == "pipe" { reg.and_then(|g| g.spec_of_material(&r.mat)).cloned() } else { None };
+    let fams: Vec<String> = r
+        .valves
+        .iter()
+        .filter_map(|v| v.fam.as_ref())
+        .filter(|f| !f.is_empty())
+        .map(|fam| match oems.and_then(|g| g.family_by_id(fam)) {
+            Some(f) => format!("{}@{}", f.id, f.rev),
+            None => String::new(),
+        })
+        .collect();
+    let mut a: Vec<J> = Vec::new();
+    a.push(J::String(r.kind.clone()));
+    a.push(J::String(r.system.clone()));
+    a.push(J::String(r.mat.clone()));
+    a.push(J::String(r.cls.clone()));
+    a.push(J::String(r.size.clone()));
+    a.push(J::String(r.shape.clone()));
+    if r.flex {
+        a.push(J::String("flex".into()));
+    }
+    a.push(jnum(crate::js::round(r.w)));
+    a.push(jnum(crate::js::round(r.h)));
+    a.push(jnum(round_d(or0(r.slope), 9)));
+    a.push(jnum(or0(r.flow)));
+    let mut vlist: Vec<J> = Vec::new();
+    for v in &r.valves {
+        let mut m = serde_json::Map::new();
+        m.insert("s".into(), jnum(v.s));
+        m.insert("kind".into(), J::String(v.kind.clone()));
+        if let Some(f) = &v.fam {
+            m.insert("fam".into(), J::String(f.clone()));
+        } else if let Some(k) = v.kpa {
+            if k > 0.0 {
+                m.insert("kpa".into(), jnum(k));
+            }
+        }
+        vlist.push(J::Object(m));
+    }
+    a.push(J::Array(vlist));
+    if let Some(sp) = &sp {
+        let stamp = reg.map(|g| g.spec_stamp(&sp.id)).unwrap_or_default();
+        a.push(J::String(stamp));
+        a.push(J::String(sp.standard.clone()));
+        a.push(J::String(sp.joint.clone()));
+        a.push(sp.roughness.map_or(J::Null, jnum));
+        a.push(J::Bool(sp.check));
+    }
+    if !fams.is_empty() {
+        a.push(J::Array(fams.into_iter().map(J::String).collect()));
+    }
+    if crate::mep_spools::spooled(&spool_run(r)) {
+        a.push(jnum(r.spool_max));
+        a.push(J::String(r.line.clone()));
+        let bl: Vec<J> = breaks.iter().map(|b| J::Array(vec![jnum(crate::js::round(b.s * 10.0)), J::String(b.kind.to_string())])).collect();
+        a.push(J::Array(bl));
+    }
+    let mut plist: Vec<J> = Vec::new();
+    for p in parts {
+        let mut pa: Vec<J> = Vec::new();
+        pa.push(J::String(p.kind().to_string()));
+        for q in p.ports() {
+            pa.extend(r3(q.p));
+        }
+        match p {
+            LayoutPart::Tee { branch_sec, .. } => pa.push(J::String(branch_sec.label.clone())),
+            LayoutPart::Reducer { from, to, .. } => pa.push(J::Array(vec![J::String(from.label.clone()), J::String(to.label.clone())])),
+            LayoutPart::Valve { valve, .. } => pa.push(J::String(valve.kind.clone())),
+            _ => pa.push(J::String(String::new())),
+        }
+        plist.push(J::Array(pa));
+    }
+    a.push(J::Array(plist));
+    let s = J::Array(a).to_string();
+    let units: Vec<u16> = s.encode_utf16().collect();
+    let mut h: u32 = 0x811c_9dc5;
+    for u in &units {
+        h ^= *u as u32;
+        h = h.wrapping_mul(0x0100_0193);
+    }
+    format!("v1:{h:08x}:{}", units.len())
+}
+
+/// `writeChanged(w, storey, runs, fresh)`: the runs whose parts come out differently (no stored `Layout` fingerprint,
+/// or a different part count) are written again — their old parts and ports dropped, new parts written and aggregated
+/// to the run, spool psets on a spooled run, `Qto_CadCraftMepRun` (length, part count), `CadCraft_MepRun.Layout`, the
+/// system found/made and the parts assigned; unchanged runs keep their lines. Returns how many runs were written.
+/// (A refused layout returns its catalog key as the error message; use [`plan_layout`] for the refusal's fills.)
+pub fn write_changed(
+    w: &mut W,
+    ctx: &mut WriteCtx,
+    storey: Id,
+    prs: &mut [PlannedRun],
+    fresh: &mut Vec<MadePort>,
+    reg: Option<&SpecRegistry>,
+    oems: Option<&OemRegistry>,
+) -> R<usize> {
+    let l = match plan_layout(prs) {
+        Ok(l) => l,
+        Err(r) => return Err(crate::api::JsErr(r.key.to_string())),
+    };
+    let mut changed: Vec<usize> = Vec::new();
+    for (i, p) in prs.iter().enumerate() {
+        let Some((_, parts)) = l.runs.iter().find(|(g, _)| *g == p.lay.guid) else {
+            changed.push(i);
+            continue;
+        };
+        let fp = fingerprint(&p.run, parts, &p.breaks, reg, oems);
+        let stored = w.read_pset(p.run.id, RUN_PSET)?.and_then(|ps| ps.get("Layout").map(P::string));
+        if stored.as_deref() != Some(fp.as_str()) || p.run.parts.len() != parts.len() {
+            changed.push(i);
+        }
+    }
+    if changed.is_empty() {
+        return Ok(0);
+    }
+    let mut old_parts: Vec<Id> = Vec::new();
+    for &i in &changed {
+        old_parts.extend(prs[i].run.parts.iter().copied());
+    }
+    if !old_parts.is_empty() {
+        let mut all = old_parts.clone();
+        all.extend(ports_of_parts(w, &old_parts)?);
+        w.drop_product(&all)?;
+    }
+    let lp = w.line(storey)?.and_then(|l| l.a("ObjectPlacement").href()).unwrap_or(0.0);
+    let mut by_sys: Vec<(Id, Vec<Id>)> = Vec::new();
+    for &i in &changed {
+        let Some(parts) = l.runs.iter().find(|(g, _)| *g == prs[i].lay.guid).map(|(_, ps)| ps.clone()) else { continue };
+        let Some(sec) = section_of(&prs[i].run, reg) else { continue };
+        let mut kids: Vec<Id> = Vec::new();
+        let mut length = 0.0;
+        for part in &parts {
+            let m = write_part(w, ctx, &prs[i].run, &sec, part, lp, reg, oems)?;
+            kids.push(m.id);
+            fresh.extend(m.ports);
+            if let LayoutPart::Segment { a, b, .. } = part {
+                length += dist(*a, *b);
+            }
+        }
+        if !kids.is_empty() {
+            let g = w.guid();
+            let oh = w.owner_history();
+            let related = JV::L(kids.iter().map(|k| JV::H(*k)).collect());
+            w.make("IFCRELAGGREGATES", vec![g, oh, JV::Null, JV::Null, JV::H(prs[i].run.id), related])?;
+        }
+        if crate::mep_spools::spooled(&spool_run(&prs[i].run)) {
+            let sr = spool_run(&prs[i].run);
+            let sparts = spool_parts(&parts);
+            for sp in crate::mep_spools::assign_spools(&sr, &sparts, &prs[i].breaks) {
+                for &pi in &sp.parts {
+                    let Some(kid) = kids.get(pi).copied() else { continue };
+                    let pk = parts.get(pi).map(LayoutPart::kind).unwrap_or("");
+                    let rows = vec![
+                        ("SpoolId".to_string(), "IFCLABEL".to_string(), P::s(&sp.id)),
+                        ("Run".to_string(), "IFCLABEL".to_string(), P::s(&prs[i].run.guid)),
+                        ("Index".to_string(), "IFCINTEGER".to_string(), P::Num(sp.index as f64)),
+                        ("StartMm".to_string(), "IFCREAL".to_string(), P::Num(round_d(sp.s0, 3))),
+                        ("EndMm".to_string(), "IFCREAL".to_string(), P::Num(round_d(sp.s1, 3))),
+                        ("Part".to_string(), "IFCLABEL".to_string(), P::s(pk)),
+                    ];
+                    w.upsert_pset(kid, crate::mep_spools::SPOOL_PSET, &rows)?;
+                }
+            }
+        }
+        w.upsert_qto(
+            prs[i].run.id,
+            "Qto_CadCraftMepRun",
+            &[("Length".to_string(), "length", length), ("Parts".to_string(), "count", kids.len() as f64)],
+        )?;
+        let fp = fingerprint(&prs[i].run, &parts, &prs[i].breaks, reg, oems);
+        w.upsert_pset(prs[i].run.id, RUN_PSET, &[("Layout".to_string(), "IFCLABEL".to_string(), P::s(&fp))])?;
+        let sys = crate::mep_systems::system_for(w, &prs[i].run.kind, &prs[i].run.system)?;
+        match by_sys.iter_mut().find(|(s, _)| *s == sys) {
+            Some((_, v)) => v.extend(kids),
+            None => by_sys.push((sys, kids)),
+        }
+    }
+    for (sys, parts) in &by_sys {
+        crate::mep_systems::assign_to_system(w, *sys, parts)?;
+    }
+    Ok(changed.len())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2158,5 +2484,161 @@ mod tests {
         close(run_length(&corner), 1500.0);
         let short = run("Z", "pipe", "cw", "copper", "L", "3/4", "round", 0.0, 0.0, &[[0.0, 0.0, 0.0]]);
         assert!(along(&short, [0.0, 0.0]).is_none());
+    }
+    #[test]
+    fn plan_layout_refusals_fingerprint_and_write_changed_as_the_js() {
+        use crate::mep_model::RunValve;
+        // a leg too short for its valve: the refusal names leg 1, the fitting, the room and the leg's length
+        let mut x3 = run("X3", "pipe", "cw", "copper", "L", "3/4", "round", 0.0, 0.0, &[[0.0, 0.0, 0.0], [500.0, 0.0, 0.0]]);
+        x3.valves = vec![RunValve { s: 10.0, kind: "gate".into(), fam: None, kpa: None }];
+        let mut prs = vec![plan_run(&x3, None)];
+        let err = plan_layout(&mut prs).unwrap_err();
+        assert_eq!(err.key, "mep.err.short.at");
+        assert_eq!(err.fill.get("leg").map(String::as_str), Some("1"));
+        assert_eq!(err.fill.get("fits").map(String::as_str), Some("a valve or damper"));
+        assert_eq!(err.fill.get("have").map(String::as_str), Some("10 mm"));
+        assert_eq!(err.fill.get("need").map(String::as_str), Some("38 mm"));
+        assert_eq!(err.fill.get("length").map(String::as_str), Some("500 mm"));
+        assert!(err.detail.is_some());
+
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
+        let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
+        let mut w = W::new(&mut ed.api).unwrap();
+        w.begin();
+        let mut ctx = WriteCtx::default();
+        let storey = w.ids("IFCBUILDINGSTOREY")[0];
+        let lp = w.line(storey).unwrap().unwrap().a("ObjectPlacement").href().unwrap();
+        let s = |n: &str, t: &str, v: &str| (n.to_string(), t.to_string(), P::s(v));
+        let n0 = |n: &str, v: f64| (n.to_string(), "IFCLENGTHMEASURE".to_string(), P::Num(v));
+        let r0 = |n: &str, v: f64| (n.to_string(), "IFCREAL".to_string(), P::Num(v));
+        let new_asm = |w: &mut W, name: &str| -> Id {
+            let g = w.guid();
+            let oh = w.owner_history();
+            let pl = w.place_at(Some(lp), 0.0, 0.0, 0.0, 0.0).unwrap();
+            let n = w.l(name);
+            let ot = w.l(name);
+            let asm =
+                w.make("IFCELEMENTASSEMBLY", vec![g, oh, n, JV::Null, ot, JV::H(pl), JV::Null, JV::Null, JV::e("USERDEFINED")]).unwrap();
+            w.contain(asm, storey).unwrap();
+            asm
+        };
+        // 1. a copper pipe run on an assembly: first writeChanged writes the part, aggregate, QTO, Layout and system
+        let asm = new_asm(&mut w, "Pipe run");
+        let rows = vec![
+            s("Kind", "IFCLABEL", "pipe"),
+            s("System", "IFCLABEL", "cw"),
+            s("PointsMm", "IFCTEXT", "[[0,0,0],[1000,0,0]]"),
+            s("Material", "IFCLABEL", "copper"),
+            s("Class", "IFCLABEL", "L"),
+            s("Size", "IFCLABEL", "3/4"),
+            n0("Width", 0.0),
+            n0("Height", 0.0),
+            r0("Slope", 0.0),
+            r0("Flow", 0.0),
+            s("Valves", "IFCTEXT", "[]"),
+            s("Ends", "IFCTEXT", "[null,null]"),
+            n0("Insulation", 0.0),
+            r0("SpoolMaxMm", 0.0),
+            s("FieldWelds", "IFCTEXT", "[]"),
+            s("Line", "IFCLABEL", ""),
+            s("DrainRole", "IFCLABEL", "branch"),
+        ];
+        w.upsert_pset(asm, RUN_PSET, &rows).unwrap();
+        let ql_before: Vec<Id> = w.ids("IFCQUANTITYLENGTH");
+        let qc_before: Vec<Id> = w.ids("IFCQUANTITYCOUNT");
+        let seg_before = w.ids("IFCPIPESEGMENT").len();
+        let runs = read_runs(&mut w).unwrap();
+        let copper = runs.iter().find(|r| r.id == asm).unwrap().clone();
+        let mut prs = vec![plan_run(&copper, None)];
+        let mut fresh: Vec<MadePort> = Vec::new();
+        assert_eq!(write_changed(&mut w, &mut ctx, storey, &mut prs, &mut fresh, None, None).unwrap(), 1);
+        assert_eq!(w.ids("IFCPIPESEGMENT").len(), seg_before + 1);
+        assert_eq!(fresh.len(), 2);
+        let runs2 = read_runs(&mut w).unwrap();
+        let r2 = runs2.iter().find(|r| r.id == asm).unwrap().clone();
+        assert_eq!(r2.parts.len(), 1);
+        let pl = w.read_pset(asm, RUN_PSET).unwrap().unwrap();
+        let fp = pl.get("Layout").map(P::string).unwrap_or_default();
+        assert!(fp.starts_with("v1:") && fp.split(':').count() == 3, "{fp}");
+        // the stored fingerprint is fingerprint(run, parts); changing the slope changes it
+        let lr = LayRun::from_run(&r2, None);
+        let lay = mep_layout(&[lr], None);
+        assert_eq!(fingerprint(&r2, lay.parts_of(&r2.guid), &[], None, None), fp);
+        let mut moved = r2.clone();
+        moved.slope = 0.02;
+        assert_ne!(fingerprint(&moved, lay.parts_of(&r2.guid), &[], None, None), fp);
+        // the part is aggregated to the run and assigned to the pipe:cw system
+        let agg =
+            w.ids("IFCRELAGGREGATES").into_iter().find(|&x| w.line(x).unwrap().unwrap().a("RelatingObject").href() == Some(asm)).unwrap();
+        assert_eq!(w.line(agg).unwrap().unwrap().a("RelatedObjects").hrefs(), vec![r2.parts[0]]);
+        let assign = w
+            .ids("IFCRELASSIGNSTOGROUP")
+            .into_iter()
+            .find(|&x| w.line(x).unwrap().unwrap().a("RelatedObjects").hrefs().contains(&r2.parts[0]))
+            .unwrap();
+        let sys = w.line(assign).unwrap().unwrap().a("RelatingGroup").href().unwrap();
+        let sysps = w.read_pset(sys, crate::mep_systems::SYS_PSET).unwrap().unwrap();
+        assert_eq!(sysps.get("Key").map(P::string).unwrap_or_default(), "pipe:cw");
+        // QTO: Length 1000 mm and Parts 1
+        let ql_new: Vec<Id> = w.ids("IFCQUANTITYLENGTH").into_iter().filter(|q| !ql_before.contains(q)).collect();
+        assert!(ql_new.iter().any(|&q| {
+            let l = w.line(q).unwrap().unwrap();
+            l.a("Name").val().string() == "Length" && (l.a("LengthValue").val().number() - 1000.0).abs() < 1e-6
+        }));
+        let qc_new: Vec<Id> = w.ids("IFCQUANTITYCOUNT").into_iter().filter(|q| !qc_before.contains(q)).collect();
+        assert!(qc_new.iter().any(|&q| {
+            let l = w.line(q).unwrap().unwrap();
+            l.a("Name").val().string() == "Parts" && (l.a("CountValue").val().number() - 1.0).abs() < 1e-6
+        }));
+        // a second writeChanged with the same parts: nothing to do
+        let mut prs2: Vec<PlannedRun> = runs2.iter().map(|r| plan_run(r, None)).collect();
+        assert_eq!(write_changed(&mut w, &mut ctx, storey, &mut prs2, &mut fresh, None, None).unwrap(), 0);
+        assert_eq!(w.ids("IFCPIPESEGMENT").len(), seg_before + 1);
+
+        // 2. a spooled steel run: CadCraft_Spool psets on its parts, and a second writeChanged is a no-op
+        let asm2 = new_asm(&mut w, "Pipe run 2");
+        let rows2 = vec![
+            s("Kind", "IFCLABEL", "pipe"),
+            s("System", "IFCLABEL", "hw"),
+            s("PointsMm", "IFCTEXT", "[[2000,0,0],[15000,0,0]]"),
+            s("Material", "IFCLABEL", "steel"),
+            s("Class", "IFCLABEL", "40"),
+            s("Size", "IFCLABEL", "2"),
+            n0("Width", 0.0),
+            n0("Height", 0.0),
+            r0("Slope", 0.0),
+            r0("Flow", 0.0),
+            s("Valves", "IFCTEXT", "[]"),
+            s("Ends", "IFCTEXT", "[null,null]"),
+            n0("Insulation", 0.0),
+            r0("SpoolMaxMm", 6000.0),
+            s("FieldWelds", "IFCTEXT", "[]"),
+            s("Line", "IFCLABEL", "L01"),
+            s("DrainRole", "IFCLABEL", "branch"),
+        ];
+        w.upsert_pset(asm2, RUN_PSET, &rows2).unwrap();
+        let runs3 = read_runs(&mut w).unwrap();
+        let steel = runs3.iter().find(|r| r.id == asm2).unwrap().clone();
+        let mut prs3 = vec![plan_run(&steel, None)];
+        assert_eq!(write_changed(&mut w, &mut ctx, storey, &mut prs3, &mut fresh, None, None).unwrap(), 1);
+        let runs4 = read_runs(&mut w).unwrap();
+        let r4 = runs4.iter().find(|r| r.id == asm2).unwrap().clone();
+        assert!(r4.parts.len() >= 2);
+        let mut spool_ids: Vec<String> = Vec::new();
+        for &pid in &r4.parts {
+            if let Some(ps) = w.read_pset(pid, crate::mep_spools::SPOOL_PSET).unwrap() {
+                let sid = ps.get("SpoolId").map(P::string).unwrap_or_default();
+                assert!(sid.starts_with("HW-L01-S"), "{sid}");
+                assert_eq!(ps.get("Run").map(P::string).unwrap_or_default(), steel.guid);
+                assert_eq!(ps.get("Part").map(P::string).unwrap_or_default(), "segment");
+                assert!(ps.get("Index").map(P::number).unwrap_or(0.0) >= 1.0);
+                spool_ids.push(sid);
+            }
+        }
+        assert!(spool_ids.len() >= 2, "spool psets on the cut parts: {spool_ids:?}");
+        // the stored Layout fingerprint of the spooled run includes its breaks: writing again changes nothing
+        let mut prs4: Vec<PlannedRun> = runs4.iter().map(|r| plan_run(r, None)).collect();
+        assert_eq!(write_changed(&mut w, &mut ctx, storey, &mut prs4, &mut fresh, None, None).unwrap(), 0);
+        let _ = lp;
     }
 }
