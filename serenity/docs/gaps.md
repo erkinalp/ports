@@ -4054,6 +4054,27 @@ baseline is listed here.
   envelopeEdges, the plan items with a hit, four checks — three hits of four obstacles, a track obstacle with reach and
   spacing need 3.5048, centres 1 with the R platform 1.2 inside, the L platform 0.04 inside at the cant — the refused
   alignment and no rows, otherTrackObstacles). Open: `rail-turnouts.js`, `rail-ui.js`; C11 `swept.js`.
+- **Railway turnouts placed on an alignment (FP14.civilcraft.130, C10).** New `cc_civil::rail_turnouts` for rail-turnouts.js
+  (CV.1): `place_turnout(al, t, units, rail, tail)` — the item `{ id, name, n, gauge, side, switchLength, switchAngle,
+  station, spacing, show }` at its station (clamped to the alignment, `al.start` without one) along the alignment's
+  point and direction, in project units: the toe, the frog point, the diverging centreline from the toe and past the
+  frog by `tail` (half the lead by default, 0 for a crossover), the stations abreast of its points, the two rails
+  offset ± gauge / 2 along each point's normal, the diverging speed (closure radius, the rail's cant deficiency limit),
+  the crossover (the second turnout turned half a turn about the middle, the straight between: spacing, straight,
+  length, centre, far), the branch PIs (the switch straight, the closure curve of radius R, on at the frog angle);
+  `tur.noalignment` without an alignment, the turnout's own problems when it does not build (and a crossover's
+  `tur.spacing` with the turnout still placed); `place_all` (`placeAll`: the items of one alignment, hidden ones
+  included); `turnout_checks` (`rail.turnout.geometry`, `.spacing`, `.range` (outside the alignment), `.curve` from
+  the non-line elements `(sta, len)`, `.cant` from the cant plan at toe / middle / end, `.vertical` from the profile's
+  vertical curves, the `.speed` note when the diverging speed is under the line speed by more than 0.5 km/h, and
+  `.overlap` for two in line, sorted by toe); `turnout_scene_items` (`C-RAIL-TURN`: the rails, the dashed
+  centreline, ticks across the track at the toe and the frog, the label 3 mm·unitPerMm + gauge off the toe) and
+  `turnout_lines_3d` (the rails at the profile's elevation, stations without one left out); `default_label` (`1:n`). 1
+  more test (`apps/civilcraft/civil/tests/rail_turnouts.rs`: three placements (n = 9 with the half-lead tail, n = 12
+  right with its station clamped, the 4.5 m crossover with a 10 m tail), the refused 2.5 m crossover, `tur.geometry`,
+  the two no-alignment refusals, placeAll, the 13-warning turnoutChecks (cant, vertical, curve, range, spacing,
+  geometry, three speed notes and the overlap) with and without a line speed, the scene items with their key order and
+  the label, the custom label at unitPerMm 2, and the 3D lines). Open: `rail-ui.js`; C11 swept paths.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

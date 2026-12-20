@@ -84,6 +84,7 @@ pub mod rail;
 pub mod rail_checks;
 pub mod rail_clearance;
 pub mod rail_standard;
+pub mod rail_turnouts;
 pub mod point_create;
 pub mod point_edit;
 pub mod point_groups;
