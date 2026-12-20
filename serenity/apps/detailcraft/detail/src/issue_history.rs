@@ -794,6 +794,547 @@ pub fn records_for(history: &Value, issue: Option<&str>, kind: Option<&str>, she
         .collect()
 }
 
+fn w_word(words: Option<&Value>, k: &str, d: &str) -> String {
+    if let Some(v) = words.and_then(|w| w.get(k)) {
+        if let Some(s) = v.as_str() {
+            if !s.is_empty() {
+                return s.to_string();
+            }
+        } else if truthy(v) {
+            return v.to_string();
+        }
+    }
+    d.to_string()
+}
+fn cmp_numeric(a: &str, b: &str) -> std::cmp::Ordering {
+    // localeCompare with { numeric: true } for ASCII sheet numbers
+    let (ab, bb) = (a.as_bytes(), b.as_bytes());
+    let (mut i, mut j) = (0usize, 0usize);
+    while i < ab.len() && j < bb.len() {
+        if ab[i].is_ascii_digit() && bb[j].is_ascii_digit() {
+            let i0 = i;
+            let j0 = j;
+            while i < ab.len() && ab[i].is_ascii_digit() {
+                i += 1;
+            }
+            while j < bb.len() && bb[j].is_ascii_digit() {
+                j += 1;
+            }
+            let na: u128 = a[i0..i].parse().unwrap_or(0);
+            let nb: u128 = b[j0..j].parse().unwrap_or(0);
+            if na != nb {
+                return na.cmp(&nb);
+            }
+        } else if ab[i] != bb[j] {
+            return ab[i].cmp(&bb[j]);
+        } else {
+            i += 1;
+            j += 1;
+        }
+    }
+    (ab.len() - i).cmp(&(bb.len() - j))
+}
+/// `changelog(history, { records })`: issues summary, sheet revision matrix, records with issue codes.
+pub fn changelog(history: &Value, records: &[Value]) -> Value {
+    let all = records_for(history, None, None, None, records);
+    let issues_in = history.get("issues").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut code_map: Vec<(String, String)> = Vec::new();
+    for i in &issues_in {
+        code_map.push((
+            i.get("id").and_then(Value::as_str).unwrap_or("").to_string(),
+            i.get("code").and_then(Value::as_str).unwrap_or("").to_string(),
+        ));
+    }
+    let mut issues_out: Vec<Value> = Vec::new();
+    for i in &issues_in {
+        let mut n = [0i64; 3];
+        for s in i.get("sheets").and_then(Value::as_array).into_iter().flatten() {
+            match s.get("state").and_then(Value::as_str).unwrap_or("") {
+                "first" => n[0] += 1,
+                "revised" => n[1] += 1,
+                "unchanged" => n[2] += 1,
+                _ => {}
+            }
+        }
+        let iid = i.get("id").and_then(Value::as_str).unwrap_or("");
+        let rec_count = all.iter().filter(|r| r.get("issue").and_then(Value::as_str) == Some(iid)).count();
+        issues_out.push(json!({
+            "id": i.get("id"), "code": i.get("code"), "date": i.get("date"), "purpose": i.get("purpose"),
+            "name": i.get("name"), "by": i.get("by"), "note": i.get("note"), "stage": i.get("stage"), "app": i.get("app"),
+            "sheets": i.get("sheets").and_then(Value::as_array).map_or(0, Vec::len),
+            "first": n[0], "revised": n[1], "unchanged": n[2], "records": rec_count
+        }));
+    }
+    let mut rows: Vec<Value> = Vec::new();
+    let mut ids: Vec<String> = Vec::new();
+    for (k, i) in issues_in.iter().enumerate() {
+        for sh in i.get("sheets").and_then(Value::as_array).into_iter().flatten() {
+            let sid = sh.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+            let idx = match ids.iter().position(|x| *x == sid) {
+                Some(x) => x,
+                None => {
+                    ids.push(sid.clone());
+                    rows.push(json!({
+                        "id": sh.get("id"), "number": sh.get("number"), "title": sh.get("title"),
+                        "revs": vec![Value::Null; issues_in.len()], "current": ""
+                    }));
+                    rows.len() - 1
+                }
+            };
+            rows[idx]["number"] = sh.get("number").cloned().unwrap_or(Value::Null);
+            rows[idx]["title"] = sh.get("title").cloned().unwrap_or(Value::Null);
+            rows[idx]["current"] = sh.get("rev").cloned().unwrap_or(json!(""));
+            if let Some(revs) = rows[idx].get_mut("revs").and_then(Value::as_array_mut) {
+                if k < revs.len() {
+                    revs[k] = json!({ "issue": i.get("id"), "code": i.get("code"), "rev": sh.get("rev"), "state": sh.get("state") });
+                }
+            }
+        }
+    }
+    rows.sort_by(|a, b| {
+        let an = a.get("number").and_then(Value::as_str).unwrap_or("");
+        let bn = b.get("number").and_then(Value::as_str).unwrap_or("");
+        cmp_numeric(an, bn).then_with(|| {
+            let ai = a.get("id").and_then(Value::as_str).unwrap_or("");
+            let bi = b.get("id").and_then(Value::as_str).unwrap_or("");
+            ai.cmp(bi)
+        })
+    });
+    let recs_out: Vec<Value> = all
+        .iter()
+        .map(|r| {
+            let mut o = r.as_object().cloned().unwrap_or_default();
+            let code = code_map
+                .iter()
+                .find(|(id, _)| Some(id.as_str()) == r.get("issue").and_then(Value::as_str))
+                .map(|(_, c)| c.clone())
+                .unwrap_or_default();
+            o.insert("issueCode".into(), json!(code));
+            Value::Object(o)
+        })
+        .collect();
+    json!({ "issues": issues_out, "sheets": rows, "records": recs_out })
+}
+/// `changelogTable(history, words, opts)`.
+pub fn changelog_table(history: &Value, words: Option<&Value>, opts: &Value) -> Value {
+    let recs = opts.get("records").and_then(Value::as_array).cloned().unwrap_or_default();
+    let log = changelog(history, &recs);
+    let issues = log.get("issues").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut head: Vec<Value> = vec![json!(w_word(words, "sheet", "Sheet")), json!(w_word(words, "title", "Title"))];
+    for i in &issues {
+        let code = i.get("code").and_then(Value::as_str).unwrap_or("");
+        let date = i.get("date").and_then(Value::as_str).unwrap_or("");
+        head.push(json!(if date.is_empty() { code.to_string() } else { format!("{code} {date}") }));
+    }
+    head.push(json!(w_word(words, "current", "Current revision")));
+    let mut rows: Vec<Value> = Vec::new();
+    for s in log.get("sheets").and_then(Value::as_array).into_iter().flatten() {
+        let mut row: Vec<Value> = vec![s.get("number").cloned().unwrap_or(Value::Null), s.get("title").cloned().unwrap_or(Value::Null)];
+        for r in s.get("revs").and_then(Value::as_array).into_iter().flatten() {
+            if r.is_null() {
+                row.push(json!(""));
+            } else {
+                let rev = r.get("rev").and_then(Value::as_str).unwrap_or("");
+                let state = r.get("state").and_then(Value::as_str).unwrap_or("");
+                row.push(json!(if state == "unchanged" { format!("({rev})") } else { rev.to_string() }));
+            }
+        }
+        row.push(s.get("current").cloned().unwrap_or(json!("")));
+        rows.push(Value::Array(row));
+    }
+    json!({ "head": head, "rows": rows, "log": log })
+}
+fn csv_cell(v: &Value) -> String {
+    let mut s = match v {
+        Value::Null => String::new(),
+        Value::String(x) => x.clone(),
+        other => other.to_string(),
+    };
+    let b = s.as_bytes();
+    let risky = !b.is_empty() && matches!(b[0], b'=' | b'+' | b'-' | b'@' | b'\t' | b'\r');
+    let numeric = {
+        // /^-?\d+([.,]\d+)?([eE][+-]?\d+)?$/
+        let t = s.strip_prefix('-').unwrap_or(&s);
+        let mut parts = t.splitn(2, |c| c == '.' || c == ',');
+        let intp = parts.next().unwrap_or("");
+        let rest = parts.next();
+        let ok_int = !intp.is_empty() && intp.chars().all(|c| c.is_ascii_digit());
+        let ok_rest = match rest {
+            None => true,
+            Some(r) => {
+                let (mant, exp) = match r.find(['e', 'E']) {
+                    Some(i) => (&r[..i], Some(&r[i + 1..])),
+                    None => (r, None),
+                };
+                let ok_m = !mant.is_empty() && mant.chars().all(|c| c.is_ascii_digit());
+                let ok_e = match exp {
+                    None => true,
+                    Some(e) => {
+                        let e2 = e.strip_prefix('+').or_else(|| e.strip_prefix('-')).unwrap_or(e);
+                        !e2.is_empty() && e2.chars().all(|c| c.is_ascii_digit())
+                    }
+                };
+                ok_m && ok_e
+            }
+        };
+        ok_int && ok_rest
+    };
+    if risky && !numeric {
+        s.insert(0, '\'');
+    }
+    if s.contains(',') || s.contains('"') || s.contains('\r') || s.contains('\n') { format!("\"{}\"", s.replace('"', "\"\"")) } else { s }
+}
+/// `changelogCsv(history, words, opts)`: issues, sheet-by-issue table, records; CRLF.
+pub fn changelog_csv(history: &Value, words: Option<&Value>, opts: &Value) -> String {
+    let t = changelog_table(history, words, opts);
+    let log = t.get("log").cloned().unwrap_or(Value::Null);
+    let w = |k: &str, d: &str| w_word(words, k, d);
+    let mut out: Vec<Vec<Value>> = Vec::new();
+    out.push(vec![
+        json!(w("issue", "Issue")),
+        json!(w("date", "Date")),
+        json!(w("purpose", "Purpose")),
+        json!(w("name", "Name")),
+        json!(w("by", "By")),
+        json!(w("sheets", "Sheets")),
+        json!(w("first", "First issue")),
+        json!(w("revised", "Revised")),
+        json!(w("unchanged", "Unchanged")),
+        json!(w("records", "Records")),
+        json!(w("note", "Note")),
+    ]);
+    for i in log.get("issues").and_then(Value::as_array).into_iter().flatten() {
+        let purpose = i.get("purpose").and_then(Value::as_str).unwrap_or("");
+        out.push(vec![
+            i.get("code").cloned().unwrap_or(Value::Null),
+            i.get("date").cloned().unwrap_or(Value::Null),
+            json!(w(&format!("purpose.{purpose}"), purpose)),
+            i.get("name").cloned().unwrap_or(Value::Null),
+            i.get("by").cloned().unwrap_or(Value::Null),
+            i.get("sheets").cloned().unwrap_or(Value::Null),
+            i.get("first").cloned().unwrap_or(Value::Null),
+            i.get("revised").cloned().unwrap_or(Value::Null),
+            i.get("unchanged").cloned().unwrap_or(Value::Null),
+            i.get("records").cloned().unwrap_or(Value::Null),
+            i.get("note").cloned().unwrap_or(Value::Null),
+        ]);
+    }
+    out.push(Vec::new());
+    out.push(t.get("head").and_then(Value::as_array).cloned().unwrap_or_default());
+    for r in t.get("rows").and_then(Value::as_array).into_iter().flatten() {
+        out.push(r.as_array().cloned().unwrap_or_default());
+    }
+    let recs = log.get("records").and_then(Value::as_array).cloned().unwrap_or_default();
+    if !recs.is_empty() {
+        out.push(Vec::new());
+        out.push(vec![
+            json!(w("ref", "Reference")),
+            json!(w("kind", "Kind")),
+            json!(w("issue", "Issue")),
+            json!(w("date", "Date")),
+            json!(w("title", "Title")),
+            json!(w("status", "Status")),
+            json!(w("sheets", "Sheets")),
+            json!(w("rev", "Revision")),
+            json!(w("by", "By")),
+            json!(w("link", "Link or file")),
+            json!(w("note", "Note")),
+        ]);
+        for r in &recs {
+            let kind = r.get("kind").and_then(Value::as_str).unwrap_or("");
+            let status = r.get("status").and_then(Value::as_str).unwrap_or("");
+            let sheets: Vec<String> =
+                r.get("sheets").and_then(Value::as_array).into_iter().flatten().map(|x| x.as_str().unwrap_or("").to_string()).collect();
+            let link = r.get("link").and_then(Value::as_str).unwrap_or("");
+            let file_name = r.pointer("/file/name").and_then(Value::as_str).unwrap_or("");
+            out.push(vec![
+                r.get("ref").cloned().unwrap_or(Value::Null),
+                json!(w(&format!("kind.{kind}"), kind)),
+                r.get("issueCode").cloned().unwrap_or(Value::Null),
+                r.get("date").cloned().unwrap_or(Value::Null),
+                r.get("title").cloned().unwrap_or(Value::Null),
+                json!(w(&format!("status.{status}"), status)),
+                json!(sheets.join(" ")),
+                r.get("rev").cloned().unwrap_or(Value::Null),
+                r.get("by").cloned().unwrap_or(Value::Null),
+                json!(if !link.is_empty() { link } else { file_name }),
+                r.get("note").cloned().unwrap_or(Value::Null),
+            ]);
+        }
+    }
+    let lines: Vec<String> = out.iter().map(|r| r.iter().map(csv_cell).collect::<Vec<_>>().join(",")).collect();
+    format!("{}\r\n", lines.join("\r\n"))
+}
+fn md_cell(v: &Value) -> String {
+    let s = match v {
+        Value::Null => String::new(),
+        Value::String(x) => x.clone(),
+        other => other.to_string(),
+    };
+    let s = s.replace("\r\n", " ").replace('\n', " ");
+    let mut out = String::new();
+    for c in s.chars() {
+        if matches!(c, '\\' | '*' | '_' | '`' | '|' | '#' | '[' | ']') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+fn md_rows(head: &[Value], rows: &[Vec<Value>]) -> String {
+    let mut all: Vec<Vec<Value>> = vec![head.to_vec(), head.iter().map(|_| json!("---")).collect()];
+    all.extend(rows.iter().cloned());
+    all.iter().map(|r| format!("| {} |", r.iter().map(md_cell).collect::<Vec<_>>().join(" | "))).collect::<Vec<_>>().join("\n")
+}
+/// `changelogMarkdown(history, words, opts)`.
+pub fn changelog_markdown(history: &Value, words: Option<&Value>, opts: &Value) -> String {
+    let t = changelog_table(history, words, opts);
+    let log = t.get("log").cloned().unwrap_or(Value::Null);
+    let w = |k: &str, d: &str| w_word(words, k, d);
+    let issues = log.get("issues").and_then(Value::as_array).cloned().unwrap_or_default();
+    if issues.is_empty() {
+        return w("none", "Nothing has been issued yet.");
+    }
+    let irows: Vec<Vec<Value>> = issues
+        .iter()
+        .map(|i| {
+            let purpose = i.get("purpose").and_then(Value::as_str).unwrap_or("");
+            let name = i.get("name").and_then(Value::as_str).unwrap_or("");
+            let note = i.get("note").and_then(Value::as_str).unwrap_or("");
+            let nm: Vec<&str> = [name, note].into_iter().filter(|s| !s.is_empty()).collect();
+            vec![
+                i.get("code").cloned().unwrap_or(Value::Null),
+                i.get("date").cloned().unwrap_or(Value::Null),
+                json!(w(&format!("purpose.{purpose}"), purpose)),
+                i.get("sheets").cloned().unwrap_or(Value::Null),
+                i.get("revised").cloned().unwrap_or(Value::Null),
+                json!(nm.join(": ")),
+            ]
+        })
+        .collect();
+    let mut parts = vec![
+        md_rows(
+            &[
+                json!(w("issue", "Issue")),
+                json!(w("date", "Date")),
+                json!(w("purpose", "Purpose")),
+                json!(w("sheets", "Sheets")),
+                json!(w("revised", "Revised")),
+                json!(w("note", "Note")),
+            ],
+            &irows,
+        ),
+        md_rows(
+            t.get("head").and_then(Value::as_array).cloned().unwrap_or_default().as_slice(),
+            &t.get("rows")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .map(|r| r.as_array().cloned().unwrap_or_default())
+                .collect::<Vec<_>>(),
+        ),
+    ];
+    let recs = log.get("records").and_then(Value::as_array).cloned().unwrap_or_default();
+    if !recs.is_empty() {
+        let rrows: Vec<Vec<Value>> = recs
+            .iter()
+            .map(|r| {
+                let kind = r.get("kind").and_then(Value::as_str).unwrap_or("");
+                let status = r.get("status").and_then(Value::as_str).unwrap_or("");
+                vec![
+                    r.get("ref").cloned().unwrap_or(Value::Null),
+                    json!(w(&format!("kind.{kind}"), kind)),
+                    r.get("issueCode").cloned().unwrap_or(Value::Null),
+                    r.get("date").cloned().unwrap_or(Value::Null),
+                    r.get("title").cloned().unwrap_or(Value::Null),
+                    json!(w(&format!("status.{status}"), status)),
+                ]
+            })
+            .collect();
+        parts.push(md_rows(
+            &[
+                json!(w("ref", "Reference")),
+                json!(w("kind", "Kind")),
+                json!(w("issue", "Issue")),
+                json!(w("date", "Date")),
+                json!(w("title", "Title")),
+                json!(w("status", "Status")),
+            ],
+            &rrows,
+        ));
+    }
+    parts.join("\n\n")
+}
+
+fn pretty1(v: &Value, level: usize) -> String {
+    let pad = " ".repeat(level);
+    let pad2 = " ".repeat(level + 1);
+    match v {
+        Value::Array(a) => {
+            if a.is_empty() {
+                return "[]".to_string();
+            }
+            let items: Vec<String> = a.iter().map(|x| format!("{pad2}{}", pretty1(x, level + 1))).collect();
+            format!("[\n{}\n{pad}]", items.join(",\n"))
+        }
+        Value::Object(o) => {
+            if o.is_empty() {
+                return "{}".to_string();
+            }
+            let items: Vec<String> = o.iter().map(|(k, x)| format!("{pad2}{}: {}", json_string(k), pretty1(x, level + 1))).collect();
+            format!("{{\n{}\n{pad}}}", items.join(",\n"))
+        }
+        Value::String(s) => json_string(s),
+        Value::Null => "null".to_string(),
+        other => other.to_string(),
+    }
+}
+/// `historyJson(history, { prints })`: cleaned history JSON, 1-space indent, optional prints map.
+pub fn history_json(history: &Value, prints: Option<&Value>) -> String {
+    let mut h = clean_history(history);
+    let has_prints = prints.and_then(Value::as_object).is_some_and(|m| !m.is_empty());
+    if has_prints {
+        if let Some(o) = h.as_object_mut() {
+            o.insert("prints".into(), prints.cloned().unwrap_or(Value::Null));
+        }
+    }
+    pretty1(&h, 0)
+}
+/// `readHistoryJson(text)` → { ok, history, prints } | { ok: false, why }.
+pub fn read_history_json(text: &str) -> Value {
+    if text.encode_utf16().count() > 64 * 1024 * 1024 {
+        return json!({ "ok": false, "why": "size" });
+    }
+    let raw: Value = match serde_json::from_str(text) {
+        Ok(v) => v,
+        Err(_) => return json!({ "ok": false, "why": "json" }),
+    };
+    if raw.get("format").and_then(Value::as_str) != Some(FORMAT) {
+        return json!({ "ok": false, "why": "format" });
+    }
+    let ver = raw.get("version").map(js_numberish).unwrap_or(f64::NAN);
+    if ver > VERSION as f64 {
+        return json!({ "ok": false, "why": "newer" });
+    }
+    let mut prints = Map::new();
+    if let Some(po) = raw.get("prints").and_then(Value::as_object) {
+        for (k, v) in po {
+            if !id_ok_str(k).is_empty() {
+                if let Some(s) = v.as_str() {
+                    prints.insert(k.clone(), json!(s));
+                }
+            }
+        }
+    }
+    json!({ "ok": true, "history": clean_history(&raw), "prints": Value::Object(prints) })
+}
+/// `mergeHistory(a, b)`: issues by id, records by id (newer `at` wins).
+pub fn merge_history(a: &Value, b: &Value) -> Value {
+    let aa = clean_history(a);
+    let bb = clean_history(b);
+    let a_issues = aa.get("issues").and_then(Value::as_array).cloned().unwrap_or_default();
+    let b_issues = bb.get("issues").and_then(Value::as_array).cloned().unwrap_or_default();
+    let have: Vec<String> = a_issues.iter().filter_map(|i| i.get("id").and_then(Value::as_str).map(ToString::to_string)).collect();
+    let fresh: Vec<Value> = b_issues
+        .iter()
+        .filter(|i| !i.get("id").and_then(Value::as_str).map(|s| have.iter().any(|x| x == s)).unwrap_or(false))
+        .cloned()
+        .collect();
+    let mut issues: Vec<Value> = a_issues.clone();
+    issues.extend(fresh.iter().cloned());
+    if !fresh.is_empty() {
+        issues.sort_by(|x, y| {
+            let xd = x.get("date").and_then(Value::as_str).unwrap_or("");
+            let yd = y.get("date").and_then(Value::as_str).unwrap_or("");
+            if !xd.is_empty() && !yd.is_empty() && xd != yd { xd.cmp(yd) } else { std::cmp::Ordering::Equal }
+        });
+    }
+    let a_recs = aa.get("records").and_then(Value::as_array).cloned().unwrap_or_default();
+    let b_recs = bb.get("records").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut recs: Vec<(String, Value)> =
+        a_recs.iter().filter_map(|r| r.get("id").and_then(Value::as_str).map(|id| (id.to_string(), r.clone()))).collect();
+    for r in &b_recs {
+        let Some(rid) = r.get("id").and_then(Value::as_str) else { continue };
+        let at = r.get("at").map(js_str).unwrap_or_default();
+        match recs.iter_mut().find(|(id, _)| id == rid) {
+            Some((_, m)) => {
+                let mat = m.get("at").map(js_str).unwrap_or_default();
+                if at > mat {
+                    *m = r.clone();
+                }
+            }
+            None => recs.push((rid.to_string(), r.clone())),
+        }
+    }
+    let records: Vec<Value> = recs.into_iter().map(|(_, r)| r).collect();
+    let added_records = b_recs
+        .iter()
+        .filter(|r| {
+            let rid = r.get("id").and_then(Value::as_str).unwrap_or("");
+            !a_recs.iter().any(|x| x.get("id").and_then(Value::as_str) == Some(rid))
+        })
+        .count();
+    let mut out = aa.as_object().cloned().unwrap_or_default();
+    out.insert("issues".into(), json!(issues));
+    out.insert("records".into(), json!(records));
+    out.insert("added".into(), json!({ "issues": fresh.len(), "records": added_records }));
+    Value::Object(out)
+}
+/// `fromSheetIssues(entries, { app, purpose, titles })`: a per-sheet issue log regrouped by date and note.
+pub fn from_sheet_issues(entries: &[Value], app: &str, purpose: &str, titles: Option<&Value>) -> Value {
+    let mut h = empty_history();
+    let mut groups: Vec<(String, Vec<Value>)> = Vec::new();
+    for e in entries {
+        let d = e.get("date").and_then(js_str).unwrap_or_default();
+        let n = e.get("note").and_then(js_str).unwrap_or_default();
+        let k = format!("{d}|{n}");
+        if let Some(g) = groups.iter_mut().find(|(kk, _)| *kk == k) {
+            g.1.push(e.clone());
+        } else {
+            groups.push((k, vec![e.clone()]));
+        }
+    }
+    groups.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut seen: Vec<String> = Vec::new();
+    for (k, g) in &groups {
+        let mut revs: Vec<String> = g.iter().map(|e| e.get("rev").and_then(Value::as_str).unwrap_or("").to_string()).collect();
+        revs.sort_by(|a, b| a.chars().count().cmp(&b.chars().count()).then_with(|| a.cmp(b)));
+        let code = revs.last().filter(|s| !s.is_empty()).cloned().unwrap_or_else(|| "A".to_string());
+        let mut sheets: Vec<Value> = Vec::new();
+        for e in g {
+            let raw_sheet = e.get("sheet").and_then(js_str).unwrap_or_default();
+            let mapped: String = raw_sheet
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '$' | '-') { c } else { '_' })
+                .collect();
+            let id = id_ok_str(&mapped);
+            if id.is_empty() {
+                continue;
+            }
+            let first = !seen.contains(&id);
+            seen.push(id.clone());
+            let title = titles.and_then(|t| t.get(raw_sheet.as_str())).and_then(Value::as_str).unwrap_or("").to_string();
+            let hash = match e.get("hash") {
+                None | Some(Value::Null) => String::new(),
+                Some(v) => js_str(v).unwrap_or_default(),
+            };
+            sheets.push(json!({
+                "id": id, "number": e.get("number").cloned().unwrap_or(Value::Null), "title": title,
+                "rev": e.get("rev").cloned().unwrap_or(Value::Null), "hash": hash,
+                "state": if first { "first" } else { "revised" }, "scope": Value::Null
+            }));
+        }
+        let date = g.first().and_then(|e| e.get("date")).cloned().unwrap_or(json!(""));
+        let note = g.first().and_then(|e| e.get("note")).cloned().unwrap_or(json!(""));
+        let issue = json!({
+            "id": format!("i{}", text_print(&format!("{app}|{k}"))), "code": code, "purpose": purpose,
+            "name": "", "date": date, "by": "", "note": note, "app": app, "sheets": sheets
+        });
+        h = add_issue(&h, &issue);
+    }
+    h
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -948,5 +1489,116 @@ mod tests {
         let removed = remove_issue(&hist, hist["issues"][0]["id"].as_str().unwrap_or(""));
         assert_eq!(removed["issues"].as_array().map_or(0, Vec::len), 1);
         assert_eq!(removed["records"][0]["issue"], json!(""));
+    }
+
+    #[test]
+    fn issue_history_part2_oracle() {
+        // oracle: node on app/issuelog/history.js
+        let sha_b = "b".repeat(64);
+        let mut h = empty_history();
+        let i1 = plan_issue(
+            &h,
+            &json!({ "id": "i1", "code": "A", "date": "2026-01-02", "purpose": "construction", "name": "First", "by": "me", "note": "issued", "app": "detailcraft", "stage": "shop",
+                "sheets": [{ "id": "s1", "number": "S-10", "title": "Plan", "hash": "h1", "scope": { "all": true, "storeys": [], "classes": [] } },
+                           { "id": "s2", "number": "S-2", "title": "Elev | A", "hash": "h2" }], "elements": 2 }),
+        );
+        h = add_issue(&h, &i1);
+        let i2 = plan_issue(
+            &h,
+            &json!({ "code": "B", "date": "2026-03-04", "purpose": "tender", "name": "Second", "by": "you", "note": "rev", "app": "detailcraft", "stage": "tender",
+                "sheets": [{ "id": "s1", "number": "S-10", "title": "Plan", "hash": "h1" }, { "id": "s2", "number": "S-2", "title": "Elev | A", "hash": "h2 changed" },
+                           { "id": "s3", "number": "S-3", "title": "New", "hash": "h3" }], "elements": 3 }),
+        );
+        let i2id = i2["id"].as_str().unwrap_or("").to_string();
+        assert_eq!(i2id, "ihahqdw");
+        h = add_issue(&h, &i2);
+        h = put_record(
+            &h,
+            &json!({ "id": "r1", "kind": "instruction", "issue": "i1", "ref": "SI-001", "title": "Do it", "date": "2026-01-05", "by": "me", "note": "n", "status": "open", "sheets": ["S-10"], "rev": "A", "link": "http://x", "at": "2026-01-05T00:00:00Z" }),
+        );
+        h = put_record(
+            &h,
+            &json!({ "id": "r2", "kind": "cloud", "issue": "", "ref": "RC-001", "title": "Cloud", "date": "2026-02-01", "by": "me", "note": "c", "status": "closed", "sheets": ["S-2"], "rev": "B", "file": { "name": "c.pdf", "bytes": 10, "sha256": sha_b }, "at": "2026-02-02T00:00:00Z" }),
+        );
+        let extra = [
+            json!({ "id": "r3", "kind": "note", "issue": i2id, "ref": "N-001", "title": "Extra", "date": "2026-03-05", "note": "e", "status": "open", "sheets": [], "at": "2026-03-05" }),
+        ];
+        let log = changelog(&h, &extra);
+        assert_eq!(log["issues"].as_array().map_or(0, Vec::len), 2);
+        assert_eq!(log["issues"][0]["first"], json!(2));
+        assert_eq!(log["issues"][0]["records"], json!(1));
+        assert_eq!(log["issues"][1]["records"], json!(1));
+        assert_eq!(log["issues"][1]["sheets"], json!(3));
+        assert_eq!(log["issues"][1]["first"], json!(1));
+        assert_eq!(log["issues"][1]["revised"], json!(1));
+        assert_eq!(log["issues"][1]["unchanged"], json!(1));
+        let sheets = log["sheets"].as_array().cloned().unwrap_or_default();
+        assert_eq!(sheets.len(), 3);
+        assert_eq!(sheets[0]["id"], json!("s2"));
+        assert_eq!(sheets[1]["id"], json!("s3"));
+        assert_eq!(sheets[2]["id"], json!("s1"));
+        assert_eq!(sheets[2]["revs"][0], json!({ "issue": "i1", "code": "A", "rev": "A", "state": "first" }));
+        assert_eq!(sheets[2]["revs"][1]["state"], json!("unchanged"));
+        assert_eq!(sheets[1]["revs"][0], Value::Null);
+        assert_eq!(sheets[0]["current"], json!("B"));
+        assert_eq!(log["records"].as_array().map_or(0, Vec::len), 3);
+        assert_eq!(log["records"][0]["issueCode"], json!("A"));
+        assert_eq!(log["records"][1]["issueCode"], json!(""));
+        assert_eq!(log["records"][2]["issueCode"], json!("B"));
+        let words = json!({ "sheet": "Sheet", "title": "Title", "current": "Current", "issue": "Issue", "date": "Date", "purpose": "Purpose", "name": "Name", "by": "By",
+            "sheets": "Sheets", "first": "First", "revised": "Revised", "unchanged": "Unchanged", "records": "Records", "note": "Note" });
+        let tab = changelog_table(&h, Some(&words), &json!({}));
+        assert_eq!(tab["head"], json!(["Sheet", "Title", "A 2026-01-02", "B 2026-03-04", "Current"]));
+        assert_eq!(
+            tab["rows"],
+            json!([["S-2", "Elev | A", "A", "B", "B"], ["S-3", "New", "", "B", "B"], ["S-10", "Plan", "A", "(A)", "A"]])
+        );
+        let csv = changelog_csv(&h, None, &json!({}));
+        let want_csv = "Issue,Date,Purpose,Name,By,Sheets,First issue,Revised,Unchanged,Records,Note\r\nA,2026-01-02,construction,First,me,2,2,0,0,1,issued\r\nB,2026-03-04,tender,Second,you,3,1,1,1,0,rev\r\n\r\nSheet,Title,A 2026-01-02,B 2026-03-04,Current revision\r\nS-2,Elev | A,A,B,B\r\nS-3,New,,B,B\r\nS-10,Plan,A,(A),A\r\n\r\nReference,Kind,Issue,Date,Title,Status,Sheets,Revision,By,Link or file,Note\r\nSI-001,instruction,A,2026-01-05,Do it,open,S-10,A,me,http://x,n\r\nRC-001,cloud,,2026-02-01,Cloud,closed,S-2,B,me,c.pdf,c\r\n";
+        assert_eq!(csv, want_csv);
+        let md = changelog_markdown(&h, None, &json!({}));
+        let want_md = "| Issue | Date | Purpose | Sheets | Revised | Note |\n| --- | --- | --- | --- | --- | --- |\n| A | 2026-01-02 | construction | 2 | 0 | First: issued |\n| B | 2026-03-04 | tender | 3 | 1 | Second: rev |\n\n| Sheet | Title | A 2026-01-02 | B 2026-03-04 | Current revision |\n| --- | --- | --- | --- | --- |\n| S-2 | Elev \\| A | A | B | B |\n| S-3 | New |  | B | B |\n| S-10 | Plan | A | (A) | A |\n\n| Reference | Kind | Issue | Date | Title | Status |\n| --- | --- | --- | --- | --- | --- |\n| SI-001 | instruction | A | 2026-01-05 | Do it | open |\n| RC-001 | cloud |  | 2026-02-01 | Cloud | closed |";
+        assert_eq!(md, want_md);
+        assert_eq!(changelog_markdown(&empty_history(), None, &json!({})), "Nothing has been issued yet.");
+        let hj = history_json(&h, Some(&json!({ "i1": "a|b|c" })));
+        assert!(hj.starts_with("{\n \"format\": \"cadcraft-issues\",\n \"version\": 1,\n \"issues\": [\n  {\n   \"id\": \"i1\","));
+        assert!(hj.contains("\"prints\": {\n  \"i1\": \"a|b|c\"\n }\n}"));
+        let rd = read_history_json(&hj);
+        assert_eq!(rd["ok"], json!(true));
+        assert_eq!(rd["prints"], json!({ "i1": "a|b|c" }));
+        assert_eq!(rd["history"]["issues"].as_array().map_or(0, Vec::len), 2);
+        assert_eq!(read_history_json("{oops"), json!({ "ok": false, "why": "json" }));
+        assert_eq!(read_history_json("{\"format\":\"x\"}"), json!({ "ok": false, "why": "format" }));
+        assert_eq!(read_history_json("{\"format\":\"cadcraft-issues\",\"version\":2}"), json!({ "ok": false, "why": "newer" }));
+        let mut a = empty_history();
+        a = add_issue(&a, &i1);
+        a = put_record(&a, &json!({ "id": "r1", "kind": "note", "issue": "i1", "ref": "N-001", "title": "old", "at": "2026-01-01" }));
+        let mut b = empty_history();
+        b = add_issue(&b, &i2);
+        b = put_record(&b, &json!({ "id": "r1", "kind": "note", "issue": "i1", "ref": "N-001", "title": "new", "at": "2026-02-01" }));
+        let mg = merge_history(&a, &b);
+        assert_eq!(mg["issues"].as_array().map_or(0, Vec::len), 2);
+        assert_eq!(mg["records"][0]["title"], json!("new"));
+        assert_eq!(mg["added"], json!({ "issues": 1, "records": 0 }));
+        let fs = from_sheet_issues(
+            &[
+                json!({ "sheet": "assembly:B1", "number": "A-B1", "rev": "A", "date": "2026-01-02", "note": "issued", "hash": "h1" }),
+                json!({ "sheet": "assembly:B2", "number": "A-B2", "rev": "B", "date": "2026-01-02", "note": "issued", "hash": "h2" }),
+                json!({ "sheet": "assembly:B1", "number": "A-B1", "rev": "B", "date": "2026-02-02", "note": "rev", "hash": "h3" }),
+            ],
+            "detailcraft",
+            "construction",
+            Some(&json!({ "assembly:B1": "Beam B1" })),
+        );
+        let fis = fs["issues"].as_array().cloned().unwrap_or_default();
+        assert_eq!(fis.len(), 2);
+        assert_eq!(fis[0]["id"], json!("i14rezka"));
+        assert_eq!(fis[0]["code"], json!("B"));
+        assert_eq!(fis[0]["sheets"][0]["title"], json!("Beam B1"));
+        assert_eq!(fis[0]["sheets"][1]["title"], json!(""));
+        assert_eq!(fis[0]["sheets"][1]["state"], json!("first"));
+        assert_eq!(fis[1]["id"], json!("i1f281kr"));
+        assert_eq!(fis[1]["sheets"][0]["state"], json!("revised"));
+        assert_eq!(fis[1]["sheets"][0]["rev"], json!("B"));
     }
 }
