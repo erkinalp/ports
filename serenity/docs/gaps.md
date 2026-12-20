@@ -2382,6 +2382,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   rules (access, bolts, weld, weldaccess, water) over `clash::solids`/`depth_in` (now public). 1 node-oracle test.
   Open: the reference's per-connection cache (performance only), `Weld.member` for built-up member welds, and the
   outlined shaped-plate branch of `solids` (a pre-existing clash gap).
+- **D113, RC adapter helpers (FP14.detailcraft.112).** `cc_detail::rc_detail` ports the `rc-detail.js` helpers that do not
+  need `rc/elements.js` (`barOf`, `mergeInto`, `cleanMeshTypes`, `rcLabels`, `mergeSchedule`, `meshTable`). 1
+  node-oracle test. Open: `rc/elements.js`, `cleanRc`/`rcBuild`/`roleText`/`looseGroups`/`checkText`/`rcProblems`/`rcAnchor`,
+  readRebar IFC, schedule/IFC wiring.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
