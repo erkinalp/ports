@@ -172,7 +172,7 @@ pub(crate) fn kind_params(kind: &str) -> &'static [(&'static str, &'static Value
     type Table = Vec<(&'static str, Vec<(&'static str, &'static Value, u16)>)>;
     static T: std::sync::OnceLock<Table> = std::sync::OnceLock::new();
     let t = T.get_or_init(|| {
-        ["endplate", "sheartab", "baseplate", "splice", "gusset"]
+        ["endplate", "sheartab", "baseplate", "splice", "gusset", "mitre"]
             .into_iter()
             .map(|kind| {
                 let list = crate::connections::defaults_ref(kind)
@@ -192,7 +192,7 @@ pub(crate) fn param_names() -> &'static [&'static str] {
     static NAMES: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
     NAMES.get_or_init(|| {
         let mut out: Vec<&'static str> = Vec::new();
-        for kind in ["endplate", "sheartab", "baseplate", "splice", "gusset"] {
+        for kind in ["endplate", "sheartab", "baseplate", "splice", "gusset", "mitre"] {
             for k in crate::connections::defaults_ref(kind).and_then(Value::as_object).into_iter().flat_map(|m| m.keys()) {
                 if !out.contains(&k.as_str()) {
                     out.push(k.as_str());

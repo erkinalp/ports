@@ -2486,6 +2486,19 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   mesh layer and edge bars, wall, one loose bar; items/loose/schedule/mesh/settings/labels compared whole with the
   Map-valued `byElement`/`byId`/`labels` converted in the oracle, 23 schedule rows ending in the loose `4X1`, and a
   state without `rc`). Open: the model/file and command wiring of `rc`, readRebar IFC, RC sheets/UI.
+- **D128, mitre connection model wiring (FP14.detailcraft.128).** `cc_detail::model` `add_connection_in` gains the JS
+  `mitre` branch (both members exist by index or scan, `a !== b`, `aEnd`/`bEnd` `start`/`end` defaults, any end already
+  named by an existing mitre — either side — is `model.err.end-taken`, params spread over `MITRE_DEFAULTS`);
+  `read_core` keeps `type: "mitre"` with `a`/`aEnd`/`b`/`bEnd` and drops `a === b` connections; `members_of_s` (and the
+  reference model's copy) returns `[a, b]` for mitre. `state::param_names`/`kind_params` include the mitre kind (so
+  params are cleaned and typed-read); `read_typed::CONN_KEYS` gains `bEnd`. The reference model's `to_json` now mirrors
+  `Model::to_json` (`formatVersion: 3` always; `version: 3` on a member outline; `version: 4` on an rc element `rule`),
+  restoring the `edits_as_the_reference` parity that the `.127` `formatVersion` addition had broken. 1 node-oracle test
+  on `apps/detailcraft/detail/tests/data/mitre_model_oracle.json` (mitre add `j3` with params, taken-end/same/missing
+  refusals, `updateConnection` params, whole state and saved text; file read keeps two mitres with default cleaning —
+  `tp 99999` → 20, `plates "yes"` → 1, `grade ""` → A325, `stiffT 14` kept — and drops `a===b` and missing member with one
+  `model.warn.connections`). Full cc-detail lib suite green: 136 passed, 1 ignored. Open: `buildMitre` and the build.js
+  plane cuts (`endCuts`/`part.endCuts`), mitre preview/dialog, `agents.rs` connection-kind schema.
 - **D127, RC model/file wiring (FP14.detailcraft.127).** `cc_detail::model` ports `Model`'s RC surface: `rc_state` (default
   settings + empty lists), `drop_rc_if_empty`, `add_rc` (cleanElement, next `r` id, phase 1..999, `rc.err.too-many` /
   refusal words), `update_rc` (mergeInto + cleanElement, phase patched or kept, `rc.err.gone`), `remove_rc`,

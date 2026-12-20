@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-21 FP14.detailcraft.128: DetailCraft mitre connection model wiring (addConnection, file read, param defaults, typed bEnd, reference to_json formatVersion); 1 oracle test (+ full cc-detail suite 136 passed/1 ignored).
 - 2026-12-21 FP14.detailcraft.127: DetailCraft RC model/file wiring (addRc/updateRc/removeRc, mesh types, loose bars, rc phases, version 4 / formatVersion 3, file read); 1 oracle test.
 - 2026-12-21 FP14.detailcraft.126: DetailCraft readRebar (IFC IfcReinforcingBar → loose bars: swept disks and mapped items, polylines/indexed polycurves with arc vertices, composite curves with trimmed circles, hosts from aggregates/nests, skip reasons); 1 oracle test.
 - 2026-12-20 FP14.detailcraft.125: DetailCraft rcBuild (the RC structure built: element items with bars and checks, loose-bar groups, the schedule over the structure, mesh sheets marked together, settings, byId and labels); 1 oracle test.

@@ -1437,6 +1437,42 @@ impl Tx<'_> {
                 o.insert("support".into(), v.clone());
             }
             o.insert("params".into(), params_with("gusset"));
+        } else if ty.and_then(Value::as_str) == Some("mitre") {
+            let ms = self.recs("members");
+            let (a, b) = (field(c, "a"), field(c, "b"));
+            let has_m = |v: Option<&Value>| match idx.as_deref() {
+                Some(ix) => ix.member_type(v).is_some(),
+                None => ms.iter().any(|m| strict_eq(m.get("id"), v)),
+            };
+            if !has_m(a) || !has_m(b) || strict_eq(a, b) {
+                return Err(t0("model.err.conn-gone"));
+            }
+            let a_end = if field(c, "aEnd").and_then(Value::as_str) == Some("start") { "start" } else { "end" };
+            let b_end = if field(c, "bEnd").and_then(Value::as_str) == Some("start") { "start" } else { "end" };
+            let (a_end_v, b_end_v) = (Value::from(a_end), Value::from(b_end));
+            // the ends any existing mitre takes: each new end is refused when it is one of them
+            let taken = conns.iter().any(|x| {
+                x.get("type").and_then(JVal::as_str) == Some("mitre")
+                    && [("a", "aEnd"), ("b", "bEnd")].iter().any(|&(idk, endk)| {
+                        let xe = x.get(endk);
+                        (strict_eq(x.get(idk), a) && strict_eq(xe, Some(&a_end_v)))
+                            || (strict_eq(x.get(idk), b) && strict_eq(xe, Some(&b_end_v)))
+                    })
+            });
+            if taken {
+                return Err(t0("model.err.end-taken"));
+            }
+            o.insert("id".into(), Value::from(id.clone()));
+            o.insert("type".into(), Value::from("mitre"));
+            if let Some(v) = a {
+                o.insert("a".into(), v.clone());
+            }
+            o.insert("aEnd".into(), a_end_v);
+            if let Some(v) = b {
+                o.insert("b".into(), v.clone());
+            }
+            o.insert("bEnd".into(), b_end_v);
+            o.insert("params".into(), params_with("mitre"));
         } else {
             return Err(t0("model.err.conn-unknown"));
         }
@@ -2180,7 +2216,7 @@ fn read_core<M: MemberSrc, C: ConnSrc, FT: Jsv>(
             continue;
         };
         if !members_of_s(c).iter().all(|id| has_member(id.and_then(Jsv::js_str)))
-            || (ty == "splice" && strict_eq(Src::get(c, "a"), Src::get(c, "b")))
+            || ((ty == "splice" || ty == "mitre") && strict_eq(Src::get(c, "a"), Src::get(c, "b")))
             || (ty == "gusset" && strict_eq(Src::get(c, "brace"), Src::get(c, "support")))
         {
             dropped_c = dropped_c.saturating_add(1);
@@ -2222,6 +2258,14 @@ fn read_core<M: MemberSrc, C: ConnSrc, FT: Jsv>(
                 o.0.push((JStr::S("brace"), gv("brace")));
                 o.0.push((JStr::S("end"), end_of("end")));
                 o.0.push((JStr::S("support"), gv("support")));
+                o.0.push((JStr::S("params"), JVal::Obj(params)));
+            }
+            "mitre" => {
+                o.0.push((JStr::S("type"), JVal::Str(JStr::S("mitre"))));
+                o.0.push((JStr::S("a"), gv("a")));
+                o.0.push((JStr::S("aEnd"), end_of("aEnd")));
+                o.0.push((JStr::S("b"), gv("b")));
+                o.0.push((JStr::S("bEnd"), end_of("bEnd")));
                 o.0.push((JStr::S("params"), JVal::Obj(params)));
             }
             _ => {
@@ -2366,7 +2410,7 @@ fn is_beam_end_s<S: Src>(c: &S) -> bool {
 fn members_of_s<S: Src>(c: &S) -> Vec<Option<&S::V>> {
     let g = |k: &str| c.get(k);
     match c.get("type").and_then(Jsv::js_str) {
-        Some("splice") => vec![g("a"), g("b")],
+        Some("splice" | "mitre") => vec![g("a"), g("b")],
         Some("gusset") => vec![g("support"), g("brace")],
         _ if is_beam_end_s(c) => vec![g("beam"), g("column")],
         _ => vec![g("column")],
@@ -2780,5 +2824,103 @@ mod rc_model_tests {
         assert!(rc.get("warnings").is_none());
         assert_eq!(warnings.len(), 2);
         assert!(st["phases"].as_array().is_some_and(|a| a.iter().any(|p| p["n"].as_f64() == Some(2.0))));
+    }
+}
+
+#[cfg(test)]
+mod mitre_model_tests {
+    use super::*;
+    use crate::i18n::t0;
+    use serde_json::{Value, json};
+
+    fn norm(v: &Value) -> Value {
+        match v {
+            Value::Number(n) => match n.as_f64() {
+                Some(f) if f.is_finite() && f.fract() == 0.0 && f.abs() < 1e15 => json!(f as i64),
+                _ => v.clone(),
+            },
+            Value::Array(a) => Value::Array(a.iter().map(norm).collect()),
+            Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), norm(x))).collect()),
+            _ => v.clone(),
+        }
+    }
+    fn id(r: Res<Option<Value>>) -> Value {
+        r.ok().flatten().unwrap_or(Value::Null)
+    }
+    fn call(m: &mut Model, op: &str, args: &[Value]) -> Res<Option<Value>> {
+        let a = args.to_vec();
+        m.change(op, move |tx| tx.call(op, &a))
+    }
+
+    #[test]
+    fn mitre_model_tx_oracle() {
+        // oracle: node on app/model.js (addConnection/updateConnection of a mitre, file read of mitre connections)
+        let o: Value = serde_json::from_str(include_str!("../tests/data/mitre_model_oracle.json")).unwrap_or(Value::Null);
+        let mut a = Model::new(starter_state("M"));
+        let m1 = id(call(&mut a, "addMember", &[json!({ "type": "beam", "profile": "W12x50", "start": [0, 0, 0], "end": [4000, 0, 0] })]));
+        let m2 =
+            id(call(&mut a, "addMember", &[json!({ "type": "beam", "profile": "W12x50", "start": [4000, 0, 0], "end": [4000, 3000, 0] })]));
+        assert_eq!(m1, json!("m1"));
+        assert_eq!(m2, json!("m2"));
+        let j1 = id(call(
+            &mut a,
+            "addConnection",
+            &[json!({ "type": "mitre", "a": m1, "aEnd": "end", "b": m2, "bEnd": "start", "params": { "plates": 0, "tp": 16 } })],
+        ));
+        assert_eq!(j1, json!("j3"));
+        assert_eq!(
+            call(&mut a, "addConnection", &[json!({ "type": "mitre", "a": m1, "aEnd": "end", "b": m2, "bEnd": "end" })]).err(),
+            Some(t0("model.err.end-taken"))
+        );
+        assert_eq!(
+            call(&mut a, "addConnection", &[json!({ "type": "mitre", "a": m2, "aEnd": "start", "b": m1, "bEnd": "start" })]).err(),
+            Some(t0("model.err.end-taken"))
+        );
+        assert_eq!(
+            call(&mut a, "addConnection", &[json!({ "type": "mitre", "a": m1, "aEnd": "start", "b": m1, "bEnd": "end" })]).err(),
+            Some(t0("model.err.conn-gone"))
+        );
+        assert_eq!(
+            call(&mut a, "addConnection", &[json!({ "type": "mitre", "a": m1, "aEnd": "start", "b": "m999", "bEnd": "start" })]).err(),
+            Some(t0("model.err.conn-gone"))
+        );
+        call(&mut a, "updateConnection", &[j1, json!({ "mGap": 6, "stiffs": 1, "plateGrade": "A572 Gr 50" })]).expect("update j3");
+        assert_eq!(norm(&a.state.to_value()), norm(&o["a"]["state"]));
+        assert_eq!(a.to_json(), o["a"]["json"].as_str().unwrap_or(""));
+        // a file with mitre connections: params cleaned against the mitre defaults, a===b or missing member dropped
+        let file = json!({
+            "format": "detailcraft", "version": 2, "name": "MR",
+            "grids": { "x": [{ "label": "1", "at": 0 }], "y": [{ "label": "A", "at": 0 }] },
+            "levels": [{ "name": "Level 1", "z": 0 }],
+            "members": [
+                { "id": "m1", "type": "beam", "profile": "W12x50", "material": "A992", "start": [0, 0, 0], "end": [4000, 0, 0] },
+                { "id": "m2", "type": "beam", "profile": "W12x50", "material": "A992", "start": [4000, 0, 0], "end": [4000, 3000, 0] },
+            ],
+            "connections": [
+                { "id": "j1", "type": "mitre", "a": "m1", "aEnd": "end", "b": "m2", "bEnd": "start", "params": { "mGap": 4, "tp": 99999, "plates": "yes", "grade": "", "stiffT": 14 } },
+                { "id": "j2", "type": "mitre", "a": "m1", "aEnd": "start", "b": "m2", "bEnd": "end", "params": { "mGap": 3, "plates": 0 } },
+                { "id": "j3", "type": "mitre", "a": "m1", "aEnd": "start", "b": "m1", "bEnd": "end", "params": {} },
+                { "id": "j4", "type": "mitre", "a": "m1", "aEnd": "start", "b": "m9", "bEnd": "end", "params": {} },
+            ],
+            "footings": [], "stairs": [], "bolts": [], "profiles": [], "phases": [{ "n": 1, "name": "" }], "numbering": { "perPhase": true }, "issues": []
+        });
+        let mut m = Model::new(starter_state("X"));
+        let warnings = m.load(&Value::from(serde_json::to_string(&file).unwrap_or_default())).expect("load");
+        assert_eq!(warnings.len(), 1);
+        assert!(warnings[0].contains('2'));
+        assert_eq!(norm(&m.state.to_value()), norm(&o["read"]["state"]));
+        let conns = crate::state::conns(&m.state);
+        assert_eq!(conns.len(), 2);
+        assert_eq!(conns[0].kind, "mitre");
+        assert_eq!(conns[0].a_end, "end");
+        assert_eq!(conns[0].b_end, "start");
+        assert_eq!(conns[0].p("mGap"), 4.0);
+        assert_eq!(conns[0].p("tp"), 20.0);
+        assert_eq!(conns[0].p("plates"), 1.0);
+        assert_eq!(conns[0].p("stiffT"), 14.0);
+        assert_eq!(conns[1].a_end, "start");
+        assert_eq!(conns[1].b_end, "end");
+        assert_eq!(conns[1].p("mGap"), 3.0);
+        assert_eq!(conns[1].p("plates"), 0.0);
     }
 }
