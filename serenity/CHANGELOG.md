@@ -4152,6 +4152,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Named time zones for the sun hours** (`FP14.civilcraft.99`): `cc_clock::zone_offset_seconds` (shared core, jiff's tzdb) and `cc_civil::sunhours::utc_offset_for` resolving named IANA zones for the date; 1 more test (`sunhours.rs`).
 - **PV array on the project** (`FP14.civilcraft.98`): new `cc_civil::solar_run` (`ground_of`, `site_of`, `plan_array`) and `cc_io_civil::solar_run::crs_site`; shared core: `Project::memo` / `surface_deps` / `grade_deps` are `pub(crate)`; 3 tests (`solar_run.rs` in civil and io-civil).
 - **PV ground yield** (`FP14.civilcraft.97`): `cc_civil::solar` gains `yield_ground` (the year's energy of the planned tables with the tables' self-shading, the horizon profile and the no-array refusal); 1 more test (`solar.rs`).
 - **PV shadows** (`FP14.civilcraft.96`): new `cc_civil::pv_shade` — `obstructions`, `table_tris`, `blocked`, `sample_points`, `shade_grid`, `frac_json` and `beam_loss`; 1 more test (`pv.rs`).

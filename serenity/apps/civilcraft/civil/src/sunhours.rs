@@ -59,8 +59,9 @@ pub struct SunSamples {
 }
 
 /// `utcOffsetFor(date, zone)`: hours from UTC for a date in a zone: a number (or numeric string) is used as typed
-/// within ±14; a named zone is not resolved here (`None`).
-pub fn utc_offset_for(_date: &str, zone: Option<&Value>) -> Option<f64> {
+/// within ±14; a named IANA zone is looked up for that date (the noon UTC instant, through the host tz database).
+/// A zone whose offset carries seconds (historic local mean time) has no `GMT±HH:MM` text in the JS and is refused.
+pub fn utc_offset_for(date: &str, zone: Option<&Value>) -> Option<f64> {
     let Some(v) = zone else { return None };
     if let Some(n) = fin(Some(v)) {
         return (n.abs() <= 14.0).then_some(n);
@@ -72,21 +73,39 @@ pub fn utc_offset_for(_date: &str, zone: Option<&Value>) -> Option<f64> {
         i = 1;
     }
     let rest = &s[i..];
-    if rest.is_empty() {
+    if !rest.is_empty() {
+        let numeric = {
+            let (int_part, frac_part) = match rest.split_once('.') {
+                Some((a, b)) => (a, Some(b)),
+                None => (rest, None),
+            };
+            !int_part.is_empty()
+                && int_part.bytes().all(|b| b.is_ascii_digit())
+                && frac_part.is_none_or(|f| !f.is_empty() && f.bytes().all(|b| b.is_ascii_digit()))
+        };
+        if numeric {
+            let n: f64 = s.parse().ok()?;
+            return (n.is_finite() && n.abs() <= 14.0).then_some(n);
+        }
+    }
+    if s.is_empty() {
         return None;
     }
-    let (int_part, frac_part) = match rest.split_once('.') {
-        Some((a, b)) => (a, Some(b)),
-        None => (rest, None),
-    };
-    if int_part.is_empty()
-        || !int_part.bytes().all(|b| b.is_ascii_digit())
-        || frac_part.is_some_and(|f| f.is_empty() || !f.bytes().all(|b| b.is_ascii_digit()))
-    {
+    let (y, m, d) = parse_date(date)?;
+    // Date.UTC(+y, +m - 1, +d, 12): years 0..99 are 1900 + year, months normalize
+    let y = if (0..=99).contains(&y) { y + 1900 } else { y };
+    let y = y + (m - 1).div_euclid(12);
+    let m = (m - 1).rem_euclid(12) + 1;
+    let noon = (days_from_civil(y, m, d) as f64) * 86_400_000.0 + 12.0 * 3_600_000.0;
+    let secs = cc_clock::zone_offset_seconds(s, noon)?;
+    if secs == 0 {
+        return Some(0.0);
+    }
+    if secs % 60 != 0 {
         return None;
     }
-    let n: f64 = s.parse().ok()?;
-    (n.is_finite() && n.abs() <= 14.0).then_some(n)
+    #[allow(clippy::cast_precision_loss)]
+    Some(secs as f64 / 3600.0)
 }
 
 /// Days since 1970-01-01 for a civil date (Date.UTC's day part).

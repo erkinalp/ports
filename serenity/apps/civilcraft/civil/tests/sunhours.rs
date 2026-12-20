@@ -33,7 +33,7 @@ fn the_sun_samples_and_the_typed_offset() {
     near(s.dirs[36][1], -0.544_035_029_272_341_4, 1e-9, "last direction north");
     near(s.dirs[36][2], 0.034_983_253_306_437_94, 1e-9, "last direction up");
     assert_eq!(sun_samples("nope", -7.0, 40.0, -105.0, 15.0).unwrap_err(), "bad_date");
-    // the typed offset is used as typed; out of range, empty and named zones are refused (named lookup not ported)
+    // the typed offset is used as typed; out of range and empty zones are refused
     let off = |z: Value| utc_offset_for("2026-07-15", Some(&z));
     assert_eq!(off(json!(-6)), Some(-6.0));
     assert_eq!(off(json!("-6")), Some(-6.0));
@@ -41,6 +41,22 @@ fn the_sun_samples_and_the_typed_offset() {
     assert_eq!(off(json!(15)), None, "15 is out of range");
     assert_eq!(off(json!("")), None);
     assert_eq!(off(Value::Null), None);
+    // named IANA zones are looked up for the date (Node 26 Intl longOffset values)
+    let named = |d: &str, z: Value| utc_offset_for(d, Some(&z));
+    assert_eq!(named("2026-07-15", json!("America/Denver")), Some(-6.0), "MDT");
+    assert_eq!(named("2026-01-15", json!("America/Denver")), Some(-7.0), "MST");
+    assert_eq!(named("2026-07-15", json!("Asia/Kolkata")), Some(5.5), "the half-hour zone");
+    assert_eq!(named("2026-10-12", json!("Pacific/Chatham")), Some(13.75), "the 45-minute zone in October");
+    assert_eq!(named("2026-07-01", json!("Pacific/Chatham")), Some(12.75), "and in July");
+    assert_eq!(named("2026-01-15", json!("Australia/Adelaide")), Some(10.5), "southern summer");
+    assert_eq!(named("2026-01-15", json!("America/St_Johns")), Some(-3.5), "Newfoundland");
+    assert_eq!(named("2026-07-15", json!("Pacific/Kiritimati")), Some(14.0), "UTC+14");
+    assert_eq!(named("2026-07-15", json!("UTC")), Some(0.0));
+    assert_eq!(named("2026-07-15", json!("Etc/GMT+5")), Some(-5.0), "the reversed Etc sign");
+    assert_eq!(named("2026-07-15", json!("Nowhere/Atlantis")), None, "an unknown zone");
+    assert_eq!(named("2026-7-5", json!("America/Denver")), None, "the date must be YYYY-MM-DD");
+    assert_eq!(named("2026-07-15", json!("")), None, "an empty zone");
+    assert_eq!(named("1880-01-01", json!("America/Denver")), None, "local mean time has seconds: no GMT±HH:MM match");
 }
 
 #[test]

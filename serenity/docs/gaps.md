@@ -3647,6 +3647,16 @@ baseline is listed here.
   in `apps/civilcraft/io-civil/tests/solar_run.rs` (longlat, the 5-decimal rounding, the local frame, nulls and the bad
   CRS); 3 tests. Open: the named-zone lookup (Intl), the inverter / string (`pv-string.js`), the solar UI panel
   (`solar-ui.js`) and the 3D panel mesh (`site3d-solar.js`).
+- **Named time zones for the sun hours (FP14.civilcraft.99).** `cc_clock::zone_offset_seconds(zone, ms)` (new, shared
+  core: the named IANA zone's UTC offset in seconds at an instant through jiff's tz database; None for an unknown zone,
+  an unrepresentable instant or on the web). `cc_civil::sunhours::utc_offset_for(date, zone)` now resolves a named
+  zone for the date: the date must be `YYYY-MM-DD` (the JS regex), the instant is `Date.UTC(y, m - 1, d, 12)` (years
+  0..99 are 1900 + year, months normalize), the offset is taken there through `zone_offset_seconds`, 0 gives 0, an
+  offset with seconds (historic local mean time: no `GMT±HH:MM` text in the JS) is refused, else seconds / 3600; 1
+  more test in `apps/civilcraft/civil/tests/sunhours.rs` (the Node 26 `Intl` longOffset values: Denver summer / winter,
+  Kolkata, Chatham October / July, Adelaide, St. John's, Kiritimati, UTC, Etc/GMT+5, an unknown zone, a bad date, an
+  empty zone and 1880 Denver). Open: the inverter / string (`pv-string.js`), the solar UI panel (`solar-ui.js`) and the
+  3D panel mesh (`site3d-solar.js`).
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
