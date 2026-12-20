@@ -4,6 +4,23 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 137
+
+- `FP14.modelcraft.137`: **Path-tracing spec constants** (0.7 RN.1; RENDER-SPEC): `cc_m3d::pt_spec` ports
+  `render/pt-spec.js` — `SPEC_VERSION`, `MAGIC`, `HEADER_WORDS`, the float counts, `TEX_SIZE`, `SUN_HALF_ANGLE_DEG`,
+  `MAX_LAMPS`, `RR_START`, `MIN_ALPHA`; the tables `LIGHT`, `HW` (RN.3/RN.4/RN.6 header words), `MAX_GROUPS`,
+  `ELEMENTS` / `ELEMENT_COUNT` / `GUIDE_COUNT`, `GROUND_OBJ`, `IES_THETA` / `IES_PHI` / `PORTAL_FLOATS` /
+  `MAX_PORTALS` / `MAX_TRI_LIGHTS`, `MAT_FLAG`, `MAPPING`, `TEXPROJ_DIM0`, `HDR_FLAG`, `DIMS`, `LIGHT_SCALE`; the
+  row-major matrices `REC709_TO_AP1`, `AP1_TO_REC709`, `ACES_IN`, `ACES_OUT` with `mul3`; `srgb_to_linear` /
+  `linear_to_srgb`; `hex_to_ap1` (bad text → neutral grey) and `rgb_to_ap1`; `aces_filmic` (× 2^stops / 0.6, the
+  fitted curve, clamped); `display_pixel` (AP1 → Rec.709, white-balance gains, non-finite → 0, half-LSB sRGB
+  bytes and 255); `pcg`, `hash4`; `R2_A`, `GOLD_A`, `alpha_for`, `u32_to_unit`. Canonical-JSON JS-oracle test
+  `pt_spec` (every constant and table, `mul3`, sRGB, 11 hex inputs, `rgb_to_ap1`, `aces_filmic`,
+  `display_pixel` including NaN and white balance, `pcg`/`hash4`, `alpha_for` for −1..25, `u32_to_unit`). Passing.
+  The `pcg` / `MAPPING` / `REC709_TO_AP1` copies in `shading_lib` and `shading_bake` may now defer to this module;
+  the existing tests are unchanged. Open: `pt-wgsl.js`, `pt-ref.js`, `pt-pack.js` and the rest of the path tracer
+  and render modules.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 136
 
 - `FP14.modelcraft.136`: **My objects folders** (0.14 MW.503): `cc_m3d::myobjects_folders` ports

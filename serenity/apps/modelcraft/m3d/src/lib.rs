@@ -93,6 +93,7 @@ pub mod paint;
 pub mod part;
 pub mod pictureframe;
 pub mod pinned_sizes;
+pub mod pt_spec;
 pub mod report;
 pub mod scale_factors;
 pub mod script;
