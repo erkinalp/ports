@@ -46,6 +46,10 @@ pub fn vec3(v: Option<&Value>) -> bool {
             && js::hypot(&a.iter().map(|x| x.as_f64().unwrap_or(f64::NAN)).collect::<Vec<_>>()) <= 1e9
     })
 }
+/// The mesh-feature readers' `vec3`: three finite numbers, each within ±1e9.
+pub fn vec3_abs(v: Option<&Value>) -> bool {
+    jv::as_arr(v).is_some_and(|a| a.len() == 3 && a.iter().all(|x| jv::finite(Some(x)).is_some_and(|f| f.abs() <= 1e9)))
+}
 /// surface.js `vec3` (±1e7).
 fn vec3s(v: Option<&Value>) -> bool {
     jv::as_arr(v).is_some_and(|a| a.len() == 3 && a.iter().all(|x| num(Some(x), -1e7, 1e7)))

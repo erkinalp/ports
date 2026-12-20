@@ -4495,6 +4495,24 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Dome, knurl, scale face, corner relief and defeature models and readers** (FP14.partcraft.108): new
+  `cc_part::dome` (`DOME_SHAPES`, `dome_problem`, `dome_profile`, `dome_share`, `read_dome`, `uses_dome`), `cc_part::knurl`
+  (`KNURL_STYLES`, `knurl_problem`, `groove_count`, `read_knurl`, `uses_knurl`), `cc_part::scaleface` (`SCALEFACE_MODES`,
+  `SCALEFACE_AXES`, `scaleface_problem`, `read_scaleface`, `uses_scaleface`), `cc_part::corner_relief` (`RELIEF_STYLES`,
+  `RELIEF_SIDES`, `relief_problem`, `read_corner_relief`, `uses_corner_relief`, `relief_deps`, `tool_diameters`) and
+  `cc_part::defeature_model` (`DEFEATURE_KINDS`, `read_defeature`, `uses_defeature`); the five types join `part::TYPES`,
+  `base_name`, `defaults` and the part reader, and a corner relief's `from` is a dependency; checked against the JS under
+  Node by `tests/asm_part_p9_oracle.mjs` (9 hashes); 1 test.
+- **Part mate rules, standard parts and reference pictures** (FP14.partcraft.107): new `cc_part::mate_read` ports
+  `mate-read.js` (`MATE_INTO`, `MATE_JOINTS`, `read_mate` — into / joint, diameter bounds, the face through
+  `readers::read_plane`, angle / offset defaults, axis feature with integer index or `at`, thread — and `read_std_part`
+  with family / size / length / modelled thread / clearance / check); new `cc_part::fastener_check` starts
+  `fastener-check.js` (`CLASSES`, `CONDITIONS`, `SHARE`, `PROOF_OF_YIELD`, `WRENCH`, `MIN_ENGAGE_D`, `SHEAR`, `KSI`,
+  `TAPS`, `default_class`, `series_of_class`, `class_data`, `stress_area`, `clean_check`); new `cc_part::refpic`
+  (`MAX_PICS`, `MAX_PIC_BYTES`, `MAX_TOTAL_BYTES`, `MAX_SIDE`, `plane_frame`, `clean_pics` with dropped reasons) and
+  `cc_part::refpic_file` (`uses_ref_pics`, `pics_of`, `set_pics`, `read_ref_pics`, `take_dropped`); `part::read_part`
+  reads `mate`, `stdPart` and `refpics` / `refpicData`; compared with the JS under Node in 11 hashed cases
+  (`tests/asm_part_mate_refpic_oracle.mjs`); 1 test.
 - **Print lists complete** (FP14.partcraft.106): `cc_part::print_lists` gains the lists clean and file text, reading and
   loading/saving through storage callbacks, the choice helpers, bed fit, masses and costs, weights, bed migration and the
   list edits, completing print-lists.js; compared with the JS under Node in 16 hashed cases

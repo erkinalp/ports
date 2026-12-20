@@ -3933,7 +3933,24 @@ baseline is listed here.
   entry per lowercase name, unchanged when a repeated name is added, capped at 200; removal case-insensitive). Checked
   against the JS under Node by `tests/asm_print_lists_oracle.mjs` (16 FNV-1a hashes: consts, cleanLists 10 raw lists,
   fileText 3, readFile 11, keep 8, choiceState 7, updateChoice 3, beds 3, bodies 8, groups 3, mass 8, fits 11, weights
-  10, migrate 6, edits 12, storage loads 5 + saved 6); 1 test; 187 cc-part tests. Open:
+  10, migrate 6, edits 12, storage loads 5 + saved 6); 1 test; 187 cc-part tests. FP14.partcraft.107: `cc_part::mate_read`
+  ports `mate-read.js` — `MATE_INTO` (hole / shaft), `MATE_JOINTS` (rigid / revolute / cylindrical), `read_mate` (into and
+  joint in the lists, dmin / dmax in 1e-3..1e6 with dmax ≥ dmin, the face through `readers::read_plane`, angle in
+  −3600..3600 else 0, offset in ±1e6 else 0, axis `f\d{1,16}` with a whole index 0..9999 else `at` of three numbers
+  within ±1e9, thread 1e-3..1e5) and `read_std_part` (family `[a-z0-9-]{1,30}`, size a string of at most 30 UTF-16
+  units, length 1e-3..1e5, `thread: 'modelled'` with clearance 0..5, `check` through `clean_check`); `cc_part::fastener_check`
+  starts `fastener-check.js` (`CLASSES.metric` / `.inch`, `CONDITIONS`, `SHARE`, `PROOF_OF_YIELD`, `WRENCH`,
+  `MIN_ENGAGE_D`, `SHEAR`, `KSI`, `TAPS`, `default_class`, `series_of_class`, `class_data` for the metric grades (the
+  `([1-9]|1[0-2])\.([1-9])` rule fixed for 10.9 / 12.9) and stainless A2 / A4, `stress_area`, `clean_check`; `check_screw`
+  open); `cc_part::refpic` (`MAX_PICS` 24, `MAX_PIC_BYTES` 3 MB, `MAX_TOTAL_BYTES` 7 MB, `MAX_SIDE` 8192, `plane_frame`,
+  `clean_pics` — ids `[A-Za-z0-9_-]{1,32}`, data URLs png / jpeg / webp, pixel sides, plane, numbers, opacity 0.05–1,
+  names cut to 80, the `dropped` reasons `shape` / `count` / `data` / `size` / `pixels` / `plane` / `numbers`; the rest of
+  `lib/refpic` open) and `cc_part::refpic_file` (`uses_ref_pics`, `pics_of`, `set_pics`, `read_ref_pics` reading at most
+  48 data entries, duplicate ids / missing images / bad data counted, and `take_dropped`, the JS module counter as an
+  atomic); `part::read_part` reads `mate` and `stdPart` (ORS4.16) and `refpics` / `refpicData` (MW.206); checked against
+  the JS under Node by `tests/asm_part_mate_refpic_oracle.mjs` (11 FNV-1a hashes: consts, mate 31 raw, std 27,
+  planeFrame 9, cleanPics 10, refFileHelpers, refFileRead 8 cases, take, partMate 6 files, partRefpics 4, partCombined);
+  1 test; 188 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.
@@ -3994,6 +4011,27 @@ baseline is listed here.
   `tests/text_font_oracle.mjs` (run it with the js-apps `text-font.js` path and a font directory); 1 test; 120 cc-part
   tests. Open: the remembered text defaults (`textDefaults`), the `kern_none` note, the rest of P10.
 
+- **P9.3, dome, knurl, scale face, corner relief and defeature models and readers (FP14.partcraft.108).** New modules:
+  `cc_part::dome` (`DOME_SHAPES` round / flat, `dome_problem` shape / height ±1e5 and not zero / crown ?? 0 in 0..0.9,
+  `dome_profile` the quarter ellipse, `dome_share` the flat crown scale, `read_dome` the ≤ 500 face list with `at`
+  positions within ±1e9 each, height / shape / crown ?? 0 and `dome.file.bad.size`, `uses_dome`); `cc_part::knurl`
+  (`KNURL_STYLES`, `knurl_problem` pitch 1e-3..1e3, depth 1e-4..1e3, diamond helix 5..75, chamfer ?? 0 0..1e3, `groove_count`
+  = max(3, round(π d / pitch)), `read_knurl` with helix ?? 30 / chamfer ?? 0 and `knurl.file.bad.size`, `uses_knurl`);
+  `cc_part::scaleface` (`SCALEFACE_MODES`, `SCALEFACE_AXES`, `scaleface_problem` factor > 0, mode one factor2 / dir in
+  the axes or a non-zero vector, about a 3-number vector; `read_scaleface` with ≤ 1 face, factor2 ?? 1, dir ?? 'x', about
+  omitted unless truthy; `uses_scaleface`); `cc_part::corner_relief` (`RELIEF_STYLES`, `RELIEF_SIDES`, `relief_problem`
+  dia 0..1000 and > 0, style, side, clearance 0..dia/2 exclusive; `read_corner_relief` with `from` null or an earlier
+  feature id (`corner.file.bad.from`), dia / style / side, clearance ?? 0; `uses_corner_relief` counting a Manufacture
+  operation's `reliefs` option; `relief_deps`; `tool_diameters` from the study or the starter list, drills / face /
+  chamfer tools skipped, sorted unique); `cc_part::defeature_model` (`DEFEATURE_KINDS`, `read_defeature` — the inline
+  part.js case with faces, shared `vec3` positions, limit 1e-6..1e5, find === true, holes / bosses / fillets / chamfers
+  !== false; `uses_defeature`). The five types join `part::TYPES` (39), `base_name`, `defaults` and the part reader's
+  match, and `depends_on` adds a corner relief's `from`; `readers::vec3_abs` is the per-number ±1e9 `vec3` the JS
+  mesh-feature readers use. Checked against the JS under Node by `tests/asm_part_p9_oracle.mjs` (9 FNV-1a hashes:
+  consts incl. defaults / labels, dome problems / profile / share / 14 reads, knurl problems / grooves / 11 reads,
+  scaleface problems / 10 reads, relief problems / deps / tools / uses / 11 reads, defeature 11 reads, the read bundle,
+  addFeature defaults and dependsOn); 1 test; 189 cc-part tests. Open: the mesh-kernel builders (dome-mesh.js,
+  knurl-mesh.js, scaleface-mesh.js, corner-relief-mesh.js, defeature-mesh.js), the parameter field registrations.
 - **P9.2, taper-mesh.js and the thin-wall kernel callers (FP14.partcraft.30).** `cc_part::taper_mesh` ports `taperLoops`
   (chains from `thin_region`, the same outer-with-holes grouping and regionsAt selection, outer turned counter-clockwise
   and holes clockwise), `levelOf` (each loop offset by d with `offsetChain` and the spline's chord count, the same

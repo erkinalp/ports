@@ -42,7 +42,7 @@ pub const MAX_REVISIONS: usize = 20;
 pub const DETAIL_SCALES: [f64; 4] = [2.0, 4.0, 5.0, 10.0];
 
 /// Every feature type, in `FEATURE_LABELS` order.
-pub const TYPES: [&str; 34] = [
+pub const TYPES: [&str; 39] = [
     "sketch",
     "extrude",
     "revolve",
@@ -77,6 +77,11 @@ pub const TYPES: [&str; 34] = [
     "sheetflange",
     "rib",
     "thread",
+    "cornerrelief",
+    "knurl",
+    "dome",
+    "scaleface",
+    "defeature",
 ];
 /// `FEATURE_LABELS[type]` is truthy (a known type, or an `Object.prototype` name).
 pub fn known_type(ty: &str) -> bool {
@@ -152,6 +157,11 @@ fn base_name(ty: &str) -> &'static str {
         "sheetflange" => "EdgeFlange",
         "rib" => "Rib",
         "thread" => "Thread",
+        "cornerrelief" => "CornerRelief",
+        "knurl" => "Knurl",
+        "dome" => "Dome",
+        "scaleface" => "ScaleFace",
+        "defeature" => "Defeature",
         _ => "undefined",
     }
 }
@@ -287,6 +297,33 @@ pub fn defaults(ty: &str) -> Option<Vec<(&'static str, Value)>> {
             ("modelled", false.into()),
             ("clearance", n(crate::threads::DEFAULT_CLEARANCE)),
             ("hand", "right".into()),
+        ],
+        "dome" => vec![("faces", arr0()), ("height", n(3.0)), ("shape", "round".into()), ("crown", n(0.5))],
+        "knurl" => vec![
+            ("faces", arr0()),
+            ("style", "straight".into()),
+            ("pitch", n(1.0)),
+            ("depth", n(0.4)),
+            ("helix", n(30.0)),
+            ("chamfer", n(0.0)),
+        ],
+        "scaleface" => vec![("faces", arr0()), ("mode", "uniform".into()), ("factor", n(0.5)), ("factor2", n(1.0)), ("dir", "x".into())],
+        "cornerrelief" => vec![
+            ("faces", arr0()),
+            ("from", Value::Null),
+            ("dia", n(6.0)),
+            ("style", "dogbone".into()),
+            ("side", "long".into()),
+            ("clearance", n(0.0)),
+        ],
+        "defeature" => vec![
+            ("faces", arr0()),
+            ("find", true.into()),
+            ("limit", n(5.0)),
+            ("holes", true.into()),
+            ("bosses", true.into()),
+            ("fillets", true.into()),
+            ("chamfers", true.into()),
         ],
         _ => return None,
     })
@@ -448,6 +485,11 @@ pub fn depends_on(f: &Value) -> Vec<String> {
     }
     for x in rd::design_deps(f) {
         add(&x);
+    }
+    for x in crate::corner_relief::relief_deps(f) {
+        if let Some(s) = x.as_str() {
+            add(s);
+        }
     }
     for x in rd::surface_deps(f) {
         add(&x);
@@ -1230,6 +1272,21 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
             }
             "thread" => {
                 rd::read_thread(f, &mut g, &c)?;
+            }
+            "dome" => {
+                crate::dome::read_dome(f, &mut g, &c)?;
+            }
+            "knurl" => {
+                crate::knurl::read_knurl(f, &mut g, &c)?;
+            }
+            "scaleface" => {
+                crate::scaleface::read_scaleface(f, &mut g, &c)?;
+            }
+            "cornerrelief" => {
+                crate::corner_relief::read_corner_relief(f, &mut g, &c)?;
+            }
+            "defeature" => {
+                crate::defeature_model::read_defeature(f, &mut g, &c)?;
             }
             "shell" => {
                 need(jv::as_arr(f.get("faces")).is_some_and(|a| a.len() <= 500), "model.file.bad.its_face_list")?;
@@ -2705,6 +2762,280 @@ mod tests {
             "refpicData": [{"id": "i1", "data": data}]
         }));
         check("partCombined", &combined, "7ace8a4bbb5ba932");
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+
+    #[test]
+    fn p9_feature_readers_match_the_js_under_node() {
+        use crate::corner_relief as cr;
+        use crate::defeature_model as df;
+        use crate::dome as dm;
+        use crate::knurl as kn;
+        use crate::scaleface as sf;
+        use serde_json::json;
+        // the hashes of `node tests/asm_part_p9_oracle.mjs <js-apps>/partcraft/app`
+        let fnv = |s: &str| -> String {
+            let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+            for b in s.as_bytes() {
+                h ^= u64::from(*b);
+                h = h.wrapping_mul(0x100_0000_01b3);
+            }
+            format!("{h:016x}")
+        };
+        let mut bad: Vec<String> = Vec::new();
+        let mut check = |name: &str, v: &Value, want: &str| {
+            let got = fnv(&jv::stringify(v));
+            if got != want {
+                bad.push(format!("{name}: {got} != {want}"));
+            }
+        };
+        let os = |o: Option<&'static str>| o.map(Value::from).unwrap_or(Value::Null);
+        let consts = json!({
+            "DOME_SHAPES": dm::DOME_SHAPES,
+            "KNURL_STYLES": kn::KNURL_STYLES,
+            "SCALEFACE_MODES": sf::SCALEFACE_MODES,
+            "SCALEFACE_AXES": sf::SCALEFACE_AXES,
+            "RELIEF_STYLES": cr::RELIEF_STYLES,
+            "RELIEF_SIDES": cr::RELIEF_SIDES,
+            "DEFEATURE_KINDS": df::DEFEATURE_KINDS,
+            "BASE": [{"dome": "Dome"}, {"knurl": "Knurl"}, {"scaleface": "ScaleFace"}, {"cornerrelief": "CornerRelief"}, {"defeature": "Defeature"}],
+            "ICONS": [{"dome": "brightness-alt-high"}, {"knurl": "border-all"}, null, {"cornerrelief": "record-circle"}, {"defeature": "eraser"}],
+            "DEFAULTS": [
+                {"faces": [], "height": 3, "shape": "round", "crown": 0.5},
+                {"faces": [], "style": "straight", "pitch": 1, "depth": 0.4, "helix": 30, "chamfer": 0},
+                {"faces": [], "mode": "uniform", "factor": 0.5, "factor2": 1, "dir": "x"},
+                {"faces": [], "from": null, "dia": 6, "style": "dogbone", "side": "long", "clearance": 0},
+                {"faces": [], "find": true, "limit": 5, "holes": true, "bosses": true, "fillets": true, "chamfers": true}
+            ],
+            "LABELS": [
+                t("model.feature.dome", &[]), t("model.feature.knurl", &[]), t("model.feature.scaleface", &[]),
+                t("model.feature.cornerrelief", &[]), t("model.feature.defeature", &[])
+            ]
+        });
+        check("consts", &consts, "fd5f8a64b7fb1c1b");
+        let sk = || json!({"id": "f1", "type": "sketch", "name": "Sketch1", "plane": {"kind": "base", "name": "front"}, "sketch": crate::sketch::new_sketch()});
+        let read_feat = |feat: Value| -> Value {
+            let raw = json!({"format": "partcraft", "version": 2, "name": "P", "features": [sk(), feat]});
+            match read_part(&raw) {
+                Ok(p) => features(&p).get(1).cloned().unwrap_or(Value::Null),
+                Err(e) => json!({"error": e}),
+            }
+        };
+        let f = "f1.face:top";
+        let dome_problems = json!([
+            os(dm::dome_problem(&json!({"shape": "round", "height": 3, "crown": 0}))),
+            os(dm::dome_problem(&json!({"shape": "flat", "height": 3, "crown": 0.5}))),
+            os(dm::dome_problem(&json!({"shape": "flat", "height": 3, "crown": 0.9}))),
+            os(dm::dome_problem(&json!({"shape": "flat", "height": 3, "crown": 0.91}))),
+            os(dm::dome_problem(&json!({"shape": "flat", "height": 3, "crown": null}))),
+            os(dm::dome_problem(&json!({"shape": "cone", "height": 3}))),
+            os(dm::dome_problem(&json!({"shape": "round", "height": 0}))),
+            os(dm::dome_problem(&json!({"shape": "round", "height": 100001}))),
+            os(dm::dome_problem(&json!({"shape": "round", "height": -1e5}))),
+            os(dm::dome_problem(&json!({"shape": "round", "height": "3"}))),
+            os(dm::dome_problem(&json!({"shape": "round", "height": 3, "crown": -0.1})))
+        ]);
+        let dome_profile = json!([0.0, 0.25, 0.5, 0.75, 1.0, -1.0, 2.0].map(dm::dome_profile));
+        let dome_share = json!([
+            dm::dome_share("round", Some(0.5), 0.5),
+            dm::dome_share("flat", Some(0.5), 0.5),
+            dm::dome_share("flat", Some(0.0), 0.25),
+            dm::dome_share("flat", None, 0.25),
+            dm::dome_share("round", None, 1.0),
+            dm::dome_share("flat", Some(0.9), 0.5)
+        ]);
+        let dome_read: Vec<Value> = vec![
+            json!({"id": "f2", "type": "dome", "name": "Dome1", "faces": [{"name": f, "at": [1, 2, 3]}], "height": 5, "shape": "round"}),
+            json!({"id": "f2", "type": "dome", "name": "Dome1", "faces": [{"name": f}], "height": -2, "shape": "flat", "crown": 0.5}),
+            json!({"id": "f2", "type": "dome", "name": "Dome1", "faces": [{"name": f, "at": [8e8, 8e8, 0]}], "height": 5, "shape": "round", "crown": null}),
+            json!({"id": "f2", "type": "dome", "name": "Dome1", "faces": [{"name": f, "at": [1e9 + 1.0, 0, 0]}], "height": 5, "shape": "round"}),
+            json!({"id": "f2", "type": "dome", "name": "Dome1", "faces": [{"name": f, "at": [1, 2]}], "height": 5, "shape": "round"}),
+            json!({"id": "f2", "type": "dome", "name": "Dome1", "faces": [{"name": f, "at": null}], "height": 5, "shape": "round"}),
+            json!({"id": "f2", "type": "dome", "name": "Dome1", "faces": [{"name": "x"}], "height": 5, "shape": "round"}),
+            json!({"id": "f2", "type": "dome", "name": "Dome1", "faces": [{"name": "f9.face:top"}], "height": 5, "shape": "round"}),
+            json!({"id": "f2", "type": "dome", "name": "Dome1", "faces": [null], "height": 5, "shape": "round"}),
+            json!({"id": "f2", "type": "dome", "name": "Dome1", "faces": "x", "height": 5, "shape": "round"}),
+            json!({"id": "f2", "type": "dome", "name": "Dome1", "faces": [{"name": f}], "height": 0, "shape": "round"}),
+            json!({"id": "f2", "type": "dome", "name": "Dome1", "faces": [{"name": f}], "height": 200000, "shape": "round"}),
+            json!({"id": "f2", "type": "dome", "name": "Dome1", "faces": [{"name": f}], "height": 5, "shape": "cone"}),
+            json!({"id": "f2", "type": "dome", "name": "Dome1", "faces": [{"name": f}], "height": 5, "shape": "flat", "crown": 1}),
+        ]
+        .into_iter()
+        .map(read_feat)
+        .collect();
+        check(
+            "dome",
+            &json!({"problems": dome_problems, "profile": dome_profile, "share": dome_share, "read": dome_read}),
+            "f6de8d2296eca80f",
+        );
+
+        let knurl_problems = json!([
+            os(kn::knurl_problem(&json!({"style": "straight", "pitch": 1, "depth": 0.4}))),
+            os(kn::knurl_problem(&json!({"style": "diamond", "pitch": 1, "depth": 0.4, "helix": 30, "chamfer": 0.2}))),
+            os(kn::knurl_problem(&json!({"style": "diamond", "pitch": 1, "depth": 0.4, "helix": 5, "chamfer": 0}))),
+            os(kn::knurl_problem(&json!({"style": "diamond", "pitch": 1, "depth": 0.4, "helix": 75.1}))),
+            os(kn::knurl_problem(&json!({"style": "diamond", "pitch": 1, "depth": 0.4, "helix": null}))),
+            os(kn::knurl_problem(&json!({"style": "spiral", "pitch": 1, "depth": 0.4}))),
+            os(kn::knurl_problem(&json!({"style": "straight", "pitch": 1e-4, "depth": 0.4}))),
+            os(kn::knurl_problem(&json!({"style": "straight", "pitch": 1, "depth": 1e-5}))),
+            os(kn::knurl_problem(&json!({"style": "straight", "pitch": 1, "depth": 0.4, "chamfer": -1}))),
+            os(kn::knurl_problem(&json!({"style": "straight", "pitch": 1001, "depth": 0.4}))),
+            os(kn::knurl_problem(&json!({"style": "straight", "pitch": 1, "depth": 1001})))
+        ]);
+        let knurl_grooves = json!([
+            kn::groove_count(10.0, 1.0),
+            kn::groove_count(10.0, 2.0),
+            kn::groove_count(3.0, 10.0),
+            kn::groove_count(20.0, 0.5),
+            kn::groove_count(12.7, 1.27)
+        ]);
+        let knurl_read: Vec<Value> = vec![
+            json!({"id": "f2", "type": "knurl", "name": "Knurl1", "faces": [{"name": f}], "style": "straight", "pitch": 2, "depth": 0.5}),
+            json!({"id": "f2", "type": "knurl", "name": "Knurl1", "faces": [{"name": f, "at": [1, 2, 3]}], "style": "diamond", "pitch": 1.5, "depth": 0.3, "helix": 40, "chamfer": 1}),
+            json!({"id": "f2", "type": "knurl", "name": "Knurl1", "faces": [{"name": f}], "style": "diamond", "pitch": 1, "depth": 0.4, "helix": 90}),
+            json!({"id": "f2", "type": "knurl", "name": "Knurl1", "faces": [{"name": f}], "style": "straight", "pitch": 1, "depth": 0.4, "helix": 90, "chamfer": null}),
+            json!({"id": "f2", "type": "knurl", "name": "Knurl1", "faces": [{"name": f}], "style": "spiral", "pitch": 1, "depth": 0.4}),
+            json!({"id": "f2", "type": "knurl", "name": "Knurl1", "faces": [{"name": f}], "style": "straight", "pitch": 0, "depth": 0.4}),
+            json!({"id": "f2", "type": "knurl", "name": "Knurl1", "faces": [{"name": f}], "style": "straight", "pitch": 1, "depth": 0}),
+            json!({"id": "f2", "type": "knurl", "name": "Knurl1", "faces": [{"name": f}], "style": "straight", "pitch": 1, "depth": 0.4, "chamfer": -1}),
+            json!({"id": "f2", "type": "knurl", "name": "Knurl1", "faces": [{"name": f, "at": [1, 2]}], "style": "straight", "pitch": 1, "depth": 0.4}),
+            json!({"id": "f2", "type": "knurl", "name": "Knurl1", "faces": [{"name": "x"}], "style": "straight", "pitch": 1, "depth": 0.4}),
+            json!({"id": "f2", "type": "knurl", "name": "Knurl1", "faces": "x", "style": "straight", "pitch": 1, "depth": 0.4}),
+        ]
+        .into_iter()
+        .map(read_feat)
+        .collect();
+        check("knurl", &json!({"problems": knurl_problems, "grooves": knurl_grooves, "read": knurl_read}), "d609d13300e643fa");
+
+        let sf_problems = json!([
+            os(sf::scaleface_problem(&json!({"mode": "uniform", "factor": 0.5}))),
+            os(sf::scaleface_problem(&json!({"mode": "one", "factor": 0.5, "factor2": 0.8, "dir": "x"}))),
+            os(sf::scaleface_problem(&json!({"mode": "one", "factor": 0.5, "dir": [1, 2, 0]}))),
+            os(sf::scaleface_problem(&json!({"mode": "one", "factor": 0.5, "factor2": 0, "dir": "x"}))),
+            os(sf::scaleface_problem(&json!({"mode": "one", "factor": 0.5, "dir": "q"}))),
+            os(sf::scaleface_problem(&json!({"mode": "one", "factor": 0.5, "dir": [0, 0, 0]}))),
+            os(sf::scaleface_problem(&json!({"mode": "uniform", "factor": 0, "about": [1, 2, 3]}))),
+            os(sf::scaleface_problem(&json!({"mode": "uniform", "factor": 10001}))),
+            os(sf::scaleface_problem(&json!({"mode": "uniform", "factor": 0.5, "about": [1, 2]}))),
+            os(sf::scaleface_problem(&json!({"mode": "uniform", "factor": 0.5, "about": null}))),
+            os(sf::scaleface_problem(&json!({"mode": "both", "factor": 0.5}))),
+            os(sf::scaleface_problem(&json!({"mode": "uniform", "factor": 0.5, "about": [1e9 + 1.0, 0, 0]})))
+        ]);
+        let sf_read: Vec<Value> = vec![
+            json!({"id": "f2", "type": "scaleface", "name": "ScaleFace1", "faces": [{"name": f}], "mode": "uniform", "factor": 0.5}),
+            json!({"id": "f2", "type": "scaleface", "name": "ScaleFace1", "faces": [{"name": f, "at": [1, 2, 3]}], "mode": "one", "factor": 0.8, "factor2": 0.9, "dir": [1, 2, 0], "about": [1, 2, 3]}),
+            json!({"id": "f2", "type": "scaleface", "name": "ScaleFace1", "faces": [{"name": f}], "mode": "one", "factor": 0.8, "dir": "z", "about": [0, 0, 0]}),
+            json!({"id": "f2", "type": "scaleface", "name": "ScaleFace1", "faces": [{"name": f}], "mode": "uniform", "factor": 0.5, "about": null}),
+            json!({"id": "f2", "type": "scaleface", "name": "ScaleFace1", "faces": [{"name": f}], "mode": "uniform", "factor": 0.5, "dir": null}),
+            json!({"id": "f2", "type": "scaleface", "name": "ScaleFace1", "faces": [{"name": f}, {"name": f}], "mode": "uniform", "factor": 0.5}),
+            json!({"id": "f2", "type": "scaleface", "name": "ScaleFace1", "faces": [{"name": f}], "mode": "one", "factor": 0.8, "factor2": 0, "dir": "x"}),
+            json!({"id": "f2", "type": "scaleface", "name": "ScaleFace1", "faces": [{"name": f}], "mode": "one", "factor": 0.8, "dir": "q"}),
+            json!({"id": "f2", "type": "scaleface", "name": "ScaleFace1", "faces": [{"name": f, "at": [1e9 + 1.0, 0, 0]}], "mode": "uniform", "factor": 0.5}),
+            json!({"id": "f2", "type": "scaleface", "name": "ScaleFace1", "faces": [{"name": f}], "mode": "uniform", "factor": 0.5, "about": [1, 2]}),
+        ]
+        .into_iter()
+        .map(read_feat)
+        .collect();
+        check("scaleface", &json!({"problems": sf_problems, "read": sf_read}), "2a9c4e136f33e20c");
+
+        let cr_problems = json!([
+            os(cr::relief_problem(&json!({"dia": 6, "style": "dogbone", "side": "long", "clearance": 0}))),
+            os(cr::relief_problem(&json!({"dia": 6, "style": "tbone", "side": "short", "clearance": 2.9}))),
+            os(cr::relief_problem(&json!({"dia": 6, "style": "tbone", "side": "short", "clearance": 3}))),
+            os(cr::relief_problem(&json!({"dia": 0, "style": "dogbone", "side": "long", "clearance": 0}))),
+            os(cr::relief_problem(&json!({"dia": 1001, "style": "dogbone", "side": "long", "clearance": 0}))),
+            os(cr::relief_problem(&json!({"dia": 6, "style": "bowtie", "side": "long", "clearance": 0}))),
+            os(cr::relief_problem(&json!({"dia": 6, "style": "dogbone", "side": "wide", "clearance": 0}))),
+            os(cr::relief_problem(&json!({"dia": 6, "style": "dogbone", "side": "long", "clearance": -1}))),
+            os(cr::relief_problem(&json!({"dia": "6", "style": "dogbone", "side": "long", "clearance": 0})))
+        ]);
+        let cr_deps = json!([
+            cr::relief_deps(&json!({"type": "cornerrelief", "from": "f2"})),
+            cr::relief_deps(&json!({"type": "cornerrelief", "from": null})),
+            cr::relief_deps(&json!({"type": "dome", "from": "f2"}))
+        ]);
+        let cr_tools = json!([
+            cr::tool_diameters(
+                &json!({"studies": {"manufacture": {"tools": [{"d": 6, "kind": "flat"}, {"d": 3, "kind": "drill"}, {"d": 6, "kind": "ball"}, {"d": 4, "kind": "face"}, {"d": 2, "kind": "chamfer"}, {"d": 0.5}, {"d": 0}, {"d": "5"}]}}}),
+                &[]
+            ),
+            cr::tool_diameters(&json!({}), &[json!({"d": 8}), json!({"d": 5}), json!({"d": 8}), json!({"kind": "drill", "d": 1})]),
+            cr::tool_diameters(&json!({"studies": {"manufacture": {"tools": []}}}), &[json!({"d": 4})]),
+            cr::tool_diameters(&Value::Null, &[])
+        ]);
+        let cr_uses = json!([
+            cr::uses_corner_relief(&json!({"features": [{"type": "cornerrelief"}]})),
+            cr::uses_corner_relief(&json!({"features": [{"type": "dome"}]})),
+            cr::uses_corner_relief(&json!({"features": [], "studies": {"manufacture": {"ops": [{"params": {"reliefs": "dogbone"}}]}}})),
+            cr::uses_corner_relief(&json!({"features": [], "studies": {"manufacture": {"ops": [{"params": {"reliefs": "tbone"}}]}}})),
+            cr::uses_corner_relief(&json!({"features": [], "studies": {"manufacture": {"ops": [{"params": {"reliefs": "none"}}]}}})),
+            dm::uses_dome(&json!({"features": [{"type": "dome"}]})),
+            dm::uses_dome(&json!({"features": []})),
+            kn::uses_knurl(&json!({"features": [{"type": "knurl"}]})),
+            kn::uses_knurl(&json!({"features": []})),
+            sf::uses_scaleface(&json!({"features": [{"type": "scaleface"}]})),
+            sf::uses_scaleface(&json!({"features": []})),
+            df::uses_defeature(&json!({"features": [{"type": "defeature"}]})),
+            df::uses_defeature(&json!({"features": []}))
+        ]);
+        let cr_read: Vec<Value> = vec![
+            json!({"id": "f2", "type": "cornerrelief", "name": "CornerRelief1", "faces": [{"name": f}], "from": null, "dia": 6, "style": "dogbone", "side": "long"}),
+            json!({"id": "f2", "type": "cornerrelief", "name": "CornerRelief1", "faces": [{"name": f, "at": [1, 2, 3]}], "from": "f1", "dia": 8, "style": "tbone", "side": "short", "clearance": 1}),
+            json!({"id": "f2", "type": "cornerrelief", "name": "CornerRelief1", "faces": [{"name": f, "at": [8e8, 8e8, 0]}], "dia": 8, "style": "tbone", "side": "short", "clearance": 1}),
+            json!({"id": "f2", "type": "cornerrelief", "name": "CornerRelief1", "faces": [{"name": f}], "from": "f9", "dia": 6, "style": "dogbone", "side": "long"}),
+            json!({"id": "f2", "type": "cornerrelief", "name": "CornerRelief1", "faces": [{"name": f}], "from": 5, "dia": 6, "style": "dogbone", "side": "long"}),
+            json!({"id": "f2", "type": "cornerrelief", "name": "CornerRelief1", "faces": [{"name": f}], "from": null, "dia": 6, "style": "dogbone", "side": "long", "clearance": 3}),
+            json!({"id": "f2", "type": "cornerrelief", "name": "CornerRelief1", "faces": [{"name": f}], "from": null, "dia": 6, "style": "dogbone", "side": "long", "clearance": -1}),
+            json!({"id": "f2", "type": "cornerrelief", "name": "CornerRelief1", "faces": [{"name": f}], "from": null, "dia": 6, "style": "bad", "side": "long"}),
+            json!({"id": "f2", "type": "cornerrelief", "name": "CornerRelief1", "faces": [{"name": f, "at": [1, 2, 1e9 + 1.0]}], "from": null, "dia": 6, "style": "dogbone", "side": "long"}),
+            json!({"id": "f2", "type": "cornerrelief", "name": "CornerRelief1", "faces": "x", "from": null, "dia": 6, "style": "dogbone", "side": "long"}),
+            json!({"id": "f2", "type": "cornerrelief", "name": "CornerRelief1", "faces": [{"name": f}], "from": null, "dia": 6, "style": "dogbone", "side": "long", "clearance": 0}),
+        ]
+        .into_iter()
+        .map(read_feat)
+        .collect();
+        check(
+            "relief",
+            &json!({"problems": cr_problems, "deps": cr_deps, "tools": cr_tools, "uses": cr_uses, "read": cr_read}),
+            "2e1bf0ca1501986c",
+        );
+
+        let df_read: Vec<Value> = vec![
+            json!({"id": "f2", "type": "defeature", "name": "Defeature1", "faces": [{"name": f, "at": [1, 2, 3]}], "find": true, "limit": 5}),
+            json!({"id": "f2", "type": "defeature", "name": "Defeature1", "faces": [], "find": false, "limit": 0.5, "holes": false, "bosses": false, "fillets": false, "chamfers": false}),
+            json!({"id": "f2", "type": "defeature", "name": "Defeature1", "faces": [{"name": f}], "find": 1, "limit": 5, "holes": 0, "bosses": null, "fillets": 1, "chamfers": "no"}),
+            json!({"id": "f2", "type": "defeature", "name": "Defeature1", "faces": [{"name": f, "at": [8e8, 8e8, 0]}], "find": true, "limit": 5}),
+            json!({"id": "f2", "type": "defeature", "name": "Defeature1", "faces": [{"name": f, "at": [1, 2]}], "find": true, "limit": 5}),
+            json!({"id": "f2", "type": "defeature", "name": "Defeature1", "faces": [{"name": "x"}], "find": true, "limit": 5}),
+            json!({"id": "f2", "type": "defeature", "name": "Defeature1", "faces": [null], "find": true, "limit": 5}),
+            json!({"id": "f2", "type": "defeature", "name": "Defeature1", "faces": "x", "find": true, "limit": 5}),
+            json!({"id": "f2", "type": "defeature", "name": "Defeature1", "faces": [], "find": true, "limit": 0}),
+            json!({"id": "f2", "type": "defeature", "name": "Defeature1", "faces": [], "find": true, "limit": 100001}),
+            json!({"id": "f2", "type": "defeature", "name": "Defeature1", "faces": [], "find": true, "limit": 5}),
+        ]
+        .into_iter()
+        .map(read_feat)
+        .collect();
+        check("defeature", &json!({"read": df_read}), "c42e054ae876fbf2");
+
+        check(
+            "read",
+            &json!({"dome": dome_read, "knurl": knurl_read, "scaleface": sf_read, "relief": cr_read, "defeature": df_read}),
+            "95b1d8c65030a9ed",
+        );
+        let defs: Vec<Value> = ["dome", "knurl", "scaleface", "cornerrelief", "defeature"]
+            .into_iter()
+            .map(|ty| {
+                let mut p = new_part("P");
+                add_feature(&mut p, ty, &json!({})).unwrap_or(Value::Null)
+            })
+            .collect();
+        check("defaults", &Value::Array(defs), "cccd5159216e885a");
+        let dep_part = read_part(&json!({"format": "partcraft", "version": 2, "name": "P", "features": [sk(),
+            {"id": "f2", "type": "cornerrelief", "name": "CR", "faces": [{"name": f}], "from": "f1", "dia": 6, "style": "dogbone", "side": "long", "clearance": 0}]}))
+        .unwrap_or(Value::Null);
+        let dep_feat = features(&dep_part).get(1).cloned().unwrap_or(Value::Null);
+        check("deps", &json!([depends_on(&dep_feat)]), "464366b28a68d626");
         assert!(bad.is_empty(), "{bad:?}");
     }
 }
