@@ -4,6 +4,22 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 141
+
+- `FP14.modelcraft.141`: **OpenPBR BSDF** (0.7 RN.2; RENDER-SPEC § 5.1), redone after the reset that lost the first
+  attempt: `cc_m3d::pt_bsdf` ports `render/pt-bsdf.js` — the `P` params record and `params()` (record indices,
+  clamps, the THIN flag, eta default, beer from mut), `eta_for` (Cauchy n(λ) per dispersion channel, front/back),
+  `inside_of`, the lobe categories (`CAT_DIFFUSE`/`CAT_SPECULAR`/`CAT_TRANSMISSION`/`CAT_ALL`, `K_*`), `weigh` (the
+  directional-albedo tables, coat-roughened specular roughness, coat darkening Δ with coatEF, layer weights, the nine
+  lobe selection probabilities normalised, inside a solid → glass only), `coat_pass`, `spec_f`/`metal_f` (thin film
+  per wavelength), `eval_bsdf` (fuzz, coat, metal with Kulla–Conty multiple scattering, dielectric specular, coupled
+  glass reflection/refraction or thin sheet, subsurface, EON diffuse, masks, pdf), `sample_bsdf` (lobe pick,
+  cosine/VNDF/delta sampling, mirror/refract, CAT tag, weight = f·cos/pdf) and `emitted` (under the coat).
+  Canonical-JSON JS-oracle test `pt_bsdf` (16 material variants: params, etaFor, evalBsdf over sides × wo × wi,
+  masks, sampleBsdf with several u triples, extra glass/sheet/sss samples, wo.z ≤ 0, emitted). Passing. Open:
+  `pt-camera`, `pt-lighttree`, `pt-adapt`, `pt-post`, `pt-mix`, `pt-volume`, `pt-caustic`, `pt-lights`,
+  `pt-denoise`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 140
 
 - `FP14.modelcraft.140`: **Physical sky and environment maps** (0.7 RN.3; RENDER-SPEC § 5.3): `cc_m3d::pt_sky` ports
