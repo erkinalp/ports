@@ -4495,6 +4495,9 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Note follow helpers** (FP14.partcraft.88): `cc_part::part_notes` gains `nearest_on` (vertex, face plane, edge circle
+  or segment) and `sketch_holds` (a sketch note holds while its step and item are there); compared with the JS under Node
+  in 2 hashed cases (`tests/asm_notes_follow_oracle.mjs`); 1 test.
 - **Note editing helpers** (FP14.partcraft.87): `cc_part::part_notes` gains `by_id`, `add_note`, `edit_note`,
   `add_reply`, `remove_note`, `renumber`, `counts`, `state_of` and `filtered` (UTC today / now helpers included);
   compared with the JS under Node in 8 hashed cases (`tests/asm_notes_edit_oracle.mjs`); 1 test.

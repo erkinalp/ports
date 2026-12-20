@@ -1,8 +1,8 @@
 //! part-notes.js — numbered notes pinned to a part or placed parts of an assembly (0.13 MW.65; DOM-free).
 //! Ported: the limits, `cleanOn(on)`, `cleanNotes(raw)` and `cleanAsmNotes(raw)` (a note's `on` carrying `inst`), with
 //! `topo_refs::clean_ref` for the face / edge / point references, and the editing helpers `byId`, `addNote`,
-//! `editNote`, `addReply`, `removeNote`, `renumber`, `counts`, `stateOf` and `filtered`. Following a rebuild
-//! (`nearestOn`, `sketchHolds`, `resolveNotes`, `resolveItems`) waits on the topo-ref tables.
+//! `editNote`, `addReply`, `removeNote`, `renumber`, `counts`, `stateOf` and `filtered`, plus `nearestOn` and
+//! `sketchHolds`. Following a rebuild (`resolveNotes`, `resolveItems`) waits on the topo-ref tables.
 
 use crate::js;
 use crate::jv;
@@ -527,6 +527,93 @@ pub fn filtered(part: &Value, opts: Option<&Value>) -> Vec<Value> {
     own
 }
 
+// ---------------------------------------------------------------- following a rebuild
+
+fn as_v3(v: Option<&Value>) -> [f64; 3] {
+    let a = jv::arr(v);
+    let g = |i: usize| jv::as_num(a.get(i)).unwrap_or(f64::NAN);
+    [g(0), g(1), g(2)]
+}
+
+fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+fn mul3(a: [f64; 3], s: f64) -> [f64; 3] {
+    [a[0] * s, a[1] * s, a[2] * s]
+}
+
+fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+/// `nearestOn(kind, rec, p)`: the nearest point of a record's geometry to p (face: its plane or axis; edge: its segment
+/// or circle; vertex: itself).
+pub fn nearest_on(kind: &str, rec: &Value, p: &Value) -> Value {
+    let pp = as_v3(Some(p));
+    if kind == "vertex" {
+        return Value::Array(jv::arr(rec.get("at")).to_vec());
+    }
+    if kind == "face" {
+        if rec.get("type").and_then(Value::as_str) == Some("plane")
+            && let Some(nv) = rec.get("n").filter(|n| jv::truthy(Some(n)))
+        {
+            let n = as_v3(Some(nv));
+            let d = dot3(sub3(pp, as_v3(rec.get("at"))), n);
+            return jv::nums(&sub3(pp, mul3(n, d)));
+        }
+        return Value::Array(jv::arr(rec.get("at")).to_vec());
+    }
+    if let Some(circ) = rec.get("circ").filter(|c| jv::truthy(Some(c))) {
+        let c = as_v3(circ.get("c"));
+        let n = as_v3(circ.get("n"));
+        let r = jv::as_num(circ.get("r")).unwrap_or(f64::NAN);
+        let v = sub3(pp, c);
+        let d = dot3(v, n);
+        let q = sub3(v, mul3(n, d));
+        let l = js::hypot3(q[0], q[1], q[2]);
+        if l < 1e-12 {
+            return Value::Array(jv::arr(rec.get("at")).to_vec());
+        }
+        return jv::nums(&[c[0] + q[0] / l * r, c[1] + q[1] / l * r, c[2] + q[2] / l * r]);
+    }
+    let a = as_v3(rec.get("a"));
+    let b = as_v3(rec.get("b"));
+    let ab = sub3(b, a);
+    let l2 = dot3(ab, ab);
+    let u = if l2 < 1e-18 { 0.0 } else { js::max(0.0, js::min(1.0, dot3(sub3(pp, a), ab) / l2)) };
+    jv::nums(&add3(a, mul3(ab, u)))
+}
+
+/// `sketchHolds(part, ref)`: a sketch note holds while its sketch step is there and, when it names an item, the item is
+/// in the sketch.
+pub fn sketch_holds(part: &Value, rf: &Value) -> bool {
+    let feats = jv::arr(part.get("features"));
+    let Some(f) = feats.iter().find(|g| {
+        g.get("id").and_then(Value::as_str) == rf.get("feature").and_then(Value::as_str)
+            && g.get("type").and_then(Value::as_str) == Some("sketch")
+    }) else {
+        return false;
+    };
+    let item = rf.get("item");
+    if !jv::truthy(item) || item.and_then(Value::as_str) == Some("O") {
+        return true;
+    }
+    let Some(sk) = f.get("sketch").filter(|s| jv::truthy(Some(s))) else { return true };
+    let Some(so) = sk.as_object() else { return true };
+    let Some(entities) = so.get("entities").filter(|e| e.is_array()) else { return true };
+    let has_in = |list: &[Value]| list.iter().any(|e| js_eq(e.get("id"), item));
+    if has_in(jv::arr(Some(entities))) {
+        return true;
+    }
+    let texts = so.get("texts").filter(|t| jv::truthy(Some(t)));
+    texts.is_some_and(|t| has_in(jv::arr(Some(t))))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -852,6 +939,61 @@ mod tests {
             Value::Array(filtered(&json!({}), None)),
         ]);
         check("filtered", &filt, "6b72b3f651fdc5c3");
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+    #[test]
+    fn note_follow_helpers_match_the_js_under_node() {
+        // the hashes of `node tests/asm_notes_follow_oracle.mjs <js-apps>/partcraft/app`
+        let mut bad: Vec<String> = Vec::new();
+        let mut check = |name: &str, v: &Value, want: &str| {
+            let got = fnv(&jv::stringify(v));
+            if got != want {
+                bad.push(format!("{name}: {got} != {want}"));
+            }
+        };
+        let near = Value::Array(vec![
+            nearest_on("vertex", &json!({"at": [1, 2, 3]}), &json!([4, 5, 6])),
+            nearest_on("face", &json!({"type": "plane", "at": [0, 0, 0], "n": [0, 0, 1]}), &json!([1, 2, 3])),
+            nearest_on("face", &json!({"type": "plane", "at": [0, 0, 0], "n": [0, 0, 1]}), &json!([1, 2, -3])),
+            nearest_on("face", &json!({"type": "cyl", "at": [5, 5, 5]}), &json!([1, 2, 3])),
+            nearest_on("face", &json!({"type": "plane", "at": [0, 0, 0]}), &json!([1, 2, 3])),
+            nearest_on("edge", &json!({"circ": {"c": [0, 0, 0], "n": [0, 0, 1], "r": 2}, "at": [2, 0, 0]}), &json!([3, 0, 0])),
+            nearest_on("edge", &json!({"circ": {"c": [0, 0, 0], "n": [0, 0, 1], "r": 2}, "at": [2, 0, 0]}), &json!([0, 0, 5])),
+            nearest_on("edge", &json!({"circ": {"c": [0, 0, 0], "n": [0, 0, 1], "r": 2}, "at": [2, 0, 0]}), &json!([3, 4, 7])),
+            nearest_on("edge", &json!({"a": [0, 0, 0], "b": [10, 0, 0], "at": [5, 0, 0]}), &json!([5, 3, 0])),
+            nearest_on("edge", &json!({"a": [0, 0, 0], "b": [10, 0, 0], "at": [5, 0, 0]}), &json!([-2, 1, 0])),
+            nearest_on("edge", &json!({"a": [0, 0, 0], "b": [10, 0, 0], "at": [5, 0, 0]}), &json!([20, 1, 0])),
+            nearest_on("edge", &json!({"a": [1, 1, 1], "b": [1, 1, 1], "at": [1, 1, 1]}), &json!([5, 5, 5])),
+            nearest_on("face", &json!({"type": "plane", "at": [0, 0, 0], "n": [1, 0, 0]}), &json!([3, 4, 5])),
+        ]);
+        check("nearest", &near, "349d6cdb739ebe3c");
+        let p = json!({"features": [
+            {"id": "f1", "type": "sketch", "sketch": {"entities": [{"id": "e1"}, {"id": "e2"}], "texts": [{"id": "t1"}]}},
+            {"id": "f2", "type": "extrude"},
+            {"id": "f3", "type": "sketch", "sketch": {"entities": null, "texts": [{"id": "t2"}]}},
+            {"id": "f4", "type": "sketch"},
+            {"id": "f5", "type": "sketch", "sketch": {"entities": [{"id": "e1"}]}}
+        ]});
+        let r = |feature: &str, item: Option<Value>| -> Value {
+            match item {
+                Some(it) => json!({"feature": feature, "item": it}),
+                None => json!({"feature": feature}),
+            }
+        };
+        let holds = Value::Array(vec![
+            sketch_holds(&p, &r("f1", None)).into(),
+            sketch_holds(&p, &r("f1", Some(json!("O")))).into(),
+            sketch_holds(&p, &r("f1", Some(json!("e1")))).into(),
+            sketch_holds(&p, &r("f1", Some(json!("t1")))).into(),
+            sketch_holds(&p, &r("f1", Some(json!("x")))).into(),
+            sketch_holds(&p, &r("f2", None)).into(),
+            sketch_holds(&p, &r("f9", None)).into(),
+            sketch_holds(&p, &r("f3", Some(json!("x")))).into(),
+            sketch_holds(&p, &r("f4", Some(json!("x")))).into(),
+            sketch_holds(&p, &r("f5", Some(json!("e1")))).into(),
+            sketch_holds(&p, &json!({"feature": "f1", "item": ""})).into(),
+        ]);
+        check("holds", &holds, "158c3c4cf0890a40");
         assert!(bad.is_empty(), "{bad:?}");
     }
 }
