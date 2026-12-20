@@ -4,6 +4,13 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 156
+
+- `FP14.modelcraft.156`: **Earcut circular-hole oracle** (`app/earcut.js`, 0.7 MD.1): the `cc_m3d` earcut oracle test
+  (`m3d/tests/earcut.rs`) gains a square with a 12-point circular hole (`earcut(&circ, &[4])`), matching the JS
+  earcut output: 48 indices (16 triangles), every triangle counter-clockwise, total area 0.97 =
+  1 − 0.5·12·0.1²·sin(2π/12). Guards the hole-bridge queue fix (`getLeftmost`) landed with `.118`. Passing (1/1).
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 155
 
 - `FP14.modelcraft.155`: **Packing scene front doors** (0.7 RN.1; RENDER-SPEC § 6): `cc_m3d::pt_pack` adds —

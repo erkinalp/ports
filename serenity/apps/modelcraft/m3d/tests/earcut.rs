@@ -28,4 +28,24 @@ fn earcut_oracle() {
             / 2.0;
     }
     assert!((a2 - 12.0).abs() < 1e-9, "hole area should be 12, got {a2}");
+    // a square with a 12-point circular hole: 16 points + 1 hole -> 16 triangles (JS earcut gives 48 indices)
+    let mut circ = vec![-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, 0.5];
+    for j in 0..12 {
+        let th = 2.0 * core::f64::consts::PI * j as f64 / 12.0;
+        circ.push(0.1 * th.cos());
+        circ.push(0.1 * th.sin());
+    }
+    let tc = earcut(&circ, &[4]);
+    assert_eq!(tc.len(), 48, "square with a 12-point hole -> 16 triangles");
+    let mut ac = 0.0;
+    for k in (0..tc.len()).step_by(3) {
+        let (a, b, c) = (tc[k], tc[k + 1], tc[k + 2]);
+        let area = ((circ[b * 2] - circ[a * 2]) * (circ[c * 2 + 1] - circ[a * 2 + 1])
+            - (circ[b * 2 + 1] - circ[a * 2 + 1]) * (circ[c * 2] - circ[a * 2]))
+            / 2.0;
+        assert!(area > 0.0, "each triangle counter-clockwise");
+        ac += area;
+    }
+    let hole_area: f64 = 0.5 * 12.0 * 0.1 * 0.1 * (2.0 * core::f64::consts::PI / 12.0).sin();
+    assert!((ac - (1.0 - hole_area)).abs() < 1e-9, "circle hole area should be {}, got {ac}", 1.0 - hole_area);
 }
