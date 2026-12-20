@@ -61,6 +61,7 @@ pub mod mesh_modifiers;
 pub mod mesh_ops;
 pub mod mesh_primitives;
 pub mod mesh_reduce;
+pub mod mesh_relief;
 pub mod mesh_sets;
 pub mod mesh_ws;
 pub mod meshin;

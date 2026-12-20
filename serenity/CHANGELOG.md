@@ -4,6 +4,18 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 117
+
+- `FP14.modelcraft.117`: **Relief modifier maths** (0.14 MW.130): new `cc_m3d::mesh_relief` ports `mesh/relief.js` —
+  `PATTERNS`, `PERIOD`/`period`, `Picture`/`sample_picture` (bilinear repeating picture, white high), `height` (grooves,
+  knurl, honeycomb, bumps, cells, bricks, picture; sharpness remap), `edge_lengths`, `coarse_limit`, `levels_for`,
+  `ball_face`, `ball_plan` and `relief` (box lay weights |n|⁸, uv lay with seam averaging and uvScale, ball lay weights
+  (d/|d|)⁸ over the six faces, vertex motion along vertex normals, removing stored normals). JS-oracle test `mesh_relief`
+  (cube box/knurl area 6.044493082 volume 1.011142339, bricks sharp area 5.862502605, ball knurl adjust 0.000257002
+  periods 17 unchanged area 6, uv honeycomb area 6.280328129 volume 1.070894349, picture area 6.156965879, plane
+  no-UV and corner checks, samplePicture/height/ballPlan values). Passing. Open: pattern-skin.js, applyMod/evaluate;
+  sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading, remesh.
+
 ## 2026-12-18 — 0.14 suite integration
 
 - **Suite merge.** The seven 0.14 app branches now meet on `feat/fp-suite-0.14`; shared docs/catalogs were unioned, the
