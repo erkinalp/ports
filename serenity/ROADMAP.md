@@ -669,6 +669,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
   structure, architecture, documentation, scans, USD, UI) stays open and listed in the plan and `docs/gaps.md`.
 - 2026-12-14 FP14.bimcraft.56: MEP network router (`cc_bim::mep_route_network`; routeNetwork, tee placement, main pieces/flows, branches, sliceLine/selfOverlaps); cc-bim --lib 133 tests green.
 - 2026-12-17 FP14.bimcraft.57: MEP reroute planner (`cc_bim::mep_reroute`; networkOf/openEnds, planReroute variants, fixed ends/sizes/items/drop, layout callback); cc-bim --lib 136 tests green.
+- 2026-12-20 FP14.civilcraft.121: C7 compressed LAZ fixture test — io_civil cloud_laz.rs builds a LAZ with laz-rs; las_info + load_cloud_any decode it; 1 more test.
 - 2026-12-20 FP14.civilcraft.120: C7 E57 cloud load — io_civil::cloud_e57::load_e57 (decode_e57_native → Keeper / Bounds / notes / CRS / finish), load_cloud_any e57 dispatch; 1 more test.
 - 2026-12-20 FP14.civilcraft.119: C7 LAS / LAZ cloud info and load — io_civil::cloud_las::las_info / scan_las / load_cloud_any over io_civil::las; 1 more test.
 - 2026-12-20 FP14.civilcraft.118: C7 PTX scan and the cloud load — pointcloud_scan::scan_ptx, pointcloud_load::load_cloud (budget clamp, dispatch, finish); 1 more test.

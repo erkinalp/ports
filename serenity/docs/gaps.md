@@ -3921,6 +3921,17 @@ baseline is listed here.
   unrecognized LOCAL_CS WKT (`pc.e57.crs`) — the first two against the Node oracle via `loadCloud` with the `e57` lib
   option). Open: the browser Worker and the web-e57 fallback of `readE57` (page-side), a compressed LAZ fixture
   test, the point-table Worker mechanics, the point UIs.
+- **Compressed LAZ fixture test (FP14.civilcraft.121).** `apps/civilcraft/io-civil/tests/cloud_laz.rs` covers the
+  compressed path with a LAZ 1.2 point-format-3 file built in the test (no binary fixture in the tree): the LAS header
+  with the compressed format bit (0x80 | 3), one `laszip encoded` VLR (22204) carrying the `LazVlr` record
+  (`LazVlrBuilder::new([Point10, GpsTime, RGB12])` + `write_to`), then the points compressed by `laz::compress_buffer`
+  into the same buffer positioned at `offset_to_points` so the chunk-table offset it records is the file offset the
+  decompressor seeks to (compressing into an empty buffer first fails `las.bad.laz_open` — noted for future fixtures).
+  Checks: `las_info` (kind `laz`, the compressed header's count, `compressed: true`, format 3, record length 34,
+  version 1.2) and `load_cloud_any` (three records decoded through `las::scan_records`: the same points as the raw
+  file — origin [99, 200, 0], the float32 offsets, colours shifted by 8, intensities, classes, class counts, no
+  `stopped` note). Open: the page-side Worker and web-e57 fallback of `readE57`, the point-table Worker mechanics, the
+  point UIs.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
