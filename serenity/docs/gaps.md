@@ -3520,7 +3520,16 @@ baseline is listed here.
   accepts them; checked against the JS under Node by `tests/asm_rest_oracle.mjs` (16 FNV-1a hashes: restOf,
   restProblem, readRest, readRestSafe, restProblems, awayFromRest, restTargets / ids / empty ids / skip, dragReturns /
   skip / none, apply, awayCount / empty; the oracle loads the app's `lang/en.json` into `i18n.js`); 1 test; 146 cc-part
-  tests. Open:
+  tests. FP14.partcraft.68: `cc_part::asm_config` ports `asm-config-read.js` — `read_entry_cfg` (object, string name /
+  family, the 16 lowercase hex family, `saved.vars` object with the first 2000 keys `[A-Za-z_]\w{0,63}` and
+  `__proto__` dropped, string expressions at most 2000 UTF-16 units, cleaned active name or null, optional `feat` object
+  of the first 2000 `f\d{1,16}` boolean entries), `label_of` ("Bracket (M8)"), `restore_saved` (var expressions,
+  feature suppression set / cleared, configs active when a row has the name, then `params_part::apply_part_params`),
+  `base_of`, `has_name` (case-sensitive row lookup) and `missing_configs`; `read_assembly` cleans `cfg`, restores the
+  saved part when its configuration name is gone, keeps `handedOf` only for a mirrored part with a `p\d{1,9}` reference
+  and orders `box` / `cfg` / `link` / `handedOf` as the JS does; checked against the JS under Node by
+  `tests/asm_config_oracle.mjs` (8 FNV-1a hashes: readEntryCfg, big vars, slice-before-filter, labelOf, restoreSaved,
+  baseOf, hasName, missingConfigs); 1 test; 147 cc-part tests. Open:
   the pack worker op (`asm-pack-ops.js`) and the packing window, the other preserved
   blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /

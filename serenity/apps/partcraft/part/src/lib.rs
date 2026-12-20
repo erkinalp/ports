@@ -41,6 +41,7 @@ pub mod analysis;
 pub mod asm;
 pub mod asm_bom;
 pub mod asm_clearance;
+pub mod asm_config;
 pub mod asm_contact;
 pub mod asm_contactset;
 pub mod asm_couple;

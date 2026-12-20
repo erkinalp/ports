@@ -4495,6 +4495,11 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Placed-part configurations** (FP14.partcraft.68): `cc_part::asm_config` ports `asm-config-read.js` (`read_entry_cfg`,
+  `label_of`, `restore_saved`, `base_of`, `has_name`, `missing_configs`); `read_assembly` cleans each part's `cfg`,
+  restores the saved part when the configuration name is gone, keeps `handedOf` only for a mirrored part and orders
+  `box` / `cfg` / `link` / `handedOf` as the JS does; compared with the JS under Node in 8 hashed cases
+  (`tests/asm_config_oracle.mjs`); 1 test.
 - **Joint rest positions** (FP14.partcraft.67): `cc_part::asm_rest` ports `assembly.js`'s rest helpers (`rest_of`,
   `rest_problem`, `read_rest` / `read_rest_safe`, `rest_problems`, `away_from_rest`) and `asm-rest.js` (`rest_targets`,
   `drag_returns`, `apply_targets`, `away_count`); `read_assembly` keeps a joint's `rest` / `restReturn` only when the

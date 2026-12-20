@@ -957,30 +957,44 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
         take(Some(&Value::String(pid.clone())), 'p')?;
         let pname = text(p.get("name"), 120);
         let r = part::read_part(p.get("part").unwrap_or(&Value::Null)).and_then(|pt| bom::read_part_props(Some(p)).map(|pr| (pt, pr)));
-        let (pt, props) = r.map_err(|e| {
+        let (mut pt, props) = r.map_err(|e| {
             t(
                 "model.assembly.file.part_problem",
                 &[("name", F::S(if pname.is_empty() { pid.clone() } else { pname.clone() })), ("message", F::S(e))],
             )
         })?;
-        let mut entry =
-            jv::obj(vec![("name", (if pname.is_empty() { js::string_of(pt.get("name")) } else { pname }).into()), ("part", pt)]);
+        let cfg = crate::asm_config::read_entry_cfg(p.get("cfg")); // 0.14 MW.245
+        if let Some(c) = &cfg
+            && !crate::asm_config::has_name(&jv::obj(vec![("part", pt.clone()), ("cfg", c.clone())]))
+        {
+            // a name the part no longer has: built as saved, and said (missingConfigs)
+            pt = crate::asm_config::restore_saved(&pt, c.get("saved").unwrap_or(&Value::Null));
+        }
+        let entry_name = if pname.is_empty() { js::string_of(pt.get("name")) } else { pname };
+        let mirrored = jv::truthy(pt.get("mirrored"));
+        let mut entry = jv::obj(vec![("name", entry_name.into()), ("part", pt)]);
         if let Some(o) = props.as_object() {
             for (k, x) in o {
                 jv::set(&mut entry, k, x.clone());
             }
         }
-        if let Some(link) = crate::asm_links::read_link(p.get("link")) {
-            jv::set(&mut entry, "link", link);
-        }
-        // v5–17 part blocks whose own readers are not ported yet: kept verbatim so a save does not drop them
         if let Some(b) = crate::asm_unload::read_box(p.get("box")) {
             jv::set(&mut entry, "box", jv::nums(&b));
         }
-        for k in ["cfg", "handedOf"] {
-            if let Some(v) = p.get(k).filter(|v| !v.is_null()) {
-                jv::set(&mut entry, k, v.clone());
-            }
+        if let Some(c) = cfg {
+            jv::set(&mut entry, "cfg", c);
+        }
+        if let Some(link) = crate::asm_links::read_link(p.get("link")) {
+            jv::set(&mut entry, "link", link);
+        }
+        if mirrored
+            && let Some(h) = p.get("handedOf").and_then(Value::as_str)
+            && h.len() >= 2
+            && h.len() <= 10
+            && h.starts_with('p')
+            && h[1..].bytes().all(|c| c.is_ascii_digit())
+        {
+            jv::set(&mut entry, "handedOf", h.into());
         }
         if let Some(ps) = asm.get_mut("parts") {
             jv::set(ps, pid, entry);
