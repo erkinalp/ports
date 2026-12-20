@@ -281,6 +281,119 @@ pub fn route_between(a: [f64; 3], ax_a: [f64; 3], b: [f64; 3], ax_b: [f64; 3], l
     None
 }
 
+/// A placed piece a line set is planned between: its express id (as text, for the free-port keys), GlobalId, kind, typed
+/// values and placement (mm, degrees about Z). The shape `readEquipment` gives a row.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct PlanEq {
+    pub id: String,
+    pub guid: String,
+    pub kind: String,
+    pub values: std::collections::BTreeMap<String, serde_json::Value>,
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub rot: f64,
+}
+
+/// A refrigerant run `plan_line_set` plans: its `system` (refl | refg), `mat` "acr", `cls` "coil" or "drawn", the ACR
+/// tube `size` (inch name), its `points` (mm) and its two `ends` (equipment GlobalId, port name).
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct LineSetRun {
+    pub system: &'static str,
+    pub mat: &'static str,
+    pub cls: &'static str,
+    pub size: String,
+    pub points: Vec<[f64; 3]>,
+    pub ends: [(String, String); 2],
+}
+
+/// `planLineSet(a, b, { free })`: the liquid and gas runs between two placed pieces: which ports pair up (an outdoor unit
+/// or the branch of a refnet upstream, an indoor unit or a refnet's inlet downstream), the size (the downstream end's: a
+/// mismatch at the other end is the Connections check's, where a reducer goes), and an orthogonal route. `free` = the
+/// "<express id>#<port name>" keys not yet connected (when given, taken ports are skipped). The high-pressure gas port
+/// of a heat-recovery unit is not piped with a line set. Errors: `sx.su888.ls.err.kind`, `.indoor`, `.outdoor`,
+/// `.route`, `.free`.
+pub fn plan_line_set(a: &PlanEq, b: &PlanEq, free: Option<&std::collections::BTreeSet<String>>) -> Result<Vec<LineSetRun>, &'static str> {
+    let ra = role_of(&a.kind);
+    let rb = role_of(&b.kind);
+    let ok_role = |r: Option<&'static str>| matches!(r, Some("indoor" | "outdoor" | "refnet"));
+    if !ok_role(ra) || !ok_role(rb) {
+        return Err("sx.su888.ls.err.kind");
+    }
+    let ra = ra.unwrap_or("");
+    let rb = rb.unwrap_or("");
+    if ra == rb && ra != "refnet" {
+        return Err(if ra == "indoor" { "sx.su888.ls.err.indoor" } else { "sx.su888.ls.err.outdoor" });
+    }
+    let placed = |e: &PlanEq, err: &'static str| -> Result<Vec<crate::mep_equipment::PlacedPort>, &'static str> {
+        let ports = crate::mep_equipment::ports_at(&e.kind, &e.values, e.x, e.y, e.z, e.rot).map_err(|_| err)?;
+        Ok(ports.into_iter().filter(|p| p.port.name != "ref-hpgas").collect())
+    };
+    let _ = placed;
+    let pa: Vec<crate::mep_equipment::PlacedPort> = crate::mep_equipment::ports_at(&a.kind, &a.values, a.x, a.y, a.z, a.rot)
+        .map_err(|e| e.key)?
+        .into_iter()
+        .filter(|p| p.port.name != "ref-hpgas")
+        .collect();
+    let pb: Vec<crate::mep_equipment::PlacedPort> = crate::mep_equipment::ports_at(&b.kind, &b.values, b.x, b.y, b.z, b.rot)
+        .map_err(|e| e.key)?
+        .into_iter()
+        .filter(|p| p.port.name != "ref-hpgas")
+        .collect();
+    let is_free = |e: &PlanEq, p: &crate::mep_equipment::PlacedPort| -> bool {
+        match free {
+            None => true,
+            Some(f) => f.contains(&format!("{}#{}", e.id, p.port.name)),
+        }
+    };
+    let allowed = |p: &crate::mep_equipment::PlacedPort, q: &crate::mep_equipment::PlacedPort| -> bool {
+        if ra == "refnet" && rb == "refnet" {
+            return (p.port.name == "inlet") != (q.port.name == "inlet");
+        }
+        if ra == "refnet" {
+            return if rb == "outdoor" { p.port.name == "inlet" } else { p.port.name != "inlet" };
+        }
+        if rb == "refnet" {
+            return if ra == "outdoor" { q.port.name == "inlet" } else { q.port.name != "inlet" };
+        }
+        true
+    };
+    let mut runs: Vec<LineSetRun> = Vec::new();
+    for system in ["refl", "refg"] {
+        let mut best: Option<(f64, &crate::mep_equipment::PlacedPort, &crate::mep_equipment::PlacedPort)> = None;
+        for p in &pa {
+            for q in &pb {
+                if p.port.system != system || q.port.system != system || !is_free(a, p) || !is_free(b, q) || !allowed(p, q) {
+                    continue;
+                }
+                let d = len(sub(p.at, q.at));
+                if best.as_ref().is_none_or(|b0| d < b0.0) {
+                    best = Some((d, p, q));
+                }
+            }
+        }
+        let Some((_, p, q)) = best else { continue };
+        // downstream: the indoor unit; else the refnet whose inlet is used
+        let b_down = rb == "indoor" || (ra != "indoor" && rb == "refnet" && q.port.name == "inlet");
+        let size = if b_down { q.port.nominal.clone() } else { p.port.nominal.clone() }.unwrap_or_default();
+        let points =
+            route_between(p.at, p.axis, q.at, q.axis, if system == "refg" { 120.0 } else { 0.0 }).ok_or("sx.su888.ls.err.route")?;
+        let cls = if crate::mep_pipes::acr_sizes_for("coil").iter().any(|s| *s == size) { "coil" } else { "drawn" };
+        runs.push(LineSetRun {
+            system,
+            mat: "acr",
+            cls,
+            size,
+            points,
+            ends: [(a.guid.clone(), p.port.name.clone()), (b.guid.clone(), q.port.name.clone())],
+        });
+    }
+    if runs.is_empty() {
+        return Err("sx.su888.ls.err.free");
+    }
+    Ok(runs)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -402,5 +515,100 @@ mod tests {
         // two ports facing the same way both go out to the same line first
         let p = route_between([0.0, 0.0, 0.0], [0.0, 0.0, 1.0], [1000.0, 0.0, 100.0], [0.0, 0.0, 1.0], 0.0).unwrap();
         assert_eq!(p, vec![[0.0, 0.0, 0.0], [0.0, 0.0, 250.0], [1000.0, 0.0, 250.0], [1000.0, 0.0, 100.0]]);
+    }
+    fn eq(id: &str, guid: &str, kind: &str, at: [f64; 3], rot: f64, over: &[(&str, serde_json::Value)]) -> PlanEq {
+        let mut values = crate::mep_equipment::equipment_defaults(kind).unwrap();
+        for (k, v) in over {
+            values.insert((*k).to_string(), v.clone());
+        }
+        PlanEq { id: id.into(), guid: guid.into(), kind: kind.into(), values, x: at[0], y: at[1], z: at[2], rot }
+    }
+
+    #[test]
+    fn line_set_plan_as_the_js() {
+        // an outdoor unit (7.1 kW) at the origin and a wall unit (3.5 kW) 2 m along +x, both facing +x
+        let a = eq("1", "G1", "split-outdoor", [0.0, 0.0, 0.0], 0.0, &[("capacity", serde_json::json!("7.1"))]);
+        let b = eq("2", "G2", "split-wall", [2000.0, 0.0, 0.0], 0.0, &[]);
+        let runs = plan_line_set(&a, &b, None).unwrap();
+        assert_eq!(runs.len(), 2);
+        let liq = &runs[0];
+        assert_eq!((liq.system, liq.mat, liq.cls, liq.size.as_str()), ("refl", "acr", "coil", "1/4")); // the indoor unit's size
+        assert_eq!(liq.ends, [("G1".to_string(), "ref-liquid".to_string()), ("G2".to_string(), "ref-liquid".to_string())]);
+        assert_eq!(
+            liq.points,
+            vec![
+                [475.0, 75.0, 100.0],
+                [2675.0, 75.0, 100.0],
+                [2675.0, 75.0, 400.0],
+                [2675.0, -75.0, 400.0],
+                [2675.0, -75.0, 60.0],
+                [2525.0, -75.0, 60.0],
+            ]
+        );
+        let gas = &runs[1];
+        assert_eq!((gas.system, gas.mat, gas.cls, gas.size.as_str()), ("refg", "acr", "coil", "1/2"));
+        assert_eq!(gas.ends, [("G1".to_string(), "ref-gas".to_string()), ("G2".to_string(), "ref-gas".to_string())]);
+        assert_eq!(
+            gas.points,
+            vec![
+                [475.0, 75.0, 180.0],
+                [2675.0, 75.0, 180.0],
+                [2675.0, 75.0, 300.0],
+                [2675.0, -25.0, 300.0],
+                [2675.0, -25.0, 60.0],
+                [2525.0, -25.0, 60.0],
+            ]
+        );
+        // the same pair the other way round: still the indoor unit's size, the ends swapped
+        let back = plan_line_set(&b, &a, None).unwrap();
+        assert_eq!(back.len(), 2);
+        assert_eq!(back[0].size, "1/4");
+        assert_eq!(back[0].ends, [("G2".to_string(), "ref-liquid".to_string()), ("G1".to_string(), "ref-liquid".to_string())]);
+        assert_eq!(back[0].points[0], [2525.0, -75.0, 60.0]);
+        assert_eq!(back[0].points[back[0].points.len() - 1], [475.0, 75.0, 100.0]);
+
+        // a refnet at 3 m along +x, 75 mm across: only the gas line, the refnet's inlet is downstream
+        let c = eq("3", "G3", "refnet", [3000.0, 75.0, 0.0], 0.0, &[]);
+        let r = plan_line_set(&a, &c, None).unwrap();
+        assert_eq!(r.len(), 1);
+        assert_eq!((r[0].system, r[0].size.as_str()), ("refg", "5/8")); // the refnet inlet's tube (12.1 kW gas)
+        assert_eq!(r[0].ends, [("G1".to_string(), "ref-gas".to_string()), ("G3".to_string(), "inlet".to_string())]);
+        assert_eq!(
+            r[0].points,
+            vec![
+                [475.0, 75.0, 180.0],
+                [625.0, 75.0, 180.0],
+                [625.0, 75.0, 300.0],
+                [2700.0, 75.0, 300.0],
+                [2700.0, 75.0, 0.0],
+                [2850.0, 75.0, 0.0],
+            ]
+        );
+        // a heat-recovery outdoor unit's high-pressure port is not part of a line set
+        let hr = eq(
+            "4",
+            "G4",
+            "vrf-outdoor",
+            [0.0, 0.0, 0.0],
+            0.0,
+            &[("capacity", serde_json::json!("28.0")), ("mode", serde_json::json!("heatrecovery"))],
+        );
+        let r = plan_line_set(&hr, &b, None).unwrap();
+        assert_eq!(r.len(), 2, "the high-pressure gas port is not piped with a line set");
+
+        // refusals
+        assert_eq!(plan_line_set(&b, &b, None).unwrap_err(), "sx.su888.ls.err.indoor");
+        assert_eq!(plan_line_set(&a, &a, None).unwrap_err(), "sx.su888.ls.err.outdoor");
+        let fc = eq("5", "G5", "fancoil", [2000.0, 0.0, 0.0], 0.0, &[]);
+        assert_eq!(plan_line_set(&fc, &b, None).unwrap_err(), "sx.su888.ls.err.kind");
+        let none: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+        assert_eq!(plan_line_set(&a, &b, Some(&none)).unwrap_err(), "sx.su888.ls.err.free");
+        let only_gas: std::collections::BTreeSet<String> = ["1#ref-gas".to_string(), "2#ref-gas".to_string()].into_iter().collect();
+        let r = plan_line_set(&a, &b, Some(&only_gas)).unwrap();
+        assert_eq!(r.len(), 1);
+        assert_eq!(r[0].system, "refg");
+        // ports 50 mm apart across y cannot be routed (an inner leg under 100 mm): no route
+        let turned = eq("6", "G6", "split-wall", [2000.0, 0.0, 0.0], 180.0, &[]);
+        assert_eq!(plan_line_set(&a, &turned, None).unwrap_err(), "sx.su888.ls.err.route");
     }
 }

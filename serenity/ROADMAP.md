@@ -696,6 +696,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-20 FP14.bimcraft.82: HVAC line sets, capacities and routing (`cc_bim::mep_hvac`); cc-bim --lib 172 tests green.
 - 2026-12-20 FP14.bimcraft.83: HVAC equipment pack (seven kinds in `cc_bim::mep_equipment`); cc-bim --lib 173 tests green.
 - 2026-12-20 FP14.bimcraft.84: Plant pack (chillers and heat pump, flows/waterSize/clearances/plantSets, pack psets wired); cc-bim --lib 175 tests green.
+- 2026-12-20 FP14.bimcraft.85: Line-set planning between two placed pieces (`cc_bim::mep_hvac::plan_line_set`); cc-bim --lib 176 tests green.
 - 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open; UI check crashed (rustc SIGSEGV), pending.
 - 2026-12-15 FP14.civilcraft.69: the template manager window (civil.templates / civil.templates.save / Templates window over the file model; load/save/apply); UI check blocked by rustc SIGSEGV (pending).
 - 2026-12-15 FP14.civilcraft.68: the template file applied to the project (project_templates_file, apply_templates_file: replace / append by id, one undo step, notes); 1 more test.
