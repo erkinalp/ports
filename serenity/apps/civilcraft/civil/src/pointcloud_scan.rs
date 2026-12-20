@@ -584,3 +584,96 @@ pub fn scan_pcd(bytes: &[u8], info: &Value, keep: &mut Keeper, bounds: &mut Boun
     }
     read
 }
+
+/// `scanPtx(file, info, keep, box, notes)`: PTX scans from the whole text — each scan is a ten-line header (columns,
+/// rows, the scanner's position and axes, the 4 × 4 transform M) and its rows (x y z [intensity [r g b]]): the points
+/// are p · M (the rows of M are the scanner's axes in the registered frame, the last row its position), a row of zeroes
+/// is missing (`pc.ptx.missing`), a line with fewer than three numbers is skipped (`pc.text.skipped`), a scan of
+/// 0 rows lets the next header follow at once, more than one scan is noted (`pc.ptx.scans`) and a broken or unfinished
+/// header stops the read (`pc.ptx.stopped` with the next scan's number). Returns the points read.
+pub fn scan_ptx(bytes: &[u8], keep: &mut Keeper, bounds: &mut Bounds, notes: &mut Vec<Value>) -> f64 {
+    let shape = [1usize, 1, 3, 3, 3, 3, 4, 4, 4, 4];
+    let mut read = 0.0f64;
+    let mut missing = 0.0f64;
+    let mut skipped = 0.0f64;
+    let mut scans = 0.0f64;
+    let mut head: Vec<Vec<f64>> = Vec::new();
+    let mut left = 0.0f64;
+    let mut m: Vec<Vec<f64>> = Vec::new();
+    let mut broken = false;
+    let text = String::from_utf8_lossy(bytes).to_string();
+    let mut lines = split_lines(&text);
+    if lines.last().is_some_and(|l| l.is_empty()) {
+        lines.pop();
+    }
+    for s in lines {
+        if left == 0.0 {
+            if s.trim().is_empty() {
+                continue;
+            }
+            let v = crate::pointcloud::numbers(s);
+            let ok = match &v {
+                Some(v) => shape.get(head.len()).copied() == Some(v.len()),
+                None => false,
+            };
+            if !ok {
+                broken = true;
+                break;
+            }
+            let v = v.unwrap_or_default();
+            head.push(v);
+            if head.len() == 10 {
+                left = head[0][0] * head[1][0];
+                m = head.get(6..10).map(|s| s.to_vec()).unwrap_or_default();
+                head.clear();
+                scans += 1.0;
+            }
+            continue;
+        }
+        left -= 1.0;
+        let Some(v) = crate::pointcloud::numbers(s) else {
+            skipped += 1.0;
+            continue;
+        };
+        if v.len() < 3 {
+            skipped += 1.0;
+            continue;
+        }
+        let (px, py, pz) = (v[0], v[1], v[2]);
+        if px == 0.0 && py == 0.0 && pz == 0.0 {
+            missing += 1.0;
+            continue;
+        }
+        let get = |r: usize, c: usize| -> f64 { m.get(r).and_then(|row| row.get(c)).copied().unwrap_or(f64::NAN) };
+        let x = px * get(0, 0) + py * get(1, 0) + pz * get(2, 0) + get(3, 0);
+        let y = px * get(0, 1) + py * get(1, 1) + pz * get(2, 1) + get(3, 1);
+        let z = px * get(0, 2) + py * get(1, 2) + pz * get(2, 2) + get(3, 2);
+        bounds.add(x, y, z);
+        read += 1.0;
+        if !keep.want() {
+            continue;
+        }
+        let i = if v.len() > 3 { v[3] } else { 0.0 };
+        if v.len() >= 7 {
+            keep.put(x, y, z, clamp16(v[4]), clamp16(v[5]), clamp16(v[6]), i, 0.0);
+        } else {
+            keep.put(x, y, z, 0.0, 0.0, 0.0, i, 0.0);
+        }
+    }
+    if scans > 1.0 {
+        let cs = us_num(scans);
+        notes.push(Value::String(i18n::t("pc.ptx.scans", &[("n", F::from(scans)), ("count", F::from(cs.as_str()))])));
+    }
+    if missing > 0.0 {
+        let cs = us_num(missing);
+        notes.push(Value::String(i18n::t("pc.ptx.missing", &[("n", F::from(missing)), ("count", F::from(cs.as_str()))])));
+    }
+    if skipped > 0.0 {
+        let cs = us_num(skipped);
+        notes.push(Value::String(i18n::t("pc.text.skipped", &[("n", F::from(skipped)), ("count", F::from(cs.as_str()))])));
+    }
+    if broken || !head.is_empty() {
+        notes.push(Value::String(i18n::t("pc.ptx.stopped", &[("n", F::from(scans + 1.0))])));
+    }
+    read
+}

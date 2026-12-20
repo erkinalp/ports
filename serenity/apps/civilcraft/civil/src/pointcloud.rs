@@ -439,5 +439,5 @@ pub fn us_num(n: f64) -> String {
 }
 
 pub use crate::pointcloud_info::{pcd_info, ply_info, text_info};
-pub use crate::pointcloud_load::{Bounds, CloudRead, Keeper, clamp16, finish, intensities, ptx_info, scan_text};
-pub use crate::pointcloud_scan::{scan_pcd, scan_ply};
+pub use crate::pointcloud_load::{Bounds, CloudRead, Keeper, clamp16, finish, intensities, load_cloud, ptx_info, scan_text};
+pub use crate::pointcloud_scan::{scan_pcd, scan_ply, scan_ptx};

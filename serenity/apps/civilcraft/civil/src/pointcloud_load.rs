@@ -4,6 +4,7 @@
 use crate::i18n::{self, F};
 use crate::js::{jnum, len16, max, min, round};
 use crate::pointcloud::{Cloud, limits, numbers, plain_info, us_num};
+use crate::pointcloud_scan::{scan_pcd, scan_ply, scan_ptx};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -481,4 +482,39 @@ pub fn finish(
         z_unit,
         notes: notes_out,
     }
+}
+
+/// `loadCloud(file, info, { budget })`: the whole read of a cloud whose info is known — the budget clamped to
+/// 1000..LIMITS.budget (20,000,000), the keep rate from it and the info's count, the keeper with the info's colour /
+/// intensity / class flags, the bounds, the notes starting from the info's; the scan of the kind (text, PLY, PCD or
+/// PTX); an empty read is the `pc.empty` error; `finish` packs the answer. (The E57 and LAS / LAZ loaders are not
+/// ported yet: their kinds return an error.)
+pub fn load_cloud(name: &str, bytes: &[u8], info: &Value, budget: f64) -> Result<CloudRead, String> {
+    let lim = limits();
+    let cap = lim.get("budget").and_then(Value::as_f64).unwrap_or(0.0);
+    let budget = max(1000.0, min(cap, budget.floor()));
+    let kind = info.get("kind").and_then(Value::as_str).unwrap_or("").to_string();
+    let count = info.get("count").and_then(Value::as_f64).unwrap_or(0.0);
+    let rate = if count > 0.0 { budget / count } else { 1.0 };
+    let flag = |k: &str| info.get(k).and_then(Value::as_bool).unwrap_or(false);
+    let mut keep = Keeper::new(budget, rate, flag("color"), flag("intensity"), flag("classes"));
+    let mut bounds = Bounds::new();
+    let mut notes: Vec<Value> = info.get("notes").and_then(Value::as_array).cloned().unwrap_or_default();
+    let read = match kind.as_str() {
+        "xyz" => {
+            let cols = info.get("columns").cloned().unwrap_or(Value::Null);
+            let text = String::from_utf8_lossy(bytes).to_string();
+            scan_text(&text, &cols, &mut keep, &mut bounds, &mut notes)
+        }
+        "ply" => scan_ply(bytes, info, &mut keep, &mut bounds, &mut notes),
+        "pcd" => scan_pcd(bytes, info, &mut keep, &mut bounds, &mut notes),
+        "ptx" => scan_ptx(bytes, &mut keep, &mut bounds, &mut notes),
+        "e57" => return Err("loadE57 is not ported yet (e57)".to_string()),
+        "las" | "laz" => return Err(format!("scanLas is not ported yet ({kind})")),
+        other => return Err(format!("unknown cloud kind ({other})")),
+    };
+    if keep.n == 0 {
+        return Err(i18n::t("pc.empty", &[("name", F::from(name))]));
+    }
+    Ok(finish(name, info, &keep, &bounds, &BTreeMap::new(), read, &notes))
 }

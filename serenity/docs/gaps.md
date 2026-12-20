@@ -3870,6 +3870,21 @@ baseline is listed here.
   colour, a truncated binary PCD and r g b — against the Node oracle, plus the four pointcloud test targets re-run).
   Open: `scanPtx` / `scanLas` and the LAS / LAZ reader, `loadCloud`'s budget clamp and CloudRead assembly, the
   point-table Worker mechanics, the web-e57 fallback, the point UIs.
+- **PTX scan and the cloud load (FP14.civilcraft.118).** `pointcloud_scan::scan_ptx` ports `scanPtx`: each scan is a
+  10-line header (1, 1, 3, 3, 3, 3, 4, 4, 4, 4 values; the columns x rows count and the 4 × 4 transform from
+  head[6..10]); a 0-row scan lets the next header follow at once; each row is 'x y z [intensity [r g b]]' and the point
+  is p · M (the rows are the scanner's axes, the last row its position); a zero row is missing (`pc.ptx.missing`), a
+  line with fewer than three numbers is skipped (`pc.text.skipped`), more than one scan is `pc.ptx.scans`, a broken or
+  unfinished header stops the read (`pc.ptx.stopped`, the next scan's number); the colours are clamped 16-bit and the
+  intensity column is the keeper's 0..65535 stretch. `pointcloud_load::load_cloud` ports `loadCloud`: the budget
+  clamped to 1000..LIMITS.budget (20,000,000, floored), the keep rate budget / count (1 with no count), the keeper with
+  the info's colour / intensity / class flags, the bounds, the notes starting from the info's, the scan by kind
+  (text / PLY / PCD / PTX), the `pc.empty` error when nothing is kept, and `finish`. 1 more test
+  (`apps/civilcraft/civil/tests/pointcloud_ptx.rs`: a PTX scan with the transform, a missing row, a skipped line, a
+  3-column row; two scans with a broken third header; a 7-column text cloud; the 1200-row budget clamp to 1000 kept
+  points with the first and last positions; the `pc.empty` error and the unported LAS / E57 errors — against the Node
+  oracle). Open: `scanLas` and the LAS / LAZ reader (las.js), the E57 loader (loadE57), the point-table Worker
+  mechanics, the point UIs.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
