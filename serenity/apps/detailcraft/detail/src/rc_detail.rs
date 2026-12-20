@@ -517,6 +517,55 @@ pub fn rc_problems(rb: &Value, label_of: Option<&dyn Fn(&str) -> String>, t: &dy
 }
 
 /// `rcAnchor(state, ref)`: [x, y, z] where a ⚠ marker sits — a loose bar's middle point, or the middle of an element
+/// `rcBuild(state)`: the RC structure built — each element with its bars (`elementBars`) and its checks
+/// (`checkElement`), the loose-bar groups, the schedule over the whole structure (loose bars when any), the mesh
+/// sheets marked together, the settings, the by-id map and the labels. The JS `try/catch` around an element's bars and
+/// checks protects against a bar of the table missing from a cleaned element; the port has no throw path there.
+pub fn rc_build(state: &Value, t: &dyn Fn(&str, Option<&Value>) -> String) -> Value {
+    let rc = state.get("rc").filter(|v| !v.is_null()).cloned().unwrap_or(Value::Null);
+    let settings = match rc.get("settings") {
+        Some(s) => s.clone(),
+        None => crate::rc::elements::clean_settings(None),
+    };
+    let elements = rc.get("elements").and_then(Value::as_array).cloned().unwrap_or_default();
+    let footings = state.get("footings").and_then(Value::as_array).cloned().unwrap_or_default();
+    let ctx = crate::rc::elements::Ctx { settings: &settings, elements: &elements, footings: &footings };
+    let mut items: Vec<Value> = Vec::new();
+    let mut by_id = serde_json::Map::new();
+    for el in &elements {
+        let res = crate::rc::elements::element_bars(el, &ctx);
+        let checks = crate::rc::elements::check_element(el, &res, &ctx);
+        let it = json!({ "el": el, "res": res, "checks": checks });
+        by_id.insert(el["id"].as_str().unwrap_or("").to_string(), it.clone());
+        items.push(it);
+    }
+    let loose = loose_groups(&rc.get("loose").cloned().unwrap_or(json!([])));
+    let mesh_laids: Vec<Value> = items.iter().flat_map(|i| i["res"]["info"]["mesh"].as_array().cloned().unwrap_or_default()).collect();
+    let marked = crate::rc::mesh::assign_marks(Value::Array(mesh_laids));
+    let mut mesh = crate::rc::mesh::mesh_list(&marked);
+    if let Some(o) = mesh.as_object_mut() {
+        o.insert("laids".into(), marked);
+    }
+    let mut sched_items: Vec<Value> = items.iter().map(|i| json!({ "el": i["el"], "groups": i["res"]["groups"] })).collect();
+    if !loose.is_empty() {
+        sched_items.push(json!({ "el": { "id": "loose", "kind": "loose" }, "groups": loose }));
+    }
+    let bar_of = |name: &str| -> Option<crate::rc::schedule::ScheduleBar> {
+        let b = bar_of(name);
+        if b.is_null() {
+            return None;
+        }
+        Some(crate::rc::schedule::ScheduleBar {
+            mark_pre: b["markPre"].as_str().unwrap_or("").to_string(),
+            mass: b["mass"].as_f64().unwrap_or(0.0),
+        })
+    };
+    let role_label = |el: &Value, g: &Value| -> String { role_text(el, g, t) };
+    let schedule = crate::rc::schedule::rc_schedule(&Value::Array(sched_items), &bar_of, &role_label);
+    let labels = rc_labels(&rc, t);
+    json!({ "items": items, "loose": loose, "schedule": schedule, "byId": by_id, "settings": settings, "mesh": mesh, "labels": labels })
+}
+
 /// body's top face; null when the reference names nothing (or the model has no `rc`).
 pub fn rc_anchor(state: &Value, r: Option<&Value>) -> Value {
     let Some(r) = r else { return Value::Null };
@@ -846,5 +895,75 @@ mod body_tests {
         got.push(rc_anchor(&no_rc, Some(&json!({ "kind": "rc", "id": "e1" }))));
         got.push(rc_anchor(&state, None));
         assert_eq!(norm(&Value::Array(got)), norm(&o["anchors"]));
+    }
+}
+
+#[cfg(test)]
+mod build_tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn norm(v: &Value) -> Value {
+        match v {
+            Value::Number(n) => match n.as_f64() {
+                Some(f) if f.is_finite() && f.fract() == 0.0 && f.abs() < 1e15 => json!(f as i64),
+                _ => v.clone(),
+            },
+            Value::Array(a) => Value::Array(a.iter().map(norm).collect()),
+            Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), norm(x))).collect()),
+            _ => v.clone(),
+        }
+    }
+
+    #[test]
+    fn rc_build_oracle() {
+        // oracle: node on app/rc-detail.js cleanRc + rcBuild (t returns keys there; the test closure does the same) for a
+        // column on a footing's starters, a beam, a slab with a mesh layer and edge bars, a wall, and one loose bar
+        let o: Value = serde_json::from_str(include_str!("../tests/data/rc_build_oracle.json")).unwrap_or(Value::Null);
+        let raw = o["raw"].clone();
+        let rc = clean_rc(&raw);
+        let state = json!({ "rc": rc, "footings": [{ "id": "f1", "x": 0, "y": 0, "top": 0, "L": 300, "B": 300, "rotation": 0, "starters": { "on": true, "bar": "#8", "projection": 600 } }] });
+        let t = |k: &str, _v: Option<&Value>| -> String { k.to_string() };
+        let rb = rc_build(&state, &t);
+        assert_eq!(norm(&rb["items"]), norm(&o["items"]));
+        assert_eq!(norm(&rb["loose"]), norm(&o["loose"]));
+        assert_eq!(norm(&rb["schedule"]), norm(&o["schedule"]));
+        assert_eq!(norm(&rb["mesh"]), norm(&o["mesh"]));
+        assert_eq!(norm(&rb["settings"]), norm(&o["settings"]));
+        assert_eq!(norm(&rb["labels"]), norm(&o["labels"]));
+        // the by-id map holds the same items under their element ids
+        let keys: Vec<&str> = rb["byId"].as_object().into_iter().flatten().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(json!(keys), o["byIdKeys"]);
+        for it in rb["items"].as_array().into_iter().flatten() {
+            let id = it["el"]["id"].as_str().unwrap_or("");
+            assert_eq!(rb["byId"][id], *it);
+        }
+        // shapes of the built structure: 4 items (column 2 bar groups/10 checks, beam 3/11, slab 9/14, wall 15/19)
+        let counts: Vec<String> = rb["items"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|i| {
+                format!(
+                    "{}:{}:{}",
+                    i["el"]["id"].as_str().unwrap_or(""),
+                    i["res"]["groups"].as_array().map_or(0, Vec::len),
+                    i["checks"].as_array().map_or(0, Vec::len)
+                )
+            })
+            .collect();
+        assert_eq!(counts, vec!["c1:2:10", "b1:3:11", "s1:9:14", "w1:15:19"]);
+        // the schedule has the loose bar's row last, a mesh sheet marked over the structure and one loose group
+        let rows = rb["schedule"]["rows"].as_array().cloned().unwrap_or_default();
+        assert_eq!(rows.len(), 23);
+        assert_eq!(rows.last().map(|r| r["mark"].clone()), Some(json!("4X1")));
+        assert_eq!(rb["mesh"]["laids"].as_array().map_or(0, Vec::len), 1);
+        assert_eq!(rb["loose"].as_array().map_or(0, Vec::len), 1);
+        // a state without rc: settings default, no items, no loose bars, the schedule empty and the mesh empty
+        let empty = rc_build(&json!({}), &t);
+        assert_eq!(empty["items"].as_array().map_or(0, Vec::len), 0);
+        assert_eq!(empty["loose"].as_array().map_or(0, Vec::len), 0);
+        assert_eq!(empty["settings"]["code"], json!("aci"));
+        assert_eq!(empty["labels"].as_array().map_or(0, Vec::len), 0);
     }
 }

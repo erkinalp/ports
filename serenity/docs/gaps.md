@@ -2477,6 +2477,15 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `apps/detailcraft/detail/tests/data/check_element_oracle.json`: the 8-element scene plus the column `c0` below `c3`
   and the footing `f1` under `c1`, the whole check lists compared for both ACI and EC2, and the three starters results
   (footing 600, none, column 775). Open: `rcBuild` (the model adapter over these), readRebar IFC, schedule/IFC wiring.
+- **D125, rcBuild (FP14.detailcraft.125).** `cc_detail::rc_detail::rc_build(state, t)` ports `rcBuild`: each element's
+  `elementBars` and `checkElement` into `items` and a `byId` map, the loose-bar groups, the mesh sheets marked over the
+  whole structure (`assignMarks`, `meshList`, `laids`), the bar schedule (`rcSchedule` with `roleText` role labels; the
+  loose groups as a `loose` element when any), the settings (default `cleanSettings` when the state has no `rc`) and
+  the labels (`rcLabels`). The JS `try/catch` around one element's bars has no throw path in the port. 1 node-oracle
+  test on `apps/detailcraft/detail/tests/data/rc_build_oracle.json` (column on a footing's starters, beam, slab with a
+  mesh layer and edge bars, wall, one loose bar; items/loose/schedule/mesh/settings/labels compared whole with the
+  Map-valued `byElement`/`byId`/`labels` converted in the oracle, 23 schedule rows ending in the loose `4X1`, and a
+  state without `rc`). Open: the model/file and command wiring of `rc`, readRebar IFC, RC sheets/UI.
 - **D121, RC bodies and anchors (FP14.detailcraft.120).** `cc_detail::rc::elements::body_of` ports `bodyOf` (the beam
   box from its frame, the column box from its rotated frame, the slab/wall panel box with the openings in panel
   coordinates) and `cc_detail::rc_detail::rc_anchor` ports `rcAnchor` (a loose bar's middle point; the centre of an
