@@ -4,6 +4,21 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 142
+
+- `FP14.modelcraft.142`: **Physical camera** (0.7 RN.4; RENDER-SPEC § 6.1 words 86–92, § 6.12): `cc_m3d::pt_camera`
+  ports `render/pt-camera.js` — `PROJ`, `STEREO_IPD`, `ev100` and `camera_stops` (defaults 8, 1/125, 100; camera
+  mode adds the settings' stops), `cct_to_xy` (1667…25000, both fits), `white_balance` (via XYZ → AP1, gains keeping
+  luminance, 6500 K ±1 → [1,1,1]), `level_camera` (only proj[11] = −1 and |s| ≤ 0.97; rebuilt basis; frame shifted by
+  P5 · tan α), `lens_point` (Shirley–Chiu disk, regular polygon of blades with rotation), `camera_words` (PROJ,
+  LENS_R, FOCUS, BLADES, BLADE_ROT, STEREO_IPD as header words with f32 bit patterns; radius from DOF, f-stop and
+  focal length), `write_motion` (word 91 = 1, the closing camera's world and inverse projection in words 96–127) and
+  `camera_ray` (pinhole through the f32 header matrices, motion blend, thin lens with circle or polygon aperture,
+  equirect/stereo/cube panoramas). Canonical-JSON JS-oracle test `pt_camera` (ev/stops, cctToXy, whiteBalance,
+  six levelCamera setups, lensPoint, ten cameraWords cases, 26 cameraRay cases across seven header setups,
+  writeMotion). Passing. Open: `pt-lighttree`, `pt-adapt`, `pt-post`, `pt-mix`, `pt-volume`, `pt-caustic`,
+  `pt-lights`, `pt-denoise`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 141
 
 - `FP14.modelcraft.141`: **OpenPBR BSDF** (0.7 RN.2; RENDER-SPEC § 5.1), redone after the reset that lost the first

@@ -94,6 +94,7 @@ pub mod part;
 pub mod pictureframe;
 pub mod pinned_sizes;
 pub mod pt_bsdf;
+pub mod pt_camera;
 pub mod pt_ggx;
 pub mod pt_ies;
 pub mod pt_sampler;
