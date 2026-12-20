@@ -674,6 +674,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-20 FP14.bimcraft.60: MEP run layout engine (`cc_bim::mep_layout`; mepLayout segments/elbows/tees/wyes/reducers/valves with ports, runVertices, bendR, refusals with detail); cc-bim --lib 144 tests green.
 - 2026-12-20 FP14.bimcraft.61: MEP pipe-spec and family use/save in the model (`cc_bim::pipe_specs_model`; specUse/familyUse, saveSpecs/saveFamily/removeFamily with in-use refusals and project psets); cc-bim --lib 146 tests green.
 - 2026-12-20 FP14.bimcraft.62: MEP against the structure (`cc_bim::mep_structure`; clash sets, soft clearances, openings, CSV and BCF topics); cc-bim --lib 147 tests green.
+- 2026-12-20 FP14.bimcraft.63: MEP run part writer geometry and types (`cc_bim::mep_write`; profileFor, outlinePts, bodyOf, inlineBody, loft, typeOf, specSegmentType, inlineDef, portsOfParts); cc-bim --lib 148 tests green.
 - 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open; UI check crashed (rustc SIGSEGV), pending.
 - 2026-12-15 FP14.civilcraft.69: the template manager window (civil.templates / civil.templates.save / Templates window over the file model; load/save/apply); UI check blocked by rustc SIGSEGV (pending).
 - 2026-12-15 FP14.civilcraft.68: the template file applied to the project (project_templates_file, apply_templates_file: replace / append by id, one undo step, notes); 1 more test.
