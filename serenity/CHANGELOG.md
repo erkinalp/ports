@@ -4,6 +4,24 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 133
+
+- `FP14.modelcraft.133`: **Decals** (0.7 MT.6): `cc_m3d::shading_decal` ports `shading/decal.js` — `LIMIT` (256 decals
+  per file), `LIFT` (0.5 mm), `new_decal_id` ('d' + 8 base-36 digits from a supplied random source, retried while
+  taken), `make_decal` (n made unit or +z, across direction level along walls / along X on level faces turned by rot
+  degrees about n, size clamped 0.001..1000, depth max(0.01, min(w,h)/2), angle 70, name 80 characters),
+  `clean_decal` (id `d` + 8 base-36, material `m` + 8 base-36, o/n/u three finite numbers under 1e7, n and u made
+  unit, u made square to n, path of up to 32 strings (64 chars each) or integers, size pair clamped (default
+  [1,1]), depth 0.001..100 default min/2, angle 1..89 default 70, name 80 chars), `decal_at` ([s, t] 0–1 inside the
+  box and |z| ≤ depth), `decal_geometry` (triangles facing the projector within cos(angle), decal-space corners, box
+  reject, six axis clips against a 12-corner scratch polygon, fan back to the definition's coordinates lifted along
+  the face normal, UVs in metres from the lower-left corner, f32 outputs and triangle count) and `decal_graph` (x 360,
+  tile size, mapping uv, specular_roughness 0.6, a Picture node with the image key; colour → base_color, alpha →
+  geometry_opacity). Canonical-JSON JS-oracle test `shading_decal` (newDecalId retry sequence, 7 makeDecal inputs, 26
+  cleanDecal inputs, 5 decalAt points, geometry on 3 decals including clipping and a rotated frame, 2 decalGraph
+  cases). Passing. Open: `bake-gpu.js` (page-only WebGPU), `doc.js`, `editor.js`, `library.js` (UI/storage),
+  `images.js` `libraryImage` (render/textures.js) and `decodeImage` (canvas).
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 132
 
 - `FP14.modelcraft.132`: **Shading WGSL codegen** (0.7 MT.1; RENDER-SPEC § 6.6): `cc_m3d::shading_wgsl` ports

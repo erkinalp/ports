@@ -94,6 +94,7 @@ pub mod report;
 pub mod script;
 pub mod shading_bake;
 pub mod shading_compile;
+pub mod shading_decal;
 pub mod shading_graph;
 pub mod shading_images;
 pub mod shading_lib;
