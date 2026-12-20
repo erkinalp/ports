@@ -4495,6 +4495,12 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Hole sets: the light half** (FP14.partcraft.65): `cc_part::asm_holeset` ports `asm-holeset-read.js` — `hole_set_of`,
+  `forget_hole_set`, `hole_set_drop` (the host takes its screws, a screw removed alone leaves the set, a repeated part's
+  source takes its copies), `place_hole_sets`, `read_opts` and `read_hole_sets` (ids, seed, holes / face, off, opts,
+  items up to 8 each, `repeat` sources, the `hs` marks); `read_assembly` reads `holeSets` and it left the verbatim list,
+  `remove_instance` drops the set's other copies recursively and `place_all` places the set copies after the joint
+  walk; checked against the JS under Node by `tests/asm_holeset_oracle.mjs` (10 hashes); 2 tests.
 - **The voxel packing solver** (FP14.partcraft.64): `asm_pack` now carries the `Packer` of `asm-pack3d.js` — the 24
   rotations and up-turns, z-up meshes, oriented volumes and surface cells; placement by sorted corners with the lowest-top
   turning and the shaped-part cell slide; `packVolume` with its time / stop / progress hooks, `restorePacker`, `fillWith`,

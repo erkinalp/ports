@@ -160,6 +160,13 @@ pub fn add_joint(asm: &mut Value, ty: &str, a: &Value, b: &Value, more: &Value) 
 
 /// `removeInstance(asm, id)`.
 pub fn remove_instance(asm: &mut Value, id: &str) {
+    // 0.14 MW.232: a part with hole sets takes its screws with it
+    let drop_ids = crate::asm_holeset::hole_set_drop(asm, id);
+    for c in drop_ids {
+        if c != id {
+            remove_instance(asm, &c);
+        }
+    }
     if let Some(a) = asm.get_mut("instances").and_then(Value::as_array_mut) {
         a.retain(|i| !jv::is_str(i.get("id"), id));
     }
@@ -527,6 +534,9 @@ pub fn place_all(asm: &Value, builds: &Builds) -> (Vec<(String, M4)>, Vec<Value>
     }
     for (k, i) in is.iter().enumerate() {
         let id = js::str_of(i.get("id"));
+        if jv::truthy(i.get("pat")) || jv::truthy(i.get("mir")) || jv::truthy(i.get("hs")) {
+            continue; // 0.13 MW.9 / 0.14 MW.232: pattern, mirror and hole-set copies are placed below
+        }
         if wget(&world, &id).is_none() {
             world.push((id.clone(), m4(i.get("place"))));
             if k != 0 {
@@ -538,6 +548,7 @@ pub fn place_all(asm: &Value, builds: &Builds) -> (Vec<(String, M4)>, Vec<Value>
             }
         }
     }
+    crate::asm_holeset::place_hole_sets_world(asm, &mut world);
     (world, problems)
 }
 
@@ -1167,6 +1178,10 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
     } {
         jv::set(&mut asm, "pack", pck);
     }
+    let (hss, _hs_dropped) = crate::asm_holeset::read_hole_sets(j.get("holeSets"), &mut asm, &mut take);
+    if !hss.is_empty() {
+        jv::set(&mut asm, "holeSets", Value::Array(hss));
+    }
     // The 0.12–0.14 blocks whose own readers are not ported yet (grids, patterns, mirrors, hole sets, print / pack,
     // numbering, templates, stackups, stock / laser, motion, drawing, traces, pins, notes, saved views, measure units):
     // kept verbatim so a save keeps them; their checking and the behaviours that use them stay open.
@@ -1175,7 +1190,6 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
         "savedViews",
         "patterns",
         "mirrors",
-        "holeSets",
         "codeTemplates",
         "stackups",
         "stock",

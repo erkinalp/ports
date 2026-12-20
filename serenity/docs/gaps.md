@@ -3492,7 +3492,17 @@ baseline is listed here.
   `pack_volume` / `pack_volume_with` (volume sort, `toobig` / `full` / `time`, `now` / `stop` / `on_progress`),
   `restore_packer` (saved `placed` + cell override) and `fill_with`; checked against the JS under Node by
   `tests/asm_pack_oracle.mjs` (16 FNV-1a hashes: block and shaped packs, too-big / full, time / stop / progress,
-  restore / fill / move / violations / explicit cell, rotations, z-up and orient); 2 tests; 142 cc-part tests. Open:
+  restore / fill / move / violations / explicit cell, rotations, z-up and orient); 2 tests; 142 cc-part tests. FP14.partcraft.65:
+  `cc_part::asm_holeset` ports `asm-holeset-read.js` — `HOLE_SET` limits 200 / 500, `hole_set_of`, `forget_hole_set`,
+  `hole_set_drop` (the host instance or a repeated part's source takes every item's screws with it; a screw removed alone
+  leaves the set and its item's signature clears), `place_hole_sets` (each item's relative matrices applied to the host's
+  world place, world map and instance places) and `read_hole_sets` (`h\d{1,9}` ids, seed at / n with normalised n,
+  holes `pattern` / `face`, `off` words, `read_opts`, items of equal `insts` / `rel` lists up to 8, reused / `pat` / `mir`
+  instances refused, `repeat: { source }` with a single-item check, the `hs` marks); `read_assembly` reads `holeSets` and
+  it left the verbatim list; `remove_instance` removes the dropped ids recursively and `place_all` skips pattern / mirror /
+  hole-set copies and calls `place_hole_sets_world`; checked against the JS under Node by `tests/asm_holeset_oracle.mjs`
+  (10 FNV-1a hashes: sets, dropped count, marks, opts, `hole_set_of`, placed world, item / host / repeat-source drops and
+  forget); 2 tests; 144 cc-part tests. Open:
   the pack worker op (`asm-pack-ops.js`) and the packing window, the other preserved
   blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
