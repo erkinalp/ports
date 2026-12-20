@@ -4151,6 +4151,26 @@ baseline is listed here.
   metric grate and curb, the depressed gutter and sweeper, no cross slope → null), 11 inletInSag results, five
   runInlet results, six bypassLoop results, nine cleanInlet results). Open: `sewer-ui.js`, `water*.js`, `utilnet.js`,
   `detention.js`, `erosion.js`, `rain.js`, the `river*.js` family.
+- **Underground utility networks from OpenStreetMap (FP14.civilcraft.136, C12).** New `cc_civil::utilnet` for utilnet.js:
+  `ATTRIBUTION`, `services` (`SERVICES`: water / sewer / storm / gas / power / telecom with layer, ACI, cable),
+  `NODE_KINDS`, `layer_defs` (`LAYER_DEFS`: the run layers, node layers and `U-OSM-TEXT`), `defaults` (`DEFAULTS`: depth
+  3.5 ft / 1 m, size 100, clearance 0.5 / 0.15, minClear 1 / 0.3), `empty_utilities`, `clean_utilities` (`cleanUtilities`:
+  runs with a service and a `ur1..16` id of 2+ finite points, nodes with a service, a kind and an `un1..16` id, ids
+  unique across both, names / materials / owners cleaned and cut, size 0 if out of 0..5000, depth defaulted, source
+  osm / drawn, the optional `osm` field, the attribution block), `run_length`, `diameter_mm` (`diameterMm`: mm unless
+  mm / cm / m / in / " / ft / \' is named, commas read as points), `from_overpass` (`fromOverpass`: hydrant, manhole by
+  its tag kind, pipeline valve nodes; pipeline / power / telecom / drain ways, overground skipped, diameter and depth
+  strings parsed, `skipped` counters per reason — the insertion order kept — and `nextId`), `crossings` (`crossings`:
+  segment crossings of different services or ids, levels from `zAt`, the cover between the lower top and the upper
+  bottom, flagged under minClear), `crossings_along` (`crossingsAlong`: sorted by station), `trench` (`trench`),
+  `scene_items` (`sceneItems`: runs, 1.4 mm node squares, names 2 mm right, the attribution 4 mm below the least
+  corner when the osm block is there and anything came from osm) and `ifc_model` (`ifcModel`: runs split into segments
+  at the pipe centre, nodes at their depth, a run with a point without ground dropped, null when nothing has an
+  elevation). 1 more test (`apps/civilcraft/civil/tests/utilnet.rs`: services, layer defs, defaults, twelve diameter
+  strings, run lengths, five cleanUtilities cases, the Overpass reader (7 runs, 5 nodes, 7 skipped counters, the m
+  depths, the nextId ids, the no-position and empty cases), three crossings with and without ground and two in m, three
+  crossingsAlong, four trenches, the scene items (attribution present / absent / no osm block), and the IFC model).
+  Open: `sewer-ui.js`, `water*.js`, `detention.js`, `erosion.js`, `rain.js`, the `river*.js` family.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
