@@ -60,6 +60,7 @@ pub mod jsmath;
 pub mod json;
 pub mod lencalc;
 pub mod loopcut;
+pub mod looks;
 pub mod lumber_sizes;
 pub mod materials;
 pub mod mesh;

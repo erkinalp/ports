@@ -4,6 +4,18 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 159
+
+- `FP14.modelcraft.159`: **Material looks, skies and render helpers** (`render/looks.js` part 1, 0.5 RC.11, 0.7 RN.3/
+  RN.4, 0.14 MW.521): `cc_m3d::looks` — the SKIES/NIGHT/LOOKS/DISPERSION tables and constants (MAX_SIDE, QUALITY, SIZES,
+  MODES, MINUTES, VOLUME_KINDS/RES, CAM_FSTOPS/SHUTTERS/ISOS/BLADES, PROJECTIONS, IES limits, LIGHT_SCALE, SHADOW_LAMPS),
+  `color_key`, `parse_dispersion`, `look_for` (settings look/disp, own look, fallback colour, and the JS quirk that an
+  unknown chosen look is still reported by name while matte properties are used), `lamp_candela`, `lamp_at`, `halton`,
+  `hemisphere`, `sun_disc`, `size_for` (view scales, fixed sizes, panorama/stereo/cube aspect and the 4096 clamp) and
+  `basis`/`far_plane` delegating to the existing pt_pack implementation. JS-oracle test `looks`. Passing (1/1). Open:
+  `cleanSettings`/scene presets (`engines.js`, `keep-copy.js`), then `materialRecord`/`libLayer`/`appLightParts`/
+  `packScene`.
+
 ## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 158
 
 - `FP14.modelcraft.158`: **Procedural material textures** (`render/textures.js`, 0.5 RC.11): `cc_m3d::textures` —
