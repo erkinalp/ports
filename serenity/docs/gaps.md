@@ -2486,6 +2486,21 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   mesh layer and edge bars, wall, one loose bar; items/loose/schedule/mesh/settings/labels compared whole with the
   Map-valued `byElement`/`byId`/`labels` converted in the oracle, 23 schedule rows ending in the loose `4X1`, and a
   state without `rc`). Open: the model/file and command wiring of `rc`, readRebar IFC, RC sheets/UI.
+- **D127, RC model/file wiring (FP14.detailcraft.127).** `cc_detail::model` ports `Model`'s RC surface: `rc_state` (default
+  settings + empty lists), `drop_rc_if_empty`, `add_rc` (cleanElement, next `r` id, phase 1..999, `rc.err.too-many` /
+  refusal words), `update_rc` (mergeInto + cleanElement, phase patched or kept, `rc.err.gone`), `remove_rc`,
+  `save_mesh_type` (cleanSheetType, same name replaces, 100 cap, `touched`), `delete_mesh_type`, `set_rc_settings`
+  (spread + cleanSettings, `touched`), `add_loose` (next `x` ids) and `remove_loose` (ids or all when absent/null).
+  Phases: `with_used_phases` and `remove_phase` count/keep `rc.elements`, `setPhaseOf` updates `rc:<id>`. `to_json`
+  writes `version: 4` when any element carries a `rule` (`usesRules`), and every save now carries `formatVersion: 3`
+  (`history/ids.js` FILE_IDS). File read keeps the cleaned `rc` with its `warnings` folded into the model warnings,
+  `touched` and the used phases. `rc_detail::clean_rc_uid` takes an `FnMut` id function and `rc_err_text(code, vars)`
+  is exposed; `err_text` wraps it. 1 node-oracle test on `apps/detailcraft/detail/tests/data/rc_model_oracle.json`
+  (two models: ids `r1`/`r2`/`x3`/`x4`/`r5`, error keys for bad mesh type name/values, gone, bad kind, bad phase; whole
+  state and saved JSON for model A (version 4, rule) and model B (version 2, rc dropped); plus a version-4 file read
+  back: 1 kept element, 1 loose bar with bar `#4`, mesh type, touched, 2 warnings, phase 2). Open: `detail.*` RC
+  commands/UI, feeding IFC loose bars into `ifc_import.rs`, RC sheets. Note: `withUsedPhases` still lacks `plant`
+  (model has no `plant` records yet).
 - **D126, IFC rebar reader (FP14.detailcraft.126).** `cc_io_detail::read_rebar::read_rebar(f, to_mm)` ports `readRebar` of
   `rc/loose.js` over the `ifc-import.js` acc: `IfcReinforcingBar` whose body is `IfcSweptDiskSolid` or
   `IfcSweptDiskSolidPolygonal` (directly or through `IfcMappedItem` + `IfcCartesianTransformationOperator3D`) with

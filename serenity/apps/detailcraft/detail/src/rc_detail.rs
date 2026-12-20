@@ -345,12 +345,10 @@ pub fn check_text(c: &Value, t: &dyn Fn(&str, Option<&Value>) -> String) -> Stri
     let code = c.get("code").and_then(Value::as_str).unwrap_or("");
     t(&format!("rc.chk.{code}"), Some(&Value::Object(vars)))
 }
-/// `errText(r)`: the words of an element's refusal (`rc.err.<code>`).
-pub fn err_text(r: &Value) -> String {
-    let code = r.get("code").and_then(Value::as_str).unwrap_or("");
+/// `t('rc.err.' + code, vars)`: the words of a refusal code with its numeric/string vars.
+pub fn rc_err_text(code: &str, vars: Option<&Value>) -> String {
     let key = format!("rc.err.{code}");
-    let vars: Vec<(String, F)> = r
-        .get("vars")
+    let vars: Vec<(String, F)> = vars
         .and_then(Value::as_object)
         .into_iter()
         .flatten()
@@ -367,6 +365,12 @@ pub fn err_text(r: &Value) -> String {
     t(&key, &pairs)
 }
 
+/// `errText(r)`: the words of an element's refusal (`rc.err.<code>`).
+pub fn err_text(r: &Value) -> String {
+    let code = r.get("code").and_then(Value::as_str).unwrap_or("");
+    rc_err_text(code, r.get("vars"))
+}
+
 /// The default `uid(id, p)` = `id || p + '1'`.
 fn uid_of(id: Option<&Value>, p: &str) -> String {
     match id {
@@ -378,11 +382,11 @@ fn uid_of(id: Option<&Value>, p: &str) -> String {
 /// `cleanRc(j, uid)`: the file's `rc` (untrusted) — settings, cleaned elements with ids and phases, loose bars (a bar
 /// without a table size named `Ø<d>`), mesh sheet types, warnings; null when there is nothing to keep.
 pub fn clean_rc(j: &Value) -> Value {
-    clean_rc_uid(j, &|id, p| uid_of(Some(id), p))
+    clean_rc_uid(j, &mut |id, p| uid_of(Some(id), p))
 }
 
 /// [`clean_rc`] with the caller's id function (the model's `uid`).
-pub fn clean_rc_uid(j: &Value, uid: &dyn Fn(&Value, &str) -> String) -> Value {
+pub fn clean_rc_uid(j: &Value, uid: &mut dyn FnMut(&Value, &str) -> String) -> Value {
     if !j.is_object() && !j.is_array() {
         return Value::Null;
     }
