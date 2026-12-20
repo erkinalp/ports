@@ -4374,6 +4374,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   harness drive them. 6 tests port the JS test's massing and zoning sections.
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.118`: RC elements part 1: cleanSettings and cleanElement (beam/column/slab/wall untrusted input with set-out rules, lap plans and mesh layers), layout, stations/stationsByRule (refused rules noted), trueSpacing, pieces, codeOpts, beam/column/panel frames and aciCover; `cleanMesh`/`cleanSheetType`/`cleanMeshLayers` accept arrays as JS objects do (they refused them with a different code).
 - `FP14.detailcraft.117`: framing shop sheet — `panelPage` (A3 landscape page list: border, pieces to scale with marks, rafters as lines, dashed openings, overall dimensions, cut-list band in two columns, title block, note) and `panelsPdf` (one page per panel, titles from `names`, default "Framing panels"); the panel generators now return `{ spec, pieces, issues, … }` with the spec nested as the JS does.
 - `FP14.detailcraft.116`: erection picks (weight, centre of gravity, boxes per assembly), the supports/sequence (phases, tiers, type rank, cycle fallback) and the crane plan (radius, capacity, util, hook, travel/time, statuses, issues, summary).
 - `FP14.detailcraft.115`: framing constants (MATERIALS, TIMBER_DENSITY).

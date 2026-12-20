@@ -29,6 +29,10 @@ pub fn clean_rule(x: &Value) -> Option<Rule> {
     let n = round(x.get("n").map(to_number).unwrap_or(f64::NAN));
     (n.is_finite() && (1.0..=500.0).contains(&n)).then_some(if k == "fixed" { Rule::Fixed(n) } else { Rule::NAt(n) })
 }
+/// A cleaned [`Rule`] as the JSON a caller hands back to [`set_out`].
+pub fn rule_value(r: Rule) -> Value {
+    rule_json(r)
+}
 fn rule_json(r: Rule) -> Value {
     match r {
         Rule::Max => json!({ "k": "max" }),

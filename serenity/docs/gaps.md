@@ -2419,6 +2419,19 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
   view, USD, workspace/shell, undo hook/report, shared live/classroom/presence).
+- **D119, RC elements part 1 (FP14.detailcraft.118).** `cc_detail::rc::elements` ports `rc/elements.js` up to the bar
+  placing helpers: `KINDS`, `settings_defaults`, `defaults`, `clean_settings`, `clean_element` (the untrusted records of
+  beams, columns, slabs and walls: positions/shape refusals, sizes, covers, bar specs with n/nw/nd and custom Ø bars,
+  stirrup/tie zones with hook 90/135, end hooks, supports, laps, openings with fit refusals, slab/wall mesh layers and
+  dropped entries, 0.14 set-out rules through `cleanRule`, and non-default lap plans kept), `layout`, `spread`,
+  `stations` and `stationsByRule` (a refused rule falls back to the typed spacing and is noted in the issues list),
+  `true_spacing`, `pieces`, `code_opts`, `beam_frame`, `column_frame`, `panel_frame` (slab and wall frames with their
+  opening rectangles) and `aci_cover`. `rc::setout::rule_value` exposes a cleaned rule as JSON. `rc::mesh` clean
+  guards now accept arrays as JS `typeof === 'object'` does (an array layer is refused with `mesh-type`, as the JS
+  does, not `mesh`). 1 node-oracle test on `apps/detailcraft/detail/tests/data/rc_elements_oracle.json` (settings,
+  four cleaned elements, the imported beam, 16 refusals, layout, stations plain/short/exact/ruled/short-rule/refused,
+  trueSpacing, pieces, codeOpts, the four frames, aciCover). Open: `elementBars`, `panelBars`, `bodyOf`,
+  `checkElement`, `startersBelow`, `cleanRc`/`rcBuild`/`rcAnchor`, readRebar IFC, schedule/IFC wiring.
 
 - **The PRO-cad1 style in every app (FP14.96).** Under PRO-cad1 (what the SerenityOS program starts with) a DWG or
   DXF opens for editing, with the layout's title bar, ribbon, options line and view bar, from every way in: a file
