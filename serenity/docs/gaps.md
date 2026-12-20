@@ -2343,6 +2343,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   generated IFC2X3/IFC4/IFC4X3 tables kept as `ifc_schema.json` (CRC-32 type codes, entities/attributes/derived, subtypes,
   selects, real types, pretty, CONSTANTS); `cc_detail::ids_ids` ports `ids/ids.js` (`readParam`, `readIds`, audit,
   `facetText`). 2 node-oracle tests. Open: `ids/access.js` + `ids/check.js`, `ids/problems.js`/`session.js`, UI wiring.
+- **D102, IDS access model (FP14.detailcraft.101).** `cc_detail::ids_access` ports `ids/access.js` (`Model` over an
+  `IfcSource` trait: type/predefined, property sets and quantities, units → SI, classifications, materials, partOf
+  parents, labels). 1 node-oracle test over a fake IFC file. Open: adapter from `cc-io-ifc::IfcFile` to `IfcSource`,
+  `ids/check.js`, `problems`/`session`, UI wiring.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
