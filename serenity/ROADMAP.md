@@ -669,6 +669,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
   structure, architecture, documentation, scans, USD, UI) stays open and listed in the plan and `docs/gaps.md`.
 - 2026-12-14 FP14.bimcraft.56: MEP network router (`cc_bim::mep_route_network`; routeNetwork, tee placement, main pieces/flows, branches, sliceLine/selfOverlaps); cc-bim --lib 133 tests green.
 - 2026-12-17 FP14.bimcraft.57: MEP reroute planner (`cc_bim::mep_reroute`; networkOf/openEnds, planReroute variants, fixed ends/sizes/items/drop, layout callback); cc-bim --lib 136 tests green.
+- 2026-12-20 FP14.civilcraft.94: C3 PV sun, sky and hour light — pv::sun_at / clear_sky / day_irradiance / poa; 1 more test.
 - 2026-12-20 FP14.civilcraft.93: C3 PV horizon profile and table rows — solar::horizon_profile / table_rows; 1 more test.
 - 2026-12-20 FP14.civilcraft.92: C3 PV ground planner and table modules — solar::plan_ground / module_geometry; 1 more test.
 - 2026-12-20 FP14.civilcraft.91: C3 PV winter pitch and ground rows — pv::pv_sun_position / solar_to_clock / winter_pitch / ground_layout; 1 more test.

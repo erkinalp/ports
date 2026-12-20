@@ -2,8 +2,9 @@
 //! the temperature coefficients in range with their defaults, a missing id / name fallbacks).
 
 use cc_civil::pv::{
-    array_kwp, basis_of, basis_of_normal, clean_module, clean_modules, fit_face, frame_of, ground_layout, modules_csv, parse_modules_csv,
-    plane_normal, pv_sun_position, roof_faces, solar_to_clock, starter_inverter, starter_module, tilt_azimuth_of, winter_pitch,
+    array_kwp, basis_of, basis_of_normal, clean_module, clean_modules, clear_sky, climate_for, day_irradiance, daily_extraterrestrial, fit_face,
+    frame_of, ground_layout, monthly_diffuse_fraction, modules_csv, parse_modules_csv, plane_normal, poa, pv_site, pv_sun_position, roof_faces,
+    sky_of, solar_to_clock, starter_inverter, starter_module, sun_at, tilt_azimuth_of, winter_pitch, PvHour, Sky, DAYS_IN_MONTH, KLEIN_DAYS,
 };
 use serde_json::{Value, json};
 
@@ -341,7 +342,7 @@ fn ground_layout_rows_manual_contains_and_errors() {
     near3(v3j(&lc[0]), [-1499.955_999_354_648, -866.0, 500.0], 1e-6, "rotated lower left");
     near3(v3j(&lc[2]), [-499.696_657_983_621_04, 845.5, 1067.0], 1e-6, "rotated upper right");
     // the contains callback keeps only the rows inside
-    let keep = |x: f64, y: f64| y > -100.0 && y < 1000.0;
+    let keep = |_x: f64, y: f64| y > -100.0 && y < 1000.0;
     let gk = ground_layout(
         &json!({ "site": site, "module": module, "perRow": 2, "stack": 1, "rows": 3, "tilt": 20, "azimuth": 180, "origin": [0, 0, 0], "clearance": 500, "gap": 20, "pitchMm": 4000 }),
         Some(&keep),
@@ -373,4 +374,103 @@ fn ground_layout_rows_manual_contains_and_errors() {
     // polar night: the error passes through
     let pol = ground_layout(&json!({ "site": { "lat": 85, "lon": 0, "tz": 0 }, "module": module }), None);
     assert_eq!(pol["error"], json!("pv.err.polar"));
+}
+
+#[test]
+fn the_sky_and_the_representative_days() {
+    let site = pv_site(Some(&json!({ "lat": 40, "lon": -105, "tz": -7 })));
+    // the winter and summer sun at solar noon
+    let s = sun_at(&site, 12, 21, 12.0, Some(-7.0), 2026).unwrap();
+    near(s.alt, 26.580_124_763_983_783, 1e-9, "winter altitude");
+    near(s.az, 180.000_000_058_059_2, 1e-6, "winter azimuth");
+    near(s.cos_z, 0.447_448_889_254_837_33, 1e-9, "winter cosZ");
+    near(s.decl, -23.419_875_236_016_22, 1e-9, "winter decl");
+    assert_eq!(s.omega, 0.0);
+    assert_eq!(s.n, 355);
+    let s2 = sun_at(&site, 6, 11, 12.0, Some(-7.0), 2026).unwrap();
+    near(s2.alt, 73.037_878_499_641_02, 1e-9, "summer altitude");
+    near(s2.az, 180.000_000_012_221_1, 1e-6, "summer azimuth");
+    near(s2.dir[0], -6.222_760_754_489_446e-11, 1e-15, "summer dir east");
+    near(s2.dir[1], -0.291_739_423_466_434_8, 1e-9, "summer dir north");
+    near(s2.dir[2], 0.956_497_835_227_802_4, 1e-9, "summer dir up");
+    near(s2.decl, 23.037_878_499_641_025, 1e-9, "summer decl");
+    assert_eq!(s2.n, 162);
+    assert_eq!((KLEIN_DAYS[5], DAYS_IN_MONTH[5]), ((6, 11), 30.0));
+    near(daily_extraterrestrial(40.0, 172.0), 11.636_531_477_115_458, 1e-9, "extraterrestrial 40N Jun");
+    near(daily_extraterrestrial(0.0, 80.0), 10.509_173_114_085_394, 1e-9, "extraterrestrial equator");
+    near(monthly_diffuse_fraction(0.5, 70.0), 0.391_125, 1e-12, "Erbs below 81.4");
+    near(monthly_diffuse_fraction(0.5, 90.0), 0.429_125_000_000_000_1, 1e-12, "Erbs above 81.4");
+    // the Hottel clear sky and the climate factors
+    let c = clear_sky(172.0, 0.760_872_850_843_654_9, 0.0, "midlat-summer");
+    near(c.gon, 1322.623_890_048_578_7, 1e-9, "Gon");
+    near(c.tau_b, 0.570_182_000_562_238_3, 1e-9, "tauB");
+    near(c.gbn, 754.136_335_619_308_5, 1e-9, "Gbn");
+    near(c.gbh, 573.801_863_607_450_5, 1e-9, "Gbh");
+    near(c.gdh, 104.022_725_359_325_16, 1e-9, "Gdh");
+    assert_eq!(climate_for(40.0, 6.0), "midlat-summer");
+    assert_eq!(climate_for(40.0, 12.0), "midlat-winter");
+    assert_eq!(climate_for(10.0, 1.0), "tropical");
+    assert_eq!(climate_for(-40.0, 6.0), "midlat-winter");
+    assert_eq!(clear_sky(1.0, -0.1, 0.0, "midlat-summer").gbn, 0.0, "a sun below the horizon carries no beam");
+    // the clear year's June representative day
+    let clear = day_irradiance(&site, 6, &sky_of(None), Some(-7.0));
+    assert_eq!((clear.month, clear.day), (6, 11));
+    near(clear.ghi_kwh, 7.595_006_710_805_639, 1e-9, "clear June GHI");
+    assert_eq!(clear.notes, vec![json!({ "key": "pv.note.clear" })]);
+    assert!(clear.problems.is_empty());
+    let h12 = clear.hours[12];
+    assert_eq!(h12.h, 12);
+    let sun = h12.sun.unwrap();
+    near(sun.alt, 71.892_485_563_654_42, 1e-9, "h12 sun altitude");
+    near(sun.az, 202.734_940_189_396_98, 1e-9, "h12 sun azimuth");
+    near(sun.dir[0], -0.120_114_847_305_569_62, 1e-9, "h12 dir east");
+    near(sun.dir[1], -0.286_652_647_250_029_9, 1e-9, "h12 dir north");
+    near(sun.dir[2], 0.950_474_977_724_984_3, 1e-9, "h12 dir up");
+    near(sun.cos_z, 0.950_474_977_724_984_3, 1e-9, "h12 cosZ");
+    near(sun.omega, 7.5, 1e-9, "h12 omega");
+    near(sun.decl, 23.039_452_380_895_508, 1e-9, "h12 decl");
+    assert_eq!(sun.n, 162);
+    near(h12.ghi, 891.283_540_969_111_8, 1e-9, "h12 ghi");
+    near(h12.dhi, 112.137_601_014_004_83, 1e-9, "h12 dhi");
+    near(h12.dni, 819.743_768_342_052_2, 1e-9, "h12 dni");
+    near(clear.hours[18].ghi, 85.368_491_315_099_82, 1e-9, "h18 ghi");
+    near(clear.hours[5].ghi, 85.061_896_061_007_62, 1e-9, "h5 ghi");
+    // the monthly means spread over the day and scaled so their sum is the typed day
+    let sky = sky_of(Some(&json!({ "mode": "monthly", "ghi": [2.0, 2.9, 4.0, 5.0, 5.9, 6.5, 6.3, 5.6, 4.5, 3.2, 2.1, 1.7] })));
+    assert_eq!(sky.mode(), "monthly");
+    let m = day_irradiance(&site, 6, &sky, Some(-7.0));
+    near(m.ghi_kwh, 6.5, 1e-9, "monthly June totals exactly");
+    assert_eq!(m.notes, vec![json!({ "key": "pv.sky.spread", "vars": { "month": 6 } })]);
+    assert!(m.problems.is_empty());
+    near(m.hours[12].ghi, 766.982_017_904_089_8, 1e-9, "monthly h12 ghi");
+    near(m.hours[12].dhi, 263.914_202_093_081_4, 1e-9, "monthly h12 dhi");
+    near(m.hours[12].dni, 529.280_441_464_255_8, 1e-9, "monthly h12 dni");
+    near(m.hours[16].ghi, 352.017_914_374_134_5, 1e-9, "monthly h16 ghi");
+    near(m.hours[16].dhi, 144.722_390_853_568_2, 1e-9, "monthly h16 dhi");
+    near(m.hours[16].dni, 397.546_058_974_619_2, 1e-9, "monthly h16 dni");
+    // a monthly total above the sun's own is a problem and lays out no energy
+    let bad = day_irradiance(&site, 6, &Sky::Monthly { ghi: vec![0.0, 0.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }, Some(-7.0));
+    assert_eq!(bad.ghi_kwh, 0.0);
+    assert_eq!(bad.problems, vec![json!({ "code": "sky.range", "month": 6, "value": 20.0 })]);
+    // plane-of-array light: beam (with the ASHRAE incidence-angle modifier), isotropic sky and ground
+    let s25 = 25.0_f64.to_radians();
+    let normal = [0.0, -s25.sin(), s25.cos()];
+    let p = poa(&h12, normal, 0.2, 0.05);
+    near(p.beam, 805.453_599_199_872_4, 1e-9, "poa beam");
+    near(p.beam_iam, 804.739_090_742_763_4, 1e-9, "poa beamIam");
+    near(p.sky, 106.884_391_016_303_17, 1e-9, "poa sky");
+    near(p.ground, 8.350_632_733_120_676, 1e-9, "poa ground");
+    near(p.total, 919.974_114_492_187_3, 1e-9, "poa total");
+    near(p.total_no_iam, 920.688_622_949_296_4, 1e-9, "poa totalNoIam");
+    near(p.cos_i, 0.982_567_517_199_817_3, 1e-9, "poa cosI");
+    near(p.iam, 0.999_112_911_708_608_9, 1e-9, "poa iam");
+    let p2 = poa(&m.hours[12], normal, 0.3, 0.04);
+    near(p2.beam, 520.053_769_271_957, 1e-9, "poa2 beam");
+    near(p2.beam_iam, 519.684_702_384_265, 1e-9, "poa2 beamIam");
+    near(p2.total, 782.014_588_048_147_2, 1e-9, "poa2 total");
+    near(p2.total_no_iam, 782.383_654_935_839_1, 1e-9, "poa2 totalNoIam");
+    near(p2.iam, 0.999_290_329_366_887_1, 1e-9, "poa2 iam");
+    // a night hour has no light
+    let night = poa(&PvHour { h: 0, sun: None, ghi: 0.0, dhi: 0.0, dni: 0.0 }, normal, 0.2, 0.05);
+    assert_eq!((night.beam, night.total, night.cos_i), (0.0, 0.0, 0.0));
 }

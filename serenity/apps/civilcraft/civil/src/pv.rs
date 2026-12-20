@@ -1,7 +1,7 @@
 //! pv/pv.js (0.8 EG.15): the PV module table — `STARTER_MODULE` (labelled generic values, not a maker's datasheet) and
 //! `cleanModule` (a module row made safe: positive numbers, Vmp < Voc, Imp < Isc, coefficients in a sane range).
 
-use crate::js::{int32, jnum, max, round, string_or_empty, to_number, truthy};
+use crate::js::{int32, jnum, max, min, round, string_or_empty, to_number, truthy};
 use serde_json::{Map, Value, json};
 
 pub const POS: [&str; 8] = ["wp", "voc", "vmp", "isc", "imp", "noct", "lengthMm", "widthMm"];
@@ -786,4 +786,326 @@ pub fn ground_layout(o: &Value, contains: Option<&dyn Fn(f64, f64) -> bool>) -> 
         "u": [jnum(bu[0]), jnum(bu[1]), jnum(bu[2])], "v": [jnum(bv[0]), jnum(bv[1]), jnum(bv[2])], "n": [jnum(bn[0]), jnum(bn[1]), jnum(bn[2])],
         "across": jnum(across), "along": jnum(along), "tilt": jnum(tilt), "azimuth": jnum(azimuth)
     })
+}
+
+// ------------------------------------------------------------------------------------------------ the sky and the year
+// pv/pv-sun.js's sunAt / dayIrradiance / poa, pv/daylight-bim-sky.js's Hottel clear sky and climate factors.
+
+/// Klein's representative day of each month (Duffie & Beckman, Table 1.6.1): `(month, day)`.
+pub const KLEIN_DAYS: [(i32, i32); 12] = [(1, 17), (2, 16), (3, 16), (4, 15), (5, 15), (6, 11), (7, 17), (8, 16), (9, 15), (10, 15), (11, 14), (12, 10)];
+/// The days in each month (February as 28.25).
+pub const DAYS_IN_MONTH: [f64; 12] = [31.0, 28.25, 31.0, 30.0, 31.0, 30.0, 31.0, 31.0, 30.0, 31.0, 30.0, 31.0];
+/// The solar constant of the Hottel clear sky (W/m²).
+pub const GSC: f64 = 1367.0;
+
+/// A PV site: latitude / longitude (degrees), the plan's north, time zone and elevation (metres).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PvSite {
+    pub lat: f64,
+    pub lon: f64,
+    pub north: Option<[f64; 2]>,
+    pub tz: Option<f64>,
+    pub elevation: Option<f64>,
+}
+
+/// The site from JSON (`{ lat, lon, north?, tz?, elevation? }`).
+pub fn pv_site(site: Option<&Value>) -> PvSite {
+    let north = site.and_then(|s| s.get("north")).and_then(Value::as_array).and_then(|a| {
+        let x = a.first().and_then(Value::as_f64)?;
+        let y = a.get(1).and_then(Value::as_f64)?;
+        Some([x, y])
+    });
+    PvSite {
+        lat: site.and_then(|s| s.get("lat")).and_then(Value::as_f64).unwrap_or(f64::NAN),
+        lon: site.and_then(|s| s.get("lon")).and_then(Value::as_f64).unwrap_or(f64::NAN),
+        north,
+        tz: site.and_then(|s| s.get("tz")).and_then(Value::as_f64).filter(|v| v.is_finite()),
+        elevation: site.and_then(|s| s.get("elevation")).and_then(Value::as_f64).filter(|v| v.is_finite()),
+    }
+}
+
+fn frame_of_site(site: &PvSite) -> Frame {
+    let n = site.north.filter(|n| n[0].hypot(n[1]) > 1e-9).unwrap_or([0.0, 1.0]);
+    let l = n[0].hypot(n[1]);
+    let north = [n[0] / l, n[1] / l];
+    Frame { north, east: [north[1], -north[0]] }
+}
+
+/// The sun at solar hour `h` of a day in the model's axes (`pv-sun.js` `sunAt`), or `None` when it is not up.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SunAt {
+    pub alt: f64,
+    pub az: f64,
+    pub dir: [f64; 3],
+    pub cos_z: f64,
+    pub omega: f64,
+    pub decl: f64,
+    pub n: i32,
+}
+
+/// `sunAt(site, month, day, solarHour, { tz, year })`: the sun in the site's frame; None when altitude ≤ 0.
+pub fn sun_at(site: &PvSite, month: i32, day: i32, solar_hour: f64, tz: Option<f64>, year: i32) -> Option<SunAt> {
+    let tz_v = tz.unwrap_or_else(|| round(site.lon / 15.0));
+    let clock = solar_to_clock(site.lat, site.lon, month, day, solar_hour, Some(tz_v));
+    let s = pv_sun_position(month, day, clock, site.lat, site.lon, tz_v, year);
+    if !(s.altitude > 0.0) {
+        return None;
+    }
+    let f = frame_of_site(site);
+    let dir = [f.east[0] * s.dir[0] + f.north[0] * s.dir[1], f.east[1] * s.dir[0] + f.north[1] * s.dir[1], s.dir[2]];
+    Some(SunAt { alt: s.altitude, az: s.azimuth, dir, cos_z: s.dir[2], omega: 15.0 * (solar_hour - 12.0), decl: s.declination, n: day_of_year(month, day, year) })
+}
+
+/// `dailyExtraterrestrial(lat, n)`: daily extraterrestrial radiation on a horizontal plane, kWh/m²/day (D&B eq. 1.10.3).
+pub fn daily_extraterrestrial(lat: f64, n: f64) -> f64 {
+    let phi = lat * RAD;
+    let dec = 23.45 * (2.0 * std::f64::consts::PI * (284.0 + n) / 365.0).sin() * RAD;
+    let ws = (-phi.tan() * dec.tan()).clamp(-1.0, 1.0).acos();
+    let gon = GSC * (1.0 + 0.033 * (2.0 * std::f64::consts::PI * n / 365.0).cos());
+    24.0 / std::f64::consts::PI * gon / 1000.0 * (phi.cos() * dec.cos() * ws.sin() + ws * phi.sin() * dec.sin())
+}
+
+/// `monthlyDiffuseFraction(kt, wsDeg)`: Hd/H for a month's mean clearness index (Erbs et al. 1982, monthly form).
+pub fn monthly_diffuse_fraction(kt: f64, ws_deg: f64) -> f64 {
+    if ws_deg <= 81.4 {
+        1.391 - 3.56 * kt + 4.189 * kt.powi(2) - 2.137 * kt.powi(3)
+    } else {
+        1.311 - 3.022 * kt + 3.427 * kt.powi(2) - 1.821 * kt.powi(3)
+    }
+}
+
+/// Collares-Pereira & Rabl's share of the day's total falling in an hour centred on hour angle `omega_deg`:
+/// `(rt, rd)` (total, diffuse).
+fn cpr(omega_deg: f64, ws_deg: f64) -> (f64, f64) {
+    let w = omega_deg * RAD;
+    let ws = ws_deg * RAD;
+    let den = ws.sin() - ws * ws.cos();
+    if !(den > 1e-9) {
+        return (0.0, 0.0);
+    }
+    let a = 0.409 + 0.5016 * (ws - 60.0 * RAD).sin();
+    let b = 0.6609 - 0.4767 * (ws - 60.0 * RAD).sin();
+    let top = w.cos() - ws.cos();
+    if top <= 0.0 {
+        return (0.0, 0.0);
+    }
+    (max(0.0, std::f64::consts::PI / 24.0 * (a + b * w.cos()) * top / den), std::f64::consts::PI / 24.0 * top / den)
+}
+
+/// One hour of a month's representative day: its solar hour, the sun (None when down), GHI / DHI / DNI (W/m²).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PvHour {
+    pub h: i32,
+    pub sun: Option<SunAt>,
+    pub ghi: f64,
+    pub dhi: f64,
+    pub dni: f64,
+}
+
+/// A month's representative day: its hours, GHI total (kWh/m²) and the notes / problems.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DayIrradiance {
+    pub month: i32,
+    pub day: i32,
+    pub hours: Vec<PvHour>,
+    pub ghi_kwh: f64,
+    pub notes: Vec<Value>,
+    pub problems: Vec<Value>,
+}
+
+/// The sky input of `dayIrradiance`: the clear-sky Hottel mode (with optional factor / climate / altitude) or the
+/// person's monthly means (kWh/m²/day).
+#[derive(Clone, Debug)]
+pub enum Sky {
+    Clear { factor: Option<f64>, climate: Option<String>, altitude_km: Option<f64> },
+    Monthly { ghi: Vec<f64> },
+}
+
+impl Default for Sky {
+    fn default() -> Self {
+        Sky::Clear { factor: None, climate: None, altitude_km: None }
+    }
+}
+
+impl Sky {
+    /// `sky.mode`: `monthly` or `clear`.
+    pub fn mode(&self) -> &'static str {
+        match self {
+            Sky::Monthly { .. } => "monthly",
+            Sky::Clear { .. } => "clear",
+        }
+    }
+}
+
+/// The sky from JSON (`{ mode: 'monthly', ghi: [12] }` else the clear mode with `factor`, `climate`, `altitudeKm`).
+pub fn sky_of(v: Option<&Value>) -> Sky {
+    let Some(o) = v.filter(|x| x.is_object()) else { return Sky::default() };
+    if o.get("mode").and_then(Value::as_str) == Some("monthly") {
+        let ghi = crate::js::arr(o.get("ghi")).iter().map(to_number).collect();
+        Sky::Monthly { ghi }
+    } else {
+        Sky::Clear {
+            factor: o.get("factor").and_then(Value::as_f64).filter(|v| v.is_finite()),
+            climate: o.get("climate").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string),
+            altitude_km: o.get("altitudeKm").filter(|x| !x.is_null()).map(to_number),
+        }
+    }
+}
+
+/// The Hottel clear sky: `(gon, tau_b, gbn, gbh, gdh)` (W/m²).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ClearSky {
+    pub gon: f64,
+    pub tau_b: f64,
+    pub gbn: f64,
+    pub gbh: f64,
+    pub gdh: f64,
+}
+
+const CLIMATES: [(&str, [f64; 3]); 4] =
+    [("tropical", [0.95, 0.98, 1.02]), ("midlat-summer", [0.97, 0.99, 1.02]), ("subarctic-summer", [0.99, 0.99, 1.01]), ("midlat-winter", [1.03, 1.01, 1.0])];
+
+/// `climateFor(lat, month)`: the climate factors that fit the date and hemisphere.
+pub fn climate_for(lat: f64, month: f64) -> &'static str {
+    if lat.abs() < 23.5 {
+        "tropical"
+    } else if (lat >= 0.0) == (month >= 4.0 && month <= 9.0) {
+        "midlat-summer"
+    } else {
+        "midlat-winter"
+    }
+}
+
+/// `clearSky(n, cosZ, { altitudeKm, climate })`: the Hottel clear sky, with `altitudeKm` clamped to 0..2.5.
+pub fn clear_sky(n: f64, cos_z: f64, altitude_km: f64, climate: &str) -> ClearSky {
+    let a = max(0.0, min(2.5, altitude_km));
+    let [r0, r1, rk] = CLIMATES.iter().find(|(k, _)| *k == climate).map_or([0.97, 0.99, 1.02], |(_, v)| *v);
+    let a0 = r0 * (0.4237 - 0.00821 * (6.0 - a).powi(2));
+    let a1 = r1 * (0.5055 + 0.00595 * (6.5 - a).powi(2));
+    let k = rk * (0.2711 + 0.01858 * (2.5 - a).powi(2));
+    let gon = GSC * (1.0 + 0.033 * (2.0 * std::f64::consts::PI * n / 365.0).cos());
+    if !(cos_z > 0.0) {
+        return ClearSky { gon, tau_b: 0.0, gbn: 0.0, gbh: 0.0, gdh: 0.0 };
+    }
+    let tau_b = a0 + a1 * (-k / cos_z).exp();
+    let tau_d = 0.271 - 0.294 * tau_b;
+    ClearSky { gon, tau_b, gbn: gon * tau_b, gbh: gon * tau_b * cos_z, gdh: gon * cos_z * tau_d }
+}
+
+/// `dayIrradiance(site, month, sky, { tz })`: the irradiance each hour of a month's representative day (solar-time hours
+/// 0…23, each at its middle), W/m². `problems` lists typed numbers that cannot be real.
+pub fn day_irradiance(site: &PvSite, month: i32, sky: &Sky, tz: Option<f64>) -> DayIrradiance {
+    let idx = (month - 1).clamp(0, 11) as usize;
+    let (_, day) = KLEIN_DAYS[idx];
+    let n = day_of_year(month, day, 2026);
+    let tz_v = tz.unwrap_or_else(|| round(site.lon / 15.0));
+    let mut hours: Vec<PvHour> = (0..24)
+        .map(|h| PvHour { h, sun: sun_at(site, month, day, f64::from(h) + 0.5, Some(tz_v), 2026), ghi: 0.0, dhi: 0.0, dni: 0.0 })
+        .collect();
+    let mut notes: Vec<Value> = Vec::new();
+    let mut problems: Vec<Value> = Vec::new();
+    match sky {
+        Sky::Monthly { ghi } => {
+            let h_opt = ghi.get(idx).copied();
+            let h = h_opt.unwrap_or(f64::NAN);
+            if !(h >= 0.0) || h > 12.0 {
+                let p = match h_opt {
+                    Some(v) => json!({ "code": "sky.range", "month": month, "value": jnum(v) }),
+                    None => json!({ "code": "sky.range", "month": month }),
+                };
+                problems.push(p);
+                return DayIrradiance { month, day, hours, ghi_kwh: 0.0, notes, problems };
+            }
+            let up: Vec<usize> = hours.iter().enumerate().filter(|(_, x)| x.sun.is_some()).map(|(i, _)| i).collect();
+            if up.is_empty() || h == 0.0 {
+                return DayIrradiance { month, day, hours, ghi_kwh: 0.0, notes, problems };
+            }
+            let phi = site.lat * RAD;
+            let dec = hours.get(up[0]).and_then(|x| x.sun).map_or(0.0, |s| s.decl) * RAD;
+            let ws_deg = (-phi.tan() * dec.tan()).clamp(-1.0, 1.0).acos() / RAD;
+            let h0 = daily_extraterrestrial(site.lat, f64::from(n));
+            let kt = h / h0;
+            if kt > 0.85 {
+                problems.push(json!({ "code": "sky.kt", "month": month, "kt": jnum(round(kt * 100.0) / 100.0) }));
+            }
+            let fd = monthly_diffuse_fraction(min(kt, 0.85), ws_deg).clamp(0.05, 1.0);
+            let hd = fd * h;
+            let mut parts: Vec<(f64, f64)> = Vec::new();
+            let (mut st, mut sd) = (0.0, 0.0);
+            for &i in &up {
+                let omega = hours.get(i).and_then(|x| x.sun).map_or(0.0, |s| s.omega);
+                let c = cpr(omega, ws_deg);
+                st += c.0;
+                sd += c.1;
+                parts.push(c);
+            }
+            for (j, &i) in up.iter().enumerate() {
+                let (rt, rd) = parts.get(j).copied().unwrap_or((0.0, 0.0));
+                let inten = if st > 0.0 { h * rt / st } else { 0.0 };
+                let diff = if sd > 0.0 { min(inten, hd * rd / sd) } else { 0.0 };
+                if let Some(x) = hours.get_mut(i) {
+                    x.ghi = inten * 1000.0;
+                    x.dhi = diff * 1000.0;
+                    let cos_z = x.sun.map_or(0.0, |s| s.cos_z);
+                    x.dni = if cos_z > 0.05 {
+                        min((x.ghi - x.dhi) / cos_z, 0.8 * GSC * (1.0 + 0.033 * (2.0 * std::f64::consts::PI * f64::from(n) / 365.0).cos()))
+                    } else {
+                        0.0
+                    };
+                }
+            }
+            notes.push(json!({ "key": "pv.sky.spread", "vars": { "month": month } }));
+        }
+        Sky::Clear { factor, climate, altitude_km } => {
+            let f = if factor.is_some_and(f64::is_finite) { factor.unwrap_or(1.0) } else { 1.0 };
+            let cl = climate.clone().unwrap_or_else(|| climate_for(site.lat, f64::from(month)).to_string());
+            let alt_km = altitude_km.unwrap_or_else(|| site.elevation.unwrap_or(0.0) / 1000.0);
+            for x in &mut hours {
+                let Some(sun) = x.sun else { continue };
+                let c = clear_sky(f64::from(n), sun.cos_z, alt_km, &cl);
+                x.dni = c.gbn * f;
+                x.dhi = c.gdh * f;
+                x.ghi = c.gbh * f + c.gdh * f;
+            }
+            notes.push(json!({ "key": "pv.note.clear" }));
+        }
+    }
+    let ghi_kwh = hours.iter().map(|x| x.ghi).sum::<f64>() / 1000.0;
+    DayIrradiance { month, day, hours, ghi_kwh, notes, problems }
+}
+
+/// The light on a plane in an hour (W/m²): `{ beam, beam_iam, sky, ground, total, total_no_iam, cos_i, iam }`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Poa {
+    pub beam: f64,
+    pub beam_iam: f64,
+    pub sky: f64,
+    pub ground: f64,
+    pub total: f64,
+    pub total_no_iam: f64,
+    pub cos_i: f64,
+    pub iam: f64,
+}
+
+/// `poa(irr, normal, { albedo, b0 })`: Liu & Jordan isotropic sky with the ASHRAE incidence-angle modifier.
+pub fn poa(irr: &PvHour, normal: [f64; 3], albedo: f64, b0: f64) -> Poa {
+    let Some(s) = irr.sun else {
+        return Poa { beam: 0.0, beam_iam: 0.0, sky: 0.0, ground: 0.0, total: 0.0, total_no_iam: 0.0, cos_i: 0.0, iam: 0.0 };
+    };
+    let cos_i = s.dir[0] * normal[0] + s.dir[1] * normal[1] + s.dir[2] * normal[2];
+    let cos_b = normal[2];
+    let iam = if cos_i > 0.0 { max(0.0, 1.0 - b0 * (1.0 / cos_i - 1.0)) } else { 0.0 };
+    let beam_raw = if cos_i > 0.0 { irr.dni * cos_i } else { 0.0 };
+    let sky = irr.dhi * (1.0 + cos_b) / 2.0;
+    let ground = irr.ghi * albedo * (1.0 - cos_b) / 2.0;
+    Poa {
+        beam: beam_raw,
+        beam_iam: beam_raw * iam,
+        sky,
+        ground,
+        total: beam_raw * iam + sky + ground,
+        total_no_iam: beam_raw + sky + ground,
+        cos_i: max(0.0, cos_i),
+        iam,
+    }
 }

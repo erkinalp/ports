@@ -3599,6 +3599,16 @@ baseline is listed here.
   observer has no ground; `units` default ft, `radius` 1000, `step` 10, `observer` 1.5) and `table_rows(plan)` (the CSV
   rows: id, one-based column, x, y, z0, pileMax, slopeDeg); 1 more test (`apps/civilcraft/civil/tests/solar.rs`). Open:
   `yieldGround` (needs `pv-yield` / `pv-shade`), `crsSite` and `groundOf` / `planArray`, the named-zone lookup.
+- **PV sun, sky and hour light (FP14.civilcraft.94).** `cc_civil::pv` gains the rest of pv-sun.js and the clear-sky
+  declarations of daylight-bim-sky.js: `KLEIN_DAYS` / `DAYS_IN_MONTH` / `GSC`, `PvSite` and `pv_site`, `sun_at` (the sun at
+  a solar hour in the site's frame, None when down), `daily_extraterrestrial`, `monthly_diffuse_fraction`, `climate_for`,
+  `clear_sky` (Hottel with the climate factors and the altitude clamp), `Sky` / `sky_of` (the clear mode with factor /
+  climate / altitude or the monthly means), `day_irradiance` (the 24 mid-hour values of each month's representative day,
+  the monthly means spread by Collares-Pereira & Rabl and split by Erbs and scaled to the typed day, the sky.range /
+  sky.kt problems and the notes) and `poa` (beam with the ASHRAE incidence-angle modifier, isotropic sky and ground);
+  1 more test (`apps/civilcraft/civil/tests/pv.rs`). Open: pv-yield.js (`yieldOf`, `DEFAULT_LOSSES`, `cellTemperature`,
+  `moduleDc`, `skyYear`, `sunGridOf`), pv-shade.js (`obstructions`, `tableTris`, `samplePoints`, `shadeGrid`,
+  `beamLoss`), then `yieldGround`, `crsSite` and `groundOf` / `planArray`, the named-zone lookup.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
