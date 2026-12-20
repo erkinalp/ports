@@ -3734,6 +3734,18 @@ baseline is listed here.
   (`apps/civilcraft/civil/tests/cloud_types.rs`). Open: `pointcloud.js` (sniffing, info cards, text columns, loading,
   colouring, plan grid, screen picking, summary), `e57.js`, `point-table.js`, `point-groups.js`, `point-create.js`,
   `design-points.js`.
+- **Point groups model (FP14.civilcraft.108).** New `cc_civil::point_groups` ports the pure part of point-groups.js:
+  `MAX_GROUPS` (500), `parse_ranges` / `ranges_text` ("1-100, 205", the error token, 15-digit numbers, the 5000 cap),
+  `clean_rules` (code / raw / numbers kept only when every range parses / source any-survey-design / zMin-zMax), 
+  `clean_group` (a `pg<digits>` id or null, the 120-char trimmed name or the catalog default `pg.name.default`, show
+  unless false, deduped 40-char include / exclude lists), `clean_groups` (no duplicate ids, up to 500), `has_rules`,
+  `is_design` / `point_source`, `matcher` (exclude wins, then include, then the code / raw wildcards case-blind, the
+  source, the whole-number ranges, the z bounds, the caches kept per description), `by_number` (numeric, else the
+  numeric locale order), `members`, `member_names` and `group_count`; 1 more test
+  (`apps/civilcraft/civil/tests/point_groups.rs`: the ranges and texts, the rule and group cleaners, the 14 matching
+  groups over a mixed table, the numeric names). Open: `add_group` / `update_group` / `delete_group` / `rename_group` /
+  `bulk_edit` / `report_rows` / `report_csv` / `pnezd_csv` / `visible_table` (need the project model and points.js
+  writePoints), `design-points.js`.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

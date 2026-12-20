@@ -75,6 +75,7 @@ pub mod pipes;
 pub mod platform;
 pub mod point_controls;
 pub mod point_edit;
+pub mod point_groups;
 pub mod points;
 pub mod predicates;
 pub mod profile;

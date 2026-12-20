@@ -4152,6 +4152,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Point groups model** (`FP14.civilcraft.108`): new `cc_civil::point_groups` — `MAX_GROUPS`, `parse_ranges`, `ranges_text`, `clean_rules`, `clean_group`, `clean_groups`, `has_rules`, `is_design` / `point_source`, `matcher`, `by_number`, `members`, `member_names` and `group_count` (point-groups.js); 1 more test (`point_groups.rs`).
 - **Point cloud file types** (`FP14.civilcraft.107`): new `cc_civil::cloud_types` — `CLOUD_READ`, `cloud_native`, `cloud_accept`, `cloud_signature`, `native_cloud` and `is_cloud_file` (cloud-types.js); 1 more test (`cloud_types.rs`).
 - **Parking record cleaners** (`FP14.civilcraft.106`): new `cc_civil::parking_apply` — `MAX_LOTS`, `clean_opts` and `clean_parking` (parking-apply.js); 1 more test (`parking_apply.rs`).
 - **Parking scene items and schedule** (`FP14.civilcraft.105`): `cc_civil::parking` gains `layer_defs`, `scene_items`, `schedule_rows` and `schedule_csv`; 1 more test (`parking.rs`).
