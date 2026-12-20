@@ -4495,6 +4495,10 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Offcut stock** (FP14.partcraft.91): `cc_part::nest` starts nest.js with `flatten`, `loop_area` and `region_area`;
+  `cc_part::nest_stock` starts nest-stock.js with `new_stock`, `stock_id` and `clean_stock`; `read_assembly` reads `stock`
+  (out of the verbatim list) and `part::read_part` reads it before `laser`; compared with the JS under Node in 4 hashed
+  cases (`tests/asm_stock_oracle.mjs`) plus a reader test; 2 tests.
 - **Stack-up CSV** (FP14.partcraft.90): `cc_part::stackup` gains `csv` and `csv_vector` with the RFC 4180 cell guard,
   `f4` formatting, the CSV catalog texts, the instance-name callback and the per-direction blocks, completing stackup.js;
   compared with the JS under Node in 6 hashed cases (`tests/asm_stackup_csv_oracle.mjs`); 1 test.

@@ -1249,9 +1249,9 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
     if !hss.is_empty() {
         jv::set(&mut asm, "holeSets", Value::Array(hss));
     }
-    // The 0.12–0.14 blocks whose own readers are not ported yet (stock, drawing):
+    // The 0.12–0.14 blocks whose own readers are not ported yet (drawing):
     // kept verbatim so a save keeps them; their checking and the behaviours that use them stay open.
-    for k in ["stock", "drawing"] {
+    for k in ["drawing"] {
         if let Some(v) = j.get(k).filter(|v| !v.is_null() && jv::truthy(Some(v))) {
             jv::set(&mut asm, k, v.clone());
         }
@@ -1268,6 +1268,12 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
     let su = crate::stackup::read_stackups(j.get("stackups"), &inst_list);
     if !su.is_empty() {
         jv::set(&mut asm, "stackups", Value::Array(su));
+    }
+    if !jv::nullish(j.get("stock")) {
+        let st = crate::nest_stock::clean_stock(j.get("stock"));
+        if !jv::arr(st.get("items")).is_empty() {
+            jv::set(&mut asm, "stock", st);
+        }
     }
     if j.get("codeTemplates").is_some_and(Value::is_array) {
         let ct = crate::code_template::read_templates(j.get("codeTemplates"));
@@ -1604,5 +1610,36 @@ mod tests {
         assert!(back2.get("notes").is_none());
         // the trace names i9, so the sequence starts above 9
         assert!(jv::n(&back, "seq") >= 10.0);
+    }
+    #[test]
+    fn stock_reads_in_assembly_and_part() {
+        let loops = serde_json::json!([[{"x": 0, "y": 0}, {"x": 10, "y": 0}, {"x": 10, "y": 10}, {"x": 0, "y": 10}]]);
+        let good = serde_json::json!({"number": 7, "material": "Ply", "thickness": 18, "loops": loops, "created": "2026-12-07",
+            "source": {"job": "J", "sheet": 1}, "status": "available", "usedIn": "Bin", "note": "n"});
+        let bad = serde_json::json!({"number": 8, "loops": [[{"x": 0, "y": 0}, {"x": 1, "y": 0}]]});
+        let stock = serde_json::json!({"format": "cadcraft-stock", "version": 1, "next": 1, "items": [good, bad]});
+        let stock_bad = serde_json::json!({"format": "cadcraft-stock", "version": 1, "next": 1, "items": [bad]});
+        let pt = part::new_part("A");
+        let mut a = new_assembly("P");
+        insert_part(&mut a, Some(&pt), None, None).expect("inserted");
+        jv::set(&mut a, "stock", stock.clone());
+        let back = read_assembly(&Value::String(to_json(&a))).expect("reads");
+        assert_eq!(back.pointer("/stock/items/0/id"), Some(&serde_json::json!("R-0007")));
+        assert_eq!(back.pointer("/stock/items/0/source/parent"), None);
+        assert_eq!(jv::arr(back.pointer("/stock/items")).len(), 1);
+        let mut a2 = new_assembly("P");
+        insert_part(&mut a2, Some(&pt), None, None).expect("inserted");
+        jv::set(&mut a2, "stock", stock_bad.clone());
+        let back2 = read_assembly(&Value::String(to_json(&a2))).expect("reads");
+        assert!(back2.get("stock").is_none());
+        let mut raw = serde_json::json!({"format": crate::part::FORMAT, "version": 2, "name": "P", "features": []});
+        jv::set(&mut raw, "stock", stock);
+        let p = crate::part::read_part(&raw).expect("reads");
+        assert_eq!(p.pointer("/stock/items/0/id"), Some(&serde_json::json!("R-0007")));
+        assert_eq!(jv::arr(p.pointer("/stock/items")).len(), 1);
+        let mut raw2 = serde_json::json!({"format": crate::part::FORMAT, "version": 2, "name": "P", "features": []});
+        jv::set(&mut raw2, "stock", stock_bad);
+        let p2 = crate::part::read_part(&raw2).expect("reads");
+        assert!(p2.get("stock").is_none());
     }
 }

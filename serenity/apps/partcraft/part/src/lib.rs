@@ -99,6 +99,8 @@ pub mod meshfaces;
 pub mod motion_trace_read;
 pub mod my_objects;
 pub mod named_views;
+pub mod nest;
+pub mod nest_stock;
 pub mod omap;
 pub mod params;
 pub mod params_part;

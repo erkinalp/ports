@@ -3696,7 +3696,8 @@ baseline is listed here.
   before bodyInfo, as `part.js` does) and `laser` through `laser::clean_job` (before rollback), each written only when
   non-empty after cleaning; tested in `part::tests::part_reader_reads_code_templates_and_laser` (good and all-invalid
   blocks). Other `part.js` file blocks still not read by `part::read_part` (`props`, `mate`, `stdPart`, `codePart`,
-  `addonBodies` / `addonData`, `refpics`, `fileColours`, `exportVisibleOnly`, `folders`, `expects`, `link`, `stock`); the
+  `addonBodies` / `addonData`, `refpics`, `fileColours`, `exportVisibleOnly`, `folders`, `expects`, `link` — `stock` is now
+  read); the
   relative read order of the existing optional keys also still differs in places from `part.js`. 1 test; 163 cc-part
   tests. FP14.partcraft.84: `cc_part::laser` now covers the rest of `laser-model.js` — `job_for` (`jobFor`), `s_value`
   (`sValue`, with the controller forms' `sRange`: smoothie's thousandths, the machine's own `sMax` else), `rotary_scale`
@@ -3765,7 +3766,18 @@ baseline is listed here.
   / `stack.out.gap` catalog texts, the default and given instance-name callback, the BOM and CRLF endings, and the vector
   rows with each link's raw direction, swing half range `(up − lo) / 2` and per-direction WC / RSS blocks. Checked against
   the JS under Node by `tests/asm_stackup_csv_oracle.mjs` (6 FNV-1a hashes: csv, csvCustom, vector, vectorCustom,
-  vectorGap, csvEmpty); 1 test; 170 cc-part tests. Open:
+  vectorGap, csvEmpty); 1 test; 170 cc-part tests. FP14.partcraft.91: `cc_part::nest` starts `nest.js` with the geometry
+  helpers `flatten` (arcs as chords by sag, the centre and step count), `loop_area` (bulges exact) and `region_area`
+  (outline less holes); `cc_part::nest_stock` starts `nest/nest-stock.js` with `STOCK_FORMAT`, `STOCK_VERSION`, `STATUSES`,
+  the limits (20000 items, 40 loops, 20000 points, 80 text), `new_stock`, `stock_id` (`R-` and four-digit padding) and
+  `clean_stock` (the stock format check; unique integer numbers 1…9999999; loops cleaned with the JS `Number` rule
+  accepting numeric strings and null as 0, bulge default 0 within ±1e3, 3…20000 points; region area > 0; the outline's
+  box from `flatten` with sag 1e-3 and the loops moved to the lower left origin; material / thickness / created /
+  source job, sheet floor, parent integer / status whitelist / usedIn / note; `next = max(max + 1, floor(next or 1))`).
+  Wired into `read_assembly` (`stock` read when its items are non-empty, out of the verbatim list — only `drawing` stays
+  verbatim) and `part::read_part` (`stock` before `laser`), tested in `asm::tests::stock_reads_in_assembly_and_part` and
+  `nest_stock::tests::stock_matches_the_js_under_node`; checked against the JS under Node by `tests/asm_stock_oracle.mjs`
+  (4 FNV-1a hashes: consts, flatten 9 cases, areas 9, stock 17 cases); 2 tests; 172 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

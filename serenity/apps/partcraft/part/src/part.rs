@@ -1048,6 +1048,12 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
             jv::set(&mut part, "notes", Value::Array(nl));
         }
     }
+    if !jv::nullish(j.get("stock")) {
+        let st = crate::nest_stock::clean_stock(j.get("stock"));
+        if !jv::arr(st.get("items")).is_empty() {
+            jv::set(&mut part, "stock", st);
+        }
+    }
     if !jv::nullish(j.get("laser")) {
         let lj = crate::laser::clean_job(j.get("laser"));
         if !jv::arr(lj.get("layers")).is_empty() {
