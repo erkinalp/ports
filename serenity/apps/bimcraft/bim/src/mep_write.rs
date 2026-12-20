@@ -24,7 +24,9 @@ use crate::draw::writer::{W, round_d, round6};
 use crate::mep_equipment::{DUCT_SYSTEMS, PIPE_SYSTEMS, system_type};
 use crate::mep_inline::inline_of;
 use crate::mep_layout::{LayRun, LayoutPart, PortPoint};
-use crate::mep_model::{OEM_KIND, RUN_PSET, Run, RunValve, Section, carrier_of, read_runs, relabel, section_of, system_label, write_def};
+use crate::mep_model::{
+    Instrument, OEM_KIND, RUN_PSET, Run, RunEnd, RunValve, Section, carrier_of, read_runs, relabel, section_of, system_label, write_def,
+};
 use crate::mep_oem::{Family, OemRegistry, place_inline};
 use crate::pipe_specs::{PipeSpec, SpecRegistry};
 use crate::wapi::{JV, P};
@@ -1781,7 +1783,7 @@ fn valves_from_json(values: &[J]) -> Vec<RunValve> {
         let Some(o) = v.as_object() else { continue };
         let Some(s) = o.get("s").and_then(J::as_f64).filter(|x| x.is_finite()) else { continue };
         let Some(kind) = o.get("kind").and_then(J::as_str) else { continue };
-        let fam = o.get("fam").and_then(J::as_str).map(|f| crate::js::slice16(f, 40));
+        let fam = o.get("fam").and_then(J::as_str).map(str::to_string);
         let kpa = o.get("kpa").and_then(|k| k.as_f64().or_else(|| k.as_str().map(crate::js::str_num))).filter(|k| *k > 0.0);
         out.push(RunValve { s, kind: kind.to_string(), fam, kpa });
     }
@@ -1867,9 +1869,21 @@ pub fn regen_mep(
     oems: Option<&OemRegistry>,
     obstacles: &[crate::mep_route::Box3],
 ) -> R<usize> {
-    let mut runs: Vec<Run> = read_runs(w)?.into_iter().filter(|r| r.storey == Some(storey)).collect();
+    regen_mep_opt(w, ctx, Some(storey), reg, oems, obstacles)
+}
+
+/// `regenMep` for a storey that may not be known (`r.storey`): the runs and equipment whose storey is `storey`.
+pub fn regen_mep_opt(
+    w: &mut W,
+    ctx: &mut WriteCtx,
+    storey: Option<Id>,
+    reg: Option<&SpecRegistry>,
+    oems: Option<&OemRegistry>,
+    obstacles: &[crate::mep_route::Box3],
+) -> R<usize> {
+    let mut runs: Vec<Run> = read_runs(w)?.into_iter().filter(|r| r.storey == storey).collect();
     let eqs: Vec<crate::mep_equipment::ReadEquipment> =
-        crate::mep_equipment::read_equipment_ifc(w)?.into_iter().filter(|e| e.storey == Some(storey)).collect();
+        crate::mep_equipment::read_equipment_ifc(w)?.into_iter().filter(|e| e.storey == storey).collect();
     let mut eq_ports: BTreeMap<String, crate::mep_equipment::PlacedPort> = BTreeMap::new();
     for e in &eqs {
         if let Ok(ps) = crate::mep_equipment::ports_at(&e.kind, &e.values, e.x, e.y, e.z, e.rot) {
@@ -2006,7 +2020,7 @@ pub fn regen_mep(
                         relabel(w, next.id, &next, reg)?;
                     } else {
                         next.guid = String::new();
-                        make_run_element(w, storey, &mut next, reg)?;
+                        make_run_element(w, storey.unwrap_or(0.0), &mut next, reg)?;
                     }
                 }
                 if !plan.drop.is_empty() {
@@ -2018,7 +2032,7 @@ pub fn regen_mep(
                     all.extend(ports_of_parts(w, &gone)?);
                     w.drop_product(&all)?;
                 }
-                runs = read_runs(w)?.into_iter().filter(|r| r.storey == Some(storey)).collect();
+                runs = read_runs(w)?.into_iter().filter(|r| r.storey == storey).collect();
                 let src = plan.items.iter().find_map(|i| i.ends[0].as_ref());
                 let tag = src.and_then(|s| eqs.iter().find(|e| e.guid == s.eq)).map(|e| e.tag.clone()).unwrap_or_default();
                 push_note(serde_json::json!({"key": "mep.move.rerouted", "fill": {"n": items.len(), "tag": tag}}));
@@ -2068,16 +2082,346 @@ pub fn regen_mep(
     let mut fresh: Vec<MadePort> = Vec::new();
     let n = if !runs.is_empty() {
         let mut prs: Vec<PlannedRun> = runs.iter().map(|r| plan_run(r, reg)).collect();
-        write_changed(w, ctx, storey, &mut prs, &mut fresh, reg, oems)?
+        write_changed(w, ctx, storey.unwrap_or(0.0), &mut prs, &mut fresh, reg, oems)?
     } else {
         crate::mep_systems::drop_empty_systems(w)?;
         0
     };
-    connect_ports(w, Some(storey), &runs, &eqs, &fresh, reg)?;
+    connect_ports(w, storey, &runs, &eqs, &fresh, reg)?;
     if !runs.is_empty() {
         crate::mep_systems::drop_empty_systems(w)?;
     }
     Ok(n)
+}
+
+fn jstr(o: &serde_json::Map<String, J>, k: &str) -> Option<String> {
+    o.get(k).and_then(J::as_str).map(str::to_string)
+}
+fn jnum_of(o: &serde_json::Map<String, J>, k: &str) -> Option<f64> {
+    o.get(k).and_then(|v| v.as_f64().or_else(|| v.as_str().map(crate::js::str_num)))
+}
+fn jnum_val(v: &J) -> Option<f64> {
+    v.as_f64().or_else(|| v.as_str().map(crate::js::str_num))
+}
+fn jpoints(o: &serde_json::Map<String, J>, k: &str) -> Option<Vec<[f64; 3]>> {
+    let a = o.get(k)?.as_array()?;
+    Some(
+        a.iter()
+            .map(|q| {
+                let c = q.as_array().cloned().unwrap_or_default();
+                let g = |i: usize| c.get(i).and_then(jnum_val);
+                let x = g(0).unwrap_or(f64::NAN);
+                let y = g(1).unwrap_or(f64::NAN);
+                let z = g(2).unwrap_or(0.0);
+                [if x.is_finite() { x } else { 0.0 }, if y.is_finite() { y } else { 0.0 }, if z.is_finite() && z != 0.0 { z } else { 0.0 }]
+            })
+            .collect(),
+    )
+}
+fn ends_from_json(v: Option<&J>) -> Option<[Option<RunEnd>; 2]> {
+    let a = v?.as_array()?;
+    let one = |q: Option<&J>| -> Option<RunEnd> {
+        let o = q?.as_object()?;
+        Some(RunEnd { eq: o.get("eq")?.as_str()?.to_string(), port: o.get("port")?.as_str()?.to_string() })
+    };
+    Some([one(a.first()), one(a.get(1))])
+}
+fn instruments_from_json(a: &[J]) -> Vec<Instrument> {
+    let mut out: Vec<Instrument> = Vec::new();
+    for x in a {
+        let Some(o) = x.as_object() else { continue };
+        let s = o.get("s").and_then(jnum_val).unwrap_or(0.0);
+        out.push(Instrument {
+            s: if s.is_finite() { s } else { 0.0 },
+            tag: jstr(o, "tag").unwrap_or_default(),
+            kind: jstr(o, "kind").unwrap_or_default(),
+            loc: jstr(o, "loc").unwrap_or_default(),
+        });
+    }
+    out
+}
+
+/// `{ ...r, ...ch }`: the run fields present in a `changeRun`'s changes (or a run spec read over defaults).
+pub fn apply_run_json(r: &mut Run, ch: &J) {
+    let Some(o) = ch.as_object() else { return };
+    if let Some(s) = jstr(o, "guid") {
+        r.guid = s;
+    }
+    if let Some(s) = jstr(o, "kind") {
+        r.kind = s;
+    }
+    if let Some(s) = jstr(o, "system") {
+        r.system = s;
+    }
+    if let Some(s) = jstr(o, "mat") {
+        r.mat = s;
+    }
+    if let Some(s) = jstr(o, "cls") {
+        r.cls = s;
+    }
+    if let Some(s) = jstr(o, "size") {
+        r.size = s;
+    }
+    if let Some(s) = jstr(o, "shape") {
+        r.shape = s;
+    }
+    if let Some(b) = o.get("flex").and_then(J::as_bool) {
+        r.flex = b;
+    }
+    if let Some(n) = jnum_of(o, "w") {
+        r.w = if n.is_finite() { n } else { 0.0 };
+    }
+    if let Some(n) = jnum_of(o, "h") {
+        r.h = if n.is_finite() { n } else { 0.0 };
+    }
+    if let Some(n) = jnum_of(o, "slope") {
+        r.slope = if n.is_finite() { n } else { 0.0 };
+    }
+    if let Some(n) = jnum_of(o, "flow") {
+        r.flow = if n.is_finite() { n } else { 0.0 };
+    }
+    if let Some(s) = jstr(o, "role") {
+        r.role = s;
+    }
+    if let Some(v) = o.get("junction") {
+        r.junction = v.as_str().filter(|s| !s.is_empty()).map(str::to_string);
+    }
+    if let Some(pts) = jpoints(o, "points") {
+        r.points = pts;
+    }
+    if let Some(a) = o.get("valves").and_then(J::as_array) {
+        r.valves = valves_from_json(a);
+    }
+    if let Some(e) = ends_from_json(o.get("ends")) {
+        r.ends = e;
+    }
+    if let Some(a) = o.get("instruments").and_then(J::as_array) {
+        r.instruments = instruments_from_json(a);
+    }
+    if let Some(b) = o.get("instrumentsSet").and_then(J::as_bool) {
+        r.instruments_set = b;
+    }
+    if let Some(n) = jnum_of(o, "insulation") {
+        r.insulation = if n.is_finite() { n } else { 0.0 };
+    }
+    if let Some(n) = jnum_of(o, "spoolMax") {
+        r.spool_max = if n.is_finite() { n } else { 0.0 };
+    }
+    if let Some(s) = jstr(o, "line") {
+        r.line = s;
+    }
+    if let Some(s) = jstr(o, "openWhy") {
+        r.open_why = s;
+    }
+    if let Some(b) = o.get("openWhySet").and_then(J::as_bool) {
+        r.open_why_set = b;
+    }
+    if let Some(a) = o.get("fieldWelds").and_then(J::as_array) {
+        r.field_welds = a.iter().filter_map(jnum_val).filter(|x| x.is_finite()).collect();
+    }
+}
+
+/// A run built from its JSON spec (`placeRun`'s spec): the JS run object's fields over the defaults.
+pub fn run_from_json(v: &J) -> Run {
+    let empty = serde_json::Map::new();
+    let o = v.as_object().unwrap_or(&empty);
+    let mut r = default_run(jstr(o, "guid").as_deref().unwrap_or(""), jstr(o, "kind").as_deref().unwrap_or("pipe"));
+    if jstr(o, "system").is_none() {
+        r.system = if r.kind == "duct" { "supply".into() } else { "cw".into() };
+    }
+    apply_run_json(&mut r, v);
+    r
+}
+
+/// `placeRunIn(w, spec)`'s answer: the run's first part (or the assembly when it has none), the run's parts, the
+/// assembly made for it, and the run's GlobalId.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlaceRun {
+    pub id: Id,
+    pub ids: Vec<Id>,
+    pub created: Id,
+    pub guid: String,
+}
+
+/// `changeRun`'s answer: the run's first part (or the assembly when it has none) and the run's parts.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RunOpResult {
+    pub id: Id,
+    pub ids: Vec<Id>,
+}
+
+/// `placeRunIn(w, spec)`: a new run assembly for the spec (its storey by the spec's `storey` GlobalId — `model.err.nolevel`
+/// when unknown), then `regenMep` writes its parts. The spec's own `guid` keeps the assembly's GlobalId when given.
+pub fn place_run_in(w: &mut W, ctx: &mut WriteCtx, spec: &J, reg: Option<&SpecRegistry>, oems: Option<&OemRegistry>) -> R<PlaceRun> {
+    let mut s = run_from_json(spec);
+    let storey_guid = spec.get("storey").and_then(J::as_str).unwrap_or("").to_string();
+    let Some(storey) = w.by_guid(&storey_guid)? else { return Err(crate::api::JsErr("model.err.nolevel".into())) };
+    let created = make_run_element(w, storey, &mut s, reg)?;
+    let g = s.guid.clone();
+    regen_mep(w, ctx, storey, reg, oems, &[])?;
+    let runs = read_runs(w)?;
+    let ids = runs.iter().find(|x| x.guid == g).map(|x| x.parts.clone()).unwrap_or_else(|| vec![created]);
+    let id = ids.first().copied().unwrap_or(created);
+    Ok(PlaceRun { id, ids, created, guid: g })
+}
+
+/// `changeRun(guid, ch)`: the run's definition changed by `ch`, relabelled, then `regenMep` for its storey. Answers the
+/// run's parts after the change (the first part, or the run's element when it has none — `mep.err.none` when unknown).
+pub fn change_run(
+    w: &mut W,
+    ctx: &mut WriteCtx,
+    guid: &str,
+    ch: &J,
+    reg: Option<&SpecRegistry>,
+    oems: Option<&OemRegistry>,
+) -> R<RunOpResult> {
+    let Some(r) = read_runs(w)?.into_iter().find(|r| r.guid == guid) else { return Err(crate::api::JsErr("mep.err.none".into())) };
+    let mut next = r.clone();
+    apply_run_json(&mut next, ch);
+    write_def(w, r.id, &next, reg)?;
+    relabel(w, r.id, &next, reg)?;
+    regen_mep_opt(w, ctx, r.storey, reg, oems, &[])?;
+    let r2 = read_runs(w)?.into_iter().find(|x| x.guid == guid);
+    let ids = r2.as_ref().map(|x| x.parts.clone()).unwrap_or_default();
+    let id = ids.first().copied().unwrap_or(r.id);
+    Ok(RunOpResult { id, ids })
+}
+
+/// `removeRuns(guids)`: the runs (their elements, parts and the parts' ports) dropped, then `regenMep` for every storey
+/// they were on (dropping systems left empty).
+pub fn remove_runs(w: &mut W, ctx: &mut WriteCtx, guids: &[String], reg: Option<&SpecRegistry>, oems: Option<&OemRegistry>) -> R<()> {
+    let rs: Vec<Run> = read_runs(w)?.into_iter().filter(|r| guids.contains(&r.guid)).collect();
+    let mut storeys: Vec<Option<Id>> = Vec::new();
+    for r in &rs {
+        if !storeys.contains(&r.storey) {
+            storeys.push(r.storey);
+        }
+    }
+    let parts: Vec<Id> = rs.iter().flat_map(|r| r.parts.clone()).collect();
+    if !rs.is_empty() {
+        let mut all: Vec<Id> = rs.iter().map(|r| r.id).collect();
+        all.extend(parts.iter().copied());
+        all.extend(ports_of_parts(w, &parts)?);
+        w.drop_product(&all)?;
+    }
+    for st in &storeys {
+        regen_mep_opt(w, ctx, *st, reg, oems, &[])?;
+    }
+    Ok(())
+}
+
+fn make_valve(at: f64, kind: &str, fam: Option<&str>, kpa: Option<f64>) -> RunValve {
+    if kind == OEM_KIND {
+        RunValve { s: at, kind: kind.to_string(), fam: Some(fam.unwrap_or("").to_string()), kpa: None }
+    } else if kind == "regulator" {
+        let k = kpa.filter(|k| k.is_finite() && *k > 0.0).unwrap_or(1.75);
+        RunValve { s: at, kind: kind.to_string(), fam: None, kpa: Some(k) }
+    } else {
+        RunValve { s: at, kind: kind.to_string(), fam: None, kpa: None }
+    }
+}
+
+fn valve_refusal(run_kind: &str, kind: &str) -> &'static str {
+    let on = crate::mep_inline::inline_of(kind).map(|i| i.on);
+    if run_kind == "duct" && on == Some("pipe") {
+        "mep.err.valve.duct"
+    } else if run_kind == "pipe" && on == Some("duct") {
+        "mep.err.valve.pipe"
+    } else {
+        "mep.err.valve"
+    }
+}
+
+/// `addValve(guid, at, kind, fam, kpa)`: an in-line component `at` mm along the run (a regulator starts at 1.75 kPa when
+/// no positive pressure is given; a family component takes its family id), refused when it does not fit the run's kind
+/// (`mep.err.valve.pipe`/`.duct`/`mep.err.valve`), sorted in along the run, then `regenMep`.
+#[allow(clippy::too_many_arguments)]
+pub fn add_valve(
+    w: &mut W,
+    ctx: &mut WriteCtx,
+    guid: &str,
+    at: f64,
+    kind: &str,
+    fam: Option<&str>,
+    kpa: Option<f64>,
+    reg: Option<&SpecRegistry>,
+    oems: Option<&OemRegistry>,
+) -> R<()> {
+    let Some(r) = read_runs(w)?.into_iter().find(|r| r.guid == guid) else { return Err(crate::api::JsErr("mep.err.none".into())) };
+    if !crate::mep_model::inline_fits(&r, kind, fam, oems) {
+        return Err(crate::api::JsErr(valve_refusal(&r.kind, kind).to_string()));
+    }
+    let v = make_valve(at, kind, fam, kpa);
+    let mut next = r.clone();
+    next.valves.push(v);
+    next.valves.sort_by(|a, b| a.s.partial_cmp(&b.s).unwrap_or(std::cmp::Ordering::Equal));
+    write_def(w, r.id, &next, reg)?;
+    regen_mep_opt(w, ctx, r.storey, reg, oems, &[])?;
+    Ok(())
+}
+
+/// `setRegulatorKpa(guid, index, kpa)`: a gas regulator's outlet pressure (kPa, gauge) — refused (`mep.err.none` when the
+/// component is missing, `mep.err.valve` when it is not a regulator or the pressure is not positive). No regen.
+pub fn set_regulator_kpa(w: &mut W, guid: &str, index: usize, kpa: f64, reg: Option<&SpecRegistry>) -> R<()> {
+    let Some(r) = read_runs(w)?.into_iter().find(|r| r.guid == guid) else { return Err(crate::api::JsErr("mep.err.none".into())) };
+    let Some(v) = r.valves.get(index) else { return Err(crate::api::JsErr("mep.err.none".into())) };
+    if v.kind != "regulator" || !(kpa.is_finite() && kpa > 0.0) {
+        return Err(crate::api::JsErr("mep.err.valve".into()));
+    }
+    let mut next = r.clone();
+    if let Some(x) = next.valves.get_mut(index) {
+        x.kpa = Some(kpa);
+    }
+    write_def(w, r.id, &next, reg)?;
+    Ok(())
+}
+
+/// `removeValve(guid, index)`: the in-line component removed, then `regenMep`.
+pub fn remove_valve(
+    w: &mut W,
+    ctx: &mut WriteCtx,
+    guid: &str,
+    index: usize,
+    reg: Option<&SpecRegistry>,
+    oems: Option<&OemRegistry>,
+) -> R<()> {
+    let Some(r) = read_runs(w)?.into_iter().find(|r| r.guid == guid) else { return Err(crate::api::JsErr("mep.err.none".into())) };
+    let mut next = r.clone();
+    next.valves = r.valves.iter().enumerate().filter(|(i, _)| *i != index).map(|(_, v)| v.clone()).collect();
+    write_def(w, r.id, &next, reg)?;
+    regen_mep_opt(w, ctx, r.storey, reg, oems, &[])?;
+    Ok(())
+}
+
+/// `replaceValve(guid, index, kind, fam)`: the component at `index` replaced by another kind or a family at the same place
+/// along the run (refused as `addValve` refuses), then `regenMep`.
+pub fn replace_valve(
+    w: &mut W,
+    ctx: &mut WriteCtx,
+    guid: &str,
+    index: usize,
+    kind: &str,
+    fam: Option<&str>,
+    reg: Option<&SpecRegistry>,
+    oems: Option<&OemRegistry>,
+) -> R<()> {
+    let Some(r) = read_runs(w)?.into_iter().find(|r| r.guid == guid) else { return Err(crate::api::JsErr("mep.err.none".into())) };
+    let Some(old) = r.valves.get(index) else { return Err(crate::api::JsErr("mep.err.none".into())) };
+    let v = if kind == OEM_KIND {
+        RunValve { s: old.s, kind: kind.to_string(), fam: Some(fam.unwrap_or("").to_string()), kpa: None }
+    } else {
+        RunValve { s: old.s, kind: kind.to_string(), fam: None, kpa: None }
+    };
+    if !crate::mep_model::inline_fits(&r, kind, fam, oems) {
+        return Err(crate::api::JsErr(valve_refusal(&r.kind, kind).to_string()));
+    }
+    let mut next = r.clone();
+    if let Some(x) = next.valves.get_mut(index) {
+        *x = v;
+    }
+    write_def(w, r.id, &next, reg)?;
+    regen_mep_opt(w, ctx, r.storey, reg, oems, &[])?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -3136,5 +3480,102 @@ mod tests {
         assert_eq!(n2, 0);
         let notes = take_mep_notes();
         let _ = notes;
+    }
+    #[test]
+    fn run_operations_place_change_valves_and_remove_as_the_js() {
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
+        let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
+        let mut w = W::new(&mut ed.api).unwrap();
+        w.begin();
+        let mut ctx = WriteCtx::default();
+        let storey = w.ids("IFCBUILDINGSTOREY")[0];
+        let storey_guid = w.line(storey).unwrap().unwrap().a("GlobalId").val().string();
+        let spec = json!({
+            "kind": "pipe", "system": "cw", "mat": "copper", "cls": "L", "size": "3/4", "shape": "round",
+            "w": 0, "h": 0, "slope": 0, "flow": 0, "role": "branch",
+            "points": [[0, 0, 0], [1000, 0, 0]], "storey": storey_guid,
+            "valves": [], "ends": [null, null], "spoolMax": 0, "fieldWelds": [], "line": ""
+        });
+        let pr = place_run_in(&mut w, &mut ctx, &spec, None, None).unwrap();
+        assert_eq!(pr.ids.len(), 1);
+        assert_eq!(pr.id, pr.ids[0]);
+        let part0 = w.line(pr.ids[0]).unwrap().unwrap();
+        assert_eq!(part0.class.to_uppercase(), "IFCPIPESEGMENT");
+        let asm = w.line(pr.created).unwrap().unwrap();
+        assert_eq!(asm.class.to_uppercase(), "IFCELEMENTASSEMBLY");
+        assert_eq!(asm.a("Name").val().string(), "Pipe run 3/4\" Domestic cold water");
+        let runs = read_runs(&mut w).unwrap();
+        let r = runs.iter().find(|r| r.guid == pr.guid).unwrap();
+        assert_eq!(r.parts, pr.ids);
+        assert_eq!(r.storey, Some(storey));
+        // an unknown storey is refused: model.err.nolevel
+        let bad = json!({"kind": "pipe", "system": "cw", "mat": "copper", "cls": "L", "size": "3/4", "points": [[0, 0, 0], [500, 0, 0]], "storey": "NOPE"});
+        assert_eq!(place_run_in(&mut w, &mut ctx, &bad, None, None).unwrap_err().0, "model.err.nolevel");
+
+        // changeRun: size 3/4 -> 1: the assembly is named after its size and its parts are written again
+        let res = change_run(&mut w, &mut ctx, &pr.guid, &json!({"size": "1"}), None, None).unwrap();
+        assert_eq!(res.ids.len(), 1);
+        assert_ne!(res.ids[0], pr.ids[0]);
+        assert_eq!(w.line(pr.created).unwrap().unwrap().a("Name").val().string(), "Pipe run 1\" Domestic cold water");
+        let p1 = w.read_pset(res.ids[0], "CadCraft_Pipe").unwrap().unwrap();
+        assert_eq!(p1.get("NominalSize").map(P::string).unwrap_or_default(), "1");
+        assert!(w.line(pr.ids[0]).unwrap().is_none());
+
+        // addValve gate at 500: segment, valve, segment; the valve has its CadCraft_Valve set
+        add_valve(&mut w, &mut ctx, &pr.guid, 500.0, "gate", None, None, None, None).unwrap();
+        let runs = read_runs(&mut w).unwrap();
+        let r = runs.iter().find(|r| r.guid == pr.guid).unwrap();
+        assert_eq!(r.parts.len(), 3);
+        let vp = r.parts.iter().find_map(|&p| w.read_pset(p, "CadCraft_Valve").unwrap()).unwrap();
+        assert_eq!(vp.get("Kind").map(P::string).unwrap_or_default(), "gate");
+        // addValve regulator at 250: defaults to 1.75 kPa, sorted before the gate
+        add_valve(&mut w, &mut ctx, &pr.guid, 250.0, "regulator", None, None, None, None).unwrap();
+        let runs = read_runs(&mut w).unwrap();
+        let r = runs.iter().find(|r| r.guid == pr.guid).unwrap();
+        assert_eq!(r.valves.len(), 2);
+        assert_eq!((r.valves[0].kind.as_str(), r.valves[0].s, r.valves[0].kpa), ("regulator", 250.0, Some(1.75)));
+        assert_eq!((r.valves[1].kind.as_str(), r.valves[1].s), ("gate", 500.0));
+        // setRegulatorKpa only takes a regulator and a positive pressure
+        set_regulator_kpa(&mut w, &pr.guid, 0, 2.5, None).unwrap();
+        let runs = read_runs(&mut w).unwrap();
+        let r2 = runs.iter().find(|r| r.guid == pr.guid).unwrap();
+        assert_eq!(r2.valves[0].kpa, Some(2.5));
+        assert_eq!(set_regulator_kpa(&mut w, &pr.guid, 1, 2.5, None).unwrap_err().0, "mep.err.valve");
+        assert_eq!(set_regulator_kpa(&mut w, &pr.guid, 0, 0.0, None).unwrap_err().0, "mep.err.valve");
+        assert_eq!(set_regulator_kpa(&mut w, &pr.guid, 5, 2.5, None).unwrap_err().0, "mep.err.none");
+        // replaceValve: the gate becomes a check valve at the same place
+        replace_valve(&mut w, &mut ctx, &pr.guid, 1, "check", None, None, None).unwrap();
+        let runs = read_runs(&mut w).unwrap();
+        let r3 = runs.iter().find(|r| r.guid == pr.guid).unwrap();
+        assert_eq!((r3.valves[1].kind.as_str(), r3.valves[1].s), ("check", 500.0));
+        let kinds: Vec<String> = r3
+            .parts
+            .iter()
+            .filter_map(|&p| w.read_pset(p, "CadCraft_Valve").unwrap())
+            .filter_map(|ps| ps.get("Kind").map(P::string))
+            .collect();
+        assert!(kinds.iter().any(|k| k == "check"), "{kinds:?}");
+        assert!(!kinds.iter().any(|k| k == "gate"), "{kinds:?}");
+        // a duct-only damper or an unknown kind is refused on a pipe run
+        assert_eq!(
+            add_valve(&mut w, &mut ctx, &pr.guid, 800.0, "damper-volume", None, None, None, None).unwrap_err().0,
+            "mep.err.valve.pipe"
+        );
+        assert_eq!(add_valve(&mut w, &mut ctx, &pr.guid, 800.0, "zzz", None, None, None, None).unwrap_err().0, "mep.err.valve");
+        // removeValve twice: back to one segment
+        remove_valve(&mut w, &mut ctx, &pr.guid, 0, None, None).unwrap();
+        let runs = read_runs(&mut w).unwrap();
+        assert_eq!(runs.iter().find(|r| r.guid == pr.guid).unwrap().valves.len(), 1);
+        remove_valve(&mut w, &mut ctx, &pr.guid, 0, None, None).unwrap();
+        let runs = read_runs(&mut w).unwrap();
+        let r4 = runs.iter().find(|r| r.guid == pr.guid).unwrap();
+        assert!(r4.valves.is_empty());
+        assert_eq!(r4.parts.len(), 1);
+        let last_part = r4.parts[0];
+        // removeRuns: the assembly, its part and the part's ports are gone and the run is no longer read
+        remove_runs(&mut w, &mut ctx, &[pr.guid.clone()], None, None).unwrap();
+        assert!(w.line(pr.created).unwrap().is_none());
+        assert!(w.line(last_part).unwrap().is_none());
+        assert!(read_runs(&mut w).unwrap().iter().all(|r| r.guid != pr.guid));
     }
 }
