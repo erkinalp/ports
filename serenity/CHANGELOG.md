@@ -4374,6 +4374,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   harness drive them. 6 tests port the JS test's massing and zoning sections.
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.80`: app/fem linalg: Coo/Csr with duplicate summing, IC(0) PCG (ic0/jacobi/none), cyclic Jacobi eigenproblem and dense solve.
 - `FP14.detailcraft.79`: app/fem hinge `rectBiaxial` (exact tilted-neutral-axis plastic N/My/Mz).
 - `FP14.detailcraft.78`: plate mesher (`plate-mesh.js`): meshOutline grid/transfinite/split with quality, slabPlates and wallPlates.
 - `FP14.detailcraft.77`: frame-solve `combine` wrapper (linear combination of sets, plate results and rigid-floor masters via combineShell).

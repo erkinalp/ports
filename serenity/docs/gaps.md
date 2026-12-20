@@ -2236,6 +2236,12 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   rectangle against the tilted neutral axis and returns the exact fully plastic `N`/`My`/`Mz` (polygon clipping,
   signed first moments about z and y); 5 node-oracle cases added to the hinge test (axis-aligned, offset, 0.5 rad,
   π/4 with offset, 0.3 rad with negative offset). Open: app/fem model/shell/dynamics/pushover.
+- **D81, app/fem linalg (FP14.detailcraft.80).** `cc_detail::fem_linalg` ports `app/fem/linalg.js`: `Coo` with
+  duplicate-summing `to_csr`, `csr_mul`, `csr_diag`, `csr_bytes`, `ic0` (IC(0) on the lower pattern with diagonal-shift
+  lifting, error past shift 10), `ic_solve`, `pcg` (ic0/jacobi/none preconditioner, options x0/factor, stops on a
+  non-positive `p·Ap`), `jacobi_eig` (cyclic Jacobi, ascending values and vectors) and `solve_dense` (partial pivoting,
+  null when singular). 1 node-oracle test: CSR ptr/col/val and bytes 140, IC(0) factors and shift 1.6384, PCG x/iter
+  (16/26/200) and bytes 244/140, eigenpairs of a 3×3, dense solve and singular. Open: fem shell/tet10/model/dynamics/pushover.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
