@@ -4152,6 +4152,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **PV ground yield** (`FP14.civilcraft.97`): `cc_civil::solar` gains `yield_ground` (the year's energy of the planned tables with the tables' self-shading, the horizon profile and the no-array refusal); 1 more test (`solar.rs`).
 - **PV shadows** (`FP14.civilcraft.96`): new `cc_civil::pv_shade` — `obstructions`, `table_tris`, `blocked`, `sample_points`, `shade_grid`, `frac_json` and `beam_loss`; 1 more test (`pv.rs`).
 - **PV year energy** (`FP14.civilcraft.95`): new `cc_civil::pv_yield` — `DEFAULT_LOSSES` / `losses_of`, `DEFAULT_TAMB`, `cell_temperature`, `module_dc`, `sky_year`, `sun_grid_of` and `yield_of`; 1 more test (`pv.rs`).
 - **PV sun, sky and hour light** (`FP14.civilcraft.94`): `cc_civil::pv` gains `pv_site`, `sun_at`, `daily_extraterrestrial`, `monthly_diffuse_fraction`, `climate_for`, `clear_sky`, `day_irradiance` (with `Sky` / `sky_of` and `PvHour` / `DayIrradiance`) and `poa`; 1 more test (`pv.rs`).

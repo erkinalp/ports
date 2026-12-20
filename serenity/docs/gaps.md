@@ -3625,6 +3625,14 @@ baseline is listed here.
   with the sun down or behind the plane as null), `frac_json` and `beam_loss` (beam-weighted share lost, optional
   month list); 1 more test (`apps/civilcraft/civil/tests/pv.rs`). Open: `solar.js`'s `yieldGround`, `solar-run.js`'s
   `crsSite` / `groundOf` / `planArray`, the named-zone lookup.
+- **PV ground yield (FP14.civilcraft.97).** `cc_civil::solar` gains `yield_ground(plan, o, ground)` (solar.js): refused
+  with `solar.err.noarray` when the plan is not ok or has no table; the 12 clear-sky months, every table's modules and
+  its scaled triangle obstruction, the array's plane normal, the shade grid (`maxModules` or 400) and its info
+  (samples, rays); with `ground`, the horizon profile at the tables' mean centre (`horizonRadius` or 1500) and, when it
+  has any bearing, every sun below the horizon's elevation set to full shade; `yield_of` over the one `ground` array
+  with the `sky`, `tAmb`, `albedo`, `losses`, `inverter` and `shade` options; returns `{ ok, res, shade: { frac, horizon,
+  info }, notes }`; 1 more test (`apps/civilcraft/civil/tests/solar.rs`). Open: `solar-run.js`'s `crsSite`, `groundOf`
+  and `planArray`, the named-zone lookup.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

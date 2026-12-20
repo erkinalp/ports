@@ -3,7 +3,7 @@
 
 use cc_civil::solar::{
     clean_options, clean_solar, clean_solar_array, defaults, horizon_profile, keep_outs_of, module_geometry, plan_ground, region_of, summary_of,
-    table_rows,
+    table_rows, yield_ground,
 };
 use serde_json::{Value, json};
 
@@ -387,4 +387,88 @@ fn the_horizon_profile_and_table_rows() {
     near(last[3].as_f64().unwrap(), 49.615_051_568_655_64, 1e-6, "last y");
     near(last[4].as_f64().unwrap(), 104.940_754_552_511_48, 1e-6, "last z0");
     assert!(table_rows(&json!({ "tables": [] })).is_empty());
+}
+
+#[test]
+fn the_yield_of_the_tables() {
+    let poly_g = |_x: f64, _y: f64| 100.0;
+    let b = with(base(), "polygon", poly(0.0, 0.0, 40.0, 60.0));
+    let small = plan_ground(&b, Some(&poly_g));
+    assert_eq!(small["ok"], json!(true));
+    // tables plus their own table obstructions and a flat horizon
+    let y0 = yield_ground(&small, &json!({}), Some(&poly_g));
+    assert_eq!(y0["ok"], json!(true));
+    let res = &y0["res"];
+    assert_eq!(res["total"]["acKwh"].as_f64(), Some(152570.0));
+    assert_eq!(res["total"]["dcKwh"].as_f64(), Some(168805.0));
+    assert_eq!(res["total"]["pr"].as_f64(), Some(0.838));
+    assert_eq!(res["total"]["kwp"].as_f64(), Some(86.4));
+    assert_eq!(res["total"]["specificKwhKwp"].as_f64(), Some(1766.0));
+    assert_eq!(res["total"]["shadeLossPct"].as_f64(), Some(0.2));
+    assert_eq!(res["arrays"][0]["annual"]["acKwh"].as_f64(), Some(152570.0));
+    assert_eq!(res["arrays"][0]["annual"]["specificKwhKwp"].as_f64(), Some(1766.0));
+    assert_eq!(res["arrays"][0]["annual"]["poaKwhM2"].as_f64(), Some(2106.7));
+    assert_eq!(res["arrays"][0]["annual"]["shadeLossPct"].as_f64(), Some(0.2));
+    assert_eq!(res["arrays"][0]["annual"]["beamLossPct"].as_f64(), Some(0.3));
+    assert_eq!(res["arrays"][0]["monthly"][0]["acKwh"].as_f64(), Some(8318.5));
+    assert_eq!(res["arrays"][0]["monthly"][0]["shadeLossPct"].as_f64(), Some(1.9));
+    assert_eq!(res["arrays"][0]["monthly"][0]["beamLossPct"].as_f64(), Some(2.3));
+    assert_eq!(res["arrays"][0]["monthly"][5]["acKwh"].as_f64(), Some(15870.1));
+    assert_eq!(res["arrays"][0]["id"], json!("ground"));
+    assert_eq!(res["arrays"][0]["name"], json!("Ground array"));
+    assert_eq!(res["arrays"][0]["modules"].as_f64(), Some(216.0));
+    assert_eq!(res["arrays"][0]["tilt"].as_f64(), Some(25.0));
+    assert_eq!(res["arrays"][0]["azimuth"].as_f64(), Some(180.0));
+    assert_eq!(y0["notes"], json!([{ "key": "pv.note.clear" }, { "key": "pv.note.linear" }, { "key": "pv.note.temp" }, { "key": "pv.note.starter" }]));
+    let shade = &y0["shade"];
+    assert_eq!(shade["info"]["samples"].as_f64(), Some(864.0));
+    assert_eq!(shade["info"]["rays"].as_f64(), Some(117_504.0));
+    assert_eq!(shade["horizon"]["az"].as_array().unwrap().len(), 72);
+    assert_eq!(shade["horizon"]["el"][36].as_f64(), Some(0.0), "flat ground: no horizon");
+    assert_eq!(shade["frac"][0][11].as_f64(), Some(0.0));
+    assert_eq!(shade["frac"][5][12].as_f64(), Some(0.0));
+    assert_eq!(shade["frac"][11][11].as_f64(), Some(0.0));
+    // a 30 m hill 20..60 m south: the horizon takes the winter sun, the year's energy drops
+    let hill = |_x: f64, y: f64| 100.0 + if y < -20.0 && y > -60.0 { 30.0 } else { 0.0 };
+    let y1 = yield_ground(&small, &json!({}), Some(&hill));
+    assert_eq!(y1["ok"], json!(true));
+    assert_eq!(y1["res"]["total"]["acKwh"].as_f64(), Some(139855.0));
+    let r = y1["res"]["total"]["acKwh"].as_f64().unwrap() / y0["res"]["total"]["acKwh"].as_f64().unwrap();
+    assert!(r < 0.97, "the hill takes beam: {r}");
+    assert!((y1["shade"]["horizon"]["el"][36].as_f64().unwrap() - 29.683_140_179_123_296).abs() < 1e-9);
+    assert_eq!(y1["res"]["total"]["shadeLossPct"].as_f64(), Some(8.4));
+    assert_eq!(y1["shade"]["frac"][5][8].as_f64(), Some(0.0));
+    assert_eq!(y1["shade"]["frac"][5][12].as_f64(), Some(0.0));
+    assert_eq!(y1["shade"]["frac"][0][12].as_f64(), Some(1.0), "January noon: the hill hides the sun");
+    assert_eq!(y1["shade"]["info"]["samples"].as_f64(), Some(864.0));
+    assert_eq!(y1["shade"]["info"]["rays"].as_f64(), Some(117_504.0));
+    // shading off: no shade grid, no horizon, slightly more energy
+    let y2 = yield_ground(&small, &json!({ "shading": false }), Some(&poly_g));
+    assert_eq!(y2["ok"], json!(true));
+    assert_eq!(y2["res"]["total"]["acKwh"].as_f64(), Some(152939.0));
+    assert_eq!(y2["shade"]["frac"], Value::Null);
+    assert_eq!(y2["shade"]["horizon"], Value::Null);
+    assert_eq!(y2["shade"]["info"], Value::Null);
+    // monthly sky, monthly temperatures, a custom loss chain and albedo
+    let y3 = yield_ground(
+        &small,
+        &json!({
+            "sky": { "mode": "monthly", "ghi": [3.0, 3.5, 4.2, 5.1, 5.8, 6.4, 6.2, 5.7, 4.9, 3.9, 3.1, 2.8] },
+            "tAmb": [5, 6, 8, 12, 17, 22, 25, 24, 19, 13, 8, 5], "albedo": 0.3, "losses": { "soiling": 0.03, "label": "mine" }
+        }),
+        None,
+    );
+    assert_eq!(y3["ok"], json!(true));
+    assert_eq!(y3["res"]["total"]["acKwh"].as_f64(), Some(143573.0));
+    assert_eq!(y3["res"]["total"]["pr"].as_f64(), Some(0.853));
+    assert_eq!(y3["notes"][0], json!({ "key": "pv.note.diffuse" }));
+    assert_eq!(y3["res"]["inputs"]["sky"], json!("monthly"));
+    assert_eq!(y3["res"]["inputs"]["albedo"].as_f64(), Some(0.3));
+    assert_eq!(y3["res"]["inputs"]["chain"].as_f64(), Some(0.895));
+    assert_eq!(y3["res"]["inputs"]["losses"]["soiling"].as_f64(), Some(0.03));
+    assert_eq!(y3["res"]["inputs"]["losses"]["label"], json!("mine"));
+    assert_eq!(y3["shade"]["horizon"], Value::Null, "no ground: no horizon, the shade grid still runs");
+    // no tables: refused
+    assert_eq!(yield_ground(&json!({ "ok": true, "count": 0, "tables": [] }), &json!({}), None)["error"], json!("solar.err.noarray"));
+    assert_eq!(yield_ground(&json!({ "ok": false }), &json!({}), None)["error"], json!("solar.err.noarray"));
 }

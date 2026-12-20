@@ -2,6 +2,8 @@
 //! planner, the horizon profile, the yield and the tables follow in later slices.
 
 use crate::js::{hypot, jnum, max, min, round, string_or_empty, to_number, truthy};
+use crate::pv_shade::{frac_json, obstructions, shade_grid, table_tris, Frac};
+use crate::pv_yield::{default_losses, sky_year, sun_grid_of, yield_of};
 use serde_json::{Map, Value, json};
 
 const RAD: f64 = std::f64::consts::PI / 180.0;
@@ -642,4 +644,126 @@ pub fn table_rows(plan: &Value) -> Vec<Value> {
             json!([get("id"), jnum(col + 1.0), get("x"), get("y"), get("z0"), get("pileMax"), get("slopeDeg")])
         })
         .collect()
+}
+
+/// `yieldGround(plan, o, ground)` (solar.js): the year's energy of the planned tables, the tables shading one another
+/// and the horizon (`ground`, the terrain surface's `elevationAt`) taking what it hides. `o` carries `sky`, `tAmb`,
+/// `albedo`, `losses`, `inverter`, `maxModules`, `horizonRadius` and `shading` (false turns the shade off). Returns
+/// `{ ok, res, shade: { frac, horizon, info }, notes }` or `{ ok: false, error: "solar.err.noarray" }` when there is no
+/// table.
+pub fn yield_ground(plan: &Value, o: &Value, ground: Option<&dyn Fn(f64, f64) -> f64>) -> Value {
+    if !truthy(plan.get("ok")) || !truthy(plan.get("count")) {
+        return json!({ "ok": false, "error": "solar.err.noarray" });
+    }
+    let empty = Map::new();
+    let opts = o.as_object().unwrap_or(&empty);
+    let site_v = plan.get("site");
+    let site = crate::pv::pv_site(site_v);
+    let sky = if truthy(opts.get("sky")) { crate::pv::sky_of(opts.get("sky")) } else { crate::pv::Sky::default() };
+    let months = sky_year(&site, &sky, site.tz);
+    let m = plan.get("units").and_then(Value::as_str).and_then(crate::units::metres_per).unwrap_or(0.3048);
+    let tables = crate::js::arr(plan.get("tables"));
+    let mut mods: Vec<Value> = Vec::new();
+    let mut items: Vec<Value> = Vec::new();
+    for tb in tables {
+        mods.extend(module_geometry(tb, plan));
+        let corners: Vec<[f64; 3]> = crate::js::arr(tb.get("corners"))
+            .iter()
+            .map(|c| {
+                let cs = crate::js::arr(Some(c));
+                [0, 1, 2].map(|k| cs.get(k).and_then(Value::as_f64).unwrap_or(f64::NAN) * m * 1000.0)
+            })
+            .collect();
+        items.push(json!({ "owner": Value::Null, "tris": table_tris(&corners) }));
+    }
+    let tilt = plan.get("options").and_then(|x| x.get("tilt")).and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let azimuth = plan.get("azimuth").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let normal = crate::pv::plane_normal(tilt, azimuth, site_v);
+    let mut frac: Option<Frac> = None;
+    let mut shade_info: Value = Value::Null;
+    let mut horizon: Option<Value> = None;
+    if !matches!(opts.get("shading"), Some(Value::Bool(false))) {
+        let sg = sun_grid_of(&months);
+        let max_mods = match opts.get("maxModules") {
+            Some(v) if truthy(Some(v)) => to_number(v),
+            _ => 400.0,
+        };
+        let r = shade_grid(&mods, normal, &sg, &obstructions(&items), None, 2.0, max_mods, 20.0);
+        shade_info = json!({ "samples": jnum(r.samples as f64), "rays": jnum(r.rays as f64) });
+        let mut f = r.frac;
+        if let Some(g) = ground {
+            let n = tables.len() as f64;
+            let (mut cx, mut cy) = (0.0, 0.0);
+            for tb in tables {
+                cx += tb.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN) / n;
+                cy += tb.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN) / n;
+            }
+            let radius = match opts.get("horizonRadius") {
+                Some(v) if truthy(Some(v)) => to_number(v),
+                _ => 1500.0,
+            };
+            let hz = horizon_profile(g, cx, cy, plan.get("units").and_then(Value::as_str), Some(radius), None, None, site_v);
+            if !crate::js::arr(hz.get("az")).is_empty() {
+                let els = crate::js::arr(hz.get("el"));
+                let h_at = |az: f64| -> f64 {
+                    let a = ((az % 360.0) + 360.0) % 360.0 / 5.0;
+                    let idx = (round(a) as i64).rem_euclid(72) as usize;
+                    els.get(idx).and_then(Value::as_f64).unwrap_or(f64::NAN)
+                };
+                for mi in 0..12 {
+                    for h in 0..24 {
+                        if let Some(s) = sg.get(mi).and_then(|row| row.get(h)).copied().flatten()
+                            && f.get(mi).and_then(|row| row.get(h)).is_some_and(Option::is_some)
+                            && s.alt < h_at(s.az)
+                            && let Some(slot) = f.get_mut(mi).and_then(|row| row.get_mut(h))
+                        {
+                            *slot = Some(1.0);
+                        }
+                    }
+                }
+            }
+            horizon = Some(hz);
+        }
+        frac = Some(f);
+    }
+    let array = json!({
+        "id": "ground", "name": "Ground array", "module": plan.get("module").cloned().unwrap_or(Value::Null),
+        "modules": jnum(mods.len() as f64), "tilt": jnum(tilt), "azimuth": jnum(azimuth),
+        "normal": [jnum(normal[0]), jnum(normal[1]), jnum(normal[2])]
+    });
+    let t_amb = match opts.get("tAmb") {
+        Some(v) if !v.is_null() => v.clone(),
+        _ => json!(20),
+    };
+    let albedo = match opts.get("albedo") {
+        Some(v) if !v.is_null() => v.clone(),
+        _ => jnum(0.2),
+    };
+    let losses = match opts.get("losses") {
+        Some(v) if truthy(Some(v)) => v.clone(),
+        _ => default_losses(),
+    };
+    let inverter = match opts.get("inverter") {
+        Some(v) if truthy(Some(v)) => v.clone(),
+        _ => Value::Null,
+    };
+    let sky_v = match opts.get("sky") {
+        Some(v) if truthy(Some(v)) => v.clone(),
+        _ => json!({ "mode": "clear" }),
+    };
+    let shade_v = match &frac {
+        Some(f) => json!({ "ground": frac_json(f) }),
+        None => json!({}),
+    };
+    let input = json!({
+        "arrays": [array], "site": site_v.cloned().unwrap_or(Value::Null), "sky": sky_v, "tAmb": t_amb, "albedo": albedo,
+        "losses": losses, "inverter": inverter, "shade": shade_v, "tz": site.tz.map_or(Value::Null, jnum)
+    });
+    let res = yield_of(&input, Some(&months));
+    let frac_v = match &frac {
+        Some(f) => frac_json(f),
+        None => Value::Null,
+    };
+    let shade_out = json!({ "frac": frac_v, "horizon": horizon.unwrap_or(Value::Null), "info": shade_info });
+    json!({ "ok": true, "res": res, "shade": shade_out, "notes": res.get("notes").cloned().unwrap_or_else(|| json!([])) })
 }
