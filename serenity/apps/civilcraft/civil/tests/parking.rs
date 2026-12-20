@@ -1,7 +1,10 @@
 //! parking.js (0.10 SU.1815): the default stall / aisle sizes by region and angle, the US / custom and converted
 //! regional tables, the accessible-space count, the van count and the polygon area.
 
-use cc_civil::parking::{accessible_count, defaults, dish_grade, layout, pick_drains, poly_area, region_ids, region_of, tables, van_count, ANGLES, FT};
+use cc_civil::parking::{
+    ANGLES, FT, accessible_count, defaults, dish_grade, layer_defs, layout, pick_drains, poly_area, region_ids, region_of, scene_items,
+    schedule_csv, schedule_rows, tables, van_count,
+};
 use serde_json::{Value, json};
 
 fn near(a: f64, b: f64, tol: f64, m: &str) {
@@ -146,7 +149,12 @@ fn rect(w: f64, h: f64) -> Value {
 }
 
 fn order(v: &Value) -> Vec<String> {
-    v["stalls"].as_array().unwrap().iter().map(|s| format!("{}:{}:{}", s["row"].as_str().unwrap(), s["col"].as_f64().unwrap(), s["kind"].as_str().unwrap())).collect()
+    v["stalls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| format!("{}:{}:{}", s["row"].as_str().unwrap(), s["col"].as_f64().unwrap(), s["kind"].as_str().unwrap()))
+        .collect()
 }
 
 fn codes(v: &Value) -> Vec<String> {
@@ -169,7 +177,10 @@ fn near_poly(a: &Value, want: &[(f64, f64)], tol: f64, m: &str) {
 fn the_layout_places_the_stalls_aisles_and_islands() {
     // a 100 x 60 ft lot with the US defaults
     let r1 = layout(Some(&rect(100.0, 60.0)), None);
-    assert_eq!(r1["counts"], json!({ "total": 17.0, "standard": 16.0, "accessible": 1.0, "van": 1.0, "accessAisles": 1.0, "islands": 4.0, "required": 1.0 }));
+    assert_eq!(
+        r1["counts"],
+        json!({ "total": 17.0, "standard": 16.0, "accessible": 1.0, "van": 1.0, "accessAisles": 1.0, "islands": 4.0, "required": 1.0 })
+    );
     assert_eq!(r1["area"]["lot"].as_f64(), Some(6000.0));
     near(r1["area"]["stalls"].as_f64().unwrap(), 2754.0, 1e-6, "stall area");
     near(r1["area"]["aisles"].as_f64().unwrap(), 2376.0, 1e-6, "aisle area");
@@ -200,9 +211,28 @@ fn the_layout_places_the_stalls_aisles_and_islands() {
     assert_eq!(st.last().unwrap()["row"], json!("0b"));
     assert_eq!(st.last().unwrap()["col"].as_f64(), Some(10.0));
     near_poly(&st.last().unwrap()["poly"], &[(81.0, 42.0), (90.0, 42.0), (90.0, 60.0), (81.0, 60.0)], 1e-9, "s17");
-    let want_order: Vec<String> = ["0a:2:van", "0a:4:standard", "0a:5:standard", "0a:6:standard", "0a:7:standard", "0a:8:standard", "0a:9:standard", "0a:10:standard",
-        "0b:2:standard", "0b:3:standard", "0b:4:standard", "0b:5:standard", "0b:6:standard", "0b:7:standard", "0b:8:standard", "0b:9:standard", "0b:10:standard"]
-        .iter().map(|s| s.to_string()).collect();
+    let want_order: Vec<String> = [
+        "0a:2:van",
+        "0a:4:standard",
+        "0a:5:standard",
+        "0a:6:standard",
+        "0a:7:standard",
+        "0a:8:standard",
+        "0a:9:standard",
+        "0a:10:standard",
+        "0b:2:standard",
+        "0b:3:standard",
+        "0b:4:standard",
+        "0b:5:standard",
+        "0b:6:standard",
+        "0b:7:standard",
+        "0b:8:standard",
+        "0b:9:standard",
+        "0b:10:standard",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
     assert_eq!(order(&r1), want_order, "the stall order and ids");
     let ais = r1["aisles"].as_array().unwrap();
     assert_eq!(ais.len(), 1);
@@ -227,7 +257,10 @@ fn the_layout_places_the_stalls_aisles_and_islands() {
     near_poly(&isl[3]["poly"], &[(90.0, 42.0), (99.0, 42.0), (99.0, 60.0), (90.0, 60.0)], 1e-9, "island 3");
     // metric: the same outline with 2.75 m stalls, 7.3 m aisles
     let r2 = layout(Some(&rect(100.0, 60.0)), Some(&json!({ "units": "m", "region": "us" })));
-    assert_eq!(r2["counts"], json!({ "total": 183.0, "standard": 177.0, "accessible": 6.0, "van": 1.0, "accessAisles": 3.0, "islands": 30.0, "required": 6.0 }));
+    assert_eq!(
+        r2["counts"],
+        json!({ "total": 183.0, "standard": 177.0, "accessible": 6.0, "van": 1.0, "accessAisles": 3.0, "islands": 30.0, "required": 6.0 })
+    );
     near(r2["area"]["stalls"].as_f64().unwrap(), 2767.875, 1e-6, "metric stall area");
     near(r2["area"]["aisles"].as_f64().unwrap(), 2168.1, 1e-6, "metric aisle area");
     near(r2["area"]["islands"].as_f64().unwrap(), 453.75, 1e-6, "metric island area");
@@ -238,7 +271,10 @@ fn the_layout_places_the_stalls_aisles_and_islands() {
     near_poly(&r2["stalls"][0]["poly"], &[(2.75, 5.5), (5.5, 5.5), (5.5, 0.0), (2.75, 0.0)], 1e-9, "metric s1");
     // 45 degree stalls: the frame is turned, the stalls lean
     let r3 = layout(Some(&rect(120.0, 80.0)), Some(&json!({ "angle": 45, "traffic": "one" })));
-    assert_eq!(r3["counts"], json!({ "total": 7.0, "standard": 6.0, "accessible": 1.0, "van": 1.0, "accessAisles": 1.0, "islands": 8.0, "required": 1.0 }));
+    assert_eq!(
+        r3["counts"],
+        json!({ "total": 7.0, "standard": 6.0, "accessible": 1.0, "van": 1.0, "accessAisles": 1.0, "islands": 8.0, "required": 1.0 })
+    );
     assert_eq!(r3["orientation"].as_f64(), Some(90.0));
     assert_eq!(r3["problems"], json!([]));
     assert_eq!(r3["notes"], json!([]));
@@ -246,17 +282,60 @@ fn the_layout_places_the_stalls_aisles_and_islands() {
     near(r3["area"]["aisles"].as_f64().unwrap(), 1323.703_894_381_218, 1e-6, "45deg aisle area");
     near(r3["area"]["islands"].as_f64().unwrap(), 1944.000_000_000_000_5, 1e-6, "45deg island area");
     near(r3["area"]["perStall"].as_f64().unwrap(), 1371.428_571_428_571_3, 1e-6, "45deg per stall");
-    assert_eq!(order(&r3), vec!["0a:2:standard", "0a:3:standard", "0b:2:standard", "0b:3:standard", "1a:2:standard", "1a:3:standard", "1b:2:van"]);
-    near_poly(&r3["stalls"][0]["poly"], &[(100.908_116_907_963_22, 12.727_922_061_357_852), (100.908_116_907_963_22, 25.455_844_122_715_707), (120.0, 44.547_727_214_752_49), (120.0, 31.819_805_153_394_64)], 1e-6, "45deg s1");
+    assert_eq!(
+        order(&r3),
+        vec!["0a:2:standard", "0a:3:standard", "0b:2:standard", "0b:3:standard", "1a:2:standard", "1a:3:standard", "1b:2:van"]
+    );
+    near_poly(
+        &r3["stalls"][0]["poly"],
+        &[
+            (100.908_116_907_963_22, 12.727_922_061_357_852),
+            (100.908_116_907_963_22, 25.455_844_122_715_707),
+            (120.0, 44.547_727_214_752_49),
+            (120.0, 31.819_805_153_394_64),
+        ],
+        1e-6,
+        "45deg s1",
+    );
     assert_eq!(r3["islands"].as_array().unwrap().len(), 8);
     near(r3["islands"][0]["area"].as_f64().unwrap(), 243.000_000_000_000_03, 1e-9, "45deg island area");
     near(r3["islands"][0]["width"].as_f64().unwrap(), 12.727_922_061_357_857, 1e-9, "45deg island width");
-    near_poly(&r3["aisles"][0]["poly"], &[(100.908_116_907_963_22, -6.178_840_118_966_203e-15), (100.908_116_907_963_22, 50.911_688_245_431_42), (87.908_116_907_963_22, 50.911_688_245_431_42), (87.908_116_907_963_22, -5.382_819_699_520_424e-15)], 1e-6, "45deg aisle 0");
+    near_poly(
+        &r3["aisles"][0]["poly"],
+        &[
+            (100.908_116_907_963_22, -6.178_840_118_966_203e-15),
+            (100.908_116_907_963_22, 50.911_688_245_431_42),
+            (87.908_116_907_963_22, 50.911_688_245_431_42),
+            (87.908_116_907_963_22, -5.382_819_699_520_424e-15),
+        ],
+        1e-6,
+        "45deg aisle 0",
+    );
     // entrance nearest the accessible spaces; a run cap with no end islands
-    let r4 = layout(Some(&rect(100.0, 60.0)), Some(&json!({ "entrance": { "x": 50, "y": 0 }, "accessible": 3, "maxRun": 6, "endIslands": false })));
-    assert_eq!(r4["counts"], json!({ "total": 18.0, "standard": 15.0, "accessible": 3.0, "van": 1.0, "accessAisles": 2.0, "islands": 2.0, "required": 3.0 }));
+    let r4 = layout(
+        Some(&rect(100.0, 60.0)),
+        Some(&json!({ "entrance": { "x": 50, "y": 0 }, "accessible": 3, "maxRun": 6, "endIslands": false })),
+    );
+    assert_eq!(
+        r4["counts"],
+        json!({ "total": 18.0, "standard": 15.0, "accessible": 3.0, "van": 1.0, "accessAisles": 2.0, "islands": 2.0, "required": 3.0 })
+    );
     assert_eq!(r4["problems"], json!([]));
-    let kinds: Vec<String> = r4["stalls"].as_array().unwrap().iter().filter(|s| s["kind"] != json!("standard")).map(|s| format!("{}:{}:{}:{}", s["id"].as_str().unwrap(), s["kind"].as_str().unwrap(), s["row"].as_str().unwrap(), s["col"].as_f64().unwrap())).collect();
+    let kinds: Vec<String> = r4["stalls"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|s| s["kind"] != json!("standard"))
+        .map(|s| {
+            format!(
+                "{}:{}:{}:{}",
+                s["id"].as_str().unwrap(),
+                s["kind"].as_str().unwrap(),
+                s["row"].as_str().unwrap(),
+                s["col"].as_f64().unwrap()
+            )
+        })
+        .collect();
     assert_eq!(kinds, vec!["s5:van:0a:6", "s6:accessible:0a:8", "s7:accessible:0a:10"]);
     assert_eq!(r4["accessAisles"].as_array().unwrap().len(), 2);
     near_poly(&r4["accessAisles"][0]["poly"], &[(36.0, 18.0), (45.0, 18.0), (45.0, 0.0), (36.0, 0.0)], 1e-9, "access aisle 0");
@@ -281,11 +360,20 @@ fn the_layout_places_the_stalls_aisles_and_islands() {
     // a fixed orientation
     let r7 = layout(Some(&rect(100.0, 60.0)), Some(&json!({ "orientation": 30 })));
     assert_eq!(r7["orientation"].as_f64(), Some(30.0));
-    assert_eq!(r7["counts"], json!({ "total": 5.0, "standard": 4.0, "accessible": 1.0, "van": 1.0, "accessAisles": 1.0, "islands": 2.0, "required": 1.0 }));
+    assert_eq!(
+        r7["counts"],
+        json!({ "total": 5.0, "standard": 4.0, "accessible": 1.0, "van": 1.0, "accessAisles": 1.0, "islands": 2.0, "required": 1.0 })
+    );
     assert_eq!(r7["problems"], json!([]));
     // a hole in the middle of the lot
-    let r8 = layout(Some(&rect(120.0, 80.0)), Some(&json!({ "holes": [[{ "x": 40, "y": 30 }, { "x": 80, "y": 30 }, { "x": 80, "y": 50 }, { "x": 40, "y": 50 }]] })));
-    assert_eq!(r8["counts"], json!({ "total": 19.0, "standard": 18.0, "accessible": 1.0, "van": 1.0, "accessAisles": 1.0, "islands": 0.0, "required": 1.0 }));
+    let r8 = layout(
+        Some(&rect(120.0, 80.0)),
+        Some(&json!({ "holes": [[{ "x": 40, "y": 30 }, { "x": 80, "y": 30 }, { "x": 80, "y": 50 }, { "x": 40, "y": 50 }]] })),
+    );
+    assert_eq!(
+        r8["counts"],
+        json!({ "total": 19.0, "standard": 18.0, "accessible": 1.0, "van": 1.0, "accessAisles": 1.0, "islands": 0.0, "required": 1.0 })
+    );
     assert_eq!(r8["orientation"].as_f64(), Some(90.0));
     near(r8["area"]["lot"].as_f64().unwrap(), 9600.0, 1e-9, "hole lot area");
     near(r8["area"]["stalls"].as_f64().unwrap(), 3078.0, 1e-6, "hole stall area");
@@ -296,13 +384,19 @@ fn the_layout_places_the_stalls_aisles_and_islands() {
     // a two-way angled aisle narrower than the table's: a note
     let r9 = layout(Some(&rect(100.0, 60.0)), Some(&json!({ "angle": 60, "traffic": "two", "aisleW": 10 })));
     assert_eq!(codes(&r9["notes"]), vec!["twoway.narrow"]);
-    assert_eq!(r9["counts"], json!({ "total": 11.0, "standard": 10.0, "accessible": 1.0, "van": 1.0, "accessAisles": 1.0, "islands": 4.0, "required": 1.0 }));
+    assert_eq!(
+        r9["counts"],
+        json!({ "total": 11.0, "standard": 10.0, "accessible": 1.0, "van": 1.0, "accessAisles": 1.0, "islands": 4.0, "required": 1.0 })
+    );
     assert_eq!(codes(&r9["problems"]), Vec::<String>::new());
     // an unread region: no accessible spaces entered; the table says unread
     let r10 = layout(Some(&rect(100.0, 60.0)), Some(&json!({ "region": "uk", "angle": 90 })));
     assert_eq!(r10["region"], json!("uk"));
     assert_eq!(r10["tables"], json!({ "region": "uk", "verified": false, "unread": true }));
-    assert_eq!(r10["counts"], json!({ "total": 20.0, "standard": 20.0, "accessible": 0.0, "van": 0.0, "accessAisles": 0.0, "islands": 4.0, "required": 0.0 }));
+    assert_eq!(
+        r10["counts"],
+        json!({ "total": 20.0, "standard": 20.0, "accessible": 0.0, "van": 0.0, "accessAisles": 0.0, "islands": 4.0, "required": 0.0 })
+    );
     assert_eq!(r10["problems"], json!([]));
     near(r10["area"]["stalls"].as_f64().unwrap(), 2479.995_039_999_999, 1e-6, "uk stall area");
     near(r10["area"]["perStall"].as_f64().unwrap(), 300.0, 1e-9, "uk per stall");
@@ -422,4 +516,93 @@ fn the_drains_and_the_dish_grade() {
     assert_eq!(g8["problems"].as_array().unwrap().len(), 1);
     assert_eq!(g8["problems"][0]["code"], json!("edgestep"));
     assert_eq!(g8["problems"][0]["tol"].as_f64(), Some(0.3));
+}
+
+#[test]
+fn the_scene_items_and_schedule() {
+    assert_eq!(
+        layer_defs(),
+        json!([
+            ["C-PARK-STALL", "pk.layer.stall", 7],
+            ["C-PARK-ADA", "pk.layer.ada", 5],
+            ["C-PARK-ISLAND", "pk.layer.island", 3],
+            ["C-PARK-AISLE", "pk.layer.aisle", 8],
+            ["C-PARK-DRAIN", "pk.layer.drain", 4],
+            ["C-PARK-TEXT", "pk.layer.text", 7]
+        ])
+    );
+    let b = rect(100.0, 60.0);
+    let lay = layout(Some(&b), None);
+    let d1 = pick_drains(&lay, &b, 100.0);
+    let items = scene_items(&lay, &Value::Array(d1.clone()), 1.0);
+    assert_eq!(items.len(), 29, "17 stalls + the access aisle and 3 cross lines + 4 islands + the aisle + 2 drain lines + the label");
+    // the first stall is the van space: drawn on the ADA layer; the standard stalls on C-PARK-STALL
+    assert_eq!(items[0]["layer"], json!("C-PARK-ADA"));
+    assert_eq!(items[0]["kind"], json!("poly"));
+    assert_eq!(items[0]["closed"], json!(true));
+    assert_eq!(items[0]["pts"], lay["stalls"][0]["poly"]);
+    assert_eq!(items[1]["layer"], json!("C-PARK-STALL"));
+    assert_eq!(items[1]["pts"], lay["stalls"][1]["poly"]);
+    assert_eq!(items[16]["layer"], json!("C-PARK-STALL"));
+    assert_eq!(items[16]["pts"], lay["stalls"][16]["poly"]);
+    // the access aisle's outline and its three quarter lines
+    assert_eq!(items[17]["layer"], json!("C-PARK-ADA"));
+    assert_eq!(items[17]["closed"], json!(true));
+    assert_eq!(items[17]["pts"], lay["accessAisles"][0]["poly"]);
+    let l1 = items[18]["pts"].as_array().unwrap();
+    assert_eq!(l1[0]["x"].as_f64(), Some(20.25));
+    assert_eq!(l1[0]["y"].as_f64(), Some(18.0));
+    assert_eq!(l1[1]["x"].as_f64(), Some(20.25));
+    assert_eq!(l1[1]["y"].as_f64(), Some(0.0));
+    assert!(items[19]["closed"].is_null(), "the cross lines are open");
+    assert_eq!(items[19]["pts"][0]["x"].as_f64(), Some(22.5));
+    assert_eq!(items[20]["pts"][0]["x"].as_f64(), Some(24.75));
+    // the islands, the aisle centre line, the drain marks and the label
+    assert_eq!(items[21]["layer"], json!("C-PARK-ISLAND"));
+    assert_eq!(items[21]["closed"], json!(true));
+    assert_eq!(items[21]["pts"], lay["islands"][0]["poly"]);
+    assert_eq!(items[25]["layer"], json!("C-PARK-AISLE"));
+    assert_eq!(items[25]["pts"], json!([{ "x": 0.0, "y": 30.0 }, { "x": 99.0, "y": 30.0 }]));
+    assert_eq!(items[26]["layer"], json!("C-PARK-DRAIN"));
+    assert_eq!(items[26]["pts"], json!([{ "x": -0.6, "y": 29.4 }, { "x": 0.6, "y": 30.6 }]));
+    assert_eq!(items[27]["pts"], json!([{ "x": -0.6, "y": 30.6 }, { "x": 0.6, "y": 29.4 }]));
+    assert_eq!(
+        items[28],
+        json!({ "layer": "C-PARK-TEXT", "kind": "text", "x": 13.5, "y": 9.0, "rot": 0.0, "mm": 1.6, "align": "center", "text": "V" })
+    );
+    // the drain radius scales with the drawing's mmPerUnit
+    let items2 = scene_items(&lay, &Value::Array(d1.clone()), 0.5);
+    let dr: Vec<&Value> = items2.iter().filter(|x| x["layer"] == json!("C-PARK-DRAIN")).collect();
+    assert_eq!(dr[0]["pts"], json!([{ "x": -1.2, "y": 28.8 }, { "x": 1.2, "y": 31.2 }]));
+    assert_eq!(dr[1]["pts"], json!([{ "x": -1.2, "y": 31.2 }, { "x": 1.2, "y": 28.8 }]));
+    // the schedule rows
+    let rows = schedule_rows(&lay);
+    assert_eq!(rows.len(), 8);
+    assert_eq!(rows[0], json!(["stalls", 17.0, 2754.0]));
+    assert_eq!(rows[1], json!(["standard", 16.0, null]));
+    assert_eq!(rows[2], json!(["accessible", 1.0, null]));
+    assert_eq!(rows[3], json!(["van", 1.0, null]));
+    assert_eq!(rows[4], json!(["accessAisles", 1.0, null]));
+    assert_eq!(rows[5], json!(["islands", 4.0, 648.0]));
+    assert_eq!(rows[6], json!(["aisles", 1.0, 2376.0]));
+    assert_eq!(rows[7], json!(["lot", 1.0, 6000.0]));
+    // the CSV: every cell quoted, the header area_<units>2, null areas empty, a trailing newline
+    assert_eq!(
+        schedule_csv(&lay, Some("ft")),
+        "\"item\",\"qty\",\"area_ft2\"\n\"stalls\",\"17\",\"2754\"\n\"standard\",\"16\",\"\"\n\"accessible\",\"1\",\"\"\n\"van\",\"1\",\"\"\n\"accessAisles\",\"1\",\"\"\n\"islands\",\"4\",\"648\"\n\"aisles\",\"1\",\"2376\"\n\"lot\",\"1\",\"6000\"\n"
+    );
+    assert!(schedule_csv(&lay, Some("m")).starts_with("\"item\",\"qty\",\"area_m2\"\n"));
+    assert!(schedule_csv(&lay, None).starts_with("\"item\",\"qty\",\"area_ft2\"\n"), "the default units are ft");
+    // the angled lot's schedule and scene items
+    let lay3 = layout(Some(&rect(120.0, 80.0)), Some(&json!({ "angle": 45, "traffic": "one" })));
+    let rows3 = schedule_rows(&lay3);
+    assert_eq!(rows3[0][0], json!("stalls"));
+    assert_eq!(rows3[0][1].as_f64(), Some(7.0));
+    near(rows3[0][2].as_f64().unwrap(), 1700.999_999_999_999_5, 1e-6, "45deg stall area");
+    assert_eq!(rows3[5][1].as_f64(), Some(8.0));
+    near(rows3[5][2].as_f64().unwrap(), 1944.000_000_000_000_5, 1e-6, "45deg island area");
+    assert_eq!(rows3[6][1].as_f64(), Some(2.0));
+    near(rows3[6][2].as_f64().unwrap(), 1323.703_894_381_218, 1e-6, "45deg aisle area");
+    assert_eq!(rows3[7][2].as_f64(), Some(9600.0));
+    assert_eq!(scene_items(&lay3, &json!([]), 1.0).len(), 22);
 }

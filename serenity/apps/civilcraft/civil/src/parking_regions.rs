@@ -9,10 +9,8 @@ const READ: &str = "2026-12-02";
 const SURREY_SOURCE: &str = "Surrey County Council, Healthy Streets for Surrey, section 10.4 Parking space dimensions";
 const SURREY_URL: &str =
     "https://www.surreycc.gov.uk/land-planning-and-development/healthy-streets/requirements-and-guidance/section?id=10.4";
-const BUCKS_SOURCE: &str =
-    "Buckinghamshire Council, Parking guidance for new developments, Blue Badge parking, Table 13 (district standards and DfT Traffic Advisory Leaflet 5/95)";
-const BUCKS_URL: &str =
-    "https://www.buckinghamshire.gov.uk/planning-and-building-control/planning-policy/local-planning-guidance/parking-guidance-for-new-developments/blue-badge-parking";
+const BUCKS_SOURCE: &str = "Buckinghamshire Council, Parking guidance for new developments, Blue Badge parking, Table 13 (district standards and DfT Traffic Advisory Leaflet 5/95)";
+const BUCKS_URL: &str = "https://www.buckinghamshire.gov.uk/planning-and-building-control/planning-policy/local-planning-guidance/parking-guidance-for-new-developments/blue-badge-parking";
 
 fn cite(source: &str, url: &str, note: Option<&str>) -> Value {
     let mut m = Map::new();
@@ -64,33 +62,15 @@ pub fn regions() -> Value {
             Some("added to a bay next to a wall, fence, hedge or tree"),
         ),
         cite_field("extra.echelon", json!("2.4 x 4.8; disabled 3.6 x 5.0"), SURREY_SOURCE, SURREY_URL, None),
-        cite_field(
-            "extra.parallelAccessible",
-            json!("2.7 x 6.6 minimum, 3.6 x 6.6 preferred"),
-            SURREY_SOURCE,
-            SURREY_URL,
-            None,
-        ),
+        cite_field("extra.parallelAccessible", json!("2.7 x 6.6 minimum, 3.6 x 6.6 preferred"), SURREY_SOURCE, SURREY_URL, None),
         cite_field("extra.curtilage", json!("2.6 x 4.8; disabled 3.6 x 4.8"), SURREY_SOURCE, SURREY_URL, None),
     ];
     let bucks_cited = vec![
-        cite_field(
-            "accessibleStall.w",
-            jnum(3.8),
-            BUCKS_SOURCE,
-            BUCKS_URL,
-            Some("off-street, adjacent; 1.2 m may be shared between two"),
-        ),
+        cite_field("accessibleStall.w", jnum(3.8), BUCKS_SOURCE, BUCKS_URL, Some("off-street, adjacent; 1.2 m may be shared between two")),
         cite_field("accessibleStall.l", jnum(5.1), BUCKS_SOURCE, BUCKS_URL, Some("off-street, adjacent")),
         cite_field("extra.offStreetParallel", json!("3.8 x 6.6"), BUCKS_SOURCE, BUCKS_URL, None),
         cite_field("extra.onStreetAngled", json!("3.3 x 5.1"), BUCKS_SOURCE, BUCKS_URL, None),
-        cite_field(
-            "extra.onStreetParallel",
-            json!("3.0 x 6.6 (3.3 if the footway cannot be reached)"),
-            BUCKS_SOURCE,
-            BUCKS_URL,
-            None,
-        ),
+        cite_field("extra.onStreetParallel", json!("3.0 x 6.6 (3.3 if the footway cannot be reached)"), BUCKS_SOURCE, BUCKS_URL, None),
     ];
     let mut out = Map::new();
     out.insert(

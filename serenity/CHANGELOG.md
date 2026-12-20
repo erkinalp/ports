@@ -4152,6 +4152,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Parking scene items and schedule** (`FP14.civilcraft.105`): `cc_civil::parking` gains `layer_defs`, `scene_items`, `schedule_rows` and `schedule_csv`; 1 more test (`parking.rs`).
 - **Parking drains and dish grading** (`FP14.civilcraft.104`): `cc_civil::parking` gains `pick_drains` and `dish_grade`; 1 more test (`parking.rs`).
 - **Parking layout** (`FP14.civilcraft.103`): `cc_civil::parking::layout` (the stall / aisle / island layout search, accessible assignment, counts, areas and checks); 1 more test (`parking.rs`).
 - **Parking defaults and accessible counts** (`FP14.civilcraft.102`): `cc_civil::parking` gains `tables`, `region_ids`, `region_of`, `defaults`, `accessible_count`, `van_count` and `poly_area`; 1 more test (`parking.rs`).

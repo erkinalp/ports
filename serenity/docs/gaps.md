@@ -3709,6 +3709,13 @@ baseline is listed here.
   aisle, the centroid fallback, flat and sloped dishes, cut / fill / edge step, the step and tolerance checks, the
   metric default, and the refusals). Open: `scene_items`, `schedule_rows` / `schedule_csv`, `parking-apply.js`, the
   parking UI.
+- **Parking scene items and schedule (FP14.civilcraft.105).** `cc_civil::parking` gains `layer_defs` (the six park layers
+  with their keys and colours), `scene_items(lay, drains, mm_per_unit)` (stalls as closed polygons on C-PARK-STALL or
+  C-PARK-ADA, each access aisle and its three quarter cross lines, the islands, the aisle centre lines, the two
+  diagonals of each drain mark at 0.6 units / mmPerUnit, and the V / A labels), `schedule_rows` (stalls, standard,
+  accessible, van, accessAisles, islands, aisles, lot with their quantities and areas) and `schedule_csv(lay, units)`
+  (every cell quoted, the header `area_<units>2`, null areas empty, 3-decimal areas, trailing newline, ft default); 1
+  more test (`apps/civilcraft/civil/tests/parking.rs`). Open: `parking-apply.js`, the parking UI.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

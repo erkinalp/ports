@@ -171,11 +171,8 @@ pub fn defaults(units: &str, opts: Option<&Value>) -> Value {
         .unwrap_or_else(|| json!({ "one": f64::NAN, "two": f64::NAN }));
     let st = r.get("stall").cloned().unwrap_or_else(|| json!({}));
     let num = |v: Option<&Value>| v.and_then(Value::as_f64).unwrap_or(f64::NAN);
-    let (w_ft, l_ft) = if a == 0.0 {
-        (num(st.get("parallelWFt")), num(st.get("parallelLFt")))
-    } else {
-        (num(st.get("wFt")), num(st.get("lFt")))
-    };
+    let (w_ft, l_ft) =
+        if a == 0.0 { (num(st.get("parallelWFt")), num(st.get("parallelLFt"))) } else { (num(st.get("wFt")), num(st.get("lFt"))) };
     let aisle_ft = if tr == json!("two") { num(row.get("two")) } else { num(row.get("one")) };
     json!({
         "angle": jnum(a), "traffic": tr,
@@ -539,7 +536,10 @@ fn candidate_angles(b: &[P]) -> Vec<f64> {
 }
 
 fn parse_pts(v: Option<&Value>) -> Vec<P> {
-    crate::js::arr(v).iter().map(|p| (p.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN), p.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN))).collect()
+    crate::js::arr(v)
+        .iter()
+        .map(|p| (p.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN), p.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN)))
+        .collect()
 }
 
 fn merged_opts(d: &Value, opts: Option<&Value>, units: &str, region: &str) -> Value {
@@ -690,22 +690,28 @@ pub fn layout(boundary: Option<&Value>, opts: Option<&Value>) -> Value {
     let mut aisles_out: Vec<Value> = Vec::new();
     let mut access_out: Vec<Value> = Vec::new();
     let mut islands_out: Vec<Value> = Vec::new();
-    let mut counts = json!({ "total": 0.0, "standard": 0.0, "accessible": 0.0, "van": 0.0, "accessAisles": 0.0, "islands": 0.0, "required": 0.0 });
+    let mut counts =
+        json!({ "total": 0.0, "standard": 0.0, "accessible": 0.0, "van": 0.0, "accessAisles": 0.0, "islands": 0.0, "required": 0.0 });
     let mut area = json!({ "lot": 0.0, "stalls": 0.0, "aisles": 0.0, "islands": 0.0, "perStall": null });
     let mut problems: Vec<Value> = Vec::new();
     let mut notes: Vec<Value> = Vec::new();
     let tables = json!({ "region": region_sel, "verified": false, "unread": unread });
     let mut orientation: Value = Value::Null;
-    let make = |stalls_out: &[Value], aisles_out: &[Value], access_out: &[Value], islands_out: &[Value], counts: &Value, area: &Value, orientation: &Value, problems: &[Value], notes: &[Value]| {
+    let make = |stalls_out: &[Value],
+                aisles_out: &[Value],
+                access_out: &[Value],
+                islands_out: &[Value],
+                counts: &Value,
+                area: &Value,
+                orientation: &Value,
+                problems: &[Value],
+                notes: &[Value]| {
         json!({
             "stalls": stalls_out, "aisles": aisles_out, "accessAisles": access_out, "islands": islands_out, "counts": counts, "area": area,
             "orientation": orientation, "angle": jnum(angle), "region": region_sel, "problems": problems, "notes": notes, "tables": tables
         })
     };
-    let b: Vec<P> = parse_pts(boundary)
-        .into_iter()
-        .filter(|p| p.0.is_finite() && p.1.is_finite())
-        .collect();
+    let b: Vec<P> = parse_pts(boundary).into_iter().filter(|p| p.0.is_finite() && p.1.is_finite()).collect();
     if b.len() < 3 || poly_area(&b) < EPS {
         problems.push(json!({ "code": "boundary" }));
         return make(&stalls_out, &aisles_out, &access_out, &islands_out, &counts, &area, &orientation, &problems, &notes);
@@ -721,21 +727,17 @@ pub fn layout(boundary: Option<&Value>, opts: Option<&Value>) -> Value {
         return make(&stalls_out, &aisles_out, &access_out, &islands_out, &counts, &area, &orientation, &problems, &notes);
     }
     if angle != 90.0 && angle != 0.0 && o.get("traffic") == Some(&json!("two")) {
-        let two_w = defaults(units, Some(&json!({ "region": region_sel, "angle": angle, "traffic": "two" })))["aisleW"].as_f64().unwrap_or(f64::NAN);
+        let two_w = defaults(units, Some(&json!({ "region": region_sel, "angle": angle, "traffic": "two" })))["aisleW"]
+            .as_f64()
+            .unwrap_or(f64::NAN);
         if aisle_w < two_w - 1e-9 {
             notes.push(json!({ "code": "twoway.narrow" }));
         }
     }
-    let holes_w: Vec<Vec<P>> = crate::js::arr(o.get("holes"))
-        .iter()
-        .filter(|h| h.as_array().is_some_and(|a| a.len() >= 3))
-        .map(|h| parse_pts(Some(h)))
-        .collect();
-    let cands: Vec<f64> = if of("orientation").is_finite() {
-        vec![((of("orientation") % 180.0) + 180.0) % 180.0]
-    } else {
-        candidate_angles(&b)
-    };
+    let holes_w: Vec<Vec<P>> =
+        crate::js::arr(o.get("holes")).iter().filter(|h| h.as_array().is_some_and(|a| a.len() >= 3)).map(|h| parse_pts(Some(h))).collect();
+    let cands: Vec<f64> =
+        if of("orientation").is_finite() { vec![((of("orientation") % 180.0) + 180.0) % 180.0] } else { candidate_angles(&b) };
     let mut best: Option<(Vec<Band>, f64, f64, f64)> = None; // bands, count, deg, ph
     for &deg in &cands {
         let ph = rad(deg);
@@ -800,79 +802,68 @@ pub fn layout(boundary: Option<&Value>, opts: Option<&Value>) -> Value {
     let end_islands = ot("endIslands");
     let max_run = of("maxRun");
     let mut isl: Vec<(Vec<P>, usize)> = Vec::new(); // poly, cols
-        // the runs and their islands
-        let group_idxs: Vec<Vec<usize>> = rows.iter().map(|g| g.2.clone()).collect();
-        for mut list in group_idxs {
-            list.sort_by(|&ia, &ib| items[ia].c.cmp(&items[ib].c));
-            let mut runs: Vec<Vec<usize>> = Vec::new();
-            for s in list {
-                let contig = runs.last().and_then(|r| r.last()).is_some_and(|&last| items[s].c == items[last].c + 1);
-                if contig {
-                    if let Some(r) = runs.last_mut() {
-                        r.push(s);
+    // the runs and their islands
+    let group_idxs: Vec<Vec<usize>> = rows.iter().map(|g| g.2.clone()).collect();
+    for mut list in group_idxs {
+        list.sort_by(|&ia, &ib| items[ia].c.cmp(&items[ib].c));
+        let mut runs: Vec<Vec<usize>> = Vec::new();
+        for s in list {
+            let contig = runs.last().and_then(|r| r.last()).is_some_and(|&last| items[s].c == items[last].c + 1);
+            if contig {
+                if let Some(r) = runs.last_mut() {
+                    r.push(s);
+                }
+            } else {
+                runs.push(vec![s]);
+            }
+        }
+        for run in runs {
+            let len = run.len();
+            let mut mark = vec![false; len];
+            if end_islands && len >= icols * 2 + 2 {
+                for k in 0..icols {
+                    if k < len {
+                        mark[k] = true;
                     }
-                } else {
-                    runs.push(vec![s]);
+                    if len > k + 1 {
+                        mark[len - 1 - k] = true;
+                    }
                 }
             }
-            for run in runs {
-                let len = run.len();
-                let mut mark = vec![false; len];
-                if end_islands && len >= icols * 2 + 2 {
-                    for k in 0..icols {
-                        if k < len {
-                            mark[k] = true;
-                        }
-                        if len > k + 1 {
-                            mark[len - 1 - k] = true;
-                        }
-                    }
-                }
-                if max_run > 0.0 {
-                    let mut n = 0i64;
-                    let mut k = 0usize;
-                    while k < len {
-                        if mark[k] {
-                            n = 0;
-                            k += 1;
-                            continue;
-                        }
-                        n += 1;
-                        let end_side = if end_islands { icols as i64 } else { 0 };
-                        let rhs = len as i64 - end_side - 1;
-                        if (n as f64) == max_run && (k as i64 + icols as i64) < rhs {
-                            for q in 1..=icols {
-                                if k + q < len {
-                                    mark[k + q] = true;
-                                }
-                            }
-                            k += icols;
-                            n = 0;
-                        }
+            if max_run > 0.0 {
+                let mut n = 0i64;
+                let mut k = 0usize;
+                while k < len {
+                    if mark[k] {
+                        n = 0;
                         k += 1;
+                        continue;
                     }
-                }
-                for (k, &mk) in mark.iter().enumerate() {
-                    if mk {
-                        items[run[k]].island = true;
+                    n += 1;
+                    let end_side = if end_islands { icols as i64 } else { 0 };
+                    let rhs = len as i64 - end_side - 1;
+                    if (n as f64) == max_run && (k as i64 + icols as i64) < rhs {
+                        for q in 1..=icols {
+                            if k + q < len {
+                                mark[k + q] = true;
+                            }
+                        }
+                        k += icols;
+                        n = 0;
                     }
+                    k += 1;
                 }
-                let mut cur: Vec<usize> = Vec::new();
-                for &s in &run {
-                    if items[s].island {
-                        cur.push(s);
-                    } else if !cur.is_empty() {
-                        let first = &items[cur[0]];
-                        let lasti = items[*cur.last().unwrap_or(&cur[0])].poly;
-                        let (u0, va) = (first.poly[0].0, first.poly[0].1);
-                        let u1 = lasti[1].0;
-                        let vb = first.poly[3].1;
-                        let poly = vec![(u0, va), (u1, va), (u1 + g.shear, vb), (u0 + g.shear, vb)];
-                        isl.push((poly, cur.len()));
-                        cur.clear();
-                    }
+            }
+            for (k, &mk) in mark.iter().enumerate() {
+                if mk {
+                    items[run[k]].island = true;
                 }
-                if !cur.is_empty() {
+            }
+            let mut cur: Vec<usize> = Vec::new();
+            for &s in &run {
+                if items[s].island {
+                    cur.push(s);
+                } else if !cur.is_empty() {
                     let first = &items[cur[0]];
                     let lasti = items[*cur.last().unwrap_or(&cur[0])].poly;
                     let (u0, va) = (first.poly[0].0, first.poly[0].1);
@@ -880,9 +871,20 @@ pub fn layout(boundary: Option<&Value>, opts: Option<&Value>) -> Value {
                     let vb = first.poly[3].1;
                     let poly = vec![(u0, va), (u1, va), (u1 + g.shear, vb), (u0 + g.shear, vb)];
                     isl.push((poly, cur.len()));
+                    cur.clear();
                 }
             }
+            if !cur.is_empty() {
+                let first = &items[cur[0]];
+                let lasti = items[*cur.last().unwrap_or(&cur[0])].poly;
+                let (u0, va) = (first.poly[0].0, first.poly[0].1);
+                let u1 = lasti[1].0;
+                let vb = first.poly[3].1;
+                let poly = vec![(u0, va), (u1, va), (u1 + g.shear, vb), (u0 + g.shear, vb)];
+                isl.push((poly, cur.len()));
+            }
         }
+    }
     // stalls in row order (band, then side 'l' before 'u'; the JS comparator returns ±1 within a side)
     let mut stalls: Vec<usize> = (0..items.len()).filter(|&i| !items[i].island).collect();
     stalls.sort_by(|&ia, &ib| {
@@ -1029,7 +1031,8 @@ pub fn layout(boundary: Option<&Value>, opts: Option<&Value>) -> Value {
         if stall_w < inch(acc_f("carWidthIn")) - 1e-6 {
             problems.push(json!({ "code": "access.width", "have": jnum(stall_w), "need": jnum(inch(acc_f("carWidthIn"))) }));
         }
-        if van_cnt > 0.0 && !(stall_w >= inch(acc_f("vanWidthIn")) - 1e-6)
+        if van_cnt > 0.0
+            && !(stall_w >= inch(acc_f("vanWidthIn")) - 1e-6)
             && !(stall_w >= inch(acc_f("vanWidthNarrowIn")) - 1e-6 && stall_w >= inch(acc_f("aisleWidthVanNarrowIn")) - 1e-6)
         {
             problems.push(json!({ "code": "access.van", "have": jnum(stall_w) }));
@@ -1050,7 +1053,10 @@ pub fn pick_drains(lay: &Value, boundary: &Value, spacing: f64) -> Vec<Value> {
     for a in crate::js::arr(lay.get("aisles")) {
         let getp = |k: &str| -> P {
             let p = a.get(k);
-            (p.and_then(|x| x.get("x")).and_then(Value::as_f64).unwrap_or(f64::NAN), p.and_then(|x| x.get("y")).and_then(Value::as_f64).unwrap_or(f64::NAN))
+            (
+                p.and_then(|x| x.get("x")).and_then(Value::as_f64).unwrap_or(f64::NAN),
+                p.and_then(|x| x.get("y")).and_then(Value::as_f64).unwrap_or(f64::NAN),
+            )
         };
         let fa = getp("from");
         let tb = getp("to");
@@ -1084,21 +1090,14 @@ pub fn pick_drains(lay: &Value, boundary: &Value, spacing: f64) -> Vec<Value> {
 /// each drain at `fallPct` so every point falls to its nearest drain; `z0` balances the mean new surface against the
 /// ground (`zAt(x, y)`, None when there is no ground), `cut` and `fill` are grid estimates, `edgeStep` the worst step
 /// at the outline; `fallPct` is echoed.
-pub fn dish_grade(
-    boundary: &Value,
-    drains: &Value,
-    z_at: Option<&dyn Fn(f64, f64) -> f64>,
-    opts: Option<&Value>,
-) -> Value {
+pub fn dish_grade(boundary: &Value, drains: &Value, z_at: Option<&dyn Fn(f64, f64) -> f64>, opts: Option<&Value>) -> Value {
     let o = opts.filter(|v| v.is_object());
     let units = if o.and_then(|x| x.get("units")).and_then(Value::as_str) == Some("m") { "m" } else { "ft" };
     let fall_pct = o.and_then(|x| x.get("fallPct")).and_then(Value::as_f64).unwrap_or(1.5);
     let max_spots = o.and_then(|x| x.get("maxSpots")).and_then(Value::as_f64).unwrap_or(2500.0);
     let b: Vec<P> = parse_pts(Some(boundary)).into_iter().filter(|p| p.0.is_finite() && p.1.is_finite()).collect();
     let dr: Vec<P> = parse_pts(Some(drains));
-    let make = |spots: &[Value], z0: Value, cut: f64, fill: f64, edge: f64, problems: &[Value]| {
-        json!({ "spots": spots, "z0": z0, "fallPct": jnum(fall_pct), "cut": jnum(cut), "fill": jnum(fill), "edgeStep": jnum(edge), "problems": problems })
-    };
+    let make = |spots: &[Value], z0: Value, cut: f64, fill: f64, edge: f64, problems: &[Value]| json!({ "spots": spots, "z0": z0, "fallPct": jnum(fall_pct), "cut": jnum(cut), "fill": jnum(fill), "edgeStep": jnum(edge), "problems": problems });
     if dr.is_empty() || b.len() < 3 {
         return make(&[], Value::Null, 0.0, 0.0, 0.0, &[json!({ "code": "nodrain" })]);
     }
@@ -1211,4 +1210,132 @@ pub fn dish_grade(
         problems.push(json!({ "code": "fall.flat", "have": jnum(fall_pct) }));
     }
     make(&spots, jnum(z0v), cut, fill, worst, &problems)
+}
+
+// ------------------------------------------------------------------ drawing and schedule (parking.js)
+/// `LAYER_DEFS`: the plan layers of a parking lot — `[layer, key, color]`.
+pub fn layer_defs() -> Value {
+    json!([
+        ["C-PARK-STALL", "pk.layer.stall", 7],
+        ["C-PARK-ADA", "pk.layer.ada", 5],
+        ["C-PARK-ISLAND", "pk.layer.island", 3],
+        ["C-PARK-AISLE", "pk.layer.aisle", 8],
+        ["C-PARK-DRAIN", "pk.layer.drain", 4],
+        ["C-PARK-TEXT", "pk.layer.text", 7]
+    ])
+}
+
+/// `sceneItems(layout, drains, { mmPerUnit })`: the plan items — stalls (standard on `C-PARK-STALL`, accessible / van on
+/// `C-PARK-ADA`), each access aisle and its three cross lines, the islands, the aisle centre lines, the two diagonals of
+/// each drain mark (0.6 units / mmPerUnit) and the `V` / `A` labels.
+pub fn scene_items(lay: &Value, drains: &Value, mm_per_unit: f64) -> Vec<Value> {
+    let k = 1.0 / mm_per_unit;
+    let mut items: Vec<Value> = Vec::new();
+    let stalls = crate::js::arr(lay.get("stalls"));
+    for s in stalls {
+        let kind = s.get("kind").and_then(Value::as_str).unwrap_or("");
+        let layer = if kind == "standard" { "C-PARK-STALL" } else { "C-PARK-ADA" };
+        let poly = s.get("poly").cloned().unwrap_or_else(|| json!([]));
+        items.push(json!({ "layer": layer, "kind": "poly", "closed": true, "pts": poly }));
+    }
+    for s in crate::js::arr(lay.get("accessAisles")) {
+        let poly = s.get("poly").cloned().unwrap_or_else(|| json!([]));
+        items.push(json!({ "layer": "C-PARK-ADA", "kind": "poly", "closed": true, "pts": poly.clone() }));
+        let pts = crate::js::arr(Some(&poly));
+        let getp = |i: usize| -> P {
+            (
+                pts.get(i).and_then(|p| p.get("x")).and_then(Value::as_f64).unwrap_or(f64::NAN),
+                pts.get(i).and_then(|p| p.get("y")).and_then(Value::as_f64).unwrap_or(f64::NAN),
+            )
+        };
+        let (a, b, c, d) = (getp(0), getp(1), getp(3), getp(2));
+        for i in 1..4 {
+            let f = i as f64 / 4.0;
+            items.push(json!({
+                "layer": "C-PARK-ADA", "kind": "poly",
+                "pts": [
+                    { "x": jnum(a.0 + (b.0 - a.0) * f), "y": jnum(a.1 + (b.1 - a.1) * f) },
+                    { "x": jnum(c.0 + (d.0 - c.0) * f), "y": jnum(c.1 + (d.1 - c.1) * f) }
+                ]
+            }));
+        }
+    }
+    for s in crate::js::arr(lay.get("islands")) {
+        let poly = s.get("poly").cloned().unwrap_or_else(|| json!([]));
+        items.push(json!({ "layer": "C-PARK-ISLAND", "kind": "poly", "closed": true, "pts": poly }));
+    }
+    for a in crate::js::arr(lay.get("aisles")) {
+        items.push(json!({
+            "layer": "C-PARK-AISLE", "kind": "poly",
+            "pts": [a.get("from").cloned().unwrap_or(Value::Null), a.get("to").cloned().unwrap_or(Value::Null)]
+        }));
+    }
+    let r = 0.6 * k;
+    for d in crate::js::arr(Some(drains)) {
+        let x = d.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        let y = d.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        items.push(json!({
+            "layer": "C-PARK-DRAIN", "kind": "poly",
+            "pts": [{ "x": jnum(x - r), "y": jnum(y - r) }, { "x": jnum(x + r), "y": jnum(y + r) }]
+        }));
+        items.push(json!({
+            "layer": "C-PARK-DRAIN", "kind": "poly",
+            "pts": [{ "x": jnum(x - r), "y": jnum(y + r) }, { "x": jnum(x + r), "y": jnum(y - r) }]
+        }));
+    }
+    for s in stalls {
+        let kind = s.get("kind").and_then(Value::as_str).unwrap_or("");
+        if kind != "standard" {
+            let pts: Vec<P> = crate::js::arr(s.get("poly"))
+                .iter()
+                .map(|p| (p.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN), p.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN)))
+                .collect();
+            let c = centroid(&pts);
+            items.push(json!({
+                "layer": "C-PARK-TEXT", "kind": "text", "x": jnum(c.0), "y": jnum(c.1), "rot": jnum(0.0), "mm": jnum(1.6),
+                "align": "center", "text": if kind == "van" { "V" } else { "A" }
+            }));
+        }
+    }
+    items
+}
+
+/// `scheduleRows(layout)`: the schedule table — `[item, qty, area]` for stalls, standard, accessible, van,
+/// accessAisles, islands, aisles and the lot.
+pub fn schedule_rows(lay: &Value) -> Vec<Value> {
+    let c = lay.get("counts").cloned().unwrap_or_else(|| json!({}));
+    let a = lay.get("area").cloned().unwrap_or_else(|| json!({}));
+    let get = |v: &Value, k: &str| v.get(k).cloned().unwrap_or(Value::Null);
+    let aisles_len = crate::js::arr(lay.get("aisles")).len() as f64;
+    vec![
+        json!(["stalls", get(&c, "total"), get(&a, "stalls")]),
+        json!(["standard", get(&c, "standard"), Value::Null]),
+        json!(["accessible", get(&c, "accessible"), Value::Null]),
+        json!(["van", get(&c, "van"), Value::Null]),
+        json!(["accessAisles", get(&c, "accessAisles"), Value::Null]),
+        json!(["islands", get(&c, "islands"), get(&a, "islands")]),
+        json!(["aisles", jnum(aisles_len), get(&a, "aisles")]),
+        json!(["lot", jnum(1.0), get(&a, "lot")]),
+    ]
+}
+
+/// `scheduleCsv(layout, units)`: the schedule as a CSV with every cell quoted, the area to 3 decimals, a trailing
+/// newline; `units` defaults to `ft`.
+pub fn schedule_csv(lay: &Value, units: Option<&str>) -> String {
+    let units = units.unwrap_or("ft");
+    let q = |v: &str| format!("\"{}\"", v.replace('"', "\"\""));
+    let mut out = ["item", "qty", &format!("area_{units}2")].map(q).join(",");
+    for r in schedule_rows(lay) {
+        let row = crate::js::arr(Some(&r));
+        let name = row.first().map(|v| crate::js::string_or_empty(Some(v))).unwrap_or_default();
+        let qty = row.get(1).map(|v| crate::js::to_js_string(v)).unwrap_or_default();
+        let area = match row.get(2) {
+            None | Some(Value::Null) => String::new(),
+            Some(v) => crate::js::to_js_string(&jnum(r3(v.as_f64().unwrap_or(f64::NAN)))),
+        };
+        out.push('\n');
+        out.push_str(&[q(&name), q(&qty), q(&area)].join(","));
+    }
+    out.push('\n');
+    out
 }
