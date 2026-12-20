@@ -46,6 +46,7 @@ pub mod elevdepth;
 pub mod erection;
 pub mod fem_hinge;
 pub mod fem_linalg;
+pub mod fem_model;
 pub mod fem_shell;
 pub mod fem_stories;
 pub mod fem_tet10;

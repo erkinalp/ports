@@ -2255,6 +2255,15 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   triangle on faces 0..3). 1 node-oracle test: straight tet volume, stiffness (entry/symmetry), mass (diag/off-diag/sum),
   stress at two points with von Mises, all face pressure vectors, shapes/D matrix and a curved midside tet. Open: fem
   model/build/solve/modal/dynamics/pushover.
+- **D84, app/fem mixed model (FP14.detailcraft.83).** `cc_detail::fem_model` ports `app/fem/model.js`: beam mass,
+  `beam_t`/`congruent`, `guyan`, element builders (beams via `frame_solve::local_k` + `frame_model::axes_of`, shells via
+  `fem_shell`, solids via `fem_tet10`), `build` (springs, rigid links, rigid diaphragms, releases, held dofs, Coo→CSR
+  K/M), `expand_full`, `load_vector` (nodal/area/pressure/gravity), `solve_static` (prescribed values to RHS, reactions),
+  `reactions`, `modal` (LCG-seeded subspace iteration with IC(0)-PCG and Rayleigh–Ritz, mass-normalised full modes),
+  `shell_result`, `solid_stress` and `beam_ends`. 1 node-oracle test: beam K/M arrays, static u/full/F/reactions/beam
+  ends, modal omega/freq/mode shapes/iter for a non-degenerate beam, guyan/beamT/congruent; two-shell static solve,
+  resultants and modal; tet10 pressure solve, full displacements and stresses; rigid slave-held refusal. Open:
+  frame-fem/frame-dyn/frame-push/dyn-core/bim.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

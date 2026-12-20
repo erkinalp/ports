@@ -4374,6 +4374,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   harness drive them. 6 tests port the JS test's massing and zoning sections.
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.83`: app/fem mixed model: beam/shell/solid build with rigid links, diaphragms, springs and releases, solveStatic/reactions, subspace modal, shellResult/solidStress/beamEnds.
 - `FP14.detailcraft.82`: app/fem tet10: shapes/dMatrix, tetVolume, tetK (Stroud rule), tetM, tetStress/vonMises and faceLoad pressure.
 - `FP14.detailcraft.81`: app/fem shell: shellAxes, shellK (MITC4/DKQ bending, Taylor incompatible membrane, drilling), toLocal, shellMass, rotaryLump, shellResultants and areaLoad.
 - `FP14.detailcraft.80`: app/fem linalg: Coo/Csr with duplicate summing, IC(0) PCG (ic0/jacobi/none), cyclic Jacobi eigenproblem and dense solve.
