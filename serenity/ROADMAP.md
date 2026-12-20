@@ -711,6 +711,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-21 FP14.bimcraft.97: PV array yearly yield (`cc_bim::pv_yield`: `yield_of`, `cell_temperature`, `module_dc`, `sky_year`), Node-oracle compared; cc-bim --lib 189 tests green.
 - 2026-12-21 FP14.bimcraft.98: PV array shading (`cc_bim::pv_shade`: `shade_grid`, `blocked`, `sample_points`, `beam_loss`, `obstructions`), Node-oracle compared; cc-bim --lib 190 tests green.
 - 2026-12-21 FP14.bimcraft.99: fire weather index (`cc_bim::climate_fwi`: `fwi_day`, `fwi_series`, the Canadian FWI system), Node-oracle compared; cc-bim --lib 191 tests green.
+- 2026-12-21 FP14.bimcraft.100: future climate EPW morphing (`cc_bim::climate_morph`: `morph_epw`, `epw_columns`, `monthly_stats`, `dew_point`), Node-oracle compared; cc-bim --lib 192 tests green.
 - 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open; UI check crashed (rustc SIGSEGV), pending.
 - 2026-12-15 FP14.civilcraft.69: the template manager window (civil.templates / civil.templates.save / Templates window over the file model; load/save/apply); UI check blocked by rustc SIGSEGV (pending).
 - 2026-12-15 FP14.civilcraft.68: the template file applied to the project (project_templates_file, apply_templates_file: replace / append by id, one undo step, notes); 1 more test.

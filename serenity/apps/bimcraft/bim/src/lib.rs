@@ -41,6 +41,7 @@ pub mod checks;
 pub mod clash;
 pub mod climate;
 pub mod climate_fwi;
+pub mod climate_morph;
 pub mod compare;
 pub mod curtains;
 pub mod curtains_model;
