@@ -7,7 +7,7 @@
 use crate::geom::{Frame, V3, add, dot, frame, len, mul, norm, sub};
 use crate::i18n::{F, t, t0};
 use crate::js::{Obj, acos, asin, atan2, fixed_num, max, max_of, min, min_of, num_to_string, round, sign};
-use crate::profiles::P;
+use crate::profiles::{P, get_profile_str};
 use crate::state::{Conn, Mem};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -35,6 +35,9 @@ pub fn defaults_of(kind: &str) -> Option<Value> {
         "gusset" => {
             serde_json::json!({ "tp": 12, "braceGap": 25, "boltD": 20, "hole": 22, "grade": "A325", "bolts": 3, "bracePitch": 75, "braceEdge": 40, "braceGauge": 0, "allowance": 30, "lap": 200, "weld": 6, "plateGrade": "A36" })
         }
+        "mitre" => {
+            serde_json::json!({ "mGap": 0, "plates": 1, "tp": 20, "mWidth": 0, "extOuter": 0, "extInner": 0, "boltD": 20, "hole": 22, "grade": "A325", "rows": 4, "mPitch": 0, "mGauge": 0, "outRow": 0, "allowance": 30, "weld": 8, "stiffs": 0, "stiffT": 10, "stiffDist": 50, "plateGrade": "A36" })
+        }
         _ => return None,
     })
 }
@@ -43,7 +46,10 @@ pub fn defaults_of(kind: &str) -> Option<Value> {
 pub fn defaults_ref(kind: &str) -> Option<&'static Value> {
     static KINDS: std::sync::OnceLock<Vec<(&'static str, Value)>> = std::sync::OnceLock::new();
     let all = KINDS.get_or_init(|| {
-        ["endplate", "sheartab", "baseplate", "splice", "gusset"].into_iter().filter_map(|k| defaults_of(k).map(|v| (k, v))).collect()
+        ["endplate", "sheartab", "baseplate", "splice", "gusset", "mitre"]
+            .into_iter()
+            .filter_map(|k| defaults_of(k).map(|v| (k, v)))
+            .collect()
     });
     all.iter().find(|(k, _)| *k == kind).map(|(_, v)| v)
 }
@@ -279,6 +285,92 @@ pub fn similar_brace_ends(ms: &[Mem], cs: &[Conn], brace: Option<&str>, support:
     let up = |id: Option<&str>| id.and_then(|i| by.get(i)).map_or_else(|| "undefined".to_string(), |m| crate::js::upper(&m.profile));
     let k = format!("{}|{}", up(brace), up(support));
     free_brace_ends(ms, cs, None).into_iter().filter(|j| format!("{}|{}", up(Some(&j.brace)), up(Some(&j.support))) == k).collect()
+}
+
+/// Where two I-shaped members meet end to end at an angle (0.7.1 71.20): a's end within 1 mm of b's end, not in
+/// line, among `ids` (all members if None). The angle is between the two members (90 = square).
+#[derive(Clone, Debug)]
+pub struct MitreJoint {
+    pub a: String,
+    pub a_end: &'static str,
+    pub b: String,
+    pub b_end: &'static str,
+    pub angle: f64,
+}
+fn other_end(e: &str) -> &'static str {
+    if e == "start" { "end" } else { "start" }
+}
+/// `findMitres(state, ids)`.
+pub fn find_mitres(ms: &[Mem], custom: &[Value], ids: Option<&[String]>) -> Vec<MitreJoint> {
+    let sel: Vec<&Mem> = ms
+        .iter()
+        .filter(|m| {
+            m.kind != "plate"
+                && ids.is_none_or(|ids| ids.contains(&m.id))
+                && get_profile_str(&m.profile, custom).is_some_and(|p| p.kind == "I")
+        })
+        .collect();
+    let mut out = Vec::new();
+    for (i, a) in sel.iter().enumerate() {
+        for b in sel.iter().skip(i.saturating_add(1)) {
+            for a_end in ["start", "end"] {
+                for b_end in ["start", "end"] {
+                    if len(sub(a.at(a_end), b.at(b_end))) > TOL {
+                        continue;
+                    }
+                    let e_a = norm(sub(a.at(other_end(a_end)), a.at(a_end)));
+                    let e_b = norm(sub(b.at(other_end(b_end)), b.at(b_end)));
+                    let c = dot(e_a, e_b);
+                    if c < -0.9998 {
+                        continue;
+                    }
+                    let angle = c.clamp(-1.0, 1.0).acos() * 180.0 / PI;
+                    out.push(MitreJoint { a: a.id.clone(), a_end, b: b.id.clone(), b_end, angle });
+                }
+            }
+        }
+    }
+    out
+}
+/// `freeMitres(state, ids)`: joints neither end of which has a mitre yet.
+pub fn free_mitres(ms: &[Mem], custom: &[Value], cs: &[Conn], ids: Option<&[String]>) -> Vec<MitreJoint> {
+    let mut taken: Vec<String> = Vec::new();
+    for c in cs.iter().filter(|c| c.kind == "mitre") {
+        for (id, end) in [(c.a.clone(), c.a_end.clone()), (c.b.clone(), c.b_end.clone())] {
+            let id = id.unwrap_or_else(|| "undefined".to_string());
+            taken.push(format!("{id}:{end}"));
+        }
+    }
+    find_mitres(ms, custom, ids)
+        .into_iter()
+        .filter(|j| !taken.contains(&format!("{}:{}", j.a, j.a_end)) && !taken.contains(&format!("{}:{}", j.b, j.b_end)))
+        .collect()
+}
+/// `similarMitres(state, conn)`: free joints like the mitre (same two profiles, the angle within half a degree).
+pub fn similar_mitres(ms: &[Mem], custom: &[Value], cs: &[Conn], conn: &Conn) -> Vec<MitreJoint> {
+    let ids: Vec<String> = [conn.a.clone(), conn.b.clone()].into_iter().flatten().collect();
+    let cands = find_mitres(ms, custom, Some(&ids));
+    let src = cands
+        .iter()
+        .find(|j| {
+            Some(j.a.as_str()) == conn.a.as_deref()
+                && j.a_end == conn.a_end
+                && Some(j.b.as_str()) == conn.b.as_deref()
+                && j.b_end == conn.b_end
+        })
+        .or_else(|| cands.iter().find(|j| Some(j.b.as_str()) == conn.a.as_deref() && Some(j.a.as_str()) == conn.b.as_deref()))
+        .cloned();
+    let Some(src) = src else { return Vec::new() };
+    let by: HashMap<&str, &Mem> = ms.iter().map(|m| (m.id.as_str(), m)).collect();
+    let key = |j: &MitreJoint| -> String {
+        let pa = by.get(j.a.as_str()).map(|m| crate::js::upper(&m.profile)).unwrap_or_default();
+        let pb = by.get(j.b.as_str()).map(|m| crate::js::upper(&m.profile)).unwrap_or_default();
+        let mut v = [pa, pb];
+        v.sort();
+        v.join("|")
+    };
+    let k = key(&src);
+    free_mitres(ms, custom, cs, None).into_iter().filter(|j| key(j) == k && (j.angle - src.angle).abs() <= 0.5).collect()
 }
 
 /// Two members end to end in line.
@@ -1681,5 +1773,67 @@ mod cst_tests {
         let r = build(&m.state).expect("build");
         assert_eq!(r.parts.iter().filter(|p| p.id.starts_with(&format!("{j}.cs"))).count(), 0);
         assert!(r.problems.iter().any(|p| p.r#ref.as_deref() == Some(j.as_str()) && p.text.contains("flange only")));
+    }
+
+    #[test]
+    fn mitre_finders_oracle() {
+        // oracle: node on app/connections.js findMitres/freeMitres/similarMitres + MITRE_DEFAULTS + membersOf
+        let m = |id: &str, profile: &str, start: [f64; 3], end: [f64; 3], ty: &str| {
+            Mem::from_value(&crate::jv::JVal::from_value(
+                &json!({ "id": id, "type": ty, "profile": profile, "start": start, "end": end, "rotation": 0, "position": "middle", "name": id, "cuts": [], "holes": [], "phase": 1 }),
+            ))
+        };
+        let ms = vec![
+            m("m1", "W12x50", [0.0, 0.0, 0.0], [4000.0, 0.0, 0.0], "beam"),
+            m("m2", "W12x50", [4000.0, 0.0, 0.0], [4000.0, 3000.0, 0.0], "beam"),
+            m("m3", "HSS4x4x1/4", [4000.0, 0.0, 0.0], [4000.0, -3000.0, 0.0], "beam"),
+            m("m4", "W12x50", [4000.0, 0.0, 0.0], [4000.0, 0.0, 3000.0], "beam"),
+            m("m5", "W14x22", [0.0, 4000.0, 0.0], [0.0, 0.0, 0.0], "beam"),
+            m("m6", "W12x50", [4000.0, 0.0, 0.0], [3000.0, 0.0, 0.0], "beam"),
+            m("m7", "PL10x100", [0.0, 0.0, 0.0], [1000.0, 0.0, 0.0], "plate"),
+            m("m8", "W12x50", [10000.0, 0.0, 0.0], [8000.0, 0.0, 0.0], "beam"),
+            m("m9", "W12x50", [8000.0, 0.0, 0.0], [8000.0, 3000.0, 0.0], "beam"),
+            m("m10", "W14x22", [8000.0, 3000.0, 0.0], [8000.0, 6000.0, 0.0], "beam"),
+        ];
+        let cs = vec![
+            Conn::from_json(&json!({ "id": "c1", "type": "mitre", "a": "m1", "aEnd": "end", "b": "m2", "bEnd": "start" })),
+            Conn::from_json(&json!({ "id": "c2", "type": "mitre", "a": "m8", "aEnd": "end", "b": "m10", "bEnd": "end" })),
+        ];
+        let fmt = |js: &[MitreJoint]| -> Value {
+            Value::Array(js.iter().map(|j| json!([j.a, j.a_end, j.b, j.b_end, (j.angle * 1e9).round() / 1e9])).collect())
+        };
+        assert_eq!(
+            fmt(&find_mitres(&ms, &[], None)),
+            json!([
+                ["m1", "end", "m2", "start", 90.0],
+                ["m1", "end", "m4", "start", 90.0],
+                ["m1", "start", "m5", "end", 90.0],
+                ["m1", "end", "m6", "start", 0.0],
+                ["m2", "start", "m4", "start", 90.0],
+                ["m2", "start", "m6", "start", 90.0],
+                ["m4", "start", "m6", "start", 90.0],
+                ["m8", "end", "m9", "start", 90.0]
+            ])
+        );
+        let ids = vec!["m8".to_string(), "m9".to_string()];
+        assert_eq!(fmt(&find_mitres(&ms, &[], Some(&ids))), json!([["m8", "end", "m9", "start", 90.0]]));
+        assert_eq!(
+            fmt(&free_mitres(&ms, &[], &cs, None)),
+            json!([["m1", "start", "m5", "end", 90.0], ["m4", "start", "m6", "start", 90.0]])
+        );
+        assert_eq!(fmt(&free_mitres(&ms, &[], &cs, Some(&ids))), Value::Array(vec![]));
+        assert_eq!(fmt(&similar_mitres(&ms, &[], &cs, &cs[0])), json!([["m4", "start", "m6", "start", 90.0]]));
+        assert_eq!(fmt(&similar_mitres(&ms, &[], &cs, &cs[1])), Value::Array(vec![]));
+        assert_eq!(
+            defaults_of("mitre").unwrap_or(Value::Null),
+            json!({ "mGap": 0, "plates": 1, "tp": 20, "mWidth": 0, "extOuter": 0, "extInner": 0, "boltD": 20, "hole": 22, "grade": "A325", "rows": 4, "mPitch": 0, "mGauge": 0, "outRow": 0, "allowance": 30, "weld": 8, "stiffs": 0, "stiffT": 10, "stiffDist": 50, "plateGrade": "A36" })
+        );
+        assert!(defaults_ref("mitre").is_some());
+        let c = Conn::from_json(&json!({ "id": "cm", "type": "mitre", "a": "m1", "aEnd": "end", "b": "m2", "bEnd": "start" }));
+        assert_eq!(c.members_of(), vec![Some("m1"), Some("m2")]);
+        assert_eq!(c.b_end, "start");
+        let mvj = json!({ "type": "mitre", "a": "m1", "b": "m2" });
+        let mv = crate::state::members_of_v(&mvj);
+        assert_eq!(mv.iter().map(|x| x.and_then(|v| v.as_str())).collect::<Vec<_>>(), vec![Some("m1"), Some("m2")]);
     }
 }

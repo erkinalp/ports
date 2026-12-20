@@ -2375,6 +2375,9 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
 - **D110, DetailCraft switched to shared geom2d (FP14.detailcraft.109, shared change).** `clash::in_poly`,
   `drawings::in_poly`, `plate_shape::in_polygon` → `cc_cad_geom::geom2d::point_in_ring`; `sections::shoelace` →
   `ring_area`. `lasso_core::point_in_poly` (Pt) and `plate_shape::loop_area` (arc-correct) stay as they are.
+- **D111, mitre joints discovery (FP14.detailcraft.110).** Mitre defaults, `bEnd` on connections, mitre `membersOf`, and
+  `find_mitres`/`free_mitres`/`similar_mitres` in `cc_detail::connections`. 1 node-oracle test. Open: `buildMitre`, the
+  build.js plane cuts (`endCuts` on parts), `mitre-preview.js` and the mitre dialog.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

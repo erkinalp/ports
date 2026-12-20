@@ -164,9 +164,11 @@ fn words() -> &'static std::collections::HashSet<&'static str, cc_m3d::omap::FxB
             "baseplate",
             "splice",
             "gusset",
+            "mitre",
             "a",
             "aEnd",
             "b",
+            "bEnd",
             "support",
             "params",
             // footings
@@ -193,7 +195,7 @@ fn words() -> &'static std::collections::HashSet<&'static str, cc_m3d::omap::FxB
             "4000 psi",
         ];
         w.extend(FIXED.iter().copied());
-        for kind in ["endplate", "sheartab", "baseplate", "splice", "gusset"] {
+        for kind in ["endplate", "sheartab", "baseplate", "splice", "gusset", "mitre"] {
             if let Some(m) = crate::connections::defaults_ref(kind).and_then(Value::as_object) {
                 for (k, v) in m {
                     w.insert(k.as_str());
