@@ -23,7 +23,7 @@ use crate::draw::writer::{W, round_d, round6};
 use crate::mep_equipment::{DUCT_SYSTEMS, PIPE_SYSTEMS, system_type};
 use crate::mep_inline::inline_of;
 use crate::mep_layout::{LayoutPart, PortPoint};
-use crate::mep_model::{OEM_KIND, Run, RunValve, Section, carrier_of, system_label};
+use crate::mep_model::{OEM_KIND, Run, RunValve, Section, carrier_of, read_runs, system_label};
 use crate::mep_oem::{Family, OemRegistry, place_inline};
 use crate::pipe_specs::{PipeSpec, SpecRegistry};
 use crate::wapi::{JV, P};
@@ -1051,6 +1051,341 @@ pub fn write_part(
     Ok(WrittenPart { id, ports: made })
 }
 
+/// `CONNECTOR_PSET`: the pset family-ops writes on a fixture's connection ports (mep/family-model.js).
+pub const CONNECTOR_PSET: &str = "CadCraft_Connector";
+
+/// `along(r, p)`'s result: mm along the run from its first point, mm off the line, the nearest point and the leg.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Along {
+    pub s: f64,
+    pub d: f64,
+    pub at: [f64; 3],
+    pub leg: usize,
+}
+
+/// `along(r, p)`: where a plan point lies along the run (its nearest leg).
+pub fn along(r: &Run, p: [f64; 2]) -> Option<Along> {
+    let v = crate::mep_layout::run_vertices(r);
+    let mut best: Option<Along> = None;
+    let mut s0 = 0.0;
+    for i in 0..v.len().saturating_sub(1) {
+        let (a, b) = (v[i], v[i + 1]);
+        let l = dist(a, b);
+        let d = unit(sub(b, a));
+        let raw = (p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1];
+        let t = crate::js::max(0.0, crate::js::min(l, raw));
+        let q = add(a, mul(d, t));
+        let off = (p[0] - q[0]).hypot(p[1] - q[1]);
+        if best.as_ref().is_none_or(|b| off < b.d) {
+            best = Some(Along { s: s0 + t, d: off, at: q, leg: i });
+        }
+        s0 += l;
+    }
+    best
+}
+
+/// `runLength(r)`: the run's length along its corners.
+pub fn run_length(r: &Run) -> f64 {
+    let v = crate::mep_layout::run_vertices(r);
+    let mut l = 0.0;
+    for i in 1..v.len() {
+        l += dist(v[i - 1], v[i]);
+    }
+    l
+}
+
+/// `connectedPorts(w)`: the ports already joined by an IfcRelConnectsPorts (both ends present).
+pub fn connected_ports(w: &mut W) -> R<std::collections::BTreeSet<u64>> {
+    let mut out = std::collections::BTreeSet::new();
+    for rid in w.ids("IFCRELCONNECTSPORTS") {
+        if let Some(r) = w.line(rid)?
+            && let (Some(a), Some(b)) = (r.a("RelatingPort").href(), r.a("RelatedPort").href())
+        {
+            out.insert(a as u64);
+            out.insert(b as u64);
+        }
+    }
+    Ok(out)
+}
+
+/// `placeIn(w, lp, id)`: a port's origin and Z axis (the way out) in the axes of placement `lp` (mm).
+pub fn place_in(w: &mut W, lp: Id, id: Id) -> R<([f64; 3], [f64; 3])> {
+    let pl = w.line(id)?.and_then(|l| l.a("ObjectPlacement").href()).ok_or_else(|| crate::draw::writer::key_err("mep.err.none"))?;
+    let m = w.rel_matrix(lp, pl)?;
+    Ok(([m[12], m[13], m[14]], [m[8], m[9], m[10]]))
+}
+
+/// `portAt(w, id)`: a port's place in its storey's plan mm (its placement sits under its part's, which is the storey's own).
+pub fn port_at(w: &mut W, id: Id) -> R<Option<[f64; 3]>> {
+    let Some(lp) = w.line(id)?.and_then(|l| l.a("ObjectPlacement").href()) else { return Ok(None) };
+    let Some(ax) = w.line(lp)?.and_then(|l| l.a("RelativePlacement").href()) else { return Ok(None) };
+    let Some(pt) = w.line(ax)?.and_then(|l| l.a("Location").href()) else { return Ok(None) };
+    let Some(ptl) = w.line(pt)? else { return Ok(None) };
+    let unit = w.unit_mm;
+    let mut out = [0.0, 0.0, 0.0];
+    if let JV::L(list) = ptl.a("Coordinates") {
+        for (i, c) in list.iter().take(3).enumerate() {
+            let n = c.val().number();
+            out[i] = (if n.is_finite() { n } else { 0.0 }) * unit;
+        }
+    }
+    Ok(Some(out))
+}
+
+/// `portOwner(w, id)`: the part an element's port belongs to (nested, or IFC2X3's port-to-element relation).
+pub fn port_owner(w: &mut W, id: Id) -> R<Option<Id>> {
+    for rid in w.ids("IFCRELNESTS") {
+        if let Some(r) = w.line(rid)?
+            && r.a("RelatedObjects").hrefs().contains(&id)
+        {
+            return Ok(r.a("RelatingObject").href());
+        }
+    }
+    for rid in w.ids("IFCRELCONNECTSPORTTOELEMENT") {
+        if let Some(r) = w.line(rid)?
+            && r.a("RelatingPort").href() == Some(id)
+        {
+            return Ok(r.a("RelatedElement").href());
+        }
+    }
+    Ok(None)
+}
+
+/// A fixture's connection port (`readFixturePorts`): the ports families wrote on their elements (`CadCraft_Connector`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct FixturePort {
+    pub id: Id,
+    pub owner: Id,
+    pub storey: Option<Id>,
+    pub p: [f64; 3],
+    pub dir: [f64; 3],
+    pub domain: String,
+    pub system: String,
+    pub size: f64,
+    pub flow: String,
+    pub key: String,
+    pub fixture: String,
+    pub connected: bool,
+}
+
+/// `readFixturePorts(w)`: the ports families wrote on their elements (`CadCraft_Connector`), in their storey's plan mm.
+pub fn read_fixture_ports(w: &mut W) -> R<Vec<FixturePort>> {
+    let mut owner: HashMap<u64, Id> = HashMap::new();
+    for rid in w.ids("IFCRELNESTS") {
+        if let Some(r) = w.line(rid)?
+            && let Some(o) = r.a("RelatingObject").href()
+        {
+            for h in r.a("RelatedObjects").hrefs() {
+                owner.insert(h as u64, o);
+            }
+        }
+    }
+    for rid in w.ids("IFCRELCONNECTSPORTTOELEMENT") {
+        if let Some(r) = w.line(rid)?
+            && let (Some(p), Some(e)) = (r.a("RelatingPort").href(), r.a("RelatedElement").href())
+        {
+            owner.insert(p as u64, e);
+        }
+    }
+    let list = w.ids("IFCDISTRIBUTIONPORT");
+    let so = w.storey_of()?;
+    let joined = connected_ports(w)?;
+    let mut out: Vec<FixturePort> = Vec::new();
+    for id in list {
+        let ps = w.read_pset(id, CONNECTOR_PSET)?;
+        let el = owner.get(&(id as u64)).copied();
+        let (Some(ps), Some(el)) = (ps, el) else { continue };
+        let storey = so.get(&cc_io_ifc::model::id_key(el)).copied();
+        let Some(st) = storey else { continue };
+        let Some(st_lp) = w.line(st)?.and_then(|l| l.a("ObjectPlacement").href()) else { continue };
+        let (p, dir) = place_in(w, st_lp, id)?;
+        let g_str = |k: &str| ps.get(k).filter(|p| p.truthy()).map(P::string).unwrap_or_default();
+        let domain = if ps.get("Domain").map(P::string).as_deref() == Some("duct") { "duct" } else { "pipe" };
+        let size_n = ps.get("Size").map(P::number).unwrap_or(f64::NAN);
+        let size = (if size_n.is_finite() { size_n } else { 0.0 }) * w.unit_mm;
+        let flow = if ps.get("Flow").map(P::string).as_deref() == Some("out") { "out" } else { "in" };
+        out.push(FixturePort {
+            id,
+            owner: el,
+            storey,
+            p,
+            dir,
+            domain: domain.to_string(),
+            system: g_str("System"),
+            size,
+            flow: flow.to_string(),
+            key: g_str("Key"),
+            fixture: g_str("Fixture"),
+            connected: joined.contains(&(id as u64)),
+        });
+    }
+    Ok(out)
+}
+
+/// A port to link: its id, its plan-mm position and the element (part or equipment) it belongs to.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LinkPort {
+    pub id: Id,
+    pub p: [f64; 3],
+    pub part: Option<Id>,
+}
+
+/// `linkTouching(w, fresh, others)`: connect each fresh port to a port of another part within 0.6 mm (among fresh
+/// and others), each port once. Returns how many connections were made.
+pub fn link_touching(w: &mut W, fresh: &[LinkPort], others: &[LinkPort]) -> R<usize> {
+    let mut all: Vec<LinkPort> = Vec::new();
+    all.extend_from_slice(fresh);
+    all.extend_from_slice(others);
+    let cell =
+        |p: [f64; 3]| -> (i64, i64, i64) { (crate::js::round(p[0]) as i64, crate::js::round(p[1]) as i64, crate::js::round(p[2]) as i64) };
+    let mut grid: HashMap<(i64, i64, i64), Vec<usize>> = HashMap::new();
+    for (i, p) in all.iter().enumerate() {
+        grid.entry(cell(p.p)).or_default().push(i);
+    }
+    let mut done: std::collections::HashSet<u64> = std::collections::HashSet::new();
+    let mut n = 0usize;
+    for p in fresh {
+        if done.contains(&(p.id as u64)) {
+            continue;
+        }
+        let (cx, cy, cz) = cell(p.p);
+        let mut near: Vec<&LinkPort> = Vec::new();
+        for dx in -1..=1 {
+            for dy in -1..=1 {
+                for dz in -1..=1 {
+                    if let Some(list) = grid.get(&(cx + dx, cy + dy, cz + dz)) {
+                        for &i in list {
+                            near.push(&all[i]);
+                        }
+                    }
+                }
+            }
+        }
+        let q = near.into_iter().find(|o| o.part != p.part && !done.contains(&(o.id as u64)) && dist(o.p, p.p) < 0.6);
+        let Some(q) = q else { continue };
+        let g = w.guid();
+        let oh = w.owner_history();
+        w.make("IFCRELCONNECTSPORTS", vec![g, oh, JV::Null, JV::Null, JV::H(p.id), JV::H(q.id), JV::Null])?;
+        done.insert(p.id as u64);
+        done.insert(q.id as u64);
+        n += 1;
+    }
+    Ok(n)
+}
+
+/// `joinPorts(w, storey, portIds)`: new ports of an element (ids) connected to the free run ports and element ports of
+/// their storey that they touch.
+pub fn join_ports(w: &mut W, storey: Option<Id>, port_ids: &[Id]) -> R<usize> {
+    if port_ids.is_empty() {
+        return Ok(0);
+    }
+    let Some(st) = storey else { return Ok(0) };
+    let lp = w.line(st)?.and_then(|l| l.a("ObjectPlacement").href()).unwrap_or(0.0);
+    let mut fresh: Vec<LinkPort> = Vec::new();
+    for &id in port_ids {
+        let (p, _dir) = place_in(w, lp, id)?;
+        fresh.push(LinkPort { id, p, part: port_owner(w, id)? });
+    }
+    let joined = connected_ports(w)?;
+    let mine: std::collections::HashSet<u64> = port_ids.iter().map(|i| *i as u64).collect();
+    let mut others: Vec<LinkPort> = Vec::new();
+    let mut parts: Vec<Id> = Vec::new();
+    for r in read_runs(w)? {
+        if r.storey == storey {
+            parts.extend(r.parts.iter().copied());
+        }
+    }
+    for id in ports_of_parts(w, &parts)? {
+        if joined.contains(&(id as u64)) {
+            continue;
+        }
+        if let Some(p) = port_at(w, id)? {
+            others.push(LinkPort { id, p, part: port_owner(w, id)? });
+        }
+    }
+    for q in read_fixture_ports(w)? {
+        if q.storey == storey && !q.connected && !mine.contains(&(q.id as u64)) {
+            others.push(LinkPort { id: q.id, p: q.p, part: Some(q.owner) });
+        }
+    }
+    link_touching(w, &fresh, &others)
+}
+
+/// `connectPorts(w, storey, runs, eqs, fresh)`: the runs' new ports and the equipment's free ports look for a free port
+/// within 0.6 mm among the new ones, the kept runs' free ports, the other free equipment/fixture ports of the storey.
+pub fn connect_ports(
+    w: &mut W,
+    storey: Option<Id>,
+    runs: &[Run],
+    eqs: &[crate::mep_equipment::ReadEquipment],
+    fresh: &[MadePort],
+    reg: Option<&SpecRegistry>,
+) -> R<()> {
+    let joined = connected_ports(w)?;
+    let fresh_ids: std::collections::HashSet<u64> = fresh.iter().map(|p| p.id as u64).collect();
+    let mut kept_parts: Vec<Id> = Vec::new();
+    for r in runs {
+        kept_parts.extend(r.parts.iter().copied());
+    }
+    let mut kept: Vec<LinkPort> = Vec::new();
+    for id in ports_of_parts(w, &kept_parts)? {
+        if joined.contains(&(id as u64)) || fresh_ids.contains(&(id as u64)) {
+            continue;
+        }
+        if let Some(p) = port_at(w, id)? {
+            kept.push(LinkPort { id, p, part: port_owner(w, id)? });
+        }
+    }
+    let mut eq_free: Vec<LinkPort> = Vec::new();
+    for e in eqs {
+        let Ok(placed) = crate::mep_equipment::ports_at(&e.kind, &e.values, e.x, e.y, e.z, e.rot) else { continue };
+        let mut at: HashMap<String, [f64; 3]> = HashMap::new();
+        for p in &placed {
+            at.insert(p.port.name.clone(), p.at);
+        }
+        for pid in crate::mep_equipment::ports_of_element(w, e.id)? {
+            if joined.contains(&(pid as u64)) {
+                continue;
+            }
+            let nm =
+                w.read_pset(pid, crate::mep_equipment::PORT_PSET)?.and_then(|ps| ps.get("PortName").map(P::string)).unwrap_or_default();
+            if let Some(&p) = at.get(&nm) {
+                eq_free.push(LinkPort { id: pid, p, part: Some(e.id) });
+            }
+        }
+    }
+    // other elements' free ports with a CadCraft_Port set, from their placements
+    let mine: std::collections::HashSet<u64> = eqs.iter().map(|e| e.id as u64).collect();
+    if !fresh.is_empty() || eqs.iter().any(|e| e.kind == "manifold") {
+        for p in crate::mep_ports::read_ports(w, reg)? {
+            if p.role == "equipment"
+                && p.connected_to.is_none()
+                && p.storey == storey
+                && p.owner.map_or(true, |o| !mine.contains(&(o as u64)))
+                && let Some(at) = p.at
+            {
+                eq_free.push(LinkPort { id: p.id, p: at, part: p.owner });
+            }
+        }
+    }
+    // and the free ports of elements placed from families (a basin's drain, a fan's outlet)
+    let mut fixtures: Vec<LinkPort> = Vec::new();
+    for q in read_fixture_ports(w)? {
+        if q.storey == storey && !q.connected {
+            fixtures.push(LinkPort { id: q.id, p: q.p, part: Some(q.owner) });
+        }
+    }
+    let mut seekers: Vec<LinkPort> = fresh.iter().map(|p| LinkPort { id: p.id, p: p.p, part: Some(p.part) }).collect();
+    seekers.extend(eq_free);
+    if seekers.is_empty() {
+        return Ok(());
+    }
+    let mut others = kept;
+    others.extend(fixtures);
+    link_touching(w, &seekers, &others)?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1668,5 +2003,160 @@ mod tests {
         close(sp.get("OuterDiameter").unwrap().number(), 25.4);
         let scm = w.read_pset(sout.id, "Pset_PipeSegmentTypeCommon").unwrap().unwrap();
         close(scm.get("NominalDiameter").unwrap().number(), 25.4);
+    }
+    #[test]
+    fn port_plumbing_and_along_as_the_js() {
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
+        let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
+        let mut w = W::new(&mut ed.api).unwrap();
+        w.begin();
+        let mut ctx = WriteCtx::default();
+        let storey = w.ids("IFCBUILDINGSTOREY")[0];
+        let lp = w.line(storey).unwrap().unwrap().a("ObjectPlacement").href().unwrap();
+        // run A: an IfcElementAssembly contained in the storey carrying a CadCraft_MepRun pset
+        let asm = {
+            let g = w.guid();
+            let oh = w.owner_history();
+            let pl = w.place_at(Some(lp), 0.0, 0.0, 0.0, 0.0).unwrap();
+            let n = w.l("Pipe run");
+            let ot = w.l("Pipe run");
+            let asm =
+                w.make("IFCELEMENTASSEMBLY", vec![g, oh, n, JV::Null, ot, JV::H(pl), JV::Null, JV::Null, JV::e("USERDEFINED")]).unwrap();
+            w.contain(asm, storey).unwrap();
+            asm
+        };
+        let s = |n: &str, t: &str, v: &str| (n.to_string(), t.to_string(), P::s(v));
+        let n0 = |n: &str, v: f64| (n.to_string(), "IFCLENGTHMEASURE".to_string(), P::Num(v));
+        let r0 = |n: &str, v: f64| (n.to_string(), "IFCREAL".to_string(), P::Num(v));
+        let rows = vec![
+            s("Kind", "IFCLABEL", "pipe"),
+            s("System", "IFCLABEL", "cw"),
+            s("PointsMm", "IFCTEXT", "[[0,0,0],[1000,0,0]]"),
+            s("Material", "IFCLABEL", "copper"),
+            s("Class", "IFCLABEL", "L"),
+            s("Size", "IFCLABEL", "3/4"),
+            n0("Width", 0.0),
+            n0("Height", 0.0),
+            r0("Slope", 0.0),
+            r0("Flow", 0.0),
+            s("Valves", "IFCTEXT", "[]"),
+            s("Ends", "IFCTEXT", "[null,null]"),
+            n0("Insulation", 0.0),
+            r0("SpoolMaxMm", 0.0),
+            s("FieldWelds", "IFCTEXT", "[]"),
+            s("Line", "IFCLABEL", ""),
+            s("DrainRole", "IFCLABEL", "branch"),
+        ];
+        w.upsert_pset(asm, crate::mep_model::RUN_PSET, &rows).unwrap();
+        let runs = read_runs(&mut w).unwrap();
+        assert_eq!(runs.len(), 1);
+        assert_eq!(runs[0].storey, Some(storey));
+        let run_a = &runs[0];
+        let sec = section_of(run_a, None).unwrap();
+        let lr = LayRun::from_run(run_a, None);
+        let gl = run_a.guid.clone();
+        let lay = mep_layout(&[lr], None);
+        let seg = &lay.parts_of(&gl)[0];
+        let out_a = write_part(&mut w, &mut ctx, run_a, &sec, seg, lp, None, None).unwrap();
+        let part_a = out_a.id;
+        let g = w.guid();
+        let oh = w.owner_history();
+        let related = JV::L(vec![JV::H(part_a)]);
+        w.make("IFCRELAGGREGATES", vec![g, oh, JV::Null, JV::Null, JV::H(asm), related]).unwrap();
+        let runs2 = read_runs(&mut w).unwrap();
+        assert_eq!(runs2[0].parts, vec![part_a]);
+        // run B: a second segment starting where A ends
+        let run_b = run("B", "pipe", "cw", "copper", "L", "3/4", "round", 0.0, 0.0, &[[1000.0, 0.0, 0.0], [2000.0, 0.0, 0.0]]);
+        let bsec = section_of(&run_b, None).unwrap();
+        let blr = LayRun::from_run(&run_b, None);
+        let blay = mep_layout(&[blr], None);
+        let out_b = write_part(&mut w, &mut ctx, &run_b, &bsec, &blay.parts_of("B")[0], lp, None, None).unwrap();
+        let part_b = out_b.id;
+        assert_eq!((out_a.ports.len(), out_b.ports.len()), (2, 2));
+        // port_at / port_owner / place_in
+        assert_eq!(port_at(&mut w, out_a.ports[1].id).unwrap(), Some([1000.0, 0.0, 0.0]));
+        assert_eq!(port_at(&mut w, out_b.ports[0].id).unwrap(), Some([1000.0, 0.0, 0.0]));
+        assert_eq!(port_owner(&mut w, out_a.ports[0].id).unwrap(), Some(part_a));
+        assert_eq!(port_owner(&mut w, out_b.ports[1].id).unwrap(), Some(part_b));
+        let (pp, pdir) = place_in(&mut w, lp, out_a.ports[0].id).unwrap();
+        assert_eq!((pp, pdir), ([0.0, 0.0, 0.0], [-1.0, 0.0, 0.0]));
+        let (pp2, pdir2) = place_in(&mut w, lp, out_a.ports[1].id).unwrap();
+        assert_eq!((pp2, pdir2), ([1000.0, 0.0, 0.0], [1.0, 0.0, 0.0]));
+        // connectPorts: the touching ports of A and B (both fresh) are connected once
+        let before = w.ids("IFCRELCONNECTSPORTS").len();
+        let mut fresh: Vec<MadePort> = Vec::new();
+        fresh.extend(out_a.ports.iter().cloned());
+        fresh.extend(out_b.ports.iter().cloned());
+        connect_ports(&mut w, Some(storey), &runs2, &[], &fresh, None).unwrap();
+        assert_eq!(w.ids("IFCRELCONNECTSPORTS").len(), before + 1);
+        let joined = connected_ports(&mut w).unwrap();
+        assert!(joined.contains(&(out_a.ports[1].id as u64)) && joined.contains(&(out_b.ports[0].id as u64)));
+        assert!(!joined.contains(&(out_a.ports[0].id as u64)));
+        // a fixture port (CadCraft_Connector) on the assembly, read by readFixturePorts
+        let fport = {
+            let fr = w.axis_frame([500.0, 0.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]).unwrap();
+            let plp = w.make("IFCLOCALPLACEMENT", vec![JV::H(lp), JV::H(fr)]).unwrap();
+            let g = w.guid();
+            let oh = w.owner_history();
+            let nm = w.l("Port");
+            let fp = w
+                .make(
+                    "IFCDISTRIBUTIONPORT",
+                    vec![g, oh, nm, JV::Null, JV::Null, JV::H(plp), JV::Null, JV::e("SOURCE"), JV::e("PIPE"), JV::e("DOMESTICCOLDWATER")],
+                )
+                .unwrap();
+            let g = w.guid();
+            let oh = w.owner_history();
+            w.make("IFCRELCONNECTSPORTTOELEMENT", vec![g, oh, JV::Null, JV::Null, JV::H(fp), JV::H(asm)]).unwrap();
+            w.upsert_pset(
+                fp,
+                CONNECTOR_PSET,
+                &[
+                    s("Domain", "IFCLABEL", "pipe"),
+                    s("System", "IFCLABEL", "cw"),
+                    ("Size".into(), "IFCREAL".into(), P::Num(50.0)),
+                    s("Flow", "IFCLABEL", "out"),
+                    s("Key", "IFCLABEL", "k1"),
+                    s("Fixture", "IFCLABEL", "basin"),
+                ],
+            )
+            .unwrap();
+            fp
+        };
+        let fx = read_fixture_ports(&mut w).unwrap();
+        assert_eq!(fx.len(), 1);
+        let f = &fx[0];
+        assert_eq!((f.id, f.owner, f.storey), (fport, asm, Some(storey)));
+        assert_eq!(f.p, [500.0, 0.0, 0.0]);
+        assert_eq!((f.dir, f.domain.as_str(), f.system.as_str(), f.size, f.flow.as_str()), ([0.0, 0.0, 1.0], "pipe", "cw", 50.0, "out"));
+        assert_eq!((f.key.as_str(), f.fixture.as_str(), f.connected), ("k1", "basin", false));
+        // joinPorts: a new port at the same place as the fixture port links to it
+        let f2 = {
+            let fr = w.axis_frame([500.0, 0.0, 0.0], [1.0, 0.0, 0.0], perp([1.0, 0.0, 0.0])).unwrap();
+            let plp = w.make("IFCLOCALPLACEMENT", vec![JV::H(lp), JV::H(fr)]).unwrap();
+            let g = w.guid();
+            let oh = w.owner_history();
+            let nm = w.l("Port");
+            w.make(
+                "IFCDISTRIBUTIONPORT",
+                vec![g, oh, nm, JV::Null, JV::Null, JV::H(plp), JV::Null, JV::e("SINK"), JV::e("PIPE"), JV::e("DOMESTICCOLDWATER")],
+            )
+            .unwrap()
+        };
+        let before = w.ids("IFCRELCONNECTSPORTS").len();
+        assert_eq!(join_ports(&mut w, Some(storey), &[f2]).unwrap(), 1);
+        assert_eq!(w.ids("IFCRELCONNECTSPORTS").len(), before + 1);
+        // along / runLength
+        let straight = run("S", "pipe", "cw", "copper", "L", "3/4", "round", 0.0, 0.0, &[[0.0, 0.0, 0.0], [1000.0, 0.0, 0.0]]);
+        let al = along(&straight, [250.0, 30.0]).unwrap();
+        assert_eq!((al.s, al.d, al.at, al.leg), (250.0, 30.0, [250.0, 0.0, 0.0], 0));
+        close(run_length(&straight), 1000.0);
+        let corner =
+            run("K", "pipe", "cw", "copper", "L", "3/4", "round", 0.0, 0.0, &[[0.0, 0.0, 0.0], [1000.0, 0.0, 0.0], [1000.0, 500.0, 0.0]]);
+        let al = along(&corner, [900.0, 100.0]).unwrap();
+        assert_eq!((al.s, al.d, al.leg), (900.0, 100.0, 0));
+        close(run_length(&corner), 1500.0);
+        let short = run("Z", "pipe", "cw", "copper", "L", "3/4", "round", 0.0, 0.0, &[[0.0, 0.0, 0.0]]);
+        assert!(along(&short, [0.0, 0.0]).is_none());
     }
 }
