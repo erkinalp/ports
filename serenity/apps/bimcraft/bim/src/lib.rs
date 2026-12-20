@@ -80,6 +80,7 @@ pub mod mep_hvac;
 pub mod mep_inline;
 pub mod mep_layout;
 pub mod mep_loose;
+pub mod mep_manifold;
 pub mod mep_model;
 pub mod mep_network;
 pub mod mep_oem;
