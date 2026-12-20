@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-20 FP14.detailcraft.105: DetailCraft Studio Live state-diff core (diff/apply/invert/touched/keyOf/strip + canonical); 1 test.
 - 2026-12-20 FP14.detailcraft.104: DetailCraft IFC file → IDS source adapter (IfcSourceFile in cc-io-detail); 1 test.
 - 2026-12-20 FP14.detailcraft.103: DetailCraft IDS problems + session (problem ids/found hashes/more, summary, session run/view/changed); 1 test.
 - 2026-12-20 FP14.detailcraft.102: DetailCraft IDS checker (facetMatch, candidates, checkIds); 1 test.

@@ -2358,6 +2358,9 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
 - **D105, IFC file → IDS source adapter (FP14.detailcraft.104).** `cc_io_detail::ids_source::IfcSourceFile` views
   `cc-io-ifc::IfcFile` through `cc_detail::ids_access::IfcSource` (no lock change: io-detail already depends on both).
   Tested on a real STEP file through the access model and `checkIds`. Open: IDS dialog / Problems-source UI wiring.
+- **D106, Studio Live state-diff core (FP14.detailcraft.105).** `cc_detail::live_state` ports `live-state.js` `stateCore`
+  (diff/apply/invert/touched/keyOf/get/idsOf/strip) and `canonical`. 1 node-oracle test. Open: `messages(c, say)` and the
+  Studio Live adapters (live.js follow/presence/session) and their UI.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
