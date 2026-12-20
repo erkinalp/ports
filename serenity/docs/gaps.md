@@ -3624,7 +3624,23 @@ baseline is listed here.
   old `place_all` keeps its world-only hole-set sign) followed by `asm_pattern::place_patterns`,
   `asm_mirror::place_mirrors` (problems collected) and `asm_holeset::place_hole_sets`, which write the copies' places
   into the assembly as the JS `placeAll` does; tested in `asm::tests::place_all_mut_places_patterns_and_mirrors`
-  (pattern copies, mirror copy, world and instance places, the free-instance problem); 155 cc-part tests. Open:
+  (pattern copies, mirror copy, world and instance places, the free-instance problem); 155 cc-part tests. FP14.partcraft.77:
+  `cc_part::named_views` ports `named-views.js` — `MAX_VIEWS` 100, `NAME_MAX` 80, `MAX_HIDDEN` 50000, `clean_name`,
+  `list_views`, `find_view`, `unique_name` (case-insensitive taken names, `name 2` … kept inside 80), `default_name`,
+  `good_cam` (finite vectors, positive half, lens, eye away from target, up not along the line), `add_view`, `rename_view`,
+  `update_view`, `move_view`, `remove_view` (key dropped with the last), `clean_views`, `read_views` (whole list refused as
+  `{ views: [], bad: true }` on a bad id / duplicate id / bad name / bad cam / bad hide, ids `v[1-9]\d{0,8}`, duplicate names
+  made unique) and `cam_frame`; `blendFrame` waits on viewcube's `slerpView`. `cc_part::motion_trace_read` ports
+  `motion-trace-read.js` — `MAX_TRACES` 50, `MAX_TRACE_POINTS` 5000, `read_traces` (id through `take`, `point` / `study` /
+  `relativeTo` / `frame` / `pts` / `t` / `hidden` / `stale`, stop fields, `maxRef` from the instance and joint numbers;
+  a trace whose part or joint is gone stays). `cc_part::asm_motion` ports `assembly.js`'s `read_motion_spec` (joint in
+  the joint ids, clamped numbers, key / law patterns, tracks filtered and `at` checked, `stopSets` / `stopIgnore` when
+  `stop` is true). Wired into `read_assembly`: `savedViews` (cleaned against instance ids), `motion`, `traces` (with
+  `seq = max(maxN, maxRef) + 1`) and `pins` (unique joint ids); those keys left the verbatim list, and `mirrors` was
+  removed from it too (a `.75` wiring miss where the raw file block was still copied after `read_mirrors`); checked
+  against the JS under Node by `tests/asm_preserved_oracle.mjs` (10 FNV-1a hashes: consts, cleanName, goodCam, readViews,
+  ops, unique, removeLast, camFrame, motion, traces); `read_assembly` test
+  `preserved_views_motion_traces_and_pins_read_cleaned`; 2 tests; 157 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

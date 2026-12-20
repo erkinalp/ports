@@ -1249,17 +1249,46 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
     if !hss.is_empty() {
         jv::set(&mut asm, "holeSets", Value::Array(hss));
     }
-    // The 0.12–0.14 blocks whose own readers are not ported yet (grids, patterns, mirrors, hole sets, print / pack,
-    // numbering, templates, stackups, stock / laser, motion, drawing, traces, pins, notes, saved views, measure units):
+    // The 0.12–0.14 blocks whose own readers are not ported yet (grids, templates, stackups, stock / laser, drawing, notes):
     // kept verbatim so a save keeps them; their checking and the behaviours that use them stay open.
-    for k in
-        ["grids", "savedViews", "mirrors", "codeTemplates", "stackups", "stock", "laser", "motion", "drawing", "traces", "pins", "notes"]
-    {
+    for k in ["grids", "codeTemplates", "stackups", "stock", "laser", "drawing", "notes"] {
         if let Some(v) = j.get(k).filter(|v| !v.is_null() && jv::truthy(Some(v))) {
             jv::set(&mut asm, k, v.clone());
         }
     }
-    jv::set(&mut asm, "seq", jv::num(max_n + 1.0));
+    let sv = crate::named_views::read_views(j.get("savedViews"));
+    let sv_views = jv::arr(sv.get("views")).to_vec();
+    if !sv_views.is_empty() {
+        jv::set(&mut asm, "savedViews", Value::Array(sv_views));
+        let body_set = inst_ids.clone();
+        crate::named_views::clean_views(&mut asm, Some(&|id| body_set.contains(id)), None);
+    }
+    let inst_ids_vec: Vec<String> = jv::arr(asm.get("instances")).iter().map(|i| js::str_of(i.get("id"))).collect();
+    let joint_ids_vec: Vec<String> = jv::arr(asm.get("joints")).iter().map(|x| js::str_of(x.get("id"))).collect();
+    if let Some(mo) = crate::asm_motion::read_motion_spec(j.get("motion"), &inst_ids_vec, &joint_ids_vec) {
+        jv::set(&mut asm, "motion", mo);
+    }
+    let (traces, max_ref) = crate::motion_trace_read::read_traces(j.get("traces"), &mut take)?;
+    if !traces.is_empty() {
+        jv::set(&mut asm, "traces", Value::Array(traces));
+    }
+    if let Some(pl) = j.get("pins").and_then(Value::as_array) {
+        let jid: HashSet<String> = jv::arr(asm.get("joints")).iter().map(|x| js::str_of(x.get("id"))).collect();
+        let mut seen = HashSet::new();
+        let mut pins = Vec::new();
+        for x in pl {
+            if let Some(s) = x.as_str()
+                && jid.contains(s)
+                && seen.insert(s.to_string())
+            {
+                pins.push(Value::String(s.to_string()));
+            }
+        }
+        if !pins.is_empty() {
+            jv::set(&mut asm, "pins", Value::Array(pins));
+        }
+    }
+    jv::set(&mut asm, "seq", jv::num(js::max(max_n, max_ref) + 1.0));
     let fv = file_version(&asm);
     jv::set(&mut asm, "version", jv::num(fv));
     Ok(asm)
@@ -1455,5 +1484,51 @@ mod tests {
             let inst = jv::arr(a.get("instances")).iter().find(|i| jv::is_str(i.get("id"), id)).cloned().unwrap_or(Value::Null);
             assert_eq!(inst.get("place"), Some(&jv::nums(&wget(id).unwrap())), "place written for {id}");
         }
+    }
+    #[test]
+    fn preserved_views_motion_traces_and_pins_read_cleaned() {
+        let pt = part::new_part("A");
+        let mut a = new_assembly("P");
+        let i1 = insert_part(&mut a, Some(&pt), None, None).expect("inserted");
+        let pid = js::str_of(i1.get("part"));
+        let i2 = insert_part(&mut a, None, None, Some(&pid)).expect("second");
+        let iid = |i: &Value| js::str_of(i.get("id"));
+        let plane = serde_json::json!({"kind": "base", "name": "top"});
+        let ea = serde_json::json!({"inst": iid(&i1), "plane": plane});
+        let eb = serde_json::json!({"inst": iid(&i2), "plane": plane});
+        let j = add_joint(&mut a, "revolute", &ea, &eb, &serde_json::json!({})).expect("joint");
+        let jid = js::str_of(j.get("id"));
+        jv::set(
+            &mut a,
+            "savedViews",
+            serde_json::json!([{"id": "v1", "name": "A", "cam": {"eye": [10, 20, 30], "target": [0, 0, 0], "up": [0, 0, 1], "half": 50},
+                "hide": {"bodies": [iid(&i1), "i9"], "sketches": [], "planes": false}}]),
+        );
+        jv::set(&mut a, "motion", serde_json::json!({"joint": jid, "from": 1, "to": 20}));
+        jv::set(
+            &mut a,
+            "traces",
+            serde_json::json!([{"id": "t1", "name": "T", "point": {"inst": iid(&i1), "at": null},
+                "study": {"joint": jid, "from": 0, "to": 1, "duration": 1, "steps": 2}, "relativeTo": "i9", "pts": [[0, 0, 0]], "t": [0]}]),
+        );
+        jv::set(&mut a, "pins", serde_json::json!([jid, "j9", jid]));
+        jv::set(&mut a, "mirrors", serde_json::json!([{"id": "bad"}]));
+        let back = match read_assembly(&Value::String(to_json(&a))) {
+            Ok(b) => b,
+            Err(e) => panic!("reads back: {e}"),
+        };
+        let sv = back.get("savedViews").and_then(|s| s.get(0)).cloned().unwrap_or(Value::Null);
+        assert_eq!(sv.get("id"), Some(&serde_json::json!("v1")));
+        assert_eq!(sv.pointer("/hide/bodies"), Some(&serde_json::json!([iid(&i1)])));
+        assert_eq!(back.pointer("/motion/joint"), Some(&serde_json::json!(jid)));
+        assert_eq!(back.pointer("/motion/from").and_then(Value::as_f64), Some(1.0));
+        let tr = back.get("traces").and_then(|t| t.get(0)).cloned().unwrap_or(Value::Null);
+        assert_eq!(tr.get("id"), Some(&serde_json::json!("t1")));
+        assert_eq!(tr.get("relativeTo"), Some(&serde_json::json!("i9")));
+        assert_eq!(back.get("pins"), Some(&serde_json::json!([jid])));
+        // an invalid mirror record is dropped by its reader, not kept verbatim
+        assert!(back.get("mirrors").is_none());
+        // the trace names i9, so the sequence starts above 9
+        assert!(jv::n(&back, "seq") >= 10.0);
     }
 }

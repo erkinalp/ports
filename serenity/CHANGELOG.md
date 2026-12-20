@@ -4495,6 +4495,12 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Preserved blocks: named views, motion, traces, pins** (FP14.partcraft.77): `cc_part::named_views` ports
+  `named-views.js` (view list, unique names, `goodCam`, add / rename / update / move / remove, `clean_views`, `read_views`,
+  `cam_frame`), `cc_part::motion_trace_read` ports `motion-trace-read.js` (`read_traces` with `maxRef`), and
+  `cc_part::asm_motion` ports `readMotionSpec`; `read_assembly` reads `savedViews`, `motion`, `traces` and `pins`
+  (and no longer copies the raw `mirrors` block over its reader's result); compared with the JS under Node in 10 hashed
+  cases (`tests/asm_preserved_oracle.mjs`) and a `read_assembly` test; 2 tests.
 - **Mutable placement entry point** (FP14.partcraft.76): `asm::place_all_mut` walks the joints and then runs
   `asm_pattern::place_patterns`, `asm_mirror::place_mirrors` and `asm_holeset::place_hole_sets` so pattern, mirror and
   hole-set copies get their world matrices and stored places written as in the JS `placeAll`; 1 test.
