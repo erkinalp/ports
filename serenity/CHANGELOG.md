@@ -4152,6 +4152,10 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Template binding check and named values** (`FP14.civilcraft.72`): `cc_civil::templates` `binding_check` (the draft's
+  binding report: each param's key / kind / value / uses and badkey / dupkey / missing / kind / unused problems in the
+  JS order), `clean_named` / `named_value_at` / `named_at` (named values by station: untrusted cleaning, linear ramp,
+  held stop between rows, a stop before its start becomes a point); 2 node-oracle tests (`templates_named.rs`).
 - **Best-route window** (`FP14.civilcraft.71`): `civilroute.rs` — `civil.route` (open / settings / run / make an alignment
   in one undo / pick / finish), `civil.route.csv`, the `eg71` prefs, the `eg-route` tool and the best-route window over
   the `.70` model; 4 UI command tests; UI check pending (not built on this host).

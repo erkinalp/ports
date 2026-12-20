@@ -3397,6 +3397,20 @@ baseline is listed here.
   flow with one undo; the failures and the CSV; the tool finish, the one-point refusal and the 3-decimal ends; the prefs
   round trip and the filtered `ui` overlay). PENDING HOST VERIFICATION: `cargo check -p cc-ui-egui` was not run on this
   host; `rustfmt --check` on the touched files is clean; the earlier pending UI test runs stay pending.
+- **The template binding check and named values (FP14.civilcraft.72).** `cc_civil::templates` gains `binding_check` (the
+  draft's binding report: `{ bound: [{ key, kind, value, uses: [{ code, field }] }], problems }` with `badkey` / `dupkey`
+  from the params, `missing` / `kind` from each point's `dx` / `dz` / `slope` / `cut` / `fill` — slope → dx, slope;
+  delta → dx, dz; vertical → dz; daylight → cut, fill; ground / wall → dx; the kinds len / slope / ratio — and `unused`
+  for a param nothing uses, in the JS order; the example lanes template binds cleanly), `clean_named` (up to 64
+  entries → at most 8 named values, `MAX_NAMED_ROWS` 200 rows each, a key matching the param key form, unique, rows
+  with a finite `sta0` / `v0` within ±1e5, a stop before its start becomes a point, a missing / bad stop or value takes
+  the start value, rows sorted by station, null when nothing usable remains), `named_value_at` (linear ramp inside a
+  row, the last stop held between rows, the first start before the first row, a zero-length row steps to its stop
+  value) and `named_at` (`{ key: value }` at a station, empty tables skipped); 2 node-oracle tests
+  (`apps/civilcraft/civil/tests/templates_named.rs`, from test-civilcraft-roads11.mjs's SU.1941 sections). Open: the
+  corridor's `named` table in the project (`cleanCorridor` keeps it only with regions), `namedAt` in the template sweep
+  (`walkTemplates` merges named values over the use's own params), the assembly-level `noEnd` (currently only the
+  regions' side `noEnd` is read).
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
