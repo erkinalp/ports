@@ -717,7 +717,10 @@ pub fn modal(sys: &Sys, n_modes: usize, o: &ModalOpts) -> Result<Modal, String> 
     let q = n.min(n_modes + if o.extra != 0 { o.extra } else { 4.max(n_modes) });
     let mut seed: u32 = 12345;
     let rnd = |seed: &mut u32| -> f64 {
-        *seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+        // JS evaluates `(seed * 1103515245 + 12345) >>> 0` in doubles (rounded once past 2^53), then ToUint32
+        let prod = (*seed as f64) * 1_103_515_245.0 + 12345.0;
+        let r = prod % 4_294_967_296.0;
+        *seed = if r < 0.0 { (r + 4_294_967_296.0) as u32 } else { r as u32 };
         (*seed as f64) / 4_294_967_296.0 - 0.5
     };
     let mut x: Vec<Vec<f64>> = (0..q).map(|_| (0..n).map(|_| rnd(&mut seed)).collect()).collect();

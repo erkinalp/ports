@@ -2264,6 +2264,14 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   ends, modal omega/freq/mode shapes/iter for a non-degenerate beam, guyan/beamT/congruent; two-shell static solve,
   resultants and modal; tet10 pressure solve, full displacements and stresses; rigid slave-held refusal. Open:
   frame-fem/frame-dyn/frame-push/dyn-core/bim.
+- **D85, app/fem bim + frame-fem (FP14.detailcraft.84).** `cc_detail::fem_bim` ports `fromFrame` (members with end
+  releases, plates as shells with `nu = E/2G − 1`, held dofs, springs, rigid floors), `frameLoads` (node/area loads,
+  `selfWeight` gravity, `member-loads` warning, missing-case), `resolveAreaLoads` (X/Y/Z and plate-normal to `q`).
+  `cc_detail::fem_frame` ports `modalOfFrame` (no-mass / no-dofs refusals, n clamp 1..60, mode rows with hz/omega/period,
+  effective modal masses in X/Y/Z and cumulative sums, total influence mass, element mass, warnings not-converged /
+  few-modes) and `modeSolution` (mode k as result set `mode:k+1` with u, end forces, empty loads, zero reactions).
+  1 node-oracle test. `fem_model::modal` now reproduces the JS LCG's double arithmetic before `>>>0`. Open:
+  `slabsAndWalls` (needs plate-bim `addPlates`), dyn-core/frame-dyn/frame-push.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
