@@ -76,6 +76,7 @@ pub mod predicates;
 pub mod profile;
 pub mod project;
 pub mod pv;
+pub mod pv_yield;
 pub mod ref_bundle;
 pub mod route;
 pub mod script;

@@ -6,6 +6,7 @@ use cc_civil::pv::{
     frame_of, ground_layout, monthly_diffuse_fraction, modules_csv, parse_modules_csv, plane_normal, poa, pv_site, pv_sun_position, roof_faces,
     sky_of, solar_to_clock, starter_inverter, starter_module, sun_at, tilt_azimuth_of, winter_pitch, PvHour, Sky, DAYS_IN_MONTH, KLEIN_DAYS,
 };
+use cc_civil::pv_yield::{cell_temperature, default_losses, module_dc, sky_year, sun_grid_of, yield_of, DEFAULT_TAMB, DEFAULT_LOSSES_LABEL};
 use serde_json::{Value, json};
 
 fn errs(v: &Value) -> Vec<String> {
@@ -473,4 +474,129 @@ fn the_sky_and_the_representative_days() {
     // a night hour has no light
     let night = poa(&PvHour { h: 0, sun: None, ghi: 0.0, dhi: 0.0, dni: 0.0 }, normal, 0.2, 0.05);
     assert_eq!((night.beam, night.total, night.cos_i), (0.0, 0.0, 0.0));
+}
+
+#[test]
+fn the_year_energy_of_an_array() {
+    let site_v = json!({ "lat": 40, "lon": -105, "tz": -7 });
+    let site = pv_site(Some(&site_v));
+    let n25 = 25.0_f64.to_radians();
+    let normal = [0.0, -n25.sin(), n25.cos()];
+    assert!((cell_temperature(20.0, 800.0, 45.0) - 45.0).abs() < 1e-12, "NOCT cell temperature");
+    assert!((module_dc(800.0, 50.0, &starter_module()) - 292.0).abs() < 1e-9, "module DC power");
+    assert_eq!(DEFAULT_TAMB, 20.0);
+    assert_eq!(default_losses()["label"], json!(DEFAULT_LOSSES_LABEL));
+    assert_eq!(default_losses()["inverter"].as_f64(), Some(0.97));
+    // the reference year: 24 starter modules at 25° facing south, clear sky, default losses
+    let arr = json!({ "id": "ground", "name": "Ground array", "module": starter_module(), "modules": 24, "tilt": 25, "azimuth": 180, "normal": normal });
+    let input = json!({
+        "arrays": [arr], "site": site_v, "sky": { "mode": "clear" }, "tAmb": 20, "albedo": 0.2, "losses": default_losses(),
+        "inverter": null, "shade": {}, "tz": -7
+    });
+    let r = yield_of(&input, None);
+    assert_eq!(r["problems"].as_array().unwrap().len(), 0);
+    assert_eq!(r["notes"], json!([{ "key": "pv.note.clear" }, { "key": "pv.note.linear" }, { "key": "pv.note.temp" }, { "key": "pv.note.starter" }]));
+    assert_eq!(r["inputs"]["sky"], json!("clear"));
+    assert_eq!(r["inputs"]["albedo"].as_f64(), Some(0.2));
+    assert_eq!(r["inputs"]["chain"].as_f64(), Some(0.904));
+    assert_eq!(r["inputs"]["inverterKw"], Value::Null);
+    assert_eq!(r["inputs"]["losses"]["label"], json!(DEFAULT_LOSSES_LABEL));
+    assert_eq!(r["inputs"]["losses"]["inverter"].as_f64(), Some(0.97));
+    let t = &r["total"];
+    assert_eq!(t["kwp"].as_f64(), Some(9.6));
+    assert_eq!(t["dcKwh"].as_f64(), Some(18801.0));
+    assert_eq!(t["acKwh"].as_f64(), Some(16993.0));
+    assert_eq!(t["specificKwhKwp"].as_f64(), Some(1770.0));
+    assert_eq!(t["pr"].as_f64(), Some(0.84));
+    assert_eq!(t["clippedKwh"].as_f64(), Some(0.0));
+    assert_eq!(t["clippedPct"].as_f64(), Some(0.0));
+    assert_eq!(t["shadeLossPct"].as_f64(), Some(0.0));
+    let months = t["monthly"].as_array().unwrap();
+    assert_eq!(months.len(), 12);
+    assert_eq!(months[0]["month"].as_u64(), Some(1));
+    assert_eq!(months[0]["acKwh"].as_f64(), Some(942.2));
+    assert_eq!(months[5]["acKwh"].as_f64(), Some(1763.3), "June");
+    assert_eq!(months[11]["acKwh"].as_f64(), Some(871.3), "December");
+    let a = &r["arrays"][0];
+    assert_eq!(a["id"], json!("ground"));
+    assert_eq!(a["name"], json!("Ground array"));
+    assert_eq!(a["kwp"].as_f64(), Some(9.6));
+    assert_eq!(a["modules"].as_f64(), Some(24.0));
+    assert_eq!(a["tilt"].as_f64(), Some(25.0));
+    assert_eq!(a["azimuth"].as_f64(), Some(180.0));
+    assert_eq!(a["annual"]["poaKwhM2"].as_f64(), Some(2106.7));
+    assert_eq!(a["annual"]["poaFreeKwhM2"].as_f64(), Some(2106.7));
+    assert_eq!(a["annual"]["dcKwh"].as_f64(), Some(18801.0));
+    assert_eq!(a["annual"]["acKwh"].as_f64(), Some(16993.0));
+    assert_eq!(a["annual"]["specificKwhKwp"].as_f64(), Some(1770.0));
+    assert_eq!(a["annual"]["pr"].as_f64(), Some(0.84));
+    assert_eq!(a["annual"]["shadeLossPct"].as_f64(), Some(0.0));
+    assert_eq!(a["annual"]["beamLossPct"].as_f64(), Some(0.0));
+    assert_eq!(a["monthly"][0]["poaKwhM2"].as_f64(), Some(115.1));
+    assert_eq!(a["monthly"][5]["dcKwh"].as_f64(), Some(1951.0));
+    // the year's own GHI total per month
+    let yr = sky_year(&site, &ppv_sky(), Some(-7.0));
+    near(yr[0].ghi_kwh, 2.348_580_184_297_859_3, 1e-9, "January GHI");
+    near(yr[5].ghi_kwh, 7.595_006_710_805_639, 1e-9, "June GHI");
+    near(yr[11].ghi_kwh, 2.092_760_076_362_770_5, 1e-9, "December GHI");
+    let grid = sun_grid_of(&yr);
+    assert_eq!(grid.len(), 12);
+    assert_eq!(grid[5].len(), 24);
+    assert!(grid[5][12].is_some(), "the June noon sun");
+    // monthly air temperatures, custom losses, an inverter that clips
+    let arr2 = json!({ "id": "a", "name": "A", "module": { "wp": 400, "gammaPmax": -0.0035, "noct": 45, "iamB0": 0.05 },
+        "modules": 100, "tilt": 30, "azimuth": 180, "normal": [0.0, -0.5, 30.0_f64.to_radians().cos()] });
+    let r2 = yield_of(&json!({
+        "arrays": [arr2], "site": site_v, "sky": { "mode": "clear" }, "tAmb": [5, 6, 8, 12, 17, 22, 25, 24, 19, 13, 8, 5], "albedo": 0.25,
+        "losses": { "soiling": 0.05, "label": "mine" }, "inverter": { "pacKw": 25, "eta": 0.96 }, "shade": {}, "tz": -7
+    }), None);
+    assert_eq!(r2["inputs"]["chain"].as_f64(), Some(0.876));
+    assert_eq!(r2["inputs"]["inverterKw"].as_f64(), Some(25.0));
+    assert_eq!(r2["inputs"]["losses"]["soiling"].as_f64(), Some(0.05));
+    assert_eq!(r2["inputs"]["losses"]["wiring"].as_f64(), Some(0.02), "the untouched default");
+    assert_eq!(r2["inputs"]["losses"]["label"], json!("mine"));
+    assert_eq!(r2["notes"], json!([{ "key": "pv.note.clear" }, { "key": "pv.note.linear" }, { "key": "pv.note.temp" }]), "no starter note");
+    let t2 = &r2["total"];
+    assert_eq!(t2["kwp"].as_f64(), Some(40.0));
+    assert_eq!(t2["dcKwh"].as_f64(), Some(80755.0));
+    assert_eq!(t2["acKwh"].as_f64(), Some(67656.0));
+    assert_eq!(t2["specificKwhKwp"].as_f64(), Some(1691.0));
+    assert_eq!(t2["pr"].as_f64(), Some(0.793));
+    assert_eq!(t2["clippedKwh"].as_f64(), Some(3098.0), "the inverter clips");
+    assert_eq!(t2["clippedPct"].as_f64(), Some(4.4));
+    assert_eq!(t2["shadeLossPct"].as_f64(), Some(0.0));
+    assert_eq!(t2["monthly"][0]["acKwh"].as_f64(), Some(4251.1));
+    assert_eq!(t2["monthly"][5]["acKwh"].as_f64(), Some(6549.1));
+    assert_eq!(r2["arrays"][0]["annual"]["pr"].as_f64(), Some(0.793));
+    // monthly means: the diffuse note leads
+    let r3 = yield_of(&json!({
+        "arrays": [arr], "site": site_v, "sky": { "mode": "monthly", "ghi": [2.0, 2.9, 4.0, 5.0, 5.9, 6.5, 6.3, 5.6, 4.5, 3.2, 2.1, 1.7] },
+        "tAmb": 20, "albedo": 0.2, "losses": default_losses(), "inverter": null, "shade": {}, "tz": -7
+    }), None);
+    assert_eq!(r3["total"]["kwp"].as_f64(), Some(9.6));
+    assert_eq!(r3["total"]["dcKwh"].as_f64(), Some(15204.0));
+    assert_eq!(r3["total"]["acKwh"].as_f64(), Some(13742.0));
+    assert_eq!(r3["total"]["specificKwhKwp"].as_f64(), Some(1431.0));
+    assert_eq!(r3["total"]["pr"].as_f64(), Some(0.856));
+    assert_eq!(r3["notes"][0], json!({ "key": "pv.note.diffuse" }));
+    assert_eq!(r3["notes"].as_array().unwrap().len(), 4, "the diffuse note is not duplicated");
+    // a half-shaded June noon: the beam lost and the energy short
+    let frac: Vec<Value> = (0..12)
+        .map(|mi| json!((0..24).map(|h| if mi == 5 && h == 12 { json!(0.5) } else { Value::Null }).collect::<Vec<_>>()))
+        .collect();
+    let r4 = yield_of(&json!({
+        "arrays": [arr], "site": site_v, "sky": { "mode": "clear" }, "tAmb": 20, "albedo": 0.2, "losses": default_losses(),
+        "inverter": null, "shade": { "ground": frac }, "tz": -7
+    }), None);
+    assert_eq!(r4["total"]["dcKwh"].as_f64(), Some(18702.0));
+    assert_eq!(r4["total"]["acKwh"].as_f64(), Some(16903.0));
+    assert_eq!(r4["total"]["specificKwhKwp"].as_f64(), Some(1761.0));
+    assert_eq!(r4["total"]["pr"].as_f64(), Some(0.836));
+    assert_eq!(r4["total"]["shadeLossPct"].as_f64(), Some(0.6));
+    assert_eq!(r4["total"]["monthly"][5]["acKwh"].as_f64(), Some(1673.2), "June under the shade");
+    assert_eq!(r4["arrays"][0]["annual"]["beamLossPct"].as_f64(), Some(0.7));
+}
+
+fn ppv_sky() -> Sky {
+    Sky::Clear { factor: None, climate: None, altitude_km: None }
 }

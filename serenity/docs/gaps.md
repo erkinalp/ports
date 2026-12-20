@@ -3609,6 +3609,15 @@ baseline is listed here.
   1 more test (`apps/civilcraft/civil/tests/pv.rs`). Open: pv-yield.js (`yieldOf`, `DEFAULT_LOSSES`, `cellTemperature`,
   `moduleDc`, `skyYear`, `sunGridOf`), pv-shade.js (`obstructions`, `tableTris`, `samplePoints`, `shadeGrid`,
   `beamLoss`), then `yieldGround`, `crsSite` and `groundOf` / `planArray`, the named-zone lookup.
+- **PV year energy (FP14.civilcraft.95).** New `cc_civil::pv_yield` ports pv-yield.js: `DEFAULT_LOSSES` / `default_losses`
+  / `losses_of` (the merged loss chain; a null inverter efficiency falls back to the inverter's eta then 0.97),
+  `DEFAULT_TAMB`, `cell_temperature` (NOCT), `module_dc`, `sky_year` (the 12 representative days), `sun_grid_of` and
+  `yield_of(input, months)` (per array / month / hour: plane-of-array light with the beam shade, cell temperature, DC
+  power, the loss chain, hourly AC clipped at the inverter's rating, the monthly energy and shade / beam loss, the
+  annual totals / specific yield / performance ratio, the total with its monthly AC and shade loss, the inputs echoed
+  and the deduped notes and problems); 1 more test (`apps/civilcraft/civil/tests/pv.rs`). Open: pv-shade.js
+  (`obstructions`, `tableTris`, `samplePoints`, `shadeGrid`, `beamLoss`), `solar.js`'s `yieldGround`, `solar-run.js`'s
+  `crsSite` / `groundOf` / `planArray`, the named-zone lookup.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
