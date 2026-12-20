@@ -4152,6 +4152,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **PV horizon profile and table rows** (`FP14.civilcraft.93`): `cc_civil::solar` gains `horizon_profile` and `table_rows`; 1 more test (`solar.rs`).
 - **PV ground planner and table modules** (`FP14.civilcraft.92`): `cc_civil::solar` gains `plan_ground` and `module_geometry`; 1 more test (`solar.rs`).
 - **PV winter pitch and ground rows** (`FP14.civilcraft.91`): `cc_civil::pv` gains `day_of_year`, `pv_sun_position`, `solar_to_clock`, `winter_pitch` and `ground_layout`; 1 more test (`pv.rs`).
 - **PV roof module packing** (`FP14.civilcraft.90`): `cc_civil::pv::fit_face` / `in_union` (modules inside a roof face); 1 more test (`pv.rs`).

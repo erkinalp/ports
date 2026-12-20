@@ -3593,6 +3593,12 @@ baseline is listed here.
   one table in mm through pv.js `ground_layout` with its lower edge's middle as the origin); 1 more test
   (`apps/civilcraft/civil/tests/solar.rs`). Open: `horizonProfile`, `yieldGround` (needs `pv-yield` / `pv-shade`) and
   `tableRows`, `crsSite` and `groundOf` / `planArray`, the named-zone lookup.
+- **PV horizon profile and table rows (FP14.civilcraft.93).** `cc_civil::solar` gains `horizon_profile(ground, at_x, at_y,
+  units, radius, step, observer, site)` (solar.js: the highest terrain angle seen from the observer `observer` metres above
+  the ground in each 5° of bearing, rays stepped `step` out to `radius` and stopped at the first NaN, empty when the
+  observer has no ground; `units` default ft, `radius` 1000, `step` 10, `observer` 1.5) and `table_rows(plan)` (the CSV
+  rows: id, one-based column, x, y, z0, pileMax, slopeDeg); 1 more test (`apps/civilcraft/civil/tests/solar.rs`). Open:
+  `yieldGround` (needs `pv-yield` / `pv-shade`), `crsSite` and `groundOf` / `planArray`, the named-zone lookup.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

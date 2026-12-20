@@ -584,3 +584,62 @@ pub fn module_geometry(table: &Value, plan: &Value) -> Vec<Value> {
     let g = crate::pv::ground_layout(&input, None);
     if g.get("error").is_some() { Vec::new() } else { crate::js::arr(g.get("modules")).to_vec() }
 }
+
+/// `horizonProfile(ground, at, opts)` (solar.js): the highest terrain angle seen from `at` in each 5° of bearing →
+/// `{ az: [0, 5, … 355], el: [...] }` (empty when `at` has no ground under it). `units` defaults to 'ft', `radius` 1000,
+/// `step` 10, `observer` 1.5 m above the ground there, `site` the compass frame.
+pub fn horizon_profile(
+    ground: &dyn Fn(f64, f64) -> f64,
+    at_x: f64,
+    at_y: f64,
+    units: Option<&str>,
+    radius: Option<f64>,
+    step: Option<f64>,
+    observer: Option<f64>,
+    site: Option<&Value>,
+) -> Value {
+    let m = units.and_then(crate::units::metres_per).unwrap_or(0.3048);
+    let radius = radius.unwrap_or(1000.0);
+    let step = step.unwrap_or(10.0);
+    let observer = observer.unwrap_or(1.5);
+    let z0 = ground(at_x, at_y);
+    let f = crate::pv::frame_of(site);
+    let mut az: Vec<Value> = Vec::new();
+    let mut el: Vec<Value> = Vec::new();
+    if !z0.is_finite() {
+        return json!({ "az": az, "el": el });
+    }
+    let mut a_i = 0i64;
+    while a_i < 360 {
+        let a = a_i as f64;
+        let r = a * RAD;
+        let dx = f.north[0] * r.cos() + f.east[0] * r.sin();
+        let dy = f.north[1] * r.cos() + f.east[1] * r.sin();
+        let mut best = 0.0;
+        let mut d = step;
+        while d <= radius {
+            let z = ground(at_x + (dx * d) / m, at_y + (dy * d) / m);
+            if !z.is_finite() {
+                break;
+            }
+            best = max(best, (z * m - (z0 * m + observer)).atan2(d) / RAD);
+            d += step;
+        }
+        az.push(json!(a_i));
+        el.push(jnum(best));
+        a_i += 5;
+    }
+    json!({ "az": az, "el": el })
+}
+
+/// `tableRows(plan)` (solar.js): the table list as rows for a CSV — `[id, col + 1, x, y, z0, pileMax, slopeDeg]`.
+pub fn table_rows(plan: &Value) -> Vec<Value> {
+    crate::js::arr(plan.get("tables"))
+        .iter()
+        .map(|t| {
+            let col = t.get("col").and_then(Value::as_f64).unwrap_or(f64::NAN);
+            let get = |k: &str| t.get(k).cloned().unwrap_or(Value::Null);
+            json!([get("id"), jnum(col + 1.0), get("x"), get("y"), get("z0"), get("pileMax"), get("slopeDeg")])
+        })
+        .collect()
+}

@@ -2,7 +2,8 @@
 //! azimuth null / 0..360, orientation, rounded counts).
 
 use cc_civil::solar::{
-    clean_options, clean_solar, clean_solar_array, defaults, keep_outs_of, module_geometry, plan_ground, region_of, summary_of,
+    clean_options, clean_solar, clean_solar_array, defaults, horizon_profile, keep_outs_of, module_geometry, plan_ground, region_of, summary_of,
+    table_rows,
 };
 use serde_json::{Value, json};
 
@@ -315,4 +316,75 @@ fn the_table_modules_come_from_the_ground_layout() {
         None,
     );
     assert_eq!(Value::Array(mg.clone()), g["modules"], "moduleGeometry equals groundLayout's modules");
+}
+
+#[test]
+fn the_horizon_profile_and_table_rows() {
+    let site = json!({ "lat": 40, "lon": -105, "tz": -7 });
+    // a 30 m hill 20..60 m south of the array, 30 m high (the test-civilcraft-solar.mjs hill)
+    let hill = |_x: f64, y: f64| 100.0 + if y < -20.0 && y > -60.0 { 30.0 } else { 0.0 };
+    let h = horizon_profile(&hill, 20.0, 30.0, Some("m"), Some(1500.0), None, None, Some(&site));
+    let az = h["az"].as_array().unwrap();
+    let el = h["el"].as_array().unwrap();
+    assert_eq!(az.len(), 72, "every 5 degrees");
+    assert_eq!(az[0].as_f64(), Some(0.0));
+    assert_eq!(az[71].as_f64(), Some(355.0));
+    near(el[36].as_f64().unwrap(), 25.407_718_108_948_472, 1e-9, "the hill due south (180°)");
+    near(el[19].as_f64().unwrap(), 2.813_133_380_741_141_4, 1e-9, "east-south-east");
+    near(el[20].as_f64().unwrap(), 5.612_768_784_009_167, 1e-9, "100°");
+    near(el[35].as_f64().unwrap(), 25.407_718_108_948_472, 1e-9, "175°");
+    near(el[37].as_f64().unwrap(), 25.407_718_108_948_472, 1e-9, "185°");
+    near(el[53].as_f64().unwrap(), 2.813_133_380_741_141_4, 1e-9, "265°");
+    assert_eq!(el[0].as_f64(), Some(0.0), "due north sees flat ground");
+    assert_eq!(el[71].as_f64(), Some(0.0));
+    // a plane rising to the north: the observer 1.5 m up sees a small angle at every bearing
+    let plane = |_x: f64, y: f64| 100.0 + y * (5.0 * RAD).tan();
+    let p = horizon_profile(&plane, 0.0, 0.0, Some("m"), Some(100.0), Some(10.0), Some(1.5), None);
+    let pel = p["el"].as_array().unwrap();
+    near(pel[0].as_f64().unwrap(), 4.146_042_689_570_296, 1e-9, "due north on a 5° plane");
+    near(pel[16].as_f64().unwrap(), 0.011_014_940_888_883_195, 1e-12, "80°");
+    assert_eq!(pel[17].as_f64(), Some(0.0), "85°: the ground drops below the observer");
+    assert_eq!(pel[36].as_f64(), Some(0.0), "south: below the observer");
+    // no ground under the observer: empty
+    let nan_g = |_x: f64, y: f64| if y < 0.0 { f64::NAN } else { 100.0 };
+    let n = horizon_profile(&nan_g, 0.0, -5.0, Some("m"), Some(100.0), None, None, None);
+    assert!(n["az"].as_array().unwrap().is_empty() && n["el"].as_array().unwrap().is_empty());
+    // a run of NaN stops that bearing at the last finite sample
+    let n2 = horizon_profile(&nan_g, 0.0, 5.0, Some("m"), Some(100.0), None, None, None);
+    assert_eq!(n2["az"].as_array().unwrap().len(), 72);
+    assert!(n2["el"].as_array().unwrap().iter().all(|v| v.as_f64() == Some(0.0)));
+    // site.north rotates the bearings: north is +X, so 0° looks east (the raised strip lies north)
+    let rot_g = |x: f64, _y: f64| 100.0 + if x > 20.0 && x < 60.0 { 20.0 } else { 0.0 };
+    let r = horizon_profile(&rot_g, 10.0, 10.0, Some("m"), Some(100.0), Some(10.0), Some(1.5), Some(&json!({ "north": [1, 0] })));
+    let rel = r["el"].as_array().unwrap();
+    near(rel[0].as_f64().unwrap(), 42.768_825_391_968_75, 1e-9, "rotated 0° (east)");
+    near(rel[60].as_f64().unwrap(), 31.660_751_096_636_6, 1e-9, "rotated 300°");
+    assert_eq!(rel[17].as_f64(), Some(0.0), "rotated 85°");
+    // units 'ft' is the default: the 0.1 slope stays 0.1 per foot, so the angles are the same shape
+    let ft_g = |_x: f64, y: f64| 100.0 + y * 0.1;
+    let f = horizon_profile(&ft_g, 0.0, 0.0, None, Some(100.0), Some(10.0), None, None);
+    let fel = f["el"].as_array().unwrap();
+    near(fel[0].as_f64().unwrap(), 4.858_462_919_034_285, 1e-9, "feet: due north");
+    near(fel[56].as_f64().unwrap(), 0.135_493_824_772_549_7, 1e-9, "feet: 280°");
+    // table rows: id, one-based column, x, y, z0, pileMax, slopeDeg
+    let slope_g = |_x: f64, y: f64| 100.0 + y * (5.0 * RAD).tan();
+    let b = with(base(), "polygon", poly(0.0, 0.0, 40.0, 60.0));
+    let small = plan_ground(&b, Some(&slope_g));
+    assert_eq!(small["ok"], json!(true));
+    let rows = table_rows(&small);
+    assert_eq!(rows.len(), 10);
+    assert_eq!(rows.len() as f64, small["count"].as_f64().unwrap());
+    assert_eq!(rows[0].as_array().unwrap().len(), 7);
+    assert_eq!(rows[0][0], json!("t1"));
+    assert_eq!(rows[0][1].as_f64(), Some(2.0), "col 1 is one-based");
+    near(rows[0][2].as_f64().unwrap(), 21.241_999_999_999_997, 1e-6, "row x");
+    near(rows[0][3].as_f64().unwrap(), 2.999_999_999_999_998, 1e-6, "row y");
+    near(rows[0][4].as_f64().unwrap(), 100.862_465_990_577_76, 1e-6, "row z0");
+    near(rows[0][5].as_f64().unwrap(), 0.599_999_999_999_994_3, 1e-6, "row pileMax");
+    near(rows[0][6].as_f64().unwrap(), 5.000_000_000_000_088, 1e-6, "row slopeDeg");
+    let last = rows.last().unwrap();
+    assert_eq!(last[0], json!("t10"));
+    near(last[3].as_f64().unwrap(), 49.615_051_568_655_64, 1e-6, "last y");
+    near(last[4].as_f64().unwrap(), 104.940_754_552_511_48, 1e-6, "last z0");
+    assert!(table_rows(&json!({ "tables": [] })).is_empty());
 }
