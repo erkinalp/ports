@@ -1,7 +1,8 @@
 //! part-notes.js — numbered notes pinned to a part or placed parts of an assembly (0.13 MW.65; DOM-free).
-//! Ported so far: the limits, `cleanOn(on)`, `cleanNotes(raw)` and `cleanAsmNotes(raw)` (a note's `on` carrying `inst`),
-//! with `topo_refs::clean_ref` for the face / edge / point references. The editing helpers (`addNote`, `editNote`,
-//! `addReply`, `removeNote`, `renumber`, `counts`, `filtered`) are still open.
+//! Ported: the limits, `cleanOn(on)`, `cleanNotes(raw)` and `cleanAsmNotes(raw)` (a note's `on` carrying `inst`), with
+//! `topo_refs::clean_ref` for the face / edge / point references, and the editing helpers `byId`, `addNote`,
+//! `editNote`, `addReply`, `removeNote`, `renumber`, `counts`, `stateOf` and `filtered`. Following a rebuild
+//! (`nearestOn`, `sketchHolds`, `resolveNotes`, `resolveItems`) waits on the topo-ref tables.
 
 use crate::js;
 use crate::jv;
@@ -236,6 +237,296 @@ pub fn clean_asm_notes(raw: Option<&Value>) -> Vec<Value> {
     clean_notes(raw).into_iter().filter(|n| n.get("on").and_then(|o| o.get("inst")).is_some_and(|v| jv::truthy(Some(v)))).collect()
 }
 
+// ---------------------------------------------------------------- editing the notes
+
+fn js_eq(a: Option<&Value>, b: Option<&Value>) -> bool {
+    match (a, b) {
+        (Some(Value::String(x)), Some(Value::String(y))) => x == y,
+        (Some(Value::Number(x)), Some(Value::Number(y))) => x.as_f64() == y.as_f64(),
+        (Some(Value::Bool(x)), Some(Value::Bool(y))) => x == y,
+        (Some(Value::Null), Some(Value::Null)) => true,
+        _ => false,
+    }
+}
+
+fn names(part: &Value) -> &[Value] {
+    jv::arr(part.get("notes"))
+}
+
+fn note_index(part: &Value, id: &Value) -> Option<usize> {
+    names(part).iter().position(|x| js_eq(x.get("id"), Some(id)) || js_eq(x.get("n"), Some(id)))
+}
+
+/// `byId(part, id)`: the note with this id or number, or null.
+pub fn by_id(part: &Value, id: &Value) -> Value {
+    note_index(part, id).map_or(Value::Null, |i| names(part)[i].clone())
+}
+
+fn next_id(part: &Value) -> String {
+    let list = names(part);
+    let mut i = list.len() + 1;
+    loop {
+        let cand = format!("n{i}");
+        if !list.iter().any(|x| x.get("id").and_then(Value::as_str) == Some(cand.as_str())) {
+            return cand;
+        }
+        i += 1;
+    }
+}
+
+fn next_n(part: &Value) -> f64 {
+    names(part).iter().fold(0.0f64, |m, x| js::max(m, jv::as_num(x.get("n")).unwrap_or(f64::NAN))) + 1.0
+}
+
+fn utc_parts() -> (i64, i64, i64, i64, i64, i64) {
+    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
+    let days = secs.div_euclid(86400);
+    let rem = secs.rem_euclid(86400);
+    let z = days + 719468;
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let mut y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = mp + if mp < 10 { 3 } else { -9 };
+    if m <= 2 {
+        y += 1;
+    }
+    (y, m, d, rem / 3600, (rem % 3600) / 60, rem % 60)
+}
+
+fn today() -> String {
+    let (y, m, d, _, _, _) = utc_parts();
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn now_time() -> String {
+    let (y, m, d, hh, mm, ss) = utc_parts();
+    format!("{y:04}-{m:02}-{d:02}T{hh:02}:{mm:02}:{ss:02}Z")
+}
+
+/// `addNote(part, { text, on, at, by, date, ai })` → the note, or `{ error }`.
+pub fn add_note(part: &mut Value, opts: Option<&Value>) -> Value {
+    let o = opts.unwrap_or(&Value::Null);
+    let cleaned = clean1(o.get("text"), MAX_TEXT);
+    let tx = js::trim(&cleaned).to_string();
+    if tx.is_empty() {
+        return jv::obj(vec![("error", "notes.err.empty".into())]);
+    }
+    if names(part).len() >= MAX_NOTES {
+        return jv::obj(vec![("error", "notes.err.many".into())]);
+    }
+    let oon = clean_on(o.get("on"));
+    if oon.is_null() || !pt3(o.get("at")) {
+        return jv::obj(vec![("error", "notes.err.where".into())]);
+    }
+    let id = next_id(part);
+    let n = next_n(part);
+    let at: Vec<Value> = jv::arr(o.get("at")).iter().map(|x| jv::num(r6(jv::as_num(Some(x)).unwrap_or(f64::NAN)))).collect();
+    let by = clean1(o.get("by"), 60);
+    let day = iso_day(o.get("date"));
+    let date = if day.is_empty() { today() } else { day };
+    let mut note = jv::obj(vec![
+        ("id", id.into()),
+        ("n", jv::num(n)),
+        ("text", tx.into()),
+        ("on", oon),
+        ("at", Value::Array(at)),
+        ("by", by.into()),
+        ("date", date.into()),
+        ("done", false.into()),
+        ("lost", false.into()),
+    ]);
+    if jv::truthy(o.get("ai")) {
+        jv::set(&mut note, "ai", true.into());
+    }
+    let mut arr = names(part).to_vec();
+    arr.push(note.clone());
+    jv::set(part, "notes", Value::Array(arr));
+    note
+}
+
+/// `editNote(part, id, { text, done, ai })` → the note or null / `{ error }`.
+pub fn edit_note(part: &mut Value, id: &Value, opts: Option<&Value>) -> Value {
+    let Some(idx) = note_index(part, id) else { return Value::Null };
+    let o = opts.unwrap_or(&Value::Null);
+    let mut note = names(part)[idx].clone();
+    if let Some(t) = o.get("text") {
+        let cleaned = clean1(Some(t), MAX_TEXT);
+        let tx = js::trim(&cleaned).to_string();
+        if tx.is_empty() {
+            return jv::obj(vec![("error", "notes.err.empty".into())]);
+        }
+        jv::set(&mut note, "text", tx.into());
+    }
+    if let Some(d) = o.get("done") {
+        jv::set(&mut note, "done", jv::truthy(Some(d)).into());
+    }
+    if let Some(a) = o.get("ai") {
+        if jv::truthy(Some(a)) {
+            jv::set(&mut note, "ai", true.into());
+        } else {
+            jv::del(&mut note, "ai");
+        }
+    }
+    if let Some(arr) = part.get_mut("notes").and_then(Value::as_array_mut) {
+        arr[idx] = note.clone();
+    }
+    note
+}
+
+/// `addReply(part, id, { text, by, date })` → the answer, null or `{ error }`.
+pub fn add_reply(part: &mut Value, id: &Value, opts: Option<&Value>) -> Value {
+    let Some(idx) = note_index(part, id) else { return Value::Null };
+    let o = opts.unwrap_or(&Value::Null);
+    let cleaned = clean1(o.get("text"), MAX_TEXT);
+    let tx = js::trim(&cleaned).to_string();
+    if tx.is_empty() {
+        return jv::obj(vec![("error", "notes.err.empty".into())]);
+    }
+    let mut note = names(part)[idx].clone();
+    let existing = jv::arr(note.get("replies"));
+    if existing.len() >= MAX_REPLIES {
+        return jv::obj(vec![("error", "notes.err.replies".into())]);
+    }
+    let day = iso_time(o.get("date"));
+    let date = if day.is_empty() { now_time() } else { day };
+    let reply = jv::obj(vec![("text", tx.into()), ("by", clean1(o.get("by"), 60).into()), ("date", date.into())]);
+    let mut reps = existing.to_vec();
+    reps.push(reply.clone());
+    jv::set(&mut note, "replies", Value::Array(reps));
+    if let Some(arr) = part.get_mut("notes").and_then(Value::as_array_mut) {
+        arr[idx] = note;
+    }
+    reply
+}
+
+/// `removeNote(part, id)`: delete a note (the others keep their numbers until Renumber).
+pub fn remove_note(part: &mut Value, id: &Value) -> bool {
+    let Some(idx) = note_index(part, id) else { return false };
+    let empty = if let Some(arr) = part.get_mut("notes").and_then(Value::as_array_mut) {
+        arr.remove(idx);
+        arr.is_empty()
+    } else {
+        false
+    };
+    if empty {
+        jv::del(part, "notes");
+    }
+    true
+}
+
+/// `renumber(part)`: number the notes 1, 2, 3 … in their present order of number.
+pub fn renumber(part: &mut Value) -> usize {
+    let mut arridx: Vec<(usize, f64)> =
+        names(part).iter().enumerate().map(|(i, x)| (i, jv::as_num(x.get("n")).unwrap_or(f64::NAN))).collect();
+    arridx.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
+    let n = arridx.len();
+    if let Some(arr) = part.get_mut("notes").and_then(Value::as_array_mut) {
+        for (rank, (idx, _)) in arridx.iter().enumerate() {
+            jv::set(&mut arr[*idx], "n", jv::unum(rank + 1));
+        }
+    }
+    n
+}
+
+/// `counts(part, extra)`: open (not done, not lost), done, lost and all.
+pub fn counts(part: &Value, extra: Option<&Value>) -> Value {
+    let mut open = 0usize;
+    let mut done = 0usize;
+    let mut lost = 0usize;
+    let mut all = 0usize;
+    let mut tally = |x: &Value| {
+        let is_lost = jv::truthy(x.get("lost"));
+        let is_done = jv::truthy(x.get("done"));
+        if is_lost {
+            lost += 1;
+        } else if is_done {
+            done += 1;
+        } else {
+            open += 1;
+        }
+        all += 1;
+    };
+    for x in names(part) {
+        tally(x);
+    }
+    for x in jv::arr(extra) {
+        tally(x);
+    }
+    jv::obj(vec![("open", jv::unum(open)), ("done", jv::unum(done)), ("lost", jv::unum(lost)), ("all", jv::unum(all))])
+}
+
+/// `stateOf(n)`: lost, done or open.
+pub fn state_of(n: &Value) -> &'static str {
+    if jv::truthy(n.get("lost")) {
+        "lost"
+    } else if jv::truthy(n.get("done")) {
+        "done"
+    } else {
+        "open"
+    }
+}
+
+fn str_or_empty(v: Option<&Value>) -> String {
+    if jv::truthy(v) { js::str_of(v) } else { String::new() }
+}
+
+/// `filtered(part, { filter, query, extra })`: the notes the filter and search let through; a placed part's own
+/// notes follow, in their own order.
+pub fn filtered(part: &Value, opts: Option<&Value>) -> Vec<Value> {
+    let o = opts.unwrap_or(&Value::Null);
+    let filter_v = o.get("filter");
+    let state_ok = |n: &Value| -> bool {
+        match filter_v {
+            None => true,
+            Some(v) => v.as_str() == Some("all") || v.as_str() == Some(state_of(n)),
+        }
+    };
+    let qraw = match o.get("query") {
+        Some(v) if jv::truthy(Some(v)) => js::str_of(Some(v)),
+        _ => String::new(),
+    };
+    let q = js::lower(&js::trim(&qraw));
+    let keep = |n: &Value| -> bool {
+        if !state_ok(n) {
+            return false;
+        }
+        if q.is_empty() {
+            return true;
+        }
+        let text = js::lower(&js::str_of(n.get("text")));
+        if text.contains(&q) {
+            return true;
+        }
+        if js::lower(&str_or_empty(n.get("by"))).contains(&q) {
+            return true;
+        }
+        let n_str = match n.get("n") {
+            Some(v) => js::str_of(Some(v)),
+            None => "undefined".into(),
+        };
+        if n_str == q {
+            return true;
+        }
+        js::lower(&str_or_empty(n.get("partName"))).contains(&q)
+    };
+    let mut own: Vec<Value> = names(part).iter().filter(|n| keep(n)).cloned().collect();
+    own.sort_by(|a, b| {
+        let an = jv::as_num(a.get("n")).unwrap_or(f64::NAN);
+        let bn = jv::as_num(b.get("n")).unwrap_or(f64::NAN);
+        an.partial_cmp(&bn).unwrap_or(std::cmp::Ordering::Equal)
+    });
+    for x in jv::arr(o.get("extra")) {
+        if keep(x) {
+            own.push(x.clone());
+        }
+    }
+    own
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -382,6 +673,185 @@ mod tests {
             note(json!({"id": "n4", "n": 4, "on": {"kind": "sketch", "ref": {"feature": "f2"}, "inst": "i2"}}))
         ]))));
         check("asmNotes", &asm_notes, "2ccf42a360df1d6f");
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+    #[test]
+    fn note_editing_matches_the_js_under_node() {
+        // the hashes of `node tests/asm_notes_edit_oracle.mjs <js-apps>/partcraft/app`
+        let mut bad: Vec<String> = Vec::new();
+        let mut check = |name: &str, v: &Value, want: &str| {
+            let got = fnv(&jv::stringify(v));
+            if got != want {
+                bad.push(format!("{name}: {got} != {want}"));
+            }
+        };
+        let on = || json!({"kind": "face", "ref": {"name": "f1.side", "at": [0, 0, 0]}});
+        let note = |id: &str, n: i64, extra: Value| -> Value {
+            merge(
+                json!({"id": id, "n": n, "text": format!("T{n}"), "on": on(), "at": [n, 0, 0], "by": "me", "date": "2026-12-07", "done": false, "lost": false}),
+                extra,
+            )
+        };
+        let part = || -> Value {
+            json!({"format": "partcraft-part", "notes": [
+                note("n1", 1, json!({})), note("n2", 2, json!({"done": true})),
+                note("n3", 3, json!({"lost": true, "replies": [{"text": "old", "by": "a", "date": "2026-12-07T14:03:00Z"}]}))
+            ]})
+        };
+        let p = part();
+        check(
+            "byId",
+            &Value::Array(vec![by_id(&p, &json!("n2")), by_id(&p, &json!(3)), by_id(&p, &json!("n9")), by_id(&json!({}), &json!("n1"))]),
+            "d5741c530c1301dd",
+        );
+
+        let mut p = part();
+        let a1 =
+            add_note(&mut p, Some(&json!({"text": "  hi  ", "on": on(), "at": [1.23456789, 2, 3], "by": "m\u{1}e", "date": "2026-12-08"})));
+        let mut p2 = p.clone();
+        let a2 = add_note(
+            &mut p2,
+            Some(
+                &json!({"text": "with ai", "on": {"kind": "edge", "ref": {"name": "a|b", "faces": ["a", "b"], "at": [0, 0, 0]}, "inst": "i1"}, "at": [0, 0, 0], "ai": true, "date": "2026-12-08"}),
+            ),
+        );
+        let big = json!({"notes": (0..2000).map(|i| json!({"id": format!("n{}", i + 1), "n": i + 1})).collect::<Vec<_>>()});
+        let mut big = big;
+        let errs = Value::Array(vec![
+            add_note(&mut p2, Some(&json!({"text": "   ", "on": on(), "at": [0, 0, 0]}))),
+            add_note(&mut p2, Some(&json!({"text": "x", "on": null, "at": [0, 0, 0]}))),
+            add_note(&mut p2, Some(&json!({"text": "x", "on": on(), "at": [0, 0] }))),
+            add_note(&mut big, Some(&json!({"text": "x", "on": on(), "at": [0, 0, 0]}))),
+        ]);
+        let mut q =
+            json!({"notes": [note("n1", 1, json!({})), note("n2", 2, json!({})), note("n3", 3, json!({})), note("n4", 4, json!({}))]});
+        let ar = add_note(&mut q, Some(&json!({"text": "r", "on": on(), "at": [0, 0, 0], "date": "2026-12-08"})));
+        check(
+            "add",
+            &jv::obj(vec![
+                ("p", p.clone()),
+                ("a1", a1),
+                ("p2", p2.clone()),
+                ("a2", a2),
+                ("errs", errs),
+                ("ren", jv::obj(vec![("a", ar), ("q", q.clone())])),
+            ]),
+            "dd7b2732fd4fbe6f",
+        );
+
+        let mut p = part();
+        let _ = edit_note(&mut p, &json!("n1"), Some(&json!({"text": "  new  ", "done": 1, "ai": true})));
+        let _ = edit_note(&mut p, &json!(2), Some(&json!({"text": "x", "done": 0})));
+        let _e3 = edit_note(&mut p, &json!("n1"), Some(&json!({"ai": false})));
+        let e_err1 = edit_note(&mut p, &json!("n1"), Some(&json!({"text": "   "})));
+        let e_err2 = edit_note(&mut p, &json!("n9"), Some(&json!({"text": "x"})));
+        let e_err3 = edit_note(&mut p, &json!("n1"), Some(&json!({"text": null})));
+        let _ = edit_note(&mut p, &json!("n2"), Some(&json!({"done": null})));
+        let _ = edit_note(&mut p, &json!("n2"), Some(&json!({"ai": 1})));
+        let live = |p: &Value, id: &Value| by_id(p, id);
+        // in the JS the returned notes are the live notes in p.notes (n2 shows the later ai tick in both errs entries)
+        let errs = Value::Array(vec![e_err1, e_err2, e_err3, live(&p, &json!(2)), live(&p, &json!(2))]);
+        check(
+            "edit",
+            &jv::obj(vec![
+                ("p", p.clone()),
+                ("e1", live(&p, &json!("n1"))),
+                ("e2", live(&p, &json!(2))),
+                ("e3", live(&p, &json!("n1"))),
+                ("errs", errs),
+            ]),
+            "844b316d6406a811",
+        );
+
+        let mut p = part();
+        let r1 = add_reply(&mut p, &json!("n1"), Some(&json!({"text": "  answer  ", "by": "b\u{1}", "date": "2026-12-08T10:20:30Z"})));
+        let r2 = add_reply(&mut p, &json!("n3"), Some(&json!({"text": "second", "by": "c", "date": "2026-12-08T10:20:30.500Z"})));
+        let errs = Value::Array(vec![
+            add_reply(&mut p, &json!("n1"), Some(&json!({"text": "  "}))),
+            add_reply(&mut p, &json!("n9"), Some(&json!({"text": "x"}))),
+        ]);
+        let mut many = json!({"notes": [note(
+            "n1",
+            1,
+            json!({"replies": (0..20).map(|i| json!({"text": format!("r{i}")})).collect::<Vec<_>>()})
+        )]});
+        let full = add_reply(&mut many, &json!("n1"), Some(&json!({"text": "x"})));
+        check(
+            "reply",
+            &jv::obj(vec![("p", p.clone()), ("r1", r1), ("r2", r2), ("errs", errs), ("full", full), ("many", many.clone())]),
+            "a8907e8910241c0c",
+        );
+
+        let mut p = part();
+        let ok1 = remove_note(&mut p, &json!("n2"));
+        let ok2 = remove_note(&mut p, &json!("n9"));
+        let mut p2 = json!({"notes": [note("n1", 1, json!({}))]});
+        let ok3 = remove_note(&mut p2, &json!("n1"));
+        let mut p3 = part();
+        let ok4 = remove_note(&mut p3, &json!(3));
+        check(
+            "remove",
+            &jv::obj(vec![
+                ("p", p.clone()),
+                ("ok1", ok1.into()),
+                ("ok2", ok2.into()),
+                ("p2", p2.clone()),
+                ("ok3", ok3.into()),
+                ("hasKey2", p2.get("notes").is_some().into()),
+                ("p3", p3.clone()),
+                ("ok4", ok4.into()),
+            ]),
+            "5e1c78cdf1864fa5",
+        );
+
+        let mut rp =
+            json!({"notes": [note("n1", 5, json!({})), note("n2", 2, json!({})), note("n3", 8, json!({})), note("n4", 2, json!({}))]});
+        let rn = renumber(&mut rp);
+        let mut empty = json!({});
+        let re = renumber(&mut empty);
+        check("renumber", &jv::obj(vec![("n", jv::unum(rn)), ("p", rp.clone()), ("empty", jv::unum(re))]), "11a41ffe3f8838c1");
+
+        let p = part();
+        let extra = json!([{"done": true}, {"lost": true}, {"done": true, "lost": true}, {}]);
+        let counts = Value::Array(vec![
+            counts(&json!({}), None),
+            counts(&p, None),
+            counts(&p, Some(&extra)),
+            Value::Array(vec![
+                state_of(&note("a", 1, json!({}))).into(),
+                state_of(&note("a", 1, json!({"done": true}))).into(),
+                state_of(&note("a", 1, json!({"done": true, "lost": true}))).into(),
+                state_of(&json!({"lost": 1})).into(),
+            ]),
+        ]);
+        check("counts", &counts, "48eaedc4a60eb5b2");
+
+        let fp = json!({"notes": [
+            note("n1", 3, json!({"text": "Bolt hole", "by": "Ali", "partName": "Plate"})),
+            note("n2", 1, json!({"text": "Check bolt", "by": "Me", "done": true, "partName": "Base"})),
+            note("n3", 2, json!({"text": "Lost note", "by": "Z", "lost": true})),
+            note("n4", 4, json!({"text": "other", "by": "B", "partName": "plate"}))
+        ]});
+        let extra =
+            json!([note("e1", 9, json!({"text": "Bolt extra", "by": "X", "partName": "Plate"})), note("e2", 8, json!({"text": "nope"}))]);
+        let fl = |opts: Option<Value>| Value::Array(filtered(&fp, opts.as_ref()));
+        let filt = Value::Array(vec![
+            fl(None),
+            fl(Some(json!({"filter": "open"}))),
+            fl(Some(json!({"filter": "done"}))),
+            fl(Some(json!({"filter": "lost"}))),
+            fl(Some(json!({"query": "BOLT"}))),
+            fl(Some(json!({"query": "ali"}))),
+            fl(Some(json!({"query": "plate"}))),
+            fl(Some(json!({"query": "3"}))),
+            fl(Some(json!({"query": "  bolt  ", "filter": "open"}))),
+            fl(Some(json!({"filter": "all", "extra": extra}))),
+            fl(Some(json!({"filter": "open", "query": "bolt", "extra": extra}))),
+            fl(Some(json!({"filter": "bad"}))),
+            fl(Some(json!({"filter": null}))),
+            Value::Array(filtered(&json!({}), None)),
+        ]);
+        check("filtered", &filt, "6b72b3f651fdc5c3");
         assert!(bad.is_empty(), "{bad:?}");
     }
 }

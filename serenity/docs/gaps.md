@@ -3728,10 +3728,20 @@ baseline is listed here.
   numbers renumbered) and `clean_asm_notes` (a note's `on` must carry a truthy `inst`); wired into `read_assembly`
   (`notes` read, out of the verbatim list — `stock` and `drawing` remain verbatim) and `part::read_part` (`notes` before
   `laser`); both reader tests extended with good and bad notes. Open in those modules: the topo-ref tables / lookup
-  (`tables`, `refOf`, `find`, `nearest`, `describe`, `resolveList`) and the note editing helpers (`addNote`, `editNote`,
-  `addReply`, `removeNote`, `renumber`, `counts`, `filtered`). Checked against the JS under Node by
+  (`tables`, `refOf`, `find`, `nearest`, `describe`, `resolveList`) and following a rebuild (`nearestOn`, `sketchHolds`,
+  `resolveNotes`, `resolveItems`). Checked against the JS under Node by
   `tests/asm_notes_oracle.mjs` (5 FNV-1a hashes: consts, cleanRef 17 cases, on 22 cases, notes 9 cases, asmNotes 4
-  cases); 1 test; 166 cc-part tests. Open:
+  cases); 1 test; 166 cc-part tests. FP14.partcraft.87: `cc_part::part_notes` gains the editing helpers — `by_id` (id or
+  number, strict), `add_note` (text cleaned and trimmed, `notes.err.empty` / `notes.err.many` / `notes.err.where`; next
+  `n<seq>` id and next number; `at` rounded to 6 places; by 60; date as `YYYY-MM-DD` or today UTC; `done` / `lost` false;
+  `ai` when truthy; appended to a fresh notes array), `edit_note` (text / done / ai, empty text refused, ai off removes the
+  key), `add_reply` (trimmed text, 20 replies limit, by 60, date or now UTC, appended), `remove_note` (key removed with the
+  last note), `renumber` (stable by number, 1…n, returns the count), `counts` (open / done / lost / all plus `extra`),
+  `state_of` and `filtered` (filter `all` / `open` / `done` / `lost`, a non-string or null filter lets nothing through;
+  query trimmed and lowercased against text, by, the number text and `partName`; own notes sorted by number, `extra`
+  after in its own order). The UTC `today()` / `now_time()` helpers are implemented locally. Checked against the JS under
+  Node by `tests/asm_notes_edit_oracle.mjs` (8 FNV-1a hashes: byId, add, edit, reply, remove, renumber, counts, filtered
+  14 cases); 1 test; 167 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.
