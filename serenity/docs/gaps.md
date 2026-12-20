@@ -3777,7 +3777,14 @@ baseline is listed here.
   Wired into `read_assembly` (`stock` read when its items are non-empty, out of the verbatim list — only `drawing` stays
   verbatim) and `part::read_part` (`stock` before `laser`), tested in `asm::tests::stock_reads_in_assembly_and_part` and
   `nest_stock::tests::stock_matches_the_js_under_node`; checked against the JS under Node by `tests/asm_stock_oracle.mjs`
-  (4 FNV-1a hashes: consts, flatten 9 cases, areas 9, stock 17 cases); 2 tests; 172 cc-part tests. Open:
+  (4 FNV-1a hashes: consts, flatten 9 cases, areas 9, stock 17 cases); 2 tests; 172 cc-part tests. FP14.partcraft.92:
+  `cc_part::asm_drag` starts `asm-drag-solve.js` with `DRAG_TOL` 1e-4, `DRAG_MAX_ITER` 60, `DRAG_MAX_MS` 60,
+  `read_pins` (strings in the joint set, once each, in order), `is_pinned` / `set_pinned` (strict id match; a repeated pin
+  not added; the key goes with the last pin), and `path_joints` (from `asm::joint_tree`'s parent / child / joint records,
+  the child map's last entry wins, the path prepended parent-first, null when the chain does not end at the grounded
+  instance, an empty list for the grounded part itself and the empty-assembly case). Checked against the JS under Node
+  by `tests/asm_drag_pins_oracle.mjs` (5 FNV-1a hashes: consts, readPins 5 cases, pinned 9 states, paths 6 cases, the
+  assembly fixture); 1 test; 173 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

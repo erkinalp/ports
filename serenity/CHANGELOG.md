@@ -4495,6 +4495,9 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Drag solve pins and path** (FP14.partcraft.92): `cc_part::asm_drag` starts `asm-drag-solve.js` with `read_pins`,
+  `is_pinned`, `set_pinned` and `path_joints` (plus the drag limits); compared with the JS under Node in 5 hashed cases
+  (`tests/asm_drag_pins_oracle.mjs`); 1 test.
 - **Offcut stock** (FP14.partcraft.91): `cc_part::nest` starts nest.js with `flatten`, `loop_area` and `region_area`;
   `cc_part::nest_stock` starts nest-stock.js with `new_stock`, `stock_id` and `clean_stock`; `read_assembly` reads `stock`
   (out of the verbatim list) and `part::read_part` reads it before `laser`; compared with the JS under Node in 4 hashed
