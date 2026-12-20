@@ -199,7 +199,7 @@ pub fn demand_for(fu: f64, curve: &Curve) -> Demand {
     Demand { q: x0[1] * (fu / x0[0]).powf(s) * k, beyond }
 }
 
-fn pipe_k(kind: &str) -> f64 {
+pub fn pipe_k(kind: &str) -> f64 {
     match kind {
         "elbow90" => 0.9,
         "tee_run" => 0.6,
