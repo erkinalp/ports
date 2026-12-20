@@ -562,6 +562,7 @@ pub fn clean_stops(st: Option<&Value>) -> Value {
 }
 
 /// A prepared image: RGBA8 pixels, w × h, rows bottom-up.
+#[derive(Clone, Debug)]
 pub struct Img {
     pub w: usize,
     pub h: usize,

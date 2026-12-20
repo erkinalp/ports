@@ -4,6 +4,24 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 129
+
+- `FP14.modelcraft.129`: **Shading JS evaluator** (0.7 MT.1): `cc_m3d::shading_compile` ports `shading/compile-js.js`
+  with the `js()` of every node type in `shading/nodes.js` — `Val` (number, v2, v3), `const_value` (unlinked input
+  constants by kind), `convert_js` (the socket converters: f broadcast, colour → f by luminance, v3/v2 → f by mean,
+  v2 ↔ colour/v3), `CompileCtx` (size, tile metres, image lookup), `compile_js` with the compile-time cycle check
+  (error `cycle`), `Compiled::input`/`linked`/`output`, a per-node cache for the last (u, v) asked, and the evaluators
+  of all 28 node types: output, texcoord (90/180/270 rotations), value, rgb, image (bilinear lookup, sRGB or data),
+  library (albedo and data images), checker, noise (colour worked out only when that output is read), voronoi, wave,
+  brick and tiles (the shared brick/tile grid), wood, marble, gradient (linear, vertical, diagonal, quadratic, radial,
+  spherical), wear (curvature/occlusion thresholds), mix (all blend modes), ramp (stops, linear/constant/smooth), hsv,
+  brightcontrast, invert, gamma, separate, combine, math (all ops), maprange, bump (central differences one texel
+  apart through `I.at`) and normalmap. Canonical-JSON JS-oracle test `shading_compile` (a graph with all 28 node
+  types, cleaned and compiled, all 30 output inputs evaluated at 7 tile points with a 3 × 2 test image, linked
+  flags, constValue cases, all 16 convertJs pairs, cycle error). Note: the oracle snapshots array values
+  (`x.slice()`), since the JS evaluator hands out its reused output arrays. Passing. Open: `compile-wgsl.js`,
+  `bake.js`, `images.js`, `doc.js`, the editor and library.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 128
 
 - `FP14.modelcraft.128`: **Shading graph data** (0.7 MT.1): `cc_m3d::shading_graph` ports `shading/graph.js` —

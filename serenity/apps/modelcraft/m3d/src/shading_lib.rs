@@ -15,7 +15,7 @@ pub fn pcg(v: u32) -> u32 {
 }
 
 /// `>>> 0`: ToUint32 of a JS number (truncate toward zero, wrap into 32 bits).
-fn to_u32(x: f64) -> u32 {
+pub fn to_u32(x: f64) -> u32 {
     if !x.is_finite() {
         return 0;
     }
