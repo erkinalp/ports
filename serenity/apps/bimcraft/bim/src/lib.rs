@@ -77,6 +77,7 @@ pub mod doc_sheet_positions;
 pub mod doc_sheet_sets;
 pub mod doc_templates;
 pub mod doc_view_folders;
+pub mod doc_view_looks;
 pub mod doc_view_schemes;
 pub mod draw;
 pub mod elec_loads;

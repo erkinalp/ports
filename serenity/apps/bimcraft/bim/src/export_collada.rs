@@ -5,7 +5,7 @@
 
 #![allow(clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::too_many_arguments)]
 
-use crate::js::{self, num_str, tidy};
+use crate::js::{num_str, tidy};
 
 /// `xmlText`: control and non-character code points removed, then `& < > "` escaped.
 pub fn xml_text(s: &str) -> String {
