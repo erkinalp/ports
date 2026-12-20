@@ -91,6 +91,7 @@ pub mod kernel;
 pub mod kernel_asm;
 pub mod kernel_edge;
 pub mod kernel_section;
+pub mod laser;
 pub mod marking_menu;
 pub mod measure;
 pub mod mesh_import;

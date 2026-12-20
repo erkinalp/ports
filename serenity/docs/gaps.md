@@ -3678,7 +3678,20 @@ baseline is listed here.
   verbatim list). Open in that module: `readCode` / `writeCode` / `matchCode` / `readCodePart` / `flatFields`; the part
   reader's `codeTemplates` is not wired yet. Checked against the JS under Node by `tests/asm_code_template_oracle.mjs`
   (4 FNV-1a hashes: consts, top 52 cases, fields with shape / number / choice / group / tooMany / text60 / nestedShape,
-  readTemplates 6 cases); `read_assembly` test extended; 1 test; 161 cc-part tests. Open:
+  readTemplates 6 cases); `read_assembly` test extended; 1 test; 161 cc-part tests. FP14.partcraft.82: `cc_part::laser`
+  starts `laser/laser-model.js` — `FORMAT`, `VERSION`, `MODES`, `ORDER`, `MAX_MORE`, `MORE_MODES`, `KERF_SIDES`,
+  `TAB_LENGTH`, `LEADS`, `DIRS`, `DITHER_NAMES`, `DEFAULTS` (all seven modes), `default_machine`, `new_layer`,
+  `clean_lines` (laser-controllers) and `clean_job` with `clean_op`: the JS `Number`-coercing `fin`, `txt` controls to
+  spaces; per mode cut (kerf / kerfSide / tabs / leadIn / leadOut / pierce / overcut / perf), score (leads, overcut),
+  engrave, fill / offsetfill (interval, angle, bidirectional, overscan; crosshatch), image (dither, threshold, gamma,
+  invert, levels, minPower, skipGap, the halftone / newsprint screens' lpi / screenAngle / spot, mask, depth), zOffset /
+  zStep; `more` operations (up to 3, allowed modes, `together`); machine (defaults, zAxis fields, plasma fields and
+  touchOff, controllers marlin / smoothie / plain sMax fallback, startLines / endLines, rotary roller / chuck); layers
+  (500, named unique), origin, starts, tabAt, order, place and register. Wired into `read_assembly` (`laser` read when its
+  layers are non-empty, out of the verbatim list; the part reader's `laser` is not wired yet). Open in that module:
+  `jobFor`, `rotaryScale`, `layerOps`, `setLayerOps`, the rest of laser-controllers / laser-plan / laser-gcode. Checked
+  against the JS under Node by `tests/asm_laser_oracle.mjs` (7 FNV-1a hashes: consts, newLayer, defaultMachine, basic,
+  machine 15 cases, layers 22 cases, extras 12 cases); `read_assembly` test extended; 1 test; 162 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.
