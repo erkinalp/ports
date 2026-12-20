@@ -1,6 +1,6 @@
 [package]
 name = "cadcraft-web"
-description = "CadCraft (Rust test version): the web entry (WebGPU only)."
+description = "CadCraft: the web entry (WebGPU only)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -1,4 +1,4 @@
-//! CadCraft L6: the egui frontend of the Rust test version — the 2D viewer (M3).
+//! CadCraft L6: the egui frontend — the 2D viewer (M3).
 //!
 //! `UiApp` holds the UI state and the open drawing; `UiApp::run(id, params)` is the single entry for every
 //! action (menus, keys, toolbar, the CLI's headless path) — the `UI_COMMANDS` table lists them. Platform work

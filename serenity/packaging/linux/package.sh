@@ -53,7 +53,7 @@ cat > "$STAGE/share/applications/cadcraft.desktop" <<DESKTOP
 Type=Application
 Name=CadCraft
 GenericName=CAD drawing application
-Comment=CadCraft (Rust test version): 2D CAD drawing
+Comment=CadCraft: 2D CAD drawing
 Exec=cadcraft %F
 Icon=cadcraft
 Terminal=false

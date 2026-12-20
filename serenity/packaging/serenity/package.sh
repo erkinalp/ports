@@ -54,7 +54,7 @@ cat > "$STAGE/res/apps/CadCraft.af" <<AF
 [App]
 Name=CadCraft
 Executable=/bin/cadcraft-serenity
-Description=CadCraft (Rust test version): a 2D CAD drawing application
+Description=CadCraft: a 2D CAD drawing application
 Category=Gra&phics
 IconPath=/res/icons/16x16/app-cadcraft.png
 AF
@@ -75,7 +75,7 @@ if [ "${EGUI:-auto}" != 0 ] && [ -x "$EGUI_BIN" ] && [ -f "$OSMESA" ]; then
 [App]
 Name=CadCraft Studio
 Executable=/bin/cadcraft-egui
-Description=CadCraft Studio (Rust test version): all eight apps, 2D and 3D
+Description=CadCraft Studio: all eight apps, 2D and 3D
 Category=Gra&phics
 IconPath=/res/icons/16x16/app-cadcraft.png
 AF

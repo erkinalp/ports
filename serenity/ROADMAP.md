@@ -940,7 +940,8 @@ THREADNOTE, CBORENOTE, CSINKNOTE, UPDATENOTES; FP142.10–15, FP142.40), the UNI
 a problem in the PRO-cad1 title bar (FP142.30), the 353 new strings (FP142.1). The CadCraft-only window has the words
 of the later releases (FP142.2) and takes typed answers as typed (FP142.16). Version 0.14.2 (FP142.90).
 - 2026-12-12 FP14.97: the "Rust test version" chip is gone from the app bar and the start screen (owner's word that
-day). The Start menu descriptions, the desktop and browser window titles and NOTICE still say "Rust test version".
+day). SP.3 (2026-12-20): the remaining wording is gone too — the Start menu and Linux menu descriptions, the desktop
+and browser window titles, NOTICE and the Cargo descriptions no longer say "Rust test version".
 - 2026-12-11 FP14.96: the PRO-cad1 layout in every app. Under PRO-cad1 (what the SerenityOS program starts with) a
 DWG or DXF opened by any way in is opened for editing, so CadCraft always shows the layout's title bar and ribbon;
 before, an opened file or the sample was shown read-only under the old app bar and only New drawing gave the layout.

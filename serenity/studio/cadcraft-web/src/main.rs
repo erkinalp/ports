@@ -1,4 +1,4 @@
-//! CadCraft web entry (Rust test version): eframe's web runner on WebGPU only (no WebGL2 fallback).
+//! CadCraft web entry: eframe's web runner on WebGPU only (no WebGL2 fallback).
 //! A browser without WebGPU gets one clear message (the page shows it until the app starts).
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]

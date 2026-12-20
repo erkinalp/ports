@@ -4,6 +4,12 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — roadmap SP.3 wording
+
+- **SP.3 (SerenityOS port): the "Rust test version" wording is removed.** Window titles, the SerenityOS and Linux menu
+  descriptions, NOTICE, Cargo descriptions and the remaining comments/error text now say CadCraft or "the test
+  version"; the visible chip was already removed by FP14.97.
+
 ## 2026-12-18 — 0.14 suite integration
 
 - **Suite merge.** The seven 0.14 app branches now meet on `feat/fp-suite-0.14`; shared docs/catalogs were unioned, the

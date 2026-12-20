@@ -42,7 +42,7 @@ here. That is a statement about Tauri, not about embedding.
 
 | | A. LibWebView shell (demonstrated) | B. Native Rust (this branch) |
 |---|---|---|
-| What runs | the JS suite (Studio + apps) at 0.8.x | the Rust test version |
+| What runs | the JS suite (Studio + apps) at 0.8.x | the test version |
 | Work left | bundle + install + shell window (+ origin/storage questions) | GUI backend (egui → software raster → `LibGUI`), full toolchain, 30+ crates onto `cc-platform` |
 | Cost today | small; it already works | large; blocked here on the cross-GCC |
 | Depends on `LibWeb` | yes (a browser engine in the image) | no |

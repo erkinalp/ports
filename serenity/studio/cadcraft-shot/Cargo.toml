@@ -1,6 +1,6 @@
 [package]
 name = "cadcraft-shot"
-description = "CadCraft (Rust test version): headless screenshots and frame-time benchmarks of the real UI (egui_kittest on wgpu)."
+description = "CadCraft: headless screenshots and frame-time benchmarks of the real UI (egui_kittest on wgpu)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
