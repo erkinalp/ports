@@ -3406,8 +3406,7 @@ baseline is listed here.
   round trip, a version-17 file opens); 124 cc-part tests. Open: the validation and behaviours of those preserved blocks
   (sub-assemblies, couplings, groups, contact sets, grids, patterns, mirrors, hole sets, states, print / pack, numbering,
   templates, stackups, stock / laser, motion, drawing, traces, notes), `fileHash` / `isEdited` / `listLinks` / insertion
-  and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` / `csvText`, contact pair faces and
-  the contact job, and every other `asm-*` module. FP14.partcraft.48: `cc_part::asm_contactset` ports
+  and update, contact pair faces and the contact job, and every other `asm-*` module. FP14.partcraft.48: `cc_part::asm_contactset` ports
   `asm-contactset.js`'s model and file reader — `set_by_id`, `set_members`, `sets_of`, `new_set` (`contactset.too_many`,
   `contactset.need_two`, the next `c<n>`, parts null = all), `rename_set`, `set_set_on`, `delete_set`, `drop_from_sets`
   (a set under two parts goes) and `read_contact_sets` (ids `c\d{1,6}` unique, parts null or two or more existing
@@ -3559,11 +3558,24 @@ baseline is listed here.
   shells and total volume; `not-solid` with the bad names); checked against the JS under Node by
   `tests/asm_simplify_oracle.mjs` (12 FNV-1a hashes: consts, boxOf, seenFrom 64 / 32 / 16 / empty, weld, innerShells,
   simplify, steps hidden / not hidden / empty); `joined` is tested in Rust (the JS takes the manifold-3d module as an
-  argument); 1 test; 150 cc-part tests. Open:
-  the packing window, the other preserved
-  blocks, `fileHash` /
-  `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
-  `csvText`, contact pairs / job, other `asm-*` modules.
+  argument); 1 test; 150 cc-part tests. FP14.partcraft.72: `cc_part::asm_clash` ports `asm-clearance.js`'s check —
+  `TOUCH_TOL` 1e-3, the `bvh.js` `BoxTree` (median split, `select`, `walk` visiting order, `find_box`) kept locally,
+  `closest_points` (facets from the build mesh with its vertices rounded to `f32` and placed by the world matrix, boxes
+  per triangle, the BVH search with the growing reach and the `point_tri` / `seg_seg` pairs, `distance` and
+  `pointA` / `pointB` or null), `check_clearance` (pairs from the `pairs` option or every instance pair, `only` filter,
+  insertion-ordered ids, `skipped` for no mesh / no place, `interference` with touch at tolerance 1e-6 and `TOUCH_TOL`
+  over the asked instances, filtered to the asked pairs; solids by mesh merge and world transform, box-gap prefilter,
+  `min_gap`, rows where `TOUCH_TOL < d < gap` with closest points, sorted by distance; `{ rows, touching, checked,
+  skipped }`), `view_clearance` (`clashFilter.pairs` and `filter_clashes`, hidden count), `clash_points` (touch: closest
+  point; else the middle of the intersection box; `at` null without both solids) and `csv_text` (translated header and
+  kind, `n6` six decimals plain, names through the caller, formula-guard cells, UTF-8 BOM and CRLF); checked against
+  the JS under Node by `tests/asm_clash_oracle.mjs` (5 FNV-1a hashes: `TOUCH_TOL`, closest points 9 cases, view
+  clearance, CSV plain / named); `check_clearance` and `clash_points` are tested in Rust with `cc-manifold` (the JS
+  takes manifold-3d as its M argument) — gap row and distance, too small gap, touching faces, overlap middle, skipped
+  instance, pairs option, view; 1 test; 151 cc-part tests. Open:
+  the packing window and its plate files,
+  the other preserved blocks, `fileHash` /
+  `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.
 
 - **P7.10, the mesh import feature: kernel builder, `meshOf` and the part reader (FP14.partcraft.37).** `mesh_import::mesh_of`
   (decoded kept mesh + `planar_regions`, the JS four-entry cache not kept) and `kernel::feat_import` (`FEATURES.import` /

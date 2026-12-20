@@ -40,6 +40,7 @@
 pub mod analysis;
 pub mod asm;
 pub mod asm_bom;
+pub mod asm_clash;
 pub mod asm_clearance;
 pub mod asm_config;
 pub mod asm_contact;
