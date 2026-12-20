@@ -3759,7 +3759,13 @@ baseline is listed here.
   word for M / L). `general_tol` too (ISO 2768 class with the word-boundary / `H K L` rules and tables, ±, `+u/-l`,
   the unicode minus and comma, limits). Checked against the JS under Node by `tests/asm_stackup_analysis_oracle.mjs` (10
   FNV-1a hashes: consts, normalTail 8, analyze 9 cases, fromPicks 5, directions 8, projected 5, analyzeVector 4,
-  fromPicks3 4, gdt 24, generalTol 44 cases); 1 test; 169 cc-part tests. Open:
+  fromPicks3 4, gdt 24, generalTol 44 cases); 1 test; 169 cc-part tests. FP14.partcraft.90: `cc_part::stackup` is complete
+  for `stackup.js` — `csv` and `csv_vector` (`csv`, `csvVector`) with `csv_cell` (the `= + - @ tab CR` guard and RFC 4180
+  quoting), `f4` (`+v.toFixed(4)`, non-finite empty), the `stack.csv.*` / `stack.r.*` / `stack.source.*` / `stack.col.swing`
+  / `stack.out.gap` catalog texts, the default and given instance-name callback, the BOM and CRLF endings, and the vector
+  rows with each link's raw direction, swing half range `(up − lo) / 2` and per-direction WC / RSS blocks. Checked against
+  the JS under Node by `tests/asm_stackup_csv_oracle.mjs` (6 FNV-1a hashes: csv, csvCustom, vector, vectorCustom,
+  vectorGap, csvEmpty); 1 test; 170 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

@@ -1,7 +1,7 @@
 //! stackup.js — tolerance stack-ups of an assembly (0.6 LC.18, 0.8 STACK-DIR; DOM-free).
 //! Ported: `LIMITS`, `SOURCES`, `unit`, `isVector`, `readStackups(raw, instIds)`, the analysis (`normalTail`,
 //! `analyze`, `fromPicks`, `directionsFor`, `projected`, `analyzeVector`, `fromPicks3`), `GDT_CHAR`, `fromGdt`,
-//! `ISO2768` and `generalTol` (the stack-up CSV / report helpers are still open).
+//! `ISO2768`, `generalTol` and the CSV texts `csv` / `csvVector` — the whole of stackup.js.
 
 use crate::js;
 use crate::jv;
@@ -909,6 +909,216 @@ pub fn general_tol(text: &Value, nominal: f64) -> Value {
     Value::Null
 }
 
+// ---------------------------------------------------------------- the CSV texts
+
+fn js_concat_str(v: Option<&Value>) -> String {
+    match v {
+        None => "undefined".into(),
+        Some(Value::Null) => "null".into(),
+        Some(x) => js::str_of(Some(x)),
+    }
+}
+
+/// util.js `csvCell`: one RFC 4180 cell; a cell starting = + - @ tab or CR gets a leading '.
+fn csv_cell(s: &str) -> String {
+    let mut out = s.to_string();
+    if let Some(c) = out.chars().next()
+        && matches!(c, '=' | '+' | '-' | '@' | '\t' | '\r')
+    {
+        out.insert(0, '\'');
+    }
+    if out.contains('"') || out.contains(',') || out.contains('\r') || out.contains('\n') {
+        format!("\"{}\"", out.replace('"', "\"\""))
+    } else {
+        out
+    }
+}
+
+fn csv_row(cells: &[String]) -> String {
+    cells.iter().map(|c| csv_cell(c)).collect::<Vec<_>>().join(",")
+}
+
+/// `f4(v)`: `Number.isFinite(v) ? String(+v.toFixed(4)) : ''`.
+fn f4_num(v: f64) -> String {
+    if !v.is_finite() {
+        return String::new();
+    }
+    let s = format!("{v:.4}");
+    let n: f64 = s.parse().unwrap_or(f64::NAN);
+    let n = if n == 0.0 { 0.0 } else { n };
+    js::string_of(Some(&jv::num(n)))
+}
+
+fn f4_val(v: Option<&Value>) -> String {
+    jv::finite(v).map_or_else(String::new, f4_num)
+}
+
+fn tt(key: &str) -> String {
+    crate::i18n::t(key, &[])
+}
+
+fn inst_text(v: Option<&Value>, inst_name: Option<&dyn Fn(&Value) -> String>) -> String {
+    match inst_name {
+        Some(f) => f(&v.cloned().unwrap_or(Value::Null)),
+        None => {
+            if jv::truthy(v) {
+                js::str_of(v)
+            } else {
+                String::new()
+            }
+        }
+    }
+}
+
+/// `csv(stack, res, instName)`: the stack-up as CSV, one row per link (ranked), then the results.
+pub fn csv(stack: &Value, res: &Value, inst_name: Option<&dyn Fn(&Value) -> String>) -> String {
+    let head: Vec<String> = [
+        "stack.csv.rank",
+        "stack.csv.link",
+        "stack.csv.part",
+        "stack.csv.sign",
+        "stack.csv.nominal",
+        "stack.csv.up",
+        "stack.csv.lo",
+        "stack.csv.mean",
+        "stack.csv.tol",
+        "stack.csv.wc",
+        "stack.csv.rss",
+        "stack.csv.source",
+    ]
+    .iter()
+    .map(|k| tt(k))
+    .collect();
+    let mut lines: Vec<String> = vec![csv_row(&head)];
+    let _ = stack;
+    for r in jv::arr(res.get("rows")) {
+        let link = r.get("link").cloned().unwrap_or(Value::Null);
+        let inst = inst_text(link.get("inst"), inst_name);
+        let src = format!("stack.source.{}", js_concat_str(link.get("source")));
+        let sign = if jv::as_num(r.get("a")).is_some_and(|a| a > 0.0) { "+" } else { "-" };
+        let cells: Vec<String> = vec![
+            js::str_of(r.get("rank")),
+            js::str_of(link.get("label")),
+            inst,
+            sign.to_string(),
+            f4_val(link.get("nominal")),
+            f4_val(link.get("up")),
+            f4_val(link.get("lo")),
+            f4_val(r.get("mean")),
+            f4_val(r.get("t")),
+            f4_num(jv::as_num(r.get("wcShare")).unwrap_or(f64::NAN) * 100.0),
+            f4_num(jv::as_num(r.get("rssShare")).unwrap_or(f64::NAN) * 100.0),
+            tt(&src),
+        ];
+        lines.push(csv_row(&cells));
+    }
+    lines.push(String::new());
+    lines.push(csv_row(
+        &["stack.csv.result", "stack.csv.nominal", "stack.csv.mean", "stack.csv.tol", "stack.csv.min", "stack.csv.max"]
+            .iter()
+            .map(|k| tt(k))
+            .collect::<Vec<_>>(),
+    ));
+    let wc = res.get("wc").cloned().unwrap_or(Value::Null);
+    let rss = res.get("rss").cloned().unwrap_or(Value::Null);
+    lines.push(csv_row(&[
+        tt("stack.r.wc"),
+        f4_val(res.get("nominal")),
+        f4_val(res.get("mean")),
+        f4_val(wc.get("tol")),
+        f4_val(wc.get("min")),
+        f4_val(wc.get("max")),
+    ]));
+    lines.push(csv_row(&[
+        tt("stack.r.rss"),
+        f4_val(res.get("nominal")),
+        f4_val(res.get("mean")),
+        f4_val(rss.get("tol")),
+        f4_val(rss.get("min")),
+        f4_val(rss.get("max")),
+    ]));
+    format!("\u{feff}{}\r\n", lines.join("\r\n"))
+}
+
+/// `csvVector(stack, vres, instName)`: a vector stack-up as CSV, one row per link, then one result block per direction.
+pub fn csv_vector(stack: &Value, vres: &Value, inst_name: Option<&dyn Fn(&Value) -> String>) -> String {
+    let head: Vec<String> = vec![
+        tt("stack.csv.link"),
+        tt("stack.csv.part"),
+        tt("stack.csv.sign"),
+        "dx".into(),
+        "dy".into(),
+        "dz".into(),
+        tt("stack.csv.nominal"),
+        tt("stack.csv.up"),
+        tt("stack.csv.lo"),
+        tt("stack.col.swing"),
+        tt("stack.csv.source"),
+    ];
+    let mut lines: Vec<String> = vec![csv_row(&head)];
+    for l in jv::arr(stack.get("links")) {
+        let u: Vec<Value> = if l.get("dir").is_some_and(|d| jv::truthy(Some(d))) {
+            jv::arr(l.get("dir")).to_vec()
+        } else {
+            vec![jv::unum(1), jv::unum(0), jv::unum(0)]
+        };
+        let sign = if jv::as_num(l.get("sign")).is_some_and(|x| x < 0.0) { "-" } else { "+" };
+        let swing = if let Some(ang) = l.get("ang").filter(|a| jv::truthy(Some(a))) {
+            let up = jv::as_num(ang.get("up")).unwrap_or(f64::NAN);
+            let lo = jv::as_num(ang.get("lo")).unwrap_or(f64::NAN);
+            f4_num((up - lo) / 2.0)
+        } else {
+            String::new()
+        };
+        let src = format!("stack.source.{}", js_concat_str(l.get("source")));
+        let cells: Vec<String> = vec![
+            js::str_of(l.get("label")),
+            inst_text(l.get("inst"), inst_name),
+            sign.to_string(),
+            f4_val(u.first()),
+            f4_val(u.get(1)),
+            f4_val(u.get(2)),
+            f4_val(l.get("nominal")),
+            f4_val(l.get("up")),
+            f4_val(l.get("lo")),
+            swing,
+            tt(&src),
+        ];
+        lines.push(csv_row(&cells));
+    }
+    lines.push(String::new());
+    lines.push(csv_row(
+        &["stack.csv.dir", "stack.csv.result", "stack.csv.nominal", "stack.csv.mean", "stack.csv.tol", "stack.csv.min", "stack.csv.max"]
+            .iter()
+            .map(|k| tt(k))
+            .collect::<Vec<_>>(),
+    ));
+    for o in jv::arr(vres.get("outputs")) {
+        let name = if o.get("id").and_then(Value::as_str) == Some("gap") { tt("stack.out.gap") } else { js::str_of(o.get("name")) };
+        let wc = o.get("wc").cloned().unwrap_or(Value::Null);
+        let rss = o.get("rss").cloned().unwrap_or(Value::Null);
+        lines.push(csv_row(&[
+            name.clone(),
+            tt("stack.r.wc"),
+            f4_val(o.get("nominal")),
+            f4_val(o.get("mean")),
+            f4_val(wc.get("tol")),
+            f4_val(wc.get("min")),
+            f4_val(wc.get("max")),
+        ]));
+        lines.push(csv_row(&[
+            name,
+            tt("stack.r.rss"),
+            f4_val(o.get("nominal")),
+            f4_val(o.get("mean")),
+            f4_val(rss.get("tol")),
+            f4_val(rss.get("min")),
+            f4_val(rss.get("max")),
+        ]));
+    }
+    format!("\u{feff}{}\r\n", lines.join("\r\n"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1218,6 +1428,63 @@ mod tests {
             tol(json!("Some ± tolerance"), 10.0),
         ]);
         check("generalTol", &gt, "cc128c9410ced49a");
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+    #[test]
+    fn stackup_csv_matches_the_js_under_node() {
+        // the hashes of `node tests/asm_stackup_csv_oracle.mjs <js-apps>/partcraft/app`
+        let mut bad: Vec<String> = Vec::new();
+        let mut check = |name: &str, text: &str, want: &str| {
+            let got = fnv(text);
+            if got != want {
+                bad.push(format!("{name}: {got} != {want}"));
+            }
+        };
+        let lk = |id: &str, extra: Value| -> Value {
+            let mut m = json!({"id": id, "label": id.to_uppercase(), "inst": "i1", "sign": 1, "nominal": 1, "up": 0.1, "lo": -0.1, "sens": 1, "source": "typed"})
+                .as_object()
+                .unwrap()
+                .clone();
+            if let Some(e) = extra.as_object() {
+                for (k, v) in e {
+                    if v.is_null() {
+                        m.remove(k);
+                    } else {
+                        m.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+            Value::Object(m)
+        };
+        let st = json!({"links": [
+            lk("l1", json!({"nominal": 10.123456, "up": 0.1, "lo": -0.2, "sign": 1, "sens": 1, "source": "measured", "inst": "i1"})),
+            lk("l2", json!({"label": "A, \"B\"", "inst": "i2", "sign": -1, "sens": 2, "nominal": 5.5, "up": 0.3, "lo": -0.1, "source": "gdt"})),
+            lk("l3", json!({"label": "=sum(A1)", "inst": null, "sign": 1, "nominal": 0, "up": 0, "lo": 0, "sens": 0.5, "source": "general"})),
+            lk("l4", json!({"label": "line\nbreak", "sign": 1, "nominal": -1, "up": 0.00005, "lo": -0.00004, "sens": null, "source": "unknown"})),
+            lk("l5", json!({"label": "-dash", "inst": null, "sign": 1, "nominal": 2, "up": 0.1, "lo": -0.1, "sens": 1, "source": null}))
+        ], "spec": {"min": 0, "max": 100}});
+        let res = analyze(&st);
+        check("csv", &csv(&st, &res, None), "8d58f5e8b9692486");
+        let custom = |id: &Value| -> String {
+            if id.as_str().is_some_and(|s| !s.is_empty()) { format!("[{}]", id.as_str().unwrap_or("")) } else { "—".to_string() }
+        };
+        check("csvCustom", &csv(&st, &res, Some(&custom)), "62ea139898832370");
+
+        let vst = json!({"links": [
+            {"id": "v1", "label": "A, x", "inst": "i1", "sign": 1, "nominal": 10, "up": 0.1, "lo": -0.1, "sens": 1, "source": "typed", "dir": [3, 4, 0], "ang": {"axis": [0, 0, 1], "up": 5, "lo": -3}},
+            {"id": "v2", "label": "=B", "inst": "i2", "sign": -1, "nominal": 5, "up": 0.2, "lo": -0.2, "sens": 1, "source": "measured", "dir": [0, 1, 0]},
+            {"id": "v3", "label": "C", "sign": 1, "nominal": 2, "up": 0, "lo": 0, "sens": 1, "source": "gdt", "dir": null}
+        ], "outputs": [{"id": "o1", "name": "X, out", "dir": [1, 0, 0], "spec": {"min": 1, "max": 20}}, {"id": "o2", "name": "Y", "dir": [0, 1, 0], "spec": null}]});
+        let vres = analyze_vector(&vst);
+        check("vector", &csv_vector(&vst, &vres, None), "ab130ef5f7808232");
+        let custom2 =
+            |id: &Value| -> String { if let Some(s) = id.as_str().filter(|s| !s.is_empty()) { format!("P:{s}") } else { String::new() } };
+        check("vectorCustom", &csv_vector(&vst, &vres, Some(&custom2)), "0d1f639ef0b4f6a6");
+        let vgap =
+            json!({"links": [{"id": "a", "sign": 1, "nominal": 3, "up": 0.1, "lo": -0.1, "sens": 1, "source": "typed", "dir": [3, 4, 0]}]});
+        check("vectorGap", &csv_vector(&vgap, &analyze_vector(&vgap), None), "bb3e934c60fa4af9");
+        let empty = json!({"links": []});
+        check("csvEmpty", &csv(&empty, &analyze(&empty), None), "0d41a2ad9b7a8307");
         assert!(bad.is_empty(), "{bad:?}");
     }
 }

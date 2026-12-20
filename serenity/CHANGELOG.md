@@ -4495,6 +4495,9 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Stack-up CSV** (FP14.partcraft.90): `cc_part::stackup` gains `csv` and `csv_vector` with the RFC 4180 cell guard,
+  `f4` formatting, the CSV catalog texts, the instance-name callback and the per-direction blocks, completing stackup.js;
+  compared with the JS under Node in 6 hashed cases (`tests/asm_stackup_csv_oracle.mjs`); 1 test.
 - **Stack-up analysis** (FP14.partcraft.89): `cc_part::stackup` gains `normal_tail`, `analyze` (rows, shares, ranks,
   spec conformance, normal tail and ppm), `from_picks`, `from_picks3`, `directions_for`, `projected` (swing links),
   `analyze_vector`, `GDT_CHAR` / `from_gdt`, `ISO2768` / `general_tol`; compared with the JS under Node in 10 hashed cases
