@@ -4,6 +4,20 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 122
+
+- `FP14.modelcraft.122`: **Mesh picker, paint select and lasso pick** (0.7 MD.2, 0.14): `cc_m3d::mesh_pick` ports
+  `mesh/pick.js` — the `ViewCamera` trait a page camera implements, `Ray`, `PickHit`/`Pick`/`Rect` and `MeshPicker`
+  (`fresh`, `build` triangle tree, `hit` Möller–Trumbore, `world`, `at` for vert/edge/face with nearest-face-centre
+  fallback, `nearest_face_center`, `seen` for perspective and parallel views, `in_rect` with occlusion, `lift_point`).
+  `cc_m3d::mesh_paint_select` ports `mesh/paint-select.js` — `brush_pick` (screen circle tests with facing/occlusion),
+  `stroke_pick` (circle every half radius) and `apply_pick` (set/add/remove into a `MeshSelection`, twin synced).
+  `cc_m3d::mesh_lasso::lasso_pick` ports `lassoPick` (`thin` + `make_loop` + `in_loop` with the same facing test).
+  `cc_m3d_tools::camera::Camera` implements `ViewCamera`. JS-oracle test `mesh_pick` in m3d-tools over the real camera
+  (camera matrices, projection and ray; hit; at vert/edge/face and misses; inRect per mode with and without occlusion;
+  seen; a translated placement; brush/stroke/lasso picks; applyPick). Passing. Open: edit-tool/paint/sculpt tools, UV,
+  mesh curves, divide, shading, remesh, inflate, bake-maps.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 121
 
 - `FP14.modelcraft.121`: **Mesh selection** (0.7 MD.2): `cc_m3d::mesh_select` ports `mesh/select.js` — `MODES`,
