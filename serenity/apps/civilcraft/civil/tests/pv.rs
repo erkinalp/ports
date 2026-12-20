@@ -6,6 +6,7 @@ use cc_civil::pv::{
     frame_of, ground_layout, monthly_diffuse_fraction, modules_csv, parse_modules_csv, plane_normal, poa, pv_site, pv_sun_position, roof_faces,
     sky_of, solar_to_clock, starter_inverter, starter_module, sun_at, tilt_azimuth_of, winter_pitch, PvHour, Sky, DAYS_IN_MONTH, KLEIN_DAYS,
 };
+use cc_civil::pv_shade::{beam_loss, blocked, obstructions, sample_points, shade_grid, table_tris, Frac, Obstructions};
 use cc_civil::pv_yield::{cell_temperature, default_losses, module_dc, sky_year, sun_grid_of, yield_of, DEFAULT_TAMB, DEFAULT_LOSSES_LABEL};
 use serde_json::{Value, json};
 
@@ -599,4 +600,94 @@ fn the_year_energy_of_an_array() {
 
 fn ppv_sky() -> Sky {
     Sky::Clear { factor: None, climate: None, altitude_km: None }
+}
+
+#[test]
+fn the_shadows_on_an_array() {
+    // two triangles, one owned by o1 and one with no owner
+    let items = vec![
+        json!({ "owner": "o1", "tris": [0, 0, 0, 1000, 0, 0, 0, 1000, 500] }),
+        json!({ "owner": Value::Null, "tris": [-100, 0, 100, 0, 100, 100, 0, -100, 200] }),
+    ];
+    let obs = obstructions(&items);
+    assert_eq!(obs.count, 2);
+    assert_eq!(obs.tri.len(), 18);
+    assert_eq!(obs.owner, vec![json!("o1"), Value::Null]);
+    assert_eq!(obs.lo, vec![0.0, 0.0, 0.0, -100.0, -100.0, 100.0]);
+    assert_eq!(obs.hi, vec![1000.0, 1000.0, 500.0, 0.0, 100.0, 200.0]);
+    let tt = table_tris(&[[0.0, 0.0, 0.0], [1000.0, 0.0, 0.0], [1000.0, 1000.0, 100.0], [0.0, 1000.0, 100.0]]);
+    assert_eq!(tt, vec![0.0, 0.0, 0.0, 1000.0, 0.0, 0.0, 1000.0, 1000.0, 100.0, 0.0, 0.0, 0.0, 1000.0, 1000.0, 100.0, 0.0, 1000.0, 100.0]);
+    // rays: up through the first triangle, down away, skipping the triangle's owner, starting on it, past tMin
+    assert!(blocked(&obs, [500.0, 500.0, -100.0], [0.0, 0.0, 1.0], None, 1.0));
+    assert!(!blocked(&obs, [500.0, 500.0, -100.0], [0.0, 0.0, -1.0], None, 1.0));
+    assert!(!blocked(&obs, [500.0, 500.0, -100.0], [0.0, 0.0, 1.0], Some(&json!("o1")), 1.0));
+    assert!(blocked(&obs, [500.0, 500.0, 0.5], [0.0, 0.0, 1.0], None, 1.0), "the hit at 249.5 mm is past tMin 1");
+    assert!(!blocked(&obs, [500.0, 500.0, -100.0], [0.0, 0.0, 1.0], None, 1000.0), "tMin 1000: the hit is closer");
+    // sample points of two modules at 25°, 2 x 2 points each, 20 mm lifted
+    let site = json!({ "lat": 40, "lon": -105, "tz": -7 });
+    let gl = ground_layout(
+        &json!({ "site": site, "module": starter_module(), "perRow": 2, "stack": 1, "rows": 1, "tilt": 25, "azimuth": 180,
+            "origin": [0, 0, 1000], "clearance": 500, "gap": 20, "pitchMm": 4000 }),
+        None,
+    );
+    let mods = gl["modules"].as_array().unwrap().clone();
+    let n = v3j(&gl["n"]);
+    let sp = sample_points(&mods, n, 2.0, 400.0, 20.0);
+    assert_eq!(sp.stride, 1.0);
+    assert_eq!(sp.pts.len(), 8);
+    near3(sp.pts[0], [-860.5, 381.713_137_084_463_65, 1700.063_317_420_104_3], 1e-9, "first sample");
+    near3(sp.pts[7], [860.499_999_999_999_8, 1162.044_141_723_019_5, 2063.937_640_778_846_3], 1e-9, "last sample");
+    let sp1 = sample_points(&mods, n, 1.0, 1.0, 20.0);
+    assert_eq!(sp1.stride, 2.0, "every second module past maxModules 1");
+    assert_eq!(sp1.pts.len(), 1);
+    near3(sp1.pts[0], [-577.000_000_000_000_1, 771.878_639_403_741_4, 1882.000_479_099_475], 1e-9, "the strided sample");
+    // the sun grid of the clear year
+    let site_v = json!({ "lat": 40, "lon": -105, "tz": -7 });
+    let pvs = pv_site(Some(&site_v));
+    let months = sky_year(&pvs, &ppv_sky(), Some(-7.0));
+    let sg = sun_grid_of(&months);
+    // a copy of the table 2 m south of it shades the winter mornings
+    let gl2 = ground_layout(
+        &json!({ "site": site, "module": starter_module(), "perRow": 2, "stack": 1, "rows": 1, "tilt": 25, "azimuth": 180,
+            "origin": [0, -2000, 1000], "clearance": 500, "gap": 20, "pitchMm": 4000 }),
+        None,
+    );
+    let corners: Vec<[f64; 3]> = gl2["tables"][0]["corners"].as_array().unwrap().iter().map(v3j).collect();
+    let tris = table_tris(&corners);
+    let obs2 = obstructions(&[json!({ "owner": Value::Null, "tris": tris })]);
+    let g = shade_grid(&mods, n, &sg, &obs2, None, 2.0, 400.0, 20.0);
+    assert_eq!(g.samples, 8);
+    assert_eq!(g.triangles, 2);
+    assert_eq!(g.rays, 1088);
+    let m0 = &g.frac[0];
+    assert_eq!(m0[0], None);
+    assert_eq!(m0[7], Some(0.0));
+    assert_eq!(m0[8], Some(0.25));
+    assert_eq!(m0[9], Some(0.375));
+    assert_eq!(m0[10], Some(0.375));
+    assert_eq!(m0[11], Some(0.5));
+    assert_eq!(m0[12], Some(0.5));
+    assert_eq!(m0[13], Some(0.375));
+    assert_eq!(m0[14], Some(0.375));
+    assert_eq!(m0[15], Some(0.25));
+    assert_eq!(m0[16], Some(0.0));
+    assert_eq!(m0[17], None);
+    let m5 = &g.frac[5];
+    assert!(m5[6..18].iter().all(|v| *v == Some(0.0)), "high June sun: no shade");
+    assert!(m5[..6].iter().all(Option::is_none));
+    assert_eq!(g.frac[11], g.frac[0], "December matches January");
+    // no obstructions: no rays, no triangles, zero fractions where the sun faces the plane
+    let g0 = shade_grid(&mods, n, &sg, &Obstructions::default(), None, 2.0, 400.0, 20.0);
+    assert_eq!((g0.samples, g0.rays, g0.triangles), (8, 0, 0));
+    assert_eq!(g0.frac[5][12], Some(0.0));
+    // beam lost to shadows
+    let frac: Frac = (0..12)
+        .map(|mi| (0..24).map(|h| if mi == 5 && h == 12 { Some(0.5) } else { None }).collect())
+        .collect();
+    let beam: Vec<Vec<f64>> = (0..12)
+        .map(|mi| (0..24).map(|h| if mi == 5 && h == 12 { 800.0 } else { 400.0 }).collect())
+        .collect();
+    near(beam_loss(&frac, &beam, None), 0.5, 1e-12, "all months");
+    near(beam_loss(&frac, &beam, Some(&[5])), 0.5, 1e-12, "June only");
+    near(beam_loss(&frac, &beam, Some(&[0])), 0.0, 1e-12, "January only: no beam lost");
 }

@@ -3618,6 +3618,13 @@ baseline is listed here.
   and the deduped notes and problems); 1 more test (`apps/civilcraft/civil/tests/pv.rs`). Open: pv-shade.js
   (`obstructions`, `tableTris`, `samplePoints`, `shadeGrid`, `beamLoss`), `solar.js`'s `yieldGround`, `solar-run.js`'s
   `crsSite` / `groundOf` / `planArray`, the named-zone lookup.
+- **PV shadows (FP14.civilcraft.96).** New `cc_civil::pv_shade` ports pv-shade.js: `Obstructions` / `obstructions`
+  (the triangles, owners and bounds), `table_tris`, `blocked` (the slab test then Möller & Trumbore, the owner skip and
+  `tMin`), `sample_points` (perModule × perModule samples per module clamped to 1..4, the stride past `maxModules`, the
+  lift), `shade_grid` (the triangles kept above the lowest sample, the beam share at each hour of each month in `Frac`
+  with the sun down or behind the plane as null), `frac_json` and `beam_loss` (beam-weighted share lost, optional
+  month list); 1 more test (`apps/civilcraft/civil/tests/pv.rs`). Open: `solar.js`'s `yieldGround`, `solar-run.js`'s
+  `crsSite` / `groundOf` / `planArray`, the named-zone lookup.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
