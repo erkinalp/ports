@@ -2293,6 +2293,12 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   input series, drifts, events, residual). 1 node-oracle test on a two-column portal (10-step pushover curve/lambda/
   hinges/drifts; 5-step nlTH roof/base/input/damping/residual). Open: frame-dyn responseSpectrum/timeHistory,
   `slabsAndWalls`.
+- **D89, app/fem frame-dyn (FP14.detailcraft.88).** `cc_detail::fem_frame_dyn` ports `app/fem/frame-dyn.js`: modal setup
+  (reduced modes, participation, ends, drifts, total mass), `combine_arrays`, `response_spectrum` (spectrum rows, per-
+  direction base shear matrix, scale none/factor/target, combined displacement/drifts/ends/base shear, warnings and
+  refusals) and `time_history` (modal exact SDOF or direct Newmark/Rayleigh, series, peaks, drifts with times/nodes,
+  ends max/min, damping, modes/cum, warnings). 1 node-oracle test on a two-column portal (response spectrum invariants/
+  base shear/disp/ends/drifts, refusals; 5-step modal and direct time histories). Open: `slabsAndWalls`, DYN/UI wiring.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
