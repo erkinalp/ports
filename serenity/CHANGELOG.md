@@ -4,6 +4,25 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 119
+
+- `FP14.modelcraft.119`: **Modifier apply and evaluate** (0.7 MD.3): `cc_m3d::mesh_modifiers` gains `apply_mod` for all
+  17 modifiers — scale, mirror (merge on the plane), array (linear/radial/curve), subsurf (adaptive view budget recorded
+  in `info.level`, render levels with the limit surface, flat), bevel, solidify (offset hull plus rim), boolean,
+  displace (noise along normal or an axis), relief (box/uv/ball lays with `relief_picture`/`relief_uv` notes and
+  ball/edge/longest/coarse info), pattern (info and notes through `mesh_pattern`), weld, decimate, smooth, lattice,
+  curve, deform (twist/bend/taper/stretch with lo/hi and lockA/lockB, `deform_flat`), shrinkwrap (nearest on triangles
+  plus offset) — and `evaluate` (on/view/render flags, `upTo`, face budget, refs map, notes, per-modifier info), with
+  `RefData` (object/curve/lattice/picture/loading), `ApplyOut`/`EvalOut`, `subdivided_faces`, `triangles_of` and
+  `from_tris`. Also ports the pure `mesh/mod-eval.js` helpers: `INLINE_FACES`, `VIEW_FACES`, `Cage`, `make_lattice`
+  and `clean_lattice`. `cc_m3d::gridbin::BoolOps` gains a default `boolean(op, a, b)` method (union/difference through
+  join/cut; intersect errors) and `cc_io_m3d::gridbin_bool::ManifoldBool` overrides it with exact
+  union/intersection/difference from the kernel (`tris_of_raw`, no 1 µm rounding). JS-oracle test
+  `mesh_modifiers_apply` (4 tests: every modifier, the boolean trait bits, evaluate flags/upTo/budget/render/refs, the
+  mod-eval helpers), with mesh_modifiers/modstack/pattern/relief/subdiv and io-m3d gridbin_solid re-run green. Passing.
+  Open: the page-side `ModEval` cache and `resolveRef`/`worldOf`/`trisOf` (need the mesh definition/placement model);
+  then sculpt, lassoPick/picker/camera, UV, mesh curves, divide, shading, remesh.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 118
 
 - `FP14.modelcraft.118`: **Pattern modifier** (0.14 MW.300): new `cc_m3d::mesh_pattern` ports `mesh/pattern-skin.js` —

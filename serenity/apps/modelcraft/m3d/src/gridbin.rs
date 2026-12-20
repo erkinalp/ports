@@ -498,6 +498,15 @@ pub fn cell_cut(cx: f64, cy: f64, f: f64) -> Vec<[[f64; 3]; 3]> {
 pub trait BoolOps {
     fn join(&mut self, parts: &[Vec<[[f64; 3]; 3]>]) -> Res<Vec<[[f64; 3]; 3]>>;
     fn cut(&mut self, keep: &[[[f64; 3]; 3]], cutters: &[[[f64; 3]; 3]]) -> Res<Vec<[[f64; 3]; 3]>>;
+    /// `boolean(op, a, b)`: the Boolean modifier's union / difference / intersect of two triangle lists. A wrapper that
+    /// can only join and cut uses those; intersect falls back to an error.
+    fn boolean(&mut self, op: &str, a: &[[[f64; 3]; 3]], b: &[[[f64; 3]; 3]]) -> Res<Vec<[[f64; 3]; 3]>> {
+        match op {
+            "union" => self.join(&[a.to_vec(), b.to_vec()]),
+            "difference" => self.cut(a, b),
+            _ => Err(Error::Msg("boolean: intersect not supported".into())),
+        }
+    }
 }
 
 fn refuse(code: &str, msg: &str) -> Error {
