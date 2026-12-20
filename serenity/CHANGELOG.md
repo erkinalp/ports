@@ -4152,6 +4152,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Point cloud model and colouring** (`FP14.civilcraft.111`): new `cc_civil::pointcloud` — `limits`, `sniff_cloud`, `native_error`, `native_card`, `text_columns`, `class_colors`, `class_name`, `Cloud`, `colorize`, `color_modes`, `slice_of`, `point_at`, `nearest_on_screen`, `cloud_summary` and `numbers` (pointcloud.js); 1 more test (`pointcloud.rs`).
 - **Design points** (`FP14.civilcraft.110`): new `cc_civil::design_points` — `design_blk`, `is_design`, `source_of`, `number_of`, `clean_range`, `next_number`, `check_design_point`, `add_design_point`, `design_points` and `set_source` (design-points.js); 1 more test (`design_points.rs`).
 - **Point group editing and reports** (`FP14.civilcraft.109`): `cc_civil::point_groups` gains `add_group`, `update_group`, `rename_group`, `delete_group`, `bulk_edit`, `report_rows`, `report_csv` and `pnezd_csv`; shared core: `points::write_points` now carries the 0.14 formula guard and CR/LF quoting; 1 more test (`point_groups.rs`).
 - **Point groups model** (`FP14.civilcraft.108`): new `cc_civil::point_groups` — `MAX_GROUPS`, `parse_ranges`, `ranges_text`, `clean_rules`, `clean_group`, `clean_groups`, `has_rules`, `is_design` / `point_source`, `matcher`, `by_number`, `members`, `member_names` and `group_count` (point-groups.js); 1 more test (`point_groups.rs`).

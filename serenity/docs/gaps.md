@@ -3769,6 +3769,16 @@ baseline is listed here.
   one undo step; a block point's blk with a name or second reading is kept when unmaking, any other blk dropped); 1
   more test (`apps/civilcraft/civil/tests/design_points.rs`). Open: `visible_table` (needs PointTable), `pointcloud.js`,
   `e57.js`, `point-table.js`, `point-create.js`, their UI.
+- **Point cloud model and colouring (FP14.civilcraft.111).** New `cc_civil::pointcloud` ports pointcloud.js's model and
+  presentation half: `limits`, `sniff_cloud` (LASF, ASTM-E57, ply + LF/CR, the PCD headers, then the extensions),
+  `native_error` and `native_card` (the scanner formats' refusal and card), `text_columns` (7+ x y z i r g b, 6 x y z
+  r g b, 4+ x y z i), `class_colors` and `class_name` (the ASPRS classes 0..18), `Cloud` (positions relative to the
+  origin, bounds, optional rgb / intensity / classes, class counts, read), `colorize` (rgb, single, class, the 2..98 %
+  intensity stretch, the 1..99 % height ramp; a missing mode falls back to height), `color_modes`, `slice_of`,
+  `point_at`, `nearest_on_screen` and `cloud_summary`, plus `numbers`; 1 more test
+  (`apps/civilcraft/civil/tests/pointcloud.rs`: sniffing, cards, columns, colours and names, the four colourings and
+  their fallbacks, the modes, slices, points, screen picking, summary and numbers). Open: `pointcloud.js`'s parsers and
+  loaders (LAS / LAZ / PLY / PCD / PTX / text), `e57.js`, `point-table.js`, `visible_table`, `point-create.js`, the UI.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
