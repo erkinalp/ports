@@ -2319,7 +2319,7 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
 - **D94, units table (FP14.detailcraft.93).** `cc_detail::unit_table` ports `unit-table.js` with the table kept as
   `unit_table.json` generated from the JS `UNITS`: conversion/exact factors, marks and case rules, `read_number` mixed
   fractions, `parse`/`parse_to` (ft-in, DMS, slope, bare-unit, error codes), `format` (ft-in, DMS, H:V, rise:run, marks),
-  `unit_name`, `by_insunits`/`insunits_of` and angle/slope helpers. 1 node-oracle test. Open: `unit-prefs.js`, `unit-settings.js` and UI wiring.
+  `unit_name`, `by_insunits`/`insunits_of` and angle/slope helpers. 1 node-oracle test. `unit-prefs.js` core landed in FP14.detailcraft.98 (`unit_prefs`). Open: `unit-settings.js`, DOM `fillSelect`/`limitSelect`/change events and UI wiring.
 - **D95, issuelog/history.js part 1 (FP14.detailcraft.94).** `cc_detail::issue_history` ports the shared history core:
   `next_rev` (letters + numbered), `text_print` (FNV-1a UTF-16 base36), `sheet_print`/`element_print`, cleaning,
   prints packing/unpacking/comparison, issue planning/addition/removal, `changes_since`, record references/put/drop/

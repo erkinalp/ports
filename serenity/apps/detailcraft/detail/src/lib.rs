@@ -118,6 +118,7 @@ pub mod state;
 pub mod store;
 pub mod supply;
 pub mod transform;
+pub mod unit_prefs;
 pub mod unit_table;
 pub mod undo_report;
 pub mod wind_asce7;
