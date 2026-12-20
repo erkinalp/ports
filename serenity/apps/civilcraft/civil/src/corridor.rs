@@ -42,6 +42,8 @@ pub struct Assembly {
     pub units: String,
     /// `corridor.parts` (0.7 D7.35): the assembly's side parts `{ L, R }`, cleaned
     pub parts: Option<Value>,
+    /// `corridor.targets` (0.6 WL.25): the cleaned side targets; the project adds each one's resolved `line`
+    pub targets: Vec<Value>,
     /// the project's alignments / profiles / offset alignments for the point-control sources (set by the project)
     pub ctl_env: Option<std::sync::Arc<CtlEnv>>,
 }
@@ -109,6 +111,7 @@ pub fn default_assembly(units: &str) -> Assembly {
             no_end_r: false,
             units: "m".into(),
             parts: None,
+            targets: Vec::new(),
             ctl_env: None,
         }
     } else {
@@ -134,6 +137,7 @@ pub fn default_assembly(units: &str) -> Assembly {
             no_end_r: false,
             units: "ft".into(),
             parts: None,
+            targets: Vec::new(),
             ctl_env: None,
         }
     }
@@ -193,6 +197,8 @@ pub struct Info {
     pub components: Vec<Value>,
     /// the point-control log rows (`info.controls`), when any control ran
     pub controls: Option<Vec<Value>>,
+    /// `info.targets`: each WL.25 target with its counts (`found`, `of`, `missing`, `noz`)
+    pub targets: Option<Vec<Value>>,
 }
 impl J for Info {
     fn j(&self) -> Value {
@@ -203,6 +209,7 @@ impl J for Info {
         let o = Obj::new().set("sections", &self.sections).set("lines", Value::Object(lines)).set("components", &self.components);
         let o =
             if self.full { o.set("from", self.from).set("to", self.to).set("assembly", &self.assembly).set("super", &self.sup) } else { o };
+        let o = o.opt("targets", self.targets.clone());
         match &self.controls {
             Some(c) => o.set("controls", c).done(),
             None => o.done(),
@@ -222,6 +229,47 @@ fn empty(msg: String) -> CorridorPatch {
         patch: Patch { problems: vec![msg], region: None, points: Vec::new(), breaklines: Vec::new(), info: info.j(), ..Patch::default() },
         info,
     }
+}
+
+/// One WL.25 target and its counts across the sections (`found`, `of`, `missing`, `noz`).
+struct TgState {
+    g: Value,
+    found: u64,
+    of: u64,
+    missing: bool,
+    noz: u64,
+}
+
+/// `tgOf(side, what, part)`: the first target for that side / kind / point with a line of at least two points.
+fn tg_of(tgs: &[TgState], side: &str, what: &str, part: &str) -> Option<usize> {
+    tgs.iter().position(|t| {
+        t.g.get("side").and_then(Value::as_str) == Some(side)
+            && t.g.get("what").and_then(Value::as_str) == Some(what)
+            && t.g.get("part").and_then(Value::as_str) == Some(part)
+            && t.g.get("line").and_then(Value::as_array).is_some_and(|l| l.len() >= 2)
+    })
+}
+
+/// `hitOf(g, p, ux, uy)`: count the ask (`of`), cross the ray with the target's line; an elevation target on a line
+/// with no elevation here is a miss counted in `noz`; a hit counts in `found`.
+fn tg_hit(tgs: &mut [TgState], idx: Option<usize>, px: f64, py: f64, ux: f64, uy: f64) -> Option<(f64, f64)> {
+    let i = idx?;
+    let t = tgs.get_mut(i)?;
+    t.of += 1;
+    let what = t.g.get("what").and_then(Value::as_str).unwrap_or("").to_string();
+    let line = t.g.get("line").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut h = crate::corridor_parts::section_hit(px, py, ux, uy, &line);
+    if let Some((_, z)) = h
+        && what == "elev"
+        && !z.is_finite()
+    {
+        h = None;
+        t.noz += 1;
+    }
+    if h.is_some() {
+        t.found += 1;
+    }
+    h
 }
 
 /// `corridorPatch(surface, alignment, profile, asm)`: `asm` is `{ ...defaultAssembly(), ...asm }` already.
@@ -364,6 +412,20 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
     let mut sections: Vec<Section> = Vec::new();
     let mut off = 0usize;
     let eps = if a.units == "m" { 0.003 } else { 0.01 };
+    // 0.6 WL.25: the targets, each with its counts (a target without a line is a note, not a problem)
+    let mut tgs: Vec<TgState> = a
+        .targets
+        .iter()
+        .filter(|g| {
+            g.get("side").and_then(Value::as_str).is_some_and(|s| crate::corridor_parts::TARGET_SIDES.contains(&s))
+                && g.get("what").and_then(Value::as_str).is_some_and(|s| crate::corridor_parts::TARGET_WHAT.contains(&s))
+                && g.get("part").and_then(Value::as_str).is_some_and(|s| crate::corridor_parts::TARGET_PARTS.contains(&s))
+        })
+        .map(|g| {
+            let missing = g.get("line").and_then(Value::as_array).is_none_or(|l| l.len() < 2);
+            TgState { g: g.clone(), found: 0, of: 0, missing, noz: 0 }
+        })
+        .collect();
     for &sta in &stations {
         let Some(p) = alignment.point_at(sta) else { continue };
         let Some(z0) = profile.elevation_at(sta) else { continue };
@@ -412,7 +474,16 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
                 };
                 let dsl = if k == 0 { sl.0 } else { sl.1 } - nc;
                 let no_end = if k == 0 { a.no_end_l } else { a.no_end_r };
-                let w = walk_side(&side_parts, p.x, p.y, ux, uy, z0, &cl, dsl, a, surface, step, far, eps, no_end);
+                let wi = tg_of(&tgs, side_name, "width", "eop");
+                let h_w_eop = tg_hit(&mut tgs, wi, p.x, p.y, ux, uy);
+                let ei = tg_of(&tgs, side_name, "elev", "eop");
+                let h_e_eop = tg_hit(&mut tgs, ei, p.x, p.y, ux, uy);
+                let wsi = tg_of(&tgs, side_name, "width", "sh");
+                let h_w_sh = tg_hit(&mut tgs, wsi, p.x, p.y, ux, uy);
+                let esi = tg_of(&tgs, side_name, "elev", "sh");
+                let h_e_sh = tg_hit(&mut tgs, esi, p.x, p.y, ux, uy);
+                let hits = SideHits { w_eop: h_w_eop, e_eop: h_e_eop, w_sh: h_w_sh, e_sh: h_e_sh };
+                let w = walk_side(&side_parts, p.x, p.y, ux, uy, z0, &cl, dsl, a, surface, step, far, eps, no_end, &hits);
                 if w.dl.kind == Some("off") {
                     off += 1;
                 }
@@ -429,10 +500,24 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
             let ux = rx * sx;
             let uy = ry * sx;
             let cl = CP { x: p.x, y: p.y, z: z0, kind: None, code: Some("CL".into()) };
-            let ls = if k == 0 { sl.0 } else { sl.1 };
+            let side_name = if k == 0 { "L" } else { "R" };
+            let wi = tg_of(&tgs, side_name, "width", "eop");
+            let h_w_eop = tg_hit(&mut tgs, wi, p.x, p.y, ux, uy);
+            let ei = tg_of(&tgs, side_name, "elev", "eop");
+            let h_e_eop = tg_hit(&mut tgs, ei, p.x, p.y, ux, uy);
+            let wsi = tg_of(&tgs, side_name, "width", "sh");
+            let h_w_sh = tg_hit(&mut tgs, wsi, p.x, p.y, ux, uy);
+            let esi = tg_of(&tgs, side_name, "elev", "sh");
+            let h_e_sh = tg_hit(&mut tgs, esi, p.x, p.y, ux, uy);
+            let sl_side = if k == 0 { sl.0 } else { sl.1 };
+            let lane_w = h_w_eop.map_or(a.lane, |(t, _)| t);
+            let eop_z = h_e_eop.map_or(z0 - lane_w * sl_side, |(_, z)| z);
+            let ls = if lane_w > 1e-9 { (z0 - eop_z) / lane_w } else { sl_side };
             let ss = if ls > a.shoulder_slope { ls } else { a.shoulder_slope }; // the low side's shoulder no flatter than its lane
-            let eop = CP { x: p.x + ux * a.lane, y: p.y + uy * a.lane, z: z0 - a.lane * ls, kind: None, code: None };
-            let sh = CP { x: eop.x + ux * a.shoulder, y: eop.y + uy * a.shoulder, z: eop.z - a.shoulder * ss, kind: None, code: None };
+            let eop = CP { x: p.x + ux * lane_w, y: p.y + uy * lane_w, z: eop_z, kind: None, code: None };
+            let sh_w = h_w_sh.map_or(a.shoulder, |(t, _)| max(0.0, t - lane_w));
+            let sh =
+                CP { x: eop.x + ux * sh_w, y: eop.y + uy * sh_w, z: h_e_sh.map_or(eop.z - sh_w * ss, |(_, z)| z), kind: None, code: None };
             let no_end = if k == 0 { a.no_end_l } else { a.no_end_r };
             // 0.13.2 #2564: no end condition = the side stops at the outer edge of the pavement
             let dl = if no_end {
@@ -609,8 +694,32 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
     }
     let components = if tpl_on { component_quantities(&sections) } else { Vec::new() };
     let controls = if log.borrow().is_empty() { None } else { Some(crate::point_controls::log_rows(&log.borrow())) };
-    let info =
-        Info { sections, lines, from: Some(from), to: Some(to), assembly: Some(a.clone()), sup: sp, full: true, components, controls };
+    let tg_info: Vec<Value> = tgs
+        .iter()
+        .map(|t| {
+            let mut o = t.g.as_object().cloned().unwrap_or_default();
+            o.remove("line");
+            o.insert("missing".into(), Value::Bool(t.missing));
+            o.insert("found".into(), Value::from(t.found));
+            o.insert("of".into(), Value::from(t.of));
+            if t.noz > 0 {
+                o.insert("noz".into(), Value::from(t.noz));
+            }
+            Value::Object(o)
+        })
+        .collect();
+    let info = Info {
+        sections,
+        lines,
+        from: Some(from),
+        to: Some(to),
+        assembly: Some(a.clone()),
+        sup: sp,
+        full: true,
+        components,
+        controls,
+        targets: Some(tg_info),
+    };
     CorridorPatch { patch: Patch { problems, region: Some(region), points, breaklines, info: info.j(), ..Patch::default() }, info }
 }
 
@@ -648,6 +757,7 @@ pub fn read_assembly(v: &Value, units: &str) -> Assembly {
         no_end_r: no_end.and_then(|x| x.get("R")) == Some(&Value::Bool(true)),
         units: d.units,
         parts: crate::corridor_parts::clean_sides(v.get("parts"), units),
+        targets: crate::corridor_parts::clean_targets(v.get("targets")),
         ctl_env: None,
     }
 }
@@ -691,8 +801,19 @@ fn next_code(seen: &mut std::collections::HashMap<String, usize>, base: &str) ->
     if *n > 1 { format!("{base}{n}") } else { base.to_string() }
 }
 
+/// The WL.25 hits of one side at one section: the section-line crossing `(t, z)` for the edge of pavement and the
+/// shoulder, each a width or an elevation target (`None` when no target or no crossing).
+#[derive(Clone, Copy, Default)]
+struct SideHits {
+    w_eop: Option<(f64, f64)>,
+    e_eop: Option<(f64, f64)>,
+    w_sh: Option<(f64, f64)>,
+    e_sh: Option<(f64, f64)>,
+}
+
 /// corridor.js `walkSide`: one side of one section from its parts (0.7 D7.35). `det` = the centreline and every part
-/// edge out, `dl` = the daylight (or the edge point for a `noEnd` side). The WL.25 targets are not applied yet.
+/// edge out, `dl` = the daylight (or the edge point for a `noEnd` side). The side's WL.25 hits move the lane run's end
+/// (its width and elevation) and the last part with a width (the shoulder).
 #[allow(clippy::too_many_arguments)]
 fn walk_side(
     parts: &[Value],
@@ -709,6 +830,7 @@ fn walk_side(
     far: f64,
     eps: f64,
     no_end: bool,
+    hits: &SideHits,
 ) -> WalkTpl {
     let ty_of = |q: &&Value| q.get("type").and_then(Value::as_str).unwrap_or("").to_string();
     let day = parts.iter().find(|q| ty_of(q) == "daylight");
@@ -716,6 +838,12 @@ fn walk_side(
     let mut run = 0usize;
     while run < body.len() && ty_of(&body[run]) == "lane" {
         run += 1;
+    }
+    let mut lw: Option<usize> = None;
+    for (i, q) in body.iter().enumerate() {
+        if ty_of(q) != "curb" && q.get("w").and_then(Value::as_f64).is_some_and(|w| w > 1e-9) {
+            lw = Some(i);
+        }
     }
     let mut det = vec![cl.clone()];
     let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
@@ -744,7 +872,18 @@ fn walk_side(
             }
             continue;
         }
-        let w = f("w").unwrap_or(f64::NAN);
+        let mut w = f("w").unwrap_or(f64::NAN);
+        if let Some((wt, _)) = hits.w_eop
+            && run > 0
+            && i + 1 == run
+        {
+            w = max(0.0, wt - t);
+        }
+        if let Some((wt, _)) = hits.w_sh
+            && lw == Some(i)
+        {
+            w = max(0.0, wt - t);
+        }
         if !(w > 1e-9) {
             continue;
         }
@@ -757,6 +896,23 @@ fn walk_side(
         {
             slope = if pv > slope { pv } else { slope };
         }
+        if ty == "lane"
+            && let Some((_, hz)) = hits.e_eop
+            && run > 0
+            && i + 1 == run
+        {
+            // the edge of pavement takes the line's elevation: every lane in the run falls at the one slope that gets there
+            let total = t + w;
+            slope = if total > 1e-9 { (z0 - hz) / total } else { slope };
+            z = z0 - t * slope;
+            for d in det.iter_mut() {
+                if let Some(cd) = d.code.as_deref()
+                    && cd.starts_with("LANE")
+                {
+                    d.z = z0 - hypot(d.x - px, d.y - py) * slope;
+                }
+            }
+        }
         t += w;
         z -= w * slope;
         let cd = if ty == "lane" {
@@ -767,6 +923,14 @@ fn walk_side(
         det.push(CP { x: px + ux * t, y: py + uy * t, z, kind: None, code: Some(cd) });
         if ty == "lane" {
             prev = Some(slope);
+        }
+        if let Some((_, hz)) = hits.e_sh
+            && lw == Some(i)
+        {
+            z = hz;
+            if let Some(last) = det.last_mut() {
+                last.z = z;
+            }
         }
     }
     let sh = det.last().cloned().unwrap_or_else(|| cl.clone());
@@ -917,6 +1081,23 @@ fn walk_templates_side(
             ))
         };
         let control: Option<crate::templates::ControlHook<'_>> = if resolved.is_empty() { None } else { Some(&hook) };
+        // 0.6 WL.25: a use's resolved target lines move its template points (`u.lines`, from its `targets`)
+        let lines_obj = u.get("lines").and_then(Value::as_object).cloned().unwrap_or_default();
+        let hit_fn = |code: &str, what: &str| -> Option<(Option<f64>, Option<f64>)> {
+            let line = lines_obj.get(code)?.as_array()?;
+            if line.len() < 2 {
+                return None;
+            }
+            let h = crate::corridor_parts::section_hit(px, py, ux, uy, line)?;
+            if what == "width" {
+                Some((Some(h.0), None))
+            } else if h.1.is_finite() {
+                Some((None, Some(h.1)))
+            } else {
+                None
+            }
+        };
+        let hit: Option<crate::templates::Hit<'_>> = Some(&hit_fn);
         let r = crate::templates::eval_template(
             tpl,
             if params.is_object() { Some(&params) } else { None },
@@ -924,7 +1105,7 @@ fn walk_templates_side(
             origin.1,
             Some(&ground),
             Some(&cast_fn),
-            None,
+            hit,
             control,
         );
         for q in &r.top {

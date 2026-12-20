@@ -29,6 +29,81 @@ use std::sync::Arc;
 
 const MAX_UNDO: usize = 200;
 
+/// 0.13.2 #2598: a target's resolved line — a feature line (flattened), an alignment or an offset alignment; a
+/// corridor line is resolved from the graded corridors (not in this slice).
+fn target_line_for(
+    f: &Value,
+    feature_lines: &HashMap<String, Vec<Value>>,
+    align_lines: &HashMap<String, Vec<Value>>,
+    offset_lines: &HashMap<String, Vec<Value>>,
+) -> Option<Vec<Value>> {
+    let kind = f.get("kind").and_then(Value::as_str)?;
+    let id = f.get("id").and_then(Value::as_str)?;
+    match kind {
+        "feature" => feature_lines.get(id).cloned(),
+        "alignment" => align_lines.get(id).cloned(),
+        "offset" => offset_lines.get(id).cloned(),
+        _ => None,
+    }
+}
+
+/// A template use's `targets` (`{ CODE: from }`) resolved to its `lines` (`{ CODE: line }`) at grading time.
+fn resolve_use_lines_in(
+    u: &mut Value,
+    feature_lines: &HashMap<String, Vec<Value>>,
+    align_lines: &HashMap<String, Vec<Value>>,
+    offset_lines: &HashMap<String, Vec<Value>>,
+) {
+    let Some(ts) = u.get("targets").and_then(Value::as_object).cloned() else { return };
+    let mut lines = Map::new();
+    for (code, f) in ts {
+        if let Some(line) = target_line_for(&f, feature_lines, align_lines, offset_lines) {
+            lines.insert(code, Value::Array(line));
+        }
+    }
+    if !lines.is_empty()
+        && let Some(o) = u.as_object_mut()
+    {
+        o.insert("lines".into(), Value::Object(lines));
+    }
+}
+
+/// Resolve a corridor's WL.25 targets and its template uses' point targets to their lines (project.js designItems).
+fn resolve_corridor_target_lines(
+    asm: &mut Assembly,
+    feature_lines: &HashMap<String, Vec<Value>>,
+    align_lines: &HashMap<String, Vec<Value>>,
+    offset_lines: &HashMap<String, Vec<Value>>,
+) {
+    for g in &mut asm.targets {
+        if let Some(from) = g.get("from").cloned()
+            && let Some(line) = target_line_for(&from, feature_lines, align_lines, offset_lines)
+            && let Some(o) = g.as_object_mut()
+        {
+            o.insert("line".into(), Value::Array(line));
+        }
+    }
+    for r in &mut asm.regions {
+        if let Some(ro) = r.as_object_mut() {
+            for side in ["L", "R"] {
+                if let Some(sd) = ro.get_mut(side) {
+                    for key in ["uses", "end"] {
+                        match sd.get_mut(key) {
+                            Some(Value::Array(uses)) => {
+                                for u in uses.iter_mut() {
+                                    resolve_use_lines_in(u, feature_lines, align_lines, offset_lines);
+                                }
+                            }
+                            Some(u @ Value::Object(_)) => resolve_use_lines_in(u, feature_lines, align_lines, offset_lines),
+                            _ => {}
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// `DISPLAY_DEFAULTS`.
 pub fn display_defaults() -> Map<String, Value> {
     let v = json!({ "surface": "eg", "triangles": false, "contours": true, "interval": 1, "major": 5, "labels": true, "bands": false, "bandCount": 8,
@@ -1074,6 +1149,28 @@ impl Project {
             let name = c.get("name").and_then(Value::as_str).unwrap_or("").to_string();
             ctl_offsets.push((id, name, parent, oa));
         }
+        // 0.13.2 #2598: the target lines — every feature line (flattened), alignment and offset alignment
+        let feature_lines: HashMap<String, Vec<Value>> = {
+            let fvs = arr(self.state.get("features")).to_vec();
+            let fs = self.features();
+            let mut m: HashMap<String, Vec<Value>> = HashMap::new();
+            for (fv, f) in fvs.iter().zip(fs.iter()) {
+                if let Some(id) = fv.get("id").and_then(Value::as_str) {
+                    let pts: Vec<Value> = crate::featureline::flatten_feature(f)
+                        .into_iter()
+                        .map(|q| json!({ "x": crate::js::jnum(q.x), "y": crate::js::jnum(q.y), "z": crate::js::jnum(q.z) }))
+                        .collect();
+                    m.insert(id.to_string(), pts);
+                }
+            }
+            m
+        };
+        let align_lines: HashMap<String, Vec<Value>> = ctl_alignments
+            .iter()
+            .filter_map(|(id, _, al, pr)| crate::target_lines::alignment_line(al, pr.as_ref(), &units).map(|l| (id.clone(), l)))
+            .collect();
+        let offset_lines: HashMap<String, Vec<Value>> =
+            ctl_offsets.iter().filter_map(|(id, _, _, oa)| crate::target_lines::offset_line(oa, &units).map(|l| (id.clone(), l))).collect();
         for a in &als {
             // 0.9 SU.1110: every corridor on, alignment order — the alignment's own (id = its id) then its others (cr<n>)
             let aid = crate::js::string_of(a.get("id"));
@@ -1103,6 +1200,7 @@ impl Project {
                     o.insert("templates".into(), Value::Array(arr(self.state.get("templates")).to_vec()));
                 }
                 let mut asm = corridor::read_assembly(&cj, &units);
+                resolve_corridor_target_lines(&mut asm, &feature_lines, &align_lines, &offset_lines);
                 asm.ctl_env = Some(std::sync::Arc::new(corridor::CtlEnv {
                     alignment_id: cid.clone(),
                     alignments: ctl_alignments.clone(),

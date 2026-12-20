@@ -4152,6 +4152,11 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Corridor WL.25 targets and target lines** (`FP14.civilcraft.76`): new `cc_civil::target_lines` (`seg_of`,
+  `alignment_line`, `offset_line`, `target_ids`); `Assembly.targets`; `compute_graded` resolves feature / alignment /
+  offset target lines and template use `u.lines`; `corridor_patch` counts targets (`found`/`of`/`missing`/`noz`) and
+  applies the width / elevation targets in the simple path, the parts path (`walk_side` lane run and last width part)
+  and the template sweep (`u.lines` hit); `info.targets`; 4 tests (`corridor_targets.rs`).
 - **Corridor parts path** (`FP14.civilcraft.75`): `Assembly` reads `corridor.parts` (`clean_sides`); `corridor_patch`
   picks the custom path (templates off, a side has parts), `nc_of` / `lane_run_width` feed the super plan and section
   slopes; `walk_side` walks the parts from the centre out (lanes, shoulder, gutter, curb TOC / BOC / BC, strip, walk,

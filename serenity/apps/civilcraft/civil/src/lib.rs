@@ -107,6 +107,7 @@ pub mod surface_edit;
 pub mod surface_merge;
 pub mod surface_volume;
 pub mod survey;
+pub mod target_lines;
 pub mod templates;
 pub mod terrain_filters;
 pub mod terrain_objects;

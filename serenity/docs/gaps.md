@@ -3454,6 +3454,23 @@ baseline is listed here.
   1:1 / 4:1 cut daylights and `noEnd` on a parts side). Open: the WL.25 targets (`A.targets` / `tgOf` / `hitOf` /
   `info.targets` and the parts / simple / template `hit` hooks), the courses under a part (`pt.part` / `pt.layers`,
   `courseQuantities`), the openings / ties recast and their `noEnd`.
+- **Corridor WL.25 targets and target lines (FP14.civilcraft.76).** New `cc_civil::target_lines` ports target-lines.js's
+  pure part: `seg_of` (10 ft / 3 m, len / 4000), `alignment_line` (the alignment's polyline with the design profile's
+  elevation, `$NaN` where none), `offset_line` (the offset alignment's own line and elevation), `target_ids` (the
+  unique alignment / offset ids a corridor's targets name). `Assembly.targets` holds the cleaned targets;
+  `compute_graded` resolves every target's line from a feature line (flattened via `featureline::flatten_feature`), an
+  alignment or an offset alignment, and resolves every template use's `targets` to `u.lines`. `corridor_patch` builds
+  the target states (`found` / `of` / `missing` / `noz`, `tg_of` / `tg_hit`) and applies them: the simple path takes
+  the EOP width / elevation and the shoulder width / elevation (`laneW`, `eopZ`, the lane slope from the target's
+  elevation, the shoulder width and elevation); the parts path passes the four side hits into `walk_side` (the lane
+  run's end width / elevation with the lanes re-laid at one slope, the last part with a width's width / elevation); the
+  template sweep builds the `hit` hook from the use's `u.lines` (width → the offset, elev → the height if finite);
+  `info.targets` reports each target without its line; 4 tests (`apps/civilcraft/civil/tests/corridor_targets.rs` —
+  the simple corridor's feature width and alignment elevation targets with their counts and the right side untouched,
+  a missing target line as a note keeping the assembly's values, the parts path's EOP / shoulder targets and the
+  template use's `EOP` target through `u.lines`, and `seg_of` / `target_ids`). Open: target lines from another graded
+  corridor (the graded order and lines), `targetNear` (click the line in the drawing), the courses under a part, the
+  openings / ties recast.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
