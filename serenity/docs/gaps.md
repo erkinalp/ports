@@ -3784,7 +3784,18 @@ baseline is listed here.
   the child map's last entry wins, the path prepended parent-first, null when the chain does not end at the grounded
   instance, an empty list for the grounded part itself and the empty-assembly case). Checked against the JS under Node
   by `tests/asm_drag_pins_oracle.mjs` (5 FNV-1a hashes: consts, readPins 5 cases, pinned 9 states, paths 6 cases, the
-  assembly fixture); 1 test; 173 cc-part tests. Open:
+  assembly fixture); 1 test; 173 cc-part tests. FP14.partcraft.93: `cc_part::asm_links` gains the `asm-links.js` core —
+  `file_hash` (`fileHash`: the part cleaned through `readPart(toJSON(…))` with `seq` / `formatVersion` removed, then
+  `hash_of`), `link_of`, `is_edited` (a truthy `local` and a hash that differs), `list_links` (rows by file in first-seen
+  order: file, name, pids, instance copies, edited, state ranked current < unchecked < noaccess < missing < changed; the
+  first pid sets the state, later ones only raise it), `touch_link` with the private `stamp` (file cut to 300, hash /
+  local, a truthy `at` cut to 40, `size` only when a finite number; each option falls back to the old value when nullish),
+  `break_link` (link deleted, false when there is none) and `seen_of` (the file text read back to `{ hash, part }`, else
+  `{ missing, bad }`). Open in that module: the replace / relink / link-instance plans (`planLinkUpdate`,
+  `applyLinkUpdate`, `relink`, `planLinkInstance`, `applyLinkInstance`, `linkAsIs`, `insertLinkedPart`) which wait on
+  `asm-replace.js`. Checked against the JS under Node by `tests/asm_links_oracle.mjs` (10 FNV-1a hashes: hashes, links,
+  edited, listNoSeen, listSeen, listEmpty, listOther, touch 7 values, break, seen 6 cases); 1 test; 174 cc-part tests.
+  Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

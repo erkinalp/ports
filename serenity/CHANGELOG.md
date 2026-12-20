@@ -4495,6 +4495,9 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Assembly link core** (FP14.partcraft.93): `cc_part::asm_links` gains `file_hash`, `link_of`, `is_edited`, `list_links`,
+  `touch_link`, `break_link` and `seen_of` (with the link stamp); compared with the JS under Node in 10 hashed cases
+  (`tests/asm_links_oracle.mjs`); 1 test.
 - **Drag solve pins and path** (FP14.partcraft.92): `cc_part::asm_drag` starts `asm-drag-solve.js` with `read_pins`,
   `is_pinned`, `set_pinned` and `path_joints` (plus the drag limits); compared with the JS under Node in 5 hashed cases
   (`tests/asm_drag_pins_oracle.mjs`); 1 test.

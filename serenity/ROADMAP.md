@@ -838,6 +838,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.detailcraft.1: DetailCraft's 0.12.1 and 0.14.0 language additions (en + es-MX overlays over the
   frozen 0.5 catalogs, laid over at run time) and all 33 new English help topics are in; plan in
   `docs/forward-port-detailcraft-0.14.md`.
+- 2026-12-20 FP14.partcraft.93: assembly link core (`asm_links::file_hash`, `link_of`, `is_edited`, `list_links`, `touch_link`, `break_link`, `seen_of` from asm-links.js); 1 test (174 cc-part tests) and 10 Node-oracle hashes (`tests/asm_links_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.92: drag-solve pins and joint path (`asm_drag::read_pins` / `is_pinned` / `set_pinned` / `path_joints` from asm-drag-solve.js); 1 test (173 cc-part tests) and 5 Node-oracle hashes (`tests/asm_drag_pins_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.91: offcut stock (`nest::flatten` / `loop_area` / `region_area` from nest.js and `nest_stock::clean_stock` / `new_stock` / `stock_id` from nest-stock.js) wired into read_assembly and the part reader; 2 tests (172 cc-part tests) and 4 Node-oracle hashes (`tests/asm_stock_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.90: stack-up CSV texts (`stackup::csv`, `csv_vector`, `csv_cell`), completing stackup.js; 1 test (170 cc-part tests) and 6 Node-oracle hashes (`tests/asm_stackup_csv_oracle.mjs`).
