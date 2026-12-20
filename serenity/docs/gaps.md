@@ -2286,6 +2286,13 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   1 node-oracle test: nlSystem fields/alpha/cap/ends/k0/T, yielding responses at two moderate displacements (active
   hinge, f/dp/kap/kep, K), P-delta variant, no-shape warning. Open: `pushover_of_frame`/`nl_time_history_of_frame`,
   gravity-state oracle.
+- **D88, app/fem frame-push drivers (FP14.detailcraft.87).** `cc_detail::fem_push::pushover_of_frame` ports the
+  displacement-controlled pushover (pattern uniform or first mode via `modalOfFrame`, control-dof bordered Newton,
+  gravity state, step halving, strength-loss stop, curve/events/hinges/peak/drifts/k0/state) and
+  `nl_time_history_of_frame` (Newmark average acceleration with Newton on the hinge system, Rayleigh damping, roof/base/
+  input series, drifts, events, residual). 1 node-oracle test on a two-column portal (10-step pushover curve/lambda/
+  hinges/drifts; 5-step nlTH roof/base/input/damping/residual). Open: frame-dyn responseSpectrum/timeHistory,
+  `slabsAndWalls`.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

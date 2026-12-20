@@ -14,13 +14,16 @@
 )]
 
 use crate::fem_bim::{FemConv, from_frame};
-use crate::fem_dyn::dot;
+use crate::fem_dyn::{G_MM, csr_comb, dot, influence, mul_csr, rayleigh_coeffs, reduce_vec, resample};
+use crate::fem_frame::modal_of_frame;
 use crate::fem_hinge::{Plastic, gauge, plastic_of};
 use crate::fem_linalg::{Coo, Csr, PcgOpts, Prec, csr_mul, pcg, solve_dense};
 use crate::fem_model::{Axes, ElKind, Sys, beam_t, build, congruent, expand_full, expand_terms, guyan};
+use crate::fem_stories::{drift_rows, drift_vector, floor_motion, stories_of};
 use crate::frame_model::axes_of;
 use crate::frame_solve::{add_geometric, load_set, local_k};
 use serde_json::{Value, json};
+use std::collections::HashSet;
 
 pub const PUSH_NOTE: &str = crate::fem_dyn::NOTE;
 const AX: [&str; 3] = ["X", "Y", "Z"];
@@ -754,6 +757,555 @@ pub fn fix_control(k: &Csr, c: usize) -> (Csr, Vec<f64>) {
     (kp, row)
 }
 
+fn nvo(v: &Value, k: &str, d: f64) -> f64 {
+    v.get(k).and_then(Value::as_f64).unwrap_or(d)
+}
+fn truthy(v: Option<&Value>) -> bool {
+    match v {
+        None | Some(Value::Null) | Some(Value::Bool(false)) => false,
+        Some(Value::Bool(true)) => true,
+        Some(Value::Number(n)) => n.as_f64().unwrap_or(0.0) != 0.0,
+        Some(Value::String(s)) => !s.is_empty(),
+        _ => true,
+    }
+}
+fn arr_usize(v: Option<&Value>) -> Vec<usize> {
+    v.and_then(Value::as_array).into_iter().flatten().map(|x| x.as_u64().unwrap_or(0) as usize).collect()
+}
+fn farr(v: Option<&Value>) -> Vec<f64> {
+    v.and_then(Value::as_array).into_iter().flatten().map(|x| x.as_f64().unwrap_or(0.0)).collect()
+}
+
+/// `pushoverOfFrame(frame, opts)`: displacement-controlled pushover with lumped hinges, gravity first,
+/// adaptive step halving and the control-dof bordered Newton–Raphson.
+pub fn pushover_of_frame(frame: &Value, opts: &Value) -> Value {
+    let mut warnings: Vec<Value> = Vec::new();
+    let dir = if opts.get("dir").and_then(Value::as_str) == Some("Y") { "Y" } else { "X" };
+    let ai = AX.iter().position(|a| *a == dir).unwrap_or(0);
+    let fy = nvo(opts, "fy", 355.0);
+    let r_ratio = nvo(opts, "r", 0.0);
+    let pdelta = truthy(opts.get("pdelta"));
+    let masses = opts.get("massList").filter(|v| !v.is_null());
+    let gravity = opts.get("gravity").filter(|v| !v.is_null());
+    let prep = opts.get("prep").filter(|v| !v.is_null());
+    let mut nl = match nl_system(frame, fy, r_ratio, pdelta, masses, gravity, prep, "mitc4") {
+        Ok(n) => n,
+        Err(e) => return json!({ "ok": false, "error": { "code": "internal", "message": e }, "warnings": warnings }),
+    };
+    warnings.extend(nl.warnings.clone());
+    if nl.sys.ndof == 0 {
+        return json!({ "ok": false, "error": { "code": "no-dofs" }, "warnings": warnings });
+    }
+    if !nl.els.iter().any(|e| e.cap.ok && (e.end[0] || e.end[1])) {
+        return json!({ "ok": false, "error": { "code": "no-hinges" }, "warnings": warnings });
+    }
+    let ndof = nl.sys.ndof;
+    let r = influence(&nl.sys, ai);
+    let Some(mmat) = nl.sys.m.as_ref() else {
+        return json!({ "ok": false, "error": { "code": "no-mass" }, "warnings": warnings });
+    };
+    let mr = mul_csr(mmat, &r);
+    let flump: Vec<f64> = (0..ndof).map(|i| if r[i] != 0.0 { mr[i] } else { 0.0 }).collect();
+    let mut fp = flump.clone();
+    if opts.get("pattern").and_then(Value::as_str) != Some("uniform") {
+        let mo = modal_of_frame(frame, 3.0, "mitc4", masses);
+        if !mo.ok {
+            return json!({ "ok": false, "error": { "code": "no-modes", "inner": mo.error }, "warnings": warnings });
+        }
+        let (Some(msys), Some(mmodal)) = (mo.sys.as_ref(), mo.modal.as_ref()) else {
+            return json!({ "ok": false, "error": { "code": "no-modes" }, "warnings": warnings });
+        };
+        let phi = reduce_vec(msys, &mmodal.modes[0]);
+        fp = (0..ndof).map(|i| flump[i] * phi.get(i).copied().unwrap_or(0.0)).collect();
+        if fp.iter().all(|v| *v == 0.0) || dot(&fp, &r) < 0.0 {
+            for v in &mut fp {
+                *v = -*v;
+            }
+        }
+        if !(dot(&fp, &r).abs() > 0.0) {
+            return json!({ "ok": false, "error": { "code": "bad-pattern" }, "warnings": warnings });
+        }
+    }
+    let stories_v = stories_of(&nl.fem, frame);
+    let stories = stories_v.get("stories").cloned().unwrap_or(json!([]));
+    let st_arr = stories.as_array().cloned().unwrap_or_default();
+    if st_arr.is_empty() {
+        return json!({ "ok": false, "error": { "code": "no-floors" }, "warnings": warnings });
+    }
+    let base_z = stories_v.get("baseZ").and_then(Value::as_f64).unwrap_or(0.0);
+    let top = st_arr[st_arr.len() - 1].clone();
+    let mut c: isize = -1;
+    for n in arr_usize(top.get("nodes")) {
+        let t = expand_terms(&nl.sys, 6 * n + ai);
+        if t.len() == 1 && t[0].1 == 1.0 {
+            c = t[0].0 as isize;
+            break;
+        }
+    }
+    if c < 0 {
+        return json!({ "ok": false, "error": { "code": "no-control" }, "warnings": warnings });
+    }
+    let c = c as usize;
+    let top_z = top.get("z").and_then(Value::as_f64).unwrap_or(0.0);
+    let h_height = top_z - base_z;
+    let target = if nvo(opts, "target", 0.0) > 0.0 { nvo(opts, "target", 0.0) } else { 0.02 * h_height };
+    let steps_in = nvo(opts, "steps", 0.0);
+    let nsteps = 5.0f64.max(400.0f64.min(if steps_in != 0.0 { steps_in } else { 60.0 }));
+    let n = ndof;
+    let mut st = new_state(&nl);
+    let mut u = vec![0.0f64; n];
+    let newton = |nl: &mut NlSys, u: &mut Vec<f64>, st: &NlState, fixed_control: bool, lam0: f64| -> Option<(Asm, f64)> {
+        let mut lam = lam0;
+        let mut gn0 = 0.0;
+        let ref0 = dot(&nl.fg, &nl.fg).sqrt() + (lam0.abs() + 1e-3) * dot(&fp, &fp).sqrt();
+        for it in 0..30 {
+            let a = assemble(nl, u, st);
+            let mut g = vec![0.0f64; n];
+            for i in 0..n {
+                g[i] = a.fint[i] - nl.fg[i] - lam * fp[i];
+            }
+            let mut gn = 0.0;
+            for i in 0..n {
+                if i != c || !fixed_control {
+                    gn += g[i] * g[i];
+                }
+            }
+            let gn = gn.sqrt();
+            let refv = 1e-9f64.max(dot(&nl.fg, &nl.fg).sqrt() + lam.abs() * dot(&fp, &fp).sqrt());
+            if it == 0 {
+                gn0 = gn;
+            }
+            if !(gn <= 1e3 * gn0.max(ref0)) || !lam.is_finite() {
+                return None;
+            }
+            if gn <= 1e-7 * refv + 1e-7 * dot(&a.fint, &a.fint).sqrt() + 1e-9 {
+                return Some((a, lam));
+            }
+            if !fixed_control {
+                let rhs = vec![g.iter().map(|v| -v).collect::<Vec<f64>>()];
+                let sol = lin_solve(&a.k, &rhs, n)?;
+                for i in 0..n {
+                    u[i] += sol[0][i];
+                }
+                continue;
+            }
+            let (kp, row) = fix_control(&a.k, c);
+            let rhs1: Vec<f64> = g.iter().enumerate().map(|(i, v)| if i == c { 0.0 } else { -v }).collect();
+            let rhs2: Vec<f64> = fp.iter().enumerate().map(|(i, v)| if i == c { 0.0 } else { *v }).collect();
+            let sol = lin_solve(&kp, &[rhs1, rhs2], n)?;
+            let mut sr = 0.0;
+            let mut sf = 0.0;
+            for j in 0..n {
+                if j != c {
+                    sr += row[j] * sol[0][j];
+                    sf += row[j] * sol[1][j];
+                }
+            }
+            let dlam = -(g[c] + sr) / (sf - fp[c]);
+            for i in 0..n {
+                u[i] += sol[0][i] + dlam * sol[1][i];
+            }
+            lam += dlam;
+        }
+        None
+    };
+    if nl.fg.iter().any(|v| *v != 0.0) {
+        match newton(&mut nl, &mut u, &st, false, 0.0) {
+            Some((a, _)) => {
+                st = a.next;
+                if st.kap.iter().any(|k| k[0] > 0.0 || k[1] > 0.0) {
+                    warnings.push(json!({ "code": "gravity-yield" }));
+                }
+            }
+            None => return json!({ "ok": false, "error": { "code": "gravity-failed" }, "warnings": warnings }),
+        }
+    }
+    let u0 = u[c];
+    let mut curve = vec![json!({ "delta": 0.0, "V": 0.0, "lambda": 0.0 })];
+    let mut events: Vec<Value> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut lam = 0.0f64;
+    let mut stopped: Option<&str> = None;
+    let mut ud = u[c] - u0;
+    let mut peak_v = 0.0f64;
+    let mut peak_delta = 0.0f64;
+    let mut step = 0usize;
+    let mut dstep = target / nsteps;
+    let mut halvings = 0usize;
+    let mut last: Option<Asm> = None;
+    let v_of = |l: f64| -> f64 { l * dot(&fp, &r) };
+    while ud < target - 1e-9 * target && (step as f64) < nsteps * 8.0 {
+        let save_u = u.clone();
+        let save_st = st.clone();
+        let save_lam = lam;
+        let inc = dstep.min(target - ud);
+        u[c] += inc;
+        match newton(&mut nl, &mut u, &st, true, lam) {
+            None => {
+                u = save_u;
+                st = save_st;
+                lam = save_lam;
+                halvings += 1;
+                if halvings > 6 {
+                    stopped = Some("no-convergence");
+                    break;
+                }
+                dstep /= 2.0;
+                continue;
+            }
+            Some((a, l)) => {
+                halvings = 0;
+                step += 1;
+                lam = l;
+                ud = u[c] - u0;
+                st = a.next.clone();
+                let v = v_of(lam);
+                curve.push(json!({ "delta": ud, "V": v, "lambda": lam }));
+                if v > peak_v {
+                    peak_v = v;
+                    peak_delta = ud;
+                }
+                for (m, kk) in st.kap.iter().enumerate() {
+                    for (h, val) in kk.iter().enumerate() {
+                        let key = format!("{m}:{h}");
+                        if *val > 0.0 && !seen.contains(&key) {
+                            seen.insert(key);
+                            let mid = frame
+                                .get("members")
+                                .and_then(Value::as_array)
+                                .and_then(|a| a.get(m))
+                                .and_then(|x| x.get("id"))
+                                .cloned()
+                                .unwrap_or(Value::Null);
+                            events.push(json!({ "member": mid, "index": m, "end": if h == 0 { "i" } else { "j" }, "delta": ud, "V": v, "step": step }));
+                        }
+                    }
+                }
+                if v < 0.2 * peak_v && peak_v > 0.0 {
+                    stopped = Some("strength-lost");
+                    last = Some(a);
+                    break;
+                }
+                last = Some(a);
+                dstep = (target / nsteps).min(dstep * 1.5);
+            }
+        }
+    }
+    let members_v = frame.get("members").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut hinges: Vec<Value> = Vec::new();
+    for (m, e) in nl.els.iter().enumerate() {
+        for h in 0..2 {
+            if !e.cap.ok || !e.end[h] {
+                continue;
+            }
+            let f = last.as_ref().and_then(|a| a.resp.get(m)).map(|x| x.f.clone());
+            let (n_ax, my, mz, mu) = match &f {
+                Some(ff) => {
+                    let nn = (ff[6] - ff[0]) / 2.0;
+                    let g = gauge(&e.cap, nn, ff[ROT[h][0]], ff[ROT[h][1]]);
+                    (nn, ff[ROT[h][0]], ff[ROT[h][1]], g["mu"].as_f64().unwrap_or(0.0))
+                }
+                None => (0.0, 0.0, 0.0, 0.0),
+            };
+            let kap = st.kap[m][h];
+            if kap > 0.0 || mu > 0.7 {
+                let mid = members_v.get(m).and_then(|x| x.get("id")).cloned().unwrap_or(Value::Null);
+                hinges.push(json!({
+                    "member": mid, "index": m, "end": if h == 0 { "i" } else { "j" },
+                    "mu": mu, "rotation": kap, "yielded": kap > 0.0,
+                    "N": n_ax, "My": my, "Mz": mz
+                }));
+            }
+        }
+    }
+    hinges.sort_by(|a, b| {
+        let ra = a["rotation"].as_f64().unwrap_or(0.0);
+        let rb = b["rotation"].as_f64().unwrap_or(0.0);
+        let ma = a["mu"].as_f64().unwrap_or(0.0);
+        let mb = b["mu"].as_f64().unwrap_or(0.0);
+        rb.partial_cmp(&ra).unwrap_or(std::cmp::Ordering::Equal).then_with(|| mb.partial_cmp(&ma).unwrap_or(std::cmp::Ordering::Equal))
+    });
+    let full_end = expand_full(&nl.sys, &u);
+    let dv = drift_rows(&stories, &drift_vector(&nl.fem, &stories, &full_end));
+    let k0 = curve
+        .get(1)
+        .map(|c1| {
+            let d = c1["delta"].as_f64().unwrap_or(0.0);
+            if d != 0.0 { c1["V"].as_f64().unwrap_or(0.0) / d } else { 0.0 }
+        })
+        .unwrap_or(0.0);
+    json!({
+        "ok": true, "curve": curve, "events": events, "hinges": hinges,
+        "peak": { "V": peak_v, "delta": peak_delta },
+        "stopped": stopped, "target": target, "steps": step,
+        "control": { "dir": dir, "height": h_height },
+        "pattern": if opts.get("pattern").and_then(Value::as_str) == Some("uniform") { "uniform" } else { "mode" },
+        "drifts": dv, "k0": k0,
+        "gravity": nl.fg.iter().any(|v| *v != 0.0), "pdelta": pdelta, "r": r_ratio, "fy": fy,
+        "warnings": warnings, "note": PUSH_NOTE, "stories": stories, "fem": nl.fem,
+        "state": { "dp": st.dp, "kap": st.kap, "N": st.n }
+    })
+}
+
+/// `nlTimeHistoryOfFrame(frame, opts)`: Newmark average acceleration with Newton–Raphson on the hinge system.
+pub fn nl_time_history_of_frame(frame: &Value, opts: &Value) -> Value {
+    let mut warnings: Vec<Value> = Vec::new();
+    let dir = opts.get("dir").and_then(Value::as_str).unwrap_or("X");
+    let ai = AX.iter().position(|a| *a == dir).unwrap_or(0);
+    let rec = opts.get("record").cloned().unwrap_or(Value::Null);
+    let rec_a = farr(rec.get("a"));
+    if rec_a.len() < 2 {
+        return json!({ "ok": false, "error": { "code": "no-record" }, "warnings": warnings });
+    }
+    let fy = nvo(opts, "fy", 355.0);
+    let r_ratio = nvo(opts, "r", 0.0);
+    let pdelta = truthy(opts.get("pdelta"));
+    let masses = opts.get("massList").filter(|v| !v.is_null());
+    let gravity = opts.get("gravity").filter(|v| !v.is_null());
+    let prep = opts.get("prep").filter(|v| !v.is_null());
+    let mut nl = match nl_system(frame, fy, r_ratio, pdelta, masses, gravity, prep, "mitc4") {
+        Ok(n) => n,
+        Err(e) => return json!({ "ok": false, "error": { "code": "internal", "message": e }, "warnings": warnings }),
+    };
+    warnings.extend(nl.warnings.clone());
+    let n = nl.sys.ndof;
+    if !nl.els.iter().any(|e| e.cap.ok && (e.end[0] || e.end[1])) {
+        return json!({ "ok": false, "error": { "code": "no-hinges" }, "warnings": warnings });
+    }
+    let mo = modal_of_frame(frame, 4.0, "mitc4", masses);
+    if !mo.ok {
+        return json!({ "ok": false, "error": { "code": "no-modes" }, "warnings": warnings });
+    }
+    let (Some(msys), Some(mmodal)) = (mo.sys.as_ref(), mo.modal.as_ref()) else {
+        return json!({ "ok": false, "error": { "code": "no-modes" }, "warnings": warnings });
+    };
+    let _ = msys;
+    let w = mmodal.omega.clone();
+    let n_o = w.len();
+    if n_o == 0 {
+        return json!({ "ok": false, "error": { "code": "no-modes" }, "warnings": warnings });
+    }
+    let dm = opts.get("damping").filter(|v| v.is_object()).cloned().unwrap_or_else(|| json!({ "xi": 0.05 }));
+    let modes_arr = farr(dm.get("modes"));
+    let m0 = modes_arr.first().copied().unwrap_or(1.0);
+    let i1 = (1.0f64.max(m0).min(n_o as f64)) as usize;
+    let m1 = modes_arr.get(1).copied().unwrap_or((3usize.min(n_o)) as f64);
+    let j1 = (1.0f64.max(m1).min(n_o as f64)) as usize;
+    let wj = if j1 == i1 { n_o.min(i1 + 1) - 1 } else { j1 - 1 };
+    let ray = rayleigh_coeffs(w[i1 - 1], w[wj], nvo(&dm, "xi", 0.05));
+    let unit = match opts.get("unit").and_then(Value::as_str) {
+        Some("g") => G_MM,
+        Some("mms2") => 1.0,
+        _ => 1000.0,
+    };
+    let sc = nvo(opts, "scale", 1.0) * unit;
+    let rec_dt = rec.get("dt").and_then(Value::as_f64).unwrap_or(0.0);
+    let h = if nvo(opts, "h", 0.0) > 0.0 { nvo(opts, "h", 0.0) } else { rec_dt };
+    let tail = nvo(opts, "tail", 0.0);
+    let rs = resample(&rec, h, tail);
+    let ag: Vec<f64> = farr(rs.get("a")).iter().map(|v| v * sc).collect();
+    let ns = ag.len();
+    if ns > 40000 {
+        return json!({ "ok": false, "error": { "code": "too-many-steps", "n": ns }, "warnings": warnings });
+    }
+    let r = influence(&nl.sys, ai);
+    let Some(mmat) = nl.sys.m.clone() else {
+        return json!({ "ok": false, "error": { "code": "no-mass" }, "warnings": warnings });
+    };
+    let mr = mul_csr(&mmat, &r);
+    let k0 = nl.sys.k.clone();
+    let fem_v = nl.fem.clone();
+    let stories_v = stories_of(&fem_v, frame);
+    let stories = stories_v.get("stories").cloned().unwrap_or(json!([]));
+    let st_arr = stories.as_array().cloned().unwrap_or_default();
+    let top = st_arr.len() as isize - 1;
+    let np: usize = st_arr.iter().map(|s| s.get("probes").and_then(Value::as_array).map_or(0, Vec::len)).sum();
+    let beta = 0.25f64;
+    let gamma = 0.5f64;
+    let c1 = 1.0 / (beta * h * h);
+    let c2 = 1.0 / (beta * h);
+    let c3 = 1.0 / (2.0 * beta) - 1.0;
+    let cv = |v: &[f64]| -> Vec<f64> {
+        let a = mul_csr(&mmat, v);
+        let b = mul_csr(&k0, v);
+        (0..a.len()).map(|i| ray.0 * a[i] + ray.1 * b[i]).collect()
+    };
+    let mut st = new_state(&nl);
+    let mut u = vec![0.0f64; n];
+    if nl.fg.iter().any(|v| *v != 0.0) {
+        for _it in 0..20 {
+            let a = assemble(&mut nl, &u, &st);
+            let g: Vec<f64> = (0..n).map(|i| a.fint[i] - nl.fg[i]).collect();
+            if dot(&g, &g).sqrt() <= 1e-9 * (1.0 + dot(&nl.fg, &nl.fg).sqrt()) {
+                st = a.next;
+                break;
+            }
+            let rhs = vec![g.iter().map(|x| -x).collect::<Vec<f64>>()];
+            let Some(s) = lin_solve(&a.k, &rhs, n) else {
+                return json!({ "ok": false, "error": { "code": "gravity-failed" }, "warnings": warnings });
+            };
+            for i in 0..n {
+                u[i] += s[0][i];
+            }
+            st = a.next;
+        }
+    }
+    let fg = nl.fg.clone();
+    let mut v = vec![0.0f64; n];
+    let a0g = ag.first().copied().unwrap_or(0.0);
+    let mut acc: Vec<f64> = r.iter().map(|x| -x * a0g).collect();
+    let mut roof = vec![0.0f64; ns];
+    let mut base = vec![0.0f64; ns];
+    let mut t = vec![0.0f64; ns];
+    let mut dmax = vec![0.0f64; 2 * np];
+    let mut events: Vec<Value> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    let axis = if ai == 1 { 1 } else { 0 };
+    let record = |i: usize, full: &[f64], a: &Asm, roof: &mut Vec<f64>, base: &mut Vec<f64>, dmax: &mut Vec<f64>| {
+        roof[i] = if top >= 0 { floor_motion(&fem_v, &stories[top as usize], full)[axis] } else { 0.0 };
+        let mut vb = 0.0;
+        for q in 0..n {
+            if r[q] != 0.0 {
+                vb += a.fint[q] - fg[q];
+            }
+        }
+        base[i] = vb;
+        let d = drift_vector(&fem_v, &stories, full);
+        for k in 0..d.len().min(dmax.len()) {
+            dmax[k] = dmax[k].max(d[k].abs());
+        }
+    };
+    {
+        let a0s = assemble(&mut nl, &u, &st);
+        let full = expand_full(&nl.sys, &u);
+        record(0, &full, &a0s, &mut roof, &mut base, &mut dmax);
+    }
+    let members_v = frame.get("members").and_then(Value::as_array).cloned().unwrap_or_default();
+    for i in 0..ns.saturating_sub(1) {
+        t[i + 1] = (i + 1) as f64 * h;
+        let x1: Vec<f64> = (0..n).map(|k| c2 * v[k] + c3 * acc[k]).collect();
+        let x2: Vec<f64> = (0..n).map(|k| (gamma / beta - 1.0) * v[k] + h * (gamma / (2.0 * beta) - 1.0) * acc[k]).collect();
+        let pm = mul_csr(&mmat, &x1);
+        let pc = cv(&x2);
+        let mut un = u.clone();
+        let mut conv = false;
+        let mut a_last: Option<Asm> = None;
+        for _it in 0..25 {
+            let a = assemble(&mut nl, &un, &st);
+            let du: Vec<f64> = (0..n).map(|k| un[k] - u[k]).collect();
+            let mu = mul_csr(&mmat, &du);
+            let cu = cv(&du);
+            let mut g = vec![0.0f64; n];
+            for k in 0..n {
+                g[k] = c1 * mu[k] + (a.fint[k] - fg[k]) + gamma / (beta * h) * cu[k] - (-mr[k] * ag[i + 1] + pm[k] + pc[k]);
+            }
+            let gn = dot(&g, &g).sqrt();
+            let refv = 1e-9 + 1e-6 * (dot(&pm, &pm).sqrt() + dot(&a.fint, &a.fint).sqrt());
+            if gn <= refv {
+                conv = true;
+                a_last = Some(a);
+                break;
+            }
+            let keff = csr_comb(1.0, &a.k, c1 + gamma / (beta * h) * ray.0, Some(&mmat));
+            let kd = if ray.1 != 0.0 { csr_comb(1.0, &keff, gamma / (beta * h) * ray.1, Some(&k0)) } else { keff };
+            let rhs = vec![g.iter().map(|q| -q).collect::<Vec<f64>>()];
+            let Some(s) = lin_solve(&kd, &rhs, n) else {
+                return json!({ "ok": false, "error": { "code": "solver", "step": i + 1 }, "warnings": warnings, "t": t[..=i].to_vec() });
+            };
+            for k in 0..n {
+                un[k] += s[0][k];
+            }
+        }
+        if !conv {
+            return json!({ "ok": false, "error": { "code": "no-convergence", "step": i + 1 }, "warnings": warnings });
+        }
+        let Some(a) = a_last else {
+            return json!({ "ok": false, "error": { "code": "no-convergence", "step": i + 1 }, "warnings": warnings });
+        };
+        st = a.next.clone();
+        let du: Vec<f64> = (0..n).map(|k| un[k] - u[k]).collect();
+        let vn: Vec<f64> =
+            (0..n).map(|k| gamma / (beta * h) * du[k] + (1.0 - gamma / beta) * v[k] + h * (1.0 - gamma / (2.0 * beta)) * acc[k]).collect();
+        let an: Vec<f64> = (0..n).map(|k| c1 * du[k] - c2 * v[k] - c3 * acc[k]).collect();
+        u = un;
+        v = vn;
+        acc = an;
+        record(i + 1, &a.full, &a, &mut roof, &mut base, &mut dmax);
+        for (m, kk) in st.kap.iter().enumerate() {
+            for (hh, val) in kk.iter().enumerate() {
+                let key = format!("{m}:{hh}");
+                if *val > 0.0 && !seen.contains(&key) {
+                    seen.insert(key);
+                    let mid = members_v.get(m).and_then(|x| x.get("id")).cloned().unwrap_or(Value::Null);
+                    events.push(json!({ "member": mid, "index": m, "end": if hh == 0 { "i" } else { "j" }, "t": (i + 1) as f64 * h }));
+                }
+            }
+        }
+    }
+    let peak = |arr: &[f64]| -> Value {
+        let mut m = 0.0f64;
+        let mut k = 0usize;
+        for (i, x) in arr.iter().enumerate() {
+            if x.abs() > m {
+                m = x.abs();
+                k = i;
+            }
+        }
+        json!({ "value": m, "t": k as f64 * h })
+    };
+    let mut off = 0usize;
+    let mut drifts = Vec::new();
+    for s2 in &st_arr {
+        let probes = s2.get("probes").and_then(Value::as_array).map_or(0, Vec::len);
+        let mut mx = 0.0f64;
+        let mut my = 0.0f64;
+        for pi in 0..probes {
+            if 2 * (off + pi) < dmax.len() {
+                mx = mx.max(dmax[2 * (off + pi)]);
+            }
+            if 2 * (off + pi) + 1 < dmax.len() {
+                my = my.max(dmax[2 * (off + pi) + 1]);
+            }
+        }
+        off += probes;
+        let hh = s2.get("h").and_then(Value::as_f64).unwrap_or(0.0);
+        drifts.push(json!({
+            "name": s2.get("name"), "z": s2.get("z"), "h": s2.get("h"), "dx": mx, "dy": my,
+            "ratioX": if hh > 0.0 { Some(mx / hh) } else { None },
+            "ratioY": if hh > 0.0 { Some(my / hh) } else { None }
+        }));
+    }
+    let mut hinges: Vec<Value> = Vec::new();
+    for (m, _e) in nl.els.iter().enumerate() {
+        for hh in 0..2 {
+            let kap = st.kap[m][hh];
+            if kap > 0.0 {
+                let mid = members_v.get(m).and_then(|x| x.get("id")).cloned().unwrap_or(Value::Null);
+                hinges.push(json!({
+                    "member": mid, "index": m, "end": if hh == 0 { "i" } else { "j" },
+                    "rotation": kap, "yielded": true
+                }));
+            }
+        }
+    }
+    hinges.sort_by(|a, b| {
+        b["rotation"].as_f64().unwrap_or(0.0).partial_cmp(&a["rotation"].as_f64().unwrap_or(0.0)).unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let residual_roof = roof.last().copied().unwrap_or(0.0);
+    json!({
+        "ok": true, "t": t, "h": h, "steps": ns,
+        "series": {
+            "roof": { "data": roof, "peak": peak(&roof) },
+            "base": { "data": base, "peak": peak(&base) },
+            "input": { "data": ag, "peak": peak(&ag) }
+        },
+        "drifts": drifts, "hinges": hinges, "events": events,
+        "damping": { "a0": ray.0, "a1": ray.1 }, "dir": dir,
+        "warnings": warnings, "note": PUSH_NOTE, "stories": stories, "fem": fem_v,
+        "residual": { "roof": residual_roof }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -937,5 +1489,92 @@ mod tests {
         assert_eq!(nl3.warnings, vec![json!({ "code": "no-shape", "n": 1 }), json!({ "code": "braces", "n": 1 })]);
         assert!(!nl3.els[0].cap.ok);
         assert_eq!(nl3.els[0].end, [false, false]);
+    }
+
+    #[test]
+    fn push_and_dynamic_oracle() {
+        // oracle: node on app/fem/frame-push.js (two-column portal)
+        let frame = json!({
+            "format": "cadcraft-frame", "version": 1,
+            "nodes": [
+                { "id": "n1", "x": 0, "y": 0, "z": 0 }, { "id": "n2", "x": 1000, "y": 0, "z": 0 },
+                { "id": "n3", "x": 0, "y": 0, "z": 3000 }, { "id": "n4", "x": 1000, "y": 0, "z": 3000 }
+            ],
+            "materials": [{ "id": "m1", "E": 30000, "G": 12500, "rho": 2400 }],
+            "sections": [{ "id": "s1", "A": 150000, "Iy": 3.125e9, "Iz": 1.125e9, "J": 4e9, "shape": { "kind": "rect", "b": 300, "h": 500 } }],
+            "members": [
+                { "id": "e1", "i": "n1", "j": "n3", "section": "s1", "material": "m1", "roll": 0 },
+                { "id": "e2", "i": "n2", "j": "n4", "section": "s1", "material": "m1", "roll": 0 }
+            ],
+            "supports": [
+                { "node": "n1", "fix": [true, true, true, true, true, true] },
+                { "node": "n2", "fix": [true, true, true, true, true, true] }
+            ],
+            "plates": [], "diaphragms": [], "cases": [], "combos": []
+        });
+        let po = pushover_of_frame(&frame, &json!({ "fy": 20, "dir": "X", "pattern": "uniform", "target": 10, "steps": 10, "r": 0.02 }));
+        assert_eq!(po["ok"], json!(true));
+        assert_eq!(po["stopped"], Value::Null);
+        assert_eq!(po["steps"], json!(10));
+        assert_eq!(po["target"], json!(10.0));
+        assert_eq!(po["control"], json!({ "dir": "X", "height": 3000.0 }));
+        assert_eq!(po["pattern"], json!("uniform"));
+        rel(po["k0"].as_f64().unwrap_or(0.0), 20833.33333333333, 1e-9);
+        let curve = po["curve"].as_array().cloned().unwrap_or_default();
+        assert_eq!(curve.len(), 11);
+        rel(curve[1]["delta"].as_f64().unwrap_or(0.0), 1.0, 1e-9);
+        rel(curve[1]["V"].as_f64().unwrap_or(0.0), 20833.33333333333, 1e-9);
+        rel(curve[1]["lambda"].as_f64().unwrap_or(0.0), 25967.47388414054, 1e-8);
+        rel(curve[10]["delta"].as_f64().unwrap_or(0.0), 10.0, 1e-9);
+        rel(curve[10]["V"].as_f64().unwrap_or(0.0), 208333.33333333328, 1e-8);
+        rel(curve[10]["lambda"].as_f64().unwrap_or(0.0), 259674.7388414054, 1e-8);
+        assert!(po["events"].as_array().is_some_and(Vec::is_empty));
+        let hinges = po["hinges"].as_array().cloned().unwrap_or_default();
+        assert_eq!(hinges.len(), 2);
+        assert_eq!(hinges[0]["member"], json!("e1"));
+        assert_eq!(hinges[0]["end"], json!("i"));
+        rel(hinges[0]["mu"].as_f64().unwrap_or(0.0), 0.8333333333333335, 1e-8);
+        assert_eq!(hinges[0]["yielded"], json!(false));
+        assert_eq!(hinges[0]["rotation"], json!(0.0));
+        rel(hinges[0]["My"].as_f64().unwrap_or(0.0), 312500000.00000006, 1e-8);
+        rel(po["peak"]["V"].as_f64().unwrap_or(0.0), 208333.33333333328, 1e-8);
+        rel(po["peak"]["delta"].as_f64().unwrap_or(0.0), 10.0, 1e-9);
+        assert_eq!(po["drifts"][0]["name"], json!("Level 1"));
+        rel(po["drifts"][0]["ratioX"].as_f64().unwrap_or(0.0), 0.0033333333333333327, 1e-9);
+        assert!(po["warnings"].as_array().is_some_and(Vec::is_empty));
+        assert_eq!(po["gravity"], json!(false));
+        assert_eq!(po["pdelta"], json!(false));
+        assert_eq!(po["fy"], json!(20.0));
+
+        let rec = json!({ "dt": 0.02, "a": [0, 0.1, 0.2, 0.1, 0] });
+        let nt = nl_time_history_of_frame(
+            &frame,
+            &json!({ "fy": 20, "dir": "X", "record": rec, "unit": "g", "scale": 0.02, "h": 0.02, "damping": { "kind": "modal", "xi": 0.05 } }),
+        );
+        assert_eq!(nt["ok"], json!(true));
+        assert_eq!(nt["steps"], json!(5));
+        assert_eq!(nt["h"], json!(0.02));
+        for (got, want) in nt["t"].as_array().into_iter().flatten().zip([0.0, 0.02, 0.04, 0.06, 0.08]) {
+            rel(got.as_f64().unwrap_or(0.0), want, 1e-12);
+        }
+        for (i, want) in
+            [0.0, -0.00045817831966265437, -0.0013039855912358239, -0.0008207069684237799, 0.0003187001421845057].iter().enumerate()
+        {
+            rel(nt["series"]["roof"]["data"][i].as_f64().unwrap_or(0.0), *want, 1e-6);
+        }
+        for (i, want) in [0.0, -12.163500850617154, -34.40086198408939, -21.584942393221972, 8.266565368804354].iter().enumerate() {
+            rel(nt["series"]["base"]["data"][i].as_f64().unwrap_or(0.0), *want, 1e-6);
+        }
+        for (i, want) in [0.0, 19.613300000000002, 39.226600000000005, 19.613300000000002, 0.0].iter().enumerate() {
+            rel(nt["series"]["input"]["data"][i].as_f64().unwrap_or(0.0), *want, 1e-12);
+        }
+        rel(nt["drifts"][0]["dx"].as_f64().unwrap_or(0.0), 0.0013039855912358239, 1e-6);
+        rel(nt["drifts"][0]["ratioX"].as_f64().unwrap_or(0.0), 4.3466186374527463e-7, 1e-12);
+        assert!(nt["hinges"].as_array().is_some_and(Vec::is_empty));
+        assert!(nt["events"].as_array().is_some_and(Vec::is_empty));
+        rel(nt["damping"]["a0"].as_f64().unwrap_or(0.0), 7.511622984535795, 1e-7);
+        rel(nt["damping"]["a1"].as_f64().unwrap_or(0.0), 0.0003120164583373108, 1e-9);
+        rel(nt["residual"]["roof"].as_f64().unwrap_or(0.0), 0.0003187001421845057, 1e-6);
+        assert!(nt["warnings"].as_array().is_some_and(Vec::is_empty));
     }
 }

@@ -4374,6 +4374,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   harness drive them. 6 tests port the JS test's massing and zoning sections.
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.87`: app/fem frame-push drivers: pushoverOfFrame (bordered Newton, load pattern, curve/events/hinges) and nlTimeHistoryOfFrame (Newmark + Newton, Rayleigh damping, series/drifts/residual).
 - `FP14.detailcraft.86`: app/fem frame-push core: nlSystem (hinges, releases, P-delta, gravity), newState, closest-point hinge return mapping and tangent, assemble, linSolve and fixControl.
 - `FP14.detailcraft.85`: app/fem dyn-core: spectrumFn, ccqc/combine/directional, influence/csrComb, parseGroundMotion/resample/syntheticMotion, sdofStep/modalDamping/modalHistory and Newmark integration.
 - `FP14.detailcraft.84`: app/fem bim (fromFrame, frameLoads, resolveAreaLoads) and frame-fem (modalOfFrame with effective modal masses and warnings, modeSolution mode result set).
