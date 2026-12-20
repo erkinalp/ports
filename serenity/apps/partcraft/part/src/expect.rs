@@ -1,8 +1,10 @@
 //! expect.js — what a part must stay true to (0.13 MW.52; DOM-free).
-//! Ported so far: the constants and `cleanExpects(list)` (the clean list; the warnings are UI words and are not kept on the
-//! part). Measuring (`measureFor`), checking (`checkExpects`, `evaluateExpects`), `shown` and `describe` are still open.
+//! Ported: the constants, `cleanExpects(list)` (the warnings are UI words and are not kept on the part), `shown`,
+//! `describe`, `checkExpects`, `failed` and `sideFromText`. Measuring (`measureFor`, `wallOf`) and `evaluateExpects` wait on
+//! the solid's stats and the wall thickness code (print-walls.js).
 
 use crate::expr;
+use crate::i18n::{F, t};
 use crate::js;
 use crate::jv;
 use serde_json::Value;
@@ -122,6 +124,184 @@ pub fn clean_expects(raw: Option<&Value>) -> Vec<Value> {
     out
 }
 
+// ---------------------------------------------------------------- checking
+
+/// `shown(v)`: a measured value as shown (8 or 10 significant digits when close).
+pub fn shown(v: f64) -> f64 {
+    let r = js::prec_num(v, 8);
+    if (r - v).abs() <= 1e-9 * js::max(1.0, v.abs()) { r } else { js::prec_num(v, 10) }
+}
+
+fn expect_num(v: f64) -> String {
+    expr::format_number(js::prec_num(v, 10))
+}
+
+#[derive(Clone, Debug)]
+enum SideV {
+    E(String),
+    V(f64),
+}
+
+fn side_of(e: &Value, second: bool) -> SideV {
+    if second {
+        if e.get("expr2").is_some() {
+            SideV::E(e.get("expr2").and_then(Value::as_str).unwrap_or("").to_string())
+        } else {
+            SideV::V(e.get("value2").and_then(Value::as_f64).unwrap_or(f64::NAN))
+        }
+    } else if e.get("expr").is_some() {
+        SideV::E(e.get("expr").and_then(Value::as_str).unwrap_or("").to_string())
+    } else {
+        SideV::V(e.get("value").and_then(Value::as_f64).unwrap_or(f64::NAN))
+    }
+}
+
+fn resolve(sd: &SideV, vars: Option<&[(String, f64)]>) -> Result<f64, String> {
+    match sd {
+        SideV::V(v) => Ok(*v),
+        SideV::E(s) => {
+            let vv: Vec<(String, f64)> = vars.map(|x| x.to_vec()).unwrap_or_default();
+            expr::compute(s, &vv).map(|(v, _)| v).map_err(|e| e.message)
+        }
+    }
+}
+
+fn side_text(sd: &SideV, v: Option<f64>) -> String {
+    match sd {
+        SideV::E(s) => format!("{} ({})", s, v.map_or_else(|| "?".to_string(), expect_num)),
+        SideV::V(x) => expect_num(*x),
+    }
+}
+
+fn describe_val(sd: &SideV, vars: Option<&[(String, f64)]>) -> String {
+    if vars.is_none() {
+        return side_text(sd, None);
+    }
+    match resolve(sd, vars) {
+        Ok(r) => side_text(sd, Some(r)),
+        Err(_) => side_text(sd, None),
+    }
+}
+
+/// `describe(e, vars)`: "size x <= 120" (an expression shown as typed, with its value when known).
+pub fn describe(e: &Value, vars: Option<&[(String, f64)]>) -> String {
+    let kind = e.get("kind").and_then(Value::as_str).unwrap_or("");
+    let op = e.get("op").and_then(Value::as_str).unwrap_or("");
+    let a = describe_val(&side_of(e, false), vars);
+    if op == "between" {
+        let b = describe_val(&side_of(e, true), vars);
+        return t("expect.between", &[("kind", F::S(kind.into())), ("a", F::S(a)), ("b", F::S(b))]);
+    }
+    let mut s = format!("{kind} {op} {a}");
+    if op == "=" && e.get("tol").is_some() {
+        let tol = e.get("tol").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        s.push(' ');
+        s.push_str(&t("expect.within", &[("tol", F::S(expect_num(tol)))]));
+    }
+    s
+}
+
+fn result_obj(e: &Value, value: Value, ok: Value, what: &str, text: &str) -> Value {
+    jv::obj(vec![("expect", e.clone()), ("value", value), ("ok", ok), ("what", what.into()), ("text", text.into())])
+}
+
+/// `checkExpects(expects, values, vars)`: expectations against measured values and the part's parameter values.
+pub fn check_expects(expects: Option<&Value>, values: Option<&Value>, vars: Option<&[(String, f64)]>) -> Vec<Value> {
+    let list: &[Value] = expects.filter(|e| jv::truthy(Some(e))).map(|e| jv::arr(Some(e))).unwrap_or(&[]);
+    let mut out: Vec<Value> = Vec::new();
+    for e in list {
+        let what = describe(e, vars);
+        let kind = e.get("kind").and_then(Value::as_str).unwrap_or("");
+        let value_opt = values.filter(|v| jv::truthy(Some(v))).and_then(|v| v.get(kind)).cloned();
+        let measured = !matches!(value_opt, None | Some(Value::Null));
+        if !measured {
+            let why_key = match kind {
+                "mass" => "expect.nm.mass",
+                "wall" => "expect.nm.wall",
+                _ => "expect.nm.solid",
+            };
+            let text = t("expect.text.not_measured", &[("what", F::S(what.clone())), ("why", F::S(t(why_key, &[])))]);
+            out.push(result_obj(e, Value::Null, Value::Null, &what, &text));
+            continue;
+        }
+        let value_raw = value_opt.unwrap_or(Value::Null);
+        let value = value_raw.as_f64().unwrap_or(f64::NAN);
+        let a_r = resolve(&side_of(e, false), vars);
+        let op = e.get("op").and_then(Value::as_str).unwrap_or("");
+        let b_r = if op == "between" { Some(resolve(&side_of(e, true), vars)) } else { None };
+        let bad: Option<String> = match &a_r {
+            Err(m) => Some(m.clone()),
+            Ok(_) => match &b_r {
+                Some(Err(m)) => Some(m.clone()),
+                _ => None,
+            },
+        };
+        if let Some(err) = bad {
+            let text = t("expect.text.cannot", &[("what", F::S(what.clone())), ("error", F::S(err))]);
+            out.push(result_obj(e, value_raw, false.into(), &what, &text));
+            continue;
+        }
+        let a = a_r.unwrap_or(f64::NAN);
+        let tol = 1e-9 * js::max(1.0, a.abs());
+        let ok = match op {
+            "<" => value < a,
+            "<=" => value <= a + tol,
+            ">" => value > a,
+            ">=" => value >= a - tol,
+            "=" => {
+                let t_lim = if e.get("tol").is_some() {
+                    e.get("tol").and_then(Value::as_f64).unwrap_or(f64::NAN)
+                } else {
+                    js::max(DEFAULT_TOL, DEFAULT_TOL * a.abs())
+                };
+                (value - a).abs() <= t_lim
+            }
+            _ => {
+                let b = match &b_r {
+                    Some(Ok(b)) => *b,
+                    _ => f64::NAN,
+                };
+                let lo = js::min(a, b);
+                let hi = js::max(a, b);
+                let tb = 1e-9 * js::max(js::max(1.0, lo.abs()), hi.abs());
+                value >= lo - tb && value <= hi + tb
+            }
+        };
+        let shown_text = expr::format_number(shown(value));
+        let text = t(if ok { "expect.text.ok" } else { "expect.text.fail" }, &[("what", F::S(what.clone())), ("value", F::S(shown_text))]);
+        out.push(result_obj(e, value_raw, ok.into(), &what, &text));
+    }
+    out
+}
+
+/// `failed(results)`: only the failed ones (`ok === false`).
+pub fn failed(results: &[Value]) -> Vec<Value> {
+    results.iter().filter(|r| r.get("ok") == Some(&Value::Bool(false))).cloned().collect()
+}
+
+/// `sideFromText(text, names)`: the literal of a typed right side, or an expression: `{ value }` | `{ expr }` | `{ error }`.
+pub fn side_from_text(text: Option<&Value>, names: Option<&[String]>) -> Value {
+    let raw = match text {
+        None | Some(Value::Null) => String::new(),
+        Some(v) => js::str_of(Some(v)),
+    };
+    let s = js::trim(&raw).to_string();
+    if s.is_empty() {
+        return jv::obj(vec![("error", t("expect.err.empty", &[]).into())]);
+    }
+    if let Some(n) = expr::literal(&s) {
+        return if n.is_finite() && n.abs() <= BIG {
+            jv::obj(vec![("value", jv::num(n))])
+        } else {
+            jv::obj(vec![("error", t("expect.err.big", &[]).into())])
+        };
+    }
+    match expr::parse(&s, names) {
+        Ok(_) => jv::obj(vec![("expr", s.into())]),
+        Err(e) => jv::obj(vec![("error", e.message.into())]),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -223,6 +403,118 @@ mod tests {
             "b1d5cfaa88294dac",
         );
         check("none", &r(json!([{"kind": "bad", "op": "=", "value": 1}])), "5344f5b06c6e9ea7");
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+    #[test]
+    fn expect_checking_matches_the_js_under_node() {
+        // the hashes of `node tests/asm_expect_check_oracle.mjs <js-apps>/partcraft/app`
+        let mut bad: Vec<String> = Vec::new();
+        let mut check = |name: &str, v: &Value, want: &str| {
+            let got = fnv(&jv::stringify(v));
+            if got != want {
+                bad.push(format!("{name}: {got} != {want}"));
+            }
+        };
+        let sh: Vec<Value> = [
+            100.0,
+            99.99999999,
+            99.9999999,
+            123.456789123,
+            0.0,
+            0.0,
+            1000000000000.5,
+            0.000123456789,
+            1e-12,
+            123456789012345.0,
+            -99.99999999,
+            3.141592653589793,
+        ]
+        .iter()
+        .map(|v| jv::num(shown(*v)))
+        .collect();
+        check("shown", &Value::Array(sh), "60d5e2758d5ad747");
+        let exps_v = json!([
+            {"kind": "volume", "op": "=", "value": 120},
+            {"kind": "size x", "op": "<", "expr": "x + 1"},
+            {"kind": "mass", "op": "=", "expr": "x", "tol": 0.5},
+            {"kind": "wall", "op": "between", "expr": "x", "value2": 20},
+            {"kind": "bodies", "op": "between", "value": 1, "value2": 3},
+            {"kind": "area", "op": "=", "expr": "bad +"},
+            {"kind": "volume", "op": ">=", "value": 0.001},
+            {"kind": "size y", "op": "=", "value": 2, "tol": 0}
+        ]);
+        let exps = Value::Array(clean_expects(Some(&exps_v)));
+        let list = jv::arr(Some(&exps)).to_vec();
+        let vars: Vec<(String, f64)> = vec![("x".into(), 10.0), ("y".into(), 2.5)];
+        let empty: Vec<(String, f64)> = Vec::new();
+        check(
+            "describe",
+            &Value::Array(vec![
+                Value::Array(list.iter().map(|e| describe(e, None).into()).collect()),
+                Value::Array(list.iter().map(|e| describe(e, Some(&vars)).into()).collect()),
+                Value::Array(list.iter().map(|e| describe(e, Some(&empty)).into()).collect()),
+            ]),
+            "18e9cb52f7599d32",
+        );
+        let values = json!({"volume": 120, "area": 50, "size x": 10, "size y": 5, "size z": 0, "mass": null, "bodies": 2, "wall": 1.2});
+        check(
+            "check",
+            &Value::Array(vec![
+                Value::Array(check_expects(Some(&exps), Some(&values), Some(&vars))),
+                Value::Array(check_expects(Some(&exps), Some(&values), Some(&vars))),
+                Value::Array(check_expects(Some(&exps), Some(&values), None)),
+                Value::Array(check_expects(
+                    Some(&exps),
+                    Some(&json!({"volume": 119.999999, "size x": 11.0000000001, "size y": 5, "size z": 0, "bodies": 2, "wall": 1.2})),
+                    Some(&vars),
+                )),
+                Value::Array(check_expects(Some(&exps), Some(&json!({})), Some(&vars))),
+                Value::Array(check_expects(None, Some(&values), Some(&vars))),
+                Value::Array(check_expects(Some(&json!([])), Some(&values), None)),
+            ]),
+            "f9aab520ad0a7a0d",
+        );
+        let more_v = json!([
+            {"kind": "volume", "op": "<", "value": 120}, {"kind": "volume", "op": "<=", "value": 120.0000000001}, {"kind": "volume", "op": ">", "value": 119.999},
+            {"kind": "volume", "op": ">=", "value": 120.0000000001}, {"kind": "volume", "op": "=", "value": 120.000001}, {"kind": "volume", "op": "=", "value": 120.001},
+            {"kind": "volume", "op": "=", "value": 120.000001, "tol": 0}, {"kind": "bodies", "op": "between", "value": 3, "value2": 1}, {"kind": "bodies", "op": "between", "expr": "x", "expr2": "x - 1"},
+            {"kind": "volume", "op": "=", "value": 120, "note": "n"}, {"kind": "size x", "op": "<", "expr": "nope + 1"}
+        ]);
+        let more = Value::Array(clean_expects(Some(&more_v)));
+        let mvals = json!({"volume": 120, "bodies": 2, "size x": 10});
+        let mvals2 = json!({"volume": 119, "bodies": 2, "size x": 10});
+        check(
+            "checkMore",
+            &Value::Array(vec![
+                Value::Array(check_expects(Some(&more), Some(&mvals), Some(&vars))),
+                Value::Array(check_expects(Some(&more), Some(&mvals2), Some(&vars))),
+                Value::Array(check_expects(Some(&more), Some(&mvals), None)),
+            ]),
+            "46da687f7b66aeb6",
+        );
+        let res = check_expects(Some(&more), Some(&mvals2), Some(&vars));
+        check("failed", &Value::Array(failed(&res)), "2068ee402d616bb4");
+        let names: Vec<String> = vec!["x".into(), "y".into()];
+        let sf = Value::Array(vec![
+            side_from_text(Some(&json!("")), None),
+            side_from_text(Some(&json!("   ")), None),
+            side_from_text(Some(&json!("5")), None),
+            side_from_text(Some(&json!("1e3")), None),
+            side_from_text(Some(&json!("1e13")), None),
+            side_from_text(Some(&json!("x + 1")), None),
+            side_from_text(Some(&json!("1 +")), None),
+            side_from_text(Some(&json!("10 mm")), None),
+            side_from_text(Some(&json!(5)), None),
+            side_from_text(Some(&Value::Null), None),
+            side_from_text(Some(&json!("abc")), None),
+            side_from_text(Some(&json!("-2.5")), None),
+            side_from_text(Some(&json!("x + y")), Some(&names)),
+            side_from_text(Some(&json!("x + z")), Some(&names)),
+            side_from_text(Some(&json!("1e12")), None),
+            side_from_text(Some(&json!("-1e13")), None),
+            side_from_text(Some(&json!("2 * 3")), None),
+        ]);
+        check("sideFromText", &sf, "f85f32e93a4d48b9");
         assert!(bad.is_empty(), "{bad:?}");
     }
 }

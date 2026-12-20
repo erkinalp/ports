@@ -3864,7 +3864,19 @@ baseline is listed here.
   `/^[A-Za-z0-9_-]{1,24}$/` and unique, unnamed ones `e1`, `e2`, … skipping taken ids. `part::read_part` reads `expects`
   before `notes` and stores a non-empty list. Measuring / checking / `shown` / `describe` in expect.js are still open.
   Checked against the JS under Node by `tests/asm_part_expects_oracle.mjs` (9 FNV-1a hashes: basic 6 raw files, valid 11
-  expectations, dropped 20, exprs 11, notes 5, many 105 → 100, ids 9, partial 3, none); 1 test; 182 cc-part tests. Open:
+  expectations, dropped 20, exprs 11, notes 5, many 105 → 100, ids 9, partial 3, none); 1 test; 182 cc-part tests. FP14.partcraft.102:
+  `cc_part::expect` gains the checking half of `expect.js` — `shown` (8 significant digits, else 10, with the 1e-9 slack),
+  `describe` (the right side as typed; `?` when a variable cannot be worked out; `expect.between` for ranges and
+  `expect.within` for `=` with a tolerance), `check_expects(expects, values, vars)` (an unmeasured or null value gives
+  `ok: null` with `expect.nm.mass` / `expect.nm.wall` / `expect.nm.solid`; an unresolvable side gives `ok: false` and
+  `expect.text.cannot`; `<`, `<=`, `>`, `>=` with the 1e-9 slack on the right, `=` with the given tolerance or
+  `max(DEFAULT_TOL, DEFAULT_TOL · |a|)`, `between` on the sorted limits ± 1e-9 · max(1, |lo|, |hi|); texts
+  `expect.text.ok` / `expect.text.fail` carry `formatNumber(shown(value))`), `failed` (`ok === false`) and
+  `side_from_text` (`String(text ?? '').trim()`, `expect.err.empty`, a literal (finite, |x| ≤ 1e12, else `expect.err.big`),
+  an expression parsed with the given names or `{ error }`). Still open in expect.js: `measureFor`, `wallOf` and
+  `evaluateExpects` (they wait on the solid's stats and print-walls.js). Checked against the JS under Node by
+  `tests/asm_expect_check_oracle.mjs` (6 FNV-1a hashes: shown 12 values, describe 3 × 8, check 7 calls, checkMore 3,
+  failed, sideFromText 17 cases); 1 test; 183 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.
