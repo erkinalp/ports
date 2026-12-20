@@ -191,7 +191,8 @@ pub fn clean_loose(b: &Value, bars: &[BarSize]) -> Option<Value> {
     Some(Value::Object(out))
 }
 
-fn bar_of(name: &str) -> Option<crate::rebar::Bar> {
+/// `barOf(name)` for the bar engine: a table bar or a custom `Ø<d>` size read from a file.
+pub fn bar_of(name: &str) -> Option<crate::rebar::Bar> {
     if let Some(b) = crate::rebar::bar(name) {
         return Some(b.clone());
     }
@@ -214,6 +215,11 @@ fn bar_of(name: &str) -> Option<crate::rebar::Bar> {
         pp: 0.0,
         pub_: None,
     })
+}
+
+/// The bar sizes of the table, in table order (`BARS` names and diameters), for `cleanLoose(b, BARS)`.
+pub fn table_sizes() -> Vec<BarSize> {
+    crate::rebar::bars().iter().map(|b| BarSize { name: b.name.clone(), db: b.db }).collect()
 }
 /// `looseGroups(list)` (rc-detail.js): identical loose bars of one host together, for the schedule/view/IFC writer.
 pub fn loose_groups(list: &[Value]) -> Vec<Value> {

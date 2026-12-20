@@ -2432,6 +2432,16 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   four cleaned elements, the imported beam, 16 refusals, layout, stations plain/short/exact/ruled/short-rule/refused,
   trueSpacing, pieces, codeOpts, the four frames, aciCover). Open: `elementBars`, `panelBars`, `bodyOf`,
   `checkElement`, `startersBelow`, `cleanRc`/`rcBuild`/`rcAnchor`, readRebar IFC, schedule/IFC wiring.
+- **D120, cleanRc (FP14.detailcraft.119).** `cc_detail::rc_detail::clean_rc` (and `clean_rc_uid` with the caller's id
+  function) ports the file's `rc` cleaning: settings via `cleanSettings`, mesh sheet types via `cleanMeshTypes`,
+  elements through `cleanElement` with `uid(e.id, 'r')` and phase 1..999 (invalid element → refusal words through
+  `err_text`), loose bars through `cleanLoose(b, BARS)` with `uid(b.id, 'x')`, an auto `Ø<d>` bar name when no table
+  size matched and a dropped count; warnings (refusals and `rc.warn.loose-dropped`); null when the file keeps nothing
+  (no elements, no loose, no settings, no mesh types). `rc::loose::bar_of` is public and `table_sizes()` gives the
+  table's sizes for `cleanLoose`. 1 node-oracle test on `apps/detailcraft/detail/tests/data/clean_rc_oracle.json`
+  (two refusals, five elements with phases 2/0/1000, loose bars with a custom diameter and a duplicate default id, four
+  mesh types; the warnings equal the catalog's words; null, empty and only-settings files). Open: `rcBuild`/`rcAnchor`
+  (need `elementBars`/`checkElement`), readRebar IFC, schedule/IFC wiring.
 
 - **The PRO-cad1 style in every app (FP14.96).** Under PRO-cad1 (what the SerenityOS program starts with) a DWG or
   DXF opens for editing, with the layout's title bar, ribbon, options line and view bar, from every way in: a file

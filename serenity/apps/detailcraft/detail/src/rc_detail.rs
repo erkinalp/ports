@@ -1,9 +1,11 @@
-//! rc-detail.js (0.9 RC.1) adapter helpers that do not depend on rc/elements.js: `barOf` (bar table plus custom Ø sizes),
-//! `mergeInto` (deep merge), `cleanMeshTypes`, `rcLabels`, `mergeSchedule`, `meshTable`. `cleanRc`, `rcBuild`,
-//! `checkText`, `rcProblems`, `rcAnchor`, `roleText` and `looseGroups` wait for `rc/elements.js`.
+//! rc-detail.js (0.9 RC.1): the adapter helpers — `barOf` (bar table plus custom Ø sizes), `mergeInto` (deep merge),
+//! `cleanMeshTypes`, `cleanRc` (the file's `rc`: settings, cleaned elements with ids/phases, loose bars, mesh types,
+//! warnings), `rcLabels`, `mergeSchedule`, `meshTable`, `roleText`, `looseGroups`, `checkText`, `rcProblems`. `rcBuild`
+//! and `rcAnchor` wait for `elementBars`/`checkElement` in rc/elements.js.
 
 #![allow(clippy::indexing_slicing, clippy::arithmetic_side_effects, clippy::cast_possible_truncation, clippy::needless_range_loop)]
 
+use crate::i18n::{F, t};
 use crate::js::round;
 use crate::rc::mesh::clean_sheet_type;
 use crate::rebar;
@@ -343,6 +345,105 @@ pub fn check_text(c: &Value, t: &dyn Fn(&str, Option<&Value>) -> String) -> Stri
     let code = c.get("code").and_then(Value::as_str).unwrap_or("");
     t(&format!("rc.chk.{code}"), Some(&Value::Object(vars)))
 }
+/// `errText(r)`: the words of an element's refusal (`rc.err.<code>`).
+pub fn err_text(r: &Value) -> String {
+    let code = r.get("code").and_then(Value::as_str).unwrap_or("");
+    let key = format!("rc.err.{code}");
+    let vars: Vec<(String, F)> = r
+        .get("vars")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .map(|(k, v)| {
+            let f = match v {
+                Value::Number(n) => F::N(n.as_f64().unwrap_or(f64::NAN)),
+                Value::String(s) => F::S(s.clone()),
+                _ => F::S(crate::js::string_of(Some(v))),
+            };
+            (k.clone(), f)
+        })
+        .collect();
+    let pairs: Vec<(&str, F)> = vars.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
+    t(&key, &pairs)
+}
+
+/// The default `uid(id, p)` = `id || p + '1'`.
+fn uid_of(id: Option<&Value>, p: &str) -> String {
+    match id {
+        Some(v) if crate::js::truthy(Some(v)) => crate::js::string_of(Some(v)),
+        _ => format!("{p}1"),
+    }
+}
+
+/// `cleanRc(j, uid)`: the file's `rc` (untrusted) — settings, cleaned elements with ids and phases, loose bars (a bar
+/// without a table size named `Ø<d>`), mesh sheet types, warnings; null when there is nothing to keep.
+pub fn clean_rc(j: &Value) -> Value {
+    clean_rc_uid(j, &|id, p| uid_of(Some(id), p))
+}
+
+/// [`clean_rc`] with the caller's id function (the model's `uid`).
+pub fn clean_rc_uid(j: &Value, uid: &dyn Fn(&Value, &str) -> String) -> Value {
+    if !j.is_object() && !j.is_array() {
+        return Value::Null;
+    }
+    let mut out = serde_json::Map::new();
+    out.insert("settings".into(), crate::rc::elements::clean_settings(j.get("settings")));
+    let mut warnings: Vec<Value> = Vec::new();
+    let has_bar = |n: &str| !bar_of(n).is_null();
+    let mut elements: Vec<Value> = Vec::new();
+    for e in j.get("elements").and_then(Value::as_array).into_iter().flatten().take(MAX_ELEMENTS) {
+        let r = crate::rc::elements::clean_element(e, &has_bar);
+        if r.get("ok").and_then(Value::as_bool) != Some(true) {
+            warnings.push(Value::from(err_text(&r)));
+            continue;
+        }
+        let ph = crate::js::num(e.get("phase"));
+        let phase = if ph.is_finite() && ph.fract() == 0.0 && (1.0..=999.0).contains(&ph) { ph } else { 1.0 };
+        let mut rec = serde_json::Map::new();
+        rec.insert("id".into(), Value::from(uid(e.get("id").unwrap_or(&Value::Null), "r")));
+        rec.insert("phase".into(), json!(phase));
+        if let Some(o) = r.get("element").and_then(Value::as_object) {
+            for (k, v) in o {
+                rec.insert(k.clone(), v.clone());
+            }
+        }
+        elements.push(Value::Object(rec));
+    }
+    let sizes = crate::rc::loose::table_sizes();
+    let mut loose: Vec<Value> = Vec::new();
+    let mut dropped = 0usize;
+    for b in j.get("loose").and_then(Value::as_array).into_iter().flatten().take(MAX_LOOSE) {
+        let Some(mut c) = crate::rc::loose::clean_loose(b, &sizes) else {
+            dropped += 1;
+            continue;
+        };
+        if c.get("bar").is_none_or(Value::is_null) {
+            let db = c.get("db").and_then(Value::as_f64).unwrap_or(0.0);
+            c["bar"] = Value::from(format!("Ø{}", crate::js::num_to_string(round(db * 10.0) / 10.0)));
+        }
+        let mut rec = serde_json::Map::new();
+        rec.insert("id".into(), Value::from(uid(b.get("id").unwrap_or(&Value::Null), "x")));
+        if let Some(o) = c.as_object() {
+            for (k, v) in o {
+                rec.insert(k.clone(), v.clone());
+            }
+        }
+        loose.push(Value::Object(rec));
+    }
+    if dropped > 0 {
+        warnings.push(Value::from(t("rc.warn.loose-dropped", &[("n", F::N(dropped as f64))])));
+    }
+    let mt = clean_mesh_types(j.get("meshTypes"));
+    let keep = !elements.is_empty() || !loose.is_empty() || crate::js::truthy(j.get("settings")) || !mt.is_empty();
+    out.insert("elements".into(), Value::Array(elements));
+    out.insert("loose".into(), Value::Array(loose));
+    if !mt.is_empty() {
+        out.insert("meshTypes".into(), Value::Array(mt));
+    }
+    out.insert("warnings".into(), Value::Array(warnings));
+    if keep { Value::Object(out) } else { Value::Null }
+}
+
 /// `rcProblems(rb, labelOf)`: the checks the Problems panel shows (failures and anchor-unknown notes).
 pub fn rc_problems(rb: &Value, label_of: Option<&dyn Fn(&str) -> String>, t: &dyn Fn(&str, Option<&Value>) -> String) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
@@ -596,5 +697,64 @@ mod tests {
                   "source": { "kind": "check", "name": "detailcraft.rebar" }, "clause": "20.5" }
             ])
         );
+    }
+}
+
+#[cfg(test)]
+mod clean_tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn norm(v: &Value) -> Value {
+        match v {
+            Value::Number(n) => match n.as_f64() {
+                Some(f) if f.is_finite() && f.fract() == 0.0 && f.abs() < 1e15 => json!(f as i64),
+                _ => v.clone(),
+            },
+            Value::Array(a) => Value::Array(a.iter().map(norm).collect()),
+            Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), norm(x))).collect()),
+            _ => v.clone(),
+        }
+    }
+
+    #[test]
+    fn clean_rc_oracle() {
+        // oracle: node on app/rc-detail.js cleanRc (i18n not loaded there: the warnings are keys; here the catalog words)
+        let o: Value = serde_json::from_str(include_str!("../tests/data/clean_rc_oracle.json")).unwrap_or(Value::Null);
+        let j = json!({
+            "settings": { "code": "ec2", "fc": 35, "stock": 9000 },
+            "meshTypes": [{ "name": "M1", "dL": 6, "dC": 6, "pL": 200, "pC": 200 }, { "name": "M1", "dL": 8 }, { "name": "M2", "dL": 2 }, { "name": "", "dL": 6 }],
+            "elements": [
+                { "kind": "beam", "name": "B1", "a": [0, 0, 3000], "b": [4000, 0, 3000], "w": 300, "h": 600, "phase": 2, "id": "e1" },
+                { "kind": "footnote", "name": "X" },
+                { "kind": "beam", "a": [0, 0, 0], "b": [100, 0, 0] },
+                { "kind": "wall", "name": "W1", "a": [0, 0], "b": [5000, 0], "z0": 0, "z1": 3000, "phase": 0, "id": "w1" },
+                { "kind": "beam", "name": "B1", "a": [0, 0, 3000], "b": [4000, 0, 3000], "w": 300, "h": 600, "phase": 1000, "id": "" }
+            ],
+            "loose": [
+                { "id": "x1", "pts": [[0, 0, 0], [1000, 0, 0]], "db": 12.7, "rc": 50 },
+                { "id": "x2", "pts": [[0, 0, 0]] },
+                { "pts": [[0, 0, 0], [0, 800, 0]], "db": 19, "rc": 40, "bar": "#6", "host": { "guid": "G1", "cls": "IfcBeam", "name": "B9" } }
+            ]
+        });
+        let got = clean_rc(&j);
+        // the three warnings in the catalog's words
+        let w = got["warnings"].clone();
+        assert_eq!(
+            w,
+            json!([t("rc.err.kind", &[]), t("rc.err.short", &[("min", F::N(300.0))]), t("rc.warn.loose-dropped", &[("n", F::N(1.0))])])
+        );
+        let mut rest = got.clone();
+        rest["warnings"] = o["rc"]["warnings"].clone();
+        assert_eq!(norm(&rest), norm(&o["rc"]));
+        // the cleaned element and loose records keep their ids and phases: e1 phase 2, w1 phase 1 (0 → 1), r1 (empty id)
+        let ids: Vec<Value> = got["elements"].as_array().into_iter().flatten().map(|e| e["id"].clone()).collect();
+        assert_eq!(ids, vec![json!("e1"), json!("w1"), json!("r1")]);
+        assert_eq!(got["loose"][0]["id"], json!("x1"));
+        assert_eq!(got["loose"][0]["bar"], json!("#4"));
+        assert!(clean_rc(&Value::Null).is_null());
+
+        assert_eq!(norm(&clean_rc(&json!({}))), norm(&o["empty"]));
+        assert_eq!(norm(&clean_rc(&json!({ "settings": {} }))), norm(&o["onlySettings"]));
     }
 }
