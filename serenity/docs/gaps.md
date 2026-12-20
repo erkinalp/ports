@@ -3649,7 +3649,16 @@ baseline is listed here.
   joint axis feature test use it, as the JS assembly readers do (`/^f\d{1,16}$/`); note the part-level `re::feature_id`
   still allows 9 digits where part.js `ID` allows 16 — a remaining gap. Checked against the JS under Node by
   `tests/asm_grids_oracle.mjs` (6 FNV-1a hashes: consts, empty, valid 5 with a 10-digit feature, invalid 16, dup,
-  bounds); `read_assembly` test extended with a good and a bad grid; 1 test; 158 cc-part tests. Open:
+  bounds); `read_assembly` test extended with a good and a bad grid; 1 test; 158 cc-part tests. FP14.partcraft.79:
+  `cc_part::stackup` starts `stackup.js` with `LIMITS` (50 stacks / 100 links / 1e6 mm / 1e4 tol / 80 label / 60 name /
+  8 outputs), `SOURCES`, `unit`, `is_vector` and `read_stackups` (`readStackups`: per stack a direction or outputs, links
+  with nominal / up / lo / sign / sens / source / ref / dir / ang, output and stack specs with partial bounds and the
+  min > max refusal, ids `l\d{1,6}` / `o\d{1,6}` / `s\d{1,6}` or renumbered, `gap`, names cut and defaulted, instance
+  membership, at most 100 links / 8 outputs / 50 stacks); wired into `read_assembly` (`stackups` read; `grids` was still
+  in the verbatim list after `.78` and is now removed too, so a wholly invalid block leaves no key behind); checked
+  against the JS under Node by `tests/asm_stackups_oracle.mjs` (4 FNV-1a hashes: consts, unit, isVector, read with 5
+  cases); the `read_assembly` test now covers a good and a bad stack-up and the all-invalid blocks; 1 test; 159 cc-part
+  tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

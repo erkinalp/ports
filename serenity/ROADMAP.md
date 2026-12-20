@@ -838,6 +838,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.detailcraft.1: DetailCraft's 0.12.1 and 0.14.0 language additions (en + es-MX overlays over the
   frozen 0.5 catalogs, laid over at run time) and all 33 new English help topics are in; plan in
   `docs/forward-port-detailcraft-0.14.md`.
+- 2026-12-20 FP14.partcraft.79: stack-ups (`stackup::read_stackups`, unit, isVector, limits / sources from stackup.js) wired into read_assembly (grids un-verbatim fix); 1 test (159 cc-part tests) and 4 Node-oracle hashes (`tests/asm_stackups_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.78: grids of positions (`asm_place::read_grids` from asm-place.js) wired into read_assembly; `re::feature_id16` for assembly / mirror / grid plane feature ids; 1 test (158 cc-part tests) and 6 Node-oracle hashes (`tests/asm_grids_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.77: preserved blocks named views, motion spec, traces and pins (`named_views`, `motion_trace_read`, `asm_motion`) wired into read_assembly (savedViews cleaned, traces maxRef in seq; mirrors un-verbatim fix); 2 tests (157 cc-part tests) and 10 Node-oracle hashes (`tests/asm_preserved_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.76: mutable placement entry point (`asm::place_all_mut`) running the joint walk then placePatterns / placeMirrors / placeHoleSets with the copies' places written; 1 test (155 cc-part tests).

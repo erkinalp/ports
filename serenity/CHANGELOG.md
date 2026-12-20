@@ -4495,6 +4495,10 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Stack-ups** (FP14.partcraft.79): `cc_part::stackup` starts `stackup.js` with `read_stackups` (links, directions,
+  sources, tolerances, specs, ids and defaults), `unit`, `is_vector`, `LIMITS` and `SOURCES`; `read_assembly` reads
+  `stackups` and `grids` / `stackups` are no longer copied verbatim; compared with the JS under Node in 4 hashed cases
+  (`tests/asm_stackups_oracle.mjs`); 1 test.
 - **Grids of positions** (FP14.partcraft.78): `cc_part::asm_place::read_grids` ports `readGrids` from `asm-place.js` and
   `read_assembly` reads `grids` (out of the verbatim list); `re::feature_id16` makes the assembly, mirror and grid plane
   readers accept up to 16-digit feature ids as the JS does; compared with the JS under Node in 6 hashed cases

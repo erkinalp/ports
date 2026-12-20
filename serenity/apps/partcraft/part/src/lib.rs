@@ -120,6 +120,7 @@ pub mod sketch_text;
 pub mod sketch_tools;
 pub mod solver;
 pub mod spline;
+pub mod stackup;
 pub mod start_offset;
 pub mod stdparts;
 pub mod taper_mesh;
