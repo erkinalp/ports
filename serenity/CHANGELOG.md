@@ -4,6 +4,24 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 154
+
+- `FP14.modelcraft.154`: **Packing core** (0.7 RN.1; RENDER-SPEC § 6): `cc_m3d::pt_pack` ports the DOM-free core of
+  `render/pt-pack.js` — `Param`/`RecordTex`, `OPENPBR_DEFAULTS` + `record_from` (all parameter clamps and defaults,
+  string/number coercion, texture base/data/emit layers, the THIN/BASE/ROUGH/NORMAL/METAL/OPACITY/EMIT flags, layer,
+  scale, mapping, sharpness and normalStrength words), `finish_record` (modulatedEta, coat E_F, μt, Cauchy B),
+  `openpbr_record` (hex colours and the `thin_walled` alias), `emission_of` (glow/thin/sheet/L), `basis`,
+  `portals_from` (plane-grouped rectangles with JS-number keys, area sort, 16 cap), `build_lights` (point/spot/area/
+  disc lamps with colour, lumens, direction, size and IES profiles; TRI/TRI2 lights skipping zero area; the gradient
+  or map sky; the sun; pick shares; the light tree packed into ldat; IES grids; map and CDFs; portals; RN.6 light
+  groups and group words; meta words; the ldat layout and header words), `far_plane`, `invert4` and `set_camera`
+  (level camera, far plane + inverse projection, camera words, motion). Canonical-JSON JS-oracle test `pt_pack`
+  (recordFrom × 10 incl. clamps, strings and texture layers, finishRecord × 3, openpbrRecord × 4, emissionOf × 6,
+  portalsFrom × 3 pane sets, buildLights × 2 incl. every lamp kind, IES, triangle lights, portals, gradient and map
+  skies and groups; invert4/farPlane × 3; setCamera × 5 incl. two-point + motion + parallel + equirect + kept focus).
+  Passing. Open: the three.js geometry baker (`bakeTriangles`, `meshRecords`) and `packScene`/`appLightParts`/
+  `materialRecord`/`packBench` (need looks.js/materials.js/textures.js), then `pt-wgsl`.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 153
 
 - `FP14.modelcraft.153`: **Reference path tracer** (0.7 RN.1; RENDER-SPEC § 3): `cc_m3d::pt_ref` ports
