@@ -2368,6 +2368,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `geom2d.js` + `geom-vec.js` helpers (pointInPolygon/Ring, signedArea/ringArea, 2D/3D vector functions, affineMul) as one
   shared module instead of per-app copies. 1 node-oracle test. Open: switching DetailCraft callers to the shared module
   where they overlap.
+- **D109, number boxes over typed lengths (FP14.detailcraft.108, shared change).** `cc_cad::lencalc` carries the shared
+  `lencalc.js` evaluator (length marks, unit algebra, functions, names, errors) and `cc_detail::numtext` ports
+  `numtext.js` (`readNum`, `one`). 2 node-oracle tests. Open: DetailCraft panel number boxes and their `calc.err.*`
+  wording (catalog fallback policy applies).
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

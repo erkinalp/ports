@@ -4374,6 +4374,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   harness drive them. 6 tests port the JS test's massing and zoning sections.
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.108`: shared lencalc evaluator (cc-cad) and numtext readNum (cc-detail).
 - `FP14.detailcraft.107`: shared geometry helpers (geom2d + geom-vec) consolidated in the shared cc-cad-geom crate.
 - `FP14.detailcraft.106`: My objects object-picture engine: itemPlanBounds and plan strokes (line/circle/arc/poly with bulges).
 - `FP14.detailcraft.105`: Studio Live state-diff core: stateCore diff/apply/invert/touched/keyOf/get/idsOf/strip and canonical.

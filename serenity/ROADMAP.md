@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-20 FP14.detailcraft.108: Shared lencalc (cc-cad) + DetailCraft numtext number boxes; 2 tests.
 - 2026-12-20 FP14.detailcraft.107: Shared geom2d/geom-vec helpers consolidated in cc-cad-geom (shared change); 1 test.
 - 2026-12-20 FP14.detailcraft.106: DetailCraft My objects object-picture plan bounds/strokes; 1 test.
 - 2026-12-20 FP14.detailcraft.105: DetailCraft Studio Live state-diff core (diff/apply/invert/touched/keyOf/strip + canonical); 1 test.
