@@ -85,6 +85,7 @@ pub mod mep_oem;
 pub mod mep_pcf;
 pub mod mep_photometry;
 pub mod mep_pipes;
+pub mod mep_plant;
 pub mod mep_ports;
 pub mod mep_problems;
 pub mod mep_reroute;
