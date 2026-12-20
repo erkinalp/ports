@@ -81,6 +81,7 @@ pub mod pointcloud_info;
 pub mod pointcloud_load;
 pub mod pointcloud_scan;
 pub mod rail;
+pub mod rail_checks;
 pub mod rail_clearance;
 pub mod rail_standard;
 pub mod point_create;

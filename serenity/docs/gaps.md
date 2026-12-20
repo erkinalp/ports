@@ -3987,6 +3987,21 @@ baseline is listed here.
   alignment's railway transitions `pi.tr` and applied cant `pi.cant`, which the Rust alignment model does not carry
   yet), the rail-clearance `sweep` / `check` / `clearanceSceneItems` / `otherTrackObstacles`, `rail-checks.js`,
   `rail-turnouts.js`, `rail-ui.js`.
+- **Railway track geometry checks (FP14.civilcraft.127).** New `cc_civil::rail_checks` is rail-checks.js: `check_limits(units)`
+  (`CHECK_LIMITS`, the placeholders for metres / feet), `curvature_at(al, sta)` (the signed 1/R: 0 on a straight,
+  ±1/R on an arc; the 0.5 Rust alignment has no spirals), `track_checks(al, prof, rail, speed, units, id, name, plan)`
+  (`trackChecks`: the rail limits over the check placeholders; the curvature records; the least horizontal radius
+  `rail.horiz.radius`; each arc's length against the line-speed need (v × elementTime) `rail.horiz.arc`; the straight
+  between two curves `rail.horiz.straight`; the rate of change of cant deficiency over each transition
+  `rail.cant.defrate`; the profile's grades in mm/m `rail.vert.grade`; each vertical curve's radius `L / |g2 − g1|`
+  against `vRadius·V²` `rail.vert.radius`, its length `rail.vert.length`, and the note `rail.vert.ontransition` when a
+  cant ramp lies under it; the note `rail.vert.none` with no usable profile and the early answer; the `vertical` /
+  `elements` / `grades` rows; the empty answer when the alignment is broken or the rail is off; every warning in the
+  Problems shape with the rounded vars and limit / value / unit). 3 tests (`apps/civilcraft/civil/tests/rail_checks.rs`,
+  against the reference JS imported in Node: the track checks on an R 60 curve with 120 mm of cant, a 120 m crest
+  vertical curve and 120 km/h — arc, grades, vertical curve and the cant ramp note, texts included; curvature and the
+  limits table; the refusals, the no-profile note, no-speed and the rail limits override). Open: rail-clearance
+  `sweep` / `check` / `clearanceSceneItems` / `otherTrackObstacles`, `rail-turnouts.js`, `rail-ui.js`.
 - **Railway cant plan (FP14.civilcraft.126).** The alignment model keeps a PI's railway transition (`tr`: one of
   `TRANSITIONS`, through `trOf`, default `clothoid`) and its applied cant (`cant`, mm; `Pi::j` writes each only when
   non-default, `read_pi` reads them), and `Alignment::curves()` returns the circular arcs' curve records (`CurveRec`:
