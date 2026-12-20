@@ -83,6 +83,7 @@ pub mod nest;
 pub mod paper;
 pub mod pdf;
 pub mod plantsteel;
+pub mod plate_bim;
 pub mod plate_fem;
 pub mod plate_mesh;
 pub mod plate_model;

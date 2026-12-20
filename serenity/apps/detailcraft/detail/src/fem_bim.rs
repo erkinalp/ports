@@ -235,3 +235,21 @@ pub fn resolve_area_loads(fem: &Value, loads: &Value) -> Value {
     out.insert("area".into(), json!(areas));
     Value::Object(out)
 }
+
+/// `slabsAndWalls(raw, elements, opts)` (bim.js): mesh slabs/walls into the raw frame (`addPlates`), clean the frame and
+/// convert it to a FEM model.
+pub fn slabs_and_walls(raw: &Value, elements: &Value, opts: &Value) -> Result<Value, Value> {
+    let mut r = raw.clone();
+    let made = crate::plate_bim::add_plates(&mut r, elements, opts);
+    let clean = crate::frame_model::clean_frame(&r)?;
+    let frame = clean.get("model").cloned().unwrap_or(clean);
+    let conv = from_frame(&frame);
+    let mut ids = Map::new();
+    for (k, v) in &conv.ids {
+        ids.insert(k.clone(), json!(v));
+    }
+    Ok(json!({
+        "frame": frame, "fem": conv.model, "ids": Value::Object(ids),
+        "warnings": conv.warnings, "skipped": made["skipped"], "quality": made["quality"]
+    }))
+}

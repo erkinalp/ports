@@ -2299,6 +2299,11 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   refusals) and `time_history` (modal exact SDOF or direct Newmark/Rayleigh, series, peaks, drifts with times/nodes,
   ends max/min, damping, modes/cum, warnings). 1 node-oracle test on a two-column portal (response spectrum invariants/
   base shear/disp/ends/drifts, refusals; 5-step modal and direct time histories). Open: `slabsAndWalls`, DYN/UI wiring.
+- **D90, app/frame plate-bim + slabsAndWalls (FP14.detailcraft.89).** `cc_detail::plate_bim` ports
+  `app/frame/plate-bim.js`: `add_plates` (concrete material default, slab/wall mesh through `plate_mesh`, unique ids,
+  `from` tagging, rollback on errors and `MESH_LIMIT`, warnings and quality) and `floor_load_cases` (floor pressure to
+  area loads on `slab-*` plates). `cc_detail::fem_bim::slabs_and_walls` runs addPlates → `clean_frame` → `from_frame`.
+  1 node-oracle test. All modules of `app/fem/` are now ported. Open: plate result/UI panels and `plate-draw`.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
