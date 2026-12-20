@@ -4,6 +4,19 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 157
+
+- `FP14.modelcraft.157`: **Material library** (`render/materials.js`, 0.5 RC.11/RC.7, 0.7 MT.1/MT.6, 0.14 MW.521):
+  `cc_m3d::materials` — `CATEGORIES`, `MATERIALS` (35 entries: 30 textured `TexSpec` entries with kind/colour/mortar/
+  real size/seed and kind options, two glasses, gem-diamond with index 2.417 and Abbe 55, two metals; rough/metal/
+  glass/bump), `material`/`is_material_id`, the open file's node materials (`set_document_materials` skipping library
+  ids and keeping an empty id as the JS Map does, `document_materials`, `on_materials_changed`/`off_materials_changed`,
+  `material_layers` returning `MaterialLayers` with base/data/emit, size, flags, mapping, sharpness and normal
+  strength), decals (`set_document_decals`/`document_decals`) and `planar_uv`/`planar_uvs`. Canonical-JSON JS-oracle
+  test `materials` (table fields and every texture spec, library lookup, document entries/listeners/layers/decals and
+  the planar UV cases incl. the NaN zero normal). Passing (1/1). Open: `textures.js`, `looks.js`,
+  `materialRecord`/`libLayer`/`appLightParts`/`packScene`.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 156
 
 - `FP14.modelcraft.156`: **Earcut circular-hole oracle** (`app/earcut.js`, 0.7 MD.1): the `cc_m3d` earcut oracle test

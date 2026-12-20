@@ -61,6 +61,7 @@ pub mod json;
 pub mod lencalc;
 pub mod loopcut;
 pub mod lumber_sizes;
+pub mod materials;
 pub mod mesh;
 pub mod mesh_bake;
 pub mod mesh_curve;
