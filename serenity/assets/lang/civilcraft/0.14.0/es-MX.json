@@ -7598,5 +7598,8 @@
  "in.undo.set": "Fijar sumidero",
  "in.undo.remove": "Quitar sumidero",
  "in.undo.to": "Fijar destino del excedente",
- "in.undo.limit": "Fijar límite de extensión"
+ "in.undo.limit": "Fijar límite de extensión",
+ "cp.err.none": "No hay nada que colocar.",
+ "cp.undo.one": "Crear punto de diseño {n}",
+ "cp.undo.many": "Crear {count} puntos de diseño desde {n}"
 }

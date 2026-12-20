@@ -3779,6 +3779,18 @@ baseline is listed here.
   (`apps/civilcraft/civil/tests/pointcloud.rs`: sniffing, cards, columns, colours and names, the four colourings and
   their fallbacks, the modes, slices, points, screen picking, summary and numbers). Open: `pointcloud.js`'s parsers and
   loaders (LAS / LAZ / PLY / PCD / PTX / text), `e57.js`, `point-table.js`, `visible_table`, `point-create.js`, the UI.
+- **Create points from survey arithmetic (FP14.civilcraft.112).** New `cc_civil::point_create` ports point-create.js:
+  `PARALLEL` / `TANGENT` / `MAX_ROWS`, `polar`, `turned` (right unless `left`), `bearing_bearing` (parallel under 1e-9,
+  the signed a / b), `distance_distance` (left / right answers, one with `tangent`, same / apart / inside), 
+  `bearing_distance` (nearer first, `tangent`, `miss`), `slope_z`, `station_offset_point` (station-offset.js `pointAt`
+  over the alignment: ok / line / number / range, the offset perpendicular to the tangent), `at_interval` (stations
+  from + k × step without a running sum, the last at to exactly, `zAt`, the count cap 5000), `between` (count equal
+  parts or spacing from a with the short gap at b; z interpolated when both have one; same / step / short / count /
+  many), `number_for` (consecutive numbers from `next_number`, skipping names in use) and `add_points` (each row
+  checked by `check_design_point`, all appended in ONE undo step; the single / many undo labels or the caller's).
+  es-MX catalog: the authored translations of `cp.err.none`, `cp.undo.one` and `cp.undo.many` (the 0.14.0 es-MX draft
+  has no `cp.*` keys at all). 1 more test (`apps/civilcraft/civil/tests/point_create.rs`). Open: `visible_table` (needs
+  PointTable), `point-table.js`, `pointcloud.js`'s parsers and loaders, `e57.js`, `point-create-ui.js`, their UI.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
