@@ -2372,6 +2372,9 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `lencalc.js` evaluator (length marks, unit algebra, functions, names, errors) and `cc_detail::numtext` ports
   `numtext.js` (`readNum`, `one`). 2 node-oracle tests. Open: DetailCraft panel number boxes and their `calc.err.*`
   wording (catalog fallback policy applies).
+- **D110, DetailCraft switched to shared geom2d (FP14.detailcraft.109, shared change).** `clash::in_poly`,
+  `drawings::in_poly`, `plate_shape::in_polygon` → `cc_cad_geom::geom2d::point_in_ring`; `sections::shoelace` →
+  `ring_area`. `lasso_core::point_in_poly` (Pt) and `plate_shape::loop_area` (arc-correct) stay as they are.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

@@ -360,13 +360,7 @@ pub fn bbox(lp: &[[f64; 2]]) -> BBox {
 }
 /// `shoelace(loop)` (signed area, CCW positive).
 pub fn shoelace(lp: &[[f64; 2]]) -> f64 {
-    let n = lp.len();
-    let mut s = 0.0;
-    for i in 0..n {
-        let (Some(&[x1, y1]), Some(&[x2, y2])) = (lp.get(i), lp.get((i + 1) % n)) else { continue };
-        s += x1 * y2 - x2 * y1;
-    }
-    s / 2.0
+    cc_cad_geom::geom2d::ring_area(lp)
 }
 /// `loopLength(loop)` (perimeter, closed).
 pub fn loop_length(lp: &[[f64; 2]]) -> f64 {

@@ -124,19 +124,7 @@ pub fn obb_overlap(a: &Obb, b: &Obb, tol: f64) -> bool {
 }
 
 fn in_poly(p: [f64; 2], lp: &[[f64; 2]]) -> bool {
-    let mut inside = false;
-    let n = lp.len();
-    let mut j = n.wrapping_sub(1);
-    for i in 0..n {
-        if let (Some(a), Some(b)) = (lp.get(i), lp.get(j))
-            && (a[1] > p[1]) != (b[1] > p[1])
-            && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1]) + a[0]
-        {
-            inside = !inside;
-        }
-        j = i;
-    }
-    inside
+    cc_cad_geom::geom2d::point_in_ring(p[0], p[1], lp)
 }
 fn edge_dist(p: [f64; 2], lp: &[[f64; 2]]) -> f64 {
     let mut best = f64::INFINITY;
