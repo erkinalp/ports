@@ -4,6 +4,21 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 164
+
+- `FP14.modelcraft.164`: **Settings cleaning, scene presets, engine helpers and keep-copy** (`render/looks.js` part 2,
+  `render/engines.js` helpers, `render/keep-copy.js`): `cc_m3d::looks` adds `clean_settings` (every DEFAULTS field with
+  clamps, rounding, nearest camera stops and string control-character stripping; engineOpts 8×24 scalar map; mix and
+  post through `pt_mix::clean_mix`/`pt_post::clean_post`; fog/volume/adaptive; `keepCopy`; `mixPresets` ≤ 20; IES
+  ≤ 32 profiles; sun with the February day clamp; looks ≤ 512; disp ≤ 512 with `own:` rounding), `SCENE_KEYS`,
+  `night_sun`, `apply_scene`, `scene_of`, `view_hints` and `default_scene`. `cc_m3d::engines` ports the pure helpers
+  (BUILTIN, ENGINE_KINDS, WHERES, FIELD_TYPES, ENGINE_KEY, GPL_PROGRAMS, is_gpl_engine, clean_engine_id, engine_for,
+  mode_for). `cc_m3d::keep_copy` ports WHEN, SECS_MIN/MAX/DEFAULT and `clean_keep`. JS-oracle test `looks_scenes`
+  compares DEFAULTS, cleanSettings on none/empty/full/untrusted/sun-overflow inputs, cleanKeep, nightSun, applyScene,
+  sceneOf, viewHints, defaultScene and the engine helpers. Passing (1/1). Open: engine registry
+  (`validateEngine`/`cleanEngineOpts`/`createRegistry`), the keep-copy keeper scheduler, the EXR writer (`exr/exr.js`),
+  `pt-wgsl.js`, USD/ACIS/IFC/3DM/raster, nodes/flow/compute/factory/plc/twin, live/XR/animation.
+
 ## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 163
 
 - `FP14.modelcraft.163`: **Reference tracer media + caustic integration** (`render/pt-ref.js` over `packScene`): fixed
