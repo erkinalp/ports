@@ -110,6 +110,7 @@ pub mod seismic_asce7;
 pub mod shop;
 pub mod spectrum_asce7;
 pub mod stair;
+pub mod steelstair;
 pub mod state;
 pub mod store;
 pub mod supply;
