@@ -4,6 +4,22 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 120
+
+- `FP14.modelcraft.120`: **Mesh paint and sculpt** (0.14 MW.140, 0.7 MD.7): `cc_m3d::mesh_sculpt` ports
+  `mesh/sculpt.js` — `BRUSHES`, `mirror_centers` (X/Y/Z mirror, 5 % plane rule), `falloff`, `Target` (nearest surface
+  point for Attract), `Sculptor` (neighbour lists, triangle tree with slack, vertex normals, `hit` Möller–Trumbore,
+  `near` stamped vertex search, `grab_start`, `dab` for draw/clay/smooth/grab/inflate/crease/pinch/flatten/mask/drag/
+  spike/attract/shrink/bubble/color, dynamic `detail` with `split_edge` corner layers, `reduce` with `collapse_plan`
+  link/ flip checks, `mask_all`/`mask_invert`). `cc_m3d::mesh_paint` ports `mesh/paint.js` — `MODES`/`EDGES`/`WHITE`,
+  `srgb_to_linear`/`linear_to_srgb`/`hex_to_color`/`color_to_hex`, `corner_color`, `paint_from_linear` (io/ply.js),
+  `stand_in`, the `Painter` (`hit`, `refresh`, `stroke_start`, `fill`, `dab` paint/blend/erase/smooth over soft/even/hard
+  edges with X mirror and the per-stroke cover map, `pick`, `claim`) and `color_view`. JS-oracle test
+  `mesh_sculpt_paint` (2 tests: every sculpt brush on a cube with positions/area/volume/masks/colors, grab, attract,
+  mirror, masks, splitEdge single and twin, detail, reduce on an icosphere; paint conversions, fill, all dab modes,
+  cover, mirror, standIn/claim, colorView). Passing. Open: the sculpt/paint tools, picker/camera/lasso, UV, mesh
+  curves, divide, shading, remesh, inflate, bake-maps.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 119
 
 - `FP14.modelcraft.119`: **Modifier apply and evaluate** (0.7 MD.3): `cc_m3d::mesh_modifiers` gains `apply_mod` for all

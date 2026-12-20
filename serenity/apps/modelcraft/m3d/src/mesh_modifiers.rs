@@ -1794,59 +1794,59 @@ pub fn make_lattice(mesh: &Mesh, res: [f64; 3], pad: f64) -> Result<(Mesh, Cage)
     let mut pts: Vec<[f64; 3]> = Vec::new();
     let mut ids: std::collections::BTreeMap<String, i32> = std::collections::BTreeMap::new();
     let mut at: HashMap<String, i32> = HashMap::new();
-    let P = |i: usize,
-             j: usize,
-             k: usize,
-             pts: &mut Vec<[f64; 3]>,
-             ids: &mut std::collections::BTreeMap<String, i32>,
-             at: &mut HashMap<String, i32>|
+    let p_of = |i: usize,
+                j: usize,
+                k: usize,
+                pts: &mut Vec<[f64; 3]>,
+                ids: &mut std::collections::BTreeMap<String, i32>,
+                at: &mut HashMap<String, i32>|
      -> i32 { cage_point(i, j, k, &grid, min, max, pts, ids, at) };
     let mut faces: Vec<Vec<i32>> = Vec::new();
     for j in 0..ny - 1 {
         for k in 0..nz - 1 {
             faces.push(vec![
-                P(0, j, k, &mut pts, &mut ids, &mut at),
-                P(0, j, k + 1, &mut pts, &mut ids, &mut at),
-                P(0, j + 1, k + 1, &mut pts, &mut ids, &mut at),
-                P(0, j + 1, k, &mut pts, &mut ids, &mut at),
+                p_of(0, j, k, &mut pts, &mut ids, &mut at),
+                p_of(0, j, k + 1, &mut pts, &mut ids, &mut at),
+                p_of(0, j + 1, k + 1, &mut pts, &mut ids, &mut at),
+                p_of(0, j + 1, k, &mut pts, &mut ids, &mut at),
             ]);
             faces.push(vec![
-                P(nx - 1, j, k, &mut pts, &mut ids, &mut at),
-                P(nx - 1, j + 1, k, &mut pts, &mut ids, &mut at),
-                P(nx - 1, j + 1, k + 1, &mut pts, &mut ids, &mut at),
-                P(nx - 1, j, k + 1, &mut pts, &mut ids, &mut at),
+                p_of(nx - 1, j, k, &mut pts, &mut ids, &mut at),
+                p_of(nx - 1, j + 1, k, &mut pts, &mut ids, &mut at),
+                p_of(nx - 1, j + 1, k + 1, &mut pts, &mut ids, &mut at),
+                p_of(nx - 1, j, k + 1, &mut pts, &mut ids, &mut at),
             ]);
         }
     }
     for i in 0..nx - 1 {
         for k in 0..nz - 1 {
             faces.push(vec![
-                P(i, 0, k, &mut pts, &mut ids, &mut at),
-                P(i + 1, 0, k, &mut pts, &mut ids, &mut at),
-                P(i + 1, 0, k + 1, &mut pts, &mut ids, &mut at),
-                P(i, 0, k + 1, &mut pts, &mut ids, &mut at),
+                p_of(i, 0, k, &mut pts, &mut ids, &mut at),
+                p_of(i + 1, 0, k, &mut pts, &mut ids, &mut at),
+                p_of(i + 1, 0, k + 1, &mut pts, &mut ids, &mut at),
+                p_of(i, 0, k + 1, &mut pts, &mut ids, &mut at),
             ]);
             faces.push(vec![
-                P(i, ny - 1, k, &mut pts, &mut ids, &mut at),
-                P(i, ny - 1, k + 1, &mut pts, &mut ids, &mut at),
-                P(i + 1, ny - 1, k + 1, &mut pts, &mut ids, &mut at),
-                P(i + 1, ny - 1, k, &mut pts, &mut ids, &mut at),
+                p_of(i, ny - 1, k, &mut pts, &mut ids, &mut at),
+                p_of(i, ny - 1, k + 1, &mut pts, &mut ids, &mut at),
+                p_of(i + 1, ny - 1, k + 1, &mut pts, &mut ids, &mut at),
+                p_of(i + 1, ny - 1, k, &mut pts, &mut ids, &mut at),
             ]);
         }
     }
     for i in 0..nx - 1 {
         for j in 0..ny - 1 {
             faces.push(vec![
-                P(i, j, 0, &mut pts, &mut ids, &mut at),
-                P(i, j + 1, 0, &mut pts, &mut ids, &mut at),
-                P(i + 1, j + 1, 0, &mut pts, &mut ids, &mut at),
-                P(i + 1, j, 0, &mut pts, &mut ids, &mut at),
+                p_of(i, j, 0, &mut pts, &mut ids, &mut at),
+                p_of(i, j + 1, 0, &mut pts, &mut ids, &mut at),
+                p_of(i + 1, j + 1, 0, &mut pts, &mut ids, &mut at),
+                p_of(i + 1, j, 0, &mut pts, &mut ids, &mut at),
             ]);
             faces.push(vec![
-                P(i, j, nz - 1, &mut pts, &mut ids, &mut at),
-                P(i + 1, j, nz - 1, &mut pts, &mut ids, &mut at),
-                P(i + 1, j + 1, nz - 1, &mut pts, &mut ids, &mut at),
-                P(i, j + 1, nz - 1, &mut pts, &mut ids, &mut at),
+                p_of(i, j, nz - 1, &mut pts, &mut ids, &mut at),
+                p_of(i + 1, j, nz - 1, &mut pts, &mut ids, &mut at),
+                p_of(i + 1, j + 1, nz - 1, &mut pts, &mut ids, &mut at),
+                p_of(i, j + 1, nz - 1, &mut pts, &mut ids, &mut at),
             ]);
         }
     }
