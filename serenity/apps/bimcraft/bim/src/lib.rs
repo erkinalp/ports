@@ -38,6 +38,7 @@ pub mod arch_guides;
 pub mod arch_planting;
 pub mod arch_profiles;
 pub mod arch_rooms;
+pub mod arch_symbol_sets;
 pub mod arch_sweeps;
 pub mod bcf;
 pub mod carbon;
