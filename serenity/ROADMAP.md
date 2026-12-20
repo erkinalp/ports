@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-20 FP14.detailcraft.124: DetailCraft RC element checks (checkElement: laps/anchorage/set-out/lap-plan issues, beam/column/slab/wall checks in ACI and EC2, mesh layers and minimum steel) and startersBelow; 1 oracle test (8 elements × ACI/EC2 + starters).
 - 2026-12-20 FP14.detailcraft.122: DetailCraft USD geometry reading (transforms, valueAt, meshes, built-in shapes, units/up axis), SDF layer model (type table, paths, layer/field edits, variants) and the USDA text writer; 5 oracle tests.
 - 2026-12-20 FP14.detailcraft.121: DetailCraft RC element bars (elementBars/panelBars: beams, columns, slabs, walls with laps, anchors, mesh layers, trims, edge U-bars); 1 oracle test (8 elements).
 - 2026-12-20 FP14.detailcraft.123: DetailCraft USD foundation (cc-usd messages/util/lz4/intcode: messages, limits, half floats, byte reader/writer, LZ4, integer coding); 3 oracle tests.

@@ -2465,6 +2465,18 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `truthy` call fix, the `usd_usda` compile errors (field lookup, specifier type, oracle path), `pub mod usd_usda`, and
   the test comparisons normalised (whole floats against oracle integers; two `valueAt` null-time expectations corrected
   to the JS result `prop.value`). Open: the USD readers and stage/scene/build/mcp modules, the USD UI.
+- **D124, RC element checks (FP14.detailcraft.124).** `cc_detail::rc::elements::{check_element, starters_below}` port
+  `checkElement` and `startersBelow`: laps (`lap-size` for bars over 36 mm, the lap length check), refused set-out rules
+  (`setout-*` with the zone/role vars), lap-plan issues, anchorage per support (`anchor`, `anchor-hook`,
+  `anchor-unknown`, `hook-room`); beams (cover per code, clear spacing, stirrup spacing by rule or typed, As,min,
+  As,max under EC2, skin bars over 900 mm, tail note); columns (cover, rho limits, bar count, clear spacing, tie
+  spacing by rule, tie size, end zones, crossties over 150 mm, the base lap from `startersBelow` or the
+  `lap-base-none` note); slabs and walls (per-layer cover/clear/spacing under ACI 318-19 and EN 1992, trim notes, mesh
+  layer cover/edge/lap/dropped/many, replaced layers, invalid meshes, minimum steel per direction with meshes counted
+  by their wires, the one-face `layers` note, the edge note). `Ctx` gains `footings`. 1 node-oracle test on
+  `apps/detailcraft/detail/tests/data/check_element_oracle.json`: the 8-element scene plus the column `c0` below `c3`
+  and the footing `f1` under `c1`, the whole check lists compared for both ACI and EC2, and the three starters results
+  (footing 600, none, column 775). Open: `rcBuild` (the model adapter over these), readRebar IFC, schedule/IFC wiring.
 - **D121, RC bodies and anchors (FP14.detailcraft.120).** `cc_detail::rc::elements::body_of` ports `bodyOf` (the beam
   box from its frame, the column box from its rotated frame, the slab/wall panel box with the openings in panel
   coordinates) and `cc_detail::rc_detail::rc_anchor` ports `rcAnchor` (a loose bar's middle point; the centre of an

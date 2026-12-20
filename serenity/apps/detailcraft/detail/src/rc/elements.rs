@@ -3,7 +3,7 @@
 //! 0.14 set-out rules, lap plans and mesh layers) and the placing helpers (`layout`, `stations`, `stationsByRule`,
 //! `trueSpacing`, `pieces`, `codeOpts`, `beamFrame`, `columnFrame`, `panelFrame`, `aciCover`, `bodyOf`) and the bar
 //! placement (`elementBars`, `panelBars`: beams, columns, slabs and walls with laps, anchors, mesh layers, trims and
-//! edge U-bars); `checkElement` and `startersBelow` follow.
+//! edge U-bars) and the check list (`checkElement`, `startersBelow`: laps, anchorage, cover, spacing, steel, ties).
 
 #![allow(
     clippy::indexing_slicing,
@@ -15,6 +15,7 @@
 )]
 
 use crate::js::{cos, hypot3, max, min, num, round, sin, slice16, trim};
+use crate::rc::anchorage::{ACI, EC2};
 use serde_json::{Map, Value, json};
 
 /// `KINDS`.
@@ -829,6 +830,7 @@ pub fn body_of(el: &Value) -> Value {
 pub struct Ctx<'a> {
     pub settings: &'a Value,
     pub elements: &'a [Value],
+    pub footings: &'a [Value],
 }
 
 fn istr(v: f64) -> String {
@@ -1645,6 +1647,633 @@ fn panel_bars(
     info.insert("frame".into(), f);
 }
 
+// ---- checkElement / startersBelow: the element's checks ----
+
+fn num_or_null(v: f64) -> Value {
+    if v.is_finite() { json!(r1x(v)) } else { Value::Null }
+}
+
+fn mkc(id: &str, code: &str, clause: &str, demand: f64, capacity: f64, op: &str, unit: &str, vars: Value) -> Value {
+    let ok = if op == "<=" { demand <= capacity + 1e-6 } else { demand >= capacity - 1e-6 };
+    json!({
+        "id": id, "code": code, "clause": clause, "status": if ok { "ok" } else { "fail" }, "severity": "warning",
+        "req": { "op": op, "value": num_or_null(capacity), "unit": unit },
+        "found": { "value": num_or_null(demand), "unit": unit },
+        "vars": vars
+    })
+}
+
+fn bnote(id: &str, code: &str, clause: &str, vars: Value) -> Value {
+    json!({ "id": id, "code": code, "clause": clause, "status": "note", "severity": "note", "vars": vars })
+}
+
+/// A bar of the table or a custom `Ø<d>` size; the table's first bar when a cleaned element names an unknown one.
+fn bof(name: &str) -> crate::rebar::Bar {
+    crate::rc::loose::bar_of(name).unwrap_or_else(|| crate::rebar::bars().first().cloned().unwrap_or_else(|| crate::rebar::Bar::default()))
+}
+
+/// What laps a column's bars at its base: the starters of a footing of the model under it, or the column below spliced up.
+pub fn starters_below(el: &Value, ctx: &Ctx) -> Value {
+    let z0 = fv(el, "z0");
+    for f in ctx.footings {
+        let starters = &f["starters"];
+        if !crate::js::truthy(starters.get("on")) || (fv(f, "top") - z0).abs() > 1.0 {
+            continue;
+        }
+        let r = {
+            let rot = f.get("rotation").and_then(Value::as_f64).unwrap_or(0.0);
+            (if rot == 0.0 || rot.is_nan() { 0.0 } else { rot }) * std::f64::consts::PI / 180.0
+        };
+        let (dx, dy) = (fv(el, "x") - fv(f, "x"), fv(el, "y") - fv(f, "y"));
+        let lx = cos(r) * dx + sin(r) * dy;
+        let ly = -sin(r) * dx + cos(r) * dy;
+        if lx.abs() <= fv(f, "L") / 2.0 && ly.abs() <= fv(f, "B") / 2.0 {
+            return json!({ "from": "footing", "id": f.get("id").cloned().unwrap_or(Value::Null), "bar": starters["bar"], "provided": starters["projection"] });
+        }
+    }
+    let compression = ctx.settings.get("colLap").and_then(Value::as_str) == Some("compression");
+    for c in ctx.elements {
+        if c.get("kind").and_then(Value::as_str) != Some("column")
+            || std::ptr::eq(c, el)
+            || c.get("top").and_then(Value::as_str) != Some("splice")
+            || (fv(c, "z1") - z0).abs() > 1.0
+            || crate::js::hypot(fv(c, "x") - fv(el, "x"), fv(c, "y") - fv(el, "y")) > min(fv(el, "w"), fv(el, "d")) / 2.0
+        {
+            continue;
+        }
+        let bar_name = c["long"]["bar"].as_str().unwrap_or("");
+        let lap_el = fv(c, "lap");
+        let lap_use = if lap_el > 0.0 {
+            lap_el
+        } else {
+            let mut o = code_opts(
+                ctx.settings,
+                Some(&json!({ "cover": fv(c, "cover"), "clear": 50.0, "confined": true, "compression": compression })),
+            );
+            o["lapPct"] = json!(100);
+            crate::rc::anchorage::round_up(fv(&crate::rc::anchorage::lap(bof(bar_name).db, &o), "value"), 25.0)
+        };
+        return json!({ "from": "column", "id": c.get("id").cloned().unwrap_or(Value::Null), "bar": c["long"]["bar"], "provided": lap_use });
+    }
+    Value::Null
+}
+
+/// `checkElement(el, res, ctx)`: cover, spacing, steel, laps and anchorage of an element, as the check list the app words.
+pub fn check_element(el: &Value, res: &Value, ctx: &Ctx) -> Vec<Value> {
+    let s = ctx.settings;
+    let aci = s.get("code").and_then(Value::as_str).unwrap_or("aci") != "ec2";
+    let exposure = s.get("exposure").and_then(Value::as_str).unwrap_or("interior");
+    let mut out: Vec<Value> = Vec::new();
+    if el.get("bars").and_then(Value::as_str) == Some("imported") {
+        return vec![bnote("imported", "imported", "", json!({}))];
+    }
+    let cl = |a: &str, e: &str| -> String { if aci { format!("{ACI} {a}") } else { format!("{EC2} {e}") } };
+    let aci_clause = format!("{ACI} Table 20.5.1.3.1");
+    let ec2_clause = format!("{EC2} 4.4.1.2 Table 4.2");
+    let info = res.get("info").cloned().unwrap_or(json!({}));
+    let kind = el.get("kind").and_then(Value::as_str).unwrap_or("");
+    // laps and anchorage, every code
+    for (i, l) in res.get("laps").and_then(Value::as_array).into_iter().flatten().enumerate() {
+        let role = l["role"].as_str().unwrap_or("");
+        let id = format!("lap:{role}:{i}");
+        if crate::js::truthy(l.get("noLap")) && aci {
+            out.push(json!({ "id": format!("{id}:size"), "code": "lap-size", "clause": format!("{ACI} 25.5.1.1"), "status": "fail", "severity": "error", "vars": { "bar": l["bar"], "role": role } }));
+        }
+        out.push(mkc(
+            &id,
+            "lap",
+            l["clause"].as_str().unwrap_or(""),
+            fv(l, "provided"),
+            fv(l, "req"),
+            ">=",
+            "mm",
+            json!({ "role": role, "bar": l["bar"], "at": l["at"], "kind": l["kind"], "auto": if crate::js::truthy(l.get("auto")) { 1 } else { 0 } }),
+        ));
+    }
+    for (i, q) in info.get("setIssues").and_then(Value::as_array).into_iter().flatten().enumerate() {
+        let wh = q["where"].as_str().unwrap_or("");
+        let mut vars = Map::new();
+        vars.insert("role".into(), json!(""));
+        vars.insert("zone".into(), json!(""));
+        if wh == "ends" || wh == "middle" {
+            vars.insert("zone".into(), json!(wh));
+        } else {
+            vars.insert("role".into(), json!(wh));
+        }
+        if let Some(o) = q.get("vars").and_then(Value::as_object) {
+            for (k, v) in o {
+                vars.insert(k.clone(), v.clone());
+            }
+        }
+        out.push(json!({ "id": format!("setout:{wh}:{i}"), "code": format!("setout-{}", q["code"].as_str().unwrap_or("")), "clause": "", "status": "fail", "severity": "warning", "vars": Value::Object(vars) }));
+    }
+    for (i, q) in res.get("lapIssues").and_then(Value::as_array).into_iter().flatten().enumerate() {
+        out.push(json!({
+            "id": format!("lapplan:{}:{}:{}", q["code"].as_str().unwrap_or(""), q["role"].as_str().unwrap_or(""), i), "code": q["code"], "clause": "", "status": "fail", "severity": "warning",
+            "vars": { "role": q["role"], "at": q["at"], "zfrom": q["from"], "zto": q["to"], "len": q["len"], "stock": q["stock"] }
+        }));
+    }
+    for a in res.get("anchors").and_then(Value::as_array).into_iter().flatten() {
+        let id = format!("anchor:{}:{}", a["role"].as_str().unwrap_or(""), a["end"]);
+        if a["provided"].is_null() {
+            out.push(bnote(
+                &id,
+                "anchor-unknown",
+                a["clause"].as_str().unwrap_or(""),
+                json!({ "role": a["role"], "end": a["end"], "need": num_or_null(fv(a, "req")) }),
+            ));
+        } else {
+            let code = if crate::js::truthy(a.get("hooked")) { "anchor-hook" } else { "anchor" };
+            out.push(mkc(
+                &id,
+                code,
+                a["clause"].as_str().unwrap_or(""),
+                fv(a, "provided"),
+                fv(a, "req"),
+                ">=",
+                "mm",
+                json!({ "role": a["role"], "end": a["end"], "bar": a["bar"] }),
+            ));
+        }
+        if crate::js::truthy(a.get("legShort")) {
+            out.push(json!({ "id": format!("{id}:leg"), "code": "hook-room", "clause": format!("{ACI} Table 25.3.1"), "status": "fail", "severity": "warning", "vars": { "role": a["role"], "bar": a["bar"] } }));
+        }
+    }
+    let n1 = |v: f64| if v.is_finite() { v } else { f64::NAN };
+    if kind == "beam" {
+        let st = bof(el["stir"]["bar"].as_str().unwrap_or(""));
+        let d = fv(&info, "d");
+        let db_main = max(bof(el["bot"]["bar"].as_str().unwrap_or("")).db, bof(el["top"]["bar"].as_str().unwrap_or("")).db);
+        if aci {
+            out.push(mkc(
+                "cover",
+                "cover",
+                &aci_clause,
+                fv(el, "cover"),
+                aci_cover("beam", exposure, db_main),
+                ">=",
+                "mm",
+                json!({ "exposure": exposure }),
+            ));
+        } else {
+            out.push(mkc("cover", "cover-bond", &ec2_clause, fv(el, "cover"), st.db, ">=", "mm", json!({})));
+            out.push(mkc("cover-main", "cover-bond", &ec2_clause, fv(el, "cover") + st.db, db_main, ">=", "mm", json!({})));
+        }
+        for role in ["bot", "top"] {
+            let b = bof(el[role]["bar"].as_str().unwrap_or(""));
+            let mn = if aci { max(25.0, b.db) } else { max(20.0, b.db) };
+            out.push(mkc(
+                &format!("clear:{role}"),
+                "clear",
+                &cl("25.2.1", "8.2 (2)"),
+                fv(&info[role], "clear"),
+                mn,
+                ">=",
+                "mm",
+                json!({ "role": role, "bar": el[role]["bar"] }),
+            ));
+        }
+        let smax = if aci { min(d / 2.0, 600.0) } else { 0.75 * d };
+        let stir_mid = if crate::js::truthy(el["stir"].get("rule")) {
+            crate::js::or(fv(&info["trueS"], "mid"), fv(&el["stir"], "s"))
+        } else {
+            fv(&el["stir"], "s")
+        };
+        out.push(mkc("stir-s", "stir-s", &cl("9.7.6.2.2", "9.2.2 (6) (9.6N)"), stir_mid, smax, "<=", "mm", json!({ "zone": "middle" })));
+        let stir_end = if crate::js::truthy(el["stir"]["ends"].get("rule")) {
+            crate::js::or(fv(&info["trueS"], "ends"), fv(&el["stir"]["ends"], "s"))
+        } else {
+            fv(&el["stir"]["ends"], "s")
+        };
+        out.push(mkc("stir-s-end", "stir-s", &cl("9.7.6.2.2", "9.2.2 (6) (9.6N)"), stir_end, smax, "<=", "mm", json!({ "zone": "ends" })));
+        let as_bot = fv(&el["bot"], "n") * bof(el["bot"]["bar"].as_str().unwrap_or("")).area;
+        let (fc, fy) = (fv(s, "fc"), fv(s, "fy"));
+        let as_min = if aci {
+            max(0.25 * fc.sqrt() / fy, 1.4 / fy) * fv(el, "w") * d
+        } else {
+            max(0.26 * crate::rc::anchorage::fctm(fc) / fy, 0.0013) * fv(el, "w") * d
+        };
+        out.push(mkc("as-min", "as-min", &cl("9.6.1.2", "9.2.1.1 (1) (9.1N)"), as_bot, as_min, ">=", "mm²", json!({ "role": "bot" })));
+        if !aci {
+            let tot = as_bot + fv(&el["top"], "n") * bof(el["top"]["bar"].as_str().unwrap_or("")).area;
+            out.push(mkc("as-max", "as-max", &format!("{EC2} 9.2.1.1 (3)"), tot, 0.04 * fv(el, "w") * fv(el, "h"), "<=", "mm²", json!({})));
+        }
+        if aci && fv(el, "h") > 900.0 && fv(&el["skin"], "n") == 0.0 {
+            out.push(json!({ "id": "skin", "code": "skin", "clause": format!("{ACI} 9.7.2.3"), "status": "fail", "severity": "warning", "vars": { "h": el["h"] } }));
+        }
+        out.push(bnote(
+            "ties-hooks",
+            "tail",
+            info["tail"]["clause"].as_str().unwrap_or(""),
+            json!({ "tail": num_or_null(fv(&info["tail"], "value")), "hook": el["stir"]["hook"] }),
+        ));
+    } else if kind == "column" {
+        let lb = bof(el["long"]["bar"].as_str().unwrap_or(""));
+        let tb = bof(el["ties"]["bar"].as_str().unwrap_or(""));
+        let n = n1(info["positions"].as_array().map_or(0, Vec::len) as f64);
+        let ag = fv(el, "w") * fv(el, "d");
+        let ast = n * lb.area;
+        if aci {
+            out.push(mkc(
+                "cover",
+                "cover",
+                &aci_clause,
+                fv(el, "cover"),
+                aci_cover("column", exposure, lb.db),
+                ">=",
+                "mm",
+                json!({ "exposure": exposure }),
+            ));
+        } else {
+            out.push(mkc("cover-main", "cover-bond", &ec2_clause, fv(el, "cover") + tb.db, lb.db, ">=", "mm", json!({})));
+        }
+        if aci {
+            out.push(mkc("rho-min", "rho-min", &format!("{ACI} 10.6.1.1"), ast / ag * 100.0, 1.0, ">=", "pct", json!({})));
+            out.push(mkc("rho-max", "rho-max", &format!("{ACI} 10.6.1.1"), ast / ag * 100.0, 8.0, "<=", "pct", json!({})));
+            out.push(mkc("nbars", "nbars", &format!("{ACI} 10.7.3.1"), n, 4.0, ">=", "bars", json!({})));
+            out.push(mkc(
+                "clear",
+                "clear",
+                &format!("{ACI} 25.2.3"),
+                fv(&info, "clear"),
+                max(40.0, 1.5 * lb.db),
+                ">=",
+                "mm",
+                json!({ "role": "long", "bar": el["long"]["bar"] }),
+            ));
+            let smax = min(min(16.0 * lb.db, 48.0 * tb.db), min(fv(el, "w"), fv(el, "d")));
+            let tie_mid = if crate::js::truthy(el["ties"].get("rule")) {
+                crate::js::or(fv(&info["trueS"], "mid"), fv(&el["ties"], "s"))
+            } else {
+                fv(&el["ties"], "s")
+            };
+            out.push(mkc("tie-s", "tie-s", &format!("{ACI} 25.7.2.1"), tie_mid, smax, "<=", "mm", json!({ "zone": "middle" })));
+            let tie_end = if crate::js::truthy(el["ties"]["ends"].get("rule")) {
+                crate::js::or(fv(&info["trueS"], "ends"), fv(&el["ties"]["ends"], "s"))
+            } else {
+                fv(&el["ties"]["ends"], "s")
+            };
+            out.push(mkc("tie-s-end", "tie-s", &format!("{ACI} 25.7.2.1"), tie_end, smax, "<=", "mm", json!({ "zone": "ends" })));
+            out.push(mkc(
+                "tie-size",
+                "tie-size",
+                &format!("{ACI} 25.7.2.2"),
+                tb.db,
+                if lb.db <= 32.3 + 1e-6 { 9.5 } else { 12.7 },
+                ">=",
+                "mm",
+                json!({ "bar": el["ties"]["bar"] }),
+            ));
+            let span = |nf: f64, half: f64| -> f64 {
+                if nf > 3.0 {
+                    f64::INFINITY
+                } else if nf == 3.0 {
+                    half - lb.db
+                } else {
+                    0.0
+                }
+            };
+            let c_w = fv(el, "w") / 2.0 - fv(el, "cover") - tb.db - lb.db / 2.0;
+            let c_d = fv(el, "d") / 2.0 - fv(el, "cover") - tb.db - lb.db / 2.0;
+            let worst = max(span(fv(&el["long"], "nw"), c_w), span(fv(&el["long"], "nd"), c_d));
+            if worst > 150.0 {
+                out.push(json!({
+                    "id": "crossties", "code": "crossties", "clause": format!("{ACI} 25.7.2.3"), "status": "fail", "severity": "warning",
+                    "req": { "op": "<=", "value": 150, "unit": "mm" }, "found": { "value": num_or_null(worst), "unit": "mm" }, "vars": {}
+                }));
+            }
+        } else {
+            out.push(mkc("rho-min", "as-min", &format!("{EC2} 9.5.2 (2)"), ast, 0.002 * ag, ">=", "mm²", json!({ "ned": 1 })));
+            out.push(mkc("rho-max", "as-max", &format!("{EC2} 9.5.2 (3)"), ast, 0.04 * ag, "<=", "mm²", json!({})));
+            out.push(mkc("bar-min", "bar-min", &format!("{EC2} 9.5.2 (1)"), lb.db, 8.0, ">=", "mm", json!({})));
+            out.push(mkc("nbars", "nbars", &format!("{EC2} 9.5.2 (4)"), n, 4.0, ">=", "bars", json!({})));
+            out.push(mkc(
+                "clear",
+                "clear",
+                &format!("{EC2} 8.2 (2)"),
+                fv(&info, "clear"),
+                max(20.0, lb.db),
+                ">=",
+                "mm",
+                json!({ "role": "long", "bar": el["long"]["bar"] }),
+            ));
+            let smax = min(min(20.0 * lb.db, min(fv(el, "w"), fv(el, "d"))), 400.0);
+            let tie_mid = if crate::js::truthy(el["ties"].get("rule")) {
+                crate::js::or(fv(&info["trueS"], "mid"), fv(&el["ties"], "s"))
+            } else {
+                fv(&el["ties"], "s")
+            };
+            out.push(mkc("tie-s", "tie-s", &format!("{EC2} 9.5.3 (3)"), tie_mid, smax, "<=", "mm", json!({ "zone": "middle" })));
+            let tie_end = if crate::js::truthy(el["ties"]["ends"].get("rule")) {
+                crate::js::or(fv(&info["trueS"], "ends"), fv(&el["ties"]["ends"], "s"))
+            } else {
+                fv(&el["ties"]["ends"], "s")
+            };
+            out.push(mkc("tie-s-end", "tie-s", &format!("{EC2} 9.5.3 (4)"), tie_end, 0.6 * smax, "<=", "mm", json!({ "zone": "ends" })));
+            out.push(mkc(
+                "tie-zone",
+                "tie-zone",
+                &format!("{EC2} 9.5.3 (4)"),
+                fv(&el["ties"]["ends"], "len"),
+                max(fv(el, "w"), fv(el, "d")),
+                ">=",
+                "mm",
+                json!({}),
+            ));
+            out.push(mkc(
+                "tie-size",
+                "tie-size",
+                &format!("{EC2} 9.5.3 (1)"),
+                tb.db,
+                max(6.0, lb.db / 4.0),
+                ">=",
+                "mm",
+                json!({ "bar": el["ties"]["bar"] }),
+            ));
+        }
+        let below = starters_below(el, ctx);
+        if below.is_null() {
+            out.push(bnote("lap-base", "lap-base-none", "", json!({})));
+        } else {
+            let sb = bof(below["bar"].as_str().unwrap_or(""));
+            let compression = s.get("colLap").and_then(Value::as_str) == Some("compression");
+            let mut o = code_opts(
+                s,
+                Some(
+                    &json!({ "cover": fv(el, "cover") + tb.db, "clear": fv(&info, "clear"), "confined": true, "compression": compression }),
+                ),
+            );
+            o["lapPct"] = json!(100);
+            let req = crate::rc::anchorage::lap(sb.db, &o);
+            out.push(mkc(
+                "lap-base",
+                "lap-base",
+                req["clause"].as_str().unwrap_or(""),
+                fv(&below, "provided"),
+                fv(&req, "value"),
+                ">=",
+                "mm",
+                json!({ "from": below["from"], "id": below["id"], "bar": below["bar"] }),
+            ));
+        }
+    } else {
+        let wall = kind == "wall";
+        let t = fv(el, "t");
+        let layers = info["layers"].as_array().cloned().unwrap_or_default();
+        for l in &layers {
+            let face = fv(l, "face");
+            for dir in ["u", "v"] {
+                let dd = l["dirs"][dir].clone();
+                let b = bof(dd["bar"].as_str().unwrap_or(""));
+                let tag = format!(
+                    "{}-{dir}",
+                    if wall {
+                        if face == 1.0 { "f2" } else { "f1" }
+                    } else if face == 1.0 {
+                        "top"
+                    } else {
+                        "bot"
+                    }
+                );
+                let cover = if wall {
+                    fv(el, "cover")
+                } else if face == 1.0 {
+                    fv(&el["cover"], "top")
+                } else {
+                    fv(&el["cover"], "bot")
+                };
+                if dir == "u" {
+                    if aci {
+                        out.push(mkc(
+                            &format!("cover:{tag}"),
+                            "cover",
+                            &aci_clause,
+                            cover,
+                            aci_cover(kind, exposure, b.db),
+                            ">=",
+                            "mm",
+                            json!({ "exposure": exposure, "layer": tag }),
+                        ));
+                    } else {
+                        out.push(mkc(&format!("cover:{tag}"), "cover-bond", &ec2_clause, cover, b.db, ">=", "mm", json!({ "layer": tag })));
+                    }
+                }
+                out.push(mkc(
+                    &format!("clear:{tag}"),
+                    "clear",
+                    &cl("25.2.1", "8.2 (2)"),
+                    fv(&dd, "clear"),
+                    if aci { max(25.0, b.db) } else { max(20.0, b.db) },
+                    ">=",
+                    "mm",
+                    json!({ "role": tag, "bar": dd["bar"] }),
+                ));
+                let (smax, clause): (f64, String) = if !wall {
+                    if aci {
+                        (min(3.0 * t, 450.0), format!("{ACI} 7.7.2.3"))
+                    } else if dir == "u" {
+                        (min(3.0 * t, 400.0), format!("{EC2} 9.3.1.1 (3)"))
+                    } else {
+                        (min(3.5 * t, 450.0), format!("{EC2} 9.3.1.1 (3)"))
+                    }
+                } else if aci {
+                    (min(3.0 * t, 450.0), format!("{ACI}{}", if dir == "v" { " 11.7.2.1" } else { " 11.7.3.1" }))
+                } else if dir == "v" {
+                    (min(3.0 * t, 400.0), format!("{EC2} 9.6.2 (3)"))
+                } else {
+                    (400.0, format!("{EC2} 9.6.3 (2)"))
+                };
+                out.push(mkc(&format!("s:{tag}"), "spacing", &clause, fv(&dd, "spacing"), smax, "<=", "mm", json!({ "role": tag })));
+                for tr in dd["trims"].as_array().into_iter().flatten() {
+                    let opening = fv(tr, "opening");
+                    out.push(bnote(&format!("trim:{tag}:{}", opening as i64), "trim", tr["clause"].as_str().unwrap_or(""), json!({ "role": tag, "cut": tr["cut"], "each": tr["each"], "bar": tr["bar"], "ld": num_or_null(fv(tr, "ld")), "n": opening + 1.0 })));
+                }
+            }
+        }
+        let mesh_l = info["mesh"].as_array().cloned().unwrap_or_default();
+        let frame = panel_frame(el);
+        let (fu, fvv) = (fv(&frame, "U"), fv(&frame, "V"));
+        for l in &mesh_l {
+            let ty = l["type"].clone();
+            let d_o = fv(&ty, if ty.get("outer").and_then(Value::as_str) == Some("L") { "dL" } else { "dC" });
+            let key = l["key"].as_str().unwrap_or("").to_string();
+            let tag = format!("{key}-mesh");
+            let req_c = if aci { aci_cover(kind, exposure, d_o) } else { d_o };
+            let clause = if aci { aci_clause.clone() } else { ec2_clause.clone() };
+            out.push(mkc(
+                &format!("cover:{tag}"),
+                "mesh-cover",
+                &clause,
+                fv(l, "cover"),
+                req_c,
+                ">=",
+                "mm",
+                json!({ "layer": key, "exposure": exposure }),
+            ));
+            let pcs = l["pieces"].as_array().cloned().unwrap_or_default();
+            if !pcs.is_empty() {
+                let mut edge = f64::INFINITY;
+                for p in &pcs {
+                    let r = p["rect"].as_array().cloned().unwrap_or_default();
+                    let g = |i: usize| r.get(i).and_then(Value::as_f64).unwrap_or(0.0);
+                    edge = min(edge, min(min(g(0), g(1)), min(fu - g(2), fvv - g(3))));
+                }
+                out.push(mkc(
+                    &format!("edge:{tag}"),
+                    "mesh-edge",
+                    &clause,
+                    edge,
+                    req_c,
+                    ">=",
+                    "mm",
+                    json!({ "layer": key, "exposure": exposure }),
+                ));
+            }
+            out.push(bnote(&format!("lap:{tag}"), "mesh-lap", "", json!({ "layer": key, "side": l["lapSide"], "end": l["lapEnd"] })));
+            let dr = fv(l, "dropped");
+            if dr.is_finite() && dr != 0.0 {
+                out.push(json!({ "id": format!("dropped:{tag}"), "code": "mesh-dropped", "clause": "", "status": "fail", "severity": "warning", "vars": { "layer": key, "n": l["dropped"] } }));
+            }
+            if crate::js::truthy(l.get("tooMany")) {
+                out.push(json!({ "id": format!("many:{tag}"), "code": "mesh-many", "clause": "", "status": "fail", "severity": "warning", "vars": { "layer": key } }));
+            }
+        }
+        for k in info["meshReplaces"].as_array().into_iter().flatten() {
+            out.push(bnote(&format!("replaces:{}", crate::js::string_of(Some(k))), "mesh-replaces", "", json!({ "layer": k })));
+        }
+        for d in el.get("meshDropped").and_then(Value::as_array).into_iter().flatten() {
+            let layer = d["layer"].as_str().unwrap_or("");
+            out.push(json!({ "id": format!("invalid:{layer}"), "code": "mesh-invalid", "clause": "", "status": "fail", "severity": "warning", "vars": { "layer": layer } }));
+        }
+        let mesh_as = |dir: &str, face: Option<f64>| -> f64 {
+            mesh_l
+                .iter()
+                .filter(|l| face.is_none_or(|f| fv(l, "face") == f))
+                .map(|l| {
+                    let ty = &l["type"];
+                    if dir == "u" {
+                        std::f64::consts::PI * fv(ty, "dL").powi(2) / 4.0 * 1000.0 / fv(ty, "pL")
+                    } else {
+                        std::f64::consts::PI * fv(ty, "dC").powi(2) / 4.0 * 1000.0 / fv(ty, "pC")
+                    }
+                })
+                .sum()
+        };
+        let (fc, fy) = (fv(s, "fc"), fv(s, "fy"));
+        for dir in ["u", "v"] {
+            let mut as_v = 0.0f64;
+            for l in &layers {
+                let dd = &l["dirs"][dir];
+                as_v += bof(dd["bar"].as_str().unwrap_or("")).area * 1000.0 / fv(dd, "spacing");
+            }
+            as_v += mesh_as(dir, None);
+            if !wall {
+                if aci {
+                    let rho = if fy < 420.0 { 0.0020 } else { max(0.0018 * 420.0 / fy, 0.0014) };
+                    out.push(mkc(
+                        &format!("rho:{dir}"),
+                        "rho-min",
+                        &format!("{ACI} 24.4.3.2"),
+                        as_v / (1000.0 * t) * 100.0,
+                        rho * 100.0,
+                        ">=",
+                        "pct",
+                        json!({ "dir": dir }),
+                    ));
+                } else {
+                    let l0 = layers.iter().find(|x| fv(x, "face") == 0.0).map(|x| x["dirs"][dir].clone());
+                    let m0 = mesh_l.iter().find(|x| fv(x, "face") == 0.0).cloned();
+                    let db0 = match (&l0, &m0) {
+                        (Some(l0), _) => bof(l0["bar"].as_str().unwrap_or("")).db,
+                        (None, Some(m0)) => {
+                            fv(&m0["type"], if m0["type"].get("outer").and_then(Value::as_str) == Some("L") { "dL" } else { "dC" })
+                        }
+                        _ => 10.0,
+                    };
+                    let dd = t - fv(&el["cover"], "bot") - db0 / 2.0;
+                    let demand = match &l0 {
+                        Some(l0) => bof(l0["bar"].as_str().unwrap_or("")).area * 1000.0 / fv(l0, "spacing"),
+                        None => mesh_as(dir, Some(0.0)),
+                    };
+                    out.push(mkc(
+                        &format!("rho:{dir}"),
+                        "as-min",
+                        &format!("{EC2} 9.3.1.1 (1), 9.2.1.1 (9.1N)"),
+                        demand,
+                        max(0.26 * crate::rc::anchorage::fctm(fc) / fy, 0.0013) * 1000.0 * dd,
+                        ">=",
+                        "mm²",
+                        json!({ "dir": dir }),
+                    ));
+                }
+            } else if aci {
+                let db_first = match layers.first() {
+                    Some(l0) => bof(l0["dirs"][dir]["bar"].as_str().unwrap_or("")).db,
+                    None => mesh_l.iter().map(|x| max(fv(&x["type"], "dL"), fv(&x["type"], "dC"))).fold(f64::NEG_INFINITY, max),
+                };
+                let small = db_first <= 16.0 + 1e-6 && fy >= 420.0;
+                let rho = if dir == "v" {
+                    if small { 0.0012 } else { 0.0015 }
+                } else if small {
+                    0.0020
+                } else {
+                    0.0025
+                };
+                out.push(mkc(
+                    &format!("rho:{dir}"),
+                    "rho-min",
+                    &format!("{ACI} 11.6.1"),
+                    as_v / (1000.0 * t) * 100.0,
+                    rho * 100.0,
+                    ">=",
+                    "pct",
+                    json!({ "dir": dir }),
+                ));
+            } else if dir == "v" {
+                out.push(mkc(
+                    "rho:v",
+                    "rho-min",
+                    &format!("{EC2} 9.6.2 (1)"),
+                    as_v / (1000.0 * t) * 100.0,
+                    0.2,
+                    ">=",
+                    "pct",
+                    json!({ "dir": dir }),
+                ));
+            } else {
+                let mut av = 0.0f64;
+                for l in &layers {
+                    let ddv = &l["dirs"]["v"];
+                    av += bof(ddv["bar"].as_str().unwrap_or("")).area * 1000.0 / fv(ddv, "spacing");
+                }
+                av += mesh_as("v", None);
+                out.push(mkc(
+                    "rho:u",
+                    "rho-min",
+                    &format!("{EC2} 9.6.3 (1)"),
+                    as_v,
+                    max(0.25 * av, 0.001 * 1000.0 * t),
+                    ">=",
+                    "mm²",
+                    json!({ "dir": dir }),
+                ));
+            }
+        }
+        if wall && aci && t > 250.0 && fv(el, "faces") == 1.0 {
+            out.push(json!({ "id": "layers", "code": "layers", "clause": format!("{ACI} 11.7.2.3"), "status": "fail", "severity": "warning", "vars": { "t": el["t"] } }));
+        }
+        if let Some(edge) = info.get("edge").filter(|e| crate::js::truthy(Some(e))) {
+            out.push(bnote(
+                "edge",
+                "edge",
+                edge["lap"]["clause"].as_str().unwrap_or(""),
+                json!({ "bar": edge["bar"], "leg": num_or_null(fv(edge, "leg")) }),
+            ));
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1836,7 +2465,7 @@ mod bars_tests {
             elements.push(Value::Object(rec));
         }
         let settings = o["settings"].clone();
-        let ctx = Ctx { settings: &settings, elements: &elements };
+        let ctx = Ctx { settings: &settings, elements: &elements, footings: &[] };
         let mut out = Map::new();
         for el in &elements {
             out.insert(el["id"].as_str().unwrap_or("").to_string(), element_bars(el, &ctx));
@@ -1863,5 +2492,90 @@ mod bars_tests {
         // the slab replaces its bottom mat with the mesh layer
         assert_eq!(out["s1"]["info"]["meshReplaces"], json!(["bottom"]));
         assert_eq!(out["s1"]["info"]["mesh"].as_array().map_or(0, Vec::len), 1);
+    }
+}
+
+#[cfg(test)]
+mod check_tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn norm(v: &Value) -> Value {
+        match v {
+            Value::Number(n) => match n.as_f64() {
+                Some(f) if f.is_finite() && f.fract() == 0.0 && f.abs() < 1e15 => json!(f as i64),
+                _ => v.clone(),
+            },
+            Value::Array(a) => Value::Array(a.iter().map(norm).collect()),
+            Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), norm(x))).collect()),
+            _ => v.clone(),
+        }
+    }
+
+    fn scene() -> Vec<Value> {
+        vec![
+            json!({ "id": "c1", "kind": "column", "name": "C1", "x": 0, "y": 0, "z0": 0, "z1": 3000, "w": 400, "d": 400 }),
+            json!({ "id": "c2", "kind": "column", "name": "C2", "x": 6000, "y": 0, "z0": 0, "z1": 3000, "w": 400, "d": 400 }),
+            json!({ "id": "b1", "kind": "beam", "name": "B1", "a": [0, 0, 3000], "b": [6000, 0, 3000], "w": 300, "h": 600, "top": { "bar": "#6", "n": 2 }, "bot": { "bar": "#7", "n": 3 }, "skin": { "bar": "#4", "n": 2 }, "stir": { "bar": "#3", "hook": 135, "s": 250, "ends": { "len": 1200, "s": 125 }, "first": 50 } }),
+            json!({ "id": "b2", "kind": "beam", "name": "B2", "a": [0, 0, 0], "b": [9000, 0, 0], "w": 350, "h": 700, "sup": [600, 600], "ends": { "top": "hook", "bot": "hook" }, "lap": { "top": 1300, "bot": 0 } }),
+            json!({ "id": "c3", "kind": "column", "name": "C3", "x": 100, "y": 200, "z0": 0, "z1": 4200, "w": 400, "d": 450, "rot": 30, "top": "hook", "lap": 1400 }),
+            json!({ "id": "s1", "kind": "slab", "name": "S1", "x": 0, "y": 0, "z": 3200, "L": 6000, "B": 4500, "t": 200, "top": { "on": true, "u": { "bar": "#4", "s": 300 }, "v": { "bar": "#5", "s": 300 } }, "edges": { "on": true, "bar": "#4", "s": 400 }, "open": [{ "x": 500, "y": -300, "w": 900, "h": 900 }], "mesh": { "bottom": { "type": { "name": "M1", "dL": 6, "dC": 6, "pL": 200, "pC": 200 } } } }),
+            json!({ "id": "w1", "kind": "wall", "name": "W1", "a": [0, 0], "b": [8000, 0], "z0": 0, "z1": 3000, "t": 250, "cover": 25, "faces": 2, "u": { "bar": "#4", "s": 300, "rule": { "k": "fixed", "n": 27 } }, "v": { "bar": "#5", "s": 300 }, "open": [{ "at": 1000, "sill": 900, "w": 1200, "h": 1500 }], "top": "splice", "trim": { "bar": "Ø12.5" } }),
+            json!({ "id": "w2", "kind": "wall", "name": "W2", "a": [500, 500], "b": [500, 6500], "z0": 100, "z1": 3100, "t": 200, "faces": 1, "ends": { "on": false, "bar": "#4" } }),
+            json!({ "id": "c0", "kind": "column", "name": "C0", "x": 100, "y": 200, "z0": -3000, "z1": 0, "w": 400, "d": 450, "top": "splice" }),
+        ]
+    }
+
+    #[test]
+    fn rc_check_element_oracle() {
+        // oracle: node on app/rc/elements.js cleanElement + elementBars + checkElement + startersBelow (ACI and EC2), with
+        // a footing under c1 (its starters) and the column c0 below c3 spliced up
+        let o: Value = serde_json::from_str(include_str!("../../tests/data/check_element_oracle.json")).unwrap_or(Value::Null);
+        let has_bar = |n: &str| !crate::rc_detail::bar_of(n).is_null();
+        let mut elements: Vec<Value> = Vec::new();
+        for e in &scene() {
+            let r = clean_element(e, &has_bar);
+            assert_eq!(r["ok"], json!(true), "scene element refused: {}", r["code"]);
+            let mut rec = Map::new();
+            rec.insert("id".into(), e["id"].clone());
+            rec.insert("phase".into(), json!(1));
+            if let Some(ob) = r["element"].as_object() {
+                for (k, v) in ob {
+                    rec.insert(k.clone(), v.clone());
+                }
+            }
+            elements.push(Value::Object(rec));
+        }
+        let footings = vec![
+            json!({ "id": "f1", "x": 0, "y": 0, "top": 0, "L": 300, "B": 300, "rotation": 0, "starters": { "on": true, "bar": "#8", "projection": 600 } }),
+        ];
+        for code in ["aci", "ec2"] {
+            let settings = clean_settings(Some(&json!({
+                "code": code, "fc": if code == "ec2" { 30 } else { 28 }, "fy": 420, "stock": 12000, "lapClass": "B", "colLap": "compression", "exposure": "interior"
+            })));
+            let ctx = Ctx { settings: &settings, elements: &elements, footings: &footings };
+            for el in elements.iter().take(8) {
+                let id = el["id"].as_str().unwrap_or("");
+                let res = element_bars(el, &ctx);
+                let checks = check_element(el, &res, &ctx);
+                assert_eq!(norm(&Value::Array(checks)), norm(&o[code][id]), "{code} {id}");
+            }
+        }
+        let settings = clean_settings(Some(
+            &json!({ "code": "aci", "fc": 28, "fy": 420, "stock": 12000, "lapClass": "B", "colLap": "compression", "exposure": "interior" }),
+        ));
+        let ctx = Ctx { settings: &settings, elements: &elements, footings: &footings };
+        let st = json!({ "c1": starters_below(&elements[0], &ctx), "c2": starters_below(&elements[1], &ctx), "c3": starters_below(&elements[4], &ctx) });
+        assert_eq!(norm(&st), norm(&o["starters"]));
+        assert_eq!(st["c1"]["from"], json!("footing"));
+        assert_eq!(st["c1"]["provided"], json!(600));
+        assert!(st["c2"].is_null());
+        assert_eq!(st["c3"]["from"], json!("column"));
+        // the ACI beam has the anchorage failures at its supports and the hooked beam's legs; the EC2 column checks differ
+        let b1 = o["aci"]["b1"].as_array().cloned().unwrap_or_default();
+        assert!(b1.iter().any(|c| c["code"] == json!("anchor") && c["status"] == json!("fail")));
+        assert!(b1.iter().any(|c| c["code"] == json!("tail")));
+        let c1_ec2 = o["ec2"]["c1"].as_array().cloned().unwrap_or_default();
+        assert!(c1_ec2.iter().any(|c| c["code"] == json!("cover-bond")));
     }
 }
