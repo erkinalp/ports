@@ -2453,6 +2453,18 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   values (exact compressed bytes for the test inputs and the 600-byte sequence, reader/writer hex, half values,
   message strings, integer pack hex and decode, damaged/invalid refusals). Open: `.usda`/`.usdc` readers and writers,
   `.usdz`, stage/scene/build, IFC and ModelCraft export, USD panel wiring.
+- **D123, USD geometry, SDF layer model and USDA writer (FP14.detailcraft.122).** `cc_detail::usd_geom` ports `usd/geom.js`
+  (matrix mul/invert, transform points, translate/scale/rotate/quat, `valueAt` time samples including default/null
+  handling, local/world/stage matrices, visibility and purpose, primvars, `meshOf` with indices/holes/orientation and
+  subdivision, built-in shapes, units and up axis to metres Z up); `usd_sdf` ports `usd/sdf.js` (the type table with
+  kinds/roles/type info, identifiers and property names, path parsing/joining/children/parents/absolute paths, layers
+  and specs, field get/set, attributes, relationships, variant sets, list ops); `usd_usda` ports `usd/usda-write.js`
+  (value and metadata text, prim blocks and the layer text). 5 node-oracle tests (matrices and values at a time, the
+  stage/mesh/shape reading, the SDF types/paths/layer edits, USDA values and layer text on
+  `apps/detailcraft/detail/tests/data/usda_write_oracle.json`). The stood-down agent's WIP was finished here: the
+  `truthy` call fix, the `usd_usda` compile errors (field lookup, specifier type, oracle path), `pub mod usd_usda`, and
+  the test comparisons normalised (whole floats against oracle integers; two `valueAt` null-time expectations corrected
+  to the JS result `prop.value`). Open: the USD readers and stage/scene/build/mcp modules, the USD UI.
 - **D121, RC bodies and anchors (FP14.detailcraft.120).** `cc_detail::rc::elements::body_of` ports `bodyOf` (the beam
   box from its frame, the column box from its rotated frame, the slab/wall panel box with the openings in panel
   coordinates) and `cc_detail::rc_detail::rc_anchor` ports `rcAnchor` (a loose bar's middle point; the centre of an
