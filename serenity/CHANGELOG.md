@@ -4495,6 +4495,9 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Saved views in the part reader** (FP14.partcraft.99): `part::read_part` reads `savedViews` through `read_views` and cleans
+  the hide lists with `clean_views` (body ids through `body_features`, sketch ids against the file's features); compared
+  with the JS under Node in 6 hashed cases (`tests/asm_part_views_oracle.mjs`); 1 test.
 - **Kept part-file settings** (FP14.partcraft.98): `part::read_part` gains `combView`, `mirrored`, `webPage`, `paramSweep`,
   `deleted` (with the ISO date parse and `toISOString` form) and `exportOnSave`; compared with the JS under Node in 7
   hashed cases (`tests/asm_part_keep_oracle.mjs`); 1 test.

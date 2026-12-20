@@ -1343,6 +1343,21 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
     {
         jv::set(&mut part, "paramSweep", ps);
     }
+    // 0.14 MW.160: views saved by name (no file version: an older reader ignores the key)
+    if let Some(raw) = j.get("savedViews").filter(|v| !v.is_null()) {
+        let sv = crate::named_views::read_views(Some(raw));
+        if sv.get("bad") != Some(&Value::Bool(true)) {
+            let views = jv::arr(sv.get("views")).to_vec();
+            if !views.is_empty() {
+                jv::set(&mut part, "savedViews", Value::Array(views));
+                let ids_b = ids.clone();
+                let body = move |id: &str| crate::re::body_features(id).iter().all(|x| ids_b.contains(x));
+                let ids_s = ids.clone();
+                let sketch = move |id: &str| ids_s.contains(id);
+                crate::named_views::clean_views(&mut part, Some(&body), Some(&sketch));
+            }
+        }
+    }
     // 0.14 MW.295: the Deleted items list
     if j.get("deleted").is_some() {
         let dl = clean_deleted(j.get("deleted"));
@@ -1867,6 +1882,100 @@ mod tests {
             "exportOnSave": {"on": true, "formats": ["step"], "pattern": "{name}-{sheet}"}, "nozzle": 0.4
         }));
         check("all", &all, "a1ccb65b86283b9e");
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+    #[test]
+    fn part_saved_views_match_the_js_under_node() {
+        // the hashes of `node tests/asm_part_views_oracle.mjs <js-apps>/partcraft/app`
+        use serde_json::json;
+        let fnv = |s: &str| -> String {
+            let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+            for b in s.as_bytes() {
+                h ^= u64::from(*b);
+                h = h.wrapping_mul(0x100_0000_01b3);
+            }
+            format!("{h:016x}")
+        };
+        let mut bad: Vec<String> = Vec::new();
+        let mut check = |name: &str, v: &Value, want: &str| {
+            let got = fnv(&jv::stringify(v));
+            if got != want {
+                bad.push(format!("{name}: {got} != {want}"));
+            }
+        };
+        let feats = json!([
+            {"id": "f2", "type": "sketch", "name": "S", "plane": {"kind": "base", "name": "top"}, "sketch": {"entities": [], "constraints": []}},
+            {"id": "f1", "type": "extrude", "name": "Base", "sketch": "f2", "op": "add", "end": "blind", "depth": 10},
+            {"id": "f3", "type": "extrude", "name": "Second", "sketch": "f2", "op": "add", "end": "blind", "depth": 5}
+        ]);
+        let cam = |extra: Value| -> Value {
+            let mut c = json!({"eye": [10, 20, 30], "target": [0, 0, 0], "up": [0, 1, 0], "half": 50, "lens": "perspective"});
+            if let Some(e) = extra.as_object() {
+                for (k, v) in e {
+                    jv::set(&mut c, k, v.clone());
+                }
+            }
+            c
+        };
+        let view = |extra: Value| -> Value {
+            let mut v = json!({"id": "v1", "name": "Iso", "cam": cam(json!({})), "hide": {"bodies": ["f1", "f9", "x", "f1.f9", "f2", "f12", "f3.f2"], "sketches": ["f1", "f2", "bad", "f9"], "planes": true}});
+            if let Some(e) = extra.as_object() {
+                for (k, val) in e {
+                    jv::set(&mut v, k, val.clone());
+                }
+            }
+            v
+        };
+        let r = |extra: Value| -> Value {
+            let mut o = json!({"format": "partcraft", "version": 2, "name": "P", "features": feats.clone()});
+            if let Some(e) = extra.as_object() {
+                for (k, v) in e {
+                    jv::set(&mut o, k, v.clone());
+                }
+            }
+            read_part(&o).expect("reads")
+        };
+        check("views", &r(json!({"savedViews": [view(json!({}))]})), "0c9ac7990d5253ea");
+        check(
+            "two",
+            &r(
+                json!({"savedViews": [view(json!({"id": "v1", "name": "Iso"})), view(json!({"id": "v2", "name": "Front", "cam": cam(json!({"eye": [0, 0, 100], "up": [0, 1, 0]})), "hide": {"bodies": [], "sketches": [], "planes": false}}))]}),
+            ),
+            "fd1cc1cf6e10375f",
+        );
+        check(
+            "dupeName",
+            &r(json!({"savedViews": [view(json!({"id": "v1", "name": "Same"})), view(json!({"id": "v2", "name": "Same"}))]})),
+            "ad908f1535ee5928",
+        );
+        check(
+            "hideAll",
+            &r(json!({"savedViews": [view(json!({"hide": {"bodies": ["x", "y"], "sketches": [], "planes": true}}))]})),
+            "f69bd17aef29f674",
+        );
+        let list_cases = vec![
+            json!(null),
+            json!([]),
+            json!([view(json!({"id": "v1"})), view(json!({"id": "v1"}))]),
+            json!([{"id": "v1", "name": "Iso"}]),
+            json!([{"id": "v2", "name": "Iso", "cam": cam(json!({})), "hide": {"bodies": [], "sketches": [], "planes": true}}]),
+            json!([view(json!({"hide": {"bodies": [], "sketches": [], "planes": "yes"}}))]),
+            json!([view(json!({"cam": cam(json!({"half": 0}))}))]),
+            json!([view(json!({"cam": cam(json!({"lens": "ortho"}))}))]),
+            json!([view(json!({"name": ""}))]),
+            json!("x"),
+            json!({}),
+        ];
+        check("list", &Value::Array(list_cases.into_iter().map(|sv| r(json!({"savedViews": sv}))).collect()), "fa4dd552ac8c2096");
+        check(
+            "combined",
+            &r(json!({
+                "webPage": {"mode": "configs", "picks": [{"name": "a", "min": 0, "max": 1, "steps": 2}]}, "paramSweep": {"specs": [{"name": "a"}]},
+                "savedViews": [view(json!({}))], "deleted": [{"id": "d1", "at": "2026-12-07", "items": [{"f": {"id": "f9", "type": "extrude", "name": "Gone"}, "after": null, "index": 0}]}],
+                "exportOnSave": {"on": true, "formats": ["step"], "pattern": "{name}"}
+            })),
+            "425ab92a38d66bb8",
+        );
         assert!(bad.is_empty(), "{bad:?}");
     }
 }

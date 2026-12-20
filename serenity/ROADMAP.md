@@ -838,6 +838,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.detailcraft.1: DetailCraft's 0.12.1 and 0.14.0 language additions (en + es-MX overlays over the
   frozen 0.5 catalogs, laid over at run time) and all 33 new English help topics are in; plan in
   `docs/forward-port-detailcraft-0.14.md`.
+- 2026-12-20 FP14.partcraft.99: saved views in the part reader (`named_views::read_views` + `clean_views` against feature and body ids); 1 test (180 cc-part tests) and 6 Node-oracle hashes (`tests/asm_part_views_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.98: six more kept part-file settings (`combView`, `mirrored`, `webPage`, `paramSweep`, `deleted`, `exportOnSave` with the JS date parsing and toISOString); 1 test (179 cc-part tests) and 7 Node-oracle hashes (`tests/asm_part_keep_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.97: four small part-file keys (`part::read_part`: `fileColours`, `exportVisibleOnly`, `measureUnits`, `nozzle`); 1 test (178 cc-part tests) and 7 Node-oracle hashes (`tests/asm_part_extra_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.96: notes after a rebuild and note tables (`part_notes::resolve_items`, `resolve_notes`, `resolve_asm_notes`, `part_notes_in`, `on_label`, `notes_csv`), completing part-notes.js; 1 test (177 cc-part tests) and 11 Node-oracle hashes (`tests/asm_notes_resolve_oracle.mjs`).

@@ -3840,7 +3840,13 @@ baseline is listed here.
   `{name}` unless it holds `{name}` or `{sheet}`; `on` only when true and a format is kept; stored only when on).
   Checked against the JS under Node by `tests/asm_part_keep_oracle.mjs` (7 FNV-1a hashes: combView 12 raw files,
   mirrored 5, webPage 10, sweep 7, exportOnSave 13, deleted 8 (including the 52-entry last-50 window and every
-  validation), all combined); 1 test; 179 cc-part tests. Open:
+  validation), all combined); 1 test; 179 cc-part tests. FP14.partcraft.99: `part::read_part` reads `savedViews` between
+  `paramSweep` and `deleted` — through `named_views::read_views` (a list that is not right is left out; the UI note is not
+  kept on the part), a non-empty list is set and cleaned with `clean_views`, whose body filter keeps a body id only when
+  every `re::body_features` id it names is a feature of the file and whose sketch filter keeps only feature ids (the
+  hide lists of each view lose what is gone). Checked against the JS under Node by `tests/asm_part_views_oracle.mjs`
+  (6 FNV-1a hashes: views, two views, duplicate names, all-hidden, 11 raw list cases, combined key order
+  webPage → paramSweep → savedViews → deleted → exportOnSave); 1 test; 180 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.
