@@ -10,7 +10,7 @@
     clippy::cast_possible_wrap
 )]
 
-use crate::js::{Res, max, min, round, truthy};
+use crate::js::{Res, max, min, num_to_string, round, truthy};
 use serde_json::{Map, Value, json};
 
 /// `MATERIALS = ['timber', 'lgs']`.
@@ -130,6 +130,14 @@ fn finish(mut p: Map<String, Value>) -> Value {
     p.insert("summary".into(), sum);
     Value::Object(p)
 }
+/// A panel as the JS returns it: `{ spec, pieces, issues, … }` (the spec nested, not flattened).
+fn panel_map(spec: &Value, pieces: Vec<Value>, issues: Value) -> Map<String, Value> {
+    let mut m = Map::new();
+    m.insert("spec".into(), spec.clone());
+    m.insert("pieces".into(), Value::Array(pieces));
+    m.insert("issues".into(), issues);
+    m
+}
 /// `wallPanel(spec)`.
 pub fn wall_panel(spec_in: Option<&Value>) -> Value {
     let spec = spec_merge(wall_defaults(), spec_in);
@@ -141,13 +149,9 @@ pub fn wall_panel(spec_in: Option<&Value>) -> Value {
     let mut pieces: Vec<Value> = Vec::new();
     let mut issues: Vec<Value> = Vec::new();
     let Some(sz) = sz else {
-        return finish({
-            let mut m = spec.as_object().cloned().unwrap_or_default();
-            m.insert("pieces".into(), json!([]));
-            m.insert("issues".into(), json!([{ "code": "size", "size": size }]));
-            m.insert("summary".into(), summary(&[], None));
-            m
-        });
+        let mut m = panel_map(&spec, Vec::new(), json!([{ "code": "size", "size": size }]));
+        m.insert("summary".into(), summary(&[], None));
+        return Value::Object(m);
     };
     let lgs = sz.get("steel").and_then(Value::as_bool) == Some(true);
     let tp = if lgs { sz.get("t").and_then(Value::as_f64).unwrap_or(0.0) } else { sz.get("face").and_then(Value::as_f64).unwrap_or(0.0) };
@@ -159,11 +163,9 @@ pub fn wall_panel(spec_in: Option<&Value>) -> Value {
     let stud_len = h - plate_stack;
     let stud_y = tp;
     if !(stud_len > 0.0) {
-        let mut m = spec.as_object().cloned().unwrap_or_default();
-        m.insert("pieces".into(), json!([]));
-        m.insert("issues".into(), json!([{ "code": "height" }]));
+        let mut m = panel_map(&spec, Vec::new(), json!([{ "code": "height" }]));
         m.insert("summary".into(), summary(&[], None));
-        return finish(m);
+        return Value::Object(m);
     }
     let face = sz.get("face").and_then(Value::as_f64).unwrap_or(0.0);
     add_piece(&mut pieces, "plate", size, l, 0.0, 0.0, l, tp);
@@ -263,9 +265,7 @@ pub fn wall_panel(spec_in: Option<&Value>) -> Value {
             add_piece(&mut pieces, "sill", size, *ow, b0 + 2.0 * face, *sill - tp, *ow, tp);
         }
     }
-    let mut m = spec.as_object().cloned().unwrap_or_default();
-    m.insert("pieces".into(), Value::Array(pieces));
-    m.insert("issues".into(), Value::Array(issues));
+    let mut m = panel_map(&spec, pieces, Value::Array(issues));
     m.insert("width".into(), json!(l));
     m.insert("height".into(), json!(h));
     finish(m)
@@ -276,11 +276,9 @@ pub fn floor_panel(spec_in: Option<&Value>) -> Value {
     let material = spec.get("material").and_then(Value::as_str).unwrap_or("timber");
     let size = spec.get("size").and_then(Value::as_str).unwrap_or("2x10");
     let Some(sz) = size_of(material, size) else {
-        let mut m = spec.as_object().cloned().unwrap_or_default();
-        m.insert("pieces".into(), json!([]));
-        m.insert("issues".into(), json!([{ "code": "size", "size": size }]));
+        let mut m = panel_map(&spec, Vec::new(), json!([{ "code": "size", "size": size }]));
         m.insert("summary".into(), summary(&[], None));
-        return finish(m);
+        return Value::Object(m);
     };
     let face = sz.get("face").and_then(Value::as_f64).unwrap_or(0.0);
     let w = spec.get("width").and_then(Value::as_f64).unwrap_or(3600.0);
@@ -321,9 +319,7 @@ pub fn floor_panel(spec_in: Option<&Value>) -> Value {
             }
         }
     }
-    let mut m = spec.as_object().cloned().unwrap_or_default();
-    m.insert("pieces".into(), Value::Array(pieces));
-    m.insert("issues".into(), json!([]));
+    let mut m = panel_map(&spec, pieces, json!([]));
     m.insert("width".into(), json!(w));
     m.insert("height".into(), json!(s));
     finish(m)
@@ -337,11 +333,9 @@ pub fn roof_panel(spec_in: Option<&Value>) -> Value {
     let sz = size_of(material, size);
     let rg = size_of(material, ridge);
     let Some(sz) = sz else {
-        let mut m = spec.as_object().cloned().unwrap_or_default();
-        m.insert("pieces".into(), json!([]));
-        m.insert("issues".into(), json!([{ "code": "size", "size": size }]));
+        let mut m = panel_map(&spec, Vec::new(), json!([{ "code": "size", "size": size }]));
         m.insert("summary".into(), summary(&[], None));
-        return finish(m);
+        return Value::Object(m);
     };
     let run = spec.get("run").and_then(Value::as_f64).unwrap_or(3000.0);
     let rise = spec.get("rise").and_then(Value::as_f64).unwrap_or(1500.0);
@@ -375,9 +369,7 @@ pub fn roof_panel(spec_in: Option<&Value>) -> Value {
     let ridge_depth =
         rg.as_ref().and_then(|z| z.get("depth").and_then(Value::as_f64)).unwrap_or(sz.get("depth").and_then(Value::as_f64).unwrap_or(0.0));
     add_piece(&mut pieces, "ridge", ridge, length, run + overhang - ridge_t / 2.0, right_h - ridge_depth / 2.0, ridge_t, ridge_depth);
-    let mut m = spec.as_object().cloned().unwrap_or_default();
-    m.insert("pieces".into(), Value::Array(pieces));
-    m.insert("issues".into(), json!([]));
+    let mut m = panel_map(&spec, pieces, json!([]));
     m.insert("width".into(), json!(total));
     m.insert("height".into(), json!(right_h + 100.0));
     m.insert("counts".into(), json!({ "rafter": 2.0 * n_pairs, "ridge": 1 }));
@@ -1094,5 +1086,330 @@ mod const_tests {
         // oracle: node on app/framing.js MATERIALS / TIMBER_DENSITY
         assert_eq!(materials(), vec!["timber", "lgs"]);
         assert_eq!(timber_density(), 500.0);
+    }
+}
+
+// ---- PDF panel sheets (framing.js panelPage / panelsPdf) ----
+
+fn fnum(v: &Value, k: &str) -> f64 {
+    v.get(k).and_then(Value::as_f64).unwrap_or(0.0)
+}
+
+fn page_rect(items: &mut Vec<crate::display::Item>, x: f64, y: f64, rw: f64, rh: f64, w: f64, dash: Option<Vec<f64>>) {
+    items.push(crate::display::Item::Path {
+        pts: vec![[x, y], [x + rw, y], [x + rw, y + rh], [x, y + rh]],
+        w,
+        dash,
+        closed: true,
+        fill: false,
+    });
+}
+
+fn page_text(items: &mut Vec<crate::display::Item>, s: String, x: f64, y: f64, h: f64, align: &'static str, rot: f64, bold: bool) {
+    items.push(crate::display::Item::Text { s, x, y, h, align, rot, bold });
+}
+
+/// `panelPage(panel, { title, project, words, date })`: the shop sheet of one panel as a page for pdf.js — the panel
+/// to scale with every piece marked, the overall dimensions, the cut list and the title block, A3 landscape.
+pub fn panel_page(panel: &Value, opts: Option<&Value>) -> crate::display::List {
+    let opt = |k: &str| opts.and_then(|o| o.get(k)).and_then(Value::as_str).unwrap_or("").to_string();
+    let title = opt("title");
+    let project = opt("project");
+    let date = opt("date");
+    let words = opts.and_then(|o| o.get("words")).and_then(Value::as_object).cloned().unwrap_or_default();
+    let wd = |k: &str, d: &str| words.get(k).and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| d.to_string());
+    let kinds = words.get("kinds").and_then(Value::as_object).cloned().unwrap_or_default();
+    let mut items: Vec<crate::display::Item> = Vec::new();
+    let (big_w, big_h, m) = (420.0f64, 297.0f64, 12.0f64);
+    let draw_w = big_w - 2.0 * m;
+    let draw_h = big_h - 70.0 - 34.0;
+    let truthy_num = |v: Option<&Value>, d: f64| v.and_then(Value::as_f64).filter(|x| x.is_finite() && *x != 0.0).unwrap_or(d);
+    let pw = truthy_num(panel.get("width"), 1000.0);
+    let ph = truthy_num(panel.get("height"), 1000.0);
+    let k = min(draw_w / pw, draw_h / ph);
+    let ox = m + (draw_w - pw * k) / 2.0;
+    let oy = 70.0 + (draw_h - ph * k) / 2.0;
+    let spec = panel.get("spec");
+    let kind = spec.and_then(|s| s.get("kind")).and_then(Value::as_str).unwrap_or("");
+    let wall = kind == "wall" || kind == "roof";
+    let roof = kind == "roof";
+    let x_of = |x: f64| ox + x * k;
+    let y_of = |y: f64, h: f64| if wall { oy + y * k } else { oy + (ph - y - h) * k };
+    items.push(crate::display::Item::Path {
+        pts: vec![[m, m], [big_w - m, m], [big_w - m, big_h - m], [m, big_h - m]],
+        w: 0.5,
+        dash: None,
+        closed: true,
+        fill: false,
+    });
+    let pieces = panel.get("pieces").and_then(Value::as_array).cloned().unwrap_or_default();
+    for pc in &pieces {
+        let pkind = pc.get("kind").and_then(Value::as_str).unwrap_or("");
+        let (px, py, pwid, phei) = (fnum(pc, "x"), fnum(pc, "y"), fnum(pc, "w"), fnum(pc, "h"));
+        let mark = pc.get("mark").map(|v| crate::js::string_of(Some(v))).unwrap_or_default();
+        if roof && pkind == "rafter" {
+            let left = px == 0.0;
+            let pts = if left {
+                vec![[x_of(px), y_of(0.0, 0.0)], [x_of(px + pwid), y_of(phei, 0.0)]]
+            } else {
+                vec![[x_of(px), y_of(phei, 0.0)], [x_of(px + pwid), y_of(0.0, 0.0)]]
+            };
+            items.push(crate::display::Item::Path { pts, w: max(0.5, 38.0 * k), dash: None, closed: false, fill: false });
+            continue;
+        }
+        let hh = max(phei, 1.2 / k);
+        page_rect(&mut items, x_of(px), y_of(py, hh), pwid * k, hh * k, 0.2, None);
+        if pwid * k >= 3.5 && phei * k >= 6.0 && pkind != "cripple" {
+            page_text(
+                &mut items,
+                mark,
+                x_of(px) + pwid * k / 2.0,
+                y_of(py, hh) + hh * k / 2.0,
+                min(3.2, pwid * k * 0.9),
+                "center",
+                std::f64::consts::FRAC_PI_2,
+                false,
+            );
+        } else if pkind == "plate" {
+            page_text(&mut items, mark, x_of(px) + 2.0, y_of(py, hh) + hh * k + 1.0, 2.8, "left", 0.0, false);
+        }
+    }
+    if kind == "wall" {
+        let base = pieces
+            .iter()
+            .find(|q| q.get("kind").and_then(Value::as_str) == Some("plate"))
+            .and_then(|q| q.get("h").and_then(Value::as_f64))
+            .unwrap_or(38.0);
+        for o in spec.and_then(|s| s.get("openings")).and_then(Value::as_array).into_iter().flatten() {
+            let (o_x, o_w, o_h) = (fnum(o, "x"), fnum(o, "width"), fnum(o, "height"));
+            let sill = o.get("sill").and_then(Value::as_f64).filter(|v| v.is_finite()).unwrap_or(0.0);
+            page_rect(&mut items, x_of(o_x), y_of(base + sill, o_h), o_w * k, o_h * k, 0.2, Some(vec![2.0, 1.0]));
+        }
+    }
+    // overall dimensions
+    items.push(crate::display::Item::Path {
+        pts: vec![[x_of(0.0), oy - 8.0], [x_of(pw), oy - 8.0]],
+        w: 0.2,
+        dash: None,
+        closed: false,
+        fill: false,
+    });
+    page_text(&mut items, num_to_string(round(pw)), x_of(pw / 2.0), oy - 12.0, 3.2, "center", 0.0, false);
+    items.push(crate::display::Item::Path {
+        pts: vec![[ox - 8.0, oy], [ox - 8.0, oy + ph * k]],
+        w: 0.2,
+        dash: None,
+        closed: false,
+        fill: false,
+    });
+    page_text(&mut items, num_to_string(round(ph)), ox - 11.0, oy + ph * k / 2.0, 3.2, "center", std::f64::consts::FRAC_PI_2, false);
+    // title and cut list (top band), title block (bottom)
+    let head = if title.is_empty() { wd("sheet", "Framing panel") } else { title.clone() };
+    page_text(&mut items, head, m + 3.0, big_h - m - 9.0, 6.0, "left", 0.0, true);
+    let rows = cut_list(panel);
+    let cols: Vec<(String, f64)> = vec![
+        (wd("mark", "Mark"), 14.0),
+        (wd("piece", "Piece"), 30.0),
+        (wd("size", "Size"), 20.0),
+        (wd("length", "Length (mm)"), 24.0),
+        (wd("count", "Count"), 14.0),
+        (wd("total", "Total (m)"), 18.0),
+    ];
+    let cells_of = |r: &Value| -> Vec<String> {
+        let rkind = r.get("kind").and_then(Value::as_str).unwrap_or("");
+        let kind_word = kinds.get(rkind).and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(rkind).to_string();
+        let s = |v: Option<&Value>| v.map(|x| crate::js::string_of(Some(x))).unwrap_or_default();
+        vec![
+            s(r.get("mark")),
+            kind_word,
+            s(r.get("size")),
+            num_to_string(round(fnum(r, "length") * 10.0) / 10.0),
+            num_to_string(round(fnum(r, "count"))),
+            s(r.get("total")),
+        ]
+    };
+    let mut y = big_h - m - 20.0;
+    let row = |items: &mut Vec<crate::display::Item>, y: &mut f64, cells: &[String], bold: bool| {
+        let mut x = m + 3.0;
+        for (i, c) in cells.iter().enumerate() {
+            page_text(items, c.clone(), x, *y, 3.2, "left", 0.0, bold);
+            x += cols.get(i).map_or(0.0, |c| c.1);
+        }
+        *y -= 4.4;
+    };
+    let head_cells: Vec<String> = cols.iter().map(|c| c.0.clone()).collect();
+    row(&mut items, &mut y, &head_cells, true);
+    let per_col = 8usize;
+    for r in rows.iter().take(per_col) {
+        let cells = cells_of(r);
+        row(&mut items, &mut y, &cells, false);
+    }
+    if rows.len() > per_col {
+        y = big_h - m - 20.0;
+        let shift = 125.0;
+        let x0 = m + 3.0 + shift;
+        page_text(&mut items, head_cells.join("  "), x0, y, 3.2, "left", 0.0, true);
+        y -= 4.4;
+        for r in rows.iter().skip(per_col).take(per_col) {
+            let cells = cells_of(r);
+            let mut x = x0;
+            for (i, c) in cells.iter().enumerate() {
+                page_text(&mut items, c.clone(), x, y, 3.2, "left", 0.0, false);
+                x += cols.get(i).map_or(0.0, |c| c.1);
+            }
+            y -= 4.4;
+        }
+    }
+    items.push(crate::display::Item::Path {
+        pts: vec![[m, m + 12.0], [big_w - m, m + 12.0]],
+        w: 0.25,
+        dash: None,
+        closed: false,
+        fill: false,
+    });
+    let n_pieces = panel.get("summary").and_then(|s| s.get("pieces")).map_or_else(|| num_to_string(0.0), |v| crate::js::string_of(Some(v)));
+    let foot_parts = [
+        project,
+        format!("{} 1:{}", wd("scale", "Scale"), max(1.0, round(1.0 / k))),
+        format!("{n_pieces} {}", wd("pieces", "pieces")),
+        date,
+    ];
+    let foot = foot_parts.iter().filter(|p| !p.is_empty()).cloned().collect::<Vec<String>>().join("   ");
+    page_text(&mut items, foot, m + 3.0, m + 6.0, 3.4, "left", 0.0, false);
+    page_text(
+        &mut items,
+        wd("note", "Dressed sizes; check against the code tables and the engineer."),
+        m + 3.0,
+        m + 2.0,
+        2.6,
+        "left",
+        0.0,
+        false,
+    );
+    crate::display::List { w: big_w, h: big_h, items }
+}
+
+/// `panelsPdf(panels, o)`: one page for each panel (its title from `o.names[i]`), as a PDF; `now` is the moment the
+/// JS's `new Date()` would stamp.
+pub fn panels_pdf(panels: &[Value], o: Option<&Value>, now: crate::pdf::Utc) -> (Vec<u8>, usize) {
+    let names: Vec<String> = o
+        .and_then(|o| o.get("names"))
+        .and_then(Value::as_array)
+        .map(|a| a.iter().map(|n| if truthy(Some(n)) { crate::js::string_of(Some(n)) } else { String::new() }).collect())
+        .unwrap_or_default();
+    let lists: Vec<crate::display::List> = panels
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            let mut opts = o.and_then(Value::as_object).cloned().unwrap_or_default();
+            opts.insert("title".into(), Value::from(names.get(i).cloned().unwrap_or_default()));
+            panel_page(p, Some(&Value::Object(opts)))
+        })
+        .collect();
+    let title = o
+        .and_then(|o| o.get("title"))
+        .filter(|t| truthy(Some(t)))
+        .map(|t| crate::js::string_of(Some(t)))
+        .unwrap_or_else(|| "Framing panels".to_string());
+    crate::pdf::to_pdf(&lists, &title, true, now)
+}
+
+#[cfg(test)]
+mod page_tests {
+    use super::*;
+    use serde_json::{Value, json};
+
+    fn norm(v: &Value) -> Value {
+        match v {
+            Value::Number(n) => match n.as_f64() {
+                Some(f) if f.is_finite() && f.fract() == 0.0 && f.abs() < 1e15 => json!(f as i64),
+                _ => v.clone(),
+            },
+            Value::Array(a) => Value::Array(a.iter().map(norm).collect()),
+            Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), norm(x))).collect()),
+            _ => v.clone(),
+        }
+    }
+    fn items_json(l: &crate::display::List) -> Value {
+        Value::Array(l.items.iter().map(crate::display::Item::j).collect())
+    }
+    /// Each page's content stream of a PDF written by `to_pdf(compress = true)`, inflated back to text.
+    fn inflate_streams(pdf: &[u8]) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        let mut i = 0usize;
+        while let Some(pos) = (i..pdf.len()).find(|&k| pdf[k..].starts_with(b">>\nstream\n")) {
+            let start = pos + 10;
+            let Some(end) = (start..pdf.len()).find(|&k| pdf[k..].starts_with(b"\nendstream")) else { break };
+            let raw = &pdf[start..end];
+            let text = miniz_oxide::inflate::decompress_to_vec_zlib(raw).unwrap_or_else(|_| raw.to_vec());
+            out.push(String::from_utf8_lossy(&text).to_string());
+            i = end + 1;
+        }
+        out
+    }
+
+    #[test]
+    fn framing_page_oracle() {
+        // oracle: node on app/framing.js panelPage / panelsPdf with wall (timber, lgs + opening + words), floor and roof panels
+        let o: Value = serde_json::from_str(include_str!("../tests/data/framing_page_oracle.json")).unwrap_or(Value::Null);
+        let wall = wall_panel(Some(&json!({})));
+        let lgs = wall_panel(Some(
+            &json!({ "material": "lgs", "length": 4800, "height": 2700, "size": "C150-1.2", "spacing": 600, "openings": [{ "x": 800, "width": 1000, "height": 1200, "sill": 900 }] }),
+        ));
+        let floor = floor_panel(Some(&json!({})));
+        let roof = roof_panel(Some(&json!({})));
+        let p1 = panel_page(&wall, Some(&json!({ "project": "P", "date": "2026-01-02" })));
+        assert_eq!(p1.items.len(), 43);
+        assert_eq!(p1.w, 420.0);
+        assert_eq!(p1.h, 297.0);
+        assert_eq!(norm(&items_json(&p1)), norm(&o["pages"]["wall"]["items"]));
+        assert!(
+            p1.items.iter().any(
+                |i| matches!(i, crate::display::Item::Text { s, h, .. } if s == "P   Scale 1:12   13 pieces   2026-01-02" && *h == 3.4)
+            ),
+            "title block"
+        );
+        let p2 = panel_page(
+            &lgs,
+            Some(
+                &json!({ "title": "W-2", "project": "Job 7", "date": "2026-03-04", "words": { "sheet": "Panel sheet", "mark": "Mk", "kind": "Kind", "kinds": { "stud": "Stud", "plate": "Plate" }, "note": "Custom note" } }),
+            ),
+        );
+        assert_eq!(norm(&items_json(&p2)), norm(&o["pages"]["wall2"]["items"]));
+        let p3 = panel_page(&floor, Some(&json!({ "project": "F", "date": "2026-01-02" })));
+        assert_eq!(norm(&items_json(&p3)), norm(&o["pages"]["floor"]["items"]));
+        let p4 = panel_page(&roof, Some(&json!({ "project": "R", "date": "2026-01-02" })));
+        assert_eq!(p4.items.len(), 30);
+        assert_eq!(norm(&items_json(&p4)), norm(&o["pages"]["roof"]["items"]));
+        // the page's content stream text, as pdf.js writes it (what panelsPdf compresses)
+        let now = crate::pdf::Utc { year: 2026, month: 1, day: 2, hour: 3, minute: 4, second: 5 };
+        let (b1, m1) = panels_pdf(
+            &[wall.clone(), roof.clone()],
+            Some(&json!({ "title": "Framing set", "names": ["Wall W1", "Roof R1"], "project": "P", "date": "2026-01-02" })),
+            now,
+        );
+        assert_eq!(m1, 0);
+        let head = String::from_utf8_lossy(&b1[..8.min(b1.len())]).to_string();
+        assert_eq!(head, "%PDF-1.4");
+        let texts = inflate_streams(&b1);
+        assert_eq!(texts.len(), 2, "two pages");
+        assert_eq!(texts.first().map(String::as_str), o["contents"][0].as_str());
+        assert_eq!(texts.get(1).map(String::as_str), o["contents"][1].as_str());
+        // the title (the PDF's Info) and the page count; the compressed bytes themselves depend on the deflater
+        let raw = String::from_utf8_lossy(&b1).to_string();
+        assert!(raw.contains("(Framing set)"), "pdf title");
+        assert!(raw.contains("/Count 2"), "page count");
+        let (b2, m2) = panels_pdf(&[wall.clone()], Some(&json!({ "names": ["Wall W1"] })), now);
+        assert_eq!(m2, 0);
+        assert_eq!(inflate_streams(&b2).first().map(String::as_str), o["contents"][2].as_str());
+        assert!(String::from_utf8_lossy(&b2).contains("(Framing panels)"), "default title");
+        // the uncompressed content of a page's list, straight from pdf.js's contentStream
+        let (cs, miss) =
+            crate::pdf::content_stream(&panel_page(&wall, Some(&json!({ "title": "Wall W1", "project": "P", "date": "2026-01-02" }))));
+        assert_eq!(miss, 0);
+        assert_eq!(cs, o["contents"][0].as_str().unwrap_or(""));
+        let (cs2, _) =
+            crate::pdf::content_stream(&panel_page(&roof, Some(&json!({ "title": "Roof R1", "project": "P", "date": "2026-01-02" }))));
+        assert_eq!(cs2, o["contents"][1].as_str().unwrap_or(""));
     }
 }

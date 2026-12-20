@@ -2401,6 +2401,20 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   summary with heaviest/tightest and the assumptions). 1 node-oracle test (whole plans equal against the JS module for
   a 6-member model: default two-crane, stressed small-crane, low-hook and no-crane setups; fixture
   `apps/detailcraft/detail/tests/data/erection_plan_oracle.json`). Open: the erection UI panels and the command wiring.
+- **D118, framing shop sheets (FP14.detailcraft.117).** `cc_detail::framing::panel_page` builds the A3 landscape
+  display list of one panel's shop sheet (border; piece rects with plate/small-piece texts at the JS thresholds; roof
+  rafters as full-width lines; wall openings dashed from the plate base; overall width/height dimension lines and
+  texts; title or the `sheet` word; cut list in two columns (8 rows each) with the `kinds` words; the title-block
+  foot `project   Scale 1:N   pieces   date` and the note; `words` overrides) and `panels_pdf` writes one page per
+  panel (titles from `names`, PDF title `o.title` or "Framing panels") through `pdf::to_pdf`. The `wall_panel`,
+  `floor_panel` and `roof_panel` results now nest their `spec` (`{ spec, pieces, issues, width, height, summary }`)
+  as the JS does — the earlier Rust slices flattened the spec keys, which made `panel_page`'s `panel.spec.kind`
+  lookup read null (a fixed bug; `panel_svg`/`place_panel` already read `spec`). 1 node-oracle test on the fixture
+  `apps/detailcraft/detail/tests/data/framing_page_oracle.json`: the default wall page (43 items, title block "P   Scale
+  1:12   13 pieces   2026-01-02"), the LGS wall with an opening and custom words (85 items), the floor page and the
+  roof page (30 items), the page content streams equal to pdf.js's `contentStream`, and the PDFs' header, title, page
+  count and inflated streams (the compressed bytes differ from Node's zlib and are not compared). Open: the framing
+  panel UI and the command wiring.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

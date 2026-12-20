@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-20 FP14.detailcraft.117: DetailCraft framing panel shop sheet (panelPage) and panelsPdf; panels now nest their spec as the JS does; 1 oracle test.
 - 2026-12-20 FP14.detailcraft.116: DetailCraft erection picks, sequence and crane plan; 1 oracle test (2 fixture states).
 - 2026-12-20 FP14.detailcraft.115: DetailCraft framing constants (MATERIALS, TIMBER_DENSITY); 1 test.
 - 2026-12-20 FP14.detailcraft.114: DetailCraft erection problems + movie data; 1 test.
