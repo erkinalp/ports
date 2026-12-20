@@ -3511,7 +3511,16 @@ baseline is listed here.
   `lightweight-off`, else `nothing`), `pct` and the plain `table` / `csv` (dash, one-place percent, quoted cells,
   trailing newline; `MAX_TABLE_ROWS` 300); checked against the JS under Node by `tests/asm_slow_oracle.mjs`
   (10 FNV-1a hashes: report, table, csv, custom dash, light, no builds, empty, trisOf, pct, constants); 1 test;
-  145 cc-part tests. Open:
+  145 cc-part tests. FP14.partcraft.67: `cc_part::asm_rest` ports `assembly.js`'s rest position helpers (`rest_of`,
+  `rest_problem`, `read_rest` / `read_rest_safe`, `rest_problems`, `away_from_rest`) and `asm-rest.js` (`rest_targets`
+  with ids / skip, `drag_returns` against a before map, `apply_targets` returning the target count, `away_count`); the
+  joint DOF / limits / clamp rules, the 1e-6 away tolerance, the 1e-9 limit and drag tolerances, value caps 3600 deg /
+  1e6 mm, the shape-only file read, the `asm.rest.err_outside` / `err_bad` / `err_name` messages and the
+  `model.assembly.joint_problem` rest rows; `read_assembly` keeps `rest` / `restReturn` only when `read_rest_safe`
+  accepts them; checked against the JS under Node by `tests/asm_rest_oracle.mjs` (16 FNV-1a hashes: restOf,
+  restProblem, readRest, readRestSafe, restProblems, awayFromRest, restTargets / ids / empty ids / skip, dragReturns /
+  skip / none, apply, awayCount / empty; the oracle loads the app's `lang/en.json` into `i18n.js`); 1 test; 146 cc-part
+  tests. Open:
   the pack worker op (`asm-pack-ops.js`) and the packing window, the other preserved
   blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /

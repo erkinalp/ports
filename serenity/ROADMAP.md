@@ -838,6 +838,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.detailcraft.1: DetailCraft's 0.12.1 and 0.14.0 language additions (en + es-MX overlays over the
   frozen 0.5 catalogs, laid over at run time) and all 33 new English help topics are in; plan in
   `docs/forward-port-detailcraft-0.14.md`.
+- 2026-12-20 FP14.partcraft.67: joint rest positions (`asm_rest`, assembly.js + asm-rest.js) — restOf / restProblem / readRest, awayFromRest, restTargets / dragReturns / applyTargets, cleaned by read_assembly; 1 test (146 cc-part tests) and 16 Node-oracle hashes (`tests/asm_rest_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.66: "What makes an assembly slow?" (`asm_slow`, asm-slow.js) — tris / build-time report, heavy rows, advice rules, table and CSV; 1 test (145 cc-part tests) and 10 Node-oracle hashes (`tests/asm_slow_oracle.mjs`).
 - 2026-12-17 FP14.partcraft.65: hole sets read / placed / dropped (`asm_holeset`, asm-holeset-read.js) wired into read_assembly, remove_instance and place_all; 2 tests (144 cc-part tests) and the Node-oracle hashes (`tests/asm_holeset_oracle.mjs`, 10 cases).
 - 2026-12-17 FP14.partcraft.64: the voxel `Packer` of `asm-pack3d.js` — rotations / orient / surface cells, `place` with corner points and the shaped-part cell slide, `packVolume` / `restorePacker` / `fillWith`, cell-aware violations and hand moves; 2 tests (142 cc-part tests) and 16 Node-oracle hashes (`tests/asm_pack_oracle.mjs`).

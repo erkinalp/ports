@@ -4495,6 +4495,10 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Joint rest positions** (FP14.partcraft.67): `cc_part::asm_rest` ports `assembly.js`'s rest helpers (`rest_of`,
+  `rest_problem`, `read_rest` / `read_rest_safe`, `rest_problems`, `away_from_rest`) and `asm-rest.js` (`rest_targets`,
+  `drag_returns`, `apply_targets`, `away_count`); `read_assembly` keeps a joint's `rest` / `restReturn` only when the
+  shape-only reader accepts them; compared with the JS under Node in 16 hashed cases (`tests/asm_rest_oracle.mjs`); 1 test.
 - **What makes an assembly slow** (FP14.partcraft.66): `cc_part::asm_slow` ports `asm-slow.js` — the build-time and
   triangle report over an assembly (`tris_of`, `slow_report`: per-part rows with shares, heavy rows, totals, and the
   advice rules many-tris-many-copies / slow-build / detail-in-copies / loose-copies / joints-open / lightweight-off /

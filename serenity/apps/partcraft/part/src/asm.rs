@@ -1113,8 +1113,10 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
         {
             jv::set(&mut jj, "limits", lim);
         }
-        if let Some(rest) = jt.get("rest").filter(|r| !r.is_null()) {
-            jv::set(&mut jj, "rest", rest.clone());
+        if let Some(rest) = jt.get("rest").filter(|r| !r.is_null())
+            && let Some(r) = crate::asm_rest::read_rest_safe(Some(rest), &ty, None)
+        {
+            jv::set(&mut jj, "rest", r);
             if matches!(jt.get("restReturn"), Some(Value::Bool(true))) {
                 jv::set(&mut jj, "restReturn", true.into());
             }
