@@ -135,6 +135,7 @@ pub mod transform;
 pub mod undo_report;
 pub mod unit_prefs;
 pub mod unit_table;
+pub mod usd_codec;
 pub mod wind_asce7;
 pub mod winsel;
 pub mod zip;

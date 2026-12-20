@@ -2442,6 +2442,17 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   (two refusals, five elements with phases 2/0/1000, loose bars with a custom diameter and a duplicate default id, four
   mesh types; the warnings equal the catalog's words; null, empty and only-settings files). Open: `rcBuild`/`rcAnchor`
   (need `elementBars`/`checkElement`), readRebar IFC, schedule/IFC wiring.
+- **D122, USD foundation (FP14.detailcraft.123).** `cc_detail::usd_codec` ports the cc-usd shared foundation: the
+  45-key `ccusd.*` message table with `msg` `{name}` fills (`{{`/`}}` literals, missing/null fills kept, unknown keys
+  echoed), `UsdError` with `damaged`/`unsupported`/`too_big` wrappers, `LIMITS`/`limitsOf`, half-float conversion
+  (V8 Float32 round-to-nearest-even, subnormals, NaN payload), `ByteReader` (checked u8/i8/u16/i16/u32/i32/f32/f64/u64/i64/
+  word/bytes/seek/count with safe-integer u64/i64 and `damaged`/`too_big` refusals), `ByteWriter` (grow, seek, align,
+  result), LZ4 block decompress/compress (4-byte hash greedy matcher, last-12/last-5 rules) with the chunk wrapper
+  (single-block flag, chunk lengths, 0x7e000000 chunk size) and the integer coding (`encodeInts`/`decodeInts` 32- and
+  64-bit: most-common delta with larger tie break, 2-bit codes, small/medium/large widths). 3 tests against node oracle
+  values (exact compressed bytes for the test inputs and the 600-byte sequence, reader/writer hex, half values,
+  message strings, integer pack hex and decode, damaged/invalid refusals). Open: `.usda`/`.usdc` readers and writers,
+  `.usdz`, stage/scene/build, IFC and ModelCraft export, USD panel wiring.
 - **D121, RC bodies and anchors (FP14.detailcraft.120).** `cc_detail::rc::elements::body_of` ports `bodyOf` (the beam
   box from its frame, the column box from its rotated frame, the slab/wall panel box with the openings in panel
   coordinates) and `cc_detail::rc_detail::rc_anchor` ports `rcAnchor` (a loose bar's middle point; the centre of an
