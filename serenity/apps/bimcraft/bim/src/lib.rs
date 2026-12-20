@@ -32,6 +32,7 @@
 pub mod api;
 pub mod appraisal;
 pub mod arch_guides;
+pub mod arch_planting;
 pub mod bcf;
 pub mod carbon;
 pub mod carbon_factors;
