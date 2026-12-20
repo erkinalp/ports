@@ -578,8 +578,6 @@ pub fn plan_furnish(room: &FurnishRoom, opts: &FurnishOpts<'_>) -> FurnishResult
                                 rot: round_rot(rot),
                                 w: p.w,
                                 d: p.d,
-                                h: p.h,
-                                tall: p.tall,
                                 rect,
                                 zone: rect,
                                 why: sayv(opts.say, "furnish.why.desk", &[]),
