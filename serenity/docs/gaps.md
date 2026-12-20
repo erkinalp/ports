@@ -3549,6 +3549,13 @@ baseline is listed here.
   — a row that fails is left out with its error keys, a duplicate id is a `duplicate` error with the row index and id);
   1 more test (`apps/civilcraft/civil/tests/pv.rs`). Open: the frame / normal / basis / roof-face maths, `winterPitch`,
   `groundLayout`, `modulesCsv` / `parseModulesCsv`, `solar.js`, `solar-state.js`, `solar-run.js`.
+- **PV site frame and plane geometry (FP14.civilcraft.85).** `cc_civil::pv` gains `Frame` / `frame_of` (the site's
+  `north` unit vector when non-zero, else plan north, with `east` its right turn), `bearing(az, site)`,
+  `plane_normal(tilt, az, site)`, `tilt_azimuth_of(n, site)` (`{ tilt, azimuth, flat }`, azimuth null when tilt < 0.5°),
+  `basis_of(tilt, az, site)` (`{ n, u, v }`, flat = u east / v north) and `basis_of_normal(n, site)` (the basis from an
+  exact normal; a horizontal length under 0.0087 gives the flat basis); 1 more test (`tests/pv.rs`). Open: the roof-face
+  maths (`roofFaces`, `fitFace`), `winterPitch`, `groundLayout`, `arrayKwp`, the module CSV, `solar.js`,
+  `solar-state.js`, `solar-run.js`.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

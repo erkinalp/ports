@@ -1,11 +1,60 @@
 //! pv/pv.js's module table (0.8 EG.15): `STARTER_MODULE` and `cleanModule` (positive numbers, Vmp < Voc, Imp < Isc,
 //! the temperature coefficients in range with their defaults, a missing id / name fallbacks).
 
-use cc_civil::pv::{clean_module, clean_modules, starter_inverter, starter_module};
+use cc_civil::pv::{
+    basis_of, basis_of_normal, clean_module, clean_modules, frame_of, plane_normal, starter_inverter, starter_module, tilt_azimuth_of,
+};
 use serde_json::{Value, json};
 
 fn errs(v: &Value) -> Vec<String> {
     v["errors"].as_array().unwrap().iter().filter_map(|e| e.as_str().map(str::to_string)).collect()
+}
+
+fn v3(v: &serde_json::Value) -> [f64; 3] {
+    [v[0].as_f64().unwrap(), v[1].as_f64().unwrap(), v[2].as_f64().unwrap()]
+}
+fn near3(a: [f64; 3], b: [f64; 3], tol: f64, m: &str) {
+    for k in 0..3 {
+        assert!((a[k] - b[k]).abs() <= tol, "{m}: {a:?} vs {b:?}");
+    }
+}
+
+#[test]
+fn the_site_frame_and_plane_geometry() {
+    let f = frame_of(None);
+    assert_eq!(f.north, [0.0, 1.0]);
+    assert_eq!(f.east, [1.0, 0.0]);
+    let rot = json!({ "north": [1, 0] });
+    let f2 = frame_of(Some(&rot));
+    assert_eq!(f2.north, [1.0, 0.0]);
+    assert_eq!(f2.east, [0.0, -1.0], "east is north turned right");
+    let s25 = 25.0_f64.to_radians().sin();
+    let c25 = 25.0_f64.to_radians().cos();
+    let n = plane_normal(25.0, 180.0, None);
+    near3(n, [0.0, -s25, c25], 1e-12, "a plane facing south (az 180) tilted 25");
+    let t = tilt_azimuth_of(n, None);
+    assert!((t["tilt"].as_f64().unwrap() - 25.0).abs() < 1e-9);
+    assert!((t["azimuth"].as_f64().unwrap() - 180.0).abs() < 1e-9);
+    assert_eq!(t["flat"], json!(false));
+    let flat = tilt_azimuth_of([0.0, 0.0, 1.0], None);
+    assert_eq!(flat["flat"], json!(true));
+    assert_eq!(flat["azimuth"], serde_json::Value::Null);
+    // the basis is orthonormal and u is the horizontal edge
+    let b = basis_of(25.0, 180.0, None);
+    let (bn, bu, bv) = (v3(&b["n"]), v3(&b["u"]), v3(&b["v"]));
+    let dot = |a: [f64; 3], c: [f64; 3]| a[0] * c[0] + a[1] * c[1] + a[2] * c[2];
+    assert!(dot(bn, bu).abs() < 1e-12 && dot(bn, bv).abs() < 1e-12 && dot(bu, bv).abs() < 1e-12, "orthonormal");
+    assert!((dot(bn, bn) - 1.0).abs() < 1e-12 && (dot(bv, bv) - 1.0).abs() < 1e-12);
+    assert_eq!(bu[2], 0.0, "u lies in the horizontal plane");
+    assert!(bv[2] > 0.0, "v climbs the slope");
+    let flat_b = basis_of(0.0, 180.0, None);
+    assert_eq!(v3(&flat_b["u"]), [1.0, 0.0, 0.0], "flat: u east");
+    assert_eq!(v3(&flat_b["v"]), [0.0, 1.0, 0.0], "flat: v north");
+    let from_n = basis_of_normal(n, None);
+    near3(v3(&from_n["n"]), n, 1e-12, "n kept");
+    assert!(dot(v3(&from_n["u"]), n).abs() < 1e-12 && dot(v3(&from_n["v"]), n).abs() < 1e-12, "u, v perpendicular to n");
+    let flat_n = basis_of_normal([0.0, 0.001, 1.0], None);
+    assert_eq!(v3(&flat_n["u"]), [1.0, 0.0, 0.0], "a nearly flat normal gives the flat basis");
 }
 
 #[test]
