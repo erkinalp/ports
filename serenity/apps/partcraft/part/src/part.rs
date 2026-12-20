@@ -1386,6 +1386,18 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
         let m = bom::read_material(j.get("material"))?;
         jv::set(&mut part, "material", m.unwrap_or(Value::Null));
     }
+    // ORS4.16: how it mates in an assembly, and a standard part
+    if let Some(raw) = j.get("mate").filter(|v| !v.is_null()) {
+        let c2 = Ctx { ids: &ids, types: &types, any_id: false };
+        if let Some(mr) = crate::mate_read::read_mate(Some(raw), &c2) {
+            jv::set(&mut part, "mate", mr);
+        }
+    }
+    if let Some(raw) = j.get("stdPart").filter(|v| !v.is_null())
+        && let Some(sp) = crate::mate_read::read_std_part(Some(raw))
+    {
+        jv::set(&mut part, "stdPart", sp);
+    }
     // 0.14 MW.454: the ordering code and its template (no version bump: an older PartCraft ignores the key)
     if let Some(raw) = j.get("codePart").filter(|v| !v.is_null()) {
         let cp = crate::code_template::read_code_part(Some(raw));
@@ -1397,6 +1409,15 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
         let ct = crate::code_template::read_templates(j.get("codeTemplates"));
         if !ct.is_empty() {
             jv::set(&mut part, "codeTemplates", Value::Array(ct));
+        }
+    }
+    // 0.14 MW.206: reference pictures (never part of the solid)
+    if let Some(raw) = j.get("refpics").filter(|v| !v.is_null()) {
+        let rp = crate::refpic_file::read_ref_pics(Some(raw), j.get("refpicData"));
+        let rf = rp.get("refpics").cloned().unwrap_or(Value::Null);
+        if !rf.is_null() {
+            jv::set(&mut part, "refpics", rf);
+            jv::set(&mut part, "refpicData", rp.get("refpicData").cloned().unwrap_or(Value::Null));
         }
     }
     if let Some(bi) = j.get("bodyInfo").filter(|v| !v.is_null())
@@ -2433,6 +2454,257 @@ mod tests {
         );
         let raw_t = json!({"format": "partcraft", "version": 2, "name": "P", "features": [sk.clone(), hole(json!({})), thread(json!({}))], "printClearance": 0.3});
         check("partThread", &read_part(&raw_t).expect("reads"), "80c285005788fe7a");
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+
+    #[test]
+    fn part_mate_and_refpics_match_the_js_under_node() {
+        use crate::mate_read::{MATE_INTO, MATE_JOINTS, read_mate, read_std_part};
+        use crate::readers::Ctx;
+        use crate::refpic::{self};
+        use crate::refpic_file as rf;
+        use serde_json::json;
+        // the hashes of `node tests/asm_part_mate_refpic_oracle.mjs <js-apps>/partcraft/app`
+        let fnv = |s: &str| -> String {
+            let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+            for b in s.as_bytes() {
+                h ^= u64::from(*b);
+                h = h.wrapping_mul(0x100_0000_01b3);
+            }
+            format!("{h:016x}")
+        };
+        let mut bad: Vec<String> = Vec::new();
+        let mut check = |name: &str, v: &Value, want: &str| {
+            let got = fnv(&jv::stringify(v));
+            if got != want {
+                bad.push(format!("{name}: {got} != {want}"));
+            }
+        };
+        check(
+            "consts",
+            &jv::obj(vec![
+                ("MATE_INTO", Value::Array(MATE_INTO.iter().map(|s| (*s).into()).collect())),
+                ("MATE_JOINTS", Value::Array(MATE_JOINTS.iter().map(|s| (*s).into()).collect())),
+            ]),
+            "024964eab8857cd3",
+        );
+        let ids: std::collections::HashSet<String> = ["f1", "f2", "f3"].iter().map(|s| s.to_string()).collect();
+        let types: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+        let c = Ctx { ids: &ids, types: &types, any_id: false };
+        let face = json!({"kind": "base", "name": "top"});
+        let mate =
+            |extra: Value| -> Value { merge(json!({"into": "hole", "face": face, "dmin": 2, "dmax": 10, "joint": "revolute"}), extra) };
+        let rm = |raw: Value| -> Value { read_mate(Some(&raw), &c).unwrap_or(Value::Null) };
+        let mates = vec![
+            json!(null),
+            json!({}),
+            json!([]),
+            json!("x"),
+            mate(json!({})),
+            mate(json!({"into": "shaft", "joint": "rigid", "angle": 45, "offset": 1.5, "thread": 3, "at": [1, 2, 3]})),
+            mate(json!({"into": "bad"})),
+            mate(json!({"joint": "bad"})),
+            mate(json!({"dmin": 0})),
+            mate(json!({"dmax": 2.1e6})),
+            mate(json!({"dmin": 5, "dmax": 4})),
+            mate(json!({"face": {"kind": "base", "name": "bad"}})),
+            mate(json!({"face": {"kind": "ref", "feature": "f1"}})),
+            mate(json!({"face": {"kind": "face", "feature": "f2", "face": "start"}})),
+            mate(json!({"face": {"kind": "ref", "feature": "f9"}})),
+            mate(json!({"angle": 4000, "offset": 2e6})),
+            mate(json!({"angle": -3600, "offset": -1e6})),
+            mate(json!({"thread": 0})),
+            mate(json!({"thread": 1e5})),
+            mate(json!({"axis": {"feature": "f2", "index": 3}, "at": [1, 2, 3]})),
+            mate(json!({"axis": {"feature": "f2"}})),
+            mate(json!({"axis": {"feature": "f2", "index": 0}})),
+            mate(json!({"axis": {"feature": "f2", "index": 10000}, "at": [1, 2, 3]})),
+            mate(json!({"axis": {"feature": "f2", "index": 1.5}, "at": [1, 2, 3]})),
+            mate(json!({"axis": {"feature": "f2", "index": -1}, "at": [1, 2, 3]})),
+            mate(json!({"axis": {"feature": "x1"}, "at": [1, 2, 3]})),
+            mate(json!({"axis": {"feature": "f2"}, "at": [1, 2]})),
+            mate(json!({"axis": "f2", "at": [1, 2, 3]})),
+            mate(json!({"at": [1, 2, 3.0000001]})),
+            mate(json!({"at": [1, 2, 1e9]})),
+            mate(json!({"at": [1, 2, 1000000001.0]})),
+        ];
+        check("mate", &Value::Array(mates.iter().map(|m| rm(m.clone())).collect()), "064c170bc4a7da26");
+        let std = |extra: Value| -> Value { merge(json!({"family": "iso4762", "size": "M6"}), extra) };
+        let rs = |raw: Value| -> Value { read_std_part(Some(&raw)).unwrap_or(Value::Null) };
+        let stds = vec![
+            json!(null),
+            json!({}),
+            json!([]),
+            json!("x"),
+            std(json!({})),
+            std(json!({"length": 20})),
+            std(json!({"length": 0})),
+            std(json!({"length": 1e5})),
+            std(json!({"length": 100001.0})),
+            std(json!({"family": "ISO4762"})),
+            std(json!({"family": "bad_family"})),
+            std(json!({"family": "a".repeat(31)})),
+            std(json!({"size": ""})),
+            std(json!({"size": "s".repeat(31)})),
+            std(json!({"size": 5})),
+            std(json!({"thread": "modelled", "clearance": 0.2})),
+            std(json!({"thread": "modelled"})),
+            std(json!({"thread": "modelled", "clearance": 5.1})),
+            std(json!({"thread": "other", "clearance": 0.2})),
+            std(json!({"check": {"cls": "8.8"}})),
+            std(json!({"check": {"cls": "8.8", "cond": "oiled", "share": 0.75, "tap": "steel"}})),
+            std(json!({"check": {"cls": "bad", "cond": "bad", "share": 1, "tap": "bad"}})),
+            std(json!({"check": {}})),
+            std(json!({"check": {"cls": "A2-70", "share": 0.5, "cond": "coated", "tap": "plastic"}})),
+            std(json!({"check": "x"})),
+            std(json!({"thread": "modelled", "clearance": 0.2, "check": {"cls": "10.9", "cond": "dry", "share": 0.9, "tap": "aluminium"}})),
+        ];
+        check("std", &Value::Array(stds.iter().map(|m| rs(m.clone())).collect()), "769e55a3c7fc2485");
+        let pf = |o: Value, n: Value, x: Option<Value>| -> Value {
+            match refpic::plane_frame(Some(&o), Some(&n), x.as_ref()) {
+                Ok(v) => v,
+                Err(e) => json!({"error": e}),
+            }
+        };
+        let pf_cases = vec![
+            pf(json!([0, 0, 0]), json!([0, 0, 1]), None),
+            pf(json!([1, 2, 3]), json!([1, 0, 0]), None),
+            pf(json!([0, 0, 0]), json!([0, 0, -1]), None),
+            pf(json!([0, 0, 0]), json!([0, 1, 0]), None),
+            pf(json!([0, 0, 0]), json!([0, 0, 1]), Some(json!([0, 1, 0]))),
+            pf(json!([0, 0, 0]), json!([1, 1, 0]), Some(json!([1, -1, 0]))),
+            pf(json!([0, 0, 0]), json!([0, 0, 0]), None),
+            pf(json!([0, 0]), json!([0, 0, 1]), None),
+            pf(json!([0, 0, 0]), json!([1, 0, 1]), Some(json!([0, 0, 1]))),
+        ];
+        check("planeFrame", &Value::Array(pf_cases), "bcfd2385ec8a03fc");
+        let data = "data:image/png;base64,AAAA";
+        let pl = |extra: Value| -> Value { merge(json!({"o": [0, 0, 0], "n": [0, 0, 1], "x": [1, 0, 0]}), extra) };
+        let pic = |extra: Value| -> Value {
+            merge(
+                json!({"id": "p1", "name": "Pic", "data": data, "iw": 100, "ih": 50, "plane": pl(json!({})), "cx": 10, "cy": -5, "width": 25, "angle": 30,
+                    "flipH": false, "flipV": false, "opacity": 0.6, "locked": false, "hidden": false}),
+                extra,
+            )
+        };
+        let cp_cases = vec![
+            json!(null),
+            json!({}),
+            json!("x"),
+            json!([]),
+            json!([pic(json!({}))]),
+            json!([pic(
+                json!({"id": "p1", "name": "n".repeat(90), "flipH": true, "flipV": true, "locked": true, "hidden": true, "opacity": 2, "plane": pl(json!({"n": [1, 0, 0]}))})
+            )]),
+            json!([
+                pic(json!({"id": "bad id"})),
+                null,
+                5,
+                pic(json!({"id": "p2", "data": "data:image/gif;base64,AAAA"})),
+                pic(json!({"id": "p3", "data": "x"})),
+                pic(json!({"id": "p4", "iw": 0})),
+                pic(json!({"id": "p5", "iw": 1.5})),
+                pic(json!({"id": "p6", "plane": {"o": [0, 0, 0], "n": [0, 0, 1]}})),
+                pic(json!({"id": "p7", "plane": {"o": [0, 0, 0], "n": [0, 0, 0], "x": [1, 0, 0]}}))
+            ]),
+            json!([
+                pic(json!({"id": "p8", "cx": "x"})),
+                pic(json!({"id": "p9", "width": 0})),
+                pic(json!({"id": "p10", "width": 10000001.0})),
+                pic(json!({"id": "p11", "opacity": -1, "name": 5})),
+                pic(json!({"id": "p12", "opacity": 0.5, "width": 1}))
+            ]),
+            Value::Array((0..26).map(|i| pic(json!({"id": format!("q{i}")}))).collect()),
+            json!([pic(json!({"id": "r1", "data": format!("{data}={}", "A".repeat(10)), "plane": pl(json!({"n": [0, 0, -1]}))}))]),
+        ];
+        check("cleanPics", &Value::Array(cp_cases.iter().map(|raw| refpic::clean_pics(Some(raw))).collect()), "7519b4cad2b53778");
+        let helpers = (|| -> Value {
+            let a = json!({"refpics": [{"id": "a", "img": "i1", "name": "A", "cx": 1}, {"id": "b", "img": "i2"}],
+                "refpicData": [{"id": "i1", "data": data}, {"id": "i2", "data": "data:image/jpeg;base64,AA"}]});
+            let pics = Value::Array(rf::pics_of(&a));
+            let mut b = json!({"refpics": [{"id": "x", "img": "i5"}], "refpicData": [{"id": "i5", "data": data}]});
+            rf::set_pics(&mut b, &json!([]));
+            let mut c = json!({});
+            rf::set_pics(
+                &mut c,
+                &json!([{"id": "n1", "img": "j1", "name": "N", "data": data}, {"id": "n2", "img": "j2", "name": "N2", "data": "data:image/webp;base64,BB"}]),
+            );
+            let mut d = json!({});
+            rf::set_pics(
+                &mut d,
+                &json!([{"id": "n1", "img": "j1", "data": data}, {"id": "n3", "img": "j1", "name": "dup", "data": "data:image/png;base64,CC"}]),
+            );
+            let uses = Value::Array(vec![
+                rf::uses_ref_pics(Some(&json!({"refpics": null}))).into(),
+                rf::uses_ref_pics(Some(&json!({}))).into(),
+                rf::uses_ref_pics(Some(&json!({"refpics": []}))).into(),
+                rf::uses_ref_pics(Some(&json!({"refpics": [{}]}))).into(),
+                rf::uses_ref_pics(Some(&json!({"refpics": "x"}))).into(),
+                rf::uses_ref_pics(Some(&json!({"refpics": {"length": 2}}))).into(),
+            ]);
+            jv::obj(vec![("uses", uses), ("pics", pics), ("b", b), ("c", c), ("d", d)])
+        })();
+        check("refFileHelpers", &helpers, "f3bf08a2493bff2c");
+        let data_arr = json!([{"id": "i1", "data": data}, {"id": "i2", "data": "data:image/jpeg;base64,AA"}, {"id": "bad id", "data": data}, {"id": "i3", "data": 5}, null, 5]);
+        let base_pic = |id: &str, img: &str, extra: Value| -> Value {
+            merge(
+                json!({"id": id, "img": img, "iw": 10, "ih": 10, "plane": pl(json!({})), "cx": 0, "cy": 0, "width": 1, "angle": 0}),
+                extra,
+            )
+        };
+        let pics_arr = json!([
+            base_pic("p1", "i1", json!({"name": "A"})), base_pic("p1", "i2", json!({"name": "dup id"})), base_pic("p2", "i9", json!({})),
+            base_pic("p3", "i2", json!({})), base_pic("p4", "i1", json!({"iw": 0})), base_pic("p5", "i1", json!({})), null, 5, {"id": "bad id", "img": "i1"}
+        ]);
+        let many_data = Value::Array((0..50).map(|i| json!({"id": format!("d{i}"), "data": data})).collect());
+        let many_pics = json!([base_pic("pd", "d48", json!({})), base_pic("pe", "d47", json!({}))]);
+        let reads = vec![
+            rf::read_ref_pics(None, None),
+            rf::read_ref_pics(Some(&json!([])), Some(&json!([]))),
+            rf::read_ref_pics(Some(&pics_arr), Some(&data_arr)),
+            rf::read_ref_pics(Some(&pics_arr), None),
+            rf::read_ref_pics(Some(&json!([base_pic("p1", "i1", json!({"name": "n".repeat(90)}))])), Some(&data_arr)),
+            rf::read_ref_pics(Some(&many_pics), Some(&many_data)),
+            rf::read_ref_pics(Some(&json!("x")), Some(&data_arr)),
+            rf::read_ref_pics(Some(&pics_arr), Some(&json!("x"))),
+        ];
+        check("refFileRead", &jv::obj(vec![("cases", Value::Array(reads))]), "f9cf95e14b7dfe95");
+        let take = Value::Array(vec![jv::unum(rf::take_dropped()), jv::unum(rf::take_dropped())]);
+        check("take", &take, "b54d6ce90cdd1c90");
+        let r = |extra: Value| -> Value {
+            let mut o = json!({"format": "partcraft", "version": 2, "name": "P", "features": []});
+            if let Some(e) = extra.as_object() {
+                for (k, v) in e {
+                    jv::set(&mut o, k, v.clone());
+                }
+            }
+            read_part(&o).expect("reads")
+        };
+        let std = |extra: Value| -> Value { merge(json!({"family": "iso4762", "size": "M6"}), extra) };
+        let part_mate = vec![
+            r(json!({"mate": null})),
+            r(json!({"mate": {}})),
+            r(json!({"mate": mate(json!({}))})),
+            r(json!({"mate": mate(json!({"into": "bad"}))})),
+            r(json!({"stdPart": std(json!({}))})),
+            r(json!({"stdPart": std(json!({"check": {"cls": "8.8"}, "thread": "modelled", "clearance": 0.2}))})),
+        ];
+        check("partMate", &Value::Array(part_mate), "97c30e62c2fa4bbf");
+        let p1pic = json!({"id": "p1", "img": "i1", "name": "A", "iw": 10, "ih": 10, "plane": pl(json!({})), "cx": 0, "cy": 0, "width": 1, "angle": 0});
+        let part_ref = vec![
+            r(json!({"refpics": null, "refpicData": [{"id": "i1", "data": data}]})),
+            r(json!({"refpics": {}, "refpicData": [{"id": "i1", "data": data}]})),
+            r(json!({"refpics": [], "refpicData": [{"id": "i1", "data": data}]})),
+            r(json!({"refpics": [p1pic], "refpicData": [{"id": "i1", "data": data}]})),
+        ];
+        check("partRefpics", &Value::Array(part_ref), "4f6abde7fb70c965");
+        let combined = r(json!({
+            "mate": mate(json!({"axis": {"feature": "f2", "index": 2}, "thread": 2.5})),
+            "stdPart": std(json!({"length": 12, "check": {"cls": "8.8", "cond": "oily", "tap": "steel", "share": 0.9}})),
+            "refpics": [p1pic, {"id": "p2", "img": "i9", "iw": 10, "ih": 10, "plane": pl(json!({})), "cx": 0, "cy": 0, "width": 1, "angle": 0}],
+            "refpicData": [{"id": "i1", "data": data}]
+        }));
+        check("partCombined", &combined, "7ace8a4bbb5ba932");
         assert!(bad.is_empty(), "{bad:?}");
     }
 }
