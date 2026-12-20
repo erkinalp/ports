@@ -4,6 +4,26 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 155
+
+- `FP14.modelcraft.155`: **Packing scene front doors** (0.7 RN.1; RENDER-SPEC § 6): `cc_m3d::pt_pack` adds —
+  `GeometryData`/`BakeItem`/`Plane`/`Baked` + `bake_triangles` (indexed and non-indexed geometry, drawRange, matrix
+  and inverse-transpose normals, Sutherland–Hodgman section planes, look and obj per triangle, f32 output as the JS
+  Grow arrays), `mesh_records` (12-float RENDER-SPEC records with material/object words, 16-float shading attributes
+  with face-normal fallback and uv), `InstIn`/`LightParts`/`VolParts`/`PackedOut`/`AssembleIn` + `assemble`
+  (build_scene + pack_v2, slot-order attributes, material records, emission_of, emissive triangle lights in world
+  space, thin-sheet glass offsets/world slots, portals_from, build_lights, light-word offset, texture layers,
+  maxBounces, header camera/sky/motion words, camera_words and auto-focus, light groups and render elements, the
+  caustic block, the volume block merge, counts/keys/bounds/objOfId), `pack_bench`/`BenchScene`/`BenchEnv`/`BenchSun`/
+  `BenchMaterial` (bounds, flat normals, uniform/gradient/black environment, sun, openpbr_record, instances,
+  assemble), and `volume_parts` (fog, cloud/plume/file grids, place_box, missing fields as JS NaN). Canonical-JSON
+  JS-oracle test `pt_pack_scene` (bakeTriangles × 6 incl. lines, missing geometry, drawRange, planes and ids;
+  volumeParts × 8 incl. fog, cloud, plume, file, missing data and bad colours; assemble × 7 incl. elements +
+  lightMix, caustics, denoise, instances, media, motion + DOF + night; packBench × 3 uniform, gradient + sun and
+  black). Fixed the light-tree region size in `build_lights` to `count.max(1) * 16` (JS `buildLightTree([])` returns
+  one zero node, 16 floats). Passing. Open: `packScene`, `appLightParts`, `materialRecord`/`libLayer` (need
+  looks.js/materials.js/textures.js and three geometry adapters), then `pt-wgsl`.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 154
 
 - `FP14.modelcraft.154`: **Packing core** (0.7 RN.1; RENDER-SPEC § 6): `cc_m3d::pt_pack` ports the DOM-free core of

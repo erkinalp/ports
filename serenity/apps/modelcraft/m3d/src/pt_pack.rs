@@ -779,7 +779,7 @@ pub fn build_lights(
     let sizes = [
         n * 16,
         n * 4,
-        tree.nodes.len() * 16,
+        tree.count.max(1) * 16,
         ies.len() * IES_THETA as usize * IES_PHI as usize,
         env.map.as_ref().map(|m| m.w * m.h * 4).unwrap_or(0),
         env_t.as_ref().map(|t| t.marginal.len()).unwrap_or(0),
@@ -1020,4 +1020,951 @@ pub fn set_camera(header: &[u32], camera: &CamPair, camera1: Option<&CamPair>, s
         }
     }
     hu
+}
+
+// ---- geometry baker (bakeTriangles / meshRecords) ----
+/// A mesh input to `bakeTriangles` (three.js BufferGeometry's accessors): positions/normals/uvs, index, draw range.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct GeometryData {
+    pub pos: Vec<f64>,
+    pub nor: Vec<f64>,
+    pub uv: Vec<f64>,
+    pub index: Vec<u32>,
+    pub draw_start: usize,
+    pub draw_count: Option<usize>,
+}
+/// One item to bake: a geometry, an optional column-major matrix, its look key, and whether it is a line item (skipped).
+#[derive(Debug, Clone, Default)]
+pub struct BakeItem {
+    pub geometry: Option<GeometryData>,
+    pub matrix: Option<[f64; 16]>,
+    pub look: Option<String>,
+    pub lines: bool,
+}
+/// A section plane (`keep n·p ≤ d`).
+#[derive(Debug, Clone, Copy)]
+pub struct Plane {
+    pub n: [f64; 3],
+    pub d: f64,
+}
+/// The baked triangles (world space, section cuts made, look and object id per triangle).
+#[derive(Debug, Clone, Default)]
+pub struct Baked {
+    pub n: usize,
+    pub pos: Vec<f32>,
+    pub nor: Vec<f32>,
+    pub uv: Vec<f32>,
+    pub look: Vec<String>,
+    pub obj: Vec<i64>,
+}
+/// `bakeTriangles(items, planes, ids)`.
+pub fn bake_triangles(items: &[BakeItem], planes: &[Plane], ids: Option<&[i64]>) -> Baked {
+    let mut baked = Baked::default();
+    let cap = 3 + planes.len() * 2;
+    let mut pp = vec![0.0f64; cap * 3];
+    let mut pn = vec![0.0f64; cap * 3];
+    let mut pu = vec![0.0f64; cap * 2];
+    let mut qp = vec![0.0f64; cap * 3];
+    let mut qn = vec![0.0f64; cap * 3];
+    let mut qu = vec![0.0f64; cap * 2];
+    for (ii, it) in items.iter().enumerate() {
+        if it.lines {
+            continue;
+        }
+        let g = match &it.geometry {
+            Some(g) if !g.pos.is_empty() => g,
+            _ => continue,
+        };
+        let oid: i64 = match ids {
+            Some(a) => a[ii],
+            None => ii as i64,
+        };
+        let m = it.matrix;
+        let nm: Option<[f64; 9]> = m.map(|m| {
+            let (a, b, c, d, e, f, gg, h, i) = (m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]);
+            let aa = e * i - f * h;
+            let bb = -(d * i - f * gg);
+            let cc = d * h - e * gg;
+            let det = or(a * aa + b * bb + c * cc, 1.0);
+            [
+                aa / det,
+                bb / det,
+                cc / det,
+                -(b * i - c * h) / det,
+                (a * i - c * gg) / det,
+                -(a * h - b * gg) / det,
+                (b * f - c * e) / det,
+                -(a * f - c * d) / det,
+                (a * e - b * d) / det,
+            ]
+        });
+        let idx = &g.index;
+        let start = g.draw_start;
+        let total = if idx.is_empty() { g.pos.len() / 3 } else { idx.len() };
+        let end = match g.draw_count {
+            Some(rc) => total.min(start.saturating_add(rc)),
+            None => total,
+        };
+        let key = match &it.look {
+            Some(s) if !s.is_empty() => s.clone(),
+            _ => "default".to_string(),
+        };
+        let mut t = start;
+        while t + 2 < end {
+            let mut nv = 3usize;
+            for k in 0..3 {
+                let vi = if idx.is_empty() { t + k } else { idx[t + k] as usize };
+                let (x, y, z) = (
+                    g.pos.get(vi * 3).copied().unwrap_or(0.0),
+                    g.pos.get(vi * 3 + 1).copied().unwrap_or(0.0),
+                    g.pos.get(vi * 3 + 2).copied().unwrap_or(0.0),
+                );
+                if let Some(m) = m {
+                    pp[k * 3] = m[0] * x + m[4] * y + m[8] * z + m[12];
+                    pp[k * 3 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+                    pp[k * 3 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+                } else {
+                    pp[k * 3] = x;
+                    pp[k * 3 + 1] = y;
+                    pp[k * 3 + 2] = z;
+                }
+                let mut nx = if g.nor.is_empty() { 0.0 } else { g.nor.get(vi * 3).copied().unwrap_or(0.0) };
+                let mut ny = if g.nor.is_empty() { 0.0 } else { g.nor.get(vi * 3 + 1).copied().unwrap_or(0.0) };
+                let mut nz = if g.nor.is_empty() { 0.0 } else { g.nor.get(vi * 3 + 2).copied().unwrap_or(0.0) };
+                if let Some(nm) = nm {
+                    let x2 = nm[0] * nx + nm[1] * ny + nm[2] * nz;
+                    let y2 = nm[3] * nx + nm[4] * ny + nm[5] * nz;
+                    let z2 = nm[6] * nx + nm[7] * ny + nm[8] * nz;
+                    nx = x2;
+                    ny = y2;
+                    nz = z2;
+                }
+                let l = hypot3(nx, ny, nz);
+                if l != 0.0 && !l.is_nan() {
+                    pn[k * 3] = nx / l;
+                    pn[k * 3 + 1] = ny / l;
+                    pn[k * 3 + 2] = nz / l;
+                } else {
+                    pn[k * 3] = 0.0;
+                    pn[k * 3 + 1] = 0.0;
+                    pn[k * 3 + 2] = 0.0;
+                }
+                if g.uv.is_empty() {
+                    pu[k * 2] = 0.0;
+                    pu[k * 2 + 1] = 0.0;
+                } else {
+                    pu[k * 2] = g.uv.get(vi * 2).copied().unwrap_or(0.0);
+                    pu[k * 2 + 1] = g.uv.get(vi * 2 + 1).copied().unwrap_or(0.0);
+                }
+            }
+            // Sutherland-Hodgman against each plane
+            let mut use_q = false;
+            for pl in planes {
+                if nv < 3 {
+                    break;
+                }
+                let (sp, sn, su, dp, dn, du): (&[f64], &[f64], &[f64], &mut [f64], &mut [f64], &mut [f64]) =
+                    if use_q { (&qp, &qn, &qu, &mut pp, &mut pn, &mut pu) } else { (&pp, &pn, &pu, &mut qp, &mut qn, &mut qu) };
+                let nv_in = nv;
+                let mut out = 0usize;
+                for i in 0..nv_in {
+                    let j = (i + 1) % nv_in;
+                    let di = pl.n[0] * sp[i * 3] + pl.n[1] * sp[i * 3 + 1] + pl.n[2] * sp[i * 3 + 2] - pl.d;
+                    let dj = pl.n[0] * sp[j * 3] + pl.n[1] * sp[j * 3 + 1] + pl.n[2] * sp[j * 3 + 2] - pl.d;
+                    if di <= 0.0 {
+                        for k in 0..3 {
+                            dp[out * 3 + k] = sp[i * 3 + k];
+                            dn[out * 3 + k] = sn[i * 3 + k];
+                        }
+                        du[out * 2] = su[i * 2];
+                        du[out * 2 + 1] = su[i * 2 + 1];
+                        out += 1;
+                    }
+                    if (di <= 0.0) != (dj <= 0.0) {
+                        let f = di / (di - dj);
+                        for k in 0..3 {
+                            dp[out * 3 + k] = sp[i * 3 + k] + (sp[j * 3 + k] - sp[i * 3 + k]) * f;
+                            dn[out * 3 + k] = sn[i * 3 + k] + (sn[j * 3 + k] - sn[i * 3 + k]) * f;
+                        }
+                        du[out * 2] = su[i * 2] + (su[j * 2] - su[i * 2]) * f;
+                        du[out * 2 + 1] = su[i * 2 + 1] + (su[j * 2 + 1] - su[i * 2 + 1]) * f;
+                        out += 1;
+                    }
+                }
+                nv = out;
+                use_q = !use_q;
+            }
+            if nv < 3 {
+                t += 3;
+                continue;
+            }
+            let (sp, sn, su): (&[f64], &[f64], &[f64]) = if use_q { (&qp, &qn, &qu) } else { (&pp, &pn, &pu) };
+            for i in 1..nv - 1 {
+                for k in [0usize, i, i + 1] {
+                    for q in 0..3 {
+                        baked.pos.push(sp[k * 3 + q] as f32);
+                        baked.nor.push(sn[k * 3 + q] as f32);
+                    }
+                    baked.uv.push(su[k * 2] as f32);
+                    baked.uv.push(su[k * 2 + 1] as f32);
+                }
+                baked.look.push(key.clone());
+                baked.obj.push(oid);
+            }
+            t += 3;
+        }
+    }
+    baked.n = baked.look.len();
+    baked
+}
+
+/// One mesh of the packed scene: its RENDER-SPEC § 6.2 triangles, § 6.3 shading attributes and triangle count.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct MeshOut {
+    pub tris: Vec<f32>,
+    pub attrs: Vec<f32>,
+    pub n: usize,
+}
+/// `meshRecords(baked, mat)`: one mesh's § 6.2 records (12 floats) and shading attributes (16 floats).
+pub fn mesh_records(baked: &Baked, mut mat: impl FnMut(usize) -> usize) -> MeshOut {
+    let n = baked.n;
+    let mut tris = vec![0.0f32; n * 12];
+    let mut attrs = vec![0.0f32; n * 16];
+    for i in 0..n {
+        let o = i * 12;
+        let a = i * 16;
+        let p = i * 9;
+        tris[o] = baked.pos[p];
+        tris[o + 1] = baked.pos[p + 1];
+        tris[o + 2] = baked.pos[p + 2];
+        tris[o + 3] = f32::from_bits(mat(i) as u32);
+        tris[o + 7] = f32::from_bits(if baked.obj.is_empty() { 0 } else { baked.obj[i] as u32 });
+        for k in 0..3 {
+            tris[o + 4 + k] = (baked.pos[p + 3 + k] as f64 - baked.pos[p + k] as f64) as f32;
+            tris[o + 8 + k] = (baked.pos[p + 6 + k] as f64 - baked.pos[p + k] as f64) as f32;
+        }
+        for k in 0..3 {
+            let mut nx = if baked.nor.is_empty() { 0.0 } else { baked.nor[p + k * 3] as f64 };
+            let mut ny = if baked.nor.is_empty() { 0.0 } else { baked.nor[p + k * 3 + 1] as f64 };
+            let mut nz = if baked.nor.is_empty() { 0.0 } else { baked.nor[p + k * 3 + 2] as f64 };
+            if !(nx != 0.0 || ny != 0.0 || nz != 0.0) {
+                let (e1x, e1y, e1z) = (tris[o + 4] as f64, tris[o + 5] as f64, tris[o + 6] as f64);
+                let (e2x, e2y, e2z) = (tris[o + 8] as f64, tris[o + 9] as f64, tris[o + 10] as f64);
+                nx = e1y * e2z - e1z * e2y;
+                ny = e1z * e2x - e1x * e2z;
+                nz = e1x * e2y - e1y * e2x;
+                let l = or(hypot3(nx, ny, nz), 1.0);
+                nx /= l;
+                ny /= l;
+                nz /= l;
+            }
+            attrs[a + k * 4] = nx as f32;
+            attrs[a + k * 4 + 1] = ny as f32;
+            attrs[a + k * 4 + 2] = nz as f32;
+            attrs[a + k * 4 + 3] = baked.uv[i * 6 + k * 2];
+            attrs[a + 12 + k] = baked.uv[i * 6 + k * 2 + 1];
+        }
+    }
+    MeshOut { tris, attrs, n }
+}
+
+/// An instance input to `assemble` (`{mesh, m, material, obj}`).
+#[derive(Debug, Clone, Default)]
+pub struct InstIn {
+    pub mesh: usize,
+    pub m: Option<[f64; 16]>,
+    pub material: Option<f64>,
+    pub obj: Option<i64>,
+}
+/// The lights input of `assemble` (buildLights' parts without the geometry's triangles and portals).
+#[derive(Debug, Clone)]
+pub struct LightParts {
+    pub env: EnvLight,
+    pub sun: Option<SunLight>,
+    pub lamps: Vec<Lamp>,
+    pub ies: Vec<Vec<f32>>,
+}
+/// The media input of `assemble` (volumeParts' `{fog, grids}`).
+#[derive(Debug, Clone)]
+pub struct VolParts {
+    pub fog: Option<crate::pt_volume::FogSpec>,
+    pub grids: Vec<crate::pt_volume::GridSpec>,
+}
+/// What `assemble` returns (packScene's buffers and metadata).
+#[derive(Debug, Clone)]
+pub struct PackedOut {
+    pub header: Vec<u32>,
+    pub tris: Vec<f32>,
+    pub attrs: Vec<f32>,
+    pub nodes: Vec<u32>,
+    pub mats: Vec<f32>,
+    pub ldat: Vec<f32>,
+    pub textures: Vec<u8>,
+    pub counts: PackCounts,
+    pub keys: Vec<String>,
+    pub max_bounces: i64,
+    pub c: [f64; 3],
+    pub r: f64,
+    pub flags: u32,
+    pub w: usize,
+    pub h: usize,
+    pub two_level: bool,
+    pub caustics: bool,
+    pub caustic_paths: f64,
+    pub groups: Vec<GroupInfo>,
+    pub aux_stride: usize,
+    pub obj_of_id: Option<Vec<i64>>,
+}
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PackCounts {
+    pub tris: usize,
+    pub nodes: u32,
+    pub instances: u32,
+    pub mats: usize,
+    pub lights: usize,
+    pub bounded: usize,
+    pub tri_lights: usize,
+    pub portals: usize,
+    pub textures: usize,
+}
+/// The input of `assemble` (a packed-scene building call).
+pub struct AssembleIn<'a> {
+    pub up: [f64; 3],
+    pub c: [f64; 3],
+    pub r: f64,
+    pub meshes: &'a [MeshOut],
+    pub instances: Option<&'a [InstIn]>,
+    pub mat_recs: &'a [Vec<f32>],
+    pub tex_layers: &'a [Vec<u8>],
+    pub light_parts: &'a LightParts,
+    pub night: bool,
+    pub camera: CamPair,
+    pub camera1: Option<CamPair>,
+    pub cam_settings: Option<&'a Value>,
+    pub w: usize,
+    pub h: usize,
+    pub keys: &'a [String],
+    pub tri_lights: bool,
+    pub vol_parts: Option<&'a VolParts>,
+}
+fn t_word(tris: &[f32], i: usize) -> u32 {
+    tris[i].to_bits()
+}
+fn a_word(attrs: &[f32], i: usize) -> u32 {
+    attrs[i].to_bits()
+}
+fn set_a_word(attrs: &mut [f32], i: usize, w: u32) {
+    attrs[i] = f32::from_bits(w);
+}
+fn to_world(m: &[f64; 16], v: [f64; 3], w: bool) -> [f64; 3] {
+    [
+        m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + if w { m[12] } else { 0.0 },
+        m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + if w { m[13] } else { 0.0 },
+        m[2] * v[0] + m[6] * v[1] + m[10] * v[2] + if w { m[14] } else { 0.0 },
+    ]
+}
+fn get_prop<'a>(cs: Option<&'a Value>, k: &str) -> Option<&'a Value> {
+    cs.and_then(|v| v.as_object()).and_then(|o| o.get(k))
+}
+fn proj_is_normal(cs: Option<&Value>) -> bool {
+    match get_prop(cs, "projection") {
+        None | Some(Value::Null) => true,
+        Some(Value::String(s)) => s == "normal",
+        Some(v) => !js_truthy(Some(v)),
+    }
+}
+/// `assemble({...})`: meshes/instances/materials/texture layers/light parts → the packed buffers and header words.
+pub fn assemble(a: &AssembleIn) -> Result<PackedOut, String> {
+    let n_tri_all: usize = a.meshes.iter().map(|m| m.n).sum();
+    let (bvh_records, node_count, inst_count, tris, mut attrs, slot_mesh);
+    if n_tri_all == 0 {
+        bvh_records = vec![0u32; 16];
+        node_count = 1u32;
+        inst_count = 0u32;
+        tris = vec![0.0f32; 12];
+        attrs = vec![0.0f32; 16];
+        slot_mesh = Vec::new();
+    } else {
+        let mesh_vecs: Vec<Vec<f32>> = a.meshes.iter().map(|m| m.tris.clone()).collect();
+        let instances: Option<Vec<crate::bvh_scene::Instance>> = a
+            .instances
+            .map(|ins| ins.iter().map(|it| crate::bvh_scene::Instance { mesh: it.mesh, m: it.m, material: it.material }).collect());
+        let sc = crate::bvh_scene::build_scene(&mesh_vecs, instances.as_deref(), 4.0, 12.0, None)?;
+        let pv = crate::bvh_scene::pack_v2(&sc);
+        bvh_records = pv.records.clone();
+        node_count = pv.header[0];
+        inst_count = pv.header[1];
+        tris = pv.tris.clone();
+        slot_mesh = sc.tri_mesh.clone();
+        attrs = vec![0.0f32; sc.tri_count.max(1) * 16];
+        for s in 0..sc.tri_count {
+            let mi = sc.tri_mesh[s] as usize;
+            let p = sc.tri_index[s] as usize * 16;
+            let src = &a.meshes[mi].attrs;
+            let copy = &src[p..p + 16];
+            attrs[s * 16..s * 16 + 16].copy_from_slice(copy);
+        }
+    }
+    let n_tri = tris.len() / 12;
+    let mats_len = a.mat_recs.len().max(1) * 80;
+    let mut mats = vec![0.0f32; mats_len];
+    for (i, r) in a.mat_recs.iter().enumerate() {
+        mats[i * 80..i * 80 + r.len().min(80)].copy_from_slice(&r[..r.len().min(80)]);
+    }
+    let p_info: Vec<EmissionInfo> = a.mat_recs.iter().map(|r| emission_of(r)).collect();
+    let mut tri_lights_in: Vec<TriLightInput> = Vec::new();
+    let mut glass: Vec<isize> = Vec::new();
+    let mut glass_buf: Vec<[f32; 12]> = Vec::new();
+    let mut use_count = vec![0usize; a.meshes.len()];
+    let mut single_idx: Vec<Option<usize>> = vec![None; a.meshes.len()];
+    let mut world_mesh: Vec<bool> = vec![false; a.meshes.len()];
+    if let Some(insts) = a.instances {
+        for (ii, it) in insts.iter().enumerate() {
+            use_count[it.mesh] += 1;
+            if use_count[it.mesh] == 1 {
+                single_idx[it.mesh] = Some(ii);
+                world_mesh[it.mesh] = true;
+            } else {
+                single_idx[it.mesh] = None;
+                world_mesh[it.mesh] = false;
+            }
+        }
+    }
+    let world_slot = |o: usize, m: &[f64; 16], glass_buf: &mut Vec<[f32; 12]>| -> isize {
+        let v0 = to_world(m, [tris_f(&tris, o), tris_f(&tris, o + 1), tris_f(&tris, o + 2)], true);
+        let e1 = to_world(m, [tris_f(&tris, o + 4), tris_f(&tris, o + 5), tris_f(&tris, o + 6)], false);
+        let e2 = to_world(m, [tris_f(&tris, o + 8), tris_f(&tris, o + 9), tris_f(&tris, o + 10)], false);
+        glass_buf.push([
+            v0[0] as f32,
+            v0[1] as f32,
+            v0[2] as f32,
+            0.0,
+            e1[0] as f32,
+            e1[1] as f32,
+            e1[2] as f32,
+            0.0,
+            e2[0] as f32,
+            e2[1] as f32,
+            e2[2] as f32,
+            0.0,
+        ]);
+        -(glass_buf.len() as isize)
+    };
+    for s_idx in 0..n_tri {
+        set_a_word(&mut attrs, s_idx * 16 + 15, 0xffffffff);
+        if n_tri_all == 0 {
+            continue;
+        }
+        if a.instances.is_some() {
+            let mi = if s_idx < slot_mesh.len() { slot_mesh[s_idx] as usize } else { 0 };
+            if mi >= world_mesh.len() || !world_mesh[mi] {
+                continue;
+            }
+            let _ = mi;
+        }
+        let o = s_idx * 12;
+        let mut m = t_word(&tris, o + 3) as usize;
+        let mut mm: Option<[f64; 16]> = None;
+        if let Some(insts) = a.instances {
+            let mi = slot_mesh[s_idx] as usize;
+            let inst = &insts[single_idx[mi].unwrap()];
+            mm = inst.m;
+            if let Some(mat) = inst.material {
+                if mat.is_finite() && mat.fract() == 0.0 && mat != 0xffffffffu32 as f64 {
+                    m = mat as usize;
+                }
+            }
+        }
+        if m < p_info.len() && p_info[m].glow && a.tri_lights {
+            let v0 = [tris_f(&tris, o), tris_f(&tris, o + 1), tris_f(&tris, o + 2)];
+            let mut e1 = [tris_f(&tris, o + 4), tris_f(&tris, o + 5), tris_f(&tris, o + 6)];
+            let mut e2 = [tris_f(&tris, o + 8), tris_f(&tris, o + 9), tris_f(&tris, o + 10)];
+            let mut v0w = v0;
+            if let Some(mv) = mm {
+                v0w = to_world(&mv, v0, true);
+                e1 = to_world(&mv, e1, false);
+                e2 = to_world(&mv, e2, false);
+            }
+            set_a_word(&mut attrs, s_idx * 16 + 15, tri_lights_in.len() as u32);
+            tri_lights_in.push(TriLightInput { v0: v0w, e1, e2, mat: m, l: p_info[m].l, two: p_info[m].thin });
+        } else if m < p_info.len() && p_info[m].sheet {
+            if let Some(mv) = mm {
+                glass.push(world_slot(o, &mv, &mut glass_buf));
+            } else {
+                glass.push(o as isize);
+            }
+        }
+    }
+    let portals = if !glass_buf.is_empty() {
+        let mut concat = vec![0.0f32; glass.len() * 12];
+        for (i, off) in glass.iter().enumerate() {
+            let src: &[f32] = if *off < 0 { &glass_buf[(-off - 1) as usize][..] } else { &tris[*off as usize..*off as usize + 12] };
+            concat[i * 12..i * 12 + 12].copy_from_slice(&src[..12]);
+        }
+        let offs: Vec<usize> = (0..glass.len()).map(|i| i * 12).collect();
+        portals_from(&concat, &offs)
+    } else {
+        let offs: Vec<usize> = glass.iter().filter(|o| **o >= 0).map(|o| *o as usize).collect();
+        portals_from(&tris, &offs)
+    };
+    let has_glow = p_info.iter().any(|x| x.glow);
+    let l = build_lights(
+        &a.light_parts.env,
+        a.light_parts.sun,
+        &a.light_parts.lamps,
+        &tri_lights_in,
+        &a.light_parts.ies,
+        &portals,
+        a.up,
+        a.r,
+        has_glow,
+    )?;
+    for s_idx in 0..n_tri {
+        let w = a_word(&attrs, s_idx * 16 + 15);
+        if w != 0xffffffff {
+            set_a_word(&mut attrs, s_idx * 16 + 15, w.wrapping_add(l.tri_base as u32));
+        }
+    }
+    let tex_count = a.tex_layers.len();
+    let mut textures = vec![0u8; tex_count.max(1) * crate::pt_spec::TEX_SIZE as usize * crate::pt_spec::TEX_SIZE as usize * 4];
+    let layer_size = crate::pt_spec::TEX_SIZE as usize * crate::pt_spec::TEX_SIZE as usize * 4;
+    for (i, px) in a.tex_layers.iter().enumerate() {
+        let n = px.len().min(layer_size);
+        textures[i * layer_size..i * layer_size + n].copy_from_slice(&px[..n]);
+    }
+    let has_t = a.mat_recs.iter().any(|r| r[11] > 0.0);
+    let max_bounces: i64 = if has_t { 12 } else { 8 };
+    let mut hu = vec![0u32; 128];
+    let set_hf = |hu: &mut Vec<u32>, i: usize, v: f64| hu[i] = (v as f32).to_bits();
+    hu[0] = crate::pt_spec::MAGIC;
+    hu[1] = crate::pt_spec::SPEC_VERSION as u32;
+    hu[2] = if n_tri_all > 0 { n_tri as u32 } else { 0 };
+    hu[3] = node_count;
+    hu[4] = a.mat_recs.len() as u32;
+    hu[5] = l.count as u32;
+    hu[6] = tex_count as u32;
+    let hdr_flags = (if has_t { 1u32 } else { 0 }) | (if tex_count > 0 { 2u32 } else { 0 }) | (if a.night { 4u32 } else { 0 });
+    hu[7] = hdr_flags;
+    for k in 0..3 {
+        set_hf(&mut hu, 8 + k, a.up[k]);
+    }
+    for k in 0..3 {
+        set_hf(&mut hu, 12 + k, a.c[k]);
+    }
+    set_hf(&mut hu, 15, a.r);
+    for i in 0..16 {
+        set_hf(&mut hu, 16 + i, a.camera.world[i]);
+    }
+    let ip = invert4(&far_plane(&a.camera.proj, a.r * 200.0));
+    for i in 0..16 {
+        set_hf(&mut hu, 32 + i, ip[i]);
+    }
+    let env = &a.light_parts.env;
+    for k in 0..3 {
+        set_hf(&mut hu, 48 + k, env.zen[k]);
+    }
+    set_hf(&mut hu, 51, env.i);
+    for k in 0..3 {
+        set_hf(&mut hu, 52 + k, env.hor[k]);
+    }
+    set_hf(&mut hu, 55, max_bounces as f64);
+    for k in 0..3 {
+        set_hf(&mut hu, 56 + k, env.gnd[k]);
+    }
+    hu[11] = l.env as u32;
+    hu[59] = l.sun;
+    hu[60] = a.w as u32;
+    hu[61] = a.h as u32;
+    hu[62] = inst_count;
+    hu[63] = 2;
+    for (k, v) in &l.words {
+        if *k < hu.len() {
+            hu[*k] = *v;
+        }
+    }
+    // camera words
+    let cs = a.cam_settings;
+    if let Some(_cs) = cs {
+        let mut focus = a.r;
+        let dof = js_truthy(get_prop(cs, "dof"));
+        let focus_pos = get_prop(cs, "focus").and_then(|x| x.as_f64()).map(|f| f > 0.0).unwrap_or(false);
+        if dof && !focus_pos && n_tri_all > 0 {
+            let mut o = [0.0f64; 3];
+            let mut d = [0.0f64; 3];
+            crate::pt_camera::camera_ray(
+                &hu,
+                a.w as f64 / 2.0,
+                a.h as f64 / 2.0,
+                a.w as f64,
+                a.h as f64,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                &mut o,
+                &mut d,
+            );
+            let sc = crate::bvh_scene::scene_from_v2(&bvh_records, &tris, [hu[3], hu[62], hu[63]]);
+            let mut hit = crate::bvh_scene::SceneHit::default();
+            if crate::bvh_scene::scene_hit(&sc, o, d, 1e30, &mut hit) && hit.t > 0.0 {
+                focus = hit.t;
+            }
+        }
+        let cw = camera_words(Some(_cs), &a.camera.proj, focus);
+        hu[hw("PROJ")] = cw.proj;
+        hu[hw("LENS_R")] = cw.lens_r;
+        hu[hw("FOCUS")] = cw.focus;
+        hu[hw("BLADES")] = cw.blades;
+        hu[hw("BLADE_ROT")] = cw.blade_rot;
+        hu[hw("STEREO_IPD")] = cw.stereo_ipd;
+    }
+    if let Some(c1) = a.camera1 {
+        let ip1 = invert4(&far_plane(&c1.proj, a.r * 200.0));
+        hu[hw("MOTION")] = 1;
+        for i in 0..16 {
+            set_hf(&mut hu, hw("CAM1_W") + i, c1.world[i]);
+        }
+        for i in 0..16 {
+            set_hf(&mut hu, hw("CAM1_PI") + i, ip1[i]);
+        }
+    }
+    let n_groups = if js_truthy(get_prop(cs, "lightMix")) { l.groups.len() } else { 0 };
+    let n_elem = if js_truthy(get_prop(cs, "elements")) {
+        crate::pt_spec::ELEMENT_COUNT as usize
+    } else if js_truthy(get_prop(cs, "denoise")) {
+        crate::pt_spec::GUIDE_COUNT as usize
+    } else {
+        0
+    };
+    hu[hw("GROUPS")] = n_groups as u32;
+    hu[hw("ELEMENTS")] = n_elem as u32;
+    let mut ldat = l.ldat.clone();
+    let has_media = a.vol_parts.is_some_and(|v| v.fog.is_some() || !v.grids.is_empty());
+    let caustic_ok = matches!(get_prop(cs, "caustics"), Some(Value::Bool(true)))
+        && !has_media
+        && proj_is_normal(cs)
+        && a.camera1.is_none()
+        && n_groups == 0
+        && n_elem < crate::pt_spec::ELEMENT_COUNT as usize;
+    let caustic_blk = if caustic_ok {
+        let cl = crate::pt_caustic::CausticLights { ldat: &l.ldat, rec: l.offsets.rec, count: l.count };
+        crate::pt_caustic::caustic_block(&cl, a.r, &a.camera.proj, &a.camera.world, a.w, a.h, true)
+    } else {
+        None
+    };
+    let caustic_paths = caustic_blk.as_ref().map(|b| b.get_f32(34)).unwrap_or(0.0);
+    let caustic_floats: Option<Vec<f32>> = caustic_blk.as_ref().map(|b| b.words.iter().map(|w| f32::from_bits(*w)).collect());
+    let blk = if a.vol_parts.is_some() || caustic_blk.is_some() {
+        let fog = a.vol_parts.and_then(|v| v.fog.as_ref());
+        let grids: &[crate::pt_volume::GridSpec] = a.vol_parts.map(|v| v.grids.as_slice()).unwrap_or(&[]);
+        crate::pt_volume::pack_volumes(a.up, fog, grids, caustic_floats.as_deref()).map_err(|e| e.to_string())?
+    } else {
+        None
+    };
+    if let Some(b) = blk {
+        let v = 4usize.max(ldat.len().div_ceil(4) * 4);
+        let mut merged = vec![0.0f32; v + b.words.len()];
+        merged[..ldat.len()].copy_from_slice(&ldat);
+        for (i, w) in b.words.iter().enumerate() {
+            merged[v + i] = f32::from_bits(*w);
+        }
+        ldat = merged;
+        hu[hw("VOL_OFF")] = v as u32;
+    }
+    let counts = PackCounts {
+        tris: hu[2] as usize,
+        nodes: node_count,
+        instances: inst_count,
+        mats: a.mat_recs.len(),
+        lights: l.count,
+        bounded: l.n_bounded,
+        tri_lights: tri_lights_in.len(),
+        portals: portals.len().min(MAX_PORTALS as usize),
+        textures: tex_count,
+    };
+    let obj_of_id = a.instances.map(|ins| ins.iter().map(|it| it.obj.unwrap_or(-1)).collect());
+    Ok(PackedOut {
+        header: hu,
+        tris,
+        attrs,
+        nodes: bvh_records,
+        mats,
+        ldat,
+        textures,
+        counts,
+        keys: a.keys.to_vec(),
+        max_bounces,
+        c: a.c,
+        r: a.r,
+        flags: hdr_flags,
+        w: a.w,
+        h: a.h,
+        two_level: inst_count > 0,
+        caustics: caustic_blk.is_some(),
+        caustic_paths,
+        groups: l.groups.clone(),
+        aux_stride: n_groups + n_elem,
+        obj_of_id,
+    })
+}
+fn tris_f(tris: &[f32], i: usize) -> f64 {
+    tris[i] as f64
+}
+
+/// A bench scene mesh (`packBench`: RENDER-SPEC § 6.2 triangles directly, world or object space).
+#[derive(Debug, Clone)]
+pub struct BenchMesh {
+    pub tris: Vec<f32>,
+}
+/// A bench scene instance.
+#[derive(Debug, Clone)]
+pub struct BenchInstance {
+    pub mesh: usize,
+    pub m: [f64; 16],
+    pub material: Option<f64>,
+}
+/// The bench scene's environment: uniform radiance, gradient (hex colours) or black.
+#[derive(Debug, Clone)]
+pub enum BenchEnv {
+    Uniform { radiance: f64 },
+    Gradient { zenith: String, horizon: String, ground: String, intensity: Option<f64> },
+    Black,
+}
+/// The bench scene's sun.
+#[derive(Debug, Clone)]
+pub struct BenchSun {
+    pub dir: [f64; 3],
+    pub tint: Option<String>,
+    pub irradiance: f64,
+}
+/// A bench material: its name and OpenPBR parameters.
+#[derive(Debug, Clone)]
+pub struct BenchMaterial {
+    pub name: String,
+    pub params: Vec<(String, Param)>,
+}
+/// `compute`'s bench scene (`packBench` input).
+#[derive(Debug, Clone)]
+pub struct BenchScene {
+    pub up: Option<[f64; 3]>,
+    pub meshes: Vec<BenchMesh>,
+    pub instances: Vec<BenchInstance>,
+    pub env: BenchEnv,
+    pub sun: Option<BenchSun>,
+    pub materials: Vec<BenchMaterial>,
+    pub lights: Vec<Lamp>,
+    pub camera: CamPair,
+}
+fn hex_lin(hex: &str) -> [f64; 3] {
+    let t = hex.replacen('#', "", 1);
+    let n = u32::from_str_radix(&t, 16).unwrap_or(0);
+    [((n >> 16) & 255) as f64, ((n >> 8) & 255) as f64, (n & 255) as f64].map(|x| crate::pt_spec::srgb_to_linear(x / 255.0))
+}
+/// `packBench(sc, {w, h, triLights})`: the bench scene → the packed buffers.
+pub fn pack_bench(sc: &BenchScene, w: usize, h: usize, tri_lights: bool) -> Result<PackedOut, String> {
+    let up = match sc.up {
+        Some(u) => basis(u).0,
+        None => basis([0.0, 0.0, 1.0]).0,
+    };
+    let mut lo = [f64::INFINITY; 3];
+    let mut hi = [f64::NEG_INFINITY; 3];
+    let mut boxes: Vec<[f64; 6]> = Vec::new();
+    for m in &sc.meshes {
+        let t = &m.tris;
+        let mut b = [f64::INFINITY, f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+        let mut i = 0;
+        while i < t.len() {
+            for k in 0..3 {
+                for e in [0usize, 4, 8] {
+                    let v = t[i + k] as f64 + if e != 0 { t[i + e + k] as f64 } else { 0.0 };
+                    if v < b[k] {
+                        b[k] = v;
+                    }
+                    if v > b[3 + k] {
+                        b[3 + k] = v;
+                    }
+                }
+            }
+            i += 12;
+        }
+        boxes.push(b);
+    }
+    for it in &sc.instances {
+        let b = boxes[it.mesh];
+        let m = &it.m;
+        for cx in 0..8 {
+            let p = [b[if cx & 1 != 0 { 3 } else { 0 }], b[if cx & 2 != 0 { 4 } else { 1 }], b[if cx & 4 != 0 { 5 } else { 2 }]];
+            for k in 0..3 {
+                let v = m[k] * p[0] + m[4 + k] * p[1] + m[8 + k] * p[2] + m[12 + k];
+                if v < lo[k] {
+                    lo[k] = v;
+                }
+                if v > hi[k] {
+                    hi[k] = v;
+                }
+            }
+        }
+    }
+    let c = [
+        if lo[0].is_finite() { (lo[0] + hi[0]) / 2.0 } else { 0.0 },
+        if lo[1].is_finite() { (lo[1] + hi[1]) / 2.0 } else { 0.0 },
+        if lo[2].is_finite() { (lo[2] + hi[2]) / 2.0 } else { 0.0 },
+    ];
+    let r = if lo[0].is_finite() { max(0.5, hypot3(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2.0) } else { 5.0 };
+    let mut meshes: Vec<MeshOut> = Vec::new();
+    for m in &sc.meshes {
+        let t = &m.tris;
+        let n = t.len() / 12;
+        let mut attrs = vec![0.0f32; n * 16];
+        let tris = t.clone();
+        for i in 0..n {
+            let o = i * 12;
+            let e1 = [tris[o + 4] as f64, tris[o + 5] as f64, tris[o + 6] as f64];
+            let e2 = [tris[o + 8] as f64, tris[o + 9] as f64, tris[o + 10] as f64];
+            let mut nx = e1[1] * e2[2] - e1[2] * e2[1];
+            let mut ny = e1[2] * e2[0] - e1[0] * e2[2];
+            let mut nz = e1[0] * e2[1] - e1[1] * e2[0];
+            let l = or(hypot3(nx, ny, nz), 1.0);
+            nx /= l;
+            ny /= l;
+            nz /= l;
+            for k in 0..3 {
+                attrs[i * 16 + k * 4] = nx as f32;
+                attrs[i * 16 + k * 4 + 1] = ny as f32;
+                attrs[i * 16 + k * 4 + 2] = nz as f32;
+                attrs[i * 16 + k * 4 + 3] = 0.0;
+            }
+        }
+        meshes.push(MeshOut { tris, attrs, n });
+    }
+    let env = match &sc.env {
+        BenchEnv::Uniform { radiance } => {
+            EnvLight { zen: [1.0; 3], hor: [1.0; 3], gnd: [1.0; 3], i: *radiance, map: None, rotation: None, scale: None }
+        }
+        BenchEnv::Gradient { zenith, horizon, ground, intensity } => EnvLight {
+            zen: crate::pt_spec::rgb_to_ap1(hex_lin(zenith)),
+            hor: crate::pt_spec::rgb_to_ap1(hex_lin(horizon)),
+            gnd: crate::pt_spec::rgb_to_ap1(hex_lin(ground)),
+            i: intensity.unwrap_or(1.0),
+            map: None,
+            rotation: None,
+            scale: None,
+        },
+        BenchEnv::Black => EnvLight { zen: [0.0; 3], hor: [0.0; 3], gnd: [0.0; 3], i: 0.0, map: None, rotation: None, scale: None },
+    };
+    let sun = sc.sun.as_ref().map(|s| {
+        let tint = s.tint.as_deref().unwrap_or("#ffffff");
+        let e = crate::pt_spec::rgb_to_ap1(hex_lin(tint)).map(|x| x * s.irradiance);
+        SunLight { dir: s.dir, e }
+    });
+    let mat_recs: Vec<Vec<f32>> = sc
+        .materials
+        .iter()
+        .map(|m| {
+            let refs: Vec<(&str, Param)> = m.params.iter().map(|(k, p)| (k.as_str(), p.clone())).collect();
+            openpbr_record(&refs)
+        })
+        .collect();
+    let instances: Vec<InstIn> =
+        sc.instances.iter().map(|it| InstIn { mesh: it.mesh, m: Some(it.m), material: it.material, obj: None }).collect();
+    let keys: Vec<String> = sc.materials.iter().map(|m| m.name.clone()).collect();
+    let lp = LightParts { env, sun, lamps: sc.lights.clone(), ies: Vec::new() };
+    let ink = AssembleIn {
+        up,
+        c,
+        r,
+        meshes: &meshes,
+        instances: Some(&instances),
+        mat_recs: &mat_recs,
+        tex_layers: &[],
+        light_parts: &lp,
+        night: false,
+        camera: sc.camera,
+        camera1: None,
+        cam_settings: None,
+        w,
+        h,
+        keys: &keys,
+        tri_lights,
+        vol_parts: None,
+    };
+    assemble(&ink)
+}
+
+/// The settings' media as `volumeParts` reads them (the `fog` and `volume` keys of render settings).
+#[derive(Debug, Clone, Default)]
+pub struct VolumeData {
+    pub nx: usize,
+    pub ny: usize,
+    pub nz: usize,
+    pub data: Vec<f32>,
+}
+/// `volumeParts(settings, {up, c, R, groundAt, volumeData})`.
+pub fn volume_parts(
+    settings: &Value,
+    up: [f64; 3],
+    c: [f64; 3],
+    r_radius: f64,
+    ground_at: f64,
+    volume_data: Option<&VolumeData>,
+) -> Option<VolParts> {
+    let get = |k: &str| settings.as_object().and_then(|o| o.get(k));
+    let f = get("fog");
+    let v = get("volume");
+    let fog = match f {
+        Some(fv) if js_truthy(fv.get("on")) => {
+            let vis = fv.get("visibility").and_then(|x| x.as_f64()).unwrap_or(f64::NAN);
+            let top = fv.get("top").and_then(|x| x.as_f64()).unwrap_or(f64::NAN);
+            let col = fv.get("color").and_then(|x| x.as_str()).unwrap_or("");
+            let g = fv.get("g").and_then(|x| x.as_f64()).unwrap_or(f64::NAN);
+            Some(crate::pt_volume::FogSpec { sigma: crate::pt_volume::fog_sigma(vis), top: ground_at + top, albedo: hex_to_ap1(col), g })
+        }
+        _ => None,
+    };
+    let mut grids: Vec<crate::pt_volume::GridSpec> = Vec::new();
+    if let Some(vv) = v {
+        if js_truthy(vv.get("on")) {
+            let kind = vv.get("kind").and_then(|x| x.as_str()).unwrap_or("");
+            let g: Option<(usize, usize, usize, Vec<f32>)> = if kind == "file" {
+                volume_data.map(|d| (d.nx, d.ny, d.nz, d.data.clone()))
+            } else {
+                let n = vv.get("res").and_then(|x| x.as_f64()).filter(|x| *x != 0.0).unwrap_or(48.0) as usize;
+                let seed = vv.get("seed").and_then(|x| x.as_f64()).filter(|x| *x != 0.0).unwrap_or(1.0);
+                let data = if kind == "plume" { crate::pt_volume::plume_grid(n, seed) } else { crate::pt_volume::cloud_grid(n, seed) };
+                Some((n, n, n, data))
+            };
+            if let Some((nx, ny, nz, data)) = g {
+                let vsize = vv.get("size").and_then(|x| x.as_f64()).unwrap_or(0.0);
+                let size = if vsize > 0.0 { vsize } else { max(1.0, r_radius * 0.8) };
+                let dx = vv.get("dx").and_then(|x| x.as_f64()).unwrap_or(f64::NAN);
+                let dy = vv.get("dy").and_then(|x| x.as_f64()).unwrap_or(f64::NAN);
+                let dz = vv.get("dz").and_then(|x| x.as_f64()).unwrap_or(f64::NAN);
+                let yaw = or(vv.get("yaw").and_then(|x| x.as_f64()).unwrap_or(0.0), 0.0);
+                let place = crate::pt_volume::place_box(&crate::pt_volume::BoxSpec {
+                    centre: [c[0] + dx, c[1] + dy, c[2] + dz],
+                    size,
+                    nx: nx as f64,
+                    ny: ny as f64,
+                    nz: nz as f64,
+                    up,
+                    yaw,
+                });
+                let density = vv.get("density").and_then(|x| x.as_f64()).unwrap_or(f64::NAN);
+                let col = vv.get("color").and_then(|x| x.as_str()).unwrap_or("");
+                let gv = vv.get("g").and_then(|x| x.as_f64()).unwrap_or(f64::NAN);
+                grids.push(crate::pt_volume::GridSpec {
+                    data,
+                    nx: nx as f64,
+                    ny: ny as f64,
+                    nz: nz as f64,
+                    rows: place.0,
+                    scale: (density * 10.0) / size,
+                    albedo: hex_to_ap1(col),
+                    g: gv,
+                });
+            }
+        }
+    }
+    if fog.is_some() || !grids.is_empty() { Some(VolParts { fog, grids }) } else { None }
 }
