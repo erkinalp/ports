@@ -633,7 +633,7 @@ impl Project {
 
     // ---- derived ----
 
-    fn memo<T: std::any::Any + Send + Sync>(&mut self, key: &str, deps: String, f: impl FnOnce(&mut Self) -> T) -> Arc<T> {
+    pub(crate) fn memo<T: std::any::Any + Send + Sync>(&mut self, key: &str, deps: String, f: impl FnOnce(&mut Self) -> T) -> Arc<T> {
         if let Some((d, v)) = self.cache.get(key)
             && *d == deps
             && let Ok(v) = Arc::clone(v).downcast::<T>()
@@ -647,7 +647,7 @@ impl Project {
     pub fn features(&self) -> Vec<featureline::Feature> {
         arr(self.state.get("features")).iter().map(featureline::read_feature).collect()
     }
-    fn surface_deps(&self) -> String {
+    pub(crate) fn surface_deps(&self) -> String {
         let mut s = self.state.get("surface").cloned().unwrap_or(Value::Null);
         let tin = s.as_object_mut().and_then(|m| m.shift_remove("tin")).unwrap_or(Value::Null);
         let tin_part = if crate::js::truthy(Some(&tin)) {
@@ -977,7 +977,7 @@ impl Project {
         let pv: Vec<profile::Pvi> = arr(a.get("pvis")).iter().map(profile::read_pvi).collect();
         self.memo(&format!("fg:{id}"), deps, |_| profile::build_profile(&pv))
     }
-    fn grade_deps(&self) -> String {
+    pub(crate) fn grade_deps(&self) -> String {
         let pads = self.state.get("pads").cloned().unwrap_or(Value::Null);
         let als: Vec<Value> = arr(self.state.get("alignments"))
             .iter()

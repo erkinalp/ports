@@ -3633,6 +3633,20 @@ baseline is listed here.
   with the `sky`, `tAmb`, `albedo`, `losses`, `inverter` and `shade` options; returns `{ ok, res, shade: { frac, horizon,
   info }, notes }`; 1 more test (`apps/civilcraft/civil/tests/solar.rs`). Open: `solar-run.js`'s `crsSite`, `groundOf`
   and `planArray`, the named-zone lookup.
+- **PV array on the project (FP14.civilcraft.98).** New `cc_civil::solar_run` ports solar-run.js's project side:
+  `ground_of(project, a)` (the array's `ground` 'fg' the graded surface, 'eg' the existing, else the graded one when
+  there is one), `site_of(a)` (the array's own site else null) and `plan_array(project, a)` (the region through
+  `region_of`, the plan through `plan_ground` over the chosen surface, memoised on
+  `surfaceDeps | gradeDeps | JSON[region, keep, ground, site, module, options] | JSON(poly) | JSON(keepOuts) | units`
+  under `solar:<id>` — the same `Arc` until the ground or an input changes — and the `solar.err.region` refusal);
+  shared core: `Project::memo` / `surface_deps` / `grade_deps` are now `pub(crate)`. New
+  `cc_io_civil::solar_run::crs_site(project, poly)` (the polygon's mean through the CRS frame to lon / lat rounded to
+  5 decimals, null for no CRS / no polygon / an unframeable CRS / a non-finite place); 2 tests in
+  `apps/civilcraft/civil/tests/solar_run.rs` (the plan equals `plan_ground` over the existing ground, the memo identity
+  and its invalidation by an input and by the ground, the refusal, the polygon region; fg / eg / auto with a pad) and 1
+  in `apps/civilcraft/io-civil/tests/solar_run.rs` (longlat, the 5-decimal rounding, the local frame, nulls and the bad
+  CRS); 3 tests. Open: the named-zone lookup (Intl), the inverter / string (`pv-string.js`), the solar UI panel
+  (`solar-ui.js`) and the 3D panel mesh (`site3d-solar.js`).
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
