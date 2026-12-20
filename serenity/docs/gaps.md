@@ -2194,6 +2194,13 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   loads via quad area/normal, member point/udl projected vertical share → lumped t at nodes), `stories_of` (held base,
   diaphragms or free-node levels, probes at x/y/diagonal extremes, xc/yc, h), `floor_motion`, `drift_vector`, `probe_count`
   and `drift_rows`. 1 test against node oracle. Open: app/fem model assemblies, dynamics, shell, pushover.
+- **D79, frame-solve combine wrapper (FP14.detailcraft.77).** `cc_detail::frame_solve::combine(prep, list, meta)` sums
+  computed sets (`u`, `reactions`, `ends`, `applied`, `reacted`, scaled member load pieces: point `P`, dist `w1`/`w2`)
+  with their factors, keeps the caller's meta fields, and when `prep.shell` is present adds plate results, `plateU` and
+  rigid-floor `masters` through `combineShell`. 1 test against node oracle on the frame+diaphragm+plate model (combine of
+  area-load and self-weight cases at 1.2/1.6: applied x 160, z -22241.40198192, ends, master Ux 0.001496541926498379,
+  plateU[0][11], plate M 0.26858366713101084, scaled self-weight piece w1 -0.011085437160000003). Open: plate result/UI
+  panels, plate mesh/`plate-draw`, model/command integration.
 - **D78, plate/floor hybrid solve (FP14.detailcraft.76).** `cc_detail::plate_solve` ports `prepareShell` (member and
   plate elements, plate-material ν check and warp warning, support holds/springs, rigid-diaphragm master–slave map with
   support/empty warnings, idle translational dofs and rotation springs, RCM numbering, floor master unknowns, skyline
@@ -2203,8 +2210,8 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   least-squares patch plane on edges). `frame_solve::prepare`/`run_set` dispatch to the shell path, and `solveFrame`
   warns `second-order-plates` and stays first order when plates/diaphragms are present. `PlateEl` now round-trips its
   thickness in the JS-shaped JSON. 2 tests against node oracle values (frame+diaphragm+plate with area load and
-  self-weight; plate-only cantilever slab with real resultants, reactions and smoothed node values). Open: frame-solve
-  `combine`/`combineShell` wrapper, plate-mesh draw/preview and model/command/UI integration.
+  self-weight; plate-only cantilever slab with real resultants, reactions and smoothed node values). Open: plate-mesh
+  draw/preview and model/command/UI integration.
 - **D77, plate shell element (FP14.detailcraft.75).** `cc_detail::plate_fem` ports `plate.js`: `plate_axes` (mean plane,
   normal, axes choice, corner order, warp and area), `plate_stiffness` (Mindlin–Reissner bending, MITC4 assumed shear
   at the edge midpoints, Taylor incompatible-mode membrane condensed per element, 24×24 local and global matrices),
