@@ -4,6 +4,18 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 123
+
+- `FP14.modelcraft.123`: **Remesh helpers** (0.7 MD.8): `cc_m3d::mesh_remesh` ports `mesh/remesh.js` —
+  `sdf_grid` (signed distance on a grid of spacing voxel/2 with two voxels of room each side, exact distances in a
+  two-voxel band, the sign by the winding count along +x rows, f32 sample storage as the JS Float32Array, `Err("grid")`
+  over 24,000,000 samples, `None` for a mesh without bounds or faces), `surface_near` (`nearestOnTris`) and
+  `project_verts`. The `voxel_remesh` wrapper and its `LevelSet` trait port the notes and mesh construction, but no
+  implementer ships: the Rust manifold wrapper has no level set yet, so the voxel remesh itself stays open. JS-oracle
+  test `mesh_remesh` (grids at voxel 0.5 and 1 with lattice sums/min/max/negative count and sampled values, the flat grid
+  ramp, the grid refusal, a face-less mesh, projection onto a plane, nearest queries). Passing. Open: a LevelSet
+  implementer; curve/inflate, UV, shading, divide, bake-maps, the edit/paint/sculpt tools.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 122
 
 - `FP14.modelcraft.122`: **Mesh picker, paint select and lasso pick** (0.7 MD.2, 0.14): `cc_m3d::mesh_pick` ports
