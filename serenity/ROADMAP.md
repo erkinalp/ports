@@ -710,6 +710,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-20 FP14.bimcraft.217: Point-cloud plan slice, snapping grid and square-up (`cc_bim::ctx_cloud_slice`: plan_matrix, slice_points, SliceGrid, square_angle, floor_z, transforms); cc-bim --lib 201 tests green.
 - 2026-12-20 FP14.bimcraft.218: Curtain system cut by the roof line (`cc_bim::arch_curtain_roof_cut`: top_line, cut_curtain, sliver join, heads/horizontals/uprights); cc-bim --lib 203 tests green.
 - 2026-12-20 FP14.bimcraft.219: Sheet marks (`cc_bim::doc_sheet_marks`: revision clouds/arcs/items, revision rows/table, scale bar, north mark, hull, key plan); cc-bim --lib 205 tests green.
+- 2026-12-20 FP14.bimcraft.220: Query language and evaluator (`cc_bim::doc_query`: parser/describe, kinds, resolver, joins/conditions, aggregates/grouping/ordering, CSV, completions, reports); cc-bim --lib 207 tests green.
 - 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open; UI check crashed (rustc SIGSEGV), pending.
 - 2026-12-15 FP14.civilcraft.69: the template manager window (civil.templates / civil.templates.save / Templates window over the file model; load/save/apply); UI check blocked by rustc SIGSEGV (pending).
 - 2026-12-15 FP14.civilcraft.68: the template file applied to the project (project_templates_file, apply_templates_file: replace / append by id, one undo step, notes); 1 more test.
