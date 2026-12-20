@@ -4092,6 +4092,15 @@ baseline is listed here.
   the straight run, the semitrailer turn, the hitch ahead of the axle and the short path, the tight reverse turn — all
   against the reference JS in Node). Open: swept.js `envelope` / `envelopeGrid` / `sweptItems`, `swept-envelope.js`,
   the swept UI.
+- **Swept path plan items (FP14.civilcraft.132, C11).** `cc_civil::swept::swept_items(name, sim, env, unitPerMm)`
+  (`sweptItems`): the envelope's loops of three points or more as closed `C-ROAD-SWPT` polys; the wheel paths furthest
+  out on each side — the JS's list `[w[0], w[1], w[w.length - 2], w[w.length - 1]]` with falsy ones dropped, so a
+  short list repeats them and a one-point path is skipped — thinned to at most 600 points (every k-th, k =
+  ceil(len / 600), last kept) and dashed; the name at the tractor's first frame as a text item (mm 1.8, rot 0, left),
+  only when there is a name. 1 more test (`apps/civilcraft/civil/tests/swept_items.rs`: the full case — a loop, three
+  outer paths with the 700-point path thinned to 351 and the one-point path dropped, the name; without a name; two
+  paths repeated; one path twice; no simulation; a frame without units; the name alone). Open: swept.js `envelope` /
+  `envelopeGrid`, `swept-envelope.js`, the swept UI.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

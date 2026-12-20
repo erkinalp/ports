@@ -1,8 +1,8 @@
 //! swept.js — vehicle swept paths (0.6 WL.28): the placeholder design vehicles, the untrusted vehicle cleaner, the
 //! steady-state radii of a tractor on a circle, the project's swept-path record, an alignment's lines and arcs as a
-//! path, the drive forward and in reverse (the tractor and up to three trailers) and a body's outline in a frame. The
-//! envelope, its grid and the plan items follow (swept-envelope.js, swept.js `envelope` / `envelopeGrid` /
-//! `sweptItems`).
+//! path, the drive forward and in reverse (the tractor and up to three trailers), a body's outline in a frame and the
+//! plan items of a swept path (`sweptItems`). The envelope and its grid follow (swept-envelope.js, swept.js `envelope`
+//! / `envelopeGrid`).
 
 use crate::alignment::{Alignment, Element};
 use crate::i18n::t0;
@@ -526,4 +526,44 @@ pub fn simulate(vehicle: &Value, path: Option<&Value>, mode: &str, step: Option<
         "frames": frames, "wheels": wheels, "corners": corners, "maxSteer": max_steer, "maxArt": max_art,
         "problems": problems, "length": total, "mode": mode
     })
+}
+
+/// `sweptItems(name, sim, env, unitPerMm)`: plan items (scene.js shape) for one swept path — the envelope's outline
+/// loops of three points or more (`C-ROAD-SWPT`, closed), the wheel paths furthest out on each side (the first tractor
+/// wheel pair's outer ones and the last unit's, thinned to at most 600 points, dashed) and the name at the tractor's
+/// first frame (`C-ROAD-SWPT`, text).
+pub fn swept_items(name: Option<&str>, sim: Option<&Value>, env: Option<&Value>, _unit_per_mm: f64) -> Value {
+    let mut items: Vec<Value> = Vec::new();
+    if let Some(loops) = env.and_then(|e| e.get("loops")).and_then(Value::as_array) {
+        for l in loops {
+            if l.as_array().is_some_and(|a| a.len() >= 3) {
+                items.push(json!({ "layer": "C-ROAD-SWPT", "kind": "poly", "pts": l, "closed": true }));
+            }
+        }
+    }
+    let thin = |p: &[Value]| -> Vec<Value> {
+        let k = crate::js::max(1.0, (p.len() as f64 / 600.0).ceil());
+        let k = if k.is_finite() && k >= 1.0 { k as usize } else { 1 };
+        p.iter().enumerate().filter(|(i, _)| i % k == 0 || *i == p.len() - 1).map(|(_, v)| v.clone()).collect()
+    };
+    let wheels: Vec<Value> = sim.and_then(|s| s.get("wheels")).and_then(Value::as_array).cloned().unwrap_or_default();
+    let n = wheels.len();
+    let idxs = [Some(0usize), Some(1), if n >= 2 { Some(n - 2) } else { None }, if n >= 1 { Some(n - 1) } else { None }];
+    for i in idxs.into_iter().flatten() {
+        if let Some(PA) = wheels.get(i).and_then(Value::as_array)
+            && PA.len() >= 2
+        {
+            items.push(json!({ "layer": "C-ROAD-SWPT", "kind": "poly", "pts": thin(PA), "dashed": true }));
+        }
+    }
+    let f0 = sim.and_then(|s| s.get("frames")).and_then(|f| f.get(0)).and_then(|f| f.get("units")).and_then(|u| u.get(0));
+    if let Some(f0) = f0.filter(|f| f.is_object())
+        && let Some(nm) = name.filter(|n| !n.is_empty())
+    {
+        items.push(json!({
+            "layer": "C-ROAD-SWPT", "kind": "text", "x": f0["x"].clone(), "y": f0["y"].clone(), "rot": 0, "mm": 1.8,
+            "align": "left", "text": nm
+        }));
+    }
+    Value::Array(items)
 }
