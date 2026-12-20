@@ -4152,6 +4152,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Solar-run helpers** (`FP14.civilcraft.88`): `cc_civil::solar` gains `region_of`, `keep_outs_of`, `summary_of`; 1 more test (`solar.rs`).
 - **Solar array project state** (`FP14.civilcraft.87`): `cc_civil::solar` gains `clean_solar_array` and `clean_solar`
   (solar-state.js); 1 more test (`solar.rs`).
 - **PV module CSV and array kWp** (`FP14.civilcraft.86`): `cc_civil::pv` gains `modules_csv`, `parse_modules_csv` and

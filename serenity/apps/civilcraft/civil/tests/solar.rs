@@ -1,7 +1,7 @@
 //! solar.js's PV options model (0.8 EG.15): the defaults and `cleanOptions` (bounded numbers, numeric text coerced,
 //! azimuth null / 0..360, orientation, rounded counts).
 
-use cc_civil::solar::{clean_options, clean_solar, clean_solar_array, defaults};
+use cc_civil::solar::{clean_options, clean_solar, clean_solar_array, defaults, keep_outs_of, region_of, summary_of};
 use serde_json::{Value, json};
 
 #[test]
@@ -90,4 +90,35 @@ fn the_solar_arrays_clean() {
     assert_eq!(s["arrays"].as_array().unwrap().len(), 2);
     assert!(clean_solar(Some(&json!({ "arrays": [{ "region": {} }] })), &next).is_none());
     assert!(clean_solar(None, &next).is_none());
+}
+
+#[test]
+fn the_array_region_keep_outs_and_summary() {
+    let state = json!({
+        "pads": [{ "id": "p1", "pts": [{ "x": 0, "y": 0 }, { "x": 10, "y": 0 }, { "x": 10, "y": 10 }] }, { "id": "p2", "pts": [{ "x": 0, "y": 0 }] }],
+        "parcels": [{ "id": "r1", "pts": [{ "x": 1, "y": 2 }, { "x": 3, "y": 4 }, { "x": 5, "y": 6 }, { "x": 7, "y": 8 }] }]
+    });
+    let arr = json!({ "region": { "kind": "poly", "pts": [{ "x": 0, "y": 0 }, { "x": 1, "y": 0 }, { "x": 1, "y": 1 }] } });
+    assert_eq!(region_of(&state, Some(&arr)).as_array().unwrap().len(), 3);
+    let par = json!({ "region": { "kind": "parcel", "ref": "r1" } });
+    assert_eq!(region_of(&state, Some(&par)).as_array().unwrap().len(), 4, "the parcel's corners");
+    let pad = json!({ "region": { "kind": "pad", "ref": "p1" } });
+    assert_eq!(region_of(&state, Some(&pad)).as_array().unwrap().len(), 3, "the pad's corners");
+    assert_eq!(region_of(&state, Some(&pad)).as_array().unwrap()[0], json!({ "x": 0, "y": 0 }));
+    assert_eq!(region_of(&state, Some(&json!({ "region": { "kind": "pad", "ref": "p2" } }))), Value::Null, "fewer than 3 points");
+    assert_eq!(region_of(&state, Some(&json!({ "region": { "kind": "parcel", "ref": "gone" } }))), Value::Null);
+    let k = keep_outs_of(&state, Some(&json!({ "keep": ["p1", "p2", "r1", "gone"] })));
+    assert_eq!(k.len(), 2, "p1 and r1");
+    assert_eq!(k[0].as_array().unwrap().len(), 3);
+    assert_eq!(k[1].as_array().unwrap().len(), 4);
+    assert!(keep_outs_of(&state, Some(&json!({ "keep": [] }))).is_empty());
+    assert!(keep_outs_of(&state, None).is_empty());
+    let plan = json!({ "ok": true, "count": 10, "modules": 20, "kwp": 8.0 });
+    assert_eq!(summary_of(Some(&plan), None), json!({ "count": 10, "modules": 20, "kwp": 8.0 }));
+    let y = json!({ "ok": true, "res": { "total": { "acKwh": 11999.6 } } });
+    let s = summary_of(Some(&plan), Some(&y));
+    assert_eq!(s["kwh"].as_f64(), Some(12000.0), "rounded");
+    assert_eq!(summary_of(Some(&json!({ "ok": false })), Some(&y)), Value::Null);
+    assert_eq!(summary_of(None, None), Value::Null);
+    assert!(summary_of(Some(&plan), Some(&json!({ "ok": false }))).get("kwh").is_none());
 }

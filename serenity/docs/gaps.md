@@ -3571,6 +3571,7 @@ baseline is listed here.
   `Solar array` default name; `clean_solar` keeps up to 100 valid arrays as `{ arrays }`, null when none; 1 more test
   (`apps/civilcraft/civil/tests/solar.rs`). Open: `solar-run.js`, `solar.js`'s planner / geometry / horizon / yield /
   tables, `pv.js`'s roof-face maths, `winterPitch`, `groundLayout`, the named-zone lookup.
+- **Solar-run helpers (FP14.civilcraft.88).** `cc_civil::solar` gains `region_of(state, a)` (a poly's own points, or a parcel's / pad's corners with 3+ points, else null), `keep_outs_of(state, a)` (the kept pads / parcels' polygons with 3+ points, in order) and `summary_of(plan, y)` (null when the plan is not ok; count / modules / kwp and the rounded `kwh` from a yield result's `res.total.acKwh`); 1 more test (`apps/civilcraft/civil/tests/solar.rs`). Open: `crsSite` and `groundOf` / `planArray` (need the surfaces and the CRS frame), `solar.js`'s planner / geometry / horizon / yield / tables, `pv.js`'s roof-face maths, `winterPitch`, `groundLayout`, the named-zone lookup.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

@@ -164,3 +164,67 @@ pub fn clean_solar(obj: Option<&Value>, next_id: &dyn Fn(&str, &str) -> String) 
         crate::js::arr(obj.get("arrays")).iter().take(100).filter_map(|a| clean_solar_array(Some(a), next_id)).collect();
     if arrays.is_empty() { None } else { Some(json!({ "arrays": arrays })) }
 }
+
+/// `regionOf(project, a)` (solar-run.js): the array's polygon — a poly's own points, or the parcel's / pad's corners
+/// (three at least) — or null.
+pub fn region_of(state: &Value, a: Option<&Value>) -> Value {
+    let r = a.and_then(|x| x.get("region")).cloned().unwrap_or_else(|| json!({}));
+    let kind = r.get("kind").and_then(Value::as_str).unwrap_or("");
+    if kind == "poly" {
+        return match r.get("pts") {
+            None | Some(Value::Null) => Value::Null,
+            Some(v) => v.clone(),
+        };
+    }
+    let list = if kind == "parcel" { state.get("parcels") } else { state.get("pads") };
+    let Some(it) = crate::js::arr(list).iter().find(|x| x.get("id") == r.get("ref")) else { return Value::Null };
+    let pts = crate::js::arr(it.get("pts"));
+    if pts.len() < 3 {
+        return Value::Null;
+    }
+    Value::Array(
+        pts.iter()
+            .map(|p| json!({ "x": p.get("x").cloned().unwrap_or(Value::Null), "y": p.get("y").cloned().unwrap_or(Value::Null) }))
+            .collect(),
+    )
+}
+
+/// `keepOutsOf(project, a)`: the polygons of the pads and parcels the array leaves empty (three points at least).
+pub fn keep_outs_of(state: &Value, a: Option<&Value>) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    for id in crate::js::arr(a.and_then(|x| x.get("keep"))) {
+        let it = crate::js::arr(state.get("pads"))
+            .iter()
+            .find(|x| x.get("id") == Some(id))
+            .or_else(|| crate::js::arr(state.get("parcels")).iter().find(|x| x.get("id") == Some(id)));
+        if let Some(it) = it {
+            let pts = crate::js::arr(it.get("pts"));
+            if pts.len() >= 3 {
+                out.push(Value::Array(
+                    pts.iter()
+                        .map(
+                            |p| json!({ "x": p.get("x").cloned().unwrap_or(Value::Null), "y": p.get("y").cloned().unwrap_or(Value::Null) }),
+                        )
+                        .collect(),
+                ));
+            }
+        }
+    }
+    out
+}
+
+/// `summaryOf(plan, y)`: the numbers the file keeps (`count`, `modules`, `kwp`, and `kwh` from a yield result), or
+/// null when the plan is not ok.
+pub fn summary_of(plan: Option<&Value>, y: Option<&Value>) -> Value {
+    let Some(p) = plan.filter(|p| crate::js::truthy(p.get("ok"))) else { return Value::Null };
+    let mut o = Map::new();
+    for k in ["count", "modules", "kwp"] {
+        o.insert(k.into(), p.get(k).cloned().unwrap_or(Value::Null));
+    }
+    if let Some(y) = y.filter(|y| crate::js::truthy(y.get("ok")))
+        && let Some(kwh) = y.get("res").and_then(|r| r.get("total")).and_then(|t| t.get("acKwh")).and_then(Value::as_f64)
+    {
+        o.insert("kwh".into(), jnum(kwh.round()));
+    }
+    Value::Object(o)
+}
