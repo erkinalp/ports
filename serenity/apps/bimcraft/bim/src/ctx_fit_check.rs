@@ -411,7 +411,7 @@ struct Field {
 }
 
 #[derive(Default)]
-struct FitCache {
+pub struct FitCache {
     grid: Option<WayGrid>,
     fields: HashMap<String, Field>,
     base: HashMap<String, Vec<f64>>,

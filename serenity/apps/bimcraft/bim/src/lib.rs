@@ -51,6 +51,7 @@ pub mod compare;
 pub mod ctx_acoustics;
 pub mod ctx_acoustics_ir;
 pub mod ctx_cloud_crop;
+pub mod ctx_cloud_slice;
 pub mod ctx_fit_check;
 pub mod ctx_furnish;
 pub mod curtains;
