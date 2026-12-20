@@ -54,6 +54,7 @@ pub mod asm_pack;
 pub mod asm_pack_ops;
 pub mod asm_print;
 pub mod asm_rest;
+pub mod asm_simplify;
 pub mod asm_slow;
 pub mod asm_states;
 pub mod asm_sub;

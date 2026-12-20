@@ -3545,7 +3545,21 @@ baseline is listed here.
   indices }` → `pack_volume_with`, the progress message `{ done, total, cell, placed: [{ id, copy, rot, pos }] }`, and
   the answer `{ placed: [{ id, copy, rot, pos }], notFitted, cell }`); checked against the JS `OPS.packVolume` of
   `worker-ops.js` under Node by `tests/asm_pack_ops_oracle.mjs` (8 FNV-1a hashes: pair, shaped, toobig, full, empty,
-  defaults, wall / tighten, copy sort); 1 test; 149 cc-part tests. Open:
+  defaults, wall / tighten, copy sort); 1 test; 149 cc-part tests. FP14.partcraft.71: `cc_part::asm_simplify` ports
+  `asm-simplify.js` — `PICTURE` 512, `MIN_PIXELS` 4, `WELD` 1e-3, `directions` (the 26 unit cube directions), `box_of`
+  (bounds of the vertices the triangles use), `seen_from` (the orthographic look: camera basis, half-open pixel-centre
+  fill into an `f32` depth buffer and owner map with `eps = diag·2e-7`, pixel counts and the `MIN_PIXELS` test,
+  `resolves = diag / size`), `weld` (hash cells with the neighbour cells the tolerance reaches, vertex merge map,
+  collapsed triangles dropped, `cancel_flaps` opposite-facing pairs), `inner_shells` (edge `is_open`, `shells_of` by
+  shared vertices with signed volume about a shell point and box, `within` tolerance, `in_shell` skew-ray test, compact
+  reindex; closed hollows and shells floating inside them dropped, open meshes returned as given, weld:false / drop:false
+  paths), `simplify` / `simplify_steps` (`smallerThan`, hidden pass calling `keep_outermost` for the six extreme box
+  faces, hollows, `stats` with bbox before / after, triangle counts, hollows, open, resolves, looked) and `joined`
+  through `cc-manifold` (union of the closed kept solids, `mergeFromVert` / `mergeToVert` merged, inner shells, positive
+  shells and total volume; `not-solid` with the bad names); checked against the JS under Node by
+  `tests/asm_simplify_oracle.mjs` (12 FNV-1a hashes: consts, boxOf, seenFrom 64 / 32 / 16 / empty, weld, innerShells,
+  simplify, steps hidden / not hidden / empty); `joined` is tested in Rust (the JS takes the manifold-3d module as an
+  argument); 1 test; 150 cc-part tests. Open:
   the packing window, the other preserved
   blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /

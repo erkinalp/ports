@@ -4495,6 +4495,11 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Simplified assembly copy** (FP14.partcraft.71): `cc_part::asm_simplify` ports `asm-simplify.js` — the 26-direction
+  look (`seen_from`, depth buffer with pixel owners, `MIN_PIXELS`, extreme-face keeping), `weld` / `cancel_flaps`,
+  `inner_shells` (closed hollows dropped, open meshes as given), `simplify` / `simplify_steps` with their stats,
+  `box_of` and `directions`, and `joined` merging the kept solids through `cc-manifold`; compared with the JS under
+  Node in 12 hashed cases (`tests/asm_simplify_oracle.mjs`), `joined` tested in Rust; 1 test.
 - **The packing worker op** (FP14.partcraft.70): `cc_part::asm_pack_ops` ports `asm-pack-ops.js` — `pack_opts` and
   `op_pack_volume` (pieces `{ id, copy, positions, indices }`, the `Packer` options a worker message carries, progress
   messages `{ done, total, cell, placed }` and the answer `{ placed, notFitted, cell }`); compared with
