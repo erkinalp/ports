@@ -4495,6 +4495,10 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **The packing worker op** (FP14.partcraft.70): `cc_part::asm_pack_ops` ports `asm-pack-ops.js` — `pack_opts` and
+  `op_pack_volume` (pieces `{ id, copy, positions, indices }`, the `Packer` options a worker message carries, progress
+  messages `{ done, total, cell, placed }` and the answer `{ placed, notFitted, cell }`); compared with
+  `worker-ops.js`'s `OPS.packVolume` under Node in 8 hashed cases (`tests/asm_pack_ops_oracle.mjs`); 1 test.
 - **Assembly Parts tree rows** (FP14.partcraft.69): `cc_part::asm_tree` ports `asm-tree.js` — `family_name`, `asm_rows`
   (nested sub-assembly rows, copies folded into `family` rows, patterns and rigid groups gathered, search keeping the
   groups above with their `all` members, flipped / open rules and every group open while searching) and `reveal_flips`;

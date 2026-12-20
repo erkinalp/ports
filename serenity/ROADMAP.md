@@ -838,6 +838,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.detailcraft.1: DetailCraft's 0.12.1 and 0.14.0 language additions (en + es-MX overlays over the
   frozen 0.5 catalogs, laid over at run time) and all 33 new English help topics are in; plan in
   `docs/forward-port-detailcraft-0.14.md`.
+- 2026-12-20 FP14.partcraft.70: compute-worker packing op (`asm_pack_ops`, asm-pack-ops.js) — pack_opts and op_pack_volume with progress messages and answer; 1 test (149 cc-part tests) and 8 Node-oracle hashes (`tests/asm_pack_ops_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.69: assembly Parts tree rows (`asm_tree`, asm-tree.js) — familyName, asmRows with family / pattern / rigid folding and search, revealFlips; 1 test (148 cc-part tests) and 21 Node-oracle hashes (`tests/asm_tree_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.68: placed-part configuration entries (`asm_config`, asm-config-read.js) — readEntryCfg, labelOf, restoreSaved / baseOf, hasName / missingConfigs, cleaned and restored by read_assembly (plus `handedOf` and part-entry key order); 1 test (147 cc-part tests) and 8 Node-oracle hashes (`tests/asm_config_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.67: joint rest positions (`asm_rest`, assembly.js + asm-rest.js) — restOf / restProblem / readRest, awayFromRest, restTargets / dragReturns / applyTargets, cleaned by read_assembly; 1 test (146 cc-part tests) and 16 Node-oracle hashes (`tests/asm_rest_oracle.mjs`).

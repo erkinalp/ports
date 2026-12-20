@@ -3539,8 +3539,14 @@ baseline is listed here.
   that open every group above an instance: delete sub / pattern / rigid, add family); checked against the JS under Node
   by `tests/asm_tree_oracle.mjs` (21 FNV-1a hashes: familyName, rows1 / sub closed / family open / both flips / query
   injector / bolt / none / nut, rows2 / closed / query washer / bolt / missing copy, rows3 / closed / query bolt / one /
-  both, empty, reveal); 1 test; 148 cc-part tests. Open:
-  the pack worker op (`asm-pack-ops.js`) and the packing window, the other preserved
+  both, empty, reveal); 1 test; 148 cc-part tests. FP14.partcraft.70: `cc_part::asm_pack_ops` ports `asm-pack-ops.js`
+  — `pack_opts` (the worker options as the `Packer` constructor reads them: `box` default 200³, `gap`, `wallGap`
+  undefined → gap, `turn`, `tighten` (`!== false`), `timeMs` > 0) and `op_pack_volume` (pieces `{ id, copy, positions,
+  indices }` → `pack_volume_with`, the progress message `{ done, total, cell, placed: [{ id, copy, rot, pos }] }`, and
+  the answer `{ placed: [{ id, copy, rot, pos }], notFitted, cell }`); checked against the JS `OPS.packVolume` of
+  `worker-ops.js` under Node by `tests/asm_pack_ops_oracle.mjs` (8 FNV-1a hashes: pair, shaped, toobig, full, empty,
+  defaults, wall / tighten, copy sort); 1 test; 149 cc-part tests. Open:
+  the packing window, the other preserved
   blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, `closestPoints` / `checkClearance` / `viewClearance` / `clashPoints` /
   `csvText`, contact pairs / job, other `asm-*` modules.

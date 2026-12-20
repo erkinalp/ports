@@ -242,7 +242,7 @@ fn fold(mut nodes: Vec<Node>, parent: &str, patterns: &[Value], groups: &[Value]
     }
     let mut out = Vec::new();
     let mut done: HashSet<String> = HashSet::new();
-    for (i, n) in nodes.iter().enumerate() {
+    for n in &nodes {
         if n.kind != "inst" {
             out.push(n.clone());
             continue;
