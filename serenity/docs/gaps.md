@@ -2335,6 +2335,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `cc_detail::ids_record` ports `ids/record.js` (cyrb53 idsHash, clean record/ref, idsTextStore) and
   `cc_detail::picture` ports `picture.js` (cleanPicture, pictureFromClip, readPictures, size/corners, clipTime,
   areaClipNewer). 3 node-oracle tests. Open: reference-picture UI/properties wiring.
+- **D100, IDS checker foundations (FP14.detailcraft.99).** `cc_detail::ids_xml` ports `ids/xml.js`; `cc_detail::ids_xsd_regex`
+  ports `ids/xsd-regex.js` with an internal anchored matcher (no regex crate on this host; Unicode category classification
+  covers the main ranges, block escapes use the full table); `cc_detail::ids_values` ports `ids/values.js`. 3 node-oracle
+  tests. Open: `ifc/schema.js` + `ids/ids.js`, `ids/access.js` + `ids/check.js`, `problems`/`session`, UI wiring.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
