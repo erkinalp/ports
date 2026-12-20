@@ -31,6 +31,7 @@
 
 pub mod agents;
 pub mod analysis;
+pub mod areaclip;
 pub mod build;
 pub mod builtup;
 pub mod clash;
@@ -68,6 +69,7 @@ pub mod frame_weld;
 pub mod framing;
 pub mod geom;
 pub mod i18n;
+pub mod ids_record;
 pub mod issue_history;
 pub mod issues;
 pub mod joint_check;
@@ -83,6 +85,7 @@ pub mod myobjects;
 pub mod nest;
 pub mod paper;
 pub mod pdf;
+pub mod picture;
 pub mod plantsteel;
 pub mod plate_bim;
 pub mod plate_draw;

@@ -2330,6 +2330,11 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   (parts, holes, end-cut planes, treads, landings, posts/base plates, rails/balusters, welds, steps, stats, problems),
   `cut_list`/`cut_list_csv`, `tread_detail` and `bim_element`. 1 node-oracle test modelled on the JS test suite. Open:
   host wiring into DetailCraft's stair/build commands.
+- **D98, reference pictures engine (FP14.detailcraft.97).** `cc_detail::areaclip` ports `areaclip.js` (PNG header size,
+  clean/make clip, sameImage, sizeMm, ellipse/box, overlayPixels, pixelsFor, fitTwoPoints, turnedSize);
+  `cc_detail::ids_record` ports `ids/record.js` (cyrb53 idsHash, clean record/ref, idsTextStore) and
+  `cc_detail::picture` ports `picture.js` (cleanPicture, pictureFromClip, readPictures, size/corners, clipTime,
+  areaClipNewer). 3 node-oracle tests. Open: reference-picture UI/properties wiring.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

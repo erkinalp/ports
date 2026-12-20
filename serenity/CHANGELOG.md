@@ -4374,6 +4374,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   harness drive them. 6 tests port the JS test's massing and zoning sections.
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.97`: reference pictures engine: areaclip (clip/PNG/overlay/fit), ids record (cyrb53 hash, record/ref, text store) and picture (clean/fromClip/readPictures/corners/clipboard recency).
 - `FP14.detailcraft.96`: steel stair generator: rule sets with citations, defaults/clean/solve, build (parts, holes, end cuts, treads, landings, rails, welds), cut list/CSV, tread detail and BIM element.
 - `FP14.detailcraft.95`: issuelog/history part 2: changelog/table/CSV/Markdown, historyJson/readHistoryJson, mergeHistory, fromSheetIssues.
 - `FP14.detailcraft.94`: issuelog/history part 1: nextRev, text/sheet/element prints, clean history/records, pack/unpack/compare prints, plan/add/remove issues, changesSince, records.
