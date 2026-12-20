@@ -4495,6 +4495,8 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Small part-file keys** (FP14.partcraft.97): `part::read_part` gains `fileColours`, `exportVisibleOnly`, `measureUnits` and
+  `nozzle`; compared with the JS under Node in 7 hashed cases (`tests/asm_part_extra_oracle.mjs`); 1 test.
 - **Notes after a rebuild and note tables** (FP14.partcraft.96): `cc_part::part_notes` gains `resolve_items`, `resolve_notes`,
   `resolve_asm_notes`, `part_notes_in`, `on_label` and `notes_csv`, completing part-notes.js; compared with the JS under Node
   in 11 hashed cases (`tests/asm_notes_resolve_oracle.mjs`); 1 test.

@@ -1018,6 +1018,14 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
     {
         jv::set(&mut part, "bodyInfo", v);
     }
+    // 0.14 MW.418: the file's colours of an imported STEP are not shown
+    if j.get("fileColours") == Some(&Value::Bool(false)) {
+        jv::set(&mut part, "fileColours", false.into());
+    }
+    // 0.13 ORS4.45: exports leave hidden bodies out
+    if j.get("exportVisibleOnly") == Some(&Value::Bool(true)) {
+        jv::set(&mut part, "exportVisibleOnly", true.into());
+    }
     if let Some(raw) = j.get("params").filter(|v| !v.is_null())
         && let Some(p) = params_part::read_part_params(raw, &part)?
     {
@@ -1034,6 +1042,12 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
         && let Some(rl) = config_rules::read_rules(Some(raw))?
     {
         jv::set(&mut part, "rules", config_rules::rules_to_json(&rl));
+    }
+    // 0.14 MW.256: the unit Measure answers in (no file version: an older reader ignores the key)
+    if let Some(raw) = j.get("measureUnits").filter(|v| !v.is_null())
+        && let Some(u) = crate::drawing_units::read_units(Some(raw))
+    {
+        jv::set(&mut part, "measureUnits", u.to_json());
     }
     // 0.14 MW.358: the unit the size boxes show and take (no file version: an older reader ignores the key)
     if let Some(raw) = j.get("sizeUnits").filter(|v| !v.is_null())
@@ -1059,6 +1073,10 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
         if !jv::arr(lj.get("layers")).is_empty() {
             jv::set(&mut part, "laser", lj);
         }
+    }
+    // 0.14 MW.177: the nozzle width, mm (no file version: an older reader ignores the key)
+    if let Some(n) = j.get("nozzle").and_then(Value::as_f64).filter(|x| x.is_finite() && *x >= 0.1 && *x <= 2.0) {
+        jv::set(&mut part, "nozzle", jv::num(n));
     }
     match j.get("rollback") {
         None | Some(Value::Null) => jv::set(&mut part, "rollback", Value::Null),
@@ -1286,5 +1304,115 @@ mod tests {
         assert!(part2.get("codeTemplates").is_none());
         assert!(part2.get("laser").is_none());
         assert!(part2.get("notes").is_none());
+    }
+    #[test]
+    fn part_extra_keys_match_the_js_under_node() {
+        // the hashes of `node tests/asm_part_extra_oracle.mjs <js-apps>/partcraft/app`
+        use serde_json::json;
+        let fnv = |s: &str| -> String {
+            let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+            for b in s.as_bytes() {
+                h ^= u64::from(*b);
+                h = h.wrapping_mul(0x100_0000_01b3);
+            }
+            format!("{h:016x}")
+        };
+        let mut bad: Vec<String> = Vec::new();
+        let mut check = |name: &str, v: &Value, want: &str| {
+            let got = fnv(&jv::stringify(v));
+            if got != want {
+                bad.push(format!("{name}: {got} != {want}"));
+            }
+        };
+        let base = json!({"format": "partcraft", "version": 2, "name": "P", "features": []});
+        let r = |extra: Value| -> Value {
+            let mut o = base.clone();
+            if let Some(e) = extra.as_object() {
+                for (k, v) in e {
+                    jv::set(&mut o, k, v.clone());
+                }
+            }
+            read_part(&o).expect("reads")
+        };
+        check("base", &r(json!({})), "5344f5b06c6e9ea7");
+        check(
+            "fileColours",
+            &Value::Array(vec![
+                r(json!({"fileColours": true})),
+                r(json!({"fileColours": false})),
+                r(json!({"fileColours": 0})),
+                r(json!({"fileColours": "false"})),
+                r(json!({"fileColours": null})),
+                r(json!({"fileColours": false, "exportVisibleOnly": true})),
+            ]),
+            "b8cd9339118592f3",
+        );
+        check(
+            "export",
+            &Value::Array(vec![
+                r(json!({"exportVisibleOnly": false})),
+                r(json!({"exportVisibleOnly": true})),
+                r(json!({"exportVisibleOnly": 1})),
+                r(json!({"exportVisibleOnly": "true"})),
+                r(json!({"exportVisibleOnly": {}})),
+                r(json!({"exportVisibleOnly": null})),
+            ]),
+            "6dd6cc22334c5763",
+        );
+        check(
+            "nozzle",
+            &Value::Array(vec![
+                r(json!({"nozzle": 0.4})),
+                r(json!({"nozzle": 0.1})),
+                r(json!({"nozzle": 2})),
+                r(json!({"nozzle": 0.09})),
+                r(json!({"nozzle": 2.01})),
+                r(json!({"nozzle": "0.4"})),
+                r(json!({"nozzle": null})),
+                r(json!({"nozzle": true})),
+                r(json!({"nozzle": 1.5})),
+                r(json!({"nozzle": 0})),
+            ]),
+            "7d16f2a434d319ba",
+        );
+        check(
+            "measure",
+            &Value::Array(vec![
+                r(json!({"measureUnits": {"unit": "in"}})),
+                r(json!({"measureUnits": {"unit": "mm"}})),
+                r(json!({"measureUnits": {"unit": "mm", "dual": true}})),
+                r(json!({"measureUnits": {"unit": "in", "style": "fraction", "step": 8, "dual": true}})),
+                r(json!({"measureUnits": {"unit": "ftin", "style": "fraction"}})),
+                r(json!({"measureUnits": {"unit": "in", "style": "bad"}})),
+                r(json!({"measureUnits": {"unit": "in", "step": 3}})),
+                r(json!({"measureUnits": {"unit": "x"}})),
+                r(json!({"measureUnits": {"unit": "in", "style": "decimal", "step": 16}})),
+                r(json!({"measureUnits": {}})),
+                r(json!({"measureUnits": null})),
+                r(json!({"measureUnits": "in"})),
+            ]),
+            "db7d567a2a1fc766",
+        );
+        check(
+            "size",
+            &Value::Array(vec![
+                r(json!({"measureUnits": {"unit": "in"}, "sizeUnits": {"unit": "in"}})),
+                r(json!({"measureUnits": {"unit": "mm"}, "sizeUnits": {"unit": "mm"}})),
+                r(json!({"measureUnits": {"unit": "mm", "dual": true}, "sizeUnits": {"unit": "mm", "dual": true}})),
+                r(json!({"measureUnits": null, "sizeUnits": {"unit": "ftin", "style": "fraction", "step": 16}})),
+                r(
+                    json!({"measureUnits": {"unit": "in", "dual": true}, "sizeUnits": {"unit": "in", "style": "fraction", "step": 8, "dual": true}}),
+                ),
+            ]),
+            "0a79173190270847",
+        );
+        check(
+            "all",
+            &r(
+                json!({"fileColours": false, "exportVisibleOnly": true, "measureUnits": {"unit": "in", "style": "fraction", "step": 8, "dual": true}, "sizeUnits": {"unit": "in", "style": "fraction", "step": 8, "dual": true}, "nozzle": 0.4}),
+            ),
+            "5518aedcf786028a",
+        );
+        assert!(bad.is_empty(), "{bad:?}");
     }
 }

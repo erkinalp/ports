@@ -3819,7 +3819,12 @@ baseline is listed here.
   (sorted by `n`, `extra` appended, the `= + - @ tab CR` guard and quoting, `notes.csv.*` / `notes.state.*` texts, CRLF
   and no BOM). Checked against the JS under Node by `tests/asm_notes_resolve_oracle.mjs` (11 FNV-1a hashes: resolve,
   resolveOnly, resolveNoRegen, resolveNoNames, resolveEmpty 3 cases, items incl. an `only` subset, asmNotes 3 cases,
-  partNotes, onLabel 9 cases, csv, csvEmpty); 1 test; 177 cc-part tests. Open:
+  partNotes, onLabel 9 cases, csv, csvEmpty); 1 test; 177 cc-part tests. FP14.partcraft.97: `part::read_part` reads four
+  more small keys — `fileColours` (kept only when exactly `false`), `exportVisibleOnly` (kept only when exactly `true`),
+  `measureUnits` (`read_units`; stored even for plain mm, unlike `sizeUnits`, placed before it) and `nozzle` (a strict
+  finite number 0.1…2, placed before `rollback`); `fileColours` and `exportVisibleOnly` sit after `bodyInfo`. Checked
+  against the JS under Node by `tests/asm_part_extra_oracle.mjs` (7 FNV-1a hashes: base, fileColours 6 raw files, export
+  6, nozzle 10, measure 12, size 5, all combined); 1 test; 178 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.
