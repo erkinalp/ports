@@ -838,6 +838,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.detailcraft.1: DetailCraft's 0.12.1 and 0.14.0 language additions (en + es-MX overlays over the
   frozen 0.5 catalogs, laid over at run time) and all 33 new English help topics are in; plan in
   `docs/forward-port-detailcraft-0.14.md`.
+- 2026-12-20 FP14.partcraft.86: notes and stable references (`part_notes::clean_notes` / `clean_on` / `clean_asm_notes` with `topo_refs::clean_ref` from part-notes.js / topo-refs.js), wired into read_assembly and the part reader; 1 test (166 cc-part tests) and 5 Node-oracle hashes (`tests/asm_notes_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.85: the rest of code-template.js (`flatFields`, `readCode`, `writeCode`, `matchCode`, `readCodePart`) in `code_template`; 1 test (165 cc-part tests) and 5 Node-oracle hashes (`tests/asm_code_template_code_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.84: rest of laser-model.js (`jobFor`, `sValue`, rotary helpers, layer ops, burn order, settings copy/paste, sent state, all-off / put-back / only-this) in `laser`; 1 test (164 cc-part tests) and 10 Node-oracle hashes (`tests/asm_laser_rest_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.83: part reader reads `codeTemplates` and `laser` through code_template / laser; 1 test (163 cc-part tests).

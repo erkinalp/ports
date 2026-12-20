@@ -1042,6 +1042,12 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
     {
         jv::set(&mut part, "sizeUnits", u.to_json());
     }
+    if !jv::nullish(j.get("notes")) {
+        let nl = crate::part_notes::clean_notes(j.get("notes"));
+        if !nl.is_empty() {
+            jv::set(&mut part, "notes", Value::Array(nl));
+        }
+    }
     if !jv::nullish(j.get("laser")) {
         let lj = crate::laser::clean_job(j.get("laser"));
         if !jv::arr(lj.get("layers")).is_empty() {
@@ -1247,16 +1253,32 @@ mod tests {
             "laser",
             serde_json::json!({"machine": {}, "layers": [{"name": "Cut1", "mode": "cut"}, {"name": "", "mode": "cut"}]}),
         );
+        jv::set(
+            &mut raw,
+            "notes",
+            serde_json::json!([
+                {"id": "n1", "n": 1, "text": "hello", "on": {"kind": "face", "ref": {"name": "f1.side", "at": [0, 0, 0]}}, "at": [1, 2, 3]},
+                {"id": "n2", "n": 2, "text": 5, "on": {"kind": "face", "ref": {"name": "f1.side", "at": [0, 0, 0]}}, "at": [1, 2, 3]}
+            ]),
+        );
         let part = read_part(&raw).expect("reads");
         assert_eq!(part.pointer("/codeTemplates/0/name"), Some(&serde_json::json!("Tpl")));
         assert_eq!(jv::arr(part.get("codeTemplates")).len(), 1);
         assert_eq!(part.pointer("/laser/layers/0/name"), Some(&serde_json::json!("Cut1")));
         assert_eq!(jv::arr(part.pointer("/laser/layers")).len(), 1);
+        assert_eq!(jv::arr(part.get("notes")).len(), 1);
+        assert_eq!(part.pointer("/notes/0/id"), Some(&serde_json::json!("n1")));
         let mut bad = serde_json::json!({"format": FORMAT, "version": 2, "name": "P", "features": []});
         jv::set(&mut bad, "codeTemplates", serde_json::json!([tpl_bad]));
         jv::set(&mut bad, "laser", serde_json::json!({"machine": {}, "layers": []}));
+        jv::set(
+            &mut bad,
+            "notes",
+            serde_json::json!([{"id": "n2", "n": 2, "text": 5, "on": {"kind": "face", "ref": {"name": "f1.side", "at": [0, 0, 0]}}, "at": [1, 2, 3]}]),
+        );
         let part2 = read_part(&bad).expect("reads");
         assert!(part2.get("codeTemplates").is_none());
         assert!(part2.get("laser").is_none());
+        assert!(part2.get("notes").is_none());
     }
 }

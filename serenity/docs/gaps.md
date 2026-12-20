@@ -3717,7 +3717,21 @@ baseline is listed here.
   `missing_value` / `out_of_range` / `bad_step` / `no_code`), `match_code` and `read_code_part` (code ≤ 200, template
   checked, values kept only for SETS keys and finite numbers or strings ≤ 200). Checked against the JS under Node by
   `tests/asm_code_template_code_oracle.mjs` (5 FNV-1a hashes: flat, read 32 cases, write 20, match 5, part 8); 1 test;
-  165 cc-part tests. Open:
+  165 cc-part tests. FP14.partcraft.86: `cc_part::topo_refs` starts `topo-refs.js` with `MAX_REFS` 20, `KINDS`,
+  `clean_ref` (NAME `[A-Za-z0-9_.:@~#|?-]{1,400}`, point within ±1e7, the kind check, `r6` rounding, sorted edge faces
+  joined as the name, vertex), `kind_of_ref` and `features_of` (`re::name_features`); `cc_part::part_notes` starts
+  `part-notes.js` with the limits (text 2000, notes 2000, replies 20), `clean_on` (sketch feature `f\d+` and item
+  `[A-Za-z0-9_.-]{1,40}`; face / edge / point through `topo_refs::clean_ref`, point → vertex; `inst` cut to 40),
+  `clean_notes` (broken notes dropped; id `[A-Za-z0-9_-]{1,24}` unique, n positive integer unique, text controls below
+  0x20 except tab / newline to spaces cut to 2000, at rounded to 6 places, by 60, date `YYYY-MM-DD`, `done` / `lost`
+  truthiness, `ai` only when true, replies up to 20 with trimmed text / by 60 / ISO time; clashing ids `n<seq>` and
+  numbers renumbered) and `clean_asm_notes` (a note's `on` must carry a truthy `inst`); wired into `read_assembly`
+  (`notes` read, out of the verbatim list — `stock` and `drawing` remain verbatim) and `part::read_part` (`notes` before
+  `laser`); both reader tests extended with good and bad notes. Open in those modules: the topo-ref tables / lookup
+  (`tables`, `refOf`, `find`, `nearest`, `describe`, `resolveList`) and the note editing helpers (`addNote`, `editNote`,
+  `addReply`, `removeNote`, `renumber`, `counts`, `filtered`). Checked against the JS under Node by
+  `tests/asm_notes_oracle.mjs` (5 FNV-1a hashes: consts, cleanRef 17 cases, on 22 cases, notes 9 cases, asmNotes 4
+  cases); 1 test; 166 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

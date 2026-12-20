@@ -1249,12 +1249,16 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
     if !hss.is_empty() {
         jv::set(&mut asm, "holeSets", Value::Array(hss));
     }
-    // The 0.12–0.14 blocks whose own readers are not ported yet (stock, drawing, notes):
+    // The 0.12–0.14 blocks whose own readers are not ported yet (stock, drawing):
     // kept verbatim so a save keeps them; their checking and the behaviours that use them stay open.
-    for k in ["stock", "drawing", "notes"] {
+    for k in ["stock", "drawing"] {
         if let Some(v) = j.get(k).filter(|v| !v.is_null() && jv::truthy(Some(v))) {
             jv::set(&mut asm, k, v.clone());
         }
+    }
+    let nts = crate::part_notes::clean_asm_notes(j.get("notes"));
+    if !nts.is_empty() {
+        jv::set(&mut asm, "notes", Value::Array(nts));
     }
     let grids = crate::asm_place::read_grids(j.get("grids"), &inst_ids, &mut take);
     if !grids.is_empty() {
@@ -1550,6 +1554,11 @@ mod tests {
         let laser_ok = serde_json::json!({"machine": {}, "layers": [{"name": "Cut1", "mode": "cut"}, {"name": "", "mode": "cut"}]});
         let laser_bad = serde_json::json!({"machine": {}, "layers": []});
         jv::set(&mut a, "laser", laser_ok);
+        let note_ok = serde_json::json!({"id": "n1", "n": 1, "text": "hello",
+            "on": {"kind": "face", "ref": {"name": "f1.side", "at": [0, 0, 0]}, "inst": iid(&i1)}, "at": [1, 2, 3], "by": "me", "date": "2026-12-07"});
+        let note_noinst = serde_json::json!({"id": "n2", "n": 2, "text": "hello",
+            "on": {"kind": "face", "ref": {"name": "f1.side", "at": [0, 0, 0]}}, "at": [1, 2, 3]});
+        jv::set(&mut a, "notes", serde_json::json!([note_ok, note_noinst]));
         let back = match read_assembly(&Value::String(to_json(&a))) {
             Ok(b) => b,
             Err(e) => panic!("reads back: {e}"),
@@ -1579,14 +1588,20 @@ mod tests {
         assert_eq!(jv::arr(back.get("codeTemplates")).len(), 1);
         assert_eq!(back.pointer("/laser/layers/0/name"), Some(&serde_json::json!("Cut1")));
         assert_eq!(jv::arr(back.pointer("/laser/layers")).len(), 1);
+        // an assembly note needs its placed instance; one without is dropped
+        assert_eq!(jv::arr(back.get("notes")).len(), 1);
+        assert_eq!(back.pointer("/notes/0/id"), Some(&serde_json::json!("n1")));
+        assert_eq!(back.pointer("/notes/0/on/inst"), Some(&serde_json::json!(iid(&i1))));
         let mut only_bad = only_bad;
         jv::set(&mut only_bad, "codeTemplates", serde_json::json!([tpl_bad]));
         jv::set(&mut only_bad, "laser", laser_bad);
+        jv::set(&mut only_bad, "notes", serde_json::json!([note_noinst]));
         let back2 = read_assembly(&Value::String(to_json(&only_bad))).expect("reads back");
         assert!(back2.get("grids").is_none());
         assert!(back2.get("stackups").is_none());
         assert!(back2.get("codeTemplates").is_none());
         assert!(back2.get("laser").is_none());
+        assert!(back2.get("notes").is_none());
         // the trace names i9, so the sequence starts above 9
         assert!(jv::n(&back, "seq") >= 10.0);
     }
