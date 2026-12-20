@@ -4,6 +4,21 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 148
+
+- `FP14.modelcraft.148`: **Caustics by light tracing** (0.7 RN.7; RENDER-SPEC § 3.3, § 6.9): `cc_m3d::pt_caustic` ports
+  `render/pt-caustic.js` — `CAUS` (DIM0 0x200000, STRIDE 64, FIXED 1048576, MAX_PATHS 262144, MIN_PATHS 4096, FLAG
+  4), `CausticLights`, `caustic_block` (flux per light kind with `hasSun` and the sun radius: SUN π(1.05R)², POINT
+  4π·0.7, SPOT 2π(1 − cos)·0.7, AREA, DISC, TRI and TRI2 ×2; only positive finite emitters; the projection, scale-safe
+  world → view rows, the eye, pixel area (4/(P0·P5) perspective, (2/P0)(2/P5) orthographic), kind, count, paths
+  clamped to max(4096, min(262144, round(w·h/2))), emitter ids in u32 words and the cumulative flux CDF ending at 1;
+  None without emitters or with P0/P5 ≤ 0) and `read_caustic` (`Caustic`: `emitter`, `cdf`, `pick` (binary search
+  over the CDF) and `connect` (projection and NDC bounds, pixel floor, perspective dist/dir/w = 1/(d² cos³θ · Aj),
+  orthographic dist/dir/w = 1/Aj)). Canonical-JSON JS-oracle test `pt_caustic` (CAUS, nine causticBlock cases —
+  hasSun false, orthographic, a scaled camera, no emitters, bad P0 and P5, 1×1 and 2000×2000 — readCaustic fields,
+  emitters and cdfs on three blocks, pick on eight u values, connect on nine points for perspective, orthographic and
+  the offset-0 block). Passing. Open: `pt-lights`, `pt-denoise`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 147
 
 - `FP14.modelcraft.147`: **Participating media** (0.7 RN.7; RENDER-SPEC § 3.1, § 6.9): `cc_m3d::pt_volume` ports
