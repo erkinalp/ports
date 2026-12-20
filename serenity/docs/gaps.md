@@ -3876,7 +3876,20 @@ baseline is listed here.
   an expression parsed with the given names or `{ error }`). Still open in expect.js: `measureFor`, `wallOf` and
   `evaluateExpects` (they wait on the solid's stats and print-walls.js). Checked against the JS under Node by
   `tests/asm_expect_check_oracle.mjs` (6 FNV-1a hashes: shown 12 values, describe 3 × 8, check 7 calls, checkMore 3,
-  failed, sideFromText 17 cases); 1 test; 183 cc-part tests. Open:
+  failed, sideFromText 17 cases); 1 test; 183 cc-part tests. FP14.partcraft.103: two small whole modules and their part keys —
+  `cc_part::sheet_limits` (sheet-limits.js complete: `default_rows` with the three starting rows, `default_limits`,
+  `clean_sheet_check` — rows up to 40 with `r` 0…100 and `f` / `h` 0…1000 strict numbers, `name` with controls 0x00–0x1f
+  as spaces cut to 60, no rows → null, `stock` `{ w, h }` each 0.01…1e6 strict or null, `use` an integer in the rows or
+  0 — `limits_of` and `row_of`) and `cc_part::make_rules` (make-rules.js complete: `DIR_KEYS`, `dirs_json`,
+  `default_sets` Machining / Molding general, `clean_limits` with the JS `Number` coercion and clamped ranges (molding:
+  `pull` a known direction else `+z`, draft 0…45, wallMin 0…1000, wallMax at least wallMin up to 10000, radius 0…1000;
+  machining: cutter 0.01…1000, reach 0.01…10000, wall 0…1000, depthRatio 0.1…1000, `dirs` = `'fewest'` or the known
+  names once each in order, else the six; any non-molding kind takes the machining branch), `clean_sets` (object entries,
+  kind molding / machining, name controls as spaces trimmed 80, unique per kind, at most 40), `all_sets` and
+  `set_by_name`). `part::read_part` reads `sheetCheck` and `makeRules` after `expects` (before `notes`). Checked against
+  the JS under Node by `tests/asm_part_sheet_rules_oracle.mjs` (10 FNV-1a hashes: sheetConsts, sheetClean 19 raw files,
+  sheetHelpers 6, rulesConsts, limits 15, sets 6, allSets 6, partSheet 6, partRules 7, partAll with `codePart` +
+  `expects`); 1 test; 184 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

@@ -838,6 +838,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.detailcraft.1: DetailCraft's 0.12.1 and 0.14.0 language additions (en + es-MX overlays over the
   frozen 0.5 catalogs, laid over at run time) and all 33 new English help topics are in; plan in
   `docs/forward-port-detailcraft-0.14.md`.
+- 2026-12-20 FP14.partcraft.103: sheet metal limits and make rules (`sheet_limits` and `make_rules` complete for sheet-limits.js and make-rules.js), read as `sheetCheck` and `makeRules` by the part reader; 1 test (184 cc-part tests) and 10 Node-oracle hashes (`tests/asm_part_sheet_rules_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.102: expect.js checking half (`expect::shown`, `describe`, `check_expects`, `failed`, `side_from_text`); 1 test (183 cc-part tests) and 6 Node-oracle hashes (`tests/asm_expect_check_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.101: `expect.js` clean expectations (`expect::clean_expects`) read as `expects` by the part reader; 1 test (182 cc-part tests) and 9 Node-oracle hashes (`tests/asm_part_expects_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.100: `codePart`, feature `buildWhen` and `printFindings` in the part reader; 1 test (181 cc-part tests) and 4 Node-oracle hashes (`tests/asm_part_more_oracle.mjs`).

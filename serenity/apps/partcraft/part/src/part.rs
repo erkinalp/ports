@@ -1494,6 +1494,19 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
             jv::set(&mut part, "expects", Value::Array(ex));
         }
     }
+    // 0.14 MW.294: the Check sheet metal limits table and stock size
+    if let Some(raw) = j.get("sheetCheck").filter(|v| !v.is_null())
+        && let Some(sc) = crate::sheet_limits::clean_sheet_check(Some(raw))
+    {
+        jv::set(&mut part, "sheetCheck", sc);
+    }
+    // 0.14 MW.361: the part's own rule sets
+    if let Some(raw) = j.get("makeRules").filter(|v| !v.is_null()) {
+        let ml = crate::make_rules::clean_sets(Some(raw));
+        if !ml.is_empty() {
+            jv::set(&mut part, "makeRules", Value::Array(ml));
+        }
+    }
     if !jv::nullish(j.get("notes")) {
         let nl = crate::part_notes::clean_notes(j.get("notes"));
         if !nl.is_empty() {

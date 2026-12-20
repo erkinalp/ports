@@ -4495,6 +4495,9 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Sheet limits and make rules** (FP14.partcraft.103): new `cc_part::sheet_limits` and `cc_part::make_rules` complete
+  sheet-limits.js and make-rules.js, read as `sheetCheck` and `makeRules` by `part::read_part`; compared with the JS under
+  Node in 10 hashed cases (`tests/asm_part_sheet_rules_oracle.mjs`); 1 test.
 - **Expectation checking** (FP14.partcraft.102): `cc_part::expect` gains `shown`, `describe`, `check_expects`, `failed` and
   `side_from_text`; compared with the JS under Node in 6 hashed cases (`tests/asm_expect_check_oracle.mjs`); 1 test.
 - **Clean expectations** (FP14.partcraft.101): new `cc_part::expect` starts expect.js with `clean_expects` (kinds, ops,
