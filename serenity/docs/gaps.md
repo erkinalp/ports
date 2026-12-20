@@ -3932,6 +3932,20 @@ baseline is listed here.
   file — origin [99, 200, 0], the float32 offsets, colours shifted by 8, intensities, classes, class counts, no
   `stopped` note). Open: the page-side Worker and web-e57 fallback of `readE57`, the point-table Worker mechanics, the
   point UIs.
+- **Point table Worker blocks (FP14.civilcraft.122).** `cc_civil::point_table` gains point-table.js's Worker side: `Block` (n;
+  x, y, z with z NaN for no elevation; d codes into the writer's dict; the names joined in nj with their UTF-16 offsets
+  no; the block references bk as (row, value) pairs), `Parts` (`{ dict, blocks, count }`; `transfer_lengths` — the
+  byte lengths of the buffers `transferList` hands to `postMessage`, x / y / z 8 bytes a row, d 4, no 4 a row plus
+  one; `to_json` with z NaN as null and bk flat), `BlockWriter` (`new`, `add(x, y, z, name, desc, blk)` closing a
+  block at BLOCK rows, `close`, `done`), `point_blocks` (`pointBlocks(cols)`: count, x, y, z, names and descs as
+  arrays or NUL-joined strings, blk as flat pairs — a blank desc is dict entry "", as in the JS) and
+  `PointTable::from_parts` (`PointTable.fromParts`: name = nj[no[k]..no[k+1]] by UTF-16 offsets, desc = dict[d[k]], z
+  NaN → none, blk by the row index). 1 more test (`apps/civilcraft/civil/tests/point_table_parts.rs`: five rows with
+  the dict, offsets, blk pairs, transfer lengths [40,40,40,20,24], fromParts rows / names / descs / z / get /
+  indexOfName; the NUL-joined columns; a BlockWriter of three rows; 4100 rows → blocks of 4096 + 4 with the second
+  block's nj 4096409740984099 and no [0,4,8,12,16], transfer lengths of 10 buffers, fromParts names 0..4099). Open:
+  `freeze` / `thaw` (the autosave's held blocks — page-side snapshots; the Rust table clones), the page-side Worker and
+  web-e57 fallback, the point UIs.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
