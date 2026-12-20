@@ -3677,6 +3677,17 @@ baseline is listed here.
   `source`, `cited` and `accessibleCount` kept, `units` echoed; null for an unknown id); 1 more test
   (`apps/civilcraft/civil/tests/parking_regions.rs`). Open: `parking.js` (`regionOf`, `defaults`, `accessibleCount`,
   `vanCount`, `layout`, `pickDrains`, `dishGrade`, `sceneItems`, `scheduleRows`, `scheduleCsv`) and `parking-apply.js`.
+- **Parking defaults and accessible counts (FP14.civilcraft.102).** New `cc_civil::parking` ports parking.js's defaults and
+  parking-tables.js: `tables` (the US / custom reference tables with their notes, sources and `verified: false`),
+  `region_ids` (`us`, `custom`, the other regions), `region_of` (the US / custom table or an other region converted to
+  feet: the custom accessible block with percent 0 / min 0, the accessible-stall widths rounded to inches, the stall
+  sizes and the aisle pairs for every angle, `unread: true`), `defaults(units, opts)` (region / angle from the list
+  else 90 / traffic two at 90° else one; stall and parallel widths, aisle one / two, island 6 ft, maxRun 10,
+  endIslands, fallPct 1.5, drain spacing 100 ft, setback 0; metric metres rounded to 5 cm), `accessible_count` (ADA 2010
+  Table 208.2 through 500, 2 % over 500 to 1000, 20 + 1 per 100 over 1000; custom / unread regions: the merged
+  percent and minimum), `van_count` (one in six rounded up) and `poly_area`; 1 more test
+  (`apps/civilcraft/civil/tests/parking.rs`). Open: `layout`, `pick_drains`, `dish_grade`, `scene_items`,
+  `schedule_rows` / `schedule_csv`, `parking-apply.js`, the parking UI.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
