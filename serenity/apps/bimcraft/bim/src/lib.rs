@@ -72,6 +72,7 @@ pub mod doc_query;
 pub mod doc_sheet_marks;
 pub mod doc_sheet_notes;
 pub mod doc_sheet_positions;
+pub mod doc_sheet_sets;
 pub mod doc_templates;
 pub mod draw;
 pub mod elec_loads;
