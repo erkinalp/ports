@@ -1,7 +1,8 @@
 //! mep/spools.js — steel pipe spools (0.7 LC.9 item 5; the JavaScript 0.14.0 `app/mep/spools.js`). No DOM.
 //! Only steel butt-weld pipe is cut into spools; SpoolMaxMm > 0 turns spooling on. This module is the planning half:
 //! part spans along the run, cuts and breaks (field welds + spool maximum), spool ids (SYSTEM-LINE-Snn) and the duct
-//! cut list. The model pset/sheet reading and the spool sheet wait on the model writer.
+//! cut list, and the spool sheet and sheets of the model (`spool_sheet`, `sheets_for`). The model pset reading
+//! (`spooled` on read runs' `spoolMax`, `sheetsFor` reading the storey's runs) is done by the caller (`mep_model`/`mep_write`).
 
 #![allow(clippy::arithmetic_side_effects)]
 
@@ -410,6 +411,267 @@ pub fn csv_of(rows: &[Vec<String>]) -> String {
     format!("{}\r\n", rows.iter().map(|r| r.iter().map(|c| cell(c)).collect::<Vec<_>>().join(",")).collect::<Vec<_>>().join("\r\n"))
 }
 
+/// The end of a layout part (`endOf(part, e)`): the part's start (0) or end (1) in plan mm.
+fn sheet_end(part: &crate::mep_layout::LayoutPart, e: usize) -> [f64; 3] {
+    match part {
+        crate::mep_layout::LayoutPart::Bend { b, .. } => {
+            if e == 0 {
+                b.p0
+            } else {
+                b.p1
+            }
+        }
+        crate::mep_layout::LayoutPart::Tee { at, d, m, .. } => {
+            if e == 0 {
+                [at[0] - d[0] * m, at[1] - d[1] * m, at[2] - d[2] * m]
+            } else {
+                [at[0] + d[0] * m, at[1] + d[1] * m, at[2] + d[2] * m]
+            }
+        }
+        crate::mep_layout::LayoutPart::Segment { a, b, .. }
+        | crate::mep_layout::LayoutPart::Reducer { a, b, .. }
+        | crate::mep_layout::LayoutPart::Valve { a, b, .. } => {
+            if e == 0 {
+                *a
+            } else {
+                *b
+            }
+        }
+    }
+}
+
+/// `spoolSheet(r, sec, parts, spools, id)`: one spool's sheet — its cuts (the straight lengths between the parts, numbered
+/// in order), its fittings (by kind and size: elbows by their angle, tees and reducers by both sizes, valves by kind), its
+/// welds (shop welds between its parts, field welds at its ends where the run's next part is another spool's), its bill of
+/// materials (the pipe by size and schedule with its cut length summed and its steel weight; the fittings by kind and size)
+/// and its 3D centre lines (plan mm: pipe lengths with their cut numbers, the elbow arcs, tees and branches, reducers and
+/// valves). None when `id` is not one of `spools`.
+pub fn spool_sheet(
+    r: &crate::mep_model::Run,
+    sec: &crate::mep_model::Section,
+    parts: &[crate::mep_layout::LayoutPart],
+    spools: &[Spool],
+    id: &str,
+    reg: Option<&crate::pipe_specs::SpecRegistry>,
+) -> Option<crate::mep_spool_sheet::SpoolSheet> {
+    use crate::mep_spool_sheet::{SheetBom, SheetCut, SheetFitting, SheetLine, SheetWeld, SpoolSheet};
+    let sp = spools.iter().find(|x| x.id == id)?;
+    let p = crate::mep_pipes::pipe_size(&r.mat, &r.cls, &r.size, reg);
+    let mine: Vec<(usize, &crate::mep_layout::LayoutPart)> = sp.parts.iter().filter_map(|&i| parts.get(i).map(|p| (i, p))).collect();
+    let mut cuts: Vec<SheetCut> = Vec::new();
+    let mut fittings: Vec<(String, SheetFitting)> = Vec::new();
+    let mut welds: Vec<SheetWeld> = Vec::new();
+    let mut lines: Vec<SheetLine> = Vec::new();
+    let mut n = 0.0_f64;
+    fn add_fit(fittings: &mut Vec<(String, SheetFitting)>, key: String, f: SheetFitting) {
+        match fittings.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, x)) => x.qty += 1.0,
+            None => fittings.push((key, SheetFitting { qty: 1.0, ..f })),
+        }
+    }
+    for &(_, part) in &mine {
+        use crate::mep_layout::LayoutPart;
+        match part {
+            LayoutPart::Segment { a, b, .. } => {
+                n += 1.0;
+                cuts.push(SheetCut { n, length: dist(*a, *b) });
+                lines.push(SheetLine { kind: "pipe".into(), pts: vec![*a, *b], n: Some(n) });
+                continue;
+            }
+            LayoutPart::Bend { b: g, .. } => {
+                let angle = round(g.th * 180.0 / std::f64::consts::PI);
+                let key = format!("bend:{angle}");
+                add_fit(
+                    &mut fittings,
+                    key,
+                    SheetFitting {
+                        kind: "bend".into(),
+                        angle: Some(angle),
+                        size: sec.label.clone(),
+                        valve: None,
+                        qty: 0.0,
+                        generic: false,
+                    },
+                );
+                let mut pts: Vec<[f64; 3]> = Vec::new();
+                for k in 0..=8 {
+                    let a = g.th * k as f64 / 8.0;
+                    let (c, s) = (a.cos(), a.sin());
+                    pts.push([
+                        g.center[0] + (-g.n[0] * c + g.d1[0] * s) * g.r,
+                        g.center[1] + (-g.n[1] * c + g.d1[1] * s) * g.r,
+                        g.center[2] + (-g.n[2] * c + g.d1[2] * s) * g.r,
+                    ]);
+                }
+                lines.push(SheetLine { kind: "bend".into(), pts, n: None });
+            }
+            LayoutPart::Tee { branch_sec, at, bd, mb, .. } => {
+                let key = format!("tee:{}", branch_sec.label);
+                add_fit(
+                    &mut fittings,
+                    key,
+                    SheetFitting {
+                        kind: "tee".into(),
+                        angle: None,
+                        size: format!("{} × {}", sec.label, branch_sec.label),
+                        valve: None,
+                        qty: 0.0,
+                        generic: true,
+                    },
+                );
+                lines.push(SheetLine { kind: "tee".into(), pts: vec![sheet_end(part, 0), sheet_end(part, 1)], n: None });
+                lines.push(SheetLine {
+                    kind: "branch".into(),
+                    pts: vec![*at, [at[0] + bd[0] * mb, at[1] + bd[1] * mb, at[2] + bd[2] * mb]],
+                    n: None,
+                });
+            }
+            LayoutPart::Reducer { from, to, a, b, .. } => {
+                let key = format!("reducer:{}×{}", from.label, to.label);
+                add_fit(
+                    &mut fittings,
+                    key,
+                    SheetFitting {
+                        kind: "reducer".into(),
+                        angle: None,
+                        size: format!("{} × {}", from.label, to.label),
+                        valve: None,
+                        qty: 0.0,
+                        generic: true,
+                    },
+                );
+                lines.push(SheetLine { kind: "reducer".into(), pts: vec![*a, *b], n: None });
+            }
+            LayoutPart::Valve { valve, a, b, .. } => {
+                let key = format!("valve:{}", valve.kind);
+                add_fit(
+                    &mut fittings,
+                    key,
+                    SheetFitting {
+                        kind: "valve".into(),
+                        angle: None,
+                        size: sec.label.clone(),
+                        valve: Some(valve.kind.clone()),
+                        qty: 0.0,
+                        generic: true,
+                    },
+                );
+                lines.push(SheetLine { kind: "valve".into(), pts: vec![*a, *b], n: None });
+            }
+        }
+    }
+    // welds: the joints between this spool's parts (shop), its ends against the run's other spools (field)
+    let mut wn = 0usize;
+    for k in 0..mine.len().saturating_sub(1) {
+        wn += 1;
+        welds.push(SheetWeld { n: format!("W{wn}"), kind: "shop".into(), at: sheet_end(mine[k].1, 1), size: sec.label.clone() });
+    }
+    if let (Some(&(first, _)), Some(&(last, _))) = (mine.first(), mine.last()) {
+        let mut field_ends: Vec<[f64; 3]> = Vec::new();
+        if first > 0
+            && spools.iter().any(|x| x.id != sp.id && x.parts.contains(&(first - 1)))
+            && let Some(p) = parts.get(first)
+        {
+            field_ends.push(sheet_end(p, 0));
+        }
+        if last + 1 < parts.len()
+            && spools.iter().any(|x| x.id != sp.id && x.parts.contains(&(last + 1)))
+            && let Some(p) = parts.get(last)
+        {
+            field_ends.push(sheet_end(p, 1));
+        }
+        for at in field_ends {
+            let c = welds.iter().filter(|w| w.kind == "field").count();
+            welds.push(SheetWeld { n: format!("FW{}", c + 1), kind: "field".into(), at, size: sec.label.clone() });
+        }
+    }
+    // the bill of materials: pipe by size and schedule (cut lengths summed, steel weight), fittings by kind and size
+    let pipe_len: f64 = cuts.iter().map(|c| c.length).sum();
+    let kgm = p.as_ref().map(|p| crate::pipe_tables::steel_weight_kg_m(p.od * 25.4, p.wall * 25.4));
+    let mut bom: Vec<SheetBom> = vec![SheetBom {
+        item: "pipe".into(),
+        size: sec.label.clone(),
+        sch: r.cls.clone(),
+        angle: None,
+        valve: None,
+        qty: pipe_len,
+        kg: kgm.map(|k| k * pipe_len / 1000.0),
+        generic: false,
+    }];
+    for (_, f) in &fittings {
+        bom.push(SheetBom {
+            item: f.kind.clone(),
+            size: f.size.clone(),
+            sch: String::new(),
+            angle: f.angle,
+            valve: f.valve.clone(),
+            qty: f.qty,
+            kg: None,
+            generic: f.generic,
+        });
+    }
+    Some(SpoolSheet {
+        id: id.to_string(),
+        size_label: sec.label.clone(),
+        sch: r.cls.clone(),
+        system: r.system.clone(),
+        length: sp.length,
+        lines,
+        cuts,
+        fittings: fittings.into_iter().map(|(_, f)| f).collect(),
+        welds,
+        bom,
+    })
+}
+
+/// `sheetsFor(w, { runs })`: every spooled run's sheets (or only those runs'): each storey's runs laid out with
+/// `plan_layout`, its spooled runs' parts split into spools by their breaks, one sheet per spool, sorted by sheet id.
+pub fn sheets_for(
+    w: &mut crate::draw::writer::W,
+    only: Option<&[String]>,
+    reg: Option<&crate::pipe_specs::SpecRegistry>,
+    _oems: Option<&crate::mep_oem::OemRegistry>,
+) -> crate::api::R<Vec<crate::mep_spool_sheet::SpoolSheet>> {
+    use crate::api::R;
+    let all = crate::mep_model::read_runs(w)?;
+    let is_only = |g: &str| only.is_none_or(|o| o.iter().any(|x| x == g));
+    let mut out: Vec<crate::mep_spool_sheet::SpoolSheet> = Vec::new();
+    let mut storeys: Vec<Option<cc_io_ifc::model::Id>> = Vec::new();
+    for r in &all {
+        if !storeys.contains(&r.storey) {
+            storeys.push(r.storey);
+        }
+    }
+    for st in storeys {
+        let list: Vec<&crate::mep_model::Run> = all.iter().filter(|r| r.storey == st).collect();
+        if !list.iter().any(|r| spooled(&crate::mep_write::spool_run(r)) && is_only(&r.guid)) {
+            continue;
+        }
+        let mut prs: Vec<crate::mep_write::PlannedRun> = list.iter().map(|r| crate::mep_write::plan_run(r, reg)).collect();
+        let l = match crate::mep_write::plan_layout(&mut prs) {
+            Ok(l) => l,
+            Err(e) => return Err(crate::api::JsErr(e.key.to_string())),
+        };
+        for (i, r) in list.iter().enumerate() {
+            if !spooled(&crate::mep_write::spool_run(r)) || !is_only(&r.guid) {
+                continue;
+            }
+            let parts: Vec<crate::mep_layout::LayoutPart> =
+                l.runs.iter().find(|(g, _)| *g == r.guid).map(|(_, ps)| ps.clone()).unwrap_or_default();
+            let sps = assign_spools(&crate::mep_write::spool_run(r), &crate::mep_write::spool_parts(&parts), &prs[i].breaks);
+            let Some(sec) = crate::mep_model::section_of(r, reg) else { continue };
+            for sp in &sps {
+                if let Some(sh) = spool_sheet(r, &sec, &parts, &sps, &sp.id, reg) {
+                    out.push(sh);
+                }
+            }
+        }
+    }
+    let _: R<()> = Ok(());
+    out.sort_by(|a, b| crate::js::locale_cmp(&a.id, &b.id));
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -480,5 +742,88 @@ mod tests {
         );
         assert_eq!((d[1].length, d[1].qty), (1000.0, 2.0));
         assert_eq!(csv_of(&[vec!["a,b".into(), "=1".into()]]), "\"a,b\",'=1\r\n");
+    }
+    #[test]
+    fn spool_sheet_and_sheets_for_as_the_js() {
+        use crate::draw::editor::Editor;
+        use crate::draw::writer::W;
+        use crate::mep_model::{read_runs, section_of};
+        use crate::mep_write::{WriteCtx, add_valve, place_run_in, plan_layout, plan_run, spool_parts, spool_run};
+        use serde_json::json;
+        use std::sync::Arc;
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
+        let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
+        let mut w = W::new(&mut ed.api).unwrap();
+        w.begin();
+        let mut ctx = WriteCtx::default();
+        let storey = w.ids("IFCBUILDINGSTOREY")[0];
+        let storey_guid = w.line(storey).unwrap().unwrap().a("GlobalId").val().string();
+        // a steel hw 2" run 13 m with an elbow at 6000 and a gate valve at 2000, spooled at 6 m, line L01
+        let pr = place_run_in(
+            &mut w,
+            &mut ctx,
+            &json!({"kind": "pipe", "system": "hw", "mat": "steel", "cls": "40", "size": "2", "shape": "round",
+                "points": [[0, 0, 0], [6000, 0, 0], [6000, 7000, 0]], "storey": storey_guid, "valves": [], "ends": [null, null],
+                "spoolMax": 6000, "line": "L01", "fieldWelds": []}),
+            None,
+            None,
+        )
+        .unwrap();
+        add_valve(&mut w, &mut ctx, &pr.guid, 2000.0, "gate", None, None, None, None).unwrap();
+        let sheets = sheets_for(&mut w, None, None, None).unwrap();
+        assert!(sheets.len() >= 2, "{}", sheets.len());
+        for (i, sh) in sheets.iter().enumerate() {
+            assert_eq!(sh.id, format!("HW-L01-S{:02}", i + 1));
+            assert_eq!((sh.size_label.as_str(), sh.sch.as_str(), sh.system.as_str()), ("2\"", "40", "hw"));
+            assert_eq!(sh.bom[0].item, "pipe");
+            assert_eq!((sh.bom[0].size.as_str(), sh.bom[0].sch.as_str()), ("2\"", "40"));
+            // cuts numbered in order, each with a pipe line carrying its number; the pipe BOM length is the cut sum
+            let mut sum = 0.0;
+            for (k, c) in sh.cuts.iter().enumerate() {
+                assert_eq!(c.n, (k + 1) as f64);
+                assert!(c.length > 0.0);
+                sum += c.length;
+            }
+            assert!((sh.bom[0].qty - sum).abs() < 1e-9);
+            let kgm = crate::pipe_tables::steel_weight_kg_m(2.375 * 25.4, 0.154 * 25.4);
+            assert!((sh.bom[0].kg.unwrap() - kgm * sum / 1000.0).abs() < 1e-9);
+            assert_eq!(sh.lines.iter().filter(|l| l.kind == "pipe" && l.n.is_some()).count(), sh.cuts.len());
+            assert!(sh.length > 0.0);
+        }
+        // across the sheets: the elbow (an arc of 9 points, 90° in the BOM) and the gate valve
+        let arc_pts: usize = sheets.iter().flat_map(|s| s.lines.iter()).filter(|l| l.kind == "bend").map(|l| l.pts.len()).sum();
+        assert_eq!(arc_pts, 9);
+        let bom_items: Vec<&crate::mep_spool_sheet::SheetBom> =
+            sheets.iter().flat_map(|s| s.bom.iter()).filter(|b| b.item != "pipe").collect();
+        let bend = bom_items.iter().find(|b| b.item == "bend").unwrap();
+        assert_eq!((bend.size.as_str(), bend.angle, bend.qty, bend.generic), ("2\"", Some(90.0), 1.0, false));
+        let valve = bom_items.iter().find(|b| b.item == "valve").unwrap();
+        assert_eq!((valve.size.as_str(), valve.valve.as_deref(), valve.qty, valve.generic), ("2\"", Some("gate"), 1.0, true));
+        // field welds at the spool boundaries (both sides), each named FW1..; the run's open ends are none
+        let field: usize = sheets.iter().map(|s| s.welds.iter().filter(|w| w.kind == "field").count()).sum();
+        assert_eq!(field, 2 * (sheets.len() - 1));
+        assert!(sheets[0].welds.iter().any(|w| w.kind == "field" && w.n == "FW1"));
+        assert!(sheets[1].welds.iter().any(|w| w.kind == "field" && w.n == "FW1"));
+        // spool_sheet on its own gives the same sheet; an unknown id gives none; `only` limits the runs
+        let runs = read_runs(&mut w).unwrap();
+        let r = runs.iter().find(|r| r.guid == pr.guid).unwrap().clone();
+        let sec = section_of(&r, None).unwrap();
+        let mut prs = vec![plan_run(&r, None)];
+        let l = plan_layout(&mut prs).unwrap();
+        let parts = l.runs.iter().find(|(g, _)| *g == r.guid).unwrap().1.clone();
+        let sps = assign_spools(&spool_run(&r), &spool_parts(&parts), &prs[0].breaks);
+        assert_eq!(sps.len(), sheets.len());
+        assert_eq!(spool_sheet(&r, &sec, &parts, &sps, &sps[0].id, None).unwrap(), sheets[0]);
+        assert!(spool_sheet(&r, &sec, &parts, &sps, "nope", None).is_none());
+        assert!(sheets_for(&mut w, Some(&["other-guid".to_string()]), None, None).unwrap().is_empty());
+        assert_eq!(sheets_for(&mut w, Some(&[pr.guid.clone()]), None, None).unwrap(), sheets);
+        // the sheets go straight into the PDF and CSV of the spool sheet module
+        let l_mm = |mm: f64| format!("{} mm", crate::js::num_str(round(mm)));
+        let words = |k: &str, _f: &[(&str, &str)]| k.to_string();
+        let pdf = crate::mep_spool_sheet::spool_pdf(&sheets, &l_mm, &words, "letter", "Project", "2026-12-20");
+        assert!(pdf.bytes.starts_with(b"%PDF-1.4\n"));
+        assert_eq!(pdf.missing, 0);
+        let rows = crate::mep_spool_sheet::spool_csv_rows(&sheets, &|mm: f64| crate::js::num_str(round(mm)), &words);
+        assert!(rows.len() > 1);
     }
 }
