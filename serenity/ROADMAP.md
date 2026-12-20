@@ -706,6 +706,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-20 FP14.bimcraft.213: Guides on the project (`cc_bim::guides_model`: read_guide_set/read_guides, save_guides with guides.err.* refusals, CadCraft_Guides pset); cc-bim --lib 194 tests green.
 - 2026-12-20 FP14.bimcraft.214: Furnish rooms (`cc_bim::ctx_furnish`: pieces/presets, plan_furnish, furnish_problems, footprint/overlap/edge/zone helpers); cc-bim --lib 196 tests green.
 - 2026-12-20 FP14.bimcraft.215: Furniture fit check (`cc_bim::ctx_fit_check`: check_fit/checkFit rows, way check, passes_door, will_it_fit, fit_problems); cc-bim --lib 198 tests green.
+- 2026-12-20 FP14.bimcraft.216: Point-cloud crop box (`cc_bim::ctx_cloud_crop`: normalizeCrop/keeps, box/model matrices, union/fit bounds, moveFace, encode/decode); cc-bim --lib 199 tests green.
 - 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open; UI check crashed (rustc SIGSEGV), pending.
 - 2026-12-15 FP14.civilcraft.69: the template manager window (civil.templates / civil.templates.save / Templates window over the file model; load/save/apply); UI check blocked by rustc SIGSEGV (pending).
 - 2026-12-15 FP14.civilcraft.68: the template file applied to the project (project_templates_file, apply_templates_file: replace / append by id, one undo step, notes); 1 more test.

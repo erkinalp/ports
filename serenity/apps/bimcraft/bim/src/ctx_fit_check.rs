@@ -417,7 +417,6 @@ struct FitCache {
     base: HashMap<String, Vec<f64>>,
     /// The pieces already in the room (for `will_it_fit`), by their rect key.
     stable: Option<HashSet<String>>,
-    scratch: Option<Vec<f64>>,
     cap: f64,
 }
 
