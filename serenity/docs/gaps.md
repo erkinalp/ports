@@ -3669,6 +3669,14 @@ baseline is listed here.
   (`apps/civilcraft/civil/tests/pv_string.rs`: the starter module and inverter, the larger-module / 3-inverter case,
   the MPPT-min window error, the over-current module, the single-input and low-ratio cases, and the no-fit refusal).
   Open: the solar UI panel (`solar-ui.js`), the 3D panel mesh (`site3d-solar.js`), `solar-agent.js`, `sunhours-ui.js`.
+- **Parking regional tables (FP14.civilcraft.101).** New `cc_civil::parking_regions` ports landscape/parking-regions.js:
+  `regions()` (the `uk`, `uk-surrey`, `uk-bucks`, `au` and `eu` reference tables in metres with their sources, the
+  `read: false` flag, the accessible stall / count fields, the Surrey / Buckinghamshire extras and the `cited` fields
+  read 2026-12-02), `ids()`, `cited_for(id, field)` (the citation `{ source, url, read }` with its optional `note`, else
+  null) and `for_units(id, units)` (the sizes scaled to feet when `units == "ft"` and rounded to 3 decimals, `read`,
+  `source`, `cited` and `accessibleCount` kept, `units` echoed; null for an unknown id); 1 more test
+  (`apps/civilcraft/civil/tests/parking_regions.rs`). Open: `parking.js` (`regionOf`, `defaults`, `accessibleCount`,
+  `vanCount`, `layout`, `pickDrains`, `dishGrade`, `sceneItems`, `scheduleRows`, `scheduleCsv`) and `parking-apply.js`.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
