@@ -4075,6 +4075,23 @@ baseline is listed here.
   the two no-alignment refusals, placeAll, the 13-warning turnoutChecks (cant, vertical, curve, range, spacing,
   geometry, three speed notes and the overlap) with and without a line speed, the scene items with their key order and
   the label, the custom label at unitPerMm 2, and the 3D lines). Open: `rail-ui.js`; C11 swept paths.
+- **Swept paths: vehicles, the drive and the path (FP14.civilcraft.131, C11 start).** New `cc_civil::swept` for swept.js
+  (0.6 WL.28): `MAX_TRAILERS` 3; `vehicles(units)` (`VEHICLES`: the placeholder design vehicles — car, SU, bus, semi and
+  their trailers — in ft, metres scaled by 0.3048 and rounded to 0.01); `clean_vehicle` (`cleanVehicle`: the untrusted
+  vehicle with every length bound and the control characters stripped from the name); `steady_radii` (`steadyRadii`:
+  the front axle on a circle of radius R for ever → each rear axle's radius about the same centre √(R² − L²) and each
+  hitch's √(r² + c²)); `clean_swept` (`cleanSwept`: the swept-path record `{ id, name, vehicle, mode, from }`, `w*` /
+  `f*` / `a*` ids, the vehicle's name as the default, forward unless reverse); `alignment_path` (`alignmentPath`: the
+  alignment's lines and arcs as a path with bulges, + left); `simulate(vehicle, path, mode, step)` (`simulate`: the
+  tractor and up to three trailers driven forward or in reverse — the front axle on the path, the tractor's rear axle
+  by the tractrix, each hitch dragging the next trailer, the frames, the steering and articulation extremes and the
+  problems of the tight turns); `body_outline` (`bodyOutline`: the four corners of a body in a frame).
+  `cc_civil::featureline` gains `OnSeg` and `point_on_seg` (`pointOnSeg`: the plan point and travel direction at
+  fraction u of a line or arc). 8 more tests (`apps/civilcraft/civil/tests/swept_vehicle.rs`: the placeholder vehicles,
+  the vehicle cleaner and its refusals, the steady radii, the swept record and the alignment path; `tests/swept_sim.rs`:
+  the straight run, the semitrailer turn, the hitch ahead of the axle and the short path, the tight reverse turn — all
+  against the reference JS in Node). Open: swept.js `envelope` / `envelopeGrid` / `sweptItems`, `swept-envelope.js`,
+  the swept UI.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

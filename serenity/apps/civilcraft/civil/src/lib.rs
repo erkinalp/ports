@@ -132,6 +132,7 @@ pub mod surface_edit;
 pub mod surface_merge;
 pub mod surface_volume;
 pub mod survey;
+pub mod swept;
 pub mod target_lines;
 pub mod templates;
 pub mod terrain_filters;

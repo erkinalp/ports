@@ -653,6 +653,29 @@ pub fn arc_of(a: P3, b: P3, bulge: f64) -> Option<Arc> {
     Some(Arc { cx, cy, r, a0: (a.y - cy).atan2(a.x - cx), sweep, l: r * sweep.abs() })
 }
 
+/// A point on a segment with its travel direction (radians): `pointOnSeg(a, b, bulge, u)`.
+#[derive(Clone, Copy, Debug)]
+pub struct OnSeg {
+    pub x: f64,
+    pub y: f64,
+    pub dir: f64,
+}
+
+/// `pointOnSeg(a, b, bulge, u)`: the plan point and travel direction at fraction u (0…1 by length) of the segment.
+pub fn point_on_seg(a: P3, b: P3, bulge: f64, u: f64) -> OnSeg {
+    match arc_of(a, b, bulge) {
+        None => OnSeg { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, dir: (b.y - a.y).atan2(b.x - a.x) },
+        Some(arc) => {
+            let th = arc.a0 + arc.sweep * u;
+            OnSeg {
+                x: arc.cx + arc.r * th.cos(),
+                y: arc.cy + arc.r * th.sin(),
+                dir: th + if arc.sweep > 0.0 { std::f64::consts::FRAC_PI_2 } else { -std::f64::consts::FRAC_PI_2 },
+            }
+        }
+    }
+}
+
 fn arc_pieces(a: &Arc, tol: f64, max_deg: f64) -> usize {
     let by_tol = if a.r > tol { 2.0 * (1.0 - tol / a.r).acos() } else { std::f64::consts::PI };
     let step = by_tol.min(max_deg * std::f64::consts::PI / 180.0);
