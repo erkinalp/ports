@@ -4022,6 +4022,20 @@ baseline is listed here.
   texts and limits; `cantAt` on the ramps, curve and the centre / inner pivots; the limits and refusals; the Pi
   round trip and the curve record). Open: rail-clearance `sweep` / `check` / `clearanceSceneItems` /
   `otherTrackObstacles`, `rail-checks.js`, `rail-turnouts.js`, `rail-ui.js`.
+- **Turnout geometry (FP14.civilcraft.128).** New `cc_civil::turnout` for turnout.js (0.8 CV.1): `frog_angle` / `frog_number`
+  (θ = 2·atan(1/(2N))), `turnout` — the straight switch of length s at the switch angle β (default 0.0143, or
+  asin(heelSpread / s)) then the circular closure of radius R = (gauge − s·sinβ) / (cosβ − cosθ) to the theoretical
+  frog point, the centreline points at the step, θ / β / R / lead / tfp / heel / length and the `tur.geometry` refusal
+  — `crossover` (t = (spacing − 2g) / sinθ, length 2·lead + t·cosθ, `tur.spacing` with `min` 2g when negative),
+  `diverging_speed` (V = √(R·(E + D) / (rail / 127.12))), `curve_allowance` (b² / 8R inside, (L² − b²) / 8R outside),
+  `envelope_at` (the outline tilted about the lower rail ±base/2000 m by the cant and shifted in / out by the curve
+  allowance on the point's own side), and the polygon tests `pip` / `seg_x` / `overlap` / `clashes` / `min_spacing`
+  (bisection to 60 steps, Infinity past hi) with `points_of`. 1 more test (`apps/civilcraft/civil/tests/turnout.rs`:
+  frog angle / number, four turnout plans (n = 9 default, n = 12 right with step 0.5, an explicit switch angle, a heel
+  spread), the refused n = 200 over a 6.1 m switch, crossover with room and without, three diverging speeds, the
+  allowance, four envelopes (curve right / left, straight, low rail at 0), pip / overlap / clashes / minSpacing).
+  Open: `rail-turnouts.js` (`placeTurnout` / `placeAll` / `turnoutChecks` / `turnoutSceneItems` / `turnoutLines3d`),
+  rail-clearance `sweep` / `check` / `clearanceSceneItems` / `otherTrackObstacles`, `rail-ui.js`.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

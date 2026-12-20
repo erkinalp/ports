@@ -141,6 +141,7 @@ pub mod terrain_templates;
 pub mod terrains;
 pub mod tin;
 pub mod traverse;
+pub mod turnout;
 pub mod unit_prefs;
 pub mod unit_table;
 pub mod units;

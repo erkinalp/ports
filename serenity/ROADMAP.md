@@ -669,6 +669,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
   structure, architecture, documentation, scans, USD, UI) stays open and listed in the plan and `docs/gaps.md`.
 - 2026-12-14 FP14.bimcraft.56: MEP network router (`cc_bim::mep_route_network`; routeNetwork, tee placement, main pieces/flows, branches, sliceLine/selfOverlaps); cc-bim --lib 133 tests green.
 - 2026-12-17 FP14.bimcraft.57: MEP reroute planner (`cc_bim::mep_reroute`; networkOf/openEnds, planReroute variants, fixed ends/sizes/items/drop, layout callback); cc-bim --lib 136 tests green.
+- 2026-12-20 FP14.civilcraft.128: C10 turnout geometry — new turnout::frog_angle / frog_number / turnout / crossover / diverging_speed / curve_allowance / envelope_at / pip / seg_x / overlap / clashes / min_spacing; 1 more test.
 - 2026-12-20 FP14.civilcraft.127: C10 railway track geometry checks — rail_checks::check_limits / curvature_at / track_checks (horizontal radius / arc / straight, cant deficiency rate, grades, vertical curves, the Problems warnings); 3 more tests.
 - 2026-12-20 FP14.civilcraft.126: C10 railway cant plan and the cant at a station — alignment::Pi tr / cant + Alignment::curves() (CurveRec), rail::cant_plan / cant_at (ramps, segments, warnings, heights, pivots); 4 more tests.
 - 2026-12-20 FP14.civilcraft.125: C10 railway track section, quantities and plan items — rail::track_shape / track_quantities / rail_scene_items; 1 more test.
