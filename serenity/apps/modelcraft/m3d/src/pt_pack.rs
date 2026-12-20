@@ -1968,3 +1968,154 @@ pub fn volume_parts(
     }
     if fog.is_some() || !grids.is_empty() { Some(VolParts { fog, grids }) } else { None }
 }
+
+// ---- material library front doors (materials.js / textures.js / looks.js) ----
+
+/// A library texture layer: one 512 × 512 RGBA layer (rgb sRGB albedo, a = roughness), bilinearly resampled from the
+/// tile's own shape (`libLayer(id)`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct LibLayer {
+    pub px: Vec<u8>,
+    pub size: [f64; 2],
+}
+
+/// `libLayer(id)`: a library material's texture resampled to TEX_SIZE × TEX_SIZE × 4; None when the material has no tex.
+pub fn lib_layer(id: &str) -> Option<LibLayer> {
+    let m = crate::materials::material(id)?;
+    let ts = m.tex?;
+    let n = crate::pt_spec::TEX_SIZE as usize;
+    let t = crate::textures::make_texture(&crate::textures::TexInput::from_lib(&ts), n).ok()?;
+    let mut out = vec![0u8; n * n * 4];
+    for y in 0..n {
+        let sy = (((y as f64 + 0.5) * t.h as f64) / n as f64).floor().min((t.h - 1) as f64) as usize;
+        for x in 0..n {
+            let sx = (((x as f64 + 0.5) * t.w as f64) / n as f64).floor().min((t.w - 1) as f64) as usize;
+            let si = sy * t.w + sx;
+            let o = (y * n + x) * 4;
+            out[o] = t.albedo[si * 4];
+            out[o + 1] = t.albedo[si * 4 + 1];
+            out[o + 2] = t.albedo[si * 4 + 2];
+            out[o + 3] = round(f64::from(t.rough[si]) * 255.0) as u8;
+        }
+    }
+    Some(LibLayer { px: out, size: ts.size })
+}
+
+fn value_param(v: &Value) -> Option<Param> {
+    match v {
+        Value::Bool(b) => Some(Param::B(*b)),
+        Value::Number(n) => n.as_f64().map(Param::N),
+        Value::String(s) => Some(Param::H(s.clone())),
+        Value::Array(a) if a.len() >= 3 && a[..3].iter().all(|x| x.as_f64().map(|f| f.is_finite()).unwrap_or(false)) => {
+            Some(Param::C([a[0].as_f64().unwrap(), a[1].as_f64().unwrap(), a[2].as_f64().unwrap()]))
+        }
+        _ => None,
+    }
+}
+
+/// `materialRecord(key, settings, scene, tex)`: the record for one of the apps' material keys — the ground, a
+/// materials.js library entry (`mat:`), an imported image (`img:`), or a look for a colour key (`#rrggbb`/`default`).
+pub fn material_record(
+    key: &str,
+    settings: Option<&Value>,
+    default_color: &str,
+    own_look: Option<&str>,
+    tex: Option<&RecordTex>,
+) -> Vec<f32> {
+    let mut color = "#e6e3dc".to_string();
+    let mut rough = 0.78;
+    let mut metal = 0.0;
+    let mut glass = 0.0;
+    let mut handled = false;
+    if key == "__ground" {
+        let plain =
+            settings.and_then(|s| s.get("sky")).and_then(|v| v.as_str()).and_then(crate::looks::sky).map(|s| s.plain).unwrap_or(false);
+        color = if plain { "#f4f4f2" } else { "#cbc6bb" }.to_string();
+        rough = 1.0;
+        handled = true;
+    } else if let Some(rest) = key.strip_prefix("mat:") {
+        if let Some(m) = crate::materials::material(rest) {
+            handled = true;
+            if let Some(pbr) = &m.pbr {
+                // a node material (MT.1): its own OpenPBR parameters
+                if let Some(obj) = pbr.as_object() {
+                    let pairs: Vec<(&str, Param)> = obj.iter().filter_map(|(k, v)| value_param(v).map(|p| (k.as_str(), p))).collect();
+                    return record_from(&pairs, tex);
+                }
+            }
+            color = m.color.clone();
+            rough = m.rough;
+            metal = m.metal;
+            glass = m.glass;
+            if let Some(disp) = m.disp {
+                // MW.521: a gem entry — a solid with its own index and Diamond dispersion
+                let c0 = hex_to_ap1(&color);
+                let ior = m.ior.filter(|x| *x != 0.0).unwrap_or(1.5);
+                return record_from(
+                    &[
+                        ("base_color", Param::C(c0)),
+                        ("specular_roughness", Param::N(rough)),
+                        ("specular_ior", Param::N(ior)),
+                        ("base_metalness", Param::N(0.0)),
+                        ("transmission_weight", Param::N(glass)),
+                        ("transmission_color", Param::C(c0)),
+                        ("transmission_dispersion_scale", Param::N(1.0)),
+                        ("transmission_dispersion_abbe_number", Param::N(disp)),
+                        ("geometry_thin_walled", Param::B(false)),
+                    ],
+                    tex,
+                );
+            }
+        }
+    } else if key.starts_with("img:") {
+        handled = true;
+        // the texture's average colour: a '#rrggbb' at the end of the key, else grey
+        let tail = if key.len() >= 7 { &key[key.len() - 7..] } else { "" };
+        let b = tail.as_bytes();
+        if b.len() == 7 && b[0] == b'#' && b[1..].iter().all(|c| c.is_ascii_hexdigit()) {
+            color = tail.to_string();
+        } else {
+            color = "#b4b4b4".to_string();
+        }
+        rough = 0.7;
+    }
+    if !handled {
+        let l = crate::looks::look_for(key, settings, default_color, own_look);
+        color = l.color.clone();
+        rough = l.rough;
+        metal = l.metal;
+        glass = l.glass;
+        if let Some(abbe) = l.dispersion {
+            // MW.521: a solid that splits light by its Abbe number
+            let c1 = hex_to_ap1(&color);
+            let ior = l.ior.filter(|x| *x != 0.0).unwrap_or(1.5);
+            return record_from(
+                &[
+                    ("base_color", Param::C(c1)),
+                    ("specular_roughness", Param::N(rough)),
+                    ("specular_ior", Param::N(ior)),
+                    ("base_metalness", Param::N(0.0)),
+                    ("transmission_weight", Param::N(glass)),
+                    ("transmission_color", Param::C(c1)),
+                    ("transmission_dispersion_scale", Param::N(1.0)),
+                    ("transmission_dispersion_abbe_number", Param::N(abbe)),
+                    ("geometry_thin_walled", Param::B(false)),
+                ],
+                tex,
+            );
+        }
+    }
+    let c = hex_to_ap1(&color);
+    // the mapping of today's looks (RENDER-SPEC § 5.1): roughness drives the specular lobe; glass is a thin sheet tinted by its colour
+    record_from(
+        &[
+            ("base_color", Param::C(c)),
+            ("specular_roughness", Param::N(rough)),
+            ("base_metalness", Param::N(metal)),
+            ("transmission_weight", Param::N(glass)),
+            ("transmission_color", Param::C(c)),
+            ("geometry_thin_walled", Param::B(glass > 0.0)),
+        ],
+        tex,
+    )
+}

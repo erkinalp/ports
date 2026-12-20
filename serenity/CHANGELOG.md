@@ -4,6 +4,17 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 160
+
+- `FP14.modelcraft.160`: **Packing material front doors** (`render/pt-pack.js`): `cc_m3d::pt_pack` adds `LibLayer` +
+  `lib_layer` (a library texture resampled to the 512 × 512 RGBA layer: rgb sRGB albedo, alpha `round(rough*255)`,
+  the tex's real size) and `material_record` (the ground with white-sky plain colour, `mat:` library entries with
+  gems' own index and Abbe dispersion, node-material `pbr` records, `img:` trailing `#rrggbb` or grey at rough 0.7,
+  looks through `looks::look_for` with solid dispersion, and the default thin-walled glass mapping). JS-oracle test
+  `pt_pack_material` compares sixteen 80-float records bit-for-bit (incl. a full textures `RecordTex` and a node
+  material pbr) and six library layer hashes/sizes plus the glass no-layer case. Passing (1/1). Open: `appLightParts`,
+  `packScene`.
+
 ## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 159
 
 - `FP14.modelcraft.159`: **Material looks, skies and render helpers** (`render/looks.js` part 1, 0.5 RC.11, 0.7 RN.3/
