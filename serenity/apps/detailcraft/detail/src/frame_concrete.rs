@@ -29,7 +29,7 @@ fn number(v: Option<&Value>) -> Option<f64> {
     match v {
         Some(Value::String(s)) if !s.trim().is_empty() => s.trim().parse::<f64>().ok(),
         Some(Value::Number(x)) => x.as_f64(),
-        Some(Value::Null) | None => Some(0.0),
+        Some(Value::Null) | None => None,
         _ => None,
     }
 }
@@ -609,6 +609,396 @@ pub fn drift_rows(frame: &Value, sol: &Value, concrete: Option<&Value>) -> Vec<V
         }
     }
     out
+}
+
+fn js_round(x: f64) -> f64 {
+    (x + 0.5).floor()
+}
+fn num_text(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                i.to_string()
+            } else {
+                let f = n.as_f64().unwrap_or(0.0);
+                if f.fract() == 0.0 && f.abs() < 1e15 { format!("{}", f as i64) } else { format!("{f}") }
+            }
+        }
+        Value::Bool(b) => b.to_string(),
+        Value::Null => "null".to_string(),
+        other => other.to_string(),
+    }
+}
+fn fmt2(v: f64, d: usize) -> String {
+    if !v.is_finite() {
+        return String::new();
+    }
+    let p = 10f64.powi(d as i32);
+    let r = js_round(v * p) / p;
+    format!("{r:.d$}")
+}
+fn pc(v: Option<&Value>) -> String {
+    let Some(x) = v.and_then(Value::as_f64) else { return String::new() };
+    if !x.is_finite() {
+        return String::new();
+    }
+    let r = js_round(x * 1000.0) / 10.0;
+    format!("{r:.1} %")
+}
+fn gv(v: &Value, k: &str) -> Value {
+    v.get(k).cloned().unwrap_or(Value::Null)
+}
+fn gs(v: &Value, k: &str) -> String {
+    v.get(k).map(num_text).unwrap_or_default()
+}
+fn truthy(v: &Value) -> bool {
+    match v {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64().unwrap_or(0.0) != 0.0,
+        Value::String(s) => !s.is_empty(),
+        _ => true,
+    }
+}
+/// `concreteTables({ rc, elf, drift, concrete, slab }, tr)`: assumptions, RC summary, slender, slab, seismic, forces,
+/// clauses and drift report tables.
+pub fn concrete_tables(state: &Value, tr: &dyn Fn(&str, Option<&Value>) -> String) -> Vec<Value> {
+    let t1 = |k: &str| tr(k, None);
+    let mut out: Vec<Value> = Vec::new();
+    let c = clean_concrete(state.get("concrete")).or_else(|| clean_concrete(Some(&json!({})))).unwrap_or_else(|| json!({}));
+    let cm = c.get("mat").cloned().unwrap_or(json!({}));
+    let rc = state.get("rc").cloned().unwrap_or(Value::Null);
+    if truthy(rc.get("ok").unwrap_or(&Value::Null)) {
+        let rows = vec![
+            json!([t1("frame.rc.not-reviewed"), ""]),
+            json!([t1("frame.des.code"), "ACI 318-19"]),
+            json!([
+                t1("frame.rc.materials"),
+                format!("f'c {} MPa, fy {} MPa, fyt {} MPa, λ {}", gs(&cm, "fc"), gs(&cm, "fy"), gs(&cm, "fyt"), gs(&cm, "lambda"))
+            ]),
+            json!([
+                t1("frame.rc.assume"),
+                tr(
+                    "frame.rc.assume-text",
+                    Some(&json!({
+                        "k": cm.get("k").cloned().unwrap_or(json!(1)),
+                        "sway": t1(if cm.get("sway").map(truthy).unwrap_or(true) { "frame.rc.sway" } else { "frame.rc.nonsway" }),
+                        "stiff": t1(if cm.get("cracked").map(truthy).unwrap_or(true) { "frame.rc.stiff-cracked" } else { "frame.rc.stiff-gross" })
+                    }))
+                )
+            ]),
+            json!([t1("frame.des.not-built"), t1("frame.rc.not-built-text")]),
+            json!([
+                t1("frame.des.counts"),
+                tr(
+                    "frame.des.counts-text",
+                    Some(&json!({
+                        "n": rc.pointer("/counts/checked").cloned().unwrap_or(json!(0)),
+                        "partial": rc.pointer("/counts/partial").cloned().unwrap_or(json!(0)),
+                        "bad": rc.pointer("/counts/failed").cloned().unwrap_or(json!(0)),
+                        "skip": rc.pointer("/counts/notChecked").cloned().unwrap_or(json!(0)),
+                        "combos": rc.get("combos").cloned().unwrap_or(json!(0))
+                    }))
+                )
+            ]),
+        ];
+        out.push(
+            json!({ "title": t1("frame.rc.title"), "head": [t1("frame.rep.item"), t1("frame.rep.value")], "numeric": [], "rows": rows }),
+        );
+        let mut srows: Vec<Value> = Vec::new();
+        for m in rc.get("members").and_then(Value::as_array).into_iter().flatten() {
+            let status = gs(m, "status");
+            let gov = if status == "not-checked" {
+                t1(&format!("frame.rc.why.{}", gs(m, "why")))
+            } else {
+                let check = m.get("check").cloned().unwrap_or(json!({}));
+                let mut g = format!("{} · {}", t1(&format!("frame.rc.check.{}", gs(&check, "id"))), gs(&check, "clause"));
+                if let Some(p0) = m.get("partial").and_then(Value::as_array).and_then(|a| a.first()) {
+                    g.push_str(" · ");
+                    g.push_str(&tr("frame.des.partial", Some(&json!({ "why": t1(&format!("frame.rc.why.{}", num_text(p0))) }))));
+                }
+                g
+            };
+            let mut set_name = String::new();
+            if let Some(setv) = m.get("set").filter(|v| truthy(v)) {
+                let set_s = num_text(setv);
+                if let Some(sets) = m.get("sets").and_then(Value::as_array) {
+                    if let Some(found) = sets.iter().find(|s2| s2.get("set").map(num_text).as_deref() == Some(set_s.as_str())) {
+                        set_name = gs(found, "name");
+                    }
+                }
+            }
+            srows.push(json!([
+                gv(m, "id"),
+                gv(m, "ref"),
+                gv(m, "section"),
+                pc(m.get("util")),
+                t1(&format!("frame.des.st.{status}")),
+                gov,
+                set_name
+            ]));
+        }
+        out.push(json!({
+            "title": t1("frame.rc.summary"),
+            "head": [t1("frame.rep.member"), t1("frame.rep.part"), t1("frame.rep.section"), t1("frame.des.util"), t1("frame.des.state"), t1("frame.des.governs"), t1("frame.des.set")],
+            "numeric": [3], "rows": srows
+        }));
+        let slender: Vec<&Value> = rc
+            .get("members")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter(|m| {
+                let mag = m.get("mag");
+                mag.is_some_and(truthy)
+                    && (mag.and_then(|x| x.get("y")).is_some_and(truthy) || mag.and_then(|x| x.get("z")).is_some_and(truthy))
+            })
+            .collect();
+        if !slender.is_empty() {
+            let mut rows: Vec<Value> = Vec::new();
+            for m in &slender {
+                let mag = m.get("mag").cloned().unwrap_or(json!({}));
+                for ax in ["y", "z"] {
+                    let g = mag.get(ax).cloned().unwrap_or(Value::Null);
+                    if !truthy(&g) {
+                        continue;
+                    }
+                    let unstable = g.get("unstable").map(truthy).unwrap_or(false);
+                    if unstable {
+                        rows.push(json!([
+                            gv(m, "id"),
+                            ax,
+                            fmt2(g.get("kLr").and_then(Value::as_f64).unwrap_or(0.0), 1),
+                            fmt2(g.get("limit").and_then(Value::as_f64).unwrap_or(0.0), 1),
+                            fmt2(g.get("Pc").and_then(Value::as_f64).unwrap_or(0.0) / 1e3, 0),
+                            "",
+                            "",
+                            "",
+                            t1("frame.rc.buckles")
+                        ]));
+                    } else {
+                        rows.push(json!([
+                            gv(m, "id"),
+                            ax,
+                            fmt2(g.get("kLr").and_then(Value::as_f64).unwrap_or(0.0), 1),
+                            fmt2(g.get("limit").and_then(Value::as_f64).unwrap_or(0.0), 1),
+                            fmt2(g.get("Pc").and_then(Value::as_f64).unwrap_or(0.0) / 1e3, 0),
+                            fmt2(g.get("Cm").and_then(Value::as_f64).unwrap_or(0.0), 2),
+                            fmt2(g.get("delta").and_then(Value::as_f64).unwrap_or(0.0), 3),
+                            fmt2(g.get("M2min").and_then(Value::as_f64).unwrap_or(0.0) / 1e6, 1),
+                            fmt2(g.get("Mc").and_then(Value::as_f64).unwrap_or(0.0) / 1e6, 1)
+                        ]));
+                    }
+                }
+            }
+            out.push(json!({
+                "title": t1("frame.rc.slender-title"),
+                "head": [t1("frame.rep.member"), t1("frame.rc.axis"), "kℓu/r", t1("frame.rc.limit"), "Pc (kN)", "Cm", "δns", "M2,min (kN·m)", "Mc (kN·m)"],
+                "numeric": [2, 3, 4, 5, 6, 7, 8], "rows": rows
+            }));
+        }
+        let crows: Vec<Value> = rc.get("clauses").and_then(Value::as_array).into_iter().flatten().map(|x| json!([x])).collect();
+        out.push(json!({ "title": t1("frame.des.clauses"), "head": [t1("frame.des.clause")], "numeric": [], "rows": crows }));
+    }
+    let slab = state.get("slab").cloned().unwrap_or(Value::Null);
+    if truthy(slab.get("ok").unwrap_or(&Value::Null)) {
+        let mut rows: Vec<Value> = Vec::new();
+        for r in slab.get("rows").and_then(Value::as_array).into_iter().flatten() {
+            rows.push(json!([
+                t1(&format!("frame.slab.l.{}", gs(r, "key"))),
+                fmt2(r.get("Mu").and_then(Value::as_f64).unwrap_or(0.0), 1),
+                fmt2(r.get("d").and_then(Value::as_f64).unwrap_or(0.0), 0),
+                fmt2(r.get("need").and_then(Value::as_f64).unwrap_or(0.0), 0),
+                format!("{} ({} @ {})", fmt2(r.get("prov").and_then(Value::as_f64).unwrap_or(0.0), 0), gs(r, "bar"), gs(r, "s")),
+                pc(r.get("ratio")),
+                format!("{} · {}", gs(r, "plate"), gs(r, "set"))
+            ]));
+        }
+        for cc in slab.get("checks").and_then(Value::as_array).into_iter().flatten() {
+            let dem = cc.get("demand").and_then(Value::as_f64).unwrap_or(0.0) / 1000.0;
+            let cap = cc.get("capacity").and_then(Value::as_f64).unwrap_or(0.0) / 1000.0;
+            rows.push(json!([
+                t1("frame.slab.shear"),
+                "",
+                fmt2(cc.get("d").and_then(Value::as_f64).unwrap_or(0.0), 0),
+                format!("{} kN/m", fmt2(dem, 1)),
+                format!("{} kN/m", fmt2(cap, 1)),
+                pc(cc.get("ratio")),
+                format!("{} · {}", gs(cc, "plate"), gs(cc, "set"))
+            ]));
+        }
+        out.push(json!({
+            "title": t1("frame.slab.title"),
+            "head": [t1("frame.slab.layer"), "Mu (kN·m/m)", "d (mm)", t1("frame.slab.need"), t1("frame.slab.prov"), t1("frame.des.util"), t1("frame.slab.where")],
+            "numeric": [1, 2, 3, 4, 5], "rows": rows
+        }));
+    }
+    let elf = state.get("elf").cloned().unwrap_or(Value::Null);
+    if truthy(&elf) {
+        let s = c.get("seismic").cloned().unwrap_or(json!({}));
+        out.push(json!({
+            "title": t1("frame.eq.title"), "head": [t1("frame.rep.item"), t1("frame.rep.value")], "numeric": [],
+            "rows": [
+                [t1("frame.rc.not-reviewed"), ""],
+                [t1("frame.des.code"), "ASCE/SEI 7-22"],
+                [t1("frame.eq.params"), format!("SDS {} g, SD1 {} g, S1 {} g, R {}, Ie {}, Cd {}, TL {} s", gs(&s, "SDS"), gs(&s, "SD1"), gs(&s, "S1"), gs(&s, "R"), gs(&s, "Ie"), gs(&s, "Cd"), gs(&s, "TL"))],
+                [t1("frame.eq.system"), format!("{} · {}", t1(&format!("frame.eq.sys-{}", gs(&s, "system"))), tr("frame.eq.risk", Some(&json!({ "risk": s.get("risk").cloned().unwrap_or(json!("II")) }))))],
+                [t1("frame.eq.period"), tr("frame.eq.period-text", Some(&json!({
+                    "Ta": fmt2(elf.get("Ta").and_then(Value::as_f64).unwrap_or(0.0), 3),
+                    "T": fmt2(elf.get("T").and_then(Value::as_f64).unwrap_or(0.0), 3),
+                    "hn": fmt2(elf.get("hn").and_then(Value::as_f64).unwrap_or(0.0) / 1000.0, 2),
+                    "k": fmt2(elf.get("k").and_then(Value::as_f64).unwrap_or(0.0), 2)
+                })))],
+                [t1("frame.eq.base"), tr("frame.eq.base-text", Some(&json!({
+                    "Cs": fmt2(elf.get("Cs").and_then(Value::as_f64).unwrap_or(0.0), 4),
+                    "eq": elf.get("csEq").cloned().unwrap_or(Value::Null),
+                    "W": fmt2(elf.get("W").and_then(Value::as_f64).unwrap_or(0.0) / 1000.0, 0),
+                    "V": fmt2(elf.get("V").and_then(Value::as_f64).unwrap_or(0.0) / 1000.0, 1)
+                })))],
+                [t1("frame.des.not-built"), t1("frame.eq.not-built-text")]
+            ]
+        }));
+        let mut frows: Vec<Value> = Vec::new();
+        for l in elf.get("levels").and_then(Value::as_array).into_iter().flatten() {
+            frows.push(json!([
+                gv(l, "id"),
+                fmt2(l.get("hx").and_then(Value::as_f64).unwrap_or(0.0), 0),
+                fmt2(l.get("w").and_then(Value::as_f64).unwrap_or(0.0) / 1000.0, 1),
+                fmt2(l.get("Cvx").and_then(Value::as_f64).unwrap_or(0.0), 4),
+                fmt2(l.get("Fx").and_then(Value::as_f64).unwrap_or(0.0) / 1000.0, 1),
+                fmt2(l.get("Vx").and_then(Value::as_f64).unwrap_or(0.0) / 1000.0, 1)
+            ]));
+        }
+        out.push(json!({
+            "title": t1("frame.eq.forces"),
+            "head": [t1("frame.eq.floor"), "z (mm)", "w (kN)", "Cvx", "Fx (kN)", "Vx (kN)"],
+            "numeric": [1, 2, 3, 4, 5], "rows": frows
+        }));
+        let mut clauses: Vec<Value> = elf.get("clauses").and_then(Value::as_array).into_iter().flatten().map(|x| json!([x])).collect();
+        clauses.push(json!(["ASCE/SEI 7-22 12.8.4.2"]));
+        out.push(json!({ "title": t1("frame.des.clauses"), "head": [t1("frame.des.clause")], "numeric": [], "rows": clauses }));
+    }
+    let drift = state.get("drift").and_then(Value::as_array).cloned().unwrap_or_default();
+    if !drift.is_empty() {
+        let rows: Vec<Value> = drift
+            .iter()
+            .map(|d| {
+                json!([
+                    gv(d, "name"),
+                    gv(d, "setName"),
+                    fmt2(d.get("h").and_then(Value::as_f64).unwrap_or(0.0), 0),
+                    fmt2(d.get("elastic").and_then(Value::as_f64).unwrap_or(0.0), 2),
+                    fmt2(d.get("design").and_then(Value::as_f64).unwrap_or(0.0), 2),
+                    fmt2(d.get("allowed").and_then(Value::as_f64).unwrap_or(0.0), 1),
+                    pc(d.get("ratio"))
+                ])
+            })
+            .collect();
+        out.push(json!({
+            "title": t1("frame.eq.drift"),
+            "head": [t1("frame.eq.floor"), t1("frame.des.set"), "h (mm)", "δxe (mm)", "Cd δxe/Ie (mm)", t1("frame.eq.allowed"), t1("frame.des.util")],
+            "numeric": [2, 3, 4, 5, 6], "rows": rows
+        }));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tables_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn concrete_tables_oracle() {
+        // oracle: node on app/frame/frame-concrete.js concreteTables with deterministic tr()
+        let state = json!({
+            "concrete": { "mat": { "fc": 30, "fy": 420, "fyt": 420, "lambda": 0.75, "k": 0.8, "cracked": true, "sway": true } },
+            "rc": {
+                "ok": true, "counts": { "checked": 2, "partial": 1, "failed": 0, "notChecked": 0 }, "combos": 3,
+                "clauses": ["ACI 318-19 6.6.4.5", "ACI 318-19 22.4.2"],
+                "members": [
+                    { "id": "e1", "ref": "B1", "section": "s1", "util": 0.4567, "status": "ok", "check": { "id": "flex-pos", "clause": "21.2.2" }, "partial": [], "set": "s1", "sets": [{ "set": "s1", "name": "1.2D+1.6L" }] },
+                    { "id": "e2", "ref": "C1", "section": "s2", "util": null, "status": "not-checked", "why": "role-auto", "set": null, "sets": [] },
+                    { "id": "e3", "ref": "C2", "section": "s3", "util": 1.234, "status": "fail", "check": { "id": "pm", "clause": "22.4" }, "partial": ["few-bar"], "set": "c1", "sets": [{ "set": "c1", "name": "Combo C" }] },
+                    { "id": "e4", "ref": "C3", "section": "s4", "util": 0.9, "status": "ok", "check": { "id": "pm", "clause": "22.4" }, "partial": [], "set": "s2", "sets": [{ "set": "s2", "name": "Set 2" }],
+                      "mag": { "y": { "kLr": 45.67, "limit": 40, "Pc": 1234567, "Cm": 0.85, "delta": 1.2345, "M2min": 12345678, "Mc": 23456789 }, "z": { "kLr": 50, "limit": 40, "Pc": 900000, "unstable": true } } }
+                ]
+            },
+            "slab": {
+                "ok": true,
+                "rows": [{ "key": "top-x", "Mu": 12345678, "d": 120.4, "need": 500, "prov": 600, "bar": "H16", "s": 200, "ratio": 0.8333, "plate": "slab-s1.p1", "set": "1.2D+1.6L" }],
+                "checks": [{ "d": 120.4, "demand": 123456, "capacity": 234567, "ratio": 0.526, "plate": "slab-s1.p2", "set": "1.2D+1.6L" }]
+            },
+            "elf": {
+                "Ta": 0.12345, "T": 0.45678, "hn": 12345, "k": 1.234, "Cs": 0.12345, "csEq": "0.1234", "W": 1234567, "V": 123456.7,
+                "levels": [{ "id": "L1", "hx": 3000.4, "w": 123456.7, "Cvx": 0.12345, "Fx": 234567.8, "Vx": 345678.9 }],
+                "clauses": ["ASCE/SEI 7-22 11.4.5"]
+            },
+            "drift": [{ "name": "Level 1", "setName": "EX1", "h": 3000, "elastic": 1.2345, "design": 2.34567, "allowed": 30.4, "ratio": 0.078 }]
+        });
+        let tr = |k: &str, p: Option<&Value>| -> String {
+            match p.and_then(Value::as_object) {
+                Some(o) => {
+                    let mut keys: Vec<&String> = o.keys().collect();
+                    keys.sort();
+                    let parts: Vec<String> = keys.iter().map(|x| format!("{x}={}", o.get(*x).map(num_text).unwrap_or_default())).collect();
+                    format!("{k}|{}", parts.join(","))
+                }
+                None => k.to_string(),
+            }
+        };
+        let t = concrete_tables(&state, &tr);
+        assert_eq!(t.len(), 9);
+        assert_eq!(t[0]["title"], json!("frame.rc.title"));
+        assert_eq!(t[0]["rows"][2], json!(["frame.rc.materials", "f'c 30 MPa, fy 420 MPa, fyt 420 MPa, λ 0.75"]));
+        assert_eq!(
+            t[0]["rows"][3],
+            json!(["frame.rc.assume", "frame.rc.assume-text|k=0.8,stiff=frame.rc.stiff-cracked,sway=frame.rc.sway"])
+        );
+        assert_eq!(t[0]["rows"][5], json!(["frame.des.counts", "frame.des.counts-text|bad=0,combos=3,n=2,partial=1,skip=0"]));
+        assert_eq!(t[1]["title"], json!("frame.rc.summary"));
+        assert_eq!(
+            t[1]["rows"][0],
+            json!(["e1", "B1", "s1", "45.7 %", "frame.des.st.ok", "frame.rc.check.flex-pos · 21.2.2", "1.2D+1.6L"])
+        );
+        assert_eq!(t[1]["rows"][1], json!(["e2", "C1", "s2", "", "frame.des.st.not-checked", "frame.rc.why.role-auto", ""]));
+        assert_eq!(
+            t[1]["rows"][2],
+            json!([
+                "e3",
+                "C2",
+                "s3",
+                "123.4 %",
+                "frame.des.st.fail",
+                "frame.rc.check.pm · 22.4 · frame.des.partial|why=frame.rc.why.few-bar",
+                "Combo C"
+            ])
+        );
+        assert_eq!(t[2]["title"], json!("frame.rc.slender-title"));
+        assert_eq!(t[2]["rows"][0], json!(["e4", "y", "45.7", "40.0", "1235", "0.85", "1.235", "12.3", "23.5"]));
+        assert_eq!(t[2]["rows"][1], json!(["e4", "z", "50.0", "40.0", "900", "", "", "", "frame.rc.buckles"]));
+        assert_eq!(t[3]["title"], json!("frame.des.clauses"));
+        assert_eq!(t[3]["rows"], json!([["ACI 318-19 6.6.4.5"], ["ACI 318-19 22.4.2"]]));
+        assert_eq!(t[4]["title"], json!("frame.slab.title"));
+        assert_eq!(
+            t[4]["rows"][0],
+            json!(["frame.slab.l.top-x", "12345678.0", "120", "500", "600 (H16 @ 200)", "83.3 %", "slab-s1.p1 · 1.2D+1.6L"])
+        );
+        assert_eq!(t[4]["rows"][1], json!(["frame.slab.shear", "", "120", "123.5 kN/m", "234.6 kN/m", "52.6 %", "slab-s1.p2 · 1.2D+1.6L"]));
+        assert_eq!(t[5]["title"], json!("frame.eq.title"));
+        assert_eq!(t[5]["rows"][2], json!(["frame.eq.params", "SDS 1 g, SD1 0.6 g, S1 0.5 g, R 5, Ie 1, Cd 4.5, TL 8 s"]));
+        assert_eq!(t[5]["rows"][3], json!(["frame.eq.system", "frame.eq.sys-concrete-mf · frame.eq.risk|risk=II"]));
+        assert_eq!(t[5]["rows"][4], json!(["frame.eq.period", "frame.eq.period-text|T=0.457,Ta=0.123,hn=12.35,k=1.23"]));
+        assert_eq!(t[5]["rows"][5], json!(["frame.eq.base", "frame.eq.base-text|Cs=0.1235,V=123.5,W=1235,eq=0.1234"]));
+        assert_eq!(t[6]["title"], json!("frame.eq.forces"));
+        assert_eq!(t[6]["rows"][0], json!(["L1", "3000", "123.5", "0.1235", "234.6", "345.7"]));
+        assert_eq!(t[7]["rows"], json!([["ASCE/SEI 7-22 11.4.5"], ["ASCE/SEI 7-22 12.8.4.2"]]));
+        assert_eq!(t[8]["title"], json!("frame.eq.drift"));
+        assert_eq!(t[8]["rows"][0], json!(["Level 1", "EX1", "3000", "1.23", "2.35", "30.4", "7.8 %"]));
+        // empty input still yields the two RC-less tables? no rc/slab/elf/drift => no tables
+        assert_eq!(concrete_tables(&json!({}), &tr).len(), 0);
+    }
 }
 
 #[cfg(test)]

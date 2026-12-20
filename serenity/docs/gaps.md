@@ -2308,6 +2308,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `plate_geometry` (plate triangles and colours for Mx/My/Mxy/W, smoothed node results, outline lines, grouped
   max/min labels), `plate_edges_deflected` and `plate_tables` (per-element report rows and the two tables). 1 node-oracle
   test. Open: plate result/UI panel wiring.
+- **D92, app/frame concreteTables (FP14.detailcraft.91).** `cc_detail::frame_concrete::concrete_tables` ports the
+  report tables of `frame-concrete.js` (RC assumptions, summary, slender, clauses, slab, seismic, forces, ASCE clause and
+  drift) with deterministic `tr(key, params)`. 1 node-oracle test on synthetic results. Also fixed `clean_concrete`
+  treating missing/null numeric fields as 0 instead of the JS defaults (SDS etc.). Open: concrete panel/UI wiring.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
