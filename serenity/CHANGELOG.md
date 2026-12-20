@@ -4,6 +4,25 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 134
+
+- `FP14.modelcraft.134`: **Shared pure utilities** (0.12.1 / 0.14): `cc_m3d::undo_report` ports `undo-report.js`
+  (EG.77's app side: `UndoReporter` — step_done, undone, redone, on_message for `undo.probe` and `undo.run` with
+  step ids kept beside the stack depth, unknown/moved/failed rules and the `edit.done` posts);
+  `cc_m3d::scale_factors` ports `scale-factors.js` (`SHRINK_MODES`, `parse_factor` with comma→point, whitespace
+  strip, optional sign, percent and exponent, and the 1e-6..1e6 range; `parse_factors` with ';' or comma lookahead
+  splitting; `shrink_factor` add/exact for 0 ≤ pct < 50); `cc_m3d::lumber_sizes` ports `lumber-sizes.js` (`LUMBER`,
+  the 17 named softwood sizes with dressed metres, `LUMBER_TOL` = 1/32 inch, `lumber_for`);
+  `cc_m3d::pinned_sizes` ports `pinned-sizes.js` (`PIN_AXES`, `pins_of`, `toggle_pin` in place dropping the key when
+  empty, `clean_pins`, `pin_lines` with mmul/apply, the axis scale from the placement's own matrix and the outward
+  direction); `cc_m3d::workspaces` ports the registry of `workspaces.js` (`ORDER`, `MODEL_GROUPS`, the built-in
+  Model workspace, `register` with the JS's programmer-facing messages, `get`, `list` by ORDER rank then
+  registration order, `workspace_of_cmd`; the markup helpers are not ported). Canonical-JSON JS-oracle test
+  `shared134` (undo reporter sequences and the failing undo, parseFactor/parseFactors/shrinkFactor tables, lumber
+  lookup, pins/toggle/clean/pinLines, the workspace registry with 20 error cases and stored defaults). Passing. Open:
+  `unit-table.js`/`unit-prefs.js`, the my-objects pure store, `undo-hook.js` (needs the model), viewports, shell
+  mount and workspace markup (DOM).
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 133
 
 - `FP14.modelcraft.133`: **Decals** (0.7 MT.6): `cc_m3d::shading_decal` ports `shading/decal.js` — `LIMIT` (256 decals
