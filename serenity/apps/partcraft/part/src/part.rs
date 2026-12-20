@@ -42,7 +42,7 @@ pub const MAX_REVISIONS: usize = 20;
 pub const DETAIL_SCALES: [f64; 4] = [2.0, 4.0, 5.0, 10.0];
 
 /// Every feature type, in `FEATURE_LABELS` order.
-pub const TYPES: [&str; 39] = [
+pub const TYPES: [&str; 41] = [
     "sketch",
     "extrude",
     "revolve",
@@ -82,6 +82,8 @@ pub const TYPES: [&str; 39] = [
     "dome",
     "scaleface",
     "defeature",
+    "emboss",
+    "gear",
 ];
 /// `FEATURE_LABELS[type]` is truthy (a known type, or an `Object.prototype` name).
 pub fn known_type(ty: &str) -> bool {
@@ -162,6 +164,8 @@ fn base_name(ty: &str) -> &'static str {
         "dome" => "Dome",
         "scaleface" => "ScaleFace",
         "defeature" => "Defeature",
+        "emboss" => "Emboss",
+        "gear" => "Gear",
         _ => "undefined",
     }
 }
@@ -325,6 +329,56 @@ pub fn defaults(ty: &str) -> Option<Vec<(&'static str, Value)>> {
             ("fillets", true.into()),
             ("chamfers", true.into()),
         ],
+        "emboss" => vec![
+            ("sketch", Value::Null),
+            ("faces", arr0()),
+            ("mode", "raised".into()),
+            ("fillColor", "#d93025".into()),
+            ("depth", n(1.0)),
+            ("method", "project".into()),
+            ("angle", n(0.0)),
+            ("shift", n(0.0)),
+            ("centre", true.into()),
+            ("mirrored", false.into()),
+            ("way", "tube".into()),
+            ("chain", false.into()),
+        ],
+        "gear" => {
+            let d = crate::gear::gear_defaults("spur");
+            let mut kv: Vec<(&'static str, Value)> = Vec::new();
+            for k in [
+                "kind",
+                "plane",
+                "at",
+                "angle",
+                "op",
+                "reverse",
+                "module",
+                "teeth",
+                "pressure",
+                "width",
+                "bore",
+                "backlash",
+                "helix",
+                "hand",
+                "rim",
+                "mate",
+                "outer",
+                "inner",
+                "tooth",
+                "crest",
+                "rootflat",
+                "base",
+                "clearance",
+                "mating",
+                "boreShape",
+                "flat",
+                "boreClear",
+            ] {
+                kv.push((k, d.get(k).cloned().unwrap_or(Value::Null)));
+            }
+            kv
+        }
         _ => return None,
     })
 }
@@ -484,6 +538,9 @@ pub fn depends_on(f: &Value) -> Vec<String> {
         }
     }
     for x in rd::design_deps(f) {
+        add(&x);
+    }
+    for x in crate::gear::gear_deps(f) {
         add(&x);
     }
     for x in crate::corner_relief::relief_deps(f) {
@@ -1287,6 +1344,14 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
             }
             "defeature" => {
                 crate::defeature_model::read_defeature(f, &mut g, &c)?;
+            }
+            "emboss" => {
+                let sk = sketch_ref(&out_feats)?;
+                jv::set(&mut g, "sketch", sk);
+                crate::emboss::read_emboss(f, &mut g, &c)?;
+            }
+            "gear" => {
+                crate::gear::read_gear(f, &mut g, &c)?;
             }
             "shell" => {
                 need(jv::as_arr(f.get("faces")).is_some_and(|a| a.len() <= 500), "model.file.bad.its_face_list")?;
@@ -3036,6 +3101,289 @@ mod tests {
         .unwrap_or(Value::Null);
         let dep_feat = features(&dep_part).get(1).cloned().unwrap_or(Value::Null);
         check("deps", &json!([depends_on(&dep_feat)]), "464366b28a68d626");
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+
+    #[test]
+    fn emboss_and_gear_readers_match_the_js_under_node() {
+        use crate::emboss as em;
+        use crate::gear as gr;
+        use serde_json::json;
+        use std::collections::HashMap;
+        // the hashes of `node tests/asm_part_emboss_gear_oracle.mjs <js-apps>/partcraft/app`
+        let fnv = |s: &str| -> String {
+            let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+            for b in s.as_bytes() {
+                h ^= u64::from(*b);
+                h = h.wrapping_mul(0x100_0000_01b3);
+            }
+            format!("{h:016x}")
+        };
+        let mut bad: Vec<String> = Vec::new();
+        let mut check = |name: &str, v: &Value, want: &str| {
+            let got = fnv(&jv::stringify(v));
+            if got != want {
+                bad.push(format!("{name}: {got} != {want}"));
+            }
+        };
+        let os = |o: Option<&'static str>| o.map(Value::from).unwrap_or(Value::Null);
+        let sk = || json!({"id": "f1", "type": "sketch", "name": "Sketch1", "plane": {"kind": "base", "name": "front"}, "sketch": crate::sketch::new_sketch()});
+        let read_feat = |feat: Value| -> Value {
+            let raw = json!({"format": "partcraft", "version": 2, "name": "P", "features": [sk(), feat]});
+            match read_part(&raw) {
+                Ok(p) => features(&p).get(1).cloned().unwrap_or(Value::Null),
+                Err(e) => json!({"error": e}),
+            }
+        };
+        let f = "f1.face:top";
+
+        let ec = json!({
+            "MODES": em::EMBOSS_MODES, "METHODS": em::EMBOSS_METHODS, "WAYS": em::EMBOSS_WAYS, "BASE": {"emboss": "Emboss"},
+            "DEFAULTS": {"sketch": null, "faces": [], "mode": "raised", "fillColor": "#d93025", "depth": 1, "method": "project",
+                "angle": 0, "shift": 0, "centre": true, "mirrored": false, "way": "tube", "chain": false},
+            "LABEL": t("model.feature.emboss", &[])
+        });
+        check("embossConsts", &ec, "6267ee879967e4ca");
+        let ep = json!([
+            os(em::emboss_problem(&json!({"mode": "raised", "method": "project", "depth": 1}))),
+            os(em::emboss_problem(
+                &json!({"mode": "flush", "method": "wrap", "depth": 0.5, "fillColor": "#D93025", "way": "ring", "mirrored": true, "chain": false, "angle": 30, "shift": 2})
+            )),
+            os(em::emboss_problem(&json!({"mode": "flush", "method": "wrap", "depth": 0.5, "fillColor": "red"}))),
+            os(em::emboss_problem(&json!({"mode": "bad", "method": "project", "depth": 1}))),
+            os(em::emboss_problem(&json!({"mode": "raised", "method": "bad", "depth": 1}))),
+            os(em::emboss_problem(&json!({"mode": "raised", "method": "project", "depth": 1, "way": "spiral"}))),
+            os(em::emboss_problem(&json!({"mode": "raised", "method": "project", "depth": 1, "way": null}))),
+            os(em::emboss_problem(&json!({"mode": "raised", "method": "project", "depth": 1, "mirrored": 1}))),
+            os(em::emboss_problem(&json!({"mode": "raised", "method": "project", "depth": 1, "chain": "no"}))),
+            os(em::emboss_problem(&json!({"mode": "raised", "method": "project", "depth": 0.0001}))),
+            os(em::emboss_problem(&json!({"mode": "raised", "method": "project", "depth": 0}))),
+            os(em::emboss_problem(&json!({"mode": "raised", "method": "project", "depth": 1001}))),
+            os(em::emboss_problem(&json!({"mode": "raised", "method": "wrap", "depth": 1, "angle": 3601}))),
+            os(em::emboss_problem(&json!({"mode": "raised", "method": "wrap", "depth": 1, "angle": null}))),
+            os(em::emboss_problem(&json!({"mode": "raised", "method": "wrap", "depth": 1, "shift": -100001}))),
+            os(em::emboss_problem(&json!({"mode": "raised", "method": "wrap", "depth": 1, "shift": null})))
+        ]);
+        check("embossProblems", &ep, "e3b0ed68a96005dc");
+        let eb = |extra: Value| -> Value {
+            let mut o = json!({"id": "f2", "type": "emboss", "name": "Emboss1", "sketch": "f1", "faces": [{"name": f}], "mode": "raised", "depth": 1, "method": "project"});
+            if let Some(e) = extra.as_object() {
+                for (k, v) in e {
+                    jv::set(&mut o, k, v.clone());
+                }
+            }
+            o
+        };
+        let er: Vec<Value> = vec![
+            eb(json!({})),
+            eb(json!({"faces": [{"name": f, "at": [1, 2, 3]}], "mode": "cut", "depth": 2, "method": "wrap", "angle": 45, "shift": 1.5, "centre": false, "mirrored": true, "way": "ring", "chain": true})),
+            eb(json!({"mode": "flush", "fillColor": "#D93025", "depth": 0.5})),
+            eb(json!({"centre": 0})),
+            eb(json!({"centre": null})),
+            eb(json!({"faces": [null]})),
+            eb(json!({"faces": [{"name": "x"}]})),
+            eb(json!({"faces": [{"name": "f9.face:top"}]})),
+            eb(json!({"faces": [{"name": f, "at": [1, 2]}]})),
+            eb(json!({"faces": [{"name": f, "at": [1e9 + 1.0, 0, 0]}]})),
+            eb(json!({"faces": "x"})),
+            eb(json!({"mode": "bad"})),
+            eb(json!({"depth": 0})),
+            eb(json!({"method": "bad"})),
+            eb(json!({"fillColor": "bad"})),
+            eb(json!({"way": "bad"})),
+            eb(json!({"mirrored": "yes"})),
+            eb(json!({"chain": 1})),
+            eb(json!({"angle": 4000})),
+            eb(json!({"shift": 2e5})),
+            eb(json!({"sketch": "f9"})),
+            eb(json!({"sketch": null})),
+        ]
+        .into_iter()
+        .map(read_feat)
+        .collect();
+        check("embossRead", &Value::Array(er), "9c7bfa261bb12aba");
+        let ra: Vec<Value> = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.5, 0.5, 0.7071067811865476], [0.0, 0.0, -1.0]]
+            .into_iter()
+            .map(|d| {
+                let (x0, y0) = em::ref_axes(d);
+                json!({"X0": x0, "Y0": y0})
+            })
+            .collect();
+        check("embossRefAxes", &Value::Array(ra), "d9d9dce5bb03775f");
+        let cyl = json!({"type": "cylinder", "axis": {"o": [1, 2, 3], "d": [0, 0, 1]}, "r": 10});
+        let cone = json!({"type": "cone", "axis": {"o": [0, 0, 0], "d": [0, 0, 1]}, "k": 0.5});
+        let pts = [[0.0, 0.0, 0.0], [5.0, 2.0, 0.0], [-3.0, 4.0, 1.5], [12.0, -5.0, -2.0]];
+        let mut wm: Vec<Value> = Vec::new();
+        for flip in [false, true] {
+            let c = em::wrap_map(&cyl, 1.0, 0.5, 2.0, flip).unwrap_or_else(|| panic!("map"));
+            let k = em::wrap_map(&cone, -1.0, 0.25, 4.0, flip).unwrap_or_else(|| panic!("map"));
+            let c_at: Vec<Value> = pts.iter().map(|[u, v, t]| jv::nums(&c.at(*u, *v, *t))).collect();
+            let c_n: Vec<Value> = pts.iter().map(|[u, v, _]| jv::nums(&c.normal(*u, *v))).collect();
+            let c_a: Vec<Value> = [0.0, 5.0, -3.0, 12.0].iter().map(|u| jv::num(c.angle_of(*u, 0.0))).collect();
+            let k_at: Vec<Value> = pts.iter().map(|[u, v, t]| jv::nums(&k.at(*u, *v, *t))).collect();
+            let k_n: Vec<Value> = pts.iter().map(|[u, v, _]| jv::nums(&k.normal(*u, *v))).collect();
+            let k_a: Vec<Value> = pts.iter().map(|[u, v, _]| jv::num(k.angle_of(*u, *v))).collect();
+            wm.push(json!({"cyl": {"at": c_at, "normal": c_n, "angle": c_a}, "cone": {"at": k_at, "normal": k_n, "angle": k_a}}));
+        }
+        check("embossWrap", &Value::Array(wm), "7a1162e7cff76a82");
+        let up_flip: Vec<Value> = [[0.0, 0.0, 1.0], [0.0, 0.0, -1.0], [1.0, 0.0, 0.0], [-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 0.0]]
+            .into_iter()
+            .map(|d| em::up_flip(d).into())
+            .collect();
+        let gaps: Vec<Value> =
+            [vec![], vec![1.0], vec![0.1, 2.0, 4.0], vec![6.2, 0.1, 3.0], vec![5.5, 0.1, 0.2, 5.4], vec![0.0, std::f64::consts::PI]]
+                .into_iter()
+                .map(|a| em::angle_gap(&a))
+                .collect();
+        let misc = json!({
+            "upFlip": up_flip,
+            "placeOf": [
+                em::place_of(&cyl, [11.0, 2.0, 3.0]).unwrap_or(Value::Null), em::place_of(&cyl, [1.0, 12.0, 8.0]).unwrap_or(Value::Null),
+                em::place_of(&cone, [2.0, 0.0, 4.0]).unwrap_or(Value::Null), em::place_of(&cyl, [1.0, 2.0, 3.0]).unwrap_or(Value::Null)
+            ],
+            "angleGap": gaps
+        });
+        check("embossMisc", &misc, "55146097f56b48e0");
+        let part_in = json!({"features": [
+            {"id": "f2", "type": "emboss", "name": "E", "mode": "flush", "fillColor": "#AABBCC"}, {"id": "f3", "type": "emboss", "mode": "raised"},
+            {"id": "f4", "type": "emboss", "name": "F", "mode": "flush", "fillColor": "bad"}, {"id": "f5", "type": "emboss", "mode": "flush", "fillColor": "#112233", "suppressed": true},
+            {"id": "f6", "type": "emboss", "mode": "flush", "fillColor": "#112233"}
+        ]});
+        let mut res: HashMap<String, Value> = HashMap::new();
+        res.insert("f2".into(), json!({"status": "ok", "info": {"inlays": [{"positions": [1, 2, 3], "indices": [0, 1, 2], "volume": 5}]}}));
+        res.insert("f3".into(), json!({"status": "ok", "info": {"inlays": [{"positions": [], "indices": [], "volume": 1}]}}));
+        res.insert("f4".into(), json!({"status": "ok", "info": {"inlays": [{"positions": [4], "indices": [0], "volume": 2}, {"positions": [5], "indices": [1], "volume": 3}]}}));
+        res.insert("f6".into(), json!({"status": "failed", "info": {"inlays": []}}));
+        check("embossInlays", &Value::Array(em::inlays_of(&part_in, &res)), "c89528f38e901e1e");
+        check(
+            "embossUses",
+            &json!([em::uses_emboss(&json!({"features": [{"type": "emboss"}]})), em::uses_emboss(&json!({"features": []}))]),
+            "c5ebd42cb61edce8",
+        );
+
+        let gd: Vec<Value> = gr::GEAR_KINDS.iter().map(|k| gr::gear_defaults(k)).collect();
+        let gf: Vec<Value> = gr::GEAR_KINDS.iter().map(|k| json!(gr::gear_fields(k))).collect();
+        let gc = json!({
+            "KINDS": gr::GEAR_KINDS, "OPS": gr::GEAR_OPS, "HANDS": gr::GEAR_HANDS, "FORM_KINDS": gr::FORM_KINDS, "PAIR_KINDS": gr::PAIR_KINDS,
+            "BORE_SHAPES": gr::BORE_SHAPES, "BASE": {"gear": "Gear"}, "ICONS": {"gear": "gear"}, "USUAL_SHAFTS": gr::usual_shafts(),
+            "LABEL": t("model.feature.gear", &[]), "DEFAULTS": gd, "FIELDS": gf
+        });
+        check("gearConsts", &gc, "227c14641e0bccb2");
+        let gs: Vec<Value> = [
+            json!({"kind": "spur"}),
+            json!({"kind": "spur", "bore": 0}),
+            json!({"kind": "spur", "bore": 8, "boreShape": "d"}),
+            json!({"kind": "spur", "bore": 8, "boreShape": "round"}),
+            json!({"kind": "helical", "form": "cycloidal"}),
+            json!({"kind": "rack", "form": "involute", "bore": 8, "boreShape": "dd"}),
+            json!({"kind": "wheel", "bore": 8, "boreShape": "dd"}),
+            json!({"kind": "bad", "bore": 8, "boreShape": "d"}),
+        ]
+        .iter()
+        .map(|f| json!(gr::gear_fields_shown(f)))
+        .collect();
+        check("gearShown", &Value::Array(gs), "f89eb63ae5766fe8");
+        let gb = |extra: Value| -> Value {
+            let mut o = json!({"id": "f2", "type": "gear", "name": "Gear1", "kind": "spur", "plane": {"kind": "base", "name": "top"}, "at": [0, 0], "angle": 0, "op": "add",
+                "module": 2, "teeth": 20, "pressure": 20, "width": 10, "bore": 8, "backlash": 0, "helix": 15, "hand": "right", "rim": 5, "mate": 0});
+            if let Some(e) = extra.as_object() {
+                for (k, v) in e {
+                    jv::set(&mut o, k, v.clone());
+                }
+            }
+            o
+        };
+        let gr_raw: Vec<Value> = vec![
+            gb(json!({})),
+            gb(json!({"kind": "ring", "teeth": 60, "bore": 0, "rim": 5})),
+            gb(json!({"kind": "rack", "teeth": 10, "bore": 0, "rim": 6, "form": "cycloidal", "roll": 12})),
+            gb(
+                json!({"kind": "face", "teeth": 24, "outer": 40, "inner": 20, "tooth": 60, "crest": 1, "rootflat": 2, "base": 4, "clearance": 0.2, "mating": true, "bore": 6}),
+            ),
+            gb(json!({"kind": "bevel", "mate": 40, "shaft": 90, "pair": true})),
+            gb(json!({"kind": "crown", "mate": 12, "base": 4})),
+            gb(json!({"kind": "worm", "mate": 30, "starts": 2, "wormDia": 20})),
+            gb(
+                json!({"kind": "wheel", "mate": 30, "starts": 1, "wormDia": 20, "throat": 3, "boreShape": "dd", "flat": 6, "boreClear": 0.1}),
+            ),
+            gb(
+                json!({"kind": "helical", "helix": 20, "hand": "left", "form": "involute", "roll": 0, "pair": false, "plane": {"kind": "face", "feature": "f1", "face": "start"}}),
+            ),
+            gb(
+                json!({"at": [10, 20], "angle": 45, "op": "cut", "reverse": true, "boreShape": "d", "flat": 5, "boreClear": 0.2, "outer": 30, "margin": 1}),
+            ),
+            gb(json!({"kind": "bad"})),
+            gb(json!({"op": "bad"})),
+            gb(json!({"at": [0]})),
+            gb(json!({"at": [0, 1e9 + 1.0]})),
+            gb(json!({"angle": 4000})),
+            gb(json!({"plane": {"kind": "base", "name": "bad"}})),
+            gb(json!({"plane": {"kind": "ref", "feature": "f9"}})),
+            gb(json!({"module": 0})),
+            gb(json!({"teeth": 2})),
+            gb(json!({"teeth": 20.5})),
+            gb(json!({"pressure": 4})),
+            gb(json!({"width": 0})),
+            gb(json!({"bore": -1})),
+            gb(json!({"backlash": 501})),
+            gb(json!({"rim": 0})),
+            gb(json!({"boreShape": "star"})),
+            gb(json!({"flat": 0})),
+            gb(json!({"boreClear": 6})),
+            gb(json!({"helix": 0.1})),
+            gb(json!({"hand": "up"})),
+            gb(json!({"kind": "face", "teeth": 5})),
+            gb(json!({"kind": "face", "teeth": 24, "outer": 0})),
+            gb(json!({"kind": "face", "teeth": 24, "mating": "yes"})),
+            gb(json!({"form": "other"})),
+            gb(json!({"roll": -1})),
+            gb(json!({"shaft": 10})),
+            gb(json!({"starts": 5})),
+            gb(json!({"starts": 1.5})),
+            gb(json!({"wormDia": 0})),
+            gb(json!({"throat": -1})),
+            gb(json!({"pair": "yes"})),
+            gb(json!({"mate": 2001})),
+            gb(json!({"outer": -1})),
+            gb(json!({"form": null})),
+            gb(json!({"shaft": null})),
+            gb(json!({"pair": null})),
+            gb(json!({"mate": null})),
+            gb(json!({"roll": null})),
+            gb(json!({"kind": "worm", "starts": 3, "wormDia": 15.5})),
+            gb(json!({"kind": "spur", "bore": 0, "boreShape": "d"})),
+            gb(json!({"kind": "rack", "rim": 1e-2, "bore": 5})),
+            json!({"id": "f2", "type": "gear", "name": "Gear1", "kind": "spur", "plane": {"kind": "base", "name": "top"}, "at": [0, 0], "angle": 0, "op": "add",
+                "module": 2, "teeth": 20, "pressure": 20, "width": 10}),
+            gb(json!({"kind": "spur", "outer": 1e6, "inner": 1e6, "tooth": 40, "crest": -1, "rootflat": 1e6})),
+        ];
+        let grr: Vec<Value> = gr_raw.into_iter().map(read_feat).collect();
+        check("gearRead", &Value::Array(grr), "b7f7148581e45294");
+        check(
+            "gearDeps",
+            &json!([
+                gr::gear_deps(&json!({"type": "gear", "plane": {"kind": "base", "name": "top"}})),
+                gr::gear_deps(&json!({"type": "gear", "plane": {"kind": "face", "feature": "f1", "face": "start", "name": f}})),
+                gr::gear_deps(&json!({"type": "gear", "plane": null})),
+                gr::gear_deps(&json!({"type": "dome", "plane": {"kind": "face", "feature": "f1"}}))
+            ]),
+            "254093ed4891feda",
+        );
+        check(
+            "gearUses",
+            &json!([
+                gr::uses_gear(&json!({"features": [{"type": "gear"}]})),
+                gr::uses_gear(&json!({"features": []})),
+                gr::uses_gear_bore(&json!({"features": [{"type": "gear", "bore": 8, "boreShape": "d"}]})),
+                gr::uses_gear_bore(&json!({"features": [{"type": "gear", "bore": 0, "boreShape": "d"}]})),
+                gr::uses_gear_bore(&json!({"features": [{"type": "gear", "bore": 8, "boreShape": "round"}]})),
+                gr::uses_gear_more(&json!({"features": [{"type": "gear", "kind": "bevel"}]})),
+                gr::uses_gear_more(&json!({"features": [{"type": "gear", "kind": "spur", "form": "cycloidal"}]})),
+                gr::uses_gear_more(&json!({"features": [{"type": "gear", "kind": "spur", "pair": true}]})),
+                gr::uses_gear_more(&json!({"features": [{"type": "gear", "kind": "spur"}]}))
+            ]),
+            "8b13c703458f82b9",
+        );
         assert!(bad.is_empty(), "{bad:?}");
     }
 }

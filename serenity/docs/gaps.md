@@ -4032,6 +4032,29 @@ baseline is listed here.
   scaleface problems / 10 reads, relief problems / deps / tools / uses / 11 reads, defeature 11 reads, the read bundle,
   addFeature defaults and dependsOn); 1 test; 189 cc-part tests. Open: the mesh-kernel builders (dome-mesh.js,
   knurl-mesh.js, scaleface-mesh.js, corner-relief-mesh.js, defeature-mesh.js), the parameter field registrations.
+- **P9.4, emboss and gear models and readers (FP14.partcraft.109).** `cc_part::emboss` ports `emboss.js`:
+  `EMBOSS_MODES` (raised / cut / flush), `EMBOSS_METHODS` (project / wrap), `EMBOSS_WAYS` (tube / ring),
+  `hex_colour` (`#rrggbb`, /i), `emboss_problem` (mode, method, fillColor only when given, way only when given, boolean
+  mirrored / chain when given, depth 1e-4..1e3, angle ?? 0 ±3600, shift ?? 0 ±1e5), `read_emboss` (≤ 500 faces with
+  `at` within ±1e9 each, mode, fillColor lowercased when given, depth, method, angle ?? 0, shift ?? 0, centre !== false,
+  mirrored === true, way ?? 'tube', chain === true, `emboss.file.bad.size`), `inlays_of` (one inlay per built Flush
+  face with the feature's name, a valid hex colour lowercased else `#d93025`, positions / indices / volume, ids
+  `<fid>:<i>`), `uses_emboss`, `ref_axes`, `wrap_map` (cylinder: `angle_of` u, `at`, `normal`; cone: developed
+  rho / phi, normal away from the axis, sigma and flip; JS trig / hypot / atan2 wrappers), `up_flip`, `place_of`,
+  `angle_gap` (wrapped angles, largest gap, middle step; gap 2π for fewer than two). `cc_part::gear` ports the data
+  half of `gear.js`: the constants, `GEAR_KINDS` (10 incl. bevel / crown / worm / wheel), `BORE_SHAPES`, `gear_fields`
+  (the per-kind field lists) and `gear_fields_shown`, `usual_shafts`, `gear_defaults` (per kind, the conditional
+  bevel shaft / crown base / worm and wheel starts + wormDia + wheel throat and the later base override), `read_gear`
+  (kind, op, at, angle, plane through `read_plane` with `gear.file.bad.plane`'s name + problem fill, module / teeth /
+  pressure / width / bore / backlash / rim, boreShape / flat / boreClear, helix, hand, face-coupling teeth and fields,
+  form / roll / shaft / starts / wormDia / throat / pair / mate, the defaults with `fnum ?? default`, the assignment
+  order and the optional fields written only when present), `gear_deps` (a face plane's feature and name features),
+  `uses_gear`, `uses_gear_bore`, `uses_gear_more`. Both join `part::TYPES` (41), `base_name`, `defaults` and the part
+  reader (emboss reads its sketch first; gear's plane face is a dependency). Checked against the JS under Node by
+  `tests/asm_part_emboss_gear_oracle.mjs` (13 FNV-1a hashes: emboss consts, 16 problems, 22 reads, refAxes 5, wrap maps
+  for both flips, misc upFlip / placeOf / angleGap, inlays, uses; gear consts incl. 10 defaults and 10 field lists,
+  8 fieldsShown, 57 reads, deps 4, uses 9); 1 test; 190 cc-part tests. Open: the feature mesh / kernel builders, the
+  parameter field registrations, `gear-math.js` and `gear-mesh.js`.
 - **P9.2, taper-mesh.js and the thin-wall kernel callers (FP14.partcraft.30).** `cc_part::taper_mesh` ports `taperLoops`
   (chains from `thin_region`, the same outer-with-holes grouping and regionsAt selection, outer turned counter-clockwise
   and holes clockwise), `levelOf` (each loop offset by d with `offsetChain` and the spline's chord count, the same

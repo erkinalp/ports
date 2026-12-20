@@ -4495,6 +4495,15 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Emboss and gear features** (FP14.partcraft.109): new `cc_part::emboss` ports `emboss.js` (`EMBOSS_MODES`,
+  `EMBOSS_METHODS`, `EMBOSS_WAYS`, `HEX_COLOUR` / `hex_colour`, `emboss_problem`, `read_emboss`, `inlays_of` for Flush
+  inlays, `uses_emboss`, `ref_axes`, `wrap_map` with cylinder / cone `at` / `normal` / `angle_of`, `up_flip`, `place_of`,
+  `angle_gap`) and new `cc_part::gear` ports the data half of `gear.js` (`GEAR_KINDS`, `GEAR_OPS`, `GEAR_HANDS`,
+  `FORM_KINDS`, `PAIR_KINDS`, `BORE_SHAPES`, `gear_fields` / `gear_fields_shown`, `USUAL_SHAFTS`, `gear_defaults`,
+  `read_gear` with every kind, field range, face-coupling check, the optional 0.14 fields, `gear_deps`, `uses_gear`,
+  `uses_gear_bore`, `uses_gear_more`); both types join `part::TYPES` (41), `base_name`, `defaults` and the part reader
+  (emboss reads its sketch first, gear's plane face is a dependency); checked against the JS under Node by
+  `tests/asm_part_emboss_gear_oracle.mjs` (13 hashes); 1 test.
 - **Dome, knurl, scale face, corner relief and defeature models and readers** (FP14.partcraft.108): new
   `cc_part::dome` (`DOME_SHAPES`, `dome_problem`, `dome_profile`, `dome_share`, `read_dome`, `uses_dome`), `cc_part::knurl`
   (`KNURL_STYLES`, `knurl_problem`, `groove_count`, `read_knurl`, `uses_knurl`), `cc_part::scaleface` (`SCALEFACE_MODES`,
