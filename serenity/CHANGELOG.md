@@ -4,6 +4,18 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 128
+
+- `FP14.modelcraft.128`: **Shading graph data** (0.7 MT.1): `cc_m3d::shading_graph` ports `shading/graph.js` —
+  `FORMAT`/`VERSION`/`LIMITS`, `new_graph`, `output_node`, `next_id`, `link_into`, `clean_node` (socket values by
+  kind: colour hex or linear array, v3, f clamped to the socket's range; settings: enum compared as JS `String(x)`,
+  int rounded with JS `Math.round`, float, bool `=== true`, colour, image/library keys by pattern, stops; x/y clamped
+  to ±1e5), `would_cycle`, `clean_graph` (format check, id/type/duplicate/second-output rules, missing output added
+  with the next id, link endpoint and socket checks, cycle check, replacement of an input's old link counted as
+  dropped, 256-node / 1024-link limits, dropped count) and `order` (the output's inputs first, then the rest).
+  Canonical-JSON JS-oracle test `shading_graph` (every cleanNode socket and setting kind, bad-graph cases, links,
+  cycles, limit overflow). Passing. Open: the node JS evaluators of `compile-js.js`, `compile-wgsl.js`, `bake.js`.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 127
 
 - `FP14.modelcraft.127`: **Shading maths and node tables** (0.7 MT.1; MT.2): `cc_m3d::shading_lib` ports
