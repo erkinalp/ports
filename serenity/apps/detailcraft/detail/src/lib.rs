@@ -71,6 +71,7 @@ pub mod geom;
 pub mod i18n;
 pub mod ifc_schema;
 pub mod ids_access;
+pub mod ids_check;
 pub mod ids_ids;
 pub mod ids_record;
 pub mod ids_values;

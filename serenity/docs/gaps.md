@@ -2347,6 +2347,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `IfcSource` trait: type/predefined, property sets and quantities, units → SI, classifications, materials, partOf
   parents, labels). 1 node-oracle test over a fake IFC file. Open: adapter from `cc-io-ifc::IfcFile` to `IfcSource`,
   `ids/check.js`, `problems`/`session`, UI wiring.
+- **D103, IDS checker (FP14.detailcraft.102).** `cc_detail::ids_check` ports `ids/check.js`: `facet_match` for all six
+  facets, `candidates`, `check_ids` with the specification result shape (failures, `more`, `spec.none`,
+  `spec.prohibited`, `versionMismatch`, counts). 1 node-oracle test (9 specifications over a fake IFC file). Open:
+  `ids/problems.js` + `ids/session.js`, the `IfcFile` → `IfcSource` adapter, UI wiring.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

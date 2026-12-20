@@ -129,6 +129,7 @@ y = 4 000 000 draw in 284–308 ms per orbit frame on this server's software ras
 orbit frame is one uniform write (instances uploaded once per scene).
 
 ## Progress log
+- 2026-12-20 FP14.detailcraft.102: DetailCraft IDS checker (facetMatch, candidates, checkIds); 1 test.
 - 2026-12-20 FP14.detailcraft.101: DetailCraft IDS access model (types/predefined, psets/quantities, units→SI, classifications, materials, partOf, labels); 1 test.
 - 2026-12-20 FP14.detailcraft.100: DetailCraft IFC schema tables + IDS reader (readParam/readIds/audit/facetText); 2 tests.
 - 2026-12-20 FP14.detailcraft.99: DetailCraft IDS foundations (XML reader, XSD regex engine, values match/paramText/valueText); 3 tests.
