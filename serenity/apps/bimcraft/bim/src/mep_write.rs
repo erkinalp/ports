@@ -23,8 +23,8 @@ use crate::draw::tr::{t, t0};
 use crate::draw::writer::{W, round_d, round6};
 use crate::mep_equipment::{DUCT_SYSTEMS, PIPE_SYSTEMS, system_type};
 use crate::mep_inline::inline_of;
-use crate::mep_layout::{LayoutPart, PortPoint};
-use crate::mep_model::{OEM_KIND, RUN_PSET, Run, RunValve, Section, carrier_of, read_runs, section_of, system_label};
+use crate::mep_layout::{LayRun, LayoutPart, PortPoint};
+use crate::mep_model::{OEM_KIND, RUN_PSET, Run, RunValve, Section, carrier_of, read_runs, relabel, section_of, system_label, write_def};
 use crate::mep_oem::{Family, OemRegistry, place_inline};
 use crate::pipe_specs::{PipeSpec, SpecRegistry};
 use crate::wapi::{JV, P};
@@ -1712,6 +1712,374 @@ pub fn write_changed(
     Ok(changed.len())
 }
 
+static NOTES: std::sync::Mutex<Vec<J>> = std::sync::Mutex::new(Vec::new());
+
+/// `takeMepNotes()`: the notes of the last regen (moved network rerouted, ends left open), clearing them.
+pub fn take_mep_notes() -> Vec<J> {
+    match NOTES.lock() {
+        Ok(mut m) => std::mem::take(&mut *m),
+        Err(_) => Vec::new(),
+    }
+}
+fn push_note(n: J) {
+    if let Ok(mut m) = NOTES.lock() {
+        m.push(n);
+    }
+}
+
+fn default_run(guid: &str, kind: &str) -> Run {
+    Run {
+        id: 0.0,
+        guid: guid.to_string(),
+        storey: None,
+        kind: kind.to_string(),
+        system: if kind == "duct" { "supply".into() } else { "cw".into() },
+        points: Vec::new(),
+        mat: String::new(),
+        cls: String::new(),
+        size: String::new(),
+        shape: "rect".into(),
+        flex: false,
+        w: 0.0,
+        h: 0.0,
+        slope: 0.0,
+        flow: 0.0,
+        role: "branch".into(),
+        junction: None,
+        valves: Vec::new(),
+        ends: [None, None],
+        instruments: Vec::new(),
+        instruments_set: false,
+        insulation: 0.0,
+        spool_max: 0.0,
+        line: String::new(),
+        open_why: String::new(),
+        open_why_set: false,
+        field_welds: Vec::new(),
+        parts: Vec::new(),
+    }
+}
+
+/// A valve as `readRuns` shapes it in JSON (`{s, kind}` / `{s, kind, fam}` / `{s, kind, kpa}`), for the re-router.
+fn valve_json(v: &RunValve) -> J {
+    let mut m = serde_json::Map::new();
+    m.insert("s".into(), jnum(v.s));
+    m.insert("kind".into(), J::String(v.kind.clone()));
+    if let Some(f) = &v.fam {
+        m.insert("fam".into(), J::String(f.clone()));
+    } else if let Some(k) = v.kpa {
+        if k > 0.0 {
+            m.insert("kpa".into(), jnum(k));
+        }
+    }
+    J::Object(m)
+}
+
+fn valves_from_json(values: &[J]) -> Vec<RunValve> {
+    let mut out: Vec<RunValve> = Vec::new();
+    for v in values {
+        let Some(o) = v.as_object() else { continue };
+        let Some(s) = o.get("s").and_then(J::as_f64).filter(|x| x.is_finite()) else { continue };
+        let Some(kind) = o.get("kind").and_then(J::as_str) else { continue };
+        let fam = o.get("fam").and_then(J::as_str).map(|f| crate::js::slice16(f, 40));
+        let kpa = o.get("kpa").and_then(|k| k.as_f64().or_else(|| k.as_str().map(crate::js::str_num))).filter(|k| *k > 0.0);
+        out.push(RunValve { s, kind: kind.to_string(), fam, kpa });
+    }
+    out
+}
+
+fn reroute_run(r: &Run) -> crate::mep_reroute::RerouteRun {
+    let end =
+        |e: &Option<crate::mep_model::RunEnd>| e.as_ref().map(|x| crate::mep_reroute::PortRef { eq: x.eq.clone(), port: x.port.clone() });
+    crate::mep_reroute::RerouteRun {
+        guid: r.guid.clone(),
+        id: Some(r.id),
+        kind: r.kind.clone(),
+        points: r.points.clone(),
+        ends: [end(&r.ends[0]), end(&r.ends[1])],
+        flow: r.flow,
+        shape: r.shape.clone(),
+        w: r.w,
+        h: r.h,
+        valves: r.valves.iter().map(valve_json).collect(),
+    }
+}
+
+/// The run a re-router candidate stands for (its own points and section from the candidate, the rest of the original
+/// run with the same GlobalId).
+fn run_of_reroute(x: &crate::mep_reroute::RerouteRun, originals: &[Run]) -> Run {
+    let mut run = originals
+        .iter()
+        .find(|o| o.guid == x.guid)
+        .or_else(|| x.id.and_then(|id| originals.iter().find(|o| o.id == id)))
+        .cloned()
+        .unwrap_or_else(|| default_run(&x.guid, &x.kind));
+    run.points = x.points.clone();
+    run.shape = x.shape.clone();
+    run.w = x.w;
+    run.h = x.h;
+    run.flow = x.flow;
+    run
+}
+
+/// The layout of a list of runs: the refused run's GlobalId (or the error key), or None when it lays out.
+fn layout_refuses(runs: &[Run], reg: Option<&SpecRegistry>) -> Option<String> {
+    let ls: Vec<LayRun> = runs.iter().map(|r| LayRun::from_run(r, reg)).collect();
+    let l = crate::mep_layout::mep_layout(&ls, None);
+    l.error.map(|k| l.detail.as_ref().map(|d| d.run.clone()).unwrap_or_else(|| k.to_string()))
+}
+
+/// `makeRunElement(w, storey, s)`: a new run's `IfcElementAssembly` (contained in its storey by its own relation, its
+/// definition in `CadCraft_MepRun`), the GlobalId taken from `s.guid` or made. Some parts follow (`regenMep`).
+pub fn make_run_element(w: &mut W, storey: Id, s: &mut Run, reg: Option<&SpecRegistry>) -> R<Id> {
+    let st_lp = w.line(storey)?.and_then(|l| l.a("ObjectPlacement").href()).unwrap_or(0.0);
+    let g = w.gid(if s.guid.is_empty() { None } else { Some(s.guid.as_str()) });
+    s.guid = g.clone();
+    let base = crate::draw::tr::t0(if s.kind == "duct" { "mep.run.duct" } else { "mep.run.pipe" });
+    let sec_label = section_of(s, reg).map(|x| x.label).unwrap_or_default();
+    let name = format!("{} {} {}", base, sec_label, system_label(&s.kind, &s.system));
+    let obj = crate::draw::tr::t0(if s.kind == "duct" { "mep.run.duct" } else { "mep.run.pipe" });
+    let gv = w.gid_jv(&g);
+    let oh = w.owner_history();
+    let name_l = w.l(&name);
+    let ot = w.l(if s.kind == "duct" { "Duct run" } else { "Pipe run" });
+    let pl = w.place_at(Some(st_lp), 0.0, 0.0, 0.0, 0.0)?;
+    let id = w.make("IFCELEMENTASSEMBLY", vec![gv, oh, name_l, JV::Null, ot, JV::H(pl), JV::Null, JV::Null, JV::e("USERDEFINED")])?;
+    let _ = obj;
+    w.note_guid(&g, id);
+    let g2 = w.guid();
+    let oh2 = w.owner_history();
+    w.make("IFCRELCONTAINEDINSPATIALSTRUCTURE", vec![g2, oh2, JV::Null, JV::Null, JV::L(vec![JV::H(id)]), JV::H(storey)])?;
+    write_def(w, id, s, reg)?;
+    Ok(id)
+}
+
+/// `regenMep(w, storey)`: the storey's runs are made again. Equipment-fixed ends first go where their ports now are and
+/// the network follows square (`mep_follow`), else the network is routed again between its fixed ends (`mep_reroute`);
+/// where neither works only the ends move and each end left open says which branch and why (`OpenWhy`, a note); then
+/// `writeChanged` writes what changed, `connectPorts` joins touching ports, empty systems are dropped. `obstacles` is the
+/// caller's obstacle hook for the re-router. A refused move returns Err with `mep.err.move.noroute|<why text>`.
+pub fn regen_mep(
+    w: &mut W,
+    ctx: &mut WriteCtx,
+    storey: Id,
+    reg: Option<&SpecRegistry>,
+    oems: Option<&OemRegistry>,
+    obstacles: &[crate::mep_route::Box3],
+) -> R<usize> {
+    let mut runs: Vec<Run> = read_runs(w)?.into_iter().filter(|r| r.storey == Some(storey)).collect();
+    let eqs: Vec<crate::mep_equipment::ReadEquipment> =
+        crate::mep_equipment::read_equipment_ifc(w)?.into_iter().filter(|e| e.storey == Some(storey)).collect();
+    let mut eq_ports: BTreeMap<String, crate::mep_equipment::PlacedPort> = BTreeMap::new();
+    for e in &eqs {
+        if let Ok(ps) = crate::mep_equipment::ports_at(&e.kind, &e.values, e.x, e.y, e.z, e.rot) {
+            for p in ps {
+                eq_ports.insert(format!("{}#{}", e.guid, p.port.name), p);
+            }
+        }
+    }
+    // FX.813: a run end fixed to a port goes where the port now is, and the rest of the network follows square
+    let mut moves: Vec<(usize, usize, [f64; 3])> = Vec::new();
+    for (ri, r) in runs.iter().enumerate() {
+        for k in 0..2 {
+            let Some(f) = &r.ends[k] else { continue };
+            let Some(p) = eq_ports.get(&format!("{}#{}", f.eq, f.port)) else { continue };
+            let i = if k == 1 { r.points.len().saturating_sub(1) } else { 0 };
+            let Some(cur) = r.points.get(i) else { continue };
+            if dist(*cur, p.at) > 0.05 {
+                moves.push((ri, k, [round_d(p.at[0], 3), round_d(p.at[1], 3), round_d(p.at[2], 3)]));
+            }
+        }
+    }
+    if !moves.is_empty() {
+        if let Ok(mut m) = NOTES.lock() {
+            m.clear();
+        }
+        let before: Vec<Vec<[f64; 3]>> = runs.iter().map(|r| r.points.clone()).collect();
+        let originals: Vec<Run> = runs.clone();
+        let mut seeds: Vec<usize> = Vec::new();
+        for (ri, _, _) in &moves {
+            if !seeds.contains(ri) {
+                seeds.push(*ri);
+            }
+        }
+        let rr: Vec<crate::mep_reroute::RerouteRun> = runs.iter().map(reroute_run).collect();
+        let net = crate::mep_reroute::network_of(&rr, &seeds, 2.0);
+        let open_before = crate::mep_reroute::open_ends(&net, &rr, 2.0);
+        // the layout check for follow and for the re-router: the refused run's GlobalId, or the error key
+        let ok = |rs: &[crate::mep_reroute::RerouteRun]| -> Option<String> {
+            let ls: Vec<LayRun> = rs.iter().map(|x| LayRun::from_run(&run_of_reroute(x, &originals), reg)).collect();
+            let l = crate::mep_layout::mep_layout(&ls, None);
+            l.error.map(|k| l.detail.as_ref().map(|d| d.run.clone()).unwrap_or_else(|| k.to_string()))
+        };
+        let mut fruns: Vec<crate::mep_follow::FollowRun> = runs
+            .iter()
+            .map(|r| crate::mep_follow::FollowRun {
+                guid: r.guid.clone(),
+                kind: r.kind.clone(),
+                points: r.points.clone(),
+                ends: [r.ends[0].is_some(), r.ends[1].is_some()],
+            })
+            .collect();
+        let fmoves: Vec<crate::mep_follow::FollowMove> =
+            moves.iter().map(|(ri, k, to)| crate::mep_follow::FollowMove { run: runs[*ri].guid.clone(), end: *k, to: *to }).collect();
+        let mut check = |rs: &[crate::mep_follow::FollowRun]| -> Option<String> {
+            let cand: Vec<Run> = rs
+                .iter()
+                .map(|f| {
+                    let mut run = originals.iter().find(|o| o.guid == f.guid).cloned().unwrap_or_else(|| default_run(&f.guid, &f.kind));
+                    run.points = f.points.clone();
+                    run
+                })
+                .collect();
+            layout_refuses(&cand, reg)
+        };
+        let mut touched = crate::mep_follow::follow(&mut fruns, &fmoves, 2.0, 50.0, Some(&mut check));
+        if touched.is_some() {
+            for (i, f) in fruns.iter().enumerate() {
+                runs[i].points = f.points.clone();
+            }
+            let rr_after: Vec<crate::mep_reroute::RerouteRun> = runs.iter().map(reroute_run).collect();
+            let open_after = crate::mep_reroute::open_ends(&net, &rr_after, 2.0);
+            if open_after.iter().any(|k| !open_before.contains(k)) {
+                touched = None;
+                for (i, pts) in before.iter().enumerate() {
+                    runs[i].points = pts.clone();
+                }
+            }
+        }
+        if let Some(t) = touched {
+            for g in &t {
+                if let Some(r) = runs.iter().find(|r| &r.guid == g) {
+                    write_def(w, r.id, r, reg)?;
+                }
+            }
+        } else {
+            for (i, pts) in before.iter().enumerate() {
+                runs[i].points = pts.clone();
+            }
+            let plan = if !open_before.is_empty() {
+                crate::mep_reroute::ReroutePlan {
+                    ok: false,
+                    why: "unsupported".into(),
+                    terminal: None,
+                    items: Vec::new(),
+                    drop: Vec::new(),
+                }
+            } else {
+                let mut ports: BTreeMap<String, crate::mep_reroute::ReroutePort> = BTreeMap::new();
+                for (k, p) in &eq_ports {
+                    ports.insert(
+                        k.clone(),
+                        crate::mep_reroute::ReroutePort {
+                            at: p.at,
+                            axis: p.axis,
+                            direction: p.port.direction.to_string(),
+                            shape: p.port.shape.to_string(),
+                            size: p.port.size,
+                            h: p.port.h,
+                            kind: p.port.kind.to_string(),
+                        },
+                    );
+                }
+                crate::mep_reroute::plan_reroute(&net, &rr, &ports, Some(&ok), obstacles, 2.0)
+            };
+            if plan.ok {
+                let items = plan.items.clone();
+                for it in &items {
+                    let mut next = run_of_reroute(&it.run, &originals);
+                    next.id = it.run.id.unwrap_or(0.0);
+                    next.guid = it.run.guid.clone();
+                    next.points = it.points.clone();
+                    let end = |e: &Option<crate::mep_reroute::PortRef>| {
+                        e.as_ref().map(|x| crate::mep_model::RunEnd { eq: x.eq.clone(), port: x.port.clone() })
+                    };
+                    next.ends = [end(&it.ends[0]), end(&it.ends[1])];
+                    next.flow = it.flow;
+                    next.shape = it.section.shape.to_string();
+                    next.w = it.section.w;
+                    next.h = it.section.h;
+                    next.valves = valves_from_json(&it.valves);
+                    next.open_why = String::new();
+                    if it.reuse {
+                        write_def(w, next.id, &next, reg)?;
+                        relabel(w, next.id, &next, reg)?;
+                    } else {
+                        next.guid = String::new();
+                        make_run_element(w, storey, &mut next, reg)?;
+                    }
+                }
+                if !plan.drop.is_empty() {
+                    let drop_runs: Vec<Run> =
+                        plan.drop.iter().filter_map(|dr| originals.iter().find(|o| o.guid == dr.guid).cloned()).collect();
+                    let mut all: Vec<Id> = drop_runs.iter().map(|o| o.id).collect();
+                    let gone: Vec<Id> = drop_runs.iter().flat_map(|o| o.parts.clone()).collect();
+                    all.extend(gone.iter().copied());
+                    all.extend(ports_of_parts(w, &gone)?);
+                    w.drop_product(&all)?;
+                }
+                runs = read_runs(w)?.into_iter().filter(|r| r.storey == Some(storey)).collect();
+                let src = plan.items.iter().find_map(|i| i.ends[0].as_ref());
+                let tag = src.and_then(|s| eqs.iter().find(|e| e.guid == s.eq)).map(|e| e.tag.clone()).unwrap_or_default();
+                push_note(serde_json::json!({"key": "mep.move.rerouted", "fill": {"n": items.len(), "tag": tag}}));
+            } else {
+                for (ri, k, to) in &moves {
+                    let i = if *k == 1 { runs[*ri].points.len().saturating_sub(1) } else { 0 };
+                    if let Some(q) = runs[*ri].points.get_mut(i) {
+                        *q = *to;
+                    }
+                }
+                // not even the ends alone can move without breaking the layout: refused, nothing changes
+                if let Some(bad) = layout_refuses(&runs, reg) {
+                    let _ = bad;
+                    let why =
+                        crate::draw::tr::t(&format!("mep.why.{}", if plan.why.is_empty() { "no-route" } else { plan.why.as_str() }), &[]);
+                    return Err(crate::api::JsErr(format!("mep.err.move.noroute|{why}")));
+                }
+                let rr_now: Vec<crate::mep_reroute::RerouteRun> = runs.iter().map(reroute_run).collect();
+                let open = crate::mep_reroute::open_ends(&net, &rr_now, 2.0);
+                let mut list: Vec<String> = Vec::new();
+                for &i in &net {
+                    let guid = runs[i].guid.clone();
+                    let bad =
+                        [0usize, 1].iter().any(|k| open.contains(&format!("{guid}:{k}")) && !open_before.contains(&format!("{guid}:{k}")));
+                    let why = if bad { if plan.why.is_empty() { "no-route".to_string() } else { plan.why.clone() } } else { String::new() };
+                    if bad || !runs[i].open_why.is_empty() {
+                        let mut next = runs[i].clone();
+                        next.open_why = why.clone();
+                        write_def(w, next.id, &next, reg)?;
+                    }
+                    if bad {
+                        let f = runs[i].ends.iter().find_map(|x| x.as_ref());
+                        let tag = f.and_then(|x| eqs.iter().find(|e| e.guid == x.eq)).map(|e| e.tag.clone());
+                        let label = tag.unwrap_or_else(|| crate::draw::tr::t0("mep.move.abranch"));
+                        list.push(format!("{} ({})", label, crate::draw::tr::t(&format!("mep.why.{why}"), &[])));
+                    }
+                }
+                for (ri, _, _) in &moves {
+                    write_def(w, runs[*ri].id, &runs[*ri], reg)?;
+                }
+                if !list.is_empty() {
+                    push_note(serde_json::json!({"key": "mep.move.open", "fill": {"n": list.len(), "list": list.join("; ")}}));
+                }
+            }
+        }
+    }
+    let mut fresh: Vec<MadePort> = Vec::new();
+    let n = if !runs.is_empty() {
+        let mut prs: Vec<PlannedRun> = runs.iter().map(|r| plan_run(r, reg)).collect();
+        write_changed(w, ctx, storey, &mut prs, &mut fresh, reg, oems)?
+    } else {
+        crate::mep_systems::drop_empty_systems(w)?;
+        0
+    };
+    connect_ports(w, Some(storey), &runs, &eqs, &fresh, reg)?;
+    if !runs.is_empty() {
+        crate::mep_systems::drop_empty_systems(w)?;
+    }
+    Ok(n)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2640,5 +3008,133 @@ mod tests {
         let mut prs4: Vec<PlannedRun> = runs4.iter().map(|r| plan_run(r, None)).collect();
         assert_eq!(write_changed(&mut w, &mut ctx, storey, &mut prs4, &mut fresh, None, None).unwrap(), 0);
         let _ = lp;
+    }
+    #[test]
+    fn regen_mep_rewrites_runs_and_follows_equipment_fixed_ends() {
+        use crate::draw::place::Placer;
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
+        let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
+        let s = |n: &str, t: &str, v: &str| (n.to_string(), t.to_string(), P::s(v));
+        let n0 = |n: &str, v: f64| (n.to_string(), "IFCLENGTHMEASURE".to_string(), P::Num(v));
+        let r0 = |n: &str, v: f64| (n.to_string(), "IFCREAL".to_string(), P::Num(v));
+        let storey;
+        let asm;
+        {
+            let mut w = W::new(&mut ed.api).unwrap();
+            w.begin();
+            storey = w.ids("IFCBUILDINGSTOREY")[0];
+            let lp = w.line(storey).unwrap().unwrap().a("ObjectPlacement").href().unwrap();
+            let g = w.guid();
+            let oh = w.owner_history();
+            let pl = w.place_at(Some(lp), 0.0, 0.0, 0.0, 0.0).unwrap();
+            let n = w.l("Pipe run");
+            let ot = w.l("Pipe run");
+            asm = w.make("IFCELEMENTASSEMBLY", vec![g, oh, n, JV::Null, ot, JV::H(pl), JV::Null, JV::Null, JV::e("USERDEFINED")]).unwrap();
+            w.contain(asm, storey).unwrap();
+            let rows = vec![
+                s("Kind", "IFCLABEL", "pipe"),
+                s("System", "IFCLABEL", "cw"),
+                s("PointsMm", "IFCTEXT", "[[0,0,0],[1000,0,0]]"),
+                s("Material", "IFCLABEL", "copper"),
+                s("Class", "IFCLABEL", "L"),
+                s("Size", "IFCLABEL", "3/4"),
+                n0("Width", 0.0),
+                n0("Height", 0.0),
+                r0("Slope", 0.0),
+                r0("Flow", 0.0),
+                s("Valves", "IFCTEXT", "[]"),
+                s("Ends", "IFCTEXT", "[null,null]"),
+                n0("Insulation", 0.0),
+                r0("SpoolMaxMm", 0.0),
+                s("FieldWelds", "IFCTEXT", "[]"),
+                s("Line", "IFCLABEL", ""),
+                s("DrainRole", "IFCLABEL", "branch"),
+            ];
+            w.upsert_pset(asm, RUN_PSET, &rows).unwrap();
+        }
+        let storey_guid = ed.api.line(storey).unwrap().unwrap().a("GlobalId").val().string();
+        let pump_id = {
+            let mut pl = Placer::new(&mut ed.api).unwrap();
+            let spec = json!({"kind": "pump", "storey": storey_guid, "x": 3000, "y": 1000, "z": 0, "rot": 0, "tag": "P1", "values": {}});
+            pl.place_equipment_item(&spec).unwrap().id
+        };
+        let eq = {
+            let mut w = W::new(&mut ed.api).unwrap();
+            crate::mep_equipment::read_equipment_ifc(&mut w).unwrap().into_iter().find(|e| e.id == pump_id).unwrap()
+        };
+        let port = crate::mep_equipment::ports_at(&eq.kind, &eq.values, eq.x, eq.y, eq.z, eq.rot)
+            .unwrap()
+            .into_iter()
+            .find(|p| p.port.kind == "pipe")
+            .unwrap();
+        // a run approaching the pump's port along its axis, its end 0.2 mm short of the port and fixed to it
+        let start = [port.at[0] - port.axis[0] * 1000.0, port.at[1] - port.axis[1] * 1000.0, port.at[2] - port.axis[2] * 1000.0];
+        let end0 = [port.at[0] - port.axis[0] * 0.2, port.at[1] - port.axis[1] * 0.2, port.at[2] - port.axis[2] * 0.2];
+        let pts = format!(
+            "[[{},{},{}],[{},{},{}]]",
+            crate::js::num_str(start[0]),
+            crate::js::num_str(start[1]),
+            crate::js::num_str(start[2]),
+            crate::js::num_str(end0[0]),
+            crate::js::num_str(end0[1]),
+            crate::js::num_str(end0[2])
+        );
+        let asm2;
+        {
+            let mut w = W::new(&mut ed.api).unwrap();
+            w.begin();
+            let lp = w.line(storey).unwrap().unwrap().a("ObjectPlacement").href().unwrap();
+            let g = w.guid();
+            let oh = w.owner_history();
+            let pl = w.place_at(Some(lp), 0.0, 0.0, 0.0, 0.0).unwrap();
+            let n = w.l("Pipe run");
+            let ot = w.l("Pipe run");
+            asm2 = w.make("IFCELEMENTASSEMBLY", vec![g, oh, n, JV::Null, ot, JV::H(pl), JV::Null, JV::Null, JV::e("USERDEFINED")]).unwrap();
+            w.contain(asm2, storey).unwrap();
+            let ends = format!("[null,{{\"eq\":\"{}\",\"port\":\"{}\"}}]", eq.guid, port.port.name);
+            let rows = vec![
+                s("Kind", "IFCLABEL", "pipe"),
+                s("System", "IFCLABEL", "cw"),
+                ("PointsMm".to_string(), "IFCTEXT".to_string(), P::s(&pts)),
+                s("Material", "IFCLABEL", "copper"),
+                s("Class", "IFCLABEL", "L"),
+                s("Size", "IFCLABEL", "3/4"),
+                n0("Width", 0.0),
+                n0("Height", 0.0),
+                r0("Slope", 0.0),
+                r0("Flow", 0.0),
+                s("Valves", "IFCTEXT", "[]"),
+                ("Ends".to_string(), "IFCTEXT".to_string(), P::s(&ends)),
+                n0("Insulation", 0.0),
+                r0("SpoolMaxMm", 0.0),
+                s("FieldWelds", "IFCTEXT", "[]"),
+                s("Line", "IFCLABEL", ""),
+                s("DrainRole", "IFCLABEL", "branch"),
+            ];
+            w.upsert_pset(asm2, RUN_PSET, &rows).unwrap();
+        }
+        // the end goes to the port; both runs are written, then a second regen changes nothing
+        let mut w = W::new(&mut ed.api).unwrap();
+        w.begin();
+        let mut ctx = WriteCtx::default();
+        let _ = take_mep_notes();
+        let n1 = regen_mep(&mut w, &mut ctx, storey, None, None, &[]).unwrap();
+        assert_eq!(n1, 2);
+        let runs = read_runs(&mut w).unwrap();
+        let a = runs.iter().find(|r| r.id == asm).unwrap();
+        assert_eq!(a.parts.len(), 1);
+        let b = runs.iter().find(|r| r.id == asm2).unwrap();
+        let last = *b.points.last().unwrap();
+        assert!(
+            (last[0] - port.at[0]).abs() < 1e-3 && (last[1] - port.at[1]).abs() < 1e-3 && (last[2] - port.at[2]).abs() < 1e-3,
+            "{last:?} vs {:?}",
+            port.at
+        );
+        let lp_ps = w.read_pset(asm2, RUN_PSET).unwrap().unwrap();
+        assert!(lp_ps.get("Layout").is_some());
+        let n2 = regen_mep(&mut w, &mut ctx, storey, None, None, &[]).unwrap();
+        assert_eq!(n2, 0);
+        let notes = take_mep_notes();
+        let _ = notes;
     }
 }
