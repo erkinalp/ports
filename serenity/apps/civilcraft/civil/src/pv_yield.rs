@@ -3,7 +3,7 @@
 //! inverter clipping, the monthly and annual energy, the performance ratio, the notes and problems).
 
 use crate::js::{arr, jnum, max, round, to_number, truthy};
-use crate::pv::{day_irradiance, poa, DayIrradiance, PvSite, Sky, SunAt, DAYS_IN_MONTH};
+use crate::pv::{DAYS_IN_MONTH, DayIrradiance, PvSite, Sky, SunAt, day_irradiance, poa};
 use serde_json::{Map, Value, json};
 
 /// `DEFAULT_TAMB`: the default air temperature (°C).
@@ -30,14 +30,7 @@ pub struct Losses {
 
 impl Default for Losses {
     fn default() -> Self {
-        Losses {
-            soiling: 0.02,
-            wiring: 0.02,
-            mismatch: 0.02,
-            availability: 0.01,
-            inverter: Some(0.97),
-            label: json!(DEFAULT_LOSSES_LABEL),
-        }
+        Losses { soiling: 0.02, wiring: 0.02, mismatch: 0.02, availability: 0.01, inverter: Some(0.97), label: json!(DEFAULT_LOSSES_LABEL) }
     }
 }
 
@@ -319,8 +312,11 @@ pub fn yield_of(input: &Value, months: Option<&[DayIrradiance]>) -> Value {
         "shadeLossPct": shade_loss_total
     });
     let mode = sky.mode();
-    let mut notes: Vec<Value> =
-        vec![json!({ "key": if mode == "monthly" { "pv.note.diffuse" } else { "pv.note.clear" } }), json!({ "key": "pv.note.linear" }), json!({ "key": "pv.note.temp" })];
+    let mut notes: Vec<Value> = vec![
+        json!({ "key": if mode == "monthly" { "pv.note.diffuse" } else { "pv.note.clear" } }),
+        json!({ "key": "pv.note.linear" }),
+        json!({ "key": "pv.note.temp" }),
+    ];
     if mode == "monthly" {
         notes.insert(0, json!({ "key": "pv.note.diffuse" }));
     }

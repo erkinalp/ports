@@ -2,12 +2,15 @@
 //! the temperature coefficients in range with their defaults, a missing id / name fallbacks).
 
 use cc_civil::pv::{
-    array_kwp, basis_of, basis_of_normal, clean_module, clean_modules, clear_sky, climate_for, day_irradiance, daily_extraterrestrial, fit_face,
-    frame_of, ground_layout, monthly_diffuse_fraction, modules_csv, parse_modules_csv, plane_normal, poa, pv_site, pv_sun_position, roof_faces,
-    sky_of, solar_to_clock, starter_inverter, starter_module, sun_at, tilt_azimuth_of, winter_pitch, PvHour, Sky, DAYS_IN_MONTH, KLEIN_DAYS,
+    DAYS_IN_MONTH, KLEIN_DAYS, PvHour, Sky, array_kwp, basis_of, basis_of_normal, clean_module, clean_modules, clear_sky, climate_for,
+    daily_extraterrestrial, day_irradiance, fit_face, frame_of, ground_layout, modules_csv, monthly_diffuse_fraction, parse_modules_csv,
+    plane_normal, poa, pv_site, pv_sun_position, roof_faces, sky_of, solar_to_clock, starter_inverter, starter_module, sun_at,
+    tilt_azimuth_of, winter_pitch,
 };
-use cc_civil::pv_shade::{beam_loss, blocked, obstructions, sample_points, shade_grid, table_tris, Frac, Obstructions};
-use cc_civil::pv_yield::{cell_temperature, default_losses, module_dc, sky_year, sun_grid_of, yield_of, DEFAULT_TAMB, DEFAULT_LOSSES_LABEL};
+use cc_civil::pv_shade::{Frac, Obstructions, beam_loss, blocked, obstructions, sample_points, shade_grid, table_tris};
+use cc_civil::pv_yield::{
+    DEFAULT_LOSSES_LABEL, DEFAULT_TAMB, cell_temperature, default_losses, module_dc, sky_year, sun_grid_of, yield_of,
+};
 use serde_json::{Value, json};
 
 fn errs(v: &Value) -> Vec<String> {
@@ -320,10 +323,20 @@ fn ground_layout_rows_manual_contains_and_errors() {
     assert_eq!(g2["modules"][1]["col"].as_f64(), Some(1.0));
     near3(v3j(&g2["modules"][1]["c"]), [1000.0, 2780.331_004_638_555_4, 1463.874_323_358_742_2], 1e-6, "module 1 centre");
     assert_eq!(g2["modules"][3]["row"].as_f64(), Some(1.0), "the second stack row");
-    near3(v3j(&g2["modules"][3]["c"]), [-154.000_000_000_000_28, 4359.119_169_656_399, 2200.075_335_311_040_4], 1e-6, "second stack row centre");
+    near3(
+        v3j(&g2["modules"][3]["c"]),
+        [-154.000_000_000_000_28, 4359.119_169_656_399, 2200.075_335_311_040_4],
+        1e-6,
+        "second stack row centre",
+    );
     assert_eq!(g2["modules"][6]["table"].as_f64(), Some(1.0), "the next table row");
     assert_eq!(g2["modules"][6]["row"].as_f64(), Some(2.0));
-    near3(v3j(&g2["modules"][6]["c"]), [-154.000_000_000_000_88, 8845.755_802_317_84, 1463.874_323_358_742_2], 1e-6, "second table row centre");
+    near3(
+        v3j(&g2["modules"][6]["c"]),
+        [-154.000_000_000_000_88, 8845.755_802_317_84, 1463.874_323_358_742_2],
+        1e-6,
+        "second table row centre",
+    );
     // landscape swaps across and along; a manual pitch skips the winter rule
     let gl = ground_layout(
         &json!({
@@ -451,7 +464,8 @@ fn the_sky_and_the_representative_days() {
     near(m.hours[16].dhi, 144.722_390_853_568_2, 1e-9, "monthly h16 dhi");
     near(m.hours[16].dni, 397.546_058_974_619_2, 1e-9, "monthly h16 dni");
     // a monthly total above the sun's own is a problem and lays out no energy
-    let bad = day_irradiance(&site, 6, &Sky::Monthly { ghi: vec![0.0, 0.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }, Some(-7.0));
+    let bad =
+        day_irradiance(&site, 6, &Sky::Monthly { ghi: vec![0.0, 0.0, 0.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0] }, Some(-7.0));
     assert_eq!(bad.ghi_kwh, 0.0);
     assert_eq!(bad.problems, vec![json!({ "code": "sky.range", "month": 6, "value": 20.0 })]);
     // plane-of-array light: beam (with the ASHRAE incidence-angle modifier), isotropic sky and ground
@@ -496,7 +510,10 @@ fn the_year_energy_of_an_array() {
     });
     let r = yield_of(&input, None);
     assert_eq!(r["problems"].as_array().unwrap().len(), 0);
-    assert_eq!(r["notes"], json!([{ "key": "pv.note.clear" }, { "key": "pv.note.linear" }, { "key": "pv.note.temp" }, { "key": "pv.note.starter" }]));
+    assert_eq!(
+        r["notes"],
+        json!([{ "key": "pv.note.clear" }, { "key": "pv.note.linear" }, { "key": "pv.note.temp" }, { "key": "pv.note.starter" }])
+    );
     assert_eq!(r["inputs"]["sky"], json!("clear"));
     assert_eq!(r["inputs"]["albedo"].as_f64(), Some(0.2));
     assert_eq!(r["inputs"]["chain"].as_f64(), Some(0.904));
@@ -547,10 +564,13 @@ fn the_year_energy_of_an_array() {
     // monthly air temperatures, custom losses, an inverter that clips
     let arr2 = json!({ "id": "a", "name": "A", "module": { "wp": 400, "gammaPmax": -0.0035, "noct": 45, "iamB0": 0.05 },
         "modules": 100, "tilt": 30, "azimuth": 180, "normal": [0.0, -0.5, 30.0_f64.to_radians().cos()] });
-    let r2 = yield_of(&json!({
-        "arrays": [arr2], "site": site_v, "sky": { "mode": "clear" }, "tAmb": [5, 6, 8, 12, 17, 22, 25, 24, 19, 13, 8, 5], "albedo": 0.25,
-        "losses": { "soiling": 0.05, "label": "mine" }, "inverter": { "pacKw": 25, "eta": 0.96 }, "shade": {}, "tz": -7
-    }), None);
+    let r2 = yield_of(
+        &json!({
+            "arrays": [arr2], "site": site_v, "sky": { "mode": "clear" }, "tAmb": [5, 6, 8, 12, 17, 22, 25, 24, 19, 13, 8, 5], "albedo": 0.25,
+            "losses": { "soiling": 0.05, "label": "mine" }, "inverter": { "pacKw": 25, "eta": 0.96 }, "shade": {}, "tz": -7
+        }),
+        None,
+    );
     assert_eq!(r2["inputs"]["chain"].as_f64(), Some(0.876));
     assert_eq!(r2["inputs"]["inverterKw"].as_f64(), Some(25.0));
     assert_eq!(r2["inputs"]["losses"]["soiling"].as_f64(), Some(0.05));
@@ -570,10 +590,13 @@ fn the_year_energy_of_an_array() {
     assert_eq!(t2["monthly"][5]["acKwh"].as_f64(), Some(6549.1));
     assert_eq!(r2["arrays"][0]["annual"]["pr"].as_f64(), Some(0.793));
     // monthly means: the diffuse note leads
-    let r3 = yield_of(&json!({
-        "arrays": [arr], "site": site_v, "sky": { "mode": "monthly", "ghi": [2.0, 2.9, 4.0, 5.0, 5.9, 6.5, 6.3, 5.6, 4.5, 3.2, 2.1, 1.7] },
-        "tAmb": 20, "albedo": 0.2, "losses": default_losses(), "inverter": null, "shade": {}, "tz": -7
-    }), None);
+    let r3 = yield_of(
+        &json!({
+            "arrays": [arr], "site": site_v, "sky": { "mode": "monthly", "ghi": [2.0, 2.9, 4.0, 5.0, 5.9, 6.5, 6.3, 5.6, 4.5, 3.2, 2.1, 1.7] },
+            "tAmb": 20, "albedo": 0.2, "losses": default_losses(), "inverter": null, "shade": {}, "tz": -7
+        }),
+        None,
+    );
     assert_eq!(r3["total"]["kwp"].as_f64(), Some(9.6));
     assert_eq!(r3["total"]["dcKwh"].as_f64(), Some(15204.0));
     assert_eq!(r3["total"]["acKwh"].as_f64(), Some(13742.0));
@@ -582,13 +605,15 @@ fn the_year_energy_of_an_array() {
     assert_eq!(r3["notes"][0], json!({ "key": "pv.note.diffuse" }));
     assert_eq!(r3["notes"].as_array().unwrap().len(), 4, "the diffuse note is not duplicated");
     // a half-shaded June noon: the beam lost and the energy short
-    let frac: Vec<Value> = (0..12)
-        .map(|mi| json!((0..24).map(|h| if mi == 5 && h == 12 { json!(0.5) } else { Value::Null }).collect::<Vec<_>>()))
-        .collect();
-    let r4 = yield_of(&json!({
-        "arrays": [arr], "site": site_v, "sky": { "mode": "clear" }, "tAmb": 20, "albedo": 0.2, "losses": default_losses(),
-        "inverter": null, "shade": { "ground": frac }, "tz": -7
-    }), None);
+    let frac: Vec<Value> =
+        (0..12).map(|mi| json!((0..24).map(|h| if mi == 5 && h == 12 { json!(0.5) } else { Value::Null }).collect::<Vec<_>>())).collect();
+    let r4 = yield_of(
+        &json!({
+            "arrays": [arr], "site": site_v, "sky": { "mode": "clear" }, "tAmb": 20, "albedo": 0.2, "losses": default_losses(),
+            "inverter": null, "shade": { "ground": frac }, "tz": -7
+        }),
+        None,
+    );
     assert_eq!(r4["total"]["dcKwh"].as_f64(), Some(18702.0));
     assert_eq!(r4["total"]["acKwh"].as_f64(), Some(16903.0));
     assert_eq!(r4["total"]["specificKwhKwp"].as_f64(), Some(1761.0));
@@ -681,12 +706,8 @@ fn the_shadows_on_an_array() {
     assert_eq!((g0.samples, g0.rays, g0.triangles), (8, 0, 0));
     assert_eq!(g0.frac[5][12], Some(0.0));
     // beam lost to shadows
-    let frac: Frac = (0..12)
-        .map(|mi| (0..24).map(|h| if mi == 5 && h == 12 { Some(0.5) } else { None }).collect())
-        .collect();
-    let beam: Vec<Vec<f64>> = (0..12)
-        .map(|mi| (0..24).map(|h| if mi == 5 && h == 12 { 800.0 } else { 400.0 }).collect())
-        .collect();
+    let frac: Frac = (0..12).map(|mi| (0..24).map(|h| if mi == 5 && h == 12 { Some(0.5) } else { None }).collect()).collect();
+    let beam: Vec<Vec<f64>> = (0..12).map(|mi| (0..24).map(|h| if mi == 5 && h == 12 { 800.0 } else { 400.0 }).collect()).collect();
     near(beam_loss(&frac, &beam, None), 0.5, 1e-12, "all months");
     near(beam_loss(&frac, &beam, Some(&[5])), 0.5, 1e-12, "June only");
     near(beam_loss(&frac, &beam, Some(&[0])), 0.0, 1e-12, "January only: no beam lost");

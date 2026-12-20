@@ -3657,6 +3657,18 @@ baseline is listed here.
   Kolkata, Chatham October / July, Adelaide, St. John's, Kiritimati, UTC, Etc/GMT+5, an unknown zone, a bad date, an
   empty zone and 1880 Denver). Open: the inverter / string (`pv-string.js`), the solar UI panel (`solar-ui.js`) and the
   3D panel mesh (`site3d-solar.js`).
+- **PV string design (FP14.civilcraft.100).** New `cc_civil::pv_string` ports pv-string.js: `DEFAULT_STRING` /
+  `default_string`, `voc_at` / `vmp_at` (the temperature-adjusted Voc / Vmp, βVmp else βVoc), `string_window` (the cold
+  Voc and the system / MPPT limits: vocCold / vmpCold / vmpHot rounded to 2 decimals, vLimit, byVoc, byMppt, nMax,
+  nMin and the merged options O) and `design_strings` (the early `string.voc` refusal, the window error, the longest
+  string that divides the modules evenly inside nMin..nMax else the fewest left over, the `string.mppt.low` error when
+  no candidate fits, the Voc / MPPT-max / MPPT-min / current / inputs / DC-AC checks, the `string.window`,
+  `string.mppt.low`, `string.mppt.high`, `string.current`, `string.inputs`, `string.uneven`, `string.dcac.high` /
+  `string.dcac.low` problems with their req / found, the strings spread over the MPPT inputs, perMppt, kwp / acKw /
+  dcac, ok against the error severities, and the options echoed as inputs); 1 more test
+  (`apps/civilcraft/civil/tests/pv_string.rs`: the starter module and inverter, the larger-module / 3-inverter case,
+  the MPPT-min window error, the over-current module, the single-input and low-ratio cases, and the no-fit refusal).
+  Open: the solar UI panel (`solar-ui.js`), the 3D panel mesh (`site3d-solar.js`), `solar-agent.js`, `sunhours-ui.js`.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

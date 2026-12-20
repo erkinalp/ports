@@ -2,7 +2,7 @@
 //! planner, the horizon profile, the yield and the tables follow in later slices.
 
 use crate::js::{hypot, jnum, max, min, round, string_or_empty, to_number, truthy};
-use crate::pv_shade::{frac_json, obstructions, shade_grid, table_tris, Frac};
+use crate::pv_shade::{Frac, frac_json, obstructions, shade_grid, table_tris};
 use crate::pv_yield::{default_losses, sky_year, sun_grid_of, yield_of};
 use serde_json::{Map, Value, json};
 
@@ -371,8 +371,10 @@ pub fn plan_ground(input: &Value, ground: Option<&dyn Fn(f64, f64) -> f64>) -> V
         .collect();
     // geometry of one table, metres
     let opt = |k: &str| o.get(k).and_then(Value::as_f64).unwrap_or(f64::NAN);
-    let (tilt, per_row, stack, gap, col_gap, clearance, setback) = (opt("tilt"), opt("perRow"), opt("stack"), opt("gap"), opt("colGap"), opt("clearance"), opt("setback"));
-    let (max_slope, max_pile, step, hours, max_tables, keep_margin) = (opt("maxSlope"), opt("maxPile"), opt("step"), opt("hours"), opt("maxTables"), opt("keepOutMargin"));
+    let (tilt, per_row, stack, gap, col_gap, clearance, setback) =
+        (opt("tilt"), opt("perRow"), opt("stack"), opt("gap"), opt("colGap"), opt("clearance"), opt("setback"));
+    let (max_slope, max_pile, step, hours, max_tables, keep_margin) =
+        (opt("maxSlope"), opt("maxPile"), opt("step"), opt("hours"), opt("maxTables"), opt("keepOutMargin"));
     let landscape = o.get("orient").and_then(Value::as_str) == Some("landscape");
     let lm = module.get("lengthMm").and_then(Value::as_f64).unwrap_or(f64::NAN);
     let wm = module.get("widthMm").and_then(Value::as_f64).unwrap_or(f64::NAN);

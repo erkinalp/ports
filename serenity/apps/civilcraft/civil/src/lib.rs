@@ -77,6 +77,7 @@ pub mod profile;
 pub mod project;
 pub mod pv;
 pub mod pv_shade;
+pub mod pv_string;
 pub mod pv_yield;
 pub mod ref_bundle;
 pub mod route;

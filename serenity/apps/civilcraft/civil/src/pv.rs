@@ -619,7 +619,8 @@ pub fn pv_sun_position(month: i32, day: i32, hour: f64, lat: f64, lon: f64, tz: 
     let g = (two_pi / if leap { 366.0 } else { 365.0 }) * (n - 1.0 + (hour - 12.0) / 24.0);
     let eqtime = 229.18 * (0.000075 + 0.001868 * g.cos() - 0.032077 * g.sin() - 0.014615 * (2.0 * g).cos() - 0.040849 * (2.0 * g).sin());
     let decl = 0.006918 - 0.399912 * g.cos() + 0.070257 * g.sin() - 0.006758 * (2.0 * g).cos() + 0.000907 * (2.0 * g).sin()
-        - 0.002697 * (3.0 * g).cos() + 0.00148 * (3.0 * g).sin();
+        - 0.002697 * (3.0 * g).cos()
+        + 0.00148 * (3.0 * g).sin();
     let offset = eqtime + 4.0 * lon - 60.0 * tz; // minutes
     let tst = hour * 60.0 + offset; // true solar time, minutes
     let ha = (tst / 4.0 - 180.0) * RAD; // hour angle
@@ -632,7 +633,14 @@ pub fn pv_sun_position(month: i32, day: i32, hour: f64, lat: f64, lon: f64, tz: 
     let azimuth = ((az % 360.0) + 360.0) % 360.0;
     let alt = altitude * RAD;
     let a = azimuth * RAD;
-    PvSun { altitude, azimuth, declination: decl / RAD, eqtime, dir: [a.sin() * alt.cos(), a.cos() * alt.cos(), alt.sin()], up: altitude > 0.0 }
+    PvSun {
+        altitude,
+        azimuth,
+        declination: decl / RAD,
+        eqtime,
+        dir: [a.sin() * alt.cos(), a.cos() * alt.cos(), alt.sin()],
+        up: altitude > 0.0,
+    }
 }
 
 /// `solarToClock(site, month, day, solarHour, tz)`: the clock hour at which solar time is `solar_hour` (two fixed-point
@@ -741,12 +749,8 @@ pub fn ground_layout(o: &Value, contains: Option<&dyn Fn(f64, f64) -> bool>) -> 
         let rf = r as f64;
         let o0 = [org[0] - nh[0] * pitch * rf, org[1] - nh[1] * pitch * rf, org[2] + clearance];
         let p = |s: f64, t: f64| add3(add3(o0, bu, s), bv, t);
-        let corners = [
-            p(-table_across / 2.0, 0.0),
-            p(table_across / 2.0, 0.0),
-            p(table_across / 2.0, slant),
-            p(-table_across / 2.0, slant),
-        ];
+        let corners =
+            [p(-table_across / 2.0, 0.0), p(table_across / 2.0, 0.0), p(table_across / 2.0, slant), p(-table_across / 2.0, slant)];
         let kept = match contains {
             Some(f) => [corners[0], corners[1], [o0[0], o0[1], 0.0]].iter().all(|q| f(q[0], q[1])),
             None => true,
@@ -792,7 +796,8 @@ pub fn ground_layout(o: &Value, contains: Option<&dyn Fn(f64, f64) -> bool>) -> 
 // pv/pv-sun.js's sunAt / dayIrradiance / poa, pv/daylight-bim-sky.js's Hottel clear sky and climate factors.
 
 /// Klein's representative day of each month (Duffie & Beckman, Table 1.6.1): `(month, day)`.
-pub const KLEIN_DAYS: [(i32, i32); 12] = [(1, 17), (2, 16), (3, 16), (4, 15), (5, 15), (6, 11), (7, 17), (8, 16), (9, 15), (10, 15), (11, 14), (12, 10)];
+pub const KLEIN_DAYS: [(i32, i32); 12] =
+    [(1, 17), (2, 16), (3, 16), (4, 15), (5, 15), (6, 11), (7, 17), (8, 16), (9, 15), (10, 15), (11, 14), (12, 10)];
 /// The days in each month (February as 28.25).
 pub const DAYS_IN_MONTH: [f64; 12] = [31.0, 28.25, 31.0, 30.0, 31.0, 30.0, 31.0, 31.0, 30.0, 31.0, 30.0, 31.0];
 /// The solar constant of the Hottel clear sky (W/m²).
@@ -853,7 +858,15 @@ pub fn sun_at(site: &PvSite, month: i32, day: i32, solar_hour: f64, tz: Option<f
     }
     let f = frame_of_site(site);
     let dir = [f.east[0] * s.dir[0] + f.north[0] * s.dir[1], f.east[1] * s.dir[0] + f.north[1] * s.dir[1], s.dir[2]];
-    Some(SunAt { alt: s.altitude, az: s.azimuth, dir, cos_z: s.dir[2], omega: 15.0 * (solar_hour - 12.0), decl: s.declination, n: day_of_year(month, day, year) })
+    Some(SunAt {
+        alt: s.altitude,
+        az: s.azimuth,
+        dir,
+        cos_z: s.dir[2],
+        omega: 15.0 * (solar_hour - 12.0),
+        decl: s.declination,
+        n: day_of_year(month, day, year),
+    })
 }
 
 /// `dailyExtraterrestrial(lat, n)`: daily extraterrestrial radiation on a horizontal plane, kWh/m²/day (D&B eq. 1.10.3).
@@ -962,8 +975,12 @@ pub struct ClearSky {
     pub gdh: f64,
 }
 
-const CLIMATES: [(&str, [f64; 3]); 4] =
-    [("tropical", [0.95, 0.98, 1.02]), ("midlat-summer", [0.97, 0.99, 1.02]), ("subarctic-summer", [0.99, 0.99, 1.01]), ("midlat-winter", [1.03, 1.01, 1.0])];
+const CLIMATES: [(&str, [f64; 3]); 4] = [
+    ("tropical", [0.95, 0.98, 1.02]),
+    ("midlat-summer", [0.97, 0.99, 1.02]),
+    ("subarctic-summer", [0.99, 0.99, 1.01]),
+    ("midlat-winter", [1.03, 1.01, 1.0]),
+];
 
 /// `climateFor(lat, month)`: the climate factors that fit the date and hemisphere.
 pub fn climate_for(lat: f64, month: f64) -> &'static str {
