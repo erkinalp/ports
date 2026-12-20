@@ -2424,6 +2424,193 @@ pub fn replace_valve(
     Ok(())
 }
 
+/// A pipe size as `pipeSize` returns it (`sec.p` in a schedule row): the US tables' object, the metric BR/ACR object, or
+/// a spec's size row (`pn`, `weight`, `roughnessMm`, `idMm`, `spec`).
+fn size_json(p: &crate::mep_pipes::MepSize, reg: Option<&SpecRegistry>) -> J {
+    let mut m = serde_json::Map::new();
+    m.insert("mat".into(), J::String(p.mat.clone()));
+    m.insert("cls".into(), J::String(p.cls.clone()));
+    m.insert("size".into(), J::String(p.size.clone()));
+    m.insert("od".into(), jnum(p.od));
+    m.insert("wall".into(), jnum(p.wall));
+    m.insert("id".into(), jnum(p.id));
+    if let Some(spec_id) = &p.spec {
+        let sp = reg.and_then(|r| r.spec_by_id(spec_id));
+        let row = sp.and_then(|s| s.sizes.iter().find(|z| z.name == p.size));
+        m.insert("odMm".into(), jnum(p.od_mm));
+        m.insert("wallMm".into(), jnum(p.wall_mm));
+        m.insert("idMm".into(), jnum(row.map(|z| z.id).unwrap_or(p.od_mm - 2.0 * p.wall_mm)));
+        m.insert("dn".into(), p.dn.map_or(J::Null, jnum));
+        m.insert("nps".into(), jnum(p.nps));
+        m.insert("label".into(), J::String(p.label.clone()));
+        m.insert("metric".into(), J::Bool(true));
+        m.insert("spec".into(), J::String(spec_id.clone()));
+        m.insert("roughnessMm".into(), sp.and_then(|s| s.roughness).map_or(J::Null, jnum));
+        m.insert("pn".into(), J::String(row.map(|z| z.pn.clone()).unwrap_or_default()));
+        m.insert("weight".into(), row.and_then(|z| z.weight).map_or(J::Null, jnum));
+    } else if p.metric {
+        m.insert("odMm".into(), jnum(p.od_mm));
+        m.insert("wallMm".into(), jnum(p.wall_mm));
+        m.insert("dn".into(), p.dn.map_or(J::Null, jnum));
+        m.insert("nps".into(), jnum(p.nps));
+        m.insert("label".into(), J::String(p.label.clone()));
+        m.insert("ref".into(), p.ref_size.clone().map_or(J::Null, J::String));
+        m.insert("metric".into(), J::Bool(true));
+    } else {
+        m.insert("dn".into(), p.dn.map_or(J::Null, jnum));
+        m.insert("nps".into(), jnum(p.nps));
+    }
+    J::Object(m)
+}
+
+fn bump_row(m: &mut serde_json::Map<String, J>, length: f64, area: f64, id: Id) {
+    let n = m.get("n").and_then(J::as_f64).unwrap_or(0.0);
+    m.insert("n".into(), jnum(n + 1.0));
+    let l = m.get("length").and_then(J::as_f64).unwrap_or(0.0);
+    m.insert("length".into(), jnum(l + length));
+    let a = m.get("area").and_then(J::as_f64).unwrap_or(0.0);
+    m.insert("area".into(), jnum(a + area));
+    if let Some(J::Array(ids)) = m.get_mut("ids") {
+        ids.push(jnum(id));
+    }
+}
+
+/// `runSchedules(w)`: the runs' parts as schedule rows — pipes (system, material, class, size; the size's label, OD and
+/// size record), ducts (system, shape or flexible, width and height; the size's label) and fittings and valves (run kind,
+/// system, what it is, whether it is a valve or family piece, family name, size, angle and the storey it is contained
+/// in). Each row counts its parts, sums the parts' lengths (mm) and a duct row their surface area (mm²), and lists the
+/// part ids it holds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RunSchedules {
+    pub pipes: Vec<J>,
+    pub ducts: Vec<J>,
+    pub fittings: Vec<J>,
+}
+
+/// `runSchedules(w)`.
+pub fn run_schedules(w: &mut W, reg: Option<&SpecRegistry>) -> R<RunSchedules> {
+    let mut pipes: Vec<(String, serde_json::Map<String, J>)> = Vec::new();
+    let mut ducts: Vec<(String, serde_json::Map<String, J>)> = Vec::new();
+    let mut fits: Vec<(String, serde_json::Map<String, J>)> = Vec::new();
+    let unit = w.unit_mm;
+    let so = w.storey_of()?;
+    let runs = read_runs(w)?;
+    for r in &runs {
+        let Some(sec) = section_of(r, reg) else { continue };
+        for &id in &r.parts {
+            let ps = w.read_pset(id, if r.kind == "pipe" { "CadCraft_Pipe" } else { "CadCraft_Duct" })?;
+            if let Some(ps) = ps {
+                let lv = ps.get("Length").map(P::number).unwrap_or(f64::NAN);
+                let l = (if lv.is_finite() { lv } else { 0.0 }) * unit;
+                if r.kind == "pipe" {
+                    let key = format!("{}|{}|{}|{}", r.system, r.mat, r.cls, r.size);
+                    let idx = match pipes.iter().position(|(k, _)| *k == key) {
+                        Some(i) => i,
+                        None => {
+                            let mut m = serde_json::Map::new();
+                            m.insert("system".into(), J::String(r.system.clone()));
+                            m.insert("mat".into(), J::String(r.mat.clone()));
+                            m.insert("cls".into(), J::String(r.cls.clone()));
+                            m.insert("size".into(), J::String(r.size.clone()));
+                            m.insert("label".into(), J::String(sec.label.clone()));
+                            m.insert("od".into(), sec.od.map_or(J::Null, jnum));
+                            let pj =
+                                crate::mep_pipes::pipe_size(&r.mat, &r.cls, &r.size, reg).map(|p| size_json(&p, reg)).unwrap_or(J::Null);
+                            m.insert("p".into(), pj);
+                            m.insert("n".into(), jnum(0.0));
+                            m.insert("length".into(), jnum(0.0));
+                            m.insert("area".into(), jnum(0.0));
+                            m.insert("ids".into(), J::Array(Vec::new()));
+                            pipes.push((key, m));
+                            pipes.len() - 1
+                        }
+                    };
+                    bump_row(&mut pipes[idx].1, l, 0.0, id);
+                } else {
+                    let key = format!(
+                        "{}|{}|{}|{}",
+                        r.system,
+                        if sec.flex { "flex".to_string() } else { sec.shape.to_string() },
+                        crate::js::num_str(sec.w),
+                        crate::js::num_str(sec.h)
+                    );
+                    let per = if sec.round {
+                        PI * sec.w
+                    } else if sec.shape == "oval" {
+                        PI * sec.h + 2.0 * (sec.w - sec.h)
+                    } else {
+                        2.0 * (sec.w + sec.h)
+                    };
+                    let idx = match ducts.iter().position(|(k, _)| *k == key) {
+                        Some(i) => i,
+                        None => {
+                            let mut m = serde_json::Map::new();
+                            m.insert("system".into(), J::String(r.system.clone()));
+                            m.insert("shape".into(), J::String(sec.shape.to_string()));
+                            m.insert("flex".into(), J::Bool(sec.flex));
+                            m.insert("label".into(), J::String(sec.label.clone()));
+                            m.insert("w".into(), jnum(sec.w));
+                            m.insert("h".into(), jnum(sec.h));
+                            m.insert("n".into(), jnum(0.0));
+                            m.insert("length".into(), jnum(0.0));
+                            m.insert("area".into(), jnum(0.0));
+                            m.insert("ids".into(), J::Array(Vec::new()));
+                            ducts.push((key, m));
+                            ducts.len() - 1
+                        }
+                    };
+                    bump_row(&mut ducts[idx].1, l, per * l, id);
+                }
+                continue;
+            }
+            let f = match w.read_pset(id, "CadCraft_MepFitting")? {
+                Some(f) => Some(f),
+                None => w.read_pset(id, "CadCraft_Valve")?,
+            };
+            let Some(f) = f else { continue };
+            let kind = f.get("Kind").filter(|v| v.truthy()).map(P::string).unwrap_or_default();
+            let fam_name =
+                if kind == OEM_KIND { f.get("Family").filter(|v| v.truthy()).map(P::string).unwrap_or_default() } else { String::new() };
+            let size_s = f.get("Size").filter(|v| v.truthy()).map(P::string).unwrap_or_default();
+            let ang = f.get("AngleDegrees").filter(|v| !matches!(v, P::Null));
+            let ang_s = ang.as_ref().map(|v| v.string()).unwrap_or_default();
+            let ang_j = match &ang {
+                Some(P::Num(n)) => jnum(*n),
+                Some(P::Bool(b)) => J::Bool(*b),
+                Some(v) => J::String(v.string()),
+                None => J::Null,
+            };
+            let key = format!("{}|{}|{}|{}|{}|{}", r.kind, r.system, kind, size_s, ang_s, fam_name);
+            let idx = match fits.iter().position(|(k, _)| *k == key) {
+                Some(i) => i,
+                None => {
+                    let mut m = serde_json::Map::new();
+                    m.insert("kind".into(), J::String(r.kind.clone()));
+                    m.insert("system".into(), J::String(r.system.clone()));
+                    m.insert("what".into(), J::String(kind.clone()));
+                    m.insert("valve".into(), J::Bool(crate::mep_inline::inline_of(&kind).is_some() || kind == OEM_KIND));
+                    m.insert("name".into(), J::String(fam_name));
+                    m.insert("size".into(), J::String(size_s));
+                    m.insert("angle".into(), ang_j);
+                    m.insert("storey".into(), so.get(&cc_io_ifc::model::id_key(id)).map_or(J::Null, |s| jnum(*s)));
+                    m.insert("n".into(), jnum(0.0));
+                    m.insert("length".into(), jnum(0.0));
+                    m.insert("area".into(), jnum(0.0));
+                    m.insert("ids".into(), J::Array(Vec::new()));
+                    fits.push((key, m));
+                    fits.len() - 1
+                }
+            };
+            bump_row(&mut fits[idx].1, 0.0, 0.0, id);
+        }
+    }
+    Ok(RunSchedules {
+        pipes: pipes.into_iter().map(|(_, m)| J::Object(m)).collect(),
+        ducts: ducts.into_iter().map(|(_, m)| J::Object(m)).collect(),
+        fittings: fits.into_iter().map(|(_, m)| J::Object(m)).collect(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3577,5 +3764,110 @@ mod tests {
         assert!(w.line(pr.created).unwrap().is_none());
         assert!(w.line(last_part).unwrap().is_none());
         assert!(read_runs(&mut w).unwrap().iter().all(|r| r.guid != pr.guid));
+    }
+    #[test]
+    fn run_schedules_group_pipes_ducts_and_fittings_as_the_js() {
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
+        let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
+        let mut w = W::new(&mut ed.api).unwrap();
+        w.begin();
+        let mut ctx = WriteCtx::default();
+        let storey = w.ids("IFCBUILDINGSTOREY")[0];
+        let storey_guid = w.line(storey).unwrap().unwrap().a("GlobalId").val().string();
+        // a copper cw 3/4 run with a gate valve at 500
+        let pipe_spec = json!({"kind": "pipe", "system": "cw", "mat": "copper", "cls": "L", "size": "3/4", "shape": "round",
+            "points": [[0, 5000, 0], [1000, 5000, 0]], "storey": storey_guid, "valves": [], "ends": [null, null], "spoolMax": 0, "fieldWelds": [], "line": ""});
+        let pr = place_run_in(&mut w, &mut ctx, &pipe_spec, None, None).unwrap();
+        add_valve(&mut w, &mut ctx, &pr.guid, 500.0, "gate", None, None, None, None).unwrap();
+        // a straight rect duct 400x200 supply
+        let duct_spec = json!({"kind": "duct", "system": "supply", "shape": "rect", "w": 400, "h": 200,
+            "points": [[0, 0, 0], [1000, 0, 0]], "storey": storey_guid, "valves": [], "ends": [null, null]});
+        place_run_in(&mut w, &mut ctx, &duct_spec, None, None).unwrap();
+        // an L-shaped rect duct 400x200: two segments and an elbow
+        let elbow_spec = json!({"kind": "duct", "system": "supply", "shape": "rect", "w": 400, "h": 200,
+            "points": [[3000, 0, 0], [5000, 0, 0], [5000, 2000, 0]], "storey": storey_guid, "valves": [], "ends": [null, null]});
+        place_run_in(&mut w, &mut ctx, &elbow_spec, None, None).unwrap();
+        // a spec pipe 1" chw
+        let mut raw = crate::pipe_specs::starter_spec("asme-bpe-tube").unwrap();
+        {
+            let o = raw.as_object_mut().unwrap();
+            o.insert("id".into(), J::String("site-tube-a".into()));
+            o.insert("name".into(), J::String("Site tube A".into()));
+            o.insert("builtin".into(), J::String(String::new()));
+            o.insert("colour".into(), J::String(String::new()));
+        }
+        let spec = crate::pipe_specs::clean_spec(&raw).unwrap();
+        let mut sreg = SpecRegistry::new();
+        sreg.set_model_specs(&[crate::pipe_specs::spec_value(&spec)]);
+        let sp_spec = json!({"kind": "pipe", "system": "chw", "mat": "spec:site-tube-a", "cls": "", "size": "1\"", "shape": "round",
+            "points": [[0, -3000, 0], [1000, -3000, 0]], "storey": storey_guid, "valves": [], "ends": [null, null]});
+        place_run_in(&mut w, &mut ctx, &sp_spec, Some(&sreg), None).unwrap();
+
+        let sch = run_schedules(&mut w, Some(&sreg)).unwrap();
+        // pipes: the copper cw 3/4 row (two segments after the gate) and the spec row
+        assert_eq!(sch.pipes.len(), 2);
+        let cu = sch.pipes.iter().find(|r| r.get("mat").and_then(J::as_str) == Some("copper")).unwrap();
+        assert_eq!(
+            (cu["system"].as_str(), cu["cls"].as_str(), cu["size"].as_str(), cu["label"].as_str()),
+            (Some("cw"), Some("L"), Some("3/4"), Some("3/4\""))
+        );
+        assert!((cu["od"].as_f64().unwrap() - 22.225).abs() < 1e-9, "{}", cu["od"]);
+        assert_eq!(cu["n"].as_f64(), Some(2.0));
+        assert_eq!(cu["ids"].as_array().unwrap().len(), 2);
+        let cu_len = cu["length"].as_f64().unwrap();
+        assert!(cu_len > 0.0 && cu_len < 1000.0, "the gate takes its length from the straight pipe: {cu_len}");
+        assert_eq!(cu["area"].as_f64(), Some(0.0));
+        let cup = &cu["p"];
+        let cup_s = serde_json::to_string(cup).unwrap();
+        assert!(cup_s.starts_with("{\"mat\":\"copper\",\"cls\":\"L\",\"size\":\"3/4\",\"od\":0.875,"), "{cup_s}");
+        assert_eq!(cup["dn"].as_f64(), Some(20.0));
+        assert_eq!(cup["nps"].as_f64(), Some(0.75));
+        let sp = sch.pipes.iter().find(|r| r.get("mat").and_then(J::as_str) == Some("spec:site-tube-a")).unwrap();
+        assert_eq!((sp["system"].as_str(), sp["size"].as_str(), sp["label"].as_str()), (Some("chw"), Some("1\""), Some("1\"")));
+        let pj = &sp["p"];
+        assert_eq!(pj["spec"].as_str(), Some("site-tube-a"));
+        assert_eq!(pj["odMm"].as_f64(), Some(25.4));
+        assert_eq!(pj["metric"], J::Bool(true));
+        assert_eq!(pj["pn"].as_str(), Some(""));
+        assert_eq!(pj["weight"], J::Null);
+        assert_eq!(pj["roughnessMm"], J::Null);
+        assert!((pj["idMm"].as_f64().unwrap() - (pj["odMm"].as_f64().unwrap() - 2.0 * pj["wallMm"].as_f64().unwrap())).abs() < 1e-9);
+        assert_eq!(pj["nps"].as_f64(), Some(1.0));
+        let pj_s = serde_json::to_string(pj).unwrap();
+        assert!(pj_s.starts_with("{\"mat\":\"spec:site-tube-a\",\"cls\":\"\",\"size\":\"1\\\"\","), "{pj_s}");
+        assert_eq!(sp["n"].as_f64(), Some(1.0));
+        assert_eq!(sp["length"].as_f64(), Some(1000.0));
+        // ducts: one rect 400x200 row holding the straight run's segment and both segments of the elbow
+        assert_eq!(sch.ducts.len(), 1);
+        let d = &sch.ducts[0];
+        assert_eq!((d["system"].as_str(), d["shape"].as_str(), d["label"].as_str()), (Some("supply"), Some("rect"), Some("400×200")));
+        assert_eq!((d["w"].as_f64(), d["h"].as_f64(), d["flex"].as_bool()), (Some(400.0), Some(200.0), Some(false)));
+        let d_s = serde_json::to_string(d).unwrap();
+        assert!(
+            d_s.starts_with("{\"system\":\"supply\",\"shape\":\"rect\",\"flex\":false,\"label\":\"400×200\",\"w\":400,\"h\":200,\"n\":"),
+            "{d_s}"
+        );
+        assert_eq!(d["n"].as_f64(), Some(3.0));
+        let dl = d["length"].as_f64().unwrap();
+        assert!(dl > 1000.0 + 1e-6, "{dl}");
+        assert!((d["area"].as_f64().unwrap() - 2.0 * (400.0 + 200.0) * dl).abs() < 1e-3);
+        // fittings: the gate valve (pipe, a valve kind, its size label, no angle) and the duct elbow (angle 90)
+        assert_eq!(sch.fittings.len(), 2);
+        let gv = sch.fittings.iter().find(|r| r["what"].as_str() == Some("gate")).unwrap();
+        assert_eq!(
+            (gv["kind"].as_str(), gv["system"].as_str(), gv["valve"].as_bool(), gv["name"].as_str(), gv["size"].as_str()),
+            (Some("pipe"), Some("cw"), Some(true), Some(""), Some("3/4\""))
+        );
+        assert_eq!(gv["angle"], J::Null);
+        assert_eq!(gv["storey"], J::Null);
+        assert_eq!(gv["n"].as_f64(), Some(1.0));
+        assert_eq!(gv["length"].as_f64(), Some(0.0));
+        assert_eq!(gv["ids"].as_array().unwrap().len(), 1);
+        let bd = sch.fittings.iter().find(|r| r["what"].as_str() == Some("bend")).unwrap();
+        assert_eq!(
+            (bd["kind"].as_str(), bd["system"].as_str(), bd["valve"].as_bool(), bd["size"].as_str()),
+            (Some("duct"), Some("supply"), Some(false), Some("400×200"))
+        );
+        assert_eq!(bd["angle"].as_f64(), Some(90.0));
     }
 }
