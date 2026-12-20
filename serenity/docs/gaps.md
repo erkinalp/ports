@@ -2361,6 +2361,9 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
 - **D106, Studio Live state-diff core (FP14.detailcraft.105).** `cc_detail::live_state` ports `live-state.js` `stateCore`
   (diff/apply/invert/touched/keyOf/get/idsOf/strip) and `canonical`. 1 node-oracle test. Open: `messages(c, say)` and the
   Studio Live adapters (live.js follow/presence/session) and their UI.
+- **D107, My objects reference picture engine (FP14.detailcraft.106).** `cc_detail::object_picture` ports `object-picture.js`
+  `itemPlanBounds` and `strokes` (lines/circles/arcs/polys with bulges). 1 node-oracle test. Open: `objectPicture`
+  (canvas), keep-store (IndexedDB) and the My objects panel wiring.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

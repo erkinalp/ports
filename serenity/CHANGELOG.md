@@ -4374,6 +4374,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   harness drive them. 6 tests port the JS test's massing and zoning sections.
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.106`: My objects object-picture engine: itemPlanBounds and plan strokes (line/circle/arc/poly with bulges).
 - `FP14.detailcraft.105`: Studio Live state-diff core: stateCore diff/apply/invert/touched/keyOf/get/idsOf/strip and canonical.
 - `FP14.detailcraft.104`: IFC file → IDS source adapter: IfcSourceFile over cc-io-ifc::IfcFile for the IDS access model and checker.
 - `FP14.detailcraft.103`: IDS problems (stable ids, found hashes, more notes, summary) and session (remembered record, run, summary, view, changed detection).
