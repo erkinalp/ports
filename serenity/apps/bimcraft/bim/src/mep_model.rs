@@ -645,7 +645,7 @@ fn system_mat(system: &str) -> &'static str {
         _ => "copper",
     }
 }
-fn system_drain(system: &str) -> bool {
+pub fn system_drain(system: &str) -> bool {
     matches!(system, "san" | "storm" | "cond")
 }
 

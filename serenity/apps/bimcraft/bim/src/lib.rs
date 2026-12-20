@@ -65,6 +65,7 @@ pub mod js;
 pub mod libitem;
 pub mod live_shared;
 pub mod mep_carrier;
+pub mod mep_check;
 pub mod mep_connections;
 pub mod mep_drainage;
 pub mod mep_equipment;
