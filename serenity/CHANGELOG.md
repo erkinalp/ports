@@ -4008,7 +4008,7 @@ expected values in this repository's tests come from running the release's modul
 - Commands `model.edit=class:<sel>|<cls>|<status>`, lang keys `bc.*` and `mrep.*` in en and es-MX (Spanish written for
   this port), tests ported from `test-modelcraft-report.mjs` and `test-modelcraft-bclass.mjs` plus the IFC export
   checks. Plan and the remaining slices: `docs/forward-port-modelcraft-0.14.md`.
-## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow, climate, electrical loads, carbon factors/engine and carbon model core, MEP connection helpers and carbon IFC reader/writer model wrapper and energy U-values and electrical device reads daylight geometry gatherRooms, gatherEnergy energy setup command and daylight/carbon panel commands and MEP equipment, OEM families and OEM model read/write and equipmentItem and equipment read/schedule and port writing, types/sets/removal and placement and changeEquipment and MEP systems and equipment kind replacement and wind/seismic values and steel stair shape and pipe tables and BR/ACR pipes wrapper and ports and run following the router the network router the reroute planner and the steel stair build (FP14.bimcraft.1–58)
+## 2026-12-14 — BimCraft 0.14.0 forward-port: shared engines, curtains, snap, daylight, energy, full catalog/help, MEP pipe specs, duct sizing, fixtures, network, carriers, spools solar PV, development appraisal and ASCE 7 structure loads wiring helpers and electrical wire and MEP flow, climate, electrical loads, carbon factors/engine and carbon model core, MEP connection helpers and carbon IFC reader/writer model wrapper and energy U-values and electrical device reads daylight geometry gatherRooms, gatherEnergy energy setup command and daylight/carbon panel commands and MEP equipment, OEM families and OEM model read/write and equipmentItem and equipment read/schedule and port writing, types/sets/removal and placement and changeEquipment and MEP systems and equipment kind replacement and wind/seismic values and steel stair shape and pipe tables and BR/ACR pipes wrapper and ports and run following the router the network router the reroute planner, the steel stair build and the MEP run model read/write (FP14.bimcraft.1–59)
 
 The plan and measured delta are in `docs/forward-port-bimcraft-0.14.md`; open items are in `docs/gaps.md` under BimCraft.
 Reference: `github.com/getcadcraft/bimcraft`, tag `bimcraft-v0.14.0`, Apache-2.0; its 0.14.0 modules and catalog were
@@ -4153,6 +4153,11 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   flights, landings, rails, steps and stats; stringer floor/plumb end-cut planes; landing posts on base plates with
   anchor holes; `cutList`/`cutListCsv`; `treadDetail`; `bimElement`).
   Tests: `cc_bim --lib` 139 passed (93 new).
+- **MEP run model read/write** (FP14.bimcraft.59): `cc_bim::mep_model` (`app/mep-model.js`: `readRuns` over
+  `CadCraft_MepRun` with untrusted JSON checked, `writeDef`/`instText`/`relabel`/`setRunIn`, `sectionOf` with flexible
+  round duct and carrier minimum, `carrierOf`/`ductTypeOf`/`inlineFits`, `runDefaults`/`drainMinimum`, `syncMepData` of
+  the project's pipe specs and families).
+  Tests: `cc_bim --lib` 142 passed (101 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
 - **Best-route dialog model** (`FP14.civilcraft.70`): ui_state / ui_points / ui_options / ui_run (status, summary, points,
