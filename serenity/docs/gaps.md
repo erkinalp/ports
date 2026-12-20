@@ -4171,6 +4171,24 @@ baseline is listed here.
   depths, the nextId ids, the no-position and empty cases), three crossings with and without ground and two in m, three
   crossingsAlong, four trenches, the scene items (attribution present / absent / no osm block), and the IFC model).
   Open: `sewer-ui.js`, `water*.js`, `detention.js`, `erosion.js`, `rain.js`, the `river*.js` family.
+- **Water mains as drawn things (FP14.civilcraft.137, C12).** New `cc_civil::water_objects` for water-objects.js:
+  `FITTING_KINDS`, `MAX_FITTINGS` (5000), `cover_of` (`COVER`: 4 ft / 1.2 m), `layer_defs` (`LAYER_DEFS`: the five
+  C-WATR layers), `clean_fittings` (`cleanFittings`: known kind, a unique `wf1..16` id, a host on a node (a hydrant
+  only) or along a pipe with `t` clamped 0..1 default 0.5, a numeric positive `dia`, the name (60) and note (200)
+  cleaned), `layout` (`layout`: the mains `cover` under the ground from the node z else `zAt`, a reservoir or tank at
+  its ground, the placed fittings on a node or along a pipe, the implicit junction fittings — cross ≥ 4 pipes, tee 3,
+  bend 2 turning ≥ 5° with its angle, reducer for two sizes, cap for a dead end — only at junctions), `schedule` and
+  `schedule_csv` (`schedule` / `scheduleCsv`: the fittings and pipes take-off sorted; the CSV cells formula-guarded and
+  quoted), `scene_items` (`sceneItems`: the C-WATR-MAIN / -HYDR / -VALV / -FITT / -TEXT plan items, the size and kind
+  texts, the hydrant circle with its cross and label, the valve bow-tie, the fitting symbols; nothing without nodes),
+  `water_network` (`waterNetwork`: the mains as a pipe network with a structure at every reached node, its rim and the
+  hydrant `desc`, a pipe per main with its inverts) and `water_from_network` (`waterFromNetwork`: the network read back
+  as mains `wm<n>` / `wp<n>`, each node's ground from its finite rim else the highest invert plus the cover, pipes whose
+  ends are missing or the same dropped). 1 more test (`apps/civilcraft/civil/tests/water_objects.rs`: the constants,
+  the main fixture's cleaning / layout / schedule / CSV / plan items / network out and back, and the edge fixtures —
+  cleaning edge cases, cover override, formula quoting, non-pipe kinds and airvalve / blowoff words, null rims,
+  dropped self-loops and ghost ends). Open: `sewer-ui.js`, `water.js`, `water-ui.js`, `detention.js`, `erosion.js`,
+  `rain.js`, the `river*.js` family.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

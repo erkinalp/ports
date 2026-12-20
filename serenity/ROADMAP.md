@@ -670,6 +670,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.bimcraft.56: MEP network router (`cc_bim::mep_route_network`; routeNetwork, tee placement, main pieces/flows, branches, sliceLine/selfOverlaps); cc-bim --lib 133 tests green.
 - 2026-12-17 FP14.bimcraft.57: MEP reroute planner (`cc_bim::mep_reroute`; networkOf/openEnds, planReroute variants, fixed ends/sizes/items/drop, layout callback); cc-bim --lib 136 tests green.
 - 2026-12-21 FP14.civilcraft.136: C12 underground utility networks (OSM) — new utilnet::services / layer_defs / clean_utilities / diameter_mm / from_overpass / crossings / crossings_along / trench / scene_items / ifc_model; 1 more test.
+- 2026-12-21 FP14.civilcraft.137: C12 water mains as drawn things — new water_objects::clean_fittings / layout / schedule / schedule_csv / scene_items / water_network / water_from_network; 1 more test.
 - 2026-12-21 FP14.civilcraft.135: C12 storm-drain inlets — new inlet::gutter_flow / gutter / frontal_flow / inlet_on_grade / inlet_in_sag / run_inlet / bypass_loop / clean_inlet; 1 more test.
 - 2026-12-21 FP14.civilcraft.134: C12 sanitary sewer design — new sewer::sewer_defaults / clean_sewer / clean_sew_load / peaking_factor / flow_text / sewer_flows / size_sewers; 1 more test.
 - 2026-12-20 FP14.civilcraft.133: C11 swept envelope and dense grid — swept::swept_envelope / envelope / envelope_grid (trace_loops, simplify); 1 more test.

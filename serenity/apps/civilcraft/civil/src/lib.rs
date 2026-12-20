@@ -150,4 +150,5 @@ pub mod unit_prefs;
 pub mod unit_table;
 pub mod units;
 pub mod utilnet;
+pub mod water_objects;
 pub mod zoning;
