@@ -4,6 +4,24 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 130
+
+- `FP14.modelcraft.130`: **Shading images and bake** (0.7 MT.1; RENDER-SPEC § 6.6): `cc_m3d::shading_images` ports the
+  DOM-free part of `shading/images.js` — `IMG_SIZE` (512), `resample` (identity copy, area average down, bilinear up
+  with wrapping and the row flip) and `image_keys` (the `image` and `library` keys a graph names, in node then
+  param order). `cc_m3d::shading_bake` ports `shading/bake.js` — `LAYER_INPUTS`, `plan_bake` (which layers are
+  needed, the linked inputs in link order and the linked inputs outside any layer, `averaged`), the `q8`/`qn`
+  quantisers, `bake_material` (the reference bake at size × size: base = sRGB colour + roughness, data = normal bytes
+  ⌊127x + 128.5⌋ + metalness + opacity, emit = sRGB + 255, height as f32) and `finish_bake` (the OpenPBR record:
+  constants by kind with colours → AP1, linked non-layer inputs averaged over a 64 × 64 grid with notes,
+  `geometry_thin_walled`, the layer means for base colour/roughness/metalness/opacity and emission colour, the colour
+  from afar by `linear_hex`, flags, size, mapping, sharpness, normalStrength, displacementScale, glass, linked).
+  `Val`'s accessors became public so the bake can read values. The `MAPPING` codes and `REC709_TO_AP1`/`rgb_to_ap1`
+  of `render/pt-spec.js` are copied here until that module is ported. Canonical-JSON JS-oracle test `shading_bake`
+  (planBake, bakeMaterial at size 8 with a 2 × 2 test image, finishBake on synthetic size 4 pixels, the empty-links
+  plan, imageKeys, resample up/down/flip). Passing. Open: `libraryImage` (`render/textures.js`) and `decodeImage`
+  (page only), `compile-wgsl.js`, `doc.js`, the editor and library.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 129
 
 - `FP14.modelcraft.129`: **Shading JS evaluator** (0.7 MT.1): `cc_m3d::shading_compile` ports `shading/compile-js.js`

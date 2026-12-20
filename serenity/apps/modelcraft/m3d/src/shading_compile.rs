@@ -20,21 +20,22 @@ pub enum Val {
     V3([f64; 3]),
 }
 impl Val {
-    fn as_f(&self) -> f64 {
+    /// The value as a number (f; vectors by mean).
+    pub fn as_f(&self) -> f64 {
         match self {
             Val::F(x) => *x,
             Val::V2(a) => (a[0] + a[1]) / 2.0,
             Val::V3(a) => (a[0] + a[1] + a[2]) / 3.0,
         }
     }
-    fn as_v2(&self) -> [f64; 2] {
+    pub fn as_v2(&self) -> [f64; 2] {
         match self {
             Val::F(x) => [*x, *x],
             Val::V2(a) => *a,
             Val::V3(a) => [a[0], a[1]],
         }
     }
-    fn as_v3(&self) -> [f64; 3] {
+    pub fn as_v3(&self) -> [f64; 3] {
         match self {
             Val::F(x) => [*x, *x, *x],
             Val::V2(a) => [a[0], a[1], 0.0],
