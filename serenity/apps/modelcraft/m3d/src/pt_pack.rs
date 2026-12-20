@@ -4,6 +4,7 @@
 //! `basis` and `setCamera`. (The three.js geometry baker, `materialRecord`/`appLightParts` and `packScene` — which need
 //! looks.js/materials.js/textures.js and three BufferGeometry accessors — are still to port.)
 
+use std::collections::HashMap;
 use std::f64::consts::PI;
 
 use crate::js::{hypot3, max, min, or, round, truthy};
@@ -2247,4 +2248,404 @@ pub fn app_light_parts(
         })
         .collect();
     AppLightParts { env, sun, lamps, ies, up, r, night, sky, env_i, notes }
+}
+
+// ---- the scene front door: packScene ----
+
+/// An item of a pack scene (`scene.items`): the index of its geometry (the shared geometry object), its placement
+/// matrix (column-major), its look key and whether it is a line item (skipped).
+#[derive(Debug, Clone, Default)]
+pub struct SceneItem {
+    pub geometry: Option<usize>,
+    pub matrix: Option<[f64; 16]>,
+    pub look: Option<String>,
+    pub lines: bool,
+}
+/// The scene's world bounds (`scene.bounds`).
+#[derive(Debug, Clone, Copy)]
+pub struct SceneBounds {
+    pub min: [f64; 3],
+    pub max: [f64; 3],
+}
+/// The adapter's plain scene (`packScene` input): the shared geometries, the placed items, section planes, sun and
+/// lamps, the ground height, the look fallback and own looks, and the camera for the render's aspect.
+pub struct SceneIn<'a> {
+    pub up: Option<[f64; 3]>,
+    pub bounds: Option<SceneBounds>,
+    pub geometries: &'a [GeometryData],
+    pub items: &'a [SceneItem],
+    pub clip: &'a [Plane],
+    pub ground_at: Option<f64>,
+    pub sun: Option<[f64; 3]>,
+    pub lights: &'a [Lamp],
+    pub default_color: &'a str,
+    pub looks: Option<&'a HashMap<String, String>>,
+    pub camera: CamPair,
+}
+/// `packScene`'s options: the picture size, imported image layers by key, instancing, the HDRI, a second camera for
+/// motion blur and the volume data.
+pub struct SceneOpts<'a> {
+    pub w: usize,
+    pub h: usize,
+    pub images: Option<&'a HashMap<String, Vec<u8>>>,
+    pub instancing: bool,
+    pub hdri: Option<&'a crate::pt_sky::Image>,
+    pub camera1: Option<CamPair>,
+    pub volume_data: Option<&'a VolumeData>,
+}
+/// The packed scene and the light parts' notes.
+pub struct PackSceneOut {
+    pub out: PackedOut,
+    pub notes: Vec<String>,
+}
+
+struct PackMats<'a> {
+    keys: Vec<String>,
+    index: HashMap<String, usize>,
+    tex_layers: Vec<Vec<u8>>,
+    tex_of: HashMap<String, Option<RecordTex>>,
+    mat_recs: Vec<Vec<f32>>,
+    settings: Option<&'a Value>,
+    default_color: &'a str,
+    looks: Option<&'a HashMap<String, String>>,
+    images: Option<&'a HashMap<String, Vec<u8>>>,
+}
+
+impl PackMats<'_> {
+    fn rec(&self, key: &str, tex: Option<&RecordTex>) -> Vec<f32> {
+        let own = self.looks.and_then(|m| m.get(key)).map(|s| s.as_str());
+        material_record(key, self.settings, self.default_color, own, tex)
+    }
+    fn layer_for(&mut self, key: &str) -> Option<RecordTex> {
+        if let Some(t) = self.tex_of.get(key) {
+            return t.clone();
+        }
+        let mut t: Option<RecordTex> = None;
+        if let Some(rest) = key.strip_prefix("mat:") {
+            if let Some(nl) = crate::materials::material_layers(rest, crate::pt_spec::TEX_SIZE as usize) {
+                // a node material's baked layers (MT.1, § 6.6)
+                let push = |px: Option<Vec<u8>>, layers: &mut Vec<Vec<u8>>| -> Option<f64> {
+                    match px {
+                        Some(p) => {
+                            layers.push(p);
+                            Some((layers.len() - 1) as f64)
+                        }
+                        None => Some(-1.0),
+                    }
+                };
+                let layer = push(nl.base, &mut self.tex_layers);
+                let data = push(nl.data, &mut self.tex_layers);
+                let emit = push(nl.emit, &mut self.tex_layers);
+                t = Some(RecordTex {
+                    layer,
+                    data,
+                    emit,
+                    scale: Some([1.0 / nl.size[0], 1.0 / nl.size[1]]),
+                    rough: nl.rough,
+                    normal: nl.normal,
+                    metal: nl.metal,
+                    opacity: nl.opacity,
+                    mapping: Some(nl.mapping as f64),
+                    sharpness: Some(nl.sharpness),
+                    normal_strength: Some(nl.normal_strength),
+                });
+            } else if let Some(lr) = lib_layer(rest) {
+                self.tex_layers.push(lr.px);
+                t = Some(RecordTex {
+                    layer: Some((self.tex_layers.len() - 1) as f64),
+                    data: None,
+                    emit: None,
+                    scale: Some([1.0 / lr.size[0], 1.0 / lr.size[1]]),
+                    rough: true,
+                    normal: false,
+                    metal: false,
+                    opacity: false,
+                    mapping: None,
+                    sharpness: None,
+                    normal_strength: None,
+                });
+            }
+        } else if let Some(rest) = key.strip_prefix("img:") {
+            let _ = rest;
+            if let Some(px) = self.images.and_then(|m| m.get(key)) {
+                self.tex_layers.push(px.clone());
+                t = Some(RecordTex {
+                    layer: Some((self.tex_layers.len() - 1) as f64),
+                    data: None,
+                    emit: None,
+                    scale: Some([1.0, 1.0]),
+                    rough: false,
+                    normal: false,
+                    metal: false,
+                    opacity: false,
+                    mapping: None,
+                    sharpness: None,
+                    normal_strength: None,
+                });
+            }
+        }
+        self.tex_of.insert(key.to_string(), t.clone());
+        t
+    }
+    fn mat_index(&mut self, k: &str) -> usize {
+        if let Some(&mi) = self.index.get(k) {
+            return mi;
+        }
+        let mi = self.keys.len();
+        self.index.insert(k.to_string(), mi);
+        self.keys.push(k.to_string());
+        let t = self.layer_for(k);
+        let r = self.rec(k, t.as_ref());
+        self.mat_recs.push(r);
+        mi
+    }
+    fn is_emissive(&mut self, it: &SceneItem) -> bool {
+        let key = it.look.clone().unwrap_or_else(|| "default".to_string());
+        let mi = self.mat_index(&key);
+        let r = self.mat_recs[mi].clone();
+        r[23] > 0.0 && (r[20] > 0.0 || r[21] > 0.0 || r[22] > 0.0)
+    }
+}
+
+/// `packScene(scene, settings, {w, h, images, instancing, hdri, camera1, volumeData})`: the adapter's plain scene →
+/// the packed buffers (material keys with their layers, the ground plane, two-level instancing when possible, lights
+/// from the app's sky/sun/lamps, camera and media).
+pub fn pack_scene(scene: &SceneIn, settings: Option<&Value>, opts: &SceneOpts) -> Result<PackSceneOut, String> {
+    let up = basis(scene.up.unwrap_or([0.0, 0.0, 1.0])).0;
+    let (c, r_radius) = match &scene.bounds {
+        Some(bb) => {
+            let c = [0, 1, 2].map(|k| (bb.min[k] + bb.max[k]) / 2.0);
+            let rr = max(hypot3(bb.max[0] - bb.min[0], bb.max[1] - bb.min[1], bb.max[2] - bb.min[2]) / 2.0, 0.5);
+            (c, rr)
+        }
+        None => ([0.0, 0.0, 0.0], 5.0),
+    };
+    let empty = serde_json::json!({});
+    let s0: &Value = settings.unwrap_or(&empty);
+    let ground_on = settings.map(|s| s.get("ground") != Some(&Value::Bool(false))).unwrap_or(false);
+    let ground_at = scene.ground_at.unwrap_or(0.0);
+
+    // materials: 0 = ground, then one per key (textures as layers)
+    let mut pm = PackMats {
+        keys: vec!["__ground".to_string()],
+        index: HashMap::from([("__ground".to_string(), 0usize)]),
+        tex_layers: Vec::new(),
+        tex_of: HashMap::new(),
+        mat_recs: Vec::new(),
+        settings,
+        default_color: scene.default_color,
+        looks: scene.looks,
+        images: opts.images,
+    };
+    let ground_rec = pm.rec("__ground", None);
+    pm.mat_recs.push(ground_rec);
+
+    // the ground: a square of side 120 R, square to up, at groundAt (world space)
+    let mut ground_mesh: Option<MeshOut> = None;
+    if ground_on {
+        let (_, e1, e2) = basis(up);
+        let s = r_radius * 60.0;
+        let lift = (c[0] * up[0] + c[1] * up[1] + c[2] * up[2]) - ground_at + r_radius * 1e-4;
+        let g0 = [c[0] - up[0] * lift, c[1] - up[1] * lift, c[2] - up[2] * lift];
+        let q = |a: f64, b: f64| -> [f32; 3] {
+            [(g0[0] + e1[0] * a + e2[0] * b) as f32, (g0[1] + e1[1] * a + e2[1] * b) as f32, (g0[2] + e1[2] * a + e2[2] * b) as f32]
+        };
+        let corners = [q(-s, -s), q(s, -s), q(s, s), q(-s, -s), q(s, s), q(-s, s)];
+        let pos: Vec<f32> = corners.iter().flat_map(|p| p.iter().copied()).collect();
+        let mut nor = Vec::with_capacity(18);
+        for _ in 0..6 {
+            nor.extend_from_slice(&[up[0] as f32, up[1] as f32, up[2] as f32]);
+        }
+        let baked = Baked {
+            n: 2,
+            pos,
+            nor,
+            uv: vec![0.0f32; 12],
+            look: Vec::new(),
+            obj: vec![i64::from(crate::pt_spec::GROUND_OBJ), i64::from(crate::pt_spec::GROUND_OBJ)],
+        };
+        ground_mesh = Some(mesh_records(&baked, |_| 0));
+    }
+
+    // the items (a mesh item has a geometry; line items and missing geometries are skipped)
+    let items: Vec<usize> = (0..scene.items.len())
+        .filter(|&i| {
+            let it = &scene.items[i];
+            !it.lines && it.geometry.map(|g| g < scene.geometries.len()).unwrap_or(false)
+        })
+        .collect();
+    let geoms: Vec<usize> = {
+        let mut counts: Vec<(usize, usize)> = Vec::new();
+        for &ii in &items {
+            let gi = scene.items[ii].geometry.unwrap();
+            if let Some(e) = counts.iter_mut().find(|(g, _)| *g == gi) {
+                e.1 += 1;
+            } else {
+                counts.push((gi, 1));
+            }
+        }
+        counts.into_iter().filter(|(_, n)| *n > 1).map(|(g, _)| g).collect()
+    };
+    let two = opts.instancing && scene.clip.is_empty() && items.len() > 1 && !geoms.is_empty();
+    let identity: [f64; 16] = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
+    let mut meshes_opt: Option<Vec<MeshOut>> = None;
+    let mut instances_opt: Option<Vec<InstIn>> = None;
+    if two {
+        // a mesh per distinct geometry (object space, its first placement's look); an instance per placement (its own look)
+        let mut mesh_of: Vec<(usize, isize)> = Vec::new();
+        let mut meshes: Vec<MeshOut> = Vec::new();
+        let mut instances: Vec<InstIn> = Vec::new();
+        let mut glow_idx: Vec<i64> = Vec::new();
+        for (i, &ii) in items.iter().enumerate() {
+            if pm.is_emissive(&scene.items[ii]) {
+                glow_idx.push(i as i64);
+            }
+        }
+        if !glow_idx.is_empty() {
+            let glow_items: Vec<BakeItem> = glow_idx
+                .iter()
+                .map(|&i| {
+                    let it = &scene.items[items[i as usize]];
+                    BakeItem {
+                        geometry: Some(scene.geometries[it.geometry.unwrap()].clone()),
+                        matrix: it.matrix,
+                        look: it.look.clone(),
+                        lines: false,
+                    }
+                })
+                .collect();
+            let baked = bake_triangles(&glow_items, &[], Some(&glow_idx));
+            if baked.n > 0 {
+                let baked_ref = &baked;
+                let mesh = mesh_records(baked_ref, |i| pm.mat_index(&baked_ref.look[i]));
+                meshes.push(mesh);
+                instances.push(InstIn { mesh: meshes.len() - 1, m: Some(identity), material: Some(0xffffffffu32 as f64), obj: Some(-1) });
+            }
+        }
+        for (ii_pos, &ii) in items.iter().enumerate() {
+            let it = &scene.items[ii];
+            if pm.is_emissive(it) {
+                continue;
+            }
+            let gi = it.geometry.unwrap();
+            let have = mesh_of.iter().find(|(g, _)| *g == gi).map(|(_, m)| *m);
+            let mi = match have {
+                Some(m) => m,
+                None => {
+                    let baked = bake_triangles(
+                        &[BakeItem { geometry: Some(scene.geometries[gi].clone()), matrix: None, look: it.look.clone(), lines: false }],
+                        &[],
+                        None,
+                    );
+                    if baked.n == 0 {
+                        mesh_of.push((gi, -1));
+                        continue;
+                    }
+                    let key = it.look.clone().unwrap_or_else(|| "default".to_string());
+                    let m0 = pm.mat_index(&key);
+                    let mesh = mesh_records(&baked, |_| m0);
+                    meshes.push(mesh);
+                    let m = (meshes.len() - 1) as isize;
+                    mesh_of.push((gi, m));
+                    m
+                }
+            };
+            if mi < 0 {
+                continue;
+            }
+            let key = it.look.clone().unwrap_or_else(|| "default".to_string());
+            let material = pm.mat_index(&key);
+            instances.push(InstIn {
+                mesh: mi as usize,
+                m: Some(it.matrix.unwrap_or(identity)),
+                material: Some(material as f64),
+                obj: Some(ii_pos as i64),
+            });
+        }
+        if let Some(gm) = ground_mesh.take() {
+            meshes.push(gm);
+            instances.push(InstIn { mesh: meshes.len() - 1, m: Some(identity), material: Some(0.0), obj: Some(-2) });
+        }
+        if !instances.is_empty() {
+            meshes_opt = Some(meshes);
+            instances_opt = Some(instances);
+        }
+    }
+    let meshes: Vec<MeshOut> = match meshes_opt {
+        Some(m) => m,
+        None => {
+            let bake_items: Vec<BakeItem> = items
+                .iter()
+                .map(|&ii| {
+                    let it = &scene.items[ii];
+                    BakeItem {
+                        geometry: Some(scene.geometries[it.geometry.unwrap()].clone()),
+                        matrix: it.matrix,
+                        look: it.look.clone(),
+                        lines: false,
+                    }
+                })
+                .collect();
+            let baked = bake_triangles(&bake_items, scene.clip, None);
+            let baked_ref = &baked;
+            let mut mesh = mesh_records(baked_ref, |i| pm.mat_index(&baked_ref.look[i]));
+            if let Some(gm) = ground_mesh.take() {
+                // the ground joins the one mesh
+                let n = mesh.n + 2;
+                let mut t = vec![0.0f32; n * 12];
+                t[..mesh.tris.len()].copy_from_slice(&mesh.tris);
+                t[mesh.n * 12..mesh.n * 12 + gm.tris.len()].copy_from_slice(&gm.tris);
+                let mut a = vec![0.0f32; n * 16];
+                a[..mesh.attrs.len()].copy_from_slice(&mesh.attrs);
+                a[mesh.n * 16..mesh.n * 16 + gm.attrs.len()].copy_from_slice(&gm.attrs);
+                mesh = MeshOut { tris: t, attrs: a, n };
+            }
+            vec![mesh]
+        }
+    };
+    let parts = app_light_parts(scene.up, scene.sun, scene.lights, settings, r_radius, opts.hdri);
+    // RN.4: two-point perspective levels the camera (a normal projection only); camera1 = the camera at the shutter's close
+    let two_point = js_truthy(s0.get("twoPoint"));
+    let proj_normal = match s0.get("projection") {
+        None | Some(Value::Null) => true,
+        Some(Value::String(s)) => s == "normal",
+        Some(v) => !js_truthy(Some(v)),
+    };
+    let mut camera = scene.camera;
+    if two_point && proj_normal {
+        let (w, p) = level_camera(&camera.world, &camera.proj, up);
+        camera = CamPair { world: w, proj: p };
+    }
+    let camera1 = match opts.camera1 {
+        Some(mut c1) => {
+            if two_point {
+                let (w, p) = level_camera(&c1.world, &c1.proj, up);
+                c1 = CamPair { world: w, proj: p };
+            }
+            Some(c1)
+        }
+        None => None,
+    };
+    let vol_parts = volume_parts(s0, up, c, r_radius, ground_at, opts.volume_data);
+    let light_parts = LightParts { env: parts.env, sun: parts.sun, lamps: parts.lamps, ies: parts.ies };
+    let out = assemble(&AssembleIn {
+        up,
+        c,
+        r: r_radius,
+        meshes: &meshes,
+        instances: instances_opt.as_deref(),
+        mat_recs: &pm.mat_recs,
+        tex_layers: &pm.tex_layers,
+        light_parts: &light_parts,
+        night: parts.night,
+        camera,
+        camera1,
+        cam_settings: Some(s0),
+        w: opts.w,
+        h: opts.h,
+        keys: &pm.keys,
+        tri_lights: true,
+        vol_parts: vol_parts.as_ref(),
+    })?;
+    Ok(PackSceneOut { out, notes: parts.notes })
 }

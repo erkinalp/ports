@@ -4,6 +4,20 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 162
+
+- `FP14.modelcraft.162`: **Packing scene front door** (`render/pt-pack.js` `packScene`): `cc_m3d::pt_pack` adds
+  `SceneItem`/`SceneBounds`/`SceneIn`/`SceneOpts`/`PackSceneOut` and `pack_scene` — bounds centre/radius, material keys
+  (ground 0, node-material baked layers with base/data/emit in order, library textures and image layers), the ground
+  plane (120 R, lifted R·1e-4, `groundAt`), non-line items with shared-geometry identity, two-level instancing when
+  allowed (baked emissive glow mesh with `0xffffffff` material, object-space mesh per geometry, per-placement
+  material and object id, ground instance) and the one-level fallback with ground merged, `app_light_parts`, two-point
+  levelling (`cameraWords` aspect), `volume_parts` and `assemble` with the light notes. JS-oracle test
+  `pt_pack_packscene` compares eight scenes (two-level, one-level, clip, image layer, node layers + emissive two-level,
+  no ground/bounds, two-point + camera1, elements/lightMix/denoise/caustics) by array hashes, counts, keys, header,
+  bounds, groups, objOfId and notes. Passing (1/1). With this the whole `render/pt-pack.js` is ported. Next:
+  `pt-ref` media/caustic integration test, `pt_output` EXR tail, `pt-wgsl`.
+
 ## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 161
 
 - `FP14.modelcraft.161`: **Packing app light parts** (`render/pt-pack.js` `appLightParts`): `cc_m3d::pt_pack` adds
