@@ -2231,7 +2231,11 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   the neutral axis), `plastic_of` (I strong/weak rectangles, rect; 257-point uniaxial M(N) tables, Np/Mpy0/Mpz0, strong axis
   choice) and `gauge` (yield function μ and gradients). 1 test against node oracle (I: Np 3477600, Mpy0 540739200, Mpz0
   113574000, at(100000) values; rect: Np 5040000, Mpy0 756000000, Mpz0 378000000; gauge μ 0.10412146603129821).
-  Open: rectBiaxial and the app/fem model/shell/dynamics/pushover.
+  Open: the app/fem model/shell/dynamics/pushover.
+- **D76, app/fem rectBiaxial (FP14.detailcraft.79).** `cc_detail::fem_hinge::rect_biaxial(b, h, fy, theta, c)` clips the
+  rectangle against the tilted neutral axis and returns the exact fully plastic `N`/`My`/`Mz` (polygon clipping,
+  signed first moments about z and y); 5 node-oracle cases added to the hinge test (axis-aligned, offset, 0.5 rad,
+  π/4 with offset, 0.3 rad with negative offset). Open: app/fem model/shell/dynamics/pushover.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
