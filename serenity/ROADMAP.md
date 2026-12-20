@@ -709,6 +709,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-21 FP14.bimcraft.95: 3D MEP router adapter (`cc_bim::mep_autoroute`: `plan_ducts`, `obstacles_from`, `to_plan_of`, `loads_of`; duct network vs Node oracle); cc-bim --lib 187 tests green.
 - 2026-12-21 FP14.bimcraft.96: build 3D from a CadCraft MEP drawing (`cc_bim::mep_from2d`: `plan_from2d`, `record_of`, `entities_from_json`, the 2D equip/port/symbol tables), Node-oracle compared; cc-bim --lib 188 tests green.
 - 2026-12-21 FP14.bimcraft.97: PV array yearly yield (`cc_bim::pv_yield`: `yield_of`, `cell_temperature`, `module_dc`, `sky_year`), Node-oracle compared; cc-bim --lib 189 tests green.
+- 2026-12-21 FP14.bimcraft.98: PV array shading (`cc_bim::pv_shade`: `shade_grid`, `blocked`, `sample_points`, `beam_loss`, `obstructions`), Node-oracle compared; cc-bim --lib 190 tests green.
 - 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open; UI check crashed (rustc SIGSEGV), pending.
 - 2026-12-15 FP14.civilcraft.69: the template manager window (civil.templates / civil.templates.save / Templates window over the file model; load/save/apply); UI check blocked by rustc SIGSEGV (pending).
 - 2026-12-15 FP14.civilcraft.68: the template file applied to the project (project_templates_file, apply_templates_file: replace / append by id, one undo step, notes); 1 more test.

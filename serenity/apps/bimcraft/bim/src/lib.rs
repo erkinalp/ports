@@ -117,6 +117,7 @@ pub mod pipe_specs_model;
 pub mod pipe_tables;
 pub mod props;
 pub mod pv_string;
+pub mod pv_shade;
 pub mod pv_sun;
 pub mod pv_yield;
 pub mod qto;
