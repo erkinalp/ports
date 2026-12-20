@@ -4,6 +4,17 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 124
+
+- `FP14.modelcraft.124`: **Bake maps** (0.14 MW.596 lane 2): `cc_m3d::mesh_bake` ports `mesh/bake-maps.js` — `BAKE`
+  limits and defaults, `bake_error` (`same`/`no-uv`/`no-faces`) and `bake_maps` (the detailed mesh's triangles with
+  smooth corner normals, paints and color layer, a BoxTree over them, the simple mesh's UV texel walk with the
+  tangent-space normal, golden-angle cosine-weighted AO, interpolated hit color, Uint8ClampedArray rounding, margin
+  dilation, and the JS progress/cancel checks as callbacks instead of awaits). JS-oracle test `mesh_bake` (error cases;
+  a painted 1.6 cube over a coloured icosphere: hits/texels, sums, sample texels, AO histogram and covered/filled hashes;
+  color-only; short-reach normal-only; cancelled). Passing. Open: curve/inflate, UV, shading, divide, the
+  edit/paint/sculpt tools, a LevelSet implementer for remesh.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 123
 
 - `FP14.modelcraft.123`: **Remesh helpers** (0.7 MD.8): `cc_m3d::mesh_remesh` ports `mesh/remesh.js` —
