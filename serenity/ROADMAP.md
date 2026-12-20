@@ -694,6 +694,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-20 FP14.bimcraft.201: Guide lines (`cc_bim::arch_guides`: cleanGuides, line maths, clip/snap, view/plane guides, style, grips); cc-bim --lib 170 tests green.
 - 2026-12-20 FP14.bimcraft.202: Room acoustics by octave band (`cc_bim::ctx_acoustics`: air absorption, materials/furnishings, reverb, rtProblems); cc-bim --lib 172 tests green.
 - 2026-12-20 FP14.bimcraft.203: Planting placement (`cc_bim::arch_planting`: mulberry32, plantArea, plantLine, countBy); cc-bim --lib 174 tests green.
+- 2026-12-20 FP14.bimcraft.204: Rooms and building outline geometry (`cc_bim::arch_rooms`: planLoops, loopAt, ceilingLoop, area/perim/centroid/labelPoint); cc-bim --lib 176 tests green.
 - 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open; UI check crashed (rustc SIGSEGV), pending.
 - 2026-12-15 FP14.civilcraft.69: the template manager window (civil.templates / civil.templates.save / Templates window over the file model; load/save/apply); UI check blocked by rustc SIGSEGV (pending).
 - 2026-12-15 FP14.civilcraft.68: the template file applied to the project (project_templates_file, apply_templates_file: replace / append by id, one undo step, notes); 1 more test.
