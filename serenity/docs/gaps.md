@@ -2378,6 +2378,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
 - **D111, mitre joints discovery (FP14.detailcraft.110).** Mitre defaults, `bEnd` on connections, mitre `membersOf`, and
   `find_mitres`/`free_mitres`/`similar_mitres` in `cc_detail::connections`. 1 node-oracle test. Open: `buildMitre`, the
   build.js plane cuts (`endCuts` on parts), `mitre-preview.js` and the mitre dialog.
+- **D112, constructability engine (FP14.detailcraft.111).** `cc_detail::constructability` ports `constructability.js`
+  rules (access, bolts, weld, weldaccess, water) over `clash::solids`/`depth_in` (now public). 1 node-oracle test.
+  Open: the reference's per-connection cache (performance only), `Weld.member` for built-up member welds, and the
+  outlined shaped-plate branch of `solids` (a pre-existing clash gap).
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

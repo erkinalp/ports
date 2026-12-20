@@ -4374,6 +4374,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   harness drive them. 6 tests port the JS test's massing and zoning sections.
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.111`: constructability engine: bolt wrench access, bolt spacing, fillet weld limits, torch access to all-round welds and hollow-section water/galvanising rules.
 - `FP14.detailcraft.110`: mitre discovery: defaults, bEnd on connections, mitre membersOf, findMitres/freeMitres/similarMitres.
 - `FP14.detailcraft.109`: switched DetailCraft point-in-polygon/shoelace overlaps to the shared cc_cad_geom::geom2d.
 - `FP14.detailcraft.108`: shared lencalc evaluator (cc-cad) and numtext readNum (cc-detail).

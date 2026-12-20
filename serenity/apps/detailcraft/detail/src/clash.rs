@@ -18,23 +18,25 @@ pub struct Obb {
     pub h: [f64; 3],
 }
 
-struct Solid {
-    r#ref: Value,
-    id: String,
-    concrete: bool,
-    conn: Option<String>,
-    stair: Option<String>,
-    frame: Frame,
-    l: f64,
-    loops: Vec<Loop>,
-    voff: f64,
-    cuts: Vec<(bool, bool, f64, f64)>, // (end is start, side is top, length, depth)
-    depth: f64,
-    lug: bool,
-    bx: Obb,
+pub struct Solid {
+    pub r#ref: Value,
+    pub id: String,
+    pub kind: &'static str,
+    pub concrete: bool,
+    pub conn: Option<String>,
+    pub member: Option<String>,
+    pub stair: Option<String>,
+    pub frame: Frame,
+    pub l: f64,
+    pub loops: Vec<Loop>,
+    pub voff: f64,
+    pub cuts: Vec<(bool, bool, f64, f64)>, // (end is start, side is top, length, depth)
+    pub depth: f64,
+    pub lug: bool,
+    pub bx: Obb,
 }
 
-fn solids(state: &crate::store::State, built: &Built, phases: Option<&[f64]>) -> Vec<Solid> {
+pub fn solids(state: &crate::store::State, built: &Built, phases: Option<&[f64]>) -> Vec<Solid> {
     let keep = |ph: f64| phases.is_none_or(|p| p.contains(&crate::js::or(ph, 1.0)));
     let mut out = Vec::new();
     for p in &built.parts {
@@ -51,8 +53,10 @@ fn solids(state: &crate::store::State, built: &Built, phases: Option<&[f64]>) ->
         out.push(Solid {
             r#ref: r,
             id: p.id.clone(),
+            kind: "steel",
             concrete: false,
             conn: p.conn.clone(),
+            member: p.member.clone(),
             stair: p.stair.clone(),
             frame: p.frame,
             l: p.length,
@@ -83,8 +87,10 @@ fn solids(state: &crate::store::State, built: &Built, phases: Option<&[f64]>) ->
         out.push(Solid {
             r#ref: json!({ "kind": "footing", "id": f.get("id") }),
             id: format!("footing:{}", string_of(f.get("id"))),
+            kind: "concrete",
             concrete: true,
             conn: None,
+            member: None,
             stair: None,
             frame: Frame { o, x, u, v, len: f64::NAN },
             l: g("L"),
@@ -167,7 +173,7 @@ fn loops_at(s: &Solid, x: f64) -> Vec<Loop> {
     }
     loops
 }
-fn depth_in(s: &Solid, w: V3) -> f64 {
+pub fn depth_in(s: &Solid, w: V3) -> f64 {
     let l = to_local(&s.frame, w, s.voff);
     if l.x <= 0.0 || l.x >= s.l {
         return 0.0;
