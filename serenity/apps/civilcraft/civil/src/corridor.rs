@@ -40,6 +40,8 @@ pub struct Assembly {
     pub no_end_r: bool,
     /// the project's length unit (the `noEnd` edge epsilon: 0.003 m / 0.01 ft)
     pub units: String,
+    /// `corridor.parts` (0.7 D7.35): the assembly's side parts `{ L, R }`, cleaned
+    pub parts: Option<Value>,
     /// the project's alignments / profiles / offset alignments for the point-control sources (set by the project)
     pub ctl_env: Option<std::sync::Arc<CtlEnv>>,
 }
@@ -106,6 +108,7 @@ pub fn default_assembly(units: &str) -> Assembly {
             no_end_l: false,
             no_end_r: false,
             units: "m".into(),
+            parts: None,
             ctl_env: None,
         }
     } else {
@@ -130,6 +133,7 @@ pub fn default_assembly(units: &str) -> Assembly {
             no_end_l: false,
             no_end_r: false,
             units: "ft".into(),
+            parts: None,
             ctl_env: None,
         }
     }
@@ -229,6 +233,10 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
         return empty(t("corr.err.slopes", &[]));
     }
     let tpl_on = !a.regions.is_empty() && !a.templates.is_empty();
+    let custom =
+        !tpl_on && a.parts.as_ref().and_then(Value::as_object).is_some_and(|p| !arr(p.get("L")).is_empty() || !arr(p.get("R")).is_empty());
+    let asm_j = serde_json::json!({ "parts": a.parts.clone().unwrap_or(Value::Null), "laneSlope": a.lane_slope, "lane": a.lane });
+    let nc = if custom { crate::corridor_parts::nc_of(Some(&asm_j)) } else { a.lane_slope };
     let mut from = max(alignment.start, profile.start);
     let mut to = min(alignment.end, profile.end);
     if let Some(f) = a.from.filter(|f| f.is_finite()) {
@@ -329,7 +337,9 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
         }
     }
     let sp = match &a.sup {
-        Some(sup) if sup.on => Some(super_plan(alignment, Some(sup), a.lane_slope, a.lane)),
+        Some(sup) if sup.on => {
+            Some(super_plan(alignment, Some(sup), nc, if custom { crate::corridor_parts::lane_run_width(Some(&asm_j)) } else { a.lane }))
+        }
         _ => None,
     };
     if let Some(sp) = &sp {
@@ -360,8 +370,8 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
         let rx = p.dir.jsin();
         let ry = -p.dir.jcos(); // to the right
         let sl = match &sp {
-            Some(sp) => slopes_at(sp, sta, a.lane_slope),
-            None => (a.lane_slope, a.lane_slope),
+            Some(sp) => slopes_at(sp, sta, nc),
+            None => (nc, nc),
         };
         if tpl_on {
             let ri = usize::try_from(crate::templates::region_at(&a.regions, sta).max(0)).unwrap_or(0);
@@ -386,6 +396,32 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
                 }
             }
             sections.push(Section { sta, slopes: sp.as_ref().map(|_| sl), l, r, comps: Some(Value::Object(comps)), region: Some(ri) });
+            continue;
+        }
+        if custom {
+            // 0.7 D7.35: the parts of this side
+            let mut sides: [Vec<CP>; 2] = [Vec::new(), Vec::new()];
+            for (k, sx) in [(0usize, -1.0f64), (1usize, 1.0f64)] {
+                let ux = rx * sx;
+                let uy = ry * sx;
+                let cl = CP { x: p.x, y: p.y, z: z0, kind: None, code: Some("CL".into()) };
+                let side_name = if k == 0 { "L" } else { "R" };
+                let side_parts: Vec<Value> = match a.parts.as_ref().and_then(|pp| pp.get(side_name)) {
+                    Some(v) if !arr(Some(v)).is_empty() => arr(Some(v)).to_vec(),
+                    _ => crate::corridor_parts::preset_parts("rural", if a.units == "m" { "m" } else { "ft" }),
+                };
+                let dsl = if k == 0 { sl.0 } else { sl.1 } - nc;
+                let no_end = if k == 0 { a.no_end_l } else { a.no_end_r };
+                let w = walk_side(&side_parts, p.x, p.y, ux, uy, z0, &cl, dsl, a, surface, step, far, eps, no_end);
+                if w.dl.kind == Some("off") {
+                    off += 1;
+                }
+                if let Some(side) = sides.get_mut(k) {
+                    *side = w.det;
+                }
+            }
+            let [l, r] = sides;
+            sections.push(Section { sta, slopes: sp.as_ref().map(|_| sl), l, r, comps: None, region: None });
             continue;
         }
         let mut sides: [Vec<CP>; 2] = [Vec::new(), Vec::new()];
@@ -447,6 +483,69 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
                 (name.clone(), pts)
             })
             .collect()
+    } else if custom {
+        // 0.7 D7.35: a line for every other code (FL_L, TOC_R, WALK_L …)
+        let dl_line = |left: bool| -> Vec<CP> {
+            sections.iter().map(|s| (if left { &s.l } else { &s.r }).last().cloned().unwrap_or_else(|| cp0.clone())).collect()
+        };
+        let sh_line = |left: bool| -> Vec<CP> {
+            sections
+                .iter()
+                .map(|s| {
+                    let v = if left { &s.l } else { &s.r };
+                    v.len().checked_sub(2).and_then(|i| v.get(i).cloned()).unwrap_or_else(|| cp0.clone())
+                })
+                .collect()
+        };
+        let eop_line = |left: bool| -> Vec<CP> {
+            sections
+                .iter()
+                .map(|s| {
+                    let v = if left { &s.l } else { &s.r };
+                    v.iter()
+                        .find(|q| q.code.as_deref() == Some("EOP"))
+                        .cloned()
+                        .unwrap_or_else(|| v.first().cloned().unwrap_or_else(|| cp0.clone()))
+                })
+                .collect()
+        };
+        let mut ls: Vec<(String, Vec<CP>)> = vec![
+            ("CL".into(), line(true, 0)),
+            ("EOP_L".into(), eop_line(true)),
+            ("SH_L".into(), sh_line(true)),
+            ("DL_L".into(), dl_line(true)),
+            ("EOP_R".into(), eop_line(false)),
+            ("SH_R".into(), sh_line(false)),
+            ("DL_R".into(), dl_line(false)),
+        ];
+        for (side_name, left) in [("L", true), ("R", false)] {
+            let mut codes: Vec<String> = Vec::new();
+            if let Some(first) = sections.first() {
+                let v = if left { &first.l } else { &first.r };
+                for q in v {
+                    if let Some(cd) = q.code.as_deref().filter(|cd| *cd != "DL" && *cd != "EOP")
+                        && !codes.iter().any(|x| x == cd)
+                    {
+                        codes.push(cd.to_string());
+                    }
+                }
+            }
+            for cd in codes {
+                let key = format!("{cd}_{side_name}");
+                if ls.iter().any(|(k, _)| k == &key) {
+                    continue;
+                }
+                let pts: Vec<CP> = sections
+                    .iter()
+                    .filter_map(|s| {
+                        let v = if left { &s.l } else { &s.r };
+                        v.iter().find(|q| q.code.as_deref() == Some(cd.as_str())).cloned()
+                    })
+                    .collect();
+                ls.push((key, pts));
+            }
+        }
+        ls
     } else {
         vec![
             ("CL".into(), line(true, 0)),
@@ -548,6 +647,7 @@ pub fn read_assembly(v: &Value, units: &str) -> Assembly {
         no_end_l: no_end.and_then(|x| x.get("L")) == Some(&Value::Bool(true)),
         no_end_r: no_end.and_then(|x| x.get("R")) == Some(&Value::Bool(true)),
         units: d.units,
+        parts: crate::corridor_parts::clean_sides(v.get("parts"), units),
         ctl_env: None,
     }
 }
@@ -582,6 +682,104 @@ struct WalkTpl {
     det: Vec<CP>,
     dl: CP,
     comps: Vec<Value>,
+}
+
+/// The next code in a side: the base name, then base2, base3 for repeats (as the JS `code(base)`).
+fn next_code(seen: &mut std::collections::HashMap<String, usize>, base: &str) -> String {
+    let n = seen.entry(base.to_string()).or_insert(0);
+    *n += 1;
+    if *n > 1 { format!("{base}{n}") } else { base.to_string() }
+}
+
+/// corridor.js `walkSide`: one side of one section from its parts (0.7 D7.35). `det` = the centreline and every part
+/// edge out, `dl` = the daylight (or the edge point for a `noEnd` side). The WL.25 targets are not applied yet.
+#[allow(clippy::too_many_arguments)]
+fn walk_side(
+    parts: &[Value],
+    px: f64,
+    py: f64,
+    ux: f64,
+    uy: f64,
+    z0: f64,
+    cl: &CP,
+    dsl: f64,
+    a: &Assembly,
+    surface: &Surface,
+    step: f64,
+    far: f64,
+    eps: f64,
+    no_end: bool,
+) -> WalkTpl {
+    let ty_of = |q: &&Value| q.get("type").and_then(Value::as_str).unwrap_or("").to_string();
+    let day = parts.iter().find(|q| ty_of(q) == "daylight");
+    let body: Vec<&Value> = parts.iter().filter(|q| ty_of(q) != "daylight").collect();
+    let mut run = 0usize;
+    while run < body.len() && ty_of(&body[run]) == "lane" {
+        run += 1;
+    }
+    let mut det = vec![cl.clone()];
+    let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    let mut t = 0.0f64;
+    let mut z = z0;
+    let mut prev: Option<f64> = None;
+    for (i, q) in body.iter().enumerate() {
+        let ty = ty_of(q);
+        let f = |k: &str| q.get(k).and_then(Value::as_f64);
+        if ty == "curb" {
+            let h = f("h").unwrap_or(0.0);
+            let w = f("w").unwrap_or(0.0);
+            let drop = f("drop").unwrap_or(0.0);
+            t += eps;
+            z += h;
+            let cd = next_code(&mut seen, "TOC");
+            det.push(CP { x: px + ux * t, y: py + uy * t, z, kind: None, code: Some(cd) });
+            t += w;
+            let cd = next_code(&mut seen, "BOC");
+            det.push(CP { x: px + ux * t, y: py + uy * t, z, kind: None, code: Some(cd) });
+            if drop > 0.0 {
+                t += eps;
+                z -= drop;
+                let cd = next_code(&mut seen, "BC");
+                det.push(CP { x: px + ux * t, y: py + uy * t, z, kind: None, code: Some(cd) });
+            }
+            continue;
+        }
+        let w = f("w").unwrap_or(f64::NAN);
+        if !(w > 1e-9) {
+            continue;
+        }
+        let mut slope = f("slope").unwrap_or(f64::NAN);
+        if ty == "lane" {
+            slope += dsl;
+        } else if ty == "shoulder"
+            && i == run
+            && let Some(pv) = prev
+        {
+            slope = if pv > slope { pv } else { slope };
+        }
+        t += w;
+        z -= w * slope;
+        let cd = if ty == "lane" {
+            if i + 1 == run { "EOP".to_string() } else { next_code(&mut seen, "LANE") }
+        } else {
+            next_code(&mut seen, crate::corridor_parts::part_code(&ty).unwrap_or("P"))
+        };
+        det.push(CP { x: px + ux * t, y: py + uy * t, z, kind: None, code: Some(cd) });
+        if ty == "lane" {
+            prev = Some(slope);
+        }
+    }
+    let sh = det.last().cloned().unwrap_or_else(|| cl.clone());
+    let dl = if no_end {
+        CP { x: sh.x + ux * eps, y: sh.y + uy * eps, z: sh.z, kind: Some("flat"), code: Some("DL".into()) }
+    } else {
+        let day_cut = day.and_then(|q| q.get("cut")).and_then(Value::as_f64).filter(|x| *x != 0.0).unwrap_or(a.cut);
+        let day_fill = day.and_then(|q| q.get("fill")).and_then(Value::as_f64).filter(|x| *x != 0.0).unwrap_or(a.fill);
+        let r = cast_slope(surface, crate::geo::p2(sh.x, sh.y), ux, uy, sh.z, day_cut, day_fill, 1.0, max(0.1, step / 20.0), far);
+        CP { x: r.x, y: r.y, z: r.z, kind: Some(r.kind), code: Some("DL".into()) }
+    };
+    det.push(dl.clone());
+    WalkTpl { det, dl, comps: Vec::new() }
 }
 
 #[allow(clippy::too_many_arguments)]

@@ -3441,6 +3441,19 @@ baseline is listed here.
   the defaults, `ncOf`, `laneRunWidth`, targets and `sectionHit`). Open: the parts path in `corridorPatch`
   (`A.parts` / `presetParts('rural')` fallback, `walkSide`), the WL.25 targets there (`A.targets`, `tgOf` / `hitOf`,
   `info.targets`), and the openings / ties recast.
+- **Corridor parts path (FP14.civilcraft.75).** `cc_civil::corridor`'s `Assembly` carries `parts` (`clean_sides`), and
+  `corridor_patch` runs the custom path when templates are off and a side has parts: `nc = nc_of(A)`, the super plan
+  takes `nc` and `lane_run_width(A)`, the per-station slopes start from `nc`, and each side runs `walk_side` over its
+  parts (or `preset_parts('rural')` when that side is empty): lanes at `slope + dsl`, the low side's shoulder no
+  flatter than its lane, a curb's eps / h / w / drop with TOC / BOC / BC, the LANE / EOP / FL / SH / STRIP / WALK codes
+  (repeats get a number), a zero width skipped, the daylight from the day part's `cut` / `fill` else the assembly's,
+  and a `noEnd` side flat at the edge (eps out); the `noEnd` flag is taken from the assembly's L / R; `info.lines`
+  keeps the base seven and adds a line per other code on each side (CL_L, FL_L, TOC_L, WALK_L …); 3 tests
+  (`apps/civilcraft/civil/tests/corridor_parts_path.rs` — the urban / rural hand values from test-civilcraft-assembly.mjs
+  down to the 3:1 daylight and line keys; the parts corridor equal to the simple one at every section point; the per-side
+  1:1 / 4:1 cut daylights and `noEnd` on a parts side). Open: the WL.25 targets (`A.targets` / `tgOf` / `hitOf` /
+  `info.targets` and the parts / simple / template `hit` hooks), the courses under a part (`pt.part` / `pt.layers`,
+  `courseQuantities`), the openings / ties recast and their `noEnd`.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

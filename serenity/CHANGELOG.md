@@ -4152,6 +4152,11 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Corridor parts path** (`FP14.civilcraft.75`): `Assembly` reads `corridor.parts` (`clean_sides`); `corridor_patch`
+  picks the custom path (templates off, a side has parts), `nc_of` / `lane_run_width` feed the super plan and section
+  slopes; `walk_side` walks the parts from the centre out (lanes, shoulder, gutter, curb TOC / BOC / BC, strip, walk,
+  codes, the daylight cut / fill, a `noEnd` edge); lines include the per-code lines (CL_L, FL_L, TOC_L, WALK_L …);
+  3 tests (`corridor_parts_path.rs`).
 - **Corridor parts and targets model** (`FP14.civilcraft.74`): new `cc_civil::corridor_parts` — `default_part`,
   `preset_parts` (urban / rural, ft / m), `clean_layers` / `default_layer` (pavement courses), `clean_parts` /
   `clean_sides` (the untrusted side parts, one daylight last, 12 cap), `nc_of`, `lane_run_width`, `clean_targets`

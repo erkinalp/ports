@@ -669,6 +669,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
   structure, architecture, documentation, scans, USD, UI) stays open and listed in the plan and `docs/gaps.md`.
 - 2026-12-14 FP14.bimcraft.56: MEP network router (`cc_bim::mep_route_network`; routeNetwork, tee placement, main pieces/flows, branches, sliceLine/selfOverlaps); cc-bim --lib 133 tests green.
 - 2026-12-17 FP14.bimcraft.57: MEP reroute planner (`cc_bim::mep_reroute`; networkOf/openEnds, planReroute variants, fixed ends/sizes/items/drop, layout callback); cc-bim --lib 136 tests green.
+- 2026-12-20 FP14.civilcraft.75: the corridor parts path — Assembly parts (clean_sides), nc_of / lane_run_width in the super plan and section slopes, walk_side (parts, curb, codes, daylight, noEnd), per-code lines; 3 tests.
 - 2026-12-20 FP14.civilcraft.74: the corridor parts and targets model — new cc_civil::corridor_parts (default_part, preset_parts, clean_layers / default_layer, clean_parts / clean_sides, nc_of, lane_run_width, clean_targets, section_hit); 2 node-oracle tests.
 - 2026-12-20 FP14.civilcraft.73: the corridor named values and assembly noEnd wired into the sweep — read_assembly named/noEnd/units, namedAt over the use params, row-end sections, the simple path edge DL and the region side noEnd edge point; 2 tests.
 - 2026-12-20 FP14.civilcraft.72: the template binding check and named values — binding_check (the draft's bound params and problems), clean_named / named_value_at / named_at (ramp / hold / point rows, untrusted cleaning); 2 node-oracle tests.
