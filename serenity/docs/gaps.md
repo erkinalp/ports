@@ -3537,6 +3537,13 @@ baseline is listed here.
   (`apps/civilcraft/civil/tests/solar.rs`). Open: `solar.js`'s `planGround` / `moduleGeometry` / `horizonProfile` /
   `yieldGround` / `tableRows`, `solar-state.js` and `cleanSolarArray` / `cleanSolar`, `solar-run.js`, `pv/*`, the UI
   panel and 3D mesh.
+- **PV module table (FP14.civilcraft.83).** New `cc_civil::pv` starts `pv/pv.js`: `starter_module()` (`STARTER_MODULE`,
+  the labelled generic ~400 Wp values) and `clean_module(m)` → `{ ok, module, errors }` (the id trimmed and cut to 60,
+  the name cut to 120 with the id as its fallback, `starter` truthy, the positive numbers wp / voc / vmp / isc / imp /
+  noct / lengthMm / widthMm, a thickness of 30 mm when not positive, the coefficients betaVoc / gammaPmax / alphaIsc /
+  betaVmp / iamB0 in range with their defaults — betaVmp falling back to betaVoc — and the `id` / `vmp` / `imp` errors);
+  1 test (`apps/civilcraft/civil/tests/pv.rs`). Open: `cleanModules`, the inverter table, the frame / normal / basis /
+  roof-face maths, `winterPitch`, `groundLayout`, `modulesCsv` / `parseModulesCsv`.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
