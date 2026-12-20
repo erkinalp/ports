@@ -68,6 +68,7 @@ pub mod frame_weld;
 pub mod framing;
 pub mod geom;
 pub mod i18n;
+pub mod issue_history;
 pub mod issues;
 pub mod joint_check;
 pub mod js;

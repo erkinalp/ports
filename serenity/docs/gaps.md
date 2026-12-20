@@ -2320,6 +2320,11 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `unit_table.json` generated from the JS `UNITS`: conversion/exact factors, marks and case rules, `read_number` mixed
   fractions, `parse`/`parse_to` (ft-in, DMS, slope, bare-unit, error codes), `format` (ft-in, DMS, H:V, rise:run, marks),
   `unit_name`, `by_insunits`/`insunits_of` and angle/slope helpers. 1 node-oracle test. Open: `unit-prefs.js`, `unit-settings.js` and UI wiring.
+- **D95, issuelog/history.js part 1 (FP14.detailcraft.94).** `cc_detail::issue_history` ports the shared history core:
+  `next_rev` (letters + numbered), `text_print` (FNV-1a UTF-16 base36), `sheet_print`/`element_print`, cleaning,
+  prints packing/unpacking/comparison, issue planning/addition/removal, `changes_since`, record references/put/drop/
+  filtering. 1 node-oracle test. Open: changelog tables/CSV/Markdown, `historyJson`/`readHistoryJson`, `mergeHistory`,
+  `fromSheetIssues`.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
