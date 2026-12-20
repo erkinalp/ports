@@ -2611,6 +2611,295 @@ pub fn run_schedules(w: &mut W, reg: Option<&SpecRegistry>) -> R<RunSchedules> {
     })
 }
 
+fn world_pt(m: &[f64; 16], p: [f64; 3]) -> [f64; 3] {
+    [
+        m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12],
+        m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13],
+        m[2] * p[0] + m[6] * p[1] + m[10] * p[2] + m[14],
+    ]
+}
+
+fn nominal_of(p: Option<crate::mep_pipes::MepSize>) -> f64 {
+    match p {
+        Some(p) => {
+            if p.metric {
+                p.dn.unwrap_or(0.0)
+            } else {
+                p.nps
+            }
+        }
+        None => 0.0,
+    }
+}
+
+fn storey_matrix(w: &mut W, storey: Option<Id>, cache: &mut HashMap<u64, [f64; 16]>) -> R<[f64; 16]> {
+    let key = storey.unwrap_or(0.0) as u64;
+    if let Some(m) = cache.get(&key) {
+        return Ok(*m);
+    }
+    let m = w.storey_world(storey.unwrap_or(0.0))?;
+    cache.insert(key, m);
+    Ok(m)
+}
+
+/// One run of `drainPlan`: its units (UHC under NBR 8160, DFU under the IPC), the smallest size it may not go under, its
+/// present size, the size it needs (when any), whether the need is bigger than the present size, whether no size it is
+/// made in carries the load, and the nominal it ends up at.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrainPlanRow {
+    pub id: Id,
+    pub guid: String,
+    pub std: &'static str,
+    pub units: f64,
+    pub floor: f64,
+    pub size: String,
+    pub need: Option<String>,
+    pub need_nominal: Option<f64>,
+    pub grow: bool,
+    pub toobig: bool,
+    pub after: f64,
+}
+
+/// `drainPlan(w)`'s Map: the rows in `upstreamFirst` order.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct DrainPlan {
+    pub rows: Vec<DrainPlanRow>,
+}
+
+impl DrainPlan {
+    pub fn get(&self, guid: &str) -> Option<&DrainPlanRow> {
+        self.rows.iter().find(|r| r.guid == guid)
+    }
+}
+
+/// `drainPlan(w)`: the sanitary runs (world mm) and the plumbing fixtures' drain connectors sized by `mep_drainage`: each
+/// run's units, the smallest size it may not go under (NBR: the fixtures' DN and a building drain's DN 100; IPC: the
+/// fixtures' trap) lifted by what flows into it, and the smallest size of its material that carries them.
+pub fn drain_plan(w: &mut W, reg: Option<&SpecRegistry>) -> R<DrainPlan> {
+    let mut cache: HashMap<u64, [f64; 16]> = HashMap::new();
+    let mut druns: Vec<crate::mep_drainage::DrainRun> = Vec::new();
+    let mut by: Vec<Run> = Vec::new();
+    for r in &read_runs(w)? {
+        if !(r.kind == "pipe" && r.system == "san") {
+            continue;
+        }
+        let Some(sec) = section_of(r, reg) else { continue };
+        let m = storey_matrix(w, r.storey, &mut cache)?;
+        let verts: Vec<[f64; 3]> = crate::mep_layout::run_vertices(r).iter().map(|q| world_pt(&m, *q)).collect();
+        druns.push(crate::mep_drainage::DrainRun { guid: r.guid.clone(), od: sec.od.unwrap_or(0.0), verts });
+        by.push(r.clone());
+    }
+    let mut fixtures: Vec<crate::mep_drainage::DrainFixture> = Vec::new();
+    for q in read_fixture_ports(w)? {
+        if q.domain == "pipe" && q.system == "san" && q.flow == "out" && !q.fixture.is_empty() {
+            let m = storey_matrix(w, q.storey, &mut cache)?;
+            fixtures.push(crate::mep_drainage::DrainFixture { id: q.id, p: world_pt(&m, q.p), size: q.size, kind: q.fixture.clone() });
+        }
+    }
+    let net = crate::mep_drainage::drain_network(&druns, &fixtures);
+    let mut plan: Vec<(String, DrainPlanRow)> = Vec::new();
+    for g in crate::mep_drainage::upstream_first(&net) {
+        let Some(r) = by.iter().find(|r| r.guid == g) else { continue };
+        let Some(n) = net.get(&g) else { continue };
+        let std = crate::mep_pipes::standard_of(&r.mat);
+        let units = if std == "br" { n.uhc } else { n.dfu };
+        let sizes: Vec<(String, f64)> = crate::mep_pipes::sizes_for(&r.mat, &r.cls, reg)
+            .into_iter()
+            .map(|key| {
+                let nominal = nominal_of(crate::mep_pipes::pipe_size(&r.mat, &r.cls, &key, reg));
+                (key, nominal)
+            })
+            .collect();
+        let mut floor = if std == "br" {
+            crate::js::max(n.min_dn, if r.role == "main" { crate::mep_drainage::MAIN_MIN_DN } else { 0.0 })
+        } else {
+            n.min_in
+        };
+        for u in &n.up {
+            if let Some(q) = plan.iter().find(|(k, _)| k == u).map(|(_, q)| q)
+                && q.std == std
+            {
+                floor = crate::js::max(floor, q.after);
+            }
+        }
+        let now = nominal_of(crate::mep_pipes::pipe_size(&r.mat, &r.cls, &r.size, reg));
+        let need =
+            if units > 0.0 || floor > 0.0 { crate::mep_drainage::smallest_size(std, &sizes, units, r.slope, &r.role, floor) } else { None };
+        let need_nominal = need.map(|i| sizes[i].1);
+        let grow = need_nominal.is_some_and(|nn| nn > now + 1e-9);
+        let toobig = (units > 0.0 || floor > 0.0) && need.is_none();
+        let after = if grow { need_nominal.unwrap_or(now) } else { now };
+        plan.push((
+            g.clone(),
+            DrainPlanRow {
+                id: r.id,
+                guid: g,
+                std,
+                units,
+                floor,
+                size: r.size.clone(),
+                need: need.map(|i| sizes[i].0.clone()),
+                need_nominal,
+                grow,
+                toobig,
+                after,
+            },
+        ));
+    }
+    Ok(DrainPlan { rows: plan.into_iter().map(|(_, r)| r).collect() })
+}
+
+/// `sizeDrains()` (the writer given): every run that should grow takes the size the plan needs, is relabelled, and its
+/// storey is made again (`regenMep`).
+pub fn size_drains(w: &mut W, ctx: &mut WriteCtx, reg: Option<&SpecRegistry>, oems: Option<&OemRegistry>) -> R<()> {
+    let plan = drain_plan(w, reg)?;
+    let runs: Vec<Run> = read_runs(w)?;
+    let mut storeys: Vec<Option<Id>> = Vec::new();
+    for q in &plan.rows {
+        if !q.grow {
+            continue;
+        }
+        let Some(need) = &q.need else { continue };
+        let Some(r) = runs.iter().find(|r| r.guid == q.guid) else { continue };
+        let mut next = r.clone();
+        next.size = need.clone();
+        write_def(w, r.id, &next, reg)?;
+        relabel(w, r.id, &next, reg)?;
+        if !storeys.contains(&r.storey) {
+            storeys.push(r.storey);
+        }
+    }
+    for st in &storeys {
+        regen_mep_opt(w, ctx, *st, reg, oems, &[])?;
+    }
+    Ok(())
+}
+
+/// `planReslope`'s run: the resloped run in its own storey's plan mm (the world height change put back on its local
+/// corners), with its storey and its element id.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct PlannedReslopeRun {
+    pub guid: String,
+    pub slope: f64,
+    pub points: Vec<[f64; 3]>,
+    pub storey: Option<Id>,
+    pub id: Id,
+}
+
+/// `planReslope`'s plan (when the outlet is one run): `mep_slope::reslope`'s answer with each run's storey and id.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct PlanReslopeOut {
+    pub ok: bool,
+    pub runs: Vec<PlannedReslopeRun>,
+    pub changed: Vec<String>,
+    pub moved: usize,
+    pub count: usize,
+    pub problems: Vec<crate::mep_slope::ReslopeProblem>,
+}
+
+/// `planReslope`'s answer: `{ ask, outlets }` when the outlet is not one run, else the plan.
+#[derive(Debug, Clone, PartialEq)]
+pub enum PlanReslopeResult {
+    Ask { outlets: Vec<String> },
+    Plan(PlanReslopeOut),
+}
+
+/// `planReslope(w, { outlet, useMin })`: the sanitary runs and the fixtures' drain connectors (world mm) go to
+/// `mep_slope::reslope`; the resloped corners come back as their storey's plan mm (the height change added to the local
+/// corners: a storey's up stays up), each run with its storey and element id. Nothing is written.
+pub fn plan_reslope(w: &mut W, reg: Option<&SpecRegistry>, outlet: Option<&str>, use_min: bool) -> R<PlanReslopeResult> {
+    let mut cache: HashMap<u64, [f64; 16]> = HashMap::new();
+    let src: Vec<Run> = read_runs(w)?.into_iter().filter(|r| r.kind == "pipe" && r.system == "san").collect();
+    let mut s_runs: Vec<crate::mep_slope::SlopeRun> = Vec::new();
+    for r in &src {
+        let m = storey_matrix(w, r.storey, &mut cache)?;
+        let od = section_of(r, reg).and_then(|s| s.od).map_or(0.0, or0);
+        let min = crate::mep_model::drain_minimum(r, reg).unwrap_or(0.0);
+        s_runs.push(crate::mep_slope::SlopeRun {
+            guid: r.guid.clone(),
+            points: r.points.iter().map(|q| world_pt(&m, *q)).collect(),
+            slope: or0(r.slope),
+            min: or0(min),
+            od,
+        });
+    }
+    let mut s_fixtures: Vec<crate::mep_slope::SlopeFixture> = Vec::new();
+    for q in read_fixture_ports(w)? {
+        if q.domain == "pipe" && q.system == "san" && q.flow == "out" && !q.fixture.is_empty() {
+            let m = storey_matrix(w, q.storey, &mut cache)?;
+            s_fixtures.push(crate::mep_slope::SlopeFixture { p: world_pt(&m, q.p), size: q.size });
+        }
+    }
+    match crate::mep_slope::reslope(&s_runs, &s_fixtures, outlet, use_min, &[]) {
+        crate::mep_slope::ReslopeResult::Ask(a) => Ok(PlanReslopeResult::Ask { outlets: a.outlets }),
+        crate::mep_slope::ReslopeResult::Plan(plan) => {
+            let mut runs: Vec<PlannedReslopeRun> = Vec::new();
+            for q in &plan.runs {
+                let Some(r) = src.iter().find(|r| r.guid == q.guid) else { continue };
+                let o_pts = s_runs.iter().find(|x| x.guid == q.guid).map(|x| x.points.clone()).unwrap_or_default();
+                let points: Vec<[f64; 3]> = q
+                    .points
+                    .iter()
+                    .enumerate()
+                    .map(|(k, p)| {
+                        let local = r.points.get(k).copied().unwrap_or([0.0; 3]);
+                        let base = o_pts.get(k).map_or(0.0, |x| x[2]);
+                        [local[0], local[1], local[2] + (p[2] - base)]
+                    })
+                    .collect();
+                runs.push(PlannedReslopeRun { guid: q.guid.clone(), slope: q.slope, points, storey: r.storey, id: r.id });
+            }
+            Ok(PlanReslopeResult::Plan(PlanReslopeOut {
+                ok: plan.ok,
+                runs,
+                changed: plan.changed,
+                moved: plan.moved,
+                count: plan.count,
+                problems: plan.problems,
+            }))
+        }
+    }
+}
+
+/// `reslopeDrains(opts)`: `planReslope` applied (the writer given) — `mep.err.reslope.outlet` when the outlet is not
+/// one run, `mep.err.reslope` when the plan has problems (nothing written either way); the changed runs take the new
+/// slope and corners, and each storey is made again (`regenMep`).
+pub fn reslope_drains(
+    w: &mut W,
+    ctx: &mut WriteCtx,
+    reg: Option<&SpecRegistry>,
+    oems: Option<&OemRegistry>,
+    outlet: Option<&str>,
+    use_min: bool,
+) -> R<()> {
+    let res = plan_reslope(w, reg, outlet, use_min)?;
+    let PlanReslopeResult::Plan(plan) = res else {
+        return Err(crate::api::JsErr("mep.err.reslope.outlet".into()));
+    };
+    if !plan.ok {
+        return Err(crate::api::JsErr("mep.err.reslope".into()));
+    }
+    let runs: Vec<Run> = read_runs(w)?;
+    let mut storeys: Vec<Option<Id>> = Vec::new();
+    for q in &plan.runs {
+        if !plan.changed.iter().any(|g| g == &q.guid) {
+            continue;
+        }
+        let Some(r) = runs.iter().find(|r| r.guid == q.guid) else { continue };
+        let mut next = r.clone();
+        next.slope = q.slope;
+        next.points = q.points.clone();
+        write_def(w, r.id, &next, reg)?;
+        if !storeys.contains(&r.storey) {
+            storeys.push(r.storey);
+        }
+    }
+    for st in &storeys {
+        regen_mep_opt(w, ctx, *st, reg, oems, &[])?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3869,5 +4158,117 @@ mod tests {
             (Some("duct"), Some("supply"), Some(false), Some("400×200"))
         );
         assert_eq!(bd["angle"].as_f64(), Some(90.0));
+    }
+    #[test]
+    fn drain_plan_size_drains_and_plan_reslope_as_the_js() {
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
+        let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
+        let mut w = W::new(&mut ed.api).unwrap();
+        w.begin();
+        let mut ctx = WriteCtx::default();
+        let storey = w.ids("IFCBUILDINGSTOREY")[0];
+        let storey_guid = w.line(storey).unwrap().unwrap().a("GlobalId").val().string();
+        let s = |n: &str, t: &str, v: &str| (n.to_string(), t.to_string(), P::s(v));
+        // a pvc-esg san DN 50 run at y=0 and a copper san 2" run at y=8000
+        let br_spec = json!({"kind": "pipe", "system": "san", "mat": "pvc-esg", "cls": "SN", "size": "50", "shape": "round",
+            "slope": 0, "flow": 0, "points": [[0, 0, 0], [3000, 0, 0]], "storey": storey_guid, "valves": [], "ends": [null, null]});
+        let pr = place_run_in(&mut w, &mut ctx, &br_spec, None, None).unwrap();
+        let cu_spec = json!({"kind": "pipe", "system": "san", "mat": "copper", "cls": "L", "size": "2", "shape": "round",
+            "slope": 0, "flow": 0, "points": [[0, 8000, 0], [3000, 8000, 0]], "storey": storey_guid, "valves": [], "ends": [null, null]});
+        let pc = place_run_in(&mut w, &mut ctx, &cu_spec, None, None).unwrap();
+        // a wc fixture connector at (500, 0, 0) on the pvc run
+        {
+            let lp = w.line(storey).unwrap().unwrap().a("ObjectPlacement").href().unwrap();
+            let g = w.guid();
+            let oh = w.owner_history();
+            let pl = w.place_at(Some(lp), 0.0, 0.0, 0.0, 0.0).unwrap();
+            let n = w.l("Fixture");
+            let ot = w.l("Fixture");
+            let asm =
+                w.make("IFCELEMENTASSEMBLY", vec![g, oh, n, JV::Null, ot, JV::H(pl), JV::Null, JV::Null, JV::e("USERDEFINED")]).unwrap();
+            w.contain(asm, storey).unwrap();
+            let fr = w.axis_frame([500.0, 0.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]).unwrap();
+            let plp = w.make("IFCLOCALPLACEMENT", vec![JV::H(lp), JV::H(fr)]).unwrap();
+            let g = w.guid();
+            let oh = w.owner_history();
+            let nm = w.l("Port");
+            let fp = w
+                .make(
+                    "IFCDISTRIBUTIONPORT",
+                    vec![g, oh, nm, JV::Null, JV::Null, JV::H(plp), JV::Null, JV::e("SOURCE"), JV::e("PIPE"), JV::e("DOMESTICCOLDWATER")],
+                )
+                .unwrap();
+            let g = w.guid();
+            let oh = w.owner_history();
+            w.make("IFCRELCONNECTSPORTTOELEMENT", vec![g, oh, JV::Null, JV::Null, JV::H(fp), JV::H(asm)]).unwrap();
+            w.upsert_pset(
+                fp,
+                CONNECTOR_PSET,
+                &[
+                    s("Domain", "IFCLABEL", "pipe"),
+                    s("System", "IFCLABEL", "san"),
+                    ("Size".into(), "IFCREAL".into(), P::Num(100.0)),
+                    s("Flow", "IFCLABEL", "out"),
+                    s("Key", "IFCLABEL", "k1"),
+                    s("Fixture", "IFCLABEL", "wc"),
+                ],
+            )
+            .unwrap();
+        }
+        // drainPlan: the pvc run bears the wc (6 UHC), may not go under DN 100 and grows to DN 100; the copper run is fine
+        let plan = drain_plan(&mut w, None).unwrap();
+        assert_eq!(plan.rows.len(), 2);
+        let row = plan.get(&pr.guid).unwrap();
+        assert_eq!(row.std, "br");
+        assert_eq!(row.size, "50");
+        assert_eq!(
+            (row.need.as_deref(), row.need_nominal, row.grow, row.toobig, row.after),
+            (Some("100"), Some(100.0), true, false, 100.0)
+        );
+        close(row.units, 6.0);
+        close(row.floor, 100.0);
+        assert_eq!(row.id, pr.created);
+        let row = plan.get(&pc.guid).unwrap();
+        assert_eq!(row.std, "us");
+        assert_eq!((row.size.as_str(), row.need.as_deref(), row.grow, row.toobig, row.after), ("2", None, false, false, 2.0));
+        close(row.units, 0.0);
+        close(row.floor, 0.0);
+        // planReslope: two outlets and none chosen asks for the outlet; chosen, the copper run falls at its code minimum
+        match plan_reslope(&mut w, None, None, false).unwrap() {
+            PlanReslopeResult::Ask { outlets } => assert_eq!(outlets.len(), 2),
+            PlanReslopeResult::Plan(_) => panic!("expected ask"),
+        }
+        assert_eq!(reslope_drains(&mut w, &mut ctx, None, None, None, false).unwrap_err().0, "mep.err.reslope.outlet");
+        let min = 0.25 / 12.0; // IPC 2021: 1/4 in. per foot for a 2 in. drain
+        let PlanReslopeResult::Plan(p) = plan_reslope(&mut w, None, Some(&pc.guid), false).unwrap() else { panic!("expected plan") };
+        assert!(p.ok);
+        assert_eq!((p.count, p.moved), (1, 1));
+        assert_eq!(p.changed, vec![pc.guid.clone()]);
+        let r = &p.runs[0];
+        assert_eq!((r.guid.as_str(), r.storey, r.id), (pc.guid.as_str(), Some(storey), pc.created));
+        assert!((r.slope - min).abs() < 1e-12, "{}", r.slope);
+        assert_eq!((r.points[0][0], r.points[0][1]), (0.0, 8000.0));
+        // the corners are base heights: both rise by the fall the slope now draws (Hd + slope*H - zl)
+        close(r.points[0][2], min * 3000.0);
+        close(r.points[1][2], min * 3000.0);
+        // sizeDrains: the pvc run takes DN 100 and its part is written again at the new size
+        let old_part = read_runs(&mut w).unwrap().iter().find(|r| r.guid == pr.guid).unwrap().parts[0];
+        size_drains(&mut w, &mut ctx, None, None).unwrap();
+        let runs = read_runs(&mut w).unwrap();
+        let r_br = runs.iter().find(|r| r.guid == pr.guid).unwrap();
+        assert_eq!((r_br.size.as_str(), r_br.parts.len()), ("100", 1));
+        let p100 = w.read_pset(r_br.parts[0], "CadCraft_Pipe").unwrap().unwrap();
+        assert_eq!(p100.get("NominalSize").map(P::string).unwrap_or_default(), "100");
+        assert_eq!(runs.iter().find(|r| r.guid == pc.guid).unwrap().size, "2");
+        assert!(w.line(old_part).unwrap().is_none());
+        // reslopeDrains: the copper run takes the minimum slope and its new corners; a second reslope changes nothing
+        reslope_drains(&mut w, &mut ctx, None, None, Some(&pc.guid), false).unwrap();
+        let runs = read_runs(&mut w).unwrap();
+        let r_cu = runs.iter().find(|r| r.guid == pc.guid).unwrap();
+        assert!((r_cu.slope - min).abs() < 1e-9, "{}", r_cu.slope); // the definition rounds the slope to 9 decimals
+        close(r_cu.points[0][2], min * 3000.0);
+        close(r_cu.points[1][2], min * 3000.0);
+        let PlanReslopeResult::Plan(p2) = plan_reslope(&mut w, None, Some(&pc.guid), false).unwrap() else { panic!("expected plan") };
+        assert!(p2.changed.is_empty());
     }
 }
