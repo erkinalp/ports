@@ -4,6 +4,23 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 135
+
+- `FP14.modelcraft.135`: **Unit table and unit preferences** (0.7 UNITS): ModelCraft's `app/unit-table.js` and
+  `app/unit-prefs.js` are byte-identical to BimCraft's copies (`diff -q`), so the verified BimCraft port came across
+  into `cc_m3d` as `unit_table` (the generated 69-row `unit_data.rs`, `KINDS`, `BASE`, `UNITS`, `unit`, `units_of`,
+  `factor`, `exact`, `to_base`, `from_base`, `convert` with temperature and slope rules, `angle_to_slope` /
+  `slope_to_angle`, `unit_of_mark` with exact and case-sensitive rules, `read_number`, `parse` / `parse_to` with
+  `ParseCode` empty/unit/number/bare, `format` for ft-in, dms, H:V and rise:run with marks and trimming,
+  `by_insunits` / `insunits_of`; plus a new `unit_name(id, tr)` translation hook) and `unit_prefs` (`PREFS_KEY`,
+  `CHANGE_EVENT`, `UnitPrefs::from_json` / `to_json`, `units_on`, `is_on`, `star_of`, `set_on`, `set_star`,
+  `reset_units`, `choices`, `default_unit`; localStorage and the selects stay in the UI). `cc-m3d` gained
+  `regex = "1"` (the dependency BimCraft's copy has; the lock gained one line) and `js::str_num`. Canonical-JSON
+  JS-oracle test `unity` from ModelCraft's own JS files (all 69 rows, factor/exact/convert/toBase/fromBase, angle,
+  37 marks, readNumber, 42 parse cases, 8 parseTo, 27 format, unitName, byInsunits/insunitsOf, prefs defaults and 13
+  mutation steps with the stored JSON); the ported module's own 8 unit tests also pass. Passing. Open: the
+  my-objects pure store; DOM/GPU-only items already deferred in gaps.md.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 134
 
 - `FP14.modelcraft.134`: **Shared pure utilities** (0.12.1 / 0.14): `cc_m3d::undo_report` ports `undo-report.js`
