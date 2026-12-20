@@ -4,6 +4,26 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 149
+
+- `FP14.modelcraft.149`: **Denoiser** (0.7 RN.5): `cc_m3d::pt_denoise` ports `render/pt-denoise.js` (the CPU path and
+  everything the GPU path shares) — `WEIGHTS_SPEC`, the PU curve (`pu_forward`/`pu_inverse`/`pu_norm`), `LAYERS`,
+  `read_tza` (TZA magic 0x41d7, version 2, table offset, tensor count ≤ 256, names ≤ 128 bytes, dims 1..4 and
+  ≤ 4096, half or f32 data ≤ 2^22, every layer present with a 4-D weight, 9 input channels and 3 output channels,
+  the `small` flag), `autoexposure` (key 0.18 over the log-average luminance in 16 × 16 bins, Rec.709 weights),
+  `prepare` (colour clamped to [0, 65504] × scale through the PU curve ÷ `puForward(65504)`, albedo clamped to
+  [0, 1], normals mapped to [0, 1], channel-major 9 · w · h), `finish` (inverse curve ÷ scale), `Map` with `conv`
+  (3 × 3 zero padding, bias, ReLU), `pool` (2 × 2 max), `up_concat`, `unet` (enc_conv0, four conv+pool stages,
+  enc_conv5a/b, four up-concat dec stages, dec_conv0), `Tile`/`tiles_for`/`tile_input` (zero-padded to multiples of
+  16)/`place_tile`, and `denoise_cpu` (tiles through the U-Net, then `finish`). `cc_m3d::exr_util` adds the
+  half-float pieces of `exr/util.js`: `half_table` (65,536-entry table built on first use), `half_to_float` and
+  `float_to_half` (round to nearest even, overflow → ±Inf). Canonical-JSON JS-oracle test `pt_denoise` (half table
+  hash/sum/nans/at, `floatToHalf` 18 values, constants, PU samples, crafted TZA tiny/half/large and 15 refused
+  files, autoexposure/prepare/finish, `tilesFor` on five layouts, `tileInput`/`placeTile` on 20 × 12, `unet` on
+  16 × 16 and 32 × 16, `denoiseCpu` on 20 × 12). Passing. Deferred as page/worker-only: `weightsUrl`, `loadWeights`,
+  `loadNet` (fetch / import.meta.resolve), `denoisePool` (compute pool and `pt-denoise-job.js`),
+  `pt-denoise-gpu.js` (WebGPU). Open: `pt-lights`, `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 148
 
 - `FP14.modelcraft.148`: **Caustics by light tracing** (0.7 RN.7; RENDER-SPEC § 3.3, § 6.9): `cc_m3d::pt_caustic` ports
