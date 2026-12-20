@@ -3946,6 +3946,13 @@ baseline is listed here.
   block's nj 4096409740984099 and no [0,4,8,12,16], transfer lengths of 10 buffers, fromParts names 0..4099). Open:
   `freeze` / `thaw` (the autosave's held blocks — page-side snapshots; the Rust table clones), the page-side Worker and
   web-e57 fallback, the point UIs.
+- **Point table freeze / thaw (FP14.civilcraft.123).** `PointTable::freeze()` returns the autosave's token — a copy of the
+  table as it is now (the JS marks its blocks frozen so an edit copies the block it changes); edits after a freeze —
+  append, set_row, remove_at, truncate — leave the token's rows, block JSON and version untouched, and a second freeze
+  takes the table as it then is. `thaw(token)` is kept for the API shape and documented: the JS marks its blocks
+  mutable again (its token shares them and is no longer a snapshot); here a token is a copy and stays as it was. 1 more
+  test (the second in `apps/civilcraft/civil/tests/point_table.rs`). Open: the page-side Worker and web-e57 fallback of
+  `readE57`; the point UIs.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

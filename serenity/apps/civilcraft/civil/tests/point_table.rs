@@ -163,3 +163,48 @@ fn the_point_table_views_rows_and_edits() {
     assert_eq!(visible_table(&p).count(), 3);
     let _ = (g2, F::from(1));
 }
+
+#[test]
+fn the_freeze_token_holds_the_rows_as_they_were() {
+    let mut t = PointTable::from_points(pts());
+    // the autosave takes a token; row edits after it must not change what the token holds
+    let token = t.freeze();
+    let before_rows = token.rows();
+    assert_eq!((token.count(), token.version), (4, 0));
+    t.append(&[Pt { n: "9".into(), x: 9.0, y: 8.0, z: Some(7.0), d: "NEW".into(), blk: None }]);
+    t.set_row(0, Pt { n: "1b".into(), x: 1.0, y: 1.0, z: None, d: "CHG".into(), blk: None });
+    let _gone = t.remove_at(&[1]);
+    t.truncate(2);
+    assert_eq!((t.count(), t.version), (2, 4), "the table moved on");
+    same(&Value::Array(token.rows()), &Value::Array(before_rows.clone()), "the token's rows are as they were at the freeze");
+    assert_eq!((token.count(), token.version), (4, 0), "the token is a snapshot, not a view");
+    same(
+        &Value::Array(token.rows()),
+        &json!([
+            ["1", 10, 20, 30, "EP"],
+            ["2", 1.5, -2, null, "CURB, \"x\""],
+            ["A5", 0, 0, 0, "=SUM(1)", { "src": "design" }],
+            ["2", 3, 4, 5, "DUP"]
+        ]),
+        "the token's rows are the original ones",
+    );
+    assert_eq!(
+        token.block_rows_json(0),
+        "[[\"1\",10,20,30,\"EP\"],[\"2\",1.5,-2,null,\"CURB, \\\"x\\\"\"],[\"A5\",0,0,0,\"=SUM(1)\",{\"src\":\"design\"}],[\"2\",3,4,5,\"DUP\"]]",
+        "the autosave reads the token's block rows as they were"
+    );
+    // a second freeze takes the table as it is now; thaw keeps every token a snapshot (the JS frees its blocks)
+    let t2 = t.freeze();
+    assert_eq!((t2.count(), t2.version), (2, 4));
+    t.thaw(&token);
+    t.set_row(0, Pt { n: "zz".into(), x: 0.0, y: 0.0, z: None, d: "".into(), blk: None });
+    assert_eq!(t.name(0).as_deref(), Some("zz"));
+    same(&Value::Array(token.rows()), &Value::Array(before_rows), "the token stays a snapshot after thaw");
+    assert_eq!(t2.name(0).as_deref(), Some("1b"), "the second token is a copy too: it holds the table as it was then");
+    // an empty table freezes cleanly
+    let empty = PointTable::from_points(Vec::new());
+    let te = empty.freeze();
+    assert_eq!(te.count(), 0);
+    assert_eq!(te.rows().len(), 0);
+    assert_eq!(te.block_count(), 0);
+}

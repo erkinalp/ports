@@ -263,6 +263,15 @@ impl PointTable {
         self.points = out;
         self.version = self.version.saturating_add(1);
     }
+    /// `freeze()`: hold the rows as they are now — the autosave writes its blocks a few at a time while other work goes
+    /// on, so an edit after a freeze must not change what the token holds. In the JS the blocks are marked frozen and a
+    /// row edit copies the block it changes; here the token is a copy of the table.
+    pub fn freeze(&self) -> PointTable {
+        self.clone()
+    }
+    /// `thaw(token)`: the JS marks the frozen blocks mutable again, so the next edit changes them in place (the token
+    /// is no longer a snapshot). Here tokens are copies, so nothing is released and the token stays as it was.
+    pub fn thaw(&mut self, _token: &PointTable) {}
     /// `t.truncate(n)`: keep the first n rows; one version step when it cuts.
     pub fn truncate(&mut self, n: usize) {
         if n < self.points.len() {
