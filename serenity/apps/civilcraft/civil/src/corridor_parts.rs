@@ -265,3 +265,44 @@ pub fn section_hit(px: f64, py: f64, ux: f64, uy: f64, line: &[Value]) -> Option
     }
     best
 }
+
+/// `courseQuantities(info)` (0.7.1 71.24): the plan area and volume of every course under every part with courses —
+/// the part's plan width between neighbouring sections (averaged) × the station step, × the course thickness, with the
+/// first / last station as its length.
+pub fn course_quantities(info: Option<&Value>) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    let g = |q: &Value, k: &str| q.get(k).and_then(Value::as_f64).unwrap_or(f64::NAN);
+    for c in arr(info.and_then(|i| i.get("courses"))) {
+        let edges = arr(c.get("edges"));
+        let mut area = 0.0f64;
+        for k in 1..edges.len() {
+            let (Some(a), Some(b)) = (edges.get(k - 1), edges.get(k)) else { continue };
+            let w = |e: &Value| -> f64 {
+                let (Some(ii), Some(oo)) = (e.get("i"), e.get("o")) else { return f64::NAN };
+                (g(oo, "x") - g(ii, "x")).hypot(g(oo, "y") - g(ii, "y"))
+            };
+            area += ((w(a) + w(b)) / 2.0) * (g(b, "sta") - g(a, "sta"));
+        }
+        let length = match (edges.first(), edges.last()) {
+            (Some(a), Some(b)) => g(b, "sta") - g(a, "sta"),
+            _ => f64::NAN,
+        };
+        for (k, l) in arr(c.get("layers")).iter().enumerate() {
+            let t = g(l, "t");
+            out.push(json!({
+                "side": c.get("side"),
+                "code": c.get("code"),
+                "part": c.get("part"),
+                "k": k,
+                "name": l.get("name"),
+                "material": l.get("material"),
+                "course": l.get("course"),
+                "t": l.get("t"),
+                "area": crate::js::jnum(area),
+                "volume": crate::js::jnum(area * t),
+                "length": crate::js::jnum(length)
+            }));
+        }
+    }
+    out
+}

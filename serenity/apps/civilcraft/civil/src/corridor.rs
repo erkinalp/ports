@@ -10,7 +10,7 @@ use crate::profile::Profile;
 use crate::superelev::{Plan, Super, key_stations as super_stations, slopes_at, super_plan};
 use crate::tin::{Breakline, Surface};
 use crate::tr;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 /// The assembly.
 #[derive(Clone, Debug, PartialEq)]
@@ -151,10 +151,21 @@ pub struct CP {
     pub z: f64,
     pub kind: Option<&'static str>,
     pub code: Option<String>,
+    /// 0.7.1 71.24: the part whose courses end at this point (lane, shoulder, gutter, strip, walk) and those courses
+    pub part: Option<String>,
+    pub layers: Option<Vec<Value>>,
 }
 impl J for CP {
     fn j(&self) -> Value {
-        Obj::new().set("x", self.x).set("y", self.y).set("z", self.z).opt("kind", self.kind).opt("code", self.code.as_deref()).done()
+        Obj::new()
+            .set("x", self.x)
+            .set("y", self.y)
+            .set("z", self.z)
+            .opt("kind", self.kind)
+            .opt("code", self.code.as_deref())
+            .opt("part", self.part.as_deref())
+            .opt("layers", self.layers.clone())
+            .done()
     }
 }
 /// One section: station, (super slopes), left and right [cl, eop, sh, dl].
@@ -199,6 +210,8 @@ pub struct Info {
     pub controls: Option<Vec<Value>>,
     /// `info.targets`: each WL.25 target with its counts (`found`, `of`, `missing`, `noz`)
     pub targets: Option<Vec<Value>>,
+    /// `info.courses` (0.7.1 71.24): each part with courses, its inner and outer top edge at every section
+    pub courses: Option<Vec<Value>>,
 }
 impl J for Info {
     fn j(&self) -> Value {
@@ -210,6 +223,7 @@ impl J for Info {
         let o =
             if self.full { o.set("from", self.from).set("to", self.to).set("assembly", &self.assembly).set("super", &self.sup) } else { o };
         let o = o.opt("targets", self.targets.clone());
+        let o = o.opt("courses", self.courses.clone());
         match &self.controls {
             Some(c) => o.set("controls", c).done(),
             None => o.done(),
@@ -466,7 +480,7 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
             for (k, sx) in [(0usize, -1.0f64), (1usize, 1.0f64)] {
                 let ux = rx * sx;
                 let uy = ry * sx;
-                let cl = CP { x: p.x, y: p.y, z: z0, kind: None, code: Some("CL".into()) };
+                let cl = CP { part: None, layers: None, x: p.x, y: p.y, z: z0, kind: None, code: Some("CL".into()) };
                 let side_name = if k == 0 { "L" } else { "R" };
                 let side_parts: Vec<Value> = match a.parts.as_ref().and_then(|pp| pp.get(side_name)) {
                     Some(v) if !arr(Some(v)).is_empty() => arr(Some(v)).to_vec(),
@@ -499,7 +513,7 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
         for (k, sx) in [(0usize, -1.0f64), (1usize, 1.0f64)] {
             let ux = rx * sx;
             let uy = ry * sx;
-            let cl = CP { x: p.x, y: p.y, z: z0, kind: None, code: Some("CL".into()) };
+            let cl = CP { part: None, layers: None, x: p.x, y: p.y, z: z0, kind: None, code: Some("CL".into()) };
             let side_name = if k == 0 { "L" } else { "R" };
             let wi = tg_of(&tgs, side_name, "width", "eop");
             let h_w_eop = tg_hit(&mut tgs, wi, p.x, p.y, ux, uy);
@@ -514,20 +528,27 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
             let eop_z = h_e_eop.map_or(z0 - lane_w * sl_side, |(_, z)| z);
             let ls = if lane_w > 1e-9 { (z0 - eop_z) / lane_w } else { sl_side };
             let ss = if ls > a.shoulder_slope { ls } else { a.shoulder_slope }; // the low side's shoulder no flatter than its lane
-            let eop = CP { x: p.x + ux * lane_w, y: p.y + uy * lane_w, z: eop_z, kind: None, code: None };
+            let eop = CP { part: None, layers: None, x: p.x + ux * lane_w, y: p.y + uy * lane_w, z: eop_z, kind: None, code: None };
             let sh_w = h_w_sh.map_or(a.shoulder, |(t, _)| max(0.0, t - lane_w));
-            let sh =
-                CP { x: eop.x + ux * sh_w, y: eop.y + uy * sh_w, z: h_e_sh.map_or(eop.z - sh_w * ss, |(_, z)| z), kind: None, code: None };
+            let sh = CP {
+                part: None,
+                layers: None,
+                x: eop.x + ux * sh_w,
+                y: eop.y + uy * sh_w,
+                z: h_e_sh.map_or(eop.z - sh_w * ss, |(_, z)| z),
+                kind: None,
+                code: None,
+            };
             let no_end = if k == 0 { a.no_end_l } else { a.no_end_r };
             // 0.13.2 #2564: no end condition = the side stops at the outer edge of the pavement
             let dl = if no_end {
-                CP { x: sh.x + ux * eps, y: sh.y + uy * eps, z: sh.z, kind: Some("flat"), code: None }
+                CP { part: None, layers: None, x: sh.x + ux * eps, y: sh.y + uy * eps, z: sh.z, kind: Some("flat"), code: None }
             } else {
                 let r = cast_slope(surface, crate::geo::p2(sh.x, sh.y), ux, uy, sh.z, a.cut, a.fill, 1.0, max(0.1, step / 20.0), far);
                 if r.kind == "off" {
                     off += 1;
                 }
-                CP { x: r.x, y: r.y, z: r.z, kind: Some(r.kind), code: None }
+                CP { part: None, layers: None, x: r.x, y: r.y, z: r.z, kind: Some(r.kind), code: None }
             };
             if let Some(side) = sides.get_mut(k) {
                 *side = vec![cl, eop, sh, dl];
@@ -542,7 +563,7 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
     if off > 0 {
         problems.push(tr!("corr.off", n = off));
     }
-    let cp0 = CP { x: f64::NAN, y: f64::NAN, z: f64::NAN, kind: None, code: None };
+    let cp0 = CP { part: None, layers: None, x: f64::NAN, y: f64::NAN, z: f64::NAN, kind: None, code: None };
     let line = |left: bool, k: usize| -> Vec<CP> {
         sections.iter().map(|s| (if left { &s.l } else { &s.r }).get(k).cloned().unwrap_or_else(|| cp0.clone())).collect()
     };
@@ -694,6 +715,35 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
     }
     let components = if tpl_on { component_quantities(&sections) } else { Vec::new() };
     let controls = if log.borrow().is_empty() { None } else { Some(crate::point_controls::log_rows(&log.borrow())) };
+    // 0.7.1 71.24: each part with courses, its inner and outer top edge at every section
+    let mut courses: Vec<Value> = Vec::new();
+    if custom {
+        for (side_name, left) in [("L", true), ("R", false)] {
+            let Some(det0) = sections.first().map(|s| if left { &s.l } else { &s.r }) else { continue };
+            for (k, q) in det0.iter().enumerate() {
+                if k == 0 || q.layers.is_none() {
+                    continue;
+                }
+                let Some(inner) = det0.get(k - 1).and_then(|i| i.code.clone()) else { continue };
+                let mut edges: Vec<Value> = Vec::new();
+                for sc in &sections {
+                    let d = if left { &sc.l } else { &sc.r };
+                    let o = d.iter().find(|x| x.code == q.code);
+                    let i = d.iter().find(|x| x.code.as_deref() == Some(inner.as_str()));
+                    if let (Some(o), Some(i)) = (o, i) {
+                        edges.push(json!({
+                            "sta": crate::js::jnum(sc.sta),
+                            "i": { "x": crate::js::jnum(i.x), "y": crate::js::jnum(i.y), "z": crate::js::jnum(i.z) },
+                            "o": { "x": crate::js::jnum(o.x), "y": crate::js::jnum(o.y), "z": crate::js::jnum(o.z) }
+                        }));
+                    }
+                }
+                if edges.len() >= 2 {
+                    courses.push(json!({ "side": side_name, "code": q.code, "part": q.part, "layers": q.layers, "edges": edges }));
+                }
+            }
+        }
+    }
     let tg_info: Vec<Value> = tgs
         .iter()
         .map(|t| {
@@ -719,6 +769,7 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
         components,
         controls,
         targets: Some(tg_info),
+        courses: Some(courses),
     };
     CorridorPatch { patch: Patch { problems, region: Some(region), points, breaklines, info: info.j(), ..Patch::default() }, info }
 }
@@ -860,15 +911,15 @@ fn walk_side(
             t += eps;
             z += h;
             let cd = next_code(&mut seen, "TOC");
-            det.push(CP { x: px + ux * t, y: py + uy * t, z, kind: None, code: Some(cd) });
+            det.push(CP { part: None, layers: None, x: px + ux * t, y: py + uy * t, z, kind: None, code: Some(cd) });
             t += w;
             let cd = next_code(&mut seen, "BOC");
-            det.push(CP { x: px + ux * t, y: py + uy * t, z, kind: None, code: Some(cd) });
+            det.push(CP { part: None, layers: None, x: px + ux * t, y: py + uy * t, z, kind: None, code: Some(cd) });
             if drop > 0.0 {
                 t += eps;
                 z -= drop;
                 let cd = next_code(&mut seen, "BC");
-                det.push(CP { x: px + ux * t, y: py + uy * t, z, kind: None, code: Some(cd) });
+                det.push(CP { part: None, layers: None, x: px + ux * t, y: py + uy * t, z, kind: None, code: Some(cd) });
             }
             continue;
         }
@@ -920,7 +971,14 @@ fn walk_side(
         } else {
             next_code(&mut seen, crate::corridor_parts::part_code(&ty).unwrap_or("P"))
         };
-        det.push(CP { x: px + ux * t, y: py + uy * t, z, kind: None, code: Some(cd) });
+        det.push(CP { part: None, layers: None, x: px + ux * t, y: py + uy * t, z, kind: None, code: Some(cd) });
+        // 0.7.1 71.24: the courses under the stretch that ends here
+        if let Some(ls) = q.get("layers").and_then(Value::as_array).filter(|l| !l.is_empty())
+            && let Some(last) = det.last_mut()
+        {
+            last.part = Some(ty.clone());
+            last.layers = Some(ls.to_vec());
+        }
         if ty == "lane" {
             prev = Some(slope);
         }
@@ -935,12 +993,12 @@ fn walk_side(
     }
     let sh = det.last().cloned().unwrap_or_else(|| cl.clone());
     let dl = if no_end {
-        CP { x: sh.x + ux * eps, y: sh.y + uy * eps, z: sh.z, kind: Some("flat"), code: Some("DL".into()) }
+        CP { part: None, layers: None, x: sh.x + ux * eps, y: sh.y + uy * eps, z: sh.z, kind: Some("flat"), code: Some("DL".into()) }
     } else {
         let day_cut = day.and_then(|q| q.get("cut")).and_then(Value::as_f64).filter(|x| *x != 0.0).unwrap_or(a.cut);
         let day_fill = day.and_then(|q| q.get("fill")).and_then(Value::as_f64).filter(|x| *x != 0.0).unwrap_or(a.fill);
         let r = cast_slope(surface, crate::geo::p2(sh.x, sh.y), ux, uy, sh.z, day_cut, day_fill, 1.0, max(0.1, step / 20.0), far);
-        CP { x: r.x, y: r.y, z: r.z, kind: Some(r.kind), code: Some("DL".into()) }
+        CP { part: None, layers: None, x: r.x, y: r.y, z: r.z, kind: Some(r.kind), code: Some("DL".into()) }
     };
     det.push(dl.clone());
     WalkTpl { det, dl, comps: Vec::new() }
@@ -965,7 +1023,7 @@ fn walk_templates_side(
     ri: usize,
     log: &std::cell::RefCell<Vec<crate::point_controls::LogEntry>>,
 ) -> WalkTpl {
-    let cl = CP { x: px, y: py, z: z0, kind: None, code: Some("CL".into()) };
+    let cl = CP { part: None, layers: None, x: px, y: py, z: z0, kind: None, code: Some("CL".into()) };
     let mut det = vec![cl.clone()];
     let mut comps: Vec<Value> = Vec::new();
     let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
@@ -1118,7 +1176,7 @@ fn walk_templates_side(
             *n += 1;
             let code = if *n > 1 { format!("{code0}{n}") } else { code0 };
             let off = q.get("kind").and_then(Value::as_str) == Some("off");
-            det.push(CP { x: px + ux * o, y: py + uy * o, z: qz, kind: off.then_some("off"), code: Some(code) });
+            det.push(CP { part: None, layers: None, x: px + ux * o, y: py + uy * o, z: qz, kind: off.then_some("off"), code: Some(code) });
         }
         for cp in &r.comps {
             let key = format!(
@@ -1173,12 +1231,20 @@ fn walk_templates_side(
         None => {
             let sh0 = det.last().cloned().unwrap_or_else(|| cl.clone());
             if side_def.get("noEnd") == Some(&Value::Bool(true)) {
-                let d = CP { x: sh0.x + ux * eps, y: sh0.y + uy * eps, z: sh0.z, kind: Some("flat"), code: Some("DL".into()) };
+                let d = CP {
+                    part: None,
+                    layers: None,
+                    x: sh0.x + ux * eps,
+                    y: sh0.y + uy * eps,
+                    z: sh0.z,
+                    kind: Some("flat"),
+                    code: Some("DL".into()),
+                };
                 det.push(d.clone());
                 d
             } else {
                 let r = cast_slope(surface, crate::geo::p2(sh0.x, sh0.y), ux, uy, sh0.z, a.cut, a.fill, 1.0, max(0.1, step / 20.0), far);
-                let d = CP { x: r.x, y: r.y, z: r.z, kind: Some(r.kind), code: Some("DL".into()) };
+                let d = CP { part: None, layers: None, x: r.x, y: r.y, z: r.z, kind: Some(r.kind), code: Some("DL".into()) };
                 det.push(d.clone());
                 d
             }

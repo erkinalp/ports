@@ -4152,6 +4152,10 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Corridor pavement courses** (`FP14.civilcraft.77`): `CP` carries `part` / `layers` (the point of a part with
+  courses); `corridor_patch` builds `info.courses` (each part with courses, its inner / outer edges at every section);
+  `corridor_parts::course_quantities` (plan area, volume, length per course); `Info.courses`; 1 test
+  (`corridor_courses.rs`).
 - **Corridor WL.25 targets and target lines** (`FP14.civilcraft.76`): new `cc_civil::target_lines` (`seg_of`,
   `alignment_line`, `offset_line`, `target_ids`); `Assembly.targets`; `compute_graded` resolves feature / alignment /
   offset target lines and template use `u.lines`; `corridor_patch` counts targets (`found`/`of`/`missing`/`noz`) and

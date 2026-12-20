@@ -3471,6 +3471,19 @@ baseline is listed here.
   template use's `EOP` target through `u.lines`, and `seg_of` / `target_ids`). Open: target lines from another graded
   corridor (the graded order and lines), `targetNear` (click the line in the drawing), the courses under a part, the
   openings / ties recast.
+- **Corridor pavement courses (FP14.civilcraft.77).** `cc_civil::corridor::CP` now carries `part` / `layers` (the part
+  whose courses end at that point and the cleaned courses; serialized on the section's points only when present), set in
+  `walk_side` for every non-curb part with `layers`; `corridor_patch` builds `info.courses` in the custom path (each
+  part with courses on each side: `side`, `code`, `part`, `layers`, and `edges` — the inner point's and the outer
+  point's position at every section that has both codes, when there are at least two); `Info.courses`; new
+  `cc_civil::corridor_parts::course_quantities(info)` (per course: `side`, `code`, `part`, `k`, `name`, `material`,
+  `course`, `t`, `area` = Σ (w(a)+w(b))/2 × Δsta over the edges, `volume` = area × t, `length` = last − first station);
+  1 test (`apps/civilcraft/civil/tests/corridor_courses.rs` — the section points' `part` / `layers` for the two lanes
+  and the walk, `info.courses` (6 entries, 21 edges), `courseQuantities` (10 courses; the inner left lane's 12 ft ×
+  1000 ft area, its 0.33 ft and 0.5 ft volumes, the walk's 5 ft area / 0.25 ft volume, the length); empty inputs).
+  Open: the courses' IFC output (`ifc-civil.js`), the section sample's course drawing (sections.js), the courses on the
+  superelevated corridor's held plan width (not separately tested), target lines from another graded corridor,
+  `targetNear`, openings / ties recast.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
