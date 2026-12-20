@@ -3572,7 +3572,18 @@ baseline is listed here.
   the JS under Node by `tests/asm_clash_oracle.mjs` (5 FNV-1a hashes: `TOUCH_TOL`, closest points 9 cases, view
   clearance, CSV plain / named); `check_clearance` and `clash_points` are tested in Rust with `cc-manifold` (the JS
   takes manifold-3d as its M argument) — gap row and distance, too small gap, touching faces, overlap middle, skipped
-  instance, pairs option, view; 1 test; 151 cc-part tests. Open:
+  instance, pairs option, view; 1 test; 151 cc-part tests. FP14.partcraft.73: `cc_part::asm_path` ports `asm-path.js` —
+  `curve_of` (one unbroken run of the sketch's non-construction curves through `thin_region::chains_of`: lines and arcs /
+  circles in closed form, splines (and ellipses / conics) by five-point Gauss quadrature on 64 pieces per knot span with
+  Newton's method and the cusp tangent fallback, `at(s)` clamped or wrapped on a closed run; error words
+  `mw232.path.err_empty` / `err_several`), `world_path` (sketch feature in a part of the assembly, its frame from the
+  build's `frames`, world matrix or the instance's place, normal from frame x × y and the world point / unit tangent),
+  `path_choices` (instances skipped when a copy / mirror / hole-set copy or in `skip`, per part the non-suppressed sketch
+  features with a frame and a readable curve, `used` when another feature's `sketch` / `profile` names it, listed unused
+  first and stable), `fit_count` (closed and open formulas) and `turn_between`; checked against the JS under Node by
+  `tests/asm_path_oracle.mjs` (9 FNV-1a hashes: curves line / polyline / closed square / circle / arc / arc + line /
+  control spline, the three errors, worldPath 7 cases, worldPath nulls, pathChoices / skip / null builds, fitCount,
+  turnBetween); 1 test; 152 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

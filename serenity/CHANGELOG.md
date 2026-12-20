@@ -4495,6 +4495,11 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Component-pattern paths** (FP14.partcraft.73): `cc_part::asm_path` ports `asm-path.js` — `curve_of` over the
+  sketch's one run (lines / arcs / circles closed form, splines and conics by 64-piece Gauss quadrature with Newton,
+  clamped or wrapped `at`), `world_path` (frame, world matrix, normal and world tangent), `path_choices` (sketches that
+  can be a path, unused first), `fit_count` and `turn_between`; compared with the JS under Node in 9 hashed cases
+  (`tests/asm_path_oracle.mjs`); 1 test.
 - **Clearance distance, closest points and clash** (FP14.partcraft.72): `cc_part::asm_clash` ports
   `asm-clearance.js`'s check — the local exact `bvh.js` `BoxTree`, `closest_points`, `check_clearance` (interference
   with touching faces, solids through `cc-manifold` and `min_gap`, box-gap prefilter, sorted rows), `view_clearance`,
