@@ -3805,6 +3805,23 @@ baseline is listed here.
   point-table.js's typed-array blocks, `BlockWriter` / `pointBlocks` / `transferList` Worker transfer and the
   `freeze` / `thaw` autosave hooks are page-Worker storage mechanics (the blocks here are BLOCK-row slices);
   `pointcloud.js`'s parsers and loaders, `e57.js`, the point UIs.
+- **E57 scans (FP14.civilcraft.114).** New `cc_civil::e57` ports e57.js's pure half: `E57_MAX_POINTS` (6e6), `parse_xml` / `XmlNode`
+  (elements, both attribute quotes, the five entities, comments, CDATA, processing instructions), `e57_contents` (the
+  scans with their fields / pose, the picture count, the coordinate metadata; null without `e57Root`), `e57_detail` (the
+  field kinds f32 / f64 / int with the bit width from the min / max, ScaledInteger scale and offset, the pose, the
+  colour and intensity limits, the pictures with their representation, mime, size, blob offset and length, focal and
+  pixel sizes; `unsupported` for an unknown field type) and the native in-process reader `decode_e57_native`: the 1024
+  byte pages with the 1020-byte payload mapping, the file header checks (signature, major version, page size, a file
+  cut off as `bad`), the points section header and the CompressedVector data packets (index packets skipped, the
+  streams carried across packets, Float / Integer / ScaledInteger bit-packed codecs, Cartesian and spherical
+  positions, the invalid state, the quaternion pose and translation, the 256-step colour and intensity stretches
+  from the limits or the field range), the budget thinning (rate, accumulator), the pictures (the blob header, the
+  JPEG / PNG check, their bytes), the notes (scans, invalid, images, intensity) and the `E57Read` answer with
+  `to_json`. 1 more test (`apps/civilcraft/civil/tests/e57.rs`: parseXml, e57Contents and e57Detail over two XML
+  sections against the Node oracle, the unknown-field refusal, and the reader over E57 files built in the test —
+  Cartesian + rgb + invalid + a pose + a JPEG blob, spherical + a 7-bit integer intensity, the budget thinning, the
+  report and the error codes against the Node oracle). Open: the web-e57 fallback and the page Worker of `readE57`
+  (browser-only), `pointcloud.js`'s parsers and loaders (LAS / LAZ / PLY / PCD / PTX / text), the point UIs.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
