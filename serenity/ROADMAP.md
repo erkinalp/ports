@@ -706,6 +706,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-20 FP14.bimcraft.92: route systems adapter (`cc_bim::mep_route_systems`: `plan_drain`, `plan_water_systems`, `plan_refrigerant`); cc-bim --lib 184 tests green.
 - 2026-12-20 FP14.bimcraft.93: fee against time (`cc_bim::fee_time`, `app/fee-time.js`, over `cc-clock`); cc-bim --lib 185 tests green.
 - 2026-12-20 FP14.bimcraft.94: heating manifold zone (`cc_bim::mep_manifold`: `plan_manifold`, `radiators_for`, `generators_for`); cc-bim --lib 186 tests green.
+- 2026-12-21 FP14.bimcraft.95: 3D MEP router adapter (`cc_bim::mep_autoroute`: `plan_ducts`, `obstacles_from`, `to_plan_of`, `loads_of`; duct network vs Node oracle); cc-bim --lib 187 tests green.
 - 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open; UI check crashed (rustc SIGSEGV), pending.
 - 2026-12-15 FP14.civilcraft.69: the template manager window (civil.templates / civil.templates.save / Templates window over the file model; load/save/apply); UI check blocked by rustc SIGSEGV (pending).
 - 2026-12-15 FP14.civilcraft.68: the template file applied to the project (project_templates_file, apply_templates_file: replace / append by id, one undo step, notes); 1 more test.

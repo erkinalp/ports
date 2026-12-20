@@ -65,6 +65,7 @@ pub mod job;
 pub mod js;
 pub mod libitem;
 pub mod live_shared;
+pub mod mep_autoroute;
 pub mod mep_calc_units;
 pub mod mep_carrier;
 pub mod mep_check;
