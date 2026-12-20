@@ -119,6 +119,7 @@ pub mod script_terrains;
 pub mod script_unit;
 pub mod script_volume;
 pub mod sections;
+pub mod sewer;
 pub mod sides;
 pub mod sides_ui;
 pub mod site3d;

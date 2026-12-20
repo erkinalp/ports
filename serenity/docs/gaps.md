@@ -4116,6 +4116,23 @@ baseline is listed here.
   sparse envelope 7 loops / 79420 cells / cell 0.04436 / error 0.09792; cell 0.5: 7 loops / 630 cells / 157.5 / error
   1.10355; the dense grid 7 loops / 42000 cells / 0.061; the 2 m grid with maxCells 1000: 1 loop / 35 cells / 140; the
   four-key and five-key empties; a square at a 1 m cell). Open: the swept UI.
+- **Sanitary sewer design: flows and sizing (FP14.civilcraft.134, C12 start).** New `cc_civil::sewer` for sewer.js:
+  `GAL_FT3` (0.133680556), `sewer_sizes` (`SEWER_SIZES`: 14 inch diameters for ft, 15 millimetre ones for m),
+  `sewer_defaults` (ft: perCap 100, infil 200, n 0.013, vMin 2, vMax 10; m: 350, 0.2, 0.013, 0.6, 3; peak harmon,
+  pfMin 1.5, pfMax 4, maxFull 0.8), `clean_sewer` (every bound; pfMin / pfMax swapped into order), `clean_sew_load` (a
+  structure's `{ pop, area }` or null), `peaking_factor` (Harmon 1 + 14 / (4 + √(P/1000)); Babbitt 5 / (P/1000)^0.2;
+  clamped to [pfMin, pfMax]; zero people pfMax), `flow_text` (L/s to 1 place or gpm / cfs), `sewer_flows`
+  (`sewerFlows`: the structures' populations and areas accumulated downstream along the network's `flowOrder`; each
+  pipe's peaking factor, domestic flow × pf + infiltration, slope from the inverts, length, full capacity and
+  velocity via `hydro::manning_full`, normal depth `hydro::normal_depth`, velocity via `hydro::part_full`, the ratio,
+  and the problems `san.p.flat`, `san.p.over` (pct of capacity vs maxFull %), `san.p.slow`, `san.p.fast` and
+  `hy.loop` with an empty pipe map on a loop) and `size_sewers` (`sizeSewers`: `[{ id, dia, ok }]` — the least size
+  carrying the flow at maxFull, refused at the largest when none does or the pipe has no slope / no flow). 1 more test
+  (`apps/civilcraft/civil/tests/sewer.rs`: the two defaults, both size lists, four cleanSewer cases, five loads, the
+  peaking factors (Harmon 0 / 1 000 / 10 000, Babbitt 1 000 / 50 000, the clamps), the three flow texts, the three-pipe
+  network's accumulated populations, pipe flows and two problems, the sizing ft and m, a flat pipe, a looped network,
+  a pipe at 10251 % of its capacity, a zero-flow pipe). Open: `sewer-ui.js`, `water.js`, `water-objects.js`,
+  `inlet.js`, `utilnet.js`, `detention.js`, `erosion.js`, `rain.js`, the `river*.js` family.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

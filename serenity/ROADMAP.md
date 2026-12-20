@@ -669,6 +669,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
   structure, architecture, documentation, scans, USD, UI) stays open and listed in the plan and `docs/gaps.md`.
 - 2026-12-14 FP14.bimcraft.56: MEP network router (`cc_bim::mep_route_network`; routeNetwork, tee placement, main pieces/flows, branches, sliceLine/selfOverlaps); cc-bim --lib 133 tests green.
 - 2026-12-17 FP14.bimcraft.57: MEP reroute planner (`cc_bim::mep_reroute`; networkOf/openEnds, planReroute variants, fixed ends/sizes/items/drop, layout callback); cc-bim --lib 136 tests green.
+- 2026-12-21 FP14.civilcraft.134: C12 sanitary sewer design — new sewer::sewer_defaults / clean_sewer / clean_sew_load / peaking_factor / flow_text / sewer_flows / size_sewers; 1 more test.
 - 2026-12-20 FP14.civilcraft.133: C11 swept envelope and dense grid — swept::swept_envelope / envelope / envelope_grid (trace_loops, simplify); 1 more test.
 - 2026-12-20 FP14.civilcraft.132: C11 swept path plan items — swept::swept_items (loops, outer wheel paths thinned, the name); 1 more test.
 - 2026-12-20 FP14.civilcraft.131: C11 swept paths (part 1) — new swept::vehicles / clean_vehicle / steady_radii / clean_swept / alignment_path / simulate / body_outline; featureline::point_on_seg; 8 more tests.
