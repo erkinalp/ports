@@ -4152,6 +4152,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Parking layout** (`FP14.civilcraft.103`): `cc_civil::parking::layout` (the stall / aisle / island layout search, accessible assignment, counts, areas and checks); 1 more test (`parking.rs`).
 - **Parking defaults and accessible counts** (`FP14.civilcraft.102`): `cc_civil::parking` gains `tables`, `region_ids`, `region_of`, `defaults`, `accessible_count`, `van_count` and `poly_area`; 1 more test (`parking.rs`).
 - **Parking regional tables** (`FP14.civilcraft.101`): new `cc_civil::parking_regions` — `regions`, `ids`, `cited_for` and `for_units` (landscape/parking-regions.js); 1 more test (`parking_regions.rs`).
 - **PV string design** (`FP14.civilcraft.100`): new `cc_civil::pv_string` — `default_string`, `voc_at`, `vmp_at`, `string_window` and `design_strings`; 1 more test (`pv_string.rs`).

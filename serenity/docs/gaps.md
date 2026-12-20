@@ -3688,6 +3688,17 @@ baseline is listed here.
   percent and minimum), `van_count` (one in six rounded up) and `poly_area`; 1 more test
   (`apps/civilcraft/civil/tests/parking.rs`). Open: `layout`, `pick_drains`, `dish_grade`, `scene_items`,
   `schedule_rows` / `schedule_csv`, `parking-apply.js`, the parking UI.
+- **Parking layout (FP14.civilcraft.103).** `cc_civil::parking::layout(boundary, opts)` ports parking.js's layout: the
+  boundary check and lot area, the stall geometry (pitch / depth / shear by angle), the candidate orientations (the
+  outline's longest edges, <= 1° apart, or the typed orientation), the four-by-three offset search of place() (double
+  bands from the bottom, single-loaded end bands, stall / aisle-cell fits against the outline, holes and setback), the
+  rows by band and side, end islands and the maxRun cap, the stall order (band, side, column), the accessible and van
+  assignment (nearest the entrance, [space][aisle][space] pairs, one aisle per accessible space, re-counted over the
+  remaining stalls, four passes), stalls / accessAisles / aisles / islands in world coordinates, counts, areas,
+  perStall, and the checks (access.short / access.width / access.van / access.aisle) and notes (twoway.narrow); 1 more
+  test (`apps/civilcraft/civil/tests/parking.rs`: a 100 x 60 ft lot, the metric lot, a 45° lot, an entrance with a
+  maxRun cap, nofit / dims / boundary, a fixed orientation, a hole, the two-way note and the uk region). Open:
+  `pick_drains`, `dish_grade`, `scene_items`, `schedule_rows` / `schedule_csv`, `parking-apply.js`, the parking UI.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
