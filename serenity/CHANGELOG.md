@@ -4,6 +4,23 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 146
+
+- `FP14.modelcraft.146`: **Light mixing and render elements** (0.7 RN.6; RENDER-SPEC § 7): `cc_m3d::pt_mix` ports
+  `render/pt-mix.js` — `SHOW` (the 14 views), `MAX_PRESETS` (20), `MixGroup`/`MixEntry`/`MixMap` (ordered like a JS
+  object), `mix_key` (lamp name or kind), `clean_mix` (object check, key length ≤ 130, group filter, '#rrggbb' colour
+  or '#ffffff', stops rounded to 0.1 and clamped to ±6, `on !== false`, at most 64 entries), `is_plain_mix`,
+  `mix_gains` (hex_to_ap1 tint × 2^stops; off → 0), `hash_color` (imul hash for the objects/materials guides),
+  `mixed_linear` (the mixed picture in linear AP1 with per-group f32 accumulation) and `compose` (light path:
+  beauty / noisy / unknown or no aux; the mix only when non-plain; `denoised` or a `denoised_mix` keyed by the mix's
+  JSON standing in for the beauty; otherwise the accum mean; through pt-post with wb, exposure, post and LUT; guides:
+  albedo as AP1 → Rec.709 → sRGB without view transform, normals 0.5 + 0.5n, depth 1 − d/depthMax through
+  linearToSrgb, objects/materials as hashed ids; 8-bit bytes always). Canonical-JSON JS-oracle test `pt_mix` (mixKey
+  on six groups, cleanMix on 11 inputs plus one with groups, isPlainMix, mixGains on four mixes and the empty group
+  list, mixedLinear on two mixes, compose on 21 cases including denoised, denoisedMix match and mismatch, LUT, float
+  and every guide). Passing. Open: `pt-volume`, `pt-caustic`, `pt-lights`, `pt-denoise`, `pt-pack`, `pt-output`,
+  `pt-ref`, `pt-wgsl`.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 145
 
 - `FP14.modelcraft.145`: **Post and colour** (0.7 RN.8; RENDER-SPEC § 2, § 7): `cc_m3d::pt_post` ports

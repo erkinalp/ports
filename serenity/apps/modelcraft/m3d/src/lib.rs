@@ -100,6 +100,7 @@ pub mod pt_camera;
 pub mod pt_ggx;
 pub mod pt_ies;
 pub mod pt_lighttree;
+pub mod pt_mix;
 pub mod pt_post;
 pub mod pt_sampler;
 pub mod pt_sky;
