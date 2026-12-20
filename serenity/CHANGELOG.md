@@ -4,6 +4,17 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 158
+
+- `FP14.modelcraft.158`: **Procedural material textures** (`render/textures.js`, 0.5 RC.11): `cc_m3d::textures` —
+  `rng`, `hash2`, `fbm`/`fbm2` (and gain variants), the twelve generators (brick, planks, siding, shingles, stone with
+  cells and ashlar, tile, concrete with ties, block, grass, stucco, seam, gravel) and `make_texture(spec, size)` over
+  `TexInput` (library `TexSpec` conversion, option overrides with JS `||`/`??` rules, real-shape aspect, `16..1024`
+  size clamp, `>>> 0` seed, unknown kind error), with `Uint8ClampedArray` rounding and f32 height/roughness. JS-oracle
+  test `textures` (rng/fbm/fbm2 values, all 30 library textures at 16 px with exact FNV hashes of albedo/height/rough,
+  ten at the default 256 px, brick-red pixels, twelve synthetic specs, clamping, aspect, zero/missing seed and the
+  unknown-kind refusal). Passing (1/1). Open: `looks.js`, `materialRecord`/`libLayer`/`appLightParts`/`packScene`.
+
 ## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 157
 
 - `FP14.modelcraft.157`: **Material library** (`render/materials.js`, 0.5 RC.11/RC.7, 0.7 MT.1/MT.6, 0.14 MW.521):

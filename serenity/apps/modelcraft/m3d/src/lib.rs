@@ -137,6 +137,7 @@ pub mod soften;
 pub mod solids;
 pub mod sort;
 pub mod subdiv;
+pub mod textures;
 pub mod undo_report;
 pub mod unit_prefs;
 pub mod unit_table;
