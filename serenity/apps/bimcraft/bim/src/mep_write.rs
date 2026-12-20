@@ -18,10 +18,12 @@ use std::collections::HashMap;
 use cc_io_ifc::model::Id;
 
 use crate::api::R;
+use crate::draw::tr::{t, t0};
 use crate::draw::writer::{W, round_d, round6};
+use crate::mep_equipment::{DUCT_SYSTEMS, PIPE_SYSTEMS, system_type};
 use crate::mep_inline::inline_of;
 use crate::mep_layout::{LayoutPart, PortPoint};
-use crate::mep_model::{OEM_KIND, RunValve, Section};
+use crate::mep_model::{OEM_KIND, Run, RunValve, Section, carrier_of, system_label};
 use crate::mep_oem::{Family, OemRegistry, place_inline};
 use crate::pipe_specs::{PipeSpec, SpecRegistry};
 use crate::wapi::{JV, P};
@@ -629,11 +631,424 @@ pub fn text_row(name: &str, ty: &str, v: &str) -> (String, String, P) {
     (name.to_string(), ty.to_string(), P::s(v))
 }
 
-/// A spec's size row's `pn`/`weight` as written by `specRows` (None when the spec is not a pipe spec).
-pub fn spec_size_row(reg: Option<&SpecRegistry>, mat: &str, size: &str) -> Option<(String, Option<f64>)> {
-    let spec = reg?.spec_of_material(mat)?;
-    let row = spec.sizes.iter().find(|z| z.name == size)?;
-    Some((row.pn.clone(), row.weight))
+fn or0(v: f64) -> f64 {
+    if v.is_finite() && v != 0.0 { v } else { 0.0 }
+}
+
+/// The system's plan colour and IFC PredefinedType enum (`sysOf(r)`): an unknown system falls back to cw / supply.
+fn sys_rgb(kind: &str, system: &str) -> ([f64; 3], &'static str) {
+    if kind == "pipe" {
+        let rgb = match system {
+            "cw" => [0.10, 0.44, 0.76],
+            "hw" => [0.88, 0.19, 0.19],
+            "hwr" => [0.94, 0.55, 0.0],
+            "san" => [0.55, 0.35, 0.17],
+            "vent" => [0.53, 0.56, 0.59],
+            "storm" => [0.05, 0.52, 0.60],
+            "chw" => [0.23, 0.36, 0.86],
+            "hhw" => [0.76, 0.15, 0.36],
+            "gas" => [0.98, 0.69, 0.02],
+            "fire" => [0.85, 0.28, 0.06],
+            "refl" => [0.18, 0.62, 0.35],
+            "refg" => [0.42, 0.75, 0.88],
+            "cond" => [0.45, 0.48, 0.52],
+            "cdw" => [0.90, 0.50, 0.10],
+            _ => [0.10, 0.44, 0.76],
+        };
+        let key = if PIPE_SYSTEMS.contains(&system) { system } else { "cw" };
+        (rgb, system_type("pipe", key))
+    } else {
+        let rgb = match system {
+            "supply" => [0.11, 0.49, 0.84],
+            "return" => [0.22, 0.70, 0.29],
+            "exhaust" => [0.96, 0.62, 0.0],
+            "outside" => [0.08, 0.67, 0.75],
+            "tray" => [0.93, 0.55, 0.12],
+            "conduit" => [0.80, 0.62, 0.10],
+            _ => [0.11, 0.49, 0.84],
+        };
+        let key = if DUCT_SYSTEMS.contains(&system) { system } else { "supply" };
+        (rgb, system_type("duct", key))
+    }
+}
+
+/// `PART_CLASS[carrierOf(r) || r.kind][pk]`: IFC4 class, PredefinedType (None for a valve, whose row comes from
+/// `inlineDef`) and type class.
+fn part_class(carrier: Option<&str>, kind: &str, pk: &str) -> (&'static str, Option<&'static str>, &'static str) {
+    if let Some(c) = carrier {
+        let pre = match pk {
+            "segment" => Some(if c == "tray" { "CABLETRAYSEGMENT" } else { "CONDUITSEGMENT" }),
+            "bend" => Some("BEND"),
+            "tee" => Some("JUNCTION"),
+            "reducer" => Some("TRANSITION"),
+            _ => None,
+        };
+        return match pk {
+            "segment" => ("IFCCABLECARRIERSEGMENT", pre, "IFCCABLECARRIERSEGMENTTYPE"),
+            _ => ("IFCCABLECARRIERFITTING", pre, "IFCCABLECARRIERFITTINGTYPE"),
+        };
+    }
+    if kind == "pipe" {
+        match pk {
+            "segment" => ("IFCPIPESEGMENT", Some("RIGIDSEGMENT"), "IFCPIPESEGMENTTYPE"),
+            "bend" => ("IFCPIPEFITTING", Some("BEND"), "IFCPIPEFITTINGTYPE"),
+            "tee" => ("IFCPIPEFITTING", Some("JUNCTION"), "IFCPIPEFITTINGTYPE"),
+            "reducer" => ("IFCPIPEFITTING", Some("TRANSITION"), "IFCPIPEFITTINGTYPE"),
+            "valve" => ("IFCVALVE", None, "IFCVALVETYPE"),
+            _ => ("IFCPIPESEGMENT", Some("RIGIDSEGMENT"), "IFCPIPESEGMENTTYPE"),
+        }
+    } else {
+        match pk {
+            "segment" => ("IFCDUCTSEGMENT", Some("RIGIDSEGMENT"), "IFCDUCTSEGMENTTYPE"),
+            "bend" => ("IFCDUCTFITTING", Some("BEND"), "IFCDUCTFITTINGTYPE"),
+            "tee" => ("IFCDUCTFITTING", Some("JUNCTION"), "IFCDUCTFITTINGTYPE"),
+            "reducer" => ("IFCDUCTFITTING", Some("TRANSITION"), "IFCDUCTFITTINGTYPE"),
+            _ => ("IFCDUCTSEGMENT", Some("RIGIDSEGMENT"), "IFCDUCTSEGMENTTYPE"),
+        }
+    }
+}
+
+/// `X3_CLASS[pk]`: the IFC2X3 class of a part.
+fn x3_class(pk: &str) -> &'static str {
+    match pk {
+        "segment" => "IFCFLOWSEGMENT",
+        "valve" => "IFCFLOWCONTROLLER",
+        _ => "IFCFLOWFITTING",
+    }
+}
+
+fn polyline3(w: &mut W, pts: &[[f64; 3]]) -> R<Id> {
+    let mut out: Vec<JV> = Vec::with_capacity(pts.len());
+    for p in pts {
+        let (x, y, z) = (round6(w.u(p[0])), round6(w.u(p[1])), round6(w.u(p[2])));
+        out.push(JV::H(w.point3(x, y, z)?));
+    }
+    w.make("IFCPOLYLINE", vec![JV::L(out)])
+}
+
+/// A port written with its part: its id, its plan-mm position and the part's id.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MadePort {
+    pub id: Id,
+    pub p: [f64; 3],
+    pub part: Id,
+}
+
+/// `writePart`'s result: the element line and its ports.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WrittenPart {
+    pub id: Id,
+    pub ports: Vec<MadePort>,
+}
+
+/// `writePart(w, r, sec, part, lp)`: one part — its element line (IFC4 class and PredefinedType, or IFC2X3), placed
+/// under `lp`; its Body (and Axis) representation; its surface style (spec colour, kind+system colour, or the flex
+/// tint); its type (a spec's IfcPipeSegmentType for a spec segment, else `typeOf`), its material, its property sets
+/// and quantities (`CadCraft_Pipe`/`Duct`/`Valve`/`MepFitting`, `Pset_PipeSegmentTypeCommon`, `CadCraft_PipeSpec`,
+/// the segment base quantities), and its ports (IFC4 `IfcDistributionPort` nested, IFC2X3 one with a port-to-element
+/// relation), connected together for IFC4 with one `IfcRelNests`.
+pub fn write_part(
+    w: &mut W,
+    ctx: &mut WriteCtx,
+    r: &Run,
+    sec: &Section,
+    part: &LayoutPart,
+    lp: Id,
+    reg: Option<&SpecRegistry>,
+    oems: Option<&OemRegistry>,
+) -> R<WrittenPart> {
+    let pk = part.kind();
+    let carrier = carrier_of(r);
+    let inl = match part {
+        LayoutPart::Valve { valve, .. } => Some(inline_def(valve, oems)),
+        _ => None,
+    };
+    let flex_seg = sec.flex && (pk == "segment" || pk == "bend");
+    let pk2 = if flex_seg { "segment" } else { pk };
+    let (cls4, pre0, tcls) = match &inl {
+        Some(d) => (d.cls, Some(d.pre), d.tcls),
+        None => part_class(carrier, &r.kind, pk2),
+    };
+    let predefined = if flex_seg { "FLEXIBLESEGMENT" } else { pre0.unwrap_or("NOTDEFINED") };
+    let spec: Option<PipeSpec> = if r.kind == "pipe" { reg.and_then(|g| g.spec_of_material(&r.mat)).cloned() } else { None };
+    let sys_name = system_label(&r.kind, &r.system);
+    let size_text = match part {
+        LayoutPart::Tee { branch_sec, .. } if !same_sec(sec, branch_sec) => format!("{} × {}", sec.label, branch_sec.label),
+        LayoutPart::Reducer { from, to, .. } => format!("{} × {}", from.label, to.label),
+        _ => sec.label.clone(),
+    };
+    let what: String = if flex_seg {
+        t0("mep.part.flex")
+    } else if pk == "segment" {
+        if r.kind == "pipe" {
+            t0("mep.part.pipe")
+        } else if let Some(c) = carrier {
+            t0(&format!("mep.part.{c}"))
+        } else {
+            t0("mep.part.duct")
+        }
+    } else if let LayoutPart::Valve { valve, .. } = part {
+        match inl.as_ref().and_then(|d| d.fam) {
+            Some(f) => f.name.clone(),
+            None => t0(&format!("mep.valve.{}", valve.kind)),
+        }
+    } else {
+        let form_wye = matches!(part, LayoutPart::Tee { form: Some("wye"), .. });
+        let suffix = if r.kind == "duct" && pk == "reducer" { ".duct" } else { "" };
+        t0(&format!("mep.fit.{}{}", if form_wye { "wye" } else { pk }, suffix))
+    };
+    let name = format!("{} {} {}", what, size_text, sys_name);
+    let place_id = w.place_at(Some(lp), 0.0, 0.0, 0.0, 0.0)?;
+    let g = w.guid();
+    let oh = w.owner_history();
+    let name_l = w.l(&name);
+    let id = if w.v4 {
+        let obj_type = if pk == "valve" { w.l(&what) } else { JV::Null };
+        w.make(cls4, vec![g, oh, name_l, JV::Null, obj_type, JV::H(place_id), JV::Null, JV::Null, JV::e(predefined)])?
+    } else {
+        let x3c = match &inl {
+            Some(d) => d.x3,
+            None => x3_class(pk2),
+        };
+        let obj_type = w.l(&what);
+        w.make(x3c, vec![g, oh, name_l, JV::Null, obj_type, JV::H(place_id), JV::Null, JV::Null])?
+    };
+    let body = body_of(w, ctx, part, sec, oems)?;
+    let body_rep = w.rep("body", "Body", body.ty, &body.items)?;
+    let mut reps = vec![body_rep];
+    if pk == "segment"
+        && let LayoutPart::Segment { a, b, .. } = part
+    {
+        let pl = polyline3(w, &[*a, *b])?;
+        reps.push(w.rep("axis", "Axis", "Curve3D", &[pl])?);
+    }
+    w.set_shape(id, &reps)?;
+    // surface style
+    let style = match &spec {
+        Some(sp) if !sp.colour.is_empty() => {
+            let n = format!("CadCraft MEP spec {}", sp.id);
+            w.surface_style(&n, hex_rgb(&sp.colour), 0.0)?
+        }
+        _ => {
+            let n = format!("CadCraft MEP {} {}{}", r.kind, r.system, if sec.flex { " flex" } else { "" });
+            let (rgb, _) = sys_rgb(&r.kind, &r.system);
+            let rgb2 = if sec.flex { rgb.map(|c| 0.45 + 0.4 * c) } else { rgb };
+            w.surface_style(&n, rgb2, 0.0)?
+        }
+    };
+    for it in &body.items {
+        w.style_item(*it, style)?;
+    }
+    // the type's name
+    let tname: String = if flex_seg {
+        t0("mep.type.duct.flex")
+    } else if pk == "segment" {
+        if r.kind == "pipe" {
+            let mat_key = if matches!(r.mat.as_str(), "steel" | "copper" | "pvc" | "pex" | "pvc-sold" | "pvc-esg") {
+                r.mat.clone()
+            } else {
+                "steel".to_string()
+            };
+            let cls_text = t(&format!("mep.cls.{mat_key}"), &[("c", &r.cls)]);
+            t("mep.type.pipe", &[("cls", &cls_text)])
+        } else if let Some(c) = carrier {
+            t0(&format!("mep.part.{c}"))
+        } else {
+            t0(&format!("mep.type.duct.{}", sec.shape))
+        }
+    } else {
+        what.clone()
+    };
+    let unit = w.unit_mm;
+    let u6 = |mm: f64| round6(mm / unit);
+    let lrow = |n: &str, mm: f64| (n.to_string(), "IFCLENGTHMEASURE".to_string(), P::Num(u6(mm)));
+    let prow = |n: &str, mm: f64| (n.to_string(), "IFCPOSITIVELENGTHMEASURE".to_string(), P::Num(u6(mm)));
+    let srow = |n: &str, v: &str| (n.to_string(), "IFCLABEL".to_string(), P::s(v));
+    let run_guid: Option<String> = w.guid_of(r.id)?;
+    let rrun = |n: &str| (n.to_string(), "IFCLABEL".to_string(), run_guid.as_deref().map_or(P::Null, P::s));
+    let common_rows = || -> Vec<(String, String, P)> {
+        vec![
+            prow("NominalDiameter", sec.nps.unwrap_or(0.0) * 25.4),
+            prow("InnerDiameter", sec.id.unwrap_or(0.0)),
+            prow("OuterDiameter", sec.od.unwrap_or(0.0)),
+        ]
+    };
+    let spec_rows = || -> Vec<(String, String, P)> {
+        let Some(sp) = &spec else { return Vec::new() };
+        let size_row = sp.sizes.iter().find(|z| z.name == r.size).or_else(|| sp.sizes.iter().find(|z| z.name == sec.label));
+        let mut rows = vec![
+            srow("Spec", &sp.name),
+            srow("SpecId", &sp.id),
+            ("Standard".into(), "IFCTEXT".into(), P::s(&sp.standard)),
+            srow("Material", &sp.material),
+            srow("Joint", &sp.joint),
+            srow("NominalSize", &sec.label),
+            lrow("OuterDiameter", sec.od.unwrap_or(0.0)),
+            lrow("WallThickness", sec.wall.unwrap_or(0.0)),
+            lrow("InnerDiameter", sec.id.unwrap_or(0.0)),
+            srow("PressureRating", size_row.map(|z| z.pn.as_str()).unwrap_or("")),
+        ];
+        if let Some(v) = sp.roughness {
+            rows.push(("RoughnessMm".into(), "IFCREAL".into(), P::Num(v)));
+        }
+        if let Some(v) = size_row.and_then(|z| z.weight) {
+            rows.push(("WeightKgPerMetre".into(), "IFCREAL".into(), P::Num(v)));
+        }
+        rows.push(("CheckAgainstProjectStandard".into(), "IFCBOOLEAN".into(), P::Bool(sp.check)));
+        rows.push(("Source".into(), "IFCTEXT".into(), P::s(&sp.source.url)));
+        rows
+    };
+    // type, then material
+    let type_id = if let Some(sp) = &spec
+        && pk == "segment"
+    {
+        let c = common_rows();
+        let sr = spec_rows();
+        spec_segment_type(w, ctx, sp, sec, &c, &sr)?
+    } else {
+        type_of(w, ctx, tcls, &tname, predefined)?
+    };
+    w.relate_type(id, type_id)?;
+    let mat: String = match &spec {
+        Some(sp) if !sp.material.is_empty() => sp.material.clone(),
+        Some(sp) => sp.name.clone(),
+        None => {
+            if r.kind == "pipe" {
+                mat_name(&r.mat)
+            } else {
+                t0(if sec.flex { "mep.mat.flex" } else { "mep.mat.galv" })
+            }
+        }
+    };
+    let mat_id = w.material(&mat)?;
+    w.associate_material(id, mat_id)?;
+    // property sets and quantities
+    if pk == "segment" || flex_seg {
+        let l: f64 = match part {
+            LayoutPart::Bend { b, .. } => b.th * b.r,
+            LayoutPart::Segment { a, b, .. } => dist(*a, *b),
+            _ => 0.0,
+        };
+        if r.kind == "pipe" {
+            let rows = vec![
+                rrun("Run"),
+                srow("System", &r.system),
+                srow("Material", &r.mat),
+                srow("Class", &r.cls),
+                srow("NominalSize", &r.size),
+                lrow("OuterDiameter", sec.od.unwrap_or(0.0)),
+                lrow("WallThickness", sec.wall.unwrap_or(0.0)),
+                ("Slope".into(), "IFCREAL".into(), P::Num(round_d(or0(r.slope), 9))),
+                lrow("Length", l),
+            ];
+            w.upsert_pset(id, "CadCraft_Pipe", &rows)?;
+            w.upsert_pset(id, "Pset_PipeSegmentTypeCommon", &common_rows())?;
+            if spec.is_some() {
+                w.upsert_pset(id, "CadCraft_PipeSpec", &spec_rows())?;
+            }
+            w.upsert_qto(id, "Qto_PipeSegmentBaseQuantities", &[("Length".to_string(), "length", l)])?;
+        } else {
+            let per = if sec.round {
+                PI * sec.w
+            } else if sec.shape == "oval" {
+                PI * sec.h + 2.0 * (sec.w - sec.h)
+            } else {
+                2.0 * (sec.w + sec.h)
+            };
+            let mut rows = vec![
+                rrun("Run"),
+                srow("System", &r.system),
+                srow("Shape", &sec.shape),
+                lrow("Width", sec.w),
+                lrow("Height", sec.h),
+                lrow("Length", l),
+                ("Flow".into(), "IFCREAL".into(), P::Num(round_d(or0(r.flow), 6))),
+            ];
+            if sec.flex {
+                rows.push(srow("Flexible", "1"));
+            }
+            w.upsert_pset(id, "CadCraft_Duct", &rows)?;
+            w.upsert_qto(
+                id,
+                "Qto_DuctSegmentBaseQuantities",
+                &[("Length".to_string(), "length", l), ("OuterSurfaceArea".to_string(), "area", per * l)],
+            )?;
+        }
+    } else if let LayoutPart::Valve { a, b, valve, .. } = part {
+        let mut rows = vec![
+            rrun("Run"),
+            srow("Kind", &valve.kind),
+            srow("System", &r.system),
+            srow("Size", &sec.label),
+            ("Generic".into(), "IFCBOOLEAN".into(), P::Bool(inl.as_ref().and_then(|d| d.fam).is_none())),
+            lrow("Length", dist(*a, *b)),
+        ];
+        if let Some(f) = inl.as_ref().and_then(|d| d.fam) {
+            rows.push(srow("Family", &f.name));
+            rows.push(srow("FamilyId", &f.id));
+            rows.push(srow("Maker", &f.maker));
+            rows.push(srow("Model", &f.model));
+            rows.push(srow("StandsFor", &f.base));
+        }
+        if let Some(sp) = &spec {
+            rows.push(srow("Spec", &sp.name));
+            rows.push(srow("Joint", &sp.joint));
+        }
+        w.upsert_pset(id, "CadCraft_Valve", &rows)?;
+    } else {
+        let angle: Option<f64> = match part {
+            LayoutPart::Bend { b, .. } => Some(round_d(b.th * 180.0 / PI, 3)),
+            _ => None,
+        };
+        let rows = vec![
+            rrun("Run"),
+            srow("Kind", pk),
+            srow("System", &r.system),
+            srow("Size", &size_text),
+            ("AngleDegrees".into(), "IFCREAL".into(), angle.map_or(P::Null, P::Num)),
+            ("Generic".into(), "IFCBOOLEAN".into(), P::Bool(true)),
+        ];
+        w.upsert_pset(id, "CadCraft_MepFitting", &rows)?;
+    }
+    // ports
+    let my_lp = w.line(id)?.and_then(|l| l.a("ObjectPlacement").href()).unwrap_or(0.0);
+    let (_, sys_ifc) = sys_rgb(&r.kind, &r.system);
+    let port_kind_enum: &'static str = if r.kind == "pipe" {
+        "PIPE"
+    } else if carrier.is_some() {
+        "CABLECARRIER"
+    } else {
+        "DUCT"
+    };
+    let port_name = t0("mep.port");
+    let mut made: Vec<MadePort> = Vec::new();
+    for pt in part.ports() {
+        let frame = w.axis_frame(pt.p, pt.out, perp(pt.out))?;
+        let plp = w.make("IFCLOCALPLACEMENT", vec![JV::H(my_lp), JV::H(frame)])?;
+        let g = w.guid();
+        let oh = w.owner_history();
+        let nm = w.l(&port_name);
+        let pid = if w.v4 {
+            w.make(
+                "IFCDISTRIBUTIONPORT",
+                vec![g, oh, nm, JV::Null, JV::Null, JV::H(plp), JV::Null, JV::e(pt.flow), JV::e(port_kind_enum), JV::e(sys_ifc)],
+            )?
+        } else {
+            let pid = w.make("IFCDISTRIBUTIONPORT", vec![g, oh, nm, JV::Null, JV::Null, JV::H(plp), JV::Null, JV::e(pt.flow)])?;
+            let g2 = w.guid();
+            let oh2 = w.owner_history();
+            w.make("IFCRELCONNECTSPORTTOELEMENT", vec![g2, oh2, JV::Null, JV::Null, JV::H(pid), JV::H(id)])?;
+            pid
+        };
+        made.push(MadePort { id: pid, p: pt.p, part: id });
+    }
+    if w.v4 && !made.is_empty() {
+        let g = w.guid();
+        let oh = w.owner_history();
+        let s = JV::L(made.iter().map(|m| JV::H(m.id)).collect());
+        w.make("IFCRELNESTS", vec![g, oh, JV::Null, JV::Null, JV::H(id), s])?;
+    }
+    Ok(WrittenPart { id, ports: made })
 }
 
 #[cfg(test)]
@@ -947,5 +1362,311 @@ mod tests {
             w.make("IFCRELCONNECTSPORTTOELEMENT", vec![g, oh, JV::Null, JV::Null, JV::H(p3), JV::H(part_b)]).unwrap();
             assert_eq!(ports_of_parts(&mut w, &[part_a, part_b]).unwrap(), vec![p1, p2, p3]);
         }
+    }
+    #[test]
+    fn write_part_lines_psets_styles_and_ports_as_the_js() {
+        use crate::mep_model::RunValve;
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
+        let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
+        let mut w = W::new(&mut ed.api).unwrap();
+        w.begin();
+        let mut ctx = WriteCtx::default();
+        let storey = w.ids("IFCBUILDINGSTOREY")[0];
+        let lp = w.line(storey).unwrap().unwrap().a("ObjectPlacement").href().unwrap();
+        let elem = w.ids("IFCWALL")[0];
+        let elem_guid = w.line(elem).unwrap().unwrap().a("GlobalId").val().string();
+        let style_named = |w: &mut W, name: &str| -> Option<Id> {
+            w.ids("IFCSURFACESTYLE").into_iter().find(|&s| w.line(s).unwrap().unwrap().a("Name").val().string() == name)
+        };
+        let type_of_part = |w: &mut W, id: Id| -> Option<Id> {
+            w.ids("IFCRELDEFINESBYTYPE").into_iter().find_map(|x| {
+                let l = w.line(x).unwrap().unwrap();
+                l.a("RelatedObjects").hrefs().contains(&id).then(|| l.a("RelatingType").href()).flatten()
+            })
+        };
+        let mat_of = |w: &mut W, id: Id| -> String {
+            let assoc = w
+                .ids("IFCRELASSOCIATESMATERIAL")
+                .into_iter()
+                .find(|&x| w.line(x).unwrap().unwrap().a("RelatedObjects").hrefs().contains(&id));
+            let Some(a) = assoc else { return String::new() };
+            let m = w.line(w.line(a).unwrap().unwrap().a("RelatingMaterial").href().unwrap()).unwrap().unwrap();
+            m.a("Name").val().string()
+        };
+        // 1. pipe segment: element line, placement, Body + Axis reps, style, type, material, psets, QTO, ports
+        let mut pipe = run("P", "pipe", "cw", "copper", "L", "3/4", "round", 0.0, 0.0, &[[0.0, 0.0, 0.0], [1000.0, 0.0, 0.0]]);
+        pipe.id = elem;
+        let sec = section_of(&pipe, None).unwrap();
+        let lr = LayRun::from_run(&pipe, None);
+        let lay = mep_layout(&[lr], None);
+        let seg = &lay.parts_of("P")[0];
+        let out = write_part(&mut w, &mut ctx, &pipe, &sec, seg, lp, None, None).unwrap();
+        let id = out.id;
+        let line = w.line(id).unwrap().unwrap();
+        assert_eq!(line.class.to_uppercase(), "IFCPIPESEGMENT");
+        assert_eq!(line.a("Name").val().string(), "Pipe 3/4\" Domestic cold water");
+        assert_eq!(line.a("PredefinedType").val().string(), "RIGIDSEGMENT");
+        assert!(!line.a("ObjectType").val().truthy());
+        let part_lp = line.a("ObjectPlacement").href().unwrap();
+        let pl = w.line(part_lp).unwrap().unwrap();
+        assert_eq!(pl.class.to_uppercase(), "IFCLOCALPLACEMENT");
+        assert_eq!(pl.a("PlacementRelTo").href(), Some(lp));
+        let pds = w.line(line.a("Representation").href().unwrap()).unwrap().unwrap();
+        let reps = pds.a("Representations").hrefs();
+        assert_eq!(reps.len(), 2);
+        let r0 = w.line(reps[0]).unwrap().unwrap();
+        assert_eq!(
+            (r0.a("RepresentationIdentifier").val().string(), r0.a("RepresentationType").val().string()),
+            ("Body".to_string(), "SweptSolid".to_string())
+        );
+        let r1 = w.line(reps[1]).unwrap().unwrap();
+        assert_eq!(
+            (r1.a("RepresentationIdentifier").val().string(), r1.a("RepresentationType").val().string()),
+            ("Axis".to_string(), "Curve3D".to_string())
+        );
+        let axis_poly = w.line(r1.a("Items").hrefs()[0]).unwrap().unwrap();
+        assert_eq!(axis_poly.class.to_uppercase(), "IFCPOLYLINE");
+        assert_eq!(axis_poly.a("Points").hrefs().len(), 2);
+        assert!(style_named(&mut w, "CadCraft MEP pipe cw").is_some());
+        let ty_tid = type_of_part(&mut w, id).unwrap();
+        let ty = w.line(ty_tid).unwrap().unwrap();
+        assert_eq!(ty.class.to_uppercase(), "IFCPIPESEGMENTTYPE");
+        assert_eq!(ty.a("Name").val().string(), "Pipe: Copper, type L");
+        assert_eq!(ty.a("PredefinedType").val().string(), "RIGIDSEGMENT");
+        assert_eq!(mat_of(&mut w, id), "Copper");
+        let pp = w.read_pset(id, "CadCraft_Pipe").unwrap().unwrap();
+        assert_eq!(pp.get("Run").map(P::string).unwrap_or_default(), elem_guid);
+        assert_eq!(
+            (
+                pp.get("System").map(P::string).unwrap_or_default(),
+                pp.get("Material").map(P::string).unwrap_or_default(),
+                pp.get("Class").map(P::string).unwrap_or_default(),
+                pp.get("NominalSize").map(P::string).unwrap_or_default()
+            ),
+            ("cw".to_string(), "copper".to_string(), "L".to_string(), "3/4".to_string())
+        );
+        close(pp.get("OuterDiameter").unwrap().number(), 22.225);
+        close(pp.get("WallThickness").unwrap().number(), 1.143);
+        close(pp.get("Slope").unwrap().number(), 0.0);
+        close(pp.get("Length").unwrap().number(), 1000.0);
+        let cm = w.read_pset(id, "Pset_PipeSegmentTypeCommon").unwrap().unwrap();
+        close(cm.get("NominalDiameter").unwrap().number(), 19.05);
+        close(cm.get("InnerDiameter").unwrap().number(), 19.939);
+        close(cm.get("OuterDiameter").unwrap().number(), 22.225);
+        // QTO: one new IFCQUANTITYLENGTH "Length" of 1000 (file units = mm here)
+        assert_eq!(out.ports.len(), 2);
+        assert_eq!((out.ports[0].p, out.ports[1].p), ([0.0, 0.0, 0.0], [1000.0, 0.0, 0.0]));
+        let p0 = w.line(out.ports[0].id).unwrap().unwrap();
+        assert_eq!(p0.class.to_uppercase(), "IFCDISTRIBUTIONPORT");
+        assert_eq!(
+            (
+                p0.a("Name").val().string(),
+                p0.a("FlowDirection").val().string(),
+                p0.a("PredefinedType").val().string(),
+                p0.a("SystemType").val().string()
+            ),
+            ("Port".to_string(), "SINK".to_string(), "PIPE".to_string(), "DOMESTICCOLDWATER".to_string())
+        );
+        let p1 = w.line(out.ports[1].id).unwrap().unwrap();
+        assert_eq!(p1.a("FlowDirection").val().string(), "SOURCE");
+        let ppl = w.line(p0.a("ObjectPlacement").href().unwrap()).unwrap().unwrap();
+        assert_eq!(ppl.a("PlacementRelTo").href(), Some(part_lp));
+        let nests = w.ids("IFCRELNESTS").into_iter().find(|&x| w.line(x).unwrap().unwrap().a("RelatingObject").href() == Some(id)).unwrap();
+        assert_eq!(w.line(nests).unwrap().unwrap().a("RelatedObjects").hrefs(), vec![out.ports[0].id, out.ports[1].id]);
+
+        // 2. duct rect segment (400x200)
+        let ql_before: Vec<Id> = w.ids("IFCQUANTITYLENGTH");
+        let qa_before: Vec<Id> = w.ids("IFCQUANTITYAREA");
+        let duct = run("D", "duct", "supply", "", "", "", "rect", 400.0, 200.0, &[[0.0, 0.0, 0.0], [1000.0, 0.0, 0.0]]);
+        let dsec = section_of(&duct, None).unwrap();
+        let dlr = LayRun::from_run(&duct, None);
+        let dlay = mep_layout(&[dlr], None);
+        let dout = write_part(&mut w, &mut ctx, &duct, &dsec, &dlay.parts_of("D")[0], lp, None, None).unwrap();
+        let dline = w.line(dout.id).unwrap().unwrap();
+        assert_eq!(dline.class.to_uppercase(), "IFCDUCTSEGMENT");
+        assert_eq!(dline.a("Name").val().string(), "Duct 400×200 Supply air");
+        assert_eq!(dline.a("PredefinedType").val().string(), "RIGIDSEGMENT");
+        assert!(style_named(&mut w, "CadCraft MEP duct supply").is_some());
+        let dty_tid = type_of_part(&mut w, dout.id).unwrap();
+        let dty = w.line(dty_tid).unwrap().unwrap();
+        assert_eq!(
+            (dty.class.to_uppercase(), dty.a("Name").val().string()),
+            ("IFCDUCTSEGMENTTYPE".to_string(), "Rectangular duct".to_string())
+        );
+        assert_eq!(mat_of(&mut w, dout.id), "Galvanized steel");
+        let dp = w.read_pset(dout.id, "CadCraft_Duct").unwrap().unwrap();
+        assert_eq!(
+            (dp.get("Shape").map(P::string).unwrap_or_default(), dp.get("System").map(P::string).unwrap_or_default()),
+            ("rect".to_string(), "supply".to_string())
+        );
+        close(dp.get("Width").unwrap().number(), 400.0);
+        close(dp.get("Height").unwrap().number(), 200.0);
+        close(dp.get("Length").unwrap().number(), 1000.0);
+        close(dp.get("Flow").unwrap().number(), 0.0);
+        assert!(!dp.contains_key("Flexible"));
+        let ql_new: Vec<Id> = w.ids("IFCQUANTITYLENGTH").into_iter().filter(|q| !ql_before.contains(q)).collect();
+        assert_eq!(ql_new.len(), 1);
+        let ql = w.line(ql_new[0]).unwrap().unwrap();
+        assert_eq!((ql.a("Name").val().string(), ql.a("LengthValue").val().number()), ("Length".to_string(), 1000.0));
+        let qa_new: Vec<Id> = w.ids("IFCQUANTITYAREA").into_iter().filter(|q| !qa_before.contains(q)).collect();
+        assert_eq!(qa_new.len(), 1);
+        let qa = w.line(qa_new[0]).unwrap().unwrap();
+        assert_eq!((qa.a("Name").val().string(), qa.a("AreaValue").val().number()), ("OuterSurfaceArea".to_string(), 1.2));
+        let dp0 = w.line(dout.ports[0].id).unwrap().unwrap();
+        assert_eq!(
+            (dp0.a("PredefinedType").val().string(), dp0.a("SystemType").val().string()),
+            ("DUCT".to_string(), "AIRCONDITIONING".to_string())
+        );
+
+        // 3. flex round duct: FLEXIBLESEGMENT, flexible material/type/style, Flexible row
+        let mut flex = run("F", "duct", "supply", "", "", "", "round", 250.0, 250.0, &[[0.0, 0.0, 0.0], [1000.0, 0.0, 0.0]]);
+        flex.flex = true;
+        let fsec = section_of(&flex, None).unwrap();
+        assert!(fsec.flex);
+        let flr = LayRun::from_run(&flex, None);
+        let flay = mep_layout(&[flr], None);
+        let fout = write_part(&mut w, &mut ctx, &flex, &fsec, &flay.parts_of("F")[0], lp, None, None).unwrap();
+        let fline = w.line(fout.id).unwrap().unwrap();
+        assert_eq!(fline.class.to_uppercase(), "IFCDUCTSEGMENT");
+        assert_eq!(
+            (fline.a("Name").val().string(), fline.a("PredefinedType").val().string()),
+            ("Flexible duct Ø250 flex Supply air".to_string(), "FLEXIBLESEGMENT".to_string())
+        );
+        assert!(style_named(&mut w, "CadCraft MEP duct supply flex").is_some());
+        assert_eq!(mat_of(&mut w, fout.id), "Flexible duct (aluminum or fabric)");
+        let fty_tid = type_of_part(&mut w, fout.id).unwrap();
+        let fty = w.line(fty_tid).unwrap().unwrap();
+        assert_eq!(fty.a("Name").val().string(), "Flexible round duct");
+        let fp = w.read_pset(fout.id, "CadCraft_Duct").unwrap().unwrap();
+        assert_eq!(fp.get("Flexible").map(P::string).unwrap_or_default(), "1");
+
+        // 4. duct elbow: IFCDUCTFITTING BEND, MepFitting pset with AngleDegrees 90, no Axis rep
+        let dl =
+            run("L", "duct", "supply", "", "", "", "rect", 400.0, 200.0, &[[0.0, 0.0, 0.0], [2000.0, 0.0, 0.0], [2000.0, 2000.0, 0.0]]);
+        let lsec = section_of(&dl, None).unwrap();
+        let llr = LayRun::from_run(&dl, None);
+        let llay = mep_layout(&[llr], None);
+        let lout = write_part(&mut w, &mut ctx, &dl, &lsec, &llay.parts_of("L")[1], lp, None, None).unwrap();
+        let lline = w.line(lout.id).unwrap().unwrap();
+        assert_eq!(
+            (lline.class.to_uppercase(), lline.a("PredefinedType").val().string()),
+            ("IFCDUCTFITTING".to_string(), "BEND".to_string())
+        );
+        assert_eq!(lline.a("Name").val().string(), "Elbow 400×200 Supply air");
+        let lpds = w.line(lline.a("Representation").href().unwrap()).unwrap().unwrap();
+        assert_eq!(lpds.a("Representations").hrefs().len(), 1);
+        let fp2 = w.read_pset(lout.id, "CadCraft_MepFitting").unwrap().unwrap();
+        assert_eq!(
+            (
+                fp2.get("Kind").map(P::string).unwrap_or_default(),
+                fp2.get("Size").map(P::string).unwrap_or_default(),
+                fp2.get("System").map(P::string).unwrap_or_default()
+            ),
+            ("bend".to_string(), "400×200".to_string(), "supply".to_string())
+        );
+        close(fp2.get("AngleDegrees").unwrap().number(), 90.0);
+        assert_eq!(fp2.get("Generic").map(P::string).unwrap_or_default(), "true");
+
+        // 5. pipe valve (gate): IFCVALVE with ObjectType "Gate valve", PredefinedType ISOLATING, CadCraft_Valve
+        let mut gate = run("V", "pipe", "cw", "copper", "L", "3/4", "round", 0.0, 0.0, &[[0.0, 0.0, 0.0], [1000.0, 0.0, 0.0]]);
+        gate.valves = vec![RunValve { s: 500.0, kind: "gate".into(), fam: None, kpa: None }];
+        let gsec = section_of(&gate, None).unwrap();
+        let glr = LayRun::from_run(&gate, None);
+        let glay = mep_layout(&[glr], None);
+        let gout = write_part(&mut w, &mut ctx, &gate, &gsec, &glay.parts_of("V")[1], lp, None, None).unwrap();
+        let gline = w.line(gout.id).unwrap().unwrap();
+        assert_eq!(gline.class.to_uppercase(), "IFCVALVE");
+        assert_eq!(
+            (gline.a("Name").val().string(), gline.a("ObjectType").val().string(), gline.a("PredefinedType").val().string()),
+            ("Gate valve 3/4\" Domestic cold water".to_string(), "Gate valve".to_string(), "ISOLATING".to_string())
+        );
+        let vp = w.read_pset(gout.id, "CadCraft_Valve").unwrap().unwrap();
+        assert_eq!(
+            (
+                vp.get("Kind").map(P::string).unwrap_or_default(),
+                vp.get("Size").map(P::string).unwrap_or_default(),
+                vp.get("Generic").map(P::string).unwrap_or_default()
+            ),
+            ("gate".to_string(), "3/4\"".to_string(), "true".to_string())
+        );
+        close(vp.get("Length").unwrap().number(), 75.0);
+        let vty_tid = type_of_part(&mut w, gout.id).unwrap();
+        let vty = w.line(vty_tid).unwrap().unwrap();
+        assert_eq!((vty.class.to_uppercase(), vty.a("Name").val().string()), ("IFCVALVETYPE".to_string(), "Gate valve".to_string()));
+
+        // 6. pipe reducer (2" -> 1-1/2"): IFCPIPEFITTING TRANSITION, Size '2" × 1-1/2"', no AngleDegrees row
+        let c1 = run("C1", "pipe", "chw", "steel", "40", "2", "round", 0.0, 0.0, &[[0.0, 0.0, 0.0], [2000.0, 0.0, 0.0]]);
+        let c2 = run("C2", "pipe", "chw", "steel", "40", "1-1/2", "round", 0.0, 0.0, &[[2000.0, 0.0, 0.0], [4000.0, 0.0, 0.0]]);
+        let csec = section_of(&c1, None).unwrap();
+        let clr: Vec<LayRun> = [c1.clone(), c2.clone()].iter().map(|r| LayRun::from_run(r, None)).collect();
+        let clay = mep_layout(&clr, None);
+        let cout = write_part(&mut w, &mut ctx, &c1, &csec, &clay.parts_of("C1")[1], lp, None, None).unwrap();
+        let cline = w.line(cout.id).unwrap().unwrap();
+        assert_eq!(
+            (cline.class.to_uppercase(), cline.a("PredefinedType").val().string()),
+            ("IFCPIPEFITTING".to_string(), "TRANSITION".to_string())
+        );
+        let rp = w.read_pset(cout.id, "CadCraft_MepFitting").unwrap().unwrap();
+        assert_eq!(
+            (rp.get("Kind").map(P::string).unwrap_or_default(), rp.get("Size").map(P::string).unwrap_or_default()),
+            ("reducer".to_string(), "2\" × 1-1/2\"".to_string())
+        );
+        assert!(!rp.contains_key("AngleDegrees"));
+
+        // 7. duct tee host: IFCDUCTFITTING JUNCTION, Size '600×400 × 300×200'
+        let host = run("H", "duct", "supply", "", "", "", "rect", 600.0, 400.0, &[[0.0, 0.0, 0.0], [5000.0, 0.0, 0.0]]);
+        let br = run("B", "duct", "supply", "", "", "", "rect", 300.0, 200.0, &[[2500.0, 2000.0, 0.0], [2500.0, 0.0, 0.0]]);
+        let hsec = section_of(&host, None).unwrap();
+        let hlr: Vec<LayRun> = [host.clone(), br.clone()].iter().map(|r| LayRun::from_run(r, None)).collect();
+        let hlay = mep_layout(&hlr, None);
+        let hout = write_part(&mut w, &mut ctx, &host, &hsec, &hlay.parts_of("H")[1], lp, None, None).unwrap();
+        let hline = w.line(hout.id).unwrap().unwrap();
+        assert_eq!(
+            (hline.class.to_uppercase(), hline.a("PredefinedType").val().string()),
+            ("IFCDUCTFITTING".to_string(), "JUNCTION".to_string())
+        );
+        let tp = w.read_pset(hout.id, "CadCraft_MepFitting").unwrap().unwrap();
+        assert_eq!(
+            (tp.get("Kind").map(P::string).unwrap_or_default(), tp.get("Size").map(P::string).unwrap_or_default()),
+            ("tee".to_string(), "600×400 × 300×200".to_string())
+        );
+
+        // 8. spec segment: IfcPipeSegmentType with stamp, CadCraft_PipeSpec psets, spec material and colour style
+        let mut raw = crate::pipe_specs::starter_spec("asme-bpe-tube").unwrap();
+        {
+            let o = raw.as_object_mut().unwrap();
+            o.insert("id".into(), J::String("site-tube-a".into()));
+            o.insert("name".into(), J::String("Site tube A".into()));
+            o.insert("builtin".into(), J::String(String::new()));
+            o.insert("colour".into(), J::String("#336699".into()));
+        }
+        let spec = crate::pipe_specs::clean_spec(&raw).unwrap();
+        let mut sreg = SpecRegistry::new();
+        sreg.set_model_specs(&[crate::pipe_specs::spec_value(&spec)]);
+        let srun = run("S", "pipe", "chw", "spec:site-tube-a", "", "1\"", "round", 0.0, 0.0, &[[0.0, 0.0, 0.0], [1000.0, 0.0, 0.0]]);
+        let ssec = section_of(&srun, Some(&sreg)).unwrap();
+        let slr = LayRun::from_run(&srun, Some(&sreg));
+        let slay = mep_layout(&[slr], None);
+        let sout = write_part(&mut w, &mut ctx, &srun, &ssec, &slay.parts_of("S")[0], lp, Some(&sreg), None).unwrap();
+        assert!(style_named(&mut w, "CadCraft MEP spec site-tube-a").is_some());
+        assert_eq!(mat_of(&mut w, sout.id), "Stainless steel");
+        let sty_tid = type_of_part(&mut w, sout.id).unwrap();
+        let sty = w.line(sty_tid).unwrap().unwrap();
+        assert_eq!(sty.class.to_uppercase(), "IFCPIPESEGMENTTYPE");
+        assert_eq!(sty.a("Name").val().string(), "Site tube A 1\"");
+        assert!(sty.a("Description").val().string().starts_with("25.4|1.6499999999999997|"));
+        let sps = w.read_pset(sout.id, "CadCraft_PipeSpec").unwrap().unwrap();
+        assert_eq!(
+            (sps.get("Spec").map(P::string).unwrap_or_default(), sps.get("SpecId").map(P::string).unwrap_or_default()),
+            ("Site tube A".to_string(), "site-tube-a".to_string())
+        );
+        assert_eq!(sps.get("CheckAgainstProjectStandard").map(P::string).unwrap_or_default(), "true");
+        let source = spec.source.url.clone();
+        assert_eq!(sps.get("Source").map(P::string).unwrap_or_default(), source);
+        let sp = w.read_pset(sout.id, "CadCraft_Pipe").unwrap().unwrap();
+        assert_eq!(sp.get("NominalSize").map(P::string).unwrap_or_default(), "1\"");
+        close(sp.get("OuterDiameter").unwrap().number(), 25.4);
+        let scm = w.read_pset(sout.id, "Pset_PipeSegmentTypeCommon").unwrap().unwrap();
+        close(scm.get("NominalDiameter").unwrap().number(), 25.4);
     }
 }
