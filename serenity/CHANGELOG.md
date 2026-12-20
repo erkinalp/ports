@@ -4495,6 +4495,10 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Stack-up analysis** (FP14.partcraft.89): `cc_part::stackup` gains `normal_tail`, `analyze` (rows, shares, ranks,
+  spec conformance, normal tail and ppm), `from_picks`, `from_picks3`, `directions_for`, `projected` (swing links),
+  `analyze_vector`, `GDT_CHAR` / `from_gdt`, `ISO2768` / `general_tol`; compared with the JS under Node in 10 hashed cases
+  (`tests/asm_stackup_analysis_oracle.mjs`); 1 test.
 - **Note follow helpers** (FP14.partcraft.88): `cc_part::part_notes` gains `nearest_on` (vertex, face plane, edge circle
   or segment) and `sketch_holds` (a sketch note holds while its step and item are there); compared with the JS under Node
   in 2 hashed cases (`tests/asm_notes_follow_oracle.mjs`); 1 test.

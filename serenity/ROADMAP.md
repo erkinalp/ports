@@ -838,6 +838,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.detailcraft.1: DetailCraft's 0.12.1 and 0.14.0 language additions (en + es-MX overlays over the
   frozen 0.5 catalogs, laid over at run time) and all 33 new English help topics are in; plan in
   `docs/forward-port-detailcraft-0.14.md`.
+- 2026-12-20 FP14.partcraft.89: stack-up analysis (`stackup::analyze`, `normal_tail`, `from_picks`, `from_picks3`, `directions_for`, `projected`, `analyze_vector`, `from_gdt`, `general_tol`, `GDT_CHAR`, `ISO2768`); 1 test (169 cc-part tests) and 10 Node-oracle hashes (`tests/asm_stackup_analysis_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.88: note follow helpers (`part_notes::nearest_on`, `sketch_holds`); 1 test (168 cc-part tests) and 2 Node-oracle hashes (`tests/asm_notes_follow_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.87: note editing helpers (`part_notes::by_id` / `add_note` / `edit_note` / `add_reply` / `remove_note` / `renumber` / `counts` / `state_of` / `filtered`); 1 test (167 cc-part tests) and 8 Node-oracle hashes (`tests/asm_notes_edit_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.86: notes and stable references (`part_notes::clean_notes` / `clean_on` / `clean_asm_notes` with `topo_refs::clean_ref` from part-notes.js / topo-refs.js), wired into read_assembly and the part reader; 1 test (166 cc-part tests) and 5 Node-oracle hashes (`tests/asm_notes_oracle.mjs`).

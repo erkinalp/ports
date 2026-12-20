@@ -3747,7 +3747,19 @@ baseline is listed here.
   (`sketchHolds`: a sketch feature id + type, an absent / falsy item or `O` holds; a missing sketch or a non-array
   `entities` holds; an entity or text id equal to the item holds). Checked against the JS under Node by
   `tests/asm_notes_follow_oracle.mjs` (2 FNV-1a hashes: nearest 13 cases, holds 11 cases); 1 test; 168 cc-part tests.
-  Open:
+  FP14.partcraft.89: `cc_part::stackup` gains the analysis of `stackup.js` — `GDT_CHAR`, `ISO2768` (ranges and the f / m /
+  c / v tables), `normal_tail` (the erfc coefficients), `analyze` (sign × sensitivity, mean and ± tolerance, worst case
+  and RSS, per-row shares and rank sorted by RSS share then worst-case share, spec with missing sides as ±∞: `wcOk` /
+  `rssOk` within 1e-12, `below` / `above` / `ppm`, and the zero-sigma rules), `from_picks` / `from_picks3` (default and
+  given part / interface labels, the instance kept when the pick is on one part or null, 1e-9 rounding, 3-D direction),
+  `directions_for` (string letters, degrees, arrays, names, the axis map, an unknown letter's direction left out),
+  `projected` (unit directions, sensitivity · d, a swing link per angle with its axis, nominal, up / lo and label),
+  `analyze_vector` (gap vector, default xy outputs, the resultant gap output when its length > 1e-9, every output
+  analyzed) and `from_gdt` (JS number coercion for the tolerance, half the zone, the `stack.gdt.*` words and the bonus
+  word for M / L). `general_tol` too (ISO 2768 class with the word-boundary / `H K L` rules and tables, ±, `+u/-l`,
+  the unicode minus and comma, limits). Checked against the JS under Node by `tests/asm_stackup_analysis_oracle.mjs` (10
+  FNV-1a hashes: consts, normalTail 8, analyze 9 cases, fromPicks 5, directions 8, projected 5, analyzeVector 4,
+  fromPicks3 4, gdt 24, generalTol 44 cases); 1 test; 169 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.
