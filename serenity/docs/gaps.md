@@ -3822,6 +3822,21 @@ baseline is listed here.
   Cartesian + rgb + invalid + a pose + a JPEG blob, spherical + a 7-bit integer intensity, the budget thinning, the
   report and the error codes against the Node oracle). Open: the web-e57 fallback and the page Worker of `readE57`
   (browser-only), `pointcloud.js`'s parsers and loaders (LAS / LAZ / PLY / PCD / PTX / text), the point UIs.
+- **Point cloud header parsers (FP14.civilcraft.115).** `cc_civil::pointcloud` gains pointcloud.js's `textInfo`, `plyInfo`
+  and `pcdInfo`: `plain_info` (the common "unknown until read" info object, the `las.crs.none` note), `us_num` (the
+  `toLocaleString('en-US')` grouping the notes fill with `count`), `text_info` (the 65536-byte text head decoded UTF-8,
+  the PTS count line, the rows of at least three finite numbers, the most common column count and its `text_columns`,
+  the count from the declaration or the byte-rate estimate, the 400 MB limit and the empty-file error), `ply_info` (the
+  latin1 head up to 1 MB, the `end_header[ \t]*\r?\n` end, the format, the elements and their properties with the
+  list count / value types, the vertex element's x / y / z, the red / r / diffuse_ colour sets and the intensity
+  names, the start offset, the faces note `pc.ply.faces` (plural) and the `pc.ply.bad` / `pc.ply.type` /
+  `pc.ply.no_vertex` errors) and `pcd_info` (the latin1 head up to 256 KB, the header keys up to DATA, the FIELDS /
+  SIZE / TYPE / COUNT arrays validated, WIDTH x HEIGHT or POINTS, the ascii / binary encoding with
+  `binary_compressed` refused, the record stride and offsets and columns, the xyz / rgb / rgba / r g b / intensity /
+  i columns, the view names and the viewpoint note); 1 more test
+  (`apps/civilcraft/civil/tests/pointcloud_info.rs`: 21 header and error cases against the Node oracle). Open:
+  pointcloud.js's scan loaders (text, PLY, PCD, PTX, the Keeper / Bounds and the 4 MB byte reader), the LAS / LAZ
+  reader (las.js), the web-e57 fallback, the point UIs.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
