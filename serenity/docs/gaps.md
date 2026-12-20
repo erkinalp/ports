@@ -3846,7 +3846,15 @@ baseline is listed here.
   every `re::body_features` id it names is a feature of the file and whose sketch filter keeps only feature ids (the
   hide lists of each view lose what is gone). Checked against the JS under Node by `tests/asm_part_views_oracle.mjs`
   (6 FNV-1a hashes: views, two views, duplicate names, all-hidden, 11 raw list cases, combined key order
-  webPage → paramSweep → savedViews → deleted → exportOnSave); 1 test; 180 cc-part tests. Open:
+  webPage → paramSweep → savedViews → deleted → exportOnSave); 1 test; 180 cc-part tests. FP14.partcraft.100:
+  `part::read_part` reads `codePart` (through `code_template::read_code_part`, before `codeTemplates`), each feature's
+  `buildWhen` (`clean_when`: a string only, controls incl. 0x7f as spaces, trimmed, cut to `LIMITS.expr` 1000; stored after
+  `suppressed`) and `printFindings` (`clean_kept`: `height` with the JS numeric coercion so a numeric string passes and the
+  raw value is kept, 0 < height ≤ 1e4; `items` an array, up to 100 kept; kinds island / tip / lift / weak / bridge with
+  their fields all strict numbers 0…1e12; a tip's reason tall or outside; each item `{ kind, z, reason?, fields… }` in
+  KEPT_FIELDS order; placed after `exportOnSave` and before `notes`). Checked against the JS under Node by
+  `tests/asm_part_more_oracle.mjs` (4 FNV-1a hashes: codePart 9 raw files, buildWhen 8 features, printFindings 13 raw
+  files, all combined with `nozzle`); 1 test; 181 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

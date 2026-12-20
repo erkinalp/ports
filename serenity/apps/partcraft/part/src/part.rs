@@ -648,6 +648,102 @@ fn num(v: Option<&Value>, lo: f64, hi: f64) -> bool {
 
 const EXPORT_FORMATS: [&str; 5] = ["step", "stl", "3mf", "pdf", "dxf"];
 
+/// build-when.js `cleanWhen(raw)`: a string with controls as spaces, trimmed, cut to `LIMITS.expr` (1000); else ''.
+fn clean_when(raw: Option<&Value>) -> String {
+    match raw {
+        Some(Value::String(s)) => {
+            let clean: String = s.chars().map(|c| if c <= '\u{1f}' || c == '\u{7f}' { ' ' } else { c }).collect();
+            js::slice16(&js::trim(&clean), 1000)
+        }
+        _ => String::new(),
+    }
+}
+
+fn kept_fields(kind: &str) -> Option<&'static [&'static str]> {
+    match kind {
+        "island" => Some(&["w", "d", "area"]),
+        "tip" => Some(&["ratio", "width", "tall"]),
+        "lift" => Some(&["length", "sharp", "share"]),
+        "weak" => Some(&["area", "ratio"]),
+        "bridge" => Some(&["span"]),
+        _ => None,
+    }
+}
+
+fn coerce_num(v: Option<&Value>) -> f64 {
+    match v {
+        None => f64::NAN,
+        Some(Value::Null) => 0.0,
+        Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
+        Some(Value::String(s)) => js::str_num(s),
+        Some(Value::Bool(b)) => {
+            if *b {
+                1.0
+            } else {
+                0.0
+            }
+        }
+        Some(Value::Array(a)) => {
+            if a.is_empty() {
+                0.0
+            } else if a.len() == 1 {
+                match &a[0] {
+                    Value::Number(n) => n.as_f64().unwrap_or(f64::NAN),
+                    Value::String(s) => js::str_num(s),
+                    Value::Bool(b) => {
+                        if *b {
+                            1.0
+                        } else {
+                            0.0
+                        }
+                    }
+                    _ => f64::NAN,
+                }
+            } else {
+                f64::NAN
+            }
+        }
+        Some(_) => f64::NAN,
+    }
+}
+
+/// print-layers.js `cleanKept(o)`: the print findings kept with the part, or none.
+fn clean_kept(o: Option<&Value>) -> Option<Value> {
+    let o = o.filter(|v| v.is_object())?;
+    let items_raw = o.get("items").and_then(Value::as_array)?;
+    let hn = coerce_num(o.get("height"));
+    if !(hn > 0.0 && hn <= 1e4) {
+        return None;
+    }
+    let num = |v: Option<&Value>| v.and_then(Value::as_f64).filter(|x| *x >= 0.0 && *x <= 1e12);
+    let mut items: Vec<Value> = Vec::new();
+    for f in items_raw.iter().take(100) {
+        if !f.is_object() {
+            continue;
+        }
+        let Some(kind) = f.get("kind").and_then(Value::as_str) else { continue };
+        let Some(keys) = kept_fields(kind) else { continue };
+        if num(f.get("z")).is_none() {
+            continue;
+        }
+        if !keys.iter().all(|k| num(f.get(*k)).is_some()) {
+            continue;
+        }
+        if kind == "tip" && !matches!(f.get("reason").and_then(Value::as_str), Some("tall" | "outside")) {
+            continue;
+        }
+        let mut it = jv::obj(vec![("kind", kind.into()), ("z", f.get("z").cloned().unwrap_or(Value::Null))]);
+        if kind == "tip" {
+            jv::set(&mut it, "reason", f.get("reason").cloned().unwrap_or(Value::Null));
+        }
+        for k in keys {
+            jv::set(&mut it, k, f.get(*k).cloned().unwrap_or(Value::Null));
+        }
+        items.push(it);
+    }
+    Some(jv::obj(vec![("height", o.get("height").cloned().unwrap_or(Value::Null)), ("items", Value::Array(items))]))
+}
+
 /// `cleanExportOnSave(v)`: the Export on every save setting as the file keeps it, or none.
 fn clean_export_on_save(v: Option<&Value>) -> Option<Value> {
     let v = v.filter(|v| v.is_object() && !v.is_array())?;
@@ -966,6 +1062,13 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
         if jv::is_true(f.get("suppressed")) {
             jv::set(&mut g, "suppressed", true.into());
         }
+        // 0.14 MW.227
+        {
+            let w = clean_when(f.get("buildWhen"));
+            if !w.is_empty() {
+                jv::set(&mut g, "buildWhen", w.into());
+            }
+        }
         let need = |cond: bool, key: &str| if cond { Ok(()) } else { Err(t(key, &[("name", F::from(fname.as_str()))])) };
         let c = Ctx { ids: &ids, types: &types, any_id: false };
         let sketch_ref = |out: &Vec<Value>| -> Result<Value, String> {
@@ -1282,6 +1385,13 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
         let m = bom::read_material(j.get("material"))?;
         jv::set(&mut part, "material", m.unwrap_or(Value::Null));
     }
+    // 0.14 MW.454: the ordering code and its template (no version bump: an older PartCraft ignores the key)
+    if let Some(raw) = j.get("codePart").filter(|v| !v.is_null()) {
+        let cp = crate::code_template::read_code_part(Some(raw));
+        if !cp.is_null() {
+            jv::set(&mut part, "codePart", cp);
+        }
+    }
     if j.get("codeTemplates").is_some_and(Value::is_array) {
         let ct = crate::code_template::read_templates(j.get("codeTemplates"));
         if !ct.is_empty() {
@@ -1370,6 +1480,12 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
         && eos.get("on") == Some(&Value::Bool(true))
     {
         jv::set(&mut part, "exportOnSave", eos);
+    }
+    // 0.14 MW.239: print findings kept with the part
+    if let Some(raw) = j.get("printFindings").filter(|v| !v.is_null())
+        && let Some(pf) = clean_kept(Some(raw))
+    {
+        jv::set(&mut part, "printFindings", pf);
     }
     if !jv::nullish(j.get("notes")) {
         let nl = crate::part_notes::clean_notes(j.get("notes"));
@@ -1976,6 +2092,105 @@ mod tests {
             })),
             "425ab92a38d66bb8",
         );
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+    #[test]
+    fn part_code_build_when_findings_match_the_js_under_node() {
+        // the hashes of `node tests/asm_part_more_oracle.mjs <js-apps>/partcraft/app`
+        use serde_json::json;
+        let fnv = |s: &str| -> String {
+            let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+            for b in s.as_bytes() {
+                h ^= u64::from(*b);
+                h = h.wrapping_mul(0x100_0000_01b3);
+            }
+            format!("{h:016x}")
+        };
+        let mut bad: Vec<String> = Vec::new();
+        let mut check = |name: &str, v: &Value, want: &str| {
+            let got = fnv(&jv::stringify(v));
+            if got != want {
+                bad.push(format!("{name}: {got} != {want}"));
+            }
+        };
+        let t1 = json!({
+            "name": "T", "target": {"kind": "standard", "family": "bolt"},
+            "fields": [
+                {"kind": "text", "text": "M"},
+                {"kind": "number", "sets": "d", "min": 1, "max": 20, "scale": 0.1, "decimals": 2, "digits": 2},
+                {"kind": "text", "text": " "},
+                {"kind": "choice", "sets": "len", "options": [{"code": "L", "value": 10}, {"code": "LL", "value": 20}, {"code": "s", "value": "short"}]},
+                {"kind": "group", "optional": true, "fields": [{"kind": "text", "text": "-"}, {"kind": "number", "sets": "w", "min": 0, "max": 100, "step": 0.5}]}
+            ]
+        });
+        let sketch = |id: &str, extra: Value| -> Value {
+            let mut f = json!({"id": id, "type": "sketch", "name": format!("S{id}"), "plane": {"kind": "base", "name": "top"}, "sketch": {"entities": [], "constraints": []}});
+            if let Some(e) = extra.as_object() {
+                for (k, v) in e {
+                    jv::set(&mut f, k, v.clone());
+                }
+            }
+            f
+        };
+        let r = |extra: Value| -> Value {
+            let mut o = json!({"format": "partcraft", "version": 2, "name": "P", "features": []});
+            if let Some(e) = extra.as_object() {
+                for (k, v) in e {
+                    jv::set(&mut o, k, v.clone());
+                }
+            }
+            read_part(&o).expect("reads")
+        };
+        let cp_cases = vec![
+            json!(null),
+            json!({}),
+            json!([]),
+            json!({"code": "M10 LL"}),
+            json!({"template": t1, "code": "M10 LL"}),
+            json!({"template": t1, "code": "M10 LL", "values": {"d": 12.5, "len": "x".repeat(30), "w": "bad"}}),
+            json!({"template": t1, "code": "x".repeat(201)}),
+            json!({"template": {"name": "bad"}, "code": "M10 LL"}),
+            json!("x"),
+        ];
+        check("codePart", &Value::Array(cp_cases.into_iter().map(|cp| r(json!({"codePart": cp}))).collect()), "38c9a1a958a4877e");
+        let bw = vec![
+            sketch("f1", json!({})),
+            sketch("f2", json!({"buildWhen": "x > 1"})),
+            sketch("f3", json!({"buildWhen": "  a\u{1}b  "})),
+            sketch("f4", json!({"buildWhen": 5})),
+            sketch("f5", json!({"buildWhen": null})),
+            sketch("f6", json!({"buildWhen": ""})),
+            sketch("f7", json!({"buildWhen": "y".repeat(1200)})),
+            sketch("f8", json!({"buildWhen": "ok", "suppressed": true})),
+        ];
+        check("buildWhen", &Value::Array(bw.into_iter().map(|f| r(json!({"features": [f]}))).collect()), "e25dcc2a1b705815");
+        let island = json!({"kind": "island", "z": 1.5, "w": 2, "d": 3, "area": 6});
+        let tip = json!({"kind": "tip", "z": 2, "ratio": 0.5, "width": 1, "tall": 4, "reason": "tall"});
+        let lift = json!({"kind": "lift", "z": 0, "length": 2, "sharp": 0.1, "share": 0.5});
+        let weak = json!({"kind": "weak", "z": 3, "area": 1, "ratio": 0.2});
+        let bridge = json!({"kind": "bridge", "z": 4, "span": 8});
+        let many: Vec<Value> = (0..105).map(|i| json!({"kind": "island", "z": i, "w": 1, "d": 1, "area": 1})).collect();
+        let pf_cases = vec![
+            json!(null),
+            json!({}),
+            json!([]),
+            json!("x"),
+            json!({"height": 0, "items": [island]}),
+            json!({"height": 12.345, "items": []}),
+            json!({"height": 1e4, "items": [island]}),
+            json!({"height": 10001, "items": [island]}),
+            json!({"height": 5, "items": [island, tip, lift, weak, bridge]}),
+            json!({"height": 8, "items": [island, {"kind": "bad", "z": 1}, {"kind": "island", "z": -1, "w": 1, "d": 1, "area": 1}, {"kind": "island", "z": 1, "w": 1000000000001i64, "d": 1, "area": 1}, {"kind": "tip", "z": 1, "ratio": 1, "width": 1, "tall": 1, "reason": "bad"}, {"kind": "tip", "z": 1, "ratio": 1, "width": 1, "tall": 1, "reason": "outside"}, null, 5, {"kind": "bridge", "z": 1, "span": "2"}, {"kind": "lift", "z": 1, "length": 1, "sharp": 1, "share": 1}]}),
+            json!({"height": 9, "items": many}),
+            json!({"height": "5", "items": [island]}),
+            json!({"height": 5, "items": "x"}),
+        ];
+        check("printFindings", &Value::Array(pf_cases.into_iter().map(|pf| r(json!({"printFindings": pf}))).collect()), "49e1b7f7dbce85b9");
+        let all = r(json!({
+            "features": [sketch("f2", json!({"buildWhen": "x > 1"}))], "codePart": {"template": t1, "code": "M10 LL"},
+            "printFindings": {"height": 2.5, "items": [bridge, tip]}, "nozzle": 0.4
+        }));
+        check("all", &all, "be5857b12a9c4699");
         assert!(bad.is_empty(), "{bad:?}");
     }
 }
