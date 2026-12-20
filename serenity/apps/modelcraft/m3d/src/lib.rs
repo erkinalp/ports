@@ -73,6 +73,7 @@ pub mod mesh_remesh;
 pub mod mesh_sculpt;
 pub mod mesh_select;
 pub mod mesh_sets;
+pub mod mesh_uv;
 pub mod mesh_ws;
 pub mod meshin;
 pub mod model;

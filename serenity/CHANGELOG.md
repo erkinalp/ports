@@ -4,6 +4,24 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 126
+
+- `FP14.modelcraft.126`: **UV tools** (0.7 MD.5; 0.14 MW.141): `cc_m3d::mesh_uv` ports `mesh/uv.js` — seams
+  (`mark_seams`, `clear_seams`, `seams_from_sharp`, `seams_from_islands`), islands and wedges (union-find corners,
+  boundary flag, closed), LSCM by CGLS with column scaling, ABF angles (Newton on the constraint Schur complement by
+  PCG, wheel-closure rows), `unwrap` (angle/conformal, pins and first guess, mirror fix, packing, `closed` and
+  `angle_fell` notes), projections (`project_box`, `project_cylinder`, `project_sphere`, `project_view`, wrap fix),
+  `uv_islands`, `hull`/`best_angle`, `pack` (shelf widths with margins, exact gap packer by halving, `failed`),
+  `stretch` (singular values; angle and area), and the second set `uv.1` (`tris_overlap` SAT, `overlaps` over a
+  triangle grid, `check_set`, `copy_first_to_second`, `remove_second_set`, `unusable`, `box_side`, `unwrap_second`
+  with sharp and box-side cuts, `flat_face`, `charts`, `make_second_set` with `uv_range`/`uv_nofaces`/`uv_margin`
+  errors, first and unwrap sources). UV writes and reads are rounded to f32 (`put_uv`/`read_uv`) so values match the
+  JS `Float32Array` layer, whose rounding decides island packing order; the Rust mesh itself keeps attributes in f64.
+  JS-oracle test `mesh_uv` (seams, islands, unwrap UV sums/squares/corners for cube, grid, cylinder and icosphere
+  packed and unpacked, projections, bestAngle, uvIslands, pack margins/rotate/gap/failure/groups, stretch,
+  trisOverlap, overlaps, checkSet, copy/remove, makeSecondSet first/unwrap/folded and its errors). Passing. Open:
+  shading, divide, the edit/paint/sculpt tools, mesh panels, the mod-eval page cache and resolveRef.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 125
 
 - `FP14.modelcraft.125`: **Mesh curves and Inflate** (0.7 MD.6, 0.13 MW.84): `cc_m3d::mesh_curve` ports
