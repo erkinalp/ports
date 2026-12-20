@@ -2390,6 +2390,8 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `rc_problems`. 1 node-oracle test. Open: `rc/elements.js`, `cleanRc`/`rcBuild`/`rcAnchor`, readRebar IFC, schedule/IFC.
 - **D115, erection problems/movie data (FP14.detailcraft.114).** `cc_detail::erection` now has `erection_problems` and
   `movie_data`. 1 node-oracle test. Open: `picks`/`sequence`/`plan` and the erection UI panels.
+- **D116, framing constants (FP14.detailcraft.115).** `framing::materials`/`timber_density`. 1 test. Open: `panelPage`
+  (A3 portrait/landscape shop-sheet page items, oracle captured), `panelsPdf`, framing UI.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

@@ -13,6 +13,14 @@
 use crate::js::{Res, max, min, round, truthy};
 use serde_json::{Map, Value, json};
 
+/// `MATERIALS = ['timber', 'lgs']`.
+pub fn materials() -> Vec<&'static str> {
+    vec!["timber", "lgs"]
+}
+/// `TIMBER_DENSITY = 500` (kg/m³).
+pub fn timber_density() -> f64 {
+    500.0
+}
 pub fn timber() -> Value {
     json!({ "2x3": [38, 64], "2x4": [38, 89], "2x6": [38, 140], "2x8": [38, 184], "2x10": [38, 235], "2x12": [38, 286], "4x4": [89, 89], "4x6": [89, 140] })
 }
@@ -1075,5 +1083,16 @@ mod tests {
             clean_panel_spec(&json!({ "kind": "wall", "material": "lgs", "size": "2x4" })).map(|p| p["size"].clone()),
             Some(json!("C92-1.2"))
         );
+    }
+}
+
+#[cfg(test)]
+mod const_tests {
+    use super::*;
+    #[test]
+    fn framing_constants_oracle() {
+        // oracle: node on app/framing.js MATERIALS / TIMBER_DENSITY
+        assert_eq!(materials(), vec!["timber", "lgs"]);
+        assert_eq!(timber_density(), 500.0);
     }
 }
