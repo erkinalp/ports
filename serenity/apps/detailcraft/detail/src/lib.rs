@@ -48,6 +48,7 @@ pub mod fem_hinge;
 pub mod fem_linalg;
 pub mod fem_shell;
 pub mod fem_stories;
+pub mod fem_tet10;
 pub mod foundation;
 pub mod frame_concrete;
 pub mod frame_design;

@@ -2249,6 +2249,12 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   1 node-oracle test: flat 1000×700 slab axes, MITC4/DKQ stiffness terms, condensation matrix, local dofs, resultants at
   (0,0) and (0.2,-0.3), mass, rotary inertia, area load; warped quad axes, stiffness and mass. Open: fem
   tet10/model/build/solve/modal/dynamics/pushover.
+- **D83, app/fem tet10 element (FP14.detailcraft.82).** `cc_detail::fem_tet10` ports `app/fem/tet10.js`: `shapes`
+  (quadratic tetrahedron N/dN), `d_matrix`, `tet_volume`, `tet_k` (Stroud conical-product 27-point rule), `tet_m`
+  (consistent mass), `tet_stress` (at volume coordinates), `von_mises` and `face_load` (Dunavant 6-point quadratic
+  triangle on faces 0..3). 1 node-oracle test: straight tet volume, stiffness (entry/symmetry), mass (diag/off-diag/sum),
+  stress at two points with von Mises, all face pressure vectors, shapes/D matrix and a curved midside tet. Open: fem
+  model/build/solve/modal/dynamics/pushover.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
