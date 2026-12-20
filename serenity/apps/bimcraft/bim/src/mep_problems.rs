@@ -384,6 +384,85 @@ pub fn duct_problems(
     out
 }
 
+/// `carrierProblems(fills, routes, { labelOf, guidOf })`: the cable fills that are over their limit (a conduit's fill,
+/// the next size that holds the cables, the too-wide cable, a tray's area or single layer) and the cables with no
+/// continuous route.
+pub fn carrier_problems(
+    fills: &[crate::mep_carrier::FillByRun],
+    routes: &std::collections::BTreeMap<String, crate::mep_carrier::Route>,
+    label_of: Option<&dyn Fn(&str) -> String>,
+    guid_of: Option<&dyn Fn(&str) -> String>,
+) -> Vec<MepProblem> {
+    let lab = |id: &str| label_of.map(|f| f(id)).unwrap_or_else(|| id.to_string());
+    let guid = |id: &str| guid_of.map(|f| f(id)).unwrap_or_else(|| id.to_string());
+    let mut out: Vec<MepProblem> = Vec::new();
+    for f in fills {
+        let about = vec![about_run(&guid(&f.run), &lab(&f.run))];
+        if f.fill.ok {
+            continue;
+        }
+        let text = if f.kind == "conduit" {
+            if f.fill.too_wide {
+                format!("{}: a cable is wider than the conduit's inside diameter.", lab(&f.run))
+            } else {
+                format!(
+                    "{} is {} % full with {} cable{}; the limit is {} %.",
+                    lab(&f.run),
+                    num_str(f1(f.fill.pct)),
+                    num_str(f.fill.count),
+                    if f.fill.count > 1.0 { "s" } else { "" },
+                    num_str(f.fill.limit_pct)
+                )
+            }
+        } else if f.fill.mode == "layer" {
+            format!(
+                "{}: the cables' diameters add up to {} mm in one layer; the tray is {} mm wide.",
+                lab(&f.run),
+                num_str(round(f.fill.sum_od_mm.unwrap_or(0.0))),
+                num_str(round(f.fill.width_mm))
+            )
+        } else {
+            format!("{} is {} % full; the limit is {} %.", lab(&f.run), num_str(f1(f.fill.pct)), num_str(f.fill.limit_pct))
+        };
+        let fixes: Vec<Fix> = if f.kind == "conduit"
+            && let Some(b) = &f.bigger
+        {
+            vec![Fix {
+                id: "size",
+                text: format!("Use {} in. conduit", b.size),
+                action: "run-size",
+                args: [("run".to_string(), f.run.clone()), ("size".to_string(), b.size.to_string())].into_iter().collect(),
+            }]
+        } else {
+            Vec::new()
+        };
+        out.push(p(
+            "carriers",
+            "carrier.fill",
+            "warning",
+            &text,
+            Extra {
+                part: f.run.clone(),
+                about,
+                vars: BTreeMap::new(),
+                req: Some(MepReq { op: "<=", value: f.fill.limit_pct, unit: "pct".into() }),
+                found: Some(MepFound { value: f1(f.fill.pct), unit: "pct".into() }),
+                fixes,
+            },
+        ));
+    }
+    for (tag, r) in routes {
+        if !r.found {
+            let text = format!(
+                "Cable {tag} has no continuous tray or conduit route between its ends{}.",
+                if r.why == Some("ends") { " (an end is not on a carrier)" } else { "" }
+            );
+            out.push(p("carriers", "carrier.route", "warning", &text, Extra { part: format!("cable:{tag}"), ..Extra::default() }));
+        }
+    }
+    out
+}
+
 /// `lightingProblems(name, res, checks, { id, about })`: a grid's failed targets and an empty grid as problems; a grid
 /// over 40 000 points is one problem instead.
 pub fn lighting_problems(name: &str, res: &GridResult, checks: &[TargetCheck], id: Option<&str>, about: Vec<About>) -> Vec<MepProblem> {
@@ -459,6 +538,10 @@ pub fn sprinkler_problem(code: &str, severity: &'static str, text: &str, extra: 
 
 #[cfg(test)]
 mod tests {
+    fn close(a: f64, b: f64, tol: f64) {
+        assert!((a - b).abs() <= tol, "{a} vs {b}");
+    }
+
     use super::*;
     use crate::mep_flow::{Curve, default_curve};
     use crate::mep_network::build_tree;
@@ -725,5 +808,104 @@ mod tests {
             ("spr.pressure", "bimcraft.mep.sprinklers", "eg.spr.pressure", "head-1")
         );
         assert_eq!(sp.msg_vars.get("n"), Some(&PVal::N(1.0)));
+    }
+    #[test]
+    fn fill_by_run_and_carrier_problems_as_the_js() {
+        use crate::mep_carrier::{Cable, FILL_DEFAULTS, Route, RunInfo, RunLength, TRAY_DEFAULT_PCT, fill_by_run};
+        let cable = |tag: &str, od: f64, n: f64| Cable {
+            tag: tag.into(),
+            circuit: String::new(),
+            type_: "power".into(),
+            size: String::new(),
+            od_mm: od,
+            n,
+            from: String::new(),
+            to: String::new(),
+            fixed_runs: Vec::new(),
+        };
+        let cables =
+            vec![cable("C1", 20.0, 1.0), cable("C2", 20.0, 1.0), cable("C3", 20.0, 1.0), cable("C4", 60.0, 2.0), cable("C5", 20.0, 1.0)];
+        // C1..C3 run on r1 (a conduit); C4 on r2 (a tray in layer mode); C5 on r3 (a conduit too small for it)
+        let route = |runs: &[(&str, f64)]| Route {
+            found: true,
+            length_mm: runs.iter().map(|(_, mm)| *mm).sum(),
+            runs: runs.iter().map(|(r, mm)| RunLength { run: (*r).into(), mm: *mm }).collect(),
+            segs: Vec::new(),
+            why: None,
+        };
+        let mut routes: std::collections::BTreeMap<String, Route> = std::collections::BTreeMap::new();
+        routes.insert("C1".into(), route(&[("r1", 5000.0)]));
+        routes.insert("C2".into(), route(&[("r1", 5000.0)]));
+        routes.insert("C3".into(), route(&[("r1", 5000.0)]));
+        routes.insert("C4".into(), route(&[("r2", 8000.0)]));
+        routes.insert("C5".into(), route(&[("r3", 3000.0)]));
+        routes.insert("C6".into(), route(&[("r9", 1000.0)])); // a run with no runInfo: left out
+        routes.insert("C7".into(), Route { found: false, length_mm: 0.0, runs: Vec::new(), segs: Vec::new(), why: Some("ends") });
+        let mut run_info: std::collections::BTreeMap<String, RunInfo> = std::collections::BTreeMap::new();
+        run_info.insert("r1".into(), RunInfo { kind: "conduit".into(), r#type: "emt".into(), size: "3/4".into(), ..RunInfo::default() });
+        run_info.insert(
+            "r2".into(),
+            RunInfo {
+                kind: "tray".into(),
+                width_mm: 100.0,
+                depth_mm: 50.0,
+                label: "Tray A".into(),
+                mode: Some("layer".into()),
+                ..RunInfo::default()
+            },
+        );
+        run_info.insert(
+            "r3".into(),
+            RunInfo { kind: "conduit".into(), r#type: "emt".into(), size: "1/2".into(), label: "Home run".into(), ..RunInfo::default() },
+        );
+        let fills = fill_by_run(&cables, &routes, &run_info, FILL_DEFAULTS, TRAY_DEFAULT_PCT);
+        assert_eq!(fills.len(), 3, "{fills:?}");
+        let f1r = &fills[0];
+        assert_eq!((f1r.run.as_str(), f1r.kind, f1r.label.as_str()), ("r1", "conduit", "3/4"));
+        assert_eq!(f1r.cables, vec!["C1", "C2", "C3"]);
+        assert!(!f1r.fill.ok);
+        assert_eq!(f1r.fill.count, 3.0);
+        assert_eq!(f1r.fill.limit_pct, 40.0);
+        close(f1r.fill.pct, 274.7, 0.05);
+        assert_eq!(f1r.bigger.map(|b| b.size), Some("2-1/2"));
+        let f2r = &fills[1];
+        assert_eq!((f2r.run.as_str(), f2r.kind, f2r.label.as_str(), f2r.fill.mode.as_str()), ("r2", "tray", "Tray A", "layer"));
+        assert_eq!(f2r.cables, vec!["C4"]);
+        assert!(!f2r.fill.ok);
+        assert_eq!(f2r.fill.sum_od_mm, Some(120.0));
+        assert_eq!((f2r.fill.width_mm, f2r.fill.limit_pct), (100.0, 100.0));
+        assert_eq!(f2r.fill.count, 2.0);
+        let f3r = &fills[2];
+        assert_eq!((f3r.run.as_str(), f3r.label.as_str()), ("r3", "Home run"));
+        assert!(f3r.fill.too_wide);
+        assert_eq!(f3r.bigger.map(|b| b.size), Some("1-1/4"));
+
+        // carrierProblems: the over-limit fills with their fixes, the tray's layer text, the too-wide cable, the routes
+        let ps = carrier_problems(&fills, &routes, None, None);
+        let codes: Vec<&str> = ps.iter().map(|p| p.code.as_str()).collect();
+        assert_eq!(codes, vec!["carrier.fill", "carrier.fill", "carrier.fill", "carrier.route"], "{:?}", ps);
+        assert_eq!(ps[0].text, "r1 is 274.7 % full with 3 cables; the limit is 40 %.");
+        assert_eq!(ps[0].source, "bimcraft.mep.carriers");
+        assert_eq!(ps[0].part, "r1");
+        assert_eq!(ps[0].about[0].kind, "run");
+        assert_eq!(ps[0].req, Some(MepReq { op: "<=", value: 40.0, unit: "pct".into() }));
+        assert_eq!(ps[0].found, Some(MepFound { value: 274.7, unit: "pct".into() }));
+        assert_eq!(ps[0].fixes.len(), 1);
+        assert_eq!((ps[0].fixes[0].id, ps[0].fixes[0].text.as_str(), ps[0].fixes[0].action), ("size", "Use 2-1/2 in. conduit", "run-size"));
+        assert_eq!(ps[0].fixes[0].args.get("size").map(String::as_str), Some("2-1/2"));
+        assert_eq!(ps[1].text, "r2: the cables' diameters add up to 120 mm in one layer; the tray is 100 mm wide.");
+        assert_eq!(ps[1].found, Some(MepFound { value: 120.0, unit: "pct".into() }));
+        assert!(ps[1].fixes.is_empty());
+        assert_eq!(ps[2].text, "r3: a cable is wider than the conduit's inside diameter.");
+        assert_eq!(ps[2].fixes.len(), 1);
+        assert_eq!(ps[2].fixes[0].text, "Use 1-1/4 in. conduit");
+        assert_eq!(ps[3].text, "Cable C7 has no continuous tray or conduit route between its ends (an end is not on a carrier).");
+        assert_eq!((ps[3].part.as_str(), ps[3].severity), ("cable:C7", "warning"));
+        // a gap route has no parenthetical; a filled tray (ok) has no problem
+        let mut r2: std::collections::BTreeMap<String, Route> = std::collections::BTreeMap::new();
+        r2.insert("C8".into(), Route { found: false, length_mm: 0.0, runs: Vec::new(), segs: Vec::new(), why: Some("gap") });
+        let p2 = carrier_problems(&[], &r2, None, None);
+        assert_eq!(p2.len(), 1);
+        assert_eq!(p2[0].text, "Cable C8 has no continuous tray or conduit route between its ends.");
     }
 }
