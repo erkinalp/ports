@@ -4374,6 +4374,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   harness drive them. 6 tests port the JS test's massing and zoning sections.
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.121`: RC element bars: `elementBars`/`panelBars` — beam layers (supports found at columns or typed, hooked/straight ends, lap runs with the lap plan, lap marks, anchors, skin bars, stirrups by zones/rules), column bars (perimeter positions, splice/hook tops, laps, ties), slab and wall mats (mesh-replaced layers, rules, openings cut with trims, edge U-bars, splice extensions), the bar collector grouping (role/bar/shape/dims/length), lap and set-out issue lists.
 - `FP14.detailcraft.123`: USD foundation (`ccusd.*` messages, limits/errors, half floats, byte reader/writer, LZ4 block+chunk wrapper, 32/64-bit integer coding).
 - `FP14.detailcraft.120`: RC element bodies (`bodyOf`: beam/column box, slab/wall panel frame with opening rectangles) and `rcAnchor` (a loose bar's middle point or the middle of an element body's top face; null for unknown references).
 - `FP14.detailcraft.119`: `cleanRc` (untrusted rc file: settings, cleaned elements with default ids and phases 1..999, loose bars with auto `Ø<d>` names and dropped count, mesh sheet types, warnings; null when empty), `errText`; `rc::loose::bar_of` public and `table_sizes` for the loose-bar table.

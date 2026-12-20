@@ -2460,6 +2460,18 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   1 node-oracle test on `apps/detailcraft/detail/tests/data/body_anchor_oracle.json` (beam, 30° column, 15° slab
   with an opening, two walls, two loose bars; 13 references). Open: `elementBars`/`panelBars`/`checkElement`/
   `startersBelow`, `rcBuild`, readRebar IFC, schedule/IFC wiring.
+- **D122, RC element bars (FP14.detailcraft.121).** `cc_detail::rc::elements::{Ctx, element_bars}` ports `elementBars`
+  and `panelBars`: beams (supports found at the columns whose footprint holds an end, else the typed support lengths;
+  bottom/top layers with spread positions, hooks or straight ends, the top-bar and clear-spacing code options, lap
+  share and lap/stock lengths, `planRun` pieces per bar, side-by-side or lap marks, anchorages with `legShort`, skin
+  bars, stirrups by `stations` with the zone rules and their issues), columns (perimeter long-bar positions, splice or
+  hook tops, laps, ties), slabs and walls (mesh-replaced layers with `layMesh`/`assignMarks`, mat rules with fallbacks,
+  openings cut with trim bars, the splice extension, edge U-bars, `info.layers/frame/edge`), the collector that groups
+  bars by role/bar/shape/dims/length, and the lap / set-out issue lists. 1 node-oracle test on
+  `apps/detailcraft/detail/tests/data/element_bars_oracle.json`: 8 elements (two columns reused as beam supports, a
+  hooked beam, a rotated hooked column with a lap, a slab with a mesh bottom layer, edges and an opening, a two-face
+  wall with a set-out rule, opening, splice and trim bars, a one-face wall without edge bars) compared whole.
+  Open: `checkElement`/`startersBelow`, `rcBuild`, readRebar IFC, schedule/IFC wiring.
 
 - **The PRO-cad1 style in every app (FP14.96).** Under PRO-cad1 (what the SerenityOS program starts with) a DWG or
   DXF opens for editing, with the layout's title bar, ribbon, options line and view bar, from every way in: a file
