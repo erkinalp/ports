@@ -3716,6 +3716,16 @@ baseline is listed here.
   accessible, van, accessAisles, islands, aisles, lot with their quantities and areas) and `schedule_csv(lay, units)`
   (every cell quoted, the header `area_<units>2`, null areas empty, 3-decimal areas, trailing newline, ft default); 1
   more test (`apps/civilcraft/civil/tests/parking.rs`). Open: `parking-apply.js`, the parking UI.
+- **Parking record cleaners (FP14.civilcraft.106).** New `cc_civil::parking_apply` ports parking-apply.js's record side:
+  `MAX_LOTS` (50), `clean_opts(o, units)` (the angle and region from their lists else 90 / us, traffic one / two, the
+  six positive sizes <= 1000, the orientation wrapped to 0..180, integer maxRun 0..100 and accessible 0..1000,
+  entrance and drains through XY — 200 drains at most —, setback, fallPct 0<..<=20, the boolean grade / paving /
+  planting switches, the 80-char species names, unknown keys dropped) and `clean_parking(list, units)` (up to 50
+  records with a `pk<digits>` id and at least 3 valid boundary points, the name defaulted to the id, the options
+  cleaned, `made` keeping the `l<digits>` grading / paving ids and beds / plants; a non-array empty); 1 more test
+  (`apps/civilcraft/civil/tests/parking_apply.rs`). Open: `compute_lot`, `build_lot` and `remove_lot` (they need the
+  landscape writers — `clean_grading`, `clean_hardscape` / `hard_defaults`, `species_index` / `search`,
+  `street_access`, `empty_landscape` — and the project id counter), the parking UI.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

@@ -68,6 +68,7 @@ pub mod model_cut;
 pub mod offset_alignment;
 pub mod parcels;
 pub mod parking;
+pub mod parking_apply;
 pub mod parking_regions;
 pub mod pipes;
 pub mod platform;
