@@ -61,6 +61,7 @@ pub mod ground_classify;
 pub mod ground_surface;
 pub mod hydro;
 pub mod i18n;
+pub mod inlet;
 pub mod intersection;
 pub mod js;
 pub mod junction;

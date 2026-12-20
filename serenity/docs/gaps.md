@@ -4133,6 +4133,24 @@ baseline is listed here.
   network's accumulated populations, pipe flows and two problems, the sizing ft and m, a flat pipe, a looped network,
   a pipe at 10251 % of its capacity, a zero-flow pipe). Open: `sewer-ui.js`, `water.js`, `water-objects.js`,
   `inlet.js`, `utilnet.js`, `detention.js`, `erosion.js`, `rain.js`, the `river*.js` family.
+- **Storm-drain inlets (FP14.civilcraft.135, C12).** New `cc_civil::inlet` for inlet.js: `KINDS` (grate, curb, slotted,
+  combined), `LOCATIONS` (grade, sag), `inlet_defaults` (ft: L 2, W 2, Vo 2.5, open 0.5, h 0.5, Lc 2, gutter Sx 0.02, SL
+  0.02, n 0.016; m: 0.6, 0.6, 0.8, 0.5, 0.15, 0.6), `gutter_flow` (`gutterFlow`: T·Sx^(5/3)·√SL·Kc/n, or a depressed
+  section's wedge of width W and slope Sw = Sx + a/W then Sx), `gutter` (`gutter`: spread by bisection over 100 steps,
+  kerb depth, flow area, velocity, frontal-flow ratio and Sw; the gutter's own `units` override; null without a cross
+  slope, grade or roughness), `frontal_flow` (the flow over the grate width), `inlet_on_grade` (`inletOnGrade`: the
+  grate Eo·Rf + Rs·(1 − Eo); curb / slotted length against LT = Kc·Q^0.42·SL^0.3·(1/(n·Se))^0.6, Se the wedge slope when
+  depressed; combined — the grate alone at Lc ≤ L, else the curb opening of Lc − L upstream and the grate on the rest
+  (`combined-sweeper`); captured cut by the clogging fraction), `inlet_in_sag` (`inletInSag`: the ponded depth by
+  bisection over the weir / orifice capacity — weir and orifice the smaller rules, the combined sum, `weir+orifice`
+  when they differ — and the spread at that depth), `run_inlet` (`runInlet`: sag by location or a flat gutter, null on
+  a bad gutter), `bypass_loop` (`bypassLoop`) and `clean_inlet` (`cleanInlet`). 1 more test
+  (`apps/civilcraft/civil/tests/inlet.rs`: the kinds / locations / defaults, five gutterFlow values, seven gutter
+  results (plain, m, no flow, no cross slope → null, by Sw, by W and a, the units override), three frontal flows, 13
+  inletOnGrade results (grate, clogged, no flow, curb, slotted, combined = grate, combined sweeper, unknown → null,
+  metric grate and curb, the depressed gutter and sweeper, no cross slope → null), 11 inletInSag results, five
+  runInlet results, six bypassLoop results, nine cleanInlet results). Open: `sewer-ui.js`, `water*.js`, `utilnet.js`,
+  `detention.js`, `erosion.js`, `rain.js`, the `river*.js` family.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
