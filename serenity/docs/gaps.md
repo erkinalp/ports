@@ -3666,7 +3666,19 @@ baseline is listed here.
   `NAME_RE` and `brep.js` / `bodies.js` do (`feature_id16` delegates to `feature_id`, the re test updated; the assembly
   readers' `has` and the joint axis check were already 16). Checked against the JS under Node by
   `tests/asm_viewcube_oracle.mjs` (5 FNV-1a hashes: basis on 7 frames incl. the up-along-sight fallback, slerp 11 turns
-  incl. opposite and identical, viewAngle 4, blendFrame 8, camFrame 3); 1 test; 160 cc-part tests. Open:
+  incl. opposite and identical, viewAngle 4, blendFrame 8, camFrame 3); 1 test; 160 cc-part tests. FP14.partcraft.81:
+  `cc_part::code_template` starts `code-template.js` — `KIND`, `TARGETS`, the limits (`MAX_TEMPLATE` 200000, `MAX_FIELDS`
+  60, `MAX_OPTIONS` 2000, `MAX_CODE` 200, `MAX_DEPTH` 3, `MAX_TEMPLATES` 40), `check_template` (text or object; `too_big`,
+  `not_json`, `shape`, `not_template`, `version`, `no_name`, `bad_target`, `no_fields`; standard family, generator
+  generator / script (`lang: 'craft'`, text ≤ 100000), partfile file and part as text or compact JSON ≤ 150000; fields:
+  `field_shape`, `too_many_fields`, `bad_kind`, text ≤ 80 non-empty, number (`sets` regex, min / max / step / scale,
+  decimals / digits 0…12, unit ≤ 12, min > max), choice (`sets`, 1…2000 options, code ≤ 40 non-empty, string or finite
+  number value, `dup_code`), group (depth < 3, non-empty fields, optional default true); cleaned template key order) and
+  `read_templates` (array, first 40, valid, unique names) — wired into `read_assembly` (`codeTemplates` read, out of the
+  verbatim list). Open in that module: `readCode` / `writeCode` / `matchCode` / `readCodePart` / `flatFields`; the part
+  reader's `codeTemplates` is not wired yet. Checked against the JS under Node by `tests/asm_code_template_oracle.mjs`
+  (4 FNV-1a hashes: consts, top 52 cases, fields with shape / number / choice / group / tooMany / text60 / nestedShape,
+  readTemplates 6 cases); `read_assembly` test extended; 1 test; 161 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

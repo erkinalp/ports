@@ -1249,9 +1249,9 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
     if !hss.is_empty() {
         jv::set(&mut asm, "holeSets", Value::Array(hss));
     }
-    // The 0.12–0.14 blocks whose own readers are not ported yet (templates, stock / laser, drawing, notes):
+    // The 0.12–0.14 blocks whose own readers are not ported yet (stock / laser, drawing, notes):
     // kept verbatim so a save keeps them; their checking and the behaviours that use them stay open.
-    for k in ["codeTemplates", "stock", "laser", "drawing", "notes"] {
+    for k in ["stock", "laser", "drawing", "notes"] {
         if let Some(v) = j.get(k).filter(|v| !v.is_null() && jv::truthy(Some(v))) {
             jv::set(&mut asm, k, v.clone());
         }
@@ -1264,6 +1264,12 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
     let su = crate::stackup::read_stackups(j.get("stackups"), &inst_list);
     if !su.is_empty() {
         jv::set(&mut asm, "stackups", Value::Array(su));
+    }
+    if j.get("codeTemplates").is_some_and(Value::is_array) {
+        let ct = crate::code_template::read_templates(j.get("codeTemplates"));
+        if !ct.is_empty() {
+            jv::set(&mut asm, "codeTemplates", Value::Array(ct));
+        }
     }
     let sv = crate::named_views::read_views(j.get("savedViews"));
     let sv_views = jv::arr(sv.get("views")).to_vec();
@@ -1531,6 +1537,10 @@ mod tests {
             "links": [{"id": "l1", "nominal": 1, "up": 0.1, "lo": -0.1, "inst": iid(&i1)}]});
         let stack_bad = serde_json::json!({"id": "s2", "name": "Bad", "links": []});
         jv::set(&mut a, "stackups", serde_json::json!([stack, stack_bad]));
+        let tpl =
+            serde_json::json!({"name": "Tpl", "target": {"kind": "standard", "family": "bolt"}, "fields": [{"kind": "text", "text": "M"}]});
+        let tpl_bad = serde_json::json!({"name": "Bad"});
+        jv::set(&mut a, "codeTemplates", serde_json::json!([tpl, tpl_bad]));
         let back = match read_assembly(&Value::String(to_json(&a))) {
             Ok(b) => b,
             Err(e) => panic!("reads back: {e}"),
@@ -1556,9 +1566,14 @@ mod tests {
         let mut only_bad = a.clone();
         jv::set(&mut only_bad, "grids", serde_json::json!([grid_bad]));
         jv::set(&mut only_bad, "stackups", serde_json::json!([stack_bad]));
+        assert_eq!(back.pointer("/codeTemplates/0/name"), Some(&serde_json::json!("Tpl")));
+        assert_eq!(jv::arr(back.get("codeTemplates")).len(), 1);
+        let mut only_bad = only_bad;
+        jv::set(&mut only_bad, "codeTemplates", serde_json::json!([tpl_bad]));
         let back2 = read_assembly(&Value::String(to_json(&only_bad))).expect("reads back");
         assert!(back2.get("grids").is_none());
         assert!(back2.get("stackups").is_none());
+        assert!(back2.get("codeTemplates").is_none());
         // the trace names i9, so the sequence starts above 9
         assert!(jv::n(&back, "seq") >= 10.0);
     }

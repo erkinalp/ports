@@ -68,6 +68,7 @@ pub mod asm_tree;
 pub mod asm_unload;
 pub mod bom;
 pub mod clipboard;
+pub mod code_template;
 pub mod config_rules;
 pub mod configs;
 pub mod display_units;
