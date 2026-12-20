@@ -1,8 +1,10 @@
 //! solar.js (0.8 EG.15): the ground PV array layout — the options model (`DEFAULTS`, `cleanOptions`). The layout
 //! planner, the horizon profile, the yield and the tables follow in later slices.
 
-use crate::js::{jnum, string_or_empty, to_number, truthy};
+use crate::js::{hypot, jnum, max, min, round, string_or_empty, to_number, truthy};
 use serde_json::{Map, Value, json};
+
+const RAD: f64 = std::f64::consts::PI / 180.0;
 
 /// `cleanOptions(o)`: one number within `lo..hi` else the default (JS Number(v), rejecting null / empty text).
 fn num_of(o: &Map<String, Value>, key: &str, def: f64, lo: f64, hi: f64) -> f64 {
@@ -227,4 +229,358 @@ pub fn summary_of(plan: Option<&Value>, y: Option<&Value>) -> Value {
         o.insert("kwh".into(), jnum(kwh.round()));
     }
     Value::Object(o)
+}
+
+/// `pointInPolygon(x, y, pts)` (geom2d.js): the even-odd ray cast over `{x, y}` points.
+fn in_poly(poly: &[(f64, f64)], x: f64, y: f64) -> bool {
+    let n = poly.len();
+    if n == 0 {
+        return false;
+    }
+    let mut inside = false;
+    let mut j = n - 1;
+    for i in 0..n {
+        let p = poly[i];
+        let q = poly[j];
+        if (p.1 > y) != (q.1 > y) && x < ((q.0 - p.0) * (y - p.1)) / (q.1 - p.1) + p.0 {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
+}
+
+/// `distToEdges(poly, x, y)`: the distance to the nearest polygon edge (a zero-length edge is its point).
+fn dist_to_edges(poly: &[(f64, f64)], x: f64, y: f64) -> f64 {
+    let n = poly.len();
+    if n == 0 {
+        return f64::INFINITY;
+    }
+    let mut best = f64::INFINITY;
+    let mut j = n - 1;
+    for i in 0..n {
+        let a = poly[j];
+        let b = poly[i];
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let l = dx * dx + dy * dy;
+        let t = if l != 0.0 { max(0.0, min(1.0, ((x - a.0) * dx + (y - a.1) * dy) / l)) } else { 0.0 };
+        best = min(best, hypot(x - (a.0 + t * dx), y - (a.1 + t * dy)));
+        j = i;
+    }
+    best
+}
+
+/// `gradient(pts)`: the least-squares plane z = a + b x + c y through `[x, y, z]` samples → its gradient `(gx, gy)`.
+fn gradient(pts: &[(f64, f64, f64)]) -> (f64, f64) {
+    let n = pts.len() as f64;
+    let (mut sx, mut sy, mut sz) = (0.0, 0.0, 0.0);
+    for p in pts {
+        sx += p.0;
+        sy += p.1;
+        sz += p.2;
+    }
+    let (mx, my, mz) = (sx / n, sy / n, sz / n);
+    let (mut xx, mut xy, mut yy, mut xz, mut yz) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for p in pts {
+        let x = p.0 - mx;
+        let y = p.1 - my;
+        let z = p.2 - mz;
+        xx += x * x;
+        xy += x * y;
+        yy += y * y;
+        xz += x * z;
+        yz += y * z;
+    }
+    let d = xx * yy - xy * xy;
+    if d.abs() < 1e-12 { (0.0, 0.0) } else { ((xz * yy - yz * xy) / d, (yz * xx - xz * xy) / d) }
+}
+
+/// One table placed by `planGround` (metres, the site frame).
+#[derive(Clone)]
+struct PlanTable {
+    q: f64,
+    z0: f64,
+    x: f64,
+    y: f64,
+    slope_deg: f64,
+    pile_max: f64,
+    corners: [[f64; 3]; 4],
+}
+
+/// `planGround(input)` (solar.js): tables of PV modules laid out on the terrain. `input` carries `units`, `site`,
+/// `polygon`, `keepOut`, `module` and the options (`tilt`, `azimuth`, `perRow`, `stack`, `orient`, `gap`, `colGap`,
+/// `clearance`, `setback`, `maxSlope`, `maxPile`, `step`, `hours`, `maxTables`, `keepOutMargin`); `ground(x, y)` is the
+/// surface's `elevationAt` in project units (NaN off the surface). Returns `{ ok, tables, count, modules, kwp, perTable,
+/// azimuth, options, module, site, units, pitch, flatPitch, sun, size, skipped, notes }` or `{ ok: false, error, tables }`.
+pub fn plan_ground(input: &Value, ground: Option<&dyn Fn(f64, f64) -> f64>) -> Value {
+    let empty = Map::new();
+    let inp = input.as_object().unwrap_or(&empty);
+    let units_v = inp.get("units").cloned().unwrap_or_else(|| json!("ft"));
+    let m = units_v.as_str().and_then(crate::units::metres_per).unwrap_or(0.3048);
+    let o = clean_options(Some(input));
+    let mod_in = match inp.get("module") {
+        Some(v) if truthy(Some(v)) => v.clone(),
+        _ => crate::pv::starter_module(),
+    };
+    let mc = crate::pv::clean_module(Some(&mod_in));
+    if mc.get("ok").and_then(Value::as_bool) != Some(true) {
+        return json!({ "ok": false, "error": "solar.err.module", "tables": [] });
+    }
+    let module = mc.get("module").cloned().unwrap_or_else(|| json!({}));
+    let mut poly: Vec<(f64, f64)> = Vec::new();
+    for p in crate::js::arr(inp.get("polygon")) {
+        if let (Some(x), Some(y)) = (p.get("x").and_then(Value::as_f64), p.get("y").and_then(Value::as_f64))
+            && x.is_finite()
+            && y.is_finite()
+        {
+            poly.push((x, y));
+        }
+    }
+    let Some(g) = ground else { return json!({ "ok": false, "error": "solar.err.noground", "tables": [] }) };
+    if poly.len() < 3 {
+        return json!({ "ok": false, "error": "solar.err.region", "tables": [] });
+    }
+    let site = inp.get("site");
+    let site_ok = site.is_some_and(|s| {
+        s.get("lat").and_then(Value::as_f64).is_some_and(f64::is_finite) && s.get("lon").and_then(Value::as_f64).is_some_and(f64::is_finite)
+    });
+    if !site_ok {
+        return json!({ "ok": false, "error": "solar.err.nosite", "tables": [] });
+    }
+    let lat = site.and_then(|s| s.get("lat")).and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let az = o.get("azimuth").and_then(Value::as_f64).unwrap_or(if lat >= 0.0 { 180.0 } else { 0.0 });
+    let keep: Vec<Vec<(f64, f64)>> = crate::js::arr(inp.get("keepOut"))
+        .iter()
+        .filter(|k| k.as_array().is_some_and(|a| a.len() >= 3))
+        .map(|k| {
+            k.as_array()
+                .map(|a| {
+                    a.iter()
+                        .map(|p| {
+                            (
+                                p.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN) * m,
+                                p.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN) * m,
+                            )
+                        })
+                        .collect()
+                })
+                .unwrap_or_default()
+        })
+        .collect();
+    // geometry of one table, metres
+    let opt = |k: &str| o.get(k).and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let (tilt, per_row, stack, gap, col_gap, clearance, setback) = (opt("tilt"), opt("perRow"), opt("stack"), opt("gap"), opt("colGap"), opt("clearance"), opt("setback"));
+    let (max_slope, max_pile, step, hours, max_tables, keep_margin) = (opt("maxSlope"), opt("maxPile"), opt("step"), opt("hours"), opt("maxTables"), opt("keepOutMargin"));
+    let landscape = o.get("orient").and_then(Value::as_str) == Some("landscape");
+    let lm = module.get("lengthMm").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let wm = module.get("widthMm").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let (across0, along0) = if landscape { (lm, wm) } else { (wm, lm) };
+    let a_len = (per_row * across0 + (per_row - 1.0) * gap * 1000.0) / 1000.0;
+    let ls = (stack * along0 + (stack - 1.0) * gap * 1000.0) / 1000.0;
+    let d = ls * (tilt * RAD).cos();
+    let h = ls * (tilt * RAD).sin();
+    let tan_b = (tilt * RAD).tan();
+    let win = crate::pv::winter_pitch(ls * 1000.0, tilt, az, site, hours);
+    if let Some(e) = win.get("error") {
+        return json!({ "ok": false, "error": e.clone(), "tables": [] });
+    }
+    let sun_az = win.get("sunAzimuth").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let elev = win.get("elevation").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let d_az = (sun_az - az) * RAD;
+    let tan_e = (elev * RAD).tan() / max(0.2, d_az.cos());
+    let flat_pitch = win.get("pitchMm").and_then(Value::as_f64).unwrap_or(f64::NAN) / 1000.0;
+    // frame: q behind the tables (away from the way they face), s along the row
+    let nh = crate::pv::bearing(az, site);
+    let (bx, by, ux, uy) = (-nh[0], -nh[1], -nh[1], nh[0]);
+    let local: Vec<(f64, f64)> = poly.iter().map(|p| (p.0 * m, p.1 * m)).collect();
+    let at = |s: f64, q: f64| -> (f64, f64) { (s * ux + q * bx, s * uy + q * by) };
+    let to_local = |x: f64, y: f64| -> (f64, f64) { (x * ux + y * uy, x * bx + y * by) };
+    let (mut s0, mut s1, mut q0, mut q1) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
+    for p in &local {
+        let l = to_local(p.0, p.1);
+        s0 = min(s0, l.0);
+        s1 = max(s1, l.0);
+        q0 = min(q0, l.1);
+        q1 = max(q1, l.1);
+    }
+    let zg = |x: f64, y: f64| -> Option<f64> {
+        let z = g(x / m, y / m);
+        z.is_finite().then_some(z * m)
+    };
+    let (mut skip_steep, mut skip_pile, mut skip_keep) = (0u64, 0u64, 0u64);
+    let ok = |x: f64, y: f64| -> bool { in_poly(&local, x, y) && dist_to_edges(&local, x, y) >= setback - 1e-9 };
+    let kept = |x: f64, y: f64| -> bool { keep.iter().any(|k| in_poly(k, x, y) || dist_to_edges(k, x, y) < keep_margin) };
+    let try_table = |sc: f64, q: f64| -> Result<PlanTable, &'static str> {
+        let mut samples: Vec<(f64, f64, f64)> = Vec::new();
+        let mut plan: Vec<f64> = Vec::new();
+        for ds in [-a_len / 2.0, 0.0, a_len / 2.0] {
+            for dq in [0.0, d / 3.0, (2.0 * d) / 3.0, d] {
+                let p = at(sc + ds, q + dq);
+                if !ok(p.0, p.1) {
+                    return Err("outside");
+                }
+                if !keep.is_empty() && kept(p.0, p.1) {
+                    return Err("keep");
+                }
+                let Some(z) = zg(p.0, p.1) else { return Err("ground") };
+                samples.push((p.0, p.1, z));
+                plan.push(dq);
+            }
+        }
+        let (gx, gy) = gradient(&samples);
+        let slope_deg = hypot(gx, gy).atan() / RAD;
+        if slope_deg > max_slope {
+            return Err("steep");
+        }
+        let mut z0 = f64::NEG_INFINITY;
+        for (i, p) in samples.iter().enumerate() {
+            z0 = max(z0, p.2 - plan[i] * tan_b + clearance);
+        }
+        let mut pile_max = f64::NEG_INFINITY;
+        for (i, p) in samples.iter().enumerate() {
+            if plan[i] == 0.0 {
+                pile_max = max(pile_max, z0 - p.2);
+            }
+        }
+        if pile_max > max_pile {
+            return Err("pile");
+        }
+        let c = |ds: f64, dq: f64, z: f64| -> [f64; 3] {
+            let p = at(sc + ds, q + dq);
+            [p.0, p.1, z]
+        };
+        let mid = at(sc, q);
+        Ok(PlanTable {
+            q,
+            z0,
+            x: mid.0,
+            y: mid.1,
+            slope_deg,
+            pile_max,
+            corners: [c(-a_len / 2.0, 0.0, z0), c(a_len / 2.0, 0.0, z0), c(a_len / 2.0, d, z0 + h), c(-a_len / 2.0, d, z0 + h)],
+        })
+    };
+    let mut tables: Vec<(String, f64, PlanTable)> = Vec::new();
+    let mut pitch_stats: Vec<f64> = Vec::new();
+    let mut col = 0i64;
+    let mut sc = s0 + a_len / 2.0;
+    while sc <= s1 - a_len / 2.0 + 1e-9 && (tables.len() as f64) < max_tables {
+        let mut q = q0;
+        let mut prev: Option<PlanTable> = None;
+        while q <= q1 - d + 1e-9 && (tables.len() as f64) < max_tables {
+            match try_table(sc, q) {
+                Err(skip) => {
+                    if skip != "outside" && skip != "ground" {
+                        match skip {
+                            "steep" => skip_steep += 1,
+                            "pile" => skip_pile += 1,
+                            "keep" => skip_keep += 1,
+                            _ => {}
+                        }
+                    }
+                    q += max(step * 2.5, 0.25);
+                    continue;
+                }
+                Ok(r) => {
+                    if let Some(p) = &prev {
+                        let top_z = p.z0 + h;
+                        let q_top = p.q + d;
+                        if q < q_top + 0.02 || r.z0 < top_z - (q - q_top) * tan_e - 1e-6 {
+                            q += step;
+                            continue;
+                        }
+                        pitch_stats.push(q - p.q);
+                    }
+                    tables.push((format!("t{}", tables.len() + 1), col as f64, r.clone()));
+                    prev = Some(r);
+                    q += d + 0.02;
+                }
+            }
+        }
+        sc += a_len + col_gap;
+        col += 1;
+    }
+    let out: Vec<Value> = tables
+        .iter()
+        .map(|(id, col, tb)| {
+            json!({
+                "id": id, "col": jnum(*col), "x": jnum(tb.x / m), "y": jnum(tb.y / m), "z0": jnum(tb.z0 / m),
+                "pileMax": jnum(tb.pile_max), "slopeDeg": jnum(tb.slope_deg),
+                "corners": tb.corners.iter().map(|c| json!([jnum(c[0] / m), jnum(c[1] / m), jnum(c[2] / m)])).collect::<Vec<_>>()
+            })
+        })
+        .collect();
+    let n_out = out.len() as f64;
+    let per_table = per_row * stack;
+    let modules = n_out * per_table;
+    let wp = module.get("wp").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let kwp = round(modules * wp / 10.0) / 100.0;
+    let mut notes: Vec<Value> = Vec::new();
+    if module.get("starter").is_some_and(|v| truthy(Some(v))) {
+        notes.push(json!({ "key": "solar.note.starter" }));
+    }
+    if skip_steep > 0 {
+        notes.push(json!({ "key": "solar.note.steep", "vars": { "n": jnum(skip_steep as f64), "deg": jnum(max_slope) } }));
+    }
+    if skip_pile > 0 {
+        notes.push(json!({ "key": "solar.note.pile", "vars": { "n": jnum(skip_pile as f64), "h": jnum(max_pile) } }));
+    }
+    if n_out >= max_tables {
+        notes.push(json!({ "key": "solar.note.cap", "vars": { "n": jnum(max_tables) } }));
+    }
+    let (pmin, pmax, pmean) = if pitch_stats.is_empty() {
+        (flat_pitch, flat_pitch, flat_pitch)
+    } else {
+        let mut mn = f64::INFINITY;
+        let mut mx = f64::NEG_INFINITY;
+        let mut sum = 0.0;
+        for &v in &pitch_stats {
+            mn = min(mn, v);
+            mx = max(mx, v);
+            sum += v;
+        }
+        (mn, mx, sum / (pitch_stats.len() as f64))
+    };
+    json!({
+        "ok": true, "tables": out, "count": jnum(n_out), "modules": jnum(modules), "kwp": jnum(kwp), "perTable": jnum(per_table),
+        "azimuth": jnum(az), "options": o, "module": module, "site": site.cloned().unwrap_or(Value::Null), "units": units_v,
+        "pitch": { "min": jnum(pmin), "max": jnum(pmax), "mean": jnum(pmean) }, "flatPitch": jnum(flat_pitch),
+        "sun": { "elevation": jnum(elev), "azimuth": jnum(sun_az) },
+        "size": { "across": jnum(a_len), "slant": jnum(ls), "depth": jnum(d), "height": jnum(h) },
+        "skipped": { "steep": jnum(skip_steep as f64), "pile": jnum(skip_pile as f64), "outside": jnum(0.0), "ground": jnum(0.0), "keep": jnum(skip_keep as f64) },
+        "notes": notes
+    })
+}
+
+/// `moduleGeometry(table, plan)` (solar.js): the modules of one table in mm (the PV engine's axes), through pv.js's
+/// `groundLayout` for a single table placed on its piles (empty when that fails).
+pub fn module_geometry(table: &Value, plan: &Value) -> Vec<Value> {
+    let m = plan.get("units").and_then(Value::as_str).and_then(crate::units::metres_per).unwrap_or(0.3048);
+    let o = plan.get("options").cloned().unwrap_or_else(|| json!({}));
+    let corners = crate::js::arr(table.get("corners"));
+    let c0 = corners.first().and_then(Value::as_array);
+    let c1 = corners.get(1).and_then(Value::as_array);
+    let mut mid = [f64::NAN; 3];
+    for (i, slot) in mid.iter_mut().enumerate() {
+        let a = c0.and_then(|c| c.get(i)).and_then(Value::as_f64).unwrap_or(f64::NAN);
+        let b = c1.and_then(|c| c.get(i)).and_then(Value::as_f64).unwrap_or(f64::NAN);
+        *slot = (a + b) / 2.0;
+    }
+    let gap = o.get("gap").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let input = json!({
+        "site": plan.get("site").cloned().unwrap_or(Value::Null),
+        "module": plan.get("module").cloned().unwrap_or(Value::Null),
+        "orient": o.get("orient").cloned().unwrap_or(Value::Null),
+        "perRow": o.get("perRow").cloned().unwrap_or(Value::Null),
+        "stack": o.get("stack").cloned().unwrap_or(Value::Null),
+        "rows": 1,
+        "tilt": o.get("tilt").cloned().unwrap_or(Value::Null),
+        "azimuth": plan.get("azimuth").cloned().unwrap_or(Value::Null),
+        "gap": jnum(gap * 1000.0),
+        "origin": [jnum(mid[0] * m * 1000.0), jnum(mid[1] * m * 1000.0), jnum(mid[2] * m * 1000.0)],
+        "clearance": 0,
+        "pitchMm": 1e6
+    });
+    let g = crate::pv::ground_layout(&input, None);
+    if g.get("error").is_some() { Vec::new() } else { crate::js::arr(g.get("modules")).to_vec() }
 }

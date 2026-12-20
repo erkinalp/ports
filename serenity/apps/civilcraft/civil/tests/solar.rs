@@ -1,8 +1,42 @@
 //! solar.js's PV options model (0.8 EG.15): the defaults and `cleanOptions` (bounded numbers, numeric text coerced,
 //! azimuth null / 0..360, orientation, rounded counts).
 
-use cc_civil::solar::{clean_options, clean_solar, clean_solar_array, defaults, keep_outs_of, region_of, summary_of};
+use cc_civil::solar::{
+    clean_options, clean_solar, clean_solar_array, defaults, keep_outs_of, module_geometry, plan_ground, region_of, summary_of,
+};
 use serde_json::{Value, json};
+
+const RAD: f64 = std::f64::consts::PI / 180.0;
+
+fn near(a: f64, b: f64, tol: f64, m: &str) {
+    assert!((a - b).abs() <= tol, "{m}: {a} vs {b}");
+}
+
+fn v3j(v: &Value) -> [f64; 3] {
+    [v[0].as_f64().unwrap(), v[1].as_f64().unwrap(), v[2].as_f64().unwrap()]
+}
+
+fn near3(a: [f64; 3], b: [f64; 3], tol: f64, m: &str) {
+    for k in 0..3 {
+        assert!((a[k] - b[k]).abs() <= tol, "{m}: {a:?} vs {b:?}");
+    }
+}
+
+fn poly(x0: f64, y0: f64, x1: f64, y1: f64) -> Value {
+    json!([{ "x": x0, "y": y0 }, { "x": x1, "y": y0 }, { "x": x1, "y": y1 }, { "x": x0, "y": y1 }])
+}
+
+fn base() -> Value {
+    json!({
+        "units": "m", "site": { "lat": 40, "lon": -105, "tz": -7 }, "polygon": poly(0.0, 0.0, 120.0, 200.0),
+        "tilt": 25, "perRow": 12, "stack": 2, "step": 0.02, "setback": 3, "colGap": 0.5
+    })
+}
+
+fn with(mut v: Value, k: &str, val: Value) -> Value {
+    v[k] = val;
+    v
+}
 
 #[test]
 fn the_pv_options_defaults_and_cleaning() {
@@ -121,4 +155,164 @@ fn the_array_region_keep_outs_and_summary() {
     assert_eq!(summary_of(Some(&json!({ "ok": false })), Some(&y)), Value::Null);
     assert_eq!(summary_of(None, None), Value::Null);
     assert!(summary_of(Some(&plan), Some(&json!({ "ok": false }))).get("kwh").is_none());
+}
+
+#[test]
+fn the_ground_planner_lays_tables_on_a_plane() {
+    let flat_g = |_x: f64, _y: f64| 100.0;
+    let b = base();
+    let flat = plan_ground(&b, Some(&flat_g));
+    assert_eq!(flat["ok"], json!(true));
+    assert_eq!(flat["count"].as_f64(), Some(224.0));
+    assert_eq!(flat["modules"].as_f64(), Some(5376.0));
+    assert_eq!(flat["kwp"].as_f64(), Some(2150.4));
+    assert_eq!(flat["perTable"].as_f64(), Some(24.0));
+    assert_eq!(flat["azimuth"].as_f64(), Some(180.0));
+    assert_eq!(flat["units"], json!("m"));
+    near(flat["flatPitch"].as_f64().unwrap(), 6.065_424_797_679_285, 1e-9, "flat pitch");
+    near(flat["pitch"]["min"].as_f64().unwrap(), 6.079_450_174_294_379, 1e-6, "pitch min");
+    near(flat["pitch"]["max"].as_f64().unwrap(), 6.079_450_174_296_454, 1e-6, "pitch max");
+    near(flat["pitch"]["mean"].as_f64().unwrap(), 6.079_450_174_295_363, 1e-6, "pitch mean");
+    assert!((flat["pitch"]["mean"].as_f64().unwrap() - flat["flatPitch"].as_f64().unwrap()).abs() <= 0.03, "the winter rule on flat ground");
+    near(flat["size"]["across"].as_f64().unwrap(), 13.828, 1e-9, "across");
+    near(flat["size"]["slant"].as_f64().unwrap(), 3.464, 1e-9, "slant");
+    near(flat["size"]["depth"].as_f64().unwrap(), 3.139_450_174_294_955_4, 1e-6, "depth");
+    near(flat["size"]["height"].as_f64().unwrap(), 1.463_949_658_669_782_9, 1e-6, "height");
+    near(flat["sun"]["elevation"].as_f64().unwrap(), 26.580_124_763_983_783, 1e-9, "sun elevation");
+    near(flat["sun"]["azimuth"].as_f64().unwrap(), 180.000_000_058_059_2, 1e-6, "sun azimuth");
+    for k in ["steep", "pile", "outside", "ground", "keep"] {
+        assert_eq!(flat["skipped"][k].as_f64(), Some(0.0), "skipped {k}");
+    }
+    assert_eq!(flat["notes"], json!([{ "key": "solar.note.starter" }]));
+    let t1 = &flat["tables"][0];
+    assert_eq!(t1["id"], json!("t1"));
+    assert_eq!(t1["col"].as_f64(), Some(1.0), "the first column is outside the setback");
+    near(t1["x"].as_f64().unwrap(), 21.241_999_999_999_997, 1e-6, "t1 x");
+    near(t1["y"].as_f64().unwrap(), 2.999_999_999_999_988, 1e-6, "t1 y");
+    near(t1["z0"].as_f64().unwrap(), 100.6, 1e-6, "t1 z0");
+    near(t1["pileMax"].as_f64().unwrap(), 0.599_999_999_999_994_3, 1e-6, "t1 pileMax");
+    near(t1["slopeDeg"].as_f64().unwrap(), 0.0, 1e-9, "t1 slope");
+    let c = t1["corners"].as_array().unwrap();
+    near3(v3j(&c[0]), [14.327_999_999_999_998, 2.999_999_999_999_987, 100.6], 1e-6, "t1 lower left");
+    near3(v3j(&c[2]), [28.156, 6.139_450_174_294_945, 102.063_949_658_669_77], 1e-6, "t1 upper right");
+    let last = flat["tables"].as_array().unwrap().last().unwrap();
+    assert_eq!(last["id"], json!("t224"));
+    assert_eq!(last["col"].as_f64(), Some(7.0));
+    near(last["x"].as_f64().unwrap(), 107.209_999_999_999_98, 1e-6, "last x");
+    near(last["y"].as_f64().unwrap(), 191.462_955_403_156_37, 1e-6, "last y");
+    // every corner keeps the 3 m setback
+    for t in flat["tables"].as_array().unwrap() {
+        for c in t["corners"].as_array().unwrap() {
+            let (cx, cy) = (c[0].as_f64().unwrap(), c[1].as_f64().unwrap());
+            assert!((3.0 - 1e-6..=117.0 + 1e-6).contains(&cx) && (3.0 - 1e-6..=197.0 + 1e-6).contains(&cy), "corner ({cx}, {cy}) keeps the setback");
+        }
+    }
+    // the closed-form row pitch on a slope along the rows: (H + D tanE) / (tan γ + tanE)
+    let size = &flat["size"];
+    let (h, d) = (size["height"].as_f64().unwrap(), size["depth"].as_f64().unwrap());
+    let sun = &flat["sun"];
+    let tan_e = (sun["elevation"].as_f64().unwrap() * RAD).tan() / 0.2_f64.max(((sun["azimuth"].as_f64().unwrap() - 180.0) * RAD).cos());
+    for (g, count, mean) in [(5.0, 259u64, 5.179_450_174_295_216), (-5.0, 182, 7.359_450_174_295_437), (8.0, 287, 4.739_450_174_295_188)] {
+        let slope = |_x: f64, y: f64| 100.0 + y * (g * RAD).tan();
+        let r = plan_ground(&b, Some(&slope));
+        assert_eq!(r["ok"], json!(true));
+        assert_eq!(r["count"].as_f64(), Some(count as f64), "count on a {g}° slope");
+        let want = (h + d * tan_e) / ((g * RAD).tan() + tan_e);
+        let got = r["pitch"]["mean"].as_f64().unwrap();
+        assert!((got - want).abs() <= 0.04, "{g}° slope pitch {got} vs closed form {want}");
+        near(got, mean, 1e-5, "the ported slope pitch");
+        if g > 0.0 {
+            assert!(got < flat["pitch"]["mean"].as_f64().unwrap(), "rising ground behind: rows closer");
+        } else {
+            assert!(got > flat["pitch"]["mean"].as_f64().unwrap(), "falling ground behind: rows farther");
+        }
+    }
+    // too steep: nothing placed, counted, and the note says why
+    let steep_g = |_x: f64, y: f64| 100.0 + y * (20.0 * RAD).tan();
+    let steep = plan_ground(&b, Some(&steep_g));
+    assert_eq!(steep["ok"], json!(true));
+    assert_eq!(steep["count"].as_f64(), Some(0.0));
+    assert_eq!(steep["skipped"]["steep"].as_f64(), Some(5348.0));
+    assert!(steep["notes"].as_array().unwrap().iter().any(|n| n["key"] == json!("solar.note.steep")
+        && n["vars"]["n"].as_f64() == Some(5348.0)
+        && n["vars"]["deg"].as_f64() == Some(15.0)), "the steep note: {}", steep["notes"]);
+    // a step in the ground: the planner steps across the steep band
+    let hump = |_x: f64, y: f64| 100.0 + if y > 100.0 { 6.0 } else { 0.0 };
+    let hb = with(with(b.clone(), "polygon", poly(0.0, 0.0, 40.0, 200.0)), "maxPile", json!(2));
+    let hr = plan_ground(&hb, Some(&hump));
+    assert_eq!(hr["ok"], json!(true));
+    assert_eq!(hr["count"].as_f64(), Some(32.0));
+    assert_eq!(hr["skipped"]["steep"].as_f64(), Some(11.0));
+    assert!(hr["notes"].as_array().unwrap().iter().any(|n| n["key"] == json!("solar.note.steep") && n["vars"]["n"].as_f64() == Some(11.0)));
+    // a keep-out pond is left empty
+    let ko = plan_ground(&with(b.clone(), "keepOut", json!([poly(40.0, 60.0, 80.0, 120.0)])), Some(&flat_g));
+    assert_eq!(ko["ok"], json!(true));
+    assert_eq!(ko["count"].as_f64(), Some(180.0));
+    assert_eq!(ko["skipped"]["keep"].as_f64(), Some(1044.0));
+    near(ko["pitch"]["mean"].as_f64().unwrap(), 7.545_577_341_925_596, 1e-5, "keep-out pitch mean");
+    for t in ko["tables"].as_array().unwrap() {
+        for c in t["corners"].as_array().unwrap() {
+            let (cx, cy) = (c[0].as_f64().unwrap(), c[1].as_f64().unwrap());
+            assert!(!(cx > 39.0 && cx < 81.0 && cy > 59.0 && cy < 121.0), "a corner inside the keep-out ({cx}, {cy})");
+        }
+    }
+    // off the surface: no table where there is no elevation
+    let edge_g = |_x: f64, y: f64| if y < 100.0 { 100.0 } else { f64::NAN };
+    let edge = plan_ground(&b, Some(&edge_g));
+    assert_eq!(edge["ok"], json!(true));
+    assert_eq!(edge["count"].as_f64(), Some(112.0));
+    for t in edge["tables"].as_array().unwrap() {
+        for c in t["corners"].as_array().unwrap() {
+            assert!(c[1].as_f64().unwrap() < 100.0, "a corner off the surface");
+        }
+    }
+    near(edge["tables"][111]["y"].as_f64().unwrap(), 94.191_752_614_423_66, 1e-5, "last table before the edge");
+    // refusals
+    assert_eq!(plan_ground(&b, None)["error"], json!("solar.err.noground"));
+    assert_eq!(plan_ground(&with(b.clone(), "polygon", json!([])), Some(&flat_g))["error"], json!("solar.err.region"));
+    assert_eq!(plan_ground(&with(b.clone(), "site", Value::Null), Some(&flat_g))["error"], json!("solar.err.nosite"));
+    assert_eq!(plan_ground(&with(b.clone(), "module", json!({ "id": "x", "wp": -1 })), Some(&flat_g))["error"], json!("solar.err.module"));
+    let polar_g = |_x: f64, _y: f64| 100.0;
+    let polar = plan_ground(&with(b.clone(), "site", json!({ "lat": 85, "lon": 0, "tz": 0 })), Some(&polar_g));
+    assert_eq!(polar["ok"], json!(false));
+    assert_eq!(polar["error"], json!("pv.err.polar"));
+}
+
+#[test]
+fn the_table_modules_come_from_the_ground_layout() {
+    let flat_g = |_x: f64, _y: f64| 100.0;
+    let b = with(base(), "polygon", poly(0.0, 0.0, 40.0, 60.0));
+    let small = plan_ground(&b, Some(&flat_g));
+    assert_eq!(small["ok"], json!(true));
+    assert_eq!(small["count"].as_f64(), Some(9.0));
+    assert_eq!(small["modules"].as_f64(), Some(216.0));
+    assert_eq!(small["kwp"].as_f64(), Some(86.4));
+    let table = &small["tables"][0];
+    let mg = module_geometry(table, &small);
+    assert_eq!(mg.len(), 24, "2 stack rows x 12 across");
+    assert_eq!(mg[0]["row"].as_f64(), Some(0.0));
+    assert_eq!(mg[0]["col"].as_f64(), Some(0.0));
+    assert_eq!(mg[0]["table"].as_f64(), Some(0.0));
+    near3(v3j(&mg[0]["c"]), [14894.999_999_999_996, 3780.331_004_638_552_3, 100_963.874_323_358_74], 1e-5, "first module centre");
+    let c = mg[0]["corners"].as_array().unwrap();
+    near3(v3j(&c[0]), [14_327.999_999_999_996, 2999.999_999_999_997, 100_600.0], 1e-5, "first module lower left");
+    near3(v3j(&c[2]), [15_461.999_999_999_996, 4560.662_009_277_108, 101_327.748_646_717_49], 1e-5, "first module upper right");
+    let last = mg.last().unwrap();
+    assert_eq!(last["row"].as_f64(), Some(1.0));
+    assert_eq!(last["col"].as_f64(), Some(11.0));
+    near3(v3j(&last["c"]), [27_588.999_999_999_996, 5359.119_169_656_398, 101_700.075_335_311_03], 1e-5, "last module centre");
+    // exactly pv.js groundLayout for one table placed at its lower edge's middle
+    let mid: Vec<f64> = table["corners"][0].as_array().unwrap().iter().enumerate().map(|(i, v)| {
+        (v.as_f64().unwrap() + table["corners"][1][i].as_f64().unwrap()) / 2.0
+    }).collect();
+    let o = &small["options"];
+    let g = cc_civil::pv::ground_layout(
+        &json!({
+            "site": small["site"], "module": small["module"], "orient": o["orient"], "perRow": o["perRow"], "stack": o["stack"], "rows": 1,
+            "tilt": o["tilt"], "azimuth": small["azimuth"], "gap": o["gap"].as_f64().unwrap() * 1000.0,
+            "origin": [mid[0] * 1000.0, mid[1] * 1000.0, mid[2] * 1000.0], "clearance": 0, "pitchMm": 1e6
+        }),
+        None,
+    );
+    assert_eq!(Value::Array(mg.clone()), g["modules"], "moduleGeometry equals groundLayout's modules");
 }

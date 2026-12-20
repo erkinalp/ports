@@ -628,7 +628,7 @@ pub fn pv_sun_position(month: i32, day: i32, hour: f64, lat: f64, lon: f64, tz: 
     let zen = max(-1.0, crate::js::min(1.0, cos_z)).acos();
     let altitude = 90.0 - zen / RAD;
     // azimuth measured from north, clockwise
-    let az = (ha.sin().atan2(ha.cos() * phi.sin() - decl.tan() * phi.cos()) / RAD + 180.0);
+    let az = ha.sin().atan2(ha.cos() * phi.sin() - decl.tan() * phi.cos()) / RAD + 180.0;
     let azimuth = ((az % 360.0) + 360.0) % 360.0;
     let alt = altitude * RAD;
     let a = azimuth * RAD;

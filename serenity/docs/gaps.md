@@ -3584,6 +3584,15 @@ baseline is listed here.
   (`apps/civilcraft/civil/tests/pv.rs`). Open: `solar.js`'s planner (`planGround`, `moduleGeometry`, `horizonProfile`,
   `yieldGround`, `tableRows`, needing `pv-yield` / `pv-shade`), `crsSite` and `groundOf` / `planArray`, the named-zone
   lookup.
+- **PV ground planner and table modules (FP14.civilcraft.92).** `cc_civil::solar` gains `plan_ground(input, ground)`
+  (solar.js: the tables of PV modules on the terrain — the table across / slant size, the winter-pitch shade rule, the
+  frame behind the rows, the 3 x 3 lower-edge sample grid over 4 depths for the least-squares slope and the pile
+  height, the outside / keep-out / ground / steep / pile skips, the column and row walk with the row pitch statistics,
+  and the output `{ ok, tables, count, modules, kwp, perTable, azimuth, options, module, site, units, pitch, flatPitch,
+  sun, size, skipped, notes }` or `{ ok: false, error, tables }`) and `module_geometry(table, plan)` (the modules of
+  one table in mm through pv.js `ground_layout` with its lower edge's middle as the origin); 1 more test
+  (`apps/civilcraft/civil/tests/solar.rs`). Open: `horizonProfile`, `yieldGround` (needs `pv-yield` / `pv-shade`) and
+  `tableRows`, `crsSite` and `groundOf` / `planArray`, the named-zone lookup.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
