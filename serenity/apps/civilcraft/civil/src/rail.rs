@@ -318,3 +318,332 @@ pub fn cant_type(key: &str) -> Option<&'static str> {
     })
 }
 
+
+// --------------------------------------------------------------------- the track's section, its quantities and its plan items
+fn profile_h(rail: &Value) -> f64 {
+    match rail.get("rail").and_then(Value::as_str) {
+        Some("54E1") => 159.0,
+        Some("49E1") => 149.0,
+        Some("115RE") => 168.3,
+        Some("136RE") => 185.7,
+        _ => 172.0,
+    }
+}
+
+fn shoelace(pts: &[(f64, f64)]) -> f64 {
+    let mut s = 0.0f64;
+    let n = pts.len();
+    for i in 0..n {
+        let a = pts[i];
+        let b = pts[(i + 1) % n];
+        s += a.0 * b.1 - b.0 * a.1;
+    }
+    s / 2.0
+}
+
+struct ShapeTrack {
+    c: f64,
+    slope: f64,
+    below: f64,
+    rails: [(f64, f64); 2],
+    sleeper: [(f64, f64); 4],
+    low_o: f64,
+    under: f64,
+}
+
+fn pt(o: f64, z: f64) -> Value {
+    json!({ "o": jnum(o), "z": jnum(z) })
+}
+
+fn code_pt(o: f64, z: f64, code: &str) -> Value {
+    json!({ "o": jnum(o), "z": jnum(z), "code": code })
+}
+
+/// `trackShape(rail, { hL, hR }, units)`: the track's cross section square to the alignment — the rails' heads at hL /
+/// hR over the profile ± base / 2 from each track's centre, the sleeper parallel below, the ballast bed to the crib
+/// with its shoulder and slope down to the sub-ballast (whose top falls away from the centre at `sub.fall`, `ballast.depth`
+/// under the sleeper at the lowest low rail), the sub-ballast `cess` past the ballast toe and `sub.depth` thick; the
+/// ballast and sub-ballast polygons with their areas and z0, the sub-ballast's crown.
+pub fn track_shape(rail: &Value, h_l: f64, h_r: f64, units: &str) -> Value {
+    let mm = |v: f64| mm_to(v, units);
+    let p_h = profile_h(rail);
+    let base = mm(base_of(Some(rail)));
+    let n = match rail.get("tracks").and_then(Value::as_f64) {
+        Some(v) if v.is_finite() && v != 0.0 && v >= 1.0 => v,
+        _ => 1.0,
+    };
+    let num = |v: Option<&Value>, d: f64| v.and_then(Value::as_f64).unwrap_or(d);
+    let s_len = num(rail.get("sleeper").and_then(|s| s.get("length")), f64::NAN);
+    let s_depth = num(rail.get("sleeper").and_then(|s| s.get("depth")), f64::NAN);
+    let b_depth = num(rail.get("ballast").and_then(|b| b.get("depth")), f64::NAN);
+    let b_shoulder = num(rail.get("ballast").and_then(|b| b.get("shoulder")), f64::NAN);
+    let b_slope = num(rail.get("ballast").and_then(|b| b.get("slope")), f64::NAN);
+    let b_crib = num(rail.get("ballast").and_then(|b| b.get("crib")), 0.0);
+    let sb_depth = num(rail.get("sub").and_then(|s| s.get("depth")), f64::NAN);
+    let sb_cess = num(rail.get("sub").and_then(|s| s.get("cess")), f64::NAN);
+    let sb_fall = num(rail.get("sub").and_then(|s| s.get("fall")), f64::NAN);
+    let centres = num(rail.get("centres"), f64::NAN);
+    let below = mm(p_h + num(rail.get("pad"), 0.0));
+    let slope = (mm(h_r) - mm(h_l)) / base;
+    let mut tracks: Vec<ShapeTrack> = Vec::new();
+    let mut k = 0.0f64;
+    while k < n {
+        let c = (k - (n - 1.0) / 2.0) * centres;
+        let zl = mm(h_l);
+        let plane = |o: f64| zl + (o - (c - base / 2.0)) * slope - below;
+        let a = c - s_len / 2.0;
+        let b = c + s_len / 2.0;
+        let low_o = if h_l <= h_r { c - base / 2.0 } else { c + base / 2.0 };
+        tracks.push(ShapeTrack {
+            c,
+            slope,
+            below,
+            rails: [(c - base / 2.0, mm(h_l)), (c + base / 2.0, mm(h_r))],
+            sleeper: [(a, plane(a)), (b, plane(b)), (b, plane(b) - s_depth), (a, plane(a) - s_depth)],
+            low_o,
+            under: plane(low_o) - s_depth,
+        });
+        k += 1.0;
+    }
+    // the sub-ballast's top: z0 − |o|·fall, ballast.depth under the sleeper at each track's low rail (the deepest decides)
+    let mut z0 = f64::INFINITY;
+    for t in &tracks {
+        z0 = crate::js::min(z0, t.under - b_depth + t.low_o.abs() * sb_fall);
+    }
+    let sb_top = |o: f64| z0 - o.abs() * sb_fall;
+    let crib = if b_crib != 0.0 { b_crib } else { 0.0 };
+    let mut ends: Vec<(f64, f64)> = Vec::new();
+    for t in &tracks {
+        ends.push((t.sleeper[0].0, t.sleeper[0].1 - crib));
+        ends.push((t.sleeper[1].0, t.sleeper[1].1 - crib));
+    }
+    // the ballast's top at the centre: a sleeper over 0, else the line between the two nearest ends
+    let mut tz = f64::NAN;
+    let mut on0 = false;
+    for t in &tracks {
+        if t.sleeper[0].0 <= 1e-9 && t.sleeper[1].0 >= -1e-9 {
+            // plane(0) from the sleeper's first point and the slope: plane(o) = zl + (o - (c - base/2)) * slope - below
+            let zl = mm(h_l);
+            tz = zl + (0.0 - (t.c - base / 2.0)) * slope - below - crib;
+            on0 = true;
+            break;
+        }
+    }
+    if !on0 {
+        let l = ends.iter().filter(|e| e.0 < 0.0).copied().max_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+        let r = ends.iter().filter(|e| e.0 > 0.0).copied().min_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+        tz = match (l, r) {
+            (Some(l), Some(r)) => l.1 + ((r.1 - l.1) * (0.0 - l.0)) / (r.0 - l.0),
+            (Some(l), None) => l.1,
+            (None, Some(r)) => r.1,
+            (None, None) => f64::NAN,
+        };
+    }
+    let mut top_l: Vec<(f64, f64, String)> = Vec::new();
+    let mut top_r: Vec<(f64, f64, String)> = Vec::new();
+    for (side, sx) in [("L", -1.0f64), ("R", 1.0)] {
+        let mut out: Vec<(f64, f64, String)> = vec![(0.0, tz, "CL".to_string())];
+        let mut mine: Vec<(f64, f64)> = ends.iter().filter(|e| e.0 * sx > 1e-9).copied().collect();
+        mine.sort_by(|a, b| a.0.abs().partial_cmp(&b.0.abs()).unwrap_or(std::cmp::Ordering::Equal));
+        for (i, e) in mine.iter().enumerate() {
+            let code = if i > 0 { format!("SLP{}", i + 1) } else { "SLP".to_string() };
+            out.push((e.0, e.1, code));
+        }
+        let last = mine.last().copied().unwrap_or((0.0, tz));
+        let bsh = (last.0 + sx * b_shoulder, last.1);
+        let d_raw = (bsh.1 - z0 + bsh.0.abs() * sb_fall) / crate::js::max(1.0 / b_slope - sb_fall, 1e-6);
+        let d = crate::js::max(0.0, d_raw);
+        let toe = (bsh.0 + sx * d, sb_top(bsh.0 + sx * d));
+        let cess = (toe.0 + sx * sb_cess, sb_top(toe.0 + sx * sb_cess));
+        out.push((bsh.0, bsh.1, "BSH".to_string()));
+        out.push((toe.0, toe.1, "BTOE".to_string()));
+        out.push((cess.0, cess.1, "CESS".to_string()));
+        if side == "L" {
+            top_l = out;
+        } else {
+            top_r = out;
+        }
+    }
+    let top_to_json = |t: &[(f64, f64, String)]| -> Vec<Value> { t.iter().map(|(o, z, c)| code_pt(*o, *z, c)).collect() };
+    // the ballast: its top (toe, shoulder, sleeper ends …, shoulder, toe) and its bottom along the sub-ballast's top
+    let mut ballast: Vec<(f64, f64)> = Vec::new();
+    for (o, z, c) in top_l.iter().rev() {
+        if c != "CESS" {
+            ballast.push((*o, *z));
+        }
+    }
+    for (o, z, c) in &top_r {
+        if c != "CESS" && c != "CL" {
+            ballast.push((*o, *z));
+        }
+    }
+    ballast.push((0.0, z0));
+    let c_l = top_l.iter().find(|q| q.2 == "CESS").map(|q| (q.0, q.1)).unwrap_or((0.0, tz));
+    let c_r = top_r.iter().find(|q| q.2 == "CESS").map(|q| (q.0, q.1)).unwrap_or((0.0, tz));
+    let sub: Vec<(f64, f64)> = vec![
+        (c_l.0, c_l.1),
+        (0.0, z0),
+        (c_r.0, c_r.1),
+        (c_r.0, c_r.1 - sb_depth),
+        (0.0, z0 - sb_depth),
+        (c_l.0, c_l.1 - sb_depth),
+    ];
+    let areas = json!({ "ballast": jnum(shoelace(&ballast).abs()), "sub": jnum(shoelace(&sub).abs()) });
+    json!({
+        "tracks": tracks.iter().map(|t| json!({
+            "c": jnum(t.c), "slope": jnum(t.slope), "below": jnum(t.below),
+            "rails": [pt(t.rails[0].0, t.rails[0].1), pt(t.rails[1].0, t.rails[1].1)],
+            "sleeper": t.sleeper.iter().map(|s| pt(s.0, s.1)).collect::<Vec<_>>()
+        })).collect::<Vec<_>>(),
+        "top": { "L": top_to_json(&top_l), "R": top_to_json(&top_r) },
+        "ballast": ballast.iter().map(|p| pt(p.0, p.1)).collect::<Vec<_>>(),
+        "sub": sub.iter().map(|p| pt(p.0, p.1)).collect::<Vec<_>>(),
+        "areas": areas,
+        "z0": jnum(z0)
+    })
+}
+
+fn num_of(v: Option<&Value>, d: f64) -> f64 {
+    v.and_then(Value::as_f64).unwrap_or(d)
+}
+
+/// `trackQuantities(sections, rail, units)`: from the corridor's sections (each with `track`: `sta`, and `track` with
+/// the section `shape`, point `p` and right vector `r`) — the average end areas for the ballast and the sub-ballast,
+/// each track's length and its two rails' lengths along its own line, the sleepers every `spacing` along each track,
+/// their volume and the ballast the sleepers displace at the crib.
+pub fn track_quantities(sections: Option<&Value>, rail: Option<&Value>, _units: &str) -> Value {
+    let secs: Vec<&Value> = sections
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter(|s| s.get("track").is_some_and(|t| crate::js::truthy(Some(t)))).collect())
+        .unwrap_or_default();
+    let r = rail.unwrap_or(&Value::Null);
+    let n = match r.get("tracks").and_then(Value::as_f64) {
+        Some(v) if v.is_finite() && v != 0.0 => v,
+        _ => 1.0,
+    };
+    let mut out = Map::new();
+    out.insert("length".into(), json!(0.0));
+    out.insert("tracks".into(), json!([]));
+    out.insert("sleepers".into(), json!(0.0));
+    out.insert("railLength".into(), json!(0.0));
+    out.insert("sleeperVolume".into(), json!(0.0));
+    out.insert("ballastGross".into(), json!(0.0));
+    out.insert("ballast".into(), json!(0.0));
+    out.insert("sub".into(), json!(0.0));
+    if secs.len() < 2 {
+        return Value::Object(out);
+    }
+    let sta = |s: &Value| s.get("sta").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let length = sta(secs[secs.len() - 1]) - sta(secs[0]);
+    let mut ballast_gross = 0.0f64;
+    let mut sub = 0.0f64;
+    for i in 1..secs.len() {
+        let a = &secs[i - 1]["track"];
+        let b = &secs[i]["track"];
+        let ds = sta(secs[i]) - sta(secs[i - 1]);
+        ballast_gross += ((num_of(a.get("shape").and_then(|s| s.get("areas")).and_then(|x| x.get("ballast")), f64::NAN)
+            + num_of(b.get("shape").and_then(|s| s.get("areas")).and_then(|x| x.get("ballast")), f64::NAN))
+            / 2.0)
+            * ds;
+        sub += ((num_of(a.get("shape").and_then(|s| s.get("areas")).and_then(|x| x.get("sub")), f64::NAN)
+            + num_of(b.get("shape").and_then(|s| s.get("areas")).and_then(|x| x.get("sub")), f64::NAN))
+            / 2.0)
+            * ds;
+    }
+    let s = r.get("sleeper");
+    let spacing = num_of(s.and_then(|s| s.get("spacing")), f64::NAN);
+    let s_len = num_of(s.and_then(|s| s.get("length")), f64::NAN);
+    let s_width = num_of(s.and_then(|s| s.get("width")), f64::NAN);
+    let s_depth = num_of(s.and_then(|s| s.get("depth")), f64::NAN);
+    let crib = num_of(r.get("ballast").and_then(|b| b.get("crib")), 0.0);
+    let world = |sec: &Value, o: f64| -> (f64, f64) {
+        let tr = &sec["track"];
+        let p = &tr["p"];
+        let rr = &tr["r"];
+        (num_of(p.get("x"), f64::NAN) + num_of(rr.get("x"), f64::NAN) * o, num_of(p.get("y"), f64::NAN) + num_of(rr.get("y"), f64::NAN) * o)
+    };
+    let mut tracks: Vec<Value> = Vec::new();
+    let mut sleepers_total = 0.0f64;
+    let mut rail_length = 0.0f64;
+    let mut k = 0.0f64;
+    while k < n {
+        let ki = k as usize;
+        let mut len = 0.0f64;
+        let mut rl = 0.0f64;
+        let mut shaped = true;
+        for i in 1..secs.len() {
+            let a = secs[i - 1]["track"]["shape"]["tracks"].get(ki);
+            let b = secs[i]["track"]["shape"]["tracks"].get(ki);
+            let (Some(a), Some(b)) = (a, b) else {
+                shaped = false;
+                break;
+            };
+            let p = world(secs[i - 1], num_of(a.get("c"), f64::NAN));
+            let q = world(secs[i], num_of(b.get("c"), f64::NAN));
+            len += crate::js::hypot(q.0 - p.0, q.1 - p.1);
+            for j in 0..2usize {
+                let u = world(secs[i - 1], num_of(a.get("rails").and_then(|r| r.get(j)).and_then(|x| x.get("o")), f64::NAN));
+                let w = world(secs[i], num_of(b.get("rails").and_then(|r| r.get(j)).and_then(|x| x.get("o")), f64::NAN));
+                rl += crate::js::hypot(w.0 - u.0, w.1 - u.1);
+            }
+        }
+        if !shaped {
+            break;
+        }
+        let sleepers = (len / spacing + 1e-9).floor() + 1.0;
+        let c = num_of(secs[0]["track"]["shape"]["tracks"].get(ki).and_then(|t| t.get("c")), f64::NAN);
+        tracks.push(json!({ "c": jnum(c), "length": jnum(len), "sleepers": jnum(sleepers), "rail": jnum(rl) }));
+        sleepers_total += sleepers;
+        rail_length += rl;
+        k += 1.0;
+    }
+    let sleeper_volume = sleepers_total * s_len * s_width * s_depth;
+    let ballast = crate::js::max(0.0, ballast_gross - sleepers_total * s_len * s_width * crate::js::max(0.0, s_depth - crib));
+    out.insert("length".into(), jnum(length));
+    out.insert("tracks".into(), Value::Array(tracks));
+    out.insert("sleepers".into(), jnum(sleepers_total));
+    out.insert("railLength".into(), jnum(rail_length));
+    out.insert("sleeperVolume".into(), jnum(sleeper_volume));
+    out.insert("ballastGross".into(), jnum(ballast_gross));
+    out.insert("ballast".into(), jnum(ballast));
+    out.insert("sub".into(), jnum(sub));
+    Value::Object(out)
+}
+
+/// `railSceneItems(items)`: the plan items of the corridor items with a track — each rail (`C-RAIL-TRAK`, one polyline a
+/// rail, through every section's track) and, with more than one track, each track's centre (`C-RAIL-CNTR`, dashed).
+pub fn rail_scene_items(items: Option<&Value>) -> Value {
+    let mut out: Vec<Value> = Vec::new();
+    let items: &[Value] = items.and_then(Value::as_array).map(|a| a.as_slice()).unwrap_or(&[]);
+    for it in items {
+        let secs: Vec<&Value> = it
+            .get("sections")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter(|s| s.get("track").is_some_and(|t| crate::js::truthy(Some(t)))).collect())
+            .unwrap_or_default();
+        if secs.len() < 2 {
+            continue;
+        }
+        let n_t = secs[0]["track"]["shape"]["tracks"].as_array().map(|a| a.len()).unwrap_or(0);
+        let at = |sec: &Value, o: f64| -> Value {
+            let tr = &sec["track"];
+            let p = &tr["p"];
+            let rr = &tr["r"];
+            json!({ "x": jnum(num_of(p.get("x"), f64::NAN) + num_of(rr.get("x"), f64::NAN) * o), "y": jnum(num_of(p.get("y"), f64::NAN) + num_of(rr.get("y"), f64::NAN) * o) })
+        };
+        for k in 0..n_t {
+            for j in 0..2usize {
+                let pts: Vec<Value> = secs
+                    .iter()
+                    .map(|s| at(s, num_of(s["track"]["shape"]["tracks"].get(k).and_then(|t| t.get("rails")).and_then(|r| r.get(j)).and_then(|x| x.get("o")), f64::NAN)))
+                    .collect();
+                out.push(json!({ "layer": "C-RAIL-TRAK", "kind": "poly", "pts": pts }));
+            }
+            if n_t > 1 {
+                let pts: Vec<Value> = secs.iter().map(|s| at(s, num_of(s["track"]["shape"]["tracks"].get(k).and_then(|t| t.get("c")), f64::NAN))).collect();
+                out.push(json!({ "layer": "C-RAIL-CNTR", "kind": "poly", "dashed": true, "pts": pts }));
+            }
+        }
+    }
+    Value::Array(out)
+}

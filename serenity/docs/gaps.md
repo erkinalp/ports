@@ -3971,6 +3971,22 @@ baseline is listed here.
   `cantPlan` / `cantAt` (the alignment's railway transitions `pi.tr` and applied cant), `trackShape` /
   `trackQuantities` / `railSceneItems`, rail-clearance's `sweep` / `check` / `clearanceSceneItems` /
   `otherTrackObstacles`, rail-checks.js, rail-turnouts.js, rail-ui.js.
+- **Railway track section, quantities and plan items (FP14.civilcraft.125).** `cc_civil::rail` gains rail.js's geometry over
+  the settings: `track_shape(rail, hL, hR, units)` (`trackShape`: the rails' heads at hL / hR ± base / 2 from each
+  track's centre, the sleeper parallel below, the slope across the track, the ballast top with its crib line, shoulder
+  and slope down to the sub-ballast (z0 from the deepest low rail, crown at 0), the sub-ballast with its cess and
+  depth, the ballast / sub-ballast polygons and shoelace areas, one to three tracks); `track_quantities(sections, rail)`
+  (`trackQuantities`: the corridor sections' average end areas for the ballast and the sub-ballast, each track's
+  length and its two rails' lengths along the track line (rotated sections give more than the stations' span),
+  sleepers every spacing, their volume and the ballast displaced at the crib); `rail_scene_items(items)`
+  (`railSceneItems`: the C-RAIL-TRAK rails and, with more than one track, the C-RAIL-CNTR centres; items with fewer
+  than two sections skipped). 1 more test (`apps/civilcraft/civil/tests/rail_track.rs`: four trackShape cases (the m
+  default, two tracks with 80 mm cant, three tracks with −60 mm cant on 115RE and a 12 mm pad, the ft default with a
+  152 mm cant) compared whole with the reference JS, five trackQuantities cases (straight, two tracks, moved centres
+  with rotated sections, one section, none) and two railSceneItems cases). Open: rail.js `cantPlan` / `cantAt` (need the
+  alignment's railway transitions `pi.tr` and applied cant `pi.cant`, which the Rust alignment model does not carry
+  yet), the rail-clearance `sweep` / `check` / `clearanceSceneItems` / `otherTrackObstacles`, `rail-checks.js`,
+  `rail-turnouts.js`, `rail-ui.js`.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
