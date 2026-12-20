@@ -4152,6 +4152,11 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Corridor named values and assembly noEnd** (`FP14.civilcraft.73`): `read_assembly` reads `corridor.named` (cleaned,
+  only with regions) and `corridor.noEnd`'s exact L / R sides and stores the project's units; `walk_templates_side`
+  merges `named_at` at the station over the use's own params; `corridor_patch` sections at a named row's `sta0` / `sta1`
+  and the simple lane / shoulder path stops a `noEnd` side at the edge (flat, eps out); the region side `noEnd` fallback
+  uses the edge point; 2 tests (`corridor_named.rs`).
 - **Template binding check and named values** (`FP14.civilcraft.72`): `cc_civil::templates` `binding_check` (the draft's
   binding report: each param's key / kind / value / uses and badkey / dupkey / missing / kind / unused problems in the
   JS order), `clean_named` / `named_value_at` / `named_at` (named values by station: untrusted cleaning, linear ramp,

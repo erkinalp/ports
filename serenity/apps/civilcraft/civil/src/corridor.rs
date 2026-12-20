@@ -33,6 +33,13 @@ pub struct Assembly {
     pub to: Option<f64>,
     /// `corridor.pc` (the super-elevation rates), cleaned
     pub pc: Option<Value>,
+    /// `corridor.named` (0.11 SU.1941): the named values by station, kept only with regions
+    pub named: Vec<Value>,
+    /// `corridor.noEnd` (0.13.2 #2564): a side that stops at the outer edge of the pavement (no daylight)
+    pub no_end_l: bool,
+    pub no_end_r: bool,
+    /// the project's length unit (the `noEnd` edge epsilon: 0.003 m / 0.01 ft)
+    pub units: String,
     /// the project's alignments / profiles / offset alignments for the point-control sources (set by the project)
     pub ctl_env: Option<std::sync::Arc<CtlEnv>>,
 }
@@ -95,6 +102,10 @@ pub fn default_assembly(units: &str) -> Assembly {
             from: None,
             to: None,
             pc: None,
+            named: Vec::new(),
+            no_end_l: false,
+            no_end_r: false,
+            units: "m".into(),
             ctl_env: None,
         }
     } else {
@@ -115,6 +126,10 @@ pub fn default_assembly(units: &str) -> Assembly {
             from: None,
             to: None,
             pc: None,
+            named: Vec::new(),
+            no_end_l: false,
+            no_end_r: false,
+            units: "ft".into(),
             ctl_env: None,
         }
     }
@@ -299,6 +314,19 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
                 }
             }
         }
+        // 0.11 SU.1941: a named value's row ends are sections
+        for n in &a.named {
+            for r in arr(n.get("rows")) {
+                for key in ["sta0", "sta1"] {
+                    if let Some(q) = r.get(key).and_then(Value::as_f64)
+                        && q > from
+                        && q < to
+                    {
+                        add(q, &mut st);
+                    }
+                }
+            }
+        }
     }
     let sp = match &a.sup {
         Some(sup) if sup.on => Some(super_plan(alignment, Some(sup), a.lane_slope, a.lane)),
@@ -325,7 +353,7 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
     let log = std::cell::RefCell::new(Vec::<crate::point_controls::LogEntry>::new());
     let mut sections: Vec<Section> = Vec::new();
     let mut off = 0usize;
-    let eps = 0.01f64;
+    let eps = if a.units == "m" { 0.003 } else { 0.01 };
     for &sta in &stations {
         let Some(p) = alignment.point_at(sta) else { continue };
         let Some(z0) = profile.elevation_at(sta) else { continue };
@@ -369,12 +397,19 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
             let ss = if ls > a.shoulder_slope { ls } else { a.shoulder_slope }; // the low side's shoulder no flatter than its lane
             let eop = CP { x: p.x + ux * a.lane, y: p.y + uy * a.lane, z: z0 - a.lane * ls, kind: None, code: None };
             let sh = CP { x: eop.x + ux * a.shoulder, y: eop.y + uy * a.shoulder, z: eop.z - a.shoulder * ss, kind: None, code: None };
-            let r = cast_slope(surface, crate::geo::p2(sh.x, sh.y), ux, uy, sh.z, a.cut, a.fill, 1.0, max(0.1, step / 20.0), far);
-            if r.kind == "off" {
-                off += 1;
-            }
+            let no_end = if k == 0 { a.no_end_l } else { a.no_end_r };
+            // 0.13.2 #2564: no end condition = the side stops at the outer edge of the pavement
+            let dl = if no_end {
+                CP { x: sh.x + ux * eps, y: sh.y + uy * eps, z: sh.z, kind: Some("flat"), code: None }
+            } else {
+                let r = cast_slope(surface, crate::geo::p2(sh.x, sh.y), ux, uy, sh.z, a.cut, a.fill, 1.0, max(0.1, step / 20.0), far);
+                if r.kind == "off" {
+                    off += 1;
+                }
+                CP { x: r.x, y: r.y, z: r.z, kind: Some(r.kind), code: None }
+            };
             if let Some(side) = sides.get_mut(k) {
-                *side = vec![cl, eop, sh, CP { x: r.x, y: r.y, z: r.z, kind: Some(r.kind), code: None }];
+                *side = vec![cl, eop, sh, dl];
             }
         }
         let [l, r] = sides;
@@ -484,6 +519,14 @@ pub fn corridor_patch(surface: &Surface, alignment: Option<&Alignment>, profile:
 pub fn read_assembly(v: &Value, units: &str) -> Assembly {
     let d = default_assembly(units);
     let n = |k: &str, dv: f64| v.get(k).map_or(dv, |x| crate::js::numf(Some(x)));
+    let ids: Vec<String> = read_templates(v.get("templates"), units).keys().cloned().collect();
+    let regions = crate::templates::clean_regions(v.get("regions"), &ids).map(|r| arr(Some(&r)).to_vec()).unwrap_or_default();
+    let named = if regions.is_empty() {
+        Vec::new()
+    } else {
+        crate::templates::clean_named(v.get("named")).map(|x| arr(Some(&x)).to_vec()).unwrap_or_default()
+    };
+    let no_end = v.get("noEnd").filter(|x| x.is_object());
     Assembly {
         lane: n("lane", d.lane),
         lane_slope: n("laneSlope", d.lane_slope),
@@ -495,15 +538,16 @@ pub fn read_assembly(v: &Value, units: &str) -> Assembly {
         on: v.get("on").and_then(Value::as_bool),
         sup: v.get("super").filter(|s| s.is_object()).map(crate::superelev::read_super),
         templates: read_templates(v.get("templates"), units),
-        regions: {
-            let ids: Vec<String> = read_templates(v.get("templates"), units).keys().cloned().collect();
-            crate::templates::clean_regions(v.get("regions"), &ids).map(|r| arr(Some(&r)).to_vec()).unwrap_or_default()
-        },
+        regions,
         station_step: v.get("stationStep").and_then(Value::as_f64).filter(|x| *x > 0.0),
         extra_stations: arr(v.get("extraStations")).iter().filter_map(Value::as_f64).filter(|x| x.is_finite()).collect(),
         from: v.get("from").and_then(Value::as_f64).filter(|x| x.is_finite()),
         to: v.get("to").and_then(Value::as_f64).filter(|x| x.is_finite()),
         pc: crate::point_controls::clean_pc(v.get("pc")),
+        named,
+        no_end_l: no_end.and_then(|x| x.get("L")) == Some(&Value::Bool(true)),
+        no_end_r: no_end.and_then(|x| x.get("R")) == Some(&Value::Bool(true)),
+        units: d.units,
         ctl_env: None,
     }
 }
@@ -597,7 +641,20 @@ fn walk_templates_side(
             }
             continue;
         };
-        let params = u.get("params").cloned().unwrap_or(Value::Null);
+        // 0.11 SU.1941: the corridor's named values at this station win over the use's fixed params
+        let named = (!a.named.is_empty()).then(|| crate::templates::named_at(&a.named, sta));
+        let params = match &named {
+            Some(nm) => {
+                let mut m = u.get("params").and_then(Value::as_object).cloned().unwrap_or_default();
+                if let Some(no) = nm.as_object() {
+                    for (k, v) in no {
+                        m.insert(k.clone(), v.clone());
+                    }
+                }
+                Value::Object(m)
+            }
+            None => u.get("params").cloned().unwrap_or(Value::Null),
+        };
         let origin = (base_o, base_z);
         let mut cast_out = (0.0, 0.0, String::new());
         let cast_fn = |bo: f64, bz: f64, cut: f64, fill: f64| -> (f64, f64, String) {
@@ -737,7 +794,7 @@ fn walk_templates_side(
         None => {
             let sh0 = det.last().cloned().unwrap_or_else(|| cl.clone());
             if side_def.get("noEnd") == Some(&Value::Bool(true)) {
-                let d = CP { x: sh0.x, y: sh0.y, z: sh0.z, kind: Some("off"), code: Some("DL".into()) };
+                let d = CP { x: sh0.x + ux * eps, y: sh0.y + uy * eps, z: sh0.z, kind: Some("flat"), code: Some("DL".into()) };
                 det.push(d.clone());
                 d
             } else {

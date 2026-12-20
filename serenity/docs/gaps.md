@@ -3411,6 +3411,21 @@ baseline is listed here.
   corridor's `named` table in the project (`cleanCorridor` keeps it only with regions), `namedAt` in the template sweep
   (`walkTemplates` merges named values over the use's own params), the assembly-level `noEnd` (currently only the
   regions' side `noEnd` is read).
+- **Corridor named values and assembly noEnd (FP14.civilcraft.73).** `cc_civil::corridor` now wires the `.72` model:
+  `Assembly` carries `named`, `no_end_l` / `no_end_r` and the project's `units`; `read_assembly` keeps `clean_named`
+  only when the cleaned regions exist (the JS `if (nv && rg)`), reads `noEnd` only for exact `true` sides and takes the
+  units from `default_assembly`; `walk_templates_side` merges `named_at(&a.named, sta)` over the use's own params
+  (named wins, as `walkTemplates` spreads `{ ...(u.params || {}), ...named }`); `corridor_patch` adds every named row's
+  `sta0` / `sta1` inside the range as stations when templates are on; the simple lane / shoulder path stops a `noEnd`
+  side at the edge (`edgeEnd`: last point + outward × eps, same z, kind `flat`, eps 0.003 m / 0.01 ft) while the other
+  side still casts its daylight; the region side `noEnd` fallback in `walk_templates_side` now uses that same edge point
+  with kind `flat` and the unit epsilon (it was the last point with kind `off` at a fixed 0.01); 2 tests
+  (`apps/civilcraft/civil/tests/corridor_named.rs` — the named table moving the EOP at 100 / 300 / 400 / 800 on both
+  sides and both sides' sections at 200 / 400, the table kept in the state and the regrade after a change; the
+  assembly's named cleaning with and without regions, the exact-true noEnd sides, the ft units, and the simple path's
+  left edge DL flat at eps with the right daylight still cast). Open: the custom parts path (`A.parts` / `presets`) and
+  its `noEnd`, the openings / ties recast that also consults `noEnd`, and the WL.25 corridor targets (`A.targets` /
+  `hit`) remain unported.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
