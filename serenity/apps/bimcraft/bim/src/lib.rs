@@ -31,6 +31,7 @@
 
 pub mod api;
 pub mod appraisal;
+pub mod arch_floor_falls;
 pub mod arch_floor_outline;
 pub mod arch_guides;
 pub mod arch_planting;
