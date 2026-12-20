@@ -4,6 +4,21 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 139
+
+- `FP14.modelcraft.139`: **IES photometric files** (0.7 RN.3; RENDER-SPEC § 5.2): `cc_m3d::pt_ies` ports
+  `render/pt-ies.js` — `IesError` (`code` + `message`), `MAX_ANGLES`, `MAX_VALUES`, `MAX_TEXT`, `read_ies` (header
+  formats LM-63-1986/1991/1995/2002 and IESNA91; keywords capped at 200 keys with 500-character values and space
+  joining; TILT=NONE or TILT=INCLUDE with an angle count and two lists, any other TILT refused; the ten header
+  numbers and three skipped; integer angle counts capped; type C only; vertical and horizontal angles strictly
+  increasing and in range; candela scaled by the multiplier, floored at 0; flux > 0), `candela_at` (vertical range →
+  0; rotational, quadrant, bilateral and full-set horizontal symmetry; bilinear), `profile_grid` (nTheta × nPhi
+  f32 multiplier, candela · 4π / flux) and `grid_lookup` (acos → θ, φ wraps, bilinear). Canonical-JSON JS-oracle
+  test `pt_ies` (five synthetic LM-63 files including TILT=INCLUDE with keywords, sixteen refused files with codes
+  and messages, `candela_at` on four files, `profile_grid` checksums at 64×32 and 16×8, `grid_lookup` cases).
+  Passing. Open: `pt-bsdf`, `pt-lights`, `pt-sky`, `pt-camera`, `pt-mix`, `pt-volume`, `pt-caustic`, `pt-pack`,
+  `pt-output`, `pt-ref`, `pt-wgsl` and the rest.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 138
 
 - `FP14.modelcraft.138`: **Path-tracing scattering, blue noise and albedo tables** (0.7 RN.2): three modules join
