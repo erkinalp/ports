@@ -67,6 +67,7 @@ pub mod digest;
 pub mod display_units;
 pub mod doc_docx;
 pub mod doc_issue_fields;
+pub mod doc_issue_history;
 pub mod doc_keynotes;
 pub mod doc_permit_package;
 pub mod doc_query;
