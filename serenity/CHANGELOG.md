@@ -4,6 +4,18 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 121
+
+- `FP14.modelcraft.121`: **Mesh selection** (0.7 MD.2): `cc_m3d::mesh_select` ports `mesh/select.js` — `MODES`,
+  `MeshSelection` keeping the three Uint8Array selections beside the mesh (`fit`, `clear`, `all`, `invert`, `set_mode`,
+  `flush_from`, `flush`), `pick_vert`/`pick_edge` (twin synced)/`pick_face` with set/add/remove/toggle, `verts`/`edges`/
+  `faces`/`counts`/`empty`, `linked` and `linked_from` (with a stop predicate), `grow`/`shrink`, `loop_edges`/
+  `next_loop`/`next_border`/`ring_edges`/`loop_edge`/`ring_edge`/`face_loop`, `pick_edges`, `by_angle`,
+  `faces_touch_sel` and `sharp`. `cc_m3d::mesh_ws` gains `vert_flag` for the hidden-vertex rule. JS-oracle test
+  `mesh_select` (selection states across every operation, hidden face, setMode chain, grow/shrink, linked, cube loops
+  and rings, grid borders, face loops, byAngle and sharp). Passing. Open: picker/camera/lasso, UV, mesh curves, divide,
+  shading, remesh, inflate, bake-maps, the mesh tools.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 120
 
 - `FP14.modelcraft.120`: **Mesh paint and sculpt** (0.14 MW.140, 0.7 MD.7): `cc_m3d::mesh_sculpt` ports
