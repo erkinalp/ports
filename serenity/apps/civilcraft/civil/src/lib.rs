@@ -37,6 +37,7 @@ pub mod clip;
 pub mod contour_smooth;
 pub mod corridor;
 pub mod corridor_objects;
+pub mod corridor_parts;
 pub mod delaunator;
 pub mod desckeys;
 pub mod drive;

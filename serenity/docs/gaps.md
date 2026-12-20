@@ -3426,6 +3426,21 @@ baseline is listed here.
   left edge DL flat at eps with the right daylight still cast). Open: the custom parts path (`A.parts` / `presets`) and
   its `noEnd`, the openings / ties recast that also consults `noEnd`, and the WL.25 corridor targets (`A.targets` /
   `hit`) remain unported.
+- **Corridor parts and targets model (FP14.civilcraft.74).** New `cc_civil::corridor_parts` ports corridor.js's parts
+  layer: `PART_TYPES`, `MAX_PARTS` 12, `part_code`, `COURSE_KINDS`, `MAX_LAYERS` 8, `TARGET_SIDES` / `TARGET_WHAT` /
+  `TARGET_PARTS`, `CORRIDOR_LINES`, `MAX_TARGETS` 8; `default_part` (lane / shoulder / gutter / curb / strip / walk /
+  daylight defaults in ft and m), `preset_parts` (urban: lane, lane, gutter, curb, strip, walk, daylight; rural: lane,
+  shoulder, daylight), `clean_layers` (thickness > 0 and ≤ 5 m / 16 ft, names cut to 60, unknown kinds `other`),
+  `default_layer`, `clean_parts` (untrusted list: known types only, finite numbers within limits else the type's
+  default, one daylight moved last, the 12 cap, null when not a list), `clean_sides` (`{L, R}` or null), `nc_of` (the
+  first lane's slope on L then R, else the assembly's lane slope), `lane_run_width` (the lane run from the centreline,
+  the widest side), `clean_targets` (one target per side / kind / point, a feature `f<n>`, a corridor `a<n>` with a
+  known line, an alignment `a<n>` or an offset `oa<n>`), `section_hit` (the first ray crossing of a 3D polyline at
+  t > 0, z interpolated along the crossed segment); 2 node-oracle tests (`apps/civilcraft/civil/tests/corridor_parts.rs`
+  — the presets and untrusted cleaner of test-civilcraft-assembly.mjs and the layers of test-civilcraft-ifc.mjs, plus
+  the defaults, `ncOf`, `laneRunWidth`, targets and `sectionHit`). Open: the parts path in `corridorPatch`
+  (`A.parts` / `presetParts('rural')` fallback, `walkSide`), the WL.25 targets there (`A.targets`, `tgOf` / `hitOf`,
+  `info.targets`), and the openings / ties recast.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

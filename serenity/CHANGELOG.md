@@ -4152,6 +4152,11 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Corridor parts and targets model** (`FP14.civilcraft.74`): new `cc_civil::corridor_parts` — `default_part`,
+  `preset_parts` (urban / rural, ft / m), `clean_layers` / `default_layer` (pavement courses), `clean_parts` /
+  `clean_sides` (the untrusted side parts, one daylight last, 12 cap), `nc_of`, `lane_run_width`, `clean_targets`
+  (one per side / kind / point, feature / corridor line / alignment / offset), `section_hit` (the ray crossing of a 3D
+  polyline); 2 node-oracle tests (`corridor_parts.rs`).
 - **Corridor named values and assembly noEnd** (`FP14.civilcraft.73`): `read_assembly` reads `corridor.named` (cleaned,
   only with regions) and `corridor.noEnd`'s exact L / R sides and stores the project's units; `walk_templates_side`
   merges `named_at` at the station over the use's own params; `corridor_patch` sections at a named row's `sta0` / `sta1`
