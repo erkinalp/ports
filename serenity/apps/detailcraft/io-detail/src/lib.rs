@@ -27,4 +27,5 @@ pub mod ifc_import;
 pub mod ifc_out;
 pub mod nc1;
 pub mod num;
+pub mod read_rebar;
 pub mod script;

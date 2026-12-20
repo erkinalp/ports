@@ -2486,6 +2486,20 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   mesh layer and edge bars, wall, one loose bar; items/loose/schedule/mesh/settings/labels compared whole with the
   Map-valued `byElement`/`byId`/`labels` converted in the oracle, 23 schedule rows ending in the loose `4X1`, and a
   state without `rc`). Open: the model/file and command wiring of `rc`, readRebar IFC, RC sheets/UI.
+- **D126, IFC rebar reader (FP14.detailcraft.126).** `cc_io_detail::read_rebar::read_rebar(f, to_mm)` ports `readRebar` of
+  `rc/loose.js` over the `ifc-import.js` acc: `IfcReinforcingBar` whose body is `IfcSweptDiskSolid` or
+  `IfcSweptDiskSolidPolygonal` (directly or through `IfcMappedItem` + `IfcCartesianTransformationOperator3D`) with
+  `IfcLocalPlacement` chains, `IfcAxis2Placement3D` frames, `IfcPolyline`, `IfcIndexedPolyCurve` (line and arc
+  segments; arcs as the tangent-intersection vertex from `arcVertex`, radius kept; the polygonal `FilletRadius` wins),
+  `IfcCompositeCurve` (polylines + `IfcTrimmedCurve` of an `IfcCircle` with `SenseAgreement`), nominal diameter or
+  2×radius, tag (20 char) and name (60 char), `BarLength` as the file length, hosts from `IfcRelAggregates` /
+  `IfcRelNests` (ifc Project/Site/Building/BuildingStorey/Space hosts skipped), the hosts map by guid, and the skipped
+  reasons in first-seen order (`curve`, `trim-params`, `half-circle`, `no-shape`, `not-swept-disk`, `far`). 1 node-oracle
+  test on `apps/detailcraft/io-detail/tests/data/read_rebar_oracle.json` with a fake ifc-import acc in Node over the same
+  entities as the STEP fixture in the test (4 bars: straight with host and file length 500, indexed polycurve with an
+  arc (rc 500 from the arc, overridden by the polygonal fillet radius 20), composite hook (rc 20), mapped sweep moved
+  1 m; skipped curve/not-swept-disk/no-shape/far; the hosts map with Beam H1). Open: feeding the bars into the model in
+  `ifc_import.rs` (`rc` definitions, loose bars, regenerated count), `rc` model/file + command wiring.
 - **D121, RC bodies and anchors (FP14.detailcraft.120).** `cc_detail::rc::elements::body_of` ports `bodyOf` (the beam
   box from its frame, the column box from its rotated frame, the slab/wall panel box with the openings in panel
   coordinates) and `cc_detail::rc_detail::rc_anchor` ports `rcAnchor` (a loose bar's middle point; the centre of an
