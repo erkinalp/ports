@@ -2316,6 +2316,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   `designTables(result, t)` of `frame-design.js`: assumptions, summary, clauses, service deflections and per-member
   governing check rows with the demand/capacity formatter. 1 node-oracle test on synthetic results. Open: DesignChecks
   UI wiring.
+- **D94, units table (FP14.detailcraft.93).** `cc_detail::unit_table` ports `unit-table.js` with the table kept as
+  `unit_table.json` generated from the JS `UNITS`: conversion/exact factors, marks and case rules, `read_number` mixed
+  fractions, `parse`/`parse_to` (ft-in, DMS, slope, bare-unit, error codes), `format` (ft-in, DMS, H:V, rise:run, marks),
+  `unit_name`, `by_insunits`/`insunits_of` and angle/slope helpers. 1 node-oracle test. Open: `unit-prefs.js`, `unit-settings.js` and UI wiring.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
