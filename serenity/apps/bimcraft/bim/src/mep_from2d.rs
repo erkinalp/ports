@@ -1636,14 +1636,7 @@ mod tests {
             ("diffuser_round", 2000.0, 4200.0, 2700.0, 0.0, "diffuser_round")
         );
         // the round duct's 200 took the diffuser's neck (the map's own would be 240)
-        assert!(
-            maps_eq(
-                &e2.values,
-                &json!({"diameter": 400, "neck": 200, "system": "supply"})
-            ),
-            "{:?}",
-            e2.values
-        );
+        assert!(maps_eq(&e2.values, &json!({"diameter": 400, "neck": 200, "system": "supply"})), "{:?}", e2.values);
         assert_eq!(plan.runs.len(), 4);
         // P1: the manifold's flow-3 port to the radiator's flow port: the jog to the ports, the drawing, the port at the end
         let r0 = &plan.runs[0];
