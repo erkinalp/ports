@@ -4495,6 +4495,13 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Print-plate orientation and plate core** (FP14.partcraft.110): new `cc_part::asm_print_plate` ports the pure core of
+  `asm-print-plate.js` — `downRot` (the shortest turn taking a face normal to −Z, the Z-up turn and the quarter turns),
+  `suggestDown` (flat-face normals clustered on a 1° grid by normal and offset, the largest supporting face, else the
+  thinnest bounding-box side, with `mw62.reason.flat` / `.box`), `orientMesh` (Z up, lowest point at Z 0, f32
+  positions as the JS Float32Array), `boxOf`, `layPlates` (shelf packing on plates, biggest depth first, turned items,
+  `tooBig`) and `meshVolumeOf` (signed tetrahedra); checked against the JS under Node by
+  `tests/asm_print_plate_oracle.mjs` (5 hashes); 1 test.
 - **Emboss and gear features** (FP14.partcraft.109): new `cc_part::emboss` ports `emboss.js` (`EMBOSS_MODES`,
   `EMBOSS_METHODS`, `EMBOSS_WAYS`, `HEX_COLOUR` / `hex_colour`, `emboss_problem`, `read_emboss`, `inlays_of` for Flush
   inlays, `uses_emboss`, `ref_axes`, `wrap_map` with cylinder / cone `at` / `normal` / `angle_of`, `up_flip`, `place_of`,

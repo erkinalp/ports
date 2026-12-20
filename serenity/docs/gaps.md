@@ -3950,7 +3950,17 @@ baseline is listed here.
   atomic); `part::read_part` reads `mate` and `stdPart` (ORS4.16) and `refpics` / `refpicData` (MW.206); checked against
   the JS under Node by `tests/asm_part_mate_refpic_oracle.mjs` (11 FNV-1a hashes: consts, mate 31 raw, std 27,
   planeFrame 9, cleanPics 10, refFileHelpers, refFileRead 8 cases, take, partMate 6 files, partRefpics 4, partCombined);
-  1 test; 188 cc-part tests. Open:
+  1 test; 188 cc-part tests. FP14.partcraft.110: `cc_part::asm_print_plate` ports the pure core of `asm-print-plate.js` —
+  `down_rot` (norm, the identity / half-turn / shortest turn about n × −Z with the skew matrix, rotZ quarter turns
+  including negative and > 4 turns), `suggest_down` (triangle normals and areas clustered by rounded 60 × normal and
+  offset within max(diag·1e-4, 1e-5), cosine ≥ cos 1°, clusters by area then supporting plane extent, best height,
+  fallback directions [0,−1,0] … [1,0,0], `mw62.reason.flat` / `.box`), `orient_mesh` (rotZ(extraTurns) × rot, shifted
+  to zero, f32 positions), `box_of`, `lay_plates` (W / D less the edges, fits / turned, count | 0 at least 1, sort by d,
+  w, id, copy, shelves with EPS 1e-9, gap between items, new shelves and plates, `tooBig`) and `mesh_volume_of`; checked
+  against the JS under Node by `tests/asm_print_plate_oracle.mjs` (5 FNV-1a hashes: downRot 56 cases, suggestDown 7
+  meshes, orientMesh 5 cases + boxes, layPlates 7 cases, volume 6 meshes); 1 test; 191 cc-part tests. Open:
+  `printParts`, `plate3mf`, `partsZip` and `readPrint` (readPrint is already in `asm_print`), the packing window.
+  Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

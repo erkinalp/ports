@@ -60,6 +60,7 @@ pub mod asm_path;
 pub mod asm_pattern;
 pub mod asm_place;
 pub mod asm_print;
+pub mod asm_print_plate;
 pub mod asm_rest;
 pub mod asm_simplify;
 pub mod asm_slow;
