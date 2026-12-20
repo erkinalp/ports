@@ -393,12 +393,24 @@ pub fn plan_line_set(a: &PlanEq, b: &PlanEq, free: Option<&std::collections::BTr
 mod tests {
     use super::*;
 
+    /// The line-set table is one table in force for the whole process (the JS module's LINE_SET): the two tests that
+    /// set a table of their own and read it take turns, and a table set by a test is put back even when it panics, so
+    /// no other test running in parallel ever sees it.
+    static TABLE_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    struct TableGuard;
+    impl Drop for TableGuard {
+        fn drop(&mut self) {
+            let _ = set_line_set_table(None);
+        }
+    }
+
     fn raw(up_to: &str, liquid: &str, gas: &str) -> LineSetRaw {
         LineSetRaw { up_to: up_to.to_string(), liquid: liquid.to_string(), gas: gas.to_string() }
     }
 
     #[test]
     fn hvac_line_sets_capacities_ods_and_route_between_as_the_js() {
+        let _turn = TABLE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         // the default table and its lookup by capacity
         assert_eq!(line_set_table().len(), 9);
         let r = line_set_for(2.8, None);
@@ -454,6 +466,7 @@ mod tests {
 
         // setLineSetTable: a new table in force, a bad one refused leaving it as it was, null back to the default
         let set = set_line_set_table(Some(&[raw("5", "1/4", "3/8"), raw("20", "3/8", "5/8")])).unwrap();
+        let _restore = TableGuard;
         assert_eq!(set.len(), 2);
         assert_eq!(line_set_table().len(), 2);
         let r = line_set_for(10.0, None);
@@ -521,6 +534,7 @@ mod tests {
 
     #[test]
     fn line_set_plan_as_the_js() {
+        let _turn = TABLE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         // an outdoor unit (7.1 kW) at the origin and a wall unit (3.5 kW) 2 m along +x, both facing +x
         let a = eq("1", "G1", "split-outdoor", [0.0, 0.0, 0.0], 0.0, &[("capacity", serde_json::json!("7.1"))]);
         let b = eq("2", "G2", "split-wall", [2000.0, 0.0, 0.0], 0.0, &[]);
