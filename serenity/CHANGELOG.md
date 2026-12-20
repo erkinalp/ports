@@ -4287,6 +4287,8 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 221 passed (1 new).
 - **Ready looks, colour schemes and view looks** (FP14.bimcraft.229): `cc_bim::doc_view_looks` (kindOf, lookBy white/pastel × light/dark, scheme read/apply, fill, faces far-to-near, resolver; view keys, cleanSpec, CadCraft_ViewLooks pset read/save/copy).
   Tests: `cc_bim --lib` 223 passed (2 new).
+- **Linked models and link looks** (FP14.bimcraft.230): `cc_bim::model_links` (cleanTable/cleanLook/lookFor/isAsIs/kindOfClass/paleMix/penOf, `CadCraft_LinkLooks` per-view looks, readLinks/addLink/changeLink/removeLink, mapMatrix/pairsMatrix/sceneAdjust/fileOfScene).
+  Tests: `cc_bim --lib` 225 passed (2 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
 - **Best-route dialog model** (`FP14.civilcraft.70`): ui_state / ui_points / ui_options / ui_run (status, summary, points,

@@ -127,6 +127,7 @@ pub mod mep_structure;
 pub mod mep_systems;
 pub mod mep_write;
 pub mod model;
+pub mod model_links;
 pub mod number_rules;
 pub mod number_rules_model;
 pub mod pipe_specs;
