@@ -3689,7 +3689,7 @@ baseline is listed here.
   touchOff, controllers marlin / smoothie / plain sMax fallback, startLines / endLines, rotary roller / chuck); layers
   (500, named unique), origin, starts, tabAt, order, place and register. Wired into `read_assembly` (`laser` read when its
   layers are non-empty, out of the verbatim list; the part reader's `laser` is not wired yet). Open in that module:
-  `jobFor`, `rotaryScale`, `layerOps`, `setLayerOps`, the rest of laser-controllers / laser-plan / laser-gcode. Checked
+  the rest of laser-controllers / laser-plan / laser-gcode / laser-image. Checked
   against the JS under Node by `tests/asm_laser_oracle.mjs` (7 FNV-1a hashes: consts, newLayer, defaultMachine, basic,
   machine 15 cases, layers 22 cases, extras 12 cases); `read_assembly` test extended; 1 test; 162 cc-part tests. FP14.partcraft.83:
   the part reader (`part::read_part`) now reads `codeTemplates` through `code_template::read_templates` (after material,
@@ -3698,7 +3698,16 @@ baseline is listed here.
   blocks). Other `part.js` file blocks still not read by `part::read_part` (`props`, `mate`, `stdPart`, `codePart`,
   `addonBodies` / `addonData`, `refpics`, `fileColours`, `exportVisibleOnly`, `folders`, `expects`, `link`, `stock`); the
   relative read order of the existing optional keys also still differs in places from `part.js`. 1 test; 163 cc-part
-  tests. Open:
+  tests. FP14.partcraft.84: `cc_part::laser` now covers the rest of `laser-model.js` — `job_for` (`jobFor`), `s_value`
+  (`sValue`, with the controller forms' `sRange`: smoothie's thousandths, the machine's own `sMax` else), `rotary_scale`
+  (`rotaryScale`, JS number coercion for diameters), `rotary_circumference`, `layer_ops` / `set_layer_ops`,
+  `burn_order` (`burnOrder`: listed order first, then each layer's earliest mode rank and the drawing order, NaN order
+  differences falling through), `move_in_order`, `settings_of`, `paste_settings` (SHARED / LINES keys, mixed modes,
+  `noOps`, a picture layer's own mask removed), `sent_state`, `turn_all_off`, `put_back` (memory only when an off layer
+  is in it; else cut layers unless `keepOff`) and `only_this` (the earlier layers remembered; an off target restored or
+  made a cut layer). Checked against the JS under Node by `tests/asm_laser_rest_oracle.mjs` (10 FNV-1a hashes: jobFor,
+  sValue 9, rotary 10, ops 3, order 10, settings 4, paste 8, sent 4, allOff 9, onlyThis 11); 1 test; 164 cc-part tests.
+  Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

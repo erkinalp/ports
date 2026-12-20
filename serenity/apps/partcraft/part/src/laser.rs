@@ -6,7 +6,7 @@
 use crate::js;
 use crate::jv;
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 pub const FORMAT: &str = "cadcraft-laser";
 pub const VERSION: usize = 1;
@@ -566,6 +566,365 @@ pub fn clean_job(obj: Option<&Value>) -> Value {
     out
 }
 
+// ---------------------------------------------------------------- the rest of laser-model.js
+
+fn s_range(machine: &Value) -> f64 {
+    let ctrl = machine.get("controller").and_then(Value::as_str).filter(|c| ["grbl", "marlin", "smoothie", "plain"].contains(c));
+    match ctrl.unwrap_or("grbl") {
+        "smoothie" => 1000.0,
+        _ => machine.get("sMax").and_then(Value::as_f64).unwrap_or(f64::NAN),
+    }
+}
+
+/// `sValue(machine, percent)`.
+pub fn s_value(machine: &Value, percent: f64) -> f64 {
+    let r = s_range(machine);
+    js::max(0.0, js::min(r, js::round(r * percent / 100.0)))
+}
+
+/// `rotaryScale(machine)`.
+pub fn rotary_scale(machine: &Value) -> f64 {
+    let Some(r) = machine.get("rotary").filter(|r| jv::truthy(Some(r))) else { return 1.0 };
+    let d = if r.get("kind").and_then(Value::as_str) == Some("chuck") { r.get("objectDia") } else { r.get("rollerDia") };
+    let d = num_any(d);
+    if d > 0.0 { num_any(r.get("mmPerTurn")) / (std::f64::consts::PI * d) } else { 1.0 }
+}
+
+/// `rotaryCircumference(machine)`.
+pub fn rotary_circumference(machine: &Value) -> f64 {
+    let Some(r) = machine.get("rotary").filter(|r| jv::truthy(Some(r))) else { return 0.0 };
+    let d = r.get("objectDia");
+    let n = num_any(d);
+    if d.is_some() && n > 0.0 { std::f64::consts::PI * n } else { 0.0 }
+}
+
+/// `jobFor(job, names)`: the job with an entry for every name (new ones `off`), keeping the order of `names`; settings of
+/// layers that are gone are kept.
+pub fn job_for(job: &Value, names: &[Value]) -> Value {
+    let layers = jv::arr(job.get("layers"));
+    let mut out: Vec<Value> = Vec::new();
+    for n in names {
+        let found = layers.iter().rev().find(|l| l.get("name") == Some(n));
+        match found {
+            Some(l) => out.push(l.clone()),
+            None => out.push(new_layer(n, "off")),
+        }
+    }
+    for l in layers {
+        if !names.iter().any(|n| l.get("name") == Some(n)) {
+            out.push(l.clone());
+        }
+    }
+    let mut res = job.clone();
+    jv::set(&mut res, "layers", Value::Array(out));
+    res
+}
+
+/// `layerOps(layer)`: every operation, main first.
+pub fn layer_ops(layer: &Value) -> Vec<Value> {
+    let mut main = jv::Obj::new();
+    if let Some(o) = layer.as_object() {
+        for (k, v) in o {
+            if k != "name" && k != "more" && k != "together" {
+                main.insert(k.clone(), v.clone());
+            }
+        }
+    }
+    let mut out = vec![Value::Object(main)];
+    if let Some(more) = layer.get("more").and_then(Value::as_array) {
+        out.extend(more.iter().cloned());
+    }
+    out
+}
+
+/// `setLayerOps(layer, ops)`: the first operation becomes the layer's own settings; name and `together` stay.
+pub fn set_layer_ops(layer: &Value, ops: &[Value]) -> Value {
+    let mut out = jv::obj(vec![("name", layer.get("name").cloned().unwrap_or(Value::Null))]);
+    if let Some(first) = ops.first().and_then(Value::as_object) {
+        for (k, v) in first {
+            jv::set(&mut out, k, v.clone());
+        }
+    }
+    if ops.len() > 1 {
+        jv::set(&mut out, "more", Value::Array(ops[1..].to_vec()));
+        if jv::truthy(layer.get("together")) {
+            jv::set(&mut out, "together", true.into());
+        }
+    }
+    out
+}
+
+fn order_rank(mode: &str) -> f64 {
+    match mode {
+        "image" => 1.0,
+        "fill" | "offsetfill" => 2.0,
+        "engrave" => 3.0,
+        "score" => 4.0,
+        "cut" => 5.0,
+        "off" => 99.0,
+        _ => f64::NAN,
+    }
+}
+
+fn rank_of(layer: &Value) -> f64 {
+    let mut mn = f64::INFINITY;
+    for op in layer_ops(layer) {
+        let r = order_rank(op.get("mode").and_then(Value::as_str).unwrap_or(""));
+        if r.is_nan() {
+            return f64::NAN;
+        }
+        if r < mn {
+            mn = r;
+        }
+    }
+    mn
+}
+
+fn cmp_diff(a: f64, b: f64) -> Option<std::cmp::Ordering> {
+    let d = a - b;
+    if d == 0.0 || d.is_nan() {
+        None
+    } else if d < 0.0 {
+        Some(std::cmp::Ordering::Less)
+    } else {
+        Some(std::cmp::Ordering::Greater)
+    }
+}
+
+/// `burnOrder(job)`: the layers that are sent, in the order they burn.
+pub fn burn_order(job: &Value) -> Vec<Value> {
+    let mut at: HashMap<String, usize> = HashMap::new();
+    if let Some(order) = job.get("order").and_then(Value::as_array) {
+        for (i, n) in order.iter().enumerate() {
+            if let Some(s) = n.as_str() {
+                at.insert(s.to_string(), i);
+            }
+        }
+    }
+    let layers = jv::arr(job.get("layers"));
+    let mut entries: Vec<(Value, usize, f64, f64)> = Vec::new();
+    for (i, l) in layers.iter().enumerate() {
+        if matches!(l.get("mode"), Some(Value::String(m)) if m == "off") {
+            continue;
+        }
+        let s = l.get("name").and_then(Value::as_str).and_then(|n| at.get(n)).map(|i| *i as f64).unwrap_or(f64::INFINITY);
+        entries.push((l.clone(), i, s, rank_of(l)));
+    }
+    entries.sort_by(|a, b| cmp_diff(a.2, b.2).or_else(|| cmp_diff(a.3, b.3)).unwrap_or_else(|| a.1.cmp(&b.1)));
+    entries.into_iter().map(|(l, _, _, _)| l.get("name").cloned().unwrap_or(Value::Null)).collect()
+}
+
+/// `moveInOrder(job, shown, name, to)`: move a layer to place `to` of the shown order → the new `job.order`.
+pub fn move_in_order(job: &Value, shown: &[Value], name: &Value, to: f64) -> Vec<Value> {
+    let mut next: Vec<Value> = shown.iter().filter(|n| *n != name).cloned().collect();
+    let at = js::max(0.0, js::min(next.len() as f64, to)) as usize;
+    next.insert(std::cmp::min(at, next.len()), name.clone());
+    if let Some(order) = job.get("order").and_then(Value::as_array) {
+        for (i, n) in order.iter().enumerate() {
+            if !next.iter().any(|x| x == n) {
+                let at = std::cmp::min(i, next.len());
+                next.insert(at, n.clone());
+            }
+        }
+    }
+    next
+}
+
+/// `settingsOf(layer)`: everything but the name, a plain copy; null for a layer that is not sent.
+pub fn settings_of(layer: &Value) -> Value {
+    if !jv::truthy(Some(layer)) || layer.get("mode").and_then(Value::as_str) == Some("off") {
+        return Value::Null;
+    }
+    let mut out = jv::Obj::new();
+    if let Some(o) = layer.as_object() {
+        for (k, v) in o {
+            if k != "name" {
+                out.insert(k.clone(), v.clone());
+            }
+        }
+    }
+    Value::Object(out)
+}
+
+const SHARED_KEYS: [&str; 5] = ["power", "speed", "passes", "zOffset", "zStep"];
+const LINE_KEYS: [&str; 4] = ["interval", "angle", "overscan", "bidirectional"];
+
+/// `pasteSettings(job, copy, names)`: put a copy's settings on the named layers.
+pub fn paste_settings(job: &mut Value, copy: Option<&Value>, names: &[Value]) -> Value {
+    let mut done: Vec<Value> = Vec::new();
+    let mut off: Vec<Value> = Vec::new();
+    let mut no_ops: Vec<Value> = Vec::new();
+    if !copy.is_some_and(|c| jv::truthy(Some(c))) {
+        return jv::obj(vec![("done", Value::Array(done)), ("off", Value::Array(off)), ("noOps", Value::Array(no_ops))]);
+    }
+    let copy = copy.unwrap_or(&Value::Null);
+    let cmode = copy.get("mode").and_then(Value::as_str);
+    let layers = jv::arr(job.get("layers"));
+    let mut new_layers: Vec<Value> = Vec::new();
+    for l in layers {
+        if !names.iter().any(|n| l.get("name") == Some(n)) {
+            new_layers.push(l.clone());
+            continue;
+        }
+        let lmode = l.get("mode").and_then(Value::as_str);
+        let lname = l.get("name").cloned().unwrap_or(Value::Null);
+        if lmode == Some("off") {
+            off.push(lname);
+            new_layers.push(l.clone());
+            continue;
+        }
+        done.push(lname.clone());
+        let mut c = copy.clone();
+        if lmode != Some("image") && cmode != Some("image") {
+            let mut out = jv::obj(vec![("name", lname)]);
+            if let Some(co) = c.as_object() {
+                for (k, v) in co {
+                    jv::set(&mut out, k, v.clone());
+                }
+            }
+            new_layers.push(out);
+            continue;
+        }
+        if lmode == Some("image") && jv::truthy(c.get("more")) {
+            no_ops.push(lname.clone());
+        }
+        if lmode == Some("image") && cmode == Some("image") {
+            let mask_matches = c.get("mask").filter(|m| jv::truthy(Some(m))).and_then(|m| m.get("layer")) == l.get("name");
+            if mask_matches {
+                jv::del(&mut c, "mask");
+            }
+            let mut out = jv::obj(vec![("name", lname)]);
+            if let Some(co) = c.as_object() {
+                for (k, v) in co {
+                    jv::set(&mut out, k, v.clone());
+                }
+            }
+            new_layers.push(out);
+            continue;
+        }
+        let mut out = l.clone();
+        let keys: Vec<&str> = if cmode == Some("fill") || cmode == Some("image") {
+            if lmode == Some("fill") || lmode == Some("image") {
+                SHARED_KEYS.iter().chain(LINE_KEYS.iter()).copied().collect()
+            } else {
+                SHARED_KEYS.to_vec()
+            }
+        } else {
+            SHARED_KEYS.to_vec()
+        };
+        for k in keys {
+            if let Some(v) = c.get(k) {
+                jv::set(&mut out, k, v.clone());
+            } else if k == "zOffset" || k == "zStep" {
+                jv::del(&mut out, k);
+            }
+        }
+        new_layers.push(out);
+    }
+    jv::set(job, "layers", Value::Array(new_layers));
+    jv::obj(vec![("done", Value::Array(done)), ("off", Value::Array(off)), ("noOps", Value::Array(no_ops))])
+}
+
+/// `sentState(job)`: all, none or some layers are sent.
+pub fn sent_state(job: &Value) -> &'static str {
+    let layers = jv::arr(job.get("layers"));
+    let n = layers.iter().filter(|l| !matches!(l.get("mode"), Some(Value::String(m)) if m == "off")).count();
+    if n == 0 {
+        "none"
+    } else if n == layers.len() {
+        "all"
+    } else {
+        "some"
+    }
+}
+
+/// `turnAllOff(job)`: take every layer out of the job; returns what the sent ones were (name → layer).
+pub fn turn_all_off(job: &mut Value) -> Value {
+    let mut mem = jv::Obj::new();
+    let mut new_layers: Vec<Value> = Vec::new();
+    for l in jv::arr(job.get("layers")) {
+        if matches!(l.get("mode"), Some(Value::String(m)) if m == "off") {
+            new_layers.push(l.clone());
+            continue;
+        }
+        let name = l.get("name").cloned().unwrap_or(Value::Null);
+        mem.insert(js::str_of(Some(&name)), l.clone());
+        new_layers.push(jv::obj(vec![("name", name), ("mode", "off".into())]));
+    }
+    jv::set(job, "layers", Value::Array(new_layers));
+    Value::Object(mem)
+}
+
+/// `putBack(job, memory, keepOff)`: put the remembered layers back; returns how many were turned on.
+pub fn put_back(job: &mut Value, memory: Option<&Value>, keep_off: bool) -> f64 {
+    let mem: Option<&Value> = memory.filter(|m| jv::truthy(Some(m)) && (m.is_object() || m.is_array()));
+    let layers = jv::arr(job.get("layers")).to_vec();
+    let has_off_in_mem = layers.iter().any(|l| {
+        matches!(l.get("mode"), Some(Value::String(m)) if m == "off")
+            && mem.and_then(|m| m.get(js::str_of(l.get("name")))).is_some_and(|v| jv::truthy(Some(v)))
+    });
+    let use_mem = has_off_in_mem;
+    let mut n = 0.0f64;
+    let mut new_layers: Vec<Value> = Vec::new();
+    for l in layers {
+        if !matches!(l.get("mode"), Some(Value::String(m)) if m == "off") {
+            new_layers.push(l);
+            continue;
+        }
+        let name = l.get("name").cloned().unwrap_or(Value::Null);
+        if use_mem {
+            if let Some(v) = mem.and_then(|m| m.get(js::str_of(Some(&name)))).filter(|v| jv::truthy(Some(v))) {
+                n += 1.0;
+                new_layers.push(v.clone());
+                continue;
+            }
+        } else if !keep_off {
+            n += 1.0;
+            new_layers.push(new_layer(&name, "cut"));
+            continue;
+        }
+        new_layers.push(l);
+    }
+    jv::set(job, "layers", Value::Array(new_layers));
+    n
+}
+
+/// `onlyThis(job, name, memory)`: send only this layer; every other is off; returns the memory.
+pub fn only_this(job: &mut Value, name: &Value, memory: Option<&Value>) -> Value {
+    let layers = jv::arr(job.get("layers")).to_vec();
+    let any = layers.iter().any(|l| !matches!(l.get("mode"), Some(Value::String(m)) if m == "off"));
+    let mut mem = if any {
+        jv::Obj::new()
+    } else {
+        memory.filter(|m| jv::truthy(Some(m)) && (m.is_object() || m.is_array())).and_then(Value::as_object).cloned().unwrap_or_default()
+    };
+    if any {
+        for l in &layers {
+            if !matches!(l.get("mode"), Some(Value::String(m)) if m == "off") {
+                mem.insert(js::str_of(l.get("name")), l.clone());
+            }
+        }
+    }
+    let mut new_layers: Vec<Value> = Vec::new();
+    for l in layers {
+        if l.get("name") == Some(name) {
+            if !matches!(l.get("mode"), Some(Value::String(m)) if m == "off") {
+                new_layers.push(l);
+            } else if let Some(v) = mem.get(&js::str_of(Some(name))).filter(|v| jv::truthy(Some(v))) {
+                new_layers.push(v.clone());
+            } else {
+                new_layers.push(new_layer(name, "cut"));
+            }
+        } else if matches!(l.get("mode"), Some(Value::String(m)) if m == "off") {
+            new_layers.push(l);
+        } else {
+            new_layers.push(jv::obj(vec![("name", l.get("name").cloned().unwrap_or(Value::Null)), ("mode", "off".into())]));
+        }
+    }
+    jv::set(job, "layers", Value::Array(new_layers));
+    Value::Object(mem)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -717,6 +1076,201 @@ mod tests {
             at(json!({"origin": "other"})),
         ]);
         check("extras", &extras, "fadd2729c14beebb");
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+    fn clone_job() -> Value {
+        json!({
+            "format": "cadcraft-laser", "version": 1, "machine": default_machine(), "origin": "job",
+            "layers": [
+                {"name": "Cut1", "mode": "cut", "power": 100, "speed": 300, "passes": 1},
+                {"name": "Fill1", "mode": "fill", "power": 25, "speed": 4000, "passes": 1, "interval": 0.1, "angle": 0, "bidirectional": true, "overscan": 2, "crosshatch": false},
+                {"name": "Pic1", "mode": "image", "power": 60, "speed": 4000, "passes": 1, "interval": 0.1, "angle": 0, "bidirectional": true, "overscan": 2, "dither": "floyd", "threshold": 128, "gamma": 1, "invert": false, "levels": 16, "minPower": 0, "skipGap": 2},
+                {"name": "Off1", "mode": "off", "power": 0, "speed": 1000, "passes": 1}
+            ]
+        })
+    }
+
+    #[test]
+    fn laser_rest_matches_the_js_under_node() {
+        // the hashes of `node tests/asm_laser_rest_oracle.mjs <js-apps>/partcraft/app`
+        let mut bad: Vec<String> = Vec::new();
+        let mut check = |name: &str, v: &Value, want: &str| {
+            let got = fnv(&jv::stringify(v));
+            if got != want {
+                bad.push(format!("{name}: {got} != {want}"));
+            }
+        };
+        let jf = clone_job();
+        let r = job_for(&jf, &[json!("Fill1"), json!("New1"), json!("Cut1")]);
+        let orig = jv::arr(jf.get("layers")).len();
+        let r2 = job_for(&jf, &[json!("Cut1"), json!("Gone")]);
+        check("jobFor", &jv::obj(vec![("r", r), ("origLayers", jv::unum(orig)), ("r2", r2)]), "94d078065b51c7d4");
+
+        let sm = |m: Value| Value::Object(m.as_object().unwrap().clone());
+        let sv = Value::Array(vec![
+            jv::num(s_value(&sm(json!({"sMax": 1000})), 0.0)),
+            jv::num(s_value(&sm(json!({"sMax": 1000})), 50.0)),
+            jv::num(s_value(&sm(json!({"sMax": 1000})), 12.5)),
+            jv::num(s_value(&sm(json!({"sMax": 1000})), 150.0)),
+            jv::num(s_value(&sm(json!({"sMax": 1000})), -5.0)),
+            jv::num(s_value(&sm(json!({"controller": "smoothie", "sMax": 300})), 50.0)),
+            jv::num(s_value(&sm(json!({"controller": "marlin", "sMax": 255})), 50.0)),
+            jv::num(s_value(&sm(json!({"controller": "grbl", "sMax": 800})), 30.0)),
+            jv::num(s_value(&sm(json!({"controller": "bad", "sMax": 500})), 25.0)),
+        ]);
+        check("sValue", &sv, "12b3e566c25df89d");
+        let rotary = Value::Array(vec![
+            jv::num(rotary_scale(&Value::Null)),
+            jv::num(rotary_scale(&json!({}))),
+            jv::num(rotary_scale(&json!({"rotary": {"kind": "roller", "rollerDia": 30, "mmPerTurn": 360, "objectDia": 0}}))),
+            jv::num(rotary_scale(&json!({"rotary": {"kind": "chuck", "rollerDia": 30, "mmPerTurn": 360, "objectDia": 80}}))),
+            jv::num(rotary_scale(&json!({"rotary": {"kind": "chuck", "objectDia": 0, "mmPerTurn": 100}}))),
+            jv::num(rotary_circumference(&Value::Null)),
+            jv::num(rotary_circumference(&json!({}))),
+            jv::num(rotary_circumference(&json!({"rotary": {"objectDia": 80}}))),
+            jv::num(rotary_circumference(&json!({"rotary": {"objectDia": 0}}))),
+            jv::num(rotary_circumference(&json!({"rotary": {"objectDia": "80"}}))),
+        ]);
+        check("rotary", &rotary, "e863f53ab9d0ba37");
+
+        let ls = json!([
+            {"name": "L1", "mode": "fill", "power": 25, "more": [{"mode": "cut", "power": 100}, {"mode": "score", "power": 20}], "together": true, "extra": 1},
+            {"name": "L2", "mode": "cut", "power": 100},
+            {"name": "L3", "mode": "off", "power": 0}
+        ]);
+        let ops = Value::Array(vec![
+            Value::Array(ls.as_array().unwrap().iter().map(|l| Value::Array(layer_ops(l))).collect::<Vec<_>>()),
+            set_layer_ops(
+                &json!({"name": "X", "mode": "fill", "power": 25, "together": true}),
+                &[json!({"mode": "cut", "power": 90}), json!({"mode": "score"}), json!({"mode": "engrave"})],
+            ),
+            set_layer_ops(&json!({"name": "Y", "mode": "cut", "power": 100}), &[json!({"mode": "cut", "power": 50})]),
+        ]);
+        check("ops", &ops, "018fcfdba031ccf9");
+
+        let j = clone_job();
+        let mut j2 = clone_job();
+        jv::set(&mut j2, "order", json!(["Pic1", "Cut1"]));
+        let mut j3 = clone_job();
+        jv::set(&mut j3, "order", json!(["Z", "Fill1", "Fill1"]));
+        j3.get_mut("layers").and_then(Value::as_array_mut).unwrap().extend(vec![
+            json!({"name": "Eng", "mode": "engrave", "power": 30}),
+            json!({"name": "Scr", "mode": "score", "power": 20}),
+            json!({"name": "Off2", "mode": "off"}),
+        ]);
+        let shown = burn_order(&j2);
+        let order = jv::obj(vec![
+            ("b0", Value::Array(burn_order(&j))),
+            ("b2", Value::Array(burn_order(&j2))),
+            ("b3", Value::Array(burn_order(&j3))),
+            ("shown", Value::Array(shown.clone())),
+            ("m1", Value::Array(move_in_order(&j2, &shown, &json!("Cut1"), 0.0))),
+            ("m2", Value::Array(move_in_order(&j2, &shown, &json!("Cut1"), 9.0))),
+            ("m3", Value::Array(move_in_order(&j2, &shown, &json!("New"), 1.0))),
+            ("m4", Value::Array(move_in_order(&j2, &shown, &json!("Pic1"), -3.0))),
+            ("j2", j2.clone()),
+            ("j3", j3.clone()),
+        ]);
+        check("order", &order, "f37e6b9ad4be330f");
+
+        let l1 = json!({"name": "L1", "mode": "fill", "power": 25, "more": [{"mode": "cut", "power": 100}, {"mode": "score", "power": 20}], "together": true, "extra": 1});
+        let settings = Value::Array(vec![
+            settings_of(&Value::Null),
+            settings_of(&json!({"name": "Off1", "mode": "off"})),
+            settings_of(&l1),
+            settings_of(&json!({"name": "A", "mode": "cut", "power": 100, "speed": 300})),
+        ]);
+        check("settings", &settings, "9aee7c5f838c37f7");
+
+        let mut jp = clone_job();
+        jp.get_mut("layers").and_then(Value::as_array_mut).unwrap().push(json!({"name": "Fill2", "mode": "fill", "power": 10, "speed": 100, "passes": 1, "interval": 0.3, "angle": 0, "bidirectional": true, "overscan": 1, "crosshatch": false}));
+        let copy_fill = json!({"mode": "fill", "power": 40, "speed": 1000, "passes": 2, "interval": 0.2, "angle": 45, "bidirectional": false, "overscan": 3, "crosshatch": true, "zOffset": 2});
+        let copy_cut = json!({"mode": "cut", "power": 80, "speed": 200, "passes": 1, "kerf": 0.2});
+        let copy_pic = json!({"mode": "image", "power": 70, "speed": 5000, "passes": 1, "interval": 0.05, "angle": 0, "bidirectional": true, "overscan": 1, "more": [{"mode": "cut"}], "mask": {"layer": "Pic1", "side": "inside", "feather": 0}});
+        let r1 = paste_settings(&mut jp, Some(&copy_fill), &[json!("Cut1"), json!("Fill2"), json!("Pic1"), json!("Off1")]);
+        let mut jp2 = clone_job();
+        let r2 = paste_settings(&mut jp2, Some(&copy_pic), &[json!("Pic1"), json!("Cut1"), json!("Fill1")]);
+        let mut jp3 = clone_job();
+        let r3 = paste_settings(&mut jp3, Some(&copy_cut), &[json!("Pic1"), json!("Fill1"), json!("Cut1")]);
+        let mut jp4 = clone_job();
+        let r4 = paste_settings(&mut jp4, None, &[json!("Cut1")]);
+        let paste = jv::obj(vec![
+            ("r1", r1),
+            ("j", jp.clone()),
+            ("r2", r2),
+            ("j2", jp2.clone()),
+            ("r3", r3),
+            ("j3", jp3.clone()),
+            ("r4", r4),
+            ("j4", jp4.clone()),
+        ]);
+        check("paste", &paste, "7b00e7b1645d8f50");
+
+        let sent = Value::Array(vec![
+            sent_state(&json!({"layers": []})).into(),
+            sent_state(&json!({"layers": [{"mode": "off"}]})).into(),
+            sent_state(&json!({"layers": [{"mode": "cut"}, {"mode": "off"}]})).into(),
+            sent_state(&json!({"layers": [{"mode": "cut"}, {"mode": "fill"}]})).into(),
+        ]);
+        check("sent", &sent, "49631fae165540c2");
+
+        let mut j_off = clone_job();
+        let mem = turn_all_off(&mut j_off);
+        let mut jp_ok = clone_job();
+        let mem2 = turn_all_off(&mut jp_ok);
+        let n1 = put_back(&mut jp_ok, Some(&mem2), false);
+        let mut jp_none = clone_job();
+        turn_all_off(&mut jp_none);
+        let n2 = put_back(&mut jp_none, None, false);
+        let mut jp_mem = clone_job();
+        turn_all_off(&mut jp_mem);
+        let n3 = put_back(&mut jp_mem, Some(&json!({"Fill1": {"name": "Fill1", "mode": "off", "power": 0}})), false);
+        let mut jp_keep = clone_job();
+        turn_all_off(&mut jp_keep);
+        let n4 = put_back(&mut jp_keep, None, true);
+        let all_off = jv::obj(vec![
+            ("j", j_off.clone()),
+            ("mem", mem),
+            ("j2", jp_ok.clone()),
+            ("n1", jv::num(n1)),
+            ("j3", jp_none.clone()),
+            ("n2", jv::num(n2)),
+            ("j4", jp_mem.clone()),
+            ("n3", jv::num(n3)),
+            ("j5", jp_keep.clone()),
+            ("n4", jv::num(n4)),
+        ]);
+        check("allOff", &all_off, "a6191a69d41d18bb");
+
+        let mut jo = clone_job();
+        let mem1 = only_this(&mut jo, &json!("Fill1"), None);
+        let mut jo2 = clone_job();
+        let mem2 = only_this(&mut jo2, &json!("Fill1"), None);
+        let mem3 = only_this(&mut jo2, &json!("Cut1"), Some(&mem2));
+        let mut jo3 = clone_job();
+        let mem4 = only_this(&mut jo3, &json!("Off1"), None);
+        let mut jo4 = clone_job();
+        let mem5 = only_this(
+            &mut jo4,
+            &json!("Off1"),
+            Some(&json!({"Off1": {"name": "Off1", "mode": "cut", "power": 100, "speed": 300, "passes": 1, "zz": 9}})),
+        );
+        let mut jo5 = clone_job();
+        let mem6 = only_this(&mut jo5, &json!("New1"), Some(&json!({})));
+        let only = jv::obj(vec![
+            ("j", jo.clone()),
+            ("mem1", mem1),
+            ("j2", jo2.clone()),
+            ("mem2", mem2),
+            ("mem3", mem3),
+            ("j3", jo3.clone()),
+            ("mem4", mem4),
+            ("j4", jo4.clone()),
+            ("mem5", mem5),
+            ("j5", jo5.clone()),
+            ("mem6", mem6),
+        ]);
+        check("onlyThis", &only, "521e55beb86c36c7");
         assert!(bad.is_empty(), "{bad:?}");
     }
 }

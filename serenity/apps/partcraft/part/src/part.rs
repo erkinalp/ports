@@ -1237,11 +1237,16 @@ mod tests {
     }
     #[test]
     fn part_reader_reads_code_templates_and_laser() {
-        let tpl = serde_json::json!({"name": "Tpl", "target": {"kind": "standard", "family": "bolt"}, "fields": [{"kind": "text", "text": "M"}]});
+        let tpl =
+            serde_json::json!({"name": "Tpl", "target": {"kind": "standard", "family": "bolt"}, "fields": [{"kind": "text", "text": "M"}]});
         let tpl_bad = serde_json::json!({"name": "Bad"});
         let mut raw = serde_json::json!({"format": FORMAT, "version": 2, "name": "P", "features": []});
         jv::set(&mut raw, "codeTemplates", serde_json::json!([tpl, tpl_bad]));
-        jv::set(&mut raw, "laser", serde_json::json!({"machine": {}, "layers": [{"name": "Cut1", "mode": "cut"}, {"name": "", "mode": "cut"}]}));
+        jv::set(
+            &mut raw,
+            "laser",
+            serde_json::json!({"machine": {}, "layers": [{"name": "Cut1", "mode": "cut"}, {"name": "", "mode": "cut"}]}),
+        );
         let part = read_part(&raw).expect("reads");
         assert_eq!(part.pointer("/codeTemplates/0/name"), Some(&serde_json::json!("Tpl")));
         assert_eq!(jv::arr(part.get("codeTemplates")).len(), 1);
@@ -1254,5 +1259,4 @@ mod tests {
         assert!(part2.get("codeTemplates").is_none());
         assert!(part2.get("laser").is_none());
     }
-
 }

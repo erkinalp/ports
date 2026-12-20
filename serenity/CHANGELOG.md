@@ -4495,6 +4495,10 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Laser model: the rest** (FP14.partcraft.84): `cc_part::laser` gains `job_for`, `s_value`, `rotary_scale`,
+  `rotary_circumference`, `layer_ops`, `set_layer_ops`, `burn_order`, `move_in_order`, `settings_of`, `paste_settings`,
+  `sent_state`, `turn_all_off`, `put_back` and `only_this`; compared with the JS under Node in 10 hashed cases
+  (`tests/asm_laser_rest_oracle.mjs`); 1 test.
 - **Part reader: code templates and laser** (FP14.partcraft.83): `part::read_part` now reads `codeTemplates` through
   `code_template::read_templates` and `laser` through `laser::clean_job` (each kept only when non-empty after cleaning);
   1 test.
