@@ -3903,7 +3903,20 @@ baseline is listed here.
   the features. Checked against the JS under Node by `tests/asm_part_clearance_oracle.mjs` (13 FNV-1a hashes: consts,
   goodPrintClearance 11, holeMade 9, madeSize 5, followers / holeFollowers lists, followersLink 3, readHoleGap 8, sync 6,
   setPrintClearance 8, partClear 9 raw files, partLink, partHoleGapBad error, partThread); 1 test; 185 cc-part tests.
-  Open:
+  FP14.partcraft.105: new `cc_part::print_lists` starts `print-lists.js` with `MAX` (200), `KINDS` (eight), `clean_printer`
+  (name `String(name ?? '')` with controls 0x00–0x1f and 0x7f as spaces, trimmed, 60; a bed of three strict 10…5000
+  numbers; kind resin else filament; shape round else rect; origin centre else frontleft; nozzles strict 0.1…2, first
+  eight then once each; nozzle = the given number when it is in the list, else the first, omitted when none; key order
+  name, bed, shape, origin, nozzles, [nozzle], kind), `clean_material` (name; density 100…30000 required; kind
+  whitelisted else other; price 0…100000 else 0, shrink 0…20 else 0, wall 0.1…10 else 0.8), `clean_choice` (object, not
+  array; the printer without its nozzle; `nozzle` from the raw value 0.1…2 else the printer's; the material; `bodies` an
+  object, at most 2000 entries, ids `/^[\w.:-]{1,40}$/` with a clean material each; nothing → null) and `choice_nozzle`
+  (`nozzle` ?? printer.nozzle ?? printer.nozzles[0] ?? null). `part::read_part` reads `printChoice` after `nozzle`
+  and before `printClearance`, storing a non-null result. The rest of print-lists.js (lists file, lists clean/load/save,
+  keepChoice / choiceState / updateChoice, bed fit, masses and costs, weights, list edits) is still open. Checked against
+  the JS under Node by `tests/asm_part_print_choice_oracle.mjs` (7 FNV-1a hashes: consts, cleanPrinter 29 raw entries,
+  cleanMaterial 19, cleanChoice 17, choiceNozzle 8, partChoice 7 raw files, partAll with a following thread + `nozzle` +
+  `printChoice` + `printClearance`); 1 test; 186 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

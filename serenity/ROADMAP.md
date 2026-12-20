@@ -838,6 +838,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.detailcraft.1: DetailCraft's 0.12.1 and 0.14.0 language additions (en + es-MX overlays over the
   frozen 0.5 catalogs, laid over at run time) and all 33 new English help topics are in; plan in
   `docs/forward-port-detailcraft-0.14.md`.
+- 2026-12-20 FP14.partcraft.105: print choice (`print_lists::clean_printer`, `clean_material`, `clean_choice`, `choice_nozzle`) read as `printChoice` by the part reader; 1 test (186 cc-part tests) and 7 Node-oracle hashes (`tests/asm_part_print_choice_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.104: print clearance and follow fields (`threads::good_print_clearance` / `followers` / `hole_followers` / `hole_made` / `made_size` / `read_hole_gap` / `sync_clearance` / `set_print_clearance`; `followClearance` on threads and modelled holes; `printClearance` read); 1 test (185 cc-part tests) and 13 Node-oracle hashes (`tests/asm_part_clearance_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.103: sheet metal limits and make rules (`sheet_limits` and `make_rules` complete for sheet-limits.js and make-rules.js), read as `sheetCheck` and `makeRules` by the part reader; 1 test (184 cc-part tests) and 10 Node-oracle hashes (`tests/asm_part_sheet_rules_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.102: expect.js checking half (`expect::shown`, `describe`, `check_expects`, `failed`, `side_from_text`); 1 test (183 cc-part tests) and 6 Node-oracle hashes (`tests/asm_expect_check_oracle.mjs`).

@@ -1530,6 +1530,13 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
     if let Some(n) = j.get("nozzle").and_then(Value::as_f64).filter(|x| x.is_finite() && *x >= 0.1 && *x <= 2.0) {
         jv::set(&mut part, "nozzle", jv::num(n));
     }
+    // 0.14 MW.369: the printer, nozzle and material kept with the part
+    if let Some(raw) = j.get("printChoice").filter(|v| !v.is_null()) {
+        let pc = crate::print_lists::clean_choice(Some(raw));
+        if !pc.is_null() {
+            jv::set(&mut part, "printChoice", pc);
+        }
+    }
     // 0.14 MW.176 (after params: an equation keeps its thread; no file version: an older reader ignores the key)
     if crate::threads::good_print_clearance(j.get("printClearance")) {
         let pc = j.get("printClearance").and_then(Value::as_f64).unwrap_or(0.0);
