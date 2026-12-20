@@ -17,9 +17,9 @@ use std::collections::HashMap;
 use serde_json::Value as J;
 
 use crate::api::R;
-use crate::wapi::P;
 use crate::draw::writer::W;
 use crate::js::round;
+use crate::wapi::P;
 
 /// The property set a loop carries (`UFH_PSET`).
 pub const UFH_PSET: &str = "CadCraft_UfhLoop";

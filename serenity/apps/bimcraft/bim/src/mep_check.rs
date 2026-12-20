@@ -602,11 +602,11 @@ mod tests {
     }
     #[test]
     fn ufh_loose_loop_check_as_the_js() {
-        use crate::wapi::JV;
         use crate::draw::editor::Editor;
         use crate::draw::place::Placer;
         use crate::mep_equipment::{PORT_PSET, PortWrite, ports_of_element, write_ports};
         use crate::wapi::Api;
+        use crate::wapi::JV;
         use std::sync::Arc;
         let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../assets/samples/bimcraft-house.ifc")).unwrap();
         let mut ed = Editor::open(Arc::from(text.into_bytes().into_boxed_slice()), 7).unwrap();
@@ -639,9 +639,8 @@ mod tests {
         let g = w.guid();
         let oh = w.owner_history();
         let nm = w.l("UFH loop");
-        let loop_id = w
-            .make("IFCPIPESEGMENT", vec![g, oh, nm, JV::Null, JV::Null, JV::H(lp), JV::Null, JV::Null, JV::e("FLEXIBLESEGMENT")])
-            .unwrap();
+        let loop_id =
+            w.make("IFCPIPESEGMENT", vec![g, oh, nm, JV::Null, JV::Null, JV::H(lp), JV::Null, JV::Null, JV::e("FLEXIBLESEGMENT")]).unwrap();
         let rows: Vec<(String, String, P)> = vec![
             ("PointsMm".into(), "IFCTEXT".into(), P::s("[[1000,2000,40],[2000,2000,40]]")),
             ("Manifold".into(), "IFCLABEL".into(), P::s(&mf_guid)),
