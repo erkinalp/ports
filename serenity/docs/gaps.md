@@ -2386,6 +2386,8 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   need `rc/elements.js` (`barOf`, `mergeInto`, `cleanMeshTypes`, `rcLabels`, `mergeSchedule`, `meshTable`). 1
   node-oracle test. Open: `rc/elements.js`, `cleanRc`/`rcBuild`/`roleText`/`looseGroups`/`checkText`/`rcProblems`/`rcAnchor`,
   readRebar IFC, schedule/IFC wiring.
+- **D114, RC adapter tail (FP14.detailcraft.113).** `rc_detail` now also carries `role_text`, `loose_groups`, `check_text`,
+  `rc_problems`. 1 node-oracle test. Open: `rc/elements.js`, `cleanRc`/`rcBuild`/`rcAnchor`, readRebar IFC, schedule/IFC.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split

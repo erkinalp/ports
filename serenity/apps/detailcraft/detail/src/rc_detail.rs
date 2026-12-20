@@ -179,6 +179,242 @@ pub fn mesh_table(mesh: &Value, t: &dyn Fn(&str, Option<&Value>) -> String) -> V
     Value::Array(out)
 }
 
+/// `roleText(el, g)`: what a bar does, in words, for the schedule's "used for" column.
+pub fn role_text(el: &Value, g: &Value, t: &dyn Fn(&str, Option<&Value>) -> String) -> String {
+    let role = g.get("role").and_then(Value::as_str).unwrap_or("");
+    let base = role.split(':').next().unwrap_or(role);
+    let kind = el.get("kind").and_then(Value::as_str).unwrap_or("");
+    if kind == "loose" {
+        let host = g.get("hostName").and_then(Value::as_str).unwrap_or("");
+        return if !host.is_empty() { t("rc.role.loose-in", Some(&json!({ "host": host }))) } else { t("rc.role.loose", None) };
+    }
+    let kind_word = t(&format!("rc.kind.{kind}"), None).to_lowercase();
+    format!("{} ({kind_word})", t(&format!("rc.role.{base}"), None))
+}
+fn bar_struct(name: &str) -> Option<rebar::Bar> {
+    if let Some(b) = rebar::bar(name) {
+        return Some(b.clone());
+    }
+    let rest = name.strip_prefix('Ø')?;
+    if rest.is_empty() || !rest.chars().all(|c| c.is_ascii_digit() || c == '.') {
+        return None;
+    }
+    let db: f64 = rest.parse().ok()?;
+    let area = PI * db * db / 4.0;
+    Some(rebar::Bar {
+        name: name.to_string(),
+        num: db,
+        db,
+        mass: area * 7850.0 * 1e-6,
+        area,
+        bend_d: 4.0 * db,
+        set: "other",
+        mark_pre: format!("D{}", round(db)),
+        metric: name.to_string(),
+        r: 0.0,
+        pp: 0.0,
+        pub_: None,
+    })
+}
+fn pts3(v: &Value) -> Vec<[f64; 3]> {
+    v.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|p| {
+            let a = p.as_array()?;
+            Some([a.first().and_then(Value::as_f64)?, a.get(1).and_then(Value::as_f64)?, a.get(2).and_then(Value::as_f64)?])
+        })
+        .collect()
+}
+/// `looseGroups(list)`: loose bars as groups (identical bars of one host together).
+pub fn loose_groups(list: &Value) -> Vec<Value> {
+    let mut groups: Vec<Value> = Vec::new();
+    let mut keys: Vec<String> = Vec::new();
+    let arr = list.as_array().cloned().unwrap_or_default();
+    for b in &arr {
+        let bar_name = b.get("bar").and_then(Value::as_str).unwrap_or("");
+        if bar_struct(bar_name).is_none() {
+            continue;
+        }
+        let bar = bar_struct(bar_name).unwrap_or_else(|| {
+            rebar::bars().first().cloned().unwrap_or(rebar::Bar {
+                name: String::new(),
+                num: 0.0,
+                db: 0.0,
+                mass: 0.0,
+                area: 0.0,
+                bend_d: 0.0,
+                set: "other",
+                mark_pre: String::new(),
+                metric: String::new(),
+                r: 0.0,
+                pp: 0.0,
+                pub_: None,
+            })
+        });
+        let pts = pts3(b.get("pts").unwrap_or(&Value::Null));
+        let rc_v = b.get("rc").and_then(Value::as_f64).unwrap_or(0.0);
+        let shape = crate::rc::loose::classify(&pts);
+        let dim_shape = if matches!(shape, "T" | "K" | "S" | "L" | "U") { shape } else { "K" };
+        let dims = crate::rc::bars::out_dims(dim_shape, &pts, &bar, rc_v);
+        let length = crate::rc::bars::center_length(&pts, rc_v);
+        let mark = b.get("mark").and_then(Value::as_str).unwrap_or("").to_string();
+        let host = b.get("host").cloned().unwrap_or(Value::Null);
+        let host_guid = host.get("guid").and_then(Value::as_str).unwrap_or("").to_string();
+        let host_name = host.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+        let mut key_parts: Vec<String> = vec![bar_name.to_string(), shape.to_string(), mark.clone(), host_guid];
+        if let Some(d) = dims.as_object() {
+            for v in d.values() {
+                key_parts.push(format!("{}", round(v.as_f64().unwrap_or(f64::NAN))));
+            }
+        }
+        key_parts.push(format!("{}", round(length)));
+        let key = key_parts.join("|");
+        if let Some(idx) = keys.iter().position(|k| *k == key) {
+            if let Some(g) = groups.get_mut(idx) {
+                if let Some(polys) = g.get_mut("polys").and_then(Value::as_array_mut) {
+                    polys.push(Value::Array(pts.iter().map(|p| json!(p)).collect()));
+                }
+                if let Some(ids) = g.get_mut("ids").and_then(Value::as_array_mut) {
+                    ids.push(b.get("id").cloned().unwrap_or(Value::Null));
+                }
+                let count = g.get("count").and_then(Value::as_i64).unwrap_or(0) + 1;
+                g["count"] = json!(count);
+            }
+        } else {
+            keys.push(key);
+            groups.push(json!({
+                "role": "loose", "bar": bar_name, "shape": shape, "dims": dims, "length": length, "rc": rc_v,
+                "polys": [pts.iter().map(|p| json!(p)).collect::<Vec<_>>()], "ids": [b.get("id").cloned().unwrap_or(Value::Null)],
+                "count": 1, "mark": mark, "hostName": host_name, "host": host
+            }));
+        }
+    }
+    groups
+}
+/// A check in words (`rc.chk.<code>` with the vars the app's wording reads).
+pub fn check_text(c: &Value, t: &dyn Fn(&str, Option<&Value>) -> String) -> String {
+    let r1 = |v: Option<f64>| -> Value {
+        match v {
+            Some(x) if x.is_finite() => json!(round(x * 10.0) / 10.0),
+            _ => Value::Null,
+        }
+    };
+    let mut vars: serde_json::Map<String, Value> = c.get("vars").and_then(Value::as_object).cloned().unwrap_or_default();
+    vars.insert("clause".into(), c.get("clause").cloned().unwrap_or(Value::Null));
+    vars.insert("found".into(), r1(c.pointer("/found/value").and_then(Value::as_f64)));
+    vars.insert("req".into(), r1(c.pointer("/req/value").and_then(Value::as_f64)));
+    let unit = match c.pointer("/req/unit").and_then(Value::as_str) {
+        Some("pct") => "%".to_string(),
+        Some(u) => u.to_string(),
+        None => String::new(),
+    };
+    vars.insert("unit".into(), json!(unit));
+    if let Some(role) = vars.get("role").and_then(Value::as_str).map(ToString::to_string) {
+        let base = role.split(':').next().unwrap_or(&role).to_string();
+        vars.insert("role".into(), json!(t(&format!("rc.role.{base}"), None)));
+    }
+    if let Some(end) = vars.get("end").cloned() {
+        let truthy = match &end {
+            Value::Bool(b) => *b,
+            Value::Null => false,
+            Value::Number(n) => n.as_f64().unwrap_or(0.0) != 0.0,
+            Value::String(s) => !s.is_empty(),
+            _ => true,
+        };
+        vars.insert("end".into(), json!(t(if truthy { "rc.end.end" } else { "rc.end.start" }, None)));
+    }
+    for (key, prefix) in [("zone", "rc.zone."), ("exposure", "rc.exposure."), ("from", "rc.from.")] {
+        if let Some(v) = vars.get(key).and_then(Value::as_str).map(ToString::to_string) {
+            vars.insert(key.into(), json!(t(&format!("{prefix}{v}"), None)));
+        }
+    }
+    if let Some(d) = vars.get("dir").and_then(Value::as_str).map(ToString::to_string) {
+        vars.insert("dir".into(), json!(d.to_uppercase()));
+    }
+    if let Some(k) = vars.get("kind").and_then(Value::as_str).map(ToString::to_string) {
+        vars.insert("kind".into(), json!(t(&format!("rc.lapkind.{k}"), None)));
+    }
+    if let Some(layer) = vars.get("layer").and_then(Value::as_str).map(ToString::to_string) {
+        if matches!(layer.as_str(), "bottom" | "top" | "near" | "far") {
+            vars.insert("layer".into(), json!(t(&format!("rc.mesh.layer.{layer}"), None)));
+        }
+    }
+    let code = c.get("code").and_then(Value::as_str).unwrap_or("");
+    t(&format!("rc.chk.{code}"), Some(&Value::Object(vars)))
+}
+/// `rcProblems(rb, labelOf)`: the checks the Problems panel shows (failures and anchor-unknown notes).
+pub fn rc_problems(rb: &Value, label_of: Option<&dyn Fn(&str) -> String>, t: &dyn Fn(&str, Option<&Value>) -> String) -> Vec<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    let default_label = |id: &str| -> String {
+        if let Some(o) = rb.get("labels").and_then(Value::as_object) {
+            if let Some(s) = o.get(id).and_then(Value::as_str) {
+                return s.to_string();
+            }
+        }
+        id.to_string()
+    };
+    for item in rb.get("items").and_then(Value::as_array).into_iter().flatten() {
+        let el = item.get("el").cloned().unwrap_or_else(|| json!({}));
+        let el_id = el.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+        let label = match label_of {
+            Some(f) => f(&el_id),
+            None => default_label(&el_id),
+        };
+        for c in item.get("checks").and_then(Value::as_array).into_iter().flatten() {
+            let status = c.get("status").and_then(Value::as_str).unwrap_or("");
+            let code = c.get("code").and_then(Value::as_str).unwrap_or("");
+            if status == "ok" || (status == "note" && code != "anchor-unknown") {
+                continue;
+            }
+            let mut vars: serde_json::Map<String, Value> = serde_json::Map::new();
+            for (k, v) in c.get("vars").and_then(Value::as_object).into_iter().flatten() {
+                let keep = v.is_number() || v.as_str().is_some_and(|s| s.chars().count() < 60);
+                if keep {
+                    vars.insert(k.clone(), v.clone());
+                }
+            }
+            let c_id = c.get("id").and_then(Value::as_str).unwrap_or("");
+            let severity =
+                if status == "note" { "note".to_string() } else { c.get("severity").and_then(Value::as_str).unwrap_or("").to_string() };
+            let clause = c.get("clause").and_then(Value::as_str).unwrap_or("").to_string();
+            let mut text = format!("{label}: {}", check_text(c, t));
+            if !clause.is_empty() {
+                text.push_str(&format!(" ({clause})"));
+            }
+            let mut o = serde_json::Map::new();
+            o.insert("id".into(), json!(format!("rc:{el_id}:{c_id}")));
+            o.insert("code".into(), json!(format!("rc.{code}")));
+            o.insert("severity".into(), json!(severity));
+            o.insert("msg".into(), json!({ "key": format!("rc.chk.{code}"), "vars": Value::Object(vars) }));
+            o.insert("text".into(), json!(text));
+            o.insert("about".into(), json!([{ "kind": "rc", "id": el_id, "label": label }]));
+            o.insert("source".into(), json!({ "kind": "check", "name": "detailcraft.rebar" }));
+            o.insert("clause".into(), json!(clause));
+            if let Some(req) = c.get("req").filter(|v| match v {
+                Value::Null => false,
+                Value::Bool(b) => *b,
+                Value::Number(n) => n.as_f64().unwrap_or(0.0) != 0.0,
+                Value::String(s) => !s.is_empty(),
+                _ => true,
+            }) {
+                o.insert("req".into(), req.clone());
+            }
+            if let Some(found) = c.get("found").filter(|v| match v {
+                Value::Null => false,
+                Value::Bool(b) => *b,
+                Value::Number(n) => n.as_f64().unwrap_or(0.0) != 0.0,
+                Value::String(s) => !s.is_empty(),
+                _ => true,
+            }) {
+                o.insert("found".into(), found.clone());
+            }
+            out.push(Value::Object(o));
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -305,5 +541,60 @@ mod tests {
             ])
         );
         assert_eq!((MAX_ELEMENTS, MAX_LOOSE), (5000, 200000));
+    }
+
+    #[test]
+    fn rc_detail_adapter_tail_oracle() {
+        // oracle: node on app/rc-detail.js roleText/looseGroups/checkText/rcProblems with a key-returning t
+        assert_eq!(role_text(&json!({ "kind": "beam" }), &json!({ "role": "main" }), &key_t), "rc.role.main (rc.kind.beam)");
+        assert_eq!(role_text(&json!({ "kind": "column" }), &json!({ "role": "links:main" }), &key_t), "rc.role.links (rc.kind.column)");
+        assert_eq!(role_text(&json!({ "kind": "loose" }), &json!({ "role": "loose", "hostName": "B2" }), &key_t), "rc.role.loose-in");
+        assert_eq!(role_text(&json!({ "kind": "loose" }), &json!({ "role": "loose" }), &key_t), "rc.role.loose");
+        let groups = loose_groups(&json!([
+            { "id": "x1", "bar": "#4", "pts": [[0, 0, 0], [1000, 0, 0]], "rc": 0, "mark": "1", "host": { "guid": "g1", "name": "H1" } },
+            { "id": "x2", "bar": "#4", "pts": [[0, 0, 0], [1000, 0, 0]], "rc": 0, "mark": "1", "host": { "guid": "g1", "name": "H1" } },
+            { "id": "x3", "bar": "Ø10", "pts": [[0, 0, 0], [0, 0, 500], [400, 0, 500]], "rc": 50, "mark": "", "host": null },
+            { "id": "x4", "bar": "zz", "pts": [[0, 0, 0]], "rc": 0 }
+        ]));
+        assert_eq!(
+            norm(&Value::Array(groups)),
+            json!([
+                { "role": "loose", "bar": "#4", "shape": "S", "dims": { "A": 1000 }, "length": 1000, "rc": 0,
+                  "polys": [[[0, 0, 0], [1000, 0, 0]], [[0, 0, 0], [1000, 0, 0]]], "ids": ["x1", "x2"], "count": 2, "mark": "1", "hostName": "H1", "host": { "guid": "g1", "name": "H1" } },
+                { "role": "loose", "bar": "Ø10", "shape": "L", "dims": { "A": 505, "B": 405 }, "length": 878.5398163397448, "rc": 50,
+                  "polys": [[[0, 0, 0], [0, 0, 500], [400, 0, 500]]], "ids": ["x3"], "count": 1, "mark": "", "hostName": "", "host": null }
+            ])
+        );
+        let c1 = json!({ "id": "c1", "code": "spacing", "clause": "9.7.3", "status": "fail", "severity": "error",
+            "vars": { "spacing": 120, "req": 150, "role": "main", "layer": "bottom", "exposure": "interior", "end": true, "zone": "ends", "kind": "beam" },
+            "found": { "value": 120.04, "unit": "mm" }, "req": { "value": 150, "unit": "mm" } });
+        let c2 = json!({ "id": "c2", "code": "anchor-unknown", "clause": "", "status": "note", "severity": "info", "vars": { "why": "support missing" } });
+        let c3 = json!({ "id": "c3", "code": "ok-code", "status": "ok", "severity": "info", "vars": {} });
+        let c4 = json!({ "id": "c4", "code": "cover", "clause": "20.5", "status": "fail", "severity": "error",
+            "vars": { "v": "a long string value that is over sixty characters long for the vars filter yes indeed", "n": 1, "role": "links:x", "layer": "top", "end": false } });
+        assert_eq!(check_text(&c1, &key_t), "rc.chk.spacing");
+        assert_eq!(check_text(&c4, &key_t), "rc.chk.cover");
+        let probs = rc_problems(
+            &json!({ "items": [{ "el": { "id": "e1" }, "checks": [c1, c2, c3, c4] }], "labels": { "e1": "Beam 1" } }),
+            None,
+            &key_t,
+        );
+        assert_eq!(
+            Value::Array(probs),
+            json!([
+                { "id": "rc:e1:c1", "code": "rc.spacing", "severity": "error",
+                  "msg": { "key": "rc.chk.spacing", "vars": { "spacing": 120, "req": 150, "role": "main", "layer": "bottom", "exposure": "interior", "zone": "ends", "kind": "beam" } },
+                  "text": "Beam 1: rc.chk.spacing (9.7.3)", "about": [{ "kind": "rc", "id": "e1", "label": "Beam 1" }],
+                  "source": { "kind": "check", "name": "detailcraft.rebar" }, "clause": "9.7.3", "req": { "value": 150, "unit": "mm" }, "found": { "value": 120.04, "unit": "mm" } },
+                { "id": "rc:e1:c2", "code": "rc.anchor-unknown", "severity": "note",
+                  "msg": { "key": "rc.chk.anchor-unknown", "vars": { "why": "support missing" } },
+                  "text": "Beam 1: rc.chk.anchor-unknown", "about": [{ "kind": "rc", "id": "e1", "label": "Beam 1" }],
+                  "source": { "kind": "check", "name": "detailcraft.rebar" }, "clause": "" },
+                { "id": "rc:e1:c4", "code": "rc.cover", "severity": "error",
+                  "msg": { "key": "rc.chk.cover", "vars": { "n": 1, "role": "links:x", "layer": "top" } },
+                  "text": "Beam 1: rc.chk.cover (20.5)", "about": [{ "kind": "rc", "id": "e1", "label": "Beam 1" }],
+                  "source": { "kind": "check", "name": "detailcraft.rebar" }, "clause": "20.5" }
+            ])
+        );
     }
 }
