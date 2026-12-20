@@ -2,7 +2,7 @@
 //! the temperature coefficients in range with their defaults, a missing id / name fallbacks).
 
 use cc_civil::pv::{
-    array_kwp, basis_of, basis_of_normal, clean_module, clean_modules, frame_of, modules_csv, parse_modules_csv, plane_normal,
+    array_kwp, basis_of, basis_of_normal, clean_module, clean_modules, frame_of, modules_csv, parse_modules_csv, plane_normal, roof_faces,
     starter_inverter, starter_module, tilt_azimuth_of,
 };
 use serde_json::{Value, json};
@@ -143,4 +143,42 @@ fn the_starter_module_and_the_module_cleaner() {
     assert_eq!(none["ok"], json!(false), "no row is not ok");
     assert!(errs(&none).contains(&"wp".to_string()));
     assert!(errs(&none).contains(&"id".to_string()));
+}
+
+#[test]
+fn roof_faces_cluster_upward_triangles() {
+    // a flat 10 m x 10 m triangle at z = 0 (mm): 50 m2, normal up, flat
+    let tris = [0.0, 0.0, 0.0, 10000.0, 0.0, 0.0, 0.0, 10000.0, 0.0];
+    let f = roof_faces(&tris, None, None, None, None, None);
+    assert_eq!(f.len(), 1, "one face");
+    assert_eq!(f[0]["id"], json!("F1"));
+    assert_eq!(f[0]["normal"], json!([0.0, 0.0, 1.0]));
+    assert_eq!(f[0]["flat"], json!(true));
+    assert_eq!(f[0]["azimuth"], serde_json::Value::Null);
+    assert_eq!(f[0]["tilt"].as_f64(), Some(0.0));
+    assert_eq!(f[0]["areaM2"].as_f64(), Some(50.0));
+    let c = f[0]["centroid"].as_array().unwrap();
+    assert!((c[0].as_f64().unwrap() - 3333.33).abs() < 0.01 && (c[1].as_f64().unwrap() - 3333.33).abs() < 0.01, "the centroid");
+    assert_eq!(f[0]["tris"].as_array().unwrap().len(), 9);
+    // two coplanar triangles merge into one cluster
+    let two = [0.0, 0.0, 0.0, 10000.0, 0.0, 0.0, 0.0, 10000.0, 0.0, 0.0, 0.0, 0.0, 0.0, 10000.0, 0.0, -10000.0, 5000.0, 0.0];
+    assert_eq!(roof_faces(&two, None, None, None, None, None).len(), 1, "coplanar triangles are one face");
+    // a vertical wall is skipped (tilt > 80); a tiny face is under the 0.5 m2 minimum
+    let wall = [0.0, 0.0, 0.0, 0.0, 10000.0, 0.0, 0.0, 0.0, 10000.0];
+    assert!(roof_faces(&wall, None, None, None, None, None).is_empty(), "a vertical triangle is no roof face");
+    let tiny = [0.0, 0.0, 0.0, 100.0, 0.0, 0.0, 0.0, 100.0, 0.0];
+    assert!(roof_faces(&tiny, None, None, None, None, None).is_empty(), "0.005 m2 is under 0.5");
+    assert_eq!(roof_faces(&tiny, None, Some(0.001), None, None, None).len(), 1, "with a lower minimum it is a face");
+    // a south-facing 30 degree plane has tilt 30, azimuth 180
+    let s30 = 30.0_f64.to_radians().sin();
+    let c30 = 30.0_f64.to_radians().cos();
+    // build a tilted triangle via two edge vectors in the plane: e1 east, e2 = south uphill (0, -cos30, sin30)
+    let e1 = [10000.0, 0.0, 0.0];
+    let e2 = [0.0, 10000.0 * c30, 10000.0 * s30];
+    let tilted = [0.0, 0.0, 0.0, e1[0], e1[1], e1[2], e2[0], e2[1], e2[2]];
+    let ft = roof_faces(&tilted, None, None, None, None, None);
+    assert_eq!(ft.len(), 1);
+    assert!((ft[0]["tilt"].as_f64().unwrap() - 30.0).abs() < 0.01, "tilt 30: {}", ft[0]["tilt"]);
+    assert!((ft[0]["azimuth"].as_f64().unwrap() - 180.0).abs() < 0.01, "azimuth 180: {}", ft[0]["azimuth"]);
+    assert_eq!(ft[0]["flat"], json!(false));
 }

@@ -363,3 +363,108 @@ pub fn array_kwp(modules: &[Value], module: &Value) -> f64 {
     let x = (modules.len() as f64) * wp / 1000.0;
     (x * 100.0).round() / 100.0
 }
+
+fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+fn add3(a: [f64; 3], b: [f64; 3], k: f64) -> [f64; 3] {
+    [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
+}
+fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+fn unit3(a: [f64; 3]) -> [f64; 3] {
+    let l = a[0].hypot(a[1]).hypot(a[2]);
+    let l = if l == 0.0 { 1.0 } else { l };
+    [a[0] / l, a[1] / l, a[2] / l]
+}
+fn r2(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
+}
+
+struct FaceCluster {
+    n0: [f64; 3],
+    m0: [f64; 3],
+    nsum: [f64; 3],
+    msum: [f64; 3],
+    area: f64,
+    tris: Vec<f64>,
+}
+
+/// `roofFaces(tris, site, opts)` (pv.js): the upward planes of placed triangles (flat `[x0,y0,z0, x1,y1,z1, …]` in mm) →
+/// the faces, biggest first, each `{ id, normal, basis, tilt, azimuth, flat, areaM2, centroid, tris }`.
+pub fn roof_faces(
+    tris: &[f64],
+    site: Option<&Value>,
+    min_area_m2: Option<f64>,
+    max_tilt: Option<f64>,
+    angle_tol: Option<f64>,
+    offset_tol: Option<f64>,
+) -> Vec<Value> {
+    let min_area_m2 = min_area_m2.unwrap_or(0.5);
+    let max_tilt = max_tilt.unwrap_or(80.0);
+    let angle_tol = angle_tol.unwrap_or(0.5);
+    let offset_tol = offset_tol.unwrap_or(30.0);
+    let cos_max = (max_tilt * std::f64::consts::PI / 180.0).cos();
+    let cos_tol = (angle_tol * std::f64::consts::PI / 180.0).cos();
+    let mut clusters: Vec<FaceCluster> = Vec::new();
+    let mut i = 0usize;
+    while i + 8 < tris.len() {
+        let a = [tris[i], tris[i + 1], tris[i + 2]];
+        let b = [tris[i + 3], tris[i + 4], tris[i + 5]];
+        let c = [tris[i + 6], tris[i + 7], tris[i + 8]];
+        i += 9;
+        let cr = cross3(sub3(b, a), sub3(c, a));
+        let l = cr[0].hypot(cr[1]).hypot(cr[2]);
+        if l < 1e-6 {
+            continue;
+        }
+        let n = [cr[0] / l, cr[1] / l, cr[2] / l];
+        if n[2] < cos_max {
+            continue;
+        }
+        let mid = [(a[0] + b[0] + c[0]) / 3.0, (a[1] + b[1] + c[1]) / 3.0, (a[2] + b[2] + c[2]) / 3.0];
+        let area = l / 2.0;
+        let found = clusters.iter().position(|cl| dot3(cl.n0, n) >= cos_tol && (dot3(cl.n0, mid) - dot3(cl.n0, cl.m0)).abs() <= offset_tol);
+        let idx = match found {
+            Some(k) => k,
+            None => {
+                clusters.push(FaceCluster { n0: n, m0: mid, nsum: [0.0; 3], msum: [0.0; 3], area: 0.0, tris: Vec::new() });
+                clusters.len() - 1
+            }
+        };
+        if let Some(k) = clusters.get_mut(idx) {
+            k.nsum = add3(k.nsum, n, area);
+            k.msum = add3(k.msum, mid, area);
+            k.area += area;
+            k.tris.extend_from_slice(&[a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]]);
+        }
+    }
+    let mut kept: Vec<FaceCluster> = clusters.into_iter().filter(|k| k.area / 1e6 >= min_area_m2).collect();
+    kept.sort_by(|a, b| b.area.partial_cmp(&a.area).unwrap_or(std::cmp::Ordering::Equal));
+    kept.iter()
+        .enumerate()
+        .map(|(i, k)| {
+            let normal = unit3(k.nsum);
+            let ta = tilt_azimuth_of(normal, site);
+            let tilt = ta["tilt"].as_f64().unwrap_or(f64::NAN);
+            let az = if ta["azimuth"].is_null() { Value::Null } else { jnum(r2(ta["azimuth"].as_f64().unwrap_or(f64::NAN))) };
+            let cen = [
+                if k.area != 0.0 { k.msum[0] / k.area } else { f64::NAN },
+                if k.area != 0.0 { k.msum[1] / k.area } else { f64::NAN },
+                if k.area != 0.0 { k.msum[2] / k.area } else { f64::NAN },
+            ];
+            json!({
+                "id": format!("F{}", i + 1),
+                "normal": [jnum(normal[0]), jnum(normal[1]), jnum(normal[2])],
+                "basis": basis_of_normal(normal, site),
+                "tilt": jnum(r2(tilt)),
+                "azimuth": az,
+                "flat": ta["flat"].clone(),
+                "areaM2": jnum(r2(k.area / 1e6)),
+                "centroid": [jnum(cen[0]), jnum(cen[1]), jnum(cen[2])],
+                "tris": k.tris
+            })
+        })
+        .collect()
+}
