@@ -4036,6 +4036,24 @@ baseline is listed here.
   allowance, four envelopes (curve right / left, straight, low rail at 0), pip / overlap / clashes / minSpacing).
   Open: `rail-turnouts.js` (`placeTurnout` / `placeAll` / `turnoutChecks` / `turnoutSceneItems` / `turnoutLines3d`),
   rail-clearance `sweep` / `check` / `clearanceSceneItems` / `otherTrackObstacles`, `rail-ui.js`.
+- **Railway clearance sweep, check and plan items (FP14.civilcraft.129, C10).** `cc_civil::rail_clearance` gains the rest of
+  rail-clearance.js over a `RailAlign` closure set (`ok`, `start`, `end`, `length`, `point_at`, `key_stations`,
+  `station_offset`): `sweep` (the stations: start, end, the key stations and the step stations rounded to 6 places;
+  each row the section per track centre — the outline tilted by `cantAt` and widened by `curvatureAt` through
+  `envelope_on` — the total left / right reach, the top, one track's reach and the centres; the automatic step =
+  length / 400, at least 5 ft, else the clearance's own step; no rows without settings or a refused alignment); `check`
+  (obstacles' segments densified (≤ 200 points, step ≥ length / 400), placed by `station_offset` (outside skipped),
+  inside a track's polygon when the height and the profile elevation are known and no reach, else inside the
+  envelope's reach; the deepest point of each obstacle is a hit `{ id, kind, name, sta, off, z, depth, plan }` and a
+  warning `rail.clear.track` (kind track) / `rail.clear.hit`; the least spacing of this alignment's own tracks by
+  `min_spacing` on the cached outlines with `rail.clear.spacing` when neighbours overlap or the centres are under the
+  need; a platform edge's gap with `rail.clear.platform` when negative); `clearance_scene_items` (the two
+  `C-RAIL-CLRN` edges and a cross of 1.5·unitPerMm at each hit); `other_track_obstacles` (other tracks' centrelines
+  with their reach). 1 more test (`apps/civilcraft/civil/tests/rail_clearance_check.rs`: the straight sweep 6 rows,
+  the auto step 21 rows and a key station, a two-track curved sweep with cant from 50 (rows compared with the JS),
+  envelopeEdges, the plan items with a hit, four checks — three hits of four obstacles, a track obstacle with reach and
+  spacing need 3.5048, centres 1 with the R platform 1.2 inside, the L platform 0.04 inside at the cant — the refused
+  alignment and no rows, otherTrackObstacles). Open: `rail-turnouts.js`, `rail-ui.js`; C11 `swept.js`.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
