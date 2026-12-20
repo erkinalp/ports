@@ -3404,7 +3404,7 @@ baseline is listed here.
   mirrored part, 11 chosen clearance pairs, 10 states / patterns, 9 drawing, 8 at / mate / stdPart, 7 subs / couplings,
   5 stackups, 4 clashFilter); chosen clearance pairs now round-trip at version 11. Tests updated (pairs + patterns
   round trip, a version-17 file opens); 124 cc-part tests. Open: the validation and behaviours of those preserved blocks
-  (sub-assemblies, couplings, groups, contact sets, grids, hole sets, states, print / pack, numbering,
+  (sub-assemblies, couplings, groups, contact sets, hole sets, states, print / pack, numbering,
   templates, stackups, stock / laser, motion, drawing, traces, notes), `fileHash` / `isEdited` / `listLinks` / insertion
   and update, contact pair faces and the contact job, and every other `asm-*` module. FP14.partcraft.48: `cc_part::asm_contactset` ports
   `asm-contactset.js`'s model and file reader — `set_by_id`, `set_members`, `sets_of`, `new_set` (`contactset.too_many`,
@@ -3640,7 +3640,16 @@ baseline is listed here.
   removed from it too (a `.75` wiring miss where the raw file block was still copied after `read_mirrors`); checked
   against the JS under Node by `tests/asm_preserved_oracle.mjs` (10 FNV-1a hashes: consts, cleanName, goodCam, readViews,
   ops, unique, removeLast, camFrame, motion, traces); `read_assembly` test
-  `preserved_views_motion_traces_and_pins_read_cleaned`; 2 tests; 157 cc-part tests. Open:
+  `preserved_views_motion_traces_and_pins_read_cleaned`; 2 tests; 157 cc-part tests. FP14.partcraft.78: `cc_part::asm_place`
+  starts `asm-place.js` with `read_grids` (`readGrids`): `MAX_POSITIONS` 2000, `MAX_GRIDS` 100, ids `g\d{1,9}` unique through
+  `take`, the instance in the assembly, `o` within ±1e9, `x` / `y` within ±1.000001, `sx` / `sy` in 1e-3…1e6, `nx` / `ny`
+  integers 1…2000 with `nx · ny ≤ 2000`, the plane through `readers::read_plane` (feature ids up to 16 digits), the name
+  with controls below 0x20 stripped and cut to 60 (or the id), the `read` flag and the cleaned fields; wired into
+  `read_assembly` (`grids` read, out of the verbatim list). `re::feature_id16` added and `Ctx::has_str` (any_id) and the
+  joint axis feature test use it, as the JS assembly readers do (`/^f\d{1,16}$/`); note the part-level `re::feature_id`
+  still allows 9 digits where part.js `ID` allows 16 — a remaining gap. Checked against the JS under Node by
+  `tests/asm_grids_oracle.mjs` (6 FNV-1a hashes: consts, empty, valid 5 with a 10-digit feature, invalid 16, dup,
+  bounds); `read_assembly` test extended with a good and a bad grid; 1 test; 158 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

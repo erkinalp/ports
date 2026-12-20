@@ -1103,7 +1103,7 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
             jv::set(&mut out, "plane2", plane2);
         }
         if let Some(ax) = e.get("axis").filter(|a| jv::truthy(Some(a))) {
-            let feat_ok = ax.get("feature").map(|f| crate::re::feature_id(&js::string_of(Some(f)))).unwrap_or(false);
+            let feat_ok = ax.get("feature").map(|f| crate::re::feature_id16(&js::string_of(Some(f)))).unwrap_or(false);
             let idx = ax.get("index");
             let idx_ok = idx.is_none() || jv::int(idx).is_some_and(|n| (0.0..10000.0).contains(&n));
             if !feat_ok || !idx_ok {
@@ -1255,6 +1255,10 @@ pub fn read_assembly(raw: &Value) -> Result<Value, String> {
         if let Some(v) = j.get(k).filter(|v| !v.is_null() && jv::truthy(Some(v))) {
             jv::set(&mut asm, k, v.clone());
         }
+    }
+    let grids = crate::asm_place::read_grids(j.get("grids"), &inst_ids, &mut take);
+    if !grids.is_empty() {
+        jv::set(&mut asm, "grids", Value::Array(grids));
     }
     let sv = crate::named_views::read_views(j.get("savedViews"));
     let sv_views = jv::arr(sv.get("views")).to_vec();
@@ -1513,6 +1517,11 @@ mod tests {
         );
         jv::set(&mut a, "pins", serde_json::json!([jid, "j9", jid]));
         jv::set(&mut a, "mirrors", serde_json::json!([{"id": "bad"}]));
+        let grid = serde_json::json!({"id": "g1", "name": "G", "inst": iid(&i1), "plane": {"kind": "base", "name": "top"},
+            "o": [0, 0, 0], "x": [1, 0, 0], "y": [0, 0, 1], "sx": 10, "sy": 20, "nx": 2, "ny": 2});
+        let grid_bad = serde_json::json!({"id": "g2", "inst": "i9", "plane": {"kind": "base", "name": "top"},
+            "o": [0, 0, 0], "x": [1, 0, 0], "y": [0, 0, 1], "sx": 10, "sy": 20, "nx": 2, "ny": 2});
+        jv::set(&mut a, "grids", serde_json::json!([grid, grid_bad]));
         let back = match read_assembly(&Value::String(to_json(&a))) {
             Ok(b) => b,
             Err(e) => panic!("reads back: {e}"),
@@ -1528,6 +1537,9 @@ mod tests {
         assert_eq!(back.get("pins"), Some(&serde_json::json!([jid])));
         // an invalid mirror record is dropped by its reader, not kept verbatim
         assert!(back.get("mirrors").is_none());
+        // a good grid is read; one naming a missing instance is dropped, not kept verbatim
+        assert_eq!(back.pointer("/grids/0/id"), Some(&serde_json::json!("g1")));
+        assert_eq!(jv::arr(back.get("grids")).len(), 1);
         // the trace names i9, so the sequence starts above 9
         assert!(jv::n(&back, "seq") >= 10.0);
     }

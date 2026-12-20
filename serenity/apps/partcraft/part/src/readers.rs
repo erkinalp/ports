@@ -25,7 +25,7 @@ impl Ctx<'_> {
         v.and_then(Value::as_str).is_some_and(|s| self.has_str(s))
     }
     fn has_str(&self, s: &str) -> bool {
-        if self.any_id { re::feature_id(s) } else { self.ids.contains(s) }
+        if self.any_id { re::feature_id16(s) } else { self.ids.contains(s) }
     }
     fn ty(&self, v: Option<&Value>) -> Option<&str> {
         v.and_then(Value::as_str).and_then(|s| self.types.get(s)).map(String::as_str)

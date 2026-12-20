@@ -4495,6 +4495,10 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Grids of positions** (FP14.partcraft.78): `cc_part::asm_place::read_grids` ports `readGrids` from `asm-place.js` and
+  `read_assembly` reads `grids` (out of the verbatim list); `re::feature_id16` makes the assembly, mirror and grid plane
+  readers accept up to 16-digit feature ids as the JS does; compared with the JS under Node in 6 hashed cases
+  (`tests/asm_grids_oracle.mjs`) and the `read_assembly` test now covers a good and a bad grid; 1 test.
 - **Preserved blocks: named views, motion, traces, pins** (FP14.partcraft.77): `cc_part::named_views` ports
   `named-views.js` (view list, unique names, `goodCam`, add / rename / update / move / remove, `clean_views`, `read_views`,
   `cam_frame`), `cc_part::motion_trace_read` ports `motion-trace-read.js` (`read_traces` with `maxRef`), and

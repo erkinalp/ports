@@ -14,6 +14,15 @@ pub fn feature_id(s: &str) -> bool {
     }
 }
 
+/// ID = /^f\d{1,16}$/ (part.js ID; the assembly readers' `has` test allows up to 16 digits).
+pub fn feature_id16(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.first() == Some(&b'f') && {
+        let n = digits(b, 1);
+        (1..=16).contains(&n) && n.saturating_add(1) == b.len()
+    }
+}
+
 /// `/^<prefix>\d{1,9}$/` (assembly ids: p parts, i instances, j joints, v views, s steps).
 pub fn prefixed_id(s: &str, prefix: char) -> bool {
     let b = s.as_bytes();
