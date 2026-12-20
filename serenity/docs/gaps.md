@@ -4189,6 +4189,23 @@ baseline is listed here.
   cleaning edge cases, cover override, formula quoting, non-pipe kinds and airvalve / blowoff words, null rims,
   dropped self-loops and ghost ends). Open: `sewer-ui.js`, `water.js`, `water-ui.js`, `detention.js`, `erosion.js`,
   `rain.js`, the `river*.js` family.
+- **Water mains solver (FP14.civilcraft.138, C12).** New `cc_civil::water` for water.js (part 1): `PSI_PER_FT` /
+  `KPA_PER_M`, `limits` (`LIMITS`), `defaults` (psi / kPa criteria placeholders), `empty_water`, `clean_water`
+  (`cleanWater`: untrusted nodes / pipes / settings — every clamp, tank levels put in order and the diameter
+  defaulted, ids unique, the pipes' `check` / `setting` / `curve` / `pattern`, the fittings via the water-objects
+  cleaner), `pump_curve` (`pumpCurve`: one point → shutoff 1.33334 H; three points with or without the shutoff point
+  → the power law `H0 − r·Q^n`), `hw_loss` (`hwLoss`: Hazen–Williams in SI) and `solve` (`solve`: the global gradient
+  method — Hazen–Williams + minor loss, pumps / PRVs / check valves / closed links with their status rechecks,
+  reachability from the fixed heads, the sparse SPD system through dense Cholesky up to 250 unknowns and
+  Jacobi-preconditioned conjugate gradient above, results in project units with `head` / `pressure` / `demand` /
+  `inflow` per node, `q` / `v` / `hl` / `hl1000` / status per link, the problems `noelev`, `pumpcurve`,
+  `nodiameter`, `nolength`, `noconverge`, `isolated`, `lowp`, `highp`, `negp`, `fast`, `pumpfar`, and the demand /
+  supplied totals). 1 more test (`apps/civilcraft/civil/tests/water.rs`: the defaults / limits, one pipe in ft and m
+  (the EPANET 2.3 numbers by hand), the ring symmetry, the two-loop continuity and loop head loss, the pump curves
+  and the pump / free-discharge / pump-off operating points, PRV and check valve and closed pipe, the untrusted
+  cleaner and solver, the tank cleaning, the node cap, and the 24 × 25 grid on the conjugate gradient path).
+  Open: the rest of `water.js` (`fireFlow` / `extended` / `writeInp` / `readInp`), `water-ui.js`, `sewer-ui.js`,
+  `detention.js`, `erosion.js`, `rain.js`, the `river*.js` family.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
