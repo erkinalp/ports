@@ -1416,21 +1416,16 @@ pub fn assemble(a: &AssembleIn) -> Result<PackedOut, String> {
     let mut tri_lights_in: Vec<TriLightInput> = Vec::new();
     let mut glass: Vec<isize> = Vec::new();
     let mut glass_buf: Vec<[f32; 12]> = Vec::new();
-    let mut use_count = vec![0usize; a.meshes.len()];
+    // JS: `let u = useOf.get(it.mesh); useOf.set(it.mesh, u ? null : it)` — a toggle, so an odd number of
+    // placements leaves the last placement (truthy) and an even number leaves null (placed more than once)
     let mut single_idx: Vec<Option<usize>> = vec![None; a.meshes.len()];
-    let mut world_mesh: Vec<bool> = vec![false; a.meshes.len()];
     if let Some(insts) = a.instances {
         for (ii, it) in insts.iter().enumerate() {
-            use_count[it.mesh] += 1;
-            if use_count[it.mesh] == 1 {
-                single_idx[it.mesh] = Some(ii);
-                world_mesh[it.mesh] = true;
-            } else {
-                single_idx[it.mesh] = None;
-                world_mesh[it.mesh] = false;
-            }
+            let prev = single_idx[it.mesh];
+            single_idx[it.mesh] = if prev.is_some() { None } else { Some(ii) };
         }
     }
+    let world_mesh: Vec<bool> = single_idx.iter().map(|x| x.is_some()).collect();
     let world_slot = |o: usize, m: &[f64; 16], glass_buf: &mut Vec<[f32; 12]>| -> isize {
         let v0 = to_world(m, [tris_f(&tris, o), tris_f(&tris, o + 1), tris_f(&tris, o + 2)], true);
         let e1 = to_world(m, [tris_f(&tris, o + 4), tris_f(&tris, o + 5), tris_f(&tris, o + 6)], false);

@@ -4,6 +4,18 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 163
+
+- `FP14.modelcraft.163`: **Reference tracer media + caustic integration** (`render/pt-ref.js` over `packScene`): fixed
+  `cc_m3d::pt_pack::assemble`'s two-level world-mesh selection to the JS `useOf` toggle quirk (an odd number of
+  placements leaves the last placement truthy, an even number leaves null), so portals and emissive slots of a
+  geometry shared three times match JS. New JS-oracle test `pt_ref_integration` builds a caustic scene (a dispersive
+  gem-diamond cube, a diffuse cube and a thin glass cube sharing one geometry, ground, sun and a lamp → caustic block)
+  and a media scene (fog + cloud grid volume) through `pack_scene`, then compares the packed buffer hashes, the caustic
+  block read, radiance samples, render accum, `lightTrace` (64 and 128 direct paths) and toBytes against node's
+  `packScene` + `makeTracer`. Passing: `pt_ref_integration`, plus regressions `pt_pack_scene`, `pt_pack_packscene`,
+  `pt_ref` (4/4). Next: `pt_output` EXR tail (`exr/exr.js` writer), `pt-wgsl`.
+
 ## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 162
 
 - `FP14.modelcraft.162`: **Packing scene front door** (`render/pt-pack.js` `packScene`): `cc_m3d::pt_pack` adds
