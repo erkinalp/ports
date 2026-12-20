@@ -4374,6 +4374,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   harness drive them. 6 tests port the JS test's massing and zoning sections.
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.103`: IDS problems (stable ids, found hashes, more notes, summary) and session (remembered record, run, summary, view, changed detection).
 - `FP14.detailcraft.102`: IDS checker: facetMatch for entity/attribute/property/classification/material/partOf, candidates, and checkIds with failures, spec.none/spec.prohibited, versionMismatch and counts.
 - `FP14.detailcraft.101`: IDS access model: value conversion, predefined types, property sets/quantities/bounded values, SI units, classifications, materials, partOf parents and labels over an IfcSource trait.
 - `FP14.detailcraft.100`: IFC schema tables (type codes, entities, subtypes, CONSTANTS) and IDS reader (parameters, facets, audit, facetText).

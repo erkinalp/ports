@@ -2351,6 +2351,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   facets, `candidates`, `check_ids` with the specification result shape (failures, `more`, `spec.none`,
   `spec.prohibited`, `versionMismatch`, counts). 1 node-oracle test (9 specifications over a fake IFC file). Open:
   `ids/problems.js` + `ids/session.js`, the `IfcFile` → `IfcSource` adapter, UI wiring.
+- **D104, IDS problems + session (FP14.detailcraft.103).** `cc_detail::ids_problems` ports `ids/problems.js` (stable
+  problem ids, found hashes, more notes, summary) and `cc_detail::ids_session` ports `ids/session.js` (`IdsSession`:
+  use/load/clear, run with an IfcSource provider and ifcError, summary, view). 1 node-oracle test. Open: the
+  `IfcFile` → `IfcSource` adapter and the IDS dialog/Problems-source wiring.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
