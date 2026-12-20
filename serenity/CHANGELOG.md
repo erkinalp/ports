@@ -4152,6 +4152,9 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Best-route window** (`FP14.civilcraft.71`): `civilroute.rs` — `civil.route` (open / settings / run / make an alignment
+  in one undo / pick / finish), `civil.route.csv`, the `eg71` prefs, the `eg-route` tool and the best-route window over
+  the `.70` model; 4 UI command tests; UI check pending (not built on this host).
 - **Best-route dialog model** (`FP14.civilcraft.70`): ui_state / ui_points / ui_options / ui_run (status, summary, points,
   profile, CSV) / failure keys / ui_alignment_pis / ui_ends_from_tool for eg-ui's best route window; 3 tests; the UI
   compile check still hits the host's rustc SIGSEGV (pending).

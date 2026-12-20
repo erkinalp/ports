@@ -73,6 +73,7 @@ pub mod civilpoints;
 pub mod civilprofile;
 pub mod civilpropedit;
 pub mod civilprops;
+pub mod civilroute;
 pub mod civilsections;
 pub mod civilsheets;
 pub mod civilsides;

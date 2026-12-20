@@ -329,6 +329,18 @@ pub const COMMANDS: &[(&str, &str, &str, &str)] = &[
         "{} → the project's corridor templates written as a .cctemplates.json file through the save service",
     ),
     (
+        "civil.route",
+        "Best route",
+        "",
+        "{} | \"off\" | JSON `{ui:{fx,fy,tx,ty,grade,radius,width,side,earth,cell} | run:true | make:true | finish:[[x,y],...] | pick:true}` → opens / closes the best-route dialog; sets its settings; searches the graded surface (else existing ground) and fills the status / summary / profile / points / CSV; makes an alignment from the route (one undo step); turns on the eg-route pick tool",
+    ),
+    (
+        "civil.route.csv",
+        "Save the best route's points as CSV",
+        "",
+        "{} → the last route's point table (point,x,y,z,station) written as route.csv through the save service",
+    ),
+    (
         "civil.corridor.panel",
         "Corridors panel",
         "",
@@ -662,6 +674,8 @@ pub struct CivilView {
     pub corridor_panel_open: bool,
     /// the template manager is open (civiltemplates.rs)
     pub templates_open: bool,
+    /// the best-route dialog (civilroute.rs)
+    pub route: crate::civilroute::RouteDlg,
     pub gis_export_format: String,
     /// the Coordinates window
     pub crs_dlg: Option<crate::civilcrs::CrsDlg>,
@@ -750,6 +764,7 @@ impl CivilView {
             gis_selection: None,
             corridor_panel_open: false,
             templates_open: false,
+            route: crate::civilroute::RouteDlg::default(),
             gis_export_format: "shp".into(),
             crs_dlg: None,
             gis3: crate::civilcrs::Gis3::default(),
@@ -2756,6 +2771,16 @@ fn run_open(app: &mut UiApp, id: &str, name: &str, params: &Params, dark: bool) 
         "civil.gis.layer" => cv.gis_layer_cmd(&name)?,
         "civil.corridor" => crate::civilcorridor::corridor_command(cv, &name)?,
         "civil.templates" => crate::civiltemplates::templates_command(cv, &name)?,
+        "civil.route" => crate::civilroute::route_command(cv, &name)?,
+        "civil.route.csv" => {
+            let (fname, bytes, said) = crate::civilroute::route_csv(cv).ok_or("civil.route.csv: no route result yet")?;
+            let save = app.services.save.as_mut().ok_or("civil.route.csv: saving is not available here")?;
+            if save(&fname, bytes)?.is_some()
+                && let Some(cv) = app.civil.as_mut()
+            {
+                cv.message = said;
+            }
+        }
         "civil.templates.save" => {
             let file = cc_civil::templates::project_templates_file(&cv.project.state);
             let bytes = serde_json::to_vec_pretty(&file).map_err(|e| format!("civil.templates.save: {e}"))?;
@@ -3330,6 +3355,7 @@ pub fn ui(app: &mut UiApp, ui: &mut egui::Ui) {
         crate::civilgisops::tools_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilcorridor::corridor_window(cv, ui.ctx(), &t);
         crate::civiltemplates::templates_window(cv, ui.ctx(), &t, &mut iacts);
+        crate::civilroute::route_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilterrain::terrain_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilcad::cad_window(cv, ui.ctx(), &t, &mut iacts);
         crate::civilterrain::geotiff_window(cv, ui.ctx(), &t, &mut iacts);

@@ -3380,6 +3380,23 @@ baseline is listed here.
   best-route window / command over this model remains open. The `cargo check -p cc-ui-egui --tests --locked` after
   `cargo clean -p cc-ui-egui` was attempted this round and hit the host's rustc 1.99 SIGSEGV in cc-civil (RUST_MIN_STACK
   16G), so the UI compile check and the earlier pending UI test runs stay recorded as pending.
+
+- **The best-route window and command (FP14.civilcraft.71).** New `studio/ui-egui/src/civilroute.rs` over the `.70` model:
+  `civil.route` (open / off / `{ui:{...}}` overriding only the remembered `eg71` settings / `{run:true}` searching the
+  graded surface else the existing ground / `{make:true}` adding an alignment from the route's path through
+  `ui_alignment_pis` in one undo step with `next_id("a")` and the `eg.rt.name` / `eg.rt.undo` / `eg.rt.made` words /
+  `{pick:true}` closing the dialog and turning on the `eg-route` tool / `{finish:[[x,y],...]}` setting the ends from the
+  tool's first and last points through `ui_ends_from_tool` and running / bad JSON and unknown actions refused),
+  `civil.route.csv` (the last route's `route.csv` point table through the save service), the remembered settings written
+  as `eg71` in the prefs JSON (`prefs_json` / `load_prefs` in `civilmore.rs`), the `Tool::Route` (`eg-route`) tool in
+  `civiltools.rs` (toolbar / hint / title keys `eg.rt.*`, click snapping and the draft finish calling
+  `civilroute::tool_finish`, back to Select), the `route_window` (the lead note and `eg.rt.noground`, the labelled form
+  fields with their JS validation — comma decimal, finite, min..max, `aria-invalid` style — the Pick / Run buttons, the
+  status paragraph, the summary grid, the profile chart, the point table, Make an alignment / CSV), and the
+  `COMMANDS` registration (`civil.route`, `civil.route.csv`). 4 tests in `civilroute.rs` (the open / set / run / make
+  flow with one undo; the failures and the CSV; the tool finish, the one-point refusal and the 3-decimal ends; the prefs
+  round trip and the filtered `ui` overlay). PENDING HOST VERIFICATION: `cargo check -p cc-ui-egui` was not run on this
+  host; `rustfmt --check` on the touched files is clean; the earlier pending UI test runs stay pending.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

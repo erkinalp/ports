@@ -35,6 +35,8 @@ pub enum Tool {
     Parcel,
     /// drainage-ui.js: started from the Drainage block (no toolbar button, no key)
     Catchment,
+    /// eg-ui.js EG.71: the start and end of a best route (no toolbar button, no key)
+    Route,
 }
 
 /// The tools in toolbar order.
@@ -53,6 +55,7 @@ impl Tool {
             "feature" => Tool::Feature,
             "parcel" => Tool::Parcel,
             "catchment" => Tool::Catchment,
+            "route" | "eg-route" => Tool::Route,
             _ => return None,
         })
     }
@@ -67,6 +70,7 @@ impl Tool {
             Tool::Feature => "feature",
             Tool::Parcel => "parcel",
             Tool::Catchment => "catchment",
+            Tool::Route => "route",
         }
     }
     /// civilcraft.js `TOOL_HINT` (language keys).
@@ -81,6 +85,7 @@ impl Tool {
             Tool::Feature => "fl.tool.hint",
             Tool::Parcel => "pc.hint",
             Tool::Catchment => "dr.hint",
+            Tool::Route => "eg.rt.hint",
         })
     }
     /// The toolbar label and tooltip keys (ui.inc).
@@ -95,6 +100,7 @@ impl Tool {
             Tool::Feature => ("toolbar.feature", "toolbar.feature.title"),
             Tool::Parcel => ("pc.draw", "pc.hint"),
             Tool::Catchment => ("dr.draw", "dr.hint"),
+            Tool::Route => ("eg.rt.title", "eg.rt.hint"),
         }
     }
     /// The single-key shortcut (civilcraft.js keydown `keyCmd`; the Parcel tool has none).
@@ -107,7 +113,7 @@ impl Tool {
             Tool::Boundary => egui::Key::O,
             Tool::Pipe => egui::Key::P,
             Tool::Feature => egui::Key::L,
-            Tool::Parcel | Tool::Catchment => return None,
+            Tool::Parcel | Tool::Catchment | Tool::Route => return None,
         })
     }
 }
@@ -385,7 +391,7 @@ impl CivilView {
                     }
                 }
             }
-            Tool::Alignment | Tool::Pad | Tool::Boundary | Tool::Catchment => {
+            Tool::Alignment | Tool::Pad | Tool::Boundary | Tool::Catchment | Tool::Route => {
                 if let Some(l) = self.tools.draft.last() {
                     let q = self.css(l.x, l.y);
                     if hypot(q.0 - s.0, q.1 - s.1) < 3.0 {
@@ -484,6 +490,15 @@ impl CivilView {
                 let closed = self.tools.closed;
                 self.tools.closed = false;
                 if self.finish_feature(&pts, closed, &units) {
+                    self.set_tool(Tool::Select);
+                } else {
+                    self.tools.draft = pts;
+                }
+            }
+            Tool::Route => {
+                // eg-ui.js finish: the route dialog's ends, then the search (the tool goes back to Select)
+                let xy: Vec<(f64, f64)> = pts.iter().map(|p| (p.x, p.y)).collect();
+                if crate::civilroute::tool_finish(self, &xy) {
                     self.set_tool(Tool::Select);
                 } else {
                     self.tools.draft = pts;
