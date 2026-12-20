@@ -4,6 +4,27 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 144
+
+- `FP14.modelcraft.144`: **Adaptive sampling and .cube LUTs** (0.7 RN.7 / RN.8; RENDER-SPEC § 3.2). `cc_m3d::pt_adapt`
+  ports `render/pt-adapt.js`: `PASS` (4), `FLOOR` (0.02), `min_passes` (`min || 16`, at least four passes), `Adaptive`
+  (active mask, count, `update` judging each active pixel from the AP1 luminance of its accumulation: pass mean
+  m = ΔY/ΔN, S1/S2 accumulators, J = round(N/4), μ, v, se, converged when se ≤ noise·(μ + FLOOR)) and
+  `run_adaptive` (passes of PASS samples until converged or spp, with an optional initial accumulation).
+  `cc_m3d::exr_cube` ports `exr/cube.js`: `CubeError` (`damaged`, with the English `ccexr.cube.*` sentences and
+  `{fill}` substitution; the page's i18n catalog is not consulted), `Cube`, `read_cube` (line split, `#` comments,
+  `TITLE` quoted or bare, `LUT_1D_SIZE` 2…65536 and `LUT_3D_SIZE` 2…256, `DOMAIN_MIN`/`DOMAIN_MAX`,
+  `LUT_*_INPUT_RANGE`, unknown keywords collected into one skipped note, 1D rows then 3D rows; errors for no size,
+  bad size, bad line, wrong count, keyword after rows, impossible domain), `write_cube` (7 significant digits as
+  `toPrecision(7)` then JS number text, quotes in the title → `'`, DOMAIN lines only when non-default), `identity_cube`,
+  `apply_cube` (1D shaper first when present, clamp01 with NaN → 0, trilinear by default and tetrahedral) and
+  `apply_cube_to_image`. Canonical-JSON JS-oracle test `pt_adapt_cube` (minPasses including null, makeAdaptive
+  over 8 passes with a mock tracer, defaults, a no-progress update, runAdaptive in two cases with call logs, six
+  readCube texts with their writeCube output, 17 refused files with messages, two identity cubes, applyCube on three
+  tables including NaN and out-of-domain inputs, applyCubeToImage on 4- and 3-channel buffers). Passing. Open:
+  `pt-post` (now unblocked by `apply_cube`), `pt-mix`, `pt-volume`, `pt-caustic`, `pt-lights`, `pt-denoise`,
+  `pt-pack`, `pt-output`, `pt-ref`, `pt-wgsl`.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 143
 
 - `FP14.modelcraft.143`: **Many-light sampling tree** (0.7 RN.3; RENDER-SPEC § 5.2, § 6.5): `cc_m3d::pt_lighttree` ports
