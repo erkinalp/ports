@@ -3837,6 +3837,20 @@ baseline is listed here.
   (`apps/civilcraft/civil/tests/pointcloud_info.rs`: 21 header and error cases against the Node oracle). Open:
   pointcloud.js's scan loaders (text, PLY, PCD, PTX, the Keeper / Bounds and the 4 MB byte reader), the LAS / LAZ
   reader (las.js), the web-e57 fallback, the point UIs.
+- **Point cloud loading core (FP14.civilcraft.116).** `cc_civil::pointcloud` gains the loading half of pointcloud.js:
+  `Keeper` (`new` with the floored cap and the rate at most 1, `want` with the accumulator, `halve` keeping every
+  other point at half the rate, `put` storing rgb as 16-bit / intensity as float32 / class as 8-bit with the JS
+  ToUint16 / ToUint8 rules), `Bounds`, `clamp16`, `intensities` (whole numbers 0..65535 kept, others stretched),
+  `ptx_info` (the 10-line header shapes, columns x rows or the byte rate, the column count, meters, `pc.ptx.bad`),
+  `scan_text` (the PTS count line, the skipped lines note `pc.text.skipped`, the colour columns only when the row is
+  long enough), `CloudRead` (with `to_cloud`) and `finish` (the floored origin, the float32 positions relative to it,
+  the 8-bit colours with the 16-bit shift by 8, the all-zero `pc.no_color` note, the 0..65535 intensities, the
+  classes, the bounds, the units with `zUnit` falling back to `unit`, the short-read note on LAS / LAZ); 1 more test
+  (`apps/civilcraft/civil/tests/pointcloud_load.rs`: the keeper trace and halving from the Node oracle, the bounds,
+  clamp16, the intensity stretch, ptxInfo (valid, no rows, two bad heads), scanText and finish against the oracle).
+  Note: compiling `cc-civil` now needs `RUST_MIN_STACK=1073741824` (the 512 MB rustc stack crashed in LLVM's dwarf
+  emission). Open: the PLY / PCD / PTX scan loaders, the LAS / LAZ reader, `loadCloud`'s budget clamp, the web-e57
+  fallback, the point UIs.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
