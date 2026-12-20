@@ -296,7 +296,7 @@ pub struct Sys {
     pub k: Csr,
     pub m: Option<Csr>,
 }
-fn expand_terms(sys: &Sys, d: usize) -> Vec<(usize, f64)> {
+pub fn expand_terms(sys: &Sys, d: usize) -> Vec<(usize, f64)> {
     match &sys.slave[d] {
         Some(terms) => terms.iter().filter_map(|&(m, c)| if sys.red[m] >= 0 { Some((sys.red[m] as usize, c)) } else { None }).collect(),
         None => {

@@ -2278,6 +2278,14 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   (linear with/without t, tail), `synthetic_motion`, `sdof_step`, `rayleigh_coeffs`, `modal_damping`, `modal_history`
   and `newmark`/`newmark_with` (average acceleration, C = a0 M + a1 K, IC(0)-PCG with reused factor, per-step callback).
   1 node-oracle test. Open: frame-dyn responseSpectrum/timeHistory (needs frame-push), frame-push, bim slabsAndWalls.
+- **D87, app/fem frame-push core (FP14.detailcraft.86).** `cc_detail::fem_push` ports the nonlinear system and element
+  response of `app/fem/frame-push.js`: `solve_local_load`, `dense`, `nl_system` (beams with hinge capacity/ends, releases,
+  P-delta tangent cache, plastic K_other from plates/solids/springs, gravity state with member-load condensation and slab
+  area/self-weight), `new_state`, `beam_response` (trial forces, gauge/hardening, closest-point Newton return mapping,
+  consistent tangent), `assemble` (internal force/tangent, next state, responses), `lin_solve` and `fix_control`.
+  1 node-oracle test: nlSystem fields/alpha/cap/ends/k0/T, yielding responses at two moderate displacements (active
+  hinge, f/dp/kap/kep, K), P-delta variant, no-shape warning. Open: `pushover_of_frame`/`nl_time_history_of_frame`,
+  gravity-state oracle.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
