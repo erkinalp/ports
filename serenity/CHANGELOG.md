@@ -4,6 +4,23 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 136
+
+- `FP14.modelcraft.136`: **My objects folders** (0.14 MW.503): `cc_m3d::myobjects_folders` ports
+  `myobjects/folders.js` — `DEPTH` (4), `PART` (40), `clean_path` (whitespace runs collapsed, each part 1–40
+  characters, at most 4 levels, "" the top level, None when invalid), `base_name`, `parent_of`, `join`, `depth_of`,
+  `within`, `clean_name`, `folder_paths` (the paths in use or empty with their ancestors, sorted case-insensitively
+  as the JS `localeCompare` sensitivity base does for these names), `build_tree` ({path, name, children, objects},
+  children and objects sorted by name), `objects_in`, `plan_move_object`, `plan_move_folder` (rename and move as
+  one; errors folder/inside/exists/deep; changes, empties and the path map, identity when unchanged),
+  `plan_drop_folder` (into a folder keeping its name), `plan_remove_folder` (objects up to the parent, inner folders
+  up a level, the folder's empty entry dropped), `search` (name, maker, model, category and folder joined and
+  lowercased; every word must match) and `still_empty`. Canonical-JSON JS-oracle test `myobjects_folders`
+  (cleanPath/cleanName edge cases, the simple helpers, folderPaths with and without empties, the whole tree,
+  objectsIn, all four plan families with map samples and errors, search, stillEmpty). Passing. Open: the
+  browser-only my-objects pieces are deferred in gaps.md — `myobjects/keep-store.js` (IndexedDB `KeepStore`) and
+  `myobjects/my-objects.js` (DOM panel, IndexedDB and the fetch API client).
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 135
 
 - `FP14.modelcraft.135`: **Unit table and unit preferences** (0.7 UNITS): ModelCraft's `app/unit-table.js` and

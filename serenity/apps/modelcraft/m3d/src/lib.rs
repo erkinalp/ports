@@ -78,6 +78,7 @@ pub mod mesh_uv;
 pub mod mesh_ws;
 pub mod meshin;
 pub mod model;
+pub mod myobjects_folders;
 pub mod nurbs_analysis;
 pub mod nurbs_basis;
 pub mod nurbs_construct;

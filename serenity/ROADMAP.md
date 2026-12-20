@@ -147,6 +147,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-20 FP14.modelcraft.133: ModelCraft decals: cc_m3d::shading_decal (make/clean/at/geometry/graph), JS-oracle test shading_decal.
 - 2026-12-20 FP14.modelcraft.134: ModelCraft shared pure utilities: undo_report, scale_factors, lumber_sizes, pinned_sizes, workspaces registry, JS-oracle test shared134.
 - 2026-12-20 FP14.modelcraft.135: ModelCraft unit table and unit prefs: cc_m3d::unit_table + unit_prefs (byte-identical shared JS copied from the verified BimCraft port, + unit_name), JS-oracle test unity.
+- 2026-12-20 FP14.modelcraft.136: ModelCraft my-objects folders: cc_m3d::myobjects_folders (clean paths/names, folder tree, move/drop/remove plans, search), JS-oracle test myobjects_folders.
 - 2026-12-20 FP14.modelcraft.117: ModelCraft relief modifier maths (0.14 MW.130): cc_m3d::mesh_relief patterns/height/edgeLengths/coarseLimit/levelsFor/ballFace/ballPlan/relief with JS-oracle test.
 - 2026-12-19 FP suite integration: the seven 0.14 app branches are merged on `feat/fp-suite-0.14` at `aba0479a` (merge commits `2550774d`, `f030e5cf`, `da532fd6`, `d78f5900`, `21cfc33d`, `a16ad582`); MarkupCraft/TakeoffCraft shared state was separated in `2ac9b164`; the merged UI check passes through MarkupCraft+TakeoffCraft and currently hits rustc's stack limit with all seven apps — see `docs/suite-0.14.md`.
 - 2026-12-15 FP14.modelcraft.116: ModelCraft Catmull-Clark subdivision (0.7 MD.4): cc_m3d::subdiv subdivide/flat/creaseOf/limitPositions with JS-oracle test.
