@@ -3563,6 +3563,14 @@ baseline is listed here.
   and `array_kwp(modules, module)` (count × wp / 1000 rounded to 2 decimals); 1 more test
   (`apps/civilcraft/civil/tests/pv.rs`). Open: the roof-face maths (`roofFaces`, `fitFace`), `winterPitch`,
   `groundLayout`, `solar.js`, `solar-state.js`, `solar-run.js`.
+- **Solar array project state (FP14.civilcraft.87).** `cc_civil::solar` gains `clean_solar_array(a, next_id)` and
+  `clean_solar(obj, next_id)` (solar-state.js): the untrusted PV array — region `{kind}` parcel / pad (a 40-char ref) or
+  poly (up to 2000 finite points at least 3), keep-outs (up to 200 40-char ids), ground eg / fg / auto, site lat / lon
+  within range with optional tz (-12..14) and north, the cleaned module (STARTER_MODULE when absent), the cleaned
+  options, the summary (count / modules / kwp and an optional kwh), the `sa<n>` id or the caller's id generator and the
+  `Solar array` default name; `clean_solar` keeps up to 100 valid arrays as `{ arrays }`, null when none; 1 more test
+  (`apps/civilcraft/civil/tests/solar.rs`). Open: `solar-run.js`, `solar.js`'s planner / geometry / horizon / yield /
+  tables, `pv.js`'s roof-face maths, `winterPitch`, `groundLayout`, the named-zone lookup.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
