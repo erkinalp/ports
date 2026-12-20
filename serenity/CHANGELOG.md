@@ -4,6 +4,23 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 131
+
+- `FP14.modelcraft.131`: **Texture sets to material graphs** (0.7 MT.3): `cc_m3d::shading_texset` ports
+  `shading/texset.js` — `ROLES`, `role_of` (the role of a texture-set file by the usual words: colour by albedo /
+  base colour / diffuse / color, rough, gloss/smooth, metal, normal/nor/norm/nrm with the dx/directx convention,
+  height/displacement/disp/bump, ao/ambient occlusion/occlusion, opacity/alpha/mask/cutout, emissive/emission/emit;
+  packed maps — arm, orm, rma, mra, packed — and previews — preview, thumb(nail), render, sphere — left out; path
+  base after the last slash, picture extension only, runs of `_ - .` read as spaces), `pick_maps` (one file per role:
+  an OpenGL normal before a DirectX one, PNG before JPEG before WebP, displaced files in `skipped`, gloss dropped
+  when roughness is present, the normal convention kept) and `texture_set_graph` (Picture nodes into the output:
+  colour → base_color, roughness or 1 − gloss through a Math `oneminus` node → specular_roughness, metalness →
+  base_metalness, normal → Picture + Normal map node with the convention → normal, opacity → geometry_opacity,
+  emission → emission_color with emission_luminance 100, height → displacement, ao left unlinked; output layout
+  x/y, width/height the tile, mapping uv, displacement_scale 0; a custom key function; the result through
+  `clean_graph`). Canonical-JSON JS-oracle test `shading_texset` (ROLES, roleOf on 53 names, pickMaps on 5 sets,
+  textureSetGraph on 5 map sets). Passing. Open: `compile-wgsl.js`, `doc.js`, the editor and library, `decal.js`.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 130
 
 - `FP14.modelcraft.130`: **Shading images and bake** (0.7 MT.1; RENDER-SPEC § 6.6): `cc_m3d::shading_images` ports the
