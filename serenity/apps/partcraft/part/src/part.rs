@@ -644,6 +644,270 @@ fn num(v: Option<&Value>, lo: f64, hi: f64) -> bool {
 }
 
 /// `readPart(raw)`: a clean part, or the message.
+// ---------------------------------------------------------------- the small kept settings
+
+const EXPORT_FORMATS: [&str; 5] = ["step", "stl", "3mf", "pdf", "dxf"];
+
+/// `cleanExportOnSave(v)`: the Export on every save setting as the file keeps it, or none.
+fn clean_export_on_save(v: Option<&Value>) -> Option<Value> {
+    let v = v.filter(|v| v.is_object() && !v.is_array())?;
+    let want = jv::arr(v.get("formats"));
+    let formats: Vec<Value> = EXPORT_FORMATS.iter().filter(|f| want.iter().any(|w| w.as_str() == Some(**f))).map(|f| (*f).into()).collect();
+    let mut pattern = match v.get("pattern").and_then(Value::as_str) {
+        Some(s) => {
+            let cleaned: String = s.chars().filter(|c| *c != '\\' && *c != '/' && !(*c <= '\u{1f}')).collect();
+            js::slice16(&js::trim(&cleaned), 120)
+        }
+        None => String::new(),
+    };
+    if pattern.is_empty() || (!pattern.contains("{name}") && !pattern.contains("{sheet}")) {
+        pattern = "{name}".into();
+    }
+    let on = v.get("on") == Some(&Value::Bool(true)) && !formats.is_empty();
+    Some(jv::obj(vec![("on", on.into()), ("formats", Value::Array(formats)), ("pattern", pattern.into())]))
+}
+
+/// `cleanWebPage(raw)`: the last choices of Save as a web page, or none.
+fn clean_web_page(raw: Option<&Value>) -> Option<Value> {
+    let raw = raw.filter(|v| v.is_object() || v.is_array())?;
+    let text = |s: &str| -> String { js::slice16(&js::strip_ctrl(s), 80) };
+    let fin = |v: Option<&Value>| v.and_then(Value::as_f64).filter(|x| x.is_finite() && x.abs() <= 1e12);
+    let mut picks: Vec<Value> = Vec::new();
+    for p in jv::arr(raw.get("picks")) {
+        if picks.len() >= 3 {
+            break;
+        }
+        let Some(name) = p.get("name").and_then(Value::as_str).filter(|n| !n.is_empty()) else { continue };
+        let (Some(min), Some(max)) = (fin(p.get("min")), fin(p.get("max"))) else { continue };
+        let Some(steps) = p.get("steps").and_then(Value::as_f64).filter(|x| x.is_finite() && x.fract() == 0.0 && *x >= 2.0 && *x <= 12.0)
+        else {
+            continue;
+        };
+        picks.push(jv::obj(vec![
+            ("name", text(name).into()),
+            ("min", jv::num(min)),
+            ("max", jv::num(max)),
+            ("steps", jv::unum(steps as usize)),
+        ]));
+    }
+    let configs: Vec<Value> =
+        jv::arr(raw.get("configs")).iter().filter_map(|n| n.as_str().filter(|s| !s.is_empty()).map(|s| text(s).into())).take(500).collect();
+    let mode = if raw.get("mode").and_then(Value::as_str) == Some("configs") { "configs" } else { "sliders" };
+    if picks.is_empty() && configs.is_empty() {
+        return None;
+    }
+    let mut o = jv::obj(vec![("mode", mode.into()), ("picks", Value::Array(picks))]);
+    if !configs.is_empty() {
+        jv::set(&mut o, "configs", Value::Array(configs));
+    }
+    Some(o)
+}
+
+/// `cleanSweep(raw)`: the last parameter sweep's settings, or none.
+fn clean_param_sweep(raw: Option<&Value>) -> Option<Value> {
+    let raw = raw.filter(|v| v.is_object())?;
+    let arr = raw.get("specs").and_then(Value::as_array)?;
+    let mut specs: Vec<Value> = Vec::new();
+    for sp in arr {
+        if specs.len() >= 2 {
+            break;
+        }
+        if !sp.is_object() || !sp.get("name").and_then(Value::as_str).is_some_and(|n| !n.is_empty()) {
+            continue;
+        }
+        let text = |k: &str, n: usize| -> Value {
+            let s = match sp.get(k) {
+                None | Some(Value::Null) => String::new(),
+                Some(v) => js::str_of(Some(v)),
+            };
+            js::slice16(&js::strip_ctrl(&s), n).into()
+        };
+        let mode = if sp.get("mode").and_then(Value::as_str) == Some("list") { "list" } else { "range" };
+        specs.push(jv::obj(vec![
+            ("name", text("name", 40)),
+            ("mode", mode.into()),
+            ("start", text("start", 40)),
+            ("end", text("end", 40)),
+            ("steps", text("steps", 6)),
+            ("list", text("list", 2000)),
+        ]));
+    }
+    if specs.is_empty() {
+        return None;
+    }
+    Some(jv::obj(vec![("specs", Value::Array(specs))]))
+}
+
+fn fid_ok(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() >= 2 && b.len() <= 17 && b[0] == b'f' && b[1..].iter().all(u8::is_ascii_digit)
+}
+
+fn did_ok(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() >= 2 && b.len() <= 10 && b[0] == b'd' && b[1..].iter().all(u8::is_ascii_digit)
+}
+
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = y - if m <= 2 { 1 } else { 0 };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = m + if m > 2 { -3 } else { 9 };
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146097 + doe - 719468
+}
+
+fn civil_from_days(z: i64) -> (i64, i64, i64) {
+    let z = z + 719468;
+    let era = if z >= 0 { z } else { z - 146096 } / 146097;
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = mp + if mp < 10 { 3 } else { -9 };
+    (y + if m <= 2 { 1 } else { 0 }, m, d)
+}
+
+/// A JS `Date.parse` for the ISO forms the Deleted list holds (date-only, or date-time with Z or ±HH:MM).
+fn iso_parse_ms(s: &str) -> Option<f64> {
+    let b = s.as_bytes();
+    if b.len() < 10 || b[4] != b'-' || b[7] != b'-' {
+        return None;
+    }
+    let num = |a: usize, n: usize| -> Option<i64> {
+        let part = s.get(a..a + n)?;
+        if !part.bytes().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        part.parse::<i64>().ok()
+    };
+    let (y, mo, d) = (num(0, 4)?, num(5, 2)?, num(8, 2)?);
+    if !(1..=12).contains(&mo) || d < 1 || d > 31 {
+        return None;
+    }
+    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    let mdays = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if d > mdays[(mo - 1) as usize] {
+        return None;
+    }
+    let mut ms = days_from_civil(y, mo, d) as f64 * 86_400_000.0;
+    if b.len() == 10 {
+        return Some(ms);
+    }
+    if b[10] != b'T' && b[10] != b' ' {
+        return None;
+    }
+    if b.len() < 19 || b[13] != b':' || b[16] != b':' {
+        return None;
+    }
+    let (h, mi, se) = (num(11, 2)?, num(14, 2)?, num(17, 2)?);
+    if h > 23 || mi > 59 || se > 59 {
+        return None;
+    }
+    ms += (h * 3600 + mi * 60 + se) as f64 * 1000.0;
+    let mut i = 19usize;
+    if i < b.len() && b[i] == b'.' {
+        let start = i + 1;
+        let mut j = start;
+        while j < b.len() && b[j].is_ascii_digit() {
+            j += 1;
+        }
+        if j == start {
+            return None;
+        }
+        let digits = &s[start..j];
+        let mut frac = 0.0f64;
+        for (k, c) in digits.bytes().enumerate().take(3) {
+            frac += f64::from(c - b'0') * 10f64.powi(-(k as i32 + 1));
+        }
+        ms += (frac * 1000.0).round();
+        i = j;
+    }
+    if i == b.len() {
+        return Some(ms);
+    }
+    let rest = &s[i..];
+    let off: f64 = if rest == "Z" || rest == "z" {
+        0.0
+    } else if rest.len() == 6 && (rest.starts_with('+') || rest.starts_with('-')) && rest.as_bytes()[3] == b':' {
+        let hh: i64 = rest[1..3].parse().ok()?;
+        let mm: i64 = rest[4..6].parse().ok()?;
+        let sign = if rest.starts_with('+') { 1.0 } else { -1.0 };
+        sign * f64::from((hh * 60 + mm) as i32) * 60_000.0
+    } else {
+        return None;
+    };
+    Some(ms - off)
+}
+
+fn iso_to_string(ms: f64) -> String {
+    let total = ms.round() as i64;
+    let days = total.div_euclid(86_400_000);
+    let rem = total.rem_euclid(86_400_000);
+    let (y, m, d) = civil_from_days(days);
+    let h = rem / 3_600_000;
+    let mi = (rem / 60_000) % 60;
+    let se = (rem / 1000) % 60;
+    let milli = rem % 1000;
+    format!("{y:04}-{m:02}-{d:02}T{h:02}:{mi:02}:{se:02}.{milli:03}Z")
+}
+
+/// deleted-items.js `clean(raw)`: the Deleted items list from untrusted file data.
+fn clean_deleted(raw: Option<&Value>) -> Vec<Value> {
+    let Some(arr) = raw.and_then(Value::as_array) else { return Vec::new() };
+    let start = arr.len().saturating_sub(50);
+    let mut out: Vec<Value> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    for e in &arr[start..] {
+        if !e.is_object() {
+            continue;
+        }
+        let Some(id) = e.get("id").and_then(Value::as_str).filter(|s| did_ok(s)) else { continue };
+        if seen.contains(id) {
+            continue;
+        }
+        let Some(items_raw) = e.get("items").and_then(Value::as_array).filter(|a| !a.is_empty() && a.len() <= 500) else { continue };
+        let at = e.get("at").and_then(Value::as_str).filter(|s| js::len16(s) <= 40).and_then(iso_parse_ms).map(iso_to_string);
+        let Some(at) = at else { continue };
+        let mut items: Vec<Value> = Vec::new();
+        let mut bad = false;
+        for it in items_raw {
+            let Some(f) = it.get("f").filter(|f| f.is_object()) else {
+                bad = true;
+                break;
+            };
+            let ok = f.get("id").and_then(Value::as_str).is_some_and(fid_ok)
+                && f.get("type").and_then(Value::as_str).is_some()
+                && f.get("name").and_then(Value::as_str).is_some();
+            if !ok {
+                bad = true;
+                break;
+            }
+            let text = jv::stringify(f);
+            if js::len16(&text) > 400_000 {
+                bad = true;
+                break;
+            }
+            let after = it.get("after").and_then(Value::as_str).filter(|s| fid_ok(s)).map_or(Value::Null, |s| s.into());
+            let index = it
+                .get("index")
+                .and_then(Value::as_f64)
+                .filter(|x| x.is_finite() && x.fract() == 0.0 && *x >= 0.0 && *x < 100_000.0)
+                .map_or_else(|| jv::unum(0), jv::num);
+            items.push(jv::obj(vec![("f", jv::parse(&text).unwrap_or(Value::Null)), ("after", after), ("index", index)]));
+        }
+        if bad || items.is_empty() {
+            continue;
+        }
+        seen.insert(id.to_string());
+        out.push(jv::obj(vec![("id", id.into()), ("at", at.into()), ("items", Value::Array(items))]));
+    }
+    out
+}
+
 pub fn read_part(raw: &Value) -> Result<Value, String> {
     let parsed;
     let j = match raw {
@@ -668,6 +932,17 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
     let mut part = new_part(if name.is_empty() { "Part1" } else { &name });
     if num(j.get("resolution"), 8.0, 512.0) {
         jv::set(&mut part, "resolution", jv::num(js::round(jv::n(j, "resolution"))));
+    }
+    // 0.14 MW.535: tooth length and density of every comb (no file version: an older reader ignores the key)
+    if let Some(cv) = j.get("combView").filter(|v| jv::truthy(Some(v)) && (v.is_object() || v.is_array())) {
+        let fin = |k: &str| cv.get(k).and_then(Value::as_f64).filter(|x| x.is_finite());
+        let len = fin("len").map_or(0.1, |x| js::max(0.02, js::min(0.5, x)));
+        let dens = fin("dens").map_or(64.0, |x| js::round(js::max(8.0, js::min(256.0, x))));
+        jv::set(&mut part, "combView", jv::obj(vec![("len", jv::num(len)), ("dens", jv::num(dens))]));
+    }
+    // 0.14 MW.232: built, then mirrored
+    if j.get("mirrored") == Some(&Value::Bool(true)) {
+        jv::set(&mut part, "mirrored", true.into());
     }
     let mut ids: HashSet<String> = HashSet::new();
     let mut types: HashMap<String, String> = HashMap::new();
@@ -1056,6 +1331,31 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
     {
         jv::set(&mut part, "sizeUnits", u.to_json());
     }
+    // 0.14 MW.157: the last choices of Save as a web page
+    if let Some(raw) = j.get("webPage").filter(|v| !v.is_null())
+        && let Some(wp) = clean_web_page(Some(raw))
+    {
+        jv::set(&mut part, "webPage", wp);
+    }
+    // 0.14 MW.263: the last parameter sweep's settings
+    if let Some(raw) = j.get("paramSweep").filter(|v| !v.is_null())
+        && let Some(ps) = clean_param_sweep(Some(raw))
+    {
+        jv::set(&mut part, "paramSweep", ps);
+    }
+    // 0.14 MW.295: the Deleted items list
+    if j.get("deleted").is_some() {
+        let dl = clean_deleted(j.get("deleted"));
+        if !dl.is_empty() {
+            jv::set(&mut part, "deleted", Value::Array(dl));
+        }
+    }
+    // 0.14 MW.590: Export on every save
+    if let Some(eos) = clean_export_on_save(j.get("exportOnSave"))
+        && eos.get("on") == Some(&Value::Bool(true))
+    {
+        jv::set(&mut part, "exportOnSave", eos);
+    }
     if !jv::nullish(j.get("notes")) {
         let nl = crate::part_notes::clean_notes(j.get("notes"));
         if !nl.is_empty() {
@@ -1413,6 +1713,160 @@ mod tests {
             ),
             "5518aedcf786028a",
         );
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+    #[test]
+    fn part_keep_keys_match_the_js_under_node() {
+        // the hashes of `node tests/asm_part_keep_oracle.mjs <js-apps>/partcraft/app`
+        use serde_json::json;
+        let fnv = |s: &str| -> String {
+            let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+            for b in s.as_bytes() {
+                h ^= u64::from(*b);
+                h = h.wrapping_mul(0x100_0000_01b3);
+            }
+            format!("{h:016x}")
+        };
+        let mut bad: Vec<String> = Vec::new();
+        let mut check = |name: &str, v: &Value, want: &str| {
+            let got = fnv(&jv::stringify(v));
+            if got != want {
+                bad.push(format!("{name}: {got} != {want}"));
+            }
+        };
+        let base = json!({"format": "partcraft", "version": 2, "name": "P", "features": []});
+        let r = |extra: Value| -> Value {
+            let mut o = base.clone();
+            if let Some(e) = extra.as_object() {
+                for (k, v) in e {
+                    jv::set(&mut o, k, v.clone());
+                }
+            }
+            read_part(&o).expect("reads")
+        };
+        let cv: Vec<Value> = vec![
+            json!(null),
+            json!({}),
+            json!({"len": 0.2, "dens": 32}),
+            json!({"len": 1, "dens": 300}),
+            json!({"len": -1, "dens": 5}),
+            json!({"len": 0.123456789, "dens": 64.5}),
+            json!({"len": "0.2", "dens": null}),
+            json!({"len": 0.005, "dens": 10.4}),
+            json!([]),
+            json!("x"),
+            json!(0),
+            json!({"len": 0.5}),
+        ];
+        check("combView", &Value::Array(cv.into_iter().map(|c| r(json!({"combView": c}))).collect()), "2c7d3dd7385491b8");
+        check(
+            "mirrored",
+            &Value::Array(
+                [json!(true), json!(false), json!(1), json!("true"), json!(null)].into_iter().map(|m| r(json!({"mirrored": m}))).collect(),
+            ),
+            "ca4e8f4163954613",
+        );
+        let pick = |extra: Value| -> Value {
+            let mut p = json!({"name": "a", "min": 0, "max": 10, "steps": 5});
+            if let Some(e) = extra.as_object() {
+                for (k, v) in e {
+                    jv::set(&mut p, k, v.clone());
+                }
+            }
+            p
+        };
+        let wp = vec![
+            json!(null),
+            json!({}),
+            json!({"mode": "configs", "configs": ["A", "", "B", 5]}),
+            json!({"mode": "sliders", "picks": [pick(json!({})), pick(json!({"name": ""})), pick(json!({"min": "0"})), pick(json!({"max": 1e13})), pick(json!({"steps": 1})), pick(json!({"steps": 13})), pick(json!({"steps": 5.5})), pick(json!({"name": format!("ba\u{1}d{}", "x".repeat(90)), "min": -5, "max": 5, "steps": 12})), pick(json!({"name": "b"})), pick(json!({"name": "c"}))]}),
+            json!({"mode": "other", "picks": [pick(json!({"name": "ok"}))]}),
+            json!({"configs": ["C"]}),
+            json!({"picks": [pick(json!({"name": "n"}))], "configs": ["D", "E"]}),
+            json!([]),
+            json!("x"),
+            json!(5),
+        ];
+        check("webPage", &Value::Array(wp.into_iter().map(|w| r(json!({"webPage": w}))).collect()), "4a68f4b06971293a");
+        let sw = vec![
+            json!(null),
+            json!({}),
+            json!({"specs": []}),
+            json!({"specs": [{"name": "a", "mode": "list", "start": 1, "end": 2, "steps": 3, "list": "1,2"}, {"name": "b"}, {"name": ""}, 5, {"name": "c", "mode": "x", "start": null, "list": "x".repeat(3000)}, {"name": format!("d{}", "y".repeat(50)), "mode": "list", "start": null, "end": "e".repeat(50), "steps": 1234567, "list": "l".repeat(2010)}]}),
+            json!({"specs": [{"name": "a\u{1}b"}]}),
+            json!([]),
+            json!("x"),
+        ];
+        check("sweep", &Value::Array(sw.into_iter().map(|w| r(json!({"paramSweep": w}))).collect()), "f2abaf2e1c1516a4");
+        let eos = vec![
+            json!(null),
+            json!({}),
+            json!([]),
+            json!("x"),
+            json!({"on": true, "formats": ["stl", "step", "stl", "bad"]}),
+            json!({"on": true, "formats": ["step"], "pattern": "\\my/{name}-{sheet}\u{1}"}),
+            json!({"on": true, "formats": ["pdf"], "pattern": "no placeholder"}),
+            json!({"on": true, "formats": ["stl"]}),
+            json!({"on": false, "formats": ["step"]}),
+            json!({"on": 1, "formats": ["step"]}),
+            json!({"on": true, "formats": []}),
+            json!({"on": true, "formats": "step"}),
+            json!({"on": true, "formats": ["3mf", "dxf"], "pattern": format!("{}{{name}}", "x".repeat(130))}),
+        ];
+        check("exportOnSave", &Value::Array(eos.into_iter().map(|w| r(json!({"exportOnSave": w}))).collect()), "52c8f5e57a8526f3");
+        let item = |extra: Value| -> Value {
+            let mut it =
+                json!({"f": {"id": "f1", "type": "extrude", "name": "E1", "depth": 5, "nested": {"a": [1, 2]}}, "after": "f0", "index": 5});
+            if let Some(e) = extra.as_object() {
+                for (k, v) in e {
+                    jv::set(&mut it, k, v.clone());
+                }
+            }
+            it
+        };
+        let mut mk_items = |pairs: Vec<Value>| -> Value { Value::Array(pairs) };
+        let del = vec![
+            json!(null),
+            json!({}),
+            json!("x"),
+            mk_items(vec![
+                json!({"id": "d1", "at": "2026-12-07T10:00:00Z", "items": [item(json!({})), item(json!({"f": {"id": "f2", "type": "sketch", "name": "S"}, "after": "bad", "index": -1})), item(json!({"f": {"id": "f3", "type": "extrude", "name": "E3"}, "after": null, "index": 100000})), item(json!({"f": {"id": "f4", "type": "extrude", "name": "E4"}, "after": "f9", "index": 1.5}))]}),
+            ]),
+            mk_items(vec![
+                json!({"id": "d2", "at": "2026-12-07T10:00:00+02:00", "items": [item(json!({}))]}),
+                json!({"id": "d3", "at": "2026-12-07", "items": [item(json!({}))]}),
+                json!({"id": "d4", "at": "2026-12-07T10:00:00.5Z", "items": [item(json!({}))]}),
+            ]),
+            mk_items(vec![
+                json!({"id": "d5", "at": "2026-12-07T10:00:00.123Z", "items": [item(json!({}))]}),
+                json!({"id": "d5", "at": "2026-12-07T10:00:00Z", "items": [item(json!({}))]}),
+            ]),
+            mk_items(vec![
+                json!({"id": "bad", "at": "2026-12-07T10:00:00Z", "items": [item(json!({}))]}),
+                json!({"id": "d6", "at": "not a date", "items": [item(json!({}))]}),
+                json!({"id": "d7", "at": "2026-12-07T10:00:00Z", "items": []}),
+                json!({"id": "d8", "at": "2026-12-07T10:00:00Z", "items": [item(json!({"f": {"id": "x1", "type": "extrude", "name": "E"}}))]}),
+                json!({"id": "d9", "at": "2026-12-07T10:00:00Z", "items": [item(json!({"f": {"id": "f5", "type": 5, "name": "E"}}))]}),
+                json!({"id": "d10", "at": "2026-12-07T10:00:00Z", "items": [item(json!({"f": []}))]}),
+                json!({"id": "d11", "at": "2026-12-07T10:00:00Z", "items": [item(json!({})), item(json!({"f": {"id": "f6", "type": "extrude"}}))]}),
+                json!({"id": "d12", "at": "2026-12-07T10:00:00Z", "items": [item(json!({"f": {"id": "f7", "type": "extrude", "name": "ok"}}))]}),
+                json!(null),
+                json!(5),
+                json!({"id": "d13", "at": "2026-12-07T10:00:00Z", "items": [item(json!({})), item(json!({"f": {"id": "f8", "type": "extrude", "name": "ok2"}}))]}),
+            ]),
+        ];
+        let mut del_all: Vec<Value> = del;
+        let many: Vec<Value> = (0..52)
+            .map(|i| json!({"id": format!("d{}", i + 1), "at": "2026-12-07T10:00:00Z", "items": [item(json!({"f": {"id": format!("f{}", i + 1), "type": "extrude", "name": format!("N{i}")}}))]}))
+            .collect();
+        del_all.push(Value::Array(many));
+        check("deleted", &Value::Array(del_all.into_iter().map(|w| r(json!({"deleted": w}))).collect()), "d71924c985132032");
+        let all = r(json!({
+            "combView": {"len": 0.25, "dens": 100}, "mirrored": true, "webPage": {"mode": "configs", "picks": [pick(json!({"name": "p"}))]},
+            "paramSweep": {"specs": [{"name": "a"}]}, "deleted": [{"id": "d1", "at": "2026-12-07", "items": [item(json!({}))]}],
+            "exportOnSave": {"on": true, "formats": ["step"], "pattern": "{name}-{sheet}"}, "nozzle": 0.4
+        }));
+        check("all", &all, "a1ccb65b86283b9e");
         assert!(bad.is_empty(), "{bad:?}");
     }
 }

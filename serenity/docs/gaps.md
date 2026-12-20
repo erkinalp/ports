@@ -3824,7 +3824,23 @@ baseline is listed here.
   `measureUnits` (`read_units`; stored even for plain mm, unlike `sizeUnits`, placed before it) and `nozzle` (a strict
   finite number 0.1…2, placed before `rollback`); `fileColours` and `exportVisibleOnly` sit after `bodyInfo`. Checked
   against the JS under Node by `tests/asm_part_extra_oracle.mjs` (7 FNV-1a hashes: base, fileColours 6 raw files, export
-  6, nozzle 10, measure 12, size 5, all combined); 1 test; 178 cc-part tests. Open:
+  6, nozzle 10, measure 12, size 5, all combined); 1 test; 178 cc-part tests. FP14.partcraft.98: `part::read_part` reads
+  `combView` (after `resolution`: a truthy object or array; `len` clamped 0.02…0.5, default 0.1; `dens` rounded 8…256,
+  default 64), `mirrored` (only `true`), and after `sizeUnits` four keep-validators in the JS file order: `webPage`
+  (`clean_web_page`: `mode` sliders / configs, up to three picks with a non-empty name (controls removed, 80), finite
+  `min` / `max` with |x| ≤ 1e12 and integer `steps` 2…12, up to 500 non-empty configs; null when nothing usable),
+  `paramSweep` (`clean_param_sweep`: specs with a non-empty name, at most two, name 40 / start 40 / end 40 / steps 6 /
+  list 2000 texts with controls removed and `?? ''` for null, safe text for other values, `mode` list else range; null
+  when none), `deleted` (`clean_deleted`: the last 50 entries; id `d` + 1…9 digits unique; `at` a string of at most 40
+  UTF-16 units parsed as an ISO date or date-time (Z or ±HH:MM, date-only is UTC) and written back as JS
+  `toISOString` with milliseconds and Z; 1…500 items, each feature an object with id `f` + 1…16 digits and string type
+  and name, its JSON text at most 400000 UTF-16 units, `after` a valid f-id or null, `index` an integer 0…99999 or 0;
+  a bad item drops the whole entry) and `exportOnSave` (`clean_export_on_save`: object, not array; formats kept in the
+  canonical step / stl / 3mf / pdf / dxf order once each; pattern with `\`, `/` and controls removed, trimmed, 120;
+  `{name}` unless it holds `{name}` or `{sheet}`; `on` only when true and a format is kept; stored only when on).
+  Checked against the JS under Node by `tests/asm_part_keep_oracle.mjs` (7 FNV-1a hashes: combView 12 raw files,
+  mirrored 5, webPage 10, sweep 7, exportOnSave 13, deleted 8 (including the 52-entry last-50 window and every
+  validation), all combined); 1 test; 179 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.
