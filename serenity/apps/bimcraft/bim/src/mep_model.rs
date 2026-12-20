@@ -493,7 +493,7 @@ pub fn read_runs(w: &mut W) -> R<Vec<Run>> {
         out.push(Run {
             id,
             guid,
-            storey: so.get(&(id as u64)).copied(),
+            storey: so.get(&cc_io_ifc::model::id_key(id)).copied(),
             kind: kind.to_string(),
             system,
             points,
@@ -841,7 +841,7 @@ mod tests {
         let asm = ed.api.ids("IFCELEMENTASSEMBLY", false)[0];
         let mut wr = W::new(&mut ed.api).unwrap();
         wr.begin();
-        let storey = wr.storey_of().unwrap().get(&(asm as u64)).copied();
+        let storey = wr.storey_of().unwrap().get(&cc_io_ifc::model::id_key(asm)).copied();
         let guid = wr.line(asm).unwrap().unwrap().a("GlobalId").val().string();
         let run = base_run(asm, &guid, storey);
         assert_eq!(set_run_in(&mut wr, &run, None).unwrap(), asm);

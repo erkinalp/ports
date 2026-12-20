@@ -1094,7 +1094,7 @@ pub fn equipment_item(kind: &str, values: &BTreeMap<String, J>, name: &str) -> R
 
 pub const EQ_PSET: &str = "CadCraft_MepEquipment";
 pub const PORT_PSET: &str = "CadCraft_Port";
-const EQ_CLASSES: [&str; 18] = [
+pub const EQ_CLASSES: [&str; 18] = [
     "IFCUNITARYEQUIPMENT",
     "IFCFAN",
     "IFCPUMP",
@@ -1174,7 +1174,7 @@ pub fn read_equipment_ifc(w: &mut W) -> R<Vec<ReadEquipment>> {
             let Some(ps) = w.read_pset(id, EQ_PSET)? else { continue };
             let Some(l) = w.line(id)? else { continue };
             let guid = if l.a("GlobalId").truthy() { l.a("GlobalId").val().string() } else { String::new() };
-            let storey = so.get(&(id as u64)).copied();
+            let storey = so.get(&cc_io_ifc::model::id_key(id)).copied();
             if let Some(e) = equipment_from_pset(id, &guid, storey, &ps) {
                 out.push(e);
             }

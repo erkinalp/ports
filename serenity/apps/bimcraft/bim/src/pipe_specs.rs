@@ -282,6 +282,15 @@ pub fn clean_spec(raw: &J) -> Result<PipeSpec, SpecError> {
     })
 }
 
+/// A number as the JS `JSON.stringify` prints it (integral values without `.0`, −0 → 0, non-finite → null).
+fn json_num(x: f64) -> J {
+    if !x.is_finite() {
+        return J::Null;
+    }
+    let r = if x == 0.0 { 0.0 } else { x };
+    if r.fract() == 0.0 && r.abs() < 9e15 { J::from(r as i64) } else { serde_json::Number::from_f64(r).map(J::Number).unwrap_or(J::Null) }
+}
+
 /// `specToJson(spec)`'s value shape.
 pub fn spec_value(spec: &PipeSpec) -> J {
     let sizes: Vec<J> = spec
@@ -290,18 +299,18 @@ pub fn spec_value(spec: &PipeSpec) -> J {
         .map(|s| {
             json!({
                 "name": s.name,
-                "dn": s.dn.map_or(J::Null, crate::js::jn),
-                "od": crate::js::jn(s.od), "wall": crate::js::jn(s.wall), "id": crate::js::jn(s.id),
+                "dn": s.dn.map_or(J::Null, json_num),
+                "od": json_num(s.od), "wall": json_num(s.wall), "id": json_num(s.id),
                 "pn": s.pn,
-                "weight": s.weight.map_or(J::Null, crate::js::jn),
+                "weight": s.weight.map_or(J::Null, json_num),
             })
         })
         .collect();
     json!({
         "format": spec.format, "version": spec.version, "id": spec.id, "name": spec.name,
         "standard": spec.standard, "material": spec.material, "joint": spec.joint, "service": spec.service,
-        "colour": spec.colour, "roughness": spec.roughness.map_or(J::Null, crate::js::jn),
-        "insulation": crate::js::jn(spec.insulation), "elbow": crate::js::jn(spec.elbow),
+        "colour": spec.colour, "roughness": spec.roughness.map_or(J::Null, json_num),
+        "insulation": json_num(spec.insulation), "elbow": json_num(spec.elbow),
         "tees": spec.tees, "reducers": spec.reducers, "note": spec.note,
         "source": { "url": spec.source.url, "edition": spec.source.edition, "fetched": spec.source.fetched, "url2": spec.source.url2 },
         "check": spec.check, "builtin": spec.builtin, "template": spec.template, "sizes": sizes,
