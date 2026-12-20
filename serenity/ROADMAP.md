@@ -691,6 +691,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-20 FP14.bimcraft.77: Photometry (IES/EULUMDAT parsing, candela, grid, checks, CSV/heat map) and `duct_cut_list_of`; cc-bim --lib 167 tests green.
 - 2026-12-20 FP14.bimcraft.78: Shared PCF interop in the new `lib/interop` crate `cc-interop` (read_pcf, write_pcf, connect, length_of, fmt); cc-interop --lib 1 test green, cc-bim --lib 167 green.
 - 2026-12-20 FP14.bimcraft.79: PCF in and out of the pipe runs (`cc_bim::mep_pcf`: export_pcf, import_pcf, dn_of_nps, nps_of_dn) over cc-interop; cc-bim --lib 168 tests green.
+- 2026-12-20 FP14.bimcraft.80: Calc units and the MEP results as Problems (`cc_bim::mep_calc_units`, `cc_bim::mep_problems`); cc-bim --lib 170 tests green.
 - 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open; UI check crashed (rustc SIGSEGV), pending.
 - 2026-12-15 FP14.civilcraft.69: the template manager window (civil.templates / civil.templates.save / Templates window over the file model; load/save/apply); UI check blocked by rustc SIGSEGV (pending).
 - 2026-12-15 FP14.civilcraft.68: the template file applied to the project (project_templates_file, apply_templates_file: replace / append by id, one undo step, notes); 1 more test.
