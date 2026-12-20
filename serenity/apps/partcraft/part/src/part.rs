@@ -1007,6 +1007,12 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
         let m = bom::read_material(j.get("material"))?;
         jv::set(&mut part, "material", m.unwrap_or(Value::Null));
     }
+    if j.get("codeTemplates").is_some_and(Value::is_array) {
+        let ct = crate::code_template::read_templates(j.get("codeTemplates"));
+        if !ct.is_empty() {
+            jv::set(&mut part, "codeTemplates", Value::Array(ct));
+        }
+    }
     if let Some(bi) = j.get("bodyInfo").filter(|v| !v.is_null())
         && let Some(v) = rd::read_body_info(bi, &ids)?
     {
@@ -1035,6 +1041,12 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
         && u.unit != "mm"
     {
         jv::set(&mut part, "sizeUnits", u.to_json());
+    }
+    if !jv::nullish(j.get("laser")) {
+        let lj = crate::laser::clean_job(j.get("laser"));
+        if !jv::arr(lj.get("layers")).is_empty() {
+            jv::set(&mut part, "laser", lj);
+        }
     }
     match j.get("rollback") {
         None | Some(Value::Null) => jv::set(&mut part, "rollback", Value::Null),
@@ -1223,4 +1235,24 @@ mod tests {
         let part = read_part(&mk(styled2)).unwrap_or(Value::Null);
         assert_eq!(jv::s(features(&part).first().unwrap_or(&Value::Null), "link"), "abc.1:x-{y}");
     }
+    #[test]
+    fn part_reader_reads_code_templates_and_laser() {
+        let tpl = serde_json::json!({"name": "Tpl", "target": {"kind": "standard", "family": "bolt"}, "fields": [{"kind": "text", "text": "M"}]});
+        let tpl_bad = serde_json::json!({"name": "Bad"});
+        let mut raw = serde_json::json!({"format": FORMAT, "version": 2, "name": "P", "features": []});
+        jv::set(&mut raw, "codeTemplates", serde_json::json!([tpl, tpl_bad]));
+        jv::set(&mut raw, "laser", serde_json::json!({"machine": {}, "layers": [{"name": "Cut1", "mode": "cut"}, {"name": "", "mode": "cut"}]}));
+        let part = read_part(&raw).expect("reads");
+        assert_eq!(part.pointer("/codeTemplates/0/name"), Some(&serde_json::json!("Tpl")));
+        assert_eq!(jv::arr(part.get("codeTemplates")).len(), 1);
+        assert_eq!(part.pointer("/laser/layers/0/name"), Some(&serde_json::json!("Cut1")));
+        assert_eq!(jv::arr(part.pointer("/laser/layers")).len(), 1);
+        let mut bad = serde_json::json!({"format": FORMAT, "version": 2, "name": "P", "features": []});
+        jv::set(&mut bad, "codeTemplates", serde_json::json!([tpl_bad]));
+        jv::set(&mut bad, "laser", serde_json::json!({"machine": {}, "layers": []}));
+        let part2 = read_part(&bad).expect("reads");
+        assert!(part2.get("codeTemplates").is_none());
+        assert!(part2.get("laser").is_none());
+    }
+
 }

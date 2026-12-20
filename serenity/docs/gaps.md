@@ -3691,7 +3691,14 @@ baseline is listed here.
   layers are non-empty, out of the verbatim list; the part reader's `laser` is not wired yet). Open in that module:
   `jobFor`, `rotaryScale`, `layerOps`, `setLayerOps`, the rest of laser-controllers / laser-plan / laser-gcode. Checked
   against the JS under Node by `tests/asm_laser_oracle.mjs` (7 FNV-1a hashes: consts, newLayer, defaultMachine, basic,
-  machine 15 cases, layers 22 cases, extras 12 cases); `read_assembly` test extended; 1 test; 162 cc-part tests. Open:
+  machine 15 cases, layers 22 cases, extras 12 cases); `read_assembly` test extended; 1 test; 162 cc-part tests. FP14.partcraft.83:
+  the part reader (`part::read_part`) now reads `codeTemplates` through `code_template::read_templates` (after material,
+  before bodyInfo, as `part.js` does) and `laser` through `laser::clean_job` (before rollback), each written only when
+  non-empty after cleaning; tested in `part::tests::part_reader_reads_code_templates_and_laser` (good and all-invalid
+  blocks). Other `part.js` file blocks still not read by `part::read_part` (`props`, `mate`, `stdPart`, `codePart`,
+  `addonBodies` / `addonData`, `refpics`, `fileColours`, `exportVisibleOnly`, `folders`, `expects`, `link`, `stock`); the
+  relative read order of the existing optional keys also still differs in places from `part.js`. 1 test; 163 cc-part
+  tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.
