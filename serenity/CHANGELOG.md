@@ -4495,6 +4495,9 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Notes after a rebuild and note tables** (FP14.partcraft.96): `cc_part::part_notes` gains `resolve_items`, `resolve_notes`,
+  `resolve_asm_notes`, `part_notes_in`, `on_label` and `notes_csv`, completing part-notes.js; compared with the JS under Node
+  in 11 hashed cases (`tests/asm_notes_resolve_oracle.mjs`); 1 test.
 - **Topo-ref tables and lookup** (FP14.partcraft.95): `cc_part::topo_refs` gains `tables` (faces, edges, the vertex table),
   `ref_of`, `find`, `nearest`, `describe` and `resolve_list`, completing topo-refs.js; compared with the JS under Node in 6
   hashed cases (`tests/asm_topo_refs_oracle.mjs`); 1 test.

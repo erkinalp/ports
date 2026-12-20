@@ -3728,7 +3728,7 @@ baseline is listed here.
   truthiness, `ai` only when true, replies up to 20 with trimmed text / by 60 / ISO time; clashing ids `n<seq>` and
   numbers renumbered) and `clean_asm_notes` (a note's `on` must carry a truthy `inst`); wired into `read_assembly`
   (`notes` read, out of the verbatim list — `stock` and `drawing` remain verbatim) and `part::read_part` (`notes` before
-  `laser`); both reader tests extended with good and bad notes. Open in those modules: following a rebuild (`resolveNotes`, `resolveItems`; the topo-ref tables / lookup they need are now ported). Checked against the JS under Node by
+  `laser`); both reader tests extended with good and bad notes. Open in those modules: following a rebuild — done in FP14.partcraft.96. Checked against the JS under Node by
   `tests/asm_notes_oracle.mjs` (5 FNV-1a hashes: consts, cleanRef 17 cases, on 22 cases, notes 9 cases, asmNotes 4
   cases); 1 test; 166 cc-part tests. FP14.partcraft.87: `cc_part::part_notes` gains the editing helpers — `by_id` (id or
   number, strict), `add_note` (text cleaned and trimmed, `notes.err.empty` / `notes.err.many` / `notes.err.where`; next
@@ -3807,7 +3807,19 @@ baseline is listed here.
   `resolve_list` (feature ids mapped to the last index; early only when every feature id the name needs is present and
   before `ownIndex`; a resolved record is merged into `{ ref, found, ...describe }`; otherwise `{ ref, found: false }`
   with `later: true` when not early). Checked against the JS under Node by `tests/asm_topo_refs_oracle.mjs` (6 FNV-1a
-  hashes: tables, empty 3 cases, refOf 4, find + nearest 10, describe 6, resolve 6); 1 test; 176 cc-part tests. Open:
+  hashes: tables, empty 3 cases, refOf 4, find + nearest 10, describe 6, resolve 6); 1 test; 176 cc-part tests. FP14.partcraft.96:
+  `cc_part::part_notes` is complete for `part-notes.js` — `resolve_items` (sketch notes through `sketch_holds`; geometry
+  through `topo_refs::tables` / `find` and `nearest_on` rounded to 6; `lost` strict comparison on the sketch branch but
+  truthiness on the missing-record branch; found records clear `lost`, move `at` and set `on.ref.at` to the record's
+  `at`; nothing judged when no face is named), `resolve_notes` (only the notes without `on.inst`, `only` indexing that
+  filtered own list), `resolve_asm_notes` (the `buildOf` callback gives `{ part, regen }` or null; a gone instance or
+  missing `on.inst` loses the note; `regen` null or nameless skips geometry; sketch notes checked on the built part),
+  `part_notes_in` (read-only rows with `on.inst`, `ro`, `inst`, `key`, `partName` = instance name or entry name,
+  `label`), `on_label` (`notes.on.*` with the feature name or its type, the edge's first face feature) and `notes_csv`
+  (sorted by `n`, `extra` appended, the `= + - @ tab CR` guard and quoting, `notes.csv.*` / `notes.state.*` texts, CRLF
+  and no BOM). Checked against the JS under Node by `tests/asm_notes_resolve_oracle.mjs` (11 FNV-1a hashes: resolve,
+  resolveOnly, resolveNoRegen, resolveNoNames, resolveEmpty 3 cases, items incl. an `only` subset, asmNotes 3 cases,
+  partNotes, onLabel 9 cases, csv, csvEmpty); 1 test; 177 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.

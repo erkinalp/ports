@@ -838,6 +838,7 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-14 FP14.detailcraft.1: DetailCraft's 0.12.1 and 0.14.0 language additions (en + es-MX overlays over the
   frozen 0.5 catalogs, laid over at run time) and all 33 new English help topics are in; plan in
   `docs/forward-port-detailcraft-0.14.md`.
+- 2026-12-20 FP14.partcraft.96: notes after a rebuild and note tables (`part_notes::resolve_items`, `resolve_notes`, `resolve_asm_notes`, `part_notes_in`, `on_label`, `notes_csv`), completing part-notes.js; 1 test (177 cc-part tests) and 11 Node-oracle hashes (`tests/asm_notes_resolve_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.95: topo-ref tables and lookup (`topo_refs::tables`, `ref_of`, `find`, `nearest`, `describe`, `resolve_list`), completing topo-refs.js; 1 test (176 cc-part tests) and 6 Node-oracle hashes (`tests/asm_topo_refs_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.94: laser controller forms (`laser::form_of` / `is_grbl` / `s_range` / `power_word` / `top_power` / `can_do` / `FORMS` / `CONTROLLERS` from laser-controllers.js); 1 test (175 cc-part tests) and 8 Node-oracle hashes (`tests/asm_laser_controllers_oracle.mjs`).
 - 2026-12-20 FP14.partcraft.93: assembly link core (`asm_links::file_hash`, `link_of`, `is_edited`, `list_links`, `touch_link`, `break_link`, `seen_of` from asm-links.js); 1 test (174 cc-part tests) and 10 Node-oracle hashes (`tests/asm_links_oracle.mjs`).
