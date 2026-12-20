@@ -4,6 +4,31 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 151
+
+- `FP14.modelcraft.151`: **Render output** (0.7 RN.9; RENDER-SPEC § 7): `cc_m3d::pt_output` ports the DOM-free parts
+  of `render/pt-output.js` (with `exr/zlib.js`'s deflate and `webm.js`'s crc32/zipStored) — `RENDER_FORMAT`,
+  `RENDER_VERSION`, `MAX_RENDER_PIXELS`, the ACEScg chromaticities, `crc32`, `adler32`, `deflate_zlib` (zlib header
+  0x78 0x01; stored blocks for level 0 or empty input, else one final fixed-Huffman block with LZ77 hash chains,
+  15-bit head, 32768-entry prev, chain 48, max match 258, length/distance codes and extra bits, end-of-block code,
+  byte align and big-endian Adler-32), `png_bytes` (signature, IHDR, one IDAT deflated at level 6, IEND; filter-0
+  rows, 8 or 16 bits per channel, CRC-32 over type + data) and `png16` (`round(clamp01 × 65535)` through
+  `png_bytes`), `group_channel` (with the JS `safe`: non-ASCII/UTF-16 → `_`, 60 cap, empty → `x`), `exr_channels`
+  (R/G/B means or Σ, `samples` when raw; `albedo`/`normalDepth` guides scaled by the slot-0 count, Z's truthiness
+  rule; `ids` objectId/materialId plus raw ids.inst/ids.set; albedo.R/G/B plus raw albedo.count; the other render
+  elements through `elementNames`; each light group's `light_<key>.*` when aux exists and stride > nE),
+  `zip_stored`/`unzip_stored` (stored entries only, CRC check, method ≠ 0 → `not_render`), and `read_render_file`
+  (ZIP/entry checks, JSON, format, version `>= 1` else `damaged` and `> 1` → `too_new`, int32 w/h and the 8192² cap
+  → `too_big`, EXR callback size match, required channel presence and length, nE only 2 or 10, group sanitising and
+  the 8 cap, hasG, stride/aux reconstruction, wb clamp [0.01, 10], exposure clamp ±20, settings, meta app/created
+  40-char slices and samples). Canonical-JSON JS-oracle test `pt_output` (groupChannel × 10, crc/adler, deflate × 5
+  including a 70,000-byte stored stream, PNG × 6 including 16-bit and a 32 × 16 LCG image, png16 with NaN and
+  out-of-range values, exrChannels × 8 layer records in both raw and mean modes, readRenderFile × 28 files including
+  minimal, guides + groups + clamps, all elements, groups without channels, bad elements, version string, settings
+  null/array, 10 groups and every refusal code). Passing. Deferred to the EXR slice (evidence: `exrBytes` and
+  `writeRenderFile` call `exr/exr.js` `writeExr`, not ported yet): `exrBytes`, `writeRenderFile`. Open: `pt-pack`,
+  `pt-ref`, `pt-wgsl`, the EXR writer.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 150
 
 - `FP14.modelcraft.150`: **Lights** (0.7 RN.3; RENDER-SPEC § 5.2, § 5.3, § 6.5, § 6.8): `cc_m3d::pt_lights` ports
