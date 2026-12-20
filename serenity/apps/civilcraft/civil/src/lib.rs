@@ -100,6 +100,7 @@ pub mod sections;
 pub mod sides;
 pub mod sides_ui;
 pub mod site3d;
+pub mod solar;
 pub mod solve_why;
 pub mod staking;
 pub mod sunhours;

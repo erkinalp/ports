@@ -3529,6 +3529,14 @@ baseline is listed here.
   `apps/civilcraft/civil/tests/sunhours.rs` checks a two-way split over three days equals the whole run (every cell, the
   daylight, every wall mean and point), one day as one job, and the `bad_date` error. Open: the named-zone lookup,
   the solar arrays (`solar.js`, `solar-state.js`, `solar-run.js`), the UI panel and 3D mesh.
+- **Solar array options model (FP14.civilcraft.82).** New `cc_civil::solar` starts `solar.js` (0.8 EG.15) with its pure
+  options layer: `defaults()` (`DEFAULTS`: tilt 25, azimuth null, perRow 12, stack 2, orient portrait, gap 0.02,
+  colGap 0.5, clearance 0.6, setback 3, maxSlope 15, maxPile 2, step 0.1, hours 0, maxTables 4000, keepOutMargin 1) and
+  `clean_options` (each option bounded, JS `Number` coercion with null / empty text refused, `azimuth` null or 0..360,
+  `orient` landscape / portrait, `perRow` / `stack` / `maxTables` rounded, unknown fields dropped); 1 test
+  (`apps/civilcraft/civil/tests/solar.rs`). Open: `solar.js`'s `planGround` / `moduleGeometry` / `horizonProfile` /
+  `yieldGround` / `tableRows`, `solar-state.js` and `cleanSolarArray` / `cleanSolar`, `solar-run.js`, `pv/*`, the UI
+  panel and 3D mesh.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

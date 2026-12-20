@@ -4152,6 +4152,8 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 131 passed (90 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
+- **Solar array options model** (`FP14.civilcraft.82`): new `cc_civil::solar` — `defaults()` and `clean_options` (the 15
+  PV options bounded, coerced and rounded); 1 test (`solar.rs`).
 - **Sun hours worker split** (`FP14.civilcraft.81`): `cc_civil::sunhours::run_sun_hours` (the days dealt round-robin
   to up to `workers` jobs, each `sun_hours`, then `merge_results`; one day runs whole); 1 more test (`sunhours.rs`).
 - **Sun hours analysis** (`FP14.civilcraft.80`): `cc_civil::sunhours` `sun_hours` (the ground grid, masked cells,
