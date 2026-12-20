@@ -97,6 +97,7 @@ pub mod pt_bsdf;
 pub mod pt_camera;
 pub mod pt_ggx;
 pub mod pt_ies;
+pub mod pt_lighttree;
 pub mod pt_sampler;
 pub mod pt_sky;
 pub mod pt_spec;

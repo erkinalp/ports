@@ -4,6 +4,24 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 143
+
+- `FP14.modelcraft.143`: **Many-light sampling tree** (0.7 RN.3; RENDER-SPEC § 5.2, § 6.5): `cc_m3d::pt_lighttree` ports
+  `render/pt-lighttree.js` — `NODE_FLOATS`, `LightItem`, `Node` (the 16-float layout as fields: bounds, power,
+  orientation cone, θe, child/light index and flags with leaf and two-sided bits, f32-rounded as the Float32Array
+  stores them), `LightTree` (nodes, bits, depth, leaf_of, count), `cone_union` (pbrt-v4's DirectionCone union
+  including the opposite-axis and −1 cases), `build_light_tree` (iterative build; per-node bounds, power, cone and
+  minimum cos θe; median split on the longest axis of the lights' centres with a stable tie-break; path bits, depth
+  and leafOf; depth capped at 31), `importance` (pbrt-v4's LightBounds::Importance: bounding-sphere angle, inside →
+  every direction, two-sided |cos|, cone differences, optional surface normal), `pick` (child probabilities ∝ each
+  child's importance, u rescaled and clamped to 0.99999994, leaf light + pdf, None when no light reaches p) and
+  `pdf_of` (walk by the light's path bits; mirrors the JS quirk that an out-of-range light returns 1 when the root
+  has importance). Canonical-JSON JS-oracle test `pt_lighttree` (nine item sets — empty, one, two, three, five,
+  eight, nine, zeroPower, coneOpposite — with each tree's bits/depth/leafOf/nodes, importance over every node ×
+  3 points × 2 normals, pick over six u values, pdfOf for every light, and out-of-range lights). Passing. Open:
+  `pt-adapt`, `pt-post`, `pt-mix`, `pt-volume`, `pt-caustic`, `pt-lights`, `pt-denoise`, `pt-pack`, `pt-output`,
+  `pt-ref`, `pt-wgsl`.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 142
 
 - `FP14.modelcraft.142`: **Physical camera** (0.7 RN.4; RENDER-SPEC § 6.1 words 86–92, § 6.12): `cc_m3d::pt_camera`
