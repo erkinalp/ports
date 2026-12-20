@@ -2339,6 +2339,10 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   ports `ids/xsd-regex.js` with an internal anchored matcher (no regex crate on this host; Unicode category classification
   covers the main ranges, block escapes use the full table); `cc_detail::ids_values` ports `ids/values.js`. 3 node-oracle
   tests. Open: `ifc/schema.js` + `ids/ids.js`, `ids/access.js` + `ids/check.js`, `problems`/`session`, UI wiring.
+- **D101, IFC schema tables + IDS reader (FP14.detailcraft.100).** `cc_detail::ifc_schema` ports `ifc/schema.js` with the
+  generated IFC2X3/IFC4/IFC4X3 tables kept as `ifc_schema.json` (CRC-32 type codes, entities/attributes/derived, subtypes,
+  selects, real types, pretty, CONSTANTS); `cc_detail::ids_ids` ports `ids/ids.js` (`readParam`, `readIds`, audit,
+  `facetText`). 2 node-oracle tests. Open: `ids/access.js` + `ids/check.js`, `ids/problems.js`/`session.js`, UI wiring.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
