@@ -57,6 +57,8 @@ pub mod lencalc;
 pub mod loopcut;
 pub mod mesh;
 pub mod mesh_bake;
+pub mod mesh_curve;
+pub mod mesh_inflate;
 pub mod mesh_lasso;
 pub mod mesh_modifiers;
 pub mod mesh_ops;

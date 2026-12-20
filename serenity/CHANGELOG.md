@@ -4,6 +4,23 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 125
+
+- `FP14.modelcraft.125`: **Mesh curves and Inflate** (0.7 MD.6, 0.13 MW.84): `cc_m3d::mesh_curve` ports
+  `mesh/curve.js` — `clean_curve` (untrusted splines/points/taper/text/inflate cleaning), `new_curve` (bezier,
+  bezier-circle, nurbs, nurbs-circle, path), `handles` (auto/vector), `sample` (poly, Bézier, NURBS by de Boor with
+  dedupe, tangents, arc length, radius/tilt), `curve_mesh` (sweep with rotation-minimizing frames by double reflection,
+  Catmull-Rom taper, bevel/extrude profiles, caps, outward facing; closed flat loops filled with holes by earcut and
+  mitred offset rings; inflated curves through `inflate_curve`), `curve_lines`, `insert_after`, `add_point`,
+  `from_points`, `reverse`, `to_type`. `cc_m3d::mesh_inflate` ports `mesh/inflate.js` — `PROFILES`, `clean_inflate`,
+  `outline_problem`, `inflate_outline` (resample, grid fill, Bowyer–Watson Delaunay with jittered points, conforming
+  outline split, round/flat/pointed heights, three relax passes, shared rim, heightMode share, z, sides one),
+  `curve_outlines`, `effective_curve` and `inflate_curve`. JS-oracle test `mesh_curve` (clean/new/handles/sample
+  values, every curveMesh shape, curve lines, editing helpers, inflate errors and meshes, curveOutlines/effectiveCurve/
+  inflateCurve). Note: JS `addPoint` mutates the point object it is handed; the Rust port clones it (fresh-point
+  behaviour matches). Passing. Open: uv.js, shading, divide, the edit/paint/sculpt tools, mesh panels, the mod-eval
+  page cache and resolveRef.
+
 ## 2026-12-20 — ModelCraft forward-port to 0.14.0: slice 124
 
 - `FP14.modelcraft.124`: **Bake maps** (0.14 MW.596 lane 2): `cc_m3d::mesh_bake` ports `mesh/bake-maps.js` — `BAKE`
