@@ -2,12 +2,42 @@
 //! the temperature coefficients in range with their defaults, a missing id / name fallbacks).
 
 use cc_civil::pv::{
-    basis_of, basis_of_normal, clean_module, clean_modules, frame_of, plane_normal, starter_inverter, starter_module, tilt_azimuth_of,
+    array_kwp, basis_of, basis_of_normal, clean_module, clean_modules, frame_of, modules_csv, parse_modules_csv, plane_normal,
+    starter_inverter, starter_module, tilt_azimuth_of,
 };
 use serde_json::{Value, json};
 
 fn errs(v: &Value) -> Vec<String> {
     v["errors"].as_array().unwrap().iter().filter_map(|e| e.as_str().map(str::to_string)).collect()
+}
+
+#[test]
+fn the_module_csv_round_trips_and_the_array_kwp() {
+    let s = starter_module();
+    let cleaned = clean_module(Some(&s))["module"].clone();
+    let csv = modules_csv(&[cleaned.clone()]);
+    let mut lines = csv.split('\n');
+    assert_eq!(
+        lines.next().unwrap(),
+        "id,name,wp,voc,vmp,isc,imp,beta_voc_pct,beta_vmp_pct,gamma_pmax_pct,alpha_isc_pct,noct,length_mm,width_mm,thickness_mm"
+    );
+    assert_eq!(lines.count(), 1, "one module row");
+    let back = parse_modules_csv(&csv);
+    assert!(back["errors"].as_array().unwrap().is_empty(), "{back}");
+    let ms = back["modules"].as_array().unwrap();
+    assert_eq!(ms.len(), 1);
+    assert_eq!(ms[0]["id"], json!("starter-400"));
+    assert_eq!(ms[0]["wp"].as_f64(), Some(400.0));
+    assert!((ms[0]["betaVoc"].as_f64().unwrap() + 0.0028).abs() < 1e-9, "the percent column parses back");
+    assert!((ms[0]["alphaIsc"].as_f64().unwrap() - 0.0005).abs() < 1e-9);
+    let bad = parse_modules_csv("id,wp\nm1,400\n");
+    assert_eq!(bad["errors"][0]["keys"], json!(["columns"]), "a header without the needed columns");
+    assert!(bad["modules"].as_array().unwrap().is_empty());
+    assert_eq!(parse_modules_csv("")["errors"][0]["keys"], json!(["columns"]), "no rows → columns error");
+    assert_eq!(array_kwp(&[cleaned.clone(), cleaned.clone()], &cleaned), 0.8, "two 400 Wp modules = 0.8 kWp");
+    let three = vec![cleaned.clone(), cleaned.clone(), cleaned.clone()];
+    assert_eq!(array_kwp(&three, &cleaned), 1.2);
+    assert_eq!(array_kwp(&[], &cleaned), 0.0);
 }
 
 fn v3(v: &serde_json::Value) -> [f64; 3] {

@@ -197,3 +197,169 @@ pub fn basis_of_normal(n: [f64; 3], site: Option<&Value>) -> Value {
     let v = cross3(n, u);
     json!({ "n": [jnum(n[0]), jnum(n[1]), jnum(n[2])], "u": [jnum(u[0]), jnum(u[1]), jnum(u[2])], "v": [jnum(v[0]), jnum(v[1]), jnum(v[2])] })
 }
+
+const CSV_COLS: [&str; 15] = [
+    "id",
+    "name",
+    "wp",
+    "voc",
+    "vmp",
+    "isc",
+    "imp",
+    "beta_voc_pct",
+    "beta_vmp_pct",
+    "gamma_pmax_pct",
+    "alpha_isc_pct",
+    "noct",
+    "length_mm",
+    "width_mm",
+    "thickness_mm",
+];
+
+fn csv_cell(v: &str) -> String {
+    let mut s = v.to_string();
+    // pv.js's own csvCell: a plain number (e.g. -0.28) is never prefixed; `'*` then a formula char is.
+    let formula = s.trim_start_matches('\'').starts_with(['=', '+', '-', '@', '\t', '\r']);
+    let number = {
+        let t = s.strip_prefix('-').unwrap_or(&s);
+        let (mant, exp) = match t.find(['e', 'E']) {
+            Some(i) => (&t[..i], Some(&t[i + 1..])),
+            None => (t, None),
+        };
+        let digits = |x: &str| !x.is_empty() && x.bytes().all(|b| b.is_ascii_digit());
+        let mant_ok = match mant.split_once(['.', ',']) {
+            Some((a, b)) => digits(a) && digits(b),
+            None => digits(mant),
+        };
+        let exp_ok = exp.is_none_or(|e| {
+            let e = e.strip_prefix(['+', '-']).unwrap_or(e);
+            digits(e)
+        });
+        mant_ok && exp_ok
+    };
+    if formula && !number {
+        s = format!("'{s}");
+    }
+    if s.contains(['"', ',', '\r', '\n']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s }
+}
+
+fn num_str(x: f64) -> String {
+    crate::js::to_js_string(&jnum(x))
+}
+
+/// `modulesCsv(list)`: the module table as CSV text (a leading `'` protects a cell starting with `= + - @`).
+pub fn modules_csv(list: &[Value]) -> String {
+    let mut rows: Vec<String> = vec![CSV_COLS.join(",")];
+    for m in list {
+        let f = |k: &str| m.get(k).and_then(Value::as_f64).unwrap_or(f64::NAN);
+        let bv = if m.get("betaVmp").is_none_or(Value::is_null) { f("betaVoc") } else { f("betaVmp") };
+        let cols = [
+            string_or_empty(m.get("id")),
+            string_or_empty(m.get("name")),
+            num_str(f("wp")),
+            num_str(f("voc")),
+            num_str(f("vmp")),
+            num_str(f("isc")),
+            num_str(f("imp")),
+            num_str(f("betaVoc") * 100.0),
+            num_str(bv * 100.0),
+            num_str(f("gammaPmax") * 100.0),
+            num_str(f("alphaIsc") * 100.0),
+            num_str(f("noct")),
+            num_str(f("lengthMm")),
+            num_str(f("widthMm")),
+            num_str(f("thicknessMm")),
+        ];
+        rows.push(cols.iter().map(|c| csv_cell(c)).collect::<Vec<_>>().join(","));
+    }
+    rows.join("\n")
+}
+
+/// `csvLine(line)`: one CSV line's cells (quotes and doubled quotes).
+fn csv_line(line: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut q = false;
+    let chars: Vec<char> = line.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if q {
+            if c == '"' && chars.get(i + 1) == Some(&'"') {
+                cur.push('"');
+                i += 1;
+            } else if c == '"' {
+                q = false;
+            } else {
+                cur.push(c);
+            }
+        } else if c == '"' {
+            q = true;
+        } else if c == ',' {
+            out.push(std::mem::take(&mut cur));
+        } else {
+            cur.push(c);
+        }
+        i += 1;
+    }
+    out.push(cur);
+    out
+}
+
+/// `parseModulesCsv(text)`: `{ modules, errors }` from CSV text with the header of `modulesCsv` (at least id, wp, voc,
+/// vmp, isc, imp, length_mm, width_mm, noct).
+pub fn parse_modules_csv(text: &str) -> Value {
+    let cols_err = json!({ "modules": [], "errors": [{ "index": 0, "id": "", "keys": ["columns"] }] });
+    let body = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let lines: Vec<&str> = body.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)).filter(|l| !l.trim().is_empty()).collect();
+    if lines.len() < 2 {
+        return cols_err;
+    }
+    let head: Vec<String> = csv_line(lines[0]).iter().map(|h| h.trim().to_lowercase()).collect();
+    let need = ["id", "wp", "voc", "vmp", "isc", "imp", "length_mm", "width_mm", "noct"];
+    if need.iter().any(|k| !head.iter().any(|h| h == k)) {
+        return cols_err;
+    }
+    let mut rows: Vec<Value> = Vec::new();
+    for l in lines.iter().skip(1).take(2000) {
+        let c = csv_line(l);
+        let g = |k: &str| -> Option<String> {
+            let i = head.iter().position(|h| h == k)?;
+            let v = c.get(i)?.clone();
+            if k == "id" || k == "name" {
+                if let Some(rest) = v.strip_prefix('\'') {
+                    let mut r = rest;
+                    while let Some(t) = r.strip_prefix('\'') {
+                        r = t;
+                    }
+                    if r.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+                        return Some(rest.to_string());
+                    }
+                }
+                Some(v)
+            } else {
+                Some(v)
+            }
+        };
+        let val = |k: &str| -> Value { g(k).map_or(Value::Null, Value::String) };
+        let pct = |k: &str| -> Value {
+            match g(k) {
+                Some(s) if !s.is_empty() => jnum(to_number(&Value::String(s)) / 100.0),
+                _ => Value::Null,
+            }
+        };
+        rows.push(json!({
+            "id": val("id"), "name": val("name"), "wp": val("wp"), "voc": val("voc"), "vmp": val("vmp"), "isc": val("isc"), "imp": val("imp"),
+            "betaVoc": pct("beta_voc_pct"), "betaVmp": pct("beta_vmp_pct"), "gammaPmax": pct("gamma_pmax_pct"), "alphaIsc": pct("alpha_isc_pct"),
+            "noct": val("noct"), "lengthMm": val("length_mm"), "widthMm": val("width_mm"), "thicknessMm": val("thickness_mm")
+        }));
+    }
+    clean_modules(Some(&Value::Array(rows)))
+}
+
+/// `arrayKwp(modules, module)`: the array's kWp, rounded to 2 decimals.
+pub fn array_kwp(modules: &[Value], module: &Value) -> f64 {
+    let wp = module.get("wp").and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let x = (modules.len() as f64) * wp / 1000.0;
+    (x * 100.0).round() / 100.0
+}

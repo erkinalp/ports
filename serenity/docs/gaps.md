@@ -3556,6 +3556,13 @@ baseline is listed here.
   exact normal; a horizontal length under 0.0087 gives the flat basis); 1 more test (`tests/pv.rs`). Open: the roof-face
   maths (`roofFaces`, `fitFace`), `winterPitch`, `groundLayout`, `arrayKwp`, the module CSV, `solar.js`,
   `solar-state.js`, `solar-run.js`.
+- **PV module CSV and array kWp (FP14.civilcraft.86).** `cc_civil::pv` gains `modules_csv(list)` (pv.js's own `csvCell`:
+  a plain number is never prefixed, a formula-like cell gets a leading `'`, quotes doubled, the 15 header columns and
+  one row per module), `parse_modules_csv(text)` (BOM and CRLF stripped, quoted cells, the needed header columns or the
+  `columns` error, id / name unescaped, the percent columns divided by 100, up to 2000 rows through `clean_modules`)
+  and `array_kwp(modules, module)` (count × wp / 1000 rounded to 2 decimals); 1 more test
+  (`apps/civilcraft/civil/tests/pv.rs`). Open: the roof-face maths (`roofFaces`, `fitFace`), `winterPitch`,
+  `groundLayout`, `solar.js`, `solar-state.js`, `solar-run.js`.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
