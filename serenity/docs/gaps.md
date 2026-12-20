@@ -3746,6 +3746,18 @@ baseline is listed here.
   groups over a mixed table, the numeric names). Open: `add_group` / `update_group` / `delete_group` / `rename_group` /
   `bulk_edit` / `report_rows` / `report_csv` / `pnezd_csv` / `visible_table` (need the project model and points.js
   writePoints), `design-points.js`.
+- **Point group editing and reports (FP14.civilcraft.109).** `cc_civil::point_groups` gains the project side of
+  point-groups.js: `add_group` (`pg<n>` from the project counter, the name defaulted to `pg.name` with count + 1, one
+  undo step), `update_group` (the patch merged over the group, rules merged key by key, cleaned and written back;
+  null for an unknown id), `rename_group`, `delete_group` (the `pointGroups` key goes with the last group), `bulk_edit`
+  (the members by the matcher; desc set / find-replace / prefix / suffix then control chars blanked, trimmed, cut to
+  200; dz on points with a finite elevation; one undo step, none when nothing changes; `pg.err.gone` / `pg.err.dz`),
+  `report_rows` (point-number order, z null when none, source), `report_csv` (the `pg.c.*` header, dec decimals,
+  formula-guarded n and d, CRLF lines) and `pnezd_csv` (points.js writePoints). Shared core: `points::write_points`
+  now follows the 0.14 writePoints (formula guard unless a plain number, quotes on quote / comma / CR / LF). 1 more
+  test (`apps/civilcraft/civil/tests/point_groups.rs`: the report oracle, add / update / rename / delete, the bulk edit
+  with its undo step, errors and the no-op). Open: `visible_table` (needs PointTable), `pointcloud.js`, `e57.js`,
+  `point-table.js`, `point-create.js`, `design-points.js`, their UI.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:

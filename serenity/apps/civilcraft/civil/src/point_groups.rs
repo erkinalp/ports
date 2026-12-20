@@ -4,7 +4,7 @@
 //! (`addGroup`, `updateGroup`, `deleteGroup`, `bulkEdit`, the reports, `visibleTable`) follow.
 
 use crate::i18n;
-use crate::js::{is_integer, jnum, strip_controls, string_or_empty, to_js_string, truthy};
+use crate::js::{is_integer, jnum, strip_controls, string_or_empty, to_fixed, to_js_string, truthy};
 use serde_json::{Map, Value, json};
 
 /// The most point groups a project keeps.
@@ -337,4 +337,284 @@ pub fn group_count(points: &[Value], g: &Value) -> usize {
 #[allow(dead_code)]
 fn _keep_is_integer(x: f64) -> bool {
     is_integer(x)
+}
+
+// ---- editing (each ONE undo step) and the reports (point-groups.js) ----
+use crate::i18n::F;
+use crate::js::J;
+use crate::points::{Pt, write_points};
+use crate::project::Project;
+
+fn find_group(state: &Value, id: &str) -> Option<Value> {
+    crate::js::arr(state.get("pointGroups")).iter().find(|x| x.get("id").and_then(Value::as_str) == Some(id)).cloned()
+}
+
+/// `addGroup(project, spec)`: a new group with a `pg<n>` id from the project's counter and the name defaulted to
+/// `pg.name` with n = count + 1; one undo step; returns the cleaned group.
+pub fn add_group(project: &mut Project, spec: Option<&Value>) -> Option<Value> {
+    let id = project.next_id("pg");
+    let count = crate::js::arr(project.state.get("pointGroups")).len();
+    let mut spec_o = match spec.filter(|v| v.is_object()) {
+        Some(Value::Object(o)) => o.clone(),
+        _ => Map::new(),
+    };
+    if !spec_o.get("name").is_some_and(|v| truthy(Some(v))) {
+        let n = i18n::t("pg.name", &[("n", F::from(count + 1))]);
+        spec_o.insert("name".into(), json!(n));
+    }
+    spec_o.insert("id".into(), json!(id));
+    let g = clean_group(Some(&Value::Object(spec_o)))?;
+    let gname = g.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+    let label = i18n::t("pg.undo.new", &[("name", F::from(gname.as_str()))]);
+    let gc = g.clone();
+    project.change(&label, &mut |s| {
+        if let Some(m) = s.as_object_mut() {
+            match m.get_mut("pointGroups") {
+                Some(Value::Array(a)) => a.push(gc.clone()),
+                _ => {
+                    m.insert("pointGroups".into(), json!([gc.clone()]));
+                }
+            }
+        }
+    });
+    Some(g)
+}
+
+/// `updateGroup(project, id, patch, label)`: the group with the patch merged over it (its rules merged key by key
+/// when the patch has rules), cleaned and written back in one undo step; null when the id is unknown.
+pub fn update_group(project: &mut Project, id: &str, patch: Option<&Value>, label: Option<&str>) -> Option<Value> {
+    find_group(&project.state, id)?;
+    let label_s = match label {
+        Some(s) if !s.is_empty() => s.to_string(),
+        _ => i18n::t("pg.undo.edit", &[]),
+    };
+    let patch_o = patch.filter(|v| v.is_object()).and_then(Value::as_object).cloned().unwrap_or_default();
+    project.change(&label_s, &mut |s| {
+        let Some(g) = s
+            .get_mut("pointGroups")
+            .and_then(Value::as_array_mut)
+            .and_then(|a| a.iter_mut().find(|x| x.get("id").and_then(Value::as_str) == Some(id)))
+        else {
+            return;
+        };
+        let mut merged = match g.as_object() {
+            Some(o) => o.clone(),
+            None => Map::new(),
+        };
+        for (k, v) in &patch_o {
+            merged.insert(k.clone(), v.clone());
+        }
+        let rules_val = match patch_o.get("rules") {
+            Some(v) if truthy(Some(v)) => {
+                let mut r = match g.get("rules").and_then(Value::as_object) {
+                    Some(o) => o.clone(),
+                    None => Map::new(),
+                };
+                if let Some(po) = v.as_object() {
+                    for (k, x) in po {
+                        r.insert(k.clone(), x.clone());
+                    }
+                }
+                Value::Object(r)
+            }
+            _ => g.get("rules").cloned().unwrap_or(Value::Null),
+        };
+        merged.insert("rules".into(), rules_val);
+        merged.insert("id".into(), json!(id));
+        let n = clean_group(Some(&Value::Object(merged))).unwrap_or(Value::Null);
+        if let (Some(go), Some(no)) = (g.as_object_mut(), n.as_object()) {
+            for (k, v) in no {
+                go.insert(k.clone(), v.clone());
+            }
+        }
+    });
+    find_group(&project.state, id)
+}
+
+/// `renameGroup(project, id, name)`: `updateGroup` with the rename label.
+pub fn rename_group(project: &mut Project, id: &str, name: &str) -> Option<Value> {
+    update_group(project, id, Some(&json!({ "name": name })), Some(&i18n::t("pg.undo.rename", &[])))
+}
+
+/// `deleteGroup(project, id)`: removes the group in one undo step (the key goes when none remain); false when the id is
+/// unknown.
+pub fn delete_group(project: &mut Project, id: &str) -> bool {
+    if find_group(&project.state, id).is_none() {
+        return false;
+    }
+    let label = i18n::t("pg.undo.delete", &[]);
+    project.change(&label, &mut |s| {
+        if let Some(m) = s.as_object_mut() {
+            let had = matches!(m.get("pointGroups"), Some(Value::Array(_)));
+            if had {
+                let out: Vec<Value> = match m.get("pointGroups") {
+                    Some(Value::Array(a)) => a.iter().filter(|x| x.get("id").and_then(Value::as_str) != Some(id)).cloned().collect(),
+                    _ => Vec::new(),
+                };
+                if out.is_empty() {
+                    m.remove("pointGroups");
+                } else {
+                    m.insert("pointGroups".into(), Value::Array(out));
+                }
+            }
+        }
+    });
+    true
+}
+
+/// `bulkEdit(project, id, { desc, dz })`: the member points' descriptions (set, find/replace, prefix, suffix — then
+/// control chars blanked, trimmed, cut to 200) and elevations (raised or lowered by dz, points without one left) in one
+/// undo step; returns `{ n }` or `{ n: 0, error }` (unknown group, bad dz).
+pub fn bulk_edit(project: &mut Project, id: &str, opts: Option<&Value>) -> Value {
+    let Some(g) = find_group(&project.state, id) else {
+        return json!({ "n": jnum(0.0), "error": i18n::t("pg.err.gone", &[]) });
+    };
+    let m = matcher(&g);
+    let o = opts.filter(|v| v.is_object());
+    let desc: Option<Map<String, Value>> = match o.and_then(|x| x.get("desc")).filter(|v| truthy(Some(v))) {
+        Some(Value::Object(d)) => Some(d.clone()),
+        Some(_) => Some(Map::new()),
+        None => None,
+    };
+    let dz_val = o.and_then(|x| x.get("dz"));
+    let has_dz = match dz_val {
+        None | Some(Value::Null) => false,
+        Some(Value::String(s)) if s.is_empty() => false,
+        Some(_) => true,
+    };
+    let dd_val = num_of(dz_val);
+    if has_dz && dd_val.is_null() {
+        return json!({ "n": jnum(0.0), "error": i18n::t("pg.err.dz", &[]) });
+    }
+    let dd = if dd_val.is_null() { 0.0 } else { dd_val.as_f64().unwrap_or(0.0) };
+    let gname = g.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+    let label = i18n::t("pg.undo.bulk", &[("name", F::from(gname.as_str()))]);
+    let mut changed: usize = 0;
+    project.edit_points(&label, &mut |mut pts: Vec<Pt>, _s: &mut Value| {
+        let rows: Vec<usize> = pts.iter().enumerate().filter(|(_, p)| m(&p.j())).map(|(i, _)| i).collect();
+        for at in rows {
+            let Some(p) = pts.get(at).cloned() else { continue };
+            let mut q = p.clone();
+            if let Some(dv) = &desc {
+                let mut d = p.d.clone();
+                let set_ok = dv.get("set").is_some_and(|v| !v.is_null() && v.as_str() != Some(""));
+                if set_ok {
+                    d = to_js_string(dv.get("set").unwrap_or(&Value::Null));
+                } else if dv.get("find").is_some_and(|v| truthy(Some(v))) {
+                    let find_s = to_js_string(dv.get("find").unwrap_or(&Value::Null));
+                    let rep = match dv.get("replace") {
+                        None | Some(Value::Null) => String::new(),
+                        Some(v) => to_js_string(v),
+                    };
+                    d = d.replace(&find_s, &rep);
+                }
+                if let Some(px) = dv.get("prefix").filter(|v| truthy(Some(v))) {
+                    d = format!("{}{d}", to_js_string(px));
+                }
+                if let Some(sx) = dv.get("suffix").filter(|v| truthy(Some(v))) {
+                    d = format!("{d}{}", to_js_string(sx));
+                }
+                q.d = strip_controls(&d, " ").trim().chars().take(200).collect();
+            }
+            if dd != 0.0
+                && let Some(z) = p.z.filter(|z| z.is_finite())
+            {
+                q.z = Some(z + dd);
+            }
+            if q.d != p.d || q.z != p.z {
+                if let Some(slot) = pts.get_mut(at) {
+                    *slot = q;
+                }
+                changed += 1;
+            }
+        }
+        if changed == 0 { None } else { Some(pts) }
+    });
+    json!({ "n": jnum(changed as f64) })
+}
+
+/// `reportRows(points)`: the rows in point-number order — `{ n, y, x, z (null when no finite elevation), d (or ''), source }`.
+pub fn report_rows(points: &[Value]) -> Vec<Value> {
+    let mut sorted: Vec<&Value> = points.iter().collect();
+    sorted.sort_by(|a, b| crate::js::ord(by_number(a, b)));
+    sorted
+        .iter()
+        .map(|p| {
+            let n = match p.get("n") {
+                Some(v) => to_js_string(v),
+                None => "undefined".to_string(),
+            };
+            json!({
+                "n": n,
+                "y": p.get("y").cloned().unwrap_or(Value::Null),
+                "x": p.get("x").cloned().unwrap_or(Value::Null),
+                "z": p.get("z").and_then(Value::as_f64).filter(|z| z.is_finite()).map_or(Value::Null, jnum),
+                "d": match p.get("d") { Some(v) if truthy(Some(v)) => v.clone(), _ => json!("") },
+                "source": point_source(p)
+            })
+        })
+        .collect()
+}
+
+fn csv_cell(v: &str) -> String {
+    if v.contains(['"', ',', '\r', '\n']) { format!("\"{}\"", v.replace('"', "\"\"")) } else { v.to_string() }
+}
+
+/// `q(v)` of reportCsv: formula-like text (`= + - @ TAB CR`) prefixed `'` unless a plain number.
+fn formula_guard(s: &str) -> String {
+    let formula = s.starts_with(['=', '+', '-', '@', '\t', '\r']);
+    let t = s.strip_prefix('-').unwrap_or(s);
+    let (mant, exp) = match t.find(['e', 'E']) {
+        Some(i) => (&t[..i], Some(&t[i + 1..])),
+        None => (t, None),
+    };
+    let digits = |x: &str| !x.is_empty() && x.bytes().all(|b| b.is_ascii_digit());
+    let mant_ok = match mant.find(['.', ',']) {
+        Some(i) => digits(&mant[..i]) && digits(&mant[i + 1..]),
+        None => digits(mant),
+    };
+    let exp_ok = exp.is_none_or(|e| {
+        let e = e.strip_prefix(['+', '-']).unwrap_or(e);
+        digits(e)
+    });
+    if formula && !(mant_ok && exp_ok) { format!("'{s}") } else { s.to_string() }
+}
+
+/// `reportCsv(points, { dec })`: the report as a CSV — the `pg.c.*` header, point-number order, y / x / z to `dec`
+/// decimals (z empty when none), formula-guarded n and d, every cell quoted when it has a quote, comma, CR or LF,
+/// lines joined with CRLF and a trailing CRLF.
+pub fn report_csv(points: &[Value], dec: Option<usize>) -> String {
+    let dec = dec.unwrap_or(3);
+    let header: Vec<String> = ["pg.c.n", "pg.c.y", "pg.c.x", "pg.c.z", "pg.c.d", "pg.c.source"].iter().map(|k| csv_cell(&i18n::t(k, &[]))).collect();
+    let mut lines = vec![header.join(",")];
+    for r in report_rows(points) {
+        let n = r.get("n").and_then(Value::as_str).unwrap_or("").to_string();
+        let d = r.get("d").and_then(Value::as_str).unwrap_or("").to_string();
+        let y = r.get("y").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        let x = r.get("x").and_then(Value::as_f64).unwrap_or(f64::NAN);
+        let z = match r.get("z").and_then(Value::as_f64) {
+            Some(zv) => to_fixed(zv, dec),
+            None => String::new(),
+        };
+        let src = r.get("source").and_then(Value::as_str).unwrap_or("");
+        let row = [
+            csv_cell(&formula_guard(&n)),
+            csv_cell(&to_fixed(y, dec)),
+            csv_cell(&to_fixed(x, dec)),
+            csv_cell(&z),
+            csv_cell(&formula_guard(&d)),
+            csv_cell(src),
+        ];
+        lines.push(row.join(","));
+    }
+    format!("{}\r\n", lines.join("\r\n"))
+}
+
+/// `pnezdCsv(points, dec)`: the points in point-number order as a PNEZD comma file (points.js `writePoints`).
+pub fn pnezd_csv(points: &[Value], dec: Option<usize>) -> String {
+    let dec = dec.unwrap_or(3);
+    let mut sorted: Vec<&Value> = points.iter().collect();
+    sorted.sort_by(|a, b| crate::js::ord(by_number(a, b)));
+    let pts: Vec<Pt> = sorted.iter().map(|p| crate::points::read_pt(p)).collect();
+    write_points(&pts, dec)
 }

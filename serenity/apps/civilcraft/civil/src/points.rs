@@ -522,8 +522,36 @@ pub fn by_number(a: &Pt, b: &Pt) -> f64 {
 }
 
 /// A PNEZD comma file of the points.
+/// `^-?\d+([.,]\d+)?([eE][+-]?\d+)?$` (writePoints' plain-number test before the formula guard).
+fn plain_number(s: &str) -> bool {
+    let t = s.strip_prefix('-').unwrap_or(s);
+    let (mant, exp) = match t.find(['e', 'E']) {
+        Some(i) => (&t[..i], Some(&t[i + 1..])),
+        None => (t, None),
+    };
+    let digits = |x: &str| !x.is_empty() && x.bytes().all(|b| b.is_ascii_digit());
+    let mant_ok = match mant.find(['.', ',']) {
+        Some(i) => digits(&mant[..i]) && digits(&mant[i + 1..]),
+        None => digits(mant),
+    };
+    let exp_ok = exp.is_none_or(|e| {
+        let e = e.strip_prefix(['+', '-']).unwrap_or(e);
+        digits(e)
+    });
+    mant_ok && exp_ok
+}
+
+/// `writePoints(points, dec)`: a PNEZD comma file (formula-like text prefixed `'` unless a plain number; quotes
+/// doubled; a cell with a quote, comma, CR or LF quoted).
 pub fn write_points(points: &[Pt], dec: usize) -> String {
-    let q = |s: &str| if s.contains('"') || s.contains(',') { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() };
+    let q = |s: &str| {
+        let mut t = s.to_string();
+        let formula = t.trim_start_matches('\'').starts_with(['=', '+', '-', '@', '\t', '\r']);
+        if formula && !plain_number(&t) {
+            t = format!("'{t}");
+        }
+        if t.contains(['"', ',', '\r', '\n']) { format!("\"{}\"", t.replace('"', "\"\"")) } else { t }
+    };
     let rows: Vec<String> = points
         .iter()
         .map(|p| [q(&p.n), to_fixed(p.y, dec), to_fixed(p.x, dec), p.z.map_or(String::new(), |z| to_fixed(z, dec)), q(&p.d)].join(","))
