@@ -4495,6 +4495,9 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Topo-ref tables and lookup** (FP14.partcraft.95): `cc_part::topo_refs` gains `tables` (faces, edges, the vertex table),
+  `ref_of`, `find`, `nearest`, `describe` and `resolve_list`, completing topo-refs.js; compared with the JS under Node in 6
+  hashed cases (`tests/asm_topo_refs_oracle.mjs`); 1 test.
 - **Laser controller forms** (FP14.partcraft.94): `cc_part::laser` gains the whole of laser-controllers.js (`FORMS`,
   `CONTROLLERS`, `form_of`, `is_grbl`, `s_range`, `power_word`, `top_power`, `can_do`, with `clean_lines` shared); compared
   with the JS under Node in 8 hashed cases (`tests/asm_laser_controllers_oracle.mjs`); 1 test.

@@ -3728,9 +3728,7 @@ baseline is listed here.
   truthiness, `ai` only when true, replies up to 20 with trimmed text / by 60 / ISO time; clashing ids `n<seq>` and
   numbers renumbered) and `clean_asm_notes` (a note's `on` must carry a truthy `inst`); wired into `read_assembly`
   (`notes` read, out of the verbatim list — `stock` and `drawing` remain verbatim) and `part::read_part` (`notes` before
-  `laser`); both reader tests extended with good and bad notes. Open in those modules: the topo-ref tables / lookup
-  (`tables`, `refOf`, `find`, `nearest`, `describe`, `resolveList`) and following a rebuild (`resolveNotes`,
-  `resolveItems`). Checked against the JS under Node by
+  `laser`); both reader tests extended with good and bad notes. Open in those modules: following a rebuild (`resolveNotes`, `resolveItems`; the topo-ref tables / lookup they need are now ported). Checked against the JS under Node by
   `tests/asm_notes_oracle.mjs` (5 FNV-1a hashes: consts, cleanRef 17 cases, on 22 cases, notes 9 cases, asmNotes 4
   cases); 1 test; 166 cc-part tests. FP14.partcraft.87: `cc_part::part_notes` gains the editing helpers — `by_id` (id or
   number, strict), `add_note` (text cleaned and trimmed, `notes.err.empty` / `notes.err.many` / `notes.err.where`; next
@@ -3800,7 +3798,16 @@ baseline is listed here.
   machine's `sMax`), `power_word` (smoothie `toFixed(3)` trimmed, else `String(s)`), `top_power` (`word` / `range`), `can_do`
   (`ctl-no-dynamic` / `ctl-no-lasermode` / `ctl-no-frame`) and `clean_lines` (already shared with `cleanJob`). Checked
   against the JS under Node by `tests/asm_laser_controllers_oracle.mjs` (8 FNV-1a hashes: consts, formOf 8 cases, isGrbl
-  6, sRange 5, powerWord 20, topPower 5, canDo 16, cleanLines 10); 1 test; 175 cc-part tests. Open:
+  6, sRange 5, powerWord 20, topPower 5, canDo 16, cleanLines 10); 1 test; 175 cc-part tests. FP14.partcraft.95:
+  `cc_part::topo_refs` is complete for `topo-refs.js` — `tables(regen)` (face records with type / area / n / axis / r,
+  edge records with sorted face names, a / b / at rounded to 6 places, len / type / circ, the vertex table merging edge
+  ends within `POINT_Q` 1e-4 named by the faces around them with their edges), `ref_of` (the error message for a bad
+  kind), `find` (the same name, nearest `at`, strict `<` so a tie keeps the first), `nearest` (within, `≤` so a tie keeps
+  the later), `describe` (face / edge / vertex records with the optional fields as the JS omits or includes them) and
+  `resolve_list` (feature ids mapped to the last index; early only when every feature id the name needs is present and
+  before `ownIndex`; a resolved record is merged into `{ ref, found, ...describe }`; otherwise `{ ref, found: false }`
+  with `later: true` when not early). Checked against the JS under Node by `tests/asm_topo_refs_oracle.mjs` (6 FNV-1a
+  hashes: tables, empty 3 cases, refOf 4, find + nearest 10, describe 6, resolve 6); 1 test; 176 cc-part tests. Open:
   the packing window and its plate files,
   the other preserved blocks, `fileHash` /
   `isEdited` / `listLinks` / insertion and update, contact pairs / job, other `asm-*` modules.
