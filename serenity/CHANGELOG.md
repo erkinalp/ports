@@ -4374,6 +4374,7 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   harness drive them. 6 tests port the JS test's massing and zoning sections.
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.131`: USDC binary layer writer (`writeUsdc`): value packing/dedupe, FIELDS/FIELDSETS/SPECS, TOKENS/STRINGS, PATHS tree, sections + TOC; byte-exact 1 node-oracle test.
 - `FP14.detailcraft.130`: USDZ packages (readUsdz/writeUsdz/isZip/crc32) with 64-byte alignment, ZIP64/compression refusals and limits; 1 node-oracle test.
 - `FP14.detailcraft.129`: Mitre build (`buildMitre`: planes, plates/bolts/welds/stiffeners/checks/info) and build.js cut planes → `part.endCuts`; `Built.infos`; 1 node-oracle test (13 scenarios).
 - `FP14.detailcraft.128`: Mitre connection model wiring: `addConnection`/read/param defaults/typed `bEnd`/mitre `membersOf`; reference `to_json` gains `formatVersion: 3` and the version 3/4 rules (fixes `.127` reference parity).

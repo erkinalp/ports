@@ -139,6 +139,7 @@ pub mod usd_codec;
 pub mod usd_geom;
 pub mod usd_sdf;
 pub mod usd_usda;
+pub mod usdc_write;
 pub mod usdz;
 pub mod wind_asce7;
 pub mod winsel;

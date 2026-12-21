@@ -2486,6 +2486,23 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   mesh layer and edge bars, wall, one loose bar; items/loose/schedule/mesh/settings/labels compared whole with the
   Map-valued `byElement`/`byId`/`labels` converted in the oracle, 23 schedule rows ending in the loose `4X1`, and a
   state without `rc`). Open: the model/file and command wiring of `rc`, readRebar IFC, RC sheets/UI.
+- **D131, USDC binary layer writer (FP14.detailcraft.131).** `cc_detail::usdc_write::write_usdc(layer)` ports `usdc-write.js`:
+  the bootstrap header (`PXR-USDC`, version 0.8.0, TOC offset), value packing through the sdf type table (inline
+  bool/u8/i32/u32/f16/f32/string/token, f32-exact doubles and i64/u64 32-bit inline, i8 matrix packets with diagonal
+  bytes, quaternions in real-last memory order, packed i8 tuples, arrays with empty/inline paths, ≥16-element int arrays
+  through `encodeInts` with the compressed flag, tokens/strings/paths/doubles/layerOffsets/variantSelection/payload/
+  timeSamples/unregistered/duration/relocates, dictionaries, every list-op kind with reference customData packed before
+  the list op), value dedupe by text, token/string/path interning, field and field-set deduplication, spec table
+  (`SPEC_TYPES` index, `bad_scene` for unknown spec or value types), the depth-first PATHS tree (negated token for
+  property elements, jumps 0/-1/-2/child offset, depth cap 4096), TOKENS (LZ4 chunk-packed bytes), STRINGS, FIELDS
+  (token indices + 8-byte reps chunk-packed), FIELDSETS, PATHS, SPECS sections, the 16-byte-named TOC and the final
+  seek/write. 1 node-oracle test on `apps/detailcraft/detail/tests/data/usdc_write_oracle.json` over two JS `sdf.js`
+  Layers — a rich layer (metadata, dictionaries, relocates, doubles, paths, variantSelection, atoms, arrays of every
+  scalar and tuple kind incl. 20-int array, matrix/quat attrs, time samples with a block, list ops of paths/strings/
+  references with customData, relationships, variant set/children) and the minimal root — comparing both layers'
+  bytes base64-exact with Node's `writeUsdc`, plus the bad spec type and bad value type refusals. Full cc-detail lib
+  suite green: 139 passed, 1 ignored. Open: `usda-read`/`usdc-read`, `stage`/`scene`/`build`/`mcp`, `ifc`/`m3d`
+  exports, `usd-detailcraft` (its earcut is `cc_m3d::earcut`), USD UI/dialog wiring.
 - **D130, USDZ packages (FP14.detailcraft.130).** `cc_detail::usdz` ports `usdz.js`: `crc32` (reflected PKZIP),
   `is_zip`, `read_usdz` (EOCD scan in the final 64 KB + 22 bytes, central directory fields and local header offsets,
   directory entries skipped, ZIP64/encryption/compression/mismatched size refusals as `unsupported`, entry cap via
