@@ -64,6 +64,7 @@ pub mod energy_setup;
 pub mod fee_time;
 pub mod find;
 pub mod frame_asce7;
+pub mod frame_spectrum;
 pub mod job;
 pub mod js;
 pub mod libitem;
