@@ -26,7 +26,7 @@ pub struct ExrWriteError {
     pub code: &'static str,
     pub message: String,
 }
-fn bad(why: &str) -> ExrWriteError {
+pub(crate) fn bad(why: &str) -> ExrWriteError {
     ExrWriteError { code: "bad_image", message: format!("This picture cannot be saved as EXR: {why}.") }
 }
 

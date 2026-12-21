@@ -4,6 +4,17 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 168
+
+- `FP14.modelcraft.168`: **Radiance HDR writer** (`exr/hdr.js` `isHdr`, `writeHdr`): new `cc_m3d::exr_hdr` with `is_hdr`
+  and `write_hdr` (RGB or RGBA input stride, 3 or 4 channels, optional RLE): the `#?RADIANCE` header, `toRgbe`
+  (largest-component exponent with the ceil(log2)/2^e correction, e ≤ 127, mantissas floored at 256/2^e, non-finite →
+  255, ≤ 1e-32 → 0), flat rows when RLE is off or width < 8 / ≥ 0x8000, and per-channel new-RLE rows otherwise (runs
+  of 3+, literal codes up to 128), with the JS `bad_image` `size or data` refusal. `exr_write::bad` is now crate-visible.
+  JS-oracle test `exr_hdr` (16 cases byte-exact: RGB/RGBA RLE and flat, widths 7/8/9/16/140, run/literal mixes,
+  negative values, five refusals, isHdr samples). Passing. Open: the HDR reader, `pt_output::exr_bytes` /
+  `write_render_file`; then `pt-wgsl`, USD/ACIS/IFC/3DM/raster, nodes/flow/compute/factory/plc/twin, live/XR/animation.
+
 ## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 167
 
 - `FP14.modelcraft.167`: **EXR writer and PIZ encoder** (`exr/exr.js` `writeExr`, `exr/piz.js` `pizEncode`): new
