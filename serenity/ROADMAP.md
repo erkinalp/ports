@@ -721,7 +721,78 @@ orbit frame is one uniform write (instances uploaded once per scene).
   structure, architecture, documentation, scans, USD, UI) stays open and listed in the plan and `docs/gaps.md`.
 - 2026-12-14 FP14.bimcraft.56: MEP network router (`cc_bim::mep_route_network`; routeNetwork, tee placement, main pieces/flows, branches, sliceLine/selfOverlaps); cc-bim --lib 133 tests green.
 - 2026-12-17 FP14.bimcraft.57: MEP reroute planner (`cc_bim::mep_reroute`; networkOf/openEnds, planReroute variants, fixed ends/sizes/items/drop, layout callback); cc-bim --lib 136 tests green.
-- 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open; UI check crashed (rustc SIGSEGV), pending.
+- 2026-12-21 FP14.civilcraft.136: C12 underground utility networks (OSM) — new utilnet::services / layer_defs / clean_utilities / diameter_mm / from_overpass / crossings / crossings_along / trench / scene_items / ifc_model; 1 more test.
+- 2026-12-21 FP14.civilcraft.137: C12 water mains as drawn things — new water_objects::clean_fittings / layout / schedule / schedule_csv / scene_items / water_network / water_from_network; 1 more test.
+- 2026-12-21 FP14.civilcraft.138: C12 water mains solver — new water::defaults / empty_water / clean_water / pump_curve / hw_loss / solve (dense Cholesky and Jacobi PCG); 1 more test.
+- 2026-12-21 FP14.civilcraft.139: C12 water mains fire flow / extended period / EPANET text — water::fire_flow / extended / write_inp / read_inp; 1 more test.
+- 2026-12-21 FP14.civilcraft.140: C12 make it rain grid and depressions — new rain::Dem / dem_from_grid / dem_from_surface / paint / cell_at / find_depressions / rain_at / hyeto_depth / alternating_block; 1 more test.
+- 2026-12-21 FP14.civilcraft.141: C12 make it rain simulation — rain::RainSim (new / step / advance / run / result) + run_sliced; 1 more test.
+- 2026-12-21 FP14.civilcraft.135: C12 storm-drain inlets — new inlet::gutter_flow / gutter / frontal_flow / inlet_on_grade / inlet_in_sag / run_inlet / bypass_loop / clean_inlet; 1 more test.
+- 2026-12-21 FP14.civilcraft.134: C12 sanitary sewer design — new sewer::sewer_defaults / clean_sewer / clean_sew_load / peaking_factor / flow_text / sewer_flows / size_sewers; 1 more test.
+- 2026-12-20 FP14.civilcraft.133: C11 swept envelope and dense grid — swept::swept_envelope / envelope / envelope_grid (trace_loops, simplify); 1 more test.
+- 2026-12-20 FP14.civilcraft.132: C11 swept path plan items — swept::swept_items (loops, outer wheel paths thinned, the name); 1 more test.
+- 2026-12-20 FP14.civilcraft.131: C11 swept paths (part 1) — new swept::vehicles / clean_vehicle / steady_radii / clean_swept / alignment_path / simulate / body_outline; featureline::point_on_seg; 8 more tests.
+- 2026-12-20 FP14.civilcraft.130: C10 railway turnouts placed on an alignment — new rail_turnouts::place_turnout / place_all / turnout_checks / turnout_scene_items / turnout_lines_3d; 1 more test.
+- 2026-12-20 FP14.civilcraft.129: C10 railway clearance sweep, check and plan items — rail_clearance::sweep / check / clearance_scene_items / other_track_obstacles (RailAlign closures); 1 more test.
+- 2026-12-20 FP14.civilcraft.128: C10 turnout geometry — new turnout::frog_angle / frog_number / turnout / crossover / diverging_speed / curve_allowance / envelope_at / pip / seg_x / overlap / clashes / min_spacing; 1 more test.
+- 2026-12-20 FP14.civilcraft.127: C10 railway track geometry checks — rail_checks::check_limits / curvature_at / track_checks (horizontal radius / arc / straight, cant deficiency rate, grades, vertical curves, the Problems warnings); 3 more tests.
+- 2026-12-20 FP14.civilcraft.126: C10 railway cant plan and the cant at a station — alignment::Pi tr / cant + Alignment::curves() (CurveRec), rail::cant_plan / cant_at (ramps, segments, warnings, heights, pivots); 4 more tests.
+- 2026-12-20 FP14.civilcraft.125: C10 railway track section, quantities and plan items — rail::track_shape / track_quantities / rail_scene_items; 1 more test.
+- 2026-12-20 FP14.civilcraft.124: C10 railway settings, standards and clearance envelope — rail_standard / rail_clearance / rail (pure parts); 1 more test.
+- 2026-12-20 FP14.civilcraft.123: C7 point table freeze / thaw — PointTable::freeze / thaw (snapshot tokens); 1 more test.
+- 2026-12-20 FP14.civilcraft.122: C7 point table Worker blocks — point_table::Block / Parts / BlockWriter / point_blocks / PointTable::from_parts; 1 more test.
+- 2026-12-20 FP14.civilcraft.121: C7 compressed LAZ fixture test — io_civil cloud_laz.rs builds a LAZ with laz-rs; las_info + load_cloud_any decode it; 1 more test.
+- 2026-12-20 FP14.civilcraft.120: C7 E57 cloud load — io_civil::cloud_e57::load_e57 (decode_e57_native → Keeper / Bounds / notes / CRS / finish), load_cloud_any e57 dispatch; 1 more test.
+- 2026-12-20 FP14.civilcraft.119: C7 LAS / LAZ cloud info and load — io_civil::cloud_las::las_info / scan_las / load_cloud_any over io_civil::las; 1 more test.
+- 2026-12-20 FP14.civilcraft.118: C7 PTX scan and the cloud load — pointcloud_scan::scan_ptx, pointcloud_load::load_cloud (budget clamp, dispatch, finish); 1 more test.
+- 2026-12-20 FP14.civilcraft.117: C7 PLY and PCD scan loaders — pointcloud_scan::scan_ply / scan_pcd; pointcloud.rs split into core / info / load / scan with re-exports; 1 more test.
+- 2026-12-20 FP14.civilcraft.116: C7 point cloud loading core — pointcloud::Keeper / Bounds / clamp16 / intensities / ptx_info / scan_text / CloudRead / finish; 1 more test.
+- 2026-12-20 FP14.civilcraft.115: C7 point cloud header parsers — pointcloud::text_info / ply_info / pcd_info (textInfo / plyInfo / pcdInfo), plain_info, us_num; 1 more test.
+- 2026-12-20 FP14.civilcraft.114: C7 E57 scans — e57::parse_xml / e57_contents / e57_detail / decode_e57_native (paged file, data packets, bit-packed codecs, poses, pictures); 1 more test.
+- 2026-12-20 FP14.civilcraft.113: C7 point table and visible groups — point_table::PointTable (views / rows / block JSON and pretty / edits), point_groups::visible_table; 1 more test.
+- 2026-12-20 FP14.civilcraft.112: C7 create points from survey arithmetic — point_create::polar / turned / bearing_bearing / distance_distance / bearing_distance / slope_z / station_offset_point / at_interval / between / number_for / add_points; es-MX cp keys; 1 more test.
+- 2026-12-20 FP14.civilcraft.111: C7 point cloud model and colouring — pointcloud::sniff_cloud / native_card / text_columns / Cloud / colorize / color_modes / slice_of / point_at / nearest_on_screen / cloud_summary; 1 more test.
+- 2026-12-20 FP14.civilcraft.110: C7 design points — design_points::design_blk / is_design / source_of / clean_range / next_number / check_design_point / add_design_point / design_points / set_source; 1 more test.
+- 2026-12-20 FP14.civilcraft.109: C7 point group editing and reports — point_groups::add_group / update_group / rename_group / delete_group / bulk_edit / report_rows / report_csv / pnezd_csv; shared write_points 0.14 rules; 1 more test.
+- 2026-12-20 FP14.civilcraft.108: C7 point groups model — point_groups::parse_ranges / ranges_text / clean_rules / clean_group / clean_groups / has_rules / matcher / members / group_count; 1 more test.
+- 2026-12-20 FP14.civilcraft.107: C7 point cloud file types — cloud_types::CLOUD_READ / cloud_native / cloud_accept / cloud_signature / native_cloud / is_cloud_file; 1 more test.
+- 2026-12-20 FP14.civilcraft.106: C6 parking record cleaners — parking_apply::MAX_LOTS / clean_opts / clean_parking; 1 more test.
+- 2026-12-20 FP14.civilcraft.105: C6 parking scene items and schedule — parking::layer_defs / scene_items / schedule_rows / schedule_csv; 1 more test.
+- 2026-12-20 FP14.civilcraft.104: C6 parking drains and dish grading — parking::pick_drains / dish_grade; 1 more test.
+- 2026-12-20 FP14.civilcraft.103: C6 parking layout — parking::layout (bands, islands, accessible, checks); 1 more test.
+- 2026-12-20 FP14.civilcraft.102: C6 parking defaults and accessible counts — parking::tables / region_of / defaults / accessible_count / van_count / poly_area; 1 more test.
+- 2026-12-20 FP14.civilcraft.101: C6 parking regional tables — parking_regions::regions / ids / cited_for / for_units; 1 more test.
+- 2026-12-20 FP14.civilcraft.100: C3 PV string design — pv_string::voc_at / vmp_at / string_window / design_strings; 1 more test.
+- 2026-12-20 FP14.civilcraft.99: C3 named time zones for the sun hours — cc_clock::zone_offset_seconds, sunhours::utc_offset_for named zones; 1 more test.
+- 2026-12-20 FP14.civilcraft.98: C3 PV array on the project — solar_run::ground_of / site_of / plan_array, io_civil::solar_run::crs_site; 3 tests.
+- 2026-12-20 FP14.civilcraft.97: C3 PV ground yield — solar::yield_ground (self-shading, horizon, yield_of); 1 more test.
+- 2026-12-20 FP14.civilcraft.96: C3 PV shadows — pv_shade::obstructions / table_tris / blocked / sample_points / shade_grid / beam_loss; 1 more test.
+- 2026-12-20 FP14.civilcraft.95: C3 PV year energy — pv_yield::losses_of / cell_temperature / module_dc / sky_year / sun_grid_of / yield_of; 1 more test.
+- 2026-12-20 FP14.civilcraft.94: C3 PV sun, sky and hour light — pv::sun_at / clear_sky / day_irradiance / poa; 1 more test.
+- 2026-12-20 FP14.civilcraft.93: C3 PV horizon profile and table rows — solar::horizon_profile / table_rows; 1 more test.
+- 2026-12-20 FP14.civilcraft.92: C3 PV ground planner and table modules — solar::plan_ground / module_geometry; 1 more test.
+- 2026-12-20 FP14.civilcraft.91: C3 PV winter pitch and ground rows — pv::pv_sun_position / solar_to_clock / winter_pitch / ground_layout; 1 more test.
+- 2026-12-20 FP14.civilcraft.90: C3 PV roof module packing — pv::fit_face / in_union; 1 more test.
+- 2026-12-20 FP14.civilcraft.89: C3 PV roof faces — pv::roof_faces (face clustering, normal / basis / tilt / azimuth / area / centroid); 1 more test.
+- 2026-12-20 FP14.civilcraft.88: C3 solar-run helpers — solar::region_of / keep_outs_of / summary_of; 1 more test.
+- 2026-12-20 FP14.civilcraft.87: C3 solar array project state — solar::clean_solar_array / clean_solar; 1 more test.
+- 2026-12-20 FP14.civilcraft.86: C3 PV module CSV and array kWp — pv::modules_csv / parse_modules_csv / array_kwp; 1 more test.
+- 2026-12-20 FP14.civilcraft.85: C3 PV site frame and plane geometry — pv::frame_of / bearing / plane_normal / tilt_azimuth_of / basis_of / basis_of_normal; 1 more test.
+- 2026-12-20 FP14.civilcraft.84: C3 PV inverter and module list — pv::starter_inverter / clean_modules; 1 more test.
+- 2026-12-20 FP14.civilcraft.83: C3 PV module table — cc_civil::pv starter_module / clean_module; 1 test.
+- 2026-12-20 FP14.civilcraft.82: C3 solar array options model — cc_civil::solar defaults / clean_options (the 15 PV options); 1 test.
+- 2026-12-20 FP14.civilcraft.81: C3 sun-hours worker split — run_sun_hours (round-robin day chunks, sun_hours per chunk, merge_results); 1 more test.
+- 2026-12-20 FP14.civilcraft.80: C3 sun-hours analysis — sun_hours (ground grid, masked cells, wall points, day loop, means), merge_results, facade_summary, facade_csv, ground_csv; 1 more test.
+- 2026-12-20 FP14.civilcraft.79: C3 sun hours core — utc_offset_for (typed), sun_samples, terrain_raster / sample_raster, make_world, is_lit (prism crossings + terrain march); 4 tests.
+- 2026-12-20 FP14.civilcraft.78: target picking — target_lines::seg_dist and target_near (nearest feature / alignment / offset line within the tolerance, kinds filter); 2 tests.
+- 2026-12-20 FP14.civilcraft.77: the corridor pavement courses — CP part / layers, info.courses (inner / outer edges per section), course_quantities (area / volume / length); 1 test.
+- 2026-12-20 FP14.civilcraft.76: the corridor WL.25 targets and target lines — target_lines (seg_of / alignment_line / offset_line / target_ids), Assembly.targets, project line resolution (feature / alignment / offset, use u.lines), corridor_patch target counts, simple / parts / template target hooks, info.targets; 4 tests.
+- 2026-12-20 FP14.civilcraft.75: the corridor parts path — Assembly parts (clean_sides), nc_of / lane_run_width in the super plan and section slopes, walk_side (parts, curb, codes, daylight, noEnd), per-code lines; 3 tests.
+- 2026-12-20 FP14.civilcraft.74: the corridor parts and targets model — new cc_civil::corridor_parts (default_part, preset_parts, clean_layers / default_layer, clean_parts / clean_sides, nc_of, lane_run_width, clean_targets, section_hit); 2 node-oracle tests.
+- 2026-12-20 FP14.civilcraft.73: the corridor named values and assembly noEnd wired into the sweep — read_assembly named/noEnd/units, namedAt over the use params, row-end sections, the simple path edge DL and the region side noEnd edge point; 2 tests.
+- 2026-12-20 FP14.civilcraft.72: the template binding check and named values — binding_check (the draft's bound params and problems), clean_named / named_value_at / named_at (ramp / hold / point rows, untrusted cleaning); 2 node-oracle tests.
+- 2026-12-20 FP14.civilcraft.71: the best-route window and command — civil.route / civil.route.csv, the eg71 prefs, the eg-route tool, the window over the .70 model; 4 UI command tests; UI check pending (not built on this host).
+- 2026-12-17 FP14.civilcraft.70: the best-route dialog model — eg-ui route window state / options / run result (status, summary, points, profile, CSV), alignment PIs, tool ends; 3 tests; the window over it remains open (landed in .71); UI check crashed (rustc SIGSEGV), pending.
 - 2026-12-15 FP14.civilcraft.69: the template manager window (civil.templates / civil.templates.save / Templates window over the file model; load/save/apply); UI check blocked by rustc SIGSEGV (pending).
 - 2026-12-15 FP14.civilcraft.68: the template file applied to the project (project_templates_file, apply_templates_file: replace / append by id, one undo step, notes); 1 more test.
 - 2026-12-15 FP14.civilcraft.67: the template file model — templatesFile / readTemplatesFile (format/version, clean + source file, notfile/newer/dropped notes); 2 tests.

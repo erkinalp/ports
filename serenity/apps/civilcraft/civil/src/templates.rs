@@ -19,6 +19,8 @@ pub const MAX_COMPS: usize = 16;
 pub const MAX_PARAMS: usize = 16;
 pub const MAX_REGIONS: usize = 50;
 pub const MAX_USES: usize = 8;
+pub const MAX_NAMED: usize = 8;
+pub const MAX_NAMED_ROWS: usize = 200;
 pub const ORIGIN: &str = "0";
 
 fn str_of(v: Option<&Value>, n: usize) -> String {
@@ -216,6 +218,176 @@ pub fn param_value(tpl: &Value, v: Option<&Value>, overrides: Option<&Value>) ->
         return sg * x;
     }
     f64::NAN
+}
+
+/// The number fields of each point kind (`bindingCheck`).
+fn fields_of(kind: &str) -> &'static [&'static str] {
+    match kind {
+        "slope" => &["dx", "slope"],
+        "delta" => &["dx", "dz"],
+        "vertical" => &["dz"],
+        "daylight" => &["cut", "fill"],
+        "ground" => &["dx"],
+        "wall" => &["dx"],
+        _ => &[],
+    }
+}
+
+/// The param kind a number field wants (`bindingCheck`).
+fn kind_of_field(field: &str) -> &'static str {
+    match field {
+        "dx" | "dz" => "len",
+        "slope" => "slope",
+        "cut" | "fill" => "ratio",
+        _ => "len",
+    }
+}
+
+/// `bindingCheck(raw)`: the binding check of a template AS DRAWN (before `cleanTemplate`): which number of which
+/// point is tied to which param, and what is not tied to anything it should be.
+/// → `{ bound: [{ key, kind, value, uses: [{ code, field }] }], problems: [{ code, at, vars }] }`
+/// problems: `badkey`, `dupkey`, `missing` (a field names a param the template does not have), `kind` (a param of
+/// one kind in a field of another), `unused` (no point uses the param).
+pub fn binding_check(raw: Option<&Value>) -> Value {
+    let mut problems: Vec<Value> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    // (key, kind, value)
+    let mut params: Vec<(String, String, Option<Value>)> = Vec::new();
+    for p in arr(raw.and_then(|r| r.get("params"))) {
+        let key = crate::js::string_or_empty(p.get("key"));
+        if !key_ok(&key) {
+            problems.push(json!({ "code": "badkey", "at": key, "vars": { "key": key } }));
+            continue;
+        }
+        if seen.iter().any(|x| x == &key) {
+            problems.push(json!({ "code": "dupkey", "at": key, "vars": { "key": key } }));
+            continue;
+        }
+        seen.push(key.clone());
+        let kind = p.get("kind").and_then(Value::as_str).filter(|k| PARAM_KINDS.contains(k)).unwrap_or("len").to_string();
+        params.push((key, kind, p.get("value").cloned()));
+    }
+    let mut uses: Vec<Vec<Value>> = vec![Vec::new(); params.len()];
+    for q in arr(raw.and_then(|r| r.get("points"))) {
+        let kind = q.get("kind").and_then(Value::as_str).unwrap_or("");
+        let at = crate::js::string_of(q.get("code"));
+        for f in fields_of(kind) {
+            let Some(s) = q.get(*f).and_then(Value::as_str) else { continue };
+            if s.trim().is_empty() {
+                continue;
+            }
+            let key = s.strip_prefix('-').unwrap_or(s).trim();
+            let Some(i) = params.iter().position(|(k, _, _)| k == key) else {
+                problems.push(json!({ "code": "missing", "at": at, "vars": { "field": f, "key": s } }));
+                continue;
+            };
+            uses[i].push(json!({ "code": at, "field": f }));
+            let b_kind = params[i].1.as_str();
+            let want = kind_of_field(f);
+            if b_kind != want {
+                problems.push(json!({ "code": "kind", "at": at, "vars": { "field": f, "key": key, "kind": b_kind, "want": want } }));
+            }
+        }
+    }
+    let mut bound: Vec<Value> = Vec::new();
+    for (i, (key, kind, value)) in params.iter().enumerate() {
+        if uses[i].is_empty() {
+            problems.push(json!({ "code": "unused", "at": key, "vars": { "key": key } }));
+        }
+        let mut o = Map::new();
+        o.insert("key".into(), Value::String(key.clone()));
+        o.insert("kind".into(), Value::String(kind.clone()));
+        if let Some(v) = value {
+            o.insert("value".into(), v.clone());
+        }
+        o.insert("uses".into(), Value::Array(uses[i].clone()));
+        bound.push(Value::Object(o));
+    }
+    json!({ "bound": bound, "problems": problems })
+}
+
+/// `cleanNamed(list)`: a corridor's named values (untrusted): `[{ key (a param key), rows: [{ sta0, sta1, v0, v1 }] }]`,
+/// rows in station order, stop after start. `None` when nothing usable is left.
+pub fn clean_named(list: Option<&Value>) -> Option<Value> {
+    let mut out: Vec<Value> = Vec::new();
+    let items = list.and_then(Value::as_array).map_or(&[][..], Vec::as_slice);
+    for n in items.iter().take(64) {
+        if !n.is_object() {
+            continue;
+        }
+        let key = n.get("key").and_then(Value::as_str).unwrap_or("");
+        if !key_ok(key) || out.iter().any(|x| x.get("key").and_then(Value::as_str) == Some(key)) {
+            continue;
+        }
+        let mut rows: Vec<Value> = Vec::new();
+        for r in arr(n.get("rows")).iter().take(MAX_NAMED_ROWS) {
+            let (Some(sta0), Some(v0)) = (fin(r.get("sta0")), fin(r.get("v0"))) else { continue };
+            if !(v0.abs() <= 1e5) {
+                continue;
+            }
+            let sta1 = match fin(r.get("sta1")) {
+                Some(x) if x >= sta0 => x,
+                _ => sta0,
+            };
+            let v1 = match fin(r.get("v1")) {
+                Some(x) if x.abs() <= 1e5 => x,
+                _ => v0,
+            };
+            rows.push(json!({ "sta0": crate::js::jnum(sta0), "sta1": crate::js::jnum(sta1), "v0": crate::js::jnum(v0), "v1": crate::js::jnum(v1) }));
+        }
+        rows.sort_by(|a, b| {
+            a.get("sta0")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0)
+                .partial_cmp(&b.get("sta0").and_then(Value::as_f64).unwrap_or(0.0))
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        if !rows.is_empty() {
+            out.push(json!({ "key": key, "rows": rows }));
+        }
+        if out.len() >= MAX_NAMED {
+            break;
+        }
+    }
+    if out.is_empty() { None } else { Some(Value::Array(out)) }
+}
+
+/// `namedValueAt(n, sta)`: the value of one named value at a station: inside a row it ramps linearly from v0 at sta0
+/// to v1 at sta1; between rows it keeps the last row's stop value; before the first row, its start value. `None` when
+/// there are no rows.
+pub fn named_value_at(n: Option<&Value>, sta: f64) -> Option<f64> {
+    let rows = arr(n.and_then(|x| x.get("rows")));
+    let first = rows.first()?;
+    let g = |r: &Value, k: &str| r.get(k).and_then(Value::as_f64).unwrap_or(f64::NAN);
+    let v0 = g(first, "v0");
+    if sta <= g(first, "sta0") {
+        return Some(v0);
+    }
+    let mut held = v0;
+    for r in rows {
+        let (r0, r1, rv0, rv1) = (g(r, "sta0"), g(r, "sta1"), g(r, "v0"), g(r, "v1"));
+        if sta < r0 {
+            return Some(held);
+        }
+        if sta <= r1 {
+            return Some(if r1 > r0 { rv0 + ((rv1 - rv0) * (sta - r0)) / (r1 - r0) } else { rv1 });
+        }
+        held = rv1;
+    }
+    Some(held)
+}
+
+/// `namedAt(named, sta)`: every named value at a station → `{ key: value }` (what `evalTemplate` takes as `params`).
+pub fn named_at(named: &[Value], sta: f64) -> Value {
+    let mut out = Map::new();
+    for n in named {
+        if let Some(v) = named_value_at(Some(n), sta)
+            && let Some(k) = n.get("key").and_then(Value::as_str)
+        {
+            out.insert(k.to_string(), crate::js::jnum(v));
+        }
+    }
+    Value::Object(out)
 }
 
 /// The end kind of a template: its last top point's kind when that is a daylight, ground or wall point.

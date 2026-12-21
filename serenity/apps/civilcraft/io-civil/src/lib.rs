@@ -22,6 +22,8 @@
 pub mod basemap;
 pub mod block_points;
 pub mod cad_linework;
+pub mod cloud_e57;
+pub mod cloud_las;
 pub mod civil_ops;
 pub mod crs;
 pub mod crs_ops;
@@ -51,6 +53,7 @@ pub mod script;
 pub mod shapefile;
 pub mod sheets;
 pub mod site3d_export;
+pub mod solar_run;
 pub mod sqlite;
 pub mod terrain;
 pub mod terrain_ops;

@@ -186,7 +186,10 @@ fn a_script_corridor_patch_control() {
     let mut reg = cc_civil::script::Registry::new();
     reg.put("S", surface);
     let al = cc_civil::alignment::build_alignment(
-        &[cc_civil::alignment::Pi { x: 0.0, y: 0.0, r: 0.0 }, cc_civil::alignment::Pi { x: 100.0, y: 0.0, r: 0.0 }],
+        &[
+            cc_civil::alignment::Pi { x: 0.0, y: 0.0, r: 0.0, ..Default::default() },
+            cc_civil::alignment::Pi { x: 100.0, y: 0.0, r: 0.0, ..Default::default() },
+        ],
         0.0,
     );
     reg.put("A", al);

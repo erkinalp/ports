@@ -82,6 +82,27 @@ pub fn utc_offset_min(ms: f64) -> i32 {
     system_offset_min(ms)
 }
 
+/// The UTC offset of the named IANA zone `zone` at the instant `ms` (ms since 1970), in seconds east of UTC: the
+/// whole zone, not the machine's (`Intl.DateTimeFormat(..., { timeZone, timeZoneName: 'longOffset' })`'s instant).
+/// `None` when the zone is unknown, the instant is not representable or the host has no tz database (web).
+#[cfg(not(target_arch = "wasm32"))]
+pub fn zone_offset_seconds(zone: &str, ms: f64) -> Option<i64> {
+    if !ms.is_finite() || ms.abs() > 8.64e15 {
+        return None;
+    }
+    let tz = jiff::tz::TimeZone::get(zone).ok()?;
+    #[allow(clippy::cast_possible_truncation)]
+    let whole = ms.floor() as i64;
+    let ts = jiff::Timestamp::from_millisecond(whole).ok()?;
+    Some(i64::from(tz.to_offset(ts).seconds()))
+}
+
+/// The named zone's UTC offset in seconds at `ms`; `None` on the web (no tz database here).
+#[cfg(target_arch = "wasm32")]
+pub fn zone_offset_seconds(_zone: &str, _ms: f64) -> Option<i64> {
+    None
+}
+
 /// `ms` moved to the local wall clock: civil fields read from it as UTC are JS's `getHours()`, `getDate()` … of `ms`.
 pub fn local_ms(ms: f64) -> f64 {
     Zone::System.local_ms(ms)

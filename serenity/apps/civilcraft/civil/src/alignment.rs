@@ -23,21 +23,82 @@ pub fn norm_ang(a: f64) -> f64 {
 }
 
 /// A PI `{x, y, r}` (r: radius, 0 / missing = an angle point; kept as the JS value: NaN when not a number).
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Pi {
     pub x: f64,
     pub y: f64,
     /// `Number(r) || 0` is what the builder uses
     pub r: f64,
+    /// `pi.tr`: one of `TRANSITIONS` (the builder's `trOf`, default `clothoid`)
+    pub tr: &'static str,
+    /// `pi.cant`: the applied cant in mm (`fin(pi.cant) ? pi.cant : 0`)
+    pub cant: f64,
+}
+impl Default for Pi {
+    fn default() -> Pi {
+        Pi { x: 0.0, y: 0.0, r: 0.0, tr: "clothoid", cant: 0.0 }
+    }
+}
+/// `TRANSITIONS`: the transition kinds alignment.js knows.
+pub const TRANSITIONS: [&str; 6] = ["clothoid", "cubic", "bloss", "helmert", "sinehalf", "sine"];
+/// `trOf(v)`: a transition kind, or `clothoid` for anything else.
+pub fn tr_of_str(v: Option<&str>) -> &'static str {
+    match v {
+        Some("cubic") => "cubic",
+        Some("bloss") => "bloss",
+        Some("helmert") => "helmert",
+        Some("sinehalf") => "sinehalf",
+        Some("sine") => "sine",
+        _ => "clothoid",
+    }
 }
 impl J for Pi {
     fn j(&self) -> Value {
-        crate::jo! { "x" => self.x, "y" => self.y, "r" => self.r }
+        let mut o = Obj::new().set("x", self.x).set("y", self.y).set("r", self.r);
+        if self.tr != "clothoid" {
+            o = o.set("tr", self.tr);
+        }
+        if self.cant != 0.0 {
+            o = o.set("cant", self.cant);
+        }
+        o.done()
     }
 }
-/// A PI from JSON: `r` as `Number(q.r) || 0` reads it.
+/// A PI from JSON: `r` as `Number(q.r) || 0` reads it; `tr` through `trOf` and a finite `cant` (else 0).
 pub fn read_pi(v: &Value) -> Pi {
-    Pi { x: crate::js::numf(v.get("x")), y: crate::js::numf(v.get("y")), r: crate::js::number_or0(v.get("r")) }
+    Pi {
+        x: crate::js::numf(v.get("x")),
+        y: crate::js::numf(v.get("y")),
+        r: crate::js::number_or0(v.get("r")),
+        tr: tr_of_str(v.get("tr").and_then(Value::as_str)),
+        cant: v.get("cant").and_then(Value::as_f64).filter(|x| x.is_finite()).unwrap_or(0.0),
+    }
+}
+
+/// One curve record of `al.curves` (`buildAlignment`'s `records`): the PI's curve as the rail and cant code reads it.
+/// The 0.5 Rust alignment builds circular curves only (no spirals), so `ls1` / `ls2` are 0 and `ts = sc`, `cs = st`.
+#[derive(Clone, Copy, Debug)]
+pub struct CurveRec {
+    pub pi_index: usize,
+    pub r: f64,
+    pub ccw: bool,
+    pub d: f64,
+    pub ls1: f64,
+    pub ls2: f64,
+    pub tr: &'static str,
+    pub ts: f64,
+    pub sc: f64,
+    pub cs: f64,
+    pub st: f64,
+}
+impl J for CurveRec {
+    fn j(&self) -> Value {
+        crate::jo! {
+            "piIndex" => self.pi_index, "r" => self.r, "ccw" => self.ccw, "d" => self.d,
+            "ls1" => self.ls1, "ls2" => self.ls2, "tr" => self.tr,
+            "ts" => self.ts, "sc" => self.sc, "cs" => self.cs, "st" => self.st
+        }
+    }
 }
 
 /// One element: a tangent line or a circular arc.
@@ -294,6 +355,31 @@ impl Alignment {
             }
         }
         els.last()
+    }
+
+    /// `al.curves`: the curve records of the circular arcs, in alignment order (no spirals: `ls1` / `ls2` 0, `tr`
+    /// `clothoid`, as the JS records omit `tr` without transitions).
+    pub fn curves(&self) -> Vec<CurveRec> {
+        let mut out = Vec::new();
+        for e in &self.elements {
+            if let Element::Arc(a) = e {
+                // the JS no-spiral record carries no `tr` (cantPlan reads `c.tr || 'clothoid'`)
+                out.push(CurveRec {
+                    pi_index: a.pi_index,
+                    r: a.r,
+                    ccw: a.ccw,
+                    d: if a.ccw { a.delta } else { -a.delta },
+                    ls1: 0.0,
+                    ls2: 0.0,
+                    tr: "clothoid",
+                    ts: a.sta,
+                    sc: a.sta,
+                    cs: a.sta + a.len,
+                    st: a.sta + a.len,
+                });
+            }
+        }
+        out
     }
 
     pub fn point_at(&self, sta: f64) -> Option<At> {

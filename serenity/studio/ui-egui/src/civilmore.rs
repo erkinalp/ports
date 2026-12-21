@@ -136,6 +136,9 @@ impl CivilView {
         {
             self.gis_export_format = f.to_string();
         }
+        if let Some(e) = v.get("eg71").filter(|e| e.is_object()) {
+            self.route.state = cc_civil::route::ui_state(Some(e));
+        }
     }
 
     /// What the app keeps between runs: `{ settings: <civilcraft.settings>, masshaul: <percent> }`.
@@ -149,6 +152,7 @@ impl CivilView {
             },
             "masshaul": self.sheets.mh_pct,
             "gisExportFormat": self.gis_export_format,
+            "eg71": self.route.state,
         })
     }
 

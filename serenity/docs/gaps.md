@@ -3380,6 +3380,874 @@ baseline is listed here.
   best-route window / command over this model remains open. The `cargo check -p cc-ui-egui --tests --locked` after
   `cargo clean -p cc-ui-egui` was attempted this round and hit the host's rustc 1.99 SIGSEGV in cc-civil (RUST_MIN_STACK
   16G), so the UI compile check and the earlier pending UI test runs stay recorded as pending.
+
+- **The best-route window and command (FP14.civilcraft.71).** New `studio/ui-egui/src/civilroute.rs` over the `.70` model:
+  `civil.route` (open / off / `{ui:{...}}` overriding only the remembered `eg71` settings / `{run:true}` searching the
+  graded surface else the existing ground / `{make:true}` adding an alignment from the route's path through
+  `ui_alignment_pis` in one undo step with `next_id("a")` and the `eg.rt.name` / `eg.rt.undo` / `eg.rt.made` words /
+  `{pick:true}` closing the dialog and turning on the `eg-route` tool / `{finish:[[x,y],...]}` setting the ends from the
+  tool's first and last points through `ui_ends_from_tool` and running / bad JSON and unknown actions refused),
+  `civil.route.csv` (the last route's `route.csv` point table through the save service), the remembered settings written
+  as `eg71` in the prefs JSON (`prefs_json` / `load_prefs` in `civilmore.rs`), the `Tool::Route` (`eg-route`) tool in
+  `civiltools.rs` (toolbar / hint / title keys `eg.rt.*`, click snapping and the draft finish calling
+  `civilroute::tool_finish`, back to Select), the `route_window` (the lead note and `eg.rt.noground`, the labelled form
+  fields with their JS validation — comma decimal, finite, min..max, `aria-invalid` style — the Pick / Run buttons, the
+  status paragraph, the summary grid, the profile chart, the point table, Make an alignment / CSV), and the
+  `COMMANDS` registration (`civil.route`, `civil.route.csv`). 4 tests in `civilroute.rs` (the open / set / run / make
+  flow with one undo; the failures and the CSV; the tool finish, the one-point refusal and the 3-decimal ends; the prefs
+  round trip and the filtered `ui` overlay). PENDING HOST VERIFICATION: `cargo check -p cc-ui-egui` was not run on this
+  host; `rustfmt --check` on the touched files is clean; the earlier pending UI test runs stay pending.
+- **The template binding check and named values (FP14.civilcraft.72).** `cc_civil::templates` gains `binding_check` (the
+  draft's binding report: `{ bound: [{ key, kind, value, uses: [{ code, field }] }], problems }` with `badkey` / `dupkey`
+  from the params, `missing` / `kind` from each point's `dx` / `dz` / `slope` / `cut` / `fill` — slope → dx, slope;
+  delta → dx, dz; vertical → dz; daylight → cut, fill; ground / wall → dx; the kinds len / slope / ratio — and `unused`
+  for a param nothing uses, in the JS order; the example lanes template binds cleanly), `clean_named` (up to 64
+  entries → at most 8 named values, `MAX_NAMED_ROWS` 200 rows each, a key matching the param key form, unique, rows
+  with a finite `sta0` / `v0` within ±1e5, a stop before its start becomes a point, a missing / bad stop or value takes
+  the start value, rows sorted by station, null when nothing usable remains), `named_value_at` (linear ramp inside a
+  row, the last stop held between rows, the first start before the first row, a zero-length row steps to its stop
+  value) and `named_at` (`{ key: value }` at a station, empty tables skipped); 2 node-oracle tests
+  (`apps/civilcraft/civil/tests/templates_named.rs`, from test-civilcraft-roads11.mjs's SU.1941 sections). Open: the
+  corridor's `named` table in the project (`cleanCorridor` keeps it only with regions), `namedAt` in the template sweep
+  (`walkTemplates` merges named values over the use's own params), the assembly-level `noEnd` (currently only the
+  regions' side `noEnd` is read).
+- **Corridor named values and assembly noEnd (FP14.civilcraft.73).** `cc_civil::corridor` now wires the `.72` model:
+  `Assembly` carries `named`, `no_end_l` / `no_end_r` and the project's `units`; `read_assembly` keeps `clean_named`
+  only when the cleaned regions exist (the JS `if (nv && rg)`), reads `noEnd` only for exact `true` sides and takes the
+  units from `default_assembly`; `walk_templates_side` merges `named_at(&a.named, sta)` over the use's own params
+  (named wins, as `walkTemplates` spreads `{ ...(u.params || {}), ...named }`); `corridor_patch` adds every named row's
+  `sta0` / `sta1` inside the range as stations when templates are on; the simple lane / shoulder path stops a `noEnd`
+  side at the edge (`edgeEnd`: last point + outward × eps, same z, kind `flat`, eps 0.003 m / 0.01 ft) while the other
+  side still casts its daylight; the region side `noEnd` fallback in `walk_templates_side` now uses that same edge point
+  with kind `flat` and the unit epsilon (it was the last point with kind `off` at a fixed 0.01); 2 tests
+  (`apps/civilcraft/civil/tests/corridor_named.rs` — the named table moving the EOP at 100 / 300 / 400 / 800 on both
+  sides and both sides' sections at 200 / 400, the table kept in the state and the regrade after a change; the
+  assembly's named cleaning with and without regions, the exact-true noEnd sides, the ft units, and the simple path's
+  left edge DL flat at eps with the right daylight still cast). Open: the custom parts path (`A.parts` / `presets`) and
+  its `noEnd`, the openings / ties recast that also consults `noEnd`, and the WL.25 corridor targets (`A.targets` /
+  `hit`) remain unported.
+- **Corridor parts and targets model (FP14.civilcraft.74).** New `cc_civil::corridor_parts` ports corridor.js's parts
+  layer: `PART_TYPES`, `MAX_PARTS` 12, `part_code`, `COURSE_KINDS`, `MAX_LAYERS` 8, `TARGET_SIDES` / `TARGET_WHAT` /
+  `TARGET_PARTS`, `CORRIDOR_LINES`, `MAX_TARGETS` 8; `default_part` (lane / shoulder / gutter / curb / strip / walk /
+  daylight defaults in ft and m), `preset_parts` (urban: lane, lane, gutter, curb, strip, walk, daylight; rural: lane,
+  shoulder, daylight), `clean_layers` (thickness > 0 and ≤ 5 m / 16 ft, names cut to 60, unknown kinds `other`),
+  `default_layer`, `clean_parts` (untrusted list: known types only, finite numbers within limits else the type's
+  default, one daylight moved last, the 12 cap, null when not a list), `clean_sides` (`{L, R}` or null), `nc_of` (the
+  first lane's slope on L then R, else the assembly's lane slope), `lane_run_width` (the lane run from the centreline,
+  the widest side), `clean_targets` (one target per side / kind / point, a feature `f<n>`, a corridor `a<n>` with a
+  known line, an alignment `a<n>` or an offset `oa<n>`), `section_hit` (the first ray crossing of a 3D polyline at
+  t > 0, z interpolated along the crossed segment); 2 node-oracle tests (`apps/civilcraft/civil/tests/corridor_parts.rs`
+  — the presets and untrusted cleaner of test-civilcraft-assembly.mjs and the layers of test-civilcraft-ifc.mjs, plus
+  the defaults, `ncOf`, `laneRunWidth`, targets and `sectionHit`). Open: the parts path in `corridorPatch`
+  (`A.parts` / `presetParts('rural')` fallback, `walkSide`), the WL.25 targets there (`A.targets`, `tgOf` / `hitOf`,
+  `info.targets`), and the openings / ties recast.
+- **Corridor parts path (FP14.civilcraft.75).** `cc_civil::corridor`'s `Assembly` carries `parts` (`clean_sides`), and
+  `corridor_patch` runs the custom path when templates are off and a side has parts: `nc = nc_of(A)`, the super plan
+  takes `nc` and `lane_run_width(A)`, the per-station slopes start from `nc`, and each side runs `walk_side` over its
+  parts (or `preset_parts('rural')` when that side is empty): lanes at `slope + dsl`, the low side's shoulder no
+  flatter than its lane, a curb's eps / h / w / drop with TOC / BOC / BC, the LANE / EOP / FL / SH / STRIP / WALK codes
+  (repeats get a number), a zero width skipped, the daylight from the day part's `cut` / `fill` else the assembly's,
+  and a `noEnd` side flat at the edge (eps out); the `noEnd` flag is taken from the assembly's L / R; `info.lines`
+  keeps the base seven and adds a line per other code on each side (CL_L, FL_L, TOC_L, WALK_L …); 3 tests
+  (`apps/civilcraft/civil/tests/corridor_parts_path.rs` — the urban / rural hand values from test-civilcraft-assembly.mjs
+  down to the 3:1 daylight and line keys; the parts corridor equal to the simple one at every section point; the per-side
+  1:1 / 4:1 cut daylights and `noEnd` on a parts side). Open: the WL.25 targets (`A.targets` / `tgOf` / `hitOf` /
+  `info.targets` and the parts / simple / template `hit` hooks), the courses under a part (`pt.part` / `pt.layers`,
+  `courseQuantities`), the openings / ties recast and their `noEnd`.
+- **Corridor WL.25 targets and target lines (FP14.civilcraft.76).** New `cc_civil::target_lines` ports target-lines.js's
+  pure part: `seg_of` (10 ft / 3 m, len / 4000), `alignment_line` (the alignment's polyline with the design profile's
+  elevation, `$NaN` where none), `offset_line` (the offset alignment's own line and elevation), `target_ids` (the
+  unique alignment / offset ids a corridor's targets name). `Assembly.targets` holds the cleaned targets;
+  `compute_graded` resolves every target's line from a feature line (flattened via `featureline::flatten_feature`), an
+  alignment or an offset alignment, and resolves every template use's `targets` to `u.lines`. `corridor_patch` builds
+  the target states (`found` / `of` / `missing` / `noz`, `tg_of` / `tg_hit`) and applies them: the simple path takes
+  the EOP width / elevation and the shoulder width / elevation (`laneW`, `eopZ`, the lane slope from the target's
+  elevation, the shoulder width and elevation); the parts path passes the four side hits into `walk_side` (the lane
+  run's end width / elevation with the lanes re-laid at one slope, the last part with a width's width / elevation); the
+  template sweep builds the `hit` hook from the use's `u.lines` (width → the offset, elev → the height if finite);
+  `info.targets` reports each target without its line; 4 tests (`apps/civilcraft/civil/tests/corridor_targets.rs` —
+  the simple corridor's feature width and alignment elevation targets with their counts and the right side untouched,
+  a missing target line as a note keeping the assembly's values, the parts path's EOP / shoulder targets and the
+  template use's `EOP` target through `u.lines`, and `seg_of` / `target_ids`). Open: target lines from another graded
+  corridor (the graded order and lines), `targetNear` (click the line in the drawing), the courses under a part, the
+  openings / ties recast.
+- **Corridor pavement courses (FP14.civilcraft.77).** `cc_civil::corridor::CP` now carries `part` / `layers` (the part
+  whose courses end at that point and the cleaned courses; serialized on the section's points only when present), set in
+  `walk_side` for every non-curb part with `layers`; `corridor_patch` builds `info.courses` in the custom path (each
+  part with courses on each side: `side`, `code`, `part`, `layers`, and `edges` — the inner point's and the outer
+  point's position at every section that has both codes, when there are at least two); `Info.courses`; new
+  `cc_civil::corridor_parts::course_quantities(info)` (per course: `side`, `code`, `part`, `k`, `name`, `material`,
+  `course`, `t`, `area` = Σ (w(a)+w(b))/2 × Δsta over the edges, `volume` = area × t, `length` = last − first station);
+  1 test (`apps/civilcraft/civil/tests/corridor_courses.rs` — the section points' `part` / `layers` for the two lanes
+  and the walk, `info.courses` (6 entries, 21 edges), `courseQuantities` (10 courses; the inner left lane's 12 ft ×
+  1000 ft area, its 0.33 ft and 0.5 ft volumes, the walk's 5 ft area / 0.25 ft volume, the length); empty inputs).
+  Open: the courses' IFC output (`ifc-civil.js`), the section sample's course drawing (sections.js), the courses on the
+  superelevated corridor's held plan width (not separately tested), target lines from another graded corridor,
+  `targetNear`, openings / ties recast.
+- **Target picking (FP14.civilcraft.78).** `cc_civil::target_lines` gains `seg_dist(pts, px, py)` (the smallest
+  distance from a point to a plan polyline; a zero-length segment is its point) and
+  `target_near(project, wx, wy, tol, kinds)` (target-lines.js `targetNear`: the nearest feature line — flattened when
+  it has more than one point, else a zero-length segment at its point —, alignment (its polyline at π/90) or offset
+  alignment (the built line) within `tol`, limited by kinds when given, the first in feature / alignment / offset order
+  on a tie, `{ from: { kind, id }, name, what, d }`, none for a non-finite point or a tolerance that is not > 0); 2
+  tests (`apps/civilcraft/civil/tests/target_near.rs` — the segment distances and the nearest feature / alignment /
+  offset with the kinds filter and the refusals). Open: the click gesture in the UI that calls it (the target picker),
+  target lines from another graded corridor, the openings / ties recast.
+- **Sun hours core (FP14.civilcraft.79).** New `cc_civil::sunhours` ports `sunhours.js`'s pure core: `Raster`,
+  `utc_offset_for` (a numeric / numeric-string offset within ±14 as typed; a named zone is not resolved — no Intl
+  lookup here), `sun_samples` (the local day's `stepMin` steps via `drive::sun_position` / `sun_vector`, the
+  above-horizon directions with their altitude / azimuth, `hours` and `day`; a bad date is the `bad_date` error),
+  `terrain_raster` (the elevation grid from a callback, NaN off the surface), `sample_raster` (bilinear, NaN outside),
+  `Prism` / `World` and `make_world` (the masses as counter-clockwise prisms with their bounds and heights, the terrain
+  shifted to the local frame, `zmax`), `in_poly`, `hits_prism` (the slab test on the footprint box, the overhead
+  vertical ray, the exact footprint-edge crossings with the concave even-odd pairs, clipped to the prism's height) and
+  `is_lit` (the prisms, then the terrain marched a cell at a time until above the highest ground); 4 tests
+  (`apps/civilcraft/civil/tests/sunhours.rs` — the sun samples oracle for 2026-12-21 at 40 N / −105 / −7 with the typed
+  offset refusals, the raster and bilinear sample, the closed-form wall shadow 36 / tan 47° by bisection with the lit
+  and shaded wall points, the concave L footprint and the plateau terrain). Open: `sunHours` (the analysis: ground cells,
+  masked cells under a mass, wall points per edge / floor, the day loop and the means), `mergeResults`,
+  `facadeSummary`, `facadeCsv`, `groundCsv`, the named-zone lookup, `sunhours-run` workers and the solar arrays
+  (`solar.js`, `solar-state.js`, `solar-run.js`), the UI panel and 3D mesh.
+- **Sun hours analysis (FP14.civilcraft.80).** `cc_civil::sunhours` gains `sun_hours` (the masses' bounds, origin,
+  margin / cell / wallStep defaults, the ground grid with cells under a footprint or off the surface masked and the
+  rest at ground + 0.01, the wall points every `wallStep` at the middle of each floor, the day loop over `sun_samples`
+  adding `sun.hours` to every lit ground cell and to the wall points whose normal faces the sun, the means per day
+  with masked cells −1 and the ground max), the `Ground` / `Facade` / `FacadePoint` / `SunResult` types,
+  `merge_results` (means weighted by days), `facade_summary` (min / mean / max per mass), `facade_csv` (the
+  `facing_deg` from the normal and the `csvCell` quoting / leading-`'` escaping), `ground_csv` (one row per unmasked
+  cell, 3 / 2 decimals) and the `no_masses` / `bad_cell` / `too_large` errors; 1 more test in
+  `apps/civilcraft/civil/tests/sunhours.rs` (test-civilcraft-massing.mjs's site a day: daylight 9.16, the south wall
+  all day, the north 0, the east / west halves, `facadeSummary`, the masked cell under the mass, the shadow to the
+  north and the open ground to the south, the max, the two-day season equal to the mean of the single days,
+  `merge_results`, the equator equinox, the hill shading the south wall, the CSV headers / row counts and the `=`
+  cell escaping, `no_masses`). Open: the named-zone lookup (not ported: `utc_offset_for` takes typed offsets only),
+  `sunhours-run` workers, the solar arrays (`solar.js`, `solar-state.js`, `solar-run.js`), the UI panel and 3D mesh.
+- **Sun hours worker split (FP14.civilcraft.81).** `cc_civil::sunhours::run_sun_hours` ports `sunhours-run.js`'s pure
+  split: the days dealt round-robin to `n = min(workers ?? cores − 1, 4, days.len())` jobs (one day is one job), each
+  chunk run through `sun_hours` and the parts combined with `merge_results`; one day or no split runs whole; an error in
+  any chunk propagates. The Rust port runs the chunks sequentially (no browser Worker / thread pool here); a test in
+  `apps/civilcraft/civil/tests/sunhours.rs` checks a two-way split over three days equals the whole run (every cell, the
+  daylight, every wall mean and point), one day as one job, and the `bad_date` error. Open: the named-zone lookup,
+  the solar arrays (`solar.js`, `solar-state.js`, `solar-run.js`), the UI panel and 3D mesh.
+- **Solar array options model (FP14.civilcraft.82).** New `cc_civil::solar` starts `solar.js` (0.8 EG.15) with its pure
+  options layer: `defaults()` (`DEFAULTS`: tilt 25, azimuth null, perRow 12, stack 2, orient portrait, gap 0.02,
+  colGap 0.5, clearance 0.6, setback 3, maxSlope 15, maxPile 2, step 0.1, hours 0, maxTables 4000, keepOutMargin 1) and
+  `clean_options` (each option bounded, JS `Number` coercion with null / empty text refused, `azimuth` null or 0..360,
+  `orient` landscape / portrait, `perRow` / `stack` / `maxTables` rounded, unknown fields dropped); 1 test
+  (`apps/civilcraft/civil/tests/solar.rs`). Open: `solar.js`'s `planGround` / `moduleGeometry` / `horizonProfile` /
+  `yieldGround` / `tableRows`, `solar-state.js` and `cleanSolarArray` / `cleanSolar`, `solar-run.js`, `pv/*`, the UI
+  panel and 3D mesh.
+- **PV module table (FP14.civilcraft.83).** New `cc_civil::pv` starts `pv/pv.js`: `starter_module()` (`STARTER_MODULE`,
+  the labelled generic ~400 Wp values) and `clean_module(m)` → `{ ok, module, errors }` (the id trimmed and cut to 60,
+  the name cut to 120 with the id as its fallback, `starter` truthy, the positive numbers wp / voc / vmp / isc / imp /
+  noct / lengthMm / widthMm, a thickness of 30 mm when not positive, the coefficients betaVoc / gammaPmax / alphaIsc /
+  betaVmp / iamB0 in range with their defaults — betaVmp falling back to betaVoc — and the `id` / `vmp` / `imp` errors);
+  1 test (`apps/civilcraft/civil/tests/pv.rs`). Open: `cleanModules`, the inverter table, the frame / normal / basis /
+  roof-face maths, `winterPitch`, `groundLayout`, `modulesCsv` / `parseModulesCsv`.
+- **PV inverter and module list (FP14.civilcraft.84).** `cc_civil::pv` gains `starter_inverter()` (`STARTER_INVERTER`,
+  the generic 5 kW string inverter values; pv.js has no inverter cleaner) and `clean_modules(list)` (`{ modules, errors }`
+  — a row that fails is left out with its error keys, a duplicate id is a `duplicate` error with the row index and id);
+  1 more test (`apps/civilcraft/civil/tests/pv.rs`). Open: the frame / normal / basis / roof-face maths, `winterPitch`,
+  `groundLayout`, `modulesCsv` / `parseModulesCsv`, `solar.js`, `solar-state.js`, `solar-run.js`.
+- **PV site frame and plane geometry (FP14.civilcraft.85).** `cc_civil::pv` gains `Frame` / `frame_of` (the site's
+  `north` unit vector when non-zero, else plan north, with `east` its right turn), `bearing(az, site)`,
+  `plane_normal(tilt, az, site)`, `tilt_azimuth_of(n, site)` (`{ tilt, azimuth, flat }`, azimuth null when tilt < 0.5°),
+  `basis_of(tilt, az, site)` (`{ n, u, v }`, flat = u east / v north) and `basis_of_normal(n, site)` (the basis from an
+  exact normal; a horizontal length under 0.0087 gives the flat basis); 1 more test (`tests/pv.rs`). Open: the roof-face
+  maths (`roofFaces`, `fitFace`), `winterPitch`, `groundLayout`, `arrayKwp`, the module CSV, `solar.js`,
+  `solar-state.js`, `solar-run.js`.
+- **PV module CSV and array kWp (FP14.civilcraft.86).** `cc_civil::pv` gains `modules_csv(list)` (pv.js's own `csvCell`:
+  a plain number is never prefixed, a formula-like cell gets a leading `'`, quotes doubled, the 15 header columns and
+  one row per module), `parse_modules_csv(text)` (BOM and CRLF stripped, quoted cells, the needed header columns or the
+  `columns` error, id / name unescaped, the percent columns divided by 100, up to 2000 rows through `clean_modules`)
+  and `array_kwp(modules, module)` (count × wp / 1000 rounded to 2 decimals); 1 more test
+  (`apps/civilcraft/civil/tests/pv.rs`). Open: the roof-face maths (`roofFaces`, `fitFace`), `winterPitch`,
+  `groundLayout`, `solar.js`, `solar-state.js`, `solar-run.js`.
+- **Solar array project state (FP14.civilcraft.87).** `cc_civil::solar` gains `clean_solar_array(a, next_id)` and
+  `clean_solar(obj, next_id)` (solar-state.js): the untrusted PV array — region `{kind}` parcel / pad (a 40-char ref) or
+  poly (up to 2000 finite points at least 3), keep-outs (up to 200 40-char ids), ground eg / fg / auto, site lat / lon
+  within range with optional tz (-12..14) and north, the cleaned module (STARTER_MODULE when absent), the cleaned
+  options, the summary (count / modules / kwp and an optional kwh), the `sa<n>` id or the caller's id generator and the
+  `Solar array` default name; `clean_solar` keeps up to 100 valid arrays as `{ arrays }`, null when none; 1 more test
+  (`apps/civilcraft/civil/tests/solar.rs`). Open: `solar-run.js`, `solar.js`'s planner / geometry / horizon / yield /
+  tables, `pv.js`'s roof-face maths, `winterPitch`, `groundLayout`, the named-zone lookup.
+- **Solar-run helpers (FP14.civilcraft.88).** `cc_civil::solar` gains `region_of(state, a)` (a poly's own points, or a parcel's / pad's corners with 3+ points, else null), `keep_outs_of(state, a)` (the kept pads / parcels' polygons with 3+ points, in order) and `summary_of(plan, y)` (null when the plan is not ok; count / modules / kwp and the rounded `kwh` from a yield result's `res.total.acKwh`); 1 more test (`apps/civilcraft/civil/tests/solar.rs`). Open: `crsSite` and `groundOf` / `planArray` (need the surfaces and the CRS frame), `solar.js`'s planner / geometry / horizon / yield / tables, `pv.js`'s roof-face maths, `winterPitch`, `groundLayout`, the named-zone lookup.
+- **PV roof faces (FP14.civilcraft.89).** `cc_civil::pv::roof_faces(tris, site, min_area_m2, max_tilt, angle_tol, offset_tol)` ports `roofFaces`: triangles (9 mm values each) whose upward normal passes the max-tilt cosine are clustered when their normals agree within `angle_tol` and their planes are within `offset_tol` mm; faces under `min_area_m2` (0.5) are dropped, the rest sorted by area and returned as `{ id: F<n>, normal, basis, tilt, azimuth, flat, areaM2, centroid, tris }`; 1 more test (`apps/civilcraft/civil/tests/pv.rs`). Open: `fitFace` / `inUnion`, `winterPitch`, `groundLayout`, `solar.js` planner / geometry / horizon / yield / tables, the named-zone lookup.
+- **PV roof module packing (FP14.civilcraft.90).** `cc_civil::pv` gains `in_union` (a point inside any of the 2-D triangles with eps slack) and `fit_face(face, module, orient, setback, gap, max)` (the modules of a size inside a face's triangles at least `setback` mm from every edge: a 3 x 3 sample grid on each module's grown rectangle, the grid tried at 4 x 4 offsets and the most kept; returns modules `{ row, col, c, corners }`, count, rounded kwp, u / v / n, setbackMm, across, along); 1 more test (`apps/civilcraft/civil/tests/pv.rs`). Open: `winterPitch`, `groundLayout`, `solar.js` planner / geometry / horizon / yield / tables, the named-zone lookup.
+- **PV winter pitch and ground rows (FP14.civilcraft.91).** `cc_civil::pv` gains `day_of_year`, `pv_sun_position`
+  (pv/render/sun.js's NOAA / Spencer sun position: altitude, azimuth, declination, equation of time, unit direction and
+  `up`), `solar_to_clock` (the two-step clock hour of a solar time), `winter_pitch(slant_mm, tilt, azimuth, site, hours)`
+  (pv.js: the winter-solstice row spacing — the worst of solar noon ± `hours`, the 1° polar `pv.err.polar` refusal,
+  `shadowMm` / `heightMm` / `elevation` / `sunAzimuth` / `pitchMm`) and `ground_layout(o, contains)` (rows of tables on
+  the ground: a manual `pitchMm` or the winter rule, the module rows with their corners, the optional `contains(x, y)`
+  callback, count / kwp / gcr / rule / u / v / n / tilt / azimuth, and the error pass-through); 1 more test
+  (`apps/civilcraft/civil/tests/pv.rs`). Open: `solar.js`'s planner (`planGround`, `moduleGeometry`, `horizonProfile`,
+  `yieldGround`, `tableRows`, needing `pv-yield` / `pv-shade`), `crsSite` and `groundOf` / `planArray`, the named-zone
+  lookup.
+- **PV ground planner and table modules (FP14.civilcraft.92).** `cc_civil::solar` gains `plan_ground(input, ground)`
+  (solar.js: the tables of PV modules on the terrain — the table across / slant size, the winter-pitch shade rule, the
+  frame behind the rows, the 3 x 3 lower-edge sample grid over 4 depths for the least-squares slope and the pile
+  height, the outside / keep-out / ground / steep / pile skips, the column and row walk with the row pitch statistics,
+  and the output `{ ok, tables, count, modules, kwp, perTable, azimuth, options, module, site, units, pitch, flatPitch,
+  sun, size, skipped, notes }` or `{ ok: false, error, tables }`) and `module_geometry(table, plan)` (the modules of
+  one table in mm through pv.js `ground_layout` with its lower edge's middle as the origin); 1 more test
+  (`apps/civilcraft/civil/tests/solar.rs`). Open: `horizonProfile`, `yieldGround` (needs `pv-yield` / `pv-shade`) and
+  `tableRows`, `crsSite` and `groundOf` / `planArray`, the named-zone lookup.
+- **PV horizon profile and table rows (FP14.civilcraft.93).** `cc_civil::solar` gains `horizon_profile(ground, at_x, at_y,
+  units, radius, step, observer, site)` (solar.js: the highest terrain angle seen from the observer `observer` metres above
+  the ground in each 5° of bearing, rays stepped `step` out to `radius` and stopped at the first NaN, empty when the
+  observer has no ground; `units` default ft, `radius` 1000, `step` 10, `observer` 1.5) and `table_rows(plan)` (the CSV
+  rows: id, one-based column, x, y, z0, pileMax, slopeDeg); 1 more test (`apps/civilcraft/civil/tests/solar.rs`). Open:
+  `yieldGround` (needs `pv-yield` / `pv-shade`), `crsSite` and `groundOf` / `planArray`, the named-zone lookup.
+- **PV sun, sky and hour light (FP14.civilcraft.94).** `cc_civil::pv` gains the rest of pv-sun.js and the clear-sky
+  declarations of daylight-bim-sky.js: `KLEIN_DAYS` / `DAYS_IN_MONTH` / `GSC`, `PvSite` and `pv_site`, `sun_at` (the sun at
+  a solar hour in the site's frame, None when down), `daily_extraterrestrial`, `monthly_diffuse_fraction`, `climate_for`,
+  `clear_sky` (Hottel with the climate factors and the altitude clamp), `Sky` / `sky_of` (the clear mode with factor /
+  climate / altitude or the monthly means), `day_irradiance` (the 24 mid-hour values of each month's representative day,
+  the monthly means spread by Collares-Pereira & Rabl and split by Erbs and scaled to the typed day, the sky.range /
+  sky.kt problems and the notes) and `poa` (beam with the ASHRAE incidence-angle modifier, isotropic sky and ground);
+  1 more test (`apps/civilcraft/civil/tests/pv.rs`). Open: pv-yield.js (`yieldOf`, `DEFAULT_LOSSES`, `cellTemperature`,
+  `moduleDc`, `skyYear`, `sunGridOf`), pv-shade.js (`obstructions`, `tableTris`, `samplePoints`, `shadeGrid`,
+  `beamLoss`), then `yieldGround`, `crsSite` and `groundOf` / `planArray`, the named-zone lookup.
+- **PV year energy (FP14.civilcraft.95).** New `cc_civil::pv_yield` ports pv-yield.js: `DEFAULT_LOSSES` / `default_losses`
+  / `losses_of` (the merged loss chain; a null inverter efficiency falls back to the inverter's eta then 0.97),
+  `DEFAULT_TAMB`, `cell_temperature` (NOCT), `module_dc`, `sky_year` (the 12 representative days), `sun_grid_of` and
+  `yield_of(input, months)` (per array / month / hour: plane-of-array light with the beam shade, cell temperature, DC
+  power, the loss chain, hourly AC clipped at the inverter's rating, the monthly energy and shade / beam loss, the
+  annual totals / specific yield / performance ratio, the total with its monthly AC and shade loss, the inputs echoed
+  and the deduped notes and problems); 1 more test (`apps/civilcraft/civil/tests/pv.rs`). Open: pv-shade.js
+  (`obstructions`, `tableTris`, `samplePoints`, `shadeGrid`, `beamLoss`), `solar.js`'s `yieldGround`, `solar-run.js`'s
+  `crsSite` / `groundOf` / `planArray`, the named-zone lookup.
+- **PV shadows (FP14.civilcraft.96).** New `cc_civil::pv_shade` ports pv-shade.js: `Obstructions` / `obstructions`
+  (the triangles, owners and bounds), `table_tris`, `blocked` (the slab test then Möller & Trumbore, the owner skip and
+  `tMin`), `sample_points` (perModule × perModule samples per module clamped to 1..4, the stride past `maxModules`, the
+  lift), `shade_grid` (the triangles kept above the lowest sample, the beam share at each hour of each month in `Frac`
+  with the sun down or behind the plane as null), `frac_json` and `beam_loss` (beam-weighted share lost, optional
+  month list); 1 more test (`apps/civilcraft/civil/tests/pv.rs`). Open: `solar.js`'s `yieldGround`, `solar-run.js`'s
+  `crsSite` / `groundOf` / `planArray`, the named-zone lookup.
+- **PV ground yield (FP14.civilcraft.97).** `cc_civil::solar` gains `yield_ground(plan, o, ground)` (solar.js): refused
+  with `solar.err.noarray` when the plan is not ok or has no table; the 12 clear-sky months, every table's modules and
+  its scaled triangle obstruction, the array's plane normal, the shade grid (`maxModules` or 400) and its info
+  (samples, rays); with `ground`, the horizon profile at the tables' mean centre (`horizonRadius` or 1500) and, when it
+  has any bearing, every sun below the horizon's elevation set to full shade; `yield_of` over the one `ground` array
+  with the `sky`, `tAmb`, `albedo`, `losses`, `inverter` and `shade` options; returns `{ ok, res, shade: { frac, horizon,
+  info }, notes }`; 1 more test (`apps/civilcraft/civil/tests/solar.rs`). Open: `solar-run.js`'s `crsSite`, `groundOf`
+  and `planArray`, the named-zone lookup.
+- **PV array on the project (FP14.civilcraft.98).** New `cc_civil::solar_run` ports solar-run.js's project side:
+  `ground_of(project, a)` (the array's `ground` 'fg' the graded surface, 'eg' the existing, else the graded one when
+  there is one), `site_of(a)` (the array's own site else null) and `plan_array(project, a)` (the region through
+  `region_of`, the plan through `plan_ground` over the chosen surface, memoised on
+  `surfaceDeps | gradeDeps | JSON[region, keep, ground, site, module, options] | JSON(poly) | JSON(keepOuts) | units`
+  under `solar:<id>` — the same `Arc` until the ground or an input changes — and the `solar.err.region` refusal);
+  shared core: `Project::memo` / `surface_deps` / `grade_deps` are now `pub(crate)`. New
+  `cc_io_civil::solar_run::crs_site(project, poly)` (the polygon's mean through the CRS frame to lon / lat rounded to
+  5 decimals, null for no CRS / no polygon / an unframeable CRS / a non-finite place); 2 tests in
+  `apps/civilcraft/civil/tests/solar_run.rs` (the plan equals `plan_ground` over the existing ground, the memo identity
+  and its invalidation by an input and by the ground, the refusal, the polygon region; fg / eg / auto with a pad) and 1
+  in `apps/civilcraft/io-civil/tests/solar_run.rs` (longlat, the 5-decimal rounding, the local frame, nulls and the bad
+  CRS); 3 tests. Open: the named-zone lookup (Intl), the inverter / string (`pv-string.js`), the solar UI panel
+  (`solar-ui.js`) and the 3D panel mesh (`site3d-solar.js`).
+- **Named time zones for the sun hours (FP14.civilcraft.99).** `cc_clock::zone_offset_seconds(zone, ms)` (new, shared
+  core: the named IANA zone's UTC offset in seconds at an instant through jiff's tz database; None for an unknown zone,
+  an unrepresentable instant or on the web). `cc_civil::sunhours::utc_offset_for(date, zone)` now resolves a named
+  zone for the date: the date must be `YYYY-MM-DD` (the JS regex), the instant is `Date.UTC(y, m - 1, d, 12)` (years
+  0..99 are 1900 + year, months normalize), the offset is taken there through `zone_offset_seconds`, 0 gives 0, an
+  offset with seconds (historic local mean time: no `GMT±HH:MM` text in the JS) is refused, else seconds / 3600; 1
+  more test in `apps/civilcraft/civil/tests/sunhours.rs` (the Node 26 `Intl` longOffset values: Denver summer / winter,
+  Kolkata, Chatham October / July, Adelaide, St. John's, Kiritimati, UTC, Etc/GMT+5, an unknown zone, a bad date, an
+  empty zone and 1880 Denver). Open: the inverter / string (`pv-string.js`), the solar UI panel (`solar-ui.js`) and the
+  3D panel mesh (`site3d-solar.js`).
+- **PV string design (FP14.civilcraft.100).** New `cc_civil::pv_string` ports pv-string.js: `DEFAULT_STRING` /
+  `default_string`, `voc_at` / `vmp_at` (the temperature-adjusted Voc / Vmp, βVmp else βVoc), `string_window` (the cold
+  Voc and the system / MPPT limits: vocCold / vmpCold / vmpHot rounded to 2 decimals, vLimit, byVoc, byMppt, nMax,
+  nMin and the merged options O) and `design_strings` (the early `string.voc` refusal, the window error, the longest
+  string that divides the modules evenly inside nMin..nMax else the fewest left over, the `string.mppt.low` error when
+  no candidate fits, the Voc / MPPT-max / MPPT-min / current / inputs / DC-AC checks, the `string.window`,
+  `string.mppt.low`, `string.mppt.high`, `string.current`, `string.inputs`, `string.uneven`, `string.dcac.high` /
+  `string.dcac.low` problems with their req / found, the strings spread over the MPPT inputs, perMppt, kwp / acKw /
+  dcac, ok against the error severities, and the options echoed as inputs); 1 more test
+  (`apps/civilcraft/civil/tests/pv_string.rs`: the starter module and inverter, the larger-module / 3-inverter case,
+  the MPPT-min window error, the over-current module, the single-input and low-ratio cases, and the no-fit refusal).
+  Open: the solar UI panel (`solar-ui.js`), the 3D panel mesh (`site3d-solar.js`), `solar-agent.js`, `sunhours-ui.js`.
+- **Parking regional tables (FP14.civilcraft.101).** New `cc_civil::parking_regions` ports landscape/parking-regions.js:
+  `regions()` (the `uk`, `uk-surrey`, `uk-bucks`, `au` and `eu` reference tables in metres with their sources, the
+  `read: false` flag, the accessible stall / count fields, the Surrey / Buckinghamshire extras and the `cited` fields
+  read 2026-12-02), `ids()`, `cited_for(id, field)` (the citation `{ source, url, read }` with its optional `note`, else
+  null) and `for_units(id, units)` (the sizes scaled to feet when `units == "ft"` and rounded to 3 decimals, `read`,
+  `source`, `cited` and `accessibleCount` kept, `units` echoed; null for an unknown id); 1 more test
+  (`apps/civilcraft/civil/tests/parking_regions.rs`). Open: `parking.js` (`regionOf`, `defaults`, `accessibleCount`,
+  `vanCount`, `layout`, `pickDrains`, `dishGrade`, `sceneItems`, `scheduleRows`, `scheduleCsv`) and `parking-apply.js`.
+- **Parking defaults and accessible counts (FP14.civilcraft.102).** New `cc_civil::parking` ports parking.js's defaults and
+  parking-tables.js: `tables` (the US / custom reference tables with their notes, sources and `verified: false`),
+  `region_ids` (`us`, `custom`, the other regions), `region_of` (the US / custom table or an other region converted to
+  feet: the custom accessible block with percent 0 / min 0, the accessible-stall widths rounded to inches, the stall
+  sizes and the aisle pairs for every angle, `unread: true`), `defaults(units, opts)` (region / angle from the list
+  else 90 / traffic two at 90° else one; stall and parallel widths, aisle one / two, island 6 ft, maxRun 10,
+  endIslands, fallPct 1.5, drain spacing 100 ft, setback 0; metric metres rounded to 5 cm), `accessible_count` (ADA 2010
+  Table 208.2 through 500, 2 % over 500 to 1000, 20 + 1 per 100 over 1000; custom / unread regions: the merged
+  percent and minimum), `van_count` (one in six rounded up) and `poly_area`; 1 more test
+  (`apps/civilcraft/civil/tests/parking.rs`). Open: `layout`, `pick_drains`, `dish_grade`, `scene_items`,
+  `schedule_rows` / `schedule_csv`, `parking-apply.js`, the parking UI.
+- **Parking layout (FP14.civilcraft.103).** `cc_civil::parking::layout(boundary, opts)` ports parking.js's layout: the
+  boundary check and lot area, the stall geometry (pitch / depth / shear by angle), the candidate orientations (the
+  outline's longest edges, <= 1° apart, or the typed orientation), the four-by-three offset search of place() (double
+  bands from the bottom, single-loaded end bands, stall / aisle-cell fits against the outline, holes and setback), the
+  rows by band and side, end islands and the maxRun cap, the stall order (band, side, column), the accessible and van
+  assignment (nearest the entrance, [space][aisle][space] pairs, one aisle per accessible space, re-counted over the
+  remaining stalls, four passes), stalls / accessAisles / aisles / islands in world coordinates, counts, areas,
+  perStall, and the checks (access.short / access.width / access.van / access.aisle) and notes (twoway.narrow); 1 more
+  test (`apps/civilcraft/civil/tests/parking.rs`: a 100 x 60 ft lot, the metric lot, a 45° lot, an entrance with a
+  maxRun cap, nofit / dims / boundary, a fixed orientation, a hole, the two-way note and the uk region). Open:
+  `pick_drains`, `dish_grade`, `scene_items`, `schedule_rows` / `schedule_csv`, `parking-apply.js`, the parking UI.
+- **Parking drains and dish grading (FP14.civilcraft.104).** `cc_civil::parking` gains `pick_drains(lay, boundary, spacing)`
+  (points at both ends and every `spacing / 2` along each aisle centre line, thinned to nothing within `spacing`; the
+  boundary's centroid when there are no aisles) and `dish_grade(boundary, drains, zAt, opts)` (the grid at the typed
+  step or 3 m / 10 ft, never finer than sqrt(area / maxSpots), clipped to the outline plus the drains; the surface
+  `z0 + fallPct/100 · d` with `z0` so its mean over the cells equals the ground's mean, cut / fill on the grid cells,
+  the worst edge step with the tolerance 0.3 m / 1 ft, and the nodrain / noground / edgestep / fall.steep / fall.flat
+  problems); 1 more test (`apps/civilcraft/civil/tests/parking.rs`: the drain positions on a straight and an angled
+  aisle, the centroid fallback, flat and sloped dishes, cut / fill / edge step, the step and tolerance checks, the
+  metric default, and the refusals). Open: `scene_items`, `schedule_rows` / `schedule_csv`, `parking-apply.js`, the
+  parking UI.
+- **Parking scene items and schedule (FP14.civilcraft.105).** `cc_civil::parking` gains `layer_defs` (the six park layers
+  with their keys and colours), `scene_items(lay, drains, mm_per_unit)` (stalls as closed polygons on C-PARK-STALL or
+  C-PARK-ADA, each access aisle and its three quarter cross lines, the islands, the aisle centre lines, the two
+  diagonals of each drain mark at 0.6 units / mmPerUnit, and the V / A labels), `schedule_rows` (stalls, standard,
+  accessible, van, accessAisles, islands, aisles, lot with their quantities and areas) and `schedule_csv(lay, units)`
+  (every cell quoted, the header `area_<units>2`, null areas empty, 3-decimal areas, trailing newline, ft default); 1
+  more test (`apps/civilcraft/civil/tests/parking.rs`). Open: `parking-apply.js`, the parking UI.
+- **Parking record cleaners (FP14.civilcraft.106).** New `cc_civil::parking_apply` ports parking-apply.js's record side:
+  `MAX_LOTS` (50), `clean_opts(o, units)` (the angle and region from their lists else 90 / us, traffic one / two, the
+  six positive sizes <= 1000, the orientation wrapped to 0..180, integer maxRun 0..100 and accessible 0..1000,
+  entrance and drains through XY — 200 drains at most —, setback, fallPct 0<..<=20, the boolean grade / paving /
+  planting switches, the 80-char species names, unknown keys dropped) and `clean_parking(list, units)` (up to 50
+  records with a `pk<digits>` id and at least 3 valid boundary points, the name defaulted to the id, the options
+  cleaned, `made` keeping the `l<digits>` grading / paving ids and beds / plants; a non-array empty); 1 more test
+  (`apps/civilcraft/civil/tests/parking_apply.rs`). Open: `compute_lot`, `build_lot` and `remove_lot` (they need the
+  landscape writers — `clean_grading`, `clean_hardscape` / `hard_defaults`, `species_index` / `search`,
+  `street_access`, `empty_landscape` — and the project id counter), the parking UI.
+- **Point cloud file types (FP14.civilcraft.107).** New `cc_civil::cloud_types` ports cloud-types.js: `CLOUD_READ` (las,
+  laz, xyz, pts, ply, pcd, ptx, e57), `cloud_native()` (the scanner formats rcp / rcs / fls / lgs / tzf / zfs with their
+  names), `cloud_accept()` (the `.las,.laz,…` list), `cloud_signature(head)` (LASF → las, ASTM-E57 → e57, ADOCT →
+  rcs), `native_cloud(name, head)` (the scanner format by extension else rcs by signature) and `is_cloud_file(name,
+  head)` (a readable extension, a scanner format or any signature); 1 more test
+  (`apps/civilcraft/civil/tests/cloud_types.rs`). Open: `pointcloud.js` (sniffing, info cards, text columns, loading,
+  colouring, plan grid, screen picking, summary), `e57.js`, `point-table.js`, `point-groups.js`, `point-create.js`,
+  `design-points.js`.
+- **Point groups model (FP14.civilcraft.108).** New `cc_civil::point_groups` ports the pure part of point-groups.js:
+  `MAX_GROUPS` (500), `parse_ranges` / `ranges_text` ("1-100, 205", the error token, 15-digit numbers, the 5000 cap),
+  `clean_rules` (code / raw / numbers kept only when every range parses / source any-survey-design / zMin-zMax), 
+  `clean_group` (a `pg<digits>` id or null, the 120-char trimmed name or the catalog default `pg.name.default`, show
+  unless false, deduped 40-char include / exclude lists), `clean_groups` (no duplicate ids, up to 500), `has_rules`,
+  `is_design` / `point_source`, `matcher` (exclude wins, then include, then the code / raw wildcards case-blind, the
+  source, the whole-number ranges, the z bounds, the caches kept per description), `by_number` (numeric, else the
+  numeric locale order), `members`, `member_names` and `group_count`; 1 more test
+  (`apps/civilcraft/civil/tests/point_groups.rs`: the ranges and texts, the rule and group cleaners, the 14 matching
+  groups over a mixed table, the numeric names). Open: `add_group` / `update_group` / `delete_group` / `rename_group` /
+  `bulk_edit` / `report_rows` / `report_csv` / `pnezd_csv` / `visible_table` (need the project model and points.js
+  writePoints), `design-points.js`.
+- **Point group editing and reports (FP14.civilcraft.109).** `cc_civil::point_groups` gains the project side of
+  point-groups.js: `add_group` (`pg<n>` from the project counter, the name defaulted to `pg.name` with count + 1, one
+  undo step), `update_group` (the patch merged over the group, rules merged key by key, cleaned and written back;
+  null for an unknown id), `rename_group`, `delete_group` (the `pointGroups` key goes with the last group), `bulk_edit`
+  (the members by the matcher; desc set / find-replace / prefix / suffix then control chars blanked, trimmed, cut to
+  200; dz on points with a finite elevation; one undo step, none when nothing changes; `pg.err.gone` / `pg.err.dz`),
+  `report_rows` (point-number order, z null when none, source), `report_csv` (the `pg.c.*` header, dec decimals,
+  formula-guarded n and d, CRLF lines) and `pnezd_csv` (points.js writePoints). Shared core: `points::write_points`
+  now follows the 0.14 writePoints (formula guard unless a plain number, quotes on quote / comma / CR / LF). 1 more
+  test (`apps/civilcraft/civil/tests/point_groups.rs`: the report oracle, add / update / rename / delete, the bulk edit
+  with its undo step, errors and the no-op). Open: `visible_table` (needs PointTable), `pointcloud.js`, `e57.js`,
+  `point-table.js`, `point-create.js`, `design-points.js`, their UI.
+- **Design points (FP14.civilcraft.110).** New `cc_civil::design_points` ports design-points.js: `design_blk`, `is_design`,
+  `source_of`, `number_of` (the JS decimal literal after trimming and dropping commas), `clean_range` (whole numbers
+  1 <= from <= to < 1e12, an empty `to` open), `next_number` (after the highest number used inside the range, else the
+  range start; skipping names in use; past the end the lowest free number inside the range; otherwise the survey
+  rule from the highest whole number outside the range), `check_design_point` (coordinates finite and under 1e9, z
+  under 1e6 or none, the 200-char description with controls blanked and trimmed, the 40-char number / `pt.edit.n.taken`,
+  the errors and the first message in the JS order, the `{ src: 'design' }` blk), `add_design_point` (the project's
+  design range, one undo step, `dp.undo.add`), `design_points` (in table order) and `set_source` (design / survey in
+  one undo step; a block point's blk with a name or second reading is kept when unmaking, any other blk dropped); 1
+  more test (`apps/civilcraft/civil/tests/design_points.rs`). Open: `visible_table` (needs PointTable), `pointcloud.js`,
+  `e57.js`, `point-table.js`, `point-create.js`, their UI.
+- **Point cloud model and colouring (FP14.civilcraft.111).** New `cc_civil::pointcloud` ports pointcloud.js's model and
+  presentation half: `limits`, `sniff_cloud` (LASF, ASTM-E57, ply + LF/CR, the PCD headers, then the extensions),
+  `native_error` and `native_card` (the scanner formats' refusal and card), `text_columns` (7+ x y z i r g b, 6 x y z
+  r g b, 4+ x y z i), `class_colors` and `class_name` (the ASPRS classes 0..18), `Cloud` (positions relative to the
+  origin, bounds, optional rgb / intensity / classes, class counts, read), `colorize` (rgb, single, class, the 2..98 %
+  intensity stretch, the 1..99 % height ramp; a missing mode falls back to height), `color_modes`, `slice_of`,
+  `point_at`, `nearest_on_screen` and `cloud_summary`, plus `numbers`; 1 more test
+  (`apps/civilcraft/civil/tests/pointcloud.rs`: sniffing, cards, columns, colours and names, the four colourings and
+  their fallbacks, the modes, slices, points, screen picking, summary and numbers). Open: `pointcloud.js`'s parsers and
+  loaders (LAS / LAZ / PLY / PCD / PTX / text), `e57.js`, `point-table.js`, `visible_table`, `point-create.js`, the UI.
+- **Create points from survey arithmetic (FP14.civilcraft.112).** New `cc_civil::point_create` ports point-create.js:
+  `PARALLEL` / `TANGENT` / `MAX_ROWS`, `polar`, `turned` (right unless `left`), `bearing_bearing` (parallel under 1e-9,
+  the signed a / b), `distance_distance` (left / right answers, one with `tangent`, same / apart / inside), 
+  `bearing_distance` (nearer first, `tangent`, `miss`), `slope_z`, `station_offset_point` (station-offset.js `pointAt`
+  over the alignment: ok / line / number / range, the offset perpendicular to the tangent), `at_interval` (stations
+  from + k × step without a running sum, the last at to exactly, `zAt`, the count cap 5000), `between` (count equal
+  parts or spacing from a with the short gap at b; z interpolated when both have one; same / step / short / count /
+  many), `number_for` (consecutive numbers from `next_number`, skipping names in use) and `add_points` (each row
+  checked by `check_design_point`, all appended in ONE undo step; the single / many undo labels or the caller's).
+  es-MX catalog: the authored translations of `cp.err.none`, `cp.undo.one` and `cp.undo.many` (the 0.14.0 es-MX draft
+  has no `cp.*` keys at all). 1 more test (`apps/civilcraft/civil/tests/point_create.rs`). Open: `visible_table` (needs
+  PointTable), `point-table.js`, `pointcloud.js`'s parsers and loaders, `e57.js`, `point-create-ui.js`, their UI.
+- **Point table and visible point groups (FP14.civilcraft.113).** New `cc_civil::point_table` ports point-table.js's
+  observable API over the project's points: `BLOCK` (4096) / `MAX_BLOCK` (8192), `PointTable::from_points`, `get`, `at`
+  (`Math.trunc(i) || 0`, negative from the end), `x` / `y` / `z` / `name` / `desc`, `count_with_z`, `names` /
+  `name_set` (first-seen order), `index_of_name`, `where_name` / `indexes_where_name`, `to_array`, `rows` (the project
+  file's `[n, x, y, z, d(, blk)]`), `block_count` / `block_range` / `block_rows_json` (compact JSON text, JS number
+  text, non-finite z null, a truthy blk appended) / `block_rows_pretty` (the file's one-space pretty rows, a blk row
+  shifted two spaces with `fix`), `append`, `set_row`, `remove_at` (the removed rows as a table of their own, version
+  1), `insert_at` (the inverse; past-the-end appends), `truncate`, `set_xy` and `get_xy`, each edit one version step.
+  `point_groups::visible_table` with the new table type: while a group is hidden its matches leave the table (no
+  hidden group → every point). 1 more test (`apps/civilcraft/civil/tests/point_table.rs`: the views, rows, block JSON
+  and pretty rows against the Node oracle, the edit sequence, the two-block table and `visible_table`). Open:
+  point-table.js's typed-array blocks, `BlockWriter` / `pointBlocks` / `transferList` Worker transfer and the
+  `freeze` / `thaw` autosave hooks are page-Worker storage mechanics (the blocks here are BLOCK-row slices);
+  `pointcloud.js`'s parsers and loaders, `e57.js`, the point UIs.
+- **E57 scans (FP14.civilcraft.114).** New `cc_civil::e57` ports e57.js's pure half: `E57_MAX_POINTS` (6e6), `parse_xml` / `XmlNode`
+  (elements, both attribute quotes, the five entities, comments, CDATA, processing instructions), `e57_contents` (the
+  scans with their fields / pose, the picture count, the coordinate metadata; null without `e57Root`), `e57_detail` (the
+  field kinds f32 / f64 / int with the bit width from the min / max, ScaledInteger scale and offset, the pose, the
+  colour and intensity limits, the pictures with their representation, mime, size, blob offset and length, focal and
+  pixel sizes; `unsupported` for an unknown field type) and the native in-process reader `decode_e57_native`: the 1024
+  byte pages with the 1020-byte payload mapping, the file header checks (signature, major version, page size, a file
+  cut off as `bad`), the points section header and the CompressedVector data packets (index packets skipped, the
+  streams carried across packets, Float / Integer / ScaledInteger bit-packed codecs, Cartesian and spherical
+  positions, the invalid state, the quaternion pose and translation, the 256-step colour and intensity stretches
+  from the limits or the field range), the budget thinning (rate, accumulator), the pictures (the blob header, the
+  JPEG / PNG check, their bytes), the notes (scans, invalid, images, intensity) and the `E57Read` answer with
+  `to_json`. 1 more test (`apps/civilcraft/civil/tests/e57.rs`: parseXml, e57Contents and e57Detail over two XML
+  sections against the Node oracle, the unknown-field refusal, and the reader over E57 files built in the test —
+  Cartesian + rgb + invalid + a pose + a JPEG blob, spherical + a 7-bit integer intensity, the budget thinning, the
+  report and the error codes against the Node oracle). Open: the web-e57 fallback and the page Worker of `readE57`
+  (browser-only), `pointcloud.js`'s parsers and loaders (LAS / LAZ / PLY / PCD / PTX / text), the point UIs.
+- **Point cloud header parsers (FP14.civilcraft.115).** `cc_civil::pointcloud` gains pointcloud.js's `textInfo`, `plyInfo`
+  and `pcdInfo`: `plain_info` (the common "unknown until read" info object, the `las.crs.none` note), `us_num` (the
+  `toLocaleString('en-US')` grouping the notes fill with `count`), `text_info` (the 65536-byte text head decoded UTF-8,
+  the PTS count line, the rows of at least three finite numbers, the most common column count and its `text_columns`,
+  the count from the declaration or the byte-rate estimate, the 400 MB limit and the empty-file error), `ply_info` (the
+  latin1 head up to 1 MB, the `end_header[ \t]*\r?\n` end, the format, the elements and their properties with the
+  list count / value types, the vertex element's x / y / z, the red / r / diffuse_ colour sets and the intensity
+  names, the start offset, the faces note `pc.ply.faces` (plural) and the `pc.ply.bad` / `pc.ply.type` /
+  `pc.ply.no_vertex` errors) and `pcd_info` (the latin1 head up to 256 KB, the header keys up to DATA, the FIELDS /
+  SIZE / TYPE / COUNT arrays validated, WIDTH x HEIGHT or POINTS, the ascii / binary encoding with
+  `binary_compressed` refused, the record stride and offsets and columns, the xyz / rgb / rgba / r g b / intensity /
+  i columns, the view names and the viewpoint note); 1 more test
+  (`apps/civilcraft/civil/tests/pointcloud_info.rs`: 21 header and error cases against the Node oracle). Open:
+  pointcloud.js's scan loaders (text, PLY, PCD, PTX, the Keeper / Bounds and the 4 MB byte reader), the LAS / LAZ
+  reader (las.js), the web-e57 fallback, the point UIs.
+- **Point cloud loading core (FP14.civilcraft.116).** `cc_civil::pointcloud` gains the loading half of pointcloud.js:
+  `Keeper` (`new` with the floored cap and the rate at most 1, `want` with the accumulator, `halve` keeping every
+  other point at half the rate, `put` storing rgb as 16-bit / intensity as float32 / class as 8-bit with the JS
+  ToUint16 / ToUint8 rules), `Bounds`, `clamp16`, `intensities` (whole numbers 0..65535 kept, others stretched),
+  `ptx_info` (the 10-line header shapes, columns x rows or the byte rate, the column count, meters, `pc.ptx.bad`),
+  `scan_text` (the PTS count line, the skipped lines note `pc.text.skipped`, the colour columns only when the row is
+  long enough), `CloudRead` (with `to_cloud`) and `finish` (the floored origin, the float32 positions relative to it,
+  the 8-bit colours with the 16-bit shift by 8, the all-zero `pc.no_color` note, the 0..65535 intensities, the
+  classes, the bounds, the units with `zUnit` falling back to `unit`, the short-read note on LAS / LAZ); 1 more test
+  (`apps/civilcraft/civil/tests/pointcloud_load.rs`: the keeper trace and halving from the Node oracle, the bounds,
+  clamp16, the intensity stretch, ptxInfo (valid, no rows, two bad heads), scanText and finish against the oracle).
+  Note: compiling `cc-civil` now needs `RUST_MIN_STACK=1073741824` (the 512 MB rustc stack crashed in LLVM's dwarf
+  emission). Open: the PLY / PCD / PTX scan loaders, the LAS / LAZ reader, `loadCloud`'s budget clamp, the web-e57
+  fallback, the point UIs.
+- **Point cloud PLY and PCD scan loaders (FP14.civilcraft.117).** `cc_civil::pointcloud_scan` ports `scanPly` and `scanPcd`
+  with a byte cursor over the file bytes: `scan_ply` (ascii: the elements before the vertices stepped over by line
+  count, each row parsed by column with list properties stepped over, stopping past the vertex count; binary: elements
+  before the vertices stepped over (fixed stride skip or record reader), the fixed-stride vertex fast path or the
+  general record reader, little / big endian numeric reads of the PLY types, the float colours ×255 or integer
+  colours, the intensity column; `pc.nan` for points without a position, `pc.read_short` for a short ascii list or
+  a binary file ending mid-record — the binary path returns at once with the note and no `pc.nan`) and `scan_pcd`
+  (ascii: rows split on whitespace / comma / semicolon, a short non-blank row is a bad point, the packed colour as
+  a float's bits (TYPE F) or a whole number's ToUint32, or the r g b columns, the intensity column; binary: the
+  stride, the per-field offsets and views, the packed colour read as a uint32 whatever TYPE says, the cut-off
+  `pc.read_short` note; `pc.nan`). Shared change: `pointcloud.rs` was split into four modules — `pointcloud` (the
+  core, re-exporting everything so `cc_civil::pointcloud::*` paths are unchanged), `pointcloud_info` (textInfo /
+  plyInfo / pcdInfo), `pointcloud_load` (Keeper / Bounds / ptxInfo / scanText / finish) and `pointcloud_scan` —
+  because rustc's codegen stack overflowed on the single growing module; with the split `RUST_MIN_STACK=1073741824`
+  compiles again. 1 more test (`apps/civilcraft/civil/tests/pointcloud_scan.rs`: nine PLY and PCD fixtures — ascii,
+  binary little / big endian, elements before the vertices, a cut-off PLY, bad coordinates, short rows, the packed
+  colour, a truncated binary PCD and r g b — against the Node oracle, plus the four pointcloud test targets re-run).
+  Open: `scanPtx` / `scanLas` and the LAS / LAZ reader, `loadCloud`'s budget clamp and CloudRead assembly, the
+  point-table Worker mechanics, the web-e57 fallback, the point UIs.
+- **PTX scan and the cloud load (FP14.civilcraft.118).** `pointcloud_scan::scan_ptx` ports `scanPtx`: each scan is a
+  10-line header (1, 1, 3, 3, 3, 3, 4, 4, 4, 4 values; the columns x rows count and the 4 × 4 transform from
+  head[6..10]); a 0-row scan lets the next header follow at once; each row is 'x y z [intensity [r g b]]' and the point
+  is p · M (the rows are the scanner's axes, the last row its position); a zero row is missing (`pc.ptx.missing`), a
+  line with fewer than three numbers is skipped (`pc.text.skipped`), more than one scan is `pc.ptx.scans`, a broken or
+  unfinished header stops the read (`pc.ptx.stopped`, the next scan's number); the colours are clamped 16-bit and the
+  intensity column is the keeper's 0..65535 stretch. `pointcloud_load::load_cloud` ports `loadCloud`: the budget
+  clamped to 1000..LIMITS.budget (20,000,000, floored), the keep rate budget / count (1 with no count), the keeper with
+  the info's colour / intensity / class flags, the bounds, the notes starting from the info's, the scan by kind
+  (text / PLY / PCD / PTX), the `pc.empty` error when nothing is kept, and `finish`. 1 more test
+  (`apps/civilcraft/civil/tests/pointcloud_ptx.rs`: a PTX scan with the transform, a missing row, a skipped line, a
+  3-column row; two scans with a broken third header; a 7-column text cloud; the 1200-row budget clamp to 1000 kept
+  points with the first and last positions; the `pc.empty` error and the unported LAS / E57 errors — against the Node
+  oracle). Open: `scanLas` and the LAS / LAZ reader (las.js), the E57 loader (loadE57), the point-table Worker
+  mechanics, the point UIs.
+- **LAS / LAZ cloud info and load (FP14.civilcraft.119).** New `cc_io_civil::cloud_las` (the bridge lives in io-civil so the
+  tree keeps one LAS reader, `io_civil::las`, and the dependency stays io-civil → cc-civil): `color_at` (the point
+  formats carrying RGB and their record offsets: 2→20, 3/5→28, 7/8/10→30); `las_info` (`lasInfo`: the 2000 MB limit
+  with `pc.too_big`, the 1024 MB LAZ limit with `pc.laz_too_big`, the header read leniently, kind `las` / `laz`, the
+  count (compressed: point count; raw: available), the bounds, the format and version, `color` from the format,
+  intensity and classes always true, `crs`, `code`, `crsNote`, `unit` (a degree system leaves it null and adds the
+  `pc.degrees` note), `zUnit` (the header's, else the unit), the notes, the header JSON as `las` and `columns` null);
+  `scan_las` (`scanLas` on `las::scan_records`: pointcloud.js's `recordDecoder` — scaled int32 x y z, class at byte 16
+  for formats 6+ or byte 15 & 31, intensity uint16 at 12, RGB uint16 at the format's offset when the record is long
+  enough, the class counts and the bounds for every point, the keeper's keep rate) and `load_cloud_any` (`loadCloud`
+  for every kind: the budget clamp 1000..20,000,000, the keeper flags, the class counts, `pc.empty`, `finish` for
+  LAS / LAZ; the other kinds delegate to `cc_civil::pointcloud::load_cloud`). 1 more test
+  (`apps/civilcraft/io-civil/tests/cloud_las.rs`: a LAS 1.2 point-format-3 file built in the test with scale / offset,
+  three points (one class 2 / intensity 100 / 16-bit colours 1000 2000 3000, one class 6, one class 9), the info
+  object compared with the Node oracle field by field, the whole load (origin [99, 200, 0], the float32 offsets, the
+  colours shifted by 8, the intensities, the classes, the class counts), and the unported E57 refusal). Open: a LAZ
+  (compressed) fixture test — the decoder is `io_civil::las`'s (the laz crate), unchanged here; `loadE57`; the
+  point-table Worker mechanics; the point UIs.
+- **E57 cloud load (FP14.civilcraft.120).** New `cc_io_civil::cloud_e57` ports pointcloud.js `loadE57` in-process: `e57_note_key`
+  (`E57_NOTES`: scans → `pc.e57.scans`, invalid → `pc.e57.invalid`, images → `pc.e57.images`, intensity →
+  `pc.e57.intensity`), `load_e57` (`decode_e57_native` over the file bytes; the keeper filled with the kept points at
+  rate 1 and its colour / intensity flags; the bounds taken from the reader's own min / max; the info object updated
+  — count = points read, estimate false, color / intensity flags, `e57: { scans, images }`; the reader's notes mapped
+  to the catalog words with the n / count fills; a `coordinateMetadata` WKT named through `crate::crs::crs_from_prj`
+  — crs, code, crsNote after the catalog load — or the `pc.e57.crs` note when it is not recognized; `finish` with the
+  reader's count as read, so a short read or an invalid point shows the `pc.read_short` style notes from the reader)
+  and the failure messages: `too_many`, `empty` (`pc.empty`, the name filled), `load` (`pc.e57.load`; an unsupported
+  field type is reported as `load` with the detail `web-e57 is not mapped`, the fallback this build does not carry —
+  inferred from the JS's no-mapping path) and anything else `pc.e57.bad`, each with name, detail, count and the
+  6,000,000-point cap. `cloud_las::load_cloud_any` now sends the e57 kind here (the budget clamped first). 1 more test
+  (`apps/civilcraft/io-civil/tests/cloud_e57.rs`: a .e57 with Cartesian doubles, rgb, an invalid point, a float
+  intensity, a pose and a picture; a spherical .e57 with a 7-bit integer intensity; a bad file, an empty file and an
+  unknown field type; a coordinateMetadata PROJCS WKT naming EPSG:2277 (code / CRS / name, no note) and an
+  unrecognized LOCAL_CS WKT (`pc.e57.crs`) — the first two against the Node oracle via `loadCloud` with the `e57` lib
+  option). Open: the browser Worker and the web-e57 fallback of `readE57` (page-side), a compressed LAZ fixture
+  test, the point-table Worker mechanics, the point UIs.
+- **Compressed LAZ fixture test (FP14.civilcraft.121).** `apps/civilcraft/io-civil/tests/cloud_laz.rs` covers the
+  compressed path with a LAZ 1.2 point-format-3 file built in the test (no binary fixture in the tree): the LAS header
+  with the compressed format bit (0x80 | 3), one `laszip encoded` VLR (22204) carrying the `LazVlr` record
+  (`LazVlrBuilder::new([Point10, GpsTime, RGB12])` + `write_to`), then the points compressed by `laz::compress_buffer`
+  into the same buffer positioned at `offset_to_points` so the chunk-table offset it records is the file offset the
+  decompressor seeks to (compressing into an empty buffer first fails `las.bad.laz_open` — noted for future fixtures).
+  Checks: `las_info` (kind `laz`, the compressed header's count, `compressed: true`, format 3, record length 34,
+  version 1.2) and `load_cloud_any` (three records decoded through `las::scan_records`: the same points as the raw
+  file — origin [99, 200, 0], the float32 offsets, colours shifted by 8, intensities, classes, class counts, no
+  `stopped` note). Open: the page-side Worker and web-e57 fallback of `readE57`, the point-table Worker mechanics, the
+  point UIs.
+- **Point table Worker blocks (FP14.civilcraft.122).** `cc_civil::point_table` gains point-table.js's Worker side: `Block` (n;
+  x, y, z with z NaN for no elevation; d codes into the writer's dict; the names joined in nj with their UTF-16 offsets
+  no; the block references bk as (row, value) pairs), `Parts` (`{ dict, blocks, count }`; `transfer_lengths` — the
+  byte lengths of the buffers `transferList` hands to `postMessage`, x / y / z 8 bytes a row, d 4, no 4 a row plus
+  one; `to_json` with z NaN as null and bk flat), `BlockWriter` (`new`, `add(x, y, z, name, desc, blk)` closing a
+  block at BLOCK rows, `close`, `done`), `point_blocks` (`pointBlocks(cols)`: count, x, y, z, names and descs as
+  arrays or NUL-joined strings, blk as flat pairs — a blank desc is dict entry "", as in the JS) and
+  `PointTable::from_parts` (`PointTable.fromParts`: name = nj[no[k]..no[k+1]] by UTF-16 offsets, desc = dict[d[k]], z
+  NaN → none, blk by the row index). 1 more test (`apps/civilcraft/civil/tests/point_table_parts.rs`: five rows with
+  the dict, offsets, blk pairs, transfer lengths [40,40,40,20,24], fromParts rows / names / descs / z / get /
+  indexOfName; the NUL-joined columns; a BlockWriter of three rows; 4100 rows → blocks of 4096 + 4 with the second
+  block's nj 4096409740984099 and no [0,4,8,12,16], transfer lengths of 10 buffers, fromParts names 0..4099). Open:
+  `freeze` / `thaw` (the autosave's held blocks — page-side snapshots; the Rust table clones), the page-side Worker and
+  web-e57 fallback, the point UIs.
+- **Point table freeze / thaw (FP14.civilcraft.123).** `PointTable::freeze()` returns the autosave's token — a copy of the
+  table as it is now (the JS marks its blocks frozen so an edit copies the block it changes); edits after a freeze —
+  append, set_row, remove_at, truncate — leave the token's rows, block JSON and version untouched, and a second freeze
+  takes the table as it then is. `thaw(token)` is kept for the API shape and documented: the JS marks its blocks
+  mutable again (its token shares them and is no longer a snapshot); here a token is a copy and stays as it was. 1 more
+  test (the second in `apps/civilcraft/civil/tests/point_table.rs`). Open: the page-side Worker and web-e57 fallback of
+  `readE57`; the point UIs.
+- **Railway settings, standards and clearance envelope (FP14.civilcraft.124, C10 start).** Three new modules:
+  `cc_civil::rail_standard` (rail-standard.js: `standards` — the `STANDARDS` document names for none / eu, EN 13803,
+  13232, 15273, 13848 with their limit keys, no numbers from any standard; `CITE_KEYS`, `clean_std`, `clean_cites` —
+  the string clauses trimmed and cut to 120 — and `cite_of`); `cc_civil::rail_clearance` (rail-clearance.js's pure
+  half: `outlines` — the placeholder box and shaped sections in metres; `clean_clearance`, `outline_of`,
+  `envelope_on` — the section tilted with the cant (hR − hL over the base, about the low rail) and widened on a
+  curve by the published throw (b² / 8R inward, (L² − b²) / 8R outward, the side by the sign of the curvature) — and
+  `envelope_edges`, the two plan edges); `cc_civil::rail` (rail.js's settings: `gauges`, `rail_profiles`,
+  `sleepers`, `pivots`, `MAX_TRACKS`, `more_limits`, `rail_defaults` for ft and m, `clean_rail` with every range bound
+  and the optional clearance, `base_of`, `kmh`, `to_m`, `mm_to`, `equilibrium_cant` E = G·v² / (g·R), `ramp_shape`
+  (bloss / helmert / sinehalf / sine, else linear), `ramp_peak`, `shape_of`, `cant_type`). 1 more test
+  (`apps/civilcraft/civil/tests/rail_settings.rs`: the two default objects, three cleanRail cases, baseOf / kmh / toM /
+  mmTo, five equilibriumCant values, the ramp shapes, the constants, the standards and clause cleaning, the outlines
+  and cleanClearance cases, four envelopeOn cases (box, 80 mm cant, the shaped outline on a 500 m curve, a negative
+  cant with kappa −0.002) and envelopeEdges — against the reference JS imported directly in Node). Open: rail.js's
+  `cantPlan` / `cantAt` (the alignment's railway transitions `pi.tr` and applied cant), `trackShape` /
+  `trackQuantities` / `railSceneItems`, rail-clearance's `sweep` / `check` / `clearanceSceneItems` /
+  `otherTrackObstacles`, rail-checks.js, rail-turnouts.js, rail-ui.js.
+- **Railway track section, quantities and plan items (FP14.civilcraft.125).** `cc_civil::rail` gains rail.js's geometry over
+  the settings: `track_shape(rail, hL, hR, units)` (`trackShape`: the rails' heads at hL / hR ± base / 2 from each
+  track's centre, the sleeper parallel below, the slope across the track, the ballast top with its crib line, shoulder
+  and slope down to the sub-ballast (z0 from the deepest low rail, crown at 0), the sub-ballast with its cess and
+  depth, the ballast / sub-ballast polygons and shoelace areas, one to three tracks); `track_quantities(sections, rail)`
+  (`trackQuantities`: the corridor sections' average end areas for the ballast and the sub-ballast, each track's
+  length and its two rails' lengths along the track line (rotated sections give more than the stations' span),
+  sleepers every spacing, their volume and the ballast displaced at the crib); `rail_scene_items(items)`
+  (`railSceneItems`: the C-RAIL-TRAK rails and, with more than one track, the C-RAIL-CNTR centres; items with fewer
+  than two sections skipped). 1 more test (`apps/civilcraft/civil/tests/rail_track.rs`: four trackShape cases (the m
+  default, two tracks with 80 mm cant, three tracks with −60 mm cant on 115RE and a 12 mm pad, the ft default with a
+  152 mm cant) compared whole with the reference JS, five trackQuantities cases (straight, two tracks, moved centres
+  with rotated sections, one section, none) and two railSceneItems cases). Open: rail.js `cantPlan` / `cantAt` (need the
+  alignment's railway transitions `pi.tr` and applied cant `pi.cant`, which the Rust alignment model does not carry
+  yet), the rail-clearance `sweep` / `check` / `clearanceSceneItems` / `otherTrackObstacles`, `rail-checks.js`,
+  `rail-turnouts.js`, `rail-ui.js`.
+- **Railway track geometry checks (FP14.civilcraft.127).** New `cc_civil::rail_checks` is rail-checks.js: `check_limits(units)`
+  (`CHECK_LIMITS`, the placeholders for metres / feet), `curvature_at(al, sta)` (the signed 1/R: 0 on a straight,
+  ±1/R on an arc; the 0.5 Rust alignment has no spirals), `track_checks(al, prof, rail, speed, units, id, name, plan)`
+  (`trackChecks`: the rail limits over the check placeholders; the curvature records; the least horizontal radius
+  `rail.horiz.radius`; each arc's length against the line-speed need (v × elementTime) `rail.horiz.arc`; the straight
+  between two curves `rail.horiz.straight`; the rate of change of cant deficiency over each transition
+  `rail.cant.defrate`; the profile's grades in mm/m `rail.vert.grade`; each vertical curve's radius `L / |g2 − g1|`
+  against `vRadius·V²` `rail.vert.radius`, its length `rail.vert.length`, and the note `rail.vert.ontransition` when a
+  cant ramp lies under it; the note `rail.vert.none` with no usable profile and the early answer; the `vertical` /
+  `elements` / `grades` rows; the empty answer when the alignment is broken or the rail is off; every warning in the
+  Problems shape with the rounded vars and limit / value / unit). 3 tests (`apps/civilcraft/civil/tests/rail_checks.rs`,
+  against the reference JS imported in Node: the track checks on an R 60 curve with 120 mm of cant, a 120 m crest
+  vertical curve and 120 km/h — arc, grades, vertical curve and the cant ramp note, texts included; curvature and the
+  limits table; the refusals, the no-profile note, no-speed and the rail limits override). Open: rail-clearance
+  `sweep` / `check` / `clearanceSceneItems` / `otherTrackObstacles`, `rail-turnouts.js`, `rail-ui.js`.
+- **Railway cant plan (FP14.civilcraft.126).** The alignment model keeps a PI's railway transition (`tr`: one of
+  `TRANSITIONS`, through `trOf`, default `clothoid`) and its applied cant (`cant`, mm; `Pi::j` writes each only when
+  non-default, `read_pi` reads them), and `Alignment::curves()` returns the circular arcs' curve records (`CurveRec`:
+  `pi_index`, `r`, `ccw`, `d`, `ls1` / `ls2` 0 — the 0.5 Rust alignment builds no spirals — `tr` `clothoid` as the JS
+  records omit it without transitions, `ts = sc` = the arc's station, `cs = st` = its end). `cc_civil::rail` gains
+  `cant_plan(al, rail, speed, min_speed, units, id, name)` (`cantPlan`: the curve records — the outer rail's side,
+  equilibrium cant at the line speed, deficiency and excess at the line / minimum speed, the transition kind; the
+  ramps over the transition or on the straight where a curve has none, as long as `|E| / gradient` needs, with their
+  gradient and rate at line speed; the warnings in the Problems shape — `rail.cant.notransition` at each end,
+  `rail.cant.gradient`, `rail.cant.rate`, `rail.cant.max`, `rail.cant.deficiency`, `rail.cant.excess`,
+  `rail.speed.none`, `rail.cant.overlap` — with limit / value / unit and the rounded vars; the IFC cant segments
+  `CONSTANTCANT` / `LINEARTRANSITION` / `BLOSSCURVE` / `HELMERTCURVE` / `COSINECURVE` / `SINECURVE` with the start /
+  end cant and rail heights for the low / inner / centre pivot, contiguous over the alignment; the stations; `pivot`,
+  `start`, `end`; the empty four-array plan when the alignment is broken or the rail is off) and `cant_at(plan, sta)`
+  (`cantAt`: `{E, L, R}` at a station, a constant segment's start values, a ramp's shaped cant mapped back through its
+  curve record, zeros outside). 4 tests (`apps/civilcraft/civil/tests/rail_cant.rs`, against the reference JS imported
+  in Node: the cant plan on a R 600 curve with 90 mm of cant and no transitions — ramps, segments, stations, warnings,
+  texts and limits; `cantAt` on the ramps, curve and the centre / inner pivots; the limits and refusals; the Pi
+  round trip and the curve record). Open: rail-clearance `sweep` / `check` / `clearanceSceneItems` /
+  `otherTrackObstacles`, `rail-checks.js`, `rail-turnouts.js`, `rail-ui.js`.
+- **Turnout geometry (FP14.civilcraft.128).** New `cc_civil::turnout` for turnout.js (0.8 CV.1): `frog_angle` / `frog_number`
+  (θ = 2·atan(1/(2N))), `turnout` — the straight switch of length s at the switch angle β (default 0.0143, or
+  asin(heelSpread / s)) then the circular closure of radius R = (gauge − s·sinβ) / (cosβ − cosθ) to the theoretical
+  frog point, the centreline points at the step, θ / β / R / lead / tfp / heel / length and the `tur.geometry` refusal
+  — `crossover` (t = (spacing − 2g) / sinθ, length 2·lead + t·cosθ, `tur.spacing` with `min` 2g when negative),
+  `diverging_speed` (V = √(R·(E + D) / (rail / 127.12))), `curve_allowance` (b² / 8R inside, (L² − b²) / 8R outside),
+  `envelope_at` (the outline tilted about the lower rail ±base/2000 m by the cant and shifted in / out by the curve
+  allowance on the point's own side), and the polygon tests `pip` / `seg_x` / `overlap` / `clashes` / `min_spacing`
+  (bisection to 60 steps, Infinity past hi) with `points_of`. 1 more test (`apps/civilcraft/civil/tests/turnout.rs`:
+  frog angle / number, four turnout plans (n = 9 default, n = 12 right with step 0.5, an explicit switch angle, a heel
+  spread), the refused n = 200 over a 6.1 m switch, crossover with room and without, three diverging speeds, the
+  allowance, four envelopes (curve right / left, straight, low rail at 0), pip / overlap / clashes / minSpacing).
+  Open: `rail-turnouts.js` (`placeTurnout` / `placeAll` / `turnoutChecks` / `turnoutSceneItems` / `turnoutLines3d`),
+  rail-clearance `sweep` / `check` / `clearanceSceneItems` / `otherTrackObstacles`, `rail-ui.js`.
+- **Railway clearance sweep, check and plan items (FP14.civilcraft.129, C10).** `cc_civil::rail_clearance` gains the rest of
+  rail-clearance.js over a `RailAlign` closure set (`ok`, `start`, `end`, `length`, `point_at`, `key_stations`,
+  `station_offset`): `sweep` (the stations: start, end, the key stations and the step stations rounded to 6 places;
+  each row the section per track centre — the outline tilted by `cantAt` and widened by `curvatureAt` through
+  `envelope_on` — the total left / right reach, the top, one track's reach and the centres; the automatic step =
+  length / 400, at least 5 ft, else the clearance's own step; no rows without settings or a refused alignment); `check`
+  (obstacles' segments densified (≤ 200 points, step ≥ length / 400), placed by `station_offset` (outside skipped),
+  inside a track's polygon when the height and the profile elevation are known and no reach, else inside the
+  envelope's reach; the deepest point of each obstacle is a hit `{ id, kind, name, sta, off, z, depth, plan }` and a
+  warning `rail.clear.track` (kind track) / `rail.clear.hit`; the least spacing of this alignment's own tracks by
+  `min_spacing` on the cached outlines with `rail.clear.spacing` when neighbours overlap or the centres are under the
+  need; a platform edge's gap with `rail.clear.platform` when negative); `clearance_scene_items` (the two
+  `C-RAIL-CLRN` edges and a cross of 1.5·unitPerMm at each hit); `other_track_obstacles` (other tracks' centrelines
+  with their reach). 1 more test (`apps/civilcraft/civil/tests/rail_clearance_check.rs`: the straight sweep 6 rows,
+  the auto step 21 rows and a key station, a two-track curved sweep with cant from 50 (rows compared with the JS),
+  envelopeEdges, the plan items with a hit, four checks — three hits of four obstacles, a track obstacle with reach and
+  spacing need 3.5048, centres 1 with the R platform 1.2 inside, the L platform 0.04 inside at the cant — the refused
+  alignment and no rows, otherTrackObstacles). Open: `rail-turnouts.js`, `rail-ui.js`; C11 `swept.js`.
+- **Railway turnouts placed on an alignment (FP14.civilcraft.130, C10).** New `cc_civil::rail_turnouts` for rail-turnouts.js
+  (CV.1): `place_turnout(al, t, units, rail, tail)` — the item `{ id, name, n, gauge, side, switchLength, switchAngle,
+  station, spacing, show }` at its station (clamped to the alignment, `al.start` without one) along the alignment's
+  point and direction, in project units: the toe, the frog point, the diverging centreline from the toe and past the
+  frog by `tail` (half the lead by default, 0 for a crossover), the stations abreast of its points, the two rails
+  offset ± gauge / 2 along each point's normal, the diverging speed (closure radius, the rail's cant deficiency limit),
+  the crossover (the second turnout turned half a turn about the middle, the straight between: spacing, straight,
+  length, centre, far), the branch PIs (the switch straight, the closure curve of radius R, on at the frog angle);
+  `tur.noalignment` without an alignment, the turnout's own problems when it does not build (and a crossover's
+  `tur.spacing` with the turnout still placed); `place_all` (`placeAll`: the items of one alignment, hidden ones
+  included); `turnout_checks` (`rail.turnout.geometry`, `.spacing`, `.range` (outside the alignment), `.curve` from
+  the non-line elements `(sta, len)`, `.cant` from the cant plan at toe / middle / end, `.vertical` from the profile's
+  vertical curves, the `.speed` note when the diverging speed is under the line speed by more than 0.5 km/h, and
+  `.overlap` for two in line, sorted by toe); `turnout_scene_items` (`C-RAIL-TURN`: the rails, the dashed
+  centreline, ticks across the track at the toe and the frog, the label 3 mm·unitPerMm + gauge off the toe) and
+  `turnout_lines_3d` (the rails at the profile's elevation, stations without one left out); `default_label` (`1:n`). 1
+  more test (`apps/civilcraft/civil/tests/rail_turnouts.rs`: three placements (n = 9 with the half-lead tail, n = 12
+  right with its station clamped, the 4.5 m crossover with a 10 m tail), the refused 2.5 m crossover, `tur.geometry`,
+  the two no-alignment refusals, placeAll, the 13-warning turnoutChecks (cant, vertical, curve, range, spacing,
+  geometry, three speed notes and the overlap) with and without a line speed, the scene items with their key order and
+  the label, the custom label at unitPerMm 2, and the 3D lines). Open: `rail-ui.js`; C11 swept paths.
+- **Swept paths: vehicles, the drive and the path (FP14.civilcraft.131, C11 start).** New `cc_civil::swept` for swept.js
+  (0.6 WL.28): `MAX_TRAILERS` 3; `vehicles(units)` (`VEHICLES`: the placeholder design vehicles — car, SU, bus, semi and
+  their trailers — in ft, metres scaled by 0.3048 and rounded to 0.01); `clean_vehicle` (`cleanVehicle`: the untrusted
+  vehicle with every length bound and the control characters stripped from the name); `steady_radii` (`steadyRadii`:
+  the front axle on a circle of radius R for ever → each rear axle's radius about the same centre √(R² − L²) and each
+  hitch's √(r² + c²)); `clean_swept` (`cleanSwept`: the swept-path record `{ id, name, vehicle, mode, from }`, `w*` /
+  `f*` / `a*` ids, the vehicle's name as the default, forward unless reverse); `alignment_path` (`alignmentPath`: the
+  alignment's lines and arcs as a path with bulges, + left); `simulate(vehicle, path, mode, step)` (`simulate`: the
+  tractor and up to three trailers driven forward or in reverse — the front axle on the path, the tractor's rear axle
+  by the tractrix, each hitch dragging the next trailer, the frames, the steering and articulation extremes and the
+  problems of the tight turns); `body_outline` (`bodyOutline`: the four corners of a body in a frame).
+  `cc_civil::featureline` gains `OnSeg` and `point_on_seg` (`pointOnSeg`: the plan point and travel direction at
+  fraction u of a line or arc). 8 more tests (`apps/civilcraft/civil/tests/swept_vehicle.rs`: the placeholder vehicles,
+  the vehicle cleaner and its refusals, the steady radii, the swept record and the alignment path; `tests/swept_sim.rs`:
+  the straight run, the semitrailer turn, the hitch ahead of the axle and the short path, the tight reverse turn — all
+  against the reference JS in Node). Open: swept.js `envelope` / `envelopeGrid` / `sweptItems`, `swept-envelope.js`,
+  the swept UI.
+- **Swept path plan items (FP14.civilcraft.132, C11).** `cc_civil::swept::swept_items(name, sim, env, unitPerMm)`
+  (`sweptItems`): the envelope's loops of three points or more as closed `C-ROAD-SWPT` polys; the wheel paths furthest
+  out on each side — the JS's list `[w[0], w[1], w[w.length - 2], w[w.length - 1]]` with falsy ones dropped, so a
+  short list repeats them and a one-point path is skipped — thinned to at most 600 points (every k-th, k =
+  ceil(len / 600), last kept) and dashed; the name at the tractor's first frame as a text item (mm 1.8, rot 0, left),
+  only when there is a name. 1 more test (`apps/civilcraft/civil/tests/swept_items.rs`: the full case — a loop, three
+  outer paths with the 700-point path thinned to 351 and the one-point path dropped, the name; without a name; two
+  paths repeated; one path twice; no simulation; a frame without units; the name alone). Open: swept.js `envelope` /
+  `envelopeGrid`, `swept-envelope.js`, the swept UI.
+- **Swept envelope and dense grid (FP14.civilcraft.133, C11).** `cc_civil::swept` gains the swept area: `swept_envelope(polys, opts)`
+  (swept-envelope.js, FX.351): the cells the bodies touch kept as runs per row of a fine cell (default: the tolerance 0.04
+  of the narrowest body, at most 0.1, over 2.2), coarsened by 1.5 only while the rows touched sum past `maxRuns` (6
+  million); each row merged into disjoint runs; the boundary (vertical edges at run ends, horizontal edges where the
+  neighbour row has no cell) joined into loops with the swept side on the left (a pinch takes the left turn), collinear
+  points dropped and Douglas–Peucker at 1.5 cells; `{ loops, area, cell, cells, error }` (error half a cell diagonal
+  plus the simplify tolerance); `envelope(sim, v, opts)` — the frames' body rectangles (1 + trailers a frame) to the
+  sparse envelope unless `grid` is set (a four-key empty without frames), else `envelope_grid`; `envelope_grid(sim,
+  v, opts)` (the 0.6 dense grid over the whole bounding box, the cell the narrowest width / 40 unless given, coarsened
+  by 1.5 until the grid fits `maxCells` (4 million), each row's crossings filled between the extremes, the boundary
+  traced (`trace_loops`), thinned at half a cell, `{ loops, area, cell, cells }`). 1 more test
+  (`apps/civilcraft/civil/tests/swept_envelope.rs`: the su vehicle on a 60 m straight run, seven frames at 10 m — the
+  sparse envelope 7 loops / 79420 cells / cell 0.04436 / error 0.09792; cell 0.5: 7 loops / 630 cells / 157.5 / error
+  1.10355; the dense grid 7 loops / 42000 cells / 0.061; the 2 m grid with maxCells 1000: 1 loop / 35 cells / 140; the
+  four-key and five-key empties; a square at a 1 m cell). Open: the swept UI.
+- **Sanitary sewer design: flows and sizing (FP14.civilcraft.134, C12 start).** New `cc_civil::sewer` for sewer.js:
+  `GAL_FT3` (0.133680556), `sewer_sizes` (`SEWER_SIZES`: 14 inch diameters for ft, 15 millimetre ones for m),
+  `sewer_defaults` (ft: perCap 100, infil 200, n 0.013, vMin 2, vMax 10; m: 350, 0.2, 0.013, 0.6, 3; peak harmon,
+  pfMin 1.5, pfMax 4, maxFull 0.8), `clean_sewer` (every bound; pfMin / pfMax swapped into order), `clean_sew_load` (a
+  structure's `{ pop, area }` or null), `peaking_factor` (Harmon 1 + 14 / (4 + √(P/1000)); Babbitt 5 / (P/1000)^0.2;
+  clamped to [pfMin, pfMax]; zero people pfMax), `flow_text` (L/s to 1 place or gpm / cfs), `sewer_flows`
+  (`sewerFlows`: the structures' populations and areas accumulated downstream along the network's `flowOrder`; each
+  pipe's peaking factor, domestic flow × pf + infiltration, slope from the inverts, length, full capacity and
+  velocity via `hydro::manning_full`, normal depth `hydro::normal_depth`, velocity via `hydro::part_full`, the ratio,
+  and the problems `san.p.flat`, `san.p.over` (pct of capacity vs maxFull %), `san.p.slow`, `san.p.fast` and
+  `hy.loop` with an empty pipe map on a loop) and `size_sewers` (`sizeSewers`: `[{ id, dia, ok }]` — the least size
+  carrying the flow at maxFull, refused at the largest when none does or the pipe has no slope / no flow). 1 more test
+  (`apps/civilcraft/civil/tests/sewer.rs`: the two defaults, both size lists, four cleanSewer cases, five loads, the
+  peaking factors (Harmon 0 / 1 000 / 10 000, Babbitt 1 000 / 50 000, the clamps), the three flow texts, the three-pipe
+  network's accumulated populations, pipe flows and two problems, the sizing ft and m, a flat pipe, a looped network,
+  a pipe at 10251 % of its capacity, a zero-flow pipe). Open: `sewer-ui.js`, `water.js`, `water-objects.js`,
+  `inlet.js`, `utilnet.js`, `detention.js`, `erosion.js`, `rain.js`, the `river*.js` family.
+- **Storm-drain inlets (FP14.civilcraft.135, C12).** New `cc_civil::inlet` for inlet.js: `KINDS` (grate, curb, slotted,
+  combined), `LOCATIONS` (grade, sag), `inlet_defaults` (ft: L 2, W 2, Vo 2.5, open 0.5, h 0.5, Lc 2, gutter Sx 0.02, SL
+  0.02, n 0.016; m: 0.6, 0.6, 0.8, 0.5, 0.15, 0.6), `gutter_flow` (`gutterFlow`: T·Sx^(5/3)·√SL·Kc/n, or a depressed
+  section's wedge of width W and slope Sw = Sx + a/W then Sx), `gutter` (`gutter`: spread by bisection over 100 steps,
+  kerb depth, flow area, velocity, frontal-flow ratio and Sw; the gutter's own `units` override; null without a cross
+  slope, grade or roughness), `frontal_flow` (the flow over the grate width), `inlet_on_grade` (`inletOnGrade`: the
+  grate Eo·Rf + Rs·(1 − Eo); curb / slotted length against LT = Kc·Q^0.42·SL^0.3·(1/(n·Se))^0.6, Se the wedge slope when
+  depressed; combined — the grate alone at Lc ≤ L, else the curb opening of Lc − L upstream and the grate on the rest
+  (`combined-sweeper`); captured cut by the clogging fraction), `inlet_in_sag` (`inletInSag`: the ponded depth by
+  bisection over the weir / orifice capacity — weir and orifice the smaller rules, the combined sum, `weir+orifice`
+  when they differ — and the spread at that depth), `run_inlet` (`runInlet`: sag by location or a flat gutter, null on
+  a bad gutter), `bypass_loop` (`bypassLoop`) and `clean_inlet` (`cleanInlet`). 1 more test
+  (`apps/civilcraft/civil/tests/inlet.rs`: the kinds / locations / defaults, five gutterFlow values, seven gutter
+  results (plain, m, no flow, no cross slope → null, by Sw, by W and a, the units override), three frontal flows, 13
+  inletOnGrade results (grate, clogged, no flow, curb, slotted, combined = grate, combined sweeper, unknown → null,
+  metric grate and curb, the depressed gutter and sweeper, no cross slope → null), 11 inletInSag results, five
+  runInlet results, six bypassLoop results, nine cleanInlet results). Open: `sewer-ui.js`, `water*.js`, `utilnet.js`,
+  `detention.js`, `erosion.js`, `rain.js`, the `river*.js` family.
+- **Underground utility networks from OpenStreetMap (FP14.civilcraft.136, C12).** New `cc_civil::utilnet` for utilnet.js:
+  `ATTRIBUTION`, `services` (`SERVICES`: water / sewer / storm / gas / power / telecom with layer, ACI, cable),
+  `NODE_KINDS`, `layer_defs` (`LAYER_DEFS`: the run layers, node layers and `U-OSM-TEXT`), `defaults` (`DEFAULTS`: depth
+  3.5 ft / 1 m, size 100, clearance 0.5 / 0.15, minClear 1 / 0.3), `empty_utilities`, `clean_utilities` (`cleanUtilities`:
+  runs with a service and a `ur1..16` id of 2+ finite points, nodes with a service, a kind and an `un1..16` id, ids
+  unique across both, names / materials / owners cleaned and cut, size 0 if out of 0..5000, depth defaulted, source
+  osm / drawn, the optional `osm` field, the attribution block), `run_length`, `diameter_mm` (`diameterMm`: mm unless
+  mm / cm / m / in / " / ft / \' is named, commas read as points), `from_overpass` (`fromOverpass`: hydrant, manhole by
+  its tag kind, pipeline valve nodes; pipeline / power / telecom / drain ways, overground skipped, diameter and depth
+  strings parsed, `skipped` counters per reason — the insertion order kept — and `nextId`), `crossings` (`crossings`:
+  segment crossings of different services or ids, levels from `zAt`, the cover between the lower top and the upper
+  bottom, flagged under minClear), `crossings_along` (`crossingsAlong`: sorted by station), `trench` (`trench`),
+  `scene_items` (`sceneItems`: runs, 1.4 mm node squares, names 2 mm right, the attribution 4 mm below the least
+  corner when the osm block is there and anything came from osm) and `ifc_model` (`ifcModel`: runs split into segments
+  at the pipe centre, nodes at their depth, a run with a point without ground dropped, null when nothing has an
+  elevation). 1 more test (`apps/civilcraft/civil/tests/utilnet.rs`: services, layer defs, defaults, twelve diameter
+  strings, run lengths, five cleanUtilities cases, the Overpass reader (7 runs, 5 nodes, 7 skipped counters, the m
+  depths, the nextId ids, the no-position and empty cases), three crossings with and without ground and two in m, three
+  crossingsAlong, four trenches, the scene items (attribution present / absent / no osm block), and the IFC model).
+  Open: `sewer-ui.js`, `water*.js`, `detention.js`, `erosion.js`, `rain.js`, the `river*.js` family.
+- **Water mains as drawn things (FP14.civilcraft.137, C12).** New `cc_civil::water_objects` for water-objects.js:
+  `FITTING_KINDS`, `MAX_FITTINGS` (5000), `cover_of` (`COVER`: 4 ft / 1.2 m), `layer_defs` (`LAYER_DEFS`: the five
+  C-WATR layers), `clean_fittings` (`cleanFittings`: known kind, a unique `wf1..16` id, a host on a node (a hydrant
+  only) or along a pipe with `t` clamped 0..1 default 0.5, a numeric positive `dia`, the name (60) and note (200)
+  cleaned), `layout` (`layout`: the mains `cover` under the ground from the node z else `zAt`, a reservoir or tank at
+  its ground, the placed fittings on a node or along a pipe, the implicit junction fittings — cross ≥ 4 pipes, tee 3,
+  bend 2 turning ≥ 5° with its angle, reducer for two sizes, cap for a dead end — only at junctions), `schedule` and
+  `schedule_csv` (`schedule` / `scheduleCsv`: the fittings and pipes take-off sorted; the CSV cells formula-guarded and
+  quoted), `scene_items` (`sceneItems`: the C-WATR-MAIN / -HYDR / -VALV / -FITT / -TEXT plan items, the size and kind
+  texts, the hydrant circle with its cross and label, the valve bow-tie, the fitting symbols; nothing without nodes),
+  `water_network` (`waterNetwork`: the mains as a pipe network with a structure at every reached node, its rim and the
+  hydrant `desc`, a pipe per main with its inverts) and `water_from_network` (`waterFromNetwork`: the network read back
+  as mains `wm<n>` / `wp<n>`, each node's ground from its finite rim else the highest invert plus the cover, pipes whose
+  ends are missing or the same dropped). 1 more test (`apps/civilcraft/civil/tests/water_objects.rs`: the constants,
+  the main fixture's cleaning / layout / schedule / CSV / plan items / network out and back, and the edge fixtures —
+  cleaning edge cases, cover override, formula quoting, non-pipe kinds and airvalve / blowoff words, null rims,
+  dropped self-loops and ghost ends). Open: `sewer-ui.js`, `water.js`, `water-ui.js`, `detention.js`, `erosion.js`,
+  `rain.js`, the `river*.js` family.
+- **Water mains solver (FP14.civilcraft.138, C12).** New `cc_civil::water` for water.js (part 1): `PSI_PER_FT` /
+  `KPA_PER_M`, `limits` (`LIMITS`), `defaults` (psi / kPa criteria placeholders), `empty_water`, `clean_water`
+  (`cleanWater`: untrusted nodes / pipes / settings — every clamp, tank levels put in order and the diameter
+  defaulted, ids unique, the pipes' `check` / `setting` / `curve` / `pattern`, the fittings via the water-objects
+  cleaner), `pump_curve` (`pumpCurve`: one point → shutoff 1.33334 H; three points with or without the shutoff point
+  → the power law `H0 − r·Q^n`), `hw_loss` (`hwLoss`: Hazen–Williams in SI) and `solve` (`solve`: the global gradient
+  method — Hazen–Williams + minor loss, pumps / PRVs / check valves / closed links with their status rechecks,
+  reachability from the fixed heads, the sparse SPD system through dense Cholesky up to 250 unknowns and
+  Jacobi-preconditioned conjugate gradient above, results in project units with `head` / `pressure` / `demand` /
+  `inflow` per node, `q` / `v` / `hl` / `hl1000` / status per link, the problems `noelev`, `pumpcurve`,
+  `nodiameter`, `nolength`, `noconverge`, `isolated`, `lowp`, `highp`, `negp`, `fast`, `pumpfar`, and the demand /
+  supplied totals). 1 more test (`apps/civilcraft/civil/tests/water.rs`: the defaults / limits, one pipe in ft and m
+  (the EPANET 2.3 numbers by hand), the ring symmetry, the two-loop continuity and loop head loss, the pump curves
+  and the pump / free-discharge / pump-off operating points, PRV and check valve and closed pipe, the untrusted
+  cleaner and solver, the tank cleaning, the node cap, and the 24 × 25 grid on the conjugate gradient path).
+  Open: the rest of `water.js` (`fireFlow` / `extended` / `writeInp` / `readInp`), `water-ui.js`, `sewer-ui.js`,
+  `detention.js`, `erosion.js`, `rain.js`, the `river*.js` family.
+- **Water mains fire flow, extended period and EPANET text (FP14.civilcraft.139, C12).** `cc_civil::water` gains
+  `fire_flow` (`fireFlow`: the pressures with a draw at a node and the available flow that brings the lowest
+  pressure anywhere to the residual, bisection on the draw with the upper bound doubling up to six times; `node`
+  refused for a missing or non-junction node), `extended` (`extended`: the tank levels and the demand pattern over
+  the states, the pumps' on/off pattern, the tank volume by area and the clamp named `tankfull` / `tankempty`),
+  `write_inp` (`writeInp`: the EPANET text — title, junctions, reservoirs, tanks, pipes with Closed / CV, pumps,
+  PRVs, curves, the pattern in rows of six, times, options with Units / Headloss H-W, coordinates, end; the pipe
+  length from the plan distance when unset) and `read_inp` (`readInp`: the untrusted text — comments and
+  whitespace, section headers, `Units` GPM / LPS else refused with `units:<name>` note, a non-H-W head loss noted,
+  non-PRV valves and pump power noted, junctions / reservoirs / tanks, pipes with their length / diameter /
+  roughness / minor loss / status / check, curves, pumps, PRVs, patterns, coordinates, and the Pattern Timestep
+  repeated to fill the hydraulic step). 1 more test (`apps/civilcraft/civil/tests/water.rs`: fire flow at a node /
+  without a draw / at a reservoir / at an unknown node / in metres, the tank and pumped extended periods and the dry
+  tank, the EPANET text in ft and m out and back with the solve comparison, the unknown units and head-loss notes,
+  the pattern expansion, the pump-power / non-PRV notes, the too-big file and the odd 7-value pattern / 1-minute
+  step / computed-length writer case). Open: `sewer-ui.js`, `water-ui.js`, `water-agent.js` wiring, `detention.js`,
+  `erosion.js`, `rain.js`, the `river*.js` family.
+- **Make it rain: the grid, painting, depressions and the design storm (FP14.civilcraft.140, C12).** New
+  `cc_civil::rain` for rain.js (part 1): `G`, `Dem` / `dem_from_grid` (`demFromGrid`), `dem_from_surface`
+  (`demFromSurface`: the cell centres over the surface's bounds or the given bounds, the cell coarsened by 1.25 while
+  the cell count exceeds `maxCells`, the mask turning cells to NaN; null without a surface or a zero-area box),
+  `paint` (`paint`: cells whose centres lie in any polygon — block / n / loss fields; a polygon under three points
+  skipped), `cell_at`, `find_depressions` (`findDepressions`: the Priority-Flood fill with the map edge and
+  next-to-no-ground cells as outlets and walls unusable; each pond's cells, area, volume, deepest water, sill,
+  lowest cell and its centre; `depressions_json`), `rain_at` (`rainAt`), `hyeto_depth` (`hyetoDepth`) and
+  `alternating_block` (`alternatingBlock`: the biggest block in the middle, next right, then left). 1 more test
+  (`apps/civilcraft/civil/tests/rain.rs`: the pyramid basin to its 2.0 rim, the mixed grid with a pit and NaN holes,
+  cellAt, paint counts and arrays, the rain helpers, the alternating blocks summing to the IDF depth, and
+  demFromSurface in ft, m with bounds and mask, automatic cell, maxCells coarsening and the null cases). Open:
+  `RainSim` (`rain.js` part 2), `rain-ui.js`, `sewer-ui.js`, `water-ui.js`, `water-agent.js` wiring, `detention.js`,
+  `erosion.js`, the `river*.js` family.
+- **Make it rain: the simulation (FP14.civilcraft.141, C12).** `cc_civil::rain::RainSim` (rain.js part 2): `new` (the
+  options' defaults, the live cells, the drain and gauge cells, the depressions and their rims), `step` (the local
+  inertial face flows with the Froude cap and the dry / edge / hole / side faces, rain and losses — depression
+  storage then the infiltration rate — the continuity limiter, the max depth / speed and first-wet tracking, drains,
+  the edge / hole / rim spill, pond overtopping, the hydrograph, gauges, pond volumes and frames), `advance`, `run`,
+  `result` (volumes with the mass error, hydrograph, max depth / speed, first wet, end depth, frames, ponds with peak
+  / end volume / overtopping / overtopAt / spilled, drains with bypass, gauges `{ name, cell, t, depth }`, peak and
+  problems `negative` / `balance` / `overtop`) and `run_sliced`. 1 more test (`apps/civilcraft/civil/tests/rain.rs`:
+  the closed pit, the plane with drain / gauges / frames / slices, and the overtopping basin against the reference JS
+  in Node, plus the kinematic-wave rising limb and equilibrium and the mass balance). Open: `rain-ui.js`,
+  `sewer-ui.js`, `water-ui.js`, `water-agent.js` wiring, `detention.js`, `erosion.js`, the `river*.js` family.
 ## PartCraft against 0.14.0
 
 - **P8.1, assembly data readers (FP14.partcraft.46).** `cc_part::asm_clearance` ports `asm-clearance-read.js`:
