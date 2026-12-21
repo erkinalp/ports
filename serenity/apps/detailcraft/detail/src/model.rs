@@ -274,6 +274,9 @@ fn with_used_phases(phases: &[Value], state: &State) -> Vec<Value> {
     for x in arr(state.get("stairs")) {
         add(x, &mut out, &mut ns);
     }
+    for x in arr(state.get("rc").and_then(|r| r.get("elements"))) {
+        add(x, &mut out, &mut ns);
+    }
     out.sort_by(|a, b| crate::js::ord(num(a.get("n")) - num(b.get("n"))));
     out
 }
@@ -483,6 +486,17 @@ impl Model {
         let has_outline = crate::js::arr(v.get("members")).iter().any(|m| m.get("outline").is_some_and(|o| truthy(Some(o))));
         if has_outline && let Some(o) = v.as_object_mut() {
             o.insert("version".into(), json!(3));
+        }
+        // 0.14 MW.586: a concrete element that sets its bars out by a rule needs the newer reader
+        let rc_elems = v.get("rc").and_then(|r| r.get("elements")).cloned().unwrap_or(json!([]));
+        if crate::js::stringify(&rc_elems).contains("\"rule\":")
+            && let Some(o) = v.as_object_mut()
+        {
+            o.insert("version".into(), json!(4));
+        }
+        // 0.11 DC.27 (b): every normal save writes the id-block format version (history/ids.js FILE_IDS)
+        if let Some(o) = v.as_object_mut() {
+            o.insert("formatVersion".into(), json!(3));
         }
         crate::js::stringify_indent(&v, 1)
     }
@@ -985,7 +999,8 @@ impl Tx<'_> {
     }
     pub fn remove_phase(&mut self, ph: Option<&Value>) -> Res<()> {
         let used = self.recs("members").iter().chain(self.recs("footings")).filter(|x| strict_eq(x.get("phase"), ph)).count()
-            + self.list("stairs").iter().filter(|x| strict_eq(x.get("phase"), ph)).count();
+            + self.list("stairs").iter().filter(|x| strict_eq(x.get("phase"), ph)).count()
+            + arr(self.s.get("rc").and_then(|r| r.get("elements"))).iter().filter(|x| strict_eq(x.get("phase"), ph)).count();
         if used > 0 {
             let mut vars = vec![("n", F::N(used as f64))];
             vars.extend(fill_of("phase", ph));
@@ -1034,6 +1049,14 @@ impl Tx<'_> {
         if let Some(Value::Array(list)) = st.get_mut("stairs") {
             for x in list.iter_mut() {
                 let k = format!("stair:{}", crate::js::string_of(x.get("id")));
+                if ids.contains(&k) {
+                    m_of(x).insert("phase".into(), n(p));
+                }
+            }
+        }
+        if let Some(Value::Array(list)) = st.get_mut("rc").and_then(|r| r.as_object_mut()).and_then(|o| o.get_mut("elements")) {
+            for x in list.iter_mut() {
+                let k = format!("rc:{}", crate::js::string_of(x.get("id")));
                 if ids.contains(&k) {
                     m_of(x).insert("phase".into(), n(p));
                 }
@@ -1414,6 +1437,42 @@ impl Tx<'_> {
                 o.insert("support".into(), v.clone());
             }
             o.insert("params".into(), params_with("gusset"));
+        } else if ty.and_then(Value::as_str) == Some("mitre") {
+            let ms = self.recs("members");
+            let (a, b) = (field(c, "a"), field(c, "b"));
+            let has_m = |v: Option<&Value>| match idx.as_deref() {
+                Some(ix) => ix.member_type(v).is_some(),
+                None => ms.iter().any(|m| strict_eq(m.get("id"), v)),
+            };
+            if !has_m(a) || !has_m(b) || strict_eq(a, b) {
+                return Err(t0("model.err.conn-gone"));
+            }
+            let a_end = if field(c, "aEnd").and_then(Value::as_str) == Some("start") { "start" } else { "end" };
+            let b_end = if field(c, "bEnd").and_then(Value::as_str) == Some("start") { "start" } else { "end" };
+            let (a_end_v, b_end_v) = (Value::from(a_end), Value::from(b_end));
+            // the ends any existing mitre takes: each new end is refused when it is one of them
+            let taken = conns.iter().any(|x| {
+                x.get("type").and_then(JVal::as_str) == Some("mitre")
+                    && [("a", "aEnd"), ("b", "bEnd")].iter().any(|&(idk, endk)| {
+                        let xe = x.get(endk);
+                        (strict_eq(x.get(idk), a) && strict_eq(xe, Some(&a_end_v)))
+                            || (strict_eq(x.get(idk), b) && strict_eq(xe, Some(&b_end_v)))
+                    })
+            });
+            if taken {
+                return Err(t0("model.err.end-taken"));
+            }
+            o.insert("id".into(), Value::from(id.clone()));
+            o.insert("type".into(), Value::from("mitre"));
+            if let Some(v) = a {
+                o.insert("a".into(), v.clone());
+            }
+            o.insert("aEnd".into(), a_end_v);
+            if let Some(v) = b {
+                o.insert("b".into(), v.clone());
+            }
+            o.insert("bEnd".into(), b_end_v);
+            o.insert("params".into(), params_with("mitre"));
         } else {
             return Err(t0("model.err.conn-unknown"));
         }
@@ -1531,6 +1590,184 @@ impl Tx<'_> {
     pub fn remove_footings(&mut self, ids: Option<&Value>) {
         let set = arr(ids).to_vec();
         self.st().footings_mut().retain(|c| !set_has(&set, c.get("id")));
+    }
+    // ---- reinforced concrete (0.9 RC.1, rc-detail.js) ----
+    /// The `rc` record, made with the defaults when the state has none (rcState).
+    fn rc_json(&self) -> Value {
+        match self.s.get("rc") {
+            Some(v) if truthy(Some(v)) => v.clone(),
+            _ => json!({ "settings": crate::rc::elements::clean_settings(None), "elements": [], "loose": [] }),
+        }
+    }
+    /// `dropRcIfEmpty()`: an `rc` with no elements, no loose bars and nothing touched is taken away.
+    fn drop_rc_if_empty(&mut self) {
+        let empty = match self.s.get("rc") {
+            Some(r) if truthy(Some(r)) => arr(r.get("elements")).is_empty() && arr(r.get("loose")).is_empty() && !truthy(r.get("touched")),
+            _ => false,
+        };
+        if empty {
+            self.s.remove("rc");
+        }
+    }
+    fn rc_bar_ok(n: &str) -> bool {
+        !crate::rc_detail::bar_of(n).is_null()
+    }
+    /// `addRc(e)`: a cleaned concrete element with a new `r` id and phase; its id.
+    pub fn add_rc(&mut self, e: Option<&Value>) -> Res<Value> {
+        let mut rc = self.rc_json();
+        if arr(rc.get("elements")).len() >= crate::rc_detail::MAX_ELEMENTS {
+            return Err(t("rc.err.too-many", &[("n", F::N(crate::rc_detail::MAX_ELEMENTS as f64))]));
+        }
+        let r = crate::rc::elements::clean_element(e.unwrap_or(&Value::Null), &Self::rc_bar_ok);
+        if r.get("ok").and_then(Value::as_bool) != Some(true) {
+            return Err(crate::rc_detail::err_text(&r));
+        }
+        let phase = clean_phase(field(e, "phase")).unwrap_or(1.0);
+        self.ensure_phase(phase);
+        let id = self.next_id("r");
+        let mut rec = Map::new();
+        rec.insert("id".into(), Value::from(id.clone()));
+        rec.insert("phase".into(), n(phase));
+        if let Some(o) = r.get("element").and_then(Value::as_object) {
+            for (k, v) in o {
+                rec.insert(k.clone(), v.clone());
+            }
+        }
+        if let Some(list) = rc.get_mut("elements").and_then(Value::as_array_mut) {
+            list.push(Value::Object(rec));
+        }
+        self.s.insert("rc", rc);
+        Ok(Value::from(id))
+    }
+    /// `updateRc(id, patch)`: the element with the patch merged in, cleaned; phase changed only when patched.
+    pub fn update_rc(&mut self, id: Option<&Value>, patch: Option<&Value>) -> Res<()> {
+        let mut rc = self.rc_json();
+        let Some(i) = arr(rc.get("elements")).iter().position(|x| strict_eq(x.get("id"), id)) else {
+            return Err(t0("rc.err.gone"));
+        };
+        let cur = arr(rc.get("elements")).get(i).cloned().unwrap_or(Value::Null);
+        let merged = crate::rc_detail::merge_into(&cur, patch.unwrap_or(&Value::Null));
+        let r = crate::rc::elements::clean_element(&merged, &Self::rc_bar_ok);
+        if r.get("ok").and_then(Value::as_bool) != Some(true) {
+            return Err(crate::rc_detail::err_text(&r));
+        }
+        let phase = if field(patch, "phase").is_some() {
+            clean_phase(field(patch, "phase"))
+        } else {
+            Some(crate::js::or(num(cur.get("phase")), 1.0))
+        };
+        let phase = phase.ok_or_else(|| t("phase.err.number", &[("max", F::N(MAX_PHASE))]))?;
+        self.ensure_phase(phase);
+        let mut rec = Map::new();
+        rec.insert("id".into(), id.cloned().unwrap_or(Value::Null));
+        rec.insert("phase".into(), n(phase));
+        if let Some(o) = r.get("element").and_then(Value::as_object) {
+            for (k, v) in o {
+                rec.insert(k.clone(), v.clone());
+            }
+        }
+        if let Some(list) = rc.get_mut("elements").and_then(Value::as_array_mut)
+            && let Some(slot) = list.get_mut(i)
+        {
+            *slot = Value::Object(rec);
+        }
+        self.s.insert("rc", rc);
+        Ok(())
+    }
+    /// `removeRc(ids)`.
+    pub fn remove_rc(&mut self, ids: Option<&Value>) {
+        if !truthy(self.s.get("rc")) || arr(ids).is_empty() {
+            return;
+        }
+        let set = arr(ids).to_vec();
+        let mut rc = self.rc_json();
+        if let Some(list) = rc.get_mut("elements").and_then(Value::as_array_mut) {
+            list.retain(|x| !set_has(&set, x.get("id")));
+        }
+        self.s.insert("rc", rc);
+        self.drop_rc_if_empty();
+    }
+    /// `saveMeshType(type)` (MW.407): a mesh sheet type kept with the structure (same name replaces), at most 100.
+    pub fn save_mesh_type(&mut self, ty: Option<&Value>) -> Res<()> {
+        let mut rc = self.rc_json();
+        let r = crate::rc::mesh::clean_sheet_type(ty.unwrap_or(&Value::Null));
+        let name = r.get("type").and_then(|t| t.get("name")).and_then(Value::as_str).unwrap_or("").to_string();
+        if r.get("ok").and_then(Value::as_bool) != Some(true) || name.is_empty() {
+            let code = r.get("code").and_then(Value::as_str).unwrap_or("mesh-type");
+            return Err(crate::rc_detail::rc_err_text(code, r.get("vars")));
+        }
+        let mut mt: Vec<Value> =
+            arr(rc.get("meshTypes")).iter().filter(|x| x.get("name").and_then(Value::as_str) != Some(name.as_str())).cloned().collect();
+        if let Some(t) = r.get("type") {
+            mt.push(t.clone());
+        }
+        mt.truncate(100);
+        rc["meshTypes"] = Value::Array(mt);
+        rc["touched"] = json!(true);
+        self.s.insert("rc", rc);
+        Ok(())
+    }
+    /// `deleteMeshType(name)`: taken away; the key goes when none is left.
+    pub fn delete_mesh_type(&mut self, name: Option<&Value>) {
+        let mut rc = self.rc_json();
+        let nm = crate::js::string_of(name);
+        let mt: Vec<Value> =
+            arr(rc.get("meshTypes")).iter().filter(|x| x.get("name").and_then(Value::as_str) != Some(nm.as_str())).cloned().collect();
+        if mt.is_empty() {
+            if let Some(o) = rc.as_object_mut() {
+                o.remove("meshTypes");
+            }
+        } else {
+            rc["meshTypes"] = Value::Array(mt);
+        }
+        rc["touched"] = json!(true);
+        self.s.insert("rc", rc);
+    }
+    /// `setRcSettings(patch)`: the settings cleaned over the current ones; the structure is touched.
+    pub fn set_rc_settings(&mut self, patch: Option<&Value>) {
+        let mut rc = self.rc_json();
+        let next = Value::Object(spread(rc.get("settings"), patch));
+        rc["settings"] = crate::rc::elements::clean_settings(Some(&next));
+        rc["touched"] = json!(true);
+        self.s.insert("rc", rc);
+    }
+    /// `addLoose(list)`: loose bars (already checked by cleanRc / the importer) with new `x` ids.
+    pub fn add_loose(&mut self, list: Option<&Value>) -> Value {
+        let mut rc = self.rc_json();
+        let mut ids: Vec<Value> = Vec::new();
+        for b in arr(list) {
+            let id = self.next_id("x");
+            let mut rec = Map::new();
+            rec.insert("id".into(), Value::from(id.clone()));
+            if let Some(o) = b.as_object() {
+                for (k, v) in o {
+                    rec.insert(k.clone(), v.clone());
+                }
+            }
+            if let Some(l) = rc.get_mut("loose").and_then(Value::as_array_mut) {
+                l.push(Value::Object(rec));
+            }
+            ids.push(Value::from(id));
+        }
+        self.s.insert("rc", rc);
+        Value::Array(ids)
+    }
+    /// `removeLoose(ids = null)`: those ids, or every loose bar when the argument is absent or null.
+    pub fn remove_loose(&mut self, ids: Option<&Value>) {
+        if !truthy(self.s.get("rc")) {
+            return;
+        }
+        let mut rc = self.rc_json();
+        if ids.is_some_and(|v| truthy(Some(v))) {
+            let set = arr(ids).to_vec();
+            if let Some(l) = rc.get_mut("loose").and_then(Value::as_array_mut) {
+                l.retain(|b| !set_has(&set, b.get("id")));
+            }
+        } else {
+            rc["loose"] = json!([]);
+        }
+        self.s.insert("rc", rc);
+        self.drop_rc_if_empty();
     }
     fn stair_input(base: &Value, x: Option<&Value>) -> Value {
         let mut m = spread(Some(base), x);
@@ -1696,6 +1933,32 @@ impl Tx<'_> {
             }
             "removeFootings" => {
                 self.remove_footings(g(0));
+                None
+            }
+            "addRc" => Some(self.add_rc(g(0))?),
+            "updateRc" => {
+                self.update_rc(g(0), g(1))?;
+                None
+            }
+            "removeRc" => {
+                self.remove_rc(g(0));
+                None
+            }
+            "saveMeshType" => {
+                self.save_mesh_type(g(0))?;
+                None
+            }
+            "deleteMeshType" => {
+                self.delete_mesh_type(g(0));
+                None
+            }
+            "setRcSettings" => {
+                self.set_rc_settings(g(0));
+                None
+            }
+            "addLoose" => Some(self.add_loose(g(0))),
+            "removeLoose" => {
+                self.remove_loose(g(0));
                 None
             }
             "addStair" => Some(self.add_stair(g(0))?),
@@ -1953,7 +2216,7 @@ fn read_core<M: MemberSrc, C: ConnSrc, FT: Jsv>(
             continue;
         };
         if !members_of_s(c).iter().all(|id| has_member(id.and_then(Jsv::js_str)))
-            || (ty == "splice" && strict_eq(Src::get(c, "a"), Src::get(c, "b")))
+            || ((ty == "splice" || ty == "mitre") && strict_eq(Src::get(c, "a"), Src::get(c, "b")))
             || (ty == "gusset" && strict_eq(Src::get(c, "brace"), Src::get(c, "support")))
         {
             dropped_c = dropped_c.saturating_add(1);
@@ -1995,6 +2258,14 @@ fn read_core<M: MemberSrc, C: ConnSrc, FT: Jsv>(
                 o.0.push((JStr::S("brace"), gv("brace")));
                 o.0.push((JStr::S("end"), end_of("end")));
                 o.0.push((JStr::S("support"), gv("support")));
+                o.0.push((JStr::S("params"), JVal::Obj(params)));
+            }
+            "mitre" => {
+                o.0.push((JStr::S("type"), JVal::Str(JStr::S("mitre"))));
+                o.0.push((JStr::S("a"), gv("a")));
+                o.0.push((JStr::S("aEnd"), end_of("aEnd")));
+                o.0.push((JStr::S("b"), gv("b")));
+                o.0.push((JStr::S("bEnd"), end_of("bEnd")));
                 o.0.push((JStr::S("params"), JVal::Obj(params)));
             }
             _ => {
@@ -2073,6 +2344,25 @@ fn read_core<M: MemberSrc, C: ConnSrc, FT: Jsv>(
     if let Some(fd) = crate::foundation::clean_foundation(&foundation_v) {
         put(&mut s, "foundation", fd);
     }
+    // 0.9 RC.1: the reinforced concrete structure (rc-detail.js cleanRc: settings, elements, loose bars, mesh types)
+    let rc_in = j.get("rc").map(|v| v.js_value().into_owned()).unwrap_or(Value::Null);
+    let rc_clean = {
+        let mut u = |id: &Value, p: &str| -> String { uid(clean_text(Some(id), 20), p) };
+        crate::rc_detail::clean_rc_uid(&rc_in, &mut u)
+    };
+    if !rc_clean.is_null() {
+        let mut rc = rc_clean;
+        for w in arr(rc.get("warnings")).to_vec() {
+            warnings.push(crate::js::string_of(Some(&w)));
+        }
+        if let Some(o) = rc.as_object_mut() {
+            o.remove("warnings");
+            if truthy(rc_in.get("touched")) {
+                o.insert("touched".into(), json!(true));
+            }
+        }
+        put(&mut s, "rc", rc);
+    }
     let base_ph = if ph.is_empty() { vec![json!({ "n": 1, "name": "" })] } else { ph };
     let phases = with_used_phases(&base_ph, &s);
     put(&mut s, "phases", Value::Array(phases));
@@ -2120,7 +2410,7 @@ fn is_beam_end_s<S: Src>(c: &S) -> bool {
 fn members_of_s<S: Src>(c: &S) -> Vec<Option<&S::V>> {
     let g = |k: &str| c.get(k);
     match c.get("type").and_then(Jsv::js_str) {
-        Some("splice") => vec![g("a"), g("b")],
+        Some("splice" | "mitre") => vec![g("a"), g("b")],
         Some("gusset") => vec![g("support"), g("brace")],
         _ if is_beam_end_s(c) => vec![g("beam"), g("column")],
         _ => vec![g("column")],
@@ -2420,5 +2710,217 @@ mod typed_read_tests {
     /// The JSON read: the text parsed, then read as a value.
     pub(super) fn digest_json(text: &str) -> String {
         show(read_model_json(text))
+    }
+}
+
+#[cfg(test)]
+mod rc_model_tests {
+    use super::*;
+    use crate::i18n::{F, t, t0};
+    use serde_json::{Value, json};
+
+    fn norm(v: &Value) -> Value {
+        match v {
+            Value::Number(n) => match n.as_f64() {
+                Some(f) if f.is_finite() && f.fract() == 0.0 && f.abs() < 1e15 => json!(f as i64),
+                _ => v.clone(),
+            },
+            Value::Array(a) => Value::Array(a.iter().map(norm).collect()),
+            Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), norm(x))).collect()),
+            _ => v.clone(),
+        }
+    }
+    fn id(r: Res<Option<Value>>) -> Value {
+        r.ok().flatten().unwrap_or(Value::Null)
+    }
+    fn call(m: &mut Model, op: &str, args: &[Value]) -> Res<Option<Value>> {
+        let a = args.to_vec();
+        m.change(op, move |tx| tx.call(op, &a))
+    }
+
+    #[test]
+    fn rc_model_tx_oracle() {
+        // oracle: node on app/model.js (Model over starterState, levels renamed to the catalog's "Level 1/2")
+        let o: Value = serde_json::from_str(include_str!("../tests/data/rc_model_oracle.json")).unwrap_or(Value::Null);
+        let mut a = Model::new(starter_state("T"));
+        let beam = json!({ "kind": "beam", "name": "B1", "a": [0, 0, 3000], "b": [4000, 0, 3000], "w": 300, "h": 600, "stir": { "bar": "#3", "hook": 135, "s": 250, "ends": { "len": 1200, "s": 125 }, "first": 50, "rule": { "k": "fixed", "n": 5 } } });
+        let beam2 = json!({ "kind": "beam", "name": "B2", "a": [0, 0, 3000], "b": [4000, 0, 3000], "w": 300, "h": 600 });
+        let col = json!({ "kind": "column", "name": "C1", "x": 0, "y": 0, "z0": 0, "z1": 3000, "w": 400, "d": 400, "phase": 2 });
+        let wall = json!({ "kind": "wall", "name": "W1", "a": [0, 0], "b": [4000, 0], "z0": 0, "z1": 3000, "phase": 5 });
+        let r1 = id(call(&mut a, "addRc", &[beam.clone()]));
+        let r2 = id(call(&mut a, "addRc", &[col.clone()]));
+        assert_eq!(r1, json!("r1"));
+        assert_eq!(r2, json!("r2"));
+        call(&mut a, "updateRc", &[r1.clone(), json!({ "h": 650, "top": { "bar": "#7", "n": 3 } })]).expect("update r1");
+        call(&mut a, "updateRc", &[r2.clone(), json!({ "phase": 3 })]).expect("update r2 phase");
+        call(&mut a, "setRcSettings", &[json!({ "code": "ec2", "fc": 35, "stock": 9000 })]).expect("settings");
+        call(&mut a, "saveMeshType", &[json!({ "name": "M1", "dL": 6, "dC": 6, "pL": 200, "pC": 200 })]).expect("mesh M1");
+        call(&mut a, "saveMeshType", &[json!({ "name": "M1", "dL": 8, "dC": 8, "pL": 200, "pC": 200 })]).expect("mesh M1 replaced");
+        assert_eq!(
+            call(&mut a, "saveMeshType", &[json!({ "name": "M2", "dL": 1 })]).err(),
+            Some(crate::rc_detail::rc_err_text("mesh-type-dl", Some(&json!({ "min": 2, "max": 32 }))))
+        );
+        let loose = id(call(
+            &mut a,
+            "addLoose",
+            &[json!([
+                { "pts": [[0, 0, 0], [1000, 0, 0]], "db": 12.7, "rc": 50 },
+                { "pts": [[0, 0, 0], [0, 800, 0]], "db": 19, "rc": 40, "bar": "#6" }
+            ])],
+        ));
+        assert_eq!(loose, json!(["x3", "x4"]));
+        call(&mut a, "removeLoose", &[json!([loose[0].clone()])]).expect("remove one loose");
+        call(&mut a, "removeRc", &[json!([r2.clone()])]).expect("remove r2");
+        call(&mut a, "deleteMeshType", &[json!("M1")]).expect("delete M1");
+        call(&mut a, "saveMeshType", &[json!({ "name": "M3", "dL": 6, "dC": 6, "pL": 200, "pC": 200 })]).expect("mesh M3");
+        call(&mut a, "removeLoose", &[Value::Null]).expect("remove all loose");
+        assert_eq!(call(&mut a, "updateRc", &[json!("nope"), json!({ "h": 700 })]).err(), Some(t0("rc.err.gone")));
+        assert_eq!(call(&mut a, "addRc", &[json!({ "kind": "footing" })]).err(), Some(t0("rc.err.kind")));
+        assert_eq!(
+            call(&mut a, "updateRc", &[r1.clone(), json!({ "phase": 0 })]).err(),
+            Some(t("phase.err.number", &[("max", F::N(999.0))]))
+        );
+        call(&mut a, "setPhaseOf", &[json!([{ "kind": "rc", "id": r1 }]), json!(2)]).expect("set phase of r1");
+        let r3 = id(call(&mut a, "addRc", &[wall.clone()]));
+        assert_eq!(r3, json!("r5"));
+        assert_eq!(norm(&a.state.to_value()), norm(&o["a"]["state"]));
+        assert_eq!(a.to_json(), o["a"]["json"].as_str().unwrap_or(""));
+        // Model B: the only element removed, nothing touched → rc taken away; no rule → version 2
+        let mut b = Model::new(starter_state("B"));
+        let b1 = id(call(&mut b, "addRc", &[beam2]));
+        assert_eq!(b1, json!("r1"));
+        call(&mut b, "removeRc", &[json!([b1])]).expect("remove b1");
+        assert_eq!(norm(&b.state.to_value()), norm(&o["b"]["state"]));
+        assert_eq!(b.to_json(), o["b"]["json"].as_str().unwrap_or(""));
+        assert!(b.state.to_value().get("rc").is_none());
+        // a file with rc read back: the cleaned structure, its warnings, the touched flag and its phases
+        let mut m = Model::new(empty_state("Rd"));
+        let file = json!({
+            "format": "detailcraft", "name": "Rd", "version": 4,
+            "rc": {
+                "settings": { "code": "ec2", "stock": 9000 },
+                "elements": [
+                    { "id": "r1", "phase": 2, "kind": "beam", "name": "B1", "a": [0, 0, 3000], "b": [4000, 0, 3000], "w": 300, "h": 600 },
+                    { "id": "r2", "kind": "footing" }
+                ],
+                "loose": [{ "id": "x1", "pts": [[0, 0, 0], [1000, 0, 0]], "db": 12.7, "rc": 50 }, { "id": "x2", "pts": [[0, 0, 0]] }],
+                "meshTypes": [{ "name": "M1", "dL": 6, "dC": 6, "pL": 200, "pC": 200 }],
+                "touched": true
+            }
+        });
+        let warnings = m.load(&Value::from(serde_json::to_string(&file).unwrap_or_default())).unwrap_or_default();
+        let st = m.state.to_value();
+        let rc = &st["rc"];
+        assert_eq!(rc["settings"]["code"], json!("ec2"));
+        assert_eq!(rc["settings"]["stock"].as_f64(), Some(9000.0));
+        assert_eq!(rc["elements"].as_array().map_or(0, Vec::len), 1);
+        assert_eq!(rc["elements"][0]["id"], json!("r1"));
+        assert_eq!(rc["elements"][0]["phase"].as_f64(), Some(2.0));
+        assert_eq!(rc["loose"].as_array().map_or(0, Vec::len), 1);
+        assert_eq!(rc["loose"][0]["id"], json!("x1"));
+        assert_eq!(rc["loose"][0]["bar"], json!("#4"));
+        assert_eq!(rc["meshTypes"][0]["name"], json!("M1"));
+        assert_eq!(rc["touched"], json!(true));
+        assert!(rc.get("warnings").is_none());
+        assert_eq!(warnings.len(), 2);
+        assert!(st["phases"].as_array().is_some_and(|a| a.iter().any(|p| p["n"].as_f64() == Some(2.0))));
+    }
+}
+
+#[cfg(test)]
+mod mitre_model_tests {
+    use super::*;
+    use crate::i18n::t0;
+    use serde_json::{Value, json};
+
+    fn norm(v: &Value) -> Value {
+        match v {
+            Value::Number(n) => match n.as_f64() {
+                Some(f) if f.is_finite() && f.fract() == 0.0 && f.abs() < 1e15 => json!(f as i64),
+                _ => v.clone(),
+            },
+            Value::Array(a) => Value::Array(a.iter().map(norm).collect()),
+            Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), norm(x))).collect()),
+            _ => v.clone(),
+        }
+    }
+    fn id(r: Res<Option<Value>>) -> Value {
+        r.ok().flatten().unwrap_or(Value::Null)
+    }
+    fn call(m: &mut Model, op: &str, args: &[Value]) -> Res<Option<Value>> {
+        let a = args.to_vec();
+        m.change(op, move |tx| tx.call(op, &a))
+    }
+
+    #[test]
+    fn mitre_model_tx_oracle() {
+        // oracle: node on app/model.js (addConnection/updateConnection of a mitre, file read of mitre connections)
+        let o: Value = serde_json::from_str(include_str!("../tests/data/mitre_model_oracle.json")).unwrap_or(Value::Null);
+        let mut a = Model::new(starter_state("M"));
+        let m1 = id(call(&mut a, "addMember", &[json!({ "type": "beam", "profile": "W12x50", "start": [0, 0, 0], "end": [4000, 0, 0] })]));
+        let m2 =
+            id(call(&mut a, "addMember", &[json!({ "type": "beam", "profile": "W12x50", "start": [4000, 0, 0], "end": [4000, 3000, 0] })]));
+        assert_eq!(m1, json!("m1"));
+        assert_eq!(m2, json!("m2"));
+        let j1 = id(call(
+            &mut a,
+            "addConnection",
+            &[json!({ "type": "mitre", "a": m1, "aEnd": "end", "b": m2, "bEnd": "start", "params": { "plates": 0, "tp": 16 } })],
+        ));
+        assert_eq!(j1, json!("j3"));
+        assert_eq!(
+            call(&mut a, "addConnection", &[json!({ "type": "mitre", "a": m1, "aEnd": "end", "b": m2, "bEnd": "end" })]).err(),
+            Some(t0("model.err.end-taken"))
+        );
+        assert_eq!(
+            call(&mut a, "addConnection", &[json!({ "type": "mitre", "a": m2, "aEnd": "start", "b": m1, "bEnd": "start" })]).err(),
+            Some(t0("model.err.end-taken"))
+        );
+        assert_eq!(
+            call(&mut a, "addConnection", &[json!({ "type": "mitre", "a": m1, "aEnd": "start", "b": m1, "bEnd": "end" })]).err(),
+            Some(t0("model.err.conn-gone"))
+        );
+        assert_eq!(
+            call(&mut a, "addConnection", &[json!({ "type": "mitre", "a": m1, "aEnd": "start", "b": "m999", "bEnd": "start" })]).err(),
+            Some(t0("model.err.conn-gone"))
+        );
+        call(&mut a, "updateConnection", &[j1, json!({ "mGap": 6, "stiffs": 1, "plateGrade": "A572 Gr 50" })]).expect("update j3");
+        assert_eq!(norm(&a.state.to_value()), norm(&o["a"]["state"]));
+        assert_eq!(a.to_json(), o["a"]["json"].as_str().unwrap_or(""));
+        // a file with mitre connections: params cleaned against the mitre defaults, a===b or missing member dropped
+        let file = json!({
+            "format": "detailcraft", "version": 2, "name": "MR",
+            "grids": { "x": [{ "label": "1", "at": 0 }], "y": [{ "label": "A", "at": 0 }] },
+            "levels": [{ "name": "Level 1", "z": 0 }],
+            "members": [
+                { "id": "m1", "type": "beam", "profile": "W12x50", "material": "A992", "start": [0, 0, 0], "end": [4000, 0, 0] },
+                { "id": "m2", "type": "beam", "profile": "W12x50", "material": "A992", "start": [4000, 0, 0], "end": [4000, 3000, 0] },
+            ],
+            "connections": [
+                { "id": "j1", "type": "mitre", "a": "m1", "aEnd": "end", "b": "m2", "bEnd": "start", "params": { "mGap": 4, "tp": 99999, "plates": "yes", "grade": "", "stiffT": 14 } },
+                { "id": "j2", "type": "mitre", "a": "m1", "aEnd": "start", "b": "m2", "bEnd": "end", "params": { "mGap": 3, "plates": 0 } },
+                { "id": "j3", "type": "mitre", "a": "m1", "aEnd": "start", "b": "m1", "bEnd": "end", "params": {} },
+                { "id": "j4", "type": "mitre", "a": "m1", "aEnd": "start", "b": "m9", "bEnd": "end", "params": {} },
+            ],
+            "footings": [], "stairs": [], "bolts": [], "profiles": [], "phases": [{ "n": 1, "name": "" }], "numbering": { "perPhase": true }, "issues": []
+        });
+        let mut m = Model::new(starter_state("X"));
+        let warnings = m.load(&Value::from(serde_json::to_string(&file).unwrap_or_default())).expect("load");
+        assert_eq!(warnings.len(), 1);
+        assert!(warnings[0].contains('2'));
+        assert_eq!(norm(&m.state.to_value()), norm(&o["read"]["state"]));
+        let conns = crate::state::conns(&m.state);
+        assert_eq!(conns.len(), 2);
+        assert_eq!(conns[0].kind, "mitre");
+        assert_eq!(conns[0].a_end, "end");
+        assert_eq!(conns[0].b_end, "start");
+        assert_eq!(conns[0].p("mGap"), 4.0);
+        assert_eq!(conns[0].p("tp"), 20.0);
+        assert_eq!(conns[0].p("plates"), 1.0);
+        assert_eq!(conns[0].p("stiffT"), 14.0);
+        assert_eq!(conns[1].a_end, "start");
+        assert_eq!(conns[1].b_end, "end");
+        assert_eq!(conns[1].p("mGap"), 3.0);
+        assert_eq!(conns[1].p("plates"), 0.0);
     }
 }

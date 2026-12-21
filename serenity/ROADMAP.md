@@ -181,6 +181,61 @@ orbit frame is one uniform write (instances uploaded once per scene).
 - 2026-12-21 FP14.modelcraft.167: ModelCraft EXR writer + PIZ encoder: cc_m3d::exr_write write_exr/piz_encode with 37-case byte-exact JS-oracle test.
 - 2026-12-21 FP14.modelcraft.168: ModelCraft HDR writer (exr/hdr.js isHdr/writeHdr): cc_m3d::exr_hdr with 16-case byte-exact JS-oracle test.
 - 2026-12-20 FP14.modelcraft.117: ModelCraft relief modifier maths (0.14 MW.130): cc_m3d::mesh_relief patterns/height/edgeLengths/coarseLimit/levelsFor/ballFace/ballPlan/relief with JS-oracle test.
+- 2026-12-21 FP14.detailcraft.131: DetailCraft USDC binary layer writer (writeUsdc); byte-exact 1 oracle test, full cc-detail suite 139 passed/1 ignored.
+- 2026-12-21 FP14.detailcraft.130: DetailCraft USDZ packages (readUsdz/writeUsdz/isZip/crc32); 1 oracle test, full cc-detail suite 138 passed/1 ignored.
+- 2026-12-21 FP14.detailcraft.129: DetailCraft buildMitre + build.js planes/endCuts (mitre plates, bolts, welds, stiffeners, checks, info; part endCuts); 1 oracle test (13 scenarios), full cc-detail suite 137 passed/1 ignored.
+- 2026-12-21 FP14.detailcraft.128: DetailCraft mitre connection model wiring (addConnection, file read, param defaults, typed bEnd, reference to_json formatVersion); 1 oracle test (+ full cc-detail suite 136 passed/1 ignored).
+- 2026-12-21 FP14.detailcraft.127: DetailCraft RC model/file wiring (addRc/updateRc/removeRc, mesh types, loose bars, rc phases, version 4 / formatVersion 3, file read); 1 oracle test.
+- 2026-12-21 FP14.detailcraft.126: DetailCraft readRebar (IFC IfcReinforcingBar → loose bars: swept disks and mapped items, polylines/indexed polycurves with arc vertices, composite curves with trimmed circles, hosts from aggregates/nests, skip reasons); 1 oracle test.
+- 2026-12-20 FP14.detailcraft.125: DetailCraft rcBuild (the RC structure built: element items with bars and checks, loose-bar groups, the schedule over the structure, mesh sheets marked together, settings, byId and labels); 1 oracle test.
+- 2026-12-20 FP14.detailcraft.124: DetailCraft RC element checks (checkElement: laps/anchorage/set-out/lap-plan issues, beam/column/slab/wall checks in ACI and EC2, mesh layers and minimum steel) and startersBelow; 1 oracle test (8 elements × ACI/EC2 + starters).
+- 2026-12-20 FP14.detailcraft.122: DetailCraft USD geometry reading (transforms, valueAt, meshes, built-in shapes, units/up axis), SDF layer model (type table, paths, layer/field edits, variants) and the USDA text writer; 5 oracle tests.
+- 2026-12-20 FP14.detailcraft.121: DetailCraft RC element bars (elementBars/panelBars: beams, columns, slabs, walls with laps, anchors, mesh layers, trims, edge U-bars); 1 oracle test (8 elements).
+- 2026-12-20 FP14.detailcraft.123: DetailCraft USD foundation (cc-usd messages/util/lz4/intcode: messages, limits, half floats, byte reader/writer, LZ4, integer coding); 3 oracle tests.
+- 2026-12-20 FP14.detailcraft.120: DetailCraft RC element bodies (bodyOf) and rcAnchor markers; 1 oracle test.
+- 2026-12-20 FP14.detailcraft.119: DetailCraft cleanRc (rc file settings, elements with ids/phases, loose bars, mesh types, warnings); 1 oracle test.
+- 2026-12-20 FP14.detailcraft.118: DetailCraft RC element clean + placing helpers (rc/elements.js part 1: cleanSettings, cleanElement, layout/stations/pieces/frames/aciCover); mesh clean guards accept arrays as JS objects; 1 oracle test.
+- 2026-12-20 FP14.detailcraft.117: DetailCraft framing panel shop sheet (panelPage) and panelsPdf; panels now nest their spec as the JS does; 1 oracle test.
+- 2026-12-20 FP14.detailcraft.116: DetailCraft erection picks, sequence and crane plan; 1 oracle test (2 fixture states).
+- 2026-12-20 FP14.detailcraft.115: DetailCraft framing constants (MATERIALS, TIMBER_DENSITY); 1 test.
+- 2026-12-20 FP14.detailcraft.114: DetailCraft erection problems + movie data; 1 test.
+- 2026-12-20 FP14.detailcraft.113: DetailCraft RC adapter tail (roleText, looseGroups, checkText, rcProblems); 1 test.
+- 2026-12-20 FP14.detailcraft.112: DetailCraft RC adapter helpers (barOf, mergeInto, cleanMeshTypes, rcLabels, mergeSchedule, meshTable); 1 test.
+- 2026-12-20 FP14.detailcraft.111: DetailCraft constructability engine (access/bolts/weld/weldaccess/water) over clash solids; 1 test.
+- 2026-12-20 FP14.detailcraft.110: DetailCraft mitre discovery (defaults, bEnd, membersOf, find/free/similar mitres); 1 test.
+- 2026-12-20 FP14.detailcraft.109: Switch DetailCraft overlaps (clash/drawings/plate_shape/sections) to shared cc_cad_geom::geom2d; existing tests pass.
+- 2026-12-20 FP14.detailcraft.108: Shared lencalc (cc-cad) + DetailCraft numtext number boxes; 2 tests.
+- 2026-12-20 FP14.detailcraft.107: Shared geom2d/geom-vec helpers consolidated in cc-cad-geom (shared change); 1 test.
+- 2026-12-20 FP14.detailcraft.106: DetailCraft My objects object-picture plan bounds/strokes; 1 test.
+- 2026-12-20 FP14.detailcraft.105: DetailCraft Studio Live state-diff core (diff/apply/invert/touched/keyOf/strip + canonical); 1 test.
+- 2026-12-20 FP14.detailcraft.104: DetailCraft IFC file → IDS source adapter (IfcSourceFile in cc-io-detail); 1 test.
+- 2026-12-20 FP14.detailcraft.103: DetailCraft IDS problems + session (problem ids/found hashes/more, summary, session run/view/changed); 1 test.
+- 2026-12-20 FP14.detailcraft.102: DetailCraft IDS checker (facetMatch, candidates, checkIds); 1 test.
+- 2026-12-20 FP14.detailcraft.101: DetailCraft IDS access model (types/predefined, psets/quantities, units→SI, classifications, materials, partOf, labels); 1 test.
+- 2026-12-20 FP14.detailcraft.100: DetailCraft IFC schema tables + IDS reader (readParam/readIds/audit/facetText); 2 tests.
+- 2026-12-20 FP14.detailcraft.99: DetailCraft IDS foundations (XML reader, XSD regex engine, values match/paramText/valueText); 3 tests.
+- 2026-12-20 FP14.detailcraft.98: DetailCraft unit-prefs (stored prefs, setOn/setStar/reset, choices, defaultUnit, optionText); 1 test.
+- 2026-12-20 FP14.detailcraft.97: DetailCraft reference pictures engine (areaclip, ids/record, picture); 3 tests.
+- 2026-12-20 FP14.detailcraft.96: DetailCraft steel stair generator (rules, solve, build parts, cut list/CSV, tread detail, BIM element); 1 test.
+- 2026-12-20 FP14.detailcraft.95: DetailCraft issuelog history part 2 (changelog table/CSV/Markdown, JSON exchange, merge, fromSheetIssues); 1 test.
+- 2026-12-20 FP14.detailcraft.94: DetailCraft issuelog history part 1 (prints, clean, pack, plan/add/remove, changesSince, records); 1 test.
+- 2026-12-20 FP14.detailcraft.93: DetailCraft unit-table (69 units, convert/parse/parseTo/format, marks, INSUNITS); 1 test.
+- 2026-12-20 FP14.detailcraft.92: DetailCraft frame-design designTables; 1 test.
+- 2026-12-20 FP14.detailcraft.91: DetailCraft frame-concrete concreteTables + cleanConcrete defaults fix; 1 test.
+- 2026-12-20 FP14.detailcraft.90: DetailCraft plate-draw (geometry/colours/labels, deflected edges, report tables); 1 test.
+- 2026-12-20 FP14.detailcraft.89: DetailCraft plate-bim addPlates/floorLoadCases + bim slabsAndWalls; 1 test (app/fem complete).
+- 2026-12-20 FP14.detailcraft.88: DetailCraft app/fem frame-dyn responseSpectrum + timeHistory; 1 test.
+- 2026-12-20 FP14.detailcraft.87: DetailCraft app/fem pushoverOfFrame + nlTimeHistoryOfFrame; 1 test.
+- 2026-12-20 FP14.detailcraft.86: DetailCraft app/fem frame-push core (nlSystem, hinge return mapping, assemble, linSolve/fixControl); 1 test.
+- 2026-12-20 FP14.detailcraft.85: DetailCraft app/fem dyn-core (spectrum, combinations, ground-motion I/O, SDOF/modal history, Newmark); 1 test.
+- 2026-12-20 FP14.detailcraft.84: DetailCraft app/fem bim fromFrame/frameLoads/resolveAreaLoads + frame-fem modalOfFrame/modeSolution; 1 test.
+- 2026-12-20 FP14.detailcraft.83: DetailCraft app/fem mixed model (build, static solve, reactions, modal, shell/solid/beam results); 1 test.
+- 2026-12-20 FP14.detailcraft.82: DetailCraft app/fem tet10 (shapes, Stroud stiffness, consistent mass, stress, face pressure); 1 test.
+- 2026-12-20 FP14.detailcraft.81: DetailCraft app/fem shell element (axes, MITC4/DKQ bending, incompatible membrane, drilling, mass, resultants, area load); 1 test.
+- 2026-12-20 FP14.detailcraft.80: DetailCraft app/fem linalg (Coo/Csr, IC(0) PCG, Jacobi eig, dense solve); 1 test.
+- 2026-12-20 FP14.detailcraft.79: DetailCraft app/fem rectBiaxial exact plastic N/My/Mz; 1 test (5 oracle cases).
+- 2026-12-20 FP14.detailcraft.78: DetailCraft plate mesher (meshOutline grid/transfinite/split, slabPlates/wallPlates); 2 tests.
+- 2026-12-20 FP14.detailcraft.77: DetailCraft frame-solve `combine` wrapper (sets + plate/floors); 1 test.
 - 2026-12-19 FP suite integration: the seven 0.14 app branches are merged on `feat/fp-suite-0.14` at `aba0479a` (merge commits `2550774d`, `f030e5cf`, `da532fd6`, `d78f5900`, `21cfc33d`, `a16ad582`); MarkupCraft/TakeoffCraft shared state was separated in `2ac9b164`; the merged UI check passes through MarkupCraft+TakeoffCraft and currently hits rustc's stack limit with all seven apps — see `docs/suite-0.14.md`.
 - 2026-12-15 FP14.modelcraft.116: ModelCraft Catmull-Clark subdivision (0.7 MD.4): cc_m3d::subdiv subdivide/flat/creaseOf/limitPositions with JS-oracle test.
 - 2026-12-15 FP14.modelcraft.115: ModelCraft mesh ops finish (0.7 MD.2): subdivide, loopCut/ringFrom, bridgeLoops, spin, bisect, knife, gridFill with JS-oracle tests; all ops.js exports ported.

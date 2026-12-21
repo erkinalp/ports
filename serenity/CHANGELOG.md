@@ -5330,6 +5330,61 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   harness drive them. 6 tests port the JS test's massing and zoning sections.
 ## 2026-12-14 — DetailCraft 0.14.0 forward-port
 
+- `FP14.detailcraft.131`: USDC binary layer writer (`writeUsdc`): value packing/dedupe, FIELDS/FIELDSETS/SPECS, TOKENS/STRINGS, PATHS tree, sections + TOC; byte-exact 1 node-oracle test.
+- `FP14.detailcraft.130`: USDZ packages (readUsdz/writeUsdz/isZip/crc32) with 64-byte alignment, ZIP64/compression refusals and limits; 1 node-oracle test.
+- `FP14.detailcraft.129`: Mitre build (`buildMitre`: planes, plates/bolts/welds/stiffeners/checks/info) and build.js cut planes → `part.endCuts`; `Built.infos`; 1 node-oracle test (13 scenarios).
+- `FP14.detailcraft.128`: Mitre connection model wiring: `addConnection`/read/param defaults/typed `bEnd`/mitre `membersOf`; reference `to_json` gains `formatVersion: 3` and the version 3/4 rules (fixes `.127` reference parity).
+- `FP14.detailcraft.127`: RC model/file wiring: Tx `addRc`/`updateRc`/`removeRc`/`saveMeshType`/`deleteMeshType`/`setRcSettings`/`addLoose`/`removeLoose`, rc phases and version 4 / formatVersion 3 on save, file read keeping cleaned `rc`.
+- `FP14.detailcraft.126`: `readRebar` over IFC (`cc_io_detail::read_rebar`): `IfcReinforcingBar` bodies that are `IfcSweptDiskSolid` / `IfcSweptDiskSolidPolygonal` (or through `IfcMappedItem` with a `CartesianTransformationOperator`), directrix curves as polylines, indexed polycurves (arc segments as their tangent-intersection vertex, the radius kept) and composite curves (polyline + trimmed circle with `SenseAgreement`), nominal or swept diameter, tag/name, `BarLength`, hosts from `IfcRelAggregates`/`IfcRelNests` (spatial containers skipped) and the skip reasons (`curve`, `trim-params`, `half-circle`, `no-shape`, `not-swept-disk`, `far`).
+- `FP14.detailcraft.125`: `rcBuild(state, t)` — the RC structure built: each element's `elementBars` and `checkElement` items with a by-id map, the loose-bar groups, the bar schedule over the structure (loose bars as an `X` element when any), the mesh sheets marked together with `meshList`, the settings and the element labels (default settings and empty lists when the state has no `rc`).
+- `FP14.detailcraft.124`: RC element checks: `checkElement` (lap size and lap length, refused set-out rules, lap-plan issues, anchorage at the supports and hook room; beams: cover, clear spacing, stirrup spacing, As,min, As,max, skin bars, tail note; columns: cover, rho limits, bar count, clear spacing, tie spacing/size/zones, crossties, base lap from a footing or the column below; slabs and walls: per-layer cover/clear/spacing, trim notes, mesh cover/edge/lap/dropped/many, replaced layers, dropped meshes, minimum steel per direction) in ACI 318-19 and EN 1992 as the code branch chooses, and `startersBelow` (a footing's starters or the spliced column below).
+- `FP14.detailcraft.122`: USD geometry (`usd_geom`: matrices, transform ops, values at a time, stage/world matrices, visibility/purpose, meshes with their primvars, built-in shapes, units/up axis), the SDF layer model (`usd_sdf`: type table and kinds, identifier/property names, paths, layer/field edits, attribute/relationship/variant specs) and the USDA text writer (`usd_usda`: values, metadata, prim and layer text).
+- `FP14.detailcraft.121`: RC element bars: `elementBars`/`panelBars` — beam layers (supports found at columns or typed, hooked/straight ends, lap runs with the lap plan, lap marks, anchors, skin bars, stirrups by zones/rules), column bars (perimeter positions, splice/hook tops, laps, ties), slab and wall mats (mesh-replaced layers, rules, openings cut with trims, edge U-bars, splice extensions), the bar collector grouping (role/bar/shape/dims/length), lap and set-out issue lists.
+- `FP14.detailcraft.123`: USD foundation (`ccusd.*` messages, limits/errors, half floats, byte reader/writer, LZ4 block+chunk wrapper, 32/64-bit integer coding).
+- `FP14.detailcraft.120`: RC element bodies (`bodyOf`: beam/column box, slab/wall panel frame with opening rectangles) and `rcAnchor` (a loose bar's middle point or the middle of an element body's top face; null for unknown references).
+- `FP14.detailcraft.119`: `cleanRc` (untrusted rc file: settings, cleaned elements with default ids and phases 1..999, loose bars with auto `Ø<d>` names and dropped count, mesh sheet types, warnings; null when empty), `errText`; `rc::loose::bar_of` public and `table_sizes` for the loose-bar table.
+- `FP14.detailcraft.118`: RC elements part 1: cleanSettings and cleanElement (beam/column/slab/wall untrusted input with set-out rules, lap plans and mesh layers), layout, stations/stationsByRule (refused rules noted), trueSpacing, pieces, codeOpts, beam/column/panel frames and aciCover; `cleanMesh`/`cleanSheetType`/`cleanMeshLayers` accept arrays as JS objects do (they refused them with a different code).
+- `FP14.detailcraft.117`: framing shop sheet — `panelPage` (A3 landscape page list: border, pieces to scale with marks, rafters as lines, dashed openings, overall dimensions, cut-list band in two columns, title block, note) and `panelsPdf` (one page per panel, titles from `names`, default "Framing panels"); the panel generators now return `{ spec, pieces, issues, … }` with the spec nested as the JS does.
+- `FP14.detailcraft.116`: erection picks (weight, centre of gravity, boxes per assembly), the supports/sequence (phases, tiers, type rank, cycle fallback) and the crane plan (radius, capacity, util, hook, travel/time, statuses, issues, summary).
+- `FP14.detailcraft.115`: framing constants (MATERIALS, TIMBER_DENSITY).
+- `FP14.detailcraft.114`: erection problems list and movie data.
+- `FP14.detailcraft.113`: RC adapter tail: roleText, looseGroups, checkText, rcProblems.
+- `FP14.detailcraft.112`: RC adapter helpers: barOf custom sizes, mergeInto, cleanMeshTypes, rcLabels, mergeSchedule, meshTable.
+- `FP14.detailcraft.111`: constructability engine: bolt wrench access, bolt spacing, fillet weld limits, torch access to all-round welds and hollow-section water/galvanising rules.
+- `FP14.detailcraft.110`: mitre discovery: defaults, bEnd on connections, mitre membersOf, findMitres/freeMitres/similarMitres.
+- `FP14.detailcraft.109`: switched DetailCraft point-in-polygon/shoelace overlaps to the shared cc_cad_geom::geom2d.
+- `FP14.detailcraft.108`: shared lencalc evaluator (cc-cad) and numtext readNum (cc-detail).
+- `FP14.detailcraft.107`: shared geometry helpers (geom2d + geom-vec) consolidated in the shared cc-cad-geom crate.
+- `FP14.detailcraft.106`: My objects object-picture engine: itemPlanBounds and plan strokes (line/circle/arc/poly with bulges).
+- `FP14.detailcraft.105`: Studio Live state-diff core: stateCore diff/apply/invert/touched/keyOf/get/idsOf/strip and canonical.
+- `FP14.detailcraft.104`: IFC file → IDS source adapter: IfcSourceFile over cc-io-ifc::IfcFile for the IDS access model and checker.
+- `FP14.detailcraft.103`: IDS problems (stable ids, found hashes, more notes, summary) and session (remembered record, run, summary, view, changed detection).
+- `FP14.detailcraft.102`: IDS checker: facetMatch for entity/attribute/property/classification/material/partOf, candidates, and checkIds with failures, spec.none/spec.prohibited, versionMismatch and counts.
+- `FP14.detailcraft.101`: IDS access model: value conversion, predefined types, property sets/quantities/bounded values, SI units, classifications, materials, partOf parents and labels over an IfcSource trait.
+- `FP14.detailcraft.100`: IFC schema tables (type codes, entities, subtypes, CONSTANTS) and IDS reader (parameters, facets, audit, facetText).
+- `FP14.detailcraft.99`: IDS foundations: XML reader, XSD regex matcher with block/category escapes, and value matching/paramText/valueText.
+- `FP14.detailcraft.98`: unit-prefs: stored on/star preferences, unitsOn/isOn/starOf, setOn/setStar/resetUnits, choices, defaultUnit and optionText.
+- `FP14.detailcraft.97`: reference pictures engine: areaclip (clip/PNG/overlay/fit), ids record (cyrb53 hash, record/ref, text store) and picture (clean/fromClip/readPictures/corners/clipboard recency).
+- `FP14.detailcraft.96`: steel stair generator: rule sets with citations, defaults/clean/solve, build (parts, holes, end cuts, treads, landings, rails, welds), cut list/CSV, tread detail and BIM element.
+- `FP14.detailcraft.95`: issuelog/history part 2: changelog/table/CSV/Markdown, historyJson/readHistoryJson, mergeHistory, fromSheetIssues.
+- `FP14.detailcraft.94`: issuelog/history part 1: nextRev, text/sheet/element prints, clean history/records, pack/unpack/compare prints, plan/add/remove issues, changesSince, records.
+- `FP14.detailcraft.93`: unit-table: the 69-unit table, conversions with exact fractions, mark lookup, parse/parseTo (ft-in, DMS, slopes), format and DXF $INSUNITS.
+- `FP14.detailcraft.92`: frame-design designTables report tables (assumptions, summary, clauses, service, governing member checks).
+- `FP14.detailcraft.91`: frame-concrete concreteTables report tables; cleanConcrete defaults for missing/null numeric fields.
+- `FP14.detailcraft.90`: app/frame plate-draw: plateGeometry, plateEdgesDeflected and plateTables for plate result views and reports.
+- `FP14.detailcraft.89`: app/frame plate-bim addPlates/floorLoadCases and fem slabsAndWalls (slabs/walls meshed into plates, cleaned and converted to a FEM model).
+- `FP14.detailcraft.88`: app/fem frame-dyn: response spectrum (modal combinations, base shear, scale modes) and time history (modal superposition and direct Newmark).
+- `FP14.detailcraft.87`: app/fem frame-push drivers: pushoverOfFrame (bordered Newton, load pattern, curve/events/hinges) and nlTimeHistoryOfFrame (Newmark + Newton, Rayleigh damping, series/drifts/residual).
+- `FP14.detailcraft.86`: app/fem frame-push core: nlSystem (hinges, releases, P-delta, gravity), newState, closest-point hinge return mapping and tangent, assemble, linSolve and fixControl.
+- `FP14.detailcraft.85`: app/fem dyn-core: spectrumFn, ccqc/combine/directional, influence/csrComb, parseGroundMotion/resample/syntheticMotion, sdofStep/modalDamping/modalHistory and Newmark integration.
+- `FP14.detailcraft.84`: app/fem bim (fromFrame, frameLoads, resolveAreaLoads) and frame-fem (modalOfFrame with effective modal masses and warnings, modeSolution mode result set).
+- `FP14.detailcraft.83`: app/fem mixed model: beam/shell/solid build with rigid links, diaphragms, springs and releases, solveStatic/reactions, subspace modal, shellResult/solidStress/beamEnds.
+- `FP14.detailcraft.82`: app/fem tet10: shapes/dMatrix, tetVolume, tetK (Stroud rule), tetM, tetStress/vonMises and faceLoad pressure.
+- `FP14.detailcraft.81`: app/fem shell: shellAxes, shellK (MITC4/DKQ bending, Taylor incompatible membrane, drilling), toLocal, shellMass, rotaryLump, shellResultants and areaLoad.
+- `FP14.detailcraft.80`: app/fem linalg: Coo/Csr with duplicate summing, IC(0) PCG (ic0/jacobi/none), cyclic Jacobi eigenproblem and dense solve.
+- `FP14.detailcraft.79`: app/fem hinge `rectBiaxial` (exact tilted-neutral-axis plastic N/My/Mz).
+- `FP14.detailcraft.78`: plate mesher (`plate-mesh.js`): meshOutline grid/transfinite/split with quality, slabPlates and wallPlates.
+- `FP14.detailcraft.77`: frame-solve `combine` wrapper (linear combination of sets, plate results and rigid-floor masters via combineShell).
 - `FP14.detailcraft.76`: frame plate/floor shell solve: prepareShell, runShellSet, combineShell, plateCentre, plateNodeResults, shell dispatch and second-order-plates warning.
 - `FP14.detailcraft.75`: frame plate shell element (plate.js): MITC4 bending/shear, incompatible-mode membrane, resultants.
 - `FP14.detailcraft.74`: app/fem hinge plasticOf/rectsMoment/gauge (0.9 SU.1056).

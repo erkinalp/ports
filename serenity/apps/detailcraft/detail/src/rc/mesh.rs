@@ -29,7 +29,7 @@ fn bad(code: &str, vars: Value) -> Value {
 }
 /// `cleanSheetType(x)` → `{ ok, type }` or `{ ok: false, code, vars }`.
 pub fn clean_sheet_type(x: &Value) -> Value {
-    if !x.is_object() {
+    if !x.is_object() && !x.is_array() {
         return bad("mesh-type", json!({}));
     }
     let mut o = Map::new();
@@ -66,7 +66,8 @@ pub fn clean_sheet_type(x: &Value) -> Value {
 }
 /// `cleanMesh(x)` → `{ ok, layer }` or `{ ok: false, code, vars }`.
 pub fn clean_mesh(x: &Value) -> Value {
-    if !x.is_object() {
+    // JS `typeof x !== 'object'`: an array is an object there, and its missing `type` is refused as mesh-type
+    if !x.is_object() && !x.is_array() {
         return bad("mesh", json!({}));
     }
     let t = clean_sheet_type(x.get("type").unwrap_or(&Value::Null));
@@ -126,7 +127,7 @@ pub fn clean_mesh(x: &Value) -> Value {
 }
 /// `cleanMeshLayers(kind, m)`: layer by layer; a layer that is not a valid mesh is dropped.
 pub fn clean_mesh_layers(kind: &str, m: &Value) -> Value {
-    if !m.is_object() {
+    if !m.is_object() && !m.is_array() {
         return json!({ "mesh": Value::Null, "dropped": [] });
     }
     let keys: &[&str] = match kind {

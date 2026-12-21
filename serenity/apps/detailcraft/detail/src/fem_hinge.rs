@@ -167,6 +167,62 @@ pub fn gauge(cap: &Plastic, n: f64, my: f64, mz: f64) -> Value {
     json!({ "mu": mu, "gy": ey / (a * mu), "gz": ez / (b * mu), "mpy": a, "mpz": b })
 }
 
+fn clip_poly(p: &[[f64; 2]], nx: f64, ny: f64, c: f64, sgn: f64) -> Vec<[f64; 2]> {
+    let f = |q: [f64; 2]| sgn * (nx * q[0] + ny * q[1] - c);
+    let mut out = Vec::new();
+    for i in 0..p.len() {
+        let a = p[i];
+        let b = p[(i + 1) % p.len()];
+        let fa = f(a);
+        let fb = f(b);
+        if fa >= 0.0 {
+            out.push(a);
+        }
+        if (fa >= 0.0) != (fb >= 0.0) {
+            let t = fa / (fa - fb);
+            out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+        }
+    }
+    out
+}
+
+fn prop(p: &[[f64; 2]]) -> (f64, f64, f64) {
+    let mut area = 0.0;
+    let mut sz = 0.0;
+    let mut sy = 0.0;
+    for i in 0..p.len() {
+        let a = p[i];
+        let b = p[(i + 1) % p.len()];
+        let cr = a[0] * b[1] - b[0] * a[1];
+        area += cr / 2.0;
+        sz += (a[0] + b[0]) * cr / 6.0;
+        sy += (a[1] + b[1]) * cr / 6.0;
+    }
+    let sg = if area > 0.0 {
+        1.0
+    } else if area < 0.0 {
+        -1.0
+    } else {
+        0.0
+    };
+    (area.abs(), sg * sz, sg * sy)
+}
+
+/// `rectBiaxial(b, h, fy, theta, c)`: exact fully plastic moment pair of a rectangle b × h for a tilted neutral
+/// axis, for checking the biaxial approximation.
+pub fn rect_biaxial(b: f64, h: f64, fy: f64, theta: f64, c: f64) -> Value {
+    let nx = theta.cos();
+    let ny = theta.sin();
+    let poly = [[-b / 2.0, -h / 2.0], [b / 2.0, -h / 2.0], [b / 2.0, h / 2.0], [-b / 2.0, h / 2.0]];
+    let up = prop(&clip_poly(&poly, nx, ny, c, 1.0));
+    let dn = prop(&clip_poly(&poly, nx, ny, c, -1.0));
+    json!({
+        "N": fy * (up.0 - dn.0),
+        "My": fy * (up.2 - dn.2),
+        "Mz": fy * (up.1 - dn.1)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -199,5 +255,26 @@ mod tests {
         let bad = plastic_of(&json!({ "shape": { "kind": "rect", "b": 0.0, "h": 600.0 } }), 28.0);
         assert!(!bad.ok);
         assert_eq!(bad.why, Some("bad-shape"));
+        // rectBiaxial oracle values from node
+        let r = rect_biaxial(300.0, 500.0, 355.0, 0.0, 0.0);
+        assert!((r["N"].as_f64().unwrap_or(0.0) - 0.0).abs() < 1e-9);
+        assert!((r["My"].as_f64().unwrap_or(0.0) - 0.0).abs() < 1e-9);
+        assert!((r["Mz"].as_f64().unwrap_or(0.0) - 3993750000.0).abs() < 1e-3);
+        let r = rect_biaxial(300.0, 500.0, 355.0, 0.0, 100.0);
+        assert!((r["N"].as_f64().unwrap_or(0.0) - -35500000.0).abs() < 1e-6);
+        assert!((r["My"].as_f64().unwrap_or(0.0) - 0.0).abs() < 1e-6);
+        assert!((r["Mz"].as_f64().unwrap_or(0.0) - 2218749999.9999995).abs() < 1e-3);
+        let r = rect_biaxial(300.0, 500.0, 355.0, 0.5, 0.0);
+        assert!((r["N"].as_f64().unwrap_or(0.0) - 0.0).abs() < 1e-6);
+        assert!((r["My"].as_f64().unwrap_or(0.0) - 4040362164.4697003).abs() < 1e-3);
+        assert!((r["Mz"].as_f64().unwrap_or(0.0) - 2890120044.8397784).abs() < 1e-3);
+        let r = rect_biaxial(300.0, 500.0, 355.0, std::f64::consts::FRAC_PI_4, 50.0);
+        assert!((r["N"].as_f64().unwrap_or(0.0) - -15061374.439273464).abs() < 1e-4);
+        assert!((r["My"].as_f64().unwrap_or(0.0) - 5325000000.0).abs() < 1e-3);
+        assert!((r["Mz"].as_f64().unwrap_or(0.0) - 1597500000.0000002).abs() < 1e-3);
+        let r = rect_biaxial(200.0, 400.0, 400.0, 0.3, -30.0);
+        assert!((r["N"].as_f64().unwrap_or(0.0) - 10048815.374765618).abs() < 1e-4);
+        assert!((r["My"].as_f64().unwrap_or(0.0) - 1319834665.001059).abs() < 1e-3);
+        assert!((r["Mz"].as_f64().unwrap_or(0.0) - 1238084443.5054526).abs() < 1e-3);
     }
 }

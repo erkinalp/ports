@@ -46,6 +46,7 @@ pub mod display;
 pub mod edit;
 pub mod font;
 pub mod geom;
+pub mod geom2d;
 pub mod geomclean;
 pub mod hatch;
 pub mod holenote;

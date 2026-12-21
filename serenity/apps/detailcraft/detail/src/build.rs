@@ -3,9 +3,10 @@
 //! problems found on the way. Nothing here is stored.
 
 use crate::connections::{
-    Bolt, Draft, Drafts, Made, PlateDraft, WHole, Weld, build_base_plate, build_end_plate, build_gusset, build_shear_tab, build_splice,
+    Bolt, Draft, Drafts, Made, PlateDraft, WHole, Weld, build_base_plate, build_end_plate, build_gusset, build_mitre, build_shear_tab,
+    build_splice,
 };
-use crate::geom::{Frame, V3, add, frame, mul, to_local, voff_for};
+use crate::geom::{Frame, V3, add, dot, frame, mul, sub, to_local, voff_for};
 use crate::i18n::{F, t, t0};
 use crate::js::{Obj, Res, or, p3v};
 use crate::jv::JStr;
@@ -60,6 +61,33 @@ impl Hole {
     }
 }
 
+/// A cut face of a member end on a mitre plane: `x` along the member = `x0 + ku*u + kv*v` (`geom.js endX`).
+#[derive(Clone, Debug)]
+pub struct Face {
+    pub x0: f64,
+    pub ku: f64,
+    pub kv: f64,
+}
+impl Face {
+    pub fn j(&self) -> Value {
+        Obj::new().set("x0", self.x0).set("ku", self.ku).set("kv", self.kv).done()
+    }
+}
+/// The cut faces of a member part's ends (`part.endCuts`); a square end is null.
+#[derive(Clone, Debug)]
+pub struct EndCuts {
+    pub start: Option<Face>,
+    pub end: Option<Face>,
+}
+impl EndCuts {
+    pub fn j(&self) -> Value {
+        Obj::new()
+            .set("start", self.start.as_ref().map_or(Value::Null, Face::j))
+            .set("end", self.end.as_ref().map_or(Value::Null, Face::j))
+            .done()
+    }
+}
+
 /// A part.
 #[derive(Clone, Debug)]
 pub struct Part {
@@ -85,6 +113,8 @@ pub struct Part {
     pub holes: Vec<Hole>,
     pub cuts: Vec<Cut>,
     pub setback: [f64; 2],
+    /// member and stair parts carry `endCuts` (null when both ends are square)
+    pub end_cuts: Option<EndCuts>,
     pub attach_to: Option<String>,
     /// plates only (`!!p.loose`)
     pub loose: Option<bool>,
@@ -125,6 +155,8 @@ pub struct Built {
     pub welds: Vec<Weld>,
     pub footings: Vec<BuiltFooting>,
     pub problems: Vec<BProblem>,
+    /// what each connection generator reports (`build` → `infos`)
+    pub infos: Vec<(String, Value)>,
 }
 impl Built {
     pub fn get(&self, id: &str) -> Option<&Part> {
@@ -156,7 +188,7 @@ pub fn build(state: &crate::store::State) -> Res<Built> {
         };
         let f = frame(m.start, m.end, m.rotation);
         let voff = voff_for(&m.position, profile.depth);
-        drafts.insert(Draft { m, profile, frame: f, voff, setback: [0.0, 0.0] });
+        drafts.insert(Draft { m, profile, frame: f, voff, setback: [0.0, 0.0], plane: [None, None] });
     }
     let mut plates: Vec<(PlateDraft, String)> = Vec::new();
     let mut world_holes: Vec<(WHole, std::sync::Arc<str>)> = Vec::new();
@@ -169,6 +201,7 @@ pub fn build(state: &crate::store::State) -> Res<Built> {
         "baseplate" => build_base_plate(c, &drafts),
         "splice" => build_splice(c, &drafts),
         "gusset" => build_gusset(c, &drafts, &conns),
+        "mitre" => build_mitre(c, &drafts),
         _ => Made { built: false, problems: vec![t0("build.err.connection")], ..Made::default() },
     });
     // room for what the connections made, at once
@@ -177,10 +210,14 @@ pub fn build(state: &crate::store::State) -> Res<Built> {
     world_holes.reserve(total(|r| r.holes.len()));
     bolts.reserve(total(|r| r.bolts.len()));
     welds.reserve(total(|r| r.welds.len()));
+    let mut out = Built::default();
     let mut spent = Vec::with_capacity(made.len());
     for (c, mut r) in conns.iter().zip(made) {
         for text in &r.problems {
             problems.push(BProblem { r#ref: Some(c.id.clone()), text: text.clone(), hard: Some(!r.built) });
+        }
+        if let Some(info) = r.info.clone() {
+            out.infos.push((c.id.clone(), info));
         }
         if !r.built {
             spent.push(r);
@@ -191,6 +228,14 @@ pub fn build(state: &crate::store::State) -> Res<Built> {
                 let i = if s.end == "start" { 0 } else { 1 };
                 if let Some(slot) = d.setback.get_mut(i) {
                     *slot = crate::js::max(*slot, s.by);
+                }
+            }
+        }
+        for pl in r.planes.drain(..) {
+            if let Some(d) = drafts.get_mut(&pl.member) {
+                let i = if pl.end == "start" { 0 } else { 1 };
+                if let Some(slot) = d.plane.get_mut(i) {
+                    *slot = Some(pl);
                 }
             }
         }
@@ -214,7 +259,6 @@ pub fn build(state: &crate::store::State) -> Res<Built> {
     }
     drop(spent);
 
-    let mut out = Built::default();
     out.parts.reserve(drafts.list.len().saturating_add(plates.len()));
     out.by_id.reserve(drafts.list.len().saturating_add(plates.len()));
     let finish = |out: &mut Built, part: Part| {
@@ -222,13 +266,45 @@ pub fn build(state: &crate::store::State) -> Res<Built> {
         out.parts.push(part);
     };
     for d in &drafts.list {
-        let (l0, a, b) = (d.frame.len, d.setback[0], d.setback[1]);
-        if l0 - a - b < 1.0 {
+        let l0 = d.frame.len;
+        let mut a = d.setback[0];
+        let mut b = l0 - d.setback[1];
+        let w2 = d.profile.width / 2.0;
+        let h2 = d.profile.depth / 2.0;
+        let box_ = [[-w2, -h2], [w2, -h2], [w2, h2], [-w2, h2]];
+        let mut faces: [Option<(f64, f64, f64)>; 2] = [None, None];
+        for (i, end) in ["start", "end"].iter().enumerate() {
+            let Some(pl) = &d.plane[i] else { continue };
+            let nx = dot(pl.n, d.frame.x);
+            if if *end == "start" { nx > -0.1 } else { nx < 0.1 } {
+                problems.push(BProblem { r#ref: Some(d.m.id.clone()), text: t0("build.err.cut-plane"), hard: Some(true) });
+                continue;
+            }
+            let c = (dot(pl.n, sub(pl.p, d.frame.o)) - d.voff * dot(pl.n, d.frame.v)) / nx;
+            let ku = -dot(pl.n, d.frame.u) / nx;
+            let kv = -dot(pl.n, d.frame.v) / nx;
+            let xs: Vec<f64> = box_.iter().map(|&[u, v]| c + ku * u + kv * v).collect();
+            if *end == "start" {
+                a = crate::js::min_of(xs);
+            } else {
+                b = crate::js::max_of(xs);
+            }
+            faces[i] = Some((c, ku, kv));
+        }
+        if b - a < 1.0 {
             problems.push(BProblem { r#ref: Some(d.m.id.clone()), text: t0("build.err.cut-to-nothing"), hard: Some(true) });
             continue;
         }
         let o = add(d.frame.o, mul(d.frame.x, a));
-        let f = Frame { o, len: l0 - a - b, ..d.frame };
+        let f = Frame { o, len: b - a, ..d.frame };
+        let end_cuts = if faces[0].is_some() || faces[1].is_some() {
+            Some(EndCuts {
+                start: faces[0].map(|(c, ku, kv)| Face { x0: c - a, ku, kv }),
+                end: faces[1].map(|(c, ku, kv)| Face { x0: c - a, ku, kv }),
+            })
+        } else {
+            None
+        };
         let m: &Mem = &d.m;
         finish(
             &mut out,
@@ -259,6 +335,7 @@ pub fn build(state: &crate::store::State) -> Res<Built> {
                     .collect(),
                 cuts: m.cuts.clone(),
                 setback: d.setback,
+                end_cuts,
                 attach_to: m.attach.clone(),
                 loose: None,
                 outline: m.outline.clone(),
@@ -296,6 +373,7 @@ pub fn build(state: &crate::store::State) -> Res<Built> {
                 holes: vec![],
                 cuts: vec![],
                 setback: [0.0, 0.0],
+                end_cuts: None,
                 attach_to: p.attach_to.clone(),
                 loose: Some(p.loose),
                 outline: p.outline.clone(),
@@ -355,6 +433,7 @@ pub fn build(state: &crate::store::State) -> Res<Built> {
                     holes: vec![],
                     cuts: vec![],
                     setback: [0.0, 0.0],
+                    end_cuts: None,
                     attach_to: q.attach_to.as_ref().map(|a| format!("{}.{}", st.id, a)),
                     loose: None,
                     outline: None,
@@ -463,10 +542,11 @@ pub fn part_json(p: &Part) -> Value {
         .set("phase", p.phase)
         .set("holes", Value::Array(p.holes.iter().map(Hole::j).collect()))
         .set("cuts", Value::Array(p.cuts.iter().map(Cut::j).collect()))
-        .set("setback", Obj::new().set("start", p.setback[0]).set("end", p.setback[1]).done())
-        .set("attachTo", p.attach_to.clone())
-        .opt("outline", p.outline.clone())
-        .set("weight", p.weight);
+        .set("setback", Obj::new().set("start", p.setback[0]).set("end", p.setback[1]).done());
+    if p.member.is_some() || p.stair.is_some() {
+        o = o.set("endCuts", p.end_cuts.as_ref().map_or(Value::Null, EndCuts::j));
+    }
+    let mut o = o.set("attachTo", p.attach_to.clone()).opt("outline", p.outline.clone()).set("weight", p.weight);
     if let Some(l) = p.loose {
         o.put("loose", l);
     }
@@ -525,10 +605,190 @@ pub fn built_json(b: &Built) -> Value {
             ),
         )
         .set("problems", Value::Array(b.problems.iter().map(BProblem::j).collect()))
+        .set("infos", Value::Object(b.infos.iter().map(|(k, v)| (k.clone(), v.clone())).collect()))
         .done()
 }
 
 /// The `Conn` views a build reads (for callers that hold a state).
 pub fn conns_of(state: &crate::store::State) -> Vec<Conn> {
     crate::state::conns(state)
+}
+
+#[cfg(test)]
+mod mitre_build_tests {
+    use super::*;
+    use crate::js::Res;
+    use crate::model::{Model, starter_state};
+    use serde_json::{Value, json};
+
+    fn norm(v: &Value) -> Value {
+        match v {
+            Value::Number(n) => match n.as_f64() {
+                Some(f) if f.is_finite() && f.fract() == 0.0 && f.abs() < 1e15 => json!(f as i64),
+                _ => v.clone(),
+            },
+            Value::Array(a) => Value::Array(a.iter().map(norm).collect()),
+            Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), norm(x))).collect()),
+            _ => v.clone(),
+        }
+    }
+    fn call(m: &mut Model, op: &str, args: &[Value]) -> Res<Option<Value>> {
+        let a = args.to_vec();
+        m.change(op, move |tx| tx.call(op, &a))
+    }
+    fn run(name: &str, m1: Value, m2: Value, a_end: &str, b_end: &str, params: Value) -> Value {
+        let mut m = Model::new(starter_state(name));
+        let a = call(&mut m, "addMember", &[m1]).ok().flatten().unwrap_or(Value::Null);
+        let b = call(&mut m, "addMember", &[m2]).ok().flatten().unwrap_or(Value::Null);
+        call(&mut m, "addConnection", &[json!({ "type": "mitre", "a": a, "aEnd": a_end, "b": b, "bEnd": b_end, "params": params })])
+            .expect("add mitre");
+        let r = build(&m.state).expect("build");
+        let mut j = built_json(&r);
+        if let Some(parts) = j.get_mut("parts").and_then(Value::as_array_mut) {
+            for p in parts.iter_mut() {
+                if let Some(o) = p.as_object_mut() {
+                    o.remove("profile");
+                }
+            }
+        }
+        if let Some(o) = j.as_object_mut() {
+            o.insert("infos".into(), Value::Array(r.infos.iter().map(|(k, v)| json!([k, v])).collect()));
+        }
+        j
+    }
+
+    #[test]
+    fn mitre_build_oracle() {
+        // oracle: node on app/build.js over models built with app/model.js (mitre corner, plate, option, error cases)
+        let o: Value = serde_json::from_str(include_str!("../tests/data/mitre_build_oracle.json")).unwrap_or(Value::Null);
+        let beam = |prof: &str, start: Value, end: Value| json!({ "type": "beam", "profile": prof, "start": start, "end": end });
+        let s0 = json!([0, 0, 0]);
+        let s4 = json!([4000, 0, 0]);
+        let cases: Vec<(&str, &str, Value, Value, &str, &str, Value)> = vec![
+            (
+                "corner90",
+                "C90",
+                beam("W12x50", s0.clone(), s4.clone()),
+                beam("W12x50", s4.clone(), json!([4000, 3000, 0])),
+                "end",
+                "start",
+                json!({ "plates": 0 }),
+            ),
+            (
+                "corner90p",
+                "C90P",
+                beam("W12x50", s0.clone(), s4.clone()),
+                beam("W12x50", s4.clone(), json!([4000, 3000, 0])),
+                "end",
+                "start",
+                json!({}),
+            ),
+            (
+                "vertical90",
+                "V90",
+                beam("W12x50", s0.clone(), s4.clone()),
+                beam("W12x50", s4.clone(), json!([4000, 0, 3000])),
+                "end",
+                "start",
+                json!({}),
+            ),
+            (
+                "vertical90opts",
+                "V90O",
+                beam("W12x50", s0.clone(), s4.clone()),
+                beam("W14x22", s4.clone(), json!([4000, 0, 3000])),
+                "end",
+                "start",
+                json!({ "mGap": 10, "tp": 16, "stiffs": 1, "outRow": 1, "extOuter": 80, "extInner": 20, "mPitch": 100, "boltD": 20, "hole": 22, "rows": 3, "weld": 6 }),
+            ),
+            (
+                "vertical90stiff",
+                "V90S",
+                beam("W16x26", s0.clone(), s4.clone()),
+                beam("W16x26", s4.clone(), json!([4000, 0, 3000])),
+                "end",
+                "start",
+                json!({ "stiffs": 1, "mGauge": 60, "mWidth": 220, "rows": 2, "extOuter": 40, "extInner": 10, "weld": 8, "stiffT": 12, "stiffDist": 60 }),
+            ),
+            (
+                "angle45",
+                "A45",
+                beam("W12x50", s0.clone(), s4.clone()),
+                beam("W12x50", s4.clone(), json!([7000, 3000, 0])),
+                "end",
+                "start",
+                json!({ "plates": 0 }),
+            ),
+            (
+                "twisted",
+                "TW",
+                beam("W12x50", s0.clone(), s4.clone()),
+                beam("W12x50", s4.clone(), json!([4000, 2000, 2000])),
+                "end",
+                "start",
+                json!({ "plates": 0 }),
+            ),
+            (
+                "nonI",
+                "NI",
+                beam("W12x50", s0.clone(), s4.clone()),
+                beam("HSS4x4x1/4", s4.clone(), json!([4000, 3000, 0])),
+                "end",
+                "start",
+                json!({ "plates": 0 }),
+            ),
+            (
+                "inLine",
+                "IL",
+                beam("W12x50", s0.clone(), s4.clone()),
+                beam("W12x50", s4.clone(), json!([8000, 0, 0])),
+                "end",
+                "start",
+                json!({ "plates": 0 }),
+            ),
+            (
+                "sharp",
+                "SH",
+                beam("W12x50", s0.clone(), s4.clone()),
+                beam("W12x50", s4.clone(), json!([8000, 200, 0])),
+                "end",
+                "start",
+                json!({ "plates": 0 }),
+            ),
+            (
+                "farOffset",
+                "FO",
+                beam("W12x50", s0.clone(), s4.clone()),
+                beam("W12x50", json!([4000, 2000, 0]), json!([4000, 5000, 0])),
+                "end",
+                "start",
+                json!({ "plates": 0 }),
+            ),
+            (
+                "twisted2",
+                "TW2",
+                json!({ "type": "beam", "profile": "W12x50", "start": [0, 0, 0], "end": [4000, 0, 0], "position": "middle" }),
+                json!({ "type": "beam", "profile": "W12x50", "start": [4000, 0, 0], "end": [4000, 3000, 0], "rotation": 45, "position": "middle" }),
+                "end",
+                "start",
+                json!({ "plates": 0 }),
+            ),
+            (
+                "acute",
+                "AC",
+                beam("W12x50", s0.clone(), s4.clone()),
+                beam("W12x50", s4.clone(), json!([0, 300, 0])),
+                "end",
+                "start",
+                json!({ "plates": 0 }),
+            ),
+        ];
+        for (key, name, m1, m2, a_end, b_end, params) in cases {
+            let got = run(name, m1, m2, a_end, b_end, params);
+            let want = &o[key];
+            for field in ["parts", "bolts", "welds", "problems", "infos"] {
+                assert_eq!(norm(&got[field]), norm(&want[field]), "{key}: {field} differs\ngot {}\nwant {}", got[field], want[field]);
+            }
+        }
+    }
 }

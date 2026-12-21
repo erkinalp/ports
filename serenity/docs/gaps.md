@@ -2194,6 +2194,13 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   loads via quad area/normal, member point/udl projected vertical share → lumped t at nodes), `stories_of` (held base,
   diaphragms or free-node levels, probes at x/y/diagonal extremes, xc/yc, h), `floor_motion`, `drift_vector`, `probe_count`
   and `drift_rows`. 1 test against node oracle. Open: app/fem model assemblies, dynamics, shell, pushover.
+- **D79, frame-solve combine wrapper (FP14.detailcraft.77).** `cc_detail::frame_solve::combine(prep, list, meta)` sums
+  computed sets (`u`, `reactions`, `ends`, `applied`, `reacted`, scaled member load pieces: point `P`, dist `w1`/`w2`)
+  with their factors, keeps the caller's meta fields, and when `prep.shell` is present adds plate results, `plateU` and
+  rigid-floor `masters` through `combineShell`. 1 test against node oracle on the frame+diaphragm+plate model (combine of
+  area-load and self-weight cases at 1.2/1.6: applied x 160, z -22241.40198192, ends, master Ux 0.001496541926498379,
+  plateU[0][11], plate M 0.26858366713101084, scaled self-weight piece w1 -0.011085437160000003). Open: plate result/UI
+  panels, plate mesh/`plate-draw`, model/command integration.
 - **D78, plate/floor hybrid solve (FP14.detailcraft.76).** `cc_detail::plate_solve` ports `prepareShell` (member and
   plate elements, plate-material ν check and warp warning, support holds/springs, rigid-diaphragm master–slave map with
   support/empty warnings, idle translational dofs and rotation springs, RCM numbering, floor master unknowns, skyline
@@ -2203,8 +2210,17 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   least-squares patch plane on edges). `frame_solve::prepare`/`run_set` dispatch to the shell path, and `solveFrame`
   warns `second-order-plates` and stays first order when plates/diaphragms are present. `PlateEl` now round-trips its
   thickness in the JS-shaped JSON. 2 tests against node oracle values (frame+diaphragm+plate with area load and
-  self-weight; plate-only cantilever slab with real resultants, reactions and smoothed node values). Open: frame-solve
-  `combine`/`combineShell` wrapper, plate-mesh draw/preview and model/command/UI integration.
+  self-weight; plate-only cantilever slab with real resultants, reactions and smoothed node values). Open: plate-mesh
+  draw/preview and model/command/UI integration.
+- **D80, plate mesher (FP14.detailcraft.78).** `cc_detail::plate_mesh` ports `plate-mesh.js`: `clean_loop` (finite
+  points, duplicate/collinear cleanup, CCW), `square_turn` (detect axis-aligned grid, smallest quarter-turn), `inside`
+  even–odd, `mesh_outline` (grid mesh with lines through corners/holes/`points`, equal gap splitting to `size`, hole
+  cells excluded; transfinite four-corner mesh; ear-clipping `ear_clip` and split mesh with triangle edge midpoints,
+  centroid, k×k quads and `mesh-irregular` warning; `mesh-outline`/`mesh-holes`/`mesh-size`/`mesh-too-many` errors,
+  `MESH_LIMIT` 40000), `quality` (`maxAspect`/`minAngle`), and `slab_plates`/`wall_plates` (node finder within `tol`,
+  ID generation, plates appended to the frame JSON). 2 tests against node oracle values (rectangle, L-shape with a
+  column point, 30°-rotated rectangle, trapezoid, holed grid, split triangle, slab and wall plates). Open: `plate-draw`
+  preview and model/command/UI integration.
 - **D77, plate shell element (FP14.detailcraft.75).** `cc_detail::plate_fem` ports `plate.js`: `plate_axes` (mean plane,
   normal, axes choice, corner order, warp and area), `plate_stiffness` (Mindlin–Reissner bending, MITC4 assumed shear
   at the edge midpoints, Taylor incompatible-mode membrane condensed per element, 24×24 local and global matrices),
@@ -2215,11 +2231,368 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   the neutral axis), `plastic_of` (I strong/weak rectangles, rect; 257-point uniaxial M(N) tables, Np/Mpy0/Mpz0, strong axis
   choice) and `gauge` (yield function μ and gradients). 1 test against node oracle (I: Np 3477600, Mpy0 540739200, Mpz0
   113574000, at(100000) values; rect: Np 5040000, Mpy0 756000000, Mpz0 378000000; gauge μ 0.10412146603129821).
-  Open: rectBiaxial and the app/fem model/shell/dynamics/pushover.
+  Open: the app/fem model/shell/dynamics/pushover.
+- **D76, app/fem rectBiaxial (FP14.detailcraft.79).** `cc_detail::fem_hinge::rect_biaxial(b, h, fy, theta, c)` clips the
+  rectangle against the tilted neutral axis and returns the exact fully plastic `N`/`My`/`Mz` (polygon clipping,
+  signed first moments about z and y); 5 node-oracle cases added to the hinge test (axis-aligned, offset, 0.5 rad,
+  π/4 with offset, 0.3 rad with negative offset). Open: app/fem model/shell/dynamics/pushover.
+- **D81, app/fem linalg (FP14.detailcraft.80).** `cc_detail::fem_linalg` ports `app/fem/linalg.js`: `Coo` with
+  duplicate-summing `to_csr`, `csr_mul`, `csr_diag`, `csr_bytes`, `ic0` (IC(0) on the lower pattern with diagonal-shift
+  lifting, error past shift 10), `ic_solve`, `pcg` (ic0/jacobi/none preconditioner, options x0/factor, stops on a
+  non-positive `p·Ap`), `jacobi_eig` (cyclic Jacobi, ascending values and vectors) and `solve_dense` (partial pivoting,
+  null when singular). 1 node-oracle test: CSR ptr/col/val and bytes 140, IC(0) factors and shift 1.6384, PCG x/iter
+  (16/26/200) and bytes 244/140, eigenpairs of a 3×3, dense solve and singular. Open: fem shell/tet10/model/dynamics/pushover.
+- **D82, app/fem shell element (FP14.detailcraft.81).** `cc_detail::fem_shell` ports `app/fem/shell.js`: `shell_axes`
+  (local axes, corners in plane, warp, area), `shell_k` (MITC4 bending with assumed covariant shear, DKQ bending with
+  serendipity midside slopes, Taylor incompatible-mode membrane condensed per element, drilling penalty, global TᵀkT),
+  `to_local`, `shell_mass` (3×3 consistent mass), `rotary_lump`, `shell_resultants` (N/M/Q at xi,eta) and `area_load`.
+  1 node-oracle test: flat 1000×700 slab axes, MITC4/DKQ stiffness terms, condensation matrix, local dofs, resultants at
+  (0,0) and (0.2,-0.3), mass, rotary inertia, area load; warped quad axes, stiffness and mass. Open: fem
+  tet10/model/build/solve/modal/dynamics/pushover.
+- **D83, app/fem tet10 element (FP14.detailcraft.82).** `cc_detail::fem_tet10` ports `app/fem/tet10.js`: `shapes`
+  (quadratic tetrahedron N/dN), `d_matrix`, `tet_volume`, `tet_k` (Stroud conical-product 27-point rule), `tet_m`
+  (consistent mass), `tet_stress` (at volume coordinates), `von_mises` and `face_load` (Dunavant 6-point quadratic
+  triangle on faces 0..3). 1 node-oracle test: straight tet volume, stiffness (entry/symmetry), mass (diag/off-diag/sum),
+  stress at two points with von Mises, all face pressure vectors, shapes/D matrix and a curved midside tet. Open: fem
+  model/build/solve/modal/dynamics/pushover.
+- **D84, app/fem mixed model (FP14.detailcraft.83).** `cc_detail::fem_model` ports `app/fem/model.js`: beam mass,
+  `beam_t`/`congruent`, `guyan`, element builders (beams via `frame_solve::local_k` + `frame_model::axes_of`, shells via
+  `fem_shell`, solids via `fem_tet10`), `build` (springs, rigid links, rigid diaphragms, releases, held dofs, Coo→CSR
+  K/M), `expand_full`, `load_vector` (nodal/area/pressure/gravity), `solve_static` (prescribed values to RHS, reactions),
+  `reactions`, `modal` (LCG-seeded subspace iteration with IC(0)-PCG and Rayleigh–Ritz, mass-normalised full modes),
+  `shell_result`, `solid_stress` and `beam_ends`. 1 node-oracle test: beam K/M arrays, static u/full/F/reactions/beam
+  ends, modal omega/freq/mode shapes/iter for a non-degenerate beam, guyan/beamT/congruent; two-shell static solve,
+  resultants and modal; tet10 pressure solve, full displacements and stresses; rigid slave-held refusal. Open:
+  frame-fem/frame-dyn/frame-push/dyn-core/bim.
+- **D85, app/fem bim + frame-fem (FP14.detailcraft.84).** `cc_detail::fem_bim` ports `fromFrame` (members with end
+  releases, plates as shells with `nu = E/2G − 1`, held dofs, springs, rigid floors), `frameLoads` (node/area loads,
+  `selfWeight` gravity, `member-loads` warning, missing-case), `resolveAreaLoads` (X/Y/Z and plate-normal to `q`).
+  `cc_detail::fem_frame` ports `modalOfFrame` (no-mass / no-dofs refusals, n clamp 1..60, mode rows with hz/omega/period,
+  effective modal masses in X/Y/Z and cumulative sums, total influence mass, element mass, warnings not-converged /
+  few-modes) and `modeSolution` (mode k as result set `mode:k+1` with u, end forces, empty loads, zero reactions).
+  1 node-oracle test. `fem_model::modal` now reproduces the JS LCG's double arithmetic before `>>>0`. Open:
+  `slabsAndWalls` (needs plate-bim `addPlates`), dyn-core/frame-dyn/frame-push.
+- **D86, app/fem dyn-core (FP14.detailcraft.85).** `cc_detail::fem_dyn` ports `app/fem/dyn-core.js`: `spectrum_fn`,
+  `ccqc`, `combine` (cqc/srss/abs/tenpct), `directional`, `influence`, `reduce_vec`, `mul_csr`, `dot`, `csr_comb`,
+  `parse_ground_motion` (two/one column, PEER NPTS/DT header, header lines, all error codes, uniformity), `resample`
+  (linear with/without t, tail), `synthetic_motion`, `sdof_step`, `rayleigh_coeffs`, `modal_damping`, `modal_history`
+  and `newmark`/`newmark_with` (average acceleration, C = a0 M + a1 K, IC(0)-PCG with reused factor, per-step callback).
+  1 node-oracle test. Open: frame-dyn responseSpectrum/timeHistory (needs frame-push), frame-push, bim slabsAndWalls.
+- **D87, app/fem frame-push core (FP14.detailcraft.86).** `cc_detail::fem_push` ports the nonlinear system and element
+  response of `app/fem/frame-push.js`: `solve_local_load`, `dense`, `nl_system` (beams with hinge capacity/ends, releases,
+  P-delta tangent cache, plastic K_other from plates/solids/springs, gravity state with member-load condensation and slab
+  area/self-weight), `new_state`, `beam_response` (trial forces, gauge/hardening, closest-point Newton return mapping,
+  consistent tangent), `assemble` (internal force/tangent, next state, responses), `lin_solve` and `fix_control`.
+  1 node-oracle test: nlSystem fields/alpha/cap/ends/k0/T, yielding responses at two moderate displacements (active
+  hinge, f/dp/kap/kep, K), P-delta variant, no-shape warning. Open: `pushover_of_frame`/`nl_time_history_of_frame`,
+  gravity-state oracle.
+- **D88, app/fem frame-push drivers (FP14.detailcraft.87).** `cc_detail::fem_push::pushover_of_frame` ports the
+  displacement-controlled pushover (pattern uniform or first mode via `modalOfFrame`, control-dof bordered Newton,
+  gravity state, step halving, strength-loss stop, curve/events/hinges/peak/drifts/k0/state) and
+  `nl_time_history_of_frame` (Newmark average acceleration with Newton on the hinge system, Rayleigh damping, roof/base/
+  input series, drifts, events, residual). 1 node-oracle test on a two-column portal (10-step pushover curve/lambda/
+  hinges/drifts; 5-step nlTH roof/base/input/damping/residual). Open: frame-dyn responseSpectrum/timeHistory,
+  `slabsAndWalls`.
+- **D89, app/fem frame-dyn (FP14.detailcraft.88).** `cc_detail::fem_frame_dyn` ports `app/fem/frame-dyn.js`: modal setup
+  (reduced modes, participation, ends, drifts, total mass), `combine_arrays`, `response_spectrum` (spectrum rows, per-
+  direction base shear matrix, scale none/factor/target, combined displacement/drifts/ends/base shear, warnings and
+  refusals) and `time_history` (modal exact SDOF or direct Newmark/Rayleigh, series, peaks, drifts with times/nodes,
+  ends max/min, damping, modes/cum, warnings). 1 node-oracle test on a two-column portal (response spectrum invariants/
+  base shear/disp/ends/drifts, refusals; 5-step modal and direct time histories). Open: `slabsAndWalls`, DYN/UI wiring.
+- **D90, app/frame plate-bim + slabsAndWalls (FP14.detailcraft.89).** `cc_detail::plate_bim` ports
+  `app/frame/plate-bim.js`: `add_plates` (concrete material default, slab/wall mesh through `plate_mesh`, unique ids,
+  `from` tagging, rollback on errors and `MESH_LIMIT`, warnings and quality) and `floor_load_cases` (floor pressure to
+  area loads on `slab-*` plates). `cc_detail::fem_bim::slabs_and_walls` runs addPlates → `clean_frame` → `from_frame`.
+  1 node-oracle test. All modules of `app/fem/` are now ported. Open: plate result/UI panels and `plate-draw`.
+- **D91, app/frame plate-draw (FP14.detailcraft.90).** `cc_detail::plate_draw` ports `app/frame/plate-draw.js`:
+  `plate_geometry` (plate triangles and colours for Mx/My/Mxy/W, smoothed node results, outline lines, grouped
+  max/min labels), `plate_edges_deflected` and `plate_tables` (per-element report rows and the two tables). 1 node-oracle
+  test. Open: plate result/UI panel wiring.
+- **D92, app/frame concreteTables (FP14.detailcraft.91).** `cc_detail::frame_concrete::concrete_tables` ports the
+  report tables of `frame-concrete.js` (RC assumptions, summary, slender, clauses, slab, seismic, forces, ASCE clause and
+  drift) with deterministic `tr(key, params)`. 1 node-oracle test on synthetic results. Also fixed `clean_concrete`
+  treating missing/null numeric fields as 0 instead of the JS defaults (SDS etc.). Open: concrete panel/UI wiring.
+- **D93, app/frame designTables (FP14.detailcraft.92).** `cc_detail::frame_design::design_tables` ports
+  `designTables(result, t)` of `frame-design.js`: assumptions, summary, clauses, service deflections and per-member
+  governing check rows with the demand/capacity formatter. 1 node-oracle test on synthetic results. Open: DesignChecks
+  UI wiring.
+- **D94, units table (FP14.detailcraft.93).** `cc_detail::unit_table` ports `unit-table.js` with the table kept as
+  `unit_table.json` generated from the JS `UNITS`: conversion/exact factors, marks and case rules, `read_number` mixed
+  fractions, `parse`/`parse_to` (ft-in, DMS, slope, bare-unit, error codes), `format` (ft-in, DMS, H:V, rise:run, marks),
+  `unit_name`, `by_insunits`/`insunits_of` and angle/slope helpers. 1 node-oracle test. `unit-prefs.js` core landed in FP14.detailcraft.98 (`unit_prefs`). Open: `unit-settings.js`, DOM `fillSelect`/`limitSelect`/change events and UI wiring.
+- **D95, issuelog/history.js part 1 (FP14.detailcraft.94).** `cc_detail::issue_history` ports the shared history core:
+  `next_rev` (letters + numbered), `text_print` (FNV-1a UTF-16 base36), `sheet_print`/`element_print`, cleaning,
+  prints packing/unpacking/comparison, issue planning/addition/removal, `changes_since`, record references/put/drop/
+  filtering. 1 node-oracle test. Landed in FP14.detailcraft.95: `changelog`, `changelog_table`, `changelog_csv`, `changelog_markdown`,
+  `history_json`, `read_history_json`, `merge_history`, `from_sheet_issues` (1 node-oracle test). Open: issuelog panel/host.
+- **D97, steel stair generator (FP14.detailcraft.96).** `cc_detail::steelstair` ports `steelstair/steelstair.js` with the
+  rules kept as `steelstair_rules.json` (citations and checked levels): `rule`, `defaults`, `clean`, `solve`, `build`
+  (parts, holes, end-cut planes, treads, landings, posts/base plates, rails/balusters, welds, steps, stats, problems),
+  `cut_list`/`cut_list_csv`, `tread_detail` and `bim_element`. 1 node-oracle test modelled on the JS test suite. Open:
+  host wiring into DetailCraft's stair/build commands.
+- **D98, reference pictures engine (FP14.detailcraft.97).** `cc_detail::areaclip` ports `areaclip.js` (PNG header size,
+  clean/make clip, sameImage, sizeMm, ellipse/box, overlayPixels, pixelsFor, fitTwoPoints, turnedSize);
+  `cc_detail::ids_record` ports `ids/record.js` (cyrb53 idsHash, clean record/ref, idsTextStore) and
+  `cc_detail::picture` ports `picture.js` (cleanPicture, pictureFromClip, readPictures, size/corners, clipTime,
+  areaClipNewer). 3 node-oracle tests. Open: reference-picture UI/properties wiring.
+- **D100, IDS checker foundations (FP14.detailcraft.99).** `cc_detail::ids_xml` ports `ids/xml.js`; `cc_detail::ids_xsd_regex`
+  ports `ids/xsd-regex.js` with an internal anchored matcher (no regex crate on this host; Unicode category classification
+  covers the main ranges, block escapes use the full table); `cc_detail::ids_values` ports `ids/values.js`. 3 node-oracle
+  tests. Open: `ifc/schema.js` + `ids/ids.js`, `ids/access.js` + `ids/check.js`, `problems`/`session`, UI wiring.
+- **D101, IFC schema tables + IDS reader (FP14.detailcraft.100).** `cc_detail::ifc_schema` ports `ifc/schema.js` with the
+  generated IFC2X3/IFC4/IFC4X3 tables kept as `ifc_schema.json` (CRC-32 type codes, entities/attributes/derived, subtypes,
+  selects, real types, pretty, CONSTANTS); `cc_detail::ids_ids` ports `ids/ids.js` (`readParam`, `readIds`, audit,
+  `facetText`). 2 node-oracle tests. Open: `ids/access.js` + `ids/check.js`, `ids/problems.js`/`session.js`, UI wiring.
+- **D102, IDS access model (FP14.detailcraft.101).** `cc_detail::ids_access` ports `ids/access.js` (`Model` over an
+  `IfcSource` trait: type/predefined, property sets and quantities, units → SI, classifications, materials, partOf
+  parents, labels). 1 node-oracle test over a fake IFC file. Open: adapter from `cc-io-ifc::IfcFile` to `IfcSource`,
+  `ids/check.js`, `problems`/`session`, UI wiring.
+- **D103, IDS checker (FP14.detailcraft.102).** `cc_detail::ids_check` ports `ids/check.js`: `facet_match` for all six
+  facets, `candidates`, `check_ids` with the specification result shape (failures, `more`, `spec.none`,
+  `spec.prohibited`, `versionMismatch`, counts). 1 node-oracle test (9 specifications over a fake IFC file). Open:
+  `ids/problems.js` + `ids/session.js`, the `IfcFile` → `IfcSource` adapter, UI wiring.
+- **D104, IDS problems + session (FP14.detailcraft.103).** `cc_detail::ids_problems` ports `ids/problems.js` (stable
+  problem ids, found hashes, more notes, summary) and `cc_detail::ids_session` ports `ids/session.js` (`IdsSession`:
+  use/load/clear, run with an IfcSource provider and ifcError, summary, view). 1 node-oracle test. Open: the
+  `IfcFile` → `IfcSource` adapter and the IDS dialog/Problems-source wiring.
+- **D105, IFC file → IDS source adapter (FP14.detailcraft.104).** `cc_io_detail::ids_source::IfcSourceFile` views
+  `cc-io-ifc::IfcFile` through `cc_detail::ids_access::IfcSource` (no lock change: io-detail already depends on both).
+  Tested on a real STEP file through the access model and `checkIds`. Open: IDS dialog / Problems-source UI wiring.
+- **D106, Studio Live state-diff core (FP14.detailcraft.105).** `cc_detail::live_state` ports `live-state.js` `stateCore`
+  (diff/apply/invert/touched/keyOf/get/idsOf/strip) and `canonical`. 1 node-oracle test. Open: `messages(c, say)` and the
+  Studio Live adapters (live.js follow/presence/session) and their UI.
+- **D107, My objects reference picture engine (FP14.detailcraft.106).** `cc_detail::object_picture` ports `object-picture.js`
+  `itemPlanBounds` and `strokes` (lines/circles/arcs/polys with bulges). 1 node-oracle test. Open: `objectPicture`
+  (canvas), keep-store (IndexedDB) and the My objects panel wiring.
+- **D108, shared geometry helpers (FP14.detailcraft.107, shared change).** `cc_cad_geom::geom2d` now carries the
+  `geom2d.js` + `geom-vec.js` helpers (pointInPolygon/Ring, signedArea/ringArea, 2D/3D vector functions, affineMul) as one
+  shared module instead of per-app copies. 1 node-oracle test. Open: switching DetailCraft callers to the shared module
+  where they overlap.
+- **D109, number boxes over typed lengths (FP14.detailcraft.108, shared change).** `cc_cad::lencalc` carries the shared
+  `lencalc.js` evaluator (length marks, unit algebra, functions, names, errors) and `cc_detail::numtext` ports
+  `numtext.js` (`readNum`, `one`). 2 node-oracle tests. Open: DetailCraft panel number boxes and their `calc.err.*`
+  wording (catalog fallback policy applies).
+- **D110, DetailCraft switched to shared geom2d (FP14.detailcraft.109, shared change).** `clash::in_poly`,
+  `drawings::in_poly`, `plate_shape::in_polygon` → `cc_cad_geom::geom2d::point_in_ring`; `sections::shoelace` →
+  `ring_area`. `lasso_core::point_in_poly` (Pt) and `plate_shape::loop_area` (arc-correct) stay as they are.
+- **D111, mitre joints discovery (FP14.detailcraft.110).** Mitre defaults, `bEnd` on connections, mitre `membersOf`, and
+  `find_mitres`/`free_mitres`/`similar_mitres` in `cc_detail::connections`. 1 node-oracle test. Open: `buildMitre`, the
+  build.js plane cuts (`endCuts` on parts), `mitre-preview.js` and the mitre dialog.
+- **D112, constructability engine (FP14.detailcraft.111).** `cc_detail::constructability` ports `constructability.js`
+  rules (access, bolts, weld, weldaccess, water) over `clash::solids`/`depth_in` (now public). 1 node-oracle test.
+  Open: the reference's per-connection cache (performance only), `Weld.member` for built-up member welds, and the
+  outlined shaped-plate branch of `solids` (a pre-existing clash gap).
+- **D113, RC adapter helpers (FP14.detailcraft.112).** `cc_detail::rc_detail` ports the `rc-detail.js` helpers that do not
+  need `rc/elements.js` (`barOf`, `mergeInto`, `cleanMeshTypes`, `rcLabels`, `mergeSchedule`, `meshTable`). 1
+  node-oracle test. Open: `rc/elements.js`, `cleanRc`/`rcBuild`/`roleText`/`looseGroups`/`checkText`/`rcProblems`/`rcAnchor`,
+  readRebar IFC, schedule/IFC wiring.
+- **D114, RC adapter tail (FP14.detailcraft.113).** `rc_detail` now also carries `role_text`, `loose_groups`, `check_text`,
+  `rc_problems`. 1 node-oracle test. Open: `rc/elements.js`, `cleanRc`/`rcBuild`/`rcAnchor`, readRebar IFC, schedule/IFC.
+- **D115, erection problems/movie data (FP14.detailcraft.114).** `cc_detail::erection` now has `erection_problems` and
+  `movie_data`. 1 node-oracle test. Open: `picks`/`sequence`/`plan` and the erection UI panels.
+- **D116, framing constants (FP14.detailcraft.115).** `framing::materials`/`timber_density`. 1 test. Open: `panelPage`
+  (A3 portrait/landscape shop-sheet page items, oracle captured), `panelsPdf`, framing UI.
+- **D117, erection picks/sequence/plan (FP14.detailcraft.116).** `cc_detail::erection` gains `picks` (assemblies by
+  `asmOf` with their part boxes, weight and weight-weighted cg), the dependency sets (`supports`: endplate/sheartab wait
+  for the column, gusset for its support, splice/mitre for the lower or first named end), `sequence` (phases, storey
+  tier, type rank, cg, id ordering; a pick waits for its supports, a support loop falls back to the lowest) and `plan`
+  (only cranes with a chart, the farther chart row, `deductKg`, hook height, straight lift and carry time, free/finish
+  with ready times, statuses out/over/high/hook/ok, `erect.loose` and `erect.*` issues, the phase/order `early` flag,
+  summary with heaviest/tightest and the assumptions). 1 node-oracle test (whole plans equal against the JS module for
+  a 6-member model: default two-crane, stressed small-crane, low-hook and no-crane setups; fixture
+  `apps/detailcraft/detail/tests/data/erection_plan_oracle.json`). Open: the erection UI panels and the command wiring.
+- **D118, framing shop sheets (FP14.detailcraft.117).** `cc_detail::framing::panel_page` builds the A3 landscape
+  display list of one panel's shop sheet (border; piece rects with plate/small-piece texts at the JS thresholds; roof
+  rafters as full-width lines; wall openings dashed from the plate base; overall width/height dimension lines and
+  texts; title or the `sheet` word; cut list in two columns (8 rows each) with the `kinds` words; the title-block
+  foot `project   Scale 1:N   pieces   date` and the note; `words` overrides) and `panels_pdf` writes one page per
+  panel (titles from `names`, PDF title `o.title` or "Framing panels") through `pdf::to_pdf`. The `wall_panel`,
+  `floor_panel` and `roof_panel` results now nest their `spec` (`{ spec, pieces, issues, width, height, summary }`)
+  as the JS does — the earlier Rust slices flattened the spec keys, which made `panel_page`'s `panel.spec.kind`
+  lookup read null (a fixed bug; `panel_svg`/`place_panel` already read `spec`). 1 node-oracle test on the fixture
+  `apps/detailcraft/detail/tests/data/framing_page_oracle.json`: the default wall page (43 items, title block "P   Scale
+  1:12   13 pieces   2026-01-02"), the LGS wall with an opening and custom words (85 items), the floor page and the
+  roof page (30 items), the page content streams equal to pdf.js's `contentStream`, and the PDFs' header, title, page
+  count and inflated streams (the compressed bytes differ from Node's zlib and are not compared). Open: the framing
+  panel UI and the command wiring.
 - **Not started.** All feature slices of the plan (connection templates, shaped plates and cutting DXF, tapered built-up beam, unit table/prefs, reinforced concrete, frame
   analysis, design and joint checks, foundation checks, constructability, mitres, steel stair, framing panels,
   erection movie, supplier stock, reference pictures, IDS, issues and revisions, follow in live, my objects, split
   view, USD, workspace/shell, undo hook/report, shared live/classroom/presence).
+- **D119, RC elements part 1 (FP14.detailcraft.118).** `cc_detail::rc::elements` ports `rc/elements.js` up to the bar
+  placing helpers: `KINDS`, `settings_defaults`, `defaults`, `clean_settings`, `clean_element` (the untrusted records of
+  beams, columns, slabs and walls: positions/shape refusals, sizes, covers, bar specs with n/nw/nd and custom Ø bars,
+  stirrup/tie zones with hook 90/135, end hooks, supports, laps, openings with fit refusals, slab/wall mesh layers and
+  dropped entries, 0.14 set-out rules through `cleanRule`, and non-default lap plans kept), `layout`, `spread`,
+  `stations` and `stationsByRule` (a refused rule falls back to the typed spacing and is noted in the issues list),
+  `true_spacing`, `pieces`, `code_opts`, `beam_frame`, `column_frame`, `panel_frame` (slab and wall frames with their
+  opening rectangles) and `aci_cover`. `rc::setout::rule_value` exposes a cleaned rule as JSON. `rc::mesh` clean
+  guards now accept arrays as JS `typeof === 'object'` does (an array layer is refused with `mesh-type`, as the JS
+  does, not `mesh`). 1 node-oracle test on `apps/detailcraft/detail/tests/data/rc_elements_oracle.json` (settings,
+  four cleaned elements, the imported beam, 16 refusals, layout, stations plain/short/exact/ruled/short-rule/refused,
+  trueSpacing, pieces, codeOpts, the four frames, aciCover). Open: `elementBars`, `panelBars`, `bodyOf`,
+  `checkElement`, `startersBelow`, `cleanRc`/`rcBuild`/`rcAnchor`, readRebar IFC, schedule/IFC wiring.
+- **D120, cleanRc (FP14.detailcraft.119).** `cc_detail::rc_detail::clean_rc` (and `clean_rc_uid` with the caller's id
+  function) ports the file's `rc` cleaning: settings via `cleanSettings`, mesh sheet types via `cleanMeshTypes`,
+  elements through `cleanElement` with `uid(e.id, 'r')` and phase 1..999 (invalid element → refusal words through
+  `err_text`), loose bars through `cleanLoose(b, BARS)` with `uid(b.id, 'x')`, an auto `Ø<d>` bar name when no table
+  size matched and a dropped count; warnings (refusals and `rc.warn.loose-dropped`); null when the file keeps nothing
+  (no elements, no loose, no settings, no mesh types). `rc::loose::bar_of` is public and `table_sizes()` gives the
+  table's sizes for `cleanLoose`. 1 node-oracle test on `apps/detailcraft/detail/tests/data/clean_rc_oracle.json`
+  (two refusals, five elements with phases 2/0/1000, loose bars with a custom diameter and a duplicate default id, four
+  mesh types; the warnings equal the catalog's words; null, empty and only-settings files). Open: `rcBuild`/`rcAnchor`
+  (need `elementBars`/`checkElement`), readRebar IFC, schedule/IFC wiring.
+- **D122, USD foundation (FP14.detailcraft.123).** `cc_detail::usd_codec` ports the cc-usd shared foundation: the
+  45-key `ccusd.*` message table with `msg` `{name}` fills (`{{`/`}}` literals, missing/null fills kept, unknown keys
+  echoed), `UsdError` with `damaged`/`unsupported`/`too_big` wrappers, `LIMITS`/`limitsOf`, half-float conversion
+  (V8 Float32 round-to-nearest-even, subnormals, NaN payload), `ByteReader` (checked u8/i8/u16/i16/u32/i32/f32/f64/u64/i64/
+  word/bytes/seek/count with safe-integer u64/i64 and `damaged`/`too_big` refusals), `ByteWriter` (grow, seek, align,
+  result), LZ4 block decompress/compress (4-byte hash greedy matcher, last-12/last-5 rules) with the chunk wrapper
+  (single-block flag, chunk lengths, 0x7e000000 chunk size) and the integer coding (`encodeInts`/`decodeInts` 32- and
+  64-bit: most-common delta with larger tie break, 2-bit codes, small/medium/large widths). 3 tests against node oracle
+  values (exact compressed bytes for the test inputs and the 600-byte sequence, reader/writer hex, half values,
+  message strings, integer pack hex and decode, damaged/invalid refusals). Open: `.usda`/`.usdc` readers and writers,
+  `.usdz`, stage/scene/build, IFC and ModelCraft export, USD panel wiring.
+- **D123, USD geometry, SDF layer model and USDA writer (FP14.detailcraft.122).** `cc_detail::usd_geom` ports `usd/geom.js`
+  (matrix mul/invert, transform points, translate/scale/rotate/quat, `valueAt` time samples including default/null
+  handling, local/world/stage matrices, visibility and purpose, primvars, `meshOf` with indices/holes/orientation and
+  subdivision, built-in shapes, units and up axis to metres Z up); `usd_sdf` ports `usd/sdf.js` (the type table with
+  kinds/roles/type info, identifiers and property names, path parsing/joining/children/parents/absolute paths, layers
+  and specs, field get/set, attributes, relationships, variant sets, list ops); `usd_usda` ports `usd/usda-write.js`
+  (value and metadata text, prim blocks and the layer text). 5 node-oracle tests (matrices and values at a time, the
+  stage/mesh/shape reading, the SDF types/paths/layer edits, USDA values and layer text on
+  `apps/detailcraft/detail/tests/data/usda_write_oracle.json`). The stood-down agent's WIP was finished here: the
+  `truthy` call fix, the `usd_usda` compile errors (field lookup, specifier type, oracle path), `pub mod usd_usda`, and
+  the test comparisons normalised (whole floats against oracle integers; two `valueAt` null-time expectations corrected
+  to the JS result `prop.value`). Open: the USD readers and stage/scene/build/mcp modules, the USD UI.
+- **D124, RC element checks (FP14.detailcraft.124).** `cc_detail::rc::elements::{check_element, starters_below}` port
+  `checkElement` and `startersBelow`: laps (`lap-size` for bars over 36 mm, the lap length check), refused set-out rules
+  (`setout-*` with the zone/role vars), lap-plan issues, anchorage per support (`anchor`, `anchor-hook`,
+  `anchor-unknown`, `hook-room`); beams (cover per code, clear spacing, stirrup spacing by rule or typed, As,min,
+  As,max under EC2, skin bars over 900 mm, tail note); columns (cover, rho limits, bar count, clear spacing, tie
+  spacing by rule, tie size, end zones, crossties over 150 mm, the base lap from `startersBelow` or the
+  `lap-base-none` note); slabs and walls (per-layer cover/clear/spacing under ACI 318-19 and EN 1992, trim notes, mesh
+  layer cover/edge/lap/dropped/many, replaced layers, invalid meshes, minimum steel per direction with meshes counted
+  by their wires, the one-face `layers` note, the edge note). `Ctx` gains `footings`. 1 node-oracle test on
+  `apps/detailcraft/detail/tests/data/check_element_oracle.json`: the 8-element scene plus the column `c0` below `c3`
+  and the footing `f1` under `c1`, the whole check lists compared for both ACI and EC2, and the three starters results
+  (footing 600, none, column 775). Open: `rcBuild` (the model adapter over these), readRebar IFC, schedule/IFC wiring.
+- **D125, rcBuild (FP14.detailcraft.125).** `cc_detail::rc_detail::rc_build(state, t)` ports `rcBuild`: each element's
+  `elementBars` and `checkElement` into `items` and a `byId` map, the loose-bar groups, the mesh sheets marked over the
+  whole structure (`assignMarks`, `meshList`, `laids`), the bar schedule (`rcSchedule` with `roleText` role labels; the
+  loose groups as a `loose` element when any), the settings (default `cleanSettings` when the state has no `rc`) and
+  the labels (`rcLabels`). The JS `try/catch` around one element's bars has no throw path in the port. 1 node-oracle
+  test on `apps/detailcraft/detail/tests/data/rc_build_oracle.json` (column on a footing's starters, beam, slab with a
+  mesh layer and edge bars, wall, one loose bar; items/loose/schedule/mesh/settings/labels compared whole with the
+  Map-valued `byElement`/`byId`/`labels` converted in the oracle, 23 schedule rows ending in the loose `4X1`, and a
+  state without `rc`). Open: the model/file and command wiring of `rc`, readRebar IFC, RC sheets/UI.
+- **D131, USDC binary layer writer (FP14.detailcraft.131).** `cc_detail::usdc_write::write_usdc(layer)` ports `usdc-write.js`:
+  the bootstrap header (`PXR-USDC`, version 0.8.0, TOC offset), value packing through the sdf type table (inline
+  bool/u8/i32/u32/f16/f32/string/token, f32-exact doubles and i64/u64 32-bit inline, i8 matrix packets with diagonal
+  bytes, quaternions in real-last memory order, packed i8 tuples, arrays with empty/inline paths, ≥16-element int arrays
+  through `encodeInts` with the compressed flag, tokens/strings/paths/doubles/layerOffsets/variantSelection/payload/
+  timeSamples/unregistered/duration/relocates, dictionaries, every list-op kind with reference customData packed before
+  the list op), value dedupe by text, token/string/path interning, field and field-set deduplication, spec table
+  (`SPEC_TYPES` index, `bad_scene` for unknown spec or value types), the depth-first PATHS tree (negated token for
+  property elements, jumps 0/-1/-2/child offset, depth cap 4096), TOKENS (LZ4 chunk-packed bytes), STRINGS, FIELDS
+  (token indices + 8-byte reps chunk-packed), FIELDSETS, PATHS, SPECS sections, the 16-byte-named TOC and the final
+  seek/write. 1 node-oracle test on `apps/detailcraft/detail/tests/data/usdc_write_oracle.json` over two JS `sdf.js`
+  Layers — a rich layer (metadata, dictionaries, relocates, doubles, paths, variantSelection, atoms, arrays of every
+  scalar and tuple kind incl. 20-int array, matrix/quat attrs, time samples with a block, list ops of paths/strings/
+  references with customData, relationships, variant set/children) and the minimal root — comparing both layers'
+  bytes base64-exact with Node's `writeUsdc`, plus the bad spec type and bad value type refusals. Full cc-detail lib
+  suite green: 139 passed, 1 ignored. Open: `usda-read`/`usdc-read`, `stage`/`scene`/`build`/`mcp`, `ifc`/`m3d`
+  exports, `usd-detailcraft` (its earcut is `cc_m3d::earcut`), USD UI/dialog wiring.
+- **D130, USDZ packages (FP14.detailcraft.130).** `cc_detail::usdz` ports `usdz.js`: `crc32` (reflected PKZIP),
+  `is_zip`, `read_usdz` (EOCD scan in the final 64 KB + 22 bytes, central directory fields and local header offsets,
+  directory entries skipped, ZIP64/encryption/compression/mismatched size refusals as `unsupported`, entry cap via
+  `limits.zipEntries` as `too_big`, duplicates/overruns as `damaged`, root = first `.usda/.usdc/.usd` entry else
+  `missing`) and `write_usdz` (stored entries, CRC-32, data start padded to 64 bytes with extra id 0x1986, central
+  directory, EOCD; first entry must be a layer and names unique as `bad_scene`). 1 node-oracle test on
+  `apps/detailcraft/detail/tests/data/usdz_oracle.json` (CRC-32 for empty/hello/300-byte sequence; exact package bytes
+  for four entries including UTF-8 names and every padding case; read names/root/files; write refusals empty/non-layer/
+  duplicate; read refusals not-zip/short/truncated/encrypted/method/ZIP64/too-many/missing/CD range, messages included).
+  Full cc-detail lib suite green: 138 passed, 1 ignored. Open: the USDA/USDC readers and USDC writer, stage/scene/build/
+  mcp, IFC/M3D exports, USD UI.
+- **D129, mitre build and build.js cut planes (FP14.detailcraft.129).** `cc_detail::connections::build_mitre(conn, parts)` ports
+  `buildMitre`: I-shape profiles only, section center lines (offset by `voff`) must meet within 1 mm, each member
+  reaches the joint from the named end and its far end lies across, angle `eA·eB`, refusal under 15° (`conn.err.mi-sharp`)
+  and in line (`conn.err.mi-line`), squareness warning (`conn.warn.mi-twisted`), size mismatch warning, plates require both
+  webs in the joint plane (`conn.err.mi-plates-web`), `mGap`/`tp` faces and `Plane`s (`member/end/n/p`), section corner
+  cuts along `out`/`w`, mitre end plates `PL<tp>x<width>` with rotation and `attachTo`, bolt rows (pitch or spread, optional
+  `outRow`), gauge/edge/pitch/flange/plate-width/stiffener-room checks with `conn.warn.*` texts, plate welds all round
+  and web-stiffener pairs with welds, `info` `{ angle, cut, J, n, out, w }` (exact key order). `cc_detail::build`:
+  `Made.planes` applied to drafts (`plane.start`/`end`, last wins per end), member part cut faces
+  `F = { c: (n·(p-o) - voff n·v)/nx, ku: -n·u/nx, kv: -n·v/nx }`, end extents `min`/`max` over the section box and length,
+  `part.endCuts = { start, end } | null` (serialized only for member and stair parts), `build.err.cut-plane` for a plane
+  along the member and `build.err.cut-to-nothing`; `Built.infos` carries each connection's `info` and `built_json` adds
+  `infos`. 1 node-oracle test on `apps/detailcraft/detail/tests/data/mitre_build_oracle.json` (13 scenarios: 90° corner
+  plain and plates-web refusal, vertical beam/column plates+bolts+welds, option set with pitch/outRow/stiffeners/mixed
+  profiles, stiffener set, 45° angle, twisted rotation, non-I, in-line, near-line, far offset, acute 4.3°; parts, bolts,
+  welds, problems and infos compared whole; the JS oracle loads the same English catalogs as Rust). Full cc-detail lib
+  suite green: 137 passed, 1 ignored. Open: mitre preview/dialog UI, stair plane cuts (`app/stair.js` has no `planes`;
+  the steel stair generator's records carry their own), plant parts in `build.rs`.
+- **D128, mitre connection model wiring (FP14.detailcraft.128).** `cc_detail::model` `add_connection_in` gains the JS
+  `mitre` branch (both members exist by index or scan, `a !== b`, `aEnd`/`bEnd` `start`/`end` defaults, any end already
+  named by an existing mitre — either side — is `model.err.end-taken`, params spread over `MITRE_DEFAULTS`);
+  `read_core` keeps `type: "mitre"` with `a`/`aEnd`/`b`/`bEnd` and drops `a === b` connections; `members_of_s` (and the
+  reference model's copy) returns `[a, b]` for mitre. `state::param_names`/`kind_params` include the mitre kind (so
+  params are cleaned and typed-read); `read_typed::CONN_KEYS` gains `bEnd`. The reference model's `to_json` now mirrors
+  `Model::to_json` (`formatVersion: 3` always; `version: 3` on a member outline; `version: 4` on an rc element `rule`),
+  restoring the `edits_as_the_reference` parity that the `.127` `formatVersion` addition had broken. 1 node-oracle test
+  on `apps/detailcraft/detail/tests/data/mitre_model_oracle.json` (mitre add `j3` with params, taken-end/same/missing
+  refusals, `updateConnection` params, whole state and saved text; file read keeps two mitres with default cleaning —
+  `tp 99999` → 20, `plates "yes"` → 1, `grade ""` → A325, `stiffT 14` kept — and drops `a===b` and missing member with one
+  `model.warn.connections`). Full cc-detail lib suite green: 136 passed, 1 ignored. Open: `buildMitre` and the build.js
+  plane cuts (`endCuts`/`part.endCuts`), mitre preview/dialog, `agents.rs` connection-kind schema.
+- **D127, RC model/file wiring (FP14.detailcraft.127).** `cc_detail::model` ports `Model`'s RC surface: `rc_state` (default
+  settings + empty lists), `drop_rc_if_empty`, `add_rc` (cleanElement, next `r` id, phase 1..999, `rc.err.too-many` /
+  refusal words), `update_rc` (mergeInto + cleanElement, phase patched or kept, `rc.err.gone`), `remove_rc`,
+  `save_mesh_type` (cleanSheetType, same name replaces, 100 cap, `touched`), `delete_mesh_type`, `set_rc_settings`
+  (spread + cleanSettings, `touched`), `add_loose` (next `x` ids) and `remove_loose` (ids or all when absent/null).
+  Phases: `with_used_phases` and `remove_phase` count/keep `rc.elements`, `setPhaseOf` updates `rc:<id>`. `to_json`
+  writes `version: 4` when any element carries a `rule` (`usesRules`), and every save now carries `formatVersion: 3`
+  (`history/ids.js` FILE_IDS). File read keeps the cleaned `rc` with its `warnings` folded into the model warnings,
+  `touched` and the used phases. `rc_detail::clean_rc_uid` takes an `FnMut` id function and `rc_err_text(code, vars)`
+  is exposed; `err_text` wraps it. 1 node-oracle test on `apps/detailcraft/detail/tests/data/rc_model_oracle.json`
+  (two models: ids `r1`/`r2`/`x3`/`x4`/`r5`, error keys for bad mesh type name/values, gone, bad kind, bad phase; whole
+  state and saved JSON for model A (version 4, rule) and model B (version 2, rc dropped); plus a version-4 file read
+  back: 1 kept element, 1 loose bar with bar `#4`, mesh type, touched, 2 warnings, phase 2). Open: `detail.*` RC
+  commands/UI, feeding IFC loose bars into `ifc_import.rs`, RC sheets. Note: `withUsedPhases` still lacks `plant`
+  (model has no `plant` records yet).
+- **D126, IFC rebar reader (FP14.detailcraft.126).** `cc_io_detail::read_rebar::read_rebar(f, to_mm)` ports `readRebar` of
+  `rc/loose.js` over the `ifc-import.js` acc: `IfcReinforcingBar` whose body is `IfcSweptDiskSolid` or
+  `IfcSweptDiskSolidPolygonal` (directly or through `IfcMappedItem` + `IfcCartesianTransformationOperator3D`) with
+  `IfcLocalPlacement` chains, `IfcAxis2Placement3D` frames, `IfcPolyline`, `IfcIndexedPolyCurve` (line and arc
+  segments; arcs as the tangent-intersection vertex from `arcVertex`, radius kept; the polygonal `FilletRadius` wins),
+  `IfcCompositeCurve` (polylines + `IfcTrimmedCurve` of an `IfcCircle` with `SenseAgreement`), nominal diameter or
+  2×radius, tag (20 char) and name (60 char), `BarLength` as the file length, hosts from `IfcRelAggregates` /
+  `IfcRelNests` (ifc Project/Site/Building/BuildingStorey/Space hosts skipped), the hosts map by guid, and the skipped
+  reasons in first-seen order (`curve`, `trim-params`, `half-circle`, `no-shape`, `not-swept-disk`, `far`). 1 node-oracle
+  test on `apps/detailcraft/io-detail/tests/data/read_rebar_oracle.json` with a fake ifc-import acc in Node over the same
+  entities as the STEP fixture in the test (4 bars: straight with host and file length 500, indexed polycurve with an
+  arc (rc 500 from the arc, overridden by the polygonal fillet radius 20), composite hook (rc 20), mapped sweep moved
+  1 m; skipped curve/not-swept-disk/no-shape/far; the hosts map with Beam H1). Open: feeding the bars into the model in
+  `ifc_import.rs` (`rc` definitions, loose bars, regenerated count), `rc` model/file + command wiring.
+- **D121, RC bodies and anchors (FP14.detailcraft.120).** `cc_detail::rc::elements::body_of` ports `bodyOf` (the beam
+  box from its frame, the column box from its rotated frame, the slab/wall panel box with the openings in panel
+  coordinates) and `cc_detail::rc_detail::rc_anchor` ports `rcAnchor` (a loose bar's middle point; the centre of an
+  element body's top face; null for an unknown id, another reference kind, a null reference or a model without `rc`).
+  1 node-oracle test on `apps/detailcraft/detail/tests/data/body_anchor_oracle.json` (beam, 30° column, 15° slab
+  with an opening, two walls, two loose bars; 13 references). Open: `elementBars`/`panelBars`/`checkElement`/
+  `startersBelow`, `rcBuild`, readRebar IFC, schedule/IFC wiring.
+- **D122, RC element bars (FP14.detailcraft.121).** `cc_detail::rc::elements::{Ctx, element_bars}` ports `elementBars`
+  and `panelBars`: beams (supports found at the columns whose footprint holds an end, else the typed support lengths;
+  bottom/top layers with spread positions, hooks or straight ends, the top-bar and clear-spacing code options, lap
+  share and lap/stock lengths, `planRun` pieces per bar, side-by-side or lap marks, anchorages with `legShort`, skin
+  bars, stirrups by `stations` with the zone rules and their issues), columns (perimeter long-bar positions, splice or
+  hook tops, laps, ties), slabs and walls (mesh-replaced layers with `layMesh`/`assignMarks`, mat rules with fallbacks,
+  openings cut with trim bars, the splice extension, edge U-bars, `info.layers/frame/edge`), the collector that groups
+  bars by role/bar/shape/dims/length, and the lap / set-out issue lists. 1 node-oracle test on
+  `apps/detailcraft/detail/tests/data/element_bars_oracle.json`: 8 elements (two columns reused as beam supports, a
+  hooked beam, a rotated hooked column with a lap, a slab with a mesh bottom layer, edges and an opening, a two-face
+  wall with a set-out rule, opening, splice and trim bars, a one-face wall without edge bars) compared whole.
+  Open: `checkElement`/`startersBelow`, `rcBuild`, readRebar IFC, schedule/IFC wiring.
 
 - **The PRO-cad1 style in every app (FP14.96).** Under PRO-cad1 (what the SerenityOS program starts with) a DWG or
   DXF opens for editing, with the layout's title bar, ribbon, options line and view bar, from every way in: a file

@@ -1081,6 +1081,225 @@ pub fn check_frame(model: &Value, sol: &Value, design: Option<&Value>, n: usize)
     })
 }
 
+fn d_js_round(x: f64) -> f64 {
+    (x + 0.5).floor()
+}
+fn d_num_text(v: &Value) -> String {
+    match v {
+        Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                i.to_string()
+            } else {
+                let f = n.as_f64().unwrap_or(0.0);
+                if f.fract() == 0.0 && f.abs() < 1e15 { format!("{}", f as i64) } else { format!("{f}") }
+            }
+        }
+        Value::String(s) => s.clone(),
+        Value::Bool(b) => b.to_string(),
+        Value::Null => "null".to_string(),
+        other => other.to_string(),
+    }
+}
+fn d_pc(v: Option<&Value>) -> String {
+    let Some(x) = v.and_then(Value::as_f64) else { return String::new() };
+    if !x.is_finite() {
+        return String::new();
+    }
+    format!("{:.1} %", d_js_round(x * 1000.0) / 10.0)
+}
+fn fmt_f(v: f64, unit: &str) -> String {
+    if !v.is_finite() {
+        return String::new();
+    }
+    if unit == "N" {
+        format!("{:.2} kN", d_js_round(v / 10.0) / 100.0)
+    } else if unit == "N·mm" {
+        format!("{:.2} kN·m", d_js_round(v / 1e4) / 100.0)
+    } else {
+        format!("{:.3}", d_js_round(v * 1000.0) / 1000.0)
+    }
+}
+fn d_gs(v: &Value, k: &str) -> String {
+    v.get(k).map(d_num_text).unwrap_or_default()
+}
+fn d_num(v: &Value, k: &str) -> f64 {
+    v.get(k).and_then(Value::as_f64).unwrap_or(0.0)
+}
+/// `designTables(result, t)`: assumptions, summary, clauses, service deflections and per-member governing checks.
+pub fn design_tables(res: &Value, t: &dyn Fn(&str, Option<&Value>) -> String) -> Vec<Value> {
+    let t1 = |k: &str| t(k, None);
+    let mut out: Vec<Value> = Vec::new();
+    let d = res.get("design").cloned().unwrap_or(json!({}));
+    let code = d.get("code").and_then(Value::as_str).unwrap_or("");
+    let mut arows: Vec<Value> = vec![
+        json!([t1("frame.des.not-reviewed"), ""]),
+        json!([t1("frame.des.code"), res.get("edition").cloned().unwrap_or(Value::Null)]),
+        json!([t1("frame.des.grade"), format!("{}{}", d_gs(&d, "grade"), if code == "en" { " (EN 10025-2)" } else { "" })]),
+        json!([t1("frame.des.first-order"), t1("frame.des.first-order-text")]),
+        json!([
+            t1("frame.des.lengths"),
+            t(
+                "frame.des.lengths-text",
+                Some(&json!({
+                    "ky": d.get("ky").cloned().unwrap_or(json!(1)),
+                    "kz": d.get("kz").cloned().unwrap_or(json!(1)),
+                    "lb": d.get("lbRatio").cloned().unwrap_or(json!(1))
+                }))
+            )
+        ]),
+    ];
+    if let Some(m) = res.get("modulus").filter(|v| truthy(Some(v))) {
+        arows.push(json!([t1("frame.des.modulus"), t("frame.des.modulus-text", Some(m))]));
+    }
+    arows.push(json!([t1("frame.des.not-built"), t1("frame.des.not-built-text")]));
+    if code == "en" {
+        let na = d.get("na").cloned().unwrap_or(json!({}));
+        let st = na.get("steel").cloned().unwrap_or(json!({}));
+        let cb = na.get("combos").cloned().unwrap_or(json!({}));
+        let ltb = if st.get("ltbMethod").and_then(Value::as_str) == Some("rolled") {
+            format!(", {} (λ̄LT,0 {}, β {})", t1("frame.des.ltb-rolled"), d_gs(&st, "lamLT0"), d_gs(&st, "beta"))
+        } else {
+            String::new()
+        };
+        arows.push(json!([
+            t1("frame.des.na"),
+            format!(
+                "γM0 {}, γM1 {}, γM2 {}, η {}{} · γG {}, γQ {}",
+                d_gs(&st, "gammaM0"),
+                d_gs(&st, "gammaM1"),
+                d_gs(&st, "gammaM2"),
+                d_gs(&st, "eta"),
+                ltb,
+                d_gs(&cb, "gammaG"),
+                d_gs(&cb, "gammaQ")
+            )
+        ]));
+    }
+    arows.push(json!([
+        t1("frame.des.counts"),
+        t(
+            "frame.des.counts-text",
+            Some(&json!({
+                "n": res.pointer("/counts/checked").cloned().unwrap_or(json!(0)),
+                "partial": res.pointer("/counts/partial").cloned().unwrap_or(json!(0)),
+                "bad": res.pointer("/counts/failed").cloned().unwrap_or(json!(0)),
+                "skip": res.pointer("/counts/notChecked").cloned().unwrap_or(json!(0)),
+                "combos": res.get("combos").cloned().unwrap_or(json!(0))
+            }))
+        )
+    ]));
+    out.push(json!({
+        "title": t1("frame.des.title"),
+        "head": [t1("frame.rep.item"), t1("frame.rep.value")], "numeric": [], "rows": arows
+    }));
+    let members = res.get("members").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut srows: Vec<Value> = Vec::new();
+    for m in &members {
+        let status = d_gs(m, "status");
+        let gov = if status == "not-checked" {
+            t1(&format!("frame.des.why.{}", d_gs(m, "why")))
+        } else {
+            let check = m.get("check").cloned().unwrap_or(json!({}));
+            let mut g = format!("{} · {}", t1(&format!("frame.des.check.{}", d_gs(&check, "id"))), d_gs(&check, "clause"));
+            if let Some(p0) = m.get("partial").and_then(Value::as_array).and_then(|a| a.first()) {
+                g.push_str(" · ");
+                g.push_str(&t("frame.des.partial", Some(&json!({ "why": t1(&format!("frame.des.why.{}", d_num_text(p0))) }))));
+            }
+            g
+        };
+        let mut set_name = String::new();
+        if let Some(setv) = m.get("set").filter(|v| truthy(Some(v))) {
+            if !members.is_empty() {
+                let set_s = d_num_text(setv);
+                if let Some(sets) = m.get("sets").and_then(Value::as_array) {
+                    if let Some(found) = sets.iter().find(|s2| s2.get("set").map(d_num_text).as_deref() == Some(set_s.as_str())) {
+                        set_name = d_gs(found, "name");
+                    }
+                }
+            }
+        }
+        srows.push(json!([
+            m.get("id").cloned().unwrap_or(Value::Null),
+            m.get("ref").cloned().unwrap_or(Value::Null),
+            m.get("section").cloned().unwrap_or(Value::Null),
+            d_pc(m.get("util")),
+            t1(&format!("frame.des.st.{status}")),
+            gov,
+            set_name
+        ]));
+    }
+    out.push(json!({
+        "title": t1("frame.des.summary"),
+        "head": [t1("frame.rep.member"), t1("frame.rep.part"), t1("frame.rep.section"), t1("frame.des.util"), t1("frame.des.state"), t1("frame.des.governs"), t1("frame.des.set")],
+        "numeric": [3], "rows": srows
+    }));
+    let crows: Vec<Value> = res.get("clauses").and_then(Value::as_array).into_iter().flatten().map(|c| json!([c])).collect();
+    out.push(json!({ "title": t1("frame.des.clauses"), "head": [t1("frame.des.clause")], "numeric": [], "rows": crows }));
+    let with_defl: Vec<&Value> = members.iter().filter(|m| m.get("defl").is_some_and(|v| truthy(Some(v)))).collect();
+    if !with_defl.is_empty() {
+        let rows: Vec<Value> = with_defl
+            .iter()
+            .map(|m| {
+                let defl = m.get("defl").cloned().unwrap_or(json!({}));
+                let val = d_num(&defl, "value");
+                let shown = format!("{:.2} mm", d_js_round(val * 100.0) / 100.0);
+                let limit = defl.get("limit").map(d_num_text).unwrap_or_default();
+                json!([
+                    m.get("id").cloned().unwrap_or(Value::Null),
+                    shown,
+                    format!("L/{limit}"),
+                    d_pc(defl.get("ratio")),
+                    defl.get("name").cloned().unwrap_or(json!(""))
+                ])
+            })
+            .collect();
+        out.push(json!({
+            "title": t1("frame.des.service"),
+            "head": [t1("frame.rep.member"), t1("frame.des.defl"), t1("frame.des.limit"), t1("frame.des.util"), t1("frame.des.set")],
+            "numeric": [1, 2, 3], "rows": rows
+        }));
+    }
+    for m in &members {
+        if d_gs(m, "status") == "not-checked" || m.get("sets").and_then(Value::as_array).map_or(0, Vec::len) == 0 {
+            continue;
+        }
+        let set_s = m.get("set").map(d_num_text).unwrap_or_default();
+        let Some(gov) = m
+            .get("sets")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .find(|s2| s2.get("set").map(d_num_text).as_deref() == Some(set_s.as_str()))
+        else {
+            continue;
+        };
+        let mut rows: Vec<Value> = Vec::new();
+        for c in gov.get("checks").and_then(Value::as_array).into_iter().flatten() {
+            let unit = c.get("unit").and_then(Value::as_str).unwrap_or("");
+            let demand = c.get("demand").and_then(Value::as_f64).unwrap_or(0.0);
+            let capacity = c.get("capacity").and_then(Value::as_f64).unwrap_or(0.0);
+            let cap_shown =
+                if capacity == 1.0 && !c.get("unit").is_some_and(|v| truthy(Some(v))) { "1.00".to_string() } else { fmt_f(capacity, unit) };
+            rows.push(json!([
+                t1(&format!("frame.des.check.{}", d_gs(c, "id"))),
+                c.get("clause").cloned().unwrap_or(Value::Null),
+                fmt_f(demand, unit),
+                cap_shown,
+                d_pc(c.get("ratio"))
+            ]));
+        }
+        out.push(json!({
+            "title": t("frame.des.member-title", Some(&json!({
+                "id": m.get("id").cloned().unwrap_or(Value::Null),
+                "set": gov.get("name").cloned().unwrap_or(Value::Null)
+            }))),
+            "head": [t1("frame.des.check-name"), t1("frame.des.clause"), t1("frame.des.demand"), t1("frame.des.capacity"), t1("frame.des.util")],
+            "numeric": [2, 3, 4], "rows": rows
+        }));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1168,5 +1387,74 @@ mod tests {
         assert_eq!(m["lb"].as_f64(), Some(1000.0));
         assert_eq!(m["sets"].as_array().map_or(0, Vec::len), 1);
         assert_eq!(m["sets"][0]["util"].as_f64(), m["util"].as_f64());
+    }
+
+    #[test]
+    fn design_tables_oracle() {
+        // oracle: node on app/frame/frame-design.js designTables with deterministic t()
+        let res = json!({
+            "edition": "AISC 360-16", "combos": 4, "modulus": { "E": 200000, "G": 77000 },
+            "design": { "grade": "A992", "code": "asce-aisc", "ky": 1, "kz": 1, "lbRatio": 1,
+                "na": { "steel": { "gammaM0": 1, "gammaM1": 1, "gammaM2": 1.25, "eta": 1, "ltbMethod": "general", "lamLT0": 0.4, "beta": 0.75 }, "combos": { "gammaG": 1.35, "gammaQ": 1.5 } } },
+            "counts": { "checked": 2, "partial": 1, "failed": 1, "notChecked": 1 },
+            "clauses": ["AISC 360-16 F2", "AISC 360-16 H1.1"],
+            "members": [
+                { "id": "e1", "ref": "Beam", "section": "S1", "util": 0.4567, "status": "ok", "check": { "id": "flexMajor", "clause": "F2" }, "partial": [], "set": "s1",
+                  "sets": [{ "set": "s1", "name": "1.2D+1.6L", "checks": [
+                    { "id": "flexMajor", "clause": "F2", "demand": 123456789, "capacity": 234567890, "unit": "N·mm", "ratio": 0.526 },
+                    { "id": "slender", "clause": "F2", "demand": 0.5, "capacity": 1, "unit": "", "ratio": 0.5 },
+                    { "id": "count", "clause": "D2", "demand": 2, "capacity": 6, "unit": "", "ratio": 0.3333 }
+                  ] }] },
+                { "id": "e2", "ref": "Col", "section": "S2", "util": null, "status": "not-checked", "why": "role-auto", "set": null, "sets": [], "defl": { "value": 12.345, "limit": 240, "ratio": 0.0514, "name": "Live" } },
+                { "id": "e3", "ref": "Col2", "section": "S3", "util": 1.234, "status": "fail", "check": { "id": "interaction", "clause": "H1.1" }, "partial": ["few-bar"], "set": "c1",
+                  "sets": [{ "set": "c1", "name": "Combo C", "checks": [{ "id": "interaction", "clause": "H1.1", "demand": 1000, "capacity": 800, "unit": "N", "ratio": 1.25 }] }] }
+            ]
+        });
+        let t = |k: &str, p: Option<&Value>| -> String {
+            match p.and_then(Value::as_object) {
+                Some(o) => {
+                    let mut keys: Vec<&String> = o.keys().collect();
+                    keys.sort();
+                    let parts: Vec<String> =
+                        keys.iter().map(|x| format!("{x}={}", o.get(*x).map(d_num_text).unwrap_or_default())).collect();
+                    format!("{k}|{}", parts.join(","))
+                }
+                None => k.to_string(),
+            }
+        };
+        let tabs = design_tables(&res, &t);
+        assert_eq!(tabs.len(), 6);
+        assert_eq!(tabs[0]["title"], json!("frame.des.title"));
+        assert_eq!(tabs[0]["rows"][2], json!(["frame.des.grade", "A992"]));
+        assert_eq!(tabs[0]["rows"][4], json!(["frame.des.lengths", "frame.des.lengths-text|ky=1,kz=1,lb=1"]));
+        assert_eq!(tabs[0]["rows"][5], json!(["frame.des.modulus", "frame.des.modulus-text|E=200000,G=77000"]));
+        assert_eq!(tabs[0]["rows"][7], json!(["frame.des.counts", "frame.des.counts-text|bad=1,combos=4,n=2,partial=1,skip=1"]));
+        assert_eq!(tabs[1]["title"], json!("frame.des.summary"));
+        assert_eq!(
+            tabs[1]["rows"][0],
+            json!(["e1", "Beam", "S1", "45.7 %", "frame.des.st.ok", "frame.des.check.flexMajor · F2", "1.2D+1.6L"])
+        );
+        assert_eq!(tabs[1]["rows"][1], json!(["e2", "Col", "S2", "", "frame.des.st.not-checked", "frame.des.why.role-auto", ""]));
+        assert_eq!(
+            tabs[1]["rows"][2],
+            json!([
+                "e3",
+                "Col2",
+                "S3",
+                "123.4 %",
+                "frame.des.st.fail",
+                "frame.des.check.interaction · H1.1 · frame.des.partial|why=frame.des.why.few-bar",
+                "Combo C"
+            ])
+        );
+        assert_eq!(tabs[2]["title"], json!("frame.des.clauses"));
+        assert_eq!(tabs[3]["title"], json!("frame.des.service"));
+        assert_eq!(tabs[3]["rows"][0], json!(["e2", "12.35 mm", "L/240", "5.1 %", "Live"]));
+        assert_eq!(tabs[4]["title"], json!("frame.des.member-title|id=e1,set=1.2D+1.6L"));
+        assert_eq!(tabs[4]["rows"][0], json!(["frame.des.check.flexMajor", "F2", "123.46 kN·m", "234.57 kN·m", "52.6 %"]));
+        assert_eq!(tabs[4]["rows"][1], json!(["frame.des.check.slender", "F2", "0.500", "1.00", "50.0 %"]));
+        assert_eq!(tabs[4]["rows"][2], json!(["frame.des.check.count", "D2", "2.000", "6.000", "33.3 %"]));
+        assert_eq!(tabs[5]["title"], json!("frame.des.member-title|id=e3,set=Combo C"));
+        assert_eq!(tabs[5]["rows"][0], json!(["frame.des.check.interaction", "H1.1", "1.00 kN", "0.80 kN", "125.0 %"]));
     }
 }

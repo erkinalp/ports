@@ -447,7 +447,21 @@ impl Model {
     }
     /// `toJSON()` = `JSON.stringify(state, null, 1)`.
     pub fn to_json(&self) -> String {
-        stringify_indent(&self.state, 1)
+        let mut v = self.state.clone();
+        let has_outline = crate::js::arr(v.get("members")).iter().any(|m| m.get("outline").is_some_and(|o| crate::js::truthy(Some(o))));
+        if has_outline && let Some(o) = v.as_object_mut() {
+            o.insert("version".into(), json!(3));
+        }
+        let rc_elems = v.get("rc").and_then(|r| r.get("elements")).cloned().unwrap_or(json!([]));
+        if crate::js::stringify(&rc_elems).contains("\"rule\":")
+            && let Some(o) = v.as_object_mut()
+        {
+            o.insert("version".into(), json!(4));
+        }
+        if let Some(o) = v.as_object_mut() {
+            o.insert("formatVersion".into(), json!(3));
+        }
+        stringify_indent(&v, 1)
     }
     /// `load(text)` → warnings.
     pub fn load(&mut self, text: &Value) -> Res<Vec<String>> {
@@ -1643,7 +1657,7 @@ fn is_beam_end_s<S: Src<V = Value>>(c: &S) -> bool {
 fn members_of_s<S: Src<V = Value>>(c: &S) -> Vec<Option<&Value>> {
     let g = |k: &str| c.get(k);
     match c.get("type").and_then(Value::as_str) {
-        Some("splice") => vec![g("a"), g("b")],
+        Some("splice" | "mitre") => vec![g("a"), g("b")],
         Some("gusset") => vec![g("support"), g("brace")],
         _ if is_beam_end_s(c) => vec![g("beam"), g("column")],
         _ => vec![g("column")],

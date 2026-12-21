@@ -1299,6 +1299,73 @@ pub fn run_set(prep: &Value, entries: &Value) -> Value {
     }
     json!({ "u": u, "ends": ends, "reactions": reactions, "loads": mem_loads, "applied": applied, "reacted": reacted })
 }
+fn farr(v: Option<&Value>) -> Vec<f64> {
+    v.and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_f64).collect()
+}
+/// `combine(prep, list, meta)`: a result as a linear combination of computed sets (results must come from the same prep).
+pub fn combine(prep: &Value, list: &Value, meta: Option<&Value>) -> Value {
+    let nn = prep.get("nn").and_then(Value::as_u64).unwrap_or(0) as usize;
+    let m = prep.get("mem").and_then(Value::as_array).map_or(0, Vec::len);
+    let mut out = meta.cloned().unwrap_or(json!({}));
+    let mut u = vec![0.0f64; 6 * nn];
+    let mut reactions = vec![0.0f64; 6 * nn];
+    let mut ends = vec![0.0f64; 12 * m];
+    let mut loads: Vec<Vec<Value>> = vec![Vec::new(); m];
+    let mut applied = [0.0f64; 6];
+    let mut reacted = [0.0f64; 6];
+    for item in list.as_array().into_iter().flatten() {
+        let f = item.get("f").and_then(Value::as_f64).unwrap_or(0.0);
+        let r = item.get("R").cloned().unwrap_or(Value::Null);
+        let ru = farr(r.get("u"));
+        let rr = farr(r.get("reactions"));
+        let re = farr(r.get("ends"));
+        for q in 0..u.len() {
+            u[q] += f * ru.get(q).copied().unwrap_or(0.0);
+            reactions[q] += f * rr.get(q).copied().unwrap_or(0.0);
+        }
+        for q in 0..ends.len() {
+            ends[q] += f * re.get(q).copied().unwrap_or(0.0);
+        }
+        let ra = farr(r.get("applied"));
+        let rct = farr(r.get("reacted"));
+        for k in 0..6 {
+            applied[k] += f * ra.get(k).copied().unwrap_or(0.0);
+            reacted[k] += f * rct.get(k).copied().unwrap_or(0.0);
+        }
+        if let Some(rl) = r.get("loads").and_then(Value::as_array) {
+            for (k, ls) in rl.iter().enumerate() {
+                let Some(slot) = loads.get_mut(k) else { continue };
+                for pz in ls.as_array().into_iter().flatten() {
+                    let mut p = pz.clone();
+                    if let Some(o) = p.as_object_mut() {
+                        if pz.get("kind").and_then(Value::as_str) == Some("point") {
+                            let v = pz.get("P").and_then(Value::as_f64).unwrap_or(0.0) * f;
+                            o.insert("P".to_string(), json!(v));
+                        } else {
+                            let w1 = pz.get("w1").and_then(Value::as_f64).unwrap_or(0.0) * f;
+                            let w2 = pz.get("w2").and_then(Value::as_f64).unwrap_or(0.0) * f;
+                            o.insert("w1".to_string(), json!(w1));
+                            o.insert("w2".to_string(), json!(w2));
+                        }
+                    }
+                    slot.push(p);
+                }
+            }
+        }
+    }
+    if let Some(o) = out.as_object_mut() {
+        o.insert("u".to_string(), json!(u));
+        o.insert("reactions".to_string(), json!(reactions));
+        o.insert("ends".to_string(), json!(ends));
+        o.insert("loads".to_string(), json!(loads));
+        o.insert("applied".to_string(), json!(applied));
+        o.insert("reacted".to_string(), json!(reacted));
+    }
+    if prep.get("shell").is_some_and(|s| !s.is_null()) {
+        crate::plate_solve::combine_shell(prep, list, &mut out);
+    }
+    out
+}
 /// `solveFrame` for one case (frame-only): prepare + runSet. Combined sets and second order follow later.
 pub fn solve_case(model: &Value, entries: &Value) -> Value {
     let prep = prepare(model, None);
@@ -1860,5 +1927,53 @@ mod tests {
         }
         assert_eq!(prep["mem"][0]["c"]["keep"], json!([0, 1, 2, 3, 6, 7, 8, 9, 10, 11]));
         assert_eq!(prep["mem"][0]["c"]["rel"], json!([4, 5]));
+    }
+
+    #[test]
+    fn combine_oracle() {
+        let fixed = json!([true, true, true, true, true, true]);
+        let rigid = json!([false, false, false, false, false, false]);
+        let model = json!({
+            "format": "cadcraft-frame", "version": 1,
+            "nodes": [
+                {"id":"n0","x":0,"y":0,"z":0},{"id":"n1","x":3000,"y":0,"z":0},{"id":"n2","x":3000,"y":3000,"z":0},{"id":"n3","x":0,"y":3000,"z":0},
+                {"id":"n4","x":0,"y":0,"z":3000},{"id":"n5","x":3000,"y":0,"z":3000},{"id":"n6","x":3000,"y":3000,"z":3000},{"id":"n7","x":0,"y":3000,"z":3000}
+            ],
+            "materials": [{"id":"st","name":"st","E":200000,"G":77000,"rho":7850},{"id":"co","name":"co","E":30000,"G":12500,"rho":2400}],
+            "sections": [{"id":"s1","name":"s1","A":9000,"Iy":3.2e8,"Iz":2.1e7,"J":1e6}],
+            "members": [
+                {"id":"m0","i":"n0","j":"n4","section":"s1","material":"st","roll":0,"rel":{"i":rigid,"j":rigid}},
+                {"id":"m1","i":"n1","j":"n5","section":"s1","material":"st","roll":0,"rel":{"i":rigid,"j":rigid}},
+                {"id":"m2","i":"n2","j":"n6","section":"s1","material":"st","roll":0,"rel":{"i":rigid,"j":rigid}},
+                {"id":"m3","i":"n3","j":"n7","section":"s1","material":"st","roll":0,"rel":{"i":rigid,"j":rigid}}
+            ],
+            "supports": [{"node":"n0","fix":fixed},{"node":"n1","fix":fixed},{"node":"n2","fix":fixed},{"node":"n3","fix":fixed}],
+            "plates": [{"id":"p1","nodes":["n4","n5","n6","n7"],"t":150,"material":"co"}],
+            "diaphragms": [{"id":"F1","name":"Floor 1","z":3000,"nodes":["n4","n5","n6","n7"]}],
+            "cases": [
+                {"id":"c1","name":"Dead","kind":"dead","selfWeight":0,"loads":[{"type":"area","plate":"p1","dir":"Z","p":-0.002}]},
+                {"id":"c2","name":"SW","kind":"dead","selfWeight":0.01,"loads":[{"type":"node","node":"n5","F":[100,0,0,0,0,0]}]}
+            ],
+            "combos": []
+        });
+        let sol = solve_frame(&model, None, None);
+        assert_eq!(sol["ok"], json!(true), "{}", sol);
+        let prep = &sol["prep"];
+        let c1 = &sol["results"]["case:c1"];
+        let c2 = &sol["results"]["case:c2"];
+        let out = combine(prep, &json!([{ "R": c1, "f": 1.2 }, { "R": c2, "f": 1.6 }]), Some(&json!({ "id": "x" })));
+        let near = |a: f64, b: f64, t: f64| assert!((a - b).abs() <= t, "{a} vs {b}");
+        assert_eq!(out["id"], json!("x"));
+        assert_eq!(out["u"].as_array().map_or(0, Vec::len), 48);
+        near(out["applied"][0].as_f64().unwrap_or(0.0), 160.0, 1e-9);
+        near(out["applied"][2].as_f64().unwrap_or(0.0), -22241.40198192, 1e-6);
+        near(out["reactions"][0].as_f64().unwrap_or(0.0), -77.22022226852617, 1e-6);
+        near(out["ends"][0].as_f64().unwrap_or(0.0), 5488.485743860573, 1e-6);
+        near(out["ends"][6].as_f64().unwrap_or(0.0), -5455.229432380574, 1e-6);
+        near(out["masters"][0].as_f64().unwrap_or(0.0), 0.001496541926498379, 1e-12);
+        near(out["plateU"][0][11].as_f64().unwrap_or(0.0), 9.545079020859169e-7, 1e-15);
+        near(out["plates"][5].as_f64().unwrap_or(0.0), 0.26858366713101084, 1e-10);
+        near(out["loads"][0][0]["w1"].as_f64().unwrap_or(0.0), -0.011085437160000003, 1e-12);
+        assert_eq!(out["loads"][0].as_array().map_or(0, Vec::len), 1);
     }
 }
