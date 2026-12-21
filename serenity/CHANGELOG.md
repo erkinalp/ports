@@ -4,6 +4,21 @@ This repository is the Rust port of CadCraft: the same applications, the same fi
 desktop, the browser and SerenityOS. Entries below follow the milestones in `ROADMAP.md`; the reference for every
 behaviour is the CadCraft JavaScript application this port derives from.
 
+## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 166
+
+- `FP14.modelcraft.166`: **Keep-copy scheduler** (`render/keep-copy.js` `createKeeper`): `cc_m3d::keep_copy` adds `Keeper`
+  with `create_keeper(now, set_timer, clear_timer)` and `state` (on/running/queued/file/format/when/secs/pause/widened/
+  lastAt/error/writes), `subscribe`/`unsubscribe`, `start` (cleanKeep validation and writer presence), `set_when`,
+  `note_saved`, `note_changed` (pause timer at max(secs, widened) × 1000, each edit clearing and rescheduling),
+  `write_now` (also resuming after a stop), `stop(reason)`, `forget`, `timer` and `fire_timer`. One write at a time; a
+  change during a write queues exactly one more; a pause-mode write slower than the setting widens the pause; a failed
+  write turns the link off with the reason (`write failed` when the reason is empty) and clears its timer; a successful
+  write during a stop clears the error. The injected timer/clock hooks and `fire_timer` keep it headless-testable. JS-
+  oracle test `keep_copy_keeper` drives the same scripted sequence as Node (29 state snapshots, 31 listener states,
+  timer set/clear log, queued write, failure and recovery, pause widening 7 then 6, stop during write, setWhen,
+  forget, unsubscribe). Passing. Open: the page's real-clock `keeper` singleton; then the EXR writer, `pt-wgsl`,
+  USD/ACIS/IFC/3DM/raster, nodes/flow/compute/factory/plc/twin, live/XR/animation.
+
 ## 2026-12-21 — ModelCraft forward-port to 0.14.0: slice 165
 
 - `FP14.modelcraft.165`: **Render engine registry half** (`render/engines.js`): `cc_m3d::engines` adds `clean_engine_opts`
