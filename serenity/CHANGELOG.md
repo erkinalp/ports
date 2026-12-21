@@ -4295,6 +4295,8 @@ read as source and checked under Node. Task ids `FP14.bimcraft.<n>`.
   Tests: `cc_bim --lib` 229 passed (2 new).
 - **People rooms and furnishing room rows** (FP14.bimcraft.233): `cc_bim::people_model` (UNOCCUPIED, namedRooms, roomCounts) and `cc_bim::furnish_model` (guessKind, levelRooms).
   Tests: `cc_bim --lib` 231 passed (2 new).
+- **Acoustics rooms from the model** (FP14.bimcraft.234): `cc_bim::acoustics_model` (MODEL_FINISH, DEFAULT_FINISHES, furnishings, acousticsRooms with model finishes/openings/people/furniture and reverb results).
+  Tests: `cc_bim --lib` 232 passed (1 new).
 ## 2026-12-14 — CivilCraft against its 0.12.1 and 0.14.0 JavaScript
 
 - **Best-route dialog model** (`FP14.civilcraft.70`): ui_state / ui_points / ui_options / ui_run (status, summary, points,

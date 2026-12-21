@@ -29,6 +29,7 @@
 // `!(x > y)` is how the JS says "not greater, or NaN": kept as written for parity.
 #![allow(clippy::neg_cmp_op_on_partial_ord)]
 
+pub mod acoustics_model;
 pub mod api;
 pub mod appraisal;
 pub mod arch_curtain_roof_cut;
