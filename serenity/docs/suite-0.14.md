@@ -79,5 +79,18 @@ The formatting tidy after the merges is `ae8c6ab6`. In total the branch carries 
 
 ### Verification
 
-_Recording the fmt check and the per-app merged-suite test runs after the merge; the app branches' own per-slice
-Node-oracle tests are unchanged._
+- `cargo fmt --all -- --check`: clean after `ae8c6ab6`.
+- Merged-suite tests on node1 under `flock`, `CARGO_BUILD_JOBS=1 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0`,
+  `RUST_MIN_STACK=4294967296`, `CARGO_PROFILE_DEV_OPT_LEVEL=0`, one shared target directory:
+  - `cargo test -p cc-bim --lib --locked`: **260 passed, 0 failed, 0 ignored** (15.37 s; Path A and Path B combined).
+  - `cargo test -p cc-m3d --locked` (all tests, 93 test binaries): **178 passed, 0 failed**.
+  - `cargo test -p cc-civil --locked` (all tests, 84 test binaries): **275 passed, 0 failed**.
+  - `cargo test -p cc-io-civil --locked`: **58 passed, 0 failed, 2 ignored**.
+  - `cargo test -p cc-detail --lib --locked`: **139 passed, 0 failed, 1 ignored** (53.87 s).
+  - `cargo test -p cc-io-detail --locked`: **8 passed, 0 failed** (1.52 s). The first attempt hit the host's
+    toolchain instability (rustc stack SIGSEGV while compiling `cc-bim`, then `rust-lld` SIGSEGV linking the test);
+    the 8 GiB stack retry passed.
+  - `cargo test -p cc-part --lib --locked`: **204 passed, 0 failed, 0 ignored** (91.72 s).
+  - Total: **1,122 passed, 0 failed, 3 ignored**.
+- Not run: `cc-ui-egui` builds/tests (recorded pending on these machines, as on the app branches) and clippy
+  (pre-existing lint noise). The per-slice JS-oracle comparisons are the app branches' own tests and are unchanged.
