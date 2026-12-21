@@ -42,7 +42,7 @@ pub const MAX_REVISIONS: usize = 20;
 pub const DETAIL_SCALES: [f64; 4] = [2.0, 4.0, 5.0, 10.0];
 
 /// Every feature type, in `FEATURE_LABELS` order.
-pub const TYPES: [&str; 43] = [
+pub const TYPES: [&str; 45] = [
     "sketch",
     "extrude",
     "revolve",
@@ -86,6 +86,8 @@ pub const TYPES: [&str; 43] = [
     "defeature",
     "emboss",
     "gear",
+    "kerfbend",
+    "deform",
 ];
 /// `FEATURE_LABELS[type]` is truthy (a known type, or an `Object.prototype` name).
 pub fn known_type(ty: &str) -> bool {
@@ -170,6 +172,8 @@ fn base_name(ty: &str) -> &'static str {
         "defeature" => "Defeature",
         "emboss" => "Emboss",
         "gear" => "Gear",
+        "kerfbend" => "KerfBend",
+        "deform" => "Deform",
         _ => "undefined",
     }
 }
@@ -308,6 +312,8 @@ pub fn defaults(ty: &str) -> Option<Vec<(&'static str, Value)>> {
         ],
         "helix" => crate::helix::helix_default_pairs("helix"),
         "coil" => crate::helix::helix_default_pairs("coil"),
+        "kerfbend" => crate::kerfbend::kerfbend_default_pairs(),
+        "deform" => crate::deform_body::deform_default_pairs(),
         "dome" => vec![("faces", arr0()), ("height", n(3.0)), ("shape", "round".into()), ("crown", n(0.5))],
         "knurl" => vec![
             ("faces", arr0()),
@@ -550,6 +556,9 @@ pub fn depends_on(f: &Value) -> Vec<String> {
         add(&x);
     }
     for x in crate::helix::helix_deps(f) {
+        add(&x);
+    }
+    for x in crate::deform_body::deform_deps(f) {
         add(&x);
     }
     for x in crate::corner_relief::relief_deps(f) {
@@ -1365,6 +1374,12 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
             }
             "helix" | "coil" => {
                 crate::helix::read_helix(f, &mut g, &c)?;
+            }
+            "kerfbend" => {
+                crate::kerfbend::read_kerfbend(f, &mut g, &c)?;
+            }
+            "deform" => {
+                crate::deform_body::read_deform(f, &mut g, &c)?;
             }
             "shell" => {
                 need(jv::as_arr(f.get("faces")).is_some_and(|a| a.len() <= 500), "model.file.bad.its_face_list")?;

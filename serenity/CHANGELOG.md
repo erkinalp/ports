@@ -4495,6 +4495,18 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Kerf bend and deform features** (FP14.partcraft.112): new `cc_part::kerfbend` ports `kerfbend.js` — the constants,
+  `kerfbend_default_pairs`, `kerfbend_problem`, `saw_numbers` (cut depth, the per-cut closing angle, cuts, zone length,
+  radius, spacing, land, minimum radius, the `thin` warning and the `length_short` / `radius_small` / `too_many_cuts` /
+  `skin_thick` errors), `saw_centers`, `slot_layout` (rows and staggered slots, edge margins, `tooMany`), `wrap_point`,
+  `bent_triangles` (split along the zone and wrapped), `read_kerfbend` (one face, optional edge, defaults, the field
+  range and problem checks) and `uses_kerfbend`; new `cc_part::deform_body` ports `deform-body.js` — `deform_defaults`,
+  `deform_amount`, `deform_problem` (limits, amount ranges per kind, turn, fineness), `read_deform`, `deform_deps`,
+  `uses_deform`, `deform_frame`, `DeformMap` (twist / taper / bulge / stretch / bend, symmetric, the JS developer
+  errors), `deform_points`, `bend_reach`, `refine` (edge splitting at `lo` / `hi` and midpoints with parent triangles,
+  `RefineErr` with the triangle count), `auto_fineness` and `face_axis_dir`; both types join `part::TYPES` (45),
+  `base_name`, `defaults`, `depends_on` and the part reader; checked against the JS under Node by
+  `tests/asm_part_kerfbend_deform_oracle.mjs` (24 hashes); 5 tests. Open: their mesh-kernel builders.
 - **Helix and coil features** (FP14.partcraft.111): new `cc_part::helix` ports `helix.js` — the constants and defaults
   (`HELIX_TYPES` / `HELIX_BASE` / `HELIX_HANDS` / `HELIX_BY` / `HELIX_ICONS`, `helix_defaults`), `coil_ends`, the
   closed / ground end path `coil_path` (total turns, centre-line rise, `rise_at`, errors `end_pitch` / `end_turns` /

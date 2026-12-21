@@ -4065,6 +4065,28 @@ baseline is listed here.
   for both flips, misc upFlip / placeOf / angleGap, inlays, uses; gear consts incl. 10 defaults and 10 field lists,
   8 fieldsShown, 57 reads, deps 4, uses 9); 1 test; 190 cc-part tests. Open: the feature mesh / kernel builders, the
   parameter field registrations, `gear-math.js` and `gear-mesh.js`.
+- **P9.6, kerf bend and deform models, maths and readers (FP14.partcraft.112).** `cc_part::kerfbend` ports `kerfbend.js`:
+  `KERF_KINDS`, `KERF_SIZE_BY`, `MAX_CUTS` 500 / `MAX_SLOTS` 3000 / `THIN_LAND`, `kerfbend_default_pairs`,
+  `kerfbend_problem` (kind, start, bend angle, saw sizeBy / kerf / skin / radius or length, slots slotKerf / the four
+  sizes, `rows_touch` and `zone_narrow` with `kerf` = toPrecision(6)), `saw_numbers` (skin vs thickness, depth, the
+  per-cut closing angle, cuts, zone length, radius, spacing, land, minimum radius, `thin`, errors `length_short` /
+  `radius_small` / `too_many_cuts` / `skin_thick`), `saw_centers`, `slot_layout` (row centres, staggered slots clipped
+  to the margins, `tooMany`), `wrap_point`, `bent_triangles` (clip at the zone cuts, fan, wrap, to flat positions),
+  `read_kerfbend` (one face through `face_ref`, edge through `edge_ref`, `across` / `flip` only when true, the 12
+  defaults when absent, the sizeBy / range check and `kerfbend_problem`; `kerfbend.file.bad`) and `uses_kerfbend`.
+  `cc_part::deform_body` ports `deform-body.js`: `DEFORM_KINDS`, `DEFORM_DEFAULTS` / `deform_defaults`,
+  `DEFORM_MAX_TRIS` 400000, `deform_amount` (`DEFORM_AMOUNT`), `deform_problem` (limits, order, per-kind amount
+  range with `deform.err.angle` / `factor_<kind>`, turn, fineness), `read_deform` (dir through `read_dir`, the fields
+  with `??` defaults, `deform.file.bad.values`), `uses_deform`, `deform_deps`, `deform_frame`, `DeformMap` (twist,
+  taper, bulge, stretch, bend; symmetric modes; the arc; the two developer errors), `deform_points` (flat points),
+  `bend_reach`, `refine` (edges split at `lo` / `hi` and midpoints, the `key` dedupe, the triangle splits with parent,
+  `RefineErr` with the triangle count), `auto_fineness` and `face_axis_dir`. Both join `part::TYPES` (45), `base_name`,
+  `defaults`, `depends_on` and `read_part`. Checked against the JS under Node by
+  `tests/asm_part_kerfbend_deform_oracle.mjs` (24 FNV-1a hashes: kerfbend consts, problems, saw numbers, saw centres,
+  slot layout, wrap, bent triangles, read 24 cases, deps / uses; deform consts, problems, frames, maps 10 cases,
+  map errors, points, reach, refine 3 cases + too many, fineness, face axis, read 17 cases, deps, part deps, uses);
+  5 tests; 200 cc-part tests. Open: `kerfbend-mesh.js`, `deform-mesh.js` and their kernel calls, nested point-list
+  input to `deform_points` (the flat form is ported).
 - **P9.5, helix and coil model, maths and reader (FP14.partcraft.111).** `cc_part::helix` ports `helix.js`: the
   constants (`HELIX_TYPES`, `HELIX_BASE`, `HELIX_ICONS`, `HELIX_HANDS`, `HELIX_BY`, `COIL_ENDS`, `END_GAP`,
   `GROUND_DEPTH`, `END_DEFAULTS`), `helix_defaults` / `helix_default_pairs` (the helix and coil objects in field order),
