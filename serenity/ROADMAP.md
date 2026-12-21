@@ -1252,6 +1252,12 @@ of the later releases (FP142.2) and takes typed answers as typed (FP142.16). Ver
 - 2026-12-12 FP14.97: the "Rust test version" chip is gone from the app bar and the start screen (owner's word that
 day). SP.3 (2026-12-20): the remaining wording is gone too — the Start menu and Linux menu descriptions, the desktop
 and browser window titles, NOTICE and the Cargo descriptions no longer say "Rust test version".
+- 2026-12-21 ROADMAP-SP close-out: SP.3 landed (`5010b6f7`); SP.5 cleared the yanked crates and advisories
+(`e102258a`, `c46ec674`); SP.6 made `platform::create_dir_all` follow a symlink to a folder and added its test
+(`cb39250d`, `aa6f43ea`); SP.10's documentation names `getcadcraft/ports`, `serenity/` and `tools/port/release.sh`
+(web repo); SP.12's fuzz smoke ran in the full `cargo xtask ci` on ws11a (2026-12-19); SP.18's label is recorded in
+the README (0.15.0, chosen parts). Still open: SP.2, SP.4, SP.7, SP.8, SP.9, SP.11, SP.13, SP.14, SP.15 (remaining
+small-window panels and the getrandom cross-build), SP.16 and SP.17.
 - 2026-12-11 FP14.96: the PRO-cad1 layout in every app. Under PRO-cad1 (what the SerenityOS program starts with) a
 DWG or DXF opened by any way in is opened for editing, so CadCraft always shows the layout's title bar and ribbon;
 before, an opened file or the sample was shown read-only under the old app bar and only New drawing gave the layout.
@@ -1261,9 +1267,9 @@ TakeoffCraft). 1,890 tests pass. Open items: `docs/gaps.md`, "Against 0.14.0".
 - 2026-12-11 REPO.1–REPO.11: the tree moved from `getcadcraft/cadcraft-rust` to `getcadcraft/ports`, under
 `serenity/`, with its whole history (the same commits and authors); `cadcraft-rust` is archived with a pointer. The
 crates are sorted into `studio/`, `apps/<app>/` and `lib/`; the port's build directory is `tools/port`. CI runs in
-`serenity/`: on GitHub the gate passes every step but `deny` (five advisories, four yanked crates); a Windows checkout
-works since `gcons`' `con.rs` became `constraint.rs`, and the Windows tests have not finished a run yet; on macOS two
-tests of `lib/platform` fail. The page's "Clone and run" is the flow run in a guest that day, and building the
+`serenity/`: on GitHub the gate passes every step now — `deny` is clean after SP.5 cleared the yanked crates and
+advisories (RUSTSEC-2026-0620 accepted with its reason in `deny.toml`), the macOS `lib/platform` tests pass after SP.6,
+and the fuzz smoke runs in the gate after SP.12; the Windows tests have still not finished a run (SP.7 open). The page's "Clone and run" is the flow run in a guest that day, and building the
 package from a fresh clone on a set-up machine took 287 s.
 - 2026-12-11 FP14: the 0.14.0 forward-port. CadCraft 0.14.0 was published that day; measured against 0.12.1 its
 `app/` has 108 new top-level modules and 183 changed ones, and 2,384 new catalog strings (`docs/forward-port-0.14.0.md`).

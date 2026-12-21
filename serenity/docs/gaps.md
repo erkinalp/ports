@@ -2697,8 +2697,9 @@ at 0.5; these are the slices brought forward from `detailcraft-v0.12.1` and `det
   "Your apps" line; a tile's Open opens the app on its sample (or asks for a file where the app has none), where the
   reference opens the app empty; CadCraft's tile keeps New drawing; Help is a card with the four topics folded, where
   the reference opens a dialog; What's new has one line for the build, where the reference lists each app's release
-  note. Every tile shows the workspace version (0.14.0), which is the install's version as the reference's tile title
-  says; it does not mean each app has that release's features: only CadCraft was brought forward. Open: everything of
+  note. Every tile shows the workspace version (0.15.0), which is the install's version as the reference's tile title
+  says; it does not mean each app has that release's features: the apps carry chosen parts of 0.14.0 and later
+  releases (per app, see each forward-port plan). Open: everything of
   0.14.0's hub that needs an account, the site or the desktop shell: the add-ons line and its download dialog
   (`addons-studio.js`), sign-in and the account card, cloud files, joining a live session, the windows list and undo
   across apps, offline copies, the site's news posts and "a newer version is out", Connect your AI, the machines and
