@@ -41,3 +41,43 @@ with the exact merge stack on 2026-12-19.
 
 The merge stack is therefore complete, but the seven-app UI build is not build-verified yet. The next tidy pass needs to
 split the shared UI crate (or otherwise reduce its compile-time stack demand) before the full check can close.
+
+## Second suite pass (2026-12-21)
+
+Branch `feat/fp-suite-0.14-next` continues from `5861dffd` (PR #2) on main. It adds a further round of the five
+apps' 0.14 forward-ports (ModelCraft, BimCraft Path A and Path B, CivilCraft, DetailCraft, PartCraft), the roadmap
+SP.3 wording change and the refreshed other-apps docs.
+
+### Merge stack
+
+| App | Branch merged | Merge commit |
+|---|---|---|
+| Docs refresh + SP.3 | on the suite branch | `08a08cff`, `5010b6f7` |
+| ModelCraft | `feat/fp-modelcraft-0.14` (head `c8b8f047`, `.168`) | `38942942` |
+| PartCraft | `feat/fp-partcraft-0.14` (head `8b54acc8`, `.114`) | `a7e45e09` |
+| CivilCraft | `feat/fp-civilcraft-0.14` (head `eb34ded7`, `.141`) | `18ba3e83` |
+| DetailCraft | `feat/fp-detailcraft-0.14` (head `fe506b11`, `.131`) | `1561d441` |
+| BimCraft Path A | `feat/fp-bimcraft-0.14` (head `f89d8106`, `.104`) | `c2b3cf6d` |
+| BimCraft Path B | `feat/fp-bimcraft-0.14-b` (head `40e3027f`, `.234`) | `7357ed91` |
+
+The formatting tidy after the merges is `ae8c6ab6`. In total the branch carries 320 commits since `5861dffd`:
+314 non-merge commits (311 app slices + SP.3 + the docs refresh + the fmt commit) and the 6 merge commits.
+
+### Merge resolution
+
+- `CHANGELOG.md`: union of the ModelCraft `2026-12-21` entries with the SP.3 entry (ModelCraft merge), and the
+  BimCraft heading range combined to `FP14.bimcraft.1–104, 201–234` with both Path A (`B80`–`B104`) and Path B
+  (`B201`–`B234`) bullet blocks (Path B merge).
+- `ROADMAP.md`: union of the ModelCraft / DetailCraft / BimCraft A / BimCraft B history lines.
+- `docs/gaps.md`: the BimCraft paragraph merged into one: Path A's `B80`–`B104` additions followed by Path B's
+  `B201`–`B234` entries before the shared `Open:` text.
+- `apps/bimcraft/bim/src/lib.rs`: module declarations unioned in order (`export_collada` + `fee_time`;
+  `frame_chart`, `frame_spectrum`, `furnish_model`, `guides_model`). The rest of `cc-bim` merged cleanly.
+- `docs/forward-port-bimcraft-0.14.md`: auto-merged with both Path A and Path B rows (136 rows).
+- `Cargo.lock`, `Cargo.toml`, `lib/interop` merged cleanly.
+- The other four apps' branches merged without conflicts.
+
+### Verification
+
+_Recording the fmt check and the per-app merged-suite test runs after the merge; the app branches' own per-slice
+Node-oracle tests are unchanged._
