@@ -106,6 +106,7 @@ pub mod kernel_edge;
 pub mod kernel_section;
 pub mod knurl;
 pub mod laser;
+pub mod lipgroove;
 pub mod make_rules;
 pub mod marking_menu;
 pub mod mate_read;

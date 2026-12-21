@@ -4495,6 +4495,13 @@ The plan and the measured gap are in `docs/forward-port-partcraft-0.14.md`; what
 `docs/gaps.md` ("PartCraft against 0.14.0"). Task ids `FP14.partcraft.<n>`. The strings come from PartCraft 0.14.0's
 catalog (`getcadcraft/partcraft`, tag `partcraft-v0.14.0`, Apache-2.0).
 
+- **Lip and groove** (FP14.partcraft.114): new `cc_part::lipgroove` ports `lipgroove.js` — `LIP_MODES`, `LIP_SIDES`,
+  `LIP_FITS`, `MAX_TAPER`, `MIN_WALL_LEFT`, `SIZE_KEYS`, `LIPGROOVE_BASE`, `LIPGROOVE_ICONS`, `lipgroove_defaults`,
+  `lipgroove_problem` (mode, side, sizes, gap, taper, chamfer, the lip's chamfer / tip and the groove's tip),
+  `cut_sizes`, `wall_beside` (the wall left inside / outside), `sizes_of`, `good_sizes`, `read_lipgroove` (one face
+  with the name / at checks, the sizes, mode, the six sizes copied) and `uses_lipgroove`; `lipgroove` joins
+  `part::TYPES` (47), `base_name`, `defaults` and `read_part`; checked against the JS under Node by
+  `tests/asm_part_lipgroove_oracle.mjs` (9 hashes); 2 tests. Open: `lipgroove-mesh.js` and the kernel call.
 - **Cutter from outline** (FP14.partcraft.113): new `cc_part::cutter` ports `cutter.js` — `CUTTER_SIDES`, `CUTTER_BASE`,
   `CUTTER_ICONS`, `cutter_default_pairs`, `field_key`, `in_poly`, `nest_of` (depth and smallest holder), `nearest_on`,
   `clean_cutter`, `cutter_problem` (side, positive sizes, bridges, edge vs wall, edge height vs height),

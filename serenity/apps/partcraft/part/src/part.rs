@@ -42,7 +42,7 @@ pub const MAX_REVISIONS: usize = 20;
 pub const DETAIL_SCALES: [f64; 4] = [2.0, 4.0, 5.0, 10.0];
 
 /// Every feature type, in `FEATURE_LABELS` order.
-pub const TYPES: [&str; 46] = [
+pub const TYPES: [&str; 47] = [
     "sketch",
     "extrude",
     "revolve",
@@ -88,6 +88,7 @@ pub const TYPES: [&str; 46] = [
     "gear",
     "kerfbend",
     "deform",
+    "lipgroove",
     "cutter",
 ];
 /// `FEATURE_LABELS[type]` is truthy (a known type, or an `Object.prototype` name).
@@ -175,6 +176,7 @@ fn base_name(ty: &str) -> &'static str {
         "gear" => "Gear",
         "kerfbend" => "KerfBend",
         "deform" => "Deform",
+        "lipgroove" => "LipGroove",
         "cutter" => "Cutter",
         _ => "undefined",
     }
@@ -316,6 +318,7 @@ pub fn defaults(ty: &str) -> Option<Vec<(&'static str, Value)>> {
         "coil" => crate::helix::helix_default_pairs("coil"),
         "kerfbend" => crate::kerfbend::kerfbend_default_pairs(),
         "deform" => crate::deform_body::deform_default_pairs(),
+        "lipgroove" => crate::lipgroove::lipgroove_default_pairs(),
         "cutter" => crate::cutter::cutter_default_pairs(),
         "dome" => vec![("faces", arr0()), ("height", n(3.0)), ("shape", "round".into()), ("crown", n(0.5))],
         "knurl" => vec![
@@ -1383,6 +1386,9 @@ pub fn read_part(raw: &Value) -> Result<Value, String> {
             }
             "deform" => {
                 crate::deform_body::read_deform(f, &mut g, &c)?;
+            }
+            "lipgroove" => {
+                crate::lipgroove::read_lipgroove(f, &mut g, &c)?;
             }
             "cutter" => {
                 let sk = sketch_ref(&out_feats)?;

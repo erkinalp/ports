@@ -4065,6 +4065,17 @@ baseline is listed here.
   for both flips, misc upFlip / placeOf / angleGap, inlays, uses; gear consts incl. 10 defaults and 10 field lists,
   8 fieldsShown, 57 reads, deps 4, uses 9); 1 test; 190 cc-part tests. Open: the feature mesh / kernel builders, the
   parameter field registrations, `gear-math.js` and `gear-mesh.js`.
+- **P9.8, lip and groove model and reader (FP14.partcraft.114).** `cc_part::lipgroove` ports `lipgroove.js`:
+  `LIP_MODES`, `LIP_SIDES`, `LIP_FITS` (the boxlid fit table), `MAX_TAPER` 10, `MIN_WALL_LEFT` 0.4, `SIZE_KEYS`,
+  `LIPGROOVE_BASE`, `LIPGROOVE_ICONS`, `lipgroove_defaults` / `lipgroove_default_pairs`, `lipgroove_problem` (mode,
+  side, positive width / height, gap 0..100, taper 0..10 with `max`, chamfer ≥ 0, the lip's chamfer < height and tip
+  width, the groove's tip with depth = height + gap; toFixed(4) values), `cut_sizes`, `wall_beside` (groove cuts the
+  gap from the wall; inner / outer / middle), `sizes_of`, `good_sizes`, `read_lipgroove` (one face with its name and
+  optional `at` ref checks, then mode and the six sizes copied in `SIZE_KEYS` order; `lipgroove.file.bad.rim` /
+  `.size`, `model.file.bad.a_face_reference` / `.a_face_position`) and `uses_lipgroove`. `lipgroove` joins
+  `part::TYPES` (47), `base_name`, `defaults` and `read_part`. Checked against the JS under Node by
+  `tests/asm_part_lipgroove_oracle.mjs` (9 FNV-1a hashes: consts, 20 problems, cutSizes, wallBeside 7, sizesOf,
+  goodSizes 9, read 23 cases, uses, deps); 2 tests; 204 cc-part tests. Open: `lipgroove-mesh.js` and the kernel call.
 - **P9.7, cutter from outline model and reader (FP14.partcraft.113).** `cc_part::cutter` ports `cutter.js`:
   `CUTTER_SIDES`, `CUTTER_BASE`, `CUTTER_ICONS`, `cutter_defaults` / `cutter_default_pairs` (the nested bridges),
   `field_key` (edgeHeight → `cutter.field.edge_height`), `in_poly`, `nest_of` (depth and the smallest holder by
